@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "file": ".github/workflows/main-ci.yml",
+      "rule": "dangerous-triggers",
+      "fingerprint": "9d3d69750a43aede",
+      "context": "36b936d1654e3276",
+      "occurrence": 0,
+      "message": "trigger \"workflow_run\" is dangerous: it runs in the context of the default branch with a write token (checks) and no secrets, but processes artifacts and metadata produced by a run that a fork may control. consider a reusable workflow called with \"workflow_call\" instead, and never trust the artifacts or the event payload"
+    }
+  ]
+}
