@@ -39,6 +39,8 @@ grep -q '<svg [^>]*aria-label="[^"]*"' "$idx" || die "no chart of the history"
 check "points of the history" "$(grep -o '<circle class="dot"' "$idx" | wc -l | tr -d ' ')" 2
 check "rows of the table" "$(grep -o '<tr data-lang=' "$idx" | wc -l | tr -d ' ')" 4
 check "silent_miss of the headline" "$(grep -o 'class="num">[0-9]*' "$idx" | grep -o '[0-9]*$')" 1
+grep -q '<li class="k k-uncertain_miss[^>]*><span class="sw part"' "$idx" || die "no hatched mark in the list of classes"
+grep -q '<li class="k k-control_ok[^>]*><span class="sw ring"' "$idx" || die "no ring mark in the list of classes"
 [ -s "$t/site/site.css" ] || die "no site.css"
 grep -q 'prefers-color-scheme: dark' "$t/site/site.css" || die "no dark mode"
 grep -q 'rel="stylesheet" href="site.css"' "$idx" || die "the page does not link site.css"

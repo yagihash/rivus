@@ -18,7 +18,7 @@ def band($t; $cls): (total($t)) as $d
   + ([sev[] | select(($t[.] // 0) > 0) | "<i class=\"k k-" + . + " " + shape + "\" style=\"flex:" + ($t[.] | tostring) + " 1 0\"></i>"] | join("")) + "</div>";
 def list($t): (total($t)) as $d
   | "<ul class=\"cl\">" + ([sev | to_entries[] | . as $e | ($t[$e.value] // 0) as $n
-      | "<li class=\"k k-" + $e.value + (if $n == 0 then " zero" else "" end) + (if $e.key == 0 then " first" else "" end) + "\">" + sw + "<span style=\"color:var(--ink)\">" + (names[$e.value] | esc) + "</span><span class=\"n\">" + ($n | tostring) + "</span><span class=\"p\">" + pct($n; $d) + "</span></li>"] | join("")) + "</ul>";
+      | "<li class=\"k k-" + $e.value + (if $n == 0 then " zero" else "" end) + (if $e.key == 0 then " first" else "" end) + "\">" + ($e.value | sw) + "<span style=\"color:var(--ink)\">" + (names[$e.value] | esc) + "</span><span class=\"n\">" + ($n | tostring) + "</span><span class=\"p\">" + pct($n; $d) + "</span></li>"] | join("")) + "</ul>";
 def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z" else "" end) + "\">" + ($t[.] // 0 | tostring) + "</td>") | join(""));
 
 ($hist | split("\n") | map(select(length > 0) | fromjson)) as $h
