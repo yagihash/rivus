@@ -16,18 +16,26 @@ set -euo pipefail
 i=${1:?index}
 n=${2:?total}
 PIN=${PIN:-"
-  TestDeterministicDogfood:0 TestPassStatsSummarySizes:0 TestMaxMemoryKeepsResult:0 TestZooPkgGo:0
-  TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers:0 TestBuiltinRowsAreHitByTheZoo:0 TestZooMarkIndependentRust:0
-  TestWorkspaceAndReplacedModulesAreTheProject:0 TestBodyReplacedCallsAreTheRowOrUnmodeled:0 TestAnalyzeCategoryFilter:0
-  TestDeterministicParamshare:1 TestScaleSynth:1 TestMemoryLimitExceededKeepsResult:1 TestZooExecDart:1
-  TestLongPathSaysWhatItOmitted:1 TestAcceptSpillLoadOrder:1 TestDeterministicCuratedRust:1 TestDepthSummaryValues:1
-  TestNoBuiltinSourcesSinksSites:1 TestAcceptSpillZoo:1 TestGCPRows:2 TestMemoryLimitExceededReport:2
-  TestBodyReplacedInTheExtractorIsTheSameAsTheFilter:2 TestZooDart:2 TestBodyReplacedNamesThePackageAndNoOtherUnlessSaid:2
-  TestBodyReplacedCallbacksAreTakenToBeCalled:2 TestWidenedOutputStepNoteOrder:2 TestAcceptZoo:2
-  TestNoBuiltinSourcesSinksCategories:2 TestDeterministicPassStats:3 TestDeterministicCuratedGo:3 TestDartExeSameIR:3
-  TestNarrowedRunIsTheSameEveryTime:3 TestCharTaint:3 TestBodyReplacedIsDeterministic:3 TestNoBuiltinSourcesSinks:3
-  TestPackagesOfTheSameModuleAreTheProject:3 TestIRSpillReadFailureStopsTheRun:3 TestGraphSitesAreTheSitesOfTheSitesCommand:3
-  TestSitesCommandAgreesWithAnalyze:3"}
+  TestAcceptSpillCurated:0 TestBodyReplacedCallbacksAreTakenToBeCalled:0 TestBodyReplacedFunctionGivenIsASinkAtTheCall:0
+  TestBodyReplacedNamesThePackageAndNoOtherUnlessSaid:0 TestBuiltinRowsAreHitByTheZoo:0 TestDartExeSameIR:0
+  TestDartTestsAreNotReadUnlessAsked:0 TestDeterministicCuratedRust:0 TestDeterministicDogfood:0 TestDeterministicGlobalWriters:0
+  TestIRSpillGoBigConstantSameResult:0 TestIRSpillReadFailureRust:0 TestIRSpillReadFailureStopsTheRun:0
+  TestIRSpillRoundTripPrograms:0 TestMaxMemoryKeepsResult:0 TestPackagesOfTheSameModuleAreTheProject:0
+  TestPassStatsChangeNothing:0 TestPassStatsSummarySizes:0 TestZooCharReadsRust:0 TestAcceptCurated:1
+  TestAcceptSpillFunctionValues:1 TestAcceptSpillLoadOrder:1 TestBodyReplacedOfADartPackage:1 TestCharReadInCalleeNote:1
+  TestDeterministicParamshare:1 TestGraphFromTheIROfOtherLanguages:1 TestMajorWildcardRowMeetsEveryMajor:1
+  TestMemoryLimitExceededKeepsResult:1 TestNarrowedRunIsTheSameEveryTime:1 TestNoBuiltinSourcesSinksSites:1
+  TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers:1 TestWidenedOutputStepNoteOrder:1 TestZooCharReadsDart:1 TestZooDart:1
+  TestZooExecGo:1 TestZooExecRust:1 TestZooMarkIndependent:1 TestZooMarkIndependentDart:1 TestZooPkgRust:1
+  TestAcceptSeesAMissingFinding:2 TestAcceptSpillZoo:2 TestAnalyzeCategoryFilter:2 TestAnalyzeCategoryFilterIsExactSubset:2
+  TestBodyReplacedInTheExtractorIsTheSameAsTheFilter:2 TestBodyReplacedIsInTheIndexKey:2 TestDepthSummaryValues:2
+  TestDeterministicCuratedDart:2 TestDeterministicLargeSCC:2 TestGCPRows:2 TestGraphIndexIsFreshUntilSomethingChanges:2
+  TestIRSpillReadFailureDart:2 TestLongPathSaysWhatItOmitted:2 TestMemoryLimitExceededReport:2 TestSitesCommandAgreesWithAnalyze:2
+  TestZooPkgGo:2 TestZooRust:2 TestAcceptZoo:3 TestBodyReplacedCallsAreTheRowOrUnmodeled:3 TestBodyReplacedIsDeterministic:3
+  TestBodyReplacedOfAProjectRuleFile:3 TestCharTaint:3 TestDepthBoundaryGo:3 TestDeterministicCuratedGo:3
+  TestDeterministicPassStats:3 TestGraphSitesAreTheSitesOfTheSitesCommand:3 TestIRSpillDartSameResult:3
+  TestNoBuiltinSourcesSinks:3 TestNoBuiltinSourcesSinksCategories:3 TestReadDeclaredBodiesIsTheRunWithoutTheDeclaration:3
+  TestScaleSynth:3 TestWorkspaceAndReplacedModulesAreTheProject:3 TestZooExecDart:3 TestZooGo:3 TestZooMarkIndependentRust:3"}
 if [ -n "${ALL:-}" ]; then
   all=$ALL
 else
