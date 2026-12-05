@@ -718,16 +718,16 @@ jobs:
             release
             workflows
 
-  # Publishes the result of `bench-flow` on GitHub Pages, from the gh-pages branch (which G2 also appends the history of the measurements to).
-  # It runs only on a push to main, and it is the only job that can write: the token is used by the last step here, never by a script of
-  # scripts/ci/. It is not in `needs` of `ci-ok` (it runs after a merge, and a pull request never runs it).
+  # Publishes the result of `bench-flow` on GitHub Pages (a Pages deployment of Actions, not a push to a branch). Two jobs: `pages` builds the site
+  # (read-only) and `pages-deploy` publishes it. The history of the measurements is the history.jsonl of the site that is published now: the
+  # build fetches it and appends to it. They run only on a push to main, and are not in `needs` of `ci-ok` (a pull request never runs them).
   pages:
     needs: [changes, bench-flow]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write # the push to gh-pages
+      contents: read
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -739,31 +739,35 @@ jobs:
         with:
           name: bench-out
           path: bench-out
-      - name: Fetch the gh-pages branch (an empty one if there is none yet)
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Fetch the history of the published site (a 404 is the first run)
         run: |
-          git init -q "$RUNNER_TEMP/site"
-          cd "$RUNNER_TEMP/site"
-          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          if git -c "http.extraheader=$auth" fetch -q --depth=1 origin gh-pages; then
-            git checkout -q -B gh-pages FETCH_HEAD
-          else
-            git checkout -q --orphan gh-pages
-          fi
+          mkdir -p "$RUNNER_TEMP/site"
+          code=$(curl -sS -o "$RUNNER_TEMP/site/history.jsonl" -w '%{http_code}' "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/history.jsonl")
+          case "$code" in
+            200) ;;
+            404) : > "$RUNNER_TEMP/site/history.jsonl" ;;
+            *) echo "error: history.jsonl: HTTP $code" >&2; exit 1 ;;
+          esac
       - name: Build the site
         run: scripts/ci/pages-build.sh bench-out "$RUNNER_TEMP/site"
-      - name: Push to gh-pages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        working-directory: ${{ runner.temp }}/site
-        run: |
-          git add -A
-          if git diff --cached --quiet; then
-            echo "nothing changed"
-            exit 0
-          fi
-          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "pages: $GITHUB_SHA"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          git -c "http.extraheader=$auth" push -q origin HEAD:gh-pages
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ runner.temp }}/site
+
+  pages-deploy:
+    needs: pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write # publish the artifact
+      id-token: write # deploy-pages verifies the deployment source
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
