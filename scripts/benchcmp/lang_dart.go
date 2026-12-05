@@ -11,8 +11,8 @@ import (
 	"strings"
 )
 
-//go:embed rules.dart.yaml.tmpl
-var dartRulesTmpl string
+//go:embed rules.dart.yaml
+var dartRules string
 
 // dartExtractor is the -dart-extractor of rivus (empty: what rivus finds by itself).
 var dartExtractor string
@@ -26,7 +26,7 @@ func dartLang() Lang {
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&dartExtractor, "dart-extractor", "", "the -dart-extractor of rivus, with -bench (default: what rivus finds: $RIVUS_DART_EXTRACTOR, then rivus-dart)")
 		},
-		Rules: func(_, _ string) (string, error) { return dartRulesTmpl, nil },
+		Rules: func(_, _ string) (string, error) { return dartRules, nil },
 		Args: func(bench, fixture string) []string {
 			// the harness is a dependency of the fixture (package:rivus_bench_rt, a path: dependency), outside the places that rivus trusts without being told
 			args := []string{"-lang", "dart", "-allow-deps-under", filepath.Join(bench, "harness"), "-C", filepath.Join(bench, "fixtures", "dart", fixture)}

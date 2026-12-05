@@ -27,7 +27,7 @@ func TestApprox(t *testing.T) {
 		if rows[0].Approx != tc.approx {
 			t.Errorf("%s: Approx %v, want %v", tc.name, rows[0].Approx, tc.approx)
 		}
-		if tc.name != "caveat through x.m" && rows[0].Class != tc.class {
+		if rows[0].Class != tc.class {
 			t.Errorf("%s: %s, want %s", tc.name, rows[0].Class, tc.class)
 		}
 	}
@@ -45,7 +45,9 @@ func TestWriteNotes(t *testing.T) {
 	if err := WriteNotes(&a, ty); err != nil {
 		t.Fatal(err)
 	}
-	WriteNotes(&b, ty)
+	if err := WriteNotes(&b, ty); err != nil {
+		t.Fatal(err)
+	}
 	if a.String() != b.String() {
 		t.Error("not deterministic")
 	}
