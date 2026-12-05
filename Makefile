@@ -1,7 +1,7 @@
 # The commands to build, check and test rivus. `make` or `make help` lists them.
 #
 #   make setup   on a new machine: Go, the Dart SDK and `dart pub get` (once; not Rust)
-#   make check   before a push (about a minute): build, gofmt, go vet and the short tests (TestDogfood skips itself unless RIVUS_DOGFOOD=1: rivus analysing itself runs in the weekly CI run when something changed, ADR-112)
+#   make check   before a push (about a minute): build, gofmt, go vet and the short tests (TestDogfood skips itself unless RIVUS_DOGFOOD=1: rivus analysing itself runs in the weekly CI run when something changed)
 #   make test    every test, with the Dart and Rust extractors (what CI runs on main); a few minutes
 #
 # CI runs the same tests (a pull request with -short, main and the weekly run without): .github/workflows/ci.yml.
@@ -19,12 +19,12 @@ help: ## list the commands
 setup: ## install Go and Dart if they are missing, and run dart pub get (Linux; not Rust). Run `make check` after it
 	bash scripts/dev-setup.sh
 
-build: ## build rivus (./rivus) with the hashes of the source of the extractors built in (a plain `go build` leaves them "unknown", ADR-126), and every package
+build: ## build rivus (./rivus) with the hashes of the source of the extractors built in (a plain `go build` leaves them "unknown"), and every package
 	go build -ldflags "-X main.rustSourceHash=$$(go run ./scripts/extractor-hash rust) -X main.dartSourceHash=$$(go run ./scripts/extractor-hash dart)" -o rivus ./cmd/rivus
 	go build ./...
 
 # how many test packages, and how many parallel tests in a package, `make check` runs at once (not all the cores: several sessions run it on one
-# machine, and the heavy-run lock of bench/heavylock.py does not cover it; five at once took the load to 60 on 12 cores). `make check CHECK_P=12` for the speed.
+# machine; five at once took the load to 60 on 12 cores). `make check CHECK_P=12` for the speed.
 CHECK_P ?= 3
 
 check: ## before a push (about a minute): build, gofmt, go vet, the short tests (TestDogfood is skipped without RIVUS_DOGFOOD=1; CHECK_P=<n> packages and tests at once, 3 by default)
@@ -56,7 +56,7 @@ test-shard: ## run one shard of the tests of cmd/rivus, as CI does: I=<index> N=
 	regex="^($$(echo "$$names" | paste -sd'|' -))\$$"; \
 	go test $${SHORT:+"$$SHORT"} -timeout 30m -run "$$regex" ./cmd/rivus
 
-go-warm: ## compile the dependencies of every module of the bench into the build cache (the tests read them with `go list -export`: 14 s on a cold cache, 3 s on a warm one)
+go-warm: ## compile the dependencies of every module of testdata into the build cache (the tests read them with `go list -export`: 14 s on a cold cache, 3 s on a warm one)
 	@set -e; for gm in $$(find testdata/zoo-go testdata/zoo-go-pkg testdata/go-curated testdata/gcp -name go.mod | sort); do (cd "$$(dirname "$$gm")" && go list -export -deps ./... > /dev/null); done
 
 zoo-dart-gen: ## write testdata/zoo-dart/exec/lib/cases.dart and the two pubspec.yaml of the Dart zoo (generated, not committed) from the directories of the cells and of the skeleton packages
