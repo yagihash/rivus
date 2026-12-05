@@ -21,9 +21,10 @@ permissions: {}
 env:
   # A pull request runs the tests with -short: the heavy ones (many runs of the same analysis, the scale profiles, the Google Cloud rows)
   # skip themselves, and run on a push to main and by hand. A red run of main is fixed first (or the pull request is reverted).
-  # The release pull request of tagpr (its branch starts with `tagpr-from-`) is the exception: it runs what a push to main runs, without -short.
-  # (The branch name is only compared in an expression here; it is never given to a shell.)
-  SHORT: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'tagpr-from-') && '-short' || '' }}
+  # The release pull request of tagpr (its branch starts with `tagpr-from-`) is a pull request like the others here; when it changes CHANGELOG.md only (the job
+  # `release-pr` checks it), nothing in the lists below matches, so the heavy jobs skip, and what it runs is `release-pr` and `release-build`.
+  # (The branch name is only compared in an expression, never given to a shell.)
+  SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
 
 # A pull request is checked per branch: a new push to it cancels the run in progress. Every other run has a group of its own, so that no
 # run replaces another: GitHub keeps one running and one pending run in a group, and a newer run that waits there replaces the pending
@@ -40,7 +41,8 @@ jobs:
   #   push (main)        everything runs, whatever the lists say (a wrong list shows there)
   #   pull_request       the files that changed, against the lists below (dorny/paths-filter)
   #   workflow_dispatch  everything, without -short
-  #   tagpr release PR   everything, without -short, as a push to main (the branch starts with `tagpr-from-`; it changes CHANGELOG.md only)
+  #   tagpr release PR   as pull_request (the branch starts with `tagpr-from-`; it changes CHANGELOG.md only, so the heavy jobs skip), and `release` is always true;
+  #                      the job `release-pr` checks that only CHANGELOG.md changed and that the CI of the base commit passed
   # `dart` and `rust` are the lists of the two extractors: a change that stays in one language (its extractor, its test inputs) does not set up
   # (and does not build) the other one in the shards of `test`; the tests that need it skip. The places that both read (cmd, internal, testdata, the workflow) are in both lists.
   # A pull request that the action cannot judge fails here (an empty answer must not skip the heavy jobs: the step `decide`, and `ci-ok`).
@@ -176,20 +178,18 @@ jobs:
         run: |
           case "$EVENT_NAME" in
             pull_request)
-              if [ "$RELEASE_PR" = true ]; then
-                code=true isolation_darwin=true isolation_linux=true dart=true rust=true  release=true workflows=true
-              else
-                for v in "$FILTER_CODE" "$FILTER_ISO_COMMON" "$FILTER_ISO_DARWIN" "$FILTER_ISO_LINUX" "$FILTER_DART" "$FILTER_RUST" "$FILTER_RELEASE" "$FILTER_WORKFLOWS"; do
-                  case "$v" in
-                    true | false) ;;
-                    *) echo "the filter of the paths gave '$v', not true or false: nothing is skipped on a guess" >&2; exit 1 ;;
-                  esac
-                done
-                isolation_darwin=false isolation_linux=false
-                if [ "$FILTER_ISO_COMMON" = true ] || [ "$FILTER_ISO_DARWIN" = true ]; then isolation_darwin=true; fi
-                if [ "$FILTER_ISO_COMMON" = true ] || [ "$FILTER_ISO_LINUX" = true ]; then isolation_linux=true; fi
-                code=$FILTER_CODE dart=$FILTER_DART rust=$FILTER_RUST  release=$FILTER_RELEASE workflows=$FILTER_WORKFLOWS
-              fi ;;
+              for v in "$FILTER_CODE" "$FILTER_ISO_COMMON" "$FILTER_ISO_DARWIN" "$FILTER_ISO_LINUX" "$FILTER_DART" "$FILTER_RUST" "$FILTER_RELEASE" "$FILTER_WORKFLOWS"; do
+                case "$v" in
+                  true | false) ;;
+                  *) echo "the filter of the paths gave '$v', not true or false: nothing is skipped on a guess" >&2; exit 1 ;;
+                esac
+              done
+              isolation_darwin=false isolation_linux=false
+              if [ "$FILTER_ISO_COMMON" = true ] || [ "$FILTER_ISO_DARWIN" = true ]; then isolation_darwin=true; fi
+              if [ "$FILTER_ISO_COMMON" = true ] || [ "$FILTER_ISO_LINUX" = true ]; then isolation_linux=true; fi
+              code=$FILTER_CODE dart=$FILTER_DART rust=$FILTER_RUST  release=$FILTER_RELEASE workflows=$FILTER_WORKFLOWS
+              # the release PR always builds the release (the one job it runs besides `release-pr`)
+              if [ "$RELEASE_PR" = true ]; then release=true; fi ;;
             *) code=true isolation_darwin=true isolation_linux=true dart=true rust=true  release=true workflows=true ;; # push, workflow_dispatch
           esac
           {
@@ -477,8 +477,8 @@ jobs:
   # value of a fixed one only the parameters. The test refuses every connection that is not loopback.
   gcp-exec:
     needs: changes
-    # the cases run for real: main, and the release pull request of tagpr (a pull request runs the tests with -short)
-    if: needs.changes.outputs.code == 'true' && (github.event_name != 'pull_request' || startsWith(github.head_ref, 'tagpr-from-'))
+    # the cases run for real: main (a pull request runs the tests with -short)
+    if: needs.changes.outputs.code == 'true' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -691,11 +691,33 @@ jobs:
       - name: Measure
         run: scripts/ci/bench-flow.sh bench-out
 
+  # The release pull request of tagpr (its branch starts with `tagpr-from-`): the files that changed are CHANGELOG.md only, and the CI of the base
+  # commit (a push to main) passed (waits up to 15 minutes for it). The code is the one of that commit, so what ran there is not run again. If another
+  # file changed, this job fails (and the jobs above run as in any pull request). The branch name is only compared here; it is never given to the script.
+  release-pr:
+    needs: changes
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'tagpr-from-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read # the runs of ci.yml on the base commit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: scripts/ci/release-pr.sh "$BASE_SHA" "$HEAD_SHA"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+
   # The one check that a ruleset requires. Every job above is in `needs`: it fails when one of them failed or was cancelled, and passes
   # when they passed or were skipped (nothing that a test reads changed). A job added above has to be added here.
   ci-ok:
     if: always()
-    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, check-actions-security, bench-flow]
+    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, release-pr, check-actions-security, bench-flow]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
