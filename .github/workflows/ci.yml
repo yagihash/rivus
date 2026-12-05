@@ -290,7 +290,7 @@ jobs:
 
   # The tests of `cmd/rivus` are most of the time (the tests of a package run one after the other): they are divided into SHARDS shards
   # that run in parallel, and this is the only job that runs them: every test runs in exactly one shard, whatever it needs. The names are
-  # sorted, and scripts/shard.sh gives each one to one shard (the heavy ones, HEAVY in the script, are spread by their rank; a new
+  # sorted, and scripts/shard.sh gives each one to one shard (the heavy ones are placed by hand in the script, PIN; the rest by their places in the sorted list; a new
   # test is in some shard whatever its name). A shard does not choose its tests by the language they are about: a name-based
   # choice would drop a new test without a word. What the extractors need is set up in every shard when `changes` says that the change
   # can affect the extractor (`dart` / `rust`), and then a missing setup FAILS the tests (RIVUS_REQUIRE_DART / RIVUS_REQUIRE_RUST=1), it does
@@ -461,7 +461,8 @@ jobs:
           path: ~/.cache/go-build
           key: ${{ steps.gobuild.outputs.cache-primary-key }}
       - name: Save the built Rust extractor
-        if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true' }}
+        # one shard saves: every shard builds the same file and would save the same key (the others fail to reserve it and warn)
+        if: ${{ !cancelled() && matrix.shard == 0 && needs.changes.outputs.rust == 'true' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: extractor/rust/target/debug/rivus-rust
