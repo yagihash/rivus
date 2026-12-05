@@ -6,9 +6,9 @@
     "match_caveat": 49
   },
   "go": {
-    "silent_miss": 4,
+    "silent_miss": 0,
     "false_positive": 12,
-    "match": 115,
+    "match": 119,
     "match_caveat": 4
   }
 }
