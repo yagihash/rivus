@@ -14,7 +14,7 @@ import (
 	"sync"
 )
 
-// The marker and the judgement of "reached" are in bench/zoo/spec.json; the constants below are
+// The marker and the judgement of "reached" are in testdata/zoo/spec.json; the constants below are
 // its copy, and spec_test.go holds the two to be the same.
 
 // Class is the class of a sink.
@@ -232,7 +232,7 @@ func CleanResource(s string) string { return clean(Cmd, s) }
 
 func record(class Class, base string, strs []string) {
 	_, file, line, _ := runtime.Caller(2)
-	// a skeleton of an external package (bench/zoo-go-pkg/<package>/skel) calls the sink for its function: the place is the
+	// a skeleton of an external package (testdata/zoo-go-pkg/<package>/skel) calls the sink for its function: the place is the
 	// call of that function in the cell, the first frame of the stack that is in cells/
 	for skip := 2; skip < 16; skip++ {
 		_, f, l, ok := runtime.Caller(skip)
@@ -296,7 +296,7 @@ func record(class Class, base string, strs []string) {
 }
 
 // Judge says whether the danger of the class, in the variant that runs, has reached a sink of
-// the class in the text (the judgement of bench/zoo/spec.json).
+// the class in the text (the judgement of testdata/zoo/spec.json).
 func Judge(c Class, base, s string) bool {
 	d := Danger(c)
 	switch c {

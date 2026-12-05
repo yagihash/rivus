@@ -2,7 +2,7 @@
 
 // Package pure calls the functions that the built-in model of rivus says are pure (no taint flows
 // through them) with a marker, and writes what comes out. cmd/rivus TestZooPureGo runs it with the
-// two variants of the marker (bench/zoo/spec.json): a result that is not the same in both depends on
+// two variants of the marker (testdata/zoo/spec.json): a result that is not the same in both depends on
 // the marker, so the function carries it, and a pure row for it is wrong (R-03).
 //
 // Only the rows whose arguments are strings or bytes, and that are safe to call (no file is made, no
