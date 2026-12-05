@@ -10,12 +10,13 @@
 #   coverage.json  for scripts: {"schema":1, "rivus":"<sha>", "rivus_bench":"<sha>", "languages":["go",...],
 #                  "total":{"<class>":n,...},
 #                  "langs":{"<lang>":{"total":{"<class>":n,...},"kinds":{"<kind>":{"<class>":n,...}}}}}
-#                  <class> is one of match, match_caveat, silent_miss, uncertain_miss, false_positive, uncertain_false_positive, control_ok
+#                  <class> is one of match, match_caveat, silent_miss, uncertain_miss, false_positive, uncertain_false_positive, control_ok, implicit_reported, implicit_not_reported (an implicit flow: the
+#                  seven before it do not count it; a line of history.jsonl of before the two have a silent_miss that holds them: a reader does not compare it)
 #                  (every class is present, 0 when none). A "(with changes)" after a sha means the work tree was not clean.
 #                  Fields that were added later, with schema still 1 (the rule: a field is only added, the meaning of the others never changes, so a reader of
 #                  schema 1 that ignores what it does not know keeps working; a change of a meaning or a removal is schema 2): "line_only" and "approx" at the top
 #                  and in every "langs.<lang>": {"<class>":n,...} of the rows that carry the mark (a part of the class, never added to it). line_only: found on its
-#                  lines but not at its columns (silent_miss, uncertain_miss, control_ok only). approx: its uncertainty may come only from the guess of the callees
+#                  lines but not at its columns (silent_miss, uncertain_miss, control_ok, implicit_not_reported only). approx: its uncertainty may come only from the guess of the callees
 #                  (`x.m` is every method m of the fixture; match_caveat, uncertain_miss, uncertain_false_positive only). Both are null when the rows.tsv has no
 #                  such column (an older artifact): unknown, not 0.
 #   history.jsonl  a line per commit of rivus, in the order of measurement: {"rivus":..., "rivus_bench":..., "total":{<class>:n}, "langs":{"<lang>":{<class>:n}},
@@ -44,7 +45,7 @@ rows=$(jq -R -s '
   | map({lang: .[0], fixture: .[1], kind: .[2], id: .[3], func: .[4], source: .[5], sink: .[6], flow: .[7], implicit: .[8], class: .[9], line_only: .[10], approx: .[11]})' "$site/latest/rows.tsv")
 need_nonzero "rows" "$(jq length <<<"$rows")"
 
-classes='["match","match_caveat","silent_miss","uncertain_miss","false_positive","uncertain_false_positive","control_ok"]'
+classes='["match","match_caveat","silent_miss","uncertain_miss","false_positive","uncertain_false_positive","control_ok","implicit_reported","implicit_not_reported"]'
 cov=$(jq -n --argjson rows "$rows" --argjson classes "$classes" --arg rivus "$rivus_sha" --arg bench "$bench_sha" '
   def tally: . as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c)) | length));
   def marked($f): if any(.[]; .[$f] != null) then (. as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c and .[$f] == "true")) | length))) else null end;

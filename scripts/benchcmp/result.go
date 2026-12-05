@@ -45,6 +45,7 @@ type resultJSON struct {
 	} `json:"summary"`
 	Uncertainties []struct {
 		Func     string `json:"func"`
+		Symbol   string `json:"symbol"`
 		Position struct {
 			File string `json:"file"`
 		} `json:"position"`
@@ -81,9 +82,19 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 		res.Findings = append(res.Findings, Finding{Source: src.normalize(f.Source.pos()), Sink: src.normalize(f.Sink.pos())})
 	}
 	for _, u := range j.Uncertainties {
+		if isHarnessSymbol(u.Symbol) {
+			continue
+		}
 		res.Uncertainties = append(res.Uncertainties, Uncertainty{Func: funcName(u.Func), InFixture: src.inside(u.Position.File)})
 	}
 	return res, nil
+}
+
+// isHarnessSymbol says whether the callee sym of an uncertainty is a function of the harness of rivus-bench (rt: source, sink, t, d, p, ...). The
+// harness is a dependency of the fixture (Dart: a path: dependency; Go: a package of the module), so the call of it stands at a place in the
+// fixture, but the uncertainty is about the harness and says nothing of the function of the row: it is not counted.
+func isHarnessSymbol(sym string) bool {
+	return strings.HasPrefix(sym, "package:rivus_bench_rt/") || strings.HasPrefix(sym, modulePath+"/harness/")
 }
 
 // funcName turns "github.com/x/y.flow_a.func1" into "flow_a" and "github.com/x/y.(*T).m.func1" into "T.m": the part after the last "/", without

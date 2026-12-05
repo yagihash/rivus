@@ -13,7 +13,7 @@ benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv .
 
 ## 分類
 
-「uncertainty あり」は行の性質で、流れる行にも流れない行にも同じ定義を使う。**正解の `func`、またはそこから(直接・間接に)呼ぶフィクスチャの関数の中に、フィクスチャのファイルの位置を持つ uncertainty がある**こと。フィクスチャの外(`harness/rt` など)の位置、位置を持たない uncertainty(全体の、ライブラリの `init` など)は数えない。
+「uncertainty あり」は行の性質で、流れる行にも流れない行にも同じ定義を使う。**正解の `func`、またはそこから(直接・間接に)呼ぶフィクスチャの関数の中に、フィクスチャのファイルの位置を持つ uncertainty がある**こと。フィクスチャの外(`harness/rt` など)の位置、ハーネス(rt の `source` / `sink` / `t` / `d` / `p` など)の関数を呼んだことに付いた uncertainty(`symbol` が `package:rivus_bench_rt/` か `<module>/harness/` で始まる。呼ぶ位置はフィクスチャの中でも、行の関数のことではない)、位置を持たない uncertainty(全体の、ライブラリの `init` など)は数えない。
 
 | class(TSV) | 行 | rivus の出力 | uncertainty |
 | --- | --- | --- | --- |
@@ -24,8 +24,10 @@ benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv .
 | `false_positive` 誤検出 | 流れない | 検出された | なし |
 | `uncertain_false_positive` uncertainty つきの誤検出 | 流れない | 検出された | あり |
 | `control_ok` 検出なし | 流れない | 検出されない | (問わない) |
+| `implicit_reported` 暗黙の流れ: 検出された | 流れる(`implicit: true`) | 検出された | (問わない) |
+| `implicit_not_reported` 暗黙の流れ: 検出されない | 流れる(`implicit: true`) | 検出されない | (問わない) |
 
-流れない行を finding の `confidence` でなく上の定義で分けるのは、分類が「行の関数に uncertainty があるか」で一貫するため(finding の confidence はその path のもの)。暗黙の流れ(`implicit: true`)は分類は同じで、summary では別の列に数える(流れない行は暗黙でも通常の列)。
+流れない行を finding の `confidence` でなく上の定義で分けるのは、分類が「行の関数に uncertainty があるか」で一貫するため(finding の confidence はその path のもの)。暗黙の流れ(`implicit: true`、rivus は暗黙のフローを扱わない設計)は上の 7 分類に入れず、最後の 2 分類に数える(サイレントな見逃しに混ぜない)。流れない行は暗黙でも通常の分類。
 
 ### 呼び先の求め方
 

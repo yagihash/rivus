@@ -6,7 +6,7 @@ t=$(mktemp -d "$TMP_DIR/pages-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
 mk() { # <dir> <rivus sha>
   mkdir -p "$1"
-  printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\ngo\tassignstmt--define\tassignstmt\ta1\tf\tmain.go:5:2\tmain.go:6:3\ttrue\tfalse\tmatch\tfalse\tfalse\ngo\tbinaryexpression--plus\tbinaryexpression\tb<1>\tg\tmain.go:9\tmain.go:10\ttrue\ttrue\tsilent_miss\ttrue\tfalse\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\tfalse\tfalse\tcontrol_ok\tfalse\tfalse\ndart\tcall\tcall\td1\tk\tmain.dart:3\tmain.dart:4\ttrue\tfalse\tuncertain_miss\tfalse\ttrue\n' > "$1/rows.tsv"
+  printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\ngo\tassignstmt--define\tassignstmt\ta1\tf\tmain.go:5:2\tmain.go:6:3\ttrue\tfalse\tmatch\tfalse\tfalse\ngo\tbinaryexpression--plus\tbinaryexpression\tb<1>\tg\tmain.go:9\tmain.go:10\ttrue\tfalse\tsilent_miss\ttrue\tfalse\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\tfalse\tfalse\tcontrol_ok\tfalse\tfalse\ndart\tcall\tcall\td1\tk\tmain.dart:3\tmain.dart:4\ttrue\tfalse\tuncertain_miss\tfalse\ttrue\n' > "$1/rows.tsv"
   printf '# rivus\n\n- rivus: %s\n- rivus-bench: 31287a9595db55b5cf791989b62f73924f28d43e\n- languages: go\n' "$2" > "$1/summary.md"
 }
 check() { [ "$2" = "$3" ] || die "$1: got '$2', want '$3'"; }
@@ -35,7 +35,7 @@ grep -q 'rivus-bench/blob/31287a9595db55b5cf791989b62f73924f28d43e/fixtures/go/a
 grep -q 'b&lt;1&gt;' "$t/site/index.html" || die "the id is not escaped"
 ! grep -qi '<script\|http-equiv' "$t/site/index.html" || die "script in the page"
 idx=$t/site/index.html
-for c in match match_caveat silent_miss uncertain_miss false_positive uncertain_false_positive control_ok; do
+for c in match match_caveat silent_miss uncertain_miss false_positive uncertain_false_positive control_ok implicit_reported implicit_not_reported; do
   grep -q "id=\"fc-$c\"" "$idx" || die "no filter for the class $c"
   grep -q "k-$c" "$idx" || die "no mark of the class $c"
 done

@@ -11,7 +11,7 @@ const approxNote = "呼び先の近似: `x.m` を、フィクスチャの中の 
 	"Dart は呼び先を解かないので、この近似の対象外。"
 
 // lineOnlyNote is the note on LineOnly.
-const lineOnlyNote = "LineOnly: 列が合わず、行だけ合う行(位置の取り方が、正解と rivus で違う所)。上の表では、元の分類(サイレントな見逃し、uncertainty つきの見逃し、検出なし(正常))に含めて数えている。ここは、その内数。"
+const lineOnlyNote = "LineOnly: 列が合わず、行だけ合う行(位置の取り方が、正解と rivus で違う所)。上の表では、元の分類(サイレントな見逃し、uncertainty つきの見逃し、検出なし(正常)、暗黙の流れ: 検出されない)に含めて数えている。ここは、その内数。"
 
 // WriteNotes prints what the table of WriteSummary leaves out, in the order of the languages: the rows that are counted in a class but have a mark
 // (LineOnly, Approx), and the notes on them. Every number here is a part of a number of the table, never added to it. The same input gives the same bytes.
@@ -46,7 +46,7 @@ func WriteNotes(w io.Writer, ty Tally) error {
 			p("\n")
 		}
 	}
-	section("LineOnly", lineOnlyNote, []Class{SilentMiss, UncertainMiss, ControlOK}, func(c Counts) [numClasses]int { return c.LineOnly })
+	section("LineOnly", lineOnlyNote, []Class{SilentMiss, UncertainMiss, ControlOK, ImplicitNotReported}, func(c Counts) [numClasses]int { return c.LineOnly })
 	section("呼び先の近似", approxNote+"\n\n下の数は、この近似で uncertainty ありになった行: uncertainty ありだが、`x.m` の推測を外すと uncertainty がなくなる行(正確に解いても、なくなるかもしれない行。分類は変えていない。上の表の内数)。",
 		[]Class{MatchCaveat, UncertainMiss, UncertainFalsePositive}, func(c Counts) [numClasses]int { return c.Approx })
 	return err

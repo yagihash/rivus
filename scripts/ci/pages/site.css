@@ -32,7 +32,7 @@ a:focus-visible, summary:focus-visible, input:focus-visible + label { outline: 3
 /* The glyph and the color of a class. */
 .k { --c: var(--control_ok); color: var(--c); }
 .k-silent_miss { --c: var(--silent_miss); } .k-false_positive { --c: var(--false_positive); } .k-uncertain_miss { --c: var(--uncertain_miss); }
-.k-uncertain_false_positive { --c: var(--uncertain_false_positive); } .k-match_caveat { --c: var(--match_caveat); } .k-match { --c: var(--match); } .k-control_ok { --c: var(--control_ok); }
+.k-uncertain_false_positive { --c: var(--uncertain_false_positive); } .k-match_caveat { --c: var(--match_caveat); } .k-match { --c: var(--match); } .k-control_ok { --c: var(--control_ok); } .k-implicit_reported, .k-implicit_not_reported { --c: var(--control_ok); }
 .sw { display: inline-block; width: 14px; height: 14px; flex: none; border: 2px solid var(--c); background: var(--c); vertical-align: -2px; }
 .sw.part { background: repeating-linear-gradient(45deg, var(--c) 0 2px, transparent 2px 5px); }
 .sw.ring { background: transparent; border-radius: 50%; }

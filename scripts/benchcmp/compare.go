@@ -14,6 +14,10 @@ const (
 	FalsePositive                       // a control (no flow), reported, no uncertainty: 誤検出
 	UncertainFalsePositive              // a control, reported, with an uncertainty: uncertainty つきの誤検出
 	ControlOK                           // a control, not reported: 正しく検出なし
+	// An implicit flow (control dependence; rivus does not handle it by design) is none of the seven above: it has the two classes of its own, so that
+	// it is never counted as a silent miss. Whether it has an uncertainty is not looked at.
+	ImplicitReported    // an implicit flow, reported: 暗黙の流れ(検出)
+	ImplicitNotReported // an implicit flow, not reported: 暗黙の流れ(検出なし)
 	numClasses
 )
 
@@ -26,16 +30,22 @@ var slugs = [numClasses]string{
 	FalsePositive:          "false_positive",
 	UncertainFalsePositive: "uncertain_false_positive",
 	ControlOK:              "control_ok",
+	ImplicitReported:       "implicit_reported",
+	ImplicitNotReported:    "implicit_not_reported",
 }
 
 func (c Class) String() string { return slugs[c] }
 
-// Classify says how the row t agrees with the result res of its fixture. Whether the flow is implicit (control dependence) does not change the
-// class: Row.Implicit counts it apart.
+// Classify says how the row t agrees with the result res of its fixture. An implicit flow (control dependence) has a class of its own (never one
+// of the seven); a control is never implicit, even if its row says so.
 func Classify(t Truth, res *Result) Class {
 	reported := res.found(t)
 	uncertain := res.uncertainFor(t.Func)
 	switch {
+	case t.Flow && t.Implicit && reported:
+		return ImplicitReported
+	case t.Flow && t.Implicit:
+		return ImplicitNotReported
 	case !t.Flow && !reported:
 		return ControlOK
 	case !t.Flow && uncertain:
@@ -72,7 +82,7 @@ func ClassifyAll(lang string, rows []Truth, res *Result) []Row {
 	out := make([]Row, 0, len(rows))
 	for _, t := range rows {
 		c := Classify(t, res)
-		out = append(out, Row{Lang: lang, Truth: t, Class: c, LineOnly: (c == SilentMiss || c == UncertainMiss || c == ControlOK) && res.foundOnLines(t),
+		out = append(out, Row{Lang: lang, Truth: t, Class: c, LineOnly: (c == SilentMiss || c == UncertainMiss || c == ControlOK || c == ImplicitNotReported) && res.foundOnLines(t),
 			Approx: (c == MatchCaveat || c == UncertainMiss || c == UncertainFalsePositive) && res.approxFor(t.Func)})
 	}
 	return out
@@ -92,13 +102,11 @@ func SortRows(rows []Row) {
 	})
 }
 
-// Counts is the number of rows of each class; Implicit counts the flows by control dependence apart (a control is never counted there).
+// Counts is the number of rows of each class (the implicit flows have their own two classes).
 //
-// LineOnly and Approx count apart the rows that have the mark (Row.LineOnly, Row.Approx), by class, the flows by control dependence with the others.
-// They are a part of Plain and Implicit, never added to them.
+// LineOnly and Approx count apart the rows that have the mark (Row.LineOnly, Row.Approx), by class. They are a part of Plain, never added to it.
 type Counts struct {
 	Plain    [numClasses]int
-	Implicit [numClasses]int
 	LineOnly [numClasses]int
 	Approx   [numClasses]int
 }
@@ -107,7 +115,7 @@ type Counts struct {
 func (c Counts) Total() int {
 	n := 0
 	for i := range c.Plain {
-		n += c.Plain[i] + c.Implicit[i]
+		n += c.Plain[i]
 	}
 	return n
 }
@@ -119,11 +127,7 @@ func (c *Counts) add(r Row) {
 	if r.Approx {
 		c.Approx[r.Class]++
 	}
-	if r.Flow && r.Implicit {
-		c.Implicit[r.Class]++
-	} else {
-		c.Plain[r.Class]++
-	}
+	c.Plain[r.Class]++
 }
 
 // Tally counts the rows per language and kind of syntax.
