@@ -7,7 +7,9 @@ package ghmint
 issuer := "https://token.actions.githubusercontent.com"
 
 # Enabling auto-merge needs write access to the contents; GitHub then merges as this App.
-permissions := {"contents": "write", "pull_requests": "write"}
+# workflows is needed too: when a pull request changes .github/workflows/, GitHub checks the right to create or update
+# workflows at merge time, and without it auto-merge is disabled automatically.
+permissions := {"contents": "write", "pull_requests": "write", "workflows": "write"}
 
 # Only that workflow, as defined on main (pull_request_target runs the default branch's definition, which a pull request
 # cannot change), in its own environment, which only main may use. The owner and repository IDs are pinned (immutable subject
