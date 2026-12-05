@@ -155,9 +155,9 @@ func TestParamSourceNotWrittenBackIsLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(rep.Findings) != 0 {
-		t.Fatalf("the known miss is found now (%d findings): update ADR-048 and make this test fail on a miss", len(rep.Findings))
+		t.Fatalf("the known miss is found now (%d findings): make this test fail on a miss", len(rep.Findings))
 	}
-	t.Skip("known miss (ADR-048): the taint of a param source is not written back to the caller")
+	t.Skip("known miss: the taint of a param source is not written back to the caller")
 }
 
 // TestParamSourceReachedThroughAnotherPointerIsLost: ctxstate with the caller's own
@@ -174,14 +174,14 @@ func TestParamSourceReachedThroughAnotherPointerIsLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(rep.Findings) != 0 {
-		t.Fatalf("the known miss is found now (%d findings): make this test fail on a miss, and correct bench/MISSES.md", len(rep.Findings))
+		t.Fatalf("the known miss is found now (%d findings): make this test fail on a miss", len(rep.Findings))
 	}
 	traced := false
 	for _, u := range rep.Uncertainties {
 		if strings.HasSuffix(u.Func, "ctxptr.handler") || strings.HasSuffix(u.Func, "ctxptr.reader") {
 			traced = true
 			if u.Kind != "unmodeled_library_call" {
-				t.Errorf("a trace of another kind (%s in %s): correct this test and bench/MISSES.md", u.Kind, u.Func)
+				t.Errorf("a trace of another kind (%s in %s): correct this test", u.Kind, u.Func)
 			}
 		}
 	}

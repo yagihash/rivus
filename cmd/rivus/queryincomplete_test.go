@@ -83,7 +83,7 @@ func TestQueryIndexOfATimedOutAnalysis(t *testing.T) {
 	}
 	out, code := w.runCode("query", "-index", idx, "-sink", sinkSym)
 	if code != 0 {
-		t.Errorf("a query of a saved index ends with 0 (ADR-120), got %d", code)
+		t.Errorf("a query of a saved index ends with 0, got %d", code)
 	}
 	v := w.top(out)
 	if len(v.Matched) == 0 || len(v.Findings) != 0 {

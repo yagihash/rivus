@@ -1001,7 +1001,7 @@ func write(dir string, files map[string]string) error {
 	} else if ents, err := os.ReadDir(dir); err == nil && len(ents) > 0 {
 		return fmt.Errorf("%s exists and was not written by gen", dir)
 	}
-	files[marker] = "written by bench/go-scale/gen\n"
+	files[marker] = "written by internal/testutil/goscalegen\n"
 	for path, src := range files {
 		full := filepath.Join(dir, path)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {

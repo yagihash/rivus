@@ -20,7 +20,7 @@ import (
 // and it is what the analysis must find in its own code. It skips itself unless RIVUS_DOGFOOD is set: the weekly CI run sets it when something changed (ADR-112).
 func TestDogfood(t *testing.T) {
 	if os.Getenv("RIVUS_DOGFOOD") == "" {
-		t.Skip("rivus analysing itself runs in the weekly CI run (when something changed since the last one) and by hand with RIVUS_DOGFOOD=1: ADR-112; RIVUS_DOGFOOD=1 go test ./cmd/rivus -run TestDogfood -count=1")
+		t.Skip("rivus analysing itself runs in the weekly CI run (when something changed since the last one) and by hand with RIVUS_DOGFOOD=1: RIVUS_DOGFOOD=1 go test ./cmd/rivus -run TestDogfood -count=1")
 	}
 	// rivus reads its own code in two views: as it is on Linux (the system of CI) and as it is on macOS (where the sandbox is:
 	// internal/sandbox, and the call of it that runs a program that a flag names). Both are read statically, whatever system the test

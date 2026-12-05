@@ -118,7 +118,7 @@ func checkFetchSources(lock string, allow []string) error {
 		"so by default it gets from crates.io only (git dependencies on any host, github.com included, are not fetched). Not allowed:\n  %s\n"+
 		"To fetch them, after you have looked at them: %s (or fetch the dependencies yourself and use -no-fetch).\n"+
 		"Note that allowing a host lets the repository send the fetch to other places: the submodules it names (.gitmodules) and redirects from the host. "+
-		"That is not prevented until the network of the fetch stage is narrowed (docs/DESIGN-fetch-network.md)",
+		"That is not prevented until the network of the fetch stage is narrowed",
 		strings.Join(refused, "\n  "), strings.Join(hostList, " "))
 }
 

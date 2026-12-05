@@ -295,7 +295,7 @@ func TestBuiltinRowsAreHitByTheZoo(t *testing.T) {
 				case !hit && !allowed:
 					t.Errorf("%s (%s): no call in the zoo or the curated targets hits this row. Either the key is not the name the extractor writes "+
 						"(read the IR: `rivus debug extract` / the extractor of the language), or a cell of testdata/zoo-%s has to call it. "+
-						"Only an API that a run cannot check (it needs a server, a device) goes in internal/model/builtin/%s, with the reason (docs/MODELING.md)", key, r.file, lang, strings.TrimSuffix(r.file, ".yaml")+".dead-allow")
+						"Only an API that a run cannot check (it needs a server, a device) goes in internal/model/builtin/%s, with the reason", key, r.file, lang, strings.TrimSuffix(r.file, ".yaml")+".dead-allow")
 				}
 			}
 			for key := range allow {

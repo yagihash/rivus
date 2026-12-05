@@ -105,7 +105,7 @@ func (o *analyzeOpts) registerLanguages(fs *flag.FlagSet) {
 	fs.BoolVar(&o.yes, "yes", false, "-lang auto: read the Rust project of the directory without asking (what the question would say yes to; needed where there is no terminal to ask)")
 	fs.StringVar(&o.dartExtractor, "dart-extractor", "", "command of the Dart extractor (default: $RIVUS_DART_EXTRACTOR, then rivus-dart)")
 	fs.StringVar(&o.rustExtractor, "rust-extractor", "", "command of the Rust extractor (default: $RIVUS_RUST_EXTRACTOR, then rivus-rust)")
-	fs.BoolVar(&o.unsafeHostExec, "unsafe-host-exec", false, "run the Rust extractor on this machine, with your rights: the build scripts and proc macros of the project run here. Only for code you trust (default: under the sandbox of the system (Seatbelt on macOS, Landlock and seccomp on Linux); on another system nothing is run without this flag; docs/rust-isolation.md; also RIVUS_UNSAFE_HOST_EXEC=1)")
+	fs.BoolVar(&o.unsafeHostExec, "unsafe-host-exec", false, "run the Rust extractor on this machine, with your rights: the build scripts and proc macros of the project run here. Only for code you trust (default: under the sandbox of the system (Seatbelt on macOS, Landlock and seccomp on Linux); on another system nothing is run without this flag; also RIVUS_UNSAFE_HOST_EXEC=1)")
 	fs.DurationVar(&o.isolationTimeout, "isolation-timeout", 30*time.Minute, "stop a stage of the Rust extraction (fetch, extract) after this long")
 	fs.BoolVar(&o.noFetch, "no-fetch", false, "do not fetch the dependencies of the Rust project (use what an earlier run fetched)")
 	fs.Var(&o.isolationEnv, "isolation-env", "NAME=VALUE for the build of the Rust project (repeatable). The value is written here (given to the stage that extracts, not to the one that fetches); nothing is taken from your environment (a build script that needs a setting that it would fetch otherwise, like LOCAL_ASSETS_PATH)")
@@ -115,7 +115,7 @@ func (o *analyzeOpts) registerLanguages(fs *flag.FlagSet) {
 	usual(fs, "lang", "yes", "dart-extractor", "rust-extractor", "unsafe-host-exec", "isolation-env", "isolation-read")
 	diagnostic(fs, "isolation-timeout", "no-fetch", "isolation-max-output", "allow-fetch-host")
 	describe(fs, "yes", flagInfo{Not: "an answer to a question"})
-	describe(fs, "unsafe-host-exec", flagInfo{Not: "takes the isolation off (ADR-064); never a default (docs/rust-isolation.md)"})
+	describe(fs, "unsafe-host-exec", flagInfo{Not: "takes the isolation off; never a default"})
 	kind(fs, "enum:lang", "lang")
 	kind(fs, "file", "dart-extractor", "rust-extractor", "isolation-read")
 }
@@ -154,13 +154,13 @@ func (o *analyzeOpts) register(fs *flag.FlagSet) {
 	fs.IntVar(&o.k, "k", taint.DefaultOptions().K, "maximum access path depth")
 	o.depK = taint.DefaultOptions().DepK
 	fs.Var((*depKValue)(o), "dep-k", "`n` maximum access path depth in the functions of the dependencies (default 2, but not deeper than -k when -dep-k is not given; 0: the same as -k; -dep-k 3 is the depth before the default was 2). A smaller depth makes the analysis of heavy dependencies cheaper and adds flows (a path that is cut stands for everything below it: access_path_truncated)")
-	fs.IntVar(&o.sccCoarsen, "scc-coarsen", taint.DefaultSCCCoarsen, "`n` functions of the dependencies in one group of functions that call each other (a strongly connected component of the call graph) from which they are solved with access paths cut at depth 0, from the start (default 5500; 0: never). It keeps a very large group of dependencies from not finishing, and adds flows in it (scc_coarsened, depth_limit; ADR-124). It decides by the call graph only: the same on any machine")
+	fs.IntVar(&o.sccCoarsen, "scc-coarsen", taint.DefaultSCCCoarsen, "`n` functions of the dependencies in one group of functions that call each other (a strongly connected component of the call graph) from which they are solved with access paths cut at depth 0, from the start (default 5500; 0: never). It keeps a very large group of dependencies from not finishing, and adds flows in it (scc_coarsened, depth_limit). It decides by the call graph only: the same on any machine")
 	fs.IntVar(&o.workers, "workers", 0, "functions analysed at the same time (0: one per CPU; 1: one at a time). The result does not depend on it")
 	fs.BoolVar(&o.numeric, "numeric-taint", false, "follow taint through numbers and bools (by default it stops there: they cannot carry an injection)")
 	fs.BoolVar(&o.charTaint, "char-taint", false, "follow taint through one character read out of a text (a byte, a rune, a code unit), the arithmetic of it with a constant, and back into a text; a length, an index, a comparison and a number made of the character still stop. Findings that go through it carry the char_transform note. Does nothing with -numeric-taint. Off by default")
 	fs.BoolVar(&o.verbose, "v", false, "print the time of each phase to stderr")
 	fs.IntVar(&o.maxImpl, "max-implementations", model.DefaultMaxImplementations, "default limit of match: implementations")
-	fs.Func("max-memory", "`size` of the soft memory limit of the Go runtime: when the memory of the process nears it, the collector works harder (6GiB, 6GB, 512MiB, bytes; off: no limit, the default one too). Default: GOMEMLIMIT when it is set, else a quarter of the memory of the machine (of the cgroup if smaller), at least min(4GiB, half of it). Soft: below what the analysis holds live it is not kept and the collector runs all the time. The result does not depend on it (summary.memory_limit_*; ADR-121)", func(v string) error {
+	fs.Func("max-memory", "`size` of the soft memory limit of the Go runtime: when the memory of the process nears it, the collector works harder (6GiB, 6GB, 512MiB, bytes; off: no limit, the default one too). Default: GOMEMLIMIT when it is set, else a quarter of the memory of the machine (of the cgroup if smaller), at least min(4GiB, half of it). Soft: below what the analysis holds live it is not kept and the collector runs all the time. The result does not depend on it (summary.memory_limit_*)", func(v string) error {
 		if _, _, err := parseMemorySize(v); err != nil {
 			return err
 		}
@@ -179,8 +179,8 @@ func (o *analyzeOpts) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.lockProf, "lockprofile", "", "write the mutex and block profiles of the taint phase to <this>.mutex and <this>.block (development)")
 	fs.StringVar(&o.cpuProf, "cpuprofile", "", "write a CPU profile of the taint phase to this file (development)")
 	usual(fs, "workers", "numeric-taint", "char-taint", "v", "timeout", "max-memory")
-	describe(fs, "dep-k", flagInfo{Not: "tuning; the default is 2 (ADR-119)"})
-	describe(fs, "scc-coarsen", flagInfo{Not: "tuning; the default is 5500 dependency functions in one component (ADR-124)"})
+	describe(fs, "dep-k", flagInfo{Not: "tuning; the default is 2"})
+	describe(fs, "scc-coarsen", flagInfo{Not: "tuning; the default is 5500 dependency functions in one component"})
 	describe(fs, "v", flagInfo{Not: "output"})
 	describe(fs, "numeric-taint", flagInfo{ChangesResult: true, Added: "2026-11-18", AddedBy: "a7cd15f8 (numbers and bools stop by default; this follows them)",
 		KeepOff: "off is the design: a number or a bool cannot carry an injection, and following them costs time and findings; the flag is for a check, not a step to a default"})
@@ -896,7 +896,7 @@ func noteUnscopedSanitizers(w io.Writer, rules *model.Rules) {
 		}
 	}
 	if n > 0 {
-		fmt.Fprintf(w, "rivus: %d sanitizer(s) of the project rules (%s ...) have no `neutralises`: each hides the value from the sinks of every kind, not only the kind it is safe for; write `neutralises: [<categories>]` (docs/MODELING.md)\n", n, first)
+		fmt.Fprintf(w, "rivus: %d sanitizer(s) of the project rules (%s ...) have no `neutralises`: each hides the value from the sinks of every kind, not only the kind it is safe for; write `neutralises: [<categories>]`\n", n, first)
 	}
 }
 

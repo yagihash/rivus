@@ -192,10 +192,10 @@ type scaleResult struct {
 }
 
 // registryNote is written into registry-w1.json: the 39 is a false trace that is fixed in place, not a goal.
-const registryNote = "other_sources_count 39 is a false trace that the test pins (it must not grow). Stage 2 of docs/DESIGN-shared-state.md brings it to 0: then set the profile free of the skip of checkCuratedReport (the registry code has no answer key yet) and write this file again."
+const registryNote = "other_sources_count 39 is a false trace that the test pins (it must not grow). The second stage of the shared-state work brings it to 0: then set the profile free of the skip of checkCuratedReport (the registry code has no answer key yet) and write this file again."
 
 // longlivedNote is written into longlived-w1.json: the 39 is a false trace that is fixed in place, not a goal.
-const longlivedNote = "other_sources_count 39 is a false trace that the test pins (it must not grow). The acceptance of stage 5 of docs/DESIGN-shared-state.md (a flow that tells the fields apart, the other field quiet) brings it to 0; registry stays the acceptance of stage 3. Then give the code an answer key and take the skip of checkCuratedReport out."
+const longlivedNote = "other_sources_count 39 is a false trace that the test pins (it must not grow). The acceptance of the fifth stage of the shared-state work (a flow that tells the fields apart, the other field quiet) brings it to 0; registry stays the acceptance of the third stage. Then give the code an answer key and take the skip of checkCuratedReport out."
 
 func scaleResultOf(rep *report.Report) scaleResult {
 	r := scaleResult{UncertaintyKinds: map[string]int{}, Findings: []string{}}

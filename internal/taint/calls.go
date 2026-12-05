@@ -1265,7 +1265,7 @@ func (s *state) noteDepBodies(ci *sg.Instr, cc *callCtx, fns []callee) {
 		return
 	}
 	sort.Strings(ids)
-	n := s.newNote(ci, KindDependencyBodyUnread, fmt.Sprintf("%d candidate(s) of %s have a body in a dependency that is not read (the model stands for them): what they hand on to an implementation of the project is not followed (rivus' limit, ADR-075)", len(ids), cc.sym), cc.sym)
+	n := s.newNote(ci, KindDependencyBodyUnread, fmt.Sprintf("%d candidate(s) of %s have a body in a dependency that is not read (the model stands for them): what they hand on to an implementation of the project is not followed (rivus' limit)", len(ids), cc.sym), cc.sym)
 	n.Candidates = ids
 }
 

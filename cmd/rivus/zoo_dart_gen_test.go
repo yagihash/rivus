@@ -24,7 +24,7 @@ import (
 //     committed (.gitignore): two pull requests that add a skeleton package do not touch a file in common.
 
 const zooDartPubspecHead = `name: zoo_cells
-description: "The cells of the Dart zoo (docs/DESIGN-zoo.md). rivus analyses this directory."
+description: "The cells of the Dart zoo. rivus analyses this directory."
 publish_to: none
 environment:
   sdk: ^3.10.0
@@ -32,7 +32,7 @@ dependencies:
 `
 
 const zooDartExecPubspecHead = `name: zoo_exec
-description: "The harness of the Dart zoo (docs/DESIGN-zoo.md): runs the cases with the recording zoo_mark. rivus does not analyse it."
+description: "The harness of the Dart zoo: runs the cases with the recording zoo_mark. rivus does not analyse it."
 publish_to: none
 environment:
   sdk: ^3.10.0

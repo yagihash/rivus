@@ -174,7 +174,7 @@ var oldIsolationFlags = map[string]string{
 	"container-max-output": "-isolation-max-output",
 	"container-env":        "-isolation-env",
 	"container-ro-mount":   "-isolation-read PATH (the build may read the path; there is no DST any more)",
-	"container-memory":     "(gone: the sandbox has no limit of memory; docs/rust-isolation.md)",
+	"container-memory":     "(gone: the sandbox has no limit of memory)",
 	"container-cpus":       "(gone: the sandbox has no limit of CPUs)",
 	"container-pids":       "(gone: the sandbox has no limit of processes)",
 	"rust-image":           "(gone: there is no image; the extractor runs under the sandbox of the system: Seatbelt on macOS, Landlock and seccomp on Linux)",

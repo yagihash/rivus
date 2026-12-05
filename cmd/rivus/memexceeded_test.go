@@ -157,7 +157,7 @@ func TestModelsCoverageSaysIncomplete(t *testing.T) {
 	idx, _ = w.index("idx-timeout", "-timeout", "1ns")
 	out, code = w.runCode("models", "coverage", "-index", idx)
 	if code != 0 {
-		t.Errorf("index, timeout: a saved index ends with 0 (ADR-120), got %d", code)
+		t.Errorf("index, timeout: a saved index ends with 0, got %d", code)
 	}
 	wantState(t, w.top(out), true, []string{report.ReasonTimeout})
 }
