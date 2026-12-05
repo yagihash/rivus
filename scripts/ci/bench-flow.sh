@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The job bench-flow. Usage: scripts/ci/bench-flow.sh [output directory (default: bench-out)]
 # It measures the flow of values (`make bench-flow`) and writes the result into the output directory; the workflow uploads that directory as an
-# artifact. The numbers of the classes do not fail the job yet; a measurement that classified no row does.
+# artifact. The numbers of the classes are a ratchet (scripts/bench/baseline.json, `benchcmp ratchet`): a worse silent_miss, false_positive or match
+# fails, and so does a better one while the baseline is not updated in the same change (`make bench-baseline`). A measurement that classified no row fails too.
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
 rm -rf "$out"
@@ -15,3 +16,5 @@ for l in "${langs[@]}"; do
   need_nonzero "rows classified ($l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l { n++ } END { print n + 0 }' "$out/rows.tsv")"
 done
 [ -s "$out/summary.md" ] || die "$out/summary.md is empty"
+# the ratchet: the counts of the rows against the baseline (a language that is not in the baseline, or not measured, fails)
+go run ./scripts/benchcmp ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline.json | tee -a "$out/summary.md" >&2
