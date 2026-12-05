@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"sort"
@@ -78,7 +79,8 @@ func parseLangs(list string) ([]Lang, error) {
 }
 
 func render(name, tmpl string, data any) (string, error) {
-	t, err := template.New(name).Parse(tmpl)
+	// q writes the words as one YAML string (a double quoted one, which a JSON string is): a path with ": " or " #" in it stays one value
+	t, err := template.New(name).Funcs(template.FuncMap{"q": func(s ...string) string { b, _ := json.Marshal(strings.Join(s, "")); return string(b) }}).Parse(tmpl)
 	if err != nil {
 		return "", err
 	}
