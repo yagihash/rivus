@@ -1,7 +1,7 @@
 # The page (index.html) of the site. Arguments: $cov, $rows (--slurpfile: an array holding the array of rows), $classes (the order of coverage.json), $hist (history.jsonl as text).
 def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
-# A string for a CSS selector ("..."): the quote, the backslash, a newline and < (so that </style> cannot end the style) are escaped.
-def cssstr: "\"" + (tostring | gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("<"; "\\3c ") | gsub("\n"; "\\a ")) + "\"";
+# A string for a CSS selector ("..."): the quote, the backslash, a newline, other control characters and < (so that </style> cannot end the style) are escaped.
+def cssstr: "\"" + (tostring | gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("<"; "\\3c ") | gsub("\n"; "\\a ") | gsub("\r"; "\\d ") | gsub("\t"; "\\9 ") | gsub("[\u0000-\u001f\u007f]"; "\\fffd ")) + "\"";
 def sha: sub(" .*$"; "");
 def names: {match: "正しく検出", match_caveat: "正しく検出(注意つき)", silent_miss: "サイレントな見逃し", uncertain_miss: "uncertainty つきの見逃し",
             false_positive: "誤検出", uncertain_false_positive: "uncertainty つきの誤検出", control_ok: "検出なし(正常)", implicit_reported: "暗黙の流れ: 検出された", implicit_not_reported: "暗黙の流れ: 検出されない"};
@@ -23,7 +23,7 @@ def list($t): (total($t)) as $d
       | "<li class=\"k k-" + $e.value + (if $n == 0 then " zero" else "" end) + (if $e.key == 0 then " first" else "" end) + "\">" + ($e.value | sw) + "<span style=\"color:var(--ink)\">" + (names[$e.value] | esc) + "</span><span class=\"n\">" + ($n | tostring) + "</span><span class=\"p\">" + pct($n; $d) + "</span></li>"] | join("")) + "</ul>";
 # A count of a mark (line_only, approx): null is a measurement from before the field (unknown, not 0).
 def mk($t; $c): if $t == null then "不明" else ($t[$c] // 0 | tostring) end;
-def marks($v): "<p class=\"sub\">LineOnly(列が合わず行だけ合う): 見逃し " + mk($v.line_only; "silent_miss") + " · uncertainty つきの見逃し " + mk($v.line_only; "uncertain_miss") + " · 検出なし " + mk($v.line_only; "control_ok") + "<br>呼び先の近似で uncertainty ありになった行: 注意つき " + mk($v.approx; "match_caveat") + " · 見逃し " + mk($v.approx; "uncertain_miss") + " · 誤検出 " + mk($v.approx; "uncertain_false_positive") + "</p>";
+def marks($v): "<p class=\"sub\">LineOnly(列が合わず行だけ合う): 見逃し " + mk($v.line_only; "silent_miss") + " · uncertainty つきの見逃し " + mk($v.line_only; "uncertain_miss") + " · 検出なし " + mk($v.line_only; "control_ok") + " · 暗黙の流れ: 検出されない " + mk($v.line_only; "implicit_not_reported") + "<br>呼び先の近似で uncertainty ありになった行: 注意つき " + mk($v.approx; "match_caveat") + " · 見逃し " + mk($v.approx; "uncertain_miss") + " · 誤検出 " + mk($v.approx; "uncertain_false_positive") + "</p>";
 def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z" else "" end) + "\">" + ($t[.] // 0 | tostring) + "</td>") | join(""));
 
 ($hist | split("\n") | map(select(length > 0) | fromjson)) as $h
@@ -35,6 +35,8 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
 | ([$langs[] | "main:has([id=" + ("fl-" + .  | cssstr) + "]:checked) #rows-table tbody tr:not([data-lang=" + cssstr + "]){display:none}"] + [$classes[] | "main:has([id=" + ("fc-" + . | cssstr) + "]:checked) #rows-table tbody tr:not([data-class=" + cssstr + "]){display:none}"] | join("\n")) as $filter
 | ([$h[] | .total.silent_miss // 0]) as $sm
 | (($sm | max) // 0 | if . < 1 then 1 else . end) as $top
+# A row of history.jsonl from before the implicit flows had classes of their own (00037, #776) has no implicit_* key in its total, and counts the implicit rows in silent_miss: its silent_miss is not comparable with a newer one.
+| ([$h[] | .total | has("implicit_reported")]) as $new
 | ($h | length) as $hn
 | (if $hn < 2 then 320 else 40 + (($hn - 1) * (if $hn > 60 then 12 else 40 end)) end | if . < 640 then 640 else . end) as $W
 | def px($i): if $hn < 2 then $W / 2 else 40 + ($i * (($W - 80) / ($hn - 1))) end;
@@ -64,9 +66,9 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
 (if $hn > 1 then "<text x=\"\(px($hn - 1))\" y=\"195\" text-anchor=\"end\">" + ($h[-1].rivus | sha | .[0:7] | esc) + "</text>" else "" end),
 "</svg>",
 "<details><summary>コミットごとの内訳(\($hn))</summary><table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th>割合</th><th class=\"r\">見逃し</th><th class=\"r\">増減</th><th class=\"r\">LineOnly の見逃し</th></tr></thead><tbody>",
-([range(0; $hn) as $i | $h[$i] as $e | ($sm[$i] - (if $i > 0 then $sm[$i - 1] else $sm[$i] end)) as $d
-   | "<tr><td><code>" + ($e.rivus | sha | .[0:12] | esc) + "</code></td><td><code>" + ($e.rivus_bench | sha | .[0:12] | esc) + "</code></td><td>" + ($e.langs | keys | join(", ") | esc) + "</td><td>" + band($e.total; "mini") + "</td><td class=\"r\">\($sm[$i])</td><td class=\"r " + (if $d > 0 then "up" elif $d < 0 then "down" else "z" end) + "\">" + (if $d > 0 then "▲ +\($d)" elif $d < 0 then "▼ \($d)" else "±0" end) + "</td><td class=\"r\">" + mk($e.line_only; "silent_miss") + "</td></tr>"] | reverse | join("")),
-"</tbody></table></details></div>",
+([range(0; $hn) as $i | $h[$i] as $e | ($i > 0 and $new[$i] != $new[$i - 1]) as $cut | ($sm[$i] - (if $i > 0 then $sm[$i - 1] else $sm[$i] end)) as $d
+   | "<tr><td><code>" + ($e.rivus | sha | .[0:12] | esc) + "</code></td><td><code>" + ($e.rivus_bench | sha | .[0:12] | esc) + "</code></td><td>" + ($e.langs | keys | join(", ") | esc) + "</td><td>" + band($e.total; "mini") + "</td><td class=\"r\">\($sm[$i])</td><td class=\"r " + (if $cut then "z" elif $d > 0 then "up" elif $d < 0 then "down" else "z" end) + "\">" + (if $cut then "境目" elif $d > 0 then "▲ +\($d)" elif $d < 0 then "▼ \($d)" else "±0" end) + "</td><td class=\"r\">" + mk($e.line_only; "silent_miss") + "</td></tr>"] | reverse | join("")),
+"</tbody></table><p class=\"sub\">「境目」: 暗黙の流れを見逃しに数えていた古い行と、暗黙の流れを別の分類にした新しい行(#776 以降)の間です。見逃しの数え方が違うので、差は出していません。</p></details></div>",
 "<h2 id=\"notes\">計測の注意</h2><div class=\"trend\"><p><b>呼び先の近似。</b>rivus の出力に呼び出しグラフはないので、行が呼ぶ関数は、フィクスチャのソースから読んでいます。<code>x.m</code> は、<code>x</code> の型を解かず、フィクスチャの中の <code>m</code> という名前の全部のメソッドとして扱います。関係のないメソッドの uncertainty も、その行の uncertainty に数えるので、サイレントな見逃しは少なめに出て、「uncertainty つきの見逃し」に寄ります(Dart は呼び先を解かないので、対象外)。上の「呼び先の近似で uncertainty ありになった行」は、<code>x.m</code> の推測を外すと uncertainty がなくなる行の数です(正確に解いても、なくなるかもしれない行。分類は変えず、内数です)。</p><p><b>LineOnly。</b>列が合わず、行だけ合う行です(位置の取り方が、正解と rivus で違う所)。分類(サイレントな見逃し、uncertainty つきの見逃し、検出なし)には含めて数えているので、本当の見逃しと、位置の取り方が違うだけの行は、この欄で分けて見てください。古い測定にはこの欄がなく、「不明」と出します(0 ではありません)。</p></div>",
 "<h2 id=\"rows\">行ごとの表</h2><p class=\"lead\">\($N) 行。各行の id は、rivus-bench の該当の行(固定したコミット)へのリンクです。</p>",
 "<div class=\"filters\" aria-label=\"絞り込み\"><fieldset><legend>言語</legend><input type=\"radio\" name=\"fl\" id=\"fl-all\" checked><label for=\"fl-all\">すべて</label>" + ([$langs[] | "<input type=\"radio\" name=\"fl\" id=\"fl-\(. | esc)\"><label for=\"fl-\(. | esc)\">\(. | esc)</label>"] | join("")) + "</fieldset>",

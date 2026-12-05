@@ -227,7 +227,7 @@ func stepFuncs(steps []taint.Step) string {
 }
 
 // TestDeterministicLargeSCC: testdata/scc has a strongly connected component of 8 functions or more, which is
-// gone through round by round (engine.go: parallelSCC), each function against the summaries the last round left,
+// gone through round by round (engine_schedule.go: parallelSCC), each function against the summaries the last round left,
 // whatever -workers is. The other inputs of these tests have no such component. With -workers 1 it used to be gone
 // through one function at a time, so the representative paths and the stats differed (R-43). The whole
 // output (findings, uncertainties, stats) is the same for -workers 1, 2, 16 and the default.
