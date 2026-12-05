@@ -82,7 +82,7 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 		res.Findings = append(res.Findings, Finding{Source: src.normalize(f.Source.pos()), Sink: src.normalize(f.Sink.pos())})
 	}
 	for _, u := range j.Uncertainties {
-		if isHarnessSymbol(u.Symbol) {
+		if isHarnessSymbol(u.Symbol) || (src == nil && isHarnessFile(u.Position.File)) {
 			continue
 		}
 		res.Uncertainties = append(res.Uncertainties, Uncertainty{Func: funcName(u.Func), InFixture: src.inside(u.Position.File)})
@@ -95,6 +95,13 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 // fixture, but the uncertainty is about the harness and says nothing of the function of the row: it is not counted.
 func isHarnessSymbol(sym string) bool {
 	return strings.HasPrefix(sym, "package:rivus_bench_rt/") || strings.HasPrefix(sym, modulePath+"/harness/")
+}
+
+// isHarnessFile says whether file, as rivus prints it, is a file of the Dart harness of rivus-bench (harness/rt/dart/lib/rt.dart, an absolute path:
+// it is a path: dependency). Without the Source of the fixture (Dart) every file with a name would count as a file of the fixture, so the
+// uncertainties in the bodies of rt (p, t, runSeq, ...) would be counted for the function of a row that has the same name. None has today; this keeps it so.
+func isHarnessFile(file string) bool {
+	return strings.Contains(filepath.ToSlash(file), "/harness/rt/dart/")
 }
 
 // funcName turns "github.com/x/y.flow_a.func1" into "flow_a" and "github.com/x/y.(*T).m.func1" into "T.m": the part after the last "/", without
