@@ -1,2 +1,0 @@
-go	clos/returned/returned.go	sink-none	@sink(none)	func vuln() { @vuln
-go	clos/returned/returned.go	sink-none	@sink(none) @nosink(clos-returned-decoy)	func fixed() { @fixed

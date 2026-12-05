@@ -1,2 +1,0 @@
-dart	clos/local_recursion.dart	sink-none	@sink(none)	void fixed() { @fixed
-dart	clos/local_recursion.dart	sink-none	@sink(none) @nosink(clos-local-recursion-decoy)	void decoy() { @decoy

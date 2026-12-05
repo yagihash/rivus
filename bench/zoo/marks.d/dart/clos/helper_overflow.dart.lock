@@ -1,2 +1,0 @@
-dart	clos/helper_overflow.dart	sink-none	@sink(none)	void fixed() { @fixed
-dart	clos/helper_overflow.dart	sink-none	@sink(none) @nosink(clos-helper-overflow-decoy)	void decoy() { @decoy

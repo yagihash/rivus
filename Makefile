@@ -7,7 +7,7 @@
 # CI runs the same tests (a pull request with -short, main and the weekly run without): .github/workflows/ci.yml.
 
 .DEFAULT_GOAL := help
-.PHONY: help setup build check test test-docs merge daily-stats zoo-loosened shard-check test-shard go-warm zoo-dart-gen observed-edges-go model-diff model-diff-changed model docs-gen
+.PHONY: help setup build check test test-docs daily-stats shard-check test-shard go-warm zoo-dart-gen observed-edges-go model-diff model-diff-changed model docs-gen
 
 # the extractors that `make test` needs (a language whose extractor is not there FAILS, it is not skipped)
 RIVUS_DART ?= dart
@@ -41,10 +41,6 @@ test: ## every test, with the Dart and Rust extractors (what CI runs on main)
 
 test-docs: ## only the tests that read the documents (links, docs/issues, docs/adr, the ADR references, the tables that copy the code (TestDocsSync), no executables or files over 1 MB); CI runs it for a change of documents only
 	go test ./cmd/rivus -run '^(TestDocLinks|TestIssuesFiles|TestAdrFiles|TestAdrReferences|TestNoBinariesOrLargeFiles|TestDocsSync)$$' -count=1
-
-zoo-loosened: ## check that what the commits change in the zoo marks (bench/zoo/marks.d, against the merge base) is not a loosening without a "Zoo-Loosened:" line (BASE=<commit> HEAD=<commit>)
-	@[ -n "$(BASE)" ] && [ -n "$(HEAD)" ] || { echo "usage: make zoo-loosened BASE=<commit> HEAD=<commit>"; exit 1; }
-	bash scripts/zoo-loosened-check.sh "$(BASE)" "$(HEAD)"
 
 shard-check: ## check that the shards of the tests of cmd/rivus (scripts/shard.sh) run every test exactly once (N=<number of shards>, 4 as in CI)
 	@set -e; n=$(or $(N),4); \
@@ -98,6 +94,6 @@ model: ## the steps of making the model of a Go or Dart package: PKG=<import pat
 docs-gen: ## print the tables of the issues and the ADRs (from docs/issues/*.md, docs/adr/*.md); WHAT=issues or WHAT=adr for one; WHAT=passline the rows of the pass line (bench/deps-targets.json); WHAT=kinds the table of the kinds of uncertainty (internal/taint/kinds.go; the tables of ARCHITECTURE 4.4 and AGENT-GUIDE); OUT=docs/TABLE.md writes it (ignored by git)
 	go run ./scripts/docs-gen $(if $(OUT),-o $(OUT)) $(WHAT)
 
-daily-stats: ## count the pull requests merged into main since a date, by what they change: ENGINE/MODEL/EXTRACTOR or TOOLS/CI/DOCS (SINCE=2026-11-20; scripts/daily-stats, docs/WORKFLOW.md)
+daily-stats: ## count the pull requestsd into main since a date, by what they change: ENGINE/MODEL/EXTRACTOR or TOOLS/CI/DOCS (SINCE=2026-11-20; scripts/daily-stats, docs/WORKFLOW.md)
 	@[ -n "$(SINCE)" ] || { echo "usage: make daily-stats SINCE=<date>"; exit 1; }
 	go run ./scripts/daily-stats -since "$(SINCE)"

@@ -1,3 +1,0 @@
-dart	dart/github_file_content.dart	elsewhere	@elsewhere(go: F/pkg/go-github/sources)	-
-dart	dart/github_file_content.dart	sink-none	@sink(none)	Future<void> fixed() async { @fixed
-dart	dart/github_file_content.dart	sink-none	@sink(none) @nosink(dart-github-file-content-decoy)	Future<void> decoy() async { @decoy

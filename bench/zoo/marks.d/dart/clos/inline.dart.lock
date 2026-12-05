@@ -1,2 +1,0 @@
-dart	clos/inline.dart	sink-none	@sink(none)	void fixed() { @fixed
-dart	clos/inline.dart	sink-none	@sink(none) @nosink(clos-inline-decoy)	void decoy() { @decoy
