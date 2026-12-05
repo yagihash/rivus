@@ -12,7 +12,15 @@
 #                  "langs":{"<lang>":{"total":{"<class>":n,...},"kinds":{"<kind>":{"<class>":n,...}}}}}
 #                  <class> is one of match, match_caveat, silent_miss, uncertain_miss, false_positive, uncertain_false_positive, control_ok
 #                  (every class is present, 0 when none). A "(with changes)" after a sha means the work tree was not clean.
-#   history.jsonl  a line per commit of rivus, in the order of measurement: {"rivus":..., "rivus_bench":..., "total":{<class>:n}, "langs":{"<lang>":{<class>:n}}}.
+#                  Fields that were added later, with schema still 1 (the rule: a field is only added, the meaning of the others never changes, so a reader of
+#                  schema 1 that ignores what it does not know keeps working; a change of a meaning or a removal is schema 2): "line_only" and "approx" at the top
+#                  and in every "langs.<lang>": {"<class>":n,...} of the rows that carry the mark (a part of the class, never added to it). line_only: found on its
+#                  lines but not at its columns (silent_miss, uncertain_miss, control_ok only). approx: its uncertainty may come only from the guess of the callees
+#                  (`x.m` is every method m of the fixture; match_caveat, uncertain_miss, uncertain_false_positive only). Both are null when the rows.tsv has no
+#                  such column (an older artifact): unknown, not 0.
+#   history.jsonl  a line per commit of rivus, in the order of measurement: {"rivus":..., "rivus_bench":..., "total":{<class>:n}, "langs":{"<lang>":{<class>:n}},
+#                  "line_only":{<class>:n}, "approx":{<class>:n}} (the last two as in coverage.json; the lines of older commits do not have them: a reader takes
+#                  a missing one as unknown, not 0).
 #                  A commit that is already in the file is not added again.
 #   latest/        the files of the artifact (rows.tsv, summary.md) as they are.
 source "$(dirname "$0")/lib.sh"
@@ -33,22 +41,23 @@ cp -R "$art"/. "$site/latest"/
 # The rows as JSON (the table has a header line; a tab or a newline never occurs inside a value, benchcmp keeps them out).
 rows=$(jq -R -s '
   split("\n") | map(select(length > 0) | split("\t")) | .[1:]
-  | map({lang: .[0], fixture: .[1], kind: .[2], id: .[3], func: .[4], source: .[5], sink: .[6], flow: .[7], implicit: .[8], class: .[9]})' "$site/latest/rows.tsv")
+  | map({lang: .[0], fixture: .[1], kind: .[2], id: .[3], func: .[4], source: .[5], sink: .[6], flow: .[7], implicit: .[8], class: .[9], line_only: .[10], approx: .[11]})' "$site/latest/rows.tsv")
 need_nonzero "rows" "$(jq length <<<"$rows")"
 
 classes='["match","match_caveat","silent_miss","uncertain_miss","false_positive","uncertain_false_positive","control_ok"]'
 cov=$(jq -n --argjson rows "$rows" --argjson classes "$classes" --arg rivus "$rivus_sha" --arg bench "$bench_sha" '
   def tally: . as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c)) | length));
+  def marked($f): if any(.[]; .[$f] != null) then (. as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c and .[$f] == "true")) | length))) else null end;
   { schema: 1, rivus: $rivus, rivus_bench: $bench,
     languages: ($rows | map(.lang) | unique),
-    total: ($rows | tally),
-    langs: ($rows | group_by(.lang) | map({key: .[0].lang, value: {total: tally, kinds: (group_by(.kind) | map({key: .[0].kind, value: tally}) | from_entries)}}) | from_entries) }')
+    total: ($rows | tally), line_only: ($rows | marked("line_only")), approx: ($rows | marked("approx")),
+    langs: ($rows | group_by(.lang) | map({key: .[0].lang, value: {total: tally, line_only: marked("line_only"), approx: marked("approx"), kinds: (group_by(.kind) | map({key: .[0].kind, value: tally}) | from_entries)}}) | from_entries) }')
 jq -S . <<<"$cov" > "$site/coverage.json"
 
 # History: append this commit unless it is there already. No history is an empty start.
 hist=$site/history.jsonl
 [ -f "$hist" ] || : > "$hist"
-line=$(jq -c '{rivus, rivus_bench, total, langs: (.langs | map_values(.total))}' <<<"$cov")
+line=$(jq -c '{rivus, rivus_bench, total, langs: (.langs | map_values(.total)), line_only, approx}' <<<"$cov")
 if [ -n "$(jq -c --arg r "$rivus_sha" 'select(.rivus == $r)' "$hist")" ]; then
   log "history.jsonl already has $rivus_sha"
 else

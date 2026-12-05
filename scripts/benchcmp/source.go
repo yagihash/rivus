@@ -18,6 +18,7 @@ type Source struct {
 	files   map[string]bool     // base names of the .go files of the fixture
 	startOf map[Pos]Pos         // the opening parenthesis of a call -> the start of the call expression
 	callees map[string][]string // function -> the functions of the fixture that its body names, sorted
+	direct  map[string][]string // callees without the guess of x.m (every method m of the fixture): the functions named as identifiers only, sorted
 	funcs   map[string]bool     // the functions and methods that the fixture declares
 }
 
@@ -32,7 +33,7 @@ func LoadSource(dir string) (*Source, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Source{dir: abs, files: map[string]bool{}, startOf: map[Pos]Pos{}, callees: map[string][]string{}, funcs: map[string]bool{}}
+	s := &Source{dir: abs, files: map[string]bool{}, startOf: map[Pos]Pos{}, callees: map[string][]string{}, direct: map[string][]string{}, funcs: map[string]bool{}}
 	fset := token.NewFileSet()
 	var decls []*ast.FuncDecl
 	for _, n := range names {
@@ -75,6 +76,7 @@ func LoadSource(dir string) (*Source, error) {
 	}
 	for _, d := range decls {
 		set := map[string]bool{}
+		dset := map[string]bool{}
 		ast.Inspect(d.Body, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
@@ -82,28 +84,37 @@ func LoadSource(dir string) (*Source, error) {
 				for _, m := range methods[x.Sel.Name] {
 					set[m] = true
 				}
-				ast.Inspect(x.X, func(n ast.Node) bool { return visitIdent(n, s, set) })
+				ast.Inspect(x.X, func(n ast.Node) bool { return visitIdent(n, s, set, dset) })
 				return false
 			case *ast.Ident:
-				return visitIdent(n, s, set)
+				return visitIdent(n, s, set, dset)
 			}
 			return true
 		})
 		name := declName(d)
 		delete(set, name)
-		for c := range set {
-			s.callees[name] = append(s.callees[name], c)
-		}
-		sort.Strings(s.callees[name])
+		delete(dset, name)
+		s.callees[name] = sortedSet(set)
+		s.direct[name] = sortedSet(dset)
 	}
 	return s, nil
 }
 
-func visitIdent(n ast.Node, s *Source, set map[string]bool) bool {
+func visitIdent(n ast.Node, s *Source, set, dset map[string]bool) bool {
 	if id, ok := n.(*ast.Ident); ok && s.funcs[id.Name] {
 		set[id.Name] = true
+		dset[id.Name] = true
 	}
 	return true
+}
+
+func sortedSet(set map[string]bool) []string {
+	var out []string
+	for c := range set {
+		out = append(out, c)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // declName is "f" for a function and "T.m" for a method (the same as funcName gives for the symbol that rivus prints).
@@ -135,16 +146,30 @@ func declName(d *ast.FuncDecl) string {
 
 // Reach is fn and every function of the fixture that it calls, directly or not. The functions are the ones that a body names: a call, a function
 // passed as a value, a method called on any value (all the methods of that name). Without a Source it is fn alone.
+//
+// The last part is an approximation: `x.m` is every method named m of the fixture, whatever the type of x is. A function that is not the callee
+// is counted, so that the uncertainty of an unrelated method can make a row "uncertain": the silent misses come out fewer than they are (they go to
+// UncertainMiss). ReachExact is the reach without that guess; see Result.approxFor.
 func (s *Source) Reach(fn string) map[string]bool {
+	return reach(fn, s, func(s *Source) map[string][]string { return s.callees })
+}
+
+// ReachExact is Reach without the methods that are only named by `x.m` (the functions named as identifiers are kept): a subset of Reach.
+func (s *Source) ReachExact(fn string) map[string]bool {
+	return reach(fn, s, func(s *Source) map[string][]string { return s.direct })
+}
+
+func reach(fn string, s *Source, edges func(*Source) map[string][]string) map[string]bool {
 	out := map[string]bool{fn: true}
 	if s == nil {
 		return out
 	}
+	e := edges(s)
 	queue := []string{fn}
 	for len(queue) > 0 {
 		f := queue[0]
 		queue = queue[1:]
-		for _, c := range s.callees[f] {
+		for _, c := range e[f] {
 			if !out[c] {
 				out[c] = true
 				queue = append(queue, c)

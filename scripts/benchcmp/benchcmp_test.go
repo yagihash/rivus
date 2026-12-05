@@ -165,10 +165,10 @@ func TestTSVAndSummary(t *testing.T) {
 	if a.String() != b.String() {
 		t.Error("not deterministic")
 	}
-	want := "lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\n" +
-		"go\ta--v\ta\ta\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\tfalse\tmatch\n" +
-		"go\ta--v\ta\tz\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\tfalse\tfalse\tfalse_positive\n" +
-		"go\tb--v\tb\tb\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\ttrue\tmatch\n"
+	want := "lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\n" +
+		"go\ta--v\ta\ta\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\tfalse\tmatch\tfalse\tfalse\n" +
+		"go\ta--v\ta\tz\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\tfalse\tfalse\tfalse_positive\tfalse\tfalse\n" +
+		"go\tb--v\tb\tb\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\ttrue\tmatch\tfalse\tfalse\n"
 	if a.String() != want {
 		t.Errorf("tsv:\n%s\nwant:\n%s", a.String(), want)
 	}

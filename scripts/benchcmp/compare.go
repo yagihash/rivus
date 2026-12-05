@@ -60,6 +60,8 @@ type Row struct {
 	Class Class
 	// LineOnly: the row is not reported at its columns but is on its lines (see Result.foundOnLines): a place that the two sides read differently.
 	LineOnly bool
+	// Approx: the uncertainty of the row may be only the one of the guess of the callees (see Result.approxFor). Only a row with an uncertainty has it.
+	Approx bool
 }
 
 // Kind is the kind of syntax of the fixture of the row.
@@ -70,7 +72,8 @@ func ClassifyAll(lang string, rows []Truth, res *Result) []Row {
 	out := make([]Row, 0, len(rows))
 	for _, t := range rows {
 		c := Classify(t, res)
-		out = append(out, Row{Lang: lang, Truth: t, Class: c, LineOnly: (c == SilentMiss || c == UncertainMiss || c == ControlOK) && res.foundOnLines(t)})
+		out = append(out, Row{Lang: lang, Truth: t, Class: c, LineOnly: (c == SilentMiss || c == UncertainMiss || c == ControlOK) && res.foundOnLines(t),
+			Approx: (c == MatchCaveat || c == UncertainMiss || c == UncertainFalsePositive) && res.approxFor(t.Func)})
 	}
 	return out
 }
@@ -90,9 +93,14 @@ func SortRows(rows []Row) {
 }
 
 // Counts is the number of rows of each class; Implicit counts the flows by control dependence apart (a control is never counted there).
+//
+// LineOnly and Approx count apart the rows that have the mark (Row.LineOnly, Row.Approx), by class, the flows by control dependence with the others.
+// They are a part of Plain and Implicit, never added to them.
 type Counts struct {
 	Plain    [numClasses]int
 	Implicit [numClasses]int
+	LineOnly [numClasses]int
+	Approx   [numClasses]int
 }
 
 // Total is the number of rows.
@@ -105,6 +113,12 @@ func (c Counts) Total() int {
 }
 
 func (c *Counts) add(r Row) {
+	if r.LineOnly {
+		c.LineOnly[r.Class]++
+	}
+	if r.Approx {
+		c.Approx[r.Class]++
+	}
 	if r.Flow && r.Implicit {
 		c.Implicit[r.Class]++
 	} else {
