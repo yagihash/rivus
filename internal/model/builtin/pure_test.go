@@ -117,7 +117,7 @@ func TestPureFunctionsThatReturnDataAreReviewed(t *testing.T) {
 	for _, c := range carriers {
 		got[c] = true
 		if !reviewed[c] {
-			t.Errorf("%s is pure and returns data: read whether the result can hold an argument (docs/MODELING.md, \"When a function may be pure\"); write a flow if it can, add it to testdata/pure-carriers.txt if not", c)
+			t.Errorf("%s is pure and returns data: read whether the result can hold an argument; write a flow if it can, add it to testdata/pure-carriers.txt if not", c)
 		}
 	}
 	for r := range reviewed {
