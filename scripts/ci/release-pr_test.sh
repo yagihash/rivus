@@ -11,7 +11,7 @@ echo x > "$t/repo/a.go"; echo x > "$t/repo/CHANGELOG.md"
 g add -A; g commit -qm base; base=$(g rev-parse HEAD)
 echo y >> "$t/repo/CHANGELOG.md"; g commit -qam changelog; only=$(g rev-parse HEAD)
 echo y >> "$t/repo/a.go"; g commit -qam code; mixed=$(g rev-parse HEAD)
-g commit -q --allow-empty -m empty; empty=$(g rev-parse HEAD)
+g checkout -q -b empty-branch "$base"; g commit -q --allow-empty -m empty; empty=$(g rev-parse HEAD)
 
 # the fake gh: prints $t/gh-answers/N-th line (the last one repeats) for each call
 mkdir "$t/bin"
@@ -33,6 +33,7 @@ grep -q 'files: 1' "$t/out" && grep -q "base commit: $base" "$t/out" && grep -q 
 ! run "completed success" -- "$base" "$mixed" || die "another file passed"
 grep -q 'a.go' "$t/out" || die "the other file is not named"
 ! run "completed success" -- "$base" "$empty" || die "no file changed, and it passed"
+grep -q 'files changed: 0' "$t/out" || die "no file changed, and the output does not say so"
 ! run "completed failure" -- "$base" "$only" || die "a failed CI of the base passed"
 ! run "none -" -- "$base" "$only" || die "a base without a run passed"
 ! run "in_progress -" -- "$base" "$only" || die "a CI that does not finish passed"
