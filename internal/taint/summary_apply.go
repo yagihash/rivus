@@ -1,0 +1,342 @@
+package taint
+
+import (
+	"strings"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// applySummary applies the summary of a callee at a call site.
+func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, notes []*Uncertainty, extra []Guard) {
+	if s.eng.opts.CharTaint {
+		// what the function does with a character is in its summary (the elements that are one): no call of a model here
+		prevMark, prevNo := s.markChar, s.noChar
+		s.markChar, s.noChar = false, false
+		defer func() { s.markChar, s.noChar = prevMark, prevNo }()
+	}
+	var widenedNotes []*Uncertainty // notes + out_widened, made on the first element of a widened output
+	var callRare *whyRare           // what the hops of this call that have only its notes share
+	sum := s.eng.summaryOf(fn)
+	if sum == nil {
+		return // not analysed yet; a later round picks it up
+	}
+	if sum.Coarse != nil {
+		// every hop of this call has the note (made once, shared like the notes of a call)
+		n := s.pathNote(KindDepthLimit, sccCoarsenedDetail(s.eng.funcID(fn)), cc.in.Pos)
+		n.CoarsenedSCC = sum.Coarse.info
+		notes = appendNote(notes, n)
+	}
+	argv := append(cc.argv(), bindings...)
+	// A callee may take optional parameters that the call leaves out (an
+	// override can add them): what is not passed carries nothing.
+	if want := len(fn.Params) + len(fn.FreeVars); len(argv) < want && len(bindings) == 0 {
+		if len(fn.FreeVars) > 0 && usesCaptures(sum, len(fn.Params)) {
+			// The closure is called where the values it captured are not at hand (a helper
+			// that was given it): they are filled in as nothing, and the flows that go
+			// through them are not followed. That is said, not left silent.
+			s.noteUnboundCapture(cc, fn)
+		}
+		for len(argv) < want {
+			argv = append(argv, &sg.Value{Kind: sg.KUndef})
+		}
+	}
+	if len(argv) != len(fn.Params)+len(fn.FreeVars) {
+		s.unmodeled(cc, s.newNote(cc.in, KindUnresolvedCallee, "the arguments do not match the parameters of "+s.eng.funcID(fn), cc.sym))
+		return
+	}
+	desc := "call " + s.eng.funcID(fn)
+	info := s.newCallInfo(cc, argv)
+	// Within one application the same symbolic element is expanded many
+	// times; the actual arguments do not change meanwhile.
+	s.collectMemo = map[Loc][]found{}
+	s.expandMemo = map[Elem][]expanded{}
+	// A call through an interface whose method has a pointer receiver: the interface holds
+	// the pointer's target below "/*" (make_interface), the summary speaks of the target.
+	s.recvBoxed = cc.in.Callee != nil && cc.in.Callee.Kind == ir.CalleeDynamic && cc.recv != nil && !pointerLike(cc.recv) &&
+		len(fn.Params) > 0 && pointerLike(fn.Params[0])
+	defer func() {
+		s.collectMemo, s.expandMemo, s.recvBoxed = nil, nil, false
+		clear(s.expBuf)
+		s.expBuf = s.expBuf[:0]
+	}()
+	for _, i := range sum.Opaque {
+		if i < len(argv) {
+			s.markOpaque(argv[i], cc.in)
+		}
+	}
+	for _, i := range sum.UnresolvedParams {
+		if i >= len(argv) {
+			continue
+		}
+		// a function that is held in what is passed at the parameter i is called there, and which one is not known
+		if !s.inDep() {
+			s.newNote(cc.in, KindUnresolvedCallee, "the function that is passed as "+paramPhrase(fn, i)+" of "+s.eng.funcID(fn)+" (or one that it holds) is called there, and which function it is is not known: none is followed", s.eng.funcID(fn))
+		}
+		if a := argv[i]; a != nil && a.Kind == sg.KParam && a.Func == s.fn {
+			if s.unresolved == nil {
+				s.unresolved = map[int]bool{}
+			}
+			s.unresolved[a.Param] = true
+		}
+	}
+	for _, cs := range sum.CharStopped {
+		if cs.Param >= len(argv) {
+			continue
+		}
+		// what is passed there is what the elements say, whatever the form of the value (the parameter itself, a field of it, a
+		// value made of it, a local that holds it): data of a source makes a note on this call, and the symbolic element of a
+		// parameter of this function passes the stop on to its callers (the smallest function id stays)
+		real := false
+		for _, x := range s.expandElem(ParamElem(cs.Param, ""), argv) {
+			switch x.E.Kind {
+			case Real:
+				real = true
+			case Param:
+				s.noteCharStopped(int(x.E.Param), cs.Func)
+			}
+		}
+		if real && !s.inDep() {
+			s.newNote(cc.in, KindNumericStop, charStopDetail+cs.Func+": the data passed as "+paramPhrase(fn, cs.Param)+" of "+s.eng.funcID(fn)+" is read one character at a time there and becomes a number: it is not followed past that (-numeric-taint follows it)", cs.Func)
+		}
+	}
+	for _, i := range sum.LimitedParams {
+		if i >= len(argv) {
+			continue
+		}
+		// what is passed at the parameter i is called there through a call that has more candidates than rivus keeps: the
+		// caller is told, whatever the argument looks like (a closure, a variable, a value that holds one)
+		if !s.inDep() {
+			s.newNote(cc.in, KindDepthLimit, "candidate_limit: what is passed as "+paramPhrase(fn, i)+" of "+s.eng.funcID(fn)+" is called there through a value that more than "+itoa(ir.ValueEnumerateMost)+" functions may reach; none of them is followed (rivus' limit, not the code's)", s.eng.funcID(fn))
+		}
+		// and a function that passes its own parameter on passes the limit on to its callers
+		if a := argv[i]; a != nil && a.Kind == sg.KParam && a.Func == s.fn {
+			if s.limited == nil {
+				s.limited = map[int]bool{}
+			}
+			s.limited[a.Param] = true
+		}
+	}
+	for _, o := range sum.Outputs {
+		var dsts []Loc
+		var mirrored map[Loc]int // destinations that are there only because of ptrAlias / copyOf
+		switch o.Kind {
+		case OutResult:
+			if cc.noResult {
+				continue // a sanitizer says the result is clean: the body is read for the rest
+			}
+			if cc.rd != nil {
+				// the result of a callback goes where the row says (the first one only)
+				if o.Index == 0 {
+					for _, l := range cc.rd.ret {
+						dsts = append(dsts, Loc{l.Root, l.Path + o.Path})
+					}
+				}
+			} else if o.Index < len(cc.roots) {
+				dsts = []Loc{{cc.roots[o.Index], o.Path}}
+			}
+		case OutThrow:
+			if cc.rd != nil && cc.rd.throwSet {
+				for _, l := range cc.rd.throw {
+					dsts = append(dsts, Loc{l.Root, l.Path + o.Path})
+				}
+			} else if !cc.made {
+				dsts = []Loc{{excRoot(), o.Path}}
+			}
+		case OutParam:
+			if o.Index < len(argv) {
+				// an interface value made of a pointer: the write is to what the pointer points to as well
+				dsts = append(dsts, s.ifaceTargets(argv[o.Index], o.Path)...)
+				for _, l := range s.locs(argv[o.Index]) {
+					dsts = append(dsts, Loc{l.Root, l.Path + o.Path})
+					// a pointer held in a field of what was passed (the environment of a closure that captured a
+					// variable by `&mut`): the write is to the variable it points to as well (ENV-PTR)
+					for _, m := range s.mirror(Loc{l.Root, l.Path + o.Path}) {
+						dsts = append(dsts, m)
+						if mirrored == nil {
+							mirrored = map[Loc]int{}
+						}
+						mirrored[m]++
+					}
+					if o.Index == 0 && s.recvBoxed {
+						dsts = append(dsts, Loc{l.Root, l.Path + "/*" + o.Path})
+					}
+				}
+			}
+			if cc.rd != nil {
+				for _, l := range cc.rd.writes[o.Index] {
+					dsts = append(dsts, Loc{l.Root, l.Path + o.Path})
+				}
+			}
+		case OutGlobal:
+			dsts = []Loc{{own(o.Global), o.Path}}
+		}
+		for _, oe := range o.Elems {
+			if len(oe.Guards) > 0 && !info.feasible(oe.Guards) {
+				continue // the call passes constants that rule this flow out
+			}
+			if cc.made && o.Kind == OutGlobal && o.Path == "" && oe.E.Kind == Param && oe.E.Mods() == "" &&
+				int(oe.E.Param) < len(argv) && identityOfGlobal(s.fn, argv[oe.E.Param], oe.E.Path(), o.Global) {
+				// The closure writes back the whole value of the variable that was read, whole, where it
+				// was made (`before := G; ...; G = before`, the cleanup of a mock). The analysis does not
+				// follow the order, so G holds what it was read to hold: writing it to G adds nothing,
+				// except that the elements below a field are lifted to the whole value, which is an
+				// error of the copy of a struct. It is counted (stats.identity_global_stores).
+				s.eng.noteIdentityStore(cc.in)
+				continue
+			}
+			for _, x := range s.expandElem(oe.E, argv) {
+				// Most of what a summary says is already known here: then adding
+				// it changes nothing, and its reason (the largest thing made) is
+				// not needed.
+				var nf ref
+				if x.From != nil {
+					nf = ref{x.From.Cell, x.From.Orig}
+				}
+				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(dsts, x.E, nf, x.From != nil, len(extra) == 0) {
+					continue
+				}
+				var w *why
+				if x.From != nil {
+					w = newWhyFrom(s.fn, desc, x.From.Cell, x.From.Orig)
+				} else {
+					w = &why{fn: s.fn, desc: desc}
+				}
+				if x.Unguarded {
+					w.markUnguarded()
+				}
+				w.pos, w.steps = packPos(cc.in.Pos), oe.Steps
+				if len(notes) > 0 {
+					if len(extra) == 0 && len(oe.Guards) == 0 && !x.Unguarded {
+						// only the notes of the call: the hops of the call share one value (it is copied by the hop that changes it).
+						// Not for a hop that was marked unguarded: the shared value has no such mark, and would replace it
+						if callRare == nil {
+							callRare = &whyRare{notes: notes, shared: true}
+						}
+						w.rare = callRare
+					} else {
+						w.setNotes(notes)
+					}
+				}
+				if len(extra) > 0 {
+					w.setGuards(extra)
+				}
+				if len(oe.Guards) > 0 {
+					w.setCallee(oe.Guards, info)
+				}
+				if o.Widened && oe.E.Kind == Param && oe.E.Path() == "" {
+					if widenedNotes == nil {
+						// the same for every hop of this call: made once, shared (the notes of a call are shared already)
+						widenedNotes = appendNote(notes, s.pathNote(KindDepthLimit, outWidenedDetail, cc.in.Pos))
+					}
+					w.setNotes(widenedNotes)
+				}
+				var wa *why
+				for _, d := range dsts {
+					if mirrored[d] > 0 && !plainDst(dsts, mirrored, d) {
+						if wa == nil {
+							wa = s.withAliasNote(w, cc.in.Pos)
+						}
+						s.add(d, x.E, wa)
+						continue
+					}
+					s.add(d, x.E, w)
+				}
+			}
+		}
+	}
+	for _, sr := range sum.Sinks {
+		if len(sr.Guards) > 0 && !info.feasible(sr.Guards) {
+			continue
+		}
+		srGuards := s.instantiate(info, sr.Guards)
+		callGuards := unionGuards(s.blockGuards(cc.in.Block), extra)
+		var xs []expanded
+		if sr.Field == "" {
+			xs = s.expandElem(sr.Elem, argv)
+		} else {
+			xs = s.expandParam(sr.Elem, argv, true)
+		}
+		for _, x := range xs {
+			// the part of the value that the sink reads: what is found in the caller is matched against it
+			field, unsure := "", sr.Unsure
+			var fnote *Uncertainty
+			if sr.Field != "" {
+				names := strings.Split(sr.Field, ".")
+				kind, rest := partAbove, names
+				if !x.Enclosing {
+					kind, rest = matchParts(names, x.Rel)
+				}
+				switch {
+				case kind == partNone:
+					continue
+				case kind == partAbove && x.E.Kind == Param:
+					field = strings.Join(rest, ".")
+				case kind == partAbove:
+					unsure = true
+					cell := ""
+					if x.From != nil {
+						cell = x.From.Cell.Path
+					}
+					fnote = s.fieldNote(cc.in.Pos, sr.Field, s.whyUnsure(cell), cell)
+				}
+			}
+			var steps *rope
+			if x.From != nil {
+				steps = s.trace(x.From.Cell, x.From.Orig)
+			}
+			// The length the path will have, which is all that the flows that
+			// are dropped need; the path itself is made for the one that is kept.
+			stepsLen := steps.len() + 1 + sr.Steps.len()
+			if stepsLen > maxRopeLen {
+				stepsLen = maxRopeLen
+			}
+			// The guards are worked out only for a flow that is kept: one
+			// that is not shorter than what is already known is dropped, and
+			// only its label counts.
+			switch x.E.Kind {
+			case Real:
+				if !s.acceptedAt(sr.Accepts, x.E.Label(), sr.Site) {
+					continue
+				}
+				// A flow that is not shorter is dropped, unless the guards of
+				// the one kept could differ from it: then they are compared.
+				if rf := s.findings[findingKey{x.E.Origin(), sr.Site}]; rf != nil && rf.steps != nil && stepsLen >= rf.steps.len() && len(rf.guards) == 0 && !(rf.unsure && !unsure) {
+					rf.labels[x.E.Label()] = true
+					continue
+				}
+			case Param:
+				if old, ok := s.sinkReaches[sinkKey{x.E, sr.Site, field, unsure}]; ok && stepsLen >= old.Steps.len() && len(old.Guards) == 0 {
+					continue
+				}
+			}
+			call := newRec(s.eng.funcID(s.fn), desc, packPos(cc.in.Pos), nil, appendNote(notes, fnote))
+			steps = cat(cat(steps, leaf(call)), sr.Steps)
+			var chain []Guard
+			var over bool
+			if x.From != nil && !x.Unguarded {
+				chain, over = s.guardsOfChain(x.From.Cell, x.From.Orig)
+			}
+			var gs []Guard
+			// Far more guards than are kept: do not merge them just to drop
+			// them (the flow is kept without guards: under any condition).
+			if !over && len(srGuards)+len(chain)+len(callGuards) <= 4*maxGuards {
+				gs = unionGuards(srGuards, chain, callGuards)
+			} else {
+				over = true
+			}
+			if over || len(gs) > maxGuards {
+				s.guardOverflow = true
+				gs = nil
+			}
+			switch x.E.Kind {
+			case Real:
+				if s.acceptedAt(sr.Accepts, x.E.Label(), sr.Site) {
+					s.recordFinding(x.E.Origin(), s.eng.sites.ByID[sr.Site], x.E.Label(), steps, gs, unsure)
+				}
+			case Param:
+				s.noteSinkReach(sinkKey{x.E, sr.Site, field, unsure}, &SinkReach{Elem: x.E, Site: sr.Site, Accepts: sr.Accepts, Steps: steps, Guards: gs, Field: field, Unsure: unsure})
+			}
+		}
+	}
+}

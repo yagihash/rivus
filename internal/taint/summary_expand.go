@@ -1,0 +1,172 @@
+package taint
+
+import "github.com/yagihash/rivus/internal/sg"
+
+// expanded is an element of the callee translated into the caller.
+type expanded struct {
+	E    Elem
+	From *found // where the actual taint was found in the caller; nil if it originated in the callee
+	// Enclosing: it was found in a cell that holds the place that was read whole (a cell above it), and
+	// Rel is otherwise the path of the cell below the place that was read: what a sink that reads a field
+	// matches (fieldsink.go).
+	Enclosing bool
+	Rel       string
+	// Unguarded: the same element was found in another cell too, and the guards of the two chains differ: the guards of
+	// the chain of From do not describe it (the element is there under either condition).
+	Unguarded bool
+}
+
+// expandElem translates an element of a callee summary using the actual
+// arguments of the call.
+func (s *state) expandElem(e Elem, argv []*sg.Value) []expanded {
+	if e.Kind == Real {
+		return []expanded{{E: e}}
+	}
+	if s.expandMemo != nil {
+		if r, ok := s.expandMemo[e]; ok {
+			return r
+		}
+	}
+	r := s.expandParam(e, argv, false)
+	if s.expandMemo != nil {
+		s.expandMemo[e] = r
+	}
+	return r
+}
+
+// expandBuf is room for n expanded elements that live until the end of the application of the summary (the memo holds
+// them): cut from one block that is used again for the next call, instead of made for each element.
+func (s *state) expandBuf(n int) []expanded {
+	if s.expandMemo == nil {
+		return make([]expanded, 0, n)
+	}
+	used := len(s.expBuf)
+	if cap(s.expBuf)-used < n {
+		// the old block stays with what holds it; the next one is larger
+		s.expBuf = make([]expanded, 0, max(n, 2*cap(s.expBuf), 256))
+		used = 0
+	}
+	s.expBuf = s.expBuf[:used+n]
+	return s.expBuf[used : used : used+n]
+}
+
+// elemSeen is a set of elements, each with the place of what was made of it in the list of the expansion: a list when
+// it is small (most are), a map when it is not.
+type elemSeen struct {
+	list []Elem
+	pos  []int
+	m    map[Elem]int
+}
+
+const elemSeenList = 16
+
+func newElemSeen(total int) *elemSeen {
+	if total > elemSeenList {
+		return &elemSeen{m: make(map[Elem]int, total)}
+	}
+	return &elemSeen{}
+}
+
+// at is the place of the element in the expansion, or -1.
+func (q *elemSeen) at(e Elem) int {
+	if q.m != nil {
+		if i, ok := q.m[e]; ok {
+			return i
+		}
+		return -1
+	}
+	for k, x := range q.list {
+		if x == e {
+			return q.pos[k]
+		}
+	}
+	return -1
+}
+
+func (q *elemSeen) add(e Elem, at int) {
+	if q.m != nil {
+		q.m[e] = at
+	} else if q.at(e) < 0 {
+		q.list = append(q.list, e)
+		q.pos = append(q.pos, at)
+	}
+}
+
+// expandParam translates a symbolic element. keepAll: the same element found in several cells is not made
+// one (the cells are told apart by the field that a sink reads: the same element may be in the field in
+// one and beside it in another).
+func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
+	if e.Param < 0 || int(e.Param) >= len(argv) {
+		return nil
+	}
+	locs := s.locs(argv[e.Param])
+	ep := e.Path()
+	if e.Param == 0 && s.recvBoxed {
+		// both places: the interface holds the pointer's target below "/*" in Go; a language that
+		// does not do so keeps it where the callee says
+		boxed := make([]Loc, len(locs))
+		for i, l := range locs {
+			boxed[i] = Loc{l.Root, l.Path + "/*"}
+		}
+		locs = append(append([]Loc(nil), locs...), boxed...)
+	}
+	founds := make([][]found, len(locs))
+	read := make([]int, len(locs)) // the length of the path that was read
+	total := 0
+	for i, l := range locs {
+		founds[i] = s.collect(Loc{l.Root, l.Path + ep})
+		read[i] = len(l.Path + ep)
+		total += len(founds[i])
+	}
+	if total == 0 {
+		return nil
+	}
+	// What is made lives for the length of one call of a summary: it is made at
+	// its size, not grown.
+	out := s.expandBuf(total)
+	// The same element found in several cells is one element: the first
+	// reason stays (a cell keeps the first reason an element got into it).
+	seen := newElemSeen(total)
+	for fi, found := range founds {
+		for i := range found {
+			f := &found[i]
+			enclosing := len(f.Cell.Path) < read[fi]
+			if f.E.Kind == Real {
+				for _, x := range applyMods(f.E, e.Mods(), s.eng.rules) {
+					x = x.WithChar(x.char || e.char)
+					if k := seen.at(x); k < 0 || keepAll {
+						seen.add(x, len(out))
+						out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel})
+					} else {
+						s.dropOtherGuards(&out[k], f)
+					}
+				}
+				continue
+			}
+			x := f.E
+			x = x.WithMods(joinMods(f.E.Mods(), e.Mods())).WithChar(f.E.char || e.char)
+			if k := seen.at(x); k < 0 || keepAll {
+				seen.add(x, len(out))
+				out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel})
+			} else {
+				s.dropOtherGuards(&out[k], f)
+			}
+		}
+	}
+	return out
+}
+
+// dropOtherGuards is for an element that was found in a second cell (the first is kept, with its reason): when the chain
+// of that cell has other guards, the guards of the chain that is kept do not describe the element. The same is done
+// where an element comes to a cell with other guards (add).
+func (s *state) dropOtherGuards(kept *expanded, f *found) {
+	k := kept.From
+	if kept.Unguarded || k == nil || (k.Cell == f.Cell && k.Orig == f.Orig) {
+		return
+	}
+	og, oo := s.guardsOfChain(k.Cell, k.Orig)
+	ng, no := s.guardsOfChain(f.Cell, f.Orig)
+	if oo || no || !sameGuards(og, ng) {
+		kept.Unguarded = true
+	}
+}
