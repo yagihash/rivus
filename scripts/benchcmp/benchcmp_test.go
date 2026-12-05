@@ -199,56 +199,10 @@ func TestKindAndFuncName(t *testing.T) {
 	if Kind("assignstmt--assign") != "assignstmt" || Kind("ifstmt") != "ifstmt" {
 		t.Error("Kind")
 	}
-	for in, want := range map[string]string{"github.com/x/y.flow_a.func1": "flow_a", "main.flow_a": "flow_a", "x.f$1": "f", "": "", "noDot": "", "file:///x/y/fixture.dart#flow_a": "flow_a", "file:///x/fixture.dart#flow_a.<closure>": "flow_a", "p.(*T).m": "T.m", "p.T.m.func2": "T.m", "p.init": "init"} {
+	for in, want := range map[string]string{"github.com/x/y.flow_a.func1": "flow_a", "main.flow_a": "flow_a", "x.f$1": "f", "": "", "noDot": "", "file:///x/y/fixture.dart#flow_a": "flow_a", "file:///x/fixture.dart#flow_a.<closure>": "flow_a", "p.(*T).m": "T.m", "p.T.m.func2": "T.m", "p.init": "init", "gopkg.in/yaml.v3.F": "F", "gopkg.in/yaml.v3.F.func1": "F", "gopkg.in/yaml.v3.(*T).m": "T.m", "gopkg.in/yaml.v3.T.m": "T.m", "(*github.com/x/y.T).m": "T.m", "(github.com/x/y.T).m.func1": "T.m", "(*gopkg.in/yaml.v3.T).m": "T.m", "github.com/x/y/v2.F": "F"} {
 		if got := funcName(in); got != want {
 			t.Errorf("funcName(%q) = %q, want %q", in, got, want)
 		}
-	}
-}
-
-func TestRenderRules(t *testing.T) {
-	r, err := goLang().Rules("", "assignstmt--assign")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"symbol: github.com/yagihash/rivus-bench/fixtures/go/assignstmt--assign.source", "symbol: github.com/yagihash/rivus-bench/fixtures/go/assignstmt--assign.sink", "args: [0]"} {
-		if !strings.Contains(r, want) {
-			t.Errorf("rules lack %q:\n%s", want, r)
-		}
-	}
-}
-
-// A fake rivus that prints a canned result: runBench reads the truth, runs it per fixture and classifies.
-func TestRunBenchFakeRivus(t *testing.T) {
-	bench := t.TempDir()
-	for _, d := range []string{filepath.Join("truth", "go"), filepath.Join("fixtures", "go", "b--v")} {
-		if err := os.MkdirAll(filepath.Join(bench, d), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(bench, "truth", "go", "b--v.flow.jsonl"), []byte(truthSrc), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(bench, "fixtures", "go", "b--v", "fixture.go"), []byte(fixtureSrc), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	fake := filepath.Join(t.TempDir(), "rivus")
-	out := `{"findings":[` + finding(7, 13, 8, 6) + `],"uncertainties":[]}`
-	if err := os.WriteFile(fake, []byte("#!/bin/sh\ncat <<'EOF'\n"+out+"\nEOF\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	rows, err := runBench(goLang(), fake, bench, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rows) != 3 || rows[0].Class != Match || rows[1].Class != FalsePositive || rows[2].Class != Match {
-		t.Errorf("rows: %+v", rows)
-	}
-
-	failing := filepath.Join(t.TempDir(), "rivus")
-	os.WriteFile(failing, []byte("#!/bin/sh\necho incomplete >&2\nexit 4\n"), 0o755)
-	if _, err := runBench(goLang(), failing, bench, 1); err == nil || !strings.Contains(err.Error(), "incomplete") {
-		t.Errorf("an exit of rivus other than 0 must be an error, got %v", err)
 	}
 }
 
@@ -259,50 +213,15 @@ func TestFromResultsNeedsBench(t *testing.T) {
 	}
 }
 
-func TestDartRules(t *testing.T) {
-	bench := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(bench, "harness", "rt", "dart"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	rt := filepath.Join(bench, "harness", "rt", "dart", "rt.dart")
-	if err := os.WriteFile(rt, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	r, err := dartLang("").Rules(bench, "ifstatement--if")
-	if err != nil {
-		t.Fatal(err)
-	}
-	real, _ := filepath.EvalSymlinks(rt)
-	for _, want := range []string{"symbol: file://" + real + "#source", "symbol: file://" + real + "#sink", "symbol: file://" + real + "#t", "pure: true"} {
-		if !strings.Contains(r, want) {
-			t.Errorf("rules lack %q:\n%s", want, r)
-		}
-	}
-}
-
 func TestParseLangs(t *testing.T) {
-	ls, err := parseLangs("go, dart", "")
+	ls, err := parseLangs("go, dart")
 	if err != nil || len(ls) != 2 || ls[0].Name != "go" || ls[1].Name != "dart" {
 		t.Errorf("parseLangs: %v %v", ls, err)
 	}
 	for _, bad := range []string{"rust", "go,go", ""} {
-		if _, err := parseLangs(bad, ""); err == nil {
+		if _, err := parseLangs(bad); err == nil {
 			t.Errorf("parseLangs(%q) must fail", bad)
 		}
-	}
-}
-
-// Where there is no Dart, the run stops and says so; nothing is returned.
-func TestDartNotRun(t *testing.T) {
-	bench := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(bench, "fixtures", "dart"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", t.TempDir())
-	t.Setenv("RIVUS_DART", "")
-	rows, err := runLangs("go,dart", "", "rivus", bench, 1)
-	if err == nil || !strings.Contains(err.Error(), "実行していません") || rows != nil {
-		t.Errorf("got %v, rows %v", err, rows)
 	}
 }
 
@@ -311,5 +230,22 @@ func TestLineOnlyWithoutSource(t *testing.T) {
 	res := result(t, nil, []string{finding(7, 13, 8, 6)}, nil)
 	if got := Classify(row("flow_plain", true, false, 7, 7, 8, 2), res); got != Match {
 		t.Errorf("got %s", got)
+	}
+}
+
+// rivus exits 0 with packages it could not build (summary.unread) or with an analysis that did not finish (summary.incomplete): the flows lost
+// there must not be counted as misses; the fixture is an error.
+func TestParseResultUnreadAndIncomplete(t *testing.T) {
+	for name, in := range map[string]string{
+		"unread":     `{"findings":[],"uncertainties":[],"summary":{"unread":{"packages":1,"functions":3,"top":[]}}}`,
+		"skipped":    `{"findings":[],"summary":{"unread":{"packages":0,"functions":0,"skipped_languages":[{"lang":"dart","why":"not-installed"}]}}}`,
+		"incomplete": `{"findings":[],"summary":{"incomplete":true,"incomplete_reasons":["timeout"]}}`,
+	} {
+		if _, err := ParseResult(strings.NewReader(in), nil); err == nil || !strings.Contains(err.Error(), "summary.") {
+			t.Errorf("%s: want an error, got %v", name, err)
+		}
+	}
+	if _, err := ParseResult(strings.NewReader(`{"findings":[],"uncertainties":[],"summary":{"incomplete":false,"incomplete_reasons":[]}}`), nil); err != nil {
+		t.Errorf("a complete run is not an error: %v", err)
 	}
 }

@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"path"
 	"path/filepath"
@@ -33,6 +35,14 @@ type resultJSON struct {
 		Source posJSON `json:"source"`
 		Sink   posJSON `json:"sink"`
 	} `json:"findings"`
+	Summary struct {
+		Incomplete bool `json:"incomplete"`
+		Unread     *struct {
+			Packages         int               `json:"packages"`
+			Functions        int               `json:"functions"`
+			SkippedLanguages []json.RawMessage `json:"skipped_languages"`
+		} `json:"unread"`
+	} `json:"summary"`
 	Uncertainties []struct {
 		Func     string `json:"func"`
 		Position struct {
@@ -60,6 +70,12 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 	if err := json.NewDecoder(r).Decode(&j); err != nil {
 		return nil, err
 	}
+	if j.Summary.Incomplete {
+		return nil, errors.New("rivus: the analysis is incomplete (summary.incomplete): the flows it lost would be counted as misses")
+	}
+	if u := j.Summary.Unread; u != nil && (u.Packages > 0 || u.Functions > 0 || len(u.SkippedLanguages) > 0) {
+		return nil, fmt.Errorf("rivus: %d package(s), %d function(s) were not read, %d language(s) skipped (summary.unread): the flows they hold would be counted as misses", u.Packages, u.Functions, len(u.SkippedLanguages))
+	}
 	res := &Result{src: src}
 	for _, f := range j.Findings {
 		res.Findings = append(res.Findings, Finding{Source: src.normalize(f.Source.pos()), Sink: src.normalize(f.Sink.pos())})
@@ -82,9 +98,32 @@ func funcName(sym string) string {
 		}
 		return name
 	}
+	if strings.HasPrefix(sym, "(") { // SSA form of a method: "(*github.com/x/y.T).m.func1"
+		recv, after, ok := strings.Cut(sym, ")")
+		if !ok {
+			return ""
+		}
+		recv = strings.TrimLeft(recv, "(*")
+		i := strings.LastIndexByte(recv, '.')
+		if i < 0 {
+			return ""
+		}
+		if j := strings.IndexByte(after, '$'); j >= 0 {
+			after = after[:j]
+		}
+		sym = "p.(" + recv[i+1:] + ")" + after
+	}
 	_, rest, ok := strings.Cut(path.Base(sym), ".")
 	if !ok {
 		return ""
+	}
+	// the last element of the package path may hold a dot ("gopkg.in/yaml.v3"): the version is a part of the package, not the name
+	for {
+		first, after, ok := strings.Cut(rest, ".")
+		if !ok || !isVersion(first) {
+			break
+		}
+		rest = after
 	}
 	if i := strings.IndexByte(rest, '$'); i >= 0 {
 		rest = rest[:i]
@@ -102,6 +141,20 @@ func funcName(sym string) string {
 		name += "." + parts[1]
 	}
 	return name
+}
+
+// isVersion says whether s is a major version element of a package path: v2, v3, ... (and gopkg.in's v1).
+func isVersion(s string) bool {
+	n, ok := strings.CutPrefix(s, "v")
+	if !ok || n == "" {
+		return false
+	}
+	for _, c := range n {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // isClosure says whether s is the name that rivus gives to a closure: func1, func2, ...

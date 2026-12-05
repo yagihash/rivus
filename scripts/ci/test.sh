@@ -6,14 +6,15 @@
 # RIVUS_REQUIRE_EXTRACTOR_HASH, RIVUS_REQUIRE_GCP, RIVUS_DOGFOOD, RIVUS_DART_EXE_DIR (they are passed by the workflow).
 source "$(dirname "$0")/lib.sh"
 
-# count_output <file> <what> <sed -n expression that prints one number per matching line>: the sum of the numbers must be > 0.
+# sum_of <file> <what> <sed -n expression that prints one number per matching line>: the sum of the numbers must be > 0.
 sum_of() {
   local file=$1 what=$2 expr=$3 total
   total=$(sed -nE "$expr" "$file" | awk '{ s += $1 } END { print s + 0 }')
   need_nonzero "$what" "$total"
 }
 
-# run_dirs <command> <dir...>: run <command> in each directory that has a pubspec.yaml; fail if there was none.
+# pub_get <flag> <dir...>: `dart pub get <flag>` in each directory that has a pubspec.yaml (one without is skipped); fail if there was none.
+# pub_get_all <dir...>: the same, but every directory must have a pubspec.yaml.
 pub_get() {
   local n=0 flag=$1
   shift
@@ -26,6 +27,14 @@ pub_get() {
   need_nonzero "packages resolved" "$n"
 }
 
+pub_get_all() {
+  local d
+  for d in "$@"; do
+    [ -f "$d/pubspec.yaml" ] || die "no pubspec.yaml in $d"
+  done
+  pub_get "" "$@"
+}
+
 out=$(mktemp "$TMP_DIR/test.XXXXXX")
 trap 'rm -f "$out"' EXIT
 
@@ -34,7 +43,7 @@ case "${1:?usage: test.sh <step>}" in
   dart-pub-get)
     pub_get --enforce-lockfile extractor/dart extractor/dart/test/sample extractor/dart/test/monorepo/app extractor/dart/test/monorepo/shared \
       extractor/dart/test/versions/a extractor/dart/test/versions/b testdata/dart-curated
-    pub_get "" testdata/zoo-dart/cells testdata/zoo-dart/exec ;;
+    pub_get_all testdata/zoo-dart/cells testdata/zoo-dart/exec ;;
   rust-install)
     (cd extractor/rust && rustup toolchain install) ;;
   rust-hash)
@@ -54,8 +63,10 @@ case "${1:?usage: test.sh <step>}" in
   dart-zoo-analyze)
     n=0
     for d in testdata/zoo-dart/cells testdata/zoo-dart/exec; do
-      (cd "$d" && dart analyze)
-      n=$((n + 1))
+      if [ -f "$d/pubspec.yaml" ]; then
+        (cd "$d" && dart analyze)
+        n=$((n + 1))
+      fi
     done
     need_nonzero "packages analyzed" "$n" ;;
   rust-test)
