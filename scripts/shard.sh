@@ -33,7 +33,8 @@ if [ -n "${ALL:-}" ]; then
 else
   all=$(go test -list '.' ./cmd/rivus | grep -E '^(Test|Example)' | LC_ALL=C sort)
 fi
-echo "$all" | awk -v i="$i" -v n="$n" -v pin="$PIN" '
+pin=$(echo $PIN)
+echo "$all" | awk -v i="$i" -v n="$n" -v pin="$pin" '
   BEGIN { split(pin, p, " "); for (k = 1; k in p; k++) { split(p[k], kv, ":"); pinned[kv[1]] = kv[2] % n } }
   $0 in pinned { if (pinned[$0] == i) print; next }
   { s = r++ % n; if (s == i) print }'
