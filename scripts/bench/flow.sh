@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# The measurement of the flow of values: rivus (./rivus, built by `make bench-flow`) on the fixtures of rivus-bench, compared with its ground truth.
+# Usage: scripts/bench/flow.sh [output directory (default: bench-out)]
+# Writes <dir>/rows.tsv (a line per row of the ground truth) and <dir>/summary.md (the counts, headed by the commit of rivus and the one of rivus-bench).
+# BENCH_LANGS (default go,dart) is the list of languages: a language that cannot be run here fails the run, it is never skipped. RIVUS_BENCH: see fetch.sh.
+set -euo pipefail
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$ROOT"
+out=${1:-bench-out}
+langs=${BENCH_LANGS:-go,dart}
+[ -x ./rivus ] || { echo "error: ./rivus is not built (make bench-flow builds it)" >&2; exit 1; }
+
+bench=$(scripts/bench/fetch.sh)
+bench_sha=$(git -C "$bench" rev-parse HEAD)
+[ -z "$(git -C "$bench" status --porcelain 2>/dev/null)" ] || bench_sha="$bench_sha (with changes)"
+rivus_sha=$(git rev-parse HEAD)
+[ -z "$(git status --porcelain --untracked-files=no)" ] || rivus_sha="$rivus_sha (with changes)"
+
+# Dart: the extractor is compiled here unless one is named or is on PATH (benchcmp does not compile it: it says Dart was NOT run).
+case ",$langs," in
+  *,dart,*)
+    if [ -z "${RIVUS_DART_EXTRACTOR:-}" ] && ! command -v rivus-dart >/dev/null 2>&1; then
+      exe=${BENCH_CACHE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/rivus-bench-cache}/dart/rivus-dart
+      mkdir -p "$(dirname "$exe")"
+      (cd extractor/dart && dart pub get --enforce-lockfile >&2 \
+        && dart compile exe "-DRIVUS_SRC_HASH=$(cd "$ROOT" && go run ./scripts/extractor-hash dart)" bin/rivus_dart.dart -o "$exe" >&2)
+      export RIVUS_DART_EXTRACTOR=$exe
+    fi
+    ;;
+esac
+
+mkdir -p "$out"
+body=$(mktemp "${TMPDIR:-/tmp}/bench-summary.XXXXXX")
+trap 'rm -f "$body"' EXIT
+go run ./scripts/benchcmp -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" -tsv "$out/rows.tsv" -summary "$body"
+{
+  echo "# rivus: the flow of values"
+  echo
+  echo "- rivus: $rivus_sha"
+  echo "- rivus-bench: $bench_sha"
+  echo "- languages: $langs"
+  echo
+  cat "$body"
+} > "$out/summary.md"
+echo "bench-flow: wrote $out/rows.tsv and $out/summary.md" >&2

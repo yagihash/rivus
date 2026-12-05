@@ -91,6 +91,16 @@
     },
     {
       "customType": "regex",
+      "description": "The commit of rivus-bench that the measurement of the flow of values uses (scripts/bench/rivus-bench.version): a `# renovate: datasource=git-refs depName=<url> branch=<branch>` comment, and the 40-digit commit on the next line",
+      "managerFilePatterns": [
+        "/^scripts\\/bench\\/rivus-bench\\.version$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) branch=(?<currentValue>\\S+)\\n(?<currentDigest>[0-9a-f]{40})"
+      ]
+    },
+    {
+      "customType": "regex",
       "description": "Dart SDK version in ci.yml: `sdk:` of setup-dart and `DART_SDK:` of the job that holds it in an env (test). All of them move together (one branch). scripts/dev-setup.sh holds the pin with its checksums too: it checks that it agrees with ci.yml and fails when it does not, so that the bump of the checksums is not forgotten",
       "managerFilePatterns": [
         "/^\\.github/workflows/ci\\.yml$/"

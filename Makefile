@@ -7,7 +7,7 @@
 # CI runs the same tests (a pull request with -short, main without): .github/workflows/ci.yml.
 
 .DEFAULT_GOAL := help
-.PHONY: help setup build check test shard-check test-shard go-warm zoo-dart-gen bench-go bench-dart bench
+.PHONY: help setup build check test shard-check test-shard go-warm zoo-dart-gen bench-go bench-dart bench bench-flow
 
 # the extractors that `make test` needs (a language whose extractor is not there FAILS, it is not skipped)
 RIVUS_DART ?= dart
@@ -67,6 +67,9 @@ bench-dart: build ## the same table for Dart (needs the Dart SDK, the Dart extra
 bench: build ## the tables of Go and Dart, a table for each language (Markdown): BENCH=<checkout of rivus-bench> (or RIVUS_BENCH)
 	@bench="$(or $(BENCH),$(RIVUS_BENCH))"; [ -n "$$bench" ] || { echo "make bench: BENCH=<checkout of rivus-bench> (or RIVUS_BENCH) is not set"; exit 1; }; \
 	go run ./scripts/benchcmp -bench "$$bench" -rivus "$(CURDIR)/rivus" -lang go,dart
+
+bench-flow: build ## the rows (rows.tsv) and the counts (summary.md) of the flow of values in BENCH_OUT (bench-out), with rivus-bench at the commit of scripts/bench/rivus-bench.version (RIVUS_BENCH=<checkout> to use yours; BENCH_LANGS=go,dart)
+	bash scripts/bench/flow.sh "$(or $(BENCH_OUT),bench-out)"
 
 go-warm: ## compile the dependencies of every module of testdata into the build cache (the tests read them with `go list -export`: 14 s on a cold cache, 3 s on a warm one)
 	@set -e; for gm in $$(find testdata/zoo-go testdata/zoo-go-pkg testdata/go-curated testdata/gcp -name go.mod | sort); do (cd "$$(dirname "$$gm")" && go list -export -deps ./... > /dev/null); done
