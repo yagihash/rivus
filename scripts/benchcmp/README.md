@@ -1,0 +1,42 @@
+# benchcmp
+
+rivus-bench の正解(`truth/go/<fixture>.flow.jsonl`)の 1 行ごとに、`rivus analyze` の出力との一致を 7 つに分類する。正解は rivus の出力から作ったものではない。
+
+```
+benchcmp -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-tsv rows.tsv] [-summary summary.md]
+benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv ...]
+```
+
+`-results` は `-bench`(または `$RIVUS_BENCH`)が必須: 位置の直し(下)にフィクスチャのソースが要る。
+
+`-tsv` は 1 行ごとの表(列: lang, fixture, kind, id, func, source, sink, flow, implicit, class。並びは lang, fixture, id の順)、`-summary` は言語・kind・分類ごとの数の Markdown 表(既定は標準出力、`-` も標準出力、空は出さない)。
+
+## 分類
+
+「uncertainty あり」は行の性質で、流れる行にも流れない行にも同じ定義を使う。**正解の `func`、またはそこから(直接・間接に)呼ぶフィクスチャの関数の中に、フィクスチャのファイルの位置を持つ uncertainty がある**こと。フィクスチャの外(`harness/rt` など)の位置、位置を持たない uncertainty(全体の、ライブラリの `init` など)は数えない。
+
+| class(TSV) | 行 | rivus の出力 | uncertainty |
+| --- | --- | --- | --- |
+| `match` 正しく検出 | 流れる | 検出された | なし |
+| `match_caveat` 正しく検出(注意つき) | 流れる | 検出された | あり |
+| `silent_miss` サイレントな見逃し | 流れる | 検出されない | なし |
+| `uncertain_miss` uncertainty つきの見逃し | 流れる | 検出されない | あり |
+| `false_positive` 誤検出 | 流れない | 検出された | なし |
+| `uncertain_false_positive` uncertainty つきの誤検出 | 流れない | 検出された | あり |
+| `control_ok` 検出なし | 流れない | 検出されない | (問わない) |
+
+流れない行を finding の `confidence` でなく上の定義で分けるのは、分類が「行の関数に uncertainty があるか」で一貫するため(finding の confidence はその path のもの)。暗黙の流れ(`implicit: true`)は分類は同じで、summary では別の列に数える(流れない行は暗黙でも通常の列)。
+
+### 呼び先の求め方
+
+`rivus analyze` の JSON に呼び出しグラフはない。フィクスチャのソース(`fixtures/go/<fixture>/*.go`)を `go/parser` で読み、関数の本体が名前で挙げる関数(呼び出し、値として渡す関数)と、`x.m` の `m` という名前のメソッド(`x` の型は解かず、その名前の全メソッド)を集めて、推移的に閉じる。ファイルの順に依らず決定的。型は解かないので、同名のローカル変数が関数名を隠す場合は呼び先に数える(多めに数える側)。インターフェースを通した呼びと、フィクスチャ外の関数を通した呼び(コールバック)は辿らない。
+
+## 位置
+
+finding の一致は、source と sink の**ファイル(名前)・行・列**が正解の `source` / `sink` と同じこと。
+
+- 正解: 式の始まり(`source()` なら `s` の列、`a.b()` なら `a` の列)。列は 1 始まり、バイト単位。
+- rivus: 呼び出しは開き括弧 `(` の位置(行と列)を指す。
+- そのため、フィクスチャのソースから `(` の位置 → 呼び出し式の始まりの表を作り(`Source.startOf`)、rivus の位置をそれで正解の位置に直してから比べる。これで同じ行に source や sink が複数ある行(`sink(source() + source())`)を取り違えない。呼び出しでない位置はそのまま比べる。正解の列が無い(`file:line` だけ)行は行だけで比べる。
+- 行では見つかるが列では見つからない行(位置の読み方の食い違いの疑い)は、標準エラーに数を出す。
+- Dart はこの位置の直しと呼び先の求め方(Go のソースを読む)を持たない。行だけで比べ、呼び先は辿らない(行の `func` の中の、フィクスチャのファイルに位置を持つ uncertainty だけ)。

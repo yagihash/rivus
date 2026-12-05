@@ -30,6 +30,8 @@ type Lang struct {
 	Rules func(bench, fixture string) (string, error)
 	// Args are the arguments of `rivus analyze` that are specific to the language, for the fixture.
 	Args func(bench, fixture string) []string
+	// Source reads the source of a fixture (call sites and callees: see Source). Nil for a language without it: only the lines are compared there.
+	Source func(bench, fixture string) (*Source, error)
 	// Check says whether this machine can analyse the language at all. An error is a language that was NOT run, not an empty table.
 	Check func(bench string) error
 }
@@ -83,6 +85,9 @@ func goLang() Lang {
 		},
 		Args: func(bench, fixture string) []string {
 			return []string{"-C", filepath.Join(bench, "fixtures", "go", fixture)}
+		},
+		Source: func(bench, fixture string) (*Source, error) {
+			return LoadSource(filepath.Join(bench, "fixtures", "go", fixture))
 		},
 		Check: func(string) error { return nil },
 	}
