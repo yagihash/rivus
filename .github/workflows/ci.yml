@@ -178,7 +178,7 @@ jobs:
               if [ "$RELEASE_PR" = true ]; then
                 code=true isolation_darwin=true isolation_linux=true dart=true rust=true  release=true workflows=true
               else
-                for v in "$FILTER_CODE" "$FILTER_ISO_COMMON" "$FILTER_ISO_DARWIN" "$FILTER_ISO_LINUX" "$FILTER_DART" "$FILTER_RUST" "$FILTER_RELEASE" "$FILTER_WORKFLOWS" "$FILTER_G12"; do
+                for v in "$FILTER_CODE" "$FILTER_ISO_COMMON" "$FILTER_ISO_DARWIN" "$FILTER_ISO_LINUX" "$FILTER_DART" "$FILTER_RUST" "$FILTER_RELEASE" "$FILTER_WORKFLOWS"; do
                   case "$v" in
                     true | false) ;;
                     *) echo "the filter of the paths gave '$v', not true or false: nothing is skipped on a guess" >&2; exit 1 ;;
