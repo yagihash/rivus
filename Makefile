@@ -1,10 +1,10 @@
 # The commands to build, check and test rivus. `make` or `make help` lists them.
 #
 #   make setup   on a new machine: Go, the Dart SDK and `dart pub get` (once; not Rust)
-#   make check   before a push (about a minute): build, gofmt, go vet and the short tests (TestDogfood skips itself unless RIVUS_DOGFOOD=1: rivus analysing itself runs in the weekly CI run when something changed)
+#   make check   before a push (about a minute): build, gofmt, go vet and the short tests (TestDogfood skips itself unless RIVUS_DOGFOOD=1: rivus analysing itself runs only in a CI run by hand)
 #   make test    every test, with the Dart and Rust extractors (what CI runs on main); a few minutes
 #
-# CI runs the same tests (a pull request with -short, main and the weekly run without): .github/workflows/ci.yml.
+# CI runs the same tests (a pull request with -short, main without): .github/workflows/ci.yml.
 
 .DEFAULT_GOAL := help
 .PHONY: help setup build check test shard-check test-shard go-warm zoo-dart-gen

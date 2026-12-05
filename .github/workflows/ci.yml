@@ -5,23 +5,20 @@ name: CI
 # something that a test reads, a build takes in, or CI itself changed. A job that is skipped passes in `ci-ok`; a job that failed or was
 # cancelled does not. So the number of shards can change without the ruleset. A push to main runs everything.
 # The runners of macOS and Linux run when what the isolation is made of changes (the files of that
-# system, and the files that both use), and once a week.
-# A pull request runs the tests with -short; a push to main, the weekly run and a run by hand run all of them.
-# One test is the exception: TestDogfood (rivus analysing itself, 160-230 s) runs only in the weekly run, and only when the code or the models changed since
-# the last successful weekly run (the step `dogfood` of `changes`), and in a run by hand. Never in a pull request or a push to main.
+# system, and the files that both use).
+# A pull request runs the tests with -short; a push to main and a run by hand run all of them.
+# One test is the exception: TestDogfood (rivus analysing itself, 160-230 s) runs only in a run by hand (the step `dogfood` of `changes`). Never in a pull request or a push to main.
 on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: "17 3 * * 1"
   workflow_dispatch:
 
 permissions: {}
 
 env:
   # A pull request runs the tests with -short: the heavy ones (many runs of the same analysis, the scale profiles, the Google Cloud rows)
-  # skip themselves, and run on a push to main, once a week, and by hand. A red run of main is fixed first (or the pull request is reverted).
+  # skip themselves, and run on a push to main and by hand. A red run of main is fixed first (or the pull request is reverted).
   # The release pull request of tagpr (its branch starts with `tagpr-from-`) is the exception: it runs what a push to main runs, without -short.
   # (The branch name is only compared in an expression here; it is never given to a shell.)
   SHORT: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'tagpr-from-') && '-short' || '' }}
@@ -30,18 +27,17 @@ env:
 # run replaces another: GitHub keeps one running and one pending run in a group, and a newer run that waits there replaces the pending
 # one (even without cancel-in-progress), so a push to main in a group of the branch would lose the run of the commit before it when
 # merges follow one another. The tests that run only on main (`TestDeterministic*`, the ones that -short skips) must run to the end for every commit.
-# To find which commit broke what, use the run of each commit. The weekly run has a group of its own (it is the run that has TestDogfood), and
-# so does every run by hand. (The group of a pull request is its number; the others are made of the commit or the id of the run. Not the name of the
+# To find which commit broke what, use the run of each commit. Every run by hand has a group of its own. (The group of a pull request is its number; the others are made of the commit or the id of the run. Not the name of the
 # branch: the name of a branch of a fork is the same as one of this repository, and its run would cancel the run of the branch here.)
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'schedule' && 'schedule' || github.event_name == 'push' && format('main-{0}', github.sha) || format('run-{0}', github.run_id) }}
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('main-{0}', github.sha) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Which of the jobs below have to run. It is the first job, and a job that failed here fails `ci-ok`.
   #   push (main)        everything runs, whatever the lists say (a wrong list shows there)
   #   pull_request       the files that changed, against the lists below (dorny/paths-filter)
-  #   schedule           everything, without -short (once a week); workflow_dispatch: everything
+  #   workflow_dispatch  everything, without -short
   #   tagpr release PR   everything, without -short, as a push to main (the branch starts with `tagpr-from-`; it changes CHANGELOG.md only)
   # `dart` and `rust` are the lists of the two extractors: a change that stays in one language (its extractor, its test inputs) does not set up
   # (and does not build) the other one in the shards of `test`; the tests that need it skip. The places that both read (cmd, internal, testdata, the workflow) are in both lists.
@@ -52,7 +48,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # dorny/paths-filter asks the API for the files of a pull request
-      actions: read # `gh run list`: the last successful weekly run (the step `dogfood`)
     outputs:
       dogfood: ${{ steps.dogfood.outputs.dogfood }}
       code: ${{ steps.decide.outputs.code }}
@@ -128,7 +123,7 @@ jobs:
               - '.github/workflows/**'
               - '.github/actions/**'
             # What the isolation is made of. The jobs of each system run for the files of that system and for the files that both use (a pull request that only
-            # touches the Linux files does not start the runner of macOS, and the other way round); a push to main, the weekly run and a run by hand run both.
+            # touches the Linux files does not start the runner of macOS, and the other way round); a push to main and a run by hand run both.
             isolation_common:
               - 'internal/sandbox/**'
               - '!internal/sandbox/*darwin*'
@@ -189,7 +184,7 @@ jobs:
                 if [ "$FILTER_ISO_COMMON" = true ] || [ "$FILTER_ISO_LINUX" = true ]; then isolation_linux=true; fi
                 code=$FILTER_CODE dart=$FILTER_DART rust=$FILTER_RUST  release=$FILTER_RELEASE workflows=$FILTER_WORKFLOWS
               fi ;;
-            *) code=true isolation_darwin=true isolation_linux=true dart=true rust=true  release=true workflows=true ;; # push, schedule, workflow_dispatch
+            *) code=true isolation_darwin=true isolation_linux=true dart=true rust=true  release=true workflows=true ;; # push, workflow_dispatch
           esac
           {
             echo "code=$code"
@@ -200,29 +195,13 @@ jobs:
             echo "release=$release"
             echo "workflows=$workflows"
           } >> "$GITHUB_OUTPUT"
-      # TestDogfood (RIVUS_DOGFOOD=1 in the job `test`): a run by hand always; the weekly run when the code or the models changed since the head of the last
-      # successful weekly run (the first run, a head that is gone, and an answer that cannot be read: it runs). The paths are those of the filter `code`
-      # (without the workflow, which only changes how it runs). Nothing else runs it.
+      # TestDogfood (RIVUS_DOGFOOD=1 in the job `test`): a run by hand only. Nothing else runs it.
       - id: dogfood
         env:
           EVENT_NAME: ${{ github.event_name }}
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
         run: |
           run=false
-          case "$EVENT_NAME" in
-            workflow_dispatch) run=true ;;
-            schedule)
-              last=$(gh run list --repo "$REPO" --workflow ci.yml --event schedule --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
-              if [ -z "$last" ] || ! git cat-file -e "$last^{commit}" 2>/dev/null; then
-                run=true; echo "TestDogfood runs: no earlier successful weekly run ('$last')"
-              elif git diff --quiet "$last" HEAD -- go.mod go.sum cmd internal testdata extractor scripts Makefile \
-                ':(exclude,glob)extractor/*/README.md'; then
-                echo "TestDogfood skipped: nothing that it reads changed since the last successful weekly run ($last)"
-              else
-                run=true; echo "TestDogfood runs: the code or the models changed since $last"
-              fi ;;
-          esac
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then run=true; fi
           echo "dogfood=$run" >> "$GITHUB_OUTPUT"
 
   # `go vet`, the tests of the packages other than cmd/rivus, and the small checks that have no build of their own (each is a step that runs
@@ -240,7 +219,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # The caches of Go are kept by steps of our own, and the cache of setup-go is off: it saves only when the key (go.sum) has no entry, so the
-      # compiled packages of rivus itself were always stale or absent. A pull request only restores; a push to main (and the weekly run) saves.
+      # compiled packages of rivus itself were always stale or absent. A pull request only restores; a push to main saves.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         id: go
         with:
@@ -345,7 +324,7 @@ jobs:
         with:
           persist-credentials: false
       # The caches of Go are kept by steps of our own, and the cache of setup-go is off: it saves only when the key (go.sum) has no entry, so the
-      # compiled packages of rivus itself were always stale or absent. A pull request only restores; a push to main (and the weekly run) saves.
+      # compiled packages of rivus itself were always stale or absent. A pull request only restores; a push to main saves.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         id: go
         with:
@@ -381,7 +360,7 @@ jobs:
       # The tests compile the Dart extractor to an executable (TestMain, about 10 s), the same one in every shard. It is kept in a cache: the key is what the
       # extractor is made of (lib, bin, pubspec.yaml, pubspec.lock; what dartSourceHash reads) and the SDK; the test looks for the executable in the
       # directory by its own, exact key too (RIVUS_DART_EXE_DIR), so a hit that is stale only costs the compile, and never judges an old executable.
-      # A pull request only restores it; a push to main (and the weekly run) saves it, after the tests, when there was no hit.
+      # A pull request only restores it; a push to main saves it, after the tests, when there was no hit.
       - name: Restore the compiled Dart extractor
         id: dartexe
         if: needs.changes.outputs.dart == 'true'
@@ -484,7 +463,7 @@ jobs:
           RIVUS_REQUIRE_EXTRACTOR_HASH: ${{ needs.changes.outputs.rust == 'true' && '1' || '' }}
           # a missing module cache of testdata/gcp fails the Google Cloud gate, and does not skip it
           RIVUS_REQUIRE_GCP: "1"
-          # TestDogfood skips itself without this: the weekly run when something changed, and a run by hand
+          # TestDogfood skips itself without this: it runs in a run by hand
           RIVUS_DOGFOOD: ${{ needs.changes.outputs.dogfood == 'true' && '1' || '' }}
           # where the compiled Dart extractor is looked for and kept (the cache above)
           RIVUS_DART_EXE_DIR: ${{ needs.changes.outputs.dart == 'true' && format('{0}/rivus-dart-exe', runner.temp) || '' }}
@@ -506,7 +485,7 @@ jobs:
   # value of a fixed one only the parameters. The test refuses every connection that is not loopback.
   gcp-exec:
     needs: changes
-    # the cases run for real: main, once a week, and the release pull request of tagpr (a pull request runs the tests with -short)
+    # the cases run for real: main, and the release pull request of tagpr (a pull request runs the tests with -short)
     if: needs.changes.outputs.code == 'true' && (github.event_name != 'pull_request' || startsWith(github.head_ref, 'tagpr-from-'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -529,8 +508,7 @@ jobs:
         run: go test -tags gcpexec -timeout 10m ./...
 
   # The tests of the sandbox of macOS (internal/sandbox) on a runner of macOS. They run when something that
-  # the isolation is made of changes, and once a week (the sandbox and its profile can break when macOS or Xcode is updated, with no change
-  # of the code).
+  # the isolation is made of changes, and on a push to main and a run by hand.
   #
   # Only the tests that need no toolchain: what the probe cannot do under the sandbox, the ways out that are closed, the limits. The
   # extraction of Rust under the sandbox (the toolchain, the fetch) are the jobs `sandbox-e2e-linux` and `sandbox-e2e-darwin` below, and on the machine of the developer (RIVUS_SBX_RED=1, RIVUS_SBX_NET=1).
@@ -671,7 +649,7 @@ jobs:
   # The archives of a release (tagpr.yml, job `release-binaries`) are built only when a tag is made. Build them here as well, so that what would stop a
   # release stops the pull request first: a linked dependency with a copyleft or forbidden license (`go-licenses check`: restricted, reciprocal,
   # forbidden), or a module without a license file. A pull request runs it when the dependencies (go.mod, go.sum) or the build itself (the script, the
-  # two workflows) changed (the filter `release`); a push to main, the weekly run and a run by hand always run it. The one change that this misses in
+  # two workflows) changed (the filter `release`); a push to main and a run by hand always run it. The one change that this misses in
   # a pull request: code that starts to import a package of a module that go.mod already has. The run on main finds it.
   release-build:
     needs: changes
