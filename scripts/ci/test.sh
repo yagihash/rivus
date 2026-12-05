@@ -49,8 +49,8 @@ case "${1:?usage: test.sh <step>}" in
     (cd extractor/dart && dart analyze lib bin) ;;
   dart-test)
     (cd extractor/dart && dart test) 2>&1 | tee "$out"
-    # "00:12 +345 ~2: All tests passed!"
-    sum_of "$out" "Dart tests that passed" 's/.*\+([0-9]+)( [~-][0-9]+)*: All tests passed.*/\1/p' ;;
+    # "00:12 +345 ~2: All tests passed!" (a terminal) or "🎉 345 tests passed." (a log)
+    need_nonzero "Dart tests that passed" "$(sed -nE 's/.*\+([0-9]+)( [~-][0-9]+)*: All tests passed.*/\1/p; s/.*🎉 ([0-9]+) tests? passed.*/\1/p' "$out" | tail -n 1)" ;;
   dart-zoo-analyze)
     n=0
     for d in testdata/zoo-dart/cells testdata/zoo-dart/exec; do
