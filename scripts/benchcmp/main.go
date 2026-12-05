@@ -79,7 +79,13 @@ func output(rows []Row, tsvFile, summaryFile string) error {
 	if err := writeTo(tsvFile, func(w io.Writer) error { return WriteTSV(w, rows) }); err != nil {
 		return err
 	}
-	if err := writeTo(summaryFile, func(w io.Writer) error { return WriteSummary(w, NewTally(rows)) }); err != nil {
+	if err := writeTo(summaryFile, func(w io.Writer) error {
+		ty := NewTally(rows)
+		if err := WriteSummary(w, ty); err != nil {
+			return err
+		}
+		return WriteNotes(w, ty)
+	}); err != nil {
 		return err
 	}
 	n := 0

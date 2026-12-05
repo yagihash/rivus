@@ -172,8 +172,16 @@ func isClosure(s string) bool {
 
 // uncertainFor says whether the row of the function fn has an uncertainty: rivus left something unconfirmed, at a place in the files of the
 // fixture, in fn or in a function of the fixture that fn calls (Source.Reach).
-func (r *Result) uncertainFor(fn string) bool {
-	reach := r.src.Reach(fn)
+func (r *Result) uncertainFor(fn string) bool { return r.uncertainIn(r.src.Reach(fn)) }
+
+// approxFor says whether the uncertainty of the row of fn is there only because of the guess of Source.Reach (`x.m` is every method m of the
+// fixture): it has one, and it has none when the methods that are only named by `x.m` are left out. It is "may be": the guess also holds the
+// methods that x really calls. It does not change the class of the row. Without a Source (Dart) it is false: nothing is guessed.
+func (r *Result) approxFor(fn string) bool {
+	return r.src != nil && r.uncertainFor(fn) && !r.uncertainIn(r.src.ReachExact(fn))
+}
+
+func (r *Result) uncertainIn(reach map[string]bool) bool {
 	for _, u := range r.Uncertainties {
 		if u.InFixture && reach[u.Func] {
 			return true

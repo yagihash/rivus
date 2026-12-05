@@ -21,6 +21,9 @@ def band($t; $cls): (total($t)) as $d
 def list($t): (total($t)) as $d
   | "<ul class=\"cl\">" + ([sev | to_entries[] | . as $e | ($t[$e.value] // 0) as $n
       | "<li class=\"k k-" + $e.value + (if $n == 0 then " zero" else "" end) + (if $e.key == 0 then " first" else "" end) + "\">" + ($e.value | sw) + "<span style=\"color:var(--ink)\">" + (names[$e.value] | esc) + "</span><span class=\"n\">" + ($n | tostring) + "</span><span class=\"p\">" + pct($n; $d) + "</span></li>"] | join("")) + "</ul>";
+# A count of a mark (line_only, approx): null is a measurement from before the field (unknown, not 0).
+def mk($t; $c): if $t == null then "不明" else ($t[$c] // 0 | tostring) end;
+def marks($v): "<p class=\"sub\">LineOnly(列が合わず行だけ合う): 見逃し " + mk($v.line_only; "silent_miss") + " · uncertainty つきの見逃し " + mk($v.line_only; "uncertain_miss") + " · 検出なし " + mk($v.line_only; "control_ok") + "<br>呼び先の近似で uncertainty ありになった行: 注意つき " + mk($v.approx; "match_caveat") + " · 見逃し " + mk($v.approx; "uncertain_miss") + " · 誤検出 " + mk($v.approx; "uncertain_false_positive") + "</p>";
 def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z" else "" end) + "\">" + ($t[.] // 0 | tostring) + "</td>") | join(""));
 
 ($hist | split("\n") | map(select(length > 0) | fromjson)) as $h
@@ -40,13 +43,13 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
 <link rel=\"stylesheet\" href=\"site.css\"><style>\($filter)</style></head><body><main>",
 "<header><h1>rivus: 値の流れの計測</h1><p class=\"lead\">rivus が、値の流れを正しく扱えているかの計測です。rivus-bench の fixture(正解つき)を rivus に読ませ、行ごとに、正解と rivus の出力を突き合わせた結果を出しています。</p>
 <div class=\"meta\"><span>rivus <b class=\"mono\">\($cov.rivus | esc)</b></span><span>rivus-bench <b class=\"mono\">\($cov.rivus_bench | esc)</b></span><span>機械向け: <a href=\"coverage.json\">coverage.json</a> · <a href=\"history.jsonl\">history.jsonl</a> · <a href=\"latest/rows.tsv\">rows.tsv</a></span></div></header>",
-"<section class=\"hero\" aria-label=\"サイレントな見逃し\"><span class=\"num\">\($T.silent_miss // 0)</span><div class=\"what\"><strong>サイレントな見逃し</strong>値が流れているのに、検出もされず、uncertainty も付かなかった行です。いちばん減らしたい数字です。<div class=\"sub\">値が流れる \(flowing($T)) 行のうち \(pct($T.silent_miss // 0; flowing($T)))(全 \($N) 行)</div></div></section>",
+"<section class=\"hero\" aria-label=\"サイレントな見逃し\"><span class=\"num\">\($T.silent_miss // 0)</span><div class=\"what\"><strong>サイレントな見逃し</strong>値が流れているのに、検出もされず、uncertainty も付かなかった行です。いちばん減らしたい数字です。<div class=\"sub\">値が流れる \(flowing($T)) 行のうち \(pct($T.silent_miss // 0; flowing($T)))(全 \($N) 行)</div><div class=\"sub\">うち LineOnly(列が合わず行だけ合う行) \(mk($cov.line_only; "silent_miss")) 行。下の「計測の注意」を見てください。</div></div></section>",
 "<h2 id=\"langs\">言語ごとの集計</h2>
 <p class=\"lead\">帯の長さは行の割合です。分類は失敗の重い順(左ほど重い)で、色のほかに、形(四角は見逃し、三角は誤検出、丸は正しい結果)と、斜線(uncertainty か注意つき)でも見分けられます。</p>
 <div class=\"cards\">",
 ($cov.langs | to_entries[] | . as $l |
   "<section class=\"card\" id=\"lang-\($l.key | esc)\"><div class=\"top\"><h3>\($l.key | esc)</h3><span class=\"big\">\(total($l.value.total)) 行 · 見逃し \($l.value.total.silent_miss // 0)</span></div>",
-  band($l.value.total; "band"), list($l.value.total),
+  band($l.value.total; "band"), list($l.value.total), marks($l.value),
   "<details><summary>kind ごと(\($l.value.kinds | length))</summary><table class=\"kinds\"><thead><tr><th>kind</th>" + ([sev[] | "<th class=\"r k k-" + . + "\" title=\"" + (names[.] | esc) + "\">" + sw + "</th>"] | join("")) + "</tr></thead><tbody>",
   ($l.value.kinds | to_entries[] | "<tr><td>" + (.key | esc) + "</td>" + ([sev[] as $c | "<td class=\"r" + (if (.value[$c] // 0) == 0 then " z" else "" end) + "\">" + (.value[$c] // 0 | tostring) + "</td>"] | join("")) + "</tr>"),
   "</tbody></table></details></section>"),
@@ -59,10 +62,11 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
 "<text x=\"\(px(0))\" y=\"195\" text-anchor=\"" + (if $hn < 2 then "middle" else "start" end) + "\">" + ($h[0].rivus | sha | .[0:7] | esc) + "</text>",
 (if $hn > 1 then "<text x=\"\(px($hn - 1))\" y=\"195\" text-anchor=\"end\">" + ($h[-1].rivus | sha | .[0:7] | esc) + "</text>" else "" end),
 "</svg>",
-"<details><summary>コミットごとの内訳(\($hn))</summary><table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th>割合</th><th class=\"r\">見逃し</th><th class=\"r\">増減</th></tr></thead><tbody>",
+"<details><summary>コミットごとの内訳(\($hn))</summary><table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th>割合</th><th class=\"r\">見逃し</th><th class=\"r\">増減</th><th class=\"r\">LineOnly の見逃し</th></tr></thead><tbody>",
 ([range(0; $hn) as $i | $h[$i] as $e | ($sm[$i] - (if $i > 0 then $sm[$i - 1] else $sm[$i] end)) as $d
-   | "<tr><td><code>" + ($e.rivus | sha | .[0:12] | esc) + "</code></td><td><code>" + ($e.rivus_bench | sha | .[0:12] | esc) + "</code></td><td>" + ($e.langs | keys | join(", ") | esc) + "</td><td>" + band($e.total; "mini") + "</td><td class=\"r\">\($sm[$i])</td><td class=\"r " + (if $d > 0 then "up" elif $d < 0 then "down" else "z" end) + "\">" + (if $d > 0 then "▲ +\($d)" elif $d < 0 then "▼ \($d)" else "±0" end) + "</td></tr>"] | reverse | join("")),
+   | "<tr><td><code>" + ($e.rivus | sha | .[0:12] | esc) + "</code></td><td><code>" + ($e.rivus_bench | sha | .[0:12] | esc) + "</code></td><td>" + ($e.langs | keys | join(", ") | esc) + "</td><td>" + band($e.total; "mini") + "</td><td class=\"r\">\($sm[$i])</td><td class=\"r " + (if $d > 0 then "up" elif $d < 0 then "down" else "z" end) + "\">" + (if $d > 0 then "▲ +\($d)" elif $d < 0 then "▼ \($d)" else "±0" end) + "</td><td class=\"r\">" + mk($e.line_only; "silent_miss") + "</td></tr>"] | reverse | join("")),
 "</tbody></table></details></div>",
+"<h2 id=\"notes\">計測の注意</h2><div class=\"trend\"><p><b>呼び先の近似。</b>rivus の出力に呼び出しグラフはないので、行が呼ぶ関数は、フィクスチャのソースから読んでいます。<code>x.m</code> は、<code>x</code> の型を解かず、フィクスチャの中の <code>m</code> という名前の全部のメソッドとして扱います。関係のないメソッドの uncertainty も、その行の uncertainty に数えるので、サイレントな見逃しは少なめに出て、「uncertainty つきの見逃し」に寄ります(Dart は呼び先を解かないので、対象外)。上の「呼び先の近似で uncertainty ありになった行」は、<code>x.m</code> の推測を外すと uncertainty がなくなる行の数です(正確に解いても、なくなるかもしれない行。分類は変えず、内数です)。</p><p><b>LineOnly。</b>列が合わず、行だけ合う行です(位置の取り方が、正解と rivus で違う所)。分類(サイレントな見逃し、uncertainty つきの見逃し、検出なし)には含めて数えているので、本当の見逃しと、位置の取り方が違うだけの行は、この欄で分けて見てください。古い測定にはこの欄がなく、「不明」と出します(0 ではありません)。</p></div>",
 "<h2 id=\"rows\">行ごとの表</h2><p class=\"lead\">\($N) 行。各行の id は、rivus-bench の該当の行(固定したコミット)へのリンクです。</p>",
 "<div class=\"filters\" aria-label=\"絞り込み\"><fieldset><legend>言語</legend><input type=\"radio\" name=\"fl\" id=\"fl-all\" checked><label for=\"fl-all\">すべて</label>" + ([$langs[] | "<input type=\"radio\" name=\"fl\" id=\"fl-\(. | esc)\"><label for=\"fl-\(. | esc)\">\(. | esc)</label>"] | join("")) + "</fieldset>",
 "<fieldset><legend>分類</legend><input type=\"radio\" name=\"fc\" id=\"fc-all\" checked><label for=\"fc-all\">すべて</label>" + ([sev[] | "<input type=\"radio\" name=\"fc\" id=\"fc-\(. | esc)\"><label for=\"fc-\(. | esc)\">\(names[.] | esc)</label>"] | join("")) + "</fieldset></div>",

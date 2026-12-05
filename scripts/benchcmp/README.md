@@ -31,6 +31,10 @@ benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv .
 
 `rivus analyze` の JSON に呼び出しグラフはない。フィクスチャのソース(`fixtures/go/<fixture>/*.go`)を `go/parser` で読み、関数の本体が名前で挙げる関数(呼び出し、値として渡す関数)と、`x.m` の `m` という名前のメソッド(`x` の型は解かず、その名前の全メソッド)を集めて、推移的に閉じる。ファイルの順に依らず決定的。型は解かないので、同名のローカル変数が関数名を隠す場合は呼び先に数える(多めに数える側)。インターフェースを通した呼びと、フィクスチャ外の関数を通した呼び(コールバック)は辿らない。
 
+この近似の向き: 関係のないメソッドの uncertainty も、その行の uncertainty に数えるので、サイレントな見逃しは少なめに出て、`uncertainty つきの見逃し` に寄る。`x.m` の推測を外した呼び先(識別子で名前が挙がる関数だけ)で uncertainty がなくなる行は、行ごとの TSV の `approx` 列が `true`(「正確に解いても、なくなるかもしれない行」。分類は変えない)。summary.md の「呼び先の近似」に分類ごとの数を出す。Dart は呼び先を解かないので、常に `false`。
+
+`line_only` 列は、列が合わず行だけ合う行(上の LineOnly)。分類には含めて数えたまま、summary.md の「LineOnly」に内数を別に出す。
+
 ## 位置
 
 finding の一致は、source と sink の**ファイル(名前)・行・列**が正解の `source` / `sink` と同じこと。

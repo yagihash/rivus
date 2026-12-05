@@ -6,7 +6,7 @@ t=$(mktemp -d "$TMP_DIR/pages-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
 mk() { # <dir> <rivus sha>
   mkdir -p "$1"
-  printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\ngo\tassignstmt--define\tassignstmt\ta1\tf\tmain.go:5:2\tmain.go:6:3\ttrue\tfalse\tmatch\ngo\tbinaryexpression--plus\tbinaryexpression\tb<1>\tg\tmain.go:9\tmain.go:10\ttrue\ttrue\tsilent_miss\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\tfalse\tfalse\tcontrol_ok\ndart\tcall\tcall\td1\tk\tmain.dart:3\tmain.dart:4\ttrue\tfalse\tuncertain_miss\n' > "$1/rows.tsv"
+  printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\ngo\tassignstmt--define\tassignstmt\ta1\tf\tmain.go:5:2\tmain.go:6:3\ttrue\tfalse\tmatch\tfalse\tfalse\ngo\tbinaryexpression--plus\tbinaryexpression\tb<1>\tg\tmain.go:9\tmain.go:10\ttrue\ttrue\tsilent_miss\ttrue\tfalse\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\tfalse\tfalse\tcontrol_ok\tfalse\tfalse\ndart\tcall\tcall\td1\tk\tmain.dart:3\tmain.dart:4\ttrue\tfalse\tuncertain_miss\tfalse\ttrue\n' > "$1/rows.tsv"
   printf '# rivus\n\n- rivus: %s\n- rivus-bench: 31287a9595db55b5cf791989b62f73924f28d43e\n- languages: go\n' "$2" > "$1/summary.md"
 }
 check() { [ "$2" = "$3" ] || die "$1: got '$2', want '$3'"; }
@@ -22,6 +22,14 @@ check "lines after another commit" "$(wc -l < "$t/site/history.jsonl" | tr -d ' 
 check "order of history" "$(jq -r .rivus "$t/site/history.jsonl" | paste -sd, -)" "aaaa,bbbb"
 check "total match" "$(jq .total.match "$t/site/coverage.json")" 1
 check "kind count" "$(jq '.langs.go.kinds.binaryexpression.silent_miss' "$t/site/coverage.json")" 1
+check "line_only of silent_miss" "$(jq .line_only.silent_miss "$t/site/coverage.json")" 1
+check "line_only per language" "$(jq .langs.go.line_only.silent_miss "$t/site/coverage.json")" 1
+check "approx of uncertain_miss" "$(jq .langs.dart.approx.uncertain_miss "$t/site/coverage.json")" 1
+check "approx of silent_miss is 0" "$(jq .approx.silent_miss "$t/site/coverage.json")" 0
+check "schema" "$(jq .schema "$t/site/coverage.json")" 1
+check "line_only in the history" "$(jq -c .line_only.silent_miss "$t/site/history.jsonl" | paste -sd, -)" "1,1"
+grep -q 'x.m' "$t/site/index.html" || die "no note on the approximation"
+grep -q 'LineOnly' "$t/site/index.html" || die "no LineOnly in the page"
 check "bench sha" "$(jq -r .rivus_bench "$t/site/coverage.json")" 31287a9595db55b5cf791989b62f73924f28d43e
 grep -q 'rivus-bench/blob/31287a9595db55b5cf791989b62f73924f28d43e/fixtures/go/assignstmt--define/main.go#L5' "$t/site/index.html" || die "no link to the row"
 grep -q 'b&lt;1&gt;' "$t/site/index.html" || die "the id is not escaped"
@@ -55,6 +63,15 @@ grep -q 'id="lang-x&quot;y&lt;z&gt;' "$odd" || die "the language name is not esc
 check "style elements" "$(grep -o '</style>' "$odd" | wc -l | tr -d ' ')" 1
 ! grep -q '<b>&' "$odd" || die "a language name is in the page as it is"
 grep -qF '[id="fl-x\"y\3c z>\3c /style>\3c b>&"]' "$odd" || die "the language name is not escaped in the CSS selector"
+# An artifact from before the fields (rows.tsv with 10 columns) and an old history line without them: unknown, not 0, and the page is built.
+mkdir -p "$t/old"
+printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\ttrue\tfalse\tsilent_miss\n' > "$t/old/rows.tsv"
+printf '# rivus\n\n- rivus: dddd\n- rivus-bench: 31287a9595db55b5cf791989b62f73924f28d43e\n- languages: go\n' > "$t/old/summary.md"
+mkdir -p "$t/site4"
+echo '{"rivus":"oldold","rivus_bench":"31287a9595db55b5cf791989b62f73924f28d43e","total":{"silent_miss":3},"langs":{"go":{"silent_miss":3}}}' > "$t/site4/history.jsonl"
+scripts/ci/pages-build.sh "$t/old" "$t/site4" >/dev/null 2>&1 || die "an old artifact or history failed"
+check "line_only of an old artifact" "$(jq -c .line_only "$t/site4/coverage.json")" null
+grep -q '不明' "$t/site4/index.html" || die "no unknown for an old measurement"
 mkdir "$t/empty"
 ! scripts/ci/pages-build.sh "$t/empty" "$t/site2" >/dev/null 2>&1 || die "an empty artifact passed"
 echo "pages-build_test: ok" >&2
