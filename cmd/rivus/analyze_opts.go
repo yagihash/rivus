@@ -1,0 +1,183 @@
+package main
+
+import (
+	"flag"
+	"io"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/sg"
+	"github.com/yagihash/rivus/internal/sites"
+	"github.com/yagihash/rivus/internal/taint"
+)
+
+// analyzeOpts are the flags common to the commands that run the analysis.
+type analyzeOpts struct {
+	common
+	k          int
+	depK       int
+	depKSet    bool // -dep-k was given
+	sccCoarsen int  // -scc-coarsen
+	verbose    bool
+	cpuProf    string
+	lockProf   string
+	memProf    string
+	// the diagnostics
+	passStats     bool
+	passStatsTop  int
+	passStatsSort string
+	traceElement  string
+	// lockLangs are the languages whose extractor ran in this run (Dart, Rust): their lock file, in -C, says the versions
+	// (unverifiedFromLocks). Set by loadLangs, so a run from -ir or -index has none.
+	lockLangs []string
+	// rustIsolation is how the Rust project was read (set when it was); it goes to the summary
+	rustIsolation *report.Isolation
+	// extractorChecks are the answers of the extractors that ran, before they read (summary.extractor); cmdMemo are the commands of the extractors
+	// that were found (asked once: the Dart one says on the standard error why a compiled executable is not used)
+	extractorChecks []report.ExtractorCheck
+	cmdMemo         map[string][]string
+	timeout         time.Duration
+	// funcTimeout bounds the analysis of one function.
+	funcTimeout time.Duration
+	passes      int
+	// maxMemory is -max-memory as given ("" when it was not); memLimit is what was decided from it (analyze sets it)
+	maxMemory string
+	memLimit  memoryLimit
+	numeric   bool
+	charTaint bool
+	workers   int
+	// lang is the language to read: auto (what the directory holds), or a list.
+	lang string
+	yes  bool
+	// what the question of -lang auto (a Rust project in the directory) uses; a test replaces them. isTerminal: is the
+	// standard input a terminal (nil: ask the system; never true in a test binary). confirmIn: where the answer is read
+	// from (nil: the standard input). sandboxCheck, installCheck: nil is the system's.
+	isTerminal   func() bool
+	confirmIn    io.Reader
+	sandboxCheck func() error
+	installCheck func() error
+	// the languages are decided once for a run: the answer to the question is not asked twice
+	langsDone bool
+	langsKey  string
+	langsOut  []string
+	langsErr  error
+	// skipped are the languages of the directory that were not read, and why (summary.unread.skipped_languages)
+	skipped                      []report.SkippedLanguage
+	dartExtractor, rustExtractor string
+	// the isolation of the Rust extractor
+	unsafeHostExec   bool
+	isolationTimeout time.Duration
+	noFetch          bool
+	isolationEnv     multiFlag
+	isolationRead    multiFlag
+	isolationMaxOut  int64
+	allowFetchHosts  multiFlag
+	maxImpl          int
+	// irFile is a stream of the neutral IR made by an extractor of another
+	// language (rivus debug extract writes the same form): the analysis starts there.
+	irFile string
+	// afterRead, if set, is called with the program once the graph is built
+	// and before the analysis (what the structure layer of the graph file is made from).
+	// structureOnly stops after afterRead: analyze returns no report.
+	structureOnly bool
+	// categories is what `analyze` reports, by category (nil: everything, as before). It cuts the list of findings once the analysis
+	// is done; the graph, the index and the analysis itself do not see it.
+	categories *categoryFlags
+	afterRead  func(l *loaded, rules *model.Rules, st *sites.Result, g *sg.Program, bodies map[string]string) error
+}
+
+// registerLanguages adds the flags that say which languages are read and how (the Rust extractor runs under a sandbox). The commands that
+// read the code of a directory (analyze, index, sites, ...) have them.
+func (o *analyzeOpts) registerLanguages(fs *flag.FlagSet) {
+	fs.StringVar(&o.lang, "lang", langAuto, "languages to read: "+langAuto+" (what the directory holds: go.mod / go.work, pubspec.yaml, Cargo.toml; a Rust project is read after a question [Y/n] on the terminal, or with -yes, because reading it builds it; where there is no sandbox it is not read), or "+strings.Join(languageNames, ", ")+", separated by commas (-lang rust asks nothing). The answer makes a different index")
+	fs.BoolVar(&o.yes, "yes", false, "-lang auto: read the Rust project of the directory without asking (what the question would say yes to; needed where there is no terminal to ask)")
+	fs.StringVar(&o.dartExtractor, "dart-extractor", "", "command of the Dart extractor (default: $RIVUS_DART_EXTRACTOR, then rivus-dart)")
+	fs.StringVar(&o.rustExtractor, "rust-extractor", "", "command of the Rust extractor (default: $RIVUS_RUST_EXTRACTOR, then rivus-rust)")
+	fs.BoolVar(&o.unsafeHostExec, "unsafe-host-exec", false, "run the Rust extractor on this machine, with your rights: the build scripts and proc macros of the project run here. Only for code you trust (default: under the sandbox of the system (Seatbelt on macOS, Landlock and seccomp on Linux); on another system nothing is run without this flag; also RIVUS_UNSAFE_HOST_EXEC=1)")
+	fs.DurationVar(&o.isolationTimeout, "isolation-timeout", 30*time.Minute, "stop a stage of the Rust extraction (fetch, extract) after this long")
+	fs.BoolVar(&o.noFetch, "no-fetch", false, "do not fetch the dependencies of the Rust project (use what an earlier run fetched)")
+	fs.Var(&o.isolationEnv, "isolation-env", "NAME=VALUE for the build of the Rust project (repeatable). The value is written here (given to the stage that extracts, not to the one that fetches); nothing is taken from your environment (a build script that needs a setting that it would fetch otherwise, like LOCAL_ASSETS_PATH)")
+	fs.Var(&o.isolationRead, "isolation-read", "PATH: a directory or file of this machine that the build of the Rust project may read besides the project and its dependencies (repeatable; not your home directory)")
+	fs.Int64Var(&o.isolationMaxOut, "isolation-max-output", 4<<30, "the most bytes the Rust extractor may write (the stream of the IR)")
+	fs.Var(&o.allowFetchHosts, "allow-fetch-host", "HOST: let the fetch stage of the Rust project (under the sandbox, with a network) get from this host, which Cargo.lock names (git dependencies on any host, other registries; by default only crates.io is allowed). The repository can send the fetch on to other places (its submodules, redirects); that is not prevented until the network of the fetch stage is narrowed (repeatable)")
+	usual(fs, "lang", "yes", "dart-extractor", "rust-extractor", "unsafe-host-exec", "isolation-env", "isolation-read")
+	diagnostic(fs, "isolation-timeout", "no-fetch", "isolation-max-output", "allow-fetch-host")
+	describe(fs, "yes", flagInfo{Not: "an answer to a question"})
+	describe(fs, "unsafe-host-exec", flagInfo{Not: "takes the isolation off; never a default"})
+	kind(fs, "enum:lang", "lang")
+	kind(fs, "file", "dart-extractor", "rust-extractor", "isolation-read")
+}
+
+// depKValue is the flag -dep-k: it remembers that it was given, so that the default does not go deeper than -k.
+type depKValue analyzeOpts
+
+func (v *depKValue) String() string {
+	if v == nil {
+		return ""
+	}
+	return strconv.Itoa(v.depK)
+}
+
+func (v *depKValue) Set(s string) error {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return err
+	}
+	v.depK, v.depKSet = n, true
+	return nil
+}
+
+// depDepth is the access path depth that the functions of the dependencies get: -dep-k when it was given (0: the same as
+// -k); else the default (2), but never deeper than -k (-k 1 gives 1 in the dependencies too).
+func (o *analyzeOpts) depDepth() int {
+	if o.depK <= 0 || (!o.depKSet && o.k < o.depK) {
+		return o.k
+	}
+	return o.depK
+}
+
+func (o *analyzeOpts) register(fs *flag.FlagSet) {
+	o.common.register(fs)
+	o.registerLanguages(fs)
+	fs.IntVar(&o.k, "k", taint.DefaultOptions().K, "maximum access path depth")
+	o.depK = taint.DefaultOptions().DepK
+	fs.Var((*depKValue)(o), "dep-k", "`n` maximum access path depth in the functions of the dependencies (default 2, but not deeper than -k when -dep-k is not given; 0: the same as -k; -dep-k 3 is the depth before the default was 2). A smaller depth makes the analysis of heavy dependencies cheaper and adds flows (a path that is cut stands for everything below it: access_path_truncated)")
+	fs.IntVar(&o.sccCoarsen, "scc-coarsen", taint.DefaultSCCCoarsen, "`n` functions of the dependencies in one group of functions that call each other (a strongly connected component of the call graph) from which they are solved with access paths cut at depth 0, from the start (default 5500; 0: never). It keeps a very large group of dependencies from not finishing, and adds flows in it (scc_coarsened, depth_limit). It decides by the call graph only: the same on any machine")
+	fs.IntVar(&o.workers, "workers", 0, "functions analysed at the same time (0: one per CPU; 1: one at a time). The result does not depend on it")
+	fs.BoolVar(&o.numeric, "numeric-taint", false, "follow taint through numbers and bools (by default it stops there: they cannot carry an injection)")
+	fs.BoolVar(&o.charTaint, "char-taint", false, "follow taint through one character read out of a text (a byte, a rune, a code unit), the arithmetic of it with a constant, and back into a text; a length, an index, a comparison and a number made of the character still stop. Findings that go through it carry the char_transform note. Does nothing with -numeric-taint. Off by default")
+	fs.BoolVar(&o.verbose, "v", false, "print the time of each phase to stderr")
+	fs.IntVar(&o.maxImpl, "max-implementations", model.DefaultMaxImplementations, "default limit of match: implementations")
+	fs.Func("max-memory", "`size` of the soft memory limit of the Go runtime: when the memory of the process nears it, the collector works harder (6GiB, 6GB, 512MiB, bytes; off: no limit, the default one too). Default: GOMEMLIMIT when it is set, else a quarter of the memory of the machine (of the cgroup if smaller), at least min(4GiB, half of it). Soft: below what the analysis holds live it is not kept and the collector runs all the time. The result does not depend on it (summary.memory_limit_*)", func(v string) error {
+		if _, _, err := parseMemorySize(v); err != nil {
+			return err
+		}
+		o.maxMemory = v
+		return nil
+	})
+	fs.IntVar(&o.passes, "max-passes", taint.DefaultOptions().MaxPasses, "maximum number of passes over the program while summaries change (when it is reached, the result is written and the exit code is 4: summary.incomplete)")
+	fs.DurationVar(&o.timeout, "timeout", 0, "stop the analysis after this long and report what was found, then exit with code 4 (analysis incomplete; summary.incomplete) (0: no limit)")
+	fs.DurationVar(&o.funcTimeout, "func-timeout", taint.DefaultOptions().FuncTimeout, "stop the analysis of one function after this long (it is then recorded as depth_limit, func_timeout: a clock, so the result then depends on the load of the machine)")
+	fs.StringVar(&o.irFile, "ir", "", "analyse the neutral IR in this JSON Lines file (from an extractor of another language) instead of Go packages")
+	fs.BoolVar(&o.passStats, "pass-stats", false, "add to stats what changed in the summaries in each pass (pass_changes) and the functions without a model that tainted values reached the most (unmodeled_top); the findings are the same (development)")
+	fs.IntVar(&o.passStatsTop, "pass-stats-top", taint.DefaultOptions().PassStatsTop, "with -pass-stats: how many packages packages_top lists (0: all of them) (development)")
+	fs.StringVar(&o.passStatsSort, "pass-stats-sort", "reanalyses", "with -pass-stats: what packages_top is ordered by: "+orList(passStatsSorts, false)+" (equal values go by name; time is a clock, so it differs from run to run) (development)")
+	fs.StringVar(&o.traceElement, "trace-element", "", "print to stderr where the taint of this source (a site ID) first leaves its function and enters a package variable; the findings are the same (development)")
+	fs.StringVar(&o.memProf, "memprofile", "", "write a heap profile (allocations) to this file after the taint phase (development)")
+	fs.StringVar(&o.lockProf, "lockprofile", "", "write the mutex and block profiles of the taint phase to <this>.mutex and <this>.block (development)")
+	fs.StringVar(&o.cpuProf, "cpuprofile", "", "write a CPU profile of the taint phase to this file (development)")
+	usual(fs, "workers", "numeric-taint", "char-taint", "v", "timeout", "max-memory")
+	describe(fs, "dep-k", flagInfo{Not: "tuning; the default is 2"})
+	describe(fs, "scc-coarsen", flagInfo{Not: "tuning; the default is 5500 dependency functions in one component"})
+	describe(fs, "v", flagInfo{Not: "output"})
+	describe(fs, "numeric-taint", flagInfo{ChangesResult: true, Added: "2026-11-18", AddedBy: "a7cd15f8 (numbers and bools stop by default; this follows them)",
+		KeepOff: "off is the design: a number or a bool cannot carry an injection, and following them costs time and findings; the flag is for a check, not a step to a default"})
+	describe(fs, "char-taint", flagInfo{ChangesResult: true, Added: "2026-11-24", AddedBy: "#389",
+		Condition: "the bench cells for the missed findings pass in each language; the arithmetic of a character with a constant is carried; every pass line (the 8 GB memos row, A, C and D) passes with the flags as they will be the default, so the flag cannot become the default until D passes, and D is FAIL now; every finding that grows has char_transform on the step that causes it; time, peak and findings are measured on memos and the three dependency benches (memory room alone does not decide). The bench cells (the run with the flag, and the negative cells) must be in before the user is asked. Who decides: the user"})
+	diagnostic(fs, "k", "dep-k", "scc-coarsen", "max-implementations", "max-passes", "func-timeout", "ir", "pass-stats", "pass-stats-top", "pass-stats-sort", "trace-element", "memprofile", "lockprofile", "cpuprofile")
+	kind(fs, "enum:pass-stats-sort", "pass-stats-sort")
+	kind(fs, "file", "ir", "memprofile", "lockprofile", "cpuprofile")
+}
