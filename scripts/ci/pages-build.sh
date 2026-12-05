@@ -5,7 +5,7 @@
 # the site directory. Needs jq.
 #
 # Files of the site:
-#   index.html     the page for people (no JavaScript, no external file): the counts per language, the history, the table of rows with a link
+#   index.html     the page for people (no JavaScript, no external file; the style is site.css next to it): the counts per language, the history, the table of rows with a link
 #                  to the row in rivus-bench at the pinned commit, and the two commits of the measurement.
 #   coverage.json  for scripts: {"schema":1, "rivus":"<sha>", "rivus_bench":"<sha>", "languages":["go",...],
 #                  "total":{"<class>":n,...},
@@ -55,32 +55,10 @@ else
   echo "$line" >> "$hist"
 fi
 
-# The page.
-jq -n -r --argjson cov "$cov" --argjson rows "$rows" --argjson classes "$classes" --rawfile hist "$hist" '
-  def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
-  def sha: sub(" .*$"; "");
-  def names: {match: "正しく検出", match_caveat: "正しく検出(注意つき)", silent_miss: "サイレントな見逃し", uncertain_miss: "uncertainty つきの見逃し",
-              false_positive: "誤検出", uncertain_false_positive: "uncertainty つきの誤検出", control_ok: "検出なし(正常)"};
-  def cells($t): "<td>" + ($classes | map($t[.] // 0 | tostring) | join("</td><td>")) + "</td>";
-  def link($r): "https://github.com/yagihash/rivus-bench/blob/" + ($cov.rivus_bench | sha) + "/fixtures/" + $r.lang + "/" + $r.fixture + "/" + ($r.source | split(":")[0]) + "#L" + ($r.source | split(":")[1]);
-  ($hist | split("\n") | map(select(length > 0) | fromjson)) as $h |
-  "<!doctype html>\n<html lang=\"ja\"><head><meta charset=\"utf-8\"><title>rivus: the flow of values</title>\n<style>body{font-family:sans-serif;margin:2em}table{border-collapse:collapse;margin:1em 0}th,td{border:1px solid #888;padding:.2em .5em;text-align:right}td.l,th.l{text-align:left}code{font-size:90%}</style></head><body>",
-  "<h1>rivus: the flow of values</h1>",
-  "<p>rivus: <code>" + ($cov.rivus | esc) + "</code><br>rivus-bench: <code>" + ($cov.rivus_bench | esc) + "</code><br>機械向け: <a href=\"coverage.json\">coverage.json</a>, <a href=\"history.jsonl\">history.jsonl</a></p>",
-  "<h2>言語ごとの集計</h2>",
-  "<table><tr><th class=\"l\">言語</th><th class=\"l\">kind</th>" + ($classes | map("<th>" + (names[.] | esc) + "</th>") | join("")) + "</tr>",
-  ($cov.langs | to_entries[] | . as $l |
-     ($l.value.kinds | to_entries[] | "<tr><td class=\"l\">" + ($l.key | esc) + "</td><td class=\"l\">" + (.key | esc) + "</td>" + cells(.value) + "</tr>"),
-     "<tr><th class=\"l\">" + ($l.key | esc) + "</th><th class=\"l\">合計</th>" + cells($l.value.total) + "</tr>"),
-  "</table>",
-  "<h2>推移</h2>",
-  "<table><tr><th class=\"l\">rivus</th><th class=\"l\">rivus-bench</th><th class=\"l\">言語</th>" + ($classes | map("<th>" + (names[.] | esc) + "</th>") | join("")) + "</tr>",
-  ($h | reverse[] | . as $e | "<tr><td class=\"l\"><code>" + ($e.rivus | sha | .[0:12] | esc) + "</code></td><td class=\"l\"><code>" + ($e.rivus_bench | sha | .[0:12] | esc) + "</code></td><td class=\"l\">" + ($e.langs | keys | join(",") | esc) + "</td>" + cells($e.total) + "</tr>"),
-  "</table>",
-  "<h2>行ごとの表</h2>",
-  "<table><tr><th class=\"l\">言語</th><th class=\"l\">fixture</th><th class=\"l\">id</th><th class=\"l\">func</th><th class=\"l\">source</th><th class=\"l\">sink</th><th class=\"l\">flow</th><th class=\"l\">分類</th></tr>",
-  ($rows[] | . as $r | "<tr><td class=\"l\">" + (.lang | esc) + "</td><td class=\"l\">" + (.fixture | esc) + "</td><td class=\"l\"><a href=\"" + (link($r) | esc) + "\">" + (.id | esc) + "</a></td><td class=\"l\">" + (.func | esc) + "</td><td class=\"l\">" + (.source | esc) + "</td><td class=\"l\">" + (.sink | esc) + "</td><td class=\"l\">" + (.flow | esc) + (if .implicit == "true" then " (暗黙)" else "" end) + "</td><td class=\"l\">" + (names[.class] // .class | esc) + "</td></tr>"),
-  "</table></body></html>"' > "$site/index.html"
+# The page: the program is scripts/ci/pages/index.jq, the style is scripts/ci/pages/site.css (copied to the site).
+pages_dir=$(dirname "$0")/pages
+cp "$pages_dir/site.css" "$site/site.css"
+jq -n -r --argjson cov "$cov" --argjson rows "$rows" --argjson classes "$classes" --rawfile hist "$hist" -f "$pages_dir/index.jq" > "$site/index.html"
 touch "$site/.nojekyll"
 need_nonzero "files in latest/" "$(find "$site/latest" -type f | wc -l | tr -d ' ')"
 need_nonzero "lines of history.jsonl" "$(wc -l < "$hist" | tr -d ' ')"

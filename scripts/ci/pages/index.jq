@@ -1,0 +1,72 @@
+# The page (index.html) of the site. Arguments: $cov, $rows, $classes (the order of coverage.json), $hist (history.jsonl as text).
+def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
+def sha: sub(" .*$"; "");
+def names: {match: "正しく検出", match_caveat: "正しく検出(注意つき)", silent_miss: "サイレントな見逃し", uncertain_miss: "uncertainty つきの見逃し",
+            false_positive: "誤検出", uncertain_false_positive: "uncertainty つきの誤検出", control_ok: "検出なし(正常)"};
+# The classes from the heaviest failure to the lightest.
+def sev: ["silent_miss", "false_positive", "uncertain_miss", "uncertain_false_positive", "match_caveat", "match", "control_ok"];
+# part: a hatched mark (the rivus said so with a caveat or an uncertainty); ring: a hollow mark (nothing to find).
+def shape: if . == "uncertain_miss" or . == "uncertain_false_positive" or . == "match_caveat" then "part" elif . == "control_ok" then "ring" else "" end;
+def sw: "<span class=\"sw " + shape + "\" aria-hidden=\"true\"></span>";
+def pct($n; $d): if $d == 0 then "0%" else ((($n * 1000 / $d) | round) / 10 | tostring) + "%" end;
+def sum: add // 0;
+def link($r): "https://github.com/yagihash/rivus-bench/blob/" + ($cov.rivus_bench | sha) + "/fixtures/" + $r.lang + "/" + $r.fixture + "/" + ($r.source | split(":")[0]) + "#L" + ($r.source | split(":")[1]);
+def total($t): [sev[] | $t[.] // 0] | sum;
+def flowing($t): [$t.match, $t.match_caveat, $t.silent_miss, $t.uncertain_miss | . // 0] | sum;
+def band($t; $cls): (total($t)) as $d
+  | "<div class=\"" + $cls + "\" role=\"img\" aria-label=\"" + ([sev[] | select(($t[.] // 0) > 0) | names[.] + " " + ($t[.] | tostring)] | join(", ") | esc) + "\">"
+  + ([sev[] | select(($t[.] // 0) > 0) | "<i class=\"k k-" + . + " " + shape + "\" style=\"flex:" + ($t[.] | tostring) + " 1 0\"></i>"] | join("")) + "</div>";
+def list($t): (total($t)) as $d
+  | "<ul class=\"cl\">" + ([sev | to_entries[] | . as $e | ($t[$e.value] // 0) as $n
+      | "<li class=\"k k-" + $e.value + (if $n == 0 then " zero" else "" end) + (if $e.key == 0 then " first" else "" end) + "\">" + sw + "<span style=\"color:var(--ink)\">" + (names[$e.value] | esc) + "</span><span class=\"n\">" + ($n | tostring) + "</span><span class=\"p\">" + pct($n; $d) + "</span></li>"] | join("")) + "</ul>";
+def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z" else "" end) + "\">" + ($t[.] // 0 | tostring) + "</td>") | join(""));
+
+($hist | split("\n") | map(select(length > 0) | fromjson)) as $h
+| ($cov.total) as $T
+| ($rows | length) as $N
+| ($cov.languages) as $langs
+# The filter rules: the radio buttons are checked in the page; a rule hides the rows that do not match.
+| ([$langs[] | "main:has(#fl-" + . + ":checked) #rows-table tbody tr:not([data-lang=\"" + . + "\"]){display:none}"] + [$classes[] | "main:has(#fc-" + . + ":checked) #rows-table tbody tr:not([data-class=\"" + . + "\"]){display:none}"] | join("\n")) as $filter
+| ([$h[] | .total.silent_miss // 0]) as $sm
+| (($sm | max) // 0 | if . < 1 then 1 else . end) as $top
+| ($h | length) as $hn
+| (if $hn < 2 then 320 else 40 + (($hn - 1) * (if $hn > 60 then 12 else 40 end)) end | if . < 640 then 640 else . end) as $W
+| def px($i): if $hn < 2 then $W / 2 else 40 + ($i * (($W - 80) / ($hn - 1))) end;
+  def py($v): 170 - ($v * 140 / $top);
+"<!doctype html>
+<html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>rivus: 値の流れの計測</title>
+<link rel=\"stylesheet\" href=\"site.css\"><style>\($filter)</style></head><body><main>",
+"<header><h1>rivus: 値の流れの計測</h1><p class=\"lead\">rivus が、値の流れを正しく扱えているかの計測です。rivus-bench の fixture(正解つき)を rivus に読ませ、行ごとに、正解と rivus の出力を突き合わせた結果を出しています。</p>
+<div class=\"meta\"><span>rivus <b class=\"mono\">\($cov.rivus | esc)</b></span><span>rivus-bench <b class=\"mono\">\($cov.rivus_bench | esc)</b></span><span>機械向け: <a href=\"coverage.json\">coverage.json</a> · <a href=\"history.jsonl\">history.jsonl</a> · <a href=\"latest/rows.tsv\">rows.tsv</a></span></div></header>",
+"<section class=\"hero\" aria-label=\"サイレントな見逃し\"><span class=\"num\">\($T.silent_miss // 0)</span><div class=\"what\"><strong>サイレントな見逃し</strong>値が流れているのに、検出もされず、uncertainty も付かなかった行です。いちばん減らしたい数字です。<div class=\"sub\">値が流れる \(flowing($T)) 行のうち \(pct($T.silent_miss // 0; flowing($T)))(全 \($N) 行)</div></div></section>",
+"<h2 id=\"langs\">言語ごとの集計</h2>
+<p class=\"lead\">帯の長さは行の割合です。分類は失敗の重い順(左ほど重い)で、色のほかに、形(四角は見逃し、三角は誤検出、丸は正しい結果)と、斜線(uncertainty か注意つき)でも見分けられます。</p>
+<div class=\"cards\">",
+($cov.langs | to_entries[] | . as $l |
+  "<section class=\"card\" id=\"lang-\($l.key | esc)\"><div class=\"top\"><h3>\($l.key | esc)</h3><span class=\"big\">\(total($l.value.total)) 行 · 見逃し \($l.value.total.silent_miss // 0)</span></div>",
+  band($l.value.total; "band"), list($l.value.total),
+  "<details><summary>kind ごと(\($l.value.kinds | length))</summary><table class=\"kinds\"><thead><tr><th>kind</th>" + ([sev[] | "<th class=\"r k k-" + . + "\" title=\"" + (names[.] | esc) + "\">" + sw + "</th>"] | join("")) + "</tr></thead><tbody>",
+  ($l.value.kinds | to_entries[] | "<tr><td>" + (.key | esc) + "</td>" + ([sev[] as $c | "<td class=\"r" + (if (.value[$c] // 0) == 0 then " z" else "" end) + "\">" + (.value[$c] // 0 | tostring) + "</td>"] | join("")) + "</tr>"),
+  "</tbody></table></details></section>"),
+"</div>",
+"<h2 id=\"trend\">推移</h2><div class=\"trend\"><p class=\"sub\">コミットごとのサイレントな見逃しの数です(右が新しい)。下がるほどよい。</p>",
+"<svg viewBox=\"0 0 \($W) 210\" role=\"img\" aria-label=\"サイレントな見逃しの推移: " + ([$sm[] | tostring] | join(", ")) + "\"><line class=\"ax\" x1=\"40\" y1=\"170\" x2=\"\($W - 40)\" y2=\"170\"/><line class=\"ax\" x1=\"40\" y1=\"30\" x2=\"\($W - 40)\" y2=\"30\"/><text x=\"4\" y=\"34\">\($top)</text><text x=\"4\" y=\"174\">0</text>",
+(if $hn > 1 then "<polyline class=\"ln\" points=\"" + ([range(0; $hn) as $i | "\(px($i)),\(py($sm[$i]))"] | join(" ")) + "\"/>" else "" end),
+([range(0; $hn) as $i | select($hn <= 40 or $i == $hn - 1 or $i == 0)
+   | "<circle class=\"dot\" cx=\"\(px($i))\" cy=\"\(py($sm[$i]))\" r=\"5\"><title>" + ($h[$i].rivus | sha | .[0:12] | esc) + ": " + ($sm[$i] | tostring) + "</title></circle><text class=\"lab\" x=\"\(px($i))\" y=\"\(py($sm[$i]) - 11)\" text-anchor=\"middle\">\($sm[$i])</text>"] | join("")),
+"<text x=\"\(px(0))\" y=\"195\" text-anchor=\"" + (if $hn < 2 then "middle" else "start" end) + "\">" + ($h[0].rivus | sha | .[0:7] | esc) + "</text>",
+(if $hn > 1 then "<text x=\"\(px($hn - 1))\" y=\"195\" text-anchor=\"end\">" + ($h[-1].rivus | sha | .[0:7] | esc) + "</text>" else "" end),
+"</svg>",
+"<details><summary>コミットごとの内訳(\($hn))</summary><table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th>割合</th><th class=\"r\">見逃し</th><th class=\"r\">増減</th></tr></thead><tbody>",
+([range(0; $hn) as $i | $h[$i] as $e | ($sm[$i] - (if $i > 0 then $sm[$i - 1] else $sm[$i] end)) as $d
+   | "<tr><td><code>" + ($e.rivus | sha | .[0:12] | esc) + "</code></td><td><code>" + ($e.rivus_bench | sha | .[0:12] | esc) + "</code></td><td>" + ($e.langs | keys | join(", ") | esc) + "</td><td>" + band($e.total; "mini") + "</td><td class=\"r\">\($sm[$i])</td><td class=\"r " + (if $d > 0 then "up" elif $d < 0 then "down" else "z" end) + "\">" + (if $d > 0 then "▲ +\($d)" elif $d < 0 then "▼ \($d)" else "±0" end) + "</td></tr>"] | reverse | join("")),
+"</tbody></table></details></div>",
+"<h2 id=\"rows\">行ごとの表</h2><p class=\"lead\">\($N) 行。各行の id は、rivus-bench の該当の行(固定したコミット)へのリンクです。</p>",
+"<div class=\"filters\" aria-label=\"絞り込み\"><fieldset><legend>言語</legend><input type=\"radio\" name=\"fl\" id=\"fl-all\" checked><label for=\"fl-all\">すべて</label>" + ([$langs[] | "<input type=\"radio\" name=\"fl\" id=\"fl-\(.)\"><label for=\"fl-\(.)\">\(. | esc)</label>"] | join("")) + "</fieldset>",
+"<fieldset><legend>分類</legend><input type=\"radio\" name=\"fc\" id=\"fc-all\" checked><label for=\"fc-all\">すべて</label>" + ([sev[] | "<input type=\"radio\" name=\"fc\" id=\"fc-\(.)\"><label for=\"fc-\(.)\">\(names[.] | esc)</label>"] | join("")) + "</fieldset></div>",
+"<table id=\"rows-table\"><thead><tr><th>言語</th><th>fixture</th><th>id</th><th>func</th><th>source</th><th>sink</th><th>flow</th><th>分類</th></tr></thead><tbody>",
+($rows | sort_by([(.class as $c | sev | index($c)),.lang, .fixture, .id])[] | . as $r
+  | "<tr data-lang=\"" + (.lang | esc) + "\" data-class=\"" + (.class | esc) + "\"><td data-l=\"言語\">" + (.lang | esc) + "</td><td data-l=\"fixture\">" + (.fixture | esc) + "</td><td data-l=\"id\"><a href=\"" + (link($r) | esc) + "\">" + (.id | esc) + "</a></td><td data-l=\"func\"><code>" + (.func | esc) + "</code></td><td data-l=\"source\"><code>" + (.source | esc) + "</code></td><td data-l=\"sink\"><code>" + (.sink | esc) + "</code></td><td data-l=\"flow\">" + (if .flow == "true" then "流れる" else "<span class=\"flowno\">流れない</span>" end) + (if .implicit == "true" then " (暗黙)" else "" end) + "</td><td data-l=\"分類\" class=\"cls k k-" + (.class | esc) + "\">" + (.class | sw) + " <span style=\"color:var(--ink)\">" + (names[.class] // .class | esc) + "</span></td></tr>"),
+"</tbody></table>",
+"<footer>表は失敗の重い順に並べています。この表の元のデータは <a href=\"latest/rows.tsv\">latest/rows.tsv</a> と <a href=\"latest/summary.md\">latest/summary.md</a> です。</footer>",
+"</main></body></html>"

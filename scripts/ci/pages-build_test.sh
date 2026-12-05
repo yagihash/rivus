@@ -6,7 +6,7 @@ t=$(mktemp -d "$TMP_DIR/pages-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
 mk() { # <dir> <rivus sha>
   mkdir -p "$1"
-  printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\ngo\tassignstmt--define\tassignstmt\ta1\tf\tmain.go:5:2\tmain.go:6:3\ttrue\tfalse\tmatch\ngo\tbinaryexpression--plus\tbinaryexpression\tb<1>\tg\tmain.go:9\tmain.go:10\ttrue\ttrue\tsilent_miss\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\tfalse\tfalse\tcontrol_ok\n' > "$1/rows.tsv"
+  printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\ngo\tassignstmt--define\tassignstmt\ta1\tf\tmain.go:5:2\tmain.go:6:3\ttrue\tfalse\tmatch\ngo\tbinaryexpression--plus\tbinaryexpression\tb<1>\tg\tmain.go:9\tmain.go:10\ttrue\ttrue\tsilent_miss\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\tfalse\tfalse\tcontrol_ok\ndart\tcall\tcall\td1\tk\tmain.dart:3\tmain.dart:4\ttrue\tfalse\tuncertain_miss\n' > "$1/rows.tsv"
   printf '# rivus\n\n- rivus: %s\n- rivus-bench: 31287a9595db55b5cf791989b62f73924f28d43e\n- languages: go\n' "$2" > "$1/summary.md"
 }
 check() { [ "$2" = "$3" ] || die "$1: got '$2', want '$3'"; }
@@ -26,6 +26,23 @@ check "bench sha" "$(jq -r .rivus_bench "$t/site/coverage.json")" 31287a9595db55
 grep -q 'rivus-bench/blob/31287a9595db55b5cf791989b62f73924f28d43e/fixtures/go/assignstmt--define/main.go#L5' "$t/site/index.html" || die "no link to the row"
 grep -q 'b&lt;1&gt;' "$t/site/index.html" || die "the id is not escaped"
 ! grep -qi '<script\|http-equiv' "$t/site/index.html" || die "script in the page"
+idx=$t/site/index.html
+for c in match match_caveat silent_miss uncertain_miss false_positive uncertain_false_positive control_ok; do
+  grep -q "id=\"fc-$c\"" "$idx" || die "no filter for the class $c"
+  grep -q "k-$c" "$idx" || die "no mark of the class $c"
+done
+for l in go dart; do
+  grep -q "id=\"lang-$l\"" "$idx" || die "no card of the language $l"
+  grep -q "id=\"fl-$l\"" "$idx" || die "no filter for the language $l"
+done
+grep -q '<svg [^>]*aria-label="[^"]*"' "$idx" || die "no chart of the history"
+check "points of the history" "$(grep -o '<circle class="dot"' "$idx" | wc -l | tr -d ' ')" 2
+check "rows of the table" "$(grep -o '<tr data-lang=' "$idx" | wc -l | tr -d ' ')" 4
+check "silent_miss of the headline" "$(grep -o 'class="num">[0-9]*' "$idx" | grep -o '[0-9]*$')" 1
+[ -s "$t/site/site.css" ] || die "no site.css"
+grep -q 'prefers-color-scheme: dark' "$t/site/site.css" || die "no dark mode"
+grep -q 'rel="stylesheet" href="site.css"' "$idx" || die "the page does not link site.css"
+! grep -Eqi '(src|href)="https?://(fonts|cdn)|@import|url\(http' "$idx" "$t/site/site.css" || die "an external file"
 mkdir "$t/empty"
 ! scripts/ci/pages-build.sh "$t/empty" "$t/site2" >/dev/null 2>&1 || die "an empty artifact passed"
 echo "pages-build_test: ok" >&2
