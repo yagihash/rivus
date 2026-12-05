@@ -7,7 +7,7 @@
 # CI runs the same tests (a pull request with -short, main and the weekly run without): .github/workflows/ci.yml.
 
 .DEFAULT_GOAL := help
-.PHONY: help setup build check test test-docs daily-stats shard-check test-shard go-warm zoo-dart-gen observed-edges-go model-diff model-diff-changed model docs-gen
+.PHONY: help setup build check test daily-stats shard-check test-shard go-warm zoo-dart-gen observed-edges-go model-diff model-diff-changed model
 
 # the extractors that `make test` needs (a language whose extractor is not there FAILS, it is not skipped)
 RIVUS_DART ?= dart
@@ -38,9 +38,6 @@ test: ## every test, with the Dart and Rust extractors (what CI runs on main)
 	@[ -x "$(RIVUS_RUST)" ] || { echo "make test: no Rust extractor at $(RIVUS_RUST) (in extractor/rust: RIVUS_EXTRACTOR_SRC_HASH=$$(go run ./scripts/extractor-hash rust) cargo build)"; exit 1; }
 	go vet ./...
 	RIVUS_DART="$(RIVUS_DART)" RIVUS_RUST="$(RIVUS_RUST)" RIVUS_REQUIRE_DART=1 RIVUS_REQUIRE_RUST=1 go test -count=1 -timeout 40m ./...
-
-test-docs: ## only the tests that read the documents (links, docs/issues, docs/adr, the ADR references, the tables that copy the code (TestDocsSync), no executables or files over 1 MB); CI runs it for a change of documents only
-	go test ./cmd/rivus -run '^(TestDocLinks|TestIssuesFiles|TestAdrFiles|TestAdrReferences|TestNoBinariesOrLargeFiles|TestDocsSync)$$' -count=1
 
 shard-check: ## check that the shards of the tests of cmd/rivus (scripts/shard.sh) run every test exactly once (N=<number of shards>, 4 as in CI)
 	@set -e; n=$(or $(N),4); \
@@ -90,9 +87,6 @@ model: ## the steps of making the model of a Go or Dart package: PKG=<import pat
 	@[ -n "$(PKG)" ] || { echo "usage: make model PKG=github.com/jmoiron/sqlx VERSION=v1.4.0 LANG=go   (or PKG=dio VERSION=5.11.1 LANG=dart; ARGS=\"-recall\" for the recall of layer 1; ARGS=\"-gen-skeleton\" makes the skeleton and the cell template for the Go zoo)"; exit 1; }
 	@# built once and run, not `go run`: `go run` turns the exit status of the program (70, 2) into 1 ("exit status N")
 	@d=$$(mktemp -d) && go build -o "$$d/model-author" ./bench/model-author && "$$d/model-author" -pkg "$(PKG)" $(if $(VERSION),-version "$(VERSION)") -lang $(if $(filter command line,$(origin LANG)),$(LANG),go) $(ARGS); rc=$$?; rm -rf "$$d"; exit $$rc
-
-docs-gen: ## print the tables of the issues and the ADRs (from docs/issues/*.md, docs/adr/*.md); WHAT=issues or WHAT=adr for one; WHAT=passline the rows of the pass line (bench/deps-targets.json); WHAT=kinds the table of the kinds of uncertainty (internal/taint/kinds.go; the tables of ARCHITECTURE 4.4 and AGENT-GUIDE); OUT=docs/TABLE.md writes it (ignored by git)
-	go run ./scripts/docs-gen $(if $(OUT),-o $(OUT)) $(WHAT)
 
 daily-stats: ## count the pull requestsd into main since a date, by what they change: ENGINE/MODEL/EXTRACTOR or TOOLS/CI/DOCS (SINCE=2026-11-20; scripts/daily-stats, docs/WORKFLOW.md)
 	@[ -n "$(SINCE)" ] || { echo "usage: make daily-stats SINCE=<date>"; exit 1; }
