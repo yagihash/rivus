@@ -12,6 +12,7 @@ setup: ## install Go and Dart if they are missing, and run dart pub get (Linux; 
 build: ## build rivus (./rivus) with the hashes of the source of the extractors built in (a plain `go build` leaves them "unknown"), and every package
 	go build -ldflags "-X main.rustSourceHash=$$(go run ./scripts/extractor-hash rust) -X main.dartSourceHash=$$(go run ./scripts/extractor-hash dart)" -o rivus ./cmd/rivus
 	go build ./...
+
 # how many test packages, and how many parallel tests in a package, `make check` runs at once (not all the cores: several sessions run it on one
 # machine; five at once took the load to 60 on 12 cores). `make check CHECK_P=12` for the speed.
 CHECK_P ?= 3
