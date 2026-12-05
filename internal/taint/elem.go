@@ -1,6 +1,6 @@
 // Package taint implements the taint analysis: a function-local solver whose
 // results double as function summaries, and the bottom-up propagation of
-// those summaries through the call graph (the functional approach, ADR-004).
+// those summaries through the call graph (the functional approach).
 //
 // Phase 1 works directly on go/ssa. Phase 2 moves it onto the neutral IR.
 package taint
@@ -139,7 +139,7 @@ func (e Elem) String() string {
 type op struct {
 	drops []string
 	adds  []string
-	// scoped: the sanitizer has neutralises (ADR-115). A value that went through another scoped sanitizer before has the
+	// scoped: the sanitizer has neutralises. A value that went through another scoped sanitizer before has the
 	// label that one gave, and this one adds its own to it (chained sanitizers: each neutralises its own categories).
 	scoped bool
 }

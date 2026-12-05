@@ -48,7 +48,7 @@ type Output struct {
 	Path   string
 	Elems  []OutElem
 	// Widened: widen merged elements of this output, in this summary or in one it was joined from. Internal, like
-	// Summary.LimitedParams: not in signature(), the result or the index (#186).
+	// Summary.LimitedParams: not in signature(), the result or the index.
 	Widened bool
 }
 
@@ -65,7 +65,7 @@ type Summary struct {
 	LimitedParams []int
 	// WidenedOutputs is how many outputs of this summary had more than maxOutElems elements, and had the parts of a
 	// parameter merged into the whole of it (widen). Internal, like LimitedParams: it is not in signature(), the
-	// result's summaries or any index file; the engine reads it from the final summaries to record out_limit (#186).
+	// result's summaries or any index file; the engine reads it from the final summaries to record out_limit.
 	WidenedOutputs int
 	// UnresolvedParams are the parameters that this function (or a function it passes the parameter to) holds a function in
 	// that it calls, with no candidate: which function it is, is not known. A caller that passes something there is told.
@@ -77,7 +77,7 @@ type Summary struct {
 	// -numeric-taint (nothing stops).
 	CharStopped []CharStop
 	// Coarse is set on the summary of a dependency function that is solved at depth 0 because its component is large
-	// (coarse.go, ADR-124). Internal: not in signature(), the result or the index.
+	// (coarse.go). Internal: not in signature(), the result or the index.
 	Coarse *coarseSCC
 	Sig    string
 }
@@ -126,7 +126,7 @@ func (s *state) summarize() *Summary {
 				continue
 			}
 			if s.eng.rules.HoldsNothing(r.V.Name) {
-				// read back by nobody (a rule says so, ADR-056): the function is recorded, once for the variable
+				// read back by nobody (a rule says so): the function is recorded, once for the variable
 				for _, set := range s.cells[r] {
 					produced := false
 					for _, w := range set {
@@ -150,7 +150,7 @@ func (s *state) summarize() *Summary {
 				}
 				if kind == OutParam && cm[p][e].isParamSeed() {
 					// A `kind: param` source says something about the value the
-					// function received: the seed is not written back (ADR-048).
+					// function received: the seed is not written back.
 					// What the function writes itself (a store, a send, a callee's
 					// summary) carries a reason of its own and is kept.
 					continue
@@ -208,7 +208,7 @@ func (s *state) summarize() *Summary {
 // into one that stands for the whole parameter. That says "may come from
 // anywhere in this parameter", which is more than the truth and never less,
 // and it keeps the summaries of pointer-heavy code from growing with the
-// number of fields (ADR-014, ADR-031).
+// number of fields.
 const maxOutElems = 24
 
 // outWidenedDetail is the note on a hop that applied an element of a widened output (Output.Widened) that stands for
@@ -499,7 +499,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		if len(fn.FreeVars) > 0 && usesCaptures(sum, len(fn.Params)) {
 			// The closure is called where the values it captured are not at hand (a helper
 			// that was given it): they are filled in as nothing, and the flows that go
-			// through them are not followed. That is said (ADR-053), not left silent.
+			// through them are not followed. That is said, not left silent.
 			s.noteUnboundCapture(cc, fn)
 		}
 		for len(argv) < want {
@@ -610,7 +610,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 		case OutParam:
 			if o.Index < len(argv) {
-				// an interface value made of a pointer: the write is to what the pointer points to as well (ADR-090)
+				// an interface value made of a pointer: the write is to what the pointer points to as well
 				dsts = append(dsts, s.ifaceTargets(argv[o.Index], o.Path)...)
 				for _, l := range s.locs(argv[o.Index]) {
 					dsts = append(dsts, Loc{l.Root, l.Path + o.Path})
@@ -646,7 +646,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				// was made (`before := G; ...; G = before`, the cleanup of a mock). The analysis does not
 				// follow the order, so G holds what it was read to hold: writing it to G adds nothing,
 				// except that the elements below a field are lifted to the whole value, which is an
-				// error of the copy of a struct (ADR-059). It is counted (stats.identity_global_stores).
+				// error of the copy of a struct. It is counted (stats.identity_global_stores).
 				s.eng.noteIdentityStore(cc.in)
 				continue
 			}
@@ -1069,7 +1069,7 @@ func absorbWhole(list []OutElem) []OutElem {
 // else: the same path (the whole), by a load of g, through copies and φ, or held in a cell (a variable
 // captured by reference) that is stored once, by such a load, and is not written in any other way.
 // When it cannot be said so for sure: false (the write is applied). One predicate, for the closure
-// made here and for a plain `G = before` (ADR-059).
+// made here and for a plain `G = before`.
 func identityOfGlobal(home *sg.Func, v *sg.Value, epath string, g *sg.Value) bool {
 	if v == nil || g == nil || home == nil {
 		return false

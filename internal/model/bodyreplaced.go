@@ -7,7 +7,7 @@ import (
 )
 
 // BodyReplaced is the declaration of a package: the model stands for the code of the package, and the code is not
-// read by the analysis (docs/DESIGN-package-models.md). A call of a function of the package has the model when the
+// read by the analysis. A call of a function of the package has the model when the
 // model has a row for it, and the uncertainty unmodeled_library_call when it has none (what -no-deps does for the
 // package alone).
 type BodyReplaced struct {

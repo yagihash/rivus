@@ -34,7 +34,7 @@ type analyzeOpts struct {
 	cpuProf    string
 	lockProf   string
 	memProf    string
-	// the diagnostics (ADR-061)
+	// the diagnostics
 	passStats     bool
 	passStatsTop  int
 	passStatsSort string
@@ -76,7 +76,7 @@ type analyzeOpts struct {
 	// skipped are the languages of the directory that were not read, and why (summary.unread.skipped_languages)
 	skipped                      []report.SkippedLanguage
 	dartExtractor, rustExtractor string
-	// the isolation of the Rust extractor (ADR-062)
+	// the isolation of the Rust extractor
 	unsafeHostExec   bool
 	isolationTimeout time.Duration
 	noFetch          bool
@@ -312,7 +312,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	res = eng.Run()
 	if o.afterRead != nil {
 		// With the taint layer the graph is written after the analysis: the functions that the analysis found in the cells that a
-		// call of a function value reads (docs/issues/210) are candidates of the call, and edges of the graph
+		// call of a function value reads are candidates of the call, and edges of the graph
 		for in, ids := range eng.FuncCellCandidates() {
 			graph.SetCellCandidates(in, ids)
 		}
@@ -321,7 +321,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		}
 		phase("graphdb")
 	}
-	// Internal, for bench/compare.sh --graph-check: the summaries of every function, one line each (no flag, not in -h)
+	// Internal, for the check that the graph does not change: the summaries of every function, one line each (no flag, not in -h)
 	if p := os.Getenv("RIVUS_INTERNAL_SUMMARY_DUMP"); p != "" {
 		if f, err := os.Create(p); err != nil {
 			fmt.Fprintf(os.Stderr, "rivus: RIVUS_INTERNAL_SUMMARY_DUMP: %v\n", err)
@@ -878,7 +878,7 @@ func (c *categoryFlags) filter() *report.CategoryFilter {
 }
 
 // noteUnscopedSanitizers says once, for the rule files of the project, that a sanitizer without `neutralises` hides the value from
-// the sinks of every kind (ADR-115). It is the behaviour of before, kept so that the rules that were written for it go on working.
+// the sinks of every kind. It is the behaviour of before, kept so that the rules that were written for it go on working.
 func noteUnscopedSanitizers(w io.Writer, rules *model.Rules) {
 	n := 0
 	var first string

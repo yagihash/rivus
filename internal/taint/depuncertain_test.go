@@ -9,7 +9,7 @@ import (
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
-// The state of a function of a dependency holds no uncertainty (#212): collect leaves the states of the dependencies out
+// The state of a function of a dependency holds no uncertainty: collect leaves the states of the dependencies out
 // of the output, so what they hold is never read. The result of the functions of the project is the same.
 func TestStateOfADependencyFunctionHoldsNoUncertainty(t *testing.T) {
 	run := func(dep func(fn *sg.Func) bool) (*Engine, *Result) {

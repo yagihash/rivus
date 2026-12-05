@@ -97,7 +97,7 @@ func TestExitCodeOfIncompleteError(t *testing.T) {
 }
 
 // A function that was cut by its own limit makes the run incomplete even when the run converged: the summary of that
-// function may miss flows (ADR-120, the section of the cut of a function). The two reasons are told apart.
+// function may miss flows (the section of the cut of a function). The two reasons are told apart.
 func TestIncompleteReasonsOfFunctionLimits(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -128,7 +128,7 @@ func TestExitCodeOfAFunctionTimeout(t *testing.T) {
 	}
 }
 
-// stats.func_timeouts and stats.budget_exhausted are always in the output, 0 too: a reader (and the ledgers of bench/) tells
+// stats.func_timeouts and stats.budget_exhausted are always in the output, 0 too: a reader tells
 // "none" from "not written".
 func TestStatsAlwaysHaveTheFunctionLimitCounts(t *testing.T) {
 	t.Parallel()

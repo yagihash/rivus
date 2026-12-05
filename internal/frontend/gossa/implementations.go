@@ -16,7 +16,7 @@ import (
 //
 // The symbol has the form "(pkg/path.Interface).Method". The search covers
 // the packages that were loaded from source: dependencies are boundaries
-// (ADR-015) and bring their own models. The result lists the symbols of the
+// and bring their own models. The result lists the symbols of the
 // concrete methods, such as "(*example.com/m.Handler).ServeHTTP".
 func (p *Program) Implementations(symbol string) ([]string, error) {
 	typeStr, method, ok := splitMethodSymbol(symbol)

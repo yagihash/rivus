@@ -1,6 +1,6 @@
 // extractor-hash prints the hash of the source of an extractor: `go run ./scripts/extractor-hash rust|dart [dir]` (dir is extractor/<lang> by
 // default). `make build` and scripts/build-release-archives.sh give it to the build of rivus (-ldflags -X), and `rivus setup` computes the same
-// value for the build of the extractor (internal/extractorhash, ADR-126).
+// value for the build of the extractor (internal/extractorhash).
 package main
 
 import (

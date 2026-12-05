@@ -28,7 +28,7 @@ func TestMain(m *testing.M) {
 	// the CARGO_HOME of the sandbox (rivus-cargo-*) goes here too, not to ~/Library/Application Support/rivus
 	os.Setenv("RIVUS_RUST_DATA_DIR", filepath.Join(dir, "rust-data"))
 	if b := os.Getenv("RIVUS_BINARY"); b != "" {
-		// the backtest (bench/BACKTEST.md): the tests judge an older build of the engine. A variable left in the
+		// the backtest: the tests judge an older build of the engine. A variable left in the
 		// environment would make every test of this package judge the wrong engine and stay green: it is said in
 		// the log, and in CI (CI=true) it is a failure.
 		if os.Getenv("CI") == "true" {
@@ -333,7 +333,7 @@ func TestSitesCommandAgreesWithAnalyze(t *testing.T) {
 }
 
 // A bookmark of code that is gone is not_found, also when the index was made
-// from an IR stream (-ir), which has no Go packages to list (#8). The packages
+// from an IR stream (-ir), which has no Go packages to list. The packages
 // analysed are then the units the functions of the stream belong to.
 func TestResolveFromAnIRIndexTellsGoneFromNotAnalysed(t *testing.T) {
 	t.Parallel()
@@ -372,7 +372,7 @@ func TestResolveFromAnIRIndexTellsGoneFromNotAnalysed(t *testing.T) {
 }
 
 // The IR of -ir is not the code of the directory the command runs in, so
-// without an explicit -C the output names no revision; with -C it does (#12).
+// without an explicit -C the output names no revision; with -C it does.
 func TestIRInputHasNoTargetUnlessDirIsGiven(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -419,7 +419,7 @@ func rivusFails(t *testing.T, env []string, args ...string) string {
 }
 
 // Flags that are wrong or do not go together are an error, before the analysis
-// starts (#16).
+// starts.
 func TestFlagValidation(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -451,7 +451,7 @@ func TestFlagValidation(t *testing.T) {
 }
 
 // A query on an index about a symbol that the index holds no site of says so:
-// it is not the same as "nothing reaches it" (#16).
+// it is not the same as "nothing reaches it".
 func TestIndexQueryAboutUnknownSymbolSaysSo(t *testing.T) {
 	t.Parallel()
 	idx := filepath.Join(t.TempDir(), "idx.json")

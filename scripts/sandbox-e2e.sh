@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The end-to-end check of the sandbox on this machine (macOS: Seatbelt, Linux: Landlock and seccomp; docs/rust-isolation.md).
+# The end-to-end check of the sandbox on this machine (macOS: Seatbelt, Linux: Landlock and seccomp).
 #
 #   RIVUS_RUST_DATA_DIR=<dir where `rivus setup rust` put the extractor> scripts/sandbox-e2e.sh <path of rivus>
 #

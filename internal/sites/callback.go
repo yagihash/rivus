@@ -20,7 +20,7 @@ type callbackTarget struct {
 }
 
 // callbackTargets finds, for every call of a symbol that a callback_param source names, the function that is the
-// operand of the source: the parameters of that function are the source (docs/DESIGN-callback-sources.md). The function
+// operand of the source: the parameters of that function are the source. The function
 // is what the operand is made of where the call is made: a function literal, a function that is named, a local that
 // holds one of them, possibly through copies and conversions. What is not found (a φ of two functions, a field, a
 // parameter of the caller, a result) is not followed, and the call is recorded, so that the analysis says that the

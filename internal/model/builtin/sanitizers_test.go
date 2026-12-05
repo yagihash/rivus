@@ -15,7 +15,7 @@ import (
 
 // A sanitizer of the built-in model is listed in testdata/sanitizers-reviewed.txt with what kind of
 // symbol it is. A sanitizer says only that its result is clean, so what a call through it reaches in the
-// code of the project (an implementation of the interface) is read, with its result dropped (ADR-086).
+// code of the project (an implementation of the interface) is read, with its result dropped.
 // A row that is added without being read fails here, and so does one that was taken out and is still
 // listed. The content of the rows is read too: the third column is a hash of what the rows say (drops, adds, neutralises,
 // flows, match, max_implementations, allow_sanitizer_expansion; not the provenance), so a change of `match:` or of
@@ -70,7 +70,7 @@ func TestSanitizersAreReviewed(t *testing.T) {
 		if _, ok := listed[sym]; !ok {
 			t.Errorf("the sanitizer %s is not in testdata/sanitizers-reviewed.txt: read what kind of symbol it is (a function, a static method, a method a subclass may override, a method of an interface or a trait) and list it", sym)
 		}
-		// What a sanitizer neutralises is written in every builtin row (ADR-115): a row without it hides the value from the sinks of
+		// What a sanitizer neutralises is written in every builtin row: a row without it hides the value from the sinks of
 		// every category, and a row with an empty list says why in the comment of the reviewed file.
 		for _, row := range rules.Sanitizers[sym] {
 			switch {

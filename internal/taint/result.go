@@ -5,13 +5,13 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// Terminal kinds recorded as uncertainty (ADR-008). Only the ones the
+// Terminal kinds recorded as uncertainty. Only the ones the
 // analysis can currently observe are produced.
 const (
 	KindDynamicDispatch      = "dynamic_dispatch"
 	KindUnmodeledLibraryCall = "unmodeled_library_call"
 	// KindDependencyBodyUnread: a call of a method of an interface that has a model has a candidate whose
-	// body is in the program but belongs to a dependency (ADR-075: the bodies of dependencies are not read; the
+	// body is in the program but belongs to a dependency (the bodies of dependencies are not read; the
 	// model says what they do). What the body does with the value, a call to an implementation of the
 	// project's own (a wrapper that hands the value on), is not followed. It is rivus' limit, and it is
 	// recorded beside dynamic_dispatch, which cannot tell this from a call with no unread candidate.
@@ -50,7 +50,7 @@ const (
 	KindUnsupported = "unsupported_construct"
 	// KindAssumedCall marks a closure that is made here and called where it cannot be seen (given
 	// to another function, stored, returned): what it captured is applied at the place it was made,
-	// as if it were called (C-7, ADR-059).
+	// as if it were called (C-7).
 	KindAssumedCall = "assumed_call"
 	// KindFuncValueIntoDependency marks a call of a function of a dependency (a body that is read, no `calls:` model) that is
 	// given a function value of the project: the function values are not carried out of the summaries of dependencies, so
@@ -69,7 +69,7 @@ const (
 	// KindPointerAlias marks a hop that goes through a write (or a read) via a pointer that is held in a cell, which
 	// rivus approximates by aliasing (ptrAlias, ptrcells.go): the flow may not exist.
 	KindPointerAlias = "pointer_alias"
-	// KindGlobalHoldsNothing marks a package variable that a rule says holds nothing (ADR-056): what the
+	// KindGlobalHoldsNothing marks a package variable that a rule says holds nothing: what the
 	// functions listed wrote to it is not followed. Attributable to rivus: it is a decision of the model, and a
 	// rule file takes it back (holds: everything).
 	KindGlobalHoldsNothing = "global_holds_nothing"
@@ -98,7 +98,7 @@ type Uncertainty struct {
 	Symbol         string   `json:"symbol,omitempty"`
 	Candidates     []string `json:"candidates,omitempty"`
 	// CoarsenedSCC is, on the scc_coarsened note of a group that is solved at depth 0 and on each hop that went through
-	// a function of it, which group (ADR-124): so that a reader can tell the findings that went through one without
+	// a function of it, which group: so that a reader can tell the findings that went through one without
 	// reading the wording.
 	CoarsenedSCC *CoarsenedSCC `json:"coarsened_scc,omitempty"`
 	// NarrowedFrom is, for a call through Fn::call (Rust) whose candidates were narrowed to the closures that
@@ -141,7 +141,7 @@ func newUncertainty(kind, detail, symbol string) *Uncertainty {
 
 // ModelRef says which model decided a hop (or an end) of a path, and who
 // decided the model. It is how a reader sees that an LLM influenced a result
-// (ADR-010).
+// .
 type ModelRef struct {
 	Symbol       string `json:"symbol"`
 	Role         string `json:"role"` // model.RoleSource, RoleSink, RoleSanitizer or RolePropagator
@@ -153,7 +153,7 @@ type ModelRef struct {
 
 // Suppression records a place where a model decided by an LLM removed taint:
 // without the model, the data would have gone on. A finding that does not
-// exist cannot say that, so the place is listed on its own (ADR-010).
+// exist cannot say that, so the place is listed on its own.
 type Suppression struct {
 	Model    ModelRef    `json:"model"`
 	Func     string      `json:"func"`
@@ -203,7 +203,7 @@ type OtherSource struct {
 	// ViaSharedState is the mark that this source reached the sink through package variables (the places of
 	// Finding.SharedState of the finding that this source would be, in the same order): the names of the variables. The
 	// input of another entry point, carried through a shared state to this sink. Absent when the path goes through none.
-	// Output only (ADR-069).
+	// Output only.
 	ViaSharedState []string `json:"via_shared_state,omitempty"`
 }
 
@@ -247,7 +247,7 @@ type Finding struct {
 	// (which rivus does not follow). Absent when nothing says where the
 	// program starts.
 	Reachability string `json:"reachability,omitempty"`
-	// ReachabilityNote explains not_from_entry (what the entry points leave out, ADR-052) and from_framework_callback (ADR-073).
+	// ReachabilityNote explains not_from_entry (what the entry points leave out) and from_framework_callback.
 	ReachabilityNote string `json:"reachability_note,omitempty"`
 	// DispatchWidened is the number of calls on the path that went through an
 	// interface or a function value and were taken to reach every one of
@@ -275,7 +275,7 @@ type Finding struct {
 	// neither the finding nor its path.
 	SharedState []SharedState `json:"shared_state,omitempty"`
 	// ThroughCoarsenedSCC are the IDs (CoarsenedSCC.ID, sorted) of the groups solved at depth 0 that a step of the
-	// path went through (ADR-124). Absent when none: the findings without it come first in the output.
+	// path went through. Absent when none: the findings without it come first in the output.
 	ThroughCoarsenedSCC []string `json:"through_coarsened_scc,omitempty"`
 }
 
@@ -318,7 +318,7 @@ const (
 	// ReachFromFrameworkCallback: some function of the path is not reached from the entry points,
 	// and every one that is not is reached from a method that a framework calls (an override of a
 	// method that a dependency declares: State.initState, StatelessWidget.build), which the code
-	// that was read does not call. The framework calls it where the program runs (ADR-073).
+	// that was read does not call. The framework calls it where the program runs.
 	ReachFromFrameworkCallback = "from_framework_callback"
 	ReachNotFromEntry          = "not_from_entry"
 )
@@ -352,7 +352,7 @@ const (
 
 // ConditionalNode says: here the outcome depends on a value the caller
 // passes. It lists which outcome goes with which value and shows what the
-// caller passes. It does not say which outcome happens (ADR-001, ADR-006).
+// caller passes. It does not say which outcome happens.
 type ConditionalNode struct {
 	Function        string      `json:"function"`
 	Location        ir.Position `json:"location"`
@@ -376,7 +376,7 @@ type ConditionalNode struct {
 }
 
 // Provenance traces where the value of an argument comes from, and says why
-// the tracing stopped where it did (ADR-008).
+// the tracing stopped where it did.
 type Provenance struct {
 	Argument   string            `json:"argument"`
 	Resolved   []ResolvedValue   `json:"resolved"`

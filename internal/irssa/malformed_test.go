@@ -14,7 +14,7 @@ func handFunc(locals int, params []ir.Param, instrs []ir.Instr, ret ...ir.LocalI
 }
 
 // A store whose value is a load of the same variable, with the store first
-// (a use before the definition) must not recurse without end (#23).
+// (a use before the definition) must not recurse without end.
 func TestStoreOfALaterLoadOfTheSameVariableTerminates(t *testing.T) {
 	f := handFunc(2, nil, []ir.Instr{
 		{Op: ir.OpAlloc, Dsts: []ir.LocalID{0}, Type: "T"},
@@ -30,7 +30,7 @@ func TestStoreOfALaterLoadOfTheSameVariableTerminates(t *testing.T) {
 }
 
 // A load whose destination is written more than once must not hide the other
-// writes: the variable stays in memory (#24).
+// writes: the variable stays in memory.
 func TestLoadIntoAMultiplyWrittenLocalKeepsItsWrites(t *testing.T) {
 	f := handFunc(4, []ir.Param{{Name: "p"}}, []ir.Instr{
 		{Op: ir.OpParam, Dsts: []ir.LocalID{3}, Index: 0},

@@ -312,15 +312,15 @@ func TestGuardsBeyondAnUnguardedHop(t *testing.T) { checkCase(t, "guardreapply")
 // The shapes close to it: a join with a guard on one way only, two hops that are marked, a guard in the loop.
 func TestGuardsNearAnUnguardedHop(t *testing.T) { checkCase(t, "guardnear") }
 
-// The rules apply to the function a call of a function value reaches: yagihash/rivus #54.
+// The rules apply to the function a call of a function value reaches: yagihash/rivus.
 func TestFunctionValueSinks(t *testing.T) { checkCase(t, "funcsink") }
 
-// A call through an interface of the project reaches the implementation that the rules name (ADR-068).
+// A call through an interface of the project reaches the implementation that the rules name.
 func TestSinkBehindOwnInterface(t *testing.T) { checkCase(t, "ownif") }
 func TestGenerics(t *testing.T)               { checkCase(t, "generics") }
 
 // when_arg_type counts the arguments of a method without the receiver, and recv: true is the receiver
-// (yagihash/rivus #56).
+// .
 func TestWhenArgTypeOfAMethod(t *testing.T) { checkCase(t, "recvcond") }
 
 func TestImplementationsStopAtTheLimit(t *testing.T) {
@@ -640,7 +640,7 @@ func TestCallbackRowsApplyTheFunctionThatWasGiven(t *testing.T) {
 }
 
 // A function without a body and without a model, given a closure, is taken to call it: what it returns reaches
-// the result, and the finding through it says assumed_call, naming the function (ADR-116).
+// the result, and the finding through it says assumed_call, naming the function.
 func TestUnmodeledCallAssumesTheResultOfTheFunctionGiven(t *testing.T) {
 	checkCase(t, "nomodelcb")
 	res, _ := runCase(t, "nomodelcb")
@@ -673,10 +673,10 @@ func TestUnmodeledCallAssumesTheResultOfTheFunctionGiven(t *testing.T) {
 // its type is called.
 func TestDispatchIsNarrowedByTheTypeTheCallerPassed(t *testing.T) { checkCase(t, "dispatch") }
 
-// What is written to a writer is its content, a step below the writer: a field of the writer is not what was written (ADR-082).
+// What is written to a writer is its content, a step below the writer: a field of the writer is not what was written.
 func TestWriterContentIsNotTheWritersFields(t *testing.T) { checkCase(t, "writer") }
 
-// A sanitizer of an interface method says the result is clean; the implementations of the project are read, with their result dropped (ADR-086).
+// A sanitizer of an interface method says the result is clean; the implementations of the project are read, with their result dropped.
 func TestSanitizerOfAnInterfaceReadsTheImplementationsWithoutTheirResult(t *testing.T) {
 	checkCase(t, "sanitizeown")
 }
@@ -769,7 +769,7 @@ func TestProvenanceTellsNoValueThatIsNotKnown(t *testing.T) {
 	}
 }
 
-// The finding at a sink behind an interface of the project says "one of N implementations" (ADR-068).
+// The finding at a sink behind an interface of the project says "one of N implementations".
 func TestSinkBehindOwnInterfaceKeepsTheDispatchUncertainty(t *testing.T) {
 	res, _ := runCase(t, "ownif")
 	found := 0

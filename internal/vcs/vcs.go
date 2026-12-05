@@ -1,14 +1,14 @@
 // Package vcs identifies the revision of the code that was analysed.
 //
 // The IDs of sites do not contain the revision, on purpose: they should
-// stay the same when the code changes (ADR-028). The revision is recorded
+// stay the same when the code changes. The revision is recorded
 // beside them, in every output, so that a reader knows which code a result
 // describes, and a bookmark knows which code it was taken from.
 //
 // The code under analysis is not trusted, and its .git/config is part of it: git runs what the
 // configuration of a repository names (core.fsmonitor, filters, includes, promisor remotes) when it is asked
 // for the status. So git is not run at all: the revision is read from the files of the repository, and whether
-// the working tree differs from it is not looked at (yagihash/rivus #6, ADR-038 addendum).
+// the working tree differs from it is not looked at.
 package vcs
 
 import (

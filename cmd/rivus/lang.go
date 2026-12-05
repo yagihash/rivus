@@ -386,7 +386,7 @@ func splitCommand(cmd string) ([]string, error) {
 
 // extractorMissingError says that the extractor of a language is not
 // installed. That is the only failure of an extractor that a language found by
-// its marker file may skip (ADR-044); one that was run and failed is an error.
+// its marker file may skip; one that was run and failed is an error.
 type extractorMissingError struct{ error }
 
 func (e *extractorMissingError) Unwrap() error { return e.error }
@@ -405,7 +405,7 @@ func (o *analyzeOpts) runExtractor(lang string) (*ir.Program, error) {
 	return prog, nil
 }
 
-// runExtractorSpill is runExtractor for the IR on disk (ADR-123): the extractor writes to a pipe, the core decodes a line
+// runExtractorSpill is runExtractor for the IR on disk: the extractor writes to a pipe, the core decodes a line
 // at a time and puts each function into the file, and the whole output is never held in memory. What is returned is the
 // program without its functions, and the Source that has them. The extractor that failed is the error that is returned,
 // whatever the core had read of its output.
@@ -515,7 +515,7 @@ func (o *analyzeOpts) hostExec() bool {
 	return o.unsafeHostExec || os.Getenv("RIVUS_UNSAFE_HOST_EXEC") == "1"
 }
 
-// rawRustIsolated reads a Rust project under the sandbox of the system (ADR-093); on another system nothing is run.
+// rawRustIsolated reads a Rust project under the sandbox of the system; on another system nothing is run.
 func (o *analyzeOpts) rawRustIsolated(w io.Writer) ([]byte, error) {
 	dir, err := filepath.Abs(o.dir)
 	if err != nil {
@@ -691,7 +691,7 @@ func fileExists(p string) bool {
 	return err == nil && !fi.IsDir()
 }
 
-// rebuildHint says how to get an extractor of the version of this rivus, when the stream was refused for its schema (#109).
+// rebuildHint says how to get an extractor of the version of this rivus, when the stream was refused for its schema.
 func rebuildHint(lang string, err error) string {
 	var se *ir.SchemaError
 	if !errors.As(err, &se) {

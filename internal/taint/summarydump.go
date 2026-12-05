@@ -20,7 +20,7 @@ import (
 // sinks it reaches, and the marks on the parameters). The lines are sorted by function ID, and what has no order of
 // its own (the outputs, the elements of an output, the sinks) is sorted inside, so the file does not depend on the
 // order of the work, the threads or the machine. It is for the comparison of the representation before and after a
-// change that is meant to change only memory or cost (bench/compare.sh --graph-check): it is read from the
+// change that is meant to change only memory or cost (the graph check): it is read from the
 // fields that a summary has, not from how they are stored, so a change of the storage that keeps the summaries
 // keeps the file. Internal: no flag; cmd/rivus writes it when RIVUS_INTERNAL_SUMMARY_DUMP names a file.
 func (e *Engine) WriteSummaryDump(w io.Writer) error {

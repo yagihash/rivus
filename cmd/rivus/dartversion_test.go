@@ -10,7 +10,7 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// VerifiedDart is the minor of DART_SDK of ci.yml: raising one without the other fails here (ADR-127).
+// VerifiedDart is the minor of DART_SDK of ci.yml: raising one without the other fails here.
 func TestVerifiedDartMatchesCI(t *testing.T) {
 	b, err := os.ReadFile("../../.github/workflows/ci.yml")
 	if err != nil {

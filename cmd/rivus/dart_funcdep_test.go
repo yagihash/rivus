@@ -10,7 +10,7 @@ import (
 )
 
 // A function value of the project that is given to a function of a dependency is not carried through the summary of the
-// dependency (docs/issues/210, stage 1): the call, in the code of the project, says func_value_into_dependency, and the
+// dependency (stage 1): the call, in the code of the project, says func_value_into_dependency, and the
 // finding that goes through it carries it. Not so for a call that has no function value in its arguments, for a function
 // that has a `calls:` model (a function of the SDK among them), and for a package whose body is not read (its callbacks
 // are applied as called: assumed_call, and no second note).

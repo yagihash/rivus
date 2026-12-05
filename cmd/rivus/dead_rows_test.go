@@ -25,7 +25,7 @@ import (
 // internal/model/builtin/<model file>.dead-allow (next to the file of the row) with its reason. The IR of real projects is not used: a real project does not use
 // every API, and a row that it does not use is not wrong.
 //
-// A new row is a test that fails until a cell of the zoo calls it (docs/MODELING.md, "A row has to be hit").
+// A new row is a test that fails until a cell of the zoo calls it.
 // RIVUS_DEAD_ROWS_PRINT=1 prints the rows that are not hit, in the form of the allow file.
 
 const deadAllowDir = "../../internal/model/builtin"

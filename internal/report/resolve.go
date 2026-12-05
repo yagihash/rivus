@@ -175,7 +175,7 @@ type Resolution struct {
 	// FromRevision is the code the bookmark was taken from, when known.
 	FromRevision *vcs.Target `json:"from_revision,omitempty"`
 	// RevisionChange says how that code relates to the code now: "same"
-	// (the same commit; the working trees are not compared, ADR-038 addendum), "different", or "unknown" (one
+	// (the same commit; the working trees are not compared), "different", or "unknown" (one
 	// of the two is not known).
 	RevisionChange string `json:"revision_change"`
 	SiteResult
@@ -190,7 +190,7 @@ type ResolveResult struct {
 	// Target is the code the bookmarks were resolved against.
 	Target  *vcs.Target   `json:"target,omitempty"`
 	Results []*Resolution `json:"results"`
-	// Incomplete and IncompleteReasons are those of the analysis of the current code (ADR-120): an "unresolved" or an
+	// Incomplete and IncompleteReasons are those of the analysis of the current code: an "unresolved" or an
 	// "absent_now" of an analysis that did not finish may be "not looked for". Always in the output.
 	Incomplete        bool        `json:"incomplete"`
 	IncompleteReasons []string    `json:"incomplete_reasons"`
@@ -200,7 +200,7 @@ type ResolveResult struct {
 // Resolve finds where the bookmarks are in the code this report describes.
 //
 // The identity keys are tried in order of trust: the content key first, then
-// the structural key (ADR-028). The result states how a place was found and
+// the structural key. The result states how a place was found and
 // does not judge whether it is the same place; when the match rests on the
 // structural key alone, both snippets are returned so that a reader can see.
 func (r *Report) Resolve(bms []*Bookmark) *ResolveResult {

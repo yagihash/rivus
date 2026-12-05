@@ -1,7 +1,7 @@
 //go:build linux
 
 // Command probelinux tries, one by one, what a hostile build script might do to get out of the sandbox on Linux, and says for each whether it
-// got out (ESCAPED) or not (BLOCKED). It is the stand-in of the hostile crate for the tests of the sandbox (docs/DESIGN-linux-sandbox.md): run
+// got out (ESCAPED) or not (BLOCKED). It is the stand-in of the hostile crate for the tests of the sandbox: run
 // on the host it must say ESCAPED for the checks that the test set up (the holes are real), and under the sandbox BLOCKED for all.
 //
 // Everything is harmless: the evidence is a fake secret file, listeners that the test started, an empty file in a directory of the test.

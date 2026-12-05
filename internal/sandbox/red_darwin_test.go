@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// The red half of the tests of the sandbox (docs/DESIGN-macos-sandbox.md, 3.9): without the sandbox, the holes are real.
+// The red half of the tests of the sandbox (3.9): without the sandbox, the holes are real.
 // The probe runs on this machine, with the rights of the user, and every check of the red set must say ESCAPED. A check
 // that says BLOCKED here proves nothing when it says BLOCKED under the sandbox, so this half is what gives the green half
 // its meaning.

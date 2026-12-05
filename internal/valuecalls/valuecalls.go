@@ -15,7 +15,7 @@
 // graph does not tell the callers apart), so the candidate says which parameter
 // it came through (ValueCand.Param): the analysis keeps that with the flow, and
 // the caller, which knows what it passed, can leave out the flows that go
-// through another function (ADR-045).
+// through another function.
 package valuecalls
 
 import (

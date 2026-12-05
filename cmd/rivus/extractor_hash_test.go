@@ -12,7 +12,7 @@ import (
 )
 
 // The extractors say which source they were built from: `source=<hash>` after the schema version, the hash that scripts/extractor-hash prints
-// for the tree (ADR-126). A binary that was built from an older tree, or without the hash, says another value.
+// for the tree. A binary that was built from an older tree, or without the hash, says another value.
 func wantVersionLine(t *testing.T, lang, name string) string {
 	t.Helper()
 	h, err := extractorhash.Compute(lang, filepath.Join("..", "..", "extractor", lang))

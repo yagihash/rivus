@@ -4,9 +4,9 @@
 // definition that reaches it.
 //
 // It knows nothing of any language or of go/ssa: this is the part that the
-// architecture puts in the core, once, for every extractor (ADR-003). The
+// architecture puts in the core, once, for every extractor. The
 // analysis runs on the neutral IR, and internal/irssa uses this package to give
-// the IR its SSA form (ADR-036). It is verified against go/ssa's own lifting
+// the IR its SSA form. It is verified against go/ssa's own lifting
 // and against an independent reaching definitions analysis (see
 // internal/ssacheck).
 package ssabuild

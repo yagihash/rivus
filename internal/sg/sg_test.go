@@ -7,7 +7,7 @@ import (
 )
 
 // A library whose only entries are the initializers of its variables is still read from its exported
-// functions; a program that has a main is read from its entries alone (yagihash/rivus #60).
+// functions; a program that has a main is read from its entries alone.
 func TestReachableOfALibraryWithInitializers(t *testing.T) {
 	fn := func(id string, exported, entry, init bool) *ir.Func {
 		return &ir.Func{ID: ir.FuncID(id), Exported: exported, Entry: entry, Init: init, Blocks: []ir.Block{{Term: ir.Term{Kind: ir.TermReturn}}}}

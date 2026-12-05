@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// -char-taint (#185): a byte or a rune read out of a text carries the taint of the text, through the arithmetic with a
+// -char-taint: a byte or a rune read out of a text carries the taint of the text, through the arithmetic with a
 // constant and back into a string. A length, an index, a comparison and a number made of the character do not.
 const charTaintSrc = `package main
 

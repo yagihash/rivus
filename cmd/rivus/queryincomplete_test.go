@@ -15,8 +15,8 @@ import (
 )
 
 // Every answer of "query" and "resolve" says, at the top of the output (not in stats), whether the analysis that it comes
-// from was complete: incomplete and incomplete_reasons, as summary.* of "analyze" (ADR-120). Without them, an answer of
-// an index that timed out reads "matched, and nothing reaches it" (#195).
+// from was complete: incomplete and incomplete_reasons, as summary.* of "analyze". Without them, an answer of
+// an index that timed out reads "matched, and nothing reaches it".
 
 // runCode runs rivus in the workspace and gives the raw output and the exit code.
 func (w *workspace) runCode(args ...string) ([]byte, int) {
@@ -110,7 +110,7 @@ func TestQueryIndexOfACompleteAnalysis(t *testing.T) {
 	}
 }
 
-// (c) A query that analyses the code now says it too, with the exit code of ADR-120.
+// (c) A query that analyses the code now says it too, with the exit code.
 func TestQueryOfTheSourceSaysIncomplete(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)

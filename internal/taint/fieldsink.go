@@ -11,7 +11,7 @@ import (
 	"github.com/yagihash/rivus/internal/sites"
 )
 
-// A sink that names a part of its value (model.SinkPart: docs/DESIGN-field-sinks.md) is reached by
+// A sink that names a part of its value (model.SinkPart) is reached by
 // the taint that is in that part (a sure finding), and by the taint that may be in it but is not told
 // apart from the rest of the value (a finding with the uncertainty field_imprecision). The taint that is
 // in a field beside it is not a flow to the sink.
@@ -27,7 +27,7 @@ const (
 
 // transparentStep is a step of an access path that is no field name: the pointer behind a field, or
 // that an interface holds, and an element of a container. The names a model writes are matched against
-// the path with these steps left out (docs/DESIGN-field-sinks.md 3).
+// the path with these steps left out.
 func transparentStep(seg string) bool {
 	return seg == "*" || strings.HasPrefix(seg, "[") || seg == model.ContentStep
 }
@@ -151,7 +151,7 @@ var multiMark = &sg.Instr{}
 
 // markedByOther reports whether the root was marked by an instruction other than self. A call that is neither
 // read nor modelled marks what it was given after it was looked at, as a sink: a sink does not see its own mark,
-// or every sink of a function that is not read would be reported by what it was given (ADR-084).
+// or every sink of a function that is not read would be reported by what it was given.
 func (s *state) markedByOther(r Root, self *sg.Instr) bool {
 	return s.opaque[r] && s.opaqueBy[r] != self
 }

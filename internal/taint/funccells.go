@@ -1,6 +1,6 @@
 package taint
 
-// Function values that are held in a cell (docs/issues/210). A function that the code of the project makes
+// Function values that are held in a cell. A function that the code of the project makes
 // (make_closure, a function used as a value) puts one Real element of the label funcLabel, whose origin is
 // "fn:<ID of the function>", in the cell of the value. The element is carried as the data is: by copies, φ,
 // fields, containers, globals, the results and the arguments of calls. At a call of a function value that
@@ -9,8 +9,7 @@ package taint
 //
 // An element of this label is not taint: its origin is no source site, so it is never a finding (buildFinding), and
 // the statistics of the summaries count it apart. Only Dart is carried (the call graph of Go resolves the calls,
-// and the closures of Rust are narrowed by valuecalls), and only what the code of the project makes (what a
-// dependency makes is not seeded: docs/DESIGN-callouts.md, 5.4).
+// and the closures of Rust are narrowed by valuecalls), and only what the code of the project makes
 //
 // The cell is told by its root: the objects that two allocations make are two roots, and the functions stored in
 // one are not read through the other. What the cell does not tell apart (the instances that one allocation makes,
@@ -116,7 +115,7 @@ func (s *state) applyFuncCells(cc *callCtx) {
 	if len(ids) > ir.ValueEnumerateMost {
 		// A flow that was added while the cell held fewer cannot be taken back, so the result would depend on the order of
 		// the iteration if the cell were folded: every function of the cell is followed (the same whatever the order), and
-		// the call says that there are more than rivus keeps for a call (ADR-118, condition ii)
+		// the call says that there are more than rivus keeps for a call (condition ii)
 		s.newNote(ci, KindDepthLimit, "candidate_limit: the cell of the function value holds "+itoa(len(ids))+" functions, more than the "+itoa(ir.ValueEnumerateMost)+" that rivus keeps for a call; all of them are followed here, because a flow added while the cell held fewer cannot be taken back (rivus' limit, not the code's)", "")
 	}
 	s.eng.noteCellCands(ci, ids)

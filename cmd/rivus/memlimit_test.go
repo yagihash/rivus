@@ -163,7 +163,7 @@ func TestMaxMemoryFlagAndSummary(t *testing.T) {
 	}
 }
 
-// TestMaxMemoryKeepsResult: the limit changes how the memory is used, not what is found (ADR-121).
+// TestMaxMemoryKeepsResult: the limit changes how the memory is used, not what is found.
 func TestMaxMemoryKeepsResult(t *testing.T) {
 	t.Parallel()
 	root := "../.."

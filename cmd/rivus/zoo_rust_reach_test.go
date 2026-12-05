@@ -16,7 +16,7 @@ import (
 )
 
 // The app of the Rust zoo (testdata/zoo-rust-app): a main that builds a server, whose handlers a framework finds through a trait that
-// the app implements (the shape of rustypaste and actix-web, docs/issues/234-rust-reachability-label-not-from-entry.md). The cells of
+// the app implements (the shape of rustypaste and actix-web). The cells of
 // testdata/zoo-rust have no main, so their `from_entry` is the reading of a library and says nothing about a program; here main is there.
 //
 // The comment of each sink in the app says what its finding must have, as in the Dart app (TestDartFrameworkCallbacks):

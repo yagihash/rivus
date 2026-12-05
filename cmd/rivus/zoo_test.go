@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// The zoo (testdata/zoo-go, docs/DESIGN-zoo.md): small cases of one shape each, three to a cell (a vulnerable
+// The zoo (testdata/zoo-go): small cases of one shape each, three to a cell (a vulnerable
 // one, a fixed one, a decoy), whose annotations are held to what the cases do when they are run:
 //
 //   - TestZooExecGo builds the cases with -tags zooexec and -cover, runs them three times (variant 0,
@@ -624,11 +624,11 @@ func TestZooGo(t *testing.T) {
 	zooHeadline(t, "zoo-go", lines, cells, obs, c)
 }
 
-// zooHeadline prints the headline numbers (docs/DESIGN-zoo.md, 6.3) of the zoo of a language: from the
+// zooHeadline prints the headline numbers (6.3) of the zoo of a language: from the
 // annotations, once they agree with the run, and from what rivus found.
 func zooHeadline(t *testing.T, name string, lines []zooLine, cells []*zooCell, obs zooObserved, c curatedCounts) {
 	t.Helper()
-	// the headline (docs/DESIGN-zoo.md, 6.3): from the annotations, once they agree with the run
+	// the headline (6.3): from the annotations, once they agree with the run
 	roleOfTag := func(tag string) string {
 		if m := zooTagRole.FindStringSubmatch(tag); m != nil {
 			return m[1]

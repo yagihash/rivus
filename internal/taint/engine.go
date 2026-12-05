@@ -20,11 +20,11 @@ import (
 
 // Options tunes the analysis.
 type Options struct {
-	// K is the maximum access path depth (ADR-014).
+	// K is the maximum access path depth.
 	K int
 	// DepK is the access path depth of the functions of the dependencies (-dep-k): the paths are cut at DepK steps there,
 	// and at K in the functions of the project. Zero is the same as K (-dep-k 3 with the default K is the depth before
-	// the default was changed to 2). A cut path stands for everything below it, so a smaller DepK only adds flows (ADR-119).
+	// the default was changed to 2). A cut path stands for everything below it, so a smaller DepK only adds flows.
 	DepK int
 	// MaxPasses bounds the number of times the whole program is revisited
 	// while summaries change.
@@ -61,7 +61,7 @@ type Options struct {
 	// comparison and a number made of it still stop. It does nothing with NumericTaint (that follows all numbers).
 	CharTaint bool
 	// PassStats adds to the stats what changed in the summaries in each pass, and the functions without a
-	// model that tainted values reached the most (ADR-061). TraceElement is a site ID: where its
+	// model that tainted values reached the most. TraceElement is a site ID: where its
 	// elements first leave their function is printed to stderr. Neither changes the findings.
 	PassStats    bool
 	TraceElement string
@@ -72,12 +72,12 @@ type Options struct {
 	SlowFunc      func(fn string, d, cpu time.Duration, outputs, roots int)
 	SlowThreshold time.Duration
 	// SCCCoarsenN (-scc-coarsen): a strongly connected component with N functions of the dependencies or more has them
-	// solved at access path depth 0 from the start (ADR-124). Zero: none.
+	// solved at access path depth 0 from the start. Zero: none.
 	SCCCoarsenN int
 }
 
 // DefaultSCCCoarsen is the default of -scc-coarsen: the number of dependency functions in one component from which they are
-// solved at depth 0 (ADR-124: above what converges at depth 2, below what does not).
+// solved at depth 0 (above what converges at depth 2, below what does not).
 const DefaultSCCCoarsen = 5500
 
 // DefaultOptions are the defaults.
@@ -88,7 +88,7 @@ func DefaultOptions() Options {
 // Engine runs the whole-program analysis.
 type Engine struct {
 	suppressions []*Suppression // the places that models removed taint, for the findings that are built after them
-	// the diagnostics (ADR-061)
+	// the diagnostics
 	pass        int
 	passChanges []PassChange
 	seenEver    map[*sg.Func]map[uint64]struct{}
@@ -128,7 +128,7 @@ type Engine struct {
 	fieldNames     map[string]bool
 	// reach is what the program can reach from its entry points (nil: unknown).
 	reach map[*sg.Func]bool
-	// reachCB is reach with the methods that a framework calls as entry points too (ADR-073).
+	// reachCB is reach with the methods that a framework calls as entry points too.
 	reachCB map[*sg.Func]bool
 	texts   ir.Texts
 	sites   *sites.Result
@@ -166,7 +166,7 @@ type Engine struct {
 	addsTotal  map[*sg.Func]int64
 	addsMaxRun int64
 	// guardLimit lists the functions with a flow that had more guards than
-	// maxGuards: the flow is kept without guards (ADR-006).
+	// maxGuards: the flow is kept without guards.
 	guardLimit map[*sg.Func]bool
 	// coarsened lists the functions in which an access path was cut at the depth
 	// k, or the cell of a parameter was merged into the whole of it: the cells are
@@ -194,7 +194,7 @@ type Engine struct {
 	errFuncs    map[string]string        // errorFunctions, made once
 	// callSites lists, for each function, the calls that may reach it.
 	callSites map[*sg.Func][]*sg.Instr
-	// heldNothing: for each package variable that holds nothing, the functions that wrote to it (ADR-056).
+	// heldNothing: for each package variable that holds nothing, the functions that wrote to it.
 	heldMu      sync.Mutex
 	heldNothing map[string]map[*sg.Func]bool
 }
@@ -507,19 +507,19 @@ type Stats struct {
 	OwnSpentMilli  int64    `json:"own_spent_ms,omitempty"`
 	NotConverged   []string `json:"not_converged,omitempty"`
 	TimedOut       bool     `json:"timed_out,omitempty"`
-	// TestsSkipped is what was not read because the build does not ship it (ADR-062); absent when nothing was left out.
+	// TestsSkipped is what was not read because the build does not ship it; absent when nothing was left out.
 	TestsSkipped *ir.TestsSkipped `json:"tests_skipped,omitempty"`
-	// DroppedGlobals are the package variables that a rule says hold nothing (ADR-056), and the number of functions
+	// DroppedGlobals are the package variables that a rule says hold nothing, and the number of functions
 	// that wrote to them.
 	DroppedGlobals []DroppedGlobal `json:"dropped_globals,omitempty"`
 	// IdentityGlobalStores is the number of closures given away whose write of a global was left out: it writes back
-	// the value read from the same global, whole, which adds nothing (ADR-059).
+	// the value read from the same global, whole, which adds nothing.
 	IdentityGlobalStores int `json:"identity_global_stores,omitempty"`
-	// PassChanges and UnmodeledTop are the diagnostics of -pass-stats (ADR-061): what changed in the summaries in each
+	// PassChanges and UnmodeledTop are the diagnostics of -pass-stats: what changed in the summaries in each
 	// pass, and the functions without a model that tainted values reached the most.
 	PassChanges  []PassChange      `json:"pass_changes,omitempty"`
 	UnmodeledTop []UnmodeledSymbol `json:"unmodeled_top,omitempty"`
-	// PackagesTop and DispatchCandidates are the same kind (ADR-059): where the work went, by package, and how many
+	// PackagesTop and DispatchCandidates are the same kind: where the work went, by package, and how many
 	// functions the dynamic calls may reach.
 	PackagesTop []PackageStat `json:"packages_top,omitempty"`
 	// LargestSCCPackages is the packages of the functions of the largest component, the 10 with the most (-pass-stats).
@@ -555,9 +555,9 @@ type Stats struct {
 	LargestElems   int    `json:"largest_summary_elems,omitempty"`
 	// OutWidenedFuncs and OutWidenedOutputs: the functions whose final summary has an output that was widened
 	// (more than 24 elements, the parts of a parameter merged into the whole of it), and how many such outputs
-	// there are (the out_limit record, #186).
+	// there are (the out_limit record).
 	// SCCCoarsened is the number of components whose dependency functions are solved at depth 0 because the component
-	// is large (ADR-124; the scc_coarsened records). A run with the setting off has none.
+	// is large (the scc_coarsened records). A run with the setting off has none.
 	SCCCoarsened      int `json:"scc_coarsened,omitempty"`
 	OutWidenedFuncs   int `json:"out_widened_funcs,omitempty"`
 	OutWidenedOutputs int `json:"out_widened_outputs,omitempty"`
@@ -741,7 +741,7 @@ func (e *Engine) Run() *Result {
 					// against the summaries the last round left, and published
 					// in the order of the component after the round.
 					// This is so for any number of workers (with one, the round runs one
-					// function after the other): the output does not depend on -workers (#96).
+					// function after the other): the output does not depend on -workers.
 					for iter := 0; iter < 8; iter++ {
 						var todo []*sg.Func
 						for _, fn := range scc {
@@ -893,7 +893,7 @@ func (e *Engine) Run() *Result {
 		}
 	}
 	// What stopped on the clock depends on the load of the machine: the same run on a quieter
-	// one may find more (ADR-054).
+	// one may find more.
 	st.LoadDependent = st.FuncTimeouts > 0 || st.RunTimeouts > 0 || st.TimedOut
 	st.DurationMilli = time.Since(start).Milliseconds()
 	return e.collect(st)
@@ -993,7 +993,7 @@ func (e *Engine) commitGlobals() {
 	// The components of a level are analysed at the same time and commit in the
 	// order they finish: the writes are put in a fixed order (cell, path, element,
 	// writer), so that the writer a path starts at (noteWriter: the first) is the
-	// same on every run (ADR-049). Which writer it is has no meaning.
+	// same on every run. Which writer it is has no meaning.
 	sort.SliceStable(e.pendingGlobals, func(i, j int) bool { return lessGlobalWrite(e.pendingGlobals[i], e.pendingGlobals[j]) })
 	for _, w := range e.pendingGlobals {
 		e.globals.noteWriterFn(w.g, w.path, w.e, w.fn)
@@ -1122,7 +1122,7 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 			continue
 		}
 		if e.rules.HoldsNothing(g.Name) {
-			continue // what is written to it is read back by nobody (ADR-056): not stored, not read
+			continue // what is written to it is read back by nobody: not stored, not read
 		}
 		r.reads = append(r.reads, globalReader{g, fn})
 		for path, set := range cm {
@@ -1554,7 +1554,7 @@ func (e *Engine) collect(st Stats) *Result {
 	if u, _, _ := e.outLimitRecord(); u != nil {
 		res.Uncertainties = append(res.Uncertainties, u)
 	}
-	// the large components whose dependency functions are solved at depth 0 (ADR-124): one record each
+	// the large components whose dependency functions are solved at depth 0: one record each
 	res.Uncertainties = append(res.Uncertainties, e.coarseRecords()...)
 	// where the data of a source became a number or a bool: one record for each source site
 	if stops := e.numericStopRecords(); len(stops) > 0 {
@@ -1618,7 +1618,7 @@ func (e *Engine) collect(st Stats) *Result {
 	res.Findings = e.mergeParamSources(res.Findings)
 	sort.SliceStable(res.Findings, func(i, j int) bool {
 		a, b := res.Findings[i], res.Findings[j]
-		// the findings that went through no group solved at depth 0 come first (ADR-124); inside each, the order is the same
+		// the findings that went through no group solved at depth 0 come first; inside each, the order is the same
 		if ca, cb := len(a.ThroughCoarsenedSCC) > 0, len(b.ThroughCoarsenedSCC) > 0; ca != cb {
 			return cb
 		}
@@ -1935,7 +1935,7 @@ func (e *Engine) mergeParamSources(fs []*Finding) []*Finding {
 		sort.SliceStable(g, func(i, j int) bool {
 			a, b := g[i], g[j]
 			// the framework callbacks do not count as reached here: they were not before they had a name, and the
-			// representative path is the same (ADR-073)
+			// representative path is the same
 			if ra, rb := a.Reachability != ReachNotFromEntry && a.Reachability != ReachFromFrameworkCallback, b.Reachability != ReachNotFromEntry && b.Reachability != ReachFromFrameworkCallback; ra != rb {
 				return ra
 			}

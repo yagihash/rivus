@@ -3,7 +3,7 @@
 // os.Stderr, a widen that goes back and forth, a huge group of functions that call each other, and
 // more. Each shape is switched on alone (-shapes), so that a profile has one cause only.
 // The code carries its own answer key in the comments of testdata/go-curated (@source / @sink /
-// @sink(none) / @nosink). The same parameters always write the same bytes. See bench/README.md.
+// @sink(none) / @nosink). The same parameters always write the same bytes. See
 package main
 
 import (
@@ -44,7 +44,7 @@ type Params struct {
 var allShapes = []string{"types", "stderr", "widen", "scc", "chain", "typeschain", "dyn", "glob", "giant", "selfcopy", "middleware"}
 
 // namedShapes are the shapes that -shapes takes by name only: "all" does not turn them on (the input of
-// bench/compare.sh's light tier stays the same for the base and the head).
+// the light tier of a comparison stays the same for the base and the head).
 var namedShapes = []string{"stagefield", "registry", "longlived"}
 
 // Default is the size of the profiles (about 2,000 functions).
@@ -727,7 +727,7 @@ func Decode(s string) string { return s + M["codec"] }
 	}
 }
 
-// shapeLonglived is the shape of testdata/gcp's long-lived receivers (bench/explore/LOG.md, measurement 5): N handlers
+// shapeLonglived is the shape of testdata/gcp's long-lived receivers (measurement 5): N handlers
 // each put the body of their own request (a source by its type) into a receiver that lives on (a connection, a
 // stream, the cache of a router) by a library call that fills the receiver as a whole (encoding/json.Unmarshal; the
 // engine has no model for what it fills), and pass the whole receiver to a function (flush) that reads ANOTHER
@@ -737,8 +737,8 @@ func Decode(s string) string { return s + M["codec"] }
 // them as other sources, since the engine does not tell the fields of the receiver apart after the library call.
 // One function in eight of the ballast calls Last, which returns what flush wrote, so what Sent carries goes up the
 // call graph (as the 1,082 functions of testdata/gcp). Parameter: -ops (N). The code has no answer key (@source marks): the flow of handler 0 and the number of other
-// sources are in the expected file. The acceptance of a flow that tells the fields apart (stage 5 of
-// docs/DESIGN-shared-state.md: from: / to: on the path, the other field quiet) is other_sources_count 0 with the
+// sources are in the expected file. The acceptance of a flow that tells the fields apart (the fifth stage of
+// the shared-state work: from: / to: on the path, the other field quiet) is other_sources_count 0 with the
 // same finding. (-shapes longlived only: "all" does not turn it on.)
 func (g *gen) shapeLonglived() {
 	f := g.file("ll/ll.go")

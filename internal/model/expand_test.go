@@ -115,7 +115,7 @@ propagators:
 
 // Two interfaces that one type implements both copy their alias model to its method: the same
 // argument is not a conflict, and a conflict does not take the alias models of other functions
-// with it (yagihash/rivus #71).
+// with it.
 func TestAliasModelsSurviveAnExpansionThatCopiesThemTwice(t *testing.T) {
 	r := mustParse(t, `
 propagators:

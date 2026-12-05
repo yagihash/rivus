@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-// The packages of the zoo (docs/DESIGN-package-models.md, 6.8): a cell that calls an external package lives in a module of its
+// The packages of the zoo (6.8): a cell that calls an external package lives in a module of its
 // own, testdata/zoo-go-pkg/<package> (Go) and testdata/zoo-rust-pkg/<package> (Rust), with a skeleton of the package in it (skel/).
 // The tests below find those directories (nothing lists them), so that a pull request that adds a package touches no shared
 // file: not a test, not ci.yml, not a go.mod or a Cargo.toml of the zoo.

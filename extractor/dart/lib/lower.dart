@@ -1,8 +1,8 @@
 // Lowering of a resolved function body to the neutral IR: a control flow
-// graph of blocks with mutable locals and no φ functions (ADR-003). The core
+// graph of blocks with mutable locals and no φ functions. The core
 // builds the SSA form.
 //
-// What is decided here (ADR-037; the spike that tried it is gone from the tree, it is in the history):
+// What is decided here (the spike that tried it is gone from the tree, it is in the history):
 //  - a call that may throw, inside a try region, ends its block, with one edge
 //    for the exception and one for the continuation;
 //  - `finally` is copied once for every way out of the try;
@@ -37,7 +37,7 @@ class _Try {
 class _Jump {
   _Jump(this.labels, this.breakTo, this.continueTo, this.depth, {this.unlabeledBreak = true});
   final Set<String> labels;
-  /// An unlabeled `break` leaves the innermost loop or switch: a labeled block is not one (#59).
+  /// An unlabeled `break` leaves the innermost loop or switch: a labeled block is not one.
   final bool unlabeledBreak;
   final Blk breakTo;
   final Blk? continueTo;

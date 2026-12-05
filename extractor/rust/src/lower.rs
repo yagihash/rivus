@@ -282,7 +282,7 @@ fn into_iter_receiver(func: &str) -> Option<&str> {
 /// The symbol of a call of `IntoIterator::into_iter` whose receiver is a `&mut` reference or a type named `...Mut`
 /// (`IterMut`, `ValuesMut`): `<&mut std::vec::Vec as std::iter::IntoIterator>::into_iter`. The generic arguments and
 /// the lifetimes of the receiver are left out. Any other receiver (a shared reference, a value) keeps the path of the
-/// trait, and so does every other method (docs/MODELING.md, "typed symbols"). `func` is the name of the resolved
+/// trait, and so does every other method. `func` is the name of the resolved
 /// instance, `<RECEIVER as TRAIT>::into_iter`.
 fn typed_symbol(func: &str, def_name: &str) -> Option<String> {
     if def_name != "std::iter::IntoIterator::into_iter" {
@@ -1619,7 +1619,7 @@ fn const_of(ty: &Ty, alloc: &Allocation) -> Value {
 /// find it in the parameter environment of the function. Such a call is as
 /// unresolved as one through a type parameter: `None`. (A panic here is not caught: it leaves the
 /// queries of rustc active, and the compiler then aborts at the end. Only what is read after the queries are
-/// done is guarded: `guarded` of main.rs, docs/DESIGN-rust-extractor-panic.md.)
+/// done is guarded: `guarded` of main.rs)
 /// The name of the definition that an instance runs, when it is code of a crate that is not the
 /// standard library (the instance's own name has the type arguments, which no function is named by).
 pub fn definition_name(i: &Instance) -> Option<String> {
@@ -1667,7 +1667,7 @@ mod tests {
     use super::*;
 
     // a line that starts with a full-width space (U+3000, three bytes) in the middle of a statement
-    // made the slice panic, and with it the extraction of the whole crate (yagihash/rivus #43)
+    // made the slice panic, and with it the extraction of the whole crate
     fn lines(text: &str) -> Vec<String> {
         text.lines().map(|l| l.to_string()).collect()
     }
@@ -1717,7 +1717,7 @@ mod tests {
         assert_eq!(span_text(&w, 1, 10, 1, 99), "日本語\";");
     }
 
-    // two traits of the same name in two modules are two traits (yagihash/rivus #67)
+    // two traits of the same name in two modules are two traits
     #[test]
     fn traits_are_compared_by_path() {
         assert!(!same_trait("app::queue::Handler", "app::http::Handler"));

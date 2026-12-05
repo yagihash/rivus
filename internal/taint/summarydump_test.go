@@ -10,7 +10,7 @@ import (
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
-// The dump of the summaries (bench/compare.sh --graph-check) has one line for each function, in the order of the IDs,
+// The dump of the summaries (the graph check) has one line for each function, in the order of the IDs,
 // with the number of elements and steps, and the same program gives the same bytes in two runs.
 func TestSummaryDumpIsOrderedAndStable(t *testing.T) {
 	rules := testutil.Rules(t)

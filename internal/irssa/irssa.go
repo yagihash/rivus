@@ -1,6 +1,6 @@
 // Package irssa gives a function of the neutral IR its SSA form.
 //
-// The IR has mutable locals and no φ functions (ADR-003). Two things are
+// The IR has mutable locals and no φ functions. Two things are
 // variables here: the locals that more than one instruction writes (the
 // extractor lowers the φ of a source language to such copies), and the
 // allocations that are only loaded from and stored to, which are promoted

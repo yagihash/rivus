@@ -4,7 +4,7 @@ package valuecalls
 // arguments have the types the call passes (XTALK). Here they are narrowed to the closures that can be the
 // receiver of the call: the functions that flow to it.
 //
-// The rule is "only when everything was followed" (docs/DESIGN-capture.md, the narrowing by the origin of the
+// The rule is "only when everything was followed" (the narrowing by the origin of the
 // receiver). A narrowing can only lose a flow, never invent one, so the walk gives up, and the call keeps every
 // candidate it had, at the first thing it cannot follow: an instruction it has no rule for, a field of a
 // struct, a result of a call, a global, a trait object; a parameter whose callers are not all known; a

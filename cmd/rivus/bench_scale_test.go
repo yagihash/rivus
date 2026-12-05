@@ -14,7 +14,7 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// TestScaleSynth is the guard of the scale of the engine (bench/go-scale, bench/README.md): small modules
+// TestScaleSynth is the guard of the scale of the engine: small modules
 // of about 2,000 functions, each of one shape that made Gitea and gogs big (a cache of types, os.Stderr,
 // a widen that keeps the parts, a ring of 200 functions, ...). Each one carries its answer key in the
 // comments of testdata/go-curated (flows that must stay, sinks that must stay quiet: checkCuratedReport), and
@@ -26,11 +26,11 @@ import (
 //
 // The analysis is deterministic, so the same input gives the same numbers on every run. Time is not looked at.
 // RIVUS_SCALE_UPDATE=1 writes the files (for a change that is meant to move them: the diff of the files is
-// what a commit shows). -workers is fixed: R-43 (issue #96) makes summary_elems depend on it, and the ring
+// what a commit shows). -workers is fixed: R-43 makes summary_elems depend on it, and the ring
 // profile keeps both numbers, so that the day it is fixed the two files become one.
 func TestScaleSynth(t *testing.T) {
 	// It runs under -short too (about 13 seconds): a change to the engine that blows up a summary has to be seen
-	// in the pull request, not on main after the merge (#290 was found that way).
+	// in the pull request, not on main after the merge.
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
@@ -65,21 +65,21 @@ func TestScaleSynth(t *testing.T) {
 		{"selfcopy", "selfcopy", nil, []int{1}, false},
 		// the shape of smithy-go's stack of steps: 40 operations put 9 stages into a stack of their own and call it
 		{"middleware", "middleware", nil, []int{1}, false},
-		// 18 stages: the output of (*mw.Step).HandleMiddleware has more than 24 elements and is widened (#186): the
+		// 18 stages: the output of (*mw.Step).HandleMiddleware has more than 24 elements and is widened: the
 		// depth_limit of the expected file includes the out_limit record
 		{"middleware18", "middleware", []string{"-stages", "18"}, []int{1, 4}, false},
 		// the same shape with a stage type and an output type of its own for every operation (memos' form): the
-		// elements grow with ops x fields in every member of the one SCC (bench/go-scale/README.md)
+		// elements grow with ops x fields in every member of the one SCC
 		// N handlers write their requests into a registry (a map in a package variable), a decoder reads it under another key:
-		// the one real finding lists the other N-1 handlers as other sources (docs/DESIGN-shared-state.md, stage 2)
+		// the one real finding lists the other N-1 handlers as other sources (stage 2)
 		{"registry", "registry", []string{"-ops", "40"}, []int{1}, false},
 		// N handlers fill a long-lived receiver by a library call and pass it whole to a function that reads another
 		// field and writes a package variable: the other N-1 requests are other sources of the one finding (the
-		// acceptance of stage 5 of docs/DESIGN-shared-state.md, a path that tells the fields apart; not part of "all")
+		// acceptance of the fifth stage of the shared-state work, a path that tells the fields apart; not part of "all")
 		{"longlived", "longlived", []string{"-ops", "40"}, []int{1}, false},
 		{"stagefield", "stagefield", []string{"-ops", "40", "-stages", "4", "-fields", "8"}, []int{1}, false},
 		// all the shapes in one module (2,500 functions): what Gitea is, small. The causes that are alone above add up here:
-		// without the three fixes of 2026-11-21 it swells 5.5 times and does not converge (bench/BACKTEST.md, the overlap row)
+		// without the three fixes of 2026-11-21 it swells 5.5 times and does not converge (the overlap row)
 		{"all", "all", nil, []int{1}, false},
 	}
 	var outLimit18 []string
@@ -103,7 +103,7 @@ func TestScaleSynth(t *testing.T) {
 					t.Fatal(err)
 				}
 				if pr.name == "registry" || pr.name == "longlived" {
-					// each other source went through the package variable too: the mark that says so (ADR-069)
+					// each other source went through the package variable too: the mark that says so
 					for _, f := range rep.Findings {
 						if len(f.OtherSources) == 0 {
 							t.Errorf("%s: no other sources listed", pr.name)
@@ -116,7 +116,7 @@ func TestScaleSynth(t *testing.T) {
 					}
 				}
 				if pr.name == "middleware18" {
-					// the widened output is listed, the same list at any number of workers (#186, ADR-118 (ii))
+					// the widened output is listed, the same list at any number of workers (the decision does not depend on the number of workers)
 					var cands []string
 					for _, u := range rep.Uncertainties {
 						if strings.HasPrefix(u.Detail, "out_limit:") {
@@ -137,7 +137,7 @@ func TestScaleSynth(t *testing.T) {
 				}
 				curatedAllowUnconverged = pr.noconv
 				// the registry code has no answer key: its expected file is the check, with other_sources_count 39 (a false
-				// trace). When stage 2 of docs/DESIGN-shared-state.md brings it to 0, give the code an answer key and
+				// trace). When the second stage of the shared-state work brings it to 0, give the code an answer key and
 				// take this skip out.
 				if pr.name != "registry" && pr.name != "longlived" {
 					checkCuratedReport(t, dir, out, ".go")

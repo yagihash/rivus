@@ -5,7 +5,7 @@
 // IR) that is meant to know how go/ssa is constructed. The core (taint, sg,
 // sites, report) does not import it; it is the layer under the Go extractor
 // (goir), the call graph builder and the command that lists implementations
-// (docs/ARCHITECTURE.md, section "Phase 2").
+// (section "Phase 2").
 package gossa
 
 import (
@@ -34,7 +34,7 @@ type Options struct {
 	Tests bool
 	// NaiveForm builds go/ssa without lifting: local variables stay in
 	// memory (Alloc, Store, Load) and there are no φ nodes of its own. This
-	// is the form the neutral IR will have (ADR-003); the SSA is then built by
+	// is the form the neutral IR will have; the SSA is then built by
 	// the core, and go/ssa's own lifting serves to check it.
 	NaiveForm bool
 	// WithLifted also builds the program with go/ssa's lifting, for the call
@@ -53,8 +53,7 @@ type Options struct {
 	// The standard library keeps to the models: its bodies are large, full of
 	// unsafe and assembly, and the common calls are modelled.
 	Deps bool
-	// ReplacedPackage reports whether the models stand for the body of a dependency's package (a declaration,
-	// docs/DESIGN-package-models.md): its syntax and type information are let go of before go/ssa is built, so the
+	// ReplacedPackage reports whether the models stand for the body of a dependency's package (a declaration): its syntax and type information are let go of before go/ssa is built, so the
 	// package has functions without a body, as with no source. The packages that were asked for are always read.
 	// It acts only with Deps. nil: none.
 	ReplacedPackage func(path string) bool
@@ -63,7 +62,7 @@ type Options struct {
 	// the package: they are left out of Funcs too, as dropReplacedBodies leaves them out of the IR.
 	ReplacedFunc func(id string) bool
 	// DepDirs are directories (relative to the load directory, or absolute) whose packages are read as dependencies
-	// although they belong to the project by the rules of ADR-114 (a module that a replace points to by a directory, a
+	// although they belong to the project by the rules of the project (a module that a replace points to by a directory, a
 	// package of the main module). The packages that the patterns name are not left out.
 	DepDirs []string
 }
@@ -94,7 +93,7 @@ type Program struct {
 	LoadErrors []LoadError
 
 	// TestFilesSkipped is the number of _test.go files in the directories of the loaded packages that
-	// were not read, because Options.Tests did not ask for them (ADR-062).
+	// were not read, because Options.Tests did not ask for them.
 	TestFilesSkipped int
 	// IgnoredFiles are the files of the loaded packages that the build constraints leave out of this configuration (up
 	// to 5 names in IgnoredFileNames): code that is not in the analysis, and is not a test.
@@ -112,7 +111,7 @@ type Program struct {
 	ModuleVersions map[string]string
 
 	// MainModule is the module path of the main module ("" when there is no go.mod), and GoVersions the go line of every loaded module that has
-	// one, by module path (the dependencies too): the Go language that the code was written for (ADR-127).
+	// one, by module path (the dependencies too): the Go language that the code was written for.
 	MainModule string
 	GoVersions map[string]string
 
@@ -184,7 +183,7 @@ func collectInputs(pkgs []*packages.Package) Inputs {
 }
 
 // projectPackages returns the import paths of the loaded packages (the packages asked for and everything they import)
-// that belong to the project (ADR-114): the packages asked for, the packages of the main module(s) of the program (go
+// that belong to the project: the packages asked for, the packages of the main module(s) of the program (go
 // list marks a module as main when it is the module of the directory, and every module that a go.work lists), and the
 // packages of a module that a replace directive points to by a directory (a monorepo that links its modules so; a
 // replace to a version, which is a module of the module cache, is a dependency). depDirs name directories whose
@@ -332,7 +331,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	if opts.NaiveForm {
 		mode |= ssa.NaiveForm
 	}
-	// ADR-114: the project is the packages asked for and every package of the same main module(s)
+	// The project is the packages asked for and every package of the same main module(s)
 	projectPkgs := projectPackages(absDir, pkgs, opts.DepDirs)
 	mk := ssautil.Packages
 	if opts.Deps {
@@ -560,7 +559,7 @@ func (p *Program) TokenPos(file string, offset int) token.Pos {
 // TokenPosAt is TokenPos for a position whose line is known. The name that Position gives is the one
 // after the `//line` directives (and cgo's: the file that is compiled is a generated one, which says by
 // directives where it came from), while the offset is of the file that was read: so a name can be
-// that of several files, and the line tells which (yagihash/rivus #55).
+// that of several files, and the line tells which.
 func (p *Program) TokenPosAt(file string, offset, line int) token.Pos {
 	if file == "" {
 		return token.NoPos
@@ -651,7 +650,7 @@ func buildInOrder(progs []*ssa.Program, skip map[string]bool, built func(path st
 // ownerPkg is the package whose code a function is. go/ssa makes the instance of a generic function or
 // of a generic type's method, and the wrappers ($bound, $thunk), without a package: the instance is the
 // code of the function it is made from, and a wrapper is the code of the method it wraps, so a sink
-// inside either is the program's own (yagihash/rivus #50).
+// inside either is the program's own.
 func ownerPkg(fn *ssa.Function) *ssa.Package {
 	if fn.Pkg != nil {
 		return fn.Pkg
@@ -753,7 +752,7 @@ func moduleVersions(pkgs []*packages.Package) map[string]string {
 // engine changed from run to run (40781 to 40791 for memos), by about 150 to
 // 200 functions of the standard library. This asks Origin of all functions
 // and takes the set again, until the number of functions that have a body and
-// the number of all the functions do not change (ADR-118, (ii): the same set whatever the order and the
+// the number of all the functions do not change ((ii): the same set whatever the order and the
 // machine).
 //
 // The standard library is in skip, "its bodies are not read", but this is

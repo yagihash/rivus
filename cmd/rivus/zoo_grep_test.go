@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The two greps of docs/DESIGN-zoo.md section 11:
+// The two greps:
 //   - no personal information (a home path, a mail address) in what the zoo holds (the repository is public);
 //   - no special treatment of the zoo in the engine (internal/, and cmd/ apart from the tests): a name of the
 //     zoo, of its sinks, or a marker pattern there would make the zoo green by what it is called.

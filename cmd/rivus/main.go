@@ -75,7 +75,7 @@ func checkSubcommand(command string, args []string, usage string, known ...strin
 }
 
 // exitIncomplete is the exit code of an analysis that did not finish (summary.incomplete): the whole-run time limit
-// (-timeout) was reached, or the summaries did not converge (ADR-120). The output is written in full before it: findings,
+// (-timeout) was reached, or the summaries did not converge. The output is written in full before it: findings,
 // summary and stats are there, and they are a part of what a complete run would give. The other codes in use: 0 ok, 1 error,
 // 2 usage or a bad flag, 3 declined (exitDeclined), 130 interrupted. A new stop of the whole run (-max-memory) is another reason of
 // the same code (report.IncompleteReasons), not another code.
@@ -134,7 +134,7 @@ func exitCode(err error) int {
 	return 1
 }
 
-// The GC percent (ADR-121, the addition of 2026-11-26). The collector keeps less garbage than its default (100): 50. When the memory
+// The GC percent (the addition of 2026-11-26). The collector keeps less garbage than its default (100): 50. When the memory
 // limit is low, the garbage that 50 leaves is a larger part of what the limit allows, and the soft limit does not work until the
 // heap is near it, so the collector is made stronger the lower the limit is: gogcLow at gogcLowLimit and below, gogcDefault
 // from gogcHighLimit, linear between. Higher limits (a 24 GB machine and more, -max-memory 6GiB and more) are as before.
@@ -167,7 +167,7 @@ func tuneGC() {
 	}
 }
 
-// oldIsolationFlags are the flags of the container (ADR-064), which went with the container (ADR-093). They are not kept as other names: a
+// oldIsolationFlags are the flags of the container, which went with the container. They are not kept as other names: a
 // flag that is given and ignored would hide that the limit it set is gone; so it is said, and nothing runs.
 var oldIsolationFlags = map[string]string{
 	"container-timeout":    "-isolation-timeout",

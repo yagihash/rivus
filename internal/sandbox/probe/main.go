@@ -2,7 +2,7 @@
 
 // Command probe tries, one by one, what a hostile build script might do to get out of a sandbox on macOS, and says for each
 // whether it got out (ESCAPED) or not (BLOCKED). It is the stand-in of the hostile crate for the tests of the sandbox
-// (docs/DESIGN-macos-sandbox.md, 3.9): run on the host it must report ESCAPED for the checks of the red set (the
+// (3.9): run on the host it must report ESCAPED for the checks of the red set (the
 // holes are real), and run under the sandbox it must report BLOCKED for all.
 //
 // Everything it does is harmless: the evidence is a fake secret file, a listener that the test started, a name that

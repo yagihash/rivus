@@ -32,10 +32,10 @@ type SymbolCoverage struct {
 }
 
 // Coverage lists the library functions and interface methods without a
-// model, most useful first (ADR-015).
+// model, most useful first.
 type Coverage struct {
 	SchemaVersion string `json:"schema_version"`
-	// Incomplete and IncompleteReasons are those of the analysis that the list comes from (summary.* of "analyze", ADR-120):
+	// Incomplete and IncompleteReasons are those of the analysis that the list comes from (summary.* of "analyze"):
 	// when it is true, the list holds only what was reached before the run stopped, not all that lacks a model. Always in
 	// the output, also for a saved index (the exit code of a saved index stays 0); the reasons are an array, never null.
 	Incomplete        bool             `json:"incomplete"`

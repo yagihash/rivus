@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-// The Dart zoo (testdata/zoo-dart, docs/DESIGN-zoo.md): the same as the Go one (zoo_test.go), with the Dart
+// The Dart zoo (testdata/zoo-dart): the same as the Go one (zoo_test.go), with the Dart
 // tools:
 //
 //   - testdata/zoo-dart/cells is the package that rivus analyses (the cells, and the declarations of zoo_mark);

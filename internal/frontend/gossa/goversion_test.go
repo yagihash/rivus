@@ -8,7 +8,7 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// VerifiedGo is the minor of the go line of rivus's own go.mod: raising one without the other fails here (ADR-127).
+// VerifiedGo is the minor of the go line of rivus's own go.mod: raising one without the other fails here.
 func TestVerifiedGoMatchesOwnGoMod(t *testing.T) {
 	b, err := os.ReadFile("../../../go.mod")
 	if err != nil {

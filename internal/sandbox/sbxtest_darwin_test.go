@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// The helpers of the tests of the sandbox (docs/DESIGN-macos-sandbox.md, 3.9). Every name that these tests make starts with
+// The helpers of the tests of the sandbox (3.9). Every name that these tests make starts with
 // "rivus-sbx-", and the cleanup removes only those names (no wildcard that reaches further). The cleanup runs before a
 // test (what an earlier run that died left) and after it.
 

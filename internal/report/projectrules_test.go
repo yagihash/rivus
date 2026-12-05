@@ -8,7 +8,7 @@ import (
 )
 
 // A rule file that comes with the analysed code can remove detections of that code. The report
-// says that it was read, and counts what it can remove (yagihash/rivus #57).
+// says that it was read, and counts what it can remove.
 func TestProjectRulesAreCounted(t *testing.T) {
 	parse := func(name, text string) *model.RuleSet {
 		rs, err := model.Parse(strings.NewReader(text), name)

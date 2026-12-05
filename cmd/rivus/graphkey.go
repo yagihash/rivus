@@ -22,7 +22,7 @@ import (
 	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
-// The source hash of a graph file (docs/DESIGN-graph.md, 4). It is made of what
+// The source hash of a graph file (4). It is made of what
 // can change the result: the flags, the rules, the version of rivus, the
 // environment, the toolchains, the files the load read, and the list of the
 // files of the tree. What "read" means is not guessed: for Go it is the list of
@@ -43,7 +43,7 @@ var versionStamp string
 // rustSourceHash and dartSourceHash are the hashes of the source of the extractors (extractor/rust, extractor/dart) of the tree this rivus was
 // built from: set at build time by `make build` and scripts/build-release-archives.sh (-ldflags "-X main.rustSourceHash=..."; the value is
 // `go run ./scripts/extractor-hash <lang>`, internal/extractorhash). A plain `go build` leaves them "unknown". They are only held here: the
-// first line of the IR of an extractor says which source it was built from (ir.Program.SourceHash) (ADR-126).
+// first line of the IR of an extractor says which source it was built from (ir.Program.SourceHash).
 var (
 	rustSourceHash = "unknown"
 	dartSourceHash = "unknown"
@@ -133,7 +133,7 @@ func (k *keyCtx) compute() (*keyResult, error) {
 	// the depth the dependencies were read at (the effective one: the default is 2, but not deeper than -k): an index made
 	// at another depth, or by a version that had no such depth, is not this one
 	cfg["flags.dep-k"] = strconv.Itoa(o.depDepth())
-	// the size from which the dependency functions of a component are read at depth 0 (ADR-124)
+	// the size from which the dependency functions of a component are read at depth 0
 	cfg["flags.scc-coarsen"] = strconv.Itoa(o.sccCoarsen)
 	if o.noBuiltinSS {
 		// the built-in sources and sinks are left out: another file. Set only when on, so that the key of an index made

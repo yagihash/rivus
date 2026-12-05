@@ -1,7 +1,7 @@
 //go:build linux
 
 // The sandbox of Linux: Landlock (the files, and the TCP ports) and seccomp (the sockets, and the system calls that go round Landlock),
-// with no new privileges. See docs/DESIGN-linux-sandbox.md. The types and the supervision are in sandbox.go.
+// with no new privileges. The types and the supervision are in sandbox.go.
 //
 // How it is made. Landlock and seccomp apply to the process that asks for them and to what it starts, and they cannot be taken off. So a
 // run starts rivus itself again as a helper (argv[0] is helperName; init below takes it before main): the helper reads what is allowed from a

@@ -10,7 +10,7 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// A run that read the body of a dependency says, every time, that sources and sinks were not searched for in it (ADR-099).
+// A run that read the body of a dependency says, every time, that sources and sinks were not searched for in it.
 // A run without dependency functions says nothing.
 func TestSummarySaysThatDependencySitesWereNotSearched(t *testing.T) {
 	build := func(n int) *Report {

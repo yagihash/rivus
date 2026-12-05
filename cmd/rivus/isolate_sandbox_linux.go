@@ -16,8 +16,8 @@ import (
 	"github.com/yagihash/rivus/internal/sandbox"
 )
 
-// On Linux a Rust project that is not trusted is read under the sandbox of the system (Landlock and seccomp: internal/sandbox,
-// docs/DESIGN-linux-sandbox.md), in the same two stages as on macOS (isolate_sandbox_darwin.go): the fetch (cargo fetch --locked, with a network, the
+// On Linux a Rust project that is not trusted is read under the sandbox of the system (Landlock and seccomp: internal/sandbox),
+// in the same two stages as on macOS (isolate_sandbox_darwin.go): the fetch (cargo fetch --locked, with a network, the
 // cargo configuration of the project not read) and the extraction (no network, the project and the fetched sources read-only).
 // The dependencies are fetched into a CARGO_HOME of rivus (not ~/.cargo, which is never read nor written): the fetch writes it, the
 // extraction only reads it. The toolchain is the pinned nightly, run directly (no rustup), prepared outside the sandbox
@@ -217,7 +217,7 @@ func (o *isolationOpts) extractRustSandboxedTo(ctx context.Context, dir string, 
 }
 
 // rustExtractorVersionSandboxed asks the extractor which source it was built from (`--rivus-version`), under the same sandbox that reads a project, and
-// returns what it printed (ADR-126). It is a light call of its own, not the extraction with other arguments: the environment is PATH, HOME and TMPDIR
+// returns what it printed. It is a light call of its own, not the extraction with other arguments: the environment is PATH, HOME and TMPDIR
 // and nothing else (RIVUS_RUST_DRIVER is not passed on; the answer does not depend on it), the extractor and the libraries of the toolchain are read,
 // nothing is written, there is no network and no standard input, and the working directory is an empty directory that is removed. It does not wait
 // longer than rustVersionTimeout. An error is returned for the reasons that the answer is not there (errNoIsolation when the sandbox cannot be made).

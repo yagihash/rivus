@@ -16,7 +16,7 @@ import (
 // rustc_public panics on an async closure (FIXME(async_closures) in the conversion of a type). The extractor catches the panic for
 // each function: it skips the function (fn_skipped), says so in one line, and reads the others. The analysis says it in
 // summary.functions_skipped, in a note at a call of a skipped function of the project (project_body_unread), and in a last
-// line on the standard error (docs/DESIGN-rust-extractor-panic.md). extractor/rust/test/skipped is the crate (std only).
+// line on the standard error. extractor/rust/test/skipped is the crate (std only).
 func TestRustSkipsTheFunctionsItCannotRead(t *testing.T) {
 	t.Parallel()
 	bin := os.Getenv("RIVUS_RUST")

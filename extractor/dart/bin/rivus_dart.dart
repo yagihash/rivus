@@ -1,6 +1,6 @@
 // rivus_dart [--no-deps] [--include-tests] [--allow-deps-under DIR]... [--dep-dir DIR]... [--body-replaced PACKAGE]... [directory]: writes the neutral IR of the Dart code under the
 // directory (the current one by default) to the standard output, as JSON
-// Lines (--no-deps leaves out the dependencies). See docs/ARCHITECTURE.md 2.7.7.
+// Lines (--no-deps leaves out the dependencies).
 import 'dart:io';
 
 import 'package:rivus_dart/extract.dart';

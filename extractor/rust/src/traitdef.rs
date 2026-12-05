@@ -12,8 +12,8 @@
 //! `rustc_public` does not answer: which trait an `impl` is of, which trait a method belongs to, and where a trait is
 //! defined (what `rustc_public` gives for a trait is the printed path). What this depends on is
 //! `rustc_internal::internal` (the conversion to the compiler's `DefId`), `TyCtxt::{opt_parent, def_kind, impl_trait_ref,
-//! crate_name, def_path}` and `DefKind`. When the pinned nightly (rust-toolchain.toml, ADR-013) is moved, this file is
-//! what may not build any more (a name that moved); the tests of this file and the cells of bench/zoo-rust-app say
+//! crate_name, def_path}` and `DefKind`. When the pinned nightly (rust-toolchain.toml) is moved, this file is
+//! what may not build any more (a name that moved); the tests of this file and the cells of testdata/zoo-rust-app say
 //! if it builds and gives something else. The string is the crate name and the path, never a hash of the definition
 //! (`def_path_hash`: it changes with the compiler), and never a number of `rustc_public::DefId` (it is not the same in two
 //! processes, and the crates of a program are read by one process each).

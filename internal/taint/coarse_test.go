@@ -266,7 +266,7 @@ func TestCoarseWhatIsCounted(t *testing.T) {
 	}
 }
 
-// The default is on, from 5500 dependency functions in one component (ADR-124): the largest components of the targets
+// The default is on, from 5500 dependency functions in one component: the largest components of the targets
 // that were measured are below it (cocoon 4,012, which converges at depth 2) or above it (dart-pub 7,550, which does not;
 // dart_services 13,895). The decision is made from the counts alone.
 func TestCoarseDefaultN(t *testing.T) {

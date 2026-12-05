@@ -39,7 +39,7 @@ type IRParam struct {
 // that belong to the code being analysed. The texts come from the language's
 // Texts. Level L0 (rule matching on resolved symbols) plus the L1 literal
 // mark: it needs neither a call graph nor any data flow analysis, so it is
-// fast. Every site has a stable ID and a fingerprint (ADR-028).
+// fast. Every site has a stable ID and a fingerprint.
 func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 	prog := irsrc.Header()
 	valuecalls.Resolve(irsrc)
@@ -68,7 +68,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 			continue
 		}
 		if head.Dep {
-			// ADR-099: sites are listed in the functions of the project only
+			// Sites are listed in the functions of the project only
 			res.DependencyFunctions++
 			continue
 		}
@@ -141,7 +141,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 				case ir.OpCall:
 					if in.Callee.Kind == ir.CalleeValue {
 						// A call of a function value: the rules apply to the functions
-						// it may reach, each its own site (ADR-045).
+						// it may reach, each its own site.
 						vin := in
 						vin.Args = in.Args[min(1, len(in.Args)):]
 						vin.ArgNames = nil
@@ -175,7 +175,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 					}
 					if in.Callee.Kind == ir.CalleeDynamic {
 						// A call through an interface: the rules also apply to the
-						// implementations it may reach, each its own site (ADR-068).
+						// implementations it may reach, each its own site.
 						// The interface of the project is what is called; the sink may be
 						// the method of a type of the standard library or a dependency.
 						for _, id := range in.Callee.Candidates {
@@ -531,7 +531,7 @@ next:
 // holds only the symbols that a sink with a `named` names.
 type namedNames map[string]map[string]bool
 
-// namedKnown collects the names of the calls to the symbols that a sink names by `named` (docs/MODELING.md): a name that
+// namedKnown collects the names of the calls to the symbols that a sink names by `named`: a name that
 // no call of the symbol has is a misspelling, and the sink says so instead of being quiet. It reads the program only
 // when a rule has `named`.
 func namedKnown(irsrc ir.Source, rules *model.Rules) namedNames {

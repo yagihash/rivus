@@ -12,7 +12,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// The extractors of Dart and Rust do not write the versions of the dependencies into the IR (docs/DESIGN-package-models.md, 6.7 and
+// The extractors of Dart and Rust do not write the versions of the dependencies into the IR (6.7 and
 // 6.10), so the core reads them from the lock file of the project: the one that the build uses. Each reader gives the versions by
 // package, in the order of the file; nothing for a file that is not there (a project that has not been locked: no note, no error).
 

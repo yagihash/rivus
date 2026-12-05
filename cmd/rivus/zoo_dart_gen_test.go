@@ -20,7 +20,7 @@ import (
 //   - testdata/zoo-dart/cells/pubspec.yaml has a path dependency for every directory of cells/packages (in the order of the names),
 //     and testdata/zoo-dart/exec/pubspec.yaml has the dependency_overrides of the skeleton packages that name a real package of the
 //     harness (a `zoo_exec_override: <range>` line in the pubspec.yaml of the skeleton: the cells are read as the skeleton and run
-//     as the real package that `test` brings, see docs/DESIGN-package-models.md 6.8). Both are written like cases.dart and are not
+//     as the real package that `test` brings). Both are written like cases.dart and are not
 //     committed (.gitignore): two pull requests that add a skeleton package do not touch a file in common.
 
 const zooDartPubspecHead = `name: zoo_cells

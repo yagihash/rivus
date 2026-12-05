@@ -12,7 +12,7 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// The four answers of the check are kept apart (ADR-126): a different thing is repaired in each.
+// The four answers of the check are kept apart: a different thing is repaired in each.
 func TestJudgeExtractorKeepsTheFourStatesApart(t *testing.T) {
 	t.Parallel()
 	const h1, h2 = "1111111111111111111111111111111111111111111111111111111111111111", "2222222222222222222222222222222222222222222222222222222222222222"

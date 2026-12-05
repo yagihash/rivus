@@ -7,7 +7,7 @@ import (
 
 // MajorWildcard is the element of a Go module path that stands for the major version of the module: `/v*` matches `/v` and
 // the digits of a major (`/v2`, `/v93`), one path element, and nothing else. A row written with it is for every major of the
-// module (docs/DESIGN-package-models.md, 6.9; ADR-110).
+// module (6.9).
 const MajorWildcard = "/v*"
 
 // HasMajorWildcard reports whether the text has the major element.

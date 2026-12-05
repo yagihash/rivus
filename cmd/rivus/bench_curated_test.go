@@ -17,7 +17,7 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// The curated benchmarks (bench/<lang>-curated) are small projects in the shape of
+// The curated benchmarks (testdata/<lang>-curated) are small projects in the shape of
 // real ones, with the flows that must be found and the ones that must not be
 // written into the source, in the way of the samples (see checkSampleFlows):
 //
@@ -457,7 +457,7 @@ func checkCuratedReportOpts(t *testing.T, dir string, out []byte, ext string, o 
 
 // logSilentMisses logs the share of the @miss that left no trace: "silent misses: S / M (P%)".
 // It is the measure of how much of what the engine loses it also says nothing about (the
-// definition and the numbers are in bench/README.md); the work that adds traces (DART-15,
+// numbers are in the log of this test); the work that adds traces (DART-15,
 // CORE-D, C-7) is to bring it down. It is a log, not a ceiling: the per-@miss check is above.
 func logSilentMisses(t *testing.T, name string, c curatedCounts) {
 	t.Helper()
@@ -560,7 +560,7 @@ func TestCuratedDart(t *testing.T) {
 	stream, dir := dartCuratedStream(t)
 	c := checkCuratedIR(t, dir, stream, ".dart")
 	// limits.dart: nine closures to one helper. The functions are known and rivus leaves them out
-	// because of its own limit: it says so, and does not say the callee is unknown (ADR-050).
+	// because of its own limit: it says so, and does not say the callee is unknown.
 	if !c.hasUncertainty("depth_limit", "limits.dart", "candidate_limit") {
 		t.Error("limits.dart: no depth_limit (candidate_limit) for the helper that nine closures are given to")
 	}
@@ -656,7 +656,7 @@ func TestCuratedRustOpen(t *testing.T) {
 // source and of the sink of a flow that it did not find: what `rivus resolve` says about a flow
 // that is gone ("absent_now"). The uncertainties of the whole run (no function) do not count; nor
 // do a dynamic_dispatch with exactly one candidate (it is told at every method call, and says
-// nothing of the callback that was lost: advisor's rule, bench/MISSES.md) and numeric_stop
+// nothing of the callback that was lost: advisor's rule) and numeric_stop
 // (numbers do not carry an injection: it is no explanation of a miss).
 func missTraces(rep *report.Report, from, to curatedAt, programWide bool) []string {
 	funcs := map[string]bool{}
@@ -733,7 +733,7 @@ func checkMissTrace(t *testing.T, rep report.Report, pairName, tag string, want 
 // The findings of the curated projects that have no step in the function of their source
 // (offSourcePath, BENCH-2), today. These are ceilings: they must go down, never up, and
 // they are lowered when CORE-B is fixed (to 0). What they are is in the log (OFFSOURCE, with
-// RIVUS_CURATED_TRACES=1) and in bench/MISSES.md.
+// RIVUS_CURATED_TRACES=1) and
 const (
 	maxGoOffSource   = 0
 	maxDartOffSource = 0

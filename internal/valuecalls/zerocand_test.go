@@ -21,7 +21,7 @@ import (
 // A call is counted when the extractor gave no candidate, valuecalls found none, and no limit was hit (the call is left as
 // "the called function is not known"). The columns say where the value comes from: a parameter (directly, or held in a
 // field or an element of one), a captured variable, the result of a call (a function that returns a function, the next
-// element of an iteration), a global, or something made there (an alloc, a constant). docs/ROADMAP.md has the numbers.
+// element of an iteration), a global, or something made there (an alloc, a constant).
 func TestZeroCandidateCalls(t *testing.T) {
 	files := os.Getenv("RIVUS_ZERO_CAND_IR")
 	if files == "" {

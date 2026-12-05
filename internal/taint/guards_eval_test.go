@@ -23,7 +23,7 @@ func evalBinop(op string, a, b *sg.Value) *sg.Value {
 	return &sg.Value{Kind: sg.KResult, Instr: &sg.Instr{Op: ir.OpBinop, IR: &sg.InstrInfo{Operator: op}, Args: []*sg.Value{a, b}}}
 }
 
-// Kinds that do not compare decide nothing, and never panic (#3).
+// Kinds that do not compare decide nothing, and never panic.
 func TestEvalCondMixedKinds(t *testing.T) {
 	_, p := evalParam("dynamic")
 	for name, tc := range map[string]struct {
@@ -44,7 +44,7 @@ func TestEvalCondMixedKinds(t *testing.T) {
 }
 
 // A conversion that changes the type may change the value: int8(n) == 0
-// with n = 256 is true at run time (#3).
+// with n = 256 is true at run time.
 func TestEvalCondConversionIsNotTransparent(t *testing.T) {
 	_, p := evalParam("int")
 	conv := &sg.Value{Kind: sg.KResult, Type: "int8", Instr: &sg.Instr{Op: ir.OpConvert, IR: &sg.InstrInfo{Operator: "convert"}, Args: []*sg.Value{p}}}

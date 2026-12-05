@@ -90,7 +90,7 @@ func TestDartExtractor(t *testing.T) {
 
 // Where the dependencies of a project are is said by its .dart_tool/package_config.json, which is
 // not trusted: it can point at any directory. What is outside the project, the pub cache and the SDKs is
-// not read unless it is asked for (yagihash/rivus #39), and the stream says that it was left out.
+// not read unless it is asked for, and the stream says that it was left out.
 func TestDartDependenciesOutsideTheProjectAreNotReadUnlessAsked(t *testing.T) {
 	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")
@@ -200,14 +200,14 @@ func TestDartDependenciesOutsideTheProjectAreNotReadUnlessAsked(t *testing.T) {
 	if !strings.Contains(stderr.String(), "-allow-deps-under") {
 		t.Errorf("the standard error does not say that a dependency was left out:\n%s", stderr.String())
 	}
-	// an empty PUB_CACHE is not read as a trusted directory (yagihash/rivus #61)
+	// an empty PUB_CACHE is not read as a trusted directory
 	if emptyCache := extractIn("", []string{"PUB_CACHE="}); has(emptyCache, "secret.dart#leak") {
 		t.Error("an empty PUB_CACHE made a directory trusted")
 	}
 	if allowed := extract("--allow-deps-under", outside); !has(allowed, "secret.dart#leak") {
 		t.Error("a dependency under a directory that was asked for is not read")
 	} else {
-		// a package under a directory that was asked for is the project's own (ADR-114)
+		// a package under a directory that was asked for is the project's own
 		for _, f := range allowed.Funcs {
 			if strings.HasSuffix(string(f.ID), "secret.dart#leak") && f.Dep {
 				t.Error("a function of a package under -allow-deps-under is a dependency function")
@@ -217,7 +217,7 @@ func TestDartDependenciesOutsideTheProjectAreNotReadUnlessAsked(t *testing.T) {
 }
 
 // The packages of a repository that the app points to by `path:` are the project when the directory of the repository is
-// given with -allow-deps-under (ADR-114): the sinks in them are listed, and the output does not count them as
+// given with -allow-deps-under: the sinks in them are listed, and the output does not count them as
 // dependencies.
 func TestDartPathPackagesUnderAllowedDirectoryAreTheProject(t *testing.T) {
 	t.Parallel()
@@ -271,7 +271,7 @@ func TestDartPathPackagesUnderAllowedDirectoryAreTheProject(t *testing.T) {
 }
 
 // A function that cannot be lowered costs that function, not the package: it is said in the stream
-// (an fn_skipped, as the Rust extractor says it), and the rest is written (yagihash/rivus #37). RIVUS_DART_FAIL_IN makes one fail, as
+// (an fn_skipped, as the Rust extractor says it), and the rest is written. RIVUS_DART_FAIL_IN makes one fail, as
 // an input that the extractor does not expect would.
 func TestDartExtractorLeavesOutAFunctionThatFails(t *testing.T) {
 	t.Parallel()
@@ -325,7 +325,7 @@ func TestDartExtractorLeavesOutAFunctionThatFails(t *testing.T) {
 	}
 }
 
-// The shapes of control flow that the spike's tests checked (yagihash/rivus #38): the finally block is
+// The shapes of control flow that the spike's tests checked: the finally block is
 // copied for every way out of the try, and && || ?: are branches, not operators.
 func TestDartExtractorControlFlowShapes(t *testing.T) {
 	t.Parallel()

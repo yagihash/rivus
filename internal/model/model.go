@@ -53,7 +53,7 @@ const (
 	RolePropagator = "propagator"
 )
 
-// Origins of a model (ADR-010): who decided that a rule is right.
+// Origins of a model: who decided that a rule is right.
 const (
 	OriginBuiltin = "builtin"
 	OriginHuman   = "human"
@@ -104,7 +104,7 @@ type RuleSet struct {
 	// configuration, not in its code.
 	ConfigReads []ConfigRead `yaml:"config_reads"`
 	// BodyReplaced declares the packages whose code this set stands for: they are not read by the analysis
-	// (docs/MODELING.md, "Declaring a package").
+	//.
 	BodyReplaced []BodyReplaced `yaml:"body_replaced_packages"`
 	// VerifiedVersions record the versions of the packages that the rows were checked against (verified.go). A
 	// record only: the analysis does not read it.
@@ -128,7 +128,7 @@ type RuleSet struct {
 	Origin string `yaml:"-"`
 	// Project is true for a rule file that was found in the directory under analysis
 	// (<dir>/.rivus/rules): it is part of the code being analysed, and says what that code wants
-	// to have said about itself. The report counts what such a file removes (yagihash/rivus #57).
+	// to have said about itself. The report counts what such a file removes.
 	Project bool `yaml:"-"`
 	// SourcesSinksLeftOut is true for a copy made by WithoutSourcesSinks: the report names such a set so.
 	SourcesSinksLeftOut bool `yaml:"-"`
@@ -222,7 +222,7 @@ type Sink struct {
 	MaxImplementations int `yaml:"max_implementations"`
 	// Parts say, for a position, which part of the value is dangerous: the field (a list of names) below
 	// it. A position that Args or Recv name is dangerous whole, whatever Parts say of it. With Parts
-	// and no Args, only the positions of Parts are read (docs/DESIGN-field-sinks.md).
+	// and no Args, only the positions of Parts are read.
 	Parts []SinkPart `yaml:"parts"`
 	// Field is the short form of one part: args: [1] with field: A.B, or recv: true with field: A.
 	Field string `yaml:"field"`
@@ -342,7 +342,7 @@ type Sanitizer struct {
 	// Neutralises lists the categories of sinks that the sanitizer really makes the value safe for (xss for an HTML
 	// escape). The value that comes out has the labels of Adds, and a sink accepts such a label unless its category
 	// is in this list: the sanitizer hides the value from the sinks of these categories and from no others
-	// (ADR-115). An empty list says that no category is neutralised (the value is only marked as having passed the
+	//. An empty list says that no category is neutralised (the value is only marked as having passed the
 	// sanitizer). Absent (nil) is the old meaning: every sink of the dropped label is hidden from the value; a builtin
 	// row must write it (TestSanitizersAreReviewed), and Adds is required with it.
 	Neutralises *[]string `yaml:"neutralises"`
@@ -353,7 +353,7 @@ type Sanitizer struct {
 	MaxImplementations int `yaml:"max_implementations"`
 	// AllowSanitizerExpansion must be set to expand a sanitizer over the
 	// implementations of an interface. Over-matching a sanitizer makes taint
-	// disappear (a missed flow), so it is off unless asked for (ADR-030).
+	// disappear (a missed flow), so it is off unless asked for.
 	AllowSanitizerExpansion bool `yaml:"allow_sanitizer_expansion"`
 }
 
@@ -478,7 +478,7 @@ type CallRow struct {
 	// (cmd/rivus TestZooCallbacks*; the standard library only, since a harness runs the code). "cell": a test cell
 	// goes through the row and its marks (@sink, @miss) hold the flow at the level of the analysis; the row is
 	// not called by a harness (a package of a third party is not run). For the rows of a package, not of a standard
-	// library; all the rows of one function say it or none does (docs/MODELING.md, section 3).
+	// library; all the rows of one function say it or none does (section 3).
 	CheckedBy string `yaml:"checked_by"`
 	// Assumed, when set, is the text of the assumed_call note that the use of the row carries: the rows that the
 	// engine makes for the function values given to a function of a declared package (not read from a file).
@@ -588,7 +588,7 @@ type Selector struct {
 	All   bool // "args" or "results": every argument/result
 	// Content is the written content of the position (`recv.content`, `arg0.content`): what a writer
 	// holds of the data written to it, as a step of its own below the value, beside the fields of
-	// the value. Only a destination (`to:`) of a flow can say it (ParseDest); ADR-082.
+	// the value. Only a destination (`to:`) of a flow can say it (ParseDest).
 	Content bool
 }
 
@@ -655,7 +655,7 @@ func Parse(r io.Reader, origin string) (*RuleSet, error) {
 		return nil, fmt.Errorf("%s: %w", origin, err)
 	}
 	// A rule file is one document: what follows a `---` would be neither read nor checked, and a sink or a
-	// sanitizer written there would be silently void (yagihash/rivus #52). An empty one (a trailing `---`) is fine.
+	// sanitizer written there would be silently void. An empty one (a trailing `---`) is fine.
 	for {
 		var next yaml.Node
 		err := dec.Decode(&next)
@@ -939,7 +939,7 @@ func (rs *RuleSet) validate() error {
 			return nil
 		case MatchImplementations:
 			// the implementations are found for the symbol as it is written, and /v* is not a package that is loaded: the rows for the majors of
-			// the module are written one by one (ADR-110 does not give this a meaning)
+			// the module are written one by one
 			if HasMajorWildcard(sym) {
 				return fmt.Errorf("%s: match: implementations does not take /v* in the symbol %q (write the symbol with the major of the module)", what, sym)
 			}
@@ -1275,7 +1275,7 @@ func (p *Propagator) validateCalls(what string) error {
 }
 
 // checkSymbol rejects a symbol with a space around it: it is a mistake that no call has the symbol of, and the
-// rule would silently not apply (yagihash/rivus #53).
+// rule would silently not apply.
 func checkSymbol(sym, what string) error {
 	if sym != strings.TrimSpace(sym) {
 		return fmt.Errorf("%s: symbol %q has a space around it", what, sym)
@@ -1382,7 +1382,7 @@ type Rules struct {
 	Fields         map[string][]Source // by "pkg.Type.Field"
 	Sinks          map[string][]Sink
 	Sanitizers     map[string][]Sanitizer
-	// Derived are the labels that a sanitizer with neutralises gives to what it lets through, by name (ADR-115).
+	// Derived are the labels that a sanitizer with neutralises gives to what it lets through, by name.
 	Derived     map[string]*DerivedLabel
 	Propagators map[string][]Propagator
 	// Calls are the symbols that have a row of calls in a propagator.
@@ -1400,7 +1400,7 @@ type Rules struct {
 	Expansions []Expansion
 
 	// DeterministicOnly is set when the rules decided by an LLM were left
-	// out, and IgnoredModels says how many (ADR-010).
+	// out, and IgnoredModels says how many.
 	DeterministicOnly bool
 	IgnoredModels     int
 
@@ -1518,7 +1518,7 @@ type DerivedLabel struct {
 }
 
 // checkLabelNames refuses a label name with `&`: it joins the labels of sanitizers that a value passed one after the other
-// (`a&b`, ADR-115), and a name that has one could not be told from such a label.
+// (`a&b`), and a name that has one could not be told from such a label.
 func checkLabelNames(names []string, what string) error {
 	for _, n := range names {
 		if strings.Contains(n, "&") {

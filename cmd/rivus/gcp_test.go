@@ -18,7 +18,7 @@ import (
 var gcpKnownMisses = map[string]string{}
 
 // gcpUncertain are the cases that are reported with a field_imprecision of a known why: how a form is reported
-// today. The day the engine says more (a path in `to:` of flows, stage 5 of docs/DESIGN-field-sinks.md), the test is
+// today. The day the engine says more (a path in `to:` of flows, the fifth stage of the field-sink work), the test is
 // red, and the change is seen.
 var gcpUncertain = map[string]string{
 	"URewrite": "whole_value",

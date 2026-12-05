@@ -9,7 +9,7 @@ import (
 )
 
 // A thrown object reaches its fields in a handler that uses the variable as it is (`on T catch (e)`
-// with `e.msg`, a dynamic `e.msg`), not only in one that casts it first (yagihash/rivus #70). The IR is
+// with `e.msg`, a dynamic `e.msg`), not only in one that casts it first. The IR is
 // what the Dart extractor writes for testdata's cases (extractor/dart/test/sample/lib/review_try.dart:
 // catchTyped, catchDynamic, catchTypedCallee), so that this runs without the Dart SDK.
 func TestThrownObjectFieldsReachTheHandler(t *testing.T) {

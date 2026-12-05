@@ -11,7 +11,7 @@ import (
 // A dependency that reads its argument one character at a time and writes it again (range s, DecodeRuneInString) stops the
 // data of a source at the character read (a rune is a number: not followed). The caller that passed data of a source there is
 // told with numeric_stop (char_read_in_callee: <the function>); a call that passed a constant is not; no flow is carried, so the
-// findings and their confidence do not change (#198).
+// findings and their confidence do not change.
 func writeCharBridgeFixture(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()

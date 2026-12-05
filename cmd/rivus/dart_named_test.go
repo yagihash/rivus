@@ -10,7 +10,7 @@ import (
 )
 
 // A sink can name a named parameter (`named:`), in `args`-like form and in `parts`, and a symbol can have sinks of
-// several categories (#139, #140). The calls below pass a source to each form; the analysis has to find the ones that
+// several categories. The calls below pass a source to each form; the analysis has to find the ones that
 // reach the named parameter, and say so for a name that no call has.
 func TestDartNamedArgumentSinks(t *testing.T) {
 	t.Parallel()

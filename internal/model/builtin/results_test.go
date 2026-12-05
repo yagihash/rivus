@@ -15,7 +15,7 @@ import (
 
 // `to: result` is the first result only (result0); every result is `to: results`. A function that returns
 // `(value, error)` and has a row `{from: args, to: result}` does not carry its arguments into the error, and
-// `err.Error()` of it reaches no sink (docs/MODELING.md, "result and results"). This test lists every row of the
+// `err.Error()` of it reaches no sink. This test lists every row of the
 // Go rule sets that says `to: result` for a function with more than one result, from the signature of the function
 // (the standard library, read by go/packages). A row that is meant (the error does not hold the arguments: read the
 // function and say why) is in testdata/result-first-only.txt, one symbol per line, a reason after `#`. The list is

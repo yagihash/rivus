@@ -9,7 +9,7 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// notBuiltin is a framework that rivus does not model on its own (ADR-063): the built-in rules cover the
+// notBuiltin is a framework that rivus does not model on its own: the built-in rules cover the
 // standard library, the libraries that have no replacement and the SQL drivers; a specific framework is
 // for the project to add, and examples/rules has a model to start from.
 type notBuiltin struct {

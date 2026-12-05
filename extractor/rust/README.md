@@ -20,10 +20,10 @@ written (`RIVUS_IR_DIR`): a build script of the project can add to the fragments
 so what the target built is not only what is analysed, it can also change what the analysis says.
 
 `rivus analyze -lang rust` runs this extractor under the sandbox of macOS by default (nothing is run on another system);
-`-unsafe-host-exec` runs it on the host. How, and what the sandbox does not protect: [docs/rust-isolation.md](../../docs/rust-isolation.md).
+`-unsafe-host-exec` runs it on the host.
 
 Reads Rust through the compiler: MIR, by way of `rustc_public` (the stable interface of
-`rustc`'s MIR), and writes the neutral IR (`docs/ARCHITECTURE.md` 2) as JSON Lines. The
+`rustc`'s MIR), and writes the neutral IR as JSON Lines. The
 core reads it with `rivus analyze -ir`.
 
 ```sh
@@ -36,7 +36,7 @@ rivus analyze -ir workspace.jsonl -rules rules.yaml
 Only the library and the binaries are read: the code that is shipped. Tests, examples and
 benchmarks are not even compiled, so `#[cfg(test)]` code cannot get in. `--include-tests`
 (also spelled `--tests`, like `rivus -tests` for Go; before the directory) reads them too (`cargo check --all-targets`).
-The stream says how many targets (tests, examples, benchmarks) and how many `[dev-dependencies]`-only crates were left out (`tests_skipped`, ADR-063).
+The stream says how many targets (tests, examples, benchmarks) and how many `[dev-dependencies]`-only crates were left out (`tests_skipped`).
 
 It builds the workspace with `cargo check`, running itself in place of rustc for the crates
 of the workspace (`RUSTC_WORKSPACE_WRAPPER`): rustc compiles them as usual, and the driver
@@ -103,6 +103,5 @@ receiver apart from the arguments), and a sink's `args: [1]` is the first argume
   body in the token-normalized form.
 - Models: `internal/model/builtin/rust-*.yaml` cover the common part of `std`. Others
   (`reqwest`, `sqlx`) have their sinks in `rust-std.yaml`, and `rust-axum.yaml` and `rust-web.yaml` have sources for
-  `axum` and some other web frameworks (ADR-063 left the question of which frameworks are built in
-  open; see `docs/PRINCIPLES.md`, section 3). actix-web is built in
+  `axum` and some other web frameworks (which frameworks are built in is decided one by one). actix-web is built in
   (`internal/model/builtin/rust-actix-web.yaml`).

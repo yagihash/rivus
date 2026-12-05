@@ -183,7 +183,7 @@ func brAnalyze(t *testing.T, dir string, args ...string) *brReport {
 
 func brAnalyzeFresh(t *testing.T, dir string, args ...string) *brReport {
 	t.Helper()
-	// example.com/third stands for a library that a replace puts in place: -dep-dir reads it as a dependency (ADR-114)
+	// example.com/third stands for a library that a replace puts in place: -dep-dir reads it as a dependency
 	out := runIn(t, binary, dir, nil, append([]string{"analyze", "-dep-dir", "../third"}, append(args, "./...")...)...)
 	var r brReport
 	if err := json.Unmarshal(out, &r); err != nil {

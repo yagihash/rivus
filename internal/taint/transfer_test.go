@@ -8,7 +8,7 @@ import (
 )
 
 // A call of a reserved symbol (chan.send, iter.next, ...) with no arguments or
-// results is refused before the engine sees it, instead of crashing it (#17).
+// results is refused before the engine sees it, instead of crashing it.
 func TestReservedCallOfTheWrongShapeIsRefused(t *testing.T) {
 	for _, sym := range []string{"chan.send", "chan.recv", "iter.start", "iter.next", "iter.next_string"} {
 		f := &ir.Func{

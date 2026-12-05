@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-// The Rust zoo (testdata/zoo-rust, docs/DESIGN-zoo.md): the same as the Go one (zoo_test.go) and the Dart one, with
+// The Rust zoo (testdata/zoo-rust): the same as the Go one (zoo_test.go) and the Dart one, with
 // the Rust tools:
 //
 //   - testdata/zoo-rust is the workspace that rivus analyses (the cells, and the declarations of zoo-mark). It has

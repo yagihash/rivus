@@ -11,7 +11,7 @@ import (
 
 // The builtin rows of dart:io: the target of a link (Link.create, Link.createSync, argument 0) is a path_traversal sink, and
 // the path of the link (Link.new) is another one. A tainted value reaches the sink of the argument it is given as, and not
-// the other (bench/dart-archive/README.md).
+// the other.
 func TestDartLinkCreateTarget(t *testing.T) {
 	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")

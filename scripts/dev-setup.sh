@@ -5,7 +5,7 @@
 # Run it again whenever you like: what is already there is left alone.
 #
 # Not covered: Rust. The nightly compiler and the isolation of the Rust extractor are not installed (a model for a Go or Dart
-# package does not need them). `make test` needs them: see .github/workflows/ci.yml (job `rust`) and docs/rust-isolation.md.
+# package does not need them). `make test` needs them: see .github/workflows/ci.yml (job `rust`) and.
 #
 # - the versions are pinned below; each download is checked against the sha256 written here, and nothing that is
 #   downloaded is run before it is checked (no `curl | sh`)

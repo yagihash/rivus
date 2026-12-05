@@ -109,7 +109,7 @@ func TestBodyReplacedOfARustCrateIsTheSameAsTheFilter(t *testing.T) {
 		}
 		sum := map[string]any{}
 		for k, v := range r["summary"].(map[string]any) {
-			// the memory figures and the GC share are of the machine and its load, like the times (#359)
+			// the memory figures and the GC share are of the machine and its load, like the times
 			if k != "body_replaced_packages" && k != "body_replaced_ignored" && !slices.Contains(machineSummaryKeys, k) {
 				sum[k] = v
 			}

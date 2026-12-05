@@ -235,7 +235,7 @@ func TestRandomGraphsAgreeWithReachingDefinitions(t *testing.T) {
 }
 
 // A long chain of blocks, each with a variable of its own: the time grows with the size of the function,
-// not with the blocks times the variables (yagihash/rivus #25). The bound is generous: the quadratic
+// not with the blocks times the variables. The bound is generous: the quadratic
 // build took seconds on 20,000 blocks, this one milliseconds.
 func TestLongChainOfBlocksIsNotQuadratic(t *testing.T) {
 	const n = 30000

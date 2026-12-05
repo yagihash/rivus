@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Rejected is a candidate of a model that was looked at and not adopted (docs/DESIGN-package-models.md, 6.11; docs/MODELING.md,
+// Rejected is a candidate of a model that was looked at and not adopted (6.11,
 // "Rejected candidates"). It is a record: the analysis does not read it, and it changes no row. The command `make model` lists the
 // candidates of a package and matches each of them with a row or with an entry here; one that is neither is undecided.
 type Rejected struct {
@@ -76,13 +76,13 @@ func (rs *RuleSet) validateRejected() error {
 	return nil
 }
 
-// Deferred is a candidate that could not be decided yet (docs/MODELING.md, "Rejected candidates"): not a row, not a rejection. `ref` names the issue that
+// Deferred is a candidate that could not be decided yet: not a row, not a rejection. `ref` names the issue that
 // holds the open question; it is required. The analysis does not read it.
 type Deferred struct {
 	Symbol string `yaml:"symbol" json:"symbol"`
 	Kind   string `yaml:"kind" json:"kind"`
 	Why    string `yaml:"why" json:"why"`
-	// Ref is `#N` (docs/issues/N-*.md) or `model-<package>-<name>` (docs/issues/model-<package>-<name>.md).
+	// Ref is `#N` or `model-<package>-<name>`.
 	Ref string `yaml:"ref" json:"ref"`
 	// Position is as in Rejected.
 	Position string `yaml:"position" json:"position,omitempty"`
@@ -90,7 +90,7 @@ type Deferred struct {
 
 var deferredRefRe = regexp.MustCompile(`^(#[0-9]+|model-[a-z0-9._-]+)$`)
 
-// DeferredRefFile is the file of docs/issues that a ref names ("" if the ref is not of a valid form): `#12` is 12-*.md (a glob), `model-x` is model-x.md.
+// DeferredRefFile is the file name of an issue that a ref names ("" if the ref is not of a valid form): `#12` is 12-*.md (a glob), `model-x` is model-x.md.
 func DeferredRefFile(ref string) string {
 	switch {
 	case !deferredRefRe.MatchString(ref):

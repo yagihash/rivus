@@ -130,14 +130,14 @@ func (fn *Func) intern(in interner) {
 }
 
 // Targets calls visit with the ID of each function that the function reaches: the ones it names as values, the
-// initializers of the variables it reads (yagihash/rivus #60), the functions it calls and the candidates of the
+// initializers of the variables it reads, the functions it calls and the candidates of the
 // calls. An ID may be given more than once.
 func Targets(f *Func, visit func(FuncID)) {
 	for bi := range f.Blocks {
 		for ii := range f.Blocks[bi].Instrs {
 			in := &f.Blocks[bi].Instrs[ii]
 			visit(in.Func)
-			// a variable that is read has its initializer run (yagihash/rivus #60)
+			// a variable that is read has its initializer run
 			if in.Global != "" {
 				visit(FuncID(in.Global + "$init"))
 			}

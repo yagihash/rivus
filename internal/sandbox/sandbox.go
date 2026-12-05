@@ -1,7 +1,7 @@
 //go:build darwin || linux
 
 // Package sandbox runs a program under the sandbox of the system: Seatbelt (sandbox-exec) on macOS (seatbelt_darwin.go), Landlock and
-// seccomp on Linux (landlock_linux.go). See docs/DESIGN-macos-sandbox.md and docs/DESIGN-linux-sandbox.md.
+// seccomp on Linux (landlock_linux.go). See.
 //
 // What is not here: nothing is run on the host when the sandbox cannot be made (Run returns ErrUnavailable): there is no
 // way to ask for "the sandbox if there is one".

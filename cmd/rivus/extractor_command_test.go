@@ -9,7 +9,7 @@ import (
 )
 
 // The value of an extractor command is split like a shell does for quotes, a path with spaces is one word, and a value
-// written the old way (split at white space) means what it did (#200).
+// written the old way (split at white space) means what it did.
 func TestSplitCommand(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
