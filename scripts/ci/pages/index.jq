@@ -1,4 +1,4 @@
-# The page (index.html) of the site. Arguments: $cov, $rows, $classes (the order of coverage.json), $hist (history.jsonl as text).
+# The page (index.html) of the site. Arguments: $cov, $rows (--slurpfile: an array holding the array of rows), $classes (the order of coverage.json), $hist (history.jsonl as text).
 def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
 # A string for a CSS selector ("..."): the quote, the backslash, a newline and < (so that </style> cannot end the style) are escaped.
 def cssstr: "\"" + (tostring | gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("<"; "\\3c ") | gsub("\n"; "\\a ")) + "\"";
@@ -27,6 +27,7 @@ def marks($v): "<p class=\"sub\">LineOnly(列が合わず行だけ合う): 見�
 def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z" else "" end) + "\">" + ($t[.] // 0 | tostring) + "</td>") | join(""));
 
 ($hist | split("\n") | map(select(length > 0) | fromjson)) as $h
+| ($rows[0]) as $rows
 | ($cov.total) as $T
 | ($rows | length) as $N
 | ($cov.languages) as $langs
