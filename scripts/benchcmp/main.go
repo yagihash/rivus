@@ -24,11 +24,11 @@ func main() {
 	resultsDir := flag.String("results", "", "directory of the <fixture>.json files (the output of rivus analyze, a file per fixture)")
 	bench := flag.String("bench", os.Getenv("RIVUS_BENCH"), "checkout of rivus-bench: run rivus on its fixtures (default $RIVUS_BENCH); with -results, where the sources of the fixtures are read (needed)")
 	rivus := flag.String("rivus", "rivus", "the rivus command, with -bench")
-	langs := flag.String("lang", "go", "languages of the rows, with -bench: go, dart or go,dart")
-	dartExtractor := flag.String("dart-extractor", "", "the -dart-extractor of rivus, with -bench (default: what rivus finds: $RIVUS_DART_EXTRACTOR, then rivus-dart)")
+	langs := flag.String("lang", "go", "languages of the rows, with -bench: a comma separated list of "+strings.Join(langNames(), ", "))
 	workers := flag.Int("workers", 4, "fixtures analysed at once, with -bench")
 	tsvFile := flag.String("tsv", "", "write the table of the rows (a line per row of the ground truth) to this file (- is the standard output)")
 	summaryFile := flag.String("summary", "-", "write the Markdown summary to this file (- is the standard output, empty is none)")
+	addLangFlags(flag.CommandLine)
 	flag.Parse()
 	var rows []Row
 	var err error
@@ -36,7 +36,7 @@ func main() {
 	case *truthDir != "" && *resultsDir != "":
 		rows, err = fromResults(*truthDir, *resultsDir, *bench)
 	case *bench != "":
-		rows, err = runLangs(*langs, *dartExtractor, *rivus, *bench, *workers)
+		rows, err = runLangs(*langs, *rivus, *bench, *workers)
 	default:
 		fmt.Fprintln(os.Stderr, "usage: benchcmp -bench DIR [-rivus CMD] [-lang go,dart] [-tsv FILE] [-summary FILE] | benchcmp -bench DIR -truth DIR -results DIR")
 		os.Exit(2)
@@ -52,8 +52,8 @@ func main() {
 
 // runLangs classifies the rows of every language. Every language is checked first, and a language that cannot be analysed here stops the run
 // before anything is written: the rows of the others must not look like the whole answer.
-func runLangs(list, dartExtractor, rivus, bench string, workers int) ([]Row, error) {
-	langs, err := parseLangs(list, dartExtractor)
+func runLangs(list, rivus, bench string, workers int) ([]Row, error) {
+	langs, err := parseLangs(list)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +129,7 @@ func fromResults(truthDir, resultsDir, bench string) ([]Row, error) {
 	var all []Row
 	for _, f := range files {
 		fixture := strings.TrimSuffix(filepath.Base(f), ".flow.jsonl")
-		src, err := goLang().Source(bench, fixture)
+		src, err := registry["go"].Source(bench, fixture)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", fixture, err)
 		}
