@@ -1,0 +1,66 @@
+name: pages
+
+# Publishes the result of the measurement of the flow of values (scripts/ci/bench-flow.sh) on GitHub Pages: the page, coverage.json and the
+# history of the measurements (history.jsonl). It runs only on a push to main (a pull request is measured by the job `bench-flow` of ci.yml).
+# It is a Pages deployment of Actions, not a push to a branch. The history is the history.jsonl of the site that is published now: the build
+# fetches it and appends to it.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DART_SDK: 3.13.6 # the same as the job `bench-flow` of ci.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: ${{ env.DART_SDK }}
+      - name: Measure
+        run: scripts/ci/bench-flow.sh bench-out
+      - name: Fetch the history of the published site (a 404 is the first run)
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          code=$(curl -sS -o "$RUNNER_TEMP/site/history.jsonl" -w '%{http_code}' "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/history.jsonl")
+          case "$code" in
+            200) ;;
+            404) : > "$RUNNER_TEMP/site/history.jsonl" ;;
+            *) echo "error: history.jsonl: HTTP $code" >&2; exit 1 ;;
+          esac
+      - name: Build the site
+        run: scripts/ci/pages-build.sh bench-out "$RUNNER_TEMP/site"
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write # publish the artifact
+      id-token: write # deploy-pages verifies the deployment source
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
