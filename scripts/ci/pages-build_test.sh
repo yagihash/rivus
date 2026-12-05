@@ -72,6 +72,14 @@ echo '{"rivus":"oldold","rivus_bench":"31287a9595db55b5cf791989b62f73924f28d43e"
 scripts/ci/pages-build.sh "$t/old" "$t/site4" >/dev/null 2>&1 || die "an old artifact or history failed"
 check "line_only of an old artifact" "$(jq -c .line_only "$t/site4/coverage.json")" null
 grep -q '不明' "$t/site4/index.html" || die "no unknown for an old measurement"
+# Many rows (more than ARG_MAX of one argument if the rows went on a command line): the build passes and counts them all.
+mkdir -p "$t/big"
+{ head -1 "$t/a1/rows.tsv"; awk 'BEGIN{for(i=0;i<5000;i++) printf "go\tfx%d\tcall\tid-%d-%s\tfunc\tmain.go:1:1\tmain.go:2:2\ttrue\tfalse\tmatch\tfalse\tfalse\n", i, i, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}'; } > "$t/big/rows.tsv"
+cp "$t/a1/summary.md" "$t/big/summary.md"
+[ "$(jq -R -s 'split("\n") | map(select(length > 0)) | .[1:] | map(tojson) | join(",") | length' "$t/big/rows.tsv")" -gt 1000000 ] || die "the big input is not big"
+scripts/ci/pages-build.sh "$t/big" "$t/sitebig" >/dev/null 2>&1 || die "a big rows.tsv failed"
+check "rows of a big artifact" "$(jq .total.match "$t/sitebig/coverage.json")" 5000
+check "rows of the table of a big artifact" "$(grep -o '<tr data-lang=' "$t/sitebig/index.html" | wc -l | tr -d ' ')" 5000
 mkdir "$t/empty"
 ! scripts/ci/pages-build.sh "$t/empty" "$t/site2" >/dev/null 2>&1 || die "an empty artifact passed"
 echo "pages-build_test: ok" >&2

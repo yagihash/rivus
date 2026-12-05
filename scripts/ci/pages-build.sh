@@ -40,13 +40,17 @@ mkdir -p "$site/latest"
 cp -R "$art"/. "$site/latest"/
 
 # The rows as JSON (the table has a header line; a tab or a newline never occurs inside a value, benchcmp keeps them out).
-rows=$(jq -R -s '
+# The rows are big (a row per case), so they never go on a command line (ARG_MAX): a file, read with --slurpfile.
+tmp=$(mktemp -d "$TMP_DIR/pages-build.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+jq -R -s '
   split("\n") | map(select(length > 0) | split("\t")) | .[1:]
-  | map({lang: .[0], fixture: .[1], kind: .[2], id: .[3], func: .[4], source: .[5], sink: .[6], flow: .[7], implicit: .[8], class: .[9], line_only: .[10], approx: .[11]})' "$site/latest/rows.tsv")
-need_nonzero "rows" "$(jq length <<<"$rows")"
+  | map({lang: .[0], fixture: .[1], kind: .[2], id: .[3], func: .[4], source: .[5], sink: .[6], flow: .[7], implicit: .[8], class: .[9], line_only: .[10], approx: .[11]})' "$site/latest/rows.tsv" > "$tmp/rows.json"
+need_nonzero "rows" "$(jq length "$tmp/rows.json")"
 
 classes='["match","match_caveat","silent_miss","uncertain_miss","false_positive","uncertain_false_positive","control_ok","implicit_reported","implicit_not_reported"]'
-cov=$(jq -n --argjson rows "$rows" --argjson classes "$classes" --arg rivus "$rivus_sha" --arg bench "$bench_sha" '
+cov=$(jq -n --slurpfile rows_a "$tmp/rows.json" --argjson classes "$classes" --arg rivus "$rivus_sha" --arg bench "$bench_sha" '
+  $rows_a[0] as $rows |
   def tally: . as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c)) | length));
   def marked($f): if any(.[]; .[$f] != null) then (. as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c and .[$f] == "true")) | length))) else null end;
   { schema: 1, rivus: $rivus, rivus_bench: $bench,
@@ -68,7 +72,7 @@ fi
 # The page: the program is scripts/ci/pages/index.jq, the style is scripts/ci/pages/site.css (copied to the site).
 pages_dir=$(dirname "$0")/pages
 cp "$pages_dir/site.css" "$site/site.css"
-jq -n -r --argjson cov "$cov" --argjson rows "$rows" --argjson classes "$classes" --rawfile hist "$hist" -f "$pages_dir/index.jq" > "$site/index.html"
+jq -n -r --argjson cov "$cov" --slurpfile rows "$tmp/rows.json" --argjson classes "$classes" --rawfile hist "$hist" -f "$pages_dir/index.jq" > "$site/index.html"
 touch "$site/.nojekyll"
 need_nonzero "files in latest/" "$(find "$site/latest" -type f | wc -l | tr -d ' ')"
 need_nonzero "lines of history.jsonl" "$(wc -l < "$hist" | tr -d ' ')"
