@@ -1,0 +1,192 @@
+package taint
+
+import (
+	"sync"
+	"time"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/sg"
+	"github.com/yagihash/rivus/internal/sites"
+)
+
+// Options tunes the analysis.
+type Options struct {
+	// K is the maximum access path depth.
+	K int
+	// DepK is the access path depth of the functions of the dependencies (-dep-k): the paths are cut at DepK steps there,
+	// and at K in the functions of the project. Zero is the same as K (-dep-k 3 with the default K is the depth before
+	// the default was changed to 2). A cut path stands for everything below it, so a smaller DepK only adds flows.
+	DepK int
+	// MaxPasses bounds the number of times the whole program is revisited
+	// while summaries change.
+	MaxPasses int
+	// Timeout bounds the whole run. When it expires, the functions not yet
+	// analysed are left out and the result says so (depth_limit). Zero means
+	// no limit.
+	Timeout time.Duration
+	// FuncTimeout bounds the time of the analysis of one function, whatever
+	// the budget; a function that exceeds it is treated like one that
+	// exceeded the budget (depth_limit). Zero means the default.
+	FuncTimeout time.Duration
+	// Budget bounds the number of elements added while analysing one
+	// function. A function that exceeds it is cut short and recorded as
+	// depth_limit; its summary may then miss flows. Zero means the default.
+	Budget int
+	// SlowFunc, if set, is called for functions whose analysis took longer
+	// than SlowThreshold. It is a development aid. d is the wall time; cpu is the CPU time of the
+	// goroutine's own thread over the same span (0 when the system has no per-thread clock): wall time
+	// grows with the collector and with the other workers, so a wall time well over the CPU time is not
+	// the function's work. While SlowFunc is set, compute locks its goroutine to its OS thread to read it.
+	// Workers is the number of functions analysed at the same time: the
+	// strongly connected components of one level of the call graph (the ones
+	// that do not call each other) run together. Zero is the number of CPUs.
+	// The result does not depend on it.
+	Workers int
+	// NumericTaint follows taint through values of a number or bool type.
+	// By default it stops there: the sinks of the injection categories take
+	// text, and a number made from a request has no text to inject. Turn it
+	// on for rules whose sinks are quantities (a size, a count, a delay).
+	NumericTaint bool
+	// CharTaint follows taint through one character read out of a text (a byte, a rune, a code unit: the instructions
+	// the extractor marks CharRead), the arithmetic of it with a constant, and back into a text. A length, an index, a
+	// comparison and a number made of it still stop. It does nothing with NumericTaint (that follows all numbers).
+	CharTaint bool
+	// PassStats adds to the stats what changed in the summaries in each pass, and the functions without a
+	// model that tainted values reached the most. TraceElement is a site ID: where its
+	// elements first leave their function is printed to stderr. Neither changes the findings.
+	PassStats    bool
+	TraceElement string
+	// PassStatsTop is how many packages packages_top lists (0: all of them), and PassStatsSort is what they are
+	// ordered by: "reanalyses" (the default), "time", "functions" or "elems"; equal values go by name.
+	PassStatsTop  int
+	PassStatsSort string
+	SlowFunc      func(fn string, d, cpu time.Duration, outputs, roots int)
+	SlowThreshold time.Duration
+	// SCCCoarsenN (-scc-coarsen): a strongly connected component with N functions of the dependencies or more has them
+	// solved at access path depth 0 from the start. Zero: none.
+	SCCCoarsenN int
+}
+
+// DefaultSCCCoarsen is the default of -scc-coarsen: the number of dependency functions in one component from which they are
+// solved at depth 0 (above what converges at depth 2, below what does not).
+const DefaultSCCCoarsen = 5500
+
+// DefaultOptions are the defaults.
+func DefaultOptions() Options {
+	return Options{K: 3, DepK: 2, SCCCoarsenN: DefaultSCCCoarsen, MaxPasses: 12, Budget: 400000, FuncTimeout: 30 * time.Second, PassStatsTop: 20}
+}
+
+// Engine runs the whole-program analysis.
+type Engine struct {
+	suppressions []*Suppression // the places that models removed taint, for the findings that are built after them
+	// the diagnostics
+	pass        int
+	passChanges []PassChange
+	seenEver    map[*sg.Func]map[uint64]struct{}
+	unmodeled   unmodeledCount
+	traced      map[*sg.Func]bool
+	pkgs        map[string]*pkgAcc
+	largestSCC  []*sg.Func // the functions of the largest component (-pass-stats only)
+	// dispatch caches dispatchGuards by call: what it makes depends on the call
+	// alone, and it is asked at every analysis of the function.
+	dispatch sync.Map // *sg.Instr -> map[*sg.Func][]Guard
+	// valueGuards is the same for the calls of function values (valueGuards).
+	valueGuards sync.Map // *sg.Instr -> map[string][]Guard
+	// applied is, for each call through an interface, a trait or a function value, the candidates that were applied (noteApplied).
+	applied sync.Map // *sg.Instr -> *appliedSet
+	// cellCalls is, for the calls of function values that read functions from a cell (funccells.go), the functions: *sg.Instr -> *cellCands
+	cellCalls sync.Map
+
+	// implsIndex are the implementations of the trait methods that the program has, by the last name of the
+	// trait and the method (callrows.go, methodImpls)
+	implsOnce  sync.Once
+	implsIndex map[string][]*sg.Func
+	// projectUnits are the packages that have a function of the code of the project (bodyreplaced.go)
+	projectOnce   sync.Once
+	projectUnits  map[string]bool
+	methodsOnce   sync.Once
+	methodsByType map[string][]*sg.Func
+	// identityStores are the closures made (the make_closure instructions) whose write of a global was left out because it
+	// writes back the value that was read from it (stats.identity_global_stores).
+	identityStores sync.Map // *sg.Instr -> struct{}
+	prog           *sg.Program
+	// makers says where each closure is made (the function and the place): made once, when first asked.
+	makersOnce sync.Once
+	makers     map[string]closureSite
+	// fieldNames are the field names that the instructions of the program use (the sinks that name a
+	// field check theirs against it: fieldsink.go).
+	fieldNamesOnce sync.Once
+	fieldNames     map[string]bool
+	// reach is what the program can reach from its entry points (nil: unknown).
+	reach map[*sg.Func]bool
+	// reachCB is reach with the methods that a framework calls as entry points too.
+	reachCB map[*sg.Func]bool
+	texts   ir.Texts
+	sites   *sites.Result
+	rules   *model.Rules
+	opts    Options
+	// aliasArgs: the calls whose result is the same storage as an argument
+	// (a model flow with alias), by symbol.
+	aliasArgs map[string]int
+
+	// mu guards what the analyses of the functions of one level write together:
+	// the summaries, the states, the marks of the functions to analyse again,
+	// the time spent and the notes. The global state is not written during a
+	// level: what a function writes to it waits in pendingGlobals and
+	// pendingReaders, and is merged when the level is done, so that what a
+	// function reads of it does not depend on who ran first.
+	mu             sync.RWMutex
+	pendingGlobals []globalWrite
+	pendingReaders []globalReader
+	dirty          map[*sg.Func]bool
+	summaries      map[*sg.Func]*Summary
+	states         map[*sg.Func]*state
+	globals        *globalStore
+
+	// notConverged lists the functions whose local analysis did not reach a
+	// fixed point, each once (however many times it was analysed again).
+	notConverged    []string
+	notConvergedSet map[string]bool
+	// degraded lists the functions whose analysis hit a limit, with which (the
+	// deg* bits). They are analysed once and then left alone.
+	degraded map[*sg.Func]uint8
+	// spent is the time each function has used so far.
+	spent map[*sg.Func]time.Duration
+	// addsTotal is the number of elements each function has put into its sets over all its analyses (the sum of
+	// state.adds); addsMaxRun is the largest of one analysis. They are only counted: nothing reads them to decide.
+	addsTotal  map[*sg.Func]int64
+	addsMaxRun int64
+	// guardLimit lists the functions with a flow that had more guards than
+	// maxGuards: the flow is kept without guards.
+	guardLimit map[*sg.Func]bool
+	// coarsened lists the functions in which an access path was cut at the depth
+	// k, or the cell of a parameter was merged into the whole of it: the cells are
+	// coarser than the code (more than the truth, never less).
+	coarsened map[*sg.Func]string
+	// coarse are the dependency functions that are solved at depth 0 (coarse.go), coarseList the components they are in.
+	// Both are made before the run and not changed during it.
+	coarse     map[*sg.Func]*coarseSCC
+	coarseList []*coarseSCC
+	// iterDumpDir is the directory for the dump of the summaries after each round of a large component
+	// (RIVUS_INTERNAL_SUMMARY_DUMP_EACH_ITER; empty: none). iterDumps are the large components, by their first
+	// function. Both are set before the run and not changed during it.
+	iterDumpDir string
+	iterDumps   map[*sg.Func]*iterDump
+	// writers lists, for each package variable, the functions that store to it.
+	// deadline is when the whole run has to stop (zero: no limit).
+	deadline time.Time
+	writers  map[*sg.Value][]string
+	// loadErrors are the problems the loading of the code had.
+	loadErrors  []ir.LoadError
+	skippedOnce sync.Once                // skippedBody indexes ir.FnSkipped once
+	skipped     map[string]*ir.FnSkipped // the functions whose body the extractor could not read, by ID
+	loadOnce    sync.Once                // indexLoadErrors runs once (buildFinding may run in several goroutines)
+	recovered   map[string]string        // recoveredFiles
+	errFuncs    map[string]string        // errorFunctions, made once
+	// callSites lists, for each function, the calls that may reach it.
+	callSites map[*sg.Func][]*sg.Instr
+	// heldNothing: for each package variable that holds nothing, the functions that wrote to it.
+	heldMu      sync.Mutex
+	heldNothing map[string]map[*sg.Func]bool
+}

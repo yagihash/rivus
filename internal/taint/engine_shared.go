@@ -1,0 +1,121 @@
+package taint
+
+import (
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// The limits that stop the analysis of a function (Engine.degraded is a set of them). The work
+// limit is the same on any machine; the two time limits are clocks.
+const (
+	degBudget      uint8 = 1 << iota // Options.Budget: the number of elements added
+	degFuncTimeout                   // Options.FuncTimeout: the time of one function
+	degRunTimeout                    // Options.Timeout: the time of the whole run
+)
+
+// degradedDetail is the text of the uncertainty of a function that a limit stopped. A clock is
+// said before the work limit: it is the one that makes the result depend on the machine.
+func degradedDetail(why uint8, o Options) string {
+	switch {
+	case why&degFuncTimeout != 0:
+		return "func_timeout: the analysis of this function used up its time (" + o.FuncTimeout.String() + ", -func-timeout) or the time that its repeated analyses may use; its summary may miss flows, and which flows depends on the load of the machine: the same run on a quieter one may find more"
+	case why&degRunTimeout != 0:
+		return "run_timeout: the time limit of the whole run (-timeout) was reached while this function was analysed; its summary may miss flows, and which flows depends on the load of the machine"
+	}
+	return "budget: the analysis of this function added more than " + itoa(o.Budget) + " elements (the work limit); its summary may miss flows (the same on any machine)"
+}
+
+func (e *Engine) noteIdentityStore(in *sg.Instr) { e.identityStores.Store(in, struct{}{}) }
+
+// sharedState is the evidence of a finding that goes through package variables (Finding.SharedState):
+// for each variable (and path in it) the path read, the functions that wrote an element of the
+// source of the finding there. It reads what the run left; it changes nothing.
+func (e *Engine) sharedState(origin string, notes []*Uncertainty) []SharedState {
+	type key struct {
+		g    *sg.Value
+		path string
+	}
+	var keys []key
+	seen := map[key]bool{}
+	for _, n := range notes {
+		if n.Kind != KindGlobalVar || n.global == nil {
+			continue
+		}
+		k := key{n.global, n.globalPath}
+		if !seen[k] {
+			seen[k] = true
+			keys = append(keys, k)
+		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	var out []SharedState
+	for _, k := range keys {
+		flow := map[string]bool{}
+		for p, em := range e.globals.writerFns[k.g] {
+			if p != k.path && !strings.HasPrefix(p, k.path+"/") && !strings.HasPrefix(k.path, p+"/") {
+				continue
+			}
+			for el, fns := range em {
+				if el.Kind != Real || el.Origin() != origin {
+					continue
+				}
+				for _, fn := range fns {
+					flow[fn] = true
+				}
+			}
+		}
+		st := SharedState{
+			Place:   SharedPlace{Kind: "global", Name: k.g.Name},
+			Path:    k.path,
+			Writers: SharedWriters{Flow: len(flow), All: len(e.writersOf(k.g))},
+			Readers: len(e.globals.readers_[k.g]),
+		}
+		for id := range flow {
+			if fn := e.prog.ByID[id]; fn != nil && inTestFile(position(fn.Pos).File) {
+				st.Writers.Test++
+			}
+		}
+		out = append(out, st)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Place.Name != out[j].Place.Name {
+			return out[i].Place.Name < out[j].Place.Name
+		}
+		return out[i].Path < out[j].Path
+	})
+	return out
+}
+
+// inTestFile says, from the name of a file, that it is a test (Go, Dart; the directory of the tests of Dart and Rust).
+func inTestFile(file string) bool {
+	f := filepath.ToSlash(file)
+	return strings.HasSuffix(f, "_test.go") || strings.HasSuffix(f, "_test.dart") ||
+		strings.Contains(f, "/test/") || strings.HasPrefix(f, "test/") || strings.Contains(f, "/tests/") || strings.HasPrefix(f, "tests/")
+}
+
+// outLimitRecord is the record of the outputs of summaries that were widened (widen: more than maxOutElems
+// elements, the parts of a parameter merged into the whole of it), with the number of functions and of outputs; nil
+// when there is none. It reads the final summaries, so the list does not depend on the order or the time of the run.
+func (e *Engine) outLimitRecord() (*Uncertainty, int, int) {
+	var ids []string
+	outputs := 0
+	for fn, sum := range e.summaries {
+		if sum != nil && sum.WidenedOutputs > 0 {
+			ids = append(ids, e.funcID(fn))
+			outputs += sum.WidenedOutputs
+		}
+	}
+	if len(ids) == 0 {
+		return nil, 0, 0
+	}
+	sort.Strings(ids)
+	u := newUncertainty(KindDepthLimit, "out_limit: in "+itoa(len(ids))+" functions an output of the summary had more than "+itoa(maxOutElems)+
+		" elements, and the parts of a parameter were merged into the whole of it: what is told apart in the code is not told apart here (more flows than there are, never fewer)", "")
+	u.Candidates = ids
+	return u, len(ids), outputs
+}

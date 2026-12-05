@@ -1,0 +1,266 @@
+package taint
+
+import (
+	"sort"
+
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+func (e *Engine) collect(st Stats) *Result {
+	res := &Result{Stats: st, Findings: []*Finding{}, Uncertainties: []*Uncertainty{}}
+
+	type best struct {
+		rf *rawFinding
+	}
+	merged := map[findingKey]*rawFinding{}
+	fnList := make([]*sg.Func, 0, len(e.states))
+	for fn := range e.states {
+		fnList = append(fnList, fn)
+	}
+	sort.Slice(fnList, func(i, j int) bool { return fnList[i].ID < fnList[j].ID })
+
+	seenU := map[string]bool{}
+	charNotes := map[string]*Uncertainty{} // char_read_in_callee: one for each (caller, callee)
+	fvNotes := map[string]*fvNote{}        // func_value_into_dependency: one for each callee (funccells.go)
+	for _, fn := range fnList {
+		s := e.states[fn]
+		keys := make([]findingKey, 0, len(s.findings))
+		for k := range s.findings {
+			keys = append(keys, k)
+		}
+		sort.Slice(keys, func(i, j int) bool {
+			if keys[i].origin != keys[j].origin {
+				return keys[i].origin < keys[j].origin
+			}
+			return keys[i].sink < keys[j].sink
+		})
+		for _, k := range keys {
+			rf := s.findings[k]
+			cur := merged[k]
+			if cur == nil {
+				cp := *rf
+				cp.labels = map[string]bool{}
+				for l := range rf.labels {
+					cp.labels[l] = true
+				}
+				merged[k] = &cp
+				continue
+			}
+			for l := range rf.labels {
+				cur.labels[l] = true
+			}
+			if rf.steps.len() < cur.steps.len() {
+				cur.steps = rf.steps
+				cur.guards = rf.guards
+			}
+		}
+		if fn.Dep {
+			continue
+		}
+		for _, sp := range s.suppressions {
+			sp.Position = position(sp.pos)
+			sp.Snippet = e.texts.Snippet(sp.pos)
+			res.Suppressions = append(res.Suppressions, sp)
+		}
+		for _, u := range s.uncertain {
+			if isCharStopNote(u) {
+				// one for each pair of the function that calls and the function that read the characters (not one for every
+				// call): the place is the smallest of the pair's, so that the order of the work does not matter
+				k := u.Func + "|" + u.Symbol
+				if have := charNotes[k]; have == nil {
+					cp := *u
+					charNotes[k] = &cp
+				} else if posBefore(u.pos, have.pos) {
+					have.pos = u.pos
+				}
+				continue
+			}
+			key := u.Kind + "|" + u.Symbol + "|" + u.Func + "|" + posKey(u.pos)
+			if u.Kind == KindFuncValueIntoDependency {
+				// one for each function of the dependency (the places are many: a generated message registers its fields with
+				// the same few functions): the first place is the note, and the detail says how many there are. The note
+				// of each place stays on the findings that go through it (the hops).
+				k := u.Symbol
+				if k == "" {
+					k = "|" + u.Func
+				}
+				n := fvNotes[k]
+				if n == nil {
+					cp := *u
+					n = &fvNote{note: &cp, funcs: map[string]bool{}, sites: map[string]bool{}}
+					fvNotes[k] = n
+				}
+				if !n.sites[key] {
+					n.sites[key] = true
+					n.funcs[u.Func] = true
+					if posBefore(u.pos, n.note.pos) {
+						n.note.pos, n.note.Func = u.pos, u.Func
+					}
+				}
+				continue
+			}
+			if seenU[key] {
+				continue
+			}
+			seenU[key] = true
+			e.fill(u)
+			res.Uncertainties = append(res.Uncertainties, u)
+		}
+	}
+	fvKeys := make([]string, 0, len(fvNotes))
+	for k := range fvNotes {
+		fvKeys = append(fvKeys, k)
+	}
+	sort.Strings(fvKeys)
+	for _, k := range fvKeys {
+		n := fvNotes[k]
+		n.note.Detail += " [" + itoa(len(n.sites)) + " places in " + itoa(len(n.funcs)) + " functions of the project; the place here is the first]"
+		e.fill(n.note)
+		res.Uncertainties = append(res.Uncertainties, n.note)
+	}
+	charKeys := make([]string, 0, len(charNotes))
+	for k := range charNotes {
+		charKeys = append(charKeys, k)
+	}
+	sort.Strings(charKeys)
+	for _, k := range charKeys {
+		u := charNotes[k]
+		e.fill(u)
+		res.Uncertainties = append(res.Uncertainties, u)
+	}
+	for _, pe := range e.loadErrors {
+		u := newUncertainty(KindMissingSource, pe.Message, pe.Package)
+		res.Uncertainties = append(res.Uncertainties, u)
+	}
+	var limited []*sg.Func
+	for fn := range e.guardLimit {
+		limited = append(limited, fn)
+	}
+	sort.Slice(limited, func(i, j int) bool { return limited[i].ID < limited[j].ID })
+	for _, fn := range limited {
+		u := newUncertainty(KindDepthLimit, "guard_limit: a flow in this function depends on more than "+itoa(maxGuards)+
+			" conditions on parameters; it is kept without them, as possible under any condition", "")
+		u.Func = e.funcID(fn)
+		u.pos = fn.Pos
+		e.fill(u)
+		res.Uncertainties = append(res.Uncertainties, u)
+	}
+	// the functions whose cells are coarser than the code: one record, with the list
+	if len(e.coarsened) > 0 {
+		ids := make([]string, 0, len(e.coarsened))
+		for fn := range e.coarsened {
+			ids = append(ids, e.funcID(fn))
+		}
+		sort.Strings(ids)
+		u := newUncertainty(KindDepthLimit, "path_limit: in "+itoa(len(ids))+" functions the access paths were cut at depth "+itoa(e.opts.K)+" (in the functions of the dependencies: "+itoa(e.depK())+")"+
+			", or the cells of a parameter were merged into the whole of it: what is told apart in the code is not told apart here (more flows than there are, never fewer)", "")
+		u.Candidates = ids
+		res.Uncertainties = append(res.Uncertainties, u)
+	}
+	for fn, st := range e.states {
+		if st.numericCount > 0 || st.charCount > 0 {
+			res.NumericStops = append(res.NumericStops, NumericStopCount{Func: e.funcID(fn), Dependency: fn.Dep, Other: st.numericCount, Char: st.charCount})
+		}
+	}
+	sort.Slice(res.NumericStops, func(i, j int) bool { return res.NumericStops[i].Func < res.NumericStops[j].Func })
+	res.ValueCandidates = e.valueCandidateCounts()
+	res.DispatchApplied = e.dispatchApplied()
+	// the functions whose summary has an output that was widened: one record, with the list
+	if u, _, _ := e.outLimitRecord(); u != nil {
+		res.Uncertainties = append(res.Uncertainties, u)
+	}
+	// the large components whose dependency functions are solved at depth 0: one record each
+	res.Uncertainties = append(res.Uncertainties, e.coarseRecords()...)
+	// where the data of a source became a number or a bool: one record for each source site
+	if stops := e.numericStopRecords(); len(stops) > 0 {
+		res.Uncertainties = append(res.Uncertainties, stops...)
+	}
+	// the package variables that a rule says hold nothing, and that functions wrote to: one record for each variable
+	res.Uncertainties = append(res.Uncertainties, e.heldNothingRecords()...)
+	var degraded []*sg.Func
+	for fn := range e.degraded {
+		degraded = append(degraded, fn)
+	}
+	sort.Slice(degraded, func(i, j int) bool { return degraded[i].ID < degraded[j].ID })
+	for _, fn := range degraded {
+		u := newUncertainty(KindDepthLimit, degradedDetail(e.degraded[fn], e.opts), "")
+		u.Func = e.funcID(fn)
+		u.pos = fn.Pos
+		e.fill(u)
+		res.Uncertainties = append(res.Uncertainties, u)
+	}
+	if len(e.notConverged) > 0 {
+		u := newUncertainty(KindRecursionApproximation, "the local analysis of these functions did not reach a fixed point", "")
+		u.Candidates = append([]string(nil), e.notConverged...)
+		res.Uncertainties = append(res.Uncertainties, u)
+	}
+	switch {
+	case st.TimedOut:
+		res.Uncertainties = append(res.Uncertainties, newUncertainty(KindDepthLimit,
+			"the time limit was reached; functions not analysed yet are missing from the result", ""))
+	case !st.Converged:
+		res.Uncertainties = append(res.Uncertainties, newUncertainty(KindRecursionApproximation, "the summaries did not stabilise within the pass limit", ""))
+	}
+	sort.SliceStable(res.Suppressions, func(i, j int) bool {
+		a, b := res.Suppressions[i], res.Suppressions[j]
+		if a.Position.File != b.Position.File {
+			return a.Position.File < b.Position.File
+		}
+		return a.Position.Offset < b.Position.Offset
+	})
+	sort.SliceStable(res.Uncertainties, func(i, j int) bool {
+		a, b := res.Uncertainties[i], res.Uncertainties[j]
+		if a.Position.File != b.Position.File {
+			return a.Position.File < b.Position.File
+		}
+		if a.Position.Offset != b.Position.Offset {
+			return a.Position.Offset < b.Position.Offset
+		}
+		return a.Kind < b.Kind
+	})
+
+	e.suppressions = res.Suppressions
+	keys := make([]findingKey, 0, len(merged))
+	for k := range merged {
+		keys = append(keys, k)
+	}
+	for _, k := range keys {
+		f := e.buildFinding(merged[k])
+		if f != nil {
+			res.Findings = append(res.Findings, f)
+		}
+	}
+	res.Findings = e.mergeParamSources(res.Findings)
+	sort.SliceStable(res.Findings, func(i, j int) bool {
+		a, b := res.Findings[i], res.Findings[j]
+		// the findings that went through no group solved at depth 0 come first; inside each, the order is the same
+		if ca, cb := len(a.ThroughCoarsenedSCC) > 0, len(b.ThroughCoarsenedSCC) > 0; ca != cb {
+			return cb
+		}
+		if a.Sink.Position.File != b.Sink.Position.File {
+			return a.Sink.Position.File < b.Sink.Position.File
+		}
+		if a.Sink.Position.Offset != b.Sink.Position.Offset {
+			return a.Sink.Position.Offset < b.Sink.Position.Offset
+		}
+		return a.ID < b.ID
+	})
+	if nr := e.prog.IR.Narrowing; nr != nil && (nr.OpenCallers+nr.UnknownOrigin+nr.Limit > 0) {
+		res.Stats.DispatchNotNarrowed = &NotNarrowed{OpenCallers: nr.OpenCallers, UnknownOrigin: nr.UnknownOrigin, Limit: nr.Limit}
+	}
+	if e.opts.PassStats {
+		res.Stats.UnmodeledTop = e.unmodeledTop(res.Findings)
+		res.Stats.PackagesTop = e.packagesTop()
+		res.Stats.SummarySizes = e.summarySizes()
+		res.Stats.LargestSCCPackages = e.largestSCCPackages()
+		res.Stats.DispatchCandidates = e.dispatchCandidates()
+	}
+	return res
+}
+
+func (e *Engine) fill(u *Uncertainty) {
+	if !u.pos.IsZero() {
+		u.Position = position(u.pos)
+		u.Snippet = e.texts.Snippet(u.pos)
+	}
+}
