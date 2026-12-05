@@ -25,7 +25,7 @@ p { margin: 0 0 12px; }
 code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
 a { color: inherit; text-underline-offset: 2px; }
 a:focus-visible, summary:focus-visible, input:focus-visible + label { outline: 3px solid var(--ink); outline-offset: 2px; }
-.lead { color: var(--mute); max-width: 70ch; }
+.lead { color: var(--mute); }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 24px; color: var(--mute); font-size: 14px; }
 .meta b { font-weight: 600; color: var(--ink); }
 
@@ -43,7 +43,6 @@ a:focus-visible, summary:focus-visible, input:focus-visible + label { outline: 3
 /* The headline. */
 .hero { background: var(--card); border: 1px solid var(--rule); border-left: 8px solid var(--silent_miss); padding: 20px 24px; display: flex; flex-wrap: wrap; gap: 16px 40px; align-items: baseline; margin-top: 24px; }
 .hero .num { font-size: 56px; line-height: 1; font-weight: 700; color: var(--silent_miss); font-variant-numeric: tabular-nums; }
-.hero .what { max-width: 52ch; }
 .hero .what strong { display: block; font-size: 18px; }
 .hero .sub { color: var(--mute); font-size: 14px; }
 
