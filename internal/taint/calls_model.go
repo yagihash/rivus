@@ -55,7 +55,13 @@ func (s *state) builtin(cc *callCtx, name string) {
 		if len(args) > 0 && len(cc.roots) > 0 {
 			s.copyLocs(s.locs(args[0]), []Loc{{cc.roots[0], ""}}, "unsafe."+name, cc.in)
 		}
-	case "len", "cap", "complex", "real", "imag", "delete", "clear", "close", "print", "println", "ssa:deferstack":
+	case "len", "cap":
+		// the length of what is measured depends on it. A number is followed only with -numeric-taint (the sink of a rule that asks for a size
+		// or a count): without it the number stops where a number does and nothing needs to flow
+		if s.eng.opts.NumericTaint && len(args) > 0 && len(cc.roots) > 0 {
+			s.copyLocs(s.locs(args[0]), []Loc{{cc.roots[0], ""}}, name, cc.in)
+		}
+	case "complex", "real", "imag", "delete", "clear", "close", "print", "println", "ssa:deferstack":
 		// a number, or no result: nothing flows (the number stops where a number does)
 	case "recover":
 		// the value of a panic is not followed (there is no edge from a panic to its recover): said where it is read
