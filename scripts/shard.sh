@@ -4,23 +4,45 @@
 # Every name goes to exactly one shard (the awk below gives each one a single value of s in 0..total-1), and a test that is added later
 # is in some shard whatever its name: nothing is chosen by what a test needs (a test that needs Dart or Rust is in a shard like any other:
 # every shard has the extractors when the change can affect them). `make shard-check` runs it for every index and compares the union with
-# `go test -list`. The heavy ones (HEAVY, the heaviest first) are spread by their rank: the first one goes to shard 0, the others to the
-# shards 1.. in turn (when there is more than one shard); the rest by their places in the sorted list, over all the shards.
+# `go test -list`.
+# The heavy tests are placed by hand (PIN, "<name>:<shard>", the shard taken modulo <total>), the rest by their places in the sorted list,
+# over all the shards. The pins were chosen from the times of the shards in CI (the heavy ones of a pull request, which runs with -short,
+# and the ones that only a push to main runs: TestDeterministic*, TestGCPRows, TestDogfood), so that both the pull request and main
+# have shards of about the same time. Shard 2 also runs the checks of the Dart and Rust extractors (ci.yml), so it has less here.
+# When the times drift, move a name to another shard here: nothing else depends on the place of a test. A name that is no longer a test
+# is ignored.
 # ALL="<names>" (sorted, one on each line) is used instead of `go test -list` (for the check, which lists once).
 set -euo pipefail
 i=${1:?index}
 n=${2:?total}
-HEAVY=${HEAVY:-"TestDeterministicDogfood TestDeterministicParamshare TestGCPRows TestDogfood TestDeterministicPassStats TestDeterministicCuratedGo TestScaleSynth"}
+PIN=${PIN:-"
+  TestAcceptSpillCurated:0 TestBodyReplacedCallbacksAreTakenToBeCalled:0 TestBodyReplacedFunctionGivenIsASinkAtTheCall:0
+  TestBodyReplacedNamesThePackageAndNoOtherUnlessSaid:0 TestBuiltinRowsAreHitByTheZoo:0 TestDartExeSameIR:0
+  TestDartTestsAreNotReadUnlessAsked:0 TestDeterministicCuratedRust:0 TestDeterministicDogfood:0 TestDeterministicGlobalWriters:0
+  TestIRSpillGoBigConstantSameResult:0 TestIRSpillReadFailureRust:0 TestIRSpillReadFailureStopsTheRun:0
+  TestIRSpillRoundTripPrograms:0 TestMaxMemoryKeepsResult:0 TestPackagesOfTheSameModuleAreTheProject:0
+  TestPassStatsChangeNothing:0 TestPassStatsSummarySizes:0 TestZooCharReadsRust:0 TestAcceptCurated:1
+  TestAcceptSpillFunctionValues:1 TestAcceptSpillLoadOrder:1 TestBodyReplacedOfADartPackage:1 TestCharReadInCalleeNote:1
+  TestDeterministicParamshare:1 TestGraphFromTheIROfOtherLanguages:1 TestMajorWildcardRowMeetsEveryMajor:1
+  TestMemoryLimitExceededKeepsResult:1 TestNarrowedRunIsTheSameEveryTime:1 TestNoBuiltinSourcesSinksSites:1
+  TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers:1 TestWidenedOutputStepNoteOrder:1 TestZooCharReadsDart:1 TestZooDart:1
+  TestZooExecGo:1 TestZooExecRust:1 TestZooMarkIndependent:1 TestZooMarkIndependentDart:1 TestZooPkgRust:1
+  TestAcceptSeesAMissingFinding:2 TestAcceptSpillZoo:2 TestAnalyzeCategoryFilter:2 TestAnalyzeCategoryFilterIsExactSubset:2
+  TestBodyReplacedInTheExtractorIsTheSameAsTheFilter:2 TestBodyReplacedIsInTheIndexKey:2 TestDepthSummaryValues:2
+  TestDeterministicCuratedDart:2 TestDeterministicLargeSCC:2 TestGCPRows:2 TestGraphIndexIsFreshUntilSomethingChanges:2
+  TestIRSpillReadFailureDart:2 TestLongPathSaysWhatItOmitted:2 TestMemoryLimitExceededReport:2 TestSitesCommandAgreesWithAnalyze:2
+  TestZooPkgGo:2 TestZooRust:2 TestAcceptZoo:3 TestBodyReplacedCallsAreTheRowOrUnmodeled:3 TestBodyReplacedIsDeterministic:3
+  TestBodyReplacedOfAProjectRuleFile:3 TestCharTaint:3 TestDepthBoundaryGo:3 TestDeterministicCuratedGo:3
+  TestDeterministicPassStats:3 TestGraphSitesAreTheSitesOfTheSitesCommand:3 TestIRSpillDartSameResult:3
+  TestNoBuiltinSourcesSinks:3 TestNoBuiltinSourcesSinksCategories:3 TestReadDeclaredBodiesIsTheRunWithoutTheDeclaration:3
+  TestScaleSynth:3 TestWorkspaceAndReplacedModulesAreTheProject:3 TestZooExecDart:3 TestZooGo:3 TestZooMarkIndependentRust:3"}
 if [ -n "${ALL:-}" ]; then
   all=$ALL
 else
   all=$(go test -list '.' ./cmd/rivus | grep -E '^(Test|Example)' | LC_ALL=C sort)
 fi
-echo "$all" | awk -v i="$i" -v n="$n" -v heavy="$HEAVY" '
-  BEGIN { split(heavy, h, " "); for (k = 1; k in h; k++) rank[h[k]] = k - 1; spread = (n > 1) }
-  $0 in rank {
-    s = (!spread) ? rank[$0] % n : (rank[$0] == 0 ? 0 : 1 + (rank[$0] - 1) % (n - 1))
-    if (s == i) print
-    next
-  }
+pin=$(echo $PIN)
+echo "$all" | awk -v i="$i" -v n="$n" -v pin="$pin" '
+  BEGIN { split(pin, p, " "); for (k = 1; k in p; k++) { split(p[k], kv, ":"); pinned[kv[1]] = kv[2] % n } }
+  $0 in pinned { if (pinned[$0] == i) print; next }
   { s = r++ % n; if (s == i) print }'
