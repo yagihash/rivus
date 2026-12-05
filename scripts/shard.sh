@@ -7,7 +7,7 @@
 # `go test -list`.
 # The heavy tests are placed by hand (PIN, "<name>:<shard>", the shard taken modulo <total>), the rest by their places in the sorted list,
 # over all the shards. The pins were chosen from the times of the shards in CI (the heavy ones of a pull request, which runs with -short,
-# and the ones that only a push to main runs: TestDeterministic*, TestGCPRows, TestDogfood), so that both the pull request and main
+# and the ones that only a push to main runs: TestDeterministic*, TestGCPRows), so that both the pull request and main
 # have shards of about the same time. Shard 2 also runs the checks of the Dart and Rust extractors (ci.yml), so it has less here.
 # When the times drift, move a name to another shard here: nothing else depends on the place of a test. A name that is no longer a test
 # is ignored.
