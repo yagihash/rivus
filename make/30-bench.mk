@@ -6,7 +6,7 @@ bench-go: build ## the table of how the flows of rivus agree with the ground tru
 	@bench="$(or $(BENCH),$(RIVUS_BENCH))"; [ -n "$$bench" ] || { echo "make bench-go: BENCH=<checkout of rivus-bench> (or RIVUS_BENCH) is not set"; exit 1; }; \
 	go run ./scripts/benchcmp -bench "$$bench" -rivus "$(CURDIR)/rivus" -lang go
 
-bench-dart: build ## the same table for Dart (needs the Dart SDK, the Dart extractor of rivus and `dart pub get --offline` of fixtures/dart; without them it says Dart was not run and stops): BENCH=<checkout of rivus-bench> (or RIVUS_BENCH), RIVUS_DART_EXTRACTOR
+bench-dart: build ## the same table for Dart (needs the Dart SDK, the Dart extractor of rivus, found as rivus does (`rivus setup dart` counts); it runs `dart pub get --offline` in fixtures/dart of the checkout of rivus-bench and so WRITES .dart_tool there; without the first two it says Dart was not run and stops): BENCH=<checkout of rivus-bench> (or RIVUS_BENCH), RIVUS_DART_EXTRACTOR
 	@bench="$(or $(BENCH),$(RIVUS_BENCH))"; [ -n "$$bench" ] || { echo "make bench-dart: BENCH=<checkout of rivus-bench> (or RIVUS_BENCH) is not set"; exit 1; }; \
 	go run ./scripts/benchcmp -bench "$$bench" -rivus "$(CURDIR)/rivus" -lang dart
 

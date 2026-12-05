@@ -199,7 +199,7 @@ func TestKindAndFuncName(t *testing.T) {
 	if Kind("assignstmt--assign") != "assignstmt" || Kind("ifstmt") != "ifstmt" {
 		t.Error("Kind")
 	}
-	for in, want := range map[string]string{"github.com/x/y.flow_a.func1": "flow_a", "main.flow_a": "flow_a", "x.f$1": "f", "": "", "noDot": "", "file:///x/y/fixture.dart#flow_a": "flow_a", "file:///x/fixture.dart#flow_a.<closure>": "flow_a", "p.(*T).m": "T.m", "p.T.m.func2": "T.m", "p.init": "init", "gopkg.in/yaml.v3.F": "F", "gopkg.in/yaml.v3.F.func1": "F", "gopkg.in/yaml.v3.(*T).m": "T.m", "gopkg.in/yaml.v3.T.m": "T.m", "(*github.com/x/y.T).m": "T.m", "(github.com/x/y.T).m.func1": "T.m", "(*gopkg.in/yaml.v3.T).m": "T.m", "github.com/x/y/v2.F": "F"} {
+	for in, want := range map[string]string{"github.com/x/y.flow_a.func1": "flow_a", "main.flow_a": "flow_a", "x.f$1": "f", "": "", "noDot": "", "file:///x/y/fixture.dart#flow_a": "flow_a", "file:///x/fixture.dart#flow_a.<closure>": "flow_a", "p.(*T).m": "T.m", "p.T.m.func2": "T.m", "p.init": "init", "gopkg.in/yaml.v3.F": "F", "gopkg.in/yaml.v3.F.func1": "F", "gopkg.in/yaml.v3.(*T).m": "T.m", "gopkg.in/yaml.v3.T.m": "T.m", "(*github.com/x/y.T).m": "T.m", "(github.com/x/y.T).m.func1": "T.m", "(*gopkg.in/yaml.v3.T).m": "T.m", "github.com/x/y/v2.F": "F", "main.v2.func1": "v2", "p.v2.m": "v2.m", "gopkg.in/yaml.v3.v2.m": "v2.m"} {
 		if got := funcName(in); got != want {
 			t.Errorf("funcName(%q) = %q, want %q", in, got, want)
 		}

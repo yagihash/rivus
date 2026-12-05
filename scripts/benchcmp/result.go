@@ -117,13 +117,12 @@ func funcName(sym string) string {
 	if !ok {
 		return ""
 	}
-	// the last element of the package path may hold a dot ("gopkg.in/yaml.v3"): the version is a part of the package, not the name
-	for {
-		first, after, ok := strings.Cut(rest, ".")
-		if !ok || !isVersion(first) {
-			break
+	// only the paths of gopkg.in hold the version after a dot ("gopkg.in/yaml.v3"): it is a part of the package. Anywhere else "v2" after the
+	// package is a name ("main.v2.func1" is the function v2, "p.v2.m" the method m of the type v2).
+	if strings.HasPrefix(sym, "gopkg.in/") {
+		if first, after, ok := strings.Cut(rest, "."); ok && isVersion(first) {
+			rest = after
 		}
-		rest = after
 	}
 	if i := strings.IndexByte(rest, '$'); i >= 0 {
 		rest = rest[:i]

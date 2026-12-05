@@ -14,7 +14,8 @@ fi
 want=$(grep -E '^[0-9a-f]{40}$' "$ROOT/scripts/bench/rivus-bench.version" || true)
 [ "$(printf '%s\n' "$want" | grep -c .)" = 1 ] || { echo "error: scripts/bench/rivus-bench.version must hold exactly one 40-digit commit" >&2; exit 1; }
 dir=${BENCH_CACHE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/rivus-bench-cache}/rivus-bench
-if [ "$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)" != "$want" ]; then
+# $dir/.git is checked first: in a directory that is not a repository, git would look at the repository around it (BENCH_CACHE inside a work tree).
+if [ ! -e "$dir/.git" ] || [ "$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)" != "$want" ]; then
   rm -rf "$dir"
   mkdir -p "$dir"
   git -C "$dir" init -q

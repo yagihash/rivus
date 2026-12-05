@@ -113,7 +113,8 @@ func writeTo(name string, f func(io.Writer) error) error {
 	return out.Close()
 }
 
-// fromResults compares the saved outputs of rivus with the ground truth. bench, when it is not empty, is where the sources of the fixtures are.
+// fromResults compares the saved outputs of rivus with the ground truth. It is for Go only (the Go source of the fixtures and the "go" of the rows):
+// the outputs of Dart are compared by running it (-bench -lang dart). bench is where the sources of the fixtures are (required).
 func fromResults(truthDir, resultsDir, bench string) ([]Row, error) {
 	if bench == "" {
 		return nil, fmt.Errorf("-results needs -bench (or $RIVUS_BENCH): the sources of the fixtures turn the places of rivus into the ones of the ground truth")

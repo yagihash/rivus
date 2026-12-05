@@ -61,12 +61,12 @@ case "${1:?usage: test.sh <step>}" in
     # "00:12 +345 ~2: All tests passed!" (a terminal) or "🎉 345 tests passed." (a log)
     need_nonzero "Dart tests that passed" "$(sed -nE 's/.*\+([0-9]+)( [~-][0-9]+)*: All tests passed.*/\1/p; s/.*🎉 ([0-9]+) tests? passed.*/\1/p' "$out" | tail -n 1)" ;;
   dart-zoo-analyze)
+    # the same check as pub_get_all: a package without pubspec.yaml is an error, not a skip
     n=0
     for d in testdata/zoo-dart/cells testdata/zoo-dart/exec; do
-      if [ -f "$d/pubspec.yaml" ]; then
-        (cd "$d" && dart analyze)
-        n=$((n + 1))
-      fi
+      [ -f "$d/pubspec.yaml" ] || die "no pubspec.yaml in $d"
+      (cd "$d" && dart analyze)
+      n=$((n + 1))
     done
     need_nonzero "packages analyzed" "$n" ;;
   rust-test)
