@@ -1,6 +1,7 @@
 // benchcmp compares the output of `rivus analyze` with the ground truth of the flows of rivus-bench and prints, per kind of syntax, how many rows agree.
 //
-//	benchcmp -truth <rivus-bench>/truth/go -results <dir>
+//	benchcmp -bench <rivus-bench> [-rivus <rivus>]      run rivus on the fixtures of rivus-bench (RIVUS_BENCH is the default of -bench)
+//	benchcmp -truth <rivus-bench>/truth/go -results <dir>   compare outputs of rivus that were saved
 //
 // The truth directory holds <fixture>.flow.jsonl; the results directory holds <fixture>.json, the output of `rivus analyze` on that fixture.
 package main
@@ -18,12 +19,24 @@ import (
 func main() {
 	truthDir := flag.String("truth", "", "directory of the <fixture>.flow.jsonl files (truth/go of rivus-bench)")
 	resultsDir := flag.String("results", "", "directory of the <fixture>.json files (the output of rivus analyze, a file per fixture)")
+	bench := flag.String("bench", os.Getenv("RIVUS_BENCH"), "checkout of rivus-bench: run rivus on its fixtures (default $RIVUS_BENCH)")
+	rivus := flag.String("rivus", "rivus", "the rivus command, with -bench")
+	workers := flag.Int("workers", 4, "fixtures analysed at once, with -bench")
 	flag.Parse()
-	if *truthDir == "" || *resultsDir == "" {
-		fmt.Fprintln(os.Stderr, "usage: benchcmp -truth DIR -results DIR")
+	var err error
+	switch {
+	case *truthDir != "" && *resultsDir != "":
+		err = run(os.Stdout, *truthDir, *resultsDir)
+	case *bench != "":
+		var tally Tally
+		if tally, err = runBench(*rivus, *bench, *workers); err == nil {
+			err = WriteTable(os.Stdout, tally)
+		}
+	default:
+		fmt.Fprintln(os.Stderr, "usage: benchcmp -bench DIR [-rivus CMD] | benchcmp -truth DIR -results DIR")
 		os.Exit(2)
 	}
-	if err := run(os.Stdout, *truthDir, *resultsDir); err != nil {
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "benchcmp:", err)
 		os.Exit(1)
 	}

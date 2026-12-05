@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -89,5 +91,47 @@ func TestKindAndFuncName(t *testing.T) {
 		if got := funcName(in); got != want {
 			t.Errorf("funcName(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestRenderRules(t *testing.T) {
+	r, err := renderRules("assignstmt--assign")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"symbol: github.com/yagihash/rivus-bench/fixtures/go/assignstmt--assign.source", "symbol: github.com/yagihash/rivus-bench/fixtures/go/assignstmt--assign.sink", "args: [0]"} {
+		if !strings.Contains(r, want) {
+			t.Errorf("rules lack %q:\n%s", want, r)
+		}
+	}
+}
+
+// A fake rivus that prints a canned result: runBench reads the truth, runs it per fixture and tallies.
+func TestRunBenchFakeRivus(t *testing.T) {
+	bench := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(bench, "truth", "go"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bench, "truth", "go", "assignstmt--assign.flow.jsonl"), []byte(truthSrc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fake := filepath.Join(t.TempDir(), "rivus")
+	script := "#!/bin/sh\ncat <<'EOF'\n" + resultSrc + "\nEOF\n"
+	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ty, err := runBench(fake, bench, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the truth of the fixture is assignstmt rows (the ifstmt rows of truthSrc are counted under their own kind)
+	if ty["assignstmt"][Match] != 1 || ty["ifstmt"][ImplicitMatch] != 1 {
+		t.Errorf("tally: %v %v", *ty["assignstmt"], *ty["ifstmt"])
+	}
+
+	failing := filepath.Join(t.TempDir(), "rivus")
+	os.WriteFile(failing, []byte("#!/bin/sh\necho incomplete >&2\nexit 4\n"), 0o755)
+	if _, err := runBench(failing, bench, 1); err == nil || !strings.Contains(err.Error(), "incomplete") {
+		t.Errorf("an exit of rivus other than 0 must be an error, got %v", err)
 	}
 }
