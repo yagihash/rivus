@@ -680,7 +680,7 @@ jobs:
     permissions:
       contents: read
     env:
-      DART_SDK: 3.13.6 # the same SDK as the job `test`
+      DART_SDK: 3.14.2 # not the SDK of the job `test`: the Dart fixtures of rivus-bench require Dart SDK ^3.14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
