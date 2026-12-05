@@ -5,9 +5,7 @@
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
 rm -rf "$out"
-# Go only for now: rivus does not read the harness of the Dart fixtures of rivus-bench (a relative import outside -C is a file: URI, which the Dart extractor
-# never reads: summary.unread, "dependency_not_linked"), so benchcmp stops at the first Dart fixture. BENCH_LANGS=go,dart measures both once rivus reads it.
-export BENCH_LANGS=${BENCH_LANGS:-go}
+export BENCH_LANGS=${BENCH_LANGS:-go,dart}
 make bench-flow BENCH_OUT="$out"
 # rows.tsv has a header line
 need_nonzero "rows classified" "$(awk 'END { print (NR > 1 ? NR - 1 : 0) }' "$out/rows.tsv")"
