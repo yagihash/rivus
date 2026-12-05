@@ -1,0 +1,192 @@
+package model
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"regexp"
+	"strings"
+
+	"go.yaml.in/yaml/v4"
+)
+
+// Parse reads one rule file.
+func Parse(r io.Reader, origin string) (*RuleSet, error) {
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	var rs RuleSet
+	if err := dec.Decode(&rs); err != nil {
+		return nil, fmt.Errorf("%s: %w", origin, err)
+	}
+	// A rule file is one document: what follows a `---` would be neither read nor checked, and a sink or a
+	// sanitizer written there would be silently void. An empty one (a trailing `---`) is fine.
+	for {
+		var next yaml.Node
+		err := dec.Decode(&next)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%s: after the first YAML document: %w", origin, err)
+		}
+		if next.Kind != 0 && !(next.Kind == yaml.DocumentNode && len(next.Content) == 1 && next.Content[0].Kind == yaml.ScalarNode && next.Content[0].Tag == "!!null") {
+			return nil, fmt.Errorf("%s: line %d: a rule file is one YAML document: what follows the second \"---\" is not read (put the rules in one document, or in another file)", origin, next.Line)
+		}
+	}
+	rs.Origin = origin
+	setAdoptLines(data, rs.AdoptRules)
+	// `builtin` says that rivus itself embeds the rule: a file that comes from outside cannot say it (it would
+	// make its own rules look vetted, and the filters of origin would take it for one of rivus')
+	if !strings.HasPrefix(origin, "builtin:") {
+		if err := rs.rejectBuiltinOrigin(); err != nil {
+			return nil, fmt.Errorf("%s: %w", origin, err)
+		}
+	}
+	rs.fillOrigins()
+	if err := rs.validate(); err != nil {
+		return nil, fmt.Errorf("%s: %w", origin, err)
+	}
+	return &rs, nil
+}
+
+// rejectBuiltinOrigin is an error for a rule set that claims the origin builtin (itself, or in one of its rules).
+func (rs *RuleSet) rejectBuiltinOrigin() error {
+	const msg = "origin: builtin is for the rules that rivus embeds; a rule file says human or llm (or says nothing: human)"
+	if rs.DefaultOrigin == OriginBuiltin {
+		return fmt.Errorf("origin: %s", msg)
+	}
+	check := func(what string, i int, p Provenance) error {
+		if p.Origin == OriginBuiltin {
+			return fmt.Errorf("%s[%d].origin: %s", what, i, msg)
+		}
+		return nil
+	}
+	for i, s := range rs.Sources {
+		if err := check("sources", i, s.Provenance); err != nil {
+			return err
+		}
+	}
+	for i, s := range rs.Sinks {
+		if err := check("sinks", i, s.Provenance); err != nil {
+			return err
+		}
+	}
+	for i, s := range rs.Sanitizers {
+		if err := check("sanitizers", i, s.Provenance); err != nil {
+			return err
+		}
+	}
+	for i, s := range rs.Propagators {
+		if err := check("propagators", i, s.Provenance); err != nil {
+			return err
+		}
+	}
+	for i, s := range rs.Globals {
+		if err := check("globals", i, s.Provenance); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RedactValues is the error without the text of the values in it: the YAML decoder quotes the value it could not
+// read (`cannot unmarshal !!str `...` into ...`), and a rule file that is a link to another file would show the
+// start of that file.
+func RedactValues(err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%s", backquoted.ReplaceAllString(err.Error(), "`…`"))
+}
+
+var backquoted = regexp.MustCompile("`[^`]*`")
+
+// fillOrigins gives every rule an origin: its own, else the rule set's, else
+// builtin for the embedded rule sets and human for the others.
+func (rs *RuleSet) fillOrigins() {
+	def := rs.DefaultOrigin
+	if def == "" {
+		def = OriginHuman
+		if strings.HasPrefix(rs.Origin, "builtin:") {
+			def = OriginBuiltin
+		}
+		rs.DefaultOrigin = def
+	}
+	fill := func(p *Provenance) {
+		if p.Origin == "" {
+			p.Origin = def
+		}
+	}
+	for i := range rs.Sources {
+		fill(&rs.Sources[i].Provenance)
+	}
+	for i := range rs.Sinks {
+		fill(&rs.Sinks[i].Provenance)
+	}
+	for i := range rs.Sanitizers {
+		fill(&rs.Sanitizers[i].Provenance)
+	}
+	for i := range rs.Propagators {
+		fill(&rs.Propagators[i].Provenance)
+	}
+	for i := range rs.Globals {
+		fill(&rs.Globals[i].Provenance)
+	}
+}
+
+// WithoutSourcesSinks returns a copy of the rule set without its sources and its sinks: the sections that decide what is
+// checked. The others (sanitizers, propagators, globals and so on) are the same, shared with rs, which is not changed.
+func (rs *RuleSet) WithoutSourcesSinks() *RuleSet {
+	out := *rs
+	out.Sources, out.Sinks = nil, nil
+	out.SourcesSinksLeftOut = true
+	return &out
+}
+
+// WithoutOrigin returns a copy of the rule set without the rules of the
+// given origin, and the number of rules left out.
+func (rs *RuleSet) WithoutOrigin(origin string) (*RuleSet, int) {
+	out := *rs
+	out.Sources, out.Sinks, out.Sanitizers, out.Propagators, out.Globals = nil, nil, nil, nil, nil
+	n := 0
+	for _, r := range rs.Sources {
+		if r.Origin == origin {
+			n++
+		} else {
+			out.Sources = append(out.Sources, r)
+		}
+	}
+	for _, r := range rs.Sinks {
+		if r.Origin == origin {
+			n++
+		} else {
+			out.Sinks = append(out.Sinks, r)
+		}
+	}
+	for _, r := range rs.Sanitizers {
+		if r.Origin == origin {
+			n++
+		} else {
+			out.Sanitizers = append(out.Sanitizers, r)
+		}
+	}
+	for _, r := range rs.Propagators {
+		if r.Origin == origin {
+			n++
+		} else {
+			out.Propagators = append(out.Propagators, r)
+		}
+	}
+	for _, r := range rs.Globals {
+		if r.Origin == origin {
+			n++
+		} else {
+			out.Globals = append(out.Globals, r)
+		}
+	}
+	return &out, n
+}
