@@ -55,7 +55,7 @@ func TestAdoptRuleArgType(t *testing.T) {
 	}
 }
 
-// a Go type of a module that has a major in its path is written with /v*, as the symbols and the scope are (ADR-110); another pattern is refused.
+// a Go type of a module that has a major in its path is written with /v*, as the symbols and the scope are; another pattern is refused.
 func TestAdoptRuleArgTypeMajorWildcard(t *testing.T) {
 	body := func(typ string) string {
 		return `  - id: slug

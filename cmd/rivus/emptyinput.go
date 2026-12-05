@@ -10,7 +10,7 @@ import (
 
 // Reading nothing is an error, not an empty result: an analysis of no code says "no findings", and that reads as "safe". The checks
 // here run for every command that reads a directory (analyze, sites, index, query, resolve, models coverage: they all come through
-// analyzeOpts.read), once, for all the languages. The exit code is 1, as any error of the input has (ADR-120).
+// analyzeOpts.read), once, for all the languages. The exit code is 1, as any error of the input has.
 
 // otherProjects are the marker files of the languages rivus does not read. They are only used to say what was found in a directory
 // that holds no Go, Dart or Rust project; nothing guesses a language from them, and nothing reads such a project.

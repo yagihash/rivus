@@ -1,3 +1,0 @@
-dart	guard/sanitize_before.dart	sink-none	@sink(none)	void fixed() { @fixed
-dart	guard/sanitize_before.dart	sink-none	@sink(none)	void vuln() { @vuln
-dart	guard/sanitize_before.dart	sink-none	@sink(none) @nosink(guard-sanitize-before-decoy)	void decoy() { @decoy

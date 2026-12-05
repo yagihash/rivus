@@ -17,7 +17,7 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// The curated benchmarks (bench/<lang>-curated) are small projects in the shape of
+// The curated benchmarks (testdata/<lang>-curated) are small projects in the shape of
 // real ones, with the flows that must be found and the ones that must not be
 // written into the source, in the way of the samples (see checkSampleFlows):
 //
@@ -121,7 +121,7 @@ func checkCurated(t *testing.T, dir string) curatedCounts {
 	return checkAnnotated(t, dir, annotOpts{pattern: "./..."})
 }
 
-// annotOpts are what the annotated projects other than the curated ones change (the zoo, bench/zoo-go):
+// annotOpts are what the annotated projects other than the curated ones change (the zoo, testdata/zoo-go):
 // the package pattern to analyse, a run that does not converge on purpose (a flow that the engine
 // loses by its limit: the @miss says so), and the uncertainties of the whole program (no function)
 // counted as the trace of a @miss.
@@ -457,7 +457,7 @@ func checkCuratedReportOpts(t *testing.T, dir string, out []byte, ext string, o 
 
 // logSilentMisses logs the share of the @miss that left no trace: "silent misses: S / M (P%)".
 // It is the measure of how much of what the engine loses it also says nothing about (the
-// definition and the numbers are in bench/README.md); the work that adds traces (DART-15,
+// numbers are in the log of this test); the work that adds traces (DART-15,
 // CORE-D, C-7) is to bring it down. It is a log, not a ceiling: the per-@miss check is above.
 func logSilentMisses(t *testing.T, name string, c curatedCounts) {
 	t.Helper()
@@ -497,11 +497,11 @@ func checkAssumedCall(t *testing.T, c curatedCounts, pkg string, given, seen []s
 	}
 }
 
-// TestCuratedGo is the accuracy benchmark for Go (bench/go-curated): it runs with
+// TestCuratedGo is the accuracy benchmark for Go (testdata/go-curated): it runs with
 // every "go test" and takes seconds.
 func TestCuratedGo(t *testing.T) {
 	t.Parallel()
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -517,14 +517,14 @@ func TestCuratedGo(t *testing.T) {
 	}
 }
 
-// dartCuratedStream runs the Dart extractor on bench/dart-curated: the IR and the directory.
+// dartCuratedStream runs the Dart extractor on testdata/dart-curated: the IR and the directory.
 func dartCuratedStream(t *testing.T) ([]byte, string) {
 	t.Helper()
 	dart := os.Getenv("RIVUS_DART")
 	if dart == "" {
 		skipOrFail(t, "RIVUS_DART")
 	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "dart-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "dart-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,7 +552,7 @@ func dartCuratedStream(t *testing.T) ([]byte, string) {
 	return stream, dir
 }
 
-// TestCuratedDart is the accuracy benchmark for Dart (bench/dart-curated). It needs
+// TestCuratedDart is the accuracy benchmark for Dart (testdata/dart-curated). It needs
 // the Dart SDK: RIVUS_DART names the command that runs it, for example "dart" or
 // "mise exec dart@3.13.6 -- dart".
 func TestCuratedDart(t *testing.T) {
@@ -560,7 +560,7 @@ func TestCuratedDart(t *testing.T) {
 	stream, dir := dartCuratedStream(t)
 	c := checkCuratedIR(t, dir, stream, ".dart")
 	// limits.dart: nine closures to one helper. The functions are known and rivus leaves them out
-	// because of its own limit: it says so, and does not say the callee is unknown (ADR-050).
+	// because of its own limit: it says so, and does not say the callee is unknown.
 	if !c.hasUncertainty("depth_limit", "limits.dart", "candidate_limit") {
 		t.Error("limits.dart: no depth_limit (candidate_limit) for the helper that nine closures are given to")
 	}
@@ -578,7 +578,7 @@ func TestCuratedDart(t *testing.T) {
 	}
 }
 
-// rustCuratedStream runs the Rust extractor on bench/rust-curated: the IR and the directory.
+// rustCuratedStream runs the Rust extractor on testdata/rust-curated: the IR and the directory.
 func rustCuratedStream(t *testing.T) ([]byte, string) {
 	t.Helper()
 	bin := os.Getenv("RIVUS_RUST")
@@ -589,7 +589,7 @@ func rustCuratedStream(t *testing.T) ([]byte, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "rust-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "rust-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -600,7 +600,7 @@ func rustCuratedStream(t *testing.T) ([]byte, string) {
 	return stream, dir
 }
 
-// TestCuratedRust is the accuracy benchmark for Rust (bench/rust-curated). It needs
+// TestCuratedRust is the accuracy benchmark for Rust (testdata/rust-curated). It needs
 // the extractor binary: RIVUS_RUST (extractor/rust: cargo build).
 func TestCuratedRust(t *testing.T) {
 	t.Parallel()
@@ -615,7 +615,7 @@ func TestCuratedRust(t *testing.T) {
 }
 
 // TestCuratedRustOpen holds the cases where the candidates of a call of a closure are not narrowed because the
-// callers of the helper may not all be read (bench/rust-curated-lib: a library with no main; bench/rust-curated-ffi: a
+// callers of the helper may not all be read (testdata/rust-curated-lib: a library with no main; testdata/rust-curated-ffi: a
 // program with a function that another program can call by its symbol): the `pub` helper keeps every candidate (its
 // `@fp` stays), and the helper that is private to the crate, which only this crate calls, is narrowed (quiet).
 func TestCuratedRustOpen(t *testing.T) {
@@ -636,7 +636,7 @@ func TestCuratedRustOpen(t *testing.T) {
 	}{{"rust-curated-lib", 4, 2}, {"rust-curated-ffi", 2, 1}} {
 		name, wantDetect, wantFP := k.name, k.detect, k.fp
 		t.Run(name, func(t *testing.T) {
-			dir, err := filepath.Abs(filepath.Join("..", "..", "bench", name))
+			dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", name))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -656,7 +656,7 @@ func TestCuratedRustOpen(t *testing.T) {
 // source and of the sink of a flow that it did not find: what `rivus resolve` says about a flow
 // that is gone ("absent_now"). The uncertainties of the whole run (no function) do not count; nor
 // do a dynamic_dispatch with exactly one candidate (it is told at every method call, and says
-// nothing of the callback that was lost: advisor's rule, bench/MISSES.md) and numeric_stop
+// nothing of the callback that was lost: advisor's rule) and numeric_stop
 // (numbers do not carry an injection: it is no explanation of a miss).
 func missTraces(rep *report.Report, from, to curatedAt, programWide bool) []string {
 	funcs := map[string]bool{}
@@ -733,7 +733,7 @@ func checkMissTrace(t *testing.T, rep report.Report, pairName, tag string, want 
 // The findings of the curated projects that have no step in the function of their source
 // (offSourcePath, BENCH-2), today. These are ceilings: they must go down, never up, and
 // they are lowered when CORE-B is fixed (to 0). What they are is in the log (OFFSOURCE, with
-// RIVUS_CURATED_TRACES=1) and in bench/MISSES.md.
+// RIVUS_CURATED_TRACES=1) and
 const (
 	maxGoOffSource   = 0
 	maxDartOffSource = 0

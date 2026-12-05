@@ -18,7 +18,7 @@ import (
 
 // Before an extractor of Rust or Dart reads a project, rivus asks it once which source it was built from (`--rivus-version` for Rust, `--version` for
 // Dart: `<name> rivus.ir/N source=<hash>`) and compares the answer with the hash this rivus was built with (rustSourceHash, dartSourceHash). The result
-// is recorded in summary.extractor and, when it is not a match, in one line on the standard error. It never stops the run (ADR-126: a schema that
+// is recorded in summary.extractor and, when it is not a match, in one line on the standard error. It never stops the run (a schema that
 // differs stops, a source that differs is recorded). The four answers are kept apart because the repair differs: "no" and "unknown_extractor" are
 // repaired by building the extractor again, "unknown_binary" by building rivus with `make build`.
 
@@ -259,7 +259,7 @@ func (o *analyzeOpts) withExtractorPath(lang string, err error) error {
 }
 
 // goVersionWarning is the one line on the standard error for a module that is written for a newer Go than this rivus was verified with ("" for
-// any other answer). It does not stop the run (ADR-127).
+// any other answer). It does not stop the run.
 func goVersionWarning(g *report.GoVersion, mainModule string) string {
 	if g == nil || g.Match != report.GoNewer {
 		return ""

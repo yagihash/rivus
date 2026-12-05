@@ -35,8 +35,8 @@ func TestDartExtractorCompiledToOneExecutable(t *testing.T) {
 			t.Fatalf("dart compile exe: %v\n%s", err, out)
 		}
 	}
-	zooDartRoot(t) // writes the pubspec.yaml of bench/zoo-dart/cells (generated, not committed)
-	zoo, err := filepath.Abs("../../bench/zoo-dart/cells")
+	zooDartRoot(t) // writes the pubspec.yaml of testdata/zoo-dart/cells (generated, not committed)
+	zoo, err := filepath.Abs("../../testdata/zoo-dart/cells")
 	if err != nil {
 		t.Fatal(err)
 	}

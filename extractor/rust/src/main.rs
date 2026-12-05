@@ -66,7 +66,7 @@ fn is_build_script(args: &[String]) -> bool {
 /// made it), with the mode 0700, under a name that another user cannot wait for, and removed when the value is
 /// dropped, whichever way the extraction ends. The build of the project goes into it (CARGO_TARGET_DIR), and so
 /// do the fragments of the IR: a directory that someone else made first would be where they replace the build
-/// scripts that run, or write the IR (yagihash/rivus #44).
+/// scripts that run, or write the IR.
 struct ScratchDir(PathBuf);
 
 impl ScratchDir {
@@ -122,7 +122,7 @@ fn unpredictable() -> u64 {
 const SOURCE_HASH: &str = env!("RIVUS_EXTRACTOR_SRC_HASH");
 
 fn main() -> ExitCode {
-    // Asked on purpose, by rivus and the tests: the schema of the IR and the hash of the source this extractor was built from (ADR-126). It is
+    // Asked on purpose, by rivus and the tests: the schema of the IR and the hash of the source this extractor was built from. It is
     // answered first and from constants, before the driver mode (`--version` is the driver's: cargo asks it for the compiler's, so it is not
     // used) and before anything of the arguments, cargo or the target is touched: RIVUS_RUST_DRIVER in the environment does not matter.
     if std::env::args().nth(1).as_deref() == Some("--rivus-version") {
@@ -281,7 +281,7 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
     for item in &items {
         let name = item.name();
         // The conversion of a body to stable MIR can panic (`unimplemented!` of rustc_public: async closures are not lowered
-        // yet): that function is skipped, and said (fn_skipped), and the others are read (docs/DESIGN-rust-extractor-panic.md)
+        // yet): that function is skipped, and said (fn_skipped), and the others are read
         let f = match guarded(|| item.body().map(|body| lower::Lower::lower(&mut cx, name.clone(), &body, item.span()))) {
             Ok(Some(f)) => f,
             Ok(None) => {
@@ -385,7 +385,7 @@ fn cli() -> ExitCode {
                     return ExitCode::from(2);
                 }
             },
-            // what the isolated run asks (docs/rust-isolation.md): the lock file is not written, and nothing is fetched
+            // what the isolated run asks: the lock file is not written, and nothing is fetched
             "--locked" => cargo_flags.push("--locked"),
             "--offline" => cargo_flags.push("--offline"),
             // default-ok: not a syntax kind: argument parsing
@@ -961,8 +961,8 @@ mod tests {
         v.iter().map(|s| s.to_string()).collect()
     }
 
-    // a build script of another name was read as shipped code, and its main became an entry (yagihash/rivus #47)
-    // the library and its test build are one crate, told apart by the name of the fragment (yagihash/rivus #68)
+    // a build script of another name was read as shipped code, and its main became an entry
+    // the library and its test build are one crate, told apart by the name of the fragment
     #[test]
     fn a_fragment_says_its_crate_and_whether_it_is_a_test_build() {
         assert_eq!(fragment_origin(Path::new("/t/frags/app-1234.jsonl")), ("app".to_string(), false));
@@ -993,7 +993,7 @@ mod tests {
         assert!(!path.exists(), "the directory is left behind");
     }
 
-    // a directory that cannot be listed gave a stream of the header alone and the exit code 0 (yagihash/rivus #46)
+    // a directory that cannot be listed gave a stream of the header alone and the exit code 0
     #[test]
     fn a_fragment_directory_that_cannot_be_read_is_an_error() {
         let dir = ScratchDir::create().unwrap();
@@ -1125,7 +1125,7 @@ mod tests {
         assert!(impl_is_of_trait(Some("zoo_web::service::Tr"), Some("zoo_web::service::Tr"), imp, suffix, called));
         // the same name, another definition
         assert!(!impl_is_of_trait(Some("zoo_web::service::Tr"), Some("app::other::Tr"), "<l as zoo_web::service::Tr>::register", suffix, called));
-        // a mark that could not be made on either side: the names (the root re-export of ADR-058 and the traits told apart by their path)
+        // a mark that could not be made on either side: the names (the root re-export and the traits told apart by their path)
         assert!(!impl_is_of_trait(None, Some("zoo_web::service::Tr"), imp, suffix, called));
         assert!(!impl_is_of_trait(Some("zoo_web::service::Tr"), None, imp, suffix, called));
         assert!(impl_is_of_trait(None, None, "<S as parseable::handlers::http::modal::ParseableServer>::init", ">::init", "parseable::ParseableServer"));

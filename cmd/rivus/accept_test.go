@@ -24,7 +24,7 @@ import (
 // allowed differences. The extractor in use is read twice here; a new one is put in as the second.
 
 // machineSummaryKeys are the fields of the summary that the machine and its load decide, as the times are: the memory the
-// run used and the share of the collector (#359). A test that compares a whole summary leaves them out, with this list.
+// run used and the share of the collector. A test that compares a whole summary leaves them out, with this list.
 var machineSummaryKeys = []string{"memory_peak_bytes", "memory_limit_exceeded", "gc_cpu_fraction", "live_heap_max_bytes"}
 
 // machineStatsKeys are the clocks in the stats.
@@ -44,7 +44,7 @@ func acceptRun(t *testing.T, ex *accept.Extractor, dir string, args []string, pa
 	return acceptRunIn(t, ex, false, dir, args, patterns...)
 }
 
-// acceptRunIn is acceptRun with the IR in memory (spill false) or in the file (true: ADR-123).
+// acceptRunIn is acceptRun with the IR in memory (spill false) or in the file (true).
 func acceptRunIn(t *testing.T, ex *accept.Extractor, spill bool, dir string, args []string, patterns ...string) acceptResult {
 	t.Helper()
 	fs := flag.NewFlagSet("accept", flag.ContinueOnError)
@@ -249,7 +249,7 @@ func TestAcceptZoo(t *testing.T) {
 }
 
 func TestAcceptCurated(t *testing.T) {
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +258,7 @@ func TestAcceptCurated(t *testing.T) {
 
 // The comparison sees a difference: a result with one finding left out is not the same.
 func TestAcceptSeesAMissingFinding(t *testing.T) {
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +330,7 @@ func TestAcceptSpillZoo(t *testing.T) {
 }
 
 func TestAcceptSpillCurated(t *testing.T) {
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +340,7 @@ func TestAcceptSpillCurated(t *testing.T) {
 // The order of the load (RIVUS_INTERNAL_LOAD_ORDER) changes nothing with the IR in the file: each order gives the
 // result that the IR in memory gives for the same order.
 func TestAcceptSpillLoadOrder(t *testing.T) {
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}

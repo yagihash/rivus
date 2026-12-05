@@ -7,7 +7,7 @@ import (
 )
 
 // The name of a type that shadows a type alias (`Name·N.M`) is the same in every run, whatever the order the
-// files were read in (ADR-118 (ii)): it does not come from token.Pos.
+// files were read in: it does not come from token.Pos.
 func TestShadowNameIsTheSameInEveryRun(t *testing.T) {
 	names := func(procs int) []string {
 		old := runtime.GOMAXPROCS(procs)

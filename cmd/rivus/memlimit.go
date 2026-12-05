@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// The memory limit of the run (ADR-121). It is the soft limit of the Go runtime (debug.SetMemoryLimit, the same as GOMEMLIMIT):
+// The memory limit of the run. It is the soft limit of the Go runtime (debug.SetMemoryLimit, the same as GOMEMLIMIT):
 // when the memory of the process nears it, the collector works harder. It changes how the memory is used, not the result.
 
 const (

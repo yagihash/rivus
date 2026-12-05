@@ -1,2 +1,0 @@
-rust	dyns/iface_write_passed.rs	sink-none	@sink(none)	fn fixed() { @fixed
-rust	dyns/iface_write_passed.rs	sink-none	@sink(none) @nosink(dyn-iface-write-passed-decoy)	fn decoy() { @decoy

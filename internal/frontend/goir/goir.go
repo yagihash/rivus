@@ -704,7 +704,7 @@ func isEntry(fn *ssa.Function) bool {
 }
 
 // typeAliases lists the type aliases the packages declare, so that a rule that
-// names an alias and one that names its type both match (ADR-083).
+// names an alias and one that names its type both match.
 func typeAliases(p *gossa.Program) []ir.TypeAlias {
 	if p.SSA == nil {
 		return nil

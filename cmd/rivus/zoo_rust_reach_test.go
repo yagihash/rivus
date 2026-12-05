@@ -15,9 +15,9 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// The app of the Rust zoo (bench/zoo-rust-app): a main that builds a server, whose handlers a framework finds through a trait that
-// the app implements (the shape of rustypaste and actix-web, docs/issues/234-rust-reachability-label-not-from-entry.md). The cells of
-// bench/zoo-rust have no main, so their `from_entry` is the reading of a library and says nothing about a program; here main is there.
+// The app of the Rust zoo (testdata/zoo-rust-app): a main that builds a server, whose handlers a framework finds through a trait that
+// the app implements (the shape of rustypaste and actix-web). The cells of
+// testdata/zoo-rust have no main, so their `from_entry` is the reading of a library and says nothing about a program; here main is there.
 //
 // The comment of each sink in the app says what its finding must have, as in the Dart app (TestDartFrameworkCallbacks):
 //
@@ -27,7 +27,7 @@ import (
 //	// not_from_entry              the contrast: nothing registers the code, and the label must say so
 func TestZooRustReach(t *testing.T) {
 	t.Parallel()
-	src, err := filepath.Abs(filepath.Join("..", "..", "bench", "zoo-rust-app"))
+	src, err := filepath.Abs(filepath.Join("..", "..", "testdata", "zoo-rust-app"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,13 +12,13 @@ import (
 )
 
 // TestZooPathDart holds the rows of package:path (internal/model/builtin/dart-path.yaml) to a run: the package of
-// bench/zoo-dart/pure calls each function with a marker, in two variants (two markers of the same length), and writes
+// testdata/zoo-dart/pure calls each function with a marker, in two variants (two markers of the same length), and writes
 // what came out. A function whose row says that its arguments flow to its result has to give another text for the
 // other marker; the part of the call that has the marker is in the result. The answer is the run, not the model.
-// It needs the Dart SDK (RIVUS_DART) and the packages of bench/zoo-dart/pure as its lock file names them
+// It needs the Dart SDK (RIVUS_DART) and the packages of testdata/zoo-dart/pure as its lock file names them
 // (`dart pub get --enforce-lockfile`: the package is fetched, no code of it runs).
 func TestZooPathDart(t *testing.T) {
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "zoo-dart", "pure"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "zoo-dart", "pure"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestZooPathDart(t *testing.T) {
 	}
 	for sym := range rows {
 		if strings.HasPrefix(sym, "package:path/") && !seen[sym] {
-			t.Errorf("%s has a row and the run does not call it: add it to bench/zoo-dart/pure/lib/observe.dart", sym)
+			t.Errorf("%s has a row and the run does not call it: add it to testdata/zoo-dart/pure/lib/observe.dart", sym)
 		}
 	}
 }

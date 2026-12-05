@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// An extractor of another version of the schema is not read, and the message says how to build the one of this rivus (#109).
+// An extractor of another version of the schema is not read, and the message says how to build the one of this rivus.
 func TestStaleExtractorStreamStops(t *testing.T) {
 	stale := `{"schema_version":"rivus.ir/0"}` + "\n"
 	for _, c := range []struct{ lang, want string }{

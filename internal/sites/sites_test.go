@@ -134,7 +134,7 @@ func TestEnumerateIsDeterministic(t *testing.T) {
 	}
 }
 
-// A call of a function value is a site for the function it may reach (yagihash/rivus #54), with
+// A call of a function value is a site for the function it may reach, with
 // or without the call graph of the extractor: the functions that flow to the value are found in the IR.
 func TestEnumerateCallsOfFunctionValues(t *testing.T) {
 	res := enumerate(t, "./cases/funcsink")

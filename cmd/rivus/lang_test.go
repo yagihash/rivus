@@ -47,7 +47,7 @@ func TestLanguagesFlag(t *testing.T) {
 	}
 }
 
-// A Cargo.toml in the directory is not a request to build the project (yagihash/rivus #57): Rust is read when it is asked for.
+// A Cargo.toml in the directory is not a request to build the project: Rust is read when it is asked for.
 func TestRustIsNotReadUnlessAsked(t *testing.T) {
 	t.Parallel()
 	write := func(dir string, files ...string) {
@@ -97,7 +97,7 @@ func TestMissingExtractorIsAnErrorWhenAsked(t *testing.T) {
 }
 
 // A rule file that the analysed directory brings is not read through a link, and the message of an error in it
-// does not show what it holds (yagihash/rivus #57).
+// does not show what it holds.
 func TestProjectRuleFileThatIsALinkIsNotRead(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -139,7 +139,7 @@ func TestProjectRuleFileThatIsALinkIsNotRead(t *testing.T) {
 
 // A language found by its marker file may be skipped when its extractor is not
 // installed, and the result says so; an extractor that ran and failed is an
-// error, not a silent skip (#9).
+// error, not a silent skip.
 func TestAutoDetectedExtractorFailure(t *testing.T) {
 	t.Parallel()
 	o := analyzeOpts{}
@@ -172,7 +172,7 @@ func TestAutoDetectedExtractorFailure(t *testing.T) {
 }
 
 // The load errors of the Go packages are counted once when Go is read together
-// with another language (#13).
+// with another language.
 func TestMultiLanguageLoadErrorsAreNotDoubled(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -226,7 +226,7 @@ func TestMultiLanguageLoadErrorsAreNotDoubled(t *testing.T) {
 }
 
 // The project rules are found whatever the directory is called: a name with
-// the characters of a glob (p[1], q[) is not a pattern (#14).
+// the characters of a glob (p[1], q[) is not a pattern.
 func TestProjectRulesInADirectoryNamedLikeAGlob(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{"p[1]", "q[", "a*b", "p?"} {
@@ -247,7 +247,7 @@ func TestProjectRulesInADirectoryNamedLikeAGlob(t *testing.T) {
 }
 
 // The directory of the rules that the analysed code brings is not read through a link either, and an error
-// in a rule file does not show the keys of the file (yagihash/rivus #69).
+// in a rule file does not show the keys of the file.
 func TestProjectRulesDirectoryThatIsALinkIsNotRead(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

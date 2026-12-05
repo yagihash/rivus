@@ -226,7 +226,7 @@ func TestImplementationsRecord(t *testing.T) {
 }
 
 // The text of a call is found by the position the IR gives, also when the file was not compiled as it
-// is on disk: a `//line` directive, and cgo (the generated file is what is compiled; yagihash/rivus #55).
+// is on disk: a `//line` directive, and cgo (the generated file is what is compiled).
 func TestTextsOfRelocatedFiles(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, src string) {

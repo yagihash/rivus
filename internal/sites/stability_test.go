@@ -119,7 +119,7 @@ func TestInsertedCallShiftsStructuralButNotContent(t *testing.T) {
 	// The old first sink (lib.Sink(a)) is now the second one. The structural
 	// key follows the ordinal and therefore points at the wrong site, while
 	// the content key follows the expression. This is why matching tries
-	// the content key first (ADR-028).
+	// the content key first.
 	old := before[0]
 	if old.Fingerprint[fingerprint.Structural] != after[0].Fingerprint[fingerprint.Structural] {
 		t.Error("structural key should have stayed with the ordinal")

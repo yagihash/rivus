@@ -186,7 +186,7 @@ func TestFormat(t *testing.T) {
 
 // The calls that stand for operations of the language (channels, iteration)
 // have a fixed number of arguments and results; one of another shape is an
-// invalid IR, not something for the engine to index into (#17).
+// invalid IR, not something for the engine to index into.
 func TestReservedCallsNeedTheirShape(t *testing.T) {
 	cases := []struct {
 		sym        string

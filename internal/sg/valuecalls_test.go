@@ -11,7 +11,7 @@ import (
 
 // The resolution of the calls of function values (resolveValueCalls, funcsOf, callArgv): which
 // functions reach the value through copies, φ functions and the parameters of the function. A Dart
-// or Rust call of a closure is resolved here, and the tests of those need a toolchain (yagihash/rivus #26).
+// or Rust call of a closure is resolved here, and the tests of those need a toolchain.
 
 // fb writes the IR of one function: a local for every value, and the instructions in one block (or
 // more, with branch).

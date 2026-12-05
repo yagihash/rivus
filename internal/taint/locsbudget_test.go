@@ -68,7 +68,7 @@ func runWalk(t *testing.T, s int, opts Options) (*Result, time.Duration) {
 }
 
 // The fixed point of the locations of the values answers to the time limits
-// like the rest of the analysis of a function (#18): a function that makes it
+// like the rest of the analysis of a function: a function that makes it
 // grow as s^3 does not run past them, and the result says that it was cut.
 func TestLocationsFixedPointStopsAtTheLimit(t *testing.T) {
 	opts := DefaultOptions()

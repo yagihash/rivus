@@ -9,7 +9,7 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 )
 
-// The narrowing of the calls through Fn::call (docs/DESIGN-capture.md, ADR-079) on hand-written IR: it may
+// The narrowing of the calls through Fn::call on hand-written IR: it may
 // drop a candidate only when the walk followed everything. A test names the call by the function that holds
 // it and says which closures must stay.
 

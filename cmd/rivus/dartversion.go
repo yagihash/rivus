@@ -12,7 +12,7 @@ import (
 
 // VerifiedDart is the minor of the Dart SDK that the Dart extractor of this rivus was verified with: the DART_SDK of .github/workflows/ci.yml
 // (the SDK that CI runs the extractor and the benches with), minor only (a patch release does not change the language). A package whose
-// pubspec.yaml needs a newer SDK is read by an extractor that was not checked against that language: summary.dart_version says so (ADR-127).
+// pubspec.yaml needs a newer SDK is read by an extractor that was not checked against that language: summary.dart_version says so.
 // A test fails when DART_SDK and this value differ.
 const VerifiedDart = "3.13"
 
@@ -50,7 +50,7 @@ func dartVersionOf(dir string) (*report.DartVersion, error) {
 }
 
 // dartVersionWarning is the one line on the standard error for a package that needs a newer Dart than this rivus was verified with ("" for any
-// other answer). It does not stop the run (ADR-127).
+// other answer). It does not stop the run.
 func dartVersionWarning(d *report.DartVersion) string {
 	if d == nil || d.Match != report.DartNewer {
 		return ""

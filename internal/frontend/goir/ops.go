@@ -183,7 +183,7 @@ func qualify(p *types.Package) string { return p.Path() }
 
 // typeString is the name of a type as the IR writes it. A type defined inside a function whose name is
 // also the name of a type alias of the package is told apart by its place in the scopes (`pkg.Name·N.M`), so the
-// table of aliases (type_aliases) is not applied to it: the two are not the same type (ADR-083).
+// table of aliases (type_aliases) is not applied to it: the two are not the same type.
 func typeString(t types.Type) string {
 	if !hasShadow(t, 0) {
 		return types.TypeString(t, qualify)
@@ -235,7 +235,7 @@ func hasShadow(t types.Type, depth int) bool {
 // scopePath is where the scope of obj is in the package: the index of each scope among the child scopes of its
 // parent, from the package scope down ("2.0.1"). It comes from the order of the source the package was checked in,
 // not from token.Pos, which depends on the order the files were read into the file set (the order of a parallel
-// load), so the name is the same in every run (ADR-118).
+// load), so the name is the same in every run.
 func scopePath(obj types.Object) string {
 	var idx []string
 	for s := obj.Parent(); s != nil && s.Parent() != nil; s = s.Parent() {
@@ -287,7 +287,7 @@ func shadowString(t types.Type) string {
 	return types.TypeString(t, qualify)
 }
 
-// classOf is the class of a type (ADR-039).
+// classOf is the class of a type.
 func classOf(t types.Type) ir.TypeClass {
 	if t == nil {
 		return ""

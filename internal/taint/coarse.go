@@ -9,7 +9,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// A large strongly connected component is solved with its dependency functions at access path depth 0 (ADR-124, #187).
+// A large strongly connected component is solved with its dependency functions at access path depth 0.
 //
 // Before the run, after the components are made (references included: the components that the engine solves), every
 // component that has Options.SCCCoarsenN functions of the dependencies or more (-scc-coarsen) has them at depth 0 from

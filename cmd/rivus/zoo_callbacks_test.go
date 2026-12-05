@@ -145,12 +145,12 @@ func cbCheck(row model.CallRow, o cbObserved) string {
 	return ""
 }
 
-// TestZooCallbacksDart is the same for the core library of Dart (bench/zoo-dart/callbacks/observe.dart).
+// TestZooCallbacksDart is the same for the core library of Dart (testdata/zoo-dart/callbacks/observe.dart).
 func TestZooCallbacksDart(t *testing.T) {
 	if os.Getenv("RIVUS_DART") == "" {
 		skipOrFail(t, "RIVUS_DART")
 	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "zoo-dart", "callbacks"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "zoo-dart", "callbacks"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,13 +166,13 @@ func TestZooCallbacksDart(t *testing.T) {
 	checkCallbackRows(t, func(rs *model.RuleSet) bool { return strings.HasPrefix(rs.Origin, "builtin:dart-") }, obs)
 }
 
-// TestZooCallbacksRust is the same for the standard library of Rust (bench/zoo-rust/callbacks/observe.rs, std only,
+// TestZooCallbacksRust is the same for the standard library of Rust (testdata/zoo-rust/callbacks/observe.rs, std only,
 // built by rustc).
 func TestZooCallbacksRust(t *testing.T) {
 	if os.Getenv("RIVUS_RUST") == "" {
 		skipOrFail(t, "RIVUS_RUST")
 	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "zoo-rust", "callbacks"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "zoo-rust", "callbacks"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestZooCallbacksRust(t *testing.T) {
 }
 
 // TestZooCallbacksGo calls the functions of the standard library that the model has rows of calls for, with a
-// closure that records what it was given (bench/zoo-go/callbacks), and holds the rows to it.
+// closure that records what it was given (testdata/zoo-go/callbacks), and holds the rows to it.
 func TestZooCallbacksGo(t *testing.T) {
 	dir := zooRoot(t)
 	exe := filepath.Join(filepath.Dir(binary), "zoo-callbacks")

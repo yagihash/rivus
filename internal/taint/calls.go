@@ -639,7 +639,7 @@ type SinkReach struct {
 	Steps   *rope
 	Guards  []Guard
 	// Field is the part of the value that the sink reads, below Elem, still to be matched against the
-	// cells of the caller (names separated by dots; "" for all of it: docs/DESIGN-field-sinks.md). The
+	// cells of the caller (names separated by dots; "" for all of it). The
 	// summary does not know the steps of the path of the caller (the pointers), so the caller matches.
 	Field string
 	// Unsure: the way does not tell the field (field_imprecision), and the step of the sink carries it.
@@ -676,7 +676,7 @@ func (s *state) checkSink(cc *callCtx, site *sites.Site) {
 }
 
 // acceptedAt says whether the sink site reacts to a value of the label: the labels the rules of the sink accept, and for a label
-// that a sanitizer gave with `neutralises`, the category of the site (ADR-115).
+// that a sanitizer gave with `neutralises`, the category of the site.
 func (s *state) acceptedAt(accepts []string, label, siteID string) bool {
 	if len(s.eng.rules.Derived) == 0 {
 		return accepted(accepts, label)
@@ -732,7 +732,7 @@ func (s *state) reach(site *sites.Site, f found, in *sg.Instr, note *Uncertainty
 
 // noteSinkReach records that a parameter element reaches a sink. The shorter
 // path is kept; if the flow came under other guards than the one already
-// known, the guards are dropped, whatever the lengths (ADR-035).
+// known, the guards are dropped, whatever the lengths.
 func (s *state) noteSinkReach(k sinkKey, sr *SinkReach) {
 	old, ok := s.sinkReaches[k]
 	if !ok {
@@ -768,7 +768,7 @@ func (s *state) sinkStep(site *sites.Site, in *sg.Instr, note *Uncertainty) step
 
 // guardsAtSink are the conditions under which the flow reaches the sink: those
 // of the block with the call, and those along the way. More than maxGuards
-// of them are dropped (ADR-006), and the function is marked.
+// of them are dropped, and the function is marked.
 func (s *state) guardsAtSink(in *sg.Instr, f found) []Guard {
 	chain, over := s.guardsOfChain(f.Cell, f.Orig)
 	all := unionGuards(s.blockGuards(in.Block), chain)
@@ -799,7 +799,7 @@ func (s *state) recordFinding(origin string, site *sites.Site, label string, ste
 		// a way that does not tell the field, beside one that does: nothing to add
 	default:
 		// The same flow came under other guards (or none): the guards of
-		// the one kept would not describe it (ADR-035: they are dropped).
+		// the one kept would not describe it (they are dropped).
 		if !sameGuards(rf.guards, guards) {
 			guards = nil
 		}
@@ -1139,7 +1139,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 	}
 }
 
-// contentOnly reports whether what a flow writes goes only below the writer (ADR-082), and not to the
+// contentOnly reports whether what a flow writes goes only below the writer, and not to the
 // whole writer as well. The writer itself (`recv.content`: a method of the writer, which the body of
 // the project's own implementation is applied for) and a writer of the library that holds what it is
 // written in a way its own models read back (bytes.Buffer, strings.Builder) are. A writer that is given
@@ -1265,7 +1265,7 @@ func (s *state) noteDepBodies(ci *sg.Instr, cc *callCtx, fns []callee) {
 		return
 	}
 	sort.Strings(ids)
-	n := s.newNote(ci, KindDependencyBodyUnread, fmt.Sprintf("%d candidate(s) of %s have a body in a dependency that is not read (the model stands for them): what they hand on to an implementation of the project is not followed (rivus' limit, ADR-075)", len(ids), cc.sym), cc.sym)
+	n := s.newNote(ci, KindDependencyBodyUnread, fmt.Sprintf("%d candidate(s) of %s have a body in a dependency that is not read (the model stands for them): what they hand on to an implementation of the project is not followed (rivus' limit)", len(ids), cc.sym), cc.sym)
 	n.Candidates = ids
 }
 
@@ -1293,7 +1293,7 @@ func hasOwnBody(fns []callee) bool {
 }
 
 // captured applies the summary of a closure at the place where it is made, to the values it
-// captured (C-7, ADR-059). A closure that is given to another function, stored or returned is
+// captured (C-7). A closure that is given to another function, stored or returned is
 // called where it cannot be seen from here: what the call would do with what it captured is
 // done here, and it is taken to be called (assumed_call). A closure that is only called in this
 // function (the call, go, defer) is seen by the call, which has the values: nothing is done.

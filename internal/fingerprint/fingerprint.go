@@ -1,5 +1,5 @@
 // Package fingerprint defines the fingerprint keys of sites and findings and
-// the hash used to compute them. See docs/ARCHITECTURE.md section 4.6.
+// the hash used to compute them. See
 package fingerprint
 
 import (

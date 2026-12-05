@@ -15,12 +15,12 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// TestDogfood analyses rivus with rivus (docs: ADR-037). What the command
+// TestDogfood analyses rivus with rivus (docs). What the command
 // line says reaches the file operations of rivus: that is what a CLI does,
-// and it is what the analysis must find in its own code. It skips itself unless RIVUS_DOGFOOD is set: the weekly CI run sets it when something changed (ADR-112).
+// and it is what the analysis must find in its own code. It skips itself unless RIVUS_DOGFOOD is set: the weekly CI run sets it when something changed.
 func TestDogfood(t *testing.T) {
 	if os.Getenv("RIVUS_DOGFOOD") == "" {
-		t.Skip("rivus analysing itself runs in the weekly CI run (when something changed since the last one) and by hand with RIVUS_DOGFOOD=1: ADR-112; RIVUS_DOGFOOD=1 go test ./cmd/rivus -run TestDogfood -count=1")
+		t.Skip("rivus analysing itself runs in the weekly CI run (when something changed since the last one) and by hand with RIVUS_DOGFOOD=1: RIVUS_DOGFOOD=1 go test ./cmd/rivus -run TestDogfood -count=1")
 	}
 	// rivus reads its own code in two views: as it is on Linux (the system of CI) and as it is on macOS (where the sandbox is:
 	// internal/sandbox, and the call of it that runs a program that a flag names). Both are read statically, whatever system the test
@@ -37,7 +37,7 @@ func checkDogfood(t *testing.T, goos, flowsFile string, wantCaptureUnbound int) 
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
 
-	cmd := exec.Command(binary, "analyze", "-rules", "dogfood/rules.yaml", "-timeout", "120s", "./...")
+	cmd := exec.Command(binary, "analyze", "-rules", "testdata/dogfood/rules.yaml", "-timeout", "120s", "./...")
 	cmd.Dir = root
 	// rivus reads its own code as it is on Linux (the system of CI), whatever system the test runs on: the code that is only for macOS (the sandbox,
 	// internal/sandbox) is not read, so the flows and the counts below are the same everywhere. (The sandbox is tested by its own tests.)
@@ -85,11 +85,11 @@ func checkDogfood(t *testing.T, goos, flowsFile string, wantCaptureUnbound int) 
 	}
 	// runExtract is declared as a source too, and no sink of the rules is reachable from
 	// it: it had 11 findings while a param source was written back to the caller
-	// (ADR-048), and none of them had a step in runExtract. "rivus graph" has two entries (runGraphInfo and runGraphQuery), so there are 9.
+	//, and none of them had a step in runExtract. "rivus graph" has two entries (runGraphInfo and runGraphQuery), so there are 9.
 	if len(entries) != 9 {
 		t.Errorf("want findings from the 9 commands that reach a sink, got from %d: %v", len(entries), entries)
 	}
-	// Before ADR-048 (8 sources x 11 sinks = 88 findings) 77 paths did not go
+	// Before a parameter source stopped being written back (8 sources x 11 sinks = 88 findings) 77 paths did not go
 	// through their own source function: the same object was written back by one
 	// source and read by the others (CORE-A / CORE-B, see
 	// TestParamSourceSharedObject). Now every path has a step in its source
@@ -112,16 +112,16 @@ func checkDogfood(t *testing.T, goos, flowsFile string, wantCaptureUnbound int) 
 		t.Error("the command line reaches the commands through the flag set: its built-in model should be on the paths")
 	}
 
-	// The numbers to watch (ADR-008): what rivus cannot improve itself and
+	// The numbers to watch: what rivus cannot improve itself and
 	// what is its own limit.
 	s := rep.Summary
 	t.Logf("%d findings, %d uncertainties: %v; rivus share %.2f, depth_limit share %.3f",
 		s.Findings, s.Program.Total, s.Program.ByAttribution, s.RivusShare, s.DepthLimitShare)
-	// depth_limit is held in two parts (ADR-053, "the split of the ceiling"): capture_unbound
+	// depth_limit is held in two parts ("the split of the ceiling"): capture_unbound
 	// (a closure that captures a value and is called by a helper, whose summary does not carry
 	// it: a limit of rivus that was silent) has a ceiling of its own, a count; every other
 	// depth_limit (path_limit, budget, guard_limit, ...) stays under 5% of the uncertainties.
-	// The other depth_limit share is a ceiling (a failure); the capture_unbound count is only recorded (ADR-112).
+	// The other depth_limit share is a ceiling (a failure); the capture_unbound count is only recorded.
 	capture := 0
 	for _, u := range rep.Uncertainties {
 		if u.Kind == taint.KindDepthLimit && strings.HasPrefix(u.Detail, "capture_unbound") {
@@ -129,7 +129,7 @@ func checkDogfood(t *testing.T, goos, flowsFile string, wantCaptureUnbound int) 
 		}
 	}
 	// (wantCaptureUnbound, per view: the last recorded value, only logged) the closures of the code of C-7 itself (the same set with and without it); 37: sg.ExactClosures has two (add, walk) where ExactFuncs had one
-	// It is recorded, not a failure (ADR-112): the number moves with every new closure in rivus' own code. If it differs, update the constant.
+	// It is recorded, not a failure: the number moves with every new closure in rivus' own code. If it differs, update the constant.
 	t.Logf("capture_unbound: %d (last recorded %d)", capture, wantCaptureUnbound)
 	if s.Program.Total > 0 {
 		other := float64(s.Program.ByKind[taint.KindDepthLimit]-capture) / float64(s.Program.Total)

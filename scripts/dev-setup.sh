@@ -5,7 +5,7 @@
 # Run it again whenever you like: what is already there is left alone.
 #
 # Not covered: Rust. The nightly compiler and the isolation of the Rust extractor are not installed (a model for a Go or Dart
-# package does not need them). `make test` needs them: see .github/workflows/ci.yml (job `rust`) and docs/rust-isolation.md.
+# package does not need them). `make test` needs them: see .github/workflows/ci.yml (job `rust`) and.
 #
 # - the versions are pinned below; each download is checked against the sha256 written here, and nothing that is
 #   downloaded is run before it is checked (no `curl | sh`)
@@ -105,7 +105,7 @@ echo "dev-setup: $(dart --version 2>&1)"
 # --- dart pub get: the packages that the tests and the Dart extractor read (the list of the job `dart` in ci.yml) ---
 # every one has a pubspec.lock: the locked versions are used, or the step fails
 for d in extractor/dart extractor/dart/test/sample extractor/dart/test/monorepo/app extractor/dart/test/monorepo/shared \
-  extractor/dart/test/versions/a extractor/dart/test/versions/b bench/dart-curated; do
+  extractor/dart/test/versions/a extractor/dart/test/versions/b testdata/dart-curated; do
   if [ -f "$d/pubspec.yaml" ]; then
     echo "dev-setup: dart pub get in $d"
     (cd "$d" && dart pub get --enforce-lockfile)
@@ -113,7 +113,7 @@ for d in extractor/dart extractor/dart/test/sample extractor/dart/test/monorepo/
 done
 # the two of the Dart zoo have no pubspec.yaml and no pubspec.lock in the repository (generated, not committed): write them, and resolve the versions now
 make zoo-dart-gen
-for d in bench/zoo-dart/cells bench/zoo-dart/exec; do
+for d in testdata/zoo-dart/cells testdata/zoo-dart/exec; do
   echo "dev-setup: dart pub get in $d"
   (cd "$d" && dart pub get)
 done

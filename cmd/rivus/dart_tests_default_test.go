@@ -12,7 +12,7 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 )
 
-// What the build does not ship is not read unless -tests asks (ADR-062): the sample has a test/ with a flow in
+// What the build does not ship is not read unless -tests asks: the sample has a test/ with a flow in
 // its main, and a dependency declared for development only. By default the flow is not a finding and the output
 // says how much was left out; with -tests it is read.
 func TestDartTestsAreNotReadUnlessAsked(t *testing.T) {

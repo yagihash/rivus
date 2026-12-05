@@ -18,7 +18,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// The tests of the sandbox of Linux (docs/DESIGN-linux-sandbox.md): each line of what is closed has a test that shows that it holds, and the
+// The tests of the sandbox of Linux: each line of what is closed has a test that shows that it holds, and the
 // same probe run without the sandbox shows that what it tries is possible (so that "blocked" is not the probe failing to run).
 
 func skipWithoutSandbox(t *testing.T) {

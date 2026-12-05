@@ -17,7 +17,7 @@ import (
 	"github.com/yagihash/rivus/internal/sites"
 )
 
-// The IR of Dart and of Rust is read from the extractor a line at a time into the file (ADR-123), and the result is
+// The IR of Dart and of Rust is read from the extractor a line at a time into the file, and the result is
 // the same as with the IR in memory: the findings, the uncertainties, the summary, the stats and the edges.
 
 // irspillLangRun analyses the project in dir with the extractor of the language, with the IR in memory or in the file.

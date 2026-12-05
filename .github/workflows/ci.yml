@@ -4,11 +4,11 @@ name: CI
 # the files that changed, against the lists in that job ("a change here runs CI"), and the heavy jobs run only when
 # something that a test reads, a build takes in, or CI itself changed. A job that is skipped passes in `ci-ok`; a job that failed or was
 # cancelled does not. So the number of shards can change without the ruleset. A push to main runs everything.
-# The runners of macOS and Linux (the sandbox, docs/DESIGN-macos-sandbox.md and docs/DESIGN-linux-sandbox.md) run when what the isolation is made of changes (the files of that
+# The runners of macOS and Linux run when what the isolation is made of changes (the files of that
 # system, and the files that both use), and once a week.
 # A pull request runs the tests with -short; a push to main, the weekly run and a run by hand run all of them.
 # One test is the exception: TestDogfood (rivus analysing itself, 160-230 s) runs only in the weekly run, and only when the code or the models changed since
-# the last successful weekly run (the step `dogfood` of `changes`), and in a run by hand. Never in a pull request or a push to main (ADR-112).
+# the last successful weekly run (the step `dogfood` of `changes`), and in a run by hand. Never in a pull request or a push to main.
 on:
   push:
     branches: [main]
@@ -43,8 +43,8 @@ jobs:
   #   pull_request       the files that changed, against the lists below (dorny/paths-filter)
   #   schedule           everything, without -short (once a week); workflow_dispatch: everything
   #   tagpr release PR   everything, without -short, as a push to main (the branch starts with `tagpr-from-`; it changes CHANGELOG.md only)
-  # `dart` and `rust` are the lists of the two extractors: a change that stays in one language (its extractor, its bench directories) does not set up
-  # (and does not build) the other one in the shards of `test`; the tests that need it skip. The places that both read (cmd, internal, testdata, the shared bench, examples, the workflow) are in both lists.
+  # `dart` and `rust` are the lists of the two extractors: a change that stays in one language (its extractor, its test inputs) does not set up
+  # (and does not build) the other one in the shards of `test`; the tests that need it skip. The places that both read (cmd, internal, testdata, the workflow) are in both lists.
   # A pull request that the action cannot judge fails here (an empty answer must not skip the heavy jobs: the step `decide`, and `ci-ok`).
   changes:
     runs-on: ubuntu-latest
@@ -60,17 +60,14 @@ jobs:
       isolation_linux: ${{ steps.decide.outputs.isolation_linux }}
       dart: ${{ steps.decide.outputs.dart }}
       rust: ${{ steps.decide.outputs.rust }}
-      docs: ${{ steps.decide.outputs.docs }}
-      models: ${{ steps.decide.outputs.models }}
       release: ${{ steps.decide.outputs.release }}
       workflows: ${{ steps.decide.outputs.workflows }}
-      g12: ${{ steps.decide.outputs.g12 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      # A change here runs CI; what is not here does not (README.md, docs/, renovate.json ...). When a new top-level directory is added, add it here.
+      # A change here runs CI; what is not here does not (README.md, renovate.json ...). When a new top-level directory is added, add it here.
       # A file matches a filter when it matches one of its patterns and none of the ones that start with '!' (some-with-excludes).
       - id: paths
         if: github.event_name == 'pull_request'
@@ -84,15 +81,8 @@ jobs:
               - 'cmd/**'
               - 'internal/**'
               - 'testdata/**'
-              - 'dogfood/**'
               - 'extractor/**'
               - '!extractor/*/README.md'
-              - 'bench/**'
-              - '!bench/**/README.md'
-              - '!bench/MISSES.md'
-              - '!bench/gitea-cve-paths.md'
-              - 'examples/**'
-              - '!examples/**/*.md'
               - '.github/workflows/**'
               - 'scripts/**'
               - 'Makefile'
@@ -102,22 +92,14 @@ jobs:
               - 'cmd/**'
               - 'internal/**'
               - 'testdata/**'
-              - 'dogfood/**'
               - 'extractor/dart/**'
               - '!extractor/*/README.md'
-              - 'bench/**'
-              - '!bench/rust-curated/**'
-              - '!bench/rust-curated-lib/**'
-              - '!bench/rust-curated-ffi/**'
-              - '!bench/zoo-rust/**'
-              - '!bench/zoo-go-pkg/**'
-              - '!bench/zoo-rust-pkg/**'
-              - '!bench/rust-synth/**'
-              - '!bench/**/README.md'
-              - '!bench/MISSES.md'
-              - '!bench/gitea-cve-paths.md'
-              - 'examples/**'
-              - '!examples/**/*.md'
+              - '!testdata/rust-curated/**'
+              - '!testdata/rust-curated-lib/**'
+              - '!testdata/rust-curated-ffi/**'
+              - '!testdata/zoo-rust/**'
+              - '!testdata/zoo-go-pkg/**'
+              - '!testdata/zoo-rust-pkg/**'
               - '.github/workflows/**'
               - 'scripts/**'
               - 'Makefile'
@@ -127,31 +109,14 @@ jobs:
               - 'cmd/**'
               - 'internal/**'
               - 'testdata/**'
-              - 'dogfood/**'
               - 'extractor/rust/**'
               - '!extractor/*/README.md'
-              - 'bench/**'
-              - '!bench/dart-curated/**'
-              - '!bench/zoo-dart/**'
-              - '!bench/zoo-go-pkg/**'
-              - '!bench/dart-synth/**'
-              - '!bench/dart-corpus/**'
-              - '!bench/dart-pub/**'
-              - '!bench/dart-grpc/**'
-              - '!bench/dart-gcp/**'
-              - '!bench/**/README.md'
-              - '!bench/MISSES.md'
-              - '!bench/gitea-cve-paths.md'
-              - 'examples/**'
-              - '!examples/**/*.md'
+              - '!testdata/dart-curated/**'
+              - '!testdata/zoo-dart/**'
+              - '!testdata/zoo-go-pkg/**'
               - '.github/workflows/**'
               - 'scripts/**'
               - 'Makefile'
-            models:
-              - 'internal/model/builtin/*.yaml'
-            docs:
-              - 'docs/**'
-              - '**/*.md'
             release:
               - 'go.mod'
               - 'go.sum'
@@ -162,15 +127,6 @@ jobs:
             workflows:
               - '.github/workflows/**'
               - '.github/actions/**'
-            g12:
-              - 'internal/taint/**'
-              - 'internal/sg/**'
-              - 'internal/ir/**'
-              - 'internal/callgraph/**'
-              - 'extractor/dart/**'
-              - '!extractor/*/README.md'
-              - 'bench/**'
-              - '!bench/**/README.md'
             # What the isolation is made of. The jobs of each system run for the files of that system and for the files that both use (a pull request that only
             # touches the Linux files does not start the runner of macOS, and the other way round); a push to main, the weekly run and a run by hand run both.
             isolation_common:
@@ -214,18 +170,15 @@ jobs:
           FILTER_ISO_LINUX: ${{ steps.paths.outputs.isolation_linux }}
           FILTER_DART: ${{ steps.paths.outputs.dart }}
           FILTER_RUST: ${{ steps.paths.outputs.rust }}
-          FILTER_DOCS: ${{ steps.paths.outputs.docs }}
-          FILTER_MODELS: ${{ steps.paths.outputs.models }}
           FILTER_RELEASE: ${{ steps.paths.outputs.release }}
           FILTER_WORKFLOWS: ${{ steps.paths.outputs.workflows }}
-          FILTER_G12: ${{ steps.paths.outputs.g12 }}
         run: |
           case "$EVENT_NAME" in
             pull_request)
               if [ "$RELEASE_PR" = true ]; then
-                code=true isolation_darwin=true isolation_linux=true dart=true rust=true docs=true models=false release=true workflows=true g12=false
+                code=true isolation_darwin=true isolation_linux=true dart=true rust=true  release=true workflows=true
               else
-                for v in "$FILTER_CODE" "$FILTER_ISO_COMMON" "$FILTER_ISO_DARWIN" "$FILTER_ISO_LINUX" "$FILTER_DART" "$FILTER_RUST" "$FILTER_DOCS" "$FILTER_MODELS" "$FILTER_RELEASE" "$FILTER_WORKFLOWS" "$FILTER_G12"; do
+                for v in "$FILTER_CODE" "$FILTER_ISO_COMMON" "$FILTER_ISO_DARWIN" "$FILTER_ISO_LINUX" "$FILTER_DART" "$FILTER_RUST" "$FILTER_RELEASE" "$FILTER_WORKFLOWS"; do
                   case "$v" in
                     true | false) ;;
                     *) echo "the filter of the paths gave '$v', not true or false: nothing is skipped on a guess" >&2; exit 1 ;;
@@ -234,9 +187,9 @@ jobs:
                 isolation_darwin=false isolation_linux=false
                 if [ "$FILTER_ISO_COMMON" = true ] || [ "$FILTER_ISO_DARWIN" = true ]; then isolation_darwin=true; fi
                 if [ "$FILTER_ISO_COMMON" = true ] || [ "$FILTER_ISO_LINUX" = true ]; then isolation_linux=true; fi
-                code=$FILTER_CODE dart=$FILTER_DART rust=$FILTER_RUST docs=$FILTER_DOCS models=$FILTER_MODELS release=$FILTER_RELEASE workflows=$FILTER_WORKFLOWS g12=$FILTER_G12
+                code=$FILTER_CODE dart=$FILTER_DART rust=$FILTER_RUST  release=$FILTER_RELEASE workflows=$FILTER_WORKFLOWS
               fi ;;
-            *) code=true isolation_darwin=true isolation_linux=true dart=true rust=true docs=true models=false release=true workflows=true g12=false ;; # push, schedule, workflow_dispatch (the job `model-diff` below runs the weekly and the manual one)
+            *) code=true isolation_darwin=true isolation_linux=true dart=true rust=true  release=true workflows=true ;; # push, schedule, workflow_dispatch
           esac
           {
             echo "code=$code"
@@ -244,11 +197,8 @@ jobs:
             echo "isolation_linux=$isolation_linux"
             echo "dart=$dart"
             echo "rust=$rust"
-            echo "docs=$docs"
-            echo "models=$models"
             echo "release=$release"
             echo "workflows=$workflows"
-            echo "g12=$g12"
           } >> "$GITHUB_OUTPUT"
       # TestDogfood (RIVUS_DOGFOOD=1 in the job `test`): a run by hand always; the weekly run when the code or the models changed since the head of the last
       # successful weekly run (the first run, a head that is gone, and an answer that cannot be read: it runs). The paths are those of the filter `code`
@@ -266,8 +216,8 @@ jobs:
               last=$(gh run list --repo "$REPO" --workflow ci.yml --event schedule --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
               if [ -z "$last" ] || ! git cat-file -e "$last^{commit}" 2>/dev/null; then
                 run=true; echo "TestDogfood runs: no earlier successful weekly run ('$last')"
-              elif git diff --quiet "$last" HEAD -- go.mod go.sum cmd internal testdata dogfood extractor bench examples scripts Makefile \
-                ':(exclude,glob)extractor/*/README.md' ':(exclude,glob)bench/**/README.md' ':(exclude)bench/MISSES.md' ':(exclude)bench/gitea-cve-paths.md' ':(exclude,glob)examples/**/*.md'; then
+              elif git diff --quiet "$last" HEAD -- go.mod go.sum cmd internal testdata extractor scripts Makefile \
+                ':(exclude,glob)extractor/*/README.md'; then
                 echo "TestDogfood skipped: nothing that it reads changed since the last successful weekly run ($last)"
               else
                 run=true; echo "TestDogfood runs: the code or the models changed since $last"
@@ -287,7 +237,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # the zoo check below reads the history, against the merge base
+          fetch-depth: 0
           persist-credentials: false
       # The caches of Go are kept by steps of our own, and the cache of setup-go is off: it saves only when the key (go.sum) has no entry, so the
       # compiled packages of rivus itself were always stale or absent. A pull request only restores; a push to main (and the weekly run) saves.
@@ -300,13 +250,13 @@ jobs:
         id: day
         # the build cache is rotated by the day: `go` deletes the entries that were not used for 5 days when it starts, so a cache that is a week old is almost empty
         run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-      # modules: the key is the go.sum of the root and of every module of the bench that has one (bench/gcp); saved only by `go-packages`
+      # modules: the key is the go.sum of the root and of every module of testdata that has one (testdata/gcp); saved only by `go-packages`
       - name: Restore the module cache
         id: gomod
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/go/pkg/mod
-          key: gomod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum', 'bench/*/go.sum') }}
+          key: gomod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum', 'testdata/*/go.sum') }}
       # compiled packages (GOCACHE): the key is the Go version and the day, the fallback is the latest one of the same Go version. The build cache is
       # addressed by the content of the sources and of the flags, so a stale entry is never used for a changed file: it only costs the compile.
       - name: Restore the build cache
@@ -323,10 +273,10 @@ jobs:
         with:
           path: ~/go/pkg/mod
           key: ${{ steps.gomod.outputs.cache-primary-key }}
-      # The tests read the modules of the bench with `go list -export`, which compiles their dependencies (about 14 s on a cold cache, 3 s on a warm
+      # The tests read the modules of testdata with `go list -export`, which compiles their dependencies (about 14 s on a cold cache, 3 s on a warm
       # one). The step below puts them in the build cache,
       # which is saved after the tests.
-      - name: Compile the dependencies of the bench for the cache
+      - name: Compile the dependencies of testdata for the cache
         run: make go-warm
       - name: Vet
         run: go vet ./...
@@ -358,93 +308,12 @@ jobs:
       - name: Check that the shards run every test once
         if: ${{ !cancelled() }}
         run: make shard-check N=4
-      # The tools of the bench (the comparison, the backtest, the ledger): Python only, no build.
-      - name: Test the comparison tool
-        if: ${{ !cancelled() }}
-        run: python3 bench/test_compare.py
-      - name: Test the backtest and the ledger tools
-        if: ${{ !cancelled() }}
-        run: python3 bench/test_backtest.py
-      - name: Test the scale-growth tool
-        if: ${{ !cancelled() }}
-        run: python3 bench/scale-growth/test_scale_growth.py
-      - name: Test the ledger of maturity
-        if: ${{ !cancelled() }}
-        run: python3 bench/test_maturity_ledger.py
-      # The call checks of Go and Dart, and the environment of the Rust runs: fixtures only. The tests that run the real extractor are behind
-      # CALLCHECK_E2E, which is not set here, so they are skipped.
-      - name: Test the call check of Go
-        if: ${{ !cancelled() }}
-        run: python3 bench/test_go_callcheck.py
-      - name: Test the call check of Dart
-        if: ${{ !cancelled() }}
-        run: python3 bench/test_dart_callcheck.py
-      - name: Test the environment of the Rust runs
-        if: ${{ !cancelled() }}
-        run: python3 bench/test_rustenv.py
-      - name: Test the comparison of the observed calls of Dart
-        if: ${{ !cancelled() }}
-        run: python3 bench/zoo-dart/observed/test_compare.py
-      # The graph check, the dependency bench, the ledger of the heavy runs and the lock of the heavy runs (the lock file of the test is in a temporary
-      # directory: RIVUS_HEAVY_LOCK). The graph check also builds rivus and runs the benchmark go-curated with 1 and with 8 workers (about 20 s): the result must not depend on the number of workers.
-      - name: Test the graph check
-        if: ${{ !cancelled() }}
-        run: python3 bench/test_graph_check.py
-      - name: Test the dependency bench
-        if: ${{ !cancelled() }}
-        run: python3 bench/test_deps_bench.py
-      - name: Test the ledger of the heavy runs
-        if: ${{ !cancelled() }}
-        run: python3 bench/test_heavy_ledger.py
-      - name: Test the lock of the heavy runs
-        if: ${{ !cancelled() }}
-        run: python3 bench/test_heavylock.py
-      # A mark that loosens the truth of the zoo (a row added to a cell that bench/zoo/marks.d already has a file of, or a row of a new cell of
-      # a kind other than @sink(none), @miss and @fp; against the merge base) needs a "Zoo-Loosened:" line in a commit message (the
-      # user's approval); a new @miss or @fp row needs an @ref(#N) or @ref(model-<package>-<name>) whose file is in docs/issues. TestZooMarksLock (in the shards of the test job) holds the file to the sources.
-      - name: Check the commits for a loosened zoo mark
-        if: ${{ !cancelled() }}
-        # The check is about what a pull request or a push changes: pull_request compares with the base of the pull request, push (main) with the commit before
-        # the push (none on a new branch). The weekly run and a run by hand change nothing, so there is nothing to compare.
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          case "$EVENT_NAME" in
-            pull_request | push) ;;
-            *) echo "skipped: a $EVENT_NAME run changes nothing to compare with"; exit 0 ;;
-          esac
-          if [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ]; then
-            echo "skipped: no commit before this one to compare with"; exit 0
-          fi
-          make zoo-loosened BASE="$BASE" HEAD="$HEAD_SHA"
       - name: Save the build cache
         if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gobuild.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/go-build
           key: ${{ steps.gobuild.outputs.cache-primary-key }}
-
-  # A pull request that changes only documents (nothing in the filter `code`) does not run `test`, but the tests that read the documents
-  # (links, the files of docs/issues and docs/adr, the references to an ADR) must run: `make test-docs` runs only those. When `code` is
-  # true, the shards of `test` run them with everything else.
-  docs-tests:
-    needs: changes
-    if: needs.changes.outputs.docs == 'true' && needs.changes.outputs.code != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - name: Test the documents
-        run: make test-docs
 
   # The tests of `cmd/rivus` are most of the time (the tests of a package run one after the other): they are divided into SHARDS shards
   # that run in parallel, and this is the only job that runs them: every test runs in exactly one shard, whatever it needs. The names are
@@ -486,13 +355,13 @@ jobs:
         id: day
         # the build cache is rotated by the day: `go` deletes the entries that were not used for 5 days when it starts, so a cache that is a week old is almost empty
         run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-      # modules: the key is the go.sum of the root and of every module of the bench that has one (bench/gcp); saved only by `go-packages`
+      # modules: the key is the go.sum of the root and of every module of testdata that has one (testdata/gcp); saved only by `go-packages`
       - name: Restore the module cache
         id: gomod
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/go/pkg/mod
-          key: gomod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum', 'bench/*/go.sum') }}
+          key: gomod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum', 'testdata/*/go.sum') }}
       # compiled packages (GOCACHE): the key is the Go version and the day, the fallback is the latest one of the same Go version. The build cache is
       # addressed by the content of the sources and of the flags, so a stale entry is never used for a changed file: it only costs the compile.
       - name: Restore the build cache
@@ -503,7 +372,7 @@ jobs:
           key: gobuild-test-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ steps.day.outputs.day }}
           restore-keys: |
             gobuild-test-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
-      # The Dart extractor reads the code with package:analyzer; its tests (and the curated bench) need the Dart SDK and each sample
+      # The Dart extractor reads the code with package:analyzer; its tests (and the curated inputs) need the Dart SDK and each sample
       # package's `dart pub get`. The tests compile the extractor once for the whole run of a shard (TestMain, `dart compile exe`, about 10 s).
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         if: needs.changes.outputs.dart == 'true'
@@ -528,14 +397,14 @@ jobs:
       - name: Resolve the packages of the extractor and the samples
         if: needs.changes.outputs.dart == 'true'
         # every one of them has a pubspec.lock (the versions are the locked ones, or the step fails), but the two of the Dart zoo
-        # (bench/zoo-dart/cells, bench/zoo-dart/exec): those are not committed (written above), and `dart pub get` makes the lock
+        # (testdata/zoo-dart/cells, testdata/zoo-dart/exec): those are not committed (written above), and `dart pub get` makes the lock
         run: |
-          for d in extractor/dart extractor/dart/test/sample extractor/dart/test/monorepo/app extractor/dart/test/monorepo/shared extractor/dart/test/versions/a extractor/dart/test/versions/b bench/dart-curated; do
+          for d in extractor/dart extractor/dart/test/sample extractor/dart/test/monorepo/app extractor/dart/test/monorepo/shared extractor/dart/test/versions/a extractor/dart/test/versions/b testdata/dart-curated; do
             if [ -f "$d/pubspec.yaml" ]; then
               (cd "$d" && dart pub get --enforce-lockfile)
             fi
           done
-          for d in bench/zoo-dart/cells bench/zoo-dart/exec; do
+          for d in testdata/zoo-dart/cells testdata/zoo-dart/exec; do
             (cd "$d" && dart pub get)
           done
       # The Rust extractor is built against the compiler's MIR (rustc_public), which is nightly only: it is pinned to one nightly by
@@ -560,7 +429,7 @@ jobs:
         with:
           path: ~/.rustup/toolchains
           key: ${{ steps.rustup.outputs.cache-primary-key }}
-      # build.rs puts the hash of the source of the extractor (ADR-126) into `--rivus-version`; without it the build says `source=unknown` and
+      # build.rs puts the hash of the source of the extractor into `--rivus-version`; without it the build says `source=unknown` and
       # TestRustExtractorSaysItsSourceHash skips. Go is set up above in this job.
       - name: Build the Rust extractor
         if: needs.changes.outputs.rust == 'true'
@@ -582,7 +451,7 @@ jobs:
       - name: Analyze the Dart zoo
         if: needs.changes.outputs.dart == 'true' && matrix.shard == 2
         run: |
-          for d in bench/zoo-dart/cells bench/zoo-dart/exec; do
+          for d in testdata/zoo-dart/cells testdata/zoo-dart/exec; do
             (cd "$d" && dart analyze)
           done
       - name: Test the Rust extractor
@@ -590,17 +459,17 @@ jobs:
         working-directory: extractor/rust
         run: cargo test --locked
       # The Rust zoo has no dependency (std only, no build.rs, no proc macro): the extractor builds what it reads.
-      # The packages of the Rust zoo (bench/zoo-rust-pkg/<package>: a skeleton of an external package, path dependencies only) are found, built and run by
+      # The packages of the Rust zoo (testdata/zoo-rust-pkg/<package>: a skeleton of an external package, path dependencies only) are found, built and run by
       # TestZooPkgRust in the step of the shard below: nothing is listed here, and the time grows by the cells and the skeleton of a package.
       - name: Build the Rust zoo
         if: needs.changes.outputs.rust == 'true' && matrix.shard == 2
-        working-directory: bench/zoo-rust
+        working-directory: testdata/zoo-rust
         run: cargo build --locked --offline
       - name: Test the harness of the Rust zoo
         if: needs.changes.outputs.rust == 'true' && matrix.shard == 2
-        working-directory: bench/zoo-rust/exec
+        working-directory: testdata/zoo-rust/exec
         run: cargo test --locked --offline
-      - name: Compile the dependencies of the bench for the cache
+      - name: Compile the dependencies of testdata for the cache
         run: make go-warm
       - name: Test cmd/rivus (one shard of the matrix)
         env:
@@ -613,9 +482,9 @@ jobs:
           RIVUS_REQUIRE_RUST: ${{ needs.changes.outputs.rust == 'true' && '1' || '' }}
           # the Rust extractor is built above with its source hash: `source=unknown` fails TestRustExtractorSaysItsSourceHash, and does not skip it
           RIVUS_REQUIRE_EXTRACTOR_HASH: ${{ needs.changes.outputs.rust == 'true' && '1' || '' }}
-          # a missing module cache of bench/gcp fails the Google Cloud gate, and does not skip it
+          # a missing module cache of testdata/gcp fails the Google Cloud gate, and does not skip it
           RIVUS_REQUIRE_GCP: "1"
-          # TestDogfood skips itself without this (ADR-112): the weekly run when something changed, and a run by hand
+          # TestDogfood skips itself without this: the weekly run when something changed, and a run by hand
           RIVUS_DOGFOOD: ${{ needs.changes.outputs.dogfood == 'true' && '1' || '' }}
           # where the compiled Dart extractor is looked for and kept (the cache above)
           RIVUS_DART_EXE_DIR: ${{ needs.changes.outputs.dart == 'true' && format('{0}/rivus-dart-exe', runner.temp) || '' }}
@@ -633,7 +502,7 @@ jobs:
           path: ${{ runner.temp }}/rivus-dart-exe
           key: ${{ steps.dartexe.outputs.cache-primary-key }}
 
-  # bench/gcp run for real, against fakes (exec_test.go): the value of a vulnerable case reaches the SQL text, the
+  # testdata/gcp run for real, against fakes (exec_test.go): the value of a vulnerable case reaches the SQL text, the
   # value of a fixed one only the parameters. The test refuses every connection that is not loopback.
   gcp-exec:
     needs: changes
@@ -650,16 +519,16 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          # the key is the go.sum of the root and of every module of the bench that has one (bench/gcp): the cache that holds the compiled
-          # dependencies of the bench modules is not the one that was made without them
+          # the key is the go.sum of the root and of every module of testdata that has one (testdata/gcp): the cache that holds the compiled
+          # dependencies of testdata modules is not the one that was made without them
           cache-dependency-path: |
             go.sum
-            bench/*/go.sum
+            testdata/*/go.sum
       - name: Test the cases by running them
-        working-directory: bench/gcp
+        working-directory: testdata/gcp
         run: go test -tags gcpexec -timeout 10m ./...
 
-  # The tests of the sandbox of macOS (internal/sandbox, docs/DESIGN-macos-sandbox.md) on a runner of macOS. They run when something that
+  # The tests of the sandbox of macOS (internal/sandbox) on a runner of macOS. They run when something that
   # the isolation is made of changes, and once a week (the sandbox and its profile can break when macOS or Xcode is updated, with no change
   # of the code).
   #
@@ -679,18 +548,18 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          # the key is the go.sum of the root and of every module of the bench that has one (bench/gcp): the cache that holds the compiled
-          # dependencies of the bench modules is not the one that was made without them
+          # the key is the go.sum of the root and of every module of testdata that has one (testdata/gcp): the cache that holds the compiled
+          # dependencies of testdata modules is not the one that was made without them
           cache-dependency-path: |
             go.sum
-            bench/*/go.sum
+            testdata/*/go.sum
       - name: Test the sandbox (darwin)
         env:
           # the tests make harmless marks outside the sandbox when it does not hold (a name rivus-sbx-<id>, removed after), and say so
           RIVUS_SBX_RED: "1"
         run: go test -count=1 -timeout 20m -run 'TestSandbox(Stops|Closes|Time|Output|Environment|Unavailable|Stderr|Program)' ./internal/sandbox
 
-  # The tests of the sandbox of Linux (internal/sandbox, docs/DESIGN-linux-sandbox.md: Landlock and seccomp) on the runners of Linux, x86-64 and arm64
+  # The tests of the sandbox of Linux (internal/sandbox: Landlock and seccomp) on the runners of Linux, x86-64 and arm64
   # (the filter of seccomp is made for each architecture). Same triggers as the one of macOS. RIVUS_SBX_RED=1: a runner that has no sandbox fails
   # the job instead of skipping the tests (a skip would show nothing). The tests that need a newer kernel (the port of a connection: Landlock ABI 4) say
   # so and skip when this kernel is older.
@@ -717,7 +586,7 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: |
             go.sum
-            bench/*/go.sum
+            testdata/*/go.sum
       - name: The kernel
         run: |
           uname -r
@@ -757,7 +626,7 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: |
             go.sum
-            bench/*/go.sum
+            testdata/*/go.sum
       - name: Install the pinned nightly
         working-directory: extractor/rust
         run: rustup toolchain install
@@ -786,7 +655,7 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: |
             go.sum
-            bench/*/go.sum
+            testdata/*/go.sum
       - name: Install the pinned nightly
         working-directory: extractor/rust
         run: rustup toolchain install
@@ -798,142 +667,6 @@ jobs:
         env:
           RIVUS_RUST_DATA_DIR: ${{ runner.temp }}/rivus-data
         run: scripts/sandbox-e2e.sh "$RUNNER_TEMP/rivus"
-
-  # The differential test of the models (bench/model-diff, docs/MODEL-RUNBOOK.md): a package at a time, its model against its body. Only the
-  # weekly run and a run by hand, and it reports without blocking (`continue-on-error`) until it has been run for a while; it is not in a pull request
-  # (the plan for that: docs/DESIGN-package-models.md, 7). Go and Dart only: a Rust crate is built to be read, and that needs the isolation.
-  model-diff:
-    needs: changes
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    continue-on-error: true
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        pkg: [strings, path/filepath, encoding/json, net/url, bytes, strconv, "package:http"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          # the key is the go.sum of the root and of every module of the bench that has one (bench/gcp): the cache that holds the compiled
-          # dependencies of the bench modules is not the one that was made without them
-          cache-dependency-path: |
-            go.sum
-            bench/*/go.sum
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
-        with:
-          sdk: 3.13.6
-      - name: Check the model of the package
-        env:
-          PKG: ${{ matrix.pkg }}
-          RIVUS_DART: dart
-        run: make model-diff PKG="$PKG"
-
-  # The differential test of the packages whose model rows a pull request changes (the rows of internal/model/builtin/*.yaml that differ from the base:
-  # `make model-diff-changed`, bench/model-diff, docs/MODEL-RUNBOOK.md). Go only; a changed package of Dart or Rust is listed as not run. It fetches the
-  # packages (`go get`) and never runs them. It fails on a MISS, an EXTRA that no note allows, and a row whose symbol is not in the package. Skipped
-  # (and a pass in `ci-ok`) when no model file changed.
-  model-diff-changed:
-    needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.models == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # the rows at the base are read with `git show`
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: |
-            go.sum
-            bench/*/go.sum
-      - name: Check the model of each changed package
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: make model-diff-changed BASE="$BASE"
-
-  # The graph check of the same commit with 1 and with 8 workers (bench/compare.sh --graph-check, docs/WORKFLOW.md): the IR, the edges, the summaries and
-  # the findings must be the same, whatever the order of the work. The weekly run and a run by hand only. A difference or a failed run fails the job (and `ci-ok`).
-  # The benchmarks are the small ones (the standard library, the zoo, curated); memos and Gitea are not run here.
-  graph-check:
-    needs: changes
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: |
-            go.sum
-            bench/*/go.sum
-      - name: Check that the graph does not depend on the number of workers
-        # no other work runs on this machine, so the guard that waits for a quiet one is off
-        # Each target is its own call: only zoo-go may end with exit 4 ("the same everywhere, and only an analysis did not converge": it has cells that stop by the
-        # pass limit on purpose, docs/issues/217). go-std10 and go-curated must end with 0, so one that stops converging later still fails the job.
-        # 1 (a difference), 2 (a run failed) and 3 (a part was not compared) fail it for every target.
-        run: |
-          bench/compare.sh --graph-check go-std10 --graph-workers 1,8 --no-guard HEAD HEAD
-          rc=0
-          bench/compare.sh --graph-check zoo-go --graph-workers 1,8 --no-guard HEAD HEAD || rc=$?
-          if [ "$rc" = 4 ]; then
-            echo "::notice::graph check of zoo-go: same, and an analysis did not converge (exit 4, accepted for zoo-go only: docs/issues/217)"
-          elif [ "$rc" != 0 ]; then
-            exit "$rc"
-          fi
-          bench/compare.sh --graph-check go-curated --graph-workers 1,8 --no-guard HEAD HEAD
-
-  # G12: a warning for a rise of the cost (bench/compare.sh, bench/README.md "The cost warning"). A pull request that changes the engine or what it is measured on
-  # (the filter `g12`) runs the small targets on the base and on the head and compares `adds_total`, `adds_max_function_total`, `passes` and `largest_scc`; a rise
-  # of 10% or more is a `::warning::` in the log and a line in the summary of the job. It is a warning, not a gate: the job does not fail (continue-on-error, and
-  # the step ignores the exit status of compare.sh), and a failure to measure is a warning too.
-  cost-warn:
-    needs: changes
-    if: needs.changes.outputs.g12 == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    continue-on-error: true
-    permissions:
-      contents: read
-    env:
-      DART_SDK: 3.13.6
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # the base is the first parent of the merge commit that is checked out
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: |
-            go.sum
-            bench/*/go.sum
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
-        with:
-          sdk: ${{ env.DART_SDK }}
-      - name: Compare the cost of the base and the head
-        run: |
-          base=$(git rev-parse HEAD^1)
-          rc=0
-          bench/compare.sh --only go-curated,dart-curated,go-synth-S,dart-synth-S,dart-synth-M,dart-synth-F --cost-rounds 1 --no-guard --no-cache "$base" HEAD || rc=$?
-          if [ "$rc" != 0 ]; then
-            echo "::warning title=G12 cost::compare.sh ended with exit status $rc (1: a finding was removed; 2: a benchmark did not run): read the summary of the job"
-          fi
 
   # The archives of a release (tagpr.yml, job `release-binaries`) are built only when a tag is made. Build them here as well, so that what would stop a
   # release stops the pull request first: a linked dependency with a copyleft or forbidden license (`go-licenses check`: restricted, reciprocal,
@@ -980,7 +713,7 @@ jobs:
   # when they passed or were skipped (nothing that a test reads changed). A job added above has to be added here.
   ci-ok:
     if: always()
-    needs: [changes, go-packages, docs-tests, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, model-diff, model-diff-changed, graph-check, cost-warn, release-build, check-actions-security]
+    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, check-actions-security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -995,7 +728,5 @@ jobs:
             isolation_linux
             dart
             rust
-            docs
-            models
             release
             workflows

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// The range of kern.procargs2 (docs/DESIGN-macos-sandbox.md, 2: the arguments and the environment of other processes of the user can
+// The range of kern.procargs2 (2: the arguments and the environment of other processes of the user can
 // be read under the sandbox, and the user accepted it because nothing that is read can be sent out: TestSandboxClosesEveryWayOut). This says
 // which processes can be asked, with and without the sandbox. The probe says only yes or no for each: what a process holds is not
 // kept, not printed. No signal is sent. The processes are named by pgrep (it only reads the list).

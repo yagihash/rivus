@@ -1,8 +1,8 @@
 // Package report builds, saves and queries the result of an analysis.
 //
-// The structured JSON is the primary output of rivus (ADR-009). Queries run
+// The structured JSON is the primary output of rivus. Queries run
 // on a Report, not on the program, so a saved report can answer questions
-// without loading the source again (ADR-027).
+// without loading the source again.
 package report
 
 import (
@@ -68,7 +68,7 @@ type ProjectRules struct {
 	PureModels int `json:"pure_models"`
 	// DropAll are the sanitizers that remove every label ("*").
 	DropAll int `json:"drop_all_sanitizers"`
-	// Unscoped are the sanitizers without `neutralises`: each hides the value from the sinks of every category (ADR-115).
+	// Unscoped are the sanitizers without `neutralises`: each hides the value from the sinks of every category.
 	Unscoped int `json:"sanitizers_without_neutralises,omitempty"`
 }
 
@@ -108,12 +108,12 @@ type AccessPathDepth struct {
 	Dependency int `json:"dependency"`
 }
 
-// Summary counts the uncertainties. It is the feedback loop of ADR-008: the
+// Summary counts the uncertainties. It is the feedback loop of the closed list of kinds: the
 // share of uncertainty attributable to rivus says where to invest, and the
 // share of depth_limit is the number that should go down.
 type Summary struct {
 	Findings int `json:"findings"`
-	// Incomplete is true when the analysis did not finish (ADR-120): the whole-run time limit was reached, or the
+	// Incomplete is true when the analysis did not finish: the whole-run time limit was reached, or the
 	// summaries did not converge. The findings are then a part of what a complete run would give, and rivus ends with
 	// the exit code of an incomplete analysis. IncompleteReasons says which ("timeout", "not_converged", "func_timeout", "budget"; the stop of
 	// -max-memory will add one). Both are always in the output.
@@ -136,7 +136,7 @@ type Summary struct {
 	DispatchCandidates map[string]int `json:"dispatch_candidates"`
 	// ValueCandidates tells how many functions were found for the value of the calls of function values (0, 1, 2-5, 6-20,
 	// 21-32, 33+; the call sites of the code, once each, from the IR). 33+ is the calls that rivus leaves unresolved because more
-	// than 32 functions flow to the value (ADR-050): their candidates are not followed. The same for every run.
+	// than 32 functions flow to the value: their candidates are not followed. The same for every run.
 	ValueCandidates map[string]int `json:"value_candidates"`
 	// DispatchCandidatesApplied is how many candidates the analysis applied (the summary of the function, or the model), over
 	// the calls through an interface, a trait or a function value: each (call, candidate) once, the ones that were not
@@ -153,7 +153,7 @@ type Summary struct {
 	// a sink you expect is missing. Always present (0 when nothing was dropped). It counts the stops while the summaries are
 	// built and applied too, in the function where each happens. Not the same as the numeric_stop notes (one per source).
 	NumericStops NumericStops `json:"numeric_stops"`
-	// MemoryLimitBytes is the soft memory limit the run had (the Go runtime's, as GOMEMLIMIT; ADR-121); absent (0) when there was none.
+	// MemoryLimitBytes is the soft memory limit the run had (the Go runtime's, as GOMEMLIMIT); absent (0) when there was none.
 	// MemoryLimitSource says where it came from: flag (-max-memory), env (GOMEMLIMIT), default (a quarter of the memory of the
 	// machine) or none. MemoryLimitNote is why there was none, or that -max-memory overrode a GOMEMLIMIT. The limit changes how the
 	// memory is used, not the result. Soft: below what the analysis holds live it is not kept.
@@ -165,7 +165,7 @@ type Summary struct {
 	// time (peak > limit x 1.05: a soft limit that holds stays near the limit, a little under or over it); absent when there was no limit. true: the limit was lower than what the analysis holds live, it was not
 	// kept, the collector ran on and the run took longer; raise it (-max-memory) and run again. The result is complete all the
 	// same (not incomplete). GCCPUFraction is the share of the CPU time of the run that the collector used, in [0, 1], 3
-	// decimals; always there (also without a limit). A guide to how hard the limit worked (ADR-121). They tell about this
+	// decimals; always there (also without a limit). A guide to how hard the limit worked. They tell about this
 	// run on this machine, not about the code.
 	MemoryPeakBytes     int64    `json:"memory_peak_bytes,omitempty"`
 	MemoryLimitExceeded *bool    `json:"memory_limit_exceeded,omitempty"`
@@ -207,14 +207,14 @@ type Summary struct {
 	// Isolation says how a Rust project was read: reading it runs the build scripts and the macros of the project. Absent when no Rust
 	// project was read (Go and Dart are not built).
 	Isolation *Isolation `json:"isolation,omitempty"`
-	// Extractor says which source each extractor that ran was built from, and whether that is the source this rivus was built with (ADR-126):
+	// Extractor says which source each extractor that ran was built from, and whether that is the source this rivus was built with:
 	// one entry for each of Dart and Rust, in the order they were read. A run from -ir has one entry, with Match "n/a(-ir)". Absent for Go only.
 	Extractor []ExtractorCheck `json:"extractor,omitempty"`
-	// GoVersion says whether the Go modules that were read are written for a newer Go than this rivus was verified with (ADR-127). Absent
+	// GoVersion says whether the Go modules that were read are written for a newer Go than this rivus was verified with. Absent
 	// when no Go module was read. It never stops the run.
 	GoVersion *GoVersion `json:"go_version,omitempty"`
 	// DartVersion says whether the Dart package that was read needs a newer Dart than this rivus was verified with (the sdk constraint of
-	// its pubspec.yaml, ADR-127). Absent when no Dart package was read. It never stops the run.
+	// its pubspec.yaml). Absent when no Dart package was read. It never stops the run.
 	DartVersion *DartVersion `json:"dart_version,omitempty"`
 	// BodyReplacedPackages are the packages of the dependencies whose body was not read because a model declares that it
 	// stands for it (body_replaced_packages of a rule file, or -body-replaced): a call of their functions is the model
@@ -242,10 +242,10 @@ type Summary struct {
 	CategoriesExcluded []CategoryExcluded `json:"categories_excluded,omitempty"`
 	// BodyReplacedIgnored is how many declarations -read-declared-bodies left out: the bodies were read. Absent when 0.
 	BodyReplacedIgnored int `json:"body_replaced_ignored,omitempty"`
-	// DepDirs are the directories that -dep-dir named: the Go packages under them were read as dependencies (ADR-114). Absent when none.
+	// DepDirs are the directories that -dep-dir named: the Go packages under them were read as dependencies. Absent when none.
 	DepDirs []string `json:"dep_dirs,omitempty"`
 	// DependencySites says that the sources and the sinks were listed in the functions of the project only, not in those of the
-	// dependencies (ADR-099): a flow from the input of the user to a dangerous call inside a library is not found unless a
+	// dependencies: a flow from the input of the user to a dangerous call inside a library is not found unless a
 	// sink model says so at the call of the library's API. Present when the run read the body of any dependency function.
 	DependencySites *DependencySites `json:"dependency_sites,omitempty"`
 	// CallbackParamUnresolved are the calls that a callback_param source names and whose function (the handler) was not found where
@@ -390,7 +390,7 @@ type BodyReplacedPackage struct {
 	FunctionsDeclared int `json:"functions_declared,omitempty"`
 }
 
-// FunctionsSkipped is what the extractor could not read, function by function (docs/DESIGN-rust-extractor-panic.md).
+// FunctionsSkipped is what the extractor could not read, function by function.
 type FunctionsSkipped struct {
 	Functions    int `json:"functions"`
 	Project      int `json:"project"`
@@ -497,7 +497,7 @@ type Isolation struct {
 }
 
 // ExtractorCheck is the answer of an extractor to "which source were you built from?", read once before the analysis, and the comparison with the
-// value this rivus was built with. It never stops the run: a different source gives a result that may differ, and is recorded (ADR-126).
+// value this rivus was built with. It never stops the run: a different source gives a result that may differ, and is recorded.
 type ExtractorCheck struct {
 	// Lang is "rust" or "dart"; absent in the entry of -ir (a stored stream has no extractor to ask).
 	Lang string `json:"lang,omitempty"`
@@ -800,7 +800,7 @@ const (
 // IncompleteReasons says why the analysis of st did not finish (nil when it did). A limit of the whole run counts, and so does
 // a function that was cut by its own limit (-func-timeout: stats.func_timeouts; the work limit: stats.budget_exhausted)
 // even when the run converged: the summary of that function may miss flows, and "no source reaches it" is then not an answer
-// that looked everywhere (ADR-120, the section of the cut of a function; the same kind as #195). They are told apart, and
+// that looked everywhere (the section of the cut of a function). They are told apart, and
 // the exit code is one. Which functions were cut is in the depth_limit notes (func_timeout:, budget:) of the findings and
 // the uncertainties. A new stop of the whole run (the memory limit) is added here.
 func IncompleteReasons(st *taint.Stats) []string {
@@ -822,7 +822,7 @@ func IncompleteReasons(st *taint.Stats) []string {
 
 // IncompleteState says whether the analysis that this report holds finished, and why not. A query of a saved index
 // carries it to its output: the index holds no new run, and "nothing reaches the sink" read from an index of a run that
-// timed out is "not looked for" (ADR-120, #195). The index of the form that has summary.incomplete says it as it was
+// timed out is "not looked for". The index of the form that has summary.incomplete says it as it was
 // written; an older one has it made from its stats; one that has neither is incomplete with the reason "unknown" (not
 // "complete": it is not known). The reasons are an array (empty when complete), never null.
 func (r *Report) IncompleteState() (bool, []string) {
@@ -879,7 +879,7 @@ func Build(packages []string, loadErrors []ir.LoadError, st *sites.Result, res *
 		r.Rules = append(r.Rules, name)
 	}
 	// The arrays of the output are arrays when they are empty, so that a reader
-	// does not have to take null for one (#15).
+	// does not have to take null for one.
 	if r.Findings == nil {
 		r.Findings = []*taint.Finding{}
 	}

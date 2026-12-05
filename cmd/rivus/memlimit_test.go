@@ -163,12 +163,12 @@ func TestMaxMemoryFlagAndSummary(t *testing.T) {
 	}
 }
 
-// TestMaxMemoryKeepsResult: the limit changes how the memory is used, not what is found (ADR-121).
+// TestMaxMemoryKeepsResult: the limit changes how the memory is used, not what is found.
 func TestMaxMemoryKeepsResult(t *testing.T) {
 	t.Parallel()
 	root := "../.."
 	gen := t.TempDir() + "/gen"
-	build := exec.Command("go", "build", "-o", gen, "./bench/go-scale/gen")
+	build := exec.Command("go", "build", "-o", gen, "./internal/testutil/goscalegen")
 	build.Dir = root
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("building the generator: %v\n%s", err, out)

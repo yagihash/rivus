@@ -1,5 +1,5 @@
 // Package graphdb stores the call graph of a program in one SQLite file, and
-// reads it back (docs/DESIGN-graph.md). The file is a throw-away cache: a
+// reads it back. The file is a throw-away cache: a
 // derived copy that can always be made again, so its format is never migrated
 // (a file of another schema version is refused, and the message says to index
 // again).

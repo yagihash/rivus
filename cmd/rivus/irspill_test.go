@@ -79,14 +79,14 @@ func TestIRSpillRoundTripPrograms(t *testing.T) {
 		irspillCheck(t, "testdata/go", irspillExtract(t, irspillRoot(t, "testdata", "go"), "./..."))
 	})
 	t.Run("curated", func(t *testing.T) {
-		irspillCheck(t, "bench/go-curated", irspillExtract(t, irspillRoot(t, "bench", "go-curated"), "./..."))
+		irspillCheck(t, "testdata/go-curated", irspillExtract(t, irspillRoot(t, "testdata", "go-curated"), "./..."))
 	})
 	t.Run("zoo", func(t *testing.T) {
-		irspillCheck(t, "bench/zoo-go", irspillExtract(t, irspillRoot(t, "bench", "zoo-go"), "./..."))
+		irspillCheck(t, "testdata/zoo-go", irspillExtract(t, irspillRoot(t, "testdata", "zoo-go"), "./..."))
 	})
 	t.Run("synthetic", func(t *testing.T) {
 		gen := filepath.Join(t.TempDir(), "gen")
-		build := exec.Command("go", "build", "-o", gen, "./bench/go-scale/gen")
+		build := exec.Command("go", "build", "-o", gen, "./internal/testutil/goscalegen")
 		build.Dir = irspillRoot(t)
 		if out, err := build.CombinedOutput(); err != nil {
 			t.Fatalf("building the generator: %v\n%s", err, out)

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Go: the _test.go files are not read unless -tests asks, and the output says how many were left out (ADR-062).
+// Go: the _test.go files are not read unless -tests asks, and the output says how many were left out.
 func TestGoTestFilesAreCountedWhenNotRead(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

@@ -8,7 +8,7 @@ import (
 )
 
 // The summary says that a result depends on the load of the machine when a clock stopped the
-// analysis (ADR-054), and says nothing when only the work limit did.
+// analysis, and says nothing when only the work limit did.
 func TestSummarySaysWhenTheResultDependsOnTheLoad(t *testing.T) {
 	r := &Report{Stats: taint.Stats{BudgetExhausted: 3}}
 	if s := summarize(r); s.LoadDependent || s.LoadDependentNote != "" {

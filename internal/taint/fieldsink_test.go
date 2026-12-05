@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// The sinks that name a part of their value (docs/DESIGN-field-sinks.md; testdata/go/cases/fieldsink).
+// The sinks that name a part of their value (testdata/go/cases/fieldsink).
 
 func TestFieldSinksFindings(t *testing.T) { checkCase(t, "fieldsink") }
 

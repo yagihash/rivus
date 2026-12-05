@@ -2,7 +2,7 @@
 // interfaces and function values.
 //
 // The builder is an interface so that every language can bring its own
-// implementation (ADR-018): Go uses CHA refined by VTA, Dart will use the
+// implementation: Go uses CHA refined by VTA, Dart will use the
 // type flow analysis of the Dart VM, and so on. Go specific algorithms must
 // not leak out of this package.
 package callgraph

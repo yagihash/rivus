@@ -18,7 +18,7 @@ import (
 )
 
 // The analysis runs the components of a level at the same time. The order in which they
-// finish must not reach the output (ADR-049, ADR-054): the same input gives the same bytes,
+// finish must not reach the output: the same input gives the same bytes,
 // whatever GOMAXPROCS and -workers are. A write that goes into the shared state in the order
 // of the goroutines (pendingGlobals before commitGlobals sorted it) shows here as a path
 // that starts in a different writer, and a different fingerprint["path@1"] (which `rivus
@@ -47,7 +47,7 @@ func stable(t *testing.T, out []byte) []byte {
 			}
 		}
 	}
-	// what this run did with the memory (ADR-121): the peak and the share of the collector move with the load, like a clock
+	// what this run did with the memory: the peak and the share of the collector move with the load, like a clock
 	if sm, ok := rep["summary"].(map[string]any); ok {
 		for _, k := range machineSummaryKeys {
 			delete(sm, k)
@@ -61,7 +61,7 @@ func stable(t *testing.T, out []byte) []byte {
 }
 
 // analyzeWith runs `rivus analyze args...` in dir with GOMAXPROCS=procs ("": the default). The input is one that
-// converges: exit code 4 (the analysis is not complete, ADR-120) fails the test. Before the exit code existed a run
+// converges: exit code 4 (the analysis is not complete) fails the test. Before the exit code existed a run
 // that did not converge was 0, and a test that accepts 4 would pass when every run stops by the pass limit (the runs
 // are the same as each other, so a determinism test does not see it).
 func analyzeWith(t *testing.T, dir, procs string, args ...string) []byte {
@@ -229,7 +229,7 @@ func stepFuncs(steps []taint.Step) string {
 // TestDeterministicLargeSCC: testdata/scc has a strongly connected component of 8 functions or more, which is
 // gone through round by round (engine.go: parallelSCC), each function against the summaries the last round left,
 // whatever -workers is. The other inputs of these tests have no such component. With -workers 1 it used to be gone
-// through one function at a time, so the representative paths and the stats differed (R-43, #96). The whole
+// through one function at a time, so the representative paths and the stats differed (R-43). The whole
 // output (findings, uncertainties, stats) is the same for -workers 1, 2, 16 and the default.
 func TestDeterministicLargeSCC(t *testing.T) {
 	dir := filepath.Join(testutil.Testdata(), "..", "scc")
@@ -267,12 +267,12 @@ func TestDeterministicParamshare(t *testing.T) {
 	}
 }
 
-// TestDeterministicCuratedGo: bench/go-curated.
+// TestDeterministicCuratedGo: testdata/go-curated.
 func TestDeterministicCuratedGo(t *testing.T) {
 	if testing.Short() {
-		t.Skip("many runs of the analysis of bench/go-curated: main と週 1 回の CI で実行される(PR は -short)")
+		t.Skip("many runs of the analysis of testdata/go-curated: main と週 1 回の CI で実行される(PR は -short)")
 	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +302,7 @@ func sameEveryTimeIR(t *testing.T, dir string, stream []byte) {
 // TestDeterministicDogfood: rivus analysed by rivus. Only the findings are compared (paths and
 // fingerprints included): the `functions` count of a run is one more or less from one run to the
 // next (6676 to 6678 in rivus itself, same binary, nothing changed: the wrappers go/ssa makes, not
-// an order of the engine; not looked into: yagihash/rivus #84. The test hides it on purpose, and says so: when
+// an order of the engine; not looked into. The test hides it on purpose, and says so: when
 // it is fixed, compare `stats` too), and a run that the clock stopped (-timeout, on a loaded
 // machine) is a different analysis, so it is not compared.
 func TestDeterministicDogfood(t *testing.T) {
@@ -315,7 +315,7 @@ func TestDeterministicDogfood(t *testing.T) {
 	finished := 0
 	for _, procs := range []string{"1", "4", ""} {
 		for i := 0; i < 1; i++ {
-			out := analyzeMayStop(t, root, procs, "-rules", "dogfood/rules.yaml", "-timeout", "120s", "./...")
+			out := analyzeMayStop(t, root, procs, "-rules", "testdata/dogfood/rules.yaml", "-timeout", "120s", "./...")
 			var rep struct {
 				Findings json.RawMessage `json:"findings"`
 				Stats    struct {
@@ -346,12 +346,12 @@ func TestDeterministicDogfood(t *testing.T) {
 
 // TestDeterministicPassStats: the diagnostics of -pass-stats (pass_changes, unmodeled_top) are
 // in `stats`, which stable() compares (it hides only the clocks), so they are the same on every
-// run and under every number of workers (ADR-061).
+// run and under every number of workers.
 func TestDeterministicPassStats(t *testing.T) {
 	if testing.Short() {
-		t.Skip("many runs of the analysis of bench/go-curated with -pass-stats: main と週 1 回の CI で実行される(PR は -short)")
+		t.Skip("many runs of the analysis of testdata/go-curated with -pass-stats: main と週 1 回の CI で実行される(PR は -short)")
 	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +361,7 @@ func TestDeterministicPassStats(t *testing.T) {
 // TestPassStatsChangeNothing: with -pass-stats the report has the new fields, and nothing else
 // differs from the report without it.
 func TestPassStatsChangeNothing(t *testing.T) {
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +396,7 @@ func TestPassStatsChangeNothing(t *testing.T) {
 	}
 }
 
-// A run that is narrowed to one command also lists the sites of the other packages of the module (ADR-114): the output is
+// A run that is narrowed to one command also lists the sites of the other packages of the module: the output is
 // the same every time, whatever -workers and GOMAXPROCS are.
 func TestNarrowedRunIsTheSameEveryTime(t *testing.T) {
 	t.Parallel()

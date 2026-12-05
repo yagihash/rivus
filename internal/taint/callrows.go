@@ -294,7 +294,7 @@ func (s *state) applyMethodRow(cc *callCtx, row model.CallRow) {
 			// a type of the standard library that writes by itself (a `Vec<u8>`, a `String`) has its own method: the
 			// project's implementations are of other types. A wrapper that hands the call to what it holds (a
 			// `Box<W>`, an `Rc`) may have one of them inside: when what it holds is not seen (heldType), all of them
-			// stay (#242)
+			// stay
 			return
 		}
 	}

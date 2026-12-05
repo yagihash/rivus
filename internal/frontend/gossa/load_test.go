@@ -111,7 +111,7 @@ func TestImplementations(t *testing.T) {
 }
 
 // A package outside a module (a file named on the command line) has no Module, as the standard library
-// has none: it is the code to analyse, so its bodies are built (yagihash/rivus #51).
+// has none: it is the code to analyse, so its bodies are built.
 func TestLoadOutsideModuleWithDeps(t *testing.T) {
 	dir := t.TempDir()
 	src := "package main\n\nfunc Source() string { return \"x\" }\nfunc Sink(s string) {}\n\nfunc main() { Sink(Source()) }\n"
@@ -190,7 +190,7 @@ func bodiedFuncs(prog *ssa.Program) map[*ssa.Function]bool {
 // The set of functions that have a body is closed: asking Origin of each
 // function (which makes the body of a generic function when it is asked)
 // does not add one. If it did, the set that Load gives would depend on the
-// order the loop sees the functions in (ADR-118, (ii)).
+// order the loop sees the functions in ((ii)).
 func TestLoadFunctionSetIsClosed(t *testing.T) {
 	p := loadClosedFuncSrc(t)
 	before := bodiedFuncs(p.SSA)

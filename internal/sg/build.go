@@ -611,7 +611,7 @@ func (p *Program) infoOf(in *ir.Instr) *InstrInfo {
 }
 
 // SetCellCandidates gives a call of a function value that had no candidate the functions that the taint analysis read
-// from the cell of the called value (internal/taint, docs/issues/210). It is for the graph that is written after the
+// from the cell of the called value (internal/taint). It is for the graph that is written after the
 // analysis; the analysis does not read it again. The candidates are not bound to a closure (Bind is nil) and none is
 // chosen by a parameter (Param -1).
 func (p *Program) SetCellCandidates(in *Instr, ids []string) {

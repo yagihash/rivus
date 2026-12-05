@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// Function values that are held in a cell (docs/issues/210, stage 1). A closure that is put in a field, a container, a
+// Function values that are held in a cell (stage 1). A closure that is put in a field, a container, a
 // top-level variable or a list and called through it is followed: the summary of each function that the cell holds is
 // applied at the call, and the call says that the candidates were added (unresolved_callee, func_cells), also on the
 // finding that goes through it. The cell is told by its root: a function put in the object of one allocation is not called

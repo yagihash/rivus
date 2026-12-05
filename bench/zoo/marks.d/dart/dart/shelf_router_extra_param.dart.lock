@@ -1,3 +1,0 @@
-dart	dart/shelf_router_extra_param.dart	elsewhere	@elsewhere(go: F/pkg/gin/query)	-
-dart	dart/shelf_router_extra_param.dart	sink-none	@sink(none)	Future<void> fixed() async { @fixed
-dart	dart/shelf_router_extra_param.dart	sink-none	@sink(none) @nosink(dart-shelf-router-extra-param-decoy)	Future<void> decoy() async { @decoy

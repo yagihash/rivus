@@ -4,7 +4,7 @@ import "golang.org/x/tools/go/packages"
 
 // VerifiedGo is the minor of the Go language that this rivus was verified with: the go line of its own go.mod, minor only
 // (a patch release does not change the language, and comparing it would warn at every update of the toolchain). A project whose modules say
-// a newer go line is read by a rivus that was not checked against that language: summary.go_version says so (ADR-127). A test fails when the
+// a newer go line is read by a rivus that was not checked against that language: summary.go_version says so. A test fails when the
 // go line of go.mod and this value differ.
 const VerifiedGo = "1.27"
 

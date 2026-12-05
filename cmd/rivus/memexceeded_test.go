@@ -10,7 +10,7 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// The end of the run says what the memory limit did (ADR-121, "実行の終わりの報告"): summary.memory_peak_bytes,
+// The end of the run says what the memory limit did ("実行の終わりの報告"): summary.memory_peak_bytes,
 // memory_limit_exceeded (peak > limit) and gc_cpu_fraction. Only read; the result does not change.
 
 type memSummary struct {
@@ -22,11 +22,11 @@ type memSummary struct {
 	LiveMax  int64    `json:"live_heap_max_bytes"`
 }
 
-// genTarget builds the synthetic target of bench/go-scale (it holds a few tens of MB while it is analysed).
+// genTarget builds the synthetic target of the go-scale generator (it holds a few tens of MB while it is analysed).
 func genTarget(t *testing.T) string {
 	t.Helper()
 	gen := t.TempDir() + "/gen"
-	build := exec.Command("go", "build", "-o", gen, "./bench/go-scale/gen")
+	build := exec.Command("go", "build", "-o", gen, "./internal/testutil/goscalegen")
 	build.Dir = "../.."
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("building the generator: %v\n%s", err, out)
@@ -131,7 +131,7 @@ func TestMemoryLimitExceededKeepsResult(t *testing.T) {
 	}
 }
 
-// (f) models coverage says incomplete and incomplete_reasons at the top, as query and resolve do (ADR-120, #195): from the
+// (f) models coverage says incomplete and incomplete_reasons at the top, as query and resolve do: from the
 // analysis of the code now and from an index, complete (false, []) or not.
 func TestModelsCoverageSaysIncomplete(t *testing.T) {
 	t.Parallel()
@@ -157,7 +157,7 @@ func TestModelsCoverageSaysIncomplete(t *testing.T) {
 	idx, _ = w.index("idx-timeout", "-timeout", "1ns")
 	out, code = w.runCode("models", "coverage", "-index", idx)
 	if code != 0 {
-		t.Errorf("index, timeout: a saved index ends with 0 (ADR-120), got %d", code)
+		t.Errorf("index, timeout: a saved index ends with 0, got %d", code)
 	}
 	wantState(t, w.top(out), true, []string{report.ReasonTimeout})
 }

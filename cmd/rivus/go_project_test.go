@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// The project is the packages of the same module (ADR-114), not only the ones the pattern names: the pattern says what is
+// The project is the packages of the same module, not only the ones the pattern names: the pattern says what is
 // asked for, and the sources and sinks of every package of the module that the analysis reaches are listed. A run that is
 // narrowed to one command has the same findings, for the flows that start there, as one of the whole module; the
 // functions of the module are not counted as dependencies.
@@ -73,7 +73,7 @@ func TestPackagesOfTheSameModuleAreTheProject(t *testing.T) {
 }
 
 // A module that go.work lists is the project, and so is one that a replace directive points to by a directory; -dep-dir
-// reads the packages under a directory as dependencies, and says so in summary.dep_dirs (ADR-114).
+// reads the packages under a directory as dependencies, and says so in summary.dep_dirs.
 func TestWorkspaceAndReplacedModulesAreTheProject(t *testing.T) {
 	t.Parallel()
 	type result struct {

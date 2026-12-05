@@ -15,12 +15,12 @@ import (
 
 // zooDeepParts are the rows whose path is longer than the engine keeps (K steps, 3): their findings are
 // told by field_imprecision (path_limit) and never by the field itself, until the path is kept as far as the
-// rule asks (docs/DESIGN-field-sinks.md, stage 4). The reason is the one of the @fp of the cell.
+// rule asks (stage 4). The reason is the one of the @fp of the cell.
 var zooDeepParts = map[string]string{
 	"zoo/mark.SinkTask": "struct-field-deep: Task.*.MessageType.*.HTTPRequest.*.URL is 7 steps",
 }
 
-// TestZooFieldSinkRowsAreHit is the gate of the dead rows for the parts of a sink (docs/DESIGN-field-sinks.md 3): a
+// TestZooFieldSinkRowsAreHit is the gate of the dead rows for the parts of a sink: a
 // misspelled path, or a field that a version of a library renamed, would be quiet for ever, and look like
 // a decoy. Every sink of the rules of the zoo that names a field must be reached by a flow that the cells
 // have, through the field itself (a finding with no uncertainty of the field); none of them may have

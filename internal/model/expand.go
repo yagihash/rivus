@@ -11,7 +11,7 @@ import (
 // It protects against a rule that expands over an interface implemented
 // everywhere. In the code measured so far, the interfaces that taint rules
 // are written for have at most about twenty implementations; fmt.Stringer
-// had 165 (ADR-030).
+// had 165.
 const DefaultMaxImplementations = 300
 
 // Resolver finds the implementations of an interface method.

@@ -33,7 +33,7 @@ func TestPruneDepsKeepsWhatTheProjectReaches(t *testing.T) {
 	}
 }
 
-// The initializer of a global that a kept function reads is kept (yagihash/rivus #60).
+// The initializer of a global that a kept function reads is kept.
 func TestPruneDepsKeepsTheInitializerOfAGlobalThatIsRead(t *testing.T) {
 	p := &Program{Funcs: []*Func{
 		{ID: "own", Blocks: []Block{{Instrs: []Instr{{Op: OpGlobalLoad, Global: "dep.table"}}}}},

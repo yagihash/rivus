@@ -14,7 +14,7 @@ import (
 )
 
 // The same query on the same report gives the same output, also when sites
-// share a position (a field source and the write that follows it) (#10).
+// share a position (a field source and the write that follows it).
 func TestQueryOutputIsDeterministic(t *testing.T) {
 	pos := ir.Position{File: "a.go", Offset: 10, Line: 1, Column: 1}
 	r := &Report{}
@@ -39,7 +39,7 @@ func TestQueryOutputIsDeterministic(t *testing.T) {
 }
 
 // A matched site with no finding carries its fingerprint, so what query
-// printed can be handed to resolve as it is (#11).
+// printed can be handed to resolve as it is.
 func TestQueryMatchedSiteWithoutFindingKeepsFingerprint(t *testing.T) {
 	r := &Report{Sites: []*sites.Site{{
 		ID: "k1:aa", Role: "sink", Symbol: "snk", Func: "f",

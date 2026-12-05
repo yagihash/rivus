@@ -151,7 +151,7 @@ func zooParseFindings(t *testing.T, out []byte) []string {
 // are the same. GOFLAGS=-tags=zooexec makes the loader read mark_exec.go and the harness of the cases too.
 func TestZooMarkIndependent(t *testing.T) {
 	dir := zooRoot(t)
-	// mark is a package of the zoo's module, so its real implementation is project code when it is read (ADR-114): the
+	// mark is a package of the zoo's module, so its real implementation is project code when it is read: the
 	// flows that it has of its own are not the cells'. The promise is about the findings of the cells.
 	ofCells := func(fs []string) []string {
 		var out []string
@@ -174,5 +174,5 @@ func TestZooMarkIndependent(t *testing.T) {
 }
 
 // zooGoDepDirs are the directories of the Go zoo that stand for libraries: zoodep is put in place by a replace, and a replace
-// to a directory is the project (ADR-114), so the run says that it is read as a dependency.
+// to a directory is the project, so the run says that it is read as a dependency.
 var zooGoDepDirs = []string{"dep"}

@@ -8,7 +8,7 @@ import (
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
-// The limits that stop the analysis of a function are told apart (ADR-054): the work limit is the same
+// The limits that stop the analysis of a function are told apart: the work limit is the same
 // on any machine, the two clocks are not, and the result says which.
 func TestStoppedFunctionsSayWhichLimit(t *testing.T) {
 	prog := loadIR(t, testutil.Testdata(), "./cases/inter/...")

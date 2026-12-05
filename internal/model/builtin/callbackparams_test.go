@@ -11,7 +11,7 @@ import (
 )
 
 // The rows of go-callbacks.yaml that say `params` say what the signatures of the standard library say (go/types),
-// and the twelve functions whose callbacks the advice of CallWarnings knows (#243) all say it.
+// and the twelve functions whose callbacks the advice of CallWarnings knows all say it.
 func TestCallbackParamsKnown(t *testing.T) {
 	sets, err := builtin.Load()
 	if err != nil {

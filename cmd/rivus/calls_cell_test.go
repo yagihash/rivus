@@ -11,7 +11,7 @@ import (
 	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
-// A row of calls of a package says `checked_by: cell` (docs/MODELING.md, section 3): no harness runs the package (it is the
+// A row of calls of a package says `checked_by: cell` (section 3): no harness runs the package (it is the
 // code of a third party), and a cell of the zoo holds the row instead. The cell is a file of a `cells` tree of the zoo that
 // calls the function of the row, and that has a mark that says what the analysis finds there: @sink(<id>) (not `none`) or
 // @miss(<kind>). The marks are checked by the zoo tests of the language. This test checks that the cell is there, so that
@@ -68,7 +68,7 @@ func cellRowProblems(declared map[string]string, callers map[string][]string, he
 			}
 		}
 		if !ok {
-			bad = append(bad, sym+" ("+file+"): says checked_by: cell, and no cell of the zoo that has a @sink or @miss mark calls it. Add the cell (bench/zoo-<language>/cells), or take checked_by out if a harness can call it")
+			bad = append(bad, sym+" ("+file+"): says checked_by: cell, and no cell of the zoo that has a @sink or @miss mark calls it. Add the cell (testdata/zoo-<language>/cells), or take checked_by out if a harness can call it")
 		}
 	}
 	sort.Strings(bad)

@@ -18,7 +18,7 @@ import (
 
 // schemaShapes is the hash of the shape of the stream (the names and the types of the fields that the JSON carries) for each version of the
 // schema. The version goes up for every change of the shape, an added field too: an extractor that is older than the reader does not write
-// what the reader now expects, and nothing in the stream says so (#109). To change the shape: raise SchemaVersion here (internal/ir/ir.go),
+// what the reader now expects, and nothing in the stream says so. To change the shape: raise SchemaVersion here (internal/ir/ir.go),
 // in extractor/rust/src/irjson.rs, in extractor/dart/lib/irjson.dart and in extractor/dart/bin/rivus_dart.dart, change the first line of the
 // fixtures that hold a stream, and add the new hash to this table (the failure message prints it). Do not replace the hash of a version
 // that was released.

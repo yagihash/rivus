@@ -11,7 +11,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// maxGuards bounds the guards of one flow (ADR-006). Beyond it the flow is
+// maxGuards bounds the guards of one flow. Beyond it the flow is
 // kept without guards, which says "under any condition": more than the
 // truth, never less.
 const maxGuards = 4
@@ -88,7 +88,7 @@ func (d *dispatchSpec) excludes(c string) bool {
 // stdLeafType: the type is one of the standard library that writes by itself and holds no writer (a `Vec<u8>`, a `File`):
 // the implementations of the program are of other types. A type that may delegate to what it holds (`Box<W>`, `Rc`, `Arc`,
 // `RefCell`, `Mutex`, `BufWriter`, ...: the type arguments are not in the type) is not excluded, nor is one that is not
-// listed: when in doubt the flow stays (#242 is the same question for a receiver that is seen to be of one).
+// listed: when in doubt the flow stays.
 func stdLeafType(t string) bool {
 	if !isStdType(t) {
 		return false

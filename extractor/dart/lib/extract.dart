@@ -44,7 +44,7 @@ Future<void> extract(String root, StringSink sink,
   // *.freezed.dart are the usual `exclude`), which are code of the project all the same.
   final paths = <String>{};
   // The files of a package that its build does not ship (test/, integration_test/, benchmark/, tool/,
-  // example/) are not read unless --include-tests asks (ADR-062). A production file that imports one reads
+  // example/) are not read unless --include-tests asks. A production file that imports one reads
   // it as a dependency (below), so a flow through it is not lost.
   final testFiles = <String>{};
   final pkgCache = <String, bool>{};
@@ -121,7 +121,7 @@ Future<void> extract(String root, StringSink sink,
     AnalysisContext? visiting;
     // --body-replaced: the packages whose models stand for the code. Their libraries are built (the declarations
     // and the types are needed), but their files are not resolved and not lowered: the program has no function of
-    // them, as it has none after the filter of the core (docs/DESIGN-package-models.md 2).
+    // them, as it has none after the filter of the core.
     final replaced = _replacedPackages(bodyReplaced);
     final replacedFiles = <String>{};
     void visit(LibraryElement lib) {
@@ -208,7 +208,7 @@ Future<void> extract(String root, StringSink sink,
           }
         }
       }
-      // ADR-114: a package of the project that lies outside -C (a path: dependency, a member of a workspace) is
+      // A package of the project that lies outside -C (a path: dependency, a member of a workspace) is
       // project code when its directory is under -allow-deps-under: its sites are listed.
       final project = !p.isWithin(root, path) && _isAllowedProjectPath(path, allowDepsUnder);
       units.add(UnitInfo(prog, p.isWithin(root, path) ? p.relative(path, from: root) : path, r.unit, r.content, r.lineInfo, dep: !project));
@@ -283,7 +283,7 @@ int _declaredFunctions(LibraryElement lib) {
 
 /// Whether a file is under a directory that was given with --allow-deps-under, and is not in the pub cache, the SDK
 /// or Flutter (an allowed directory that holds the cache, such as the home directory, does not make the hosted
-/// packages the project's): the project's own packages outside -C (ADR-114).
+/// packages the project's): the project's own packages outside -C.
 bool _isAllowedProjectPath(String path, List<String> allow) {
   if (allow.isEmpty) return false;
   final base = _trustedDependencyRoots(const []);
@@ -304,7 +304,7 @@ List<String> _trustedDependencyRoots(List<String> extra) {
       (Platform.isWindows ? (env['LOCALAPPDATA'] == null ? null : p.join(env['LOCALAPPDATA']!, 'Pub', 'Cache')) : (home == null ? null : p.join(home, '.pub-cache')));
   if (cache != null) roots.add(p.normalize(p.absolute(cache)));
   // The SDK is two above the executable (<sdk>/bin/dart) only when that is an SDK: a compiled extractor in
-  // ~/bin would make the whole home directory trusted (yagihash/rivus #61).
+  // ~/bin would make the whole home directory trusted.
   final sdk = findSdk();
   if (sdk != null) {
     roots.add(sdk);
@@ -321,7 +321,7 @@ List<String> _trustedDependencyRoots(List<String> extra) {
 /// order: RIVUS_DART_SDK (named by the user); the SDK that the executable is in (<sdk>/bin/dart: `dart run`, or the
 /// extractor compiled and put in the SDK); the SDK of the `dart` that PATH finds (a compiled extractor, which is
 /// anywhere: `dart compile exe`, then `brew install`). Only a directory that is an SDK is taken: a compiled extractor in
-/// ~/bin would make the whole home directory trusted (yagihash/rivus #61).
+/// ~/bin would make the whole home directory trusted.
 String? findSdk({Map<String, String>? environment, String? executable}) {
   final env = environment ?? Platform.environment;
   final named = env['RIVUS_DART_SDK'];
@@ -832,7 +832,7 @@ class _Lower extends RecursiveAstVisitor<void> {
 
   /// A function that cannot be lowered (a null that the code did not expect, an analyzer that answers
   /// otherwise than the extractor was written for) is said in the stream, and costs that function only:
-  /// not the whole package (ADR-007: what could not be expressed is recorded, not dropped). It is said as `fn_skipped`
+  /// not the whole package (what could not be expressed is recorded, not dropped). It is said as `fn_skipped`
   /// (as the Rust extractor does), so that a call of it is followed as a call to a function that had a body; the reason is
   /// one line. The stack trace holds the paths of this machine: it goes to the standard error, not into the stream.
   void _guarded(String id, void Function() lower) {

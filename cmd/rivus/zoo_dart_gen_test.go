@@ -14,17 +14,17 @@ import (
 // What the Dart zoo derives from its directories, so that a pull request that adds a cell (or a skeleton package) touches
 // only the files of that cell, and no list that every other pull request touches too:
 //
-//   - bench/zoo-dart/exec/lib/cases.dart (the imports and the registerAll() of the cells) is generated from the files of
-//     bench/zoo-dart/cells/lib that have a `void register()`. It is not committed (.gitignore): the tests write it
+//   - testdata/zoo-dart/exec/lib/cases.dart (the imports and the registerAll() of the cells) is generated from the files of
+//     testdata/zoo-dart/cells/lib that have a `void register()`. It is not committed (.gitignore): the tests write it
 //     (zooDartRoot), and `make zoo-dart-gen` writes it for `dart analyze` and for a person who runs dart by hand.
-//   - bench/zoo-dart/cells/pubspec.yaml has a path dependency for every directory of cells/packages (in the order of the names),
-//     and bench/zoo-dart/exec/pubspec.yaml has the dependency_overrides of the skeleton packages that name a real package of the
+//   - testdata/zoo-dart/cells/pubspec.yaml has a path dependency for every directory of cells/packages (in the order of the names),
+//     and testdata/zoo-dart/exec/pubspec.yaml has the dependency_overrides of the skeleton packages that name a real package of the
 //     harness (a `zoo_exec_override: <range>` line in the pubspec.yaml of the skeleton: the cells are read as the skeleton and run
-//     as the real package that `test` brings, see docs/DESIGN-package-models.md 6.8). Both are written like cases.dart and are not
+//     as the real package that `test` brings). Both are written like cases.dart and are not
 //     committed (.gitignore): two pull requests that add a skeleton package do not touch a file in common.
 
 const zooDartPubspecHead = `name: zoo_cells
-description: "The cells of the Dart zoo (docs/DESIGN-zoo.md). rivus analyses this directory."
+description: "The cells of the Dart zoo. rivus analyses this directory."
 publish_to: none
 environment:
   sdk: ^3.10.0
@@ -32,7 +32,7 @@ dependencies:
 `
 
 const zooDartExecPubspecHead = `name: zoo_exec
-description: "The harness of the Dart zoo (docs/DESIGN-zoo.md): runs the cases with the recording zoo_mark. rivus does not analyse it."
+description: "The harness of the Dart zoo: runs the cases with the recording zoo_mark. rivus does not analyse it."
 publish_to: none
 environment:
   sdk: ^3.10.0

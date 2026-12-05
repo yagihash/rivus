@@ -7,7 +7,7 @@ import (
 )
 
 // A visit of a function that is cut short (its budget, or the time limit) does
-// not take away what an earlier, complete visit found (#19).
+// not take away what an earlier, complete visit found.
 func TestCutRevisitKeepsEarlierFindings(t *testing.T) {
 	rules := testutil.Rules(t)
 	l := loadIR(t, testutil.Testdata(), "./cases/...")

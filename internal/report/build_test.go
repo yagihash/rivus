@@ -10,7 +10,7 @@ import (
 )
 
 // With nothing found, the arrays of the output are empty arrays, not null, at
-// every detail level (#15).
+// every detail level.
 func TestBuildEmptyArraysAreNotNull(t *testing.T) {
 	// what the engine returns when nothing is found: nil slices
 	rep := Build(nil, nil, &sites.Result{}, &taint.Result{}, &model.Rules{})

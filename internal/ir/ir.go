@@ -1,5 +1,5 @@
 // Package ir defines the neutral intermediate representation that every
-// extractor produces and the core analyses (ARCHITECTURE 2, ADR-003, ADR-039).
+// extractor produces and the core analyses (ARCHITECTURE 2).
 //
 // A function is a control flow graph of basic blocks. Values live in named
 // local variables that may be assigned more than once: there are no φ
@@ -17,7 +17,7 @@ import (
 )
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
-// write the new field, and the reader refuses it: #109); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
+// write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
 const SchemaVersion = "rivus.ir/1"
 
 type (
@@ -114,7 +114,7 @@ type BodyNotRead struct {
 // FnSkipped is a function whose body the extractor could not read: the compiler's interface stopped on it (Rust:
 // rustc_public panics on an async closure; Dart: the analyzer answered otherwise than the extractor was written for), so the function
 // is not in the program, and the extractor read the others
-// (docs/DESIGN-rust-extractor-panic.md). A call of it is followed as a call to a function with no body.
+// . A call of it is followed as a call to a function with no body.
 type FnSkipped struct {
 	// Unit is the unit of the function (Rust: the crate).
 	Unit string `json:"unit"`
@@ -126,7 +126,7 @@ type FnSkipped struct {
 }
 
 // TestsSkipped says what an extractor did not read because the build of the project does not ship it
-// (ADR-062): the test files, the tests, examples and benchmarks of a crate, the dependencies that are
+// : the test files, the tests, examples and benchmarks of a crate, the dependencies that are
 // declared for development only. The same shape for every language.
 type TestsSkipped struct {
 	// Files are the test files that were not read (Go: _test.go; Dart: the files of test/, integration_test/,
@@ -200,7 +200,7 @@ func (t *TestsSkipped) Describe() string {
 }
 
 // TypeClass is what the engine asks of a type; the structure of types is not
-// carried (ADR-039).
+// carried.
 type TypeClass string
 
 const (
@@ -273,7 +273,7 @@ type Func struct {
 	// Init marks the initializer of a variable (the function that stores its value, named
 	// "<global>$init"): it runs when the variable is first read, so it is an entry, but it
 	// is not where a program starts: a library that has only these still starts from its
-	// exported functions (yagihash/rivus #60).
+	// exported functions.
 	Init bool `json:"init,omitempty"`
 	// Symbol is the name the rules use for the function: the declared
 	// function or method (empty for an anonymous or a synthetic function).
@@ -295,7 +295,7 @@ type Func struct {
 	// implements (an extractor lists them, outside the language's own library). One of them
 	// that no function of the code being analysed has as its symbol is a method that a
 	// framework declares: this one is called by the framework, and the program does not
-	// start there (Program.FrameworkCallbacks, ADR-073). Dart only for now.
+	// start there (Program.FrameworkCallbacks). Dart only for now.
 	Overrides []string `json:"overrides,omitempty"`
 }
 
@@ -615,7 +615,7 @@ type Program struct {
 	Globals []Global `json:"globals,omitempty"`
 	// TypeAliases are the names that stand for another type (Go's `type A = B`).
 	// A type in the IR keeps the name the code used; a rule that names the
-	// alias and one that names the type behind it both match (ADR-083).
+	// alias and one that names the type behind it both match.
 	TypeAliases []TypeAlias `json:"type_aliases,omitempty"`
 	// The texts an extractor in another process writes, because the core
 	// cannot ask it for them (see StreamTexts).
@@ -629,10 +629,10 @@ type Program struct {
 	// is then one that may be called from outside. An extractor that does not say so (an older one) leaves no
 	// function private, and the program is not read as a closed world: nothing is known of what calls it.
 	CallerMarks bool `json:"caller_marks,omitempty"`
-	// TestsSkipped is what was not read because the build does not ship it (ADR-062).
+	// TestsSkipped is what was not read because the build does not ship it.
 	TestsSkipped *TestsSkipped `json:"tests_skipped,omitempty"`
-	// BodiesNotRead is what the extractor did not read because it was told the models stand for the package
-	// (docs/DESIGN-package-models.md 2): per unit, how many functions it has that were left without a body. Empty
+	// BodiesNotRead is what the extractor did not read because it was told the models stand for the package:
+	// per unit, how many functions it has that were left without a body. Empty
 	// when the extractor was told no such package.
 	BodiesNotRead []BodyNotRead `json:"bodies_not_read,omitempty"`
 	// FnSkipped are the functions whose body the extractor could not read, one by one (see FnSkipped).
@@ -757,13 +757,13 @@ func (s fileSet) list() []string {
 const (
 	ValueCandidateLimit = "candidate_limit"
 	// ValueEnumerateMost is the number of candidates beyond which the enumeration of a call of a function value (Dart,
-	// internal/valuecalls) leaves the call unresolved (ADR-050; 8 until 2026-11-22, then 32: measured, and the cost did
+	// internal/valuecalls) leaves the call unresolved (8 until 2026-11-22, then 32: measured, and the cost did
 	// not change on the benches).
 	ValueEnumerateMost = 32
 	// NarrowOriginMost is the number of functions beyond which the narrowing of Rust's Fn::call by the origin of the
 	// receiver (internal/valuecalls/narrow.go, decide) does not narrow: the call keeps every candidate. It limits the work
 	// of walking the origins, not the candidates; a larger value narrows more, so the edges are fewer. At 32 the 34
-	// closures passed to one helper were not narrowed (ADR-050).
+	// closures passed to one helper were not narrowed.
 	NarrowOriginMost      = 1024
 	ValueCallerDepthLimit = "caller_depth_limit"
 	// ValuePartial: some functions were found (they are ValueCands) but not every caller's value
@@ -819,7 +819,7 @@ type TypeAlias struct {
 // CanonType returns the aliases of the program as a TypeCanon: Canon gives the type behind the
 // aliases of a type name, so two names of one type give one result. The aliases are resolved wherever
 // they stand in the type, not only at its head: under the pointer and slice prefixes, and inside
-// `map[string]Alias`, `Foo[Alias]`, `[]*Alias`, a function type (ADR-083). Without aliases it is the
+// `map[string]Alias`, `Foo[Alias]`, `[]*Alias`, a function type. Without aliases it is the
 // identity. It is a value with a method, not a func value: a closure handed to a helper that calls it
 // is a capture rivus does not follow (capture_unbound).
 func (p *Program) CanonType() TypeCanon {

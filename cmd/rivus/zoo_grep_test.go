@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The two greps of docs/DESIGN-zoo.md section 11:
+// The two greps:
 //   - no personal information (a home path, a mail address) in what the zoo holds (the repository is public);
 //   - no special treatment of the zoo in the engine (internal/, and cmd/ apart from the tests): a name of the
 //     zoo, of its sinks, or a marker pattern there would make the zoo green by what it is called.
@@ -18,7 +18,7 @@ func TestZooGreps(t *testing.T) {
 		t.Fatal(err)
 	}
 	personal := regexp.MustCompile(`(/Users/|/home/[a-z]|[A-Za-z0-9._-]+@[A-Za-z0-9-]+\.[a-z]{2,})`)
-	for _, d := range []string{"bench/zoo", "bench/zoo-go", "bench/zoo-dart", "bench/zoo-rust", "bench/zoo-go-pkg", "bench/zoo-rust-pkg"} {
+	for _, d := range []string{"testdata/zoo", "testdata/zoo-go", "testdata/zoo-dart", "testdata/zoo-rust", "testdata/zoo-go-pkg", "testdata/zoo-rust-pkg"} {
 		filepath.Walk(filepath.Join(root, d), func(p string, info os.FileInfo, err error) error {
 			if err != nil {
 				return nil

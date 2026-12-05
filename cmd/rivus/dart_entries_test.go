@@ -12,18 +12,18 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// A Flutter-shaped app (bench/zoo-dart/app): main hands a widget to runApp, and the framework calls
+// A Flutter-shaped app (testdata/zoo-dart/app): main hands a widget to runApp, and the framework calls
 // the methods of the widget (build, initState, dispose) and the closure of a button. The code that was
 // read does not call them, but they override what a dependency declares, so the finding says
 // from_framework_callback, and not not_from_entry. A method that overrides a method of the app's own
-// class, and a function that nothing calls, stay not_from_entry (ADR-073). The comment of each sink in
+// class, and a function that nothing calls, stay not_from_entry. The comment of each sink in
 // the app says what its finding must have.
 func TestDartFrameworkCallbacks(t *testing.T) {
 	t.Parallel()
 	if os.Getenv("RIVUS_DART") == "" {
 		skipOrFail(t, "RIVUS_DART")
 	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "zoo-dart", "app"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "zoo-dart", "app"))
 	if err != nil {
 		t.Fatal(err)
 	}

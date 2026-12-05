@@ -8,7 +8,7 @@ import (
 )
 
 // The first line of `rivus version` is the one that a script (and the test of a formula) can read: "rivus <version> ... <os>/<arch> <go>". The lines
-// after it are the version of the schema and the extractors (ADR-126).
+// after it are the version of the schema and the extractors.
 func TestVersionIsOneLine(t *testing.T) {
 	t.Parallel()
 	for _, arg := range []string{"version", "--version"} {

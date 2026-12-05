@@ -13,7 +13,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// Diagnostics (ADR-061). They say what the run did, and change nothing in what it finds: they are
+// Diagnostics. They say what the run did, and change nothing in what it finds: they are
 // asked for (Options.PassStats, Options.TraceElement), and the results are the same with and without them.
 
 func hash64(s string) uint64 {
@@ -456,7 +456,7 @@ func (e *Engine) dispatchCandidates() *DispatchCandidates {
 }
 
 // ValueCandidateBuckets are the buckets of summary.value_candidates, in the order of the numbers. The edge is at
-// ir.ValueEnumerateMost (32): a call that was found with 33 or more is the one that rivus leaves unresolved (ADR-050).
+// ir.ValueEnumerateMost (32): a call that was found with 33 or more is the one that rivus leaves unresolved.
 var ValueCandidateBuckets = []string{"0", "1", "2-5", "6-20", "21-32", "33+"}
 
 // ValueCandidateBucket is the bucket of a call of a function value that was found with n functions.

@@ -13,7 +13,7 @@ import (
 )
 
 // A function whose local analysis does not reach a fixed point is named once,
-// however many times it is analysed again (#20).
+// however many times it is analysed again.
 func TestNotConvergedNamesAFunctionOnce(t *testing.T) {
 	const n = 61
 	var vars, lhs, rhs []string

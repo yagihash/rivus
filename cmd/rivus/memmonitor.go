@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// What the run did with its memory limit (ADR-121, "実行の終わりの報告"): the most memory that the Go runtime counted in use during
+// What the run did with its memory limit ("実行の終わりの報告"): the most memory that the Go runtime counted in use during
 // the run, and the share of the CPU time that went to the collector. Both are only read: nothing here changes what the analysis does
 // or finds.
 

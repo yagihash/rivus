@@ -15,7 +15,7 @@ import (
 // the crate re-exports at its root (main names it by the root path, the impls by where it is defined), a
 // function item given to a function that does not call it (also made a function pointer), and a closure
 // that captured a value (the alloc of its environment, not a make_closure). sg.Program.Reachable and the
-// graph (--from-entry) say the same (ADR-051, ADR-055).
+// graph (--from-entry) say the same.
 func TestRustReachesWhatTheFrameworkRuns(t *testing.T) {
 	t.Parallel()
 	bin := os.Getenv("RIVUS_RUST")

@@ -10,7 +10,7 @@ import (
 )
 
 // VerifiedVersion records which versions of a package the rows of a model were checked against
-// (docs/DESIGN-package-models.md, 6.7). It is a record: the analysis does not read it, and a row does not
+// (6.7). It is a record: the analysis does not read it, and a row does not
 // change with it. Comparing it with the versions a project uses is a separate piece of work.
 type VerifiedVersion struct {
 	// Package is the module path (Go), the package name (Dart) or the crate (Rust).

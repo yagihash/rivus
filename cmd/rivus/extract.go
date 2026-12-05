@@ -120,7 +120,7 @@ func runExtract(args []string) error {
 // the call graph is made on the program of the naive form, where the closures that bind one method (the "$bound" functions,
 // one for each place that takes the method as a value) are several functions of one name, the call graph says something
 // different of each, and which of them is converted depends on the order of a map: the candidates of the call in
-// one such closure were all of the implementations in one run and none in the next (found by bench/compare.sh --graph-check).
+// one such closure were all of the implementations in one run and none in the next.
 func extractLoadOptions(tests bool) gossa.Options {
 	return gossa.Options{Tests: tests, NaiveForm: true, WithLifted: true, OnLifted: goir.LiftedTable}
 }

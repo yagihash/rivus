@@ -12,11 +12,11 @@ import (
 	"testing"
 )
 
-// The Dart zoo (bench/zoo-dart, docs/DESIGN-zoo.md): the same as the Go one (zoo_test.go), with the Dart
+// The Dart zoo (testdata/zoo-dart): the same as the Go one (zoo_test.go), with the Dart
 // tools:
 //
-//   - bench/zoo-dart/cells is the package that rivus analyses (the cells, and the declarations of zoo_mark);
-//   - bench/zoo-dart/exec is the harness: the recording zoo_mark in its place (dependency_overrides) and
+//   - testdata/zoo-dart/cells is the package that rivus analyses (the cells, and the declarations of zoo_mark);
+//   - testdata/zoo-dart/exec is the harness: the recording zoo_mark in its place (dependency_overrides) and
 //     `dart test --coverage`;
 //   - TestZooExecDart runs the cases three times (variant 0, variant 1, variant 0 in the reverse order) and
 //     checks them; TestZooTruthDart holds the annotations to what was seen; TestZooDart runs rivus (the Dart
@@ -33,7 +33,7 @@ var (
 
 func zooDartRoot(t testing.TB) string {
 	t.Helper()
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "zoo-dart"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "zoo-dart"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func zooDartObserveOnce(t *testing.T, root string) (zooObserved, error) {
 	return zooCombine(obs, got)
 }
 
-// TestZooExecDart runs the self-check of zoo_mark (the constants and the probes of bench/zoo/spec.json, in both
+// TestZooExecDart runs the self-check of zoo_mark (the constants and the probes of testdata/zoo/spec.json, in both
 // variants) and the three runs of the cases.
 func TestZooExecDart(t *testing.T) {
 	root := zooDartRoot(t)
@@ -291,7 +291,6 @@ func TestZooDart(t *testing.T) {
 		zooDartAlone(t, root, lines, cells)
 	}
 	zooHeadline(t, "zoo-dart", lines, cells, obs, c)
-	zooParityDart(t, lines, cells)
 	logSilentMisses(t, "zoo-dart", c)
 }
 
@@ -394,147 +393,6 @@ func zooVulnMisses(lines []zooLine, c *zooCell) (miss int, refs [][]string) {
 				miss++
 				refs = append(refs, l.refs)
 			}
-		}
-	}
-	return
-}
-
-// zooParityDart compares the cells of the Dart zoo with the ones of the Go zoo (the common forms have the same name,
-// docs/DESIGN-zoo.md 4.2.2): a common cell in which Go finds the flow and Dart has a @miss says @ref(..., PARITY);
-// a Dart cell that Go does not have says why in @na(go: reason) (no such form in Go) or says where Go measures it in
-// @elsewhere(go: <a cell of zoo-go-pkg or a case of bench/gcp>), which is checked to be there; a Go cell that Dart does not have is in
-// bench/zoo-dart/na.txt (@na(F/<family>/<shape>: reason), a form that Dart has no counterpart of) or is still to be
-// written (stage 3), which is logged.
-func zooParityDart(t *testing.T, lines []zooLine, cells []*zooCell) {
-	t.Helper()
-	goLines, goCells := zooScan(t, zooRoot(t))
-	vulnMisses := zooVulnMisses
-	goCell := map[string]*zooCell{}
-	for _, c := range goCells {
-		goCell[c.name] = c
-	}
-	common, parity, onlyDart, onlyDartPending := 0, 0, 0, 0
-	var goNa, goTodo, goElsewhere, goElsewhereMiss []string // the cells that only Dart has: Go's side of the parity marks
-	targets := zooElsewhereTargets(t)
-	dartHas := map[string]bool{}
-	dartCell := map[string]*zooCell{}
-	for _, c := range cells {
-		dartHas[c.name] = true
-		dartCell[c.name] = c
-		gc := goCell[c.name]
-		for _, e := range zooElsewhereErrors(c, targets, gc != nil) {
-			t.Error(e)
-		}
-		if gc == nil {
-			if len(c.elsewhere) > 0 {
-				goElsewhere = append(goElsewhere, strings.TrimPrefix(c.name, "F/"))
-				if ref, ok := zooElsewhereRef(c); ok && targets[ref] {
-					goElsewhereMiss = append(goElsewhereMiss, strings.TrimPrefix(c.name, "F/"))
-				}
-			} else if len(c.na) == 0 {
-				t.Logf("%s: a common form, and zoo-go has no cell of this name yet", c.name)
-				onlyDartPending++
-				goTodo = append(goTodo, strings.TrimPrefix(c.name, "F/"))
-			} else {
-				onlyDart++
-				goNa = append(goNa, strings.TrimPrefix(c.name, "F/"))
-			}
-			continue
-		}
-		if len(c.na) > 0 {
-			t.Errorf("%s: has @na(%s), and zoo-go has a cell of this name", c.name, c.na[0])
-		}
-		common++
-		gm, _ := vulnMisses(goLines, gc)
-		m, refs := vulnMisses(lines, c)
-		if gm == 0 && m > 0 {
-			parity++
-			for _, r := range refs {
-				if !zooContains(r, "PARITY") {
-					t.Errorf("%s: a @miss of a common cell that zoo-go finds needs @ref(..., PARITY)", c.name)
-				}
-			}
-		}
-	}
-	nab, err := os.ReadFile(filepath.Join(zooDartRoot(t), "na.txt"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	na, todo := zooParityMarks(string(nab))
-	var naNames, todoNames []string
-	notYet, notApplicable := 0, 0
-	for _, c := range goCells {
-		_, isNa := na[c.name]
-		_, isTodo := todo[c.name]
-		switch {
-		case dartHas[c.name]:
-			if isNa || isTodo {
-				t.Errorf("%s: the Dart zoo has the cell, and na.txt says @na or @todo of it", c.name)
-			}
-		case isNa && isTodo:
-			t.Errorf("%s is both @na and @todo in na.txt", c.name)
-		case isNa:
-			notApplicable++
-			naNames = append(naNames, strings.TrimPrefix(c.name, "F/"))
-		default: // @todo, or no mark (stage 3, not written yet): both are "not yet"
-			notYet++
-			todoNames = append(todoNames, strings.TrimPrefix(c.name, "F/"))
-		}
-	}
-	zooParityLine(t, "zoo-dart", naNames, todoNames, nil, nil)
-	markedDart := 0
-	for _, n := range todoNames {
-		if _, ok := todo["F/"+n]; ok {
-			markedDart++
-		}
-	}
-	t.Logf("zoo-dart: @todo %d, marked in na.txt %d, not classified %d", len(todoNames), markedDart, len(todoNames)-markedDart)
-	// the other direction: the cells that Dart has and Go does not (@na(go: reason): no such form in Go; @elsewhere(go: where):
-	// measured in another place; a common form
-	// that zoo-go has not written yet is "not yet")
-	zooParityLine(t, "zoo-go", goNa, goTodo, goElsewhere, goElsewhereMiss)
-	// bench/zoo-go/parity-todo.txt: the marked part of goTodo (the names are counted once, in goTodo)
-	gnb, err := os.ReadFile(filepath.Join(zooRoot(t), "parity-todo.txt"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	goHas := map[string]bool{}
-	for n := range goCell {
-		goHas[n] = true
-	}
-	marked, errs := zooGoMarkErrors(string(gnb), dartCell, goHas)
-	for _, e := range errs {
-		t.Error(e)
-	}
-	t.Logf("zoo-go: @todo %d, marked in parity-todo.txt %d, not classified %d", len(goTodo), len(marked), len(goTodo)-len(marked))
-	// the five classes of the cells that Dart has, against Go (they add up to the cells of the Dart zoo)
-	t.Logf("zoo-go: parity classes: common %d | @na %d | @elsewhere %d | @todo %d | not classified %d | the cells of the Dart zoo %d", common, len(goNa), len(goElsewhere), len(marked), len(goTodo)-len(marked), len(cells))
-	t.Logf("zoo-dart: common cells %d | found in zoo-go and not in Dart %d (@ref(PARITY)) | only in Dart: %d with @na(go: reason), %d common and not yet in zoo-go | cells of zoo-go that Dart has no counterpart of (na.txt) %d, not written yet (stage 3) %d", common, parity, onlyDart, onlyDartPending, notApplicable, notYet)
-}
-
-// zooGoMarkErrors checks bench/zoo-go/parity-todo.txt, the Go side of the parity marks of the cells that only Dart has:
-// @todo(F/<family>/<shape>: PARITY: why) names a Dart cell that has no @na(go: ..) and that zoo-go has no cell of
-// (the count of the unmarked ones is "not classified"); @na is not written here (a Dart cell has @na(go: ..)).
-func zooGoMarkErrors(src string, dart map[string]*zooCell, goHas map[string]bool) (marked map[string]string, errs []string) {
-	na, marked := zooParityMarks(src)
-	for n := range na {
-		errs = append(errs, fmt.Sprintf("%s: @na in zoo-go/parity-todo.txt (write @na(go: reason) in the Dart cell)", n))
-	}
-	names := make([]string, 0, len(marked))
-	for n := range marked {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, n := range names {
-		switch c := dart[n]; {
-		case c == nil:
-			errs = append(errs, fmt.Sprintf("%s: @todo in zoo-go/parity-todo.txt, and the Dart zoo has no cell of this name", n))
-		case len(c.na) > 0:
-			errs = append(errs, fmt.Sprintf("%s: @todo in zoo-go/parity-todo.txt, and the Dart cell has @na(%s)", n, c.na[0]))
-		case len(c.elsewhere) > 0:
-			errs = append(errs, fmt.Sprintf("%s: @todo in zoo-go/parity-todo.txt, and the Dart cell has @elsewhere(%s)", n, c.elsewhere[0]))
-		case goHas[n]:
-			errs = append(errs, fmt.Sprintf("%s: @todo in zoo-go/parity-todo.txt, and zoo-go has a cell of this name", n))
 		}
 	}
 	return

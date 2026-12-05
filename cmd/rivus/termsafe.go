@@ -34,8 +34,8 @@ func sayWarnings(w io.Writer, warnings []string) {
 	}
 }
 
-// sanitizeForTerminal is what a child (a build script, cargo, an extractor) wrote, made safe to show on the terminal of the user (SBX-4,
-// docs/DESIGN-macos-sandbox.md): every byte that is not shown as text becomes `\xNN` (the byte in 2 hexadecimal digits), so that no control sequence
+// sanitizeForTerminal is what a child (a build script, cargo, an extractor) wrote, made safe to show on the terminal of the user (SBX-4):
+// every byte that is not shown as text becomes `\xNN` (the byte in 2 hexadecimal digits), so that no control sequence
 // of the terminal is made. The ones changed: the C0 controls (ESC, CR, NUL, ...), DEL, the C1 controls (U+0080 to U+009F, 8-bit CSI and
 // OSC among them; as the 2 bytes of their UTF-8 form), and a byte that is not valid UTF-8. LF and tab stay (a log needs them), and so does every other
 // valid text, except the characters that change the order in which text is shown or hide it (below). It is the one function that the output of a child goes through: sandboxResult (macOS and Linux), tailOf, the extractor on the host.

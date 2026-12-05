@@ -74,7 +74,7 @@ func TestRustExtractor(t *testing.T) {
 }
 
 // A toolchain that is not there is said as that, not as code that does not compile
-// (yagihash/rivus #49): a rustc that fails stands for the missing nightly.
+// : a rustc that fails stands for the missing nightly.
 func TestRustExtractorMissingToolchain(t *testing.T) {
 	t.Parallel()
 	bin := os.Getenv("RIVUS_RUST")
@@ -126,7 +126,7 @@ func TestRustToolchainHintMatches(t *testing.T) {
 
 // With --include-tests the library is built twice (as it is, and as its tests): they are one
 // crate, not two versions of it, and a function that the tests change (the closures and impls that
-// its calls may reach) is not a conflict (yagihash/rivus #68).
+// its calls may reach) is not a conflict.
 func TestRustExtractorIncludeTestsIsNotAConflict(t *testing.T) {
 	t.Parallel()
 	bin := os.Getenv("RIVUS_RUST")

@@ -53,7 +53,7 @@ type common struct {
 	deterministic bool
 	// allowDepsUnder: directories outside the project from which the Dart extractor may read dependencies.
 	allowDepsUnder multiFlag
-	// depDirs: directories whose Go packages are read as dependencies, although a replace or the module makes them the project (ADR-114).
+	// depDirs: directories whose Go packages are read as dependencies, although a replace or the module makes them the project.
 	depDirs multiFlag
 	// bodyReplaced are packages whose body the analysis does not read, besides the ones the rule files declare.
 	bodyReplaced multiFlag
@@ -61,7 +61,7 @@ type common struct {
 	// -body-replaced are left out): the run that a declaration is checked against.
 	readDeclared bool
 	// dropAfterRead leaves the declared packages to the filter of the IR (dropReplacedBodies) alone: the extractors read
-	// them, as they did before the extractors were told not to (docs/DESIGN-package-models.md 2).
+	// them, as they did before the extractors were told not to .
 	dropAfterRead bool
 	// extractorBodyReplaced are the packages the extractors of Dart and Rust are told not to read (loadLangs sets it).
 	extractorBodyReplaced []string
@@ -69,7 +69,7 @@ type common struct {
 	declIgnored int
 	// extractor, if set, makes the IR of the Go code in place of goir.Extract (a test sets it: extractor.go). No flag.
 	extractor *accept.Extractor
-	// irSpill keeps the functions of the IR in a file and reads them when a reader asks for them (ADR-123). It is on:
+	// irSpill keeps the functions of the IR in a file and reads them when a reader asks for them. It is on:
 	// a test sets it off to compare with the IR in memory. No flag and no variable: the result is the same.
 	irSpill bool
 }
@@ -90,7 +90,7 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.Var(&c.allowDepsUnder, "allow-deps-under", "Dart: a directory outside the project whose packages may be read as dependencies (repeatable). The package_config.json of the project says where its dependencies are, and it is not trusted: only the project, the pub cache and the SDKs are read without being asked (a monorepo's sibling packages need this)")
 	fs.Var(&c.depDirs, "dep-dir", "Go: a directory (relative to -C, or absolute) whose packages are read as dependencies (repeatable): their sources and sinks are not listed. Without it, the packages of the main module, of go.work and of a module that a replace points to by a directory are the project (a third-party copy that is put in place by a replace is the case for it). It is in summary.dep_dirs")
 	fs.BoolVar(&c.deterministic, "deterministic-only", false, "ignore the rules decided by an LLM (origin: llm)")
-	fs.Var(&c.bodyReplaced, "body-replaced", "PACKAGE: do not read the body of this package of the dependencies; the models stand for it (a call of its functions is the model's row, or unmodeled_library_call when there is none). The import path of a Go package, package:name of a Dart package, a Rust crate; the package named and no other, `PATH/...` for it and what is under it. For a try: the rule files declare it with body_replaced_packages, with the reason (repeatable; docs/MODELING.md)")
+	fs.Var(&c.bodyReplaced, "body-replaced", "PACKAGE: do not read the body of this package of the dependencies; the models stand for it (a call of its functions is the model's row, or unmodeled_library_call when there is none). The import path of a Go package, package:name of a Dart package, a Rust crate; the package named and no other, `PATH/...` for it and what is under it. For a try: the rule files declare it with body_replaced_packages, with the reason (repeatable)")
 	fs.BoolVar(&c.dropAfterRead, "drop-after-read", false, "read the packages that are declared as the extractors do without the declaration, and leave their functions out of the program afterwards (the result is the same as when the extractor does not read them; it takes more time and memory; to compare the two) (development)")
 	fs.BoolVar(&c.readDeclared, "read-declared-bodies", false, "read the body of the packages that the rule files and -body-replaced declare, as if there were no declaration: to compare the result with the one that leaves them out (summary.body_replaced_ignored says how many were left out)")
 	usual(fs, "C", "rules", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "allow-deps-under", "dep-dir", "deterministic-only", "body-replaced", "read-declared-bodies")
@@ -187,7 +187,7 @@ func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
 		f.Close()
 		if err != nil {
 			if project[path] {
-				// Not the message of the decoder: it quotes keys and values of the file (#69).
+				// Not the message of the decoder: it quotes keys and values of the file.
 				err = projectRuleError(path, err)
 			}
 			return nil, err
@@ -234,7 +234,7 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 		opts.OnLifted = goir.LiftedTable
 	}
 	if rules.HasDeclared() && !c.dropAfterRead {
-		// the extractor does not read what the models stand for (docs/DESIGN-package-models.md 2): the IR is the one
+		// the extractor does not read what the models stand for : the IR is the one
 		// that dropReplacedBodies would make
 		opts.ReplacedPackage = rules.ReplacedBody
 		opts.ReplacedFunc = func(id string) bool { return rules.ReplacedBody(taint.UnitOf(id)) }
@@ -346,7 +346,7 @@ func (r subtypeResolver) SubtypeMethods(super, with string) []model.MarkedMethod
 
 func (r subtypeResolver) CallsFunction(symbol string) bool { return ir.CallsFunction(r.src, symbol) }
 
-// testsSkipped is what was left out because the build does not ship it (ADR-062): the _test.go files, and what an
+// testsSkipped is what was left out because the build does not ship it: the _test.go files, and what an
 // extractor said it did not read. Nil when nothing was.
 func (l *loaded) testsSkipped() *ir.TestsSkipped {
 	var t *ir.TestsSkipped
@@ -371,7 +371,7 @@ func (l *loaded) loadErrors() []ir.LoadError {
 		return l.ir.LoadErrors
 	}
 	// With several languages, the errors of the Go packages are also in the
-	// program (goir.AddTexts copies them): each is counted once (#13).
+	// program (goir.AddTexts copies them): each is counted once.
 	out := append([]ir.LoadError(nil), l.gossa.LoadErrors...)
 	copied := map[ir.LoadError]int{}
 	for _, e := range l.gossa.LoadErrors {
@@ -461,7 +461,7 @@ func writeJSON(w io.Writer, v any) error {
 
 // target is the revision of the code that was analysed. For an IR stream the
 // code is not in the directory the command runs in, so a revision is recorded
-// only when -C says where it is (#12).
+// only when -C says where it is.
 func (c *common) target(fromIR bool) *vcs.Target {
 	if fromIR && !c.dirSet {
 		return nil
@@ -470,7 +470,7 @@ func (c *common) target(fromIR bool) *vcs.Target {
 }
 
 // insideDir fails when rulesDir, with every link in its path followed, is outside dir: the directory of the
-// rules that the analysed code brings must not be another place (yagihash/rivus #69).
+// rules that the analysed code brings must not be another place.
 func insideDir(dir, rulesDir string) error {
 	real, err := filepath.EvalSymlinks(rulesDir)
 	if err != nil {

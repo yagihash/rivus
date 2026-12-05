@@ -1,6 +1,6 @@
 //go:build darwin
 
-// The sandbox of macOS (Seatbelt, sandbox-exec). See docs/DESIGN-macos-sandbox.md. The types and the supervision are in sandbox.go.
+// The sandbox of macOS (Seatbelt, sandbox-exec). The types and the supervision are in sandbox.go.
 package sandbox
 
 import (

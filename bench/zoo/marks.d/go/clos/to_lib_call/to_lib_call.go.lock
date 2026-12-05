@@ -1,4 +1,0 @@
-go	clos/to_lib_call/to_lib_call.go	sink-none	@sink(none)	func fixed() { @fixed
-go	clos/to_lib_call/to_lib_call.go	sink-none	@sink(none)	func fixed() { @fixed
-go	clos/to_lib_call/to_lib_call.go	sink-none	@sink(none) @nosink(clos-to-lib-call-decoy)	func decoy() { @decoy
-go	clos/to_lib_call/to_lib_call.go	sink-none	@sink(none) @nosink(clos-to-lib-call-decoy)	func decoy() { @decoy

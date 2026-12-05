@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -104,4 +106,37 @@ func TestBinProblem(t *testing.T) {
 			t.Errorf("%s: refused = %v, want %v", c.name, got, c.bad)
 		}
 	}
+}
+
+// repoFiles: the paths (slash, from the root) of the files of the repository. In a git work tree the tracked files (all of them,
+// skip is not used); without git, a walk that does not enter the directories for which skip is true.
+func repoFiles(root string, skip func(rel string) bool) ([]string, error) {
+	cmd := exec.Command("git", "ls-files", "-z")
+	cmd.Dir = root
+	if out, err := cmd.Output(); err == nil {
+		var rels []string
+		for _, p := range strings.Split(string(out), "\x00") {
+			if p != "" {
+				rels = append(rels, p)
+			}
+		}
+		return rels, nil
+	}
+	var rels []string
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(root, p)
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if rel != "." && skip(rel) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		rels = append(rels, rel)
+		return nil
+	})
+	return rels, err
 }

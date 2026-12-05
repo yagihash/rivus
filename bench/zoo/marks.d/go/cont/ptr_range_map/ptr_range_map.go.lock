@@ -1,2 +1,0 @@
-go	cont/ptr_range_map/ptr_range_map.go	sink-none	@sink(none)	func decoy() { @decoy
-go	cont/ptr_range_map/ptr_range_map.go	sink-none	@sink(none)	func fixed() { @fixed

@@ -61,7 +61,7 @@ propagators:
 }
 
 // `builtin` is the origin of the rules that rivus embeds: a file that comes from outside cannot claim it
-// (yagihash/rivus #57).
+// .
 func TestRuleFilesCannotClaimTheBuiltinOrigin(t *testing.T) {
 	for name, text := range map[string]string{
 		"the set": "ruleset: t@1\norigin: builtin\nsanitizers:\n  - symbol: f\n    drops: [\"*\"]\n",

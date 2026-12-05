@@ -247,7 +247,7 @@ func TestReferencesCoverReachable(t *testing.T) {
 	if n == 0 {
 		t.Fatal("empty")
 	}
-	// the other way: what the graph reaches by a call or a reference, Reachable reaches too, a closure that captured a value included (ADR-051)
+	// the other way: what the graph reaches by a call or a reference, Reachable reaches too, a closure that captured a value included
 	for _, id := range []string{"A", "H", "H1", "T", "B1", "B2", "Store", "S", "Lit"} {
 		r, _ := e.Path("", id, graphq.Options{FromEntry: true})
 		if !r.Reachable {

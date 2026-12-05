@@ -16,7 +16,7 @@ import (
 )
 
 // Reading a Rust project builds it: cargo runs its build scripts and its proc macros. For code that is not trusted
-// that runs under the sandbox of the system (macOS: Seatbelt; Linux: Landlock and seccomp; internal/sandbox, ADR-093, docs/rust-isolation.md, docs/DESIGN-linux-sandbox.md), in two stages:
+// that runs under the sandbox of the system (macOS: Seatbelt; Linux: Landlock and seccomp; internal/sandbox), in two stages:
 //
 //  1. fetch (network): `cargo fetch --locked` puts the sources of the dependencies in a CARGO_HOME of rivus. cargo does not build in
 //     this stage, so no build.rs and no proc macro runs. But cargo reads the cargo configuration it finds, and the
@@ -138,7 +138,7 @@ func removeWork(work string, w io.Writer) {
 //
 // Each name is there once, so that the build sees the same on every system (a name twice: Linux took the first, by getenv, and macOS the last, after
 // the dedup of os/exec). A name of the user takes the place of one of rivus (DEVELOPER_DIR and SDKROOT, which rivus also sets by itself on macOS:
-// docs/rust-isolation.md says that a DEVELOPER_DIR that is given is used as it is); the names that keep the build to the sandbox are refused before
+// a DEVELOPER_DIR that is given is used as it is); the names that keep the build to the sandbox are refused before
 // (checkIsolationEnv). The user's own repeats are decided by the last.
 func stageEnv(base, user []string, fetch bool) []string {
 	if fetch {

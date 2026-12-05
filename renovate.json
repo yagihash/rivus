@@ -5,7 +5,6 @@
   ],
   "ignorePaths": [
     "**/node_modules/**",
-    "bench/**",
     "testdata/**",
     "extractor/*/test/**",
     ".claude/**"
@@ -92,7 +91,7 @@
     },
     {
       "customType": "regex",
-      "description": "Dart SDK version in ci.yml: `sdk:` of setup-dart (the model-diff job) and `DART_SDK:` of the jobs that hold it in an env (test, cost-warn). All of them move together (one branch). scripts/dev-setup.sh holds the pin with its checksums too: it checks that it agrees with ci.yml and fails when it does not, so that the bump of the checksums is not forgotten",
+      "description": "Dart SDK version in ci.yml: `sdk:` of setup-dart and `DART_SDK:` of the job that holds it in an env (test). All of them move together (one branch). scripts/dev-setup.sh holds the pin with its checksums too: it checks that it agrees with ci.yml and fails when it does not, so that the bump of the checksums is not forgotten",
       "managerFilePatterns": [
         "/^\\.github/workflows/ci\\.yml$/"
       ],
@@ -105,11 +104,9 @@
     },
     {
       "customType": "regex",
-      "description": "The pinned Rust nightly (nightly-YYYY-MM-DD) in every file that has to carry it: rust-toolchain.toml, isolate.go, the install commands of extractor/rust/README.md. The prose of the documents points at rust-toolchain.toml and carries no date; if one is written, this manager moves it too. Not in docs/adr, docs/history, docs/issues (records of what was decided or seen then) and not in the tests (their dates are test data)",
+      "description": "The pinned Rust nightly (nightly-YYYY-MM-DD) in every file that has to carry it: rust-toolchain.toml, isolate.go, the install commands of extractor/rust/README.md. Not in the tests (their dates are test data)",
       "managerFilePatterns": [
         "/^README\\.md$/",
-        "/^docs\\/[^/]+\\.md$/",
-        "/^docs\\/design-package-models\\/[^/]+\\.md$/",
         "/^extractor\\/rust\\/[^/]+\\.(toml|md|rs)$/",
         "/^extractor\\/rust\\/src\\/.+\\.rs$/",
         "/^\\.github\\/workflows\\/[^/]+\\.ya?ml$/",

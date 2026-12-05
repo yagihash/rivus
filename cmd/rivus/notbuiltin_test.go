@@ -35,10 +35,10 @@ func TestNoteNotBuiltin(t *testing.T) {
 	// the mechanism, with a framework that is not built in (a made-up one, with a rule file of its own)
 	saved := notBuiltinFrameworks
 	defer func() { notBuiltinFrameworks = saved }()
-	notBuiltinFrameworks = []notBuiltin{{"example-fw", "example_fw::", "examples/rules/example-fw.yaml", "the entry points of the handlers"}}
+	notBuiltinFrameworks = []notBuiltin{{"example-fw", "example_fw::", "the entry points of the handlers"}}
 	withModel := model.Merge(append(b, &model.RuleSet{Name: "example/example-fw@1", Sinks: []model.Sink{{Symbol: "example_fw::Request::redirect"}}})...)
 
-	if got := note(call("example_fw::Request::query", false), builtinOnly); !strings.Contains(got, "example-fw") || !strings.Contains(got, "examples/rules/example-fw.yaml") {
+	if got := note(call("example_fw::Request::query", false), builtinOnly); !strings.Contains(got, "example-fw") || !strings.Contains(got, "-rules") {
 		t.Errorf("a project that calls a framework with no model: want a note, got %q", got)
 	}
 	if got := note(call("example_fw::Request::query", false), withModel); got != "" {

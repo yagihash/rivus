@@ -18,7 +18,7 @@ import (
 // resultShapes is the hash of the shape of the result (the names and the types of the keys that the JSON carries, the values of the enumerations in
 // resultEnums: kind, attributable_to, confidence and so on) for each version of the schema. The version goes up for every change of the shape, a
 // key, a kind or a value that is added too: a reader that was written for an older version does not look for what is new, and nothing in the result
-// says so (ADR-127, as ADR-125 for the IR). To change the shape: raise SchemaVersion in internal/report/report.go and add a row with the new
+// says so (as for the IR). To change the shape: raise SchemaVersion in internal/report/report.go and add a row with the new
 // hash to this table (the failure message prints the hash). Do not replace the hash of a version that was released.
 //
 // Not in the hash: the keys of the maps whose keys are free (the names are data, not a shape), and the wording of detail and of the other
@@ -102,8 +102,7 @@ type enumSource struct {
 }
 
 // resultEnums are the enumerations of the result that the shape holds, with the constants that name their values. A value that is added is
-// a change of the shape (a reader branches on the value; ADR-127). The enumerations that are not here are listed in ADR-127 (the addendum of
-// the enumerations): a string whose values are not constants, or are texts.
+// a change of the shape (a reader branches on the value). The enumerations that are not here are: a string whose values are not constants, or are texts.
 var resultEnums = []enumSource{
 	{"../taint/result.go", "Kind", "kind "},
 	{"../taint/result.go", "Attributable", "attributable_to "},

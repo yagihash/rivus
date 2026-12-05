@@ -1,7 +1,7 @@
 # The Dart extractor of rivus
 
 Reads Dart code with `package:analyzer` and writes the neutral IR
-(`docs/ARCHITECTURE.md` 2, the stream of 2.6 and the texts of 2.7.7) as JSON Lines.
+as JSON Lines.
 The core reads it with `rivus analyze -ir` and `rivus sites -ir`.
 
 ```sh
@@ -35,7 +35,7 @@ The files that a package's build does not ship are not read: `test/`, `integrati
 library). The dependencies are followed from the code that is read, so a package declared under
 `dev_dependencies` that no shipped file imports is not read either. The stream says how many files and
 packages were left out (`tests_skipped`). `--include-tests` (like `rivus analyze -tests`) reads them all.
-A shipped file that imports one of them reads it, as a dependency (ADR-062).
+A shipped file that imports one of them reads it, as a dependency.
 
 The package needs its `dart pub get` done (and `build_runner` if it has generated
 code): that is what makes `package:` imports and `part` files resolve.
@@ -125,7 +125,7 @@ file_content]`, so that the label a sanitizer adds does not make it fire.
   the standard error). `--allow-deps-under DIR` (repeatable; `rivus analyze -allow-deps-under DIR`) reads the packages
   under `DIR` too: a monorepo whose packages are siblings of the one that is analysed needs it.
 - `--body-replaced package:<name>` (repeatable; `rivus analyze` passes the packages that the rule files and
-  `-body-replaced` declare, docs/MODELING.md 4a): the models stand for the package, so its files are not resolved or
+  `-body-replaced` declare): the models stand for the package, so its files are not resolved or
   lowered and the stream has no function of it. The library is still built (the declarations and the types of the
   package are what the code of the project is resolved against), and the stream has what the code asks of it: the class
   hierarchy (`type`), the candidates of dynamic calls, and the constructors that have something to do, made from the

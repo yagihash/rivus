@@ -72,7 +72,7 @@ func checkSampleFlows(t *testing.T, stream []byte, rules, root string, files []s
 	for _, fd := range rep.Findings {
 		got[fmt.Sprintf("%s:%d -> %s:%d", fd.Source.Position.File, fd.Source.Position.Line, fd.Sink.Position.File, fd.Sink.Position.Line)] = true
 		// the samples are libraries: their exported functions are where they start, whatever
-		// initializers of variables they hold (yagihash/rivus #60)
+		// initializers of variables they hold
 		if fd.Reachability == "not_from_entry" {
 			t.Errorf("a flow at %s:%d is not from an entry", fd.Sink.Position.File, fd.Sink.Position.Line)
 		}

@@ -155,7 +155,7 @@ func hasSite(sites []string, want string) bool {
 	return false
 }
 
-// The function that a helper registers is the one its callers pass (docs/issues/149): two helpers deep, a literal and a named function.
+// The function that a helper registers is the one its callers pass: two helpers deep, a literal and a named function.
 func TestCallbackParamFollowsTheCallersOfAHelper(t *testing.T) {
 	res := enumerateGo(t, testutil.Testdata(), []string{"./cases/cbparam"}, routeRules(t))
 	got := callbackSitesOf(res)

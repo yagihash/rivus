@@ -3,7 +3,7 @@
 //
 // Enumeration is level L0 (rule matching on resolved symbols) plus the L1
 // literal mark. It needs neither a call graph nor any data flow analysis, so
-// it is fast. Every site has a stable ID and a fingerprint (ADR-028).
+// it is fast. Every site has a stable ID and a fingerprint.
 package sites
 
 import (
@@ -79,7 +79,7 @@ type Result struct {
 	// not found: the text of the note the analysis makes there (unresolved_callee).
 	UnresolvedCallbacks map[IRInstr]string
 	// DependencyFunctions is the number of functions of dependencies in the program. Sites are listed only in the
-	// functions of the project (ADR-099), so none is searched for in these.
+	// functions of the project, so none is searched for in these.
 	DependencyFunctions int
 }
 
@@ -100,7 +100,7 @@ func SinkArgs(sinks []model.Sink, n int) []int {
 	return out
 }
 
-// SinkPartsAt are the parts of the sinks of a call with nargs arguments (docs/DESIGN-field-sinks.md): the
+// SinkPartsAt are the parts of the sinks of a call with nargs arguments: the
 // position and the field below it that is dangerous. A position that a sink takes whole is not among
 // them (whole says more); a position out of the arguments is not either.
 func SinkPartsAt(sinks []model.Sink, nargs int) []model.SinkPart {

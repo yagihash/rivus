@@ -54,11 +54,11 @@ func acceptOrder(t *testing.T, dir string, patterns ...string) {
 func TestAcceptOrderTestdata(t *testing.T) { acceptOrder(t, testutil.Testdata(), "./...") }
 
 func TestAcceptOrderCurated(t *testing.T) {
-	acceptOrder(t, filepath.Join(repoRoot(), "bench", "go-curated"), "./...")
+	acceptOrder(t, filepath.Join(repoRoot(), "testdata", "go-curated"), "./...")
 }
 
 func TestAcceptOrderZoo(t *testing.T) {
-	acceptOrder(t, filepath.Join(repoRoot(), "bench", "zoo-go"), "./...")
+	acceptOrder(t, filepath.Join(repoRoot(), "testdata", "zoo-go"), "./...")
 }
 
 func TestAcceptOrderStd(t *testing.T) {
@@ -85,11 +85,11 @@ func TestAcceptTestdata(t *testing.T) {
 }
 
 func TestAcceptCurated(t *testing.T) {
-	acceptSame(t, filepath.Join(repoRoot(), "bench", "go-curated"), "./...")
+	acceptSame(t, filepath.Join(repoRoot(), "testdata", "go-curated"), "./...")
 }
 
 func TestAcceptZoo(t *testing.T) {
-	acceptSame(t, filepath.Join(repoRoot(), "bench", "zoo-go"), "./...")
+	acceptSame(t, filepath.Join(repoRoot(), "testdata", "zoo-go"), "./...")
 }
 
 // The standard library is a material that the zoo does not have: many functions, third-party-free, every

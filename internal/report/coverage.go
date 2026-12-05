@@ -32,10 +32,10 @@ type SymbolCoverage struct {
 }
 
 // Coverage lists the library functions and interface methods without a
-// model, most useful first (ADR-015).
+// model, most useful first.
 type Coverage struct {
 	SchemaVersion string `json:"schema_version"`
-	// Incomplete and IncompleteReasons are those of the analysis that the list comes from (summary.* of "analyze", ADR-120):
+	// Incomplete and IncompleteReasons are those of the analysis that the list comes from (summary.* of "analyze"):
 	// when it is true, the list holds only what was reached before the run stopped, not all that lacks a model. Always in
 	// the output, also for a saved index (the exit code of a saved index stays 0); the reasons are an array, never null.
 	Incomplete        bool             `json:"incomplete"`
@@ -178,7 +178,7 @@ func (sh *shape) add(u *taint.Uncertainty) {
 // `context.Context` is left out of the writes (it stays a source of the results). A row that names an argument says in a comment to delete it when the
 // function does not write there: a shared object (a mux, a client, a configuration) that is kept adds findings.
 // TestModelsCoverageStubsLoseNoFinding: the first stub left the receiver out, and then left the writes into the
-// arguments out; 3 and 2 of the 27 findings of bench/gcp went.
+// arguments out; 3 and 2 of the 27 findings of testdata/gcp went.
 func stub(symbol string, sh *shape) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "  - symbol: %q\n    flows:  # TODO: check how taint moves; `results` is every result (`result` is the first only)\n", symbol)
@@ -209,7 +209,7 @@ func stub(symbol string, sh *shape) string {
 		flow("recv", "results", "")
 	}
 	// The context stays a source of the results: a context made from the request is how the taint of a request
-	// reaches what a call of a client gives back (bench/gcp: 3 of the 27 findings go through `r.Context()`), and
+	// reaches what a call of a client gives back (testdata/gcp: 3 of the 27 findings go through `r.Context()`), and
 	// leaving it out loses them. It is left out of the writes, where it only spreads the taint to every holder of it.
 	flow("args", "results", "")
 	for i, a := range sh.args {
@@ -250,7 +250,7 @@ func (c *Coverage) YAML(n int) string {
 	b.WriteString("# a source, not a flow. Add a source like this one (the position of the handler among the operands, the first\n")
 	b.WriteString("# parameter that is input), and keep the flows below for what the function does with its arguments:\n")
 	b.WriteString("#   sources:\n#     - {kind: callback_param, symbol: \"<the registering function>\", operand: 1, from: 1, labels: [user_input]}\n")
-	b.WriteString("# A function that calls a function it is given (`calls:`, docs/MODELING.md section 3): in a built-in model, the row of a package\n")
+	b.WriteString("# A function that calls a function it is given (`calls:`): in a built-in model, the row of a package\n")
 	b.WriteString("# (not the standard library) says `checked_by: cell`, and a test cell that goes through it is the check.\n")
 	b.WriteString("ruleset: myorg/models@1\npropagators:\n")
 	for i, s := range c.Symbols {

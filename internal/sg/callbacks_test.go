@@ -8,7 +8,7 @@ import (
 
 // A method that overrides what a dependency declares is a method that a framework calls: an entry point
 // of its own (ReachableWithCallbacks), and what it reaches. One that overrides a method of the code that
-// was read is not: nothing says that a framework calls it (ADR-073).
+// was read is not: nothing says that a framework calls it.
 func TestFrameworkCallbacks(t *testing.T) {
 	fn := func(id string, entry, dep bool, overrides ...string) *ir.Func {
 		return &ir.Func{ID: ir.FuncID(id), Symbol: id, Entry: entry, Dep: dep, Overrides: overrides, Exported: true, Blocks: []ir.Block{{Term: ir.Term{Kind: ir.TermReturn}}}}

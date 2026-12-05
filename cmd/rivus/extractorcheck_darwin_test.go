@@ -14,7 +14,7 @@ import (
 	"github.com/yagihash/rivus/internal/sandbox"
 )
 
-// The version of the Rust extractor is asked under the sandbox that reads a project (ADR-126): the same profile, an environment of PATH, HOME and
+// The version of the Rust extractor is asked under the sandbox that reads a project: the same profile, an environment of PATH, HOME and
 // TMPDIR only, nothing written, no network. The fake extractors are scripts (they need /bin/sh, and /bin/bash that it runs as: execExtra).
 func versionIso(t *testing.T, script string) *isolationOpts {
 	t.Helper()

@@ -11,7 +11,7 @@ import (
 // QuerySchemaVersion identifies the format of QueryResult.
 const QuerySchemaVersion = "rivus.query/1"
 
-// Query is a one-sided question (ADR-004 makes it possible: the summaries of
+// Query is a one-sided question (it is possible because the summaries of
 // all functions already exist, so no seed is needed).
 type Query struct {
 	// Sink asks which sources can reach sink sites of this symbol.
@@ -43,8 +43,8 @@ type QueryResult struct {
 	Matched  []taint.SiteRef  `json:"matched"`
 	Groups   []Group          `json:"groups"`
 	Findings []*taint.Finding `json:"findings"`
-	// Incomplete and IncompleteReasons are those of the analysis that the answer comes from (summary.* of "analyze",
-	// ADR-120): when it is true, empty groups and findings mean "not looked for", not "nothing reaches it". Always in the
+	// Incomplete and IncompleteReasons are those of the analysis that the answer comes from (summary.* of "analyze"):
+	// when it is true, empty groups and findings mean "not looked for", not "nothing reaches it". Always in the
 	// output, also for a saved index (the exit code of a saved index stays 0).
 	Incomplete        bool        `json:"incomplete"`
 	IncompleteReasons []string    `json:"incomplete_reasons"`

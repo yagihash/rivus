@@ -8,7 +8,7 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// AdoptRule is one decision of "bulk adoption" (docs/DESIGN-package-models.md, 6.12; docs/MODELING.md, "Bulk adoption: adopt_rules:"): a human
+// AdoptRule is one decision of "bulk adoption" (6.12): a human
 // decides once, for a rule of layer 1 and a scope, and the command `make model` expands it into rows (`origin: generated`, `decision: <id>`) in
 // `<lang>-<package>.adopt.gen.yaml`. This file only reads and checks the decision, as `rejected:`: the analysis does not read it, and it changes
 // no row. The expansion is not here.
@@ -35,7 +35,7 @@ type AdoptRule struct {
 	Covers *int `yaml:"covers" json:"covers,omitempty"`
 	// Representatives are symbols of the generated rows that have a test cell.
 	Representatives []string `yaml:"representatives" json:"representatives,omitempty"`
-	// DiffChecked is the record of the last run of the diff test (bench/model-diff) over the generated rows. Optional until verified.
+	// DiffChecked is the record of the last run of the diff test over the generated rows. Optional until verified.
 	DiffChecked *AdoptDiffChecked `yaml:"diff_checked" json:"diff_checked,omitempty"`
 	// ExtraOK is the one reason for the EXTRA rows of the diff test of the whole decision (a row of a generated file has no comment of its own).
 	ExtraOK string `yaml:"extra_ok" json:"extra_ok,omitempty"`
@@ -48,7 +48,7 @@ type AdoptRule struct {
 
 // AdoptScope is the scope of a decision. Several keys are all required together (AND).
 type AdoptScope struct {
-	// Package is the exact path of the package (Go: `/v*` for the major; ADR-110).
+	// Package is the exact path of the package (Go: `/v*` for the major).
 	Package string `yaml:"package" json:"package"`
 	// ReceiverTypes is a list of full names of types (exact).
 	ReceiverTypes []string `yaml:"receiver_types" json:"receiver_types,omitempty"`
@@ -65,7 +65,7 @@ type AdoptDiffChecked struct {
 	Count   int    `yaml:"count" json:"count"`
 }
 
-// Rules of layer 1 that a decision can name. The table is `bench/model-author/rules.go` (a test there keeps the two lists equal); an id is never
+// Rules of layer 1 that a decision can name. An id is never
 // renamed. Sink rules and source rules; the sanitizer and calls rules of the table are not adoptable.
 const (
 	RuleSinkArgWord        = "sink.arg-word"

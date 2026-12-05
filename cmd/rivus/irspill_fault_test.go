@@ -48,7 +48,7 @@ func faultBinary(t *testing.T) string {
 // The failure is put in by RIVUS_INTERNAL_IR_SPILL_FAULT=n, which only the binary built with the tag irspillfault reads: every read from the n-th on fails. (The reads of the IR are
 // all before the analysis starts: the workers do not read it, internal/ir TestWorkersDoNotReadTheSource.)
 func TestIRSpillReadFailureStopsTheRun(t *testing.T) {
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestIRSpillReadFailureStopsTheRun(t *testing.T) {
 // with the IR in memory, says it on one line, and has the result of the run with the file. (The run reads an IR stream:
 // the go command that reads Go code needs the temporary directory itself.)
 func TestIRSpillTMPDIRNotWritable(t *testing.T) {
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}

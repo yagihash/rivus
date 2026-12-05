@@ -139,7 +139,7 @@ func TestNumericStopIsRecorded(t *testing.T) {
 
 // A source that returns a flag beside its data (`md, ok := metadata.FromIncomingContext(ctx)`) is not a
 // number that the input became: the flag gets no record, however the call puts the label on
-// all of its results (yagihash/rivus #72).
+// all of its results.
 func TestCommaOkSourceLeavesNoNumericStop(t *testing.T) {
 	prog := loadIR(t, testutil.Testdata(), "./cases/grpcsrv/...")
 	rules := testutil.Rules(t)

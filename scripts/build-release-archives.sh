@@ -60,7 +60,7 @@ fi
 rm -rf build dist
 mkdir -p dist
 
-# extractor のソースのハッシュ（本体に埋め込む。計算は internal/extractorhash の 1 か所。ADR-126）。ターゲットの GOOS/GOARCH を設定する前に、ホストで求める。
+# extractor のソースのハッシュ（本体に埋め込む。計算は internal/extractorhash の 1 か所）。ターゲットの GOOS/GOARCH を設定する前に、ホストで求める。
 rust_hash="$(go run ./scripts/extractor-hash rust)"
 dart_hash="$(go run ./scripts/extractor-hash dart)"
 

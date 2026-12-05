@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// A call of a function value that has more candidates than rivus keeps (ADR-050: 32) is not followed. The functions that
+// A call of a function value that has more candidates than rivus keeps (32) is not followed. The functions that
 // pass a function to such a helper are told: the helper's summary says which parameter was called over the limit, and the
 // caller has a depth_limit (candidate_limit) note whatever the argument looks like (a closure made there, a variable),
 // also two helpers up. A helper under the limit, and the parameter that is not called, have none.
@@ -103,7 +103,7 @@ func TestCandidateLimitIsSaidWhereTheFunctionIsPassed(t *testing.T) {
 	}
 	// a function held in a field of what is passed (b.f(s)): such a value is not a candidate at all (no function is found:
 	// unresolved_callee in the helper, not candidate_limit), so there is no limit to say, and the callers are not told (the
-	// form of #79; counted here, not asserted)
+	// form of the callbacks held in fields; counted here, not asserted)
 	boxed := 0
 	for i := 0; i < 34; i++ {
 		if _, ok := told[fmt.Sprintf("b%d", i)]; ok {

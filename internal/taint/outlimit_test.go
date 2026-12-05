@@ -16,7 +16,7 @@ func parts(n int) []OutElem {
 	return list
 }
 
-// An output with exactly maxOutElems elements is not widened and not counted; one more is (#186).
+// An output with exactly maxOutElems elements is not widened and not counted; one more is.
 func TestWidenCountsOnlyWhatItMerged(t *testing.T) {
 	out, widened := widen(parts(maxOutElems))
 	if widened || len(out) != maxOutElems {
@@ -63,7 +63,7 @@ func TestOutLimitRecordListsFunctions(t *testing.T) {
 }
 
 // An output that was widened stays marked when it is joined with a small one, even if the join has maxOutElems
-// elements or fewer; and the order of old and cur does not matter (#186).
+// elements or fewer; and the order of old and cur does not matter.
 func TestJoinKeepsWidened(t *testing.T) {
 	big := &Summary{Func: "m.f", Outputs: []Output{{Kind: OutParam, Index: 1, Elems: []OutElem{{E: ParamElem(0, "")}}, Widened: true}}, WidenedOutputs: 1}
 	small := &Summary{Func: "m.f", Outputs: []Output{{Kind: OutParam, Index: 1, Elems: []OutElem{{E: ParamElem(2, "")}}}}}

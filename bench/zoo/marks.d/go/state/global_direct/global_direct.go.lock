@@ -1,2 +1,0 @@
-go	state/global_direct/global_direct.go	sink-none	@sink(none)	func vuln() { @vuln
-go	state/global_direct/global_direct.go	sink-none	@sink(none) @nosink(state-global-direct-decoy)	func fixed() { @fixed

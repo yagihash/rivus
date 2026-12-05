@@ -73,7 +73,7 @@ func compileDartExe(src, dartCmd, dir string) (string, error) {
 		return "", err
 	}
 	words := strings.Fields(dartCmd)
-	// the hash of the source is built in: rivus_dart --version and the first line of the IR say it (ADR-126)
+	// the hash of the source is built in: rivus_dart --version and the first line of the IR say it
 	cmd := exec.Command(words[0], append(append([]string{}, words[1:]...), "compile", "exe", "-DRIVUS_SRC_HASH="+hash, filepath.Join("bin", "rivus_dart.dart"), "-o", tmp)...)
 	cmd.Dir = src
 	if out, err := cmd.CombinedOutput(); err != nil {
