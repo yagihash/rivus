@@ -199,7 +199,7 @@ func TestKindAndFuncName(t *testing.T) {
 	if Kind("assignstmt--assign") != "assignstmt" || Kind("ifstmt") != "ifstmt" {
 		t.Error("Kind")
 	}
-	for in, want := range map[string]string{"github.com/x/y.flow_a.func1": "flow_a", "main.flow_a": "flow_a", "x.f$1": "f", "": "", "noDot": "", "file:///x/y/fixture.dart#flow_a": "flow_a", "file:///x/fixture.dart#flow_a.<closure>": "flow_a", "p.(*T).m": "T.m", "p.T.m.func2": "T.m", "p.init": "init"} {
+	for in, want := range map[string]string{"github.com/x/y.flow_a.func1": "flow_a", "main.flow_a": "flow_a", "x.f$1": "f", "": "", "noDot": "", "file:///x/y/fixture.dart#flow_a": "flow_a", "file:///x/fixture.dart#flow_a.<closure>": "flow_a", "p.(*T).m": "T.m", "p.T.m.func2": "T.m", "p.init": "init", "gopkg.in/yaml.v3.F": "F", "gopkg.in/yaml.v3.F.func1": "F", "gopkg.in/yaml.v3.(*T).m": "T.m", "gopkg.in/yaml.v3.T.m": "T.m", "(*github.com/x/y.T).m": "T.m", "(github.com/x/y.T).m.func1": "T.m", "(*gopkg.in/yaml.v3.T).m": "T.m", "github.com/x/y/v2.F": "F"} {
 		if got := funcName(in); got != want {
 			t.Errorf("funcName(%q) = %q, want %q", in, got, want)
 		}
@@ -246,7 +246,9 @@ func TestRunBenchFakeRivus(t *testing.T) {
 	}
 
 	failing := filepath.Join(t.TempDir(), "rivus")
-	os.WriteFile(failing, []byte("#!/bin/sh\necho incomplete >&2\nexit 4\n"), 0o755)
+	if err := os.WriteFile(failing, []byte("#!/bin/sh\necho incomplete >&2\nexit 4\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := runBench(goLang(), failing, bench, 1); err == nil || !strings.Contains(err.Error(), "incomplete") {
 		t.Errorf("an exit of rivus other than 0 must be an error, got %v", err)
 	}
@@ -311,5 +313,22 @@ func TestLineOnlyWithoutSource(t *testing.T) {
 	res := result(t, nil, []string{finding(7, 13, 8, 6)}, nil)
 	if got := Classify(row("flow_plain", true, false, 7, 7, 8, 2), res); got != Match {
 		t.Errorf("got %s", got)
+	}
+}
+
+// rivus exits 0 with packages it could not build (summary.unread) or with an analysis that did not finish (summary.incomplete): the flows lost
+// there must not be counted as misses; the fixture is an error.
+func TestParseResultUnreadAndIncomplete(t *testing.T) {
+	for name, in := range map[string]string{
+		"unread":     `{"findings":[],"uncertainties":[],"summary":{"unread":{"packages":1,"functions":3,"top":[]}}}`,
+		"skipped":    `{"findings":[],"summary":{"unread":{"packages":0,"functions":0,"skipped_languages":[{"lang":"dart","why":"not-installed"}]}}}`,
+		"incomplete": `{"findings":[],"summary":{"incomplete":true,"incomplete_reasons":["timeout"]}}`,
+	} {
+		if _, err := ParseResult(strings.NewReader(in), nil); err == nil || !strings.Contains(err.Error(), "summary.") {
+			t.Errorf("%s: want an error, got %v", name, err)
+		}
+	}
+	if _, err := ParseResult(strings.NewReader(`{"findings":[],"uncertainties":[],"summary":{"incomplete":false,"incomplete_reasons":[]}}`), nil); err != nil {
+		t.Errorf("a complete run is not an error: %v", err)
 	}
 }
