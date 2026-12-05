@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/ir"
 )
 
 // A Dart file that calls a function of another file through a relative import (a file: URI, not package:) that the
@@ -75,6 +77,15 @@ sinks:
 					} `json:"position"`
 				} `json:"uncertainties"`
 				LoadErrors []struct{ Message string } `json:"load_errors"`
+				Summary    struct {
+					Unread *struct {
+						Packages int `json:"packages"`
+						Top      []struct {
+							Package string `json:"package"`
+							Why     string `json:"why"`
+						} `json:"top"`
+					} `json:"unread"`
+				} `json:"summary"`
 			}
 			if err := json.Unmarshal(out, &r); err != nil {
 				t.Fatal(err)
@@ -92,12 +103,28 @@ sinks:
 			// and the load error names the import, so that the cause is in the output too
 			said := false
 			for _, e := range r.LoadErrors {
-				if strings.Contains(e.Message, c.importPath) {
+				// it says what happened (the import is not read), not that the file does not exist
+				if strings.HasPrefix(e.Message, ir.DependencyNotReadPrefix) && strings.Contains(e.Message, c.importPath) && strings.Contains(e.Message, "line 2") {
 					said = true
+				}
+				if strings.Contains(e.Message, "doesn't exist") {
+					t.Errorf("the load error says the file does not exist, and it does: %s", e.Message)
 				}
 			}
 			if !said {
 				t.Errorf("the load errors do not name the import %s: %+v", c.importPath, r.LoadErrors)
+			}
+			// and the file that holds the import is counted in summary.unread
+			counted := false
+			if u := r.Summary.Unread; u != nil {
+				for _, p := range u.Top {
+					if p.Package == "lib/app.dart" && strings.HasPrefix(p.Why, ir.DependencyNotReadPrefix) {
+						counted = true
+					}
+				}
+			}
+			if !counted {
+				t.Errorf("summary.unread does not hold the file with the import that was not read: %+v", r.Summary.Unread)
 			}
 		})
 	}

@@ -88,6 +88,11 @@ Future<void> extract(String root, StringSink sink,
     var syntax = 0;
     for (final d in r.diagnostics) {
       if (d.diagnosticCode.type.name == 'COMPILE_TIME_ERROR') {
+        final notRead = _fileUriNotRead(r, d, path);
+        if (notRead != null) {
+          out.loadError(p.relative(path, from: root), notRead, unread: true, func: _enclosingFunction(r.unit, d.offset));
+          continue;
+        }
         out.loadError(p.relative(path, from: root), d.message, func: _enclosingFunction(r.unit, d.offset));
       } else if (d.diagnosticCode.type.name == 'SYNTACTIC_ERROR') {
         firstSyntax ??= d.message;
@@ -362,6 +367,30 @@ String _advisedDir(String packageDir) {
 
 /// The start of the messages about a dependency that is not read as the calls to it name it (the core and the tests take it by this).
 const _depNotLinked = 'dependency_not_linked';
+const _depNotRead = 'dependency_not_read';
+
+/// The message for an import of a file that exists and that is named by a relative path or a `file:` URI: the analyzer
+/// says "Target of URI doesn't exist" for it (the file is not read: rivus reads the dependencies that package: URIs
+/// name), which is not what happened. Null when [d] is not that (a package: URI that is not there, a file that is
+/// really missing): the analyzer's message stands. The calls to the file are not followed; the call sites say so
+/// (unresolved_callee), and the file is counted in summary.unread (ir.DependencyNotReadPrefix).
+String? _fileUriNotRead(ResolvedUnitResult r, dynamic d, String path) {
+  if (d.diagnosticCode.name.toLowerCase() != 'uri_does_not_exist') return null;
+  for (final dir in r.unit.directives) {
+    if (dir is! UriBasedDirective || dir.uri.offset != d.offset) continue;
+    final value = dir.uri.stringValue;
+    if (value == null) return null;
+    final uri = Uri.tryParse(value);
+    if (uri == null || (uri.scheme != '' && uri.scheme != 'file')) return null;
+    final target = uri.scheme == 'file' ? uri.toFilePath() : p.normalize(p.join(p.dirname(path), uri.path));
+    if (!File(target).existsSync()) return null;
+    final line = r.lineInfo.getLocation(d.offset).lineNumber;
+    return '$_depNotRead: the import \'$value\' (line $line) is a relative path or a file: URI, not a package: one, and the file is not read ' +
+        '(only what package: URIs name is; --allow-deps-under does not change that), so the calls to it are not followed and its functions are not analysed; ' +
+        'import it by a package: URI';
+  }
+  return null;
+}
 
 /// The start of the message about a dependency that is outside the places that are trusted (the project, the pub cache, the SDKs, --allow-deps-under): it is not read.
 const _depNotAllowed = 'dependency_not_allowed';

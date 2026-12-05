@@ -76,6 +76,12 @@ const SyntaxErrorPrefix = "syntax_error:"
 // other (cmd/rivus/dart_depcontext_test.go).
 const DependencyNotLinkedPrefix = "dependency_not_linked"
 
+// DependencyNotReadPrefix starts the message of the load error that the Dart extractor writes (unread set, with the file
+// that holds the import as the package) for an import of an existing file by a relative path or a file: URI: the file
+// is not read, so the calls to it are not followed (extractor/dart/lib/extract.dart, "dependency_not_read"). A test holds
+// the two to each other (cmd/rivus/dart_fileuri_test.go).
+const DependencyNotReadPrefix = "dependency_not_read"
+
 // DependencyNotAllowedPrefix starts the message of the load error that the Dart extractor writes (unread set, with the
 // directory of the dependency as the package) for a dependency that is outside the places that are trusted (the
 // project, the pub cache, the SDKs and -allow-deps-under): it is not read, and its functions are not analysed

@@ -270,7 +270,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		}
 		// the kinds that have a sentence of their own below: the sentence about a type error is not about them
 		specific := func(why string) bool {
-			for _, pre := range []string{ir.DependencyNotAllowedPrefix, ir.DependencyNotLinkedPrefix, ir.PackageConfigMissingPrefix, ir.PackageConfigOldPrefix} {
+			for _, pre := range []string{ir.DependencyNotAllowedPrefix, ir.DependencyNotLinkedPrefix, ir.DependencyNotReadPrefix, ir.PackageConfigMissingPrefix, ir.PackageConfigOldPrefix} {
 				if strings.HasPrefix(why, pre) {
 					return true
 				}
@@ -294,6 +294,12 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		for _, p := range u.Top {
 			if strings.HasPrefix(p.Why, ir.DependencyNotAllowedPrefix) {
 				fmt.Fprintf(os.Stderr, "rivus: a dependency (%s) is outside the places that are trusted (the project, the pub cache, the SDKs), so it is not read and its functions are not analysed; -allow-deps-under <its parent directory> reads it\n", p.Package)
+				break
+			}
+		}
+		for _, p := range u.Top {
+			if strings.HasPrefix(p.Why, ir.DependencyNotReadPrefix) {
+				fmt.Fprintf(os.Stderr, "rivus: %s imports a file by a relative path or a file: URI, which is not read, so the calls to it are not followed; import it by a package: URI; see summary.unread\n", p.Package)
 				break
 			}
 		}
