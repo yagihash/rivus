@@ -1,0 +1,344 @@
+package taint
+
+import (
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/yagihash/rivus/internal/fingerprint"
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/sites"
+)
+
+// position converts a position of the IR to the one the output has.
+func position(p ir.Pos) ir.Position { return p.Position() }
+
+func (e *Engine) siteRef(s *sites.Site) SiteRef {
+	return SiteRef{ID: s.ID, Symbol: s.Symbol, Func: s.Func, Position: s.Position, Snippet: s.Snippet, Fingerprint: s.Fingerprint}
+}
+
+func (e *Engine) buildFinding(rf *rawFinding) *Finding {
+	src := e.sites.ByID[rf.origin]
+	if src == nil || rf.site == nil {
+		return nil
+	}
+	f := &Finding{
+		Source:     e.siteRef(src),
+		Sink:       e.siteRef(rf.site),
+		Category:   rf.site.Category,
+		Categories: rf.site.Categories,
+		Confidence: ConfidenceReview,
+	}
+	for l := range rf.labels {
+		f.Labels = append(f.Labels, l)
+	}
+	sort.Strings(f.Labels)
+
+	// Steps without a position (compiler generated hops) tell a reader
+	// nothing, unless they carry an uncertainty.
+	steps := make([]Step, 0, rf.steps.len())
+	flat, omitted := rf.steps.flattenOmitted(maxPathSteps)
+	for _, st := range flat {
+		if !st.pos.IsZero() || len(st.Notes) > 0 {
+			steps = append(steps, st)
+		}
+	}
+	// What the path says (uncertainties, models, reachability) is read from every step, also from the ones
+	// that a long path does not show (CORE-1): what is left out of the view is not left out of the facts.
+	agg := steps
+	if omitted > 0 {
+		agg = nil
+		full, _ := rf.steps.flattenOmitted(rf.steps.len())
+		for _, st := range full {
+			if !st.pos.IsZero() || len(st.Notes) > 0 {
+				agg = append(agg, st)
+			}
+		}
+	}
+	// a function of a file that was read on a recovered tree (a syntax error: the extractor says so in a load error that
+	// names the file): the finding is not a clear one
+	if byFunc := e.errorFunctions(); len(byFunc) > 0 {
+		ids := []string{src.Func, rf.site.Func}
+		for i := range agg {
+			ids = append(ids, agg[i].Func)
+		}
+		seenFn := map[string]bool{}
+		for _, id := range ids {
+			// a closure ("f$1") counts as the function around it (ir.ParentFuncIDs: the ID itself first, then the ones
+			// around it, a trailing "$<digits>" at a time: a name with a "$" of its own is not cut)
+			for _, base := range ir.ParentFuncIDs(id) {
+				if msg, ok := byFunc[base]; ok {
+					if !seenFn[base] {
+						seenFn[base] = true
+						f.Uncertainties = append(f.Uncertainties, newUncertainty(KindMissingSource, msg, base))
+					}
+					break
+				}
+			}
+		}
+	}
+	if rec := e.recoveredFiles(); len(rec) > 0 {
+		ids := []string{src.Func, rf.site.Func}
+		for i := range agg {
+			ids = append(ids, agg[i].Func)
+		}
+		seenRec := map[string]bool{}
+		for _, id := range ids {
+			fn := e.prog.ByID[id]
+			if fn == nil || seenRec[fn.Pos.File] {
+				continue
+			}
+			if msg, ok := rec[fn.Pos.File]; ok {
+				seenRec[fn.Pos.File] = true
+				f.Uncertainties = append(f.Uncertainties, newUncertainty(KindMissingSource, msg, fn.Pos.File))
+			}
+		}
+	}
+	var funcs []string // the steps that are shown (the fingerprint of the path)
+	for i := range steps {
+		st := &steps[i]
+		if !st.pos.IsZero() {
+			st.Position = position(st.pos)
+			st.Snippet = e.texts.Snippet(st.pos)
+		}
+		funcs = append(funcs, st.Func)
+	}
+	var allFuncs []string
+	seen := map[string]bool{}
+	throughSeen := map[string]bool{}
+	cuts := 0
+	for i := range agg {
+		st := &agg[i]
+		allFuncs = append(allFuncs, st.Func)
+		for _, n := range st.Notes {
+			e.fill(n)
+			if n.CoarsenedSCC != nil && !throughSeen[n.CoarsenedSCC.ID] {
+				throughSeen[n.CoarsenedSCC.ID] = true
+				f.ThroughCoarsenedSCC = append(f.ThroughCoarsenedSCC, n.CoarsenedSCC.ID)
+			}
+			k := n.Kind + "|" + n.Symbol + "|" + posKey(n.pos)
+			if n.Kind == KindAccessPathTruncated {
+				// each cut is told on its own (where and how deep), up to a cap
+				k += "|" + n.Detail
+				if !seen[k] {
+					seen[k] = true
+					if cuts++; cuts > maxCutNotes {
+						continue
+					}
+					f.Uncertainties = append(f.Uncertainties, n)
+				}
+				continue
+			}
+			if !seen[k] {
+				seen[k] = true
+				f.Uncertainties = append(f.Uncertainties, n)
+				if n.Kind == KindDynamicDispatch && len(n.Candidates) > 1 {
+					f.DispatchWidened++
+					if len(n.Candidates) > f.DispatchCandidates {
+						f.DispatchCandidates = len(n.Candidates)
+					}
+				}
+			}
+		}
+	}
+	if cuts > maxCutNotes {
+		f.Uncertainties = append(f.Uncertainties, newUncertainty(KindAccessPathTruncated, "access_path_truncated: "+itoa(cuts-maxCutNotes)+
+			" more cuts on the path are not listed (the first "+itoa(maxCutNotes)+" are)", ""))
+	}
+	sort.Strings(f.ThroughCoarsenedSCC)
+	f.Paths = []Path{{Steps: steps, OmittedSteps: omitted}}
+	f.PathSteps = len(steps)
+	if omitted > 0 {
+		// the middle of a long path is not shown: say so (it is not a path that was read in full)
+		f.Uncertainties = append(f.Uncertainties, newUncertainty(KindDepthLimit, "path_steps_omitted: "+itoa(omitted)+
+			" steps in the middle of the path were left out (the first "+itoa(maxPathSteps/2)+" and the last "+itoa(maxPathSteps/2)+" are shown)", ""))
+	}
+	if e.reach != nil {
+		f.Reachability = ReachFromEntry
+		for _, id := range append([]string{src.Func, rf.site.Func}, allFuncs...) {
+			if fn := e.prog.ByID[id]; fn != nil && !e.reach[fn] {
+				if e.reachCB[fn] {
+					f.Reachability = ReachFromFrameworkCallback
+					f.ReachabilityNote = FrameworkCallbackNote
+					continue
+				}
+				f.Reachability = ReachNotFromEntry
+				f.ReachabilityNote = NotFromEntryNote
+				break
+			}
+		}
+	}
+	if len(f.Uncertainties) == 0 {
+		f.Confidence = ConfidenceClear
+	}
+	f.ConditionalNodes = e.conditionalNodes(rf.guards)
+	f.SharedState = e.sharedState(rf.origin, f.Uncertainties)
+
+	// Which models decided something on the path, and who decided them.
+	seenModel := map[string]bool{}
+	addModel := func(m ModelRef) {
+		k := m.Role + "|" + m.Symbol + "|" + m.Origin
+		if seenModel[k] {
+			return
+		}
+		seenModel[k] = true
+		f.Models = append(f.Models, m)
+		if m.Origin == "llm" {
+			f.LLMInfluenced = true
+		}
+	}
+	for _, s := range src.Src {
+		addModel(*modelRef(src.Symbol, model.RoleSource, s.Provenance))
+	}
+	for _, st := range agg {
+		if st.Model != nil {
+			addModel(*st.Model)
+		}
+	}
+	for _, k := range rf.site.Sink {
+		addModel(*modelRef(rf.site.Symbol, model.RoleSink, k.Provenance))
+	}
+
+	// a model decided by an LLM that cut another way from this source, in a function of this path: the finding
+	// stands, but what it shows was decided in part by that model
+	for _, sp := range e.suppressions {
+		if sp.Model.Origin != "llm" || !slices.Contains(sp.Origins, rf.origin) || !slices.Contains(allFuncs, sp.Func) {
+			continue
+		}
+		addModel(sp.Model)
+	}
+
+	fp := fingerprint.Combine(src.Fingerprint, rf.site.Fingerprint)
+	fp[fingerprint.Path] = fingerprint.Hash(append([]string{src.Func}, append(funcs, rf.site.Func)...)...)
+	f.Fingerprint = fp
+	f.ID = "f1:" + fp[fingerprint.Structural]
+	return f
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	var b [20]byte
+	i := len(b)
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	if neg {
+		i--
+		b[i] = '-'
+	}
+	return string(b[i:])
+}
+
+// distinctSources keeps the first finding of each place of a source, in order: the sources at one place (the same
+// parameter of the same function) are one source. The twin that a method value makes (`F$bound`) has the position of
+// the function it binds, and is not another input.
+func distinctSources(g []*Finding) []*Finding {
+	seen := map[srcPlace]bool{}
+	var out []*Finding
+	for _, f := range g {
+		p := srcPlace{f.Source.Position, f.Source.Symbol}
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// srcPlace is where a source is (its position and symbol): sources at one place are one source.
+type srcPlace struct {
+	pos ir.Position
+	sym string
+}
+
+// maxOtherSources bounds the other sources a finding lists.
+const maxOtherSources = 5
+
+// maxCutNotes bounds the access_path_truncated notes a finding lists (each tells one cut).
+const maxCutNotes = 10
+
+// mergeParamSources merges the findings that differ only in the function the
+// source parameter is in: a parameter of a request type is a source in every
+// function that takes one, so a handler and the helpers it calls (and, when a
+// function value is resolved to every candidate, other handlers) each give
+// the same flow. The finding that is the best to look at first stays (reachable
+// from where the program starts, with the fewest uncertainties and widened calls on
+// its path, then the shortest path); the others are listed in it, each with what is known of
+// its own path, and none of them has a path that is better by those measures.
+func (e *Engine) mergeParamSources(fs []*Finding) []*Finding {
+	type key struct{ sink, category, labels, symbol string }
+	groups := map[key][]*Finding{}
+	var order []key
+	var out []*Finding
+	for _, f := range fs {
+		src := e.sites.ByID[f.Source.ID]
+		if src == nil || (src.Kind != model.KindParam && src.Kind != model.KindParamType) {
+			out = append(out, f)
+			continue
+		}
+		k := key{f.Sink.ID, f.Category, strings.Join(f.Labels, ","), f.Source.Symbol}
+		if _, ok := groups[k]; !ok {
+			order = append(order, k)
+		}
+		groups[k] = append(groups[k], f)
+	}
+	for _, k := range order {
+		g := groups[k]
+		sort.SliceStable(g, func(i, j int) bool {
+			a, b := g[i], g[j]
+			// the framework callbacks do not count as reached here: they were not before they had a name, and the
+			// representative path is the same
+			if ra, rb := a.Reachability != ReachNotFromEntry && a.Reachability != ReachFromFrameworkCallback, b.Reachability != ReachNotFromEntry && b.Reachability != ReachFromFrameworkCallback; ra != rb {
+				return ra
+			}
+			if ua, ub := len(a.Uncertainties), len(b.Uncertainties); ua != ub {
+				return ua < ub
+			}
+			if da, db := a.DispatchWidened, b.DispatchWidened; da != db {
+				return da < db
+			}
+			if la, lb := len(a.Paths[0].Steps), len(b.Paths[0].Steps); la != lb {
+				return la < lb
+			}
+			if a.Source.Func != b.Source.Func {
+				return a.Source.Func < b.Source.Func
+			}
+			return a.ID < b.ID
+		})
+		rep := g[0]
+		for _, o := range distinctSources(g)[1:] {
+			rep.OtherSourcesCount++
+			if len(rep.OtherSources) < maxOtherSources {
+				ref := o.Source
+				ref.Snippet = ""
+				rep.OtherSources = append(rep.OtherSources, OtherSource{
+					SiteRef: ref, PathSteps: o.PathSteps, Uncertainties: len(o.Uncertainties),
+					DispatchWidened: o.DispatchWidened, DispatchCandidates: o.DispatchCandidates, Reachability: o.Reachability,
+					ViaSharedState: sharedPlaceNames(o.SharedState),
+				})
+			}
+		}
+		out = append(out, rep)
+	}
+	return out
+}
+
+// sharedPlaceNames are the names of the package variables of a finding's shared_state (nil when it has none).
+func sharedPlaceNames(ss []SharedState) []string {
+	var out []string
+	for _, s := range ss {
+		if n := s.Place.Name; len(out) == 0 || out[len(out)-1] != n {
+			out = append(out, n)
+		}
+	}
+	return out
+}

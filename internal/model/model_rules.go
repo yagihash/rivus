@@ -1,0 +1,258 @@
+package model
+
+import (
+	"fmt"
+	"sort"
+)
+
+// AliasArgs gives, for the functions that have a flow with alias, the position
+// of the argument their result is the same storage as (the receiver is the
+// argument 0 for the languages that pass it first).
+//
+// A function that two models give different arguments is an error, and the map has the first
+// of them by the name of the symbol (the others are not lost with it: a rule that is wrong costs its own symbol only).
+func (r *Rules) AliasArgs() (map[string]int, error) {
+	out := map[string]int{}
+	var err0 error
+	// in the order of the symbols: the error is for the first symbol by name, the same in every run
+	syms := make([]string, 0, len(r.Propagators))
+	for sym := range r.Propagators {
+		syms = append(syms, sym)
+	}
+	sort.Strings(syms)
+	for _, sym := range syms {
+		for _, p := range r.Propagators[sym] {
+			for _, f := range p.Flows {
+				if !f.Alias {
+					continue
+				}
+				sel, err := ParseSelector(f.From)
+				if err != nil {
+					continue
+				}
+				idx := 0
+				if sel.Kind == SelArg && !sel.All {
+					idx = sel.Index
+				}
+				// a function has one argument that its result is the same storage as: a second one (in another
+				// model of the same symbol, from another rule set) would take the place of the first without a word
+				// (two that name the same argument say the same: the rules of two interfaces that one type implements
+				// are both copied to its method)
+				if was, ok := out[sym]; ok {
+					if was != idx && err0 == nil {
+						err0 = fmt.Errorf("%s: more than one model has an alias flow, and they name different arguments", sym)
+					}
+					continue
+				}
+				out[sym] = idx
+			}
+		}
+	}
+	return out, err0
+}
+
+// CallbackParam is a callback_param source with what the set it is in says of how its operand is counted.
+type CallbackParam struct {
+	Source
+	// SelfFirst: the set counts the receiver of the call as arg0, so Operand counts it too.
+	SelfFirst bool
+}
+
+// Rules is the merged, indexed view of several rule sets.
+type Rules struct {
+	Sets []*RuleSet
+
+	CallSources map[string][]Source // by symbol
+	ParamTypes  []Source            // param_type sources
+	ParamFuncs  map[string][]Source // param sources, by function symbol
+	// CallbackParams are the callback_param sources, by the symbol of the call that is given the function.
+	CallbackParams map[string][]CallbackParam
+	Fields         map[string][]Source // by "pkg.Type.Field"
+	Sinks          map[string][]Sink
+	Sanitizers     map[string][]Sanitizer
+	// Derived are the labels that a sanitizer with neutralises gives to what it lets through, by name.
+	Derived     map[string]*DerivedLabel
+	Propagators map[string][]Propagator
+	// Calls are the symbols that have a row of calls in a propagator.
+	Calls map[string]bool
+	// ReadImpls are the symbols of the propagators of a set with read_impls.
+	ReadImpls map[string]bool
+	// SelfFirst are the symbols of the propagators of a set with self_first.
+	SelfFirst   map[string]bool
+	ConfigReads map[string]bool
+	// GlobalsHoldNothing are the package variables that hold nothing for the code that reads them (a rule that says
+	// everything, in any set, takes the variable out).
+	GlobalsHoldNothing map[string]bool
+
+	// Expansions records what Expand did with match: implementations rules.
+	Expansions []Expansion
+
+	// DeterministicOnly is set when the rules decided by an LLM were left
+	// out, and IgnoredModels says how many.
+	DeterministicOnly bool
+	IgnoredModels     int
+
+	// Declared are the packages whose body the models replace, sorted (see BodyReplaced).
+	Declared []Declaration
+	// Verified are the records of verified_versions of all the sets, by package.
+	Verified []Verified
+	declared *declaredSet
+	// majorsDone: ExpandMajors has been run (a second run would add the rows again).
+	majorsDone bool
+}
+
+// WithoutOrigin merges the rule sets after leaving out the rules of one
+// origin. It is how --deterministic-only works: with the rules decided by an
+// LLM removed, rivus alone is deterministic.
+func WithoutOrigin(origin string, sets ...*RuleSet) *Rules {
+	var kept []*RuleSet
+	ignored := 0
+	for _, rs := range sets {
+		k, n := rs.WithoutOrigin(origin)
+		ignored += n
+		kept = append(kept, k)
+	}
+	r := Merge(kept...)
+	r.DeterministicOnly = origin == OriginLLM
+	r.IgnoredModels = ignored
+	return r
+}
+
+// Merge indexes the rule sets. Order does not matter; entries for the same
+// symbol accumulate.
+func Merge(sets ...*RuleSet) *Rules {
+	r := &Rules{
+		Sets:           sets,
+		CallSources:    map[string][]Source{},
+		Fields:         map[string][]Source{},
+		ParamFuncs:     map[string][]Source{},
+		CallbackParams: map[string][]CallbackParam{},
+		Sinks:          map[string][]Sink{},
+		Sanitizers:     map[string][]Sanitizer{},
+		Derived:        map[string]*DerivedLabel{},
+		Propagators:    map[string][]Propagator{},
+		Calls:          map[string]bool{},
+		ReadImpls:      map[string]bool{},
+		SelfFirst:      map[string]bool{},
+		ConfigReads:    map[string]bool{},
+
+		GlobalsHoldNothing: map[string]bool{},
+	}
+	everything := map[string]bool{}
+	for _, rs := range sets {
+		for _, g := range rs.Globals {
+			if g.Holds == HoldsNothing {
+				r.GlobalsHoldNothing[g.Symbol] = true
+			} else {
+				everything[g.Symbol] = true
+			}
+		}
+		for _, s := range rs.Sources {
+			switch s.Kind {
+			case KindCallResult:
+				r.CallSources[s.Symbol] = append(r.CallSources[s.Symbol], s)
+			case KindParamType:
+				r.ParamTypes = append(r.ParamTypes, s)
+			case KindParam:
+				if s.Marker != "" || s.Extends != "" {
+					break // expanded over what the program has (Expand, ExpandSubtypes)
+				}
+				r.ParamFuncs[s.Symbol] = append(r.ParamFuncs[s.Symbol], s)
+			case KindField:
+				r.Fields[s.Field] = append(r.Fields[s.Field], s)
+			case KindCallbackParam:
+				r.CallbackParams[s.Symbol] = append(r.CallbackParams[s.Symbol], CallbackParam{Source: s, SelfFirst: rs.SelfFirst})
+			}
+		}
+		for _, s := range rs.Sinks {
+			r.Sinks[s.Symbol] = append(r.Sinks[s.Symbol], s)
+		}
+		for _, s := range rs.Sanitizers {
+			r.Sanitizers[s.Symbol] = append(r.Sanitizers[s.Symbol], s)
+			r.addDerived(s)
+		}
+		for _, p := range rs.Propagators {
+			r.Propagators[p.Symbol] = append(r.Propagators[p.Symbol], p)
+			if len(p.Calls) > 0 {
+				r.Calls[p.Symbol] = true
+			}
+			if rs.ReadImpls {
+				r.ReadImpls[p.Symbol] = true
+			}
+			if rs.SelfFirst {
+				r.SelfFirst[p.Symbol] = true
+			}
+		}
+		for _, c := range rs.ConfigReads {
+			r.ConfigReads[c.Symbol] = true
+		}
+	}
+	for sym := range everything {
+		delete(r.GlobalsHoldNothing, sym)
+	}
+	r.Verified = mergeVerified(sets)
+	r.Declared = mergeDeclarations(sets)
+	r.declared = indexDeclared(r.Declared)
+	return r
+}
+
+// HoldsNothing reports whether the package variable holds nothing for the code that reads it.
+func (r *Rules) HoldsNothing(symbol string) bool { return r != nil && r.GlobalsHoldNothing[symbol] }
+
+// ReadsImpls reports whether the code of the project's own implementations of the
+// method is read as well as the model applied (a set with read_impls).
+func (r *Rules) ReadsImpls(symbol string) bool { return r.ReadImpls[symbol] }
+
+// CallRowAt is a row of calls of a model: the propagator that has it, and its place in the propagator.
+type CallRowAt struct {
+	Prop  *Propagator
+	Index int
+}
+
+// Row is the row.
+func (c CallRowAt) Row() CallRow { return c.Prop.Calls[c.Index] }
+
+// CallRowsOf are the rows of calls of the models of the symbol, in the order of the models.
+func (r *Rules) CallRowsOf(symbol string) []CallRowAt {
+	if r == nil || symbol == "" || !r.Calls[symbol] {
+		return nil
+	}
+	var out []CallRowAt
+	for i := range r.Propagators[symbol] {
+		p := &r.Propagators[symbol][i]
+		for j := range p.Calls {
+			out = append(out, CallRowAt{p, j})
+		}
+	}
+	return out
+}
+
+// HasModel reports whether the symbol has a sanitizer or propagator model,
+// which replaces the analysis of the function body.
+func (r *Rules) HasModel(symbol string) bool {
+	return len(r.Sanitizers[symbol]) > 0 || len(r.Propagators[symbol]) > 0
+}
+
+// Symbols returns every symbol mentioned by a rule, sorted. It is used to
+// report which rules matched nothing.
+func (r *Rules) Symbols() []string {
+	set := map[string]bool{}
+	for s := range r.CallSources {
+		set[s] = true
+	}
+	for s := range r.Sinks {
+		set[s] = true
+	}
+	for s := range r.Sanitizers {
+		set[s] = true
+	}
+	for s := range r.Propagators {
+		set[s] = true
+	}
+	out := make([]string, 0, len(set))
+	for s := range set {
+		out = append(out, s)
+	}
+	sort.Strings(out)
+	return out
+}
