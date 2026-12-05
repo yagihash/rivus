@@ -66,6 +66,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The other workflows (auto-merge.yml, tagpr.yml ...) are in `workflows` only: ci.yml and pages.yml are read by the tests (DART_SDK) and run the heavy jobs.
       # A change here runs CI; what is not here does not (README.md, renovate.json ...). When a new top-level directory is added, add it here.
       # A file matches a filter when it matches one of its patterns and none of the ones that start with '!' (some-with-excludes).
       - id: paths
@@ -82,7 +83,8 @@ jobs:
               - 'testdata/**'
               - 'extractor/**'
               - '!extractor/*/README.md'
-              - '.github/workflows/**'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/pages.yml'
               - 'scripts/**'
               - 'Makefile'
               - 'make/**'
@@ -100,7 +102,8 @@ jobs:
               - '!testdata/zoo-rust/**'
               - '!testdata/zoo-go-pkg/**'
               - '!testdata/zoo-rust-pkg/**'
-              - '.github/workflows/**'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/pages.yml'
               - 'scripts/**'
               - 'Makefile'
               - 'make/**'
@@ -115,7 +118,8 @@ jobs:
               - '!testdata/dart-curated/**'
               - '!testdata/zoo-dart/**'
               - '!testdata/zoo-go-pkg/**'
-              - '.github/workflows/**'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/pages.yml'
               - 'scripts/**'
               - 'Makefile'
               - 'make/**'

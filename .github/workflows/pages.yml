@@ -7,6 +7,20 @@ name: pages
 on:
   push:
     branches: [main]
+    # Only what changes the measurement (the inputs of scripts/ci/bench-flow.sh and of the build of the site). README.md, CHANGELOG.md, renovate.json,
+    # LICENSE, the other workflows and the README.md of the extractors do not: a push of them is not measured (no line in history.jsonl for it).
+    paths:
+      - 'go.mod'
+      - 'go.sum'
+      - 'cmd/**'
+      - 'internal/**'
+      - 'testdata/**'
+      - 'extractor/**'
+      - '!extractor/*/README.md'
+      - 'scripts/**'
+      - 'Makefile'
+      - 'make/**'
+      - '.github/workflows/pages.yml'
 
 permissions: {}
 
