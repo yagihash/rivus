@@ -103,8 +103,7 @@ type RuleSet struct {
 	// stops and says config_read: the value is in the repository's
 	// configuration, not in its code.
 	ConfigReads []ConfigRead `yaml:"config_reads"`
-	// BodyReplaced declares the packages whose code this set stands for: they are not read by the analysis
-	//.
+	// BodyReplaced declares the packages whose code this set stands for: they are not read by the analysis.
 	BodyReplaced []BodyReplaced `yaml:"body_replaced_packages"`
 	// VerifiedVersions record the versions of the packages that the rows were checked against (verified.go). A
 	// record only: the analysis does not read it.
@@ -341,8 +340,8 @@ type Sanitizer struct {
 	Adds []string `yaml:"adds"`
 	// Neutralises lists the categories of sinks that the sanitizer really makes the value safe for (xss for an HTML
 	// escape). The value that comes out has the labels of Adds, and a sink accepts such a label unless its category
-	// is in this list: the sanitizer hides the value from the sinks of these categories and from no others
-	//. An empty list says that no category is neutralised (the value is only marked as having passed the
+	// is in this list: the sanitizer hides the value from the sinks of these categories and from no others.
+	// An empty list says that no category is neutralised (the value is only marked as having passed the
 	// sanitizer). Absent (nil) is the old meaning: every sink of the dropped label is hidden from the value; a builtin
 	// row must write it (TestSanitizersAreReviewed), and Adds is required with it.
 	Neutralises *[]string `yaml:"neutralises"`

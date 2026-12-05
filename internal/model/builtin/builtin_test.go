@@ -43,8 +43,8 @@ func TestBuiltinCallRowsFitTheirCallbacks(t *testing.T) {
 	}
 }
 
-// Every symbol of the Go standard library that a built-in rule names must be one that a call can have
-// : a method that the type only gets by embedding is called by the symbol of the type that
+// Every symbol of the Go standard library that a built-in rule names must be one that a call can have:
+// a method that the type only gets by embedding is called by the symbol of the type that
 // declares it, and a field is not called.
 func TestBuiltinStdlibSymbolsExist(t *testing.T) {
 	sets, err := builtin.Load()

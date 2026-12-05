@@ -319,8 +319,7 @@ func TestFunctionValueSinks(t *testing.T) { checkCase(t, "funcsink") }
 func TestSinkBehindOwnInterface(t *testing.T) { checkCase(t, "ownif") }
 func TestGenerics(t *testing.T)               { checkCase(t, "generics") }
 
-// when_arg_type counts the arguments of a method without the receiver, and recv: true is the receiver
-// .
+// when_arg_type counts the arguments of a method without the receiver, and recv: true is the receiver.
 func TestWhenArgTypeOfAMethod(t *testing.T) { checkCase(t, "recvcond") }
 
 func TestImplementationsStopAtTheLimit(t *testing.T) {

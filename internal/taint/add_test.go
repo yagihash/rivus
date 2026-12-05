@@ -10,7 +10,7 @@ import (
 
 // `add` and the two look-aheads that avoid making a reason (`plainExists`, `addsNothing`) decide from
 // the same `targetOf`. Whatever the look-aheads call "nothing to add", `add` must not change
-// anything by.
+// anything.
 func TestAddAndItsLookAheadsAgree(t *testing.T) {
 	str := &sg.Value{Class: ir.ClassString}
 	num := &sg.Value{Class: ir.ClassNumber}
