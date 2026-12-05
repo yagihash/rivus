@@ -1,5 +1,7 @@
 # The page (index.html) of the site. Arguments: $cov, $rows, $classes (the order of coverage.json), $hist (history.jsonl as text).
 def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
+# A string for a CSS selector ("..."): the quote, the backslash, a newline and < (so that </style> cannot end the style) are escaped.
+def cssstr: "\"" + (tostring | gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("<"; "\\3c ") | gsub("\n"; "\\a ")) + "\"";
 def sha: sub(" .*$"; "");
 def names: {match: "正しく検出", match_caveat: "正しく検出(注意つき)", silent_miss: "サイレントな見逃し", uncertain_miss: "uncertainty つきの見逃し",
             false_positive: "誤検出", uncertain_false_positive: "uncertainty つきの誤検出", control_ok: "検出なし(正常)"};
@@ -26,7 +28,7 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
 | ($rows | length) as $N
 | ($cov.languages) as $langs
 # The filter rules: the radio buttons are checked in the page; a rule hides the rows that do not match.
-| ([$langs[] | "main:has(#fl-" + . + ":checked) #rows-table tbody tr:not([data-lang=\"" + . + "\"]){display:none}"] + [$classes[] | "main:has(#fc-" + . + ":checked) #rows-table tbody tr:not([data-class=\"" + . + "\"]){display:none}"] | join("\n")) as $filter
+| ([$langs[] | "main:has([id=" + ("fl-" + .  | cssstr) + "]:checked) #rows-table tbody tr:not([data-lang=" + cssstr + "]){display:none}"] + [$classes[] | "main:has([id=" + ("fc-" + . | cssstr) + "]:checked) #rows-table tbody tr:not([data-class=" + cssstr + "]){display:none}"] | join("\n")) as $filter
 | ([$h[] | .total.silent_miss // 0]) as $sm
 | (($sm | max) // 0 | if . < 1 then 1 else . end) as $top
 | ($h | length) as $hn
@@ -62,8 +64,8 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
    | "<tr><td><code>" + ($e.rivus | sha | .[0:12] | esc) + "</code></td><td><code>" + ($e.rivus_bench | sha | .[0:12] | esc) + "</code></td><td>" + ($e.langs | keys | join(", ") | esc) + "</td><td>" + band($e.total; "mini") + "</td><td class=\"r\">\($sm[$i])</td><td class=\"r " + (if $d > 0 then "up" elif $d < 0 then "down" else "z" end) + "\">" + (if $d > 0 then "▲ +\($d)" elif $d < 0 then "▼ \($d)" else "±0" end) + "</td></tr>"] | reverse | join("")),
 "</tbody></table></details></div>",
 "<h2 id=\"rows\">行ごとの表</h2><p class=\"lead\">\($N) 行。各行の id は、rivus-bench の該当の行(固定したコミット)へのリンクです。</p>",
-"<div class=\"filters\" aria-label=\"絞り込み\"><fieldset><legend>言語</legend><input type=\"radio\" name=\"fl\" id=\"fl-all\" checked><label for=\"fl-all\">すべて</label>" + ([$langs[] | "<input type=\"radio\" name=\"fl\" id=\"fl-\(.)\"><label for=\"fl-\(.)\">\(. | esc)</label>"] | join("")) + "</fieldset>",
-"<fieldset><legend>分類</legend><input type=\"radio\" name=\"fc\" id=\"fc-all\" checked><label for=\"fc-all\">すべて</label>" + ([sev[] | "<input type=\"radio\" name=\"fc\" id=\"fc-\(.)\"><label for=\"fc-\(.)\">\(names[.] | esc)</label>"] | join("")) + "</fieldset></div>",
+"<div class=\"filters\" aria-label=\"絞り込み\"><fieldset><legend>言語</legend><input type=\"radio\" name=\"fl\" id=\"fl-all\" checked><label for=\"fl-all\">すべて</label>" + ([$langs[] | "<input type=\"radio\" name=\"fl\" id=\"fl-\(. | esc)\"><label for=\"fl-\(. | esc)\">\(. | esc)</label>"] | join("")) + "</fieldset>",
+"<fieldset><legend>分類</legend><input type=\"radio\" name=\"fc\" id=\"fc-all\" checked><label for=\"fc-all\">すべて</label>" + ([sev[] | "<input type=\"radio\" name=\"fc\" id=\"fc-\(. | esc)\"><label for=\"fc-\(. | esc)\">\(names[.] | esc)</label>"] | join("")) + "</fieldset></div>",
 "<table id=\"rows-table\"><thead><tr><th>言語</th><th>fixture</th><th>id</th><th>func</th><th>source</th><th>sink</th><th>flow</th><th>分類</th></tr></thead><tbody>",
 ($rows | sort_by([(.class as $c | sev | index($c)),.lang, .fixture, .id])[] | . as $r
   | "<tr data-lang=\"" + (.lang | esc) + "\" data-class=\"" + (.class | esc) + "\"><td data-l=\"言語\">" + (.lang | esc) + "</td><td data-l=\"fixture\">" + (.fixture | esc) + "</td><td data-l=\"id\"><a href=\"" + (link($r) | esc) + "\">" + (.id | esc) + "</a></td><td data-l=\"func\"><code>" + (.func | esc) + "</code></td><td data-l=\"source\"><code>" + (.source | esc) + "</code></td><td data-l=\"sink\"><code>" + (.sink | esc) + "</code></td><td data-l=\"flow\">" + (if .flow == "true" then "流れる" else "<span class=\"flowno\">流れない</span>" end) + (if .implicit == "true" then " (暗黙)" else "" end) + "</td><td data-l=\"分類\" class=\"cls k k-" + (.class | esc) + "\">" + (.class | sw) + " <span style=\"color:var(--ink)\">" + (names[.class] // .class | esc) + "</span></td></tr>"),

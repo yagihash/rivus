@@ -45,6 +45,16 @@ grep -q '<li class="k k-control_ok[^>]*><span class="sw ring"' "$idx" || die "no
 grep -q 'prefers-color-scheme: dark' "$t/site/site.css" || die "no dark mode"
 grep -q 'rel="stylesheet" href="site.css"' "$idx" || die "the page does not link site.css"
 ! grep -Eqi '(src|href)="https?://(fonts|cdn)|@import|url\(http' "$idx" "$t/site/site.css" || die "an external file"
+# A language name with special characters stays inside its attribute, its id and its CSS string.
+mk "$t/odd" cccc
+printf 'x"y<z></style><b>&\tf\tcall\to1\tf\tm:1\tm:2\ttrue\tfalse\tmatch\n' >> "$t/odd/rows.tsv"
+scripts/ci/pages-build.sh "$t/odd" "$t/site3" >/dev/null 2>&1 || die "a special language name failed"
+odd=$t/site3/index.html
+grep -q 'id="fl-x&quot;y&lt;z&gt;&lt;/style&gt;&lt;b&gt;&amp;"' "$odd" || die "the language name is not escaped in the id of the filter"
+grep -q 'id="lang-x&quot;y&lt;z&gt;' "$odd" || die "the language name is not escaped in the id of the card"
+check "style elements" "$(grep -o '</style>' "$odd" | wc -l | tr -d ' ')" 1
+! grep -q '<b>&' "$odd" || die "a language name is in the page as it is"
+grep -qF '[id="fl-x\"y\3c z>\3c /style>\3c b>&"]' "$odd" || die "the language name is not escaped in the CSS selector"
 mkdir "$t/empty"
 ! scripts/ci/pages-build.sh "$t/empty" "$t/site2" >/dev/null 2>&1 || die "an empty artifact passed"
 echo "pages-build_test: ok" >&2
