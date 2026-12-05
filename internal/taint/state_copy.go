@@ -1,0 +1,67 @@
+package taint
+
+import (
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// copyLoc copies the structure below src to dst.
+func (s *state) copyLoc(src, dst Loc, w func(f found) *why) {
+	for _, f := range s.collect(src) {
+		dl := Loc{dst.Root, dst.Path + f.Rel}
+		f.E = s.carried(f)
+		if s.plainExists(dl, f.E, ref{f.Cell, f.Orig}, true) {
+			continue
+		}
+		s.add(dl, f.E, s.withContainerNote(w(f), f.Cell.Path, dl.Path))
+	}
+}
+
+// copyLocs copies from every source location to every destination.
+func (s *state) copyLocs(src []Loc, dst []Loc, kind string, in *sg.Instr) {
+	s.copyLocsNoted(src, dst, kind, in, nil)
+}
+
+// copyLocsNoted is copyLocs with an uncertainty attached to the hop.
+func (s *state) copyLocsNoted(src []Loc, dst []Loc, kind string, in *sg.Instr, note *Uncertainty) {
+	if len(s.opaque) > 0 {
+		s.carryOpaque(src, dst)
+	}
+	for _, d := range dst {
+		for _, sl := range src {
+			s.copyLoc(sl, d, s.whyNote(in, kind, note))
+		}
+	}
+}
+
+// flatten collects everything below the locations, ignoring structure.
+func (s *state) flatten(locs []Loc) []found {
+	var out []found
+	for _, l := range locs {
+		out = append(out, s.collect(l)...)
+	}
+	return out
+}
+
+// put adds the found elements to the destination, collapsed.
+func (s *state) put(dst Loc, fs []found, w func(f found) *why) {
+	for _, f := range fs {
+		f.E = s.carried(f)
+		if s.plainExists(dst, f.E, ref{f.Cell, f.Orig}, true) {
+			continue
+		}
+		s.add(dst, f.E, s.withContainerNote(w(f), f.Cell.Path, dst.Path))
+	}
+}
+
+// copyLocsGuarded copies like copyLocs and records the guards of the hop.
+func (s *state) copyLocsGuarded(src []Loc, dst []Loc, kind string, in *sg.Instr, gs []Guard) {
+	if len(gs) == 0 {
+		s.copyLocs(src, dst, kind, in)
+		return
+	}
+	for _, d := range dst {
+		for _, sl := range src {
+			s.copyLoc(sl, d, s.whyGuarded(in, kind, gs))
+		}
+	}
+}
