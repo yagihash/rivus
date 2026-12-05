@@ -7,6 +7,8 @@ name: CI
 # The runners of macOS and Linux run when what the isolation is made of changes (the files of that
 # system, and the files that both use).
 # A pull request runs the tests with -short; a push to main and a run by hand run all of them.
+# The commands of the jobs are in scripts/ci/<job>.sh (the workflow keeps the triggers, the permissions, the actions, the caches and the conditions); a script that passes has run
+# something (it counts what it ran and fails on 0; scripts/ci/bench-flow.sh is the one exception until the measurement is put in).
 # One test is the exception: TestDogfood (rivus analysing itself, 160-230 s) runs only in a run by hand (the step `dogfood` of `changes`). Never in a pull request or a push to main.
 on:
   push:
@@ -116,6 +118,8 @@ jobs:
               - 'go.mod'
               - 'go.sum'
               - 'scripts/build-release-archives.sh'
+              - 'scripts/ci/release-build.sh'
+              - 'scripts/ci/lib.sh'
               - 'LICENSE'
               - '.github/workflows/ci.yml'
               - '.github/workflows/tagpr.yml'
@@ -143,6 +147,8 @@ jobs:
               - 'extractor/rust/**'
               - '!extractor/*/README.md'
               - 'scripts/sandbox-e2e.sh'
+              - 'scripts/ci/sandbox*.sh'
+              - 'scripts/ci/lib.sh'
               - 'go.mod'
               - 'go.sum'
               - '.github/workflows/ci.yml'
@@ -256,37 +262,25 @@ jobs:
       # one). The step below puts them in the build cache,
       # which is saved after the tests.
       - name: Compile the dependencies of testdata for the cache
-        run: make go-warm
+        run: scripts/ci/go-packages.sh warm
       - name: Vet
-        run: go vet ./...
+        run: scripts/ci/go-packages.sh vet
       # The files for macOS of cmd/rivus (`*_darwin*.go`: the isolation) are built by no job on Linux: vet them for macOS (no cgo needed)
       - name: Vet the code for macOS
         if: ${{ !cancelled() }}
-        env:
-          GOOS: darwin
-          GOARCH: arm64
-          CGO_ENABLED: "0"
-        run: go vet ./cmd/rivus ./internal/sandbox
+        run: scripts/ci/go-packages.sh vet-darwin
       # The filter of seccomp is made for x86-64 and arm64 only: for another architecture of Linux the package must still build (the helper then says that the
       # sandbox cannot be made, and nothing is run), so that the rest of rivus builds there
       - name: Vet the sandbox for the architectures that have no filter
         if: ${{ !cancelled() }}
-        env:
-          CGO_ENABLED: "0"
-        run: |
-          for arch in 386 arm riscv64 ppc64le s390x loong64 mips64le; do
-            echo "== $arch"
-            GOARCH=$arch go vet ./internal/sandbox
-          done
+        run: scripts/ci/go-packages.sh vet-archs
       - name: Test the packages other than cmd/rivus
         if: ${{ !cancelled() }}
-        run: |
-          mapfile -t pkgs < <(go list ./... | grep -v '/cmd/rivus$')
-          go test ${SHORT:+"$SHORT"} -timeout 30m "${pkgs[@]}"
+        run: scripts/ci/go-packages.sh test
       # every test of cmd/rivus is in exactly one shard of the job `test` (the matrix there has this many shards)
       - name: Check that the shards run every test once
         if: ${{ !cancelled() }}
-        run: make shard-check N=4
+        run: scripts/ci/go-packages.sh shard-check
       - name: Save the build cache
         if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gobuild.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -372,20 +366,12 @@ jobs:
         if: needs.changes.outputs.dart == 'true'
         # the two pubspec.yaml of the zoo (cells, exec) and exec/lib/cases.dart are made from the directories of the cells and of the skeleton packages:
         # they are not committed, and `dart pub get` and `dart analyze` need them first
-        run: make zoo-dart-gen
+        run: scripts/ci/test.sh dart-gen
       - name: Resolve the packages of the extractor and the samples
         if: needs.changes.outputs.dart == 'true'
         # every one of them has a pubspec.lock (the versions are the locked ones, or the step fails), but the two of the Dart zoo
         # (testdata/zoo-dart/cells, testdata/zoo-dart/exec): those are not committed (written above), and `dart pub get` makes the lock
-        run: |
-          for d in extractor/dart extractor/dart/test/sample extractor/dart/test/monorepo/app extractor/dart/test/monorepo/shared extractor/dart/test/versions/a extractor/dart/test/versions/b testdata/dart-curated; do
-            if [ -f "$d/pubspec.yaml" ]; then
-              (cd "$d" && dart pub get --enforce-lockfile)
-            fi
-          done
-          for d in testdata/zoo-dart/cells testdata/zoo-dart/exec; do
-            (cd "$d" && dart pub get)
-          done
+        run: scripts/ci/test.sh dart-pub-get
       # The Rust extractor is built against the compiler's MIR (rustc_public), which is nightly only: it is pinned to one nightly by
       # extractor/rust/rust-toolchain.toml. The cache holds the toolchains of rustup and nothing else; its key is that file (the channel, the
       # components): a new pin is a new key. The install below runs on a hit too (it finds the toolchain and has nothing to do), so a cache
@@ -400,8 +386,7 @@ jobs:
           key: rustup-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}
       - name: Install the pinned nightly
         if: needs.changes.outputs.rust == 'true'
-        working-directory: extractor/rust
-        run: rustup toolchain install
+        run: scripts/ci/test.sh rust-install
       - name: Save the pinned nightly
         if: needs.changes.outputs.rust == 'true' && github.event_name != 'pull_request' && steps.rustup.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -410,46 +395,47 @@ jobs:
           key: ${{ steps.rustup.outputs.cache-primary-key }}
       # build.rs puts the hash of the source of the extractor into `--rivus-version`; without it the build says `source=unknown` and
       # TestRustExtractorSaysItsSourceHash skips. Go is set up above in this job.
-      - name: Build the Rust extractor
+      # The built extractor is cached by the hash of its source (the same one that is built into it), the architecture and the pinned nightly.
+      # A hit skips the build; main saves it, a pull request only restores.
+      - name: Hash of the source of the Rust extractor
+        id: rusthash
         if: needs.changes.outputs.rust == 'true'
-        run: |
-          RIVUS_EXTRACTOR_SRC_HASH="$(go run ./scripts/extractor-hash rust)"
-          export RIVUS_EXTRACTOR_SRC_HASH
-          cd extractor/rust
-          cargo build --locked
+        run: scripts/ci/test.sh rust-hash
+      - name: Restore the built Rust extractor
+        id: rustexe
+        if: needs.changes.outputs.rust == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: rustexe-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}-${{ steps.rusthash.outputs.hash }}
+      - name: Build the Rust extractor
+        if: needs.changes.outputs.rust == 'true' && steps.rustexe.outputs.cache-hit != 'true'
+        run: scripts/ci/test.sh rust-build
       # The checks that are not tests of cmd/rivus run once, in one shard (shard 2: the lightest of a pull request, after the first).
       - name: Analyze the Dart extractor
         if: needs.changes.outputs.dart == 'true' && matrix.shard == 2
-        working-directory: extractor/dart
-        run: dart analyze lib bin
+        run: scripts/ci/test.sh dart-analyze
       - name: Test the Dart extractor
         if: needs.changes.outputs.dart == 'true' && matrix.shard == 2
         # `dart test` of the extractor package alone (dart_test.yaml lists the tests: the samples under test/ are other packages and are not run); about 10 s
-        working-directory: extractor/dart
-        run: dart test
+        run: scripts/ci/test.sh dart-test
       - name: Analyze the Dart zoo
         if: needs.changes.outputs.dart == 'true' && matrix.shard == 2
-        run: |
-          for d in testdata/zoo-dart/cells testdata/zoo-dart/exec; do
-            (cd "$d" && dart analyze)
-          done
+        run: scripts/ci/test.sh dart-zoo-analyze
       - name: Test the Rust extractor
         if: needs.changes.outputs.rust == 'true' && matrix.shard == 2
-        working-directory: extractor/rust
-        run: cargo test --locked
+        run: scripts/ci/test.sh rust-test
       # The Rust zoo has no dependency (std only, no build.rs, no proc macro): the extractor builds what it reads.
       # The packages of the Rust zoo (testdata/zoo-rust-pkg/<package>: a skeleton of an external package, path dependencies only) are found, built and run by
       # TestZooPkgRust in the step of the shard below: nothing is listed here, and the time grows by the cells and the skeleton of a package.
       - name: Build the Rust zoo
         if: needs.changes.outputs.rust == 'true' && matrix.shard == 2
-        working-directory: testdata/zoo-rust
-        run: cargo build --locked --offline
+        run: scripts/ci/test.sh rust-zoo-build
       - name: Test the harness of the Rust zoo
         if: needs.changes.outputs.rust == 'true' && matrix.shard == 2
-        working-directory: testdata/zoo-rust/exec
-        run: cargo test --locked --offline
+        run: scripts/ci/test.sh rust-zoo-test
       - name: Compile the dependencies of testdata for the cache
-        run: make go-warm
+        run: scripts/ci/test.sh warm
       - name: Test cmd/rivus (one shard of the matrix)
         env:
           SHARD_INDEX: ${{ matrix.shard }}
@@ -467,13 +453,19 @@ jobs:
           RIVUS_DOGFOOD: ${{ needs.changes.outputs.dogfood == 'true' && '1' || '' }}
           # where the compiled Dart extractor is looked for and kept (the cache above)
           RIVUS_DART_EXE_DIR: ${{ needs.changes.outputs.dart == 'true' && format('{0}/rivus-dart-exe', runner.temp) || '' }}
-        run: make test-shard I="$SHARD_INDEX" N="$SHARD_TOTAL"
+        run: scripts/ci/test.sh shard
       - name: Save the build cache
         if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gobuild.outputs.cache-hit != 'true' && matrix.shard == 0 }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/go-build
           key: ${{ steps.gobuild.outputs.cache-primary-key }}
+      - name: Save the built Rust extractor
+        if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: ${{ steps.rustexe.outputs.cache-primary-key }}
       - name: Save the compiled Dart extractor
         if: ${{ !cancelled() && needs.changes.outputs.dart == 'true' && github.event_name != 'pull_request' && steps.dartexe.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -504,8 +496,7 @@ jobs:
             go.sum
             testdata/*/go.sum
       - name: Test the cases by running them
-        working-directory: testdata/gcp
-        run: go test -tags gcpexec -timeout 10m ./...
+        run: scripts/ci/gcp-exec.sh
 
   # The tests of the sandbox of macOS (internal/sandbox) on a runner of macOS. They run when something that
   # the isolation is made of changes, and on a push to main and a run by hand.
@@ -535,7 +526,7 @@ jobs:
         env:
           # the tests make harmless marks outside the sandbox when it does not hold (a name rivus-sbx-<id>, removed after), and say so
           RIVUS_SBX_RED: "1"
-        run: go test -count=1 -timeout 20m -run 'TestSandbox(Stops|Closes|Time|Output|Environment|Unavailable|Stderr|Program)' ./internal/sandbox
+        run: scripts/ci/sandbox.sh
 
   # The tests of the sandbox of Linux (internal/sandbox: Landlock and seccomp) on the runners of Linux, x86-64 and arm64
   # (the filter of seccomp is made for each architecture). Same triggers as the one of macOS. RIVUS_SBX_RED=1: a runner that has no sandbox fails
@@ -566,23 +557,17 @@ jobs:
             go.sum
             testdata/*/go.sum
       - name: The kernel
-        run: |
-          uname -r
-          cat /sys/kernel/security/lsm || true
+        run: scripts/ci/sandbox-linux.sh kernel
       - name: Test the sandbox (linux)
         env:
           RIVUS_SBX_RED: "1"
-        run: go test -count=1 -timeout 20m -v -run 'TestSandbox' ./internal/sandbox
+        run: scripts/ci/sandbox-linux.sh test
       # The runner is not root, and the checks that matter when rivus is run as root (the capabilities that are taken away, a file that cannot be given to another
       # user) run only for root: the same tests, as root. (The test binary is built here, by the user, and run by root in its directory.)
       - name: Test the sandbox as root (linux)
         env:
           RIVUS_SBX_RED: "1"
-        run: |
-          go test -c -o "$RUNNER_TEMP/sandbox.test" ./internal/sandbox
-          cd internal/sandbox
-          sudo env "PATH=$PATH" "GOTOOLCHAIN=local" "RIVUS_SBX_RED=1" "GOCACHE=$RUNNER_TEMP/gocache-root" "GOMODCACHE=$(go env GOMODCACHE)" \
-            "$RUNNER_TEMP/sandbox.test" -test.count=1 -test.v -test.run 'TestSandbox(ProbeEscapes|ClosesEveryWayOut|Baseline|AttrAsRoot)'
+        run: scripts/ci/sandbox-linux.sh test-root
 
   # The sandbox end to end, on each system that has one (two jobs, so that each runs only for the files of its system): the pinned nightly, the extractor
   # (rivus setup rust), and a crate with a hostile build script and a proc macro and build scripts of dependencies, read by `rivus analyze -lang rust`
@@ -606,16 +591,13 @@ jobs:
             go.sum
             testdata/*/go.sum
       - name: Install the pinned nightly
-        working-directory: extractor/rust
-        run: rustup toolchain install
+        run: scripts/ci/sandbox-e2e.sh install
       - name: Build rivus and the extractor
-        run: |
-          go build -o "$RUNNER_TEMP/rivus" ./cmd/rivus
-          RIVUS_RUST_DATA_DIR="$RUNNER_TEMP/rivus-data" "$RUNNER_TEMP/rivus" setup rust -source extractor/rust -y
+        run: scripts/ci/sandbox-e2e.sh build
       - name: Read a hostile crate under the sandbox
         env:
           RIVUS_RUST_DATA_DIR: ${{ runner.temp }}/rivus-data
-        run: scripts/sandbox-e2e.sh "$RUNNER_TEMP/rivus"
+        run: scripts/ci/sandbox-e2e.sh run
 
   sandbox-e2e-darwin:
     needs: changes
@@ -635,16 +617,13 @@ jobs:
             go.sum
             testdata/*/go.sum
       - name: Install the pinned nightly
-        working-directory: extractor/rust
-        run: rustup toolchain install
+        run: scripts/ci/sandbox-e2e.sh install
       - name: Build rivus and the extractor
-        run: |
-          go build -o "$RUNNER_TEMP/rivus" ./cmd/rivus
-          RIVUS_RUST_DATA_DIR="$RUNNER_TEMP/rivus-data" "$RUNNER_TEMP/rivus" setup rust -source extractor/rust -y
+        run: scripts/ci/sandbox-e2e.sh build
       - name: Read a hostile crate under the sandbox
         env:
           RIVUS_RUST_DATA_DIR: ${{ runner.temp }}/rivus-data
-        run: scripts/sandbox-e2e.sh "$RUNNER_TEMP/rivus"
+        run: scripts/ci/sandbox-e2e.sh run
 
   # The archives of a release (tagpr.yml, job `release-binaries`) are built only when a tag is made. Build them here as well, so that what would stop a
   # release stops the pull request first: a linked dependency with a copyleft or forbidden license (`go-licenses check`: restricted, reciprocal,
@@ -666,7 +645,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: scripts/build-release-archives.sh 0.0.0-check HEAD
+      - run: scripts/ci/release-build.sh
 
   # The lint of the workflows and the local actions (ghalint and jactionlint, in `yagihash/actions/check-actions-security`). It runs when a
   # workflow or a local action changed (the filter `workflows`); a skipped job passes in `ci-ok`.
@@ -687,11 +666,41 @@ jobs:
 
       - uses: yagihash/actions/check-actions-security@9523f466327c0906d3401ad46cb5c20ff6d75ab6 # v0.3.0
 
+  # The measurement of the flow of values (G2 puts the measurement in scripts/ci/bench-flow.sh; for now it does nothing). Its output
+  # directory is an artifact that `pages` publishes.
+  bench-flow:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DART_SDK: 3.13.6 # the same SDK as the job `test`
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: ${{ env.DART_SDK }}
+      - name: Measure
+        run: scripts/ci/bench-flow.sh bench-out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-out
+          path: bench-out
+          if-no-files-found: error
+
   # The one check that a ruleset requires. Every job above is in `needs`: it fails when one of them failed or was cancelled, and passes
   # when they passed or were skipped (nothing that a test reads changed). A job added above has to be added here.
   ci-ok:
     if: always()
-    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, check-actions-security]
+    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, check-actions-security, bench-flow]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -708,3 +717,53 @@ jobs:
             rust
             release
             workflows
+
+  # Publishes the result of `bench-flow` on GitHub Pages, from the gh-pages branch (which G2 also appends the history of the measurements to).
+  # It runs only on a push to main, and it is the only job that can write: the token is used by the last step here, never by a script of
+  # scripts/ci/. It is not in `needs` of `ci-ok` (it runs after a merge, and a pull request never runs it).
+  pages:
+    needs: [changes, bench-flow]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the push to gh-pages
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bench-out
+          path: bench-out
+      - name: Fetch the gh-pages branch (an empty one if there is none yet)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q "$RUNNER_TEMP/site"
+          cd "$RUNNER_TEMP/site"
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          if git -c "http.extraheader=$auth" fetch -q --depth=1 origin gh-pages; then
+            git checkout -q -B gh-pages FETCH_HEAD
+          else
+            git checkout -q --orphan gh-pages
+          fi
+      - name: Build the site
+        run: scripts/ci/pages-build.sh bench-out "$RUNNER_TEMP/site"
+      - name: Push to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}/site
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing changed"
+            exit 0
+          fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "pages: $GITHUB_SHA"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.extraheader=$auth" push -q origin HEAD:gh-pages
