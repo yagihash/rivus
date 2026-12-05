@@ -1,0 +1,93 @@
+package main
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+const truthSrc = `{"fixture":"assignstmt--assign","flow":true,"func":"flow_a","id":"a","implicit":false,"sink":"fixture.go:50:2","source":"fixture.go:39:7"}
+{"fixture":"assignstmt--assign","flow":true,"func":"flow_b","id":"b","implicit":false,"sink":"fixture.go:60:2","source":"fixture.go:55:7"}
+{"fixture":"assignstmt--assign","flow":true,"func":"flow_c","id":"c","implicit":false,"sink":"fixture.go:70:2","source":"fixture.go:65:7"}
+
+{"fixture":"assignstmt--assign","flow":false,"func":"ctrl_1","id":"c1","implicit":false,"sink":"fixture.go:80:2","source":"fixture.go:75:7"}
+{"fixture":"assignstmt--assign","flow":false,"func":"ctrl_2","id":"c2","implicit":false,"sink":"fixture.go:90:2","source":"fixture.go:85:7"}
+{"fixture":"assignstmt--assign","flow":false,"func":"ctrl_3","id":"c3","implicit":false,"sink":"fixture.go:99:2","source":"fixture.go:95:7"}
+{"fixture":"ifstmt","flow":true,"func":"flow_i","id":"i","implicit":true,"sink":"fixture.go:10:2","source":"fixture.go:5:7"}
+{"fixture":"ifstmt","flow":true,"func":"flow_j","id":"j","implicit":true,"sink":"fixture.go:20:2","source":"fixture.go:15:7"}
+`
+
+const resultSrc = `{"findings":[
+ {"source":{"position":{"file":"fixture.go","line":39,"column":13}},"sink":{"position":{"file":"fixture.go","line":50,"column":6}},"confidence":"no_uncertainty_on_path"},
+ {"source":{"position":{"file":"fixture.go","line":75,"column":13}},"sink":{"position":{"file":"fixture.go","line":80,"column":6}},"confidence":"no_uncertainty_on_path"},
+ {"source":{"position":{"file":"fixture.go","line":85,"column":13}},"sink":{"position":{"file":"fixture.go","line":90,"column":6}},"confidence":"requires_review"},
+ {"source":{"position":{"file":"fixture.go","line":5,"column":13}},"sink":{"position":{"file":"fixture.go","line":10,"column":6}},"confidence":"no_uncertainty_on_path"}
+],"uncertainties":[
+ {"func":"example.com/b.init"},
+ {"func":"example.com/b.flow_b.func1","kind":"unmodeled_library_call"}
+]}`
+
+func TestClassify(t *testing.T) {
+	rows, err := ParseTruth(strings.NewReader(truthSrc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := ParseResult(strings.NewReader(resultSrc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Class{Match, UncertainMiss, SilentMiss, FalsePositive, UncertainFalsePositive, ControlOK, ImplicitMatch, ImplicitSilentMiss}
+	if len(rows) != len(want) {
+		t.Fatalf("%d rows, want %d", len(rows), len(want))
+	}
+	for i, r := range rows {
+		if got := Classify(r, res); got != want[i] {
+			t.Errorf("%s: class %d, want %d", r.ID, got, want[i])
+		}
+	}
+}
+
+func TestTable(t *testing.T) {
+	rows, _ := ParseTruth(strings.NewReader(truthSrc))
+	res, _ := ParseResult(strings.NewReader(resultSrc))
+	ty := Tally{}
+	for _, r := range rows {
+		ty.Add(r, res)
+	}
+	var a, b bytes.Buffer
+	if err := WriteTable(&a, ty); err != nil {
+		t.Fatal(err)
+	}
+	WriteTable(&b, ty)
+	if a.String() != b.String() {
+		t.Error("not deterministic")
+	}
+	lines := strings.Split(strings.TrimSpace(a.String()), "\n")
+	if len(lines) != 5 {
+		t.Fatalf("%d lines:\n%s", len(lines), a.String())
+	}
+	for i, want := range []string{"| assignstmt | 1 | 1 | 1 | 1 | 1 | 1 | 0 | 0 | 0 |", "| ifstmt | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 0 |", "| **合計** | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 0 |"} {
+		if lines[i+2] != want {
+			t.Errorf("line %d: %q, want %q", i+2, lines[i+2], want)
+		}
+	}
+}
+
+func TestParseTruthErrors(t *testing.T) {
+	for _, in := range []string{`{`, `{"fixture":"f","func":"x","source":"a:b:1","sink":"a:1:1"}`, `{"fixture":"f","func":"x","source":"a.go:1:1","sink":"nope"}`, `{"func":"x","source":"a.go:1:1","sink":"a.go:1:1"}`} {
+		if _, err := ParseTruth(strings.NewReader(in)); err == nil {
+			t.Errorf("no error for %s", in)
+		}
+	}
+}
+
+func TestKindAndFuncName(t *testing.T) {
+	if Kind("assignstmt--assign") != "assignstmt" || Kind("ifstmt") != "ifstmt" {
+		t.Error("Kind")
+	}
+	for in, want := range map[string]string{"github.com/x/y.flow_a.func1": "flow_a", "main.flow_a": "flow_a", "x.f$1": "f", "": "", "noDot": ""} {
+		if got := funcName(in); got != want {
+			t.Errorf("funcName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
