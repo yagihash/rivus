@@ -7,7 +7,7 @@
 # CI runs the same tests (a pull request with -short, main without): .github/workflows/ci.yml.
 
 .DEFAULT_GOAL := help
-.PHONY: help setup build check test shard-check test-shard go-warm zoo-dart-gen bench-go
+.PHONY: help setup build check test shard-check test-shard go-warm zoo-dart-gen bench-go bench-dart bench
 
 # the extractors that `make test` needs (a language whose extractor is not there FAILS, it is not skipped)
 RIVUS_DART ?= dart
@@ -58,7 +58,15 @@ test-shard: ## run one shard of the tests of cmd/rivus, as CI does: I=<index> N=
 
 bench-go: build ## the table of how the flows of rivus agree with the ground truth of rivus-bench for Go, per kind of syntax (Markdown): BENCH=<checkout of rivus-bench> (or RIVUS_BENCH)
 	@bench="$(or $(BENCH),$(RIVUS_BENCH))"; [ -n "$$bench" ] || { echo "make bench-go: BENCH=<checkout of rivus-bench> (or RIVUS_BENCH) is not set"; exit 1; }; \
-	go run ./scripts/benchcmp -bench "$$bench" -rivus "$(CURDIR)/rivus"
+	go run ./scripts/benchcmp -bench "$$bench" -rivus "$(CURDIR)/rivus" -lang go
+
+bench-dart: build ## the same table for Dart (needs the Dart SDK, the Dart extractor of rivus and `dart pub get --offline` of fixtures/dart; without them it says Dart was not run and stops): BENCH=<checkout of rivus-bench> (or RIVUS_BENCH), RIVUS_DART_EXTRACTOR
+	@bench="$(or $(BENCH),$(RIVUS_BENCH))"; [ -n "$$bench" ] || { echo "make bench-dart: BENCH=<checkout of rivus-bench> (or RIVUS_BENCH) is not set"; exit 1; }; \
+	go run ./scripts/benchcmp -bench "$$bench" -rivus "$(CURDIR)/rivus" -lang dart
+
+bench: build ## the tables of Go and Dart, a table for each language (Markdown): BENCH=<checkout of rivus-bench> (or RIVUS_BENCH)
+	@bench="$(or $(BENCH),$(RIVUS_BENCH))"; [ -n "$$bench" ] || { echo "make bench: BENCH=<checkout of rivus-bench> (or RIVUS_BENCH) is not set"; exit 1; }; \
+	go run ./scripts/benchcmp -bench "$$bench" -rivus "$(CURDIR)/rivus" -lang go,dart
 
 go-warm: ## compile the dependencies of every module of testdata into the build cache (the tests read them with `go list -export`: 14 s on a cold cache, 3 s on a warm one)
 	@set -e; for gm in $$(find testdata/zoo-go testdata/zoo-go-pkg testdata/go-curated testdata/gcp -name go.mod | sort); do (cd "$$(dirname "$$gm")" && go list -export -deps ./... > /dev/null); done
