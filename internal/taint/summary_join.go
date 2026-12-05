@@ -1,0 +1,158 @@
+package taint
+
+import (
+	"sort"
+
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// joinSummaries merges a new summary into the previous one of the same
+// function. The analysis is monotone in the summaries of the callees, so the
+// join normally changes nothing; its job is to make termination certain when
+// widening or mutual recursion would otherwise make a summary flip back and
+// forth: the result can only grow, and the set of possible elements is finite.
+// (A widened output joined with one that is not has the whole and the parts: the parts are
+// dropped before widen (absorbWhole), or the elements would go up and down for ever.)
+func joinSummaries(old, cur *Summary) *Summary {
+	if old == nil {
+		return cur
+	}
+	type okey struct {
+		kind  string
+		index int
+		glob  *sg.Value
+		path  string
+	}
+	elems := map[okey]map[Elem]OutElem{}
+	var keys []okey
+	wasWidened := map[okey]bool{} // an output that was widened in old or in cur stays widened
+	addAll := func(sum *Summary) {
+		for _, o := range sum.Outputs {
+			k := okey{o.Kind, o.Index, o.Global, o.Path}
+			if o.Widened {
+				wasWidened[k] = true
+			}
+			m := elems[k]
+			if m == nil {
+				m = map[Elem]OutElem{}
+				elems[k] = m
+				keys = append(keys, k)
+			}
+			for _, oe := range o.Elems {
+				have, ok := m[oe.E]
+				switch {
+				case !ok:
+					m[oe.E] = oe
+				case !sameGuards(have.Guards, oe.Guards):
+					// Seen under different conditions: under none in particular.
+					if oe.Steps.len() < have.Steps.len() {
+						have.Steps = oe.Steps
+					}
+					have.Guards = nil
+					m[oe.E] = have
+				case oe.Steps.len() < have.Steps.len():
+					m[oe.E] = oe
+				}
+			}
+		}
+	}
+	addAll(old)
+	addAll(cur)
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := keys[i], keys[j]
+		if a.kind != b.kind {
+			return a.kind < b.kind
+		}
+		if a.index != b.index {
+			return a.index < b.index
+		}
+		ga, gb := "", ""
+		if a.glob != nil {
+			ga = a.glob.Name
+		}
+		if b.glob != nil {
+			gb = b.glob.Name
+		}
+		if ga != gb {
+			return ga < gb
+		}
+		return a.path < b.path
+	})
+	out := &Summary{Func: cur.Func}
+	for _, k := range keys {
+		list := make([]OutElem, 0, len(elems[k]))
+		for _, oe := range elems[k] {
+			list = append(list, oe)
+		}
+		sort.Slice(list, func(i, j int) bool { return lessElem(list[i].E, list[j].E) })
+		w, merged := widen(absorbWhole(list))
+		merged = merged || wasWidened[k]
+		if merged {
+			out.WidenedOutputs++
+		}
+		out.Outputs = append(out.Outputs, Output{Kind: k.kind, Index: k.index, Global: k.glob, Path: k.path, Elems: w, Widened: merged})
+	}
+	sinks := map[sinkKey]*SinkReach{}
+	for _, sum := range []*Summary{old, cur} {
+		for _, sr := range sum.Sinks {
+			k := sinkKey{sr.Elem, sr.Site, sr.Field, sr.Unsure}
+			if have, ok := sinks[k]; !ok {
+				sinks[k] = sr
+			} else {
+				sinks[k] = mergeSinkReach(have, sr)
+			}
+		}
+	}
+	skeys := make([]sinkKey, 0, len(sinks))
+	for k := range sinks {
+		skeys = append(skeys, k)
+	}
+	sort.Slice(skeys, func(i, j int) bool { return lessSinkKey(skeys[i], skeys[j]) })
+	for _, k := range skeys {
+		out.Sinks = append(out.Sinks, sinks[k])
+	}
+	seen := map[int]bool{}
+	for _, sum := range []*Summary{old, cur} {
+		for _, i := range sum.Opaque {
+			if !seen[i] {
+				seen[i] = true
+				out.Opaque = append(out.Opaque, i)
+			}
+		}
+	}
+	sort.Ints(out.Opaque)
+	limited := map[int]bool{}
+	for _, sum := range []*Summary{old, cur} {
+		for _, i := range sum.LimitedParams {
+			if !limited[i] {
+				limited[i] = true
+				out.LimitedParams = append(out.LimitedParams, i)
+			}
+		}
+	}
+	sort.Ints(out.LimitedParams)
+	unresolved := map[int]bool{}
+	for _, sum := range []*Summary{old, cur} {
+		for _, i := range sum.UnresolvedParams {
+			if !unresolved[i] {
+				unresolved[i] = true
+				out.UnresolvedParams = append(out.UnresolvedParams, i)
+			}
+		}
+	}
+	sort.Ints(out.UnresolvedParams)
+	stopped := map[int]string{}
+	for _, sum := range []*Summary{old, cur} {
+		for _, c := range sum.CharStopped {
+			if f, ok := stopped[c.Param]; !ok || c.Func < f {
+				stopped[c.Param] = c.Func
+			}
+		}
+	}
+	for p, f := range stopped {
+		out.CharStopped = append(out.CharStopped, CharStop{p, f})
+	}
+	sort.Slice(out.CharStopped, func(i, j int) bool { return out.CharStopped[i].Param < out.CharStopped[j].Param })
+	out.Sig = out.signature()
+	return out
+}
