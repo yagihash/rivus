@@ -13,13 +13,13 @@ import (
 	"testing"
 )
 
-// The Rust zoo (bench/zoo-rust, docs/DESIGN-zoo.md): the same as the Go one (zoo_test.go) and the Dart one, with
+// The Rust zoo (testdata/zoo-rust, docs/DESIGN-zoo.md): the same as the Go one (zoo_test.go) and the Dart one, with
 // the Rust tools:
 //
-//   - bench/zoo-rust is the workspace that rivus analyses (the cells, and the declarations of zoo-mark). It has
+//   - testdata/zoo-rust is the workspace that rivus analyses (the cells, and the declarations of zoo-mark). It has
 //     no dependency at all: the extractor builds what it reads (build.rs, proc macros), so the zoo is code of our
 //     own and std only;
-//   - bench/zoo-rust/exec is the harness: a workspace of its own, with the recording zoo-mark (feature `exec`),
+//   - testdata/zoo-rust/exec is the harness: a workspace of its own, with the recording zoo-mark (feature `exec`),
 //     built with -C instrument-coverage by the pinned nightly (the one with llvm-tools);
 //   - TestZooExecRust runs the cases three times (variant 0, variant 1, variant 0 in the reverse order) and checks
 //     them; TestZooTruthRust holds the annotations to what was seen; TestZooRust runs rivus (the Rust extractor,
@@ -36,7 +36,7 @@ var (
 
 func zooRustRoot(t testing.TB) string {
 	t.Helper()
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "zoo-rust"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "zoo-rust"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func zooRustObserveAt(t *testing.T, exe, work, target, bin string) (zooObserved,
 	return zooCombine(obs, got)
 }
 
-// TestZooExecRust runs the self-check of zoo-mark (the constants and the probes of bench/zoo/spec.json, in both
+// TestZooExecRust runs the self-check of zoo-mark (the constants and the probes of testdata/zoo/spec.json, in both
 // variants: `cargo test` of the harness) and the three runs of the cases.
 func TestZooExecRust(t *testing.T) {
 	if os.Getenv("RIVUS_RUST") == "" {

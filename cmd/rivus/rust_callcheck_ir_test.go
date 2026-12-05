@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestSaveRustIRForCallcheck writes the IR of bench/rust-curated and of the whole Rust zoo to the directory that
+// TestSaveRustIRForCallcheck writes the IR of testdata/rust-curated and of the whole Rust zoo to the directory that
 // RIVUS_SAVE_IR names (curated.ir.jsonl, zoo-rust.ir.jsonl), the input of bench/rust-callcheck/callcheck.py (B(3) of
 // docs/ROADMAP.md). It checks nothing else, and is skipped without RIVUS_SAVE_IR and RIVUS_RUST; the extractor is the
 // one of RIVUS_RUST, run only here (the same way as TestCuratedRust and TestZooRust).

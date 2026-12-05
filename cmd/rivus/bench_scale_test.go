@@ -17,8 +17,8 @@ import (
 // TestScaleSynth is the guard of the scale of the engine (bench/go-scale, bench/README.md): small modules
 // of about 2,000 functions, each of one shape that made Gitea and gogs big (a cache of types, os.Stderr,
 // a widen that keeps the parts, a ring of 200 functions, ...). Each one carries its answer key in the
-// comments of bench/go-curated (flows that must stay, sinks that must stay quiet: checkCuratedReport), and
-// bench/go-scale/expected/<profile>-w<workers>.json holds what the analysis gave when the file was written:
+// comments of testdata/go-curated (flows that must stay, sinks that must stay quiet: checkCuratedReport), and
+// testdata/go-scale/expected/<profile>-w<workers>.json holds what the analysis gave when the file was written:
 //
 //   - the set of the findings, the kinds of the uncertainties and "converged" must be the same;
 //   - the sizes (passes, reanalyses, summary_elems, the largest summary) must not be more than 10% over the file;
@@ -36,7 +36,7 @@ func TestScaleSynth(t *testing.T) {
 		t.Fatal(err)
 	}
 	gen := filepath.Join(t.TempDir(), "gen")
-	build := exec.Command("go", "build", "-o", gen, "./bench/go-scale/gen")
+	build := exec.Command("go", "build", "-o", gen, "./internal/testutil/goscalegen")
 	build.Dir = root
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("building the generator: %v\n%s", err, out)
@@ -144,7 +144,7 @@ func TestScaleSynth(t *testing.T) {
 				}
 				curatedAllowUnconverged = false
 				got := scaleResultOf(&rep)
-				path := filepath.Join(root, "bench", "go-scale", "expected", fmt.Sprintf("%s-w%d.json", pr.name, w))
+				path := filepath.Join(root, "testdata", "go-scale", "expected", fmt.Sprintf("%s-w%d.json", pr.name, w))
 				if os.Getenv("RIVUS_SCALE_UPDATE") == "1" {
 					if pr.name == "registry" {
 						got.Note = registryNote

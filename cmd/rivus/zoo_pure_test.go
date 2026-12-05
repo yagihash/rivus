@@ -11,7 +11,7 @@ import (
 	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
-// The pure rows of the built-in model, called (R-03, bench/zoo-go/pure).
+// The pure rows of the built-in model, called (R-03, testdata/zoo-go/pure).
 
 // knownWrongPure are the parts (symbol and "value" or "error") that the built-in model says are pure and
 // that depend on the marker when they are called: a pure row is wrong for them (R-03). The list is a ratchet:
@@ -97,9 +97,9 @@ func TestZooPureGo(t *testing.T) {
 			t.Errorf("%q: a pure row whose result depends on the marker (R-03). Fix the row, or add it to knownWrongPure", w)
 		}
 	}
-	// The rows that are pure and were not called: the list is kept (bench/zoo-go/pure/unchecked.txt), with
+	// The rows that are pure and were not called: the list is kept (testdata/zoo-go/pure/unchecked.txt), with
 	// the reason of each. A pure row of Go that is neither called here nor in the list fails: it has to be
-	// called (a part in bench/zoo-go/pure) or written there with the reason.
+	// called (a part in testdata/zoo-go/pure) or written there with the reason.
 	var unchecked []string
 	goPure := 0
 	for sym := range pure {
@@ -127,14 +127,14 @@ func TestZooPureGo(t *testing.T) {
 	for _, u := range unchecked {
 		gotU[u] = true
 		if !listed[u] {
-			t.Errorf("%s is a pure row of Go that the run did not call and bench/zoo-go/pure/unchecked.txt does not list: call it in the harness, or list it there with the reason", u)
+			t.Errorf("%s is a pure row of Go that the run did not call and testdata/zoo-go/pure/unchecked.txt does not list: call it in the harness, or list it there with the reason", u)
 		}
 	}
 	for u := range listed {
 		if !gotU[u] {
-			t.Errorf("%s is in bench/zoo-go/pure/unchecked.txt but is called now, or is not pure any more: take it out", u)
+			t.Errorf("%s is in testdata/zoo-go/pure/unchecked.txt but is called now, or is not pure any more: take it out", u)
 		}
 	}
-	t.Logf("zoo-go pure Go rows: %d, called %d, not called %d (bench/zoo-go/pure/unchecked.txt)", goPure, len(calledPure), len(unchecked))
+	t.Logf("zoo-go pure Go rows: %d, called %d, not called %d (testdata/zoo-go/pure/unchecked.txt)", goPure, len(calledPure), len(unchecked))
 	t.Logf("zoo-go pure: %d parts called, %d of them of pure rows (the model has %d pure rows), %d wrong (R-03)", checked, pureChecked, len(pure), len(wrong))
 }

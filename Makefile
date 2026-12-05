@@ -60,7 +60,7 @@ test-shard: ## run one shard of the tests of cmd/rivus, as CI does: I=<index> N=
 	go test $${SHORT:+"$$SHORT"} -timeout 30m -run "$$regex" ./cmd/rivus
 
 go-warm: ## compile the dependencies of every module of the bench into the build cache (the tests read them with `go list -export`: 14 s on a cold cache, 3 s on a warm one)
-	@set -e; for gm in $$(find bench -name go.mod | sort); do (cd "$$(dirname "$$gm")" && go list -export -deps ./... > /dev/null); done
+	@set -e; for gm in $$(find testdata/zoo-go testdata/zoo-go-pkg testdata/go-curated testdata/gcp -name go.mod | sort); do (cd "$$(dirname "$$gm")" && go list -export -deps ./... > /dev/null); done
 
 observed-edges-go: ## run the Go zoo in an instrumented copy and list the calls that happened and the graph of rivus index does not have (a few seconds; the work is in a temporary directory; ARGS=-v lists the over-approximation rows; docs/DESIGN-observed-calls.md)
 	go run ./bench/observed-edges run -zoo bench/zoo-go $(ARGS)
@@ -68,7 +68,7 @@ observed-edges-go: ## run the Go zoo in an instrumented copy and list the calls 
 maturity-ledger: ## local, once a week: add one row per language (go, dart, rust) to bench/maturity-ledger.tsv (@todo and @miss of the zoo tests; no_edge of Go and Dart; the extractor of Rust is built in the tree, never the shared one); the commit is made by a person; DRY=1 only prints (bench/maturity_ledger.py, bench/README.md)
 	python3 bench/maturity_ledger.py $(if $(DRY),--dry-run)
 
-zoo-dart-gen: ## write bench/zoo-dart/exec/lib/cases.dart and the two pubspec.yaml of the Dart zoo (generated, not committed) from the directories of the cells and of the skeleton packages
+zoo-dart-gen: ## write testdata/zoo-dart/exec/lib/cases.dart and the two pubspec.yaml of the Dart zoo (generated, not committed) from the directories of the cells and of the skeleton packages
 	go test ./cmd/rivus -run '^TestZooDartGenerate$$' -count=1 -update
 
 bench-deps: ## local, heavy: `rivus analyze` (no flags) on the benches with heavy dependencies (go-s3, gcp, dart-gcp) with a timeout; adds one row each to bench/heavy-ledger.tsv, unless NO_LEDGER=1 (TIMEOUT=600 BENCHES="go-s3 gcp"; bench/deps_bench.py)

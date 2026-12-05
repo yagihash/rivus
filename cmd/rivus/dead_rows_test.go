@@ -20,8 +20,8 @@ import (
 
 // A row of the built-in model that no code ever calls is a silent miss: the spelling of its key is not the one the
 // extractor writes, or the API is not what the row thinks it is, and nothing says so. This test holds every row of
-// the built-in model that names a function to the IR of the zoo (bench/zoo-*) and of the curated targets
-// (bench/*-curated): a row has to be hit by a call (or, for an entry point, by a function) of one of them, or be in
+// the built-in model that names a function to the IR of the zoo (testdata/zoo-*) and of the curated targets
+// (testdata/*-curated): a row has to be hit by a call (or, for an entry point, by a function) of one of them, or be in
 // internal/model/builtin/<model file>.dead-allow (next to the file of the row) with its reason. The IR of real projects is not used: a real project does not use
 // every API, and a row that it does not use is not wrong.
 //
@@ -117,7 +117,7 @@ func goZooIR(t *testing.T, visit func(dir string, p *ir.Program)) {
 	t.Helper()
 	// the harnesses of the zoo (the pure rows, the rows of calls) are behind a build tag
 	t.Setenv("GOFLAGS", "-tags=zooexec")
-	for _, d := range []string{"bench/zoo-go", "bench/go-curated"} {
+	for _, d := range []string{"testdata/zoo-go", "testdata/go-curated"} {
 		dir, err := filepath.Abs(filepath.Join("..", "..", d))
 		if err != nil {
 			t.Fatal(err)
@@ -132,7 +132,7 @@ func goZooIR(t *testing.T, visit func(dir string, p *ir.Program)) {
 		}
 		visit(dir, out)
 	}
-	// the packages of the zoo (bench/zoo-go-pkg/<package>, zoo_pkg_test.go): a cell hits the row of an external package by calling
+	// the packages of the zoo (testdata/zoo-go-pkg/<package>, zoo_pkg_test.go): a cell hits the row of an external package by calling
 	// the skeleton, so the functions of the skeleton count here (they are a dependency of that package, not of the zoo)
 	for _, dir := range zooPkgDirs(t, "go") {
 		prog, err := goir.Load(dir, []string{"./..."}, gossa.Options{})
@@ -164,14 +164,14 @@ func dartZooIR(t *testing.T, visit func(dir string, p *ir.Program)) {
 		t.Fatal(err)
 	}
 	words := strings.Fields(dart)
-	zooDartRoot(t) // writes the pubspec.yaml of bench/zoo-dart/cells (generated, not committed)
-	for _, d := range []string{"bench/zoo-dart/cells", "bench/zoo-dart/pure", "bench/dart-curated"} {
+	zooDartRoot(t) // writes the pubspec.yaml of testdata/zoo-dart/cells (generated, not committed)
+	for _, d := range []string{"testdata/zoo-dart/cells", "testdata/zoo-dart/pure", "testdata/dart-curated"} {
 		dir, err := filepath.Abs(filepath.Join("..", "..", d))
 		if err != nil {
 			t.Fatal(err)
 		}
 		zooDartPubGet(t, dir)
-		depDir := "packages" // the skeletons of the zoo are read as dependencies (bench/zoo-dart/cells/packages)
+		depDir := "packages" // the skeletons of the zoo are read as dependencies (testdata/zoo-dart/cells/packages)
 		cmd := exec.Command(words[0], append(append([]string{}, words[1:]...), "run", "bin/rivus_dart.dart", "--dep-dir", depDir, dir)...)
 		cmd.Dir = ext
 		var stderr strings.Builder
@@ -202,7 +202,7 @@ func rustZooIR(t *testing.T, visit func(dir string, p *ir.Program)) {
 		cp := zooRustPkgCopy(t, dir)
 		visit(cp, deadReadIR(t, zooRustStream(t, cp)))
 	}
-	cur, err := filepath.Abs("../../bench/rust-curated")
+	cur, err := filepath.Abs("../../testdata/rust-curated")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ func TestBuiltinRowsAreHitByTheZoo(t *testing.T) {
 					}
 				case !hit && !allowed:
 					t.Errorf("%s (%s): no call in the zoo or the curated targets hits this row. Either the key is not the name the extractor writes "+
-						"(read the IR: `rivus debug extract` / the extractor of the language), or a cell of bench/zoo-%s has to call it. "+
+						"(read the IR: `rivus debug extract` / the extractor of the language), or a cell of testdata/zoo-%s has to call it. "+
 						"Only an API that a run cannot check (it needs a server, a device) goes in internal/model/builtin/%s, with the reason (docs/MODELING.md)", key, r.file, lang, strings.TrimSuffix(r.file, ".yaml")+".dead-allow")
 				}
 			}

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// TestZooGoParityTodoMarks holds the checks of bench/zoo-go/parity-todo.txt (zooGoMarkErrors) without the Dart SDK: TestZooDart skips
+// TestZooGoParityTodoMarks holds the checks of testdata/zoo-go/parity-todo.txt (zooGoMarkErrors) without the Dart SDK: TestZooDart skips
 // without it.
 func TestZooGoParityTodoMarks(t *testing.T) {
 	dart := map[string]*zooCell{

@@ -121,7 +121,7 @@ func checkCurated(t *testing.T, dir string) curatedCounts {
 	return checkAnnotated(t, dir, annotOpts{pattern: "./..."})
 }
 
-// annotOpts are what the annotated projects other than the curated ones change (the zoo, bench/zoo-go):
+// annotOpts are what the annotated projects other than the curated ones change (the zoo, testdata/zoo-go):
 // the package pattern to analyse, a run that does not converge on purpose (a flow that the engine
 // loses by its limit: the @miss says so), and the uncertainties of the whole program (no function)
 // counted as the trace of a @miss.
@@ -497,11 +497,11 @@ func checkAssumedCall(t *testing.T, c curatedCounts, pkg string, given, seen []s
 	}
 }
 
-// TestCuratedGo is the accuracy benchmark for Go (bench/go-curated): it runs with
+// TestCuratedGo is the accuracy benchmark for Go (testdata/go-curated): it runs with
 // every "go test" and takes seconds.
 func TestCuratedGo(t *testing.T) {
 	t.Parallel()
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -517,14 +517,14 @@ func TestCuratedGo(t *testing.T) {
 	}
 }
 
-// dartCuratedStream runs the Dart extractor on bench/dart-curated: the IR and the directory.
+// dartCuratedStream runs the Dart extractor on testdata/dart-curated: the IR and the directory.
 func dartCuratedStream(t *testing.T) ([]byte, string) {
 	t.Helper()
 	dart := os.Getenv("RIVUS_DART")
 	if dart == "" {
 		skipOrFail(t, "RIVUS_DART")
 	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "dart-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "dart-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,7 +552,7 @@ func dartCuratedStream(t *testing.T) ([]byte, string) {
 	return stream, dir
 }
 
-// TestCuratedDart is the accuracy benchmark for Dart (bench/dart-curated). It needs
+// TestCuratedDart is the accuracy benchmark for Dart (testdata/dart-curated). It needs
 // the Dart SDK: RIVUS_DART names the command that runs it, for example "dart" or
 // "mise exec dart@3.13.6 -- dart".
 func TestCuratedDart(t *testing.T) {
@@ -578,7 +578,7 @@ func TestCuratedDart(t *testing.T) {
 	}
 }
 
-// rustCuratedStream runs the Rust extractor on bench/rust-curated: the IR and the directory.
+// rustCuratedStream runs the Rust extractor on testdata/rust-curated: the IR and the directory.
 func rustCuratedStream(t *testing.T) ([]byte, string) {
 	t.Helper()
 	bin := os.Getenv("RIVUS_RUST")
@@ -589,7 +589,7 @@ func rustCuratedStream(t *testing.T) ([]byte, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "rust-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "rust-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -600,7 +600,7 @@ func rustCuratedStream(t *testing.T) ([]byte, string) {
 	return stream, dir
 }
 
-// TestCuratedRust is the accuracy benchmark for Rust (bench/rust-curated). It needs
+// TestCuratedRust is the accuracy benchmark for Rust (testdata/rust-curated). It needs
 // the extractor binary: RIVUS_RUST (extractor/rust: cargo build).
 func TestCuratedRust(t *testing.T) {
 	t.Parallel()
@@ -615,7 +615,7 @@ func TestCuratedRust(t *testing.T) {
 }
 
 // TestCuratedRustOpen holds the cases where the candidates of a call of a closure are not narrowed because the
-// callers of the helper may not all be read (bench/rust-curated-lib: a library with no main; bench/rust-curated-ffi: a
+// callers of the helper may not all be read (testdata/rust-curated-lib: a library with no main; testdata/rust-curated-ffi: a
 // program with a function that another program can call by its symbol): the `pub` helper keeps every candidate (its
 // `@fp` stays), and the helper that is private to the crate, which only this crate calls, is narrowed (quiet).
 func TestCuratedRustOpen(t *testing.T) {
@@ -636,7 +636,7 @@ func TestCuratedRustOpen(t *testing.T) {
 	}{{"rust-curated-lib", 4, 2}, {"rust-curated-ffi", 2, 1}} {
 		name, wantDetect, wantFP := k.name, k.detect, k.fp
 		t.Run(name, func(t *testing.T) {
-			dir, err := filepath.Abs(filepath.Join("..", "..", "bench", name))
+			dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", name))
 			if err != nil {
 				t.Fatal(err)
 			}

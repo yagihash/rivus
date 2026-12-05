@@ -4,8 +4,8 @@
 /rust/target/
 .dart_tool/
 /extractor/rust/target/
-/bench/zoo-rust/target/
-/bench/zoo-rust/exec/target/
+/testdata/zoo-rust/target/
+/testdata/zoo-rust/exec/target/
 __pycache__/
 *.pyc
 # backups that `sed -i` leaves (the BSD sed on macOS asks for a suffix)
@@ -14,12 +14,12 @@ __pycache__/
 /.claude/reviews/
 /.claude/work/
 # the Dart zoo's lock files are not committed (two cells' branches would conflict on them); `dart pub get` makes them
-/bench/zoo-dart/cells/pubspec.lock
-/bench/zoo-dart/exec/pubspec.lock
-/bench/zoo-dart/exec/lib/cases.dart
-/bench/zoo-rust-pkg/*/target/
-/bench/zoo-dart/cells/pubspec.yaml
-/bench/zoo-dart/exec/pubspec.yaml
+/testdata/zoo-dart/cells/pubspec.lock
+/testdata/zoo-dart/exec/pubspec.lock
+/testdata/zoo-dart/exec/lib/cases.dart
+/testdata/zoo-rust-pkg/*/target/
+/testdata/zoo-dart/cells/pubspec.yaml
+/testdata/zoo-dart/exec/pubspec.yaml
 # the table of the issues that `make docs-gen OUT=...` writes (a generated view: docs/issues has the data)
 /docs/ISSUES-TABLE.md
 /docs/ADR-TABLE.md

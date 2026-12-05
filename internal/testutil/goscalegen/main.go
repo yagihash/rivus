@@ -2,7 +2,7 @@
 // the real projects (Gitea, gogs) big: a confluence of data through a cache of types, through
 // os.Stderr, a widen that goes back and forth, a huge group of functions that call each other, and
 // more. Each shape is switched on alone (-shapes), so that a profile has one cause only.
-// The code carries its own answer key in the comments of bench/go-curated (@source / @sink /
+// The code carries its own answer key in the comments of testdata/go-curated (@source / @sink /
 // @sink(none) / @nosink). The same parameters always write the same bytes. See bench/README.md.
 package main
 
@@ -695,7 +695,7 @@ func SfQuiet() {
 `)
 }
 
-// shapeRegistry is the shape of bench/gcp's gRPC stack (the false "other sources" of a true finding): N
+// shapeRegistry is the shape of testdata/gcp's gRPC stack (the false "other sources" of a true finding): N
 // handlers take a request (a source by its type), and each one writes the body of its request into one
 // registry (a package variable that is a map, as the connection table or the trace registry of a
 // dependency) under a key of its own. Handler 0 also decodes its body and sends it to the sink; the decoder
@@ -727,7 +727,7 @@ func Decode(s string) string { return s + M["codec"] }
 	}
 }
 
-// shapeLonglived is the shape of bench/gcp's long-lived receivers (bench/explore/LOG.md, measurement 5): N handlers
+// shapeLonglived is the shape of testdata/gcp's long-lived receivers (bench/explore/LOG.md, measurement 5): N handlers
 // each put the body of their own request (a source by its type) into a receiver that lives on (a connection, a
 // stream, the cache of a router) by a library call that fills the receiver as a whole (encoding/json.Unmarshal; the
 // engine has no model for what it fills), and pass the whole receiver to a function (flush) that reads ANOTHER
@@ -736,7 +736,7 @@ func Decode(s string) string { return s + M["codec"] }
 // finding is handler 0 to the sink; the requests of the other N-1 handlers never reach Sent, and the finding lists
 // them as other sources, since the engine does not tell the fields of the receiver apart after the library call.
 // One function in eight of the ballast calls Last, which returns what flush wrote, so what Sent carries goes up the
-// call graph (as the 1,082 functions of bench/gcp). Parameter: -ops (N). The code has no answer key (@source marks): the flow of handler 0 and the number of other
+// call graph (as the 1,082 functions of testdata/gcp). Parameter: -ops (N). The code has no answer key (@source marks): the flow of handler 0 and the number of other
 // sources are in the expected file. The acceptance of a flow that tells the fields apart (stage 5 of
 // docs/DESIGN-shared-state.md: from: / to: on the path, the other field quiet) is other_sources_count 0 with the
 // same finding. (-shapes longlived only: "all" does not turn it on.)

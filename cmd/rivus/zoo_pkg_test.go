@@ -13,22 +13,22 @@ import (
 )
 
 // The packages of the zoo (docs/DESIGN-package-models.md, 6.8): a cell that calls an external package lives in a module of its
-// own, bench/zoo-go-pkg/<package> (Go) and bench/zoo-rust-pkg/<package> (Rust), with a skeleton of the package in it (skel/).
+// own, testdata/zoo-go-pkg/<package> (Go) and testdata/zoo-rust-pkg/<package> (Rust), with a skeleton of the package in it (skel/).
 // The tests below find those directories (nothing lists them), so that a pull request that adds a package touches no shared
 // file: not a test, not ci.yml, not a go.mod or a Cargo.toml of the zoo.
 //
 //   - A package is its own program: it is analysed alone (rules: its rules.yaml, and the one of the zoo of the language, for
-//     zoo/mark and zoo-mark) and run alone (the three runs of the zoo). The whole-zoo checks (bench/zoo-go, bench/zoo-rust:
+//     zoo/mark and zoo-mark) and run alone (the three runs of the zoo). The whole-zoo checks (testdata/zoo-go, testdata/zoo-rust:
 //     the parity, the pure and callback harnesses ...) never read a package: the code of a skeleton (a
 //     dependency, Func.Dep) is not in what they check. Only TestBuiltinRowsAreHitByTheZoo reads the packages, and it counts the
 //     rows that the zoo hits, dependency or not (a cell hits the row of an external package by calling the skeleton).
 //   - The harness of a package is not in the repository: Go builds it with an overlay (the same cmd/observe as the zoo's, and
 //     an imports.go of the directories under cells/), Rust writes a crate in a temporary directory (the cells of src, run).
-//   - The cells are named F/pkg/<package>/<cell>; the marks are in bench/zoo/marks.d/<lang>/pkg/<package>/.
+//   - The cells are named F/pkg/<package>/<cell>; the marks are in testdata/zoo/marks.d/<lang>/pkg/<package>/.
 
 func zooBenchDir(t testing.TB) string {
 	t.Helper()
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func zooBenchDir(t testing.TB) string {
 }
 
 // zooPkgDirs returns the directories of the packages of the zoo of a language ("go", "rust"): the directories of
-// bench/zoo-<lang>-pkg that have the manifest of the language, in the order of the names.
+// testdata/zoo-<lang>-pkg that have the manifest of the language, in the order of the names.
 func zooPkgDirs(t testing.TB, lang string) []string {
 	t.Helper()
 	root := filepath.Join(zooBenchDir(t), "zoo-"+lang+"-pkg")
@@ -118,7 +118,7 @@ func zooGoPkgOverlay(t *testing.T, dir, module string) string {
 func TestZooPkgGo(t *testing.T) {
 	dirs := zooPkgDirs(t, "go")
 	if len(dirs) == 0 {
-		t.Skip("no package in bench/zoo-go-pkg")
+		t.Skip("no package in testdata/zoo-go-pkg")
 	}
 	rules := filepath.Join(zooRoot(t), "rules.yaml")
 	for _, dir := range dirs {
@@ -305,13 +305,13 @@ func TestZooPkgRust(t *testing.T) {
 	if os.Getenv("RIVUS_RUST") == "" {
 		// a skip passes: say what it means (CI sets RIVUS_REQUIRE_RUST=1, which makes it a failure)
 		if len(zooPkgDirs(t, "rust")) > 0 {
-			t.Log("the packages of bench/zoo-rust-pkg are NOT checked: if you added or changed the cells of a Rust package, run again with RIVUS_RUST=<path of rivus-rust> and RIVUS_REQUIRE_RUST=1 (a skip is not a pass)")
+			t.Log("the packages of testdata/zoo-rust-pkg are NOT checked: if you added or changed the cells of a Rust package, run again with RIVUS_RUST=<path of rivus-rust> and RIVUS_REQUIRE_RUST=1 (a skip is not a pass)")
 		}
 		skipOrFail(t, "RIVUS_RUST")
 	}
 	dirs := zooPkgDirs(t, "rust")
 	if len(dirs) == 0 {
-		t.Skip("no package in bench/zoo-rust-pkg")
+		t.Skip("no package in testdata/zoo-rust-pkg")
 	}
 	rules := filepath.Join(zooRustRoot(t), "rules.yaml")
 	for _, dir := range dirs {

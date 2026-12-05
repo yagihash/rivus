@@ -267,12 +267,12 @@ func TestDeterministicParamshare(t *testing.T) {
 	}
 }
 
-// TestDeterministicCuratedGo: bench/go-curated.
+// TestDeterministicCuratedGo: testdata/go-curated.
 func TestDeterministicCuratedGo(t *testing.T) {
 	if testing.Short() {
-		t.Skip("many runs of the analysis of bench/go-curated: main と週 1 回の CI で実行される(PR は -short)")
+		t.Skip("many runs of the analysis of testdata/go-curated: main と週 1 回の CI で実行される(PR は -short)")
 	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +315,7 @@ func TestDeterministicDogfood(t *testing.T) {
 	finished := 0
 	for _, procs := range []string{"1", "4", ""} {
 		for i := 0; i < 1; i++ {
-			out := analyzeMayStop(t, root, procs, "-rules", "dogfood/rules.yaml", "-timeout", "120s", "./...")
+			out := analyzeMayStop(t, root, procs, "-rules", "testdata/dogfood/rules.yaml", "-timeout", "120s", "./...")
 			var rep struct {
 				Findings json.RawMessage `json:"findings"`
 				Stats    struct {
@@ -349,9 +349,9 @@ func TestDeterministicDogfood(t *testing.T) {
 // run and under every number of workers (ADR-061).
 func TestDeterministicPassStats(t *testing.T) {
 	if testing.Short() {
-		t.Skip("many runs of the analysis of bench/go-curated with -pass-stats: main と週 1 回の CI で実行される(PR は -short)")
+		t.Skip("many runs of the analysis of testdata/go-curated with -pass-stats: main と週 1 回の CI で実行される(PR は -short)")
 	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +361,7 @@ func TestDeterministicPassStats(t *testing.T) {
 // TestPassStatsChangeNothing: with -pass-stats the report has the new fields, and nothing else
 // differs from the report without it.
 func TestPassStatsChangeNothing(t *testing.T) {
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}

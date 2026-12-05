@@ -249,7 +249,7 @@ func TestAcceptZoo(t *testing.T) {
 }
 
 func TestAcceptCurated(t *testing.T) {
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +258,7 @@ func TestAcceptCurated(t *testing.T) {
 
 // The comparison sees a difference: a result with one finding left out is not the same.
 func TestAcceptSeesAMissingFinding(t *testing.T) {
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +330,7 @@ func TestAcceptSpillZoo(t *testing.T) {
 }
 
 func TestAcceptSpillCurated(t *testing.T) {
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +340,7 @@ func TestAcceptSpillCurated(t *testing.T) {
 // The order of the load (RIVUS_INTERNAL_LOAD_ORDER) changes nothing with the IR in the file: each order gives the
 // result that the IR in memory gives for the same order.
 func TestAcceptSpillLoadOrder(t *testing.T) {
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "go-curated"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}

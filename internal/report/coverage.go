@@ -178,7 +178,7 @@ func (sh *shape) add(u *taint.Uncertainty) {
 // `context.Context` is left out of the writes (it stays a source of the results). A row that names an argument says in a comment to delete it when the
 // function does not write there: a shared object (a mux, a client, a configuration) that is kept adds findings.
 // TestModelsCoverageStubsLoseNoFinding: the first stub left the receiver out, and then left the writes into the
-// arguments out; 3 and 2 of the 27 findings of bench/gcp went.
+// arguments out; 3 and 2 of the 27 findings of testdata/gcp went.
 func stub(symbol string, sh *shape) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "  - symbol: %q\n    flows:  # TODO: check how taint moves; `results` is every result (`result` is the first only)\n", symbol)
@@ -209,7 +209,7 @@ func stub(symbol string, sh *shape) string {
 		flow("recv", "results", "")
 	}
 	// The context stays a source of the results: a context made from the request is how the taint of a request
-	// reaches what a call of a client gives back (bench/gcp: 3 of the 27 findings go through `r.Context()`), and
+	// reaches what a call of a client gives back (testdata/gcp: 3 of the 27 findings go through `r.Context()`), and
 	// leaving it out loses them. It is left out of the writes, where it only spreads the taint to every holder of it.
 	flow("args", "results", "")
 	for i, a := range sh.args {

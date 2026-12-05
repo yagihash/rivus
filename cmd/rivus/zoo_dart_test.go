@@ -12,11 +12,11 @@ import (
 	"testing"
 )
 
-// The Dart zoo (bench/zoo-dart, docs/DESIGN-zoo.md): the same as the Go one (zoo_test.go), with the Dart
+// The Dart zoo (testdata/zoo-dart, docs/DESIGN-zoo.md): the same as the Go one (zoo_test.go), with the Dart
 // tools:
 //
-//   - bench/zoo-dart/cells is the package that rivus analyses (the cells, and the declarations of zoo_mark);
-//   - bench/zoo-dart/exec is the harness: the recording zoo_mark in its place (dependency_overrides) and
+//   - testdata/zoo-dart/cells is the package that rivus analyses (the cells, and the declarations of zoo_mark);
+//   - testdata/zoo-dart/exec is the harness: the recording zoo_mark in its place (dependency_overrides) and
 //     `dart test --coverage`;
 //   - TestZooExecDart runs the cases three times (variant 0, variant 1, variant 0 in the reverse order) and
 //     checks them; TestZooTruthDart holds the annotations to what was seen; TestZooDart runs rivus (the Dart
@@ -33,7 +33,7 @@ var (
 
 func zooDartRoot(t testing.TB) string {
 	t.Helper()
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "zoo-dart"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "zoo-dart"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func zooDartObserveOnce(t *testing.T, root string) (zooObserved, error) {
 	return zooCombine(obs, got)
 }
 
-// TestZooExecDart runs the self-check of zoo_mark (the constants and the probes of bench/zoo/spec.json, in both
+// TestZooExecDart runs the self-check of zoo_mark (the constants and the probes of testdata/zoo/spec.json, in both
 // variants) and the three runs of the cases.
 func TestZooExecDart(t *testing.T) {
 	root := zooDartRoot(t)
@@ -402,8 +402,8 @@ func zooVulnMisses(lines []zooLine, c *zooCell) (miss int, refs [][]string) {
 // zooParityDart compares the cells of the Dart zoo with the ones of the Go zoo (the common forms have the same name,
 // docs/DESIGN-zoo.md 4.2.2): a common cell in which Go finds the flow and Dart has a @miss says @ref(..., PARITY);
 // a Dart cell that Go does not have says why in @na(go: reason) (no such form in Go) or says where Go measures it in
-// @elsewhere(go: <a cell of zoo-go-pkg or a case of bench/gcp>), which is checked to be there; a Go cell that Dart does not have is in
-// bench/zoo-dart/na.txt (@na(F/<family>/<shape>: reason), a form that Dart has no counterpart of) or is still to be
+// @elsewhere(go: <a cell of zoo-go-pkg or a case of testdata/gcp>), which is checked to be there; a Go cell that Dart does not have is in
+// testdata/zoo-dart/na.txt (@na(F/<family>/<shape>: reason), a form that Dart has no counterpart of) or is still to be
 // written (stage 3), which is logged.
 func zooParityDart(t *testing.T, lines []zooLine, cells []*zooCell) {
 	t.Helper()
@@ -493,7 +493,7 @@ func zooParityDart(t *testing.T, lines []zooLine, cells []*zooCell) {
 	// measured in another place; a common form
 	// that zoo-go has not written yet is "not yet")
 	zooParityLine(t, "zoo-go", goNa, goTodo, goElsewhere, goElsewhereMiss)
-	// bench/zoo-go/parity-todo.txt: the marked part of goTodo (the names are counted once, in goTodo)
+	// testdata/zoo-go/parity-todo.txt: the marked part of goTodo (the names are counted once, in goTodo)
 	gnb, err := os.ReadFile(filepath.Join(zooRoot(t), "parity-todo.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -512,7 +512,7 @@ func zooParityDart(t *testing.T, lines []zooLine, cells []*zooCell) {
 	t.Logf("zoo-dart: common cells %d | found in zoo-go and not in Dart %d (@ref(PARITY)) | only in Dart: %d with @na(go: reason), %d common and not yet in zoo-go | cells of zoo-go that Dart has no counterpart of (na.txt) %d, not written yet (stage 3) %d", common, parity, onlyDart, onlyDartPending, notApplicable, notYet)
 }
 
-// zooGoMarkErrors checks bench/zoo-go/parity-todo.txt, the Go side of the parity marks of the cells that only Dart has:
+// zooGoMarkErrors checks testdata/zoo-go/parity-todo.txt, the Go side of the parity marks of the cells that only Dart has:
 // @todo(F/<family>/<shape>: PARITY: why) names a Dart cell that has no @na(go: ..) and that zoo-go has no cell of
 // (the count of the unmarked ones is "not classified"); @na is not written here (a Dart cell has @na(go: ..)).
 func zooGoMarkErrors(src string, dart map[string]*zooCell, goHas map[string]bool) (marked map[string]string, errs []string) {

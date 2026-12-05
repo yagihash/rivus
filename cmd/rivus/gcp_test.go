@@ -13,7 +13,7 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// gcpKnownMisses are the cases of bench/gcp that rivus does not find, with the reason: a ratchet (the test fails
+// gcpKnownMisses are the cases of testdata/gcp that rivus does not find, with the reason: a ratchet (the test fails
 // the day it is found, and the entry is to be taken out).
 var gcpKnownMisses = map[string]string{}
 
@@ -31,16 +31,16 @@ var gcpUncertain = map[string]string{
 }
 
 // TestGCPRows is the gate of the dead rows of the Google Cloud model (internal/model/builtin/go-gcp.yaml) and of
-// its decoys, on the sample bench/gcp (the official modules of Cloud Spanner and BigQuery; the code builds the
+// its decoys, on the sample testdata/gcp (the official modules of Cloud Spanner and BigQuery; the code builds the
 // calls and does not send them). Every sink of the rule set must be hit by a finding of a vulnerable case (V*);
 // no fixed case (F*) and no decoy (D*) may have a finding; no path of a row may name a field that the program
-// does not have (field_unresolved). The modules are in the module cache (`go mod download` in bench/gcp);
+// does not have (field_unresolved). The modules are in the module cache (`go mod download` in testdata/gcp);
 // RIVUS_REQUIRE_GCP=1 makes their absence a failure.
 func TestGCPRows(t *testing.T) {
 	if testing.Short() {
 		t.Skip("analyses the Google Cloud clients: about a minute and 4 GB")
 	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "gcp"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "gcp"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestGCPRows(t *testing.T) {
 		if os.Getenv("RIVUS_REQUIRE_GCP") == "1" {
 			t.Fatalf("RIVUS_REQUIRE_GCP=1 says that the test must run: %v\n%s", err, out)
 		}
-		t.Skipf("the modules of bench/gcp are not in the module cache (go mod download): %v", err)
+		t.Skipf("the modules of testdata/gcp are not in the module cache (go mod download): %v", err)
 	}
 
 	cmd := exec.Command(binary, "analyze", "-rules", "rules-stored.yaml", "./...")
@@ -88,7 +88,7 @@ func TestGCPRows(t *testing.T) {
 		for _, s := range rs.Sinks {
 			rows++
 			if !hit[s.Symbol] {
-				t.Errorf("%s: no vulnerable case of bench/gcp reaches this row (a dead row: the key does not name the symbol that the IR has, or a case is missing)", s.Symbol)
+				t.Errorf("%s: no vulnerable case of testdata/gcp reaches this row (a dead row: the key does not name the symbol that the IR has, or a case is missing)", s.Symbol)
 			}
 		}
 	}
@@ -161,7 +161,7 @@ func TestGCPRows(t *testing.T) {
 	}
 }
 
-// gcpCaseNames are the handlers of bench/gcp: the methods of the Server types.
+// gcpCaseNames are the handlers of testdata/gcp: the methods of the Server types.
 func gcpCaseNames(t *testing.T, dir string) []string {
 	t.Helper()
 	var names []string

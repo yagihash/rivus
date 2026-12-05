@@ -26,7 +26,7 @@ type memSummary struct {
 func genTarget(t *testing.T) string {
 	t.Helper()
 	gen := t.TempDir() + "/gen"
-	build := exec.Command("go", "build", "-o", gen, "./bench/go-scale/gen")
+	build := exec.Command("go", "build", "-o", gen, "./internal/testutil/goscalegen")
 	build.Dir = "../.."
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("building the generator: %v\n%s", err, out)

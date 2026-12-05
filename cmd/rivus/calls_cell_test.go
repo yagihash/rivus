@@ -68,7 +68,7 @@ func cellRowProblems(declared map[string]string, callers map[string][]string, he
 			}
 		}
 		if !ok {
-			bad = append(bad, sym+" ("+file+"): says checked_by: cell, and no cell of the zoo that has a @sink or @miss mark calls it. Add the cell (bench/zoo-<language>/cells), or take checked_by out if a harness can call it")
+			bad = append(bad, sym+" ("+file+"): says checked_by: cell, and no cell of the zoo that has a @sink or @miss mark calls it. Add the cell (testdata/zoo-<language>/cells), or take checked_by out if a harness can call it")
 		}
 	}
 	sort.Strings(bad)

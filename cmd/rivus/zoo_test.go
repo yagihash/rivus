@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// The zoo (bench/zoo-go, docs/DESIGN-zoo.md): small cases of one shape each, three to a cell (a vulnerable
+// The zoo (testdata/zoo-go, docs/DESIGN-zoo.md): small cases of one shape each, three to a cell (a vulnerable
 // one, a fixed one, a decoy), whose annotations are held to what the cases do when they are run:
 //
 //   - TestZooExecGo builds the cases with -tags zooexec and -cover, runs them three times (variant 0,
@@ -72,7 +72,7 @@ var (
 
 func zooRoot(t testing.TB) string {
 	t.Helper()
-	dir, err := filepath.Abs(filepath.Join("..", "..", "bench", "zoo-go"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "zoo-go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,7 @@ func zooCombine(obs zooObserved, got map[string]zooRun) (zooObserved, error) {
 	return obs, nil
 }
 
-// TestZooExecGo runs the self-check of mark (the constants and the probes of bench/zoo/spec.json,
+// TestZooExecGo runs the self-check of mark (the constants and the probes of testdata/zoo/spec.json,
 // in both variants) and the three runs of the cases.
 func TestZooExecGo(t *testing.T) {
 	dir := zooRoot(t)
@@ -283,7 +283,7 @@ var (
 	zooFpRe     = regexp.MustCompile(`@fp\b`)
 	zooNaRe     = regexp.MustCompile(`@na\(([^)]+)\)`)
 	// @elsewhere(go: <where>): the form exists in the other language and is measured in another place (a cell of
-	// zoo-go-pkg, a case of bench/gcp), not by a cell of the same name. The reason has no ")" (as @na).
+	// zoo-go-pkg, a case of testdata/gcp), not by a cell of the same name. The reason has no ")" (as @na).
 	zooElsewhereRe = regexp.MustCompile(`@elsewhere\(([^)]+)\)`)
 	// the marks of a Go cell that the other language does not have (docs/DESIGN-zoo.md, "@na and @todo"):
 	// @na(F/<family>/<shape>: why), the form does not exist in the language; @todo(F/<family>/<shape>: PARITY: why), the

@@ -37,7 +37,7 @@ func checkDogfood(t *testing.T, goos, flowsFile string, wantCaptureUnbound int) 
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
 
-	cmd := exec.Command(binary, "analyze", "-rules", "dogfood/rules.yaml", "-timeout", "120s", "./...")
+	cmd := exec.Command(binary, "analyze", "-rules", "testdata/dogfood/rules.yaml", "-timeout", "120s", "./...")
 	cmd.Dir = root
 	// rivus reads its own code as it is on Linux (the system of CI), whatever system the test runs on: the code that is only for macOS (the sandbox,
 	// internal/sandbox) is not read, so the flows and the counts below are the same everywhere. (The sandbox is tested by its own tests.)

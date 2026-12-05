@@ -12,15 +12,15 @@ import (
 
 // The stub of "rivus models coverage -yaml" is the start of a rule for a call that has no model. Every stub put in must
 // lose no finding (it may add some: it is broader than the default on purpose). The first versions did: they left the
-// receiver out, then the writes into the arguments, and 3 and 2 of the 27 findings of bench/gcp went.
+// receiver out, then the writes into the arguments, and 3 and 2 of the 27 findings of testdata/gcp went.
 func TestModelsCoverageStubsLoseNoFinding(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		dir  string
 		args []string
 	}{
-		{"../../bench/gcp", []string{"-no-deps", "./..."}},
-		{"../../bench/go-curated", []string{"-no-deps", "-rules", "rules.yaml", "./..."}},
+		{"../../testdata/gcp", []string{"-no-deps", "./..."}},
+		{"../../testdata/go-curated", []string{"-no-deps", "-rules", "rules.yaml", "./..."}},
 	} {
 		run := func(args ...string) []byte {
 			cmd := exec.Command(binary, args...)
