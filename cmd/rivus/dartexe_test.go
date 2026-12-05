@@ -150,7 +150,7 @@ func TestSourceHashVariablesAreTheOnesTheBuildSets(t *testing.T) {
 	if rustSourceHash != extractorhash.Unknown || dartSourceHash != extractorhash.Unknown {
 		t.Skip("rivus of this test was built with the hashes")
 	}
-	for _, f := range []string{"../../Makefile", "../../scripts/build-release-archives.sh"} {
+	for _, f := range []string{"../../make/10-check.mk", "../../scripts/build-release-archives.sh"} {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
