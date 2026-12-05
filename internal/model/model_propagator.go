@@ -1,0 +1,364 @@
+package model
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"go.yaml.in/yaml/v4"
+)
+
+// Sanitizer removes labels (and optionally adds others) from what flows from
+// its inputs to its result.
+type Sanitizer struct {
+	Provenance `yaml:",inline"`
+	Symbol     string `yaml:"symbol"`
+	// Drops lists the removed labels. "*" removes every label.
+	Drops []string `yaml:"drops"`
+	// Adds lists labels attached to values that had a dropped label, e.g.
+	// "html_escaped": still dangerous for other sinks.
+	Adds []string `yaml:"adds"`
+	// Neutralises lists the categories of sinks that the sanitizer really makes the value safe for (xss for an HTML
+	// escape). The value that comes out has the labels of Adds, and a sink accepts such a label unless its category
+	// is in this list: the sanitizer hides the value from the sinks of these categories and from no others.
+	// An empty list says that no category is neutralised (the value is only marked as having passed the
+	// sanitizer). Absent (nil) is the old meaning: every sink of the dropped label is hidden from the value; a builtin
+	// row must write it (TestSanitizersAreReviewed), and Adds is required with it.
+	Neutralises *[]string `yaml:"neutralises"`
+	// Flows overrides the default "all arguments flow to result0".
+	Flows []Flow `yaml:"flows"`
+	Match string `yaml:"match"`
+	// MaxImplementations bounds the expansion of match: implementations.
+	MaxImplementations int `yaml:"max_implementations"`
+	// AllowSanitizerExpansion must be set to expand a sanitizer over the
+	// implementations of an interface. Over-matching a sanitizer makes taint
+	// disappear (a missed flow), so it is off unless asked for.
+	AllowSanitizerExpansion bool `yaml:"allow_sanitizer_expansion"`
+}
+
+// Propagator describes how taint moves through a function without a body.
+type Propagator struct {
+	Provenance `yaml:",inline"`
+	Symbol     string `yaml:"symbol"`
+	Flows      []Flow `yaml:"flows"`
+	// Pure says that no taint flows through the function: it neither
+	// returns nor stores anything derived from its arguments (a mutex lock,
+	// the clock). It replaces the guess that everything flows, and the
+	// uncertainty that goes with the guess.
+	Pure bool `yaml:"pure"`
+	// Calls say that the function calls a function it was given (a callback), and with what: the
+	// engine applies the summary of the function that was passed, at the call, with the values this
+	// row names (CallRow). A row that has a ret also has flows that stand for it when the function
+	// that was passed is not one that can be told (see CallRow.DerivedFlows).
+	Calls []CallRow `yaml:"calls"`
+	// Boundary marks a call that moves data between the code and a store that
+	// rivus does not follow (a database, a cache): "stored_data". The call is
+	// recorded as an uncertainty (stored_data_boundary), so that a place where
+	// a second order flow may start or end is listed, not silent. A source
+	// rule (field, out) says what comes back from it.
+	Boundary string `yaml:"boundary"`
+	Match    string `yaml:"match"`
+	// MaxImplementations bounds the expansion of match: implementations.
+	MaxImplementations int `yaml:"max_implementations"`
+}
+
+// Holds values of a global rule.
+const (
+	// HoldsNothing: what is written to the variable (and to what it points to) is not read back by anyone: it goes out of
+	// the program (os.Stderr). Reading the variable gives no taint; the call that writes to it is still seen (a sink rule
+	// may name it).
+	HoldsNothing = "nothing"
+	// HoldsEverything is the default, and undoes a rule that says nothing (a rule file of the project, over the built-in one).
+	HoldsEverything = "everything"
+)
+
+// GlobalRule says what a package variable holds. It is for the variables that many functions use as the
+// handle of a place the data goes out to: what was written to it is not data that others read.
+type GlobalRule struct {
+	Provenance `yaml:",inline"`
+	// Symbol is the name of the variable with its package: os.Stderr.
+	Symbol string `yaml:"symbol"`
+	Holds  string `yaml:"holds"`
+}
+
+// ConfigRead names a function that reads configuration.
+type ConfigRead struct {
+	Symbol string `yaml:"symbol"`
+}
+
+// Flow moves taint between two positions of a call.
+type Flow struct {
+	From string `yaml:"from"`
+	To   string `yaml:"to"`
+	// Alias says that the result is the same storage as the argument (a call
+	// that hands back a reference to what it was given: Deref::deref, a lock
+	// guard): what is written through the result is written to the argument.
+	// Without it a flow copies the taint, and the result is a value of its own.
+	Alias bool `yaml:"alias"`
+	// Approximate says that the flow is a guess that the model makes (the output of an external program:
+	// whether it carries the arguments depends on the program): the text is the reason. A finding whose
+	// path goes through the flow has one uncertainty of kind model_approximation, with the reason as its
+	// detail, so that it is not reported as a path without any uncertainty (C-8).
+	Approximate string `yaml:"approximate"`
+	// Assumed is set on the flows that DerivedFlows makes (not read from a file): the use of the flow is
+	// an assumed_call, and the text is its detail.
+	Assumed string `yaml:"-"`
+}
+
+// Modes of a call row.
+const (
+	CallModeCall  = "call"  // the callback is called, and the caller waits for it (the default)
+	CallModeGo    = "go"    // it runs on its own (a thread, a task): what it does counts, what it returns does not
+	CallModeDefer = "defer" // it runs later: the same
+)
+
+// CallsCheckedByCell is the value of checked_by of a row that a test cell holds (not a harness).
+const CallsCheckedByCell = "cell"
+
+// CallsCheckedByCell says that the rows of calls of the function are held by a test cell.
+func (p *Propagator) CallsCheckedByCell() bool {
+	return len(p.Calls) > 0 && p.Calls[0].CheckedBy == CallsCheckedByCell
+}
+
+// CallRow says that the function calls one of its arguments (or the receiver).
+//
+//	calls:
+//	  - fn: arg0              # which function value is called (recv or argN; the receiver is not counted in argN)
+//	    with: [recv]          # what it is called with, parameter by parameter (recv, argN; none: nothing flows in)
+//	    ret: result0          # where its result goes (result, resultN, recv, argN; none: dropped)
+//	    throw: result0        # where what it throws goes (the same; none: it is thrown out of the caller)
+//	    writes: {0: recv}     # where what it writes through its parameter N goes, besides the value that was given
+//	    mode: call            # call (default), go or defer
+//	    checked_by: cell      # a row of a package (not the standard library): a test cell holds it, no harness runs it
+//
+// The names are the positions of the call, as flows names them. Whole values only (no projection:
+// `recv` is the receiver with what is inside it), which is what flows does too.
+type CallRow struct {
+	Fn string `yaml:"fn"`
+	// Method is, instead of Fn, the method of the same trait that a provided (default) method of the library calls
+	// on its receiver (`std::io::Write::write_all` calls `write`): the implementations of it that the program has are
+	// called, with the receiver and With. The positions of a row with a method count every operand of the call, the
+	// receiver first (arg0), as the models of Rust do.
+	Method string `yaml:"method"`
+	// With is what the callback is called with, parameter by parameter from the first: entry k fills
+	// parameter k, and "" fills none. The YAML is a list of positions (`[arg1, recv]`), or of
+	// `{param: 1, from: recv}` that say the parameter by number (`from: none` leaves it empty), so that
+	// a row for a callback of (ctx, m) can fill m alone: `[{param: 1, from: recv}]`.
+	With WithList `yaml:"with"`
+	// Params is the number of parameters of the callback, when the row says it (optional): the load then
+	// warns of a `with` that does not fill them (CallWarnings). nil is "not written"; `params: 0` is written and
+	// means a callback with no parameters (`(*sync.Once).Do`), so any `with` is warned of.
+	Params *int           `yaml:"params"`
+	Ret    string         `yaml:"ret"`
+	Throw  string         `yaml:"throw"`
+	Writes map[int]string `yaml:"writes"`
+	Mode   string         `yaml:"mode"`
+	// CheckedBy says how the row is held to what the library really does. Empty: a harness calls the function
+	// (cmd/rivus TestZooCallbacks*; the standard library only, since a harness runs the code). "cell": a test cell
+	// goes through the row and its marks (@sink, @miss) hold the flow at the level of the analysis; the row is
+	// not called by a harness (a package of a third party is not run). For the rows of a package, not of a standard
+	// library; all the rows of one function say it or none does (section 3).
+	CheckedBy string `yaml:"checked_by"`
+	// Assumed, when set, is the text of the assumed_call note that the use of the row carries: the rows that the
+	// engine makes for the function values given to a function of a declared package (not read from a file).
+	Assumed string `yaml:"-"`
+}
+
+// WithList is the `with` of a row of calls (see CallRow.With).
+type WithList []string
+
+// UnmarshalYAML reads the two forms of with: positions in order, or {param: N, from: position} entries.
+func (w *WithList) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.SequenceNode {
+		return fmt.Errorf("line %d: with is a list of positions (recv, argN) or of {param: N, from: position}", n.Line)
+	}
+	var out []string
+	given := map[int]bool{} // the parameters that an entry gave (a from: none leaves "" in out, so out alone cannot tell)
+	named, plain := false, false
+	for _, e := range n.Content {
+		switch e.Kind {
+		case yaml.ScalarNode:
+			plain = true
+			if e.Value == "" {
+				return fmt.Errorf("line %d: a with entry is a position (recv, argN); {param: N, from: none} leaves a parameter empty", e.Line)
+			}
+			out = append(out, e.Value)
+		case yaml.MappingNode:
+			named = true
+			param, from := -1, ""
+			seenFrom := false
+			for i := 0; i+1 < len(e.Content); i += 2 {
+				k, v := e.Content[i], e.Content[i+1]
+				switch k.Value {
+				case "param":
+					if err := v.Decode(&param); err != nil || param < 0 || param > 31 {
+						return fmt.Errorf("line %d: with.param is the number of the parameter of the callback, from 0", v.Line)
+					}
+				case "from":
+					// a position, or none: a list or a mapping, and an empty value (`from:` alone), are not "leave the parameter empty"
+					if v.Kind != yaml.ScalarNode || v.Value == "" {
+						return fmt.Errorf("line %d: with.from is a position (recv, argN) or none", v.Line)
+					}
+					seenFrom = true
+					from = v.Value
+					if from == "none" {
+						from = ""
+					}
+				default:
+					return fmt.Errorf("line %d: with: %q is not a key of {param, from}", k.Line, k.Value)
+				}
+			}
+			if param < 0 || !seenFrom {
+				return fmt.Errorf("line %d: a with entry of the named form has param and from", e.Line)
+			}
+			for len(out) <= param {
+				out = append(out, "")
+			}
+			if given[param] {
+				return fmt.Errorf("line %d: with: parameter %d is given twice", e.Line, param)
+			}
+			given[param] = true
+			out[param] = from
+		default:
+			return fmt.Errorf("line %d: a with entry is a position or {param: N, from: position}", e.Line)
+		}
+	}
+	if named && plain {
+		return fmt.Errorf("line %d: with: write every entry as a position or every entry as {param, from}, not both", n.Line)
+	}
+	*w = out
+	return nil
+}
+
+// DerivedFlows are the flows that stand for the rows of calls when the function that was passed
+// cannot be told (it is a parameter, read from memory, one of more than four): what goes in
+// (with) comes out (ret), whole, and each use says assumed_call. A flow that is written is added to
+// these, not replaced by them. A row without a ret or without a with has none: nothing is carried.
+func (p *Propagator) DerivedFlows(row int) []Flow {
+	c := p.Calls[row]
+	if c.Ret == "" || c.Mode == CallModeGo || c.Mode == CallModeDefer {
+		return nil
+	}
+	var out []Flow
+	for _, w := range c.With {
+		if w == "" {
+			continue
+		}
+		text := "assumed_call: the function given to " + p.Symbol + " is not known here: what it is called with is taken to come out as what it returns"
+		if c.Assumed != "" {
+			text = c.Assumed
+		}
+		out = append(out, Flow{From: w, To: c.Ret, Assumed: text})
+	}
+	return out
+}
+
+// Position kinds of a Selector.
+const (
+	SelRecv   = "recv"
+	SelArg    = "arg"
+	SelResult = "result"
+)
+
+// Selector addresses a position of a call.
+type Selector struct {
+	Kind  string // SelRecv, SelArg or SelResult
+	Index int
+	All   bool // "args" or "results": every argument/result
+	// Content is the written content of the position (`recv.content`, `arg0.content`): what a writer
+	// holds of the data written to it, as a step of its own below the value, beside the fields of
+	// the value. Only a destination (`to:`) of a flow can say it (ParseDest).
+	Content bool
+}
+
+// ContentSuffix is how a model names the content step of a destination, and ContentStep is the step it
+// is in an access path. A step that is no field name of any language: a field of the writer (a file name,
+// a setting) is never a read of what was written to it.
+const (
+	ContentSuffix = ".content"
+	ContentStep   = "#content"
+)
+
+// ParseDest parses the destination of a flow: a Selector, or `recv.content` / `argN.content`, the content
+// of a writer (a destination that is not a result).
+func ParseDest(s string) (Selector, error) {
+	if base, ok := strings.CutSuffix(s, ContentSuffix); ok {
+		sel, err := ParseSelector(base)
+		if err != nil || sel.Kind == SelResult || sel.All {
+			return Selector{}, fmt.Errorf("invalid destination %q (%s is for recv or argN)", s, ContentSuffix)
+		}
+		sel.Content = true
+		return sel, nil
+	}
+	return ParseSelector(s)
+}
+
+// ParseSelector parses "recv", "arg0", "args", "result", "result1", "results".
+func ParseSelector(s string) (Selector, error) {
+	switch s {
+	case "recv":
+		return Selector{Kind: SelRecv}, nil
+	case "args":
+		return Selector{Kind: SelArg, All: true}, nil
+	case "result":
+		return Selector{Kind: SelResult}, nil
+	case "results":
+		return Selector{Kind: SelResult, All: true}, nil
+	}
+	for _, p := range []struct{ prefix, kind string }{{"arg", SelArg}, {"result", SelResult}} {
+		if rest, ok := strings.CutPrefix(s, p.prefix); ok {
+			// the digits of a number and nothing else: strconv.Atoi takes a sign and leading zeros (arg+1 and arg01 were arg1)
+			if rest == "" || (len(rest) > 1 && rest[0] == '0') || strings.Trim(rest, "0123456789") != "" {
+				break
+			}
+			n, err := strconv.Atoi(rest)
+			if err != nil {
+				break
+			}
+			return Selector{Kind: p.kind, Index: n}, nil
+		}
+	}
+	return Selector{}, fmt.Errorf("invalid selector %q (want recv, argN, args, result, resultN or results)", s)
+}
+
+// Operand is the place that the selector names among the operands of a call, as the instruction lists them
+// (the receiver first when the call has one), or -1 when it names none (a result, every argument, a receiver the
+// call does not have).
+func (s Selector) Operand(hasRecv bool) int {
+	switch {
+	case s.Kind == SelRecv && hasRecv:
+		return 0
+	case s.Kind == SelArg && !s.All:
+		if hasRecv {
+			return s.Index + 1
+		}
+		return s.Index
+	}
+	return -1
+}
+
+// FnOperand is the place among the operands of the call of the function that the row says is called, or -1
+// (a row that names a method, or a selector that is not an operand).
+func (c CallRow) FnOperand(hasRecv bool) int {
+	if c.Method != "" {
+		return -1
+	}
+	sel, err := ParseSelector(c.Fn)
+	if err != nil {
+		return -1
+	}
+	return sel.Operand(hasRecv)
+}
+
+// WithOperands are, for each parameter of the function that the row calls, the place among the operands of the call
+// of what fills it, or -1 when it fills none.
+func (c CallRow) WithOperands(hasRecv bool) []int {
+	out := make([]int, len(c.With))
+	for k, t := range c.With {
+		out[k] = -1
+		if sel, err := ParseSelector(t); err == nil {
+			out[k] = sel.Operand(hasRecv)
+		}
+	}
+	return out
+}
