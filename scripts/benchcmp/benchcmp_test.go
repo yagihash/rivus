@@ -2,75 +2,187 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
 )
 
-const truthSrc = `{"fixture":"assignstmt--assign","flow":true,"func":"flow_a","id":"a","implicit":false,"sink":"fixture.go:50:2","source":"fixture.go:39:7"}
-{"fixture":"assignstmt--assign","flow":true,"func":"flow_b","id":"b","implicit":false,"sink":"fixture.go:60:2","source":"fixture.go:55:7"}
-{"fixture":"assignstmt--assign","flow":true,"func":"flow_c","id":"c","implicit":false,"sink":"fixture.go:70:2","source":"fixture.go:65:7"}
+// fixtureSrc is a fixture: flow_call calls helper, which has an uncertainty; flow_two has two calls on one line.
+const fixtureSrc = `package main
 
-{"fixture":"assignstmt--assign","flow":false,"func":"ctrl_1","id":"c1","implicit":false,"sink":"fixture.go:80:2","source":"fixture.go:75:7"}
-{"fixture":"assignstmt--assign","flow":false,"func":"ctrl_2","id":"c2","implicit":false,"sink":"fixture.go:90:2","source":"fixture.go:85:7"}
-{"fixture":"assignstmt--assign","flow":false,"func":"ctrl_3","id":"c3","implicit":false,"sink":"fixture.go:99:2","source":"fixture.go:95:7"}
-{"fixture":"ifstmt","flow":true,"func":"flow_i","id":"i","implicit":true,"sink":"fixture.go:10:2","source":"fixture.go:5:7"}
-{"fixture":"ifstmt","flow":true,"func":"flow_j","id":"j","implicit":true,"sink":"fixture.go:20:2","source":"fixture.go:15:7"}
+func source() int { return 0 }
+func sink(v int)  {}
+
+func flow_plain() {
+	x := source()
+	sink(x)
+}
+
+func helper() { unknown() }
+
+func flow_call() {
+	x := source()
+	helper()
+	sink(x)
+}
+
+func flow_two() {
+	sink(source() + source())
+}
+
+type T struct{}
+
+func (T) m() {}
+
+func flow_method(t T) {
+	t.m()
+}
 `
 
-const resultSrc = `{"findings":[
- {"source":{"position":{"file":"fixture.go","line":39,"column":13}},"sink":{"position":{"file":"fixture.go","line":50,"column":6}},"confidence":"no_uncertainty_on_path"},
- {"source":{"position":{"file":"fixture.go","line":75,"column":13}},"sink":{"position":{"file":"fixture.go","line":80,"column":6}},"confidence":"no_uncertainty_on_path"},
- {"source":{"position":{"file":"fixture.go","line":85,"column":13}},"sink":{"position":{"file":"fixture.go","line":90,"column":6}},"confidence":"requires_review"},
- {"source":{"position":{"file":"fixture.go","line":5,"column":13}},"sink":{"position":{"file":"fixture.go","line":10,"column":6}},"confidence":"no_uncertainty_on_path"}
-],"uncertainties":[
- {"func":"example.com/b.init"},
- {"func":"example.com/b.flow_b.func1","kind":"unmodeled_library_call"}
-]}`
+func writeFixture(t *testing.T) *Source {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "fixture.go"), []byte(fixtureSrc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src, err := LoadSource(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return src
+}
 
+// finding is a finding of rivus: the columns are the ones of the opening parenthesis of the call.
+func finding(sl, sc, kl, kc int) string {
+	return fmt.Sprintf(`{"source":{"position":{"file":"fixture.go","line":%d,"column":%d}},"sink":{"position":{"file":"fixture.go","line":%d,"column":%d}}}`, sl, sc, kl, kc)
+}
+
+func unc(fn, file string) string {
+	return fmt.Sprintf(`{"func":%q,"position":{"file":%q,"line":1,"column":1}}`, fn, file)
+}
+
+func result(t *testing.T, src *Source, findings []string, uncs []string) *Result {
+	t.Helper()
+	res, err := ParseResult(strings.NewReader(`{"findings":[`+strings.Join(findings, ",")+`],"uncertainties":[`+strings.Join(uncs, ",")+`]}`), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+func row(fn string, flow, implicit bool, sl, sc, kl, kc int) Truth {
+	return Truth{Fixture: "x--y", ID: fn, Func: fn, Flow: flow, Implicit: implicit, Source: Pos{"fixture.go", sl, sc}, Sink: Pos{"fixture.go", kl, kc}}
+}
+
+// The seven classes, and the implicit flow.
 func TestClassify(t *testing.T) {
-	rows, err := ParseTruth(strings.NewReader(truthSrc))
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, err := ParseResult(strings.NewReader(resultSrc))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []Class{Match, UncertainMiss, SilentMiss, FalsePositive, UncertainFalsePositive, ControlOK, ImplicitMatch, ImplicitSilentMiss}
-	if len(rows) != len(want) {
-		t.Fatalf("%d rows, want %d", len(rows), len(want))
-	}
-	for i, r := range rows {
-		if got := Classify(r, res); got != want[i] {
-			t.Errorf("%s: class %d, want %d", r.ID, got, want[i])
+	src := writeFixture(t)
+	plainRow := row("flow_plain", true, false, 7, 7, 8, 2)
+	callRow := row("flow_call", true, false, 14, 7, 16, 2)
+	for _, tc := range []struct {
+		name string
+		row  Truth
+		res  *Result
+		want Class
+	}{
+		{"match", plainRow, result(t, src, []string{finding(7, 13, 8, 6)}, nil), Match},
+		{"match with a caveat", callRow, result(t, src, []string{finding(14, 13, 16, 6)}, []string{unc("example.com/x.helper", "fixture.go")}), MatchCaveat},
+		{"silent miss", plainRow, result(t, src, nil, nil), SilentMiss},
+		{"uncertain miss, in the function", plainRow, result(t, src, nil, []string{unc("example.com/x.flow_plain.func1", "fixture.go")}), UncertainMiss},
+		{"uncertain miss, in a callee", callRow, result(t, src, nil, []string{unc("example.com/x.helper", "fixture.go")}), UncertainMiss},
+		{"false positive", row("flow_plain", false, false, 7, 7, 8, 2), result(t, src, []string{finding(7, 13, 8, 6)}, nil), FalsePositive},
+		{"uncertain false positive", row("flow_call", false, false, 14, 7, 16, 2), result(t, src, []string{finding(14, 13, 16, 6)}, []string{unc("x.helper", "fixture.go")}), UncertainFalsePositive},
+		{"control ok", row("flow_plain", false, false, 7, 7, 8, 2), result(t, src, nil, []string{unc("x.flow_plain", "fixture.go")}), ControlOK},
+		// not counted: outside the fixture, no place, or a function that the row does not call
+		{"uncertainty in the harness", plainRow, result(t, src, nil, []string{unc("x.flow_plain", "../../harness/rt/rt.go")}), SilentMiss},
+		{"uncertainty without a place", plainRow, result(t, src, nil, []string{unc("x.flow_plain", "")}), SilentMiss},
+		{"uncertainty in a function not called", plainRow, result(t, src, nil, []string{unc("x.helper", "fixture.go")}), SilentMiss},
+		{"uncertainty in a method that is called", row("flow_method", true, false, 28, 2, 28, 2), result(t, src, nil, []string{unc("x.(*T).m", "fixture.go")}), UncertainMiss},
+		{"implicit flow classifies as a flow", row("flow_plain", true, true, 7, 7, 8, 2), result(t, src, []string{finding(7, 13, 8, 6)}, nil), Match},
+	} {
+		if got := Classify(tc.row, tc.res); got != tc.want {
+			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
 		}
 	}
 }
 
-func TestTable(t *testing.T) {
-	rows, _ := ParseTruth(strings.NewReader(truthSrc))
-	res, _ := ParseResult(strings.NewReader(resultSrc))
-	ty := Tally{}
-	for _, r := range rows {
-		ty.Add(r, res)
+// Two sources on one line are told apart by their columns; a finding at the other column is not the row.
+func TestColumns(t *testing.T) {
+	src := writeFixture(t)
+	// line 20: sink(source() + source()): sink at 2 (parenthesis 6), source at 7 (parenthesis 13) and at 18 (parenthesis 24)
+	first := row("flow_two", true, false, 20, 7, 20, 2)
+	second := row("flow_two", true, false, 20, 18, 20, 2)
+	res := result(t, src, []string{finding(20, 13, 20, 6)}, nil)
+	if got := Classify(first, res); got != Match {
+		t.Errorf("first source: %s", got)
 	}
-	var a, b bytes.Buffer
-	if err := WriteTable(&a, ty); err != nil {
+	if got := Classify(second, res); got != SilentMiss {
+		t.Errorf("second source: %s", got)
+	}
+	rows := ClassifyAll("go", []Truth{first, second}, res)
+	if rows[0].LineOnly || !rows[1].LineOnly {
+		t.Errorf("LineOnly: %v %v", rows[0].LineOnly, rows[1].LineOnly)
+	}
+}
+
+func TestReach(t *testing.T) {
+	src := writeFixture(t)
+	for fn, want := range map[string][]string{"flow_call": {"flow_call", "helper", "sink", "source"}, "flow_plain": {"flow_plain", "sink", "source"}, "flow_method": {"T.m", "flow_method"}} {
+		var got []string
+		for k := range src.Reach(fn) {
+			got = append(got, k)
+		}
+		sort.Strings(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("Reach(%s) = %v, want %v", fn, got, want)
+		}
+	}
+}
+
+const truthSrc = `{"fixture":"b--v","flow":true,"func":"flow_plain","id":"b","implicit":true,"sink":"fixture.go:8:2","source":"fixture.go:7:7"}
+{"fixture":"a--v","flow":false,"func":"flow_plain","id":"z","implicit":false,"sink":"fixture.go:8:2","source":"fixture.go:7:7"}
+{"fixture":"a--v","flow":true,"func":"flow_plain","id":"a","implicit":false,"sink":"fixture.go:8:2","source":"fixture.go:7:7"}
+`
+
+func TestTSVAndSummary(t *testing.T) {
+	src := writeFixture(t)
+	truth, err := ParseTruth(strings.NewReader(truthSrc))
+	if err != nil {
 		t.Fatal(err)
 	}
-	WriteTable(&b, ty)
+	res := result(t, src, []string{finding(7, 13, 8, 6)}, nil)
+	rows := ClassifyAll("go", truth, res)
+	SortRows(rows)
+	var a, b bytes.Buffer
+	if err := WriteTSV(&a, rows); err != nil {
+		t.Fatal(err)
+	}
+	WriteTSV(&b, rows)
 	if a.String() != b.String() {
 		t.Error("not deterministic")
 	}
-	lines := strings.Split(strings.TrimSpace(a.String()), "\n")
-	if len(lines) != 5 {
-		t.Fatalf("%d lines:\n%s", len(lines), a.String())
+	want := "lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\n" +
+		"go\ta--v\ta\ta\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\tfalse\tmatch\n" +
+		"go\ta--v\ta\tz\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\tfalse\tfalse\tfalse_positive\n" +
+		"go\tb--v\tb\tb\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\ttrue\tmatch\n"
+	if a.String() != want {
+		t.Errorf("tsv:\n%s\nwant:\n%s", a.String(), want)
 	}
-	for i, want := range []string{"| assignstmt | 1 | 1 | 1 | 1 | 1 | 1 | 0 | 0 | 0 |", "| ifstmt | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 0 |", "| **合計** | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 0 |"} {
-		if lines[i+2] != want {
-			t.Errorf("line %d: %q, want %q", i+2, lines[i+2], want)
+	var s bytes.Buffer
+	if err := WriteSummary(&s, NewTally(rows)); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(s.String()), "\n")
+	if len(lines) != 5 {
+		t.Fatalf("%d lines:\n%s", len(lines), s.String())
+	}
+	for i, w := range []string{"| go | a | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |", "| go | b | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |", "| go | **合計** | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 0 | 0 |"} {
+		if lines[i+2] != w {
+			t.Errorf("line %d: %q, want %q", i+2, lines[i+2], w)
 		}
 	}
 }
@@ -87,7 +199,7 @@ func TestKindAndFuncName(t *testing.T) {
 	if Kind("assignstmt--assign") != "assignstmt" || Kind("ifstmt") != "ifstmt" {
 		t.Error("Kind")
 	}
-	for in, want := range map[string]string{"github.com/x/y.flow_a.func1": "flow_a", "main.flow_a": "flow_a", "x.f$1": "f", "": "", "noDot": ""} {
+	for in, want := range map[string]string{"github.com/x/y.flow_a.func1": "flow_a", "main.flow_a": "flow_a", "x.f$1": "f", "": "", "noDot": "", "p.(*T).m": "T.m", "p.T.m.func2": "T.m", "p.init": "init"} {
 		if got := funcName(in); got != want {
 			t.Errorf("funcName(%q) = %q, want %q", in, got, want)
 		}
@@ -106,27 +218,31 @@ func TestRenderRules(t *testing.T) {
 	}
 }
 
-// A fake rivus that prints a canned result: runBench reads the truth, runs it per fixture and tallies.
+// A fake rivus that prints a canned result: runBench reads the truth, runs it per fixture and classifies.
 func TestRunBenchFakeRivus(t *testing.T) {
 	bench := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(bench, "truth", "go"), 0o755); err != nil {
+	for _, d := range []string{filepath.Join("truth", "go"), filepath.Join("fixtures", "go", "b--v")} {
+		if err := os.MkdirAll(filepath.Join(bench, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(bench, "truth", "go", "b--v.flow.jsonl"), []byte(truthSrc), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bench, "truth", "go", "assignstmt--assign.flow.jsonl"), []byte(truthSrc), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(bench, "fixtures", "go", "b--v", "fixture.go"), []byte(fixtureSrc), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	fake := filepath.Join(t.TempDir(), "rivus")
-	script := "#!/bin/sh\ncat <<'EOF'\n" + resultSrc + "\nEOF\n"
-	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+	out := `{"findings":[` + finding(7, 13, 8, 6) + `],"uncertainties":[]}`
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\ncat <<'EOF'\n"+out+"\nEOF\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	ty, err := runBench(fake, bench, 2)
+	rows, err := runBench(fake, bench, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// the truth of the fixture is assignstmt rows (the ifstmt rows of truthSrc are counted under their own kind)
-	if ty["assignstmt"][Match] != 1 || ty["ifstmt"][ImplicitMatch] != 1 {
-		t.Errorf("tally: %v %v", *ty["assignstmt"], *ty["ifstmt"])
+	if len(rows) != 3 || rows[0].Class != Match || rows[1].Class != FalsePositive || rows[2].Class != Match {
+		t.Errorf("rows: %+v", rows)
 	}
 
 	failing := filepath.Join(t.TempDir(), "rivus")

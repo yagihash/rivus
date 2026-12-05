@@ -36,7 +36,7 @@ func renderRules(fixture string) (string, error) {
 // the rules of the project are left out, so that only the two functions of the fixture are the source and the sink. Numbers are followed, because
 // the value of a variant is an int. An exit of rivus other than 0 (the analysis is incomplete, for one) is an error: a table over an incomplete
 // analysis would count the lost flows as misses of the syntax.
-func analyze(rivus, bench, fixture, tmp string) (*Result, error) {
+func analyze(rivus, bench, fixture, tmp string, src *Source) (*Result, error) {
 	rules, err := renderRules(fixture)
 	if err != nil {
 		return nil, err
@@ -52,12 +52,12 @@ func analyze(rivus, bench, fixture, tmp string) (*Result, error) {
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("rivus analyze: %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
-	return ParseResult(&stdout)
+	return ParseResult(&stdout, src)
 }
 
-// runBench analyses every fixture that has a ground truth (truth/go/<fixture>.flow.jsonl) and returns the table's tally. The fixtures are analysed
-// by a few workers at once; the tally does not depend on the order.
-func runBench(rivus, bench string, workers int) (Tally, error) {
+// runBench analyses every fixture that has a ground truth (truth/go/<fixture>.flow.jsonl) and returns its rows, classified and sorted. The fixtures
+// are analysed by a few workers at once; the rows do not depend on the order.
+func runBench(rivus, bench string, workers int) ([]Row, error) {
 	files, err := filepath.Glob(filepath.Join(bench, "truth", "go", "*.flow.jsonl"))
 	if err != nil {
 		return nil, err
@@ -96,20 +96,23 @@ func runBench(rivus, bench string, workers int) (Tally, error) {
 				outs[i].err = fmt.Errorf("%s: %w", fixture, outs[i].err)
 				return
 			}
-			if outs[i].res, outs[i].err = analyze(rivus, bench, fixture, tmp); outs[i].err != nil {
-				outs[i].err = fmt.Errorf("%s: %w", fixture, outs[i].err)
+			src, err := LoadSource(filepath.Join(bench, "fixtures", "go", fixture))
+			if err == nil {
+				outs[i].res, err = analyze(rivus, bench, fixture, tmp, src)
+			}
+			if err != nil {
+				outs[i].err = fmt.Errorf("%s: %w", fixture, err)
 			}
 		}()
 	}
 	wg.Wait()
-	tally := Tally{}
+	var rows []Row
 	for _, o := range outs {
 		if o.err != nil {
 			return nil, o.err
 		}
-		for _, t := range o.rows {
-			tally.Add(t, o.res)
-		}
+		rows = append(rows, ClassifyAll("go", o.rows, o.res)...)
 	}
-	return tally, nil
+	SortRows(rows)
+	return rows, nil
 }

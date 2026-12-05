@@ -1,74 +1,132 @@
 package main
 
-// Class is how a row of the ground truth and the output of rivus agree. The order is the order of the weight of a failure in the goal: a flow that
-// is lost without a word is the worst, and a finding that is marked as uncertain costs less than one that is not.
+import "sort"
+
+// Class is how a row of the ground truth and the output of rivus agree: the seven classes of the table of the goal. "Uncertainty" of a row is
+// defined once, in Result.uncertainFor, and is the same for a flow and for a control.
 type Class int
 
 const (
-	Match                  Class = iota // a flow, reported
-	SilentMiss                          // a flow, not reported, and nothing unconfirmed in its function
-	UncertainMiss                       // a flow, not reported, but rivus said it left something unconfirmed in the function
-	FalsePositive                       // a control (no flow), reported with no uncertainty
-	UncertainFalsePositive              // a control, reported with an uncertainty on the path
-	ControlOK                           // a control, not reported
-	ImplicitMatch                       // a flow by control dependence, reported
-	ImplicitSilentMiss                  // ... not reported, nothing unconfirmed
-	ImplicitUncertainMiss               // ... not reported, with an uncertainty in the function
+	Match                  Class = iota // a flow, reported, and no uncertainty in its function or the functions it calls: 正しく検出
+	MatchCaveat                         // a flow, reported, with an uncertainty: 正しく検出(注意つき)
+	SilentMiss                          // a flow, not reported, no uncertainty: サイレントな見逃し
+	UncertainMiss                       // a flow, not reported, with an uncertainty: uncertainty つきの見逃し
+	FalsePositive                       // a control (no flow), reported, no uncertainty: 誤検出
+	UncertainFalsePositive              // a control, reported, with an uncertainty: uncertainty つきの誤検出
+	ControlOK                           // a control, not reported: 正しく検出なし
 	numClasses
 )
 
-// Classify says how the row t agrees with the result res of its fixture. A flow by control dependence (implicit) is counted apart; a control is
-// a control whether it is implicit or not.
+// slugs are the names of the classes in the TSV.
+var slugs = [numClasses]string{
+	Match:                  "match",
+	MatchCaveat:            "match_caveat",
+	SilentMiss:             "silent_miss",
+	UncertainMiss:          "uncertain_miss",
+	FalsePositive:          "false_positive",
+	UncertainFalsePositive: "uncertain_false_positive",
+	ControlOK:              "control_ok",
+}
+
+func (c Class) String() string { return slugs[c] }
+
+// Classify says how the row t agrees with the result res of its fixture. Whether the flow is implicit (control dependence) does not change the
+// class: Row.Implicit counts it apart.
 func Classify(t Truth, res *Result) Class {
-	reported, certain := res.found(t)
-	if !t.Flow {
-		switch {
-		case !reported:
-			return ControlOK
-		case certain:
-			return FalsePositive
-		default:
-			return UncertainFalsePositive
-		}
-	}
+	reported := res.found(t)
+	uncertain := res.uncertainFor(t.Func)
 	switch {
-	case reported && t.Implicit:
-		return ImplicitMatch
+	case !t.Flow && !reported:
+		return ControlOK
+	case !t.Flow && uncertain:
+		return UncertainFalsePositive
+	case !t.Flow:
+		return FalsePositive
+	case reported && uncertain:
+		return MatchCaveat
 	case reported:
 		return Match
-	case res.uncertainIn(t.Func) && t.Implicit:
-		return ImplicitUncertainMiss
-	case res.uncertainIn(t.Func):
+	case uncertain:
 		return UncertainMiss
-	case t.Implicit:
-		return ImplicitSilentMiss
 	default:
 		return SilentMiss
 	}
 }
 
-// Counts is the number of rows of each class.
-type Counts [numClasses]int
+// Row is a row of the ground truth with its class.
+type Row struct {
+	Lang string
+	Truth
+	Class Class
+	// LineOnly: the row is not reported at its columns but is on its lines (see Result.foundOnLines): a place that the two sides read differently.
+	LineOnly bool
+}
+
+// Kind is the kind of syntax of the fixture of the row.
+func (r Row) Kind() string { return Kind(r.Fixture) }
+
+// ClassifyAll classifies the rows of a fixture.
+func ClassifyAll(lang string, rows []Truth, res *Result) []Row {
+	out := make([]Row, 0, len(rows))
+	for _, t := range rows {
+		c := Classify(t, res)
+		out = append(out, Row{Lang: lang, Truth: t, Class: c, LineOnly: (c == SilentMiss || c == UncertainMiss || c == ControlOK) && res.foundOnLines(t)})
+	}
+	return out
+}
+
+// SortRows puts the rows in the order of the output: language, fixture, id (the order of the file for the same id).
+func SortRows(rows []Row) {
+	sort.SliceStable(rows, func(i, j int) bool {
+		a, b := rows[i], rows[j]
+		if a.Lang != b.Lang {
+			return a.Lang < b.Lang
+		}
+		if a.Fixture != b.Fixture {
+			return a.Fixture < b.Fixture
+		}
+		return a.ID < b.ID
+	})
+}
+
+// Counts is the number of rows of each class; Implicit counts the flows by control dependence apart (a control is never counted there).
+type Counts struct {
+	Plain    [numClasses]int
+	Implicit [numClasses]int
+}
 
 // Total is the number of rows.
 func (c Counts) Total() int {
 	n := 0
-	for _, v := range c {
-		n += v
+	for i := range c.Plain {
+		n += c.Plain[i] + c.Implicit[i]
 	}
 	return n
 }
 
-// Tally counts the rows per kind of syntax.
-type Tally map[string]*Counts
-
-// Add classifies the row t and counts it under the kind of its fixture.
-func (ty Tally) Add(t Truth, res *Result) Class {
-	c := Classify(t, res)
-	k := Kind(t.Fixture)
-	if ty[k] == nil {
-		ty[k] = &Counts{}
+func (c *Counts) add(r Row) {
+	if r.Flow && r.Implicit {
+		c.Implicit[r.Class]++
+	} else {
+		c.Plain[r.Class]++
 	}
-	ty[k][c]++
-	return c
+}
+
+// Tally counts the rows per language and kind of syntax.
+type Tally map[string]map[string]*Counts
+
+// NewTally counts the rows.
+func NewTally(rows []Row) Tally {
+	ty := Tally{}
+	for _, r := range rows {
+		if ty[r.Lang] == nil {
+			ty[r.Lang] = map[string]*Counts{}
+		}
+		k := r.Kind()
+		if ty[r.Lang][k] == nil {
+			ty[r.Lang][k] = &Counts{}
+		}
+		ty[r.Lang][k].add(r)
+	}
+	return ty
 }

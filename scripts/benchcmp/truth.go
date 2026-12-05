@@ -12,14 +12,25 @@ import (
 	"strings"
 )
 
-// Pos is a place in a fixture: the file (its base name) and the line. The column is not compared: rivus reports the parenthesis of a call and the
-// ground truth the start of the expression.
+// Pos is a place in a fixture: the file (its base name), the line and the column (1-based, in bytes; 0 when it is not known). The ground truth
+// points at the start of the expression (see README.md); rivus points at the opening parenthesis of a call, which Source.startOf turns into it.
 type Pos struct {
-	File string
-	Line int
+	File      string
+	Line, Col int
 }
 
-func (p Pos) String() string { return fmt.Sprintf("%s:%d", p.File, p.Line) }
+func (p Pos) String() string {
+	if p.Col == 0 {
+		return fmt.Sprintf("%s:%d", p.File, p.Line)
+	}
+	return fmt.Sprintf("%s:%d:%d", p.File, p.Line, p.Col)
+}
+
+// at says whether the place p that rivus reported is the place t of the ground truth: the same file and line, and the same column unless the
+// ground truth has none.
+func (p Pos) at(t Pos) bool {
+	return p.File == t.File && p.Line == t.Line && (t.Col == 0 || p.Col == t.Col)
+}
 
 // Truth is one line of a flow.jsonl: a pair (source, sink) of a function of a fixture, that is a flow or (flow false) a control.
 type Truth struct {
@@ -88,5 +99,11 @@ func parseLoc(s string) (Pos, error) {
 	if err != nil || line <= 0 {
 		return Pos{}, fmt.Errorf("bad line in %q", s)
 	}
-	return Pos{File: path.Base(parts[0]), Line: line}, nil
+	col := 0
+	if len(parts) == 3 {
+		if col, err = strconv.Atoi(parts[2]); err != nil || col <= 0 {
+			return Pos{}, fmt.Errorf("bad column in %q", s)
+		}
+	}
+	return Pos{File: path.Base(parts[0]), Line: line, Col: col}, nil
 }
