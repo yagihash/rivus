@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,15 +26,9 @@ func dartLang() Lang {
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&dartExtractor, "dart-extractor", "", "the -dart-extractor of rivus, with -bench (default: what rivus finds: $RIVUS_DART_EXTRACTOR, then rivus-dart)")
 		},
-		Rules: func(bench, _ string) (string, error) {
-			rt, err := dartRT(bench)
-			if err != nil {
-				return "", err
-			}
-			return render("rules", dartRulesTmpl, struct{ RT string }{rt})
-		},
+		Rules: func(_, _ string) (string, error) { return dartRulesTmpl, nil },
 		Args: func(bench, fixture string) []string {
-			// the harness is a dependency of the fixture by a relative import, outside the places that rivus trusts without being told
+			// the harness is a dependency of the fixture (package:rivus_bench_rt, a path: dependency), outside the places that rivus trusts without being told
 			args := []string{"-lang", "dart", "-allow-deps-under", filepath.Join(bench, "harness"), "-C", filepath.Join(bench, "fixtures", "dart", fixture)}
 			if dartExtractor != "" {
 				args = append(args, "-dart-extractor", dartExtractor)
@@ -44,18 +37,6 @@ func dartLang() Lang {
 		},
 		Check: func(bench string) error { return checkDart(bench, dartExtractor) },
 	}
-}
-
-// dartRT gives the URL of rt.dart of the checkout, the name that rivus gives to its functions (the path with the links resolved).
-func dartRT(bench string) (string, error) {
-	p, err := filepath.Abs(filepath.Join(bench, "harness", "rt", "dart", "rt.dart"))
-	if err != nil {
-		return "", err
-	}
-	if p, err = filepath.EvalSymlinks(p); err != nil {
-		return "", err
-	}
-	return (&url.URL{Scheme: "file", Path: p}).String(), nil
 }
 
 // dartCommand is the `dart` of this machine (RIVUS_DART as in make/*.mk, else the one that PATH finds).

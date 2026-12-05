@@ -10,20 +10,21 @@ import (
 )
 
 func TestDartRules(t *testing.T) {
-	bench := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(bench, "harness", "rt", "dart"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	rt := filepath.Join(bench, "harness", "rt", "dart", "rt.dart")
-	if err := os.WriteFile(rt, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	r, err := dartLang().Rules(bench, "ifstatement--if")
+	r, err := dartLang().Rules(t.TempDir(), "ifstatement--if")
 	if err != nil {
 		t.Fatal(err)
 	}
-	real, _ := filepath.EvalSymlinks(rt)
-	for _, want := range []string{`symbol: "file://` + real + `#source"`, `symbol: "file://` + real + `#sink"`, `symbol: "file://` + real + `#t"`, "pure: true"} {
+	var v struct {
+		Sources []struct{ Symbol string } `yaml:"sources"`
+		Sinks   []struct{ Symbol string } `yaml:"sinks"`
+	}
+	if err := yaml.Unmarshal([]byte(r), &v); err != nil {
+		t.Fatalf("not YAML: %v\n%s", err, r)
+	}
+	if len(v.Sources) != 1 || v.Sources[0].Symbol != "package:rivus_bench_rt/rt.dart#source" || len(v.Sinks) != 1 || v.Sinks[0].Symbol != "package:rivus_bench_rt/rt.dart#sink" {
+		t.Errorf("sources = %+v, sinks = %+v", v.Sources, v.Sinks)
+	}
+	for _, want := range []string{`"package:rivus_bench_rt/rt.dart#t"`, "pure: true"} {
 		if !strings.Contains(r, want) {
 			t.Errorf("rules lack %q:\n%s", want, r)
 		}
@@ -41,31 +42,6 @@ func TestDartNotRun(t *testing.T) {
 	rows, err := runLangs("go,dart", "rivus", bench, 1)
 	if err == nil || !strings.Contains(err.Error(), "実行していません") || rows != nil {
 		t.Errorf("got %v, rows %v", err, rows)
-	}
-}
-
-// A checkout whose path holds ": " and " #" still gives rules that are YAML with the symbol as one value.
-func TestDartRulesQuoted(t *testing.T) {
-	bench := filepath.Join(t.TempDir(), "a: b #c")
-	dir := filepath.Join(bench, "harness", "rt", "dart")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "rt.dart"), nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	r, err := dartLang().Rules(bench, "x")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var v struct {
-		Sources []struct{ Symbol string } `yaml:"sources"`
-	}
-	if err := yaml.Unmarshal([]byte(r), &v); err != nil {
-		t.Fatalf("not YAML: %v\n%s", err, r)
-	}
-	if len(v.Sources) != 1 || !strings.HasSuffix(v.Sources[0].Symbol, "#source") || !strings.Contains(v.Sources[0].Symbol, "rt.dart") {
-		t.Errorf("sources = %+v", v.Sources)
 	}
 }
 

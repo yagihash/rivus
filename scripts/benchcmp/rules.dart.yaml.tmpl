@@ -1,26 +1,26 @@
 # The rules of benchcmp for a fixture of rivus-bench (Dart). A fixture (fixture.dart) imports the runtime of the harness
-#   import '../../../harness/rt/dart/rt.dart';
+#   import 'package:rivus_bench_rt/rt.dart';
 # whose int source() and void sink(int) are the source and the sink of the variants: the ground truth names the lines of those calls in fixture.dart.
-# A symbol of a file that is not in a package is the URL of the file, so the rules are written for the checkout at hand (RT).
+# The runtime is a path: dependency of fixtures/dart (package rivus_bench_rt), so its symbols are package:rivus_bench_rt/rt.dart#<name>, the same for every checkout.
 # The probes of the harness (p, pe, t, d) only record what ran; they are pure here, or each of them would be an unmodeled call in every function of
 # the fixture and every miss would look like one that rivus has announced. No other model is added: the rest is what rivus reads of the code.
 ruleset: rivus/benchcmp-dart@1
 
 sources:
-  - symbol: {{q .RT "#source"}}
+  - symbol: "package:rivus_bench_rt/rt.dart#source"
     labels: [bench]
 
 sinks:
-  - symbol: {{q .RT "#sink"}}
+  - symbol: "package:rivus_bench_rt/rt.dart#sink"
     args: [0]
     category: bench
 
 propagators:
-  - symbol: {{q .RT "#p"}}
+  - symbol: "package:rivus_bench_rt/rt.dart#p"
     pure: true
-  - symbol: {{q .RT "#pe"}}
+  - symbol: "package:rivus_bench_rt/rt.dart#pe"
     pure: true
-  - symbol: {{q .RT "#t"}}
+  - symbol: "package:rivus_bench_rt/rt.dart#t"
     pure: true
-  - symbol: {{q .RT "#d"}}
+  - symbol: "package:rivus_bench_rt/rt.dart#d"
     pure: true
