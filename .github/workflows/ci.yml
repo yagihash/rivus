@@ -293,8 +293,8 @@ jobs:
 
   # The tests of `cmd/rivus` are most of the time (the tests of a package run one after the other): they are divided into SHARDS shards
   # that run in parallel, and this is the only job that runs them: every test runs in exactly one shard, whatever it needs. The names are
-  # sorted, and scripts/shard.sh gives each one to one shard (the heavy ones are placed by hand in the script, PIN; the rest by their places in the sorted list; a new
-  # test is in some shard whatever its name). A shard does not choose its tests by the language they are about: a name-based
+  # sorted, and scripts/shard.sh gives each one to one shard (the heavy ones are placed by hand in the script, PIN; the rest by their places
+  # in the sorted list; a new test is in some shard whatever its name). A shard does not choose its tests by the language they are about: a name-based
   # choice would drop a new test without a word. What the extractors need is set up in every shard when `changes` says that the change
   # can affect the extractor (`dart` / `rust`), and then a missing setup FAILS the tests (RIVUS_REQUIRE_DART / RIVUS_REQUIRE_RUST=1), it does
   # not skip them. When `changes` says no, nothing is set up and the tests that need the extractor skip, as they do on a developer's machine.
@@ -694,6 +694,8 @@ jobs:
           sdk: ${{ env.DART_SDK }}
       - name: Measure
         run: scripts/ci/bench-flow.sh bench-out
+      - name: Test the scripts of scripts/ci (release-pr, pages-build, history-check)
+        run: scripts/ci/script-tests.sh
 
   # The release pull request of tagpr (its branch starts with `tagpr-from-`): the files that changed are CHANGELOG.md only, and the CI of the base
   # commit (a push to main) passed (waits up to 15 minutes for it). The code is the one of that commit, so what ran there is not run again. If another

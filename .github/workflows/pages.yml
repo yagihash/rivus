@@ -21,7 +21,7 @@ jobs:
     permissions:
       contents: read
     env:
-      DART_SDK: 3.13.6 # the same as the job `bench-flow` of ci.yml
+      DART_SDK: 3.14.2 # the same as the job `bench-flow` of ci.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,6 +44,10 @@ jobs:
             404) : > "$RUNNER_TEMP/site/history.jsonl" ;;
             *) echo "error: history.jsonl: HTTP $code" >&2; exit 1 ;;
           esac
+      - name: Check that the history has the line of the previous commit (a warning only)
+        run: scripts/ci/history-check.sh "$RUNNER_TEMP/site/history.jsonl" "$BEFORE_SHA"
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
       - name: Build the site
         run: scripts/ci/pages-build.sh bench-out "$RUNNER_TEMP/site"
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
