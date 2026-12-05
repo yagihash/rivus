@@ -54,7 +54,8 @@ test-shard: ## run one shard of the tests of cmd/rivus, as CI does: I=<index> N=
 	[ -n "$$names" ] || { echo "shard $(I)/$(N) has no test" >&2; exit 1; }; \
 	echo "shard $(I)/$(N): $$(echo "$$names" | wc -l | tr -d ' ') tests"; \
 	regex="^($$(echo "$$names" | paste -sd'|' -))\$$"; \
-	go test $${SHORT:+"$$SHORT"} -timeout 30m -run "$$regex" ./cmd/rivus
+	rc=0; go test -v $${SHORT:+"$$SHORT"} -timeout 30m -run "$$regex" ./cmd/rivus > "$${RUNNER_TEMP:-/tmp}/shard.log" 2>&1 || rc=$$?; \
+	grep -E '^(ok|FAIL|panic)' "$${RUNNER_TEMP:-/tmp}/shard.log" | head -20; echo TIMINGS-BEGIN; grep -E '^--- ' "$${RUNNER_TEMP:-/tmp}/shard.log" | sed -E 's/--- ([A-Z]+): ([^ ]+) \(([0-9.]+)s\)/\3 \2 \1/' | sort -rn | head -60; echo TIMINGS-END; exit $$rc
 
 go-warm: ## compile the dependencies of every module of testdata into the build cache (the tests read them with `go list -export`: 14 s on a cold cache, 3 s on a warm one)
 	@set -e; for gm in $$(find testdata/zoo-go testdata/zoo-go-pkg testdata/go-curated testdata/gcp -name go.mod | sort); do (cd "$$(dirname "$$gm")" && go list -export -deps ./... > /dev/null); done
