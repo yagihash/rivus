@@ -1,0 +1,18 @@
+# make/30-bench.mk: the tables of the flows against rivus-bench
+
+.PHONY: bench-go bench-dart bench bench-flow
+
+bench-go: build ## the table of how the flows of rivus agree with the ground truth of rivus-bench for Go, per kind of syntax (Markdown): BENCH=<checkout of rivus-bench> (or RIVUS_BENCH)
+	@bench="$(or $(BENCH),$(RIVUS_BENCH))"; [ -n "$$bench" ] || { echo "make bench-go: BENCH=<checkout of rivus-bench> (or RIVUS_BENCH) is not set"; exit 1; }; \
+	go run ./scripts/benchcmp -bench "$$bench" -rivus "$(CURDIR)/rivus" -lang go
+
+bench-dart: build ## the same table for Dart (needs the Dart SDK, the Dart extractor of rivus and `dart pub get --offline` of fixtures/dart; without them it says Dart was not run and stops): BENCH=<checkout of rivus-bench> (or RIVUS_BENCH), RIVUS_DART_EXTRACTOR
+	@bench="$(or $(BENCH),$(RIVUS_BENCH))"; [ -n "$$bench" ] || { echo "make bench-dart: BENCH=<checkout of rivus-bench> (or RIVUS_BENCH) is not set"; exit 1; }; \
+	go run ./scripts/benchcmp -bench "$$bench" -rivus "$(CURDIR)/rivus" -lang dart
+
+bench: build ## the tables of Go and Dart, a table for each language (Markdown): BENCH=<checkout of rivus-bench> (or RIVUS_BENCH)
+	@bench="$(or $(BENCH),$(RIVUS_BENCH))"; [ -n "$$bench" ] || { echo "make bench: BENCH=<checkout of rivus-bench> (or RIVUS_BENCH) is not set"; exit 1; }; \
+	go run ./scripts/benchcmp -bench "$$bench" -rivus "$(CURDIR)/rivus" -lang go,dart
+
+bench-flow: build ## the rows (rows.tsv) and the counts (summary.md) of the flow of values in BENCH_OUT (bench-out), with rivus-bench at the commit of scripts/bench/rivus-bench.version (RIVUS_BENCH=<checkout> to use yours; BENCH_LANGS=go,dart)
+	bash scripts/bench/flow.sh "$(or $(BENCH_OUT),bench-out)"

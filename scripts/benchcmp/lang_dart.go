@@ -57,7 +57,7 @@ func dartRT(bench string) (string, error) {
 	return (&url.URL{Scheme: "file", Path: p}).String(), nil
 }
 
-// dartCommand is the `dart` of this machine (RIVUS_DART as in the Makefile, else the one that PATH finds).
+// dartCommand is the `dart` of this machine (RIVUS_DART as in make/*.mk, else the one that PATH finds).
 func dartCommand() []string {
 	if f := strings.Fields(os.Getenv("RIVUS_DART")); len(f) > 0 {
 		return f

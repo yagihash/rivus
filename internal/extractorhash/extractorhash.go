@@ -1,6 +1,6 @@
 // Package extractorhash computes the hash of the source of an extractor (extractor/rust, extractor/dart): what it is made of, so that a
 // change of its logic that leaves the shape of the IR alone (the schema version does not catch that) still changes the value. The extractor
-// writes the hash in the first line of its IR, and rivus holds the hash of the source it was built with (-ldflags -X, see Makefile and
+// writes the hash in the first line of its IR, and rivus holds the hash of the source it was built with (-ldflags -X, see make/10-check.mk and
 // scripts/build-release-archives.sh). scripts/extractor-hash prints it, and `rivus setup` passes it to the build of the extractor: one
 // computation, one table of files.
 package extractorhash

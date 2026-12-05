@@ -85,6 +85,7 @@ jobs:
               - '.github/workflows/**'
               - 'scripts/**'
               - 'Makefile'
+              - 'make/**'
             dart:
               - 'go.mod'
               - 'go.sum'
@@ -102,6 +103,7 @@ jobs:
               - '.github/workflows/**'
               - 'scripts/**'
               - 'Makefile'
+              - 'make/**'
             rust:
               - 'go.mod'
               - 'go.sum'
@@ -116,6 +118,7 @@ jobs:
               - '.github/workflows/**'
               - 'scripts/**'
               - 'Makefile'
+              - 'make/**'
             release:
               - 'go.mod'
               - 'go.sum'
