@@ -2,42 +2,21 @@ package main
 
 import (
 	"bytes"
-	_ "embed"
 	"fmt"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
-	"text/template"
 )
 
-//go:embed rules.yaml.tmpl
-var rulesTmpl string
-
-// modulePath is the module of rivus-bench (its go.mod is at the root of the checkout).
-const modulePath = "github.com/yagihash/rivus-bench"
-
-// renderRules gives the rule file for the fixture.
-func renderRules(fixture string) (string, error) {
-	t, err := template.New("rules").Parse(rulesTmpl)
-	if err != nil {
-		return "", err
-	}
-	var b bytes.Buffer
-	if err := t.Execute(&b, struct{ Package string }{path.Join(modulePath, "fixtures/go", fixture)}); err != nil {
-		return "", err
-	}
-	return b.String(), nil
-}
-
-// analyze runs rivus on fixtures/go/<fixture> of the rivus-bench checkout at bench and reads what it prints. The built-in sources and sinks and
-// the rules of the project are left out, so that only the two functions of the fixture are the source and the sink. Numbers are followed, because
-// the value of a variant is an int. An exit of rivus other than 0 (the analysis is incomplete, for one) is an error: a table over an incomplete
+// analyze runs rivus on fixtures/<lang>/<fixture> of the rivus-bench checkout at bench and reads what it prints. The built-in sources and sinks and
+// the rules of the project are left out, so that only the source and the sink of the fixture are the source and the sink. Numbers are followed,
+// because the value of a variant is an int. An exit of rivus other than 0 (the analysis is incomplete, for one) is an error: a table over an incomplete
 // analysis would count the lost flows as misses of the syntax.
-func analyze(rivus, bench, fixture, tmp string) (*Result, error) {
-	rules, err := renderRules(fixture)
+func analyze(lang Lang, rivus, bench, fixture, tmp string) (*Result, error) {
+	rules, err := lang.Rules(bench, fixture)
 	if err != nil {
 		return nil, err
 	}
@@ -46,8 +25,8 @@ func analyze(rivus, bench, fixture, tmp string) (*Result, error) {
 		return nil, err
 	}
 	var stdout, stderr bytes.Buffer
-	cmd := exec.Command(rivus, "analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-numeric-taint", "-detail", "summary",
-		"-rules", rulesFile, "-C", filepath.Join(bench, "fixtures", "go", fixture))
+	args := []string{"analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-numeric-taint", "-detail", "summary", "-rules", rulesFile}
+	cmd := exec.Command(rivus, append(args, lang.Args(bench, fixture)...)...)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("rivus analyze: %w: %s", err, strings.TrimSpace(stderr.String()))
@@ -55,16 +34,17 @@ func analyze(rivus, bench, fixture, tmp string) (*Result, error) {
 	return ParseResult(&stdout)
 }
 
-// runBench analyses every fixture that has a ground truth (truth/go/<fixture>.flow.jsonl) and returns the table's tally. The fixtures are analysed
+// runBench analyses every fixture of the language that has a ground truth (truth/<lang>/<fixture>.flow.jsonl) and returns the table's tally. The fixtures are analysed
 // by a few workers at once; the tally does not depend on the order.
-func runBench(rivus, bench string, workers int) (Tally, error) {
-	files, err := filepath.Glob(filepath.Join(bench, "truth", "go", "*.flow.jsonl"))
+func runBench(lang Lang, rivus, bench string, workers int) (Tally, error) {
+	files, err := filepath.Glob(filepath.Join(bench, "truth", lang.Name, "*.flow.jsonl"))
 	if err != nil {
 		return nil, err
 	}
 	if len(files) == 0 {
-		return nil, fmt.Errorf("no truth/go/*.flow.jsonl in %s", bench)
+		return nil, fmt.Errorf("no truth/%s/*.flow.jsonl in %s", lang.Name, bench)
 	}
+	sort.Strings(files)
 	tmp, err := os.MkdirTemp("", "benchcmp")
 	if err != nil {
 		return nil, err
@@ -96,7 +76,7 @@ func runBench(rivus, bench string, workers int) (Tally, error) {
 				outs[i].err = fmt.Errorf("%s: %w", fixture, outs[i].err)
 				return
 			}
-			if outs[i].res, outs[i].err = analyze(rivus, bench, fixture, tmp); outs[i].err != nil {
+			if outs[i].res, outs[i].err = analyze(lang, rivus, bench, fixture, tmp); outs[i].err != nil {
 				outs[i].err = fmt.Errorf("%s: %w", fixture, outs[i].err)
 			}
 		}()

@@ -71,9 +71,17 @@ func ParseResult(r io.Reader) (*Result, error) {
 
 // funcName turns "github.com/x/y.flow_a.func1" into "flow_a": the part after the last "/", without the package (up to the first "."), and
 // without what follows the next "." or "$" (a closure).
+//
+// A Dart symbol is "file:///.../fixture.dart#flow_a" (a closure: "#flow_a.<closure>" or the like): the name after the "#", cut the same way.
 func funcName(sym string) string {
 	if sym == "" {
 		return ""
+	}
+	if _, name, ok := strings.Cut(sym, "#"); ok {
+		if i := strings.IndexAny(name, ".$"); i >= 0 {
+			name = name[:i]
+		}
+		return name
 	}
 	s := path.Base(sym)
 	_, rest, ok := strings.Cut(s, ".")
