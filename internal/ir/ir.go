@@ -113,8 +113,8 @@ type BodyNotRead struct {
 
 // FnSkipped is a function whose body the extractor could not read: the compiler's interface stopped on it (Rust:
 // rustc_public panics on an async closure; Dart: the analyzer answered otherwise than the extractor was written for), so the function
-// is not in the program, and the extractor read the others
-// . A call of it is followed as a call to a function with no body.
+// is not in the program, and the extractor read the others.
+// A call of it is followed as a call to a function with no body.
 type FnSkipped struct {
 	// Unit is the unit of the function (Rust: the crate).
 	Unit string `json:"unit"`
@@ -125,8 +125,8 @@ type FnSkipped struct {
 	Why        string `json:"why"`
 }
 
-// TestsSkipped says what an extractor did not read because the build of the project does not ship it
-// : the test files, the tests, examples and benchmarks of a crate, the dependencies that are
+// TestsSkipped says what an extractor did not read because the build of the project does not ship it:
+// the test files, the tests, examples and benchmarks of a crate, the dependencies that are
 // declared for development only. The same shape for every language.
 type TestsSkipped struct {
 	// Files are the test files that were not read (Go: _test.go; Dart: the files of test/, integration_test/,

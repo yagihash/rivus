@@ -13,8 +13,7 @@ import (
 	"github.com/yagihash/rivus/internal/graphdb"
 )
 
-// The bounds and the thresholds. They are what the design (,
-// "Stage 2") records; a number of them was chosen from the distribution of the
+// The bounds and the thresholds. They are what the design records; a number of them was chosen from the distribution of the
 // candidates of the dynamic calls of real programs.
 const (
 	DefaultDepth = 1

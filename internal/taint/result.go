@@ -140,8 +140,7 @@ func newUncertainty(kind, detail, symbol string) *Uncertainty {
 }
 
 // ModelRef says which model decided a hop (or an end) of a path, and who
-// decided the model. It is how a reader sees that an LLM influenced a result
-// .
+// decided the model. It is how a reader sees that an LLM influenced a result.
 type ModelRef struct {
 	Symbol       string `json:"symbol"`
 	Role         string `json:"role"` // model.RoleSource, RoleSink, RoleSanitizer or RolePropagator

@@ -74,7 +74,7 @@ func TestRustExtractor(t *testing.T) {
 }
 
 // A toolchain that is not there is said as that, not as code that does not compile
-// : a rustc that fails stands for the missing nightly.
+// (a rustc that fails stands for the missing nightly).
 func TestRustExtractorMissingToolchain(t *testing.T) {
 	t.Parallel()
 	bin := os.Getenv("RIVUS_RUST")

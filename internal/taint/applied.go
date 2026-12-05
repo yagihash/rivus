@@ -16,8 +16,8 @@ type appliedSet struct {
 }
 
 // noteApplied records that the summary (or the model) of candidate i of n of the call ci was applied.
-// Only the calls that go through an interface, a trait or a function value are recorded (,
-// summary.dispatch_candidates_applied).
+// Only the calls that go through an interface, a trait or a function value are recorded
+// (summary.dispatch_candidates_applied).
 // Invariant: the number of candidates of a call is fixed before Run(); the candidates (function values) that a
 // call gains while the iteration runs are not counted.
 func (e *Engine) noteApplied(ci *sg.Instr, i, n int) {

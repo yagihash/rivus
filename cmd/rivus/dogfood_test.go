@@ -84,8 +84,8 @@ func checkDogfood(t *testing.T, goos, flowsFile string, wantCaptureUnbound int) 
 		}
 	}
 	// runExtract is declared as a source too, and no sink of the rules is reachable from
-	// it: it had 11 findings while a param source was written back to the caller
-	//, and none of them had a step in runExtract. "rivus graph" has two entries (runGraphInfo and runGraphQuery), so there are 9.
+	// it: it had 11 findings while a param source was written back to the caller,
+	// and none of them had a step in runExtract. "rivus graph" has two entries (runGraphInfo and runGraphQuery), so there are 9.
 	if len(entries) != 9 {
 		t.Errorf("want findings from the 9 commands that reach a sink, got from %d: %v", len(entries), entries)
 	}

@@ -6,8 +6,7 @@ import (
 	"strings"
 )
 
-// Rejected is a candidate of a model that was looked at and not adopted (6.11,
-// "Rejected candidates"). It is a record: the analysis does not read it, and it changes no row. The command `make model` lists the
+// Rejected is a candidate of a model that was looked at and not adopted. It is a record: the analysis does not read it, and it changes no row. The command `make model` lists the
 // candidates of a package and matches each of them with a row or with an entry here; one that is neither is undecided.
 type Rejected struct {
 	// Symbol is the symbol of the function or method, written as in the rows. Exactly one of Symbol and Type is given.

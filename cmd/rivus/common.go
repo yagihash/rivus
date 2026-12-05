@@ -61,7 +61,7 @@ type common struct {
 	// -body-replaced are left out): the run that a declaration is checked against.
 	readDeclared bool
 	// dropAfterRead leaves the declared packages to the filter of the IR (dropReplacedBodies) alone: the extractors read
-	// them, as they did before the extractors were told not to .
+	// them, as they did before the extractors were told not to read them.
 	dropAfterRead bool
 	// extractorBodyReplaced are the packages the extractors of Dart and Rust are told not to read (loadLangs sets it).
 	extractorBodyReplaced []string
@@ -234,7 +234,7 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 		opts.OnLifted = goir.LiftedTable
 	}
 	if rules.HasDeclared() && !c.dropAfterRead {
-		// the extractor does not read what the models stand for : the IR is the one
+		// the extractor does not read what the models stand for: the IR is the one
 		// that dropReplacedBodies would make
 		opts.ReplacedPackage = rules.ReplacedBody
 		opts.ReplacedFunc = func(id string) bool { return rules.ReplacedBody(taint.UnitOf(id)) }
