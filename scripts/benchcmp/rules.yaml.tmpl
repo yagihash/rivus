@@ -1,0 +1,16 @@
+# The rules of benchcmp for a fixture of rivus-bench (Go). The driver of a fixture (main.go, package main) defines
+#   func source() int { return rt.Source() }
+#   func sink(v int)  { rt.Sink(v) }
+# and the variants call these two. The ground truth names the lines of those calls, so the rules name the two functions of the package of the
+# fixture ({{.Package}}) and not rt.Source and rt.Sink: a finding then stands on the line of the variant, not on the line of rt.Source in main.go.
+# No model of any use is added: the rest is what rivus reads of the code.
+ruleset: rivus/benchcmp-go@1
+
+sources:
+  - symbol: {{.Package}}.source
+    labels: [bench]
+
+sinks:
+  - symbol: {{.Package}}.sink
+    args: [0]
+    category: bench
