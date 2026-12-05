@@ -3,7 +3,7 @@
 rivus-bench の正解(`truth/go/<fixture>.flow.jsonl`)の 1 行ごとに、`rivus analyze` の出力との一致を 7 つに分類する。正解は rivus の出力から作ったものではない。
 
 ```
-benchcmp -bench $RIVUS_BENCH [-rivus rivus] [-tsv rows.tsv] [-summary summary.md]
+benchcmp -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-tsv rows.tsv] [-summary summary.md]
 benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv ...]
 ```
 
@@ -39,3 +39,4 @@ finding の一致は、source と sink の**ファイル(名前)・行・列**�
 - rivus: 呼び出しは開き括弧 `(` の位置(行と列)を指す。
 - そのため、フィクスチャのソースから `(` の位置 → 呼び出し式の始まりの表を作り(`Source.startOf`)、rivus の位置をそれで正解の位置に直してから比べる。これで同じ行に source や sink が複数ある行(`sink(source() + source())`)を取り違えない。呼び出しでない位置はそのまま比べる。正解の列が無い(`file:line` だけ)行は行だけで比べる。
 - 行では見つかるが列では見つからない行(位置の読み方の食い違いの疑い)は、標準エラーに数を出す。
+- Dart はこの位置の直しと呼び先の求め方(Go のソースを読む)を持たない。行だけで比べ、呼び先は辿らない(行の `func` の中の、フィクスチャのファイルに位置を持つ uncertainty だけ)。

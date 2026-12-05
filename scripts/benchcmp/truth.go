@@ -26,10 +26,11 @@ func (p Pos) String() string {
 	return fmt.Sprintf("%s:%d:%d", p.File, p.Line, p.Col)
 }
 
-// at says whether the place p that rivus reported is the place t of the ground truth: the same file and line, and the same column unless the
-// ground truth has none.
-func (p Pos) at(t Pos) bool {
-	return p.File == t.File && p.Line == t.Line && (t.Col == 0 || p.Col == t.Col)
+// at says whether the place p that rivus reported is the place t of the ground truth: the same file and line, and, with cols, the same column
+// (unless the ground truth has none). Without the source of the fixture the columns of rivus cannot be turned into the ones of the ground truth,
+// so only the lines are compared (Dart).
+func (p Pos) at(t Pos, cols bool) bool {
+	return p.File == t.File && p.Line == t.Line && (!cols || t.Col == 0 || p.Col == t.Col)
 }
 
 // Truth is one line of a flow.jsonl: a pair (source, sink) of a function of a fixture, that is a flow or (flow false) a control.

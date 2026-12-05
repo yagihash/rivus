@@ -54,7 +54,7 @@ func (p posJSON) pos() Pos {
 }
 
 // ParseResult reads the JSON that `rivus analyze` prints. src is the source of the fixture: it turns the places of rivus into the ones of the
-// ground truth and tells the files of the fixture from the others; with nil the places are taken as they are and any file counts.
+// ground truth and tells the files of the fixture from the others; with nil (Dart) only the lines are compared and any file counts.
 func ParseResult(r io.Reader, src *Source) (*Result, error) {
 	var j resultJSON
 	if err := json.NewDecoder(r).Decode(&j); err != nil {
@@ -75,6 +75,12 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 func funcName(sym string) string {
 	if sym == "" {
 		return ""
+	}
+	if _, name, ok := strings.Cut(sym, "#"); ok { // Dart: "file:///.../fixture.dart#flow_a", a closure "#flow_a.<closure>"
+		if i := strings.IndexAny(name, ".$"); i >= 0 {
+			name = name[:i]
+		}
+		return name
 	}
 	_, rest, ok := strings.Cut(path.Base(sym), ".")
 	if !ok {
@@ -127,7 +133,7 @@ func (r *Result) uncertainFor(fn string) bool {
 // found says whether a finding reports the pair of places of the row.
 func (r *Result) found(t Truth) bool {
 	for _, f := range r.Findings {
-		if f.Source.at(t.Source) && f.Sink.at(t.Sink) {
+		if f.Source.at(t.Source, r.src != nil) && f.Sink.at(t.Sink, r.src != nil) {
 			return true
 		}
 	}

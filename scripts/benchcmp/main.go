@@ -1,6 +1,6 @@
 // benchcmp compares the output of `rivus analyze` with the ground truth of the flows of rivus-bench and classifies every row of the ground truth.
 //
-//	benchcmp -bench <rivus-bench> [-rivus <rivus>]      run rivus on the fixtures of rivus-bench (RIVUS_BENCH is the default of -bench)
+//	benchcmp -bench <rivus-bench> [-rivus <rivus>] [-lang go,dart]      run rivus on the fixtures of rivus-bench (RIVUS_BENCH is the default of -bench)
 //	benchcmp -truth <rivus-bench>/truth/go -results <dir> -bench <rivus-bench>   compare outputs of rivus that were saved
 //
 // -tsv FILE writes a line per row of the ground truth with its class; -summary FILE (the standard output by default) the Markdown counts per
@@ -24,6 +24,8 @@ func main() {
 	resultsDir := flag.String("results", "", "directory of the <fixture>.json files (the output of rivus analyze, a file per fixture)")
 	bench := flag.String("bench", os.Getenv("RIVUS_BENCH"), "checkout of rivus-bench: run rivus on its fixtures (default $RIVUS_BENCH); with -results, where the sources of the fixtures are read (needed)")
 	rivus := flag.String("rivus", "rivus", "the rivus command, with -bench")
+	langs := flag.String("lang", "go", "languages of the rows, with -bench: go, dart or go,dart")
+	dartExtractor := flag.String("dart-extractor", "", "the -dart-extractor of rivus, with -bench (default: what rivus finds: $RIVUS_DART_EXTRACTOR, then rivus-dart)")
 	workers := flag.Int("workers", 4, "fixtures analysed at once, with -bench")
 	tsvFile := flag.String("tsv", "", "write the table of the rows (a line per row of the ground truth) to this file (- is the standard output)")
 	summaryFile := flag.String("summary", "-", "write the Markdown summary to this file (- is the standard output, empty is none)")
@@ -34,9 +36,9 @@ func main() {
 	case *truthDir != "" && *resultsDir != "":
 		rows, err = fromResults(*truthDir, *resultsDir, *bench)
 	case *bench != "":
-		rows, err = runBench(*rivus, *bench, *workers)
+		rows, err = runLangs(*langs, *dartExtractor, *rivus, *bench, *workers)
 	default:
-		fmt.Fprintln(os.Stderr, "usage: benchcmp -bench DIR [-rivus CMD] [-tsv FILE] [-summary FILE] | benchcmp -bench DIR -truth DIR -results DIR")
+		fmt.Fprintln(os.Stderr, "usage: benchcmp -bench DIR [-rivus CMD] [-lang go,dart] [-tsv FILE] [-summary FILE] | benchcmp -bench DIR -truth DIR -results DIR")
 		os.Exit(2)
 	}
 	if err == nil {
@@ -46,6 +48,30 @@ func main() {
 		fmt.Fprintln(os.Stderr, "benchcmp:", err)
 		os.Exit(1)
 	}
+}
+
+// runLangs classifies the rows of every language. Every language is checked first, and a language that cannot be analysed here stops the run
+// before anything is written: the rows of the others must not look like the whole answer.
+func runLangs(list, dartExtractor, rivus, bench string, workers int) ([]Row, error) {
+	langs, err := parseLangs(list, dartExtractor)
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range langs {
+		if err := l.Check(bench); err != nil {
+			return nil, err
+		}
+	}
+	var all []Row
+	for _, l := range langs {
+		rows, err := runBench(l, rivus, bench, workers)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", l.Name, err)
+		}
+		all = append(all, rows...)
+	}
+	SortRows(all)
+	return all, nil
 }
 
 // output writes the TSV and the summary to the files that were asked for, and warns of the rows that the two sides read at different columns.
@@ -103,7 +129,7 @@ func fromResults(truthDir, resultsDir, bench string) ([]Row, error) {
 	var all []Row
 	for _, f := range files {
 		fixture := strings.TrimSuffix(filepath.Base(f), ".flow.jsonl")
-		src, err := LoadSource(filepath.Join(bench, "fixtures", "go", fixture))
+		src, err := goLang().Source(bench, fixture)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", fixture, err)
 		}
