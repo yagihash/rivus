@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# The job test (one shard of the matrix). Usage: scripts/ci/test.sh <step>
+#   dart-gen | dart-pub-get | rust-install | rust-build | dart-analyze | dart-test | dart-zoo-analyze
+#   rust-test | rust-zoo-build | rust-zoo-test | warm | shard
+# Environment of `shard`: SHORT, SHARD_INDEX, SHARD_TOTAL, RIVUS_DART, RIVUS_REQUIRE_DART, RIVUS_RUST, RIVUS_REQUIRE_RUST,
+# RIVUS_REQUIRE_EXTRACTOR_HASH, RIVUS_REQUIRE_GCP, RIVUS_DOGFOOD, RIVUS_DART_EXE_DIR (they are passed by the workflow).
+source "$(dirname "$0")/lib.sh"
+
+# count_output <file> <what> <sed -n expression that prints one number per matching line>: the sum of the numbers must be > 0.
+sum_of() {
+  local file=$1 what=$2 expr=$3 total
+  total=$(sed -nE "$expr" "$file" | awk '{ s += $1 } END { print s + 0 }')
+  need_nonzero "$what" "$total"
+}
+
+# run_dirs <command> <dir...>: run <command> in each directory that has a pubspec.yaml; fail if there was none.
+pub_get() {
+  local n=0 flag=$1
+  shift
+  for d in "$@"; do
+    if [ -f "$d/pubspec.yaml" ]; then
+      (cd "$d" && dart pub get ${flag:+"$flag"})
+      n=$((n + 1))
+    fi
+  done
+  need_nonzero "packages resolved" "$n"
+}
+
+out=$(mktemp "$TMP_DIR/test.XXXXXX")
+trap 'rm -f "$out"' EXIT
+
+case "${1:?usage: test.sh <step>}" in
+  dart-gen) make zoo-dart-gen ;;
+  dart-pub-get)
+    pub_get --enforce-lockfile extractor/dart extractor/dart/test/sample extractor/dart/test/monorepo/app extractor/dart/test/monorepo/shared \
+      extractor/dart/test/versions/a extractor/dart/test/versions/b testdata/dart-curated
+    pub_get "" testdata/zoo-dart/cells testdata/zoo-dart/exec ;;
+  rust-install)
+    (cd extractor/rust && rustup toolchain install) ;;
+  rust-build)
+    RIVUS_EXTRACTOR_SRC_HASH="$(go run ./scripts/extractor-hash rust)"
+    export RIVUS_EXTRACTOR_SRC_HASH
+    (cd extractor/rust && cargo build --locked)
+    [ -x extractor/rust/target/debug/rivus-rust ] || die "the Rust extractor was not built: extractor/rust/target/debug/rivus-rust"
+    echo "built: extractor/rust/target/debug/rivus-rust" ;;
+  dart-analyze)
+    (cd extractor/dart && dart analyze lib bin) ;;
+  dart-test)
+    (cd extractor/dart && dart test) 2>&1 | tee "$out"
+    # "00:12 +345 ~2: All tests passed!"
+    sum_of "$out" "Dart tests that passed" 's/.*\+([0-9]+)( [~-][0-9]+)*: All tests passed.*/\1/p' ;;
+  dart-zoo-analyze)
+    n=0
+    for d in testdata/zoo-dart/cells testdata/zoo-dart/exec; do
+      (cd "$d" && dart analyze)
+      n=$((n + 1))
+    done
+    need_nonzero "packages analyzed" "$n" ;;
+  rust-test)
+    (cd extractor/rust && cargo test --locked) 2>&1 | tee "$out"
+    sum_of "$out" "Rust tests that passed" 's/^test result: ok\. ([0-9]+) passed.*/\1/p' ;;
+  rust-zoo-build)
+    (cd testdata/zoo-rust && cargo build --locked --offline)
+    [ -d testdata/zoo-rust/target ] || die "the Rust zoo left no target directory" ;;
+  rust-zoo-test)
+    (cd testdata/zoo-rust/exec && cargo test --locked --offline) 2>&1 | tee "$out"
+    sum_of "$out" "Rust zoo tests that passed" 's/^test result: ok\. ([0-9]+) passed.*/\1/p' ;;
+  warm) make go-warm ;;
+  shard)
+    : "${SHARD_INDEX:?SHARD_INDEX}" "${SHARD_TOTAL:?SHARD_TOTAL}"
+    # make test-shard stops when the shard has no test; here the packages that ran are counted too
+    make test-shard I="$SHARD_INDEX" N="$SHARD_TOTAL" 2>&1 | tee "$out"
+    grep -qE '^ok[[:space:]].*cmd/rivus[[:space:]]' "$out" || die "cmd/rivus did not report ok"
+    grep -q 'no tests to run' "$out" && die "cmd/rivus ran no test"
+    echo "shard $SHARD_INDEX/$SHARD_TOTAL passed" ;;
+  *) die "unknown step '$1'" ;;
+esac
