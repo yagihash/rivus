@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// TestSpec holds the constants of mark_exec.go to bench/zoo/spec.json, and runs its probes.
+// TestSpec holds the constants of mark_exec.go to testdata/zoo/spec.json, and runs its probes.
 func TestSpec(t *testing.T) {
 	b, err := os.ReadFile("../../zoo/spec.json")
 	if err != nil {
