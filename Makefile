@@ -7,7 +7,7 @@
 # CI runs the same tests (a pull request with -short, main and the weekly run without): .github/workflows/ci.yml.
 
 .DEFAULT_GOAL := help
-.PHONY: help setup build check test daily-stats shard-check test-shard go-warm zoo-dart-gen observed-edges-go model-diff model-diff-changed model
+.PHONY: help setup build check test shard-check test-shard go-warm zoo-dart-gen
 
 # the extractors that `make test` needs (a language whose extractor is not there FAILS, it is not skipped)
 RIVUS_DART ?= dart
@@ -29,7 +29,7 @@ CHECK_P ?= 3
 
 check: ## before a push (about a minute): build, gofmt, go vet, the short tests (TestDogfood is skipped without RIVUS_DOGFOOD=1; CHECK_P=<n> packages and tests at once, 3 by default)
 	go build ./...
-	@bad="$$(gofmt -l cmd internal bench)"; if [ -n "$$bad" ]; then echo "gofmt: not formatted:"; echo "$$bad"; exit 1; fi
+	@bad="$$(gofmt -l cmd internal)"; if [ -n "$$bad" ]; then echo "gofmt: not formatted:"; echo "$$bad"; exit 1; fi
 	go vet ./...
 	go test -short -count=1 -p $(CHECK_P) -parallel $(CHECK_P) ./...
 
@@ -59,35 +59,6 @@ test-shard: ## run one shard of the tests of cmd/rivus, as CI does: I=<index> N=
 go-warm: ## compile the dependencies of every module of the bench into the build cache (the tests read them with `go list -export`: 14 s on a cold cache, 3 s on a warm one)
 	@set -e; for gm in $$(find testdata/zoo-go testdata/zoo-go-pkg testdata/go-curated testdata/gcp -name go.mod | sort); do (cd "$$(dirname "$$gm")" && go list -export -deps ./... > /dev/null); done
 
-observed-edges-go: ## run the Go zoo in an instrumented copy and list the calls that happened and the graph of rivus index does not have (a few seconds; the work is in a temporary directory; ARGS=-v lists the over-approximation rows; docs/DESIGN-observed-calls.md)
-	go run ./bench/observed-edges run -zoo bench/zoo-go $(ARGS)
-
-maturity-ledger: ## local, once a week: add one row per language (go, dart, rust) to bench/maturity-ledger.tsv (@todo and @miss of the zoo tests; no_edge of Go and Dart; the extractor of Rust is built in the tree, never the shared one); the commit is made by a person; DRY=1 only prints (bench/maturity_ledger.py, bench/README.md)
-	python3 bench/maturity_ledger.py $(if $(DRY),--dry-run)
-
 zoo-dart-gen: ## write testdata/zoo-dart/exec/lib/cases.dart and the two pubspec.yaml of the Dart zoo (generated, not committed) from the directories of the cells and of the skeleton packages
 	go test ./cmd/rivus -run '^TestZooDartGenerate$$' -count=1 -update
 
-bench-deps: ## local, heavy: `rivus analyze` (no flags) on the benches with heavy dependencies (go-s3, gcp, dart-gcp) with a timeout; adds one row each to bench/heavy-ledger.tsv, unless NO_LEDGER=1 (TIMEOUT=600 BENCHES="go-s3 gcp"; bench/deps_bench.py)
-	python3 bench/deps_bench.py $(if $(NO_LEDGER),-no-ledger) -timeout $(or $(TIMEOUT),600) $(BENCHES)
-
-bench-passline: ## local, heavy: the pass line (one PASS/FAIL line per target: time, memory, convergence, detection; default flags) of memos-4gib (A: -max-memory 4GiB, peak within 4 GiB, detected) and cocoon by default (the memos 8 GB line was removed on 2026-11-25: A contains it); dart_services (D: 600 s, 8 GB, converge; detected=n/a; takes 10 minutes) and gitea (C: Gitea v1.26.4, 600 s, 8 GB; detected=n/3 is printed, not part of PASS/FAIL; takes 10 minutes) only with TARGETS=dart_services, TARGETS=gitea or TARGETS="memos-4gib cocoon gitea"; fetches the sources into $$BENCH_CACHE (bench/deps_bench.py, bench/deps-targets.json); adds one row per target to bench/heavy-ledger.tsv, unless NO_LEDGER=1
-	python3 bench/deps_bench.py $(if $(NO_LEDGER),-no-ledger) $(or $(TARGETS),memos-4gib cocoon)
-
-model-diff: ## the differential test of the model of a package: PKG=<Go import path | package:name> [MODEL=<file>] (bench/model-diff, docs/MODEL-RUNBOOK.md); fetches the package, does not run it
-	@[ -n "$(PKG)" ] || { echo "usage: make model-diff PKG=strings   (or PKG=package:http, MODEL=internal/model/builtin/dart-http.yaml)"; exit 1; }
-	@# built once and run, not `go run`: `go run` turns the exit status of the program into 1 ("exit status N")
-	@d=$$(mktemp -d) && go build -o "$$d/model-diff" ./bench/model-diff && "$$d/model-diff" -pkg "$(PKG)" $(if $(MODEL),-model "$(MODEL)"); rc=$$?; rm -rf "$$d"; exit $$rc
-
-model-diff-changed: ## the differential test of every package whose model rows differ from BASE=<commit> (what a pull request checks; LANGS=go by default; fetches the packages, does not run them)
-	@[ -n "$(BASE)" ] || { echo "usage: make model-diff-changed BASE=origin/main"; exit 1; }
-	go run ./bench/model-diff -run-changed "$(BASE)" $(if $(LANGS),-langs "$(LANGS)")
-
-model: ## the steps of making the model of a Go or Dart package: PKG=<import path | dart package> [VERSION=v1.2.3] [LANG=go|dart] [ARGS="-diff -write-verified"] (bench/model-author, docs/MODEL-RUNBOOK.md); exit 70 = a candidate has no row and is not in rejected:; fetches the package, does not run it
-	@[ -n "$(PKG)" ] || { echo "usage: make model PKG=github.com/jmoiron/sqlx VERSION=v1.4.0 LANG=go   (or PKG=dio VERSION=5.11.1 LANG=dart; ARGS=\"-recall\" for the recall of layer 1; ARGS=\"-gen-skeleton\" makes the skeleton and the cell template for the Go zoo)"; exit 1; }
-	@# built once and run, not `go run`: `go run` turns the exit status of the program (70, 2) into 1 ("exit status N")
-	@d=$$(mktemp -d) && go build -o "$$d/model-author" ./bench/model-author && "$$d/model-author" -pkg "$(PKG)" $(if $(VERSION),-version "$(VERSION)") -lang $(if $(filter command line,$(origin LANG)),$(LANG),go) $(ARGS); rc=$$?; rm -rf "$$d"; exit $$rc
-
-daily-stats: ## count the pull requestsd into main since a date, by what they change: ENGINE/MODEL/EXTRACTOR or TOOLS/CI/DOCS (SINCE=2026-11-20; scripts/daily-stats, docs/WORKFLOW.md)
-	@[ -n "$(SINCE)" ] || { echo "usage: make daily-stats SINCE=<date>"; exit 1; }
-	go run ./scripts/daily-stats -since "$(SINCE)"
