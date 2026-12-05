@@ -17,4 +17,8 @@ for l in "${langs[@]}"; do
 done
 [ -s "$out/summary.md" ] || die "$out/summary.md is empty"
 # the ratchet: the counts of the rows against the baseline (a language that is not in the baseline, or not measured, fails)
-go run ./scripts/benchcmp ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline.json | tee -a "$out/summary.md" >&2
+# its output (the reason of a FAIL too) goes into summary.md, so that it stays in the artifact; the exit status is the ratchet's
+ratchet_status=0
+ratchet_out=$(go run ./scripts/benchcmp ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline.json 2>&1) || ratchet_status=$?
+printf '%s\n' "$ratchet_out" | tee -a "$out/summary.md" >&2
+exit "$ratchet_status"

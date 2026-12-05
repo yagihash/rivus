@@ -8,7 +8,7 @@ name: CI
 # system, and the files that both use).
 # A pull request runs the tests with -short; a push to main and a run by hand run all of them.
 # The commands of the jobs are in scripts/ci/<job>.sh (the workflow keeps the triggers, the permissions, the actions, the caches and the conditions); a script that passes has run
-# something (it counts what it ran and fails on 0; scripts/ci/bench-flow.sh is the one exception until the measurement is put in).
+# something (it counts what it ran and fails on 0; scripts/ci/bench-flow.sh counts the rows it classified and fails on 0, and its ratchet against scripts/bench/baseline.json fails on a worse or a better count).
 # One test is the exception: TestDogfood (rivus analysing itself, 160-230 s) runs only in a run by hand (the step `dogfood` of `changes`). Never in a pull request or a push to main.
 on:
   push:
@@ -67,7 +67,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # The other workflows (auto-merge.yml, tagpr.yml ...) are in `workflows` only: ci.yml and pages.yml are read by the tests (DART_SDK) and run the heavy jobs.
-      # A change here runs CI; what is not here does not (README.md, renovate.json ...). When a new top-level directory is added, add it here.
+      # A change here runs CI; what is not here does not (README.md, renovate.json ...). When a new top-level directory is added, add it here, and in `on.push.paths` of pages.yml too (the two lists must stay in step).
       # A file matches a filter when it matches one of its patterns and none of the ones that start with '!' (some-with-excludes).
       - id: paths
         if: github.event_name == 'pull_request'
@@ -674,7 +674,7 @@ jobs:
 
       - uses: yagihash/actions/check-actions-security@9523f466327c0906d3401ad46cb5c20ff6d75ab6 # v0.3.0
 
-  # The measurement of the flow of values (G2 puts the measurement in scripts/ci/bench-flow.sh; for now it does nothing). The Pages
+  # The measurement of the flow of values (scripts/ci/bench-flow.sh measures it and checks the ratchet against the baseline). The Pages
   # site is built by .github/workflows/pages.yml, on a push to main.
   bench-flow:
     needs: changes
@@ -696,10 +696,11 @@ jobs:
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: ${{ env.DART_SDK }}
-      - name: Measure
-        run: scripts/ci/bench-flow.sh bench-out
+      # Before the measurement: the tests are short and do not depend on it, so a failed measurement (the ratchet) must not hide them.
       - name: Test the scripts of scripts/ci (release-pr, pages-build, history-check)
         run: scripts/ci/script-tests.sh
+      - name: Measure
+        run: scripts/ci/bench-flow.sh bench-out
 
   # The release pull request of tagpr (its branch starts with `tagpr-from-`): the files that changed are CHANGELOG.md only, and the CI of the base
   # commit (a push to main) passed (waits up to 15 minutes for it). The code is the one of that commit, so what ran there is not run again. If another
