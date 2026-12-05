@@ -17,7 +17,6 @@ help: ## list the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/^([a-z-]+):.*## (.*)/  make \1\t\2/' | expand -t 24
 
 setup: ## install Go and Dart if they are missing, and run dart pub get (Linux; not Rust). Run `make check` after it
-	git config core.hooksPath .githooks
 	bash scripts/dev-setup.sh
 
 build: ## build rivus (./rivus) with the hashes of the source of the extractors built in (a plain `go build` leaves them "unknown", ADR-126), and every package
@@ -102,7 +101,3 @@ docs-gen: ## print the tables of the issues and the ADRs (from docs/issues/*.md,
 daily-stats: ## count the pull requests merged into main since a date, by what they change: ENGINE/MODEL/EXTRACTOR or TOOLS/CI/DOCS (SINCE=2026-11-20; scripts/daily-stats, docs/WORKFLOW.md)
 	@[ -n "$(SINCE)" ] || { echo "usage: make daily-stats SINCE=<date>"; exit 1; }
 	go run ./scripts/daily-stats -since "$(SINCE)"
-
-merge: ## merge a pull request with a merge commit, after checking the rules for what the developer may merge: PR=<number> (scripts/merge-pr.sh)
-	@[ -n "$(PR)" ] || { echo "usage: make merge PR=<pull request number>"; exit 1; }
-	bash scripts/merge-pr.sh "$(PR)"
