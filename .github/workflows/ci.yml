@@ -666,8 +666,8 @@ jobs:
 
       - uses: yagihash/actions/check-actions-security@9523f466327c0906d3401ad46cb5c20ff6d75ab6 # v0.3.0
 
-  # The measurement of the flow of values (G2 puts the measurement in scripts/ci/bench-flow.sh; for now it does nothing). Its output
-  # directory is an artifact that `pages` publishes.
+  # The measurement of the flow of values (G2 puts the measurement in scripts/ci/bench-flow.sh; for now it does nothing). The Pages
+  # site is built by .github/workflows/pages.yml, on a push to main.
   bench-flow:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -690,11 +690,6 @@ jobs:
           sdk: ${{ env.DART_SDK }}
       - name: Measure
         run: scripts/ci/bench-flow.sh bench-out
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-out
-          path: bench-out
-          if-no-files-found: error
 
   # The one check that a ruleset requires. Every job above is in `needs`: it fails when one of them failed or was cancelled, and passes
   # when they passed or were skipped (nothing that a test reads changed). A job added above has to be added here.
@@ -717,53 +712,3 @@ jobs:
             rust
             release
             workflows
-
-  # Publishes the result of `bench-flow` on GitHub Pages, from the gh-pages branch (which G2 also appends the history of the measurements to).
-  # It runs only on a push to main, and it is the only job that can write: the token is used by the last step here, never by a script of
-  # scripts/ci/. It is not in `needs` of `ci-ok` (it runs after a merge, and a pull request never runs it).
-  pages:
-    needs: [changes, bench-flow]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write # the push to gh-pages
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: bench-out
-          path: bench-out
-      - name: Fetch the gh-pages branch (an empty one if there is none yet)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git init -q "$RUNNER_TEMP/site"
-          cd "$RUNNER_TEMP/site"
-          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          if git -c "http.extraheader=$auth" fetch -q --depth=1 origin gh-pages; then
-            git checkout -q -B gh-pages FETCH_HEAD
-          else
-            git checkout -q --orphan gh-pages
-          fi
-      - name: Build the site
-        run: scripts/ci/pages-build.sh bench-out "$RUNNER_TEMP/site"
-      - name: Push to gh-pages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        working-directory: ${{ runner.temp }}/site
-        run: |
-          git add -A
-          if git diff --cached --quiet; then
-            echo "nothing changed"
-            exit 0
-          fi
-          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "pages: $GITHUB_SHA"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          git -c "http.extraheader=$auth" push -q origin HEAD:gh-pages
