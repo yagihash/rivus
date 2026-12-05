@@ -4,8 +4,10 @@ rivus-bench の正解(`truth/go/<fixture>.flow.jsonl`)の 1 行ごとに、`rivu
 
 ```
 benchcmp -bench $RIVUS_BENCH [-rivus rivus] [-tsv rows.tsv] [-summary summary.md]
-benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> [-bench $RIVUS_BENCH] [-tsv ...]
+benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv ...]
 ```
+
+`-results` は `-bench`(または `$RIVUS_BENCH`)が必須: 位置の直し(下)にフィクスチャのソースが要る。
 
 `-tsv` は 1 行ごとの表(列: lang, fixture, kind, id, func, source, sink, flow, implicit, class。並びは lang, fixture, id の順)、`-summary` は言語・kind・分類ごとの数の Markdown 表(既定は標準出力、`-` も標準出力、空は出さない)。
 

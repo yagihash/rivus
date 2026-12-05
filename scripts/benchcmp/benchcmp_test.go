@@ -251,3 +251,10 @@ func TestRunBenchFakeRivus(t *testing.T) {
 		t.Errorf("an exit of rivus other than 0 must be an error, got %v", err)
 	}
 }
+
+// -results without the sources of the fixtures would compare places that are read differently: it is an error.
+func TestFromResultsNeedsBench(t *testing.T) {
+	if _, err := fromResults(t.TempDir(), t.TempDir(), ""); err == nil || !strings.Contains(err.Error(), "-bench") {
+		t.Errorf("want an error that names -bench, got %v", err)
+	}
+}

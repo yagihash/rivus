@@ -1,7 +1,7 @@
 // benchcmp compares the output of `rivus analyze` with the ground truth of the flows of rivus-bench and classifies every row of the ground truth.
 //
 //	benchcmp -bench <rivus-bench> [-rivus <rivus>]      run rivus on the fixtures of rivus-bench (RIVUS_BENCH is the default of -bench)
-//	benchcmp -truth <rivus-bench>/truth/go -results <dir> [-bench <rivus-bench>]   compare outputs of rivus that were saved
+//	benchcmp -truth <rivus-bench>/truth/go -results <dir> -bench <rivus-bench>   compare outputs of rivus that were saved
 //
 // -tsv FILE writes a line per row of the ground truth with its class; -summary FILE (the standard output by default) the Markdown counts per
 // language, kind and class. README.md has the classes and how the places are compared.
@@ -22,7 +22,7 @@ import (
 func main() {
 	truthDir := flag.String("truth", "", "directory of the <fixture>.flow.jsonl files (truth/go of rivus-bench)")
 	resultsDir := flag.String("results", "", "directory of the <fixture>.json files (the output of rivus analyze, a file per fixture)")
-	bench := flag.String("bench", os.Getenv("RIVUS_BENCH"), "checkout of rivus-bench: run rivus on its fixtures (default $RIVUS_BENCH); with -results, where the sources of the fixtures are read")
+	bench := flag.String("bench", os.Getenv("RIVUS_BENCH"), "checkout of rivus-bench: run rivus on its fixtures (default $RIVUS_BENCH); with -results, where the sources of the fixtures are read (needed)")
 	rivus := flag.String("rivus", "rivus", "the rivus command, with -bench")
 	workers := flag.Int("workers", 4, "fixtures analysed at once, with -bench")
 	tsvFile := flag.String("tsv", "", "write the table of the rows (a line per row of the ground truth) to this file (- is the standard output)")
@@ -36,7 +36,7 @@ func main() {
 	case *bench != "":
 		rows, err = runBench(*rivus, *bench, *workers)
 	default:
-		fmt.Fprintln(os.Stderr, "usage: benchcmp -bench DIR [-rivus CMD] [-tsv FILE] [-summary FILE] | benchcmp -truth DIR -results DIR [-bench DIR]")
+		fmt.Fprintln(os.Stderr, "usage: benchcmp -bench DIR [-rivus CMD] [-tsv FILE] [-summary FILE] | benchcmp -bench DIR -truth DIR -results DIR")
 		os.Exit(2)
 	}
 	if err == nil {
@@ -89,6 +89,9 @@ func writeTo(name string, f func(io.Writer) error) error {
 
 // fromResults compares the saved outputs of rivus with the ground truth. bench, when it is not empty, is where the sources of the fixtures are.
 func fromResults(truthDir, resultsDir, bench string) ([]Row, error) {
+	if bench == "" {
+		return nil, fmt.Errorf("-results needs -bench (or $RIVUS_BENCH): the sources of the fixtures turn the places of rivus into the ones of the ground truth")
+	}
 	files, err := filepath.Glob(filepath.Join(truthDir, "*.flow.jsonl"))
 	if err != nil {
 		return nil, err
@@ -100,11 +103,9 @@ func fromResults(truthDir, resultsDir, bench string) ([]Row, error) {
 	var all []Row
 	for _, f := range files {
 		fixture := strings.TrimSuffix(filepath.Base(f), ".flow.jsonl")
-		var src *Source
-		if bench != "" {
-			if src, err = LoadSource(filepath.Join(bench, "fixtures", "go", fixture)); err != nil {
-				return nil, fmt.Errorf("%s: %w", fixture, err)
-			}
+		src, err := LoadSource(filepath.Join(bench, "fixtures", "go", fixture))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", fixture, err)
 		}
 		rows, err := classifyFile(f, filepath.Join(resultsDir, fixture+".json"), src)
 		if err != nil {
