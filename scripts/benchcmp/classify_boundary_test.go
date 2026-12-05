@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 // The boundaries of Classify: what counts as an uncertainty of a row, for a flow and for a control, with and without the source of the fixture
 // (Dart). The class of each case is written in a table; a failing case is named.
@@ -100,27 +103,26 @@ func TestLineOnlyMarks(t *testing.T) {
 	}
 }
 
-// An implicit flow (control dependence) has the class of a flow but is counted apart: never as a plain row, so never as a silent miss. A control is
-// never counted as implicit, even if its row says implicit.
+// An implicit flow (control dependence) has a class of its own: it is never counted as a silent miss, whatever the uncertainties. A control is never
+// counted as implicit, even if its row says implicit.
 func TestImplicitCounted(t *testing.T) {
 	src := writeFixture(t)
 	hit := finding(7, 13, 8, 6)
 	helperUnc := []string{unc("x.flow_plain", "fixture.go")}
 	for _, tc := range []struct {
-		name         string
-		row          Truth
-		find         []string
-		uncs         []string
-		want         Class
-		wantImplicit bool
+		name string
+		row  Truth
+		find []string
+		uncs []string
+		want Class
 	}{
-		{"implicit flow, found", row("flow_plain", true, true, 7, 7, 8, 2), []string{hit}, nil, Match, true},
-		{"implicit flow, found with a caveat", row("flow_plain", true, true, 7, 7, 8, 2), []string{hit}, helperUnc, MatchCaveat, true},
-		{"implicit flow, missed", row("flow_plain", true, true, 7, 7, 8, 2), nil, nil, SilentMiss, true},
-		{"implicit flow, missed with an uncertainty", row("flow_plain", true, true, 7, 7, 8, 2), nil, helperUnc, UncertainMiss, true},
-		{"plain flow, missed", row("flow_plain", true, false, 7, 7, 8, 2), nil, nil, SilentMiss, false},
-		{"control marked implicit, not reported", row("flow_plain", false, true, 7, 7, 8, 2), nil, nil, ControlOK, false},
-		{"control marked implicit, reported", row("flow_plain", false, true, 7, 7, 8, 2), []string{hit}, nil, FalsePositive, false},
+		{"implicit flow, found", row("flow_plain", true, true, 7, 7, 8, 2), []string{hit}, nil, ImplicitReported},
+		{"implicit flow, found with a caveat", row("flow_plain", true, true, 7, 7, 8, 2), []string{hit}, helperUnc, ImplicitReported},
+		{"implicit flow, missed", row("flow_plain", true, true, 7, 7, 8, 2), nil, nil, ImplicitNotReported},
+		{"implicit flow, missed with an uncertainty", row("flow_plain", true, true, 7, 7, 8, 2), nil, helperUnc, ImplicitNotReported},
+		{"plain flow, missed", row("flow_plain", true, false, 7, 7, 8, 2), nil, nil, SilentMiss},
+		{"control marked implicit, not reported", row("flow_plain", false, true, 7, 7, 8, 2), nil, nil, ControlOK},
+		{"control marked implicit, reported", row("flow_plain", false, true, 7, 7, 8, 2), []string{hit}, nil, FalsePositive},
 	} {
 		rows := ClassifyAll("go", []Truth{tc.row}, result(t, src, tc.find, tc.uncs))
 		if rows[0].Class != tc.want {
@@ -129,12 +131,37 @@ func TestImplicitCounted(t *testing.T) {
 		}
 		var c Counts
 		c.add(rows[0])
-		wantPlain, wantImpl := 1, 0
-		if tc.wantImplicit {
-			wantPlain, wantImpl = 0, 1
+		if c.Plain[SilentMiss] != map[bool]int{true: 1}[tc.want == SilentMiss] || c.Total() != 1 {
+			t.Errorf("%s: silent_miss %d total %d", tc.name, c.Plain[SilentMiss], c.Total())
 		}
-		if c.Plain[tc.want] != wantPlain || c.Implicit[tc.want] != wantImpl || c.Total() != 1 {
-			t.Errorf("%s: plain %d implicit %d, want %d %d", tc.name, c.Plain[tc.want], c.Implicit[tc.want], wantPlain, wantImpl)
+	}
+}
+
+// An uncertainty of a call of the harness (rt) stands in the fixture but is not about the row: it is not counted. One of another callee in the
+// fixture still is.
+func TestHarnessUncertaintyNotCounted(t *testing.T) {
+	src := writeFixture(t)
+	hit := finding(7, 13, 8, 6)
+	at := func(sym string) string {
+		return fmt.Sprintf(`{"func":"x.flow_plain","symbol":%q,"position":{"file":"fixture.go","line":1,"column":1}}`, sym)
+	}
+	for _, tc := range []struct {
+		name string
+		find []string
+		sym  string
+		want Class
+	}{
+		{"dart rt call, found", []string{hit}, "package:rivus_bench_rt/rt.dart#t", Match},
+		{"dart rt call, missed", nil, "package:rivus_bench_rt/rt.dart#d", SilentMiss},
+		{"go rt call, found", []string{hit}, modulePath + "/harness/rt.P", Match},
+		{"go rt call, missed", nil, modulePath + "/harness/rt.P", SilentMiss},
+		{"other callee, found", []string{hit}, "package:other/o.dart#f", MatchCaveat},
+		{"other callee, missed", nil, "example.com/lib.F", UncertainMiss},
+		{"no symbol, missed", nil, "", UncertainMiss},
+	} {
+		rows := ClassifyAll("go", []Truth{row("flow_plain", true, false, 7, 7, 8, 2)}, result(t, src, tc.find, []string{at(tc.sym)}))
+		if rows[0].Class != tc.want {
+			t.Errorf("%s: class %s, want %s", tc.name, rows[0].Class, tc.want)
 		}
 	}
 }

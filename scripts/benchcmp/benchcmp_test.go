@@ -102,7 +102,7 @@ func TestClassify(t *testing.T) {
 		{"uncertainty without a place", plainRow, result(t, src, nil, []string{unc("x.flow_plain", "")}), SilentMiss},
 		{"uncertainty in a function not called", plainRow, result(t, src, nil, []string{unc("x.helper", "fixture.go")}), SilentMiss},
 		{"uncertainty in a method that is called", row("flow_method", true, false, 28, 2, 28, 2), result(t, src, nil, []string{unc("x.(*T).m", "fixture.go")}), UncertainMiss},
-		{"implicit flow classifies as a flow", row("flow_plain", true, true, 7, 7, 8, 2), result(t, src, []string{finding(7, 13, 8, 6)}, nil), Match},
+		{"implicit flow is its own class", row("flow_plain", true, true, 7, 7, 8, 2), result(t, src, []string{finding(7, 13, 8, 6)}, nil), ImplicitReported},
 	} {
 		if got := Classify(tc.row, tc.res); got != tc.want {
 			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
@@ -168,7 +168,7 @@ func TestTSVAndSummary(t *testing.T) {
 	want := "lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\n" +
 		"go\ta--v\ta\ta\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\tfalse\tmatch\tfalse\tfalse\n" +
 		"go\ta--v\ta\tz\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\tfalse\tfalse\tfalse_positive\tfalse\tfalse\n" +
-		"go\tb--v\tb\tb\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\ttrue\tmatch\tfalse\tfalse\n"
+		"go\tb--v\tb\tb\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\ttrue\timplicit_reported\tfalse\tfalse\n"
 	if a.String() != want {
 		t.Errorf("tsv:\n%s\nwant:\n%s", a.String(), want)
 	}
@@ -180,7 +180,7 @@ func TestTSVAndSummary(t *testing.T) {
 	if len(lines) != 5 {
 		t.Fatalf("%d lines:\n%s", len(lines), s.String())
 	}
-	for i, w := range []string{"| go | a | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |", "| go | b | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |", "| go | **合計** | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 0 | 0 |"} {
+	for i, w := range []string{"| go | a | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |", "| go | b | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |", "| go | **合計** | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 0 |"} {
 		if lines[i+2] != w {
 			t.Errorf("line %d: %q, want %q", i+2, lines[i+2], w)
 		}

@@ -42,7 +42,7 @@ func TestRunBenchFakeRivus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 3 || rows[0].Class != Match || rows[1].Class != FalsePositive || rows[2].Class != Match {
+	if len(rows) != 3 || rows[0].Class != ImplicitReported || rows[1].Class != FalsePositive || rows[2].Class != Match {
 		t.Errorf("rows: %+v", rows)
 	}
 

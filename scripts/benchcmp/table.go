@@ -15,10 +15,9 @@ var columns = [numClasses]string{
 	FalsePositive:          "誤検出",
 	UncertainFalsePositive: "uncertainty つきの誤検出",
 	ControlOK:              "検出なし(正常)",
+	ImplicitReported:       "暗黙の流れ: 検出された",
+	ImplicitNotReported:    "暗黙の流れ: 検出されない",
 }
-
-// implicitClasses are the classes that a flow by control dependence can have; they are counted in columns of their own.
-var implicitClasses = []Class{Match, MatchCaveat, SilentMiss, UncertainMiss}
 
 // WriteTSV prints a line per row of the ground truth, with a header. The rows are in the order of SortRows; the same input gives the same bytes.
 func WriteTSV(w io.Writer, rows []Row) error {
@@ -53,10 +52,6 @@ func WriteSummary(w io.Writer, ty Tally) error {
 		header += " " + name + " |"
 		sep += " ---: |"
 	}
-	for _, c := range implicitClasses {
-		header += " 暗黙: " + columns[c] + " |"
-		sep += " ---: |"
-	}
 	if _, err := fmt.Fprintf(w, "%s\n%s\n", header, sep); err != nil {
 		return err
 	}
@@ -64,9 +59,6 @@ func WriteSummary(w io.Writer, ty Tally) error {
 		line := "| " + lang + " | " + name + " |"
 		for _, v := range c.Plain {
 			line += fmt.Sprintf(" %d |", v)
-		}
-		for _, cl := range implicitClasses {
-			line += fmt.Sprintf(" %d |", c.Implicit[cl])
 		}
 		_, err := fmt.Fprintln(w, line)
 		return err
@@ -77,7 +69,6 @@ func WriteSummary(w io.Writer, ty Tally) error {
 			c := ty[lang][k]
 			for i := range c.Plain {
 				total.Plain[i] += c.Plain[i]
-				total.Implicit[i] += c.Implicit[i]
 				total.LineOnly[i] += c.LineOnly[i]
 				total.Approx[i] += c.Approx[i]
 			}

@@ -4,11 +4,11 @@ def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") |
 def cssstr: "\"" + (tostring | gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("<"; "\\3c ") | gsub("\n"; "\\a ")) + "\"";
 def sha: sub(" .*$"; "");
 def names: {match: "正しく検出", match_caveat: "正しく検出(注意つき)", silent_miss: "サイレントな見逃し", uncertain_miss: "uncertainty つきの見逃し",
-            false_positive: "誤検出", uncertain_false_positive: "uncertainty つきの誤検出", control_ok: "検出なし(正常)"};
+            false_positive: "誤検出", uncertain_false_positive: "uncertainty つきの誤検出", control_ok: "検出なし(正常)", implicit_reported: "暗黙の流れ: 検出された", implicit_not_reported: "暗黙の流れ: 検出されない"};
 # The classes from the heaviest failure to the lightest.
-def sev: ["silent_miss", "false_positive", "uncertain_miss", "uncertain_false_positive", "match_caveat", "match", "control_ok"];
+def sev: ["silent_miss", "false_positive", "uncertain_miss", "uncertain_false_positive", "match_caveat", "match", "control_ok", "implicit_reported", "implicit_not_reported"];
 # part: a hatched mark (the rivus said so with a caveat or an uncertainty); ring: a hollow mark (nothing to find).
-def shape: if . == "uncertain_miss" or . == "uncertain_false_positive" or . == "match_caveat" then "part" elif . == "control_ok" then "ring" else "" end;
+def shape: if . == "uncertain_miss" or . == "uncertain_false_positive" or . == "match_caveat" then "part" elif . == "control_ok" or . == "implicit_reported" or . == "implicit_not_reported" then "ring" else "" end;
 def sw: "<span class=\"sw " + shape + "\" aria-hidden=\"true\"></span>";
 def pct($n; $d): if $d == 0 then "0%" else ((($n * 1000 / $d) | round) / 10 | tostring) + "%" end;
 def sum: add // 0;
