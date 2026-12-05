@@ -1,0 +1,388 @@
+package taint
+
+import (
+	"sort"
+	"strings"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// --- builtins ---
+
+func (s *state) builtin(cc *callCtx, name string) {
+	args := cc.args
+	switch name {
+	case "append":
+		if len(args) == 0 || len(cc.roots) == 0 {
+			return
+		}
+		res := []Loc{{cc.roots[0], ""}}
+		s.copyLocs(s.locs(args[0]), res, "append", cc.in)
+		if len(args) > 1 {
+			if pointerLike(args[1]) {
+				s.copyLocs(s.locs(args[1]), res, "append", cc.in)
+			} else {
+				s.put(Loc{cc.roots[0], "/[]"}, s.flatten(s.locs(args[1])), s.whyFn(cc.in, "append"))
+			}
+		}
+	case "copy":
+		if len(args) < 2 {
+			return
+		}
+		if pointerLike(args[1]) {
+			s.copyLocs(s.locs(args[1]), s.locs(args[0]), "copy", cc.in)
+		} else {
+			for _, d := range s.locs(args[0]) {
+				s.put(Loc{d.Root, pathJoin(d.Path, "[]")}, s.flatten(s.locs(args[1])), s.whyFn(cc.in, "copy"))
+			}
+		}
+	case "ssa:wrapnilchk":
+		if len(args) > 0 && len(cc.roots) > 0 {
+			s.copyLocs(s.locs(args[0]), []Loc{{cc.roots[0], ""}}, "alias", cc.in)
+		}
+	case "min", "max":
+		// the result is one of the arguments (a string compared, a number: the number stops where it does)
+		for _, a := range args {
+			if len(cc.roots) > 0 {
+				s.copyLocs(s.locs(a), []Loc{{cc.roots[0], ""}}, name, cc.in)
+			}
+		}
+	case "unsafe.String", "unsafe.Slice", "unsafe.StringData", "unsafe.SliceData", "unsafe.Add":
+		// unsafe.String / Slice / StringData / SliceData / Add (the Go extractor names them with the package): the result is made of the first argument (the
+		// pointer, or the data); the length does not flow
+		if len(args) > 0 && len(cc.roots) > 0 {
+			s.copyLocs(s.locs(args[0]), []Loc{{cc.roots[0], ""}}, "unsafe."+name, cc.in)
+		}
+	case "len", "cap", "complex", "real", "imag", "delete", "clear", "close", "print", "println", "ssa:deferstack":
+		// a number, or no result: nothing flows (the number stops where a number does)
+	case "recover":
+		// the value of a panic is not followed (there is no edge from a panic to its recover): said where it is read
+		s.newNote(cc.in, KindUnsupported, "recover(): the value of a panic is not followed, so what it holds is not traced", "")
+	default:
+		// a builtin that this version does not know (a Go that has more of them): the result is taken to come from the
+		// arguments, more than the truth and never less, and it is said, on the way of the flow
+		note := s.newNote(cc.in, KindUnsupported, "an unknown builtin function (builtin."+name+"): its result is taken to come from its arguments", "")
+		if len(cc.roots) > 0 && len(args) > 0 {
+			s.put(Loc{cc.roots[0], ""}, s.flatten(valuesLocs(s, args)), s.whyNote(cc.in, "builtin "+name+" (not known)", note))
+		}
+	}
+}
+
+// --- models ---
+
+func (s *state) applyModel(cc *callCtx) {
+	rules := s.eng.rules
+	if cc.in.Callee != nil && cc.in.Callee.Kind == ir.CalleeDynamic && cc.recv != nil && rules.SelfFirst[cc.sym] {
+		// a call through a trait whose model names the receiver arg0 (Rust): the receiver is the first of the
+		// operands, as it is for a call of the function itself (Iterator::next, IntoIterator::into_iter)
+		c2 := *cc
+		c2.recv, c2.args = nil, append([]*sg.Value{cc.recv}, cc.args...)
+		cc = &c2
+	}
+	for _, san := range rules.Sanitizers[cc.sym] {
+		flows := san.Flows
+		if len(flows) == 0 {
+			flows = []model.Flow{{From: "args", To: "result"}}
+			if cc.recv != nil {
+				// a method: what it is called on is data too (`text.Clean()`), and what the sanitizer does not drop goes on
+				flows = append(flows, model.Flow{From: "recv", To: "result"})
+			}
+		}
+		o := op{drops: san.Drops, adds: san.Adds, scoped: san.Neutralises != nil}
+		s.applyFlows(cc, flows, &o, "sanitized by "+cc.sym, modelRef(cc.sym, model.RoleSanitizer, san.Provenance))
+	}
+	for _, p := range rules.Propagators[cc.sym] {
+		p := p
+		if p.Boundary != "" {
+			s.newNote(cc.in, KindStoredDataBoundary, "data moves between the code and a data store here; what is read back is not followed unless a source rule says what comes from it", cc.sym)
+		}
+		s.suppressedByCut(cc, &p, modelRef(cc.sym, model.RolePropagator, p.Provenance))
+		if p.Pure {
+			// nothing flows: that is the model. When what comes out is a number or a bool, and what went
+			// in came from a source, this is where the input becomes a number: said, where it happens
+			s.noteNumericStopOfPure(cc)
+		} else if len(p.Flows) > 0 {
+			s.applyFlows(cc, p.Flows, nil, "", modelRef(cc.sym, model.RolePropagator, p.Provenance))
+			s.noteNumericStopOfUncovered(cc, p.Flows)
+		}
+		for i := range p.Calls {
+			s.applyCallRow(cc, &p, i, modelRef(cc.sym, model.RolePropagator, p.Provenance))
+		}
+	}
+}
+
+// noteNumericStopOfUncovered is noteNumericStopOfPure for a model that has flows, none of them to a result that is
+// a number or a bool (strconv.Atoi: the input goes to the error only): the number is where the input stops (R-03).
+func (s *state) noteNumericStopOfUncovered(cc *callCtx, flows []model.Flow) {
+	toResult := false
+	for _, fl := range flows {
+		if to, err := model.ParseSelector(fl.To); err == nil && to.Kind == model.SelResult {
+			toResult = true
+		}
+	}
+	if !toResult {
+		return // a model that writes to an argument (Buffer.Write) is not one that turns its input into a number
+	}
+	var numeric *sg.Value
+	for i, d := range cc.in.Dsts {
+		if d == nil || (d.Class != ir.ClassNumber && d.Class != ir.ClassBool) {
+			continue
+		}
+		covered := false
+		for _, fl := range flows {
+			if to, err := model.ParseSelector(fl.To); err == nil && to.Kind == model.SelResult && (to.All || to.Index == i) {
+				covered = true
+			}
+		}
+		if !covered {
+			numeric = d
+			break
+		}
+	}
+	if numeric == nil {
+		return
+	}
+	for _, f := range s.flatten(valuesLocs(s, cc.argv())) {
+		s.countNumericStop(numeric, f.E)
+		if f.E.Kind == Real {
+			s.noteNumericStop(f.E, nil, numeric)
+		}
+	}
+}
+
+// noteNumericStopOfPure records the data of the sources that goes into a call that the model
+// says is pure, and comes out as a number or a bool (strconv.Atoi, len-like functions).
+func (s *state) noteNumericStopOfPure(cc *callCtx) {
+	var numeric *sg.Value
+	for _, d := range cc.in.Dsts {
+		if d != nil && (d.Class == ir.ClassNumber || d.Class == ir.ClassBool) {
+			numeric = d
+			break
+		}
+	}
+	if numeric == nil {
+		return
+	}
+	for _, f := range s.flatten(valuesLocs(s, cc.argv())) {
+		s.countNumericStop(numeric, f.E)
+		if f.E.Kind == Real {
+			s.noteNumericStop(f.E, nil, numeric)
+		}
+	}
+}
+
+func (s *state) selectVals(cc *callCtx, sel model.Selector) []*sg.Value {
+	switch sel.Kind {
+	case model.SelRecv:
+		if cc.recv != nil {
+			return []*sg.Value{cc.recv}
+		}
+	case model.SelArg:
+		if sel.All {
+			return cc.args
+		}
+		if sel.Index < len(cc.args) {
+			return []*sg.Value{cc.args[sel.Index]}
+		}
+	}
+	return nil
+}
+
+// suppressed records that a model decided by an LLM removed a label.
+func (s *state) suppressed(cc *callCtx, m *ModelRef, e Elem) {
+	if s.suppressions == nil {
+		s.suppressions = map[string]*Suppression{}
+	}
+	key := m.Symbol + "|" + posKey(cc.in.Pos)
+	sp := s.suppressions[key]
+	if sp == nil {
+		sp = &Suppression{Model: *m, Func: s.eng.funcID(s.fn), pos: cc.in.Pos}
+		s.suppressions[key] = sp
+	}
+	sp.Labels = addSorted(sp.Labels, e.Label())
+	sp.Origins = addSorted(sp.Origins, e.Origin())
+}
+
+// suppressedByCut records what a model that is not a built-in one (decided by an LLM, or written by a person in
+// a rule file) does not let through to a result of a call: with `pure`, or with flows that leave an operand out
+// of a result, what the call would have returned from that operand (the guess of a call that is not modelled)
+// is gone. The finding that this removes cannot say so; the record can. A built-in model is not recorded: it
+// is checked by a person and by the tests, and recording every one of them would fill the output. A result that is
+// a number or a bool is the business of the numeric stop, not of this record.
+func (s *state) suppressedByCut(cc *callCtx, p *model.Propagator, mref *ModelRef) {
+	if mref == nil || mref.Origin == model.OriginBuiltin || len(cc.in.Dsts) == 0 {
+		return
+	}
+	for i, d := range cc.in.Dsts {
+		if d == nil || d.Class == ir.ClassNumber || d.Class == ir.ClassBool {
+			continue
+		}
+		kept := map[*sg.Value]bool{}
+		if !p.Pure {
+			for _, fl := range p.Flows {
+				to, err1 := model.ParseDest(fl.To)
+				from, err2 := model.ParseSelector(fl.From)
+				if err1 != nil || err2 != nil || to.Kind != model.SelResult || !(to.All || to.Index == i) {
+					continue
+				}
+				for _, v := range s.selectVals(cc, from) {
+					kept[v] = true
+				}
+			}
+		}
+		for _, v := range cc.argv() {
+			if kept[v] {
+				continue
+			}
+			for _, f := range s.flatten(s.locs(v)) {
+				if f.E.Kind == Real {
+					s.suppressed(cc, mref, f.E)
+				}
+			}
+		}
+	}
+}
+
+func addSorted(list []string, v string) []string {
+	for _, x := range list {
+		if x == v {
+			return list
+		}
+	}
+	list = append(list, v)
+	sort.Strings(list)
+	return list
+}
+
+func modelRef(symbol, role string, p model.Provenance) *ModelRef {
+	return &ModelRef{Symbol: symbol, Role: role, Origin: p.Origin, DecidedAt: p.DecidedAt, ModelVersion: p.ModelVersion, Rationale: p.Rationale}
+}
+
+func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, mref *ModelRef) {
+	for _, fl := range flows {
+		from, err1 := model.ParseSelector(fl.From)
+		to, err2 := model.ParseDest(fl.To)
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		var src []found
+		for _, v := range s.selectVals(cc, from) {
+			src = append(src, s.flatten(s.locs(v))...)
+		}
+		if len(src) == 0 {
+			continue
+		}
+		var approx []*Uncertainty
+		if fl.Approximate != "" {
+			approx = []*Uncertainty{s.newNote(cc.in, KindModelApproximation, fl.Approximate, cc.sym)}
+		}
+		if fl.Assumed != "" {
+			approx = append(approx, s.newNote(cc.in, KindAssumedCall, fl.Assumed, cc.sym))
+		}
+		var dsts []Loc
+		if to.Kind == model.SelResult {
+			if to.All {
+				for _, r := range cc.roots {
+					dsts = append(dsts, Loc{r, ""})
+				}
+			} else if to.Index < len(cc.roots) {
+				dsts = append(dsts, Loc{cc.roots[to.Index], ""})
+			}
+		} else {
+			for _, v := range s.selectVals(cc, to) {
+				here := append(append([]Loc(nil), s.locs(v)...), s.pointeeOfInterface(v)...)
+				if to.Content && s.contentOnly(to, v, s.eng.rules.SelfFirst[cc.sym]) {
+					// what was written goes below the writer, in a step of its own: a field of the
+					// writer (a file name, a setting) is not what was written to it, and a read of the
+					// whole writer (`from: recv`) still sees it
+					for i := range here {
+						here[i].Path = pathJoin(here[i].Path, model.ContentStep)
+					}
+				}
+				dsts = append(dsts, here...)
+				// a variadic destination: the pointers that were stored in the slice the call was given
+				// (row.Columns(&a, &b)) are where the data goes, as for a source that fills its arguments
+				for _, e := range s.variadicElems(v) {
+					dsts = append(dsts, s.locs(e)...)
+					dsts = append(dsts, s.pointeeOfInterface(e)...)
+				}
+			}
+		}
+		for _, d := range dsts {
+			for _, f := range src {
+				elems := []Elem{s.carried(f)}
+				kind := "propagated by " + cc.sym
+				if o != nil {
+					elems = sanitize(elems, *o, s.eng.rules)
+					kind = desc
+					if mref != nil && mref.Origin == model.OriginLLM && f.E.Kind == Real && o.drops1(f.E.Label()) {
+						s.suppressed(cc, mref, f.E)
+					}
+				}
+				for _, e := range elems {
+					wm := newWhyFrom(s.fn, kind, f.Cell, f.Orig)
+					wm.pos = packPos(cc.in.Pos)
+					if f.Cut {
+						wm = s.withCutNote(wm, f.Cell.Root, f.E.Path(), -1, "read")
+					}
+					wm.setModel(mref)
+					if approx != nil {
+						wm.setNotes(append(append([]*Uncertainty(nil), wm.notes()...), approx...))
+					}
+					s.add(d, e, wm)
+				}
+			}
+		}
+	}
+}
+
+// contentOnly reports whether what a flow writes goes only below the writer, and not to the
+// whole writer as well. The writer itself (`recv.content`: a method of the writer, which the body of
+// the project's own implementation is applied for) and a writer of the library that holds what it is
+// written in a way its own models read back (bytes.Buffer, strings.Builder) are. A writer that is given
+// to a function that does not call its Write (`fmt.Fprint(w, x)`, `io.Copy(w, r)`) and that is of a type
+// of the project, an interface or any other library type, is not: the body of its Write is not applied,
+// so the data must reach the fields it is stored in (`w.data`, `rec.Body`) through the whole writer.
+func (s *state) contentOnly(to model.Selector, v *sg.Value, selfFirst bool) bool {
+	// in a set with self_first (Rust) the receiver is arg0
+	if to.Kind == model.SelRecv || (selfFirst && to.Kind == model.SelArg && to.Index == 0) {
+		// a writer of the Rust standard library (`Vec<u8>`, `String`, `File`) has no body to apply, and its
+		// models read the whole writer
+		if isStdType(string(v.Type)) {
+			return false
+		}
+		return true
+	}
+	t := strings.TrimLeft(string(v.Type), "*")
+	return t == "bytes.Buffer" || t == "strings.Builder"
+}
+
+// unmodeled is the conservative default for a call whose callee is not
+// known: everything that goes in may come out. The result is recorded as
+// uncertainty so that a reviewer sees the guess.
+func (s *state) unmodeled(cc *callCtx, note *Uncertainty) {
+	if cc.recv != nil {
+		note.Recv = &Operand{Type: cc.recv.Type, Class: cc.recv.Class}
+	}
+	note.Operands = nil
+	for _, a := range cc.args {
+		if a == nil {
+			note.Operands = append(note.Operands, Operand{})
+			continue
+		}
+		note.Operands = append(note.Operands, Operand{Type: a.Type, Class: a.Class})
+	}
+	s.noteOpaque(cc)
+	src := s.flatten(valuesLocs(s, cc.argv()))
+	if s.eng.opts.PassStats && cc.sym != "" {
+		s.eng.noteUnmodeled(cc.sym, len(src) > 0)
+	}
+	for i, r := range cc.roots {
+		if i < len(cc.in.Dsts) && cc.in.Dsts[i].Class == ir.ClassBool {
+			continue
+		}
+		s.put(Loc{r, ""}, src, s.whyNote(cc.in, "call "+orUnknown(cc.sym)+" (unmodeled)", note))
+	}
+}
