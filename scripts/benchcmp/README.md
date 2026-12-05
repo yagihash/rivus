@@ -46,3 +46,30 @@ finding の一致は、source と sink の**ファイル(名前)・行・列**�
 - そのため、フィクスチャのソースから `(` の位置 → 呼び出し式の始まりの表を作り(`Source.startOf`)、rivus の位置をそれで正解の位置に直してから比べる。これで同じ行に source や sink が複数ある行(`sink(source() + source())`)を取り違えない。呼び出しでない位置はそのまま比べる。正解の列が無い(`file:line` だけ)行は行だけで比べる。
 - 行では見つかるが列では見つからない行(位置の読み方の食い違いの疑い)は、標準エラーに数を出す。
 - Dart はこの位置の直しと呼び先の求め方(Go のソースを読む)を持たない。行だけで比べ、呼び先は辿らない(行の `func` の中の、フィクスチャのファイルに位置を持つ uncertainty だけ)。
+
+## ラチェット
+
+`scripts/bench/baseline.json` は基準のファイル。言語(`go`、`dart`)ごとに、`rows.tsv` の次の行数を持つ。
+
+| 数 | 役割 |
+| --- | --- |
+| `silent_miss` | 主な指標(明示の流れのサイレントな見逃し。暗黙の流れは別の分類なので入らない)。増えたら失敗 |
+| `false_positive` | 守る指標(構造的な誤検出)。増えたら失敗 |
+| `match` | 守る指標(正しく検出、uncertainty なし)。減ったら失敗 |
+| `match_caveat` | 参考。判定に使わない |
+
+```
+benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baseline.json]    判定(CI の bench-flow が呼ぶ)
+benchcmp ratchet -rows rows.tsv -update                                   基準を今の結果で書き直す
+```
+
+- 悪くなった(`silent_miss` か `false_positive` が増えた、`match` が減った)ら、どの言語のどの指標がいくつからいくつになったかを出して失敗する。
+- 良くなった(`silent_miss` か `false_positive` が減った、`match` が増えた)のに基準が今の値と違うときも失敗する。良くなった分を基準に取り込んで、次から守るため。
+- 基準にない言語を測った、基準にある言語を測らなかったときも失敗する(`-update` は測った言語だけ書き、ほかは残す)。
+- 同じ入力は同じ判定になる(乱数や時刻を使わない)。
+
+### 基準の更新の手順
+
+1. `make bench-flow`(rivus-bench は `scripts/bench/rivus-bench.version` の commit)で `bench-out/rows.tsv` を作る。
+2. `make bench-baseline` で `scripts/bench/baseline.json` を書き直す。
+3. 良くなった理由(どの変更か)を PR の本文に書き、`baseline.json` を同じ PR でコミットする。悪くなったものを基準に取り込むのは、その理由を本文に書いてレビューを受けたときだけ。rivus-bench の commit を上げて数字が動くときも同じ手順で、同じ PR で上げる。
