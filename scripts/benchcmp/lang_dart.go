@@ -2,6 +2,7 @@ package main
 
 import (
 	_ "embed"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"net/url"
@@ -78,16 +79,8 @@ func checkDart(bench, extractor string) error {
 	if _, err := exec.LookPath(dart[0]); err != nil {
 		return fmt.Errorf("%s: no Dart SDK (%s is not found; RIVUS_DART=<dart command>)", dartNotRun, dart[0])
 	}
-	if extractor == "" {
-		extractor = os.Getenv("RIVUS_DART_EXTRACTOR")
-	}
-	if extractor == "" {
-		extractor = "rivus-dart"
-	}
-	if f := strings.Fields(extractor); len(f) > 0 {
-		if _, err := exec.LookPath(f[0]); err != nil {
-			return fmt.Errorf("%s: no Dart extractor (%s is not found; -dart-extractor or RIVUS_DART_EXTRACTOR)", dartNotRun, f[0])
-		}
+	if err := checkDartExtractor(extractor, os.Getenv("RIVUS_DART_EXTRACTOR")); err != nil {
+		return err
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".dart_tool", "package_config.json")); err != nil {
 		args := append(append([]string{}, dart[1:]...), "pub", "get", "--offline")
@@ -98,4 +91,48 @@ func checkDart(bench, extractor string) error {
 		}
 	}
 	return nil
+}
+
+// checkDartExtractor looks for the extractor in the order of rivus: the -dart-extractor, then RIVUS_DART_EXTRACTOR, then the executable that
+// `rivus setup dart` compiled (installed.json of the config directory of rivus), then rivus-dart on PATH. Whether the compiled one is current is
+// left to rivus: it says so and goes on to PATH, and the analysis of the first fixture fails with the reason.
+func checkDartExtractor(flagVal, env string) error {
+	cmd := flagVal
+	if cmd == "" {
+		cmd = env
+	}
+	if cmd == "" {
+		if installedDartExtractor() != "" {
+			return nil
+		}
+		cmd = "rivus-dart"
+	}
+	if f := strings.Fields(cmd); len(f) > 0 {
+		if _, err := exec.LookPath(f[0]); err != nil {
+			return fmt.Errorf("%s: no Dart extractor (%s is not found; `rivus setup dart`, -dart-extractor or RIVUS_DART_EXTRACTOR)", dartNotRun, f[0])
+		}
+	}
+	return nil
+}
+
+// installedDartExtractor gives the executable that `rivus setup dart` compiled and that is still there, or "".
+func installedDartExtractor() string {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return ""
+	}
+	b, err := os.ReadFile(filepath.Join(base, "rivus", "dart", "installed.json"))
+	if err != nil {
+		return ""
+	}
+	var in struct {
+		Exe string `json:"exe"`
+	}
+	if json.Unmarshal(b, &in) != nil || in.Exe == "" {
+		return ""
+	}
+	if st, err := os.Stat(in.Exe); err != nil || st.IsDir() {
+		return ""
+	}
+	return in.Exe
 }
