@@ -73,6 +73,10 @@ extension PatternLowering on FnLower {
         emit('type_assert', dsts: [d], args: [v], at: at, more: {'type': typeId(p.type.type)});
         bindPattern(p.pattern, d, fail);
       case NullCheckPattern():
+        // `p?` matches only a value that is not null: the edge for null goes to [fail]
+        final ne = _boolLocal();
+        emit('binop', dsts: [ne], args: [v, nilConst(at)], at: at, more: {'operator': '!='});
+        _test(ne, fail, at);
         bindPattern(p.pattern, v, fail);
       case NullAssertPattern():
         bindPattern(p.pattern, v, fail);
