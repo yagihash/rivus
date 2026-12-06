@@ -13,6 +13,7 @@
 #                  <class> is one of match, match_caveat, silent_miss, uncertain_miss, false_positive, uncertain_false_positive, control_ok, implicit_reported, implicit_not_reported (an implicit flow: the
 #                  seven before it do not count it; a line of history.jsonl of before the two have a silent_miss that holds them: a reader does not compare it)
 #                  (every class is present, 0 when none). A "(with changes)" after a sha means the work tree was not clean.
+#                  "rivus_flags": the flag of rivus analyze that the measurement depends on (scripts/benchcmp/run.go passes it; keep the two the same).
 #                  Fields that were added later, with schema still 1 (the rule: a field is only added, the meaning of the others never changes, so a reader of
 #                  schema 1 that ignores what it does not know keeps working; a change of a meaning or a removal is schema 2): "line_only" and "approx" at the top
 #                  and in every "langs.<lang>": {"<class>":n,...} of the rows that carry the mark (a part of the class, never added to it). line_only: found on its
@@ -60,6 +61,7 @@ cov=$(jq -n --slurpfile rows_a "$tmp/rows.json" --argjson classes "$classes" --a
   def tally: . as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c)) | length));
   def marked($f): if any(.[]; .[$f] != null) then (. as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c and .[$f] == "true")) | length))) else null end;
   { schema: 1, rivus: $rivus, rivus_bench: $bench,
+    rivus_flags: ["-numeric-taint"],
     languages: ($rows | map(.lang) | unique),
     total: ($rows | tally), line_only: ($rows | marked("line_only")), approx: ($rows | marked("approx")),
     langs: ($rows | group_by(.lang) | map({key: .[0].lang, value: {total: tally, line_only: marked("line_only"), approx: marked("approx"), kinds: (group_by(.kind) | map({key: .[0].kind, value: tally}) | from_entries)}}) | from_entries) }')

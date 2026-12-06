@@ -33,6 +33,8 @@ check "schema" "$(jq .schema "$t/site/coverage.json")" 1
 check "line_only in the history" "$(jq -c .line_only.silent_miss "$t/site/history.jsonl" | paste -sd, -)" "1,1"
 grep -q 'x.m' "$t/site/index.html" || die "no note on the approximation"
 grep -q 'LineOnly' "$t/site/index.html" || die "no LineOnly in the page"
+grep -q 'analyze -numeric-taint' "$t/site/index.html" || die "no -numeric-taint in the notes of the page"
+check "rivus_flags" "$(jq -c .rivus_flags "$t/site/coverage.json")" '["-numeric-taint"]'
 check "bench sha" "$(jq -r .rivus_bench "$t/site/coverage.json")" 31287a9595db55b5cf791989b62f73924f28d43e
 grep -q 'rivus-bench/blob/31287a9595db55b5cf791989b62f73924f28d43e/fixtures/go/assignstmt--define/main.go#L5' "$t/site/index.html" || die "no link to the row"
 grep -q 'b&lt;1&gt;' "$t/site/index.html" || die "the id is not escaped"
