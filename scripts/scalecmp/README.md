@@ -97,8 +97,27 @@ Markdown の表は標準出力、JSON は `-json` のファイル。終了コー
 
 - `pages` ワークフローの実行 47597525787(#792 の merge、rivus `b4f6c091`、2026-12-06): 全部の形(10 個。5 つの要の形を含む)で `elapsed_seconds` は **16 秒**、ゲートは通過。2 分の目安に十分収まるので、`shapes.json` は変えていない。
 - 公開された Pages(https://yagihash.github.io/rivus/ )の「規模の見張り」の節に、形ごとの倍にしたときの比、仕事の量・時間・メモリの欄が出ている。`coverage.json` と `history.jsonl` の最新の行に `scale` の欄がある(それ以前の行は測っていないので `scale` がない)。
-- 2 回の一致: `scale` の入った履歴の行はまだ 1 行しかないので、main の CI の 2 回の `work` の一致は未確認。次に `scale-watch` が走る main への push のあとで、`history.jsonl` の 2 行の `work`(`summary_elems` `summary_steps` を含む)を比べる。operator が確かめて G7 を閉じる。手元では、同じ入力で 2 回走らせて、全部の形と大きさで同じになることを確かめてある(上)。
+- 2 回の一致(確かめた): #797(`summary_elems` `summary_steps` を足した、merge commit `418dc192`)以降の main への push で動いた `pages` ワークフローの実行のうち、次の 3 つの公開された `history.jsonl` の行の `scale` の `work` を比べた。
+
+  | 実行 ID | rivus の sha | `elapsed_seconds` | ゲート |
+  | --- | --- | --- | --- |
+  | 47604958089 | `418dc192`(#797) | 24 秒 | 通過 |
+  | 47605830863 | `ad000abc`(#800) | 17 秒 | 通過 |
+  | 47606242162 | `2bfe4196`(#802) | 16 秒 | 通過 |
+
+  10 個の形 × 3 つの大きさ = 30 の `work`(`summary_elems` `summary_steps` を含む全部の指標)は、3 つの行のどの 2 つを選んでも**完全に一致**した(違い 0)。rivus の sha は実行ごとに違うが、間の変更(#800 #802)は解析の値を動かしていない。時間は 16〜24 秒で、2 分の目安に十分収まる。非決定的な数え方はなかった。
+- Pages(https://yagihash.github.io/rivus/ )の「規模の見張り」の節に `summary_elems` `summary_steps` が出ている。
 - わざと 2 乗の入力(`quadratic`)でゲートが落ちることは `scripts/ci/scale-watch_test.sh`(「a quadratic shape: exit 1」)が固定している。
+
+G7 の終わりの条件:
+
+| 条件 | 状態 |
+| --- | --- |
+| 全部の形を main で測る | 満たした(10 個の形、`scale` が履歴の行に入る) |
+| 2 回で仕事の量が一致 | 満たした(上の 3 実行、30 の `work` が完全に一致) |
+| 2 乗の入力でゲートが落ちる | 満たした(`scripts/ci/scale-watch_test.sh` が固定) |
+| Pages に推移 | 満たした(「規模の見張り」の節、`history.jsonl` の `scale`) |
+| 増えた時間の記録 | 満たした(16〜24 秒) |
 
 ### 手元
 
