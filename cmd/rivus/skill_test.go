@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"errors"
+	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -33,6 +35,9 @@ func TestSkillCheck(t *testing.T) {
 		{"major differs", skill("v1.1.0"), "0.1.0", exitSkillMismatch},
 		{"no github-ref", "---\nname: rivus\n---\nbody\n", "0.1.0", exitSkillUnknown},
 		{"ref is a branch", skill("main"), "0.1.0", exitSkillUnknown},
+		{"ref is an unquoted number (0.1)", skill("0.1"), "0.1.0", exitSkillUnknown},
+		{"ref is a list", skill("[v0.1.0]"), "0.1.0", exitSkillUnknown},
+		{"ref is an empty value", skill("null"), "0.1.0", exitSkillUnknown},
 		{"empty stamp", skill("v0.1.0"), "", exitSkillUnknown},
 		{"no frontmatter", "# body\n", "0.1.0", -1},
 		{"frontmatter not closed", "---\nname: x\n", "0.1.0", -1},
@@ -78,5 +83,22 @@ func TestSkillCheckUsage(t *testing.T) {
 	err := runSkillCheck(nil)
 	if exitCode(err) != exitUsage {
 		t.Fatalf("no argument: %v", err)
+	}
+}
+
+func TestSkillHelp(t *testing.T) {
+	var b bytes.Buffer
+	fs := flag.NewFlagSet("skill check", flag.ContinueOnError)
+	fs.SetOutput(&b)
+	sidesOf(fs).header = skillCheckUsage
+	usageOf = fs
+	printUsage()
+	for _, w := range []string{"SKILL.md", "10 ", "11 ", "  1 ", "  0 "} {
+		if !strings.Contains(b.String(), w) {
+			t.Errorf("help lacks %q: %s", w, b.String())
+		}
+	}
+	if u := groupUsage(find(commands, "skill")); strings.Contains(u, "[packages]") || !strings.Contains(u, "[SKILL.md]") {
+		t.Errorf("group usage: %s", u)
 	}
 }

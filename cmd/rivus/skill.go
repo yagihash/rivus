@@ -27,8 +27,23 @@ type skillResult struct {
 
 func (e *skillResult) Error() string { return e.line }
 
+const skillCheckUsage = `usage: rivus skill check SKILL.md
+
+Say whether the skill (SKILL.md, installed with "gh skill install --pin") and this rivus go together.
+The major and the minor of metadata.github-ref of the skill and of the version of this rivus must be the same; a different patch is allowed.
+One line is written to the standard output.
+
+Exit codes:
+  0   yes: they go together
+  10  no: the major or the minor differs
+  11  cannot be told: the skill has no github-ref or it is not a version tag, or this rivus is not a build of a Release
+  1   error: the file cannot be read or has no valid frontmatter
+  2   usage error (not one argument)
+`
+
 func runSkillCheck(args []string) error {
 	fs := flag.NewFlagSet("skill check", flag.ContinueOnError)
+	sidesOf(fs).header = skillCheckUsage
 	prepareFlags(fs, args)
 	if err := parseFlags(fs, args); err != nil {
 		return err
@@ -103,11 +118,12 @@ func skillGithubRef(data []byte) (string, error) {
 	if !ok || v == nil {
 		return "", nil
 	}
-	s, ok := v.(string)
-	if !ok {
-		return "", fmt.Errorf("metadata.github-ref is not a string")
+	// A value that YAML does not read as a string (an unquoted 0.1, a list) is not a tag either: it is passed on as text, and skillCheck answers 11
+	// ("not a version tag"), as for a string that is not a tag. It is not an error (1): the file is read, only the tag cannot be told.
+	if s, ok := v.(string); ok {
+		return s, nil
 	}
-	return s, nil
+	return fmt.Sprint(v), nil
 }
 
 // parseMajorMinor reads "v0.3.1", "refs/tags/v0.3.1" or "0.3.1-rc1" as [major, minor].

@@ -114,7 +114,7 @@ func graphQueryFlags(fs *flag.FlagSet, op string) *graphQueryCmd {
 		c.hubs = fs.Bool("hubs", false, "search with the calls of many candidates (hubs) at once, in place of only when there is no path without them")
 	}
 	sidesOf(fs).header = fmt.Sprintf("usage: rivus graph %s [flags] %s\n\n", op, map[bool]string{true: "--from <target> --to <target>", false: "<target>"}[op == "path"]) +
-		strings.SplitN(graphUsage, "\nCommands:", 2)[0][len("rivus graph - search the call graph saved by \"rivus index\"\n"):] + "\nflags:\n"
+		strings.SplitN(graphUsage, "\nCommands:", 2)[0][len("rivus graph - search the call graph saved by \"rivus index\"\n"):] + pathCertaintyHelp(op) + "\nflags:\n"
 	usual(fs, "graph", "depth", "limit", "include-builtin", "pretty", "site", "avoid", "avoid-call", "via", "only-impl", "refs")
 	if op == "path" {
 		usual(fs, "from", "to", "from-entry", "no-refs", "hubs")
@@ -241,4 +241,13 @@ func runGraphQuery(op string, args []string) error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetEscapeHTML(false)
 	return enc.Encode(out)
+}
+
+// pathCertaintyHelp is the note of "graph path -h" on the certainty of a path, and on how it changed.
+func pathCertaintyHelp(op string) string {
+	if op != "path" {
+		return ""
+	}
+	return "\ncertainty of a path: certain (every call is named), uncertain (a dynamic call), hub (a call of many candidates), reference (a function named as a value).\n" +
+		"Changed (#868): a path through a call of Dart that is resolved by the closed world (the candidates are listed from the program) is now uncertain, no longer certain.\n"
 }
