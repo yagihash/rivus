@@ -5,6 +5,7 @@ import (
 	"io"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 var columns = [numClasses]string{
@@ -21,12 +22,12 @@ var columns = [numClasses]string{
 
 // WriteTSV prints a line per row of the ground truth, with a header. The rows are in the order of SortRows; the same input gives the same bytes.
 func WriteTSV(w io.Writer, rows []Row) error {
-	if _, err := fmt.Fprintln(w, "lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox"); err != nil {
+	if _, err := fmt.Fprintln(w, "lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\tuncertainty_kinds"); err != nil {
 		return err
 	}
 	for _, r := range rows {
-		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(r.Lang), tsv(r.Fixture), tsv(r.Kind()), tsv(r.ID), tsv(r.Func),
-			r.Source, r.Sink, strconv.FormatBool(r.Flow), strconv.FormatBool(r.Implicit), r.Class, strconv.FormatBool(r.LineOnly), strconv.FormatBool(r.Approx)); err != nil {
+		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(r.Lang), tsv(r.Fixture), tsv(r.Kind()), tsv(r.ID), tsv(r.Func),
+			r.Source, r.Sink, strconv.FormatBool(r.Flow), strconv.FormatBool(r.Implicit), r.Class, strconv.FormatBool(r.LineOnly), strconv.FormatBool(r.Approx), tsv(strings.Join(r.Kinds, ","))); err != nil {
 			return err
 		}
 	}

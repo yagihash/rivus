@@ -20,7 +20,8 @@ func TestApprox(t *testing.T) {
 		{"function named as an identifier", row("flow_call", true, false, 14, 7, 16, 2), result(t, src, nil, []string{unc("x.helper", "fixture.go")}), UncertainMiss, false},
 		{"in the function itself", row("flow_plain", true, false, 7, 7, 8, 2), result(t, src, nil, []string{unc("x.flow_plain", "fixture.go")}), UncertainMiss, false},
 		{"no uncertainty", row("flow_method", true, false, 28, 2, 28, 2), result(t, src, nil, nil), SilentMiss, false},
-		{"caveat through x.m", row("flow_method", true, false, 28, 2, 28, 2), result(t, src, []string{finding(28, 2, 28, 2)}, []string{unc("x.(*T).m", "fixture.go")}), MatchCaveat, true},
+		{"caveat of the finding itself", row("flow_method", true, false, 28, 2, 28, 2), result(t, src, []string{findingU(28, 2, 28, 2, "k")}, nil), MatchCaveat, false},
+		{"reported row: the uncertainty through x.m is not read", row("flow_method", true, false, 28, 2, 28, 2), result(t, src, []string{finding(28, 2, 28, 2)}, []string{unc("x.(*T).m", "fixture.go")}), Match, false},
 		{"no source (Dart)", row("flow_method", true, false, 28, 2, 28, 2), result(t, nil, nil, []string{unc("x.flow_method", "fixture.go")}), UncertainMiss, false},
 	} {
 		rows := ClassifyAll("go", []Truth{tc.row}, tc.res)

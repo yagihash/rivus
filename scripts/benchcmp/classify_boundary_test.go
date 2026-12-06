@@ -12,6 +12,7 @@ func TestClassifyBoundaries(t *testing.T) {
 	flowRow := row("flow_call", true, false, 14, 7, 16, 2)
 	ctrlRow := row("flow_call", false, false, 14, 7, 16, 2)
 	hit := finding(14, 13, 16, 6)
+	hitU := findingU(14, 13, 16, 6, "container_element_imprecision")  // a finding with an uncertainty of its own
 	whole := `{"func":"","position":{"file":"","line":0,"column":0}}` // an uncertainty of the whole run: no function, no place
 	abs := unc("x.helper", src.dir+"/fixture.go")
 	for _, tc := range []struct {
@@ -35,20 +36,24 @@ func TestClassifyBoundaries(t *testing.T) {
 		{"flow: function that is not called", src, row("flow_plain", true, false, 7, 7, 8, 2), nil, []string{unc("x.flow_call", "fixture.go")}, SilentMiss},
 		// uncertainty that is counted
 		{"flow: in the function itself (miss)", src, flowRow, nil, []string{unc("x.flow_call", "fixture.go")}, UncertainMiss},
-		{"flow: in the function itself (found)", src, flowRow, []string{hit}, []string{unc("x.flow_call", "fixture.go")}, MatchCaveat},
+		{"flow: in the function itself (found): the uncertainty of the result is not counted", src, flowRow, []string{hit}, []string{unc("x.flow_call", "fixture.go")}, Match},
+		{"flow: the uncertainty of the finding itself (found)", src, flowRow, []string{hitU}, nil, MatchCaveat},
+		{"flow: the uncertainty of the finding itself, and none in the result", src, flowRow, []string{hitU}, []string{whole}, MatchCaveat},
 		{"flow: in a closure of the function", src, flowRow, nil, []string{unc("x.flow_call.func1", "fixture.go")}, UncertainMiss},
 		{"flow: in a callee (miss)", src, flowRow, nil, []string{unc("x.helper", "fixture.go")}, UncertainMiss},
-		{"flow: in a callee (found)", src, flowRow, []string{hit}, []string{unc("x.helper", "fixture.go")}, MatchCaveat},
+		{"flow: in a callee (found): the uncertainty of the result is not counted", src, flowRow, []string{hit}, []string{unc("x.helper", "fixture.go")}, Match},
 		{"flow: in a callee, absolute path of the fixture", src, flowRow, nil, []string{abs}, UncertainMiss},
 		{"flow: in a callee next to a not counted one", src, flowRow, nil, []string{whole, unc("x.helper", "fixture.go")}, UncertainMiss},
 		{"control: in a callee, not found", src, ctrlRow, nil, []string{unc("x.helper", "fixture.go")}, ControlOK},
-		{"control: in a callee, found", src, ctrlRow, []string{hit}, []string{unc("x.helper", "fixture.go")}, UncertainFalsePositive},
+		{"control: in a callee, found: the uncertainty of the result is not counted", src, ctrlRow, []string{hit}, []string{unc("x.helper", "fixture.go")}, FalsePositive},
+		{"control: the uncertainty of the finding itself", src, ctrlRow, []string{hitU}, nil, UncertainFalsePositive},
 		// without the source (Dart): the function alone; any file with a name counts; lines only
 		{"no source: in the function (miss)", nil, flowRow, nil, []string{unc("x.flow_call", "any.dart")}, UncertainMiss},
-		{"no source: in the function (found)", nil, flowRow, []string{hit}, []string{unc("x.flow_call", "any.dart")}, MatchCaveat},
+		{"no source: in the function (found): the uncertainty of the result is not counted", nil, flowRow, []string{hit}, []string{unc("x.flow_call", "any.dart")}, Match},
+		{"no source: the uncertainty of the finding itself", nil, flowRow, []string{hitU}, nil, MatchCaveat},
 		{"no source: no place is not counted", nil, flowRow, nil, []string{unc("x.flow_call", "")}, SilentMiss},
 		{"no source: other function is not counted", nil, flowRow, nil, []string{unc("x.helper", "any.dart")}, SilentMiss},
-		{"no source: control found with an uncertainty", nil, ctrlRow, []string{hit}, []string{unc("x.flow_call", "any.dart")}, UncertainFalsePositive},
+		{"no source: control found with an uncertainty of its finding", nil, ctrlRow, []string{hitU}, nil, UncertainFalsePositive},
 		{"no source: control not found", nil, ctrlRow, nil, nil, ControlOK},
 	} {
 		res := result(t, tc.src, tc.find, tc.uncs)
@@ -64,6 +69,7 @@ func TestLineOnlyMarks(t *testing.T) {
 	src := writeFixture(t)
 	other := finding(14, 99, 16, 6) // same lines, another column of the source
 	hit := finding(14, 13, 16, 6)
+	hitU := findingU(14, 13, 16, 6, "k")
 	elsewhere := finding(3, 1, 4, 1) // other lines
 	flowRow := row("flow_call", true, false, 14, 7, 16, 2)
 	ctrlRow := row("flow_call", false, false, 14, 7, 16, 2)
@@ -85,9 +91,9 @@ func TestLineOnlyMarks(t *testing.T) {
 		{"uncertain miss, no finding", flowRow, nil, helperUnc, UncertainMiss, false},
 		{"control ok, no finding", ctrlRow, nil, nil, ControlOK, false},
 		{"match is not marked", flowRow, []string{hit}, nil, Match, false},
-		{"match with a caveat is not marked", flowRow, []string{hit}, helperUnc, MatchCaveat, false},
+		{"match with a caveat is not marked", flowRow, []string{hitU}, nil, MatchCaveat, false},
 		{"false positive is not marked", ctrlRow, []string{hit}, nil, FalsePositive, false},
-		{"uncertain false positive is not marked", ctrlRow, []string{hit}, helperUnc, UncertainFalsePositive, false},
+		{"uncertain false positive is not marked", ctrlRow, []string{hitU}, nil, UncertainFalsePositive, false},
 		{"match is not marked even with another finding on its lines", flowRow, []string{hit, other}, nil, Match, false},
 	} {
 		rows := ClassifyAll("go", []Truth{tc.row}, result(t, src, tc.find, tc.uncs))
@@ -155,7 +161,7 @@ func TestHarnessUncertaintyNotCounted(t *testing.T) {
 		{"dart rt call, missed", nil, "package:rivus_bench_rt/rt.dart#d", SilentMiss},
 		{"go rt call, found", []string{hit}, modulePath + "/harness/rt.P", Match},
 		{"go rt call, missed", nil, modulePath + "/harness/rt.P", SilentMiss},
-		{"other callee, found", []string{hit}, "package:other/o.dart#f", MatchCaveat},
+		{"other callee, found: the uncertainty of the result is not counted", []string{hit}, "package:other/o.dart#f", Match},
 		{"other callee, missed", nil, "example.com/lib.F", UncertainMiss},
 		{"no symbol, missed", nil, "", UncertainMiss},
 	} {

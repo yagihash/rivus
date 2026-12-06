@@ -84,7 +84,7 @@ func worseClasses(base, pr RatchetFile) map[string]map[string]bool {
 	return out
 }
 
-// movedRows returns the lines of rows.tsv (language, fixture, id, source, sink, class) whose class is one of those that got worse in its language.
+// movedRows returns the lines of rows.tsv (language, fixture, id, source, sink, class, uncertainty_kinds) whose class is one of those that got worse in its language.
 func movedRows(rows io.Reader, classes map[string]map[string]bool) ([]string, error) {
 	sc := bufio.NewScanner(rows)
 	sc.Buffer(nil, 1<<20)
@@ -96,7 +96,7 @@ func movedRows(rows io.Reader, classes map[string]map[string]bool) ([]string, er
 			for i, c := range cols {
 				idx[c] = i
 			}
-			for _, k := range []string{"lang", "fixture", "id", "source", "sink", "class"} {
+			for _, k := range []string{"lang", "fixture", "id", "source", "sink", "class", "uncertainty_kinds"} {
 				if _, ok := idx[k]; !ok {
 					return nil, fmt.Errorf("rows.tsv: the header has no %s column", k)
 				}
@@ -107,7 +107,7 @@ func movedRows(rows io.Reader, classes map[string]map[string]bool) ([]string, er
 			return nil, fmt.Errorf("rows.tsv:%d: too few columns", n)
 		}
 		if classes[cols[idx["lang"]]][cols[idx["class"]]] {
-			out = append(out, fmt.Sprintf("%s\t%s\t%s\t%s -> %s\t%s", cols[idx["lang"]], cols[idx["fixture"]], cols[idx["id"]], cols[idx["source"]], cols[idx["sink"]], cols[idx["class"]]))
+			out = append(out, fmt.Sprintf("%s\t%s\t%s\t%s -> %s\t%s\t%s", cols[idx["lang"]], cols[idx["fixture"]], cols[idx["id"]], cols[idx["source"]], cols[idx["sink"]], cols[idx["class"]], cols[idx["uncertainty_kinds"]]))
 		}
 	}
 	return out, sc.Err()
@@ -156,7 +156,7 @@ func baselineAgainstBaseMain(basePath, prPath string, warn bool, rowsPath string
 			fmt.Fprintln(stderr, "benchcmp ratchet:", err)
 			return 1
 		}
-		fmt.Fprintln(stdout, "rows of the classes that moved (lang, fixture, id, source -> sink, class):")
+		fmt.Fprintln(stdout, "rows of the classes that moved (lang, fixture, id, source -> sink, class, uncertainty_kinds):")
 		for _, s := range moved {
 			fmt.Fprintln(stdout, "  "+s)
 		}

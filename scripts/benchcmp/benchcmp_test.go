@@ -61,6 +61,15 @@ func finding(sl, sc, kl, kc int) string {
 	return fmt.Sprintf(`{"source":{"position":{"file":"fixture.go","line":%d,"column":%d}},"sink":{"position":{"file":"fixture.go","line":%d,"column":%d}}}`, sl, sc, kl, kc)
 }
 
+// findingU is a finding that has uncertainties of its own (finding.uncertainties) of the given kinds.
+func findingU(sl, sc, kl, kc int, kinds ...string) string {
+	us := make([]string, len(kinds))
+	for i, k := range kinds {
+		us[i] = fmt.Sprintf(`{"kind":%q}`, k)
+	}
+	return fmt.Sprintf(`{"source":{"position":{"file":"fixture.go","line":%d,"column":%d}},"sink":{"position":{"file":"fixture.go","line":%d,"column":%d}},"uncertainties":[%s]}`, sl, sc, kl, kc, strings.Join(us, ","))
+}
+
 func unc(fn, file string) string {
 	return fmt.Sprintf(`{"func":%q,"position":{"file":%q,"line":1,"column":1}}`, fn, file)
 }
@@ -90,12 +99,16 @@ func TestClassify(t *testing.T) {
 		want Class
 	}{
 		{"match", plainRow, result(t, src, []string{finding(7, 13, 8, 6)}, nil), Match},
-		{"match with a caveat", callRow, result(t, src, []string{finding(14, 13, 16, 6)}, []string{unc("example.com/x.helper", "fixture.go")}), MatchCaveat},
+		{"match with a caveat", callRow, result(t, src, []string{findingU(14, 13, 16, 6, "container_element_imprecision")}, nil), MatchCaveat},
+		{"match: the uncertainty of the result in its callee is not counted", callRow, result(t, src, []string{finding(14, 13, 16, 6)}, []string{unc("example.com/x.helper", "fixture.go")}), Match},
 		{"silent miss", plainRow, result(t, src, nil, nil), SilentMiss},
 		{"uncertain miss, in the function", plainRow, result(t, src, nil, []string{unc("example.com/x.flow_plain.func1", "fixture.go")}), UncertainMiss},
 		{"uncertain miss, in a callee", callRow, result(t, src, nil, []string{unc("example.com/x.helper", "fixture.go")}), UncertainMiss},
 		{"false positive", row("flow_plain", false, false, 7, 7, 8, 2), result(t, src, []string{finding(7, 13, 8, 6)}, nil), FalsePositive},
-		{"uncertain false positive", row("flow_call", false, false, 14, 7, 16, 2), result(t, src, []string{finding(14, 13, 16, 6)}, []string{unc("x.helper", "fixture.go")}), UncertainFalsePositive},
+		{"uncertain false positive", row("flow_call", false, false, 14, 7, 16, 2), result(t, src, []string{findingU(14, 13, 16, 6, "container_element_imprecision")}, nil), UncertainFalsePositive},
+		{"false positive: the uncertainty of the result in its callee is not counted", row("flow_call", false, false, 14, 7, 16, 2), result(t, src, []string{finding(14, 13, 16, 6)}, []string{unc("x.helper", "fixture.go")}), FalsePositive},
+		{"match: another finding of the same pair has no uncertainty, this one has", callRow, result(t, src, []string{finding(14, 13, 16, 6), findingU(14, 13, 16, 6, "k")}, nil), MatchCaveat},
+		{"match: the uncertainty of a finding of another pair is not counted", callRow, result(t, src, []string{finding(14, 13, 16, 6), findingU(7, 13, 8, 6, "k")}, nil), Match},
 		{"control ok", row("flow_plain", false, false, 7, 7, 8, 2), result(t, src, nil, []string{unc("x.flow_plain", "fixture.go")}), ControlOK},
 		// not counted: outside the fixture, no place, or a function that the row does not call
 		{"uncertainty in the harness", plainRow, result(t, src, nil, []string{unc("x.flow_plain", "../../harness/rt/rt.go")}), SilentMiss},
@@ -107,6 +120,23 @@ func TestClassify(t *testing.T) {
 		if got := Classify(tc.row, tc.res); got != tc.want {
 			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
 		}
+	}
+}
+
+// The kinds of the uncertainties of the finding that reports a row are in the row and in the TSV.
+func TestRowKinds(t *testing.T) {
+	src := writeFixture(t)
+	res := result(t, src, []string{findingU(14, 13, 16, 6, "path_note", "container_element_imprecision"), findingU(14, 13, 16, 6, "path_note")}, nil)
+	rows := ClassifyAll("go", []Truth{row("flow_call", true, false, 14, 7, 16, 2)}, res)
+	if rows[0].Class != MatchCaveat || strings.Join(rows[0].Kinds, ",") != "container_element_imprecision,path_note" {
+		t.Fatalf("class %s kinds %v", rows[0].Class, rows[0].Kinds)
+	}
+	var b bytes.Buffer
+	if err := WriteTSV(&b, rows); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(b.String(), "\tcontainer_element_imprecision,path_note\n") {
+		t.Errorf("tsv: %q", b.String())
 	}
 }
 
@@ -165,10 +195,10 @@ func TestTSVAndSummary(t *testing.T) {
 	if a.String() != b.String() {
 		t.Error("not deterministic")
 	}
-	want := "lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\n" +
-		"go\ta--v\ta\ta\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\tfalse\tmatch\tfalse\tfalse\n" +
-		"go\ta--v\ta\tz\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\tfalse\tfalse\tfalse_positive\tfalse\tfalse\n" +
-		"go\tb--v\tb\tb\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\ttrue\timplicit_reported\tfalse\tfalse\n"
+	want := "lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\tuncertainty_kinds\n" +
+		"go\ta--v\ta\ta\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\tfalse\tmatch\tfalse\tfalse\t\n" +
+		"go\ta--v\ta\tz\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\tfalse\tfalse\tfalse_positive\tfalse\tfalse\t\n" +
+		"go\tb--v\tb\tb\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\ttrue\timplicit_reported\tfalse\tfalse\t\n"
 	if a.String() != want {
 		t.Errorf("tsv:\n%s\nwant:\n%s", a.String(), want)
 	}
