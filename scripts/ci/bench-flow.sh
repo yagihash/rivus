@@ -23,7 +23,6 @@ done
 [ -s "$out/summary.md" ] || die "$out/summary.md is empty"
 # the calls: the Dart extractor that make bench-flow compiled just now (same job, same sources) is used again, not compiled a second time
 calls_status=0
-export BENCH_CALLS_REPEAT=1 # TEMPORARY: records two runs in CI (reverted next)
 if [ -z "${RIVUS_DART_EXTRACTOR:-}" ] && [ -x "${BENCH_CACHE:-$TMP_DIR/rivus-bench-cache}/dart/rivus-dart" ] && ! command -v rivus-dart >/dev/null 2>&1; then
   export RIVUS_DART_EXTRACTOR=${BENCH_CACHE:-$TMP_DIR/rivus-bench-cache}/dart/rivus-dart
 fi
