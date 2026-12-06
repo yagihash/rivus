@@ -174,4 +174,4 @@ G6 で延びた `bench-flow` ジョブ(main: Measure 2.5 分 → 9.6 分、ジ�
 - `scripts/ci/bench-flow.sh` だけが `BENCH_ANALYSIS_DIR` を決めて(`flow.sh` と `calls.sh` が `-analysis-dir` に渡す)、抽出を 3 回から 2 回(値の流れの `analyze`、呼び出しの `index`)に減らす。`make bench-flow` と `make bench-calls` を単独で動かすときは `BENCH_ANALYSIS_DIR` が空なので、今までと同じ(それぞれ自分で `analyze` を走らせる)。
 - `BENCH_CALLS_REPEAT=1` の 2 回目は `BENCH_ANALYSIS_DIR` を外して走らせる(2 回目は全部やり直す)。
 - `index` と `analyze` を 1 回にする案(`analyze` にグラフを書かせる)は採っていない。`rivus index -taint` のグラフは解析のあとに書かれ、関数の値のセルから見つかった候補の辺が入る(`cmd/rivus/analyze.go`)ので、辺が変わりうる。
-- 出力の一致(Go のみ、rivus-bench 5c4aa164、rivus はこの変更): 別々に走らせたものと、`BENCH_ANALYSIS_DIR` で走らせたものの `rows.tsv`、`calls.tsv`、`calls.json` はバイト列まで同じ。呼び出しの計測は 1 分 50 秒から 1 分 32 秒(Go、手元)。CI の時間は PR の本文に書く。
+- 出力の一致(Go のみ、rivus-bench 5c4aa164、rivus はこの変更): 別々に走らせたものと、`BENCH_ANALYSIS_DIR` で走らせたものの `rows.tsv`、`calls.tsv`、`calls.json` はバイト列まで同じ。呼び出しの計測は 1 分 50 秒から 1 分 32 秒(Go、手元)。CI(PR #845、Go・Dart): `bench-flow` ジョブ全体 11.9 分 → 8.1 分、Measure 9.6 分 → 6.2 分(ジョブの残りは「Test the scripts」1.7 分と準備)。6 分以内の目安には届いていない。残りは `index` の抽出で、1 回にまとめるには `analyze` にグラフを書かせる案が要る。
