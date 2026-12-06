@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The job pages. Usage: scripts/ci/pages-build.sh <artifact directory of bench-flow> <site directory>
-# Turns the output of bench-flow (rows.tsv and summary.md, and the calls: calls.tsv, calls.json and calls-summary.md) into the site that GitHub Pages serves. The site directory may already hold the
+# Turns the output of bench-flow (rows.tsv and summary.md) into the site that GitHub Pages serves. The site directory may already hold the
 # history.jsonl of the last published site (the workflow fetches it); nothing else in it is read. It gets no token and writes nothing outside
 # the site directory. Needs jq.
 #
@@ -27,12 +27,6 @@
 #                  The line of a commit that the scale watch (scripts/ci/scale-watch.sh) measured has one more field, "scale": {"time", "elapsed_seconds", "ok", "shapes":
 #                  [{"name","param","limit","gate":[..],"runs":[{"n","work":{<count>:n},"duration_ms","wall_ms","peak_memory_bytes"}],"ratios":[the gated ones: {"metric","from_n","to_n","ratio","infinite","ok"}]}]};
 #                  a line without it was not measured (a push of a pull request is never). coverage.json has the same "scale" (null when not measured). The page has a section of it.
-#   "calls" (coverage.json, a field added with schema still 1): the call graph of rivus against the calls of the ground truth (scripts/ci/bench-calls.sh, from calls.json of the artifact):
-#                  {"rivus":"<sha>","rivus_bench":"<sha>" (read from calls-summary.md: the commits this measurement of the calls was made at, the same as the two above),
-#                  "languages":[...], "total":{<count>:n}, "langs":{"<lang>":{<count>:n}}}. <count> is lines (the lines of the ground truth, the sum of edge, uncertain, silent_miss, implicit_edge
-#                  and implicit_no_edge), edge, uncertain, silent_miss, implicit_edge, implicit_no_edge, and extra (an edge that is not in the ground truth: not in lines).
-#                  The line of history.jsonl of a commit has "calls": {"rivus","rivus_bench","langs"} (a line from before has none: unknown, not 0). The page has a section of it
-#                  (the table of the counts, the implicit columns, the links to latest/calls.tsv, the history).
 #   latest/        the files of the artifact (rows.tsv, summary.md) as they are.
 source "$(dirname "$0")/lib.sh"
 art=${1:?usage: pages-build.sh <artifact directory> <site directory>}
@@ -45,17 +39,6 @@ command -v jq >/dev/null || die "jq is needed"
 rivus_sha=$(sed -n 's/^- rivus: //p' "$art/summary.md" | head -1)
 bench_sha=$(sed -n 's/^- rivus-bench: //p' "$art/summary.md" | head -1)
 [ -n "$rivus_sha" ] && [ -n "$bench_sha" ] || die "summary.md has no '- rivus:' or '- rivus-bench:' line"
-
-# The calls (bench-calls.sh): the counts, and the two commits of that measurement, which must be those of the flow (one job measured both).
-for f in calls.tsv calls.json calls-summary.md; do [ -s "$art/$f" ] || die "$art/$f is missing or empty"; done
-calls_rivus=$(sed -n 's/^- rivus: //p' "$art/calls-summary.md" | head -1)
-calls_bench=$(sed -n 's/^- rivus-bench: //p' "$art/calls-summary.md" | head -1)
-[ -n "$calls_rivus" ] && [ -n "$calls_bench" ] || die "calls-summary.md has no '- rivus:' or '- rivus-bench:' line"
-[ "$calls_rivus" = "$rivus_sha" ] && [ "$calls_bench" = "$bench_sha" ] || die "the calls were measured at another commit (rivus $calls_rivus, rivus-bench $calls_bench) than the flow ($rivus_sha, $bench_sha)"
-calls=$(jq -c --arg rivus "$calls_rivus" --arg bench "$calls_bench" '
-  if (type == "object" and length > 0 and all(.[]; type == "object" and (.lines | type) == "number" and .lines > 0)) | not then error("calls.json has no language with lines") else . end
-  | {rivus: $rivus, rivus_bench: $bench, languages: (keys | sort), langs: .,
-     total: (reduce .[] as $l ({}; reduce ($l | to_entries[]) as $e (.; .[$e.key] = ((.[$e.key] // 0) + $e.value))))}' "$art/calls.json") || die "calls.json cannot be read"
 
 # The flags of rivus analyze of the measurement: the one place is `var rivusFlags` of scripts/benchcmp/run.go.
 rivus_flags=$(sed -n 's/^var rivusFlags = \[\]string{\(.*\)}$/[\1]/p' scripts/benchcmp/run.go | head -1)
@@ -99,13 +82,13 @@ if [ -s "$art/scale/scale.json" ]; then
     ratios: [.ratios[] | select(.gated) | {metric, from_n: .from_n, to_n: .to_n, ratio, limit, infinite: (.infinite // false), ok}]}]}' "$art/scale/scale.json")
   need_nonzero "shapes of the scale watch" "$(jq '.shapes | length' <<<"$scale")"
 fi
-cov=$(jq --argjson scale "$scale" --argjson calls "$calls" '. + {scale: $scale, calls: $calls}' <<<"$cov")
+cov=$(jq --argjson scale "$scale" '. + {scale: $scale}' <<<"$cov")
 jq -S . <<<"$cov" > "$site/coverage.json"
 
 # History: append this commit unless it is there already. No history is an empty start.
 hist=$site/history.jsonl
 [ -f "$hist" ] || : > "$hist"
-line=$(jq -c '{rivus, rivus_bench, total, langs: (.langs | map_values(.total)), line_only, approx} + {calls: {rivus: .calls.rivus, rivus_bench: .calls.rivus_bench, langs: .calls.langs}} + (if .scale != null then {scale} else {} end)' <<<"$cov")
+line=$(jq -c '{rivus, rivus_bench, total, langs: (.langs | map_values(.total)), line_only, approx} + (if .scale != null then {scale} else {} end)' <<<"$cov")
 if [ -n "$(jq -c --arg r "$rivus_sha" 'select(.rivus == $r)' "$hist")" ]; then
   log "history.jsonl already has $rivus_sha"
 else

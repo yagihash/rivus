@@ -1,5 +1,4 @@
 include "scale";
-include "calls";
 # The page (index.html) of the site. Arguments: $cov, $rows (--slurpfile: an array holding the array of rows), $classes (the order of coverage.json), $hist (history.jsonl as text).
 def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
 # A string for a CSS selector ("..."): the quote, the backslash, < (so that </style> cannot end the style) and the control characters are escaped; a control character
@@ -80,7 +79,6 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
    | "<tr><td><code>" + ($e.rivus | sha | .[0:12] | esc) + "</code></td><td><code>" + ($e.rivus_bench | sha | .[0:12] | esc) + "</code></td><td>" + ($e.langs | keys | join(", ") | esc) + "</td><td>" + band($e.total; "mini") + "</td><td class=\"r\">\($sm[$i])</td><td class=\"r " + (if $cut then "z" elif $d > 0 then "up" elif $d < 0 then "down" else "z" end) + "\">" + (if $cut then "境目" elif $d > 0 then "▲ +\($d)" elif $d < 0 then "▼ \($d)" else "±0" end) + "</td><td class=\"r\">" + mk($e.line_only; "silent_miss") + "</td></tr>"] | reverse | join("")),
 "</tbody></table><p class=\"sub\">「境目」: 暗黙の流れを見逃しに数えていた古い行と、暗黙の流れを別の分類にした新しい行(#776 以降)の間です。見逃しの数え方が違うので、差は出していません。</p></details></div>",
 scale_section($h),
-calls_section($cov; $h),
 "<h2 id=\"notes\">計測の注意</h2><div class=\"trend\"><p><b>呼び先の近似。</b>rivus の出力に呼び出しグラフはないので、行が呼ぶ関数は、フィクスチャのソースから読んでいます。<code>x.m</code> は、<code>x</code> の型を解かず、フィクスチャの中の <code>m</code> という名前の全部のメソッドとして扱います。関係のないメソッドの uncertainty も、その行の uncertainty に数えるので、サイレントな見逃しは少なめに出て、「uncertainty つきの見逃し」に寄ります(Dart は呼び先を解かないので、対象外)。上の「呼び先の近似で uncertainty ありになった行」は、<code>x.m</code> の推測を外すと uncertainty がなくなる行の数です(正確に解いても、なくなるかもしれない行。分類は変えず、内数です)。</p><p><b>LineOnly。</b>列が合わず、行だけ合う行です(位置の取り方が、正解と rivus で違う所)。分類(サイレントな見逃し、uncertainty つきの見逃し、検出なし)には含めて数えているので、本当の見逃しと、位置の取り方が違うだけの行は、この欄で分けて見てください。古い測定にはこの欄がなく、「不明」と出します(0 ではありません)。</p><p><b>フラグ。</b>値の流れは、<code>rivus analyze \($cov.rivus_flags | join(" ") | esc)</code> を付けて測っています(ソースとシンクは、rivus-bench の fixture のものだけにするため。<code>-numeric-taint</code> は、rivus-bench の値の流れが、整数の値で確かめる作りのためです)。既定のフラグでは、結果が違うことがあります。測ったときのフラグは、<a href=\"coverage.json\">coverage.json</a> の <code>rivus_flags</code> にあります。</p></div>",
 "<h2 id=\"rows\">行ごとの表</h2><p class=\"lead\">\($N) 行。各行の id は、rivus-bench の該当の行(固定したコミット)へのリンクです。</p>",
 "<div class=\"filters\" aria-label=\"絞り込み\"><fieldset><legend>言語</legend><input type=\"radio\" name=\"fl\" id=\"fl-all\" checked><label for=\"fl-all\">すべて</label>" + ([$langs[] | "<input type=\"radio\" name=\"fl\" id=\"fl-\(. | esc)\"><label for=\"fl-\(. | esc)\">\(. | esc)</label>"] | join("")) + "</fieldset>",
