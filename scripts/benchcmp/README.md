@@ -3,7 +3,7 @@
 rivus-bench の正解(`truth/go/<fixture>.flow.jsonl`)の 1 行ごとに、`rivus analyze` の出力との一致を 7 つに分類する。正解は rivus の出力から作ったものではない。
 
 ```
-benchcmp -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-tsv rows.tsv] [-summary summary.md]
+benchcmp -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart,rust] [-tsv rows.tsv] [-summary summary.md]
 benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv ...]
 ```
 
@@ -147,7 +147,7 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 `rivus` 側の事実は `detail` 列に出る: `edge` / `implicit_edge` / `extra` は辺の種類(`static`、`interface`、`value`。複数ならカンマ区切り)、それ以外は、その位置の uncertainty の種類(カンマ区切り)。
 
 ```
-benchcmp calls -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-tsv calls.tsv] [-summary calls-summary.md] [-json calls.json]
+benchcmp calls -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart,rust] [-tsv calls.tsv] [-summary calls-summary.md] [-json calls.json]
 make bench-calls        # scripts/bench/calls.sh: rivus-bench at the commit of rivus-bench.version, the output in bench-out/
 ```
 
@@ -187,3 +187,7 @@ G6 で延びた `bench-flow` ジョブ(main: Measure 2.5 分 → 9.6 分、ジ�
 - `BENCH_CALLS_REPEAT=1` の 2 回目は `BENCH_ANALYSIS_DIR` を外して走らせる(2 回目は全部やり直す)。
 - `index` と `analyze` を 1 回にする案(`analyze` にグラフを書かせる)は採っていない。`rivus index -taint` のグラフは解析のあとに書かれ、関数の値のセルから見つかった候補の辺が入る(`cmd/rivus/analyze.go`)ので、辺が変わりうる。
 - 出力の一致(Go のみ、rivus-bench 5c4aa164、rivus はこの変更): 別々に走らせたものと、`BENCH_ANALYSIS_DIR` で走らせたものの `rows.tsv`、`calls.tsv`、`calls.json` はバイト列まで同じ。呼び出しの計測は 1 分 50 秒から 1 分 32 秒(Go、手元)。CI(PR #845、Go・Dart): `bench-flow` ジョブ全体 11.9 分 → 8.1 分、Measure 9.6 分 → 6.2 分(ジョブの残りは「Test the scripts」1.7 分と準備)。6 分以内の目安には届いていない。残りは `index` の抽出で、1 回にまとめるには `analyze` にグラフを書かせる案が要る。
+
+## Rust
+
+`-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(CI の常のジョブには入れていない。`baseline.json` にも無い)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。
