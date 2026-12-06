@@ -1,5 +1,56 @@
 # Changelog
 
+## [v0.1.0](https://github.com/yagihash/rivus/compare/v0.0.23...v0.1.0) - 2026-12-06
+
+### Features
+- feat: benchcmp の集計に LineOnly と呼び先の近似を別の欄で出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/766
+- feat: 規模の見張りを main の push で回し、Pages に推移を出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/792
+- feat: bench の基準の検査を、定義・正解の変更のときだけ警告にする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/800
+- feat: 要素の上書き・ループの defer・チャネルの順を uncertainty として全体に出す(G4 D・E・F) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/810
+- feat: 呼び出しの正解の行を rivus の辺と突き合わせて分類するコア (G6 1/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/827
+- feat: benchcmp calls と make bench-calls で呼び出しの分類を出す (G6 2/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/830
+- feat: Dart の閉じた世界の前提を使ったことを summary の注と uncertainty で言う by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/832
+- feat: analyze -graph で bench-flow の抽出を 1 回にする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/852
+- feat: Dart の yield・for の順の注を、1 要素のコレクションなら外す (PR 2/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/872
+- feat: rivus skill check で skill と rivus の版の組み合わせを答える by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/879
+- feat: skill rivus-usage の SKILL.md と、例を実際に動かすテスト(PR 1/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/880
+- feat: skill rivus-usage の references 6 つと README の 1 行(PR 2/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/881
+### Bug Fixes
+- bump-tap の ghmint の policy を bump-tap にする by @yagihash in https://github.com/yagihash/rivus/pull/702
+- fix: auto-merge の ghmint トークンに workflows:write を足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/758
+- fix: benchcmp で暗黙の流れとハーネス呼び出しの uncertainty を 7 分類から外す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/776
+- fix: -numeric-taint で len / cap が taint を運ぶ(fmt の 4 行の見逃し) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/780
+- fix: Dart の file: URI import を読まないことを位置つきで言い unread に数える by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/784
+- feat: 定数のインデックスで配列・スライスの要素を分けて追う(誤検出 C) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/793
+- fix: 関数の中のセルの読みが、後ろの書き込みを見ないようにする(G4 B) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/795
+- fix: 関数の中のセルへの書き込みを強い更新にする(G4 A) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/798
+- fix: Dart の file URI import 判定・stderr と lenshape の cap・num.toInt のテスト by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/802
+- fix: 閉包が捕まえた変数の誤検出を強い更新で直す(funclit--closure) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/803
+- fix: giant の時間が超線形に伸びる原因の blockGuards を直し、調べた結果を README に書く by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/806
+- fix: benchcmp で finding 自身の uncertainty を数える by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/801
+- fix: 要素を分けて追えている経路の container_element_imprecision の注を外す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/813
+- fix: scripts/ci と Pages の小さな直し(コメント、stderr、cssstr、-only、フラグ名) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/811
+- fix: 順の注の探索に上限を入れ、チャネルの注を絞る by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/814
+- fix: Dart の候補が 1 つのインスタンスメンバ呼び出しを static で出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/818
+- fix: Dart の拡張型の主コンストラクタを出力し、呼び出しを本体なしにしない by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/821
+- fix: Dart の primary constructor を関数として出力する by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/822
+- fix: Dart のフィールドの暗黙のゲッターをメソッドの実装の候補に入れる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/823
+- fix: Dart の候補の取りこぼしを直す(複数パッケージ・body-replaced・無い part) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/829
+- fix: Dart の enum の primary constructor を関数として出力する by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/835
+- fix: Dart でフィールドを override するゲッター・セッターを呼び出しとして出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/837
+- fix: Dart の assert のメッセージと null-check パターンの見逃しを直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/848
+- fix: select で nil のチャネルの case の本体を選ばれないものとして扱う by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/849
+- fix: 同じ関数で閉じる順の注を、順番が結果に効かない形から外す(手順 1 の PR 2/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/850
+- fix: Dart の extractor の review follow-up(noSuchMethod、mixin の override、enum 定数の引数、p! の null の枝) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/861
+- fix: Dart の mixin の中の super を適用の順で決まる呼び先に解決する by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/865
+- fix: Dart のパターンを宣言する for の本体の呼び出しに辺を張る by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/867
+- fix: graph calls の kind を Go と Dart で呼び出しの書き方に揃える by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/868
+- fix: G9 候補が 0 のインターフェース呼び出しを uncertainty として数える by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/866
+### Dependencies
+- chore: check-actions-security を v0.3.0 に更新する by @yagihash in https://github.com/yagihash/rivus/pull/734
+- feat: rivus-bench を v0.3.0 に上げ、type / sink_type を読み、extra_unprobed を一覧で見分ける by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/871
+- chore: rivus-bench を v0.4.0 に上げる(G10) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/874
+
 ## [v0.0.23](https://github.com/yagihash/rivus/compare/v0.0.22...v0.0.23) - 2026-11-27
 
 ## [v0.0.22](https://github.com/yagihash/rivus/compare/v0.0.21...v0.0.22) - 2026-11-27
