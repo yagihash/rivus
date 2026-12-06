@@ -297,10 +297,10 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 				break
 			}
 		}
-		for _, p := range u.Top {
-			if strings.HasPrefix(p.Why, ir.DependencyNotReadPrefix) {
-				fmt.Fprintf(os.Stderr, "rivus: %s imports a file by a relative path or a file: URI, which is not read, so the calls to it are not followed; import it by a package: URI; see summary.unread\n", p.Package)
-				break
+		// one line for each import (a file may have several), from load_errors: summary.unread keeps only the top ten
+		for _, e := range rep.LoadErrors {
+			if e.Unread && strings.HasPrefix(e.Message, ir.DependencyNotReadPrefix) {
+				fmt.Fprintf(os.Stderr, "rivus: %s imports a file by a relative path or a file: URI (%s), which is not read, so the calls to it are not followed; import it by a package: URI; see summary.unread\n", e.Package, notReadImport(e.Message))
 			}
 		}
 		for _, p := range u.Top {

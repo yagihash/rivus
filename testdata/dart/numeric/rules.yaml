@@ -1,0 +1,11 @@
+# Rules of the numeric Dart fixture: the source and the sink are plain functions, as in dart-curated, so that what is
+# looked at is how the value goes through the conversion of a number.
+ruleset: rivus/dart-numeric@1
+
+sources:
+  - symbol: package:numeric/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:numeric/lib.dart#sink
+    category: test
