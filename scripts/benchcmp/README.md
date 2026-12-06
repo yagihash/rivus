@@ -68,7 +68,7 @@ finding の一致は、source と sink の**ファイル(名前)・行・列**�
 - 文字列の行がひとつも無い(rivus-bench が v0.3.0 より前)ときは、失敗にする。
 - 要約は `bench-out/default/summary.md`(先頭の `- flags:` の行に、使ったフラグを書く)。Pages は、`-numeric-taint` 付きの表の下に「既定のフラグ(文字列の行)」の表を並べる(`coverage.json` の `default_flags`、`latest/default/rows.tsv`)。履歴(`history.jsonl`)には入れていない。
 - **ラチェットでも守る**: `scripts/bench/baseline-default.json`(形は `baseline.json` と同じ。文字列の行だけを数える)。悪くなる、良くなって基準を更新していない、のどちらも落ちる。更新は `BENCH_FLOW_FLAGS=default gmake bench-flow BENCH_OUT=bench-out/default` のあと `gmake bench-baseline-default`。PR では、`bench-flow-default.sh` が、基準そのものが base より悪くなっていないかも検査する(`-base`。base に `baseline-default.json` が無い PR は、検査を飛ばす)。判定の仕方(`warn` と `fail`)は `baseline.json` と同じ。
-- 数字は、`-numeric-taint` 付きの文字列の行と少し違う(2026-12-07、rivus-bench v0.3.0、ローカル): Go は `match` 162(付き: 164)、`match_caveat` 35(37)、`silent_miss` 1(0)、`uncertain_miss` 10(7)。Dart は `silent_miss` 0。`match` は、CI(main を取り込んだあとの run)で 235 だった(ローカルでは、main を取り込む前のビルドで 229。基準は CI の 235)。Go の `silent_miss` 1 行(`strings-map` の `map-callback-string`: `-numeric-taint` なしでは、rune を受けて rune を返すコールバックを通る文字列の流れが止まるのに、何も言わなかった)は、`strings.Map` の呼びに `numeric_stop`(`char_read_in_callee`)の uncertainty を出すようにして `uncertain_miss` にした(2026-12-07)。基準の Go の `silent_miss` は 0。
+- 数字は、`-numeric-taint` 付きの文字列の行と少し違う(2026-12-07、rivus-bench v0.4.0、ローカル): Go は `match` 162(付き: 164)、`match_caveat` 35(37)、`silent_miss` 1(0)、`uncertain_miss` 10(7)。Dart は `silent_miss` 0。`match` は、CI(main を取り込んだあとの run)で 235 だった(ローカルでは、main を取り込む前のビルドで 229。基準は CI の 235)。Go の `silent_miss` 1 行(`strings-map` の `map-callback-string`: `-numeric-taint` なしでは、rune を受けて rune を返すコールバックを通る文字列の流れが止まるのに、何も言わなかった)は、`strings.Map` の呼びに `numeric_stop`(`char_read_in_callee`)の uncertainty を出すようにして `uncertain_miss` にした(2026-12-07)。基準の Go の `silent_miss` は 0。
 
 ## ラチェット
 
@@ -360,7 +360,7 @@ CI の実行(`bench-flow` は `-numeric-taint` などの `rivusFlags` つき、`
 
 - ジョブの時間は、3 回とも目安の 6 分の中。超え続けてはいない。
 - ラチェットが効いている: 3 回とも `benchcmp ratchet: ok (the same as the baseline)` が、`bench-flow`(`baseline.json`)と `bench-flow-default`(`baseline-default.json`)の両方に出ている。基準と一致を見る形なので、数字が動けば失敗になる。push(main)では `-base` は「not a pull request」で飛ばす。
-- 「マージ後の 2 回」は、48804c06 と 03d2b104 の 2 回で、既定のフラグの Dart(`match` 235、`match_caveat` 34、`silent_miss` 0、`false_positive` 0)と、Go の `strings-map` の 1 行以外は一致した。その 1 行(Go の `strings-map` の `map-callback-string`、`silent_miss` → `uncertain_miss`)だけは、#875 が動かしたもので、48804c06 の 1 回でしか確かめていない(この先の main の push をもう 1 回待ってはいない)。32e6ac0c は rivus-bench の版が違うので(v0.4.0 で文字列の行が 823 → 830 に増えた。前からある行の分類は動いていない: `scripts/bench/string-rows-v030.md`)、数の一致には使っていない。
+- 「マージ後の 2 回」は、48804c06 と 03d2b104 の 2 回で、既定のフラグの Dart(`match` 235、`match_caveat` 34、`silent_miss` 0、`false_positive` 0)と、Go の `strings-map` の 1 行以外は一致した。その 1 行(Go の `strings-map` の `map-callback-string`、`silent_miss` → `uncertain_miss`)だけは、#875 が動かしたもので、48804c06 の 1 回で確かめ、#876 のあとの main の CI(2ec903c6、run 47705170245)でも、ラチェットが基準と一致したので閉じた。32e6ac0c は rivus-bench の版が違うので(v0.4.0 で文字列の行が 823 → 830 に増えた。前からある行の分類は動いていない: `scripts/bench/string-rows.md`)、数の一致には使っていない。
 
 #### 1. 文字列の行の数字が CI と Pages に出ている
 
@@ -378,9 +378,9 @@ CI の実行(`bench-flow` は `-numeric-taint` などの `rivusFlags` つき、`
 
 #### 2. 文字列の行のサイレントな見逃しと構造的な誤検出は Go と Dart で 0
 
-48804c06 で、Go も Dart も `silent_miss` 0、`false_positive` 0(上の表)。`baseline-default.json`(Go は `match` 162 / `match_caveat` 35、Dart は 235 / 40)の `silent_miss`、`false_positive`、`match` を、ラチェットが毎回一致で確かめている(Dart の `match_caveat` は、基準も測った数も 34 に揃えた。以前の基準 40 は、#872 が Dart の A の 6 行(yield-value、async-star-yield、sync-star-yield、await-for-elem、foreachpat-second、declared-element)の注を外す前の数で、#872 は `baseline.json` の Dart(`match_caveat` 80 → 68、`match` 506 → 518)だけを直して `baseline-default.json` を直さなかった。移った 6 行の分類は `match_caveat` → `match` で、`implicit_*` には動いていない。このため `match` 229 → 235 と `match_caveat` 40 → 34 は同じ 6 行の動き。Go は `match` 162 / `match_caveat` 35 で、測った数と同じ。`match_caveat` は `baseline.json` と同じく参考で、ラチェットは見ない。意図どおりで、変えていない)。
+48804c06 で、Go も Dart も `silent_miss` 0、`false_positive` 0(上の表)。`baseline-default.json`(Go は `match` 162 / `match_caveat` 35、Dart は 235 / 34)の `silent_miss`、`false_positive`、`match` を、ラチェットが毎回一致で確かめている(Dart の `match_caveat` は、基準も測った数も 34 に揃えた。以前の基準 40 は、#872 が Dart の A の 6 行(yield-value、async-star-yield、sync-star-yield、await-for-elem、foreachpat-second、declared-element)の注を外す前の数で、#872 は `baseline.json` の Dart(`match_caveat` 80 → 68、`match` 506 → 518)だけを直して `baseline-default.json` を直さなかった。移った 6 行の分類は `match_caveat` → `match` で、`implicit_*` には動いていない。このため `match` 229 → 235 と `match_caveat` 40 → 34 は同じ 6 行の動き。Go は `match` 162 / `match_caveat` 35 で、測った数と同じ。`match_caveat` は `baseline.json` と同じく参考で、ラチェットは見ない。意図どおりで、変えていない)。
 
-0 でない行は、`uncertainty` つきの悪い行(`uncertain_miss`、`uncertain_false_positive`)で、Go だけにある。これは `silent_miss` でも `false_positive` でもない(印が付いている)。数は Go の `uncertain_miss` 11(#875 で 1 増えた)と `uncertain_false_positive` 6。原因は `scripts/bench/string-rows-v030.md` の「悪い行は増えていない」と同じ形(クロージャ・`defer`・`recover`・イテレータを通る流れ、要素を区別しない `ctrl-2`)で、増えた 1 行は `strings-map` のコールバックを通る流れ(#875。呼びに uncertainty が付くようになった)。Dart は 0。
+0 でない行は、`uncertainty` つきの悪い行(`uncertain_miss`、`uncertain_false_positive`)で、Go だけにある。これは `silent_miss` でも `false_positive` でもない(印が付いている)。数は Go の `uncertain_miss` 11(#875 で 1 増えた)と `uncertain_false_positive` 6。原因は `scripts/bench/string-rows.md` の「悪い行は増えていない」と同じ形(クロージャ・`defer`・`recover`・イテレータを通る流れ、要素を区別しない `ctrl-2`)で、増えた 1 行は `strings-map` のコールバックを通る流れ(#875。呼びに uncertainty が付くようになった)。Dart は 0。
 
 #### 3. 整数の行(`-numeric-taint` 付き)は G8 の終わりより悪くない
 
@@ -391,11 +391,11 @@ CI の実行(`bench-flow` は `-numeric-taint` などの `rivusFlags` つき、`
 | go | 355 | 75 | 0 | 0 |
 | dart | 518 | 68 | 0 | 0 |
 
-G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40、Dart が 275 / 40 で、`silent_miss` と `false_positive` は両方 0(上の G9 の節)。`silent_miss` と `false_positive` は 0 のままで、`match` は減っていない(行が増えたため、数は大きい)。`scripts/bench/string-rows-v030.md` が説明するとおり、v0.2.0 の `int` の行は消えておらず、分類の動きは `match_caveat` → `match` の 3 行と、`adjacentstrings` `joined`(Dart)の `match` → `implicit_reported` だけ。呼び出しの数字(`calls.json`)も G9 の終わりと同じ(Go: `edge` 172、`uncertain` 3、`silent_miss` 0。Dart: `edge` 303、`silent_miss` 0)。
+G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40、Dart が 275 / 40 で、`silent_miss` と `false_positive` は両方 0(上の G9 の節)。`silent_miss` と `false_positive` は 0 のままで、`match` は減っていない(行が増えたため、数は大きい)。`scripts/bench/string-rows.md` が説明するとおり、v0.2.0 の `int` の行は消えておらず、分類の動きは `match_caveat` → `match` の 3 行と、`adjacentstrings` `joined`(Dart)の `match` → `implicit_reported` だけ。呼び出しの数字(`calls.json`)も G9 の終わりと同じ(Go: `edge` 172、`uncertain` 3、`silent_miss` 0。Dart: `edge` 303、`silent_miss` 0)。
 
 #### 結論
 
-3 つの条件は満たされた。満たさない行はない。注意は 2 つ。(1) Go の `strings-map` の 1 行は 48804c06 の 1 回だけの確認。(2) 既定のフラグの Go に、`uncertainty` つきの悪い行(`uncertain_miss` 11、`uncertain_false_positive` 6)が残る。サイレントではない(rivus が印を付けている)ので終わりの条件には入らないが、G10 以降の課題。
+3 つの条件は満たされた。満たさない行はない。注意は 2 つ。(1) Go の `strings-map` の 1 行は、#876 のあとの main の CI(2ec903c6 の run 47705170245)でも、`bench-flow-default` のラチェットが基準と一致し(Go の `silent_miss` 0)、確かめた(閉じた)。(2) 既定のフラグの Go に、`uncertainty` つきの悪い行(`uncertain_miss` 11、`uncertain_false_positive` 6)が残る。サイレントではない(rivus が印を付けている)ので終わりの条件には入らないが、G10 以降の課題。
 
 ## Rust
 
