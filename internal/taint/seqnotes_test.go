@@ -44,6 +44,13 @@ func TestSequenceUncertainties(t *testing.T) {
 		"RangeWriteNextU": KindContainerImprecision, "RangeArrayPtrWriteNextU": KindContainerImprecision,
 		"ChanTwoU": KindConcurrency, "ChanBranchU": KindConcurrency, "ChanLoopU": KindConcurrency, "ChanRecvLoopU": KindConcurrency,
 		"ChanTwoRecvU": KindConcurrency, "ChanSelectTwoU": KindConcurrency,
+		// the channel is given to another function: the sends are counted across them (seqchan.go); a second send, a send in a
+		// loop, a second goroutine, a closure that is called twice, a channel that is given back and a recursion stay
+		"ChanGoTwoSendsU": KindConcurrency, "ChanCallTwoSendsU": KindConcurrency, "ChanGoLoopSendU": KindConcurrency,
+		"ChanTwoGoroutinesU": KindConcurrency, "ChanGoInLoopU": KindConcurrency, "ChanClosureTwiceU": KindConcurrency,
+		// the sink is in the goroutine, and the caller writes the variable it reads after the `go`
+		"ChanCaptureWrittenLaterU$1": KindConcurrency,
+		"ChanReturnedU":              KindConcurrency, "ChanRecursiveU": KindConcurrency,
 		// a send after the receive and a send in the other branch are N, but they are not told apart from a second send here
 		"ChanAfterN": KindConcurrency, "ChanOtherBranchN": KindConcurrency,
 		// a slice: the loop is not looked into
@@ -59,7 +66,8 @@ func TestSequenceUncertainties(t *testing.T) {
 		}
 	}
 	// the N shapes that close in one function: the finding is there and has no note of the order
-	for _, n := range []string{"RangeArrayValueN", "ChanOneN", "ChanOtherN", "ChanSelectN", "ChanRangeN"} {
+	for _, n := range []string{"RangeArrayValueN", "ChanOneN", "ChanOtherN", "ChanSelectN", "ChanRangeN",
+		"ChanGoArgsN", "ChanGoCaptureN", "ChanCallN", "ChanHandoffN", "ChanNestedN", "ChanSharedFuncN"} {
 		if !hasFinding[n] {
 			t.Errorf("%s: no finding: the case has a flow", n)
 		}

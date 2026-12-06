@@ -16,20 +16,24 @@ import (
 //   - a range over an array that is a value: the loop goes over a copy, so what the loop writes is not read by it;
 //   - a channel that is made in the function and used by nothing but sends, receives and close (no call, no closure, no
 //     go, not stored, not returned), with one send that is not in a loop: whichever receive gets the value, it is that
-//     one's, and the receives all see it.
+//     one's, and the receives all see it;
+//   - the same for a channel that is given to a `go`, a call or a closure (seqchan.go): the sends are counted across the
+//     functions it goes to, and it is the same when there is one in all, not in a loop, for each channel that the root
+//     of the hop can be.
 //
-// A range over a slice, an array behind a pointer or a map, a channel that leaves the function, and a note without a mark
-// stay as they are.
+// A range over a slice, an array behind a pointer or a map, a channel that is stored, given back or reached through an
+// interface (or any shape that seqchan.go does not decide), and a note without a mark stay as they are.
 
 // seqKeeper decides the notes of one finding; it keeps what it has found out of a channel (a finding has few of them).
 type seqKeeper struct {
+	eng   *Engine
 	chans map[*sg.Value]bool
 }
 
 // keepSeqNotes returns the steps with the notes of the order that cannot matter taken off (a copy of the notes: they are
 // shared with the other paths).
-func keepSeqNotes(steps []Step) []Step {
-	var k seqKeeper
+func (e *Engine) keepSeqNotes(steps []Step) []Step {
+	k := seqKeeper{eng: e}
 	for i := range steps {
 		ns := steps[i].Notes
 		var out []*Uncertainty
@@ -57,20 +61,39 @@ func (k *seqKeeper) keep(m *seqMark) bool {
 	if in == nil || in.Block == nil || in.Block.Func == nil || hasExceptionEdge(in.Block.Func) {
 		return true
 	}
+	if m.goChans != nil {
+		for _, c := range m.goChans {
+			if k.keepChan(c, in) {
+				return true
+			}
+		}
+		return false
+	}
 	if in.Op == ir.OpIndexLoad {
 		return !isArrayValue(in.Args[0])
 	}
 	v := m.root.V
-	if m.root.Idx != -1 || v == nil || v.Instr == nil || v.Instr.Block == nil || v.Instr.Block.Func != in.Block.Func {
+	if m.root.Idx != -1 || v == nil {
 		return true
 	}
+	return k.keepChan(v, in)
+}
+
+// keepChan reports whether the note stays, for the channel (or the variable that holds it) v that the instruction in works on.
+func (k *seqKeeper) keepChan(v *sg.Value, in *sg.Instr) bool {
 	if r, ok := k.chans[v]; ok {
 		return r
 	}
 	if k.chans == nil {
 		k.chans = map[*sg.Value]bool{}
 	}
-	r := !oneSendOnly(v)
+	r := true
+	if v.Instr != nil && v.Instr.Block != nil && v.Instr.Block.Func == in.Block.Func && oneSendOnly(v) {
+		r = false
+	} else if k.eng != nil && (isChanType(v) || isCellType(v)) {
+		sets, ok := k.eng.chanSendSets(v)
+		r = !(ok && oneSendEach(sets))
+	}
 	k.chans[v] = r
 	return r
 }

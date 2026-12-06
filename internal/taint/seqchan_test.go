@@ -118,14 +118,15 @@ func TestChanSendSetsFromParams(t *testing.T) {
 
 // The roots of the notes of the order of a finding (the channel made in the function, a parameter of the function it is given
 // to, the variable that a closure captured) are followed back to the channels made by `make`, and their sends are counted.
-// The N cases have one send for each channel, not in a loop; for each U case, one of the marks is not decided or has more.
+// What is decided to have one send is taken off the path (seqdrop.go), so only the U cases have marks left: for each, one of
+// the marks is not decided or has more than one send. The N cases have no mark left (seqnotes_test.go).
 func TestChanSendSetsOfMarks(t *testing.T) {
 	prog := loadIR(t, testutil.Testdata(), "./cases/seqorder/...")
 	rules := testutil.Rules(t)
 	rules.Expand(prog.gossa, 0)
 	e := prog.engine(prog.sites(rules), rules, DefaultOptions())
 	res := e.Run()
-	alone := map[string]bool{} // the case has a mark whose channel has more than one send, or is not decided
+	alone := map[string]bool{}
 	marks := map[string]int{}
 	for _, f := range res.Findings {
 		if !strings.Contains(f.Sink.Func, "seqorder.Chan") {
@@ -144,11 +145,8 @@ func TestChanSendSetsOfMarks(t *testing.T) {
 		}
 	}
 	for _, n := range []string{"ChanGoArgsN", "ChanGoCaptureN", "ChanCallN", "ChanHandoffN", "ChanNestedN", "ChanSharedFuncN"} {
-		if marks[n] == 0 {
-			t.Errorf("%s: no mark", n)
-		}
-		if alone[n] {
-			t.Errorf("%s: a channel that has one send is not decided to", n)
+		if marks[n] != 0 {
+			t.Errorf("%s: %d marks left on a channel that has one send", n, marks[n])
 		}
 	}
 	for _, n := range []string{"ChanGoTwoSendsU", "ChanCallTwoSendsU", "ChanGoLoopSendU", "ChanTwoGoroutinesU", "ChanGoInLoopU",

@@ -120,6 +120,10 @@ func (ix *chanIndex) origins(v *sg.Value, visiting map[*sg.Value]bool, budget *i
 	defer delete(visiting, v)
 	switch v.Kind {
 	case sg.KResult:
+		if v.Instr != nil && v.Instr.Op == ir.OpLoad && len(v.Instr.Args) == 1 && isCellType(v.Instr.Args[0]) {
+			// read from a variable: what the variable holds
+			return ix.origins(v.Instr.Args[0], visiting, budget)
+		}
 		if v.Instr == nil || v.Instr.Op != ir.OpAlloc || v.Instr.Block == nil || v.Instr.Block.Func == nil {
 			return nil, false
 		}

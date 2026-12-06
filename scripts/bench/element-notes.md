@@ -181,7 +181,17 @@ Dart にはチャネルがない(`concurrency` の注はない)。
 
 測った結果(`-numeric-taint` 付き。`flow.sh` と同じ `benchcmp`、rivus-bench v0.2.0、Go のみ): `rows.tsv` の差は上の 10 行の `match_caveat` → `match` だけ。`uncertain_false_positive` の 6 行は、注の種類まで同じ。
 `match_caveat` 55 → 45、`match` 173 → 183(`baseline.json` を更新)。`testdata/go/cases` の finding の id の集合(337 件)と全体の `uncertainties` は前後で同じ。
-段階 2(go-args-at-statement、go-call、go-capture、handoff-recv、commclause--send-handoff の handoff の 5 行。チャネルが別の関数に渡る)は、まだ。
+### 2''. 段階 2 の実装(手順 2 の PR 2/2)
+
+チャネルが `go`・呼び出し・閉包の捕捉で別の関数に渡る 5 行(go-args-at-statement、go-call、go-capture、handoff-recv、commclause--send-handoff の handoff)の注を外した。
+
+- 送りの集め方(`internal/taint/seqchan.go` の `chanSendSets`): 固定点のセルではなく、命令の形だけから数える(呼び出しごとにセルの根は要約で写されて変わるため)。注の根(チャネル、パラメータ、閉包が捕まえた変数)から静的な呼び出しをさかのぼって `make` を全部見つけ、それぞれを前向きにたどって、行き先の関数の送りを集める。関数には 1 回しか入らず、入る呼び出し・閉包の呼び出しはループの中にないものだけ。
+- 外す: どの `make` も、送りが全部で **1 つ**で、ループの中にないとき。`go` の注(「呼び出し先は別の goroutine」)も、渡すものがチャネルと読むだけの値だけで、チャネルがその条件を満たすときに外す(`goMark`)。
+- 残す(判定できない): 保存・返し・interface 越し・値としての参照・本体のない呼び出し先・再帰・同じ関数に 2 回入る・エクスポートされた関数(外から呼ばれうる)・例外辺・歩数の上限(`maxChanSteps`)。送りが 2 つ(別の goroutine の 2 つ目を含む)・ループの中の送り・ループの中の `go` も残す。
+
+測った結果(`-numeric-taint` 付き。`BENCH_LANGS=go` の `make bench-flow`、rivus-bench v0.2.0): `rows.tsv` の差は上の 5 行の `match_caveat` → `match` だけ。2 回走らせて同じ。`match_caveat` 45 → 40、`match` 183 → 188(`baseline.json` を更新)。
+`testdata/go/cases` の finding の id の集合(既定のフラグで 341 件、`-numeric-taint` で 351 件)と全体の `uncertainties`(136 件)は前後で同じ。
+既定のフラグ(`-numeric-taint` なし)では、bench のフィクスチャは `int` で流れそのものが出ないので測れない。同じ形を `string` にした `testdata/go/cases/seqorder` の N の形(`ChanGoArgsN`、`ChanGoCaptureN`、`ChanHandoffN` ほか)は、既定のフラグで注がなく、U の形(送りが 2 つ、ループの中の送り、別の goroutine の 2 つ目の送り、ループの中の `go`、2 回呼ばれる閉包、返されるチャネル、再帰)は注が残ることを `seqnotes_test.go` が確かめる。
 
 ### 3. 保証(外してはいけないものを外さない)
 

@@ -169,3 +169,12 @@ func ChanSharedFuncN() {
 	go sendN(o, "b")
 	lib.Sink(<-ch)
 }
+
+// a variable that the goroutine reads is written by the caller after the `go`: which value it sees depends on the order
+func ChanCaptureWrittenLaterU() {
+	ch := make(chan string)
+	s := "safe"
+	go func() { lib.Sink(s); ch <- "x" }()
+	s = lib.Source()
+	<-ch
+}
