@@ -346,6 +346,57 @@ G10 の起点: 暗黙の辺なし(`implicit_no_edge`)の行の原因ごとの数
 条件を満たさないものは見つからなかった。明示の呼び出しの `silent_miss` は Go 0、Dart 0。値の流れの数字は G8 の終わりから動いていない。注意として、Go の `uncertain` 3 行のうち 1 行(`errors.Unwrap` の結果の `u.Error()`)は、辺が無く、呼び出しの記録の `no_candidates` だけが印になっている。値が流れる場合(`testdata/go-unwrap`)の分析の uncertainty は G10 のタスク(`scripts/bench/calls-notes.md` の (c))。
 
 
+### G10 のあとの main の文字列の行の数字(G10 の確認)
+
+G10(文字列の流れを測れるようにする)の終わりの条件を、main の push の CI(`bench-flow` と、既定のフラグの `bench-flow-default`)と Pages で照合した。#873(既定のフラグの計測と `bench-flow-default`)と #875(Go の `strings-map` の `map-callback-string` の `silent_miss` の直し)が main に入ったあとの数字。rivus-bench は v0.4.0(`6d09af63`)。一番下の 32e6ac0c の回だけ v0.3.0(`a9301d17`)で測っている(#874 で v0.4.0 に上げる前)。
+
+CI の実行(`bench-flow` は `-numeric-taint` などの `rivusFlags` つき、`bench-flow-default` は `-numeric-taint` なしで文字列の行だけ。どの回も `main` の push で、2 つのジョブと両方のラチェットが success):
+
+| main の push(rivus の SHA) | CI の実行 | `bench-flow` | `bench-flow-default` | 文字列の行(Go / Dart) | ラチェット(値の流れ / 既定のフラグ / 呼び出し) |
+| --- | --- | ---: | ---: | ---: | --- |
+| 48804c06(#875 のあと) | https://github.com/yagihash/rivus/actions/runs/47698911154 | 4 分 40 秒 | 3 分 44 秒 | 830(370 / 460) | 3 つとも ok(`pages` の run も success: https://github.com/yagihash/rivus/actions/runs/47698911134) |
+| 03d2b104(#874 のあと。#875 の前) | https://github.com/yagihash/rivus/actions/runs/47695242583 | 4 分 41 秒 | 3 分 40 秒 | 830(370 / 460) | 3 つとも ok(`pages` の run も success: https://github.com/yagihash/rivus/actions/runs/47695242584) |
+| 32e6ac0c(#873 のあと。rivus-bench v0.3.0) | https://github.com/yagihash/rivus/actions/runs/47692683152 | 4 分 29 秒 | 2 分 55 秒 | 823(365 / 458) | 3 つとも ok |
+
+- ジョブの時間は、3 回とも目安の 6 分の中。超え続けてはいない。
+- ラチェットが効いている: 3 回とも `benchcmp ratchet: ok (the same as the baseline)` が、`bench-flow`(`baseline.json`)と `bench-flow-default`(`baseline-default.json`)の両方に出ている。基準と一致を見る形なので、数字が動けば失敗になる。push(main)では `-base` は「not a pull request」で飛ばす。
+- 「マージ後の 2 回」は、48804c06 と 03d2b104 の 2 回で、既定のフラグの Dart(`match` 235、`match_caveat` 34、`silent_miss` 0、`false_positive` 0)と、Go の `strings-map` の 1 行以外は一致した。その 1 行(Go の `strings-map` の `map-callback-string`、`silent_miss` → `uncertain_miss`)だけは、#875 が動かしたもので、48804c06 の 1 回でしか確かめていない(この先の main の push をもう 1 回待ってはいない)。32e6ac0c は rivus-bench の版が違うので(v0.4.0 で文字列の行が 823 → 830 に増えた。前からある行の分類は動いていない: `scripts/bench/string-rows-v030.md`)、数の一致には使っていない。
+
+#### 1. 文字列の行の数字が CI と Pages に出ている
+
+- CI: `bench-flow-default` の `default/summary.md` と、ジョブのログ(`rows classified (default flags): 830`、Go 370、Dart 460)。
+- Pages(48804c06 の `coverage.json`、`rivus_bench` は `6d09af63`): `default_flags`(`rivus_flags` は `-no-builtin-sources-sinks -no-project-rules`。`-numeric-taint` なし)に言語ごとの数があり、サイトの「既定のフラグ(文字列の行)」の表と同じ元データ。
+
+48804c06 の既定のフラグの数字(文字列の行。`coverage.json` の `default_flags`):
+
+| 言語 | 正しく検出 | 注意つき | サイレントな見逃し | uncertainty つきの見逃し | 誤検出 | uncertainty つきの誤検出 | 検出なし(正常) | 暗黙: 検出された | 暗黙: 検出されない |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| go | 162 | 35 | 0 | 11 | 0 | 6 | 139 | 3 | 14 |
+| dart | 235 | 34 | 0 | 0 | 0 | 0 | 181 | 6 | 4 |
+
+#875 の前の 03d2b104 では Go の `silent_miss` が 1、`uncertain_miss` が 10 で、#875 のあとは 0 と 11。動いたのはこの 1 行だけで、Dart と、Go のほかの欄は同じ。
+
+#### 2. 文字列の行のサイレントな見逃しと構造的な誤検出は Go と Dart で 0
+
+48804c06 で、Go も Dart も `silent_miss` 0、`false_positive` 0(上の表)。`baseline-default.json`(Go は `match` 162 / `match_caveat` 35、Dart は 235 / 40)の `silent_miss`、`false_positive`、`match` を、ラチェットが毎回一致で確かめている(Pages の Dart の `match_caveat` は 34 で、基準の 40 と違う。`match_caveat` は参考で判定に使わず、違う理由は確かめていない)。
+
+0 でない行は、`uncertainty` つきの悪い行(`uncertain_miss`、`uncertain_false_positive`)で、Go だけにある。これは `silent_miss` でも `false_positive` でもない(印が付いている)。数は Go の `uncertain_miss` 11(#875 で 1 増えた)と `uncertain_false_positive` 6。原因は `scripts/bench/string-rows-v030.md` の「悪い行は増えていない」と同じ形(クロージャ・`defer`・`recover`・イテレータを通る流れ、要素を区別しない `ctrl-2`)で、増えた 1 行は `strings-map` のコールバックを通る流れ(#875。呼びに uncertainty が付くようになった)。Dart は 0。
+
+#### 3. 整数の行(`-numeric-taint` 付き)は G8 の終わりより悪くない
+
+48804c06 の `bench-flow` の数字(`coverage.json` の `total`、全部の行。rivus-bench v0.4.0):
+
+| 言語 | 正しく検出 | 注意つき | サイレントな見逃し | 誤検出 |
+| --- | ---: | ---: | ---: | ---: |
+| go | 355 | 75 | 0 | 0 |
+| dart | 518 | 68 | 0 | 0 |
+
+G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40、Dart が 275 / 40 で、`silent_miss` と `false_positive` は両方 0(上の G9 の節)。`silent_miss` と `false_positive` は 0 のままで、`match` は減っていない(行が増えたため、数は大きい)。`scripts/bench/string-rows-v030.md` が説明するとおり、v0.2.0 の `int` の行は消えておらず、分類の動きは `match_caveat` → `match` の 3 行と、`adjacentstrings` `joined`(Dart)の `match` → `implicit_reported` だけ。呼び出しの数字(`calls.json`)も G9 の終わりと同じ(Go: `edge` 172、`uncertain` 3、`silent_miss` 0。Dart: `edge` 303、`silent_miss` 0)。
+
+#### 結論
+
+3 つの条件は満たされた。満たさない行はない。注意は 2 つ。(1) Go の `strings-map` の 1 行は 48804c06 の 1 回だけの確認。(2) 既定のフラグの Go に、`uncertainty` つきの悪い行(`uncertain_miss` 11、`uncertain_false_positive` 6)が残る。サイレントではない(rivus が印を付けている)ので終わりの条件には入らないが、G10 以降の課題。
+
 ## Rust
 
 `-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(CI の常のジョブには入れていない。`baseline.json` にも無い)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。
