@@ -1,5 +1,7 @@
 # Dart の「正しく検出(注意つき)」13 行: 原因ごとの一覧
 
+> 注: この文書の数字と行は rivus-bench 0b5b654 のときの記録である。rivus-bench v0.2.0 では Dart の `match_caveat` は 38 行になった(`scripts/bench/baseline.json`)。増えた行の内訳は、要素の注(`container_element_imprecision`)22 行、`dynamic_dispatch` 1、`unresolved_callee` 1、`global_var` 1 ほかで、行ごとの調べ直しはしていない。
+
 `make bench-flow`(`BENCH_LANGS=dart`)で、rivus-bench 0b5b654(`scripts/bench/rivus-bench.version`)の Dart の行のうち `class = match_caveat` は 13 行ある(ほかは match 120、control_ok 100、implicit_not_reported 25、implicit_reported 2。`scripts/bench/baseline.json` と同じ)。最初の版(rivus f994a661)では 19 行だった。この文書は、いまの 13 行それぞれの uncertainty の種類と原因を、行ごとに書く。
 
 ## 結論
