@@ -1,0 +1,18 @@
+{
+  "defaults": {
+    "steps": 3,
+    "fixed": {"funcs": 20, "pkgs": 2},
+    "record": ["functions", "passes", "reanalyses", "adds_total", "summary_elems", "summary_steps", "levels", "largest_scc"],
+    "gate": ["reanalyses", "adds_total"],
+    "max_ratio": 2.5
+  },
+  "shapes": [
+    {"name": "scc", "gen_shapes": "scc", "param": "ring", "base": 200},
+    {"name": "widen", "gen_shapes": "widen", "param": "wide", "base": 16},
+    {"name": "typeschain", "gen_shapes": "typeschain", "param": "tstages", "base": 16},
+    {"name": "dyn", "gen_shapes": "dyn", "param": "impls", "base": 200, "fixed": {"callers": 20}},
+    {"name": "giant", "gen_shapes": "giant", "param": "giant", "base": 1000},
+    {"name": "selfcopy", "gen_shapes": "selfcopy", "param": "copies", "base": 40},
+    {"name": "middleware", "gen_shapes": "middleware", "param": "ops", "base": 40}
+  ]
+}
