@@ -208,5 +208,6 @@ G6 で延びた `bench-flow` ジョブ(main: Measure 2.5 分 → 9.6 分、ジ�
 - 辺の一致: `cmd/rivus/analyze_graph_test.go` が、`analyze -graph` と `index -taint -graph` の `graph calls` が同じ行であること、`index`(構造だけ)の解決済みの行はすべて `analyze -graph` にもあることを確かめる(Go と Dart。Dart は `RIVUS_DART` が要る)。
 - **出力は Go では同じ、Dart では違う。** Go: `rows.tsv`、`calls.tsv`、`calls.json` は手順 1 とバイト列まで同じ。Dart: `rows.tsv` は同じで、`calls.tsv` の 2 行が `uncertain unresolved_callee` から `edge value` に変わった(`declaredidentifier` の `fixture.dart:18:6` → `fixture.dart:9:12 func-lit`、`functionexpression` の `fixture.dart:29:6` → `fixture.dart:19:12 func-lit`)。`calls.json` の Dart は `edge` 288 → 290、`uncertain` 2 → 0。
 - どちらが正しいか: 新しいほう(`analyze -graph`)。この 2 行は関数値(`func-lit`)の呼び出しで、構造だけの `index` は呼び先を解けず `unresolved_callee` にする。解析は関数の値のセルから呼び先を見つけるので、辺になる。正解(実行して観測した呼び出し)にもその辺があるので、`edge` が事実に合う。以前の計測は、構造だけのグラフで、解析が見つけた辺を `uncertain` に数えていた。
+- CI(PR #852、Go・Dart): `bench-flow` ジョブ全体 8.1 分 → 7.5 分(7 分 30 秒)。内訳: Measure 6.2 分 → 4 分 54 秒、「Test the scripts」2 分 19 秒、準備 約 20 秒。6 分以内の目安には届いていない。Measure は 6 分を切ったが、ジョブの残りを使っているのは `scripts/ci` のスクリプトのテスト(Measure とは別の手順)で、これを縮めるのはこの PR の範囲の外。
 - 時間(手元、Go・Dart、同じ負荷での 1 回ずつ、`-analysis-dir` あり。フィクスチャは 4 並列): 値の流れ 57 秒 → 95 秒(グラフを書く分と、同時に走らせた順の揺れを含む)、呼び出し 158 秒 → 32 秒。合わせて 215 秒 → 127 秒。
 
