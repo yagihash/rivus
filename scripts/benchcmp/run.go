@@ -11,6 +11,10 @@ import (
 	"sync"
 )
 
+// rivusFlags are the flags of rivus analyze that the measurement depends on. scripts/ci/pages-build.sh reads this line (it must stay one line, as it is) for
+// rivus_flags of coverage.json and for the notes of the page.
+var rivusFlags = []string{"-no-builtin-sources-sinks", "-no-project-rules", "-numeric-taint"}
+
 // analyze runs rivus on fixtures/<lang>/<fixture> of the rivus-bench checkout at bench and reads what it prints. The built-in sources and sinks and
 // the rules of the project are left out, so that only the source and the sink of the fixture are the source and the sink. Numbers are followed,
 // because the value of a variant is an int. An exit of rivus other than 0 (the analysis is incomplete, for one) is an error: a table over an incomplete
@@ -25,7 +29,7 @@ func analyze(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*Result
 		return nil, err
 	}
 	var stdout, stderr bytes.Buffer
-	args := []string{"analyze", "-no-builtin-sources-sinks", "-no-project-rules", "-numeric-taint", "-detail", "summary", "-rules", rulesFile}
+	args := append(append([]string{"analyze"}, rivusFlags...), "-detail", "summary", "-rules", rulesFile)
 	cmd := exec.Command(rivus, append(args, lang.Args(bench, fixture)...)...)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
