@@ -564,6 +564,9 @@ class FnLower {
         final i = parts.initialization;
         if (i != null) expr(i);
         classicFor(labels, parts.condition, parts.updaters, () => stmt(s.body));
+      case ForPartsWithPattern():
+        bindForPattern(parts.variables);
+        classicFor(labels, parts.condition, parts.updaters, () => stmt(s.body));
       case ForEachPartsWithDeclaration():
         final it = expr(parts.iterable);
         final el = parts.loopVariable.declaredFragment?.element;
@@ -576,9 +579,19 @@ class FnLower {
       case ForEachPartsWithPattern():
         final it = expr(parts.iterable);
         forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => bindLoopPattern(parts.pattern, value));
-      default:
-        emit('unsupported', at: pos(s), more: {'reason': 'for loop ${parts.runtimeType}'});
     }
+  }
+
+  /// `for (var (a, b) = e; ...)`: the pattern of the first part binds once, before the loop (it throws when it does not match, as a pattern declaration does).
+  void bindForPattern(PatternVariableDeclaration d) {
+    final v = expr(d.expression);
+    final miss = newBlock();
+    bindPattern(d.pattern, v, miss);
+    final matched = newBlock();
+    jump(matched);
+    cur = miss;
+    thr(constant('string', 'pattern did not match', null, pos(d)), pos(d));
+    cur = matched;
   }
 
   void bindLoopPattern(DartPattern pattern, int value) {

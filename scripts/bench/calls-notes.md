@@ -13,11 +13,11 @@ G6 の最初の数字(Go: 正解の行 264、edge 168、uncertain 3、silent_mis
 
 ## 数
 
-(この表は G9 の mixin の `super` の解決のあとの数で、`calls-baseline.json` と同じ。#852 で Dart の `uncertain` 2 行が `edge` になった分も入っている。)
+(この表は G9 の パターンの `for` の本体の呼び出しのあとの数で、`calls-baseline.json` と同じ。#852 で Dart の `uncertain` 2 行が `edge` になった分も入っている。)
 
 | 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: edge なし |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| dart | 394 | 302 | 0 | 1 | 21 | 40 | 69 | 22 |
+| dart | 394 | 303 | 0 | 0 | 21 | 40 | 69 | 22 |
 | go | 264 | 172 | 2 | 1 | 3 | 0 | 59 | 30 |
 
 G6 から動いた行:
@@ -29,6 +29,7 @@ G6 から動いた行:
 | go | (a) 位置の無い辺(range-over-func が呼ぶイテレータ、パッケージが呼ぶ `init`) | 8 行 | implicit_no_edge → implicit_edge |
 | dart | (a) 注釈付きのメソッド(`@override`)の宣言の行 | 3 行 | silent_miss 2 + uncertain 1 → edge(`extra` 3 本も合って消えた) |
 | dart | (c) mixin の中の `super.who()`(G9): 適用の順で決まる呼び先に辺ができた | 12 行 | silent_miss → edge。`extra` は 15 本から 16 本になった(下の (c) の `extra`) |
+| dart | (c) パターンを宣言する古典的な `for`(`for (var (i, j) = (0, 3); ...)`)の中の呼び出し(G9): `ForPartsWithPattern` が `unsupported` に落ちていたのを、パターンを束縛して本体・条件・更新を lower するようにした | 1 行 | silent_miss → edge(forelement--for-pattern 9:9 → `m2`) |
 | dart | (b) プローブの無いコンストラクタ | 40 行 | extra → extra_unprobed |
 
 (a) の根拠は、`calls.tsv` の前後の差分が、この表の行だけであること(ほかの行の class は動かない。Dart の `Mid` の `extra` は callee の行番号の表記だけが変わった)。
@@ -68,7 +69,6 @@ rivus-bench は、本体のあるフィクスチャの関数にだけプロー�
 
 | 数 | class | 内訳 | 原因 |
 | ---: | --- | --- | --- |
-| 1 | silent_miss | forelement--for-pattern 9:9 → `m2` | パターンの `for` の要素の中の呼び出しの辺が無い |
 | 16 | extra | classtypealias 4、mixindeclaration 4、mixinonclause 4、withclause 4(interface) | 呼び出しの位置の `x.who()` / `x.pass(2)`(`x` の型は `Base`)の候補に、実際には呼ばれなかった `Base.who`、`Mid.who`、`Base.pass` が出る。`Base` は具象クラスなので、クラス階層の解析(CHA)では候補から外せない(どのクラスが実際に作られるかは見ていない)。`ma.who()`(`MA = Mid with A`)の `B.who` は、解決したメソッドの宣言元(mixin `A`)を受け手の型にして候補を作るため。どちらも `super` の解決とは別の原因で、G9 の `super` の解決(silent_miss 12 行)では減らない。`classtypealias` が 3 本から 4 本になったのは、`class AB = Base with A, B;` を (これまで見ていなかった)クラスとして数えるようになり、`x.who()` の候補が ほかの 3 つの変種と同じ 4 つ(`A.who`、`B.who`、`Base.who`、`Mid.who`)になったため。 |
 | 2 | extra | functiontypealias、generictypealias 27:12 → `name`(value) | 関数型の値の呼び出しの候補に、実際には呼ばれなかった関数を出す |
 | 3 | extra | fielddeclaration 14:20 → `init`、switchexpression--guard 17:13 → `arm`、propertyaccess--null-aware 80:23 → `Box.m` | 正解の観測で実行しなかった分岐の呼び出し(`static` フィールドの遅延初期化、取らなかった `switch` の腕、`null` で飛ばした `?.`)。rivus の辺は誤りとは限らない(正解は 1 回の実行の観測) |
