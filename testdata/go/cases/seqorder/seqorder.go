@@ -1,5 +1,6 @@
-// Package seqorder: three orders that the analysis does not follow, and where it says so (an uncertainty of the whole program,
-// at the instruction). A function whose name ends in U has the uncertainty; one that ends in N has none.
+// Package seqorder: three orders that the analysis does not follow (an element written in a loop, a defer in a loop, the order of a
+// channel). The finding of a flow through them has the note on its path; no uncertainty of the whole program is made from the shape
+// of the function (internal/taint/seqnotes_test.go). A function whose name ends in U is the shape, one that ends in N is not.
 package seqorder
 
 import "example.com/cases/lib"
