@@ -27,29 +27,7 @@ ratchet_status=0
 ratchet_out=$("$benchcmp" ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline-default.json 2>&1) || ratchet_status=$?
 printf '%s\n' "$ratchet_out" | tee -a "$out/summary.md" >&2
 
-base_status=0
-if [ -z "${BASE_SHA:-}" ]; then
-  base_out="benchcmp ratchet -base (default flags): skipped (no BASE_SHA: not a pull request)"
-else
-  base_file=$work/base-baseline-default.json
-  if git fetch --quiet --depth=1 origin "$BASE_SHA" && git cat-file -e "$BASE_SHA:scripts/bench/baseline-default.json" 2>/dev/null; then
-    git show "$BASE_SHA:scripts/bench/baseline-default.json" >"$base_file"
-    mode=fail
-    changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || {
-      git fetch --quiet --deepen=500 origin "$(git rev-parse HEAD)" "$BASE_SHA" 2>/dev/null || true
-      changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || changed=""
-    }
-    if [ -n "$changed" ]; then mode=$(printf '%s\n' "$changed" | scripts/ci/bench-base-mode.sh); fi
-    warn_args=()
-    if [ "$mode" = warn ]; then warn_args=(-warn -rows "$out/rows.tsv"); fi
-    base_out=$("$benchcmp" ratchet -base "$base_file" -baseline scripts/bench/baseline-default.json ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?
-  elif git cat-file -e "$BASE_SHA" 2>/dev/null; then
-    base_out="benchcmp ratchet -base (default flags): skipped (the base commit has no scripts/bench/baseline-default.json)"
-  else
-    base_out="benchcmp ratchet -base (default flags): FAIL (could not get the base commit $BASE_SHA)"
-    base_status=1
-  fi
-fi
+bench_ratchet_base "benchcmp ratchet -base (default flags)" scripts/bench/baseline-default.json "$out/rows.tsv" "$benchcmp" "$work" skip
 printf '%s\n' "$base_out" | tee -a "$out/summary.md" >&2
 [ "$ratchet_status" -ne 0 ] && exit "$ratchet_status"
 exit "$base_status"

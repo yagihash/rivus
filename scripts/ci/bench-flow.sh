@@ -45,29 +45,7 @@ ratchet_out=$("$benchcmp" ratchet -rows "$out/rows.tsv" -baseline scripts/bench/
 printf '%s\n' "$ratchet_out" | tee -a "$out/summary.md" >&2
 
 # the baseline against the baseline of the base: skipped on a push (nothing to compare with); in a pull request a baseline that cannot be read fails
-base_status=0
-if [ -z "${BASE_SHA:-}" ]; then
-  base_out="benchcmp ratchet -base: skipped (no BASE_SHA: not a pull request)"
-else
-  base_file=$work/base-baseline.json
-  # a public repository: no credentials are needed. The checkout has depth 1, so the base commit is fetched.
-  if git fetch --quiet --depth=1 origin "$BASE_SHA" && git show "$BASE_SHA:scripts/bench/baseline.json" >"$base_file"; then
-    # the files this change touches; when they cannot be known the mode is fail (the stricter one)
-    mode=fail
-    # the checkout is a merge commit of depth 1 (refs/pull/N/merge): deepen that commit itself (not `origin HEAD`, which is the default branch)
-    changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || {
-      git fetch --quiet --deepen=500 origin "$(git rev-parse HEAD)" "$BASE_SHA" 2>/dev/null || true
-      changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || changed=""
-    }
-    if [ -n "$changed" ]; then mode=$(printf '%s\n' "$changed" | scripts/ci/bench-base-mode.sh); fi
-    warn_args=()
-    if [ "$mode" = warn ]; then warn_args=(-warn -rows "$out/rows.tsv"); fi
-    base_out=$("$benchcmp" ratchet -base "$base_file" -baseline scripts/bench/baseline.json ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?
-  else
-    base_out="benchcmp ratchet -base: FAIL (could not get scripts/bench/baseline.json of the base commit $BASE_SHA)"
-    base_status=1
-  fi
-fi
+bench_ratchet_base "benchcmp ratchet -base" scripts/bench/baseline.json "$out/rows.tsv" "$benchcmp" "$work" fail
 printf '%s\n' "$base_out" | tee -a "$out/summary.md" >&2
 [ "$calls_status" -eq 0 ] || log "bench-calls failed (exit $calls_status)"
 [ "$ratchet_status" -eq 0 ] && [ "$base_status" -ne 0 ] && exit "$base_status"

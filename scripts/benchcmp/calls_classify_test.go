@@ -348,6 +348,7 @@ func TestDartBodiless(t *testing.T) {
 	list := `[
 {"col":7,"fixture":"a","kind":"implicit-default","line":5,"name":"Box","type":"Box"},
 {"col":3,"fixture":"a","kind":"bodiless","line":9,"name":"Box.named","type":"Box"},
+{"col":3,"fixture":"a","kind":"bodiless","line":12,"name":"Box.other","type":"Box"},
 {"col":16,"fixture":"b","kind":"extension-type-representation","line":3,"name":"Meters","type":"Meters"}
 ]`
 	if err := os.WriteFile(filepath.Join(bench, "truth", "dart", "_bodiless_ctors.json"), []byte(list), 0o600); err != nil {
@@ -365,6 +366,7 @@ func TestDartBodiless(t *testing.T) {
 		{p("fixture.dart", 1, 1), "file:///x/fixture.dart#Box.new", true}, // the default constructor has no place of its own
 		{p("fixture.dart", 5, 1), "file:///x/fixture.dart#Box.new", true}, // the line of the list
 		{p("fixture.dart", 9, 3), "file:///x/fixture.dart#Box.named", true},
+		{p("fixture.dart", 1, 1), "file:///x/fixture.dart#Box.other", false},  // no place of its own, but the kind is not implicit-default
 		{p("fixture.dart", 7, 3), "file:///x/fixture.dart#Box.new", false},    // a constructor that has a body, at another line
 		{p("fixture.dart", 1, 1), "file:///x/fixture.dart#Other.new", false},  // another type
 		{p("fixture.dart", 1, 1), "file:///x/fixture.dart#Meters.new", false}, // a constructor of the fixture b
