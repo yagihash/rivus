@@ -33,9 +33,7 @@ func BuildGoOn(prog *ssa.Program) Graph {
 	initial := cha.CallGraph(prog)
 	funcs := ssautil.AllFunctions(prog)
 	g := vta.CallGraph(funcs, initial)
-	out := newGraph(g)
-	out.fillFromCHA(newGraph(initial))
-	return out
+	return newGraph(g)
 }
 
 type graph struct {
@@ -57,18 +55,6 @@ func newGraph(g *callgraph.Graph) *graph {
 		out.callees[site] = dedupe(fns)
 	}
 	return out
-}
-
-// fillFromCHA gives a call that VTA left with no callee the callees that CHA found. VTA follows the types that flow into the called value;
-// a value that comes from a function whose body is not read (errors.Unwrap(w).Error(): the standard library returned the interface) has no
-// type that VTA could see, so it says "no callee", which is a loss, not an answer. The class hierarchy is the larger set: the call keeps
-// every method that could be meant (over-approximation), instead of none.
-func (g *graph) fillFromCHA(cha *graph) {
-	for site, fns := range cha.callees {
-		if len(g.callees[site]) == 0 {
-			g.callees[site] = fns
-		}
-	}
 }
 
 func dedupe(fns []*ssa.Function) []*ssa.Function {

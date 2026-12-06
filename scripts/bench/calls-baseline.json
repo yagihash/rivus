@@ -8,7 +8,7 @@
   "go": {
     "silent_miss": 0,
     "implicit_no_edge": 30,
-    "edge": 175,
+    "edge": 172,
     "implicit_edge": 59
   }
 }

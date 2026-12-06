@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -199,13 +198,7 @@ func runCommand(name string, args []string) (known bool, err error) {
 	if len(c.sub) > 0 {
 		return true, runGroup(c, args)
 	}
-	err = c.run(args)
-	// the graph is built from an error return, not a panic: it is the same failure, and the same line
-	var re *ir.ReadError
-	if errors.As(err, &re) && !strings.HasPrefix(err.Error(), "internal error: ") {
-		err = fmt.Errorf("internal error: %w", err)
-	}
-	return true, err
+	return true, c.run(args)
 }
 
 // unknownCommand ends the run of a name that is not in the table.

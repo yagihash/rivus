@@ -353,3 +353,19 @@ func TestDartProbed(t *testing.T) {
 		}
 	}
 }
+
+// A call that the call graph says is unresolved (no callee at all) is an uncertainty at the place of the call.
+func TestParseCallUnresolved(t *testing.T) {
+	in := `{"schema":"rivus.calls/1","site":"fixture.go:26:7","caller":"p.fixture","kind":"interface","candidates":0,"name":"(error).Error","unresolved":"no_candidates"}
+{"schema":"rivus.calls/1","site":"fixture.go:26:7","caller":"p.fixture","kind":"value","candidates":1,"callee":{"id":"p.first","symbol":"p.first","decl":"fixture.go:5:6","has_body":true}}
+{"schema":"rivus.calls/1","caller":"p.f","kind":"builtin","candidates":0,"name":"builtin.append","unresolved":"no_candidates"}
+`
+	got, err := ParseCallUnresolved(strings.NewReader(in), goSource())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []SiteUncertainty{{At: p("fixture.go", 26, 2), Kind: "no_candidates"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+}
