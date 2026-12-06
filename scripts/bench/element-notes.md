@@ -28,12 +28,12 @@
 定数のインデックス `[0]` だけなら、書いたセルと読むセルが同じ要素だと分かる。`[]`(動的なインデックス、`range`)で読んで `[0]` のセルを見つけたときは、
 読む場所に `[]` があるので注を残す。
 
-assignstmt--comma-ok を除く、次の 23 行:
+次の 23 行:
 
 callexpr--variadic(variadic-first, variadic-second, variadic-spread)、compositelit--array(array-first, array-second)、
 compositelit--slice(slice-first, slice-second, slice-shared)、fmt-error / fmt-format / fmt-gostring / fmt-string の各 method、
 incdecstmt--once step-once、indexexpr--array(array-first, array-pointer, array-second)、indexexpr--slice slice-elem、
-keyvalueexpr--index index-key、sliceexpr--array(array-keep, array-shared)、sliceexpr--three-index three-keep、sliceexpr--two-index two-keep。
+keyvalueexpr--index index-key、rangestmt--string string-rune(文字列の全体を読むだけで、要素のセルを通らない)、sliceexpr--array(array-keep, array-shared)、sliceexpr--three-index three-keep、sliceexpr--two-index two-keep。
 
 ## 目標に届かない理由
 
