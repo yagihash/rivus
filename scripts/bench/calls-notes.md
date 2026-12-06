@@ -69,11 +69,12 @@ rivus-bench は、本体のあるフィクスチャの関数にだけプロー�
 | ---: | --- | --- | --- |
 | 12 | silent_miss | classtypealias、mixindeclaration、mixinonclause、withclause の各 3 行(31:18 → `Mid.who`、`B.who`、46:18 → `A.who`) | mixin の `super.who()` が、mixin を適用した順で決まる呼び先に届かない(`super` を、`on` の型の `Base.who` だけに解決する) |
 | 1 | silent_miss | forelement--for-pattern 9:9 → `m2` | パターンの `for` の要素の中の呼び出しの辺が無い |
-| 2 | uncertain | declaredidentifier 18:6、functionexpression 29:6 → func-lit(`unresolved_callee`) | リストに入れた関数リテラルの、ループ変数を通した呼び出しが解決できない |
 | 15 | extra | classtypealias 3、mixindeclaration 4、mixinonclause 4、withclause 4(interface) | 実際には呼ばれなかったインターフェースの候補(`Base.who`、`Mid.who`、`B.who`、`Base.pass`)。mixin の適用の順を使っていない。上の silent_miss と同じ根 |
 | 2 | extra | functiontypealias、generictypealias 27:12 → `name`(value) | 関数型の値の呼び出しの候補に、実際には呼ばれなかった関数を出す |
 | 3 | extra | fielddeclaration 14:20 → `init`、switchexpression--guard 17:13 → `arm`、propertyaccess--null-aware 80:23 → `Box.m` | 正解の観測で実行しなかった分岐の呼び出し(`static` フィールドの遅延初期化、取らなかった `switch` の腕、`null` で飛ばした `?.`)。rivus の辺は誤りとは限らない(正解は 1 回の実行の観測) |
 | 22 | implicit_no_edge | async\*/sync\* の本体 2、`yield*` 3、トップレベル変数・フィールドの初期化(`init`)4、パターンの `==` / `<` 2、リダイレクトのコンストラクタ(`Dot._`、`Dot.named`)2、コンストラクタの参照 1、補間と `toString` 4(`Tag.toString` 3、`Box.toString` 1)、`Box.call` 2、`forEach` などのコールバック 1、関数の参照 1 | 暗黙の呼び出し(ジェネレータの反復、遅延初期化、パターンの演算子、補間の `toString` など)の辺が無い |
+
+この表から外した行: `uncertain` の 2 行(declaredidentifier 18:6、functionexpression 29:6 → func-lit、`unresolved_callee`)。#852 で `edge` になった(`analyze -graph` の辺。構造だけの `index` は解けなかったが、解析は関数の値のセルから呼び先を見つける)。今は G9 の対象ではない。数は上の表(Dart `uncertain` 0、`edge` 290)と `scripts/benchcmp/README.md` の「G8 のあとの main の時間と呼び出しの数字」の表(main の CI)と合っている。
 
 ## 確かめ方
 
