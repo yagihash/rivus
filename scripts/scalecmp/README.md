@@ -25,6 +25,15 @@ Markdown の表は標準出力、JSON は `-json` のファイル。終了コー
 
 ## かかる時間
 
+### main の CI での実測
+
+- `pages` ワークフローの実行 47597525787(#792 の merge、rivus `b4f6c091`、2026-12-06): 全部の形(10 個。5 つの要の形を含む)で `elapsed_seconds` は **16 秒**、ゲートは通過。2 分の目安に十分収まるので、`shapes.json` は変えていない。
+- 公開された Pages(https://yagihash.github.io/rivus/ )の「規模の見張り」の節に、形ごとの倍にしたときの比、仕事の量・時間・メモリの欄が出ている。`coverage.json` と `history.jsonl` の最新の行に `scale` の欄がある(それ以前の行は測っていないので `scale` がない)。
+- 2 回の一致: `scale` の入った履歴の行はまだ 1 行しかないので、main の CI の 2 回の `work` の一致は未確認。次に `scale-watch` が走る main への push のあとで、`history.jsonl` の 2 行の `work` を比べる。手元では、同じ入力で 2 回走らせて、全部の形と大きさで同じになることを確かめてある(上)。
+- わざと 2 乗の入力(`quadratic`)でゲートが落ちることは `scripts/ci/scale-watch_test.sh`(「a quadratic shape: exit 1」)が固定している。
+
+### 手元
+
 手元(Apple silicon、`-workers 1`)で全部の形と大きさを 1 回通して 15 秒ほど。CI のランナーで 2 分の目安に十分収まる。超えるようなら `base` を減らす。
 
 ## CI と Pages
