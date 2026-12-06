@@ -48,3 +48,53 @@ v0.2.0 の `int` の行は消えておらず、id と判定も変わっていな
 ## `extra_unprobed` の見分け
 
 推測(`<Type>.new` で宣言の行にプローブが無い)から、`truth/dart/_bodiless_ctors.json` の一覧(`dartBodiless`)に替えた。前後で `calls.tsv` は 722 行とも同じ: Dart の `extra_unprobed` 40、`extra` 21、Go は 3 と 0。動いた行は無い。`calls-baseline.json` の数も同じ。
+
+## rivus-bench v0.4.0 の分(v0.3.0 からの変化)
+
+- rivus: `32e6ac0c`(この PR の作業ツリー。rivus の解析は変えていない)
+- rivus-bench: v0.4.0(`6d09af63`)。前は v0.3.0(`a9301d17`)。v0.3.0 と v0.4.0 を、同じ rivus、同じ Dart の抽出器(このコミットから作ったもの)で測って比べた。
+- フラグ: 2 通りで測った。`-numeric-taint` 付き(`BENCH_FLOW_FLAGS=numeric`、全部の行)と、既定のフラグ(`BENCH_FLOW_FLAGS=default`、文字列の行だけ)。呼び出しの計測(`calls.sh`)も v0.3.0 と v0.4.0 で測った。
+
+### 前からある行は動いていない
+
+`-numeric-taint` 付き(v0.3.0 は 1967 行 → v0.4.0 は 1981 行)も、既定のフラグ(823 行 → 830 行)も、v0.3.0 の行は全部残り、`lang`・`fixture`・`id` で突き合わせた分類の変わった行は 0。呼び出しの計測は、723 行の分類も、`calls.json` の数も同じ(`calls-baseline.json` は変えない)。
+
+### 足された行(#401: 遅延の初期化とパッケージの初期化)
+
+`-numeric-taint` 付きで 14 行(Go 10、Dart 4)、既定のフラグでは文字列の 7 行(Go 5、Dart 2)。
+
+| 言語 | fixture | 行 | 分類 |
+| --- | --- | --- | --- |
+| go | `valuespec--package-call` | `package-call-init`(int、string) | `implicit_reported` |
+| go | `valuespec--package-call` | `ctrl-1`(int)、`ctrl-2`(string) | `control_ok` |
+| go | `valuespec--package-order` | `package-order-first`、`package-order-second`(それぞれ int、string) | `implicit_reported` |
+| go | `valuespec--package-order` | `ctrl-1`、`ctrl-2` | `control_ok` |
+| dart | `fielddeclaration` | `static-lazy-init`(int、string) | `implicit_reported` |
+| dart | `toplevelvariabledeclaration` | `top-level-lazy-init`(int、string) | `implicit_reported` |
+
+値の流れの行(Go 3 + 3、Dart 2 + 2、どれも `implicit: true`、uncertainty は `global_var`)は、rivus が暗黙の流れとして検出している(`implicit_reported`)。サイレントな見逃し、構造的な誤検出、`uncertain_*` の行は足されていない。
+
+### 数
+
+`-numeric-taint` 付き(型ごと、v0.4.0):
+
+| 言語 | 型 | 正しく検出 | 注意つき | サイレントな見逃し | uncertainty つきの見逃し | 誤検出 | uncertainty つきの誤検出 | 検出なし(正常) | 暗黙: 検出された | 暗黙: 検出されない |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| go | int | 191 | 38 | 0 | 7 | 0 | 6 | 160 | 3 | 69 |
+| go | string | 164 | 37 | 0 | 7 | 0 | 6 | 139 | 3 | 14 |
+| dart | int | 283 | 34 | 0 | 0 | 0 | 0 | 215 | 6 | 139 |
+| dart | string | 235 | 34 | 0 | 0 | 0 | 0 | 181 | 6 | 4 |
+
+(`match` と `match_caveat` は v0.3.0 のときと同じ。)
+
+既定のフラグ(文字列の行だけ): go `match` 162、`match_caveat` 35、`silent_miss` 1(`strings-map` の `map-callback-string`、前からある)、`uncertain_miss` 10、`uncertain_false_positive` 6、`control_ok` 139、`implicit_reported` 3。dart `match` 235、`match_caveat` 34、`control_ok` 181、`implicit_reported` 6。
+
+`baseline.json`、`baseline-default.json`、`calls-baseline.json` は、数が動かないので変えていない(`benchcmp ratchet` が「基準と同じ」と言うのを確かめた)。
+
+### rivus-bench の他の変更(#400、#405)
+
+#400(値の流れの確かめを新しいプロセスで行うモード)は rivus-bench の中の確かめ。正解の形(列、`type`、`sink_type`)は変わらず、benchcmp の読み方に影響しない。#405 は、v0.3.0 の `int` の行が増えた理由の記録(上の節と同じ内容)。
+
+### 測った環境の注
+
+サンドボックスでは Dart の抽出器を、`extractor/dart` のこのコミットから `dart compile exe` で作って使った(`RIVUS_DART_EXTRACTOR`)。CI の数と食い違えば CI の数を基準にする。
