@@ -1,0 +1,101 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+)
+
+// Run is one measurement: a shape at one size.
+type Run struct {
+	N    int              `json:"n"`
+	Work map[string]int64 `json:"work"` // counts that depend on the input only (-workers is fixed)
+	// Recorded only, never gated: they depend on the machine.
+	DurationMS      int64 `json:"duration_ms"`       // stats.duration_ms of rivus
+	WallMS          int64 `json:"wall_ms"`           // the process, seen from outside
+	PeakMemoryBytes int64 `json:"peak_memory_bytes"` // summary.memory_peak_bytes of rivus
+}
+
+// rivusArgs: -workers is fixed, because some counts depend on it; -no-deps and -lang go keep the
+// input to what goscalegen wrote.
+var rivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "go", "-detail", "summary", "-rules", "rules.yaml", "./..."}
+
+// parseOutput takes the counts out of the JSON that rivus wrote. A count that is missing is an error:
+// a gate must not pass over what it could not read.
+func parseOutput(b []byte, metrics []string) (Run, error) {
+	var doc struct {
+		Stats   map[string]json.RawMessage `json:"stats"`
+		Summary struct {
+			Peak int64 `json:"memory_peak_bytes"`
+		} `json:"summary"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		return Run{}, fmt.Errorf("the output of rivus is not JSON: %w", err)
+	}
+	if doc.Stats == nil {
+		return Run{}, fmt.Errorf("the output of rivus has no stats")
+	}
+	r := Run{Work: map[string]int64{}, PeakMemoryBytes: doc.Summary.Peak}
+	for _, m := range metrics {
+		raw, ok := doc.Stats[m]
+		if !ok {
+			return Run{}, fmt.Errorf("stats.%s is not in the output of rivus", m)
+		}
+		var v int64
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return Run{}, fmt.Errorf("stats.%s is not a whole number: %s", m, raw)
+		}
+		r.Work[m] = v
+	}
+	if raw, ok := doc.Stats["duration_ms"]; ok {
+		_ = json.Unmarshal(raw, &r.DurationMS)
+	}
+	return r, nil
+}
+
+func command(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = dir
+	var out, errb bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errb
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("%s %s: %w\n%s", name, strings.Join(args, " "), err, strings.TrimSpace(tail(errb.String(), 2000)))
+	}
+	return out.Bytes(), nil
+}
+
+func tail(s string, n int) string {
+	if len(s) > n {
+		return "..." + s[len(s)-n:]
+	}
+	return s
+}
+
+// measure writes the input of the shape at size n under work and runs rivus on it.
+func measure(ctx context.Context, gen, rivus, work string, s *Shape, n int) (Run, error) {
+	dir, err := os.MkdirTemp(work, fmt.Sprintf("%s-%d-", s.Name, n))
+	if err != nil {
+		return Run{}, err
+	}
+	defer os.RemoveAll(dir)
+	if _, err := command(ctx, "", gen, s.genArgs(dir, n)...); err != nil {
+		return Run{}, fmt.Errorf("goscalegen: %w", err)
+	}
+	t0 := time.Now()
+	out, err := command(ctx, dir, rivus, rivusArgs...)
+	wall := time.Since(t0)
+	if err != nil {
+		return Run{}, fmt.Errorf("rivus: %w", err)
+	}
+	r, err := parseOutput(out, s.metrics())
+	if err != nil {
+		return Run{}, err
+	}
+	r.N, r.WallMS = n, wall.Milliseconds()
+	return r, nil
+}

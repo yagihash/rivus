@@ -1,0 +1,134 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+)
+
+// Shape is one row of the configuration: a shape of goscalegen and the parameter that makes it bigger.
+// A field left out takes the value of "defaults".
+type Shape struct {
+	Name      string         `json:"name"`
+	GenShapes string         `json:"gen_shapes"` // -shapes of goscalegen
+	Param     string         `json:"param"`      // the flag of goscalegen that grows (without the dash)
+	Base      int            `json:"base"`       // N
+	Steps     int            `json:"steps"`      // sizes: N, 2N, ... (2^(steps-1))N
+	Fixed     map[string]int `json:"fixed"`      // the other flags of goscalegen; the ones of the shape win
+	Record    []string       `json:"record"`     // the work counts written down (the gated ones are always written)
+	Gate      []string       `json:"gate"`       // the work counts whose ratio must not pass max_ratio
+	MaxRatio  float64        `json:"max_ratio"`  // the limit of the ratio of a doubling
+}
+
+// Config is the file of the shapes.
+type Config struct {
+	Defaults Shape   `json:"defaults"`
+	Shapes   []Shape `json:"shapes"`
+}
+
+func loadConfig(path string) (*Config, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var c Config
+	if err := decodeStrict(b, &c); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return &c, c.resolve()
+}
+
+func decodeStrict(b []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	return dec.Decode(v)
+}
+
+// resolve fills each shape from the defaults and checks it. Zero shapes is an error: a gate that
+// measures nothing must not pass.
+func (c *Config) resolve() error {
+	if len(c.Shapes) == 0 {
+		return fmt.Errorf("no shape in the configuration")
+	}
+	seen := map[string]bool{}
+	for i := range c.Shapes {
+		s := &c.Shapes[i]
+		d := c.Defaults
+		if s.Steps == 0 {
+			s.Steps = d.Steps
+		}
+		if s.MaxRatio == 0 {
+			s.MaxRatio = d.MaxRatio
+		}
+		if s.Gate == nil {
+			s.Gate = d.Gate
+		}
+		if s.Record == nil {
+			s.Record = d.Record
+		}
+		fixed := map[string]int{}
+		for k, v := range d.Fixed {
+			fixed[k] = v
+		}
+		for k, v := range s.Fixed {
+			fixed[k] = v
+		}
+		s.Fixed = fixed
+		switch {
+		case s.Name == "":
+			return fmt.Errorf("shape %d: no name", i)
+		case seen[s.Name]:
+			return fmt.Errorf("shape %s: twice", s.Name)
+		case s.GenShapes == "" || s.Param == "":
+			return fmt.Errorf("shape %s: gen_shapes and param are needed", s.Name)
+		case s.Base <= 0:
+			return fmt.Errorf("shape %s: base must be positive", s.Name)
+		case s.Steps < 2 || s.Steps > 6:
+			return fmt.Errorf("shape %s: steps must be 2 to 6 (a ratio needs two sizes)", s.Name)
+		case len(s.Gate) > 0 && s.MaxRatio <= 0:
+			return fmt.Errorf("shape %s: max_ratio must be positive", s.Name)
+		}
+		if _, ok := fixed[s.Param]; ok {
+			return fmt.Errorf("shape %s: %s is the grown parameter and also fixed", s.Name, s.Param)
+		}
+		seen[s.Name] = true
+	}
+	return nil
+}
+
+// metrics is what is written down for the shape: record, then the gated ones that record lacks.
+func (s *Shape) metrics() []string {
+	var out []string
+	have := map[string]bool{}
+	for _, m := range append(append([]string{}, s.Record...), s.Gate...) {
+		if !have[m] {
+			have[m] = true
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func (s *Shape) sizes() []int {
+	out := make([]int, s.Steps)
+	for i := range out {
+		out[i] = s.Base << i
+	}
+	return out
+}
+
+// genArgs are the flags of goscalegen for size n; sorted, so that the same size is the same command.
+func (s *Shape) genArgs(out string, n int) []string {
+	args := []string{"-out", out, "-shapes", s.GenShapes, "-" + s.Param, fmt.Sprint(n)}
+	keys := make([]string, 0, len(s.Fixed))
+	for k := range s.Fixed {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		args = append(args, "-"+k, fmt.Sprint(s.Fixed[k]))
+	}
+	return args
+}

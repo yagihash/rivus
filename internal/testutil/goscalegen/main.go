@@ -37,6 +37,10 @@ type Params struct {
 	Ops       int             // operations that share one chain of middleware (shape middleware)
 	Stages    int             // stages of the chain (shapes middleware, stagefield)
 	OutFields int             // fields of the output type of each operation (shape stagefield)
+	Closures  int             // closures passed to one helper (shape closures)
+	Depth     int             // levels of the nested struct (shape deepstruct)
+	Calls     int             // functions in the chain of calls (shape callchain)
+	Quad      int             // callers and leaves, N*N call edges (shape quadratic)
 	Shapes    map[string]bool // types stderr widen scc chain dyn glob giant selfcopy middleware stagefield
 }
 
@@ -49,6 +53,12 @@ var namedShapes = []string{"stagefield", "registry", "longlived"}
 
 // Default is the size of the profiles (about 2,000 functions).
 func Default() Params {
+	p := defaultParams()
+	defaultScaleSizes(&p)
+	return p
+}
+
+func defaultParams() Params {
 	return Params{Seed: 1, Funcs: 2000, Pkgs: 20, KeepPct: 15, SrcPct: 4, EncPct: 4, ReadPct: 25, Loggers: 8, Ring: 200, Wide: 16, Chain: 10, TStages: 14, Impls: 150, Callers: 40, Giant: 3000, Copies: 40, Ops: 40, Stages: 9, OutFields: 12, Shapes: map[string]bool{}}
 }
 
@@ -871,6 +881,10 @@ func Generate(p Params) (map[string]string, error) {
 			g.shapeRegistry()
 		case "longlived":
 			g.shapeLonglived()
+		default:
+			if sh, ok := scaleShapeByName(s); ok {
+				sh.gen(g)
+			}
 		}
 	}
 	out := map[string]string{}
@@ -927,6 +941,12 @@ func Generate(p Params) (map[string]string, error) {
 		mainImports["selfcopy"] = true
 		for i := 0; i < p.Copies; i++ {
 			calls = append(calls, fmt.Sprintf("\tselfcopy.SelfCopy%d()", i))
+		}
+	}
+	for _, sh := range scaleShapes {
+		if p.Shapes[sh.name] {
+			mainImports[sh.pkg] = true
+			calls = append(calls, "\t"+sh.pkg+".Run()")
 		}
 	}
 	for _, s := range []struct{ shape, fn string }{{"types", "TyReal()\n\ttruth.TyQuiet(\"\")"}, {"typeschain", "TcReal()\n\ttruth.TcQuiet(\"\")"}, {"stderr", "SrReal()\n\ttruth.SrQuiet()"}, {"widen", "WdReal()"}, {"scc", "SccReal()"}, {"dyn", "DynReal()\n\ttruth.DynQuiet()"}, {"middleware", "MwReal()\n\ttruth.MwQuiet()"}, {"stagefield", "SfReal()\n\ttruth.SfQuiet()"}} {
@@ -1037,6 +1057,7 @@ func main() {
 	flag.IntVar(&p.Stages, "stages", p.Stages, "stages of the chain of middleware (middleware)")
 	flag.IntVar(&p.OutFields, "fields", p.OutFields, "fields of the output type of each operation (stagefield)")
 	flag.IntVar(&p.Copies, "copies", p.Copies, "copies of the save-and-restore shape (selfcopy)")
+	registerScaleFlags(&p)
 	flag.Parse()
 	if *out == "" {
 		fmt.Fprintln(os.Stderr, "gen: -out is required")
@@ -1066,6 +1087,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "gen: funcs, pkgs and loggers at least 1; ring, wide and chain at least 2")
 		os.Exit(2)
 	}
+	checkScaleSizes(&p)
 	files, err := Generate(p)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gen:", err)
