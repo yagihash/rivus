@@ -213,6 +213,8 @@ type InstrInfo struct {
 	// empty for every other instruction. A closure that captured values is made as this alloc, not
 	// as a make_closure; Program.EnvClosures says which function it runs.
 	Env string
+	// Generated is true for the alloc of what a Dart generator yields into (the extractor names its type "generated").
+	Generated bool
 	// Reason is what an unsupported instruction says an extractor could not express.
 	Reason string
 }

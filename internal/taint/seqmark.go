@@ -184,5 +184,5 @@ func goMark(ci *sg.Instr) *seqMark {
 // makes it as an alloc of the type "generated", and each `yield` stores into it.
 func isGeneratedResult(v *sg.Value) bool {
 	in := v.Instr
-	return in != nil && in.Op == ir.OpAlloc && v.Type == "generated"
+	return in != nil && in.Op == ir.OpAlloc && in.IR != nil && in.IR.Generated
 }

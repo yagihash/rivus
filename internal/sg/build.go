@@ -576,7 +576,7 @@ type infoKey struct {
 	operator, field, global, path, env, reason string
 	fn                                         ir.FuncID
 	view, folded, keyed, charRead, goStmt      bool
-	deferStmt                                  bool
+	deferStmt, generated                       bool
 	elem                                       int
 }
 
@@ -593,6 +593,7 @@ func (p *Program) infoOf(in *ir.Instr) *InstrInfo {
 	if in.Op == ir.OpAlloc && strings.HasPrefix(string(in.Type), "{closure@") {
 		k.env = string(in.Type)
 	}
+	k.generated = in.Op == ir.OpAlloc && in.Type == "generated"
 	if len(in.Path) > 0 {
 		var sb strings.Builder
 		for _, st := range in.Path {
@@ -607,7 +608,7 @@ func (p *Program) infoOf(in *ir.Instr) *InstrInfo {
 		return info
 	}
 	info := &InstrInfo{Operator: in.Operator, Field: in.Field, Global: in.Global, Path: in.Path, Func: in.Func,
-		View: in.View, Folded: in.Folded, Keyed: in.Keyed, CharRead: in.CharRead, Elem: k.elem, Go: in.Go, Defer: in.Defer, Reason: in.Reason, Env: k.env}
+		View: in.View, Folded: in.Folded, Keyed: in.Keyed, CharRead: in.CharRead, Elem: k.elem, Go: in.Go, Defer: in.Defer, Reason: in.Reason, Env: k.env, Generated: k.generated}
 	if p.infos == nil {
 		p.infos = map[infoKey]*InstrInfo{}
 	}
