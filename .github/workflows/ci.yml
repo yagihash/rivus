@@ -21,6 +21,27 @@ permissions: {}
 env:
   # A pull request runs the tests with -short: the heavy ones (many runs of the same analysis, the scale profiles, the Google Cloud rows)
   # skip themselves, and run on a push to main and by hand. A red run of main is fixed first (or the pull request is reverted).
+  # The tests of the scripts of scripts/ci (release-pr, pages-build, history-check, split-check ...). They were a step of `bench-flow` (2.3 min of its 7.5);
+  # a job of their own runs in parallel with it, so the measurement is not held up and a failed measurement (the ratchet) does not hide them.
+  # Same condition as `bench-flow` (the change of any script is `code`), so they run for the same changes as before.
+  script-tests:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Test the scripts of scripts/ci (release-pr, pages-build, history-check, split-check)
+        run: scripts/ci/script-tests.sh
+
   # The release pull request of tagpr (its branch starts with `tagpr-from-`) is a pull request like the others here; when it changes CHANGELOG.md only (the job
   # `release-pr` checks it), nothing in the lists below matches, so the heavy jobs skip, and what it runs is `release-pr` and `release-build`.
   # (The branch name is only compared in an expression, never given to a shell.)
@@ -696,9 +717,6 @@ jobs:
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: ${{ env.DART_SDK }}
-      # Before the measurement: the tests are short and do not depend on it, so a failed measurement (the ratchet) must not hide them.
-      - name: Test the scripts of scripts/ci (release-pr, pages-build, history-check, split-check)
-        run: scripts/ci/script-tests.sh
       - name: Measure
         run: scripts/ci/bench-flow.sh bench-out
         env:
@@ -731,7 +749,7 @@ jobs:
   # when they passed or were skipped (nothing that a test reads changed). A job added above has to be added here.
   ci-ok:
     if: always()
-    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, release-pr, check-actions-security, bench-flow]
+    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, release-pr, check-actions-security, bench-flow, script-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
