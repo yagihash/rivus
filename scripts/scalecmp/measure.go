@@ -40,6 +40,20 @@ func parseOutput(b []byte, metrics []string) (Run, error) {
 	if doc.Stats == nil {
 		return Run{}, fmt.Errorf("the output of rivus has no stats")
 	}
+	// A limit of the clock makes the counts depend on the load of the machine: the shape at this size is not measured.
+	// load_dependent is missing from an older rivus: the counts say the same.
+	var lim struct {
+		LoadDependent bool `json:"load_dependent"`
+		FuncTimeouts  int  `json:"func_timeouts"`
+		RunTimeouts   int  `json:"run_timeouts"`
+		TimedOut      bool `json:"timed_out"`
+	}
+	if raw, err := json.Marshal(doc.Stats); err == nil {
+		_ = json.Unmarshal(raw, &lim)
+	}
+	if lim.LoadDependent || lim.FuncTimeouts > 0 || lim.RunTimeouts > 0 || lim.TimedOut {
+		return Run{}, fmt.Errorf("a limit of the clock was reached (load_dependent=%v, func_timeouts=%d, run_timeouts=%d, timed_out=%v): the counts depend on the load of the machine, so this is not measured", lim.LoadDependent, lim.FuncTimeouts, lim.RunTimeouts, lim.TimedOut)
+	}
 	r := Run{Work: map[string]int64{}, PeakMemoryBytes: doc.Summary.Peak}
 	for _, m := range metrics {
 		raw, ok := doc.Stats[m]

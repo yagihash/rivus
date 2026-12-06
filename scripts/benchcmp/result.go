@@ -51,6 +51,13 @@ type resultJSON struct {
 			SkippedLanguages []json.RawMessage `json:"skipped_languages"`
 		} `json:"unread"`
 	} `json:"summary"`
+	// The limits of the clock: a result that depends on the load of the machine (see internal/taint/engine_stats.go).
+	Stats struct {
+		LoadDependent bool `json:"load_dependent"`
+		FuncTimeouts  int  `json:"func_timeouts"`
+		RunTimeouts   int  `json:"run_timeouts"`
+		TimedOut      bool `json:"timed_out"`
+	} `json:"stats"`
 	Uncertainties []struct {
 		Func     string `json:"func"`
 		Symbol   string `json:"symbol"`
@@ -84,6 +91,10 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 	}
 	if u := j.Summary.Unread; u != nil && (u.Packages > 0 || u.Functions > 0 || len(u.SkippedLanguages) > 0) {
 		return nil, fmt.Errorf("rivus: %d package(s), %d function(s) were not read, %d language(s) skipped (summary.unread): the flows they hold would be counted as misses", u.Packages, u.Functions, len(u.SkippedLanguages))
+	}
+	// load_dependent is missing from an older rivus: the counts say the same.
+	if st := j.Stats; st.LoadDependent || st.FuncTimeouts > 0 || st.RunTimeouts > 0 || st.TimedOut {
+		return nil, fmt.Errorf("rivus: a limit of the clock was reached (stats: load_dependent=%v, func_timeouts=%d, run_timeouts=%d, timed_out=%v): the result depends on the load of the machine, so it is not used", st.LoadDependent, st.FuncTimeouts, st.RunTimeouts, st.TimedOut)
 	}
 	res := &Result{src: src}
 	for _, f := range j.Findings {
