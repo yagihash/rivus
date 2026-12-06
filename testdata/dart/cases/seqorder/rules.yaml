@@ -1,0 +1,10 @@
+# Rules of the seqorder fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-seqorder@1
+
+sources:
+  - symbol: package:seqorder/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:seqorder/lib.dart#sink
+    category: test
