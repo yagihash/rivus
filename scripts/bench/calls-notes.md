@@ -13,12 +13,12 @@ G6 の最初の数字(Go: 正解の行 264、edge 168、uncertain 3、silent_mis
 
 ## 数
 
-(この表は #852 のあとの数。Dart の `uncertain` 2 行が `edge` になり、`calls-baseline.json` と同じ。rivus 7106aaae に G8 の 1 つ目の PR を足した作業ツリーで測った。)
+(この表の go の行は G9 のこの変更のあとの数、dart は #852 のあとの数。Dart の `uncertain` 2 行が `edge` になり、`calls-baseline.json` と同じ。rivus 7106aaae に G8 の 1 つ目の PR を足した作業ツリーで測った。)
 
 | 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: edge なし |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | dart | 394 | 290 | 0 | 13 | 20 | 40 | 69 | 22 |
-| go | 264 | 172 | 2 | 1 | 3 | 0 | 59 | 30 |
+| go | 264 | 175 | 0 | 0 | 5 | 0 | 59 | 30 |
 
 G6 から動いた行:
 
@@ -51,6 +51,8 @@ rivus-bench は、本体のあるフィクスチャの関数にだけプロー�
 
 ### Go
 
+(G9 の 2 つ目の変更のあと。`silent_miss` と `uncertain` は 0 行。`errors.Unwrap(w).Error()`(fmt-error 33:7)は、VTA が型を見られず候補 0 にしていた呼び出しに、型の階層(CHA)の候補を戻して、`edge` になった。同じ直しで chantype 26:3 の `first`、`second`(関数値の呼び先、`uncertain`)も `edge` になった。)
+
 | 数 | class | 内訳 | 原因 |
 | ---: | --- | --- | --- |
 | 5 | implicit_no_edge | errors-as 2、errors-is 2、errors-unwrap 1 | `errors.As` / `errors.Is` / `errors.Unwrap` が呼ぶ `Unwrap` / `Is` / `As` のメソッド(標準ライブラリの中の呼び出し)の辺が無い |
@@ -58,8 +60,8 @@ rivus-bench は、本体のあるフィクスチャの関数にだけプロー�
 | 6 | implicit_no_edge | sort-sort(`sort.Sort` が呼ぶ `Len`、`Less`、`Swap`) | 同上。36 行目の 3 行には `unmodeled_library_call` の uncertainty が付く |
 | 7 | implicit_no_edge | slices-indexfunc 1、slices-sortfunc 2、sort-search 1、sort-slice 2、strings-map 1 | 標準ライブラリが呼ぶコールバック(関数リテラル)の辺が無い |
 | 1 | implicit_no_edge | rangestmt--func-std | 標準ライブラリのイテレータ(`slices.Values`)が呼ぶ range-over-func の本体の辺が無い |
-| 2 | uncertain | chantype 26:3 → `first`、`second`(`unresolved_callee`) | チャネルを通った関数値の呼び先が解決できない |
-| 1 | silent_miss | fmt-error 33:7 → `E.Error`(`u := errors.Unwrap(w); u.Error()`) | 標準ライブラリの関数が返したインターフェースの値の呼び出し。uncertainty も無い(静かに失う。G9 の対象) |
+| 1 | extra | fmt-error 33:7 → `flowE.Error`(interface) | `errors.Unwrap(w).Error()` の呼び先を、型の階層(CHA)の候補に戻した。正解は `E.Error` だけで、同じ型の階層の `flowE.Error` も候補になる(過大近似。G9 の直しの結果) |
+| 1 | extra | chantype 26:3 → `fixture`(value) | `uncertain` だった chantype の呼び出しが CHA の候補に戻った結果、正解に無い候補(`fixture`)も付いた(過大近似) |
 | 1 | extra | arraytype 27:2 → `first`(value) | 配列の要素の関数値を区別せず、`g[0]()` に `first` も候補にする |
 | 2 | extra | rangestmt--func-iterator 22:7 → 44:2、55:2(value) | `yield` の呼び先の候補に、フィクスチャのほかの関数リテラル(別の変種のもの)も出す。(a) を直したあとに、イテレータが動いたと見られて数えられるようになった |
 
