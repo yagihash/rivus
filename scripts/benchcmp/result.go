@@ -7,12 +7,17 @@ import (
 	"io"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
 // Finding is what the comparison reads of a finding of rivus. The places are the ones of the ground truth (see Source.normalize).
+//
+// Kinds are the kinds of the uncertainties of the finding itself (finding.uncertainties, the notes of its path included): a finding that has one is
+// uncertain. They are not the uncertainties of the whole result (Result.Uncertainties).
 type Finding struct {
 	Source, Sink Pos
+	Kinds        []string
 }
 
 // Uncertainty is what it reads of an uncertainty: the function it was found in (empty for one that belongs to no function body) and whether it
@@ -32,8 +37,11 @@ type Result struct {
 
 type resultJSON struct {
 	Findings []struct {
-		Source posJSON `json:"source"`
-		Sink   posJSON `json:"sink"`
+		Source        posJSON `json:"source"`
+		Sink          posJSON `json:"sink"`
+		Uncertainties []struct {
+			Kind string `json:"kind"`
+		} `json:"uncertainties"`
 	} `json:"findings"`
 	Summary struct {
 		Incomplete bool `json:"incomplete"`
@@ -79,7 +87,11 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 	}
 	res := &Result{src: src}
 	for _, f := range j.Findings {
-		res.Findings = append(res.Findings, Finding{Source: src.normalize(f.Source.pos()), Sink: src.normalize(f.Sink.pos())})
+		fd := Finding{Source: src.normalize(f.Source.pos()), Sink: src.normalize(f.Sink.pos())}
+		for _, u := range f.Uncertainties {
+			fd.Kinds = append(fd.Kinds, u.Kind)
+		}
+		res.Findings = append(res.Findings, fd)
 	}
 	for _, u := range j.Uncertainties {
 		if isHarnessSymbol(u.Symbol) || (src == nil && isHarnessFile(u.Position.File)) {
@@ -210,12 +222,28 @@ func (r *Result) uncertainIn(reach map[string]bool) bool {
 
 // found says whether a finding reports the pair of places of the row.
 func (r *Result) found(t Truth) bool {
+	reported, _ := r.foundKinds(t)
+	return reported
+}
+
+// foundKinds says whether a finding reports the pair of places of the row, and the kinds of the uncertainties of the findings that do (sorted, each once;
+// none: every finding that reports it has no uncertainty). A reported row is uncertain when this is not empty; the uncertainties of the whole result
+// are not read for it.
+func (r *Result) foundKinds(t Truth) (reported bool, kinds []string) {
+	seen := map[string]bool{}
 	for _, f := range r.Findings {
 		if f.Source.at(t.Source, r.src != nil) && f.Sink.at(t.Sink, r.src != nil) {
-			return true
+			reported = true
+			for _, k := range f.Kinds {
+				if !seen[k] {
+					seen[k] = true
+					kinds = append(kinds, k)
+				}
+			}
 		}
 	}
-	return false
+	sort.Strings(kinds)
+	return reported, kinds
 }
 
 // foundOnLines is found without the columns: a row that is found on its lines and not at its columns is a place that the two sides read differently.

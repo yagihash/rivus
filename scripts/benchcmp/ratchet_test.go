@@ -57,7 +57,7 @@ func TestCheckRatchetReferenceOnlyAndLangs(t *testing.T) {
 	}
 }
 
-const tsvHead = "lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\n"
+const tsvHead = "lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\tuncertainty_kinds\n"
 
 func tsvRow(lang, class string) string {
 	return lang + "\tf\tk\ti\tfn\ts\tt\ttrue\tfalse\t" + class + "\tfalse\tfalse\n"
