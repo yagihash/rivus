@@ -166,6 +166,10 @@ func (s *state) transfer(in *sg.Instr) {
 		}
 		src := suffix(base, field)
 		al := s.aliasSuffix(in.Args[0], field)
+		if s.order != nil {
+			s.order.readAt = in // as for a load (cellorder.go)
+			defer func() { s.order.readAt = nil }()
+		}
 		if in.IR.Folded {
 			s.copyLocsAlias(src, []Loc{{own(dst), ""}}, al, nil, "load", in, s.globalNote(src, in.Pos))
 		} else {
