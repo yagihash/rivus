@@ -263,6 +263,7 @@ Usage:
   rivus graph callees [-graph <file> | -C <dir>] [--depth N] [--limit K] [--include-builtin] [--refs] [filters] <target>
   rivus graph impls   [-graph <file> | -C <dir>] [--limit K] [--avoid <symbol>] [--avoid-call <file:line:col>] [--only-impl <type>] <interface method>
   rivus graph dispatchers [-graph <file> | -C <dir>] [--limit K] [--avoid <symbol>] [--avoid-call <file:line:col>] [--only-impl <type>] <implementation>
+  rivus graph calls   [-graph <file> | -C <dir>] [--include-deps]
   rivus graph path    [-graph <file> | -C <dir>] (--from <target> | --from-entry) --to <target> [--limit K] [--hubs | --refs | --no-refs] [filters]
 
 Filters (they may be given again, and the answer's "filters" says each one):
@@ -279,6 +280,8 @@ Commands:
   callers  the functions that call the target (backwards)
   callees  the functions the target calls (forwards)
            (--refs adds the references: edges of kind ref, the functions a function holds as values, or that hold it)
+  calls    every call edge as a JSON line (JSON Lines, in a fixed order), with the position of the call and of the callee's
+           declaration, and the calls that reach no function ("unresolved"); the same call graph that "rivus analyze" walks
   path     up to K ways from one target to the other, shortest first. It looks at the static calls, then (if
            there is none) at the dynamic ones, then (if there is still none) at the calls of more than 20
            candidates, "hubs", then (if there is still none) through references: a function named as a value
