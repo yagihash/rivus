@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sort"
 	"strings"
 )
 
@@ -15,6 +16,18 @@ import (
 // A language that only pr has is not judged.
 func CheckBaselineAgainstBase(base, pr RatchetFile) []string {
 	return checkCountsAgainstBase(base.counts(), pr.counts())
+}
+
+// goneLanguages returns the languages of base that pr does not have. A warning cannot cover them: the rows of a gone language cannot be listed.
+func goneLanguages(base, pr RatchetFile) []string {
+	var out []string
+	for l := range base {
+		if _, ok := pr[l]; !ok {
+			out = append(out, l)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 func readBaselineFile(path string) (RatchetFile, error) {
@@ -91,7 +104,7 @@ func movedRows(rows io.Reader, classes map[string]map[string]bool) ([]string, er
 
 // baselineAgainstBaseMain is `benchcmp ratchet -base BASE_BASELINE [-baseline PR_BASELINE] [-warn [-rows rows.tsv]]`; it returns the exit code.
 // With warn, a baseline that is worse is a warning (exit 0): it prints the metrics that got worse and, when rowsPath is given, the rows of the classes
-// that moved. A baseline that cannot be read still fails.
+// that moved. A baseline that cannot be read, or one that lacks a language of the base, still fails.
 func baselineAgainstBaseMain(basePath, prPath string, warn bool, rowsPath string, stdout, stderr io.Writer) int {
 	base, err := readBaselineFile(basePath)
 	if err != nil {
@@ -114,6 +127,10 @@ func baselineAgainstBaseMain(basePath, prPath string, warn bool, rowsPath string
 			fmt.Fprintln(stderr, s)
 		}
 		fmt.Fprintln(stderr, "do not loosen the baseline in a change: see scripts/benchcmp/README.md (the baseline is loosened by the user)")
+		return 1
+	}
+	if gone := goneLanguages(base, pr); len(gone) > 0 {
+		fmt.Fprintf(stderr, "benchcmp ratchet: FAIL (a language of the baseline of the base is gone from the baseline of this change, which a warning does not cover: %s)\n", strings.Join(gone, ", "))
 		return 1
 	}
 	fmt.Fprintln(stdout, "benchcmp ratchet: WARN (the baseline of this change is worse than the one of the base; this change only changes the definition or the ground truth)")

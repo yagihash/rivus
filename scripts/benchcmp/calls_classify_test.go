@@ -198,6 +198,22 @@ func TestClassifyCallsExtra(t *testing.T) {
 	}
 }
 
+// Files are collected by their base name, so a ground truth that names the main.go (or main.dart) of a fixture makes the whole file the scope of extra:
+// an edge of the driver in it is compared with the other edges of that file, once its function ran (a line is in it). When no line names main.go the
+// edges of the driver stay out (TestClassifyCallsExtra). This pins both sides.
+func TestClassifyCallsDriverFileNamed(t *testing.T) {
+	site, first, second := p("main.go", 61, 2), p("main.go", 5, 6), p("main.go", 9, 6)
+	tr := []CallTruth{truth(site, first, "first", false)}
+	res := &CallResult{src: goSource(), Edges: []CallEdge{
+		edge(site, first, "p.main", "p.first", "static"),
+		edge(p("main.go", 62, 2), second, "p.main", "p.second", "static"),  // main ran (a line is in it) and main.go is named: extra
+		edge(p("other.go", 3, 2), second, "p.other", "p.second", "static"), // another file that no line names: out of scope
+	}}
+	if got := classes(ClassifyCalls("go", "fx", tr, res)); !reflect.DeepEqual(got, []string{"edge", "extra"}) {
+		t.Fatalf("classes = %v", got)
+	}
+}
+
 // A deferred call: the ground truth has the place where it ran (the end of the function) and the `defer` statement (stmt); rivus has the edge at the
 // statement. The statement counts only for a deferred call.
 func TestClassifyCallsDeferStmt(t *testing.T) {

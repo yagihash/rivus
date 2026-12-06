@@ -37,6 +37,7 @@ func TestLimitsConfig(t *testing.T) {
 	for name, in := range map[string]string{
 		"not gated":    `{"shapes":[{"name":"a","gen_shapes":"scc","param":"ring","base":10,"gate":["x"],"max_ratio":2,"limits":{"y":1.3}}]}`,
 		"not positive": `{"shapes":[{"name":"a","gen_shapes":"scc","param":"ring","base":10,"gate":["x"],"max_ratio":2,"limits":{"x":0}}]}`,
+		"in defaults":  `{"defaults":{"limits":{"x":1.3}},"shapes":[{"name":"a","gen_shapes":"scc","param":"ring","base":10,"steps":3,"gate":["x"],"max_ratio":2}]}`,
 	} {
 		if _, err := loadConfig(writeConfig(t, in)); err == nil {
 			t.Errorf("%s: no error", name)

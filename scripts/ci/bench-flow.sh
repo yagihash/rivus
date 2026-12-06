@@ -12,8 +12,12 @@ source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
 rm -rf "$out"
 export BENCH_LANGS=${BENCH_LANGS:-go,dart}
+# every temporary file of this script lives in one directory, removed when the script ends
+work=$(mktemp -d "$TMP_DIR/bench-flow.XXXXXX")
+trap 'rm -rf "$work"' EXIT
 # the output and the call graph (analyze -graph) of rivus analyze are kept for the calls (same flags and rules): one extraction of a fixture, not two
-export BENCH_ANALYSIS_DIR=$(mktemp -d "$TMP_DIR/bench-analysis.XXXXXX")
+export BENCH_ANALYSIS_DIR=$work/analysis
+mkdir -p "$BENCH_ANALYSIS_DIR"
 make bench-flow BENCH_OUT="$out"
 # rows.tsv has a header line
 need_nonzero "rows classified" "$(awk 'END { print (NR > 1 ? NR - 1 : 0) }' "$out/rows.tsv")"
@@ -30,10 +34,10 @@ if [ -z "${RIVUS_DART_EXTRACTOR:-}" ] && [ -x "${BENCH_CACHE:-$TMP_DIR/rivus-ben
 fi
 scripts/ci/bench-calls.sh "$out" || calls_status=$?
 # the ratchet: the counts of the rows against the baseline (a language that is not in the baseline, or not measured, fails)
-# its output (the reason of a FAIL too) goes into summary.md, so that it stays in the artifact; the exit status is the ratchet's
+# its output (the reason of a FAIL too) goes into summary.md, which is built into the site (Pages) and printed to the log; the exit status is the ratchet's
 # benchcmp is built first and then run, not `go run`: the messages of the go command (a toolchain that is downloaded, for one) go to stderr and would mix
 # into summary.md, which is published as latest/summary.md.
-benchcmp=$(mktemp -d "$TMP_DIR/benchcmp.XXXXXX")/benchcmp
+benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
 ratchet_status=0
 ratchet_out=$("$benchcmp" ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline.json 2>&1) || ratchet_status=$?
@@ -44,7 +48,7 @@ base_status=0
 if [ -z "${BASE_SHA:-}" ]; then
   base_out="benchcmp ratchet -base: skipped (no BASE_SHA: not a pull request)"
 else
-  base_file=$(mktemp)
+  base_file=$work/base-baseline.json
   # a public repository: no credentials are needed. The checkout has depth 1, so the base commit is fetched.
   if git fetch --quiet --depth=1 origin "$BASE_SHA" && git show "$BASE_SHA:scripts/bench/baseline.json" >"$base_file"; then
     # the files this change touches; when they cannot be known the mode is fail (the stricter one)
@@ -62,7 +66,6 @@ else
     base_out="benchcmp ratchet -base: FAIL (could not get scripts/bench/baseline.json of the base commit $BASE_SHA)"
     base_status=1
   fi
-  rm -f "$base_file"
 fi
 printf '%s\n' "$base_out" | tee -a "$out/summary.md" >&2
 [ "$calls_status" -eq 0 ] || log "bench-calls failed (exit $calls_status)"
