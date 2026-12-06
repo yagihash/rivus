@@ -1,45 +1,27 @@
-# Go の構造的な誤検出(`false_positive`)1 行: 原因
+# Go の構造的な誤検出(`false_positive`)0 行: 直った経緯
 
-- 測った rivus: 7dbd460c(作業ツリーは clean)
+- 測った rivus: b7150af1 に、nil のチャネルの `case` を選ばれないとする変更(`internal/frontend/goir/goir.go` の `neverChosenCase`、`deadBlocks`)を足したもの
 - rivus-bench: v0.2.0(`5c4aa164`、`scripts/bench/rivus-bench.version`)
-- 数: `BENCH_LANGS=go bash scripts/bench/flow.sh` の `rows.tsv` で、Go の `class = false_positive` は **1 行**(`commclause--nil-channel` の `ctrl_1`)。`scripts/bench/baseline.json` と同じ(Go: match 173、match_caveat 55、silent_miss 0、false_positive 1)。ほかに `uncertain_false_positive` が 6 行ある(下の「uncertainty つきの誤検出」)。
-
-これは解析の精度の話である。解析のコード(`internal/`、`cmd/`)はこの文書では変えない。直し方は案として書く。
+- 数: `BENCH_LANGS=go make bench-flow` の `rows.tsv` で、Go の `class = false_positive` は **0 行**。`scripts/bench/baseline.json` と同じ(Go: match 173、match_caveat 55、silent_miss 0、false_positive 0)。`uncertain_false_positive` は 6 行(下)。2 回走らせて `rows.tsv` が同じことを確かめた。
 
 ## 確かめ方
 
 - `flow.sh` が通す `-numeric-taint` つきで測った(benchcmp は常に `-numeric-taint` を渡す)。
-- 経路は、`rivus analyze -no-builtin-sources-sinks -no-project-rules -numeric-taint -detail snippet`(ルールは `scripts/benchcmp/rules.go.yaml.tmpl` と同じ `source()` と `sink()`)を `fixtures/go/commclause--nil-channel` にかけ、`ctrl_1` の finding の `paths[].steps[]` を読んだ。
-- 既定のフラグ(`-numeric-taint` なし)では、フィクスチャの値が `int` なので、この行は検出されない(`numeric_stop` が 48 行目に出て、finding が 0 件)。同じ原因が既定のフラグで出るかは、`int` を `string` に置き換えた同じ形のコードで確かめた(下)。
+- 既定のフラグ(`-numeric-taint` なし)では、フィクスチャの値が `int` なので、この行は `numeric_stop` で検出されない。既定のフラグで効くかは、`string` にした同じ形のコード(`testdata/go/cases/nilselect`)で、既定のオプションの `internal/taint/nilselect_test.go` が確かめる。
 
-## commclause--nil-channel / ctrl_1
+## commclause--nil-channel / ctrl_1(直した: `control_ok`)
 
-フィクスチャ: `fixtures/go/commclause--nil-channel/fixture.go` の `ctrl_1`(source は 48:11、sink は 52:2。`rows.tsv` の位置)。
+フィクスチャ: `fixtures/go/commclause--nil-channel/fixture.go` の `ctrl_1`。`var none chan int` は一度も代入されない nil のチャネルで、`case v := <-none:` は決して選ばれない。その本体の `source()` が `sink(r)` に届くのが誤検出だった(原因のステップは本体の `source()`。rivus は `select` の `case` の本体をどれも実行されうるとしていた)。
 
-```go
-func ctrl_1() {
-	var none chan int          // 41: 一度も代入されない nil のチャネル
-	ch := make(chan int, 1)
-	a := 10
-	ch <- a
-	r := 0
-	select {
-	case v := <-none:          // 47: nil のチャネルの受けは、決して準備ができない
-		r = v + source()       // 48
-	case v := <-ch:
-		r = v
-	}
-	sink(r)                    // 52
-}
-```
+直し方(A、解析で直す): `internal/frontend/goir/goir.go` が、`select` の `case` を選ぶ分岐(`select` の index を定数と比べる `if`)を見て、その `case` のチャネルが次のどちらかなら、本体のブロックを「どこからも来ない」ものとして空にする(`TermUnreachable`)。taint のエンジンは、関数のブロックを辺に関係なくすべて読むので、辺を落とすだけでは足りず、ブロックの命令を出さない。
+- nil の定数。
+- 関数の局所変数で、宣言だけされ(`Alloc` の使い道が読みだけ)、書かれず、アドレスも取られず(読み以外の使い道がない)、閉包にも捕まえられていない(捕まえられると `Heap` になる)もの。
 
-正解は「流れない」。`none` は nil のチャネルで、その `case` は選ばれない。`source()` が動くのは選ばれない側の本体だけなので、`sink(r)` に届くのは `ch` から受けた 10 である。
+言い切れないとき(代入がある、アドレスを取る、閉包に捕まえられる、引数、フィールドなど)は、今までどおり全部の `case` を実行されうるとする(過大近似)。`testdata/go/cases/nilselect` の `AssignedF`、`AddrF` がそれを固定し、対の `OtherRecvF`(正解は流れる)も流れる。`rows.tsv` の `flow_nil_other` は `match_caveat` のまま。ほかの `select` の行の分類は動かない(`rows.tsv` の差は `commclause--nil-channel` の `ctrl_1` の 1 行だけ)。
 
-- 経路(`-numeric-taint`): 48:17 `source()`(source)→ 48:9 `r = v + source()`(operation)→ 52:6 `sink(r)`(sink)。finding に uncertainty は付かない(だから `false_positive` で、`uncertain_false_positive` ではない)。
-- **原因のステップ: 48:17**(選ばれない `case` の本体の `source()`)。rivus は `select` を「その通信が順に並んだもの。どれが起こるかは値ではない」として扱い(`internal/frontend/goir/goir.go` の `ssa.Select`)、`case` の本体はどれも実行されうるとする。`none` が nil で、その `case` が決して選ばれないことは見ていない。
-- 対の行 `flow_nil_other`(正解は流れる)は、`ch` から受けた値が `sink` に届くので `match_caveat` になる(`concurrency` と `container_element_imprecision`、29:5 と 31:2)。`ctrl_1` の側には、その注も付かない: `source()` は `ch` を通らず、`r = v + source()` の中で値に直接入る。
-- 既定のフラグ(`-numeric-taint` なし)で同じ原因が出るか: **出る**。`int` を `string` に置き換えた同じ形のコード(`var none chan string`、`r = v + source()`)を、既定のフラグで解析すると、48:17 に相当する行の `source()` から、`r = v + source()`、`sink(r)` までの同じ 3 ステップの経路が出て、uncertainty は付かない(`-numeric-taint` つきでも同じ)。つまり、この行が既定のフラグで検出されないのは、`int` が数値で止まるためで、原因が無いからではない。
-- 直し方の案(今回は直さない): (1) `var none chan T` が一度も代入されず、ほかに書く命令がない(アドレスが外に出ない)ことを、`select` の `case` の受け・送りで見て、その `case` を選ばれないものとして扱う(nil のチャネルの定数伝播)。(2) 直さずに、nil かもしれないチャネルの `case` に uncertainty を出す(流れは止めない)。`select` の処理は `internal/frontend/goir/goir.go`(`ssa.Select`)と、チャネルのセルを扱う `internal/taint` の `channelNote`。
+既定のフラグ(`-numeric-taint` なし)でも効く: テストの値は `string` で、既定のオプションで走る。
+
+注意: `internal/irssa` の go/ssa との突き合わせ(`check_test.go`)は、選ばれない `case` のある関数を、本体の定義が IR に無いので飛ばす(`goir.HasNeverChosenCase`)。
 
 ## uncertainty つきの誤検出(`uncertain_false_positive`)6 行
 
