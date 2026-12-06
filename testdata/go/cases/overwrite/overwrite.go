@@ -1,0 +1,134 @@
+// Package overwrite: a store to a cell of the function (a variable whose address is taken, a struct that is a value) takes
+// away what was written there before, where it runs before the read on every way to it. A function whose name ends in F has
+// a flow, one that ends in C has none.
+package overwrite
+
+import "example.com/cases/lib"
+
+type pair struct{ f, g string }
+
+func keep(p *string) { _ = p }
+
+// the second write to x runs before the read through p
+func AmpC() {
+	x := lib.Source()
+	p := &x
+	x = "k"
+	lib.SinkAny(*p)
+}
+
+func AmpF() {
+	x := lib.Source()
+	p := &x
+	lib.SinkAny(*p)
+}
+
+// the same for a field of a struct
+func FieldC() {
+	var a pair
+	a.f = lib.Source()
+	a.f = "k"
+	lib.SinkAny(a.f)
+}
+
+// the other field is not overwritten
+func FieldF() {
+	var a pair
+	a.f = lib.Source()
+	a.g = "k"
+	lib.SinkAny(a.f)
+}
+
+// the whole struct is written again
+func WholeC() {
+	var a pair
+	a.f = lib.Source()
+	a = pair{"x", "y"}
+	lib.SinkAny(a.f)
+}
+
+// only one of the branches overwrites
+func BranchF(c bool) {
+	x := lib.Source()
+	p := &x
+	if c {
+		x = "k"
+	}
+	lib.SinkAny(*p)
+}
+
+// both overwrite
+func BothBranchesC(c bool) {
+	x := lib.Source()
+	p := &x
+	if c {
+		x = "k"
+	} else {
+		x = "j"
+	}
+	lib.SinkAny(*p)
+}
+
+// the address leaves: the callee may write x
+func EscapedF() {
+	x := lib.Source()
+	p := &x
+	keep(p)
+	x = "k"
+	lib.SinkAny(*p)
+}
+
+// the overwrite is after the read
+func AfterF() {
+	x := lib.Source()
+	p := &x
+	lib.SinkAny(*p)
+	x = "k"
+}
+
+// the source is written in the loop, after the read: the next round reads it
+func LoopF(n int) {
+	x := "k"
+	p := &x
+	for i := 0; i < n; i++ {
+		lib.SinkAny(*p)
+		x = lib.Source()
+	}
+}
+
+// the overwrite is before the read in every round
+func LoopC(n int) {
+	x := "k"
+	p := &x
+	for i := 0; i < n; i++ {
+		x = "k"
+		lib.SinkAny(*p)
+		x = lib.Source()
+	}
+}
+
+// the overwrite is in the loop: it may not run
+func LoopBodyF(n int) {
+	x := lib.Source()
+	p := &x
+	for i := 0; i < n; i++ {
+		x = "k"
+	}
+	lib.SinkAny(*p)
+}
+
+// the overwrite is of a field, the source of the whole value
+func PartF() {
+	a := pair{lib.Source(), "y"}
+	p := &a
+	a.g = "k"
+	lib.SinkAny(p.f)
+}
+
+// the source is written after the overwrite
+func SourceLaterF() {
+	x := "k"
+	p := &x
+	x = lib.Source()
+	lib.SinkAny(*p)
+}

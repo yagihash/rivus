@@ -7,7 +7,7 @@ import (
 // copyLoc copies the structure below src to dst.
 func (s *state) copyLoc(src, dst Loc, w func(f found) *why) {
 	for _, f := range s.collect(src) {
-		if s.order != nil && s.unseenAtRead(f.Cell.Root) {
+		if s.order != nil && s.unseenAtRead(f) {
 			continue
 		}
 		rel := f.Rel
