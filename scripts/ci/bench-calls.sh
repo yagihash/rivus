@@ -39,6 +39,8 @@ $bad"
   rm -f "$TMP_DIR/calls-rows.$$" "$TMP_DIR/calls-json.$$"
 }
 check_rows "$out"
+# the counts go into the log too (the first numbers of a change are read from it)
+cat "$out/calls-summary.md" >&2
 
 if [ "${BENCH_CALLS_REPEAT:-}" = 1 ]; then
   again=$(mktemp -d "$TMP_DIR/bench-calls-again.XXXXXX")
