@@ -378,7 +378,7 @@ CI の実行(`bench-flow` は `-numeric-taint` などの `rivusFlags` つき、`
 
 #### 2. 文字列の行のサイレントな見逃しと構造的な誤検出は Go と Dart で 0
 
-48804c06 で、Go も Dart も `silent_miss` 0、`false_positive` 0(上の表)。`baseline-default.json`(Go は `match` 162 / `match_caveat` 35、Dart は 235 / 40)の `silent_miss`、`false_positive`、`match` を、ラチェットが毎回一致で確かめている(Pages の Dart の `match_caveat` は 34 で、基準の 40 と違う。`match_caveat` は参考で判定に使わず、違う理由は確かめていない)。
+48804c06 で、Go も Dart も `silent_miss` 0、`false_positive` 0(上の表)。`baseline-default.json`(Go は `match` 162 / `match_caveat` 35、Dart は 235 / 40)の `silent_miss`、`false_positive`、`match` を、ラチェットが毎回一致で確かめている(Dart の `match_caveat` は、基準も測った数も 34 に揃えた。以前の基準 40 は、#872 が Dart の A の 6 行(yield-value、async-star-yield、sync-star-yield、await-for-elem、foreachpat-second、declared-element)の注を外す前の数で、#872 は `baseline.json` の Dart(`match_caveat` 80 → 68、`match` 506 → 518)だけを直して `baseline-default.json` を直さなかった。移った 6 行の分類は `match_caveat` → `match` で、`implicit_*` には動いていない。このため `match` 229 → 235 と `match_caveat` 40 → 34 は同じ 6 行の動き。Go は `match` 162 / `match_caveat` 35 で、測った数と同じ。`match_caveat` は `baseline.json` と同じく参考で、ラチェットは見ない。意図どおりで、変えていない)。
 
 0 でない行は、`uncertainty` つきの悪い行(`uncertain_miss`、`uncertain_false_positive`)で、Go だけにある。これは `silent_miss` でも `false_positive` でもない(印が付いている)。数は Go の `uncertain_miss` 11(#875 で 1 増えた)と `uncertain_false_positive` 6。原因は `scripts/bench/string-rows-v030.md` の「悪い行は増えていない」と同じ形(クロージャ・`defer`・`recover`・イテレータを通る流れ、要素を区別しない `ctrl-2`)で、増えた 1 行は `strings-map` のコールバックを通る流れ(#875。呼びに uncertainty が付くようになった)。Dart は 0。
 
