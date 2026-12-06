@@ -1,0 +1,65 @@
+package graphdb
+
+import (
+	"database/sql"
+	"fmt"
+)
+
+// CallEdge is one row of the listing of every call: a call site and one function it may reach. A call site that
+// reaches no function (a builtin, or a call whose callee is not known) has one row with no target (ToFID is "").
+// It is the same call graph that the taint analysis walks: the file is written from the sg.Program that the analysis
+// uses, so nothing here is derived again.
+type CallEdge struct {
+	CallSite int64
+	// Caller is the ID of the function that holds the call.
+	Caller string
+	// File, Line and Col are the position of the call (Line 0: the call has no position in the source, as the calls
+	// that the SSA builder adds for a defer).
+	File      string
+	Line, Col int
+	Kind      string
+	// Callee is the name the call gives (set when no function says it, as for a call through an interface).
+	Callee string
+	NCand  int
+	// The target: ID, symbol, and the position of the declaration (File "" for a function without a body or a position).
+	ToFID, ToSymbol string
+	ToFile          string
+	ToLine, ToCol   int
+	ToHasBody       bool
+}
+
+// WalkCalls calls fn for every call site of the functions of the code (of the dependencies too, with deps), one row for
+// each function that the call may reach, in an order that does not depend on how the file was written: by the file,
+// line and column of the call, then the caller, then the callee. It stops at the first error of fn.
+func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
+	q := `SELECT c.id, cf.fid, coalesce(fl.path,''), c.line, c.col, c.kind, coalesce(c.callee,''), c.ncand,
+		coalesce(tf.fid,''), coalesce(tf.symbol,''), coalesce(tfl.path,''), coalesce(tf.line,0), coalesce(tf.col,0), coalesce(tf.has_body,0)
+	FROM callsites c
+	JOIN funcs cf ON cf.id = c.func_id
+	LEFT JOIN files fl ON fl.id = c.file_id
+	LEFT JOIN edges e ON e.callsite_id = c.id
+	LEFT JOIN funcs tf ON tf.id = e.to_func
+	LEFT JOIN files tfl ON tfl.id = tf.file_id`
+	if !deps {
+		q += ` WHERE cf.dep = 0`
+	}
+	q += ` ORDER BY coalesce(fl.path,''), c.line, c.col, cf.fid, c.kind, coalesce(c.callee,''), coalesce(tf.fid,''), c.id`
+	rows, err := d.db.Query(q)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var e CallEdge
+		var body sql.NullInt64
+		if err := rows.Scan(&e.CallSite, &e.Caller, &e.File, &e.Line, &e.Col, &e.Kind, &e.Callee, &e.NCand,
+			&e.ToFID, &e.ToSymbol, &e.ToFile, &e.ToLine, &e.ToCol, &body); err != nil {
+			return fmt.Errorf("read calls: %w", err)
+		}
+		e.ToHasBody = body.Int64 != 0
+		if err := fn(e); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
