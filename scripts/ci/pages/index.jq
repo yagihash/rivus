@@ -63,6 +63,13 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
   ($l.value.kinds | to_entries[] | "<tr><td>" + (.key | esc) + "</td>" + ([sev[] as $c | "<td class=\"r" + (if (.value[$c] // 0) == 0 then " z" else "" end) + "\">" + (.value[$c] // 0 | tostring) + "</td>"] | join("")) + "</tr>"),
   "</tbody></table></details></section>"),
 "</div>",
+(if $cov.default_flags == null then empty else
+  $cov.default_flags as $d
+  | "<h2 id=\"default-flags\">既定のフラグ(文字列の行)</h2><p class=\"lead\">上の表は <code>-numeric-taint</code> を付けて測っています。この表は、<code>rivus analyze \($d.rivus_flags | join(" ") | esc)</code> のように、<code>-numeric-taint</code> を付けずに測った、<code>type: string</code> の行だけの表です(整数の行は、既定のフラグでは値を追わないので、対象外で、数えていません)。行ごとの分類は <a href=\"latest/default/rows.tsv\">latest/default/rows.tsv</a> にあります。</p>",
+    "<table><thead><tr><th>言語</th><th class=\"r\">行</th>" + ([sev[] | "<th class=\"r k k-" + . + "\" title=\"" + (names[.] | esc) + "\">" + sw + "</th>"] | join("")) + "</tr></thead><tbody>",
+    ($d.langs | to_entries[] | "<tr><td>" + (.key | esc) + "</td><td class=\"r\">" + (total(.value.total) | tostring) + "</td>" + ([sev[] as $c | "<td class=\"r" + (if (.value.total[$c] // 0) == 0 then " z" else "" end) + "\">" + (.value.total[$c] // 0 | tostring) + "</td>"] | join("")) + "</tr>"),
+    "<tr><td><b>合計</b></td><td class=\"r\">" + (total($d.total) | tostring) + "</td>" + ([sev[] as $c | "<td class=\"r\">" + ($d.total[$c] // 0 | tostring) + "</td>"] | join("")) + "</tr></tbody></table>"
+end),
 "<h2 id=\"trend\">推移</h2><div class=\"trend\"><p class=\"sub\">コミットごとのサイレントな見逃しの数です(右が新しい)。下がるほどよい。</p>",
 "<svg viewBox=\"0 0 \($W) 210\" role=\"img\" aria-label=\"サイレントな見逃しの推移: " + ([$sm[] | tostring] | join(", ")) + "\"><line class=\"ax\" x1=\"40\" y1=\"170\" x2=\"\($W - 40)\" y2=\"170\"/><line class=\"ax\" x1=\"40\" y1=\"30\" x2=\"\($W - 40)\" y2=\"30\"/><text x=\"4\" y=\"34\">\($top)</text><text x=\"4\" y=\"174\">0</text>",
 (if $hn > 1 then

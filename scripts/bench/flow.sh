@@ -3,12 +3,19 @@
 # Usage: scripts/bench/flow.sh [output directory (default: bench-out)]
 # Writes <dir>/rows.tsv (a line per row of the ground truth) and <dir>/summary.md (the counts, headed by the commit of rivus and the one of rivus-bench).
 # BENCH_ANALYSIS_DIR (optional): where the output of rivus analyze is kept.
+# BENCH_FLOW_FLAGS=default measures without -numeric-taint and only the rows of type string (benchcmp -default-flags); the default (numeric) measures all rows with -numeric-taint.
 # BENCH_LANGS (default go,dart) is the list of languages: a language that cannot be run here fails the run, it is never skipped. RIVUS_BENCH: see fetch.sh.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT"
 out=${1:-bench-out}
 langs=${BENCH_LANGS:-go,dart}
+flow_flags=${BENCH_FLOW_FLAGS:-numeric}
+case "$flow_flags" in
+  numeric) flags_arg=(); flags_note="rivus analyze -no-builtin-sources-sinks -no-project-rules -numeric-taint (every row)" ;;
+  default) flags_arg=(-default-flags); flags_note="rivus analyze -no-builtin-sources-sinks -no-project-rules (without -numeric-taint; only the rows of type string)" ;;
+  *) echo "error: BENCH_FLOW_FLAGS must be numeric or default" >&2; exit 1 ;;
+esac
 [ -x ./rivus ] || { echo "error: ./rivus is not built (make bench-flow builds it)" >&2; exit 1; }
 
 bench=$(scripts/bench/fetch.sh)
@@ -33,13 +40,14 @@ esac
 mkdir -p "$out"
 body=$(mktemp "${TMPDIR:-/tmp}/bench-summary.XXXXXX")
 trap 'rm -f "$body"' EXIT
-go run ./scripts/benchcmp ${BENCH_ANALYSIS_DIR:+-analysis-dir "$BENCH_ANALYSIS_DIR"} -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" -tsv "$out/rows.tsv" -summary "$body"
+go run ./scripts/benchcmp ${BENCH_ANALYSIS_DIR:+-analysis-dir "$BENCH_ANALYSIS_DIR"} -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" ${flags_arg[@]+"${flags_arg[@]}"} -tsv "$out/rows.tsv" -summary "$body"
 {
   echo "# rivus: the flow of values"
   echo
   echo "- rivus: $rivus_sha"
   echo "- rivus-bench: $bench_sha"
   echo "- languages: $langs"
+  echo "- flags: $flags_note"
   echo
   cat "$body"
 } > "$out/summary.md"

@@ -92,6 +92,16 @@ cov=$(jq -n --slurpfile rows_a "$tmp/rows.json" --argjson classes "$classes" --a
     languages: ($rows | map(.lang) | unique),
     total: ($rows | tally), line_only: ($rows | marked("line_only")), approx: ($rows | marked("approx")),
     langs: ($rows | group_by(.lang) | map({key: .[0].lang, value: {total: tally, line_only: marked("line_only"), approx: marked("approx"), kinds: (group_by(.kind) | map({key: .[0].kind, value: tally}) | from_entries)}}) | from_entries) }')
+# The flow of values with the default flags (bench-flow.sh: $art/default/rows.tsv, only the rows of type string): the counts, with the flags (those of the measurement above without -numeric-taint).
+# The columns of the class and of the language are read by their place (the first columns of rows.tsv do not move). An artifact without it (from before) has null.
+default_flags=null
+if [ -s "$art/default/rows.tsv" ]; then
+  default_flags=$(jq -R -s -c --argjson classes "$classes" --argjson flags "$rivus_flags" '
+    split("\n") | map(select(length > 0) | split("\t")) | .[1:] | map({lang: .[0], class: .[9]}) as $rows
+    | if ($rows | length) == 0 then error("default/rows.tsv has no rows") else . end
+    | def tally: . as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c)) | length));
+      {rivus_flags: ($flags | map(select(. != "-numeric-taint"))), total: ($rows | tally), langs: ($rows | group_by(.lang) | map({key: .[0].lang, value: {total: tally}}) | from_entries)}' "$art/default/rows.tsv") || die "default/rows.tsv cannot be read"
+fi
 # The scale watch of this run, as it goes into the history: the counts of work, the times and the memory of every size, and the ratios that are gated.
 scale=null
 if [ -s "$art/scale/scale.json" ]; then
@@ -99,7 +109,7 @@ if [ -s "$art/scale/scale.json" ]; then
     ratios: [.ratios[] | select(.gated) | {metric, from_n: .from_n, to_n: .to_n, ratio, limit, infinite: (.infinite // false), ok}]}]}' "$art/scale/scale.json")
   need_nonzero "shapes of the scale watch" "$(jq '.shapes | length' <<<"$scale")"
 fi
-cov=$(jq --argjson scale "$scale" --argjson calls "$calls" '. + {scale: $scale, calls: $calls}' <<<"$cov")
+cov=$(jq --argjson scale "$scale" --argjson calls "$calls" --argjson default_flags "$default_flags" '. + {scale: $scale, calls: $calls, default_flags: $default_flags}' <<<"$cov")
 jq -S . <<<"$cov" > "$site/coverage.json"
 
 # History: append this commit unless it is there already. No history is an empty start.
