@@ -189,6 +189,9 @@ func (s *state) transfer(in *sg.Instr) {
 		s.fieldSources(in, s.locs(in.Args[0]), in.IR.Path[0].Field)
 
 	case ir.OpIndexLoad:
+		if len(in.Args) == 2 && isRangeIndex(in.Args[1]) {
+			defer s.seqFor(in, false)() // the element a range over a slice or an array reads
+		}
 		dst := in.Dsts[0]
 		src := s.elemLocs(in, s.locs(in.Args[0]), pointerLike(dst))
 		if s.eng.opts.CharTaint {
@@ -298,8 +301,10 @@ func (s *state) callInstr(in *sg.Instr) {
 	}
 	switch in.Callee.Symbol {
 	case symChanSend:
+		defer s.seqFor(in, true)()
 		s.store(in, s.locs(in.Args[0]), in.Args[1], "[]", s.channelNote(in.Pos))
 	case symChanRecv:
+		defer s.seqFor(in, false)()
 		dst := in.Dsts[0]
 		s.loadInto(in, Loc{own(dst), ""}, suffix(s.locs(in.Args[0]), "[]"), pointerLike(dst), "receive", s.channelNote(in.Pos))
 	case symRangeStart:
@@ -312,6 +317,7 @@ func (s *state) callInstr(in *sg.Instr) {
 			s.copyLocs(iter, []Loc{{own(in.Dsts[2]), ""}}, "range value", in)
 			s.markChar = false
 		} else {
+			defer s.seqFor(in, false)()
 			s.loadInto(in, Loc{own(in.Dsts[2]), ""}, suffix(iter, "[]"), pointerLike(in.Dsts[2]), "range value", nil)
 		}
 	case symRunDefers:

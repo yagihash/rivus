@@ -149,10 +149,12 @@ type state struct {
 	// (-char-taint). noChar: the call being applied is a model or an unmodelled call: what it puts into a number is
 	// not (a length, a count, a parse of the text), whatever its operands hold.
 	markChar, noChar bool
-	truncated        bool
-	widened          bool
-	adds             int
-	exceeded         bool
+	// seqAt: the range or the channel operation being transferred (seqmark.go): the notes of its hops are marked.
+	seqAt     *seqCtx
+	truncated bool
+	widened   bool
+	adds      int
+	exceeded  bool
 	// exceededBy says which limit stopped the analysis (degBudget, degFuncTimeout, degRunTimeout)
 	exceededBy uint8
 }
