@@ -701,6 +701,9 @@ jobs:
         run: scripts/ci/script-tests.sh
       - name: Measure
         run: scripts/ci/bench-flow.sh bench-out
+        env:
+          # the base commit of a pull request (empty on a push): bench-flow.sh checks that baseline.json is not worse than the base's
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
 
   # The release pull request of tagpr (its branch starts with `tagpr-from-`): the files that changed are CHANGELOG.md only, and the CI of the base
   # commit (a push to main) passed (waits up to 15 minutes for it). The code is the one of that commit, so what ran there is not run again. If another
