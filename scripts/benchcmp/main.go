@@ -96,11 +96,7 @@ func output(rows []Row, tsvFile, summaryFile string) error {
 		return err
 	}
 	if err := writeTo(summaryFile, func(w io.Writer) error {
-		ty := NewTally(rows)
-		if err := WriteSummary(w, ty); err != nil {
-			return err
-		}
-		return WriteNotes(w, ty)
+		return writeByType(w, rows)
 	}); err != nil {
 		return err
 	}

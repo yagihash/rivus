@@ -38,10 +38,8 @@ func dartLang() Lang {
 		Decl: func(bench, fixture string) (func(Pos) Pos, error) {
 			return dartDeclPlace(filepath.Join(bench, "fixtures", "dart", fixture)), nil
 		},
-		Probed: func(bench, fixture string) (func(Pos) bool, error) {
-			return dartProbed(filepath.Join(bench, "fixtures", "dart", fixture)), nil
-		},
-		Check: func(bench string) error { return checkDart(bench, dartExtractor) },
+		Bodiless: func(bench, fixture string) (func(Pos, string) bool, error) { return dartBodiless(bench, fixture) },
+		Check:    func(bench string) error { return checkDart(bench, dartExtractor) },
 	}
 }
 

@@ -11,7 +11,13 @@ benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv .
 
 `-results` は `-bench`(または `$RIVUS_BENCH`)が必須: 位置の直し(下)にフィクスチャのソースが要る。
 
-`-tsv` は 1 行ごとの表(列: lang, fixture, kind, id, func, source, sink, flow, implicit, class, line_only, approx, uncertainty_kinds。並びは lang, fixture, id の順)、`-summary` は言語・kind・分類ごとの数の Markdown 表(既定は標準出力、`-` も標準出力、空は出さない)。
+`-tsv` は 1 行ごとの表(列: lang, fixture, kind, id, func, source, sink, flow, implicit, class, line_only, approx, uncertainty_kinds, type, sink_type。並びは lang, fixture, id の順。`type` と `sink_type` は後ろに足した列で、`scripts/ci/pages-build.sh` は前の列を位置で読む)、`-summary` は言語・kind・分類ごとの数の Markdown 表(既定は標準出力、`-` も標準出力、空は出さない)。
+
+### 値の型(`type`、`sink_type`)
+
+rivus-bench v0.3.0 の正解の行は、全部 `"type": "int"` か `"string"` を持つ(値の型)。`"sink_type"` は、sink の型が source の型と違う行(比較の行の `int` など)にだけ付く。benchcmp は両方を読み、行ごとに持つ(`Truth.Type`、`Truth.SinkType`)。**`type` の無い行(v0.3.0 より前の正解)は失敗にする**(黙って `int` と見なすと、文字列の行が `int` に混ざる)。要約(`summary.md`)は型ごとの節(`## 型: int`、`## 型: string`)に分ける。節の中は、言語・kind ごとの表と、LineOnly・呼び先の近似の表。ラチェット(`baseline.json`)は型を分けず、言語ごとの全部の行を数える。
+
+計測は今のまま `-numeric-taint` 付き。文字列の行の source と sink は、`sourceString()` と `sinkString(v)`(Go はフィクスチャのパッケージの関数、Dart は `package:rivus_bench_rt/rt.dart#sourceString` / `#sinkString`)で、ルール(`rules.go.yaml.tmpl`、`rules.dart.yaml`)に足してある。足さないと、rivus は文字列の source を知らず、文字列の行が全部サイレントな見逃しになる(計測の穴で、rivus の見逃しではない)。
 
 ## 分類
 
@@ -146,10 +152,12 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 
 `extra` のうち、呼び先が **プローブの無いコンストラクタ** の辺は、`extra` に数えず、`extra_unprobed` に数える(G8 の (b))。rivus-bench は、本体のある関数にだけプローブ(`p('fixture.dart:L:C name')`)を入れ、プローブのある関数への呼び出しだけを正解に記録する。本体の無いコンストラクタは、呼ばれても正解に行が出ない。rivus の辺は事実であって、誤りでも正しいとも決めない。
 
-決まり(`CallResult.unprobed`。型の名前や数には頼らない):
+決まり(`CallResult.unprobed`。型の名前や数には頼らない): rivus-bench v0.3.0 の `truth/dart/_bodiless_ctors.json`(本体の無い Dart のコンストラクタの一覧。範囲は rivus-bench の DESIGN.md §3。要素は `fixture`、`line`、`col`、`type`、`name`、`kind`)に、呼び先があること(`Lang.Bodiless`。いまは Dart だけ。`dartBodiless`)。
 
-1. 呼び先の id が `<Type>.new`(名前の無いコンストラクタ。宣言があっても、コンパイラが作ったものでも)。
-2. フィクスチャのソースに、呼び先の宣言の行を指すプローブのラベルが無い(`Lang.Probed`。いまは Dart だけ。`dartProbed`)。宣言の位置が無いもの(`1:1`)もここに入る。読めないファイルは、プローブありとして扱う(何も隠さない)。
+1. 呼び先の名前が、一覧の `name` と同じ(`T`、`T.named`、`T.new`。名前の無いものは `.new` を落として比べる)。呼び先の id は、rivus の `#` の後ろ。
+2. その fixture の要素で、宣言の行が同じ。rivus が宣言の位置を持たないもの(コンパイラが作る既定のコンストラクタ。`1:1`)は、行を比べない。列は比べない(rivus は `extension type` などで、宣言の頭を指す)。
+
+一覧が無い checkout(v0.3.0 より前)は、`benchcmp calls` が失敗する(何も分けずに `extra` に数えない)。以前は、フィクスチャのソースにプローブのラベルが無いことと、id が `<Type>.new` であることからの推測だった。一覧に切り替えても、v0.3.0 の `extra_unprobed`(40)と `extra`(21、Dart)の行は動かなかった。
 
 どちらかを満たさない辺は `extra` のまま。`extra_unprobed` は正解の行ではない(`lines` に入れない)。`calls.tsv` の class、`calls.json` の欄、`calls-summary.md`、Pages に出る。
 

@@ -9,8 +9,13 @@ ruleset: rivus/benchcmp-go@1
 sources:
   - symbol: {{.Package}}.source
     labels: [bench]
+  - symbol: {{.Package}}.sourceString
+    labels: [bench]
 
 sinks:
   - symbol: {{.Package}}.sink
+    args: [0]
+    category: bench
+  - symbol: {{.Package}}.sinkString
     args: [0]
     category: bench

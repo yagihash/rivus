@@ -21,7 +21,9 @@ func TestDartRules(t *testing.T) {
 	if err := yaml.Unmarshal([]byte(r), &v); err != nil {
 		t.Fatalf("not YAML: %v\n%s", err, r)
 	}
-	if len(v.Sources) != 1 || v.Sources[0].Symbol != "package:rivus_bench_rt/rt.dart#source" || len(v.Sinks) != 1 || v.Sinks[0].Symbol != "package:rivus_bench_rt/rt.dart#sink" {
+	// the int source and sink, and the string ones of the rows of type string (rivus-bench v0.3.0)
+	if len(v.Sources) != 2 || v.Sources[0].Symbol != "package:rivus_bench_rt/rt.dart#source" || v.Sources[1].Symbol != "package:rivus_bench_rt/rt.dart#sourceString" ||
+		len(v.Sinks) != 2 || v.Sinks[0].Symbol != "package:rivus_bench_rt/rt.dart#sink" || v.Sinks[1].Symbol != "package:rivus_bench_rt/rt.dart#sinkString" {
 		t.Errorf("sources = %+v, sinks = %+v", v.Sources, v.Sinks)
 	}
 	for _, want := range []string{`"package:rivus_bench_rt/rt.dart#t"`, "pure: true"} {
