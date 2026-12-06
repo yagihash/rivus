@@ -1,0 +1,82 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestSkillCheck(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	skill := func(ref string) string {
+		return "---\nname: rivus\nmetadata:\n  github-ref: " + ref + "\n---\n# body\n"
+	}
+	cases := []struct {
+		name  string
+		body  string // "" with missing: the file does not exist
+		stamp string
+		want  int // exit code; -1: an error that is not a result
+	}{
+		{"same", skill("v0.1.0"), "0.1.0", 0},
+		{"patch differs", skill("v0.1.0"), "0.1.7", 0},
+		{"ref with refs/tags and v in stamp", skill("refs/tags/v0.1.2"), "v0.1.0", 0},
+		{"minor differs", skill("v0.1.0"), "0.2.0", exitSkillMismatch},
+		{"major differs", skill("v1.1.0"), "0.1.0", exitSkillMismatch},
+		{"no github-ref", "---\nname: rivus\n---\nbody\n", "0.1.0", exitSkillUnknown},
+		{"ref is a branch", skill("main"), "0.1.0", exitSkillUnknown},
+		{"empty stamp", skill("v0.1.0"), "", exitSkillUnknown},
+		{"no frontmatter", "# body\n", "0.1.0", -1},
+		{"frontmatter not closed", "---\nname: x\n", "0.1.0", -1},
+		{"frontmatter broken", "---\nname: [x\nmetadata: {\n---\n", "0.1.0", -1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var out bytes.Buffer
+			err := skillCheck(write("SKILL.md", c.body), c.stamp, &out)
+			checkSkillErr(t, err, c.want, out.String())
+		})
+	}
+	t.Run("unreadable", func(t *testing.T) {
+		var out bytes.Buffer
+		err := skillCheck(filepath.Join(dir, "none", "SKILL.md"), "0.1.0", &out)
+		checkSkillErr(t, err, -1, out.String())
+	})
+}
+
+func checkSkillErr(t *testing.T, err error, want int, out string) {
+	t.Helper()
+	if want == -1 {
+		var sr *skillResult
+		if err == nil || errors.As(err, &sr) || exitCode(err) != 1 || out != "" {
+			t.Fatalf("want an error (exit 1) and no line, got err=%v out=%q", err, out)
+		}
+		return
+	}
+	if got := 0; err != nil {
+		got = exitCode(err)
+		if got != want {
+			t.Fatalf("exit code %d, want %d (%v)", got, want, err)
+		}
+	} else if want != 0 {
+		t.Fatalf("exit code 0, want %d", want)
+	}
+	if bytes.Count([]byte(out), []byte("\n")) != 1 {
+		t.Fatalf("want one line, got %q", out)
+	}
+}
+
+func TestSkillCheckUsage(t *testing.T) {
+	err := runSkillCheck(nil)
+	if exitCode(err) != exitUsage {
+		t.Fatalf("no argument: %v", err)
+	}
+}

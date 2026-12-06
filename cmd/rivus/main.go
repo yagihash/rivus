@@ -44,7 +44,8 @@ func main() {
 	}
 	if err != nil {
 		var ue *usageError
-		if !errors.As(err, &ue) {
+		var sr *skillResult
+		if !errors.As(err, &ue) && !errors.As(err, &sr) { // (a skill check wrote its line to the standard output)
 			fmt.Fprint(os.Stderr, errorLine(err)) // (a bad flag was said by the flag package, with the usage). SBX-4: the text of the project goes through sanitizeForTerminal
 		}
 		os.Exit(exitCode(err))
@@ -122,6 +123,10 @@ func exitCode(err error) int {
 	var ue *usageError
 	if errors.As(err, &ue) {
 		return exitUsage
+	}
+	var sr *skillResult
+	if errors.As(err, &sr) {
+		return sr.code
 	}
 	var d *declinedError
 	if errors.As(err, &d) {
