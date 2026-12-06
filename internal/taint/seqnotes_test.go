@@ -48,7 +48,9 @@ func TestSequenceUncertainties(t *testing.T) {
 		// loop, a second goroutine, a closure that is called twice, a channel that is given back and a recursion stay
 		"ChanGoTwoSendsU": KindConcurrency, "ChanCallTwoSendsU": KindConcurrency, "ChanGoLoopSendU": KindConcurrency,
 		"ChanTwoGoroutinesU": KindConcurrency, "ChanGoInLoopU": KindConcurrency, "ChanClosureTwiceU": KindConcurrency,
-		"ChanReturnedU": KindConcurrency, "ChanRecursiveU": KindConcurrency,
+		// the sink is in the goroutine, and the caller writes the variable it reads after the `go`
+		"ChanCaptureWrittenLaterU$1": KindConcurrency,
+		"ChanReturnedU":              KindConcurrency, "ChanRecursiveU": KindConcurrency,
 		// a send after the receive and a send in the other branch are N, but they are not told apart from a second send here
 		"ChanAfterN": KindConcurrency, "ChanOtherBranchN": KindConcurrency,
 		// a slice: the loop is not looked into

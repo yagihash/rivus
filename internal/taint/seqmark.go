@@ -76,8 +76,63 @@ func isRangeIndex(v *sg.Value) bool {
 	return in.Op == ir.OpLoad && in.Args[0].Name == "rangeindex"
 }
 
+// cellStable reports whether the variable (the alloc of a cell of the caller) is, at the `go` call, what it is for good: every
+// use of it is a load, a store that runs before the call and cannot run again after it (not in a loop with it), or the capture
+// by the closure of the call. Anything else (another closure, an address taken, a call) may write it later.
+func cellStable(cell *sg.Value, call *sg.Instr) bool {
+	fn := call.Block.Func
+	if cell.Kind != sg.KResult || cell.Instr == nil || cell.Instr.Op != ir.OpAlloc || cell.Instr.Block.Func != fn || len(call.Args) == 0 {
+		return false
+	}
+	for _, b := range fn.Blocks {
+		for _, u := range b.Instrs {
+			if !hasValue(u.Args, cell) {
+				continue
+			}
+			switch {
+			case u.Op == ir.OpLoad && u.Args[0] == cell:
+			case u.Op == ir.OpStore && u.Args[0] == cell && u.Args[1] != cell:
+				if !storeBeforeCall(u, call) {
+					return false
+				}
+			case u.Op == ir.OpMakeClosure && len(u.Dsts) == 1 && u.Dsts[0] == call.Args[0]:
+			default:
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// storeBeforeCall reports whether the store runs before the call, and cannot run after it.
+func storeBeforeCall(st, call *sg.Instr) bool {
+	if st.Block == call.Block {
+		return st.Index < call.Index && !inLoop(call.Block)
+	}
+	return blockReachesBlock(st.Block, call.Block) && !blockReachesBlock(call.Block, st.Block)
+}
+
+// blockReachesBlock reports whether control can go from the end of a to the start of b (one edge or more).
+func blockReachesBlock(a, b *sg.Block) bool {
+	seen := map[*sg.Block]bool{}
+	stack := append([]*sg.Block(nil), a.Succs...)
+	for len(stack) > 0 {
+		x := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if x == b {
+			return true
+		}
+		if seen[x] {
+			continue
+		}
+		seen[x] = true
+		stack = append(stack, x.Succs...)
+	}
+	return false
+}
+
 // goMark is the mark of the note of a `go` statement: what the callee is given, when that is channels and values that it can
-// only read (a value that is not an address, or a captured variable that the closure only loads). Where the call is given
+// only read (a value that is not an address, or a captured variable that the closure only loads and the caller does not write after the call). Where the call is given
 // anything else (an address, another function value), or no channel, there is no mark and the note stays.
 func goMark(ci *sg.Instr) *seqMark {
 	var chans []*sg.Value
@@ -88,15 +143,19 @@ func goMark(ci *sg.Instr) *seqMark {
 		}
 		args = args[1:] // the closure
 		for j, b := range ci.Bindings {
-			if isCellType(b) || isChanType(b) {
+			if isChanType(b) {
 				chans = append(chans, b)
-				if isCellType(b) && !onlyLoaded(ci.Static, ci.Static.FreeVars[j]) {
-					return nil
-				}
-			} else {
-				if b.IsPointerLike() && !onlyLoaded(ci.Static, ci.Static.FreeVars[j]) {
-					return nil
-				}
+				continue
+			}
+			if !b.IsPointerLike() {
+				continue
+			}
+			// a captured variable: the closure only loads it, and the caller does not write it after the `go` (or in a loop)
+			if !onlyLoaded(ci.Static, ci.Static.FreeVars[j]) || !cellStable(b, ci) {
+				return nil
+			}
+			if isCellType(b) {
+				chans = append(chans, b)
 			}
 		}
 	} else if ci.Callee == nil || ci.Callee.Kind != ir.CalleeStatic || ci.Static == nil {
