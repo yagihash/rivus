@@ -115,6 +115,9 @@ type Engine struct {
 	// makers says where each closure is made (the function and the place): made once, when first asked.
 	makersOnce sync.Once
 	makers     map[string]closureSite
+	// chanIx is who calls whom, for the sends of a channel that is given to other functions (seqchan.go)
+	chanOnce sync.Once
+	chanIx   *chanIndex
 	// fieldNames are the field names that the instructions of the program use (the sinks that name a
 	// field check theirs against it: fieldsink.go).
 	fieldNamesOnce sync.Once
