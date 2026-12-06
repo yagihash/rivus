@@ -60,4 +60,15 @@ void main() {
     expect(c['f'], contains('m2'));
     expect(c['h'], containsAll(['m2', 'm3', 'g']));
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('a for with a pattern after a return (not reached): nothing is emitted, the extraction goes on', () async {
+    final c = await calls('$defs'
+        'void f() { return; for (var (i, j) = (m3(0), 3); i < j; i++) { m2(i); } }\n'
+        'void h(List<(int, int)> xs) { return; for (var (a, b) in xs) { m2(a); } }\n'
+        'enum E { a(), b(1); const E([int x = 0]); }\n'
+        'void main() { f(); h([]); print(E.a); }\n');
+    expect(c['f'] ?? {}, isNot(contains('m2')));
+    expect(c['f'] ?? {}, isNot(contains('m3')));
+    expect(c['h'] ?? {}, isNot(contains('m2')));
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }

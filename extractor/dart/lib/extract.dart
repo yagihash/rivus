@@ -1479,7 +1479,7 @@ class _DeclFinder extends RecursiveAstVisitor<void> {
   @override
   void visitEnumConstantDeclaration(EnumConstantDeclaration node) {
     final el = node.declaredFragment?.element;
-    if (el != null && node.arguments != null) consider(node, '${symbolOf(el)}\$init');
+    if (el != null && (node.arguments?.argumentList.arguments.isNotEmpty ?? false)) consider(node, '${symbolOf(el)}\$init');
     super.visitEnumConstantDeclaration(node);
   }
 

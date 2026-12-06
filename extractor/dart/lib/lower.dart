@@ -585,7 +585,9 @@ class FnLower {
 
   /// `for (var (a, b) = e; ...)`: the pattern of the first part binds once, before the loop (it throws when it does not match, as a pattern declaration does).
   void bindForPattern(PatternVariableDeclaration d) {
+    if (cur == null) return; // a position that is not reached: nothing is emitted
     final v = expr(d.expression);
+    if (cur == null) return;
     final miss = newBlock();
     bindPattern(d.pattern, v, miss);
     final matched = newBlock();
@@ -596,6 +598,7 @@ class FnLower {
   }
 
   void bindLoopPattern(DartPattern pattern, int value) {
+    if (cur == null) return; // a position that is not reached: nothing is emitted
     final miss = newBlock();
     bindPattern(pattern, value, miss);
     final matched = newBlock();
