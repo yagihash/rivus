@@ -41,18 +41,17 @@ keyvalueexpr--index index-key、rangestmt--string string-rune(文字列の全体
 C・D・E・F・I は要素を区別してはいけない形(動的なインデックス・チャネル・並べ替え)、H・J は区別できるが範囲が大きい(組み込み `append`/`copy` の位置、IR の変更)。
 dynamic_dispatch / unmodeled_library_call の行は、この文書の対象(container_element_imprecision)ではない。
 
-## Dart(12 行、変わらない)
+## Dart(12 行)
 
-Dart の IR には定数のインデックスのセル(`[k]`)がなく(`elemidx.go`: Go のみ)、要素は常に `[]`。12 行は次のとおりで、注はどれも正しい:
+Dart の IR には定数のインデックスのセル(`[k]`)がなく(`elemidx.go`: Go のみ)、要素は常に `[]`。12 行の注を、下の「1'. Dart」の分類(N の形か、`[k]` で直るか)に合わせて分けると、「注はどれも正しい」とは言えない:
 
-| 原因 | 行 |
-|---|---|
-| ジェネレータの `yield` / `yield*` / `async*`(値の順) | blockfunctionbody--async-star、blockfunctionbody--sync-star、yieldstatement--yield、yieldstatement--yield-star |
-| `for` / `await for` の要素 | foreachpartswithdeclaration await-for-elem、foreachpartswithpattern foreachpat-second |
-| コレクションの `if` / `...` | ifelement--if(ifel-skip, ifel-then)、spreadelement(spread-all, spread-aware) |
-| パターンの位置・キー | listpattern listpat-second、mappattern mappat-key |
+| 分類 | 行数 | 行 | 注は |
+|---|---:|---|---|
+| N の形(順番が結果に効かない) | 6 | blockfunctionbody--async-star、blockfunctionbody--sync-star、yieldstatement--yield、yieldstatement--yield-star、foreachpartswithdeclaration await-for-elem、foreachpartswithpattern foreachpat-second | 要らない(`yield` / `for` は全部の要素を見るだけ。順の注を絞る案の対象。上の「1'. Dart」) |
+| `[k]` で直る | 1 | listpattern listpat-second | 定数の位置(`l[1]`)を区別できれば外せる。Dart の IR に `[k]` を出す変更が要る(`extractor/dart`) |
+| `[k]` だけでは直らない | 5 | ifelement--if(ifel-skip, ifel-then)、spreadelement(spread-all, spread-aware)、mappattern mappat-key | 正しい: コレクションの `if` / `...` は要素の位置が動き、map のキーは `[k]` のセルを持たない(Go の B と同じ) |
 
-listpattern と mappattern は定数の位置・キーを区別できる余地があるが、Dart のフロントエンド(`extractor/dart`)でインデックスを IR に出す変更が要るので、この PR では残す。
+listpattern の 1 行は、Dart のフロントエンド(`extractor/dart`)でインデックスを IR に出す変更が要るので、残している。
 
 ## 順の注(range・チャネル)が、順番の効かない形にも付いている行(調べただけ。直さない)
 
