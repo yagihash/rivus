@@ -66,7 +66,7 @@ func TestBaselineAgainstBaseMain(t *testing.T) {
 	worse := write("worse.json", RatchetFile{"go": bl(6, 3, 100)})
 	run := func(b, p string) (int, string) {
 		var out, errb bytes.Buffer
-		code := baselineAgainstBaseMain(b, p, &out, &errb)
+		code := baselineAgainstBaseMain(b, p, false, "", &out, &errb)
 		return code, out.String() + errb.String()
 	}
 	if code, out := run(base, good); code != 0 {
@@ -77,5 +77,45 @@ func TestBaselineAgainstBaseMain(t *testing.T) {
 	}
 	if code, _ := run(filepath.Join(dir, "missing.json"), good); code != 1 {
 		t.Errorf("a missing base must fail, got %d", code)
+	}
+}
+
+func TestBaselineAgainstBaseWarn(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, content string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	base := write("base.json", `{"go":{"silent_miss":0,"false_positive":1,"match":10,"match_caveat":0}}`)
+	worse := write("worse.json", `{"go":{"silent_miss":0,"false_positive":2,"match":9,"match_caveat":1}}`)
+	rows := write("rows.tsv", "lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\n"+
+		"go\ta.go\tflow\tr1\tf\ta.go:3:1\ta.go:4:1\ttrue\tfalse\tfalse_positive\tfalse\tfalse\n"+
+		"go\ta.go\tflow\tr2\tf\ta.go:5:1\ta.go:6:1\ttrue\tfalse\tmatch\tfalse\tfalse\n"+
+		"dart\ta.dart\tflow\tr3\tf\ta.dart:5\ta.dart:6\ttrue\tfalse\tfalse_positive\tfalse\tfalse\n")
+	var out, errb bytes.Buffer
+	if code := baselineAgainstBaseMain(base, worse, true, rows, &out, &errb); code != 0 {
+		t.Fatalf("warn: code %d: %s%s", code, out.String(), errb.String())
+	}
+	got := out.String()
+	for _, w := range []string{"WARN", "go: false_positive 1 -> 2 (worse)", "go: match 10 -> 9 (worse)", "r1\ta.go:3:1 -> a.go:4:1\tfalse_positive"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("missing %q in %q", w, got)
+		}
+	}
+	if strings.Contains(got, "r2") || strings.Contains(got, "r3") {
+		t.Errorf("a row of a class that did not move, or of another language, is listed: %q", got)
+	}
+	// a baseline that cannot be read still fails with -warn
+	out.Reset()
+	if code := baselineAgainstBaseMain(filepath.Join(dir, "missing.json"), worse, true, "", &out, &errb); code != 1 {
+		t.Errorf("a missing base must fail with warn, got %d", code)
+	}
+	// a baseline that is not worse says ok
+	out.Reset()
+	if code := baselineAgainstBaseMain(base, base, true, "", &out, &errb); code != 0 || !strings.Contains(out.String(), "ok") {
+		t.Errorf("same: %d %s", code, out.String())
 	}
 }

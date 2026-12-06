@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"os"
 	"sort"
+	"strings"
 )
 
 // The check of the baseline itself: a pull request must not make scripts/bench/baseline.json worse than the one of its base, or the ratchet could be
@@ -52,8 +54,69 @@ func readBaselineFile(path string) (RatchetFile, error) {
 	return r, nil
 }
 
-// baselineAgainstBaseMain is `benchcmp ratchet -base BASE_BASELINE [-baseline PR_BASELINE]`; it returns the exit code.
-func baselineAgainstBaseMain(basePath, prPath string, stdout, stderr io.Writer) int {
+// worseClasses returns, for the lines of CheckBaselineAgainstBase, the classes of rows.tsv that moved: a silent_miss or false_positive that went up lists the
+// rows of that class; a match that went down lists the rows that are not a match (they are where the rows went to).
+func worseClasses(base, pr RatchetFile) map[string]map[string]bool {
+	out := map[string]map[string]bool{}
+	add := func(l string, classes ...string) {
+		if out[l] == nil {
+			out[l] = map[string]bool{}
+		}
+		for _, c := range classes {
+			out[l][c] = true
+		}
+	}
+	for l, b := range base {
+		p, ok := pr[l]
+		if !ok {
+			continue
+		}
+		if p.SilentMiss > b.SilentMiss {
+			add(l, SilentMiss.String())
+		}
+		if p.FalsePositive > b.FalsePositive {
+			add(l, FalsePositive.String())
+		}
+		if p.Match < b.Match {
+			add(l, MatchCaveat.String(), SilentMiss.String(), FalsePositive.String())
+		}
+	}
+	return out
+}
+
+// movedRows returns the lines of rows.tsv (language, fixture, id, source, sink, class) whose class is one of those that got worse in its language.
+func movedRows(rows io.Reader, classes map[string]map[string]bool) ([]string, error) {
+	sc := bufio.NewScanner(rows)
+	sc.Buffer(nil, 1<<20)
+	var out []string
+	idx := map[string]int{}
+	for n := 1; sc.Scan(); n++ {
+		cols := strings.Split(sc.Text(), "\t")
+		if n == 1 {
+			for i, c := range cols {
+				idx[c] = i
+			}
+			for _, k := range []string{"lang", "fixture", "id", "source", "sink", "class"} {
+				if _, ok := idx[k]; !ok {
+					return nil, fmt.Errorf("rows.tsv: the header has no %s column", k)
+				}
+			}
+			continue
+		}
+		if len(cols) <= idx["class"] {
+			return nil, fmt.Errorf("rows.tsv:%d: too few columns", n)
+		}
+		if classes[cols[idx["lang"]]][cols[idx["class"]]] {
+			out = append(out, fmt.Sprintf("%s\t%s\t%s\t%s -> %s\t%s", cols[idx["lang"]], cols[idx["fixture"]], cols[idx["id"]], cols[idx["source"]], cols[idx["sink"]], cols[idx["class"]]))
+		}
+	}
+	return out, sc.Err()
+}
+
+// baselineAgainstBaseMain is `benchcmp ratchet -base BASE_BASELINE [-baseline PR_BASELINE] [-warn [-rows rows.tsv]]`; it returns the exit code.
+// With warn, a baseline that is worse is a warning (exit 0): it prints the metrics that got worse and, when rowsPath is given, the rows of the classes
+// that moved. A baseline that cannot be read still fails.
+func baselineAgainstBaseMain(basePath, prPath string, warn bool, rowsPath string, stdout, stderr io.Writer) int {
 	base, err := readBaselineFile(basePath)
 	if err != nil {
 		fmt.Fprintln(stderr, "benchcmp ratchet:", err)
@@ -64,7 +127,12 @@ func baselineAgainstBaseMain(basePath, prPath string, stdout, stderr io.Writer) 
 		fmt.Fprintln(stderr, "benchcmp ratchet:", err)
 		return 1
 	}
-	if bad := CheckBaselineAgainstBase(base, pr); len(bad) > 0 {
+	bad := CheckBaselineAgainstBase(base, pr)
+	if len(bad) == 0 {
+		fmt.Fprintln(stdout, "benchcmp ratchet: ok (the baseline is not worse than the one of the base)")
+		return 0
+	}
+	if !warn {
 		fmt.Fprintln(stderr, "benchcmp ratchet: FAIL (the baseline of this change is worse than the one of the base)")
 		for _, s := range bad {
 			fmt.Fprintln(stderr, s)
@@ -72,6 +140,27 @@ func baselineAgainstBaseMain(basePath, prPath string, stdout, stderr io.Writer) 
 		fmt.Fprintln(stderr, "do not loosen the baseline in a change: see scripts/benchcmp/README.md (the baseline is loosened by the user)")
 		return 1
 	}
-	fmt.Fprintln(stdout, "benchcmp ratchet: ok (the baseline is not worse than the one of the base)")
+	fmt.Fprintln(stdout, "benchcmp ratchet: WARN (the baseline of this change is worse than the one of the base; this change only changes the definition or the ground truth)")
+	for _, s := range bad {
+		fmt.Fprintln(stdout, s)
+	}
+	if rowsPath != "" {
+		f, err := os.Open(rowsPath)
+		if err != nil {
+			fmt.Fprintln(stderr, "benchcmp ratchet:", err)
+			return 1
+		}
+		defer f.Close()
+		moved, err := movedRows(f, worseClasses(base, pr))
+		if err != nil {
+			fmt.Fprintln(stderr, "benchcmp ratchet:", err)
+			return 1
+		}
+		fmt.Fprintln(stdout, "rows of the classes that moved (lang, fixture, id, source -> sink, class):")
+		for _, s := range moved {
+			fmt.Fprintln(stdout, "  "+s)
+		}
+	}
+	fmt.Fprintln(stdout, "approve this change only if every moved row is explained in the pull request: see scripts/benchcmp/README.md")
 	return 0
 }

@@ -61,7 +61,7 @@ finding の一致は、source と sink の**ファイル(名前)・行・列**�
 ```
 benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baseline.json]    判定(CI の bench-flow が呼ぶ)
 benchcmp ratchet -rows rows.tsv -update                                   基準を今の結果で書き直す
-benchcmp ratchet -base <base の baseline.json> [-baseline <PR の baseline.json>]   PR の基準が base の基準より悪くなっていないか(PR の CI で呼ぶ)
+benchcmp ratchet -base <base の baseline.json> [-baseline <PR の baseline.json>] [-warn [-rows rows.tsv]]   PR の基準が base の基準より悪くなっていないか(PR の CI で呼ぶ)
 ```
 
 - 悪くなった(`silent_miss` か `false_positive` が増えた、`match` が減った)ら、どの言語のどの指標がいくつからいくつになったかを出して失敗する。
@@ -75,6 +75,15 @@ PR の中で `baseline.json` を悪い向きに書き換えれば、測った結
 
 - どれか 1 つの言語で `silent_miss` か `false_positive` が増えた、`match` が減った、base にあった言語が消えた、のどれかなら失敗し、言語・項目・前後の値を出す。良くなる向き・同じ値は通る。`match_caveat` は見ない。
 - base の sha は ci.yml が env `BASE_SHA` で渡す。取れなかったら失敗にする(黙って通さない)。push(main)では比べるものがないので飛ばし、ログに出す。
+
+#### 定義や正解の変更だけの PR は警告にする
+
+PR が `scripts/benchcmp/**` か `scripts/bench/rivus-bench.version` を変えていて、**かつ**解析のコード(`cmd/**`、`internal/**`、`extractor/**`)を変えていないときだけ、この検査は失敗ではなく警告になる(`scripts/ci/bench-base-mode.sh` が決め、`bench-flow.sh` が `-warn -rows` を付ける)。警告は、悪くなった指標と、その指標の分類に入っている行(言語・フィクスチャ・id・source -> sink・分類。`match` が減ったときは `match_caveat` `silent_miss` `false_positive` の行)を summary.md とログに出す。基準(`baseline.json`)は行の数しか持たないので、行の一覧は今の測定の `rows.tsv` から出す。移った行そのものは、前後の分類の比較で PR の本文に書く。
+
+- 理由: 定義や正解の変更と、解析の変更を同じ PR に入れさせないため。解析の悪化が紛れても、承認のときに見落とさないように。`rivus-bench.version` を入れるのは、rivus-bench を上げて正解の行が増えたときにも、基準が悪くなることがあるため。この 2 つのパスは gate の人の承認が要るパスにある前提(ユーザーが設定する)。
+- それ以外で基準が悪くなる PR は、今までどおり失敗にする。
+- 変えたファイルは `git diff --name-only $BASE_SHA...HEAD` で求める(浅い checkout なら fetch する)。求められない、変えたファイルがない、のときは失敗の側に倒す。
+- 基準が読めない場合は、警告でも失敗にする。
 
 ### 基準を緩める必要があるとき
 
