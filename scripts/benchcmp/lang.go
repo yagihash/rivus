@@ -24,6 +24,9 @@ type Lang struct {
 	Args func(bench, fixture string) []string
 	// Source reads the source of a fixture (call sites and callees: see Source). Nil for a language without it: only the lines are compared there.
 	Source func(bench, fixture string) (*Source, error)
+	// Decl, when not nil, gives the function that turns the place where rivus declares a function into the place where the ground truth declares it (they differ
+	// for some forms of declaration: a range-over-func body in Go, a method with an annotation in Dart). Nil: the places are compared as they are.
+	Decl func(bench, fixture string) (func(Pos) Pos, error)
 	// Check says whether this machine can analyse the language at all. An error is a language that was NOT run, not an empty table.
 	Check func(bench string) error
 	// Flags, when not nil, adds the command line flags that are specific to the language.

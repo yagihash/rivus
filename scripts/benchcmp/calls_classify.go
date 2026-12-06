@@ -71,7 +71,7 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 		files[t.Site.File], files[t.Callee.File] = true, true
 		var kinds []string
 		for i, e := range res.Edges {
-			if e.Site.at(t.Site, cols) && e.Callee.at(t.Callee, cols) {
+			if t.matches(e, cols) && e.Callee.at(t.Callee, cols) {
 				used[i] = true
 				ran[e.Caller], ran[e.CalleeID] = true, true
 				kinds = appendOnce(kinds, e.Kind)

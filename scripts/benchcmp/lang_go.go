@@ -24,6 +24,13 @@ func goLang() Lang {
 		Source: func(bench, fixture string) (*Source, error) {
 			return LoadSource(filepath.Join(bench, "fixtures", "go", fixture))
 		},
+		Decl: func(bench, fixture string) (func(Pos) Pos, error) {
+			src, err := LoadSource(filepath.Join(bench, "fixtures", "go", fixture))
+			if err != nil {
+				return nil, err
+			}
+			return src.normalizeDecl, nil
+		},
 		Check: func(string) error { return nil },
 	}
 }

@@ -52,6 +52,15 @@ func callsOf(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*CallRe
 	if res.Edges, err = ParseCallEdges(bytes.NewReader(edges), src); err != nil {
 		return nil, fmt.Errorf("rivus graph calls: %w", err)
 	}
+	if lang.Decl != nil {
+		decl, err := lang.Decl(bench, fixture)
+		if err != nil {
+			return nil, err
+		}
+		for i := range res.Edges {
+			res.Edges[i].Callee = decl(res.Edges[i].Callee)
+		}
+	}
 	if res.Uncertainties, err = ParseCallUncertainties(bytes.NewReader(analysis), src); err != nil {
 		return nil, fmt.Errorf("rivus analyze: %w", err)
 	}
