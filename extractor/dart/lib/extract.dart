@@ -458,6 +458,19 @@ class _Index extends RecursiveAstVisitor<void> {
     }
   }
 
+  @override
+  void visitFieldDeclaration(FieldDeclaration node) {
+    for (final v in node.fields.variables) {
+      final fe = v.declaredFragment?.element;
+      if (fe is FieldElement) {
+        for (final a in implicitAccessors(fe)) {
+          _noteBody(a);
+        }
+      }
+    }
+    super.visitFieldDeclaration(node);
+  }
+
   /// A library whose files are not resolved (--body-replaced): the same index, made from its elements. The program has
   /// no function of it, but what the code of the project asks of it is still answered the way it is when the files are
   /// read: the class hierarchy (the rules ask for the subtypes of its classes), the methods that a call through an
@@ -473,6 +486,11 @@ class _Index extends RecursiveAstVisitor<void> {
       _type(t);
       for (final m in <ExecutableElement>[...t.methods, ...t.getters, ...t.setters]) {
         if (body(m)) _noteBody(m);
+      }
+      for (final fe in t.fields) {
+        for (final a in implicitAccessors(fe)) {
+          _noteBody(a);
+        }
       }
       if (t is ClassElement && !t.isMixinApplication) {
         final explicit = t.constructors.where((c) => c.isOriginDeclaration).toList();
@@ -755,10 +773,54 @@ class _Lower extends RecursiveAstVisitor<void> {
 
   @override
   void visitFieldDeclaration(FieldDeclaration node) {
-    if (!node.isStatic) return;
+    if (!node.isStatic) {
+      for (final v in node.fields.variables) {
+        final fe = v.declaredFragment?.element;
+        if (fe is! FieldElement) continue;
+        for (final a in implicitAccessors(fe)) {
+          _guarded(funcId(a), () => _implicitAccessorLower(fe, a, v));
+        }
+      }
+      return;
+    }
     for (final v in node.fields.variables) {
       _initializer(v);
     }
+  }
+
+  /// The getter (and the setter) that a field makes, as a function: it reads (or writes) the field of `this`. A call
+  /// through a member that the field implements (`int get n;` of an abstract class) reaches it as a candidate.
+  void _implicitAccessorLower(FieldElement fe, ExecutableElement acc, VariableDeclaration node) {
+    final cls = fe.enclosingElement;
+    if (cls is! InterfaceElement) return;
+    final out = FuncOut(funcId(acc))
+      ..symbol = symbolOf(acc)
+      ..recv = true
+      ..dep = unit.dep
+      ..exported = !(fe.name ?? '').startsWith('_');
+    out.pos = unit.pos(node, node.offset);
+    final f = FnLower(prog, unit, out, cells: const {}, assigned: const {});
+    final params = <(Object, String, DartType?)>[(thisKey, 'this', cls.thisType)];
+    for (final pe in acc.formalParameters) {
+      params.add((pe.baseElement, pe.name ?? '', pe.type));
+    }
+    f.lowerInit(
+      at: out.pos,
+      params: params,
+      body: () {
+        final self = f.readVar(thisKey, null, out.pos);
+        if (acc is SetterElement) {
+          final v = f.readVar(acc.formalParameters.first.baseElement, fe.type, out.pos);
+          f.emit('field_store', args: [self, v], at: out.pos, more: {'field': fe.name ?? ''});
+          f.ret([], out.pos);
+        } else {
+          final d = f.tmp(fe.type);
+          f.emit('field_load', dsts: [d], args: [self], at: out.pos, more: {'field': fe.name ?? ''});
+          f.ret([d], out.pos);
+        }
+      },
+    );
+    prog.out.func(out);
   }
 
   @override
