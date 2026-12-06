@@ -35,13 +35,33 @@ const maxCellWriters = 64
 type cellOrder struct {
 	cells  map[Root]*cellWrites
 	reach  map[*sg.Block][]uint64 // the blocks that can run after the block (one or more edges away)
+	kills  map[killKey]bool       // memo of overwritten
 	cur    *sg.Instr              // the instruction being transferred (nil: not in one)
 	readAt *sg.Instr              // the load whose read is being made
 }
 
+// cellWrites is what is known of the writes to one cell of the function.
 type cellWrites struct {
+	elems  map[elemKey]*elemWriters
+	any    bool          // a write that is not tied to an instruction: every read sees every element
+	strong []strongWrite // the stores that overwrite a place of the cell whole (found before the analysis runs: strong.go)
+}
+
+// elemKey is an element of a cell, as the cell holds it.
+type elemKey struct {
+	path string
+	e    Elem
+}
+
+// elemWriters is the instructions that wrote (or tried to write) one element.
+type elemWriters struct {
 	by  map[*sg.Instr]struct{}
-	any bool // a write that is not tied to an instruction, or too many: every read sees it
+	any bool // too many: the element is taken to be written anywhere
+}
+
+type killKey struct {
+	w, r *sg.Instr
+	path string
 }
 
 // initOrder finds the cells whose reads look at the order. Called once the locations are final.
@@ -73,6 +93,7 @@ func (s *state) initOrder() {
 	}
 	if cells != nil {
 		s.order = &cellOrder{cells: cells}
+		s.initStrong()
 	}
 }
 
@@ -125,8 +146,10 @@ func (s *state) addressStays(v *sg.Value) bool {
 	return true
 }
 
-// noteWrite records that the instruction being transferred writes (or tries to write) the cell of the root.
-func (s *state) noteWrite(r Root) {
+// noteWrite records that the instruction being transferred writes (or tries to write) the element e at path of the cell of
+// the root. A writer that is new to an element is a change: a read that left the element out for want of it has to be made
+// again.
+func (s *state) noteWrite(r Root, path string, e Elem) {
 	o := s.order
 	if o == nil {
 		return
@@ -136,37 +159,62 @@ func (s *state) noteWrite(r Root) {
 		return
 	}
 	if o.cur == nil {
-		c.any = true
+		c.any, c.elems = true, nil
 		return
 	}
-	if _, ok := c.by[o.cur]; ok {
+	k := elemKey{path, e}
+	w := c.elems[k]
+	if w == nil {
+		if c.elems == nil {
+			c.elems = map[elemKey]*elemWriters{}
+		}
+		w = &elemWriters{}
+		c.elems[k] = w
+	}
+	if w.any {
 		return
 	}
-	if len(c.by) >= maxCellWriters {
-		c.any, c.by = true, nil
+	if _, ok := w.by[o.cur]; ok {
 		return
 	}
-	if c.by == nil {
-		c.by = map[*sg.Instr]struct{}{}
+	s.changed = true
+	if len(w.by) >= maxCellWriters {
+		w.any, w.by = true, nil
+		return
 	}
-	c.by[o.cur] = struct{}{}
+	if w.by == nil {
+		w.by = map[*sg.Instr]struct{}{}
+	}
+	w.by[o.cur] = struct{}{}
 }
 
-// unseenAtRead reports whether the load being transferred cannot see what is in the cell of the root: the cell is one that
-// keeps its address and no write to it can run before the load.
-func (s *state) unseenAtRead(r Root) bool {
+// unseenAtRead reports whether the load being transferred cannot see the element f of a cell: the cell is one that keeps its
+// address, and each write of the element either cannot run before the load or is overwritten, on every way to the load, by a
+// strong store (strong.go).
+func (s *state) unseenAtRead(f found) bool {
 	o := s.order
 	if o == nil || o.readAt == nil {
 		return false
 	}
-	c := o.cells[r]
+	c := o.cells[f.Cell.Root]
 	if c == nil || c.any {
 		return false
 	}
-	for w := range c.by {
-		if s.canRunBefore(w, o.readAt) {
-			return false
+	w := c.elems[elemKey{f.Cell.Path, f.Orig}]
+	if w == nil || w.any {
+		return false
+	}
+	for in := range w.by {
+		if in == o.readAt {
+			return false // the read is the write too (a field that is a source: fieldSources)
 		}
+		if !s.canRunBefore(in, o.readAt) {
+			continue
+		}
+		if s.overwritten(c, f.Cell.Path, in, o.readAt) {
+			continue
+		}
+		return false
 	}
 	return true
 }

@@ -1,0 +1,138 @@
+package taint
+
+import (
+	"strings"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// A store that overwrites a place of a cell of the function whole takes away what was written there before: in
+// `x := source(); p := &x; x = "k"; sink(*p)` the read through p sees "k" only. Cells add and never take away, so the read is
+// told to leave out an element when every write of it (cellorder.go) is overwritten on all the ways to the read.
+//
+// A store is such a strong write where all of these hold, decided from the function alone before the analysis runs (so the
+// answer is the same in every pass and every run):
+//
+//   - it is a store or a field store whose address is one place of one cell of cellorder.go (the address is that variable
+//     itself or a field of it, no other cell is a possible target, and the write is not one that goes through a pointer
+//     that was loaded: ptrAlias);
+//   - the path of the place is exact: fields and `*` only (no element, however it is written, no view of a slice), and not
+//     cut at the depth limit. A store of a value writes the place and all that is below it, so it overwrites all of that.
+//
+// A write w of an element at a path is overwritten at the read r when every way from w to r goes through a strong store of
+// the place of the element or above it (not w itself). Then the last run of w before a run of r is followed by such a store.
+// What the store writes itself is another element, with the store as its writer: it stays for the read.
+// A call or a goroutine that writes a cell is not seen from here, and the cells they could write are not these cells (their
+// address leaves, or the cell is seeded: any).
+
+type strongWrite struct {
+	in   *sg.Instr
+	path string
+}
+
+// initStrong finds the strong writes of the cells. Called by initOrder once the cells are known.
+func (s *state) initStrong() {
+	o := s.order
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			var addr []Loc
+			var val *sg.Value
+			var alias map[Loc]bool
+			switch in.Op {
+			case ir.OpStore:
+				if len(in.Args) != 2 {
+					continue
+				}
+				addr, val, alias = s.locs(in.Args[0]), in.Args[1], s.ptrAliasLocs(in.Args[0])
+			case ir.OpFieldStore:
+				if len(in.Args) != 2 || in.IR == nil {
+					continue
+				}
+				addr, val, alias = suffix(s.locs(in.Args[0]), in.IR.Field), in.Args[1], s.aliasSuffix(in.Args[0], in.IR.Field)
+			default:
+				continue
+			}
+			if len(addr) != 1 || len(alias) > 0 || val == nil {
+				continue
+			}
+			c := o.cells[addr[0].Root]
+			if c == nil {
+				continue
+			}
+			p := addr[0].Path
+			if pointerLike(val) {
+				p = pathJoin(p, "*")
+			}
+			if strings.Contains(p, "[") {
+				continue
+			}
+			if cut, trunc := pathTrunc(p, s.k()); trunc || cut != p {
+				continue
+			}
+			c.strong = append(c.strong, strongWrite{in, p})
+		}
+	}
+}
+
+// overwritten reports whether the element at path of the cell, written by w, is overwritten before the read r: every way from
+// w to r goes through a strong store of the place (or above it). Where it does, the last run of w before a run of r is
+// followed by such a store, which writes over what w wrote. Where no way from w to r exists, w is not seen at all (canRunBefore).
+func (s *state) overwritten(c *cellWrites, path string, w, r *sg.Instr) bool {
+	var ks []*sg.Instr
+	for _, k := range c.strong {
+		if k.in != w && pathHasPrefix(path, k.path) {
+			ks = append(ks, k.in)
+		}
+	}
+	if len(ks) == 0 {
+		return false
+	}
+	o := s.order
+	key := killKey{w, r, path}
+	if v, ok := o.kills[key]; ok {
+		return v
+	}
+	v := !s.reachAvoiding(w, ks, r)
+	if o.kills == nil {
+		o.kills = map[killKey]bool{}
+	}
+	o.kills[key] = v
+	return v
+}
+
+// reachAvoiding reports whether control can go from just after w to r without running any of ks.
+func (s *state) reachAvoiding(w *sg.Instr, ks []*sg.Instr, r *sg.Instr) bool {
+	isK := make(map[*sg.Instr]bool, len(ks))
+	for _, k := range ks {
+		isK[k] = true
+	}
+	seen := map[*sg.Block]bool{}
+	type start struct {
+		b    *sg.Block
+		from int
+	}
+	work := []start{{w.Block, w.Index + 1}}
+	for len(work) > 0 {
+		st := work[len(work)-1]
+		work = work[:len(work)-1]
+		blocked := false
+		for i := st.from; i < len(st.b.Instrs) && !blocked; i++ {
+			in := st.b.Instrs[i]
+			if in == r {
+				return true
+			}
+			blocked = isK[in]
+		}
+		if blocked {
+			continue
+		}
+		for _, x := range st.b.Succs {
+			if !seen[x] {
+				seen[x] = true
+				work = append(work, start{x, 0})
+			}
+		}
+	}
+	return false
+}
