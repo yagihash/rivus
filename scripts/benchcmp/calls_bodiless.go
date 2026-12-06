@@ -64,8 +64,8 @@ func ctorName(id string) string {
 }
 
 // dartBodiless gives the function that says whether the callee with the id, declared at a place, is a constructor of the list for the fixture: the same
-// name, and the same line as the list (rivus may put a column of its own: the start of the declaration) or no place of its own (the constructor that
-// the compiler makes for a class that has none: 1:1).
+// name, and the same line as the list (rivus may put a column of its own: the start of the declaration) or, only for an element of kind implicit-default,
+// no place of its own (the constructor that the compiler makes for a class that has none: 1:1). Another kind is declared in the source and has a line.
 func dartBodiless(bench, fixture string) (func(Pos, string) bool, error) {
 	all, err := readBodilessCtors(bench)
 	if err != nil {
@@ -75,7 +75,7 @@ func dartBodiless(bench, fixture string) (func(Pos, string) bool, error) {
 	return func(callee Pos, id string) bool {
 		name := ctorName(id)
 		for _, c := range list {
-			if ctorName(c.Name) == name && (callee.Line == c.Line || (callee.Line == 1 && callee.Col == 1)) {
+			if ctorName(c.Name) == name && (callee.Line == c.Line || (c.Kind == "implicit-default" && callee.Line == 1 && callee.Col == 1)) {
 				return true
 			}
 		}

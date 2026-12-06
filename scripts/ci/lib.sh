@@ -46,3 +46,44 @@ go_test_verbose() {
   rm -f "$out"
   need_nonzero "tests that passed" "$n"
 }
+
+# bench_ratchet_base <label> <baseline path> <rows.tsv> <benchcmp> <work dir> <missing: fail|skip>: the baseline against the baseline of the base
+# (`benchcmp ratchet -base`) of the jobs bench-flow and bench-flow-default. It sets $base_out (the text for summary.md) and $base_status (0 or the exit
+# status). Skipped on a push (no $BASE_SHA); in a pull request a baseline of the base that cannot be read fails, except that a base without the file is
+# skipped when <missing> is skip. The mode (fail or warn) comes from scripts/ci/bench-base-mode.sh; when the changed files cannot be known it is fail.
+bench_ratchet_base() {
+  local label=$1 baseline=$2 rows=$3 benchcmp=$4 work=$5 missing=$6
+  local base_file=$work/base-$(basename "$baseline") mode changed
+  local -a warn_args=()
+  base_status=0
+  if [ -z "${BASE_SHA:-}" ]; then
+    base_out="$label: skipped (no BASE_SHA: not a pull request)"
+    return 0
+  fi
+  # a public repository: no credentials are needed. The checkout has depth 1, so the base commit is fetched.
+  if ! git fetch --quiet --depth=1 origin "$BASE_SHA"; then
+    base_out="$label: FAIL (could not get the base commit $BASE_SHA)"
+    base_status=1
+    return 0
+  fi
+  if ! git cat-file -e "$BASE_SHA:$baseline" 2>/dev/null; then
+    if [ "$missing" = skip ]; then
+      base_out="$label: skipped (the base commit has no $baseline)"
+    else
+      base_out="$label: FAIL (could not get $baseline of the base commit $BASE_SHA)"
+      base_status=1
+    fi
+    return 0
+  fi
+  git show "$BASE_SHA:$baseline" >"$base_file"
+  # the files this change touches; when they cannot be known the mode is fail (the stricter one)
+  mode=fail
+  # the checkout is a merge commit of depth 1 (refs/pull/N/merge): deepen that commit itself (not `origin HEAD`, which is the default branch)
+  changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || {
+    git fetch --quiet --deepen=500 origin "$(git rev-parse HEAD)" "$BASE_SHA" 2>/dev/null || true
+    changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || changed=""
+  }
+  if [ -n "$changed" ]; then mode=$(printf '%s\n' "$changed" | "$ROOT/scripts/ci/bench-base-mode.sh"); fi
+  if [ "$mode" = warn ]; then warn_args=(-warn -rows "$rows"); fi
+  base_out=$("$benchcmp" ratchet -base "$base_file" -baseline "$baseline" ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?
+}
