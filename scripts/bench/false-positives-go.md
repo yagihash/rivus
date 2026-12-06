@@ -21,7 +21,7 @@
 
 既定のフラグ(`-numeric-taint` なし)でも効く: テストの値は `string` で、既定のオプションで走る。
 
-注意: `internal/irssa` の go/ssa との突き合わせ(`check_test.go`)は、選ばれない `case` のある関数を、本体の定義が IR に無いので飛ばす(`goir.HasNeverChosenCase`)。
+注意: `internal/irssa` の go/ssa との突き合わせ(`check_test.go`)は、選ばれない `case` のある関数について、φ の突き合わせ(go/ssa の φ の位置との照合)だけを外す。本体の定義が IR に無く、φ が合わないため(`goir.HasNeverChosenCase`)。ほかの突き合わせ(各 use に届く定義の照合)はその関数にも効く。
 
 ## uncertainty つきの誤検出(`uncertain_false_positive`)6 行
 
