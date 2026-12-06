@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/yagihash/rivus/internal/frontend/gossa"
+	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/report"
@@ -379,6 +380,7 @@ type analyzeCmd struct {
 	o         analyzeOpts
 	detail    *string
 	withSites *bool
+	graph     *string
 	cats      *categoryFlags
 }
 
@@ -387,12 +389,14 @@ func analyzeFlags(fs *flag.FlagSet) *analyzeCmd {
 	c.o.register(fs)
 	c.detail = fs.String("detail", report.DetailSnippet, "level of detail: "+orList(report.DetailLevels, false))
 	c.withSites = fs.Bool("sites", false, "also list the sites")
+	c.graph = fs.String("graph", "", "also write the graph file (the structure layer, the one `rivus index -graph` writes, with the calls that the analysis found in the cells of function values), from the same read: the analysis is not run twice")
 	c.cats = &categoryFlags{}
 	fs.StringVar(&c.cats.include, "categories", "", "report only the findings of these categories (names separated by commas, as the `category` of a finding; an unknown name is an error that lists the valid ones). The analysis is the same; summary.categories_excluded counts the findings that were left out")
 	fs.StringVar(&c.cats.skip, "skip-categories", "", "report all the findings except those of these categories (names separated by commas; not with -categories). summary.categories_excluded counts the findings that were left out")
 	describe(fs, "sites", flagInfo{Not: "output"})
-	usual(fs, "detail", "sites", "categories", "skip-categories")
+	usual(fs, "detail", "sites", "categories", "skip-categories", "graph")
 	kind(fs, "enum:detail", "detail")
+	kind(fs, "file", "graph")
 	return c
 }
 
@@ -414,6 +418,17 @@ func runAnalyze(args []string) error {
 		return fmt.Errorf("-sites cannot be combined with -detail summary: the summary leaves the sites out")
 	}
 
+	if *c.graph != "" {
+		path, err := graphFile(*c.graph, o)
+		if err != nil {
+			return err
+		}
+		started := time.Now()
+		o.afterRead = o.graphIndexer(path, fs.Args(), started, func(g *graphdb.Counts) {
+			fmt.Fprintf(os.Stderr, "rivus: wrote %s (%d functions, %d call sites, %d edges, %d sites, %d files read, %d ms)\n",
+				path, g.Funcs, g.CallSites, g.Edges, g.Sites, g.Files, time.Since(started).Milliseconds())
+		})
+	}
 	rep, err := o.analyze(fs.Args())
 	if err != nil {
 		return err
