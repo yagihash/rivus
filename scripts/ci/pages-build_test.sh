@@ -16,7 +16,7 @@ mk() { # <dir> <rivus sha>
 # the calls of bench-calls.sh: calls.tsv (not read by pages-build.sh, it is linked), calls.json and calls-summary.md, at the commit <rivus sha>
 mkcalls() { # <dir> <rivus sha>
   printf 'lang\tfixture\tsite\tcallee\timplicit\tclass\tdetail\ngo\tf\ta.go:1:1\tb\tfalse\tedge\tvalue\n' > "$1/calls.tsv"
-  printf '{\n  "dart": {"lines": 7, "edge": 3, "uncertain": 1, "silent_miss": 1, "implicit_edge": 1, "implicit_no_edge": 1, "extra": 4},\n  "go": {"lines": 10, "edge": 5, "uncertain": 1, "silent_miss": 0, "implicit_edge": 2, "implicit_no_edge": 2, "extra": 1}\n}\n' > "$1/calls.json"
+  printf '{\n  "dart": {"lines": 7, "edge": 3, "uncertain": 1, "silent_miss": 1, "implicit_edge": 1, "implicit_no_edge": 1, "extra": 4, "extra_unprobed": 2},\n  "go": {"lines": 10, "edge": 5, "uncertain": 1, "silent_miss": 0, "implicit_edge": 2, "implicit_no_edge": 2, "extra": 1}\n}\n' > "$1/calls.json"
   printf '# rivus: the calls\n\n- rivus: %s\n- rivus-bench: 31287a9595db55b5cf791989b62f73924f28d43e\n- languages: go,dart\n\n| table |\n' "$2" > "$1/calls-summary.md"
 }
 check() { [ "$2" = "$3" ] || die "$1: got '$2', want '$3'"; }
@@ -191,6 +191,7 @@ check "calls: implicit of dart" "$(jq -c '[.calls.langs.dart.implicit_edge, .cal
 check "calls: total silent_miss" "$(jq .calls.total.silent_miss "$t/site/coverage.json")" 1
 check "calls: total lines" "$(jq .calls.total.lines "$t/site/coverage.json")" 17
 check "calls: total extra" "$(jq .calls.total.extra "$t/site/coverage.json")" 5
+check "calls: total extra_unprobed" "$(jq .calls.total.extra_unprobed "$t/site/coverage.json")" 2
 check "calls in the history" "$(jq -c 'select(.rivus == "ffff") | [.calls.rivus, .calls.langs.go.edge]' "$t/site/history.jsonl")" '["ffff",5]'
 check "the flow is untouched in the history" "$(jq -c 'select(.rivus == "ffff") | .langs | keys' "$t/site/history.jsonl")" '["dart","go"]'
 grep -q 'id="calls"' "$t/site/index.html" || die "no section of the calls"
