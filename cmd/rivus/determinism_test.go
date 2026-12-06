@@ -38,6 +38,8 @@ func stable(t *testing.T, out []byte) []byte {
 		for _, k := range []string{"duration_ms", "dep_spent_ms", "own_spent_ms"} {
 			delete(st, k)
 		}
+		// slowest_funcs (-pass-stats) is a list of the slowest functions by the clock
+		delete(st, "slowest_funcs")
 		// packages_top (-pass-stats) has the time each package took: a clock too
 		if pk, ok := st["packages_top"].([]any); ok {
 			for _, row := range pk {
@@ -381,6 +383,7 @@ func TestPassStatsChangeNothing(t *testing.T) {
 	delete(st, "pass_changes") // there are none when the run settles in one pass
 	delete(st, "unmodeled_top")
 	delete(st, "packages_top")
+	delete(st, "slowest_funcs")
 	delete(st, "largest_scc_packages")
 	delete(st, "summary_sizes")
 	delete(st, "dispatch_candidates")

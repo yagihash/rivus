@@ -19,7 +19,7 @@ func (s *state) copyLoc(src, dst Loc, w func(f found) *why) {
 		if s.plainExists(dl, f.E, ref{f.Cell, f.Orig}, true) {
 			continue
 		}
-		s.add(dl, f.E, s.withContainerNote(w(f), f.Cell.Path, dl.Path))
+		s.add(dl, f.E, s.withContainerNote(w(f), src.Path, f.Cell.Path, dl.Path))
 	}
 }
 
@@ -56,7 +56,7 @@ func (s *state) put(dst Loc, fs []found, w func(f found) *why) {
 		if s.plainExists(dst, f.E, ref{f.Cell, f.Orig}, true) {
 			continue
 		}
-		s.add(dst, f.E, s.withContainerNote(w(f), f.Cell.Path, dst.Path))
+		s.add(dst, f.E, s.withContainerNote(w(f), "", f.Cell.Path, dst.Path))
 	}
 }
 

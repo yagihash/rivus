@@ -443,6 +443,7 @@ func (e *Engine) commit(fn *sg.Func, r *fnResult, callers map[*sg.Func][]*sg.Fun
 		e.addsMaxRun = a
 	}
 	e.notePackage(fn, r.took)
+	e.noteFuncTime(fn, r.took, int64(s.adds))
 	if s.exceeded {
 		e.degraded[fn] |= s.exceededBy
 	}

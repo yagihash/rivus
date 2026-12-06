@@ -37,7 +37,9 @@ func ViaSelect() {
 func ViaSlice() {
 	s := lib.Source() // @source(slice)
 	parts := []string{s}
-	lib.Sink(parts[0]) // @sink(slice)
+	for _, p := range parts {
+		lib.Sink(p) // @sink(slice)
+	}
 }
 
 var shared string

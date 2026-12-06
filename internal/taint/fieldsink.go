@@ -114,7 +114,7 @@ func (s *state) checkPart(cc *callCtx, site *sites.Site, p model.SinkPart) {
 // container's element, the path was cut at K steps, or the value was tainted as a whole.
 func (s *state) whyUnsure(cellPath string) string {
 	switch {
-	case hasElementSegment(cellPath):
+	case hasElementSegment(cellPath) || hasIdxSeg(cellPath):
 		return "element"
 	case strings.Count(cellPath, "/") >= s.k():
 		return "path_limit"
