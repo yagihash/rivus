@@ -101,3 +101,42 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 1. `make bench-flow`(rivus-bench は `scripts/bench/rivus-bench.version` の commit)で `bench-out/rows.tsv` を作る。
 2. `make bench-baseline` で `scripts/bench/baseline.json` を書き直す。
 3. 良くなった理由(どの変更か)を PR の本文に書き、`baseline.json` を同じ PR でコミットする。悪くなったものを基準に取り込むのは、その理由を本文に書いてレビューを受けたときだけ。rivus-bench の commit を上げて数字が動くときも同じ手順で、同じ PR で上げる。
+
+## 呼び出し(`benchcmp calls`)
+
+コールグラフのものさし。rivus-bench の正解 `truth/<lang>/<fixture>.calls.jsonl` の 1 行(呼ぶ位置 `site` → 呼ばれる関数 `callee`。実行して観測した呼び出し)ごとに、rivus の呼び出しの辺(`rivus graph calls`)と突き合わせて分類する。値の流れの表(上)とは別で、その分類のコードには触れない。値の流れは、呼び出しが 1 本抜けても別の経路で届けば見逃しに見えない。これは辺の抜けを直接数える。
+
+### 分類
+
+| class(TSV) | 行 | rivus |
+| --- | --- | --- |
+| `edge` | 明示の呼び出し | 呼ぶ位置 → 呼び先の辺がある |
+| `uncertain` | 明示の呼び出し | 辺は無いが、その呼ぶ位置に uncertainty がある |
+| `silent_miss` | 明示の呼び出し | 辺も uncertainty も無い(サイレントな辺の抜け) |
+| `implicit_edge` | `implicit: true` | 辺がある |
+| `implicit_no_edge` | `implicit: true` | 辺が無い(uncertainty の有無は問わない。`detail` に出る) |
+| `extra` | (正解の行ではない) | 正解に無い辺 |
+
+- 暗黙の呼び出し(`implicit: true`。defer、getter、補間の `toString` など、ソースに書かれていない呼び出し)は、値の流れの暗黙の行と同じく別の欄に数え、`silent_miss` に混ぜない。
+- 同じ位置に callee が複数ある(インターフェースや関数値の呼び出し)と、正解は callee ごとの行になる。行ごとに、その callee への辺があるかを見る。辺が無い行で、その位置の uncertainty は callee を問わず同じものを見る。
+- 正解は `(site, callee, implicit, stmt)` ごとの行。同じ位置・同じ callee で `implicit` だけが違う行(defer と明示の呼び出し)は、辺が 1 本あれば両方が `edge`/`implicit_edge` になる(辺は暗黙かどうかを持たない)。
+- 「その呼ぶ位置の uncertainty」は、`rivus analyze` の `uncertainties` のうち、位置(ファイル・行・列)が呼ぶ位置と同じもの。位置の無いもの、ハーネスの関数を呼んだことに付いたもの(`isHarnessSymbol`)は数えない。`rivus graph calls` の `unresolved`(呼び先が無い呼び出し)は辺ではなく、uncertainty にも数えない(`unmodeled_library_call` などの uncertainty が付いていればそれで数える)。
+
+### 位置の比べ方
+
+- Go: 正解の `site` は呼び出し式の始まり、rivus の `site` は開き括弧。値の流れと同じく `Source.startOf` で括弧の位置を始まりに直し、ファイル・行・列を比べる。callee は宣言の名前の位置(`fixture.go:5:6`)で、両側が同じ。
+- Dart: ソースを読まないので、行だけで比べる(site も callee も。rivus の site は括弧、callee は宣言の始まりで、正解の列と違う)。
+- ファイルは名前だけで比べる(`dep/dep.go` は `dep.go`)。
+
+### `extra`(余計な辺)の範囲
+
+正解は、フィクスチャの中で定義され、プローブを入れた関数だけを、フィクスチャから呼んだものだけを記録している。そのため rivus の辺のすべてを `extra` にはできない。次の全部を満たす、正解のどの行にも合わない辺だけを `extra` に数える(同じ site と callee の辺は 1 つ)。
+
+1. 呼ぶ位置と呼び先の宣言が、そのフィクスチャの正解が名前を挙げているファイル(行の site か callee のファイル)の中にある。標準ライブラリ、ハーネス、ドライバ(`main.go`、`main.dart`)への辺と、そこからの辺は比べない。
+2. 呼ぶ位置が、動いた関数の中にある。動いた関数は、正解の行に合った辺の、呼び元と呼び先。値の流れの変種(`flow_*`、`ctrl_*`)は呼び出しの観測では実行されないので、その中の呼び出しは正解に無く、`extra` にしない。
+
+この範囲の限り: 動いたのに、正解の行に合った辺を 1 本も持たない関数は、動いたと見ない(その中の余計な辺は数えない)。実行しなかった分岐の辺と、インターフェースや関数値の呼び出しで実際には呼ばれなかった候補の辺は、`extra` に数える(正解は実行したものだから)。`extra` は rivus が持つ事実で、誤りと決めるものではない。
+
+### 出力
+
+`rivus` 側の事実は `detail` 列に出る: `edge` / `implicit_edge` / `extra` は辺の種類(`static`、`interface`、`value`。複数ならカンマ区切り)、それ以外は、その位置の uncertainty の種類(カンマ区切り)。
