@@ -217,7 +217,8 @@ class FnLower {
     }
     if (body is BlockFunctionBody) {
       stmt(body.block);
-      if (cur != null) ret([], Pos.none);
+      // the end of a generator gives back what it yielded: the note of that hop says where
+      if (cur != null) ret([], body.isGenerator ? pos(body) : Pos.none);
     } else if (body is ExpressionFunctionBody) {
       final v = expr(body.expression);
       ret([v], pos(body.expression));
@@ -572,13 +573,13 @@ class FnLower {
         final el = parts.loopVariable.declaredFragment?.element;
         forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) {
           if (el != null) declare(el.baseElement, parts.loopVariable.name.lexeme, el.type, value, pos(parts.loopVariable));
-        });
+        }, at: pos(s));
       case ForEachPartsWithIdentifier():
         final it = expr(parts.iterable);
-        forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => assign(parts.identifier, value));
+        forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => assign(parts.identifier, value), at: pos(s));
       case ForEachPartsWithPattern():
         final it = expr(parts.iterable);
-        forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => bindLoopPattern(parts.pattern, value));
+        forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => bindLoopPattern(parts.pattern, value), at: pos(s));
     }
   }
 
@@ -629,9 +630,9 @@ class FnLower {
     cur = _reached(after) ? after : null;
   }
 
-  void forEachLoop(Set<String> labels, int iterable, void Function() body, bool isAwait, void Function(int) bind) {
+  void forEachLoop(Set<String> labels, int iterable, void Function() body, bool isAwait, void Function(int) bind, {Pos at = Pos.none}) {
     final it = tmp(null);
-    emit('call', dsts: [it], args: [iterable], more: {
+    emit('call', dsts: [it], args: [iterable], at: at, more: {
       'callee': {'kind': 'static', 'symbol': 'iter.start'},
     });
     final head = newBlock();
@@ -643,7 +644,7 @@ class FnLower {
     final k = local('', null);
     final v = local('', null);
     out.locals[ok] = Local('', 'dart:core#bool', 'bool');
-    emit('call', dsts: [ok, k, v], args: [it], more: {
+    emit('call', dsts: [ok, k, v], args: [it], at: at, more: {
       'callee': {'kind': 'static', 'symbol': 'iter.next'},
       if (isAwait) 'await': true,
     });

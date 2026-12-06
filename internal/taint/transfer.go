@@ -217,6 +217,9 @@ func (s *state) transfer(in *sg.Instr) {
 		}
 
 	case ir.OpIndexStore:
+		if isDartFunc(s.fn.ID) {
+			defer s.seqFor(in, true)() // a Dart collection that is written to, and a `yield` (seqmark.go)
+		}
 		base := s.locs(in.Args[0])
 		if in.IR.Keyed {
 			for _, l := range base {
@@ -233,6 +236,9 @@ func (s *state) transfer(in *sg.Instr) {
 		s.store(in, s.locs(s.eng.prog.Global(in.IR.Global)), in.Args[0], "", nil)
 
 	case sg.OpReturn:
+		if len(in.Args) == 1 && isGeneratedResult(in.Args[0]) {
+			defer s.seqFor(in, false)() // a Dart generator gives back what it yielded (seqmark.go)
+		}
 		gs := s.blockGuards(in.Block)
 		for i, r := range in.Args {
 			s.copyLocsGuarded(s.locs(r), []Loc{{Root{nil, i}, ""}}, "return", in, gs)

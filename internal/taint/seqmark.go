@@ -11,6 +11,11 @@ import (
 // of such a hop is marked with what it is about: the root of the container or of the channel that the hop reads or
 // writes, and the instruction that does it. The mark only says that; it decides nothing. A note without a mark (a map
 // key, a string, a sort, an append) is not about the order and is kept as it is.
+//
+// In Dart the notes of a write into a collection (index_store, which a `yield` is too), of the return of what a generator
+// yielded and of the read of a `for` / `await for` (iter.next) are marked the same way. The extractor gives the loop's
+// instructions the position of the loop and the implicit return of a generator the position of its body, so that the notes
+// have a place (they had 0:0).
 
 // seqMark is what a note of the order says about its hop.
 type seqMark struct {
@@ -173,4 +178,11 @@ func goMark(ci *sg.Instr) *seqMark {
 		return nil
 	}
 	return &seqMark{in: ci, goChans: chans}
+}
+
+// isGeneratedResult reports whether v is the collection that a Dart generator (`sync*`, `async*`) yields into: the extractor
+// makes it as an alloc of the type "generated", and each `yield` stores into it.
+func isGeneratedResult(v *sg.Value) bool {
+	in := v.Instr
+	return in != nil && in.Op == ir.OpAlloc && in.IR != nil && in.IR.Generated
 }
