@@ -6,6 +6,7 @@
 // -tsv FILE writes a line per row of the ground truth with its class; -summary FILE (the standard output by default) the Markdown counts per
 // language, kind and class. README.md has the classes and how the places are compared.
 //
+//	benchcmp calls -bench <rivus-bench> [-rivus <rivus>] [-lang go,dart] [-tsv FILE] [-summary FILE] [-json FILE]   the calls (see calls_main.go and README.md)
 //	benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baseline.json] [-update]   the ratchet (see ratchet.go and README.md)
 //	benchcmp ratchet -base <baseline.json of the base> [-baseline scripts/bench/baseline.json]   the baseline of a change is not worse than the base's
 //
@@ -25,6 +26,9 @@ import (
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "ratchet" {
 		os.Exit(ratchetMain(os.Args[2:], os.Stdout, os.Stderr))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "calls" {
+		os.Exit(callsMain(os.Args[2:], os.Stdout, os.Stderr))
 	}
 	truthDir := flag.String("truth", "", "directory of the <fixture>.flow.jsonl files (truth/go of rivus-bench)")
 	resultsDir := flag.String("results", "", "directory of the <fixture>.json files (the output of rivus analyze, a file per fixture)")
