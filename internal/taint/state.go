@@ -102,6 +102,8 @@ type state struct {
 	funcSeeded map[*sg.Value]bool
 	// the closures made in this function, by the function they are (funccells.go)
 	closureMk map[string]*sg.Instr
+	// order: the cells whose reads look at the order of the instructions (cellorder.go); nil where there are none
+	order     *cellOrder
 	locsFinal bool // locCache may be filled: the fixed point of the locations is reached
 	// anyIdx: a cell of a constant element ("[k]", elemidx.go) is, or was, in the function: the cells are read by the
 	// relation of "[]" and "[k]". False in the functions of the other languages, and in most of Go's.
@@ -248,6 +250,9 @@ type target struct {
 // targetOf works out where adding e at l would put it. With create the cell and its set are made, as
 // add needs; without, they are only looked up.
 func (s *state) targetOf(l Loc, e Elem, create bool) target {
+	if s.order != nil {
+		s.noteWrite(l.Root)
+	}
 	// a place below a slice that may start later than its array is any element (elemidx.go)
 	l.Path, _ = normPath(l.Path)
 	t := target{loc: l, e: e}
