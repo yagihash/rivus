@@ -230,6 +230,48 @@ G6 で延びた `bench-flow` ジョブ(main: Measure 2.5 分 → 9.6 分、ジ�
 - 時間(手元、Go・Dart、同じ負荷での 1 回ずつ、`-analysis-dir` あり。フィクスチャは 4 並列): 値の流れ 57 秒 → 95 秒(グラフを書く分と、同時に走らせた順の揺れを含む)、呼び出し 158 秒 → 32 秒。合わせて 215 秒 → 127 秒。
 
 
+#### G8 のあとの main の時間と呼び出しの数字(G8 の確認)
+
+main の push の CI(`ci.yml`、`bench-flow` と `script-tests` は別のジョブで並んで走る。#855 のあと)を 4 回見た。時刻は GitHub のジョブとステップの開始・終了(`gh run view <id> --json jobs`)。CI 全体は、run の作成から `ci-ok` の終了まで(いちばん遅い `test` のジョブで決まる)。
+
+| main の push(run) | `bench-flow` 全体 | Measure | `script-tests` | CI 全体(`ci-ok` まで) |
+| --- | ---: | ---: | ---: | ---: |
+| #857(47670235169) | 5 分 6 秒 | 4 分 43 秒 | 2 分 5 秒 | 約 5 分 36 秒 |
+| #856(47670148831) | 4 分 2 秒 | 3 分 44 秒 | 1 分 58 秒 | 約 6 分 9 秒 |
+| #858(47669352362) | 4 分 54 秒 | 4 分 35 秒 | 2 分 16 秒 | 約 6 分 19 秒 |
+| #854(47668191333) | 4 分 31 秒 | 4 分 15 秒 | 2 分 25 秒 | 約 5 分 46 秒 |
+
+- `bench-flow` は 4 回とも 6 分以内(4 分 2 秒〜5 分 6 秒)。#852 の 7.5 分から、スクリプトのテストを `script-tests` に移した(#855)分と、Measure のゆれの分が減った。ジョブの残り(準備)は約 15〜20 秒。
+- Measure の中の時間(#857 のログ): 呼び出しの計測は 50 秒(721 行)、残りが値の流れの計測。#858 の run は 4 分 35 秒、#856 は 3 分 44 秒で、run ごとに最大 1 分ほどゆれる。6 分に対する余裕は約 1 分。
+- `script-tests` は `bench-flow` と並んで走るので、CI 全体を延ばさない(約 2 分)。CI 全体を決めているのは `test` のジョブ。
+
+main の CI が実際に比べたもの(#857 と #856 のログ。`calls-summary.md` の内容もログに出る):
+
+- 呼び出しのラチェット: `benchcmp calls-ratchet: ok (the same as the baseline; dart: 394 lines, go: 264 lines)`。Go 264 行・Dart 394 行(計 658 行)を `calls-baseline.json` と比べ、一致した。PR の base との比較(`-base`)は、push では `no BASE_SHA` で飛ばす(PR の CI で効く)。
+- 値の流れのラチェット: `benchcmp ratchet: ok (the same as the baseline)`。分類した行 1044(Go 442、Dart 602)。
+- 2 回の run で、分類した行の数(値の流れ 1044 行、呼び出し 658 行)と `calls-summary.md` の表は同じ。`calls.json` / `rows.tsv` そのものは artifact に上げていない(CI の artifact は `cicd-sensor-*` だけ)ので読めず、ログと `calls-summary.md` の数で確かめた。バイト列の一致は `BENCH_CALLS_REPEAT=1` の確認(上)で見ている。
+
+G8 のあとの呼び出しの数字(main の CI、#857 の run。rivus 066ae5f9、rivus-bench 5c4aa164、`-numeric-taint` などの `rivusFlags` つき。#856 の run も同じ表):
+
+| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: edge なし |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dart | 394 | 290 | 0 | 13 | 20 | 40 | 69 | 22 |
+| go | 264 | 172 | 2 | 1 | 3 | 0 | 59 | 30 |
+
+(上の「G8 のあとの数字」はローカルの測定で Dart の edge 288・uncertain 2。#852 で 2 行が `edge` になり、CI と `calls-baseline.json` はこの表。)
+
+G9 の起点(原因は `scripts/bench/calls-notes.md` の (c)):
+
+| 言語 | 区分 | 行 | 原因 |
+| --- | --- | ---: | --- |
+| go | 明示の silent_miss | 1 | 標準ライブラリの関数が返したインターフェースの値の呼び出し(`errors.Unwrap` の結果の `u.Error()`)。uncertainty も無い |
+| dart | 明示の silent_miss | 13 | mixin の `super.who()` の呼び先 12(mixin を適用した順で決まる)、パターンの `for` の要素の中の呼び出し 1 |
+| go | 暗黙の edge なし | 30 | `errors.As/Is/Unwrap` が呼ぶメソッド 5、`fmt` が呼ぶ `Error/String/Format/GoString` 11、`sort.Sort` が呼ぶ `Len/Less/Swap` 6、標準ライブラリが呼ぶコールバック(関数リテラル)7、標準ライブラリのイテレータが呼ぶ range-over-func の本体 1 |
+| dart | 暗黙の edge なし | 22 | ジェネレータの本体・`yield*` 5、`init`(トップレベル変数・フィールドの初期化)4、パターンの `==` / `<` 2、リダイレクトのコンストラクタ 2、コンストラクタの参照 1、補間と `toString` 4、`Box.call` 2、`forEach` などのコールバック 1、関数の参照 1 |
+
+(uncertain は Go 2 行(チャネルを通った関数値)。`extra` は Go 3、Dart 20 で、`extra_unprobed` 40 行(Dart)は計測の側の数え方で、rivus-bench に返すもの。)
+
+
 ## Rust
 
 `-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(CI の常のジョブには入れていない。`baseline.json` にも無い)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。
