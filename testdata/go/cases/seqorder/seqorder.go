@@ -126,7 +126,9 @@ func RangeSameIndexN() {
 	lib.Sink(s[1])
 }
 
-// the same for a slice of numbers: the loop writes to the slice it ranges over
+// the same for a slice of numbers: the loop writes to the slice it ranges over.
+// s[1] is replaced by c (30) in the first iteration, so the second iteration
+// reads 30 and not the Source-derived length; the result is only printed
 func RangeIntU() {
 	s := []int{10, len(lib.Source())}
 	c := 30
