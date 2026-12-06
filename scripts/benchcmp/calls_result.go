@@ -132,7 +132,7 @@ func ParseCallUncertainties(r io.Reader, src *Source) ([]SiteUncertainty, error)
 			continue
 		}
 		p := Pos{File: filepath.Base(u.Pos.File), Line: u.Pos.Line, Col: u.Pos.Column}
-		out = append(out, SiteUncertainty{At: src.normalize(p), Kind: u.Kind})
+		out = append(out, SiteUncertainty{At: src.normalize(p), Kind: "analysis:" + u.Kind})
 	}
 	return out, nil
 }
@@ -154,7 +154,7 @@ func (r *CallResult) uncertaintyKindsAt(site Pos) []string {
 // ParseCallUnresolved reads the calls of the output of `rivus graph calls` that the call graph itself says it could not resolve (no callee at all:
 // "unresolved": "no_candidates"), as uncertainties at the place of the call. The analysis says nothing of a call in a function that no tainted value
 // reaches (it follows values, not every call), so the call graph is where the unresolved call is recorded; it is a statement of rivus at the call, not a
-// silent loss. The kind is the reason the graph gives.
+// silent loss. The kind is "graph:" and the reason the graph gives (the ones of the analysis start with "analysis:", so that the row says where an uncertainty comes from).
 func ParseCallUnresolved(r io.Reader, src *Source) ([]SiteUncertainty, error) {
 	var out []SiteUncertainty
 	sc := bufio.NewScanner(r)
@@ -178,7 +178,7 @@ func ParseCallUnresolved(r io.Reader, src *Source) ([]SiteUncertainty, error) {
 		if err != nil {
 			return nil, fmt.Errorf("line %d: site: %w", n, err)
 		}
-		out = append(out, SiteUncertainty{At: src.normalize(site), Kind: l.Unresolved})
+		out = append(out, SiteUncertainty{At: src.normalize(site), Kind: "graph:" + l.Unresolved})
 	}
 	return out, sc.Err()
 }

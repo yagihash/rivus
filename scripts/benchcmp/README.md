@@ -120,7 +120,7 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 - 暗黙の呼び出し(`implicit: true`。defer、getter、補間の `toString` など、ソースに書かれていない呼び出し)は、値の流れの暗黙の行と同じく別の欄に数え、`silent_miss` に混ぜない。
 - 同じ位置に callee が複数ある(インターフェースや関数値の呼び出し)と、正解は callee ごとの行になる。行ごとに、その callee への辺があるかを見る。辺が無い行で、その位置の uncertainty は callee を問わず同じものを見る。
 - 正解は `(site, callee, implicit, stmt)` ごとの行。同じ位置・同じ callee で `implicit` だけが違う行(defer と明示の呼び出し)は、辺が 1 本あれば両方が `edge`/`implicit_edge` になる(辺は暗黙かどうかを持たない)。
-- 「その呼ぶ位置の uncertainty」は、`rivus analyze` の `uncertainties` のうち、位置(ファイル・行・列)が呼ぶ位置と同じもの。位置の無いもの、ハーネスの関数を呼んだことに付いたもの(`isHarnessSymbol`)は数えない。`rivus graph calls` の `unresolved`(呼び先が無い呼び出し)は辺ではなく、uncertainty にも数えない(`unmodeled_library_call` などの uncertainty が付いていればそれで数える)。
+- 「その呼ぶ位置の uncertainty」は、`rivus analyze` の `uncertainties` のうち、位置(ファイル・行・列)が呼ぶ位置と同じもの。位置の無いもの、ハーネスの関数を呼んだことに付いたもの(`isHarnessSymbol`)は数えない。`rivus graph calls` の `unresolved`(呼び先が無い呼び出し。`no_candidates`)の印も、その呼ぶ位置の uncertainty に数える。分析は、値が流れた関数にしか uncertainty を付けないので、値の流れない関数の中の、候補が 0 の呼び出し(`errors.Unwrap(w).Error()` など)は、グラフの印だけが位置の記録になる。
 
 ### 位置の比べ方
 
@@ -157,7 +157,7 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 
 ### 出力
 
-`rivus` 側の事実は `detail` 列に出る: `edge` / `implicit_edge` / `extra` は辺の種類(`static`、`interface`、`value`。複数ならカンマ区切り)、それ以外は、その位置の uncertainty の種類(カンマ区切り)。
+`rivus` 側の事実は `detail` 列に出る: `edge` / `implicit_edge` / `extra` は辺の種類(`static`、`interface`、`value`。複数ならカンマ区切り)、それ以外は、その位置の uncertainty の種類(カンマ区切り)。出どころを前に付ける: 分析の uncertainty は `analysis:<kind>`(`analysis:unresolved_callee` など)、グラフの印は `graph:<reason>`(`graph:no_candidates`)。
 
 ```
 benchcmp calls -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart,rust] [-tsv calls.tsv] [-summary calls-summary.md] [-json calls.json]

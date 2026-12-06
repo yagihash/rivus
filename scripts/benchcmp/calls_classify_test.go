@@ -98,7 +98,7 @@ func TestParseCallUncertainties(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []SiteUncertainty{{At: p("fixture.go", 26, 2), Kind: "dynamic_dispatch"}, {At: p("fixture.go", 40, 3), Kind: "reflection"}}
+	want := []SiteUncertainty{{At: p("fixture.go", 26, 2), Kind: "analysis:dynamic_dispatch"}, {At: p("fixture.go", 40, 3), Kind: "analysis:reflection"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v\nwant %+v", got, want)
 	}
@@ -364,7 +364,7 @@ func TestParseCallUnresolved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []SiteUncertainty{{At: p("fixture.go", 26, 2), Kind: "no_candidates"}}
+	want := []SiteUncertainty{{At: p("fixture.go", 26, 2), Kind: "graph:no_candidates"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v\nwant %+v", got, want)
 	}
