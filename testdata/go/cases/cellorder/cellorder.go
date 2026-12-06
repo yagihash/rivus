@@ -119,3 +119,20 @@ func CapturedF() {
 	f()
 	lib.SinkAny(y)
 }
+
+// the write goes through an address taken of the array (addr_of): it is the write of a, made where it runs
+func AddrWriteC() {
+	var a [2]string
+	b := a
+	p := &a
+	p[0] = lib.Source()
+	lib.SinkAny(b[0])
+}
+
+func AddrWriteF() {
+	var a [2]string
+	p := &a
+	p[0] = lib.Source()
+	b := a
+	lib.SinkAny(b[0])
+}

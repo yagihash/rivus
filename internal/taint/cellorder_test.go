@@ -39,5 +39,5 @@ func TestCellReadDoesNotSeeLaterWrite(t *testing.T) {
 }
 
 var wantCellOrder = []string{
-	"ArrayCopyF", "MethodValueF", "LoopCopyF", "BranchF", "EscapedF", "GoroutineF", "CapturedF",
+	"ArrayCopyF", "MethodValueF", "LoopCopyF", "BranchF", "EscapedF", "GoroutineF", "CapturedF", "AddrWriteF",
 }

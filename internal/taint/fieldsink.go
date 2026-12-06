@@ -186,7 +186,9 @@ func (s *state) setMark(r Root, by *sg.Instr) {
 		s.opaque[r] = true
 		s.opaqueBy[r] = by
 		s.changed = true
-		// what was read of the memory with "[k]" is read as any element from now on (collect)
+		// what was read of the memory with "[k]" is read as any element from now on (collect). collectMemo is not cleared: it
+		// lives for one application of a summary, and the marks of that application are made (markOpaque, over sum.Opaque)
+		// before its first collect; no other path of an application marks (copyLocs and carryOpaque are not called there)
 		for l := range s.collectCache {
 			if l.Root == r && hasIdxSeg(l.Path) {
 				delete(s.collectCache, l)

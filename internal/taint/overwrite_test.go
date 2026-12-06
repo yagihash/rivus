@@ -38,5 +38,5 @@ func TestCellReadDoesNotSeeOverwrittenWrite(t *testing.T) {
 }
 
 var wantOverwrite = []string{
-	"AmpF", "FieldF", "BranchF", "EscapedF", "AfterF", "LoopF", "LoopBodyF", "PartF", "SourceLaterF",
+	"ClosureAfterF", "ClosureF", "ClosureTwiceF", "ClosureWritesF", "ClosureEscapesF$1", "ClosureGoF$1", "ClosureBranchF", "AmpF", "FieldF", "BranchF", "EscapedF", "AfterF", "LoopF", "LoopBodyF", "PartF", "SourceLaterF",
 }

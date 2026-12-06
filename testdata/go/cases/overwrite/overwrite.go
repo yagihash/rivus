@@ -132,3 +132,72 @@ func SourceLaterF() {
 	x = lib.Source()
 	lib.SinkAny(*p)
 }
+
+// a variable that a closure captures: the closure is called where it is made, and reads the variable there
+func ClosureC() {
+	x := lib.Source()
+	f := func() string { return x }
+	x = "k"
+	lib.SinkAny(f())
+}
+
+// the write is after the call
+func ClosureAfterF() {
+	x := "k"
+	f := func() string { return x }
+	x = lib.Source()
+	lib.SinkAny(f())
+}
+
+// the source is written before the closure is made and not written over
+func ClosureF() {
+	x := lib.Source()
+	f := func() string { return x }
+	lib.SinkAny(f())
+}
+
+// the write over the source is before the first call and not before the second: the second sees nothing of it, the first is
+// called before it
+func ClosureTwiceF() {
+	x := lib.Source()
+	f := func() string { return x }
+	a := f()
+	x = "k"
+	lib.SinkAny(a)
+}
+
+// the closure writes the variable: it is read as before
+func ClosureWritesF() {
+	x := "k"
+	f := func() string { x = lib.Source(); return "k" }
+	f()
+	lib.SinkAny(x)
+}
+
+// the closure goes out of the function: it may be called anywhere
+func ClosureEscapesF() {
+	x := lib.Source()
+	f := func() { lib.SinkAny(x) }
+	x = "k"
+	keepFn(f)
+}
+
+func keepFn(f func()) { f() }
+
+// the closure is called in a goroutine
+func ClosureGoF() {
+	x := lib.Source()
+	f := func() { lib.SinkAny(x) }
+	x = "k"
+	go f()
+}
+
+// the write over the source is on one branch only
+func ClosureBranchF(b bool) {
+	x := lib.Source()
+	f := func() string { return x }
+	if b {
+		x = "k"
+	}
+	lib.SinkAny(f())
+}
