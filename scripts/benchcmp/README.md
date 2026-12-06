@@ -68,7 +68,7 @@ finding の一致は、source と sink の**ファイル(名前)・行・列**�
 - 文字列の行がひとつも無い(rivus-bench が v0.3.0 より前)ときは、失敗にする。
 - 要約は `bench-out/default/summary.md`(先頭の `- flags:` の行に、使ったフラグを書く)。Pages は、`-numeric-taint` 付きの表の下に「既定のフラグ(文字列の行)」の表を並べる(`coverage.json` の `default_flags`、`latest/default/rows.tsv`)。履歴(`history.jsonl`)には入れていない。
 - **ラチェットでも守る**: `scripts/bench/baseline-default.json`(形は `baseline.json` と同じ。文字列の行だけを数える)。悪くなる、良くなって基準を更新していない、のどちらも落ちる。更新は `BENCH_FLOW_FLAGS=default gmake bench-flow BENCH_OUT=bench-out/default` のあと `gmake bench-baseline-default`。PR では、`bench-flow-default.sh` が、基準そのものが base より悪くなっていないかも検査する(`-base`。base に `baseline-default.json` が無い PR は、検査を飛ばす)。判定の仕方(`warn` と `fail`)は `baseline.json` と同じ。
-- 数字は、`-numeric-taint` 付きの文字列の行と少し違う(2026-12-07、rivus-bench v0.3.0、ローカル): Go は `match` 162(付き: 164)、`match_caveat` 35(37)、`silent_miss` 1(0)、`uncertain_miss` 10(7)。Dart は同じ(`match` 229、`match_caveat` 40、`silent_miss` 0)。Go の `silent_miss` 1 行は `strings-map` の `map-callback-string`(`-numeric-taint` なしでは、コールバックを通る文字列の流れを見逃す)。基準は、この 1 を現状として持つ(増えたら落ちる)。rivus の解析は、このタスクでは直していない。
+- 数字は、`-numeric-taint` 付きの文字列の行と少し違う(2026-12-07、rivus-bench v0.3.0、ローカル): Go は `match` 162(付き: 164)、`match_caveat` 35(37)、`silent_miss` 1(0)、`uncertain_miss` 10(7)。Dart は `silent_miss` 0。`match` は、CI(main を取り込んだあとの run)で 235 だった(ローカルでは、main を取り込む前のビルドで 229。基準は CI の 235)。Go の `silent_miss` 1 行は `strings-map` の `map-callback-string`(`-numeric-taint` なしでは、コールバックを通る文字列の流れを見逃す)。基準は、この 1 を現状として持つ(増えたら落ちる)。rivus の解析は、このタスクでは直していない。
 
 ## ラチェット
 
