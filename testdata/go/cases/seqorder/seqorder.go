@@ -187,3 +187,88 @@ func ChanRecvLoopU(n int) {
 		ch <- lib.Source()
 	}
 }
+
+// range over an array that is a value: the loop goes over a copy, so the write in it is not read by the loop
+func RangeArrayValueN() {
+	a := [2]string{"a", lib.Source()}
+	r := ""
+	for i, v := range a {
+		if i == 0 {
+			a[1] = "k"
+		}
+		r += v
+	}
+	lib.Sink(r)
+}
+
+// one send, taken by a select (the other arm is the default)
+func ChanSelectN() {
+	ch := make(chan string, 1)
+	ch <- lib.Source()
+	r := ""
+	select {
+	case v := <-ch:
+		r = v
+	default:
+	}
+	lib.Sink(r)
+}
+
+// one send, then range over the channel
+func ChanRangeN() {
+	ch := make(chan string, 1)
+	ch <- lib.Source()
+	close(ch)
+	r := ""
+	for v := range ch {
+		r += v
+	}
+	lib.Sink(r)
+}
+
+// the shape of the loops of the bench (uncertain_false_positive): the loop writes the element of the slice it ranges over, and
+// the value read by the next iteration is the one it wrote
+func RangeWriteNextU() {
+	s := []string{lib.Source(), "b"}
+	r := ""
+	for i, v := range s {
+		if i == 0 {
+			s[1] = v
+		}
+		r = v
+	}
+	lib.Sink(r)
+}
+
+// the same for an array behind a pointer
+func RangeArrayPtrWriteNextU() {
+	a := [2]string{lib.Source(), "b"}
+	r := ""
+	for i, v := range &a {
+		if i == 0 {
+			a[1] = v
+		}
+		r = v
+	}
+	lib.Sink(r)
+}
+
+// two sends to the channel, the second is received after the first
+func ChanTwoRecvU() {
+	ch := make(chan string, 2)
+	ch <- lib.Source()
+	ch <- "b"
+	<-ch
+	lib.Sink(<-ch)
+}
+
+// a send in a select and a send before it, to the same channel
+func ChanSelectTwoU() {
+	ch := make(chan string, 2)
+	ch <- "b"
+	select {
+	case ch <- lib.Source():
+	default:
+	}
+	lib.Sink(<-ch)
+}

@@ -9,7 +9,7 @@ import (
 
 // The notes of a range and of a channel operation say that they are about the order (seqmark.go), and where: the root of the
 // container or the channel and the instruction. The note of a range has the position of the range statement (it was 0:0).
-// Nothing is left out by the mark yet: it only tells.
+// Which marked notes are left out is seqdrop.go (seqnotes_test.go).
 func TestSeqNotesAreMarked(t *testing.T) {
 	prog := loadIR(t, testutil.Testdata(), "./cases/seqorder/...")
 	rules := testutil.Rules(t)
@@ -37,7 +37,7 @@ func TestSeqNotesAreMarked(t *testing.T) {
 			}
 		}
 	}
-	for _, n := range []string{"RangeSliceU", "RangeOtherN", "ChanTwoU", "ChanOneN"} {
+	for _, n := range []string{"RangeSliceU", "RangeOtherN", "ChanTwoU", "ChanAfterN"} {
 		if marked[n] == 0 {
 			t.Errorf("%s: no marked note", n)
 		}

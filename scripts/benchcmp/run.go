@@ -27,7 +27,15 @@ func analyze(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*Result
 	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
 		return nil, err
 	}
-	out, err := runRivus(rivus, append(append(append([]string{"analyze"}, rivusFlags...), "-detail", "summary", "-rules", rulesFile), lang.Args(bench, fixture)...)...)
+	args := append(append([]string{"analyze"}, rivusFlags...), "-detail", "summary", "-rules", rulesFile)
+	if analysisDir != "" {
+		// the same extraction writes the call graph, which the measurement of the calls reads (it does not extract the fixture again)
+		args = append(args, "-graph", graphFile(lang, fixture))
+		if err := os.MkdirAll(filepath.Dir(graphFile(lang, fixture)), 0o755); err != nil {
+			return nil, err
+		}
+	}
+	out, err := runRivus(rivus, append(args, lang.Args(bench, fixture)...)...)
 	if err != nil {
 		return nil, fmt.Errorf("rivus analyze: %w", err)
 	}
@@ -43,6 +51,11 @@ var analysisDir string
 
 func analysisFile(lang Lang, fixture string) string {
 	return filepath.Join(analysisDir, lang.Name, fixture+".analysis.json")
+}
+
+// graphFile is the graph file that rivus analyze wrote beside the analysis (-graph), for the calls.
+func graphFile(lang Lang, fixture string) string {
+	return filepath.Join(analysisDir, lang.Name, fixture+".graph.db")
 }
 
 // saveAnalysis keeps the output of rivus analyze of a fixture in analysisDir (no-op when it is not set).
