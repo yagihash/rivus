@@ -26,7 +26,24 @@ class P(final int x, var int y) {
 
 class N(final int x);
 
+class O([final int x = 0]);
+
+class Nm({final int x = 0, var int y = 1});
+
+enum E(final int x) {
+  a(1),
+  b(2);
+}
+
+enum F.make(final int x) {
+  c.make(1);
+}
+
 void main() {
+  O(1);
+  Nm(x: 1);
+  E.a;
+  F.c;
   Q(1);
   R.make(2);
   P(1, 2);
@@ -59,6 +76,14 @@ void main() {
       expect(stores('R.make'), containsAll(['x', 'y']));
       expect(stores('P.new'), containsAll(['x', 'y', 'z']));
       expect(stores('N.new'), ['x']);
+      expect(fns.containsKey('O.new'), isTrue, reason: 'O.new: ${fns.keys}');
+      expect(stores('O.new'), ['x']);
+      expect(fns.containsKey('Nm.new'), isTrue, reason: 'Nm.new: ${fns.keys}');
+      expect(stores('Nm.new'), containsAll(['x', 'y']));
+      expect(fns.containsKey('E.new'), isTrue, reason: 'E.new: ${fns.keys}');
+      expect(stores('E.new'), ['x']);
+      expect(fns.containsKey('F.make'), isTrue, reason: 'F.make: ${fns.keys}');
+      expect(stores('F.make'), ['x']);
       expect((fns['P.new']!['params'] as List).length, 2);
     } finally {
       dir.deleteSync(recursive: true);
