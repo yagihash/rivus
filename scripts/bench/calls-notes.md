@@ -13,11 +13,11 @@ G6 の最初の数字(Go: 正解の行 264、edge 168、uncertain 3、silent_mis
 
 ## 数
 
-(この表の go の行は G9 のこの変更のあとの数、dart は #852 のあとの数。Dart の `uncertain` 2 行が `edge` になり、`calls-baseline.json` と同じ。rivus 7106aaae に G8 の 1 つ目の PR を足した作業ツリーで測った。)
+(この表は G9 の mixin の `super` の解決と、Go の `no_candidates` を uncertainty に数える変更のあとの数で、`calls-baseline.json` と同じ。#852 で Dart の `uncertain` 2 行が `edge` になった分も入っている。)
 
 | 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: edge なし |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| dart | 394 | 290 | 0 | 13 | 20 | 40 | 69 | 22 |
+| dart | 394 | 302 | 0 | 1 | 21 | 40 | 69 | 22 |
 | go | 264 | 172 | 3 | 0 | 3 | 0 | 59 | 30 |
 
 G6 から動いた行:
@@ -28,6 +28,7 @@ G6 から動いた行:
 | go | (a) range-over-func の本体: 正解の callee は `for`、rivus の宣言は `range` | 4 行 | silent_miss 3 + uncertain 1 → edge。同時に、`yield` の呼び先の候補だった余計な 2 本が `extra` に出た(下の (c)) |
 | go | (a) 位置の無い辺(range-over-func が呼ぶイテレータ、パッケージが呼ぶ `init`) | 8 行 | implicit_no_edge → implicit_edge |
 | dart | (a) 注釈付きのメソッド(`@override`)の宣言の行 | 3 行 | silent_miss 2 + uncertain 1 → edge(`extra` 3 本も合って消えた) |
+| dart | (c) mixin の中の `super.who()`(G9): 適用の順で決まる呼び先に辺ができた | 12 行 | silent_miss → edge。`extra` は 15 本から 16 本になった(下の (c) の `extra`) |
 | dart | (b) プローブの無いコンストラクタ | 40 行 | extra → extra_unprobed |
 
 (a) の根拠は、`calls.tsv` の前後の差分が、この表の行だけであること(ほかの行の class は動かない。Dart の `Mid` の `extra` は callee の行番号の表記だけが変わった)。
@@ -67,9 +68,8 @@ rivus-bench は、本体のあるフィクスチャの関数にだけプロー�
 
 | 数 | class | 内訳 | 原因 |
 | ---: | --- | --- | --- |
-| 12 | silent_miss | classtypealias、mixindeclaration、mixinonclause、withclause の各 3 行(31:18 → `Mid.who`、`B.who`、46:18 → `A.who`) | mixin の `super.who()` が、mixin を適用した順で決まる呼び先に届かない(`super` を、`on` の型の `Base.who` だけに解決する) |
 | 1 | silent_miss | forelement--for-pattern 9:9 → `m2` | パターンの `for` の要素の中の呼び出しの辺が無い |
-| 15 | extra | classtypealias 3、mixindeclaration 4、mixinonclause 4、withclause 4(interface) | 実際には呼ばれなかったインターフェースの候補(`Base.who`、`Mid.who`、`B.who`、`Base.pass`)。mixin の適用の順を使っていない。上の silent_miss と同じ根 |
+| 16 | extra | classtypealias 4、mixindeclaration 4、mixinonclause 4、withclause 4(interface) | 呼び出しの位置の `x.who()` / `x.pass(2)`(`x` の型は `Base`)の候補に、実際には呼ばれなかった `Base.who`、`Mid.who`、`Base.pass` が出る。`Base` は具象クラスなので、クラス階層の解析(CHA)では候補から外せない(どのクラスが実際に作られるかは見ていない)。`ma.who()`(`MA = Mid with A`)の `B.who` は、解決したメソッドの宣言元(mixin `A`)を受け手の型にして候補を作るため。どちらも `super` の解決とは別の原因で、G9 の `super` の解決(silent_miss 12 行)では減らない。`classtypealias` が 3 本から 4 本になったのは、`class AB = Base with A, B;` を (これまで見ていなかった)クラスとして数えるようになり、`x.who()` の候補が ほかの 3 つの変種と同じ 4 つ(`A.who`、`B.who`、`Base.who`、`Mid.who`)になったため。 |
 | 2 | extra | functiontypealias、generictypealias 27:12 → `name`(value) | 関数型の値の呼び出しの候補に、実際には呼ばれなかった関数を出す |
 | 3 | extra | fielddeclaration 14:20 → `init`、switchexpression--guard 17:13 → `arm`、propertyaccess--null-aware 80:23 → `Box.m` | 正解の観測で実行しなかった分岐の呼び出し(`static` フィールドの遅延初期化、取らなかった `switch` の腕、`null` で飛ばした `?.`)。rivus の辺は誤りとは限らない(正解は 1 回の実行の観測) |
 | 22 | implicit_no_edge | async\*/sync\* の本体 2、`yield*` 3、トップレベル変数・フィールドの初期化(`init`)4、パターンの `==` / `<` 2、リダイレクトのコンストラクタ(`Dot._`、`Dot.named`)2、コンストラクタの参照 1、補間と `toString` 4(`Tag.toString` 3、`Box.toString` 1)、`Box.call` 2、`forEach` などのコールバック 1、関数の参照 1 | 暗黙の呼び出し(ジェネレータの反復、遅延初期化、パターンの演算子、補間の `toString` など)の辺が無い |

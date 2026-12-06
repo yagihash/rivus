@@ -170,6 +170,37 @@ class Program {
     return out.toList()..sort();
   }
 
+  /// The functions that `super.m()` (or `super.x`, `super.x = v`, `super + o`, `super[i]`) written in the mixin [mixin]
+  /// may reach: in each class that applies the mixin (`with`, or `class C = A with M;`), the member that comes next in the
+  /// order of the application: the mixins applied before it (the last one first), then the superclass's. Empty when no
+  /// class that is read applies the mixin (the caller keeps the member of the `on` type then).
+  List<String> superCandidates(InterfaceElement mixin, ExecutableElement m) {
+    final name = memberKey(m.baseElement);
+    final key = classKey(mixin);
+    final out = <String>{};
+    for (final c in classes) {
+      final i = c.mixins.indexWhere((t) => classKey(t.element) == key);
+      if (i < 0) continue;
+      String? id;
+      for (var j = i - 1; j >= 0 && id == null; j--) {
+        id = _ownImpl(c.mixins[j].element, name);
+      }
+      if (id == null) {
+        final sup = c.supertype?.element;
+        if (sup != null) id = inherited(sup, name);
+      }
+      if (id != null) out.add(id);
+    }
+    return out.toList()..sort();
+  }
+
+  String? _ownImpl(InterfaceElement e, String name) {
+    for (final impl in methods[name] ?? const <MethodImpl>[]) {
+      if (classKey(impl.cls) == classKey(e)) return impl.id;
+    }
+    return null;
+  }
+
   /// The one function that a call of the instance member [m] reaches, when that is certain enough to call it directly:
   /// the member is declared by a class of the project (not a dependency's), and there is exactly one candidate, which
   /// has a body here. The assumption is a closed world: the code that is read holds every subclass of a class of the
