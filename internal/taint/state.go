@@ -110,6 +110,7 @@ type state struct {
 	anyIdx bool
 
 	branches        *[]*sg.Block
+	guardSides      map[*sg.Block][]guardSide
 	edgeGuardCache  map[[2]*sg.Block][]Guard
 	guardOverflow   bool
 	condCache       map[*sg.Block]*condBase
