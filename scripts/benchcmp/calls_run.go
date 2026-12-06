@@ -11,7 +11,7 @@ import (
 	"sync"
 )
 
-// callsOf runs rivus on a fixture and reads what it says of its calls: the edges of the call graph (rivus index, then rivus graph calls) and the
+// callsOf runs rivus on a fixture and reads what it says of its calls: the edges of the call graph (rivus analyze -graph, then rivus graph calls) and the
 // uncertainties of the analysis (rivus analyze), with the flags of the table of the flows (rivusFlags). An analysis that is incomplete or that a
 // limit of the clock cut is an error, as for the flows: a table over it would count the edges it lost as misses.
 func callsOf(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*CallResult, error) {
@@ -23,27 +23,27 @@ func callsOf(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*CallRe
 	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
 		return nil, err
 	}
-	graph := filepath.Join(tmp, fixture+".graph.db")
 	common := append(append([]string{}, rivusFlags...), "-rules", rulesFile)
 	common = append(common, lang.Args(bench, fixture)...)
-	if _, err := runRivus(rivus, append([]string{"index", "-graph", graph}, common...)...); err != nil {
-		return nil, fmt.Errorf("rivus index: %w", err)
+	// One extraction gives both: rivus analyze writes the analysis (the uncertainties) and the call graph (-graph). When the table of the flows kept
+	// them (-analysis-dir: it ran the same analysis with -graph) they are read, and rivus is not run.
+	var analysis []byte
+	graph := filepath.Join(tmp, fixture+".graph.db")
+	if analysisDir != "" {
+		b, aerr := os.ReadFile(analysisFile(lang, fixture))
+		if _, gerr := os.Stat(graphFile(lang, fixture)); aerr == nil && gerr == nil {
+			analysis, graph = b, graphFile(lang, fixture)
+		}
+	}
+	var err2 error
+	if analysis == nil {
+		if analysis, err2 = runRivus(rivus, append([]string{"analyze", "-detail", "summary", "-graph", graph}, common...)...); err2 != nil {
+			return nil, fmt.Errorf("rivus analyze: %w", err2)
+		}
 	}
 	edges, err := runRivus(rivus, "graph", "calls", "-graph", graph)
 	if err != nil {
 		return nil, fmt.Errorf("rivus graph calls: %w", err)
-	}
-	// the analysis of the table of the flows (same flags, rules and detail) is read when it was kept (-analysis-dir), not run again
-	var analysis []byte
-	if analysisDir != "" {
-		if b, rerr := os.ReadFile(analysisFile(lang, fixture)); rerr == nil {
-			analysis = b
-		}
-	}
-	if analysis == nil {
-		if analysis, err = runRivus(rivus, append([]string{"analyze", "-detail", "summary"}, common...)...); err != nil {
-			return nil, fmt.Errorf("rivus analyze: %w", err)
-		}
 	}
 	if _, err := ParseResult(bytes.NewReader(analysis), src); err != nil { // the checks of the table of the flows
 		return nil, err

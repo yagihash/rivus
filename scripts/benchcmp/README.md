@@ -3,7 +3,7 @@
 rivus-bench の正解(`truth/go/<fixture>.flow.jsonl`)の 1 行ごとに、`rivus analyze` の出力との一致を 7 つに分類する。正解は rivus の出力から作ったものではない。
 
 ```
-benchcmp -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-tsv rows.tsv] [-summary summary.md]
+benchcmp -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart,rust] [-tsv rows.tsv] [-summary summary.md]
 benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv ...]
 ```
 
@@ -160,13 +160,13 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 `rivus` 側の事実は `detail` 列に出る: `edge` / `implicit_edge` / `extra` は辺の種類(`static`、`interface`、`value`。複数ならカンマ区切り)、それ以外は、その位置の uncertainty の種類(カンマ区切り)。
 
 ```
-benchcmp calls -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-tsv calls.tsv] [-summary calls-summary.md] [-json calls.json]
+benchcmp calls -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart,rust] [-tsv calls.tsv] [-summary calls-summary.md] [-json calls.json]
 make bench-calls        # scripts/bench/calls.sh: rivus-bench at the commit of rivus-bench.version, the output in bench-out/
 ```
 
 - `-tsv` の列: lang, fixture, site, callee, implicit, class, detail。並びは lang, fixture, site, callee の順。`extra` / `extra_unprobed` の行の `callee` は、辺の呼び先の宣言の位置と名前、`implicit` は false。
 - `-summary`(既定は標準出力)は言語ごとの表、`-json` は言語ごとの数(`lines`、`edge`、`uncertain`、`silent_miss`、`implicit_edge`、`implicit_no_edge`、`extra`、`extra_unprobed`)。
-- フィクスチャごとに `rivus index -graph`(辺)、`rivus graph calls`、`rivus analyze -detail summary`(uncertainty)を、値の流れの計測と同じフラグ(`-numeric-taint` など。`rivusFlags`)と同じルールで動かす。解析が不完全、または時計の上限が効いたときは失敗にする。
+- フィクスチャごとに `rivus analyze -detail summary -graph`(uncertainty と、辺を持つグラフ)と `rivus graph calls`(辺)を、値の流れの計測と同じフラグ(`-numeric-taint` など。`rivusFlags`)と同じルールで動かす。解析が不完全、または時計の上限が効いたときは失敗にする。
 - 正解の行の数と、分類した行の数が合わなければ失敗にする(分類できない行を黙って落とさない)。フィクスチャが無い言語、解析できない言語も失敗で、飛ばさない。
 - 同じ入力は同じ出力になる(行は決まった順、乱数と時刻を使わない)。
 
@@ -196,7 +196,22 @@ G8 のあとの数字(2026-12-06、`make bench-calls` をローカルで。rivus
 G6 で延びた `bench-flow` ジョブ(main: Measure 2.5 分 → 9.6 分、ジョブ全体 4.6 分 → 11.9 分)を戻すため、`rivus analyze -detail summary` の重複をなくした。値の流れの計測と呼び出しの計測は、同じフラグ(`rivusFlags`)・同じルール・同じ `-detail summary` で `analyze` を走らせていた。
 
 - `benchcmp -analysis-dir DIR` は、フィクスチャごとの `analyze` の出力を `DIR/<lang>/<fixture>.analysis.json` に残す。`benchcmp calls -analysis-dir DIR` は、そのファイルがあればそれを読み、無ければ今までどおり `analyze` を走らせる。
-- `scripts/ci/bench-flow.sh` だけが `BENCH_ANALYSIS_DIR` を決めて(`flow.sh` と `calls.sh` が `-analysis-dir` に渡す)、抽出を 3 回から 2 回(値の流れの `analyze`、呼び出しの `index`)に減らす。`make bench-flow` と `make bench-calls` を単独で動かすときは `BENCH_ANALYSIS_DIR` が空なので、今までと同じ(それぞれ自分で `analyze` を走らせる)。
+- `scripts/ci/bench-flow.sh` だけが `BENCH_ANALYSIS_DIR` を決めて(`flow.sh` と `calls.sh` が `-analysis-dir` に渡す)、抽出を 3 回から 2 回(値の流れの `analyze`、呼び出しの `index`)に減らす(下の「手順 2」で 1 回になる)。`make bench-flow` と `make bench-calls` を単独で動かすときは `BENCH_ANALYSIS_DIR` が空なので、今までと同じ(それぞれ自分で `analyze` を走らせる)。
 - `BENCH_CALLS_REPEAT=1` の 2 回目は `BENCH_ANALYSIS_DIR` を外して走らせる(2 回目は全部やり直す)。
-- `index` と `analyze` を 1 回にする案(`analyze` にグラフを書かせる)は採っていない。`rivus index -taint` のグラフは解析のあとに書かれ、関数の値のセルから見つかった候補の辺が入る(`cmd/rivus/analyze.go`)ので、辺が変わりうる。
-- 出力の一致(Go のみ、rivus-bench 5c4aa164、rivus はこの変更): 別々に走らせたものと、`BENCH_ANALYSIS_DIR` で走らせたものの `rows.tsv`、`calls.tsv`、`calls.json` はバイト列まで同じ。呼び出しの計測は 1 分 50 秒から 1 分 32 秒(Go、手元)。CI(PR #845、Go・Dart): `bench-flow` ジョブ全体 11.9 分 → 8.1 分、Measure 9.6 分 → 6.2 分(ジョブの残りは「Test the scripts」1.7 分と準備)。6 分以内の目安には届いていない。残りは `index` の抽出で、1 回にまとめるには `analyze` にグラフを書かせる案が要る。
+- (手順 1: 上の記録。`index` と `analyze` を 1 回にする案は、`rivus index -taint` のグラフが解析のあとに書かれ、関数の値のセルから見つかった候補の辺が入るので、辺が変わりうるとして見送った。下の手順 2 で調べて採った。)
+- 手順 1 の出力の一致(Go のみ、rivus-bench 5c4aa164): 別々に走らせたものと、`BENCH_ANALYSIS_DIR` で走らせたものの `rows.tsv`、`calls.tsv`、`calls.json` はバイト列まで同じ。CI(PR #845、Go・Dart): `bench-flow` ジョブ全体 11.9 分 → 8.1 分、Measure 9.6 分 → 6.2 分(ジョブの残りは「Test the scripts」1.7 分と準備)。
+
+#### 抽出を 1 回にする(手順 2)
+
+`rivus analyze` に `-graph FILE` を足した。`rivus index -taint -graph` と同じ形式のグラフを、解析のあとに(関数の値のセルの候補を入れて)書く。値の流れの計測が `-analysis-dir` のもとに `<fixture>.graph.db` も残し、呼び出しの計測は、それと `analysis.json` を読むだけで `rivus` の抽出を走らせない(単独で動かすときは `analyze -graph` を 1 回走らせる)。フィクスチャごとの抽出は 1 回。
+
+- 辺の一致: `cmd/rivus/analyze_graph_test.go` が、`analyze -graph` と `index -taint -graph` の `graph calls` が同じ行であること、`index`(構造だけ)の解決済みの行はすべて `analyze -graph` にもあることを確かめる(Go と Dart。Dart は `RIVUS_DART` が要る)。
+- **出力は Go では同じ、Dart では違う。** Go: `rows.tsv`、`calls.tsv`、`calls.json` は手順 1 とバイト列まで同じ。Dart: `rows.tsv` は同じで、`calls.tsv` の 2 行が `uncertain unresolved_callee` から `edge value` に変わった(`declaredidentifier` の `fixture.dart:18:6` → `fixture.dart:9:12 func-lit`、`functionexpression` の `fixture.dart:29:6` → `fixture.dart:19:12 func-lit`)。`calls.json` の Dart は `edge` 288 → 290、`uncertain` 2 → 0。
+- どちらが正しいか: 新しいほう(`analyze -graph`)。この 2 行は関数値(`func-lit`)の呼び出しで、構造だけの `index` は呼び先を解けず `unresolved_callee` にする。解析は関数の値のセルから呼び先を見つけるので、辺になる。正解(実行して観測した呼び出し)にもその辺があるので、`edge` が事実に合う。以前の計測は、構造だけのグラフで、解析が見つけた辺を `uncertain` に数えていた。
+- CI(PR #852、Go・Dart): `bench-flow` ジョブ全体 8.1 分 → 7.5 分(7 分 30 秒)。内訳: Measure 6.2 分 → 4 分 54 秒、「Test the scripts」2 分 19 秒、準備 約 20 秒。6 分以内の目安には届いていない。Measure は 6 分を切ったが、ジョブの残りを使っているのは `scripts/ci` のスクリプトのテスト(Measure とは別の手順)で、これを縮めるのはこの PR の範囲の外。
+- 時間(手元、Go・Dart、同じ負荷での 1 回ずつ、`-analysis-dir` あり。フィクスチャは 4 並列): 値の流れ 57 秒 → 95 秒(グラフを書く分と、同時に走らせた順の揺れを含む)、呼び出し 158 秒 → 32 秒。合わせて 215 秒 → 127 秒。
+
+
+## Rust
+
+`-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(CI の常のジョブには入れていない。`baseline.json` にも無い)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。

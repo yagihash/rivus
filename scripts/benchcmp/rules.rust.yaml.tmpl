@@ -1,0 +1,14 @@
+# The rules of benchcmp for a fixture of rivus-bench (Rust). The driver of a fixture (main.rs) includes the runtime of the harness as `mod rt`
+# (harness/rt/rust/src/rt.rs), whose `pub fn source() -> i64` and `pub fn sink(v: i64)` are the source and the sink of the variants: the ground truth names
+# the lines of those calls in fixture.rs. The crate of a fixture is named after it ({{.Crate}}: the name of the directory, "-" written "_"), so the symbols are
+# <crate>::rt::source and <crate>::rt::sink. No model of any use is added: the rest is what rivus reads of the code.
+ruleset: rivus/benchcmp-rust@1
+
+sources:
+  - symbol: {{.Crate}}::rt::source
+    labels: [bench]
+
+sinks:
+  - symbol: {{.Crate}}::rt::sink
+    args: [0]
+    category: bench

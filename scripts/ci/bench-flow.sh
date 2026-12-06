@@ -12,7 +12,7 @@ source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
 rm -rf "$out"
 export BENCH_LANGS=${BENCH_LANGS:-go,dart}
-# the output of rivus analyze is kept for the calls (same flags and rules): one analysis of a fixture, not two
+# the output and the call graph (analyze -graph) of rivus analyze are kept for the calls (same flags and rules): one extraction of a fixture, not two
 export BENCH_ANALYSIS_DIR=$(mktemp -d "$TMP_DIR/bench-analysis.XXXXXX")
 make bench-flow BENCH_OUT="$out"
 # rows.tsv has a header line
