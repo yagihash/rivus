@@ -272,6 +272,62 @@ G9 の起点(原因は `scripts/bench/calls-notes.md` の (c)):
 (uncertain は Go 2 行(チャネルを通った関数値)。`extra` は Go 3、Dart 20 で、`extra_unprobed` 40 行(Dart)は計測の側の数え方で、rivus-bench に返すもの。)
 
 
+#### G9 のあとの main の呼び出しの数字(G9 の確認)
+
+G9 の終わりの条件は、明示の呼び出しのサイレントな抜け(`silent_miss`)が Go と Dart で 0 であること、値の流れの数字が G8 の終わり(サイレントな見逃し 0、構造的な誤検出 0)から悪くならないこと。G9 の 3 つの PR(#865 mixin の `super`、#867 パターンの `for`、#866 候補が 0 の呼び出し)と、`graph calls` の kind の PR(#868)が main に入ったあとの、main の push の CI で照合した。
+
+CI の実行(`bench-flow` ジョブ。`-numeric-taint` などの `rivusFlags` つき。既定のフラグでは測っていない):
+
+| main の push(rivus の SHA) | CI の実行 | `bench-flow` | Go: silent_miss / uncertain | Dart: silent_miss / edge | 呼び出し・値の流れのラチェット |
+| --- | --- | ---: | ---: | ---: | --- |
+| a562b7e3(#866 のあと。G9 の 3 つと #868 が全部入った) | https://github.com/yagihash/rivus/actions/runs/47681647119 | 6 分 31 秒 | 0 / 3 | 0 / 303 | 両方 ok(`pages` の run も success: https://github.com/yagihash/rivus/actions/runs/47681647155) |
+| 3b5668e4(#868 のあと。#866 の前) | https://github.com/yagihash/rivus/actions/runs/47680737328 | 4 分 52 秒 | 1 / 2 | 0 / 303 | 両方 ok |
+| 19501d7d(#867 のあと。#868・#866 の前) | https://github.com/yagihash/rivus/actions/runs/47677896308 | 4 分 24 秒 | 1 / 2 | 0 / 303 | 両方 ok |
+
+- 3 回とも、`calls.json` の元になる `calls.tsv` の行は 658(Go 264、Dart 394)、rivus-bench は 5c4aa164(v0.2.0)。Dart の数字(`edge` 303、`silent_miss` 0、`extra` 21、暗黙 69 / 22)は 3 回で一致した。Go は #866 のあとだけ、`silent_miss` 1 が `uncertain` に動いた(2 → 3)。一番上の 1 回だけが、G9 の 3 つの PR が全部入った main で、同じ SHA の run が 2 回あるわけではない(`calls.json` / `rows.tsv` は artifact に上げていないので、`calls-summary.md` の表とラチェットのログで比べた)。同じ main の別の push が増えたら、同じ数字になるはずで、`calls-baseline.json` との一致(ラチェット)が毎回それを見る。
+
+G9 のあとの呼び出しの数字(a562b7e3 の run。rivus a562b7e3、rivus-bench 5c4aa164(v0.2.0)):
+
+| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: edge なし |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dart | 394 | 303 | 0 | 0 | 21 | 40 | 69 | 22 |
+| go | 264 | 172 | 3 | 0 | 3 | 0 | 59 | 30 |
+
+G8 の終わり(上の表)からの差と理由:
+
+| 言語 | 欄 | G8 → G9 | 理由 |
+| --- | --- | --- | --- |
+| dart | edge / silent_miss | 290 → 303 / 13 → 0 | mixin の中の `super.who()` の 12 行(#865)、パターンを宣言する古典的な `for` の中の呼び出し 1 行(#867)が、`silent_miss` から `edge` になった |
+| dart | extra | 20 → 21 | #865 で、`x.who()` の候補に出る `Base.who` などが 1 本増えた(CHA の候補。`scripts/bench/calls-notes.md` の (c)) |
+| go | silent_miss / uncertain | 1 → 0 / 2 → 3 | `errors.Unwrap` の結果の `u.Error()`(候補が 0 のインターフェース呼び出し)が、呼び出しの記録の `no_candidates` として `uncertain` に数えられた(#866)。辺は張っていないので、`edge` は動かない |
+| 両方 | `graph calls` の kind | 数は動かない | #868 は kind の書き方を揃えただけで、分類の数は変えない(CI の `calls-ratchet` が `calls-baseline.json` と一致) |
+
+値の流れ(`baseline.json`): `benchcmp ratchet: ok (the same as the baseline)`。`baseline.json` は G8 の終わりのまま(Go・Dart とも `silent_miss` 0、`false_positive` 0。Go は `match` 188 / `match_caveat` 40、Dart は 275 / 40)で、ラチェットが一致を確かめている。呼び出しのラチェットも `benchcmp calls-ratchet: ok (the same as the baseline; dart: 394 lines, go: 264 lines)`。
+
+G10 の起点: 暗黙の辺なし(`implicit_no_edge`)の行の原因ごとの数。
+
+| 言語 | 行 | 原因 | 内訳 |
+| --- | ---: | --- | --- |
+| go | 5 | `errors.As` / `errors.Is` / `errors.Unwrap` が呼ぶメソッド | errors-as 2、errors-is 2、errors-unwrap 1 |
+| go | 11 | `fmt` が呼ぶ `Error` / `String` / `Format` / `GoString` | fmt-error 5、fmt-format 2、fmt-gostring 1、fmt-string 3 |
+| go | 6 | `sort.Sort` が呼ぶ `Len` / `Less` / `Swap` | sort-sort 6 |
+| go | 7 | 標準ライブラリが呼ぶコールバック(関数リテラル) | slices-indexfunc 1、slices-sortfunc 2、sort-search 1、sort-slice 2、strings-map 1 |
+| go | 1 | 標準ライブラリのイテレータが呼ぶ range-over-func の本体 | rangestmt--func-std 1 |
+| dart | 5 | ジェネレータの本体・`yield*` | `async*` / `sync*` の本体 2、`yield*` 3 |
+| dart | 4 | `init`(トップレベル変数・フィールドの初期化) | |
+| dart | 4 | 補間と `toString` | `Tag.toString` 3、`Box.toString` 1 |
+| dart | 2 | パターンの `==` / `<` | |
+| dart | 2 | リダイレクトのコンストラクタ | `Dot._`、`Dot.named` |
+| dart | 2 | `Box.call` | |
+| dart | 1 | コンストラクタの参照 | |
+| dart | 1 | `forEach` などのコールバック | |
+| dart | 1 | 関数の参照 | |
+
+合計は Go 30、Dart 22(上の表と同じ)。行ごとの位置は `bench-out/calls.tsv`(`gmake bench-calls`)で見られる。原因の詳細は `scripts/bench/calls-notes.md` の (c)。
+
+条件を満たさないものは見つからなかった。明示の呼び出しの `silent_miss` は Go 0、Dart 0。値の流れの数字は G8 の終わりから動いていない。注意として、Go の `uncertain` 3 行のうち 1 行(`errors.Unwrap` の結果の `u.Error()`)は、辺が無く、呼び出しの記録の `no_candidates` だけが印になっている。値が流れる場合(`testdata/go-unwrap`)の分析の uncertainty は G10 のタスク(`scripts/bench/calls-notes.md` の (c))。
+
+
 ## Rust
 
 `-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(CI の常のジョブには入れていない。`baseline.json` にも無い)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。
