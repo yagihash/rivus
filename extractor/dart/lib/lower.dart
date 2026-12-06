@@ -452,11 +452,16 @@ class FnLower {
       case EmptyStatement():
         break;
       case AssertStatement():
-        // the condition and the message are code that runs (in a checked mode): a call in
-        // them can reach a sink, or change what the program holds
-        expr(s.condition);
+        // the condition runs (in a checked mode): a call in it can reach a sink, or change
+        // what the program holds. When it does not hold, the message is evaluated and thrown
+        // (an AssertionError, whose message a catch reads); the edge of "it holds" goes on.
+        final ok = newBlock();
+        final bad = newBlock();
+        cond(s.condition, ok, bad);
+        cur = bad;
         final m = s.message;
-        if (m != null) expr(m);
+        thr(m != null ? expr(m) : constant('string', 'assertion failed', null, pos(s)), pos(s));
+        cur = ok;
       case FunctionDeclarationStatement():
         final fd = s.functionDeclaration;
         final el = fd.declaredFragment?.element;
