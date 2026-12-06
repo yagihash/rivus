@@ -80,6 +80,8 @@ thead th { position: sticky; top: 0; background: var(--paper); border-bottom: 2p
 .trend .ax { stroke: var(--rule); stroke-width: 1; }
 .trend text { fill: var(--mute); font-size: 11px; font-family: system-ui, sans-serif; }
 .trend .ln { fill: none; stroke: var(--silent_miss); stroke-width: 2.5; stroke-linejoin: round; }
+.trend .ln.cut { stroke-dasharray: 5 4; }
+.trend .cutlab { fill: var(--ink); font-size: 11px; }
 .trend .dot { fill: var(--silent_miss); stroke: var(--card); stroke-width: 2; }
 .trend .lab { fill: var(--silent_miss); font-weight: 700; font-size: 12px; }
 .up { color: var(--silent_miss); font-weight: 600; } .down { color: var(--match); font-weight: 600; }

@@ -35,6 +35,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    outputs:
+      gate_failed: ${{ steps.site.outputs.gate_failed }}
     env:
       DART_SDK: 3.14.2 # the same as the job `bench-flow` of ci.yml
     steps:
@@ -63,8 +65,15 @@ jobs:
         run: scripts/ci/history-check.sh "$RUNNER_TEMP/site/history.jsonl" "$BEFORE_SHA"
         env:
           BEFORE_SHA: ${{ github.event.before }}
+      # A failed gate of the scale watch does not fail this step: the site (with the failed gate and the line of the commit in history.jsonl) is published, and the job
+      # `gate` fails after the deploy.
       - name: Build the site
-        run: scripts/ci/pages-build.sh bench-out "$RUNNER_TEMP/site"
+        id: site
+        run: |
+          scripts/ci/pages-build.sh bench-out "$RUNNER_TEMP/site"
+          if [ -e "$RUNNER_TEMP/gate-failed" ]; then echo "gate_failed=true" >> "$GITHUB_OUTPUT"; fi
+        env:
+          PAGES_GATE_FAILED_FILE: ${{ runner.temp }}/gate-failed
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
@@ -83,3 +92,15 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # The gate of the scale watch failed: the site was published with it (above), and this fails the run.
+  gate:
+    needs: [build, deploy]
+    if: needs.build.outputs.gate_failed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: |
+          echo "error: the gate of the scale watch failed (the page says so; see the section 規模の見張り)" >&2
+          exit 1

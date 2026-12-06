@@ -33,8 +33,10 @@ check "schema" "$(jq .schema "$t/site/coverage.json")" 1
 check "line_only in the history" "$(jq -c .line_only.silent_miss "$t/site/history.jsonl" | paste -sd, -)" "1,1"
 grep -q 'x.m' "$t/site/index.html" || die "no note on the approximation"
 grep -q 'LineOnly' "$t/site/index.html" || die "no LineOnly in the page"
-grep -q 'analyze -numeric-taint' "$t/site/index.html" || die "no -numeric-taint in the notes of the page"
-check "rivus_flags" "$(jq -c .rivus_flags "$t/site/coverage.json")" '["-numeric-taint"]'
+grep -q 'analyze -no-builtin-sources-sinks -no-project-rules -numeric-taint' "$t/site/index.html" || die "not every flag in the notes of the page"
+check "rivus_flags" "$(jq -c .rivus_flags "$t/site/coverage.json")" '["-no-builtin-sources-sinks","-no-project-rules","-numeric-taint"]'
+# the flags are the ones scripts/benchcmp/run.go passes (the same list, read from it)
+check "rivus_flags are those of run.go" "$(jq -r '.rivus_flags | join(" ")' "$t/site/coverage.json")" "$(grep -o '^var rivusFlags = .*' scripts/benchcmp/run.go | grep -o '"-[a-z-]*"' | tr -d '"' | paste -sd' ' -)"
 check "bench sha" "$(jq -r .rivus_bench "$t/site/coverage.json")" 31287a9595db55b5cf791989b62f73924f28d43e
 grep -q 'rivus-bench/blob/31287a9595db55b5cf791989b62f73924f28d43e/fixtures/go/assignstmt--define/main.go#L5' "$t/site/index.html" || die "no link to the row"
 grep -q 'b&lt;1&gt;' "$t/site/index.html" || die "the id is not escaped"
@@ -73,6 +75,53 @@ mk "$t/ctl" gggg
 printf 'a\001b\037c\177\tf\tcall\to1\tf\tm:1\tm:2\ttrue\tfalse\tmatch\n' >> "$t/ctl/rows.tsv"
 scripts/ci/pages-build.sh "$t/ctl" "$t/site5" >/dev/null 2>&1 || die "a control character in a language name failed"
 grep -qF '[id="fl-a\1 b\1f c\7f "]' "$t/site5/index.html" || die "a control character is not escaped as its code point"
+# The boundary: an old line of history (the total has no implicit_* key) and a new one. The column of the change says 境目, not a number, and the line of the trend is cut there:
+# the segment that crosses it is dashed and marked, and the line is two (here: no polyline of one point).
+mk "$t/new" hhhh
+mkdir -p "$t/site6"
+echo '{"rivus":"oldold","rivus_bench":"31287a9595db55b5cf791989b62f73924f28d43e","total":{"silent_miss":3},"langs":{"go":{"silent_miss":3}}}' > "$t/site6/history.jsonl"
+scripts/ci/pages-build.sh "$t/new" "$t/site6" >/dev/null 2>&1 || die "a boundary in the history failed"
+check "boundary in the table" "$(grep -o '<td class="r z">境目</td>' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
+! grep -q '▲\|▼' "$t/site6/index.html" || die "a difference is shown across the boundary"
+check "dashed segment across the boundary" "$(grep -o '<line class="ln cut"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
+check "mark of the boundary in the trend" "$(grep -o 'class="cutlab"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
+check "no polyline across the boundary" "$(grep -o '<polyline class="ln"' "$t/site6/index.html" | wc -l | tr -d ' ')" 0
+# no boundary, no mark
+check "no mark without a boundary" "$(grep -o 'class="cutlab"' "$t/site/index.html" | wc -l | tr -d ' ')" 0
+# Three lines (old, new, new): the line goes on after the boundary.
+mk "$t/new2" iiii
+scripts/ci/pages-build.sh "$t/new2" "$t/site6" >/dev/null 2>&1 || die "a boundary and a line after it failed"
+check "polyline after the boundary" "$(grep -o '<polyline class="ln"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
+check "still one boundary" "$(grep -o 'class="cutlab"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
+# A scale gate that fails: the page and the history of the commit are written and published first, and then the build fails.
+cat > "$t/scale-fail.sh" <<'STUB'
+#!/usr/bin/env bash
+# the stub of scale-watch.sh: writes a report whose gate failed, and fails as the real one does
+mkdir -p "$1"
+echo '{"time":"2026-01-01T00:00:00Z","ok":false,"failures":["scc adds_total 2.9 > 2.5"],"elapsed_seconds":1,"shapes":[{"name":"scc","param":"ring","gate":["adds_total"],"max_ratio":2.5,"runs":[{"n":200,"work":{"adds_total":1000},"duration_ms":5,"wall_ms":6,"peak_memory_bytes":1000000},{"n":400,"work":{"adds_total":2900},"duration_ms":9,"wall_ms":10,"peak_memory_bytes":1000000}],"ratios":[{"metric":"adds_total","from_n":200,"to_n":400,"from":1000,"to":2900,"ratio":2.9,"gated":true,"limit":2.5,"ok":false}]}]}' > "$1/scale.json"
+exit 1
+STUB
+chmod +x "$t/scale-fail.sh"
+mk "$t/sf" jjjj
+! SCALE_WATCH="$t/scale-fail.sh" scripts/ci/pages-build.sh "$t/sf" "$t/site7" >/dev/null 2>&1 || die "a failed scale gate passed"
+check "history line of a failed gate" "$(jq -c 'select(.rivus == "jjjj") | .scale.ok' "$t/site7/history.jsonl")" false
+grep -q 'ゲート: 失敗' "$t/site7/index.html" || die "the page does not say the gate failed"
+# with $PAGES_GATE_FAILED_FILE (as pages.yml runs it) the script succeeds and says so in that file, so that the workflow can publish and fail after
+mk "$t/sf2" llll
+PAGES_GATE_FAILED_FILE="$t/flag" SCALE_WATCH="$t/scale-fail.sh" scripts/ci/pages-build.sh "$t/sf2" "$t/site9" >/dev/null 2>&1 || die "a failed gate with the file for it failed the script"
+[ -s "$t/flag" ] || die "a failed gate did not write the file for it"
+grep -q 'ゲート: 失敗' "$t/site9/index.html" || die "no failed gate in the page of the run with the file"
+rm -f "$t/flag"
+mk "$t/sf3" mmmm
+PAGES_GATE_FAILED_FILE="$t/flag" scripts/ci/pages-build.sh "$t/sf3" "$t/site10" >/dev/null 2>&1 || die "a run without a failed gate failed"
+[ ! -e "$t/flag" ] || die "the file for a failed gate was written without one"
+[ -s "$t/site7/latest/scale/scale.json" ] || die "the report of the failed gate is not in latest/"
+check "values of the failed gate in coverage.json" "$(jq -c .scale.ok "$t/site7/coverage.json")" false
+# a watch that could not measure (no report) stops the build at once, with nothing published
+printf '#!/usr/bin/env bash\nexit 1\n' > "$t/scale-none.sh"; chmod +x "$t/scale-none.sh"
+mk "$t/sn" kkkk
+! SCALE_WATCH="$t/scale-none.sh" scripts/ci/pages-build.sh "$t/sn" "$t/site8" >/dev/null 2>&1 || die "a watch with no report passed"
+[ ! -e "$t/site8/index.html" ] || die "a page was written for a watch that could not measure"
 # An artifact from before the fields (rows.tsv with 10 columns) and an old history line without them: unknown, not 0, and the page is built.
 mkdir -p "$t/old"
 printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\ttrue\tfalse\tsilent_miss\n' > "$t/old/rows.tsv"

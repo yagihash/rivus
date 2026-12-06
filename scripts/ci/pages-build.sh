@@ -13,7 +13,7 @@
 #                  <class> is one of match, match_caveat, silent_miss, uncertain_miss, false_positive, uncertain_false_positive, control_ok, implicit_reported, implicit_not_reported (an implicit flow: the
 #                  seven before it do not count it; a line of history.jsonl of before the two have a silent_miss that holds them: a reader does not compare it)
 #                  (every class is present, 0 when none). A "(with changes)" after a sha means the work tree was not clean.
-#                  "rivus_flags": the flag of rivus analyze that the measurement depends on (scripts/benchcmp/run.go passes it; keep the two the same).
+#                  "rivus_flags": the flags of rivus analyze that the measurement depends on (read from `rivusFlags` of scripts/benchcmp/run.go, which passes them).
 #                  Fields that were added later, with schema still 1 (the rule: a field is only added, the meaning of the others never changes, so a reader of
 #                  schema 1 that ignores what it does not know keeps working; a change of a meaning or a removal is schema 2): "line_only" and "approx" at the top
 #                  and in every "langs.<lang>": {"<class>":n,...} of the rows that carry the mark (a part of the class, never added to it). line_only: found on its
@@ -40,8 +40,18 @@ rivus_sha=$(sed -n 's/^- rivus: //p' "$art/summary.md" | head -1)
 bench_sha=$(sed -n 's/^- rivus-bench: //p' "$art/summary.md" | head -1)
 [ -n "$rivus_sha" ] && [ -n "$bench_sha" ] || die "summary.md has no '- rivus:' or '- rivus-bench:' line"
 
-# The scale watch runs here, on a push only (it logs that it did not run otherwise); its files are in $art/scale and go into latest/ with the rest. A gate that fails fails here.
-scripts/ci/scale-watch.sh "$art/scale"
+# The flags of rivus analyze of the measurement: the one place is `var rivusFlags` of scripts/benchcmp/run.go.
+rivus_flags=$(sed -n 's/^var rivusFlags = \[\]string{\(.*\)}$/[\1]/p' scripts/benchcmp/run.go | head -1)
+jq -e 'type == "array" and length > 0 and all(type == "string")' <<<"$rivus_flags" >/dev/null 2>&1 || die "rivusFlags is not in scripts/benchcmp/run.go"
+
+# The scale watch runs here, on a push only (it logs that it did not run otherwise); its files are in $art/scale and go into latest/ with the rest.
+# A gate that fails does not stop the build: the page and the history of this commit are written and published first (the page says "ゲート: 失敗"), and then this script fails.
+# Anything else that fails (it could not measure) stops here, as nothing was measured.
+scale_failed=0
+"${SCALE_WATCH:-scripts/ci/scale-watch.sh}" "$art/scale" || scale_failed=1
+if [ "$scale_failed" -eq 1 ]; then
+  [ -s "$art/scale/scale.json" ] && [ "$(jq '.ok == false and (.shapes | length) > 0' "$art/scale/scale.json")" = true ] || die "the scale watch failed and left no report of a failed gate"
+fi
 
 mkdir -p "$site/latest"
 cp -R "$art"/. "$site/latest"/
@@ -56,12 +66,12 @@ jq -R -s '
 need_nonzero "rows" "$(jq length "$tmp/rows.json")"
 
 classes='["match","match_caveat","silent_miss","uncertain_miss","false_positive","uncertain_false_positive","control_ok","implicit_reported","implicit_not_reported"]'
-cov=$(jq -n --slurpfile rows_a "$tmp/rows.json" --argjson classes "$classes" --arg rivus "$rivus_sha" --arg bench "$bench_sha" '
+cov=$(jq -n --slurpfile rows_a "$tmp/rows.json" --argjson classes "$classes" --arg rivus "$rivus_sha" --arg bench "$bench_sha" --argjson flags "$rivus_flags" '
   $rows_a[0] as $rows |
   def tally: . as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c)) | length));
   def marked($f): if any(.[]; .[$f] != null) then (. as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c and .[$f] == "true")) | length))) else null end;
   { schema: 1, rivus: $rivus, rivus_bench: $bench,
-    rivus_flags: ["-numeric-taint"],
+    rivus_flags: $flags,
     languages: ($rows | map(.lang) | unique),
     total: ($rows | tally), line_only: ($rows | marked("line_only")), approx: ($rows | marked("approx")),
     langs: ($rows | group_by(.lang) | map({key: .[0].lang, value: {total: tally, line_only: marked("line_only"), approx: marked("approx"), kinds: (group_by(.kind) | map({key: .[0].kind, value: tally}) | from_entries)}}) | from_entries) }')
@@ -92,3 +102,13 @@ jq -n -r --argjson cov "$cov" --slurpfile rows "$tmp/rows.json" --argjson classe
 touch "$site/.nojekyll"
 need_nonzero "files in latest/" "$(find "$site/latest" -type f | wc -l | tr -d ' ')"
 need_nonzero "lines of history.jsonl" "$(wc -l < "$hist" | tr -d ' ')"
+# A failed gate: the site is complete here. With $PAGES_GATE_FAILED_FILE set (pages.yml sets it), this script only writes that file and succeeds, so that the workflow publishes
+# the site and fails afterwards (a step that fails would stop the upload and the deploy). Without it, this script fails itself.
+if [ "$scale_failed" -eq 1 ]; then
+  if [ -n "${PAGES_GATE_FAILED_FILE:-}" ]; then
+    echo "the gate of scale failed" > "$PAGES_GATE_FAILED_FILE"
+    log "the gate of scale failed: the site is built with it; $PAGES_GATE_FAILED_FILE says so, and the workflow fails after the deploy"
+  else
+    die "the gate of scale failed: the page and the history are built with it (see ゲート: 失敗 in the section of the scale)"
+  fi
+fi
