@@ -458,6 +458,13 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 		kind = KindInterface
 	case ir.CalleeValue:
 		kind = KindValue
+	case ir.CalleeStatic:
+		// The Dart extractor writes a call of an instance member whose class has one candidate as a static call
+		// (Callee.ClosedWorld). The kind is how the call is written, as for Go: a call through a receiver is "interface"
+		// whatever the number of candidates, and the one function is the callee.
+		if in.Callee.ClosedWorld {
+			kind = KindInterface
+		}
 	}
 	type target struct{ id, symbol string }
 	var targets []target

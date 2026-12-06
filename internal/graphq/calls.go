@@ -26,7 +26,8 @@ type CallLine struct {
 	// Site is where the call is ("" for a call that the builder adds and that has no place in the source).
 	Site   string `json:"site,omitempty"`
 	Caller string `json:"caller"`
-	// Kind: static, interface, value (the candidates of the last two are the callees), or builtin.
+	// Kind is how the call is written: static, interface (a method on a receiver), value (the candidates of the last two are the
+	// callees), or builtin. Not how far it was resolved: that is Candidates.
 	Kind string `json:"kind"`
 	// Candidates is how many functions the call may reach (the lines of a call all say the same number).
 	Candidates int `json:"candidates"`

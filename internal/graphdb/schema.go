@@ -24,9 +24,11 @@ const LayerStructure = "structure"
 
 // LayerVersions are the versions of the layers this code writes. A layer whose
 // version differs from what the reader knows is not trusted.
-var LayerVersions = map[string]int{LayerStructure: 2}
+var LayerVersions = map[string]int{LayerStructure: 3}
 
-// Kinds of a call site, and of the edges from it: where the callee is known from.
+// Kinds of a call site, and of the edges from it. The kind is how the call is written in the source, not how far rivus
+// resolved it: how many functions it may reach is the number of candidates (and the callee of each edge). A call through a
+// receiver whose class has one candidate is "interface" in Go and in Dart alike.
 const (
 	KindStatic    = "static"    // the function is named in the call
 	KindInterface = "interface" // a call through an interface or a virtual method: the candidates are implementations
