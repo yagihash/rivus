@@ -3,7 +3,7 @@
 rivus-bench の正解(`truth/go/<fixture>.flow.jsonl`)の 1 行ごとに、`rivus analyze` の出力との一致を 7 つに分類する。正解は rivus の出力から作ったものではない。
 
 ```
-benchcmp -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-tsv rows.tsv] [-summary summary.md]
+benchcmp -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart,rust] [-tsv rows.tsv] [-summary summary.md]
 benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv ...]
 ```
 
@@ -160,7 +160,7 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 `rivus` 側の事実は `detail` 列に出る: `edge` / `implicit_edge` / `extra` は辺の種類(`static`、`interface`、`value`。複数ならカンマ区切り)、それ以外は、その位置の uncertainty の種類(カンマ区切り)。
 
 ```
-benchcmp calls -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-tsv calls.tsv] [-summary calls-summary.md] [-json calls.json]
+benchcmp calls -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart,rust] [-tsv calls.tsv] [-summary calls-summary.md] [-json calls.json]
 make bench-calls        # scripts/bench/calls.sh: rivus-bench at the commit of rivus-bench.version, the output in bench-out/
 ```
 
@@ -211,3 +211,7 @@ G6 で延びた `bench-flow` ジョブ(main: Measure 2.5 分 → 9.6 分、ジ�
 - CI(PR #852、Go・Dart): `bench-flow` ジョブ全体 8.1 分 → 7.5 分(7 分 30 秒)。内訳: Measure 6.2 分 → 4 分 54 秒、「Test the scripts」2 分 19 秒、準備 約 20 秒。6 分以内の目安には届いていない。Measure は 6 分を切ったが、ジョブの残りを使っているのは `scripts/ci` のスクリプトのテスト(Measure とは別の手順)で、これを縮めるのはこの PR の範囲の外。
 - 時間(手元、Go・Dart、同じ負荷での 1 回ずつ、`-analysis-dir` あり。フィクスチャは 4 並列): 値の流れ 57 秒 → 95 秒(グラフを書く分と、同時に走らせた順の揺れを含む)、呼び出し 158 秒 → 32 秒。合わせて 215 秒 → 127 秒。
 
+
+## Rust
+
+`-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(CI の常のジョブには入れていない。`baseline.json` にも無い)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。

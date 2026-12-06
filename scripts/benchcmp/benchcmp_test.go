@@ -248,7 +248,7 @@ func TestParseLangs(t *testing.T) {
 	if err != nil || len(ls) != 2 || ls[0].Name != "go" || ls[1].Name != "dart" {
 		t.Errorf("parseLangs: %v %v", ls, err)
 	}
-	for _, bad := range []string{"rust", "go,go", ""} {
+	for _, bad := range []string{"swift", "go,go", ""} {
 		if _, err := parseLangs(bad); err == nil {
 			t.Errorf("parseLangs(%q) must fail", bad)
 		}
