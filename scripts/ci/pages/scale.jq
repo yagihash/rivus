@@ -2,14 +2,14 @@
 # lines of history.jsonl (see pages-build.sh); a line without it was not measured and is left out of the trend.
 def sc_esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
 def sc_f($d): . * $d | round / $d;
-# A small line chart of the values (null left out), from 0 to the largest; the last point is the latest.
+# A small line chart (the svg stretches to the width of the column; the dot is a line of no length with a round cap, so that it does not become an ellipse) of the values (null left out), from 0 to the largest; the last point is the latest.
 def sc_spark($vs; $label):
   ($vs | map(select(. != null))) as $v
   | if ($v | length) == 0 then "-" else
     ($v | max) as $mx | (if $mx < 1 then 1 else $mx end) as $top | ($v | length) as $n
-    | "<svg class=\"sp\" viewBox=\"0 0 120 30\" role=\"img\" aria-label=\"" + ($label | sc_esc) + ": " + ($v | map(tostring) | join(", ")) + "\"><line class=\"ax\" x1=\"4\" y1=\"26\" x2=\"116\" y2=\"26\"/>"
+    | "<div class=\"spw\"><svg class=\"sp\" viewBox=\"0 0 120 30\" preserveAspectRatio=\"none\" role=\"img\" aria-label=\"" + ($label | sc_esc) + ": " + ($v | map(tostring) | join(", ")) + "\"><line class=\"ax\" x1=\"4\" y1=\"26\" x2=\"116\" y2=\"26\"/>"
       + (if $n > 1 then "<polyline class=\"ln\" points=\"" + ([range(0; $n) as $i | "\(4 + $i * 112 / ($n - 1)),\(26 - $v[$i] * 22 / $top)"] | join(" ")) + "\"/>" else "" end)
-      + "<circle class=\"dot\" cx=\"\(if $n > 1 then 116 else 60 end)\" cy=\"\(26 - $v[-1] * 22 / $top)\" r=\"3\"/></svg><span class=\"spv\">" + ($v[-1] | tostring) + "</span>"
+      + "<line class=\"dot\" x1=\"\(if $n > 1 then 116 else 60 end)\" y1=\"\(26 - $v[-1] * 22 / $top)\" x2=\"\(if $n > 1 then 116 else 60 end)\" y2=\"\(26 - $v[-1] * 22 / $top)\"/></svg><span class=\"spv\">" + ($v[-1] | tostring) + "</span></div>"
   end;
 def sc_ratio: if .infinite then "∞" elif .ratio == null then "-" else (.ratio | sc_f(100) | tostring) end;
 def scale_section($h):
