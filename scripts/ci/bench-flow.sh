@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The job bench-flow. Usage: scripts/ci/bench-flow.sh [output directory (default: bench-out)]
-# It measures the flow of values (`make bench-flow`) and writes the result into the output directory; the workflow uploads that directory as an
-# artifact. The numbers of the classes are a ratchet (scripts/bench/baseline.json, `benchcmp ratchet`): a worse silent_miss, false_positive or match
+# It measures the flow of values (`make bench-flow`) and writes the result into the output directory (ci.yml does not upload it; pages.yml runs this script
+# itself on a push to main and builds the site from the directory).
+# The numbers of the classes are a ratchet (scripts/bench/baseline.json, `benchcmp ratchet`): a worse silent_miss, false_positive or match
 # fails, and so does a better one while the baseline is not updated in the same change (`make bench-baseline`). In a pull request ($BASE_SHA is set) the baseline
 # itself must not be worse than the one of the base (`benchcmp ratchet -base`); it is a warning, not a failure, only when the change touches
 # scripts/benchcmp/** or scripts/bench/rivus-bench.version and no code of the analysis (scripts/ci/bench-base-mode.sh). A measurement that classified no row fails too.
@@ -20,8 +21,12 @@ done
 [ -s "$out/summary.md" ] || die "$out/summary.md is empty"
 # the ratchet: the counts of the rows against the baseline (a language that is not in the baseline, or not measured, fails)
 # its output (the reason of a FAIL too) goes into summary.md, so that it stays in the artifact; the exit status is the ratchet's
+# benchcmp is built first and then run, not `go run`: the messages of the go command (a toolchain that is downloaded, for one) go to stderr and would mix
+# into summary.md, which is published as latest/summary.md.
+benchcmp=$(mktemp -d "$TMP_DIR/benchcmp.XXXXXX")/benchcmp
+go build -o "$benchcmp" ./scripts/benchcmp
 ratchet_status=0
-ratchet_out=$(go run ./scripts/benchcmp ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline.json 2>&1) || ratchet_status=$?
+ratchet_out=$("$benchcmp" ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline.json 2>&1) || ratchet_status=$?
 printf '%s\n' "$ratchet_out" | tee -a "$out/summary.md" >&2
 
 # the baseline against the baseline of the base: skipped on a push (nothing to compare with); in a pull request a baseline that cannot be read fails
@@ -42,7 +47,7 @@ else
     if [ -n "$changed" ]; then mode=$(printf '%s\n' "$changed" | scripts/ci/bench-base-mode.sh); fi
     warn_args=()
     if [ "$mode" = warn ]; then warn_args=(-warn -rows "$out/rows.tsv"); fi
-    base_out=$(go run ./scripts/benchcmp ratchet -base "$base_file" -baseline scripts/bench/baseline.json ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?
+    base_out=$("$benchcmp" ratchet -base "$base_file" -baseline scripts/bench/baseline.json ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?
   else
     base_out="benchcmp ratchet -base: FAIL (could not get scripts/bench/baseline.json of the base commit $BASE_SHA)"
     base_status=1

@@ -28,6 +28,8 @@ uncertainty の内訳(重なる行は両方に数える):
 | `unmodeled_library_call`「the function has no body and no model」 | `AB.new`、`Meters.new`、`Q.new`、`R.make` | 9 |
 | `unresolved_callee`「the arguments do not match the parameters」 | `P.new` | 1 |
 
+`unmodeled_library_call` の 9 行のうち、この文書の G3 と G4 から分かる行は次の 8 行である。`.new` の呼び出しが本体を持たない行(G3 の 6 行: classtypealias、mixinonclause、withclause、mixindeclaration、superexpression、extensiontypedeclaration(`Meters.new`))と、primary constructor の `Q.new`、`R.make` の行(G4 の primaryconstructor* の 3 行のうちの 2 行。残りの 1 行 `P.new` は `unresolved_callee`)。残りの 1 行は、この文書を書いたときの出力を取り直せなかったので、どの行か確かめられていない(確かめるには、rivus f994a661 の出力で、`unmodeled_library_call` を持つ行を数える)。
+
 ## 原因のまとまり
 
 | まとまり | 原因 | 行 | 行数 |

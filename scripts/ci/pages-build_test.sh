@@ -68,6 +68,11 @@ grep -q 'id="lang-x&quot;y&lt;z&gt;' "$odd" || die "the language name is not esc
 check "style elements" "$(grep -o '</style>' "$odd" | wc -l | tr -d ' ')" 1
 ! grep -q '<b>&' "$odd" || die "a language name is in the page as it is"
 grep -qF '[id="fl-x\"y\3c z>\3c /style>\3c b>&"]' "$odd" || die "the language name is not escaped in the CSS selector"
+# A control character in a language name is the escape of its code point in the CSS selector (not one replacement for all of them).
+mk "$t/ctl" gggg
+printf 'a\001b\037c\177\tf\tcall\to1\tf\tm:1\tm:2\ttrue\tfalse\tmatch\n' >> "$t/ctl/rows.tsv"
+scripts/ci/pages-build.sh "$t/ctl" "$t/site5" >/dev/null 2>&1 || die "a control character in a language name failed"
+grep -qF '[id="fl-a\1 b\1f c\7f "]' "$t/site5/index.html" || die "a control character is not escaped as its code point"
 # An artifact from before the fields (rows.tsv with 10 columns) and an old history line without them: unknown, not 0, and the page is built.
 mkdir -p "$t/old"
 printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\ttrue\tfalse\tsilent_miss\n' > "$t/old/rows.tsv"

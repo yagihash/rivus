@@ -111,6 +111,21 @@ func TestNoShapeIsAnError(t *testing.T) {
 	}
 }
 
+// An empty element of -only ("scc,") is skipped, not looked up as a shape named "".
+func TestOnlySkipsEmptyElements(t *testing.T) {
+	all := []Shape{{Name: "scc"}, {Name: "dyn"}}
+	got, err := selectShapes(all, "scc,", "c.json")
+	if err != nil || len(got) != 1 || got[0].Name != "scc" {
+		t.Errorf("scc,: %v, %v", got, err)
+	}
+	if got, err = selectShapes(all, ", dyn ,,", "c.json"); err != nil || len(got) != 1 || got[0].Name != "dyn" {
+		t.Errorf(", dyn ,,: %v, %v", got, err)
+	}
+	if _, err = selectShapes(all, "scc,x", "c.json"); err == nil {
+		t.Error("an unknown shape: no error")
+	}
+}
+
 // The shipped configuration is valid and gates something.
 func TestShippedConfig(t *testing.T) {
 	c, err := loadConfig("shapes.json")
