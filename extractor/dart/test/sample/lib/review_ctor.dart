@@ -57,3 +57,14 @@ void redirectingCall() {
   sink(Twice.one(s).v); // @sink(rv-this)
 }
 
+
+// --- an extension type: its constructor carries the value into the representation ---
+
+extension type Meters(String n) {
+  String doubled() => n + n;
+}
+
+void extensionTypeCtor() {
+  final s = source(); // @source(rv-ext-type)
+  sink(Meters(s).doubled()); // @sink(rv-ext-type)
+}
