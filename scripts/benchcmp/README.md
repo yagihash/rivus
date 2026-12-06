@@ -151,3 +151,17 @@ make bench-calls        # scripts/bench/calls.sh: rivus-bench at the commit of r
 - フィクスチャごとに `rivus index -graph`(辺)、`rivus graph calls`、`rivus analyze -detail summary`(uncertainty)を、値の流れの計測と同じフラグ(`-numeric-taint` など。`rivusFlags`)と同じルールで動かす。解析が不完全、または時計の上限が効いたときは失敗にする。
 - 正解の行の数と、分類した行の数が合わなければ失敗にする(分類できない行を黙って落とさない)。フィクスチャが無い言語、解析できない言語も失敗で、飛ばさない。
 - 同じ入力は同じ出力になる(行は決まった順、乱数と時刻を使わない)。
+
+### CI と Pages(G6)
+
+CI の `bench-flow` ジョブ(と `pages.yml`)は、値の流れの計測のあとに `scripts/ci/bench-calls.sh` を走らせる(`scripts/ci/bench-flow.sh` から。ワークフローは変えていない)。`bench-out/` に `calls.tsv`、`calls.json`、`calls-summary.md` を出し、分類した行が 0、言語に行が無い、知らない class の行がある、`calls.json` と `calls.tsv` の数が合わない、のどれでも失敗にする。ラチェット(基準のファイルで悪化を落とす)は無い。数字は Pages(`calls` の節、`coverage.json` の `calls`、`history.jsonl` の行ごとの `calls`)に出るだけで、`calls` には測った rivus のコミットと rivus-bench のコミットが付く。`BENCH_CALLS_REPEAT=1` は、2 回走らせて `calls.tsv` と `calls.json` が同じバイト列かを確かめる。
+
+最初の数字(2026-12-06、CI の `bench-flow` のログ。rivus-bench 5c4aa164。rivus は PR の検証用のマージコミット):
+
+| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | 暗黙: edge | 暗黙: edge なし |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dart | 394 | 285 | 3 | 15 | 63 | 69 | 22 |
+| go | 264 | 168 | 3 | 4 | 5 | 20 | 69 |
+
+- 2 回の一致: CI の 1 ジョブの中で `BENCH_CALLS_REPEAT=1` で 2 回走らせ(Go・Dart の 658 行)、`calls.tsv` と `calls.json` はバイト列まで同じだった。
+- 時間: `bench-flow` ジョブは約 3.5〜4.7 分から約 10.8 分に増えた(Measure の 1.5〜2 分が 8.5 分に。呼び出しの計測は 1 回 約 6〜7 分で、ほとんどが Dart)。`pages.yml` の計測も同じだけ延びる。
