@@ -62,12 +62,12 @@ finding の一致は、source と sink の**ファイル(名前)・行・列**�
 
 ### 既定のフラグ(`-default-flags`、`-numeric-taint` なし)
 
-`benchcmp -default-flags` は、`rivusFlags` から `-numeric-taint` を除いた組(`-no-builtin-sources-sinks -no-project-rules`)で `rivus analyze` を動かし、**`type: string` の行だけ**を出す。`make bench-flow` は `BENCH_FLOW_FLAGS=default` を付けると、この組で測る(`scripts/bench/flow.sh`)。`scripts/ci/bench-flow.sh` は、`-numeric-taint` 付きの計測のあと、続けてこの組も測り、`bench-out/default/`(`rows.tsv`、`summary.md`)に出す。
+`benchcmp -default-flags` は、`rivusFlags` から `-numeric-taint` を除いた組(`-no-builtin-sources-sinks -no-project-rules`)で `rivus analyze` を動かし、**`type: string` の行だけ**を出す。`make bench-flow` は `BENCH_FLOW_FLAGS=default` を付けると、この組で測る(`scripts/bench/flow.sh`)。CI では、`bench-flow` とは別のジョブ `bench-flow-default`(`scripts/ci/bench-flow-default.sh`)が測り、`bench-out/default/`(`rows.tsv`、`summary.md`)に出す(`bench-flow` に入れると 9 分 21 秒になったので分けた)。`pages.yml` は、`bench-flow.sh` のあとに同じスクリプトを動かし、`pages-build.sh` が両方を読む。`ci-ok` は両方のジョブを待つ。
 
 - **int の行は「対象外」にした**(測らない)。既定のフラグでは、rivus は int の値を追わない(`-numeric-taint` がその切り替え)ので、int の行で出る見逃しは、解析の見逃しではなく、フラグの選び方の結果になる。表に入れると、サイレントな見逃しの数が意味を失う。何行を対象外にしたかは、`benchcmp` の標準エラー(`-default-flags: N rows of type string measured, M rows of the other types are out of scope`)に出る。
 - 文字列の行がひとつも無い(rivus-bench が v0.3.0 より前)ときは、失敗にする。
 - 要約は `bench-out/default/summary.md`(先頭の `- flags:` の行に、使ったフラグを書く)。Pages は、`-numeric-taint` 付きの表の下に「既定のフラグ(文字列の行)」の表を並べる(`coverage.json` の `default_flags`、`latest/default/rows.tsv`)。履歴(`history.jsonl`)には入れていない。
-- **ラチェットでも守る**: `scripts/bench/baseline-default.json`(形は `baseline.json` と同じ。文字列の行だけを数える)。悪くなる、良くなって基準を更新していない、のどちらも落ちる。更新は `BENCH_FLOW_FLAGS=default gmake bench-flow BENCH_OUT=bench-out/default` のあと `gmake bench-baseline-default`。PR では、基準そのものが base より悪くなっていないかも検査する(`-base`。base に `baseline-default.json` が無い PR は、検査を飛ばす)。判定の仕方(`warn` と `fail`)は `baseline.json` と同じ。
+- **ラチェットでも守る**: `scripts/bench/baseline-default.json`(形は `baseline.json` と同じ。文字列の行だけを数える)。悪くなる、良くなって基準を更新していない、のどちらも落ちる。更新は `BENCH_FLOW_FLAGS=default gmake bench-flow BENCH_OUT=bench-out/default` のあと `gmake bench-baseline-default`。PR では、`bench-flow-default.sh` が、基準そのものが base より悪くなっていないかも検査する(`-base`。base に `baseline-default.json` が無い PR は、検査を飛ばす)。判定の仕方(`warn` と `fail`)は `baseline.json` と同じ。
 - 数字は、`-numeric-taint` 付きの文字列の行と少し違う(2026-12-07、rivus-bench v0.3.0、ローカル): Go は `match` 162(付き: 164)、`match_caveat` 35(37)、`silent_miss` 1(0)、`uncertain_miss` 10(7)。Dart は同じ(`match` 229、`match_caveat` 40、`silent_miss` 0)。Go の `silent_miss` 1 行は `strings-map` の `map-callback-string`(`-numeric-taint` なしでは、コールバックを通る文字列の流れを見逃す)。基準は、この 1 を現状として持つ(増えたら落ちる)。rivus の解析は、このタスクでは直していない。
 
 ## ラチェット

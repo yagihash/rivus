@@ -52,6 +52,9 @@ jobs:
           sdk: ${{ env.DART_SDK }}
       - name: Measure
         run: scripts/ci/bench-flow.sh bench-out
+      # the flow of values with the default flags goes into bench-out/default (bench-flow.sh empties bench-out first, so this runs after it); pages-build.sh reads both
+      - name: Measure with the default flags
+        run: scripts/ci/bench-flow-default.sh bench-out/default
       - name: Fetch the history of the published site (a 404 is the first run)
         run: |
           mkdir -p "$RUNNER_TEMP/site"
