@@ -860,6 +860,40 @@ class _Lower extends RecursiveAstVisitor<void> {
     prog.out.func(out);
   }
 
+  /// `extension type Meters(int n)`: the constructor that the declaration itself writes takes the value of the
+  /// representation and makes the object that holds it (the field `n`, which the members of the type read).
+  @override
+  void visitExtensionTypeDeclaration(ExtensionTypeDeclaration node) {
+    final ext = node.declaredFragment?.element;
+    final primary = node.primaryConstructor.declaredFragment?.element;
+    if (ext != null && primary != null) _guarded(funcId(primary), () => _representationConstructor(ext, primary, node));
+    super.visitExtensionTypeDeclaration(node);
+  }
+
+  void _representationConstructor(ExtensionTypeElement ext, ConstructorElement ctor, ExtensionTypeDeclaration node) {
+    final out = FuncOut(funcId(ctor))
+      ..symbol = symbolOf(ctor)
+      ..dep = unit.dep
+      ..exported = !(ext.name ?? '').startsWith('_');
+    out.pos = unit.pos(node, node.offset);
+    final f = FnLower(prog, unit, out, cells: const {}, assigned: const {});
+    final params = <(Object, String, DartType?)>[for (final pe in orderedParams(ctor)) (pe, pe.name ?? '', pe.type)];
+    f.lowerInit(
+      at: out.pos,
+      params: params,
+      body: () {
+        final d = f.tmp(ext.thisType);
+        f.emit('alloc', dsts: [d], at: out.pos, more: {'type': typeId(ext.thisType), 'class': 'pointer'});
+        f.bind(thisKey, d);
+        final rep = ext.representation;
+        final v = params.isEmpty ? f.nilConst(out.pos) : f.readVar((params.first.$1 as FormalParameterElement).baseElement, params.first.$3, out.pos);
+        f.emit('field_store', args: [d, v], at: out.pos, more: {'field': rep.name ?? ''});
+        f.ret([d], out.pos);
+      },
+    );
+    prog.out.func(out);
+  }
+
   bool _hasBody(FunctionBody b) => b is! EmptyFunctionBody && b is! NativeFunctionBody;
 
   /// A function that cannot be lowered (a null that the code did not expect, an analyzer that answers

@@ -2,8 +2,8 @@
   "dart": {
     "silent_miss": 0,
     "false_positive": 0,
-    "match": 116,
-    "match_caveat": 17
+    "match": 117,
+    "match_caveat": 16
   },
   "go": {
     "silent_miss": 0,

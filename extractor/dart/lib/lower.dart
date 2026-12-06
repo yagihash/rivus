@@ -206,13 +206,7 @@ class FnLower {
     void Function()? preamble,
   }) {
     cur = newBlock();
-    for (var i = 0; i < params.length; i++) {
-      final (key, name, t) = params[i];
-      final l = local(name, t);
-      out.params.add(Param(name, typeId(t), typeClass(t), displayType(t)));
-      emit('param', dsts: [l], at: at, more: {'index': i});
-      bind(key, l);
-    }
+    _bindParams(params, at);
     preamble?.call();
     if (body.isGenerator) {
       // What a generator yields is its result: a collection of the values.
@@ -233,10 +227,22 @@ class FnLower {
     finishCaptures();
   }
 
-  /// Lowers a function that has no parameters and no body to read: the code
-  /// is made by [body] (the initializer of a variable).
-  void lowerInit({required Pos at, required void Function() body}) {
+  void _bindParams(List<(Object, String, DartType?)> params, Pos at) {
+    for (var i = 0; i < params.length; i++) {
+      final (key, name, t) = params[i];
+      final l = local(name, t);
+      out.params.add(Param(name, typeId(t), typeClass(t), displayType(t)));
+      emit('param', dsts: [l], at: at, more: {'index': i});
+      bind(key, l);
+    }
+  }
+
+  /// Lowers a function that has no body to read: the code is made by [body]
+  /// (the initializer of a variable; the constructor that a type has without writing it,
+  /// which takes [params]).
+  void lowerInit({required Pos at, required void Function() body, List<(Object, String, DartType?)> params = const []}) {
     cur = newBlock();
+    _bindParams(params, at);
     body();
     if (cur != null) ret([], Pos.none);
     finishCaptures();
