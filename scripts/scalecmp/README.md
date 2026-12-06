@@ -148,7 +148,7 @@ G7 の終わりの条件:
 
 測る道具(手元だけ。CI には入れない):
 
-- `-pass-stats` の `stats.slowest_funcs`(新): 1 回の解析がいちばん長かった上位 10 関数(`func`、`max_ms`、`total_ms`、`analyses`、`adds`)。時間は時計で、走らせるごとに違う。`FuncTimeout` と比べられるのは `max_ms`(1 回の解析)で、`total_ms` は「関数ごとの解析の合計が `4 * FuncTimeout` を超えたら打ち切る」ほうと比べる。`-pass-stats` のときだけ出るので、ふだんの出力は変わらない(スキーマの版は上げていない: 開発用のフラグの追加の欄で、なければ出ない)。
+- `-pass-stats` の `stats.slowest_funcs`(新): 1 回の解析がいちばん長かった上位 10 関数(`func`、`max_ms`、`total_ms`、`analyses`、`adds`)。時間は時計で、走らせるごとに違う。`FuncTimeout` と比べられるのは `max_ms`(1 回の解析)で、`total_ms` は「関数ごとの解析の合計が `4 * FuncTimeout` を超えたら打ち切る」ほうと比べる。`-pass-stats` のときだけ出るので、ふだんの出力は変わらない(結果のスキーマは `rivus.result/7` に上げた。`slowest_funcs` はこの版の欄で、なければ出ない)。
 - `scripts/scalecmp/functime.sh <rivus> <goscalegen> [workers...]`: `shapes.json` の形を N・2N・4N(`giant` は 1000・2000・4000・8000・16000)で、`-workers 1` と既定(0)で走らせ、形・大きさ・workers ごとに 1 行(`max_ms` と上位 10 関数)を出す。`func_timeouts` が 1 以上の行は使えない(下の表は、全部 0)。
 
 測定(手元、Apple silicon、`-workers 1` と既定、1 回ずつ、`-no-deps -lang go`。全 64 の測定で `func_timeouts` は 0):
