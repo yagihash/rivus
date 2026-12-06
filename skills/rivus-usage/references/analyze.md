@@ -1,0 +1,39 @@
+# analyze: プロジェクトを解析する
+
+`rivus analyze [flags] [packages]` は、source から sink への経路(finding)を探し、JSON を標準出力に出す。フラグは `rivus analyze -h`(診断と調整は `-help-all`)で確かめる。ここには、選び方だけを書く。
+
+```sh example
+rivus analyze -rules rules.yaml -detail summary ./cases/hello
+```
+
+## 何を解析するか
+
+- `-C <dir>`: 解析するディレクトリ(既定は `.`)。`[packages]` は Go のパッケージの指定(`./...` など)。
+- `-lang auto`(既定): `go.mod` / `go.work`、`pubspec.yaml`、`Cargo.toml` から言語を決める。`-lang go,dart` のように指す。Rust は、読むとビルドスクリプトが動くので、聞かれて yes と答えるか `-yes` か `-lang rust` のときだけ読む。sandbox のない所では読まない。読まなかった言語は `summary.unread.skipped_languages` に出る。Rust を読む準備は `rivus setup rust`、Dart の extractor の用意は `rivus setup dart`。
+- `-tests`: テストなど、ビルドに入らないものも読む。既定では読まない(読まなかった分は `stats.tests_skipped`)。
+- `-no-deps`: 依存のソースを読まない(軽いが、依存への呼び出しは全部が推測になる)。既定は標準ライブラリを除く依存を読む。
+- `-dep-dir <dir>`(Go)、`-allow-deps-under <dir>`(Dart): どこまでをプロジェクトとし、どこまで依存として読むか。
+
+## 何を出すか
+
+- `-detail snippet`(既定)と `summary`: `summary` は、コードの断片を省く。まず `summary` で全体を見て、気になる finding を `snippet` で読むのが軽い。
+- `-categories a,b` と `-skip-categories a,b`: finding の `category` で絞る。解析は同じで、除いた数は `summary.categories_excluded`。
+- `-sites`: sink と source の場所の一覧も出す(`-detail summary` とは一緒に使えない)。場所だけなら `rivus sites` が速い。
+- `-graph`: 同じ読みから、call graph のファイルも書く(`rivus index -graph` と同じ。`references/graph.md`)。
+
+## 時間とメモリ
+
+- `-timeout 10m`: 時間で止める。止まると、そこまでの結果を書いて終了コード 4 で終わる。`summary.incomplete` と `summary.incomplete_reasons` が理由で、結果は**部分**として読む(`references/output.md`)。
+- `-max-memory`: メモリの soft limit。`-workers N`: 同時に解析する関数の数(結果は変わらない)。
+- 大きいプロジェクトを何度も引くなら、1 回 `rivus index -taint` で保存して、`query -index` で引く(`references/graph.md`)。
+
+## 追う値の範囲
+
+- 既定では、数と bool の値は追わない(インジェクションを運べないため)。`-numeric-taint` で追う。追わずに止めた数は `summary.numeric_stops`。
+- `-char-taint`: 文字列から読んだ 1 文字(byte、rune)を通る流れも追う。その finding は、文字列を分けて組み直しただけで出ている(実際より多い)かもしれず、経路に `char_transform` が付く。
+
+## ルールの指定
+
+- 組み込みのルールのほかに、`<dir>/.rivus/rules/*.yaml` を、フラグなしで読む(読んだ名前は標準エラーに出る)。`-rules file.yaml` で足す(繰り返せる)。
+- `-no-builtin-rules`、`-no-project-rules`、`-no-builtin-sources-sinks`: 外す。
+- 書き方は `references/rules.md`。

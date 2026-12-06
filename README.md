@@ -9,6 +9,10 @@
 brew install yagihash/tap/rivus
 ```
 
+```sh
+gh skill install yagihash/rivus --all --pin "v<rivus の版>"
+```
+
 ソースからビルドするとき(Go 1.27 以降):
 
 ```sh

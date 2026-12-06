@@ -25,7 +25,7 @@ type command struct {
 	run func(args []string) error
 	// sub are the commands under this one ("rivus models coverage").
 	sub []*command
-	// args is what the arguments that are not flags are: "" (none, or nothing that completes), or "packages" (files and directories).
+	// args is what the arguments that are not flags are: "" (none, or nothing that completes), "packages" (files and directories), or a name that is shown as it is ("SKILL.md": one file).
 	args string
 	// usage, if set, is the usage of a command with commands under it in place of the one made from the table.
 	usage string
@@ -92,7 +92,7 @@ func init() {
 		{name: "skill", summary: "check a skill of rivus against this rivus",
 			sub: []*command{
 				{name: "check", summary: "say whether the skill (SKILL.md) and this rivus go together: exit 0 yes, 10 no, 11 cannot be told",
-					args: "packages", run: runSkillCheck},
+					args: "SKILL.md", run: runSkillCheck},
 			}},
 		{name: "completion", summary: "print the completion script of a shell (zsh)", sub: completionShells},
 		{name: "version", summary: "print the version, and the source each extractor was built from (also --version)",
@@ -159,7 +159,7 @@ func groupUsage(c *command) string {
 	packages := ""
 	for _, s := range c.sub {
 		if s.args != "" {
-			packages = " [packages]"
+			packages = " [" + s.args + "]"
 		}
 	}
 	fmt.Fprintf(&b, "rivus %s - %s\n\nUsage:\n  rivus %s <command> [flags]%s\n\nCommands:\n", c.name, c.summary, c.name, packages)

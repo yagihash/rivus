@@ -1,0 +1,105 @@
+# 出力を読む
+
+`rivus analyze` の出力は、1 つの JSON(`schema_version` は `rivus.result/N`)。上の階層の欄は次のとおり。
+
+| 欄 | 中身 |
+|---|---|
+| `findings` | source から sink への経路。1 件ずつ下に書く |
+| `uncertainties` | 全体の uncertainty の一覧(プロジェクトの関数の中の呼び出しごとの注と、まとめて 1 件の記録)。finding の数よりずっと多くなる |
+| `summary` | 件数と内訳。まず読む所 |
+| `stats` | 実行の中身(`references/stats.md`) |
+| `sites` | `-sites` を付けたときだけ。source と sink の場所 |
+| `rules`、`target`、`packages`、`expansions` | 使ったルール、解析した版(revision)、パッケージ、ルールの展開(`match:` の展開の数と上限) |
+
+## finding
+
+主な欄:
+
+- `source`、`sink`: `symbol`、`func`(置かれた関数)、`position`(`file`、`line`、`column`)、`snippet`。`id` は場所の ID で、`rivus sites` と `query -site` の `id` と同じ。
+- `paths[].steps[]`: 経路の 1 手ずつ。`func`、`position`、`snippet`、`desc`(「source: ...」「propagated by ...」「sink: ...」)、そして、その手で解けなかったことの `notes`。
+- `path_steps`: 見せた経路(最短でなく、最初に見るのによいもの)の手の数。長いほど、その手のどれかが推測である見込みが上がる。事実であって、判定ではない。
+- `labels`: source のラベル(`user_input` など)。sink の `accepts` が、届くラベルを絞る。
+- `category`: sink の種類(ルールが付ける)。
+- `other_sources`、`other_sources_count`: 同じ sink に同じラベルで届く、同じ種類の source(リクエストの型を受ける別の関数など)。finding は 1 件にまとめてある。
+- `reachability`: `from_entry`(プログラムの入口から届く)、`from_framework_callback`(フレームワークが呼ぶメソッドから届く)、`not_from_entry`(入口から届かない)。`not_from_entry` は、コードが死んでいることではない。フレームワークに値として渡した関数(ルーターに登録したハンドラなど)は入口と数えないから。`reachability_note` が理由を言う。
+- `confidence`: `no_uncertainty_on_path`(経路に解けなかったことがない)か `requires_review`(ある)。**安全の判定ではない**: 経路に何も注がないというだけで、経路の外で何を見落としたかは言わない。
+- `uncertainties`: その経路で解けなかったことの一覧。まず読むのはここ。
+- `dispatch_widened`、`dispatch_candidates`: interface や関数値の呼び出しで、複数の候補の全部に届くとして進んだ数と、最大の候補数。この数が 0 の finding から読み始めるとよい。
+- `shared_state`: パッケージの変数を通る流れの根拠(その変数に書く関数の数)。
+- `models`: 経路で何かを決めたモデル(source、sink、sanitizer、propagator)と、その `origin`(`human`、`llm` など)。`llm_influenced` は、LLM が決めたルールが 1 つでも入っているとき。
+- `fingerprint`、`id`: 同じ finding を、コードが動いても追うためのもの(`rivus resolve`、`references/graph.md`)。
+
+## uncertainty
+
+どれも `kind`、`attributable_to`、`detail`、場所(`func`、`position`、`symbol`)を持つ。`attributable_to` は、解けなかった理由がだれのものか:
+
+- `target`: 対象のコードの性質(リフレクション、設定から読む値、コードの外への呼び出し)。コードを読めば決まる。
+- `rivus`: rivus の限界(モデルがない、上限、近似、extractor が読めなかった構文)。
+- `mixed`: どちらもある(呼び出し先が実行時に決まる、など)。
+
+種類の一覧(コードの表 `internal/taint/kinds.go` と同じ):
+
+| kind | attributable_to | 言うこと |
+|---|---|---|
+| `config_read` | target | 値が設定から読まれていて、その元は読んだコードの外にある |
+| `exported_api_param` | target | ライブラリの公開関数の引数で、値の元は呼び出し側にある |
+| `global_var` | target | 値がパッケージの変数から来ていて、書き込み箇所を列挙してある |
+| `reflection` | target | リフレクションで、実行時に何が起きるかが決まる |
+| `ffi_boundary` | target | 呼び出しが、その言語の外に出る |
+| `stored_data_boundary` | target | データストアへの出し入れで、読み戻した値の元は追わない |
+| `missing_source` | target | 対象のコードの一部がない(生成コードが未生成、パッケージが読み込めない) |
+| `closed_world_assumed` | target | クラスのメンバの呼び出しを直接の呼び出しにしたが、読めなかったコードがそれを継承しうる証拠がある(Dart) |
+| `dynamic_dispatch` | mixed | 呼び出し先が実行時に決まる(候補が 0 件のときは rivus) |
+| `assumed_call` | mixed | 呼ばれる所の見えないクロージャを、作った所で呼ばれたものとして扱った |
+| `unresolved_callee` | mixed | 関数値の呼び出し先が実行時に決まり、候補を絞れなかった |
+| `concurrency` | mixed | 実行順序に依存する所(goroutine、channel、コールバック)で、順序は扱っていない |
+| `unmodeled_library_call` | rivus | ライブラリの呼び出しにモデルがなく、汚染がどう通るか知らない |
+| `dependency_body_unread` | rivus | モデルのある interface の候補に、本体を読んでいない依存の関数がある |
+| `project_body_unread` | rivus | プロジェクトの関数の本体を extractor が読めなかった |
+| `model_approximation` | rivus | 流れのモデルが、自分で近似だと宣言している |
+| `numeric_stop` | rivus | source のデータが数値や bool になり、そこから先は追わない(既定) |
+| `unsupported_construct` | rivus | extractor が下げられなかった構文 |
+| `depth_limit` | rivus | 上限や時間で打ち切った(理由は `detail`) |
+| `recursion_approximation` | rivus | 再帰のある関数群が固定点に届かず、近似で止めた |
+| `container_element_imprecision` | rivus | コンテナの要素を区別していない |
+| `access_path_truncated` | rivus | 経路が、深さの上限で切ったアクセスパスを通った |
+| `pointer_alias` | rivus | ポインタ越しの書き込みや読み出しを、別名で近似した所を通る |
+| `char_transform` | rivus | 文字列から読んだ 1 文字が、数や bool の場所に入った(`-char-taint`) |
+| `func_value_into_dependency` | rivus | 自分のコードの関数値が、モデルのない依存の関数に渡された |
+| `field_imprecision`、`field_unresolved`、`named_unresolved` | rivus | フィールドや名前つきの引数で指した sink の、指し方が合わなかった |
+| `global_holds_nothing` | rivus | 何も保持しないとルールが宣言した変数に、汚染を書いた関数がある |
+
+`access_path_truncated`、`container_element_imprecision`、`pointer_alias`、`concurrency`、`global_var`、`char_transform` は、経路の手にだけ付き、全体の `uncertainties` には出ない。
+
+## uncertainty つきの finding と、finding のないことの扱い
+
+失敗には重さの順がある。重い方から:
+
+1. **サイレントな見逃し**: 流れがあるのに、finding も uncertainty もない。出力からは見つけられない。だから「finding がない」を「安全」と言わない。
+2. **uncertainty つきの見逃し**: 流れがあるのに finding がなく、近くに uncertainty がある。見つけられる。
+3. **uncertainty のない誤検出**、そして **uncertainty つきの誤検出**。
+
+ここから、読み方はこうなる:
+
+- finding がないとき、「ない」と言う前に、`summary.incomplete`、`summary.unread`、`summary.program` と `by_kind`、source と sink の周りの `uncertainties` を読む。流れを失わせる種類(`unmodeled_library_call`、`unresolved_callee`、`dynamic_dispatch` で候補が 0、`depth_limit`、`project_body_unread`、`dependency_body_unread`、`unsupported_construct`、`numeric_stop`、`missing_source`)が source と sink の間にあれば、「見つからなかった。ここが解けていない」と言う。
+- `requires_review` の finding は、捨てず、確かめもせずに伝える。`uncertainties` と、経路の手の `notes` を読み、種類で扱いを分ける。流れを**足しすぎる**種類(`pointer_alias`、`container_element_imprecision`、`access_path_truncated`、`char_transform`、`dispatch_widened` が 1 以上)は、実際にはない流れかもしれない。流れを**失う**種類は、その finding とは別に、ほかの見逃しがありうる。
+- `no_uncertainty_on_path` の finding でも、sanitizer を通っているか、値が実際に危険か、は rivus が判定していない。経路を読んで言う。
+- `summary.incomplete` が `true`(終了コード 4)のときは、finding の一覧は部分。`incomplete_reasons` を伝える。
+
+## summary
+
+| 欄 | 中身 |
+|---|---|
+| `findings` | finding の数 |
+| `incomplete`、`incomplete_reasons` | 解析が終わらなかったか、なぜか |
+| `program` | 全体の uncertainty の数(`total`、`by_kind`、`by_attribution`) |
+| `on_findings` | finding の経路にある uncertainty の kind ごとの数 |
+| `rivus_share`、`depth_limit_share` | 全体の uncertainty のうち、rivus のものと `depth_limit` の割合 |
+| `numeric_stops` | 数や bool で止まった数(`char_reads` は 1 文字ずつ読む関数の分) |
+| `unread` | 読まなかったもの(言語、パッケージなど)。`skipped_languages` に理由が付く |
+| `categories_excluded` | `-categories` などで除いた finding の数 |
+| `dispatch_candidates`、`value_candidates`、`dispatch_candidates_applied` | interface や関数値の呼び出しの候補の数の分布 |
+| `go_version`、`dart_version` | 対象の言語の版と、rivus が確かめた版(`match`) |
+| `memory_*`、`gc_cpu_fraction` | メモリの使われ方。`memory_limit_exceeded` が `true` なら、上限を超えた |
+
+ここにない欄(`closed_world`、`extractor`、`body_replaced_ignored` など)は、言うことがあるときだけ出る。欄は版で増える(`schema_version` が変わる)ので、全部は出力そのものを見る。`unread`、`categories_excluded`、`dart_version` も、言うことがないときは出ない。
