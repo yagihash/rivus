@@ -180,7 +180,7 @@ Dart にはチャネルがない(`concurrency` の注はない)。
 - 残す: slice・配列ポインタ・map の `range`、関数の外に出るチャネル、送りが 2 つ以上のチャネル(「別の分岐の送り」「受けのあとの送り」も、ここでは 2 つ目の送りと同じに数えて残す)、`defer`、印のない注、例外辺のある関数。
 
 測った結果(`-numeric-taint` 付き。`flow.sh` と同じ `benchcmp`、rivus-bench v0.2.0、Go のみ): `rows.tsv` の差は上の 10 行の `match_caveat` → `match` だけ。`uncertain_false_positive` の 6 行は、注の種類まで同じ。
-`match_caveat` 55 → 45、`match` 173 → 183(`baseline.json` を更新)。`testdata/go/cases` の finding の id の集合(334 件)と全体の `uncertainties` は前後で同じ。
+`match_caveat` 55 → 45、`match` 173 → 183(`baseline.json` を更新)。`testdata/go/cases` の finding の id の集合(337 件)と全体の `uncertainties` は前後で同じ。
 段階 2(go-args-at-statement、go-call、go-capture、handoff-recv、commclause--send-handoff の handoff の 5 行。チャネルが別の関数に渡る)は、まだ。
 
 ### 3. 保証(外してはいけないものを外さない)
