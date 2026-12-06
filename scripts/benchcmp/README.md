@@ -182,7 +182,7 @@ make bench-calls        # scripts/bench/calls.sh: rivus-bench at the commit of r
 | `implicit_edge` | 高いほど良い | 守る |
 | `uncertain`、`extra`、`extra_unprobed`、`lines` | | 読むだけ(判定しない)。`calls-summary.md` と Pages で見る |
 
-- `uncertain` を守らないのは、`silent_miss` が `uncertain` へ動くのは「静かな抜けが減った」で、`edge` が増えれば `uncertain` は減るため。`extra` は rivus の間違いの数だが、正解が持たない辺も混ざる(`extra_unprobed` と、範囲の外の辺)ので、読むだけにする。`lines` は正解(rivus-bench)で決まり、rivus の良し悪しではない。正解の側の抜けの欄が増えたときは、その欄が rivus の良し悪しを表すかで、守るか読むだけかを決める。
+- `uncertain` を守らないのは、`silent_miss` が `uncertain` へ動くのは「静かな抜けが減った」で、`edge` が増えれば `uncertain` は減るため。`extra` は rivus の間違いの数だが、正解が持たない辺も混ざる(`extra_unprobed` と、範囲の外の辺)ので、読むだけにする。`extra_unprobed` は、正解が持てない辺(プローブの無いコンストラクタへの辺。rivus-bench は本体のある関数にだけプローブを入れる)で、rivus の良し悪しを表さないので、読むだけにする。`lines` は正解(rivus-bench)で決まり、rivus の良し悪しではない。正解の側の抜けの欄(今は `extra_unprobed`)が増えたときは、その欄が rivus の良し悪しを表すかで、守るか読むだけかを決める。
 - 悪くなった数があると失敗する。良くなった数があっても、基準を書き換えるまで失敗する(`benchcmp calls-ratchet -counts bench-out/calls.json -update` で書き換え、同じ PR でコミットする)。言語が片方にしか無いとき、`calls.json` の言語に正解の行が 0 のときも失敗する。成功したときは、比べた言語と行の数(`go: 264 lines, ...`)を出す。
 - PR の CI では、`calls-baseline.json` が base のものより悪くなっていないかも見る(`benchcmp calls-ratchet -base BASE_FILE -baseline PR_FILE`)。base にまだ基準のファイルが無いときは見送る。定義や正解だけを変える PR(`scripts/ci/bench-base-mode.sh` が `warn` と言う)では、失敗ではなく警告になる。基準を緩めるのはユーザーだけで、手順は値の流れと同じ(上の「基準を緩める必要があるとき」)。
 - `scripts/ci/bench-calls.sh` が呼ぶ。失敗の理由と、比べた言語・行の数は `calls-summary.md` の「ラチェット」の節に出る。ラチェットの失敗は、2 回走らせる検査(`BENCH_CALLS_REPEAT=1`)のあとで報告する。

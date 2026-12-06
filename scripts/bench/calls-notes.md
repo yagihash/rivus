@@ -13,9 +13,11 @@ G6 の最初の数字(Go: 正解の行 264、edge 168、uncertain 3、silent_mis
 
 ## 数
 
+(この表は #852 のあとの数。Dart の `uncertain` 2 行が `edge` になり、`calls-baseline.json` と同じ。rivus 7106aaae に G8 の 1 つ目の PR を足した作業ツリーで測った。)
+
 | 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: edge なし |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| dart | 394 | 288 | 2 | 13 | 20 | 40 | 69 | 22 |
+| dart | 394 | 290 | 0 | 13 | 20 | 40 | 69 | 22 |
 | go | 264 | 172 | 2 | 1 | 3 | 0 | 59 | 30 |
 
 G6 から動いた行:
