@@ -1,7 +1,7 @@
 # 呼び出しの計測(`benchcmp calls`)の、edge でない行の原因ごとの一覧(G8)
 
 - 測った rivus: G8 の 2 つ目の PR のコミット(作業ツリーは clean)
-- rivus-bench: v0.2.0(`5c4aa164`、`scripts/bench/rivus-bench.version`)
+- rivus-bench: v0.3.0(`a9301d17`、`scripts/bench/rivus-bench.version`。この記録を書いたときは v0.2.0 の `5c4aa164`。v0.3.0 に上げても、下の数も `calls.tsv` も同じ)
 - フラグ: `gmake bench-calls`(`scripts/benchcmp/run.go` の `rivusFlags` = `-numeric-taint` などが付く)。既定のフラグでは測っていない。
 - 2 回走らせて `calls.tsv` と `calls.json` が同じバイト列だった。
 
@@ -45,9 +45,9 @@ rivus-bench は、本体のあるフィクスチャの関数にだけプロー�
 
 呼び先の型ごとの数: Box 26、Sub 4、Counter 2、Cst 2、K 2、Tag 2、A 1、Meters 1(計 40)。
 
-どれも、フィクスチャのソースの行にプローブのラベルが無いことと、rivus の callee の id が `<Type>.new` であることで決める(`CallResult.unprobed`。型の名前や数には頼らない)。名前のあるコンストラクタ(`Dot.named`)、本体のあるコンストラクタ、メソッドは、プローブがあれば (b) にならない。
+v0.3.0 からは、rivus-bench が本体の無いコンストラクタの一覧(`truth/dart/_bodiless_ctors.json`。範囲は rivus-bench の DESIGN.md §3)を持つので、それで決める(`CallResult.unprobed`、`dartBodiless`)。それまでは、フィクスチャのソースの行にプローブのラベルが無いことと、rivus の callee の id が `<Type>.new` であることからの推測だった。一覧に切り替える前と後で、`calls.tsv` は 722 行とも同じ(`extra_unprobed` 40、`extra` 21(Dart)。動いた行は 0)。一覧は名前のあるコンストラクタ(`Box.named();`)も持つが、いまのフィクスチャでは、辺の出る名前のあるものは無い。名前のあるコンストラクタ、本体のあるコンストラクタ、メソッドは、一覧に無いので (b) にならない。
 
-**rivus-bench に返すこと**: 本体の無いコンストラクタ(既定のもの、`C();`、`C(this.x);`、初期化子リストだけのもの、`extension type` の表現のコンストラクタ)への呼び出しは、正解に入らない。コンストラクタ呼び出しを正解に入れるなら、これらにも行を出す(プローブか、宣言の位置を持つ記録)。入れないなら、「コンストラクタの呼び出しは、本体を持つものだけを記録する」とドキュメントに書く。いまは、計測の側が上のルールで分けている。
+**rivus-bench に返したこと(v0.3.0 で一覧が入った。下は返したときの文)**: 本体の無いコンストラクタ(既定のもの、`C();`、`C(this.x);`、初期化子リストだけのもの、`extension type` の表現のコンストラクタ)への呼び出しは、正解に入らない。コンストラクタ呼び出しを正解に入れるなら、これらにも行を出す(プローブか、宣言の位置を持つ記録)。入れないなら、「コンストラクタの呼び出しは、本体を持つものだけを記録する」とドキュメントに書く。いまは、計測の側が上のルールで分けている。
 
 ## (c) 残りの抜け・余計な辺(G9 のあと。`silent_miss` は 0、残りは G10 で直すもの)
 

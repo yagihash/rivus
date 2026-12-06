@@ -42,6 +42,10 @@ type Truth struct {
 	Implicit bool // a flow by control dependence
 	Source   Pos
 	Sink     Pos
+	// Type is the type of the value of the row ("int" or "string": the variant of the fixture), SinkType the type that the sink has when it is not the
+	// one of the source (empty when it is the same: a comparison of ints is a row whose sink is a bool). rivus-bench v0.3.0 puts `type` on every row.
+	Type     string
+	SinkType string
 }
 
 // Kind is the kind of syntax of a fixture: what stands before "--" in <kind>--<variant> (the whole id when there is no "--").
@@ -57,7 +61,9 @@ type truthLine struct {
 	ID       string `json:"id"`
 	Implicit bool   `json:"implicit"`
 	Sink     string `json:"sink"`
+	SinkType string `json:"sink_type"`
 	Source   string `json:"source"`
+	Type     string `json:"type"`
 }
 
 // ParseTruth reads a flow.jsonl. A blank line is skipped; any other line that is not as expected is an error that names the line.
@@ -85,7 +91,11 @@ func ParseTruth(r io.Reader) ([]Truth, error) {
 		if l.Fixture == "" || l.Func == "" {
 			return nil, fmt.Errorf("line %d: no fixture or func", n)
 		}
-		out = append(out, Truth{Fixture: l.Fixture, ID: l.ID, Func: l.Func, Flow: l.Flow, Implicit: l.Implicit, Source: src, Sink: snk})
+		// a row without a type is from a version of rivus-bench older than v0.3.0: it is not read as an int (the string rows would be counted as ints)
+		if l.Type == "" {
+			return nil, fmt.Errorf("line %d: no type (rivus-bench v0.3.0 or newer puts `type` on every row): is this a ground truth of an older version?", n)
+		}
+		out = append(out, Truth{Fixture: l.Fixture, ID: l.ID, Func: l.Func, Flow: l.Flow, Implicit: l.Implicit, Source: src, Sink: snk, Type: l.Type, SinkType: l.SinkType})
 	}
 	return out, sc.Err()
 }

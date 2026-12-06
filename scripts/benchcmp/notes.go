@@ -23,7 +23,7 @@ func WriteNotes(w io.Writer, ty Tally) error {
 		}
 	}
 	section := func(title, note string, classes []Class, pick func(Counts) [numClasses]int) {
-		p("\n## %s\n\n%s\n\n| 言語 |", title, note)
+		p("\n### %s\n\n%s\n\n| 言語 |", title, note)
 		for _, c := range classes {
 			p(" %s |", columns[c])
 		}

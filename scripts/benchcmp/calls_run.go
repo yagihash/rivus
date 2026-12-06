@@ -52,8 +52,8 @@ func callsOf(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*CallRe
 	if res.Edges, err = ParseCallEdges(bytes.NewReader(edges), src); err != nil {
 		return nil, fmt.Errorf("rivus graph calls: %w", err)
 	}
-	if lang.Probed != nil {
-		if res.probed, err = lang.Probed(bench, fixture); err != nil {
+	if lang.Bodiless != nil {
+		if res.bodiless, err = lang.Bodiless(bench, fixture); err != nil {
 			return nil, err
 		}
 	}
