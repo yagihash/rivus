@@ -365,23 +365,54 @@ func (s *state) blockGuards(b *sg.Block) []Guard {
 	if gs, ok := s.blockGuardCache[b]; ok {
 		return gs
 	}
-	var out []Guard
-	for _, d := range s.guardBranches() {
-		if len(d.Succs) != 2 || d.Succs[0] == d.Succs[1] {
-			continue
+	// The branches whose side dominates b are on the chain of immediate dominators of b: walk it once, instead
+	// of asking every branch whether its sides dominate b (that is quadratic in the blocks of a large function).
+	var hits []guardSide
+	for x := b; x != nil; x = x.Idom {
+		hits = append(hits, s.guardSidesAt()[x]...)
+	}
+	// In the order of the branches, then of the sides, as the loop over the branches gave them.
+	sort.Slice(hits, func(i, j int) bool {
+		if hits[i].branch != hits[j].branch {
+			return hits[i].branch < hits[j].branch
 		}
-		for side, succ := range d.Succs {
-			// The side only leads to b when it can be entered from d alone.
-			if len(succ.Preds) != 1 || !succ.Dominates(b) {
-				continue
-			}
-			if g, ok := s.branchGuard(d, side == 0); ok {
-				out = append(out, g)
-			}
+		return hits[i].side < hits[j].side
+	})
+	var out []Guard
+	for _, h := range hits {
+		if g, ok := s.branchGuard(s.guardBranches()[h.branch], h.side == 0); ok {
+			out = append(out, g)
 		}
 	}
 	s.blockGuardCache[b] = out
 	return out
+}
+
+// guardSide is one side of a branch on a parameter that can be entered from the branch alone: the blocks it
+// dominates are passed only through the branch's condition being true or false.
+type guardSide struct {
+	branch int // the index in guardBranches
+	side   int // 0: Succs[0] (the true side), 1: Succs[1]
+}
+
+// guardSidesAt maps the first block of such a side to the side.
+func (s *state) guardSidesAt() map[*sg.Block][]guardSide {
+	if s.guardSides != nil {
+		return s.guardSides
+	}
+	m := map[*sg.Block][]guardSide{}
+	for i, d := range s.guardBranches() {
+		if len(d.Succs) != 2 || d.Succs[0] == d.Succs[1] {
+			continue
+		}
+		for side, succ := range d.Succs {
+			if len(succ.Preds) == 1 {
+				m[succ] = append(m[succ], guardSide{i, side})
+			}
+		}
+	}
+	s.guardSides = m
+	return m
 }
 
 // guardBranches lists the blocks that end in a branch on a parameter. Most
