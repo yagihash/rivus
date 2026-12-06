@@ -18,6 +18,7 @@ const (
 	CallImplicitEdge                    // an implicit call that rivus has the edge of
 	CallImplicitNoEdge                  // an implicit call that rivus has no edge of (an uncertainty at the site or not)
 	CallExtra                           // an edge that the ground truth does not have, to a function of the fixture, from a place of the fixture
+	CallExtraUnprobed                   // an edge that the ground truth cannot have: to a constructor that has no probe (rivus-bench probes the functions that have a body)
 	numCallClasses
 )
 
@@ -29,9 +30,13 @@ var callSlugs = [numCallClasses]string{
 	CallImplicitEdge:   "implicit_edge",
 	CallImplicitNoEdge: "implicit_no_edge",
 	CallExtra:          "extra",
+	CallExtraUnprobed:  "extra_unprobed",
 }
 
 func (c CallClass) String() string { return callSlugs[c] }
+
+// isExtra says whether the row is an edge of rivus (extra, or extra_unprobed) and not a line of the ground truth.
+func (c CallClass) isExtra() bool { return c == CallExtra || c == CallExtraUnprobed }
 
 // CallRow is a line of the ground truth with its class, or (CallExtra) an edge of rivus that has no line.
 type CallRow struct {
@@ -50,6 +55,9 @@ type CallRow struct {
 // ClassifyCalls classifies the lines of the ground truth of a fixture, and adds a row for every extra edge. The places are compared with their
 // columns when rivus has the source of the fixture (Go: the places of rivus are turned into the ones of the ground truth), and with their lines
 // only when it has not (Dart).
+//
+// An extra edge to a function that the ground truth cannot name is counted apart (extra_unprobed, see CallResult.unprobed), so that extra is only what
+// rivus may have wrong.
 //
 // Extra edges are the ones of rivus that match no line, and that are in the scope of the ground truth:
 //   - the call is at a place of a file that the ground truth of the fixture names (a file of a site or of a callee), and the callee is declared in one:
@@ -103,7 +111,11 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 			continue
 		}
 		seen[[2]Pos{e.Site, e.Callee}] = true
-		rows = append(rows, CallRow{Lang: lang, Fixture: fixture, Site: e.Site, Callee: e.Callee.String() + " " + shortSymbol(e.Symbol), Class: CallExtra, Detail: []string{e.Kind}})
+		class := CallExtra
+		if res.unprobed(e) {
+			class = CallExtraUnprobed
+		}
+		rows = append(rows, CallRow{Lang: lang, Fixture: fixture, Site: e.Site, Callee: e.Callee.String() + " " + shortSymbol(e.Symbol), Class: class, Detail: []string{e.Kind}})
 	}
 	return rows
 }

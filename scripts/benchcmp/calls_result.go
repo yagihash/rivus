@@ -35,6 +35,23 @@ type CallResult struct {
 	Edges         []CallEdge
 	Uncertainties []SiteUncertainty
 	src           *Source
+	// probed says whether the function declared at a place has a probe (nil: all do).
+	probed func(Pos) bool
+}
+
+// unprobed says whether the edge e goes to a function that the ground truth cannot have a line for: an unnamed constructor of the fixture (rivus names it
+// "<Type>.new", declared or made by the compiler) with no probe at its declaration. rivus-bench puts a probe in a function that has a body, and records
+// only a call to a function with a probe; a constructor with no body (a default one, or "K(this.a);", or an initializer list) is never recorded, whatever
+// rivus says of it. The edge is a fact of rivus, and the ground truth is silent about it: it is neither right nor wrong.
+func (r *CallResult) unprobed(e CallEdge) bool {
+	if r.probed == nil || r.probed(e.Callee) {
+		return false
+	}
+	id := e.CalleeID
+	if i := strings.LastIndex(id, "#"); i >= 0 {
+		id = id[i+1:]
+	}
+	return strings.HasSuffix(id, ".new")
 }
 
 type callLineJSON struct {
