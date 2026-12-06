@@ -1,0 +1,200 @@
+package taint
+
+import (
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// The notes of the order of a Dart function (seqmark.go has the marks: a write into a collection, a `yield`, the return of what a
+// generator yielded, and the read of a `for` / `await for`) are kept or dropped by the shape of the function, as in seqdrop.go.
+// Dart has exception edges, so the shapes of Go that need the loops of the function to be plain (a range over an array that is
+// a value) are not used here. The one shape that is decided is a collection that has exactly one element, whatever the
+// function does around it: the elements are not told apart, but there is only one of them, so there is no order for them to
+// be in. The collection is
+//
+//   - a list or a set that the function makes (an alloc), written to by one index_store that is not in a loop, and used by
+//     nothing but copies of it, reads of it and the start of a loop over it (no call, no closure, no return, no phi: nothing
+//     that could write one more element, or give the collection to another function that could); or
+//   - the result of a call of a generator (`sync*`, `async*`) that has one `yield` that is not in a loop and not a `yield*`
+//     (genYields), used the same way, and not written to here.
+//
+// The note of the `yield` and of the return of the generator is dropped when it has one `yield`, with the same limits. What
+// cannot be said from the shape (two writes, a write in a loop, a `yield*`, a map, a collection that is passed on, a call
+// that is not known) is kept. The answer comes from the shape alone, as for Go.
+
+// keepDart reports whether the note of the mark of a Dart function stays.
+func (k *seqKeeper) keepDart(m *seqMark) bool {
+	in := m.in
+	switch {
+	case in.Op == ir.OpIndexStore:
+		if in.IR != nil && in.IR.Keyed || len(in.Args) < 3 {
+			return true
+		}
+		if isGeneratedResult(in.Args[0]) {
+			return k.genYields(in.Block.Func) != 1
+		}
+		return !k.singleElement(in.Args[0])
+	case in.Op == sg.OpReturn:
+		return len(in.Args) != 1 || !isGeneratedResult(in.Args[0]) || k.genYields(in.Block.Func) != 1
+	case in.Op == ir.OpCall && in.Callee != nil && in.Callee.Symbol == symRangeNext && len(in.Args) == 1:
+		start := in.Args[0].Instr
+		if in.Args[0].Kind != sg.KResult || start == nil || start.Op != ir.OpCall || start.Callee == nil ||
+			start.Callee.Symbol != symRangeStart || len(start.Args) != 1 {
+			return true
+		}
+		return !k.singleElement(start.Args[0])
+	}
+	return true
+}
+
+// maxDartWalk bounds the values and the uses that singleElement looks at: more than this, and the note stays.
+const maxDartWalk = 64
+
+// singleElement reports whether the collection (the value c, in its function) has one element for sure (see above).
+func (k *seqKeeper) singleElement(c *sg.Value) bool {
+	root := c
+	for i := 0; root.Kind == sg.KResult && root.Instr != nil && root.Instr.Op == ir.OpCopy && len(root.Instr.Args) == 1; i++ {
+		if i == 8 {
+			return false
+		}
+		root = root.Instr.Args[0]
+	}
+	def := root.Instr
+	if root.Kind != sg.KResult || def == nil || def.Block == nil || def.Block.Func == nil {
+		return false
+	}
+	fn := def.Block.Func
+	want := 1 // the writes that the function makes into the collection
+	switch {
+	case def.Op == ir.OpAlloc && root.Class == ir.ClassContainer && !isGeneratedResult(root):
+	case def.Op == ir.OpCall && def.Static != nil && k.genYields(def.Static) == 1:
+		want = 0
+	default:
+		return false
+	}
+	uses := k.useMap(fn)
+	set := map[*sg.Value]bool{root: true}
+	queue := []*sg.Value{root}
+	writes := 0
+	for len(queue) > 0 {
+		v := queue[0]
+		queue = queue[1:]
+		for _, u := range uses[v] {
+			if len(set) > maxDartWalk || len(uses[v]) > maxDartWalk {
+				return false
+			}
+			switch {
+			case u.Op == ir.OpCopy && len(u.Args) == 1 && len(u.Dsts) == 1:
+				if !set[u.Dsts[0]] {
+					set[u.Dsts[0]] = true
+					queue = append(queue, u.Dsts[0])
+				}
+			case u.Op == ir.OpIndexStore && len(u.Args) == 3 && u.Args[0] == v && !(u.IR != nil && u.IR.Keyed):
+				if set[u.Args[1]] || set[u.Args[2]] || inLoop(u.Block) {
+					return false
+				}
+				writes++
+			case u.Op == ir.OpIndexLoad && len(u.Args) >= 1 && u.Args[0] == v && !hasSet(u.Args[1:], set):
+			case u.Op == ir.OpCall && u.Callee != nil && u.Callee.Symbol == symRangeStart && len(u.Args) == 1:
+			default:
+				return false
+			}
+		}
+	}
+	return writes == want
+}
+
+func hasSet(vs []*sg.Value, set map[*sg.Value]bool) bool {
+	for _, v := range vs {
+		if set[v] {
+			return true
+		}
+	}
+	return false
+}
+
+// useMap is, for each value of the function, the instructions that take it as an argument (kept for the finding).
+func (k *seqKeeper) useMap(fn *sg.Func) map[*sg.Value][]*sg.Instr {
+	if u, ok := k.uses[fn]; ok {
+		return u
+	}
+	if k.uses == nil {
+		k.uses = map[*sg.Func]map[*sg.Value][]*sg.Instr{}
+	}
+	u := map[*sg.Value][]*sg.Instr{}
+	for _, b := range fn.Blocks {
+		for _, in := range b.Instrs {
+			for _, a := range in.Args {
+				if a.Kind == sg.KResult || a.Kind == sg.KPhi {
+					u[a] = append(u[a], in)
+				}
+			}
+		}
+	}
+	k.uses[fn] = u
+	return u
+}
+
+// genYields is the number of values a call of the generator gives: the stores into what it gives back. It is -1 when the
+// function is not a generator, or when that cannot be said from its shape: a `yield` in a loop, a `yield*` (the stored value
+// comes from the loop over another collection), a use of the collection that is not a `yield` or the return, or more than a
+// few instructions to look at.
+func (k *seqKeeper) genYields(fn *sg.Func) int {
+	if n, ok := k.gens[fn]; ok {
+		return n
+	}
+	if k.gens == nil {
+		k.gens = map[*sg.Func]int{}
+	}
+	n := countYields(fn)
+	k.gens[fn] = n
+	return n
+}
+
+func countYields(fn *sg.Func) int {
+	n := 0
+	seen := false
+	for _, b := range fn.Blocks {
+		for _, in := range b.Instrs {
+			for i, a := range in.Args {
+				if !isGeneratedResult(a) {
+					continue
+				}
+				seen = true
+				switch {
+				case in.Op == sg.OpReturn:
+				case in.Op == ir.OpIndexStore && len(in.Args) == 3 && i == 0 && !isGeneratedResult(in.Args[1]) && !isGeneratedResult(in.Args[2]):
+					if inLoop(in.Block) || fromIterNext(in.Args[2]) {
+						return -1
+					}
+					n++
+				default:
+					return -1
+				}
+			}
+		}
+	}
+	if !seen {
+		return -1
+	}
+	return n
+}
+
+// fromIterNext reports whether the value is what the loop over a collection reads (through copies): the `yield*`.
+func fromIterNext(v *sg.Value) bool {
+	for i := 0; i < 8; i++ {
+		in := v.Instr
+		if v.Kind != sg.KResult || in == nil {
+			return false
+		}
+		switch {
+		case in.Op == ir.OpCopy && len(in.Args) == 1:
+			v = in.Args[0]
+		case in.Op == ir.OpCall && in.Callee != nil && (in.Callee.Symbol == symRangeNext || in.Callee.Symbol == symRangeNextS):
+			return true
+		default:
+			return false
+		}
+	}
+	return true // not followed to the end: it may be
+}

@@ -1,0 +1,156 @@
+// The order of the elements of a collection that a `for`, an `await for` and a `yield` read or write is not followed (the elements
+// are not told apart). The finding of a flow through it has the note container_element_imprecision on its path, except where the
+// shape of the function says that the order cannot matter (internal/taint/seqdart.go): a collection of one element.
+// A function whose name ends in U is a shape that keeps the note, one that ends in N is not. (cmd/rivus/dart_seqorder_test.go)
+import 'lib.dart';
+
+// a generator that yields once
+void yieldOnceN() {
+  Iterable<String> gen(String v) sync* {
+    yield v;
+  }
+
+  var r = '';
+  for (final x in gen(source())) {
+    r = x;
+  }
+  sink(r);
+}
+
+// the same for a stream
+Future<void> awaitForOnceN() async {
+  Stream<String> gen(String v) async* {
+    yield v;
+  }
+
+  var r = '';
+  await for (final x in gen(source())) {
+    r = x;
+  }
+  sink(r);
+}
+
+// a list literal of one element
+void listOneN() {
+  var r = '';
+  for (final x in [source()]) {
+    r = x;
+  }
+  sink(r);
+}
+
+// the same, the list is held by a variable first
+void listVarOneN() {
+  final l = [source()];
+  var r = '';
+  for (final x in l) {
+    r = x;
+  }
+  sink(r);
+}
+
+// two yields: which one is kept in r depends on the order
+void yieldTwiceU() {
+  Iterable<String> gen(String v) sync* {
+    yield 'a';
+    yield v;
+  }
+
+  var r = '';
+  for (final x in gen(source())) {
+    r = x;
+  }
+  sink(r);
+}
+
+// a yield in a loop
+void yieldLoopU(int n) {
+  Iterable<String> gen(String v, int n) sync* {
+    for (var i = 0; i < n; i++) {
+      yield v;
+    }
+  }
+
+  var r = '';
+  for (final x in gen(source(), n)) {
+    r = x;
+  }
+  sink(r);
+}
+
+// the generator gives what another generator gives (yield*): not followed into it, the note stays
+void yieldStarU() {
+  Iterable<String> inner(String v) sync* {
+    yield v;
+  }
+
+  Iterable<String> outer(String v) sync* {
+    yield* inner(v);
+  }
+
+  var r = '';
+  for (final x in outer(source())) {
+    r = x;
+  }
+  sink(r);
+}
+
+// two yields of a stream
+Future<void> awaitForTwiceU() async {
+  Stream<String> gen(String v) async* {
+    yield 'a';
+    yield v;
+  }
+
+  var r = '';
+  await for (final x in gen(source())) {
+    r = x;
+  }
+  sink(r);
+}
+
+// a list literal of two elements
+void listTwoU() {
+  var r = '';
+  for (final x in [source(), 'b']) {
+    r = x;
+  }
+  sink(r);
+}
+
+// one element, and another is added
+void listAddU() {
+  final l = [source()];
+  l.add('b');
+  var r = '';
+  for (final x in l) {
+    r = x;
+  }
+  sink(r);
+}
+
+// the list is given to a function that may write to it
+void grow(List<String> l) {
+  l.add('b');
+}
+
+void listPassedU() {
+  final l = [source()];
+  grow(l);
+  var r = '';
+  for (final x in l) {
+    r = x;
+  }
+  sink(r);
+}
+
+// the list is written in the loop that reads it
+void listWrittenInLoopU() {
+  final l = [source()];
+  var r = '';
+  for (final x in l) {
+    l[0] = 'b';
+    r = x;
+  }
+  sink(r);
+}

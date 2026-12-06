@@ -193,6 +193,19 @@ Dart にはチャネルがない(`concurrency` の注はない)。
 `testdata/go/cases` の finding の id の集合(既定のフラグで 341 件、`-numeric-taint` で 351 件)と全体の `uncertainties`(136 件)は前後で同じ。
 既定のフラグ(`-numeric-taint` なし)では、bench のフィクスチャは `int` で流れそのものが出ないので測れない。同じ形を `string` にした `testdata/go/cases/seqorder` の N の形(`ChanGoArgsN`、`ChanGoCaptureN`、`ChanHandoffN` ほか)は、既定のフラグで注がなく、U の形(送りが 2 つ、ループの中の送り、別の goroutine の 2 つ目の送り、ループの中の `go`、2 回呼ばれる閉包、返されるチャネル、再帰)は注が残ることを `seqnotes_test.go` が確かめる。
 
+### 2'''. Dart の A の実装(手順 3)
+
+Dart の A の 7 行のうち 6 行の注を外した。**考え方は Go と同じ(命令の形だけで決め、決められなければ残す)で、Dart の形は「要素が 1 つのコレクション」に絞った。**
+
+- 印と位置(PR 1/2): `index_store`(`yield` を含む。Dart のみ)、ジェネレータの `return`、`iter.next`(`for` / `await for` の読み)の注に `seqMark` を付けた。`for` の `iter.start` / `iter.next` に `for` の位置を、ジェネレータの暗黙の `return` に本体の位置を、extractor が出す(これまでの `0:0` をなくす)。ジェネレータの結果の alloc は `InstrInfo.Generated` で見分ける。
+- 外す判定(PR 2/2、`internal/taint/seqdart.go`): `keep` が Dart の関数なら `keepDart` に任せる(`hasExceptionEdge` では決めない。この判定は例外辺に依らない)。
+  - 外す: コレクションの要素が **1 つ** と言える形。(a) その関数で作ったリスト・セット(`alloc`)で、要素を書く `index_store` が 1 つ・ループの中にない・使い道が「コピー」「読み」「`for` の開始」だけ(呼び出し・閉包・`return`・phi に渡さない)。(b) ジェネレータ(`sync*`、`async*`)の呼び出しの結果で、そのジェネレータの `yield` が 1 つ・ループの中にない・`yield*` でない(`genYields`)、同じ使い方だけ、呼び出し側で書かない。ジェネレータの `yield` と `return` の注も、`yield` が 1 つなら外す。
+  - 残す: 書き込みが 2 つ以上、ループの中の書き込み、`add` や関数への受け渡し、`yield*`、map(`Keyed`)、呼び出し先が分からない呼び出し、歩数の上限(`maxDartWalk`)。B の 6 行(上書きと `break`、`yield` が 2 回)は、この形でないので残る。
+  - 「ループの本体がそのコンテナに書かない」を命令の形で言うために、書く手段(書き込み・呼び出し・閉包)がそのコンテナに触れないことを、使い道の一覧で言う形にした。ループの本体の命令を見るのではなく、**コンテナが 1 要素で、他に書く手段がない**ことを言う。複数の要素を全部読むだけのループ(本体が書かない)は、この PR では外さない(残す側)。
+- 外せなかった行: **yieldstatement--yield-star の yield-star-value(#4)**。`yield* inner(v)` は渡す先のジェネレータの `yield` を数える必要がある(足りない点 (c))。難しいので、このタスクでは残す側に倒した(`yield*` を見たら `genYields` は -1)。外すなら、`yield*` の渡す先の `yield` の数を足す(再帰の上限つき)作業になる。
+- 測った結果(`-numeric-taint` 付き、rivus-bench v0.2.0、`make bench-flow`): Dart の `rows.tsv` の差は、6 行の `match_caveat` → `match` だけ。2 回走らせて同じ。Go の `rows.tsv` は前後で同じ。`silent_miss`、`false_positive`、`uncertain_miss` は増えない。全 377 フィクスチャ(Dart と Go)で、finding の id の集合と全体の `uncertainties` は前後で同じ。Dart の `match_caveat` 40 → 34、`match` 275 → 281(v0.2.0。rivus-bench v0.3.0 に上げたあとは、同じ判定で `match_caveat` 80 → 68、`match` 506 → 518、`baseline.json` を更新。この文書の別の所の 38・271 は、その後に増えた行の前の数)。
+- 既定のフラグ(`-numeric-taint` なし): bench のフィクスチャは `int` なので、既定では流れそのものが出ず、測れない。同じ形を `String` にした `testdata/dart/cases/seqorder` で、既定のフラグと `-numeric-taint` の両方について、N の形は注がなく、U の形(2 つの `yield`、ループの中の `yield`、`yield*`、2 要素のリスト、`add`、関数への受け渡し、ループの中の書き込み)は注が残ることを `cmd/rivus/dart_seqorder_test.go` が確かめる(`RIVUS_DART` が要る。CI で走る)。Dart の extractor なしで走る `internal/taint/seqdart_test.go` が、`yield` の数と 1 要素の判定を IR の手書きで確かめる。
+
 ### 3. 保証(外してはいけないものを外さない)
 
 - **D〜F の 4 行(`uncertain_false_positive`)が注を失わない:** 4 行はどれも U の形(rangestmt--slice ctrl-1 と rangestmt--array-pointer ctrl-1: ループが回している要素に書く / deferstmt--loop ctrl-1: ループの中の `defer` / sendstmt--buffered ctrl-1: 同じチャネルへの送り 2 つ)。v0.2.0 で増えた exprstmt--receive ctrl-1(同じチャネルへの送り 2 つ)も、同じ U の形である。判定は、上の U の定義が**偽の否定**(U なのに N と言う)を出さないこと。守り方は 3 つ:
@@ -292,7 +305,7 @@ Go の絞り方の案(「注に原因の印を付け、固定点のあとの fin
 
 - 使える点: U の判定の中身(ループの中でそのコンテナに書くか、`yield` が 2 回以上か、ループの中のコンテナを呼び出しに渡すか)は、命令の形で言える。Dart の IR は `for` / `yield` に `range` に当たる命令を持つので、印を付ける場所も作れる。B の 6 行は、この判定で U と言える(上書きと `break`、または `yield` が 2 回)。
 - 足りない点: (a) `cellorder.go` は Dart を全部「読み」に倒している(例外辺があるため)。ループの中の書き込みを見て「書かない」と言い切るには、Dart のループと例外辺の形を、Go と同じに判定できるようにする必要がある。(b) `yield*` は別のジェネレータに渡すので、その中の `yield` の数を数える(関数をまたぐ)必要がある(#4)。(c) 注の位置が `0:0` のものがある(`for` の読み: A と B の全部)ので、`range` の命令に注を結びつけるには、位置を入れる必要がある(Go の「気づいたこと」と同じ)。
-- 効果の見込み: Dart の `match_caveat` 38 → 31、`match` 271 → 278(A の 7 行)。判定の「外す」側は、Go と同じく、N と言い切れたときだけ。
+- 効果の見込み: Dart の `match_caveat` 38 → 31、`match` 271 → 278(A の 7 行)。判定の「外す」側は、Go と同じく、N と言い切れたときだけ。(結果は「2'''. Dart の A の実装」: 6 行。)
 
 ### C・D・E・F・G は、`[k]` の IR の変更(G6 のあとの候補)で直るか
 

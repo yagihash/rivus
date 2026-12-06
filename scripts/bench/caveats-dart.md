@@ -1,5 +1,7 @@
 # Dart の「正しく検出(注意つき)」38 行: 原因ごとの一覧
 
+> **更新(手順 3: A の注を外した)**: A の 7 行のうち 6 行(yield-value、async-star-yield、sync-star-yield、await-for-elem、foreachpat-second、declared-element)は、`internal/taint/seqdart.go` が注を外して `match` になった。今の Dart は `match` 281、`match_caveat` 34(`baseline.json`)。yield-star-value(#4)だけが、`yield*` を追わない(外せない)ので `match_caveat` のまま。以下の 38 行の表と位置は、外す前に測ったもの。`0:0` だった注には、実際の位置(ループの `for` の位置、ジェネレータの本体の位置)が付くようになった(PR 1/2。注の数は同じ。これまで 0:0 でまとまっていた注が、別の位置の注になる)。
+
 - 測った rivus: 7dbd460c(作業ツリーは clean)
 - rivus-bench: v0.2.0(`5c4aa164`、`scripts/bench/rivus-bench.version`)
 - 数: `BENCH_LANGS=dart bash scripts/bench/flow.sh` の `rows.tsv` で、Dart の `class = match_caveat` は 38 行(match 271、silent_miss 2、false_positive 0。`scripts/bench/baseline.json` と同じ)。ほかは control_ok 213、implicit_not_reported 71、implicit_reported 3、uncertain_miss 4(`uncertain-miss.md`)。
@@ -35,7 +37,7 @@
 
 | # | 原因 | 注は | 行(fixture と id) | 行数 |
 | --- | --- | --- | --- | ---: |
-| A | N の形: 1 回しか `yield` / 書き込みをせず、`for` は全部の要素を見るだけ(順番が結果に効かない) | 要らない | blockfunctionbody--async-star(async-star-yield)、blockfunctionbody--sync-star(sync-star-yield)、yieldstatement--yield(yield-value)、yieldstatement--yield-star(yield-star-value)、foreachpartswithdeclaration(await-for-elem)、foreachpartswithpattern(foreachpat-second)、declaredidentifier(declared-element) | 7 |
+| A | N の形: 1 回しか `yield` / 書き込みをせず、`for` は全部の要素を見るだけ(順番が結果に効かない) | 要らない(yield-star-value 以外の 6 行は外した) | blockfunctionbody--async-star(async-star-yield)、blockfunctionbody--sync-star(sync-star-yield)、yieldstatement--yield(yield-value)、yieldstatement--yield-star(yield-star-value)、foreachpartswithdeclaration(await-for-elem)、foreachpartswithpattern(foreachpat-second)、declaredidentifier(declared-element) | 7 |
 | B | U の形: ループが `x = e` と上書きし、`break` で止まりうる。どの要素が `x` に残るかが順番で決まる | 正しい | foreachpartswithidentifier(foreachid-first、foreachid-second)、forstatement--for-in(forin-first、forin-second)、forstatement--await-for(awaitfor-first、awaitfor-second) | 6 |
 | C | 定数の位置(`l[0]`、`l[1]`、パターンの位置)で、リテラルとの対応が取れる | 外せる(`[k]` を IR に足せば) | listpattern(listpat-second)、listliteral(list-first、list-second)、assignedvariablepattern(assignvar-swap) | 4 |
 | D | 要素の位置が、条件・個数・長さで動く(コレクションの `if` / `for` / `...` / `?x`、リストパターンの `...rest`)。`l.last` や `rest[0]` で読む | 正しい(`[k]` だけでは直らない) | ifelement--if(ifel-skip、ifel-then)、spreadelement(spread-all、spread-aware)、forelement--for-3(for-3-body、for-3-body-second)、forelement--for-in(for-in-elem)、forelement--await-for(await-for-elem)、nullawareelement(null-aware-elem)、restpatternelement(rest-take) | 10 |

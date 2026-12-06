@@ -21,6 +21,8 @@ import (
 //     functions it goes to, and it is the same when there is one in all, not in a loop, for each channel that the root
 //     of the hop can be.
 //
+// A function of Dart is decided by seqdart.go (a collection with one element); the exception edges that it has are not a reason to keep.
+//
 // A range over a slice, an array behind a pointer or a map, a channel that is stored, given back or reached through an
 // interface (or any shape that seqchan.go does not decide), and a note without a mark stay as they are.
 
@@ -28,6 +30,9 @@ import (
 type seqKeeper struct {
 	eng   *Engine
 	chans map[*sg.Value]bool
+	// what seqdart.go has found out of the functions of Dart
+	uses map[*sg.Func]map[*sg.Value][]*sg.Instr
+	gens map[*sg.Func]int
 }
 
 // keepSeqNotes returns the steps with the notes of the order that cannot matter taken off (a copy of the notes: they are
@@ -58,6 +63,9 @@ func (e *Engine) keepSeqNotes(steps []Step) []Step {
 // keep reports whether the note of the mark stays.
 func (k *seqKeeper) keep(m *seqMark) bool {
 	in := m.in
+	if in != nil && in.Block != nil && in.Block.Func != nil && m.goChans == nil && isDartFunc(in.Block.Func.ID) {
+		return k.keepDart(m) // Dart: the exception edges are what it has, so the shapes of Go are not used (seqdart.go)
+	}
 	if in == nil || in.Block == nil || in.Block.Func == nil || hasExceptionEdge(in.Block.Func) {
 		return true
 	}
