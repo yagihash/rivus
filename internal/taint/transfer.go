@@ -20,7 +20,6 @@ func (s *state) analyze() {
 		return
 	}
 	s.initOrder()
-	s.noteSequenceUnseen()
 	s.seed()
 	steps := 0
 	for iter := 0; iter < 50; iter++ {
