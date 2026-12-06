@@ -58,6 +58,8 @@ func (s *state) builtin(cc *callCtx, name string) {
 	case "len", "cap":
 		// the length of what is measured depends on it. A number is followed only with -numeric-taint (the sink of a rule that asks for a size
 		// or a count): without it the number stops where a number does and nothing needs to flow
+		// The structure of the argument is kept on the number (copyLocs, not flatten): a number has no paths, so every read of it collects all
+		// below its root and the shape changes nothing that is found (pinned by TestLenAndCapKeepShapeButFindSameAsFlat)
 		if s.eng.opts.NumericTaint && len(args) > 0 && len(cc.roots) > 0 {
 			s.copyLocs(s.locs(args[0]), []Loc{{cc.roots[0], ""}}, name, cc.in)
 		}
