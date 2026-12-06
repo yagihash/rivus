@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.1.1](https://github.com/yagihash/rivus/compare/v0.1.0...v0.1.1) - 2026-12-06
+
+### Bug Fixes
+- fix: Dart の mixin の super は未解決の適用があれば辺を確定させない(PR 1/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/884
+- fix: Dart の到達しない位置を出さない、closed-world の e2e を足す(PR 2/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/886
+
 ## [v0.1.0](https://github.com/yagihash/rivus/compare/v0.0.23...v0.1.0) - 2026-12-06
 
 ### Features
