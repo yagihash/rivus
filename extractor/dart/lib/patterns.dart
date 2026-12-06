@@ -79,6 +79,15 @@ extension PatternLowering on FnLower {
         _test(ne, fail, at);
         bindPattern(p.pattern, v, fail);
       case NullAssertPattern():
+        // `p!` throws on null (it does not fail to match): the edge for null goes to a block that throws, as `p?` goes to [fail]
+        final ne = _boolLocal();
+        emit('binop', dsts: [ne], args: [v, nilConst(at)], at: at, more: {'operator': '!='});
+        final isNull = newBlock();
+        final ok = newBlock();
+        branch(ne, ok, isNull, at);
+        cur = isNull;
+        thr(constant('string', 'null check failed', null, at), at);
+        cur = ok;
         bindPattern(p.pattern, v, fail);
       case LogicalAndPattern():
         bindPattern(p.leftOperand, v, fail);
