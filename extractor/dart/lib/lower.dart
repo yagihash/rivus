@@ -200,7 +200,7 @@ class FnLower {
   /// first for a method.
   void lowerBody({
     required List<(Object, String, DartType?)> params,
-    required FunctionBody body,
+    required FunctionBody? body,
     required Pos at,
     List<Statement> prologue = const [],
     void Function()? preamble,
@@ -208,7 +208,7 @@ class FnLower {
     cur = newBlock();
     _bindParams(params, at);
     preamble?.call();
-    if (body.isGenerator) {
+    if (body != null && body.isGenerator) {
       // What a generator yields is its result: a collection of the values.
       final g = tmp(null);
       out.locals[g] = Local('', '', 'container');

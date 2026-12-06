@@ -517,7 +517,18 @@ class _Index extends RecursiveAstVisitor<void> {
     _type(cls);
     // a class that declares no constructor has the one that Dart makes
     final members = node.body is BlockClassBody ? (node.body as BlockClassBody).members : const <ClassMember>[];
-    if (cls != null && !members.any((m) => m is ConstructorDeclaration)) {
+    final primary = node.namePart;
+    if (primary is PrimaryConstructorDeclaration) {
+      // `class Q(final int x) { this : y = x { } }`: the constructor that the header writes
+      final el = primary.declaredFragment?.element;
+      if (el != null) {
+        final b = primary.body;
+        final own = b != null && (_hasBody(b.body) || b.initializers.isNotEmpty) ||
+            primary.formalParameters.parameters.isNotEmpty ||
+            _hasFieldInit(el.enclosingElement);
+        _noteInitCtor(el, b?.initializers ?? const [], own);
+      }
+    } else if (cls != null && !members.any((m) => m is ConstructorDeclaration)) {
       final ctor = cls.unnamedConstructor;
       if (ctor != null) _noteCtor(ctor, own: _hasFieldInit(cls), calls: ctor.superConstructor);
     }
@@ -567,15 +578,21 @@ class _Index extends RecursiveAstVisitor<void> {
         node.initializers.isNotEmpty ||
         node.parameters.parameters.isNotEmpty ||
         _hasFieldInit(el.enclosingElement);
-    // the constructor that makes the object: the one that super(...) or this.named(...) names, or the
-    // one of the superclass that is called without being written
+    _noteInitCtor(el, node.initializers, own);
+  }
+
+  /// The constructor that makes the object: the one that super(...) or this.named(...) names, or the
+  /// one of the superclass that is called without being written.
+  void _noteInitCtor(ConstructorElement el, Iterable<ConstructorInitializer> initializers, bool own) {
     ConstructorElement? calls;
-    for (final i in node.initializers) {
+    for (final i in initializers) {
       if (i is SuperConstructorInvocation) calls = i.element;
       if (i is RedirectingConstructorInvocation) calls = i.element;
     }
-    _noteCtor(el, own: own, calls: calls ?? (node.initializers.any((i) => i is SuperConstructorInvocation || i is RedirectingConstructorInvocation) ? null : el.superConstructor));
+    _noteCtor(el, own: own, calls: calls ?? (initializers.any((i) => i is SuperConstructorInvocation || i is RedirectingConstructorInvocation) ? null : el.superConstructor));
   }
+
+  bool _hasBody(FunctionBody b) => b is! EmptyFunctionBody && b is! NativeFunctionBody;
 
   @override
   void visitFunctionDeclaration(FunctionDeclaration node) {
@@ -801,7 +818,7 @@ class _Lower extends RecursiveAstVisitor<void> {
     // a constructor with nothing in it is left out, unless it sets fields (its own, or the ones of the
     // classes it extends: the implicit super() runs their initializers)
     if (!prog.ctorsOut.contains(funcId(el))) return;
-    _function(el, node, node.parameters, node.body, thisType: null, constructorOf: cls, ctor: node);
+    _function(el, node, node.parameters, node.body, thisType: null, constructorOf: cls, ctor: _CtorSyntax(node.initializers, node.parameters, el, node));
   }
 
   /// A class that declares no constructor has the one that Dart makes: it sets the fields that have an
@@ -811,7 +828,17 @@ class _Lower extends RecursiveAstVisitor<void> {
     final cls = node.declaredFragment?.element;
     final members = node.body is BlockClassBody ? (node.body as BlockClassBody).members : const <ClassMember>[];
     final unnamed = cls?.unnamedConstructor;
-    if (cls != null && unnamed != null && !members.any((m) => m is ConstructorDeclaration) && prog.ctorsOut.contains(funcId(unnamed))) {
+    final primary = node.namePart;
+    if (primary is PrimaryConstructorDeclaration) {
+      final el = primary.declaredFragment?.element;
+      if (el == null) {
+        _noElement(node, 'primary constructor');
+      } else if (prog.ctorsOut.contains(funcId(el))) {
+        final b = primary.body;
+        _function(el, b ?? primary, primary.formalParameters, b?.body,
+            thisType: null, constructorOf: el.enclosingElement, ctor: _CtorSyntax(b?.initializers ?? const [], primary.formalParameters, el, b ?? primary));
+      }
+    } else if (cls != null && unnamed != null && !members.any((m) => m is ConstructorDeclaration) && prog.ctorsOut.contains(funcId(unnamed))) {
       _defaultConstructor(cls);
     }
     super.visitClassDeclaration(node);
@@ -942,12 +969,12 @@ class _Lower extends RecursiveAstVisitor<void> {
     return out.toList()..sort();
   }
 
-  void _function(ExecutableElement el, AstNode node, FormalParameterList? list, FunctionBody body,
-          {required DartType? thisType, InterfaceElement? constructorOf, ConstructorDeclaration? ctor, ConstructorElement? redirect}) =>
+  void _function(ExecutableElement el, AstNode node, FormalParameterList? list, FunctionBody? body,
+          {required DartType? thisType, InterfaceElement? constructorOf, _CtorSyntax? ctor, ConstructorElement? redirect}) =>
       _guarded(funcId(el), () => _functionLower(el, node, list, body, thisType: thisType, constructorOf: constructorOf, ctor: ctor, redirect: redirect));
 
-  void _functionLower(ExecutableElement el, AstNode node, FormalParameterList? list, FunctionBody body,
-      {required DartType? thisType, InterfaceElement? constructorOf, ConstructorDeclaration? ctor, ConstructorElement? redirect}) {
+  void _functionLower(ExecutableElement el, AstNode node, FormalParameterList? list, FunctionBody? body,
+      {required DartType? thisType, InterfaceElement? constructorOf, _CtorSyntax? ctor, ConstructorElement? redirect}) {
     final id = funcId(el);
     final out = FuncOut(id)
       ..symbol = symbolOf(el)
@@ -1026,7 +1053,7 @@ class _Lower extends RecursiveAstVisitor<void> {
 
   /// Returns the object the constructor works on: the one it made, or the one that
   /// the constructor it calls (super(...), or this.named(...)) made.
-  int _constructorPrologue(FnLower f, InterfaceElement cls, ConstructorDeclaration ctor, int self, List<(Object, String, DartType?)> params) {
+  int _constructorPrologue(FnLower f, InterfaceElement cls, _CtorSyntax ctor, int self, List<(Object, String, DartType?)> params) {
     // the constructor that makes the object: super(...) and this.named(...)
     for (final i in ctor.initializers) {
       if (i is SuperConstructorInvocation || i is RedirectingConstructorInvocation) {
@@ -1048,16 +1075,16 @@ class _Lower extends RecursiveAstVisitor<void> {
     }
     // `Derived(super.v)`: the parameters that are passed on to the constructor of the superclass
     if (!ctor.initializers.any((i) => i is SuperConstructorInvocation || i is RedirectingConstructorInvocation)) {
-      final sup = ctor.declaredFragment?.element.superConstructor;
+      final sup = ctor.element.superConstructor;
       final passed = sup == null ? const <FormalParameterElement, FormalParameterElement>{} : _superParams(ctor, sup);
       if (sup != null && (passed.isNotEmpty || prog.ctorsOut.contains(funcId(sup)))) {
         final args = <int>[];
         for (final tp in orderedParams(sup)) {
           final mine = passed[tp.baseElement];
-          args.add(mine == null ? f.nilConst(f.pos(ctor)) : f.readVar(mine.baseElement, mine.type, f.pos(ctor)));
+          args.add(mine == null ? f.nilConst(f.pos(ctor.node)) : f.readVar(mine.baseElement, mine.type, f.pos(ctor.node)));
         }
         final r = f.tmp(sup.enclosingElement.thisType);
-        f.emit('call', dsts: [r], args: args, at: f.pos(ctor), more: {
+        f.emit('call', dsts: [r], args: args, at: f.pos(ctor.node), more: {
           'callee': {'kind': 'static', 'func': funcId(sup), 'symbol': symbolOf(sup)}
         });
         f.mayThrow();
@@ -1065,7 +1092,7 @@ class _Lower extends RecursiveAstVisitor<void> {
       }
     }
     // fields with an initializer in the class
-    _foreignMixinFields(f, cls, f.pos(ctor));
+    _foreignMixinFields(f, cls, f.pos(ctor.node));
     for (final m in _fieldsOf(cls)) {
       final init = m.initializer;
       final el = m.declaredFragment?.element;
@@ -1081,6 +1108,13 @@ class _Lower extends RecursiveAstVisitor<void> {
         if (pe == null) continue;
         final v = f.readVar(pe.baseElement, pe.type, f.pos(x));
         f.emit('field_store', args: [self, v], at: f.pos(x), more: {'field': x.name.lexeme});
+      } else {
+        // `class Q(final int x)`: a declaring parameter of a primary constructor makes the field
+        final pe = x.declaredFragment?.element;
+        if (pe is FieldFormalParameterElement && pe.isDeclaring) {
+          final v = f.readVar(pe.baseElement, pe.type, f.pos(x));
+          f.emit('field_store', args: [self, v], at: f.pos(x), more: {'field': pe.field?.name ?? pe.name ?? ''});
+        }
       }
     }
     // the initializer list
@@ -1101,7 +1135,7 @@ class _Lower extends RecursiveAstVisitor<void> {
   }
 
   /// `Derived(super.v)`: the parameter of the super constructor -> the parameter here that is passed on to it.
-  Map<FormalParameterElement, FormalParameterElement> _superParams(ConstructorDeclaration ctor, ConstructorElement target) {
+  Map<FormalParameterElement, FormalParameterElement> _superParams(_CtorSyntax ctor, ConstructorElement target) {
     final passed = <FormalParameterElement, FormalParameterElement>{};
     for (final fp in ctor.parameters.parameters) {
       if (fp is SuperFormalParameter) {
@@ -1357,4 +1391,15 @@ void _missingPackageConfigs(String root, StreamOut out) {
       // a pubspec.yaml or a package config that cannot be read: nothing to compare (the pubspec case is said elsewhere)
     }
   }
+}
+
+/// What the prologue of a constructor reads of its syntax: the initializer list, the parameters, and the node
+/// that it is at. A `ConstructorDeclaration` and a primary constructor (`class Q(final int x) { this : ... {} }`)
+/// have the same.
+class _CtorSyntax {
+  _CtorSyntax(this.initializers, this.parameters, this.element, this.node);
+  final List<ConstructorInitializer> initializers;
+  final FormalParameterList parameters;
+  final ConstructorElement element;
+  final AstNode node;
 }
