@@ -207,6 +207,8 @@ type InstrInfo struct {
 	// the first element of its source): see ir.Instr.Index.
 	Elem int
 	Go   bool
+	// Defer is the flag of the call of the same name (ir.Instr.Defer): the call is made when the function returns.
+	Defer bool
 	// Env is the type of an alloc of a closure's environment (Rust: "{closure@file:l:c: l:c}"),
 	// empty for every other instruction. A closure that captured values is made as this alloc, not
 	// as a make_closure; Program.EnvClosures says which function it runs.
