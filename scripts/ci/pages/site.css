@@ -125,5 +125,5 @@ footer { margin-top: 48px; color: var(--mute); font-size: 14px; }
 .trend table.scale svg.sp .ln, .trend table.scale svg.sp .ax, .trend table.scale svg.sp .dot { vector-effect: non-scaling-stroke; }
 .trend table.scale svg.sp .dot { stroke: var(--silent_miss); stroke-width: 7; stroke-linecap: round; }
 .trend table.scale .spv { flex: none; min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
-.trend table.scale td:nth-child(n+4) { width: 22%; }
+.trend > table.scale td:nth-child(n+4) { width: 22%; }
 .trend .ngr { color: var(--silent_miss); font-weight: 700; }

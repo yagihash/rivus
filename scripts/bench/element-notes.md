@@ -41,7 +41,7 @@ keyvalueexpr--index index-key、rangestmt--string string-rune(文字列の全体
 v0.2.0 の Go の `match_caveat` は 55 行(`baseline.json`)で、要素の注 45 行 + `dynamic_dispatch` 9 行 + `unmodeled_library_call` 1 行。
 要素の注の 45 行は上の B〜J(B 8、C 8、D 19、E 1、F 3、G 3、H 1、I 1、J 1)に全部入る。0b5b654 のときは 35 行(Go の `match` を 61 → 84 にして残った 39 行のうちの 35 行)で、増えた 10 行は、
 commclause の 8 行(D)、exprstmt--builtin delete-rest(B)、exprstmt--receive receive-next(D)。新しい原因は要らなかった。
-B・G はB・G は「要素を区別する土台」が rivus にない(map の定数キー、文字列のバイト位置)、
+B・G は「要素を区別する土台」が rivus にない(map の定数キー、文字列のバイト位置)、
 C・D・E・F・I は要素を区別してはいけない形(動的なインデックス・チャネル・並べ替え)、H・J は区別できるが範囲が大きい(組み込み `append`/`copy` の位置、IR の変更)。
 dynamic_dispatch / unmodeled_library_call の行は、この文書の対象(container_element_imprecision)ではない。
 

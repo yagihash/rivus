@@ -135,8 +135,8 @@ jq '([.findings[]|(.uncertainties//[])[]|select(.position.file!="")|[.kind,(.sym
 # depth_limit の内訳(detail の頭の語)
 jq -r '.uncertainties[]|select(.kind=="depth_limit")|.detail|split(":")[0]|.[0:30]' result.json | sort | uniq -c | sort -rn
 
-# プロジェクトか依存か(パッケージの一覧との照合。func のない件は別)
-jq '.packages as $p | [.uncertainties[]|select(.func!=null)|.func|sub("^\\(\\*?";"")|sub("\\)?\\.[^/]*$";"")|select(IN($p[]))]|length' result.json
+# プロジェクトか依存か(パッケージの一覧との照合。func のない件は別。名前の最後の「.」から後ろだけを落とすので、gopkg.in/yaml.v3 のように最後の要素にドットのあるパッケージも取り違えない)
+jq '.packages as $p | [.uncertainties[]|select(.func!=null)|.func|(if startswith("(") then sub("^\\(\\*?";"")|sub("\\)\\.[^./]*$";"") else . end)|sub("\\.[^./]*$";"")|select(IN($p[]))]|length' result.json
 ```
 
 ### 手元の例: `testdata/go-curated`
@@ -168,7 +168,7 @@ jq '.packages as $p | [.uncertainties[]|select(.func!=null)|.func|sub("^\\(\\*?"
 
 どの案も、まだ実装していない。どれにするかは決めない。共通の前提:
 
-- 出力の形は `rivus.result/7`(`internal/report/report.go` の `SchemaVersion`)。`report.Load` は版が違う保存済みの結果を読まない(`unsupported schema`)ので、**項目の追加でも版を上げる運用なら、保存済みの結果が読めなくなる**。`kinds.go` のコメントも、kind を足すときに版を上げると書く。項目を足すだけで版を上げるかは決まりがあるか、この文書では確かめていない(CHANGELOG を見ると、`summary` に項目を足すときに版を上げている: `rivus.result/6`、#642)。
+- 出力の形は `rivus.result/8`(`internal/report/report.go` の `SchemaVersion`)。`report.Load` は版が違う保存済みの結果を読まない(`unsupported schema`)ので、**項目の追加でも版を上げる運用なら、保存済みの結果が読めなくなる**。`kinds.go` のコメントも、kind を足すときに版を上げると書く。項目を足すだけで版を上げるかは決まりがあるか、この文書では確かめていない(CHANGELOG を見ると、`summary` に項目を足すときに版を上げている: `rivus.result/6`、#642)。
 - 全体の一覧を読む既存の処理がある: `rivus models coverage`(`internal/report/coverage.go`。`unmodeled_library_call` の `recv` / `operands` を使う)、`summary.callback_param_unresolved`(`report_callbackparam.go`)、`benchcmp` など。一覧の形や既定を変えると、これらに効く。
 - 利用者は 2 通り: LLM(一覧を丸ごと文脈に入れる、件数が文脈の大きさになる)と人(finding から入って、その経路の注を読む。全体の一覧は「解析の限界がどこに多いか」を見る)。
 
