@@ -55,6 +55,9 @@ func (c *Config) resolve() error {
 	if len(c.Shapes) == 0 {
 		return fmt.Errorf("no shape in the configuration")
 	}
+	if len(c.Defaults.Limits) > 0 {
+		return fmt.Errorf("defaults: limits are only read in a shape (they would be dropped silently)")
+	}
 	seen := map[string]bool{}
 	for i := range c.Shapes {
 		s := &c.Shapes[i]
