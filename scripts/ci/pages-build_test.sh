@@ -11,6 +11,13 @@ mk() { # <dir> <rivus sha>
   mkdir -p "$1"
   printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\ngo\tassignstmt--define\tassignstmt\ta1\tf\tmain.go:5:2\tmain.go:6:3\ttrue\tfalse\tmatch\tfalse\tfalse\ngo\tbinaryexpression--plus\tbinaryexpression\tb<1>\tg\tmain.go:9\tmain.go:10\ttrue\tfalse\tsilent_miss\ttrue\tfalse\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\tfalse\tfalse\tcontrol_ok\tfalse\tfalse\ndart\tcall\tcall\td1\tk\tmain.dart:3\tmain.dart:4\ttrue\tfalse\tuncertain_miss\tfalse\ttrue\n' > "$1/rows.tsv"
   printf '# rivus\n\n- rivus: %s\n- rivus-bench: 31287a9595db55b5cf791989b62f73924f28d43e\n- languages: go\n' "$2" > "$1/summary.md"
+  mkcalls "$1" "$2"
+}
+# the calls of bench-calls.sh: calls.tsv (not read by pages-build.sh, it is linked), calls.json and calls-summary.md, at the commit <rivus sha>
+mkcalls() { # <dir> <rivus sha>
+  printf 'lang\tfixture\tsite\tcallee\timplicit\tclass\tdetail\ngo\tf\ta.go:1:1\tb\tfalse\tedge\tvalue\n' > "$1/calls.tsv"
+  printf '{\n  "dart": {"lines": 7, "edge": 3, "uncertain": 1, "silent_miss": 1, "implicit_edge": 1, "implicit_no_edge": 1, "extra": 4},\n  "go": {"lines": 10, "edge": 5, "uncertain": 1, "silent_miss": 0, "implicit_edge": 2, "implicit_no_edge": 2, "extra": 1}\n}\n' > "$1/calls.json"
+  printf '# rivus: the calls\n\n- rivus: %s\n- rivus-bench: 31287a9595db55b5cf791989b62f73924f28d43e\n- languages: go,dart\n\n| table |\n' "$2" > "$1/calls-summary.md"
 }
 check() { [ "$2" = "$3" ] || die "$1: got '$2', want '$3'"; }
 mk "$t/a1" aaaa; mk "$t/a2" bbbb
@@ -126,6 +133,7 @@ mk "$t/sn" kkkk
 mkdir -p "$t/old"
 printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\ttrue\tfalse\tsilent_miss\n' > "$t/old/rows.tsv"
 printf '# rivus\n\n- rivus: dddd\n- rivus-bench: 31287a9595db55b5cf791989b62f73924f28d43e\n- languages: go\n' > "$t/old/summary.md"
+mkcalls "$t/old" dddd
 mkdir -p "$t/site4"
 echo '{"rivus":"oldold","rivus_bench":"31287a9595db55b5cf791989b62f73924f28d43e","total":{"silent_miss":3},"langs":{"go":{"silent_miss":3}}}' > "$t/site4/history.jsonl"
 scripts/ci/pages-build.sh "$t/old" "$t/site4" >/dev/null 2>&1 || die "an old artifact or history failed"
@@ -135,6 +143,7 @@ grep -q '不明' "$t/site4/index.html" || die "no unknown for an old measurement
 mkdir -p "$t/big"
 { head -1 "$t/a1/rows.tsv"; awk 'BEGIN{for(i=0;i<5000;i++) printf "go\tfx%d\tcall\tid-%d-%s\tfunc\tmain.go:1:1\tmain.go:2:2\ttrue\tfalse\tmatch\tfalse\tfalse\n", i, i, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}'; } > "$t/big/rows.tsv"
 cp "$t/a1/summary.md" "$t/big/summary.md"
+cp "$t/a1/calls.tsv" "$t/a1/calls.json" "$t/a1/calls-summary.md" "$t/big/"
 [ "$(jq -R -s 'split("\n") | map(select(length > 0)) | .[1:] | map(tojson) | join(",") | length' "$t/big/rows.tsv")" -gt 1000000 ] || die "the big input is not big"
 scripts/ci/pages-build.sh "$t/big" "$t/sitebig" >/dev/null 2>&1 || die "a big rows.tsv failed"
 check "rows of a big artifact" "$(jq .total.match "$t/sitebig/coverage.json")" 5000
@@ -173,4 +182,34 @@ check "lines after a rerun with a scale" "$(wc -l < "$t/site/history.jsonl" | tr
 mk "$t/sc2" ffff; cp -R "$t/sc/scale" "$t/sc2/scale"
 scripts/ci/pages-build.sh "$t/sc2" "$t/site" >/dev/null 2>&1 || die "a second scale failed"
 grep -q 'aria-label="scc adds_total: 4100, 4100"' "$t/site/index.html" || die "the trend of the scale has not two points"
+# The calls: coverage.json has them with the two commits, history.jsonl has a line of them per commit (the old lines have none), the page has the section with the implicit columns and the link to calls.tsv.
+check "calls: commit of rivus" "$(jq -r .calls.rivus "$t/site/coverage.json")" ffff
+check "calls: commit of rivus-bench" "$(jq -r .calls.rivus_bench "$t/site/coverage.json")" 31287a9595db55b5cf791989b62f73924f28d43e
+check "calls: languages" "$(jq -c .calls.languages "$t/site/coverage.json")" '["dart","go"]'
+check "calls: lines of go" "$(jq .calls.langs.go.lines "$t/site/coverage.json")" 10
+check "calls: implicit of dart" "$(jq -c '[.calls.langs.dart.implicit_edge, .calls.langs.dart.implicit_no_edge]' "$t/site/coverage.json")" '[1,1]'
+check "calls: total silent_miss" "$(jq .calls.total.silent_miss "$t/site/coverage.json")" 1
+check "calls: total lines" "$(jq .calls.total.lines "$t/site/coverage.json")" 17
+check "calls: total extra" "$(jq .calls.total.extra "$t/site/coverage.json")" 5
+check "calls in the history" "$(jq -c 'select(.rivus == "ffff") | [.calls.rivus, .calls.langs.go.edge]' "$t/site/history.jsonl")" '["ffff",5]'
+check "the flow is untouched in the history" "$(jq -c 'select(.rivus == "ffff") | .langs | keys' "$t/site/history.jsonl")" '["dart","go"]'
+grep -q 'id="calls"' "$t/site/index.html" || die "no section of the calls"
+grep -q 'id="calls-dart"' "$t/site/index.html" || die "no row of dart in the calls"
+grep -q 'href="latest/calls.tsv"' "$t/site/index.html" || die "no link to calls.tsv"
+grep -q '暗黙: edge なし' "$t/site/index.html" || die "no implicit column in the calls"
+[ -s "$t/site/latest/calls.tsv" ] || die "calls.tsv is not in latest/"
+check "rows of the calls table" "$(grep -o '<tr id="calls-' "$t/site/index.html" | wc -l | tr -d ' ')" 2
+# a line of history from before the calls has no field: it is not in the trend of the calls, and the page is built
+mkdir -p "$t/site11"
+echo '{"rivus":"oldold","rivus_bench":"31287a9595db55b5cf791989b62f73924f28d43e","total":{"silent_miss":3},"langs":{"go":{"silent_miss":3}}}' > "$t/site11/history.jsonl"
+mk "$t/c1" nnnn
+scripts/ci/pages-build.sh "$t/c1" "$t/site11" >/dev/null 2>&1 || die "an old history without calls failed"
+check "calls in the trend (the old line has none)" "$(sed -n '/id="calls"/,$p' "$t/site11/index.html" | grep -o 'コミットごとの推移(1)' | wc -l | tr -d ' ')" 1
+# no calls, a calls.json without a line, and calls measured at another commit than the flow stop the build
+mk "$t/nc" oooo; rm "$t/nc/calls.json"
+! scripts/ci/pages-build.sh "$t/nc" "$t/siteX1" >/dev/null 2>&1 || die "an artifact without calls.json passed"
+mk "$t/zl" pppp; echo '{"go":{"lines":0}}' > "$t/zl/calls.json"
+! scripts/ci/pages-build.sh "$t/zl" "$t/siteX2" >/dev/null 2>&1 || die "calls with 0 lines passed"
+mk "$t/ar" qqqq; mkcalls "$t/ar" rrrr
+! scripts/ci/pages-build.sh "$t/ar" "$t/siteX3" >/dev/null 2>&1 || die "calls of another commit passed"
 echo "pages-build_test: ok" >&2
