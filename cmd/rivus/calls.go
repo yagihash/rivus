@@ -33,6 +33,10 @@ const callsUsage = `Every call edge of the graph, one JSON line each, in a fixed
 call, then the caller, then the callee): the same call graph that "rivus analyze" walks. A call that may reach
 several functions (through an interface or a function value) has one line for each candidate. A call that
 reaches none has one line with "unresolved" (and no "callee"); a builtin has "kind": "builtin" and no callee.
+"kind" is how the call is written in the source, in every language: "static" (a function or a method named in the call),
+"interface" (a method called on a receiver: through an interface, or a virtual or instance member), "value" (a function
+value) or "builtin". It does not say how far rivus resolved the call: that is "candidates" and "callee", so a call through
+an interface that has one implementation is still "interface" (with "candidates": 1), in Go and in Dart.
 Positions are file:line:col, the line and the column counted from 1, the file relative to the analysed directory.
 A call with no place in the source (a call that the builder adds) has no "site".
 `
