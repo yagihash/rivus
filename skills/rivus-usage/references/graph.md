@@ -1,0 +1,44 @@
+# index、graph、resolve: 呼び出しの関係と、見た場所の追跡
+
+`graph` が答えるのは**呼び出しの関係**(だれがだれを呼ぶか)で、**値の流れではない**。値が届くかは `analyze` と `query`(`references/analyze.md`)。`graph` の答えは `"flows": "not_checked"` を持つ。
+
+## index: call graph を保存する
+
+```sh example
+rivus index ./cases/hello
+```
+
+- `rivus index [flags] [packages]`: コードを 1 回読んで、call graph のファイルを、ユーザーのキャッシュに(`-C` の絶対パスごとに)書く。解析したディレクトリの中には書かない。置き場は `-graph <file>` で変える。
+- `-taint`: 解析(遅い)も走らせ、結果を JSON の index(`index.json`。`-o <file>` で置き場を指す)に書く。graph のファイルは、構造だけ(関数、呼び出し、辺、場所)で、finding を持たない。
+- `rivus query -index <index.json>` と `rivus models coverage -index <index.json>` は、保存した解析の結果から答える(コードを読み直さない)。
+
+## graph: 引く
+
+```sh example
+rivus graph info -C .
+rivus graph callers -C . lib.Sink
+rivus graph callees -C . --depth 2 cases/hello.Direct
+rivus graph path -C . --from cases/hello.Direct --to lib.Sink
+```
+
+- ファイルは `-graph <file>` か、`-C` のキャッシュから読む(解析するディレクトリの中のファイルは読まない)。`-C` を付けると、保存した後にソースが変わったかを `snapshot.fresh` が言い、変わっていれば標準エラーに警告が出る(答えは古いソースのもの)。
+- `info`: ファイルの中身、いつ、何から作ったか。
+- `callers <target>`、`callees <target>`: 呼ぶ側、呼ばれる側。`--depth N`、`--limit K`。`--refs` は、関数を値として持つ・渡す関係(`ref` の辺)も足す。組み込み(`len`、`append`)の呼び出しは省かれ、数が `omitted` に出る(`--include-builtin` で入れる)。
+- `path --from <target> | --from-entry --to <target>`: 最短から K 本。静的な呼び出しだけ、なければ動的、それもなければ候補が 20 を超える呼び出し(hub)、それもなければ参照を通る。参照を通る経路は `"relation": "calls+refs"`、`"certainty": "reference"` で、呼び出しではない。`searched` が、どこまで探したかを言う。
+- `impls <interface method>`: interface のメソッドの呼び出しが届きうる関数。`dispatchers <implementation>`: ある実装を候補に持つ、interface や関数値の呼び出し。
+- `calls`: 全部の呼び出しの辺を JSON Lines で(`rivus.calls/1`)。`--include-deps` で依存も。
+- 絞り込み: `--avoid <symbol>`(通らない)、`--avoid-call <file:line:col>`(その 1 つの呼び出しを通らない)、`--via <symbol>`、`--only-impl <type>`。答えの `filters` に、付けたものが出る。
+
+target の書き方: 関数(`os/exec.Command`、`(*pkg.T).Method`。前を省ける: ほかに同じ終わりがなければ。複数あれば、答えが候補を並べる)、`file:line:col`(その位置の呼び出し)、`file:line`、`site:<id>`(`rivus sites` の場所)。
+
+動的な呼び出し(interface、関数値)の辺は `kind` と `candidates`(届きうる関数の数)を持つ。
+
+## resolve: 前に見た場所を、今のコードで探す
+
+`rivus resolve -bookmarks <file>`(標準入力は `-`)は、前に rivus が出した site や finding(そのまま写したもの)が、今のコードのどこにあるかを探す。コードが動いた後で、前の結果を引き継ぐときに使う。bookmark は、`fingerprint` を持つので、出力のまま渡す(`id` と `fingerprint` を欠くとエラー)。
+
+- 各 bookmark の `status`: `unchanged`(同じ場所)、`changed`(同じ場所で中身が変わった)、`rematched`(場所が動いた)、`ambiguous`(候補が複数)、`unresolved`(理由は `not_found` か `not_analyzed`)。
+- finding の bookmark は、流れが今もあるかも言う: `present`、`absent_now`、`not_evaluated`。
+- `-index <file>`: 保存した index に対して答える。
+
+`resolve` の例は、bookmark のファイルが要るので、ここでは走らせない(テストの対象外)。
