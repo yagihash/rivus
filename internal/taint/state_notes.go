@@ -71,7 +71,7 @@ func appendNote(notes []*Uncertainty, u *Uncertainty) []*Uncertainty {
 }
 
 func hasElementSegment(p string) bool {
-	return strings.Contains(p, "/[]") || strings.HasSuffix(p, "/[k]") || strings.Contains(p, "/[k]/")
+	return strings.Contains(p, "/[]") || hasIdxSeg(p) || strings.HasSuffix(p, "/[k]") || strings.Contains(p, "/[k]/")
 }
 
 // withContainerNote marks a hop that moves data in or out of the elements of

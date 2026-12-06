@@ -1,0 +1,70 @@
+package goir
+
+import (
+	"go/constant"
+	"go/types"
+
+	"golang.org/x/tools/go/ssa"
+)
+
+// maxFixedElem bounds the elements that get a cell of their own: an index below it that is a constant, in an array that is
+// not longer than it (a literal of many elements is one cell, as it was), is told to the analysis (ir.Instr.Index of an
+// index_load and an index_store); one that is not, or is beyond it, is any element. A fixed number, so that the result
+// does not depend on the order of the work.
+const maxFixedElem = 8
+
+// fixedElem is k+1 for an access to the element k of an array or a slice when the index is a constant below
+// maxFixedElem, and 0 for any other (a map, a string, an index that is not a constant).
+func fixedElem(x, idx ssa.Value) int {
+	if !isPositional(x.Type()) || arrayLen(x.Type()) > maxFixedElem {
+		return 0
+	}
+	c, ok := idx.(*ssa.Const)
+	if !ok || c.Value == nil || c.Value.Kind() != constant.Int {
+		return 0
+	}
+	k, exact := constant.Int64Val(c.Value)
+	if !exact || k < 0 || k >= maxFixedElem {
+		return 0
+	}
+	return int(k) + 1
+}
+
+// isPositional reports whether the type is an array, a pointer to an array or a slice: what an index counts the
+// elements of.
+func isPositional(t types.Type) bool {
+	switch u := t.Underlying().(type) {
+	case *types.Array, *types.Slice:
+		return true
+	case *types.Pointer:
+		_, ok := u.Elem().Underlying().(*types.Array)
+		return ok
+	}
+	return false
+}
+
+// fromFirst reports whether a slice expression starts at the first element of what it slices (no low bound, or the
+// constant 0): then the element k of the result is the element k of the operand. Any other low bound moves them.
+func fromFirst(in *ssa.Slice) int {
+	if in.Low == nil {
+		return 1
+	}
+	if c, ok := in.Low.(*ssa.Const); ok && c.Value != nil && c.Value.Kind() == constant.Int {
+		if k, exact := constant.Int64Val(c.Value); exact && k == 0 {
+			return 1
+		}
+	}
+	return 0
+}
+
+// arrayLen is the length of an array, or of the array a pointer points to; 0 for a slice.
+func arrayLen(t types.Type) int64 {
+	u := t.Underlying()
+	if p, ok := u.(*types.Pointer); ok {
+		u = p.Elem().Underlying()
+	}
+	if a, ok := u.(*types.Array); ok {
+		return a.Len()
+	}
+	return 0
+}

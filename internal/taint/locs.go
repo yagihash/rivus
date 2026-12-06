@@ -266,6 +266,11 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 		// A copy of a pointer is the same pointer: what is written through
 		// one is read through the other.
 		if pointerLike(v) && pointerLike(in.Args[0]) {
+			if in.IR.View && in.IR.Elem == 0 {
+				// a slice that may start later than its array: the same cells, but its element k is not the element k of
+				// them (elemidx.go)
+				return suffix(s.locs(in.Args[0]), viewSeg)
+			}
 			return s.locs(in.Args[0])
 		}
 	case ir.OpTypeAssert:

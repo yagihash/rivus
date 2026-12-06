@@ -103,6 +103,9 @@ type state struct {
 	// the closures made in this function, by the function they are (funccells.go)
 	closureMk map[string]*sg.Instr
 	locsFinal bool // locCache may be filled: the fixed point of the locations is reached
+	// anyIdx: a cell of a constant element ("[k]", elemidx.go) is, or was, in the function: the cells are read by the
+	// relation of "[]" and "[k]". False in the functions of the other languages, and in most of Go's.
+	anyIdx bool
 
 	branches        *[]*sg.Block
 	edgeGuardCache  map[[2]*sg.Block][]Guard
@@ -123,6 +126,9 @@ type state struct {
 	guardMemo    map[ref]guardAnswer
 	guardEpoch   int // changes when an element loses the guards recorded for it
 	expandMemo   map[Elem][]expanded
+	// shifted: copyLoc is copying the elements of a slice to places that are not theirs (append puts the elements of its
+	// second argument after the first): the places of the elements are not kept (elemidx.go)
+	shifted bool
 	// recvBoxed: the receiver of the call being applied is an interface value that holds a
 	// pointer (what it points to lives under "/*"), and the callee takes the pointer itself
 	recvBoxed bool
@@ -212,6 +218,9 @@ func (s *state) cellsOf(r Root) map[string]Set {
 		s.cells[r] = m
 		if r.V != nil && r.V.Kind == sg.KGlobal {
 			for path, set := range s.eng.globals.cellsOf(r.V) {
+				if !s.anyIdx && hasIdxSeg(path) {
+					s.anyIdx = true
+				}
 				cp := make(Set, len(set))
 				for e := range set {
 					cp[e] = nil
@@ -239,6 +248,8 @@ type target struct {
 // targetOf works out where adding e at l would put it. With create the cell and its set are made, as
 // add needs; without, they are only looked up.
 func (s *state) targetOf(l Loc, e Elem, create bool) target {
+	// a place below a slice that may start later than its array is any element (elemidx.go)
+	l.Path, _ = normPath(l.Path)
 	t := target{loc: l, e: e}
 	if s.numericLoc(l) {
 		if !s.charEnters(e) {
@@ -255,6 +266,9 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 		cm := s.cellsOf(l.Root)
 		t.set = cm[t.loc.Path]
 		if t.set == nil {
+			if !s.anyIdx && hasIdxSeg(t.loc.Path) {
+				s.anyIdx = true
+			}
 			t.set = Set{}
 			cm[t.loc.Path] = t.set
 		}
@@ -358,6 +372,12 @@ func touches(l, p string) bool {
 // enclosing objects (extended to the path being read), the cell itself, and
 // everything stored below it.
 func (s *state) collect(l Loc) []found {
+	lp, wild := normPath(l.Path)
+	if s.opaque[l.Root] && hasIdxSeg(lp) {
+		// a function that is not read had the memory (it may have moved the elements: a sort): any element may be where
+		// a "[k]" is read
+		lp, wild = collapseIdx(lp), true
+	}
 	if s.collectMemo != nil {
 		if c, ok := s.collectMemo[l]; ok {
 			return c
@@ -374,7 +394,7 @@ func (s *state) collect(l Loc) []found {
 		// location reads: if not, the answer stands.
 		stale := false
 		for _, p := range s.addLog[l.Root][c.ver:ver] {
-			if touches(l.Path, p) {
+			if s.touchesPath(lp, p) {
 				stale = true
 				break
 			}
@@ -387,7 +407,7 @@ func (s *state) collect(l Loc) []found {
 			return c.found
 		}
 	}
-	out := s.collectUncached(l)
+	out := s.collectUncached(l, lp, wild)
 	if s.collectCache == nil {
 		s.collectCache = map[Loc]cachedCollect{}
 	}
@@ -398,12 +418,17 @@ func (s *state) collect(l Loc) []found {
 	return out
 }
 
-func (s *state) collectUncached(l Loc) []found {
+func (s *state) collectUncached(l Loc, lp string, wild bool) []found {
+	// a read below a slice that may start later than its array (elemidx.go) is a read of the array, at any element
+	l.Path = lp
 	cm := s.cellsOf(l.Root)
 	// The answer is made once, at its size: growing it by appending leaves the
 	// smaller arrays behind as garbage, and these slices are what the analysis
 	// makes the most of.
 	paths := s.pathsOf(l.Root, cm)
+	if s.anyIdx || hasIdxSeg(lp) {
+		return s.collectIdx(l, wild, paths, cm)
+	}
 	first := sort.SearchStrings(paths, l.Path)
 	n := 0
 	if l.Path != "" {

@@ -7,7 +7,11 @@ import (
 // copyLoc copies the structure below src to dst.
 func (s *state) copyLoc(src, dst Loc, w func(f found) *why) {
 	for _, f := range s.collect(src) {
-		dl := Loc{dst.Root, dst.Path + f.Rel}
+		rel := f.Rel
+		if s.shifted {
+			rel = collapseIdx(rel)
+		}
+		dl := Loc{dst.Root, dst.Path + rel}
 		f.E = s.carried(f)
 		if s.plainExists(dl, f.E, ref{f.Cell, f.Orig}, true) {
 			continue

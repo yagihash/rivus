@@ -87,7 +87,7 @@ func (s *state) checkPart(cc *callCtx, site *sites.Site, p model.SinkPart) {
 	for _, l := range locs {
 		for _, f := range s.collect(l) {
 			kind, rest := partAbove, names
-			if len(f.Cell.Path) >= len(l.Path) { // not a cell that holds the location whole
+			if lp, _ := normPath(l.Path); pathDepth(f.Cell.Path) >= pathDepth(lp) { // not a cell that holds the location whole
 				kind, rest = matchParts(names, f.Rel)
 			}
 			switch kind {
@@ -186,6 +186,12 @@ func (s *state) setMark(r Root, by *sg.Instr) {
 		s.opaque[r] = true
 		s.opaqueBy[r] = by
 		s.changed = true
+		// what was read of the memory with "[k]" is read as any element from now on (collect)
+		for l := range s.collectCache {
+			if l.Root == r && hasIdxSeg(l.Path) {
+				delete(s.collectCache, l)
+			}
+		}
 		return
 	}
 	if s.opaqueBy[r] != by && s.opaqueBy[r] != multiMark {

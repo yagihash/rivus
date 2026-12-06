@@ -24,6 +24,6 @@ func fixed() { // @fixed
 
 func decoy() { // @decoy
 	s := []string{mark.Src("cont-slice-decoy"), "constant"} // @source(cont-slice-decoy)
-	mark.SinkCmd(s[1])                                      // @sink(none) @fp @nosink(cont-slice-decoy) @fp @ref(KEYED-MAP)
+	mark.SinkCmd(s[1])                                      // @sink(none) @nosink(cont-slice-decoy)
 	mark.SinkSQL(s[0])                                      // @sink(cont-slice-decoy)
 }

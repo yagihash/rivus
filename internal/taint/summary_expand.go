@@ -111,11 +111,12 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 		locs = append(append([]Loc(nil), locs...), boxed...)
 	}
 	founds := make([][]found, len(locs))
-	read := make([]int, len(locs)) // the length of the path that was read
+	read := make([]int, len(locs)) // the depth of the path that was read
 	total := 0
 	for i, l := range locs {
 		founds[i] = s.collect(Loc{l.Root, l.Path + ep})
-		read[i] = len(l.Path + ep)
+		rp, _ := normPath(l.Path + ep)
+		read[i] = pathDepth(rp)
 		total += len(founds[i])
 	}
 	if total == 0 {
@@ -130,7 +131,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 	for fi, found := range founds {
 		for i := range found {
 			f := &found[i]
-			enclosing := len(f.Cell.Path) < read[fi]
+			enclosing := pathDepth(f.Cell.Path) < read[fi]
 			if f.E.Kind == Real {
 				for _, x := range applyMods(f.E, e.Mods(), s.eng.rules) {
 					x = x.WithChar(x.char || e.char)
