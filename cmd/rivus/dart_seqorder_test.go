@@ -15,7 +15,8 @@ import (
 // The note of the order of a collection (container_element_imprecision) on a flow through a `for`, an `await for` and a `yield` of
 // Dart is dropped where the collection has one element for sure (internal/taint/seqdart.go), and stays where it has not or where
 // that cannot be said: testdata/dart/cases/seqorder, a function that ends in N has the finding without the note, one that ends in U
-// has it. Both without and with -numeric-taint.
+// has it, with a position that is not 0:0. A note that is dropped had its mark (the index_store of a `yield`, the return of a
+// generator, the iter.next of a `for`): the N cases show that, the U cases the position. Both without and with -numeric-taint.
 func TestDartSeqOrderNotes(t *testing.T) {
 	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")
@@ -70,6 +71,11 @@ func TestDartSeqOrderNotes(t *testing.T) {
 			noted := false
 			for _, u := range f.Uncertainties {
 				noted = noted || u.Kind == taint.KindContainerImprecision
+				// a note of the order has a place: the index_store of a `yield`, the return of a generator and the iter.next of a
+				// `for` carry the position of the loop or of the body, not 0:0
+				if u.Kind == taint.KindContainerImprecision && (u.Position.File == "" || u.Position.Line == 0) {
+					t.Errorf("%v: %s: the note of the order has no position (%+v)", flags, name, u.Position)
+				}
 			}
 			switch {
 			case strings.HasSuffix(name, "N") && noted:

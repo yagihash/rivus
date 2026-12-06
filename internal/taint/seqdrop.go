@@ -78,6 +78,8 @@ func (k *seqKeeper) keep(m *seqMark) bool {
 		return false
 	}
 	if in.Op == ir.OpIndexLoad {
+		// a keyed, folded or character read does not take an element by its position in the sequence, so the order of the
+		// elements says nothing about it and the note stays.
 		return !isArrayValue(in.Args[0]) || (in.IR != nil && (in.IR.Keyed || in.IR.Folded || in.IR.CharRead))
 	}
 	v := m.root.V

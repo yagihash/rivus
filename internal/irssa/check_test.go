@@ -125,10 +125,14 @@ func checkModule(t *testing.T, dir string, patterns []string) stats {
 				if form.Promoted[p.Var] {
 					a := form.allocInstr(p.Var)
 					got[phiKey{blk, a.Pos.File, a.Pos.Offset, f.Locals[p.Var].Name}]++
-					st.phis++
+					if !neverChosen {
+						st.phis++
+					}
 				} else {
 					lowered[blk]++
-					st.lowered++
+					if !neverChosen {
+						st.lowered++
+					}
 				}
 			}
 		}
