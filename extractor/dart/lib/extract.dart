@@ -382,7 +382,8 @@ String? _fileUriNotRead(ResolvedUnitResult r, dynamic d, String path) {
     if (value == null) return null;
     final uri = Uri.tryParse(value);
     if (uri == null || (uri.scheme != '' && uri.scheme != 'file')) return null;
-    final target = uri.scheme == 'file' ? uri.toFilePath() : p.normalize(p.join(p.dirname(path), uri.path));
+    // uri.path stays percent-encoded ("a%20b.dart"): p.fromUri decodes it to the name the file has
+    final target = uri.scheme == 'file' ? uri.toFilePath() : p.normalize(p.join(p.dirname(path), p.fromUri(uri)));
     if (!File(target).existsSync()) return null;
     final line = r.lineInfo.getLocation(d.offset).lineNumber;
     return '$_depNotRead: the import \'$value\' (line $line) is a relative path or a file: URI, not a package: one, and the file is not read ' +

@@ -49,6 +49,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	info := s.newCallInfo(cc, argv)
 	// Within one application the same symbolic element is expanded many
 	// times; the actual arguments do not change meanwhile.
+	if s.order != nil && len(bindings) > 0 {
+		s.order.callAt = cc.in // the call is the read of the cells the closure captured (cellclosure.go)
+		defer func() { s.order.callAt = nil }()
+	}
 	s.collectMemo = map[Loc][]found{}
 	s.expandMemo = map[Elem][]expanded{}
 	// A call through an interface whose method has a pointer receiver: the interface holds

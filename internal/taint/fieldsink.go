@@ -46,7 +46,8 @@ func matchParts(names []string, rel string) (kind partKind, rest []string) {
 			return partBelow, nil
 		}
 		switch {
-		case seg == names[i]:
+		case seg == names[i], names[i] == "[]" && isIdxSeg(seg):
+			// "[]" names any element, so each "[k]" (elemidx.go)
 			i++
 		case transparentStep(seg):
 		default:
@@ -186,7 +187,9 @@ func (s *state) setMark(r Root, by *sg.Instr) {
 		s.opaque[r] = true
 		s.opaqueBy[r] = by
 		s.changed = true
-		// what was read of the memory with "[k]" is read as any element from now on (collect)
+		// what was read of the memory with "[k]" is read as any element from now on (collect). collectMemo is not cleared: it
+		// lives for one application of a summary, and the marks of that application are made (markOpaque, over sum.Opaque)
+		// before its first collect; no other path of an application marks (copyLocs and carryOpaque are not called there)
 		for l := range s.collectCache {
 			if l.Root == r && hasIdxSeg(l.Path) {
 				delete(s.collectCache, l)

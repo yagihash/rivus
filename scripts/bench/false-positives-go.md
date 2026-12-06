@@ -32,7 +32,7 @@
 
 ### 土台の事実(A、B、D に共通)
 
-関数の中のセルへの書き込み(`store`、`transfer.go` の `storeNoted` から `copyLocsAlias`)は、セルの要素の集合に足すだけで、消さない。読み(`loadInto`、`copyLocs`)は、その時点の集合のうち、命令の順を見ずにセルのすべての書き込みを見る。SSA のレジスタ(アドレスを取らない局所変数)は順を見るが、セルは見ない。次の最小のコードで確かめた(`string`、既定のフラグ、いずれも誤検出):
+関数の中のセルへの書き込み(`store`、`transfer.go` の `storeNoted` から `copyLocsAlias`)は、セルの要素の集合に足すだけで、消さない。読み(`loadInto`、`copyLocs`(`internal/taint/state_copy.go`))は、その時点の集合のうち、命令の順を見ずにセルのすべての書き込みを見る。SSA のレジスタ(アドレスを取らない局所変数)は順を見るが、セルは見ない。次の最小のコードで確かめた(`string`、既定のフラグ、いずれも誤検出):
 
 ```go
 x := source(); p := &x; x = "k"; sink(*p)            // 上書きで消えない(A)
@@ -70,7 +70,7 @@ var a struct{ f string }; a.f = source(); a.f = "k"; sink(a.f)   // 構造体の
 - 見立てとの違い: なし。ただし、要素(`[]`)を区別しなくても、順を見れば消える。
 - 直し方の候補: (1) 順を見る: 読みの命令が、ループの逆辺なしにある書き込みより前にあるなら(支配する)、その書き込みを見ない。(2) uncertainty: 配列・構造体の値のコピー(`load` の対象が値型の集合体)のあとに、同じセルへ書き込みがあるとき、コピーで出す。
 - 既定のフラグ: 出る(`string` 版で誤検出、`container_element_imprecision` の注つき)。
-- 触りそうなファイル: `internal/taint/transfer.go`(`OpLoad`、`copyLocs`)、`internal/taint/locs.go`、`internal/taint/state_notes.go`。
+- 触りそうなファイル: `internal/taint/transfer.go`(`OpLoad`)、`internal/taint/state_copy.go`(`copyLocs`)、`internal/taint/locs.go`、`internal/taint/state_notes.go`。
 
 ### selectorexpr--method-value(B)
 
@@ -86,11 +86,11 @@ var a struct{ f string }; a.f = source(); a.f = "k"; sink(a.f)   // 構造体の
 
 - フィクスチャ: `fixtures/go/rangestmt--array/fixture.go`、`ctrl_1`(source は 55:13)。`a := [2]int{10, 20}; c := source(); for i, v := range a { if i == 0 { a[1] = c }; r += v }; sink(r)`。配列の range はコピーを回るので、`v` は `a[1] = c` を見ない。
 - 経路: 55:13 source → 59:5 store(`a[1] = c`)→ 57:20 load(`range a`)→ 57:20 read element → 61:3 operation(`r += v`)→ 63:6 sink。
-- 原因のステップ: 57:20 の `load`(`range a`)。`iter.start` の命令(`transfer.go` の `symRangeStart`、`copyLocs`)が、ループの中(59 行)にある書き込みを見ている。コピーを取る命令はループの前なので、順を見れば届かない。
+- 原因のステップ: 57:20 の `load`(`range a`)。`iter.start` の命令(`locs.go` の定数 `symRangeStart` の呼び出しで、`transfer.go` の分岐が `state_copy.go` の `copyLocs` で読む)が、ループの中(59 行)にある書き込みを見ている。コピーを取る命令はループの前なので、順を見れば届かない。
 - 見立てとの違い: なし。ただし、後ろの書き込みはループの本体にある(後ろへ戻る辺の先)ので、「ループの逆辺」の扱いが必要。コピーを取る命令は、ループの外にあってその書き込みより前に実行される。
 - 直し方の候補: compositelit--array と同じ(支配する読みは後ろの書き込みを見ない)。uncertainty なら、値型の配列を `range` するとき、ループの中で同じ配列に書き込みがあれば出す。
 - 既定のフラグ: 出る(`string` 版で誤検出、`container_element_imprecision` の注つき)。
-- 触りそうなファイル: `internal/taint/transfer.go`(`symRangeStart`、`symRangeNext`)、`internal/taint/locs.go`。
+- 触りそうなファイル: `internal/taint/locs.go`(定数 `symRangeStart`、`symRangeNext`)、`internal/taint/transfer.go`(その分岐)、`internal/taint/state_copy.go`(`copyLocs`)。
 
 ### keyvalueexpr--index(C)
 
@@ -129,15 +129,15 @@ var a struct{ f string }; a.f = source(); a.f = "k"; sink(a.f)   // 構造体の
 - 見立てとの違い: planner は「要素のインデックスを区別しない」としたが、区別しても消えない(source も上書きも `s[1]`)。原因は、要素への書き込みが前の値を消さないこと(A の要素版)と、ループの反復の順を見ないことである。
 - 直し方の候補: 解析で直すのは難しい(ループを反復ごとに見るか、要素の強い更新と順が要る)。uncertainty: ループの中で、`range` している同じコンテナに書き込みがあるとき、`range` の読みで出す。
 - 既定のフラグ: 出る(`string` 版で誤検出、注つき)。
-- 触りそうなファイル: `internal/taint/transfer.go`(`symRangeStart`、`symRangeNext`)、`internal/taint/state_notes.go`。
+- 触りそうなファイル: `internal/taint/locs.go`(定数 `symRangeStart`、`symRangeNext`)、`internal/taint/transfer.go`(その分岐)、`internal/taint/state_notes.go`。
 
 ### rangestmt--array-pointer(D)
 
 - フィクスチャ: `fixtures/go/rangestmt--array-pointer/fixture.go`、`ctrl_1`(source は 56:18)。`a := [2]int{10, source()}; p := &a; for i, v := range p { if i == 0 { a[1] = c }; r += v }; sink(r)`。配列へのポインタの range は、コピーではなく元の配列を回るので、反復 0 の上書きが反復 1 に見える。
 - 経路: 56:24 source → 56:18 store → 56:13 load → 56:2 store(`a`)→ (位置なし)load(`range p`)→ 64:3 operation → 66:6 sink。
-- 原因のステップ: `range p` の読み(位置なしの `load`。`symRangeNext` の `range value`)。rangestmt--slice と同じ。
+- 原因のステップ: `range p` の読み(位置なしの `load`。`locs.go` の定数 `symRangeNext` を `transfer.go` が扱う `range value`)。rangestmt--slice と同じ。
 - 見立てとの違い: planner は「要素のインデックスを区別しない」としたが、rangestmt--slice と同じく、区別しても消えない。
-- 直し方の候補・既定のフラグ・ファイル: rangestmt--slice と同じ。
+- 直し方の候補・触りそうなファイル: rangestmt--slice と同じ。
 - 既定のフラグ: 出る(`string` 版は、`range` を配列のポインタにした形は別に走らせていない。rangestmt--slice の形では出る)。
 
 ### deferstmt--loop(E)
@@ -181,7 +181,7 @@ var a struct{ f string }; a.f = source(); a.f = "k"; sink(a.f)   // 構造体の
 - 既定のフラグ(`-numeric-taint` なし)でも効く。`testdata/go/cases/cellorder` は `string` で、`internal/taint/cellorder_test.go` が既定のオプションで確かめる。
 - A(上書き)の土台: 書き込みの記録と「届くか」の判断はここにある。強い更新は、アドレスが外に出ないセルで、store の命令が、読みの命令を支配し(`Block.Dominates`)、間に別の書き込みがなく、パスが正確なとき、前の書き込みの要素を、その読みに見せない、という形で足せる。
 
-### A 上書き(1 行: unaryexpr--amp。funclit--closure は残した)
+### A 上書き(1 行目: unaryexpr--amp)
 
 `make bench-flow` の Go の誤検出は 6 から 5 になった(`scripts/bench/baseline.json`)。サイレントな見逃しは 0、正しく検出は 119 のまま。
 
@@ -189,7 +189,16 @@ var a struct{ f string }; a.f = source(); a.f = "k"; sink(a.f)   // 構造体の
 - 強い書き込み: アドレスがそのセルの 1 つの場所に決まる `store` と `field_store`(ほかのセルや、ポインタを読んで得たアドレス = `ptrAlias` の候補がない)で、パスが `*` とフィールドだけ(`[]`、`[k]` のインデックスと、深さの上限で切れるパスは除く)のもの。解析の前に命令だけから決めるので、パスごと・実行ごとに同じ答えになる。
 - 弱いまま(今までどおり見る): アドレスが関数の外に出るセル(呼び出しに渡す、閉包が捕まえる、ゴルーチン)、分岐の片方だけの上書き、上書きが読みのあと、ループの中の上書きが 0 回の道がある形、フィールドの一部だけの上書き。例外辺・defer の辺がある関数(Dart)と、閉包の環境がある言語(Rust)は、B と同じく全体を今までどおりにする。
 - 既定のフラグ(`-numeric-taint` なし)でも効く。`testdata/go/cases/overwrite` は `string` で、`internal/taint/overwrite_test.go` が既定のオプションで確かめる。
-- funclit--closure は直していない。捕まえた変数は、閉包の作成で「アドレスが外に出る」セルになり、閉包の中の読みはサマリ(自由変数のシンボル)を通って、呼び出しの時点で呼び出し側のセルを読む。そこで強い更新を使うには、(1) 閉包が捕まえた変数に書かないこと(サマリで分かる)、(2) 閉包の呼び出しの命令が、書き込みと読みの順の中でどこにあるか(呼び出しを読みとみなす)、(3) 閉包が別の場所(ゴルーチン、別の関数に渡して呼ぶ)で呼ばれて書かれる場合の除外、が要る。次のタスクにする。
+- funclit--closure は次の節で直した。
+
+### A 上書き(2 行目: funclit--closure)
+
+直した。`make bench-flow` の Go の誤検出は 5 から 4 になった(`ctrl_1` は検出なし = `control_ok`)。サイレントな見逃しは 0、正しく検出は 119 のまま。Dart は、この環境では測れなかった(CI が測る。Dart は例外辺があるので、順を見ない関数は今までどおり全体を見る)。
+
+- 閉包が捕まえた変数(`x`)を、アドレスが外に出ないセルとして扱う条件を足した(`internal/taint/cellclosure.go`、`cellorder.go` の `addressStays`)。(1) 閉包は `x` を読むだけ(`load`、`field_load`、`index_load`、そこから導いたアドレス。書く、呼び出しに渡す、保存する、返す、もう一度捕まえる、のどれかがあれば今までどおり)。(2) 閉包の値の使い方が、ここでの呼び出し(ゴルーチンでない)だけ。外に渡す、保存する、`go f()` なら、今までどおり。`defer` は辺があるので関数ごと今までどおり。どちらも閉包の命令から決めるので、パスごと・実行ごとに同じ答えになる。
+- 閉包を呼ぶ命令を、そのセルの「読み」とみなす。サマリの適用(`applySummary`)が、束縛(捕まえた変数)を持つ呼び出しのとき、そのサマリの自由変数の要素を展開する(`expandParam`)ところで、その呼び出しを読みの位置として、`load` と同じ規則(`unseenAtRead`)で、上書きされた書き込みと、呼び出しより後ろの書き込みを見ない。強い更新(`strong.go`)は、`x = 20` のような外側の `store` に今までどおり効く。
+- 既定のフラグ(`-numeric-taint` なし)でも効く。`testdata/go/cases/overwrite` の `Closure*` が `string` で、`internal/taint/overwrite_test.go` が既定のオプションで確かめる。
+- 弱いまま: 閉包が書く、閉包が外に出る、ゴルーチン、分岐の片方だけの上書き。
 
 ## 直す順の提案
 
@@ -197,7 +206,7 @@ var a struct{ f string }; a.f = source(); a.f = "k"; sink(a.f)   // 構造体の
 
 1. **C 定数のインデックス(3 行、中)**: 複合リテラルの定数キーと定数のインデックスで要素のパスを分ける。行が 3 つで、他のまとまりに依存せず、`internal/taint` の中だけで直る。`sliceexpr--two-index` は開始位置の足し算が要るが、要素を分けるだけで消える(経路は `t` を通らない)。
 2. **B コピーのあとの書き込み(3 行、中〜難)**: 読みが、順で後ろにある書き込みを見ないようにする(支配と逆辺の扱い)。3 行が同じ原因で、`string` 版でも出る。A の土台にもなる。
-3. **A 上書き(2 行、中。unaryexpr--amp は直した)**: B の順の土台に、強い更新(同じ関数の中で、アドレスが外に出ないセル)を足す。行は 2 つだが、構造体のフィールドにも効くので、実コードの誤検出も減るはず(確かめていない)。
+3. **A 上書き(2 行、中。2 行とも直した)**: B の順の土台に、強い更新(同じ関数の中で、アドレスが外に出ないセル)を足す。行は 2 つだが、構造体のフィールドにも効くので、実コードの誤検出も減るはず(確かめていない)。
 4. **F チャネル(1 行、中)**: 範囲が狭い。uncertainty で出す案が小さい。
 5. **D 要素の上書き(2 行、難)**: ループの反復の順が要るので、解析で直すより uncertainty が現実的。
 6. **E defer の順(1 行、難)**: 後入れ先出しの順と強い更新の両方が要る。uncertainty が現実的。
