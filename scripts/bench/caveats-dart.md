@@ -1,64 +1,34 @@
-# Dart の「正しく検出(注意つき)」19 行: 原因ごとの一覧
+# Dart の「正しく検出(注意つき)」13 行: 原因ごとの一覧
 
-`make bench-flow`(`BENCH_LANGS=dart`)で、rivus-bench 0b5b654(`scripts/bench/rivus-bench.version`)の Dart の行のうち `class = match_caveat` は 19 行ある(rivus f994a661。ほかは match 114、control_ok 100、implicit_not_reported 25、implicit_reported 2)。この文書は、その 19 行それぞれに付いている uncertainty の種類と位置を確かめ、原因で分けた結果である。次に直すタスクは、ここから立てる。
-
-解析のコード、`scripts/benchcmp`、基準のファイルはこの変更では変えていない。
-
-## 確かめ方
-
-- 19 行は `rows.tsv` の `class = match_caveat` の行と一致した。
-- 行ごとに `rivus analyze -no-builtin-sources-sinks -no-project-rules -numeric-taint -detail snippet -rules scripts/benchcmp/rules.dart.yaml -lang dart -allow-deps-under <bench>/harness -C <bench>/fixtures/dart/<fixture>` を実行し、結果の `uncertainties` のうち、位置が `fixture.dart` で、`func` が行の関数(`flow_...`)のものを読んだ。benchcmp は Dart では呼び出しの先をたどらず(`Source` が無い)、その関数にある uncertainty だけを数える。
-- 同じ fixture(`enum-method-arg`)が `blockenumbody`、`enumconstantarguments`、`enumconstantdeclaration` の 3 行になっている。表の行数はこの 19 行のままで数える。
-- 注意: `rivus-dart` は PATH のものを使った(`flow.sh` と同じ)。この rivus のビルドには extractor のハッシュが無いので、extractor が同じソースからのものかは確かめていない。ただし 19 行という数は一致した。
+`make bench-flow`(`BENCH_LANGS=dart`)で、rivus-bench 0b5b654(`scripts/bench/rivus-bench.version`)の Dart の行のうち `class = match_caveat` は 13 行ある(ほかは match 120、control_ok 100、implicit_not_reported 25、implicit_reported 2。`scripts/bench/baseline.json` と同じ)。最初の版(rivus f994a661)では 19 行だった。この文書は、いまの 13 行それぞれの uncertainty の種類と原因を、行ごとに書く。
 
 ## 結論
 
-19 行すべてが、フィクスチャの中のクラス(メソッド・ゲッター・セッター・演算子・コンストラクタ)の**呼び先の解決**が原因である。
+- 呼び先の解決が原因の行: **0 行**。残る 13 行は、(1) 要素の注(`container_element_imprecision`)が 12 行、(2) 実装が 2 つある抽象ゲッターの呼び出し(`dynamic_dispatch`)が 1 行である。
+- 19 行 → 13 行で消えた 6 行は、G1(候補が 1 つのインスタンスメンバの呼び出しを static にする)、G3(本体の無いコンストラクタ)、G4(primary constructor)で直した。`unmodeled_library_call` と `unresolved_callee` の行は 0 になった。以前の版にあった「`unmodeled_library_call` の 9 行のうちの、分からない 1 行」の件は、この 0 行で解消した(9 行の原因だった G3 と G4 が直り、その種類の uncertainty を持つ行が無くなったため、どの 1 行かを探す必要が無くなった)。
+- G2(抽象ゲッターの実装が、サブクラスのフィールドの暗黙のゲッターで、メソッドの実装に数えられない)は、この変更で直した。`constructordeclaration--factory` の行は、`no implementation is known`(候補 0)から、`call through an interface or function value`(候補 2: `Circle.n`、`Square.n`)に変わった。候補が見つかったので、注の理由は「実装が分からない」ではなく「実装が 2 つあり、どちらかは静的に決まらない」になった。この行は `match_caveat` のまま残る。これは呼び先の解決の失敗ではなく、2 つのサブクラスがあるという事実である(`Shape(a)` は `d()` で `Circle` か `Square` を返す)。
 
-- (a) 呼び先を解けない: 19 行
-- (b) std の関数が値を運ぶことを知らない(モデルが無い): 0 行。付いている uncertainty の symbol に std の関数は無い(`dart:core` などは出ない)。
-- (c) そのほか: 0 行。
+## 確かめ方
 
-uncertainty の内訳(重なる行は両方に数える):
+- `scripts/bench/flow.sh` が通す `-numeric-taint` つきで測った(benchcmp は常に `-numeric-taint` を渡す)。Dart の extractor は、この変更のソースからコンパイルしたものを `RIVUS_DART_EXTRACTOR` で渡した(PATH にある古い `rivus-dart` を使うと、数が 120/13 ではなく 102/31 になる)。
+- 行は `rows.tsv` の `class = match_caveat`(dart)の行で、`uncertainty_kinds` の列を読んだ。
+- 変更の前後で `rows.tsv` を比べると、変わった行は無い。数は 120/13(match/match_caveat)のままで、Go と Dart のサイレントな見逃し 0、構造的な誤検出 0 も保たれる。
 
-| 種類 | symbol の例 | 行数 |
+## 13 行の一覧
+
+| 原因 | 行(fixture と関数) | 行数 |
 | --- | --- | ---: |
-| `dynamic_dispatch`「call through an interface or function value」(候補 1 つ) | `Box.v`、`Box.+`、`Level.bump`、`A.pass` | 15 |
-| `dynamic_dispatch`「no implementation is known」(候補 0) | `Shape.n` | 1 |
-| `unmodeled_library_call`「the function has no body and no model」 | `AB.new`、`Meters.new`、`Q.new`、`R.make` | 9 |
-| `unresolved_callee`「the arguments do not match the parameters」 | `P.new` | 1 |
+| 抽象ゲッターの実装が 2 つ(`dynamic_dispatch`、候補 2) | constructordeclaration--factory(`flow_factory_arg_field`) | 1 |
+| 要素の注 `container_element_imprecision` | blockfunctionbody--async-star(`flow_async_star_yield`)、blockfunctionbody--sync-star(`flow_sync_star_yield`)、foreachpartswithdeclaration(`flow_await_for_elem`)、foreachpartswithpattern(`flow_foreachpat_second`)、ifelement--if(`flow_ifel_skip`、`flow_ifel_then`)、listpattern(`flow_listpat_second`)、mappattern(`flow_mappat_key`)、spreadelement(`flow_spread_all`、`flow_spread_aware`)、yieldstatement--yield(`flow_yield_value`)、yieldstatement--yield-star(`flow_yield_star_value`) | 12 |
 
-`unmodeled_library_call` の 9 行のうち、この文書の G3 と G4 から分かる行は次の 8 行である。`.new` の呼び出しが本体を持たない行(G3 の 6 行: classtypealias、mixinonclause、withclause、mixindeclaration、superexpression、extensiontypedeclaration(`Meters.new`))と、primary constructor の `Q.new`、`R.make` の行(G4 の primaryconstructor* の 3 行のうちの 2 行。残りの 1 行 `P.new` は `unresolved_callee`)。残りの 1 行は、この文書を書いたときの出力を取り直せなかったので、どの行か確かめられていない(確かめるには、rivus f994a661 の出力で、`unmodeled_library_call` を持つ行を数える)。
+### 要素の注の 12 行
 
-## 原因のまとまり
+コレクションの要素(リスト・マップの要素、ストリームや `yield` の要素、パターンの要素)を通る流れで、どの要素かを区別できない(Dart の IR に定数のインデックスが無く、`index_load` / `index_store` が要素をまとめて扱う)ために付く。呼び先の解決とは関係が無い。直すには Dart の IR に定数インデックスを足す必要があり、次のタスクで扱う(この変更ではやらない)。
 
-| まとまり | 原因 | 行 | 行数 |
-| --- | --- | --- | ---: |
-| G1 インスタンスメンバの呼び出しは、候補が 1 つでも dynamic_dispatch | Dart の extractor が、インスタンスのメンバ(メソッド、ゲッター、セッター、演算子、`[]`)の呼び出しをすべて `kind: dynamic` で出し、taint 側が `dynamic` の呼び出しすべてに `dynamic_dispatch` の注を付ける | assignmentexpression--compound(`flow_operator_arg`、`flow_operator_self`)、blockenumbody、classtypealias、constructordeclaration--const、enumconstantarguments、enumconstantdeclaration、extensiontypedeclaration、indexexpression、mixindeclaration、mixinonclause、propertyaccess--setter、superexpression、thisexpression、withclause | 15 |
-| G2 抽象ゲッターに実装の候補が無い | 抽象クラスの `int get n;` の実装が、サブクラスの `final int n;`(暗黙のゲッター)で、メソッドの実装として数えられない | constructordeclaration--factory | 1 |
-| G3 本体の無いコンストラクタ | 宣言の無い(暗黙の)コンストラクタ、何もしないコンストラクタは出力されず(`ctorsOut`)、呼び出しが「本体もモデルも無い」になる | classtypealias、mixinonclause、withclause、mixindeclaration、superexpression、extensiontypedeclaration(`Meters.new`) | 6 |
-| G4 primary constructor | Dart 3.x の primary constructor(`class Q(final int x)`、`class R.make(...)`、`this : ... {}`)を extractor が読んでいない。`Q.new`、`R.make` は本体が無く、`P.new` は仮引数が見えず引数が合わない | primaryconstructorbody、primaryconstructordeclaration、primaryconstructorname | 3 |
+### 実装が 2 つの 1 行
 
-G1 + G2 + G4 で 19 行になる。G3 の 6 行は、すべて G1 とも重なる(`.new` と、その先のメソッド呼び出しの両方に付いている)。G4 の原因は、extractor に `primary` の扱いが無いことから見たもので、AST のどこで落ちるかまでは確かめていない。
+`abstract class Shape { int get n; }` を `Circle` と `Square` が `final int n;` で実装する。どちらも暗黙のゲッターで、この変更でメソッドの実装として数えられ、`candidates` に出る。`Shape(a).n` は 2 つの候補のどちらかを呼ぶので、static にはならず、`dynamic_dispatch` が付く。閉じた世界の前提(候補が 1 つなら static)は、ここでは満たされない。2 つの候補が値を運ぶことは、流れとして見えている(match)。注が消えるのは、候補を 1 つに絞れたとき、または Dart でも複数の候補の注を別に扱うと決めたときで、後者はこのタスクの範囲を越える。
 
-## 直す順の提案
+## この変更の中身
 
-1. **G1**(15 行のうち G1 だけの 9 行が、これだけで match になる: assignmentexpression--compound ×2、blockenumbody、constructordeclaration--const、enumconstantarguments、enumconstantdeclaration、indexexpression、propertyaccess--setter、thisexpression)。残り 6 行は G3 も要る。
-   - 直し方の候補: (i) `extractor/dart/lib/exprs.dart` の `_call`(`isMethod && !isSuper` の分岐)で、`f.prog.candidates(...)` が 1 つで、そのメソッドがレシーバーの型のものなら `static`(`recv: true`)で出す。(ii) `internal/taint/calls.go`(`invoke := ci.Callee.Kind == ir.CalleeDynamic`、311 行目あたり)で、候補が 1 つ(`len(fns) == 1`)で本体があるなら、dispatch の注を付けない。
-   - 決めてほしいこと: 候補が 1 つ = 「ほかのサブクラスはここに無い」という閉じた世界の前提を置くことになる(読んでいないコードにあるサブクラスのオーバーライドは見えない)。Go の `ValuePartial` や、Rust の `closed_world_entry` のように、前提を注に残すか、残さないかを決める必要がある。(ii)は Go と Rust にも効くので、`ci.IR` で言語を絞るか、全体に入れるか。推奨: (i)(Dart だけ、extractor で、候補が 1 つのとき)。基準ファイルは変わる。
-   - 触りそうなファイル: `extractor/dart/lib/exprs.dart`、`extractor/dart/lib/program.dart`(`candidates`)、`extractor/dart/test/`、`scripts/bench/baseline.json`。
-2. **G3**(G1 と合わせて、残りの 6 行。`extensiontypedeclaration` も含む)。
-   - 直し方の候補: 宣言の無い(暗黙の)コンストラクタ、何もしないコンストラクタも、呼ばれるものは本体(空の本体)を出力する(`prog.ctorsOut` に入れる条件を、「呼ばれる」にも広げる)。または、本体が無く、フィールドの初期化も無いコンストラクタの呼び出しを、`unmodeled_library_call` にしない(インスタンスを作るだけの呼び出しとして扱う)。
-   - 触りそうなファイル: `extractor/dart/lib/extract.dart`(517 行、811 行あたり、`_noteCtor`、`ctorsOut`)、`extractor/dart/lib/program.dart`。
-3. **G4**(3 行)。primary constructor の宣言を、通常のコンストラクタと同じに読む(`this { }` の本体と初期化リスト、仮引数からのフィールド)。analyzer の AST(`PrimaryConstructorDeclaration`)を確かめるところから。
-   - 触りそうなファイル: `extractor/dart/lib/extract.dart`(`visitConstructorDeclaration`)、`extractor/dart/lib/program.dart`。
-4. **G2**(1 行)。暗黙のゲッター(`final int n;` のフィールド)を、メソッドの実装として `methods` に入れる(`candidates` が拾えるように)。Box.v のようなゲッターは本体があって候補が 1 つあるので、そのまま G1 で解ける。
-   - 触りそうなファイル: `extractor/dart/lib/extract.dart`(452 行あたり、`prog.methods` を作るところ)、`extractor/dart/lib/program.dart`。
-
-## (b) と (c) について
-
-(b) std の関数にモデルが無いために付く注は、この 19 行には無い。`num.toInt`(00046)で、そのぶんは解けている。(c) そのほかも無い。したがって「値を運ぶモデル」の追加は、この 19 行を減らさない。呼び先の解決を先に進める、という G5 の決めに合っている。
-
-## 影響を見るときの注意
-
-G1 を直すと、`implicit_not_reported` や `control_ok` の行が変わることがある(注が減るだけで、流れは変わらないはずだが、`uncertain_miss` が `silent_miss` に変わる行が出る)。直すタスクでは、`make bench-flow` の全体を比べ、`scripts/bench/baseline.json` を更新すること。
+フィールドが作る暗黙のゲッター(`final` でなければセッターも)を、上位の型が「フィールドでないもの」として宣言している名前に限り(`int get n;`、本体のあるゲッター、セッター)、メソッドの実装(`prog.methods` と `prog.bodies`)に入れ、`this` のフィールドを読む(書く)関数として出力する。フィールドを別のフィールドで隠すだけの場合は、これまでどおり名前でフィールドを読むので、関数は作らない。候補が 1 つで、そのクラスがプロジェクトのものなら、G1 の規則で static の呼び出しになる。テストは `extractor/dart/test/implicit_accessor_test.dart`。

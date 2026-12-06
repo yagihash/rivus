@@ -19,6 +19,32 @@ String memberKey(Element base) {
   return name;
 }
 
+/// The accessors that an instance field makes (the getter, and the setter of a field that is not final), when a
+/// supertype declares the same member as something that is not a field (`int get n;`, a getter with a body): the field
+/// is then an implementation of it, and a call through the supertype may reach the field. A field that only
+/// shadows another field is read by its name already, and needs none.
+List<ExecutableElement> implicitAccessors(FieldElement fe) {
+  final cls = fe.enclosingElement;
+  final name = fe.name;
+  if (cls is! InterfaceElement || name == null || fe.isStatic || !fe.isOriginDeclaration || fe.isAbstract || fe.isExternal) return const [];
+  final out = <ExecutableElement>[];
+  final g = fe.getter;
+  final s = fe.setter;
+  var getter = false;
+  var setter = false;
+  for (final t in cls.allSupertypes) {
+    final e = t.element;
+    if (e.library.uri.scheme == 'dart') continue;
+    final sg = e.getGetter(name);
+    if (sg != null && !sg.isOriginVariable) getter = true;
+    final ss = e.getSetter(name);
+    if (ss != null && !ss.isOriginVariable) setter = true;
+  }
+  if (g != null && getter) out.add(g);
+  if (s != null && setter) out.add(s);
+  return out;
+}
+
 class MethodImpl {
   MethodImpl(this.cls, this.id);
   final InterfaceElement cls;
