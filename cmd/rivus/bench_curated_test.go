@@ -567,6 +567,12 @@ func TestCuratedDart(t *testing.T) {
 	if !c.hasUncertainty("depth_limit", "limits.dart", "caller_depth_limit") {
 		t.Error("limits.dart: no depth_limit (caller_depth_limit) for the helper that is five calls below the closure")
 	}
+	// num_conversions.dart: the model of num.toInt carries the value, so the call is not an unknown callee.
+	for _, kind := range []string{"dynamic_dispatch", "unmodeled_library_call", "unresolved_callee"} {
+		if c.hasUncertainty(kind, "num_conversions.dart", "") {
+			t.Errorf("num_conversions.dart: an uncertainty %s for num.toInt, which the model covers", kind)
+		}
+	}
 	t.Logf("dart-curated: %d flows to find, %d sinks to keep quiet, %d flows not found yet (@miss: %d silent, %d with a trace), %d reported wrongly (@fp), %d flows of other sources into noisy sinks (@noisy)", c.detect, c.quiet, c.miss, c.missSilent, c.missTrace, c.fp, c.noisy)
 	logSilentMisses(t, "dart-curated", c)
 	checkAssumedCall(t, c, "package:curated/callbacks.dart#",
