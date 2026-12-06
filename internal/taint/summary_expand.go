@@ -115,6 +115,9 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 	total := 0
 	for i, l := range locs {
 		founds[i] = s.collect(Loc{l.Root, l.Path + ep})
+		if s.order != nil && s.order.callAt != nil {
+			founds[i] = s.unseenAtCall(founds[i], s.order.callAt) // a cell the closure captured (cellclosure.go)
+		}
 		rp, _ := normPath(l.Path + ep)
 		read[i] = pathDepth(rp)
 		total += len(founds[i])

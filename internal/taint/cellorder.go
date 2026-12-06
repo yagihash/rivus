@@ -38,6 +38,7 @@ type cellOrder struct {
 	kills  map[killKey]bool       // memo of overwritten
 	cur    *sg.Instr              // the instruction being transferred (nil: not in one)
 	readAt *sg.Instr              // the load whose read is being made
+	callAt *sg.Instr              // the call of a closure whose summary is being applied: it reads the cells the closure captured
 }
 
 // cellWrites is what is known of the writes to one cell of the function.
@@ -128,6 +129,13 @@ func (s *state) addressStays(v *sg.Value) bool {
 		}
 		seen[x] = true
 		for _, u := range use[x] {
+			if u.Op == ir.OpMakeClosure {
+				// a closure that only reads it and is only called here: the call is the read (cellclosure.go)
+				if !s.closureKeepsCell(u, x) {
+					return false
+				}
+				continue
+			}
 			if len(u.Args) == 0 || u.Args[0] != x || hasValue(u.Args[1:], x) {
 				return false
 			}
