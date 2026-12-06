@@ -1,20 +1,21 @@
 # match_caveat に残る container_element_imprecision の一覧
 
-#801 で benchcmp が finding 自身の `uncertainties`(経路の注を含む)を数えるようになり、Go 58 行・Dart 12 行が `match` から `match_caveat` に移った(0b5b654 のときの数。v0.2.0 の Dart は要素の注が 34 行: 下の「Dart(34 行)」)。
+#801 で benchcmp が finding 自身の `uncertainties`(経路の注を含む)を数えるようになり、Go 58 行・Dart 12 行が `match` から `match_caveat` に移った(0b5b654 のときの数。rivus-bench v0.2.0 では Go が 45 行、Dart が 34 行: 下の表と「Dart(34 行)」)。
 ここは、その行に付いた注が正しいか(本当に要素を区別していないか)を、原因ごとに書いた文書。注を付けるのは
 `internal/taint/state_notes.go` の `withContainerNote`(`copyLoc` / `put` の 1 手ごと)と、`internal/taint/provenance.go` の
 `stop(KindContainerImprecision, ...)`(数値の来歴をたどるときだけ)。D・E・F は、全体の一覧には出さず、経路の注だけにしている(旧 `seqnotes.go`)。
 
-行の名前は `フィクスチャ / id`(Go の節は rivus-bench の `0b5b654` のまま。Dart の節は v0.2.0)。数字は `make bench-flow` の値。
+行の名前は `フィクスチャ / id`(rivus-bench v0.2.0、`5c4aa164`)。数字は rivus 7dbd460c の `BENCH_LANGS=go` / `BENCH_LANGS=dart` の `flow.sh` の値(`-numeric-taint` つき)。
+0b5b654 のときの記録は、そうと書いた所(「外した行」「順の注」の調べなど)にだけ残してある。
 
 ## 原因と直し
 
 | # | 原因 | 注が付く位置 | 注は正しいか | 行 |
 |---|---|---|---|---|
 | A | 定数のインデックス(`s[0]`、`[]int{x, 20}` の位置、`t := s` の後の `t[0]`、可変長引数 `a[0]`)で、同じ要素のセルを書いて読むだけの経路 | `withContainerNote`(`hasElementSegment` が `[0]` も要素と数えていた) | 誤り: `[k]` のセルは要素ごとに別。**この PR で外した** | 23 行(下の「外した行」) |
-| B | 定数キーの map(`m["a"]`、`map[string]int{"a": x}`) | `withContainerNote`(map の要素は `[]` 1 つ) | 正しい: map は定数キーごとのセルを持たない。キーごとのセルを足すのは別の作業 | compositelit--map(map-first, map-second, map-shared)、keyvalueexpr--map map-value、indexexpr--map map-elem、incdecstmt--map step-elem、assignstmt--comma-ok comma-ok-value |
+| B | 定数キーの map(`m["a"]`、`map[string]int{"a": x}`) | `withContainerNote`(map の要素は `[]` 1 つ) | 正しい: map は定数キーごとのセルを持たない。キーごとのセルを足すのは別の作業 | compositelit--map(map-first, map-second, map-shared)、keyvalueexpr--map map-value、indexexpr--map map-elem、incdecstmt--map step-elem、assignstmt--comma-ok comma-ok-value、exprstmt--builtin delete-rest |
 | C | `range` の要素・イテレータ・`yield`(要素を順に取り出す) | `withContainerNote`(`range` は「どの要素か」を持たない `[]` を読む) | 正しい: 動的なインデックス相当 | rangestmt--array(array-first, array-second)、rangestmt--array-pointer(pointer-first, pointer-written)、rangestmt--slice(slice-first, slice-written)、rangestmt--map(map-key, map-value) |
-| D | チャネルの要素(送って受ける、`select`、`go` の引数、`<-ch`) | `withContainerNote`(チャネルは要素 1 つに畳む)+ concurrency | 正しい: 複数の送信の順を区別しない | rangestmt--chan chan-recv、selectstmt(select-default, select-recv)、sendstmt(buffered-first, handoff-recv)、unaryexpr--lt-minus(recv-first, recv-second)、gostmt(go-args-at-statement, go-call, go-capture) |
+| D | チャネルの要素(送って受ける、`select`、`go` の引数、`<-ch`) | `withContainerNote`(チャネルは要素 1 つに畳む)+ concurrency | 正しい: 複数の送信の順を区別しない | rangestmt--chan chan-recv、selectstmt(select-default, select-recv)、sendstmt(buffered-first, handoff-recv)、unaryexpr--lt-minus(recv-first, recv-second)、gostmt(go-args-at-statement, go-call, go-capture)、**v0.2.0 で増えた 9 行**: commclause(default-first default-ready、nil-channel nil-other、recv-assign、recv-ok recv-ok-value、recv-value、send send-full・send-ready、send-handoff handoff)、exprstmt--receive receive-next |
 | E | 部分スライス `s[1:]`(別の添字で同じセルを見る)・要素の別名を通る書き込み | `withContainerNote`(`viewSeg` の後ろは `[]`) | 正しい: 要素 k が元の要素 k+low になるので、定数インデックスを保てない | sliceexpr--two-index two-shared |
 | F | 並べ替え(`sort.*`、`slices.SortFunc`): 要素の位置が変わる | `mixElems`(`[k]` を `[]` に混ぜる) | 正しい | sort-sort sort-moved、sort-slice slice-moved、slices-sortfunc sortfunc-moved |
 | G | 文字列の要素(`s[0]`、`s[0:1]`、`strings.Map`) | `withContainerNote`(文字列は 1 つの値として汚染されるので、バイトの位置を区別しない) | 正しい: 文字列の一部だけが汚染された、は表せない | indexexpr--string string-byte、sliceexpr--string string-substring、strings-map map-callback |
@@ -37,7 +38,10 @@ keyvalueexpr--index index-key、rangestmt--string string-rune(文字列の全体
 
 ## 目標に届かない理由
 
-目標は Go の `match` 119 以上(Go は 61 → 84)。残る 39 行は上の B〜J で、B・G は「要素を区別する土台」が rivus にない(map の定数キー、文字列のバイト位置)、
+v0.2.0 の Go の `match_caveat` は 55 行(`baseline.json`)で、要素の注 45 行 + `dynamic_dispatch` 9 行 + `unmodeled_library_call` 1 行。
+要素の注の 45 行は上の B〜J(B 8、C 8、D 19、E 1、F 3、G 3、H 1、I 1、J 1)に全部入る。0b5b654 のときは 35 行(Go の `match` を 61 → 84 にして残った 39 行のうちの 35 行)で、増えた 10 行は、
+commclause の 8 行(D)、exprstmt--builtin delete-rest(B)、exprstmt--receive receive-next(D)。新しい原因は要らなかった。
+B・G はB・G は「要素を区別する土台」が rivus にない(map の定数キー、文字列のバイト位置)、
 C・D・E・F・I は要素を区別してはいけない形(動的なインデックス・チャネル・並べ替え)、H・J は区別できるが範囲が大きい(組み込み `append`/`copy` の位置、IR の変更)。
 dynamic_dispatch / unmodeled_library_call の行は、この文書の対象(container_element_imprecision)ではない。
 
@@ -69,27 +73,28 @@ Dart の IR には定数のインデックスのセル(`[k]`)がなく(`elemidx.
 
 ### 測った条件
 
-`bash scripts/bench/flow.sh`(`BENCH_LANGS=go`、Dart は `BENCH_LANGS=dart`)で `rows.tsv` を作った。rivus は 8ecfd8c8、rivus-bench は `0b5b654`。`flow.sh` が呼ぶ benchcmp は
+`bash scripts/bench/flow.sh`(`BENCH_LANGS=go`、Dart は `BENCH_LANGS=dart`)で `rows.tsv` を作った。rivus は 7dbd460c、rivus-bench は v0.2.0(`5c4aa164`)。`flow.sh` が呼ぶ benchcmp は
 `rivus analyze -no-builtin-sources-sinks -no-project-rules -numeric-taint -detail summary -rules <benchcmp の規則>` を渡す: **以下の数と位置はすべて `-numeric-taint` 付き**。
 注が付いた命令は、同じフラグで、フィクスチャごとに `rivus analyze` を走らせ、finding の `uncertainties[].position` を読んだ(行:桁)。既定のフラグ(`-numeric-taint` なし)では、
 フィクスチャの値が `int` なので流れそのものが出ず、測れない。U と N の形の確認(`seqorder`)は `string` で既定のフラグで走る(`internal/taint/seqnotes_test.go`)。
 Dart の測り方と、v0.2.0 の数は、下の「Dart の要素の注 34 行を、行ごとに」の「測った条件」にある(この節の Dart の言及は、そこに合わせて書き直した)。
 `0:0` は、注の位置が入っていないこと(下の「気づいたこと」)。
 
-### 1. 数える: 注意つきの 39 行(`match_caveat`)のうち
+### 1. 数える: 注意つきの 55 行(`match_caveat`)のうち
 
-39 行 = `container_element_imprecision` の 35 行 + `dynamic_dispatch` 3 行 + `unmodeled_library_call` 1 行(後ろの 4 行はこの件の対象外)。35 行のうち、`range` / チャネル / `go` / `select` / `defer` を通る行が **19 行**で、
-残りの 16 行(map の定数キー、`append`、`s[0].x`、文字列、部分スライス、並べ替え)は順番の話ではない(上の B・E・F・G・H・J)。
+55 行 = `container_element_imprecision` の 45 行 + `dynamic_dispatch` 9 行 + `unmodeled_library_call` 1 行(後ろの 10 行はこの件の対象外)。45 行のうち、`range` / チャネル / `go` / `select` / `defer` を通る行が **28 行**で、
+残りの 17 行(map の定数キーと `delete`、`append`、`s[0].x`、文字列、部分スライス、並べ替え)は順番の話ではない(上の B・E・F・G・H・J)。
+(0b5b654 のときは 39 行のうち 19 行と 16 行だった。増えた 9 行は下の表に足してある。)
 
-19 行を、順番が結果に効くか、で分けると:
+28 行を、順番が結果に効くか、で分けると:
 
 | 分け方 | 行数 | 行 |
 |---|---:|---|
-| 効く(U の形): 注は正しい | 8 | rangestmt--array-pointer(pointer-first, pointer-written)、rangestmt--slice(slice-first, slice-written)、deferstmt--loop defer-lifo、sendstmt--buffered buffered-first、unaryexpr--lt-minus(recv-first, recv-second) |
-| 効かない(N の形): 注は要らない | 9 | 下の表の「N」 |
+| 効く(U の形): 注は正しい | 11 | rangestmt--array-pointer(pointer-first, pointer-written)、rangestmt--slice(slice-first, slice-written)、deferstmt--loop defer-lifo、sendstmt--buffered buffered-first、unaryexpr--lt-minus(recv-first, recv-second)、commclause--send(send-full, send-ready)、exprstmt--receive receive-next |
+| 効かない(N の形): 注は要らない | 15 | 下の表の「N」 |
 | range の注は要らないが、行には別の原因(B: map の要素)の注が残る | 2 | rangestmt--map(map-key, map-value) |
 
-(`uncertain_false_positive` の D〜F 4 行 = rangestmt--slice ctrl-1、rangestmt--array-pointer ctrl-1、deferstmt--loop ctrl-1、sendstmt--buffered ctrl-1 は、この 39 行に入らない。U の形で、注は正しい。)
+(`uncertain_false_positive` の 6 行 = rangestmt--slice ctrl-1、rangestmt--array-pointer ctrl-1、deferstmt--loop ctrl-1、sendstmt--buffered ctrl-1、exprstmt--receive ctrl-1、exprstmt--builtin ctrl-1 は、この 55 行に入らない。前の 5 行は U の形(exprstmt--receive ctrl-1 は、同じチャネルへの送り 2 つ)で、注は正しい。exprstmt--builtin ctrl-1 は map の `delete` の話(B)で、順番ではない。)
 
 | フィクスチャ / id | 注の種類 | 注が付いた命令(行:桁) | 順番が結果に効くか | 理由 |
 |---|---|---|---|---|
@@ -111,9 +116,18 @@ Dart の測り方と、v0.2.0 の数は、下の「Dart の要素の注 34 行�
 | sendstmt--buffered / buffered-first | concurrency + container | 送り(27:5)、受け(29:7) | 効く(U) | 同じチャネルに 2 回送り、1 回受ける(`ChanTwoU`)。受けが先に出した方が値になる |
 | unaryexpr--lt-minus / recv-first, recv-second | concurrency + container | 送り(28:5、49:5)、受け(30:7、50:5) | 効く(U の形) | 同じチャネルに 2 回送る。ただし 2 つの受けの値(`v` と `w`)を分岐で `r` に合わせているので、結果は順番によらない(これは命令の形だけでは言えない) |
 | deferstmt--loop / defer-lifo | container | `defer flowStore(p, xs[i])` の引数 `xs[i]`(31:28) | 効く(U) | ループの中の `defer` は後ろから実行され、後の呼び出しが前の書き込みを上書きする(`DeferLoopU`) |
+| commclause--default-first / default-ready | concurrency + container | 送り `ch <- a`(30:6、`if rt.D()` の中)、`select`(33:2) | 効かない(N) | 送りは 1 回(条件つき)。`default` と受けの両方の腕を見る |
+| commclause--nil-channel / nil-other | concurrency + container | 送り(29:5)、`select`(31:2) | 効かない(N) | 送りは 1 回。nil のチャネルの腕は選ばれないが、順番の話ではない(流れない対照 `ctrl_1` の誤検出は `false-positives-go.md`) |
+| commclause--recv-assign / recv-assign | concurrency + container | 送り(27:5)、`case v = <-ch`(29:11) | 効かない(N) | 送りは 1 回 |
+| commclause--recv-ok / recv-ok-value | concurrency + container | 送り(34:6、条件つき)、`case v, ok := <-ch`(39:16) | 効かない(N) | 送りは 1 回(`close` のあとで受ける)。`ok` の分岐の両方を見る |
+| commclause--recv-value / recv-value | concurrency + container | 送り(26:5)、`case v := <-ch`(29:12) | 効かない(N) | 送りは 1 回 |
+| commclause--send / send-ready | concurrency + container | `select`(32:2)、受け `r := <-ch`(36:7) | 効く(U) | 同じチャネルに `ch <- b`(条件つき)と `select` の `ch <- a` の 2 回送り、1 回受ける。どちらが先に届くかで受けの値が変わる |
+| commclause--send / send-full | concurrency + container | 送り `ch <- b`(47:6)、受け(53:7) | 効く(U) | 同上(`ch <- b` が先に入っていれば `select` の送りは `default` に行く) |
+| commclause--send-handoff / handoff | concurrency + container | `case ch <- a`(41:10)、`go`(39:2)、受け(29:7)、送り `done <- v`(30:7)、受け(43:7) | 効かない(N) | 送りは各チャネルに 1 回。別の関数(`flowRecv`)の中の受けと送りを通る |
+| exprstmt--receive / receive-next | concurrency + container | 送り `ch <- b`(27:5)、受け `r := <-ch`(29:7) | 効く(U) | 同じチャネルに `a` と `b` の 2 回送り、1 回目の受けを捨て、2 回目で `b` を取る(`ChanTwoU` の形)。送った順に受け取ることを見ない |
 
-N の 9 行(array-first, array-second, chan-recv, select-default, select-recv, go-args-at-statement, go-call, go-capture, handoff-recv)は、注が付いた命令(`range`・送り・受け・`go`)が、
-どれも「全部の要素・全部の値を見る」だけで、順番を使わない。U の 8 行は、`seqorder` の U の形か、その形に流れが乗っている。
+N の 15 行(array-first, array-second, chan-recv, select-default, select-recv, go-args-at-statement, go-call, go-capture, handoff-recv と、増えた default-ready, nil-other, recv-assign, recv-ok-value, recv-value, commclause--send-handoff の handoff)は、注が付いた命令(`range`・送り・受け・`go`)が、
+どれも「全部の要素・全部の値を見る」だけで、順番を使わない。U の 11 行は、`seqorder` の U の形か、その形に流れが乗っている。
 
 ### 1'. Dart
 
@@ -152,17 +166,17 @@ Dart にはチャネルがない(`concurrency` の注はない)。
    - `range`: ループの命令(ループの中のブロック)に、ふつうの書き込み(`index_store`、`store`、`field_store`)で、`range` するコンテナと同じルートに別のインデックスで書くものがある、またはそのコンテナを呼び出しの引数・`go` に渡す(別名で書かれうる)。**配列の値の `range` は、コピーを回すので、ループの中の書き込みは U にしない**(array-first / array-second。型で決まる)。
    - `defer`: ループの中にあって、引数かレシーバがループのインデックスで変わる(旧 `seqnotes.go` の `variesByLoopIndex`)。
    - チャネル: 受けに届く(その受けより前に実行されうる)**送りが 2 つ以上**、またはループの中の送り、受けがループの中でその後ろに送りがある(旧 `noteChanRecv`: `ChanTwoU` / `ChanLoopU` / `ChanRecvLoopU` / `ChanBranchU`)。数えるのは**チャネルのセル**に書く命令。同じ関数で作って他へ渡さないチャネルは、命令だけで数えられる(chan-recv、select-default、select-recv の 3 行)。
-     `go` の関数や無名関数に渡すチャネル(go-args、go-call、go-capture、handoff の 4 行)は、別の関数の送りを数える必要がある。固定点が終わったあとのチャネルのセルへの書き込みの命令の集合(`cellorder.go` が非エスケープの alloc について作る書き込みの記録の、エスケープするセル版)を数えることになる。ここは足す部分が大きい。
+     `go` の関数や無名関数に渡すチャネル(go-args、go-call、go-capture、handoff の 4 行と、commclause--send-handoff の handoff の 1 行)は、別の関数の送りを数える必要がある。固定点が終わったあとのチャネルのセルへの書き込みの命令の集合(`cellorder.go` が非エスケープの alloc について作る書き込みの記録の、エスケープするセル版)を数えることになる。ここは足す部分が大きい。
    - 上のどれも判定できない(ブロックが多い、例外辺がある、歩数の上限、`interface` 越し)ときは U。
-4. **段階:** (1) 同じ関数で閉じる範囲(chan-recv、select-default、select-recv、array-first、array-second の **5 行**)だけを外す案、(2) 送りの数を関数をまたいで数えて、go の 4 行も外す(**合わせて 9 行**)。Dart は、`yield`・`for` の IR にループの辺と書き込みの命令の形が Go と違い(`cellorder.go` が Dart は全部読みに倒す: 例外辺)、`seqnotes` の形をそのまま使えない。Dart の 7 行(A)を外すには、Dart の IR の側で「`yield` が 1 回、`for` の本体がそのコンテナに書かない」を言えるようにする必要がある。
-5. **効果(見込み):** Go の `match_caveat` 39 → 34(段階 1)または 30(段階 2)、`match` 84 → 89 または 93。Dart は最大で `match_caveat` 38 → 31、`match` 271 → 278(v0.2.0)。ほかの行の分類は動かさない。
+4. **段階:** (1) 同じ関数で閉じる範囲(chan-recv、select-default、select-recv、array-first、array-second と、増えた default-ready、nil-other、recv-assign、recv-ok-value、recv-value の **10 行**)だけを外す案、(2) 送りの数を関数をまたいで数えて、go の 4 行と commclause--send-handoff の handoff も外す(**合わせて 15 行**)。Dart は、`yield`・`for` の IR にループの辺と書き込みの命令の形が Go と違い(`cellorder.go` が Dart は全部読みに倒す: 例外辺)、`seqnotes` の形をそのまま使えない。Dart の 7 行(A)を外すには、Dart の IR の側で「`yield` が 1 回、`for` の本体がそのコンテナに書かない」を言えるようにする必要がある。
+5. **効果(見込み):** Go の `match_caveat` 55 → 45(段階 1)または 40(段階 2)、`match` 173 → 183 または 188(v0.2.0)。Dart は最大で `match_caveat` 38 → 31、`match` 271 → 278(v0.2.0)。ほかの行の分類は動かさない。
    rangestmt--map の 2 行は、B の注が残るので `match_caveat` のまま(B は別の作業)。
 
 ### 3. 保証(外してはいけないものを外さない)
 
-- **D〜F の 4 行(`uncertain_false_positive`)が注を失わない:** 4 行はどれも U の形(rangestmt--slice ctrl-1 と rangestmt--array-pointer ctrl-1: ループが回している要素に書く / deferstmt--loop ctrl-1: ループの中の `defer` / sendstmt--buffered ctrl-1: 同じチャネルへの送り 2 つ)。判定は、上の U の定義が**偽の否定**(U なのに N と言う)を出さないこと。守り方は 3 つ:
+- **D〜F の 4 行(`uncertain_false_positive`)が注を失わない:** 4 行はどれも U の形(rangestmt--slice ctrl-1 と rangestmt--array-pointer ctrl-1: ループが回している要素に書く / deferstmt--loop ctrl-1: ループの中の `defer` / sendstmt--buffered ctrl-1: 同じチャネルへの送り 2 つ)。v0.2.0 で増えた exprstmt--receive ctrl-1(同じチャネルへの送り 2 つ)も、同じ U の形である。判定は、上の U の定義が**偽の否定**(U なのに N と言う)を出さないこと。守り方は 3 つ:
   (a) `testdata/go/cases/seqorder` の U のケースが、注を持つことを `seqnotes_test.go` が確かめる(今ある `want`)。N のケースは、注が**ない**ことを確かめる側に変える(今は「N でも要素や チャネルを読めば注がある」と書いてあるのを、逆にする)。D〜F の 4 行と同じ形(bench の `ctrl_1`)を `seqorder` に足して、U として pin する。
-  (b) `make bench-flow` の `rows.tsv` を前後で比べる。許す変化は「上の N の 9 行(Dart は A の 7 行)が `match_caveat` → `match`」だけ。D〜F の 4 行が `false_positive` になれば、`baseline.json` の `false_positive`(今は Go・Dart とも 0)を超えるので、`benchcmp ratchet` が落ちる(`uncertain_false_positive` の数は baseline にはないので、行の比較も要る)。
+  (b) `make bench-flow` の `rows.tsv` を前後で比べる。許す変化は「上の N の 15 行(Dart は A の 7 行)が `match_caveat` → `match`」だけ。D〜F の 4 行(と exprstmt--receive ctrl-1)が `false_positive` になれば、`baseline.json` の `false_positive`(今は Go 1、Dart 0。Go の 1 行は commclause--nil-channel ctrl-1: `false-positives-go.md`)を超えるので、`benchcmp ratchet` が落ちる(`uncertain_false_positive` の数は baseline にはないので、行の比較も要る)。
   (c) 判定できないものは全部 U(注を残す)。外すのは、N と**言い切れた**ときだけ。
 - **サイレントな見逃しが増えない:** 外すのは finding の経路の注だけ。流れ・finding の id・全体の `uncertainties` は変えない(`uncertain_miss` の行が持つのは全体の uncertainty で、動かない)ので、`silent_miss` は 0 のまま、`uncertain_miss` → `silent_miss` もない。
   前後で `rivus analyze` の finding の id の集合が同じことを、`seqorder` と bench の `rows.tsv` と、実際のコード(#810 の memos と同じ `rivus analyze -detail summary ./...`)で確かめる。
@@ -251,7 +265,7 @@ flow.sh が呼ぶ benchcmp は `-no-builtin-sources-sinks -no-project-rules -num
 ### A は Go の #820 と同じか
 
 同じ。7 行とも、注が付いた命令(`yield`、`for` / `await for` の読み)は「全部の要素を和集合で見る」だけで、順番を使わない(上の「1'. Dart」: `yield` は 1 回、ループは `r = x` のようにスカラーを上書きするだけ、`for` の本体はコンテナに書かない)。
-Go の N の 9 行(array-first、chan-recv など)と同じ形で、「`range` は全部の要素を、`yield` は 1 回で、それを全部読む」。不確かに見せているだけで、注は要らない。
+Go の N の 15 行(array-first、chan-recv など)と同じ形で、「`range` は全部の要素を、`yield` は 1 回で、それを全部読む」。不確かに見せているだけで、注は要らない。
 
 Go の絞り方の案(「注に原因の印を付け、固定点のあとの finding を作るときに、順番が結果に効く形(U)でなければ外す」)を Dart にも使えるか: **考え方は使える。そのまま使うには足りないものがある。**
 
