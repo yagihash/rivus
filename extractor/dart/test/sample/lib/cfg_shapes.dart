@@ -42,3 +42,21 @@ void shortCircuit(bool a, bool b) {
   }
   work(a ? 1 : 2);
 }
+
+// A call of a member that has two implementations stays a call through the interface (a dynamic one with its
+// candidates); one that has a single implementation in the project is a static call (see static_member_test.dart).
+abstract class Speaker {
+  String speak();
+}
+
+class Quiet implements Speaker {
+  @override
+  String speak() => '';
+}
+
+class Loud implements Speaker {
+  @override
+  String speak() => '!';
+}
+
+String speakVia(Speaker s) => s.speak();
