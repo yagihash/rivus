@@ -13,6 +13,9 @@
     {"name": "dyn", "gen_shapes": "dyn", "param": "impls", "base": 200, "fixed": {"callers": 20}},
     {"name": "giant", "gen_shapes": "giant", "param": "giant", "base": 1000},
     {"name": "selfcopy", "gen_shapes": "selfcopy", "param": "copies", "base": 40},
-    {"name": "middleware", "gen_shapes": "middleware", "param": "ops", "base": 40}
+    {"name": "middleware", "gen_shapes": "middleware", "param": "ops", "base": 40},
+    {"name": "callchain", "gen_shapes": "callchain", "param": "calls", "base": 100},
+    {"name": "closures", "gen_shapes": "closures", "param": "closures", "base": 50},
+    {"name": "deepstruct", "gen_shapes": "deepstruct", "param": "depth", "base": 20}
   ]
 }

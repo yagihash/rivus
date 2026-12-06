@@ -114,3 +114,10 @@ footer { margin-top: 48px; color: var(--mute); font-size: 14px; }
   .trend table { display: block; overflow-x: auto; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+/* the section of the scale watch (scale.jq) */
+.trend table.scale { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.trend table.scale th, .trend table.scale td { padding: 6px 8px; border-top: 1px solid var(--rule); text-align: left; vertical-align: top; font-size: 14px; }
+.trend table.scale .r { text-align: right; }
+.trend table.scale svg.sp { display: inline-block; width: 120px; height: 30px; max-height: none; vertical-align: middle; }
+.trend table.scale .spv { margin-left: 6px; font-variant-numeric: tabular-nums; }
+.trend .ngr { color: var(--silent_miss); font-weight: 700; }

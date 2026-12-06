@@ -23,6 +23,9 @@
 #                  "line_only":{<class>:n}, "approx":{<class>:n}} (the last two as in coverage.json; the lines of older commits do not have them: a reader takes
 #                  a missing one as unknown, not 0).
 #                  A commit that is already in the file is not added again.
+#                  The line of a commit that the scale watch (scripts/ci/scale-watch.sh) measured has one more field, "scale": {"time", "elapsed_seconds", "ok", "shapes":
+#                  [{"name","param","limit","gate":[..],"runs":[{"n","work":{<count>:n},"duration_ms","wall_ms","peak_memory_bytes"}],"ratios":[the gated ones: {"metric","from_n","to_n","ratio","infinite","ok"}]}]};
+#                  a line without it was not measured (a push of a pull request is never). coverage.json has the same "scale" (null when not measured). The page has a section of it.
 #   latest/        the files of the artifact (rows.tsv, summary.md) as they are.
 source "$(dirname "$0")/lib.sh"
 art=${1:?usage: pages-build.sh <artifact directory> <site directory>}
@@ -35,6 +38,9 @@ command -v jq >/dev/null || die "jq is needed"
 rivus_sha=$(sed -n 's/^- rivus: //p' "$art/summary.md" | head -1)
 bench_sha=$(sed -n 's/^- rivus-bench: //p' "$art/summary.md" | head -1)
 [ -n "$rivus_sha" ] && [ -n "$bench_sha" ] || die "summary.md has no '- rivus:' or '- rivus-bench:' line"
+
+# The scale watch runs here, on a push only (it logs that it did not run otherwise); its files are in $art/scale and go into latest/ with the rest. A gate that fails fails here.
+scripts/ci/scale-watch.sh "$art/scale"
 
 mkdir -p "$site/latest"
 cp -R "$art"/. "$site/latest"/
@@ -57,12 +63,20 @@ cov=$(jq -n --slurpfile rows_a "$tmp/rows.json" --argjson classes "$classes" --a
     languages: ($rows | map(.lang) | unique),
     total: ($rows | tally), line_only: ($rows | marked("line_only")), approx: ($rows | marked("approx")),
     langs: ($rows | group_by(.lang) | map({key: .[0].lang, value: {total: tally, line_only: marked("line_only"), approx: marked("approx"), kinds: (group_by(.kind) | map({key: .[0].kind, value: tally}) | from_entries)}}) | from_entries) }')
+# The scale watch of this run, as it goes into the history: the counts of work, the times and the memory of every size, and the ratios that are gated.
+scale=null
+if [ -s "$art/scale/scale.json" ]; then
+  scale=$(jq -c '{time, elapsed_seconds, ok, shapes: [.shapes[] | {name, param, limit: .max_ratio, gate, runs: [.runs[] | {n, work, duration_ms, wall_ms, peak_memory_bytes}],
+    ratios: [.ratios[] | select(.gated) | {metric, from_n: .from_n, to_n: .to_n, ratio, infinite: (.infinite // false), ok}]}]}' "$art/scale/scale.json")
+  need_nonzero "shapes of the scale watch" "$(jq '.shapes | length' <<<"$scale")"
+fi
+cov=$(jq --argjson scale "$scale" '. + {scale: $scale}' <<<"$cov")
 jq -S . <<<"$cov" > "$site/coverage.json"
 
 # History: append this commit unless it is there already. No history is an empty start.
 hist=$site/history.jsonl
 [ -f "$hist" ] || : > "$hist"
-line=$(jq -c '{rivus, rivus_bench, total, langs: (.langs | map_values(.total)), line_only, approx}' <<<"$cov")
+line=$(jq -c '{rivus, rivus_bench, total, langs: (.langs | map_values(.total)), line_only, approx} + (if .scale != null then {scale} else {} end)' <<<"$cov")
 if [ -n "$(jq -c --arg r "$rivus_sha" 'select(.rivus == $r)' "$hist")" ]; then
   log "history.jsonl already has $rivus_sha"
 else
@@ -72,7 +86,7 @@ fi
 # The page: the program is scripts/ci/pages/index.jq, the style is scripts/ci/pages/site.css (copied to the site).
 pages_dir=$(dirname "$0")/pages
 cp "$pages_dir/site.css" "$site/site.css"
-jq -n -r --argjson cov "$cov" --slurpfile rows "$tmp/rows.json" --argjson classes "$classes" --rawfile hist "$hist" -f "$pages_dir/index.jq" > "$site/index.html"
+jq -n -r --argjson cov "$cov" --slurpfile rows "$tmp/rows.json" --argjson classes "$classes" --rawfile hist "$hist" -L "$pages_dir" -f "$pages_dir/index.jq" > "$site/index.html"
 touch "$site/.nojekyll"
 need_nonzero "files in latest/" "$(find "$site/latest" -type f | wc -l | tr -d ' ')"
 need_nonzero "lines of history.jsonl" "$(wc -l < "$hist" | tr -d ' ')"
