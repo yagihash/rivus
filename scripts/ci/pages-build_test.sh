@@ -106,6 +106,15 @@ mk "$t/sf" jjjj
 ! SCALE_WATCH="$t/scale-fail.sh" scripts/ci/pages-build.sh "$t/sf" "$t/site7" >/dev/null 2>&1 || die "a failed scale gate passed"
 check "history line of a failed gate" "$(jq -c 'select(.rivus == "jjjj") | .scale.ok' "$t/site7/history.jsonl")" false
 grep -q 'ゲート: 失敗' "$t/site7/index.html" || die "the page does not say the gate failed"
+# with $PAGES_GATE_FAILED_FILE (as pages.yml runs it) the script succeeds and says so in that file, so that the workflow can publish and fail after
+mk "$t/sf2" llll
+PAGES_GATE_FAILED_FILE="$t/flag" SCALE_WATCH="$t/scale-fail.sh" scripts/ci/pages-build.sh "$t/sf2" "$t/site9" >/dev/null 2>&1 || die "a failed gate with the file for it failed the script"
+[ -s "$t/flag" ] || die "a failed gate did not write the file for it"
+grep -q 'ゲート: 失敗' "$t/site9/index.html" || die "no failed gate in the page of the run with the file"
+rm -f "$t/flag"
+mk "$t/sf3" mmmm
+PAGES_GATE_FAILED_FILE="$t/flag" scripts/ci/pages-build.sh "$t/sf3" "$t/site10" >/dev/null 2>&1 || die "a run without a failed gate failed"
+[ ! -e "$t/flag" ] || die "the file for a failed gate was written without one"
 [ -s "$t/site7/latest/scale/scale.json" ] || die "the report of the failed gate is not in latest/"
 check "values of the failed gate in coverage.json" "$(jq -c .scale.ok "$t/site7/coverage.json")" false
 # a watch that could not measure (no report) stops the build at once, with nothing published

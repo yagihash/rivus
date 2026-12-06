@@ -102,4 +102,13 @@ jq -n -r --argjson cov "$cov" --slurpfile rows "$tmp/rows.json" --argjson classe
 touch "$site/.nojekyll"
 need_nonzero "files in latest/" "$(find "$site/latest" -type f | wc -l | tr -d ' ')"
 need_nonzero "lines of history.jsonl" "$(wc -l < "$hist" | tr -d ' ')"
-[ "$scale_failed" -eq 0 ] || die "the gate of scale failed: the page and the history are published with it (see ゲート: 失敗 in the section of the scale)"
+# A failed gate: the site is complete here. With $PAGES_GATE_FAILED_FILE set (pages.yml sets it), this script only writes that file and succeeds, so that the workflow publishes
+# the site and fails afterwards (a step that fails would stop the upload and the deploy). Without it, this script fails itself.
+if [ "$scale_failed" -eq 1 ]; then
+  if [ -n "${PAGES_GATE_FAILED_FILE:-}" ]; then
+    echo "the gate of scale failed" > "$PAGES_GATE_FAILED_FILE"
+    log "the gate of scale failed: the site is built with it; $PAGES_GATE_FAILED_FILE says so, and the workflow fails after the deploy"
+  else
+    die "the gate of scale failed: the page and the history are built with it (see ゲート: 失敗 in the section of the scale)"
+  fi
+fi
