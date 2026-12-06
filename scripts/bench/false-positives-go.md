@@ -202,19 +202,11 @@ var a struct{ f string }; a.f = source(); a.f = "k"; sink(a.f)   // 構造体の
 
 ### D 要素の上書き、E defer の順、F チャネルの順(4 行: rangestmt--slice、rangestmt--array-pointer、deferstmt--loop、sendstmt--buffered)
 
-解析では直さず、原因の命令の uncertainty として、プログラム全体の `uncertainties`(フィクスチャの関数の位置つき)に出すようにした(`internal/taint/seqnotes.go`)。流れそのものは変わらない(見つける流れも、見つけない流れも、同じ)。経路の注 `container_element_imprecision` と `concurrency` は今までどおり finding にもある。
+解析では直さず、経路の注(finding 自身の `uncertainties` の `container_element_imprecision` と `concurrency`)で足りる、とした。一度は、原因の命令の uncertainty を、関数の構造だけから見つけて、プログラム全体の `uncertainties` にも出した(`internal/taint/seqnotes.go`、#810、#814)が、やめた(ユーザーの決定、2026-12-06)。流れそのものは変わらない。
 
-この 4 行は、`c26cdb5e`(benchcmp が、検出した行の uncertainty を finding 自身の uncertainties から数える)のあとは、もともと「uncertainty つきの誤検出」に数えられていて、`make bench-flow` の誤検出(uncertainty なし)は 0 のままである。このタスクで benchcmp の行の分類は動かない(下の「前後」)。足したものは、全体の一覧に出る原因の記録である。
+やめた理由: `c26cdb5e`(benchcmp が、検出した行の uncertainty を finding 自身の uncertainties から数える)のあとは、全体の一覧に足してもベンチの分類は変わらない(`baseline.json` も動かなかった)。この 4 行の finding には、経路の注がもともと付いている。実際のコードでは、この 3 つの形(ワーカーのプール、ループの中の defer、要素の書き換え)はよくあり、finding と関係なく全体の一覧に出ると数が膨らむ。operator が memos で測った(#810 の前後、`rivus analyze -detail summary ./...`): 全体の `uncertainties` は 6286 → 6287 で、増えた 1 件(`range_write`、`store.ValidateInstanceUsageLimitsSetting`)はどの finding にも関わらず、ベンチにも利用者にも効いていなかった。
 
-出す条件は、構造だけから、解析の前に決める(実行ごとに同じ答え)。探索の仕事の量には、関数ごとに歩数の上限(`seqWorkLimit`、数で決まる。時計に依らない)がある。上限に届いた関数(ブロックが 4096 を超える関数を含む)は、決めきれなかった読み・呼び出し・受けに注を出す側に倒し、注の `detail` に「探索を上限で切った」と書く。Go の関数だけ(`.go` のファイル)、依存の関数は除く。
-
-- D(`container_element_imprecision`、読みの命令): go/ssa は、スライス・配列・配列のポインタの `range` を、インデックスのループにするので、要素の読みは「ループの φ をインデックスにした `index_load`」である。その読みのあるループ(読みのブロックから戻ってこられるブロック)の中に、同じコンテナ(`locs` の root が重なる。別名を含む)への `index_store` があり、そのインデックスが読みのインデックスと同じ値でないとき、出す。`s[i] = f(s[i])` のように、毎回、読む要素を書く形は出さない。別のコンテナへの書き込み、ループの外の書き込み(前でも後でも)、書き込みのないループも出さない。読みの命令には位置がないので、位置は、畳んだアドレスの位置、なければ書き込みの位置にする。`for i := 0; i < n; i++ { ... s[i] ... s[j] = ... }` も同じ形なので出る(どちらも、順を見ていない)。`store` と `field_store`(構造体の要素のフィールド)への書き込みは見ない。
-- E(`container_element_imprecision`、呼び出しの命令): ループの中の `defer` の呼び出しで、引数のどれかが、ループの φ(またはそれから計算した値)をインデックスにした `index_load` で読んだ値(コピー・変換・フィールド・load をはさんでもよい)のとき、出す。ループの外の `defer`、ループの中でも引数がループに変わらないもの(`defer f(&x, v)`)は出さない。要望の「同じセルへの書き込み」の条件は、書き込みが呼び先の中にあるので、ここでは見ない(引数の読みで足りる形だけを見る)。そのため `defer mu.Unlock()` のような受け手だけの defer は出ない。`sg.InstrInfo` に `Defer` を足した(`ir.Instr.Defer` を持ち越す)。
-- F(`concurrency`、受けの命令): 同じ関数の中で、受けるのと同じチャネル(`locs` の root が重なる)へ 2 回以上送るとき(ループの中の送りは 2 回とする)、受けで出す。**(その後絞った: 受けより前に届く送りだけを数える。送りが受けと同じブロックで前にある、または送りのブロックから受けのブロックへ制御の流れが届く。受けより後ろの送り(`ch <- a; <-ch; ch <- b`)と、受けに続かない別の分岐の送りは数えない。受けの前に複数の送りが届く形(`ch <- a; ch <- b; <-ch`、別々の分岐の送りが合流して受ける形、ループの中の送り)では注が残る。)**送りが 1 回だけ、別のチャネルへの送りだけ、は出さない。先入れ先出しの数え方で直す案は取らなかった(バッファの大きさ、`select`、ゴルーチンをまたぐ受け、で意味が変わるので、広い範囲で正しくするには別のモデルが要る)。
-
-既定のフラグ(`-numeric-taint` なし)でも効く。`testdata/go/cases/seqorder` は `string` で、`internal/taint/seqnotes_test.go` が既定のオプションで、出す形(名前が `U`)と出してはいけない対照(名前が `N`)の両方を確かめる。
-
-前後(`make bench-flow`、Go、`rows.tsv` は 1 行も変わらない): 正しく検出 61、正しく検出(注意つき)62、サイレントな見逃し 0、uncertainty つきの見逃し 5、誤検出 0、uncertainty つきの誤検出 4、検出なし(正常)91。Dart は、この環境では測れなかった(Go だけの変更で、`.go` のファイルの関数にしか出さない)。
+前後(`make bench-flow` 相当、Go): `rows.tsv` の D〜F の 4 行(rangestmt--slice、rangestmt--array-pointer、deferstmt--loop、sendstmt--buffered の `ctrl_1`)は `uncertain_false_positive` のまま、Go の `baseline.json` の数は動かない。既定のフラグ(`-numeric-taint` なし)で測った。`testdata/go/cases/seqorder` は `internal/taint/seqnotes_test.go` が、全体の一覧に構造だけから作った注がないことと、流れのある形の finding に経路の注があることを確かめる。
 
 ## 直す順の提案
 
