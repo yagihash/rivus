@@ -599,6 +599,13 @@ class _Index extends RecursiveAstVisitor<void> {
     super.visitMixinDeclaration(node);
   }
 
+  /// `class C = A with M;`: a class of its own, which applies the mixins (what a `super` in them reaches depends on it).
+  @override
+  void visitClassTypeAlias(ClassTypeAlias node) {
+    _type(node.declaredFragment?.element);
+    super.visitClassTypeAlias(node);
+  }
+
   @override
   void visitEnumDeclaration(EnumDeclaration node) {
     _type(node.declaredFragment?.element);

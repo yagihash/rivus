@@ -360,6 +360,15 @@ List<String>? _argNames(ExecutableElement? callee, int n, {bool recv = false}) {
   ];
 }
 
+/// The mixin whose body [n] is in, if any.
+InterfaceElement? _enclosingMixin(AstNode n) {
+  for (AstNode? x = n; x != null; x = x.parent) {
+    if (x is MixinDeclaration) return x.declaredFragment?.element;
+    if (x is ClassDeclaration || x is EnumDeclaration || x is ExtensionDeclaration || x is ExtensionTypeDeclaration) return null;
+  }
+  return null;
+}
+
 /// Emits a call. [base] is the receiver of an instance method.
 int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartType? resultType, AstNode n, Pos at,
     {bool isGetter = false, ArgumentList? argList, List<AstNode?> slots = const []}) {
@@ -381,6 +390,9 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
       (n is BinaryExpression && n.leftOperand is SuperExpression) ||
       (n is IndexExpression && n.target is SuperExpression);
   final cls = isMethod ? el.enclosingElement as InterfaceElement : null;
+  // `super.m()` in the body of a mixin runs what comes next in the order in which each class applies the mixin
+  final superMixin = isSuper && isMethod ? _enclosingMixin(n) : null;
+  final superCands = superMixin == null ? const <String>[] : f.prog.superCandidates(superMixin, el);
   // A member of a class of the project that has one candidate is called directly (a closed world: see Program.singleRootCandidate)
   final single = isMethod && !isSuper ? f.prog.singleRootCandidate(el, cls!) : null;
   if (single != null) {
@@ -391,6 +403,20 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
       ..['recv'] = true
       ..['closed_world'] = true;
     if (f.prog.closedWorldDoubt) callee_['closed_world_doubt'] = true;
+  } else if (superCands.length == 1 && f.prog.rootClasses.contains(classKey(superMixin!)) && f.prog.bodies.contains(superCands.single)) {
+    // every application of a mixin of the project is read (a closed world, as for singleRootCandidate): one next member is the callee
+    callee_
+      ..['kind'] = 'static'
+      ..['func'] = superCands.single
+      ..['symbol'] = sym
+      ..['recv'] = true
+      ..['closed_world'] = true;
+    if (f.prog.closedWorldDoubt) callee_['closed_world_doubt'] = true;
+  } else if (superCands.isNotEmpty) {
+    callee_
+      ..['kind'] = 'dynamic'
+      ..['symbol'] = sym
+      ..['candidates'] = superCands;
   } else if (isMethod && !isSuper) {
     callee_
       ..['kind'] = 'dynamic'
