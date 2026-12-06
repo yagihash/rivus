@@ -16,6 +16,9 @@ out=${1:-bench-out}
 export BENCH_LANGS=${BENCH_LANGS:-go,dart}
 command -v jq >/dev/null || die "jq is needed"
 mkdir -p "$out"
+# every temporary file of this script lives in one directory, removed when the script ends
+work=$(mktemp -d "$TMP_DIR/bench-calls.XXXXXX")
+trap 'rm -rf "$work"' EXIT
 make bench-calls BENCH_OUT="$out"
 
 # the classes of benchcmp (scripts/benchcmp/calls_classify.go); the 6th column of calls.tsv
@@ -36,19 +39,18 @@ $bad"
   for l in "${langs[@]}"; do
     need_nonzero "call rows classified ($l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l && $6 != "extra" && $6 != "extra_unprobed" { n++ } END { print n + 0 }' "$tsv")"
     # the counts of calls.json are those of the rows
-    awk -F'\t' -v l="$l" 'NR > 1 && $1 == l { c[$6]++ } END { for (k in c) print k, c[k] }' "$tsv" | sort >"$TMP_DIR/calls-rows.$$"
-    jq -r --arg l "$l" '.[$l] | to_entries[] | select(.key != "lines" and .value > 0) | "\(.key) \(.value)"' "$dir/calls.json" | sort >"$TMP_DIR/calls-json.$$"
-    cmp -s "$TMP_DIR/calls-rows.$$" "$TMP_DIR/calls-json.$$" || die "the counts of calls.json ($l) differ from the rows of calls.tsv"
+    awk -F'\t' -v l="$l" 'NR > 1 && $1 == l { c[$6]++ } END { for (k in c) print k, c[k] }' "$tsv" | sort >"$work/calls-rows"
+    jq -r --arg l "$l" '.[$l] | to_entries[] | select(.key != "lines" and .value > 0) | "\(.key) \(.value)"' "$dir/calls.json" | sort >"$work/calls-json"
+    cmp -s "$work/calls-rows" "$work/calls-json" || die "the counts of calls.json ($l) differ from the rows of calls.tsv"
     [ "$(jq --arg l "$l" '.[$l].lines' "$dir/calls.json")" = "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l && $6 != "extra" && $6 != "extra_unprobed" { n++ } END { print n + 0 }' "$tsv")" ] || die "lines of calls.json ($l) differ from the rows of calls.tsv"
   done
-  rm -f "$TMP_DIR/calls-rows.$$" "$TMP_DIR/calls-json.$$"
 }
 check_rows "$out"
 
 # the ratchet: calls.json against the baseline, then the baseline against the one of the base. benchcmp is built first and then run (not `go run`): the
 # messages of the go command must not mix into calls-summary.md.
 baseline=${BENCH_CALLS_BASELINE:-scripts/bench/calls-baseline.json}
-benchcmp=$(mktemp -d "$TMP_DIR/benchcmp.XXXXXX")/benchcmp
+benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
 ratchet_status=0
 ratchet_out=$("$benchcmp" calls-ratchet -counts "$out/calls.json" -baseline "$baseline" 2>&1) || ratchet_status=$?
@@ -65,7 +67,7 @@ base_file=${BENCH_CALLS_BASE_BASELINE:-}
 if [ -z "$base_file" ] && [ -n "${BASE_SHA:-}" ]; then
   if git fetch --quiet --depth=1 origin "$BASE_SHA" 2>/dev/null; then
     if git cat-file -e "$BASE_SHA:scripts/bench/calls-baseline.json" 2>/dev/null; then
-      base_file=$(mktemp "$TMP_DIR/calls-base.XXXXXX")
+      base_file=$work/calls-base.json
       git show "$BASE_SHA:scripts/bench/calls-baseline.json" >"$base_file"
     else
       base_out="benchcmp calls-ratchet -base: skipped (the base commit $BASE_SHA has no scripts/bench/calls-baseline.json yet)"
@@ -98,8 +100,8 @@ fi
 cat "$out/calls-summary.md" >&2
 
 if [ "${BENCH_CALLS_REPEAT:-}" = 1 ]; then
-  again=$(mktemp -d "$TMP_DIR/bench-calls-again.XXXXXX")
-  trap 'rm -rf "$again"' EXIT
+  again=$work/again
+  mkdir -p "$again"
   # not the kept analysis: the second run is a whole one
   env -u BENCH_ANALYSIS_DIR make bench-calls BENCH_OUT="$again"
   check_rows "$again"
