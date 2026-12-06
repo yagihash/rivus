@@ -69,6 +69,11 @@ func callsOf(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*CallRe
 	if res.Uncertainties, err = ParseCallUncertainties(bytes.NewReader(analysis), src); err != nil {
 		return nil, fmt.Errorf("rivus analyze: %w", err)
 	}
+	unresolved, err := ParseCallUnresolved(bytes.NewReader(edges), src)
+	if err != nil {
+		return nil, fmt.Errorf("rivus graph calls: %w", err)
+	}
+	res.Uncertainties = append(res.Uncertainties, unresolved...)
 	return res, nil
 }
 

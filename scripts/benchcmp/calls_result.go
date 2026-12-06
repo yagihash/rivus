@@ -59,7 +59,9 @@ type callLineJSON struct {
 	Site   string `json:"site"`
 	Kind   string `json:"kind"`
 	Caller string `json:"caller"`
-	Callee *struct {
+	// Unresolved is set on a call that has no function to reach ("no_candidates").
+	Unresolved string `json:"unresolved"`
+	Callee     *struct {
 		ID     string `json:"id"`
 		Symbol string `json:"symbol"`
 		Decl   string `json:"decl"`
@@ -130,7 +132,7 @@ func ParseCallUncertainties(r io.Reader, src *Source) ([]SiteUncertainty, error)
 			continue
 		}
 		p := Pos{File: filepath.Base(u.Pos.File), Line: u.Pos.Line, Col: u.Pos.Column}
-		out = append(out, SiteUncertainty{At: src.normalize(p), Kind: u.Kind})
+		out = append(out, SiteUncertainty{At: src.normalize(p), Kind: "analysis:" + u.Kind})
 	}
 	return out, nil
 }
@@ -147,4 +149,36 @@ func (r *CallResult) uncertaintyKindsAt(site Pos) []string {
 	}
 	sort.Strings(kinds)
 	return kinds
+}
+
+// ParseCallUnresolved reads the calls of the output of `rivus graph calls` that the call graph itself says it could not resolve (no callee at all:
+// "unresolved": "no_candidates"), as uncertainties at the place of the call. The analysis says nothing of a call in a function that no tainted value
+// reaches (it follows values, not every call), so the call graph is where the unresolved call is recorded; it is a statement of rivus at the call, not a
+// silent loss. The kind is "graph:" and the reason the graph gives (the ones of the analysis start with "analysis:", so that the row says where an uncertainty comes from).
+func ParseCallUnresolved(r io.Reader, src *Source) ([]SiteUncertainty, error) {
+	var out []SiteUncertainty
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<22)
+	for n := 1; sc.Scan(); n++ {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		var l callLineJSON
+		if err := json.Unmarshal([]byte(line), &l); err != nil {
+			return nil, fmt.Errorf("line %d: %w", n, err)
+		}
+		if l.Schema != callsSchema {
+			return nil, fmt.Errorf("line %d: schema %q, not %q", n, l.Schema, callsSchema)
+		}
+		if l.Unresolved == "" || l.Site == "" {
+			continue
+		}
+		site, err := parseLoc(l.Site)
+		if err != nil {
+			return nil, fmt.Errorf("line %d: site: %w", n, err)
+		}
+		out = append(out, SiteUncertainty{At: src.normalize(site), Kind: "graph:" + l.Unresolved})
+	}
+	return out, sc.Err()
 }
