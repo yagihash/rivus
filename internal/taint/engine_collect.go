@@ -251,6 +251,7 @@ func (e *Engine) collect(st Stats) *Result {
 	if e.opts.PassStats {
 		res.Stats.UnmodeledTop = e.unmodeledTop(res.Findings)
 		res.Stats.PackagesTop = e.packagesTop()
+		res.Stats.SlowestFuncs = e.slowestFuncs()
 		res.Stats.SummarySizes = e.summarySizes()
 		res.Stats.LargestSCCPackages = e.largestSCCPackages()
 		res.Stats.DispatchCandidates = e.dispatchCandidates()

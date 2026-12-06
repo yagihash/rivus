@@ -37,6 +37,8 @@ type Stats struct {
 	// PackagesTop and DispatchCandidates are the same kind: where the work went, by package, and how many
 	// functions the dynamic calls may reach.
 	PackagesTop []PackageStat `json:"packages_top,omitempty"`
+	// SlowestFuncs is the 10 functions with the longest single analysis (-pass-stats; times are a clock).
+	SlowestFuncs []SlowFunc `json:"slowest_funcs,omitempty"`
 	// LargestSCCPackages is the packages of the functions of the largest component, the 10 with the most (-pass-stats).
 	// It is made from the call graph before the analysis starts, so a run that timed out has it too.
 	LargestSCCPackages []SCCPackage `json:"largest_scc_packages,omitempty"`

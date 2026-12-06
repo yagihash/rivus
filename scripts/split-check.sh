@@ -14,7 +14,7 @@
 #   result.json      the whole result of rivus analyze, normalized
 # What is left out of the comparison, because it changes from run to run: the revision and the absolute paths (the repository is written as
 # <root>), the times (every key of stats that ends in _ms: duration_ms, own_spent_ms, dep_spent_ms, ...), the memory and the GC (memory_*, live_heap_max_bytes, gc_cpu_fraction, ...),
-# the host (go_version), and the order of the functions of stats.packages_top that a clock sets.
+# the host (go_version), and the order of the functions of stats.packages_top that a clock sets, and stats.slowest_funcs (a list by the clock).
 # Inputs: testdata/go, testdata/go-curated, testdata/ir/dart_exceptions.jsonl (-ir), and the Dart project of testdata/dart-curated
 # when its dependencies are prepared (package_config.json) and rivus-dart is there. Rust is not run (the build of it needs the sandbox of the
 # system): RIVUS_SPLIT_CHECK_RUST=1 adds testdata/rust-curated.
@@ -53,7 +53,7 @@ norm='
   def drop_volatile:
     del(.target.revision, .summary.go_version, .summary.gc_cpu_fraction, .summary.live_heap_max_bytes,
         .summary.memory_peak_bytes, .summary.memory_limit_bytes, .summary.memory_limit_source, .summary.memory_limit_exceeded)
-    | if .stats then .stats |= (del(.packages_top) | walk(if type == "object" then with_entries(select(.key | test("_ms$") | not)) else . end)) else . end;
+    | if .stats then .stats |= (del(.packages_top, .slowest_funcs) | walk(if type == "object" then with_entries(select(.key | test("_ms$") | not)) else . end)) else . end;
   drop_volatile'
 
 # run_input <name> <kind> <path> [analyze args...]: kind go|dart|rust (a directory) or ir (a JSON Lines file).

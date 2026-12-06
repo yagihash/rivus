@@ -87,6 +87,7 @@ type Engine struct {
 	unmodeled   unmodeledCount
 	traced      map[*sg.Func]bool
 	pkgs        map[string]*pkgAcc
+	slow        map[*sg.Func]*slowAcc
 	largestSCC  []*sg.Func // the functions of the largest component (-pass-stats only)
 	// dispatch caches dispatchGuards by call: what it makes depends on the call
 	// alone, and it is asked at every analysis of the function.
