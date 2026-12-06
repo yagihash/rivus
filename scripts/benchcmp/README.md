@@ -7,6 +7,8 @@ benchcmp -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-tsv rows.tsv] [-su
 benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv ...]
 ```
 
+時計の上限(`-func-timeout` など)が効いた計測は失敗にする。rivus の出力の `stats` の `load_dependent` が true、または `func_timeouts` / `run_timeouts` が 1 以上、または `timed_out` が true のとき(`load_dependent` が無い古い rivus は数で判定する)、その言語の計測は 0 以外の終了コードで終わり、分類の数を出さず、`ratchet -update`(`make bench-baseline`)も基準を書かない。結果が計算機の負荷に依り、決定的でないため。メッセージには、効いたフィクスチャと `stats` の数が出る。
+
 `-results` は `-bench`(または `$RIVUS_BENCH`)が必須: 位置の直し(下)にフィクスチャのソースが要る。
 
 `-tsv` は 1 行ごとの表(列: lang, fixture, kind, id, func, source, sink, flow, implicit, class。並びは lang, fixture, id の順)、`-summary` は言語・kind・分類ごとの数の Markdown 表(既定は標準出力、`-` も標準出力、空は出さない)。

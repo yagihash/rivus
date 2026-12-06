@@ -9,7 +9,7 @@ make scale-watch SCALE_ONLY=scc,dyn    # 一部の形だけ
 go run ./scripts/scalecmp -rivus ./rivus -config scripts/scalecmp/shapes.json -json out.json
 ```
 
-Markdown の表は標準出力、JSON は `-json` のファイル。終了コード: 0 = ゲートを全部通った、1 = ゲートに失敗(どの形、どの指標、どの段で、比がいくつかを出す)、2 = 測れなかった(形が 0、`-only` が知らない形、goscalegen / rivus の失敗、`stats` に指標がない)。測れなかったときは成功にしない。
+Markdown の表は標準出力、JSON は `-json` のファイル。終了コード: 0 = ゲートを全部通った、1 = ゲートに失敗(どの形、どの指標、どの段で、比がいくつかを出す)、2 = 測れなかった(形が 0、`-only` が知らない形、goscalegen / rivus の失敗、`stats` に指標がない)。測れなかったときは成功にしない。時計の上限(`func_timeouts` / `run_timeouts` / `timed_out`、まとめた `load_dependent`。`load_dependent` が無い古い rivus は数で判定)が効いた測定も「測れなかった」(終了コード 2)で、その形・大きさの仕事の量は決定的でないので、`history.jsonl` にも書かない。
 
 ## 何を測るか
 

@@ -249,3 +249,22 @@ func TestParseResultUnreadAndIncomplete(t *testing.T) {
 		t.Errorf("a complete run is not an error: %v", err)
 	}
 }
+
+// A limit of the clock makes the result depend on the load of the machine: the fixture is an error, so no count and no baseline come of it.
+func TestParseResultClockLimits(t *testing.T) {
+	for name, st := range map[string]string{
+		"load_dependent": `{"load_dependent":true}`,
+		"func_timeouts":  `{"func_timeouts":1}`,
+		"run_timeouts":   `{"run_timeouts":2}`,
+		"timed_out":      `{"timed_out":true}`,
+	} {
+		in := `{"findings":[],"uncertainties":[],"stats":` + st + `}`
+		if _, err := ParseResult(strings.NewReader(in), nil); err == nil || !strings.Contains(err.Error(), "clock") {
+			t.Errorf("%s: want an error, got %v", name, err)
+		}
+	}
+	ok := `{"findings":[],"uncertainties":[],"stats":{"load_dependent":false,"func_timeouts":0,"run_timeouts":0,"timed_out":false}}`
+	if _, err := ParseResult(strings.NewReader(ok), nil); err != nil {
+		t.Errorf("no limit reached is not an error: %v", err)
+	}
+}

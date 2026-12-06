@@ -123,3 +123,21 @@ func TestShippedConfig(t *testing.T) {
 		}
 	}
 }
+
+// A limit of the clock makes the counts depend on the load of the machine: not measured (an error, so exit 2 and no history line).
+func TestParseOutputClockLimits(t *testing.T) {
+	for name, st := range map[string]string{
+		"load_dependent": `"load_dependent":true`,
+		"func_timeouts":  `"func_timeouts":1`,
+		"run_timeouts":   `"run_timeouts":1`,
+		"timed_out":      `"timed_out":true`,
+	} {
+		in := `{"stats":{"passes":2,` + st + `}}`
+		if _, err := parseOutput([]byte(in), []string{"passes"}); err == nil || !strings.Contains(err.Error(), "clock") {
+			t.Errorf("%s: want an error, got %v", name, err)
+		}
+	}
+	if _, err := parseOutput([]byte(`{"stats":{"passes":2,"load_dependent":false,"func_timeouts":0}}`), []string{"passes"}); err != nil {
+		t.Errorf("no limit reached is not an error: %v", err)
+	}
+}
