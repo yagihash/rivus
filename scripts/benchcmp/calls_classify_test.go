@@ -310,47 +310,73 @@ func TestClassifyCallsNoSite(t *testing.T) {
 	}
 }
 
-// An edge to an unnamed constructor with no probe is counted apart (extra_unprobed): the ground truth cannot have it. Any other unmatched edge is extra.
+// An edge to a constructor that the list of rivus-bench names (no body, no probe) is counted apart (extra_unprobed): the ground truth cannot have it. Any
+// other unmatched edge is extra.
 func TestClassifyCallsUnprobed(t *testing.T) {
 	site := p("fixture.dart", 20, 5)
 	first := p("fixture.dart", 5, 3)
-	ctor, probedCtor, method := p("fixture.dart", 1, 1), p("fixture.dart", 9, 3), p("fixture.dart", 15, 3)
-	probed := func(q Pos) bool { return q.Line > 2 }
-	res := &CallResult{probed: probed, Edges: []CallEdge{
+	ctor, bodyCtor, method := p("fixture.dart", 1, 1), p("fixture.dart", 9, 3), p("fixture.dart", 15, 3)
+	listed := func(c Pos, id string) bool {
+		return ctorName(id) == "Box" && (c.Line == 1 || c.Line == 7) || ctorName(id) == "Box.named" && c.Line == 2
+	}
+	res := &CallResult{bodiless: listed, Edges: []CallEdge{
 		edge(site, first, "u#fixture", "u#first", "static"),
-		{Site: site, Callee: ctor, Caller: "u#fixture", CalleeID: "u#Box.new", Symbol: "u#Box.new", Kind: "static"},                        // no probe, unnamed constructor
-		{Site: site, Callee: probedCtor, Caller: "u#fixture", CalleeID: "u#Box.new", Symbol: "u#Box.new", Kind: "static"},                  // a constructor that has a probe: extra
-		{Site: site, Callee: method, Caller: "u#fixture", CalleeID: "u#Box.m", Symbol: "u#Box.m", Kind: "static"},                          // a method that has a probe: extra
-		{Site: site, Callee: p("fixture.dart", 2, 3), Caller: "u#fixture", CalleeID: "u#Box.named", Symbol: "u#Box.named", Kind: "static"}, // not an unnamed constructor: extra
+		{Site: site, Callee: ctor, Caller: "u#fixture", CalleeID: "u#Box.new", Symbol: "u#Box.new", Kind: "static"},                        // the default constructor: in the list
+		{Site: site, Callee: bodyCtor, Caller: "u#fixture", CalleeID: "u#Box.new", Symbol: "u#Box.new", Kind: "static"},                    // a constructor that has a body: not in the list, extra
+		{Site: site, Callee: method, Caller: "u#fixture", CalleeID: "u#Box.m", Symbol: "u#Box.m", Kind: "static"},                          // a method: extra
+		{Site: site, Callee: p("fixture.dart", 2, 3), Caller: "u#fixture", CalleeID: "u#Box.named", Symbol: "u#Box.named", Kind: "static"}, // a named one that the list has: extra_unprobed
 	}}
 	rows := ClassifyCalls("dart", "fx", []CallTruth{truth(site, first, "first", false)}, res)
-	if got := classes(rows); !reflect.DeepEqual(got, []string{"edge", "extra_unprobed", "extra", "extra", "extra"}) {
+	if got := classes(rows); !reflect.DeepEqual(got, []string{"edge", "extra_unprobed", "extra", "extra", "extra_unprobed"}) {
 		t.Errorf("classes = %v", got)
 	}
 	if CountCalls(rows)["dart"].Lines != 1 {
 		t.Errorf("an extra_unprobed row is not a line of the ground truth: %+v", CountCalls(rows)["dart"])
 	}
-	// without the information about the probes nothing is set apart
-	res.probed = nil
+	// without the list nothing is set apart
+	res.bodiless = nil
 	if got := classes(ClassifyCalls("dart", "fx", []CallTruth{truth(site, first, "first", false)}, res)); got[1] != "extra" {
-		t.Errorf("without probed: %v", got)
+		t.Errorf("without the list: %v", got)
 	}
 }
 
-func TestDartProbed(t *testing.T) {
-	dir := t.TempDir()
-	code := "class Box {\n  Box();\n  int m() {\n    p('fixture.dart:3:7 Box.m');\n    return 1;\n  }\n}\n"
-	if err := os.WriteFile(filepath.Join(dir, "fixture.dart"), []byte(code), 0o600); err != nil {
+func TestDartBodiless(t *testing.T) {
+	bench := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(bench, "truth", "dart"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	f := dartProbed(dir)
+	list := `[
+{"col":7,"fixture":"a","kind":"implicit-default","line":5,"name":"Box","type":"Box"},
+{"col":3,"fixture":"a","kind":"bodiless","line":9,"name":"Box.named","type":"Box"},
+{"col":16,"fixture":"b","kind":"extension-type-representation","line":3,"name":"Meters","type":"Meters"}
+]`
+	if err := os.WriteFile(filepath.Join(bench, "truth", "dart", "_bodiless_ctors.json"), []byte(list), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, err := dartBodiless(bench, "a")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
-		in   Pos
+		pos  Pos
+		id   string
 		want bool
-	}{{p("fixture.dart", 3, 3), true}, {p("fixture.dart", 2, 3), false}, {p("fixture.dart", 1, 1), false}, {p("gone.dart", 2, 3), true}} {
-		if got := f(c.in); got != c.want {
-			t.Errorf("%v: %v, want %v", c.in, got, c.want)
+	}{
+		{p("fixture.dart", 1, 1), "file:///x/fixture.dart#Box.new", true}, // the default constructor has no place of its own
+		{p("fixture.dart", 5, 1), "file:///x/fixture.dart#Box.new", true}, // the line of the list
+		{p("fixture.dart", 9, 3), "file:///x/fixture.dart#Box.named", true},
+		{p("fixture.dart", 7, 3), "file:///x/fixture.dart#Box.new", false},    // a constructor that has a body, at another line
+		{p("fixture.dart", 1, 1), "file:///x/fixture.dart#Other.new", false},  // another type
+		{p("fixture.dart", 1, 1), "file:///x/fixture.dart#Meters.new", false}, // a constructor of the fixture b
+		{p("fixture.dart", 9, 3), "file:///x/fixture.dart#Box.m", false},      // a method
+	} {
+		if got := a(c.pos, c.id); got != c.want {
+			t.Errorf("%v %s: %v, want %v", c.pos, c.id, got, c.want)
 		}
+	}
+	// a checkout without the list is an error, never "no constructor is bodiless"
+	if _, err := dartBodiless(t.TempDir(), "a"); err == nil {
+		t.Error("a missing list must be an error")
 	}
 }
 

@@ -84,7 +84,7 @@ func result(t *testing.T, src *Source, findings []string, uncs []string) *Result
 }
 
 func row(fn string, flow, implicit bool, sl, sc, kl, kc int) Truth {
-	return Truth{Fixture: "x--y", ID: fn, Func: fn, Flow: flow, Implicit: implicit, Source: Pos{"fixture.go", sl, sc}, Sink: Pos{"fixture.go", kl, kc}}
+	return Truth{Fixture: "x--y", ID: fn, Func: fn, Flow: flow, Implicit: implicit, Source: Pos{"fixture.go", sl, sc}, Sink: Pos{"fixture.go", kl, kc}, Type: "int"}
 }
 
 // The seven classes, and the implicit flow.
@@ -135,7 +135,7 @@ func TestRowKinds(t *testing.T) {
 	if err := WriteTSV(&b, rows); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasSuffix(b.String(), "\tcontainer_element_imprecision,path_note\n") {
+	if !strings.HasSuffix(b.String(), "\tcontainer_element_imprecision,path_note\tint\t\n") {
 		t.Errorf("tsv: %q", b.String())
 	}
 }
@@ -173,9 +173,9 @@ func TestReach(t *testing.T) {
 	}
 }
 
-const truthSrc = `{"fixture":"b--v","flow":true,"func":"flow_plain","id":"b","implicit":true,"sink":"fixture.go:8:2","source":"fixture.go:7:7"}
-{"fixture":"a--v","flow":false,"func":"flow_plain","id":"z","implicit":false,"sink":"fixture.go:8:2","source":"fixture.go:7:7"}
-{"fixture":"a--v","flow":true,"func":"flow_plain","id":"a","implicit":false,"sink":"fixture.go:8:2","source":"fixture.go:7:7"}
+const truthSrc = `{"fixture":"b--v","flow":true,"func":"flow_plain","id":"b","implicit":true,"sink":"fixture.go:8:2","source":"fixture.go:7:7","type":"int"}
+{"fixture":"a--v","flow":false,"func":"flow_plain","id":"z","implicit":false,"sink":"fixture.go:8:2","source":"fixture.go:7:7","type":"string"}
+{"fixture":"a--v","flow":true,"func":"flow_plain","id":"a","implicit":false,"sink":"fixture.go:8:2","sink_type":"int","source":"fixture.go:7:7","type":"string"}
 `
 
 func TestTSVAndSummary(t *testing.T) {
@@ -195,10 +195,10 @@ func TestTSVAndSummary(t *testing.T) {
 	if a.String() != b.String() {
 		t.Error("not deterministic")
 	}
-	want := "lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\tuncertainty_kinds\n" +
-		"go\ta--v\ta\ta\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\tfalse\tmatch\tfalse\tfalse\t\n" +
-		"go\ta--v\ta\tz\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\tfalse\tfalse\tfalse_positive\tfalse\tfalse\t\n" +
-		"go\tb--v\tb\tb\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\ttrue\timplicit_reported\tfalse\tfalse\t\n"
+	want := "lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\tuncertainty_kinds\ttype\tsink_type\n" +
+		"go\ta--v\ta\ta\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\tfalse\tmatch\tfalse\tfalse\t\tstring\tint\n" +
+		"go\ta--v\ta\tz\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\tfalse\tfalse\tfalse_positive\tfalse\tfalse\t\tstring\t\n" +
+		"go\tb--v\tb\tb\tflow_plain\tfixture.go:7:7\tfixture.go:8:2\ttrue\ttrue\timplicit_reported\tfalse\tfalse\t\tint\t\n"
 	if a.String() != want {
 		t.Errorf("tsv:\n%s\nwant:\n%s", a.String(), want)
 	}
@@ -218,7 +218,7 @@ func TestTSVAndSummary(t *testing.T) {
 }
 
 func TestParseTruthErrors(t *testing.T) {
-	for _, in := range []string{`{`, `{"fixture":"f","func":"x","source":"a:b:1","sink":"a:1:1"}`, `{"fixture":"f","func":"x","source":"a.go:1:1","sink":"nope"}`, `{"func":"x","source":"a.go:1:1","sink":"a.go:1:1"}`} {
+	for _, in := range []string{`{`, `{"fixture":"f","func":"x","source":"a.go:1:1","sink":"a.go:1:1"}`, `{"fixture":"f","func":"x","source":"a:b:1","sink":"a:1:1","type":"int"}`, `{"fixture":"f","func":"x","source":"a.go:1:1","sink":"nope","type":"int"}`, `{"func":"x","source":"a.go:1:1","sink":"a.go:1:1","type":"int"}`} {
 		if _, err := ParseTruth(strings.NewReader(in)); err == nil {
 			t.Errorf("no error for %s", in)
 		}
@@ -296,5 +296,49 @@ func TestParseResultClockLimits(t *testing.T) {
 	ok := `{"findings":[],"uncertainties":[],"stats":{"load_dependent":false,"func_timeouts":0,"run_timeouts":0,"timed_out":false}}`
 	if _, err := ParseResult(strings.NewReader(ok), nil); err != nil {
 		t.Errorf("no limit reached is not an error: %v", err)
+	}
+}
+
+// A row has the type of its value and, when the sink has another, the type of the sink; a row without `type` (a ground truth older than v0.3.0) is an
+// error, never an int.
+func TestParseTruthTypes(t *testing.T) {
+	truth, err := ParseTruth(strings.NewReader(truthSrc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range [][2]string{{"int", ""}, {"string", ""}, {"string", "int"}} {
+		if truth[i].Type != want[0] || truth[i].SinkType != want[1] {
+			t.Errorf("row %d: type %q sink_type %q, want %v", i, truth[i].Type, truth[i].SinkType, want)
+		}
+	}
+	_, err = ParseTruth(strings.NewReader(`{"fixture":"f","flow":true,"func":"x","id":"i","source":"a.go:1:1","sink":"a.go:2:1"}`))
+	if err == nil || !strings.Contains(err.Error(), "type") {
+		t.Errorf("a row without type must be an error that names it, got %v", err)
+	}
+}
+
+// The summary is a section for each type, int first; the rows of a type are not counted in the section of another.
+func TestSummaryByType(t *testing.T) {
+	src := writeFixture(t)
+	truth, err := ParseTruth(strings.NewReader(truthSrc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := ClassifyAll("go", truth, result(t, src, []string{finding(7, 13, 8, 6)}, nil))
+	SortRows(rows)
+	var b bytes.Buffer
+	if err := writeByType(&b, rows); err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	i, j := strings.Index(out, "## 型: int (1 行)"), strings.Index(out, "## 型: string (2 行)")
+	if i < 0 || j < 0 || i > j {
+		t.Fatalf("sections:\n%s", out)
+	}
+	if !strings.Contains(out[i:j], "| go | b | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |") || strings.Contains(out[i:j], "| go | a |") {
+		t.Errorf("int section:\n%s", out[i:j])
+	}
+	if !strings.Contains(out[j:], "| go | **合計** | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |") {
+		t.Errorf("string section:\n%s", out[j:])
 	}
 }
