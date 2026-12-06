@@ -20,6 +20,9 @@ type Shape struct {
 	Record    []string       `json:"record"`     // the work counts written down (the gated ones are always written)
 	Gate      []string       `json:"gate"`       // the work counts whose ratio must not pass max_ratio
 	MaxRatio  float64        `json:"max_ratio"`  // the limit of the ratio of a doubling
+	// Limits is the limit of single gated counts of this shape, where the shape grows in its own way (see README): a count
+	// that is not in it has max_ratio. Only the shape's own, never the defaults'.
+	Limits map[string]float64 `json:"limits"`
 }
 
 // Config is the file of the shapes.
@@ -93,6 +96,11 @@ func (c *Config) resolve() error {
 		if _, ok := fixed[s.Param]; ok {
 			return fmt.Errorf("shape %s: %s is the grown parameter and also fixed", s.Name, s.Param)
 		}
+		for m, l := range s.Limits {
+			if l <= 0 || !contains(s.Gate, m) {
+				return fmt.Errorf("shape %s: limits.%s must be positive and name a gated count", s.Name, m)
+			}
+		}
 		seen[s.Name] = true
 	}
 	return nil
@@ -131,4 +139,21 @@ func (s *Shape) genArgs(out string, n int) []string {
 		args = append(args, "-"+k, fmt.Sprint(s.Fixed[k]))
 	}
 	return args
+}
+
+func contains(l []string, v string) bool {
+	for _, x := range l {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// limitOf is the limit of the ratio of a gated count: the one of the shape for it, else max_ratio.
+func (s *Shape) limitOf(metric string) float64 {
+	if l, ok := s.Limits[metric]; ok {
+		return l
+	}
+	return s.MaxRatio
 }

@@ -1,21 +1,15 @@
 {
-  "defaults": {
-    "steps": 3,
-    "fixed": {"funcs": 20, "pkgs": 2},
-    "record": ["functions", "passes", "reanalyses", "adds_total", "summary_elems", "summary_steps", "levels", "largest_scc"],
-    "gate": ["reanalyses", "adds_total"],
-    "max_ratio": 2.5
-  },
+  "defaults": {"steps": 3, "fixed": {"funcs": 20, "pkgs": 2}, "record": ["functions", "passes", "reanalyses", "adds_total", "summary_elems", "summary_steps", "levels", "largest_scc"], "gate": ["reanalyses", "adds_total", "summary_elems", "summary_steps"], "max_ratio": 2.5},
   "shapes": [
-    {"name": "scc", "gen_shapes": "scc", "param": "ring", "base": 200},
-    {"name": "widen", "gen_shapes": "widen", "param": "wide", "base": 16},
-    {"name": "typeschain", "gen_shapes": "typeschain", "param": "tstages", "base": 16},
-    {"name": "dyn", "gen_shapes": "dyn", "param": "impls", "base": 200, "fixed": {"callers": 20}},
-    {"name": "giant", "gen_shapes": "giant", "param": "giant", "base": 1000},
-    {"name": "selfcopy", "gen_shapes": "selfcopy", "param": "copies", "base": 40},
-    {"name": "middleware", "gen_shapes": "middleware", "param": "ops", "base": 40},
-    {"name": "callchain", "gen_shapes": "callchain", "param": "calls", "base": 100},
-    {"name": "closures", "gen_shapes": "closures", "param": "closures", "base": 50},
-    {"name": "deepstruct", "gen_shapes": "deepstruct", "param": "depth", "base": 20}
+    {"name": "scc", "gen_shapes": "scc", "param": "ring", "base": 200, "limits": {"reanalyses": 2.4, "adds_total": 2.4, "summary_elems": 2.7, "summary_steps": 2.8}},
+    {"name": "widen", "gen_shapes": "widen", "param": "wide", "base": 16, "limits": {"reanalyses": 2.2, "adds_total": 2.3, "summary_elems": 2.2, "summary_steps": 2.3}},
+    {"name": "typeschain", "gen_shapes": "typeschain", "param": "tstages", "base": 16, "limits": {"reanalyses": 1.8, "adds_total": 1.3, "summary_elems": 1.3, "summary_steps": 1.3}},
+    {"name": "dyn", "gen_shapes": "dyn", "param": "impls", "base": 200, "fixed": {"callers": 20}, "limits": {"reanalyses": 2.2, "adds_total": 2.2, "summary_elems": 2.2, "summary_steps": 2.2}},
+    {"name": "giant", "gen_shapes": "giant", "param": "giant", "base": 1000, "limits": {"reanalyses": 1.3, "adds_total": 2.4, "summary_elems": 1.3, "summary_steps": 1.4}},
+    {"name": "selfcopy", "gen_shapes": "selfcopy", "param": "copies", "base": 40, "limits": {"reanalyses": 2.2, "adds_total": 2.0, "summary_elems": 2.0, "summary_steps": 1.9}},
+    {"name": "middleware", "gen_shapes": "middleware", "param": "ops", "base": 40, "limits": {"reanalyses": 2.1, "adds_total": 1.9, "summary_elems": 1.6, "summary_steps": 1.6}},
+    {"name": "callchain", "gen_shapes": "callchain", "param": "calls", "base": 100, "limits": {"reanalyses": 2.2, "adds_total": 2.3, "summary_elems": 2.3, "summary_steps": 4.3}},
+    {"name": "closures", "gen_shapes": "closures", "param": "closures", "base": 50, "limits": {"reanalyses": 2.2, "adds_total": 2.0, "summary_elems": 2.1, "summary_steps": 2.2}},
+    {"name": "deepstruct", "gen_shapes": "deepstruct", "param": "depth", "base": 20, "limits": {"reanalyses": 1.3, "adds_total": 1.3, "summary_elems": 1.3, "summary_steps": 1.3}}
   ]
 }

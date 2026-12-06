@@ -13,8 +13,8 @@ out=$(env -u GITHUB_EVENT_NAME scripts/ci/scale-watch.sh "$t/none" 2>&1) || die 
 [ ! -e "$t/none/scale.json" ] || die "no event wrote scale.json"
 # a small config: a linear shape and one that grows by the square (goscalegen quadratic)
 cat > "$t/ok.json" <<'J'
-{"defaults": {"steps": 3, "fixed": {"funcs": 10, "pkgs": 2}, "gate": ["reanalyses", "adds_total"], "max_ratio": 2.5},
- "shapes": [{"name": "callchain", "gen_shapes": "callchain", "param": "calls", "base": 20}, {"name": "closures", "gen_shapes": "closures", "param": "closures", "base": 10}]}
+{"defaults": {"steps": 3, "fixed": {"funcs": 10, "pkgs": 2}, "gate": ["reanalyses", "adds_total", "summary_elems", "summary_steps"], "max_ratio": 2.5},
+ "shapes": [{"name": "callchain", "gen_shapes": "callchain", "param": "calls", "base": 20, "limits": {"summary_steps": 4.3}}, {"name": "closures", "gen_shapes": "closures", "param": "closures", "base": 10}]}
 J
 sed 's/"shapes": \[/"shapes": [{"name": "quadratic", "gen_shapes": "quadratic", "param": "quad", "base": 20},/' "$t/ok.json" > "$t/bad.json"
 export GITHUB_EVENT_NAME=push
@@ -33,6 +33,15 @@ SCALE_CONFIG="$t/bad.json" scripts/ci/scale-watch.sh "$t/c" >"$t/c.log" 2>&1 || 
 [ "$status" -eq 1 ] || die "a quadratic shape: exit $status, want 1"
 [ "$(jq '.ok' "$t/c/scale.json")" = false ] || die "a quadratic shape: ok is not false"
 jq -e '.failures | map(select(contains("quadratic"))) | length > 0' "$t/c/scale.json" >/dev/null || die "the failure does not name the shape"
+# the new counts alone, with a limit of the shape: the quadratic shape fails on summary_elems or summary_steps, not only on the old counts
+cat > "$t/new.json" <<'J'
+{"defaults": {"steps": 3, "fixed": {"funcs": 10, "pkgs": 2}, "gate": ["summary_elems", "summary_steps"], "max_ratio": 2.5},
+ "shapes": [{"name": "quadratic", "gen_shapes": "quadratic", "param": "quad", "base": 20, "limits": {"summary_elems": 2.3, "summary_steps": 2.3}}]}
+J
+status=0
+SCALE_CONFIG="$t/new.json" scripts/ci/scale-watch.sh "$t/e" >"$t/e.log" 2>&1 || status=$?
+[ "$status" -eq 1 ] || die "a quadratic shape on the new counts: exit $status, want 1"
+jq -e '.failures | map(select(contains("quadratic") and (contains("summary_elems") or contains("summary_steps")))) | length > 0' "$t/e/scale.json" >/dev/null || die "the failure is not on summary_elems or summary_steps: $(jq -c .failures "$t/e/scale.json")"
 # a config with no shape measures nothing: it fails
 echo '{"defaults": {}, "shapes": []}' > "$t/empty.json"
 ! SCALE_CONFIG="$t/empty.json" scripts/ci/scale-watch.sh "$t/d" >/dev/null 2>&1 || die "a config with no shape passed"
