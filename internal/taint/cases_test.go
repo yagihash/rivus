@@ -261,9 +261,7 @@ func kindsOn(t *testing.T, res *Result, marker string) map[string]string {
 func TestPathUncertaintyKinds(t *testing.T) {
 	res, _ := runCase(t, "uncertain")
 	want := map[string]map[string]string{
-		"@sink(chan)":      {KindConcurrency: AttributableMixed},
 		"@sink(goroutine)": {KindConcurrency: AttributableMixed},
-		"@sink(select)":    {KindConcurrency: AttributableMixed},
 		"@sink(slice)":     {KindContainerImprecision: AttributableRivus},
 		"@sink(global)":    {KindGlobalVar: AttributableTarget},
 		"@sink(reflect)":   {KindReflection: AttributableTarget},
@@ -274,6 +272,13 @@ func TestPathUncertaintyKinds(t *testing.T) {
 			if got[k] != attr {
 				t.Errorf("%s: want %s (%s) on the path, got %v", marker, k, attr, got)
 			}
+		}
+	}
+	// a channel that is made here, used only here and sent to once: the order of the values cannot matter (seqdrop.go), so the
+	// path has no note (a goroutine, above, has the one of the channel that leaves the function)
+	for _, marker := range []string{"@sink(chan)", "@sink(select)"} {
+		if got := kindsOn(t, res, marker); len(got) != 0 {
+			t.Errorf("%s: a channel with one send carries no uncertainty, got %v", marker, got)
 		}
 	}
 	if got := kindsOn(t, res, "@sink(plain)"); len(got) != 0 {

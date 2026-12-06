@@ -39,6 +39,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	// nothing, unless they carry an uncertainty.
 	steps := make([]Step, 0, rf.steps.len())
 	flat, omitted := rf.steps.flattenOmitted(maxPathSteps)
+	flat = keepSeqNotes(flat)
 	for _, st := range flat {
 		if !st.pos.IsZero() || len(st.Notes) > 0 {
 			steps = append(steps, st)
@@ -50,6 +51,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	if omitted > 0 {
 		agg = nil
 		full, _ := rf.steps.flattenOmitted(rf.steps.len())
+		full = keepSeqNotes(full)
 		for _, st := range full {
 			if !st.pos.IsZero() || len(st.Notes) > 0 {
 				agg = append(agg, st)
