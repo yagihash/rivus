@@ -45,6 +45,11 @@ List<ExecutableElement> implicitAccessors(FieldElement fe) {
   return out;
 }
 
+/// The identity of a class across analysis contexts: `-C` at the parent of several packages makes one context for each,
+/// and the element of the same class in two of them is two objects (`==` is false), so a class is compared by its
+/// library URI and its name (the same as the type IDs of the stream).
+String classKey(InterfaceElement e) => typeId(e.thisType);
+
 class MethodImpl {
   MethodImpl(this.cls, this.id);
   final InterfaceElement cls;
@@ -102,7 +107,7 @@ class Program {
   /// The classes, mixins, enums and extension types declared in the files of the project itself (not of a dependency read).
   /// A dependency does not import the project, so none of its classes is a subtype of one of these: every override of a
   /// member of one of them is in a file that is read (the closed world that [singleRootCandidate] relies on).
-  final rootClasses = <InterfaceElement>{};
+  final rootClasses = <String>{}; // by [classKey]
   final boundDone = <String>{}; // the bound-method functions (a tear-off of an instance method) already written
   final bodies = <String>{}; // the symbols of what has a body here
   /// The constructors that are written out: the ones that have something to do, and the ones that a
@@ -138,15 +143,16 @@ class Program {
     if (bodies.contains(self)) out.add(self);
     final name = memberKey(base);
     final start = receiver ?? base.enclosingElement;
+    final startKey = start is InterfaceElement ? classKey(start) : null;
     for (final impl in methods[name] ?? const <MethodImpl>[]) {
-      if (start is! InterfaceElement) continue;
-      if (impl.cls == start || impl.cls.allSupertypes.any((s) => s.element == start)) out.add(impl.id);
+      if (startKey == null) continue;
+      if (classKey(impl.cls) == startKey || impl.cls.allSupertypes.any((s) => classKey(s.element) == startKey)) out.add(impl.id);
     }
     // A class that declares no such method and takes it from a mixin or a superclass: it is a subtype of the
     // receiver's type, and the method it runs is the inherited one (the mixin does not have to be a subtype of it).
     if (start is InterfaceElement && (methods[name] ?? const <MethodImpl>[]).isNotEmpty) {
       for (final c in classes) {
-        if (c != start && !c.allSupertypes.any((s) => s.element == start)) continue;
+        if (classKey(c) != startKey && !c.allSupertypes.any((s) => classKey(s.element) == startKey)) continue;
         final id = inherited(c, name);
         if (id != null) out.add(id);
       }
@@ -160,7 +166,7 @@ class Program {
   /// project, since a dependency cannot import the project. (Code that is not read, such as the tests when they are
   /// left out, could still subclass it; that is the assumption.) Null otherwise: the call stays dynamic.
   String? singleRootCandidate(ExecutableElement m, InterfaceElement cls) {
-    if (!rootClasses.contains(cls.baseElement)) return null;
+    if (!rootClasses.contains(classKey(cls))) return null;
     final c = candidates(m, cls);
     if (c.length != 1 || !bodies.contains(c.single)) return null;
     return c.single;
@@ -174,11 +180,11 @@ extension on Program {
     seen ??= {};
     if (!seen.add(cls)) return null;
     for (final impl in methods[name] ?? const <MethodImpl>[]) {
-      if (impl.cls == cls) return impl.id;
+      if (classKey(impl.cls) == classKey(cls)) return impl.id;
     }
     for (final m in cls.mixins.reversed) {
       for (final impl in methods[name] ?? const <MethodImpl>[]) {
-        if (impl.cls == m.element) return impl.id;
+        if (classKey(impl.cls) == classKey(m.element)) return impl.id;
       }
     }
     final sup = cls.supertype?.element;

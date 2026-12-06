@@ -93,6 +93,11 @@ Future<void> extract(String root, StringSink sink,
           out.loadError(p.relative(path, from: root), notRead, unread: true, func: _enclosingFunction(r.unit, d.offset));
           continue;
         }
+        final missing = _partNotRead(r, d);
+        if (missing != null) {
+          out.loadError(p.relative(path, from: root), missing, unread: true, func: _enclosingFunction(r.unit, d.offset));
+          continue;
+        }
         out.loadError(p.relative(path, from: root), d.message, func: _enclosingFunction(r.unit, d.offset));
       } else if (d.diagnosticCode.type.name == 'SYNTACTIC_ERROR') {
         firstSyntax ??= d.message;
@@ -245,7 +250,7 @@ Future<void> extract(String root, StringSink sink,
   }
   replacedLibs.sort((a, b) => a.uri.toString().compareTo(b.uri.toString()));
   for (final lib in replacedLibs) {
-    _Index(prog).library(lib);
+    _Index(prog, dep: true).library(lib);
   }
   prog.closeCtors();
   for (final u in units) {
@@ -393,6 +398,21 @@ String? _fileUriNotRead(ResolvedUnitResult r, dynamic d, String path) {
   return null;
 }
 
+/// The message for a `part` whose file does not exist (the usual case: generated code, `build_runner` was not run): the
+/// classes and functions in that file are not read, so the library is incomplete, and that is counted in summary.unread.
+/// Null when the diagnostic is not about a part.
+String? _partNotRead(ResolvedUnitResult r, dynamic d) {
+  final code = d.diagnosticCode.name.toLowerCase();
+  if (code != 'uri_has_not_been_generated' && code != 'uri_does_not_exist') return null;
+  for (final dir in r.unit.directives) {
+    if (dir is! PartDirective || dir.uri.offset != d.offset) continue;
+    final line = r.lineInfo.getLocation(d.offset).lineNumber;
+    return 'part_not_read: the file of the part \'${dir.uri.stringValue}\' (line $line) does not exist (${d.message}), so what it declares is not read: ' +
+        'the classes in it, and the overrides of a method that they hold, are missing from the result (generate it, such as by `dart run build_runner build`)';
+  }
+  return null;
+}
+
 /// The start of the message about a dependency that is outside the places that are trusted (the project, the pub cache, the SDKs, --allow-deps-under): it is not read.
 const _depNotAllowed = 'dependency_not_allowed';
 
@@ -519,7 +539,7 @@ class _Index extends RecursiveAstVisitor<void> {
   void _type(InterfaceElement? el) {
     if (el == null) return;
     prog.classes.add(el);
-    if (!dep) prog.rootClasses.add(el);
+    if (!dep) prog.rootClasses.add(classKey(el));
     final supers = <DartType?>[el.supertype, ...el.interfaces, ...el.mixins];
     if (el is MixinElement) supers.addAll(el.superclassConstraints);
     final out = prog.types[typeId(el.thisType)] ??= {};
