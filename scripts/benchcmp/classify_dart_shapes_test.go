@@ -21,16 +21,18 @@ func TestDartUncertaintyShapes(t *testing.T) {
 		want Class
 	}{
 		// counted: the library and the types of the fixture that rivus does not resolve
-		{"num.toInt (dynamic_dispatch)", []string{hit}, at(fix+"#flow_plain", "dart:core#num.toInt", "fixture.dart"), MatchCaveat},
-		{"EnumName.name", []string{hit}, at(fix+"#flow_plain", "dart:core#EnumName.name", "fixture.dart"), MatchCaveat},
-		{"method of a class of the fixture", []string{hit}, at(fix+"#flow_plain", fix+"#Box.v", "fixture.dart"), MatchCaveat},
-		{"constructor of a class of the fixture", []string{hit}, at(fix+"#flow_plain", fix+"#AB.new", "fixture.dart"), MatchCaveat},
-		{"operator method of a class of the fixture", []string{hit}, at(fix+"#flow_plain", fix+"#Box.+", "fixture.dart"), MatchCaveat},
-		{"no symbol (unsupported_construct)", []string{hit}, at(fix+"#flow_plain", "", "fixture.dart"), MatchCaveat},
+		{"num.toInt (dynamic_dispatch)", nil, at(fix+"#flow_plain", "dart:core#num.toInt", "fixture.dart"), UncertainMiss},
+		{"EnumName.name", nil, at(fix+"#flow_plain", "dart:core#EnumName.name", "fixture.dart"), UncertainMiss},
+		{"method of a class of the fixture", nil, at(fix+"#flow_plain", fix+"#Box.v", "fixture.dart"), UncertainMiss},
+		{"constructor of a class of the fixture", nil, at(fix+"#flow_plain", fix+"#AB.new", "fixture.dart"), UncertainMiss},
+		{"operator method of a class of the fixture", nil, at(fix+"#flow_plain", fix+"#Box.+", "fixture.dart"), UncertainMiss},
+		{"no symbol (unsupported_construct)", nil, at(fix+"#flow_plain", "", "fixture.dart"), UncertainMiss},
 		{"num.toInt, missed", nil, at(fix+"#flow_plain", "dart:core#num.toInt", "fixture.dart"), UncertainMiss},
-		{"in a closure of the function", []string{hit}, at(fix+"#flow_plain.<closure>", "dart:core#num.toInt", "fixture.dart"), MatchCaveat},
+		{"in a closure of the function", nil, at(fix+"#flow_plain.<closure>", "dart:core#num.toInt", "fixture.dart"), UncertainMiss},
+		// a found row reads the uncertainties of its finding only, not these
+		{"counted shape, but the row is found", []string{hit}, at(fix+"#flow_plain", "dart:core#num.toInt", "fixture.dart"), Match},
 		// counted for the function that it is in, not for another one
-		{"in another function", []string{hit}, at(fix+"#flow_other", "dart:core#num.toInt", "fixture.dart"), Match},
+		{"in another function", nil, at(fix+"#flow_other", "dart:core#num.toInt", "fixture.dart"), SilentMiss},
 		// not counted: no function, or the harness
 		{"whole run (depth_limit)", []string{hit}, at("", "", ""), Match},
 		{"rt call: t", []string{hit}, at(fix+"#flow_plain", "package:rivus_bench_rt/rt.dart#t", "fixture.dart"), Match},

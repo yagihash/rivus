@@ -9,11 +9,16 @@ benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv .
 
 `-results` は `-bench`(または `$RIVUS_BENCH`)が必須: 位置の直し(下)にフィクスチャのソースが要る。
 
-`-tsv` は 1 行ごとの表(列: lang, fixture, kind, id, func, source, sink, flow, implicit, class。並びは lang, fixture, id の順)、`-summary` は言語・kind・分類ごとの数の Markdown 表(既定は標準出力、`-` も標準出力、空は出さない)。
+`-tsv` は 1 行ごとの表(列: lang, fixture, kind, id, func, source, sink, flow, implicit, class, line_only, approx, uncertainty_kinds。並びは lang, fixture, id の順)、`-summary` は言語・kind・分類ごとの数の Markdown 表(既定は標準出力、`-` も標準出力、空は出さない)。
 
 ## 分類
 
-「uncertainty あり」は行の性質で、流れる行にも流れない行にも同じ定義を使う。**正解の `func`、またはそこから(直接・間接に)呼ぶフィクスチャの関数の中に、フィクスチャのファイルの位置を持つ uncertainty がある**こと。フィクスチャの外(`harness/rt` など)の位置、ハーネス(rt の `source` / `sink` / `t` / `d` / `p` など)の関数を呼んだことに付いた uncertainty(`symbol` が `package:rivus_bench_rt/` か `<module>/harness/` で始まる。呼ぶ位置はフィクスチャの中でも、行の関数のことではない)、位置を持たない uncertainty(全体の、ライブラリの `init` など)は数えない。
+「uncertainty あり」は、行が検出されたかどうかで数え方が違う。
+
+- **検出した行**(流れる・流れないとも): 正解の source と sink に一致した finding の `uncertainties`(経路の注、`container_element_imprecision` など、を含む)が空でなければ、uncertainty あり。一致した finding が複数あれば、どれか 1 つに uncertainty があればあり。全体の `uncertainties`(結果の一覧)は見ない。finding の confidence はその uncertainty で `requires_review` になっていて、経路の注は結果に影響した所でだけ意味があるので、全体の一覧には出ない(rivus の作りで、benchcmp が読むのは finding 自身のもの)。
+- **検出しなかった行**: 全体の `uncertainties` のうち、**正解の `func`、またはそこから(直接・間接に)呼ぶフィクスチャの関数の中に、フィクスチャのファイルの位置を持つもの**があれば、uncertainty あり。フィクスチャの外(`harness/rt` など)の位置、ハーネス(rt の `source` / `sink` / `t` / `d` / `p` など)の関数を呼んだことに付いた uncertainty(`symbol` が `package:rivus_bench_rt/` か `<module>/harness/` で始まる。呼ぶ位置はフィクスチャの中でも、行の関数のことではない)、位置を持たない uncertainty(全体の、ライブラリの `init` など)は数えない。
+
+流れる行にも流れない行にも同じ定義を使う。検出した行の uncertainty の種類は、行ごとの TSV の `uncertainty_kinds` 列(カンマ区切り)に出る。
 
 | class(TSV) | 行 | rivus の出力 | uncertainty |
 | --- | --- | --- | --- |
@@ -27,13 +32,13 @@ benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv .
 | `implicit_reported` 暗黙の流れ: 検出された | 流れる(`implicit: true`) | 検出された | (問わない) |
 | `implicit_not_reported` 暗黙の流れ: 検出されない | 流れる(`implicit: true`) | 検出されない | (問わない) |
 
-流れない行を finding の `confidence` でなく上の定義で分けるのは、分類が「行の関数に uncertainty があるか」で一貫するため(finding の confidence はその path のもの)。暗黙の流れ(`implicit: true`、rivus は暗黙のフローを扱わない設計)は上の 7 分類に入れず、最後の 2 分類に数える(サイレントな見逃しに混ぜない)。流れない行は暗黙でも通常の分類。
+流れない行も、finding の `confidence` でなく上の定義で分ける(検出した行は finding 自身の uncertainty、検出しなかった行は関数の uncertainty)。暗黙の流れ(`implicit: true`、rivus は暗黙のフローを扱わない設計)は上の 7 分類に入れず、最後の 2 分類に数える(サイレントな見逃しに混ぜない)。流れない行は暗黙でも通常の分類。
 
 ### 呼び先の求め方
 
 `rivus analyze` の JSON に呼び出しグラフはない。フィクスチャのソース(`fixtures/go/<fixture>/*.go`)を `go/parser` で読み、関数の本体が名前で挙げる関数(呼び出し、値として渡す関数)と、`x.m` の `m` という名前のメソッド(`x` の型は解かず、その名前の全メソッド)を集めて、推移的に閉じる。ファイルの順に依らず決定的。型は解かないので、同名のローカル変数が関数名を隠す場合は呼び先に数える(多めに数える側)。インターフェースを通した呼びと、フィクスチャ外の関数を通した呼び(コールバック)は辿らない。
 
-この近似の向き: 関係のないメソッドの uncertainty も、その行の uncertainty に数えるので、サイレントな見逃しは少なめに出て、`uncertainty つきの見逃し` に寄る。`x.m` の推測を外した呼び先(識別子で名前が挙がる関数だけ)で uncertainty がなくなる行は、行ごとの TSV の `approx` 列が `true`(「正確に解いても、なくなるかもしれない行」。分類は変えない)。summary.md の「呼び先の近似」に分類ごとの数を出す。Dart は呼び先を解かないので、常に `false`。
+この求め方は、検出しなかった行にだけ使う。この近似の向き: 関係のないメソッドの uncertainty も、その行の uncertainty に数えるので、サイレントな見逃しは少なめに出て、`uncertainty つきの見逃し` に寄る。`x.m` の推測を外した呼び先(識別子で名前が挙がる関数だけ)で uncertainty がなくなる行は、行ごとの TSV の `approx` 列が `true`(「正確に解いても、なくなるかもしれない行」。分類は変えない)。summary.md の「呼び先の近似」に分類ごとの数を出す。Dart は呼び先を解かないので、常に `false`。検出した行は finding 自身の uncertainty なので推測が入らず、`approx` は常に `false`。
 
 `line_only` 列は、列が合わず行だけ合う行(上の LineOnly)。分類には含めて数えたまま、summary.md の「LineOnly」に内数を別に出す。
 

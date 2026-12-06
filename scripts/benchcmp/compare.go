@@ -3,11 +3,12 @@ package main
 import "sort"
 
 // Class is how a row of the ground truth and the output of rivus agree: the seven classes of the table of the goal. "Uncertainty" of a row is
-// defined once, in Result.uncertainFor, and is the same for a flow and for a control.
+// defined once, in Classify (the uncertainties of its own finding when it is reported, Result.uncertainFor when it is not), and is the same for a flow
+// and for a control.
 type Class int
 
 const (
-	Match                  Class = iota // a flow, reported, and no uncertainty in its function or the functions it calls: 正しく検出
+	Match                  Class = iota // a flow, reported, and its finding has no uncertainty: 正しく検出
 	MatchCaveat                         // a flow, reported, with an uncertainty: 正しく検出(注意つき)
 	SilentMiss                          // a flow, not reported, no uncertainty: サイレントな見逃し
 	UncertainMiss                       // a flow, not reported, with an uncertainty: uncertainty つきの見逃し
@@ -39,8 +40,13 @@ func (c Class) String() string { return slugs[c] }
 // Classify says how the row t agrees with the result res of its fixture. An implicit flow (control dependence) has a class of its own (never one
 // of the seven); a control is never implicit, even if its row says so.
 func Classify(t Truth, res *Result) Class {
-	reported := res.found(t)
-	uncertain := res.uncertainFor(t.Func)
+	reported, kinds := res.foundKinds(t)
+	// a reported row is uncertain by the uncertainties of its own finding (the notes of its path included); a row that is not reported, by the ones of
+	// the result that lie in the function of the flow and the functions of the fixture that it calls
+	uncertain := len(kinds) > 0
+	if !reported {
+		uncertain = res.uncertainFor(t.Func)
+	}
 	switch {
 	case t.Flow && t.Implicit && reported:
 		return ImplicitReported
@@ -70,8 +76,10 @@ type Row struct {
 	Class Class
 	// LineOnly: the row is not reported at its columns but is on its lines (see Result.foundOnLines): a place that the two sides read differently.
 	LineOnly bool
-	// Approx: the uncertainty of the row may be only the one of the guess of the callees (see Result.approxFor). Only a row with an uncertainty has it.
+	// Approx: the uncertainty of the row may be only the one of the guess of the callees (see Result.approxFor). Only a row that is not reported and has an uncertainty has it (a reported row is uncertain by its own finding: nothing is guessed).
 	Approx bool
+	// Kinds: for a row that is reported, the kinds of the uncertainties of its findings (see Result.foundKinds); it is the reason of MatchCaveat and UncertainFalsePositive.
+	Kinds []string
 }
 
 // Kind is the kind of syntax of the fixture of the row.
@@ -82,8 +90,9 @@ func ClassifyAll(lang string, rows []Truth, res *Result) []Row {
 	out := make([]Row, 0, len(rows))
 	for _, t := range rows {
 		c := Classify(t, res)
+		_, kinds := res.foundKinds(t)
 		out = append(out, Row{Lang: lang, Truth: t, Class: c, LineOnly: (c == SilentMiss || c == UncertainMiss || c == ControlOK || c == ImplicitNotReported) && res.foundOnLines(t),
-			Approx: (c == MatchCaveat || c == UncertainMiss || c == UncertainFalsePositive) && res.approxFor(t.Func)})
+			Approx: c == UncertainMiss && res.approxFor(t.Func), Kinds: kinds})
 	}
 	return out
 }
