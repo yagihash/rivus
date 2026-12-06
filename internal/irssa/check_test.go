@@ -103,11 +103,9 @@ func checkModule(t *testing.T, dir string, patterns []string) stats {
 			t.Errorf("%s: %d blocks lifted, %d naive", id, len(lfn.Blocks), len(nfn.Blocks))
 			continue
 		}
-		if goir.HasNeverChosenCase(nfn) {
-			// the body of a case that is never chosen is not in the IR: its definitions (and so its φ functions) are not
-			st.instances++
-			continue
-		}
+		// the body of a case that is never chosen is not in the IR: its definitions (and so its φ functions) are not,
+		// so only the φ matching (1 and 2 below) is left out for such a function; the rest still applies to it.
+		neverChosen := goir.HasNeverChosenCase(nfn)
 		f := goir.Func(naive, nfn)
 		form, err := Build(f)
 		if err != nil {
@@ -135,6 +133,9 @@ func checkModule(t *testing.T, dir string, patterns []string) stats {
 			}
 		}
 		var diffs []string
+		if neverChosen {
+			want, got = nil, nil
+		}
 		for k, n := range want {
 			if got[k] != n {
 				diffs = append(diffs, fmt.Sprintf("go/ssa has %d phi at %v, irssa %d", n, k, got[k]))
@@ -157,7 +158,7 @@ func checkModule(t *testing.T, dir string, patterns []string) stats {
 			}
 		}
 		for blk, n := range naivePhis {
-			if lowered[blk] > n {
+			if !neverChosen && lowered[blk] > n {
 				diffs = append(diffs, fmt.Sprintf("block %d: %d lowered phis, the naive build had %d", blk, lowered[blk], n))
 			}
 		}
