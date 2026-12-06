@@ -1,6 +1,6 @@
 # make/30-bench.mk: the tables of the flows against rivus-bench
 
-.PHONY: bench-go bench-dart bench bench-flow bench-baseline
+.PHONY: bench-go bench-dart bench bench-flow bench-baseline bench-calls
 
 bench-go: build ## the table of how the flows of rivus agree with the ground truth of rivus-bench for Go, per kind of syntax (Markdown): BENCH=<checkout of rivus-bench> (or RIVUS_BENCH)
 	@bench="$(or $(BENCH),$(RIVUS_BENCH))"; [ -n "$$bench" ] || { echo "make bench-go: BENCH=<checkout of rivus-bench> (or RIVUS_BENCH) is not set"; exit 1; }; \
@@ -20,3 +20,6 @@ bench-flow: build ## the rows (rows.tsv) and the counts (summary.md) of the flow
 bench-baseline: ## rewrite scripts/bench/baseline.json with the counts of the rows in BENCH_OUT (bench-out, from `make bench-flow`; the languages it does not hold are kept): commit the file in the change that made the numbers better
 	@[ -s "$(or $(BENCH_OUT),bench-out)/rows.tsv" ] || { echo "make bench-baseline: run make bench-flow first ($(or $(BENCH_OUT),bench-out)/rows.tsv is missing)"; exit 1; }
 	go run ./scripts/benchcmp ratchet -update -rows "$(or $(BENCH_OUT),bench-out)/rows.tsv" -baseline scripts/bench/baseline.json
+
+bench-calls: build ## the rows (calls.tsv), the counts (calls.json) and calls-summary.md of the call graph against the calls of rivus-bench in BENCH_OUT (bench-out), with rivus-bench at the commit of scripts/bench/rivus-bench.version (RIVUS_BENCH=<checkout> to use yours; BENCH_LANGS=go,dart)
+	bash scripts/bench/calls.sh "$(or $(BENCH_OUT),bench-out)"

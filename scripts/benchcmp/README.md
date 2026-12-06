@@ -140,3 +140,14 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 ### 出力
 
 `rivus` 側の事実は `detail` 列に出る: `edge` / `implicit_edge` / `extra` は辺の種類(`static`、`interface`、`value`。複数ならカンマ区切り)、それ以外は、その位置の uncertainty の種類(カンマ区切り)。
+
+```
+benchcmp calls -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-tsv calls.tsv] [-summary calls-summary.md] [-json calls.json]
+make bench-calls        # scripts/bench/calls.sh: rivus-bench at the commit of rivus-bench.version, the output in bench-out/
+```
+
+- `-tsv` の列: lang, fixture, site, callee, implicit, class, detail。並びは lang, fixture, site, callee の順。`extra` の行の `callee` は、辺の呼び先の宣言の位置と名前、`implicit` は false。
+- `-summary`(既定は標準出力)は言語ごとの表、`-json` は言語ごとの数(`lines`、`edge`、`uncertain`、`silent_miss`、`implicit_edge`、`implicit_no_edge`、`extra`)。
+- フィクスチャごとに `rivus index -graph`(辺)、`rivus graph calls`、`rivus analyze -detail summary`(uncertainty)を、値の流れの計測と同じフラグ(`-numeric-taint` など。`rivusFlags`)と同じルールで動かす。解析が不完全、または時計の上限が効いたときは失敗にする。
+- 正解の行の数と、分類した行の数が合わなければ失敗にする(分類できない行を黙って落とさない)。フィクスチャが無い言語、解析できない言語も失敗で、飛ばさない。
+- 同じ入力は同じ出力になる(行は決まった順、乱数と時刻を使わない)。
