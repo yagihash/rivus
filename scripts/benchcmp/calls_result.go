@@ -108,7 +108,7 @@ func ParseCallEdges(r io.Reader, src *Source) ([]CallEdge, error) {
 
 // ParseCallUncertainties reads the uncertainties of the output of `rivus analyze` that have a place (a line). The ones of a call of the harness of
 // rivus-bench (see isHarnessSymbol) are left out, as the table of the flows does: they are about the harness, and say nothing of the call of the fixture
-// that stands at the same place.
+// that stands at the same place. Without the Source of the fixture (Dart) the ones in a file of the harness are left out too, as the table of the flows does (isHarnessFile).
 func ParseCallUncertainties(r io.Reader, src *Source) ([]SiteUncertainty, error) {
 	var j struct {
 		Uncertainties []struct {
@@ -126,7 +126,7 @@ func ParseCallUncertainties(r io.Reader, src *Source) ([]SiteUncertainty, error)
 	}
 	var out []SiteUncertainty
 	for _, u := range j.Uncertainties {
-		if u.Pos.Line == 0 || u.Pos.File == "" || isHarnessSymbol(u.Symbol) {
+		if u.Pos.Line == 0 || u.Pos.File == "" || isHarnessSymbol(u.Symbol) || (src == nil && isHarnessFile(u.Pos.File)) {
 			continue
 		}
 		p := Pos{File: filepath.Base(u.Pos.File), Line: u.Pos.Line, Col: u.Pos.Column}

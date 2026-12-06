@@ -113,6 +113,13 @@ func TestBaselineAgainstBaseWarn(t *testing.T) {
 	if code := baselineAgainstBaseMain(filepath.Join(dir, "missing.json"), worse, true, "", &out, &errb); code != 1 {
 		t.Errorf("a missing base must fail with warn, got %d", code)
 	}
+	// a language of the base that is gone from the baseline fails even with -warn
+	goneBase := write("gone-base.json", `{"go":{"silent_miss":0,"false_positive":1,"match":10,"match_caveat":0},"dart":{"silent_miss":0,"false_positive":0,"match":1,"match_caveat":0}}`)
+	out.Reset()
+	errb.Reset()
+	if code := baselineAgainstBaseMain(goneBase, base, true, "", &out, &errb); code != 1 || !strings.Contains(errb.String(), "dart") {
+		t.Errorf("a gone language must fail with warn, got %d: %s%s", code, out.String(), errb.String())
+	}
 	// a baseline that is not worse says ok
 	out.Reset()
 	if code := baselineAgainstBaseMain(base, base, true, "", &out, &errb); code != 0 || !strings.Contains(out.String(), "ok") {
