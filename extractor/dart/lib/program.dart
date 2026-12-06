@@ -179,7 +179,23 @@ class Program {
     if (!rootClasses.contains(classKey(cls))) return null;
     final c = candidates(m, cls);
     if (c.length != 1 || !bodies.contains(c.single)) return null;
+    if (_hasBodilessNoSuchMethod(m, cls)) return null;
     return c.single;
+  }
+
+  /// A class that is a subtype of [cls], has a `noSuchMethod` of its own (it, or a class or mixin it takes it from, declares
+  /// one: not Object's) and no body for the member: its instances answer the call by `noSuchMethod`, so the call may reach
+  /// something that is not a candidate. (`class Fake implements Root { noSuchMethod(...) }`.)
+  bool _hasBodilessNoSuchMethod(ExecutableElement m, InterfaceElement cls) {
+    final name = memberKey(m.baseElement);
+    final key = classKey(cls);
+    for (final c in classes) {
+      if (classKey(c) != key && !c.allSupertypes.any((s) => classKey(s.element) == key)) continue;
+      final own = [c, for (final s in c.allSupertypes) s.element];
+      if (!own.any((e) => e.getMethod('noSuchMethod') != null && !(e is ClassElement && e.isDartCoreObject))) continue;
+      if (inherited(c, name) == null) return true;
+    }
+    return false;
   }
 }
 
@@ -196,12 +212,18 @@ extension FieldOverrides on Program {
       final key = classKey(cls);
       var getter = false;
       var setter = false;
+      final private = name.startsWith('_');
       for (final c in classes) {
         if (classKey(c) == key || !c.allSupertypes.any((s) => classKey(s.element) == key)) continue;
-        final g = c.getGetter(name);
-        if (g != null && g.isOriginDeclaration && !g.isOriginVariable && !g.isAbstract) getter = true;
-        final s = c.getSetter(name);
-        if (s != null && s.isOriginDeclaration && !s.isOriginVariable && !s.isAbstract) setter = true;
+        // what the class declares, and what the mixins it applies declare (a mixin need not be `on` the class)
+        for (final d in [c, for (final m in c.mixins) m.element]) {
+          // a private name is another one in another library
+          if (private && d.library != cls.library) continue;
+          final g = d.getGetter(name);
+          if (g != null && g.isOriginDeclaration && !g.isOriginVariable && !g.isAbstract) getter = true;
+          final s = d.getSetter(name);
+          if (s != null && s.isOriginDeclaration && !s.isOriginVariable && !s.isAbstract) setter = true;
+        }
       }
       for (final (a, over) in [(fe.getter, getter), (fe.setter, setter)]) {
         if (a == null || !over) continue;

@@ -3,3 +3,4 @@
 paths:
   - test/smoke_test.dart
   - test/closed_world_test.dart
+  - test/review_followups_test.dart

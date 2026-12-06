@@ -564,19 +564,23 @@ class _Index extends RecursiveAstVisitor<void> {
     final primary = node.namePart;
     if (primary is PrimaryConstructorDeclaration) {
       // `class Q(final int x) { this : y = x { } }`: the constructor that the header writes
-      final el = primary.declaredFragment?.element;
-      if (el != null) {
-        final b = primary.body;
-        final own = b != null && (_hasBody(b.body) || b.initializers.isNotEmpty) ||
-            primary.formalParameters.parameters.isNotEmpty ||
-            _hasFieldInit(el.enclosingElement);
-        _noteInitCtor(el, b?.initializers ?? const [], own);
-      }
+      _notePrimaryConstructor(primary);
     } else if (cls != null && !members.any((m) => m is ConstructorDeclaration)) {
       final ctor = cls.unnamedConstructor;
       if (ctor != null) _noteCtor(ctor, own: _hasFieldInit(cls), calls: ctor.superConstructor);
     }
     super.visitClassDeclaration(node);
+  }
+
+  /// The constructor that the header of a class or an enum writes (`class Q(final int x) { this : y = x { } }`).
+  void _notePrimaryConstructor(PrimaryConstructorDeclaration primary) {
+    final el = primary.declaredFragment?.element;
+    if (el == null) return;
+    final b = primary.body;
+    final own = b != null && (_hasBody(b.body) || b.initializers.isNotEmpty) ||
+        primary.formalParameters.parameters.isNotEmpty ||
+        _hasFieldInit(el.enclosingElement);
+    _noteInitCtor(el, b?.initializers ?? const [], own);
   }
 
   bool _hasFieldInit(InterfaceElement cls) =>
@@ -601,14 +605,7 @@ class _Index extends RecursiveAstVisitor<void> {
     final primary = node.namePart;
     if (primary is PrimaryConstructorDeclaration) {
       // `enum E(final int x) { a(1) }`: the constructor that the header writes
-      final el = primary.declaredFragment?.element;
-      if (el != null) {
-        final b = primary.body;
-        final own = b != null && (_hasBody(b.body) || b.initializers.isNotEmpty) ||
-            primary.formalParameters.parameters.isNotEmpty ||
-            _hasFieldInit(el.enclosingElement);
-        _noteInitCtor(el, b?.initializers ?? const [], own);
-      }
+      _notePrimaryConstructor(primary);
     }
     super.visitEnumDeclaration(node);
   }
@@ -802,6 +799,43 @@ class _Lower extends RecursiveAstVisitor<void> {
     prog.out.func(out);
   }
 
+  /// `enum E(final String s) { a(src()) }`: the constant is made by a call of the constructor with the arguments written, in a
+  /// function of its own (`E.a$init`, as the initializer of a static field is): without it the arguments are lowered nowhere,
+  /// and nothing reaches the parameters of the constructor.
+  @override
+  void visitEnumConstantDeclaration(EnumConstantDeclaration node) {
+    final el = node.declaredFragment?.element;
+    final ctor = node.constructorElement;
+    final args = node.arguments?.argumentList;
+    if (el != null && ctor != null && args != null && args.arguments.isNotEmpty) {
+      _guarded('${symbolOf(el)}\$init', () => _enumConstantLower(node, el, ctor, args));
+    }
+    super.visitEnumConstantDeclaration(node);
+  }
+
+  void _enumConstantLower(EnumConstantDeclaration node, FieldElement el, ConstructorElement ctor, ArgumentList args) {
+    final id = '${symbolOf(el)}\$init';
+    final out = FuncOut(id)
+      ..symbol = ''
+      ..dep = unit.dep
+      ..entry = true
+      ..init = true;
+    out.pos = unit.pos(node, node.offset);
+    final scan = _Scan();
+    scan._stack.add(node);
+    node.accept(scan);
+    final f = FnLower(prog, unit, out, cells: scan.captured, assigned: scan.assigned);
+    f.lowerInit(
+      at: unit.at(node.offset),
+      body: () {
+        final value = constructorCall(f, ctor, args, node, el.type, f.pos(node, args.leftParenthesis.offset));
+        globalStore(f, el, value, f.pos(node));
+      },
+    );
+    unit.funcTexts(id, node);
+    prog.out.func(out);
+  }
+
   @override
   void visitTopLevelVariableDeclaration(TopLevelVariableDeclaration node) {
     for (final v in node.variables.variables) {
@@ -930,18 +964,23 @@ class _Lower extends RecursiveAstVisitor<void> {
     final unnamed = cls?.unnamedConstructor;
     final primary = node.namePart;
     if (primary is PrimaryConstructorDeclaration) {
-      final el = primary.declaredFragment?.element;
-      if (el == null) {
-        _noElement(node, 'primary constructor');
-      } else if (prog.ctorsOut.contains(funcId(el))) {
-        final b = primary.body;
-        _function(el, b ?? primary, primary.formalParameters, b?.body,
-            thisType: null, constructorOf: el.enclosingElement, ctor: _CtorSyntax(b?.initializers ?? const [], primary.formalParameters, el, b ?? primary));
-      }
+      _lowerPrimaryConstructor(node, primary);
     } else if (cls != null && unnamed != null && !members.any((m) => m is ConstructorDeclaration) && prog.ctorsOut.contains(funcId(unnamed))) {
       _defaultConstructor(cls);
     }
     super.visitClassDeclaration(node);
+  }
+
+  /// The constructor that the header of a class or an enum writes, when it is one that is written out.
+  void _lowerPrimaryConstructor(AstNode node, PrimaryConstructorDeclaration primary) {
+    final el = primary.declaredFragment?.element;
+    if (el == null) {
+      _noElement(node, 'primary constructor');
+    } else if (prog.ctorsOut.contains(funcId(el))) {
+      final b = primary.body;
+      _function(el, b ?? primary, primary.formalParameters, b?.body,
+          thisType: null, constructorOf: el.enclosingElement, ctor: _CtorSyntax(b?.initializers ?? const [], primary.formalParameters, el, b ?? primary));
+    }
   }
 
   void _defaultConstructor(ClassElement cls) {
@@ -992,14 +1031,7 @@ class _Lower extends RecursiveAstVisitor<void> {
   void visitEnumDeclaration(EnumDeclaration node) {
     final primary = node.namePart;
     if (primary is PrimaryConstructorDeclaration) {
-      final el = primary.declaredFragment?.element;
-      if (el == null) {
-        _noElement(node, 'primary constructor');
-      } else if (prog.ctorsOut.contains(funcId(el))) {
-        final b = primary.body;
-        _function(el, b ?? primary, primary.formalParameters, b?.body,
-            thisType: null, constructorOf: el.enclosingElement, ctor: _CtorSyntax(b?.initializers ?? const [], primary.formalParameters, el, b ?? primary));
-      }
+      _lowerPrimaryConstructor(node, primary);
     }
     super.visitEnumDeclaration(node);
   }
@@ -1435,6 +1467,13 @@ class _DeclFinder extends RecursiveAstVisitor<void> {
     final el = node.declaredFragment?.element;
     consider(node, el == null ? null : funcId(el));
     super.visitConstructorDeclaration(node);
+  }
+
+  @override
+  void visitEnumConstantDeclaration(EnumConstantDeclaration node) {
+    final el = node.declaredFragment?.element;
+    if (el != null && node.arguments != null) consider(node, '${symbolOf(el)}\$init');
+    super.visitEnumConstantDeclaration(node);
   }
 
   /// The initializer of a variable of the library or a static field is a function of its own (`name$init`); the one of a
