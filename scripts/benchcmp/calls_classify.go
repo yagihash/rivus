@@ -1,0 +1,128 @@
+package main
+
+import (
+	"path"
+	"sort"
+	"strings"
+)
+
+// CallClass is how a line of the ground truth of the calls (a call that ran) and the call graph of rivus agree. An implicit call (the runtime makes it,
+// the source does not write it) has the two classes of its own, as an implicit flow has: it is never counted as a silent miss. Extra is not a line of
+// the ground truth: it is an edge of rivus that the ground truth does not have.
+type CallClass int
+
+const (
+	CallEdgeFound      CallClass = iota // rivus has the edge: site -> callee
+	CallUncertain                       // no edge, but rivus says it is not sure of the call at that site
+	CallSilentMiss                      // no edge and no uncertainty at that site: the edge is lost without a word
+	CallImplicitEdge                    // an implicit call that rivus has the edge of
+	CallImplicitNoEdge                  // an implicit call that rivus has no edge of (an uncertainty at the site or not)
+	CallExtra                           // an edge that the ground truth does not have, to a function of the fixture, from a place of the fixture
+	numCallClasses
+)
+
+// callSlugs are the names of the classes in the TSV.
+var callSlugs = [numCallClasses]string{
+	CallEdgeFound:      "edge",
+	CallUncertain:      "uncertain",
+	CallSilentMiss:     "silent_miss",
+	CallImplicitEdge:   "implicit_edge",
+	CallImplicitNoEdge: "implicit_no_edge",
+	CallExtra:          "extra",
+}
+
+func (c CallClass) String() string { return callSlugs[c] }
+
+// CallRow is a line of the ground truth with its class, or (CallExtra) an edge of rivus that has no line.
+type CallRow struct {
+	Lang    string
+	Fixture string
+	Site    Pos
+	// Callee is the callee as the ground truth writes it ("fixture.go:5:6 first"); for an extra edge, the place of the declaration and the symbol of rivus.
+	Callee   string
+	Implicit bool
+	Class    CallClass
+	// Detail is what rivus says of the row: for an edge the kinds of the edges (static, interface, value), for an uncertain row (or an implicit call
+	// without an edge) the kinds of the uncertainties at the site, none for a silent miss.
+	Detail []string
+}
+
+// ClassifyCalls classifies the lines of the ground truth of a fixture, and adds a row for every extra edge. The places are compared with their
+// columns when rivus has the source of the fixture (Go: the places of rivus are turned into the ones of the ground truth), and with their lines
+// only when it has not (Dart).
+//
+// Extra edges are the ones of rivus that match no line, and that are in the scope of the ground truth:
+//   - the call is at a place of a file that the ground truth of the fixture names (a file of a site or of a callee), and the callee is declared in one:
+//     the ground truth records only the functions of the fixture that carry a probe, called from the fixture, so an edge to the library, to the harness,
+//     or from the driver (main.go) is not compared;
+//   - the call is in a function that ran: one that holds a call of a line, or that a line calls. The functions that only the value-flow variants run
+//     (flow_*, ctrl_*) are not run by the observation of the calls, so the ground truth says nothing of their calls.
+//
+// A function that ran and made no call of a line (all its edges are extra, or it calls nothing) is not seen as one that ran. An edge of a call that the
+// run did not make in a function that ran (a branch that did not run, or a candidate of a call through an interface that was not the one) is extra:
+// the ground truth is what ran.
+func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []CallRow {
+	cols := res.src != nil
+	files := map[string]bool{}
+	var rows []CallRow
+	used := map[int]bool{} // the edges that a line has
+	ran := map[string]bool{}
+	for _, t := range truths {
+		files[t.Site.File], files[t.Callee.File] = true, true
+		var kinds []string
+		for i, e := range res.Edges {
+			if e.Site.at(t.Site, cols) && e.Callee.at(t.Callee, cols) {
+				used[i] = true
+				ran[e.Caller], ran[e.CalleeID] = true, true
+				kinds = appendOnce(kinds, e.Kind)
+			}
+		}
+		row := CallRow{Lang: lang, Fixture: t.Fixture, Site: t.Site, Callee: t.ID(), Implicit: t.Implicit}
+		switch {
+		case len(kinds) > 0:
+			row.Class, row.Detail = CallEdgeFound, kinds
+			if t.Implicit {
+				row.Class = CallImplicitEdge
+			}
+		default:
+			row.Detail = res.uncertaintyKindsAt(t.Site)
+			switch {
+			case t.Implicit:
+				row.Class = CallImplicitNoEdge
+			case len(row.Detail) > 0:
+				row.Class = CallUncertain
+			default:
+				row.Class = CallSilentMiss
+			}
+		}
+		rows = append(rows, row)
+	}
+	seen := map[[2]Pos]bool{}
+	for i, e := range res.Edges {
+		if used[i] || !ran[e.Caller] || !files[e.Site.File] || !files[e.Callee.File] || seen[[2]Pos{e.Site, e.Callee}] {
+			continue
+		}
+		seen[[2]Pos{e.Site, e.Callee}] = true
+		rows = append(rows, CallRow{Lang: lang, Fixture: fixture, Site: e.Site, Callee: e.Callee.String() + " " + shortSymbol(e.Symbol), Class: CallExtra, Detail: []string{e.Kind}})
+	}
+	return rows
+}
+
+// shortSymbol is the name of a symbol without its package ("pkg/path.T.m" -> "T.m").
+func shortSymbol(sym string) string {
+	if n := funcName(sym); n != "" {
+		return n
+	}
+	return path.Base(strings.TrimSpace(sym)) // a closure: the last element of its symbol
+}
+
+func appendOnce(list []string, s string) []string {
+	i := sort.SearchStrings(list, s)
+	if i < len(list) && list[i] == s {
+		return list
+	}
+	list = append(list, "")
+	copy(list[i+1:], list[i:])
+	list[i] = s
+	return list
+}
