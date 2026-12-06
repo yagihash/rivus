@@ -490,6 +490,26 @@ func globalName(g *ssa.Global) string {
 	return g.Name()
 }
 
+// rangePos is the position of the read of an element that go/ssa makes for a range over a slice, an array or a pointer to an
+// array, where it has none: the position of the value ranged over (`s` of `range s`). The read is told by its index, the
+// variable "rangeindex" that the loop counts with.
+func (c *conv) rangePos(pos ir.Pos, x, index ssa.Value) ir.Pos {
+	if pos.File != "" {
+		return pos
+	}
+	u, ok := index.(*ssa.UnOp)
+	if !ok || u.Op != token.MUL {
+		return pos
+	}
+	if a, ok := u.X.(*ssa.Alloc); !ok || a.Comment != "rangeindex" {
+		return pos
+	}
+	if p := c.pos(x.Pos()); p.File != "" {
+		return p
+	}
+	return pos
+}
+
 func (c *conv) pos(p token.Pos) ir.Pos {
 	if !p.IsValid() {
 		return ir.Pos{}
@@ -568,6 +588,7 @@ func (c *conv) instr(in ssa.Instruction, blk *ir.Block, b *ssa.BasicBlock) {
 	case *ssa.Field:
 		c.emit(ir.Instr{Op: ir.OpFieldLoad, Dsts: c.dst(in), Args: []ir.LocalID{c.val(in.X)}, Field: fieldName(in.X.Type(), in.Field), Pos: pos})
 	case *ssa.IndexAddr:
+		pos = c.rangePos(pos, in.X, in.Index)
 		base, idx := c.val(in.X), c.val(in.Index)
 		if !c.fused[in] {
 			c.emit(ir.Instr{Op: ir.OpAddrOf, Dsts: c.dst(in), Args: []ir.LocalID{base}, Path: []ir.Step{{Kind: ir.StepIndex}}, Pos: pos})
@@ -575,6 +596,7 @@ func (c *conv) instr(in ssa.Instruction, blk *ir.Block, b *ssa.BasicBlock) {
 			c.addr[in] = addrInfo{base: base, index: idx, isIdx: true, elem: fixedElem(in.X, in.Index), pos: pos}
 		}
 	case *ssa.Index:
+		pos = c.rangePos(pos, in.X, in.Index)
 		c.emit(ir.Instr{Op: ir.OpIndexLoad, Dsts: c.dst(in), Args: []ir.LocalID{c.val(in.X), c.val(in.Index)}, Index: fixedElem(in.X, in.Index), CharRead: isStringType(in.X.Type()), Pos: pos})
 	case *ssa.Lookup:
 		dsts := c.dst(in)
@@ -606,6 +628,12 @@ func (c *conv) instr(in ssa.Instruction, blk *ir.Block, b *ssa.BasicBlock) {
 	case *ssa.Range:
 		c.emit(ir.Instr{Op: ir.OpCall, Dsts: c.dst(in), Args: []ir.LocalID{c.val(in.X)}, Callee: &ir.Callee{Kind: ir.CalleeStatic, Symbol: "iter.start"}, Pos: pos})
 	case *ssa.Next:
+		// go/ssa gives a Next no position: the range statement's (the Range it iterates) stands for it
+		if pos.File == "" {
+			if r, ok := in.Iter.(*ssa.Range); ok {
+				pos = c.pos(r.Pos())
+			}
+		}
 		sym := "iter.next"
 		if in.IsString {
 			sym = "iter.next_string"

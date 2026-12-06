@@ -128,6 +128,9 @@ type Uncertainty struct {
 	// note is about: the evidence of a finding (Finding.SharedState) is made from them.
 	global     *sg.Value
 	globalPath string
+	// seq is set on the note of a hop of a range or a channel operation: the order of the elements is what it is about
+	// (seqmark.go). A note without it is not about the order and is always kept.
+	seq *seqMark
 }
 
 // Operand is the type of an operand of a call, as the frontend wrote it, and its class.

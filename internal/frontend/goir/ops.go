@@ -39,6 +39,9 @@ func (c *conv) unop(in *ssa.UnOp, pos ir.Pos) {
 	case token.MUL:
 		if info, ok := c.addr[in.X]; ok {
 			if info.isIdx {
+				if pos.File == "" {
+					pos = info.pos // the read of a range has no position of its own (rangePos)
+				}
 				c.emit(ir.Instr{Op: ir.OpIndexLoad, Dsts: c.dst(in), Args: []ir.LocalID{info.base, info.index}, Index: info.elem, Pos: pos, AddrPos: info.pos, Folded: true, CharRead: isByteOrRune(in.Type())})
 			} else {
 				c.emit(ir.Instr{Op: ir.OpFieldLoad, Dsts: c.dst(in), Args: []ir.LocalID{info.base}, Field: info.field, Pos: pos, AddrPos: info.pos, Folded: true})
