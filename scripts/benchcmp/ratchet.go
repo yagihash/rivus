@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"sort"
 	"strings"
 )
 
@@ -94,61 +93,18 @@ func WriteBaseline(w io.Writer, f RatchetFile) error {
 
 const updateHint = "to take the new numbers as the baseline: make bench-baseline (then commit scripts/bench/baseline.json)"
 
+func (f RatchetFile) counts() countSet {
+	out := countSet{}
+	for l, b := range f {
+		out[l] = []countMetric{{"silent_miss", b.SilentMiss, false}, {"false_positive", b.FalsePositive, false}, {"match", b.Match, true}}
+	}
+	return out
+}
+
 // CheckRatchet compares the counts of now with the baseline. It returns the lines that make the check fail: a metric that got worse, a metric that
 // got better while the baseline still holds the old number, and a language that is on one side only.
 func CheckRatchet(base, now RatchetFile) []string {
-	var bad []string
-	langs := map[string]bool{}
-	for l := range base {
-		langs[l] = true
-	}
-	for l := range now {
-		langs[l] = true
-	}
-	names := make([]string, 0, len(langs))
-	for l := range langs {
-		names = append(names, l)
-	}
-	sort.Strings(names)
-	var worse, better []string
-	for _, l := range names {
-		b, inBase := base[l]
-		n, inNow := now[l]
-		switch {
-		case !inBase:
-			bad = append(bad, fmt.Sprintf("%s: measured, but it is not in the baseline", l))
-			continue
-		case !inNow:
-			bad = append(bad, fmt.Sprintf("%s: it is in the baseline, but it was not measured", l))
-			continue
-		}
-		cmp := func(metric string, from, to int, higherIsBetter bool) {
-			switch {
-			case from == to:
-			case (to > from) == higherIsBetter:
-				better = append(better, fmt.Sprintf("%s: %s %d -> %d (better)", l, metric, from, to))
-			default:
-				worse = append(worse, fmt.Sprintf("%s: %s %d -> %d (worse)", l, metric, from, to))
-			}
-		}
-		cmp("silent_miss", b.SilentMiss, n.SilentMiss, false)
-		cmp("false_positive", b.FalsePositive, n.FalsePositive, false)
-		cmp("match", b.Match, n.Match, true)
-	}
-	if len(worse) > 0 {
-		bad = append(bad, "worse than the baseline:")
-		for _, s := range worse {
-			bad = append(bad, "  "+s)
-		}
-	}
-	if len(better) > 0 {
-		bad = append(bad, "better than the baseline, but the baseline was not updated in this change:")
-		for _, s := range better {
-			bad = append(bad, "  "+s)
-		}
-		bad = append(bad, updateHint)
-	}
-	return bad
+	return checkCounts(base.counts(), now.counts(), updateHint)
 }
 
 // ratchetMain is `benchcmp ratchet -rows rows.tsv [-baseline FILE] [-update]`; it returns the exit code.
