@@ -12,7 +12,7 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('rivus-dart-mixsuper'));
   tearDown(() => dir.deleteSync(recursive: true));
 
-  Future<List<Map<String, dynamic>>> superCalls(String source) async {
+  Future<List<Map<String, dynamic>>> superCalls(String source, {String member = 'who'}) async {
     File(p.join(dir.path, 'pubspec.yaml')).writeAsStringSync('name: app\nenvironment:\n  sdk: ^3.0.0\n');
     final f = File(p.join(dir.path, 'lib/main.dart'));
     f.parent.createSync(recursive: true);
@@ -26,7 +26,7 @@ void main() {
       for (final m in lines.where((m) => m['kind'] == 'func'))
         for (final b in (m['func']['blocks'] as List))
           for (final i in (b['instrs'] as List))
-            if (i['op'] == 'call' && (i['callee']['symbol'] as String?)?.endsWith('.who') == true && RegExp(r'#[MN]\d?\.').hasMatch(m['func']['id'] as String))
+            if (i['op'] == 'call' && (i['callee']['symbol'] as String?)?.endsWith('.$member') == true && RegExp(r'#[MN]\d?\.').hasMatch(m['func']['id'] as String))
               i['callee'] as Map<String, dynamic>
     ];
   }
@@ -71,5 +71,20 @@ void main() { print(Base().who()); }
     expect(calls, hasLength(1));
     expect(calls.single['kind'], 'static');
     expect(calls.single['func'], id('Base.who'));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('an application whose next member is not read (the SDK superclass): not a direct call', () async {
+    final calls = await superCalls('''
+class Base { String toString() => 'base'; }
+mixin N { String toString() => 'n \${super.toString()}'; }
+class X extends Base with N {}
+class Y with N {}
+void main() { print(X().toString() + Y().toString()); }
+''', member: 'toString');
+    expect(calls, hasLength(1));
+    // Y's next member is Object.toString, which is not read: the one candidate that is left is not certain
+    expect(calls.single['kind'], 'dynamic');
+    expect(calls.single.containsKey('closed_world'), isFalse);
+    expect(calls.single['candidates'], [id('Base.toString')]);
   }, timeout: const Timeout(Duration(minutes: 2)));
 }

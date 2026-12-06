@@ -392,7 +392,8 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   final cls = isMethod ? el.enclosingElement as InterfaceElement : null;
   // `super.m()` in the body of a mixin runs what comes next in the order in which each class applies the mixin
   final superMixin = isSuper && isMethod ? _enclosingMixin(n) : null;
-  final superCands = superMixin == null ? const <String>[] : f.prog.superCandidates(superMixin, el);
+  final superRes = superMixin == null ? null : f.prog.superCandidates(superMixin, el);
+  final superCands = superRes?.ids ?? const <String>[];
   // A member of a class of the project that has one candidate is called directly (a closed world: see Program.singleRootCandidate)
   final single = isMethod && !isSuper ? f.prog.singleRootCandidate(el, cls!) : null;
   if (single != null) {
@@ -403,7 +404,7 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
       ..['recv'] = true
       ..['closed_world'] = true;
     if (f.prog.closedWorldDoubt) callee_['closed_world_doubt'] = true;
-  } else if (superCands.length == 1 && f.prog.rootClasses.contains(classKey(superMixin!)) && f.prog.bodies.contains(superCands.single)) {
+  } else if (superCands.length == 1 && !superRes!.unresolved && f.prog.rootClasses.contains(classKey(superMixin!)) && f.prog.bodies.contains(superCands.single)) {
     // every application of a mixin of the project is read (a closed world, as for singleRootCandidate): one next member is the callee
     callee_
       ..['kind'] = 'static'
