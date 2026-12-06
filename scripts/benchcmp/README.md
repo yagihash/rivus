@@ -127,6 +127,11 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 - Go: 正解の `site` は呼び出し式の始まり、rivus の `site` は開き括弧。値の流れと同じく `Source.startOf` で括弧の位置を始まりに直し、ファイル・行・列を比べる。callee は宣言の名前の位置(`fixture.go:5:6`)で、両側が同じ。
 - Dart: ソースを読まないので、行だけで比べる(site も callee も。rivus の site は括弧、callee は宣言の始まりで、正解の列と違う)。
 - ファイルは名前だけで比べる(`dep/dep.go` は `dep.go`)。
+- 位置の取り方の違いを、比べる前に直す(G8。どれも、rivus に辺はあるのに位置の取り方のせいで合わなかった行):
+  - Go の `defer`: 正解の `site` は実行した位置(関数が終わる `return` や閉じ括弧)で、`stmt` が `defer` 文の位置。rivus は辺を `defer` 文の位置に置く。`kind` が `defer` の行は、`site` に加えて `stmt` の位置の辺も、その行の辺とみなす(`CallTruth.matches`)。
+  - Go の range-over-func の本体: 正解の callee は `for` の位置(`range-body`)、rivus の宣言は `range` キーワードの位置。callee の宣言の位置を、`Lang.Decl`(Go は `Source.normalizeDecl`)で `for` の位置に直す。
+  - Go の位置の無い辺: range-over-func がイテレータを呼ぶ辺、パッケージが `init` を呼ぶ辺は、rivus の `rivus graph calls` では `site` が無い。`kind` が `range-func`、`init-func`、`import-init` の暗黙の行にだけ、位置の無い辺を合わせる(`noSiteKinds`)。コンパイラが足すポインタのラッパーやサンクの辺(位置が無い)を、標準ライブラリの呼び出し(`fmt`、`sort`、`errors`)の行に合わせない。
+  - Dart の注釈付きのメソッド: rivus はメソッドの宣言を最初の注釈(`@override`)の行に置き、正解はメソッドの名前の行に置く。callee の宣言の位置が `@` で始まる行なら、注釈でない最初の行に直す(`dartDeclPlace`。1 行の注釈だけ)。
 
 ### `extra`(余計な辺)の範囲
 
@@ -162,6 +167,13 @@ CI の `bench-flow` ジョブ(と `pages.yml`)は、値の流れの計測のあ�
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | dart | 394 | 285 | 3 | 15 | 63 | 69 | 22 |
 | go | 264 | 168 | 3 | 4 | 5 | 20 | 69 |
+
+G8 の (a)(位置の取り方の違い)を直したあとの数字(2026-12-06、`make bench-calls` をローカルで。rivus-bench 5c4aa164、`-numeric-taint` などの `rivusFlags` つき。Dart は 4 行が `edge` に移り、`extra` が 3 減った):
+
+| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | 暗黙: edge | 暗黙: edge なし |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dart | 394 | 288 | 2 | 13 | 60 | 69 | 22 |
+| go | 264 | 172 | 2 | 1 | 3 | 59 | 30 |
 
 - 2 回の一致: CI の 1 ジョブの中で `BENCH_CALLS_REPEAT=1` で 2 回走らせ(Go・Dart の 658 行)、`calls.tsv` と `calls.json` はバイト列まで同じだった。
 - 時間: `bench-flow` ジョブは約 3.5〜4.7 分から約 10.8 分に増えた(Measure の 1.5〜2 分が 8.5 分に。呼び出しの計測は 1 回 約 6〜7 分で、ほとんどが Dart)。`pages.yml` の計測も同じだけ延びる。

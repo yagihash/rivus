@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -42,7 +44,7 @@ func TestParseCallTruth(t *testing.T) {
 	want := []CallTruth{
 		{Fixture: "x", Site: p("fixture.go", 26, 2), Callee: p("fixture.go", 5, 6), Name: "first"},
 		{Fixture: "x", Site: p("fixture.go", 4, 2), Callee: p("dep.go", 7, 6), Name: "init", Implicit: true, Kind: "import-init"},
-		{Fixture: "x", Site: p("fixture.go", 19, 1), Callee: p("fixture.go", 11, 8), Name: "func-lit", Implicit: true, Kind: "defer"},
+		{Fixture: "x", Site: p("fixture.go", 19, 1), Callee: p("fixture.go", 11, 8), Name: "func-lit", Implicit: true, Kind: "defer", Stmt: p("fixture.go", 11, 2)},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v\nwant %+v", got, want)
@@ -73,8 +75,11 @@ func TestParseCallEdges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// only the edge with a place on both sides is kept, and its site is the start of the call
-	want := []CallEdge{{Site: p("fixture.go", 26, 2), Callee: p("fixture.go", 5, 6), Caller: "p.fixture", CalleeID: "p.first", Symbol: "p.first", Kind: "value"}}
+	// only the edge with a place on the callee is kept, and its site is the start of the call; the edge without a site is kept as such
+	want := []CallEdge{
+		{Site: p("fixture.go", 26, 2), Callee: p("fixture.go", 5, 6), Caller: "p.fixture", CalleeID: "p.first", Symbol: "p.first", Kind: "value"},
+		{NoSite: true, Callee: p("fixture.go", 9, 6), Caller: "p.f", CalleeID: "p.g", Symbol: "p.g", Kind: "static"},
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v\nwant %+v", got, want)
 	}
@@ -190,5 +195,101 @@ func TestClassifyCallsExtra(t *testing.T) {
 	}
 	if !strings.HasPrefix(rows[1].Callee, "fixture.go:9:6 ") {
 		t.Errorf("extra callee = %q", rows[1].Callee)
+	}
+}
+
+// A deferred call: the ground truth has the place where it ran (the end of the function) and the `defer` statement (stmt); rivus has the edge at the
+// statement. The statement counts only for a deferred call.
+func TestClassifyCallsDeferStmt(t *testing.T) {
+	stmt, ran, callee := p("fixture.go", 7, 2), p("fixture.go", 20, 1), p("fixture.go", 22, 6)
+	res := &CallResult{src: goSource(), Edges: []CallEdge{edge(stmt, callee, "p.fixture", "p.note", "static")}}
+	deferred := CallTruth{Fixture: "fx", Site: ran, Callee: callee, Name: "note", Implicit: true, Kind: "defer", Stmt: stmt}
+	other := deferred
+	other.Kind = "drop" // another kind of line with a stmt: the place of the line is what is compared
+	rows := ClassifyCalls("go", "fx", []CallTruth{deferred, other}, res)
+	if got := classes(rows); !reflect.DeepEqual(got, []string{"implicit_edge", "implicit_no_edge"}) {
+		t.Errorf("classes = %v", got)
+	}
+	// the edge of the statement is the line's edge: not extra
+	if len(rows) != 2 {
+		t.Errorf("rows = %+v", rows)
+	}
+	// a different callee at the statement is not the line's
+	deferred.Callee = p("fixture.go", 26, 6)
+	if got := classes(ClassifyCalls("go", "fx", []CallTruth{deferred}, res)); got[0] != "implicit_no_edge" {
+		t.Errorf("other callee: %v", got)
+	}
+}
+
+// The body of a range-over-func loop: rivus declares it at the `range` keyword, the ground truth at the `for`.
+func TestClassifyCallsRangeBody(t *testing.T) {
+	src := &Source{files: map[string]bool{"fixture.go": true}, startOf: map[Pos]Pos{p("fixture.go", 22, 12): p("fixture.go", 22, 7)}, forOf: map[Pos]Pos{p("fixture.go", 7, 11): p("fixture.go", 7, 2)}}
+	in := `{"schema":"rivus.calls/1","site":"fixture.go:22:12","caller":"p.numbers","kind":"value","candidates":1,"callee":{"id":"p.fixture$1","symbol":"","decl":"fixture.go:7:11","has_body":true}}`
+	edges, err := ParseCallEdges(strings.NewReader(in), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edges[0].Callee = src.normalizeDecl(edges[0].Callee) // what callsOf does with Lang.Decl
+	if edges[0].Callee != p("fixture.go", 7, 2) {
+		t.Fatalf("callee = %v", edges[0].Callee)
+	}
+	rows := ClassifyCalls("go", "fx", []CallTruth{truth(p("fixture.go", 22, 7), p("fixture.go", 7, 2), "range-body", false)}, &CallResult{src: src, Edges: edges})
+	if got := classes(rows); !reflect.DeepEqual(got, []string{"edge"}) {
+		t.Errorf("classes = %v", got)
+	}
+}
+
+func TestLoadSourceRangeStmt(t *testing.T) {
+	dir := t.TempDir()
+	code := "package main\n\nfunc f() {\n\tfor v := range g {\n\t\t_ = v\n\t}\n}\n\nfunc g(yield func(int) bool) {}\n"
+	if err := os.WriteFile(filepath.Join(dir, "fixture.go"), []byte(code), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadSource(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.normalizeDecl(p("fixture.go", 4, 11)); got != p("fixture.go", 4, 2) {
+		t.Errorf("normalizeDecl = %v", got)
+	}
+	if got := s.normalizeDecl(p("fixture.go", 9, 6)); got != p("fixture.go", 9, 6) {
+		t.Errorf("a function is not moved: %v", got)
+	}
+}
+
+// A Dart method with an annotation: rivus declares it at the annotation, the ground truth at the method.
+func TestDartDeclPlace(t *testing.T) {
+	dir := t.TempDir()
+	code := "class A {\n  int m() => 1;\n\n  @override\n  int n() {\n    return 2;\n  }\n\n  @a\n  @b\n  int o() => 3;\n}\n"
+	if err := os.WriteFile(filepath.Join(dir, "fixture.dart"), []byte(code), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := dartDeclPlace(dir)
+	for _, c := range []struct{ in, want Pos }{
+		{p("fixture.dart", 2, 3), p("fixture.dart", 2, 3)},   // no annotation: as it is
+		{p("fixture.dart", 4, 3), p("fixture.dart", 5, 3)},   // one annotation
+		{p("fixture.dart", 9, 3), p("fixture.dart", 11, 3)},  // two
+		{p("fixture.dart", 1, 1), p("fixture.dart", 1, 1)},   // the class
+		{p("other.dart", 4, 3), p("other.dart", 4, 3)},       // a file that is not read
+		{p("fixture.dart", 99, 1), p("fixture.dart", 99, 1)}, // a line out of the file
+	} {
+		if got := f(c.in); got != c.want {
+			t.Errorf("%v -> %v, want %v", c.in, got, c.want)
+		}
+	}
+}
+
+// An edge that has no site (a call that the builder adds) is the edge of an implicit line, and of no other: it is not extra either.
+func TestClassifyCallsNoSite(t *testing.T) {
+	callee := p("fixture.go", 18, 6)
+	e := CallEdge{NoSite: true, Callee: callee, Caller: "p.fixture", CalleeID: "p.numbers", Symbol: "p.numbers", Kind: "static"}
+	res := &CallResult{src: goSource(), Edges: []CallEdge{e}}
+	loop := truth(p("fixture.go", 7, 2), callee, "numbers", true)
+	loop.Kind = "range-func"
+	std := truth(p("fixture.go", 9, 2), callee, "numbers", true) // another kind: a pointer wrapper is not the call that the std library makes
+	std.Kind = "tostring"
+	rows := ClassifyCalls("go", "fx", []CallTruth{loop, truth(p("fixture.go", 30, 2), callee, "numbers", false), std}, res)
+	if got := classes(rows); !reflect.DeepEqual(got, []string{"implicit_edge", "silent_miss", "implicit_no_edge"}) {
+		t.Errorf("classes = %v", got)
 	}
 }
