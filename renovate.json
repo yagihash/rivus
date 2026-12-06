@@ -91,12 +91,12 @@
     },
     {
       "customType": "regex",
-      "description": "The commit of rivus-bench that the measurement of the flow of values uses (scripts/bench/rivus-bench.version): a `# renovate: datasource=git-refs depName=<url> branch=<branch>` comment, and the 40-digit commit on the next line",
+      "description": "The release of rivus-bench that the measurement of the flow of values uses (scripts/bench/rivus-bench.version): a `# renovate: datasource=git-tags depName=<url> versioning=<scheme>` comment, the release tag (vX.Y.Z) on the next line, and the 40-digit commit of that tag on the line after it. Renovate follows the release tags, not the head of main, and moves the tag and the commit together",
       "managerFilePatterns": [
         "/^scripts\\/bench\\/rivus-bench\\.version$/"
       ],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) branch=(?<currentValue>\\S+)\\n(?<currentDigest>[0-9a-f]{40})"
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) versioning=(?<versioning>\\S+)\\n(?<currentValue>v\\d+\\.\\d+\\.\\d+\\S*)\\n(?<currentDigest>[0-9a-f]{40})"
       ]
     },
     {
