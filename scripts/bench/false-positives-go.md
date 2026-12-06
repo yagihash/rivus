@@ -200,6 +200,22 @@ var a struct{ f string }; a.f = source(); a.f = "k"; sink(a.f)   // 構造体の
 - 既定のフラグ(`-numeric-taint` なし)でも効く。`testdata/go/cases/overwrite` の `Closure*` が `string` で、`internal/taint/overwrite_test.go` が既定のオプションで確かめる。
 - 弱いまま: 閉包が書く、閉包が外に出る、ゴルーチン、分岐の片方だけの上書き。
 
+### D 要素の上書き、E defer の順、F チャネルの順(4 行: rangestmt--slice、rangestmt--array-pointer、deferstmt--loop、sendstmt--buffered)
+
+解析では直さず、原因の命令の uncertainty として、プログラム全体の `uncertainties`(フィクスチャの関数の位置つき)に出すようにした(`internal/taint/seqnotes.go`)。流れそのものは変わらない(見つける流れも、見つけない流れも、同じ)。経路の注 `container_element_imprecision` と `concurrency` は今までどおり finding にもある。
+
+この 4 行は、`c26cdb5e`(benchcmp が、検出した行の uncertainty を finding 自身の uncertainties から数える)のあとは、もともと「uncertainty つきの誤検出」に数えられていて、`make bench-flow` の誤検出(uncertainty なし)は 0 のままである。このタスクで benchcmp の行の分類は動かない(下の「前後」)。足したものは、全体の一覧に出る原因の記録である。
+
+出す条件は、構造だけから、解析の前に決める(実行ごとに同じ答え)。Go の関数だけ(`.go` のファイル)、依存の関数は除く。
+
+- D(`container_element_imprecision`、読みの命令): go/ssa は、スライス・配列・配列のポインタの `range` を、インデックスのループにするので、要素の読みは「ループの φ をインデックスにした `index_load`」である。その読みのあるループ(読みのブロックから戻ってこられるブロック)の中に、同じコンテナ(`locs` の root が重なる。別名を含む)への `index_store` があり、そのインデックスが読みのインデックスと同じ値でないとき、出す。`s[i] = f(s[i])` のように、毎回、読む要素を書く形は出さない。別のコンテナへの書き込み、ループの外の書き込み(前でも後でも)、書き込みのないループも出さない。読みの命令には位置がないので、位置は、畳んだアドレスの位置、なければ書き込みの位置にする。`for i := 0; i < n; i++ { ... s[i] ... s[j] = ... }` も同じ形なので出る(どちらも、順を見ていない)。`store` と `field_store`(構造体の要素のフィールド)への書き込みは見ない。
+- E(`container_element_imprecision`、呼び出しの命令): ループの中の `defer` の呼び出しで、引数のどれかが、ループの φ(またはそれから計算した値)をインデックスにした `index_load` で読んだ値(コピー・変換・フィールド・load をはさんでもよい)のとき、出す。ループの外の `defer`、ループの中でも引数がループに変わらないもの(`defer f(&x, v)`)は出さない。要望の「同じセルへの書き込み」の条件は、書き込みが呼び先の中にあるので、ここでは見ない(引数の読みで足りる形だけを見る)。そのため `defer mu.Unlock()` のような受け手だけの defer は出ない。`sg.InstrInfo` に `Defer` を足した(`ir.Instr.Defer` を持ち越す)。
+- F(`concurrency`、受けの命令): 同じ関数の中で、受けるのと同じチャネル(`locs` の root が重なる)へ 2 回以上送るとき(ループの中の送りは 2 回とする)、受けで出す。送りが 1 回だけ、別のチャネルへの送りだけ、は出さない。先入れ先出しの数え方で直す案は取らなかった(バッファの大きさ、`select`、ゴルーチンをまたぐ受け、で意味が変わるので、広い範囲で正しくするには別のモデルが要る)。
+
+既定のフラグ(`-numeric-taint` なし)でも効く。`testdata/go/cases/seqorder` は `string` で、`internal/taint/seqnotes_test.go` が既定のオプションで、出す形(名前が `U`)と出してはいけない対照(名前が `N`)の両方を確かめる。
+
+前後(`make bench-flow`、Go、`rows.tsv` は 1 行も変わらない): 正しく検出 61、正しく検出(注意つき)62、サイレントな見逃し 0、uncertainty つきの見逃し 5、誤検出 0、uncertainty つきの誤検出 4、検出なし(正常)91。Dart は、この環境では測れなかった(Go だけの変更で、`.go` のファイルの関数にしか出さない)。
+
 ## 直す順の提案
 
 行の数と難しさで並べる。難しさは、解析で直す場合の見積もりである(uncertainty で出すだけなら、どれも小さい)。
@@ -216,3 +232,16 @@ uncertainty で出すだけの案なら、経路の注がすでにある 9 行(C
 ## 決めてほしいこと
 
 - benchcmp が、経路の注(`container_element_imprecision`、`concurrency`)を、フィクスチャの関数の uncertainty として数えるか。数えると 9 行が「uncertainty つきの誤検出」になる(誤検出としては減るが、原因は直らない)。このタスクは数え方を変えていない。G4 の「uncertainty を出す」が、全体の `uncertainties` への昇格を指すのか、数え方の変更を指すのかを決めてから、まとまりごとのタスクを立てる。
+
+## G4 の 12 行の行き先
+
+| まとまり | 行 | 行き先 |
+| --- | --- | --- |
+| A | unaryexpr--amp、funclit--closure | 解析で直した(強い更新)。`control_ok` |
+| B | compositelit--array、selectorexpr--method-value、rangestmt--array | 解析で直した(読みが後ろの書き込みを見ない)。`control_ok` |
+| C | keyvalueexpr--index、sliceexpr--array、sliceexpr--two-index | 解析で直した(定数のインデックスを分ける)。`control_ok` |
+| D | rangestmt--slice、rangestmt--array-pointer | uncertainty(原因の読みで `container_element_imprecision`)。誤検出は残る(uncertainty つき) |
+| E | deferstmt--loop | uncertainty(原因の呼び出しで `container_element_imprecision`)。同上 |
+| F | sendstmt--buffered | uncertainty(原因の受けで `concurrency`)。同上 |
+
+12 行のうち 8 行は解析で直り、4 行は流れを止めずに uncertainty で出す。
