@@ -172,6 +172,15 @@ var a struct{ f string }; a.f = source(); a.f = "k"; sink(a.f)   // 構造体の
 - 要素の位置が変わりうる呼び出しも `[]` に戻す: `append` の第 2 引数、`pure` のモデル(`sort.Slice` など)、解析しない関数に渡したメモリの読み。
 - 既定のフラグ(`-numeric-taint` なし)でも効く。`testdata/go/cases/constidx` は `string` で、`internal/taint/constidx_test.go` が既定のオプションで流れる行と流れない対照の行の両方を確かめる。
 
+### B コピーのあとの書き込み(3 行: compositelit--array、selectorexpr--method-value、rangestmt--array)
+
+直した。`make bench-flow` の Go の誤検出は 9 から 6 になった(`scripts/bench/baseline.json`)。サイレントな見逃しは 0、正しく検出は 119 のまま。
+
+- 関数の中のセルのうち、アドレスが関数の外に出ないもの(alloc で、使われ方が load、store、フィールドとインデックスの読み書き、`addr_of` だけ)について、セルへの書き込みを、書いた命令といっしょに記録する(`internal/taint/cellorder.go`。要素がすでにセルにあっても、書き込みとして記録する)。`OpLoad` は、セルへのどの書き込みも、その load より前に実行されえないとき(書き込みが、load のブロックに届かないブロックにある、または同じブロックで load の後ろにあり、ループで戻ってこない)、そのセルの要素を見ない。届くかどうかは、関数の制御の流れのグラフ(`Block.Succs`)だけで決まる。
+- 見る、今までどおりの場合: 呼び出しに渡す、保存する、返す、クロージャが捕まえる、ゴルーチンに渡す(アドレスが外に出る)セル。書き込みが命令に結びつかないとき、または 64 命令を超えるとき。例外辺や defer の辺がある関数(Dart)、クロージャの環境がある言語(Rust)、ブロックが 4096 を超える関数は、すべて今までどおり。
+- 既定のフラグ(`-numeric-taint` なし)でも効く。`testdata/go/cases/cellorder` は `string` で、`internal/taint/cellorder_test.go` が既定のオプションで確かめる。
+- A(上書き)の土台: 書き込みの記録と「届くか」の判断はここにある。強い更新は、アドレスが外に出ないセルで、store の命令が、読みの命令を支配し(`Block.Dominates`)、間に別の書き込みがなく、パスが正確なとき、前の書き込みの要素を、その読みに見せない、という形で足せる。
+
 ## 直す順の提案
 
 行の数と難しさで並べる。難しさは、解析で直す場合の見積もりである(uncertainty で出すだけなら、どれも小さい)。

@@ -19,6 +19,7 @@ func (s *state) analyze() {
 		s.exceeded, s.exceededBy = true, timeLimit
 		return
 	}
+	s.initOrder()
 	s.seed()
 	steps := 0
 	for iter := 0; iter < 50; iter++ {
@@ -34,7 +35,13 @@ func (s *state) analyze() {
 					s.exceeded, s.exceededBy = true, timeLimit
 					return
 				}
+				if s.order != nil {
+					s.order.cur = in
+				}
 				s.transfer(in)
+				if s.order != nil {
+					s.order.cur = nil
+				}
 			}
 		}
 		if !s.changed {
@@ -108,6 +115,10 @@ func (s *state) transfer(in *sg.Instr) {
 		var al map[Loc]bool
 		if in.Op == ir.OpLoad {
 			al = s.ptrAliasLocs(in.Args[0])
+			if s.order != nil {
+				s.order.readAt = in // the load does not see what is written to a cell of the function only after it (cellorder.go)
+				defer func() { s.order.readAt = nil }()
+			}
 		}
 		s.copyLocsAlias(src, []Loc{{own(dst), ""}}, al, nil, "load", in, s.globalNote(src, in.Pos))
 

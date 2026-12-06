@@ -497,18 +497,7 @@ func (s *state) coveredByModel(mk *sg.Instr) bool {
 	if rules == nil || (len(rules.Calls) == 0 && !rules.HasDeclared()) || len(mk.Dsts) != 1 {
 		return false
 	}
-	if s.useIndex == nil {
-		s.useIndex = map[*sg.Value][]*sg.Instr{}
-		for _, blk := range s.fn.Blocks {
-			for _, in := range blk.Instrs {
-				for _, a := range in.Args {
-					if a != nil {
-						s.useIndex[a] = append(s.useIndex[a], in)
-					}
-				}
-			}
-		}
-	}
+	useIndex := s.uses()
 	seen := map[*sg.Value]bool{}
 	work := []*sg.Value{mk.Dsts[0]}
 	for len(work) > 0 {
@@ -518,7 +507,7 @@ func (s *state) coveredByModel(mk *sg.Instr) bool {
 			continue
 		}
 		seen[x] = true
-		for _, u := range s.useIndex[x] {
+		for _, u := range useIndex[x] {
 			switch {
 			case u.Op == ir.OpCall && u.Callee != nil && u.Callee.Kind == ir.CalleeValue && len(u.Args) > 0 && u.Args[0] == x && !hasValue(u.Args[1:], x):
 				// called right here

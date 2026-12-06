@@ -7,7 +7,7 @@
   },
   "go": {
     "silent_miss": 0,
-    "false_positive": 9,
+    "false_positive": 6,
     "match": 119,
     "match_caveat": 4
   }
