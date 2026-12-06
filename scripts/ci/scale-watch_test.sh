@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Checks scripts/ci/scale-watch.sh: it does not run outside a push (and says so), it measures and writes scale.json when it runs, two runs have the same counts of
+# work, and the gate fails (exit 1, with the files written) on a shape that grows by the square. Usage: scripts/ci/scale-watch_test.sh
+source "$(dirname "$0")/lib.sh"
+t=$(mktemp -d "$TMP_DIR/scale-watch-test.XXXXXX")
+trap 'rm -rf "$t"' EXIT
+unset SCALE_WATCH_FORCE SCALE_CONFIG
+# not a push: nothing runs, and the log says so
+out=$(GITHUB_EVENT_NAME=pull_request scripts/ci/scale-watch.sh "$t/pr" 2>&1) || die "a pull request failed"
+case "$out" in *"not run"*) ;; *) die "no line that it did not run: $out" ;; esac
+[ ! -e "$t/pr/scale.json" ] || die "a pull request wrote scale.json"
+out=$(env -u GITHUB_EVENT_NAME scripts/ci/scale-watch.sh "$t/none" 2>&1) || die "no event failed"
+[ ! -e "$t/none/scale.json" ] || die "no event wrote scale.json"
+# a small config: a linear shape and one that grows by the square (goscalegen quadratic)
+cat > "$t/ok.json" <<'J'
+{"defaults": {"steps": 3, "fixed": {"funcs": 10, "pkgs": 2}, "gate": ["reanalyses", "adds_total"], "max_ratio": 2.5},
+ "shapes": [{"name": "callchain", "gen_shapes": "callchain", "param": "calls", "base": 20}, {"name": "closures", "gen_shapes": "closures", "param": "closures", "base": 10}]}
+J
+sed 's/"shapes": \[/"shapes": [{"name": "quadratic", "gen_shapes": "quadratic", "param": "quad", "base": 20},/' "$t/ok.json" > "$t/bad.json"
+export GITHUB_EVENT_NAME=push
+SCALE_CONFIG="$t/ok.json" scripts/ci/scale-watch.sh "$t/a" >/dev/null 2>&1 || die "a linear config failed"
+SCALE_CONFIG="$t/ok.json" scripts/ci/scale-watch.sh "$t/b" >/dev/null 2>&1 || die "a linear config failed the second time"
+[ "$(jq '.shapes | length' "$t/a/scale.json")" = 2 ] || die "not two shapes in scale.json"
+[ "$(jq '.ok' "$t/a/scale.json")" = true ] || die "ok is not true"
+jq -e '.elapsed_seconds >= 0' "$t/a/scale.json" >/dev/null || die "no elapsed_seconds"
+[ -s "$t/a/scale.md" ] || die "no scale.md"
+# the same counts of work in two runs (the times and the memory are not compared)
+w() { jq -c '[.shapes[] | {name, runs: [.runs[] | {n, work}]}]' "$1"; }
+[ "$(w "$t/a/scale.json")" = "$(w "$t/b/scale.json")" ] || die "the counts of work differ between two runs"
+# the gate fires on a shape that grows by the square, and the report is still written
+status=0
+SCALE_CONFIG="$t/bad.json" scripts/ci/scale-watch.sh "$t/c" >"$t/c.log" 2>&1 || status=$?
+[ "$status" -eq 1 ] || die "a quadratic shape: exit $status, want 1"
+[ "$(jq '.ok' "$t/c/scale.json")" = false ] || die "a quadratic shape: ok is not false"
+jq -e '.failures | map(select(contains("quadratic"))) | length > 0' "$t/c/scale.json" >/dev/null || die "the failure does not name the shape"
+# a config with no shape measures nothing: it fails
+echo '{"defaults": {}, "shapes": []}' > "$t/empty.json"
+! SCALE_CONFIG="$t/empty.json" scripts/ci/scale-watch.sh "$t/d" >/dev/null 2>&1 || die "a config with no shape passed"
+echo "scale-watch_test: ok" >&2

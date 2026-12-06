@@ -2,6 +2,9 @@
 # Checks scripts/ci/pages-build.sh on a sample of the output of bench-flow: the same commit twice (one line of history), another commit (two),
 # no history (starts empty), and an empty artifact (fails). Usage: scripts/ci/pages-build_test.sh
 source "$(dirname "$0")/lib.sh"
+# scripts/ci/scale-watch.sh (called by pages-build.sh) must not run here, whatever event runs this test (a push to main runs it with GITHUB_EVENT_NAME=push)
+export GITHUB_EVENT_NAME=pull_request
+unset SCALE_WATCH_FORCE
 t=$(mktemp -d "$TMP_DIR/pages-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
 mk() { # <dir> <rivus sha>
@@ -82,4 +85,36 @@ check "rows of a big artifact" "$(jq .total.match "$t/sitebig/coverage.json")" 5
 check "rows of the table of a big artifact" "$(grep -o '<tr data-lang=' "$t/sitebig/index.html" | wc -l | tr -d ' ')" 5000
 mkdir "$t/empty"
 ! scripts/ci/pages-build.sh "$t/empty" "$t/site2" >/dev/null 2>&1 || die "an empty artifact passed"
+# The scale watch: pages-build.sh runs scripts/ci/scale-watch.sh (it does not run unless the event is a push; here it is not), and takes the scale.json that is in the artifact
+# into the history (one more field on the line), coverage.json and the page. A line of a commit that had no scale has no such field.
+check "no scale field without a measurement" "$(jq -c 'has("scale")' "$t/site/history.jsonl" | sort -u | paste -sd, -)" false
+check "scale of coverage.json without a measurement" "$(jq -c .scale "$t/site/coverage.json")" null
+grep -q '規模の見張り' "$t/site/index.html" || die "no section of the scale watch without a measurement"
+mk "$t/sc" eeee
+mkdir -p "$t/sc/scale"
+sr='{"n":%d,"work":{"adds_total":%d,"reanalyses":%d},"duration_ms":%d,"wall_ms":%d,"peak_memory_bytes":%d}'
+{
+  printf '{"time":"2026-01-01T00:00:00Z","go_version":"go1.27","workers":1,"ok":true,"failures":[],"elapsed_seconds":42,"shapes":['
+  printf '{"name":"scc","param":"ring","gate":["adds_total"],"max_ratio":2.5,"runs":[%s,%s,%s],' "$(printf "$sr" 200 1000 100 5 50 16000000)" "$(printf "$sr" 400 2000 200 9 60 17000000)" "$(printf "$sr" 800 4100 400 17 70 20000000)"
+  printf '"ratios":[{"metric":"adds_total","from_n":200,"to_n":400,"from":1000,"to":2000,"ratio":2,"gated":true,"limit":2.5,"ok":true},{"metric":"adds_total","from_n":400,"to_n":800,"from":2000,"to":4100,"ratio":2.05,"gated":true,"limit":2.5,"ok":true},{"metric":"reanalyses","from_n":200,"to_n":400,"from":100,"to":200,"ratio":2,"gated":false,"ok":true}]}'
+  printf ']}\n'
+} > "$t/sc/scale/scale.json"
+scripts/ci/pages-build.sh "$t/sc" "$t/site" >/dev/null 2>&1 || die "an artifact with a scale failed"
+check "scale in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.shapes[0].runs[2].work.adds_total' "$t/site/history.jsonl")" 4100
+check "elapsed in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.elapsed_seconds' "$t/site/history.jsonl")" 42
+check "only the gated ratios are in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.shapes[0].ratios | length' "$t/site/history.jsonl")" 2
+check "lines before are unchanged" "$(jq -c 'select(.rivus == "aaaa") | has("scale")' "$t/site/history.jsonl")" false
+check "scale of coverage.json" "$(jq -c .scale.shapes[0].name "$t/site/coverage.json")" '"scc"'
+check "schema is still 1" "$(jq .schema "$t/site/coverage.json")" 1
+grep -q 'id="scale"' "$t/site/index.html" || die "no section of the scale"
+grep -q 'class="sp"' "$t/site/index.html" || die "no chart of the scale"
+grep -q 'adds_total 400→800 2.05' "$t/site/index.html" || die "no ratio of the scale in the page"
+check "points of the history of silent_miss are unchanged" "$(grep -o '<circle class="dot"[^>]* r="5"' "$t/site/index.html" | wc -l | tr -d ' ')" 3
+# a second run with the same commit does not add a line, and the page stays
+scripts/ci/pages-build.sh "$t/sc" "$t/site" >/dev/null 2>&1 || die "rerun with a scale failed"
+check "lines after a rerun with a scale" "$(wc -l < "$t/site/history.jsonl" | tr -d ' ')" 3
+# a history of a measurement with a scale and a next one: the chart has both
+mk "$t/sc2" ffff; cp -R "$t/sc/scale" "$t/sc2/scale"
+scripts/ci/pages-build.sh "$t/sc2" "$t/site" >/dev/null 2>&1 || die "a second scale failed"
+grep -q 'aria-label="scc adds_total: 4100, 4100"' "$t/site/index.html" || die "the trend of the scale has not two points"
 echo "pages-build_test: ok" >&2
