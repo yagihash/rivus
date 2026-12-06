@@ -2,7 +2,7 @@
 
 - 測った rivus: 511ab831(作業ツリーは clean)
 - rivus-bench: v0.2.0(`5c4aa164`、`scripts/bench/rivus-bench.version`)
-- 数: Dart 4 行、Go 7 行(計 11 行)。タスクの見込みと同じ。
+- 数: Dart 4 行、Go 7 行(計 11 行)。
 
 流れを数える `uncertain_miss` は、正解に流れがあり、rivus が報告せず、その関数(と、そこから呼ばれるフィクスチャの関数)に uncertainty がある行である(`scripts/benchcmp/compare.go`)。この文書は解析を直さない。行ごとに、付いている uncertainty、本当の原因、呼び出しの辺の抜けか値の流れか、を調べた記録である。
 
@@ -59,13 +59,13 @@
 
 ## 原因ごとのまとめと、扱うゴールの案
 
-どのゴールがどの項目かは、このリポジトリに書かれていない(タスクに G8〜G11 の名前だけがある)ので、以下の割り当ては内容からの案であり、決めるのは計画の側である。
+どの項目がどのゴールかは、このリポジトリの文書には書かれていないので、以下のゴールの割り当ては内容からの案であり、決めるのは計画の側である。
 
 | まとまり | 行 | 数 | 呼び出しの辺か値の流れか | ゴールの案 |
 | --- | --- | ---: | --- | --- |
-| 1. 閉包が外へ出ると、捕まえた値が呼び出しで結ばれない(`capture_unbound`) | Go の forstmt--loopvar-closure、funclit--returned、rangestmt--loopvar-closure、sendstmt--func-value、rangestmt--func-iterator | 5 | 値の流れ。辺は(rangestmt--func-iterator の `yield` → 本体の 1 つを除いて)解けている | 関数値の呼び出しの扱いなので G9・G10(呼び出しの抜け)の近く。ただし抜けているのは辺ではなく捕まえた値の束縛なので、辺の直しだけでは足りない。rangestmt--func-iterator は、辺(`yield` → range の本体)の抜けも別にある |
+| 1. 閉包が外へ出ると、捕まえた値が呼び出しで結ばれない(`capture_unbound`) | Go の forstmt--loopvar-closure、funclit--returned、rangestmt--loopvar-closure、sendstmt--func-value、rangestmt--func-iterator | 5 | 値の流れ。辺は(rangestmt--func-iterator の `yield` → 本体の 1 つを除いて)解けている | 関数値の呼び出しの扱いなので、呼び出しの抜けを扱う項目の近く。ただし抜けているのは辺ではなく捕まえた値の束縛なので、辺の直しだけでは足りない。rangestmt--func-iterator は、辺(`yield` → range の本体)の抜けも別にある |
 | 2. panic の値が `recover()` に渡らない | Go の deferstmt--panic、deferstmt--recover-indirect | 2 | 値の流れ(モデルが無い)。暗黙の辺は暗黙の行 | 「急がないもの」。panic と defer の暗黙の辺が別の項目にある |
-| 3. パターンの宣言を extractor が出せない(`for` のパターン、`if` の `case` の変数) | Dart の forelement--for-pattern、forstatement--for-pattern(2 行)、ifelement--case | 4 | IR の構文。forelement では `for` の中の呼び出し(`m2()`)の辺も抜ける | Dart の extractor の項目(G11 が Dart の構文の穴なら、そこ)。急ぎではない。どれも流れの上の一部の構文の話 |
+| 3. パターンの宣言を extractor が出せない(`for` のパターン、`if` の `case` の変数) | Dart の forelement--for-pattern、forstatement--for-pattern(2 行)、ifelement--case | 4 | IR の構文。forelement では `for` の中の呼び出し(`m2()`)の辺も抜ける | Dart の extractor の項目(Dart の構文の穴を扱う項目があれば、そこ)。急ぎではない。どれも流れの上の一部の構文の話 |
 
 ## uncertainty が原因と合っているか
 

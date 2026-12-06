@@ -192,8 +192,11 @@ func (ix *chanIndex) cellOrigins(cell *sg.Value, visiting map[*sg.Value]bool, bu
 				}
 				out = append(out, os...)
 			case ir.OpMakeClosure:
+				if u.IR == nil {
+					return nil, false
+				}
 				c := ix.prog.ByID[string(u.IR.Func)]
-				if u.IR == nil || c == nil || len(u.Args) != len(c.FreeVars) {
+				if c == nil || len(u.Args) != len(c.FreeVars) {
 					return nil, false
 				}
 				for j, a := range u.Args {

@@ -126,7 +126,9 @@ func RangeSameIndexN() {
 	lib.Sink(s[1])
 }
 
-// the same for a slice of numbers: the loop writes to the slice it ranges over
+// the same for a slice of numbers: the loop writes to the slice it ranges over.
+// s[1] is replaced by c (30) in the first iteration, so the second iteration
+// reads 30 and not the Source-derived length; the result is only printed
 func RangeIntU() {
 	s := []int{10, len(lib.Source())}
 	c := 30
@@ -271,4 +273,38 @@ func ChanSelectTwoU() {
 	default:
 	}
 	lib.Sink(<-ch)
+}
+
+type namedArr [2]string
+
+// range over a named array type that is a value: the same as RangeArrayValueN (the name of the type does not say that it is an array)
+func RangeNamedArrayN() {
+	a := namedArr{"a", lib.Source()}
+	r := ""
+	for i, v := range a {
+		if i == 0 {
+			a[1] = "k"
+		}
+		r += v
+	}
+	lib.Sink(r)
+}
+
+type namedChan chan string
+
+// one send on a channel of a named channel type: the same as ChanOneN
+func ChanNamedOneN() {
+	ch := make(namedChan, 1)
+	ch <- lib.Source()
+	lib.Sink(<-ch)
+}
+
+var sharedG string
+
+func setShared() { sharedG = lib.Source() }
+
+// the callee of a `go` writes a package variable that the caller reads: the read is not ordered after the write
+func GlobalGoU() {
+	go setShared()
+	lib.Sink(sharedG)
 }
