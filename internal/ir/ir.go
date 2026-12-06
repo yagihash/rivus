@@ -531,7 +531,8 @@ type Callee struct {
 	// were left out, a package that was not read) is taken to subclass it (Dart: Program.singleRootCandidate). The
 	// result counts these calls (summary.closed_world). ClosedWorldDoubt says that the extractor read something that
 	// speaks against the assumption (a part file that is not there, a package_config.json that is not there or old, a
-	// dependency that was refused): the flows through the call carry closed_world_assumed.
+	// dependency that was refused, the file of a conditional import that was not chosen and not read): the flows through the call carry
+	// closed_world_assumed.
 	ClosedWorld      bool `json:"closed_world,omitempty"`
 	ClosedWorldDoubt bool `json:"closed_world_doubt,omitempty"`
 }

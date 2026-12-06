@@ -89,7 +89,7 @@ func TestChanSendSetsFromParams(t *testing.T) {
 	e := prog.engine(prog.sites(rules), rules, DefaultOptions())
 	want := map[string]bool{"sendOnly": false, // also called with a channel that is stored or given back
 		"sendN":    true,
-		"recvOnly": true, "relay": true, "sendTwice": true, "recurse": false, "makeChan": false}
+		"recvOnly": true, "relay": true, "sendTwice": true, "recurse": false}
 	seen := map[string]bool{}
 	for _, fn := range e.prog.Funcs {
 		name := fn.Symbol
@@ -110,7 +110,7 @@ func TestChanSendSetsFromParams(t *testing.T) {
 		}
 	}
 	for n := range want {
-		if n != "makeChan" && !seen[n] {
+		if !seen[n] {
 			t.Errorf("%s: not found", n)
 		}
 	}

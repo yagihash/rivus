@@ -201,3 +201,13 @@ func ClosureBranchF(b bool) {
 	}
 	lib.SinkAny(f())
 }
+
+// the source is written after the call in a loop: the next round of the loop calls the closure and sees it
+func ClosureLoopF(n int) {
+	x := "k"
+	f := func() { lib.SinkAny(x) }
+	for i := 0; i < n; i++ {
+		f()
+		x = lib.Source()
+	}
+}

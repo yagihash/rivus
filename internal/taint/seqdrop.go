@@ -70,7 +70,7 @@ func (k *seqKeeper) keep(m *seqMark) bool {
 		return false
 	}
 	if in.Op == ir.OpIndexLoad {
-		return !isArrayValue(in.Args[0])
+		return !isArrayValue(in.Args[0]) || (in.IR != nil && (in.IR.Keyed || in.IR.Folded || in.IR.CharRead))
 	}
 	v := m.root.V
 	if m.root.Idx != -1 || v == nil {
@@ -98,10 +98,15 @@ func (k *seqKeeper) keepChan(v *sg.Value, in *sg.Instr) bool {
 	return r
 }
 
-// isArrayValue reports whether the value is an array (not a pointer to one, not a slice).
+// isArrayValue reports whether the value is an array (not a pointer to one, not a slice). The type name tells it for an array
+// type that is written out; a named array type (`type A [2]string`) has no name that tells it, so the class says it: a value
+// that an index is read from and that is held by value is an array (a struct is not indexed).
 func isArrayValue(v *sg.Value) bool {
 	t := string(v.Type)
-	return strings.HasPrefix(t, "[") && !strings.HasPrefix(t, "[]")
+	if strings.HasPrefix(t, "[") {
+		return !strings.HasPrefix(t, "[]")
+	}
+	return v.Class == ir.ClassStruct && !strings.HasPrefix(t, "*") && !strings.HasPrefix(t, "map[")
 }
 
 func hasExceptionEdge(fn *sg.Func) bool {
@@ -119,7 +124,9 @@ func hasExceptionEdge(fn *sg.Func) bool {
 // and cap, and sent to by one instruction that is not in a loop.
 func oneSendOnly(v *sg.Value) bool {
 	mk := v.Instr
-	if mk.Op != ir.OpAlloc || !strings.HasPrefix(string(v.Type), "chan ") {
+	// no check of the name of the type: a named channel type (`type C chan string`) has none that tells it; the sends below
+	// (symChanSend on v as the channel) are what says that v is a channel
+	if mk.Op != ir.OpAlloc {
 		return false
 	}
 	var send *sg.Instr
