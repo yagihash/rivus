@@ -1,5 +1,7 @@
 # Go の構造的な誤検出 12 行: 原因ごとの一覧
 
+> 注: この文書の数字と行は rivus-bench 0b5b654 のときの記録である。rivus-bench v0.2.0 では Go の `false_positive` は 1 行(`commclause--nil-channel` の `ctrl_1`)で、`scripts/bench/baseline.json` はこの数字を持つ。行ごとの調べ直しはしていない。
+
 `make bench-flow`(`-numeric-taint` 付き。`scripts/benchcmp/run.go` が付ける)で、rivus-bench 0b5b654(`scripts/bench/rivus-bench.version`)の Go の行のうち、流れない対照(`ctrl_1`)を uncertainty なしで検出する「誤検出」は 12 行ある。この文書は、その 12 行それぞれについて、rivus が報告する経路を見て、誤検出の原因になっているステップを確かめた結果である。同じ原因の行をまとめて直すタスクは、ここから立てる。
 
 これは解析の精度の話である。解析のコード(`internal/`、`cmd/`)はこの変更では変えていない。
