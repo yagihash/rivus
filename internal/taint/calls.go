@@ -327,7 +327,7 @@ func (s *state) callBody(cc *callCtx) {
 		notes = append(notes, dispatch)
 	}
 	if ci.Callee.ClosedWorldDoubt {
-		notes = append(notes, s.newNote(ci, KindClosedWorldAssumed, "the call is direct because no other class that is read overrides the member; what was read says that some code was not (a part file, package_config.json or a dependency)", cc.sym))
+		notes = append(notes, s.newNote(ci, KindClosedWorldAssumed, "the call is direct because no other class that is read overrides the member; what was read says that some code was not (a part file, package_config.json, a dependency or the file of a conditional import that was not chosen)", cc.sym))
 	}
 	if ci.Callee.Kind == ir.CalleeValue && ci.Callee.ValueLimit == ir.ValuePartial {
 		// one function was found (several are told by valueCandidates): followed, and said not to be all

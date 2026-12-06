@@ -66,7 +66,7 @@ func TestSequenceUncertainties(t *testing.T) {
 		}
 	}
 	// the N shapes that close in one function: the finding is there and has no note of the order
-	for _, n := range []string{"RangeArrayValueN", "ChanOneN", "ChanOtherN", "ChanSelectN", "ChanRangeN",
+	for _, n := range []string{"RangeArrayValueN", "RangeNamedArrayN", "ChanNamedOneN", "ChanOneN", "ChanOtherN", "ChanSelectN", "ChanRangeN",
 		"ChanGoArgsN", "ChanGoCaptureN", "ChanCallN", "ChanHandoffN", "ChanNestedN", "ChanSharedFuncN"} {
 		if !hasFinding[n] {
 			t.Errorf("%s: no finding: the case has a flow", n)
@@ -83,5 +83,41 @@ func TestSequenceUncertainties(t *testing.T) {
 	}
 	if len(res.Findings) == 0 {
 		t.Error("no finding: the cases have flows")
+	}
+}
+
+// A package variable that the callee of a `go` writes and the caller reads gets no `concurrency` note: the write is made by the
+// callee's summary at the call, and the note of the `go` is on the effects that the call carries into the caller's locals, not
+// on a package variable. The read carries a `global_var` note that lists the writers (the callee among them), which is what says
+// that the writer is another goroutine's work; a `concurrency` note on it would change the notes of findings, which is a change of
+// the analysis, not a check (scripts/bench/false-positives-go.md). This pins the state as it is.
+func TestGlobalWrittenByGoCalleeHasGlobalNote(t *testing.T) {
+	prog := loadIR(t, testutil.Testdata(), "./cases/seqorder/...")
+	rules := testutil.Rules(t)
+	rules.Expand(prog.gossa, 0)
+	res := prog.engine(prog.sites(rules), rules, DefaultOptions()).Run()
+	found := false
+	for _, f := range res.Findings {
+		if !strings.HasSuffix(f.Sink.Func, ".GlobalGoU") {
+			continue
+		}
+		found = true
+		var kinds []string
+		for _, u := range f.Uncertainties {
+			kinds = append(kinds, u.Kind)
+			if u.Kind == KindConcurrency {
+				t.Errorf("GlobalGoU: a concurrency note is there now: update this test and the doc")
+			}
+		}
+		has := false
+		for _, k := range kinds {
+			has = has || k == KindGlobalVar
+		}
+		if !has {
+			t.Errorf("GlobalGoU: no global_var note (got: %v)", kinds)
+		}
+	}
+	if !found {
+		t.Error("GlobalGoU: no finding")
 	}
 }

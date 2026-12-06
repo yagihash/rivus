@@ -63,3 +63,7 @@ rivus-bench 0b5b654 のときの Go の `false_positive` は 12 行だった(riv
 
 - `uncertain_false_positive` の D〜F の 4 行の注の分け方は、`element-notes.md`(Go の原因表の C・D・E・I と、「順の注」の U の形)にある。
 - `uncertain_miss`(Go 7 行)は `uncertain-miss.md`。
+
+## package 変数を `go` の呼び出し先が書き、呼び出し元が読む流れ
+
+この流れ(`testdata/go/cases/seqorder` の `GlobalGoU`)には、finding の注に `concurrency` が付かない。付くのは `global_var`(その package 変数を読む、と書き手の一覧)だけである。`go` の注は、呼び出しが呼び出し元の局所に運ぶ効果に付き、package 変数への書き込みには付かないため。実際のコードのこの形にも注を足すと、finding の注が変わる(解析の振る舞いの変更)ので、この文書のもとになった整理では足さず、今の状態を `TestGlobalWrittenByGoCalleeHasGlobalNote` で固定した。足すなら、別の変更として、`baseline.json` の数を測って行う。
