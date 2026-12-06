@@ -107,7 +107,11 @@ func TestIRSpillRoundTripShapes(t *testing.T) {
 			Succs:  []ir.Edge{{To: -1, Kind: "other"}},
 			Instrs: []ir.Instr{{Op: "newop", Const: &ir.Const{Kind: "newconst"}, Callee: &ir.Callee{Kind: "k"}, Path: []ir.Step{{Kind: "z"}}}},
 		}}},
-		"empty callee and const":     {ID: "p.H", Blocks: []ir.Block{{Instrs: []ir.Instr{{Op: ir.OpCall, Callee: &ir.Callee{}, Const: &ir.Const{}}}}}},
+		"empty callee and const": {ID: "p.H", Blocks: []ir.Block{{Instrs: []ir.Instr{{Op: ir.OpCall, Callee: &ir.Callee{}, Const: &ir.Const{}}}}}},
+		"closed world flags": {ID: "p.J", Blocks: []ir.Block{{Instrs: []ir.Instr{
+			{Op: ir.OpCall, Callee: &ir.Callee{Kind: ir.CalleeStatic, Func: "p.K", Recv: true, ClosedWorld: true}},
+			{Op: ir.OpCall, Callee: &ir.Callee{Kind: ir.CalleeStatic, Func: "p.K", Recv: true, ClosedWorld: true, ClosedWorldDoubt: true}},
+		}}}},
 		"zero positions in the list": {ID: "p.I", Blocks: []ir.Block{{Instrs: []ir.Instr{{Op: ir.OpCall, ArgPos: []ir.Pos{{}, {File: "a", Offset: 5}, {}}}}}}},
 	}
 	for name, f := range cases {

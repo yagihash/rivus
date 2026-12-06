@@ -73,6 +73,12 @@ const (
 	// functions listed wrote to it is not followed. Attributable to rivus: it is a decision of the model, and a
 	// rule file takes it back (holds: everything).
 	KindGlobalHoldsNothing = "global_holds_nothing"
+	// KindClosedWorldAssumed marks a call that the Dart extractor made direct on a closed world (the class is the project's
+	// own and has one candidate among the code that was read), when what it read speaks against it: a part file that is not
+	// there, a package_config.json that is not there or old, a dependency that was refused. A class in what was not read may
+	// override the member, and the flow through it is not followed. (Without such a sign the call carries nothing, and
+	// summary.closed_world counts it.)
+	KindClosedWorldAssumed = "closed_world_assumed"
 	AttributableTarget     = "target"
 	AttributableRivus      = "rivus"
 	AttributableMixed      = "mixed"

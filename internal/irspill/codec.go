@@ -366,7 +366,7 @@ func (e *encoder) instr(in *ir.Instr) {
 
 func (e *encoder) callee(c *ir.Callee) {
 	var m uint64
-	for i, set := range []bool{c.Func != "", c.Symbol != "", c.Recv, len(c.Candidates) > 0, c.FFI} {
+	for i, set := range []bool{c.Func != "", c.Symbol != "", c.Recv, len(c.Candidates) > 0, c.FFI, c.ClosedWorld, c.ClosedWorldDoubt} {
 		if set {
 			m |= 1 << i
 		}
@@ -750,5 +750,7 @@ func (d *decoder) callee() *ir.Callee {
 		}
 	}
 	c.FFI = m&16 != 0
+	c.ClosedWorld = m&32 != 0
+	c.ClosedWorldDoubt = m&64 != 0
 	return c
 }

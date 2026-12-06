@@ -18,7 +18,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/1"
+const SchemaVersion = "rivus.ir/2"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -81,6 +81,19 @@ const DependencyNotLinkedPrefix = "dependency_not_linked"
 // is not read, so the calls to it are not followed (extractor/dart/lib/extract.dart, "dependency_not_read"). A test holds
 // the two to each other (cmd/rivus/dart_fileuri_test.go).
 const DependencyNotReadPrefix = "dependency_not_read"
+
+// PartNotReadPrefix starts the message of the load error that the Dart extractor writes (unread set, with the file that holds
+// the `part` directive as the package) for a part file that is not there (extractor/dart/lib/extract.dart, _partNotRead): the
+// classes in it are not read, so a call that the extractor made direct on the closed world (Callee.ClosedWorld) may miss an
+// override in it. A test holds the two to each other (cmd/rivus/dart_closedworld_test.go).
+const PartNotReadPrefix = "part_not_read"
+
+// ConditionalImportNotReadPrefix starts the message of the load error that the Dart extractor writes (not unread, with the file
+// that holds the directive as the package) for a file that a conditional import or export names for a configuration that was not
+// chosen, and that was not read (not there, in a skipped directory, a test file, a dependency that is not read): the classes in it
+// may subclass one of the project's (extractor/dart/lib/extract.dart, _unreadConfigurations). A test holds the two to each
+// other (cmd/rivus/dart_closedworld_test.go).
+const ConditionalImportNotReadPrefix = "conditional_import_not_read"
 
 // DependencyNotAllowedPrefix starts the message of the load error that the Dart extractor writes (unread set, with the
 // directory of the dependency as the package) for a dependency that is outside the places that are trusted (the
@@ -513,6 +526,14 @@ type Callee struct {
 	// FFI marks a call of a foreign function (an extern "C" function of Rust): the
 	// call leaves the language, and what happens in it is not code that can be read.
 	FFI bool `json:"ffi,omitempty"`
+	// ClosedWorld marks a static call of an instance member that the extractor made direct on an assumption: the class
+	// is the project's own and has one candidate in the code that was read, so no code that was not read (the tests that
+	// were left out, a package that was not read) is taken to subclass it (Dart: Program.singleRootCandidate). The
+	// result counts these calls (summary.closed_world). ClosedWorldDoubt says that the extractor read something that
+	// speaks against the assumption (a part file that is not there, a package_config.json that is not there or old, a
+	// dependency that was refused): the flows through the call carry closed_world_assumed.
+	ClosedWorld      bool `json:"closed_world,omitempty"`
+	ClosedWorldDoubt bool `json:"closed_world_doubt,omitempty"`
 }
 
 // Instr is an instruction. Which fields are used depends on Op (see Validate
@@ -646,6 +667,12 @@ type Program struct {
 	BodiesNotRead []BodyNotRead `json:"bodies_not_read,omitempty"`
 	// FnSkipped are the functions whose body the extractor could not read, one by one (see FnSkipped).
 	FnSkipped []FnSkipped `json:"fn_skipped,omitempty"`
+
+	// ClosedWorldCalls is how many calls the extractor made direct on a closed world (Callee.ClosedWorld), and
+	// ClosedWorldDoubted how many of them it also marked with evidence against it (Callee.ClosedWorldDoubt). Counted by the
+	// reader over the functions of the stream, before any is dropped. Not part of the stream.
+	ClosedWorldCalls   int `json:"-"`
+	ClosedWorldDoubted int `json:"-"`
 
 	// Files are the source files named by the positions, set by the reader
 	// before the functions of dependencies that nothing reaches are dropped

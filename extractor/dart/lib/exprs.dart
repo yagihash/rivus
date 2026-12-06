@@ -383,7 +383,9 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
       ..['kind'] = 'static'
       ..['func'] = single
       ..['symbol'] = sym
-      ..['recv'] = true;
+      ..['recv'] = true
+      ..['closed_world'] = true;
+    if (f.prog.closedWorldDoubt) callee_['closed_world_doubt'] = true;
   } else if (isMethod && !isSuper) {
     callee_
       ..['kind'] = 'dynamic'

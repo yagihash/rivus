@@ -258,6 +258,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 			rep.Summary.OutsideConfiguration = &report.OutsideConfiguration{Files: ts.OutsideBuildFiles, Examples: ts.OutsideBuildFileNames}
 		}
 	}
+	rep.Summary.ClosedWorld = report.ClosedWorldOf(l.ir.ClosedWorldCalls, l.ir.ClosedWorldDoubted, l.loadErrors(), l.testsSkipped(), o.noDeps, len(replaced))
 	if u := rep.Summary.Unread; u != nil && u.Packages > 0 {
 		// the exit code stays 0 (a flag for it is a decision of its own): a result without the packages that
 		// did not build must not look like the analysis of all of them

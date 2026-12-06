@@ -229,6 +229,16 @@ func decodeFuncs(r io.Reader, fn func(*Func) error) (*Program, error) {
 		switch {
 		case rec.Kind == recFunc && rec.Func != nil:
 			rec.Func.expand()
+			for _, b := range rec.Func.Blocks {
+				for i := range b.Instrs {
+					if c := b.Instrs[i].Callee; c != nil && c.ClosedWorld {
+						p.ClosedWorldCalls++
+						if c.ClosedWorldDoubt {
+							p.ClosedWorldDoubted++
+						}
+					}
+				}
+			}
 			if err := fn(rec.Func); err != nil {
 				return nil, err
 			}

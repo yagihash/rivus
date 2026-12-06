@@ -31,7 +31,7 @@ func TestSandboxedVersionCallPassesNoDriverEnvironment(t *testing.T) {
 	withDriverInEnvironment(t)
 	iso := versionIso(t, fakeExtractor(t, "rivus-rust", newExtractorBody))
 	out, err := iso.rustExtractorVersionSandboxed(context.Background())
-	if err != nil || strings.TrimSpace(out) != "rivus-rust rivus.ir/1 source=abc123" {
+	if err != nil || strings.TrimSpace(out) != "rivus-rust rivus.ir/2 source=abc123" {
 		t.Fatalf("new extractor, RIVUS_RUST_DRIVER in the environment: %q, %v: the call must not pass it on", out, err)
 	}
 	iso = versionIso(t, fakeExtractor(t, "rivus-rust", oldExtractorBody))
@@ -43,7 +43,7 @@ func TestSandboxedVersionCallPassesNoDriverEnvironment(t *testing.T) {
 // The call writes nothing: the write of a program that tries is refused.
 func TestSandboxedVersionCallWritesNothing(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "mark")
-	iso := versionIso(t, fakeExtractor(t, "rivus-rust", `echo x > `+outside+`; echo "rivus-rust rivus.ir/1 source=abc"`))
+	iso := versionIso(t, fakeExtractor(t, "rivus-rust", `echo x > `+outside+`; echo "rivus-rust rivus.ir/2 source=abc"`))
 	iso.rustExtractorVersionSandboxed(context.Background()) // (the script goes on after the write that is refused)
 	if _, err := os.Stat(outside); err == nil {
 		t.Error("the call wrote a file outside its directory")
@@ -78,7 +78,7 @@ func TestCheckExtractorUnderTheSandbox(t *testing.T) {
 import ("fmt";"os")
 func main() {
 	if len(os.Args) != 2 || os.Args[1] != "--rivus-version" || os.Getenv("RIVUS_RUST_DRIVER") != "" || os.Getenv("SECRET_OF_THE_USER") != "" { os.Exit(3) }
-	fmt.Println("rivus-rust rivus.ir/1 source=abc123")
+	fmt.Println("rivus-rust rivus.ir/2 source=abc123")
 }
 `
 	if err := os.WriteFile(src, []byte(prog), 0o644); err != nil {
