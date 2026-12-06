@@ -172,6 +172,17 @@ Dart にはチャネルがない(`concurrency` の注はない)。
 5. **効果(見込み):** Go の `match_caveat` 55 → 45(段階 1)または 40(段階 2)、`match` 173 → 183 または 188(v0.2.0)。Dart は最大で `match_caveat` 38 → 31、`match` 271 → 278(v0.2.0)。ほかの行の分類は動かさない。
    rangestmt--map の 2 行は、B の注が残るので `match_caveat` のまま(B は別の作業)。
 
+### 2'. 段階 1 の実装(手順 1 の PR 2/2)
+
+案の 1〜4 の段階 1(同じ関数で閉じる 10 行)を入れた。`internal/taint/seqdrop.go`: finding を作るとき(`buildFinding`)に、印のある注を残すか外すかを決める。決めるのは命令の形だけ(固定点のあとの集合には依らない)で、決められないものは残す。
+
+- 外す: (a) 配列の**値**の `range`(コピーを回す。array-first、array-second)。(b) 同じ関数で作り(`make(chan)`)、送り・受け・`close`・`len`・`cap` にしか使わない(呼び出し・`go`・閉包・保存・返しに渡さない)チャネルで、送りが **1 つ**で、その送りがループの中にないもの(chan-recv、select-default、select-recv、default-ready、nil-other、recv-assign、recv-ok-value、recv-value)。
+- 残す: slice・配列ポインタ・map の `range`、関数の外に出るチャネル、送りが 2 つ以上のチャネル(「別の分岐の送り」「受けのあとの送り」も、ここでは 2 つ目の送りと同じに数えて残す)、`defer`、印のない注、例外辺のある関数。
+
+測った結果(`-numeric-taint` 付き。`flow.sh` と同じ `benchcmp`、rivus-bench v0.2.0、Go のみ): `rows.tsv` の差は上の 10 行の `match_caveat` → `match` だけ。`uncertain_false_positive` の 6 行は、注の種類まで同じ。
+`match_caveat` 55 → 45、`match` 173 → 183(`baseline.json` を更新)。`testdata/go/cases` の finding の id の集合(337 件)と全体の `uncertainties` は前後で同じ。
+段階 2(go-args-at-statement、go-call、go-capture、handoff-recv、commclause--send-handoff の handoff の 5 行。チャネルが別の関数に渡る)は、まだ。
+
 ### 3. 保証(外してはいけないものを外さない)
 
 - **D〜F の 4 行(`uncertain_false_positive`)が注を失わない:** 4 行はどれも U の形(rangestmt--slice ctrl-1 と rangestmt--array-pointer ctrl-1: ループが回している要素に書く / deferstmt--loop ctrl-1: ループの中の `defer` / sendstmt--buffered ctrl-1: 同じチャネルへの送り 2 つ)。v0.2.0 で増えた exprstmt--receive ctrl-1(同じチャネルへの送り 2 つ)も、同じ U の形である。判定は、上の U の定義が**偽の否定**(U なのに N と言う)を出さないこと。守り方は 3 つ:
@@ -188,7 +199,7 @@ Dart にはチャネルがない(`concurrency` の注はない)。
 ### 気づいたこと(直していない)
 
 - `range` が slice・array-pointer・map を読む hop の注に位置が入っていない(`position` が `0:0`: rangestmt--slice、rangestmt--array-pointer、rangestmt--map の finding と、Dart の `for` の読み)。注を `range` の命令に結びつけるには、位置が要る。案の 1 の印と一緒に直すのが自然。
-- `seqorder` の `RangeArrayPtrU` は、配列の値の `range`(コピー)は U にならない、という 1 行を持っていない。案の 3 で足す(array-first / array-second の形)。
+- ~~`seqorder` の `RangeArrayPtrU` は、配列の値の `range`(コピー)は U にならない、という 1 行を持っていない。~~ 段階 1 で `RangeArrayValueN` を足した(上の 2')。
 
 ## Dart の要素の注 34 行を、行ごとに(調べただけ。直さない)
 

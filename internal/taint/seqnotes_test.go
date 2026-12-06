@@ -16,11 +16,13 @@ func TestSequenceUncertainties(t *testing.T) {
 	rules.Expand(prog.gossa, 0)
 	res := prog.engine(prog.sites(rules), rules, DefaultOptions()).Run()
 	got := map[string][]string{}
+	hasFinding := map[string]bool{}
 	for _, f := range res.Findings {
 		if !strings.Contains(f.Sink.Func, "seqorder.") {
 			continue
 		}
 		name := f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]
+		hasFinding[name] = true
 		for _, u := range f.Uncertainties {
 			if u.Kind == KindContainerImprecision || u.Kind == KindConcurrency {
 				got[name] = append(got[name], u.Kind)
@@ -34,11 +36,18 @@ func TestSequenceUncertainties(t *testing.T) {
 		}
 	}
 	// the notes on the path are made by the reads, the writes and the channel operations on it, not by the shape of the function,
-	// so a flow that goes through one of the shapes has the note, and so does an N flow that reads an element or a channel. What
-	// the N cases pin is the list of the whole program (above): it holds nothing for them either.
+	// so a flow that goes through one of the U shapes has the note; so does an N flow that is not decided to be N here (a range
+	// over a slice, a channel with more than one send). What the N cases of the shapes that close in one function pin is
+	// that the note is gone (below), and what the whole program lists is above: it holds nothing for any of them.
 	want := map[string]string{
 		"RangeSliceU": KindContainerImprecision, "RangeArrayPtrU": KindContainerImprecision,
+		"RangeWriteNextU": KindContainerImprecision, "RangeArrayPtrWriteNextU": KindContainerImprecision,
 		"ChanTwoU": KindConcurrency, "ChanBranchU": KindConcurrency, "ChanLoopU": KindConcurrency, "ChanRecvLoopU": KindConcurrency,
+		"ChanTwoRecvU": KindConcurrency, "ChanSelectTwoU": KindConcurrency,
+		// a send after the receive and a send in the other branch are N, but they are not told apart from a second send here
+		"ChanAfterN": KindConcurrency, "ChanOtherBranchN": KindConcurrency,
+		// a slice: the loop is not looked into
+		"RangeOtherN": KindContainerImprecision, "RangeNoWriteN": KindContainerImprecision,
 	}
 	for n, k := range want {
 		found := false
@@ -47,6 +56,15 @@ func TestSequenceUncertainties(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("%s: no %s note on the finding (got: %v)", n, k, got[n])
+		}
+	}
+	// the N shapes that close in one function: the finding is there and has no note of the order
+	for _, n := range []string{"RangeArrayValueN", "ChanOneN", "ChanOtherN", "ChanSelectN", "ChanRangeN"} {
+		if !hasFinding[n] {
+			t.Errorf("%s: no finding: the case has a flow", n)
+		}
+		if len(got[n]) != 0 {
+			t.Errorf("%s: a note of the order on a flow that does not depend on it: %v", n, got[n])
 		}
 	}
 	// DeferLoopU has no sink and RangeIntU is a number (taint of numbers is off by default): no finding, so nothing to carry a note
