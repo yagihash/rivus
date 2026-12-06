@@ -27,6 +27,9 @@ type Lang struct {
 	// Decl, when not nil, gives the function that turns the place where rivus declares a function into the place where the ground truth declares it (they differ
 	// for some forms of declaration: a range-over-func body in Go, a method with an annotation in Dart). Nil: the places are compared as they are.
 	Decl func(bench, fixture string) (func(Pos) Pos, error)
+	// Probed, when not nil, gives the function that says whether the function declared at a place carries a probe of rivus-bench (the ground truth records
+	// only the functions that have one). Nil: every function is taken as probed.
+	Probed func(bench, fixture string) (func(Pos) bool, error)
 	// Check says whether this machine can analyse the language at all. An error is a language that was NOT run, not an empty table.
 	Check func(bench string) error
 	// Flags, when not nil, adds the command line flags that are specific to the language.
