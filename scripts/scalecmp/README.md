@@ -15,13 +15,81 @@ Markdown の表は標準出力、JSON は `-json` のファイル。終了コー
 
 - 仕事の量(`work`): `stats` の `functions` `passes` `reanalyses` `adds_total` `summary_elems` `summary_steps` `levels` `largest_scc`。`-workers 1` に固定して走らせる。同じ入力で 2 回走らせて、全部の形と大きさで同じ数になることを確かめてある(`duration_ms` と時間、メモリは別)。
 - 時間とピークのメモリ(`duration_ms`、外から測った `wall_ms`、`summary.memory_peak_bytes`)は記録するだけで、ゲートには使わない。
-- ゲート: 形ごとの `gate` の指標について、N→2N と 2N→4N の比(後 / 前)が `max_ratio` を**超えたら**失敗(ちょうどは通る)。仕事の量の値そのものはゲートにしない。0 / 0 は比がない(通る)。前が 0 で後が 0 でないときは無限大で失敗。
+- ゲート: 形ごとの `gate` の指標(`reanalyses` `adds_total` `summary_elems` `summary_steps`)について、N→2N と 2N→4N の比(後 / 前)が、その形のその指標の上限(`limits`。なければ `max_ratio`)を**超えたら**失敗(ちょうどは通る)。仕事の量の値そのものはゲートにしない。0 / 0 は比がない(通る)。前が 0 で後が 0 でないときは無限大で失敗。
 
 ## 設定(`shapes.json`)
 
-`defaults` を各形が上書きする。`name`、`gen_shapes`(goscalegen の `-shapes`)、`param`(大きくするフラグ)、`base`(N)、`steps`(大きさの数、2 から 6)、`fixed`(ほかのフラグ。ballast を小さく固定して、比が薄まらないようにする)、`record`、`gate`、`max_ratio`。
+`defaults` を各形が上書きする。`name`、`gen_shapes`(goscalegen の `-shapes`)、`param`(大きくするフラグ)、`base`(N)、`steps`(大きさの数、2 から 6)、`fixed`(ほかのフラグ。ballast を小さく固定して、比が薄まらないようにする)、`record`、`gate`、`max_ratio`(`limits` にない指標の上限)、`limits`(指標ごとの、その形の上限。`gate` にある指標だけ)。
 
-今の形: `scc` `widen` `typeschain` `dyn` `giant` `selfcopy` `middleware` `callchain` `closures` `deepstruct`(大きな SCC、長い呼び出しの鎖、1 つのヘルパーに多くのクロージャ、多くの実装を持つインターフェース、深く入れ子の構造体の 5 つの形を全部含む)。わざと 2 乗の形 `quadratic`(ゲートが動くことの確認用)は、ふだんの設定に入れない(`scripts/ci/scale-watch_test.sh` が別の設定で、ゲートが失敗することを固定している)。`chain` は入れていない: 鎖が長いと pass の上限(12)に届いて rivus が終了コード 4(不完全)で返り、仕事の量が入力の関数にならない。`gate` の `reanalyses` と `adds_total` は、今の main で形ごとに倍の比が 2.1 以下(`scc` が一番高く、2.0〜2.1)なので、線形を想定する上限 2.5 にしてある。`summary_steps` は `scc` で 2.4 まで上がる(リングの要約の大きさに依る)ので、記録だけ。
+今の形: `scc` `widen` `typeschain` `dyn` `giant` `selfcopy` `middleware` `callchain` `closures` `deepstruct`(大きな SCC、長い呼び出しの鎖、1 つのヘルパーに多くのクロージャ、多くの実装を持つインターフェース、深く入れ子の構造体の 5 つの形を全部含む)。わざと 2 乗の形 `quadratic`(ゲートが動くことの確認用)は、ふだんの設定に入れない(`scripts/ci/scale-watch_test.sh` が別の設定で、ゲートが失敗することを固定している)。`chain` は入れていない: 鎖が長いと pass の上限(12)に届いて rivus が終了コード 4(不完全)で返り、仕事の量が入力の関数にならない。`gate` の 4 つの指標の上限は、下の「形ごとの上限」の表のとおり。
+
+## 形ごとの上限
+
+`summary_elems`(要約の要素の数)と `summary_steps`(要約の経路の段の数)は、要約の大きさの数で、メモリの決定的な代わりの指標。どちらも入力だけで決まる数で(`-workers 1`、全部の形と大きさで、2 回の測定で同じ値になることを確かめてある)、`reanalyses` `adds_total` と並べてゲートにしている。
+
+### 上限の決め方
+
+一律の 2.5 は、線形の形(今の比が 2.0 付近)には緩すぎる: 2 乗になっても比がちょうど 2.5 を超えるまで気づかない。そこで、形ごと・指標ごとに、**今の比の大きい方(N→2N と 2N→4N)に 0.3 を足して、0.1 の刻みで切り上げた値**を上限にする(`shapes.json` の `limits`)。比が下がる向きは止めない。今の数字を通すために緩めることはしない: 比が上限を超えて直すときは、まず rivus の側を見る。上限を上げるのは、形が本当にそう伸びる(下の `callchain` の `summary_steps` のように)と確かめたときだけ。
+
+測った比(`make scale-watch` の表。rivus `main` の 2026-12-06 時点)と上限:
+
+| 形 | reanalyses(N→2N / 2N→4N / 上限) | adds_total(N→2N / 2N→4N / 上限) | summary_elems(N→2N / 2N→4N / 上限) | summary_steps(N→2N / 2N→4N / 上限) |
+|---|---|---|---|---|
+| `scc` | 2.04 / 2.00 / **2.4** | 2.09 / 2.05 / **2.4** | 2.37 / 2.30 / **2.7** | 2.44 / 2.35 / **2.8** |
+| `widen` | 1.71 / 1.83 / **2.2** | 1.95 / 2.00 / **2.3** | 1.73 / 1.84 / **2.2** | 1.86 / 1.92 / **2.3** |
+| `typeschain` | 1.33 / 1.49 / **1.8** | 1.00 / 1.00 / **1.3** | 1.00 / 1.00 / **1.3** | 1.00 / 1.00 / **1.3** |
+| `dyn` | 1.79 / 1.88 / **2.2** | 1.68 / 1.81 / **2.2** | 1.77 / 1.87 / **2.2** | 1.76 / 1.86 / **2.2** |
+| `giant` | 1.00 / 1.00 / **1.3** | 1.93 / 2.01 / **2.4** | 1.00 / 1.00 / **1.3** | 0.96 / 1.03 / **1.4** |
+| `selfcopy` | 1.73 / 1.85 / **2.2** | 1.52 / 1.68 / **2.0** | 1.49 / 1.66 / **2.0** | 1.43 / 1.60 / **1.9** |
+| `middleware` | 1.55 / 1.71 / **2.1** | 1.35 / 1.51 / **1.9** | 1.11 / 1.20 / **1.6** | 1.12 / 1.21 / **1.6** |
+| `callchain` | 1.77 / 1.87 / **2.2** | 1.86 / 1.93 / **2.3** | 1.94 / 1.97 / **2.3** | 3.95 / 3.98 / **4.3** |
+| `closures` | 1.76 / 1.87 / **2.2** | 1.53 / 1.69 / **2.0** | 1.64 / 1.78 / **2.1** | 1.76 / 1.86 / **2.2** |
+| `deepstruct` | 1.00 / 1.00 / **1.3** | 1.00 / 1.00 / **1.3** | 1.00 / 1.00 / **1.3** | 1.00 / 1.00 / **1.3** |
+
+- 比が 1.00 の形(`typeschain` `deepstruct`、`giant` の一部)は、入力を大きくしても仕事の量が変わらない形(下の上限の頭打ち)。上限 1.3 は、頭打ちが外れて伸び始めたら落ちる。
+- `callchain` の `summary_steps` は、鎖の長さの 2 乗で伸びる(比 約 4.0)。要約が鎖の先の全部の段を持つため。ほかの指標は線形なので、この指標だけ 4.3 にした。さらに悪くなる(3 乗など)のは止められるが、今の 2 乗は止めない。ここを直すのは性能の作業で、この見張りの外。
+- `scc` は `summary_elems` `summary_steps` が 2.3〜2.4 で、線形より少し高い(リングの要約が N とともに大きくなる)。上限 2.7 / 2.8 は、その今の値に 0.3 を足したもの。
+
+## rivus の上限と、3 段がまたぐか
+
+数を頭打ちにするもの(入力の大きさで値が変わらなくなる)の一覧。`grep -rn` で `internal/` の `max*` / `*Limit` / `Budget` などを探して、解析の結果の数に効くものを挙げた(報告の見た目だけを切るもの、たとえば `maxReasons` `maxCutNotes` `maxOtherSources` `maxProv*` `maxSnippetLines` は入れていない)。
+
+| 上限 | 値 | 場所 |
+|---|--:|---|
+| 出力の widening(1 つの出力の要素) | 24 | `internal/taint/summary.go` `maxOutElems` |
+| セルの要素(これを超えるとシンボリックな要素を合わせる) | 96 | `internal/taint/state.go` `maxCellElems` |
+| 1 つの行を具体化する関数(クロージャ)の数 | 4 | `internal/taint/callrows.go` `maxCallbacks` |
+| 1 つの flow のガード | 4 | `internal/taint/guards.go` `maxGuards` |
+| シンボリックな要素の sanitizer の操作 | 4 | `internal/taint/elem.go` `maxOps` |
+| 実装のメソッド | 8 | `internal/taint/bodyreplaced.go` `maxImplMethods` |
+| 配列の固定の添字 | 8 | `internal/frontend/goir/elem.go` `maxFixedElem` |
+| 1 つのセルへの書き込みの命令 / 順序を見るブロック | 64 / 4096 | `internal/taint/cellorder.go` |
+| 経路の追跡の段(finding の経路の表示) | 200 | `internal/taint/result.go` `maxPathSteps` |
+| アクセスパスの長さ(`K`)/ 依存の深さ(`DepK`) | 3 / 2 | `internal/taint/engine_types.go` `DefaultOptions` |
+| 大きな SCC の粗い解析 | 5500 関数 | `internal/taint/engine_types.go` `DefaultSCCCoarsen` |
+| pass の数(超えると終了コード 4) | 12 | `DefaultOptions().MaxPasses` |
+| 1 つの関数の解析の仕事(adds) | 400000 | `DefaultOptions().Budget` |
+| 粗くする package の数 | 10 | `internal/taint/coarse.go` `MaxCoarsenedPackages` |
+| 呼び出し元をたどる深さ / 形 | 3 / 256 | `internal/sites/callback.go` |
+| 値の呼び出しをたどる深さ / 回 / セル | 3 / 2 / 16384 | `internal/valuecalls` |
+| `match: implementations` の実装 | 300 | `internal/model/expand.go` `DefaultMaxImplementations` |
+
+形ごとに、N・2N・4N の 3 段がこれらをまたぐか(`stats` の `out_widened_outputs` `budget_exhausted` `scc_coarsened` `largest_scc` `passes` `adds_max_single_run` と、形の大きさから確かめた):
+
+| 形 | 3 段 | どうしたか、理由 |
+|---|---|---|
+| `scc` | 全部下 | `largest_scc` 200〜800 は 5500 より下、`passes` 2〜3 は 12 より下、要約の要素 37〜49 は 96 より下。またがない。 |
+| `widen` | 全部上 | 幅 16 でもう widening が起きていて(`out_widened_outputs` 31 → 62 → 124)、24 の頭打ちを 3 段とも超える。そろっているので、そのまま。頭打ちのせいで `summary_elems` の伸びが小さく見える(1.7〜1.8)が、3 段で同じ。 |
+| `typeschain` | 全部上 | 鎖の段(16〜64)は `K`=3、`DepK`=2 より上で、3 段とも頭打ち。仕事の量が変わらない(1.00)。上限 1.3 で、頭打ちが外れたら落ちる。 |
+| `dyn` | またぐが、効かない | 実装 200 / 400 / 800 は `DefaultMaxImplementations` 300 をまたぐが、goscalegen の規則は `match: implementations` を使わない(上限は規則の展開にだけ効く)ので、仕事の量に段がない(比 1.7〜1.9 で滑らか)。そろえない。 |
+| `giant` | 全部下 | `adds_max_single_run` は 6384 / 12536 / 25474 で、`Budget` 400000 より下(`budget_exhausted` は 0)。要約の要素は 6。 |
+| `selfcopy` | 全部下 | 関数ごとに 1 つのセルで、1 つのセルへの書き込みは 64 より下。またがない。 |
+| `middleware` | 全部上 | `out_widened_outputs` は 3 段とも 21 で、24 の widening が全部の段で効いている。要素は 220 で変わらない。全部上にそろっていて、`summary_elems` の比は 1.1〜1.2(頭打ちで伸びが隠れている)。そのぶん上限を低く(1.6)してある。 |
+| `callchain` | またぐが、効かない | 鎖 100 / 200 / 400 は `maxPathSteps` 200 をまたぐが、この上限は finding の経路の表示にだけ効き、ゲートの 4 つの指標(要約の数)は変わらない(比 1.77〜3.98 で段がない)。そろえない。 |
+| `closures` | 全部上 | 1 つのヘルパーに 50 / 100 / 200 のクロージャで、`maxCallbacks` 4 を 3 段とも超える。そろっている。 |
+| `deepstruct` | 全部上 | 深さ 20 / 40 / 80 は `K`=3、`DepK`=2 より上で、3 段とも頭打ち(比 1.00)。上限 1.3 で、頭打ちが外れたら落ちる。 |
+
+またぐ形(`dyn` `callchain`)は、上の「効かない」の理由で、段をそろえずに今の `base` のままにした。この確かめは `stats` と形の大きさでしたもの。上限や形のコードを変えたら、この表を見直す。
 
 ## かかる時間
 
@@ -29,12 +97,12 @@ Markdown の表は標準出力、JSON は `-json` のファイル。終了コー
 
 - `pages` ワークフローの実行 47597525787(#792 の merge、rivus `b4f6c091`、2026-12-06): 全部の形(10 個。5 つの要の形を含む)で `elapsed_seconds` は **16 秒**、ゲートは通過。2 分の目安に十分収まるので、`shapes.json` は変えていない。
 - 公開された Pages(https://yagihash.github.io/rivus/ )の「規模の見張り」の節に、形ごとの倍にしたときの比、仕事の量・時間・メモリの欄が出ている。`coverage.json` と `history.jsonl` の最新の行に `scale` の欄がある(それ以前の行は測っていないので `scale` がない)。
-- 2 回の一致: `scale` の入った履歴の行はまだ 1 行しかないので、main の CI の 2 回の `work` の一致は未確認。次に `scale-watch` が走る main への push のあとで、`history.jsonl` の 2 行の `work` を比べる。手元では、同じ入力で 2 回走らせて、全部の形と大きさで同じになることを確かめてある(上)。
+- 2 回の一致: `scale` の入った履歴の行はまだ 1 行しかないので、main の CI の 2 回の `work` の一致は未確認。次に `scale-watch` が走る main への push のあとで、`history.jsonl` の 2 行の `work`(`summary_elems` `summary_steps` を含む)を比べる。operator が確かめて G7 を閉じる。手元では、同じ入力で 2 回走らせて、全部の形と大きさで同じになることを確かめてある(上)。
 - わざと 2 乗の入力(`quadratic`)でゲートが落ちることは `scripts/ci/scale-watch_test.sh`(「a quadratic shape: exit 1」)が固定している。
 
 ### 手元
 
-手元(Apple silicon、`-workers 1`)で全部の形と大きさを 1 回通して 15 秒ほど。CI のランナーで 2 分の目安に十分収まる。超えるようなら `base` を減らす。
+手元(Apple silicon、`-workers 1`)で全部の形と大きさを 1 回通して 15〜21 秒(`summary_elems` `summary_steps` を足したあと。測る形と大きさは変えていない)。CI のランナーで 2 分の目安に十分収まる。超えるようなら `base` を減らす。
 
 ## CI と Pages
 

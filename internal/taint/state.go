@@ -250,9 +250,6 @@ type target struct {
 // targetOf works out where adding e at l would put it. With create the cell and its set are made, as
 // add needs; without, they are only looked up.
 func (s *state) targetOf(l Loc, e Elem, create bool) target {
-	if s.order != nil {
-		s.noteWrite(l.Root)
-	}
 	// a place below a slice that may start later than its array is any element (elemidx.go)
 	l.Path, _ = normPath(l.Path)
 	t := target{loc: l, e: e}
@@ -288,6 +285,9 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 	if e.Kind == Param && e.path != 0 && len(t.set) > maxCellElems {
 		t.e.path = 0
 		t.widened = true
+	}
+	if s.order != nil {
+		s.noteWrite(l.Root, t.loc.Path, t.e)
 	}
 	return t
 }

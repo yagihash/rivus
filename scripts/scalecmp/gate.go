@@ -60,7 +60,7 @@ func ratios(s *Shape, runs []Run) []Ratio {
 	for _, m := range s.metrics() {
 		for i := 1; i < len(runs); i++ {
 			a, b := runs[i-1], runs[i]
-			out = append(out, judge(m, a.N, b.N, a.Work[m], b.Work[m], gated[m], s.MaxRatio))
+			out = append(out, judge(m, a.N, b.N, a.Work[m], b.Work[m], gated[m], s.limitOf(m)))
 		}
 	}
 	return out

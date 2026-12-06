@@ -34,8 +34,9 @@ else
   if git fetch --quiet --depth=1 origin "$BASE_SHA" && git show "$BASE_SHA:scripts/bench/baseline.json" >"$base_file"; then
     # the files this change touches; when they cannot be known the mode is fail (the stricter one)
     mode=fail
+    # the checkout is a merge commit of depth 1 (refs/pull/N/merge): deepen that commit itself (not `origin HEAD`, which is the default branch)
     changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || {
-      git fetch --quiet --deepen=500 origin HEAD "$BASE_SHA" 2>/dev/null || true
+      git fetch --quiet --deepen=500 origin "$(git rev-parse HEAD)" "$BASE_SHA" 2>/dev/null || true
       changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || changed=""
     }
     if [ -n "$changed" ]; then mode=$(printf '%s\n' "$changed" | scripts/ci/bench-base-mode.sh); fi
