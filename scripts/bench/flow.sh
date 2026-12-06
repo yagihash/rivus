@@ -2,6 +2,7 @@
 # The measurement of the flow of values: rivus (./rivus, built by `make bench-flow`) on the fixtures of rivus-bench, compared with its ground truth.
 # Usage: scripts/bench/flow.sh [output directory (default: bench-out)]
 # Writes <dir>/rows.tsv (a line per row of the ground truth) and <dir>/summary.md (the counts, headed by the commit of rivus and the one of rivus-bench).
+# BENCH_ANALYSIS_DIR (optional): where the output of rivus analyze is kept.
 # BENCH_LANGS (default go,dart) is the list of languages: a language that cannot be run here fails the run, it is never skipped. RIVUS_BENCH: see fetch.sh.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -32,7 +33,7 @@ esac
 mkdir -p "$out"
 body=$(mktemp "${TMPDIR:-/tmp}/bench-summary.XXXXXX")
 trap 'rm -f "$body"' EXIT
-go run ./scripts/benchcmp -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" -tsv "$out/rows.tsv" -summary "$body"
+go run ./scripts/benchcmp ${BENCH_ANALYSIS_DIR:+-analysis-dir "$BENCH_ANALYSIS_DIR"} -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" -tsv "$out/rows.tsv" -summary "$body"
 {
   echo "# rivus: the flow of values"
   echo

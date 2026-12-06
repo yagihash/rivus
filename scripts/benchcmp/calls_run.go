@@ -33,9 +33,17 @@ func callsOf(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*CallRe
 	if err != nil {
 		return nil, fmt.Errorf("rivus graph calls: %w", err)
 	}
-	analysis, err := runRivus(rivus, append([]string{"analyze", "-detail", "summary"}, common...)...)
-	if err != nil {
-		return nil, fmt.Errorf("rivus analyze: %w", err)
+	// the analysis of the table of the flows (same flags, rules and detail) is read when it was kept (-analysis-dir), not run again
+	var analysis []byte
+	if analysisDir != "" {
+		if b, rerr := os.ReadFile(analysisFile(lang, fixture)); rerr == nil {
+			analysis = b
+		}
+	}
+	if analysis == nil {
+		if analysis, err = runRivus(rivus, append([]string{"analyze", "-detail", "summary"}, common...)...); err != nil {
+			return nil, fmt.Errorf("rivus analyze: %w", err)
+		}
 	}
 	if _, err := ParseResult(bytes.NewReader(analysis), src); err != nil { // the checks of the table of the flows
 		return nil, err

@@ -45,7 +45,8 @@ cat "$out/calls-summary.md" >&2
 if [ "${BENCH_CALLS_REPEAT:-}" = 1 ]; then
   again=$(mktemp -d "$TMP_DIR/bench-calls-again.XXXXXX")
   trap 'rm -rf "$again"' EXIT
-  make bench-calls BENCH_OUT="$again"
+  # not the kept analysis: the second run is a whole one
+  env -u BENCH_ANALYSIS_DIR make bench-calls BENCH_OUT="$again"
   check_rows "$again"
   for f in calls.tsv calls.json; do
     cmp -s "$out/$f" "$again/$f" || { diff "$out/$f" "$again/$f" | head -20 >&2 || true; die "$f differs between two runs: the measurement is not deterministic"; }

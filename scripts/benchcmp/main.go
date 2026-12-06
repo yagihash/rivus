@@ -38,6 +38,7 @@ func main() {
 	workers := flag.Int("workers", 4, "fixtures analysed at once, with -bench")
 	tsvFile := flag.String("tsv", "", "write the table of the rows (a line per row of the ground truth) to this file (- is the standard output)")
 	summaryFile := flag.String("summary", "-", "write the Markdown summary to this file (- is the standard output, empty is none)")
+	flag.StringVar(&analysisDir, "analysis-dir", "", "keep the output of rivus analyze of every fixture in this directory (benchcmp calls -analysis-dir reads it)")
 	addLangFlags(flag.CommandLine)
 	flag.Parse()
 	var rows []Row
