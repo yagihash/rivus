@@ -60,22 +60,9 @@ func measureAll(ctx context.Context, repo, rivus, config, only string) (*Report,
 	if err != nil {
 		return nil, err
 	}
-	shapes := cfg.Shapes
-	if only != "" {
-		want := map[string]bool{}
-		for _, n := range strings.Split(only, ",") {
-			want[strings.TrimSpace(n)] = true
-		}
-		shapes = nil
-		for _, s := range cfg.Shapes {
-			if want[s.Name] {
-				shapes = append(shapes, s)
-				delete(want, s.Name)
-			}
-		}
-		for n := range want {
-			return nil, fmt.Errorf("-only: no shape %q in %s", n, config)
-		}
+	shapes, err := selectShapes(cfg.Shapes, only, config)
+	if err != nil {
+		return nil, err
 	}
 	if len(shapes) == 0 {
 		return nil, fmt.Errorf("no shape to measure")
@@ -114,4 +101,28 @@ func measureAll(ctx context.Context, repo, rivus, config, only string) (*Report,
 		rep.Shapes = append(rep.Shapes, res)
 	}
 	return rep, nil
+}
+
+// selectShapes keeps the shapes named in only (comma separated; an empty element, as in "scc,", is skipped); an empty only keeps all.
+func selectShapes(all []Shape, only, config string) ([]Shape, error) {
+	if only == "" {
+		return all, nil
+	}
+	want := map[string]bool{}
+	for _, n := range strings.Split(only, ",") {
+		if n = strings.TrimSpace(n); n != "" {
+			want[n] = true
+		}
+	}
+	var shapes []Shape
+	for _, s := range all {
+		if want[s.Name] {
+			shapes = append(shapes, s)
+			delete(want, s.Name)
+		}
+	}
+	for n := range want {
+		return nil, fmt.Errorf("-only: no shape %q in %s", n, config)
+	}
+	return shapes, nil
 }

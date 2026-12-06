@@ -697,7 +697,7 @@ jobs:
         with:
           sdk: ${{ env.DART_SDK }}
       # Before the measurement: the tests are short and do not depend on it, so a failed measurement (the ratchet) must not hide them.
-      - name: Test the scripts of scripts/ci (release-pr, pages-build, history-check)
+      - name: Test the scripts of scripts/ci (release-pr, pages-build, history-check, split-check)
         run: scripts/ci/script-tests.sh
       - name: Measure
         run: scripts/ci/bench-flow.sh bench-out

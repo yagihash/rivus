@@ -1,8 +1,10 @@
 include "scale";
 # The page (index.html) of the site. Arguments: $cov, $rows (--slurpfile: an array holding the array of rows), $classes (the order of coverage.json), $hist (history.jsonl as text).
 def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
-# A string for a CSS selector ("..."): the quote, the backslash, a newline, other control characters and < (so that </style> cannot end the style) are escaped.
-def cssstr: "\"" + (tostring | gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("<"; "\\3c ") | gsub("\n"; "\\a ") | gsub("\r"; "\\d ") | gsub("\t"; "\\9 ") | gsub("[\u0000-\u001f\u007f]"; "\\fffd ")) + "\"";
+# A string for a CSS selector ("..."): the quote, the backslash, < (so that </style> cannot end the style) and the control characters are escaped; a control character
+# is its code point in hexadecimal (\a for a newline).
+def hex: "0123456789abcdef" as $d | if . < 16 then $d[.:. + 1] else ((. / 16 | floor) | hex) + $d[. % 16:. % 16 + 1] end;
+def cssstr: "\"" + (tostring | gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("<"; "\\3c ") | gsub("(?<c>[\u0000-\u001f\u007f])"; "\\" + (.c | explode[0] | hex) + " ")) + "\"";
 def sha: sub(" .*$"; "");
 def names: {match: "正しく検出", match_caveat: "正しく検出(注意つき)", silent_miss: "サイレントな見逃し", uncertain_miss: "uncertainty つきの見逃し",
             false_positive: "誤検出", uncertain_false_positive: "uncertainty つきの誤検出", control_ok: "検出なし(正常)", implicit_reported: "暗黙の流れ: 検出された", implicit_not_reported: "暗黙の流れ: 検出されない"};
