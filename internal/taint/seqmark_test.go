@@ -32,7 +32,7 @@ func TestSeqNotesAreMarked(t *testing.T) {
 				continue
 			}
 			marked[name]++
-			if u.seq.in == nil || u.seq.root.V == nil {
+			if u.seq.in == nil || (u.seq.root.V == nil && len(u.seq.goChans) == 0) {
 				t.Errorf("%s: a mark without an instruction or a root: %+v", name, u.seq)
 			}
 		}

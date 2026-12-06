@@ -334,7 +334,9 @@ func (s *state) callBody(cc *callCtx) {
 		notes = append(notes, s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), ""))
 	}
 	if ci.IR.Go {
-		notes = append(notes, s.pathNote(KindConcurrency, "the callee runs in another goroutine; the order of effects is not modelled", ci.Pos))
+		n := s.pathNote(KindConcurrency, "the callee runs in another goroutine; the order of effects is not modelled", ci.Pos)
+		n.seq = goMark(ci)
+		notes = append(notes, n)
 	}
 	which := s.dispatchGuards(cc, withBody)
 	if n := s.funcIntoDependency(cc, withBody, modelled); n != nil {
@@ -425,7 +427,9 @@ func (s *state) valueCandidates(cc *callCtx) {
 		notes = append(notes, s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), ""))
 	}
 	if ci.IR.Go {
-		notes = append(notes, s.pathNote(KindConcurrency, "the callee runs in another goroutine; the order of effects is not modelled", ci.Pos))
+		n := s.pathNote(KindConcurrency, "the callee runs in another goroutine; the order of effects is not modelled", ci.Pos)
+		n.seq = goMark(ci)
+		notes = append(notes, n)
 	}
 	guards := s.valueGuards(ci)
 	var external []string
