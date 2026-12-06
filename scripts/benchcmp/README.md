@@ -127,6 +127,11 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 - Go: 正解の `site` は呼び出し式の始まり、rivus の `site` は開き括弧。値の流れと同じく `Source.startOf` で括弧の位置を始まりに直し、ファイル・行・列を比べる。callee は宣言の名前の位置(`fixture.go:5:6`)で、両側が同じ。
 - Dart: ソースを読まないので、行だけで比べる(site も callee も。rivus の site は括弧、callee は宣言の始まりで、正解の列と違う)。
 - ファイルは名前だけで比べる(`dep/dep.go` は `dep.go`)。
+- 位置の取り方の違いを、比べる前に直す(G8。どれも、rivus に辺はあるのに位置の取り方のせいで合わなかった行):
+  - Go の `defer`: 正解の `site` は実行した位置(関数が終わる `return` や閉じ括弧)で、`stmt` が `defer` 文の位置。rivus は辺を `defer` 文の位置に置く。`kind` が `defer` の行は、`site` に加えて `stmt` の位置の辺も、その行の辺とみなす(`CallTruth.matches`)。
+  - Go の range-over-func の本体: 正解の callee は `for` の位置(`range-body`)、rivus の宣言は `range` キーワードの位置。callee の宣言の位置を、`Lang.Decl`(Go は `Source.normalizeDecl`)で `for` の位置に直す。
+  - Go の位置の無い辺: range-over-func がイテレータを呼ぶ辺、パッケージが `init` を呼ぶ辺は、rivus の `rivus graph calls` では `site` が無い。`kind` が `range-func`、`init-func`、`import-init` の暗黙の行にだけ、位置の無い辺を合わせる(`noSiteKinds`)。コンパイラが足すポインタのラッパーやサンクの辺(位置が無い)を、標準ライブラリの呼び出し(`fmt`、`sort`、`errors`)の行に合わせない。
+  - Dart の注釈付きのメソッド: rivus はメソッドの宣言を最初の注釈(`@override`)の行に置き、正解はメソッドの名前の行に置く。callee の宣言の位置が `@` で始まる行なら、注釈でない最初の行に直す(`dartDeclPlace`。1 行の注釈だけ)。
 
 ### `extra`(余計な辺)の範囲
 
@@ -137,6 +142,19 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 
 この範囲の限り: 動いたのに、正解の行に合った辺を 1 本も持たない関数は、動いたと見ない(その中の余計な辺は数えない)。実行しなかった分岐の辺と、インターフェースや関数値の呼び出しで実際には呼ばれなかった候補の辺は、`extra` に数える(正解は実行したものだから)。`extra` は rivus が持つ事実で、誤りと決めるものではない。
 
+### `extra_unprobed`(正解が持てない辺)
+
+`extra` のうち、呼び先が **プローブの無いコンストラクタ** の辺は、`extra` に数えず、`extra_unprobed` に数える(G8 の (b))。rivus-bench は、本体のある関数にだけプローブ(`p('fixture.dart:L:C name')`)を入れ、プローブのある関数への呼び出しだけを正解に記録する。本体の無いコンストラクタは、呼ばれても正解に行が出ない。rivus の辺は事実であって、誤りでも正しいとも決めない。
+
+決まり(`CallResult.unprobed`。型の名前や数には頼らない):
+
+1. 呼び先の id が `<Type>.new`(名前の無いコンストラクタ。宣言があっても、コンパイラが作ったものでも)。
+2. フィクスチャのソースに、呼び先の宣言の行を指すプローブのラベルが無い(`Lang.Probed`。いまは Dart だけ。`dartProbed`)。宣言の位置が無いもの(`1:1`)もここに入る。読めないファイルは、プローブありとして扱う(何も隠さない)。
+
+どちらかを満たさない辺は `extra` のまま。`extra_unprobed` は正解の行ではない(`lines` に入れない)。`calls.tsv` の class、`calls.json` の欄、`calls-summary.md`、Pages に出る。
+
+**rivus-bench に返すこと**: 本体の無いコンストラクタ(既定のもの、`C();`、`C(this.x);`、初期化子リストだけのもの、`extension type` の表現のコンストラクタ)への呼び出しは、正解に入らない。入れるなら行を出す。入れないなら、「コンストラクタの呼び出しは、本体を持つものだけを記録する」とドキュメントに書く。
+
 ### 出力
 
 `rivus` 側の事実は `detail` 列に出る: `edge` / `implicit_edge` / `extra` は辺の種類(`static`、`interface`、`value`。複数ならカンマ区切り)、それ以外は、その位置の uncertainty の種類(カンマ区切り)。
@@ -146,8 +164,8 @@ benchcmp calls -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-tsv calls.ts
 make bench-calls        # scripts/bench/calls.sh: rivus-bench at the commit of rivus-bench.version, the output in bench-out/
 ```
 
-- `-tsv` の列: lang, fixture, site, callee, implicit, class, detail。並びは lang, fixture, site, callee の順。`extra` の行の `callee` は、辺の呼び先の宣言の位置と名前、`implicit` は false。
-- `-summary`(既定は標準出力)は言語ごとの表、`-json` は言語ごとの数(`lines`、`edge`、`uncertain`、`silent_miss`、`implicit_edge`、`implicit_no_edge`、`extra`)。
+- `-tsv` の列: lang, fixture, site, callee, implicit, class, detail。並びは lang, fixture, site, callee の順。`extra` / `extra_unprobed` の行の `callee` は、辺の呼び先の宣言の位置と名前、`implicit` は false。
+- `-summary`(既定は標準出力)は言語ごとの表、`-json` は言語ごとの数(`lines`、`edge`、`uncertain`、`silent_miss`、`implicit_edge`、`implicit_no_edge`、`extra`、`extra_unprobed`)。
 - フィクスチャごとに `rivus index -graph`(辺)、`rivus graph calls`、`rivus analyze -detail summary`(uncertainty)を、値の流れの計測と同じフラグ(`-numeric-taint` など。`rivusFlags`)と同じルールで動かす。解析が不完全、または時計の上限が効いたときは失敗にする。
 - 正解の行の数と、分類した行の数が合わなければ失敗にする(分類できない行を黙って落とさない)。フィクスチャが無い言語、解析できない言語も失敗で、飛ばさない。
 - 同じ入力は同じ出力になる(行は決まった順、乱数と時刻を使わない)。
@@ -163,5 +181,22 @@ CI の `bench-flow` ジョブ(と `pages.yml`)は、値の流れの計測のあ�
 | dart | 394 | 285 | 3 | 15 | 63 | 69 | 22 |
 | go | 264 | 168 | 3 | 4 | 5 | 20 | 69 |
 
+G8 のあとの数字(2026-12-06、`make bench-calls` をローカルで。rivus-bench 5c4aa164、`-numeric-taint` などの `rivusFlags` つき。(a) の直しと (b) の別数え。行ごとの原因は `scripts/bench/calls-notes.md`):
+
+| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: edge なし |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dart | 394 | 288 | 2 | 13 | 20 | 40 | 69 | 22 |
+| go | 264 | 172 | 2 | 1 | 3 | 0 | 59 | 30 |
+
 - 2 回の一致: CI の 1 ジョブの中で `BENCH_CALLS_REPEAT=1` で 2 回走らせ(Go・Dart の 658 行)、`calls.tsv` と `calls.json` はバイト列まで同じだった。
 - 時間: `bench-flow` ジョブは約 3.5〜4.7 分から約 10.8 分に増えた(Measure の 1.5〜2 分が 8.5 分に。呼び出しの計測は 1 回 約 6〜7 分で、ほとんどが Dart)。`pages.yml` の計測も同じだけ延びる。
+
+#### bench-flow ジョブの時間を戻す(G8)
+
+G6 で延びた `bench-flow` ジョブ(main: Measure 2.5 分 → 9.6 分、ジョブ全体 4.6 分 → 11.9 分)を戻すため、`rivus analyze -detail summary` の重複をなくした。値の流れの計測と呼び出しの計測は、同じフラグ(`rivusFlags`)・同じルール・同じ `-detail summary` で `analyze` を走らせていた。
+
+- `benchcmp -analysis-dir DIR` は、フィクスチャごとの `analyze` の出力を `DIR/<lang>/<fixture>.analysis.json` に残す。`benchcmp calls -analysis-dir DIR` は、そのファイルがあればそれを読み、無ければ今までどおり `analyze` を走らせる。
+- `scripts/ci/bench-flow.sh` だけが `BENCH_ANALYSIS_DIR` を決めて(`flow.sh` と `calls.sh` が `-analysis-dir` に渡す)、抽出を 3 回から 2 回(値の流れの `analyze`、呼び出しの `index`)に減らす。`make bench-flow` と `make bench-calls` を単独で動かすときは `BENCH_ANALYSIS_DIR` が空なので、今までと同じ(それぞれ自分で `analyze` を走らせる)。
+- `BENCH_CALLS_REPEAT=1` の 2 回目は `BENCH_ANALYSIS_DIR` を外して走らせる(2 回目は全部やり直す)。
+- `index` と `analyze` を 1 回にする案(`analyze` にグラフを書かせる)は採っていない。`rivus index -taint` のグラフは解析のあとに書かれ、関数の値のセルから見つかった候補の辺が入る(`cmd/rivus/analyze.go`)ので、辺が変わりうる。
+- 出力の一致(Go のみ、rivus-bench 5c4aa164、rivus はこの変更): 別々に走らせたものと、`BENCH_ANALYSIS_DIR` で走らせたものの `rows.tsv`、`calls.tsv`、`calls.json` はバイト列まで同じ。呼び出しの計測は 1 分 50 秒から 1 分 32 秒(Go、手元)。CI(PR #845、Go・Dart): `bench-flow` ジョブ全体 11.9 分 → 8.1 分、Measure 9.6 分 → 6.2 分(ジョブの残りは「Test the scripts」1.7 分と準備)。6 分以内の目安には届いていない。残りは `index` の抽出で、1 回にまとめるには `analyze` にグラフを書かせる案が要る。

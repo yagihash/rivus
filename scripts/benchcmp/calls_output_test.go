@@ -32,6 +32,7 @@ func TestWriteCalls(t *testing.T) {
 		{Lang: "go", Fixture: "a", Site: p("fixture.go", 9, 5), Callee: "fixture.go:5:6 first", Class: CallEdgeFound, Detail: []string{"static", "value"}},
 		{Lang: "go", Fixture: "a", Site: p("fixture.go", 10, 1), Callee: "fixture.go:9:6 x\ty", Implicit: true, Class: CallImplicitNoEdge, Detail: []string{"dynamic_dispatch"}},
 		{Lang: "go", Fixture: "a", Site: p("fixture.go", 11, 1), Callee: "fixture.go:9:6 z", Class: CallExtra, Detail: []string{"value"}},
+		{Lang: "go", Fixture: "a", Site: p("fixture.go", 12, 1), Callee: "fixture.go:1:1 T", Class: CallExtraUnprobed, Detail: []string{"static"}},
 	}
 	var b strings.Builder
 	if err := WriteCallsTSV(&b, rows); err != nil {
@@ -40,7 +41,8 @@ func TestWriteCalls(t *testing.T) {
 	want := "lang\tfixture\tsite\tcallee\timplicit\tclass\tdetail\n" +
 		"go\ta\tfixture.go:9:5\tfixture.go:5:6 first\tfalse\tedge\tstatic,value\n" +
 		"go\ta\tfixture.go:10:1\tfixture.go:9:6 x y\ttrue\timplicit_no_edge\tdynamic_dispatch\n" +
-		"go\ta\tfixture.go:11:1\tfixture.go:9:6 z\tfalse\textra\tvalue\n"
+		"go\ta\tfixture.go:11:1\tfixture.go:9:6 z\tfalse\textra\tvalue\n" +
+		"go\ta\tfixture.go:12:1\tfixture.go:1:1 T\tfalse\textra_unprobed\tstatic\n"
 	if b.String() != want {
 		t.Errorf("tsv:\n%q\nwant\n%q", b.String(), want)
 	}
@@ -48,14 +50,14 @@ func TestWriteCalls(t *testing.T) {
 	if err := WriteCallsJSON(&b, CountCalls(rows)); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(b.String(), `"extra": 1`) || !strings.Contains(b.String(), `"lines": 2`) || !strings.Contains(b.String(), `"implicit_no_edge": 1`) {
+	if !strings.Contains(b.String(), `"extra": 1`) || !strings.Contains(b.String(), `"extra_unprobed": 1`) || !strings.Contains(b.String(), `"lines": 2`) || !strings.Contains(b.String(), `"implicit_no_edge": 1`) {
 		t.Errorf("json: %s", b.String())
 	}
 	b.Reset()
 	if err := WriteCallsSummary(&b, CountCalls(rows)); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(b.String(), "| go | 2 | 1 | 0 | 0 | 1 | 0 | 1 |") {
+	if !strings.Contains(b.String(), "| go | 2 | 1 | 0 | 0 | 1 | 1 | 0 | 1 |") {
 		t.Errorf("summary: %s", b.String())
 	}
 }

@@ -12,8 +12,11 @@ import (
 
 // CallEdge is a line of `rivus graph calls` that has a callee declared in a file: a call at Site that may reach the function declared at Callee.
 // Symbol is how rivus names it; Kind is static, interface or value. The lines that read none (a builtin, a call with no callee, a call with no place in
-// the source, a function without a declaration place) are no edge to a function of the fixture and are not kept.
+// the source, a function without a declaration place) are no edge to a function of the fixture and are not kept. A call that the builder adds (the call
+// of a range-over-func loop to its iterator, of the package init to an init function) has no site: it is kept with NoSite, and it stands for an implicit
+// line of the ground truth only (see ClassifyCalls).
 type CallEdge struct {
+	NoSite           bool
 	Site, Callee     Pos
 	Caller, CalleeID string // the ids of the two functions, as rivus names them
 	Symbol, Kind     string
@@ -32,6 +35,23 @@ type CallResult struct {
 	Edges         []CallEdge
 	Uncertainties []SiteUncertainty
 	src           *Source
+	// probed says whether the function declared at a place has a probe (nil: all do).
+	probed func(Pos) bool
+}
+
+// unprobed says whether the edge e goes to a function that the ground truth cannot have a line for: an unnamed constructor of the fixture (rivus names it
+// "<Type>.new", declared or made by the compiler) with no probe at its declaration. rivus-bench puts a probe in a function that has a body, and records
+// only a call to a function with a probe; a constructor with no body (a default one, or "K(this.a);", or an initializer list) is never recorded, whatever
+// rivus says of it. The edge is a fact of rivus, and the ground truth is silent about it: it is neither right nor wrong.
+func (r *CallResult) unprobed(e CallEdge) bool {
+	if r.probed == nil || r.probed(e.Callee) {
+		return false
+	}
+	id := e.CalleeID
+	if i := strings.LastIndex(id, "#"); i >= 0 {
+		id = id[i+1:]
+	}
+	return strings.HasSuffix(id, ".new")
 }
 
 type callLineJSON struct {
@@ -49,7 +69,7 @@ type callLineJSON struct {
 // callsSchema is the schema of a line of `rivus graph calls`.
 const callsSchema = "rivus.calls/1"
 
-// ParseCallEdges reads the output of `rivus graph calls` of a fixture. The places are turned into the ones of the ground truth (Source.normalize).
+// ParseCallEdges reads the output of `rivus graph calls` of a fixture. The places are turned into the ones of the ground truth (Source.normalize); the places of the callees are turned by Lang.Decl (callsOf).
 // A line of another schema is an error: the columns of a place are not read the same in another.
 func ParseCallEdges(r io.Reader, src *Source) ([]CallEdge, error) {
 	var out []CallEdge
@@ -67,18 +87,21 @@ func ParseCallEdges(r io.Reader, src *Source) ([]CallEdge, error) {
 		if l.Schema != callsSchema {
 			return nil, fmt.Errorf("line %d: schema %q, not %q", n, l.Schema, callsSchema)
 		}
-		if l.Site == "" || l.Callee == nil || l.Callee.Decl == "" {
+		if l.Callee == nil || l.Callee.Decl == "" {
 			continue
 		}
-		site, err := parseLoc(l.Site)
-		if err != nil {
-			return nil, fmt.Errorf("line %d: site: %w", n, err)
+		var site Pos
+		if l.Site != "" {
+			var err error
+			if site, err = parseLoc(l.Site); err != nil {
+				return nil, fmt.Errorf("line %d: site: %w", n, err)
+			}
 		}
 		decl, err := parseLoc(l.Callee.Decl)
 		if err != nil {
 			return nil, fmt.Errorf("line %d: callee: %w", n, err)
 		}
-		out = append(out, CallEdge{Site: src.normalize(site), Callee: decl, Caller: l.Caller, CalleeID: l.Callee.ID, Symbol: l.Callee.Symbol, Kind: l.Kind})
+		out = append(out, CallEdge{NoSite: l.Site == "", Site: src.normalize(site), Callee: decl, Caller: l.Caller, CalleeID: l.Callee.ID, Symbol: l.Callee.Symbol, Kind: l.Kind})
 	}
 	return out, sc.Err()
 }

@@ -33,9 +33,17 @@ func callsOf(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*CallRe
 	if err != nil {
 		return nil, fmt.Errorf("rivus graph calls: %w", err)
 	}
-	analysis, err := runRivus(rivus, append([]string{"analyze", "-detail", "summary"}, common...)...)
-	if err != nil {
-		return nil, fmt.Errorf("rivus analyze: %w", err)
+	// the analysis of the table of the flows (same flags, rules and detail) is read when it was kept (-analysis-dir), not run again
+	var analysis []byte
+	if analysisDir != "" {
+		if b, rerr := os.ReadFile(analysisFile(lang, fixture)); rerr == nil {
+			analysis = b
+		}
+	}
+	if analysis == nil {
+		if analysis, err = runRivus(rivus, append([]string{"analyze", "-detail", "summary"}, common...)...); err != nil {
+			return nil, fmt.Errorf("rivus analyze: %w", err)
+		}
 	}
 	if _, err := ParseResult(bytes.NewReader(analysis), src); err != nil { // the checks of the table of the flows
 		return nil, err
@@ -43,6 +51,20 @@ func callsOf(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*CallRe
 	res := &CallResult{src: src}
 	if res.Edges, err = ParseCallEdges(bytes.NewReader(edges), src); err != nil {
 		return nil, fmt.Errorf("rivus graph calls: %w", err)
+	}
+	if lang.Probed != nil {
+		if res.probed, err = lang.Probed(bench, fixture); err != nil {
+			return nil, err
+		}
+	}
+	if lang.Decl != nil {
+		decl, err := lang.Decl(bench, fixture)
+		if err != nil {
+			return nil, err
+		}
+		for i := range res.Edges {
+			res.Edges[i].Callee = decl(res.Edges[i].Callee)
+		}
 	}
 	if res.Uncertainties, err = ParseCallUncertainties(bytes.NewReader(analysis), src); err != nil {
 		return nil, fmt.Errorf("rivus analyze: %w", err)
@@ -113,7 +135,7 @@ func runCallsBench(lang Lang, rivus, bench string, workers int) ([]CallRow, erro
 	}
 	n := 0
 	for _, r := range rows {
-		if r.Class != CallExtra {
+		if !r.Class.isExtra() {
 			n++
 		}
 	}

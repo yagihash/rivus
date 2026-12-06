@@ -103,6 +103,11 @@ func checkModule(t *testing.T, dir string, patterns []string) stats {
 			t.Errorf("%s: %d blocks lifted, %d naive", id, len(lfn.Blocks), len(nfn.Blocks))
 			continue
 		}
+		if goir.HasNeverChosenCase(nfn) {
+			// the body of a case that is never chosen is not in the IR: its definitions (and so its φ functions) are not
+			st.instances++
+			continue
+		}
 		f := goir.Func(naive, nfn)
 		form, err := Build(f)
 		if err != nil {

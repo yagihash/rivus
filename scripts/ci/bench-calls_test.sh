@@ -14,9 +14,9 @@ mkdir -p "$out"
 n=$(cat "$FAKE_COUNT" 2>/dev/null || echo 0); echo $((n + 1)) > "$FAKE_COUNT"
 h='lang\tfixture\tsite\tcallee\timplicit\tclass\tdetail\n'
 go='go\tf\ta.go:1:1\tb\tfalse\tedge\tvalue\ngo\tf\ta.go:2:1\tc\tfalse\tsilent_miss\t\n'
-dart='dart\tf\ta.dart:1:1\tb\ttrue\timplicit_no_edge\t\ndart\tf\ta.dart:2:1\tb\tfalse\textra\t\n'
+dart='dart\tf\ta.dart:1:1\tb\ttrue\timplicit_no_edge\t\ndart\tf\ta.dart:2:1\tb\tfalse\textra\t\ndart\tf\ta.dart:3:1\tb\tfalse\textra_unprobed\t\n'
 gj='"go":{"lines":2,"edge":1,"silent_miss":1}'
-dj='"dart":{"lines":1,"implicit_no_edge":1,"extra":1}'
+dj='"dart":{"lines":1,"implicit_no_edge":1,"extra":1,"extra_unprobed":1}'
 case $MODE in
   ok) printf "$h$go$dart" > "$out/calls.tsv"; echo "{$gj,$dj}" > "$out/calls.json" ;;
   norows) printf "$h" > "$out/calls.tsv"; echo "{}" > "$out/calls.json" ;;
