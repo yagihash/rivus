@@ -897,6 +897,25 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
         final i = f.constant('int', '${n++}', null, f.pos(el));
         f.emit('index_store', args: [d, i, v], at: f.pos(el));
       case IfElement():
+        final cc = el.caseClause;
+        if (cc != null) {
+          // `if (value case pattern when guard) a else b`: the pattern binds in the then branch, as in an `if` statement
+          final thenB = f.newBlock();
+          final elseB = f.newBlock();
+          final join = f.newBlock();
+          final v = lowerExpr(f, el.expression);
+          f.bindGuarded(cc.guardedPattern, v, elseB);
+          f.jump(thenB);
+          f.cur = thenB;
+          add(el.thenElement);
+          f.jump(join);
+          f.cur = elseB;
+          final other = el.elseElement;
+          if (other != null) add(other);
+          f.jump(join);
+          f.cur = f._reached(join) ? join : null;
+          break;
+        }
         // Both branches may contribute: lower them in sequence, after the test.
         lowerExpr(f, el.expression);
         add(el.thenElement);
@@ -992,7 +1011,8 @@ void _forElement(FnLower f, ForElement el, void Function(CollectionElement) add)
       final i = parts.initialization;
       if (i != null) lowerExpr(f, i);
       f.classicFor({}, parts.condition, parts.updaters, () => add(el.body));
-    default:
-      f.emit('unsupported', at: f.pos(el), more: {'reason': 'collection for ${parts.runtimeType}'});
+    case ForPartsWithPattern():
+      f.bindForPattern(parts.variables);
+      f.classicFor({}, parts.condition, parts.updaters, () => add(el.body));
   }
 }
