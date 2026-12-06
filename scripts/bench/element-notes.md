@@ -1,11 +1,11 @@
 # match_caveat に残る container_element_imprecision の一覧
 
-#801 で benchcmp が finding 自身の `uncertainties`(経路の注を含む)を数えるようになり、Go 58 行・Dart 12 行が `match` から `match_caveat` に移った。
+#801 で benchcmp が finding 自身の `uncertainties`(経路の注を含む)を数えるようになり、Go 58 行・Dart 12 行が `match` から `match_caveat` に移った(0b5b654 のときの数。v0.2.0 の Dart は要素の注が 34 行: 下の「Dart(34 行)」)。
 ここは、その行に付いた注が正しいか(本当に要素を区別していないか)を、原因ごとに書いた文書。注を付けるのは
 `internal/taint/state_notes.go` の `withContainerNote`(`copyLoc` / `put` の 1 手ごと)と、`internal/taint/provenance.go` の
 `stop(KindContainerImprecision, ...)`(数値の来歴をたどるときだけ)。D・E・F は、全体の一覧には出さず、経路の注だけにしている(旧 `seqnotes.go`)。
 
-行の名前は `フィクスチャ / id`(rivus-bench の `0b5b654`)。数字は `make bench-flow` の値。
+行の名前は `フィクスチャ / id`(Go の節は rivus-bench の `0b5b654` のまま。Dart の節は v0.2.0)。数字は `make bench-flow` の値。
 
 ## 原因と直し
 
@@ -41,17 +41,25 @@ keyvalueexpr--index index-key、rangestmt--string string-rune(文字列の全体
 C・D・E・F・I は要素を区別してはいけない形(動的なインデックス・チャネル・並べ替え)、H・J は区別できるが範囲が大きい(組み込み `append`/`copy` の位置、IR の変更)。
 dynamic_dispatch / unmodeled_library_call の行は、この文書の対象(container_element_imprecision)ではない。
 
-## Dart(12 行)
+## Dart(34 行)
 
-Dart の IR には定数のインデックスのセル(`[k]`)がなく(`elemidx.go`: Go のみ)、要素は常に `[]`。12 行の注を、下の「1'. Dart」の分類(N の形か、`[k]` で直るか)に合わせて分けると、「注はどれも正しい」とは言えない:
+Dart の IR には定数のインデックスのセル(`[k]`)がなく(`elemidx.go`: Go のみ)、要素は常に `[]`。rivus-bench v0.2.0 の Dart の `match_caveat` 38 行のうち、要素の注(`container_element_imprecision`)は **34 行**
+(0b5b654 のときは 12 行。残る 4 行は `dynamic_dispatch` 2、`unresolved_callee` 1、`global_var` 1 で、この文書の対象ではない: `caveats-dart.md`)。
+34 行を、原因ごとに分けると次のとおり。Go の原因表(A〜J)に入るものは、その記号を書く。入らないものは、Dart の原因として K・L・M を足した。
+行ごとの注の位置は `caveats-dart.md`、行ごとの理由は下の「Dart の要素の注 34 行を、行ごとに」にある。
 
-| 分類 | 行数 | 行 | 注は |
-|---|---:|---|---|
-| N の形(順番が結果に効かない) | 6 | blockfunctionbody--async-star、blockfunctionbody--sync-star、yieldstatement--yield、yieldstatement--yield-star、foreachpartswithdeclaration await-for-elem、foreachpartswithpattern foreachpat-second | 要らない(`yield` / `for` は全部の要素を見るだけ。順の注を絞る案の対象。上の「1'. Dart」) |
-| `[k]` で直る | 1 | listpattern listpat-second | 定数の位置(`l[1]`)を区別できれば外せる。Dart の IR に `[k]` を出す変更が要る(`extractor/dart`) |
-| `[k]` だけでは直らない | 5 | ifelement--if(ifel-skip, ifel-then)、spreadelement(spread-all, spread-aware)、mappattern mappat-key | 正しい: コレクションの `if` / `...` は要素の位置が動き、map のキーは `[k]` のセルを持たない(Go の B と同じ) |
+| Dart の分け方(`caveats-dart.md`) | Go の原因表との対応 | 行数 | 行 | 注は |
+|---|---|---:|---|---|
+| A: N の形(順番が結果に効かない) | 「順の注」の N の形(下の「1. 数える」と「1'. Dart」) | 7 | blockfunctionbody--async-star、blockfunctionbody--sync-star、yieldstatement--yield、yieldstatement--yield-star、foreachpartswithdeclaration await-for-elem、foreachpartswithpattern foreachpat-second、declaredidentifier declared-element | 要らない(`yield` / `for` は全部の要素を見るだけ。順の注を絞る案の対象) |
+| B: U の形(上書きと `break` で、どの要素が残るかが順番で決まる) | 「順の注」の U の形(Go の C と D に当たる) | 6 | foreachpartswithidentifier(foreachid-first, foreachid-second)、forstatement--for-in(forin-first, forin-second)、forstatement--await-for(awaitfor-first, awaitfor-second) | 正しい |
+| C: 定数の位置で、`[k]` を足せば外れる | A(Go は外した) | 4 | listpattern listpat-second、listliteral(list-first, list-second)、assignedvariablepattern assignvar-swap | 誤り: 外せる。Dart の IR に `[k]` を出す変更が要る(`extractor/dart`) |
+| D: **K**(新規)要素の位置が、条件・個数・長さで動く | 該当なし(Go に、コレクションの `if` / `for` / `...` が無い) | 10 | ifelement--if(ifel-skip, ifel-then)、spreadelement(spread-all, spread-aware)、forelement--for-3(for-3-body, for-3-body-second)、forelement--for-in for-in-elem、forelement--await-for await-for-elem、nullawareelement null-aware-elem、restpatternelement rest-take | 正しい: `[k]` だけでは直らない。位置を条件ごとに持つか、`last` や spread 後のずれを別に扱う必要がある |
+| E: map の定数キー・動的なキー | B | 4 | mappattern mappat-key、mappatternentry mapentry-value、mapliteralentry entry-value、setormapliteral--map map-value | 正しい: map はキーごとのセルを持たない |
+| F: **L**(新規)動的なインデックスでの書き込み(`l[k & 1] = a`) | 該当なし(Go は、動的なインデックスを `range` の C としてしか持たない) | 1 | assignmentexpression--index index-store | 正しい: 書く要素が分からないので、`l[0]` と同じとは言えない |
+| G: **M**(新規)`Set` の `first` / `last` | 該当なし(Go に集合が無い) | 2 | setormapliteral--set(set-first, set-last) | 正しい: 集合は位置のセルを持たない |
 
-listpattern の 1 行は、Dart のフロントエンド(`extractor/dart`)でインデックスを IR に出す変更が要るので、残している。
+34 = 7 + 6 + 4 + 10 + 4 + 1 + 2。注が要らないのは A の 7 行、`[k]` を足せば外れるのは C の 4 行。
+そのほか(B・D・E・F・G の 23 行)は、`[k]` の IR の変更だけでは外れず、注は正しい。
 
 ## 順の注(range・チャネル)が、順番の効かない形にも付いている行(調べただけ。直さない)
 
@@ -65,7 +73,7 @@ listpattern の 1 行は、Dart のフロントエンド(`extractor/dart`)でイ
 `rivus analyze -no-builtin-sources-sinks -no-project-rules -numeric-taint -detail summary -rules <benchcmp の規則>` を渡す: **以下の数と位置はすべて `-numeric-taint` 付き**。
 注が付いた命令は、同じフラグで、フィクスチャごとに `rivus analyze` を走らせ、finding の `uncertainties[].position` を読んだ(行:桁)。既定のフラグ(`-numeric-taint` なし)では、
 フィクスチャの値が `int` なので流れそのものが出ず、測れない。U と N の形の確認(`seqorder`)は `string` で既定のフラグで走る(`internal/taint/seqnotes_test.go`)。
-Dart は `RIVUS_DART_EXTRACTOR=/opt/homebrew/bin/rivus-dart` で測った(この環境では `HOME` を書ける場所にして `PUB_CACHE` を読み専用のキャッシュに向けた)。
+Dart の測り方と、v0.2.0 の数は、下の「Dart の要素の注 34 行を、行ごとに」の「測った条件」にある(この節の Dart の言及は、そこに合わせて書き直した)。
 `0:0` は、注の位置が入っていないこと(下の「気づいたこと」)。
 
 ### 1. 数える: 注意つきの 39 行(`match_caveat`)のうち
@@ -109,18 +117,23 @@ N の 9 行(array-first, array-second, chan-recv, select-default, select-recv, g
 
 ### 1'. Dart
 
-Dart の 12 行(上の「Dart」の表)のうち、`range` に当たるもの(ジェネレータの `yield`、`for` / `await for`)は **6 行**で、6 行とも順番が結果に効かない(N の形):
-blockfunctionbody--async-star、blockfunctionbody--sync-star、yieldstatement--yield、yieldstatement--yield-star、foreachpartswithdeclaration await-for-elem、foreachpartswithpattern foreachpat-second。
+Dart の 34 行(上の「Dart(34 行)」の表)のうち、`range` に当たるもの(ジェネレータの `yield`、`for` / `await for`)は **13 行**で、そのうち 7 行(A)は順番が結果に効かない(N の形)、6 行(B)は効く(U の形)。
+A の 7 行: blockfunctionbody--async-star、blockfunctionbody--sync-star、yieldstatement--yield、yieldstatement--yield-star、foreachpartswithdeclaration await-for-elem、foreachpartswithpattern foreachpat-second、declaredidentifier declared-element。
+B の 6 行: foreachpartswithidentifier(foreachid-first, foreachid-second)、forstatement--for-in(forin-first, forin-second)、forstatement--await-for(awaitfor-first, awaitfor-second)。
 
 | フィクスチャ / id | 注が付いた命令(行:桁) | 効くか | 理由 |
 |---|---|---|---|
-| async-star(`giveflow_async_star_yield`) | `yield v`(30:3)、`await for` の読み(0:0) | 効かない | `yield` は 1 回、ループは `r = x` とスカラーを上書きするだけ |
+| async-star(`flow_async_star_yield`) | `yield v`(30:3)、`await for` の読み(0:0) | 効かない | `yield` は 1 回、ループは `r = x` とスカラーを上書きするだけ |
 | sync-star | `yield v`(32:3)、`for` の読み(0:0) | 効かない | 同上 |
 | yield / yield-star | `yield v`(43:5)・`yield* inner(v)`(53:5、57:5)、`for` の読み(0:0) | 効かない | `yield` は 1 回(`yield*` は 1 つの内側のジェネレータに渡すだけ) |
-| await-for-elem | `await for`(22:3)、読み(0:0) | 効かない | 要素は 1 つ |
+| await-for-elem(foreachpartswithdeclaration) | `yield v`(22:3)、読み(0:0) | 効かない | 要素は 1 つ |
 | foreachpat-second | パターン(19:14)、`for` の読み(0:0) | 効かない | 1 要素のリストを回して、本体はシンクに渡すだけ |
+| declared-element | `for (final x in [a])`(30:20)、読み(0:0) | 効かない | 1 要素のリストを回して `r = x` と上書きするだけ |
+| foreachid-first / foreachid-second | `for (e in [source(), 20])`(23:14)、`for (e in [10, source()])`(35:18)、読み(0:0) | 効く(U) | `e` に直接書き、`d()` で `break` しうる。何周目で止まるかで `e` に残る要素が決まる |
+| forin-first / forin-second | 22:20、36:24、読み(0:0) | 効く(U) | `x = e` と上書きし、`break` しうる。同上 |
+| awaitfor-first / awaitfor-second | `yield a`(24:3)・`yield b`(46:3)、読み(0:0) | 効く(U) | 2 回 `yield` し、受ける側が `x = e` と上書きして `break` しうる |
 
-残りの 6 行(ifelement 2、spreadelement 2、listpattern、mappattern)は、`l.last`、`l[0] + l[1]`、パターンの位置・キーを使う行で、位置・キーの区別の話。順番ではない(上の Dart の表のとおり。この件の対象外)。
+残りの 21 行(C 4、D 10、E 4、F 1、G 2)は、位置・キーを使う行で、位置・キーの区別の話。順番ではない(上の Dart の表のとおり。この件の対象外)。
 Dart にはチャネルがない(`concurrency` の注はない)。
 
 ### 2. 注を「順番が結果に効く形」に絞れるか(案)
@@ -141,15 +154,15 @@ Dart にはチャネルがない(`concurrency` の注はない)。
    - チャネル: 受けに届く(その受けより前に実行されうる)**送りが 2 つ以上**、またはループの中の送り、受けがループの中でその後ろに送りがある(旧 `noteChanRecv`: `ChanTwoU` / `ChanLoopU` / `ChanRecvLoopU` / `ChanBranchU`)。数えるのは**チャネルのセル**に書く命令。同じ関数で作って他へ渡さないチャネルは、命令だけで数えられる(chan-recv、select-default、select-recv の 3 行)。
      `go` の関数や無名関数に渡すチャネル(go-args、go-call、go-capture、handoff の 4 行)は、別の関数の送りを数える必要がある。固定点が終わったあとのチャネルのセルへの書き込みの命令の集合(`cellorder.go` が非エスケープの alloc について作る書き込みの記録の、エスケープするセル版)を数えることになる。ここは足す部分が大きい。
    - 上のどれも判定できない(ブロックが多い、例外辺がある、歩数の上限、`interface` 越し)ときは U。
-4. **段階:** (1) 同じ関数で閉じる範囲(chan-recv、select-default、select-recv、array-first、array-second の **5 行**)だけを外す案、(2) 送りの数を関数をまたいで数えて、go の 4 行も外す(**合わせて 9 行**)。Dart は、`yield`・`for` の IR にループの辺と書き込みの命令の形が Go と違い(`cellorder.go` が Dart は全部読みに倒す: 例外辺)、`seqnotes` の形をそのまま使えない。Dart の 6 行を外すには、Dart の IR の側で「`yield` が 1 回、`for` の本体がそのコンテナに書かない」を言えるようにする必要がある。
-5. **効果(見込み):** Go の `match_caveat` 39 → 34(段階 1)または 30(段階 2)、`match` 84 → 89 または 93。Dart は最大で `match_caveat` 31 → 25、`match` 102 → 108。ほかの行の分類は動かさない。
+4. **段階:** (1) 同じ関数で閉じる範囲(chan-recv、select-default、select-recv、array-first、array-second の **5 行**)だけを外す案、(2) 送りの数を関数をまたいで数えて、go の 4 行も外す(**合わせて 9 行**)。Dart は、`yield`・`for` の IR にループの辺と書き込みの命令の形が Go と違い(`cellorder.go` が Dart は全部読みに倒す: 例外辺)、`seqnotes` の形をそのまま使えない。Dart の 7 行(A)を外すには、Dart の IR の側で「`yield` が 1 回、`for` の本体がそのコンテナに書かない」を言えるようにする必要がある。
+5. **効果(見込み):** Go の `match_caveat` 39 → 34(段階 1)または 30(段階 2)、`match` 84 → 89 または 93。Dart は最大で `match_caveat` 38 → 31、`match` 271 → 278(v0.2.0)。ほかの行の分類は動かさない。
    rangestmt--map の 2 行は、B の注が残るので `match_caveat` のまま(B は別の作業)。
 
 ### 3. 保証(外してはいけないものを外さない)
 
 - **D〜F の 4 行(`uncertain_false_positive`)が注を失わない:** 4 行はどれも U の形(rangestmt--slice ctrl-1 と rangestmt--array-pointer ctrl-1: ループが回している要素に書く / deferstmt--loop ctrl-1: ループの中の `defer` / sendstmt--buffered ctrl-1: 同じチャネルへの送り 2 つ)。判定は、上の U の定義が**偽の否定**(U なのに N と言う)を出さないこと。守り方は 3 つ:
   (a) `testdata/go/cases/seqorder` の U のケースが、注を持つことを `seqnotes_test.go` が確かめる(今ある `want`)。N のケースは、注が**ない**ことを確かめる側に変える(今は「N でも要素や チャネルを読めば注がある」と書いてあるのを、逆にする)。D〜F の 4 行と同じ形(bench の `ctrl_1`)を `seqorder` に足して、U として pin する。
-  (b) `make bench-flow` の `rows.tsv` を前後で比べる。許す変化は「上の N の 9 行(Dart は 6 行)が `match_caveat` → `match`」だけ。D〜F の 4 行が `false_positive` になれば、`baseline.json` の `false_positive`(今は Go・Dart とも 0)を超えるので、`benchcmp ratchet` が落ちる(`uncertain_false_positive` の数は baseline にはないので、行の比較も要る)。
+  (b) `make bench-flow` の `rows.tsv` を前後で比べる。許す変化は「上の N の 9 行(Dart は A の 7 行)が `match_caveat` → `match`」だけ。D〜F の 4 行が `false_positive` になれば、`baseline.json` の `false_positive`(今は Go・Dart とも 0)を超えるので、`benchcmp ratchet` が落ちる(`uncertain_false_positive` の数は baseline にはないので、行の比較も要る)。
   (c) 判定できないものは全部 U(注を残す)。外すのは、N と**言い切れた**ときだけ。
 - **サイレントな見逃しが増えない:** 外すのは finding の経路の注だけ。流れ・finding の id・全体の `uncertainties` は変えない(`uncertain_miss` の行が持つのは全体の uncertainty で、動かない)ので、`silent_miss` は 0 のまま、`uncertain_miss` → `silent_miss` もない。
   前後で `rivus analyze` の finding の id の集合が同じことを、`seqorder` と bench の `rows.tsv` と、実際のコード(#810 の memos と同じ `rivus analyze -detail summary ./...`)で確かめる。
@@ -163,67 +176,99 @@ Dart にはチャネルがない(`concurrency` の注はない)。
 - `range` が slice・array-pointer・map を読む hop の注に位置が入っていない(`position` が `0:0`: rangestmt--slice、rangestmt--array-pointer、rangestmt--map の finding と、Dart の `for` の読み)。注を `range` の命令に結びつけるには、位置が要る。案の 1 の印と一緒に直すのが自然。
 - `seqorder` の `RangeArrayPtrU` は、配列の値の `range`(コピー)は U にならない、という 1 行を持っていない。案の 3 で足す(array-first / array-second の形)。
 
-## Dart の要素の注 12 行を、行ごとに(調べただけ。直さない)
+## Dart の要素の注 34 行を、行ごとに(調べただけ。直さない)
 
-Dart の `match_caveat` 13 行のうち、`container_element_imprecision` の 12 行(残る 1 行は constructordeclaration--factory の `dynamic_dispatch`: `scripts/bench/caveats-dart.md`)に、
+Dart の `match_caveat` 38 行のうち、`container_element_imprecision` の 34 行(残る 4 行は `dynamic_dispatch` 2、`unresolved_callee` 1、`global_var` 1: `scripts/bench/caveats-dart.md`)に、
 定数のインデックス以外の理由のものがあるか、Go の #820(1f0c6a55: 順番や要素が結果に効かない形にも注が付いている)と同じか、を調べた記録。解析も benchcmp も変えていない。
 
 ### 測った条件
 
-rivus-bench `0b5b654`、rivus は `d7a64f2f`。`BENCH_LANGS=dart bash scripts/bench/flow.sh` で `rows.tsv` を作った(Dart の extractor はこのソースからコンパイルして `RIVUS_DART_EXTRACTOR` で渡した)。
-`match_caveat` は 13 行(12 行が要素の注、1 行が `dynamic_dispatch`)で、`caveats-dart.md` と同じ。flow.sh が呼ぶ benchcmp は `-no-builtin-sources-sinks -no-project-rules -numeric-taint -detail summary -rules scripts/benchcmp/rules.dart.yaml` を渡す。
-**以下の行と位置はすべて `-numeric-taint` 付き**。位置は、同じフラグでフィクスチャごとに `rivus analyze` を走らせ、finding の `uncertainties` の `container_element_imprecision` の `position`(行:桁)を読んだ(既定のフラグでは値が `int` なので流れが出ず、測れない)。
-`0:0` は、注に位置が入っていないこと(Go の `range` と同じ)。1 つのフィクスチャに複数の関数があるので(ifelement、spreadelement、listpattern、mappattern)、位置の一覧には隣の関数の注も混ざる。下の表には、その行の関数に当たるものだけを書いた。
+rivus-bench v0.2.0(`5c4aa164`、`scripts/bench/rivus-bench.version`)、rivus は `7dbd460c`(作業ツリーは clean)。`BENCH_LANGS=dart bash scripts/bench/flow.sh` で `rows.tsv` を作った
+(Dart の extractor はこのソースからコンパイルして `RIVUS_DART_EXTRACTOR` で渡した。PATH の古い `rivus-dart` は使わない)。`match_caveat` は 38 行で、`caveats-dart.md` と `baseline.json` と同じ。
+flow.sh が呼ぶ benchcmp は `-no-builtin-sources-sinks -no-project-rules -numeric-taint -detail summary -rules scripts/benchcmp/rules.dart.yaml` を渡す。
+**以下の行と位置はすべて `-numeric-taint` 付き**。位置は、同じフラグでフィクスチャごとに `rivus analyze` を走らせ、finding の `uncertainties` の `container_element_imprecision` の `position`(行:桁)を読んだ
+(既定のフラグでは値が `int` なので流れが出ず、測れない)。`0:0` は、注に位置が入っていないこと(Go の `range` と同じ)。1 つのフィクスチャに複数の関数があるので、位置の一覧には隣の関数の注も混ざる。
+位置の一覧は `caveats-dart.md` にあり、ここには、行ごとの理由と、「IR に `[k]` を足せば直るか」を書く。
 
-### 12 行
+「IR に `[k]` を足せば直るか」の列: Dart の IR は要素を常に `[]` 1 つにまとめる(`elemidx.go` は Go のみ)ので、どの行も、いまの IR では要素のセルを分けられない。この列は、**IR に `[k]` を足せば注が正しく外れるか**を書く。
 
-「IR に `[k]` が無いためか」の列: Dart の IR は要素を常に `[]` 1 つにまとめる(`elemidx.go` は Go のみ)ので、どの行も、いまの IR では要素のセルを分けられない。
-この列は、**IR に `[k]` を足せば注が正しく外れるか**を書く。
+### 34 行
 
-| # | フィクスチャ / id | 注が付いた命令(行:桁) | 注が付く理由 | IR に `[k]` を足せば直るか |
+前からある 12 行(#1〜#12)は、0b5b654 の記録と同じ位置・同じ理由。増えた 22 行(#13〜#34)は、v0.2.0 で入ったフィクスチャ。
+
+| # | フィクスチャ / id | 注が付く理由 | 分け方 | IR に `[k]` を足せば直るか |
 |---|---|---|---|---|
-| 1 | blockfunctionbody--async-star / async-star-yield | `yield v`(30:3)、`await for` の読み(0:0) | `yield` が値を `[]` に詰め、`await for` が `[]` を読む。定数インデックスは出てこない | 直らない。分け方は N(下) |
-| 2 | blockfunctionbody--sync-star / sync-star-yield | `yield v`(32:3)、`for` の読み(0:0) | 同上 | 直らない。N |
-| 3 | yieldstatement--yield / yield-value | `yield`(43:5)、`for` の読み(0:0) | 同上 | 直らない。N |
-| 4 | yieldstatement--yield-star / yield-star-value | `yield*`(53:5、57:5)、`for` の読み(0:0) | 同上(内側のジェネレータに渡すだけ) | 直らない。N |
-| 5 | foreachpartswithdeclaration / await-for-elem | `await for`(22:3)、読み(0:0) | `for` / `await for` が `[]` を読む | 直らない。N |
-| 6 | foreachpartswithpattern / foreachpat-second | パターン(19:14)、`for` の読み(0:0) | 同上 | 直らない。N |
-| 7 | listpattern / listpat-second | リストの要素 `source()`(22:18)、パターン `[_, var x]`(24:18) | `[_, var x]` は位置 1 の要素を読む。**定数の位置** | 直る(位置 1 の書き込みと読みが同じセル) |
-| 8 | mappattern / mappat-key | map の要素(22:21)、パターン `{2: var v}`(24:15) | 定数のキー `2` | **直らない**: map のキーごとのセルは、Go でも持たない(上の B)。`[k]` の IR 変更とは別の作業 |
-| 9 | spreadelement / spread-all | `[source()]`(47:14)、`...a` と `...?b`(50:14)、読み `l[0]`(51:8)・`l[1]`(51:13) | `l[0]`・`l[1]` は定数のインデックスだが、`[...a, ...?b]` の中で `b` の要素が何番目になるかは `a` の長さで決まる | `[k]` だけでは**直らない**: spread で並べるときに、元のリストの長さで位置をずらす必要がある(`?` の null の場合も) |
-| 10 | spreadelement / spread-aware | `[source()]`(57:14)、`...?b`(59:20)、読み(60:8、60:13) | 同上 | 同上 |
-| 11 | ifelement--if / ifel-then | 要素 `source()`(58:37) | `[10, if (c >= 0 && d()) source()]` の `l.last` を読む。`if` が成り立つかで、`source()` が位置 1 か、要素の外かが変わる。**位置が実行時に決まる** | **直らない**: 定数の `[k]` ではなく、条件で位置が動く |
-| 12 | ifelement--if / ifel-skip | 要素 `source()`(66:14) | `[source(), if (...) 20]` の `l.last`。`if` が成り立たなければ最後は `source()` | **直らない**: 同上 |
+| 1 | blockfunctionbody--async-star / async-star-yield | `yield` が値を `[]` に詰め、`await for` が `[]` を読む。定数インデックスは出てこない | A(N) | 直らない(注が要らない) |
+| 2 | blockfunctionbody--sync-star / sync-star-yield | 同上 | A | 同上 |
+| 3 | yieldstatement--yield / yield-value | 同上 | A | 同上 |
+| 4 | yieldstatement--yield-star / yield-star-value | 同上(内側のジェネレータに渡すだけ) | A | 同上 |
+| 5 | foreachpartswithdeclaration / await-for-elem | `for` / `await for` が `[]` を読む | A | 同上 |
+| 6 | foreachpartswithpattern / foreachpat-second | 同上 | A | 同上 |
+| 7 | listpattern / listpat-second | `[_, var x]` は位置 1 の要素を読む。**定数の位置** | C | 直る(位置 1 の書き込みと読みが同じセル) |
+| 8 | mappattern / mappat-key | 定数のキー `2` | E | **直らない**: map のキーごとのセルは、Go でも持たない(上の B)。`[k]` の IR 変更とは別の作業 |
+| 9 | spreadelement / spread-all | `l[0]`・`l[1]` は定数のインデックスだが、`[...a, ...?b]` の中で `b` の要素が何番目になるかは `a` の長さで決まる | D(K) | **直らない**: spread で並べるときに、元のリストの長さで位置をずらす必要がある(`?` の null の場合も) |
+| 10 | spreadelement / spread-aware | 同上 | D | 同上 |
+| 11 | ifelement--if / ifel-then | `[10, if (c >= 0 && d()) source()]` の `l.last`。`if` が成り立つかで、`source()` が位置 1 か、要素の外かが変わる。**位置が実行時に決まる** | D | **直らない**: 定数の `[k]` ではなく、条件で位置が動く |
+| 12 | ifelement--if / ifel-skip | `[source(), if (...) 20]` の `l.last`。`if` が成り立たなければ最後は `source()` | D | 同上 |
+| 13 | assignedvariablepattern / assignvar-swap | `[a, b] = [b, a]`: 位置 0・1 の定数の位置を、リテラルとパターンで入れ替える | C | 直る(位置ごとのセルがあれば、`b` が位置 0 に入ると分かる) |
+| 14 | assignmentexpression--index / index-store | `l[k & 1] = a` の添字が定数でない(`k & 1`)ので、書く要素が分からない。`l[0]` を読んでも同じとは言えない | F(L) | 直らない: 動的なインデックスなので、`[]` のまま。注は正しい |
+| 15 | declaredidentifier / declared-element | `for (final x in [a])` が `[]` を読む。1 要素で `r = x` と上書きするだけ | A | 直らない(注が要らない) |
+| 16 | foreachpartswithidentifier / foreachid-first | `for (e in [source(), 20])` が `[]` を読み、`e` に直接書く。`d()` で `break` しうる | B(U) | 直らない: どの周回で止まるかで残る要素が変わる。注は正しい |
+| 17 | foreachpartswithidentifier / foreachid-second | `for (e in [10, source()])`。同上 | B | 同上 |
+| 18 | forelement--await-for / await-for-elem | `[await for (final x in gen(a)) x]` の `l[0]`。`yield` は 1 回(A の形)だが、コレクションの `for` が作る要素の位置が個数で決まる | D | **直らない**: 個数で位置が動く |
+| 19 | forelement--for-3 / for-3-body | `[0, for (var i = 0; i < 1; i++) a + b]` の `l.last`。`for` が何回回るかで最後の位置が決まる | D | **直らない**: 同上 |
+| 20 | forelement--for-3 / for-3-body-second | 同上 | D | 同上 |
+| 21 | forelement--for-in / for-in-elem | `[0, for (final x in src) x]` の `l.last`。`src` は `c >= 0 && d() ? [a] : <int>[]` なので、個数が条件で変わる | D | **直らない**: 同上 |
+| 22 | forstatement--await-for / awaitfor-first | `yield a; yield b` の 2 回を受け、`x = e` と上書きして `break` しうる | B | 直らない: 注は正しい |
+| 23 | forstatement--await-for / awaitfor-second | 同上 | B | 同上 |
+| 24 | forstatement--for-in / forin-first | `for (final e in [source(), 20])` が `x = e` と上書きして `break` しうる | B | 直らない: 注は正しい |
+| 25 | forstatement--for-in / forin-second | 同上 | B | 同上 |
+| 26 | listliteral / list-first | `[a, b]` の `l[0] * 2 + l[1]`。定数の位置 | C | 直る(位置 0 が `a`、位置 1 が `b`) |
+| 27 | listliteral / list-second | 同上 | C | 同上 |
+| 28 | mapliteralentry / entry-value | `{0: a, 1: 1}` の `m[k & 1]`。動的なキー | E | 直らない: map はキーごとのセルを持たず、キーも動的 |
+| 29 | mappatternentry / mapentry-value | `{2: var v}` が map の定数キー 2 を読む | E | 直らない: #8 と同じ |
+| 30 | nullawareelement / null-aware-elem | `[0, ?n]` の `l.last`。`n` が null かで、要素が入るか(位置 1 か)が変わる | D | **直らない**: #11 と同じ形(実行時の値で位置が動く) |
+| 31 | restpatternelement / rest-take | `[_, ...var rest]` の `rest[0]`。`rest` は元のリストの位置 1 から始まる部分リストで、`rest[0]` は元の `l[1]`(Go の E の `s[1:]` と同じ形) | D | **直らない**: `[k]` に加えて、`rest` の位置を元の位置からずらす必要がある |
+| 32 | setormapliteral--map / map-value | `{k & 1: a, 2: 5}` の `m[0]`。リテラルのキーが動的 | E | 直らない: #28 と同じ |
+| 33 | setormapliteral--set / set-first | `<int>{a, b}` の `s.first * 2 + s.last`。集合は位置のセルを持たない | G(M) | 直らない: インデックスではなく挿入順の位置 |
+| 34 | setormapliteral--set / set-last | 同上 | G | 同上 |
 
 ### 分類
 
 | 分け方 | 行数 | 行 |
 |---|---:|---|
-| N の形(順番・要素が結果に効かない): Go の #820 と同じ | 6 | 1〜6(`yield`・`for`・`await for`) |
-| 定数の位置で、`[k]` を IR に足せば直る | 1 | 7(listpat-second) |
-| 定数のインデックスに見えるが、`[k]` だけでは直らない | 5 | 8(map の定数キー)、9・10(spread で位置がずれる)、11・12(`if` の要素で位置が条件で決まる) |
+| A: N の形(順番・要素が結果に効かない): Go の #820 と同じ | 7 | #1〜#6、#15(`yield`・`for`・`await for`・1 要素のリスト) |
+| B: U の形(上書きと `break`)。注は正しい | 6 | #16、#17、#22〜#25 |
+| C: 定数の位置で、`[k]` を IR に足せば直る | 4 | #7、#13、#26、#27 |
+| D: 位置が条件・個数・長さで動く。`[k]` だけでは直らない | 10 | #9〜#12、#18〜#21、#30、#31 |
+| E: map の定数キー・動的なキー。`[k]` では直らない | 4 | #8、#28、#29、#32 |
+| F: 動的なインデックスでの書き込み | 1 | #14 |
+| G: `Set` の `first` / `last` | 2 | #33、#34 |
 
-**定数のインデックス以外の理由で付いている行は、ある**(12 行のうち 11 行)。「12 行 = 定数のインデックスが IR に無い」という古い書き方(以前の「Dart(12 行、変わらない)」の見出しと `caveats-dart.md` にあった。どちらも直した)は、7 だけに当たる。ほかの 11 行は、`[k]` が IR にあっても注が残るか、そもそも注が要らない形。
+**定数のインデックス以外の理由で付いている行は、ある**(34 行のうち、`[k]` の欠如だけが理由なのは C の 4 行)。「Dart の要素の注 = 定数のインデックスが IR に無い」という書き方は、C の 4 行にしか当たらない。
+ほかの 30 行は、`[k]` が IR にあっても注が残るか、そもそも注が要らない形。
 
-### 1〜6 は Go の #820 と同じか
+### A は Go の #820 と同じか
 
-同じ。6 行とも、注が付いた命令(`yield`、`for` / `await for` の読み)は「全部の要素を和集合で見る」だけで、順番を使わない(上の「1'. Dart」: `yield` は 1 回、ループは `r = x` のようにスカラーを上書きするだけ、`for` の本体はコンテナに書かない)。
+同じ。7 行とも、注が付いた命令(`yield`、`for` / `await for` の読み)は「全部の要素を和集合で見る」だけで、順番を使わない(上の「1'. Dart」: `yield` は 1 回、ループは `r = x` のようにスカラーを上書きするだけ、`for` の本体はコンテナに書かない)。
 Go の N の 9 行(array-first、chan-recv など)と同じ形で、「`range` は全部の要素を、`yield` は 1 回で、それを全部読む」。不確かに見せているだけで、注は要らない。
 
 Go の絞り方の案(「注に原因の印を付け、固定点のあとの finding を作るときに、順番が結果に効く形(U)でなければ外す」)を Dart にも使えるか: **考え方は使える。そのまま使うには足りないものがある。**
 
-- 使える点: U の判定の中身(ループの中でそのコンテナに書くか、`yield` が 2 回以上か、ループの中のコンテナを呼び出しに渡すか)は、命令の形で言える。Dart の IR は `for` / `yield` に `range` に当たる命令を持つので、印を付ける場所も作れる。
-- 足りない点: (a) `cellorder.go` は Dart を全部「読み」に倒している(例外辺があるため)。ループの中の書き込みを見て「書かない」と言い切るには、Dart のループと例外辺の形を、Go と同じに判定できるようにする必要がある。(b) `yield*` は別のジェネレータに渡すので、その中の `yield` の数を数える(関数をまたぐ)必要がある(#4)。(c) 注の位置が `0:0` のものがある(`for` の読み: #1〜6)ので、`range` の命令に注を結びつけるには、位置を入れる必要がある(Go の「気づいたこと」と同じ)。
-- 効果の見込み: Dart の `match_caveat` 13 → 7、`match` 120 → 126(段階 2 の 6 行)。判定の「外す」側は、Go と同じく、N と言い切れたときだけ。
+- 使える点: U の判定の中身(ループの中でそのコンテナに書くか、`yield` が 2 回以上か、ループの中のコンテナを呼び出しに渡すか)は、命令の形で言える。Dart の IR は `for` / `yield` に `range` に当たる命令を持つので、印を付ける場所も作れる。B の 6 行は、この判定で U と言える(上書きと `break`、または `yield` が 2 回)。
+- 足りない点: (a) `cellorder.go` は Dart を全部「読み」に倒している(例外辺があるため)。ループの中の書き込みを見て「書かない」と言い切るには、Dart のループと例外辺の形を、Go と同じに判定できるようにする必要がある。(b) `yield*` は別のジェネレータに渡すので、その中の `yield` の数を数える(関数をまたぐ)必要がある(#4)。(c) 注の位置が `0:0` のものがある(`for` の読み: A と B の全部)ので、`range` の命令に注を結びつけるには、位置を入れる必要がある(Go の「気づいたこと」と同じ)。
+- 効果の見込み: Dart の `match_caveat` 38 → 31、`match` 271 → 278(A の 7 行)。判定の「外す」側は、Go と同じく、N と言い切れたときだけ。
 
-### 7〜12 は、`[k]` の IR の変更(G6 のあとの候補)で直るか
+### C・D・E・F・G は、`[k]` の IR の変更(G6 のあとの候補)で直るか
 
-- **7(listpat-second)だけが、`[k]` を IR に足せば直る**。Dart のフロントエンド(`extractor/dart`)がリストのリテラルとパターンの定数の位置を `[k]` で出して、IR と `elemidx.go` が Dart も扱えるようにする変更。G6 のあとの候補として、ここに書くだけにする。
-- 8(mappat-key)は、Go の B と同じ「map の定数キーのセルを持たない」で、`[k]`(配列・スライスの位置)の変更では直らない。map のキーごとのセルは別の作業。
-- 9・10(spread)は、`[k]` に加えて、spread した要素の位置を、元のリストの長さからずらす必要がある。長さが分からない(`...?b` の null、動的な長さのリスト)ときは位置を決められず、注を残す側に倒すしかない。
-- 11・12(ifelement)は、`if` の条件で要素が入るかどうかが変わるので、定数の位置が決まらない。`l.last`(最後の要素)を読む形。位置を条件ごとに持つか、`last` を別に扱う必要があり、`[k]` だけでは足りない。この 2 行は、注が正しい(位置は不確か)。
+- **C の 4 行(#7、#13、#26、#27)だけが、`[k]` を IR に足せば直る**。Dart のフロントエンド(`extractor/dart`)がリストのリテラルとパターンの定数の位置を `[k]` で出して、IR と `elemidx.go` が Dart も扱えるようにする変更。G6 のあとの候補として、ここに書くだけにする。
+- E(#8、#28、#29、#32)は、Go の B と同じ「map の定数キーのセルを持たない」で、`[k]`(配列・スライスの位置)の変更では直らない。map のキーごとのセルは別の作業。
+- D のうち spread と `...rest`(#9、#10、#31)は、`[k]` に加えて、spread した要素の位置を、元のリストの長さからずらす必要がある。長さが分からない(`...?b` の null、動的な長さのリスト)ときは位置を決められず、注を残す側に倒すしかない。
+- D のうち `if` / `for` / `?x`(#11、#12、#18〜#21、#30)は、条件・個数・null かどうかで要素が入るかが変わるので、定数の位置が決まらない。`l.last`(最後の要素)を読む形。位置を条件ごとに持つか、`last` を別に扱う必要があり、`[k]` だけでは足りない。この行の注は、正しい(位置は不確か)。
+- F(#14)は、添字が実行時の値なので、位置を決められない。注は正しい。
+- G(#33、#34)は、集合に位置のセルがない。注は正しい。
 
 ### まとめ
 
-- 12 行のうち、定数のインデックスの欠如だけが理由なのは **1 行**(#7)。6 行は Go の #820 と同じ形(順番・要素が結果に効かない)で、注が要らない。5 行は、定数の位置・キーに見えるが、`[k]` の IR の変更だけでは直らない(map の定数キー、spread の位置のずれ、`if` の要素)。
-- 解析は変えていない。`rows.tsv` は `caveats-dart.md` のとおり(120/13)。
+- 34 行のうち、定数のインデックスの欠如だけが理由なのは **4 行**(C)。7 行は Go の #820 と同じ形(順番・要素が結果に効かない)で、注が要らない。23 行は、`[k]` の IR の変更だけでは直らず、注は正しい(U の形、map のキー、spread・`if`・`for` による位置のずれ、動的なインデックス、集合)。
+- 解析は変えていない。`rows.tsv` は `caveats-dart.md` のとおり(match 271、match_caveat 38)。
