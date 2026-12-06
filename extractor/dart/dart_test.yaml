@@ -2,3 +2,4 @@
 # and `dart test` without a list picks up the test in test/sample, which this package cannot resolve (#204).
 paths:
   - test/smoke_test.dart
+  - test/closed_world_test.dart
