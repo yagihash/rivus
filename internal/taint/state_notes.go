@@ -70,15 +70,21 @@ func appendNote(notes []*Uncertainty, u *Uncertainty) []*Uncertainty {
 	return append(append([]*Uncertainty(nil), notes...), u)
 }
 
+// hasElementSegment reports whether the path goes through an element that is not told apart: "[]" (any element), a map key cell
+// or a channel. A constant index "[k]" is not one: the cell of the element k is its own (elemidx.go).
 func hasElementSegment(p string) bool {
-	return strings.Contains(p, "/[]") || hasIdxSeg(p) || strings.HasSuffix(p, "/[k]") || strings.Contains(p, "/[k]/")
+	return strings.Contains(p, "/[]") || strings.HasSuffix(p, "/[k]") || strings.Contains(p, "/[k]/")
 }
 
 // withContainerNote marks a hop that moves data in or out of the elements of
-// a slice, array, map or channel: the elements are not told apart, and
-// writes through aliases of the container are not followed.
-func (s *state) withContainerNote(w *why, from, to string) *why {
-	if w == nil || hasKind(w.notes(), KindContainerImprecision) || !(hasElementSegment(from) || hasElementSegment(to)) {
+// a slice, array, map or channel that are not told apart, and writes through
+// aliases of the container are not followed. read is the place the hop reads
+// ("" when there is none): a read of any element ("[]") that finds the cell of
+// a "[k]" is a union of the elements, so it has the note, while a read of "[k]"
+// that finds the cell "[k]" (the same element) and a copy of the whole container
+// that keeps its "[k]" have none.
+func (s *state) withContainerNote(w *why, read, from, to string) *why {
+	if w == nil || hasKind(w.notes(), KindContainerImprecision) || !(hasElementSegment(read) || hasElementSegment(from) || hasElementSegment(to)) {
 		return w
 	}
 	w.setNotes(appendNote(w.notes(), s.pathNote(KindContainerImprecision,
