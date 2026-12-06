@@ -158,11 +158,19 @@ func ratchetMain(args []string, stdout, stderr io.Writer) int {
 	rows := fs.String("rows", "", "rows.tsv, the output of -tsv")
 	basePath := fs.String("baseline", "scripts/bench/baseline.json", "the baseline")
 	update := fs.Bool("update", false, "write the counts of the rows into the baseline (the languages that are not in the rows are kept)")
+	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -rows)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	if *baseBaseline != "" {
+		if *rows != "" || *update {
+			fmt.Fprintln(stderr, "benchcmp ratchet: -base cannot be used with -rows or -update")
+			return 2
+		}
+		return baselineAgainstBaseMain(*baseBaseline, *basePath, stdout, stderr)
+	}
 	if *rows == "" {
-		fmt.Fprintln(stderr, "usage: benchcmp ratchet -rows rows.tsv [-baseline FILE] [-update]")
+		fmt.Fprintln(stderr, "usage: benchcmp ratchet -rows rows.tsv [-baseline FILE] [-update]\n       benchcmp ratchet -base BASE_BASELINE [-baseline FILE]")
 		return 2
 	}
 	f, err := os.Open(*rows)

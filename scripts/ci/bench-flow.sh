@@ -2,7 +2,8 @@
 # The job bench-flow. Usage: scripts/ci/bench-flow.sh [output directory (default: bench-out)]
 # It measures the flow of values (`make bench-flow`) and writes the result into the output directory; the workflow uploads that directory as an
 # artifact. The numbers of the classes are a ratchet (scripts/bench/baseline.json, `benchcmp ratchet`): a worse silent_miss, false_positive or match
-# fails, and so does a better one while the baseline is not updated in the same change (`make bench-baseline`). A measurement that classified no row fails too.
+# fails, and so does a better one while the baseline is not updated in the same change (`make bench-baseline`). In a pull request ($BASE_SHA is set) the baseline
+# itself must not be worse than the one of the base (`benchcmp ratchet -base`). A measurement that classified no row fails too.
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
 rm -rf "$out"
@@ -21,4 +22,22 @@ done
 ratchet_status=0
 ratchet_out=$(go run ./scripts/benchcmp ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline.json 2>&1) || ratchet_status=$?
 printf '%s\n' "$ratchet_out" | tee -a "$out/summary.md" >&2
+
+# the baseline against the baseline of the base: skipped on a push (nothing to compare with); in a pull request a baseline that cannot be read fails
+base_status=0
+if [ -z "${BASE_SHA:-}" ]; then
+  base_out="benchcmp ratchet -base: skipped (no BASE_SHA: not a pull request)"
+else
+  base_file=$(mktemp)
+  # a public repository: no credentials are needed. The checkout has depth 1, so the base commit is fetched.
+  if git fetch --quiet --depth=1 origin "$BASE_SHA" && git show "$BASE_SHA:scripts/bench/baseline.json" >"$base_file"; then
+    base_out=$(go run ./scripts/benchcmp ratchet -base "$base_file" -baseline scripts/bench/baseline.json 2>&1) || base_status=$?
+  else
+    base_out="benchcmp ratchet -base: FAIL (could not get scripts/bench/baseline.json of the base commit $BASE_SHA)"
+    base_status=1
+  fi
+  rm -f "$base_file"
+fi
+printf '%s\n' "$base_out" | tee -a "$out/summary.md" >&2
+[ "$ratchet_status" -eq 0 ] && exit "$base_status"
 exit "$ratchet_status"
