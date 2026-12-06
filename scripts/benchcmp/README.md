@@ -17,7 +17,7 @@ benchcmp -truth $RIVUS_BENCH/truth/go -results <dir> -bench $RIVUS_BENCH [-tsv .
 
 rivus-bench v0.3.0 の正解の行は、全部 `"type": "int"` か `"string"` を持つ(値の型)。`"sink_type"` は、sink の型が source の型と違う行(比較の行の `int` など)にだけ付く。benchcmp は両方を読み、行ごとに持つ(`Truth.Type`、`Truth.SinkType`)。**`type` の無い行(v0.3.0 より前の正解)は失敗にする**(黙って `int` と見なすと、文字列の行が `int` に混ざる)。要約(`summary.md`)は型ごとの節(`## 型: int`、`## 型: string`)に分ける。節の中は、言語・kind ごとの表と、LineOnly・呼び先の近似の表。ラチェット(`baseline.json`)は型を分けず、言語ごとの全部の行を数える。
 
-計測は今のまま `-numeric-taint` 付き。文字列の行の source と sink は、`sourceString()` と `sinkString(v)`(Go はフィクスチャのパッケージの関数、Dart は `package:rivus_bench_rt/rt.dart#sourceString` / `#sinkString`)で、ルール(`rules.go.yaml.tmpl`、`rules.dart.yaml`)に足してある。足さないと、rivus は文字列の source を知らず、文字列の行が全部サイレントな見逃しになる(計測の穴で、rivus の見逃しではない)。
+計測は `-numeric-taint` 付き(全部の行)と、付けない既定のフラグ(文字列の行だけ。下の「既定のフラグ」)の 2 つ。文字列の行の source と sink は、`sourceString()` と `sinkString(v)`(Go はフィクスチャのパッケージの関数、Dart は `package:rivus_bench_rt/rt.dart#sourceString` / `#sinkString`)で、ルール(`rules.go.yaml.tmpl`、`rules.dart.yaml`)に足してある。足さないと、rivus は文字列の source を知らず、文字列の行が全部サイレントな見逃しになる(計測の穴で、rivus の見逃しではない)。
 
 ## 分類
 
@@ -59,6 +59,16 @@ finding の一致は、source と sink の**ファイル(名前)・行・列**�
 - そのため、フィクスチャのソースから `(` の位置 → 呼び出し式の始まりの表を作り(`Source.startOf`)、rivus の位置をそれで正解の位置に直してから比べる。これで同じ行に source や sink が複数ある行(`sink(source() + source())`)を取り違えない。呼び出しでない位置はそのまま比べる。正解の列が無い(`file:line` だけ)行は行だけで比べる。
 - 行では見つかるが列では見つからない行(位置の読み方の食い違いの疑い)は、標準エラーに数を出す。
 - Dart はこの位置の直しと呼び先の求め方(Go のソースを読む)を持たない。行だけで比べ、呼び先は辿らない(行の `func` の中の、フィクスチャのファイルに位置を持つ uncertainty だけ)。
+
+### 既定のフラグ(`-default-flags`、`-numeric-taint` なし)
+
+`benchcmp -default-flags` は、`rivusFlags` から `-numeric-taint` を除いた組(`-no-builtin-sources-sinks -no-project-rules`)で `rivus analyze` を動かし、**`type: string` の行だけ**を出す。`make bench-flow` は `BENCH_FLOW_FLAGS=default` を付けると、この組で測る(`scripts/bench/flow.sh`)。CI では、`bench-flow` とは別のジョブ `bench-flow-default`(`scripts/ci/bench-flow-default.sh`)が測り、`bench-out/default/`(`rows.tsv`、`summary.md`)に出す(`bench-flow` に入れると 9 分 21 秒になったので分けた)。`pages.yml` は、`bench-flow.sh` のあとに同じスクリプトを動かし、`pages-build.sh` が両方を読む。`ci-ok` は両方のジョブを待つ。
+
+- **int の行は「対象外」にした**(測らない)。既定のフラグでは、rivus は int の値を追わない(`-numeric-taint` がその切り替え)ので、int の行で出る見逃しは、解析の見逃しではなく、フラグの選び方の結果になる。表に入れると、サイレントな見逃しの数が意味を失う。何行を対象外にしたかは、`benchcmp` の標準エラー(`-default-flags: N rows of type string measured, M rows of the other types are out of scope`)に出る。
+- 文字列の行がひとつも無い(rivus-bench が v0.3.0 より前)ときは、失敗にする。
+- 要約は `bench-out/default/summary.md`(先頭の `- flags:` の行に、使ったフラグを書く)。Pages は、`-numeric-taint` 付きの表の下に「既定のフラグ(文字列の行)」の表を並べる(`coverage.json` の `default_flags`、`latest/default/rows.tsv`)。履歴(`history.jsonl`)には入れていない。
+- **ラチェットでも守る**: `scripts/bench/baseline-default.json`(形は `baseline.json` と同じ。文字列の行だけを数える)。悪くなる、良くなって基準を更新していない、のどちらも落ちる。更新は `BENCH_FLOW_FLAGS=default gmake bench-flow BENCH_OUT=bench-out/default` のあと `gmake bench-baseline-default`。PR では、`bench-flow-default.sh` が、基準そのものが base より悪くなっていないかも検査する(`-base`。base に `baseline-default.json` が無い PR は、検査を飛ばす)。判定の仕方(`warn` と `fail`)は `baseline.json` と同じ。
+- 数字は、`-numeric-taint` 付きの文字列の行と少し違う(2026-12-07、rivus-bench v0.3.0、ローカル): Go は `match` 162(付き: 164)、`match_caveat` 35(37)、`silent_miss` 1(0)、`uncertain_miss` 10(7)。Dart は `silent_miss` 0。`match` は、CI(main を取り込んだあとの run)で 235 だった(ローカルでは、main を取り込む前のビルドで 229。基準は CI の 235)。Go の `silent_miss` 1 行は `strings-map` の `map-callback-string`(`-numeric-taint` なしでは、コールバックを通る文字列の流れを見逃す)。基準は、この 1 を現状として持つ(増えたら落ちる)。rivus の解析は、このタスクでは直していない。
 
 ## ラチェット
 

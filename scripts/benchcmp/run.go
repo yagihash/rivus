@@ -14,6 +14,22 @@ import (
 // rivus_flags of coverage.json and for the notes of the page.
 var rivusFlags = []string{"-no-builtin-sources-sinks", "-no-project-rules", "-numeric-taint"}
 
+// defaultFlags (-default-flags) measures with the flags a user gives by default: without -numeric-taint, and only the rows of type "string" (see
+// README.md, "Flags"). The int rows are not measured then: the value of an int row is followed only with -numeric-taint.
+var defaultFlags bool
+
+// flowFlags are the flags of rivus analyze of this measurement: rivusFlags, less -numeric-taint with -default-flags.
+func flowFlags() []string {
+	var out []string
+	for _, f := range rivusFlags {
+		if defaultFlags && f == "-numeric-taint" {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
 // analyze runs rivus on fixtures/<lang>/<fixture> of the rivus-bench checkout at bench and reads what it prints. The built-in sources and sinks and
 // the rules of the project are left out, so that only the source and the sink of the fixture are the source and the sink. Numbers are followed,
 // because the value of a variant is an int. An exit of rivus other than 0 (the analysis is incomplete, for one) is an error: a table over an incomplete
@@ -27,7 +43,7 @@ func analyze(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*Result
 	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
 		return nil, err
 	}
-	args := append(append([]string{"analyze"}, rivusFlags...), "-detail", "summary", "-rules", rulesFile)
+	args := append(append([]string{"analyze"}, flowFlags()...), "-detail", "summary", "-rules", rulesFile)
 	if analysisDir != "" {
 		// the same extraction writes the call graph, which the measurement of the calls reads (it does not extract the fixture again)
 		args = append(args, "-graph", graphFile(lang, fixture))

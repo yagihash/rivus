@@ -44,6 +44,7 @@ func main() {
 	tsvFile := flag.String("tsv", "", "write the table of the rows (a line per row of the ground truth) to this file (- is the standard output)")
 	summaryFile := flag.String("summary", "-", "write the Markdown summary to this file (- is the standard output, empty is none)")
 	flag.StringVar(&analysisDir, "analysis-dir", "", "keep the output of rivus analyze of every fixture in this directory (benchcmp calls -analysis-dir reads it)")
+	flag.BoolVar(&defaultFlags, "default-flags", false, "measure without -numeric-taint (the flags of a default run) and only the rows of type string; the int rows are left out and counted in the summary")
 	addLangFlags(flag.CommandLine)
 	flag.Parse()
 	var rows []Row
@@ -56,6 +57,9 @@ func main() {
 	default:
 		fmt.Fprintln(os.Stderr, "usage: benchcmp -bench DIR [-rivus CMD] [-lang go,dart] [-tsv FILE] [-summary FILE] | benchcmp -bench DIR -truth DIR -results DIR")
 		os.Exit(2)
+	}
+	if err == nil && defaultFlags {
+		rows, err = stringRowsOnly(rows)
 	}
 	if err == nil {
 		err = output(rows, *tsvFile, *summaryFile)

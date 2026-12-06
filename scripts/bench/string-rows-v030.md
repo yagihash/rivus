@@ -37,6 +37,14 @@ v0.3.0 の正解の流れの行は、Go 834(`int` 469、`string` 365)、Dart 113
 - 増えた `int` の行: Go 27(`implicit_not_reported` 26、`match` 1)、Dart 73(`implicit_not_reported` 68、`control_ok` 2、`match` 2、`match_caveat` 1)。文字列の条件や選択子を持つ、`int` の値の暗黙の流れの変種(`*-cond-string` など)が、ほとんどである。
 - 共通の行で分類が動いたのは 4 行。`adjacentstrings` `joined`(Dart): 正解が `implicit: false` から `true` に変わり、`match` → `implicit_reported`(rivus-bench の v0.3.0 の「Dart 意味の一貫性の直し」)。`functype--param` `param-call`(Go)、`strings-map` `map-callback`(Go)、`constructordeclaration--factory` `factory-arg-field`(Dart): `match_caveat` → `match`。この 3 行は、フィクスチャのコードが変わった(補助の関数が変種ごとに分かれた(`functype--param` の diff で確認)。注が消えたのは、これで呼び先の候補が変わったためと見ているが、行ごとには確かめていない。rivus は変えていない)。
 
+### 増えた `int` の行の理由(rivus-bench の operator の説明、2026-12-07)
+
+v0.2.0 の `int` の行は消えておらず、id と判定も変わっていない(例外は adjacentstrings の `joined` だけで、#328 で `implicit: true` になった)。増えた行は、わざと足したもの。
+
+- Go の +27: 26 は、文字列の変種の暗黙の `int` の流れ(id が `-string` で終わる。条件や selector は `int` のまま)。1 は builtin-max(#348)。
+- Dart の +73: 61 は同じ `-string` の暗黙の流れ。12 は G9 のレビューの直し(#328、#332、#390): ループの条件 5、type-test-index、not-bool、default-passed、prefixed-static、catch-param-value、ctrl-1 の対照。
+- `match_caveat` → `match` の 3 行(`functype--param` `param-call`、`strings-map` `map-callback`、`constructordeclaration--factory` `factory-arg-field`)は、フィクスチャの書き換えで位置が動いただけ。
+
 ## `extra_unprobed` の見分け
 
 推測(`<Type>.new` で宣言の行にプローブが無い)から、`truth/dart/_bodiless_ctors.json` の一覧(`dartBodiless`)に替えた。前後で `calls.tsv` は 722 行とも同じ: Dart の `extra_unprobed` 40、`extra` 21、Go は 3 と 0。動いた行は無い。`calls-baseline.json` の数も同じ。

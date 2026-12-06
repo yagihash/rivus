@@ -702,6 +702,34 @@ jobs:
           # the base commit of a pull request (empty on a push): bench-flow.sh checks that baseline.json is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
 
+  # The measurement of the flow of values with the default flags (without -numeric-taint; scripts/ci/bench-flow-default.sh): a job of its own, so that `bench-flow`
+  # keeps its time (it was 9 min with this measurement in it). Same condition and same setup as `bench-flow`.
+  bench-flow-default:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DART_SDK: 3.14.2 # the same as the job `bench-flow`
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: ${{ env.DART_SDK }}
+      - name: Measure
+        run: scripts/ci/bench-flow-default.sh bench-out/default
+        env:
+          # the base commit of a pull request (empty on a push): the script checks that baseline-default.json is not worse than the base's
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+
   # The tests of the scripts of scripts/ci (release-pr, pages-build, history-check, split-check ...). They were a step of `bench-flow` (2.3 min of its 7.5);
   # a job of their own runs in parallel with it, so the measurement is not held up and a failed measurement (the ratchet) does not hide them.
   # Same condition as `bench-flow` (the change of any script is `code`), so they run for the same changes as before.
@@ -749,7 +777,7 @@ jobs:
   # when they passed or were skipped (nothing that a test reads changed). A job added above has to be added here.
   ci-ok:
     if: always()
-    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, release-pr, check-actions-security, bench-flow, script-tests]
+    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, release-pr, check-actions-security, bench-flow, bench-flow-default, script-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

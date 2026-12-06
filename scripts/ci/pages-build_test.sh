@@ -129,6 +129,16 @@ printf '#!/usr/bin/env bash\nexit 1\n' > "$t/scale-none.sh"; chmod +x "$t/scale-
 mk "$t/sn" kkkk
 ! SCALE_WATCH="$t/scale-none.sh" scripts/ci/pages-build.sh "$t/sn" "$t/site8" >/dev/null 2>&1 || die "a watch with no report passed"
 [ ! -e "$t/site8/index.html" ] || die "a page was written for a watch that could not measure"
+# The default flags (bench-flow.sh: default/rows.tsv, only the rows of type string): its counts go into coverage.json and the page has the table; an artifact without it has null.
+check "default_flags without the directory" "$(jq -c '.default_flags' "$t/site/coverage.json")" null
+mk "$t/df" eeee
+mkdir -p "$t/df/default"
+printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tline_only\tapprox\nlang-go\tf\tcall\ts1\tf\tm:1\tm:2\ttrue\tfalse\tmatch\tfalse\tfalse\ngo\tf\tcall\ts2\tf\tm:1\tm:2\ttrue\tfalse\tsilent_miss\tfalse\tfalse\n' > "$t/df/default/rows.tsv"
+scripts/ci/pages-build.sh "$t/df" "$t/sitedf" >/dev/null 2>&1 || die "an artifact with default/rows.tsv failed"
+check "default_flags total" "$(jq -c '.default_flags.total | {match, silent_miss}' "$t/sitedf/coverage.json")" '{"match":1,"silent_miss":1}'
+check "default_flags flags" "$(jq -c '.default_flags.rivus_flags | index("-numeric-taint")' "$t/sitedf/coverage.json")" null
+grep -q 'id="default-flags"' "$t/sitedf/index.html" || die "the page has no table of the default flags"
+[ -s "$t/sitedf/latest/default/rows.tsv" ] || die "default/rows.tsv is not in latest/"
 # An artifact from before the fields (rows.tsv with 10 columns) and an old history line without them: unknown, not 0, and the page is built.
 mkdir -p "$t/old"
 printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\ttrue\tfalse\tsilent_miss\n' > "$t/old/rows.tsv"
