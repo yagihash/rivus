@@ -116,6 +116,16 @@ func constIndexRead(v *sg.Value) bool {
 	return false
 }
 
+// isCharType reports whether the value is a byte, a rune or a char by its type: a function that returns one makes text of it
+// (the callback of strings.Map), so what it does with a character is not nothing for its callers.
+func isCharType(v *sg.Value) bool {
+	switch string(v.Type) {
+	case "byte", "rune", "char":
+		return true
+	}
+	return false
+}
+
 // throughCopies follows copies back to the value that was made (a few steps: a copy chain is short).
 func throughCopies(v *sg.Value) *sg.Value {
 	for i := 0; i < 8 && v.Instr != nil && v.Instr.Op == ir.OpCopy && len(v.Instr.Args) == 1 && v.Instr.Args[0] != nil; i++ {
@@ -188,7 +198,7 @@ func (s *state) carriesOut() bool {
 				continue
 			}
 			for _, a := range in.Args {
-				if a != nil && a.Class != ir.ClassNumber && a.Class != ir.ClassBool {
+				if a != nil && (a.Class != ir.ClassNumber && a.Class != ir.ClassBool || isCharType(a)) {
 					s.carries = 1
 				}
 			}
