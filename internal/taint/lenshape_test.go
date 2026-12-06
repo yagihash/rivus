@@ -8,9 +8,10 @@ import (
 )
 
 // len and cap copy the taint of the argument to the number with its structure (the paths below it), not flattened. A number has no paths of
-// its own, so every read of it collects everything below its root: the structure never changes what is found. This pins that: what a
-// flattened result would find is found, and what it would not find (a clean field next to the number, a text that holds no input) is not.
-func TestLenAndCapKeepShapeButFindSameAsFlat(t *testing.T) {
+// its own, so every read of it collects everything below its root: the structure never changes what is found. This pins the findings that
+// this gives, for len and for cap alike: the number that holds the input (in a field of an element, in a map) is found, and a clean field
+// next to the number and a text that holds no input are not. (It does not compare with a run that flattens: the findings are fixed here.)
+func TestLenAndCapFindingsAreFixed(t *testing.T) {
 	prog := loadIR(t, testutil.Testdata(), "./cases/lenshape/...")
 	rules := testutil.Rules(t)
 	rules.Expand(prog.gossa, 0)
@@ -23,6 +24,8 @@ func TestLenAndCapKeepShapeButFindSameAsFlat(t *testing.T) {
 	}
 	sort.Strings(got)
 	want := []string{
+		"example.com/cases/cases/lenshape.CapNumberItself cases/lenshape/lenshape.go:62",
+		"example.com/cases/cases/lenshape.CapViaFieldOfElem cases/lenshape/lenshape.go:50",
 		"example.com/cases/cases/lenshape.NumberItself cases/lenshape/lenshape.go:31",
 		"example.com/cases/cases/lenshape.ViaFieldOfElem cases/lenshape/lenshape.go:13",
 		"example.com/cases/cases/lenshape.ViaMap cases/lenshape/lenshape.go:37",

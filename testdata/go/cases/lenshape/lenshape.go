@@ -43,3 +43,27 @@ func Control() {
 	rs := []rec{{name: "c"}}
 	lib.SinkAny(len(rs))
 }
+
+// cap, like len, hands the taint of its argument to the number.
+func CapViaFieldOfElem() {
+	rs := []rec{{name: lib.Source()}}
+	lib.SinkAny(cap(rs))
+}
+
+func CapNumberNextToClean() {
+	rs := []rec{{name: lib.Source()}}
+	st := stat{n: cap(rs), s: "c"}
+	lib.SinkAny(st.s)
+}
+
+func CapNumberItself() {
+	rs := []rec{{name: lib.Source()}}
+	st := stat{n: cap(rs), s: "c"}
+	lib.SinkAny(st.n)
+}
+
+func CapControl() {
+	_ = lib.Source()
+	rs := []rec{{name: "c"}}
+	lib.SinkAny(cap(rs))
+}

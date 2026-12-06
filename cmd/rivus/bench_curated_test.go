@@ -132,6 +132,7 @@ type annotOpts struct {
 	ignoreSinkUnder  string   // a flow whose sink is in a file under this path is not held to the annotations: the sink call of a skeleton that records (zoo_pkg_test.go)
 	depDirs          []string // directories that are read as dependencies (-dep-dir): the skeletons of the zoo stand for libraries
 	extraRules       []string // more rules files (absolute), after the rules.yaml of the directory: a package of the zoo adds the rules of zoo/mark
+	extraArgs        []string // more flags of analyze (checkCuratedIROpts only): -numeric-taint for testdata/dart/numeric
 }
 
 // checkAnnotated is checkCurated for a project with its own options.
@@ -174,7 +175,7 @@ func checkCuratedIROpts(t *testing.T, dir string, stream []byte, ext string, o a
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	args := []string{"analyze", "-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml")}
+	args := append([]string{"analyze", "-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml")}, o.extraArgs...)
 	for _, r := range o.extraRules {
 		args = append(args, "-rules", r)
 	}
