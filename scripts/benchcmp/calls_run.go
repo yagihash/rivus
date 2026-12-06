@@ -83,7 +83,7 @@ func runRivus(rivus string, args ...string) ([]byte, error) {
 	return stdout.Bytes(), nil
 }
 
-// runCallsBench classifies every line of every truth/<lang>/*.calls.jsonl, and gives the rows of the lines and of the extra edges, sorted. A fixture is
+// runCallsBench classifies every line of every truth/<lang>/*.calls.jsonl, and gives the rows of the lines and of the extra edges, not sorted (runCalls sorts all of them once). A fixture is
 // analysed by one of a few workers; the rows do not depend on the order. Every line gets a class (it cannot be left out): the count of the rows of the
 // lines is checked against the count of the lines.
 func runCallsBench(lang Lang, rivus, bench string, workers int) ([]CallRow, error) {
@@ -142,7 +142,6 @@ func runCallsBench(lang Lang, rivus, bench string, workers int) ([]CallRow, erro
 	if n != lines {
 		return nil, fmt.Errorf("%d lines of the ground truth, %d of them classified", lines, n)
 	}
-	SortCallRows(rows)
 	return rows, nil
 }
 

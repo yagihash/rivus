@@ -69,11 +69,12 @@ rivus-bench は、本体のあるフィクスチャの関数にだけプロー�
 | 数 | class | 内訳 | 原因 |
 | ---: | --- | --- | --- |
 | 1 | silent_miss | forelement--for-pattern 9:9 → `m2` | パターンの `for` の要素の中の呼び出しの辺が無い |
-| 2 | uncertain | declaredidentifier 18:6、functionexpression 29:6 → func-lit(`unresolved_callee`) | リストに入れた関数リテラルの、ループ変数を通した呼び出しが解決できない |
 | 16 | extra | classtypealias 4、mixindeclaration 4、mixinonclause 4、withclause 4(interface) | 呼び出しの位置の `x.who()` / `x.pass(2)`(`x` の型は `Base`)の候補に、実際には呼ばれなかった `Base.who`、`Mid.who`、`Base.pass` が出る。`Base` は具象クラスなので、クラス階層の解析(CHA)では候補から外せない(どのクラスが実際に作られるかは見ていない)。`ma.who()`(`MA = Mid with A`)の `B.who` は、解決したメソッドの宣言元(mixin `A`)を受け手の型にして候補を作るため。どちらも `super` の解決とは別の原因で、G9 の `super` の解決(silent_miss 12 行)では減らない。`classtypealias` が 3 本から 4 本になったのは、`class AB = Base with A, B;` を (これまで見ていなかった)クラスとして数えるようになり、`x.who()` の候補が ほかの 3 つの変種と同じ 4 つ(`A.who`、`B.who`、`Base.who`、`Mid.who`)になったため。 |
 | 2 | extra | functiontypealias、generictypealias 27:12 → `name`(value) | 関数型の値の呼び出しの候補に、実際には呼ばれなかった関数を出す |
 | 3 | extra | fielddeclaration 14:20 → `init`、switchexpression--guard 17:13 → `arm`、propertyaccess--null-aware 80:23 → `Box.m` | 正解の観測で実行しなかった分岐の呼び出し(`static` フィールドの遅延初期化、取らなかった `switch` の腕、`null` で飛ばした `?.`)。rivus の辺は誤りとは限らない(正解は 1 回の実行の観測) |
 | 22 | implicit_no_edge | async\*/sync\* の本体 2、`yield*` 3、トップレベル変数・フィールドの初期化(`init`)4、パターンの `==` / `<` 2、リダイレクトのコンストラクタ(`Dot._`、`Dot.named`)2、コンストラクタの参照 1、補間と `toString` 4(`Tag.toString` 3、`Box.toString` 1)、`Box.call` 2、`forEach` などのコールバック 1、関数の参照 1 | 暗黙の呼び出し(ジェネレータの反復、遅延初期化、パターンの演算子、補間の `toString` など)の辺が無い |
+
+この表から外した行: `uncertain` の 2 行(declaredidentifier 18:6、functionexpression 29:6 → func-lit、`unresolved_callee`)。#852 で `edge` になった(`analyze -graph` の辺。構造だけの `index` は解けなかったが、解析は関数の値のセルから呼び先を見つける)。今は G9 の対象ではない。数は上の表(Dart `uncertain` 0、`edge` 290)と `scripts/benchcmp/README.md` の「G8 のあとの main の時間と呼び出しの数字」の表(main の CI)と合っている。
 
 ## 確かめ方
 

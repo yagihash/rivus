@@ -51,7 +51,7 @@ for f in calls.tsv calls.json calls-summary.md; do [ -s "$art/$f" ] || die "$art
 calls_rivus=$(sed -n 's/^- rivus: //p' "$art/calls-summary.md" | head -1)
 calls_bench=$(sed -n 's/^- rivus-bench: //p' "$art/calls-summary.md" | head -1)
 [ -n "$calls_rivus" ] && [ -n "$calls_bench" ] || die "calls-summary.md has no '- rivus:' or '- rivus-bench:' line"
-[ "$calls_rivus" = "$rivus_sha" ] && [ "$calls_bench" = "$bench_sha" ] || die "the calls were measured at another commit (rivus $calls_rivus, rivus-bench $calls_bench) than the flow ($rivus_sha, $bench_sha)"
+[ "$calls_rivus" = "$rivus_sha" ] && [ "$calls_bench" = "$bench_sha" ] || die "the calls were measured at another commit (rivus $calls_rivus, rivus-bench $calls_bench) than the flow ($rivus_sha, $bench_sha): a tracked file changed between the measurement of the flow and the one of the calls (the commit has \"(with changes)\" after it), or the two were not measured in one job"
 calls=$(jq -c --arg rivus "$calls_rivus" --arg bench "$calls_bench" '
   if (type == "object" and length > 0 and all(.[]; type == "object" and (.lines | type) == "number" and .lines > 0)) | not then error("calls.json has no language with lines") else . end
   | {rivus: $rivus, rivus_bench: $bench, languages: (keys | sort), langs: .,
