@@ -69,7 +69,7 @@ cov=$(jq -n --slurpfile rows_a "$tmp/rows.json" --argjson classes "$classes" --a
 scale=null
 if [ -s "$art/scale/scale.json" ]; then
   scale=$(jq -c '{time, elapsed_seconds, ok, shapes: [.shapes[] | {name, param, limit: .max_ratio, gate, runs: [.runs[] | {n, work, duration_ms, wall_ms, peak_memory_bytes}],
-    ratios: [.ratios[] | select(.gated) | {metric, from_n: .from_n, to_n: .to_n, ratio, infinite: (.infinite // false), ok}]}]}' "$art/scale/scale.json")
+    ratios: [.ratios[] | select(.gated) | {metric, from_n: .from_n, to_n: .to_n, ratio, limit, infinite: (.infinite // false), ok}]}]}' "$art/scale/scale.json")
   need_nonzero "shapes of the scale watch" "$(jq '.shapes | length' <<<"$scale")"
 fi
 cov=$(jq --argjson scale "$scale" '. + {scale: $scale}' <<<"$cov")

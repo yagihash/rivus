@@ -18,14 +18,14 @@ def scale_section($h):
       "<h2 id=\"scale\">規模の見張り</h2><div class=\"trend\"><p class=\"sub\">まだ記録がありません(main への push の測定で、記録が始まります)。</p></div>"
     else
       $s[-1] as $e | $e.scale as $l
-      | "<h2 id=\"scale\">規模の見張り</h2><p class=\"lead\">形ごとに、入力の大きさを N、2N、4N にして rivus を走らせ、仕事の量(<code>stats</code> の数)と、時間と、ピークのメモリを集めた結果です。大きさを倍にしたときの仕事の量の比が上限(線形を想定して 2.5)を超えると、測定が失敗します。時間とメモリは記録だけで、失敗の条件には入れていません。</p>"
+      | "<h2 id=\"scale\">規模の見張り</h2><p class=\"lead\">形ごとに、入力の大きさを N、2N、4N にして rivus を走らせ、仕事の量(<code>stats</code> の数。ゲートは reanalyses、adds_total、summary_elems、summary_steps)と、時間と、ピークのメモリを集めた結果です。大きさを倍にしたときの仕事の量の比が形ごとの上限(今の比に 0.3 を足したもの。README の表)を超えると、測定が失敗します。時間とメモリは記録だけで、失敗の条件には入れていません。</p>"
       + "<div class=\"trend\"><p class=\"sub\">最新の測定: rivus <code>" + ($e.rivus | sub(" .*$"; "") | .[0:12] | sc_esc) + "</code> · 全部で \($l.elapsed_seconds // "?") 秒 · \($s | length) 回の記録 · ゲート: " + (if $l.ok then "通過" else "失敗" end) + "。推移の線は、形ごとの最大の N の値です(右が新しい。0 から最大まで)。測る大きさを変えた回をまたぐと、線は途切れずにつながるので、変えた回の前後は比べないでください。</p>"
       + "<table class=\"scale\"><thead><tr><th>形</th><th>最大の N</th><th>倍にしたときの比(上限)</th><th>仕事の量(adds_total)</th><th>時間(ms)</th><th>メモリ(MiB)</th></tr></thead><tbody>"
       + ([$l.shapes[] | . as $sh
           | [$s[] | .scale.shapes[] | select(.name == $sh.name)] as $hs
           | "<tr><td>" + (.name | sc_esc) + "</td><td class=\"r\">\(.runs[-1].n)</td><td>"
-            + ([.ratios[] | "<span class=\"" + (if .ok then "okr" else "ngr" end) + "\">" + (.metric | sc_esc) + " " + (.from_n | tostring) + "→" + (.to_n | tostring) + " " + sc_ratio + (if .ok then "" else " ✗" end) + "</span>"] | join("<br>"))
-            + "<br><span class=\"sub\">≤ \($sh.limit)</span></td>"
+            + ([.ratios[] | "<span class=\"" + (if .ok then "okr" else "ngr" end) + "\">" + (.metric | sc_esc) + " " + (.from_n | tostring) + "→" + (.to_n | tostring) + " " + sc_ratio + (if .limit != null then " (≤ \(.limit))" else "" end) + (if .ok then "" else " ✗" end) + "</span>"] | join("<br>"))
+            + (if ($sh.ratios[0].limit // null) == null then "<br><span class=\"sub\">≤ \($sh.limit)</span>" else "" end) + "</td>"
             + "<td>" + sc_spark([$hs[] | .runs[-1].work.adds_total]; (.name + " adds_total")) + "</td>"
             + "<td>" + sc_spark([$hs[] | .runs[-1].duration_ms]; (.name + " 時間 ms")) + "</td>"
             + "<td>" + sc_spark([$hs[] | .runs[-1].peak_memory_bytes | if . == null then null else . / 1048576 | sc_f(10) end]; (.name + " メモリ MiB")) + "</td></tr>"] | join(""))
