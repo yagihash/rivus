@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"sort"
 	"strings"
 )
 
@@ -15,30 +14,7 @@ import (
 // CheckBaselineAgainstBase returns the lines that make the check fail: a language of the base that is gone, and a metric that got worse in pr.
 // A language that only pr has is not judged.
 func CheckBaselineAgainstBase(base, pr RatchetFile) []string {
-	names := make([]string, 0, len(base))
-	for l := range base {
-		names = append(names, l)
-	}
-	sort.Strings(names)
-	var bad []string
-	for _, l := range names {
-		b := base[l]
-		p, ok := pr[l]
-		if !ok {
-			bad = append(bad, fmt.Sprintf("%s: it is in the baseline of the base, but it is gone from the baseline of this change", l))
-			continue
-		}
-		if p.SilentMiss > b.SilentMiss {
-			bad = append(bad, fmt.Sprintf("%s: silent_miss %d -> %d (worse)", l, b.SilentMiss, p.SilentMiss))
-		}
-		if p.FalsePositive > b.FalsePositive {
-			bad = append(bad, fmt.Sprintf("%s: false_positive %d -> %d (worse)", l, b.FalsePositive, p.FalsePositive))
-		}
-		if p.Match < b.Match {
-			bad = append(bad, fmt.Sprintf("%s: match %d -> %d (worse)", l, b.Match, p.Match))
-		}
-	}
-	return bad
+	return checkCountsAgainstBase(base.counts(), pr.counts())
 }
 
 func readBaselineFile(path string) (RatchetFile, error) {

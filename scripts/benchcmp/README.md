@@ -170,9 +170,27 @@ make bench-calls        # scripts/bench/calls.sh: rivus-bench at the commit of r
 - 正解の行の数と、分類した行の数が合わなければ失敗にする(分類できない行を黙って落とさない)。フィクスチャが無い言語、解析できない言語も失敗で、飛ばさない。
 - 同じ入力は同じ出力になる(行は決まった順、乱数と時刻を使わない)。
 
+### 呼び出しのラチェット(G8)
+
+`scripts/bench/calls-baseline.json` は呼び出しの基準のファイル。言語(`go`、`dart`)ごとに、`calls.json` の次の数を持つ。値の流れのラチェット(上の「ラチェット」)と同じ作りで、`benchcmp calls-ratchet` が判定する。
+
+| 数 | 向き | 扱い |
+| --- | --- | --- |
+| `silent_miss` | 低いほど良い | 守る(主な指標。辺も uncertainty も無い抜け) |
+| `implicit_no_edge` | 低いほど良い | 守る(暗黙の呼び出しの辺の抜け。`silent_miss` には混ぜない) |
+| `edge` | 高いほど良い | 守る |
+| `implicit_edge` | 高いほど良い | 守る |
+| `uncertain`、`extra`、`extra_unprobed`、`lines` | | 読むだけ(判定しない)。`calls-summary.md` と Pages で見る |
+
+- `uncertain` を守らないのは、`silent_miss` が `uncertain` へ動くのは「静かな抜けが減った」で、`edge` が増えれば `uncertain` は減るため。`extra` は rivus の間違いの数だが、正解が持たない辺も混ざる(`extra_unprobed` と、範囲の外の辺)ので、読むだけにする。`extra_unprobed` は、正解が持てない辺(プローブの無いコンストラクタへの辺。rivus-bench は本体のある関数にだけプローブを入れる)で、rivus の良し悪しを表さないので、読むだけにする。`lines` は正解(rivus-bench)で決まり、rivus の良し悪しではない。正解の側の抜けの欄(今は `extra_unprobed`)が増えたときは、その欄が rivus の良し悪しを表すかで、守るか読むだけかを決める。
+- 悪くなった数があると失敗する。良くなった数があっても、基準を書き換えるまで失敗する(`benchcmp calls-ratchet -counts bench-out/calls.json -update` で書き換え、同じ PR でコミットする)。言語が片方にしか無いとき、`calls.json` の言語に正解の行が 0 のときも失敗する。成功したときは、比べた言語と行の数(`go: 264 lines, ...`)を出す。
+- PR の CI では、`calls-baseline.json` が base のものより悪くなっていないかも見る(`benchcmp calls-ratchet -base BASE_FILE -baseline PR_FILE`)。base にまだ基準のファイルが無いときは見送る。定義や正解だけを変える PR(`scripts/ci/bench-base-mode.sh` が `warn` と言う)では、失敗ではなく警告になる。基準を緩めるのはユーザーだけで、手順は値の流れと同じ(上の「基準を緩める必要があるとき」)。
+- `scripts/ci/bench-calls.sh` が呼ぶ。失敗の理由と、比べた言語・行の数は `calls-summary.md` の「ラチェット」の節に出る。ラチェットの失敗は、2 回走らせる検査(`BENCH_CALLS_REPEAT=1`)のあとで報告する。
+- 呼び出しの数を変える PR(辺を直す、正解を上げる、rivus-bench の commit を上げるなど)は、同じ PR で基準も書き換える(上の「基準の更新の手順」と同じ。`-update` のあと、動いた数と理由を PR の本文に書く)。基準の数は `make bench-calls` で測った数(呼び出しの計測は `-numeric-taint` を付けない。`bench-flow` が保存した抽出を読む CI でも同じ数になる想定で、違えば CI が落ちるので `-update` で合わせる)。
+
 ### CI と Pages(G6)
 
-CI の `bench-flow` ジョブ(と `pages.yml`)は、値の流れの計測のあとに `scripts/ci/bench-calls.sh` を走らせる(`scripts/ci/bench-flow.sh` から。ワークフローは変えていない)。`bench-out/` に `calls.tsv`、`calls.json`、`calls-summary.md` を出し、分類した行が 0、言語に行が無い、知らない class の行がある、`calls.json` と `calls.tsv` の数が合わない、のどれでも失敗にする。ラチェット(基準のファイルで悪化を落とす)は無い。数字は Pages(`calls` の節、`coverage.json` の `calls`、`history.jsonl` の行ごとの `calls`)に出るだけで、`calls` には測った rivus のコミットと rivus-bench のコミットが付く。`BENCH_CALLS_REPEAT=1` は、2 回走らせて `calls.tsv` と `calls.json` が同じバイト列かを確かめる。
+CI の `bench-flow` ジョブ(と `pages.yml`)は、値の流れの計測のあとに `scripts/ci/bench-calls.sh` を走らせる(`scripts/ci/bench-flow.sh` から。ワークフローは変えていない)。`bench-out/` に `calls.tsv`、`calls.json`、`calls-summary.md` を出し、分類した行が 0、言語に行が無い、知らない class の行がある、`calls.json` と `calls.tsv` の数が合わない、のどれでも失敗にする。ラチェット(下の「呼び出しのラチェット」)で悪化も落とす。数字は Pages(`calls` の節、`coverage.json` の `calls`、`history.jsonl` の行ごとの `calls`)に出るだけで、`calls` には測った rivus のコミットと rivus-bench のコミットが付く。`BENCH_CALLS_REPEAT=1` は、2 回走らせて `calls.tsv` と `calls.json` が同じバイト列かを確かめる。
 
 最初の数字(2026-12-06、CI の `bench-flow` のログ。rivus-bench 5c4aa164。rivus は PR の検証用のマージコミット):
 

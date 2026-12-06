@@ -3,7 +3,12 @@
 # bench-flow.sh calls it after the flow of values, with the same output directory (it is not a job of its own: ci.yml and pages.yml run bench-flow.sh, so
 # neither workflow changes). It runs `make bench-calls` (scripts/bench/calls.sh) and writes calls.tsv, calls.json and calls-summary.md into the directory.
 # It fails when no row was classified (in all, and in each language of BENCH_LANGS), when a row has a class that this script does not know (a row that is not
-# classified), and when the counts of calls.json do not agree with the rows of calls.tsv. There is no ratchet: the numbers are only shown (Pages).
+# classified), and when the counts of calls.json do not agree with the rows of calls.tsv.
+# The ratchet (scripts/bench/calls-baseline.json, `benchcmp calls-ratchet`): a worse silent_miss, implicit_no_edge, edge or implicit_edge fails, and so does a
+# better one while the baseline is not updated in the same change (`benchcmp calls-ratchet -update`). Its output (the reason of a failure, or the languages and
+# the lines it compared) is appended to calls-summary.md. In a pull request ($BASE_SHA is set) the baseline must not be worse than the one of the base
+# (`benchcmp calls-ratchet -base`; a warning, not a failure, in the cases of scripts/ci/bench-base-mode.sh). The failure is kept to the end, so that the
+# determinism check below still runs. BENCH_CALLS_BASELINE and BENCH_CALLS_BASE_BASELINE name the baseline and the one of the base (for the test).
 # BENCH_CALLS_REPEAT=1 runs the measurement a second time and fails unless calls.tsv and calls.json are the same bytes (the check that it is deterministic).
 # No secret is given to it.
 source "$(dirname "$0")/lib.sh"
@@ -39,7 +44,57 @@ $bad"
   rm -f "$TMP_DIR/calls-rows.$$" "$TMP_DIR/calls-json.$$"
 }
 check_rows "$out"
-# the counts go into the log too (the first numbers of a change are read from it)
+
+# the ratchet: calls.json against the baseline, then the baseline against the one of the base. benchcmp is built first and then run (not `go run`): the
+# messages of the go command must not mix into calls-summary.md.
+baseline=${BENCH_CALLS_BASELINE:-scripts/bench/calls-baseline.json}
+benchcmp=$(mktemp -d "$TMP_DIR/benchcmp.XXXXXX")/benchcmp
+go build -o "$benchcmp" ./scripts/benchcmp
+ratchet_status=0
+ratchet_out=$("$benchcmp" calls-ratchet -counts "$out/calls.json" -baseline "$baseline" 2>&1) || ratchet_status=$?
+# a pass says the languages and the lines it compared: a pass that compared nothing is not a pass
+if [ "$ratchet_status" -eq 0 ]; then
+  IFS=, read -ra langs <<<"$BENCH_LANGS"
+  for l in "${langs[@]}"; do
+    case "$ratchet_out" in *"$l: "[1-9]*" lines"*) ;; *) ratchet_status=1; ratchet_out="$ratchet_out
+benchcmp calls-ratchet: FAIL (it did not report any line of $l)" ;; esac
+  done
+fi
+base_status=0
+base_file=${BENCH_CALLS_BASE_BASELINE:-}
+if [ -z "$base_file" ] && [ -n "${BASE_SHA:-}" ]; then
+  if git fetch --quiet --depth=1 origin "$BASE_SHA" 2>/dev/null; then
+    if git cat-file -e "$BASE_SHA:scripts/bench/calls-baseline.json" 2>/dev/null; then
+      base_file=$(mktemp "$TMP_DIR/calls-base.XXXXXX")
+      git show "$BASE_SHA:scripts/bench/calls-baseline.json" >"$base_file"
+    else
+      base_out="benchcmp calls-ratchet -base: skipped (the base commit $BASE_SHA has no scripts/bench/calls-baseline.json yet)"
+    fi
+  else
+    base_out="benchcmp calls-ratchet -base: FAIL (could not get the base commit $BASE_SHA)"
+    base_status=1
+  fi
+elif [ -z "$base_file" ]; then
+  base_out="benchcmp calls-ratchet -base: skipped (no BASE_SHA: not a pull request)"
+fi
+if [ -n "$base_file" ]; then
+  # the files this change touches; when they cannot be known the mode is fail (the stricter one), as in bench-flow.sh
+  mode=${BENCH_CALLS_BASE_MODE:-fail}
+  if [ -z "${BENCH_CALLS_BASE_MODE:-}" ] && [ -n "${BASE_SHA:-}" ]; then
+    changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || {
+      git fetch --quiet --deepen=500 origin "$(git rev-parse HEAD)" "$BASE_SHA" 2>/dev/null || true
+      changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || changed=""
+    }
+    if [ -n "$changed" ]; then mode=$(printf '%s\n' "$changed" | scripts/ci/bench-base-mode.sh); fi
+  fi
+  warn_args=()
+  if [ "$mode" = warn ]; then warn_args=(-warn); fi
+  base_out=$("$benchcmp" calls-ratchet -base "$base_file" -baseline "$baseline" ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?
+fi
+{
+  printf '\n## ラチェット(calls-baseline.json)\n\n```\n%s\n%s\n```\n' "$ratchet_out" "$base_out"
+} >>"$out/calls-summary.md"
+# the counts and the ratchet go into the log too (the first numbers of a change are read from it)
 cat "$out/calls-summary.md" >&2
 
 if [ "${BENCH_CALLS_REPEAT:-}" = 1 ]; then
@@ -53,3 +108,5 @@ if [ "${BENCH_CALLS_REPEAT:-}" = 1 ]; then
   done
   log "bench-calls: two runs gave the same calls.tsv and calls.json"
 fi
+[ "$ratchet_status" -eq 0 ] || die "the calls ratchet failed (see $out/calls-summary.md)"
+[ "$base_status" -eq 0 ] || die "the check of calls-baseline.json against the base failed (see $out/calls-summary.md)"

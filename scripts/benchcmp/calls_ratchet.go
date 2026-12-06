@@ -1,0 +1,224 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"sort"
+	"strings"
+)
+
+// The ratchet of the calls: scripts/bench/calls-baseline.json holds, for each language, the counts of calls.json (benchcmp calls -json) that must not get
+// worse. It is built like the one of the flows (ratchet.go): a count that gets worse fails, a count that gets better fails too until the baseline is
+// rewritten (benchcmp calls-ratchet -update), and a pull request must not make the file worse than the one of its base (-base).
+
+// CallsBaseline is the guarded counts of the calls of a language. silent_miss (a call that rivus loses without a word) is the main one;
+// implicit_no_edge (an implicit call that has no edge) is its twin for the calls the runtime makes; edge and implicit_edge are the calls that rivus has.
+// uncertain, extra, extra_unprobed and lines are not here: they are read in calls-summary.md and never judged (a call that moves from silent_miss to
+// uncertain is seen as silent_miss going down; extra is what rivus may have wrong, but also what the ground truth does not hold; lines follows the ground
+// truth, not rivus).
+type CallsBaseline struct {
+	SilentMiss     int `json:"silent_miss"`
+	ImplicitNoEdge int `json:"implicit_no_edge"`
+	Edge           int `json:"edge"`
+	ImplicitEdge   int `json:"implicit_edge"`
+}
+
+// CallsRatchetFile is the content of calls-baseline.json: the language to its counts.
+type CallsRatchetFile map[string]CallsBaseline
+
+func (f CallsRatchetFile) counts() countSet {
+	out := countSet{}
+	for l, b := range f {
+		out[l] = []countMetric{{"silent_miss", b.SilentMiss, false}, {"implicit_no_edge", b.ImplicitNoEdge, false}, {"edge", b.Edge, true}, {"implicit_edge", b.ImplicitEdge, true}}
+	}
+	return out
+}
+
+// ReadCallCounts reads calls.json (the output of benchcmp calls -json). It returns the guarded counts, and the number of the lines of the ground truth
+// of each language (which the check prints, so that a check that compared nothing is seen). A language with no line fails: nothing was measured.
+func ReadCallCounts(r io.Reader) (CallsRatchetFile, map[string]int, error) {
+	var in map[string]CallCounts
+	if err := json.NewDecoder(r).Decode(&in); err != nil {
+		return nil, nil, err
+	}
+	if len(in) == 0 {
+		return nil, nil, errors.New("calls.json has no language")
+	}
+	out := CallsRatchetFile{}
+	lines := map[string]int{}
+	for l, c := range in {
+		if c.Lines == 0 {
+			return nil, nil, fmt.Errorf("calls.json: %s has no line of the ground truth", l)
+		}
+		out[l] = CallsBaseline{SilentMiss: c.SilentMiss, ImplicitNoEdge: c.ImplicitNoEdge, Edge: c.Edge, ImplicitEdge: c.ImplicitEdge}
+		lines[l] = c.Lines
+	}
+	return out, lines, nil
+}
+
+// ReadCallsBaseline reads calls-baseline.json; an unknown key is an error.
+func ReadCallsBaseline(r io.Reader) (CallsRatchetFile, error) {
+	var f CallsRatchetFile
+	dec := json.NewDecoder(r)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&f); err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+// WriteCallsBaseline writes the file in a fixed form (sorted languages, a trailing newline).
+func WriteCallsBaseline(w io.Writer, f CallsRatchetFile) error {
+	b, err := json.MarshalIndent(f, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(w, "%s\n", b)
+	return err
+}
+
+const callsUpdateHint = "to take the new numbers as the baseline: benchcmp calls-ratchet -counts calls.json -update (then commit scripts/bench/calls-baseline.json)"
+
+// CheckCallsRatchet compares the counts of now with the baseline; see checkCounts.
+func CheckCallsRatchet(base, now CallsRatchetFile) []string {
+	return checkCounts(base.counts(), now.counts(), callsUpdateHint)
+}
+
+// CheckCallsBaselineAgainstBase: a pull request must not make calls-baseline.json worse than the one of its base; see checkCountsAgainstBase.
+func CheckCallsBaselineAgainstBase(base, pr CallsRatchetFile) []string {
+	return checkCountsAgainstBase(base.counts(), pr.counts())
+}
+
+func readCallsBaselineFile(path string) (CallsRatchetFile, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	r, err := ReadCallsBaseline(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return r, nil
+}
+
+// callsRatchetMain is `benchcmp calls-ratchet -counts calls.json [-baseline FILE] [-update]`, and `benchcmp calls-ratchet -base BASE_FILE [-baseline FILE]`;
+// it returns the exit code. A pass says which languages it compared and how many lines of the ground truth each had.
+func callsRatchetMain(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("calls-ratchet", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	countsPath := fs.String("counts", "", "calls.json, the output of benchcmp calls -json")
+	basePath := fs.String("baseline", "scripts/bench/calls-baseline.json", "the baseline")
+	update := fs.Bool("update", false, "write the counts into the baseline (the languages that are not in calls.json are kept)")
+	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
+	warn := fs.Bool("warn", false, "with -base: a baseline that is worse is a warning, not a failure")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	fail := func(err error) int {
+		fmt.Fprintln(stderr, "benchcmp calls-ratchet:", err)
+		return 1
+	}
+	if *warn && *baseBaseline == "" {
+		fmt.Fprintln(stderr, "benchcmp calls-ratchet: -warn needs -base")
+		return 2
+	}
+	if *baseBaseline != "" {
+		if *update || *countsPath != "" {
+			fmt.Fprintln(stderr, "benchcmp calls-ratchet: -base cannot be used with -update or -counts")
+			return 2
+		}
+		base, err := readCallsBaselineFile(*baseBaseline)
+		if err != nil {
+			return fail(err)
+		}
+		pr, err := readCallsBaselineFile(*basePath)
+		if err != nil {
+			return fail(err)
+		}
+		if bad := CheckCallsBaselineAgainstBase(base, pr); len(bad) > 0 && *warn {
+			fmt.Fprintln(stdout, "benchcmp calls-ratchet: WARN (the baseline of this change is worse than the one of the base; this change only changes the definition or the ground truth)")
+			for _, s := range bad {
+				fmt.Fprintln(stdout, s)
+			}
+			fmt.Fprintln(stdout, "approve this change only if every moved count is explained in the pull request: see scripts/benchcmp/README.md")
+			return 0
+		} else if len(bad) > 0 {
+			fmt.Fprintln(stderr, "benchcmp calls-ratchet: FAIL (the baseline of this change is worse than the one of the base)")
+			for _, s := range bad {
+				fmt.Fprintln(stderr, s)
+			}
+			fmt.Fprintln(stderr, "do not loosen the baseline in a change: see scripts/benchcmp/README.md (the baseline is loosened by the user)")
+			return 1
+		}
+		fmt.Fprintf(stdout, "benchcmp calls-ratchet: ok (the baseline is not worse than the one of the base; %d languages)\n", len(pr))
+		return 0
+	}
+	if *countsPath == "" {
+		fmt.Fprintln(stderr, "usage: benchcmp calls-ratchet -counts calls.json [-baseline FILE] [-update]\n       benchcmp calls-ratchet -base BASE_BASELINE [-baseline FILE]")
+		return 2
+	}
+	f, err := os.Open(*countsPath)
+	if err != nil {
+		return fail(err)
+	}
+	now, lines, err := ReadCallCounts(f)
+	f.Close()
+	if err != nil {
+		return fail(err)
+	}
+	var base CallsRatchetFile
+	if *update {
+		if _, err := os.Stat(*basePath); err == nil {
+			if base, err = readCallsBaselineFile(*basePath); err != nil {
+				return fail(err)
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return fail(err)
+		}
+		merged := CallsRatchetFile{}
+		for l, b := range base {
+			merged[l] = b
+		}
+		for l, b := range now {
+			merged[l] = b
+		}
+		out, err := os.Create(*basePath)
+		if err == nil {
+			err = WriteCallsBaseline(out, merged)
+			if cerr := out.Close(); err == nil {
+				err = cerr
+			}
+		}
+		if err != nil {
+			return fail(err)
+		}
+		fmt.Fprintln(stdout, "benchcmp calls-ratchet: wrote", *basePath)
+		return 0
+	}
+	if base, err = readCallsBaselineFile(*basePath); err != nil {
+		return fail(err)
+	}
+	if bad := CheckCallsRatchet(base, now); len(bad) > 0 {
+		fmt.Fprintln(stderr, "benchcmp calls-ratchet: FAIL")
+		for _, s := range bad {
+			fmt.Fprintln(stderr, s)
+		}
+		return 1
+	}
+	var names []string
+	for l := range lines {
+		names = append(names, l)
+	}
+	sort.Strings(names)
+	var parts []string
+	for _, l := range names {
+		parts = append(parts, fmt.Sprintf("%s: %d lines", l, lines[l]))
+	}
+	fmt.Fprintf(stdout, "benchcmp calls-ratchet: ok (the same as the baseline; %s)\n", strings.Join(parts, ", "))
+	return 0
+}

@@ -9,6 +9,8 @@
 //	benchcmp calls -bench <rivus-bench> [-rivus <rivus>] [-lang go,dart] [-tsv FILE] [-summary FILE] [-json FILE]   the calls (see calls_main.go and README.md)
 //	benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baseline.json] [-update]   the ratchet (see ratchet.go and README.md)
 //	benchcmp ratchet -base <baseline.json of the base> [-baseline scripts/bench/baseline.json]   the baseline of a change is not worse than the base's
+//	benchcmp calls-ratchet -counts calls.json [-baseline scripts/bench/calls-baseline.json] [-update]   the ratchet of the calls (see calls_ratchet.go)
+//	benchcmp calls-ratchet -base <calls-baseline.json of the base> [-baseline scripts/bench/calls-baseline.json] [-warn]   the baseline of the calls of a change is not worse than the base's
 //
 // The truth directory holds <fixture>.flow.jsonl; the results directory holds <fixture>.json, the output of `rivus analyze` on that fixture.
 package main
@@ -26,6 +28,9 @@ import (
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "ratchet" {
 		os.Exit(ratchetMain(os.Args[2:], os.Stdout, os.Stderr))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "calls-ratchet" {
+		os.Exit(callsRatchetMain(os.Args[2:], os.Stdout, os.Stderr))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "calls" {
 		os.Exit(callsMain(os.Args[2:], os.Stdout, os.Stderr))

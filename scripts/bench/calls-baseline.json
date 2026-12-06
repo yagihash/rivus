@@ -1,0 +1,14 @@
+{
+  "dart": {
+    "silent_miss": 13,
+    "implicit_no_edge": 22,
+    "edge": 290,
+    "implicit_edge": 69
+  },
+  "go": {
+    "silent_miss": 1,
+    "implicit_no_edge": 30,
+    "edge": 172,
+    "implicit_edge": 59
+  }
+}
