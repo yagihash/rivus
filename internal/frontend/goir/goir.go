@@ -9,6 +9,7 @@ package goir
 
 import (
 	"fmt"
+	"go/constant"
 	"go/token"
 	"go/types"
 	"sort"
@@ -332,6 +333,7 @@ func convertFunc(p *gossa.Program, fn *ssa.Function, liftedFns [][]liftedCall, g
 		c.emit(ir.Instr{Op: ir.OpParam, Dsts: []ir.LocalID{c.local(fv)}, Index: len(fn.Params) + i, Pos: c.pos(fv.Pos())})
 	}
 
+	dead := deadBlocks(fn)
 	for bi, b := range fn.Blocks {
 		blk := &c.out.Blocks[bi]
 		blk.ID = ir.BlockID(bi)
@@ -344,6 +346,11 @@ func convertFunc(p *gossa.Program, fn *ssa.Function, liftedFns [][]liftedCall, g
 			blk.Instrs = make([]ir.Instr, 0, len(b.Instrs))
 		}
 		c.cur = &blk.Instrs
+		if dead[bi] {
+			// the body of a case that is never chosen: it has no instruction and no way out
+			blk.Term = ir.Term{Kind: ir.TermUnreachable}
+			continue
+		}
 		for _, in := range b.Instrs {
 			c.instr(in, blk, b)
 		}
@@ -659,6 +666,12 @@ func (c *conv) instr(in ssa.Instruction, blk *ir.Block, b *ssa.BasicBlock) {
 		}
 	case *ssa.DebugRef:
 	case *ssa.If:
+		if neverChosenCase(in.Cond) {
+			// the branch to the body of a case on a nil channel: it is never taken
+			blk.Term = ir.Term{Kind: ir.TermJump, Pos: pos}
+			blk.Succs = []ir.Edge{{To: ir.BlockID(b.Succs[1].Index), Kind: ir.EdgeNormal}}
+			break
+		}
 		blk.Term = ir.Term{Kind: ir.TermBranch, Cond: c.val(in.Cond), CondPos: pos, Pos: pos}
 		blk.Succs = []ir.Edge{{To: ir.BlockID(b.Succs[0].Index), Kind: ir.EdgeTrue}, {To: ir.BlockID(b.Succs[1].Index), Kind: ir.EdgeFalse}}
 	case *ssa.Jump:
@@ -775,4 +788,115 @@ func isByteOrRune(t types.Type) bool {
 func isStringType(t types.Type) bool {
 	b, ok := t.Underlying().(*types.Basic)
 	return ok && b.Info()&types.IsString != 0
+}
+
+// neverChosenCase reports whether cond is the test "the select chose case k" for a case whose channel is the nil
+// constant or a variable that is only declared (never assigned, its address never taken, not captured; see isNilChan),
+// and a communication on a nil channel is never ready: the case is never chosen. Any
+// other channel may be non-nil, so its case stays a possible way.
+func neverChosenCase(cond ssa.Value) bool {
+	bo, ok := cond.(*ssa.BinOp)
+	if !ok || bo.Op != token.EQL {
+		return false
+	}
+	x, k := bo.X, bo.Y
+	if _, isConst := x.(*ssa.Const); isConst {
+		x, k = k, x
+	}
+	kc, ok := k.(*ssa.Const)
+	if !ok || kc.Value == nil || kc.Value.Kind() != constant.Int {
+		return false
+	}
+	ex, ok := x.(*ssa.Extract)
+	if !ok || ex.Index != 0 {
+		return false
+	}
+	sel, ok := ex.Tuple.(*ssa.Select)
+	if !ok {
+		return false
+	}
+	i, exact := constant.Int64Val(kc.Value)
+	if !exact || i < 0 || int(i) >= len(sel.States) {
+		return false
+	}
+	return isNilChan(sel.States[i].Chan)
+}
+
+// isNilChan reports whether the channel is nil in the function: the nil constant, or a load of a variable of the
+// function that is declared and never written (its only uses are loads), whose address is not taken and which no closure
+// captured (such a variable is a heap allocation).
+func isNilChan(v ssa.Value) bool {
+	switch v := v.(type) {
+	case *ssa.Const:
+		return v.IsNil()
+	case *ssa.UnOp:
+		if v.Op != token.MUL {
+			return false
+		}
+		a, ok := v.X.(*ssa.Alloc)
+		if !ok || a.Heap || a.Referrers() == nil {
+			return false
+		}
+		for _, r := range *a.Referrers() {
+			switch r := r.(type) {
+			case *ssa.DebugRef:
+			case *ssa.UnOp:
+				if r.Op != token.MUL {
+					return false
+				}
+			default:
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// deadBlocks marks the blocks that no path from the entry reaches once the branches to the cases that are never chosen
+// (neverChosenCase) are not followed. The taint engine reads every block of a function whatever its edges, so such a block
+// has to be emptied for what it holds to stop reaching a sink.
+func deadBlocks(fn *ssa.Function) map[int]bool {
+	var dead map[int]bool
+	for _, b := range fn.Blocks {
+		if len(b.Instrs) > 0 {
+			if in, ok := b.Instrs[len(b.Instrs)-1].(*ssa.If); ok && neverChosenCase(in.Cond) {
+				dead = map[int]bool{}
+				break
+			}
+		}
+	}
+	if dead == nil {
+		return nil
+	}
+	seen := make([]bool, len(fn.Blocks))
+	var visit func(b *ssa.BasicBlock)
+	visit = func(b *ssa.BasicBlock) {
+		if seen[b.Index] {
+			return
+		}
+		seen[b.Index] = true
+		succs := b.Succs
+		if n := len(b.Instrs); n > 0 {
+			if in, ok := b.Instrs[n-1].(*ssa.If); ok && neverChosenCase(in.Cond) {
+				succs = succs[1:]
+			}
+		}
+		for _, s := range succs {
+			visit(s)
+		}
+	}
+	visit(fn.Blocks[0])
+	for i := range seen {
+		if !seen[i] {
+			dead[i] = true
+		}
+	}
+	return dead
+}
+
+// HasNeverChosenCase reports whether the function has a select with a case that is never chosen: the IR leaves the body
+// of such a case empty, so its definitions are not in the IR (a check of the IR against go/ssa has to leave it out).
+func HasNeverChosenCase(fn *ssa.Function) bool {
+	return len(deadBlocks(fn)) > 0
 }
