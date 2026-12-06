@@ -174,10 +174,15 @@ class Program {
   /// may reach: in each class that applies the mixin (`with`, or `class C = A with M;`), the member that comes next in the
   /// order of the application: the mixins applied before it (the last one first), then the superclass's. Empty when no
   /// class that is read applies the mixin (the caller keeps the member of the `on` type then).
-  List<String> superCandidates(InterfaceElement mixin, ExecutableElement m) {
+  ///
+  /// [unresolved] is true when some application has no next member that is read (the superclass is the SDK's or a dependency
+  /// that was not read, so [inherited] finds nothing): the callee is then not certain, whatever the others say. The member
+  /// of the `on` type (the one [m] names) is kept among the candidates in that case.
+  ({List<String> ids, bool unresolved}) superCandidates(InterfaceElement mixin, ExecutableElement m) {
     final name = memberKey(m.baseElement);
     final key = classKey(mixin);
     final out = <String>{};
+    var unresolved = false;
     for (final c in classes) {
       final i = c.mixins.indexWhere((t) => classKey(t.element) == key);
       if (i < 0) continue;
@@ -189,14 +194,24 @@ class Program {
         final sup = c.supertype?.element;
         if (sup != null) id = inherited(sup, name);
       }
-      if (id != null) out.add(id);
+      if (id != null) {
+        out.add(id);
+      } else {
+        unresolved = true;
+      }
     }
-    return out.toList()..sort();
+    if (unresolved && out.isNotEmpty) {
+      final own = funcId(m.baseElement);
+      if (bodies.contains(own)) out.add(own);
+    }
+    return (ids: out.toList()..sort(), unresolved: unresolved);
   }
 
+  /// The body that the class or mixin [e] declares for the member [name] itself (not what it inherits).
   String? _ownImpl(InterfaceElement e, String name) {
+    final key = classKey(e);
     for (final impl in methods[name] ?? const <MethodImpl>[]) {
-      if (classKey(impl.cls) == classKey(e)) return impl.id;
+      if (classKey(impl.cls) == key) return impl.id;
     }
     return null;
   }
@@ -214,16 +229,15 @@ class Program {
     return c.single;
   }
 
-  /// A class that is a subtype of [cls], has a `noSuchMethod` of its own (it, or a class or mixin it takes it from, declares
-  /// one: not Object's) and no body for the member: its instances answer the call by `noSuchMethod`, so the call may reach
+  /// A class that is a subtype of [cls], has a `noSuchMethod` of its own (it, or a class or mixin in its chain of
+  /// inheritance (superclasses and mixins; not an interface it only implements) declares one: not Object's) and no body for the member: its instances answer the call by `noSuchMethod`, so the call may reach
   /// something that is not a candidate. (`class Fake implements Root { noSuchMethod(...) }`.)
   bool _hasBodilessNoSuchMethod(ExecutableElement m, InterfaceElement cls) {
     final name = memberKey(m.baseElement);
     final key = classKey(cls);
     for (final c in classes) {
       if (classKey(c) != key && !c.allSupertypes.any((s) => classKey(s.element) == key)) continue;
-      final own = [c, for (final s in c.allSupertypes) s.element];
-      if (!own.any((e) => e.getMethod('noSuchMethod') != null && !(e is ClassElement && e.isDartCoreObject))) continue;
+      if (!_inheritanceChain(c).any((e) => e.getMethod('noSuchMethod') != null && !(e is ClassElement && e.isDartCoreObject))) continue;
       if (inherited(c, name) == null) return true;
     }
     return false;
@@ -273,18 +287,29 @@ extension FieldOverrides on Program {
 }
 
 extension on Program {
+  /// [cls], the mixins it applies and, in turn, its superclass's: what an instance takes its members from (not the interfaces
+  /// it only implements, and not the `on` types of a mixin).
+  List<InterfaceElement> _inheritanceChain(InterfaceElement cls) {
+    final out = <InterfaceElement>[];
+    for (InterfaceElement? c = cls; c != null && !out.contains(c); c = c.supertype?.element) {
+      out.add(c);
+      for (final m in c.mixins) {
+        if (!out.contains(m.element)) out.add(m.element);
+      }
+    }
+    return out;
+  }
+
   /// The body that an instance of [cls] runs for the member [name]: the class's own, else the mixins' (the last one
   /// first), else the superclass's. An interface that the class only implements gives none.
   String? inherited(InterfaceElement cls, String name, [Set<InterfaceElement>? seen]) {
     seen ??= {};
     if (!seen.add(cls)) return null;
-    for (final impl in methods[name] ?? const <MethodImpl>[]) {
-      if (classKey(impl.cls) == classKey(cls)) return impl.id;
-    }
+    final own = _ownImpl(cls, name);
+    if (own != null) return own;
     for (final m in cls.mixins.reversed) {
-      for (final impl in methods[name] ?? const <MethodImpl>[]) {
-        if (classKey(impl.cls) == classKey(m.element)) return impl.id;
-      }
+      final id = _ownImpl(m.element, name);
+      if (id != null) return id;
     }
     final sup = cls.supertype?.element;
     return sup == null ? null : inherited(sup, name, seen);
