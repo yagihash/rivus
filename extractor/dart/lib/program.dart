@@ -113,6 +113,11 @@ class Program {
   /// are made direct on the assumption then say so (closed_world_doubt). Not set for the tests that were left out, or a
   /// package that was not asked for: nothing that was read says they subclass a class of the project.
   bool closedWorldDoubt = false;
+  /// The instance fields that the code read declares, for [resolveOverriddenFields].
+  final fieldsSeen = <FieldElement>[];
+  /// The ids of the getters and setters of a field that a subclass overrides with a getter or a setter of its own: the
+  /// field is then read and written by a call (its accessor is one candidate, the subclass's another), not by `field_load`.
+  final overriddenAccessors = <String>{};
   final boundDone = <String>{}; // the bound-method functions (a tear-off of an instance method) already written
   final bodies = <String>{}; // the symbols of what has a body here
   /// The constructors that are written out: the ones that have something to do, and the ones that a
@@ -176,6 +181,42 @@ class Program {
     if (c.length != 1 || !bodies.contains(c.single)) return null;
     return c.single;
   }
+}
+
+extension FieldOverrides on Program {
+  /// After every class is read: the getter (setter) of a field that a subclass overrides with an explicit getter (setter)
+  /// becomes a function of its own (reading or writing the field of `this`) and a candidate of the calls of that member.
+  /// A field that nothing overrides is left as it is: `field_load` and `field_store`. The same closed world as
+  /// [singleRootCandidate]: a subclass that is not read (a test left out) is not seen.
+  void resolveOverriddenFields() {
+    for (final fe in fieldsSeen) {
+      final cls = fe.enclosingElement;
+      final name = fe.name;
+      if (cls is! InterfaceElement || name == null || fe.isStatic || !fe.isOriginDeclaration || fe.isAbstract || fe.isExternal) continue;
+      final key = classKey(cls);
+      var getter = false;
+      var setter = false;
+      for (final c in classes) {
+        if (classKey(c) == key || !c.allSupertypes.any((s) => classKey(s.element) == key)) continue;
+        final g = c.getGetter(name);
+        if (g != null && g.isOriginDeclaration && !g.isOriginVariable && !g.isAbstract) getter = true;
+        final s = c.getSetter(name);
+        if (s != null && s.isOriginDeclaration && !s.isOriginVariable && !s.isAbstract) setter = true;
+      }
+      for (final (a, over) in [(fe.getter, getter), (fe.setter, setter)]) {
+        if (a == null || !over) continue;
+        final id = funcId(a);
+        overriddenAccessors.add(id);
+        if (bodies.add(id)) (methods[memberKey(a)] ??= []).add(MethodImpl(cls, id));
+      }
+    }
+  }
+
+  /// The accessors of [fe] that a subclass overrides (see [resolveOverriddenFields]).
+  List<ExecutableElement> overriddenAccessorsOf(FieldElement fe) => [
+        for (final a in [fe.getter, fe.setter])
+          if (a != null && overriddenAccessors.contains(funcId(a))) a,
+      ];
 }
 
 extension on Program {

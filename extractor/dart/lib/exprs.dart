@@ -229,6 +229,11 @@ int _readMember(FnLower f, Element? el, int? base, AstNode n, DartType? t, Pos a
       if (target.isStatic) {
         return _globalLoad(f, target, t, at);
       }
+      final g = target.getter;
+      if (g != null && f.prog.overriddenAccessors.contains(funcId(g))) {
+        // a subclass overrides the field with a getter: a call that may reach either
+        return _call(f, g, base, const [], t, n, at, isGetter: true);
+      }
       final b = base ?? f.readVar(thisKey, null, at);
       final d = f.tmp(t);
       final p = f.unit.fieldPos(n, at.offset);
@@ -811,6 +816,11 @@ void _writeMember(FnLower f, Element? el, int? base, AstNode n, int value, Pos a
     case FieldElement():
       if (target.isStatic) {
         _globalStore(f, target, value, at);
+        return;
+      }
+      final st = target.setter;
+      if (st != null && f.prog.overriddenAccessors.contains(funcId(st))) {
+        _call(f, st, base, [value], null, n, at);
         return;
       }
       final b = base ?? f.readVar(thisKey, null, at);

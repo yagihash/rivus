@@ -256,6 +256,7 @@ Future<void> extract(String root, StringSink sink,
     _Index(prog, dep: true).library(lib);
   }
   prog.closeCtors();
+  prog.resolveOverriddenFields();
   for (final u in units) {
     u.unit.accept(_Lower(prog, u));
     // what is written so far goes out: the stream is not kept whole in memory
@@ -486,6 +487,7 @@ class _Index extends RecursiveAstVisitor<void> {
     for (final v in node.fields.variables) {
       final fe = v.declaredFragment?.element;
       if (fe is FieldElement) {
+        prog.fieldsSeen.add(fe);
         for (final a in implicitAccessors(fe)) {
           _noteBody(a);
         }
@@ -511,6 +513,7 @@ class _Index extends RecursiveAstVisitor<void> {
         if (body(m)) _noteBody(m);
       }
       for (final fe in t.fields) {
+        prog.fieldsSeen.add(fe);
         for (final a in implicitAccessors(fe)) {
           _noteBody(a);
         }
@@ -812,7 +815,7 @@ class _Lower extends RecursiveAstVisitor<void> {
       for (final v in node.fields.variables) {
         final fe = v.declaredFragment?.element;
         if (fe is! FieldElement) continue;
-        for (final a in implicitAccessors(fe)) {
+        for (final a in {...implicitAccessors(fe), ...prog.overriddenAccessorsOf(fe)}) {
           _guarded(funcId(a), () => _implicitAccessorLower(fe, a, v));
         }
       }
