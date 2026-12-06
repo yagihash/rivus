@@ -69,6 +69,8 @@ func main() {
 	l.Never()
 	_ = len("x")
 }
+
+func size(s []int) int { return len(s) }
 `)
 	db := filepath.Join(dir, "g.db")
 	runIn(t, binary, dir, nil, "index", "-graph", db, "./...")
@@ -114,6 +116,11 @@ func main() {
 	}
 	if l := find(19, "interface"); l.Callee != nil || l.Unresolved != "no_candidates" || l.Name != "(example.com/c.Lonely).Never" {
 		t.Errorf("unresolved: %+v", l)
+	}
+	// a builtin has neither a callee nor an "unresolved" reason: G6 relies on this shape. len("x") (line 20) has a constant
+	// argument, which the builder folds away, so it has no line at all; the len of a variable (line 23) is the one that shows.
+	if l := find(23, "builtin"); l.Callee != nil || l.Unresolved != "" {
+		t.Errorf("builtin: %+v", l)
 	}
 }
 
