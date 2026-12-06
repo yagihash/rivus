@@ -18,6 +18,7 @@
 # Inputs: testdata/go, testdata/go-curated, testdata/ir/dart_exceptions.jsonl (-ir), and the Dart project of testdata/dart-curated
 # when its dependencies are prepared (package_config.json) and rivus-dart is there. Rust is not run (the build of it needs the sandbox of the
 # system): RIVUS_SPLIT_CHECK_RUST=1 adds testdata/rust-curated.
+# RIVUS_SPLIT_CHECK_ROOT=<dir> takes the inputs (testdata/...) from that directory instead of the repository (the test uses it).
 # RIVUS=<path> uses that rivus binary; otherwise it is built (go build ./cmd/rivus) into a temporary directory.
 set -euo pipefail
 
@@ -33,7 +34,7 @@ esac
   exit 2
 }
 
-root=$(cd "$(dirname "$0")/.." && pwd -P)
+root=$(cd "${RIVUS_SPLIT_CHECK_ROOT:-$(dirname "$0")/..}" && pwd -P)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/split-check.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 
@@ -42,6 +43,10 @@ if [ -z "$rivus" ]; then
   rivus=$tmp/rivus
   (cd "$root" && go build -o "$rivus" ./cmd/rivus)
 fi
+
+# sed command that writes the repository path as <root>. The path is a fixed string: the characters that a regular expression reads (. * [ ] ^ $ \ and
+# the delimiter /) are escaped, so "a.b" does not match "aXb".
+root_sed="s/$(printf '%s' "$root" | sed 's/[][\.*^$/]/\\&/g')/<root>/g"
 
 # jq filter: drops what changes from run to run.
 norm='
@@ -70,8 +75,7 @@ run_input() {
     exit 1
   fi
   echo "$rc" >"$out/exit-code.txt"
-  local r=${root//\//\\/}
-  sed "s/$r/<root>/g" "$out/raw.json" | jq -S "$norm" >"$out/result.json"
+  sed "$root_sed" "$out/raw.json" | jq -S "$norm" >"$out/result.json"
   jq -S '.findings' "$out/result.json" >"$out/findings.json"
   jq -S '{uncertainties, expansions, suppressions}' "$out/result.json" >"$out/uncertainties.json"
   jq -S '{summary_sizes: .stats.summary_sizes, largest_summary: .stats.largest_summary, largest_summary_elems: .stats.largest_summary_elems,
@@ -79,8 +83,8 @@ run_input() {
           passes: .stats.passes, reanalyses: .stats.reanalyses, converged: .stats.converged, functions: .stats.functions}' \
     "$out/result.json" >"$out/summaries.json"
   if [ "$kind" = go ]; then
-    (cd "$root/$path" && "$rivus" debug extract) | sed "s/$r/<root>/g" >"$out/ir.jsonl"
-    (cd "$root/$path" && "$rivus" index -graph "$tmp/g-$name.bin" 2>&1 >/dev/null) | sed -nE "1s/, [0-9]+ ms\)?$//;1s/^rivus: wrote [^ ]+ /rivus: wrote /;1p" >"$out/graph.txt" || true
+    (cd "$root/$path" && "$rivus" debug extract) | sed "$root_sed" >"$out/ir.jsonl"
+    (cd "$root/$path" && "$rivus" index -graph "$tmp/g-$name.bin" 2>&1 >/dev/null) | sed -nE '1s/, [0-9]+ ms\)$/)/;1s/^rivus: wrote [^ ]+ /rivus: wrote /;1p' >"$out/graph.txt" || true
   fi
   rm -f "$out/raw.json" "$out/err.txt"
   n=$((n + 1))
@@ -137,10 +141,21 @@ case "$mode" in
       done
     done
     for d in "$dir"/*/; do
-      [ -d "$tmp/out/$(basename "$d")" ] || {
-        echo "split-check: DIFFERENT $(basename "$d"): saved but not run now"
+      name=$(basename "$d")
+      if [ ! -d "$tmp/out/$name" ]; then
+        echo "split-check: DIFFERENT $name: saved but not run now"
         bad=1
-      }
+        continue
+      fi
+      # The other way round: a file that is saved but is not written now (the loop above sees only the files of this run).
+      for f in "$d"*; do
+        [ -e "$f" ] || continue
+        base=$(basename "$f")
+        [ -e "$tmp/out/$name/$base" ] || {
+          echo "split-check: DIFFERENT $name/$base: saved but not written now"
+          bad=1
+        }
+      done
     done
     echo "split-check: compared $n inputs ($(($(date +%s) - start)) s)"
     if [ "$bad" -ne 0 ]; then
