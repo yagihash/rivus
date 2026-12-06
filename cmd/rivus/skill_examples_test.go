@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
@@ -23,6 +24,9 @@ import (
 // Each line of the block is one command that starts with "rivus " (no pipe, no quote: the line is split at the spaces), run in order
 // from testdata/go. Empty lines and lines that start with # are left out. A fenced block of the language sh without the word
 // "example" is an error: a command that is shown must be one that is run (the other blocks are written as ```text).
+//
+// A rule file that is shown is written as "```yaml example", and the test reads it as a rule file (model.Parse: an unknown field or an
+// invalid rule fails); a block of yaml without "example" is an error too.
 
 // skillExample is one block of commands.
 type skillExample struct {
@@ -31,6 +35,7 @@ type skillExample struct {
 	exit     int
 	needs    string
 	commands [][]string
+	yaml     string // the text of a rule file (then there is no command)
 }
 
 const skillDir = "../../skills/rivus-usage"
@@ -60,6 +65,13 @@ func parseSkillExamples(file, text string) ([]skillExample, error) {
 		}
 		body := lines[start:end]
 		i = end
+		if info[0] == "yaml" {
+			if len(info) != 2 || info[1] != "example" {
+				return nil, fmt.Errorf("%s:%d: a block of yaml must be written ```yaml example (it is read as a rule file), or as ```text", file, start)
+			}
+			out = append(out, skillExample{file: file, line: start, yaml: strings.Join(body, "\n")})
+			continue
+		}
 		if info[0] != "sh" {
 			continue
 		}
@@ -130,19 +142,24 @@ func TestParseSkillExamples(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	y, err := parseSkillExamples("f.md", "```yaml example\nruleset: a@1\n```\n")
+	if err != nil || len(y) != 1 || y[0].yaml != "ruleset: a@1" {
+		t.Fatalf("yaml: %+v %v", y, err)
+	}
 	if len(got) != 2 || got[0].exit != 11 || len(got[0].commands) != 2 || got[1].needs != "dart" || got[1].commands[0][0] != "analyze" {
 		t.Fatalf("got %+v", got)
 	}
 	for name, bad := range map[string]string{
-		"sh without example": "```sh\nrivus sites\n```\n",
-		"not closed":         "```sh example\nrivus sites\n",
-		"not rivus":          "```sh example\nls\n```\n",
-		"pipe":               "```sh example\nrivus sites | head\n```\n",
-		"quote":              "```sh example\nrivus sites \"a b\"\n```\n",
-		"empty":              "```sh example\n# nothing\n```\n",
-		"unknown attribute":  "```sh example nope=1\nrivus sites\n```\n",
-		"bad exit":           "```sh example exit=x\nrivus sites\n```\n",
-		"bad needs":          "```sh example needs=go\nrivus sites\n```\n",
+		"sh without example":   "```sh\nrivus sites\n```\n",
+		"not closed":           "```sh example\nrivus sites\n",
+		"not rivus":            "```sh example\nls\n```\n",
+		"pipe":                 "```sh example\nrivus sites | head\n```\n",
+		"quote":                "```sh example\nrivus sites \"a b\"\n```\n",
+		"empty":                "```sh example\n# nothing\n```\n",
+		"unknown attribute":    "```sh example nope=1\nrivus sites\n```\n",
+		"bad exit":             "```sh example exit=x\nrivus sites\n```\n",
+		"bad needs":            "```sh example needs=go\nrivus sites\n```\n",
+		"yaml without example": "```yaml\nsinks: []\n```\n",
 	} {
 		if _, err := parseSkillExamples("f.md", bad); err == nil {
 			t.Errorf("%s: no error", name)
@@ -181,6 +198,12 @@ func TestSkillExamples(t *testing.T) {
 					skipOrFail(t, "RIVUS_RUST")
 				}
 			}
+			if ex.yaml != "" {
+				if _, err := model.Parse(strings.NewReader(ex.yaml), "skill:"+ex.file); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
 			// the graph files of index go to the cache of the run (TestMain sets RIVUS_CACHE_DIR), not to the user's
 			for _, c := range ex.commands {
 				cmd := exec.Command(binary, c...)
@@ -205,4 +228,31 @@ func firstBytes(b []byte, n int) []byte {
 		return b[:n]
 	}
 	return b
+}
+
+// TestSkillReferencesExist holds that every file that SKILL.md points to (references/<name>.md) is there, and that every file of references/ is pointed to.
+func TestSkillReferencesExist(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile(filepath.Join(skillDir, "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pointed := map[string]bool{}
+	for _, w := range strings.FieldsFunc(string(data), func(r rune) bool { return strings.ContainsRune(" `|()\n,、。", r) }) {
+		if strings.HasPrefix(w, "references/") && strings.HasSuffix(w, ".md") {
+			pointed[w] = true
+			if _, err := os.Stat(filepath.Join(skillDir, w)); err != nil {
+				t.Errorf("SKILL.md points to %s: %v", w, err)
+			}
+		}
+	}
+	files, _ := filepath.Glob(filepath.Join(skillDir, "references", "*.md"))
+	for _, f := range files {
+		if rel := "references/" + filepath.Base(f); !pointed[rel] {
+			t.Errorf("%s is not pointed to by SKILL.md", rel)
+		}
+	}
+	if len(pointed) == 0 {
+		t.Error("SKILL.md points to no file of references/")
+	}
 }

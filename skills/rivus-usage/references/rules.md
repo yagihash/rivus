@@ -1,0 +1,73 @@
+# ルール: 独自の source と sink
+
+rivus は、標準ライブラリと一部のライブラリのルールを組み込みで持つ。プロジェクト独自の入口(リクエストを包む関数)、独自の sink、使っているフレームワークのモデルは、プロジェクトが書く。
+
+## 差し込み方
+
+- `<解析するディレクトリ>/.rivus/rules/*.yaml`: フラグなしで読まれる(名前順。読んだ名前は標準エラーに出る。シンボリックリンクと通常でないファイルは断られる)。
+- `-rules file.yaml`: 足す(繰り返せる)。
+- `-no-project-rules`: `.rivus/rules/` を読まない。`-no-builtin-rules`: 組み込みを読まない。`-no-builtin-sources-sinks`: 組み込みの source と sink だけを外す(自分の source と sink だけで試すとき。ほかの節は読まれる)。
+- `-deterministic-only`: LLM が決めたルール(`origin: llm`)を使わない。
+- 読んだルールの一覧は、出力の `rules`。1 ファイルは 1 つの YAML 文書で、知らない欄はエラーになる。
+
+何が当たるかは、解析の前に `rivus sites -rules file.yaml ./...` で確かめる(速い)。
+
+```sh example
+rivus sites -rules rules.yaml ./cases/hello
+```
+
+## 形
+
+```yaml example
+ruleset: example/myproject@1
+
+sources:
+  # 関数の戻り値が source
+  - symbol: example.com/app/req.Param
+    labels: [user_input]
+  # フレームワークが渡す引数が source(0 から。receiver は含めない。recv: true で receiver も)
+  - kind: param
+    symbol: example.com/app/web.Handle
+    params: [1]
+    labels: [user_input]
+  # この型の値を受け取る関数の引数は、どれも source
+  - kind: param_type
+    type: "*net/http.Request"
+    labels: [user_input]
+  # この型のフィールドは、どれも source
+  - kind: field
+    field: example.com/app/models.Comment.*
+    labels: [stored]
+
+sinks:
+  - symbol: example.com/app/db.Exec
+    args: [0]
+    category: sql
+  # args がなければ、全部の引数。accepts がなければ、どのラベルにも反応する
+  - symbol: os/exec.Command
+    category: command
+    accepts: [user_input]
+
+sanitizers:
+  - symbol: example.com/app/clean.Path
+    drops: [user_input]
+
+propagators:
+  # a 呼び出しの引数 0 が、戻り値に届く(モデルのない関数は、これがないと流れが途切れる)
+  - symbol: example.com/app/strs.Join
+    flows: [{from: arg0, to: result}]
+```
+
+- 節: `sources`、`sinks`、`sanitizers`、`propagators`(関数が値をどう運ぶか。`flows` の `from` / `to` は `recv`、`arg0`、`args`、`result`、`results`)。そのほか、`globals`(`holds: nothing` など)、`config_reads`、`body_replaced_packages`(依存の本体を読まず、モデルで置き換える)、`verified_versions`(モデルを確かめた版)。
+- `symbol` の形は、Go は `import/path.Func`、`(*import/path.T).Method`。Dart と Rust の名前も同じ欄に書く(出力の `symbol` や `rivus sites` の出力をそのまま写す)。
+- `match: implementations` で、interface のメソッドを、実装の全部に広げる(上限は `max_implementations`。展開した数は出力の `expansions`)。
+- sink が値の一部だけを指すとき: `field: A.B`(`[]` は要素)か `parts`。名前つきの引数(Dart)は `named`。
+- ルールは `origin`(`human` など)と `rationale` を持てる。出力の `models[].origin` に出る。
+
+例は、リポジトリの `testdata/examples/rules/`(データベースから読んだ値を source にする `go-database-sql.yaml` など)と、`testdata/go/rules.yaml`(テスト用の小さなルール)。
+
+## 外から差し込む
+
+別のツールや LLM が作ったルールも、同じ形で `-rules` に渡す。そのファイルの `origin` は、決めた側を言う(`llm` は `-deterministic-only` で外せる)。`origin: builtin` は、rivus 自身のものだけが言える(外のファイルは断られる)。差し込む前に、`rivus sites -rules` で当たる場所を確かめ、`rivus models coverage`(`references/models.md`)で、モデルのない関数を調べる。
+
+sanitizer は、その関数を通った値の汚染を外す。ルールに書いた時点で、finding が消えうるので、sanitizer は確かめて書く(プロジェクトのルールは、解析するコードのそばにあるので、読むときもその内容を見る)。
