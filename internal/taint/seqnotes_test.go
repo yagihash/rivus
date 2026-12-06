@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -109,11 +110,7 @@ func TestGlobalWrittenByGoCalleeHasGlobalNote(t *testing.T) {
 				t.Errorf("GlobalGoU: a concurrency note is there now: update this test and the doc")
 			}
 		}
-		has := false
-		for _, k := range kinds {
-			has = has || k == KindGlobalVar
-		}
-		if !has {
+		if !slices.Contains(kinds, KindGlobalVar) {
 			t.Errorf("GlobalGoU: no global_var note (got: %v)", kinds)
 		}
 	}
