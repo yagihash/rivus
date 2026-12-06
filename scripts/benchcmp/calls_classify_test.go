@@ -293,3 +293,47 @@ func TestClassifyCallsNoSite(t *testing.T) {
 		t.Errorf("classes = %v", got)
 	}
 }
+
+// An edge to an unnamed constructor with no probe is counted apart (extra_unprobed): the ground truth cannot have it. Any other unmatched edge is extra.
+func TestClassifyCallsUnprobed(t *testing.T) {
+	site := p("fixture.dart", 20, 5)
+	first := p("fixture.dart", 5, 3)
+	ctor, probedCtor, method := p("fixture.dart", 1, 1), p("fixture.dart", 9, 3), p("fixture.dart", 15, 3)
+	probed := func(q Pos) bool { return q.Line > 2 }
+	res := &CallResult{probed: probed, Edges: []CallEdge{
+		edge(site, first, "u#fixture", "u#first", "static"),
+		{Site: site, Callee: ctor, Caller: "u#fixture", CalleeID: "u#Box.new", Symbol: "u#Box.new", Kind: "static"},                        // no probe, unnamed constructor
+		{Site: site, Callee: probedCtor, Caller: "u#fixture", CalleeID: "u#Box.new", Symbol: "u#Box.new", Kind: "static"},                  // a constructor that has a probe: extra
+		{Site: site, Callee: method, Caller: "u#fixture", CalleeID: "u#Box.m", Symbol: "u#Box.m", Kind: "static"},                          // a method that has a probe: extra
+		{Site: site, Callee: p("fixture.dart", 2, 3), Caller: "u#fixture", CalleeID: "u#Box.named", Symbol: "u#Box.named", Kind: "static"}, // not an unnamed constructor: extra
+	}}
+	rows := ClassifyCalls("dart", "fx", []CallTruth{truth(site, first, "first", false)}, res)
+	if got := classes(rows); !reflect.DeepEqual(got, []string{"edge", "extra_unprobed", "extra", "extra", "extra"}) {
+		t.Errorf("classes = %v", got)
+	}
+	if CountCalls(rows)["dart"].Lines != 1 {
+		t.Errorf("an extra_unprobed row is not a line of the ground truth: %+v", CountCalls(rows)["dart"])
+	}
+	// without the information about the probes nothing is set apart
+	res.probed = nil
+	if got := classes(ClassifyCalls("dart", "fx", []CallTruth{truth(site, first, "first", false)}, res)); got[1] != "extra" {
+		t.Errorf("without probed: %v", got)
+	}
+}
+
+func TestDartProbed(t *testing.T) {
+	dir := t.TempDir()
+	code := "class Box {\n  Box();\n  int m() {\n    p('fixture.dart:3:7 Box.m');\n    return 1;\n  }\n}\n"
+	if err := os.WriteFile(filepath.Join(dir, "fixture.dart"), []byte(code), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := dartProbed(dir)
+	for _, c := range []struct {
+		in   Pos
+		want bool
+	}{{p("fixture.dart", 3, 3), true}, {p("fixture.dart", 2, 3), false}, {p("fixture.dart", 1, 1), false}, {p("gone.dart", 2, 3), true}} {
+		if got := f(c.in); got != c.want {
+			t.Errorf("%v: %v, want %v", c.in, got, c.want)
+		}
+	}
+}
