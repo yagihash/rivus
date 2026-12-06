@@ -99,6 +99,8 @@ propagators:
     flows: [{from: recv, to: result}, {from: args, to: result}]
   - symbol: dart:core#num.abs
     flows: [{from: recv, to: result}, {from: args, to: result}]
+  - symbol: dart:core#num.toInt
+    flows: [{from: recv, to: result}, {from: args, to: result}]
   - symbol: dart:core#int.toString
     flows: [{from: recv, to: result}, {from: args, to: result}]
   - symbol: dart:core#double.toString
