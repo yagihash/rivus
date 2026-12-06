@@ -108,6 +108,11 @@ class Program {
   /// A dependency does not import the project, so none of its classes is a subtype of one of these: every override of a
   /// member of one of them is in a file that is read (the closed world that [singleRootCandidate] relies on).
   final rootClasses = <String>{}; // by [classKey]
+  /// True when what was read speaks against the closed world of [singleRootCandidate]: a part file that is not there, a
+  /// package_config.json that is not there or old, a dependency that was refused (dependency_not_allowed). The calls that
+  /// are made direct on the assumption then say so (closed_world_doubt). Not set for the tests that were left out, or a
+  /// package that was not asked for: nothing that was read says they subclass a class of the project.
+  bool closedWorldDoubt = false;
   final boundDone = <String>{}; // the bound-method functions (a tear-off of an instance method) already written
   final bodies = <String>{}; // the symbols of what has a body here
   /// The constructors that are written out: the ones that have something to do, and the ones that a

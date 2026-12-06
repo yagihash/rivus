@@ -95,6 +95,7 @@ Future<void> extract(String root, StringSink sink,
         }
         final missing = _partNotRead(r, d);
         if (missing != null) {
+          prog.closedWorldDoubt = true;
           out.loadError(p.relative(path, from: root), missing, unread: true, func: _enclosingFunction(r.unit, d.offset));
           continue;
         }
@@ -227,12 +228,14 @@ Future<void> extract(String root, StringSink sink,
   for (final n in notRead.entries.toList()..sort((a, b) => a.key.compareTo(b.key))) {
     out.bodyNotRead(n.key, n.value);
   }
+  if (refused.isNotEmpty) prog.closedWorldDoubt = true;
   for (final e in refused.entries) {
     out.loadError(e.key,
         '$_depNotAllowed: a dependency outside the project, the pub cache and the SDKs is not read (what package_config.json points to is not trusted): --allow-deps-under ${_advisedDir(e.key)} reads it',
         unread: true);
   }
-  _missingPackageConfigs(root, out);
+  if (_missingPackageConfigs(root, out)) prog.closedWorldDoubt = true;
+  if (_unreadConfigurations(root, units, out)) prog.closedWorldDoubt = true;
   if (!includeTests) {
     final dev = _devOnlyDependencies(root, out);
     final unread = deps ? dev.where((d) => !readPackages.contains(d)).toList() : <String>[];
@@ -1427,7 +1430,10 @@ class _DeclFinder extends RecursiveAstVisitor<void> {
 /// And a package config that is there and old: the pubspec.yaml declares a dependency that the package config does not list
 /// (it was added after `dart pub get`): said too, with the names. (Not by the age of the files: a file that was touched
 /// and not changed would be called old when it is not.)
-void _missingPackageConfigs(String root, StreamOut out) {
+///
+/// True when it said any: the imports of the package do not all resolve, so a class that subclasses one of the project's may not be read.
+bool _missingPackageConfigs(String root, StreamOut out) {
+  var said = false;
   String? configOf(String dir) {
     for (var d = dir;; d = p.dirname(d)) {
       final f = p.join(d, '.dart_tool', 'package_config.json');
@@ -1442,6 +1448,7 @@ void _missingPackageConfigs(String root, StreamOut out) {
     final rel = p.relative(dir, from: root);
     final cfg = configOf(dir);
     if (cfg == null) {
+      said = true;
       out.loadError(rel,
           'package_config.json is not there: run `dart pub get` in ${rel == '.' ? 'the directory of the project' : rel} (rivus does not run it). The imports of other packages do not resolve, and the names of the functions are file: ones, so the rules that name package:... do not match: what this package holds is not read as it is',
           unread: true);
@@ -1465,6 +1472,7 @@ void _missingPackageConfigs(String root, StreamOut out) {
       }
       final missing = (declared.difference(listed).toList())..sort();
       if (missing.isNotEmpty) {
+        said = true;
         out.loadError(rel,
             'package_config.json is old: pubspec.yaml declares ${missing.join(', ')}, which it does not list: run `dart pub get` in ${rel == '.' ? 'the directory of the project' : rel} (rivus does not run it). The imports of these packages do not resolve',
             unread: true);
@@ -1473,6 +1481,50 @@ void _missingPackageConfigs(String root, StreamOut out) {
       // a pubspec.yaml or a package config that cannot be read: nothing to compare (the pubspec case is said elsewhere)
     }
   }
+  return said;
+}
+
+/// The start of the message about a file that a conditional import or export names for a configuration that was not chosen
+/// (`import 'a.dart' if (dart.library.html) 'b.dart'`) and that was not read: it is not there, or it is outside what is read
+/// (a directory that is skipped, a test file when the tests are left out, a dependency that is not read). The configuration that
+/// was chosen is read as any import is; this one holds the code of another platform, which may subclass a class of the project.
+const _confNotRead = 'conditional_import_not_read';
+
+/// Says each file that a configuration of an import or export of the project names, and that was not read (see [_confNotRead]).
+/// True when it said any: the closed world of Program.singleRootCandidate is then in doubt.
+bool _unreadConfigurations(String root, List<UnitInfo> units, StreamOut out) {
+  String abs(UnitInfo u) => p.normalize(p.isAbsolute(u.file) ? u.file : p.join(root, u.file));
+  final read = {for (final u in units) abs(u)};
+  var said = false;
+  for (final u in units) {
+    if (u.dep) continue;
+    for (final d in u.unit.directives) {
+      if (d is! NamespaceDirective) continue;
+      for (final c in d.configurations) {
+        final text = c.uri.stringValue;
+        if (text == null) continue;
+        final uri = Uri.tryParse(text);
+        if (uri == null || uri.scheme == 'dart') continue;
+        String? path;
+        final resolved = c.resolvedUri;
+        if (resolved is DirectiveUriWithSource) {
+          path = resolved.source.fullName;
+        } else if (uri.scheme == 'package') {
+          path = u.unit.declaredFragment?.element.session.uriConverter.uriToPath(uri);
+        } else if (uri.scheme == '' || uri.scheme == 'file') {
+          path = Uri.file(abs(u)).resolveUri(uri).toFilePath();
+        }
+        if (path != null && read.contains(p.normalize(path))) continue;
+        said = true;
+        final line = u.lines.getLocation(c.offset).lineNumber;
+        out.loadError(u.file,
+            '$_confNotRead: the file \'$text\' of the configuration `${c.name.toSource()}` (line $line) was not read ' +
+                (path != null && File(path).existsSync() ? '(it is outside what is read)' : '(it is not there)') +
+                ': the classes in it, and the overrides of a method that they hold, are missing from the result');
+      }
+    }
+  }
+  return said;
 }
 
 /// What the prologue of a constructor reads of its syntax: the initializer list, the parameters, and the node

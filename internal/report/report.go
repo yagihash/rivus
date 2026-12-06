@@ -17,7 +17,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/7"
+const SchemaVersion = "rivus.result/8"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -194,6 +194,9 @@ type Summary struct {
 	// hidden directory, and `build` at the top): code in them is not in the analysis, and may be shipped. Not tests
 	// (stats.tests_skipped is the tests). Absent when none.
 	SkippedDirs *SkippedDirs `json:"skipped_dirs,omitempty"`
+	// ClosedWorld says that the Dart extractor made calls direct on the assumption that the code that was read holds every
+	// override of a member of a class of the project, and what it did not read. Absent when no call was made so.
+	ClosedWorld *ClosedWorld `json:"closed_world,omitempty"`
 	// OutsideConfiguration are the files of the project that the build constraints leave out of the configuration this
 	// run stands for (Go: `//go:build ignore`, `_windows.go` on another system): code that is not in the analysis, and is
 	// not a test. The answer is about this configuration (a range declaration; nothing else changes). Absent when none.

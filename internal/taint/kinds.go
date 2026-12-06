@@ -44,6 +44,7 @@ var Kinds = []KindInfo{
 	{KindFieldUnresolved, AttributableRivus, "sink が指定したフィールドが、プログラムにない(綴りの誤りなど)ので、sink を全体として扱った。"},
 	{KindNamedUnresolved, AttributableRivus, "sink が `named:` で指定した引数の名前が、プログラムのどの呼び出しにもないので、呼び出し全体として扱った。"},
 	{KindGlobalHoldsNothing, AttributableRivus, "何も保持しないとルールが宣言した変数に、汚染を書いた関数がある(変数ごとに 1 件)。"},
+	{KindClosedWorldAssumed, AttributableTarget, "候補が 1 つのクラスのメンバの呼び出しを直接の呼び出しにしたが、読んだものの中に、読めなかったコードがそのクラスを継承しうる証拠がある(無い part、無いか古い package_config.json、拒否した依存)。"},
 }
 
 // KindsTable is the table of Kinds (kind, attributable_to, the sentence) as a document can hold it.

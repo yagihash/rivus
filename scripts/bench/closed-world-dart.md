@@ -146,3 +146,26 @@
 - B2: `--body-replaced` の依存のクラスを根のクラスに数えない(`_Index(prog, dep: true).library(lib)`)。
 - S2a: `part` の `Target of URI hasn't been generated` を、`summary.unread` に出す(今は `load_errors` にだけある)。
 - S2c の隠しディレクトリの `part`: 依存として読むと、そのコードの sink が finding に出ない(今回は、この点の確認だけで、原因は調べていない)。
+
+## 6. 実装した案 B と案 E(2026-12-06)
+
+ユーザーが選んだ案 B と案 E を実装した。
+
+- **案 B(`summary.closed_world`):** 前提で static にした呼び出し(IR の `callee.closed_world`)の件数と、読まなかったもの(読まなかった test のファイル数、`skipped_dirs`、`unread`、拒否した依存、`--no-deps`、`--body-replaced`、選ばれなかった設定のファイル)を並べた注。件数が 0 なら出さない。数は入力と指定したフラグだけから決まる。
+- **案 E(`closed_world_assumed`):** 読んだファイルと命令の中に前提が崩れる証拠があるときだけ、前提で static にした呼び出し(`callee.closed_world_doubt`)に付く uncertainty(`attributable_to: target`)。証拠は、無い `part`(`part_not_read`)、無いか古い `package_config.json`、`dependency_not_allowed` で拒否した依存、**選ばれなかった設定のファイルを読めなかった条件つきの import**(`conditional_import_not_read`、下)。テストがあるだけ(S4)や兄弟パッケージ(S11)では付けない。
+- IR は `rivus.ir/2`(`callee` に `closed_world`、`closed_world_doubt`)、結果は `rivus.result/8`。
+
+### 条件つきの import(S3 の続き)
+
+`import 'impl.dart' if (dart.library.html) 'impl_web.dart'` で、選ばれなかった設定のファイル `impl_web.dart` にサブクラスがあるとき。入力は小さな Dart パッケージ(`Base.go` が sink に届く、`main.dart` が `pick().go(source())`、サブクラス `Sub` は `impl_web.dart` だけにある)。解析は `dart.library.html` が偽の環境で、`impl.dart`(サブクラス無し)が選ばれる。
+
+| 選ばれなかったファイルの場所 | 読まれるか | 前提(今まで) | サブクラスの辺 | 今 |
+| --- | --- | --- | --- | --- |
+| `lib/impl_web.dart` | 読まれる(根のファイル) | dynamic(候補 2) | あり、finding あり | 変わらない(前提を使わない) |
+| `lib/.gen/impl_web.dart`(隠しディレクトリ) | 読まれない | static | **黙って消える**(`summary.skipped_dirs` はある) | `conditional_import_not_read` が証拠になり、呼び出しに `closed_world_assumed` |
+| `build/impl_web.dart`(最上位の `build`) | 読まれない | static | 黙って消える | 同上 |
+| `test/impl_web.dart`(`../test/...` で import) | 読まれない(`-tests` なし) | static | 黙って消える(`tests_skipped` はある) | 同上 |
+| ファイルが無い | — | static | 黙って消える。**何も言わない**(`load_errors` も空) | 同上 |
+| 選ばれた設定にサブクラス、選ばれなかった方は `lib/` | 両方読まれる | dynamic | あり | 変わらない |
+
+つまり、`lib/` の外・`skipped_dirs` の下・無いファイルでは、サブクラスが抜けて何も言わなかった(隠しディレクトリとテストは件数だけ別の所で言っていた)。そこで、条件つきの import の設定の URI を、読んだプロジェクトのファイルの `import` / `export` から調べ、読んだファイルの集まりに無いものを証拠にした(`extract.dart` の `_unreadConfigurations`)。読んだ依存の中の条件つきの import は調べない(依存は根を継承しない)。
