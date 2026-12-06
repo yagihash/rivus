@@ -39,7 +39,7 @@ func (c *conv) unop(in *ssa.UnOp, pos ir.Pos) {
 	case token.MUL:
 		if info, ok := c.addr[in.X]; ok {
 			if info.isIdx {
-				c.emit(ir.Instr{Op: ir.OpIndexLoad, Dsts: c.dst(in), Args: []ir.LocalID{info.base, info.index}, Pos: pos, AddrPos: info.pos, Folded: true, CharRead: isByteOrRune(in.Type())})
+				c.emit(ir.Instr{Op: ir.OpIndexLoad, Dsts: c.dst(in), Args: []ir.LocalID{info.base, info.index}, Index: info.elem, Pos: pos, AddrPos: info.pos, Folded: true, CharRead: isByteOrRune(in.Type())})
 			} else {
 				c.emit(ir.Instr{Op: ir.OpFieldLoad, Dsts: c.dst(in), Args: []ir.LocalID{info.base}, Field: info.field, Pos: pos, AddrPos: info.pos, Folded: true})
 			}
@@ -66,7 +66,7 @@ func (c *conv) store(in *ssa.Store, pos ir.Pos) {
 	if info, ok := c.addr[in.Addr]; ok {
 		val := c.val(in.Val)
 		if info.isIdx {
-			c.emit(ir.Instr{Op: ir.OpIndexStore, Args: []ir.LocalID{info.base, info.index, val}, Pos: pos, AddrPos: info.pos, Folded: true})
+			c.emit(ir.Instr{Op: ir.OpIndexStore, Args: []ir.LocalID{info.base, info.index, val}, Index: info.elem, Pos: pos, AddrPos: info.pos, Folded: true})
 		} else {
 			c.emit(ir.Instr{Op: ir.OpFieldStore, Args: []ir.LocalID{info.base, val}, Field: info.field, Pos: pos, AddrPos: info.pos, Folded: true})
 		}

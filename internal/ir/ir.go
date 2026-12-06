@@ -531,7 +531,10 @@ type Instr struct {
 	// of another type), "make_interface", "change_interface" or
 	// "slice_to_array_pointer".
 	Operator string `json:"operator,omitempty"`
-	// Index is the position of a param.
+	// Index is the position of a param. Go also sets it on two other instructions: an index_load or an index_store that
+	// reads or writes the element k of an array or a slice, where the index is a constant below a small bound, has k+1 (0:
+	// any element); a copy that is a View of a slice expression with no low bound (or 0) has 1 (0: the first element of
+	// the view may not be the first of the source).
 	Index int `json:"index,omitempty"`
 	// Type is the type of an alloc, a convert or a type_assert. Class is the
 	// class of the type an alloc allocates (the value it holds), which tells

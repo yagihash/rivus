@@ -203,7 +203,10 @@ type InstrInfo struct {
 	Keyed    bool
 	// CharRead is the attribute of the same name of the instruction (ir.Instr.CharRead).
 	CharRead bool
-	Go       bool
+	// Elem is the Index of an index_load, an index_store (k+1 for the fixed element k, 0 for any) and a View copy (1: it starts at
+	// the first element of its source): see ir.Instr.Index.
+	Elem int
+	Go   bool
 	// Env is the type of an alloc of a closure's environment (Rust: "{closure@file:l:c: l:c}"),
 	// empty for every other instruction. A closure that captured values is made as this alloc, not
 	// as a make_closure; Program.EnvClosures says which function it runs.

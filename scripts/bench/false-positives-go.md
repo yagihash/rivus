@@ -160,6 +160,18 @@ var a struct{ f string }; a.f = source(); a.f = "k"; sink(a.f)   // 構造体の
 - 既定のフラグ: 出る(`string` 版で誤検出、注つき)。
 - 触りそうなファイル: `internal/taint/transfer.go`(`symChanSend`、`symChanRecv`、`channelNote`)。
 
+## 直したもの
+
+### C 定数のインデックス(3 行: keyvalueexpr--index、sliceexpr--array、sliceexpr--two-index)
+
+直した。`make bench-flow` の Go の誤検出は 12 から 9 になった(`scripts/bench/baseline.json`)。サイレントな見逃しは 0、正しく検出は 119 のまま。
+
+- Go の抽出器(`internal/frontend/goir/elem.go`)が、配列・スライスの定数のインデックス(0 以上 8 未満、長さ 8 以下の配列)の `index_load` / `index_store` に、`ir.Instr.Index`(k+1)を付ける。解析(`internal/taint/elemidx.go`)は、そのセルを `[k]` にする。それ以外(定数でない、範囲の外、長さが 9 以上の配列の複合リテラル、ポインタの要素、map、文字列)は今までどおり `[]` である。
+- `[]` は「どの要素」なので、`[k]` と同じ場所とみなす。`[]` への書き込みは `[k]` の読みに見え、`[]` の読みは全部の `[k]` を見る(`collect`)。
+- 開始位置がずれるかもしれないスライス(`t := s[1:]`)は、`s` のセルを共有するが、`t[0]` は `s[1]` である。そのロケーションに印(`[~]`)を付け、その下の読み書きは `[]` に戻す。コピーしても要素の位置は持ち出さない。`s[:n]`、`s[0:]` は位置が変わらないので、分けたままにする。
+- 要素の位置が変わりうる呼び出しも `[]` に戻す: `append` の第 2 引数、`pure` のモデル(`sort.Slice` など)、解析しない関数に渡したメモリの読み。
+- 既定のフラグ(`-numeric-taint` なし)でも効く。`testdata/go/cases/constidx` は `string` で、`internal/taint/constidx_test.go` が既定のオプションで流れる行と流れない対照の行の両方を確かめる。
+
 ## 直す順の提案
 
 行の数と難しさで並べる。難しさは、解析で直す場合の見積もりである(uncertainty で出すだけなら、どれも小さい)。

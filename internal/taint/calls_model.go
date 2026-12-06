@@ -22,7 +22,10 @@ func (s *state) builtin(cc *callCtx, name string) {
 		s.copyLocs(s.locs(args[0]), res, "append", cc.in)
 		if len(args) > 1 {
 			if pointerLike(args[1]) {
+				// the elements come after the ones of the first argument: they are not at the places they were
+				s.shifted = true
 				s.copyLocs(s.locs(args[1]), res, "append", cc.in)
+				s.shifted = false
 			} else {
 				s.put(Loc{cc.roots[0], "/[]"}, s.flatten(s.locs(args[1])), s.whyFn(cc.in, "append"))
 			}
@@ -111,6 +114,8 @@ func (s *state) applyModel(cc *callCtx) {
 			// nothing flows: that is the model. When what comes out is a number or a bool, and what went
 			// in came from a source, this is where the input becomes a number: said, where it happens
 			s.noteNumericStopOfPure(cc)
+			// ... but a function that is pure may still move the elements it was given (a sort)
+			s.mixElems(cc)
 		} else if len(p.Flows) > 0 {
 			s.applyFlows(cc, p.Flows, nil, "", modelRef(cc.sym, model.RolePropagator, p.Provenance))
 			s.noteNumericStopOfUncovered(cc, p.Flows)

@@ -175,7 +175,7 @@ func (s *state) transfer(in *sg.Instr) {
 
 	case ir.OpIndexLoad:
 		dst := in.Dsts[0]
-		src := suffix(s.locs(in.Args[0]), "[]")
+		src := s.elemLocs(in, s.locs(in.Args[0]), pointerLike(dst))
 		if s.eng.opts.CharTaint {
 			s.tableLookup(in)
 		}
@@ -207,7 +207,7 @@ func (s *state) transfer(in *sg.Instr) {
 			s.store(in, base, in.Args[2], "[]", nil)
 			return
 		}
-		s.store(in, suffix(base, "[]"), in.Args[2], "", nil)
+		s.store(in, s.elemLocs(in, base, pointerLike(in.Args[2])), in.Args[2], "", nil)
 
 	case ir.OpStore:
 		s.storeAlias(in, s.locs(in.Args[0]), in.Args[1], s.ptrAliasLocs(in.Args[0]))

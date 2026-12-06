@@ -282,6 +282,7 @@ type addrInfo struct {
 	field string
 	index ir.LocalID
 	isIdx bool
+	elem  int // fixedElem of the index
 	pos   ir.Pos
 }
 
@@ -555,7 +556,7 @@ func (c *conv) instr(in ssa.Instruction, blk *ir.Block, b *ssa.BasicBlock) {
 		v := in.(ssa.Value)
 		c.emit(ir.Instr{Op: ir.OpConvert, Dsts: c.dst(v), Args: []ir.LocalID{c.val(convOperand(in))}, Operator: convKind(in), Type: ir.TypeID(typeString(v.Type())), Pos: pos})
 	case *ssa.Slice:
-		c.emit(ir.Instr{Op: ir.OpCopy, Dsts: c.dst(in), Args: []ir.LocalID{c.val(in.X)}, View: true, Pos: pos})
+		c.emit(ir.Instr{Op: ir.OpCopy, Dsts: c.dst(in), Args: []ir.LocalID{c.val(in.X)}, View: true, Index: fromFirst(in), Pos: pos})
 	case *ssa.FieldAddr:
 		base := c.val(in.X)
 		name := fieldName(in.X.Type(), in.Field)
@@ -571,10 +572,10 @@ func (c *conv) instr(in ssa.Instruction, blk *ir.Block, b *ssa.BasicBlock) {
 		if !c.fused[in] {
 			c.emit(ir.Instr{Op: ir.OpAddrOf, Dsts: c.dst(in), Args: []ir.LocalID{base}, Path: []ir.Step{{Kind: ir.StepIndex}}, Pos: pos})
 		} else {
-			c.addr[in] = addrInfo{base: base, index: idx, isIdx: true, pos: pos}
+			c.addr[in] = addrInfo{base: base, index: idx, isIdx: true, elem: fixedElem(in.X, in.Index), pos: pos}
 		}
 	case *ssa.Index:
-		c.emit(ir.Instr{Op: ir.OpIndexLoad, Dsts: c.dst(in), Args: []ir.LocalID{c.val(in.X), c.val(in.Index)}, CharRead: isStringType(in.X.Type()), Pos: pos})
+		c.emit(ir.Instr{Op: ir.OpIndexLoad, Dsts: c.dst(in), Args: []ir.LocalID{c.val(in.X), c.val(in.Index)}, Index: fixedElem(in.X, in.Index), CharRead: isStringType(in.X.Type()), Pos: pos})
 	case *ssa.Lookup:
 		dsts := c.dst(in)
 		if in.CommaOk {

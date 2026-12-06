@@ -57,7 +57,7 @@ func (e *Engine) sharedState(origin string, notes []*Uncertainty) []SharedState 
 	for _, k := range keys {
 		flow := map[string]bool{}
 		for p, em := range e.globals.writerFns[k.g] {
-			if p != k.path && !strings.HasPrefix(p, k.path+"/") && !strings.HasPrefix(k.path, p+"/") {
+			if r, _, _ := pathMatch(k.path, p); r == relNone {
 				continue
 			}
 			for el, fns := range em {
