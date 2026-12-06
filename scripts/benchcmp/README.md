@@ -61,12 +61,24 @@ finding の一致は、source と sink の**ファイル(名前)・行・列**�
 ```
 benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baseline.json]    判定(CI の bench-flow が呼ぶ)
 benchcmp ratchet -rows rows.tsv -update                                   基準を今の結果で書き直す
+benchcmp ratchet -base <base の baseline.json> [-baseline <PR の baseline.json>]   PR の基準が base の基準より悪くなっていないか(PR の CI で呼ぶ)
 ```
 
 - 悪くなった(`silent_miss` か `false_positive` が増えた、`match` が減った)ら、どの言語のどの指標がいくつからいくつになったかを出して失敗する。
 - 良くなった(`silent_miss` か `false_positive` が減った、`match` が増えた)のに基準が今の値と違うときも失敗する。良くなった分を基準に取り込んで、次から守るため。
 - 基準にない言語を測った、基準にある言語を測らなかったときも失敗する(`-update` は測った言語だけ書き、ほかは残す)。
 - 同じ入力は同じ判定になる(乱数や時刻を使わない)。
+
+### 基準そのものの検査(`-base`)
+
+PR の中で `baseline.json` を悪い向きに書き換えれば、測った結果との比較(上)は通ってしまう。そこで PR の CI(`scripts/ci/bench-flow.sh`)は、base のコミットの `baseline.json` と PR のものを比べる。
+
+- どれか 1 つの言語で `silent_miss` か `false_positive` が増えた、`match` が減った、base にあった言語が消えた、のどれかなら失敗し、言語・項目・前後の値を出す。良くなる向き・同じ値は通る。`match_caveat` は見ない。
+- base の sha は ci.yml が env `BASE_SHA` で渡す。取れなかったら失敗にする(黙って通さない)。push(main)では比べるものがないので飛ばし、ログに出す。
+
+### 基準を緩める必要があるとき
+
+rivus-bench の版を上げて正解の行が増えた、などで基準を悪い向きに動かす必要が本当にあるときも、developer は自分では緩めない。PR を止めて質問にし、理由(どの言語のどの項目が、なぜ動くか)を書く。**基準を緩めるのはユーザーが自分で行う**(この検査はそのための歯止めで、通すために検査を弱めることもしない)。
 
 ### 基準の更新の手順
 

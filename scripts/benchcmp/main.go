@@ -7,6 +7,7 @@
 // language, kind and class. README.md has the classes and how the places are compared.
 //
 //	benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baseline.json] [-update]   the ratchet (see ratchet.go and README.md)
+//	benchcmp ratchet -base <baseline.json of the base> [-baseline scripts/bench/baseline.json]   the baseline of a change is not worse than the base's
 //
 // The truth directory holds <fixture>.flow.jsonl; the results directory holds <fixture>.json, the output of `rivus analyze` on that fixture.
 package main
