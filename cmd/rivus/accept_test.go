@@ -94,6 +94,8 @@ func acceptItemsOf(t *testing.T, m map[string]any) acceptResult {
 		for _, k := range machineStatsKeys {
 			delete(st, k)
 		}
+		// slowest_funcs (-pass-stats) is a list of the slowest functions by the clock
+		delete(st, "slowest_funcs")
 		// packages_top (-pass-stats) has the time each package took
 		if pk, ok := st["packages_top"].([]any); ok {
 			for _, row := range pk {
