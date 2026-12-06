@@ -6,8 +6,8 @@
 # fails, and so does a better one while the baseline is not updated in the same change (`make bench-baseline`). In a pull request ($BASE_SHA is set) the baseline
 # itself must not be worse than the one of the base (`benchcmp ratchet -base`); it is a warning, not a failure, only when the change touches
 # scripts/benchcmp/** or scripts/bench/rivus-bench.version and no code of the analysis (scripts/ci/bench-base-mode.sh). A measurement that classified no row fails too.
-# The calls (scripts/ci/bench-calls.sh: calls.tsv, calls.json, calls-summary.md) are measured into the same directory, after the flow of values. They have no ratchet; a row that
-# is not classified, or a language with no row, fails (the failure is kept to the end, so that the ratchet below is still printed).
+# The calls (scripts/ci/bench-calls.sh: calls.tsv, calls.json, calls-summary.md) are measured into the same directory, after the flow of values. They have a ratchet of their own (scripts/bench/calls-baseline.json); a row that
+# is not classified, a language with no row, or a worse count fails (the failure is kept to the end, so that the ratchet below is still printed).
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
 rm -rf "$out"

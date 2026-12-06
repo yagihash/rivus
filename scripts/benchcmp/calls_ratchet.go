@@ -115,12 +115,17 @@ func callsRatchetMain(args []string, stdout, stderr io.Writer) int {
 	basePath := fs.String("baseline", "scripts/bench/calls-baseline.json", "the baseline")
 	update := fs.Bool("update", false, "write the counts into the baseline (the languages that are not in calls.json are kept)")
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
+	warn := fs.Bool("warn", false, "with -base: a baseline that is worse is a warning, not a failure")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	fail := func(err error) int {
 		fmt.Fprintln(stderr, "benchcmp calls-ratchet:", err)
 		return 1
+	}
+	if *warn && *baseBaseline == "" {
+		fmt.Fprintln(stderr, "benchcmp calls-ratchet: -warn needs -base")
+		return 2
 	}
 	if *baseBaseline != "" {
 		if *update || *countsPath != "" {
@@ -135,7 +140,14 @@ func callsRatchetMain(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(err)
 		}
-		if bad := CheckCallsBaselineAgainstBase(base, pr); len(bad) > 0 {
+		if bad := CheckCallsBaselineAgainstBase(base, pr); len(bad) > 0 && *warn {
+			fmt.Fprintln(stdout, "benchcmp calls-ratchet: WARN (the baseline of this change is worse than the one of the base; this change only changes the definition or the ground truth)")
+			for _, s := range bad {
+				fmt.Fprintln(stdout, s)
+			}
+			fmt.Fprintln(stdout, "approve this change only if every moved count is explained in the pull request: see scripts/benchcmp/README.md")
+			return 0
+		} else if len(bad) > 0 {
 			fmt.Fprintln(stderr, "benchcmp calls-ratchet: FAIL (the baseline of this change is worse than the one of the base)")
 			for _, s := range bad {
 				fmt.Fprintln(stderr, s)

@@ -10,7 +10,7 @@
 //	benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baseline.json] [-update]   the ratchet (see ratchet.go and README.md)
 //	benchcmp ratchet -base <baseline.json of the base> [-baseline scripts/bench/baseline.json]   the baseline of a change is not worse than the base's
 //	benchcmp calls-ratchet -counts calls.json [-baseline scripts/bench/calls-baseline.json] [-update]   the ratchet of the calls (see calls_ratchet.go)
-//	benchcmp calls-ratchet -base <calls-baseline.json of the base> [-baseline scripts/bench/calls-baseline.json]   the baseline of the calls of a change is not worse than the base's
+//	benchcmp calls-ratchet -base <calls-baseline.json of the base> [-baseline scripts/bench/calls-baseline.json] [-warn]   the baseline of the calls of a change is not worse than the base's
 //
 // The truth directory holds <fixture>.flow.jsonl; the results directory holds <fixture>.json, the output of `rivus analyze` on that fixture.
 package main

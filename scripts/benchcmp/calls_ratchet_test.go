@@ -142,6 +142,12 @@ func TestCallsRatchetMain(t *testing.T) {
 	if code, out := run("-base", bp, "-baseline", worseBase); code != 1 || !strings.Contains(out, "go: silent_miss 5 -> 6 (worse)") {
 		t.Errorf("worse baseline: %d %s", code, out)
 	}
+	if code, out := run("-base", bp, "-baseline", worseBase, "-warn"); code != 0 || !strings.Contains(out, "WARN") || !strings.Contains(out, "silent_miss 5 -> 6") {
+		t.Errorf("warn: %d %s", code, out)
+	}
+	if code, _ := run("-warn", "-counts", counts); code != 2 {
+		t.Errorf("-warn without -base is a usage error")
+	}
 	if code, out := run("-base", worseBase, "-baseline", bp); code != 0 {
 		t.Errorf("better baseline: %d %s", code, out)
 	}
