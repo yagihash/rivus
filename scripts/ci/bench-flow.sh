@@ -6,6 +6,8 @@
 # fails, and so does a better one while the baseline is not updated in the same change (`make bench-baseline`). In a pull request ($BASE_SHA is set) the baseline
 # itself must not be worse than the one of the base (`benchcmp ratchet -base`); it is a warning, not a failure, only when the change touches
 # scripts/benchcmp/** or scripts/bench/rivus-bench.version and no code of the analysis (scripts/ci/bench-base-mode.sh). A measurement that classified no row fails too.
+# The calls (scripts/ci/bench-calls.sh: calls.tsv, calls.json, calls-summary.md) are measured into the same directory, after the flow of values. They have no ratchet; a row that
+# is not classified, or a language with no row, fails (the failure is kept to the end, so that the ratchet below is still printed).
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
 rm -rf "$out"
@@ -19,6 +21,12 @@ for l in "${langs[@]}"; do
   need_nonzero "rows classified ($l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l { n++ } END { print n + 0 }' "$out/rows.tsv")"
 done
 [ -s "$out/summary.md" ] || die "$out/summary.md is empty"
+# the calls: the Dart extractor that make bench-flow compiled just now (same job, same sources) is used again, not compiled a second time
+calls_status=0
+if [ -z "${RIVUS_DART_EXTRACTOR:-}" ] && [ -x "${BENCH_CACHE:-$TMP_DIR/rivus-bench-cache}/dart/rivus-dart" ] && ! command -v rivus-dart >/dev/null 2>&1; then
+  export RIVUS_DART_EXTRACTOR=${BENCH_CACHE:-$TMP_DIR/rivus-bench-cache}/dart/rivus-dart
+fi
+scripts/ci/bench-calls.sh "$out" || calls_status=$?
 # the ratchet: the counts of the rows against the baseline (a language that is not in the baseline, or not measured, fails)
 # its output (the reason of a FAIL too) goes into summary.md, so that it stays in the artifact; the exit status is the ratchet's
 # benchcmp is built first and then run, not `go run`: the messages of the go command (a toolchain that is downloaded, for one) go to stderr and would mix
@@ -55,5 +63,7 @@ else
   rm -f "$base_file"
 fi
 printf '%s\n' "$base_out" | tee -a "$out/summary.md" >&2
-[ "$ratchet_status" -eq 0 ] && exit "$base_status"
-exit "$ratchet_status"
+[ "$calls_status" -eq 0 ] || log "bench-calls failed (exit $calls_status)"
+[ "$ratchet_status" -eq 0 ] && [ "$base_status" -ne 0 ] && exit "$base_status"
+[ "$ratchet_status" -ne 0 ] && exit "$ratchet_status"
+exit "$calls_status"
