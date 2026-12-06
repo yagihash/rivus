@@ -2,6 +2,7 @@
 # The measurement of the calls: the call graph of rivus (./rivus, built by `make bench-calls`) on the fixtures of rivus-bench, compared with the calls of its ground truth (truth/<lang>/*.calls.jsonl).
 # Usage: scripts/bench/calls.sh [output directory (default: bench-out)]
 # Writes <dir>/calls.tsv (a line per call of the ground truth, and per extra edge), <dir>/calls-summary.md (the counts, headed by the commit of rivus and the one of rivus-bench) and <dir>/calls.json (the counts).
+# BENCH_ANALYSIS_DIR (optional): where the flow measurement kept the output of rivus analyze, read instead of running it again (scripts/ci/bench-flow.sh sets it).
 # BENCH_LANGS (default go,dart) is the list of languages: a language that cannot be run here fails the run, it is never skipped. RIVUS_BENCH: see fetch.sh.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -32,7 +33,7 @@ esac
 mkdir -p "$out"
 body=$(mktemp "${TMPDIR:-/tmp}/bench-calls-summary.XXXXXX")
 trap 'rm -f "$body"' EXIT
-go run ./scripts/benchcmp calls -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" -tsv "$out/calls.tsv" -json "$out/calls.json" -summary "$body"
+go run ./scripts/benchcmp calls ${BENCH_ANALYSIS_DIR:+-analysis-dir "$BENCH_ANALYSIS_DIR"} -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" -tsv "$out/calls.tsv" -json "$out/calls.json" -summary "$body"
 {
   echo "# rivus: the calls"
   echo

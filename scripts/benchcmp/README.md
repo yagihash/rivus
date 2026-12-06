@@ -165,3 +165,13 @@ CI の `bench-flow` ジョブ(と `pages.yml`)は、値の流れの計測のあ�
 
 - 2 回の一致: CI の 1 ジョブの中で `BENCH_CALLS_REPEAT=1` で 2 回走らせ(Go・Dart の 658 行)、`calls.tsv` と `calls.json` はバイト列まで同じだった。
 - 時間: `bench-flow` ジョブは約 3.5〜4.7 分から約 10.8 分に増えた(Measure の 1.5〜2 分が 8.5 分に。呼び出しの計測は 1 回 約 6〜7 分で、ほとんどが Dart)。`pages.yml` の計測も同じだけ延びる。
+
+#### bench-flow ジョブの時間を戻す(G8)
+
+G6 で延びた `bench-flow` ジョブ(main: Measure 2.5 分 → 9.6 分、ジョブ全体 4.6 分 → 11.9 分)を戻すため、`rivus analyze -detail summary` の重複をなくした。値の流れの計測と呼び出しの計測は、同じフラグ(`rivusFlags`)・同じルール・同じ `-detail summary` で `analyze` を走らせていた。
+
+- `benchcmp -analysis-dir DIR` は、フィクスチャごとの `analyze` の出力を `DIR/<lang>/<fixture>.analysis.json` に残す。`benchcmp calls -analysis-dir DIR` は、そのファイルがあればそれを読み、無ければ今までどおり `analyze` を走らせる。
+- `scripts/ci/bench-flow.sh` だけが `BENCH_ANALYSIS_DIR` を決めて(`flow.sh` と `calls.sh` が `-analysis-dir` に渡す)、抽出を 3 回から 2 回(値の流れの `analyze`、呼び出しの `index`)に減らす。`make bench-flow` と `make bench-calls` を単独で動かすときは `BENCH_ANALYSIS_DIR` が空なので、今までと同じ(それぞれ自分で `analyze` を走らせる)。
+- `BENCH_CALLS_REPEAT=1` の 2 回目は `BENCH_ANALYSIS_DIR` を外して走らせる(2 回目は全部やり直す)。
+- `index` と `analyze` を 1 回にする案(`analyze` にグラフを書かせる)は採っていない。`rivus index -taint` のグラフは解析のあとに書かれ、関数の値のセルから見つかった候補の辺が入る(`cmd/rivus/analyze.go`)ので、辺が変わりうる。
+- 出力の一致(Go のみ、rivus-bench 5c4aa164、rivus はこの変更): 別々に走らせたものと、`BENCH_ANALYSIS_DIR` で走らせたものの `rows.tsv`、`calls.tsv`、`calls.json` はバイト列まで同じ。呼び出しの計測は 1 分 50 秒から 1 分 32 秒(Go、手元)。CI の時間は PR の本文に書く。

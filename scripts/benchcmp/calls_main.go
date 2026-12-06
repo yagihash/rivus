@@ -21,6 +21,7 @@ func callsMain(args []string, stdout, stderr io.Writer) int {
 	tsvFile := fs.String("tsv", "", "write the table of the rows to this file (- is the standard output)")
 	summaryFile := fs.String("summary", "-", "write the Markdown summary to this file (- is the standard output, empty is none)")
 	jsonFile := fs.String("json", "", "write the counts per language as JSON to this file (- is the standard output)")
+	fs.StringVar(&analysisDir, "analysis-dir", "", "read the output of rivus analyze that the table of the flows kept here (benchcmp -analysis-dir) instead of running it again")
 	addLangFlags(fs)
 	if err := fs.Parse(args); err != nil {
 		return 2

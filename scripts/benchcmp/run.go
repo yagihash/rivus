@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -28,14 +27,34 @@ func analyze(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*Result
 	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
 		return nil, err
 	}
-	var stdout, stderr bytes.Buffer
-	args := append(append([]string{"analyze"}, rivusFlags...), "-detail", "summary", "-rules", rulesFile)
-	cmd := exec.Command(rivus, append(args, lang.Args(bench, fixture)...)...)
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("rivus analyze: %w: %s", err, strings.TrimSpace(stderr.String()))
+	out, err := runRivus(rivus, append(append(append([]string{"analyze"}, rivusFlags...), "-detail", "summary", "-rules", rulesFile), lang.Args(bench, fixture)...)...)
+	if err != nil {
+		return nil, fmt.Errorf("rivus analyze: %w", err)
 	}
-	return ParseResult(&stdout, src)
+	if err := saveAnalysis(lang, fixture, out); err != nil {
+		return nil, err
+	}
+	return ParseResult(bytes.NewReader(out), src)
+}
+
+// analysisDir (-analysis-dir) is a directory where the flow measurement keeps what rivus analyze printed, for the measurement of the calls to read
+// instead of running the same analysis again (the same flags, rules and detail). Empty: nothing is kept or read, each measurement runs rivus alone.
+var analysisDir string
+
+func analysisFile(lang Lang, fixture string) string {
+	return filepath.Join(analysisDir, lang.Name, fixture+".analysis.json")
+}
+
+// saveAnalysis keeps the output of rivus analyze of a fixture in analysisDir (no-op when it is not set).
+func saveAnalysis(lang Lang, fixture string, out []byte) error {
+	if analysisDir == "" {
+		return nil
+	}
+	f := analysisFile(lang, fixture)
+	if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(f, out, 0o600)
 }
 
 // runBench analyses every fixture that has a ground truth (truth/<lang>/<fixture>.flow.jsonl) and returns its rows, classified and sorted. The fixtures
