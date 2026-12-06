@@ -1,4 +1,6 @@
-# rivus-bench v0.3.0: 文字列の行の数と、値の型ごとの分類
+# 文字列の行の数と、値の型ごとの分類(版をまたぐ記録。rivus-bench v0.3.0 から。v0.4.0 の節は下)
+
+(旧名 `string-rows-v030.md`。v0.4.0 の節が入ったので、版をまたぐ記録として `string-rows.md` にした。)
 
 - rivus: `1767ba86`(この PR の作業ツリー。rivus の解析は変えていない)
 - rivus-bench: v0.3.0(`a9301d17`、`scripts/bench/rivus-bench.version`)。前は v0.2.0(`5c4aa164`)

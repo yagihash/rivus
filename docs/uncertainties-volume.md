@@ -136,7 +136,7 @@ jq '([.findings[]|(.uncertainties//[])[]|select(.position.file!="")|[.kind,(.sym
 jq -r '.uncertainties[]|select(.kind=="depth_limit")|.detail|split(":")[0]|.[0:30]' result.json | sort | uniq -c | sort -rn
 
 # プロジェクトか依存か(パッケージの一覧との照合。func のない件は別。名前の最後の「.」から後ろだけを落とすので、gopkg.in/yaml.v3 のように最後の要素にドットのあるパッケージも取り違えない)
-jq '.packages as $p | [.uncertainties[]|select(.func!=null)|.func|(if startswith("(") then sub("^\\(\\*?";"")|sub("\\)\\.[^./]*$";"") else . end)|sub("\\.[^./]*$";"")|select(IN($p[]))]|length' result.json
+jq '.packages as $p | [.uncertainties[]|select(.func!=null)|.func|sub("\\[.*$";"")|(if startswith("(") then sub("^\\(\\*?";"")|sub("\\)\\.[^./]*$";"") else . end)|sub("\\.[^./]*$";"")|select(IN($p[]))]|length' result.json
 ```
 
 ### 手元の例: `testdata/go-curated`
