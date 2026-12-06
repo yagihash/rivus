@@ -2,6 +2,9 @@
 # Checks scripts/ci/pages-build.sh on a sample of the output of bench-flow: the same commit twice (one line of history), another commit (two),
 # no history (starts empty), and an empty artifact (fails). Usage: scripts/ci/pages-build_test.sh
 source "$(dirname "$0")/lib.sh"
+# scripts/ci/scale-watch.sh (called by pages-build.sh) must not run here, whatever event runs this test (a push to main runs it with GITHUB_EVENT_NAME=push)
+export GITHUB_EVENT_NAME=pull_request
+unset SCALE_WATCH_FORCE
 t=$(mktemp -d "$TMP_DIR/pages-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
 mk() { # <dir> <rivus sha>
@@ -84,8 +87,6 @@ mkdir "$t/empty"
 ! scripts/ci/pages-build.sh "$t/empty" "$t/site2" >/dev/null 2>&1 || die "an empty artifact passed"
 # The scale watch: pages-build.sh runs scripts/ci/scale-watch.sh (it does not run unless the event is a push; here it is not), and takes the scale.json that is in the artifact
 # into the history (one more field on the line), coverage.json and the page. A line of a commit that had no scale has no such field.
-export GITHUB_EVENT_NAME=pull_request
-unset SCALE_WATCH_FORCE
 check "no scale field without a measurement" "$(jq -c 'has("scale")' "$t/site/history.jsonl" | sort -u | paste -sd, -)" false
 check "scale of coverage.json without a measurement" "$(jq -c .scale "$t/site/coverage.json")" null
 grep -q '規模の見張り' "$t/site/index.html" || die "no section of the scale watch without a measurement"
