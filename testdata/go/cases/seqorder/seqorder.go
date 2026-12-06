@@ -125,6 +125,7 @@ func RangeSameIndexN() {
 	lib.Sink(s[1])
 }
 
+// the same for a slice of numbers: the loop writes to the slice it ranges over
 func RangeIntU() {
 	s := []int{10, len(lib.Source())}
 	c := 30
@@ -136,4 +137,52 @@ func RangeIntU() {
 		r += v
 	}
 	println(r)
+}
+
+// a send after the receive does not change the value received
+func ChanAfterN() {
+	ch := make(chan string, 2)
+	ch <- lib.Source()
+	lib.Sink(<-ch)
+	ch <- "b"
+}
+
+// the other send is in a branch that does not lead to the receive
+func ChanOtherBranchN(c bool) {
+	ch := make(chan string, 2)
+	if c {
+		ch <- lib.Source()
+		lib.Sink(<-ch)
+	} else {
+		ch <- "b"
+	}
+}
+
+// two sends in two branches, both lead to the receive: which one ran is not known
+func ChanBranchU(c bool) {
+	ch := make(chan string, 2)
+	if c {
+		ch <- lib.Source()
+	} else {
+		ch <- "b"
+	}
+	lib.Sink(<-ch)
+}
+
+// a send in a loop, before the receive
+func ChanLoopU(n int) {
+	ch := make(chan string, 2)
+	for i := 0; i < n; i++ {
+		ch <- lib.Source()
+	}
+	lib.Sink(<-ch)
+}
+
+// the receive is in the loop, and so is the send after it: the next iteration receives what an earlier send left
+func ChanRecvLoopU(n int) {
+	ch := make(chan string, 2)
+	for i := 0; i < n; i++ {
+		lib.Sink(<-ch)
+		ch <- lib.Source()
+	}
 }
