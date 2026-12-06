@@ -375,8 +375,16 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
       (n is PropertyAccess && n.target is SuperExpression) ||
       (n is BinaryExpression && n.leftOperand is SuperExpression) ||
       (n is IndexExpression && n.target is SuperExpression);
-  if (isMethod && !isSuper) {
-    final cls = el.enclosingElement as InterfaceElement;
+  final cls = isMethod ? el.enclosingElement as InterfaceElement : null;
+  // A member of a class of the project that has one candidate is called directly (a closed world: see Program.singleRootCandidate)
+  final single = isMethod && !isSuper ? f.prog.singleRootCandidate(el, cls!) : null;
+  if (single != null) {
+    callee_
+      ..['kind'] = 'static'
+      ..['func'] = single
+      ..['symbol'] = sym
+      ..['recv'] = true;
+  } else if (isMethod && !isSuper) {
     callee_
       ..['kind'] = 'dynamic'
       ..['symbol'] = sym

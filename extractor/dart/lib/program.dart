@@ -73,6 +73,10 @@ class Program {
   final methods = <String, List<MethodImpl>>{}; // by member name
   final types = <String, Set<String>>{}; // a class -> the types it extends, implements, mixes in
   final classes = <InterfaceElement>{}; // every class, mixin and enum read, for the members that a class inherits
+  /// The classes, mixins, enums and extension types declared in the files of the project itself (not of a dependency read).
+  /// A dependency does not import the project, so none of its classes is a subtype of one of these: every override of a
+  /// member of one of them is in a file that is read (the closed world that [singleRootCandidate] relies on).
+  final rootClasses = <InterfaceElement>{};
   final boundDone = <String>{}; // the bound-method functions (a tear-off of an instance method) already written
   final bodies = <String>{}; // the symbols of what has a body here
   /// The constructors that are written out: the ones that have something to do, and the ones that a
@@ -122,6 +126,18 @@ class Program {
       }
     }
     return out.toList()..sort();
+  }
+
+  /// The one function that a call of the instance member [m] reaches, when that is certain enough to call it directly:
+  /// the member is declared by a class of the project (not a dependency's), and there is exactly one candidate, which
+  /// has a body here. The assumption is a closed world: the code that is read holds every subclass of a class of the
+  /// project, since a dependency cannot import the project. (Code that is not read, such as the tests when they are
+  /// left out, could still subclass it; that is the assumption.) Null otherwise: the call stays dynamic.
+  String? singleRootCandidate(ExecutableElement m, InterfaceElement cls) {
+    if (!rootClasses.contains(cls.baseElement)) return null;
+    final c = candidates(m, cls);
+    if (c.length != 1 || !bodies.contains(c.single)) return null;
+    return c.single;
   }
 }
 

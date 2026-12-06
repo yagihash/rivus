@@ -241,7 +241,7 @@ Future<void> extract(String root, StringSink sink,
   }
   units.sort((a, b) => a.file.compareTo(b.file));
   for (final u in units) {
-    u.unit.accept(_Index(prog));
+    u.unit.accept(_Index(prog, dep: u.dep));
   }
   replacedLibs.sort((a, b) => a.uri.toString().compareTo(b.uri.toString()));
   for (final lib in replacedLibs) {
@@ -439,8 +439,9 @@ bool _skipped(String root, String path) {
 
 /// Pass 1: which functions have a body, and which class has which method.
 class _Index extends RecursiveAstVisitor<void> {
-  _Index(this.prog);
+  _Index(this.prog, {this.dep = false});
   final Program prog;
+  final bool dep; // the file is a dependency's: its classes are not the project's own (Program.rootClasses)
 
   void _note(Element? el, FunctionBody? body) {
     if (el == null || body == null || body is EmptyFunctionBody || body is NativeFunctionBody) return;
@@ -500,6 +501,7 @@ class _Index extends RecursiveAstVisitor<void> {
   void _type(InterfaceElement? el) {
     if (el == null) return;
     prog.classes.add(el);
+    if (!dep) prog.rootClasses.add(el);
     final supers = <DartType?>[el.supertype, ...el.interfaces, ...el.mixins];
     if (el is MixinElement) supers.addAll(el.superclassConstraints);
     final out = prog.types[typeId(el.thisType)] ??= {};
