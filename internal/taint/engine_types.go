@@ -74,7 +74,7 @@ const DefaultSCCCoarsen = 5500
 
 // DefaultOptions are the defaults.
 func DefaultOptions() Options {
-	return Options{K: 3, DepK: 2, SCCCoarsenN: DefaultSCCCoarsen, MaxPasses: 12, Budget: 400000, FuncTimeout: 30 * time.Second, PassStatsTop: 20}
+	return Options{K: 3, DepK: 2, SCCCoarsenN: DefaultSCCCoarsen, MaxPasses: 12, Budget: 400000, FuncTimeout: 60 * time.Second, PassStatsTop: 20}
 }
 
 // Engine runs the whole-program analysis.
