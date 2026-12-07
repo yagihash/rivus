@@ -147,8 +147,35 @@ scripts/ci/pages-build.sh "$t/cb" "$t/sitecb" >/dev/null 2>&1 || die "an artifac
 check "combos: silent_miss of a context" "$(jq '.combos.flow.go.contexts.call.classes.silent_miss' "$t/sitecb/coverage.json")" 1
 check "combos: calls of a context" "$(jq '.combos.calls.go.contexts.call.edge' "$t/sitecb/coverage.json")" 3
 check "combos: no truth" "$(jq -c '.combos.no_truth' "$t/sitecb/coverage.json")" '["rust"]'
-check "combos: not in the history" "$(jq -c 'has("combos")' "$t/sitecb/history.jsonl")" false
 [ -s "$t/sitecb/latest/combos.json" ] || die "combos.json is not in latest/"
+# the history has the totals per language (not the contexts); a line of before (no combos) is read, and an artifact without combos.json adds a line without the field
+check "combos: totals in the history" "$(jq -c '.combos | [.flow.go.rows, .flow.go.total.silent_miss, .calls.go.edge, (.flow.go | has("contexts"))]' "$t/sitecb/history.jsonl")" '[2,1,3,false]'
+check "combos: no field in a line without them" "$(jq -c 'has("combos")' "$t/site/history.jsonl" | sort -u)" false
+# the page: a section with the tables of the flow and of the calls per language and context, the silent_miss marked, and the history; none without combos.json
+cbi=$t/sitecb/index.html
+grep -q 'id="combos"' "$cbi" || die "no section of the combos"
+grep -q 'id="combos-flow"' "$cbi" || die "no table of the flow of the combos"
+grep -q 'id="combos-calls"' "$cbi" || die "no table of the calls of the combos"
+check "combos: rows of the flow table (a context and the total)" "$(sed -n 's/.*<table id="combos-flow">\(.*\)<\/table><p class="sub">列の印.*/\1/p' "$cbi" | grep -o '<tr class="[a-z]*"><td>go</td>' | wc -l | tr -d ' ')" 2
+grep -q '<tr class="first"><td>go</td><td>call</td><td class="r">2</td>' "$cbi" || die "no row of the context call"
+grep -q '<td class="r ngr">1</td>' "$cbi" || die "the silent_miss of a context is not marked"
+grep -q 'combos-flow.*<th class="r k k-silent_miss" title="サイレントな見逃し"><span class="sw " aria-hidden="true"></span></th><th class="r k k-false_positive"' "$cbi" || die "the classes of the combos are not in the order of the weight"
+grep -q '<div class="mini" role="img" aria-label="サイレントな見逃し 1, 正しく検出 1">' "$cbi" || die "no band of a context"
+grep -q '正解が無い言語(rust)' "$cbi" || die "no note of the languages without truth"
+grep -q 'href="latest/combo-rows.tsv"' "$cbi" || die "no link to combo-rows.tsv"
+grep -q 'コミットごとの推移(1)' "$cbi" || die "no history of the combos"
+! grep -q 'id="combos"' "$t/site/index.html" || die "a section of the combos without combos.json"
+# the history of the combos leaves out the lines without them
+mk "$t/cb2" cbcb; cp "$t/cb/combos.json" "$t/cb2/"
+cp "$t/sitecb/history.jsonl" "$t/hcb"; echo '{"rivus":"oldold","rivus_bench":"x","total":{"silent_miss":3},"langs":{"go":{"silent_miss":3}}}' > "$t/sitecb/history.jsonl"; cat "$t/hcb" >> "$t/sitecb/history.jsonl"
+scripts/ci/pages-build.sh "$t/cb2" "$t/sitecb" >/dev/null 2>&1 || die "a second artifact with combos.json failed"
+grep -q 'コミットごとの推移(2)</summary><table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th class="r">行</th>' "$cbi" || die "the history of the combos does not have the two lines with them"
+# a language name with special characters is escaped in the tables of the combos
+mk "$t/cbx" cbxx
+jq '.flow["a<b"] = .flow.go' "$t/cb/combos.json" > "$t/cbx/combos.json"
+scripts/ci/pages-build.sh "$t/cbx" "$t/sitecbx" >/dev/null 2>&1 || die "a special language name in combos.json failed"
+grep -q '<td>a&lt;b</td>' "$t/sitecbx/index.html" || die "the language name of the combos is not escaped"
+! grep -q '<td>a<b</td>' "$t/sitecbx/index.html" || die "a language name of the combos is in the page as it is"
 printf '[]\n' > "$t/cb/combos.json"
 ! scripts/ci/pages-build.sh "$t/cb" "$t/sitecb2" >/dev/null 2>&1 || die "a combos.json without flow passed"
 # An artifact from before the fields (rows.tsv with 10 columns) and an old history line without them: unknown, not 0, and the page is built.
