@@ -1,0 +1,75 @@
+package stdcallsret
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+
+	"example.com/cases/lib"
+)
+
+// What a method that the standard library calls returns goes into the result of the library function (the B direction of
+// stdcalls: a String() that returns a source, and fmt.Sprintf's result reaches a sink).
+
+type strSrc struct{}
+
+func (strSrc) String() string {
+	return lib.Source() // @source(ret_string)
+}
+
+func Sprintf() {
+	lib.Sink(fmt.Sprintf("%v", strSrc{})) // @sink(ret_string)
+}
+
+type errSrc struct{}
+
+func (errSrc) Error() string {
+	return lib.Source() // @source(ret_error)
+}
+
+func Println() {
+	lib.Sink(fmt.Sprintln(errSrc{})) // @sink(ret_error)
+}
+
+type errSrc2 struct{}
+
+func (errSrc2) Error() string {
+	return lib.Source() // @source(ret_errorf)
+}
+
+func Errorf() {
+	err := fmt.Errorf("%v", errSrc2{})
+	lib.Sink(err.Error()) // @sink(ret_errorf)
+}
+
+type strSrc2 struct{}
+
+func (strSrc2) String() string {
+	return lib.Source() // @source(ret_fprintf)
+}
+
+func Fprintf() {
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "%v", strSrc2{})
+	lib.Sink(b.String()) // @sink(ret_fprintf)
+}
+
+type wrapped struct{}
+
+func (wrapped) Error() string { return "" }
+func (wrapped) Unwrap() error {
+	return errors.New(lib.Source()) // @source(ret_unwrap)
+}
+
+func Unwrap() {
+	lib.Sink(errors.Unwrap(wrapped{}).Error()) // @sink(ret_unwrap)
+}
+
+// A method that returns a clean string does not make the result tainted.
+type clean struct{}
+
+func (clean) String() string { return "clean" }
+
+func Clean() {
+	lib.Sink(fmt.Sprintf("%v", clean{}))
+}
