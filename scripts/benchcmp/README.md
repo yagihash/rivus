@@ -160,6 +160,10 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 
 ### `extra_unprobed`(正解が持てない辺)
 
+**v0.5.0 から**: v0.5.0 で、本体の無いコンストラクタへの呼び出しは静的な行になったので、次の節の比べ方で行に合う辺は `extra_unprobed` にならない。v0.5.0 の Dart の `extra_unprobed` は **0**(v0.4.0 では 40 行)。見分ける仕組み(`CallResult.unprobed`、`dartBodiless`、`_bodiless_ctors.json` の読み込み)は**残す**: 静的な行にも無い呼び出し(tear-off を通る呼び出し。行が無い)の辺が、`extra` ではなく `extra_unprobed` に出るため。無くすと、その辺は rivus の間違いに見える。いまのフィクスチャには、そういう辺は無い。
+
+以下は v0.3.0〜v0.4.0 のときの説明(いまも、残した仕組みの説明として正しい)。
+
 `extra` のうち、呼び先が **プローブの無いコンストラクタ** の辺は、`extra` に数えず、`extra_unprobed` に数える(G8 の (b))。rivus-bench は、本体のある関数にだけプローブ(`p('fixture.dart:L:C name')`)を入れ、プローブのある関数への呼び出しだけを正解に記録する。本体の無いコンストラクタは、呼ばれても正解に行が出ない。rivus の辺は事実であって、誤りでも正しいとも決めない。
 
 決まり(`CallResult.unprobed`。型の名前や数には頼らない): rivus-bench v0.3.0 の `truth/dart/_bodiless_ctors.json`(本体の無い Dart のコンストラクタの一覧。範囲は rivus-bench の DESIGN.md §3。要素は `fixture`、`line`、`col`、`type`、`name`、`kind`)に、呼び先があること(`Lang.Bodiless`。いまは Dart だけ。`dartBodiless`)。
@@ -173,6 +177,17 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 
 **rivus-bench に返すこと**: 本体の無いコンストラクタ(既定のもの、`C();`、`C(this.x);`、初期化子リストだけのもの、`extension type` の表現のコンストラクタ)への呼び出しは、正解に入らない。入れるなら行を出す。入れないなら、「コンストラクタの呼び出しは、本体を持つものだけを記録する」とドキュメントに書く。
 
+### `derived: static` の行(静的な行。rivus-bench v0.5.0)
+
+v0.5.0 の `truth/dart/*.calls.jsonl` には、本体の無いコンストラクタへの呼び出しの行(116 行。rivus-bench #407)が入る。どの行にも `"derived": "static"` が付く。実行で取った行ではなく、源から読んだ行で、実行が届かないコードの呼び出しの行もありうる(rivus-bench の DESIGN.md §3「Constructors without a body」)。tear-off を通る呼び出しには行が無い。
+
+`benchcmp calls` は `derived` を読み(`static` 以外の値は失敗)、この行を実行で取った行と**分けて**数える。class は `static_edge`(辺がある)、`static_uncertain`(辺は無いが、その位置に uncertainty がある)、`static_silent_miss`(辺も uncertainty も無い)。`calls.tsv` の class の列、`calls.json` の欄(`static_edge`、`static_uncertain`、`static_silent_miss`)、`calls-summary.md` の「静的」の 3 列に出る。実行で取った行の数(`lines`、`edge`、`silent_miss`、暗黙の欄)には入れない。基準(`calls-baseline.json`)も、いまは静的な行を守らない(読むだけ)。
+
+比べ方は実行で取った行と同じ(呼ぶ位置の行、呼び先の位置)で、次の 2 つだけ、静的な行に限って広げる。どちらも、コンパイラが作るコンストラクタ(`class Box {}` の `Box()`)には位置が無く、rivus がそれを `1:1` に置くため。
+
+1. 呼び先: rivus の呼び先が `1:1` で、名前(`T`、`T.new`)が行の名前と同じなら、行の呼び先(クラスの宣言の位置)に合う。
+2. 呼ぶ位置: 行の kind が `super-ctor`(クラスの暗黙のコンストラクタが、親クラスのコンストラクタを呼ぶ行)なら、rivus の辺の呼ぶ位置が `1:1` でも合う(呼び先は比べる)。
+
 ### 出力
 
 `rivus` 側の事実は `detail` 列に出る: `edge` / `implicit_edge` / `extra` は辺の種類(`static`、`interface`、`value`。複数ならカンマ区切り)、それ以外は、その位置の uncertainty の種類(カンマ区切り)。出どころを前に付ける: 分析の uncertainty は `analysis:<kind>`(`analysis:unresolved_callee` など)、グラフの印は `graph:<reason>`(`graph:no_candidates`)。
@@ -183,7 +198,7 @@ make bench-calls        # scripts/bench/calls.sh: rivus-bench at the commit of r
 ```
 
 - `-tsv` の列: lang, fixture, site, callee, implicit, class, detail。並びは lang, fixture, site, callee の順。`extra` / `extra_unprobed` の行の `callee` は、辺の呼び先の宣言の位置と名前、`implicit` は false。
-- `-summary`(既定は標準出力)は言語ごとの表、`-json` は言語ごとの数(`lines`、`edge`、`uncertain`、`silent_miss`、`implicit_edge`、`implicit_no_edge`、`extra`、`extra_unprobed`)。
+- `-summary`(既定は標準出力)は言語ごとの表、`-json` は言語ごとの数(`lines`、`edge`、`uncertain`、`silent_miss`、`implicit_edge`、`implicit_no_edge`、`extra`、`extra_unprobed`、`static_edge`、`static_uncertain`、`static_silent_miss`)。
 - フィクスチャごとに `rivus analyze -detail summary -graph`(uncertainty と、辺を持つグラフ)と `rivus graph calls`(辺)を、値の流れの計測と同じフラグ(`-numeric-taint` など。`rivusFlags`)と同じルールで動かす。解析が不完全、または時計の上限が効いたときは失敗にする。
 - 正解の行の数と、分類した行の数が合わなければ失敗にする(分類できない行を黙って落とさない)。フィクスチャが無い言語、解析できない言語も失敗で、飛ばさない。
 - 同じ入力は同じ出力になる(行は決まった順、乱数と時刻を使わない)。
@@ -198,7 +213,7 @@ make bench-calls        # scripts/bench/calls.sh: rivus-bench at the commit of r
 | `implicit_no_edge` | 低いほど良い | 守る(暗黙の呼び出しの辺の抜け。`silent_miss` には混ぜない) |
 | `edge` | 高いほど良い | 守る |
 | `implicit_edge` | 高いほど良い | 守る |
-| `uncertain`、`extra`、`extra_unprobed`、`lines` | | 読むだけ(判定しない)。`calls-summary.md` と Pages で見る |
+| `uncertain`、`extra`、`extra_unprobed`、`static_*`、`lines` | | 読むだけ(判定しない)。`calls-summary.md` と Pages で見る |
 
 - `uncertain` を守らないのは、`silent_miss` が `uncertain` へ動くのは「静かな抜けが減った」で、`edge` が増えれば `uncertain` は減るため。`extra` は rivus の間違いの数だが、正解が持たない辺も混ざる(`extra_unprobed` と、範囲の外の辺)ので、読むだけにする。`extra_unprobed` は、正解が持てない辺(プローブの無いコンストラクタへの辺。rivus-bench は本体のある関数にだけプローブを入れる)で、rivus の良し悪しを表さないので、読むだけにする。`lines` は正解(rivus-bench)で決まり、rivus の良し悪しではない。正解の側の抜けの欄(今は `extra_unprobed`)が増えたときは、その欄が rivus の良し悪しを表すかで、守るか読むだけかを決める。
 - 悪くなった数があると失敗する。良くなった数があっても、基準を書き換えるまで失敗する(`benchcmp calls-ratchet -counts bench-out/calls.json -update` で書き換え、同じ PR でコミットする)。言語が片方にしか無いとき、`calls.json` の言語に正解の行が 0 のときも失敗する。成功したときは、比べた言語と行の数(`go: 264 lines, ...`)を出す。
