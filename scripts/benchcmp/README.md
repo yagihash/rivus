@@ -83,6 +83,7 @@ finding の一致は、source と sink の**ファイル(名前)・行・列**�
 
 ```
 benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baseline.json]    判定(CI の bench-flow が呼ぶ)
+benchcmp ratchet -rows rows.tsv -langs go,dart                                       測った言語の部分集合だけを基準と比べる(言語ごとに分けたジョブ用。`calls-ratchet` にもある)。`-langs` に書いた言語が測られていない・基準に無い・行が 0 のときは失敗にし、書いていない言語を測っていてもやはり失敗にする。`-update` と `-base` とは使えない。CI のスクリプトは `BENCH_LANGS` をそのまま渡す
 benchcmp ratchet -rows rows.tsv -update                                   基準を今の結果で書き直す
 benchcmp ratchet -base <base の baseline.json> [-baseline <PR の baseline.json>] [-warn [-rows rows.tsv]]   PR の基準が base の基準より悪くなっていないか(PR の CI で呼ぶ)
 ```

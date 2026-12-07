@@ -53,7 +53,7 @@ baseline=${BENCH_CALLS_BASELINE:-scripts/bench/calls-baseline.json}
 benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
 ratchet_status=0
-ratchet_out=$("$benchcmp" calls-ratchet -counts "$out/calls.json" -baseline "$baseline" 2>&1) || ratchet_status=$?
+ratchet_out=$("$benchcmp" calls-ratchet -counts "$out/calls.json" -baseline "$baseline" -langs "$BENCH_LANGS" 2>&1) || ratchet_status=$?
 # a pass says the languages and the lines it compared: a pass that compared nothing is not a pass
 if [ "$ratchet_status" -eq 0 ]; then
   IFS=, read -ra langs <<<"$BENCH_LANGS"
