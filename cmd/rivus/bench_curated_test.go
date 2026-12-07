@@ -482,7 +482,8 @@ func (c curatedCounts) assumedCalls() map[string]bool {
 }
 
 // checkAssumedCall holds what C-7 promises: a closure that is given away has the assumed_call at the
-// place it was made; a closure that is only called there (the call, go, defer) has none.
+// place it was made; a closure that is only called there (the call, go, defer), or that is given only to functions of
+// the project which call it (G18: they bind what it captured), has none.
 func checkAssumedCall(t *testing.T, c curatedCounts, pkg string, given, seen []string) {
 	t.Helper()
 	have := c.assumedCalls()
@@ -493,7 +494,7 @@ func checkAssumedCall(t *testing.T, c curatedCounts, pkg string, given, seen []s
 	}
 	for _, f := range seen {
 		if have[pkg+f] {
-			t.Errorf("%s%s: assumed_call for a closure that is only called where it is made (it would be applied twice)", pkg, f)
+			t.Errorf("%s%s: assumed_call for a closure that the calls bind (it would be applied twice)", pkg, f)
 		}
 	}
 }
@@ -509,9 +510,11 @@ func TestCuratedGo(t *testing.T) {
 	c := checkCurated(t, dir)
 	t.Logf("go-curated: %d flows to find, %d sinks to keep quiet, %d flows not found yet (@miss: %d silent, %d with a trace), %d reported wrongly (@fp), %d flows of other sources into noisy sinks (@noisy)", c.detect, c.quiet, c.miss, c.missSilent, c.missTrace, c.fp, c.noisy)
 	logSilentMisses(t, "go-curated", c)
+	// a closure that is given to a helper of the project that calls it (runCb, runWith, ...) is bound where it is called: the
+	// closure value carries what it captured (G18, internal/taint/capcells.go), and it is not applied where it is made too
 	checkAssumedCall(t, c, "curated/api.",
-		[]string{"capRunA", "capRunB", "capWrite", "capNested", "capLoop", "capTwo", "mkRun", "capLate", "capSeenAndPassed", "capResult"},
-		[]string{"capInline", "capGo", "capDefer"})
+		[]string{"mkRun"},
+		[]string{"capInline", "capGo", "capDefer", "capRunA", "capRunB", "capWrite", "capNested", "capLoop", "capTwo", "capLate", "capSeenAndPassed", "capResult"})
 	checkOffSource(t, c, maxGoOffSource)
 	if c.detect < 15 || c.quiet < 8 {
 		t.Errorf("the project has shrunk: %+v", c)
@@ -577,8 +580,8 @@ func TestCuratedDart(t *testing.T) {
 	t.Logf("dart-curated: %d flows to find, %d sinks to keep quiet, %d flows not found yet (@miss: %d silent, %d with a trace), %d reported wrongly (@fp), %d flows of other sources into noisy sinks (@noisy)", c.detect, c.quiet, c.miss, c.missSilent, c.missTrace, c.fp, c.noisy)
 	logSilentMisses(t, "dart-curated", c)
 	checkAssumedCall(t, c, "package:curated/callbacks.dart#",
-		[]string{"button_a", "button_b", "timer_run", "seen_and_passed"},
-		[]string{"inline_only", "inline_literal"})
+		[]string{"button_a", "button_b", "timer_run"},
+		[]string{"inline_only", "inline_literal", "seen_and_passed"})
 	checkOffSource(t, c, maxDartOffSource)
 	if c.detect < 70 || c.quiet < 35 {
 		t.Errorf("the project has shrunk: %+v", c)

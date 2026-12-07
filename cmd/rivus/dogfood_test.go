@@ -28,7 +28,7 @@ func TestDogfood(t *testing.T) {
 	for _, v := range []struct {
 		goos, flows string
 		capture     int
-	}{{"linux", "testdata/dogfood-flows.txt", 65}, {"darwin", "testdata/dogfood-flows-darwin.txt", 65}} {
+	}{{"linux", "testdata/dogfood-flows.txt", 0}, {"darwin", "testdata/dogfood-flows-darwin.txt", 0}} {
 		t.Run(v.goos, func(t *testing.T) { checkDogfood(t, v.goos, v.flows, v.capture) })
 	}
 }
@@ -128,7 +128,8 @@ func checkDogfood(t *testing.T, goos, flowsFile string, wantCaptureUnbound int) 
 			capture++
 		}
 	}
-	// (wantCaptureUnbound, per view: the last recorded value, only logged) the closures of the code of C-7 itself (the same set with and without it); 37: sg.ExactClosures has two (add, walk) where ExactFuncs had one
+	// (wantCaptureUnbound, per view: the last recorded value, only logged) the closures of the code of C-7 itself (the same set with and without it); 37: sg.ExactClosures has two (add, walk) where ExactFuncs had one;
+	// 0 since the closure value carries what it captured (G18, internal/taint/capcells.go: 83 and 82 before, on 2026-12-07)
 	// It is recorded, not a failure: the number moves with every new closure in rivus' own code. If it differs, update the constant.
 	t.Logf("capture_unbound: %d (last recorded %d)", capture, wantCaptureUnbound)
 	if s.Program.Total > 0 {

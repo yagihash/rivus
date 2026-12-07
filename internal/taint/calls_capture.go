@@ -74,6 +74,9 @@ func (s *state) captured(in *sg.Instr) {
 	if s.coveredByCalls(in, fn) {
 		return // every call that may reach it binds what it captured (the make_closure here): applying it here counts it twice
 	}
+	if s.coveredByCarried(in, fn) {
+		return // every call that may reach it is given it by the functions it is passed to, and binds what it carries (capcells.go)
+	}
 	sigOf := func() int {
 		sum := 1
 		for _, v := range in.Args {

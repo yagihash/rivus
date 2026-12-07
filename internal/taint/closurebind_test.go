@@ -10,7 +10,8 @@ import (
 func TestClosureBoundThroughContainers(t *testing.T) { checkCase(t, "closurebind") }
 
 // The assumed_call of a closure that every call that may reach it binds is not made (the call applies it, with what it
-// captured); one that is given to another function keeps it.
+// captured); so is the one of a closure given to a function that calls it (the closure value carries what it captured:
+// capcells.go).
 func TestAssumedCallOnlyWhereTheCallsDoNotBindIt(t *testing.T) {
 	res, _ := runCase(t, "closurebind")
 	got := map[string]bool{}
@@ -19,16 +20,13 @@ func TestAssumedCallOnlyWhereTheCallsDoNotBindIt(t *testing.T) {
 			got[u.Symbol] = true
 		}
 	}
-	covered, given := false, false
+	covered := false
 	for sym := range got {
-		covered = covered || strings.HasSuffix(sym, "closurebind.Covered$1") || strings.HasSuffix(sym, "closurebind.Ranged$1")
-		given = given || strings.HasSuffix(sym, "closurebind.Given$1")
+		covered = covered || strings.HasSuffix(sym, "closurebind.Covered$1") || strings.HasSuffix(sym, "closurebind.Ranged$1") ||
+			strings.HasSuffix(sym, "closurebind.Given$1")
 	}
 	if covered {
-		t.Errorf("Covered$1 or Ranged$1: want no assumed_call (the call binds it, and the container stays here), got %v", got)
-	}
-	if !given {
-		t.Errorf("Given$1: want the assumed_call to stay, got %v", got)
+		t.Errorf("Covered$1, Ranged$1 or Given$1: want no assumed_call (the call binds it, and the closure goes nowhere else), got %v", got)
 	}
 }
 

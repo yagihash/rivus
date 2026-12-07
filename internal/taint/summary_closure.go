@@ -36,9 +36,19 @@ func (e *Engine) closureMakers() map[string]closureSite {
 // a lost flow looks), of kind depth_limit (rivus' limit: the summary of the helper does not carry
 // the captured values of the closure it is given), and it changes nothing of what is found.
 func (s *state) noteUnboundCapture(cc *callCtx, fn *sg.Func) {
+	s.noteUnbound(cc, fn, "a function it was handed to calls it without them (they are known only here)")
+}
+
+// noteUnboundCell is noteUnboundCapture for a call whose called value holds none of the values that the closure captured
+// in its cell (capcells.go): it came through a place that does not carry them.
+func (s *state) noteUnboundCell(cc *callCtx, fn *sg.Func) {
+	s.noteUnbound(cc, fn, "a call of it has no binding of them in the cell of the value it calls (the value came through a place that does not carry them: a dependency, a global, an interface, reflection)")
+}
+
+func (s *state) noteUnbound(cc *callCtx, fn *sg.Func, why string) {
 	id := s.eng.funcID(fn)
 	u := newUncertainty(KindDepthLimit, "capture_unbound: the closure made here captured "+itoa(len(fn.FreeVars))+
-		" value(s), and a function it was handed to calls it without them (they are known only here): the flows that go through them are not followed", id)
+		" value(s), and "+why+": the flows that go through them are not followed", id)
 	u.Func = id
 	u.pos = cc.in.Pos
 	if mk, ok := s.eng.closureMakers()[fn.ID]; ok {

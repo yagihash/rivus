@@ -188,7 +188,11 @@ func (s *state) collectIdx(l Loc, wild bool, paths []string, cm map[string]Set) 
 	})
 	for _, i := range idx {
 		p, rest := above[i], rests[i]
+		capBelow := hasCapSeg(rest) // as collectUncached: the whole of a value that holds a closure is not what it captured
 		for _, e := range s.elemsOf(l.Root, p, cm[p]) {
+			if capBelow && e.Kind != Param {
+				continue
+			}
 			ext := e
 			isCut := false
 			if e.Kind == Param {
