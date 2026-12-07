@@ -73,3 +73,39 @@ func Seq() {
 		_ = v
 	}
 }
+
+// The address of the array goes through a φ (p is &fs or &gs): the write through p may be to either array, so the
+// candidates stay those of the call graph.
+func AddressThroughPhi(c bool) {
+	fs := [2]func(){first, second}
+	gs := [2]func(){second, first}
+	p := &fs
+	if c {
+		p = &gs
+	}
+	p[0] = third
+	fs[0]() // @calls(first,second,third)
+}
+
+// The element is written after the read, in the same loop: the read sees, through the back edge, the write of the
+// iteration before.
+func WriteAfterReadInLoop(n int) {
+	fs := [2]func(){first, second}
+	for i := 0; i < n; i++ {
+		fs[0]() // @calls(first,third)
+		fs[0] = third
+	}
+}
+
+// The array is declared in the loop: each iteration has a new one (the zero value), so the write of the iteration before
+// is not seen.
+func FreshInLoop(n int, c bool) {
+	for i := 0; i < n; i++ {
+		var fs [2]func()
+		if c {
+			fs[0] = first
+		}
+		fs[0]() // @calls(first)
+		fs[0] = third
+	}
+}
