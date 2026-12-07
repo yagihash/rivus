@@ -242,3 +242,11 @@ Rust の `-numeric-taint` 付きのジョブは見積もりの上限が 5.5 分�
 3. 言語で分けるには、ラチェットに `-langs` が要る。Pages は分けず 3 言語を 1 回で測る。
 4. `Cargo.lock` の競合が冷えた checkout で必ず出るので、先に作る手が要る。
 5. 最初の CI の run で、Linux での抽出の時間(サンドボックスの有無)と rustup のキャッシュ miss の時間を測り直す。
+
+## `Cargo.lock` の事前の生成(G13)
+
+`scripts/bench/rust-lockfiles.sh` を足した。`BENCH_LANGS` に rust があるとき、`scripts/bench/flow.sh` と `scripts/bench/calls.sh` が測る前に呼び、`fixtures/rust/*/Cargo.toml` を持つ全ディレクトリで `cargo generate-lockfile --offline` を 1 回流す。失敗(cargo が無い、フィクスチャが 0 個、1 つでも失敗)は計測の失敗になる。Rust を測らないときは何もしない。
+
+- `--offline` で 342 個全部が通った(依存が無いので取得は要らない)。
+- 時間は `Cargo.lock` を全部消してから 2 回測って 12.0 秒と 14.3 秒(同じサンドボックスの手元。見積もりの「10 秒未満」より少し長い。CI で測り直す)。
+- 終わりの条件の 3 回ずつの測り(`BENCH_LANGS=rust` で `scripts/ci/bench-flow.sh` と `scripts/ci/bench-flow-default.sh`)は、この環境では **流せなかった**: Rust のフィクスチャの解析には `rivus-rust`(nightly と crates.io が要る)が要るが、サンドボックスでは crates.io に届かず(自己署名の証明書)ビルドできなかった。競合が消えたかは、手元か CI で確かめる。
