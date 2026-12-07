@@ -13,7 +13,8 @@ import (
 
 // The candidates of a call of an instance member (testdata/dart/cases/recvtype, the output of the real Dart extractor) are made
 // from the static type of the receiver, for a method, a getter, a setter, an operator, an index and a section of a cascade: a call
-// on an MA (`MA = Mid with A`) reaches A's member only, not B's that AB (which applies A too) has.
+// on an MA (`MA = Mid with A`) reaches A's member only, not B's that AB (which applies A too) has; so do a relational pattern and
+// a field of an object pattern. `o == eq` of an Object reaches the == that a class of the program overrides it with.
 func TestDartGraphCallsReceiverType(t *testing.T) {
 	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")
@@ -88,14 +89,17 @@ func TestDartGraphCallsReceiverType(t *testing.T) {
 		sort.Strings(got[name])
 	}
 	want := map[string][]string{
-		"c_method":  {"A.who"},
-		"c_getter":  {"A.name"},
-		"c_setter":  {"A.name="},
-		"c_plus":    {"A.+"},
-		"c_neg":     {"A.unary-"},
-		"c_index":   {"A.[]"},
-		"c_cascade": {"A.who"},
-		"c_other":   {"B.who"},
+		"c_method":     {"A.who"},
+		"c_getter":     {"A.name"},
+		"c_setter":     {"A.name="},
+		"c_plus":       {"A.+"},
+		"c_neg":        {"A.unary-"},
+		"c_index":      {"A.[]"},
+		"c_cascade":    {"A.who"},
+		"c_other":      {"B.who"},
+		"c_relational": {"A.<"},
+		"c_objfield":   {"A.name"},
+		"c_objeq":      {"Eq.=="},
 		// the function of the tear-offs `ma.who` and `x.who` (an A that is an AB)
 		"bound": {"A.who", "B.who"},
 	}

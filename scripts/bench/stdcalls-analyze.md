@@ -321,7 +321,7 @@ Dart で直すとすれば、候補は (1) 補間の `toString` の戻り値を�
    - `goir` の `callsFuncs` の表を無くし、`Callee.Implicit` の stdFuncs の分を、built-in のモデルの `calls` の行(symbol → `fn` の位置)から作る。`goir` は built-in のモデルを読むだけにする(ユーザーの rule ファイルは IR を作るときには読まない)。こうすると、逆向きの 5 項目の graph の辺が、表を足さずに出る。以後、yaml に足した行は graph にも出る。
    - 注意: モデルの行を足すと、本体を読んでいる関数(`slices`、`maps` の 10 項目)は、本体でなく行が使われる。finding の数や uncertainty が変わりうるので、足すときに `gmake bench-flow` の両方のフラグで見る。
 2. **stdFmt・stdChain・stdMethods の 19 項目: 表は `goir/stdcalls.go` に置いたままにして、analyze は表でなく、`goir` の答え(`Callee.Implicit`)を読む。**
-   - `Callee.Implicit` を、「呼び先の FuncID」だけでなく、「その呼び先を呼ぶときの受け手になる operand(`fmt` なら variadic の何番目の値)」も持つ形にする。メモリの中だけの値なので、IR のスキーマ(`rivus.ir/2`)は変わらない。変わるのは `irspill` の符号化(`codec.go` の `Implicit` の読み書き)だけ。
+   - `Callee.Implicit` を、「呼び先の FuncID」だけでなく、「その呼び先を呼ぶときの受け手になる operand(`fmt` なら variadic の何番目の値)」も持つ形にする。メモリの中だけの値なので、IR のスキーマ(`rivus.ir/2`。当時の版で、下の「形(版)が変わるか」の注を見る)は変わらない。変わるのは `irspill` の符号化(`codec.go` の `Implicit` の読み書き)だけ。
    - analyze は、`Implicit` の各項目を、その呼び出しの位置の普通の呼び出しとして適用する(受け手 = operand、引数なし)。まず戻り値は使わない(Dart の補間の `toString` と同じ。値の流れの数が動かないようにする)。`fmt` の結果へ戻り値が流れる向き(B)は、別に決める。
    - `ImplicitUnknown`(operand の型が分からない、interface)は、呼び出しに uncertainty を出す(新しい種類は作らず、既存の `dynamic_dispatch` か `unresolved_callee`)。いまの黙って切れる 13 項目が、uncertainty か流れる(finding)になる。
 3. **新しい共有パッケージは作らない。**共有するのは「記述」でなく「型の解決」で、それは `go/types` を持つ `goir` にしか置けない。データだけを共有パッケージに出しても、解決は `goir` に残るので、間接が 1 つ増えるだけ。
@@ -329,7 +329,7 @@ Dart で直すとすれば、候補は (1) 補間の `toString` の戻り値を�
 
 ### 形(版)が変わるか
 
-- IR(`rivus.ir/2`): 変わらない(`Implicit` は `json:"-"` のまま)。Dart と Rust の extractor も触らない。
+- IR(`rivus.ir/2`): 変わらない(`Implicit` は `json:"-"` のまま)。Dart と Rust の extractor も触らない。(版はこの文書を書いた時点のもの。IR はそのあと #965 で `rivus.ir/3` に上がった。今の版は `internal/ir/ir.go` の `SchemaVersion` を見る。)
 - 出力(`rivus.result/8`): 形は変わらない。finding と uncertainty が増える(これまで黙っていたところ)。新しい種類の uncertainty も作らない。`docs/adr/001.md` では、後方互換を壊す変更ではないので `minor` のラベルは付けない。`skills/rivus-usage/` も直さない。
 - モデル: go-callbacks.yaml は `ruleset: rivus/go/callbacks@1` に行を足す。`@1` の数を上げるかは、モデルの版の決まり(`internal/model` のテスト `TestBuiltin...`)を、次のタスクで見て決める(この文書では確かめていない)。
 - `irspill` の符号化: `Implicit` を変えるので、キャッシュの版が上がる(`codec.go` の版の定数。次のタスクで確かめる)。

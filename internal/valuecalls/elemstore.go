@@ -84,9 +84,19 @@ type instrAt struct{ b, i int }
 
 // storedElem gives the values that the element (k+1 = idx) of the variable alloc may hold at (b, i): the nearest write
 // of it on each path back, a store of the element or of the whole array (whose element is followed back in turn). A
-// path that reaches the start of the function writes nothing (the zero value: no function).
+// path that reaches the start of the function, or the alloc itself, writes nothing (the zero value: no function).
+//
+// The walk stops at the alloc because an alloc gives a new variable, holding the zero value, each time it runs (an
+// ssa.Alloc of Go, also in a loop): a write of the iteration before, through the back edge, was to the variable of that
+// iteration. The address read and written at (b, i) is the one of the alloc's last run as long as it goes through copies
+// only (a definition in SSA form is the one of its last run); one that goes through a φ (a variable that more than one
+// instruction writes) may be of an earlier run, and the walk gives up.
 func (w *elemWalk) storedElem(alloc irssa.Ref, idx, b, i, depth int) ([]irssa.Ref, bool) {
 	f, form := w.f, w.form
+	start, ok := allocRoot(f, form, alloc)
+	if !ok {
+		return nil, false
+	}
 	aliases := map[irssa.Ref]bool{alloc: true}
 	for changed := true; changed; {
 		changed = false
@@ -132,6 +142,15 @@ func (w *elemWalk) storedElem(alloc irssa.Ref, idx, b, i, depth int) ([]irssa.Re
 			}
 		}
 	}
+	for bi := range form.Phis {
+		for _, phi := range form.Phis[bi] {
+			for _, a := range phi.Args {
+				if aliases[a] {
+					return nil, false
+				}
+			}
+		}
+	}
 	preds := make([][]int, len(f.Blocks))
 	for bi := range f.Blocks {
 		for _, e := range f.Blocks[bi].Succs {
@@ -146,6 +165,9 @@ func (w *elemWalk) storedElem(alloc irssa.Ref, idx, b, i, depth int) ([]irssa.Re
 	var back func(b, from int)
 	back = func(b, from int) {
 		for i := from; i >= 0; i-- {
+			if b == start.Block && i == start.Index {
+				return // the zero value of a new variable
+			}
 			if at := (instrAt{b, i}); writes[at] {
 				if !chosen[at] {
 					chosen[at] = true
@@ -177,6 +199,26 @@ func (w *elemWalk) storedElem(alloc irssa.Ref, idx, b, i, depth int) ([]irssa.Re
 		values = append(values, vs...)
 	}
 	return values, true
+}
+
+// allocRoot is the alloc instruction whose address ref is, through copies; false when it is not one, or it is an alloc
+// that became a variable of the SSA form.
+func allocRoot(f *ir.Func, form *irssa.Form, ref irssa.Ref) (irssa.Ref, bool) {
+	for n := 0; n < 8; n++ {
+		if ref.Kind != irssa.RefInstr {
+			return ref, false
+		}
+		in := &f.Blocks[ref.Block].Instrs[ref.Index]
+		switch {
+		case in.Op == ir.OpAlloc:
+			return ref, !form.IsPromotedAccess(*in)
+		case in.Op == ir.OpCopy && !in.View && len(in.Args) == 1:
+			ref = form.Operand(ref.Block, ref.Index, 0)
+		default:
+			return ref, false
+		}
+	}
+	return ref, false
 }
 
 // closuresOf adds to got the functions that the value is, through copies and φ functions, when each is a function made
