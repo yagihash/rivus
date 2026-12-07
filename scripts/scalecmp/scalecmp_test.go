@@ -106,7 +106,7 @@ func TestConfig(t *testing.T) {
 // A measurement of no shape must fail, not pass.
 func TestNoShapeIsAnError(t *testing.T) {
 	p := writeConfig(t, `{"shapes":[{"name":"a","gen_shapes":"scc","param":"ring","base":10,"steps":2,"gate":["x"],"max_ratio":2}]}`)
-	if _, err := measureAll(context.Background(), ".", "rivus", p, "nonexistent"); err == nil {
+	if _, err := measureAll(context.Background(), ".", "rivus", p, "nonexistent", ""); err == nil {
 		t.Error("-only with an unknown shape: no error")
 	}
 }

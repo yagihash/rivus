@@ -19,7 +19,7 @@ Markdown の表は標準出力、JSON は `-json` のファイル。終了コー
 
 ## 設定(`shapes.json`)
 
-`defaults` を各形が上書きする。`name`、`gen_shapes`(goscalegen の `-shapes`)、`param`(大きくするフラグ)、`base`(N)、`steps`(大きさの数、2 から 6)、`fixed`(ほかのフラグ。ballast を小さく固定して、比が薄まらないようにする)、`record`、`gate`、`max_ratio`(`limits` にない指標の上限)、`limits`(指標ごとの、その形の上限。`gate` にある指標だけ)。
+`defaults` を各形が上書きする。`name`、`gen`(入力を作るもの。`goscalegen`(既定)または `rivus-bench`)、`lang`(`go`(既定)または `dart`。`goscalegen` は Go だけ)、`gen_shapes`(goscalegen の `-shapes`、gen-scale の `-shape`)、`param`(大きくするフラグ。gen-scale では `n`)、`base`(N)、`steps`(大きさの数、2 から 6)、`fixed`(ほかのフラグ。ballast を小さく固定して、比が薄まらないようにする)、`record`、`gate`、`max_ratio`(`limits` にない指標の上限)、`limits`(指標ごとの、その形の上限。`gate` にある指標だけ)。
 
 今の形: `scc` `widen` `typeschain` `dyn` `giant` `selfcopy` `middleware` `callchain` `closures` `deepstruct`(大きな SCC、長い呼び出しの鎖、1 つのヘルパーに多くのクロージャ、多くの実装を持つインターフェース、深く入れ子の構造体の 5 つの形を全部含む)。わざと 2 乗の形 `quadratic`(ゲートが動くことの確認用)は、ふだんの設定に入れない(`scripts/ci/scale-watch_test.sh` が別の設定で、ゲートが失敗することを固定している)。`chain` は入れていない: 鎖が長いと pass の上限(12)に届いて rivus が終了コード 4(不完全)で返り、仕事の量が入力の関数にならない。`gate` の 4 つの指標の上限は、下の「形ごとの上限」の表のとおり。
 
@@ -90,6 +90,38 @@ Markdown の表は標準出力、JSON は `-json` のファイル。終了コー
 | `deepstruct` | 全部上 | 深さ 20 / 40 / 80 は `K`=3、`DepK`=2 より上で、3 段とも頭打ち(比 1.00)。上限 1.3 で、頭打ちが外れたら落ちる。 |
 
 またぐ形(`dyn` `callchain`)は、上の「効かない」の理由で、段をそろえずに今の `base` のままにした。この確かめは `stats` と形の大きさでしたもの。上限や形のコードを変えたら、この表を見直す。
+
+## Dart の形(rivus-bench の `gen-scale`)
+
+`shapes-dart.json`(`-config scripts/scalecmp/shapes-dart.json`)は、rivus-bench(`scripts/bench/rivus-bench.version` の版。`scripts/bench/fetch.sh` で取る。`-bench <checkout>` で指定もできる)の `harness gen-scale -lang dart -shape <shape> -n <N>` で入力を作る。`gen` と `lang` は設定の `defaults` にある。Go の形(`shapes.json`)の設定の読み方と出力は変えていない(`scc` と `callchain` を前後で測って、比が上の表と同じことを確かめた)。
+
+- 入力の整え方: gen-scale の出力(`bench.dart` `run.dart` `u*.dart`)を `lib/` に移し、`pubspec.yaml`(パッケージ名 `scalegen`)、`.dart_tool/package_config.json`(`dart pub get` は走らせない。依存がないので Dart の SDK は要らない。rivus の Dart の抽出器 `rivus-dart` は要る)、`rules.yaml` を書く。`lib/` の外のファイルの関数は絶対パスの名前になり、規則で指せないため。source / sink は `package:scalegen/bench.dart` の `source` `sourceString`、`sink` `sinkString`(値は引数 1)。
+- rivus の引数: `analyze -workers 1 -no-deps -lang dart -detail summary`。`-numeric-taint` は付けない(つけると int の経路で仕事が増え、`scc` が pass の上限に早く届く。測った数は付けない場合のもの)。
+- 大きさ: 4N で pass の上限(12)に届いて終了コード 4 になる形・大きさは入れない。`scc` は pass が N に比例して増える(N=16 で 3、32 で 5、64 で 9、100 で 12 に届く)ので、基準は 16(16 / 32 / 64)。ほかは 1 つの入力が数秒以内の大きさにした(`nest` と `dispatch` は 400 で、仕事の量は 0.3 秒以下なのに外から測った時間が 18〜45 秒になる: 抽出器の時間が伸びる。下の「わかったこと」)。
+- 同じ入力で 2 回走らせて、全部の形と大きさで仕事の量が同じことを確かめた。
+
+測った比と上限(rivus `main` の 2026-12-07 時点。上限は「上限の決め方」のとおり。N→2N / 2N→4N):
+
+| 形(N) | reanalyses | adds_total | summary_elems | summary_steps |
+|---|---|---|---|---|
+| `dart-chain`(100) | 1.95 / 1.98 / **2.3** | 1.95 / 1.97 / **2.3** | 1.99 / 1.99 / **2.3** | 3.83 / 3.91 / **4.3** |
+| `dart-scc`(16) | (ゲートにしない) | (ゲートにしない) | 1.94 / 1.97 / **2.3** | 1.91 / 1.95 / **2.3** |
+| `dart-callsites`(100) | 1.95 / 1.97 / **2.3** | 1.99 / 2.00 / **2.3** | 1.98 / 1.99 / **2.3** | 2.00 / 2.00 / **2.3** |
+| `dart-nest`(50) | 1.82 / 1.90 / **2.3** | (ゲートにしない) | 1.96 / 1.99 / **2.3** | 3.72 / 3.85 / **4.2** |
+| `dart-dispatch`(50) | 1.96 / 1.98 / **2.3** | 1.99 / 2.00 / **2.3** | 2.00 / 2.00 / **2.3** | 2.00 / 2.00 / **2.3** |
+| `dart-closure`(100) | 1.96 / 1.98 / **2.3** | 1.98 / 1.99 / **2.3** | 1.99 / 2.00 / **2.3** | 1.99 / 2.00 / **2.3** |
+
+### わかったこと(解析の側。ここでは直さない)
+
+- `dart-scc`: `reanalyses` は比が 3.6〜3.8、`adds_total` は 3.8〜3.9(N の 2 乗)。リングの 1 周ごとに pass が 1 つ要る(pass が N に比例し、`reanalyses` は 周 × pass)ためで、Go の `scc`(比 2.0)とは違う。上限を 4.x にして通すことはせず、この 2 つの指標は `dart-scc` のゲートに入れていない(記録はする)。`summary_elems` と `summary_steps` は線形でゲートしている。follow-up: リングの SCC が N / 7 pass 要る理由を調べる。
+- `dart-nest`: `adds_total` は比が 2.9〜3.3 で、大きくなるほど上がる(2 乗より少し緩い)。同じ理由でゲートに入れていない(記録はする)。follow-up: `nest` の `adds_total` の伸び。
+- `dart-chain` と `dart-nest` の `summary_steps` は、鎖の長さの 2 乗(比 約 3.9)。Go の `callchain` と同じ理由(要約が先の全部の段を持つ)で、上限は 4.3 / 4.2。
+- 外から測った時間(`wall_ms`)は、`nest` と `dispatch` で仕事の量よりずっと速く伸びる(`dispatch` N=400: `duration_ms` 292、外から 18 秒。`nest` N=400: 223 と 45 秒)。解析の前の、Dart の抽出器の時間と思われる(`rivus index` の時間を測る PR 2 で見える)。ゲートにしない。
+
+### Go を gen-scale に乗り換えるとき(使ってみて)
+
+- 利点: Go と Dart と Rust で同じ形・同じ `-n` の入力が使え、形の定義を rivus の中で持たなくてよい。`flow.jsonl`(真値)が付くので、あとで再現率も同じ入力で見られる。
+- 問題: (1) rivus-bench の版を上げると入力が変わり、仕事の量も上限も取り直しになる(`goscalegen` は rivus と同じコミットで変わる)。(2) 取得に GitHub への通信が要る(`fetch.sh`)。(3) 今の Go の 10 個の形(`widen` `typeschain` `selfcopy` `middleware` `deepstruct` など、性能の問題ごとに足したもの)は gen-scale にない。形の数が 6 つに減る。(4) `history.jsonl` の Go の行の形が変わり、推移がつながらない。乗り換えは、Go の形の一部だけ(`chain` `scc` `dispatch`)を足す形がよさそう。
 
 ## かかる時間
 
