@@ -52,10 +52,12 @@ calls_rivus=$(sed -n 's/^- rivus: //p' "$art/calls-summary.md" | head -1)
 calls_bench=$(sed -n 's/^- rivus-bench: //p' "$art/calls-summary.md" | head -1)
 [ -n "$calls_rivus" ] && [ -n "$calls_bench" ] || die "calls-summary.md has no '- rivus:' or '- rivus-bench:' line"
 [ "$calls_rivus" = "$rivus_sha" ] && [ "$calls_bench" = "$bench_sha" ] || die "the calls were measured at another commit (rivus $calls_rivus, rivus-bench $calls_bench) than the flow ($rivus_sha, $bench_sha): a tracked file changed between the measurement of the flow and the one of the calls (the commit has \"(with changes)\" after it), or the two were not measured in one job"
-calls=$(jq -c --arg rivus "$calls_rivus" --arg bench "$calls_bench" '
+tmp=$(mktemp -d "$TMP_DIR/pages-build.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+jq -c --arg rivus "$calls_rivus" --arg bench "$calls_bench" '
   if (type == "object" and length > 0 and all(.[]; type == "object" and (.lines | type) == "number" and .lines > 0)) | not then error("calls.json has no language with lines") else . end
   | {rivus: $rivus, rivus_bench: $bench, languages: (keys | sort), langs: .,
-     total: (reduce .[] as $l ({}; reduce ($l | to_entries[]) as $e (.; .[$e.key] = ((.[$e.key] // 0) + $e.value))))}' "$art/calls.json") || die "calls.json cannot be read"
+     total: (reduce .[] as $l ({}; reduce ($l | to_entries[]) as $e (.; .[$e.key] = ((.[$e.key] // 0) + $e.value))))}' "$art/calls.json" > "$tmp/calls.json" || die "calls.json cannot be read"
 
 # The flags of rivus analyze of the measurement: the one place is `var rivusFlags` of scripts/benchcmp/run.go.
 rivus_flags=$(sed -n 's/^var rivusFlags = \[\]string{\(.*\)}$/[\1]/p' scripts/benchcmp/run.go | head -1)
@@ -75,15 +77,14 @@ cp -R "$art"/. "$site/latest"/
 
 # The rows as JSON (the table has a header line; a tab or a newline never occurs inside a value, benchcmp keeps them out).
 # The rows are big (a row per case), so they never go on a command line (ARG_MAX): a file, read with --slurpfile.
-tmp=$(mktemp -d "$TMP_DIR/pages-build.XXXXXX")
-trap 'rm -rf "$tmp"' EXIT
 jq -R -s '
   split("\n") | map(select(length > 0) | split("\t")) | .[1:]
   | map({lang: .[0], fixture: .[1], kind: .[2], id: .[3], func: .[4], source: .[5], sink: .[6], flow: .[7], implicit: .[8], class: .[9], line_only: .[10], approx: .[11]})' "$site/latest/rows.tsv" > "$tmp/rows.json"
 need_nonzero "rows" "$(jq length "$tmp/rows.json")"
 
 classes='["match","match_caveat","silent_miss","uncertain_miss","false_positive","uncertain_false_positive","control_ok","implicit_reported","implicit_not_reported"]'
-cov=$(jq -n --slurpfile rows_a "$tmp/rows.json" --argjson classes "$classes" --arg rivus "$rivus_sha" --arg bench "$bench_sha" --argjson flags "$rivus_flags" '
+# Every JSON that can grow (cov, scale, calls, default_flags) goes through a file in $tmp, never an argument or a here-string (ARG_MAX, and a single argument is 128 KiB on Linux).
+jq -n --slurpfile rows_a "$tmp/rows.json" --argjson classes "$classes" --arg rivus "$rivus_sha" --arg bench "$bench_sha" --argjson flags "$rivus_flags" '
   $rows_a[0] as $rows |
   def tally: . as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c)) | length));
   def marked($f): if any(.[]; .[$f] != null) then (. as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c and .[$f] == "true")) | length))) else null end;
@@ -91,31 +92,31 @@ cov=$(jq -n --slurpfile rows_a "$tmp/rows.json" --argjson classes "$classes" --a
     rivus_flags: $flags,
     languages: ($rows | map(.lang) | unique),
     total: ($rows | tally), line_only: ($rows | marked("line_only")), approx: ($rows | marked("approx")),
-    langs: ($rows | group_by(.lang) | map({key: .[0].lang, value: {total: tally, line_only: marked("line_only"), approx: marked("approx"), kinds: (group_by(.kind) | map({key: .[0].kind, value: tally}) | from_entries)}}) | from_entries) }')
+    langs: ($rows | group_by(.lang) | map({key: .[0].lang, value: {total: tally, line_only: marked("line_only"), approx: marked("approx"), kinds: (group_by(.kind) | map({key: .[0].kind, value: tally}) | from_entries)}}) | from_entries) }' > "$tmp/cov0.json"
 # The flow of values with the default flags (bench-flow.sh: $art/default/rows.tsv, only the rows of type string): the counts, with the flags (those of the measurement above without -numeric-taint).
 # The columns of the class and of the language are read by their place (the first columns of rows.tsv do not move). An artifact without it (from before) has null.
-default_flags=null
+echo null > "$tmp/default_flags.json"
 if [ -s "$art/default/rows.tsv" ]; then
-  default_flags=$(jq -R -s -c --argjson classes "$classes" --argjson flags "$rivus_flags" '
+  jq -R -s -c --argjson classes "$classes" --argjson flags "$rivus_flags" '
     split("\n") | map(select(length > 0) | split("\t")) | .[1:] | map({lang: .[0], class: .[9]}) as $rows
     | if ($rows | length) == 0 then error("default/rows.tsv has no rows") else . end
     | def tally: . as $rs | reduce $classes[] as $c ({}; .[$c] = ($rs | map(select(.class == $c)) | length));
-      {rivus_flags: ($flags | map(select(. != "-numeric-taint"))), total: ($rows | tally), langs: ($rows | group_by(.lang) | map({key: .[0].lang, value: {total: tally}}) | from_entries)}' "$art/default/rows.tsv") || die "default/rows.tsv cannot be read"
+      {rivus_flags: ($flags | map(select(. != "-numeric-taint"))), total: ($rows | tally), langs: ($rows | group_by(.lang) | map({key: .[0].lang, value: {total: tally}}) | from_entries)}' "$art/default/rows.tsv" > "$tmp/default_flags.json" || die "default/rows.tsv cannot be read"
 fi
 # The scale watch of this run, as it goes into the history: the counts of work, the times and the memory of every size, and the ratios that are gated.
-scale=null
+echo null > "$tmp/scale.json"
 if [ -s "$art/scale/scale.json" ]; then
-  scale=$(jq -c '{time, elapsed_seconds, ok, shapes: [.shapes[] | {name, param, limit: .max_ratio, gate} + (if .lang != null then {lang} else {} end) + {runs: [.runs[] | {n, work, duration_ms, wall_ms, peak_memory_bytes} + (if .index_ms != null then {index_ms, graph_callers_ms, graph_path_ms} else {} end)],
-    ratios: [.ratios[] | select(.gated) | {metric, from_n: .from_n, to_n: .to_n, ratio, limit, infinite: (.infinite // false), ok}]}]}' "$art/scale/scale.json")
-  need_nonzero "shapes of the scale watch" "$(jq '.shapes | length' <<<"$scale")"
+  jq -c '{time, elapsed_seconds, ok, shapes: [.shapes[] | {name, param, limit: .max_ratio, gate} + (if .lang != null then {lang} else {} end) + {runs: [.runs[] | {n, work, duration_ms, wall_ms, peak_memory_bytes} + (if .index_ms != null then {index_ms, graph_callers_ms, graph_path_ms} else {} end)],
+    ratios: [.ratios[] | select(.gated) | {metric, from_n: .from_n, to_n: .to_n, ratio, limit, infinite: (.infinite // false), ok}]}]}' "$art/scale/scale.json" > "$tmp/scale.json"
+  need_nonzero "shapes of the scale watch" "$(jq '.shapes | length' "$tmp/scale.json")"
 fi
-cov=$(jq --argjson scale "$scale" --argjson calls "$calls" --argjson default_flags "$default_flags" '. + {scale: $scale, calls: $calls, default_flags: $default_flags}' <<<"$cov")
-jq -S . <<<"$cov" > "$site/coverage.json"
+jq --slurpfile scale "$tmp/scale.json" --slurpfile calls "$tmp/calls.json" --slurpfile default_flags "$tmp/default_flags.json" '. + {scale: $scale[0], calls: $calls[0], default_flags: $default_flags[0]}' "$tmp/cov0.json" > "$tmp/cov.json"
+jq -S . "$tmp/cov.json" > "$site/coverage.json"
 
 # History: append this commit unless it is there already. No history is an empty start.
 hist=$site/history.jsonl
 [ -f "$hist" ] || : > "$hist"
-line=$(jq -c '{rivus, rivus_bench, total, langs: (.langs | map_values(.total)), line_only, approx} + {calls: {rivus: .calls.rivus, rivus_bench: .calls.rivus_bench, langs: .calls.langs}} + (if .scale != null then {scale} else {} end)' <<<"$cov")
+line=$(jq -c '{rivus, rivus_bench, total, langs: (.langs | map_values(.total)), line_only, approx} + {calls: {rivus: .calls.rivus, rivus_bench: .calls.rivus_bench, langs: .calls.langs}} + (if .scale != null then {scale} else {} end)' "$tmp/cov.json")
 if [ -n "$(jq -c --arg r "$rivus_sha" 'select(.rivus == $r)' "$hist")" ]; then
   log "history.jsonl already has $rivus_sha"
 else
@@ -125,7 +126,7 @@ fi
 # The page: the program is scripts/ci/pages/index.jq, the style is scripts/ci/pages/site.css (copied to the site).
 pages_dir=$(dirname "$0")/pages
 cp "$pages_dir/site.css" "$site/site.css"
-jq -n -r --argjson cov "$cov" --slurpfile rows "$tmp/rows.json" --argjson classes "$classes" --rawfile hist "$hist" -L "$pages_dir" -f "$pages_dir/index.jq" > "$site/index.html"
+jq -n -r --slurpfile cov_a "$tmp/cov.json" --slurpfile rows "$tmp/rows.json" --argjson classes "$classes" --rawfile hist "$hist" -L "$pages_dir" -f "$pages_dir/index.jq" > "$site/index.html"
 touch "$site/.nojekyll"
 need_nonzero "files in latest/" "$(find "$site/latest" -type f | wc -l | tr -d ' ')"
 need_nonzero "lines of history.jsonl" "$(wc -l < "$hist" | tr -d ' ')"

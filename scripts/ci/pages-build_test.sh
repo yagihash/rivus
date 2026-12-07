@@ -158,6 +158,15 @@ cp "$t/a1/calls.tsv" "$t/a1/calls.json" "$t/a1/calls-summary.md" "$t/big/"
 scripts/ci/pages-build.sh "$t/big" "$t/sitebig" >/dev/null 2>&1 || die "a big rows.tsv failed"
 check "rows of a big artifact" "$(jq .total.match "$t/sitebig/coverage.json")" 5000
 check "rows of the table of a big artifact" "$(grep -o '<tr data-lang=' "$t/sitebig/index.html" | wc -l | tr -d ' ')" 5000
+# A big coverage.json (a kind per row: more than 128 KiB, the limit of one argument on Linux, and more than ARG_MAX of all): the JSON never goes on a command line.
+mkdir -p "$t/bigcov"
+{ head -1 "$t/a1/rows.tsv"; awk 'BEGIN{for(i=0;i<20000;i++) printf "go\tfx%d\tkind-%d-%s\tid%d\tfunc\tmain.go:1:1\tmain.go:2:2\ttrue\tfalse\tmatch\tfalse\tfalse\n", i, i, "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy", i}'; } > "$t/bigcov/rows.tsv"
+cp "$t/a1/summary.md" "$t/bigcov/summary.md"
+cp "$t/a1/calls.tsv" "$t/a1/calls.json" "$t/a1/calls-summary.md" "$t/bigcov/"
+scripts/ci/pages-build.sh "$t/bigcov" "$t/sitebigcov" >/dev/null 2>&1 || die "a big coverage.json failed"
+[ "$(wc -c < "$t/sitebigcov/coverage.json")" -gt 3000000 ] || die "the big coverage.json is not big"
+check "rows of a big coverage" "$(jq .total.match "$t/sitebigcov/coverage.json")" 20000
+check "scale and calls of a big coverage" "$(jq -c '[.scale, (.calls.languages | length)]' "$t/sitebigcov/coverage.json")" '[null,2]'
 mkdir "$t/empty"
 ! scripts/ci/pages-build.sh "$t/empty" "$t/site2" >/dev/null 2>&1 || die "an empty artifact passed"
 # The scale watch: pages-build.sh runs scripts/ci/scale-watch.sh (it does not run unless the event is a push; here it is not), and takes the scale.json that is in the artifact
