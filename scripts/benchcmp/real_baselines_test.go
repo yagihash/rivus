@@ -26,6 +26,12 @@ func TestRealBaselinesPassPerLanguage(t *testing.T) {
 			if got := CheckRatchetLangs(base, RatchetFile{l: base[l]}, []string{l}); len(got) != 0 {
 				t.Errorf("%s, -langs %s: %v", name, l, got)
 			}
+			// a job whose match_caveat is one off the baseline fails (the baseline must be updated)
+			off := base[l]
+			off.MatchCaveat++
+			if got := CheckRatchetLangs(base, RatchetFile{l: off}, []string{l}); len(got) == 0 {
+				t.Errorf("%s, -langs %s: a match_caveat one off the baseline must fail", name, l)
+			}
 		}
 		godart := RatchetFile{"go": base["go"], "dart": base["dart"]}
 		if got := CheckRatchetLangs(base, godart, []string{"go", "dart"}); len(got) != 0 {

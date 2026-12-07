@@ -15,7 +15,7 @@ import (
 // worse fails; a number that gets better fails too until the baseline is rewritten (benchcmp ratchet -update), so that the gain is kept.
 
 // Baseline is the counts of a language: the main metric (silent_miss: an explicit flow that rivus misses without saying so) and the two that are
-// guarded (false_positive, match). MatchCaveat is for reading only: it is never judged.
+// guarded (false_positive, match). MatchCaveat has no worse side: a measured number that differs from it fails until it is updated (ratchet_caveat.go).
 type Baseline struct {
 	SilentMiss    int `json:"silent_miss"`
 	FalsePositive int `json:"false_positive"`
@@ -102,14 +102,14 @@ func (f RatchetFile) counts() countSet {
 }
 
 // CheckRatchet compares the counts of now with the baseline. It returns the lines that make the check fail: a metric that got worse, a metric that
-// got better while the baseline still holds the old number, and a language that is on one side only.
+// got better while the baseline still holds the old number, a match_caveat that differs from the baseline, and a language that is on one side only.
 func CheckRatchet(base, now RatchetFile) []string {
 	return CheckRatchetLangs(base, now, nil)
 }
 
 // CheckRatchetLangs is CheckRatchet for the languages in langs only (see checkCountsLangs); with no langs it is CheckRatchet.
 func CheckRatchetLangs(base, now RatchetFile, langs []string) []string {
-	return checkCountsLangs(base.counts(), now.counts(), updateHint, langs)
+	return append(checkCountsLangs(base.counts(), now.counts(), updateHint, langs), checkCaveats(base, now, langs)...)
 }
 
 // ratchetMain is `benchcmp ratchet -rows rows.tsv [-baseline FILE] [-update]`; it returns the exit code.
