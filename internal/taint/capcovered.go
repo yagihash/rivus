@@ -16,12 +16,19 @@ import (
 // value that has the closure as a candidate is one of those calls (or binds the closure where it is made). A closure that
 // is returned, stored, put in a container (coveredByCalls), given to a dependency or a function without a body, keeps its
 // assumed_call.
+//
+// The calls that bind it are in the functions it is passed to: their summaries carry the flow. A function whose analysis
+// was stopped (the budget, a time limit) or did not reach a fixed point may have no summary of that call, and the flow
+// would be lost with no word of it at the closure: the closure made here keeps its assumed_call then (summaryMayMiss).
+// That is not the form of the program, but it only grows (a function once stopped is not analysed again).
 
 // paramReach is what a value passed at a parameter reaches: the calls of function values that call it, and ok when every
 // use of it is one that coveredByCarried accepts.
 type paramReach struct {
 	calls []*sg.Instr
-	ok    bool
+	// through is the functions the value is passed to (g and the ones it passes it on to): their summaries hold the calls.
+	through []*sg.Func
+	ok      bool
 }
 
 type paramKey struct {
@@ -42,11 +49,19 @@ func (s *state) coveredByCarried(mk *sg.Instr, fn *sg.Func) bool {
 	if idx == nil || idx.calls == 0 {
 		return false
 	}
+	var through []*sg.Func
 	reached, passed, ok := valueReach(s.uses(), mk.Dsts[0], func(g *sg.Func, j int) paramReach {
-		return s.eng.paramReach(g, j, 0, map[paramKey]bool{})
+		r := s.eng.paramReach(g, j, 0, map[paramKey]bool{})
+		through = append(through, r.through...)
+		return r
 	})
 	if !ok || !passed {
 		return false // not passed to a function: coveredByCalls says
+	}
+	for _, g := range through {
+		if s.eng.summaryMayMiss(g) {
+			return false // the call of the closure may be missing from its summary
+		}
 	}
 	for site, bound := range idx.sites {
 		if reached[site] {
@@ -145,14 +160,16 @@ func (e *Engine) paramReach(g *sg.Func, j, depth int, onPath map[paramKey]bool) 
 		}
 	}
 	cut := false
+	through := []*sg.Func{g}
 	reached, _, ok := valueReach(useIndex, g.Params[j], func(h *sg.Func, i int) paramReach {
 		r := e.paramReach(h, i, depth+1, onPath)
 		if !r.ok {
 			cut = true
 		}
+		through = append(through, r.through...)
 		return r
 	})
-	r := paramReach{ok: ok}
+	r := paramReach{ok: ok, through: through}
 	for c := range reached {
 		r.calls = append(r.calls, c)
 	}
@@ -161,4 +178,13 @@ func (e *Engine) paramReach(g *sg.Func, j, depth int, onPath map[paramKey]bool) 
 		e.paramCalls.Store(k, r)
 	}
 	return r
+}
+
+// summaryMayMiss reports whether the summary of fn may miss flows: its analysis was stopped by a limit (degraded) or did
+// not reach a fixed point (notConverged). Both only grow while the run goes on.
+func (e *Engine) summaryMayMiss(fn *sg.Func) bool {
+	id := e.funcID(fn)
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.degraded[fn] != 0 || e.notConvergedSet[id]
 }
