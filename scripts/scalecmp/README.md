@@ -19,7 +19,7 @@ Markdown の表は標準出力、JSON は `-json` のファイル。終了コー
 
 ## 設定(`shapes.json`)
 
-`defaults` を各形が上書きする。`name`、`gen`(入力を作るもの。`goscalegen`(既定)または `rivus-bench`)、`lang`(`go`(既定)または `dart`。`goscalegen` は Go だけ)、`gen_shapes`(goscalegen の `-shapes`、gen-scale の `-shape`)、`param`(大きくするフラグ。gen-scale では `n`)、`base`(N)、`steps`(大きさの数、2 から 6)、`fixed`(ほかのフラグ。ballast を小さく固定して、比が薄まらないようにする)、`record`、`gate`、`max_ratio`(`limits` にない指標の上限)、`limits`(指標ごとの、その形の上限。`gate` にある指標だけ)。
+`defaults` を各形が上書きする。`name`、`gen`(入力を作るもの。`goscalegen`(既定)または `rivus-bench`)、`lang`(`go`(既定)、`dart` または `rust`。`goscalegen` は Go だけ)、`gen_shapes`(goscalegen の `-shapes`、gen-scale の `-shape`)、`param`(大きくするフラグ。gen-scale では `n`)、`base`(N)、`steps`(大きさの数、2 から 6)、`fixed`(ほかのフラグ。ballast を小さく固定して、比が薄まらないようにする)、`record`、`gate`、`max_ratio`(`limits` にない指標の上限)、`limits`(指標ごとの、その形の上限。`gate` にある指標だけ)。
 
 今の形: `scc` `widen` `typeschain` `dyn` `giant` `selfcopy` `middleware` `callchain` `closures` `deepstruct`(大きな SCC、長い呼び出しの鎖、1 つのヘルパーに多くのクロージャ、多くの実装を持つインターフェース、深く入れ子の構造体の 5 つの形を全部含む)。わざと 2 乗の形 `quadratic`(ゲートが動くことの確認用)は、ふだんの設定に入れない(`scripts/ci/scale-watch_test.sh` が別の設定で、ゲートが失敗することを固定している)。`chain` は入れていない: 鎖が長いと pass の上限(12)に届いて rivus が終了コード 4(不完全)で返り、仕事の量が入力の関数にならない。`gate` の 4 つの指標の上限は、下の「形ごとの上限」の表のとおり。
 
@@ -90,6 +90,38 @@ Markdown の表は標準出力、JSON は `-json` のファイル。終了コー
 | `deepstruct` | 全部上 | 深さ 20 / 40 / 80 は `K`=3、`DepK`=2 より上で、3 段とも頭打ち(比 1.00)。上限 1.3 で、頭打ちが外れたら落ちる。 |
 
 またぐ形(`dyn` `callchain`)は、上の「効かない」の理由で、段をそろえずに今の `base` のままにした。この確かめは `stats` と形の大きさでしたもの。上限や形のコードを変えたら、この表を見直す。
+
+## Rust の形(rivus-bench の `gen-scale`)
+
+`shapes-rust.json`(`-config scripts/scalecmp/shapes-rust.json`)は、Dart と同じく rivus-bench の `harness gen-scale -lang rust -shape <shape> -n <N>` で入力を作る(形は `chain` `scc` `callsites` `nest` `dispatch` `closure`。Rust の `nest` は n が 2500 まで)。CI にはまだつないでいない(`scale-watch.sh` は読まない。つなぐのは別のタスク)。
+
+- 入力の整え方(`prepareRust`): gen-scale の出力は、そのまま 1 つの crate(`Cargo.toml` `main.rs` `bench.rs` `run.rs` `u*.rs`、crate 名 `scalebench`)。足すのは `rules.yaml`(crate 名は `Cargo.toml` から読む。source / sink は `<crate>::bench::source` `source_string`、`sink` `sink_string`、値は引数 1)と、`cargo generate-lockfile --offline` で作る `Cargo.lock`(git に入っておらず、rivus が読んでいる間に最初の cargo が作ると失敗するため。`scripts/bench/rust-lockfiles.sh` と同じ理由。依存がないので取得は要らない)。
+- rivus の引数: `analyze -workers 1 -no-deps -lang rust -detail summary`。`-numeric-taint` は付けない(測った数は付けない場合のもの)。
+- 環境: Rust の抽出器 `rivus-rust`(`RIVUS_RUST_EXTRACTOR` か PATH)、固定された nightly(`extractor/rust/rust-toolchain.toml`)の `cargo` が PATH に要る。scalecmp は環境をそのまま子に渡す。手元の例: `RIVUS_UNSAFE_HOST_EXEC=1`(抽出器のサンドボックスを使わない。gen-scale の入力は信頼できるコード)、`RIVUS_RUST_DIRECT=1`(rustup の `+toolchain` を使わず PATH の nightly を使う)、macOS では `DEVELOPER_DIR` と `SDKROOT` を Command Line Tools に。rivus は `make build` のものでなくても動く(抽出器のハッシュを確かめられない旨の警告が出る)。
+- 大きさ: 1 つの入力が数秒以内、4N で pass の上限(12)に届かない大きさにした。`scc` の pass は N とともに増える(N=16 で 3、32 で 5、64 で 9)ので基準は 16。`nest` は基準 25(25 / 50 / 100)。50 / 100 / 200 だと最大のメモリが約 1.7 GiB になる(下の「わかったこと」)。ほかは Dart と同じ基準(100 または 50)。
+- 同じ入力で 2 回走らせて、全部の形と大きさ(6 形 × 3 サイズ)で仕事の量(`functions` `passes` `reanalyses` `adds_total` `summary_elems` `summary_steps` `levels` `largest_scc`)が一致することを確かめた(2026-12-07、手元)。
+
+測った比と上限(rivus `main` 0c4b3da1 の 2026-12-07 時点、手元。上限は「上限の決め方」のとおり。N→2N / 2N→4N):
+
+| 形(N) | reanalyses | adds_total | summary_elems | summary_steps |
+|---|---|---|---|---|
+| `rust-chain`(100) | 1.89 / 1.94 / **2.3** | 1.45 / 1.62 / **2.0** | 1.00 / 1.00 / **1.3** | 1.00 / 1.00 / **1.3** |
+| `rust-scc`(16) | (ゲートにしない) | (ゲートにしない) | 1.70 / 1.82 / **2.2** | 1.25 / 1.40 / **1.7** |
+| `rust-callsites`(100) | 1.88 / 1.94 / **2.3** | 1.63 / 1.77 / **2.1** | 1.00 / 1.00 / **1.3** | 1.00 / 1.00 / **1.3** |
+| `rust-nest`(25) | 1.00 / 1.00 / **1.3** | (ゲートにしない) | 1.76 / 1.86 / **2.2** | 3.40 / 3.75 / **4.1** |
+| `rust-dispatch`(50) | 1.89 / 1.94 / **2.3** | 1.84 / 1.91 / **2.3** | 1.93 / 1.97 / **2.3** | 1.89 / 1.94 / **2.3** |
+| `rust-closure`(100) | 1.94 / 1.97 / **2.3** | 1.86 / 1.92 / **2.3** | 1.96 / 1.98 / **2.3** | 1.93 / 1.96 / **2.3** |
+
+### わかったこと(解析の側。ここでは直さない)
+
+- `rust-scc`: `reanalyses` は比が 3.5〜3.8、`adds_total` は 3.5〜3.8(N の 2 乗)。Dart の `dart-scc` と同じ(pass が N とともに増え、`reanalyses` は 周 × pass)。上限を 4.x にして通さず、この 2 つの指標はゲートに入れていない(記録はする)。`summary_elems` と `summary_steps` は線形以下でゲートしている。follow-up: `dart-scc` と同じ調べ。
+- `rust-nest`: `adds_total` は比が 3.0〜3.8(N の 2 乗以上)で、ゲートに入れていない(記録はする)。`summary_steps` は 3.4〜3.8(N の 2 乗に近い。`dart-nest` と同じで、上限 4.1)。メモリも速く伸びる(N=25 で 21 MiB、50 で 55、100 で 278、200 で 1.7 GiB)。`reanalyses` は 29 のまま(入れ子は 1 つの関数の中で深くなる)。follow-up: `nest` の `adds_total` とメモリの伸び。
+- `rust-chain` と `rust-callsites` の `summary_elems` `summary_steps` は N によらず一定(比 1.00)で、Go の `callchain` や `dart-chain`(`summary_steps` は 2 乗)と違う。理由は調べていない。上限 1.3 は、これが伸び始めたら落ちる。
+- 外から測った時間(`wall_ms`)は、`dispatch` と `closure` で仕事の量より速く伸びる(`dispatch` N=200: `duration_ms` 65、外から 1.7 秒。`closure` N=400: 47 と 1.9 秒)。解析の前の Rust の抽出器の時間(`rivus index` の時間とほぼ同じ)。ゲートにしない。
+
+### index と graph の引きの時間(記録だけ)
+
+Dart と同じ作りで、Rust の形でも解析のあとで `rivus index -no-deps -lang rust`、`rivus graph callers`(sink `scalebench::bench::sink_string` の呼び手)、`rivus graph path`(`scalebench::run::run_string` から同じ sink まで)の時間を測り、`index_ms` `graph_callers_ms` `graph_path_ms` に書く。ゲートにしない。Rust でも graph は引ける。測った例(2026-12-07、手元): `index` は 0.2〜0.8 秒、`dispatch` N=200 と `closure` N=400 で 1.8〜1.9 秒。graph の引きは 5〜21 ミリ秒。
 
 ## Dart の形(rivus-bench の `gen-scale`)
 

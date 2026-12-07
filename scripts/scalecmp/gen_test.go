@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -116,5 +117,81 @@ func TestLoadShapesSeveralFiles(t *testing.T) {
 	}
 	if _, err := loadShapes(","); err == nil {
 		t.Error("no file: no error")
+	}
+}
+
+func TestRustRivusArgs(t *testing.T) {
+	c, err := loadConfig(writeConfig(t, `{"defaults":{"gen":"rivus-bench","lang":"rust","param":"n","steps":3,"gate":["adds_total"],"max_ratio":2.5},
+	 "shapes":[{"name":"a","gen_shapes":"chain","base":50}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := c.Shapes[0]
+	if got := strings.Join(s.genArgs("d", 50), " "); got != "gen-scale -lang rust -shape chain -out d -n 50" {
+		t.Errorf("gen args %q", got)
+	}
+	got := strings.Join(s.rivusArgs(), " ")
+	if !strings.Contains(got, "-lang rust") || strings.Contains(got, "numeric-taint") {
+		t.Errorf("rivus args %q", got)
+	}
+}
+
+func TestRustCrateName(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := rustCrateName(dir); err == nil {
+		t.Error("no Cargo.toml: no error")
+	}
+	manifest := "[package]\nname = \"scale-bench\"\nversion = \"0.0.0\"\n\n[[bin]]\nname = \"other\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "Cargo.toml"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := rustCrateName(dir)
+	if err != nil || got != "scale_bench" {
+		t.Errorf("crate %q, err %v", got, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "Cargo.toml"), []byte("[workspace]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rustCrateName(dir); err == nil {
+		t.Error("no package name: no error")
+	}
+}
+
+// The rules name the symbols of bench.rs of rivus-bench in the crate of the Cargo.toml; the graph targets are the same crate.
+func TestRustRules(t *testing.T) {
+	rules := fmt.Sprintf(rustRulesTmpl, "scalebench")
+	for _, want := range []string{"symbol: scalebench::bench::source\n", "symbol: scalebench::bench::source_string\n", "symbol: scalebench::bench::sink\n", "symbol: scalebench::bench::sink_string\n"} {
+		if !strings.Contains(rules, want) {
+			t.Errorf("rules lack %q", want)
+		}
+	}
+	if !strings.HasPrefix(rustGraphSinkTarget, "scalebench::bench::") || !strings.HasPrefix(rustGraphPathFrom, "scalebench::run::") {
+		t.Error("graph targets are not in the crate scalebench")
+	}
+}
+
+// The shipped Rust configuration: the six shapes of rivus-bench, each gated count with a limit of its own (as for Dart).
+func TestShippedRustConfig(t *testing.T) {
+	c, err := loadConfig("shapes-rust.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"chain": true, "scc": true, "callsites": true, "nest": true, "dispatch": true, "closure": true}
+	for _, s := range c.Shapes {
+		if s.Gen != genBench || s.Lang != "rust" || s.Param != "n" {
+			t.Errorf("%s: gen=%s lang=%s param=%s", s.Name, s.Gen, s.Lang, s.Param)
+		}
+		delete(want, s.GenShapes)
+		for _, m := range s.Gate {
+			if _, ok := s.Limits[m]; !ok {
+				t.Errorf("%s: no limit of its own for %s", s.Name, m)
+			}
+		}
+		if !contains(s.Gate, "summary_elems") || !contains(s.Gate, "summary_steps") {
+			t.Errorf("%s does not gate the summary counts", s.Name)
+		}
+	}
+	if len(want) > 0 {
+		t.Errorf("shapes missing: %v", want)
 	}
 }

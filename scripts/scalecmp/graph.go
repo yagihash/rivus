@@ -15,10 +15,20 @@ const (
 	graphPathFrom   = "package:scalegen/run.dart#run_string"
 )
 
+// graphTargets are the same two functions in the input of Rust (the crate is scalebench, see prepareRust).
+const (
+	rustGraphSinkTarget = "scalebench::bench::sink_string"
+	rustGraphPathFrom   = "scalebench::run::run_string"
+)
+
 // graphTimes is the time of `rivus index` and of two queries of `rivus graph` on the input of a shape of Dart. They are recorded and never gated
 // (the order of the work and the state of the machine decide them). A command that fails, or an answer without a caller or a path, is an error: the
 // time of a query that found nothing says nothing.
-func graphTimes(ctx context.Context, rivus, dir string, r *Run) error {
+func graphTimes(ctx context.Context, rivus, dir, lang string, r *Run) error {
+	graphSinkTarget, graphPathFrom := graphSinkTarget, graphPathFrom
+	if lang == "rust" {
+		graphSinkTarget, graphPathFrom = rustGraphSinkTarget, rustGraphPathFrom
+	}
 	graph := filepath.Join(dir, "scale.graph")
 	timed := func(ms *int64, args ...string) ([]byte, error) {
 		t0 := time.Now()
@@ -26,7 +36,7 @@ func graphTimes(ctx context.Context, rivus, dir string, r *Run) error {
 		*ms = time.Since(t0).Milliseconds()
 		return out, err
 	}
-	if _, err := timed(&r.IndexMS, "index", "-no-deps", "-lang", "dart", "-graph", graph, "-C", dir); err != nil {
+	if _, err := timed(&r.IndexMS, "index", "-no-deps", "-lang", lang, "-graph", graph, "-C", dir); err != nil {
 		return fmt.Errorf("rivus index: %w", err)
 	}
 	out, err := timed(&r.CallersMS, "graph", "callers", "-graph", graph, "--limit", "1000000", graphSinkTarget)

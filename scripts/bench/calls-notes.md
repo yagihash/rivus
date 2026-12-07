@@ -92,7 +92,7 @@ v0.3.0 からは、rivus-bench が本体の無いコンストラクタの一覧(
 | ---: | --- | --- | --- |
 | 16 | extra | classtypealias 4、mixindeclaration 4、mixinonclause 4、withclause 4(interface) | 呼び出しの位置の `x.who()` / `x.pass(2)`(`x` の型は `Base`)の候補に、実際には呼ばれなかった `Base.who`、`Mid.who`、`Base.pass` が出る。`Base` は具象クラスなので、クラス階層の解析(CHA)では候補から外せない(どのクラスが実際に作られるかは見ていない)。`ma.who()`(`MA = Mid with A`)の `B.who` は、解決したメソッドの宣言元(mixin `A`)を受け手の型にして候補を作るため。どちらも `super` の解決とは別の原因で、G9 の `super` の解決(silent_miss 12 行)では減らない。`classtypealias` が 3 本から 4 本になったのは、`class AB = Base with A, B;` を (これまで見ていなかった)クラスとして数えるようになり、`x.who()` の候補が ほかの 3 つの変種と同じ 4 つ(`A.who`、`B.who`、`Base.who`、`Mid.who`)になったため。 |
 | 2 | extra | functiontypealias、generictypealias 27:12 → `name`(value) | 関数型の値の呼び出しの候補に、実際には呼ばれなかった関数を出す |
-| 3 | extra | fielddeclaration 14:20 → `init`、switchexpression--guard 17:13 → `arm`、propertyaccess--null-aware 80:23 → `Box.m` | 正解の観測で実行しなかった分岐の呼び出し(`static` フィールドの遅延初期化、取らなかった `switch` の腕、`null` で飛ばした `?.`)。rivus の辺は誤りとは限らない(正解は 1 回の実行の観測) |
+| 3 | extra | fielddeclaration 14:20 → `init`、switchexpression--guard 17:13 → `arm`、propertyaccess--null-aware 80:23 → `Box.m` | (下の「Dart の `extra` 23 行を 1 行ずつ確かめた」で読み直した: `fielddeclaration` は位置の約束の違い、`switchexpression--guard` は着けない腕、`propertyaccess--null-aware` はいつも `null` のフィールド。「観測が走らなかった分岐」ではない) |
 | 8 | implicit_edge | リダイレクトのコンストラクタ(`Dot._`、`Dot.named`)2、補間の `toString` 4(`Tag.toString` 3、`Box.toString` 1)、パターンの `==` / `<` 2 | G12(Dart)で辺にした(下の「G12(Dart)で直したもの」)。`implicit_no_edge` 13 のうちの 8 |
 | 5 | implicit_uncertain | `sync*` の本体 1、トップレベル変数・フィールドの初期化(`init`)4 | G12(Dart)で、呼ぶ位置に呼び先の無い呼び出しを出した(`graph:no_candidates`)。`implicit_no_edge` 13 のうちの 5 |
 | 9 | implicit_uncertain | `async*` の本体 1、`yield*` 3、コンストラクタの参照 1、`Box.call` 2、`forEach` などのコールバック 1、関数の参照 1 | 辺は無いが、呼ぶ位置に uncertainty がある(`graph:no_candidates`、`Box.call` の 2 行は `analysis:unresolved_callee` も)。G12(Dart)では触っていない |
@@ -114,7 +114,7 @@ Dart の行の数(前 → 後): `implicit_no_edge` 13 → 0、`implicit_edge` 69
 | トップレベル変数・`static` フィールド・`late` フィールドの初期化(`int g = init();`)を、最初の読みが走らせる | 4 | `implicit_no_edge` → `implicit_uncertain` | 初期化子が呼び出しを持つ変数の読みの位置に、呼び先を持たない呼び出し(`g$init`、受け手は nil)を出す。`rivus graph calls` が `unresolved: no_candidates` と言う。辺にしないのは、正解の呼び先は `init` で、読みから `init` への辺は、`g$init` を通る辺とは別だから |
 | `for (x in it)`(`it` の型が `Iterable`)で、`it` が `sync*` の関数が作ったものでありうる | 1 | `implicit_no_edge` → `implicit_uncertain` | `it` の位置に、`Iterable.iterator` を呼ぶ、呼び先を持たない呼び出し(受け手は nil)を出す。nil にするのは、値の流れの行が `match` から `match_caveat` に動くのを避けるため(`it` を渡すと、`sync*` の `yield` を通る 4 行が動いた) |
 
-増えた `extra` 1 行: `constantpattern` の `fixture.dart:37:10` → `Num.==`(2 つ目の `case const Num(5):`)。この行の呼び出しは、1 つ目の `case` が合わなかったときに走るが、正解の観測では走らなかった。rivus の辺は誤りとは限らない(正解は 1 回の実行の観測)。
+増えた `extra` 1 行: `constantpattern` の `fixture.dart:37:10` → `Num.==`(2 つ目の `case const Num(5):`)。(読み直して訂正: 正解の走りの全部で `Num.==` は 1 回だけで、同じ定数の 2 つ目の `case` では呼ばれない。観測が走らなかったのではなく、rivus の余計な辺。下の節)
 
 残った `static_uncertain` 7 行(`classdeclaration`、`emptyclassbody`、`objectpattern`、`patternfield`、`patternfieldname`、`typeliteral` 2)は、親を持たないクラスのコンストラクタ(`A()`、`H()`、`Gen<int>()`)への呼び出しで、`analysis:unmodeled_library_call` の位置にあるだけ。この PR の対象外(原因は見ていない)。
 
@@ -126,3 +126,57 @@ Dart の行の数(前 → 後): `implicit_no_edge` 13 → 0、`implicit_edge` 69
 - (a) か: 行ごとに、`rivus graph calls` の辺を見て、同じ callee への辺が別の位置にあるかを調べた(`defer` 文の位置、range の `for` と `range` の位置、位置の無い辺、`@override` の行)。
 - (b) か: 辺の callee の id が `<Type>.new` で、宣言の行にプローブのラベルが無いか。
 - 「直し」の前後の `calls.tsv` を比べて、動いた行が上の表の行だけであることを確かめた。
+
+## Dart の `extra` 23 行を 1 行ずつ確かめた(#896 と #918 で 21 → 23 に増えた分)
+
+- 測った rivus: main の 0c4b3da1(作業ツリーは clean)。rivus-bench: v0.5.0(`df1134f7`)。フラグ: `gmake bench-calls`(`BENCH_LANGS=dart`。`rivusFlags` の `-numeric-taint` などが付く。既定のフラグでは測っていない)。
+- extractor は、この rivus のソースから `dart compile exe` で作り直したもの(`RIVUS_DART_EXTRACTOR`)。PATH にある `rivus-dart` は古く、それを使うと数が合わない(`暗黙: edge なし` が 13、`extra` が 22 になる)。`calls.sh` は PATH のものがあれば作り直さないので、手元で測るときは気を付ける。
+- 数: `extra` 23、`extra_unprobed` 0、`edge` 303、`silent_miss` 0、暗黙は edge 79 / uncertain 12 / edge なし 0。`calls-baseline.json` と同じ。
+- 確かめ方: 行ごとに fixture のソース(`fixtures/dart/<fixture>/fixture.dart`)と正解(`truth/dart/<fixture>.calls.jsonl`、`.cfg.jsonl`)を読んだ。rivus-bench の駆動は、`d()` の答えの並びを全部たどる(DESIGN.md §2.1)ので、「観測が走らなかった」のは分岐に行く並びが無いときではなく、その並びで呼ばれないときである。**前の節で「正解の観測で実行しなかった分岐」と書いた 3 行(`switchexpression--guard`、`propertyaccess--null-aware`、`constantpattern`)は、読み直すと原因が違った**(下)。
+
+### 増えた 2 行
+
+| 行 | 増えた PR | fixture のソース | 正解 | 分類 |
+| --- | --- | --- | --- | --- |
+| `constantpattern` 37:10 → `Num.==` | #896(G12 の `==` / `<` の辺) | `switch (v) { case const Num(5) when d(): ...; case const Num(5): ...; }`。1 つ目と 2 つ目が同じ定数パターン | `Num.==` を呼ぶ行は 35:16 だけ。`.cfg` の 3 つの走り(guard が真、guard が偽、`v` が six)のどれも、`Num.==` の印 8 は 1 回だけ | **rivus の余計な辺**(呼ばれない) |
+| `constructorreference` 39:11 → `Box`(7:3) | #918(モデルの `calls` の行から作ったコールバックの辺) | `[5].map(Box.new).toList()`(39 行の `.map(Box.new)`、40 行の `.toList()`) | 呼びは起きる。ただし正解の行は、`map` を呼ぶ 39:11 ではなく、集めて回す `toList` の 40:8(`implicit: true`、`kind: std-callback`、`via_entry: Iterable.toList`)。rivus は 40:8 を `implicit_uncertain` にしている | **実際に呼ばれる。位置の約束の違い**(正解の側の抜けでも、純粋な余計な辺でもない) |
+
+**`constantpattern` 37:10**: 同じ定数 `const Num(5)` を同じ値に 2 度比べる 2 つの `case` で、Dart のコンパイラは 2 つ目の `==` を呼ばない(1 つ目の結果を使い回す)。正解の走り 3 つのどれでも `Num.==` は 1 回(`guard` が偽で 2 つ目の `case` に落ちる走り `[true,false]` でも 1 回)。だから観測が走らなかったのではなく、本当に呼ばれない。rivus は `case` ごとに `==` の辺を出す。直し方の案: 同じ switch の中で、同じ値に対する、ソースの上で同じ定数式(`const Num(5)` が文字どおり同じ)のパターンは、2 つ目以降に `==` の辺を出さない(1 つ目の辺で足りる)。コンパイラの使い回しはドキュメント化された決まりではない(実装の振る舞い)ので、「辺を出さない」は精度を上げる代わりに、保守的でなくなる。出し続けて受け入れる選択も取れる。価値は小さい(`==` のオーバーライドが switch のなかで 2 度書かれる形だけ)。
+
+**`constructorreference` 39:11**: `map` は遅延で、`Box.new` は `toList` が回すときに呼ばれる。rivus の辺は、`map` の呼び出しの位置に「引数の関数値が呼ばれる」辺を置く(`internal/graphdb/dartcalls.go`。モデルの `Iterable.map` の `calls` の行の `fn` は引数 0)。正解は、実際に回した側(`toList`)の位置に置く。呼びは本当に起きるので、正解の側の抜けではない。rivus-bench に返すものは無い(行は有り、位置の約束が違うだけ)。直し方の案は 2 つ: (1) `benchcmp` で、`implicit` の `std-callback` の行(`via_entry` が遅延のイテレータを回す側)の呼び先と同じ辺が、その `site` と同じ文の中にあれば `extra` に数えない。計測だけを変える。(2) rivus の側で、遅延のイテレータ(`map` / `where` / `expand` の結果)の辺を、回す側(`toList` / `forEach` / `for-in`)の位置に動かす。`map` の結果が変数に入って別の文で回されると、位置が追えなくなる(辺がなくなる)ので、勧めない。(1) を勧める。同じ形で `implicit_uncertain` になっている 40:8 は、(1) をやると、辺で埋まるかどうかを別に決める(辺の位置を `toList` に置かないと `edge` にならない)。
+
+### 前からある 21 行
+
+前の節の表(G9 のあとのもの)の行と同じで、行は 1 つも動いていない。ここでは、同じ分け方で 1 行ずつ読み直した結果だけを書く。「正解の側の抜け」と読める行は無かった(rivus-bench に返すものは、下の最後の節)。
+
+| 数 | fixture(行) | 分類 | 理由 |
+| ---: | --- | --- | --- |
+| 8 | `classtypealias`(62:18 の `x.who()` → `Mid.who`、`Base.who`)、`mixindeclaration`(78:18)、`mixinonclause`(64:18)、`withclause`(64:18)。(1 fixture に 2 行、4 fixture で 8 行) | **rivus の余計な辺**(呼ばれない) | `x` は `AB()` か `BA()`(`Base` の宣言の型)。`Base` と `Mid` は、`AB` などの親としてだけ使われて、`Base()` / `Mid()` で作られることは無い。だから `x.who()` が `Base.who` / `Mid.who` を呼ぶことは無い。rivus は、`Base` のサブタイプの全部(CHA)から候補を作るので出る。|
+| 4 | 同じ 4 fixture の `ma.who()`(`classtypealias` 64:19、`mixindeclaration` 80:19、`mixinonclause` 66:19、`withclause` 66:19)→ `B.who` | **rivus の余計な辺** | `ma` の型は `MA = Mid with A`。呼ばれるのは `A.who`(そこから `super.who()` で `Mid.who`)で、`B.who` は連鎖に無い。rivus は、解決したメソッドの宣言元(mixin `A`)を受け手の型にして候補を作る。`A` を適用するクラスには `AB` があり、`AB.who` は `B.who` に解決されるので、`B.who` が入る |
+| 4 | 同じ 4 fixture の `x.pass(2)`(`classtypealias` 65:19、`mixindeclaration` 81:19、`mixinonclause` 67:19、`withclause` 67:19)→ `Base.pass` | **rivus の余計な辺** | 作られるのは `AB`、`BA`、`MA` で、どれも `pass` は mixin `A` のものに解決される(`B` は `pass` を持たない)。`Base.pass` は呼ばれない。1 つ目と同じ理由(CHA) |
+| 1 | `fielddeclaration` 14:20 → `init`(`late int l = init();`) | **実際に呼ばれる。位置の約束の違い** | 正解は、`late` の初期化子の呼びを、読み(22:17)の位置に `lazy-init` として持つ(`stmt` は宣言 14:3)。Dart の VM は、`late` の accessor の枠に位置が無い(DESIGN.md §2.3)ので、宣言の位置 14:20 の行は取れない。rivus は宣言の位置に辺を出し、読みの位置 22:17 は `implicit_uncertain`(`graph:no_candidates`)にする。呼びは起きている。正解の側の抜けでも、純粋な余計な辺でもない。同じ形の `static int s = init();`(13:20)には、rivus の辺が無い(`late` の分だけ辺があり、`static` には無い。理由は見ていない) |
+| 1 | `switchexpression--guard` 17:13 → `arm`(`_ => arm(4)`) | **rivus の余計な辺**(到達できない) | `v` は 7 か 2 で、どちらも `> 1` に合うので、`_` の腕には着かない(`> 1 when d()` が偽でも次の `> 1` が受ける)。前の節の「取らなかった `switch` の腕」ではなく、そもそも着けない腕。値の範囲を見ないと除けない |
+| 1 | `propertyaccess--null-aware` 80:23 → `Box.m`(`b?.next?.m(a)`) | **rivus の余計な辺**(呼ばれない) | `Box.next` は fixture のどこにも代入されず、いつも `null` なので、`?.m` は走らない。前の節の「`null` で飛ばした `?.`」は、`d()` で `null` になるのではなく、フィールドがいつも `null`。フィールドの値を見ないと除けない(辺として間違ってはいない: `next` に `Box` が入る別の使い方では呼ばれる) |
+| 2 | `functiontypealias`、`generictypealias` 27:12 → `name`(`final Op f = o; f(1)`) | **rivus の余計な辺** | `Op` は `int Function(int)`、`name` は `String Function(String)`。`f` の型が `Op` なので、`name` が `f` に入ることは無い(`final Op f = o` は、型を確かめる下向きの変換)。`o is Op` の分岐を見なくても、`f` の宣言の型だけで外せる |
+
+数の合計: 8 + 4 + 4 + 1 + 1 + 1 + 2 = 21(CHA の 3 行は 4 fixture ずつなので 16 行、ほかに 5 行)。
+
+### 分類のまとめ(23 行)
+
+| 分類 | 行 |
+| --- | ---: |
+| 正解の側の抜け(実際に呼ばれるのに、正解に行が無い) | 0 |
+| 実際に呼ばれる。位置の約束の違い(正解は別の位置に行を持つ) | 2(`constructorreference` 39:11、`fielddeclaration` 14:20) |
+| rivus の余計な辺(呼ばれない) | 21(CHA 16、型で外せる 2、定数パターンの使い回し 1、到達できない腕 1、フィールドがいつも `null` 1) |
+
+### 直せる rivus の余計な辺の案(直すのは別のタスク)
+
+1. **CHA の 16 行(最大)**: (a) `ma.who()` のように、受け手の静的な型(`MA`)で呼び先を引く。宣言元の mixin(`A`)を受け手の型にしない(4 行)。(b) 作られるクラス(`X()` のような生成式がある、または工場のコンストラクタが返す型)だけを候補にする(RTA)。`Base` と `Mid` は、親としてしか現れないので外れ、`x.who()` の 8 行と `x.pass(2)` の 4 行のうち、`Base.who`、`Mid.who`、`Base.pass` が消える。ただし、RTA は「読んでいないコードが作るクラス」を落とす(`closed-world-dart.md` と同じ前提。根のパッケージだけが対象で、読んでいない依存や公開ライブラリのサブクラスは見えない)ので、保守的でなくなる。(a) は安全(精度が上がるだけ)。(b) は `closed-world-dart.md` の方針に合わせて決める。
+2. **関数型の型で外す(2 行)**: コールバック・関数値の呼び(`f(1)`)の候補は、宣言の型(`Op`)と、候補の関数の型の合うものに絞る(`String Function(String)` は `int Function(int)` に入らない)。型が分からない関数(型を省略した関数リテラルなど)は残す。IR に関数の型があるかは見ていない。
+3. **定数パターンの使い回し(1 行)**: 上の `constantpattern` の案。
+4. **`late` の初期化子の辺の位置(1 行)と、`map` の遅延(1 行)**: 計測の側で、`implicit` の `lazy-init`(`stmt` が同じ行)と `std-callback` に合わせる案(`benchcmp`)。rivus の側を直すものではない。
+5. **直せないもの(2 行)**: `switchexpression--guard` の到達できない腕と、`propertyaccess--null-aware` のいつも `null` のフィールドは、値の範囲・フィールドの値を見る解析が要る。直さず、辺を出し続けるのがよい(出さないと、別の使い方でサイレントな抜けになる)。
+
+### rivus-bench に返すこと
+
+**無し。** 23 行のどれも、「呼ばれるのに正解に行が無い」ものではなかった。位置の約束の違いの 2 行(`constructorreference` 39:11、`fielddeclaration` 14:20)は、正解の行は有り、位置が rivus と違うだけで、rivus-bench の抜けではない(前の節の「取らなかった分岐」の書き方は誤りで、上で直した)。
