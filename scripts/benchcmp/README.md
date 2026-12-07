@@ -584,7 +584,7 @@ main 104d487f の CI の run https://github.com/yagihash/rivus/actions/runs/4776
 #### 5. 規模の見張り(Pages)
 
 - #912(4a664224)の `history.jsonl` の `scale` は `ok: true`。全形(30 の測定)の `work` の値が、その前の 3 回(92ec82d2、2edec934、8df41680)と完全に同じ。#912 は graph の辺だけを足し、analyze の仕事の量は変えていない。
-- #913(104d487f)の `history.jsonl` の行(2026-12-07 に Pages から取った。141 行目で最後の行。これより後の main の行はまだ無い)の `scale` は `ok: true`(`elapsed_seconds` 23)。全形(10 の形 × 3 つの n = 30 の測定)の `work`(`adds_total`、`functions`、`largest_scc`、`levels`、`passes`、`reanalyses`、`summary_elems`、`summary_steps`)の値が、その前の 4 回(4a664224、8df41680、2edec934、92ec82d2)と完全に同じ。つまり、#913 は仕事の量を変えていない。ゲートの 4 つの量(`reanalyses`、`adds_total`、`summary_elems`、`summary_steps`)の比は、10 の形のすべてで上限の中(`ok: true`)。上限は量と形ごとに違う。上限との差が小さいのは(差は「上限 − 比」の絶対値。比は n を 2 倍にしたときの量の比で、上限は `shapes*.json` の `limits`)、`scc`(`ring`)の `summary_steps` の 2.44(上限 2.8、差 0.36)と、`callchain` の `summary_steps` の 3.98(上限 4.3、差 0.32)。`scc` の `summary_elems` の 2.37(上限 2.7、差 0.33)も同じくらい近いので、これも数える(差が 0.4 以下のもの)。ただし、この 3 つで全部ではない(2026-12-07 に、同じ `history.jsonl` の #913 の行で確かめた)。ゲートの 4 つの量 × n の隣り合う組(10 の形で 80 の比)のうち、差が 0.4 以下のものは 55 あり、10 の形のすべてに出る。差の最小は 0.30(`typeschain`、`giant`、`deepstruct` の、比が 1 で上限が 1.3 の平らな量。比が 1 より大きい中では `widen` の `adds_total`〔32 → 64〕の比 1.999、上限 2.3 の 0.30)。つまり、差が 0.4 以下の量は多く、上の 3 つは `scc` と `callchain` の中の目立つものにすぎない。上限を超えた形も、終わらなかった実行も無い。
+- #913(104d487f)の `history.jsonl` の行(2026-12-07 に Pages から取った。141 行目で最後の行。これより後の main の行はまだ無い)の `scale` は `ok: true`(`elapsed_seconds` 23)。全形(10 の形 × 3 つの n = 30 の測定)の `work`(`adds_total`、`functions`、`largest_scc`、`levels`、`passes`、`reanalyses`、`summary_elems`、`summary_steps`)の値が、その前の 4 回(4a664224、8df41680、2edec934、92ec82d2)と完全に同じ。つまり、#913 は仕事の量を変えていない。ゲートの 4 つの量(`reanalyses`、`adds_total`、`summary_elems`、`summary_steps`)の比は、10 の形のすべてで上限の中(`ok: true`)。上限は量と形ごとに違う。上限との差が小さいのは(差は「上限 − 比」の絶対値。比は n を 2 倍にしたときの量の比で、上限は `shapes*.json` の `limits`)、`scc`(`ring`)の `summary_steps` の 2.44(上限 2.8、差 0.36)と、`callchain` の `summary_steps` の 3.98(上限 4.3、差 0.32)。`scc` の `summary_elems` の 2.37(上限 2.7、差 0.33)も同じくらい近い。ただし、差が 0.4 以下の比はこの 3 つだけではなく、多い(2026-12-07 に、同じ `history.jsonl` の #913 の行で確かめた): ゲートの 4 つの量 × n の隣り合う組(10 の形で 80 の比)のうち 55 あり、10 の形のすべてに出る。差の最小は 0.30(`typeschain`、`giant`、`deepstruct` の、比が 1 で上限が 1.3 の平らな量。比が 1 より大きい中では `widen` の `adds_total`〔32 → 64〕の比 1.999、上限 2.3 の 0.30)。これは上限の決め方(`scripts/scalecmp/README.md` の「上限の決め方」: N→2N と 2N→4N の比の大きい方に 0.3 を足し、0.1 の刻みで切り上げる)から来る。大きい方の比の差は作りから 0.3〜0.4 になり、量が動いていなくても差 0.4 以下になる。だから、差 0.4 以下は「上限に近づいた」しるしにならない。上の 3 つは、比が 2 を超える(n より速く伸びる)量の中で差が小さいものとして挙げた。見張りの基準は今のまま、ゲートの `ok`(上限を超えた比が 0)で見る。上限を超えた形も、終わらなかった実行も無い。
 - 「2 回で一致」は、#913 の行 1 つと、その前の 4 回の行の `work` が同じ、という意味でしか確かめていない(同じコミットを 2 回測った行は `history.jsonl` に無い)。
 - #913 で `testdata/go-scale/expected` の `dynamic_dispatch` が増えた(`all-w1.json` 93 → 104。`stderr-w1.json` +8、`types-w1.json` +1、`typeschain-w1.json` +1。差の 1 は内訳を確かめていない)のは、`ImplicitUnknown` の呼び出し(operand の型が分からない `fmt` などの呼び出し)に uncertainty を出すようにしたためで、finding は増えていない。
 
@@ -655,6 +655,9 @@ Rust のジョブ(`bench-flow (rust)`、`bench-flow-default (rust)`)が CI に�
 | `c8382e93`(#928) | 47794970979 | success | 47794970715 | failure |
 | `bc027821`(#932) | 47797524265 | success | 47797524237 | cancelled |
 | `811595ba`(#931) | 47798202523 | success | 47798202473 | failure |
+| `749ae486`(#935) | 47802535906 | success | 47802536124 | success |
+
+最後の `749ae486` は、Pages の build が初めて成功した run(節 3)なので足した。上と下の「7 つの run」(ログ、ジョブの時間)はその前の 7 行のことで、`749ae486` の CI の run は数に入れていない(結論が success であることだけを見た)。
 
 #### 1. Rust の全部の行が分類される: 満たした
 
@@ -738,7 +741,7 @@ Pages の build は、Rust を足した最初の main(`f8ea52c4`)から 4 回続
 
 - G12 の終わりは 1 つの `bench-flow` が 5:36〜5:48 だった。言語ごとに分けた今は、いちばん長い `bench-flow (rust)` でも最大 4:38(`da61b4d9`)。最初の run(`f8ea52c4`)は 4:06(キャッシュが無かった分を含むと考えられるが、確かめていない)で、残りの 5 回は 3:08〜3:29。どのジョブも 6 分以内。
 - `rust-ci-estimate.md` の見積もり(`bench-flow (rust)` 4〜5.5 分、`bench-flow-default (rust)` 2.5〜4 分)の中に収まる。`bench-flow (go)` は 2:31 から 4:06 に増えている(`c8382e93` 以降、3:56〜4:06。見積もり 3.5〜4.5 分の中)。Go の解析が遅くなったかは、`c8382e93` の前後で確かめていない。
-- Pages の build(3 言語を 1 つのジョブで測る): 失敗した 4 回の時間は 14:32、12:55、15:41、17:12(失敗までの時間。規模の見張りが 60〜119 秒を含む)。見積もりの 17〜20 分に近い。直したあとの成功した build(`749ae486`、run 47802536124)の `build` のジョブは 11:27(`Measure` 5:53、`Measure with the default flags` 3:39、サイトの build 1:15)。
+- Pages の build(3 言語を 1 つのジョブで測る): 失敗した 4 回の時間は 14:32、12:55、15:41、17:12(失敗までの時間。規模の見張りが 60〜119 秒を含む)。見積もりの 17〜20 分に近い。直したあとの成功した build(`749ae486`、run 47802536124)の `build` のジョブは 11:27(`Measure` 5:53、`Measure with the default flags` 3:39、サイトの build 1:15)。これは見積もりの 17〜20 分より短い(見積もりより 6〜9 分短く、`timeout-minutes` の 30 分に対して 18 分半の余裕がある。失敗した 4 回が 13〜17 分かかった理由は、この節では調べていない)。そのうち規模の見張り(`scale.json` の `elapsed_seconds`)は全体で 74 秒。形ごとの `elapsed_seconds` は記録されないので、その run の成果物(`github-pages` の `latest/scale/scale.json`)の Rust の 6 つの形・18 の run の時間を足すと、analyze の外から測った時間(`wall_ms`)が 13.8 秒、`rivus index` が 12.8 秒、`rivus graph` の 2 つの引きが 0.4 秒で、合わせて約 27 秒(74 秒の約 36%。入力の生成と `Cargo.lock` の生成の時間は記録されないので入っていない)。
 - 時間の増え方: 言語ごとのジョブが並列なので、CI 全体の待ちは、いちばん長い 1 ジョブ(Rust の 3〜4.5 分)で決まる。G12 の終わりの 5:36〜5:48 より短い。Pages は、Rust を足したぶん長くなっている(Dart を足したあとの Pages の時間との比べは、していない)。
 
 #### 結論

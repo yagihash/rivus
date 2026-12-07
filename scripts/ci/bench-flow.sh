@@ -3,7 +3,8 @@
 # It measures the flow of values (`make bench-flow`) and writes the result into the output directory (ci.yml does not upload it; pages.yml runs this script
 # itself on a push to main and builds the site from the directory).
 # The numbers of the classes are a ratchet (scripts/bench/baseline.json, `benchcmp ratchet`): a worse silent_miss, false_positive or match
-# fails, and so does a better one while the baseline is not updated in the same change (`make bench-baseline`). In a pull request ($BASE_SHA is set) the baseline
+# fails, and so does a better one while the baseline is not updated in the same change (`make bench-baseline`); a match_caveat that differs from the baseline
+# fails too, either way (it has no worse side: it rises from uncertain_miss and falls to match). In a pull request ($BASE_SHA is set) the baseline
 # itself must not be worse than the one of the base (`benchcmp ratchet -base`); it is a warning, not a failure, only when the change touches
 # scripts/benchcmp/** or scripts/bench/rivus-bench.version and no code of the analysis (scripts/ci/bench-base-mode.sh). A measurement that classified no row fails too.
 # The flow of values with the default flags (without -numeric-taint; only the rows of type string) is measured by the job bench-flow-default (scripts/ci/bench-flow-default.sh), not here.
