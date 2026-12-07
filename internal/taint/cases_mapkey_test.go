@@ -1,0 +1,53 @@
+package taint
+
+import (
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/yagihash/rivus/internal/testutil"
+)
+
+// The value of a constant integer key of a map that the function makes and keeps to itself has a cell of its own
+// (testdata/go/cases/mapkey, internal/frontend/goir/mapelem.go): a function whose name ends in F has a flow found with no
+// container_element_imprecision, one that ends in U has one found with it (the cells cannot tell what happens to the key), and
+// one that ends in C has none.
+func TestCaseMapKey(t *testing.T) {
+	prog := loadIR(t, testutil.Testdata(), "./cases/mapkey/...")
+	rules := testutil.Rules(t)
+	rules.Expand(prog.gossa, 0)
+	st := prog.sites(rules)
+	got := map[string]string{} // the function of the source: "F" (no note of the elements) or "U"
+	for _, f := range prog.engine(st, rules, DefaultOptions()).Run().Findings {
+		name := f.Source.Func[strings.LastIndex(f.Source.Func, ".")+1:]
+		k := "F"
+		for _, u := range f.Uncertainties {
+			if u.Kind == KindContainerImprecision {
+				k = "U"
+			}
+		}
+		if got[name] != "U" {
+			got[name] = k
+		}
+	}
+	var names []string
+	for n := range got {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		if strings.HasSuffix(n, "C") {
+			t.Errorf("%s: a flow that is not there is reported", n)
+		}
+	}
+	for _, n := range []string{"KeyF", "StoreF", "CommaOkF", "DeleteOtherF", "BranchF", "OverwriteBranchF", "VariableKeyF"} {
+		if got[n] != "F" {
+			t.Errorf("%s: want a finding with no container_element_imprecision, got %q (found: %v)", n, got[n], names)
+		}
+	}
+	for _, n := range []string{"DynamicReadU", "RangeU", "OverwriteU", "DeleteU", "ReadBeforeU", "DynamicWriteU", "CalleeU", "GivenU", "BothBranchesU", "FreshMapU"} {
+		if got[n] != "U" {
+			t.Errorf("%s: want a finding with container_element_imprecision, got %q (found: %v)", n, got[n], names)
+		}
+	}
+}
