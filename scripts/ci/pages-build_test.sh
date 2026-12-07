@@ -173,6 +173,7 @@ sr='{"n":%d,"work":{"adds_total":%d,"reanalyses":%d},"duration_ms":%d,"wall_ms":
   printf '{"name":"scc","param":"ring","gate":["adds_total"],"max_ratio":2.5,"runs":[%s,%s,%s],' "$(printf "$sr" 200 1000 100 5 50 16000000)" "$(printf "$sr" 400 2000 200 9 60 17000000)" "$(printf "$sr" 800 4100 400 17 70 20000000)"
   printf '"ratios":[{"metric":"adds_total","from_n":200,"to_n":400,"from":1000,"to":2000,"ratio":2,"gated":true,"limit":2.5,"ok":true},{"metric":"adds_total","from_n":400,"to_n":800,"from":2000,"to":4100,"ratio":2.05,"gated":true,"limit":2.5,"ok":true},{"metric":"reanalyses","from_n":200,"to_n":400,"from":100,"to":200,"ratio":2,"gated":false,"ok":true}]}'
   printf ',{"name":"dart-chain","param":"n","lang":"dart","gate":["adds_total"],"max_ratio":2.5,"runs":[%s,%s],"ratios":[]}' "$(printf "$sr" 100 800 100 5 50 16000000 | sed 's/}$/,"index_ms":400,"graph_callers_ms":12,"graph_path_ms":9}/')" "$(printf "$sr" 200 1600 200 9 60 17000000 | sed 's/}$/,"index_ms":500,"graph_callers_ms":15,"graph_path_ms":11}/')"
+  printf ',{"name":"rust-chain","param":"n","lang":"rust","gate":["adds_total"],"max_ratio":2.5,"runs":[%s,%s],"ratios":[]}' "$(printf "$sr" 100 800 100 5 50 16000000 | sed 's/}$/,"index_ms":300,"graph_callers_ms":7,"graph_path_ms":6}/')" "$(printf "$sr" 200 1600 200 9 60 17000000 | sed 's/}$/,"index_ms":350,"graph_callers_ms":8,"graph_path_ms":7}/')"
   printf ']}\n'
 } > "$t/sc/scale/scale.json"
 scripts/ci/pages-build.sh "$t/sc" "$t/site" >/dev/null 2>&1 || die "an artifact with a scale failed"
@@ -180,6 +181,8 @@ check "scale in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.shapes[
 check "the time of index of a Dart shape in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.shapes[1] | [.lang, .runs[1].index_ms, .runs[1].graph_path_ms]' "$t/site/history.jsonl")" '["dart",500,11]'
 check "a Go shape has no lang and no index in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.shapes[0] | [has("lang"), (.runs[0] | has("index_ms"))]' "$t/site/history.jsonl")" '[false,false]'
 grep -q 'dart-chain' "$t/site/index.html" || die "no Dart shape in the page"
+check "the time of index of a Rust shape in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.shapes[2] | [.lang, .runs[1].index_ms, .runs[1].graph_path_ms]' "$t/site/history.jsonl")" '["rust",350,7]'
+grep -q 'rust-chain' "$t/site/index.html" || die "no Rust shape in the page"
 grep -q 'index ms' "$t/site/index.html" || die "no time of index in the page"
 check "elapsed in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.elapsed_seconds' "$t/site/history.jsonl")" 42
 check "only the gated ratios are in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.shapes[0].ratios | length' "$t/site/history.jsonl")" 2

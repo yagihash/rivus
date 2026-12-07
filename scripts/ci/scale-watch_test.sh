@@ -45,4 +45,13 @@ jq -e '.failures | map(select(contains("quadratic") and (contains("summary_elems
 # a config with no shape measures nothing: it fails
 echo '{"defaults": {}, "shapes": []}' > "$t/empty.json"
 ! SCALE_CONFIG="$t/empty.json" scripts/ci/scale-watch.sh "$t/d" >/dev/null 2>&1 || die "a config with no shape passed"
+# a config with Rust shapes and no Rust extractor fails before it measures anything (the real run is scripts/ci/scale-watch-rust-check.sh and the job pages)
+cat > "$t/rust.json" <<'J'
+{"defaults": {"gen": "rivus-bench", "lang": "rust", "param": "n", "steps": 3, "gate": ["adds_total"], "max_ratio": 2.5}, "shapes": [{"name": "rust-closure", "gen_shapes": "closure", "base": 20}]}
+J
+status=0
+out=$(PATH=/usr/bin:/bin RIVUS_RUST_EXTRACTOR=$t/none SCALE_CONFIG="$t/rust.json" scripts/ci/scale-watch.sh "$t/h" 2>&1) || status=$?
+[ "$status" -ne 0 ] || die "a Rust config with no extractor passed"
+case "$out" in *"no Rust extractor"*) ;; *) die "no line about the Rust extractor: $out" ;; esac
+grep -q 'shapes-rust.json' scripts/ci/scale-watch.sh || die "the default config does not have the Rust shapes"
 echo "scale-watch_test: ok" >&2
