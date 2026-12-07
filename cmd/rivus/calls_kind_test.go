@@ -24,7 +24,7 @@ func TestGraphCallsKindOfDartSingleCandidate(t *testing.T) {
 		}
 		return `{"kind":"func","func":{"id":"` + id + `","locals":[{"class":"other"}],"blocks":[{"id":0,"instrs":[` + instrs + `],"term":{"kind":"return"}}],"roots":[0],"pos":` + pos(line) + `,"exported":true,"symbol":"` + id + `"}}`
 	}
-	stream := `{"schema_version":"rivus.ir/2"}` + "\n" +
+	stream := `{"schema_version":"rivus.ir/3"}` + "\n" +
 		fn("p:a/a.dart#S.run", 1) + "\n" +
 		fn("p:a/a.dart#f", 2) + "\n" +
 		fn("p:a/a.dart#main", 10,

@@ -24,12 +24,12 @@ func TestJudgeExtractorKeepsTheFourStatesApart(t *testing.T) {
 		match    string
 		detail   string // a part of the detail
 	}{
-		{"match", "rivus-rust rivus.ir/2 source=" + h1 + "\n", nil, h1, matchYes, ""},
-		{"different", "rivus-rust rivus.ir/2 source=" + h2 + "\n", nil, h1, matchNo, "another source"},
-		{"this rivus has no hash", "rivus-rust rivus.ir/2 source=" + h1 + "\n", nil, "unknown", matchUnknownBinary, "make build"},
-		{"this rivus has no hash (empty)", "rivus-rust rivus.ir/2 source=" + h1 + "\n", nil, "", matchUnknownBinary, "make build"},
+		{"match", "rivus-rust rivus.ir/3 source=" + h1 + "\n", nil, h1, matchYes, ""},
+		{"different", "rivus-rust rivus.ir/3 source=" + h2 + "\n", nil, h1, matchNo, "another source"},
+		{"this rivus has no hash", "rivus-rust rivus.ir/3 source=" + h1 + "\n", nil, "unknown", matchUnknownBinary, "make build"},
+		{"this rivus has no hash (empty)", "rivus-rust rivus.ir/3 source=" + h1 + "\n", nil, "", matchUnknownBinary, "make build"},
 		{"old extractor: no source=", "rivus_dart rivus.ir/0\n", nil, h1, matchUnknownExtractor, "no source="},
-		{"extractor without the hash", "rivus-rust rivus.ir/2 source=unknown\n", nil, h1, matchUnknownExtractor, "without the hash"},
+		{"extractor without the hash", "rivus-rust rivus.ir/3 source=unknown\n", nil, h1, matchUnknownExtractor, "without the hash"},
 		{"old extractor: does not know the flag", "", errString("it failed (exit status 2): rivus-rust: --rivus-version: No such file or directory"), h1, matchUnknownExtractor, "exit status 2"},
 		{"timeout", "", errString("it did not answer in time and was stopped"), h1, matchUnknownExtractor, "did not answer"},
 		{"answer of another form", "Dart SDK version: 3.13.6\n", nil, h1, matchUnknownExtractor, "not in the form"},
@@ -57,13 +57,13 @@ func (e errString) Error() string { return string(e) }
 // summary.extractor has these keys, and the warning says the extractor and how to build it again.
 func TestExtractorSummaryShapeAndWarning(t *testing.T) {
 	t.Parallel()
-	c := judgeExtractor(langDart, "/x/rivus-dart", "rivus_dart rivus.ir/2 source=aaaaaaaaaaaaaaaa\n", nil, "bbbbbbbbbbbbbbbb")
+	c := judgeExtractor(langDart, "/x/rivus-dart", "rivus_dart rivus.ir/3 source=aaaaaaaaaaaaaaaa\n", nil, "bbbbbbbbbbbbbbbb")
 	b, _ := json.Marshal(c)
 	var m map[string]any
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]any{"lang": "dart", "path": "/x/rivus-dart", "schema": "rivus.ir/2", "source_hash": "aaaaaaaaaaaaaaaa", "expected_hash": "bbbbbbbbbbbbbbbb", "match": "no"}
+	want := map[string]any{"lang": "dart", "path": "/x/rivus-dart", "schema": "rivus.ir/3", "source_hash": "aaaaaaaaaaaaaaaa", "expected_hash": "bbbbbbbbbbbbbbbb", "match": "no"}
 	for k, v := range want {
 		if m[k] != v {
 			t.Errorf("%s = %v, want %v (%s)", k, m[k], v, b)
@@ -73,7 +73,7 @@ func TestExtractorSummaryShapeAndWarning(t *testing.T) {
 	if !strings.Contains(w, "/x/rivus-dart") || !strings.Contains(w, "rivus setup dart") || strings.Contains(w, "\n") {
 		t.Errorf("warning = %q: want one line with the path and how to build it again", w)
 	}
-	if extractorWarning(judgeExtractor(langDart, "/x", "rivus_dart rivus.ir/2 source=a\n", nil, "a")) != "" {
+	if extractorWarning(judgeExtractor(langDart, "/x", "rivus_dart rivus.ir/3 source=a\n", nil, "a")) != "" {
 		t.Error("a match says nothing")
 	}
 	if w := extractorWarning(judgeExtractor(langRust, "/x", "", errNoIsolation, "a")); w != "" {
@@ -124,7 +124,7 @@ const newExtractorBody = `
 if [ "$1" != "--rivus-version" ]; then echo "unexpected argument: $1" >&2; exit 4; fi
 if [ -n "${RIVUS_RUST_DRIVER+x}" ] || [ -n "${SECRET_OF_THE_USER+x}" ]; then echo "leaked into the call: the environment is $(env | sort | tr '\n' ' ')" >&2; exit 3; fi
 if [ -e ./--rivus-version ]; then echo "not in an empty directory" >&2; exit 5; fi
-echo "rivus-rust rivus.ir/2 source=abc123"`
+echo "rivus-rust rivus.ir/3 source=abc123"`
 
 // the old extractor does not know the flag: it takes it for the name of a directory and stops with 2 (as rivus-rust did)
 const oldExtractorBody = `echo "rivus-rust: $1: No such file or directory (os error 2)" >&2; exit 2`
@@ -143,7 +143,7 @@ func TestHostCallPassesNoDriverEnvironment(t *testing.T) {
 	rustSourceHash = "abc123"
 	o := &analyzeOpts{unsafeHostExec: true, rustExtractor: fakeExtractor(t, "rivus-rust", newExtractorBody)}
 	c, ok := o.checkExtractor(langRust)
-	if !ok || c.Match != matchYes || c.SourceHash != "abc123" || c.Schema != "rivus.ir/2" {
+	if !ok || c.Match != matchYes || c.SourceHash != "abc123" || c.Schema != "rivus.ir/3" {
 		t.Errorf("new extractor, RIVUS_RUST_DRIVER in the environment: %+v (ok %v), want a match", c, ok)
 	}
 	o = &analyzeOpts{unsafeHostExec: true, rustExtractor: fakeExtractor(t, "rivus-rust", oldExtractorBody)}
@@ -197,9 +197,9 @@ func TestVersionLineOfEachState(t *testing.T) {
 		c    report.ExtractorCheck
 		want string
 	}{
-		{judgeExtractor(langRust, "/p", "rivus-rust rivus.ir/2 source=abcdefabcdef123\n", nil, "abcdefabcdef123"), "(match)"},
-		{judgeExtractor(langRust, "/p", "rivus-rust rivus.ir/2 source=abcdefabcdef123\n", nil, "999999999999999"), "MISMATCH"},
-		{judgeExtractor(langRust, "/p", "rivus-rust rivus.ir/2 source=abcdefabcdef123\n", nil, "unknown"), "make build"},
+		{judgeExtractor(langRust, "/p", "rivus-rust rivus.ir/3 source=abcdefabcdef123\n", nil, "abcdefabcdef123"), "(match)"},
+		{judgeExtractor(langRust, "/p", "rivus-rust rivus.ir/3 source=abcdefabcdef123\n", nil, "999999999999999"), "MISMATCH"},
+		{judgeExtractor(langRust, "/p", "rivus-rust rivus.ir/3 source=abcdefabcdef123\n", nil, "unknown"), "make build"},
 		{judgeExtractor(langDart, "/p", "rivus_dart rivus.ir/0\n", nil, "999999999999999"), "rivus setup dart"},
 		{judgeExtractor(langRust, "/p", "", errNoIsolation, "999999999999999"), "no isolation"},
 	} {
@@ -227,7 +227,7 @@ func TestBuiltInHashesStayInTheBinary(t *testing.T) {
 			t.Errorf("the hash %s is not in the binary", h)
 		}
 	}
-	ext := fakeExtractor(t, "rivus-rust", `echo "rivus-rust rivus.ir/2 source=`+rh+`"`)
+	ext := fakeExtractor(t, "rivus-rust", `echo "rivus-rust rivus.ir/3 source=`+rh+`"`)
 	cmd := exec.Command(bin, "version", "-unsafe-host-exec", "-rust-extractor", ext)
 	out, err := cmd.Output()
 	if err != nil || !strings.Contains(string(out), "source "+rh[:12]+"  (match)") {

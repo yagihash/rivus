@@ -43,6 +43,7 @@ type record struct {
 	CallerMarks  bool          `json:"caller_marks,omitempty"`
 	BodyNotRead  *BodyNotRead  `json:"body_not_read,omitempty"`
 	FnSkipped    *FnSkipped    `json:"fn_skipped,omitempty"`
+	FuncType     *FuncType     `json:"func_type,omitempty"`
 }
 
 const (
@@ -59,6 +60,7 @@ const (
 	recMarks   = "caller_marks"
 	recNoBody  = "body_not_read"
 	recSkipped = "fn_skipped"
+	recFnType  = "func_type"
 )
 
 // Write writes the program as a stream. It does not validate: Validate is
@@ -129,6 +131,11 @@ func Write(w io.Writer, p *Program) error {
 	}
 	for i := range p.FnSkipped {
 		if err := enc.Encode(record{Kind: recSkipped, FnSkipped: &p.FnSkipped[i]}); err != nil {
+			return err
+		}
+	}
+	for i := range p.FuncTypes {
+		if err := enc.Encode(record{Kind: recFnType, FuncType: &p.FuncTypes[i]}); err != nil {
 			return err
 		}
 	}
@@ -264,6 +271,8 @@ func decodeFuncs(r io.Reader, fn func(*Func) error) (*Program, error) {
 			p.BodiesNotRead = append(p.BodiesNotRead, *rec.BodyNotRead)
 		case rec.Kind == recSkipped && rec.FnSkipped != nil:
 			p.FnSkipped = append(p.FnSkipped, *rec.FnSkipped)
+		case rec.Kind == recFnType && rec.FuncType != nil:
+			p.FuncTypes = append(p.FuncTypes, *rec.FuncType)
 		case rec.Kind == recMarks && rec.CallerMarks:
 			p.CallerMarks = true
 		default:

@@ -18,7 +18,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/2"
+const SchemaVersion = "rivus.ir/3"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -551,6 +551,10 @@ type Callee struct {
 	// closed_world_assumed.
 	ClosedWorld      bool `json:"closed_world,omitempty"`
 	ClosedWorldDoubt bool `json:"closed_world_doubt,omitempty"`
+	// FuncType is, for a call of a function value, the static type of the value that is called, as a key of
+	// Program.FuncTypes (Dart): a function whose type is not a subtype of it cannot be the value. Empty when the
+	// extractor does not say (the type is dynamic or Function, or names a type parameter).
+	FuncType string `json:"func_type,omitempty"`
 }
 
 // Instr is an instruction. Which fields are used depends on Op (see Validate
@@ -642,6 +646,17 @@ type Implementations struct {
 	Impls  []FuncID `json:"impls"`
 }
 
+// FuncType is a function type of the program (Dart): the functions that the program uses as values and have this type
+// (Funcs), and the static types of called values (Callee.FuncType) that this type is not a subtype of (NotSubtypeOf).
+// A call of a value whose static type is one of those does not reach Funcs: the language's types are sound, so the
+// value that a variable of a function type holds has a subtype of that type. A function that no record names is never
+// left out of a call.
+type FuncType struct {
+	ID           string   `json:"id"`
+	Funcs        []FuncID `json:"funcs,omitempty"`
+	NotSubtypeOf []string `json:"not_subtype_of,omitempty"`
+}
+
 // TypeInfo says what a class is a subtype of: the types it extends,
 // implements and mixes in, directly. The type IDs are those of the
 // parameters (Param.Type).
@@ -684,6 +699,8 @@ type Program struct {
 	BodiesNotRead []BodyNotRead `json:"bodies_not_read,omitempty"`
 	// FnSkipped are the functions whose body the extractor could not read, one by one (see FnSkipped).
 	FnSkipped []FnSkipped `json:"fn_skipped,omitempty"`
+	// FuncTypes are the types of the functions that the program uses as values (see FuncType).
+	FuncTypes []FuncType `json:"func_types,omitempty"`
 
 	// ClosedWorldCalls is how many calls the extractor made direct on a closed world (Callee.ClosedWorld), and
 	// ClosedWorldDoubted how many of them it also marked with evidence against it (Callee.ClosedWorldDoubt). Counted by the

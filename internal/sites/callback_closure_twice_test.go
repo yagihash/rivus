@@ -11,7 +11,7 @@ import (
 // rustClosureTwiceIR is the IR of a macro that writes a closure twice at one place (`F/rust/macro-closure-twice`): two functions
 // at the place, and two allocs of an environment of the one type. The type does not say which function an alloc is the value of;
 // Instr.Func of the alloc does. Each closure is given to the router by its own function (`reg1`, `reg2`).
-const rustClosureTwiceIR = `{"schema_version":"rivus.ir/2"}
+const rustClosureTwiceIR = `{"schema_version":"rivus.ir/3"}
 {"kind":"func","func":{"id":"zoo::reg1","symbol":"zoo::reg1","file":"src/c.rs","pos":{"line":3,"col":1},"exported":true,"roots":[0],
  "locals":[{"class":"pointer"},{"class":"pointer"},{"class":"string"},{"class":"func"},{"class":"func"}],
  "blocks":[{"id":0,"instrs":[
