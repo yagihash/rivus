@@ -763,7 +763,7 @@ benchcmp combos -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-calls=false
 ```
 
 - フィクスチャ 1 つにつき `rivus analyze -graph` を 1 回走らせ、その graph に `rivus graph calls` をかける(フラグは値の流れと同じ `flowFlags()`)。分類の規則は上の「分類」と「呼び出し」のまま。
-- `scripts/bench/flow.sh` が値の流れのあとに走らせ、`combo-rows.tsv`、`combo-calls.tsv`、`combos.json` を出し、`summary.md` の終わりに節「組み合わせ(文脈ごと)」を足す。`BENCH_FLOW_FLAGS=default` では呼び出しを測らない(`-calls=false`。呼び出しは `rivusFlags` で測るもの)。Pages の `coverage.json` には `combos` の欄として入る(ページには出さない。`history.jsonl` にも入れない)。
+- `scripts/bench/flow.sh` が値の流れのあとに走らせ、`combo-rows.tsv`、`combo-calls.tsv`、`combos.json` を出し、`summary.md` の終わりに節「組み合わせ(文脈ごと)」を足す。`BENCH_FLOW_FLAGS=default` では呼び出しを測らない(`-calls=false`。呼び出しは `rivusFlags` で測るもの)。Pages の `coverage.json` には `combos` の欄として入る。ページには節「組み合わせ(文脈ごと)」(言語 × 文脈の表)として出し、`history.jsonl` には言語ごとの合計(文脈なし)を `combos` の欄として足す(G16 手順 2)。
 - ラチェットは `scripts/bench/combos-baseline.json`(下の「組み合わせのラチェット」)。
 - 組み合わせの正解が無い言語(v0.6.0 の Rust)は測らず、要約に「正解が無い」と書く。失敗にはしない。
 

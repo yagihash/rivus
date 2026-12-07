@@ -36,7 +36,9 @@
 #   "combos" (coverage.json, a field added with schema still 1): the combos of rivus-bench (combos/<lang>/: the syntax of a row inside a context), from combos.json of the
 #                  artifact (benchcmp combos, written by bench-flow.sh): {"rivus_flags", "languages", "no_truth", "flow":{"<lang>":{"rows", "total":{<class>:n},
 #                  "contexts":{"<ctx>":{"rows", "classes":{<class>:n}}}}}, "calls":{"<lang>":{"total":{<count>:n}, "contexts":{"<ctx>":{<count>:n}}}}, "out_of_scope"}
-#                  (scripts/benchcmp/README.md). null for an artifact without it. Not in history.jsonl, not on the page.
+#                  (scripts/benchcmp/README.md). null for an artifact without it. The line of history.jsonl of a commit with it has "combos": {"flow":{"<lang>":{"rows",
+#                  "total":{<class>:n}}}, "calls":{"<lang>":{<count>:n}}} (the totals per language, without the contexts; a line without it was measured before: unknown, not 0).
+#                  The page has a section of it (scripts/ci/pages/combos.jq: the tables per language and context, and the history), none for an artifact without it.
 #   latest/        the files of the artifact (rows.tsv, summary.md) as they are.
 source "$(dirname "$0")/lib.sh"
 art=${1:?usage: pages-build.sh <artifact directory> <site directory>}
@@ -125,7 +127,7 @@ jq -S . "$tmp/cov.json" > "$site/coverage.json"
 # History: append this commit unless it is there already. No history is an empty start.
 hist=$site/history.jsonl
 [ -f "$hist" ] || : > "$hist"
-line=$(jq -c '{rivus, rivus_bench, total, langs: (.langs | map_values(.total)), line_only, approx} + {calls: {rivus: .calls.rivus, rivus_bench: .calls.rivus_bench, langs: .calls.langs}} + (if .scale != null then {scale} else {} end)' "$tmp/cov.json")
+line=$(jq -c '{rivus, rivus_bench, total, langs: (.langs | map_values(.total)), line_only, approx} + {calls: {rivus: .calls.rivus, rivus_bench: .calls.rivus_bench, langs: .calls.langs}} + (if .scale != null then {scale} else {} end) + (if .combos != null then {combos: {flow: (.combos.flow | map_values({rows, total})), calls: ((.combos.calls // {}) | map_values(.total))}} else {} end)' "$tmp/cov.json")
 if [ -n "$(jq -c --arg r "$rivus_sha" 'select(.rivus == $r)' "$hist")" ]; then
   log "history.jsonl already has $rivus_sha"
 else
