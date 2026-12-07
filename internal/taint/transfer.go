@@ -45,10 +45,12 @@ func (s *state) analyze() {
 			}
 		}
 		if !s.changed {
+			s.unboundCaptures()
 			return
 		}
 	}
 	s.eng.noteNotConverged(s.fn)
+	s.unboundCaptures()
 }
 
 // seed gives every parameter its symbolic taint, and the real taint of
@@ -292,6 +294,7 @@ func (s *state) transfer(in *sg.Instr) {
 		if s.funcCellsOn() && len(in.Dsts) > 0 && in.IR != nil && in.IR.Func != "" {
 			s.seedFunc(Loc{own(in.Dsts[0]), ""}, string(in.IR.Func), in.Pos, "function value: closure")
 		}
+		s.seedCaptures(in)
 		s.captured(in)
 	}
 }

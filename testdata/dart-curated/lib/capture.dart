@@ -35,7 +35,7 @@ void write_const() {
 // the callback writes what the helper gave it into the captured variable
 void write_param() {
   String out = '';
-  final t = source(); // @source(write-param) @miss(depth_limit)
+  final t = source(); // @source(write-param)
   fireAndForget(t, (x) {
     out = x;
   });
@@ -99,13 +99,13 @@ void relay_both_b() {
 
 // a closure returned by a function holds a captured value
 void holder_a() {
-  final a = source(); // @source(holder-a) @miss(depth_limit)
+  final a = source(); // @source(holder-a)
   final get = holder(a);
   sink(get()); // @sink(holder-a) @nosink(holder-b)
 }
 
 void holder_b() {
-  final b = source(); // @source(holder-b) @miss(depth_limit)
+  final b = source(); // @source(holder-b)
   final get = holder(b);
   sink(get()); // @sink(holder-b) @nosink(holder-a)
 }

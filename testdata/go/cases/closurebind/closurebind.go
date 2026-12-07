@@ -68,20 +68,19 @@ func Covered() {
 
 func callIt(f func(uint8) string) string { return f(0) }
 
-// The closure is given to another function (a known miss: the result of a call through a parameter is case 2 of
-// scripts/bench/capture-unbound.md): it is called where it is not seen from here, so it is taken to be called where
-// it is made (assumed_call), as before.
+// The closure is given to another function, which calls it: what it captured is carried by the closure value
+// (capcells.go), and the call there binds it.
 func Given() {
-	x := lib.Source()
-	lib.Sink(callIt(func(uint8) string { return x }))
+	x := lib.Source()                                 // @source(given)
+	lib.Sink(callIt(func(uint8) string { return x })) // @sink(given)
 }
 
 func callFirst(fs []func(int16) string) string { return fs[0](0) }
 
 // The closure is put in a slice that is given to another function, which calls it: the call is not seen from here.
 func SliceGiven() {
-	x := lib.Source()
-	lib.Sink(callFirst([]func(int16) string{func(int16) string { return x }}))
+	x := lib.Source()                                                          // @source(slice-given)
+	lib.Sink(callFirst([]func(int16) string{func(int16) string { return x }})) // @sink(slice-given)
 }
 
 func callReceived(ch chan func(int32) string) string {
@@ -91,20 +90,20 @@ func callReceived(ch chan func(int32) string) string {
 
 // The closure is sent over a channel that another function receives from: it is called there.
 func ChanGiven() {
-	x := lib.Source()
+	x := lib.Source() // @source(chan-given)
 	ch := make(chan func(int32) string, 1)
 	ch <- func(int32) string { return x }
-	lib.Sink(callReceived(ch))
+	lib.Sink(callReceived(ch)) // @sink(chan-given)
 }
 
 // The same, received and called in a goroutine.
 func ChanGoroutine() {
-	x := lib.Source()
+	x := lib.Source() // @source(chan-goroutine)
 	ch := make(chan func(int64) string, 1)
 	ch <- func(int64) string { return x }
 	go func() {
 		f := <-ch
-		lib.Sink(f(0))
+		lib.Sink(f(0)) // @sink(chan-goroutine)
 	}()
 }
 

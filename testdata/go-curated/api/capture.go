@@ -264,10 +264,10 @@ func capSanitized(c *web.Context) {
 func produce(f func() string) string { return f() }
 
 // capResult: what the closure returns is what it captured. The result of a closure has no place to go where
-// it is made (C-7 applies the captured values to sinks, writes and globals, not to the result): the helper's
-// call has no binding, so the result carries nothing, and the flow is lost without a word. After C-7: `@miss(assumed_call)`.
+// it is made (C-7 applies the captured values to sinks, writes and globals, not to the result): the closure value
+// carries what it captured, and the helper's call binds it there (G18, internal/taint/capcells.go).
 func capResult(c *web.Context) {
-	a := c.Query("result") // @source(cap-result) @miss(assumed_call,depth_limit)
+	a := c.Query("result") // @source(cap-result)
 	x := produce(func() string {
 		return a
 	})

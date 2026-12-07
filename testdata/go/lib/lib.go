@@ -133,3 +133,6 @@ func ReadInto(src string, dst ...*string) {}
 
 // Subscribe calls f with a context and a message (the model has calls, the message is the second position).
 func Subscribe(ctx, msg string, f func(ctx, m string)) { f(ctx, msg) }
+
+// Keep returns the function it is given: the model has no row for it, and the body is not read (as Thunk).
+func Keep(f func() string) func() string { return f }
