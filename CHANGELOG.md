@@ -2,6 +2,8 @@
 
 ## [v0.1.2](https://github.com/yagihash/rivus/compare/v0.1.1...v0.1.2) - 2026-12-07
 
+この版の変更は #892 で CHANGELOG に入ったが、そのマージのコミットを tagpr がリリース PR のマージと見分けられず、タグが打たれなかった。#923 で打ち直した。
+
 ### Features
 - feat: 呼び出しのグラフに std が呼ぶメソッドの辺と印を出す(fmt・errors) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/894
 - feat: sort・slices・strings のコールバックと std のイテレータに暗黙の辺を出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/895

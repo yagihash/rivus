@@ -93,7 +93,7 @@ Markdown の表は標準出力、JSON は `-json` のファイル。終了コー
 
 ## Rust の形(rivus-bench の `gen-scale`)
 
-`shapes-rust.json`(`-config scripts/scalecmp/shapes-rust.json`)は、Dart と同じく rivus-bench の `harness gen-scale -lang rust -shape <shape> -n <N>` で入力を作る(形は `chain` `scc` `callsites` `nest` `dispatch` `closure`。Rust の `nest` は n が 2500 まで)。CI にはまだつないでいない(`scale-watch.sh` は読まない。つなぐのは別のタスク)。
+`shapes-rust.json`(`-config scripts/scalecmp/shapes-rust.json`)は、Dart と同じく rivus-bench の `harness gen-scale -lang rust -shape <shape> -n <N>` で入力を作る(形は `chain` `scc` `callsites` `nest` `dispatch` `closure`。Rust の `nest` は n が 2500 まで)。main への push の `pages` ジョブ(`scripts/ci/scale-watch.sh`)が、`shapes.json` `shapes-dart.json` と一緒にこれも測る(既定の `SCALE_CONFIG`)。Rust の抽出器は `RIVUS_RUST_EXTRACTOR`(ジョブが作ったもの)、`cargo` は PATH、`RIVUS_UNSAFE_HOST_EXEC=1` はジョブの環境にある。抽出器がなければ測る前に失敗する。Rust の形が 0 個、`index` の時間がある run が 0 なら失敗する。つないだ確かめは `scripts/ci/scale-watch-rust-check.sh`(手で。Rust の抽出器が要る)。
 
 - 入力の整え方(`prepareRust`): gen-scale の出力は、そのまま 1 つの crate(`Cargo.toml` `main.rs` `bench.rs` `run.rs` `u*.rs`、crate 名 `scalebench`)。足すのは `rules.yaml`(crate 名は `Cargo.toml` から読む。source / sink は `<crate>::bench::source` `source_string`、`sink` `sink_string`、値は引数 1)と、`cargo generate-lockfile --offline` で作る `Cargo.lock`(git に入っておらず、rivus が読んでいる間に最初の cargo が作ると失敗するため。`scripts/bench/rust-lockfiles.sh` と同じ理由。依存がないので取得は要らない)。
 - rivus の引数: `analyze -workers 1 -no-deps -lang rust -detail summary`。`-numeric-taint` は付けない(測った数は付けない場合のもの)。
@@ -186,6 +186,16 @@ G7 の終わりの条件:
 | 2 乗の入力でゲートが落ちる | 満たした(`scripts/ci/scale-watch_test.sh` が固定) |
 | Pages に推移 | 満たした(「規模の見張り」の節、`history.jsonl` の `scale`) |
 | 増えた時間の記録 | 満たした(16〜24 秒) |
+
+### Rust の形を足したあと(G15)
+
+`elapsed_seconds`(ビルド、入力の生成、Dart の抽出器、全部の run)の足す前と後。足す前は上の 16〜24 秒(Go の 10 個)に Dart の形が加わったもの。Rust の形は 6 個 × 3 つの大きさで、手元の 1 つの入力は数秒以内(上の「大きさ」)。
+
+| 実行 ID | rivus の sha | `elapsed_seconds` | ゲート |
+| --- | --- | --- | --- |
+| (マージのあとの main の `pages` の実行で書く。開発のサンドボックスには Rust の抽出器と `cargo` がなく、ここでは測れなかった) | | | |
+
+2 分の目安を大きく超えたら、形の `base` を下げる(上限は変えない)。
 
 ### 手元
 
