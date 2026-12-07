@@ -200,7 +200,7 @@ func write(path string, in *Input) (*Counts, error) {
 	}{
 		{&w.insFile, `INSERT INTO files(id,path,sha256,size,kind) VALUES(?,?,?,?,?)`},
 		{&w.insFunc, `INSERT INTO funcs(id,fid,symbol,file_id,line,col,offset,entry,init,dep,exported,has_body,lang,body_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`},
-		{&w.insCall, `INSERT INTO callsites(func_id,file_id,line,col,offset,kind,callee,ncand,is_go) VALUES(?,?,?,?,?,?,?,?,?)`},
+		{&w.insCall, `INSERT INTO callsites(func_id,file_id,line,col,offset,kind,callee,ncand,is_go,implicit_unknown) VALUES(?,?,?,?,?,?,?,?,?,?)`},
 		{&w.insEdge, `INSERT INTO edges(callsite_id,from_func,to_func,kind,ncand) VALUES(?,?,?,?,?)`},
 		{&w.insRef, `INSERT INTO refs(owner_func,file_id,line,col,offset,target_func,via_callee,kind) VALUES(?,?,?,?,?,?,?,?)`},
 		{&w.insSite, `INSERT INTO sites(id,role,kind,func_id,symbol,category,labels,file_id,line,col,offset,callsite_id,callee) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`},
@@ -497,7 +497,8 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 	if (kind != KindStatic || len(targets) == 0) && in.Callee.Symbol != "" {
 		callee = in.Callee.Symbol
 	}
-	res, err := w.insCall.Exec(from, nullInt(file), pos.Line, pos.Col, pos.Offset, kind, callee, len(targets), b2i(in.IR != nil && in.IR.Go))
+	implicit, unknown := implicitOf(in)
+	res, err := w.insCall.Exec(from, nullInt(file), pos.Line, pos.Col, pos.Offset, kind, callee, len(targets), b2i(in.IR != nil && in.IR.Go), b2i(unknown))
 	if err != nil {
 		return 0, 0, err
 	}
@@ -518,7 +519,23 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 			return 0, 0, err
 		}
 	}
-	return cs, len(targets), nil
+	// what the function without a body calls in its own code: an edge of its own kind, that names how many there are
+	n := len(targets)
+	for _, id := range implicit {
+		if seen[string(id)] {
+			continue
+		}
+		seen[string(id)] = true
+		to, err := w.funcRow(string(id), string(id), ir.Pos{}, false, nil, "")
+		if err != nil {
+			return 0, 0, err
+		}
+		if _, err := w.insEdge.Exec(cs, from, to, KindImplicit, len(implicit)); err != nil {
+			return 0, 0, err
+		}
+		n++
+	}
+	return cs, n, nil
 }
 
 func (w *writer) site(s *sites.Site, callAt map[callKey]int64) error {

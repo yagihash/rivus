@@ -151,7 +151,7 @@ func TestGraphPathThroughAReference(t *testing.T) {
 			} `json:"counts"`
 		} `json:"graph"`
 	}
-	if err := json.Unmarshal(info, &in); err != nil || in.Graph.SchemaVersion != 2 || in.Graph.Counts.Refs < 1 {
+	if err := json.Unmarshal(info, &in); err != nil || in.Graph.SchemaVersion != 3 || in.Graph.Counts.Refs < 1 {
 		t.Errorf("%v %s", err, info)
 	}
 }
@@ -172,7 +172,7 @@ func TestGraphRefusesTheFirstSchema(t *testing.T) {
 	os.WriteFile(old, b, 0o600)
 	for _, cmd := range [][]string{{"info"}, {"callers", "x"}, {"path", "--from-entry", "--to", "x"}} {
 		out := runFail(t, app, append([]string{"graph", cmd[0], "-graph", old}, cmd[1:]...)...)
-		if !strings.Contains(out, "version 1") || !strings.Contains(out, "rivus index") || !strings.Contains(out, "version 2") {
+		if !strings.Contains(out, "version 1") || !strings.Contains(out, "rivus index") || !strings.Contains(out, "version 3") {
 			t.Errorf("%v: %s", cmd, out)
 		}
 	}
