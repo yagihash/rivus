@@ -221,3 +221,14 @@ fixture は `rivus-bench/fixtures/go/<fixture>/fixture.go`。`CU/AC の位置` �
 `default` は文字列の行(`-string`、`ctrl-2`)だけなので、B1・B3・B4 は 3 行、B1・B3 の ctrl は 2 行。`numeric` は int と文字列の両方で 6 行と 4 行。B2・B5 は直らない(案 2)。
 
 `scalecmp`(`closures`・`deepstruct`): `reanalyses`・`adds_total`・`summary_elems`・`summary_steps` は、前と後で同じ数(`closures` の `reanalyses` 50→100 で 1.76 など。ゲートを通る)。
+
+## 8. `assumed_call` の二重を外す(PR 2)の後の数
+
+`captured`(`calls_capture.go`)は、閉包の呼び出しが全部、作った場所の `make_closure` に束縛しているなら、作った場所の適用をしない(`coveredByCalls`、`callscovered.go`)。決め方は、プログラムの形だけ(実行の順に依らない):
+
+- 閉包の使い方が、同じ関数で呼ぶ・φ/コピー・変数/フィールド/要素への格納・`chan.send`・`append` だけ(関数に渡す・返す・別の閉包に捕まえさせる・グローバルに書くものは、残す)。
+- 関数値の呼び出しで、その閉包が候補になるものが 1 つ以上あり、全部が同じ `make_closure` に束縛している(`CandidateBindings`、または作った場所で直接呼ぶ `Bindings`)。1 つでも束縛が無い呼び出しがあれば、残す。
+
+結果(Go、`default`・`numeric` とも):行の分類は、PR 1 の後から**動かない**(`silent_miss`・`false_positive`・`uncertain_miss` は増えない)。フィクスチャの位置の `assumed_call`(ハーネスと `flag.Visit` を除く)は `numeric` で 23 → 21(`forstmt--loopvar-closure` と `rangestmt--loopvar-closure` の `fixture()` の閉包)、`default` は 10 → 10。
+
+B1・B3・B4 の閉包の `assumed_call` は**残る**: 関数値の候補は型で決まるので、同じ型(`func() int` など)の閉包は、ほかの関数の `fs[0]()` の候補にも入り、そちらの呼び出しには束縛が無いから(上の 2 つ目の条件)。これを外すには、閉包を入れた入れ物がその関数から出ないことを言う必要がある(入れ物の escape。案 2 の側で、候補の絞り込みと一緒に扱う)。

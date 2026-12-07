@@ -57,3 +57,21 @@ func Loop() {
 	}
 	lib.Sink(fs[0]()) // @sink(loop)
 }
+
+// The closure is kept in a slice and called from it; no other call of a function value has its type, so every call that
+// may reach it binds what it captured (no assumed_call at the place it is made).
+func Covered() {
+	x := lib.Source() // @source(covered)
+	fs := []func(int8) string{func(int8) string { return x }}
+	lib.Sink(fs[0](1)) // @sink(covered)
+}
+
+func callIt(f func(uint8) string) string { return f(0) }
+
+// The closure is given to another function (a known miss: the result of a call through a parameter is case 2 of
+// scripts/bench/capture-unbound.md): it is called where it is not seen from here, so it is taken to be called where
+// it is made (assumed_call), as before.
+func Given() {
+	x := lib.Source()
+	lib.Sink(callIt(func(uint8) string { return x }))
+}
