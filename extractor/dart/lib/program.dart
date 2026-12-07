@@ -239,8 +239,14 @@ class Program {
   /// has a body here. The assumption is a closed world: the code that is read holds every subclass of a class of the
   /// project, since a dependency cannot import the project. (Code that is not read, such as the tests when they are
   /// left out, could still subclass it; that is the assumption.) Null otherwise: the call stays dynamic.
+  ///
+  /// [cls] is the receiver's class (the static type of the receiver, which may be a subtype of the class that declares
+  /// [m]). Both it and the class that declares [m] must be the project's: a method that the SDK or a dependency declares
+  /// (`Object.toString` on `class Mine {}`) has a body that is not read, so one candidate here is not the one callee.
   String? singleRootCandidate(ExecutableElement m, InterfaceElement cls) {
     if (!rootClasses.contains(classKey(cls))) return null;
+    final decl = m.baseElement.enclosingElement;
+    if (decl is! InterfaceElement || !rootClasses.contains(classKey(decl))) return null;
     final c = candidates(m, cls);
     if (c.length != 1 || !bodies.contains(c.single)) return null;
     if (_hasBodilessNoSuchMethod(m, cls)) return null;
