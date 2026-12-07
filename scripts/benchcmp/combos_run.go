@@ -1,0 +1,260 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+)
+
+// ComboRow is a flow row of a combo (combos/<lang>/truth/<fixture>.flow.jsonl of rivus-bench v0.6.0): a row of the ground truth, classified as the rows
+// of truth/<lang> are, with the context it is written in (Ctx: call, closure, iface, field, elem, file, pkg, generic, ref) and its cell (Combo:
+// "<lang>-<fixture>@<ctx>").
+type ComboRow struct {
+	Row
+	Ctx, Combo string
+}
+
+// ComboCallRow is a calls row of a combo, classified as the calls of truth/<lang> are. An extra edge has no context (Ctx and Combo are empty): it is
+// counted for its language only.
+type ComboCallRow struct {
+	CallRow
+	Ctx, Combo string
+}
+
+// comboTag is what a combo row has besides the fields of a row of truth/<lang>.
+type comboTag struct {
+	Ctx   string `json:"ctx"`
+	Combo string `json:"combo"`
+}
+
+// readComboTags reads `ctx` and `combo` of every line of a combo truth file that is not blank, in the order of the lines (the order of ParseTruth and
+// ParseCallTruth). A line without them is an error: it is not a row of a combo.
+func readComboTags(b []byte) ([]comboTag, error) {
+	var out []comboTag
+	sc := bufio.NewScanner(bytes.NewReader(b))
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+	for n := 1; sc.Scan(); n++ {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		var t comboTag
+		if err := json.Unmarshal([]byte(line), &t); err != nil {
+			return nil, fmt.Errorf("line %d: %w", n, err)
+		}
+		if t.Ctx == "" || t.Combo == "" {
+			return nil, fmt.Errorf("line %d: no ctx or combo: is this a row of combos/ (rivus-bench v0.6.0 or newer)?", n)
+		}
+		out = append(out, t)
+	}
+	return out, sc.Err()
+}
+
+// comboResult is what the measurement of the combos gives for one language.
+type comboResult struct {
+	Lang  string
+	Rows  []ComboRow
+	Calls []ComboCallRow
+	// OutOfScope is the number of the flow rows that were not measured (-default-flags: the rows that are not of type string).
+	OutOfScope int
+	// NoTruth: the checkout has no combo for the language (comboLang): nothing was measured.
+	NoTruth bool
+}
+
+// runCombos measures the combos of every language of the list: the flow rows and, with calls, the calls rows. Every language is checked first, as
+// for the rows of truth/<lang>.
+func runCombos(list, rivus, bench string, workers int, calls bool) ([]comboResult, error) {
+	langs, err := parseLangs(list)
+	if err != nil {
+		return nil, err
+	}
+	tmp, err := os.MkdirTemp("", "benchcmp-combos")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(tmp)
+	var cls []Lang
+	var out []comboResult
+	for _, l := range langs {
+		cl, ok, err := comboLang(l, bench, tmp)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", l.Name, err)
+		}
+		if !ok {
+			out = append(out, comboResult{Lang: l.Name, NoTruth: true})
+			continue
+		}
+		if err := cl.Check(bench); err != nil {
+			return nil, err
+		}
+		cls = append(cls, cl)
+	}
+	for _, cl := range cls {
+		r, err := runComboLang(cl, rivus, bench, tmp, workers, calls)
+		if err != nil {
+			return nil, fmt.Errorf("%s: combos: %w", cl.Name, err)
+		}
+		out = append(out, r)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Lang < out[j].Lang })
+	return out, nil
+}
+
+// runComboLang runs rivus once on every combo fixture of the language (rivus analyze -graph; with calls, rivus graph calls on that graph) and
+// classifies its rows. A fixture that has no row to measure (-default-flags, and no calls) is not run.
+func runComboLang(l Lang, rivus, bench, tmp string, workers int, calls bool) (comboResult, error) {
+	res := comboResult{Lang: l.Name}
+	files, err := filepath.Glob(filepath.Join(comboDir(bench, l.Name), "truth", "*.flow.jsonl"))
+	if err != nil {
+		return res, err
+	}
+	sort.Strings(files)
+	type out struct {
+		rows       []ComboRow
+		calls      []ComboCallRow
+		lines      int
+		outOfScope int
+		err        error
+	}
+	outs := make([]out, len(files))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, max(workers, 1))
+	for i, f := range files {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			fixture := strings.TrimSuffix(filepath.Base(f), ".flow.jsonl")
+			o := &outs[i]
+			o.rows, o.calls, o.lines, o.outOfScope, o.err = comboFixture(l, rivus, bench, fixture, tmp, calls)
+			if o.err != nil {
+				o.err = fmt.Errorf("%s: %w", fixture, o.err)
+			}
+		}()
+	}
+	wg.Wait()
+	lines, n := 0, 0
+	for _, o := range outs {
+		if o.err != nil {
+			return res, o.err
+		}
+		res.Rows = append(res.Rows, o.rows...)
+		res.Calls = append(res.Calls, o.calls...)
+		res.OutOfScope += o.outOfScope
+		lines += o.lines
+	}
+	for _, c := range res.Calls {
+		if !c.Class.isExtra() {
+			n++
+		}
+	}
+	if n != lines {
+		return res, fmt.Errorf("%d lines of the ground truth of the calls, %d of them classified", lines, n)
+	}
+	return res, nil
+}
+
+// comboFixture classifies the rows of one combo fixture. lines is the number of the lines of its calls truth (0 without calls).
+func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool) (rows []ComboRow, crows []ComboCallRow, lines, outOfScope int, err error) {
+	truthDir := filepath.Join(comboDir(bench, l.Name), "truth")
+	fb, err := os.ReadFile(filepath.Join(truthDir, fixture+".flow.jsonl"))
+	if err != nil {
+		return nil, nil, 0, 0, err
+	}
+	truths, err := ParseTruth(bytes.NewReader(fb))
+	if err != nil {
+		return nil, nil, 0, 0, err
+	}
+	tags, err := readComboTags(fb)
+	if err != nil {
+		return nil, nil, 0, 0, err
+	}
+	var keep []Truth
+	var keepTags []comboTag
+	for i, t := range truths {
+		if t.Fixture != fixture {
+			return nil, nil, 0, 0, fmt.Errorf("a flow row of fixture %q", t.Fixture)
+		}
+		if defaultFlags && t.Type != "string" {
+			outOfScope++
+			continue
+		}
+		keep, keepTags = append(keep, t), append(keepTags, tags[i])
+	}
+	var ctruths []CallTruth
+	var ctags []comboTag
+	if calls {
+		cb, err := os.ReadFile(filepath.Join(truthDir, fixture+".calls.jsonl"))
+		if err != nil {
+			return nil, nil, 0, 0, err
+		}
+		if ctruths, err = ParseCallTruth(bytes.NewReader(cb)); err != nil {
+			return nil, nil, 0, 0, fmt.Errorf("calls: %w", err)
+		}
+		if ctags, err = readComboTags(cb); err != nil {
+			return nil, nil, 0, 0, fmt.Errorf("calls: %w", err)
+		}
+		for _, t := range ctruths {
+			if t.Fixture != fixture {
+				return nil, nil, 0, 0, fmt.Errorf("a calls row of fixture %q", t.Fixture)
+			}
+		}
+	}
+	if len(keep) == 0 && !calls {
+		return nil, nil, 0, outOfScope, nil
+	}
+	var src *Source
+	if l.Source != nil {
+		if src, err = l.Source(bench, fixture); err != nil {
+			return nil, nil, 0, 0, err
+		}
+	}
+	rules, err := l.Rules(bench, fixture)
+	if err != nil {
+		return nil, nil, 0, 0, err
+	}
+	rulesFile := filepath.Join(tmp, l.Name+"-"+fixture+".rules.yaml")
+	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
+		return nil, nil, 0, 0, err
+	}
+	graph := filepath.Join(tmp, l.Name+"-"+fixture+".graph.db")
+	args := append(append([]string{"analyze"}, flowFlags()...), "-detail", "summary", "-rules", rulesFile, "-graph", graph)
+	analysis, err := runRivus(rivus, append(args, l.Args(bench, fixture)...)...)
+	if err != nil {
+		return nil, nil, 0, 0, fmt.Errorf("rivus analyze: %w", err)
+	}
+	res, err := ParseResult(bytes.NewReader(analysis), src)
+	if err != nil {
+		return nil, nil, 0, 0, err
+	}
+	for i, r := range ClassifyAll(l.Name, keep, res) {
+		rows = append(rows, ComboRow{Row: r, Ctx: keepTags[i].Ctx, Combo: keepTags[i].Combo})
+	}
+	if calls {
+		edges, err := runRivus(rivus, "graph", "calls", "-graph", graph)
+		if err != nil {
+			return nil, nil, 0, 0, fmt.Errorf("rivus graph calls: %w", err)
+		}
+		cres, err := callResult(l, bench, fixture, analysis, edges, src)
+		if err != nil {
+			return nil, nil, 0, 0, err
+		}
+		// ClassifyCalls gives a row per line of the ground truth, in the order of the lines, and then the extra edges
+		for i, r := range ClassifyCalls(l.Name, fixture, ctruths, cres) {
+			c := ComboCallRow{CallRow: r}
+			if i < len(ctags) {
+				c.Ctx, c.Combo = ctags[i].Ctx, ctags[i].Combo
+			}
+			crows = append(crows, c)
+		}
+	}
+	_ = os.Remove(graph)
+	return rows, crows, len(ctruths), outOfScope, nil
+}

@@ -33,6 +33,10 @@
 #                  implicit_uncertain and implicit_no_edge), edge, uncertain, silent_miss, implicit_edge, implicit_uncertain, implicit_no_edge, and extra (an edge that is not in the ground truth: not in lines).
 #                  The line of history.jsonl of a commit has "calls": {"rivus","rivus_bench","langs"} (a line from before has none: unknown, not 0). The page has a section of it
 #                  (the table of the counts, the implicit columns, the links to latest/calls.tsv, the history).
+#   "combos" (coverage.json, a field added with schema still 1): the combos of rivus-bench (combos/<lang>/: the syntax of a row inside a context), from combos.json of the
+#                  artifact (benchcmp combos, written by bench-flow.sh): {"rivus_flags", "languages", "no_truth", "flow":{"<lang>":{"rows", "total":{<class>:n},
+#                  "contexts":{"<ctx>":{"rows", "classes":{<class>:n}}}}}, "calls":{"<lang>":{"total":{<count>:n}, "contexts":{"<ctx>":{<count>:n}}}}, "out_of_scope"}
+#                  (scripts/benchcmp/README.md). null for an artifact without it. Not in history.jsonl, not on the page.
 #   latest/        the files of the artifact (rows.tsv, summary.md) as they are.
 source "$(dirname "$0")/lib.sh"
 art=${1:?usage: pages-build.sh <artifact directory> <site directory>}
@@ -110,7 +114,12 @@ if [ -s "$art/scale/scale.json" ]; then
     ratios: [.ratios[] | select(.gated) | {metric, from_n: .from_n, to_n: .to_n, ratio, limit, infinite: (.infinite // false), ok}]}]}' "$art/scale/scale.json" > "$tmp/scale.json"
   need_nonzero "shapes of the scale watch" "$(jq '.shapes | length' "$tmp/scale.json")"
 fi
-jq --slurpfile scale "$tmp/scale.json" --slurpfile calls "$tmp/calls.json" --slurpfile default_flags "$tmp/default_flags.json" '. + {scale: $scale[0], calls: $calls[0], default_flags: $default_flags[0]}' "$tmp/cov0.json" > "$tmp/cov.json"
+# The combos (benchcmp combos: $art/combos.json): the counts per language and context, as they are. An artifact without it (from before) has null.
+echo null > "$tmp/combos.json"
+if [ -s "$art/combos.json" ]; then
+  jq -c 'if (type == "object" and (.flow | type) == "object") | not then error("combos.json has no flow") else {rivus_flags, languages, no_truth, flow, calls, out_of_scope} end' "$art/combos.json" > "$tmp/combos.json" || die "combos.json cannot be read"
+fi
+jq --slurpfile scale "$tmp/scale.json" --slurpfile calls "$tmp/calls.json" --slurpfile default_flags "$tmp/default_flags.json" --slurpfile combos "$tmp/combos.json" '. + {scale: $scale[0], calls: $calls[0], default_flags: $default_flags[0], combos: $combos[0]}' "$tmp/cov0.json" > "$tmp/cov.json"
 jq -S . "$tmp/cov.json" > "$site/coverage.json"
 
 # History: append this commit unless it is there already. No history is an empty start.

@@ -43,7 +43,7 @@ func TestParseCallTruth(t *testing.T) {
 	}
 	want := []CallTruth{
 		{Fixture: "x", Site: p("fixture.go", 26, 2), Callee: p("fixture.go", 5, 6), Name: "first"},
-		{Fixture: "x", Site: p("fixture.go", 4, 2), Callee: p("dep.go", 7, 6), Name: "init", Implicit: true, Kind: "import-init"},
+		{Fixture: "x", Site: p("fixture.go", 4, 2), Callee: p("dep/dep.go", 7, 6), Name: "init", Implicit: true, Kind: "import-init"},
 		{Fixture: "x", Site: p("fixture.go", 19, 1), Callee: p("fixture.go", 11, 8), Name: "func-lit", Implicit: true, Kind: "defer", Stmt: p("fixture.go", 11, 2)},
 	}
 	if !reflect.DeepEqual(got, want) {

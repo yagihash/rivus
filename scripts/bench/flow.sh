@@ -2,6 +2,8 @@
 # The measurement of the flow of values: rivus (./rivus, built by `make bench-flow`) on the fixtures of rivus-bench, compared with its ground truth.
 # Usage: scripts/bench/flow.sh [output directory (default: bench-out)]
 # Writes <dir>/rows.tsv (a line per row of the ground truth) and <dir>/summary.md (the counts, headed by the commit of rivus and the one of rivus-bench).
+# The combos of rivus-bench (combos/<lang>/, v0.6.0: the syntax of a row inside a context) are measured after them (benchcmp combos): <dir>/combo-rows.tsv,
+# <dir>/combo-calls.tsv (not with BENCH_FLOW_FLAGS=default), <dir>/combos.json, and a section of summary.md of their own (never added to the counts above; no ratchet yet).
 # BENCH_ANALYSIS_DIR (optional): where the output of rivus analyze is kept.
 # BENCH_FLOW_FLAGS=default measures without -numeric-taint and only the rows of type string (benchcmp -default-flags); the default (numeric) measures all rows with -numeric-taint.
 # BENCH_LANGS (default go,dart; go,dart,rust measures Rust too, which needs the pinned nightly and the Rust extractor, see rust-lockfiles.sh) is the list of languages: a language that cannot be run here fails the run, it is never skipped. RIVUS_BENCH: see fetch.sh.
@@ -44,8 +46,15 @@ esac
 
 mkdir -p "$out"
 body=$(mktemp "${TMPDIR:-/tmp}/bench-summary.XXXXXX")
-trap 'rm -f "$body"' EXIT
+combos_body=$(mktemp "${TMPDIR:-/tmp}/bench-combos.XXXXXX")
+trap 'rm -f "$body" "$combos_body"' EXIT
 go run ./scripts/benchcmp ${BENCH_ANALYSIS_DIR:+-analysis-dir "$BENCH_ANALYSIS_DIR"} -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" ${flags_arg[@]+"${flags_arg[@]}"} -tsv "$out/rows.tsv" -summary "$body"
+# the combos: the calls are measured with the flags of the calls (rivusFlags), so only in the measurement with them (not with the default flags)
+case "$flow_flags" in
+  numeric) combos_calls=(-calls-tsv "$out/combo-calls.tsv") ;;
+  default) combos_calls=(-calls=false) ;;
+esac
+go run ./scripts/benchcmp combos -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" ${flags_arg[@]+"${flags_arg[@]}"} "${combos_calls[@]}" -tsv "$out/combo-rows.tsv" -json "$out/combos.json" -summary "$combos_body"
 {
   echo "# rivus: the flow of values"
   echo
@@ -57,5 +66,6 @@ go run ./scripts/benchcmp ${BENCH_ANALYSIS_DIR:+-analysis-dir "$BENCH_ANALYSIS_D
   echo "- flags: $flags_note"
   echo
   cat "$body"
+  cat "$combos_body"
 } > "$out/summary.md"
 echo "bench-flow: wrote $out/rows.tsv and $out/summary.md" >&2
