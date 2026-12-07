@@ -143,3 +143,15 @@ func IntoParameter(fs []func(uint64) string) {
 	fs[0] = func(uint64) string { return x }
 	_ = fs[0](0)
 }
+
+// Closures kept in a slice that is made here, and called in a range: every call is seen, and nothing leaves.
+func Ranged() {
+	var fs []func(bool) string
+	for i := 0; i < 3; i++ {
+		x := lib.Source()
+		fs = append(fs, func(bool) string { return x })
+	}
+	for _, f := range fs {
+		_ = f(true)
+	}
+}

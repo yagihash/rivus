@@ -218,8 +218,17 @@ func (s *state) containersStay(holders []*sg.Value) bool {
 				}
 				work = append(work, u.Dsts...)
 			case isCall(u, "builtin.append"):
-				if n < 1 || u.Args[0] != x || hasValue(u.Args[1:], x) {
+				// x is the first: the result is the same container, grown. Or the elements of x are copied into the first (the
+				// variadic arguments are packed into a slice made here): that one is a container of the closure too.
+				if n < 1 || (u.Args[0] != x && hasValue(u.Args[:1], x)) {
 					return false
+				}
+				if u.Args[0] != x {
+					if !hasValue(u.Args[1:], x) {
+						return false
+					}
+					isHolder[u.Args[0]] = true
+					work = append(work, u.Args[0])
 				}
 				work = append(work, u.Dsts...)
 			case isCall(u, "builtin.len"), isCall(u, "builtin.cap"):
