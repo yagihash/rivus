@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -17,7 +18,8 @@ import (
 
 // CallsBaseline is the guarded counts of the calls of a language. silent_miss (a call that rivus loses without a word) is the main one;
 // implicit_no_edge (an implicit call that has no edge) is its twin for the calls the runtime makes; edge and implicit_edge are the calls that rivus has.
-// uncertain, extra, extra_unprobed and lines are not here: they are read in calls-summary.md and never judged (a call that moves from silent_miss to
+// static_silent_miss and static_edge are the same two for the lines that were read from the source ("derived": "static").
+// uncertain (and static_uncertain), extra, extra_unprobed and lines are not here: they are read in calls-summary.md and never judged (a call that moves from silent_miss to
 // uncertain is seen as silent_miss going down; extra is what rivus may have wrong, but also what the ground truth does not hold; lines follows the ground
 // truth, not rivus).
 type CallsBaseline struct {
@@ -25,6 +27,39 @@ type CallsBaseline struct {
 	ImplicitNoEdge int `json:"implicit_no_edge"`
 	Edge           int `json:"edge"`
 	ImplicitEdge   int `json:"implicit_edge"`
+	// The lines of the ground truth with "derived": "static" (rivus-bench v0.5.0): static_silent_miss is guarded like silent_miss, static_edge like edge.
+	// static_uncertain is read only, as uncertain is.
+	StaticEdge       int `json:"static_edge"`
+	StaticSilentMiss int `json:"static_silent_miss"`
+
+	// hasStatic is true when the two static counts were in the file that was read (or were measured). A baseline that has no static count (the one of a
+	// base from before they were added) does not guard them: a change that adds them must not fail on them.
+	hasStatic bool
+}
+
+// UnmarshalJSON reads a language of the file, strictly (an unknown key is an error), and remembers whether it had the static counts.
+func (b *CallsBaseline) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		SilentMiss       int  `json:"silent_miss"`
+		ImplicitNoEdge   int  `json:"implicit_no_edge"`
+		Edge             int  `json:"edge"`
+		ImplicitEdge     int  `json:"implicit_edge"`
+		StaticEdge       *int `json:"static_edge"`
+		StaticSilentMiss *int `json:"static_silent_miss"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&raw); err != nil {
+		return err
+	}
+	if (raw.StaticEdge == nil) != (raw.StaticSilentMiss == nil) {
+		return errors.New("static_edge and static_silent_miss go together")
+	}
+	*b = CallsBaseline{SilentMiss: raw.SilentMiss, ImplicitNoEdge: raw.ImplicitNoEdge, Edge: raw.Edge, ImplicitEdge: raw.ImplicitEdge}
+	if raw.StaticEdge != nil {
+		b.StaticEdge, b.StaticSilentMiss, b.hasStatic = *raw.StaticEdge, *raw.StaticSilentMiss, true
+	}
+	return nil
 }
 
 // CallsRatchetFile is the content of calls-baseline.json: the language to its counts.
@@ -33,7 +68,14 @@ type CallsRatchetFile map[string]CallsBaseline
 func (f CallsRatchetFile) counts() countSet {
 	out := countSet{}
 	for l, b := range f {
-		out[l] = []countMetric{{"silent_miss", b.SilentMiss, false}, {"implicit_no_edge", b.ImplicitNoEdge, false}, {"edge", b.Edge, true}, {"implicit_edge", b.ImplicitEdge, true}}
+		m := []countMetric{{"silent_miss", b.SilentMiss, false}, {"implicit_no_edge", b.ImplicitNoEdge, false}, {"edge", b.Edge, true}, {"implicit_edge", b.ImplicitEdge, true}}
+		// The static counts come last, and only when the file has them: both sides are compared over the metrics of the older side (see checkCounts),
+		// so a baseline without them does not guard them. A side that has no static count but whose other side has them reads them as 0.
+		m = append(m, countMetric{"static_silent_miss", b.StaticSilentMiss, false}, countMetric{"static_edge", b.StaticEdge, true})
+		if !b.hasStatic {
+			m = m[:4]
+		}
+		out[l] = m
 	}
 	return out
 }
@@ -54,7 +96,8 @@ func ReadCallCounts(r io.Reader) (CallsRatchetFile, map[string]int, error) {
 		if c.Lines == 0 {
 			return nil, nil, fmt.Errorf("calls.json: %s has no line of the ground truth", l)
 		}
-		out[l] = CallsBaseline{SilentMiss: c.SilentMiss, ImplicitNoEdge: c.ImplicitNoEdge, Edge: c.Edge, ImplicitEdge: c.ImplicitEdge}
+		out[l] = CallsBaseline{SilentMiss: c.SilentMiss, ImplicitNoEdge: c.ImplicitNoEdge, Edge: c.Edge, ImplicitEdge: c.ImplicitEdge,
+			StaticEdge: c.StaticEdge, StaticSilentMiss: c.StaticSilentMiss, hasStatic: true}
 		lines[l] = c.Lines
 	}
 	return out, lines, nil
