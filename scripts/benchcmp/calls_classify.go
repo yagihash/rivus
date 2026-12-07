@@ -12,31 +12,33 @@ import (
 type CallClass int
 
 const (
-	CallEdgeFound        CallClass = iota // rivus has the edge: site -> callee
-	CallUncertain                         // no edge, but rivus says it is not sure of the call at that site
-	CallSilentMiss                        // no edge and no uncertainty at that site: the edge is lost without a word
-	CallImplicitEdge                      // an implicit call that rivus has the edge of
-	CallImplicitNoEdge                    // an implicit call that rivus has no edge of (an uncertainty at the site or not)
-	CallExtra                             // an edge that the ground truth does not have, to a function of the fixture, from a place of the fixture
-	CallStaticEdge                        // a line read from the source (derived: static, not seen in a run) that rivus has the edge of
-	CallStaticUncertain                   // a derived: static line with no edge, but an uncertainty at the site
-	CallStaticSilentMiss                  // a derived: static line with no edge and no uncertainty at the site
-	CallExtraUnprobed                     // an edge that the ground truth cannot have: to a constructor that has no probe (rivus-bench probes the functions that have a body)
+	CallEdgeFound         CallClass = iota // rivus has the edge: site -> callee
+	CallUncertain                          // no edge, but rivus says it is not sure of the call at that site
+	CallSilentMiss                         // no edge and no uncertainty at that site: the edge is lost without a word
+	CallImplicitEdge                       // an implicit call that rivus has the edge of
+	CallImplicitNoEdge                     // an implicit call that rivus has no edge of and no uncertainty at the site of: the edge is lost without a word
+	CallExtra                              // an edge that the ground truth does not have, to a function of the fixture, from a place of the fixture
+	CallStaticEdge                         // a line read from the source (derived: static, not seen in a run) that rivus has the edge of
+	CallStaticUncertain                    // a derived: static line with no edge, but an uncertainty at the site
+	CallStaticSilentMiss                   // a derived: static line with no edge and no uncertainty at the site
+	CallExtraUnprobed                      // an edge that the ground truth cannot have: to a constructor that has no probe (rivus-bench probes the functions that have a body)
+	CallImplicitUncertain                  // an implicit call with no edge, but an uncertainty at the site (as uncertain is for an explicit call)
 	numCallClasses
 )
 
 // callSlugs are the names of the classes in the TSV.
 var callSlugs = [numCallClasses]string{
-	CallEdgeFound:        "edge",
-	CallUncertain:        "uncertain",
-	CallSilentMiss:       "silent_miss",
-	CallImplicitEdge:     "implicit_edge",
-	CallImplicitNoEdge:   "implicit_no_edge",
-	CallExtra:            "extra",
-	CallStaticEdge:       "static_edge",
-	CallStaticUncertain:  "static_uncertain",
-	CallStaticSilentMiss: "static_silent_miss",
-	CallExtraUnprobed:    "extra_unprobed",
+	CallEdgeFound:         "edge",
+	CallUncertain:         "uncertain",
+	CallSilentMiss:        "silent_miss",
+	CallImplicitEdge:      "implicit_edge",
+	CallImplicitNoEdge:    "implicit_no_edge",
+	CallExtra:             "extra",
+	CallStaticEdge:        "static_edge",
+	CallStaticUncertain:   "static_uncertain",
+	CallStaticSilentMiss:  "static_silent_miss",
+	CallExtraUnprobed:     "extra_unprobed",
+	CallImplicitUncertain: "implicit_uncertain",
 }
 
 func (c CallClass) String() string { return callSlugs[c] }
@@ -114,6 +116,8 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 				row.Class = CallStaticUncertain
 			case t.Derived == derivedStatic:
 				row.Class = CallStaticSilentMiss
+			case t.Implicit && len(row.Detail) > 0:
+				row.Class = CallImplicitUncertain
 			case t.Implicit:
 				row.Class = CallImplicitNoEdge
 			case len(row.Detail) > 0:

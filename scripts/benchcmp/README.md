@@ -130,7 +130,8 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 | `uncertain` | 明示の呼び出し | 辺は無いが、その呼ぶ位置に uncertainty がある |
 | `silent_miss` | 明示の呼び出し | 辺も uncertainty も無い(サイレントな辺の抜け) |
 | `implicit_edge` | `implicit: true` | 辺がある |
-| `implicit_no_edge` | `implicit: true` | 辺が無い(uncertainty の有無は問わない。`detail` に出る) |
+| `implicit_uncertain` | `implicit: true` | 辺は無いが、その呼ぶ位置に uncertainty がある(`uncertain` の暗黙の行。`detail` に出る) |
+| `implicit_no_edge` | `implicit: true` | 辺も uncertainty も無い(暗黙の行の `silent_miss`。ただし `silent_miss` には混ぜない) |
 | `extra` | (正解の行ではない) | 正解に無い辺 |
 
 - 暗黙の呼び出し(`implicit: true`。defer、getter、補間の `toString` など、ソースに書かれていない呼び出し)は、値の流れの暗黙の行と同じく別の欄に数え、`silent_miss` に混ぜない。
@@ -210,10 +211,10 @@ make bench-calls        # scripts/bench/calls.sh: rivus-bench at the commit of r
 | 数 | 向き | 扱い |
 | --- | --- | --- |
 | `silent_miss` | 低いほど良い | 守る(主な指標。辺も uncertainty も無い抜け) |
-| `implicit_no_edge` | 低いほど良い | 守る(暗黙の呼び出しの辺の抜け。`silent_miss` には混ぜない) |
+| `implicit_no_edge` | 低いほど良い | 守る(暗黙の呼び出しの、辺も uncertainty も無い抜け。`silent_miss` には混ぜない) |
 | `edge` | 高いほど良い | 守る |
 | `implicit_edge` | 高いほど良い | 守る |
-| `uncertain`、`extra`、`extra_unprobed`、`static_*`、`lines` | | 読むだけ(判定しない)。`calls-summary.md` と Pages で見る |
+| `uncertain`、`implicit_uncertain`、`extra`、`extra_unprobed`、`static_*`、`lines` | | 読むだけ(判定しない)。`calls-summary.md` と Pages で見る |
 
 - `uncertain` を守らないのは、`silent_miss` が `uncertain` へ動くのは「静かな抜けが減った」で、`edge` が増えれば `uncertain` は減るため。`extra` は rivus の間違いの数だが、正解が持たない辺も混ざる(`extra_unprobed` と、範囲の外の辺)ので、読むだけにする。`extra_unprobed` は、正解が持てない辺(プローブの無いコンストラクタへの辺。rivus-bench は本体のある関数にだけプローブを入れる)で、rivus の良し悪しを表さないので、読むだけにする。`lines` は正解(rivus-bench)で決まり、rivus の良し悪しではない。正解の側の抜けの欄(今は `extra_unprobed`)が増えたときは、その欄が rivus の良し悪しを表すかで、守るか読むだけかを決める。
 - 悪くなった数があると失敗する。良くなった数があっても、基準を書き換えるまで失敗する(`benchcmp calls-ratchet -counts bench-out/calls.json -update` で書き換え、同じ PR でコミットする)。言語が片方にしか無いとき、`calls.json` の言語に正解の行が 0 のときも失敗する。成功したときは、比べた言語と行の数(`go: 264 lines, ...`)を出す。
@@ -337,26 +338,28 @@ G8 の終わり(上の表)からの差と理由:
 
 値の流れ(`baseline.json`): `benchcmp ratchet: ok (the same as the baseline)`。`baseline.json` は G8 の終わりのまま(Go・Dart とも `silent_miss` 0、`false_positive` 0。Go は `match` 188 / `match_caveat` 40、Dart は 275 / 40)で、ラチェットが一致を確かめている。呼び出しのラチェットも `benchcmp calls-ratchet: ok (the same as the baseline; dart: 394 lines, go: 264 lines)`。
 
-G10 の起点: 暗黙の辺なし(`implicit_no_edge`)の行の原因ごとの数。
+G12 の起点: 暗黙の辺なしの行(Go 30、Dart 22)の原因ごとの数。呼ぶ位置に uncertainty がある行(`implicit_uncertain`。Go 4、Dart 9)と、辺も uncertainty も無い行(`implicit_no_edge`。Go 26、Dart 13)に分けた。分類の付け替えだけで、`edge`、`implicit_edge`、明示の行は動かない。`calls-ratchet` の基準は `implicit_no_edge` が Go 30 → 26、Dart 22 → 13 に下がっただけで、検査の対象は狭めていない(`implicit_uncertain` は読むだけの数)。
 
-| 言語 | 行 | 原因 | 内訳 |
-| --- | ---: | --- | --- |
-| go | 5 | `errors.As` / `errors.Is` / `errors.Unwrap` が呼ぶメソッド | errors-as 2、errors-is 2、errors-unwrap 1 |
-| go | 11 | `fmt` が呼ぶ `Error` / `String` / `Format` / `GoString` | fmt-error 5、fmt-format 2、fmt-gostring 1、fmt-string 3 |
-| go | 6 | `sort.Sort` が呼ぶ `Len` / `Less` / `Swap` | sort-sort 6 |
-| go | 7 | 標準ライブラリが呼ぶコールバック(関数リテラル) | slices-indexfunc 1、slices-sortfunc 2、sort-search 1、sort-slice 2、strings-map 1 |
-| go | 1 | 標準ライブラリのイテレータが呼ぶ range-over-func の本体 | rangestmt--func-std 1 |
-| dart | 5 | ジェネレータの本体・`yield*` | `async*` / `sync*` の本体 2、`yield*` 3 |
-| dart | 4 | `init`(トップレベル変数・フィールドの初期化) | |
-| dart | 4 | 補間と `toString` | `Tag.toString` 3、`Box.toString` 1 |
-| dart | 2 | パターンの `==` / `<` | |
-| dart | 2 | リダイレクトのコンストラクタ | `Dot._`、`Dot.named` |
-| dart | 2 | `Box.call` | |
-| dart | 1 | コンストラクタの参照 | |
-| dart | 1 | `forEach` などのコールバック | |
-| dart | 1 | 関数の参照 | |
+| 言語 | 行 | class | 原因 | 内訳 |
+| --- | ---: | --- | --- | --- |
+| go | 4 | `implicit_no_edge` | `errors.As` / `errors.Is` が呼ぶメソッド | errors-as 2、errors-is 2 |
+| go | 11 | `implicit_no_edge` | `fmt` が呼ぶ `Error` / `String` / `Format` / `GoString` | fmt-error 5、fmt-format 2、fmt-gostring 1、fmt-string 3 |
+| go | 3 | `implicit_no_edge` | `sort.Sort` が呼ぶ `Len` / `Less` / `Swap` | sort-sort 3 |
+| go | 7 | `implicit_no_edge` | 標準ライブラリが呼ぶコールバック(関数リテラル) | slices-indexfunc 1、slices-sortfunc 2、sort-search 1、sort-slice 2、strings-map 1 |
+| go | 1 | `implicit_no_edge` | 標準ライブラリのイテレータが呼ぶ range-over-func の本体 | rangestmt--func-std 1 |
+| go | 4 | `implicit_uncertain` | `errors.Unwrap` が呼ぶ `Unwrap`(1)、`sort.Sort` が呼ぶ `Len` / `Less` / `Swap`(3)。`unmodeled_library_call` | errors-unwrap 1、sort-sort 3 |
+| dart | 1 | `implicit_no_edge` | `sync*` の本体 | |
+| dart | 4 | `implicit_no_edge` | `init`(トップレベル変数・フィールドの初期化) | |
+| dart | 4 | `implicit_no_edge` | 補間と `toString` | `Tag.toString` 3、`Box.toString` 1 |
+| dart | 2 | `implicit_no_edge` | パターンの `==` / `<` | |
+| dart | 2 | `implicit_no_edge` | リダイレクトのコンストラクタ | `Dot._`、`Dot.named` |
+| dart | 4 | `implicit_uncertain` | `async*` の本体 1、`yield*` 3。`graph:no_candidates` | |
+| dart | 2 | `implicit_uncertain` | `Box.call`。`analysis:unresolved_callee` と `graph:no_candidates` | |
+| dart | 1 | `implicit_uncertain` | コンストラクタの参照。`graph:no_candidates` | |
+| dart | 1 | `implicit_uncertain` | `forEach` などのコールバック。`graph:no_candidates` | |
+| dart | 1 | `implicit_uncertain` | 関数の参照。`graph:no_candidates` | |
 
-合計は Go 30、Dart 22(上の表と同じ)。行ごとの位置は `bench-out/calls.tsv`(`gmake bench-calls`)で見られる。原因の詳細は `scripts/bench/calls-notes.md` の (c)。
+合計は Go 30(`implicit_no_edge` 26 + `implicit_uncertain` 4)、Dart 22(13 + 9)。行ごとの位置は `bench-out/calls.tsv`(`gmake bench-calls`)で見られる。原因の詳細は `scripts/bench/calls-notes.md` の (c)。
 
 条件を満たさないものは見つからなかった。明示の呼び出しの `silent_miss` は Go 0、Dart 0。値の流れの数字は G8 の終わりから動いていない。注意として、Go の `uncertain` 3 行のうち 1 行(`errors.Unwrap` の結果の `u.Error()`)は、辺が無く、呼び出しの記録の `no_candidates` だけが印になっている。値が流れる場合(`testdata/go-unwrap`)の分析の uncertainty は G10 のタスク(`scripts/bench/calls-notes.md` の (c))。
 

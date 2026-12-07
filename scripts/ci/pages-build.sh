@@ -29,8 +29,8 @@
 #                  a line without it was not measured (a push of a pull request is never). coverage.json has the same "scale" (null when not measured). The page has a section of it.
 #   "calls" (coverage.json, a field added with schema still 1): the call graph of rivus against the calls of the ground truth (scripts/ci/bench-calls.sh, from calls.json of the artifact):
 #                  {"rivus":"<sha>","rivus_bench":"<sha>" (read from calls-summary.md: the commits this measurement of the calls was made at, the same as the two above),
-#                  "languages":[...], "total":{<count>:n}, "langs":{"<lang>":{<count>:n}}}. <count> is lines (the lines of the ground truth, the sum of edge, uncertain, silent_miss, implicit_edge
-#                  and implicit_no_edge), edge, uncertain, silent_miss, implicit_edge, implicit_no_edge, and extra (an edge that is not in the ground truth: not in lines).
+#                  "languages":[...], "total":{<count>:n}, "langs":{"<lang>":{<count>:n}}}. <count> is lines (the lines of the ground truth, the sum of edge, uncertain, silent_miss, implicit_edge,
+#                  implicit_uncertain and implicit_no_edge), edge, uncertain, silent_miss, implicit_edge, implicit_uncertain, implicit_no_edge, and extra (an edge that is not in the ground truth: not in lines).
 #                  The line of history.jsonl of a commit has "calls": {"rivus","rivus_bench","langs"} (a line from before has none: unknown, not 0). The page has a section of it
 #                  (the table of the counts, the implicit columns, the links to latest/calls.tsv, the history).
 #   latest/        the files of the artifact (rows.tsv, summary.md) as they are.

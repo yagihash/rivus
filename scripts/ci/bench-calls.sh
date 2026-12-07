@@ -22,7 +22,7 @@ trap 'rm -rf "$work"' EXIT
 make bench-calls BENCH_OUT="$out"
 
 # the classes of benchcmp (scripts/benchcmp/calls_classify.go); the 6th column of calls.tsv
-classes='edge uncertain silent_miss implicit_edge implicit_no_edge static_edge static_uncertain static_silent_miss extra extra_unprobed'
+classes='edge uncertain silent_miss implicit_edge implicit_uncertain implicit_no_edge static_edge static_uncertain static_silent_miss extra extra_unprobed'
 check_rows() {
   local dir=$1 tsv=$1/calls.tsv
   [ -s "$tsv" ] || die "$tsv is missing or empty"

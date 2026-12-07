@@ -57,7 +57,7 @@ func TestWriteCalls(t *testing.T) {
 	if err := WriteCallsSummary(&b, CountCalls(rows)); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(b.String(), "| go | 2 | 1 | 0 | 0 | 1 | 1 | 0 | 1 |") {
+	if !strings.Contains(b.String(), "| go | 2 | 1 | 0 | 0 | 1 | 1 | 0 | 0 | 1 |") {
 		t.Errorf("summary: %s", b.String())
 	}
 }

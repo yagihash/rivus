@@ -159,10 +159,13 @@ func TestClassifyCallsImplicit(t *testing.T) {
 	if got := classes(rows); got[0] != "implicit_edge" || !rows[0].Implicit {
 		t.Errorf("with the edge: %v", got)
 	}
-	for _, us := range [][]SiteUncertainty{nil, {{At: site, Kind: "dynamic_dispatch"}}} {
-		rows = ClassifyCalls("dart", "fx", tr, &CallResult{Uncertainties: us})
-		if got := classes(rows); got[0] != "implicit_no_edge" {
-			t.Errorf("no edge (%d uncertainties): %v", len(us), got)
+	for _, c := range []struct {
+		us   []SiteUncertainty
+		want string
+	}{{nil, "implicit_no_edge"}, {[]SiteUncertainty{{At: site, Kind: "dynamic_dispatch"}}, "implicit_uncertain"}} {
+		rows = ClassifyCalls("dart", "fx", tr, &CallResult{Uncertainties: c.us})
+		if got := classes(rows); got[0] != c.want {
+			t.Errorf("no edge (%d uncertainties): %v, want %s", len(c.us), got, c.want)
 		}
 	}
 	if rows[0].Detail[0] != "dynamic_dispatch" {
