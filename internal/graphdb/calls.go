@@ -50,7 +50,7 @@ func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 	if !deps {
 		q += ` WHERE cf.dep = 0`
 	}
-	q += ` ORDER BY coalesce(fl.path,''), c.line, c.col, cf.fid, c.kind, coalesce(c.callee,''), coalesce(tf.fid,''), c.id`
+	q += ` ORDER BY coalesce(fl.path,''), c.line, c.col, cf.fid, c.kind, coalesce(c.callee,''), c.id, coalesce(tf.fid,'')`
 	rows, err := d.db.Query(q)
 	if err != nil {
 		return err

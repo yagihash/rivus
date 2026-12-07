@@ -462,7 +462,12 @@ func pos(file string, line, col int) string {
 	return fmt.Sprintf("%s:%d:%d", file, line, col)
 }
 
-func dynamic(kind string) bool { return kind == graphdb.KindInterface || kind == graphdb.KindValue }
+// dynamic reports whether an edge of this kind is one the call reaches only possibly: an interface or a function value, and an
+// implicit edge (the callee is not written in the call: the function without a body that the call names calls it in its own code,
+// as a callback it was given). A path through such an edge is not certain.
+func dynamic(kind string) bool {
+	return kind == graphdb.KindInterface || kind == graphdb.KindValue || kind == graphdb.KindImplicit
+}
 
 func (e *Engine) node(id int64, depth int) (Node, error) {
 	f, err := e.fn(id)

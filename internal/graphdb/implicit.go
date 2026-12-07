@@ -19,7 +19,7 @@ func implicitOf(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 		return ids, unknown
 	}
 	if c.Kind == ir.CalleeValue && in.Pos.Line == 0 {
-		return iteratorBody(in), false
+		return iteratorBody(in)
 	}
 	if c.Kind != ir.CalleeStatic || c.FFI || in.StaticID == "" || in.Static != nil || LangOf(string(in.StaticID)) != "go" {
 		return nil, false
@@ -35,21 +35,21 @@ func implicitOf(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 // iteratorBody gives the body of a range-over-func loop that the call of the iterator (a call that the builder adds, with no place in the
 // source) hands to an iterator of a dependency, or of the standard library (slices.Values): that code calls the body, as `yield`, in
 // code that has no place in the project, so the call graph of the project holds no call of it. The call that hands it over is where the
-// edge is.
-func iteratorBody(in *sg.Instr) []ir.FuncID {
+// edge is. Without a candidate (the iterator is a function value that is not known: a parameter) the body is called by code that is not
+// known: unknown is set, so that the call graph does not leave it out in silence.
+func iteratorBody(in *sg.Instr) (out []ir.FuncID, unknown bool) {
 	if len(in.CandidateFns) == 0 {
-		return nil
+		return nil, true
 	}
 	for _, f := range in.CandidateFns {
 		if !f.Dep {
-			return nil
+			return nil, false
 		}
 	}
-	var out []ir.FuncID
 	for _, a := range in.Args[1:] {
 		if a != nil && a.Kind == sg.KResult && a.Instr != nil && a.Instr.Op == ir.OpMakeClosure && a.Instr.IR != nil && a.Instr.IR.Func != "" {
 			out = append(out, a.Instr.IR.Func)
 		}
 	}
-	return out
+	return out, false
 }

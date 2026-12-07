@@ -271,10 +271,10 @@ func (s *state) callBody(cc *callCtx) {
 		// that says `pure` leaves the body alone to say what happens.
 		fns, _ := s.callees(ci)
 		s.noteDepBodies(ci, cc, fns)
-		if ci.Callee.Kind == ir.CalleeDynamic && len(fns) == 0 && strings.HasPrefix(cc.sym, "(") {
+		if ci.Callee.Kind == ir.CalleeDynamic && len(fns) == 0 && ir.LangOf(s.fn.IR.ID) == "go" {
 			// The call has no candidate (the value came out of a library whose body is not read: errors.Unwrap): the model is
 			// all that says what happens, and the place says that the callee is not known, as for a call that has no model.
-			// Only for the method of an interface of Go, "(T).M": the Dart curated cases hold that the model of a method of a class of
+			// Only for the method of an interface of Go (the language of the function that holds the call): the Dart curated cases hold that the model of a method of a class of
 			// the SDK (num.toInt) covers the call, and a model of the other languages is read the same way until they say otherwise.
 			// It does not depend on what flows in, as the call graph's "no_candidates" does not.
 			s.noCandidates(cc)
@@ -329,7 +329,7 @@ func (s *state) callBody(cc *callCtx) {
 			// the standard library or a dependency). A model for the
 			// interface method removes the uncertainty, so this is rivus'
 			// to improve, like an unmodeled library call.
-			dispatch.Detail = "no implementation is known: the implementations are outside the loaded code; a model for the interface method would resolve this"
+			dispatch.Detail = noImplementationKnown + "; a model for the interface method would resolve this"
 			dispatch.AttributableTo = AttributableRivus
 		}
 		notes = append(notes, dispatch)
@@ -584,11 +584,14 @@ func (s *state) variadicElems(v *sg.Value) []*sg.Value {
 	return out
 }
 
+// noImplementationKnown is the first half of the detail of a dynamic_dispatch that has no candidate.
+const noImplementationKnown = "no implementation is known: the implementations are outside the loaded code"
+
 // noCandidates records, at a call through an interface that has no candidate and whose method has a model, the dynamic_dispatch
 // that an unmodelled call gets in callBody (the same attributable_to): the model says what the unknown implementations do, and
 // the place says that no implementation is known.
 func (s *state) noCandidates(cc *callCtx) {
 	d := s.newNote(cc.in, KindDynamicDispatch, "call through an interface or function value", cc.sym)
-	d.Detail = "no implementation is known: the implementations are outside the loaded code; the model of the interface method says what they do"
+	d.Detail = noImplementationKnown + "; the model of the interface method says what they do"
 	d.AttributableTo = AttributableRivus
 }
