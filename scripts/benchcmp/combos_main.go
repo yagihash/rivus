@@ -11,7 +11,7 @@ import (
 
 // combosMain is `benchcmp combos`: it classifies the rows of the combos of rivus-bench (combos/<lang>/truth: the syntax of a row written inside a
 // context, v0.6.0) with the classes of the flow rows and of the calls, and counts them per context. It never changes the table of truth/<lang> or its
-// ratchet: the combos have no ratchet yet.
+// ratchet: the combos have a ratchet of their own (combos-ratchet, combos_ratchet.go).
 func combosMain(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("benchcmp combos", flag.ContinueOnError)
 	fs.SetOutput(stderr)

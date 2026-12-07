@@ -51,8 +51,9 @@ go_test_verbose() {
 # (`benchcmp ratchet -base`) of the jobs bench-flow and bench-flow-default. It sets $base_out (the text for summary.md) and $base_status (0 or the exit
 # status). Skipped on a push (no $BASE_SHA); in a pull request a baseline of the base that cannot be read fails, except that a base without the file is
 # skipped when <missing> is skip. The mode (fail or warn) comes from scripts/ci/bench-base-mode.sh; when the changed files cannot be known it is fail.
+# [subcommand] (default ratchet) is the subcommand of benchcmp: combos-ratchet for scripts/ci/bench-combos.sh, whose warning lists no rows (<rows.tsv> is not read).
 bench_ratchet_base() {
-  local label=$1 baseline=$2 rows=$3 benchcmp=$4 work=$5 missing=$6
+  local label=$1 baseline=$2 rows=$3 benchcmp=$4 work=$5 missing=$6 cmd=${7:-ratchet}
   local base_file mode changed
   base_file=$work/base-$(basename "$baseline")
   local -a warn_args=()
@@ -87,6 +88,6 @@ bench_ratchet_base() {
     changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || changed=""
   }
   if [ -n "$changed" ]; then mode=$(printf '%s\n' "$changed" | "$ROOT/scripts/ci/bench-base-mode.sh"); fi
-  if [ "$mode" = warn ]; then warn_args=(-warn -rows "$rows"); fi
-  base_out=$("$benchcmp" ratchet -base "$base_file" -baseline "$baseline" ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?
+  if [ "$mode" = warn ] && [ "$cmd" = ratchet ]; then warn_args=(-warn -rows "$rows"); elif [ "$mode" = warn ]; then warn_args=(-warn); fi
+  base_out=$("$benchcmp" "$cmd" -base "$base_file" -baseline "$baseline" ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?
 }

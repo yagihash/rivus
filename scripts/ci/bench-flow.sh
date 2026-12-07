@@ -10,6 +10,7 @@
 # The flow of values with the default flags (without -numeric-taint; only the rows of type string) is measured by the job bench-flow-default (scripts/ci/bench-flow-default.sh), not here.
 # The calls (scripts/ci/bench-calls.sh: calls.tsv, calls.json, calls-summary.md) are measured into the same directory, after the flow of values. They have a ratchet of their own (scripts/bench/calls-baseline.json); a row that
 # is not classified, a language with no row, or a worse count fails (the failure is kept to the end, so that the ratchet below is still printed).
+# The combos (combos.json, measured by `make bench-flow`) have a ratchet of their own too (scripts/bench/combos-baseline.json, scripts/ci/bench-combos.sh), run last.
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
 rm -rf "$out"
@@ -49,6 +50,10 @@ printf '%s\n' "$ratchet_out" | tee -a "$out/summary.md" >&2
 bench_ratchet_base "benchcmp ratchet -base" scripts/bench/baseline.json "$out/rows.tsv" "$benchcmp" "$work" fail
 printf '%s\n' "$base_out" | tee -a "$out/summary.md" >&2
 [ "$calls_status" -eq 0 ] || log "bench-calls failed (exit $calls_status)"
+# the ratchet of the combos (scripts/ci/bench-combos.sh: combos.json, measured by make bench-flow above, against scripts/bench/combos-baseline.json)
+combos_status=0
+scripts/ci/bench-combos.sh "$out" "$benchcmp" || combos_status=$?
 [ "$ratchet_status" -eq 0 ] && [ "$base_status" -ne 0 ] && exit "$base_status"
 [ "$ratchet_status" -ne 0 ] && exit "$ratchet_status"
-exit "$calls_status"
+[ "$calls_status" -ne 0 ] && exit "$calls_status"
+exit "$combos_status"

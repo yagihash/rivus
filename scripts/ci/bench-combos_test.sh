@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Checks scripts/ci/bench-combos.sh with a combos.json written here and a baseline of its own (BENCH_COMBOS_BASELINE; the real measurement is checked by
+# CI: it needs rivus-bench and the Dart SDK): the same counts pass and name the language; a worse count, a better one, a language that is not in the
+# baseline and a missing combos.json fail, and a failure prints the measured counts; a language with no ground truth of the combos passes. The output
+# goes to the end of summary.md. Usage: scripts/ci/bench-combos_test.sh
+source "$(dirname "$0")/lib.sh"
+t=$(mktemp -d "$TMP_DIR/bench-combos-test.XXXXXX")
+trap 'rm -rf "$t"' EXIT
+go build -o "$t/benchcmp" ./scripts/benchcmp
+combos() { # combos <match of go/call>: a combos.json with go measured and rust without a ground truth
+  printf '{"rivus_flags":[],"languages":["go"],"no_truth":["rust"],"flow":{"go":{"rows":3,"total":{},"contexts":{"call":{"rows":3,"classes":{"match":%s,"silent_miss":1}}}}},"calls":{"go":{"total":{"lines":2,"edge":2,"extra":1},"contexts":{"call":{"lines":2,"edge":2}}}},"out_of_scope":{"go":0}}\n' "$1"
+}
+mkdir -p "$t/out"
+combos 2 >"$t/out/combos.json"
+"$t/benchcmp" combos-ratchet -counts "$t/out/combos.json" -baseline "$t/baseline.json" -update >/dev/null
+run() { # run <langs> [benchcmp]: runs the script on $t/out with a fresh summary.md
+  echo "# summary" >"$t/out/summary.md"
+  env -u BASE_SHA BENCH_LANGS="$1" BENCH_COMBOS_BASELINE="$t/baseline.json" scripts/ci/bench-combos.sh "$t/out" ${2:+"$2"} >"$t/log" 2>&1
+}
+run go "$t/benchcmp" || { cat "$t/log"; die "the same counts failed"; }
+grep -q 'go: 1 contexts, 3 flow rows, 2 calls lines' "$t/log" || die "a pass did not name go: $(cat "$t/log")"
+grep -q '^## ラチェット(combos-baseline.json)' "$t/out/summary.md" || die "summary.md has no section of the ratchet"
+grep -q 'skipped (no BASE_SHA' "$t/out/summary.md" || die "the check against the base was not reported"
+# benchcmp is built by the script when it is not given
+run go || { cat "$t/log"; die "the same counts failed (benchcmp built by the script)"; }
+run rust "$t/benchcmp" && die "-langs rust with go measured passed"
+combos 1 >"$t/out/combos.json"
+run go "$t/benchcmp" && die "a worse match passed"
+grep -q 'go/call flow: match 2 -> 1 (worse)' "$t/log" || die "the worse count is not named: $(cat "$t/log")"
+grep -q 'the measured counts' "$t/log" || die "a failure did not print the measured counts"
+grep -q '"match": 1' "$t/out/summary.md" || die "the measured counts are not in summary.md"
+combos 3 >"$t/out/combos.json"
+run go "$t/benchcmp" && die "a better match with the baseline not updated passed"
+grep -q '(better)' "$t/log" || die "the better count is not named: $(cat "$t/log")"
+# a language with no ground truth of the combos is said, not failed
+printf '{"rivus_flags":[],"languages":[],"no_truth":["rust"],"flow":{},"calls":{},"out_of_scope":{}}\n' >"$t/out/combos.json"
+run rust "$t/benchcmp" || { cat "$t/log"; die "rust without a ground truth failed"; }
+grep -q 'rust: no ground truth' "$t/log" || die "rust without a ground truth is not said: $(cat "$t/log")"
+rm "$t/out/combos.json"
+run go "$t/benchcmp" && die "a missing combos.json passed"
+echo "bench-combos_test: ok" >&2

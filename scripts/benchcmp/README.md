@@ -98,10 +98,10 @@ benchcmp ratchet -base <base の baseline.json> [-baseline <PR の baseline.json
 
 ### 基準のファイルの決まり
 
-基準のファイル(`scripts/bench/baseline.json`、`baseline-default.json`、`calls-baseline.json`)に共通の決まり。
+基準のファイル(`scripts/bench/baseline.json`、`baseline-default.json`、`calls-baseline.json`、`combos-baseline.json`)に共通の決まり。
 
-- **欄は全部、ラチェットが判定する欄にする。** 判定しない数は置かない。判定しない数は、測った数と比べられないので、基準を更新しても誰も気づかないまま古くなる(#948)。読むだけの数(`calls.json` の `uncertain`、`extra_unprobed`、`lines` など)は、`scripts/bench/calls-notes.md` などの文書に、測った run(CI の run、rivus と rivus-bench のコミット)と一緒に書く。`real_baselines_test.go` の `TestRealBaselinesHoldOnlyJudgedFields` が、3 つのファイルの欄とラチェットが判定する欄(値の流れは `silent_miss`、`false_positive`、`match`、`match_caveat`。呼び出しは下の「呼び出しのラチェット」の「守る」の欄)を突き合わせ、どの欄も 1 動かせばラチェットが落ちることを確かめる。
-- **基準を更新するときは、全部の欄を書き直す。** `-update`(`make bench-baseline`、`make bench-baseline-default`、`benchcmp calls-ratchet -counts calls.json -update`)で、測った数から書く。手で一部の欄だけを足し引きしない(#946 は、古い数に増え分を足して、測った数と合わない基準になった)。
+- **欄は全部、ラチェットが判定する欄にする。** 判定しない数は置かない。判定しない数は、測った数と比べられないので、基準を更新しても誰も気づかないまま古くなる(#948)。読むだけの数(`calls.json` の `uncertain`、`extra_unprobed`、`lines` など)は、`scripts/bench/calls-notes.md` などの文書に、測った run(CI の run、rivus と rivus-bench のコミット)と一緒に書く。`real_baselines_test.go` の `TestRealBaselinesHoldOnlyJudgedFields` が、3 つのファイルの欄とラチェットが判定する欄(値の流れは `silent_miss`、`false_positive`、`match`、`match_caveat`。呼び出しは下の「呼び出しのラチェット」の「守る」の欄)を突き合わせ、どの欄も 1 動かせばラチェットが落ちることを確かめる。組み合わせの `combos-baseline.json` は `TestRealCombosBaseline` が、`-update` の書く形と同じバイト列であること(判定する欄だけがあること)と、どの数も 1 動かせばラチェットが落ちることを確かめる。
+- **基準を更新するときは、全部の欄を書き直す。** `-update`(`make bench-baseline`、`make bench-baseline-default`、`benchcmp calls-ratchet -counts calls.json -update`、`benchcmp combos-ratchet -counts combos.json -update`)で、測った数から書く。手で一部の欄だけを足し引きしない(#946 は、古い数に増え分を足して、測った数と合わない基準になった)。
 - **数は CI の実測を正とする。** 手元で測れない言語やフラグ(Rust、既定のフラグなど)は、CI のログ(`bench-flow` などのジョブ)に出た数で書く。手元の数が CI と違うときも、CI の数にする。
 
 ### 基準そのものの検査(`-base`)
@@ -763,9 +763,32 @@ benchcmp combos -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-calls=false
 ```
 
 - フィクスチャ 1 つにつき `rivus analyze -graph` を 1 回走らせ、その graph に `rivus graph calls` をかける(フラグは値の流れと同じ `flowFlags()`)。分類の規則は上の「分類」と「呼び出し」のまま。
-- `scripts/bench/flow.sh` が値の流れのあとに走らせ、`combo-rows.tsv`、`combo-calls.tsv`、`combos.json` を出し、`summary.md` の終わりに節「組み合わせ(文脈ごと)」を足す。`BENCH_FLOW_FLAGS=default` では呼び出しを測らない(`-calls=false`。呼び出しは `rivusFlags` で測るもの)。Pages の `coverage.json` には `combos` の欄として入る(ページには出さない。`history.jsonl` にも入れない)。
-- **ラチェットはまだ無い**(手順 3 で付ける)。数が動いても CI は落ちない。
+- `scripts/bench/flow.sh` が値の流れのあとに走らせ、`combo-rows.tsv`、`combo-calls.tsv`、`combos.json` を出し、`summary.md` の終わりに節「組み合わせ(文脈ごと)」を足す。`BENCH_FLOW_FLAGS=default` では呼び出しを測らない(`-calls=false`。呼び出しは `rivusFlags` で測るもの)。Pages の `coverage.json` には `combos` の欄として入る。ページには節「組み合わせ(文脈ごと)」(言語 × 文脈の表)として出し、`history.jsonl` には言語ごとの合計(文脈なし)を `combos` の欄として足す(G16 手順 2)。
+- ラチェットは `scripts/bench/combos-baseline.json`(下の「組み合わせのラチェット」)。
 - 組み合わせの正解が無い言語(v0.6.0 の Rust)は測らず、要約に「正解が無い」と書く。失敗にはしない。
+
+### 組み合わせのラチェット(G16 手順 3)
+
+`scripts/bench/combos-baseline.json` は組み合わせの基準のファイル。言語ごと・文脈ごとに、`combos.json`(`benchcmp combos -json`)の数を持ち、`benchcmp combos-ratchet` が判定する。決まりは今の 2 つのラチェットと同じで、それを文脈ごとにしたもの。
+
+```
+benchcmp combos-ratchet -counts combos.json [-baseline scripts/bench/combos-baseline.json] [-langs go]   判定(CI の bench-flow が呼ぶ)
+benchcmp combos-ratchet -counts combos.json -update                                                      基準を測った数で書き直す(測った言語は全部の欄を書き直し、ほかの言語は残す)
+benchcmp combos-ratchet -base <base の combos-baseline.json> [-baseline <PR のもの>] [-warn]                PR の基準が base の基準より悪くなっていないか
+```
+
+```json
+{"go": {"extra": 918, "contexts": {"call": {"flow": {"silent_miss": 0, "false_positive": 0, "match": 120, "match_caveat": 31},
+                                            "calls": {"silent_miss": 0, "implicit_no_edge": 0, "edge": 519, "implicit_edge": 56, "static_silent_miss": 0, "static_edge": 0}}, ...}}}
+```
+
+- 値の流れ(`flow`): 文脈ごとに、上の「ラチェット」の 4 つ。`silent_miss`・`false_positive` は増えたら、`match` は減ったら失敗、`match_caveat` は基準と違えば失敗(00197 と同じ)。
+- 呼び出し(`calls`): 文脈ごとに、「呼び出しのラチェット」の守る欄のうち `extra` を除く 6 つ(同じ向き)。`extra` は文脈を持たないので、言語ごとに 1 つ(`extra`)。読むだけの数(`uncertain`、`extra_unprobed`、`lines`、`control_ok` など)は置かない。
+- 良くなった数も、基準を書き直すまで失敗する。基準に無い文脈(や言語)を測った、基準にある文脈を測らなかったときも失敗する。文脈の名前は失敗の行に `go/call flow`、`go/call calls`、`go calls`(`extra`)の形で出る。
+- `-langs`: 言語ごとのジョブ用(`ratchet` と同じ)。組み合わせの正解が無い言語(`combos.json` の `no_truth`。今は Rust)は、基準に無ければ「正解が無い」と出して通す。基準にあるのに正解が無ければ失敗する。Rust の正解が rivus-bench に入ると、`bench-flow (rust)` は基準に無い言語を測ったとして落ちるので、その PR で `-update` する。`scripts/ci/bench-langs_test.sh`(基準の言語 = matrix の言語)にはこのファイルを入れない(Rust が無いため)。
+- 呼び出しを測っていない `combos.json`(`-calls=false`、既定のフラグの計測)は読めない。既定のフラグの組み合わせ(数える行が 0)にはラチェットを付けない。
+- `-base`: `ratchet -base` と同じ。悪くなった数と、base にあって PR の基準から消えた文脈は失敗。`match_caveat` の動きはログに出すだけ。base にまだファイルが無いときは見送る。定義や正解だけを変える PR(`bench-base-mode.sh` が `warn`)では警告にする(行の一覧は出さない)。
+- CI: `scripts/ci/bench-flow.sh` が、`make bench-flow` の測った `combos.json` に `scripts/ci/bench-combos.sh` をかける(測り直さない)。結果は `summary.md` の終わりの節「ラチェット(combos-baseline.json)」とログに出る。落ちたときは、測った数を `-update` の形でログに出す(基準の数は CI の実測で書く)。
 
 ### 今の行との違い
 

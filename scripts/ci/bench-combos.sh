@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# The ratchet of the combos (G16 手順 3). Usage: scripts/ci/bench-combos.sh [output directory (default: bench-out)] [benchcmp (default: built here)]
+# bench-flow.sh calls it after its own ratchet, with the same output directory: `make bench-flow` (scripts/bench/flow.sh) has already measured the combos
+# (benchcmp combos) into <dir>/combos.json, so nothing is measured again here. It is not a job of its own, and ci.yml does not change.
+# The counts per language and context of combos.json are checked against scripts/bench/combos-baseline.json (`benchcmp combos-ratchet -langs $BENCH_LANGS`):
+# the flow rows of a context as the rows of baseline.json (a worse silent_miss, false_positive or match fails, a better one fails until the baseline is
+# updated, a match_caveat that differs fails), the calls rows of a context as calls-baseline.json, and extra once per language. A language with no ground
+# truth of the combos in this rivus-bench (Rust before v0.8.0) is said, not failed. A pass must name every language of BENCH_LANGS. When the check fails,
+# the measured counts are printed as the baseline would hold them (the numbers to commit come from the log of CI).
+# In a pull request ($BASE_SHA is set) the baseline must not be worse than the one of the base (`benchcmp combos-ratchet -base`; skipped while the base
+# has no such file; a warning, not a failure, in the cases of scripts/ci/bench-base-mode.sh). The output goes to the end of <dir>/summary.md and the log.
+# BENCH_COMBOS_BASELINE names the baseline (for the test).
+source "$(dirname "$0")/lib.sh"
+out=${1:-bench-out}
+benchcmp=${2:-}
+export BENCH_LANGS=${BENCH_LANGS:-go,dart}
+baseline=${BENCH_COMBOS_BASELINE:-scripts/bench/combos-baseline.json}
+[ -s "$out/combos.json" ] || die "$out/combos.json is missing or empty (make bench-flow writes it)"
+work=$(mktemp -d "$TMP_DIR/bench-combos.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+if [ -z "$benchcmp" ]; then
+  # built first and then run, not `go run`: the messages of the go command must not mix into summary.md
+  benchcmp=$work/benchcmp
+  go build -o "$benchcmp" ./scripts/benchcmp
+fi
+ratchet_status=0
+ratchet_out=$("$benchcmp" combos-ratchet -counts "$out/combos.json" -baseline "$baseline" -langs "$BENCH_LANGS" 2>&1) || ratchet_status=$?
+# a pass says every language it compared (or that it has no ground truth): a pass that compared nothing is not a pass
+if [ "$ratchet_status" -eq 0 ]; then
+  IFS=, read -ra langs <<<"$BENCH_LANGS"
+  for l in "${langs[@]}"; do
+    case "$ratchet_out" in *"$l: "[1-9]*" contexts"* | *"$l: no ground truth"*) ;; *) ratchet_status=1; ratchet_out="$ratchet_out
+benchcmp combos-ratchet: FAIL (it did not report any context of $l)" ;; esac
+  done
+fi
+if [ "$ratchet_status" -ne 0 ] && "$benchcmp" combos-ratchet -counts "$out/combos.json" -baseline "$work/measured.json" -update >/dev/null 2>&1; then
+  ratchet_out="$ratchet_out
+the measured counts, as benchcmp combos-ratchet -update writes them for the languages measured here:
+$(cat "$work/measured.json")"
+fi
+bench_ratchet_base "benchcmp combos-ratchet -base" "$baseline" "" "$benchcmp" "$work" skip combos-ratchet
+printf '\n## ラチェット(combos-baseline.json)\n\n```\n%s\n%s\n```\n' "$ratchet_out" "$base_out" >>"$out/summary.md"
+printf '%s\n%s\n' "$ratchet_out" "$base_out" >&2
+[ "$ratchet_status" -eq 0 ] || die "the ratchet of the combos failed (see $out/summary.md)"
+[ "$base_status" -eq 0 ] || die "the check of combos-baseline.json against the base failed (see $out/summary.md)"
