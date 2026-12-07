@@ -187,7 +187,7 @@ v0.5.0 の `truth/dart/*.calls.jsonl` には、本体の無いコンストラク
 比べ方は実行で取った行と同じ(呼ぶ位置の行、呼び先の位置)で、次の 2 つだけ、静的な行に限って広げる。どちらも、コンパイラが作るコンストラクタ(`class Box {}` の `Box()`)には位置が無く、rivus がそれを `1:1` に置くため。
 
 1. 呼び先: rivus の呼び先が `1:1` で、名前(`T`、`T.new`)が行の名前と同じなら、行の呼び先(クラスの宣言の位置)に合う。
-2. 呼ぶ位置: 行の kind が `super-ctor`(クラスの暗黙のコンストラクタが、親クラスのコンストラクタを呼ぶ行)なら、rivus の辺の呼ぶ位置が `1:1` でも合う(呼び先は比べる)。
+2. 呼ぶ位置: 行の kind が `super-ctor`(クラスの暗黙のコンストラクタが、親クラスのコンストラクタを呼ぶ行)なら、rivus の辺の呼ぶ位置が `1:1` でも合う(呼び先は比べる)。行には呼び元が無いので、`1:1` の辺で合うのは 1 行に 1 本、辺は 1 行にだけ(同じ親を持つ子クラスが 2 つあって、辺が片方にしか無ければ、`static_edge` 1 行と `static_silent_miss` 1 行)。
 
 ### 出力
 
@@ -428,7 +428,7 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 
 | 原因 | 行数 | 行(fixture の id / 行の id) | rivus が出した uncertainty(出どころ) |
 | --- | ---: | --- | --- |
-| A. 文字列を `int` / `byte` / `rune` にして戻す所で、数値の taint を切る | 4 | A1 indexexpr--string `flow_string_byte_string`、A2 sliceexpr--string `flow_string_substring_string`、A3 rangestmt--string `flow_string_rune_string`、A4 strings-map `map-callback-string` | `numeric_stop`(A1: `s[n-1]` の位置 46:8、A2: `t[0]` 48:15、A3: `range s` の `ch` 63:2、A4: `char_read_in_callee` 84:18) |
+| A. 文字列を `byte` / `rune` にして戻す所で、数値の taint を切る | 4 | A1 indexexpr--string `flow_string_byte_string`、A2 sliceexpr--string `flow_string_substring_string`、A3 rangestmt--string `flow_string_rune_string`、A4 strings-map `map-callback-string` | `numeric_stop`(A1: `s[n-1]` の位置 46:8、A2: `t[0]` 48:15、A3: `range s` の `ch` 63:2、A4: `char_read_in_callee` 84:18) |
 | B. 閉包が作った場所から離れて呼ばれると、捕まえた値が結ばれない | 5 | B1 forstmt--loopvar-closure `flow_loopvar_first_string`、B2 funclit--returned `returned-capture-string`、B3 rangestmt--loopvar-closure `flow_loopvar_capture_string`、B4 sendstmt--func-value `func-captured-string`、B5 rangestmt--func-iterator `iterator-yield-string` | `assumed_call` + `depth_limit`(`capture_unbound`)が閉包を作る位置(B1 40:19、B2 45:9、B3 42:19、B4 53:7、B5 61:11)、`dynamic_dispatch`(関数値の呼び出し) |
 | C. `recover()` が panic の値を受ける流れのモデルが無い | 2 | C1 deferstmt--panic `panic-value-string`、C2 deferstmt--recover-indirect `indirect-recover-string` | `unsupported_construct`(`recover(): the value of a panic is not followed`。C1 は 28:15、C2 は 38:15 と 33:16 など) |
 | D. コンテナの要素を区別しない(正常な対照 `ctrl-2` に流れが出る) | 6 | D1 deferstmt--loop、D2 exprstmt--builtin、D3 rangestmt--array-pointer、D4 rangestmt--slice(以上 `container_element_imprecision`)、D5 exprstmt--receive、D6 sendstmt--buffered(`concurrency` + `container_element_imprecision`)。どれも `ctrl-2` | finding 自身の注 |
@@ -445,7 +445,7 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 
 - 流れ: 閉包を返す(B2)、スライスに積む(B1、B3)、チャネルで送る(B4)、`range` over func の本体として渡す(B5)と、閉包が作った場所の外で呼ばれる。rivus は呼び出しを `dynamic_dispatch` として辺は見るが、捕まえた値は呼び出しの位置で結ばれず(`capture_unbound`)、流れが出ない。`scripts/bench/uncertain-miss.md`(`-numeric-taint` 付き、rivus-bench v0.2.0)の Go のまとまり 1 と同じ 5 行・同じ原因で、既定のフラグでも変わらない(文字列の変種でも同じ uncertainty が出る)。
 - 直し方: **rivus の解析**(閉包が外へ出たとき、捕まえた値を呼び出しの位置で結ぶ。呼び先の辺の直しだけでは足りない)。
-- G12 の暗黙の呼び出しの直しで消える見込み: B5(`rangestmt--func-iterator`)だけは、`yield` から `range` の本体への暗黙の辺(`calls.tsv` では `fixture()` 側の `yield` → 本体が `uncertain`、`range` → 呼ばれる関数が `implicit_no_edge`)が抜けているので、**一部は消える可能性がある**。ただし本体は閉包として渡るので、捕まえた値の束縛(`capture_unbound`)も要る。辺だけでは足りないと見る。B1〜B4 は暗黙の呼び出しではない(明示の関数値の呼び出し)ので、**消えない**。
+- G12 の暗黙の呼び出しの直しで消える見込み: B5(`rangestmt--func-iterator`)だけは、`yield` から `range` の本体への暗黙の辺(`calls.tsv` では `fixture()` 側の `yield` → 本体が `uncertain`、`range` → 呼ばれる関数が `implicit_no_edge`)が抜けているので、辺は付く。ただし本体は閉包として渡るので、捕まえた値の束縛(`capture_unbound`)も要り、**辺は付くが、それだけでは消えない**。B1〜B4 は暗黙の呼び出しではない(明示の関数値の呼び出し)ので、**消えない**。
 
 #### C. `recover()` のモデルが無い(2 行)
 

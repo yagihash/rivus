@@ -36,7 +36,7 @@ func TestClassifyCallsStatic(t *testing.T) {
 			{Site: p("fixture.dart", 11, 9), Callee: p("fixture.dart", 1, 1), Caller: "u#fixture", CalleeID: "u#K.new", Symbol: "u#K.new", Kind: "static"},
 			// the implicit constructor of a class that extends one: its call is at 1:1 as well
 			{Site: p("fixture.dart", 1, 1), Callee: p("fixture.dart", 1, 1), Caller: "u#Sub.new", CalleeID: "u#Box.new", Symbol: "u#Box.new", Kind: "static"},
-			// another constructor at 1:1: not the one of the line
+			// another constructor at 1:1: not the one of the line (and the caller of a static edge did not run, so this edge is not extra either)
 			{Site: p("fixture.dart", 12, 9), Callee: p("fixture.dart", 1, 1), Caller: "u#fixture", CalleeID: "u#Other.new", Symbol: "u#Other.new", Kind: "static"},
 		},
 		Uncertainties: []SiteUncertainty{{At: p("fixture.dart", 13, 9), Kind: "analysis:unmodeled_library_call"}},
@@ -49,12 +49,12 @@ func TestClassifyCallsStatic(t *testing.T) {
 		staticTruth(p("fixture.dart", 13, 9), p("fixture.dart", 6, 7), "T", false, ""),
 		truth(p("fixture.dart", 30, 3), p("fixture.dart", 4, 3), "m", false),
 	}, res)
-	want := []string{"static_edge", "static_edge", "static_edge", "static_silent_miss", "static_uncertain", "silent_miss", "extra"}
+	want := []string{"static_edge", "static_edge", "static_edge", "static_silent_miss", "static_uncertain", "silent_miss"}
 	if got := classes(rows); !reflect.DeepEqual(got, want) {
 		t.Fatalf("classes = %v, want %v", got, want)
 	}
 	c := CountCalls(rows)["dart"]
-	if *c != (CallCounts{Lines: 1, SilentMiss: 1, Extra: 1, StaticEdge: 3, StaticUncertain: 1, StaticSilentMiss: 1}) {
+	if *c != (CallCounts{Lines: 1, SilentMiss: 1, StaticEdge: 3, StaticUncertain: 1, StaticSilentMiss: 1}) {
 		t.Errorf("counts = %+v", c)
 	}
 }
