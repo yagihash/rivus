@@ -12,6 +12,8 @@ type closureCalls struct {
 	calls   int
 	bound   []*sg.Value
 	unbound bool
+	// sites are the calls, each with the make_closure values it is bound to (nil: none) (capcovered.go)
+	sites map[*sg.Instr][]*sg.Value
 }
 
 // closureCallIndex finds, in the form of the program alone (nothing that depends on the order of the analysis), the
@@ -37,6 +39,10 @@ func (e *Engine) closureCallIndex() map[ir.FuncID]*closureCalls {
 						if !ok && in.Static == f && len(in.Bindings) > 0 {
 							args, ok = in.Bindings, true // the closure that is called right where it is made
 						}
+						if cc.sites == nil {
+							cc.sites = map[*sg.Instr][]*sg.Value{}
+						}
+						cc.sites[in] = args
 						if !ok || len(args) == 0 {
 							cc.unbound = true
 							continue

@@ -44,7 +44,7 @@ func (s *state) copyLocsNoted(src []Loc, dst []Loc, kind string, in *sg.Instr, n
 func (s *state) flatten(locs []Loc) []found {
 	var out []found
 	for _, l := range locs {
-		out = append(out, s.collect(l)...)
+		out = append(out, dropCaps(s.collect(l))...)
 	}
 	return out
 }

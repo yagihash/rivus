@@ -33,7 +33,7 @@ import (
 // collectPtrStores lists the stores that make ptrAlias. Nothing for a program that has no closure
 // environment.
 func (s *state) collectPtrStores() {
-	s.ptrStores, s.valStores, s.ptrAlias, s.copyOf = s.ptrStores[:0], s.valStores[:0], nil, nil
+	s.ptrStores, s.valStores, s.ptrAlias, s.copyOf, s.capAlias = s.ptrStores[:0], s.valStores[:0], nil, nil, nil
 	hasEnv := s.eng.prog.HasEnv
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
@@ -59,6 +59,7 @@ func (s *state) collectPtrStores() {
 			}
 		}
 	}
+	s.collectCapMakes()
 }
 
 // isLocalCell reports whether the address is a variable of the function that the closures capture (an Alloc). Go has no
@@ -135,10 +136,16 @@ const aliasCheckEvery = 4096
 // loops count their steps and look at the clock now and then, like the rest of the function's analysis
 // (-timeout, -func-timeout).
 func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
-	if len(s.ptrStores) == 0 && len(s.valStores) == 0 {
+	if len(s.ptrStores) == 0 && len(s.valStores) == 0 && len(s.capMakes) == 0 {
 		return false, true
 	}
 	steps := 0
+	// the steps of the closure values that hold a variable captured by reference (capcells.go)
+	s.capAliases(func(seg string, t Loc) {
+		if s.addCapAlias(seg, t) {
+			changed = true
+		}
+	})
 	for _, in := range s.valStores {
 		// a value that is not a pointer is stored whole (a struct, a closure's environment): what is
 		// written through a pointer inside the copy is written through the pointer inside the original
@@ -233,7 +240,7 @@ func (s *state) pointees(slots []Loc) []Loc {
 // mirror are the cells that a write at l is also a write at: the pointee of a pointer that is held on the
 // way (l is "<slot>/*<rest>", and the pointer in <slot> points to t: then t<rest>).
 func (s *state) mirror(l Loc) []Loc {
-	if len(s.ptrAlias) == 0 && len(s.copyOf) == 0 {
+	if len(s.ptrAlias) == 0 && len(s.copyOf) == 0 && len(s.capAlias) == 0 {
 		return nil
 	}
 	var out []Loc
@@ -243,6 +250,16 @@ func (s *state) mirror(l Loc) []Loc {
 		c := work[len(work)-1]
 		work = work[:len(work)-1]
 		p := c.Path
+		if len(s.capAlias) > 0 {
+			// the step of a variable that a closure captured by reference (capcells.go)
+			s.capMirror(c, func(nl Loc) {
+				if !seen[nl] {
+					seen[nl] = true
+					out = append(out, nl)
+					work = append(work, nl)
+				}
+			})
+		}
 		for i := 0; i+2 <= len(p); i++ {
 			if p[i] != '/' || p[i+1] != '*' || (i+2 < len(p) && p[i+2] != '/') {
 				continue

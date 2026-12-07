@@ -1,0 +1,315 @@
+package taint
+
+// The values that a closure captured, carried by the closure value (G18, scripts/bench/capture-unbound.md, case 2).
+//
+// A closure that is called in another function than the one that made it (returned, passed as an argument, the body of
+// a range over a function) is called where the values it captured are not at hand. So that they are, the place that
+// makes the closure puts each value it captured in the cell of the closure value, at the step capSeg(<closure>, i): a
+// value as it is, a variable that the closure captured by reference (a pointer to the cell of the variable) as what the
+// pointer points to, at the step itself (not below a "/*": the step is one step of the path, whatever is captured). The
+// steps of the captured values do not count in the depth of a path (-k), up to maxCapSegs of them (pathTrunc): a closure
+// that captures a closure (a helper that wraps the function it is given) is not cut short. The cell of the closure value is carried
+// as data is (copies, φ, fields, containers, the results and the arguments of calls), and the summary of a function
+// that returns the closure or is given it says what is at these steps.
+//
+// A call of a function value that reaches the closure with no binding of its own (CandidateBindings, the closure called
+// where it is made) binds the captured values to these steps of the called value (capBindings): what the closure reads
+// of them is read from there, and what it writes to them is written there. The step names the closure, so a value that
+// may hold several closures (a container, a φ) binds each to its own values.
+//
+// A variable captured by reference is the same variable for the closure and for the function that made it: the step
+// remembers where the pointer pointed (capAlias, as ptrAlias does for a pointer stored in a cell), so what a callee writes
+// there through the closure (the body of a range over a function, which writes the variables of the loop) is written to
+// the variable as well (mirror). The cell holds a copy besides, which a closure that leaves the function reads.
+//
+// What the cells do not tell apart is over-approximated: the closures that one make_closure makes (the turns of a loop)
+// share the steps, and a container mixes the closures it holds. Only the code of the project is carried (a dependency's
+// summary does not carry them), and not where a closure has an environment of its own (Rust, sg.Program.HasEnv).
+
+import (
+	"hash/fnv"
+	"strconv"
+	"strings"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// capSeg is the step, in the cell of a closure value, of the i-th value that the closure fn captured. The ID of the
+// closure is hashed: an ID holds "/", which separates the steps of a path.
+func capSeg(fn string, i int) string { return capBase(fn) + ":" + strconv.Itoa(i) }
+
+// capBase is the step, beside the ones of the captured values, that holds the closure itself (a funcLabel element): the
+// value carries the closure, whether what it captured holds anything or not (a constant), and a call that finds neither
+// is unbound (unboundCaptures).
+func capBase(fn string) string {
+	h := fnv.New64a()
+	h.Write([]byte(fn))
+	return "cap:" + strconv.FormatUint(h.Sum64(), 36)
+}
+
+// capCellsOn says whether the closures made in this function carry what they captured.
+func (s *state) capCellsOn() bool {
+	return !s.fn.Dep && !s.eng.prog.HasEnv
+}
+
+// capClosure is the closure that the make_closure makes, when it carries what it captured.
+func (s *state) capClosure(in *sg.Instr) *sg.Func {
+	if !s.capCellsOn() || len(in.Dsts) == 0 || len(in.Args) == 0 || in.IR == nil || in.IR.Func == "" {
+		return nil
+	}
+	fn := s.eng.prog.ByID[string(in.IR.Func)]
+	if fn == nil || len(fn.FreeVars) != len(in.Args) {
+		return nil
+	}
+	return fn
+}
+
+// capSlot is the cell of the closure value that holds the i-th captured value (what a pointer points to, for a variable
+// captured by reference).
+func capSlot(l Loc, fn string, i int) Loc {
+	return Loc{l.Root, pathJoin(l.Path, capSeg(fn, i))}
+}
+
+// maxCapSegs is how many steps of captured values a path may have that do not count in its depth (pathTrunc).
+const maxCapSegs = 2
+
+// capAllowance is how many steps of the path are steps of captured values, up to maxCapSegs.
+func capAllowance(p string) int {
+	n := strings.Count(p, "/cap:")
+	return min(n, maxCapSegs)
+}
+
+// seedCaptures puts the values that the closure captured in the cell of the closure value.
+func (s *state) seedCaptures(in *sg.Instr) {
+	fn := s.capClosure(in)
+	if fn == nil {
+		return
+	}
+	dst := Loc{own(in.Dsts[0]), ""}
+	s.seedFunc(Loc{dst.Root, pathJoin("", capBase(fn.ID))}, fn.ID, in.Pos, "closure: what it captured")
+	for i, a := range in.Args {
+		if a == nil {
+			continue
+		}
+		s.copyLocs(s.locs(a), []Loc{capSlot(dst, fn.ID, i)}, "closure capture", in)
+	}
+}
+
+// capAliases adds to capAlias the steps of the closure values that hold a variable captured by reference: the step
+// stands for the variable (buildPtrAlias). It is by the step (the closure and the place of the value), not by the cell
+// of the closure value: the value is copied (a local function named by a variable, a φ) before it is passed, and what a
+// callee writes there is written in the copy.
+func (s *state) capAliases(add func(seg string, target Loc)) {
+	for _, in := range s.capMakes {
+		fn := s.eng.prog.ByID[string(in.IR.Func)]
+		for i, a := range in.Args {
+			if a == nil || !pointerLike(fn.FreeVars[i]) {
+				continue
+			}
+			seg := capSeg(fn.ID, i)
+			for _, t := range s.locs(a) {
+				add(seg, t)
+			}
+		}
+	}
+}
+
+// collectCapMakes lists the make_closure of this function that capture a variable by reference (capAliases).
+func (s *state) collectCapMakes() {
+	s.capMakes = s.capMakes[:0]
+	if !s.capCellsOn() {
+		return
+	}
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op != ir.OpMakeClosure {
+				continue
+			}
+			fn := s.capClosure(in)
+			if fn == nil {
+				continue
+			}
+			for _, fv := range fn.FreeVars {
+				if pointerLike(fv) {
+					s.capMakes = append(s.capMakes, in)
+					break
+				}
+			}
+		}
+	}
+}
+
+// capCall is the value that a call of a function value calls, when the closure fn may be bound to what that value
+// carries (capBindings): a call of a value (not the place where the closure is made, nor a callback of a row), in
+// code whose closures carry what they captured.
+func (s *state) capCall(cc *callCtx, fn *sg.Func) *sg.Value {
+	ci := cc.in
+	if cc.made || cc.rd != nil || len(fn.FreeVars) == 0 || !s.capCellsOn() || ci.Callee == nil ||
+		ci.Callee.Kind != ir.CalleeValue || len(ci.Args) == 0 || ci.Args[0] == nil {
+		return nil
+	}
+	if _, ok := s.eng.closureMakers()[fn.ID]; !ok {
+		return nil // not a closure that a make_closure of the program makes
+	}
+	return ci.Args[0]
+}
+
+type capKey struct {
+	in *sg.Instr
+	fn *sg.Func
+}
+
+// capBindings are the values that the closure fn captured, as the called value carries them: one value for each,
+// whose locations are the steps of the closure in the cells of the called value. They are made once for the call and
+// the closure (the memos of the call know them).
+func (s *state) capBindings(cc *callCtx, fn *sg.Func, called *sg.Value) []*sg.Value {
+	k := capKey{cc.in, fn}
+	if b, ok := s.capVals[k]; ok {
+		return b
+	}
+	base := s.locs(called)
+	out := make([]*sg.Value, len(fn.FreeVars))
+	for i := range fn.FreeVars {
+		ls := make([]Loc, 0, len(base))
+		for _, l := range base {
+			ls = append(ls, capSlot(l, fn.ID, i))
+		}
+		v := &sg.Value{Kind: sg.KResult, Func: s.fn, Name: "capture"}
+		if s.capLocs == nil {
+			s.capLocs = map[*sg.Value][]Loc{}
+		}
+		s.capLocs[v] = ls
+		out[i] = v
+	}
+	if s.capVals == nil {
+		s.capVals = map[capKey][]*sg.Value{}
+	}
+	s.capVals[k] = out
+	return out
+}
+
+// capUnbound reports whether the called value carries nothing of the closure fn: neither the closure (capBase) nor a
+// value it captured is at its steps (the value came from a place that does not carry them: a library, reflection). What
+// is found above the steps does not count, except the element of a parameter (a caller passes the closure: it binds it).
+func (s *state) capUnbound(cc *callCtx, fn *sg.Func, bs []*sg.Value) bool {
+	held := func(l Loc) bool {
+		for _, f := range s.collect(l) {
+			if f.E.Kind == Param || hasCapSeg(f.Cell.Path) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, l := range s.locs(cc.in.Args[0]) {
+		if held(Loc{l.Root, pathJoin(l.Path, capBase(fn.ID))}) {
+			return false
+		}
+	}
+	for _, b := range bs {
+		for _, l := range s.capLocs[b] {
+			if held(l) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// pendCapUnbound keeps a call that may be unbound: it is said at the end of the analysis of the function (unboundCaptures): a call whose called value held
+// nothing of what the closure captured, when the cells are final.
+func (s *state) pendCapUnbound(cc *callCtx, fn *sg.Func, bs []*sg.Value) {
+	k := capKey{cc.in, fn}
+	for _, p := range s.capPending {
+		if p.k == k {
+			return
+		}
+	}
+	s.capPending = append(s.capPending, capPend{k: k, cc: cc, bs: bs})
+}
+
+type capPend struct {
+	k  capKey
+	cc *callCtx
+	bs []*sg.Value
+}
+
+// unboundCaptures says capture_unbound for the calls whose called value carries nothing of what the closure captured,
+// once the analysis of the function is done (a cell that a later step fills is not unbound).
+func (s *state) unboundCaptures() {
+	for _, p := range s.capPending {
+		if s.capUnbound(p.cc, p.k.fn, p.bs) {
+			s.noteUnboundCell(p.cc, p.k.fn)
+		}
+	}
+}
+
+// hasCapSeg reports whether the path goes through a step that holds a captured value (no field of Go or Dart has ":").
+func hasCapSeg(p string) bool { return strings.Contains(p, "/cap:") }
+
+// dropCaps leaves out what was found below a step that holds a captured value: a read of the whole value (an operation,
+// a sink, a library call that takes the value) does not read what the closure it is captured, only a call of it does.
+func dropCaps(fs []found) []found {
+	n := 0
+	for i := range fs {
+		if hasCapSeg(fs[i].Rel) {
+			n++
+		}
+	}
+	if n == 0 {
+		return fs
+	}
+	out := make([]found, 0, len(fs)-n)
+	for _, f := range fs {
+		if !hasCapSeg(f.Rel) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// capDsts are the destinations of an element that a summary read below a step that holds a captured value (Rel): it
+// goes to the same step below each destination, not to the destination itself (what the closure captured stays with
+// the closure).
+func capDsts(dsts []Loc, rel string) []Loc {
+	out := make([]Loc, len(dsts))
+	for i, d := range dsts {
+		out[i] = Loc{d.Root, d.Path + rel}
+	}
+	return out
+}
+
+// addCapAlias records that the step seg of the closure values of this function stands for the variable at t.
+func (s *state) addCapAlias(seg string, t Loc) bool {
+	m := s.capAlias[seg]
+	if m == nil {
+		if s.capAlias == nil {
+			s.capAlias = map[string]map[Loc]struct{}{}
+		}
+		m = map[Loc]struct{}{}
+		s.capAlias[seg] = m
+	}
+	if _, ok := m[t]; ok {
+		return false
+	}
+	m[t] = struct{}{}
+	return true
+}
+
+// capMirror are the cells that a write at l (below the step of a variable captured by reference) is also a write at:
+// the variable, at the same place below it.
+func (s *state) capMirror(c Loc, add func(Loc)) {
+	p := c.Path
+	for i := 0; i+5 <= len(p); i++ {
+		if p[i] != '/' || p[i+1:i+5] != "cap:" {
+			continue
+		}
+		j := i + 1
+		for j < len(p) && p[j] != '/' {
+			j++
+		}
+		for t := range s.capAlias[p[i+1:j]] {
+			add(Loc{t.Root, t.Path + p[j:]})
+		}
+	}
+}

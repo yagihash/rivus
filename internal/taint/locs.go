@@ -113,6 +113,11 @@ const maxLocPositions = 5_000_000
 
 // locs returns the locations value v refers to, in a stable order.
 func (s *state) locs(v *sg.Value) []Loc {
+	if s.capLocs != nil {
+		if ls, ok := s.capLocs[v]; ok {
+			return ls // a value that a closure captured, carried by the called value (capcells.go)
+		}
+	}
 	switch v.Kind {
 	case sg.KFunc:
 		if s.funcCellsOn() {
