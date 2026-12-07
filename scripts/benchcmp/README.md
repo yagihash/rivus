@@ -361,6 +361,8 @@ G12 の起点: 暗黙の辺なしの行(Go 30、Dart 22)の原因ごとの数。
 
 合計は Go 30(`implicit_no_edge` 26 + `implicit_uncertain` 4)、Dart 22(13 + 9)。行ごとの位置は `bench-out/calls.tsv`(`gmake bench-calls`)で見られる。原因の詳細は `scripts/bench/calls-notes.md` の (c)。
 
+G12 で Go の暗黙の辺なしの行(`implicit_no_edge` 26)は 0 になった(`implicit_edge` 59 → 89、`implicit_uncertain` は 4 → 0(辺が付いたので `implicit_edge` に動いた)、`edge` 172、`extra` 3 のまま。`gmake bench-calls` を 2 回走らせて `calls.tsv` は同じバイト列)。直しは呼び出しのグラフの側: `internal/frontend/goir/stdcalls.go` の表(標準ライブラリの関数が、渡された値のどのメソッド、どの関数値を呼ぶか)から、`rivus graph calls` が `implicit: true` の辺を出す。型や関数値が決められない呼び出しには `unresolved: implicit_callee_unknown`(`graph:implicit_callee_unknown`)の行を出す。表に無い本体の無い Go の関数に関数値を渡す呼び出しも、同じ印が付く。値の流れ(`analyze` の uncertainty)は変えていない。Dart は動かない。
+
 条件を満たさないものは見つからなかった。明示の呼び出しの `silent_miss` は Go 0、Dart 0。値の流れの数字は G8 の終わりから動いていない。注意として、Go の `uncertain` 3 行のうち 1 行(`errors.Unwrap` の結果の `u.Error()`)は、辺が無く、呼び出しの記録の `no_candidates` だけが印になっている。値が流れる場合(`testdata/go-unwrap`)の分析の uncertainty は G10 のタスク(`scripts/bench/calls-notes.md` の (c))。
 
 

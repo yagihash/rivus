@@ -33,6 +33,10 @@ const (
 	stdFmt stdKind = iota
 	// stdChain: the error at stdRule.operand, and the errors that it wraps, are asked the methods in stdRule.methods.
 	stdChain
+	// stdMethods: the interface value at stdRule.operand is asked the methods in stdRule.methods (sort.Sort asks Len, Less and Swap).
+	stdMethods
+	// stdFuncs: the function values at stdRule.funcs are called (sort.Search calls its second argument).
+	stdFuncs
 )
 
 // stdRule is what one function of the standard library calls on its arguments.
@@ -43,13 +47,20 @@ type stdRule struct {
 	operand int
 	// format is the index of the argument of the format string of a stdFmt function, or -1 for the ones that have none.
 	format int
-	// methods are the methods that a stdChain function asks.
+	// methods are the methods that a stdChain or stdMethods function asks.
 	methods []string
+	// funcs are the indexes of the arguments that a stdFuncs function calls.
+	funcs []int
 }
 
 func printOps(operand int) stdRule { return stdRule{kind: stdFmt, operand: operand, format: -1} }
 func printfOps(operand int) stdRule {
 	return stdRule{kind: stdFmt, operand: operand, format: operand - 1}
+}
+
+func callsFuncs(funcs ...int) stdRule { return stdRule{kind: stdFuncs, funcs: funcs} }
+func asksMethods(methods ...string) stdRule {
+	return stdRule{kind: stdMethods, methods: methods}
 }
 
 // stdRules is keyed by the symbol of the function (go/types FullName).
@@ -71,6 +82,50 @@ var stdRules = map[string]stdRule{
 	"errors.Is":     {kind: stdChain, operand: 0, methods: []string{"Is", "Unwrap"}},
 	"errors.As":     {kind: stdChain, operand: 0, methods: []string{"As", "Unwrap"}},
 	"errors.Unwrap": {kind: stdChain, operand: 0, methods: []string{"Unwrap"}},
+
+	"sort.Sort":     asksMethods("Len", "Less", "Swap"),
+	"sort.Stable":   asksMethods("Len", "Less", "Swap"),
+	"sort.IsSorted": asksMethods("Len", "Less"),
+
+	"sort.Slice":         callsFuncs(1),
+	"sort.SliceStable":   callsFuncs(1),
+	"sort.SliceIsSorted": callsFuncs(1),
+	"sort.Search":        callsFuncs(1),
+	"sort.Find":          callsFuncs(1),
+
+	"slices.BinarySearchFunc": callsFuncs(2),
+	"slices.CompactFunc":      callsFuncs(1),
+	"slices.ContainsFunc":     callsFuncs(1),
+	"slices.DeleteFunc":       callsFuncs(1),
+	"slices.EqualFunc":        callsFuncs(2),
+	"slices.IndexFunc":        callsFuncs(1),
+	"slices.IsSortedFunc":     callsFuncs(1),
+	"slices.MaxFunc":          callsFuncs(1),
+	"slices.MinFunc":          callsFuncs(1),
+	"slices.SortFunc":         callsFuncs(1),
+	"slices.SortStableFunc":   callsFuncs(1),
+	"slices.CompareFunc":      callsFuncs(2),
+
+	"maps.DeleteFunc": callsFuncs(1),
+	"maps.EqualFunc":  callsFuncs(2),
+
+	"strings.ContainsFunc":  callsFuncs(1),
+	"strings.FieldsFunc":    callsFuncs(1),
+	"strings.IndexFunc":     callsFuncs(1),
+	"strings.LastIndexFunc": callsFuncs(1),
+	"strings.Map":           callsFuncs(0),
+	"strings.TrimFunc":      callsFuncs(1),
+	"strings.TrimLeftFunc":  callsFuncs(1),
+	"strings.TrimRightFunc": callsFuncs(1),
+
+	"bytes.ContainsFunc":  callsFuncs(1),
+	"bytes.FieldsFunc":    callsFuncs(1),
+	"bytes.IndexFunc":     callsFuncs(1),
+	"bytes.LastIndexFunc": callsFuncs(1),
+	"bytes.Map":           callsFuncs(0),
+	"bytes.TrimFunc":      callsFuncs(1),
+	"bytes.TrimLeftFunc":  callsFuncs(1),
+	"bytes.TrimRightFunc": callsFuncs(1),
 }
 
 // implicitCalls fills Callee.Implicit and ImplicitUnknown of the call of a function that the table names.
@@ -79,12 +134,29 @@ func (c *conv) implicitCalls(callee *ir.Callee, fn *ssa.Function, args []ssa.Val
 	if !ok || rule.operand >= len(args) {
 		return
 	}
+	for _, i := range rule.funcs {
+		if i >= len(args) {
+			return
+		}
+	}
 	r := &implicitResult{seen: map[ir.FuncID]bool{}}
 	switch rule.kind {
 	case stdFmt:
 		r.fmtCall(rule, args)
 	case stdChain:
 		r.chainCall(rule, args[rule.operand])
+	case stdMethods:
+		r.methodsCall(rule, args[rule.operand])
+	case stdFuncs:
+		for _, i := range rule.funcs {
+			ids, ok := funcValues(args[i], 0)
+			if !ok {
+				r.unknown = true
+			}
+			for _, id := range ids {
+				r.add(id)
+			}
+		}
 	}
 	if len(r.ids) > 0 {
 		sort.Slice(r.ids, func(i, j int) bool { return r.ids[i] < r.ids[j] })
@@ -157,6 +229,12 @@ func askedSignature(name string, sig *types.Signature) bool {
 		return p.Len() == 1 && rs.Len() == 1 && isBool(rs.At(0).Type())
 	case "Unwrap":
 		return p.Len() == 0 && rs.Len() == 1
+	case "Len":
+		return p.Len() == 0 && rs.Len() == 1
+	case "Less":
+		return p.Len() == 2 && rs.Len() == 1 && isBool(rs.At(0).Type())
+	case "Swap":
+		return p.Len() == 2 && rs.Len() == 0
 	}
 	return false
 }
@@ -399,4 +477,66 @@ func allocTypes(a *ssa.Alloc, depth int) (ts []types.Type, ok bool) {
 		}
 	}
 	return ts, true
+}
+
+// methodsCall adds the methods that the function asks of the value of an interface type.
+func (r *implicitResult) methodsCall(rule stdRule, arg ssa.Value) {
+	ts, ok := dynTypes(arg, 0)
+	if !ok {
+		r.unknown = true
+		return
+	}
+	for _, t := range ts {
+		for _, m := range rule.methods {
+			r.method(t, m)
+		}
+	}
+}
+
+// funcValues gives the functions that a function value may be: a function literal or a declared function, through the copies of the
+// value in a local variable. ok is false when it is not known (a parameter, a field, a method value).
+func funcValues(v ssa.Value, depth int) (ids []ir.FuncID, ok bool) {
+	if depth > 6 {
+		return nil, false
+	}
+	switch v := v.(type) {
+	case *ssa.Function:
+		return []ir.FuncID{ir.FuncID(gossa.FuncID(v))}, true
+	case *ssa.MakeClosure:
+		if fn, isFn := v.Fn.(*ssa.Function); isFn && fn.Synthetic == "" {
+			return []ir.FuncID{ir.FuncID(gossa.FuncID(fn))}, true
+		}
+	case *ssa.ChangeType:
+		return funcValues(v.X, depth+1)
+	case *ssa.Phi:
+		for _, e := range v.Edges {
+			ei, eok := funcValues(e, depth+1)
+			if !eok {
+				return nil, false
+			}
+			ids = append(ids, ei...)
+		}
+		return ids, true
+	case *ssa.UnOp:
+		if alloc, isAlloc := v.X.(*ssa.Alloc); isAlloc && v.Op.String() == "*" {
+			for _, ref := range *alloc.Referrers() {
+				switch ref := ref.(type) {
+				case *ssa.Store:
+					if ref.Addr != ssa.Value(alloc) {
+						return nil, false
+					}
+					ei, eok := funcValues(ref.Val, depth+1)
+					if !eok {
+						return nil, false
+					}
+					ids = append(ids, ei...)
+				case *ssa.UnOp, *ssa.DebugRef:
+				default:
+					return nil, false
+				}
+			}
+			return ids, true
+		}
+	}
+	return nil, false
 }
