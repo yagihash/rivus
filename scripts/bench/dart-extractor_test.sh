@@ -44,7 +44,8 @@ FAKE
 : > "$t/log"
 env -u RIVUS_DART_EXTRACTOR -u RUNNER_TEMP -u BENCH_CACHE -u BENCH_LANGS PATH="$t/bin:$PATH" FAKE_LOG="$t/log" TMPDIR="$t/tmp" RIVUS_BENCH="$t/bench" \
   bash "$r/scripts/bench/flow.sh" "$t/out" || die "flow.sh failed"
-got=$(grep '^benchcmp ' "$t/log") || die "flow.sh did not run benchcmp"
+# flow.sh runs benchcmp twice (the rows of truth/<lang>, then the combos): every run has to get the compiled one
+got=$(grep '^benchcmp ' "$t/log" | sort -u) && [ -n "$got" ] || die "flow.sh did not run benchcmp"
 [ "$got" = "benchcmp $t/tmp/rivus-bench-cache/dart/rivus-dart" ] || die "flow.sh did not measure with the compiled extractor (a rivus-dart on PATH?): $got"
 grep -qx compiled "$t/log" || die "flow.sh did not compile the extractor"
 echo "dart-extractor_test: ok" >&2
