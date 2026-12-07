@@ -19,9 +19,12 @@ import (
 // CallsBaseline is the guarded counts of the calls of a language. silent_miss (a call that rivus loses without a word) is the main one;
 // implicit_no_edge (an implicit call that has neither an edge nor an uncertainty) is its twin for the calls the runtime makes; edge and implicit_edge are the calls that rivus has.
 // static_silent_miss and static_edge are the same two for the lines that were read from the source ("derived": "static").
-// uncertain (and static_uncertain), extra, extra_unprobed and lines are not here: they are read in calls-summary.md and never judged (a call that moves from silent_miss to
-// uncertain is seen as silent_miss going down; extra is what rivus may have wrong, but also what the ground truth does not hold; lines follows the ground
-// truth, not rivus).
+// extra is the edges of rivus that the ground truth does not have (to a function of the fixture, from a place of the fixture): fewer is better, guarded
+// like silent_miss. It is rivus's own surplus: a gap on the side of the ground truth was ruled out for Dart (#922), and a difference of the position
+// convention is not counted (#943).
+// uncertain (and static_uncertain), extra_unprobed and lines are not here: they are read in calls-summary.md and never judged (a call that moves from silent_miss to
+// uncertain is seen as silent_miss going down; extra_unprobed is an edge to a constructor that the ground truth cannot hold (it has no probe), so it says
+// nothing about rivus; lines follows the ground truth, not rivus).
 type CallsBaseline struct {
 	SilentMiss     int `json:"silent_miss"`
 	ImplicitNoEdge int `json:"implicit_no_edge"`
@@ -35,6 +38,11 @@ type CallsBaseline struct {
 	// hasStatic is true when the two static counts were in the file that was read (or were measured). A baseline that has no static count (the one of a
 	// base from before they were added) does not guard them: a change that adds them must not fail on them.
 	hasStatic bool
+
+	// Extra is guarded when hasExtra is true (it needs the static counts: the metrics are compared by position). A baseline from before it was added
+	// does not guard it, and a change that adds it must not fail on it.
+	Extra    int
+	hasExtra bool
 }
 
 // UnmarshalJSON reads a language of the file, strictly (an unknown key is an error), and remembers whether it had the static counts.
@@ -46,6 +54,7 @@ func (b *CallsBaseline) UnmarshalJSON(data []byte) error {
 		ImplicitEdge     int  `json:"implicit_edge"`
 		StaticEdge       *int `json:"static_edge"`
 		StaticSilentMiss *int `json:"static_silent_miss"`
+		Extra            *int `json:"extra"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
@@ -55,9 +64,15 @@ func (b *CallsBaseline) UnmarshalJSON(data []byte) error {
 	if (raw.StaticEdge == nil) != (raw.StaticSilentMiss == nil) {
 		return errors.New("static_edge and static_silent_miss go together")
 	}
+	if raw.Extra != nil && raw.StaticEdge == nil {
+		return errors.New("extra needs static_edge and static_silent_miss")
+	}
 	*b = CallsBaseline{SilentMiss: raw.SilentMiss, ImplicitNoEdge: raw.ImplicitNoEdge, Edge: raw.Edge, ImplicitEdge: raw.ImplicitEdge}
 	if raw.StaticEdge != nil {
 		b.StaticEdge, b.StaticSilentMiss, b.hasStatic = *raw.StaticEdge, *raw.StaticSilentMiss, true
+	}
+	if raw.Extra != nil {
+		b.Extra, b.hasExtra = *raw.Extra, true
 	}
 	return nil
 }
@@ -65,22 +80,29 @@ func (b *CallsBaseline) UnmarshalJSON(data []byte) error {
 // MarshalJSON writes the static counts only when the language has them (hasStatic), so that a language that was kept without them by -update does not
 // get "static_edge": 0 written for it.
 func (b CallsBaseline) MarshalJSON() ([]byte, error) {
-	if b.hasStatic {
-		return json.Marshal(struct {
-			SilentMiss       int `json:"silent_miss"`
-			ImplicitNoEdge   int `json:"implicit_no_edge"`
-			Edge             int `json:"edge"`
-			ImplicitEdge     int `json:"implicit_edge"`
-			StaticEdge       int `json:"static_edge"`
-			StaticSilentMiss int `json:"static_silent_miss"`
-		}{b.SilentMiss, b.ImplicitNoEdge, b.Edge, b.ImplicitEdge, b.StaticEdge, b.StaticSilentMiss})
-	}
-	return json.Marshal(struct {
+	type head struct {
 		SilentMiss     int `json:"silent_miss"`
 		ImplicitNoEdge int `json:"implicit_no_edge"`
 		Edge           int `json:"edge"`
 		ImplicitEdge   int `json:"implicit_edge"`
-	}{b.SilentMiss, b.ImplicitNoEdge, b.Edge, b.ImplicitEdge})
+	}
+	h := head{b.SilentMiss, b.ImplicitNoEdge, b.Edge, b.ImplicitEdge}
+	switch {
+	case b.hasStatic && b.hasExtra:
+		return json.Marshal(struct {
+			head
+			StaticEdge       int `json:"static_edge"`
+			StaticSilentMiss int `json:"static_silent_miss"`
+			Extra            int `json:"extra"`
+		}{h, b.StaticEdge, b.StaticSilentMiss, b.Extra})
+	case b.hasStatic:
+		return json.Marshal(struct {
+			head
+			StaticEdge       int `json:"static_edge"`
+			StaticSilentMiss int `json:"static_silent_miss"`
+		}{h, b.StaticEdge, b.StaticSilentMiss})
+	}
+	return json.Marshal(h)
 }
 
 // CallsRatchetFile is the content of calls-baseline.json: the language to its counts.
@@ -93,6 +115,10 @@ func (f CallsRatchetFile) counts() countSet {
 		// The static counts come last, and only when the file has them: both sides are compared over the metrics of the older side (see checkCounts),
 		// so a baseline without them does not guard them. A side that has no static count but whose other side has them reads them as 0.
 		m = append(m, countMetric{"static_silent_miss", b.StaticSilentMiss, false}, countMetric{"static_edge", b.StaticEdge, true})
+		// extra comes after them, and only when the file has it.
+		if b.hasExtra {
+			m = append(m, countMetric{"extra", b.Extra, false})
+		}
 		if !b.hasStatic {
 			m = m[:4]
 		}
@@ -118,7 +144,7 @@ func ReadCallCounts(r io.Reader) (CallsRatchetFile, map[string]int, error) {
 			return nil, nil, fmt.Errorf("calls.json: %s has no line of the ground truth", l)
 		}
 		out[l] = CallsBaseline{SilentMiss: c.SilentMiss, ImplicitNoEdge: c.ImplicitNoEdge, Edge: c.Edge, ImplicitEdge: c.ImplicitEdge,
-			StaticEdge: c.StaticEdge, StaticSilentMiss: c.StaticSilentMiss, hasStatic: true}
+			StaticEdge: c.StaticEdge, StaticSilentMiss: c.StaticSilentMiss, hasStatic: true, Extra: c.Extra, hasExtra: true}
 		lines[l] = c.Lines
 	}
 	return out, lines, nil
@@ -165,6 +191,12 @@ func CheckCallsBaselineAgainstBase(base, pr CallsRatchetFile) []string {
 	for _, l := range base.counts().langs() {
 		if p, ok := pr[l]; ok && base[l].hasStatic && !p.hasStatic {
 			bad = append(bad, fmt.Sprintf("%s: static_edge and static_silent_miss are in the baseline of the base, but gone from the baseline of this change", l))
+		}
+	}
+	// The same for extra: a language whose extra is 0 passes as 0 -> 0 when the field is dropped.
+	for _, l := range base.counts().langs() {
+		if p, ok := pr[l]; ok && base[l].hasExtra && !p.hasExtra {
+			bad = append(bad, fmt.Sprintf("%s: extra is in the baseline of the base, but gone from the baseline of this change", l))
 		}
 	}
 	return bad
