@@ -265,8 +265,15 @@ func pathJoin(p, seg string) string { return p + "/" + seg }
 func pathDepth(p string) int { return strings.Count(p, "/") }
 
 func pathTrunc(p string, k int) (string, bool) {
-	if pathDepth(p) <= k {
+	d := pathDepth(p)
+	if d <= k {
 		return p, false
+	}
+	if d <= k+maxCapSegs {
+		// the steps of the values that closures captured do not count, up to maxCapSegs of them (capcells.go)
+		if k += capAllowance(p); d <= k {
+			return p, false
+		}
 	}
 	idx := 0
 	for i := 0; i < k; i++ {

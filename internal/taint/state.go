@@ -104,6 +104,13 @@ type state struct {
 	funcSeeded map[*sg.Value]bool
 	// the closures made in this function, by the function they are (funccells.go)
 	closureMk map[string]*sg.Instr
+	// the values that closures captured, carried by the closure value (capcells.go): the make_closure that capture a
+	// variable by reference, the bindings made for a call and their locations, and the calls that may be unbound
+	capMakes   []*sg.Instr
+	capAlias   map[string]map[Loc]struct{} // the step of the closure values -> the variable it captured by reference
+	capVals    map[capKey][]*sg.Value
+	capLocs    map[*sg.Value][]Loc
+	capPending []capPend
 	// order: the cells whose reads look at the order of the instructions (cellorder.go); nil where there are none
 	order     *cellOrder
 	locsFinal bool // locCache may be filled: the fixed point of the locations is reached
@@ -460,13 +467,20 @@ func (s *state) collectUncached(l Loc, lp string, wild bool) []found {
 	}
 	// The enclosing objects, outermost first: an enclosing object that is
 	// tainted as a whole taints this part.
+	lcap := hasCapSeg(l.Path)
 	enclosing := func(p string) {
 		set := cm[p]
 		if set == nil {
 			return
 		}
 		rest := l.Path[len(p):]
+		// a value that a closure captured is below its step (capcells.go): what is on the whole of the value that holds the
+		// closure is not what it captured, only the element of a parameter is (a caller says what is there)
+		capBelow := lcap && hasCapSeg(rest)
 		for _, e := range s.elemsOf(l.Root, p, set) {
+			if capBelow && e.Kind != Param {
+				continue
+			}
 			ext := e
 			isCut := false
 			if e.Kind == Param {

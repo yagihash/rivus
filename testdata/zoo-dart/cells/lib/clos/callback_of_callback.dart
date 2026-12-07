@@ -11,7 +11,7 @@ void register() {
 String viaInner(String s, String Function(String Function(String)) outer) => outer((x) => x + s);
 
 void vuln() { // @vuln
-  final a = src('clos-callback-of-callback-vuln'); // @source(clos-callback-of-callback-vuln) @miss(depth_limit) @ref(#81)
+  final a = src('clos-callback-of-callback-vuln'); // @source(clos-callback-of-callback-vuln)
   sinkCmd(viaInner('const', (g) => g(a))); // @sink(clos-callback-of-callback-vuln)
 }
 
@@ -21,7 +21,7 @@ void fixed() { // @fixed
 }
 
 void decoy() { // @decoy
-  final a = src('clos-callback-of-callback-decoy'); // @source(clos-callback-of-callback-decoy) @miss(depth_limit) @ref(#81)
+  final a = src('clos-callback-of-callback-decoy'); // @source(clos-callback-of-callback-decoy)
   sinkCmd(viaInner('const', (g) => g('constant'))); // @sink(none) @nosink(clos-callback-of-callback-decoy)
   sinkSql(viaInner('const', (g) => g(a))); // @sink(clos-callback-of-callback-decoy)
 }

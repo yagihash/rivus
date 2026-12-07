@@ -28,6 +28,17 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		notes = appendNote(notes, n)
 	}
 	argv := append(cc.argv(), bindings...)
+	if want := len(fn.Params) + len(fn.FreeVars); len(argv) < want && len(bindings) == 0 && len(argv)+len(fn.FreeVars) == want {
+		if called := s.capCall(cc, fn); called != nil {
+			// a closure called with no binding of its own: the values it captured are the ones the called value carries
+			// (capcells.go); a value that carries none of them is said at the end of the function (unboundCaptures)
+			bindings = s.capBindings(cc, fn, called)
+			argv = append(argv, bindings...)
+			if usesCaptures(sum, len(fn.Params)) {
+				s.pendCapUnbound(cc, fn, bindings)
+			}
+		}
+	}
 	// A callee may take optional parameters that the call leaves out (an
 	// override can add them): what is not passed carries nothing.
 	if want := len(fn.Params) + len(fn.FreeVars); len(argv) < want && len(bindings) == 0 {
@@ -200,8 +211,12 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				// it changes nothing, and its reason (the largest thing made) is
 				// not needed.
 				var nf ref
+				dsts := dsts
 				if x.From != nil {
 					nf = ref{x.From.Cell, x.From.Orig}
+					if hasCapSeg(x.Rel) {
+						dsts = capDsts(dsts, x.Rel) // what a closure captured stays below its step (capcells.go)
+					}
 				}
 				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(dsts, x.E, nf, x.From != nil, len(extra) == 0) {
 					continue
@@ -268,6 +283,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			xs = s.expandParam(sr.Elem, argv, true)
 		}
 		for _, x := range xs {
+			if x.From != nil && hasCapSeg(x.Rel) {
+				continue // what a closure captured is not read by a sink that reads the closure (capcells.go)
+			}
 			// the part of the value that the sink reads: what is found in the caller is matched against it
 			field, unsure := "", sr.Unsure
 			var fnote *Uncertainty

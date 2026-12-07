@@ -232,3 +232,49 @@ fixture は `rivus-bench/fixtures/go/<fixture>/fixture.go`。`CU/AC の位置` �
 結果(Go、`default`・`numeric` とも):行の分類は、PR 1 の後から**動かない**(`silent_miss`・`false_positive`・`uncertain_miss` は増えない)。フィクスチャの位置の `assumed_call`(ハーネスと `flag.Visit` を除く)は `numeric` で 23 → 21(`forstmt--loopvar-closure` と `rangestmt--loopvar-closure` の `fixture()` の閉包)、`default` は 10 → 10。
 
 B1・B3・B4 の閉包の `assumed_call` は**残る**: 関数値の候補は型で決まるので、同じ型(`func() int` など)の閉包は、ほかの関数の `fs[0]()` の候補にも入り、そちらの呼び出しには束縛が無いから(上の 2 つ目の条件)。これを外すには、閉包を入れた入れ物がその関数から出ないことを言う必要がある(入れ物の escape。案 2 の側で、候補の絞り込みと一緒に扱う)。
+
+## 9. 案 2: 閉包の値に捕まえた値を運ばせる(PR 3〜5 の後の数)
+
+`internal/taint/capcells.go`(作る側と呼ぶ側)、`internal/taint/capcovered.go`(`assumed_call` の外し方)。
+
+### 9.1 作り
+
+- **作る側**: `make_closure` で、閉包の値のセルの段 `cap:<閉包の ID のハッシュ>:<i>` に捕まえた値 `i` を置く。参照で捕まえた変数(Go の `Alloc` のセルのポインタ、Dart のセル)は、ポインタの指す先を、その段そのものに置く(`/*` を足さない: 1 段)。閉包そのものの印(`FUNC` の要素)を `cap:<ハッシュ>` の段に置く(捕まえた値が定数でも「運ばれている」と分かる)。ID はハッシュにする(ID は `/` を含み、道の段を割ってしまう)。
+- **呼ぶ側**: 関数値の呼び出しで、候補が `make_closure` の閉包で束縛が無いとき(`CandidateBindings` も、作った場所で直接呼ぶ `Bindings` も無い)、`FreeVars[i]` を「呼ぶ値のセルの `cap:<ハッシュ>:<i>`」に結ぶ(見かけの値 `capBindings`)。`/cap` の段は閉包の ID を名に持つので、入れ物に別の閉包が混ざっていても、候補の分だけを結ぶ。
+- **別名(確かめた)**: セルの段は、参照で捕まえた変数そのものを表す(`capAlias`。段の名で引く: 閉包の値は名前への `copy` や φ を通ってから渡るので、閉包の値の根で引くと見つからない。Dart のローカル関数がこの形)。呼ばれた先がその段に書いたもの(range-over-func の本体が書く `r`、Dart の `set()` が書く `x`)は、変数にも書く(`mirror`。`pointer_alias` の注が付く)。**書き込みは元のセルに届く**ので、「書き換えない捕まえた値だけをコピーで運ぶ」に縮めることはしていない。
+- **値全体の読みは `/cap` を読まない**: 演算・sink・ライブラリの呼び出し・`append` など、値を丸ごと読むところ(`flatten`)は、`/cap` の段の下を読まない(閉包が捕まえたものは、閉包を呼んだときだけ読む)。summary の、引数全体の要素の適用は、`/cap` の段の下で見つけたものを、同じ段の下に置く(`capDsts`)。逆に、`/cap` の段より上のセルにある実際の要素(値全体の汚染。`fs.Var((*depKValue)(o))` のように構造体全体に付いたもの)は、捕まえた値として読まない(記号の要素だけは読む: 呼び出し側が決める)。これが無いと、閉包が入っていない値(`runQuery` の `o.afterRead`)の呼び出しが、型で決まった候補の閉包を、値全体の汚染で結んで、uncertainty の無い流れを作った(dogfood で 21 件。直して 0)。
+- **深さ**: `/cap` の段は道の深さ(`-k`)に数えない(2 段まで、`maxCapSegs`)。数えると、閉包を捕まえる閉包(`runLevel` → `runParallel` の goroutine)で道が K=3 を超えて切られ、`Engine` 全体に広がって、`-dump-rounds` ではない欄から `os.WriteFile` への誤った流れが出た(dogfood で 5 件。直して 0)。
+- **`capture_unbound`**: 呼び出しの値のセルに、閉包の印も捕まえた値も無いときだけ、関数の解析の終わりに言う(`unboundCaptures`。後の命令がセルを埋める場合を数えないため、決定的)。文言は「a call of it has no binding of them in the cell of the value it calls (the value came through a place that does not carry them: a dependency, a global, an interface, reflection)」。依存先の中の呼び出し・`calls:` の行の閉包・Rust(`HasEnv`)は、今の文言のまま。
+- **`assumed_call`**: 閉包の使い方が、その場で呼ぶ・コピー・φ・**プロジェクトの関数への引数**(その関数の引数も、呼ぶか、プロジェクトの関数にさらに渡すだけ。深さ 8 まで、循環は外さない)だけで、その閉包を候補に持つ呼び出しが全部その中にある(か、作った場所に束縛している)ときは、作った場所で適用しない(`coveredByCarried`。プログラムの形だけで決まる)。返す閉包(B2)、入れ物・グローバル・依存先・ライブラリに渡る閉包は、今のまま `assumed_call` を残す(返した先の使い方を追うには、呼び出し側からの逃げの解析が要る)。Dart の `func_cells` で呼ばれる閉包は、呼び出しに候補(`ValueCands`)が無いので、今のまま残る。
+- Rust(`HasEnv`)と依存先のコードは運ばない(Rust の閉包は環境の構造体で別に運ばれる)。
+
+### 9.2 数(Go、Darwin/arm64、rivus-bench v0.5.0)
+
+| 言語・フラグ | match | match_caveat | uncertain_miss | uncertain_false_positive | control_ok |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Go `default` 前 | 163 | 37 | 8 | 8 | 137 |
+| Go `default` 後 | 164 | 38 | 6 | 8 | 137 |
+| Go `numeric` 前 | 357 | 79 | 8 | 16 | 295 |
+| Go `numeric` 後 | 359 | 81 | 4 | 16 | 295 |
+
+動いた行は、これだけ(`silent_miss`・`false_positive`・`uncertain_false_positive` は動かない。対照の行も動かない)。
+
+| fixture | 行 | 前 → 後 | 理由 |
+| --- | --- | --- | --- |
+| `funclit--returned`(B2) | `returned-capture`(`-string`) | `uncertain_miss` → `match` | 返した閉包の値が `n` を運び、`c()` が結ぶ |
+| `rangestmt--func-iterator`(B5) | `iterator-yield`(`-string`) | `uncertain_miss` → `match_caveat` | 本体の閉包が `r` を別名で運び、`yield(n)` の先で書いた `r` が変数に届く(`dynamic_dispatch`、`pointer_alias`) |
+
+これで Go の B1〜B5 の 10 行(`numeric`)は全部直った(残る `uncertain_miss` 4 行は `deferstmt--panic`・`deferstmt--recover-indirect` の `recover()`)。Dart の rivus-bench の行は動かない(閉包が外に出る行が無い: 1.3 節)。呼び出しの数(`scripts/bench/calls.sh`、Go と Dart)は前後で同じ。
+
+Dart は 2.2 節のプローブの `sReturned`・`sArgApply`・`sLocalFnArg`(と `twice`)が検出に変わった(`testdata/dart/cases/capcell`)。
+
+規模(`scalecmp`、Go の全部の形と Dart の形): ゲートの倍率はどれも上限の内。動いたのは `middleware`(`adds_total` 100→200 で 1.51 → 1.55、上限 1.90。`summary_elems` は +9)と `dart-closure`(`adds_total` が絶対数で約 3 割増、倍率は 1.99 で同じ、上限 2.30)だけ。`closures`・`deepstruct` は前と同じ数。
+
+rivus 自身(dogfood): 流れは main と同じ(足されも失われもしない)、`capture_unbound` は 83 → 0(linux)、82 → 0(darwin)。
+
+### 9.3 残る形
+
+- 返した閉包の `assumed_call`(上)。
+- 依存先・ライブラリ(本体を読まない)を通った閉包の値: `/cap` を運ばないので、呼び出しに候補があれば `capture_unbound`(セルに束縛が無い)が残る。Go では、そういう値の呼び出しは候補も見つからない(`unresolved_callee`)ことが多い。
+- 同じ `make_closure` で作った複数の実体(ループの繰り返し)は 1 つに混ざる(過大近似)。
+- `/cap` の段が 3 段以上重なる道は、3 段目から深さに数える(切られて、値全体に広がる)。

@@ -36,16 +36,23 @@ chmod +x "$r/rivus"
 git -C "$r" init -q && git -C "$r" -c core.hooksPath=/dev/null -c user.name=t -c user.email=t@t commit -q --allow-empty -m t
 git -C "$t/bench" init -q && git -C "$t/bench" -c core.hooksPath=/dev/null -c user.name=t -c user.email=t@t commit -q --allow-empty -m t
 printf '#!/usr/bin/env bash\necho "$RIVUS_BENCH"\n' > "$r/scripts/bench/fetch.sh"; chmod +x "$r/scripts/bench/fetch.sh"
-# fake go: `go run ./scripts/benchcmp ...` logs the extractor it was given; any other `go run` (extractor-hash) prints a hash.
+# fake go: `go run ./scripts/benchcmp ...` logs the extractor it was given (and `combos` for the measurement of the combos); any other `go run`
+# (extractor-hash) prints a hash.
 cat > "$t/bin/go" <<'FAKE'
 #!/usr/bin/env bash
-case " $* " in *" ./scripts/benchcmp "*) echo "benchcmp $RIVUS_DART_EXTRACTOR" >> "$FAKE_LOG" ;; *) echo fakehash ;; esac
+case " $* " in
+  *" ./scripts/benchcmp combos "*) echo "benchcmp combos $RIVUS_DART_EXTRACTOR" >> "$FAKE_LOG" ;;
+  *" ./scripts/benchcmp "*) echo "benchcmp $RIVUS_DART_EXTRACTOR" >> "$FAKE_LOG" ;;
+  *) echo fakehash ;;
+esac
 FAKE
 : > "$t/log"
 env -u RIVUS_DART_EXTRACTOR -u RUNNER_TEMP -u BENCH_CACHE -u BENCH_LANGS PATH="$t/bin:$PATH" FAKE_LOG="$t/log" TMPDIR="$t/tmp" RIVUS_BENCH="$t/bench" \
   bash "$r/scripts/bench/flow.sh" "$t/out" || die "flow.sh failed"
-# flow.sh runs benchcmp twice (the rows of truth/<lang>, then the combos): every run has to get the compiled one
-got=$(grep '^benchcmp ' "$t/log" | sort -u) && [ -n "$got" ] || die "flow.sh did not run benchcmp"
-[ "$got" = "benchcmp $t/tmp/rivus-bench-cache/dart/rivus-dart" ] || die "flow.sh did not measure with the compiled extractor (a rivus-dart on PATH?): $got"
+# flow.sh runs benchcmp more than once (the rows, then the combos): every run must get the compiled extractor.
+want=$t/tmp/rivus-bench-cache/dart/rivus-dart
+grep -qx "benchcmp $want" "$t/log" || die "flow.sh did not measure the rows with the compiled extractor (a rivus-dart on PATH?): $(grep '^benchcmp ' "$t/log")"
+grep -qx "benchcmp combos $want" "$t/log" || die "flow.sh did not measure the combos with the compiled extractor (a rivus-dart on PATH?): $(grep '^benchcmp ' "$t/log")"
+bad=$(grep '^benchcmp ' "$t/log" | grep -vx -e "benchcmp $want" -e "benchcmp combos $want") && die "a benchcmp run of flow.sh did not get the compiled extractor: $bad"
 grep -qx compiled "$t/log" || die "flow.sh did not compile the extractor"
 echo "dart-extractor_test: ok" >&2

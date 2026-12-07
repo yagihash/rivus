@@ -102,6 +102,8 @@ type Engine struct {
 	// boundOnce, boundCalls: for each closure, how its calls are bound (callscovered.go)
 	boundOnce  sync.Once
 	boundCalls map[ir.FuncID]*closureCalls
+	// paramCalls: for a parameter of a function, the calls of function values that what is passed there reaches (capcovered.go)
+	paramCalls sync.Map
 
 	// implsIndex are the implementations of the trait methods that the program has, by the last name of the
 	// trait and the method (callrows.go, methodImpls)

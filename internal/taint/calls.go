@@ -109,8 +109,9 @@ func (s *state) callSig(cc *callCtx) int {
 	for _, b := range s.callBindings(cc) {
 		add(b)
 	}
-	// the value that is called is read for the function values it holds (funccells.go)
-	if s.funcCellCall(cc.in) {
+	// the value that is called is read for the function values it holds (funccells.go), and for the values that the
+	// closures it holds captured (capcells.go)
+	if s.funcCellCall(cc.in) || (s.capCellsOn() && cc.in.Callee.Kind == ir.CalleeValue && len(cc.in.Args) > 0) {
 		add(cc.in.Args[0])
 	}
 	return sum
