@@ -535,6 +535,42 @@ Go 0、Dart 0。Dart の静的な行 116 は `static_edge` 109 と `static_uncer
 
 3 つの条件はすべて満たされた。満たさない行はない。注意として、(1) `bench-flow` が 5 分 36 秒〜5 分 48 秒で、6 分の目安に近い(超えてはいない)。(2) 暗黙の呼び出しの 14 行(Dart)と静的な 7 行(Dart)は、辺ではなく uncertainty で言っている行で、`silent_miss` ではない。(3) 既定のフラグの Go の uncertainty つきの悪い行(`uncertain_miss` 11、`uncertain_false_positive` 6)は G10 の終わりのまま残っている(サイレントではないので、G12 の終わりの条件には入らない)。
 
+### G13 のあとの main の数字(G13 の確認)
+
+G13(std の呼び出しの表を graph と analyze でそろえる)の終わりの条件を照合した。G13 の PR は #912(`stdFuncs` の表を `go-callbacks.yaml` の `calls` の行にまとめ、graph の暗黙の辺をそこから作る)と #913(analyze が `Callee.Implicit` を適用する)。照合した main は 104d487f(#913 のマージ)。
+
+#### 1. 表が 1 か所から読まれる(コードの場所)
+
+- stdFuncs(関数値を呼ぶ std の関数): 表は `internal/model/builtin/go-callbacks.yaml`(`ruleset: rivus/go/callbacks@1`)の `calls` の行。graph 側は `internal/frontend/goir/stdfuncs.go` の `stdFuncArgs` が同じ行の `fn: argN` を読んで `Callee.Implicit` を作る(`callsFuncs` の表は無い)。analyze 側は同じ行をモデルの `calls` として適用する。
+- stdFmt・stdChain・stdMethods(`fmt`、`errors`、`sort.Sort`): 表は `internal/frontend/goir/stdcalls.go` の `stdRules`。`goir` が `Callee.Implicit`・`Callee.ImplicitOperand` に解いて、graph(`graphdb`)も analyze(`internal/taint/implicitcalls.go`)もそれを読む。
+
+#### 2. 表の種類ごとに値の流れのテストがある
+
+`testdata/go/cases/stdcalls/stdcalls.go` に 4 つ(`Fmt`、`Chain`、`Methods`、`Funcs`。source の印は `std_fmt`、`std_chain`、`std_methods`、`std_funcs`)、`internal/taint/cases_stdcalls_test.go` の `TestCaseStdCalls` が固定している。
+
+#### 3. 値の流れの数字は悪くならなかった
+
+main 104d487f の CI の run https://github.com/yagihash/rivus/actions/runs/47765265318 は success。rivus-bench は v0.5.0(`df1134f7`)。#906(`bench-flow` を言語ごとのジョブに分ける)はこの時点でまだマージされていないので、分けていない `bench-flow`(5 分 39 秒。`-numeric-taint` などの `rivusFlags` つき)と `bench-flow-default`(4 分 38 秒。`-numeric-taint` なし)の数字で照合した。
+
+- `benchcmp ratchet: ok (the same as the baseline)` が、`bench-flow`(`baseline.json`)と `bench-flow-default`(`baseline-default.json`)の両方で出た。基準のファイルは変えていない。つまり、整数の行(Go: 正しく検出 355、注意つき 75、`uncertain_miss` 14、`uncertain_false_positive` 12、Dart: 518、68、0、0)も、文字列の行も、G12 の終わりの節の数と同じ。`silent_miss` と `false_positive` は Go も Dart も 0。
+- 分類した行の数も同じ: 値の流れ 1981 行(Go 844 + Dart 1137)、呼び出し 658 行(Go 264 + Dart 394)。Pages の `history.jsonl` でも、#912(4a664224)の行は、その前の行と値の流れ・呼び出しの数がすべて同じ。
+
+#### 4. 呼び出しの数字(`bench-calls`)は動かなかった
+
+`benchcmp calls-ratchet: ok (the same as the baseline; dart: 394 lines, go: 264 lines)`(`calls-baseline.json`)。`calls-summary.md` の表は G12 の終わり(79650239)と同じ(`-numeric-taint` などの `rivusFlags` つき):
+
+| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし | 静的: edge | 静的: uncertain | 静的: silent_miss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dart | 394 | 303 | 0 | 0 | 22 | 77 | 14 | 0 | 109 | 7 | 0 |
+| go | 264 | 172 | 3 | 0 | 3 | 89 | 0 | 0 | 0 | 0 | 0 |
+
+`implicit_no_edge` と `static_silent_miss` は Go も Dart も 0。#912 で graph の辺が新しく付いた `(*sync.Once).Do`、`os.Expand`、`(*regexp.Regexp).ReplaceAllStringFunc`・`ReplaceAllFunc` は、`bench-calls` の数字に影響しなかった(Go の `implicit_edge` は 89 のまま、`extra` も 3 のまま)。理由は、rivus-bench の正解の行に、この 4 つを呼ぶ暗黙の呼び出しの行が無いためと考えられる(正解の行のファイルは読んでいない。数が動かなかったことだけが確かめた事実)。
+
+#### 5. 規模の見張り(Pages)
+
+- #912(4a664224)の `history.jsonl` の `scale` は `ok: true`。全形(30 の測定)の `work` の値が、その前の 3 回(92ec82d2、2edec934、8df41680)と完全に同じ。#912 は graph の辺だけを足し、analyze の仕事の量は変えていない。
+- #913(104d487f)の Pages の run は、この節を書いた時点で実行中(`history.jsonl` にまだ行が無い)。そのため #913 の仕事の量は、この節を書いた時点では確かめていない。#913 で `testdata/go-scale/expected` の `dynamic_dispatch` が増えた(`all-w1.json` 93 → 104。`stderr-w1.json` +8、`types-w1.json` +1、`typeschain-w1.json` +1。差の 1 は内訳を確かめていない)のは、`ImplicitUnknown` の呼び出し(operand の型が分からない `fmt` などの呼び出し)に uncertainty を出すようにしたためで、finding は増えていない。
+
 ## Rust
 
 `-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(CI の常のジョブには入れていない。`baseline.json` にも無い)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。

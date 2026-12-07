@@ -341,3 +341,18 @@ Dart で直すとすれば、候補は (1) 補間の `toString` の戻り値を�
 3. `Callee.Implicit` に受け手の operand を持たせ、analyze が適用する(stdFmt、stdChain、stdMethods の 19 項目、A の向き)。`testdata` に、この文書のプログラムを足して固定する。
 4. 戻り値の向き(B)を決める(別の PR)。
 5. Dart の 2 つの食い違い(3 節)を、ユーザーの決めに従って直す。
+
+### 次のタスクの順: 済んだものと残るもの(G13 の照合のあと)
+
+照合の記録は `scripts/benchcmp/README.md` の「G13 のあとの main の数字」。main 104d487f の CI は success で、値の流れ・呼び出しの数字は基準より悪くなっていない。
+
+済んだもの:
+
+1. go-callbacks.yaml に行を足し、`TrimRightFunc` を直す(#912)。
+2. `goir` が stdFuncs の辺を built-in のモデルの `calls` の行から作り、`callsFuncs` の表を無くす。逆向きの 5 項目の graph の辺が出る(#912)。
+3. `Callee.Implicit` に受け手の operand(`ImplicitOperand`)を持たせ、analyze が stdFmt・stdChain・stdMethods の 19 項目を適用する。`testdata/go/cases/stdcalls` の 4 つが `TestCaseStdCalls` で固定している(#913)。
+
+残るもの(直していない。ユーザーの判断を待つ):
+
+- 手順 4: Go の `fmt` の結果へ、呼び先の戻り値(`String()` が source を返す)が流れる向き(B)。#913 は決めずに残した。
+- 手順 5: Dart の 2 つの食い違い(3 節)。(1) 補間の `toString` の戻り値が文字列に流れない。(2) `Iterable.forEach` などのコアライブラリのコールバックは、analyze にはモデルの `calls` の行があるが、graph に閉包への辺が無い。
