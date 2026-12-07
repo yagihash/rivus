@@ -428,16 +428,23 @@ func (p *Program) resolveValueCalls() {
 	for _, fn := range p.Funcs {
 		for _, b := range fn.Blocks {
 			for _, in := range b.Instrs {
-				if in.Op != ir.OpCall || in.Callee.Kind != ir.CalleeValue || in.Static != nil || len(in.Callee.Candidates) > 0 || len(in.Callee.ValueCands) == 0 {
+				if in.Op != ir.OpCall || in.Callee.Kind != ir.CalleeValue || in.Static != nil || len(in.Callee.ValueCands) == 0 {
 					continue
 				}
+				// The extractor's call graph gave the candidates (by the type of the value): they are kept, and the closures
+				// that this function made are bound to what they captured.
+				listed := len(in.Callee.Candidates) > 0
 				for _, c := range in.Callee.ValueCands {
-					in.Candidates = append(in.Candidates, c.ID)
 					f := p.ByID[string(c.ID)]
+					if !listed {
+						in.Candidates = append(in.Candidates, c.ID)
+						if f != nil {
+							in.CandidateFns = append(in.CandidateFns, f)
+						}
+					}
 					if f == nil {
 						continue
 					}
-					in.CandidateFns = append(in.CandidateFns, f)
 					if c.Bind != nil {
 						if mc := fn.instrAt(c.Bind.Block, c.Bind.Instr); mc != nil && len(mc.Args) > 0 {
 							if in.CandidateBindings == nil {

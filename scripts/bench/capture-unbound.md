@@ -192,3 +192,32 @@ fixture は `rivus-bench/fixtures/go/<fixture>/fixture.go`。`CU/AC の位置` �
 - コード、基準、CI は変えていない。
 - Rust は測っていない(G18 のこの項目は Go と Dart)。
 - 案 1 の「`Bind` が付かない原因」と案 2 の「セルに別名が置けるか」は、確かめていない(それぞれ PR 1・PR 3 の最初の手順)。プローブの表は一回の手元の実行で、`DBG` の出力は一時的な出力を入れて戻したもの(`internal/taint/calls.go` に差分は残っていない)。
+
+## 7. 案 1 の直し(PR 1)の後の数
+
+「`Bind` が付かない原因」(2 節の 2 の確かめ): φ の形でも、スライス・マップ・チャネルの形でも、`valuecalls` の `funcsOf` が `Bind` を付けないのではなかった。**抽出器の呼び出しグラフが、関数値の型で決めた候補(`Callee.Candidates`)を持つとき、`valuecalls.resolve` はそれを `ValueCands` に写すだけで `Bind` を付けず、`sg.resolveValueCalls` は `len(Candidates) > 0` の呼び出しを丸ごと飛ばしていた**(`CandidateBindings` が作られない)。`s_cond`・`s_slice`・`s_map`・`s_chan` は、全部これ(候補は 1〜2 つ。型が同じ閉包)。
+
+直し: 候補を写すとき、その候補の閉包を**呼ぶ関数がちょうど 1 か所で作っていて、何かを捕まえている**なら、その `make_closure` を `Bind` にする(`valuecalls.madeHere`)。`sg.resolveValueCalls` は、抽出器の候補を残したまま `CandidateBindings` だけ作る。
+
+測り方は 0 節のとおり(Go だけ。Dart は、この環境で Dart の CLI が動かず、測っていない)。`scripts/benchcmp` の分類(行の数は変わらない)。
+
+| 言語・フラグ | match | match_caveat | uncertain_miss | uncertain_false_positive | control_ok |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Go `default` 前 | 163 | 34 | 11 | 6 | 139 |
+| Go `default` 後 | 163 | 37 | 8 | 8 | 137 |
+| Go `numeric` 前 | 357 | 73 | 14 | 12 | 299 |
+| Go `numeric` 後 | 357 | 79 | 8 | 16 | 295 |
+
+動いた行は、これだけ(`silent_miss`・`false_positive` は 0 のまま、ほかの行は動かない)。
+
+| fixture | 行 | 前 → 後 | 理由 |
+| --- | --- | --- | --- |
+| `forstmt--loopvar-closure`(B1) | `loopvar-first`(`-string`) | `uncertain_miss` → `match_caveat` | 閉包の束縛が付き、`fs[0]()` の先で source が届く(`dynamic_dispatch` つき) |
+| `rangestmt--loopvar-closure`(B3) | `loopvar-capture`(`-string`) | `uncertain_miss` → `match_caveat` | 同上(`container_element_imprecision` も付く) |
+| `sendstmt--func-value`(B4) | `func-captured`(`-string`) | `uncertain_miss` → `match_caveat` | 同上 |
+| B1 | `ctrl-1`・`ctrl-2` | `control_ok` → `uncertain_false_positive` | 流れない行。スライスの要素を区別しないので、`fs[0]` が積んだ閉包の全部を呼ぶとみなす(`dynamic_dispatch`)。要素の区別(G18 の D)の仕事 |
+| B3 | `ctrl-1`・`ctrl-2` | 同上(`container_element_imprecision` も付く) | 同上 |
+
+`default` は文字列の行(`-string`、`ctrl-2`)だけなので、B1・B3・B4 は 3 行、B1・B3 の ctrl は 2 行。`numeric` は int と文字列の両方で 6 行と 4 行。B2・B5 は直らない(案 2)。
+
+`scalecmp`(`closures`・`deepstruct`): `reanalyses`・`adds_total`・`summary_elems`・`summary_steps` は、前と後で同じ数(`closures` の `reanalyses` 50→100 で 1.76 など。ゲートを通る)。
