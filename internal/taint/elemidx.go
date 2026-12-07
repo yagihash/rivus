@@ -9,7 +9,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// Elements of an array or a slice that an index names by a constant (Go only: ir.Instr.Index of an index_load and an
+// Elements of an array, a slice or a list that an index names by a constant (Go and Dart: ir.Instr.Index of an index_load and an
 // index_store) have a cell of their own, "[k]"; any other element is "[]". The two stand in this relation:
 //
 //   - "[]" is any element, so it is each "[k]": a write to "[]" is seen by a read of "[k]", and a read of "[]" sees every "[k]"
@@ -207,7 +207,7 @@ func (s *state) collectIdx(l Loc, wild bool, paths []string, cm map[string]Set) 
 	return out
 }
 
-// elemLocs are the cells of the element an index_load or an index_store of Go names: the element k when the
+// elemLocs are the cells of the element an index_load or an index_store names: the element k when the
 // instruction says which (a constant below the bound) and the base is not a slice that may start later than its array,
 // and any element otherwise. An element that is a pointer is always any element: what it points to is found by
 // "[]/*" (locs.go).
@@ -231,30 +231,43 @@ func (s *state) elemLocs(in *sg.Instr, base []Loc, pointerElem bool) []Loc {
 	return out
 }
 
-// mixElems says that a call that the model gives no flow may have moved the elements of the arrays and the slices it was
-// given (a sort): what a constant index names in them (a "[k]") may now be at any index. The taint of each is put to
-// "[]" as well, where a read of any element, and of any "[k]", finds it.
+// mixElems says that a call that the model gives no flow (pure), or that it says reorders, may have moved the elements of the
+// arrays, the slices and the lists it was given (a sort, a list's insert or removeAt): what a constant index names in them (a
+// "[k]") may now be at any index. The taint of each is put to "[]" as well, where a read of any element, and of any "[k]",
+// finds it.
 func (s *state) mixElems(cc *callCtx) {
+	for _, v := range cc.argv() {
+		s.mixElemsOf(v, cc.sym, cc.in)
+	}
+}
+
+// mixElemsOf is mixElems for one value. A value that is a parameter of this function has no "[k]" cell here (they are the
+// caller's): it is said in the summary (Summary.ReorderedParams) and the callers do it.
+func (s *state) mixElemsOf(v *sg.Value, sym string, in *sg.Instr) {
+	if v == nil || !(pointerLike(v) || v.Class == ir.ClassInterface) {
+		return
+	}
+	if v.Kind == sg.KParam && v.Func == s.fn {
+		if s.reordered == nil {
+			s.reordered = map[int]bool{}
+		}
+		s.reordered[v.Param] = true
+	}
 	if !s.anyIdx {
 		return
 	}
-	for _, v := range cc.argv() {
-		if v == nil || !(pointerLike(v) || v.Class == ir.ClassInterface) {
-			continue
-		}
-		here := append(append([]Loc(nil), s.locs(v)...), s.pointeeOfInterface(v)...)
-		for _, l := range here {
-			for _, f := range s.collect(l) {
-				if f.Rel == "" || !hasIdxSeg(f.Rel) {
-					continue
-				}
-				dl := Loc{l.Root, l.Path + collapseIdx(f.Rel)}
-				f.E = s.carried(f)
-				if s.plainExists(dl, f.E, ref{f.Cell, f.Orig}, true) {
-					continue
-				}
-				s.add(dl, f.E, s.whyFn(cc.in, "elements moved by "+cc.sym)(f))
+	here := append(append([]Loc(nil), s.locs(v)...), s.pointeeOfInterface(v)...)
+	for _, l := range here {
+		for _, f := range s.collect(l) {
+			if f.Rel == "" || !hasIdxSeg(f.Rel) {
+				continue
 			}
+			dl := Loc{l.Root, l.Path + collapseIdx(f.Rel)}
+			f.E = s.carried(f)
+			if s.plainExists(dl, f.E, ref{f.Cell, f.Orig}, true) {
+				continue
+			}
+			s.add(dl, f.E, s.whyFn(in, "elements moved by "+sym)(f))
 		}
 	}
 }

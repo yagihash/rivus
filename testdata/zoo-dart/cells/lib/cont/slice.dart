@@ -20,6 +20,6 @@ void fixed() { // @fixed
 
 void decoy() { // @decoy
   final l = [src('cont-slice-decoy'), 'constant']; // @source(cont-slice-decoy)
-  sinkCmd(l[1]); // @sink(none) @fp @nosink(cont-slice-decoy) @fp @ref(KEYED-MAP)
+  sinkCmd(l[1]); // @sink(none) @nosink(cont-slice-decoy)
   sinkSql(l[0]); // @sink(cont-slice-decoy)
 }

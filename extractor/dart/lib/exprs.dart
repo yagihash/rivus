@@ -908,7 +908,7 @@ void lowerAssign(FnLower f, Expression target, int value) {
         return;
       }
       final isMap = _isMap(x.target?.staticType);
-      f.emit('index_store', args: [base, idx, value], at: at, more: {if (isMap) 'keyed': true});
+      f.emit('index_store', args: [base, idx, value], at: at, more: {if (isMap) 'keyed': true, ..._elemMore(_fixedElem(x.target?.staticType, x.index))});
     default:
       f.emit('unsupported', at: at, more: {'reason': 'assignment to ${x.runtimeType}'});
   }
@@ -964,7 +964,7 @@ int _index(FnLower f, IndexExpression e) {
   if (m != null && _hasBodyHere(f, m)) return _call(f, m, base, [idx], e.staticType, e, f.pos(e));
   final d = f.tmp(e.staticType);
   final isMap = _isMap(t?.staticType);
-  f.emit('index_load', dsts: [d], args: [base, idx], at: f.pos(e), more: {if (isMap) 'keyed': true});
+  f.emit('index_load', dsts: [d], args: [base, idx], at: f.pos(e), more: {if (isMap) 'keyed': true, ..._elemMore(_fixedElem(t?.staticType, e.index))});
   return d;
 }
 
@@ -972,6 +972,9 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
   final d = f.tmp(e.staticType);
   f.emit('alloc', dsts: [d], at: f.pos(e), more: {'type': typeId(e.staticType), 'class': 'container'});
   var n = 0;
+  // Only a list literal whose elements are all plain expressions and are not more than maxFixedElem has known places.
+  final positional = e is ListLiteral && elements.length <= maxFixedElem && elements.every((x) => x is Expression);
+  Map<String, Object?> elemAt(int k) => positional && k < maxFixedElem ? {'index': k + 1} : const {};
   void add(CollectionElement el) {
     switch (el) {
       case MapLiteralEntry():
@@ -980,8 +983,9 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
         f.emit('index_store', args: [d, k, v], at: f.pos(el), more: {'keyed': true});
       case Expression():
         final v = lowerExpr(f, el);
-        final i = f.constant('int', '${n++}', null, f.pos(el));
-        f.emit('index_store', args: [d, i, v], at: f.pos(el), more: isMap ? {'keyed': true} : {});
+        final i = f.constant('int', '$n', null, f.pos(el));
+        f.emit('index_store', args: [d, i, v], at: f.pos(el), more: isMap ? {'keyed': true} : elemAt(n));
+        n++;
       case SpreadElement():
         final v = lowerExpr(f, el.expression);
         final i = f.constant('int', '${n++}', null, f.pos(el));

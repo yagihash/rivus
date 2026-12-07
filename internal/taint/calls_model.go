@@ -110,6 +110,9 @@ func (s *state) applyModel(cc *callCtx) {
 			s.newNote(cc.in, KindStoredDataBoundary, "data moves between the code and a data store here; what is read back is not followed unless a source rule says what comes from it", cc.sym)
 		}
 		s.suppressedByCut(cc, &p, modelRef(cc.sym, model.RolePropagator, p.Provenance))
+		if p.Reorders {
+			s.mixElems(cc)
+		}
 		if p.Pure {
 			// nothing flows: that is the model. When what comes out is a number or a bool, and what went
 			// in came from a source, this is where the input becomes a number: said, where it happens

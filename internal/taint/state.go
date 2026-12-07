@@ -73,6 +73,8 @@ type state struct {
 	// limited are the parameters whose value this function calls through a call that is over the candidate limit
 	// (Summary.LimitedParams)
 	limited map[int]bool
+	// reordered are the parameters whose elements this function moved (mixElems; Summary.ReorderedParams)
+	reordered map[int]bool
 	// unresolved are the parameters that this function holds a function in that it calls with no candidate
 	// (Summary.UnresolvedParams)
 	unresolved map[int]bool

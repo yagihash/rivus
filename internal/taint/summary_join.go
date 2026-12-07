@@ -131,6 +131,16 @@ func joinSummaries(old, cur *Summary) *Summary {
 		}
 	}
 	sort.Ints(out.LimitedParams)
+	reordered := map[int]bool{}
+	for _, sum := range []*Summary{old, cur} {
+		for _, i := range sum.ReorderedParams {
+			if !reordered[i] {
+				reordered[i] = true
+				out.ReorderedParams = append(out.ReorderedParams, i)
+			}
+		}
+	}
+	sort.Ints(out.ReorderedParams)
 	unresolved := map[int]bool{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, i := range sum.UnresolvedParams {
