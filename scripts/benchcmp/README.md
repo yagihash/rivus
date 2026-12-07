@@ -397,6 +397,62 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 
 3 つの条件は満たされた。満たさない行はない。注意は 2 つ。(1) Go の `strings-map` の 1 行は、#876 のあとの main の CI(2ec903c6 の run 47705170245)でも、`bench-flow-default` のラチェットが基準と一致し(Go の `silent_miss` 0)、確かめた(閉じた)。(2) 既定のフラグの Go に、`uncertainty` つきの悪い行(`uncertain_miss` 11、`uncertain_false_positive` 6)が残る。サイレントではない(rivus が印を付けている)ので終わりの条件には入らないが、G10 以降の課題。
 
+### 既定のフラグの Go の uncertainty つきの 17 行(G12 の始め)
+
+既定のフラグの Go の文字列の行に残る `uncertain_miss` と `uncertain_false_positive` を、原因ごとに分けた一覧。**解析も基準も直していない**(調べただけ)。
+
+- 測り方: `BENCH_LANGS=go BENCH_FLOW_FLAGS=default BENCH_ANALYSIS_DIR=<dir> gmake bench-flow`(`benchcmp -default-flags`。`-numeric-taint` なし。`rivusFlags` の `-no-builtin-sources-sinks -no-project-rules` は付く)。rivus は b39ba163(main)、rivus-bench は v0.4.0(`6d09af63`)。Go の文字列の行は 370 行。
+- 数は G10 の終わりと同じ: `uncertain_miss` 11、`uncertain_false_positive` 6(計 17)。動いていない。
+- 原因は、`BENCH_ANALYSIS_DIR` に残る行ごとの `analyze` の結果(`uncertainties` のうち `fixture.go` の中にあるもの、finding の `uncertainties`)と、フィクスチャのソースを読んで決めた。`uncertain_miss` の行は finding が 0 件で、関数の uncertainty が印になっている。`uncertain_false_positive` の行は finding に注が付いている。
+- `rows.tsv` の `uncertainty_kinds` 欄は、`uncertain_miss` の行では空(関数の uncertainty は欄に出ない)。`uncertain_false_positive` の行では finding の注の種類が入っている。
+
+| 原因 | 行数 | 行(fixture の id / 行の id) | rivus が出した uncertainty(出どころ) |
+| --- | ---: | --- | --- |
+| A. 文字列を `int` / `byte` / `rune` にして戻す所で、数値の taint を切る | 4 | A1 indexexpr--string `flow_string_byte_string`、A2 sliceexpr--string `flow_string_substring_string`、A3 rangestmt--string `flow_string_rune_string`、A4 strings-map `map-callback-string` | `numeric_stop`(A1: `s[n-1]` の位置 46:8、A2: `t[0]` 48:15、A3: `range s` の `ch` 63:2、A4: `char_read_in_callee` 84:18) |
+| B. 閉包が作った場所から離れて呼ばれると、捕まえた値が結ばれない | 5 | B1 forstmt--loopvar-closure `flow_loopvar_first_string`、B2 funclit--returned `returned-capture-string`、B3 rangestmt--loopvar-closure `flow_loopvar_capture_string`、B4 sendstmt--func-value `func-captured-string`、B5 rangestmt--func-iterator `iterator-yield-string` | `assumed_call` + `depth_limit`(`capture_unbound`)が閉包を作る位置(B1 40:19、B2 45:9、B3 42:19、B4 53:7、B5 61:11)、`dynamic_dispatch`(関数値の呼び出し) |
+| C. `recover()` が panic の値を受ける流れのモデルが無い | 2 | C1 deferstmt--panic `panic-value-string`、C2 deferstmt--recover-indirect `indirect-recover-string` | `unsupported_construct`(`recover(): the value of a panic is not followed`。C1 は 28:15、C2 は 38:15 と 33:16 など) |
+| D. コンテナの要素を区別しない(正常な対照 `ctrl-2` に流れが出る) | 6 | D1 deferstmt--loop、D2 exprstmt--builtin、D3 rangestmt--array-pointer、D4 rangestmt--slice(以上 `container_element_imprecision`)、D5 exprstmt--receive、D6 sendstmt--buffered(`concurrency` + `container_element_imprecision`)。どれも `ctrl-2` | finding 自身の注 |
+
+合計 4 + 5 + 2 + 6 = 17(`uncertain_miss` は A + B + C の 11、`uncertain_false_positive` は D の 6)。
+
+#### A. 数値の taint の切り替え(4 行)
+
+- 流れ: A1 は `s[n-1]` の `byte` を `string(b)` に、A2 は `t[0]` の `byte` を、A3 は `range s` の `rune` を `string` に戻して `sink` に渡す。文字列から 1 文字を取ると rivus は `numeric_stop`(数値か bool になった)にして止める。`-numeric-taint` はこれを追う切り替えで、既定ではそれが止まる所。A4 は `strings.Map` のコールバックが `rune` を受けて返すので、`char_read_in_callee` の `numeric_stop` を出す(#875 で `silent_miss` から変えた行)。
+- 直し方: **rivus の解析**(既定で文字の読みを追うか、`string` ↔ `byte` / `rune` の往復を数値の taint から外すかの設計)か、**rivus-bench の正解**(「既定では追わない」と決めるなら、この 4 行は `-numeric-taint` が要る流れとして、正解を `flow: false` か対象外にする)。どちらにするかは別に決める。いずれも uncertainty は原因を正しく指している(誤った印ではない)。
+- G12 の暗黙の呼び出しの直しで消える見込み: **無い**(呼び出しの話ではない)。
+
+#### B. 閉包が離れた所で呼ばれる(5 行)
+
+- 流れ: 閉包を返す(B2)、スライスに積む(B1、B3)、チャネルで送る(B4)、`range` over func の本体として渡す(B5)と、閉包が作った場所の外で呼ばれる。rivus は呼び出しを `dynamic_dispatch` として辺は見るが、捕まえた値は呼び出しの位置で結ばれず(`capture_unbound`)、流れが出ない。`scripts/bench/uncertain-miss.md`(`-numeric-taint` 付き、rivus-bench v0.2.0)の Go のまとまり 1 と同じ 5 行・同じ原因で、既定のフラグでも変わらない(文字列の変種でも同じ uncertainty が出る)。
+- 直し方: **rivus の解析**(閉包が外へ出たとき、捕まえた値を呼び出しの位置で結ぶ。呼び先の辺の直しだけでは足りない)。
+- G12 の暗黙の呼び出しの直しで消える見込み: B5(`rangestmt--func-iterator`)だけは、`yield` から `range` の本体への暗黙の辺(`calls.tsv` では `fixture()` 側の `yield` → 本体が `uncertain`、`range` → 呼ばれる関数が `implicit_no_edge`)が抜けているので、**一部は消える可能性がある**。ただし本体は閉包として渡るので、捕まえた値の束縛(`capture_unbound`)も要る。辺だけでは足りないと見る。B1〜B4 は暗黙の呼び出しではない(明示の関数値の呼び出し)ので、**消えない**。
+
+#### C. `recover()` のモデルが無い(2 行)
+
+- 流れ: `panic(a)` の値を `defer` の関数の `recover()` が受けて返す。`recover()` に panic の値が渡るモデルが無く、`unsupported_construct` を出して止める。
+- 直し方: **rivus の解析**(`panic` の値を、同じ goroutine の `defer` の中の `recover()` の結果に結ぶモデル。C2 は「直接 `recover()` する関数だけが受ける」区別も要る)。
+- G12 の暗黙の呼び出しの直しで消える見込み: **一部**。`panic` と関数の終わりから `defer` の関数への暗黙の辺は `implicit_no_edge`(暗黙の行)で、G12 の直しで辺が付く見込みがある。ただし辺が付いても `recover()` のモデルが無いので、この 2 行の uncertainty は消えない(辺は必要条件で、十分条件ではない)。
+
+#### D. コンテナの要素を区別しない(6 行)
+
+- 流れ: `ctrl-2` は、流れない対照(正解は流れ無し)。スライス・配列・map・チャネルに入れた taint のある要素と無い要素を、rivus は区別せず(`container_element_imprecision`。D5、D6 はチャネルを通るので `concurrency` も付く)、finding を出し、その finding に注が付く。上に出ているのは構造的な誤検出ではなく、注つきの過大近似。`scripts/bench/false-positives-go.md` の `uncertain_false_positive` の 6 行と同じ。
+- 直し方: **rivus の解析**(要素を区別する。定数の添字、`delete`、`range` の途中の書き込み、チャネルの受信の順など、個別の形が要る。広く直すと大きい)か、**そのまま**(過大近似を `uncertainty` つきで言っているのがこのツールの方針で、過大近似でも良しとする)。rivus-bench の正解は正しい(流れない)ので変えない。
+- G12 の暗黙の呼び出しの直しで消える見込み: **無い**。D1 は `defer` を `for` の中で積む形だが、問題は要素の区別で、`defer` の辺ではない。
+
+#### 暗黙の呼び出しの直しの見込みのまとめ
+
+| 見込み | 行 |
+| --- | --- |
+| 消えない | A 4 行、B1〜B4、D 6 行(14 行) |
+| 辺だけでは消えない(暗黙の辺は要るが、別の直しも要る) | B5、C1、C2(3 行) |
+| 辺だけで消える | なし |
+
+つまり、G12 の暗黙の呼び出しの直しだけでは、この 17 行のうち 0 行が消える。3 行(B5、C1、C2)は、直しの一部になる。
+
+#### 数が動いたら
+
+rivus-bench の版が上がる(v0.5.0 など)と行は変わる。この一覧は v0.4.0(`6d09af63`)で数えた。数え直すには、上の測り方で `rows.tsv` の `class` が `uncertain_miss` / `uncertain_false_positive` の `lang = go` の行を取り出す。
+
 ## Rust
 
 `-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(CI の常のジョブには入れていない。`baseline.json` にも無い)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。
