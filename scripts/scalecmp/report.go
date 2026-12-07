@@ -10,6 +10,7 @@ import (
 type ShapeResult struct {
 	Name   string   `json:"name"`
 	Param  string   `json:"param"`
+	Lang   string   `json:"lang,omitempty"` // not for Go
 	Gate   []string `json:"gate"`
 	Limit  float64  `json:"max_ratio"`
 	Runs   []Run    `json:"runs"`
