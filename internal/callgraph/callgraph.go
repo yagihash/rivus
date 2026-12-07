@@ -27,12 +27,17 @@ type Graph interface {
 
 // BuildGoOn builds the call graph of a go/ssa program: the class hierarchy
 // analysis gives a sound but coarse graph, which variable type analysis then
-// narrows down. The extraction asks it of the lifted program only
-// (goir.LiftedTable).
+// narrows down. VTA is run twice, the second time on the graph of the first:
+// VTA follows the arguments of a call along the edges of the graph it is
+// given, and the edges of CHA join a call of a function value to every
+// function of that signature (the yield of one range-over-func iterator
+// would get the body of every range statement of the same type). VTA is
+// sound when the graph it is given is, so the second run is too. The
+// extraction asks it of the lifted program only (goir.LiftedTable).
 func BuildGoOn(prog *ssa.Program) Graph {
 	initial := cha.CallGraph(prog)
 	funcs := ssautil.AllFunctions(prog)
-	g := vta.CallGraph(funcs, initial)
+	g := vta.CallGraph(funcs, vta.CallGraph(funcs, initial))
 	return newGraph(g)
 }
 

@@ -1,6 +1,20 @@
 # The tests of this package are the files listed here. test/ also holds packages that are inputs of the extractor (sample, monorepo, versions),
 # and `dart test` without a list picks up the test in test/sample, which this package cannot resolve (#204).
+# Every test/*_test.dart is listed: test/dart_test_yaml_test.dart fails when one is not (a file left out would not run in CI).
 paths:
-  - test/smoke_test.dart
+  - test/args_test.dart
   - test/closed_world_test.dart
+  - test/dart_test_yaml_test.dart
+  - test/field_override_test.dart
+  - test/for_pattern_test.dart
+  - test/g12_followups_test.dart
+  - test/implicit_accessor_test.dart
+  - test/implicit_calls_test.dart
+  - test/mixin_super_test.dart
+  - test/not_equal_pattern_test.dart
+  - test/package_dir_test.dart
+  - test/primary_constructor_test.dart
   - test/review_followups_test.dart
+  - test/smoke_test.dart
+  - test/static_member_test.dart
+  - test/static_receiver_test.dart

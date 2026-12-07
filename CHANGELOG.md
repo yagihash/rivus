@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.1.3](https://github.com/yagihash/rivus/compare/v0.1.2...v0.1.3) - 2026-12-07
+
+### Features
+- feat: Dart の定数のインデックスの要素を分けて追う (PR 1/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/939
+### Bug Fixes
+- fix: pages-build.sh が大きな JSON を引数で渡さずファイル経由にする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/934
+- fix: 型で決まった候補の閉包にも、同じ関数で作った束縛を付ける(G18 1/2 PR 1) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/946
+
 ## [v0.1.2](https://github.com/yagihash/rivus/compare/v0.1.1...v0.1.2) - 2026-12-07
 
 この版の変更は #892 で CHANGELOG に入ったが、そのマージのコミットを tagpr がリリース PR のマージと見分けられず、タグが打たれなかった。#923 で打ち直した。

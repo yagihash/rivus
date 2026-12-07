@@ -71,6 +71,11 @@ v0.3.0 からは、rivus-bench が本体の無いコンストラクタの一覧(
 
 **G12 のあと(Go)**: 下の Go の表のうち、`implicit_no_edge` と `implicit_uncertain` の行(fmt、errors、sort、slices、strings、range-over-func の標準ライブラリのイテレータ。計 30 行)は、全部 `implicit_edge` になった(`implicit_no_edge` 0、`implicit_uncertain` 0、`implicit_edge` 89、`edge` 172、`extra` 3)。表に書いた原因は、G12 の直しの前のもの。直しは `internal/frontend/goir/stdcalls.go`(標準ライブラリの関数の表と、引数の型・関数値の読み取り)と、`rivus graph calls` の `implicit` の辺・`implicit_callee_unknown` の印。
 
+**G17 のあと(Go)**: 下の Go の表の `extra` 3 行(arraytype 1、rangestmt--func-iterator 2)は、全部消えた(`extra` 3 → 0。`edge` 172、`implicit_edge` 89、`uncertain` 3 と、ほかの行の class は動かない)。表に書いた原因は、G17 の直しの前のもの。候補はどちらも Go の抽出器の呼び出しグラフ(VTA)が作っていた。
+
+- `yield`(22:7)の 44:2、78:2: VTA は、引数を、与えられた呼び出しグラフの辺に沿って仮引数に流す。最初のグラフ(CHA)は、関数値の呼び出し(`for v := range flowSeqflow_iterator_yield(x)` の、返された関数の呼び出し)を、同じシグネチャ `func(func(int) bool)` の関数の全部(`numbers` も)につなぐので、`numbers` の `yield` に、ほかの変種の range の本体が入っていた。VTA を 2 回、2 回目は 1 回目の結果を最初のグラフにして走らせる(`internal/callgraph/callgraph.go`)。VTA は与えたグラフが健全なら健全なので、2 回目も健全。
+- `g[0]()`(27:2)の `first`: VTA は、配列の要素の全部を 1 つのノードにする。呼ぶ値が定数のインデックスの要素(`index_load` の `Index`)で、配列がその関数の変数(アドレスが load、store、`index_load`、`index_store` 以外に行かない)のときは、読む位置から後ろ向きに、各経路で一番近い、その要素か配列全体への書き込みを探し、書かれた関数に候補を絞る(`internal/valuecalls/elemstore.go`)。動的なインデックスへの書き込み、アドレスが呼び出しなどに渡る、書かれた値が関数そのものでない(引数、呼び出しの結果)ときは、VTA の候補をそのまま残す。`fs[i]()`(26:2)は動的なインデックスなので、`first`、`second` のまま。
+
 ### Go
 
 | 数 | class | 内訳 | 原因 |
@@ -83,8 +88,8 @@ v0.3.0 からは、rivus-bench が本体の無いコンストラクタの一覧(
 | 1 | implicit_no_edge | rangestmt--func-std | 標準ライブラリのイテレータ(`slices.Values`)が呼ぶ range-over-func の本体の辺が無い |
 | 2 | uncertain | chantype 26:3 → `first`、`second`(`unresolved_callee`。呼び出しの記録の `no_candidates` も同じ位置に出る) | チャネルを通った関数値の呼び先が解決できない |
 | 1 | uncertain | fmt-error 33:7 → `E.Error`(`u := errors.Unwrap(w); u.Error()`、`no_candidates`) | 標準ライブラリの関数が返したインターフェースの値の呼び出し。呼び先の型が分からず候補が 0 で、辺は張れない。呼ぶ位置に、呼び出しの記録(`rivus graph calls`)が `unresolved: no_candidates` を出す(`detail` は `graph:no_candidates`)。分析の uncertainty は、値が流れた関数にしか出ない(この関数には値が流れない)ので、計測は呼び出しの記録のこの印も uncertainty に数える(G9 の直し)。値が流れる場合(`testdata/go-unwrap`)も、分析は呼ぶ位置に uncertainty を出さない(G10 のタスクで直す) |
-| 1 | extra | arraytype 27:2 → `first`(value) | 配列の要素の関数値を区別せず、`g[0]()` に `first` も候補にする |
-| 2 | extra | rangestmt--func-iterator 22:7 → 44:2、55:2(value) | `yield` の呼び先の候補に、フィクスチャのほかの関数リテラル(別の変種のもの)も出す。(a) を直したあとに、イテレータが動いたと見られて数えられるようになった |
+| 1 | extra | arraytype 27:2 → `first`(value) | 配列の要素の関数値を区別せず、`g[0]()` に `first` も候補にする(G17 で直した。上の「G17 のあと」) |
+| 2 | extra | rangestmt--func-iterator 22:7 → 44:2、55:2(value) | `yield` の呼び先の候補に、フィクスチャのほかの関数リテラル(別の変種のもの)も出す。(a) を直したあとに、イテレータが動いたと見られて数えられるようになった(G17 で直した。上の「G17 のあと」。直す前の rivus-bench の版では 44:2、78:2) |
 
 ### Dart
 
@@ -186,3 +191,13 @@ Dart の行の数(前 → 後): `implicit_no_edge` 13 → 0、`implicit_edge` 69
 上の 2 行(`constructorreference` 39:11、`fielddeclaration` 14:20)は、案 (1) で、`benchcmp` の側で合わせた(rivus の辺の位置は変えていない)。`implicit` の `kind: lazy-init` と `kind: std-callback` で、辺が無い行に限り、`extra` になるはずの辺のうち、呼び先が同じで同じ文の中にあるものを、その行の辺とみなす(`lazy-init` は辺の行が `stmt` の行と同じ、`std-callback` は行が `stmt` を持たないので `site` の行かその 1 つ前。`scripts/benchcmp/README.md`)。
 
 数(Dart。Go と Rust は動かない): `extra` 23 → 21、`implicit_edge` 79 → 81、`implicit_uncertain` 12 → 10。動いた行は `constructorreference` 40:8(`implicit_uncertain` → `implicit_edge`)と 39:11 の `extra`、`fielddeclaration` 22:17(`implicit_uncertain` → `implicit_edge`)と 14:20 の `extra` だけ。`fielddeclaration` 25:18(`static`)は辺が無いので、`implicit_uncertain` のまま。
+
+### 案 1(a)を直した: mixin のメソッドを受け手の静的な型で引く(G17)
+
+`ma.who()`(`ma` の型は `MA = Mid with A`)の候補に `B.who` が入っていたのは、`MethodInvocation` の呼び出しの候補を、解決したメソッドの宣言元(mixin `A`)のサブタイプから作っていたため(`Program.candidates` の `receiver` が `null` で、`A` を適用するほかのクラス `class AB = Base with A, B;` が `B.who` を継ぐ)。`extractor/dart/lib/exprs.dart` の `_staticReceiverClass` で、受け手の式の静的な型(`MA`)が宣言元のサブタイプなら、それを `receiver` にして候補を作る(`MA` とそのサブタイプの実装だけ)。`this` や `super`、型が無い・クラスでない・拡張型の受け手は、これまでどおり宣言元から作る。
+
+消えた行(4 行。ほかの行は 1 行も動かない): `classtypealias` 64:19、`mixindeclaration` 80:19、`mixinonclause` 66:19、`withclause` 66:19 → `B.who`(interface)。
+
+数(Dart。Go と Rust は動かない): `extra` 21 → 17。`edge` 303、`implicit_edge` 81、`static_edge` 109、`silent_miss` 0、`implicit_no_edge` 0、`static_silent_miss` 0 は同じ。値の流れ(`-numeric-taint` 付きと、`BENCH_FLOW_FLAGS=default` の既定のフラグ)の Dart の `rows.tsv` は、前後で同じ。
+
+案 2(関数型で絞る 2 行)は残した。候補は `internal/valuecalls` の `resolve` → `funcsOf` が、`Object o = name; ... o = inc;` の φ をたどって見つける(`name` も `o` に流れるので候補に入る)。IR には関数の型が無い(Dart の extractor の `typeId` は、関数型を全部 `Function` にする)ので、絞るには、呼ばれる値の宣言の関数型と、候補の関数の型を IR に足し(`rivus.ir/3` に上げる)、`internal/valuecalls` で合わない候補を外すことになる。版を上げると 3 つの extractor と読み手の全部にかかるので、別のタスクにする。
