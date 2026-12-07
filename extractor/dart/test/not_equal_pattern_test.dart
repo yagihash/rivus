@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:rivus_dart/extract.dart';
 import 'package:test/test.dart';
 
-// A `!=` pattern in code that is not reached (after a `return`) makes no block and no instruction, as the pattern `==`, which is the same but for the guard.
+// A `!=` pattern in code that is not reached (the value it matches is a `throw` expression) makes no block and no instruction, as the pattern `==`, which is the same but for the guard.
 void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('rivus-dart-nepat'));
