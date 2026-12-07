@@ -53,7 +53,8 @@ go_test_verbose() {
 # skipped when <missing> is skip. The mode (fail or warn) comes from scripts/ci/bench-base-mode.sh; when the changed files cannot be known it is fail.
 bench_ratchet_base() {
   local label=$1 baseline=$2 rows=$3 benchcmp=$4 work=$5 missing=$6
-  local base_file=$work/base-$(basename "$baseline") mode changed
+  local base_file mode changed
+  base_file=$work/base-$(basename "$baseline")
   local -a warn_args=()
   base_status=0
   if [ -z "${BASE_SHA:-}" ]; then
@@ -61,6 +62,8 @@ bench_ratchet_base() {
     return 0
   fi
   # a public repository: no credentials are needed. The checkout has depth 1, so the base commit is fetched.
+  # A fetch that fails is FAIL in both jobs, on purpose (the older bench-flow-default skipped it: that hid a base that could not be read; <missing> is
+  # only for a base that has no baseline file). The base commit is not at hand in a depth-1 checkout, so there is nothing to compare with without it.
   if ! git fetch --quiet --depth=1 origin "$BASE_SHA"; then
     base_out="$label: FAIL (could not get the base commit $BASE_SHA)"
     base_status=1

@@ -97,7 +97,7 @@ v0.3.0 からは、rivus-bench が本体の無いコンストラクタの一覧(
 | 5 | implicit_uncertain | `sync*` の本体 1、トップレベル変数・フィールドの初期化(`init`)4 | G12(Dart)で、呼ぶ位置に呼び先の無い呼び出しを出した(`graph:no_candidates`)。`implicit_no_edge` 13 のうちの 5 |
 | 9 | implicit_uncertain | `async*` の本体 1、`yield*` 3、コンストラクタの参照 1、`Box.call` 2、`forEach` などのコールバック 1、関数の参照 1 | 辺は無いが、呼ぶ位置に uncertainty がある(`graph:no_candidates`、`Box.call` の 2 行は `analysis:unresolved_callee` も)。G12(Dart)では触っていない |
 
-この表から外した行: `uncertain` の 2 行(declaredidentifier 18:6、functionexpression 29:6 → func-lit、`unresolved_callee`)。#852 で `edge` になった(`analyze -graph` の辺。構造だけの `index` は解けなかったが、解析は関数の値のセルから呼び先を見つける)。今は G9 の対象ではない。数は上の表(Dart `uncertain` 0、G9 のあとの `edge` 303)と `scripts/benchcmp/README.md` の 「G9 のあとの main の呼び出しの数字」の節(main の CI。呼び出しのラチェットが `calls-baseline.json` と一致)と合っている。
+この表から外した行: `uncertain` の 2 行(declaredidentifier 18:6、functionexpression 29:6 → func-lit、`unresolved_callee`)。#852 で `edge` になった(`analyze -graph` の辺。構造だけの `index` は解けなかったが、解析は関数の値のセルから呼び先を見つける)。今は G9 の対象ではない。数は上の表(Dart `uncertain` 0、G9 のあとの `edge` 303)と `scripts/benchcmp/README.md` の「G9 のあとの main の呼び出しの数字」の節(main の CI。呼び出しのラチェットが `calls-baseline.json` と一致)と合っている。
 
 ## G12(Dart)で直したもの(暗黙の呼び出し)
 

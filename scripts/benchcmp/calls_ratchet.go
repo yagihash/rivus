@@ -17,7 +17,7 @@ import (
 // rewritten (benchcmp calls-ratchet -update), and a pull request must not make the file worse than the one of its base (-base).
 
 // CallsBaseline is the guarded counts of the calls of a language. silent_miss (a call that rivus loses without a word) is the main one;
-// implicit_no_edge (an implicit call that has no edge) is its twin for the calls the runtime makes; edge and implicit_edge are the calls that rivus has.
+// implicit_no_edge (an implicit call that has neither an edge nor an uncertainty) is its twin for the calls the runtime makes; edge and implicit_edge are the calls that rivus has.
 // static_silent_miss and static_edge are the same two for the lines that were read from the source ("derived": "static").
 // uncertain (and static_uncertain), extra, extra_unprobed and lines are not here: they are read in calls-summary.md and never judged (a call that moves from silent_miss to
 // uncertain is seen as silent_miss going down; extra is what rivus may have wrong, but also what the ground truth does not hold; lines follows the ground
