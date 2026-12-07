@@ -23,6 +23,15 @@ extension PatternLowering on FnLower {
     cur = ok;
   }
 
+  /// The negation of [_test]: to [fail] when the condition holds, on to the
+  /// code that follows when it does not.
+  void _testNot(int cond, Blk fail, Pos at) {
+    if (cur == null) return;
+    final ok = newBlock();
+    branch(cond, fail, ok, at);
+    cur = ok;
+  }
+
   int _boolLocal() {
     final d = local('', null);
     out.locals[d] = Local('', 'dart:core#bool', 'bool');
@@ -80,9 +89,7 @@ extension PatternLowering on FnLower {
           final r = _call(this, m, v, [c], null, p, at);
           if (p.operator.lexeme == '!=') {
             // `v != c` is `!(v == c)` and `p.element` of it is the `==`: call it, and the pattern fails when it holds
-            final ok = newBlock();
-            branch(r, fail, ok, at);
-            cur = ok;
+            _testNot(r, fail, at);
           } else {
             _test(r, fail, at);
           }
