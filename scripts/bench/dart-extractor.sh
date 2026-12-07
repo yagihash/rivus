@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prints the path of the Dart extractor to measure with (used by calls.sh as RIVUS_DART_EXTRACTOR): one that is made from the source of this rivus.
+# Prints the path of the Dart extractor to measure with (used by flow.sh and calls.sh as RIVUS_DART_EXTRACTOR): one that is made from the source of this rivus.
 # $RIVUS_DART_EXTRACTOR, when set, is used as it is. A `rivus-dart` on PATH is NEVER used: it may be of an older source (another IR schema), and the counts then differ.
 # On a runner (RUNNER_TEMP set), the one that flow.sh of the same job compiled (BENCH_CACHE/dart/rivus-dart: one job is one commit) is used; otherwise it is compiled here.
 # Usage: scripts/bench/dart-extractor.sh   (the path on stdout, the compiler's output on stderr)
