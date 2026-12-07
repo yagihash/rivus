@@ -1,6 +1,6 @@
 include "scale";
 include "calls";
-# The page (index.html) of the site. Arguments: $cov, $rows (--slurpfile: an array holding the array of rows), $classes (the order of coverage.json), $hist (history.jsonl as text).
+# The page (index.html) of the site. Arguments: $cov_a (--slurpfile: an array holding coverage.json; $cov is its first element), $rows (--slurpfile: an array holding the array of rows), $classes (the order of coverage.json), $hist (history.jsonl as text).
 def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
 # A string for a CSS selector ("..."): the quote, the backslash, < (so that </style> cannot end the style) and the control characters are escaped; a control character
 # is its code point in hexadecimal (\a for a newline).
@@ -16,7 +16,7 @@ def shape: if . == "uncertain_miss" or . == "uncertain_false_positive" or . == "
 def sw: "<span class=\"sw " + shape + "\" aria-hidden=\"true\"></span>";
 def pct($n; $d): if $d == 0 then "0%" else ((($n * 1000 / $d) | round) / 10 | tostring) + "%" end;
 def sum: add // 0;
-def link($r): "https://github.com/yagihash/rivus-bench/blob/" + ($cov.rivus_bench | sha) + "/fixtures/" + $r.lang + "/" + $r.fixture + "/" + ($r.source | split(":")[0]) + "#L" + ($r.source | split(":")[1]);
+def link($r): "https://github.com/yagihash/rivus-bench/blob/" + ($cov_a[0].rivus_bench | sha) + "/fixtures/" + $r.lang + "/" + $r.fixture + "/" + ($r.source | split(":")[0]) + "#L" + ($r.source | split(":")[1]);
 def total($t): [sev[] | $t[.] // 0] | sum;
 def flowing($t): [$t.match, $t.match_caveat, $t.silent_miss, $t.uncertain_miss | . // 0] | sum;
 def band($t; $cls): (total($t)) as $d
@@ -30,7 +30,8 @@ def mk($t; $c): if $t == null then "不明" else ($t[$c] // 0 | tostring) end;
 def marks($v): "<p class=\"sub\">LineOnly(列が合わず行だけ合う): 見逃し " + mk($v.line_only; "silent_miss") + " · uncertainty つきの見逃し " + mk($v.line_only; "uncertain_miss") + " · 検出なし " + mk($v.line_only; "control_ok") + " · 暗黙の流れ: 検出されない " + mk($v.line_only; "implicit_not_reported") + "<br>呼び先の近似で uncertainty ありになった行: 注意つき " + mk($v.approx; "match_caveat") + " · 見逃し " + mk($v.approx; "uncertain_miss") + " · 誤検出 " + mk($v.approx; "uncertain_false_positive") + "</p>";
 def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z" else "" end) + "\">" + ($t[.] // 0 | tostring) + "</td>") | join(""));
 
-($hist | split("\n") | map(select(length > 0) | fromjson)) as $h
+($cov_a[0]) as $cov
+| ($hist | split("\n") | map(select(length > 0) | fromjson)) as $h
 | ($rows[0]) as $rows
 | ($cov.total) as $T
 | ($rows | length) as $N
