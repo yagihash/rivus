@@ -118,6 +118,10 @@ Markdown の表は標準出力、JSON は `-json` のファイル。終了コー
 - `dart-chain` と `dart-nest` の `summary_steps` は、鎖の長さの 2 乗(比 約 3.9)。Go の `callchain` と同じ理由(要約が先の全部の段を持つ)で、上限は 4.3 / 4.2。
 - 外から測った時間(`wall_ms`)は、`nest` と `dispatch` で仕事の量よりずっと速く伸びる(`dispatch` N=400: `duration_ms` 292、外から 18 秒。`nest` N=400: 223 と 45 秒)。解析の前の、Dart の抽出器の時間と思われる(`rivus index` の時間を測る PR 2 で見える)。ゲートにしない。
 
+### index と graph の引きの時間(記録だけ)
+
+Dart の形では、解析のあとで同じ入力に `rivus index -no-deps -lang dart`、`rivus graph callers`(sink `package:scalegen/bench.dart#sinkString` の呼び手)、`rivus graph path`(`run.dart#run_string` から同じ sink まで)を走らせ、外から測った時間を `scale.json` の各 run の `index_ms` `graph_callers_ms` `graph_path_ms` に書く(Markdown に表が出る)。**ゲートにしない**(処理の順や計算機の状態に依るため)。引く対象は gen-scale の入力のどれにもある関数で、入力だけで決まる。コマンドが失敗したとき、呼び手や経路が 1 つもないときは「測れなかった」(終了コード 2)。Go の形では走らせず、出力は変わらない。測った例(2026-12-07、手元): `index` は 0.4〜0.6 秒、`dispatch` N=200 で 3.6 秒(抽出器の時間が伸びる。上の「わかったこと」)。graph の引きは 5〜30 ミリ秒。
+
 ### Go を gen-scale に乗り換えるとき(使ってみて)
 
 - 利点: Go と Dart と Rust で同じ形・同じ `-n` の入力が使え、形の定義を rivus の中で持たなくてよい。`flow.jsonl`(真値)が付くので、あとで再現率も同じ入力で見られる。
