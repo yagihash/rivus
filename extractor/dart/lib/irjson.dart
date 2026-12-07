@@ -123,6 +123,9 @@ class StreamOut {
       _line({'kind': 'global', 'global': {'name': name, if (type.isNotEmpty) 'type': type, if (!pos.isNone) 'pos': pos.toJson()}});
   void type(String id, List<String> supers) =>
       _line({'kind': 'type', 'type': {'id': id, if (supers.isNotEmpty) 'supers': supers}});
+  /// A type of functions used as values: the functions, and the static types of called values that it is not a subtype of.
+  void funcType(String id, List<String> funcs, List<String> notSubtypeOf) =>
+      _line({'kind': 'func_type', 'func_type': {'id': id, 'funcs': funcs, 'not_subtype_of': notSubtypeOf}});
   void implementations(String method, List<String> impls) =>
       _line({'kind': 'implementations', 'implementations': {'method': method, 'impls': impls}});
   void text(String kind, String file, String text, List<int> offsets) =>

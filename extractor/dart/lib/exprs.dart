@@ -112,6 +112,9 @@ int lowerExpr(FnLower f, Expression e) {
       }
       final d = f.tmp(e.staticType);
       f.emit('make_closure', dsts: [d], args: const [], at: f.pos(e), more: {'func': funcId(ctor)});
+      // the declared type (`Foo<T> Function()`, left without a key), not the one of `Foo<int>.new`: the function is the same for
+      // every type argument
+      f.prog.funcTypes.func(funcId(ctor), ctor.baseElement.type, ctor.library);
       return d;
     case TypeLiteral():
       return f.constant('string', e.toSource(), e.staticType, f.pos(e));
@@ -298,6 +301,7 @@ int _readMember(FnLower f, Element? el, int? base, AstNode n, DartType? t, Pos a
         return d;
       }
       f.emit('make_closure', dsts: [d], args: const [], at: at, more: {'func': funcId(target)});
+      f.prog.funcTypes.func(funcId(target), target.type, target.library);
       return d;
     case ClassElement() || MixinElement() || EnumElement() || ExtensionTypeElement() || TypeAliasElement() || TypeParameterElement() || Element(kind: ElementKind.DYNAMIC || ElementKind.NEVER):
     case PrefixElement() || LibraryElement() || LabelElement() || MultiplyDefinedElement():
@@ -609,8 +613,10 @@ int _callValue(FnLower f, int fn, ArgumentList list, AstNode n, DartType? t) {
   }
   final d = f.tmp(t);
   final pos = f.unit.callPos(n, list, nodes);
+  // the static type of what is called (a generic one is instantiated here, and has no key: functypes.dart)
+  final type = f.prog.funcTypes.called(n is InvocationExpression ? n.staticInvokeType : null, f.unit.unit.declaredFragment?.element);
   final instr = f.emit('call', dsts: [d], args: [fn, ...args], at: pos, more: {
-    'callee': {'kind': 'value'}
+    'callee': {'kind': 'value', if (type != null) 'func_type': type}
   });
   f._lastCall = instr;
   f.mayThrow();
@@ -1090,6 +1096,7 @@ int lowerClosure(FnLower f, FunctionExpression fe, {String? name, Object? selfKe
     if (l != null) args.add(l);
   }
   f.emit('make_closure', dsts: [d], args: args, at: out.pos, more: {'func': id});
+  f.prog.funcTypes.func(id, fe.staticType, f.unit.unit.declaredFragment?.element);
   return d;
 }
 

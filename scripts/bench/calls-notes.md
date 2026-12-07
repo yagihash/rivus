@@ -201,3 +201,16 @@ Dart の行の数(前 → 後): `implicit_no_edge` 13 → 0、`implicit_edge` 69
 数(Dart。Go と Rust は動かない): `extra` 21 → 17。`edge` 303、`implicit_edge` 81、`static_edge` 109、`silent_miss` 0、`implicit_no_edge` 0、`static_silent_miss` 0 は同じ。値の流れ(`-numeric-taint` 付きと、`BENCH_FLOW_FLAGS=default` の既定のフラグ)の Dart の `rows.tsv` は、前後で同じ。
 
 案 2(関数型で絞る 2 行)は残した。候補は `internal/valuecalls` の `resolve` → `funcsOf` が、`Object o = name; ... o = inc;` の φ をたどって見つける(`name` も `o` に流れるので候補に入る)。IR には関数の型が無い(Dart の extractor の `typeId` は、関数型を全部 `Function` にする)ので、絞るには、呼ばれる値の宣言の関数型と、候補の関数の型を IR に足し(`rivus.ir/3` に上げる)、`internal/valuecalls` で合わない候補を外すことになる。版を上げると 3 つの extractor と読み手の全部にかかるので、別のタスクにする。
+
+### 案 2 を直した: 関数値の呼び出しの候補を、呼ばれる値の宣言の関数型で絞る(G17)
+
+`final Op f = o; f(1)`(`functiontypealias`、`generictypealias` の 27:12)の候補に `name`(`String Function(String)`)が入っていたのは、`internal/valuecalls` が `o` の φ をたどって、流れてきた関数を全部候補にしていたため。Dart の型は健全なので、静的な型が `Op`(`int Function(int)`)の変数が持つ値の型は、`Op` の部分型に限る。
+
+- IR を `rivus.ir/3` に上げた。値の呼び出しの callee に `func_type`(呼ばれる値の静的な型のキー)、記録 `func_type`(`id`、その型の関数 `funcs`、その型が部分型でない呼び出しの型 `not_subtype_of`)を足した。部分型かどうかは Dart の extractor が analyzer の `TypeSystem.isSubtypeOf` で決める(`extractor/dart/lib/functypes.dart`)。Go と Rust の extractor は版の文字列だけを変えた(書くものは無い)。
+- `internal/valuecalls` は、流れてきた関数のうち、呼び出しの型が `not_subtype_of` にある型の関数を外す。全部が外れるときは外さない(値は見ていないところから来ている)。記録の無い関数は外さない。
+- キーを持つのは、宣言の型が値の型と同じ関数だけ: ライブラリの関数、static のメソッド、コンストラクタ、閉包。インスタンスメソッド(`covariant` の引数で、取り出した値の型が宣言より広くなる)と、型引数を含む型(ジェネリックの関数・ジェネリックのクラスのメンバ。値の型は宣言に見えない具体化)と、解決しなかった型には付けない。別の解析のコンテキストの型どうし(`-C` が複数パッケージの親のとき)は比べない。
+- 記録の大きさ: rivus 自身の Dart extractor の IR(4.8 MB)で、`func_type` の記録は 45 行、26 KB。
+
+消えた行(2 行。ほかの行は 1 行も動かない): `functiontypealias` 27:12、`generictypealias` 27:12 → `name`(value)。
+
+数(Dart。Go は動かない。Rust は測っていない): `extra` 17 → 15。`edge` 303、`implicit_edge` 81、`static_edge` 109、`silent_miss` 0、`implicit_no_edge` 0、`static_silent_miss` 0 は同じ。値の流れ(`-numeric-taint` 付きと、`BENCH_FLOW_FLAGS=default` の既定のフラグ)の Go・Dart は `baseline.json` / `baseline-default.json` と同じ。組み合わせ(`combos.json`)も `combos-baseline.json` と同じ。

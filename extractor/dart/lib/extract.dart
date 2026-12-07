@@ -269,6 +269,7 @@ Future<void> extract(String root, StringSink sink,
   for (final id in prog.types.keys.toList()..sort()) {
     out.type(id, prog.types[id]!.toList()..sort());
   }
+  prog.funcTypes.write(out);
   prog.texts.write(out);
 }
 
