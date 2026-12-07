@@ -250,3 +250,18 @@ Rust の `-numeric-taint` 付きのジョブは見積もりの上限が 5.5 分�
 - `--offline` で 342 個全部が通った(依存が無いので取得は要らない)。
 - 時間は `Cargo.lock` を全部消してから 2 回測って 12.0 秒と 14.3 秒(同じサンドボックスの手元。見積もりの「10 秒未満」より少し長い。CI で測り直す)。
 - 終わりの条件の 3 回ずつの測り(`BENCH_LANGS=rust` で `scripts/ci/bench-flow.sh` と `scripts/ci/bench-flow-default.sh`)は、この環境では **流せなかった**: Rust のフィクスチャの解析には `rivus-rust`(nightly と crates.io が要る)が要るが、サンドボックスでは crates.io に届かず(自己署名の証明書)ビルドできなかった。競合が消えたかは、手元か CI で確かめる。
+
+## CI での実測(G15)
+
+Rust を `bench-flow`・`bench-flow-default` の matrix に足した PR の CI(run 47786677992、ubuntu-latest、`RIVUS_UNSAFE_HOST_EXEC=1`)。ジョブ全体の時間と、見積もりの比べ:
+
+| ジョブ | 実測(ジョブ全体) | 見積もり |
+| --- | ---: | ---: |
+| `bench-flow (rust)` | 3:24(最初の run は 4:45 で、キャッシュが無かった分) | 4 〜 5.5 分 |
+| `bench-flow-default (rust)` | 3:13 | 2.5 〜 4 分 |
+| `bench-flow (go)` / `(dart)` | 3:44 / 2:11 | Go 3.5 〜 4.5 分 / Dart 約 2 分 |
+| `bench-flow-default (go)` / `(dart)` | 2:15 / 2:26 | Go 2 〜 3 分 / Dart 約 1.5 分 |
+
+どのジョブも 6 分以内で、Rust の `-numeric-taint` 付きも余裕がある(「その場で手を打つ」は要らなかった)。`Cargo.lock` の競合で落ちた run は無かった(事前の生成 `rust-lockfiles.sh` が効いている)。
+
+Linux の CI では `-numeric-taint` 付きの Rust が macOS の手元と 7 行違った(`silent_miss` 367 → 360、`match` 249 → 256)。基準は CI の数にしてある。原因は調べていない。

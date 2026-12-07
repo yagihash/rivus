@@ -39,6 +39,11 @@ jobs:
       gate_failed: ${{ steps.site.outputs.gate_failed }}
     env:
       DART_SDK: 3.14.2 # the same as the job `bench-flow` of ci.yml
+      # all three languages in one job (ci.yml has a job per language): pages-build.sh reads one directory. 30 minutes hold it (about 17 to 20 are expected).
+      BENCH_LANGS: go,dart,rust
+      # Rust: the fixtures of rivus-bench are trusted code, so the extractor runs them on the host (see the job `bench-flow` of ci.yml)
+      RIVUS_UNSAFE_HOST_EXEC: '1'
+      RIVUS_RUST_EXTRACTOR: ${{ github.workspace }}/extractor/rust/target/debug/rivus-rust
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,6 +55,39 @@ jobs:
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: ${{ env.DART_SDK }}
+      # Rust: the same pinned nightly and the same built extractor as the job `test`, with the same cache keys (it only runs on a push to main, which saves them on a miss). The extractor is named by RIVUS_RUST_EXTRACTOR (env above).
+      - name: Cache the pinned nightly
+        id: rustup
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.rustup/toolchains
+          key: rustup-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}
+      - name: Install the pinned nightly
+        run: scripts/ci/test.sh rust-install
+      - name: Save the pinned nightly
+        if: steps.rustup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.rustup/toolchains
+          key: ${{ steps.rustup.outputs.cache-primary-key }}
+      - name: Hash of the source of the Rust extractor
+        id: rusthash
+        run: scripts/ci/test.sh rust-hash
+      - name: Restore the built Rust extractor
+        id: rustexe
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: rustexe-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}-${{ steps.rusthash.outputs.hash }}
+      - name: Build the Rust extractor
+        if: steps.rustexe.outputs.cache-hit != 'true'
+        run: scripts/ci/test.sh rust-build
+      - name: Save the built Rust extractor
+        if: steps.rustexe.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: ${{ steps.rustexe.outputs.cache-primary-key }}
       - name: Measure
         run: scripts/ci/bench-flow.sh bench-out
       # the flow of values with the default flags goes into bench-out/default (bench-flow.sh empties bench-out first, so this runs after it); pages-build.sh reads both
