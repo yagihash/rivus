@@ -48,7 +48,7 @@ v0.5.0 は、Dart の正解に、本体の無いコンストラクタへの呼�
 
 `static_silent_miss` 17 行(G12(Dart)で 0 になった。下の「G12(Dart)で直したもの」): すべて `implicit: true`、`kind: super-ctor` の行(クラスが持たないコンストラクタが、親クラスのコンストラクタを呼ぶ。`class Mid extends Base {...}`、`class AB extends Base with A, B {}`、`class B extends A {}` など。Base 12、Mid 4、A 1)だった。rivus はその位置に辺も uncertainty も出さなかった。同じ形の `Sub extends Box`(`extension*` の 4 フィクスチャ)には辺があったので、全部の形で出ないのではなく、`withclause`、`classtypealias`、`mixindeclaration`、`mixinonclause`、`typeliteral` のフィクスチャで出なかった。原因は、中身の無いコンストラクタ(フィールドの初期化も本体も無い)を IR に関数として出さないこと(下に書く)。暗黙の行なので、これまでの決まり(暗黙の呼び出しの抜けは `silent_miss` に混ぜない)に沿って、`silent_miss` ではなく静的の欄に数えている。
 
-実行が届かないコードの呼び出しの行もありうる(rivus-bench の DESIGN.md §3)ので、「静的」の数は「ran した呼び出し」の数ではない。基準は、いまは静的の欄を守らない。守るなら `static_edge` と `static_silent_miss` を `calls-baseline.json` に足す(PR の `-base` の検査が、基準に無い欄を 0 と読むので、足す PR は警告扱いにしないと落ちる)。それは別の PR にした。
+実行が届かないコードの呼び出しの行もありうる(rivus-bench の DESIGN.md §3)ので、「静的」の数は「ran した呼び出し」の数ではない。基準は、静的の欄のうち `static_edge`(減ったら落とす)と `static_silent_miss`(増えたら落とす)を守る(`calls-baseline.json`。Dart は `static_edge` 109、`static_silent_miss` 0。Go は静的な行が無いので 0 と 0)。`static_uncertain` は読むだけ。`implicit_no_edge` も守られている(Go も Dart も 0)。PR の `-base` の検査は、base の基準にこの 2 欄が無いとき(欄を足す PR 自身)はこの 2 欄を比べない。base に欄がある後は、欄を消すと 0 と読んで落ちる。
 
 ## (b) 正解の側の抜け: `extra_unprobed` 40 行(Dart)
 

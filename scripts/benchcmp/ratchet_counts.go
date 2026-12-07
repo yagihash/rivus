@@ -15,8 +15,19 @@ type countMetric struct {
 	higherIsBetter bool
 }
 
+// metrics is the counts of a language. A side may list fewer metrics than the other (a baseline from before a count was added): it is compared over
+// the metrics of the base side, and a metric that the other side does not list reads as 0.
+type metrics []countMetric
+
+func (m metrics) at(i int) int {
+	if i < len(m) {
+		return m[i].value
+	}
+	return 0
+}
+
 // countSet is the guarded counts of each language, in the order they are reported. Both sides of a comparison list the same metrics in the same order.
-type countSet map[string][]countMetric
+type countSet map[string]metrics
 
 func (s countSet) langs() []string {
 	names := make([]string, 0, len(s))
@@ -55,7 +66,7 @@ func checkCounts(base, now countSet, hint string) []string {
 			continue
 		}
 		for i, m := range b {
-			from, to := m.value, n[i].value
+			from, to := m.value, n.at(i)
 			switch {
 			case from == to:
 			case (to > from) == m.higherIsBetter:
@@ -92,8 +103,8 @@ func checkCountsAgainstBase(base, pr countSet) []string {
 			continue
 		}
 		for i, m := range base[l] {
-			if (p[i].value > m.value) != m.higherIsBetter && p[i].value != m.value {
-				bad = append(bad, fmt.Sprintf("%s: %s %d -> %d (worse)", l, m.name, m.value, p[i].value))
+			if v := p.at(i); (v > m.value) != m.higherIsBetter && v != m.value {
+				bad = append(bad, fmt.Sprintf("%s: %s %d -> %d (worse)", l, m.name, m.value, v))
 			}
 		}
 	}
