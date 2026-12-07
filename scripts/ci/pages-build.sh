@@ -105,7 +105,7 @@ fi
 # The scale watch of this run, as it goes into the history: the counts of work, the times and the memory of every size, and the ratios that are gated.
 scale=null
 if [ -s "$art/scale/scale.json" ]; then
-  scale=$(jq -c '{time, elapsed_seconds, ok, shapes: [.shapes[] | {name, param, limit: .max_ratio, gate, runs: [.runs[] | {n, work, duration_ms, wall_ms, peak_memory_bytes}],
+  scale=$(jq -c '{time, elapsed_seconds, ok, shapes: [.shapes[] | {name, param, limit: .max_ratio, gate} + (if .lang != null then {lang} else {} end) + {runs: [.runs[] | {n, work, duration_ms, wall_ms, peak_memory_bytes} + (if .index_ms != null then {index_ms, graph_callers_ms, graph_path_ms} else {} end)],
     ratios: [.ratios[] | select(.gated) | {metric, from_n: .from_n, to_n: .to_n, ratio, limit, infinite: (.infinite // false), ok}]}]}' "$art/scale/scale.json")
   need_nonzero "shapes of the scale watch" "$(jq '.shapes | length' <<<"$scale")"
 fi

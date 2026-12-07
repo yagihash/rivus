@@ -10,6 +10,7 @@ import (
 type ShapeResult struct {
 	Name   string   `json:"name"`
 	Param  string   `json:"param"`
+	Lang   string   `json:"lang,omitempty"` // not for Go
 	Gate   []string `json:"gate"`
 	Limit  float64  `json:"max_ratio"`
 	Runs   []Run    `json:"runs"`
@@ -77,6 +78,7 @@ func writeMarkdown(w io.Writer, rep *Report) {
 			fmt.Fprintf(w, "| %s | %d | %d | %d | %.1f |\n", s.Name, r.N, r.DurationMS, r.WallMS, float64(r.PeakMemoryBytes)/(1<<20))
 		}
 	}
+	writeGraphTimes(w, rep)
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "gated: "+strings.Join(gatedSummary(rep), "; "))
 }
@@ -87,4 +89,27 @@ func gatedSummary(rep *Report) []string {
 		out = append(out, fmt.Sprintf("%s %s ≤ %.2f", s.Name, strings.Join(s.Gate, "+"), s.Limit))
 	}
 	return out
+}
+
+// writeGraphTimes: the times of rivus index and rivus graph (recorded, never gated). Nothing is written when no run has them (the shapes of Go).
+func writeGraphTimes(w io.Writer, rep *Report) {
+	var rows []string
+	for _, s := range rep.Shapes {
+		for _, r := range s.Runs {
+			if r.IndexMS > 0 || r.CallersMS > 0 || r.PathMS > 0 {
+				rows = append(rows, fmt.Sprintf("| %s | %d | %d | %d | %d |", s.Name, r.N, r.IndexMS, r.CallersMS, r.PathMS))
+			}
+		}
+	}
+	if len(rows) == 0 {
+		return
+	}
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "### rivus index and rivus graph (wall ms; recorded, never gated)")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "| shape | N | index_ms | graph callers_ms | graph path_ms |")
+	fmt.Fprintln(w, "|---|--:|--:|--:|--:|")
+	for _, row := range rows {
+		fmt.Fprintln(w, row)
+	}
 }

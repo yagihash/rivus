@@ -118,6 +118,10 @@ Markdown の表は標準出力、JSON は `-json` のファイル。終了コー
 - `dart-chain` と `dart-nest` の `summary_steps` は、鎖の長さの 2 乗(比 約 3.9)。Go の `callchain` と同じ理由(要約が先の全部の段を持つ)で、上限は 4.3 / 4.2。
 - 外から測った時間(`wall_ms`)は、`nest` と `dispatch` で仕事の量よりずっと速く伸びる(`dispatch` N=400: `duration_ms` 292、外から 18 秒。`nest` N=400: 223 と 45 秒)。解析の前の、Dart の抽出器の時間と思われる(`rivus index` の時間を測る PR 2 で見える)。ゲートにしない。
 
+### index と graph の引きの時間(記録だけ)
+
+Dart の形では、解析のあとで同じ入力に `rivus index -no-deps -lang dart`、`rivus graph callers`(sink `package:scalegen/bench.dart#sinkString` の呼び手)、`rivus graph path`(`run.dart#run_string` から同じ sink まで)を走らせ、外から測った時間を `scale.json` の各 run の `index_ms` `graph_callers_ms` `graph_path_ms` に書く(Markdown に表が出る)。**ゲートにしない**(処理の順や計算機の状態に依るため)。引く対象は gen-scale の入力のどれにもある関数で、入力だけで決まる。コマンドが失敗したとき、呼び手や経路が 1 つもないときは「測れなかった」(終了コード 2)。Go の形では走らせず、出力は変わらない。測った例(2026-12-07、手元): `index` は 0.4〜0.6 秒、`dispatch` N=200 で 3.6 秒(抽出器の時間が伸びる。上の「わかったこと」)。graph の引きは 5〜30 ミリ秒。
+
 ### Go を gen-scale に乗り換えるとき(使ってみて)
 
 - 利点: Go と Dart と Rust で同じ形・同じ `-n` の入力が使え、形の定義を rivus の中で持たなくてよい。`flow.jsonl`(真値)が付くので、あとで再現率も同じ入力で見られる。
@@ -240,3 +244,5 @@ G7 の終わりの条件:
 ## CI と Pages
 
 `scripts/ci/scale-watch.sh <出力ディレクトリ>` が、`rivus` を作って `scalecmp` を走らせ、`scale.json` と `scale.md` を書く。`GITHUB_EVENT_NAME` が `push` でなければ、走らせずに、走らせなかったことをログに出して成功で終わる(PR の CI では走らない)。測った形の数が 0 のときは失敗。ゲートの失敗は終了コード 1。呼ぶのは `scripts/ci/pages-build.sh`(main への push でだけ動く `pages` ワークフロー)で、結果は `history.jsonl` の行の `scale` の欄に入り、Pages の「規模の見張り」の節に出る。
+
+main への push の見張り(`scale-watch.sh`)は、`shapes.json` と `shapes-dart.json` の両方を測る(`-config` はコンマで区切って複数のファイルを取れる。形の名前は重ならない)。Dart の形があるときは、Dart の抽出器(`RIVUS_DART_EXTRACTOR`、PATH の `rivus-dart`、runner では同じ job の `bench-flow` が作ったもの、どれもなければここで `dart compile exe`)が要る。Dart の形が 0 のとき、`index` の時間が 1 つもないときは失敗する。`history.jsonl` の `scale` の形は、Dart のものに `lang` があり、run に `index_ms` `graph_callers_ms` `graph_path_ms` がある(Go のものは変わらない)。Pages の「規模の見張り」の表に、Dart の形と index の推移の列が出る。
