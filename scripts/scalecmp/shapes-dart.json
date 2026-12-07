@@ -1,0 +1,11 @@
+{
+  "defaults": {"gen": "rivus-bench", "lang": "dart", "param": "n", "steps": 3, "record": ["functions", "passes", "reanalyses", "adds_total", "summary_elems", "summary_steps", "levels", "largest_scc"], "gate": ["reanalyses", "adds_total", "summary_elems", "summary_steps"], "max_ratio": 2.5},
+  "shapes": [
+    {"name": "dart-chain", "gen_shapes": "chain", "base": 100, "limits": {"reanalyses": 2.3, "adds_total": 2.3, "summary_elems": 2.3, "summary_steps": 4.3}},
+    {"name": "dart-scc", "gen_shapes": "scc", "base": 16, "gate": ["summary_elems", "summary_steps"], "limits": {"summary_elems": 2.3, "summary_steps": 2.3}},
+    {"name": "dart-callsites", "gen_shapes": "callsites", "base": 100, "limits": {"reanalyses": 2.3, "adds_total": 2.3, "summary_elems": 2.3, "summary_steps": 2.3}},
+    {"name": "dart-nest", "gen_shapes": "nest", "base": 50, "gate": ["reanalyses", "summary_elems", "summary_steps"], "limits": {"reanalyses": 2.3, "summary_elems": 2.3, "summary_steps": 4.2}},
+    {"name": "dart-dispatch", "gen_shapes": "dispatch", "base": 50, "limits": {"reanalyses": 2.3, "adds_total": 2.3, "summary_elems": 2.3, "summary_steps": 2.3}},
+    {"name": "dart-closure", "gen_shapes": "closure", "base": 100, "limits": {"reanalyses": 2.3, "adds_total": 2.3, "summary_elems": 2.3, "summary_steps": 2.3}}
+  ]
+}

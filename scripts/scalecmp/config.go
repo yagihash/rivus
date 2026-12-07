@@ -11,9 +11,14 @@ import (
 // Shape is one row of the configuration: a shape of goscalegen and the parameter that makes it bigger.
 // A field left out takes the value of "defaults".
 type Shape struct {
-	Name      string         `json:"name"`
-	GenShapes string         `json:"gen_shapes"` // -shapes of goscalegen
-	Param     string         `json:"param"`      // the flag of goscalegen that grows (without the dash)
+	Name string `json:"name"`
+	// Gen is the generator of the input: "goscalegen" (the default; internal/testutil/goscalegen, Go only) or "rivus-bench" (the
+	// `harness gen-scale` of rivus-bench, at the commit of scripts/bench/rivus-bench.version). Lang is the language of the input:
+	// "go" (the default) or "dart". It is the language rivus is run with, too.
+	Gen       string         `json:"gen"`
+	Lang      string         `json:"lang"`
+	GenShapes string         `json:"gen_shapes"` // -shapes of goscalegen, -shape of gen-scale
+	Param     string         `json:"param"`      // the flag of the generator that grows (without the dash; "n" for gen-scale)
 	Base      int            `json:"base"`       // N
 	Steps     int            `json:"steps"`      // sizes: N, 2N, ... (2^(steps-1))N
 	Fixed     map[string]int `json:"fixed"`      // the other flags of goscalegen; the ones of the shape win
@@ -62,6 +67,10 @@ func (c *Config) resolve() error {
 	for i := range c.Shapes {
 		s := &c.Shapes[i]
 		d := c.Defaults
+		s.Gen, s.Lang = firstOf(s.Gen, d.Gen, genGoscalegen), firstOf(s.Lang, d.Lang, "go")
+		if s.Param == "" {
+			s.Param = d.Param
+		}
 		if s.Steps == 0 {
 			s.Steps = d.Steps
 		}
@@ -87,6 +96,12 @@ func (c *Config) resolve() error {
 			return fmt.Errorf("shape %d: no name", i)
 		case seen[s.Name]:
 			return fmt.Errorf("shape %s: twice", s.Name)
+		case s.Gen != genGoscalegen && s.Gen != genBench:
+			return fmt.Errorf("shape %s: gen must be %s or %s, not %q", s.Name, genGoscalegen, genBench, s.Gen)
+		case s.Lang != "go" && s.Lang != "dart":
+			return fmt.Errorf("shape %s: lang must be go or dart, not %q", s.Name, s.Lang)
+		case s.Gen == genGoscalegen && s.Lang != "go":
+			return fmt.Errorf("shape %s: goscalegen makes Go only; use gen %s for %s", s.Name, genBench, s.Lang)
 		case s.GenShapes == "" || s.Param == "":
 			return fmt.Errorf("shape %s: gen_shapes and param are needed", s.Name)
 		case s.Base <= 0:
@@ -130,9 +145,26 @@ func (s *Shape) sizes() []int {
 	return out
 }
 
-// genArgs are the flags of goscalegen for size n; sorted, so that the same size is the same command.
+const (
+	genGoscalegen = "goscalegen"
+	genBench      = "rivus-bench"
+)
+
+func firstOf(vs ...string) string {
+	for _, v := range vs {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// genArgs are the flags of the generator for size n; sorted, so that the same size is the same command.
 func (s *Shape) genArgs(out string, n int) []string {
 	args := []string{"-out", out, "-shapes", s.GenShapes, "-" + s.Param, fmt.Sprint(n)}
+	if s.Gen == genBench {
+		args = []string{"gen-scale", "-lang", s.Lang, "-shape", s.GenShapes, "-out", out, "-" + s.Param, fmt.Sprint(n)}
+	}
 	keys := make([]string, 0, len(s.Fixed))
 	for k := range s.Fixed {
 		keys = append(keys, k)

@@ -90,18 +90,18 @@ func tail(s string, n int) string {
 	return s
 }
 
-// measure writes the input of the shape at size n under work and runs rivus on it.
-func measure(ctx context.Context, gen, rivus, work string, s *Shape, n int) (Run, error) {
+// measure writes the input of the shape at size n under work (MkdirTemp: its path is not the same twice) and runs rivus on it.
+func measure(ctx context.Context, t *tools, rivus, work string, s *Shape, n int) (Run, error) {
 	dir, err := os.MkdirTemp(work, fmt.Sprintf("%s-%d-", s.Name, n))
 	if err != nil {
 		return Run{}, err
 	}
 	defer os.RemoveAll(dir)
-	if _, err := command(ctx, "", gen, s.genArgs(dir, n)...); err != nil {
-		return Run{}, fmt.Errorf("goscalegen: %w", err)
+	if err := t.generate(ctx, s, dir, n); err != nil {
+		return Run{}, err
 	}
 	t0 := time.Now()
-	out, err := command(ctx, dir, rivus, rivusArgs...)
+	out, err := command(ctx, dir, rivus, s.rivusArgs()...)
 	wall := time.Since(t0)
 	if err != nil {
 		return Run{}, fmt.Errorf("rivus: %w", err)
