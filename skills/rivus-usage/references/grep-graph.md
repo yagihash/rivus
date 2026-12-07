@@ -38,4 +38,11 @@ Go の std が、渡されたものに対して自分のコードで呼ぶもの
 - `graph` の辺に `"kind": "implicit"` と `candidates` が付く。この辺を通る path の `certainty` は `uncertain`(候補が多ければ `hub`)で、`certain` にはならない。上の例の `Fmt` から `lib.Sink` への path が、そうである(`fmt.Println` が `String()` を呼ぶ)。
 - `rivus graph calls` では、その行に `"implicit": true` が付く。型や関数値が分からず、ほかにも呼びうるときは、その呼び出しに `"unresolved": "implicit_callee_unknown"`(`callee` なし)の行が付く。`path` はこれを出さないので、道がないと言う前に `calls` で見る。
 - `analyze` では、この呼び先の中にある sink に値が届き、finding が出る。解けなかった所は uncertainty(`implicit_callee_unknown`、`dynamic_dispatch` など。`references/output.md`)で言う。
-- Dart のコアライブラリのコールバック(`forEach`、`map`、`where`、`List.sort` など)は、今は `graph` に閉包への辺がない。呼ぶ位置に印が付くだけで、`path` はその先へ辿れない。`analyze` は、モデルの行で、閉包に値を流す。Dart で `graph` の道が切れたら、`analyze` で確かめる。
+- Dart のコアライブラリのコールバック(`forEach`、`map`、`where`、`List.sort` など)は、`graph` に閉包・tear-off・コンストラクタへの辺が出る。辺は `"kind": "implicit"`、`calls` の行は `"implicit": true` で、Go の `fmt` などと同じ印である。辺は、組み込みモデルの `calls` の行(`analyze` が読む表と同じもの)から作る。渡された関数の値が 1 つに決められないとき(引数、フィールド、複数の候補)は、辺を黙って落とさず、その呼び出しに `"unresolved": "implicit_callee_unknown"` の行が付く。
+- 呼ばれる側の戻り値は、`analyze` で呼んだ側の結果に流れる。Go では、`fmt` が呼ぶ `String()`・`Error()`・`GoString()` の戻り値が、`Sprint*`・`Errorf`・`Append*` の結果、`Fprint*` の書き出し先、`errors.Unwrap` の結果に入る(source を返す `String()` の結果が sink に届けば finding が出る)。Dart では、補間 `'x ${t}'` が呼ぶ `t.toString()` の戻り値が、補間の文字列に入る。戻り値が結果に入らないもの(`errors.Is`・`errors.As` は bool とポインタ、`sort.*`、結果のない `fmt.Print*`)は、戻り値を使わない。
+
+```sh example
+rivus analyze -rules rules.yaml -categories test -detail summary ./cases/stdcallsret
+```
+
+- 残る食い違い: `graph` は辺があるだけで値の流れは言わない(`"flows": "not_checked"`)。呼び先が決められない所は、`graph` では `implicit_callee_unknown`、`analyze` では uncertainty(`implicit_callee_unknown`、`dynamic_dispatch`)で言い、どちらも道や finding が無いことを「届かない」とは読まない。`graph` の辺があっても `analyze` の finding が出ないことはある(値が呼び先に届かない、型が決められない、など)。そのときは `analyze` の `uncertainties` を読む。
