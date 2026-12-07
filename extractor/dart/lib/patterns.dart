@@ -76,11 +76,12 @@ extension PatternLowering on FnLower {
         final c = expr(p.operand);
         // `v < c`: an operator that some code defines is a call of its body
         final m = p.element;
-        if (m != null && _hasBodyHere(this, m)) {
+        if (m != null && p.operator.lexeme != '!=' && _hasBodyHere(this, m)) {
           final r = _call(this, m, v, [c], null, p, at);
           _test(r, fail, at);
           break;
         }
+        // `v != c` is `!(v == c)`: `p.element` of it is the `==`, so a user-defined one is not called
         final r = _boolLocal();
         emit('binop', dsts: [r], args: [v, c], at: at, more: {'operator': p.operator.lexeme});
         _test(r, fail, at);

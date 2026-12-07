@@ -222,6 +222,7 @@ Future<void> extract(String root, StringSink sink,
       // A package of the project that lies outside -C (a path: dependency, a member of a workspace) is
       // project code when its directory is under -allow-deps-under: its sites are listed.
       final project = !p.isWithin(root, path) && _isAllowedProjectPath(path, allowDepsUnder);
+      if (project == false) prog.depFiles.add(path);
       units.add(UnitInfo(prog, p.isWithin(root, path) ? p.relative(path, from: root) : path, r.unit, r.content, r.lineInfo, dep: !project));
     }
   }
