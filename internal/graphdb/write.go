@@ -109,15 +109,7 @@ type Counts struct {
 }
 
 // LangOf tells the language of a function by its ID.
-func LangOf(fid string) string {
-	switch {
-	case strings.HasPrefix(fid, "package:"), strings.HasPrefix(fid, "file:"), strings.HasPrefix(fid, "dart:"):
-		return "dart"
-	case strings.Contains(fid, "::"):
-		return "rust"
-	}
-	return "go"
-}
+func LangOf(fid string) string { return ir.LangOf(ir.FuncID(fid)) }
 
 // Write makes the file at path (a file already there is replaced): the data is
 // written to a file beside it, which is moved into place when it is complete,

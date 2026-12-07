@@ -258,7 +258,7 @@ func (e *Engine) Callers(target string, o Options) (*CallersResult, error) {
 		}
 	}
 	if dynamicSeen {
-		g.Hints = append(g.Hints, "an edge of kind interface or value is one of \"candidates\" the call may reach: the caller may call this function, not certainly")
+		g.Hints = append(g.Hints, "an edge of kind interface, value or implicit is one of \"candidates\" the call may reach: the caller may call this function, not certainly")
 	}
 	e.refHints(g, &o, refsSeen, true)
 	if tg.Builtin > 0 {

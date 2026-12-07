@@ -243,16 +243,16 @@ func askedSignature(name string, sig *types.Signature) bool {
 // that prints a string (%v %s %x %X %q), Error, or String when there is no Error; GoString with %#v (which calls neither of the two). The format string tells
 // which verbs there are, when it is a constant.
 func (r *implicitResult) fmtCall(rule stdRule, args []ssa.Value) {
-	stringVerb, goVerb := true, true
+	stringVerb, goVerb, anyVerb := true, true, true
 	if rule.format >= 0 {
-		stringVerb, goVerb = false, false
+		stringVerb, goVerb, anyVerb = false, false, false
 		if rule.format >= len(args) {
 			return
 		}
 		if k, ok := args[rule.format].(*ssa.Const); ok && k.Value != nil && k.Value.Kind() == constant.String {
-			stringVerb, goVerb = verbsOf(constant.StringVal(k.Value))
+			stringVerb, goVerb, anyVerb = verbsOf(constant.StringVal(k.Value))
 		} else {
-			stringVerb, goVerb = true, true
+			stringVerb, goVerb, anyVerb = true, true, true
 		}
 	}
 	ts, ok := variadicTypes(args[rule.operand], 0)
@@ -261,11 +261,15 @@ func (r *implicitResult) fmtCall(rule stdRule, args []ssa.Value) {
 		return
 	}
 	for _, t := range ts {
-		r.fmtOperand(t, stringVerb, goVerb)
+		r.fmtOperand(t, stringVerb, goVerb, anyVerb)
 	}
 }
 
-func (r *implicitResult) fmtOperand(t types.Type, stringVerb, goVerb bool) {
+func (r *implicitResult) fmtOperand(t types.Type, stringVerb, goVerb, anyVerb bool) {
+	// fmt calls Format for every verb but %T and %p (which print the type and the address, and call no method)
+	if !anyVerb {
+		return
+	}
 	if r.method(t, "Format") {
 		return
 	}
@@ -330,8 +334,9 @@ func mayPrintInner(t types.Type, depth int, seen map[types.Type]bool) bool {
 }
 
 // verbsOf reads the verbs of a format string and says whether one of them prints a string
-// with the methods (v s x X q, and w of Errorf) and whether one is %#v.
-func verbsOf(s string) (stringVerb, goVerb bool) {
+// with the methods (v s x X q, and w of Errorf), whether one is %#v, and whether there is a verb that calls Format
+// (every verb but %T, %p and %%).
+func verbsOf(s string) (stringVerb, goVerb, anyVerb bool) {
 	for i := 0; i < len(s); i++ {
 		if s[i] != '%' {
 			continue
@@ -347,6 +352,9 @@ func verbsOf(s string) (stringVerb, goVerb bool) {
 		if i >= len(s) {
 			break
 		}
+		if s[i] != 'T' && s[i] != 'p' && s[i] != '%' {
+			anyVerb = true
+		}
 		switch s[i] {
 		case 'v':
 			if sharp {
@@ -358,7 +366,7 @@ func verbsOf(s string) (stringVerb, goVerb bool) {
 			stringVerb = true
 		}
 	}
-	return stringVerb, goVerb
+	return stringVerb, goVerb, anyVerb
 }
 
 // chainCall adds the methods that the function asks of the error and of what it wraps. When an error has Unwrap,
