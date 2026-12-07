@@ -227,8 +227,7 @@ func (s *state) transfer(in *sg.Instr) {
 			for _, l := range base {
 				s.put(Loc{l.Root, pathJoin(l.Path, "[k]")}, s.flatten(s.locs(in.Args[1])), s.whyFn(in, "map key"))
 			}
-			s.store(in, base, in.Args[2], "[]", nil)
-			return
+			// the value: a constant key that has a cell of its own (goir/mapelem.go) is written there, any other key to "[]"
 		}
 		s.store(in, s.elemLocs(in, base, pointerLike(in.Args[2])), in.Args[2], "", nil)
 
