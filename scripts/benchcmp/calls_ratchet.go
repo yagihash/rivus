@@ -128,7 +128,12 @@ const callsUpdateHint = "to take the new numbers as the baseline: benchcmp calls
 
 // CheckCallsRatchet compares the counts of now with the baseline; see checkCounts.
 func CheckCallsRatchet(base, now CallsRatchetFile) []string {
-	return checkCounts(base.counts(), now.counts(), callsUpdateHint)
+	return CheckCallsRatchetLangs(base, now, nil)
+}
+
+// CheckCallsRatchetLangs is CheckCallsRatchet for the languages in langs only (see checkCountsLangs).
+func CheckCallsRatchetLangs(base, now CallsRatchetFile, langs []string) []string {
+	return checkCountsLangs(base.counts(), now.counts(), callsUpdateHint, langs)
 }
 
 // CheckCallsBaselineAgainstBase: a pull request must not make calls-baseline.json worse than the one of its base; see checkCountsAgainstBase.
@@ -159,7 +164,17 @@ func callsRatchetMain(args []string, stdout, stderr io.Writer) int {
 	update := fs.Bool("update", false, "write the counts into the baseline (the languages that are not in calls.json are kept)")
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
 	warn := fs.Bool("warn", false, "with -base: a baseline that is worse is a warning, not a failure")
+	langsFlag := fs.String("langs", "", "check only these languages (comma-separated; a job that measures a subset of them). Each must be measured and in the baseline")
 	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	langs, err := parseRatchetLangs(*langsFlag)
+	if err != nil {
+		fmt.Fprintln(stderr, "benchcmp calls-ratchet:", err)
+		return 2
+	}
+	if langs != nil && (*update || *baseBaseline != "") {
+		fmt.Fprintln(stderr, "benchcmp calls-ratchet: -langs cannot be used with -update or -base")
 		return 2
 	}
 	fail := func(err error) int {
@@ -246,7 +261,7 @@ func callsRatchetMain(args []string, stdout, stderr io.Writer) int {
 	if base, err = readCallsBaselineFile(*basePath); err != nil {
 		return fail(err)
 	}
-	if bad := CheckCallsRatchet(base, now); len(bad) > 0 {
+	if bad := CheckCallsRatchetLangs(base, now, langs); len(bad) > 0 {
 		fmt.Fprintln(stderr, "benchcmp calls-ratchet: FAIL")
 		for _, s := range bad {
 			fmt.Fprintln(stderr, s)

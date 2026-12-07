@@ -24,7 +24,7 @@ done
 benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
 ratchet_status=0
-ratchet_out=$("$benchcmp" ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline-default.json 2>&1) || ratchet_status=$?
+ratchet_out=$("$benchcmp" ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline-default.json -langs "$BENCH_LANGS" 2>&1) || ratchet_status=$?
 printf '%s\n' "$ratchet_out" | tee -a "$out/summary.md" >&2
 
 bench_ratchet_base "benchcmp ratchet -base (default flags)" scripts/bench/baseline-default.json "$out/rows.tsv" "$benchcmp" "$work" skip
