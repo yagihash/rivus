@@ -16,15 +16,18 @@ cmd/rivus.runAnalyze -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runAnalyze -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runAnalyze -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runAnalyze -> (*cmd/rivus.analyzeOpts).extractInto [os/exec.Command]  # the extractor command of -extractor (or -lang) is run: the same flow as extractRaw before the function was renamed
+cmd/rivus.runAnalyze -> (*cmd/rivus.common).loadRules [os.OpenFile]  # a rule file of the project (-C) is opened with O_NONBLOCK to look at its kind before it is read (only a regular file is read): the same flow as os.Open on the line of the other rule files, what the flag says reaches the file that rivus reads
 cmd/rivus.runAnalyze -> (*cmd/rivus.common).loadRules [os.Open]  # the rule files that the flags name (-rules, -rules-dir) are opened to be read: what the flags say reaches the file that rivus reads
 cmd/rivus.runAnalyze -> (*cmd/rivus.common).projectRuleFiles [os.ReadDir]  # the directory of -C is listed to find the rule files of the project: the path of the project is what the flag says
 cmd/rivus.runAnalyze -> (*cmd/rivus.isolationOpts).extractRustSandboxedTo [os.MkdirAll]  # the directories of the isolation of the Rust extractor are made under the paths that the flags name (-isolation-*, -C): ADR-093, the same group as isolate.go
 cmd/rivus.runAnalyze -> (*cmd/rivus.isolationOpts).extractRustSandboxedTo [os.ReadFile]  # the files of the project (-C) that the isolation reads to decide what to give the sandbox: ADR-093, the same group as isolate.go
+cmd/rivus.runAnalyze -> (*cmd/rivus.keyCtx).extractorConfig [os.ReadFile]  # analyze -graph writes the graph that rivus index writes: its key reads the configuration of the extractor that the flags name, as runIndex does
 cmd/rivus.runAnalyze -> cmd/rivus.cargoLockVersions [os.ReadFile]  # Cargo.lock in the directory of -C is read for the versions of the crates (summary.unverified_versions)
 cmd/rivus.runAnalyze -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.lock and the configuration of the project (-C) are read to decide the volumes of the sandbox: ADR-093
 cmd/rivus.runAnalyze -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.lock and the configuration of the project (-C) are read to decide the volumes of the sandbox: ADR-093
 cmd/rivus.runAnalyze -> cmd/rivus.dartLockVersions [os.ReadFile]  # pubspec.lock in the directory of -C is read for the versions of the packages (summary.unverified_versions)
 cmd/rivus.runAnalyze -> cmd/rivus.dartSDKConstraint [os.ReadFile]  # pubspec.yaml in the directory of -C is read for the sdk constraint (summary.dart_version)
+cmd/rivus.runAnalyze -> cmd/rivus.dropConfigOfCargoHome [os.ReadDir]  # the Cargo home of the run is listed to find the entries whose name begins with config or credentials (a prefix of the name, not a pattern), before os.RemoveAll on the line beside it: the same flow, the Cargo home is under RIVUS_RUST_DATA_DIR and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runAnalyze -> cmd/rivus.dropConfigOfCargoHome [os.RemoveAll]  # the entries of the Cargo home of the run whose name begins with config or credentials are removed before the sandbox starts, a directory with what is in it; the Cargo home is under RIVUS_RUST_DATA_DIR (a variable the user sets), and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runAnalyze -> cmd/rivus.planFetch [os.ReadFile]  # Cargo.lock of the project (-C) is read to plan the fetch of the crates: ADR-093
 cmd/rivus.runAnalyze -> cmd/rivus.projectToolchain [os.ReadFile]  # the toolchain file of the project (-C) is read to choose the toolchain of the run: ADR-093
@@ -32,8 +35,15 @@ cmd/rivus.runAnalyze -> cmd/rivus.projectToolchain [os.ReadFile]  # the toolchai
 cmd/rivus.runAnalyze -> cmd/rivus.readIR [os.Open]
 cmd/rivus.runAnalyze -> cmd/rivus.readIRSpill [os.Open]  # the file that holds the IR beside the run is opened to be read back (the spill of ADR-123; the path comes from the flags of the run): the same flow as readIR
 cmd/rivus.runAnalyze -> cmd/rivus.runExtractorVersion [os/exec.CommandContext]  # the extractor command of -extractor (or -lang) is run with its version flag, to read the hash of its source before the analysis (ADR-126): what the flag names is what runs
+cmd/rivus.runAnalyze -> cmd/rivus.runVersion [os/exec.CommandContext]  # analyze -graph writes the graph that rivus index writes: its key runs the extractor command that the flag names for its version, as runIndex does (R-03, ADR-066)
 cmd/rivus.runAnalyze -> internal/frontend/gossa.countTestFiles [os.ReadDir]
+cmd/rivus.runAnalyze -> internal/graphdb.Write [os.Chmod]  # analyze -graph writes the graph file that -graph names, as runIndex does: the same flows as runIndex -> graphdb.Write
+cmd/rivus.runAnalyze -> internal/graphdb.Write [os.CreateTemp]  # analyze -graph: the temporary file beside the graph file that -graph names, as runIndex does
+cmd/rivus.runAnalyze -> internal/graphdb.Write [os.MkdirAll]  # analyze -graph: the directory of the graph file that -graph names, as runIndex does
+cmd/rivus.runAnalyze -> internal/graphdb.Write [os.Rename]  # analyze -graph: the temporary file is moved to the graph file that -graph names, as runIndex does
+cmd/rivus.runAnalyze -> internal/graphdb.Write$1 [os.Remove]  # analyze -graph: the temporary file beside the graph file that -graph names is removed when the write fails, as runIndex does
 cmd/rivus.runAnalyze -> internal/graphdb.hashFile [os.Open]
+cmd/rivus.runAnalyze -> internal/graphdb.hashFile [os.Open]  # the second os.Open of hashFile: a link in the tree of the project (-C) that leads to a file is hashed with the content of that file (graphdb.HashFiles), the same flow as the os.Open of a file on the line before
 cmd/rivus.runAnalyze -> internal/vcs.findGitDir [os.ReadFile]  # the .git file of the project (-C) is read to find the Git directory (a worktree has a file there): the path of the project is what the flag says
 cmd/rivus.runAnalyze -> internal/vcs.readHead [os.ReadFile]  # HEAD, the refs and packed-refs of the Git directory of the project (-C) are read for the commit of the report: the path of the project is what the flag says
 cmd/rivus.runAnalyze -> internal/vcs.readHead [os.ReadFile]  # HEAD, the refs and packed-refs of the Git directory of the project (-C) are read for the commit of the report: the path of the project is what the flag says
@@ -44,6 +54,7 @@ cmd/rivus.runExtract -> (*cmd/rivus.isolationOpts).extractRustSandboxedTo [os.Mk
 cmd/rivus.runExtract -> (*cmd/rivus.isolationOpts).extractRustSandboxedTo [os.ReadFile]  # the files of the project (-C) that the isolation reads to decide what to give the sandbox: ADR-093, the same group as isolate.go
 cmd/rivus.runExtract -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.lock and the configuration of the project (-C) are read to decide the volumes of the sandbox: ADR-093
 cmd/rivus.runExtract -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.lock and the configuration of the project (-C) are read to decide the volumes of the sandbox: ADR-093
+cmd/rivus.runExtract -> cmd/rivus.dropConfigOfCargoHome [os.ReadDir]  # the Cargo home of the run is listed to find the entries whose name begins with config or credentials (a prefix of the name, not a pattern), before os.RemoveAll on the line beside it: the same flow, the Cargo home is under RIVUS_RUST_DATA_DIR and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runExtract -> cmd/rivus.dropConfigOfCargoHome [os.RemoveAll]  # the entries of the Cargo home of the run whose name begins with config or credentials are removed before the sandbox starts, a directory with what is in it; the Cargo home is under RIVUS_RUST_DATA_DIR (a variable the user sets), and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runExtract -> cmd/rivus.planFetch [os.ReadFile]  # Cargo.lock of the project (-C) is read to plan the fetch of the crates: ADR-093
 cmd/rivus.runExtract -> cmd/rivus.projectToolchain [os.ReadFile]  # the toolchain file of the project (-C) is read to choose the toolchain of the run: ADR-093
@@ -53,26 +64,33 @@ cmd/rivus.runGraphInfo -> (*cmd/rivus.common).projectRuleFiles [os.ReadDir]  # t
 cmd/rivus.runGraphInfo -> (*cmd/rivus.keyCtx).extractorConfig [os.ReadFile]
 cmd/rivus.runGraphInfo -> cmd/rivus.runVersion [os/exec.CommandContext]
 cmd/rivus.runGraphInfo -> internal/graphdb.hashFile [os.Open]
+cmd/rivus.runGraphInfo -> internal/graphdb.hashFile [os.Open]  # the second os.Open of hashFile: a link in the tree of the project (-C) that leads to a file is hashed with the content of that file (graphdb.HashFiles), the same flow as the os.Open of a file on the line before
 cmd/rivus.runGraphQuery -> (*cmd/rivus.common).projectRuleFiles [os.ReadDir]  # the directory of -C is listed to find the rule files of the project: the path of the project is what the flag says
 cmd/rivus.runGraphQuery -> (*cmd/rivus.keyCtx).extractorConfig [os.ReadFile]
 cmd/rivus.runGraphQuery -> cmd/rivus.runVersion [os/exec.CommandContext]
 cmd/rivus.runGraphQuery -> internal/graphdb.hashFile [os.Open]
+cmd/rivus.runGraphQuery -> internal/graphdb.hashFile [os.Open]  # the second os.Open of hashFile: a link in the tree of the project (-C) that leads to a file is hashed with the content of that file (graphdb.HashFiles), the same flow as the os.Open of a file on the line before
 cmd/rivus.runIndex -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runIndex -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runIndex -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runIndex -> (*cmd/rivus.analyzeOpts).extractInto [os/exec.Command]  # the extractor command of -extractor (or -lang) is run: the same flow as extractRaw before the function was renamed
+cmd/rivus.runIndex -> (*cmd/rivus.common).loadRules [os.OpenFile]  # a rule file of the project (-C) is opened with O_NONBLOCK to look at its kind before it is read (only a regular file is read): the same flow as os.Open on the line of the other rule files, what the flag says reaches the file that rivus reads
 cmd/rivus.runIndex -> (*cmd/rivus.common).loadRules [os.Open]  # the rule files that the flags name (-rules, -rules-dir) are opened to be read: what the flags say reaches the file that rivus reads
 cmd/rivus.runIndex -> (*cmd/rivus.common).projectRuleFiles [os.ReadDir]  # the directory of -C is listed to find the rule files of the project: the path of the project is what the flag says
 cmd/rivus.runIndex -> (*cmd/rivus.isolationOpts).extractRustSandboxedTo [os.MkdirAll]  # the directories of the isolation of the Rust extractor are made under the paths that the flags name (-isolation-*, -C): ADR-093, the same group as isolate.go
 cmd/rivus.runIndex -> (*cmd/rivus.isolationOpts).extractRustSandboxedTo [os.ReadFile]  # the files of the project (-C) that the isolation reads to decide what to give the sandbox: ADR-093, the same group as isolate.go
 cmd/rivus.runIndex -> (*cmd/rivus.keyCtx).extractorConfig [os.ReadFile]
+cmd/rivus.runIndex -> (*internal/report.Report).Save [os.Chmod]  # the temporary file of the report of -o is made private (0600: it holds snippets of the source) before it is moved into place
+cmd/rivus.runIndex -> (*internal/report.Report).Save [os.CreateTemp]  # the report of -o is written to a temporary file beside it and moved into place (0600, so that a run that stops half way leaves no half of a JSON): it took the place of os.WriteFile
 cmd/rivus.runIndex -> (*internal/report.Report).Save [os.MkdirAll]
-cmd/rivus.runIndex -> (*internal/report.Report).Save [os.WriteFile]
+cmd/rivus.runIndex -> (*internal/report.Report).Save [os.Remove]  # the temporary file beside the report of -o is removed when the write fails
+cmd/rivus.runIndex -> (*internal/report.Report).Save [os.Rename]  # the temporary file is moved to the report that -o names, when it is complete
 cmd/rivus.runIndex -> cmd/rivus.cargoLockVersions [os.ReadFile]  # Cargo.lock in the directory of -C is read for the versions of the crates (summary.unverified_versions)
 cmd/rivus.runIndex -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.lock and the configuration of the project (-C) are read to decide the volumes of the sandbox: ADR-093
 cmd/rivus.runIndex -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.lock and the configuration of the project (-C) are read to decide the volumes of the sandbox: ADR-093
 cmd/rivus.runIndex -> cmd/rivus.dartLockVersions [os.ReadFile]  # pubspec.lock in the directory of -C is read for the versions of the packages (summary.unverified_versions)
 cmd/rivus.runIndex -> cmd/rivus.dartSDKConstraint [os.ReadFile]  # pubspec.yaml in the directory of -C is read for the sdk constraint (summary.dart_version)
+cmd/rivus.runIndex -> cmd/rivus.dropConfigOfCargoHome [os.ReadDir]  # the Cargo home of the run is listed to find the entries whose name begins with config or credentials (a prefix of the name, not a pattern), before os.RemoveAll on the line beside it: the same flow, the Cargo home is under RIVUS_RUST_DATA_DIR and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runIndex -> cmd/rivus.dropConfigOfCargoHome [os.RemoveAll]  # the entries of the Cargo home of the run whose name begins with config or credentials are removed before the sandbox starts, a directory with what is in it; the Cargo home is under RIVUS_RUST_DATA_DIR (a variable the user sets), and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runIndex -> cmd/rivus.planFetch [os.ReadFile]  # Cargo.lock of the project (-C) is read to plan the fetch of the crates: ADR-093
 cmd/rivus.runIndex -> cmd/rivus.projectToolchain [os.ReadFile]  # the toolchain file of the project (-C) is read to choose the toolchain of the run: ADR-093
@@ -88,6 +106,7 @@ cmd/rivus.runIndex -> internal/graphdb.Write [os.MkdirAll]
 cmd/rivus.runIndex -> internal/graphdb.Write [os.Rename]
 cmd/rivus.runIndex -> internal/graphdb.Write$1 [os.Remove]
 cmd/rivus.runIndex -> internal/graphdb.hashFile [os.Open]
+cmd/rivus.runIndex -> internal/graphdb.hashFile [os.Open]  # the second os.Open of hashFile: a link in the tree of the project (-C) that leads to a file is hashed with the content of that file (graphdb.HashFiles), the same flow as the os.Open of a file on the line before
 cmd/rivus.runIndex -> internal/vcs.findGitDir [os.ReadFile]  # the .git file of the project (-C) is read to find the Git directory (a worktree has a file there): the path of the project is what the flag says
 cmd/rivus.runIndex -> internal/vcs.readHead [os.ReadFile]  # HEAD, the refs and packed-refs of the Git directory of the project (-C) are read for the commit of the report: the path of the project is what the flag says
 cmd/rivus.runIndex -> internal/vcs.readHead [os.ReadFile]  # HEAD, the refs and packed-refs of the Git directory of the project (-C) are read for the commit of the report: the path of the project is what the flag says
@@ -97,6 +116,7 @@ cmd/rivus.runModelsCoverage -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runModelsCoverage -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runModelsCoverage -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runModelsCoverage -> (*cmd/rivus.analyzeOpts).extractInto [os/exec.Command]  # the extractor command of -extractor (or -lang) is run: the same flow as extractRaw before the function was renamed
+cmd/rivus.runModelsCoverage -> (*cmd/rivus.common).loadRules [os.OpenFile]  # a rule file of the project (-C) is opened with O_NONBLOCK to look at its kind before it is read (only a regular file is read): the same flow as os.Open on the line of the other rule files, what the flag says reaches the file that rivus reads
 cmd/rivus.runModelsCoverage -> (*cmd/rivus.common).loadRules [os.Open]  # the rule files that the flags name (-rules, -rules-dir) are opened to be read: what the flags say reaches the file that rivus reads
 cmd/rivus.runModelsCoverage -> (*cmd/rivus.common).projectRuleFiles [os.ReadDir]  # the directory of -C is listed to find the rule files of the project: the path of the project is what the flag says
 cmd/rivus.runModelsCoverage -> (*cmd/rivus.isolationOpts).extractRustSandboxedTo [os.MkdirAll]  # the directories of the isolation of the Rust extractor are made under the paths that the flags name (-isolation-*, -C): ADR-093, the same group as isolate.go
@@ -106,6 +126,7 @@ cmd/rivus.runModelsCoverage -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.
 cmd/rivus.runModelsCoverage -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.lock and the configuration of the project (-C) are read to decide the volumes of the sandbox: ADR-093
 cmd/rivus.runModelsCoverage -> cmd/rivus.dartLockVersions [os.ReadFile]  # pubspec.lock in the directory of -C is read for the versions of the packages (summary.unverified_versions)
 cmd/rivus.runModelsCoverage -> cmd/rivus.dartSDKConstraint [os.ReadFile]  # pubspec.yaml in the directory of -C is read for the sdk constraint (summary.dart_version)
+cmd/rivus.runModelsCoverage -> cmd/rivus.dropConfigOfCargoHome [os.ReadDir]  # the Cargo home of the run is listed to find the entries whose name begins with config or credentials (a prefix of the name, not a pattern), before os.RemoveAll on the line beside it: the same flow, the Cargo home is under RIVUS_RUST_DATA_DIR and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runModelsCoverage -> cmd/rivus.dropConfigOfCargoHome [os.RemoveAll]  # the entries of the Cargo home of the run whose name begins with config or credentials are removed before the sandbox starts, a directory with what is in it; the Cargo home is under RIVUS_RUST_DATA_DIR (a variable the user sets), and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runModelsCoverage -> cmd/rivus.planFetch [os.ReadFile]  # Cargo.lock of the project (-C) is read to plan the fetch of the crates: ADR-093
 cmd/rivus.runModelsCoverage -> cmd/rivus.projectToolchain [os.ReadFile]  # the toolchain file of the project (-C) is read to choose the toolchain of the run: ADR-093
@@ -115,6 +136,7 @@ cmd/rivus.runModelsCoverage -> cmd/rivus.readIRSpill [os.Open]  # the file that 
 cmd/rivus.runModelsCoverage -> cmd/rivus.runExtractorVersion [os/exec.CommandContext]  # the extractor command of -extractor (or -lang) is run with its version flag, to read the hash of its source before the analysis (ADR-126): what the flag names is what runs
 cmd/rivus.runModelsCoverage -> internal/frontend/gossa.countTestFiles [os.ReadDir]
 cmd/rivus.runModelsCoverage -> internal/graphdb.hashFile [os.Open]
+cmd/rivus.runModelsCoverage -> internal/graphdb.hashFile [os.Open]  # the second os.Open of hashFile: a link in the tree of the project (-C) that leads to a file is hashed with the content of that file (graphdb.HashFiles), the same flow as the os.Open of a file on the line before
 cmd/rivus.runModelsCoverage -> internal/report.Load [os.ReadFile]
 cmd/rivus.runModelsCoverage -> internal/vcs.findGitDir [os.ReadFile]  # the .git file of the project (-C) is read to find the Git directory (a worktree has a file there): the path of the project is what the flag says
 cmd/rivus.runModelsCoverage -> internal/vcs.readHead [os.ReadFile]  # HEAD, the refs and packed-refs of the Git directory of the project (-C) are read for the commit of the report: the path of the project is what the flag says
@@ -125,6 +147,7 @@ cmd/rivus.runQuery -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runQuery -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runQuery -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runQuery -> (*cmd/rivus.analyzeOpts).extractInto [os/exec.Command]  # the extractor command of -extractor (or -lang) is run: the same flow as extractRaw before the function was renamed
+cmd/rivus.runQuery -> (*cmd/rivus.common).loadRules [os.OpenFile]  # a rule file of the project (-C) is opened with O_NONBLOCK to look at its kind before it is read (only a regular file is read): the same flow as os.Open on the line of the other rule files, what the flag says reaches the file that rivus reads
 cmd/rivus.runQuery -> (*cmd/rivus.common).loadRules [os.Open]  # the rule files that the flags name (-rules, -rules-dir) are opened to be read: what the flags say reaches the file that rivus reads
 cmd/rivus.runQuery -> (*cmd/rivus.common).projectRuleFiles [os.ReadDir]  # the directory of -C is listed to find the rule files of the project: the path of the project is what the flag says
 cmd/rivus.runQuery -> (*cmd/rivus.isolationOpts).extractRustSandboxedTo [os.MkdirAll]  # the directories of the isolation of the Rust extractor are made under the paths that the flags name (-isolation-*, -C): ADR-093, the same group as isolate.go
@@ -134,6 +157,7 @@ cmd/rivus.runQuery -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.lock and 
 cmd/rivus.runQuery -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.lock and the configuration of the project (-C) are read to decide the volumes of the sandbox: ADR-093
 cmd/rivus.runQuery -> cmd/rivus.dartLockVersions [os.ReadFile]  # pubspec.lock in the directory of -C is read for the versions of the packages (summary.unverified_versions)
 cmd/rivus.runQuery -> cmd/rivus.dartSDKConstraint [os.ReadFile]  # pubspec.yaml in the directory of -C is read for the sdk constraint (summary.dart_version)
+cmd/rivus.runQuery -> cmd/rivus.dropConfigOfCargoHome [os.ReadDir]  # the Cargo home of the run is listed to find the entries whose name begins with config or credentials (a prefix of the name, not a pattern), before os.RemoveAll on the line beside it: the same flow, the Cargo home is under RIVUS_RUST_DATA_DIR and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runQuery -> cmd/rivus.dropConfigOfCargoHome [os.RemoveAll]  # the entries of the Cargo home of the run whose name begins with config or credentials are removed before the sandbox starts, a directory with what is in it; the Cargo home is under RIVUS_RUST_DATA_DIR (a variable the user sets), and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runQuery -> cmd/rivus.planFetch [os.ReadFile]  # Cargo.lock of the project (-C) is read to plan the fetch of the crates: ADR-093
 cmd/rivus.runQuery -> cmd/rivus.projectToolchain [os.ReadFile]  # the toolchain file of the project (-C) is read to choose the toolchain of the run: ADR-093
@@ -143,6 +167,7 @@ cmd/rivus.runQuery -> cmd/rivus.readIRSpill [os.Open]  # the file that holds the
 cmd/rivus.runQuery -> cmd/rivus.runExtractorVersion [os/exec.CommandContext]  # the extractor command of -extractor (or -lang) is run with its version flag, to read the hash of its source before the analysis (ADR-126): what the flag names is what runs
 cmd/rivus.runQuery -> internal/frontend/gossa.countTestFiles [os.ReadDir]
 cmd/rivus.runQuery -> internal/graphdb.hashFile [os.Open]
+cmd/rivus.runQuery -> internal/graphdb.hashFile [os.Open]  # the second os.Open of hashFile: a link in the tree of the project (-C) that leads to a file is hashed with the content of that file (graphdb.HashFiles), the same flow as the os.Open of a file on the line before
 cmd/rivus.runQuery -> internal/report.Load [os.ReadFile]
 cmd/rivus.runQuery -> internal/vcs.findGitDir [os.ReadFile]  # the .git file of the project (-C) is read to find the Git directory (a worktree has a file there): the path of the project is what the flag says
 cmd/rivus.runQuery -> internal/vcs.readHead [os.ReadFile]  # HEAD, the refs and packed-refs of the Git directory of the project (-C) are read for the commit of the report: the path of the project is what the flag says
@@ -153,6 +178,7 @@ cmd/rivus.runResolve -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runResolve -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runResolve -> (*cmd/rivus.analyzeOpts).analyze [os.Create]
 cmd/rivus.runResolve -> (*cmd/rivus.analyzeOpts).extractInto [os/exec.Command]  # the extractor command of -extractor (or -lang) is run: the same flow as extractRaw before the function was renamed
+cmd/rivus.runResolve -> (*cmd/rivus.common).loadRules [os.OpenFile]  # a rule file of the project (-C) is opened with O_NONBLOCK to look at its kind before it is read (only a regular file is read): the same flow as os.Open on the line of the other rule files, what the flag says reaches the file that rivus reads
 cmd/rivus.runResolve -> (*cmd/rivus.common).loadRules [os.Open]  # the rule files that the flags name (-rules, -rules-dir) are opened to be read: what the flags say reaches the file that rivus reads
 cmd/rivus.runResolve -> (*cmd/rivus.common).projectRuleFiles [os.ReadDir]  # the directory of -C is listed to find the rule files of the project: the path of the project is what the flag says
 cmd/rivus.runResolve -> (*cmd/rivus.isolationOpts).extractRustSandboxedTo [os.MkdirAll]  # the directories of the isolation of the Rust extractor are made under the paths that the flags name (-isolation-*, -C): ADR-093, the same group as isolate.go
@@ -162,6 +188,7 @@ cmd/rivus.runResolve -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.lock an
 cmd/rivus.runResolve -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.lock and the configuration of the project (-C) are read to decide the volumes of the sandbox: ADR-093
 cmd/rivus.runResolve -> cmd/rivus.dartLockVersions [os.ReadFile]  # pubspec.lock in the directory of -C is read for the versions of the packages (summary.unverified_versions)
 cmd/rivus.runResolve -> cmd/rivus.dartSDKConstraint [os.ReadFile]  # pubspec.yaml in the directory of -C is read for the sdk constraint (summary.dart_version)
+cmd/rivus.runResolve -> cmd/rivus.dropConfigOfCargoHome [os.ReadDir]  # the Cargo home of the run is listed to find the entries whose name begins with config or credentials (a prefix of the name, not a pattern), before os.RemoveAll on the line beside it: the same flow, the Cargo home is under RIVUS_RUST_DATA_DIR and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runResolve -> cmd/rivus.dropConfigOfCargoHome [os.RemoveAll]  # the entries of the Cargo home of the run whose name begins with config or credentials are removed before the sandbox starts, a directory with what is in it; the Cargo home is under RIVUS_RUST_DATA_DIR (a variable the user sets), and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runResolve -> cmd/rivus.planFetch [os.ReadFile]  # Cargo.lock of the project (-C) is read to plan the fetch of the crates: ADR-093
 cmd/rivus.runResolve -> cmd/rivus.projectToolchain [os.ReadFile]  # the toolchain file of the project (-C) is read to choose the toolchain of the run: ADR-093
@@ -171,6 +198,7 @@ cmd/rivus.runResolve -> cmd/rivus.readIRSpill [os.Open]  # the file that holds t
 cmd/rivus.runResolve -> cmd/rivus.runExtractorVersion [os/exec.CommandContext]  # the extractor command of -extractor (or -lang) is run with its version flag, to read the hash of its source before the analysis (ADR-126): what the flag names is what runs
 cmd/rivus.runResolve -> internal/frontend/gossa.countTestFiles [os.ReadDir]
 cmd/rivus.runResolve -> internal/graphdb.hashFile [os.Open]
+cmd/rivus.runResolve -> internal/graphdb.hashFile [os.Open]  # the second os.Open of hashFile: a link in the tree of the project (-C) that leads to a file is hashed with the content of that file (graphdb.HashFiles), the same flow as the os.Open of a file on the line before
 cmd/rivus.runResolve -> internal/report.Load [os.ReadFile]
 cmd/rivus.runResolve -> internal/report.ReadBookmarks [os.ReadFile]
 cmd/rivus.runResolve -> internal/vcs.findGitDir [os.ReadFile]  # the .git file of the project (-C) is read to find the Git directory (a worktree has a file there): the path of the project is what the flag says
@@ -179,12 +207,14 @@ cmd/rivus.runResolve -> internal/vcs.readHead [os.ReadFile]  # HEAD, the refs an
 cmd/rivus.runResolve -> internal/vcs.readHead [os.ReadFile]  # HEAD, the refs and packed-refs of the Git directory of the project (-C) are read for the commit of the report: the path of the project is what the flag says
 cmd/rivus.runResolve -> internal/vcs.readHead [os.ReadFile]  # HEAD, the refs and packed-refs of the Git directory of the project (-C) are read for the commit of the report: the path of the project is what the flag says
 cmd/rivus.runSites -> (*cmd/rivus.analyzeOpts).extractInto [os/exec.Command]  # the extractor command of -extractor (or -lang) is run: the same flow as extractRaw before the function was renamed
+cmd/rivus.runSites -> (*cmd/rivus.common).loadRules [os.OpenFile]  # a rule file of the project (-C) is opened with O_NONBLOCK to look at its kind before it is read (only a regular file is read): the same flow as os.Open on the line of the other rule files, what the flag says reaches the file that rivus reads
 cmd/rivus.runSites -> (*cmd/rivus.common).loadRules [os.Open]  # the rule files that the flags name (-rules, -rules-dir) are opened to be read: what the flags say reaches the file that rivus reads
 cmd/rivus.runSites -> (*cmd/rivus.common).projectRuleFiles [os.ReadDir]  # the directory of -C is listed to find the rule files of the project: the path of the project is what the flag says
 cmd/rivus.runSites -> (*cmd/rivus.isolationOpts).extractRustSandboxedTo [os.MkdirAll]  # the directories of the isolation of the Rust extractor are made under the paths that the flags name (-isolation-*, -C): ADR-093, the same group as isolate.go
 cmd/rivus.runSites -> (*cmd/rivus.isolationOpts).extractRustSandboxedTo [os.ReadFile]  # the files of the project (-C) that the isolation reads to decide what to give the sandbox: ADR-093, the same group as isolate.go
 cmd/rivus.runSites -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.lock and the configuration of the project (-C) are read to decide the volumes of the sandbox: ADR-093
 cmd/rivus.runSites -> cmd/rivus.cargoVolume [os.ReadFile]  # the Cargo.lock and the configuration of the project (-C) are read to decide the volumes of the sandbox: ADR-093
+cmd/rivus.runSites -> cmd/rivus.dropConfigOfCargoHome [os.ReadDir]  # the Cargo home of the run is listed to find the entries whose name begins with config or credentials (a prefix of the name, not a pattern), before os.RemoveAll on the line beside it: the same flow, the Cargo home is under RIVUS_RUST_DATA_DIR and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runSites -> cmd/rivus.dropConfigOfCargoHome [os.RemoveAll]  # the entries of the Cargo home of the run whose name begins with config or credentials are removed before the sandbox starts, a directory with what is in it; the Cargo home is under RIVUS_RUST_DATA_DIR (a variable the user sets), and -C only goes into the name of its last element: ADR-093
 cmd/rivus.runSites -> cmd/rivus.planFetch [os.ReadFile]  # Cargo.lock of the project (-C) is read to plan the fetch of the crates: ADR-093
 cmd/rivus.runSites -> cmd/rivus.projectToolchain [os.ReadFile]  # the toolchain file of the project (-C) is read to choose the toolchain of the run: ADR-093
