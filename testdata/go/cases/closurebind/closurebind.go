@@ -75,3 +75,35 @@ func Given() {
 	x := lib.Source()
 	lib.Sink(callIt(func(uint8) string { return x }))
 }
+
+func callFirst(fs []func(int16) string) string { return fs[0](0) }
+
+// The closure is put in a slice that is given to another function, which calls it: the call is not seen from here.
+func SliceGiven() {
+	x := lib.Source()
+	lib.Sink(callFirst([]func(int16) string{func(int16) string { return x }}))
+}
+
+func callReceived(ch chan func(int32) string) string {
+	f := <-ch
+	return f(0)
+}
+
+// The closure is sent over a channel that another function receives from: it is called there.
+func ChanGiven() {
+	x := lib.Source()
+	ch := make(chan func(int32) string, 1)
+	ch <- func(int32) string { return x }
+	lib.Sink(callReceived(ch))
+}
+
+// The same, received and called in a goroutine.
+func ChanGoroutine() {
+	x := lib.Source()
+	ch := make(chan func(int64) string, 1)
+	ch <- func(int64) string { return x }
+	go func() {
+		f := <-ch
+		lib.Sink(f(0))
+	}()
+}
