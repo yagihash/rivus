@@ -10,12 +10,15 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yagihash/rivus/internal/testutil/nestedsandbox"
 )
 
 // The limits that the container had, under the sandbox: the time, the size of the output, the environment, and the group that is stopped.
 // (They touch nothing of the user: no environment variable is read, nothing is made outside the run.)
 
 func TestSandboxTimeLimitStopsTheProgramAndItsGroup(t *testing.T) {
+	nestedsandbox.Skip(t)
 	start := time.Now()
 	res, err := Run(context.Background(), Spec{Argv: []string{"/bin/sh", "-c", "/bin/sleep 60 & /bin/sleep 60"}, Dir: "/", Env: []string{"PATH=/usr/bin:/bin"},
 		Exec: []string{"/bin", "/usr/bin"}, Timeout: 2 * time.Second})
@@ -31,6 +34,7 @@ func TestSandboxTimeLimitStopsTheProgramAndItsGroup(t *testing.T) {
 }
 
 func TestSandboxOutputLimitStopsTheProgram(t *testing.T) {
+	nestedsandbox.Skip(t)
 	res, err := Run(context.Background(), Spec{Argv: []string{"/usr/bin/yes"}, Dir: "/", Env: []string{"PATH=/usr/bin:/bin"},
 		Exec: []string{"/usr/bin"}, Timeout: time.Minute, MaxOutput: 1 << 20})
 	if err != nil {
@@ -45,6 +49,7 @@ func TestSandboxOutputLimitStopsTheProgram(t *testing.T) {
 }
 
 func TestSandboxEnvironmentHoldsOnlyWhatIsGiven(t *testing.T) {
+	nestedsandbox.Skip(t)
 	t.Setenv("RIVUS_TEST_SECRET_TOKEN", "must-not-be-seen")
 	res, err := Run(context.Background(), Spec{Argv: []string{"/usr/bin/env"}, Dir: "/", Env: []string{"ONLY=this"},
 		Exec: []string{"/usr/bin"}, Timeout: time.Minute})
@@ -71,6 +76,7 @@ func TestSandboxUnavailableStopsWithoutRunning(t *testing.T) {
 // cannot be made (which would send the user to run the code without it). Whether the sandbox can be made is found out by rivus before it
 // runs anything (Available), and what a program writes is only what it wrote.
 func TestSandboxStderrOfTheProgramIsNotAnAnswer(t *testing.T) {
+	nestedsandbox.Skip(t)
 	res, err := Run(context.Background(), Spec{Argv: []string{"/bin/sh", "-c", "echo 'sandbox_apply: Operation not permitted' >&2; exit 1"}, Dir: "/",
 		Env: []string{"PATH=/usr/bin:/bin"}, Exec: []string{"/bin", "/usr/bin"}, Timeout: time.Minute})
 	if err != nil {
@@ -86,6 +92,7 @@ func TestSandboxStderrOfTheProgramIsNotAnAnswer(t *testing.T) {
 
 // The directory of the program is not allowed with it: a program that is installed with brew or cargo is among the others of its directory.
 func TestSandboxProgramIsAllowedAsAFileNotAsItsDirectory(t *testing.T) {
+	nestedsandbox.Skip(t)
 	dir := t.TempDir()
 	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
 	for _, p := range []string{a, b} {
