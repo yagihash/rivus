@@ -578,7 +578,7 @@ main 104d487f の CI の run https://github.com/yagihash/rivus/actions/runs/4776
 G13 の終わりの条件に足された (B)(暗黙の呼び先の戻り値が、呼んだ側の結果に流れる。#919、00168)と (D)(Dart のコアライブラリのコールバックの閉包への辺が graph に出る。#918、00169)を照合した。main の SHA と CI の run:
 
 - D のあと: 0febf3e9(#918 のマージ)。CI の run https://github.com/yagihash/rivus/actions/runs/47774883420 は success。Pages(`history.jsonl`)に行がある。
-- B のあと: 04b0ff58(#919 のマージ。D も入っている)。CI の run https://github.com/yagihash/rivus/actions/runs/47778131095 と pages の run https://github.com/yagihash/rivus/actions/runs/47778131031 は、この節を書いた時点で in_progress だった(下の「確かめていないこと」)。
+- B のあと: 04b0ff58(#919 のマージ。D も入っている)。CI の run https://github.com/yagihash/rivus/actions/runs/47778131095 は success、pages の run https://github.com/yagihash/rivus/actions/runs/47778131031 も success。Pages の `history.jsonl` に行がある(147 行目で最後)。以下の数字は、特に断らなければ 04b0ff58 の行と、その前の 0febf3e9 の行を比べたもの。
 
 #### 1. B: Go と Dart のケースがあり、テストが固定している
 
@@ -593,16 +593,17 @@ G13 の終わりの条件に足された (B)(暗黙の呼び先の戻り値が�
 
 #### 3. 値の流れの基準のファイル
 
-0febf3e9 の `bench-flow`(`-numeric-taint` つき)と `bench-flow-default` は success(`ci-ok` も success)。基準のファイルは G13 の節(104d487f)のあとに、B のタスクで 2 行だけ変わった(3430a54a):
+04b0ff58 の `bench-flow`(`-numeric-taint` つき。Go と Dart のジョブ)と `bench-flow-default` は success(0febf3e9 も同じ)。ジョブが通ったので、ラチェットは 3430a54a で上げた基準で通っている。基準のファイルは G13 の節(104d487f)のあとに、B のタスクで 2 行だけ変わった(3430a54a):
 
 - `baseline.json`(整数の行、`-numeric-taint` つき): Go の `match` 355 → 357。
 - `baseline-default.json`(既定のフラグの文字列の行): Go の `match` 162 → 163。
 - どちらも**良くなる向き**で、B が `String()` / `Error()` の戻り値を結果に流すので、正しく検出する行が増えた。ラチェットは悪くなる向きだけを落とすので、基準を上げた。Dart の基準は変わらない。
-- `silent_miss` と `false_positive` は、`history.jsonl` の 104d487f から 0febf3e9 までの 6 行のすべてで 0(`total`。Go も Dart も含む)。`uncertain_miss` 14 と `uncertain_false_positive` 12 も同じ。
+- `silent_miss` と `false_positive` は、`history.jsonl` の 104d487f から 04b0ff58 までの 7 行のすべてで 0(`total`。Go も Dart も含む)。`uncertain_miss` 14 と `uncertain_false_positive` 12 も同じ。
+- 04b0ff58 の行(`-numeric-taint` つき)の Go: `match` 357(0febf3e9 は 355)、`match_caveat` 73(75)。注意つきの 2 行が、注意の無い正しい検出になった(B の戻り値の流れで、`fmt` の結果に来る値が見えるようになったため)。Dart は 518 / 68 で動かない(補間の `toString` の行は、既存の行の数を変えなかった)。合計は `match` 875、`match_caveat` 141。既定のフラグの `baseline-default.json` の 162 → 163 は `history.jsonl` に入らない(履歴は既定のフラグを持たない)ので、ジョブの success だけが根拠。
 
 #### 4. 呼び出しの数字
 
-`calls-baseline.json` は 104d487f のあとに 1 か所だけ変わった(d54959df): Dart の `implicit_edge` 77 → 79。D で、コアライブラリのコールバックの暗黙の辺がベンチの行に 2 つ付いたため。`history.jsonl` の 0febf3e9 の行(`calls`):
+`calls-baseline.json` は 104d487f のあとに 1 か所だけ変わった(d54959df): Dart の `implicit_edge` 77 → 79。D で、コアライブラリのコールバックの暗黙の辺がベンチの行に 2 つ付いたため。`history.jsonl` の 0febf3e9 の行(`calls`)。04b0ff58 の行の `calls` は 0febf3e9 と完全に同じ(B は呼び出しの表を動かさなかった):
 
 | 言語 | 正解の行 | edge | uncertain | silent_miss | extra | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし | 静的: edge | 静的: uncertain | 静的: silent_miss |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -613,12 +614,14 @@ G13 の節の表との差は Dart の 3 欄だけ: 暗黙: edge 77 → 79、暗�
 
 #### 5. 規模の見張り(Pages)
 
-`history.jsonl`(0febf3e9 の行まで、146 行)の `scale` は、104d487f から 0febf3e9 までの 6 行のすべてで `ok: true`(`elapsed_seconds` は 22〜81)。共通の 10 の形(30 の測定)の `work` の値は 6 行で完全に同じで、仕事の量は動いていない。動いたのは測定の数だけ: 940ecf50 で Dart の 6 つの形(`dart-chain`、`dart-scc`、`dart-callsites`、`dart-nest`、`dart-dispatch`、`dart-closure`。別のタスクが足した)が加わり、16 の形、48 の測定になった。
+`history.jsonl` の `scale` は、104d487f から 04b0ff58 までの 7 行のすべてで `ok: true`(`elapsed_seconds` は 22〜81。04b0ff58 は 47)。共通の 10 の形(30 の測定)の `work` の値は 7 行で完全に同じで、04b0ff58 の 48 の測定の `work` も 0febf3e9 と同じ。つまり B も D も仕事の量を動かしていない。動いたのは測定の数だけ: 940ecf50 で Dart の 6 つの形(`dart-chain`、`dart-scc`、`dart-callsites`、`dart-nest`、`dart-dispatch`、`dart-closure`。別のタスクが足した)が加わり、16 の形、48 の測定になった。
 
 #### 確かめていないこと
 
-- B のあとの main(04b0ff58)の CI の結果と、Pages の `history.jsonl` の行(`scale`、`calls`、値の流れの数)。この節を書いた時点で run が in_progress で、`history.jsonl` の最後の行は 0febf3e9 だった。B のあとの数字は、基準のファイル(3430a54a で上げた)と 0febf3e9 までの行からは読めない。
-- 0febf3e9 のジョブのログ(`benchcmp ratchet: ok` の行)は、sandbox から取れなかった(`gh` のキャッシュに書けない)。ジョブの結論(success)と、`history.jsonl` の数字から照合した。
+- ジョブのログ(`benchcmp ratchet: ok` の行)は、sandbox から取れなかった(`gh` のログがキャッシュに書けない)。ジョブの結論(success)と、`history.jsonl` の数字から照合した。
+- 既定のフラグの Go の文字列の行の数(`baseline-default.json` の 163)は `history.jsonl` に無く、`bench-flow-default` ジョブの success から読んだ。
+- `extra` の +1(上の 4.)の行は特定していない。
+- B の Go の `silent_miss` が無いことは、ベンチの表で見た。個々の `fmt` 以外の暗黙の呼び先(`stdcalls-analyze.md` の 54 項目の全部)は、`testdata` のケースが固定する分だけを確かめた。
 
 ## Rust
 
