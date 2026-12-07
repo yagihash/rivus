@@ -199,3 +199,35 @@ func TestCallsBaselineStaticAdded(t *testing.T) {
 		t.Errorf("an unknown key must fail")
 	}
 }
+
+// A language whose static counts are 0 must not lose the two fields in a change: 0 -> 0 would pass, and the static counts would not be guarded any more.
+func TestCallsBaselineStaticDropped(t *testing.T) {
+	base := CallsRatchetFile{"go": cbls(0, 0, 172, 89, 0, 0)}
+	got := strings.Join(CheckCallsBaselineAgainstBase(base, CallsRatchetFile{"go": cbl(0, 0, 172, 89)}), "\n")
+	if !strings.Contains(got, "go: static_edge and static_silent_miss are in the baseline of the base") {
+		t.Errorf("dropped static fields passed: %q", got)
+	}
+	if got := CheckCallsBaselineAgainstBase(base, base); len(got) != 0 {
+		t.Errorf("same baseline failed: %v", got)
+	}
+	// a base that has no static counts does not guard them
+	if got := CheckCallsBaselineAgainstBase(CallsRatchetFile{"go": cbl(0, 0, 172, 89)}, base); len(got) != 0 {
+		t.Errorf("adding the static fields failed: %v", got)
+	}
+}
+
+// A language without the static counts is written without them, and one with them is written with them (also when they are 0).
+func TestWriteCallsBaselineStatic(t *testing.T) {
+	var buf bytes.Buffer
+	if err := WriteCallsBaseline(&buf, CallsRatchetFile{"old": cbl(1, 2, 3, 4), "go": cbls(0, 0, 1, 2, 0, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	if strings.Count(out, "static_edge") != 1 || strings.Count(out, "static_silent_miss") != 1 {
+		t.Errorf("static fields written for a language without them:\n%s", out)
+	}
+	r, err := ReadCallsBaseline(strings.NewReader(out))
+	if err != nil || r["old"].hasStatic || !r["go"].hasStatic {
+		t.Errorf("round trip: %v %+v", err, r)
+	}
+}

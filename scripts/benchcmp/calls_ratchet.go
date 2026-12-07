@@ -62,6 +62,27 @@ func (b *CallsBaseline) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// MarshalJSON writes the static counts only when the language has them (hasStatic), so that a language that was kept without them by -update does not
+// get "static_edge": 0 written for it.
+func (b CallsBaseline) MarshalJSON() ([]byte, error) {
+	if b.hasStatic {
+		return json.Marshal(struct {
+			SilentMiss       int `json:"silent_miss"`
+			ImplicitNoEdge   int `json:"implicit_no_edge"`
+			Edge             int `json:"edge"`
+			ImplicitEdge     int `json:"implicit_edge"`
+			StaticEdge       int `json:"static_edge"`
+			StaticSilentMiss int `json:"static_silent_miss"`
+		}{b.SilentMiss, b.ImplicitNoEdge, b.Edge, b.ImplicitEdge, b.StaticEdge, b.StaticSilentMiss})
+	}
+	return json.Marshal(struct {
+		SilentMiss     int `json:"silent_miss"`
+		ImplicitNoEdge int `json:"implicit_no_edge"`
+		Edge           int `json:"edge"`
+		ImplicitEdge   int `json:"implicit_edge"`
+	}{b.SilentMiss, b.ImplicitNoEdge, b.Edge, b.ImplicitEdge})
+}
+
 // CallsRatchetFile is the content of calls-baseline.json: the language to its counts.
 type CallsRatchetFile map[string]CallsBaseline
 
@@ -138,7 +159,15 @@ func CheckCallsRatchetLangs(base, now CallsRatchetFile, langs []string) []string
 
 // CheckCallsBaselineAgainstBase: a pull request must not make calls-baseline.json worse than the one of its base; see checkCountsAgainstBase.
 func CheckCallsBaselineAgainstBase(base, pr CallsRatchetFile) []string {
-	return checkCountsAgainstBase(base.counts(), pr.counts())
+	bad := checkCountsAgainstBase(base.counts(), pr.counts())
+	// A language whose static counts are 0 passes the comparison above as 0 -> 0 even when this change drops the two fields, and the static counts
+	// would not be guarded any more: a field of the base must stay.
+	for _, l := range base.counts().langs() {
+		if p, ok := pr[l]; ok && base[l].hasStatic && !p.hasStatic {
+			bad = append(bad, fmt.Sprintf("%s: static_edge and static_silent_miss are in the baseline of the base, but gone from the baseline of this change", l))
+		}
+	}
+	return bad
 }
 
 func readCallsBaselineFile(path string) (CallsRatchetFile, error) {
