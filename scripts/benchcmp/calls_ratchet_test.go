@@ -12,8 +12,15 @@ func cbl(silent, implNo, edge, implEdge int) CallsBaseline {
 	return CallsBaseline{SilentMiss: silent, ImplicitNoEdge: implNo, Edge: edge, ImplicitEdge: implEdge}
 }
 
+// cbls is cbl with the static counts.
+func cbls(silent, implNo, edge, implEdge, staticEdge, staticSilent int) CallsBaseline {
+	b := cbl(silent, implNo, edge, implEdge)
+	b.StaticEdge, b.StaticSilentMiss, b.hasStatic = staticEdge, staticSilent, true
+	return b
+}
+
 func TestCheckCallsRatchet(t *testing.T) {
-	base := CallsRatchetFile{"go": cbl(5, 2, 100, 7), "dart": cbl(9, 1, 50, 3)}
+	base := CallsRatchetFile{"go": cbls(5, 2, 100, 7, 0, 0), "dart": cbls(9, 1, 50, 3, 20, 4)}
 	metrics := []struct {
 		name       string
 		worse, bet func(CallsBaseline) CallsBaseline
@@ -22,9 +29,14 @@ func TestCheckCallsRatchet(t *testing.T) {
 		{"implicit_no_edge", func(b CallsBaseline) CallsBaseline { b.ImplicitNoEdge++; return b }, func(b CallsBaseline) CallsBaseline { b.ImplicitNoEdge--; return b }},
 		{"edge", func(b CallsBaseline) CallsBaseline { b.Edge--; return b }, func(b CallsBaseline) CallsBaseline { b.Edge++; return b }},
 		{"implicit_edge", func(b CallsBaseline) CallsBaseline { b.ImplicitEdge--; return b }, func(b CallsBaseline) CallsBaseline { b.ImplicitEdge++; return b }},
+		{"static_silent_miss", func(b CallsBaseline) CallsBaseline { b.StaticSilentMiss++; return b }, func(b CallsBaseline) CallsBaseline { b.StaticSilentMiss--; return b }},
+		{"static_edge", func(b CallsBaseline) CallsBaseline { b.StaticEdge--; return b }, func(b CallsBaseline) CallsBaseline { b.StaticEdge++; return b }},
 	}
 	for _, lang := range []string{"go", "dart"} {
 		for _, m := range metrics {
+			if lang == "go" && strings.HasPrefix(m.name, "static_") {
+				continue // the better direction of a zero is not testable (it goes below 0)
+			}
 			mk := func(f func(CallsBaseline) CallsBaseline) CallsRatchetFile {
 				now := CallsRatchetFile{"go": base["go"], "dart": base["dart"]}
 				now[lang] = f(now[lang])
@@ -66,8 +78,8 @@ func TestCheckCallsRatchet(t *testing.T) {
 }
 
 const callsJSON = `{
-  "go":   {"lines": 130, "edge": 100, "uncertain": 9, "silent_miss": 5, "implicit_edge": 7, "implicit_no_edge": 2, "extra": 40, "extra_unprobed": 1},
-  "dart": {"lines": 70, "edge": 50, "uncertain": 7, "silent_miss": 9, "implicit_edge": 3, "implicit_no_edge": 1, "extra": 0, "extra_unprobed": 0}
+  "go":   {"lines": 130, "edge": 100, "uncertain": 9, "silent_miss": 5, "static_edge": 0, "static_silent_miss": 0, "implicit_edge": 7, "implicit_no_edge": 2, "extra": 40, "extra_unprobed": 1},
+  "dart": {"lines": 70, "edge": 50, "uncertain": 7, "silent_miss": 9, "static_edge": 20, "static_uncertain": 2, "static_silent_miss": 4, "implicit_edge": 3, "implicit_no_edge": 1, "extra": 0, "extra_unprobed": 0}
 }`
 
 func TestReadCallCounts(t *testing.T) {
@@ -75,7 +87,7 @@ func TestReadCallCounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if now["go"] != cbl(5, 2, 100, 7) || now["dart"] != cbl(9, 1, 50, 3) || lines["go"] != 130 || lines["dart"] != 70 {
+	if now["go"] != cbls(5, 2, 100, 7, 0, 0) || now["dart"] != cbls(9, 1, 50, 3, 20, 4) || lines["go"] != 130 || lines["dart"] != 70 {
 		t.Errorf("got %v %v", now, lines)
 	}
 	for _, in := range []string{``, `{}`, `{"go":{"lines":0,"edge":0}}`, `{"go":`} {
@@ -156,5 +168,34 @@ func TestCallsRatchetMain(t *testing.T) {
 	}
 	if code, _ := run("-base", bp, "-counts", counts); code != 2 {
 		t.Errorf("-base with -counts is a usage error")
+	}
+}
+
+// A baseline from before the static counts does not guard them, and a change that adds them is not worse than its base.
+func TestCallsBaselineStaticAdded(t *testing.T) {
+	old, err := ReadCallsBaseline(strings.NewReader(`{"dart":{"silent_miss":0,"implicit_no_edge":0,"edge":3,"implicit_edge":1}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	added := CallsRatchetFile{"dart": cbls(0, 0, 3, 1, 5, 0)}
+	if got := CheckCallsBaselineAgainstBase(old, added); len(got) != 0 {
+		t.Errorf("adding the static counts must pass against the base: %v", got)
+	}
+	if got := CheckCallsRatchet(old, added); len(got) != 0 {
+		t.Errorf("an old baseline does not guard the static counts: %v", got)
+	}
+	// once they are in the baseline, a change cannot loosen or drop them
+	if got := CheckCallsBaselineAgainstBase(added, old); len(got) == 0 || !strings.Contains(strings.Join(got, "\n"), "static_edge 5 -> 0 (worse)") {
+		t.Errorf("dropping the static counts must fail: %v", got)
+	}
+	worse := CallsRatchetFile{"dart": cbls(0, 0, 3, 1, 5, 1)}
+	if got := strings.Join(CheckCallsRatchet(added, worse), "\n"); !strings.Contains(got, "dart: static_silent_miss 0 -> 1 (worse)") {
+		t.Errorf("static_silent_miss going up must fail: %q", got)
+	}
+	if _, err := ReadCallsBaseline(strings.NewReader(`{"dart":{"static_edge":1}}`)); err == nil {
+		t.Errorf("one static count alone must fail")
+	}
+	if _, err := ReadCallsBaseline(strings.NewReader(`{"dart":{"bogus":1}}`)); err == nil {
+		t.Errorf("an unknown key must fail")
 	}
 }
