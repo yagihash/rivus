@@ -46,21 +46,25 @@ void main() {
     expect(syms.where((s) => s.contains('_FooImpl')), isEmpty);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
-  test('a != pattern is not a call of the operator that the element names (it is the ==)', () async {
+  test('a != pattern calls the == that the element names (and the branch is negated)', () async {
     write('pubspec.yaml', 'name: app\nenvironment:\n  sdk: ^3.0.0\n');
     write('lib/main.dart', 'class N { const N(); @override bool operator ==(Object o) => true; @override int get hashCode => 0; }\n'
         'int f(Object o) => switch (o) { != 1 => 1, _ => 0 };\n'
         'bool g(N n) => switch (n) { != const N() => true, _ => false };\n'
         'void main() { f(1); g(const N()); }\n');
     final c = await run();
-    expect([for (final k in c['g'] ?? <Map<String, dynamic>>[]) k['symbol']], isNot(contains(endsWith('N.=='))));
+    expect([for (final k in c['g'] ?? <Map<String, dynamic>>[]) (k['func'] ?? k['symbol']) as String?], contains(endsWith('N.==')));
+    expect(c['f'] ?? const [], isEmpty); // `!= 1` on an int is a binop, not a call
   }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('a mixin super that no application resolves is not a static edge to the `on` type', () async {
-    write('pubspec.yaml', 'name: app\nenvironment:\n  sdk: ^3.0.0\n');
-    write('lib/main.dart', 'class Base { String who() => "b"; }\n'
+    // `Base` is a class of a dependency that is not read, so no application of `M` that the program has resolves the `super`
+    write('pubspec.yaml', 'name: app\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  dep:\n    path: dep\n');
+    write('dep/pubspec.yaml', 'name: dep\nenvironment:\n  sdk: ^3.0.0\n');
+    write('dep/lib/dep.dart', 'class Base { String who() => "b"; }\n');
+    write('lib/main.dart', "import 'package:dep/dep.dart';\n"
         'mixin M on Base { String who() => super.who(); }\n'
-        'class A extends Object with M implements Base {}\n'
+        'class A extends Base with M {}\n'
         'void main() {}\n');
     final c = await run();
     final k = c['M.who']!.single;

@@ -98,6 +98,8 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 				if t.staticSuperCtor() && !e.Site.at(t.Site, cols) {
 					// The edge has no place (1:1), so the caller is what tells the lines apart, and the line has no caller: a line takes one such edge,
 					// and an edge serves one line. Two subclasses of one parent, with the edge of one only, are one static_edge and one static_silent_miss.
+					// Which line gets which edge is therefore the order of the lines and of the edges. When the edges differ in kind, the Detail of a
+					// line is the kind of the edge it took, which need not be the edge of that subclass.
 					if placeless || used[i] {
 						continue
 					}
