@@ -535,6 +535,19 @@ Go 0、Dart 0。Dart の静的な行 116 は `static_edge` 109 と `static_uncer
 
 3 つの条件はすべて満たされた。満たさない行はない。注意として、(1) `bench-flow` が 5 分 36 秒〜5 分 48 秒で、6 分の目安に近い(超えてはいない)。(2) 暗黙の呼び出しの 14 行(Dart)と静的な 7 行(Dart)は、辺ではなく uncertainty で言っている行で、`silent_miss` ではない。(3) 既定のフラグの Go の uncertainty つきの悪い行(`uncertain_miss` 11、`uncertain_false_positive` 6)は G10 の終わりのまま残っている(サイレントではないので、G12 の終わりの条件には入らない)。
 
+### G13 のあとの main の数字(G13 の確認)
+
+G13(std の呼び出しの表を graph と analyze でそろえる)の終わりの条件を照合した。G13 の PR は #912(`stdFuncs` の表を `go-callbacks.yaml` の `calls` の行にまとめ、graph の暗黙の辺をそこから作る)と #913(analyze が `Callee.Implicit` を適用する)。照合した main は 104d487f(#913 のマージ)。
+
+#### 1. 表が 1 か所から読まれる(コードの場所)
+
+- stdFuncs(関数値を呼ぶ std の関数): 表は `internal/model/builtin/go-callbacks.yaml`(`ruleset: rivus/go/callbacks@1`)の `calls` の行。graph 側は `internal/frontend/goir/stdfuncs.go` の `stdFuncArgs` が同じ行の `fn: argN` を読んで `Callee.Implicit` を作る(`callsFuncs` の表は無い)。analyze 側は同じ行をモデルの `calls` として適用する。
+- stdFmt・stdChain・stdMethods(`fmt`、`errors`、`sort.Sort`): 表は `internal/frontend/goir/stdcalls.go` の `stdRules`。`goir` が `Callee.Implicit`・`Callee.ImplicitOperand` に解いて、graph(`graphdb`)も analyze(`internal/taint/implicitcalls.go`)もそれを読む。
+
+#### 2. 表の種類ごとに値の流れのテストがある
+
+`testdata/go/cases/stdcalls/stdcalls.go` に 4 つ(`Fmt`、`Chain`、`Methods`、`Funcs`。source の印は `std_fmt`、`std_chain`、`std_methods`、`std_funcs`)、`internal/taint/cases_stdcalls_test.go` の `TestCaseStdCalls` が固定している。
+
 ## Rust
 
 `-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(CI の常のジョブには入れていない。`baseline.json` にも無い)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。
