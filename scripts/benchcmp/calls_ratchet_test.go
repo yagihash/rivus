@@ -19,8 +19,15 @@ func cbls(silent, implNo, edge, implEdge, staticEdge, staticSilent int) CallsBas
 	return b
 }
 
+// cble is cbls with extra.
+func cble(silent, implNo, edge, implEdge, staticEdge, staticSilent, extra int) CallsBaseline {
+	b := cbls(silent, implNo, edge, implEdge, staticEdge, staticSilent)
+	b.Extra, b.hasExtra = extra, true
+	return b
+}
+
 func TestCheckCallsRatchet(t *testing.T) {
-	base := CallsRatchetFile{"go": cbls(5, 2, 100, 7, 0, 0), "dart": cbls(9, 1, 50, 3, 20, 4)}
+	base := CallsRatchetFile{"go": cble(5, 2, 100, 7, 0, 0, 3), "dart": cble(9, 1, 50, 3, 20, 4, 4)}
 	metrics := []struct {
 		name       string
 		worse, bet func(CallsBaseline) CallsBaseline
@@ -31,6 +38,7 @@ func TestCheckCallsRatchet(t *testing.T) {
 		{"implicit_edge", func(b CallsBaseline) CallsBaseline { b.ImplicitEdge--; return b }, func(b CallsBaseline) CallsBaseline { b.ImplicitEdge++; return b }},
 		{"static_silent_miss", func(b CallsBaseline) CallsBaseline { b.StaticSilentMiss++; return b }, func(b CallsBaseline) CallsBaseline { b.StaticSilentMiss--; return b }},
 		{"static_edge", func(b CallsBaseline) CallsBaseline { b.StaticEdge--; return b }, func(b CallsBaseline) CallsBaseline { b.StaticEdge++; return b }},
+		{"extra", func(b CallsBaseline) CallsBaseline { b.Extra++; return b }, func(b CallsBaseline) CallsBaseline { b.Extra--; return b }},
 	}
 	for _, lang := range []string{"go", "dart"} {
 		for _, m := range metrics {
@@ -87,7 +95,7 @@ func TestReadCallCounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if now["go"] != cbls(5, 2, 100, 7, 0, 0) || now["dart"] != cbls(9, 1, 50, 3, 20, 4) || lines["go"] != 130 || lines["dart"] != 70 {
+	if now["go"] != cble(5, 2, 100, 7, 0, 0, 40) || now["dart"] != cble(9, 1, 50, 3, 20, 4, 0) || lines["go"] != 130 || lines["dart"] != 70 {
 		t.Errorf("got %v %v", now, lines)
 	}
 	for _, in := range []string{``, `{}`, `{"go":{"lines":0,"edge":0}}`, `{"go":`} {
@@ -136,10 +144,14 @@ func TestCallsRatchetMain(t *testing.T) {
 	if code, out := run("-counts", better, "-baseline", bp); code != 1 || !strings.Contains(out, "go: edge 100 -> 101 (better)") {
 		t.Errorf("better: %d %s", code, out)
 	}
-	// a read-only count moving is not judged
+	// extra going up fails; extra_unprobed is read only
 	moved := write("moved.json", strings.Replace(callsJSON, `"extra": 40`, `"extra": 41`, 1))
-	if code, out := run("-counts", moved, "-baseline", bp); code != 0 {
-		t.Errorf("extra is read only: %d %s", code, out)
+	if code, out := run("-counts", moved, "-baseline", bp); code != 1 || !strings.Contains(out, "go: extra 40 -> 41 (worse)") {
+		t.Errorf("extra going up must fail: %d %s", code, out)
+	}
+	unprobed := write("unprobed.json", strings.Replace(callsJSON, `"extra_unprobed": 1`, `"extra_unprobed": 9`, 1))
+	if code, out := run("-counts", unprobed, "-baseline", bp); code != 0 {
+		t.Errorf("extra_unprobed is read only: %d %s", code, out)
 	}
 	// a missing baseline fails (it is not created without -update)
 	if code, _ := run("-counts", counts, "-baseline", filepath.Join(dir, "none.json")); code != 1 {
@@ -229,5 +241,58 @@ func TestWriteCallsBaselineStatic(t *testing.T) {
 	r, err := ReadCallsBaseline(strings.NewReader(out))
 	if err != nil || r["old"].hasStatic || !r["go"].hasStatic {
 		t.Errorf("round trip: %v %+v", err, r)
+	}
+}
+
+// extra is guarded: more fails, the same passes, fewer asks for the update. A baseline without it does not guard it, and once it is in the baseline
+// a change cannot drop it. It is written only for a language that has it, and extra_unprobed is never guarded.
+func TestCallsBaselineExtra(t *testing.T) {
+	base := CallsRatchetFile{"go": cble(0, 0, 172, 89, 0, 0, 3)}
+	now := func(extra int) CallsRatchetFile { return CallsRatchetFile{"go": cble(0, 0, 172, 89, 0, 0, extra)} }
+	if got := CheckCallsRatchet(base, now(3)); len(got) != 0 {
+		t.Errorf("same extra failed: %v", got)
+	}
+	if got := strings.Join(CheckCallsRatchet(base, now(4)), "\n"); !strings.Contains(got, "go: extra 3 -> 4 (worse)") {
+		t.Errorf("more extra must fail: %q", got)
+	}
+	if got := strings.Join(CheckCallsRatchet(base, now(2)), "\n"); !strings.Contains(got, "go: extra 3 -> 2 (better)") || !strings.Contains(got, "-update") {
+		t.Errorf("fewer extra must ask for the update: %q", got)
+	}
+	if got := strings.Join(CheckCallsBaselineAgainstBase(base, now(4)), "\n"); !strings.Contains(got, "go: extra 3 -> 4 (worse)") {
+		t.Errorf("a baseline with more extra than its base must fail: %q", got)
+	}
+	if got := CheckCallsBaselineAgainstBase(base, now(2)); len(got) != 0 {
+		t.Errorf("a baseline with fewer extra must pass: %v", got)
+	}
+	// an old baseline does not guard it; a change that adds it passes against that base, and cannot drop it afterwards
+	old := CallsRatchetFile{"go": cbls(0, 0, 172, 89, 0, 0)}
+	if got := CheckCallsRatchet(old, now(99)); len(got) != 0 {
+		t.Errorf("an old baseline guarded extra: %v", got)
+	}
+	if got := CheckCallsBaselineAgainstBase(old, now(99)); len(got) != 0 {
+		t.Errorf("adding extra failed against the base: %v", got)
+	}
+	if got := strings.Join(CheckCallsBaselineAgainstBase(now(0), old), "\n"); !strings.Contains(got, "extra is in the baseline of the base") {
+		t.Errorf("dropping extra (0) passed: %q", got)
+	}
+	// calls.json: extra is read, extra_unprobed is not guarded
+	counts, _, err := ReadCallCounts(strings.NewReader(`{"go":{"lines":5,"edge":1,"extra":7,"extra_unprobed":9}}`))
+	if err != nil || !counts["go"].hasExtra || counts["go"].Extra != 7 {
+		t.Fatalf("ReadCallCounts: %v %+v", err, counts)
+	}
+	var buf bytes.Buffer
+	if err := WriteCallsBaseline(&buf, CallsRatchetFile{"go": cble(0, 0, 1, 0, 0, 0, 0), "old": cbls(0, 0, 1, 0, 0, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	if strings.Count(out, `"extra"`) != 1 || strings.Contains(out, "unprobed") {
+		t.Errorf("extra written wrongly:\n%s", out)
+	}
+	r, err := ReadCallsBaseline(strings.NewReader(out))
+	if err != nil || !r["go"].hasExtra || r["old"].hasExtra {
+		t.Errorf("round trip: %v %+v", err, r)
+	}
+	if _, err := ReadCallsBaseline(strings.NewReader(`{"go":{"extra":1}}`)); err == nil {
+		t.Errorf("extra without the static counts must fail")
 	}
 }
