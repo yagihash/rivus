@@ -1,4 +1,137 @@
 {
+  "dart": {
+    "extra": 36,
+    "contexts": {
+      "call": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 178,
+          "match_caveat": 21
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 601,
+          "implicit_edge": 78,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "closure": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 178,
+          "match_caveat": 21
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 601,
+          "implicit_edge": 78,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "elem": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 178,
+          "match_caveat": 21
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 117,
+          "implicit_edge": 78,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "field": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 178,
+          "match_caveat": 21
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 117,
+          "implicit_edge": 78,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "file": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 178,
+          "match_caveat": 21
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 601,
+          "implicit_edge": 78,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "generic": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 178,
+          "match_caveat": 21
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 601,
+          "implicit_edge": 78,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "iface": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 178,
+          "match_caveat": 21
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 601,
+          "implicit_edge": 78,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "pkg": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 178,
+          "match_caveat": 21
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 601,
+          "implicit_edge": 78,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      }
+    }
+  },
   "go": {
     "extra": 918,
     "contexts": {
