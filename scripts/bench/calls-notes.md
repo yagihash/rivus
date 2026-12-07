@@ -259,4 +259,19 @@ rivus-bench に返すこと: **無し**(正解の側の抜けは 0 行)。
 
 結論: **候補の一覧には足さない**。SDK の実装を、本体の無い候補として `candidates` に入れると、`Object` / `Iterable` などで宣言されたメンバの呼び出しの全部(`toString`、`==`、`hashCode`、`iterator` など)で候補の数と辺が増えるが、解析はモデルと `dynamic_dispatch` ですでに扱っているので、得るものが無い。グラフの読み手が見分けたいときは、`rivus.calls/1` の行に「宣言が読まないライブラリ(`dart:`)にあり、その実装が走りうる」ことを言う欄を足すのがよい(足すだけなので版は上げない)。それは別のタスクにする(要るかは、グラフの使い手が決める)。
 
-見つけたもの(直していない。このタスクの外): `Object o; o == p` で、`P` が `==` を上書きしていても、`==` は `binop` になり、`P.==` への辺が無い(`_binary` は、宣言の `==`(`Object.==`)の本体を読んでいるときだけ呼び出しにする)。文字列の補間の `'$o'`(`Object`)も呼び出しにしないが、こちらは `_implicitToString` の注に書かれた選択。
+見つけたもの(このタスクでは直していない。次の節で直した): `Object o; o == p` で、`P` が `==` を上書きしていても、`==` は `binop` になり、`P.==` への辺が無い(`_binary` は、宣言の `==`(`Object.==`)の本体を読んでいるときだけ呼び出しにする)。文字列の補間の `'$o'`(`Object`)も呼び出しにしないが、こちらは `_implicitToString` の注に書かれた選択。
+
+### `Object` の `==` を上書きした `==` への辺と、受け手を書かない呼び出しの絞り込み(G17)
+
+上の「見つけたもの」(`Object o; o == p` が `binop` になり、`P.==` への辺が無い)を直した。`extractor/dart/lib/exprs.dart` の `_binary` は、宣言の演算子の本体を読んでいるときだけ呼び出しにしていた。宣言が SDK のもの(`Object.==`)でも、読んだコードのクラスがそれを上書きしていれば(`Program.candidates` が空でない)、上書きを候補にした `dynamic` の呼び出しにする。受け手の静的な型が `Object`・`Object?`・型引数のとき(宣言元の `Object` から候補を作る)と、`dynamic` のとき(analyzer は要素を出さないので、`Object.==` を引く)。`String` や `int` の受け手は、読んだコードにそのサブタイプが無いので、これまでどおり `binop`。`x == null` と `null == x` は、言語が `==` を呼ばずに null と比べるので、`binop` のまま。関係パターン(`case == c`、`case != c`)も同じ規則にした(`patterns.dart`。マッチする値が `Object` なら上書きした `==` を呼ぶ)。SDK の実装を候補に足さないのは、上の節の結論のとおり。
+
+検討した 2 つ(#967 と #968 のレビューのフォローアップ):
+
+- **複合代入とパターンの中の呼び出しを、受け手の静的な型で絞る: した。** 受け手の式がソースに無いので、`_receiverTypeOf` で型を引く: 複合代入(`a.x += b` の `+`)は左辺が読む型(`readType`)、関係パターン(`case < c`)はマッチする値の型(`matchedValueType`)、オブジェクトパターンのフィールドの getter(`case MA(name: var n)`)はパターンの型。定数パターンの `==` は前から定数の型で作っている。`MA = Mid with A` の受け手で、`B` のメンバが候補から消えることを `testdata/dart/cases/recvtype` とテスト(`extractor/dart/test/receiver_type_implicit_test.dart`)で確かめた。
+- **tear-off を受け手の型で絞る(bound 関数の id に受け手のクラスを含める): しない。** 理由:
+  - 絞れるのは、受け手の型が宣言元の真のサブタイプで、そのサブタイプが継ぐ実装が宣言元のサブタイプ全体より少ないとき(mixin の適用)だけ。rivus-bench の fixture にこの形の tear-off は無く、行は 1 行も動かない。
+  - 残る辺は過大近似で、抜けではない(`kind: dynamic`、候補が 2 つ以上で見分けられる)。
+  - id に受け手のクラスを入れるには、クラスのキー(`<library>#<Name>`)を関数の id の中に書くことになる。関数の id はいま `#` が 1 つで、読み手は最後の `#` で名前を切り出している(例: `cmd/rivus/dart_recvtype_test.go`)。名前だけにすると、別のライブラリの同じ名前のクラスで 1 つの関数を共有してしまう。bound 関数も受け手のクラスごとに増える。
+  - やるなら、id の形を決める別のタスクにする。
+
+数(Dart。`gmake bench-calls` と `gmake bench-flow`、`BENCH_LANGS=dart`。`rivusFlags` の `-numeric-taint` などが付く。値の流れは `BENCH_FLOW_FLAGS=default` の既定のフラグでも測った): `calls.tsv`、`rows.tsv`(両方のフラグ)、`combo-rows.tsv`、`combo-calls.tsv`、`combos.json` は、直す前の extractor と同じバイト列。`edge` 303、`silent_miss` 0、`extra` 15 のまま(bench の fixture に、`Object` や `dynamic` の受け手で上書きした `==` を呼ぶ形が無い)。
