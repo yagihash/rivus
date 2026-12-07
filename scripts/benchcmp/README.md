@@ -625,6 +625,108 @@ G13 の節の表との差は Dart の 3 欄だけ: 暗黙: edge 77 → 79、暗�
 - `extra` の +1(上の 4.)の行は特定していない。
 - B の Go の `silent_miss` が無いことは、ベンチの表で見た。個々の `fmt` 以外の暗黙の呼び先(`stdcalls-analyze.md` の 54 項目の全部)は、`testdata` のケースが固定する分だけを確かめた。
 
+### G15 のあとの main の Rust の数字(G15 の終わりの条件の確認)
+
+G15(Rust を測り始める)の終わりの条件 3 つ(Rust の全部の行が分類される、2 回同じ結果になる、Pages に出る)と、CI の時間の増え方を照合した。照合の元は、Rust のジョブを持つ main の push の CI の run の 7 回と、Pages(`history.jsonl`、`coverage.json`)。CI のジョブのログは `gh api repos/yagihash/rivus/actions/jobs/<ID>/logs` で読んだ(sandbox では `gh run view --log` がキャッシュに書けない)。rivus-bench は v0.5.0(`df1134f7`)で、どの run も同じ。
+
+#### 照合した main の run
+
+Rust のジョブ(`bench-flow (rust)`、`bench-flow-default (rust)`)が CI に入ったのは #926(`f8ea52c4`)から。それより前の main の CI には Rust のジョブが無い(#924 の `c40cac25` は基準のファイルに Rust の行を入れただけ)。
+
+| rivus の commit | CI の run | 結論 | pages の run | 結論 |
+| --- | --- | --- | --- | --- |
+| `f8ea52c4`(#926) | 47791063158 | success | 47791063371 | failure |
+| `de33a40f`(tagpr) | 47794644926 | success | (pages が走らない変更) | |
+| `c8e8fea6`(#927) | 47794804638 | success | 47794804650 | failure |
+| `da61b4d9`(#929) | 47794962408 | success | 47794962453 | cancelled |
+| `c8382e93`(#928) | 47794970979 | success | 47794970715 | failure |
+| `bc027821`(#932) | 47797524265 | success | 47797524237 | cancelled |
+| `811595ba`(#931) | 47798202523 | success | 47798202473 | failure |
+
+#### 1. Rust の全部の行が分類される: 満たした
+
+- `bench-flow (rust)`: 値の流れ(`-numeric-taint` つき)1259 行、呼び出し 451 行を分類した(`rows classified (rust): 1259`、`call rows classified (rust): 451`)。`bench-flow-default (rust)`: 既定のフラグの値の流れ 525 行(`rows classified (default flags, rust): 525`)。分類できない行を失敗にする検査(0 行で失敗)は通っている。
+- 2 回(`f8ea52c4` と `de33a40f`)のログを突き合わせた: 3 つの行の数は同じ。7 つの run の `bench-flow (rust)` と `bench-flow-default (rust)` は、ラチェット(`benchcmp ratchet: ok (the same as the baseline)`、`calls-ratchet: ok`)も含めて、すべて success。ログまで読んだのは上の 2 回だけで、残りはジョブの結論から読んだ。
+
+#### 2. 2 回同じ結果になる: 満たした(ただし、バイト単位の一致は確かめられなかった)
+
+- 基準(`baseline.json`、`baseline-default.json`、`calls-baseline.json`)は、`f8ea52c4` から 7 回のあいだ変わっていない。ラチェットは「基準と同じ」(良くなる向きにも動かない)でないと通らないので、7 回とも Rust の数が基準と同じだった。
+- 2 回のログの呼び出しの表(下)は完全に同じ。
+- `rows.tsv`、`calls.tsv`、`calls.json` は CI の成果物にしていないので、バイト単位の一致は見ていない(成果物は `cicd-sensor` のものだけ)。
+- 同じ commit を 2 回測ってはいない(rerun はしていない)。「2 回」は、別の commit の run の 2 回で、そのあいだの変更(#927 の文書など)は Rust の解析を動かさない。
+- macOS(手元)との 7 行の差は、CPU の種類(`cfg(target_arch)`)による。基準は CI(x86_64)の数が正([`../bench/rust-platform-diff.md`](../bench/rust-platform-diff.md)、#927)。以下の数は CI の数。
+
+#### 3. Pages に出る: **満たしていない**
+
+Pages の build が、Rust を足した最初の main から 4 回続けて失敗している(`f8ea52c4`、`c8e8fea6`、`c8382e93`、`811595ba`。`da61b4d9` と `bc027821` は次の push で cancelled)。失敗はどれも同じで、`scripts/ci/pages-build.sh: line 128: /usr/bin/jq: Argument list too long`(Rust の行が入って、`rows` が 3240 行になり、JSON を引数で渡せなくなった)。そのため、公開されている Pages の最後の行は `c40cac25`(Rust を足す前)のまま:
+
+- `coverage.json` の `languages` は `["dart","go"]`。`history.jsonl`(151 行)に `rust` を含む行は無い。ページの表にも Rust は無い。
+- 直す変更は main に入っている(4e34c97d「pages-build.sh が大きな JSON を引数で渡さず、ファイル経由にする」。`49c99993` と `749ae486` に入る)。この文書を書いた時点(10:42 UTC)では、`749ae486` の pages の run(47802536124)は実行中で、`49c99993` の run は cancelled だった。つまり、直したあとの Pages の build は、まだ 1 回も成功を見ていない。
+- この文書は、コードも CI も直さない。Pages に Rust が出ているかの確認は、47802536124 が終わったあとに、`coverage.json` の `languages` と `history.jsonl` の最後の行で確かめ直す(結果は PR の本文に書く)。
+
+#### 4. Go と Dart は悪くならなかった: 満たした
+
+7 つの run の `bench-flow` と `bench-flow-default`(Go、Dart)はすべて success で、ラチェットは基準のまま。基準の数は G13・B と D の節のとおり: `-numeric-taint` つきの Go は `match` 357、`match_caveat` 75、`silent_miss` 0、`false_positive` 0(Dart は 518、68、0、0)。既定のフラグの Go は `match` 163、Dart は 235。呼び出しの基準は Go と Dart で `silent_miss` 0、`implicit_no_edge` 0、`static_silent_miss` 0(Dart の `implicit_edge` 79、Go は 89)。Pages の最後の行(`c40cac25`)の Go と Dart の数も、この基準と同じ(Go の `match` 357、`uncertain_miss` 14、`uncertain_false_positive` 12。Dart の `match` 518)。ただし、Pages の行はまだ Rust を足したあとのものではない。
+
+#### Rust の欄ごとの数(CI の `f8ea52c4` と `de33a40f` で同じ)
+
+値の流れ、`-numeric-taint` つき(合計 1259。`match`、`match_caveat`、`silent_miss`、`false_positive` は基準のファイル `baseline.json` の値、`uncertain_false_positive`、`control_ok`、`implicit_*` は `rust-platform-diff.md` の Linux の数。`uncertain_miss` 0 は、合計が 1259 になることから出した。CI のログには表が出ない):
+
+| 欄 | 行数 |
+| --- | ---: |
+| 正しく検出(`match`) | 256 |
+| 正しく検出(注意つき。`match_caveat`) | 93 |
+| サイレントな見逃し(`silent_miss`) | 360 |
+| uncertainty つきの見逃し(`uncertain_miss`) | 0 |
+| 誤検出(構造的。`false_positive`) | 8 |
+| uncertainty つきの誤検出(`uncertain_false_positive`) | 6 |
+| 検出なし(正常。`control_ok`) | 418 |
+| 暗黙の流れ: 検出された(`implicit_reported`) | 12 |
+| 暗黙の流れ: 検出されない(`implicit_not_reported`) | 106 |
+| 合計 | 1259 |
+
+値の流れ、既定のフラグ(`-numeric-taint` なし。型が string の行だけ。`baseline-default.json` の `silent_miss` 299、`match` 0、`match_caveat` 0、`false_positive` 0。`control_ok` 195 と `implicit_not_reported` 31 は `rust-ci-estimate.md` の数で、基準のファイルには無く、CI のログにも出ない):
+
+| 欄 | 行数 |
+| --- | ---: |
+| 正しく検出 / 注意つき | 0 / 0 |
+| サイレントな見逃し | 299 |
+| 誤検出(構造的) | 0 |
+| 検出なし(正常) | 195 |
+| 暗黙の流れ: 検出されない | 31 |
+| 合計 | 525 |
+
+呼び出し(`bench-calls`。`-numeric-taint` などの `rivusFlags` つきの値の流れの出力を使う。`calls-summary.md` の表):
+
+| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし | 静的: edge | 静的: uncertain | 静的: silent_miss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| rust | 451 | 263 | 3 | 4 | 20 | 0 | 91 | 9 | 81 | 0 | 0 | 0 |
+
+次のゴールの材料として: Rust の値の流れは、`-numeric-taint` つきで `silent_miss` が 360(1259 行の約 3 割)、既定のフラグでは string の行 525 のうち 299 がサイレントな見逃しで、正しく検出が 0。呼び出しは `silent_miss` 4、暗黙の呼び出しで辺も uncertainty も無い行が 81。これらは直していない。
+
+#### CI の時間
+
+7 つの run の、ジョブ全体と `Measure` の step(秒。`最小〜最大`。1 run に 1 回ずつなので、runner のばらつきを含む):
+
+| ジョブ | ジョブ全体 | `Measure` |
+| --- | --- | --- |
+| `bench-flow (go)` | 2:31〜4:06 | 2:24〜3:59 |
+| `bench-flow (dart)` | 2:00〜2:59 | 1:46〜2:41 |
+| `bench-flow (rust)` | 3:08〜4:38 | 2:32〜4:06 |
+| `bench-flow-default (go)` | 2:01〜2:53 | 1:50〜2:46 |
+| `bench-flow-default (dart)` | 2:04〜2:32 | 1:47〜2:17 |
+| `bench-flow-default (rust)` | 2:00〜2:54 | 1:29〜2:30 |
+
+- G12 の終わりは 1 つの `bench-flow` が 5:36〜5:48 だった。言語ごとに分けた今は、いちばん長い `bench-flow (rust)` でも最大 4:38(`da61b4d9`)。最初の run(`f8ea52c4`)は 4:06(キャッシュが無かった分を含むと考えられるが、確かめていない)で、残りの 5 回は 3:08〜3:29。どのジョブも 6 分以内。
+- `rust-ci-estimate.md` の見積もり(`bench-flow (rust)` 4〜5.5 分、`bench-flow-default (rust)` 2.5〜4 分)の中に収まる。`bench-flow (go)` は 2:31 から 4:06 に増えている(`c8382e93` 以降、3:56〜4:06。見積もり 3.5〜4.5 分の中)。Go の解析が遅くなったかは、`c8382e93` の前後で確かめていない。
+- Pages の build(3 言語を 1 つのジョブで測る): 失敗した 4 回の時間は 14:32、12:55、15:41、17:12(失敗までの時間。規模の見張りが 60〜119 秒を含む)。見積もりの 17〜20 分に近い。成功した build の時間は、まだ無い。
+- 時間の増え方: 言語ごとのジョブが並列なので、CI 全体の待ちは、いちばん長い 1 ジョブ(Rust の 3〜4.5 分)で決まる。G12 の終わりの 5:36〜5:48 より短い。Pages は、Rust を足したぶん長くなっている(Dart を足したあとの Pages の時間との比べは、成功した build が無いので出来ない)。
+
+#### 結論
+
+- 満たした: 全部の行が分類される(1)、Go と Dart が悪くならない(4)、2 回同じ結果(2。バイト単位の一致を除く)。
+- **満たしていない: Pages に Rust が出ること(3)。** Pages の build が `jq` の引数が長すぎて落ちている。直す変更は main に入ったが、直したあとの build はまだ成功を見ていない。
+
 ## Rust
 
 `-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(3 つの基準 `baseline.json`、`baseline-default.json`、`calls-baseline.json` には Rust を入れた(G15)。`BENCH_LANGS` の既定は `go,dart` のまま: 手元の `make bench-flow` に Rust の道具(nightly と抽出器)を要求しないため。Rust も測るときは `BENCH_LANGS=go,dart,rust` を渡す。言語ごとに分けた CI のジョブは `-langs` で自分の言語だけ基準と比べる)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。
