@@ -14,6 +14,7 @@ import (
 	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/testutil/nestedsandbox"
 )
 
 // autoProject is a Go module with a Rust project beside it; its build.rs makes a file that says it ran.
@@ -204,6 +205,10 @@ func TestSkippedLanguagesAreInTheResult(t *testing.T) {
 // Through the binary (the input is not a terminal): the index says it, "no path" is not exhaustive, and the build script did not run.
 func TestIndexWithoutRustIsNotExhaustive(t *testing.T) {
 	t.Parallel()
+	if runtime.GOOS == "darwin" {
+		// auto asks sandbox-exec whether a profile can be applied: under seatbelt it cannot, and the answer is no-sandbox
+		nestedsandbox.Skip(t)
+	}
 	dir, ran := autoProject(t, true)
 	db := filepath.Join(t.TempDir(), "g.db")
 	runIn(t, binary, dir, nil, "index", "-graph", db, "./...")

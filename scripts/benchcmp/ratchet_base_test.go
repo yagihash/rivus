@@ -75,6 +75,10 @@ func TestBaselineAgainstBaseMain(t *testing.T) {
 	if code, out := run(base, worse); code != 1 || !strings.Contains(out, "silent_miss 5 -> 6") {
 		t.Errorf("worse: code %d: %s", code, out)
 	}
+	caveat := write("caveat.json", RatchetFile{"go": {SilentMiss: 5, FalsePositive: 3, Match: 100, MatchCaveat: 7}})
+	if code, out := run(base, caveat); code != 0 || !strings.Contains(out, "go: match_caveat 0 -> 7 (changed)") {
+		t.Errorf("a match_caveat that moved is printed and passes: code %d: %s", code, out)
+	}
 	if code, _ := run(filepath.Join(dir, "missing.json"), good); code != 1 {
 		t.Errorf("a missing base must fail, got %d", code)
 	}
