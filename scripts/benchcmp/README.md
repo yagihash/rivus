@@ -452,13 +452,13 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 | `container_element_imprecision` | E6. ほかのスライス・配列の要素(`append` と `copy`、構造体の要素のフィールド、2 番目から始まるスライスへの書き込み、引数の配列を定数でない添字で読む `defer` のループ) | 5 | callexpr--builtin `builtin-append-string`、compositelit--elided `elided-field-string`、sliceexpr--two-index `two-shared-string`、deferstmt--loop `defer-lifo-string`・`ctrl-2` |
 | `concurrency` + `container_element_imprecision` | F. チャネルの送受信(`select` を含む) | 8 | commclause--send `send-full-string`・`send-ready-string`、exprstmt--receive `receive-next-string`・`ctrl-2`、sendstmt--buffered `buffered-first-string`・`ctrl-2`、unaryexpr--lt-minus `recv-first-string`・`recv-second-string` |
 | `dynamic_dispatch`(+ `container_element_imprecision`) | G. 閉包をスライス・チャネルに積んで呼ぶ関数値の呼び出し | 5 | forstmt--loopvar-closure `loopvar-first-string`・`ctrl-2`、rangestmt--loopvar-closure `loopvar-capture-string`・`ctrl-2`、sendstmt--func-value `func-captured-string` |
-| `dynamic_dispatch` | H. インターフェースのメソッドの呼び出し | 7 | callexpr--interface-method `iface-arg-string`・`iface-receiver-string`、interfacetype--dynamic `dynamic-first-string`・`dynamic-second-string`、structtype--embedded-interface `embedded-receiver-string`、structtype--interface `holder-receiver-string`、typeassertexpr--interface `assert-interface-string` |
+| `dynamic_dispatch` | H. インターフェースのメソッドの呼び出し | **7 → 4**(G18 1 H) | callexpr--interface-method `iface-arg-string`・`iface-receiver-string`(G18 1 H で `match`)、interfacetype--dynamic `dynamic-first-string`・`dynamic-second-string`、structtype--embedded-interface `embedded-receiver-string`、structtype--interface `holder-receiver-string`、typeassertexpr--interface `assert-interface-string`(G18 1 H で `match`) |
 | `dynamic_dispatch` | I. 引数で渡った関数値の呼び出し(ジェネリックな関数の中) | 1 | indexlistexpr--func `generic-call-string` |
 | `pointer_alias` | J. range-over-func の本体が捕まえた変数への書き込み | 1 | rangestmt--func-iterator `iterator-yield-string` |
 | `numeric_stop` | A. 文字列を `byte` / `rune` にして戻す(下の A の節) | 4 | indexexpr--string `string-byte-string` †、sliceexpr--string `string-substring-string` †、rangestmt--string `string-rune-string` †、strings-map `map-callback-string` † |
 | `unsupported_construct` | C. `recover()` が panic の値を受ける(下の C の節) | 2 | deferstmt--panic `panic-value-string` †、deferstmt--recover-indirect `indirect-recover-string` † |
 
-合計は main で 52 行(`match_caveat` 38 + `uncertain_false_positive` 8 + `uncertain_miss` 6)、この変更のあとで 46 行(`match_caveat` 32)。種類で数えると `container_element_imprecision` が 24(E1〜E6)+ チャネルの 8 + G の 2、`dynamic_dispatch` が 13(G〜I)。ステップで数えると、いちばん大きいまとまりは F(チャネル、8)、H(インターフェース、7)、E1(map の定数のキー、6)、E4(6)だが、**直したときに消える行**は E1 がいちばん多い(6 行)。F の `concurrency` は goroutine の順を扱わない設計の注で、消すには並行のモデルが要る。H のうち、局所で型が 1 つに決まる呼び出し(`iface-arg`、`iface-receiver`、`assert-interface`)は 3 行。
+合計は main で 52 行(`match_caveat` 38 + `uncertain_false_positive` 8 + `uncertain_miss` 6)、この変更のあとで 46 行(`match_caveat` 32)。種類で数えると `container_element_imprecision` が 24(E1〜E6)+ チャネルの 8 + G の 2、`dynamic_dispatch` が 13(G〜I)。ステップで数えると、いちばん大きいまとまりは F(チャネル、8)、H(インターフェース、7)、E1(map の定数のキー、6)、E4(6)だが、**直したときに消える行**は E1 がいちばん多い(6 行)。F の `concurrency` は goroutine の順を扱わない設計の注で、消すには並行のモデルが要る。H のうち、局所で型が 1 つに決まる呼び出し(`iface-arg`、`iface-receiver`、`assert-interface`)は 3 行。G18 1 H(下の節)のあとは 43 行(`match_caveat` 29)。
 
 #### E1 を直した(この変更)
 
@@ -471,6 +471,22 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 - 確かめた形は `testdata/go/cases/mapkey`(`internal/taint/cases_mapkey_test.go`)。注が外れるのは、定数のキー、`make` のあとの書き込みと変数のコピー、comma-ok、ほかのキーの `delete`、片方の枝だけの書き込み・上書き、定数を 1 つだけ持つ変数のキー。注が残るのは、定数でないキーの読み・書き、`range`、上書き、そのキーの `delete`、書く前の読み、両方の枝での上書き、ほかの関数に渡す map、ループの回ごとに作り直す map。
 - 数: 既定のフラグの Go で `match_caveat` → `match` が 6 行(E1 の全部)。ほかの行の分類は動かない(`rows.tsv` を行ごとに比べた)。`-numeric-taint` 付き(`gmake bench-flow` と同じ `rivusFlags`)では、同じ 6 つのフィクスチャの int と文字列の 12 行が `match_caveat` → `match`(Go: `match` 359 → 371、`match_caveat` 81 → 69)。組み合わせ(`combos`)の Go の行は 32 行が `match_caveat` → `match`(8 の文脈で 4 行ずつ。`match` 959 → 991、`match_caveat` 400 → 368)、呼び出し(`combo-calls.tsv`)は同じ。`silent_miss` と構造的な `false_positive` は動かない。
 
+#### H を直した(G18 1 H)
+
+- 流れ: 同じ関数の中で `var s I = T{…}` と作ったインターフェースの値のメソッドを呼ぶ。呼び先は `T` のメソッドしかありえないのに、rivus はインターフェースの呼び出しにいつも `dynamic_dispatch` を付けていた。
+- 直し: Go の extractor(`internal/frontend/goir/exactrecv.go`)が、lifted の SSA で受け手の値をたどり、関数の中で 1 つの具体的な型の値から作られた(`MakeInterface`。ほかのインターフェースへの変換 `ChangeInterface`、インターフェースへの型アサーション、同じ型だけが合わさる φ を通ってもよい)と形から言えるときだけ、呼び先をその型のメソッド 1 つにし、`ir.Callee.Exact` を付ける。解析(`internal/taint/calls.go`)は `Exact` の呼び出しに `dynamic_dispatch` を付けない。呼び出しのグラフ(VTA)の呼び先にそのメソッドが無ければ決めない。
+  - 決めない形(注が残る): 受け手が引数で来る、フィールドや要素から読む、閉包が書き換える変数やポインタを渡した変数から読む(lifting がメモリに残すので、読みは `MakeInterface` でない)、呼び出しの結果、φ で別の型と合わさる、nil。
+  - 「プログラム全体で実装が 1 つ」は閉じた世界の仮定なので、それだけでは決めない(#947 の「確かめていない所では残す向き」)。
+  - インターフェースへの型アサーションの結果は、元の値と同じ型か nil(nil のメソッドの呼び出しはどこにも行かない)なので、呼び先は増えない。
+- 確かめた形は `testdata/go/cases/exactrecv`(`internal/taint/exactrecv_test.go`)。注が外れるのは、値のリテラル、`&T{}`、具体的な型の引数の変換、同じ型の 2 つの値の φ、`any` からの型アサーション。注が残るのは、引数で来る受け手、2 つの型の φ、フィールドを通る受け手、閉包が書き換える変数、ポインタを渡した変数、引数からの型アサーション。どのインターフェースにも実装を 2 つ置き、「実装が 1 つ」で決まらないようにした。
+- 数(rivus は d5f71793 と、この変更。rivus-bench v0.7.0。手元の Darwin/arm64。Go だけを測り、`rows.tsv`・`combo-rows.tsv` を行ごとに比べた):
+  - 既定のフラグ(`-numeric-taint` なし、文字列の行): `match_caveat` → `match` が 3 行(`iface-arg-string`、`iface-receiver-string`、`assert-interface-string`。H の局所で型が 1 つに決まる行の全部)。Go: `match` 170 → 173、`match_caveat` 32 → 29。
+  - `-numeric-taint` 付き(`rivusFlags`): 同じ 3 つの行の int と文字列の 6 行が `match_caveat` → `match`。Go: `match` 371 → 377、`match_caveat` 69 → 63。
+  - 組み合わせ(`combos`、`-numeric-taint` 付き): Go の文脈 iface の 151 行のうち 126 行が `match_caveat` → `match`。残る 25 行は、文脈 call の `match_caveat` 25 行と、フィクスチャも uncertainty の種類も同じ(iface の包みの `dynamic_dispatch` は全部消えた)。ほかの 8 つの文脈も、`iface-receiver` と `assert-interface` の 2 行ずつが `match_caveat` → `match`。Go の合計: `match` 991 → 1133、`match_caveat` 368 → 226。
+  - 呼び出し(`calls.tsv`、`combo-calls.tsv`)は同じ。`silent_miss` と構造的な `false_positive` は動かない(Go は 0 のまま)。ほかの行の分類も動かない。
+  - 規模の見張り(`testdata/go-scale/expected`)は、`dyn` の `DynQuiet`(`var d dyn.Doer = dyn.Const{}`)の 1 つの `dynamic_dispatch` が消えた(`dyn-w1.json` 41 → 40、`all-w1.json` 104 → 103)。finding は同じ。
+- 残る H の 4 行(既定のフラグ): `dynamic-first-string`・`dynamic-second-string` は φ で 2 つの型が合わさる受け手(`rt.D()` で選ぶ。呼び先は本当に 2 つで、注は正しい)。`embedded-receiver-string`・`holder-receiver-string` は構造体のフィールドを通る受け手で、上の「入れ物を通す」に当たり、決めない。フィールドを通る形を決めるには、フィールドに入れた値の型を覚えて、その間に書き換えが無いことを確かめる作りが要る。
+
 #### 残りの原因の直し方の案と、直さない理由
 
 - **E2(map の `delete`)**: `delete(m, 0)` のあとに読まれるのは消えた値ではないが、セルは値を取り去れない。消したキーの値は `[]` に入るので、ほかのキーの読み(`delete-rest` の `m[1]`)にも注つきで見える。案: `delete` を、キー k のセルを空にする「強い書き込み」として扱う(`internal/taint/strong.go` の、関数のセルの上書きと同じ作り。今は要素のパスを対象にしていない)。あるいは、消したキーの値を `[]` でなく、注の付く別のセルに入れて、ほかのキーから見えないようにする。
@@ -479,7 +495,7 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 - **E6**: `append` と `copy` の結果の添字、構造体の要素(ポインタになる要素は `[]` にする作り)、2 番目から始まるスライスの書き込み(`[~]`)、定数でない添字。それぞれ個別の形で、1 つずつ 1 行。
 - **F(チャネル)**: `concurrency` は goroutine の順を扱わない設計の注。同じ goroutine の中のバッファ付きチャネルの順(`buffered-first`、`recv-first`)は案になるが、`select` の形も要る。
 - **G(閉包を積んで呼ぶ)**: 閉包を積んだスライス・チャネルの要素の区別(E と同じ)と、関数値の候補の区別(`scripts/bench/capture-unbound.md` の案 2 のセル)が両方要る。
-- **H(インターフェース)**: 受け手が同じ関数の中で 1 つの型から作られた値なら(`var s I = T{…}; s.add(n)`)、呼び先は 1 つに決まり、`dynamic_dispatch` を付けなくてよい(3 行)。構造体のフィールドを通る値(`embedded-receiver`、`holder-receiver`)と、2 つの型から選ぶ値(`dynamic-first`・`dynamic-second`。候補は 2 つでどちらも本体を読んでいる)は、別の判断が要る。
+- **H(インターフェース)**: 受け手が同じ関数の中で 1 つの型から作られた値なら(`var s I = T{…}; s.add(n)`)、呼び先は 1 つに決まり、`dynamic_dispatch` を付けなくてよい(3 行。G18 1 H で直した、上の節)。構造体のフィールドを通る値(`embedded-receiver`、`holder-receiver`)と、2 つの型から選ぶ値(`dynamic-first`・`dynamic-second`。候補は 2 つでどちらも本体を読んでいる)は、別の判断が要る。
 - **I・J**: 関数値の引数の候補は呼び出し側で決まる(I)。J は `pointer_alias` で、捕まえた変数のセルを別名で書く近似の注。
 - **A(4 行)・C(2 行)**: 下の A と C の節のとおり。A は `-numeric-taint` の切り替えの話、C は `recover()` のモデル。
 
@@ -966,7 +982,7 @@ v0.7.0 の組み合わせの行は全部 `type: int` で、`bench-flow-default` 
 
 #### 次のゴールに渡す残り(直していない)
 
-- **Go の文脈 iface の 151 行が全部 `match_caveat`**(ほかの文脈の `match` 120 と `match_caveat` 31 が、全部 `match_caveat` になる)。151 行すべての uncertainty に `dynamic_dispatch` が付く(128 行は `dynamic_dispatch` だけ、23 行はほかの種類と一緒)。呼び出しの `edge` は文脈 call と同じ 519 で、辺は正しい呼び先に出ている。フィクスチャのインターフェースは実装が 1 つ(rivus-bench の `templates/go/combos/iface.tmpl`)なので、このフィクスチャの中では呼び先がほかにありえず、uncertainty が「呼び先がほかにもありうる」ことを表していない。「誤った uncertainty」に当たるか(interface の実装を全部見られるときに `dynamic_dispatch` を出さないか)は G18(注意つき)の候補で、ここでは決めていない。Dart の iface には付かない(`match_caveat` 21 は文脈 call と同じ)。
+- **Go の文脈 iface の 151 行が全部 `match_caveat`**(ほかの文脈の `match` 120 と `match_caveat` 31 が、全部 `match_caveat` になる)。151 行すべての uncertainty に `dynamic_dispatch` が付く(128 行は `dynamic_dispatch` だけ、23 行はほかの種類と一緒)。呼び出しの `edge` は文脈 call と同じ 519 で、辺は正しい呼び先に出ている。フィクスチャのインターフェースは実装が 1 つ(rivus-bench の `templates/go/combos/iface.tmpl`)なので、このフィクスチャの中では呼び先がほかにありえず、uncertainty が「呼び先がほかにもありうる」ことを表していない。「誤った uncertainty」に当たるか(interface の実装を全部見られるときに `dynamic_dispatch` を出さないか)は G18(注意つき)の候補で、ここでは決めていない。Dart の iface には付かない(`match_caveat` 21 は文脈 call と同じ)。→ G18 1 H で、受け手がその関数で 1 つの型から作られる形(このテンプレートの `var ctxR ctxRunner = ctxImpl{}`)として直した(「実装が 1 つ」には依らない)。iface の `match_caveat` は文脈 call と同じ 25 行になった(上の「H を直した」の節)。
 - **Go の `extra` 918**: `forstmt--loopvar-closure`、`rangestmt--loopvar-closure`、`sendstmt--func-value` に 306 ずつ(`combo-calls.tsv`)。関数値の呼び出しが、フィクスチャの閉包を全部候補にする。G17 の候補。
 - **Go の各文脈の `uncertain_miss` 2・`uncertain_false_positive` 8**(9 つの文脈で 18 と 72)。`uncertain_miss` は `deferstmt--panic` と `deferstmt--recover-indirect`(文脈ごとに 1 行ずつ)。`uncertain_false_positive` は `deferstmt--loop`、`exprstmt--builtin`、`exprstmt--receive`、`forstmt--loopvar-closure`、`rangestmt--array-pointer`、`rangestmt--loopvar-closure`、`rangestmt--slice`、`sendstmt--buffered`(文脈ごとに 1 行ずつ。uncertainty は `container_element_imprecision`、`concurrency`、`dynamic_dispatch`)。
 - **Dart の `暗黙: uncertain` 16**: #964 のあとに残るのは全部 `implicitcallreference`(8 つの文脈で 2 行ずつ。uncertainty は `analysis:unresolved_callee`、`graph:no_candidates`)。

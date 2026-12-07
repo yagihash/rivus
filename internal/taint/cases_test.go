@@ -773,7 +773,9 @@ func TestProvenanceTellsNoValueThatIsNotKnown(t *testing.T) {
 	}
 }
 
-// The finding at a sink behind an interface of the project says "one of N implementations".
+// The finding at a sink behind an interface of the project says "one of N implementations". Where the function made the
+// receiver from a value of one concrete type (ownif_direct: `var t dbtx = db`), the call reaches that type's method for
+// certain and says nothing of the kind (testdata/go/cases/exactrecv).
 func TestSinkBehindOwnInterfaceKeepsTheDispatchUncertainty(t *testing.T) {
 	res, _ := runCase(t, "ownif")
 	found := 0
@@ -789,11 +791,17 @@ func TestSinkBehindOwnInterfaceKeepsTheDispatchUncertainty(t *testing.T) {
 				d = u
 			}
 		}
+		if !two {
+			if d != nil {
+				t.Errorf("%s: the receiver is a *sql.DB made in the function, yet the flow has %+v", f.Sink.Snippet, d)
+			}
+			continue
+		}
 		if d == nil {
 			t.Errorf("%s: no dynamic_dispatch uncertainty: %+v", f.Sink.Snippet, f.Uncertainties)
 			continue
 		}
-		if two && len(d.Candidates) < 2 {
+		if len(d.Candidates) < 2 {
 			t.Errorf("candidates = %v, want both implementations", d.Candidates)
 		}
 	}
