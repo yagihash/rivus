@@ -877,3 +877,102 @@ v0.7.0 で Dart の組み合わせのフィクスチャは 190 → 212(`todo` �
 | v0.7.0 | **合計** | 4544 | 3840 | 0 | 0 | 624 | 80 | 0 |
 
 時間: 手元で `benchcmp combos`(Go と Dart)は 1 分 15 秒〜1 分 50 秒で、v0.6.0 と同じくらい。
+
+### G16 のあとの main の組み合わせの数字(G16 の終わりの条件の確認)
+
+G16(組み合わせの行)の終わりの条件(Go と Dart の組み合わせの行でサイレントな見逃しと構造的な誤検出が 0、文脈ごとの数字が CI と Pages に出る、今ある値の流れの数字が悪くならない、CI の時間を記録する)を、00209(#964、Dart の `sync*` の辺)のマージのあとの main の CI の実測で照合した。手元の数ではない。
+
+#### 照合した main の run
+
+| 何 | run | rivus の commit | rivus-bench | 結論 |
+| --- | --- | --- | --- | --- |
+| CI(push) | 47913987516 | `a6a74808`(#964) | v0.7.0(`63a3c462`) | success |
+| pages(push) | 47913987514 | `a6a74808`(#964) | v0.7.0(`63a3c462`) | success(`build`、`deploy`) |
+| pages(比べる元。#964 の前) | 47896374043 | `fd177074`(#962) | v0.7.0(`63a3c462`) | success |
+
+- CI のジョブのログは `gh api repos/yagihash/rivus/actions/jobs/<ID>/logs` で読んだ。`bench-flow` のログには組み合わせの表は出ない(ラチェットの 1 行だけ)ので、言語 × 文脈の数は、同じ commit の pages の run が公開したもの(`coverage.json` の `combos`、`latest/combos.json`、`latest/combo-rows.tsv`、`latest/combo-calls.tsv`、`latest/summary.md`、2026-12-07 21:06 UTC に取得)から読んだ。
+- #963(`13b4ba8d`、Pages の節)の CI の run 47899659308 は `startup_failure` で、pages の run 47899659023 は `queued` のまま。`history.jsonl` の `combos` の欄は `fd177074` の行までは `null` で、`a6a74808` の行(177 行目)が `combos` を持つ最初の行。
+
+#### 値の流れ(`-numeric-taint` つき。`rivus analyze -no-builtin-sources-sinks -no-project-rules -numeric-taint`。組み合わせの行は全部 `type: int`)
+
+| 言語 | 文脈 | 行 | silent_miss | false_positive | uncertain_miss | uncertain_false_positive | match_caveat | match | control_ok | 暗黙: 検出 | 暗黙: 検出なし |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| go | call、closure、field、elem、file、pkg、ref(それぞれ) | 353 | 0 | 0 | 2 | 8 | 31 | 120 | 156 | 0 | 36 |
+| go | generic | 353 | 0 | 0 | 2 | 8 | 32 | 119 | 156 | 0 | 36 |
+| go | iface | 353 | 0 | 0 | 2 | 8 | 151 | 0 | 156 | 0 | 36 |
+| go | **合計** | 3177 | 0 | 0 | 18 | 72 | 400 | 959 | 1404 | 0 | 324 |
+| dart | 8 つの文脈それぞれ | 484 | 0 | 0 | 0 | 0 | 21 | 178 | 212 | 4 | 69 |
+| dart | **合計** | 3872 | 0 | 0 | 0 | 0 | 168 | 1424 | 1696 | 32 | 552 |
+
+#### 呼び出し(`rivusFlags` つき)
+
+| 言語 | 文脈 | 正解の行 | edge | uncertain | silent_miss | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし | 静的: edge | 静的: uncertain | 静的: silent_miss |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| go | call、closure、iface、file、pkg、generic、ref(それぞれ) | 575 | 519 | 0 | 0 | 56 | 0 | 0 | 0 | 0 | 0 |
+| go | field、elem(それぞれ) | 222 | 166 | 0 | 0 | 56 | 0 | 0 | 0 | 0 | 0 |
+| go | **合計** | 4469 | 3965 | 0 | 0 | 504 | 0 | 0 | 0 | 0 | 0 |
+| dart | call、closure、iface、file、pkg、generic(それぞれ) | 689 | 601 | 0 | 0 | 86 | 2 | 0 | 0 | 0 | 0 |
+| dart | field、elem(それぞれ) | 205 | 117 | 0 | 0 | 86 | 2 | 0 | 0 | 0 | 0 |
+| dart | **合計** | 4544 | 3840 | 0 | 0 | 688 | 16 | 0 | 0 | 0 | 0 |
+
+- 言語の合計の `extra`: Go 918、Dart 0(#964 の前の `fd177074` は 36)。`extra_unprobed`: Go 353(全部、文脈 pkg の下のパッケージの `sink` への辺)、Dart 873(`fd177074` は 867)。
+- Dart の文脈ごとの `暗黙: edge` 78 → 86、`暗黙: uncertain` 10 → 2 は #964 の分(`sync*` の反復の位置の暗黙の辺)。値の流れの Dart の数と、Go の数は全部 `fd177074` と同じ。
+- 上の v0.6.0 の最初の数(Go の文脈ごとの `uncertain_miss` 4、`match` 119、iface の `match_caveat` 149、`extra_unprobed` 659)とは違う。v0.6.0 → v0.7.0 と、そのあいだの rivus の変更で動いたもので、ここでは内訳を調べていない。
+
+#### 1. サイレントな見逃しと構造的な誤検出が 0: 満たした
+
+Go の 9 つの文脈と Dart の 8 つの文脈のすべてで、値の流れの `silent_miss`・`false_positive` が 0、呼び出しの `silent_miss`・`暗黙: edge なし`(`implicit_no_edge`)・`静的: silent_miss`(`static_silent_miss`)が 0(上の表)。
+
+#### 2. 文脈ごとの数字が CI と Pages に出る: 満たした
+
+- CI: `bench-flow (go)` のログに `benchcmp combos-ratchet: ok (the same as the baseline; go: 9 contexts, 3177 flow rows, 4469 calls lines)`、`bench-flow (dart)` に `... dart: 8 contexts, 3872 flow rows, 4544 calls lines`。`bench-flow (rust)` は `rust: no ground truth of the combos in this rivus-bench (not measured)` で通る。`summary.md` の節「組み合わせ(文脈ごと)」と「ラチェット(combos-baseline.json)」に出る(ログには表は出ない)。
+- Pages: ページに節「組み合わせ(文脈ごと)」があり、`coverage.json` の `combos`(`languages` は `dart`、`go`、`no_truth` は `rust`)と `history.jsonl` の最後の行の `combos`(言語ごとの合計)が上の表と同じ数。pages の run の計測(`latest/summary.md`)の `combos-ratchet` も ok。
+
+#### 3. 今ある値の流れと呼び出しの数字は悪くならなかった: 満たした
+
+- CI の 3 つの `bench-flow` と 3 つの `bench-flow-default` はすべて success。ログは `benchcmp ratchet: ok (the same as the baseline)`(`baseline.json`、`baseline-default.json`)、`benchcmp calls-ratchet: ok (the same as the baseline; go: 264 lines)`(dart 394、rust 451)。
+- G15 の終わり(`749ae486`)の基準との比べ: `baseline.json` の Go は `match` 357 → 359、`match_caveat` 75 → 81、Dart は 518 → 526、68 → 60。`baseline-default.json` の Go は `match` 163 → 164、Dart は 235 → 239。`silent_miss`・`false_positive` は Go と Dart で 0 のまま。Rust は同じ。`calls-baseline.json` は Dart の `implicit_edge` 79 → 82 で、ほかは同じ(`silent_miss`・`implicit_no_edge`・`static_silent_miss` は Go と Dart で 0。`extra` の欄は G15 のあとに入った: Go 0、Dart 17、Rust 20)。悪くなった欄は無い。
+
+#### 4. 2 回同じ結果になる: 満たした(ただし、Dart の全部の欄の一致は 1 回の計測しか見ていない)
+
+- `a6a74808` を 2 回測った: CI の `bench-flow (go)`・`bench-flow (dart)` と、pages の `build`(別の runner で、Go と Dart を 1 つのジョブで測る)。2 回とも `combos-ratchet` が「基準と同じ」なので、ラチェットの欄(値の流れの `silent_miss`・`false_positive`・`match`・`match_caveat`、呼び出しの 6 つの欄と `extra`)は 2 回で同じ。
+- Go は、#964 の前の `fd177074` の pages の計測(`coverage.json`)とも、全部の欄(`uncertain_*`、`control_ok`、暗黙、`extra_unprobed` を含む)が同じ。#964 は Dart だけを変える。
+- Dart のラチェットに無い欄(`uncertain_miss`、`uncertain_false_positive`、`control_ok`、暗黙の 2 つ、`暗黙: uncertain`、`extra_unprobed`)は、#964 のあとでは pages の 1 回でしか見ていない。CI は `combos.json` を成果物にしない。同じ commit の rerun はしていない。
+
+#### 既定のフラグ(文字列)の組み合わせ
+
+v0.7.0 の組み合わせの行は全部 `type: int` で、`bench-flow-default` の 3 つのログは `benchcmp combos: 0 flow rows, 0 calls rows`(`coverage.json` の `combos.out_of_scope` は `{"dart":0,"go":0}`)。G16 の「整数と文字列(既定のフラグ)の両方で測る」のうち、文字列の側は数える行が無く、測れていない。rivus の側では行を作れないので、rivus-bench に文字列の組み合わせの行を頼むかどうかは、ユーザーが決める。
+
+#### CI の時間
+
+ジョブの開始から終了まで(`gh run view --json jobs`。秒)。組み合わせは #957(`21e9c94e`)から CI で測る。`b2231fb2` はその前の main。
+
+| rivus の commit | CI の run | `bench-flow (go)` | `bench-flow (dart)` | `bench-flow (rust)` | `bench-flow-default` go / dart / rust | `test (0)` | run 全体 |
+| --- | --- | ---: | ---: | ---: | --- | ---: | ---: |
+| `b2231fb2`(#956、組み合わせの前) | 47868166382 | 239 | 132 | 262 | 167 / 149 / 121 | 290 | 378 |
+| `21e9c94e`(#957) | 47872650544 | 302 | 208 | 217 | 150 / 138 / 121 | 290 | 378 |
+| `19b2a66f`(#961) | 47882018840 | 383 | 264 | 180 | 177 / 149 / 143 | 397 | 425 |
+| `6f698daf`(#960) | 47887706660 | 300 | 185 | 196 | 168 / 133 / 175 | 394 | 418 |
+| `6a1c95fe`(#959) | 47887719414 | 380 | 268 | 227 | 127 / 115 / 159 | 406 | 435 |
+| `fd177074`(#962) | 47896374080 | 397 | 247 | 268 | 172 / 155 / 131 | 411 | 429 |
+| `a6a74808`(#964) | 47913987516 | 398 | 238 | 229 | 172 / 137 / 184 | 381 | 552 |
+
+- `a6a74808` の `bench-flow (go)` の内訳(ログの時刻): rivus の build(モジュールの取得を含む)約 40 秒、`flow.sh` 約 5 分(うち `benchcmp combos: 3177 flow rows, 5740 calls rows in 2m29s`)、`calls.sh` 49 秒。`bench-flow (dart)` は `benchcmp combos ... in 1m5s`。
+- 組み合わせの前(#957 の README の記録: main で `bench-flow (go)` 181〜231 秒、`bench-flow (dart)` 132〜172 秒、上の `b2231fb2` は 239 秒、132 秒)と比べ、`bench-flow (go)` は 300〜398 秒(1〜2.5 分増)、`bench-flow (dart)` は 185〜268 秒(1〜2 分増)。`bench-flow-default` と `bench-flow (rust)` は組み合わせの前と同じくらい。
+- **6 分の目安を超えた**: `bench-flow (go)` は `19b2a66f` から 5 回のうち 4 回で 6 分を超え(383〜398 秒)、`a6a74808` は 6 分 38 秒で CI のいちばん長いジョブ。#957 の見込み(「1 分前後増え、6 分の目安は超えない」)より、CI の Go の `benchcmp combos`(2 分 29 秒)が長い。run 全体は組み合わせの前から 6 分を超えていて(`b2231fb2` で 6 分 18 秒。`test (0)` も 290 → 381〜411 秒に延びた)、`a6a74808` の 9 分 12 秒には、ジョブが runner を待った約 2 分を含む。ここでは縮めていない。
+- Pages の `build`(3 言語を 1 つのジョブで測る): `b2231fb2` 1025 秒、`21e9c94e` 930 秒、`fd177074` 1255 秒、`a6a74808` 995 秒。run ごとのゆれが大きく、組み合わせで延びたかはこの 4 回からは言えない。`timeout-minutes`(30 分)の中。
+
+#### 次のゴールに渡す残り(直していない)
+
+- **Go の文脈 iface の 151 行が全部 `match_caveat`**(ほかの文脈の `match` 120 と `match_caveat` 31 が、全部 `match_caveat` になる)。151 行すべての uncertainty に `dynamic_dispatch` が付く(128 行は `dynamic_dispatch` だけ、23 行はほかの種類と一緒)。呼び出しの `edge` は文脈 call と同じ 519 で、辺は正しい呼び先に出ている。フィクスチャのインターフェースは実装が 1 つ(rivus-bench の `templates/go/combos/iface.tmpl`)なので、このフィクスチャの中では呼び先がほかにありえず、uncertainty が「呼び先がほかにもありうる」ことを表していない。「誤った uncertainty」に当たるか(interface の実装を全部見られるときに `dynamic_dispatch` を出さないか)は G18(注意つき)の候補で、ここでは決めていない。Dart の iface には付かない(`match_caveat` 21 は文脈 call と同じ)。
+- **Go の `extra` 918**: `forstmt--loopvar-closure`、`rangestmt--loopvar-closure`、`sendstmt--func-value` に 306 ずつ(`combo-calls.tsv`)。関数値の呼び出しが、フィクスチャの閉包を全部候補にする。G17 の候補。
+- **Go の各文脈の `uncertain_miss` 2・`uncertain_false_positive` 8**(9 つの文脈で 18 と 72)。`uncertain_miss` は `deferstmt--panic` と `deferstmt--recover-indirect`(文脈ごとに 1 行ずつ)。`uncertain_false_positive` は `deferstmt--loop`、`exprstmt--builtin`、`exprstmt--receive`、`forstmt--loopvar-closure`、`rangestmt--array-pointer`、`rangestmt--loopvar-closure`、`rangestmt--slice`、`sendstmt--buffered`(文脈ごとに 1 行ずつ。uncertainty は `container_element_imprecision`、`concurrency`、`dynamic_dispatch`)。
+- **Dart の `暗黙: uncertain` 16**: #964 のあとに残るのは全部 `implicitcallreference`(8 つの文脈で 2 行ずつ。uncertainty は `analysis:unresolved_callee`、`graph:no_candidates`)。
+- **既定のフラグ(文字列)の組み合わせの行が 0**(上の節)。rivus-bench に文字列の組み合わせの行を頼むかどうかは、ユーザーが決める。
+- **`bench-flow (go)` が 6 分の目安を超えた**(上の「CI の時間」)。
+
+#### 結論
+
+- 満たした: サイレントな見逃しと構造的な誤検出が 0(1)、文脈ごとの数字が CI と Pages に出る(2)、今ある値の流れと呼び出しの数字が悪くならない(3)、CI の時間を記録した。
+- 一部だけ: 2 回同じ結果(4)。ラチェットの欄は 2 回、Go は全部の欄が 2 回で同じ。Dart のラチェットに無い欄は 1 回。
+- 満たしていない: 文字列(既定のフラグ)の組み合わせは数える行が 0 で測れていない。`bench-flow (go)` は 6 分の目安を超えた。
