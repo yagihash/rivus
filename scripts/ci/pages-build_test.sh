@@ -228,4 +228,17 @@ mk "$t/zl" pppp; echo '{"go":{"lines":0}}' > "$t/zl/calls.json"
 ! scripts/ci/pages-build.sh "$t/zl" "$t/siteX2" >/dev/null 2>&1 || die "calls with 0 lines passed"
 mk "$t/ar" qqqq; mkcalls "$t/ar" rrrr
 ! scripts/ci/pages-build.sh "$t/ar" "$t/siteX3" >/dev/null 2>&1 || die "calls of another commit passed"
+# Rust (G15): pages.yml measures go,dart,rust in one job, so rows.tsv and calls.json hold three languages: the page, coverage.json and the history have the third one
+mk "$t/rs" ssss
+printf 'rust\tcall-direct\tcall\tr1\tf\tsrc/lib.rs:5:1\tsrc/lib.rs:6:1\ttrue\tfalse\tmatch\tfalse\tfalse\n' >> "$t/rs/rows.tsv"
+jq '. + {rust: {lines: 4, edge: 3, silent_miss: 1, implicit_edge: 0, implicit_no_edge: 0, extra: 0, extra_unprobed: 0}}' "$t/rs/calls.json" > "$t/rs/calls.json.new" && mv "$t/rs/calls.json.new" "$t/rs/calls.json"
+scripts/ci/pages-build.sh "$t/rs" "$t/siteR" >/dev/null 2>&1 || die "a measurement of go, dart and rust failed"
+check "rust: languages of the flow" "$(jq -c '.langs | keys' "$t/siteR/coverage.json")" '["dart","go","rust"]'
+check "rust: match of the flow" "$(jq .langs.rust.total.match "$t/siteR/coverage.json")" 1
+check "rust: languages of the calls" "$(jq -c .calls.languages "$t/siteR/coverage.json")" '["dart","go","rust"]'
+check "rust: lines of the calls" "$(jq .calls.langs.rust.lines "$t/siteR/coverage.json")" 4
+check "rust: in the history" "$(jq -c '[(.langs | keys), .calls.langs.rust.edge]' "$t/siteR/history.jsonl")" '[["dart","go","rust"],3]'
+grep -q 'id="lang-rust"' "$t/siteR/index.html" || die "no card of rust"
+grep -q 'id="fl-rust"' "$t/siteR/index.html" || die "no filter for rust"
+grep -q 'id="calls-rust"' "$t/siteR/index.html" || die "no row of rust in the calls"
 echo "pages-build_test: ok" >&2
