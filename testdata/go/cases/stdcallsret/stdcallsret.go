@@ -73,3 +73,19 @@ func (clean) String() string { return "clean" }
 func Clean() {
 	lib.Sink(fmt.Sprintf("%v", clean{}))
 }
+
+// A method that returns a clean string reaches no sink through errors.Unwrap and fmt.Fprintf either.
+type cleanWrapped struct{}
+
+func (cleanWrapped) Error() string { return "" }
+func (cleanWrapped) Unwrap() error { return errors.New("clean") }
+
+func CleanUnwrap() {
+	lib.Sink(errors.Unwrap(cleanWrapped{}).Error())
+}
+
+func CleanFprintf() {
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "%v", clean{})
+	lib.Sink(b.String())
+}

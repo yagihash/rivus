@@ -28,6 +28,8 @@ class Holder {
   String toString() => v;
 }
 
+// heldY: the string comes from a field that the constructor was given, not from a call in toString; it is
+// the value held by the object that is part of the string.
 void heldY() {
   sink('x ${Holder(source())}');
 }

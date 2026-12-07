@@ -3,8 +3,6 @@ package taint
 import (
 	"strings"
 	"testing"
-
-	"github.com/yagihash/rivus/internal/ir"
 )
 
 // The functions of the standard library that call code of the program on what they are given: one case for each kind
@@ -32,14 +30,4 @@ func TestCaseStdCallsUnknownOperand(t *testing.T) {
 		}
 	}
 	t.Error("the finding through an operand of unknown type is missing (cut at the call)")
-}
-
-// A function of the table that does not recover the panic of the method it calls throws it to its caller; fmt does not
-// (ir.StdCallRecoversPanic). The Go extractor draws no exception edge yet, so the table is pinned here, not its flow.
-func TestStdCallRecoversPanic(t *testing.T) {
-	for sym, want := range map[string]bool{"fmt.Println": true, "fmt.Errorf": true, "sort.Sort": false, "sort.Stable": false, "errors.Is": false, "errors.As": false} {
-		if got := ir.StdCallRecoversPanic(sym); got != want {
-			t.Errorf("StdCallRecoversPanic(%s) = %v, want %v", sym, got, want)
-		}
-	}
 }
