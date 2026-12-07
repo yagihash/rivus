@@ -33,10 +33,11 @@ func graphTimes(ctx context.Context, rivus, dir, lang string, r *Run) error {
 		graphSinkTarget, graphPathFrom = rustGraphTargets(crate)
 	}
 	graph := filepath.Join(dir, "scale.graph")
-	timed := func(ms *int64, args ...string) ([]byte, error) {
+	timed := func(dst **int64, args ...string) ([]byte, error) {
 		t0 := time.Now()
 		out, err := command(ctx, dir, rivus, args...)
-		*ms = time.Since(t0).Milliseconds()
+		ms := time.Since(t0).Milliseconds()
+		*dst = &ms
 		return out, err
 	}
 	if _, err := timed(&r.IndexMS, "index", "-no-deps", "-lang", lang, "-graph", graph, "-C", dir); err != nil {
