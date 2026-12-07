@@ -339,7 +339,10 @@ String _boundMethod(FnLower f, ExecutableElement method, AstNode n) {
   child.captures.add(thisKey);
   child.captureLocal[thisKey] = recv;
   child.vars[thisKey] = recv;
-  final r = _call(child, m, recv, args, null, n, at);
+  // the function is one for the method (boundDone), shared by every tear-off of it whatever the type of its receiver: the
+  // candidates are made from the declaring class, not from the receiver of the tear-off that came first
+  final decl = m.enclosingElement;
+  final r = _call(child, m, recv, args, null, n, at, recvClass: decl is InterfaceElement ? decl : null);
   child.ret([r], Pos.none);
   child.finishCaptures();
   f.prog.out.func(out);

@@ -39,4 +39,11 @@ void main() {
   ma[0]; // c_index
   ma..who(); // c_cascade
   ab.who(); // c_other
+  // A tear-off is one function for the method, shared by every tear-off: it calls every implementation, whatever the
+  // receiver of the first tear-off was (an A that is an AB reaches B.who).
+  A x = ab;
+  final f = ma.who;
+  final g = x.who;
+  f();
+  g();
 }
