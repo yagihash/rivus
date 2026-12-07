@@ -473,6 +473,67 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 
 rivus-bench の版が上がる(v0.5.0 など)と行は変わる。この一覧は v0.4.0(`6d09af63`)で数えた。数え直すには、上の測り方で `rows.tsv` の `class` が `uncertain_miss` / `uncertain_false_positive` の `lang = go` の行を取り出す。
 
+### G12 のあとの main の呼び出しの数字(G12 の確認)
+
+G12(暗黙の呼び出しを黙って抜けないようにする)の終わりの条件を、main の push の CI(`bench-flow` と `bench-flow-default`)と Pages の数字で照合した。G12 の PR(Go と Dart の暗黙の辺・uncertainty、#897 の候補 0 の interface 呼び出しの uncertainty、静的な行の欄、#899〜#901 の follow-up)が main に入ったあとの 3 回を見た。rivus-bench は 3 回とも v0.5.0(`df1134f7`)。#902(4dc2ca41)の CI は、この節を書いた時点では実行中で、数に入れていない。
+
+CI の実行(どの回も `main` の push で、`bench-flow`(`-numeric-taint` などの `rivusFlags` つき)、`bench-flow-default`(`-numeric-taint` なし)、呼び出し・値の流れ・既定のフラグの 3 つのラチェットが success。`pages` の run は 79650239 が success、2cde83bc は後続の push に取り消された(`cancelled`)、4c51df12 は success):
+
+| main の push(rivus の SHA) | CI の実行 | `bench-flow` | `bench-flow-default` | ラチェット |
+| --- | --- | ---: | ---: | --- |
+| 79650239(#901 のあと) | https://github.com/yagihash/rivus/actions/runs/47747523006 | 5 分 48 秒 | 3 分 12 秒 | 3 つとも ok |
+| 2cde83bc(#900 のあと) | https://github.com/yagihash/rivus/actions/runs/47747161605 | 5 分 36 秒 | 4 分 35 秒 | 3 つとも ok |
+| 4c51df12(#899 のあと) | https://github.com/yagihash/rivus/actions/runs/47746359867 | 5 分 45 秒 | 4 分 40 秒 | 3 つとも ok |
+
+時間(ジョブの開始から終了。`gh run view --json jobs`)は、3 回とも目安の 6 分の中。ただし `bench-flow` は 5 分 36 秒〜5 分 48 秒で、余裕は 12〜24 秒しかない(G9 の見張りの続き。G8 のあとの 4 分 2 秒〜5 分 6 秒、G9 のあとの 4 分 24 秒〜6 分 31 秒より、6 分に近い所で並ぶ)。`bench-flow-default` は 3 分 12 秒〜4 分 40 秒。
+
+呼び出しの数字(79650239 の run のログの `calls-summary.md` と、Pages の `coverage.json` の `calls`。`-numeric-taint` などの `rivusFlags` つき。rivus 79650239、rivus-bench v0.5.0):
+
+| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし | 静的: edge | 静的: uncertain | 静的: silent_miss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dart | 394 | 303 | 0 | 0 | 22 | 77 | 14 | 0 | 109 | 7 | 0 |
+| go | 264 | 172 | 3 | 0 | 3 | 89 | 0 | 0 | 0 | 0 | 0 |
+
+(`extra_unprobed` は両方 0。静的な行は「正解の行」に入れない別の数え方で、Dart だけに 116 行ある。)
+
+2 回以上の一致: 79650239、2cde83bc の 2 回の `bench-flow` のログで、`calls-summary.md` の表(上の数)、分類した行の数(値の流れ 1981 行 = Go 844 + Dart 1137、呼び出し 658 行 = Go 264 + Dart 394)、既定のフラグの行の数(830 = Go 370 + Dart 460)が同じだった。Pages の `history.jsonl` では、4c51df12、79650239 と、その前の 88c1788f、8703a494、2afa8b4f も、呼び出しの数と値の流れの数がすべて同じ。`calls.tsv` / `rows.tsv` そのものは artifact に上げていないので、表とラチェットのログで比べた。
+
+#### 1. 暗黙の呼び出しの「辺も uncertainty も無い」行(`implicit_no_edge`)は Go と Dart で 0
+
+Go 0、Dart 0(上の表)。G12 の始め(上の「G9 のあと」の節)は Go 30、Dart 22 で、途中は Go 26、Dart 13 だった。行は `implicit_edge`(Go 59 → 89、Dart 69 → 77)と `implicit_uncertain`(Go 0、Dart 14)に動いた。3 回の CI のラチェットが `calls-baseline.json` と一致していて、0 から戻れば落ちる。
+
+#### 2. 静的な行の `static_silent_miss` は Go と Dart で 0
+
+Go 0、Dart 0。Dart の静的な行 116 は `static_edge` 109 と `static_uncertain` 7(辺は無いが、その位置に uncertainty がある)。実行で届かないと分かって外した行は無いので、外した行と理由の記録は要らない。`static_silent_miss` は、最初に v0.5.0 を測った 4355d088 では Dart 17(`static_edge` 76、`static_uncertain` 23)で、2afa8b4f では 0(`static_edge` 109、`static_uncertain` 7)になり、そのあとの 4 回(8703a494、88c1788f、4c51df12、79650239)は動いていない。
+
+#### 3. 値の流れの数字は悪くなっていない
+
+整数の行(`bench-flow`、`-numeric-taint` 付き。`baseline.json`。`coverage.json` の `langs`):
+
+| 言語 | 正しく検出 | 注意つき | サイレントな見逃し | uncertainty つきの見逃し | 誤検出 | uncertainty つきの誤検出 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| go | 355 | 75 | 0 | 14 | 0 | 12 |
+| dart | 518 | 68 | 0 | 0 | 0 | 0 |
+
+`silent_miss` と `false_positive` は Go も Dart も 0。G10 の終わり(48804c06、上の節の「3.」の表)と、数がすべて同じ。
+
+文字列の行(`bench-flow-default`、`-numeric-taint` なし。`baseline-default.json`。`coverage.json` の `default_flags`):
+
+| 言語 | 正しく検出 | 注意つき | サイレントな見逃し | uncertainty つきの見逃し | 誤検出 | uncertainty つきの誤検出 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| go | 162 | 35 | 0 | 11 | 0 | 6 |
+| dart | 235 | 34 | 0 | 0 | 0 | 0 |
+
+`silent_miss` と `false_positive` は 0 のまま。G10 の終わりの数(Go の `uncertain_miss` 11、`uncertain_false_positive` 6、Dart は 0)と同じで、悪くなっていない。これは、`benchcmp ratchet: ok (the same as the baseline)` が両方の基準に対して 3 回とも出ていることとも合う。
+
+#### 00148(#897)で増えた uncertainty の数
+
+#897 は、候補が 0 件の Go の interface 呼び出し(モデルがあっても)に `dynamic_dispatch` を出すようにした。PR の本文の数: `rivus analyze -detail summary ./...` を rivus 自身に、既定のフラグで、uncertainty の総数が 1,630 → 1,728(+98、約 6%)。増えたのは全部 `dynamic_dispatch`(249 → 347)で、finding は前後とも 0 件。ベンチの表は動いていない: #897 の前後(2afa8b4f と 8703a494)で、`history.jsonl` の値の流れ(Go の `uncertain_miss` 14、`uncertain_false_positive` 12 など)と呼び出し(Go の `uncertain` 3 など)の数は同じ。上の 3 回の数もそのまま。ここでは rivus 自身への数え直しはしていない(PR の本文の数を写した)。
+
+#### 結論
+
+3 つの条件はすべて満たされた。満たさない行はない。注意として、(1) `bench-flow` が 5 分 36 秒〜5 分 48 秒で、6 分の目安に近い(超えてはいない)。(2) 暗黙の呼び出しの 14 行(Dart)と静的な 7 行(Dart)は、辺ではなく uncertainty で言っている行で、`silent_miss` ではない。(3) 既定のフラグの Go の uncertainty つきの悪い行(`uncertain_miss` 11、`uncertain_false_positive` 6)は G10 の終わりのまま残っている(サイレントではないので、G12 の終わりの条件には入らない)。
+
 ## Rust
 
 `-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(CI の常のジョブには入れていない。`baseline.json` にも無い)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。
