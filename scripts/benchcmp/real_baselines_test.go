@@ -56,4 +56,7 @@ func TestRealBaselinesPassPerLanguage(t *testing.T) {
 	if got := CheckCallsRatchetLangs(base, godart, []string{"go", "dart"}); len(got) != 0 {
 		t.Errorf("calls, -langs go,dart: %v", got)
 	}
+	if got := CheckCallsRatchet(base, godart); len(got) == 0 {
+		t.Error("calls: without -langs, rust not measured must fail")
+	}
 }
