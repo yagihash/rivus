@@ -107,3 +107,39 @@ func ChanGoroutine() {
 		lib.Sink(f(0))
 	}()
 }
+
+var kept []func(uint) string
+
+// The closure is written to a global: it is called where it is not seen.
+func WrittenToGlobal() {
+	x := lib.Source()
+	kept = append(kept, func(uint) string { return x })
+	_ = kept[0](0)
+}
+
+func makeFns() []func(uint16) string {
+	x := lib.Source()
+	fs := []func(uint16) string{func(uint16) string { return x }}
+	_ = fs[0](0)
+	return fs
+}
+
+// The container with the closure is returned: it is called where it is not seen.
+func ReturnedContainer() []func(uint16) string { return makeFns() }
+
+func fill(fs []func(uint32) string) {}
+
+// A container that was made here is given to a function that may write to or read it.
+func GivenToCall() {
+	x := lib.Source()
+	fs := []func(uint32) string{func(uint32) string { return x }}
+	fill(fs)
+	_ = fs[0](0)
+}
+
+// A container that came in as a parameter: the closure goes out with it.
+func IntoParameter(fs []func(uint64) string) {
+	x := lib.Source()
+	fs[0] = func(uint64) string { return x }
+	_ = fs[0](0)
+}

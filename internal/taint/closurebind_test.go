@@ -32,8 +32,8 @@ func TestAssumedCallOnlyWhereTheCallsDoNotBindIt(t *testing.T) {
 	}
 }
 
-// A closure that is put in a container which leaves the function (given to another function, sent to a function or a goroutine
-// that receives it) is called where it is not seen: its assumed_call stays, whatever the calls that this function sees.
+// A closure that is put in a container which leaves the function (given to another function, returned, written to a global,
+// a parameter, sent to a function or a goroutine that receives it) is called where it is not seen: its assumed_call stays, whatever the calls that this function sees.
 func TestAssumedCallStaysWhenTheContainerLeaves(t *testing.T) {
 	res, _ := runCase(t, "closurebind")
 	got := map[string]bool{}
@@ -42,7 +42,7 @@ func TestAssumedCallStaysWhenTheContainerLeaves(t *testing.T) {
 			got[u.Symbol] = true
 		}
 	}
-	for _, fn := range []string{"SliceGiven$1", "ChanGiven$1", "ChanGoroutine$1"} {
+	for _, fn := range []string{"SliceGiven$1", "ChanGiven$1", "ChanGoroutine$1", "WrittenToGlobal$1", "makeFns$1", "GivenToCall$1", "IntoParameter$1"} {
 		found := false
 		for sym := range got {
 			found = found || strings.HasSuffix(sym, "closurebind."+fn)
