@@ -14,7 +14,8 @@ package graphdb
 // change of the tables raises it.
 //
 // Version 2 added the refs table (where a function is named as a value).
-const SchemaVersion = 2
+// Version 3 added callsites.implicit_unknown, and the edge kind "implicit".
+const SchemaVersion = 3
 
 // SchemaName is the name of the JSON that the graph commands print.
 const SchemaName = "rivus.graph/1"
@@ -35,6 +36,11 @@ const (
 	KindValue     = "value"     // a call of a function value
 	KindBuiltin   = "builtin"   // a builtin of the language: no function
 )
+
+// KindImplicit is the kind of an edge that the call does not write: the function without a body that the call names (of the
+// standard library) calls it in its own code, on what it is given (fmt calls String, sort.Search calls the function it is
+// given). The call site keeps the kind of the call as it is written.
+const KindImplicit = "implicit"
 
 // Kinds of a reference (a function named as a value, not called there), and of
 // the edge that stands for it in a search.
@@ -94,7 +100,9 @@ CREATE TABLE callsites (
 	kind    TEXT NOT NULL,
 	callee  TEXT,
 	ncand   INTEGER NOT NULL,
-	is_go   INTEGER NOT NULL
+	is_go   INTEGER NOT NULL,
+	-- 1: the function without a body that the call names may call functions that the edges do not name (implicit_unknown of the callee)
+	implicit_unknown INTEGER NOT NULL DEFAULT 0
 );
 
 -- a call site and a function it may reach; ncand is the number of candidates of the call site

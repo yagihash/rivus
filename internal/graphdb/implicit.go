@@ -1,0 +1,30 @@
+package graphdb
+
+import (
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// implicitOf gives what the call of a function without a body calls in its own code (Callee.Implicit), and whether it may call
+// more than that. For a Go function without a body that the extractor has no table entry for (internal/frontend/goir/stdcalls.go),
+// a function value that is given to it may be called by it, and rivus does not know: the call is marked, so that the call graph
+// does not leave it out in silence.
+func implicitOf(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
+	c := in.Callee
+	if c == nil {
+		return nil, false
+	}
+	ids, unknown = c.Implicit, c.ImplicitUnknown
+	if len(ids) > 0 || unknown {
+		return ids, unknown
+	}
+	if c.Kind != ir.CalleeStatic || c.FFI || in.StaticID == "" || in.Static != nil || LangOf(string(in.StaticID)) != "go" {
+		return nil, false
+	}
+	for _, a := range in.Args {
+		if a != nil && a.Class == ir.ClassFunc {
+			return nil, true
+		}
+	}
+	return nil, false
+}

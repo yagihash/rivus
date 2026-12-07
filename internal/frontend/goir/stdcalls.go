@@ -1,0 +1,402 @@
+package goir
+
+import (
+	"go/constant"
+	"go/types"
+	"sort"
+	"strings"
+
+	"golang.org/x/tools/go/ssa"
+
+	"github.com/yagihash/rivus/internal/frontend/gossa"
+	"github.com/yagihash/rivus/internal/ir"
+)
+
+// The functions of the standard library call code of the program on what they are given: fmt calls Error, String,
+// Format and GoString on its operands, errors.Is calls Is and Unwrap on the errors of a chain. The body of such
+// a function is not read, so the call graph has no edge for the call it makes. This file is the table of what the
+// functions of the standard library call (stdRules), and the work of reading which method, of which type, a
+// call gives them: the result is Callee.Implicit (the functions that are called) and Callee.ImplicitUnknown (the
+// call may call more than those: the type of an operand is not known, or a value that the operand holds may be
+// printed through its own methods).
+//
+// The table says what the function calls, not what a rule wants of it: a function that is not in it is not
+// known to call anything on what it is given (graphdb leaves a mark at the call when a function value goes to
+// a function without a body that the table does not name).
+
+// stdKind is the way a function of the table calls what it is given.
+type stdKind int
+
+const (
+	// stdFmt: the operands (the variadic `...any` parameter, at stdRule.operand) are printed: fmt calls their methods
+	// by the rules of its verbs (fmtMethods).
+	stdFmt stdKind = iota
+	// stdChain: the error at stdRule.operand, and the errors that it wraps, are asked the methods in stdRule.methods.
+	stdChain
+)
+
+// stdRule is what one function of the standard library calls on its arguments.
+type stdRule struct {
+	kind stdKind
+	// operand is the index of the argument that holds the operands (stdFmt: the slice of the variadic parameter) or
+	// the error (stdChain).
+	operand int
+	// format is the index of the argument of the format string of a stdFmt function, or -1 for the ones that have none.
+	format int
+	// methods are the methods that a stdChain function asks.
+	methods []string
+}
+
+func printOps(operand int) stdRule { return stdRule{kind: stdFmt, operand: operand, format: -1} }
+func printfOps(operand int) stdRule {
+	return stdRule{kind: stdFmt, operand: operand, format: operand - 1}
+}
+
+// stdRules is keyed by the symbol of the function (go/types FullName).
+var stdRules = map[string]stdRule{
+	"fmt.Print":    printOps(0),
+	"fmt.Println":  printOps(0),
+	"fmt.Printf":   printfOps(1),
+	"fmt.Sprint":   printOps(0),
+	"fmt.Sprintln": printOps(0),
+	"fmt.Sprintf":  printfOps(1),
+	"fmt.Fprint":   printOps(1),
+	"fmt.Fprintln": printOps(1),
+	"fmt.Fprintf":  printfOps(2),
+	"fmt.Append":   printOps(1),
+	"fmt.Appendln": printOps(1),
+	"fmt.Appendf":  printfOps(2),
+	"fmt.Errorf":   printfOps(1),
+
+	"errors.Is":     {kind: stdChain, operand: 0, methods: []string{"Is", "Unwrap"}},
+	"errors.As":     {kind: stdChain, operand: 0, methods: []string{"As", "Unwrap"}},
+	"errors.Unwrap": {kind: stdChain, operand: 0, methods: []string{"Unwrap"}},
+}
+
+// implicitCalls fills Callee.Implicit and ImplicitUnknown of the call of a function that the table names.
+func (c *conv) implicitCalls(callee *ir.Callee, fn *ssa.Function, args []ssa.Value) {
+	rule, ok := stdRules[gossa.Symbol(fn)]
+	if !ok || rule.operand >= len(args) {
+		return
+	}
+	r := &implicitResult{seen: map[ir.FuncID]bool{}}
+	switch rule.kind {
+	case stdFmt:
+		r.fmtCall(rule, args)
+	case stdChain:
+		r.chainCall(rule, args[rule.operand])
+	}
+	if len(r.ids) > 0 {
+		sort.Slice(r.ids, func(i, j int) bool { return r.ids[i] < r.ids[j] })
+		callee.Implicit = r.ids
+	}
+	callee.ImplicitUnknown = r.unknown
+}
+
+type implicitResult struct {
+	ids     []ir.FuncID
+	seen    map[ir.FuncID]bool
+	unknown bool
+}
+
+func (r *implicitResult) add(id ir.FuncID) {
+	if !r.seen[id] {
+		r.seen[id] = true
+		r.ids = append(r.ids, id)
+	}
+}
+
+// method adds the method name of the type t, when t has it with the signature that the standard library asks for;
+// it says whether t has it. A method that comes from an interface (an interface embedded in a struct) is not a
+// function: which one is called is not known.
+func (r *implicitResult) method(t types.Type, name string) bool {
+	sel := types.NewMethodSet(t).Lookup(nil, name)
+	if sel == nil {
+		return false
+	}
+	f, ok := sel.Obj().(*types.Func)
+	if !ok {
+		return false
+	}
+	sig, ok := f.Type().(*types.Signature)
+	if !ok || !askedSignature(name, sig) {
+		return false
+	}
+	if recv := sig.Recv(); recv == nil || types.IsInterface(recv.Type()) {
+		r.unknown = true
+		return true
+	}
+	if n := namedOf(sig.Recv().Type()); n != nil && n.TypeArgs().Len() > 0 {
+		r.unknown = true // the ID of an instance of a generic type is not the name of the method
+		return true
+	}
+	r.add(ir.FuncID(f.FullName()))
+	return true
+}
+
+func namedOf(t types.Type) *types.Named {
+	if p, ok := t.(*types.Pointer); ok {
+		t = p.Elem()
+	}
+	n, _ := types.Unalias(t).(*types.Named)
+	return n
+}
+
+// askedSignature says whether sig is the signature of the method that the standard library asks for by name
+// (Error() string, Format(fmt.State, rune), Is(error) bool, ...).
+func askedSignature(name string, sig *types.Signature) bool {
+	p, rs := sig.Params(), sig.Results()
+	isString := func(t types.Type) bool { b, ok := t.(*types.Basic); return ok && b.Kind() == types.String }
+	isBool := func(t types.Type) bool { b, ok := t.(*types.Basic); return ok && b.Kind() == types.Bool }
+	switch name {
+	case "Error", "String", "GoString":
+		return p.Len() == 0 && rs.Len() == 1 && isString(rs.At(0).Type())
+	case "Format":
+		return p.Len() == 2 && rs.Len() == 0
+	case "Is", "As":
+		return p.Len() == 1 && rs.Len() == 1 && isBool(rs.At(0).Type())
+	case "Unwrap":
+		return p.Len() == 0 && rs.Len() == 1
+	}
+	return false
+}
+
+// fmtCall adds what fmt calls on the operands: Format when the type has it (for every verb); else, with a verb
+// that prints a string (%v %s %x %X %q), Error, or String when there is no Error; GoString with %#v (which calls neither of the two). The format string tells
+// which verbs there are, when it is a constant.
+func (r *implicitResult) fmtCall(rule stdRule, args []ssa.Value) {
+	stringVerb, goVerb := true, true
+	if rule.format >= 0 {
+		stringVerb, goVerb = false, false
+		if rule.format >= len(args) {
+			return
+		}
+		if k, ok := args[rule.format].(*ssa.Const); ok && k.Value != nil && k.Value.Kind() == constant.String {
+			stringVerb, goVerb = verbsOf(constant.StringVal(k.Value))
+		} else {
+			stringVerb, goVerb = true, true
+		}
+	}
+	ts, ok := variadicTypes(args[rule.operand], 0)
+	if !ok {
+		r.unknown = true
+		return
+	}
+	for _, t := range ts {
+		r.fmtOperand(t, stringVerb, goVerb)
+	}
+}
+
+func (r *implicitResult) fmtOperand(t types.Type, stringVerb, goVerb bool) {
+	if r.method(t, "Format") {
+		return
+	}
+	found := false
+	if goVerb && r.method(t, "GoString") {
+		found = true
+	}
+	if stringVerb {
+		if r.method(t, "Error") || r.method(t, "String") {
+			found = true
+		}
+	}
+	if found {
+		return
+	}
+	if mayPrintInner(t, 0, map[types.Type]bool{}) {
+		r.unknown = true
+	}
+}
+
+// mayPrintInner says whether fmt may call a method of a value that t holds (a field, an element, what a pointer points
+// to) when it prints it, or whether this is not known (an interface). fmt does it for the values that are
+// reachable by a field or an element, to a depth; past the depth it is taken to be so.
+func mayPrintInner(t types.Type, depth int, seen map[types.Type]bool) bool {
+	if depth > 4 {
+		return true
+	}
+	if seen[t] {
+		return false
+	}
+	seen[t] = true
+	inner := func(e types.Type) bool {
+		if types.IsInterface(e) {
+			return true
+		}
+		for _, m := range []string{"Format", "GoString", "Error", "String"} {
+			if types.NewMethodSet(e).Lookup(nil, m) != nil || types.NewMethodSet(types.NewPointer(e)).Lookup(nil, m) != nil {
+				return true
+			}
+		}
+		return mayPrintInner(e, depth+1, seen)
+	}
+	switch u := t.Underlying().(type) {
+	case *types.Struct:
+		for i := 0; i < u.NumFields(); i++ {
+			if inner(u.Field(i).Type()) {
+				return true
+			}
+		}
+	case *types.Pointer:
+		return inner(u.Elem())
+	case *types.Slice:
+		return inner(u.Elem())
+	case *types.Array:
+		return inner(u.Elem())
+	case *types.Map:
+		return inner(u.Key()) || inner(u.Elem())
+	case *types.Interface:
+		return true
+	}
+	return false
+}
+
+// verbsOf reads the verbs of a format string and says whether one of them prints a string
+// with the methods (v s x X q, and w of Errorf) and whether one is %#v.
+func verbsOf(s string) (stringVerb, goVerb bool) {
+	for i := 0; i < len(s); i++ {
+		if s[i] != '%' {
+			continue
+		}
+		i++
+		sharp := false
+		for i < len(s) && strings.IndexByte("+-# 0123456789.*[]", s[i]) >= 0 {
+			if s[i] == '#' {
+				sharp = true
+			}
+			i++
+		}
+		if i >= len(s) {
+			break
+		}
+		switch s[i] {
+		case 'v':
+			if sharp {
+				goVerb = true // %#v calls GoString, and neither Error nor String
+			} else {
+				stringVerb = true
+			}
+		case 's', 'x', 'X', 'q', 'w':
+			stringVerb = true
+		}
+	}
+	return stringVerb, goVerb
+}
+
+// chainCall adds the methods that the function asks of the error and of what it wraps. When an error has Unwrap,
+// the chain goes on into what it returns, which is not known.
+func (r *implicitResult) chainCall(rule stdRule, arg ssa.Value) {
+	ts, ok := dynTypes(arg, 0)
+	if !ok {
+		r.unknown = true
+		return
+	}
+	for _, t := range ts {
+		for _, m := range rule.methods {
+			if r.method(t, m) && m == "Unwrap" {
+				r.unknown = true
+			}
+		}
+	}
+}
+
+// variadicTypes gives the types that the elements of a variadic `...any` argument hold.
+func variadicTypes(v ssa.Value, depth int) (ts []types.Type, ok bool) {
+	switch v := v.(type) {
+	case *ssa.Const:
+		return nil, true // no operands: a nil slice
+	case *ssa.Slice:
+		alloc, isAlloc := v.X.(*ssa.Alloc)
+		if !isAlloc {
+			return nil, false
+		}
+		for _, ref := range *alloc.Referrers() {
+			switch ref := ref.(type) {
+			case *ssa.Slice, *ssa.DebugRef:
+			case *ssa.IndexAddr:
+				for _, rr := range *ref.Referrers() {
+					st, isStore := rr.(*ssa.Store)
+					if !isStore || st.Addr != ssa.Value(ref) {
+						if _, dbg := rr.(*ssa.DebugRef); dbg {
+							continue
+						}
+						return nil, false
+					}
+					et, eok := dynTypes(st.Val, depth+1)
+					if !eok {
+						return nil, false
+					}
+					ts = append(ts, et...)
+				}
+			default:
+				return nil, false
+			}
+		}
+		return ts, true
+	}
+	return nil, false
+}
+
+// dynTypes gives the types that a value of an interface type may hold: the type that was made into the interface
+// (the operand of the conversion), through the copies of the value in a local variable. ok is false when the type
+// is not known.
+func dynTypes(v ssa.Value, depth int) (ts []types.Type, ok bool) {
+	if depth > 6 {
+		return nil, false
+	}
+	switch v := v.(type) {
+	case *ssa.MakeInterface:
+		return []types.Type{v.X.Type()}, true
+	case *ssa.ChangeInterface:
+		return dynTypes(v.X, depth+1)
+	case *ssa.Const:
+		if v.IsNil() {
+			return nil, true
+		}
+	case *ssa.TypeAssert:
+		if !v.CommaOk && !types.IsInterface(v.AssertedType) {
+			return []types.Type{v.AssertedType}, true
+		}
+	case *ssa.Phi:
+		for _, e := range v.Edges {
+			et, eok := dynTypes(e, depth+1)
+			if !eok {
+				return nil, false
+			}
+			ts = append(ts, et...)
+		}
+		return ts, true
+	case *ssa.UnOp:
+		if alloc, isAlloc := v.X.(*ssa.Alloc); isAlloc && v.Op.String() == "*" {
+			return allocTypes(alloc, depth+1)
+		}
+	}
+	if t := v.Type(); !types.IsInterface(t) {
+		if _, isTuple := t.(*types.Tuple); !isTuple {
+			return []types.Type{t}, true
+		}
+	}
+	return nil, false
+}
+
+// allocTypes gives the types that the values stored in a local variable have, when nothing but loads and stores
+// reach the variable (its address is not taken).
+func allocTypes(a *ssa.Alloc, depth int) (ts []types.Type, ok bool) {
+	for _, ref := range *a.Referrers() {
+		switch ref := ref.(type) {
+		case *ssa.Store:
+			if ref.Addr != ssa.Value(a) {
+				return nil, false
+			}
+			et, eok := dynTypes(ref.Val, depth+1)
+			if !eok {
+				return nil, false
+			}
+			ts = append(ts, et...)
+		case *ssa.UnOp, *ssa.DebugRef:
+		default:
+			return nil, false
+		}
+	}
+	return ts, true
+}

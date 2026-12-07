@@ -490,6 +490,17 @@ type Callee struct {
 	// method (a dynamic call always has the receiver first).
 	Recv       bool     `json:"recv,omitempty"`
 	Candidates []FuncID `json:"candidates,omitempty"`
+	// Implicit are the functions that a call of a function without a body (of the standard library) makes in
+	// its own code, on what it is given: the methods that fmt calls on its operands, the function value that
+	// sort.Search calls. They are not in the call as it is written, so they are not Candidates (no dispatch
+	// follows them): the call graph lists them as the implicit edges of the site. Only the Go extractor sets
+	// them, from a table of the standard library (goir/stdcalls.go). Not in the JSON stream (the stream is the
+	// other extractors' way in, and its shape is versioned): they are kept by the spill of the run (irspill).
+	Implicit []FuncID `json:"-"`
+	// ImplicitUnknown says that the call may also call functions that Implicit does not name: the table
+	// knows the function calls something on an operand, and the extractor could not tell which type or
+	// function value the operand is.
+	ImplicitUnknown bool `json:"-"`
 	// ValueCands are the functions a call of a function value may reach, with
 	// the names the rules use for them. They are not part of the stream: the
 	// core fills them in (internal/valuecalls), so that the sites and the

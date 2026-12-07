@@ -16,6 +16,10 @@ const (
 	// UnresolvedNoCandidates: a call through an interface or a function value, or a call by name, that has no function to
 	// reach (no implementation was seen, or the function has no body and no model).
 	UnresolvedNoCandidates = "no_candidates"
+	// UnresolvedImplicitCallee: the function without a body that the call names (of the standard library) calls code in its own
+	// body, on what it is given (a method of an operand, a function value), and the call graph does not know which. A line of
+	// the call that has an edge says the ones that are known (Implicit); this line says that there may be more.
+	UnresolvedImplicitCallee = "implicit_callee_unknown"
 )
 
 // CallLine is a line of "rivus graph calls": a call and one function it may reach, or (with Unresolved) a call that reaches
@@ -36,6 +40,9 @@ type CallLine struct {
 	Callee *Callee `json:"callee,omitempty"`
 	// Unresolved is why there is no callee. A builtin is not unresolved: it has no function to reach.
 	Unresolved string `json:"unresolved,omitempty"`
+	// Implicit is set on the line of a callee that the call does not write: the function without a body that the call names calls it in its
+	// own code (fmt calls String). The call has the line of that function too.
+	Implicit bool `json:"implicit,omitempty"`
 }
 
 // Callee is a function that a call may reach.
@@ -60,8 +67,10 @@ func Calls(db *graphdb.DB, w io.Writer, deps bool) (int, error) {
 	enc.SetEscapeHTML(false)
 	n := 0
 	err := db.WalkCalls(deps, func(e graphdb.CallEdge) error {
-		l := CallLine{Schema: CallsSchema, Site: posOf(e.File, e.Line, e.Col), Caller: e.Caller, Kind: e.Kind, Candidates: e.NCand, Name: e.Callee}
-		if e.ToFID != "" {
+		l := CallLine{Schema: CallsSchema, Site: posOf(e.File, e.Line, e.Col), Caller: e.Caller, Kind: e.Kind, Candidates: e.NCand, Name: e.Callee, Implicit: e.Implicit}
+		if e.ImplicitUnknown {
+			l.Unresolved = UnresolvedImplicitCallee
+		} else if e.ToFID != "" {
 			l.Callee = &Callee{ID: e.ToFID, Symbol: e.ToSymbol, Decl: posOf(e.ToFile, e.ToLine, e.ToCol), HasBody: e.ToHasBody}
 		} else if e.Kind != graphdb.KindBuiltin {
 			l.Unresolved = UnresolvedNoCandidates
