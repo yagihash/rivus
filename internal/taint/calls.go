@@ -271,9 +271,11 @@ func (s *state) callBody(cc *callCtx) {
 		// that says `pure` leaves the body alone to say what happens.
 		fns, _ := s.callees(ci)
 		s.noteDepBodies(ci, cc, fns)
-		if ci.Callee.Kind == ir.CalleeDynamic && len(fns) == 0 {
+		if ci.Callee.Kind == ir.CalleeDynamic && len(fns) == 0 && strings.HasPrefix(cc.sym, "(") {
 			// The call has no candidate (the value came out of a library whose body is not read: errors.Unwrap): the model is
 			// all that says what happens, and the place says that the callee is not known, as for a call that has no model.
+			// Only for the method of an interface of Go, "(T).M": the Dart curated cases hold that the model of a method of a class of
+			// the SDK (num.toInt) covers the call, and a model of the other languages is read the same way until they say otherwise.
 			// It does not depend on what flows in, as the call graph's "no_candidates" does not.
 			s.noCandidates(cc)
 		}
