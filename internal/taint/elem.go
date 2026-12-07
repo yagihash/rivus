@@ -264,16 +264,16 @@ func pathJoin(p, seg string) string { return p + "/" + seg }
 
 func pathDepth(p string) int { return strings.Count(p, "/") }
 
+// pathTrunc cuts p to its first k steps. The steps of the values that closures captured (/cap:, capcells.go) do not count,
+// up to maxCapSegs of them, and only those among the steps that are kept: a /cap: step below the k-th step does not let
+// one more other step stay (capTrunc). A path of more than k+maxCapSegs steps is cut at k, as before.
 func pathTrunc(p string, k int) (string, bool) {
 	d := pathDepth(p)
 	if d <= k {
 		return p, false
 	}
-	if d <= k+maxCapSegs {
-		// the steps of the values that closures captured do not count, up to maxCapSegs of them (capcells.go)
-		if k += capAllowance(p); d <= k {
-			return p, false
-		}
+	if d <= k+maxCapSegs && capAllowance(p) > 0 {
+		return capTrunc(p, k)
 	}
 	idx := 0
 	for i := 0; i < k; i++ {
@@ -284,6 +284,25 @@ func pathTrunc(p string, k int) (string, bool) {
 		idx += j + 1
 	}
 	return p[:idx], true
+}
+
+// capTrunc is pathTrunc of a path that has /cap: steps: it keeps the steps up to the (k+1)-th one that counts, the first
+// maxCapSegs /cap: steps not counting.
+func capTrunc(p string, k int) (string, bool) {
+	free, n := 0, 0
+	for i := 0; i < len(p); {
+		end := len(p)
+		if j := strings.IndexByte(p[i+1:], '/'); j >= 0 {
+			end = i + 1 + j
+		}
+		if strings.HasPrefix(p[i:end], "/cap:") && free < maxCapSegs {
+			free++
+		} else if n++; n > k {
+			return p[:i], true
+		}
+		i = end
+	}
+	return p, false
 }
 
 // pathHasPrefix reports whether prefix is a (non-strict) path prefix of p.

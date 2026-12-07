@@ -1,0 +1,37 @@
+package taint
+
+import "testing"
+
+// pathTrunc does not count the /cap: steps (the values that closures captured), up to maxCapSegs of them, among the steps
+// that it keeps. A /cap: step below the k-th step does not let one more other step stay: the path that is kept has at most
+// k steps that count, and cutting it again does not change it.
+func TestPathTruncCountsTheCapStepsItKeeps(t *testing.T) {
+	const k = 3
+	for _, tc := range []struct {
+		p, want string
+		cut     bool
+	}{
+		{"/a/b/c", "/a/b/c", false},
+		{"/a/b/c/d", "/a/b/c", true},
+		// the /cap: steps do not count
+		{"/cap:h:0/a/b/c", "/cap:h:0/a/b/c", false},
+		{"/cap:h/cap:h:0/a/b/c", "/cap:h/cap:h:0/a/b/c", false},
+		{"/a/b/c/cap:h:0", "/a/b/c/cap:h:0", false},
+		{"/a/cap:h:0/b/c/d", "/a/cap:h:0/b/c", true},
+		// a /cap: step below the k-th step does not keep /d (it did: "/a/b/c/d", of 4 steps that count)
+		{"/a/b/c/d/cap:h:0", "/a/b/c", true},
+		{"/a/b/c/d/cap:h/cap:h:0", "/a/b/c", true},
+		// only maxCapSegs of them do not count: the third one counts as a step
+		{"/cap:x/cap:y/cap:z/a/b", "/cap:x/cap:y/cap:z/a/b", false},
+		// more than k+maxCapSegs steps: cut at k, as before
+		{"/cap:h/cap:h:0/a/b/c/d", "/cap:h/cap:h:0/a", true},
+	} {
+		got, cut := pathTrunc(tc.p, k)
+		if got != tc.want || cut != tc.cut {
+			t.Errorf("pathTrunc(%q, %d) = %q, %v; want %q, %v", tc.p, k, got, cut, tc.want, tc.cut)
+		}
+		if again, cut2 := pathTrunc(got, k); again != got || cut2 {
+			t.Errorf("pathTrunc(%q, %d) = %q, %v: cutting %q again changes it", got, k, again, cut2, got)
+		}
+	}
+}
