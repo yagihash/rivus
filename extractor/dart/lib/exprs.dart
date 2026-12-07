@@ -618,8 +618,9 @@ int _constructorCall(FnLower f, ConstructorElement ctor, ArgumentList list, AstN
     {Map<FormalParameterElement, FormalParameterElement>? passed, Pos? passedAt}) {
   var (args, nodes) = _arguments(f, ctor, list);
   // `factory A(x) = B;` makes what B makes (the factory has no body but the call): the call goes to B, at the call of the factory
+  // (only when the code of the target is here: a factory of the SDK that redirects into a private class, `Uri(...)`, stays the call that the models name)
   final target = _redirectTarget(ctor);
-  if (target != null && passed == null) {
+  if (target != null && passed == null && ctor.library.uri.scheme != 'dart' && f.prog.ctorsOut.contains(funcId(target))) {
     args = _redirectedArguments(f, ctor, target, args, at);
     ctor = target;
   }
