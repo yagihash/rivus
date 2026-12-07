@@ -46,6 +46,10 @@ type Propagator struct {
 	// the clock). It replaces the guess that everything flows, and the
 	// uncertainty that goes with the guess.
 	Pure bool `yaml:"pure"`
+	// Reorders says that the function moves the elements of the collections it is given (an insert, a remove, a sort): what a
+	// constant index named in them ("[k]") may be at another index after it. Its flows are still applied; a pure function
+	// that is given a collection is taken for one that reorders it.
+	Reorders bool `yaml:"reorders"`
 	// Calls say that the function calls a function it was given (a callback), and with what: the
 	// engine applies the summary of the function that was passed, at the call, with the values this
 	// row names (CallRow). A row that has a ret also has flows that stand for it when the function

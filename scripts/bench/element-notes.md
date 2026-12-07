@@ -47,7 +47,8 @@ dynamic_dispatch / unmodeled_library_call の行は、この文書の対象(cont
 
 ## Dart(34 行)
 
-Dart の IR には定数のインデックスのセル(`[k]`)がなく(`elemidx.go`: Go のみ)、要素は常に `[]`。rivus-bench v0.2.0 の Dart の `match_caveat` 38 行のうち、要素の注(`container_element_imprecision`)は **34 行**
+(G15 のあと: Dart の抽出器も定数のインデックスに `[k]` を出す。下の「G15: Dart の `[k]`」。次の表と「行ごとに」の節は、その前の v0.2.0 の記録のまま。)
+この記録を取ったときの Dart の IR には定数のインデックスのセル(`[k]`)がなく、要素は常に `[]`。rivus-bench v0.2.0 の Dart の `match_caveat` 38 行のうち、要素の注(`container_element_imprecision`)は **34 行**
 (0b5b654 のときは 12 行。残る 4 行は `dynamic_dispatch` 2、`unresolved_callee` 1、`global_var` 1 で、この文書の対象ではない: `caveats-dart.md`)。
 34 行を、原因ごとに分けると次のとおり。Go の原因表(A〜J)に入るものは、その記号を書く。入らないものは、Dart の原因として K・L・M を足した。
 行ごとの注の位置は `caveats-dart.md`、行ごとの理由は下の「Dart の要素の注 34 行を、行ごとに」にある。
@@ -320,3 +321,13 @@ Go の絞り方の案(「注に原因の印を付け、固定点のあとの fin
 
 - 34 行のうち、定数のインデックスの欠如だけが理由なのは **4 行**(C)。7 行は Go の #820 と同じ形(順番・要素が結果に効かない)で、注が要らない。23 行は、`[k]` の IR の変更だけでは直らず、注は正しい(U の形、map のキー、spread・`if`・`for` による位置のずれ、動的なインデックス、集合)。
 - 解析は変えていない。`rows.tsv` は `caveats-dart.md` のとおり(match 271、match_caveat 38)。
+
+## G15: Dart の `[k]`(定数のインデックスの要素を分けて追う)
+
+Dart の抽出器が、`List`(と、`List` を継ぐ型)への、整数リテラル k < 8 のインデックスの `index_load` / `index_store` と、リストのリテラル(要素が全部ふつうの式で、8 個以下)の要素の書き込み、`[a, b]` のリストパターンの `index_load`(`...rest` より前だけ)に、Go と同じ決まり(`index` = k+1、それ以外は 0)で `ir.Instr.Index` を付ける
+(`extractor/dart/lib/elemidx.dart`)。map(`keyed`)、`Set`、spread・`if`・`for`・`?x` を含むリテラル、9 個以上のリテラル、`rest` の後の要素、動的なインデックスは付けない(上の D・E・F・G の理由のまま)。
+
+- `...rest` は、元のリストの位置 1 以降の部分リストなので、元のリストの別名ではなく、`view` の `copy`(Go の `s[1:]` と同じ。要素は「どの要素か」を持たない `[]`)にした。別名のままだと `rest[0]` が元の `l[0]` を読み、rest-take が**サイレントな見逃し**になった(`[k]` を付けた直後の測定で出たので、直した)。
+- 要素の位置を動かす呼び出し(`List.insert`、`removeAt`、`sort`)は、モデルに `reorders: true`(新しい行の項目。Go の `pure` の行にある `mixElems` と同じ働き。`internal/taint/elemidx.go`)を付けて、`[k]` の taint を `[]` にも置く。付けないと `l.insert(0, x)` のあとの `l[1]` が、元の `l[0]` の taint を落とす(`testdata/dart/cases/elemidx` の `insertF`・`removeAtF`・`sortF`)。`removeWhere` などの `pure` の行は、もとから `mixElems` を呼ぶ。
+- 数(rivus-bench `df1134f7`、`-numeric-taint` 付き): Dart の `match_caveat` 68 → 60、`match` 518 → 526(C の 4 行 × int と string = 8 行: listpattern listpat-second、listliteral の list-first・list-second、assignedvariablepattern assignvar-swap)。`silent_miss` と `false_positive` は 0 のまま。既定のフラグ(string の行だけ)は `match_caveat` 34 → 30、`match` 235 → 239。呼び出しの数は変わらない。
+- 残る Dart の要素の注は、C 以外の 30 行(上の「分類」)。objectpattern objpat-getter(`implicit_reported`)は、`List.last` の注が付かなくなったが、行の種類は変わらない。

@@ -123,6 +123,7 @@ propagators:
     flows: [{from: arg0, to: recv}]
   - symbol: dart:core#List.insert
     flows: [{from: arg1, to: recv}]
+    reorders: true
   - symbol: dart:core#Set.add
     flows: [{from: arg0, to: recv}]
   - symbol: dart:core#Set.addAll
@@ -183,6 +184,7 @@ propagators:
     flows: [{from: recv, to: result}]
   - symbol: dart:core#List.removeAt
     flows: [{from: recv, to: result}]
+    reorders: true
   - symbol: dart:core#List.removeFirst
     flows: [{from: recv, to: result}]
   - symbol: dart:core#Map.values
@@ -335,6 +337,7 @@ propagators:
     calls: [{fn: arg0, with: [recv]}]
   - symbol: dart:core#List.sort
     flows: [{from: recv, to: result}, {from: args, to: result}]
+    reorders: true
     calls: [{fn: arg0, with: [recv, recv]}]
   - symbol: dart:collection#Queue.removeFirst
     flows: [{from: recv, to: result}, {from: args, to: result}]

@@ -142,16 +142,23 @@ extension PatternLowering on FnLower {
         }
       case ListPattern():
         var i = 0;
+        var afterRest = false; // the places after a rest are counted from the end: not known
         for (final e in p.elements) {
           if (e is RestPatternElement) {
-            // the rest is a list of the same elements
+            afterRest = true;
+            // the rest is a list of the same elements, and what it holds from the places a pattern names is not at the same
+            // places in it: a view that does not start at the first element (ir.Instr.View), where each element is any element
             final sub = e.pattern;
-            if (sub != null) bindPattern(sub, v, fail);
+            if (sub != null) {
+              final r = tmp(p.matchedValueType);
+              emit('copy', dsts: [r], args: [v], at: pos(e), more: {'view': true});
+              bindPattern(sub, r, fail);
+            }
             continue;
           }
           final idx = constant('int', '${i++}', null, at);
           final d = tmp(null);
-          emit('index_load', dsts: [d], args: [v, idx], at: pos(e));
+          emit('index_load', dsts: [d], args: [v, idx], at: pos(e), more: !afterRest && i <= maxFixedElem ? {'index': i} : {});
           bindPattern(e as DartPattern, d, fail);
         }
       case MapPattern():
