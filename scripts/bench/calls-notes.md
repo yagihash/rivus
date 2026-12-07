@@ -67,15 +67,16 @@ v0.3.0 からは、rivus-bench が本体の無いコンストラクタの一覧(
 
 ## (c) 残りの抜け・余計な辺(G9 のあと。`silent_miss` は 0、残りは G10 で直すもの)
 
-明示の呼び出しの `silent_miss` は、Go も Dart も 0(Go の `errors.Unwrap` の結果の `u.Error()` は #866 で `uncertain` になり、Dart の mixin の `super.who()` は #865、パターンの `for` は #867 で `edge` になった)。下の表の `implicit_no_edge`(Go 30、Dart 22)が、G10 の起点。Go の `implicit_no_edge` 30 行の内訳は 5 + 11 + 6 + 7 + 1、Dart の 22 行は 5 + 4 + 2 + 2 + 1 + 4 + 2 + 1 + 1(同じ内容を `scripts/benchcmp/README.md` の「G9 のあとの main の呼び出しの数字」にも書く)。
+明示の呼び出しの `silent_miss` は、Go も Dart も 0(Go の `errors.Unwrap` の結果の `u.Error()` は #866 で `uncertain` になり、Dart の mixin の `super.who()` は #865、パターンの `for` は #867 で `edge` になった)。暗黙の呼び出しで辺の無い行(Go 30、Dart 22)は、G12 で「呼ぶ位置に uncertainty がある」`implicit_uncertain`(Go 4、Dart 9)と、「辺も uncertainty も無い」`implicit_no_edge`(Go 26、Dart 13)に分けた(分類の付け替えだけで、`edge`、`implicit_edge`、明示の行は動かない)。G12 の終わりの条件は後者が 0 になること。Go の `implicit_no_edge` 26 行の内訳は 4 + 11 + 3 + 7 + 1、Dart の 13 行は 1 + 4 + 2 + 2 + 4(同じ内容を `scripts/benchcmp/README.md` の「G9 のあとの main の呼び出しの数字」にも書く)。
 
 ### Go
 
 | 数 | class | 内訳 | 原因 |
 | ---: | --- | --- | --- |
-| 5 | implicit_no_edge | errors-as 2、errors-is 2、errors-unwrap 1 | `errors.As` / `errors.Is` / `errors.Unwrap` が呼ぶ `Unwrap` / `Is` / `As` のメソッド(標準ライブラリの中の呼び出し)の辺が無い |
+| 4 | implicit_no_edge | errors-as 2、errors-is 2 | `errors.As` / `errors.Is` / `errors.Unwrap` が呼ぶ `Unwrap` / `Is` / `As` のメソッド(標準ライブラリの中の呼び出し)の辺が無い |
 | 11 | implicit_no_edge | fmt-error 5、fmt-format 2、fmt-gostring 1、fmt-string 3 | `fmt` が呼ぶ `Error` / `String` / `Format` / `GoString`(標準ライブラリの中の呼び出し)の辺が無い。fmt-error 28〜31 行の `Errorf("%w")` を含む |
-| 6 | implicit_no_edge | sort-sort(`sort.Sort` が呼ぶ `Len`、`Less`、`Swap`) | 同上。36 行目の 3 行には `unmodeled_library_call` の uncertainty が付く |
+| 3 | implicit_no_edge | sort-sort(`sort.Sort` が呼ぶ `Len`、`Less`、`Swap`。uncertainty の付かない 3 行) | 同上 |
+| 4 | implicit_uncertain | errors-unwrap 1(28:7)、sort-sort 3(36:2、`Len`、`Less`、`Swap`) | 同上。呼ぶ位置に `unmodeled_library_call` の uncertainty が付く |
 | 7 | implicit_no_edge | slices-indexfunc 1、slices-sortfunc 2、sort-search 1、sort-slice 2、strings-map 1 | 標準ライブラリが呼ぶコールバック(関数リテラル)の辺が無い |
 | 1 | implicit_no_edge | rangestmt--func-std | 標準ライブラリのイテレータ(`slices.Values`)が呼ぶ range-over-func の本体の辺が無い |
 | 2 | uncertain | chantype 26:3 → `first`、`second`(`unresolved_callee`。呼び出しの記録の `no_candidates` も同じ位置に出る) | チャネルを通った関数値の呼び先が解決できない |
@@ -90,7 +91,8 @@ v0.3.0 からは、rivus-bench が本体の無いコンストラクタの一覧(
 | 16 | extra | classtypealias 4、mixindeclaration 4、mixinonclause 4、withclause 4(interface) | 呼び出しの位置の `x.who()` / `x.pass(2)`(`x` の型は `Base`)の候補に、実際には呼ばれなかった `Base.who`、`Mid.who`、`Base.pass` が出る。`Base` は具象クラスなので、クラス階層の解析(CHA)では候補から外せない(どのクラスが実際に作られるかは見ていない)。`ma.who()`(`MA = Mid with A`)の `B.who` は、解決したメソッドの宣言元(mixin `A`)を受け手の型にして候補を作るため。どちらも `super` の解決とは別の原因で、G9 の `super` の解決(silent_miss 12 行)では減らない。`classtypealias` が 3 本から 4 本になったのは、`class AB = Base with A, B;` を (これまで見ていなかった)クラスとして数えるようになり、`x.who()` の候補が ほかの 3 つの変種と同じ 4 つ(`A.who`、`B.who`、`Base.who`、`Mid.who`)になったため。 |
 | 2 | extra | functiontypealias、generictypealias 27:12 → `name`(value) | 関数型の値の呼び出しの候補に、実際には呼ばれなかった関数を出す |
 | 3 | extra | fielddeclaration 14:20 → `init`、switchexpression--guard 17:13 → `arm`、propertyaccess--null-aware 80:23 → `Box.m` | 正解の観測で実行しなかった分岐の呼び出し(`static` フィールドの遅延初期化、取らなかった `switch` の腕、`null` で飛ばした `?.`)。rivus の辺は誤りとは限らない(正解は 1 回の実行の観測) |
-| 22 | implicit_no_edge | async\*/sync\* の本体 2、`yield*` 3、トップレベル変数・フィールドの初期化(`init`)4、パターンの `==` / `<` 2、リダイレクトのコンストラクタ(`Dot._`、`Dot.named`)2、コンストラクタの参照 1、補間と `toString` 4(`Tag.toString` 3、`Box.toString` 1)、`Box.call` 2、`forEach` などのコールバック 1、関数の参照 1 | 暗黙の呼び出し(ジェネレータの反復、遅延初期化、パターンの演算子、補間の `toString` など)の辺が無い |
+| 13 | implicit_no_edge | `sync*` の本体 1、トップレベル変数・フィールドの初期化(`init`)4、パターンの `==` / `<` 2、リダイレクトのコンストラクタ(`Dot._`、`Dot.named`)2、補間と `toString` 4(`Tag.toString` 3、`Box.toString` 1) | 暗黙の呼び出し(ジェネレータの反復、遅延初期化、パターンの演算子、補間の `toString`)の辺も uncertainty も無い |
+| 9 | implicit_uncertain | `async*` の本体 1、`yield*` 3、コンストラクタの参照 1、`Box.call` 2、`forEach` などのコールバック 1、関数の参照 1 | 辺は無いが、呼ぶ位置に uncertainty がある(`graph:no_candidates`、`Box.call` の 2 行は `analysis:unresolved_callee` も) |
 
 この表から外した行: `uncertain` の 2 行(declaredidentifier 18:6、functionexpression 29:6 → func-lit、`unresolved_callee`)。#852 で `edge` になった(`analyze -graph` の辺。構造だけの `index` は解けなかったが、解析は関数の値のセルから呼び先を見つける)。今は G9 の対象ではない。数は上の表(Dart `uncertain` 0、G9 のあとの `edge` 303)と `scripts/benchcmp/README.md` の 「G9 のあとの main の呼び出しの数字」の節(main の CI。呼び出しのラチェットが `calls-baseline.json` と一致)と合っている。
 
