@@ -347,6 +347,9 @@ func (s *state) callBody(cc *callCtx) {
 		// one function was found (several are told by valueCandidates): followed, and said not to be all
 		notes = append(notes, s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), ""))
 	}
+	if ci.Callee.Kind == ir.CalleeValue && ci.Callee.ValueElems {
+		notes = append(notes, s.newNote(ci, KindContainerImprecision, valueElemsDetail, ""))
+	}
 	if ci.IR.Go {
 		n := s.pathNote(KindConcurrency, "the callee runs in another goroutine; the order of effects is not modelled", ci.Pos)
 		n.seq = goMark(ci)
@@ -439,6 +442,9 @@ func (s *state) valueCandidates(cc *callCtx) {
 	if ci.Callee.ValueLimit == ir.ValuePartial {
 		// the candidates found are followed, and said not to be all of them
 		notes = append(notes, s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), ""))
+	}
+	if ci.Callee.ValueElems {
+		notes = append(notes, s.newNote(ci, KindContainerImprecision, valueElemsDetail, ""))
 	}
 	if ci.IR.Go {
 		n := s.pathNote(KindConcurrency, "the callee runs in another goroutine; the order of effects is not modelled", ci.Pos)

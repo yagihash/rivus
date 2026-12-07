@@ -528,6 +528,10 @@ type Callee struct {
 	// ValueWhy is, when ValueLimit is "partial" (ValueCands are set, ValueFound of them), why not
 	// every caller's value could be followed: the causes, sorted.
 	ValueWhy []string `json:"-"`
+	// ValueElems is set when the candidates are what a slice or a channel of the function holds, and it may hold more than
+	// one value (internal/valuecalls, localstore.go): which of them is read is not told apart (the closures that a loop
+	// made, each with the values of its own iteration, are one). Not in the stream.
+	ValueElems bool `json:"-"`
 	// NarrowedFrom is the number of candidates a call through Fn::call (Rust) had before the
 	// candidates were narrowed to the functions that flow to the receiver (internal/valuecalls); 0 when
 	// they were not. NarrowBasis is the assumption the narrowing rests on ("closed_world_entry", or empty
