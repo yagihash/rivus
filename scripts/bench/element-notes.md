@@ -48,6 +48,7 @@ dynamic_dispatch / unmodeled_library_call の行は、この文書の対象(cont
 ## Dart(34 行)
 
 (G15 のあと: Dart の抽出器も定数のインデックスに `[k]` を出す。下の「G15: Dart の `[k]`」。次の表と「行ごとに」の節は、その前の v0.2.0 の記録のまま。)
+(G18 1 の今の数: rivus 5e198c3c・rivus-bench v0.7.0 では、Dart の要素の注は既定のフラグで 26 行(`-numeric-taint` 付きで 52 行)。A は `yield-star-value` だけ、C は 0 行で、残りを F1・F2・K1〜K4・E1・L・M に分け直した表と直し方の案は `caveats-dart.md` の「今の数」。)
 この記録を取ったときの Dart の IR には定数のインデックスのセル(`[k]`)がなく、要素は常に `[]`。rivus-bench v0.2.0 の Dart の `match_caveat` 38 行のうち、要素の注(`container_element_imprecision`)は **34 行**
 (0b5b654 のときは 12 行。残る 4 行は `dynamic_dispatch` 2、`unresolved_callee` 1、`global_var` 1 で、この文書の対象ではない: `caveats-dart.md`)。
 34 行を、原因ごとに分けると次のとおり。Go の原因表(A〜J)に入るものは、その記号を書く。入らないものは、Dart の原因として K・L・M を足した。
