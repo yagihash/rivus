@@ -52,6 +52,8 @@ go run ./scripts/benchcmp ${BENCH_ANALYSIS_DIR:+-analysis-dir "$BENCH_ANALYSIS_D
   echo "- rivus: $rivus_sha"
   echo "- rivus-bench: $bench_sha"
   echo "- languages: $langs"
+  # the Rust fixtures have code under #[cfg(target_arch = "x86_64")]: the numbers of Rust depend on the CPU (scripts/bench/rust-platform-diff.md); the baseline is the one of CI (Linux, x86_64)
+  echo "- platform: $(uname -s)/$(uname -m)"
   echo "- flags: $flags_note"
   echo
   cat "$body"
