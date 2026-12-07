@@ -447,3 +447,20 @@ func (s *syncStar) usedForIteration(u *sg.Instr, v *sg.Value, depth int, seen ma
 	}
 	return false
 }
+
+// SyncStarDeferred is the number of calls of the program that the graph has no call site for: the calls of sync* functions
+// whose Iterable goes only to loops (see deferred). Every other call of the program is a call site.
+func SyncStarDeferred(p *sg.Program) int {
+	s := newSyncStar(p)
+	n := 0
+	for _, fn := range p.Funcs {
+		for _, b := range fn.Blocks {
+			for _, in := range b.Instrs {
+				if in.Op == ir.OpCall && in.Callee != nil && s.deferred(in) {
+					n++
+				}
+			}
+		}
+	}
+	return n
+}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
 )
 
 // The graph file is made from the neutral IR, so it is the same for every language: the IR that the Dart and
@@ -79,6 +80,12 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 					}
 				}
 			}
+			// the calls of sync* functions whose Iterable goes only to loops have their edges at the loops, and no call site
+			g, err := sg.Build(ir.MemSource(prog))
+			if err != nil {
+				t.Fatal(err)
+			}
+			calls -= graphdb.SyncStarDeferred(g)
 			info := graphInfoOf(t, binary, dir, nil, "-graph", db)
 			c := info.Graph.Counts
 			if c.FuncsWithBody != len(prog.Funcs) || c.CallSites != calls {
