@@ -220,6 +220,8 @@ type resolver struct {
 	// partial holds the reasons why a walk could not follow every caller's value (the functions it
 	// found are then not known to be all of them)
 	partial map[string]bool
+	// typeOut: the functions that a call of a value of a static type cannot reach (functype.go)
+	typeOut map[string]map[ir.FuncID]bool
 }
 
 func (r *resolver) notePartial(why string) {
@@ -287,6 +289,7 @@ func (r *resolver) resolve(fn *ir.Func, bi, ii int, in *ir.Instr) {
 	r.cut = false
 	r.partial = nil
 	r.funcsOf(fn, root, fn, found, map[funcsKey]bool{}, 0, -1, nil)
+	r.dropByType(in.Callee, found)
 	if len(found) > most {
 		// the functions are known, rivus leaves them out: not "the callee is not known"
 		in.Callee.ValueLimit, in.Callee.ValueFound = ir.ValueCandidateLimit, len(found)
