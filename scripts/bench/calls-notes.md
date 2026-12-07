@@ -180,3 +180,9 @@ Dart の行の数(前 → 後): `implicit_no_edge` 13 → 0、`implicit_edge` 69
 ### rivus-bench に返すこと
 
 **無し。** 23 行のどれも、「呼ばれるのに正解に行が無い」ものではなかった。位置の約束の違いの 2 行(`constructorreference` 39:11、`fielddeclaration` 14:20)は、正解の行は有り、位置が rivus と違うだけで、rivus-bench の抜けではない(前の節の「取らなかった分岐」の書き方は誤りで、上で直した)。
+
+### 位置の約束の違いの 2 行を、計測の側で合わせた(G17)
+
+上の 2 行(`constructorreference` 39:11、`fielddeclaration` 14:20)は、案 (1) で、`benchcmp` の側で合わせた(rivus の辺の位置は変えていない)。`implicit` の `kind: lazy-init` と `kind: std-callback` で、辺が無い行に限り、`extra` になるはずの辺のうち、呼び先が同じで同じ文の中にあるものを、その行の辺とみなす(`lazy-init` は辺の行が `stmt` の行と同じ、`std-callback` は行が `stmt` を持たないので `site` の行かその 1 つ前。`scripts/benchcmp/README.md`)。
+
+数(Dart。Go と Rust は動かない): `extra` 23 → 21、`implicit_edge` 79 → 81、`implicit_uncertain` 12 → 10。動いた行は `constructorreference` 40:8(`implicit_uncertain` → `implicit_edge`)と 39:11 の `extra`、`fielddeclaration` 22:17(`implicit_uncertain` → `implicit_edge`)と 14:20 の `extra` だけ。`fielddeclaration` 25:18(`static`)は辺が無いので、`implicit_uncertain` のまま。

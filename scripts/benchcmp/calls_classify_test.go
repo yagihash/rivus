@@ -400,3 +400,43 @@ func TestParseCallUnresolved(t *testing.T) {
 		t.Errorf("got %+v\nwant %+v", got, want)
 	}
 }
+
+// lazy-init and std-callback: the ground truth has the place where the call ran, rivus the place of the declaration (stmt) or of the call that is given
+// the callback. The edge of the same statement and the same callee is the line's (and not extra); another callee or another statement is not.
+func TestClassifyCallsStmtConvention(t *testing.T) {
+	callee, other := p("fixture.dart", 3, 5), p("fixture.dart", 9, 5)
+	lazy := CallTruth{Fixture: "fx", Site: p("fixture.dart", 22, 17), Callee: callee, Name: "init", Implicit: true, Kind: "lazy-init", Stmt: p("fixture.dart", 14, 3)}
+	std := CallTruth{Fixture: "fx", Site: p("fixture.dart", 40, 8), Callee: callee, Name: "Box", Implicit: true, Kind: "std-callback"}
+	otherKind := lazy
+	otherKind.Kind = "getter"
+	cases := []struct {
+		name  string
+		truth CallTruth
+		site  Pos
+		to    Pos
+		match bool
+	}{
+		{"lazy-init at its declaration", lazy, p("fixture.dart", 14, 20), callee, true},
+		{"lazy-init, another statement", lazy, p("fixture.dart", 13, 20), callee, false},
+		{"lazy-init, another callee", lazy, p("fixture.dart", 14, 20), other, false},
+		{"another kind with a stmt", otherKind, p("fixture.dart", 14, 20), callee, false},
+		{"std-callback at the map", std, p("fixture.dart", 39, 11), callee, true},
+		{"std-callback, a statement far before", std, p("fixture.dart", 30, 11), callee, false},
+		{"std-callback, another callee", std, p("fixture.dart", 39, 11), other, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			// p.main ran (the line of its call to p.g), so its edge that matches no line is extra, unless the convention takes it
+			ran := p("fixture.dart", 50, 3)
+			res := &CallResult{Edges: []CallEdge{edge(ran, other, "p.main", "p.g", "static"), edge(c.site, c.to, "p.main", "p.f", "static")}}
+			rows := ClassifyCalls("dart", "fx", []CallTruth{c.truth, {Fixture: "fx", Site: ran, Callee: other, Name: "g"}}, res)[:1]
+			if got := rows[0].Class == CallImplicitEdge; got != c.match {
+				t.Errorf("rows = %+v, want match %v", rows, c.match)
+			}
+			all := ClassifyCalls("dart", "fx", []CallTruth{c.truth, {Fixture: "fx", Site: ran, Callee: other, Name: "g"}}, res)
+			if extra := len(all) == 3; extra == c.match {
+				t.Errorf("rows = %+v, want the edge to be extra: %v", all, !c.match)
+			}
+		})
+	}
+}

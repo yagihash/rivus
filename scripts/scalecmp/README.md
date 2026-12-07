@@ -193,7 +193,12 @@ G7 の終わりの条件:
 
 | 実行 ID | rivus の sha | `elapsed_seconds` | ゲート |
 | --- | --- | --- | --- |
-| (マージのあとの main の `pages` の実行で書く。開発のサンドボックスには Rust の抽出器と `cargo` がなく、ここでは測れなかった) | | | |
+| 47802536124(`pages`、push) | 749ae486 | 74 秒(`history.jsonl` の `scale.elapsed_seconds`。Go 10 + Dart 6 + Rust 6 の形、全部の run) | `ok: true` |
+
+- #929 のあとの main の最初の成功した `pages` の run は 47802536124(749ae486、2026-12-07 10:40 UTC に開始)。#929 の push(da61b4d9)の run は cancelled、そのあとの c8382e93(47794970715)と 811595ba(47798202473)は failure(pages-build の引数が大きすぎた件。別に直った)で、`scale` の行は 749ae486 が #929 のあと最初。
+- Rust の形は `history.jsonl` の行に 6 つ(`rust-chain` `rust-scc` `rust-callsites` `rust-nest` `rust-dispatch` `rust-closure`、`lang: rust`)。形ごとの `elapsed_seconds` は記録されていない(あるのは全体の 74 秒だけ)ので、Rust の 18 の run の `wall_ms` を足した値で見ると約 13.8 秒(形ごとに 1.5〜3.9 秒)。全体の 74 秒の約 19%。
+- ジョブ全体(`build`)は 10:40:54 〜 10:52:21 の 11 分 27 秒。`timeout-minutes` の 30 分に対して 18 分半の余裕がある。`scale-watch` 自体の 74 秒は、そのうちの 1 割ほど。
+- `scale-watch-rust-check.sh` は、この開発のサンドボックスに `cargo` も Rust の抽出器も無いので回せなかった(`cargo not found`)。Rust の抽出器のある環境で、手で回す。
 
 2 分の目安を大きく超えたら、形の `base` を下げる(上限は変えない)。
 
@@ -287,4 +292,4 @@ G7 の終わりの条件:
 
 `scripts/ci/scale-watch.sh <出力ディレクトリ>` が、`rivus` を作って `scalecmp` を走らせ、`scale.json` と `scale.md` を書く。`GITHUB_EVENT_NAME` が `push` でなければ、走らせずに、走らせなかったことをログに出して成功で終わる(PR の CI では走らない)。測った形の数が 0 のときは失敗。ゲートの失敗は終了コード 1。呼ぶのは `scripts/ci/pages-build.sh`(main への push でだけ動く `pages` ワークフロー)で、結果は `history.jsonl` の行の `scale` の欄に入り、Pages の「規模の見張り」の節に出る。
 
-main への push の見張り(`scale-watch.sh`)は、`shapes.json` と `shapes-dart.json` の両方を測る(`-config` はコンマで区切って複数のファイルを取れる。形の名前は重ならない)。Dart の形があるときは、Dart の抽出器(`RIVUS_DART_EXTRACTOR`、PATH の `rivus-dart`、runner では同じ job の `bench-flow` が作ったもの、どれもなければここで `dart compile exe`)が要る。Dart の形が 0 のとき、`index` の時間が 1 つもないときは失敗する。`history.jsonl` の `scale` の形は、Dart のものに `lang` があり、run に `index_ms` `graph_callers_ms` `graph_path_ms` がある(Go のものは変わらない)。Pages の「規模の見張り」の表に、Dart の形と index の推移の列が出る。
+main への push の見張り(`scale-watch.sh`)は、`shapes.json` と `shapes-dart.json` と `shapes-rust.json` の 3 つを測る(`-config` はコンマで区切って複数のファイルを取れる。形の名前は重ならない)。Dart の形があるときは、Dart の抽出器(`RIVUS_DART_EXTRACTOR`、PATH の `rivus-dart`、runner では同じ job の `bench-flow` が作ったもの、どれもなければここで `dart compile exe`)が要る。Rust の形(`shapes-rust.json`)も同じ run で測る。Rust の抽出器(`RIVUS_RUST_EXTRACTOR`、ジョブが作ったもの)と `cargo`、`RIVUS_UNSAFE_HOST_EXEC=1` が要り、前の「Rust の形」の節に書いた条件で失敗する。Dart の形が 0 のとき、`index` の時間が 1 つもないときは失敗する。`history.jsonl` の `scale` の形は、Dart のものに `lang` があり、run に `index_ms` `graph_callers_ms` `graph_path_ms` がある(Go のものは変わらない)。Pages の「規模の見張り」の表に、Dart の形と index の推移の列が出る。
