@@ -164,12 +164,12 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 				t.Fatal(err)
 			}
 			im, err := d3.QueryForTest(`SELECT c.callee, 0, 0 FROM callsites c JOIN funcs f ON f.id = c.func_id JOIN edges e ON e.callsite_id = c.id JOIN funcs t ON t.id = e.to_func
-				WHERE c.kind = 'interface' AND f.dep = 0 AND t.has_body = 1 AND t.dep = 0 AND c.callee IS NOT NULL ORDER BY c.callee, t.fid LIMIT 1`)
+				WHERE c.kind = 'interface' AND e.kind = 'interface' AND f.dep = 0 AND t.has_body = 1 AND t.dep = 0 AND c.callee IS NOT NULL ORDER BY c.callee, t.fid LIMIT 1`)
 			var impl string
 			if err == nil {
 				var r graphdb.Position
 				r, err = d3.QueryForTest(`SELECT t.fid, 0, 0 FROM callsites c JOIN funcs f ON f.id = c.func_id JOIN edges e ON e.callsite_id = c.id JOIN funcs t ON t.id = e.to_func
-					WHERE c.kind = 'interface' AND f.dep = 0 AND t.has_body = 1 AND t.dep = 0 AND c.callee = '` + strings.ReplaceAll(im.File, "'", "''") + `' ORDER BY t.fid LIMIT 1`)
+					WHERE c.kind = 'interface' AND e.kind = 'interface' AND f.dep = 0 AND t.has_body = 1 AND t.dep = 0 AND c.callee = '` + strings.ReplaceAll(im.File, "'", "''") + `' ORDER BY t.fid LIMIT 1`)
 				impl = r.File
 			}
 			d3.Close()

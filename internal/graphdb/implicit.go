@@ -18,6 +18,9 @@ func implicitOf(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	if len(ids) > 0 || unknown {
 		return ids, unknown
 	}
+	if ids, unknown, ok := dartImplicit(in); ok {
+		return ids, unknown
+	}
 	if c.Kind == ir.CalleeValue && in.Pos.Line == 0 {
 		return iteratorBody(in)
 	}
