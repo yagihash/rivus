@@ -333,16 +333,17 @@ rivus-bench に返すこと: **無し**(正解の側の抜けは 0 行)。
 
 ## G17 のあとの main の呼び出しの数字(G17 の終わりの条件の確認)
 
-G17(graph の余計な辺を減らす)の終わりの条件は、(1) 本当に余計な辺が 0 か、残る辺の全部に理由があること、(2) `extra` がラチェットで守られていること、(3) 明示と暗黙の呼び出しの数字が悪くならないこと。G17 の作業(Go の 3 行 #954(00193)、`extra` のラチェット #945(00195)、Dart の残り #965〜#968・#974、Go の組み合わせの `extra` 918 → 0 #976)が全部入った main の push(5e198c3c、#976 のマージ)の CI と Pages の run で、手元ではなく CI の実測で照合した。
+G17(graph の余計な辺を減らす)の終わりの条件は、(1) 本当に余計な辺が 0 か、残る辺の全部に理由があること、(2) `extra` がラチェットで守られていること、(3) 明示と暗黙の呼び出しの数字が悪くならないこと。G17 の作業(Go の 3 行 #954(00193)、`extra` のラチェット #945(00195)、Dart の残り #965〜#968・#974、Go の組み合わせの `extra` 918 → 0 #976)が全部入った main の push(5e198c3c、#976 のマージ)の CI の run で、手元ではなく CI の実測で照合した。
 
 ### main の run
 
 | run | rivus | rivus-bench | 何を見たか |
 | --- | --- | --- | --- |
 | CI https://github.com/yagihash/rivus/actions/runs/47943903060 | 5e198c3c | v0.7.0(`63a3c462`) | `bench-flow (go)`・`bench-flow (dart)`・`bench-flow (rust)` の `calls-summary.md` の表と `calls-ratchet` のログ、`bench-combos (go)`・`bench-combos (dart)` の `combos-ratchet` のログ |
-| Pages PAGES_RUN | 5e198c3c | v0.7.0(`63a3c462`) | 公開された `coverage.json` の `calls` と `combos`、`latest/calls.tsv` |
+| CI(この PR、#978)https://github.com/yagihash/rivus/actions/runs/47945600200 | 232986b1(5e198c3c にこの文書を足しただけ。解析・抽出器・基準は 5e198c3c と同じ) | v0.7.0(`63a3c462`) | 上と同じジョブのログ。PR なので `-base` の照合も走り、どれも `ok (the baseline is not worse than the one of the base)` |
+| Pages https://github.com/yagihash/rivus/actions/runs/47940182855 | d5f71793(#975 のあと。#976 の前) | v0.7.0(`63a3c462`) | 公開された `coverage.json` の `calls` と `latest/calls.tsv`(Dart の `extra` の行の突き合わせに使った。#976 は Go の `internal/valuecalls` だけの変更で、Dart の数は 5e198c3c の CI と同じ) |
 
-どちらも `-numeric-taint` などの `rivusFlags` が付く(`scripts/benchcmp/run.go`。既定のフラグの run(`bench-flow-default`)は呼び出しを数えない)。CI は言語ごとのジョブ、Pages は 3 つの言語を 1 つのジョブで測る。
+どちらも `-numeric-taint` などの `rivusFlags` が付く(`scripts/benchcmp/run.go`。既定のフラグの run(`bench-flow-default`)は呼び出しを数えない)。CI は言語ごとのジョブ、Pages は 3 つの言語を 1 つのジョブで測る。5e198c3c の Pages の run(https://github.com/yagihash/rivus/actions/runs/47943903127)は、この節を書いたときにはまだ走っていて、使っていない。
 
 ラチェットのログ(CI の run。どれも push なので `-base` は `skipped (no BASE_SHA: not a pull request)`):
 
@@ -364,11 +365,11 @@ G17(graph の余計な辺を減らす)の終わりの条件は、(1) 本当に�
 
 組み合わせ(`combos-baseline.json`。`combos-ratchet` が `ok` で、文脈ごとの数が基準と同じ): 呼び出しの `extra` は Go・Dart とも 0(組み合わせの `extra` は文脈の欄が空で、言語ごとに 1 つの数)。文脈ごとの `silent_miss`・`implicit_no_edge`・`static_silent_miss` は全部の文脈で 0。`edge` / 暗黙の `edge` は、Go が `call`・`generic`・`file`・`pkg`・`closure`・`iface`・`ref` で 519 / 56、`field`・`elem` で 166 / 56、Dart が `call`・`generic`・`file`・`pkg`・`closure`・`iface` で 601 / 86、`field`・`elem` で 117 / 86。
 
-2 回の run で同じか: PAGES_SAME
+2 回の run で同じか: 同じ。5e198c3c の CI と #978 の CI で、Go・Dart の `calls-summary.md` の表の行とラチェットのログ(`calls-ratchet`・`combos-ratchet` の行の数・文脈の数を含む)は同じ。d5f71793 の Pages の `coverage.json` の `calls`(Go・Dart・Rust)も、上の表と全部の欄で同じ。
 
 ### Dart の `extra` 15 行を、節「G17 のあと: 残りの `extra` 15 行」と突き合わせた
 
-Pages の `latest/calls.tsv`(PAGES_TSV)の `class` が `extra` の Dart の行を、節「G17 のあと: 残りの `extra` 15 行」の「分け方(15 行)」の表と 1 行ずつ突き合わせた。15 行とも表にあり、**載っていない行は無い**。`kind` と `candidates` は、5e198c3c のソースから作った rivus と Dart の extractor で、fixture ごとに `rivus analyze -numeric-taint -graph`(`-lang dart -allow-deps-under <rivus-bench>/harness`、`benchcmp` と同じ引数)のあと `rivus graph calls` を走らせて見た(手元。CI の数は上の表)。
+Pages の `latest/calls.tsv`(d5f71793 の Pages の run 47940182855 が公開したもの)の `class` が `extra` の Dart の行を、節「G17 のあと: 残りの `extra` 15 行」の「分け方(15 行)」の表と 1 行ずつ突き合わせた。15 行とも表にあり、**載っていない行は無い**。`kind` と `candidates` は、5e198c3c のソースから作った rivus と Dart の extractor で、fixture ごとに `rivus analyze -numeric-taint -graph`(`-lang dart -allow-deps-under <rivus-bench>/harness`、`benchcmp` と同じ引数)のあと `rivus graph calls` を走らせて見た(手元。CI の数は上の表)。
 
 | fixture | 呼ぶ位置 | 余計な呼び先(`calls.tsv` の callee) | 分類(上の節) | `kind` / `candidates` | 利用者が見分けられるか |
 | --- | --- | --- | --- | --- | --- |
