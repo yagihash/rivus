@@ -217,8 +217,8 @@ func (s *state) collectIdx(l Loc, wild bool, paths []string, cm map[string]Set) 
 // "[]/*" (locs.go).
 func (s *state) elemLocs(in *sg.Instr, base []Loc, pointerElem bool) []Loc {
 	k := 0
-	if in.IR != nil && !in.IR.Keyed {
-		k = in.IR.Elem
+	if in.IR != nil {
+		k = in.IR.Elem // a map's key that has a cell of its own has it too (goir/mapelem.go)
 	}
 	if k == 0 || pointerElem {
 		return suffix(base, "[]")

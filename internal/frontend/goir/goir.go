@@ -268,6 +268,8 @@ type conv struct {
 	tuples map[ssa.Value][]ir.LocalID
 	fused  map[ssa.Value]bool // address instructions folded into a load or a store
 	addr   map[ssa.Value]addrInfo
+	// mapElem is the Index of the lookups and the updates of a map whose key has a cell of its own (mapelem.go)
+	mapElem map[ssa.Instruction]int
 	// liftedCall maps a call of this function to what the call graph says of
 	// the same call in the lifted SSA (one answer for each lifted function
 	// of the name).
@@ -289,13 +291,14 @@ type addrInfo struct {
 
 func convertFunc(p *gossa.Program, fn *ssa.Function, liftedFns [][]liftedCall, globals map[string]ir.Global) *ir.Func {
 	c := &conv{
-		p:      p,
-		fn:     fn,
-		locals: map[ssa.Value]ir.LocalID{},
-		tuples: map[ssa.Value][]ir.LocalID{},
-		fused:  map[ssa.Value]bool{},
-		addr:   map[ssa.Value]addrInfo{},
-		global: globals,
+		p:       p,
+		fn:      fn,
+		locals:  map[ssa.Value]ir.LocalID{},
+		tuples:  map[ssa.Value][]ir.LocalID{},
+		fused:   map[ssa.Value]bool{},
+		addr:    map[ssa.Value]addrInfo{},
+		global:  globals,
+		mapElem: map[ssa.Instruction]int{},
 	}
 	c.out = &ir.Func{
 		ID:     ir.FuncID(gossa.FuncID(fn)),
@@ -320,6 +323,7 @@ func convertFunc(p *gossa.Program, fn *ssa.Function, liftedFns [][]liftedCall, g
 
 	c.matchCalls(liftedFns)
 	c.findFused()
+	c.findMapElems()
 
 	// Parameters first, in block 0.
 	var entry []ir.Instr
@@ -610,9 +614,9 @@ func (c *conv) instr(in ssa.Instruction, blk *ir.Block, b *ssa.BasicBlock) {
 		if in.CommaOk {
 			dsts = c.tupleDsts(in, 2)
 		}
-		c.emit(ir.Instr{Op: ir.OpIndexLoad, Dsts: dsts, Args: []ir.LocalID{c.val(in.X), c.val(in.Index)}, Keyed: true, CharRead: isStringType(in.X.Type()), Pos: pos})
+		c.emit(ir.Instr{Op: ir.OpIndexLoad, Dsts: dsts, Args: []ir.LocalID{c.val(in.X), c.val(in.Index)}, Keyed: true, Index: c.mapElem[in], CharRead: isStringType(in.X.Type()), Pos: pos})
 	case *ssa.MapUpdate:
-		c.emit(ir.Instr{Op: ir.OpIndexStore, Args: []ir.LocalID{c.val(in.Map), c.val(in.Key), c.val(in.Value)}, Keyed: true, Pos: pos})
+		c.emit(ir.Instr{Op: ir.OpIndexStore, Args: []ir.LocalID{c.val(in.Map), c.val(in.Key), c.val(in.Value)}, Keyed: true, Index: c.mapElem[in], Pos: pos})
 	case *ssa.Store:
 		c.store(in, pos)
 	case *ssa.TypeAssert:
