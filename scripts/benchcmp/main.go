@@ -7,6 +7,7 @@
 // language, kind and class. README.md has the classes and how the places are compared.
 //
 //	benchcmp calls -bench <rivus-bench> [-rivus <rivus>] [-lang go,dart] [-tsv FILE] [-summary FILE] [-json FILE]   the calls (see calls_main.go and README.md)
+//	benchcmp combos -bench <rivus-bench> [-rivus <rivus>] [-lang go,dart] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]   the combos per context (see combos_main.go and README.md)
 //	benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baseline.json] [-update]   the ratchet (see ratchet.go and README.md)
 //	benchcmp ratchet -base <baseline.json of the base> [-baseline scripts/bench/baseline.json]   the baseline of a change is not worse than the base's
 //	benchcmp calls-ratchet -counts calls.json [-baseline scripts/bench/calls-baseline.json] [-update]   the ratchet of the calls (see calls_ratchet.go)
@@ -34,6 +35,9 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "calls" {
 		os.Exit(callsMain(os.Args[2:], os.Stdout, os.Stderr))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "combos" {
+		os.Exit(combosMain(os.Args[2:], os.Stdout, os.Stderr))
 	}
 	truthDir := flag.String("truth", "", "directory of the <fixture>.flow.jsonl files (truth/go of rivus-bench)")
 	resultsDir := flag.String("results", "", "directory of the <fixture>.json files (the output of rivus analyze, a file per fixture)")

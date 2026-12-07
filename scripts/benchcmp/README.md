@@ -753,3 +753,66 @@ Pages の build は、Rust を足した最初の main(`f8ea52c4`)から 4 回続
 ## Rust
 
 `-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(3 つの基準 `baseline.json`、`baseline-default.json`、`calls-baseline.json` には Rust を入れた(G15)。`BENCH_LANGS` の既定は `go,dart` のまま: 手元の `make bench-flow` に Rust の道具(nightly と抽出器)を要求しないため。Rust も測るときは `BENCH_LANGS=go,dart,rust` を渡す。言語ごとに分けた CI のジョブは `-langs` で自分の言語だけ基準と比べる)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。
+
+## 組み合わせ(`benchcmp combos`、rivus-bench v0.6.0、G16 手順 1)
+
+rivus-bench v0.6.0 から、`combos/<lang>/` に「構文 × 文脈」の行がある(`combo-flow` 6,665 行、`combo-calls` 8,045 行。Go は 9 つの文脈 call、closure、iface、field、elem、file、pkg、generic、ref、Dart は ref を除く 8 つ。Rust は v0.8.0、Dart の 22 の fixture は v0.7.0)。行は `ctx`(文脈)、`combo`(`<lang>-<fixture>@<ctx>`)、`hops` を持つ。`benchcmp combos` はこの行を、値の流れの 7 つ(と暗黙の 2 つ)の分類と呼び出しの分類で数え、**文脈ごと**に集計する。`truth/<lang>/` の行の表・TSV・ラチェットとは混ぜない。
+
+```
+benchcmp combos -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-calls=false] [-default-flags] [-tsv combo-rows.tsv] [-calls-tsv combo-calls.tsv] [-json combos.json] [-summary FILE]
+```
+
+- フィクスチャ 1 つにつき `rivus analyze -graph` を 1 回走らせ、その graph に `rivus graph calls` をかける(フラグは値の流れと同じ `flowFlags()`)。分類の規則は上の「分類」と「呼び出し」のまま。
+- `scripts/bench/flow.sh` が値の流れのあとに走らせ、`combo-rows.tsv`、`combo-calls.tsv`、`combos.json` を出し、`summary.md` の終わりに節「組み合わせ(文脈ごと)」を足す。`BENCH_FLOW_FLAGS=default` では呼び出しを測らない(`-calls=false`。呼び出しは `rivusFlags` で測るもの)。Pages の `coverage.json` には `combos` の欄として入る(ページには出さない。`history.jsonl` にも入れない)。
+- **ラチェットはまだ無い**(手順 3 で付ける)。数が動いても CI は落ちない。
+- 組み合わせの正解が無い言語(v0.6.0 の Rust)は測らず、要約に「正解が無い」と書く。失敗にはしない。
+
+### 今の行との違い
+
+- 位置のファイルは、フィクスチャの中の相対パスのまま比べる(`fileKey`)。文脈 file の `carrier.go` と文脈 pkg の `carrier/carrier.go` が同じ名前で、ベース名にすると別の行が同じ位置になるため。rivus が絶対パスで出すファイル(ハーネス、ライブラリ)は今までどおりベース名。平らなフィクスチャでは何も変わらない(v0.6.0 で `rows.tsv`、`calls.json` は前と同じバイト列。`calls.tsv` は `importspec--*` の 2 行の呼び先が正解どおり `dep/dep.go` と出るようになった)。
+- Go: 文脈 pkg の本体は下のパッケージ(`<fixture>/carrier`)の `sink` を呼ぶので、ルール(`rules.combo.go.yaml.tmpl`)はそれも sink にする。ソース(`LoadSourceTree`)は下のディレクトリの `.go` も読み、`carrier.CtxPkgE(...)` を呼び先に数える。
+- Dart: `combos/dart/fixtures` には `pubspec.yaml` が無いので、一時ディレクトリに写し、`fixtures/dart/pubspec.yaml`(ランタイムのパスを絶対にしたもの)を置いて `dart pub get --offline` してから解析する。rivus-bench の checkout には書かない。
+- `extra_unprobed`: 組み合わせには `_bodiless_ctors.json` が無い。代わりに、フィクスチャの関数の先頭のプローブ(Go `rt.P("<file>:<line>:<col> <name>")`、Dart `p('...')`)を読み、プローブの無い関数(文脈 pkg の `sink`、本体の無いコンストラクタ、コンパイラが作る 1:1 のコンストラクタ)への辺を `extra_unprobed` にする(正解はプローブのある関数への呼び出ししか持てない)。
+- `extra` と `extra_unprobed` は文脈を持たない(正解の行ではない)ので、言語の合計にだけ数える。
+
+### 最初の数(rivus 6a5deac9 + この変更、rivus-bench v0.6.0、手元の darwin/arm64)
+
+値の流れ、`-numeric-taint` 付き(`rivus analyze -no-builtin-sources-sinks -no-project-rules -numeric-taint`。組み合わせの行は全部 `type: int`):
+
+| 言語 | 文脈 | 行 | silent_miss | false_positive | uncertain_miss | uncertain_false_positive | match_caveat | match | control_ok | 暗黙: 検出 | 暗黙: 検出なし |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| go | call | 353 | 0 | 0 | 4 | 8 | 30 | 119 | 156 | 0 | 36 |
+| go | closure | 353 | 0 | 0 | 4 | 8 | 30 | 119 | 156 | 0 | 36 |
+| go | iface | 353 | 0 | 0 | 4 | 8 | 149 | 0 | 156 | 0 | 36 |
+| go | field | 353 | 0 | 0 | 4 | 8 | 30 | 119 | 156 | 0 | 36 |
+| go | elem | 353 | 0 | 0 | 4 | 8 | 30 | 119 | 156 | 0 | 36 |
+| go | file | 353 | 0 | 0 | 4 | 8 | 30 | 119 | 156 | 0 | 36 |
+| go | pkg | 353 | 0 | 0 | 4 | 8 | 30 | 119 | 156 | 0 | 36 |
+| go | generic | 353 | 0 | 0 | 4 | 8 | 31 | 118 | 156 | 0 | 36 |
+| go | ref | 353 | 0 | 0 | 4 | 8 | 30 | 119 | 156 | 0 | 36 |
+| go | **合計** | 3177 | 0 | 0 | 36 | 72 | 390 | 951 | 1404 | 0 | 324 |
+| dart | 8 つの文脈それぞれ | 436 | 0 | 0 | 0 | 0 | 18 | 160 | 190 | 3 | 65 |
+| dart | **合計** | 3488 | 0 | 0 | 0 | 0 | 144 | 1280 | 1520 | 24 | 520 |
+
+- Go の iface は、見つけた 149 行が全部 `dynamic_dispatch` つき(match_caveat)。ほかの文脈は今ある行とほぼ同じ形。Dart は 8 つの文脈で同じ数。
+
+既定のフラグ(`-numeric-taint` なし。上の「既定のフラグ」の決まりで、数えるのは型が string の行だけ): 組み合わせの行は全部 int なので、**数える行は 0**(Go 3,177 行、Dart 3,488 行が対象外)。参考に、int の行を `-numeric-taint` なしで走らせると(決まりの外の 1 回の計測。CI では測らない)、Go は silent_miss 1,111・uncertain_miss 266・match 0、Dart は silent_miss 1,219・uncertain_miss 205・match 0 で、どの文脈でも流れる行は 1 つも見つからない(int を追わないので当然)。
+
+呼び出し(`rivusFlags` 付き):
+
+| 言語 | 文脈 | 正解の行 | edge | uncertain | silent_miss | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| go | call、closure、iface、file、pkg、generic、ref(それぞれ) | 575 | 519 | 0 | 0 | 56 | 0 | 0 |
+| go | field、elem(それぞれ) | 222 | 166 | 0 | 0 | 56 | 0 | 0 |
+| go | **合計** | 4469 | 3965 | 0 | 0 | 504 | 0 | 0 |
+| dart | call、closure、iface、file、pkg、generic(それぞれ) | 556 | 550 | 0 | 0 | 4 | 2 | 0 |
+| dart | field、elem(それぞれ) | 120 | 114 | 0 | 0 | 4 | 2 | 0 |
+| dart | **合計** | 3576 | 3528 | 0 | 0 | 32 | 16 | 0 |
+
+- 言語の合計の extra: Go 918(全部 `forstmt--loopvar-closure`、`rangestmt--loopvar-closure`、`sendstmt--func-value` の 3 つ、306 ずつ。関数値の呼び出しが fixture の閉包を全部候補にする)、Dart 0。extra_unprobed: Go 659(うち文脈 pkg の `sink` が 353)、Dart 543(本体の無いコンストラクタ)。
+
+### CI の時間
+
+手元(darwin/arm64、4 workers)で `flow.sh`(Go と Dart)の `benchcmp combos` は 1 分 55 秒(値の流れ 6,665 行と呼び出し 10,165 行)。今ある行の計測(値の流れと呼び出しで 1 分 18 秒)の 1.5 倍ほど。CI のジョブは言語ごとに分かれているので、`bench-flow (go)` と `bench-flow (dart)` がそれぞれ 1 分前後増える見込み(今の main で 2〜4 分)。`bench-flow-default` と `bench-flow (rust)` は rivus を走らせない(対象の行が無い)のでほぼ増えない。CI 全体はいちばん長い `test` のジョブ(5〜7 分)で決まっていて、6 分の目安は bench のジョブでは超えない見込み。
+
+この変更の PR(#957)の CI の run 47866959565 で測った数: `bench-flow (go)` 269 秒、`bench-flow (dart)` 255 秒(main の 2 回の run ではそれぞれ 181〜231 秒、132〜172 秒。それぞれ 40〜120 秒増えた)。`bench-flow-default` は go 176 秒・dart 144 秒・rust 159 秒、`bench-flow (rust)` 246 秒で、main と同じくらい。run 全体は 4 分 47 秒で、6 分の目安に収まった。いちばん長いジョブは `bench-flow (go)` になった。

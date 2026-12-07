@@ -139,6 +139,18 @@ check "default_flags total" "$(jq -c '.default_flags.total | {match, silent_miss
 check "default_flags flags" "$(jq -c '.default_flags.rivus_flags | index("-numeric-taint")' "$t/sitedf/coverage.json")" null
 grep -q 'id="default-flags"' "$t/sitedf/index.html" || die "the page has no table of the default flags"
 [ -s "$t/sitedf/latest/default/rows.tsv" ] || die "default/rows.tsv is not in latest/"
+# The combos (bench-flow.sh: combos.json of benchcmp combos): the counts per context go into coverage.json as they are; an artifact without it has null.
+check "combos without the file" "$(jq -c '.combos' "$t/site/coverage.json")" null
+mk "$t/cb" cccc
+printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":["rust"],"flow":{"go":{"rows":2,"total":{"match":1,"silent_miss":1},"contexts":{"call":{"rows":2,"classes":{"match":1,"silent_miss":1}}}}},"calls":{"go":{"total":{"lines":3,"edge":3},"contexts":{"call":{"lines":3,"edge":3}}}},"out_of_scope":{"go":0}}\n' > "$t/cb/combos.json"
+scripts/ci/pages-build.sh "$t/cb" "$t/sitecb" >/dev/null 2>&1 || die "an artifact with combos.json failed"
+check "combos: silent_miss of a context" "$(jq '.combos.flow.go.contexts.call.classes.silent_miss' "$t/sitecb/coverage.json")" 1
+check "combos: calls of a context" "$(jq '.combos.calls.go.contexts.call.edge' "$t/sitecb/coverage.json")" 3
+check "combos: no truth" "$(jq -c '.combos.no_truth' "$t/sitecb/coverage.json")" '["rust"]'
+check "combos: not in the history" "$(jq -c 'has("combos")' "$t/sitecb/history.jsonl")" false
+[ -s "$t/sitecb/latest/combos.json" ] || die "combos.json is not in latest/"
+printf '[]\n' > "$t/cb/combos.json"
+! scripts/ci/pages-build.sh "$t/cb" "$t/sitecb2" >/dev/null 2>&1 || die "a combos.json without flow passed"
 # An artifact from before the fields (rows.tsv with 10 columns) and an old history line without them: unknown, not 0, and the page is built.
 mkdir -p "$t/old"
 printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\ttrue\tfalse\tsilent_miss\n' > "$t/old/rows.tsv"

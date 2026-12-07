@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -124,7 +123,7 @@ func ParseCallUncertainties(r io.Reader, src *Source) ([]SiteUncertainty, error)
 		if u.Pos.Line == 0 || u.Pos.File == "" || isHarnessSymbol(u.Symbol) || (src == nil && isHarnessFile(u.Pos.File)) {
 			continue
 		}
-		p := Pos{File: filepath.Base(u.Pos.File), Line: u.Pos.Line, Col: u.Pos.Column}
+		p := Pos{File: fileKey(u.Pos.File), Line: u.Pos.Line, Col: u.Pos.Column}
 		out = append(out, SiteUncertainty{At: src.normalize(p), Kind: "analysis:" + u.Kind})
 	}
 	return out, nil

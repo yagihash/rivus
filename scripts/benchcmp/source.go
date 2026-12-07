@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -24,10 +25,24 @@ type Source struct {
 }
 
 // LoadSource parses the .go files of dir (no _test.go).
-func LoadSource(dir string) (*Source, error) {
+func LoadSource(dir string) (*Source, error) { return loadSource(dir, false) }
+
+// LoadSourceTree is LoadSource with the .go files of the directories right below dir too (a combo fixture of rivus-bench: carrier/carrier.go is a
+// second package). A file is named by its path below dir (fileKey), and a call pkg.f of a function f of such a package is a callee as f is.
+func LoadSourceTree(dir string) (*Source, error) { return loadSource(dir, true) }
+
+func loadSource(dir string, tree bool) (*Source, error) {
 	names, err := filepath.Glob(filepath.Join(dir, "*.go"))
 	if err != nil {
 		return nil, err
+	}
+	subpkgs := map[string]bool{} // the names under which a file imports a package of a directory below dir
+	if tree {
+		sub, err := filepath.Glob(filepath.Join(dir, "*", "*.go"))
+		if err != nil {
+			return nil, err
+		}
+		names = append(names, sub...)
 	}
 	sort.Strings(names)
 	abs, err := filepath.Abs(dir)
@@ -50,6 +65,24 @@ func LoadSource(dir string) (*Source, error) {
 			return nil, fmt.Errorf("%s: %w", n, err)
 		}
 		base := filepath.Base(n)
+		if tree {
+			rel, err := filepath.Rel(dir, n)
+			if err != nil {
+				return nil, err
+			}
+			base = fileKey(rel)
+			for _, im := range f.Imports {
+				p := strings.Trim(im.Path.Value, `"`)
+				if _, err := os.Stat(filepath.Join(dir, path.Base(p))); err != nil || !strings.HasSuffix(p, "/"+path.Base(p)) {
+					continue
+				}
+				if im.Name != nil {
+					subpkgs[im.Name.Name] = true
+				} else {
+					subpkgs[path.Base(p)] = true
+				}
+			}
+		}
 		s.files[base] = true
 		pos := func(p token.Pos) Pos {
 			q := fset.Position(p)
@@ -87,6 +120,10 @@ func LoadSource(dir string) (*Source, error) {
 				// x.m: every method m of the fixture (the type of x is not resolved), and the function pkg.f is not one of the fixture
 				for _, m := range methods[x.Sel.Name] {
 					set[m] = true
+				}
+				// pkg.f: a function f of a package of the fixture (LoadSourceTree only)
+				if id, ok := x.X.(*ast.Ident); ok && subpkgs[id.Name] && s.funcs[x.Sel.Name] {
+					set[x.Sel.Name], dset[x.Sel.Name] = true, true
 				}
 				ast.Inspect(x.X, func(n ast.Node) bool { return visitIdent(n, s, set, dset) })
 				return false

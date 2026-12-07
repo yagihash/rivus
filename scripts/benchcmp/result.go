@@ -76,7 +76,7 @@ type posJSON struct {
 }
 
 func (p posJSON) pos() Pos {
-	return Pos{File: filepath.Base(p.Position.File), Line: p.Position.Line, Col: p.Position.Column}
+	return Pos{File: fileKey(p.Position.File), Line: p.Position.Line, Col: p.Position.Column}
 }
 
 // ParseResult reads the JSON that `rivus analyze` prints. src is the source of the fixture: it turns the places of rivus into the ones of the
