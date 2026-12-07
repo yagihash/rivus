@@ -22,6 +22,8 @@ G6 の最初の数字(Go: 正解の行 264、edge 168、uncertain 3、silent_mis
 
 (rivus-bench v0.5.0 での数。v0.4.0 までは `extra_unprobed` が Dart 40 で、「静的」の 3 列は無かった。下の「v0.5.0」の節。)
 
+(G17 のあとの数と、残りの `extra` の分け方は、最後の節「G17 のあと: 残りの `extra` 15 行」。)
+
 G6 から動いた行:
 
 | 言語 | 原因 | 行 | G6 での class → いま |
@@ -220,3 +222,41 @@ Dart の行の数(前 → 後): `implicit_no_edge` 13 → 0、`implicit_edge` 69
 案 1(a)の `_staticReceiverClass` は `MethodInvocation` だけに使っていた。`extractor/dart/lib/exprs.dart` の `_call` で、受け手の式(`_receiverOf`)から引くようにして、getter(`PropertyAccess`・`PrefixedIdentifier`)、setter、二項・前置の演算子、`[]` / `[]=`、カスケードの区切り(`realTarget`)にも使う。`this`・`super`・受け手を書かない呼び出し、複合代入(`a.x += b` の `+`)、パターンの中の呼び出しは、これまでどおり宣言元から作る。
 
 rivus-bench の行は 1 行も動かない(bench の fixture に、mixin のメンバを getter や演算子で呼ぶ形が無い)。`testdata/dart/cases/recvtype` で、`MA = Mid with A` の受け手への 7 つの形の呼び出しが `B` のメンバに行かないことを確かめた(直す前は 6 つの形で `B` の辺も出ていた)。値の流れ(`-numeric-taint` 付きと既定のフラグ)と組み合わせの Dart の数も、基準と同じ。
+
+## G17 のあと: 残りの `extra` 15 行
+
+- 測った rivus: G17 の stack の 3 つ目の PR のコミット(作業ツリーは clean)。rivus-bench: v0.7.0(`63a3c462`)。フラグ: `gmake bench-calls`(`BENCH_LANGS=go,dart`。`rivusFlags` の `-numeric-taint` などが付く。既定のフラグでは測っていない)。Dart の extractor は、このソースから作ったもの(`scripts/bench/dart-extractor.sh`)。
+- 行ごとに、fixture のソースと、`rivus graph calls` の行(`kind`、`candidates`)を見た。
+
+| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: edge なし | 暗黙: uncertain | 静的: edge | 静的: uncertain | 静的: silent_miss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dart | 394 | 303 | 0 | 0 | 15 | 0 | 81 | 0 | 10 | 109 | 7 | 0 |
+| go | 264 | 172 | 3 | 0 | 0 | 0 | 89 | 0 | 0 | 0 | 0 | 0 |
+
+G17 で消えた行: 位置の約束の違い 2(計測の側で合わせた)、案 1(a) 4(`ma.who()` → `B.who`)、案 2 の 2(`f(1)` → `name`)。23 → 15。
+
+### 分け方(15 行)
+
+| 分類 | 行 | `rivus graph calls` での見え方 | 残す理由 |
+| --- | ---: | --- | --- |
+| 正解の側の抜け | 0 | — | — |
+| 位置の約束の違い | 0 | — | — |
+| 実行されない分岐の辺 | 2 | `switchexpression--guard` 17:13 → `arm`: `static`、候補 1。`propertyaccess--null-aware` 80:23 → `Box.m`: `interface`、候補 1 | 書かれたコードとしては正しい辺。着けない腕(`v` が 7 か 2 で `_` に来ない)と、いつも `null` のフィールドの `?.` は、値の範囲・フィールドの値を見ないと除けない。除くと、別の値で走る同じ形がサイレントな抜けになる。`kind` と `candidates` では見分けられない(見分ける形をしていない: 分岐を走るかは rivus が判断しない事実) |
+| 本当に余計な辺: CHA | 12 | `x.who()` → `Base.who`、`Mid.who`(`interface`、候補 4)、`x.pass(2)` → `Base.pass`(`interface`、候補 2)。4 fixture ずつ | `Base x = AB(); if (d()) x = BA();` の `x` の宣言の型は `Base` で、候補は `Base` のサブタイプの全部の実装。`Base` と `Mid` は作られない。除くには、受け手に流れるクラス(`AB()`、`BA()` の生成)をたどる(値の流れで受け手の型を絞る)か、作られるクラスだけを候補にする(RTA)ことになる。RTA は読んでいないコードが作るクラスを落とす(`closed-world-dart.md`)。受け手の流れで絞るのは、Rust の `Fn::call` の絞り込み(`internal/valuecalls/narrow.go`)と同じ形の別の機能になる。どちらもこのタスクではしない。`kind: interface` と `candidates` の数(2 以上)で、受け手の型による過大近似と分かる |
+| 本当に余計な辺: 定数パターンの使い回し | 1 | `constantpattern` 37:10 → `Num.==`: `interface`、候補 1 | 同じ `switch` で同じ定数 `const Num(5)` を 2 度比べるとき、Dart の VM は 2 つ目の `==` を呼ばない。言語の決まりではなく実装の振る舞いなので、辺を出し続ける(出さないと、実装が変わったときにサイレントな抜けになる)。`kind` と `candidates` では見分けられない |
+
+rivus-bench に返すこと: **無し**(正解の側の抜けは 0 行)。
+
+### 宣言元の SDK の実装が候補に無いこと
+
+`Object o; o.toString()` の候補は、読んだコードの `toString` だけ(例: `P.toString`)で、`o` が `toString` を上書きしないクラス(`String` など)のときに走る `Object.toString` は候補に無い。`rivus graph calls` の行では、`name`(宣言のメンバ、`dart:core#Object.toString`)が SDK のものであることは分かるが、SDK の実装が走りうるかどうかは書かれていない。
+
+調べたこと(`source()` の値を `Object` として渡し、`sink(o.toString())`。`-no-builtin-sources-sinks` と自分のルール):
+
+- 解析は抜けない。動的な呼び出しで宣言のメンバにモデルがあれば、モデルと候補の両方を当てる(`internal/taint/calls.go` の `modelled` の分岐)。`Object.toString` には `dart-core.yaml` に `recv → result` のモデルがあり、finding が出た。
+- モデルが無いときは、呼び出しに `dynamic_dispatch` の不確かさが付く(候補が読んだコードのものだけであることを言う)。
+- 計測の行には出ない。rivus-bench の正解は fixture の関数にだけプローブを置くので、SDK の実装は正解の行にならない。
+
+結論: **候補の一覧には足さない**。SDK の実装を、本体の無い候補として `candidates` に入れると、`Object` / `Iterable` などで宣言されたメンバの呼び出しの全部(`toString`、`==`、`hashCode`、`iterator` など)で候補の数と辺が増えるが、解析はモデルと `dynamic_dispatch` ですでに扱っているので、得るものが無い。グラフの読み手が見分けたいときは、`rivus.calls/1` の行に「宣言が読まないライブラリ(`dart:`)にあり、その実装が走りうる」ことを言う欄を足すのがよい(足すだけなので版は上げない)。それは別のタスクにする(要るかは、グラフの使い手が決める)。
+
+見つけたもの(直していない。このタスクの外): `Object o; o == p` で、`P` が `==` を上書きしていても、`==` は `binop` になり、`P.==` への辺が無い(`_binary` は、宣言の `==`(`Object.==`)の本体を読んでいるときだけ呼び出しにする)。文字列の補間の `'$o'`(`Object`)も呼び出しにしないが、こちらは `_implicitToString` の注に書かれた選択。
