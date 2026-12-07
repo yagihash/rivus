@@ -434,7 +434,7 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
       (n is PropertyAccess && n.target is SuperExpression) ||
       (n is BinaryExpression && n.leftOperand is SuperExpression) ||
       (n is IndexExpression && n.target is SuperExpression);
-  final cls = isMethod ? (recvClass ?? el.enclosingElement as InterfaceElement) : null;
+  final cls = isMethod ? (recvClass ?? _staticReceiverClass(el, _receiverOf(n)) ?? el.enclosingElement as InterfaceElement) : null;
   // `super.m()` in the body of a mixin runs what comes next in the order in which each class applies the mixin
   final superMixin = isSuper && isMethod ? _enclosingMixin(n) : null;
   final superRes = superMixin == null ? null : f.prog.superCandidates(superMixin, el);
@@ -537,14 +537,29 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
     base = lowerExpr(f, t);
   }
   final (args, nodes) = _arguments(f, el, e.argumentList);
-  final result = _call(f, el, base, args, e.staticType, e, at, argList: e.argumentList, slots: nodes, recvClass: _staticReceiverClass(el, t));
+  final result = _call(f, el, base, args, e.staticType, e, at, argList: e.argumentList, slots: nodes);
   return result;
 }
 
-/// The class that the static type of the receiver [target] names, when the instance method [el] is a member of it
+/// The receiver that the call [n] of an instance member is made on, as the source writes it: the target of a method, a
+/// getter or a setter (`x.m()`, `x.g`, `x.s = v`, the target of a cascade for a section of it), the left operand of an
+/// operator, the operand of a prefix operator, the target of an index. Null when there is none (a member of `this`
+/// called by its name, a compound assignment, a pattern).
+Expression? _receiverOf(AstNode n) => switch (n) {
+      MethodInvocation() => n.realTarget,
+      PropertyAccess() => n.realTarget,
+      PrefixedIdentifier() => n.prefix,
+      BinaryExpression() => n.leftOperand,
+      PrefixExpression() => n.operand,
+      IndexExpression() => n.realTarget,
+      _ => null,
+    };
+
+/// The class that the static type of the receiver [target] names, when the instance member [el] is a member of it
 /// (declared by it or inherited, a mixin's included): the candidates of a call are then the subtypes of that class, not
-/// of the class that declares the method (`ma.who()` with `MA = Mid with A` does not reach `B.who`). Null otherwise
-/// (no receiver, `super`, a type that is not a class, an extension type): the declaring class is used.
+/// of the class that declares the member (`ma.who()` with `MA = Mid with A` does not reach `B.who`; the same for a
+/// getter, a setter, an operator and a section of a cascade). Null otherwise (no receiver, `super`, a type that is not a
+/// class, an extension type): the declaring class is used.
 InterfaceElement? _staticReceiverClass(ExecutableElement el, Expression? target) {
   if (target == null || target is SuperExpression || target is ThisExpression) return null;
   final decl = el.enclosingElement;
