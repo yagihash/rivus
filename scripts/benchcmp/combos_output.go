@@ -197,7 +197,7 @@ var comboClassTitles = [numClasses]string{
 func WriteComboSummary(w io.Writer, j comboJSON) error {
 	var b strings.Builder
 	b.WriteString("\n## 組み合わせ(文脈ごと、rivus-bench の combos/)\n\n")
-	b.WriteString("rivus-bench の `combos/<lang>/` の行(構文 × 文脈。`combo` = `<lang>-<fixture>@<ctx>`)を、上の行と同じ分類で数えた。上の表(`truth/<lang>/` の行)とは足さない。ラチェットはまだ無い。\n\n")
+	b.WriteString("rivus-bench の `combos/<lang>/` の行(構文 × 文脈。`combo` = `<lang>-<fixture>@<ctx>`)を、上の行と同じ分類で数えた。上の表(`truth/<lang>/` の行)とは足さない。ラチェットは `scripts/bench/combos-baseline.json`(`benchcmp combos-ratchet`、`bench-flow` のジョブ)。\n\n")
 	fmt.Fprintf(&b, "- フラグ: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
 	for _, l := range j.NoTruth {
 		fmt.Fprintf(&b, "- %s: この rivus-bench には組み合わせの正解が無い(測っていない)\n", l)

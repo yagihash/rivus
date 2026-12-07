@@ -37,6 +37,8 @@ export BASE_SHA=$base
 run scripts/bench/baseline.json fail; want 0 "benchcmp ratchet -base"
 run scripts/bench/missing.json fail; want 1 "FAIL (could not get scripts/bench/missing.json"
 run scripts/bench/missing.json skip; want 0 "skipped (the base commit has no"
+# the subcommand of benchcmp (bench-combos.sh: combos-ratchet)
+bench_ratchet_base "label" scripts/bench/baseline.json "" "$t/benchcmp" "$t/tmp" fail combos-ratchet; want 0 "benchcmp combos-ratchet -base"
 echo bad >"$t/origin/scripts/bench/baseline.json"
 git -C "$t/origin" -c user.name=t -c user.email=t@t commit -q -am bad
 export BASE_SHA=$(git -C "$t/origin" rev-parse HEAD)
