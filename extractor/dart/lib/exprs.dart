@@ -147,10 +147,48 @@ int _interpolation(FnLower f, StringInterpolation e) {
       case InterpolationString():
         if (el.value.isNotEmpty) parts.add(f.constant('string', el.value, null, f.pos(el)));
       case InterpolationExpression():
-        parts.add(lowerExpr(f, el.expression));
+        final v = lowerExpr(f, el.expression);
+        parts.add(v);
+        _implicitToString(f, v, el.expression.staticType, e);
     }
   }
   return _concat(f, parts, e);
+}
+
+/// The method [name] that a value of the type [t] has: the one of its class, or the one it inherits (a mixin's, a superclass's, `Object`'s).
+MethodElement? lookUpMethod(DartType? t, String name) {
+  if (t is! InterfaceType) return null;
+  final cls = t.element;
+  for (final c in <InterfaceElement>[cls, for (final s in cls.allSupertypes) s.element]) {
+    final m = c.getMethod(name);
+    if (m != null && !m.isStatic) return m;
+  }
+  return null;
+}
+
+/// `'$x'` calls `x.toString()` when the string is built: a call at the string, made on what the type of `x` says (the
+/// `toString` it declares or inherits, and the ones that a subclass overrides it with). Said only for a class of the code, and when some code of the
+/// program is behind it: `'$n'` of an `int` is no call that anything follows. What the call returns is not used (the
+/// value itself goes on into the string, as it did before).
+void _implicitToString(FnLower f, int value, DartType? t, StringInterpolation e) {
+  final m = lookUpMethod(t, 'toString');
+  if (m == null) return;
+  final cls = (t as InterfaceType).element;
+  // a value that the SDK types (`Object`, a collection) may be any class: what it prints is not said here (that is every `toString` of the program)
+  if (cls.library.uri.scheme == 'dart') return;
+  if (!_hasBodyHere(f, m) && f.prog.candidates(m, cls).isEmpty) return;
+  _call(f, m, value, const [], null, e, f.pos(e), recvClass: cls);
+}
+
+/// Reading a variable of the library, a static field or a `late` field whose initializer calls something runs the initializer, at the first read:
+/// what it runs is the function of the initializer (`x$init`), which the code of the reader does not name. A call at the read that
+/// no code is chosen for says so (the graph counts it as unresolved), as the reader would not know.
+void _lazyInitCall(FnLower f, Element variable, Pos at) {
+  final name = symbolOf(variable);
+  if (!f.prog.lazyInits.contains(name)) return;
+  f.emit('call', args: [f.nilConst(at)], at: at, more: {
+    'callee': {'kind': 'dynamic', 'symbol': '$name\$init', 'candidates': <String>[]}
+  });
 }
 
 // --- names ----------------------------------------------------------------
@@ -235,6 +273,7 @@ int _readMember(FnLower f, Element? el, int? base, AstNode n, DartType? t, Pos a
         return _call(f, g, base, const [], t, n, at, isGetter: true);
       }
       final b = base ?? f.readVar(thisKey, null, at);
+      if (target.isLate) _lazyInitCall(f, target, at);
       final d = f.tmp(t);
       final p = f.unit.fieldPos(n, at.offset);
       f.emit('field_load', dsts: [d], args: [b], at: p, more: {'field': target.name ?? ''});
@@ -305,6 +344,7 @@ String _boundMethod(FnLower f, ExecutableElement method, AstNode n) {
 int _globalLoad(FnLower f, Element variable, DartType? t, Pos at) {
   final name = symbolOf(variable);
   f.prog.noteGlobal(name, typeId(t), Pos.none);
+  _lazyInitCall(f, variable, at);
   final d = f.tmp(t);
   f.emit('global_load', dsts: [d], at: at, more: {'global': name});
   return d;
@@ -371,7 +411,7 @@ InterfaceElement? _enclosingMixin(AstNode n) {
 
 /// Emits a call. [base] is the receiver of an instance method.
 int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartType? resultType, AstNode n, Pos at,
-    {bool isGetter = false, ArgumentList? argList, List<AstNode?> slots = const []}) {
+    {bool isGetter = false, ArgumentList? argList, List<AstNode?> slots = const [], InterfaceElement? recvClass}) {
   final el = callee.baseElement;
   final sym = symbolOf(el);
   final isMethod = el.enclosingElement is InterfaceElement && !el.isStatic && el is! ConstructorElement;
@@ -389,7 +429,7 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
       (n is PropertyAccess && n.target is SuperExpression) ||
       (n is BinaryExpression && n.leftOperand is SuperExpression) ||
       (n is IndexExpression && n.target is SuperExpression);
-  final cls = isMethod ? el.enclosingElement as InterfaceElement : null;
+  final cls = isMethod ? (recvClass ?? el.enclosingElement as InterfaceElement) : null;
   // `super.m()` in the body of a mixin runs what comes next in the order in which each class applies the mixin
   final superMixin = isSuper && isMethod ? _enclosingMixin(n) : null;
   final superRes = superMixin == null ? null : f.prog.superCandidates(superMixin, el);
@@ -576,7 +616,14 @@ int constructorCall(FnLower f, ConstructorElement ctor, ArgumentList list, AstNo
 /// they fill the places that the arguments of the call leave out.
 int _constructorCall(FnLower f, ConstructorElement ctor, ArgumentList list, AstNode n, DartType? t, Pos at,
     {Map<FormalParameterElement, FormalParameterElement>? passed, Pos? passedAt}) {
-  final (args, nodes) = _arguments(f, ctor, list);
+  var (args, nodes) = _arguments(f, ctor, list);
+  // `factory A(x) = B;` makes what B makes (the factory has no body but the call): the call goes to B, at the call of the factory
+  // (only when the code of the target is here: a factory of the SDK that redirects into a private class, `Uri(...)`, stays the call that the models name)
+  final target = _redirectTarget(ctor);
+  if (target != null && passed == null && ctor.library.uri.scheme != 'dart' && f.prog.ctorsOut.contains(funcId(target))) {
+    args = _redirectedArguments(f, ctor, target, args, at);
+    ctor = target;
+  }
   if (passed != null && passed.isNotEmpty) {
     final params = orderedParams(ctor);
     for (var i = 0; i < params.length && i < args.length; i++) {
@@ -595,6 +642,37 @@ int _constructorCall(FnLower f, ConstructorElement ctor, ArgumentList list, AstN
   f._lastCall = instr;
   f.mayThrow();
   return d;
+}
+
+/// The constructor that the factory [ctor] redirects to (`factory A(x) = B;`), through the ones that redirect again; null for one that does not.
+ConstructorElement? _redirectTarget(ConstructorElement ctor) {
+  var c = ctor;
+  for (var i = 0; i < 16; i++) {
+    final next = c.redirectedConstructor;
+    if (!c.isFactory || next == null) return identical(c, ctor) ? null : c;
+    c = next.baseElement;
+  }
+  return null;
+}
+
+/// The arguments of a call of the factory [from], as the constructor [to] that it redirects to takes them: by place when both take as many, else by name
+/// (what the factory itself does when it is called: `_redirectFactory`).
+List<int> _redirectedArguments(FnLower f, ConstructorElement from, ConstructorElement to, List<int> args, Pos at) {
+  final mine = orderedParams(from).toList();
+  final theirs = orderedParams(to).toList();
+  final out = <int>[];
+  for (var i = 0; i < theirs.length; i++) {
+    var j = -1;
+    if (mine.length == theirs.length) {
+      j = i;
+    } else {
+      for (var k = 0; k < mine.length; k++) {
+        if (mine[k].name == theirs[i].name) j = k;
+      }
+    }
+    out.add(j >= 0 && j < args.length ? args[j] : f.nilConst(at));
+  }
+  return out;
 }
 
 // --- operators ------------------------------------------------------------
@@ -993,13 +1071,13 @@ void _forElement(FnLower f, ForElement el, void Function(CollectionElement) add)
       final v = parts.loopVariable.declaredFragment?.element;
       f.forEachLoop({}, it, () => add(el.body), isAwait, (value) {
         if (v != null) f.declare(v.baseElement, parts.loopVariable.name.lexeme, v.type, value, f.pos(parts.loopVariable));
-      }, at: f.pos(el));
+      }, at: f.pos(el), over: parts.iterable);
     case ForEachPartsWithIdentifier():
       final it = lowerExpr(f, parts.iterable);
-      f.forEachLoop({}, it, () => add(el.body), isAwait, (value) => f.assign(parts.identifier, value), at: f.pos(el));
+      f.forEachLoop({}, it, () => add(el.body), isAwait, (value) => f.assign(parts.identifier, value), at: f.pos(el), over: parts.iterable);
     case ForEachPartsWithPattern():
       final it = lowerExpr(f, parts.iterable);
-      f.forEachLoop({}, it, () => add(el.body), isAwait, (value) => f.bindLoopPattern(parts.pattern, value), at: f.pos(el));
+      f.forEachLoop({}, it, () => add(el.body), isAwait, (value) => f.bindLoopPattern(parts.pattern, value), at: f.pos(el), over: parts.iterable);
     case ForPartsWithDeclarations():
       for (final v in parts.variables.variables) {
         final init = v.initializer;

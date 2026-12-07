@@ -60,11 +60,27 @@ extension PatternLowering on FnLower {
         break;
       case ConstantPattern():
         final c = expr(p.expression);
+        // `c == v`: a `==` that some code defines is a call (a constant of `int` or `String` is not)
+        final t = p.expression.staticType;
+        final m = lookUpMethod(t, '==');
+        final cls = t is InterfaceType ? t.element : null;
+        if (m != null && cls != null && cls.library.uri.scheme != 'dart' && (_hasBodyHere(this, m) || prog.candidates(m, cls).isNotEmpty)) {
+          final r = _call(this, m, c, [v], null, p, at, recvClass: cls);
+          _test(r, fail, at);
+          break;
+        }
         final eq = _boolLocal();
         emit('binop', dsts: [eq], args: [v, c], at: at, more: {'operator': '=='});
         _test(eq, fail, at);
       case RelationalPattern():
         final c = expr(p.operand);
+        // `v < c`: an operator that some code defines is a call of its body
+        final m = p.element;
+        if (m != null && _hasBodyHere(this, m)) {
+          final r = _call(this, m, v, [c], null, p, at);
+          _test(r, fail, at);
+          break;
+        }
         final r = _boolLocal();
         emit('binop', dsts: [r], args: [v, c], at: at, more: {'operator': p.operator.lexeme});
         _test(r, fail, at);
