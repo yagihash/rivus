@@ -813,3 +813,31 @@ benchcmp combos -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-calls=false
 手元(darwin/arm64、4 workers)で `flow.sh`(Go と Dart)の `benchcmp combos` は 1 分 55 秒(値の流れ 6,665 行と呼び出し 10,165 行)。今ある行の計測(値の流れと呼び出しで 1 分 18 秒)の 1.5 倍ほど。CI のジョブは言語ごとに分かれているので、`bench-flow (go)` と `bench-flow (dart)` がそれぞれ 1 分前後増える見込み(今の main で 2〜4 分)。`bench-flow-default` と `bench-flow (rust)` は rivus を走らせない(対象の行が無い)のでほぼ増えない。CI 全体はいちばん長い `test` のジョブ(5〜7 分)で決まっていて、6 分の目安は bench のジョブでは超えない見込み。
 
 この変更の PR(#957)の CI の run 47866959565 で測った数: `bench-flow (go)` 269 秒、`bench-flow (dart)` 255 秒(main の 2 回の run ではそれぞれ 181〜231 秒、132〜172 秒。それぞれ 40〜120 秒増えた)。`bench-flow-default` は go 176 秒・dart 144 秒・rust 159 秒、`bench-flow (rust)` 246 秒で、main と同じくらい。run 全体は 4 分 47 秒で、6 分の目安に収まった。いちばん長いジョブは `bench-flow (go)` になった。
+
+### rivus-bench v0.7.0(Dart の組み合わせが揃った)
+
+v0.7.0 で Dart の組み合わせのフィクスチャは 190 → 212(`todo` は 0)。`combo-flow` は +384 行(Dart 3,488 → 3,872)、`combo-calls` は +968 行。Go と `truth/<lang>/` の行は変わらない(`rows.tsv` は v0.6.0 と同じバイト列)。
+
+- **`flow_implicit_calls` は使わない。** v0.7.0 の新しい省略できる欄で、組み合わせの本体だけが作る暗黙の呼び出しの種類を書く。ただし欄があるのは rivus-bench の表の行(`templates/<lang>/rows/*.json`)と rivus-bench の coverage で、benchcmp が読む正解の行(`combos/<lang>/truth/*.jsonl`)には無い。その暗黙の呼び出しは、正解の `implicit: true` の呼び出しの行(`kind` つき)として入っていて、benchcmp は今の暗黙の行の分類(`implicit_edge` など)で数える。正解の行にこの欄(や知らない欄)が付いても読み飛ばす(`combos_fields_test.go`)。
+- v0.6.0 からある組み合わせの行で分類が動いたのは、`yieldstatement--yield` の暗黙の呼び出し 16 行(8 つの文脈で 2 行ずつ)だけ。`implicit_edge` → `implicit_uncertain`(`graph:no_candidates`)。v0.7.0 がフィクスチャを直した(`for (final x in gen(a))` → `final Iterable<int> ctxIt = gen(a); for (final x in ctxIt)`。#484)ので、rivus は変わっていない。黙った見逃しではない。
+- Dart の `extra` が 0 → 36(`blockfunctionbody--sync-star`、`yieldstatement--yield`、`yieldstatement--yield-star` に 12 ずつ)。v0.7.0 が反復元を型付きのローカルに置いたので、`sync*` の関数を呼んで `Iterable` を作るだけの呼び出し(`final Iterable<int> ctxIt = gen(a);`)が for-in と別の文になった。rivus はそこに `sync*` の関数への辺を出すが、本体はそこでは走らない(正解は、本体が走る反復の位置に暗黙の `sync-star-iterate` の行を持つ)ので、正解に無い辺になる。直すかどうかは別のタスク。`extra_unprobed` は 543 → 867。
+
+値の流れ(`-numeric-taint` 付き。rivus 21e9c94e、手元の darwin/arm64)の Dart:
+
+| rivus-bench | 文脈 | 行 | silent_miss | false_positive | uncertain_miss | uncertain_false_positive | match_caveat | match | control_ok | 暗黙: 検出 | 暗黙: 検出なし |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| v0.6.0 | 8 つの文脈それぞれ | 436 | 0 | 0 | 0 | 0 | 18 | 160 | 190 | 3 | 65 |
+| v0.7.0 | 8 つの文脈それぞれ | 484 | 0 | 0 | 0 | 0 | 21 | 178 | 212 | 4 | 69 |
+| v0.7.0 | **合計** | 3872 | 0 | 0 | 0 | 0 | 168 | 1424 | 1696 | 32 | 552 |
+
+呼び出し(`rivusFlags` 付き)の Dart:
+
+| rivus-bench | 文脈 | 正解の行 | edge | uncertain | silent_miss | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| v0.6.0 | call、closure、iface、file、pkg、generic(それぞれ) | 556 | 550 | 0 | 0 | 4 | 2 | 0 |
+| v0.6.0 | field、elem(それぞれ) | 120 | 114 | 0 | 0 | 4 | 2 | 0 |
+| v0.7.0 | call、closure、iface、file、pkg、generic(それぞれ) | 689 | 601 | 0 | 0 | 78 | 10 | 0 |
+| v0.7.0 | field、elem(それぞれ) | 205 | 117 | 0 | 0 | 78 | 10 | 0 |
+| v0.7.0 | **合計** | 4544 | 3840 | 0 | 0 | 624 | 80 | 0 |
+
+時間: 手元で `benchcmp combos`(Go と Dart)は 1 分 15 秒〜1 分 50 秒で、v0.6.0 と同じくらい。
