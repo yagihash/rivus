@@ -6,6 +6,7 @@ import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/source/line_info.dart';
 
+import 'functypes.dart';
 import 'irjson.dart';
 import 'names.dart';
 
@@ -101,6 +102,7 @@ class Program {
   /// For tests: a function whose id contains this fails, as one that cannot be lowered does.
   String? failIn;
   final texts = Texts();
+  final funcTypes = FuncTypes(); // the types of the functions used as values, and of the called values
   final methods = <String, List<MethodImpl>>{}; // by member name
   final types = <String, Set<String>>{}; // a class -> the types it extends, implements, mixes in
   final classes = <InterfaceElement>{}; // every class, mixin and enum read, for the members that a class inherits

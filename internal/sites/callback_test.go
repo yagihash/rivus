@@ -240,7 +240,7 @@ func TestCallbackFormCacheBuildsOnce(t *testing.T) {
 // rustClosureIR is the IR of Rust as the extractor writes it for a closure that captures nothing and is given to a method: the
 // closure is not a make_closure but an alloc of the type of its environment, converted to a function pointer; the function of the
 // closure is the one at the place that the type names (internal/ir/env.go).
-const rustClosureIR = `{"schema_version":"rivus.ir/2"}
+const rustClosureIR = `{"schema_version":"rivus.ir/3"}
 {"kind":"func","func":{"id":"zoo::reg","symbol":"zoo::reg","file":"src/c.rs","pos":{"line":3,"col":1},"exported":true,"roots":[0],
  "locals":[{"class":"pointer"},{"class":"pointer"},{"class":"string"},{"class":"func"},{"class":"func"}],
  "blocks":[{"id":0,"instrs":[
