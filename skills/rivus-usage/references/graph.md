@@ -26,12 +26,12 @@ rivus graph path -C . --from cases/hello.Direct --to lib.Sink
 - `callers <target>`、`callees <target>`: 呼ぶ側、呼ばれる側。`--depth N`、`--limit K`。`--refs` は、関数を値として持つ・渡す関係(`ref` の辺)も足す。組み込み(`len`、`append`)の呼び出しは省かれ、数が `omitted` に出る(`--include-builtin` で入れる)。
 - `path --from <target> | --from-entry --to <target>`: 最短から K 本。静的な呼び出しだけ、なければ動的、それもなければ候補が 20 を超える呼び出し(hub)、それもなければ参照を通る。参照を通る経路は `"relation": "calls+refs"`、`"certainty": "reference"` で、呼び出しではない。`searched` が、どこまで探したかを言う。
 - `impls <interface method>`: interface のメソッドの呼び出しが届きうる関数。`dispatchers <implementation>`: ある実装を候補に持つ、interface や関数値の呼び出し。
-- `calls`: 全部の呼び出しの辺を JSON Lines で(`rivus.calls/1`)。`--include-deps` で依存も。
+- `calls`: 全部の呼び出しの辺を JSON Lines で(`rivus.calls/1`)。`--include-deps` で依存も。`"implicit": true` の行は、呼び出しに書かれていない呼び先: 本体のない関数(標準ライブラリ)が、渡されたものに対して自分のコードで呼ぶもの(`fmt.Println` が呼ぶ `String`、`sort.Slice` が呼ぶ関数)。ほかにも呼びうる(型や関数値が分からない)ときは、その呼び出しに `"unresolved": "implicit_callee_unknown"`(`callee` なし)の行が 1 つ付く。
 - 絞り込み: `--avoid <symbol>`(通らない)、`--avoid-call <file:line:col>`(その 1 つの呼び出しを通らない)、`--via <symbol>`、`--only-impl <type>`。答えの `filters` に、付けたものが出る。
 
 target の書き方: 関数(`os/exec.Command`、`(*pkg.T).Method`。前を省ける: ほかに同じ終わりがなければ。複数あれば、答えが候補を並べる)、`file:line:col`(その位置の呼び出し)、`file:line`、`site:<id>`(`rivus sites` の場所)。
 
-動的な呼び出し(interface、関数値)の辺は `kind` と `candidates`(届きうる関数の数)を持つ。
+動的な呼び出し(interface、関数値)と implicit の辺は `kind` と `candidates`(届きうる関数の数)を持つ。`kind: "implicit"` の辺(path の step や callers/callees に出る)を通る path の `certainty` は `certain` ではなく `uncertain`(候補が多ければ `hub`): 呼び出しが書いていない呼び先だから。path は「通る道がある」ことだけを言い、`implicit_callee_unknown`(ほかにも呼びうる)は path には出さない。それは `calls` で見る。
 
 ## resolve: 前に見た場所を、今のコードで探す
 

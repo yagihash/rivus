@@ -992,7 +992,7 @@ func (e *Engine) Path(from, to string, o Options) (*PathResult, error) {
 	res.Beyond = "not_searched"
 	switch res.Certainty {
 	case "uncertain":
-		res.Hints = append(res.Hints, "no path by the static calls alone: these go through an interface or a function value; \"candidates\" is the number of functions that call may reach")
+		res.Hints = append(res.Hints, "no path by the static calls alone: these go through an interface, a function value, or an implicit edge (kind \"implicit\": a function without a body that the call names calls the next one in its own code); \"candidates\" is the number of functions that call may reach")
 		if res.HubSkippedTotal > 0 {
 			res.Hints = append(res.Hints, fmt.Sprintf("%d dynamic calls with more than %d candidates (hubs) were met and not used: paths through them were not searched (\"searched\"); --hubs asks for them", res.HubSkippedTotal, HubCandidates))
 		}

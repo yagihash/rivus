@@ -35,7 +35,10 @@ several functions (through an interface or a function value) has one line for ea
 reaches none has one line with "unresolved" (and no "callee"); a builtin has "kind": "builtin" and no callee.
 "kind" is how the call is written in the source, in every language: "static" (a function or a method named in the call),
 "interface" (a method called on a receiver: through an interface, or a virtual or instance member), "value" (a function
-value) or "builtin". It does not say how far rivus resolved the call: that is "candidates" and "callee", so a call through
+value) or "builtin". A line with "implicit": true is a callee that the call does not write: the function without a body that the
+call names (of the standard library) calls it in its own code, on what it is given (the String method that fmt.Println calls, the
+function that sort.Slice calls). When that function may call more than the lines name (a function value or a type that is not
+known: a parameter), one more line follows the call, with "unresolved": "implicit_callee_unknown" and no "callee". "kind" does not say how far rivus resolved the call: that is "candidates" and "callee", so a call through
 an interface that has one implementation is still "interface" (with "candidates": 1), in Go and in Dart.
 Positions are file:line:col, the line and the column counted from 1, the file relative to the analysed directory.
 A call with no place in the source (a call that the builder adds) has no "site".
