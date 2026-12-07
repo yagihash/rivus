@@ -125,9 +125,24 @@ class Program {
   /// of the base class, even when the base constructor itself is empty).
   final ctorsOut = <String>{};
   final ctorCalls = <String, Set<String>>{}; // a constructor -> the constructors it calls
+  /// The default constructors of classes that declare none, with the constructor of the superclass each one calls (the
+  /// implicit `super()`), and the class that holds that constructor. When that class is read, both are written out even
+  /// if nothing is in them: the call is a call that the source makes, and it must have a callee to go to.
+  final implicitSuperCtors = <(String ctor, String superCtor, String superClass)>[];
+  /// The variables of the library, the static fields and the `late` fields whose initializer calls something: reading one
+  /// runs the initializer, at a place that the reader does not say (see `_lazyInitCall`).
+  final lazyInits = <String>{};
 
   /// Closes [ctorsOut] over [ctorCalls]: a constructor that calls one that is written out is written out.
   void closeCtors() {
+    if (implicitSuperCtors.isNotEmpty) {
+      final read = {for (final c in classes) classKey(c)};
+      for (final (ctor, sup, cls) in implicitSuperCtors) {
+        if (!read.contains(cls)) continue;
+        ctorsOut.add(ctor);
+        ctorsOut.add(sup);
+      }
+    }
     var changed = true;
     while (changed) {
       changed = false;

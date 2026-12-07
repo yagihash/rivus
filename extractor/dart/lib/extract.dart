@@ -482,6 +482,20 @@ class _Index extends RecursiveAstVisitor<void> {
     }
   }
 
+  /// A variable that is set by an initializer which calls something (see [Program.lazyInits]).
+  @override
+  void visitVariableDeclaration(VariableDeclaration node) {
+    final el = node.declaredFragment?.element;
+    final init = node.initializer;
+    if (init != null && !_declaredInBody(node) && !node.isConst && (el is TopLevelVariableElement || (el is FieldElement && (el.isStatic || el.isLate))) && _callsSomething(init)) {
+      prog.lazyInits.add(symbolOf(el!));
+    }
+    super.visitVariableDeclaration(node);
+  }
+
+  /// A local variable of a function: its declaration is not one of a variable of the library or of a field.
+  bool _declaredInBody(VariableDeclaration node) => node.parent?.parent is VariableDeclarationStatement;
+
   @override
   void visitFieldDeclaration(FieldDeclaration node) {
     for (final v in node.fields.variables) {
@@ -566,10 +580,18 @@ class _Index extends RecursiveAstVisitor<void> {
       // `class Q(final int x) { this : y = x { } }`: the constructor that the header writes
       _notePrimaryConstructor(primary);
     } else if (cls != null && !members.any((m) => m is ConstructorDeclaration)) {
-      final ctor = cls.unnamedConstructor;
-      if (ctor != null) _noteCtor(ctor, own: _hasFieldInit(cls), calls: ctor.superConstructor);
+      _noteDefaultCtor(cls);
     }
     super.visitClassDeclaration(node);
+  }
+
+  /// The constructor that a class has by default (a `class A extends B {}`, or `class A = B with M;`): it calls the one of its superclass.
+  void _noteDefaultCtor(ClassElement cls) {
+    final ctor = cls.unnamedConstructor;
+    if (ctor == null) return;
+    final sup = realSuperConstructor(ctor);
+    _noteCtor(ctor, own: _hasFieldInit(cls), calls: sup);
+    if (sup != null) prog.implicitSuperCtors.add((funcId(ctor), funcId(sup), classKey(sup.enclosingElement)));
   }
 
   /// The constructor that the header of a class or an enum writes (`class Q(final int x) { this : y = x { } }`).
@@ -602,7 +624,9 @@ class _Index extends RecursiveAstVisitor<void> {
   /// `class C = A with M;`: a class of its own, which applies the mixins (what a `super` in them reaches depends on it).
   @override
   void visitClassTypeAlias(ClassTypeAlias node) {
-    _type(node.declaredFragment?.element);
+    final cls = node.declaredFragment?.element;
+    _type(cls);
+    if (cls != null) _noteDefaultCtor(cls);
     super.visitClassTypeAlias(node);
   }
 
@@ -978,6 +1002,15 @@ class _Lower extends RecursiveAstVisitor<void> {
     super.visitClassDeclaration(node);
   }
 
+  /// `class C = B with M;` has the constructor that Dart makes, as a class that declares none does.
+  @override
+  void visitClassTypeAlias(ClassTypeAlias node) {
+    final cls = node.declaredFragment?.element;
+    final unnamed = cls?.unnamedConstructor;
+    if (cls != null && unnamed != null && prog.ctorsOut.contains(funcId(unnamed))) _defaultConstructor(cls);
+    super.visitClassTypeAlias(node);
+  }
+
   /// The constructor that the header of a class or an enum writes, when it is one that is written out.
   void _lowerPrimaryConstructor(AstNode node, PrimaryConstructorDeclaration primary) {
     final el = primary.declaredFragment?.element;
@@ -1014,7 +1047,7 @@ class _Lower extends RecursiveAstVisitor<void> {
         f.bind(thisKey, d);
         // the implicit super(): the object it makes is this one
         var self = d;
-        final sup = ctor.superConstructor;
+        final sup = realSuperConstructor(ctor);
         if (sup != null && prog.ctorsOut.contains(funcId(sup))) {
           self = _implicitSuper(f, sup, out.pos);
           f.bind(thisKey, self);
@@ -1366,6 +1399,43 @@ class _Lower extends RecursiveAstVisitor<void> {
         t['values'] = [self];
       }
     }
+  }
+}
+
+/// The constructor of the superclass that the default constructor [ctor] calls, as the source says it: the class that the
+/// code names, not the anonymous class that applies the mixins (`class AB extends Base with A, B {}` calls `Base`'s).
+/// Null when it is one of the SDK's (`Object`'s): no code of ours is behind it.
+ConstructorElement? realSuperConstructor(ConstructorElement ctor) {
+  var c = ctor.superConstructor;
+  for (var i = 0; c != null && i < 64; i++) {
+    final cls = c.enclosingElement;
+    if (cls is ClassElement && cls.isMixinApplication && (cls.name ?? '').contains('&')) {
+      c = c.superConstructor;
+      continue;
+    }
+    break;
+  }
+  if (c == null || c.library.uri.scheme == 'dart') return null;
+  return c;
+}
+
+/// Whether the expression holds a call (of a function, a method, or a constructor that is not constant): what runs it runs that call.
+bool _callsSomething(Expression e) {
+  final v = _CallFinder();
+  e.accept(v);
+  return v.found;
+}
+
+class _CallFinder extends RecursiveAstVisitor<void> {
+  bool found = false;
+  @override
+  void visitMethodInvocation(MethodInvocation node) => found = true;
+  @override
+  void visitFunctionExpressionInvocation(FunctionExpressionInvocation node) => found = true;
+  @override
+  void visitInstanceCreationExpression(InstanceCreationExpression node) {
+    if (!node.isConst) found = true;
+    super.visitInstanceCreationExpression(node);
   }
 }
 

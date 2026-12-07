@@ -46,7 +46,7 @@ v0.5.0 は、Dart の正解に、本体の無いコンストラクタへの呼�
 
 `static_uncertain` 23 行: rivus は辺を持たないが、その位置に `analysis:unmodeled_library_call` がある(`classtypealias`、`mixindeclaration`、`mixinonclause`、`withclause`、`objectpattern`、`typeliteral` などの `AB()`、`BA()`、`MA()`、`A()` の呼び出し)。
 
-`static_silent_miss` 17 行: すべて `implicit: true`、`kind: super-ctor` の行(クラスが持たないコンストラクタが、親クラスのコンストラクタを呼ぶ。`class Mid extends Base {...}`、`class AB extends Base with A, B {}`、`class B extends A {}` など。Base 12、Mid 4、A 1)。rivus はその位置に辺も uncertainty も出さない。同じ形の `Sub extends Box`(`extension*` の 4 フィクスチャ)には辺があるので、全部の形で出ないのではない。出ないのは `withclause`、`classtypealias`、`mixindeclaration`、`mixinonclause`、`typeliteral` のフィクスチャ。原因は見ていない(このタスクは rivus の解析を直さない)。暗黙の行なので、これまでの決まり(暗黙の呼び出しの抜けは `silent_miss` に混ぜない)に沿って、`silent_miss` ではなく静的の欄に数えている。
+`static_silent_miss` 17 行(G12(Dart)で 0 になった。下の「G12(Dart)で直したもの」): すべて `implicit: true`、`kind: super-ctor` の行(クラスが持たないコンストラクタが、親クラスのコンストラクタを呼ぶ。`class Mid extends Base {...}`、`class AB extends Base with A, B {}`、`class B extends A {}` など。Base 12、Mid 4、A 1)だった。rivus はその位置に辺も uncertainty も出さなかった。同じ形の `Sub extends Box`(`extension*` の 4 フィクスチャ)には辺があったので、全部の形で出ないのではなく、`withclause`、`classtypealias`、`mixindeclaration`、`mixinonclause`、`typeliteral` のフィクスチャで出なかった。原因は、中身の無いコンストラクタ(フィールドの初期化も本体も無い)を IR に関数として出さないこと(下に書く)。暗黙の行なので、これまでの決まり(暗黙の呼び出しの抜けは `silent_miss` に混ぜない)に沿って、`silent_miss` ではなく静的の欄に数えている。
 
 実行が届かないコードの呼び出しの行もありうる(rivus-bench の DESIGN.md §3)ので、「静的」の数は「ran した呼び出し」の数ではない。基準は、いまは静的の欄を守らない。守るなら `static_edge` と `static_silent_miss` を `calls-baseline.json` に足す(PR の `-base` の検査が、基準に無い欄を 0 と読むので、足す PR は警告扱いにしないと落ちる)。それは別の PR にした。
 
@@ -91,10 +91,32 @@ v0.3.0 からは、rivus-bench が本体の無いコンストラクタの一覧(
 | 16 | extra | classtypealias 4、mixindeclaration 4、mixinonclause 4、withclause 4(interface) | 呼び出しの位置の `x.who()` / `x.pass(2)`(`x` の型は `Base`)の候補に、実際には呼ばれなかった `Base.who`、`Mid.who`、`Base.pass` が出る。`Base` は具象クラスなので、クラス階層の解析(CHA)では候補から外せない(どのクラスが実際に作られるかは見ていない)。`ma.who()`(`MA = Mid with A`)の `B.who` は、解決したメソッドの宣言元(mixin `A`)を受け手の型にして候補を作るため。どちらも `super` の解決とは別の原因で、G9 の `super` の解決(silent_miss 12 行)では減らない。`classtypealias` が 3 本から 4 本になったのは、`class AB = Base with A, B;` を (これまで見ていなかった)クラスとして数えるようになり、`x.who()` の候補が ほかの 3 つの変種と同じ 4 つ(`A.who`、`B.who`、`Base.who`、`Mid.who`)になったため。 |
 | 2 | extra | functiontypealias、generictypealias 27:12 → `name`(value) | 関数型の値の呼び出しの候補に、実際には呼ばれなかった関数を出す |
 | 3 | extra | fielddeclaration 14:20 → `init`、switchexpression--guard 17:13 → `arm`、propertyaccess--null-aware 80:23 → `Box.m` | 正解の観測で実行しなかった分岐の呼び出し(`static` フィールドの遅延初期化、取らなかった `switch` の腕、`null` で飛ばした `?.`)。rivus の辺は誤りとは限らない(正解は 1 回の実行の観測) |
-| 13 | implicit_no_edge | `sync*` の本体 1、トップレベル変数・フィールドの初期化(`init`)4、パターンの `==` / `<` 2、リダイレクトのコンストラクタ(`Dot._`、`Dot.named`)2、補間と `toString` 4(`Tag.toString` 3、`Box.toString` 1) | 暗黙の呼び出し(ジェネレータの反復、遅延初期化、パターンの演算子、補間の `toString`)の辺も uncertainty も無い |
-| 9 | implicit_uncertain | `async*` の本体 1、`yield*` 3、コンストラクタの参照 1、`Box.call` 2、`forEach` などのコールバック 1、関数の参照 1 | 辺は無いが、呼ぶ位置に uncertainty がある(`graph:no_candidates`、`Box.call` の 2 行は `analysis:unresolved_callee` も) |
+| 8 | implicit_edge | リダイレクトのコンストラクタ(`Dot._`、`Dot.named`)2、補間の `toString` 4(`Tag.toString` 3、`Box.toString` 1)、パターンの `==` / `<` 2 | G12(Dart)で辺にした(下の「G12(Dart)で直したもの」)。`implicit_no_edge` 13 のうちの 8 |
+| 5 | implicit_uncertain | `sync*` の本体 1、トップレベル変数・フィールドの初期化(`init`)4 | G12(Dart)で、呼ぶ位置に呼び先の無い呼び出しを出した(`graph:no_candidates`)。`implicit_no_edge` 13 のうちの 5 |
+| 9 | implicit_uncertain | `async*` の本体 1、`yield*` 3、コンストラクタの参照 1、`Box.call` 2、`forEach` などのコールバック 1、関数の参照 1 | 辺は無いが、呼ぶ位置に uncertainty がある(`graph:no_candidates`、`Box.call` の 2 行は `analysis:unresolved_callee` も)。G12(Dart)では触っていない |
 
 この表から外した行: `uncertain` の 2 行(declaredidentifier 18:6、functionexpression 29:6 → func-lit、`unresolved_callee`)。#852 で `edge` になった(`analyze -graph` の辺。構造だけの `index` は解けなかったが、解析は関数の値のセルから呼び先を見つける)。今は G9 の対象ではない。数は上の表(Dart `uncertain` 0、G9 のあとの `edge` 303)と `scripts/benchcmp/README.md` の 「G9 のあとの main の呼び出しの数字」の節(main の CI。呼び出しのラチェットが `calls-baseline.json` と一致)と合っている。
+
+## G12(Dart)で直したもの(暗黙の呼び出し)
+
+- 測った rivus: main の 05ed900d に、この変更を足したもの。rivus-bench: v0.5.0(`df1134f7`)。フラグ: `gmake bench-calls`(`rivusFlags` の `-numeric-taint` などが付く)。呼び出しの記録(`rivus graph calls`)と、辺・`unresolved` の印は `-numeric-taint` に依らないので、フラグを付けない `rivus analyze -graph` でも同じ辺と印が出ることを、フィクスチャで確かめた。
+
+Dart の行の数(前 → 後): `implicit_no_edge` 13 → 0、`implicit_edge` 69 → 77、`implicit_uncertain` 9 → 14、`static_edge` 76 → 109、`static_uncertain` 23 → 7、`static_silent_miss` 17 → 0。`edge` 303、`silent_miss` 0 は動かない。`extra` は 21 → 22(下)。Go の数は動かない。
+
+| 直したもの | 行 | 前 → 後 | 直し方(`extractor/dart/lib/`) |
+| --- | ---: | --- | --- |
+| クラスが持たないコンストラクタ(`class Mid extends Base {}`、`class AB extends Base with A, B {}`、`class C = Base with M;`)が、親のコンストラクタを呼ぶ | 17 + 16 | `static_silent_miss` 17 → `static_edge`。`AB()` などの呼び出しの行 16 も `static_uncertain` → `static_edge` | 親のコンストラクタが、読んだコードのクラスのものなら、中身が無くても両方を IR に出す(`Program.implicitSuperCtors`)。呼ぶ位置は 1:1(これまでの `Sub extends Box` と同じ)。`with` の中間にできる名前のないクラス(`Base&A`)は飛ばして、書かれた親を呼ぶ。`class C = B with M;`(`ClassTypeAlias`)も同じ |
+| リダイレクトのファクトリ(`factory Dot(int n) = Dot._;`)の呼び出し | 2 | `implicit_no_edge` → `implicit_edge` | 呼び出しを、リダイレクト先(連鎖はたどる)のコンストラクタへの呼び出しにした。引数は、ファクトリ自身が先へ渡すのと同じ写し方(数が同じなら位置、違えば名前) |
+| 補間の `toString`(`'$t'`) | 4 | `implicit_no_edge` → `implicit_edge` | 文字列の位置に、`toString` の呼び出しを出す(戻り値は使わない。値はこれまでどおり文字列に流れる)。型が SDK のもの(`Object`、`int`、コレクション)は出さない(`Object` では、プログラムのすべての `toString` が候補になる) |
+| パターンの `==`(定数パターン)と `<`(関係パターン) | 2 | `implicit_no_edge` → `implicit_edge` | コードが定義した演算子なら、`binop` でなく呼び出しにした。定数パターンは `定数 == 値` の向き。型が SDK のものは今までどおり `binop` |
+| トップレベル変数・`static` フィールド・`late` フィールドの初期化(`int g = init();`)を、最初の読みが走らせる | 4 | `implicit_no_edge` → `implicit_uncertain` | 初期化子が呼び出しを持つ変数の読みの位置に、呼び先を持たない呼び出し(`g$init`、受け手は nil)を出す。`rivus graph calls` が `unresolved: no_candidates` と言う。辺にしないのは、正解の呼び先は `init` で、読みから `init` への辺は、`g$init` を通る辺とは別だから |
+| `for (x in it)`(`it` の型が `Iterable`)で、`it` が `sync*` の関数が作ったものでありうる | 1 | `implicit_no_edge` → `implicit_uncertain` | `it` の位置に、`Iterable.iterator` を呼ぶ、呼び先を持たない呼び出し(受け手は nil)を出す。nil にするのは、値の流れの行が `match` から `match_caveat` に動くのを避けるため(`it` を渡すと、`sync*` の `yield` を通る 4 行が動いた) |
+
+増えた `extra` 1 行: `constantpattern` の `fixture.dart:37:10` → `Num.==`(2 つ目の `case const Num(5):`)。この行の呼び出しは、1 つ目の `case` が合わなかったときに走るが、正解の観測では走らなかった。rivus の辺は誤りとは限らない(正解は 1 回の実行の観測)。
+
+残った `static_uncertain` 7 行(`classdeclaration`、`emptyclassbody`、`objectpattern`、`patternfield`、`patternfieldname`、`typeliteral` 2)は、親を持たないクラスのコンストラクタ(`A()`、`H()`、`Gen<int>()`)への呼び出しで、`analysis:unmodeled_library_call` の位置にあるだけ。この PR の対象外(原因は見ていない)。
+
+値の流れ(`gmake bench-flow`、`-numeric-taint` 付き)の Dart の数は、前後で同じ(`match` 518、`match_caveat` 68、`silent_miss` 0、`false_positive` 0)。行ごとの分類も、前後で 1 行も動かない。既定のフラグ(`BENCH_FLOW_FLAGS=default`)の Dart も `baseline-default.json` と同じ。
 
 ## 確かめ方
 

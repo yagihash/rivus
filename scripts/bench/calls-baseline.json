@@ -1,9 +1,9 @@
 {
   "dart": {
     "silent_miss": 0,
-    "implicit_no_edge": 13,
+    "implicit_no_edge": 0,
     "edge": 303,
-    "implicit_edge": 69
+    "implicit_edge": 77
   },
   "go": {
     "silent_miss": 0,

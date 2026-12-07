@@ -573,13 +573,13 @@ class FnLower {
         final el = parts.loopVariable.declaredFragment?.element;
         forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) {
           if (el != null) declare(el.baseElement, parts.loopVariable.name.lexeme, el.type, value, pos(parts.loopVariable));
-        }, at: pos(s));
+        }, at: pos(s), over: parts.iterable);
       case ForEachPartsWithIdentifier():
         final it = expr(parts.iterable);
-        forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => assign(parts.identifier, value), at: pos(s));
+        forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => assign(parts.identifier, value), at: pos(s), over: parts.iterable);
       case ForEachPartsWithPattern():
         final it = expr(parts.iterable);
-        forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => bindLoopPattern(parts.pattern, value), at: pos(s));
+        forEachLoop(labels, it, () => stmt(s.body), s.awaitKeyword != null, (value) => bindLoopPattern(parts.pattern, value), at: pos(s), over: parts.iterable);
     }
   }
 
@@ -633,7 +633,20 @@ class FnLower {
     cur = _reached(after) ? after : null;
   }
 
-  void forEachLoop(Set<String> labels, int iterable, void Function() body, bool isAwait, void Function(int) bind, {Pos at = Pos.none}) {
+  /// A loop over a value whose type is `Iterable` asks it for its iterator, and the value may be what a `sync*` function made: its body runs
+  /// as the loop goes on, and which one is not known here. A call at the expression says so (no code is chosen for it; it takes no value, so
+  /// that a value in the iterable is not said to reach an unresolved call).
+  void _iterationCall(Expression over) {
+    final t = over.staticType;
+    if (t is! InterfaceType || t.element.name != 'Iterable' || t.element.library.uri.toString() != 'dart:core') return;
+    emit('call', args: [nilConst(pos(over))], at: pos(over), more: {
+      'callee': {'kind': 'dynamic', 'symbol': 'dart:core#Iterable.iterator', 'candidates': <String>[]}
+    });
+  }
+
+  /// [over] is the expression that is looped over, when it is known (for the call that the loop makes on it, see [_iterationCall]).
+  void forEachLoop(Set<String> labels, int iterable, void Function() body, bool isAwait, void Function(int) bind, {Pos at = Pos.none, Expression? over}) {
+    if (over != null && !isAwait) _iterationCall(over);
     final it = tmp(null);
     emit('call', dsts: [it], args: [iterable], at: at, more: {
       'callee': {'kind': 'static', 'symbol': 'iter.start'},
