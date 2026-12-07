@@ -273,6 +273,8 @@ func (r *resolver) resolve(fn *ir.Func, bi, ii int, in *ir.Instr) {
 		// The extractor's call graph says. Which parameter they came through is
 		// worth knowing only when there are several.
 		cs = r.narrowElem(fn, form, root, cs) // an element read by a constant index (elemstore.go)
+		// a slice or a channel that the function keeps to itself (localstore.go)
+		cs, in.Callee.ValueElems = r.narrowLocal(fn, form, root, cs)
 		in.Callee.Candidates = cs
 		via := -1
 		if len(cs) > 1 {

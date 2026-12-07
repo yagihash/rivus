@@ -22,7 +22,7 @@ G6 の最初の数字(Go: 正解の行 264、edge 168、uncertain 3、silent_mis
 
 (rivus-bench v0.5.0 での数。v0.4.0 までは `extra_unprobed` が Dart 40 で、「静的」の 3 列は無かった。下の「v0.5.0」の節。)
 
-(G17 のあとの数と、残りの `extra` の分け方は、最後の節「G17 のあと: 残りの `extra` 15 行」。)
+(G17 のあとの数と、残りの `extra` の分け方は、節「G17 のあと: 残りの `extra` 15 行」。Go の組み合わせの `extra` 918 行は、節「Go の組み合わせの `extra` 918 行(G17)」。)
 
 G6 から動いた行:
 
@@ -275,3 +275,58 @@ rivus-bench に返すこと: **無し**(正解の側の抜けは 0 行)。
   - やるなら、id の形を決める別のタスクにする。
 
 数(Dart。`gmake bench-calls` と `gmake bench-flow`、`BENCH_LANGS=dart`。`rivusFlags` の `-numeric-taint` などが付く。値の流れは `BENCH_FLOW_FLAGS=default` の既定のフラグでも測った): `calls.tsv`、`rows.tsv`(両方のフラグ)、`combo-rows.tsv`、`combo-calls.tsv`、`combos.json` は、直す前の extractor と同じバイト列。`edge` 303、`silent_miss` 0、`extra` 15 のまま(bench の fixture に、`Object` や `dynamic` の受け手で上書きした `==` を呼ぶ形が無い)。
+
+## Go の組み合わせの `extra` 918 行(G17)
+
+- 測った rivus: main の c937c8ce(直す前)と、それにこの変更を足したもの。rivus-bench: v0.7.0(`63a3c462`)。フラグ: `gmake bench-flow`(組み合わせの `combo-calls.tsv`・`combo-rows.tsv`・`combos.json` も書く)と `gmake bench-calls`。どちらも `rivusFlags` の `-numeric-taint` などが付く。値の流れは `BENCH_FLOW_FLAGS=default` の既定のフラグでも測った(組み合わせは既定のフラグでは測らない)。
+- 行ごとに、fixture のソースと、`rivus debug extract -text` の IR(呼び出しの `candidates`)を見た。
+
+`extra` 918 は、`forstmt--loopvar-closure`、`rangestmt--loopvar-closure`、`sendstmt--func-value` に 306 本ずつ。306 本は「9 つの文脈 × 34 本」ではなく、**呼び出し 18 か所 × 余計な候補 17 本**(`combo-calls.tsv` の `extra` の行は文脈の欄が空で、fixture ごとに 1 回数える)。各 fixture は、9 つの文脈(`call`・`generic`・`file`・`pkg`・`closure`・`iface`・`field`・`elem`・`ref`)ごとに、流れのある変種(E)と流れの無い変種(C)の 2 つの関数を持ち、どの関数も自分の閉包を作って、自分のスライスかチャネルから読んで呼ぶ。呼ぶ値の型はどれも `func() int` なので、抽出器の呼び出しグラフ(VTA)は 18 か所のどれにも、fixture の 18 個の閉包の全部を候補にしていた。正しいのは、同じ関数の閉包 1 個(`edge`)で、残りの 17 個が `extra`。
+
+### 余計な辺の中身(fixture ごと、呼び出しごと)
+
+各行の `extra` は、その fixture の 18 個の閉包(下の「正しい呼び先」の列の 18 個)のうち、その行の正しい呼び先を除いた 17 個(18 行とも、正しい呼び先と余計な 17 個を合わせると fixture の 18 個の閉包になることを確かめた)。`carrier.go` は文脈 `file`(同じパッケージの別のファイル)、`carrier/carrier.go` は文脈 `pkg`(別のパッケージ)。
+
+| fixture | 呼び出し(E の 9 か所) | 正しい呼び先 | 呼び出し(C の 9 か所) | 正しい呼び先 |
+| --- | --- | --- | --- | --- |
+| `forstmt--loopvar-closure`(`r := fs[0]()`。`fs` は `for i, v := ...` の本体で `fs = append(fs, func() int { return v })`) | `fixture.go` 21:7、43:7、66:8、83:7、106:7、120:7、139:7、`carrier.go` 14:7、`carrier/carrier.go` 14:7 | 同じ関数の閉包: `fixture.go` 17:19、39:19、62:20、79:19、102:19、116:19、135:19、`carrier.go` 10:19、`carrier/carrier.go` 10:19 | `fixture.go` 150:7、172:7、195:8、212:7、235:7、249:7、268:7、`carrier.go` 25:7、`carrier/carrier.go` 25:7 | `fixture.go` 146:19、168:19、191:20、208:19、231:19、245:19、264:19、`carrier.go` 21:19、`carrier/carrier.go` 21:19 |
+| `rangestmt--loopvar-closure`(`r := fs[0]()`。`fs` は `for _, v := range s` の本体で append) | `fixture.go` 22:7、45:7、69:8、87:7、111:7、126:7、146:7、`carrier.go` 15:7、`carrier/carrier.go` 15:7 | `fixture.go` 18:19、41:19、65:20、83:19、107:19、122:19、142:19、`carrier.go` 11:19、`carrier/carrier.go` 11:19 | `fixture.go` 158:7、181:7、205:8、223:7、247:7、262:7、282:7、`carrier.go` 27:7、`carrier/carrier.go` 27:7 | `fixture.go` 154:19、177:19、201:20、219:19、243:19、258:19、278:19、`carrier.go` 23:19、`carrier/carrier.go` 23:19 |
+| `sendstmt--func-value`(`ch := make(chan func() int, 1); ch <- f; g := <-ch; r := g()`) | `fixture.go` 24:7、49:7、75:8、95:7、121:7、138:7、160:7、`carrier.go` 17:7、`carrier/carrier.go` 17:7 | `fixture.go` 16:7、41:7、67:8、87:7、113:7、130:7、152:7、`carrier.go` 9:7、`carrier/carrier.go` 9:7 | `fixture.go` 174:7、199:7、225:8、245:7、271:7、288:7、310:7、`carrier.go` 31:7、`carrier/carrier.go` 31:7 | `fixture.go` 166:7、191:7、217:8、237:7、263:7、280:7、302:7、`carrier.go` 23:7、`carrier/carrier.go` 23:7 |
+
+(E・C の 9 か所の並びは、文脈 `call`、`generic`、`closure`、`iface`、`field`、`elem`、`ref`、`file`、`pkg` の順。)
+
+### 分け方(918 行)
+
+| 分類 | 行 | 根拠 |
+| --- | ---: | --- |
+| 正解の側の抜け | 0 | 余計な候補は、ほかの関数が作って、ほかの関数のスライスやチャネルにだけ入る閉包。その関数のスライスやチャネルは、関数の外に出ない(引数にも戻り値にもフィールドにもならない)ので、どの実行でも呼ばれない |
+| 位置の約束の違い | 0 | 18 か所とも、正しい呼び先の辺は `edge` に合っている。余計な候補の呼び先は、別の関数の閉包(位置をずらしても合う行が無い) |
+| 実行されない分岐の辺 | 0 | 呼び出しの前に分岐が無い(ループは本体を必ず回す) |
+| 本当に余計な辺 | 918 | VTA は、スライスの要素とチャネルで送る値を、型ごとに 1 つのノードにする(`fs` の要素と、ほかの関数の `[]func() int` の要素を区別しない)。下で直した |
+
+rivus-bench に返すこと: **無し**(正解の側の抜けは 0 行)。
+
+### どの絞り込みが効くか
+
+| 案 | 効くか | 理由 |
+| --- | --- | --- |
+| `internal/valuecalls/elemstore.go`(00214、定数のインデックスの要素) | 効かない | 配列の変数(`[2]func()`)の、定数のインデックスの要素への書き込みを追う。ここの `fs` はスライスで、要素は `append` で入る。チャネルは対象外 |
+| 関数型で絞る(`functype.go`、Dart の案 2) | 効かない | 18 個の閉包はどれも `func() int` で、型では区別できない |
+| `capture-unbound.md` の案 2(閉包の値のセルに捕まえた値を置く) | 効かない | 捕まえた値の束縛の話で、呼び出しの候補(辺)は変えない |
+| 関数の中だけで使うスライス・チャネルが持つ値で絞る(この変更、`internal/valuecalls/localstore.go`) | 効く | 下 |
+
+### 直したもの
+
+`internal/valuecalls/localstore.go`: 呼ぶ値が、スライスの要素の読み(`index_load`)か、チャネルからの受け取り(`chan.recv`)で、そのスライスやチャネルが関数の中で作られ(nil、`make`、複合リテラル、`append` の結果)、関数の中だけで使われる(読み、要素への書き込み、`append`、送る、受け取る、`len`、`cap`、`close` のほかに行かない)とき、関数がそれに入れた値(`append` の要素、要素への書き込み、送った値)の関数に候補を絞る。どの要素を読むかは区別しない(ループの `append` が入れた全部の繰り返しの閉包が候補)。関数の外から来たもの・外へ出るもの(引数、戻り値、呼び出しに渡す、メモリに書く、部分スライス、閉包が捕まえる)、ほかのスライスの要素の `append`(`append(fs, gs...)`)、関数そのものでない値(引数、呼び出しの結果)、VTA の候補に無い関数が出るときは、VTA の候補をそのまま残す。
+
+絞った呼び出しで、スライスやチャネルが 2 つ以上の値を持ちうる(入れる所が 2 つ以上か、ループの中で入れる)ときは、呼び出しに `ir.Callee.ValueElems` を立て、解析はその呼び出しを通る流れに `container_element_imprecision` を付ける。`forstmt--loopvar-closure` の流れの無い変種(C)は、ループの 2 回目の `v` に源を入れる(`i, v = i+1, ctxSrc`)が、`fs[0]` は 1 回目の閉包で、`v` は 10 のまま。rivus は、ループで作った閉包を、全部の繰り返しの `v` を捕まえた 1 つの閉包として扱うので、流れがあると言う。直す前は、候補が 18 個あることの `dynamic_dispatch` がこの行を `uncertain_false_positive` にしていた。候補が 1 個になると、ほかの印が無いので `false_positive` になる(印を付ける前に測って、組み合わせで 8 行、`iface` は別の `dynamic_dispatch` が残るので 9 行のうち 8 行)。本当の原因は「どの繰り返しの閉包を読むかを区別しない」ことなので、それを言う印にした。
+
+### 数
+
+組み合わせ(Go、`combos.json`): `extra` 918 → 0。呼び出しの行は、この 918 行が消えたほかは 1 行も動かない(`edge`・`implicit_edge`・`silent_miss` などは文脈ごとに同じ)。値の流れは、文脈ごとに `match` +1、`match_caveat` −1(`sendstmt--func-value` の流れのある変種。`iface` は `dynamic_dispatch` が残る)。`silent_miss` 0、`false_positive` 0 は同じ。印が動いた行: `forstmt--loopvar-closure` の 18 行(E・C)は `dynamic_dispatch` → `container_element_imprecision`(`iface` の 2 行は両方)、`rangestmt--loopvar-closure` の 16 行は `container_element_imprecision,dynamic_dispatch` → `container_element_imprecision`(class は同じ)。
+
+本体の行(`rows.tsv`、Go): `-numeric-taint` 付きで `match` 371 → 373、`match_caveat` 69 → 67(`sendstmt--func-value` の `func-captured` と `func-captured-string`)。既定のフラグで `match` 170 → 171、`match_caveat` 32 → 31(`func-captured-string`)。`forstmt--loopvar-closure` と `rangestmt--loopvar-closure` の 8 行は、上と同じく印だけが動いた。呼び出し(`calls.tsv`)は Go・Dart とも 1 行も動かない(本体の fixture の呼び出しは、ここで余計な候補を持っていなかった)。Dart の値の流れ・組み合わせも基準と同じ。
+
+### 残る過大近似
+
+この 3 つの fixture に残る `extra` は無い。上の「VTA の候補をそのまま残す」形(スライスやチャネルが関数の外に出る、など)では、型ごとの候補が残る。そうした呼び出しは `rivus graph calls` の `kind: value` で `candidates` が 2 つ以上なので、値の型による過大近似と見分けられる(解析は `dynamic_dispatch` を付ける)。`testdata/go/cases/calleeloop` の `SliceEscapes`、`ChanEscapes`、`AppendSpread`、`Param`、`SubSlice` がその形で、候補が VTA のままであることをテスト(`internal/taint/calleeloop_test.go`)で固定した。
