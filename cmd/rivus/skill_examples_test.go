@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/taint"
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
@@ -54,6 +55,9 @@ func parseSkillExamples(file, text string) ([]skillExample, error) {
 			}
 			continue
 		}
+		if strings.HasPrefix(fence, "````") {
+			return nil, fmt.Errorf("%s:%d: a fence of four or more backticks is not read by this test; write ```", file, i+1)
+		}
 		info := strings.Fields(strings.TrimPrefix(fence, "```"))
 		start := i + 1
 		end := start
@@ -69,15 +73,18 @@ func parseSkillExamples(file, text string) ([]skillExample, error) {
 			if len(info) != 2 || info[1] != "example" {
 				return nil, fmt.Errorf("%s:%d: a block of yaml must be written ```yaml example (it is read as a rule file), or as ```text", file, start)
 			}
+			if strings.TrimSpace(strings.Join(body, "\n")) == "" {
+				return nil, fmt.Errorf("%s:%d: the block of yaml example is empty", file, start)
+			}
 			out = append(out, skillExample{file: file, line: start, yaml: strings.Join(body, "\n")})
 			continue
 		}
-		if info[0] != "sh" {
+		if info[0] != "sh" && info[0] != "bash" && info[0] != "shell" {
 			continue
 		}
 		ex := skillExample{file: file, line: start}
 		if len(info) < 2 || info[1] != "example" {
-			return nil, fmt.Errorf("%s:%d: a block of sh must be written ```sh example (and be run), or as ```text", file, start)
+			return nil, fmt.Errorf("%s:%d: a block of %s must be written ```%s example (and be run), or as ```text", file, start, info[0], info[0])
 		}
 		for _, a := range info[2:] {
 			k, v, _ := strings.Cut(a, "=")
@@ -160,6 +167,10 @@ func TestParseSkillExamples(t *testing.T) {
 		"bad exit":             "```sh example exit=x\nrivus sites\n```\n",
 		"bad needs":            "```sh example needs=go\nrivus sites\n```\n",
 		"yaml without example": "```yaml\nsinks: []\n```\n",
+		"empty yaml":           "```yaml example\n\n```\n",
+		"bash without example": "```bash\nrivus sites\n```\n",
+		"shell not rivus":      "```shell example\nls\n```\n",
+		"four backticks":       "````sh example\nrivus sites\n````\n",
 	} {
 		if _, err := parseSkillExamples("f.md", bad); err == nil {
 			t.Errorf("%s: no error", name)
@@ -228,6 +239,30 @@ func firstBytes(b []byte, n int) []byte {
 		return b[:n]
 	}
 	return b
+}
+
+// TestSkillKindsTableCoversKinds holds that the table of the kinds of uncertainty in references/output.md has a row for every kind of taint.Kinds.
+func TestSkillKindsTableCoversKinds(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile(filepath.Join(skillDir, "references", "output.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	for _, l := range strings.Split(string(data), "\n") {
+		if !strings.HasPrefix(l, "| `") {
+			continue
+		}
+		cell, _, _ := strings.Cut(strings.TrimPrefix(l, "|"), "|")
+		for _, w := range strings.Split(cell, "`") {
+			listed[w] = true
+		}
+	}
+	for _, k := range taint.Kinds {
+		if !listed[k.Kind] {
+			t.Errorf("references/output.md has no row for the kind %q (add it to the table; internal/taint/kinds.go has the sentence)", k.Kind)
+		}
+	}
 }
 
 // TestSkillReferencesExist holds that every file that SKILL.md points to (references/<name>.md) is there, and that every file of references/ is pointed to.

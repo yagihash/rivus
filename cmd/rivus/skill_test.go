@@ -91,6 +91,8 @@ func TestSkillHelp(t *testing.T) {
 	fs := flag.NewFlagSet("skill check", flag.ContinueOnError)
 	fs.SetOutput(&b)
 	sidesOf(fs).header = skillCheckUsage
+	old := usageOf
+	t.Cleanup(func() { usageOf = old })
 	usageOf = fs
 	printUsage()
 	for _, w := range []string{"SKILL.md", "10 ", "11 ", "  1 ", "  0 "} {
