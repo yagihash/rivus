@@ -124,6 +124,9 @@ class Program {
   /// constructor which has something to do calls (the implicit `super()` runs the field initializers
   /// of the base class, even when the base constructor itself is empty).
   final ctorsOut = <String>{};
+  /// The files of the dependencies (not the project's code): a factory declared in one is not followed to what it redirects to,
+  /// so that the models of the factory itself (the user's too) are the ones that apply.
+  final depFiles = <String>{};
   final ctorCalls = <String, Set<String>>{}; // a constructor -> the constructors it calls
   /// The default constructors of classes that declare none, with the constructor of the superclass each one calls (the
   /// implicit `super()`), and the class that holds that constructor. When that class is read, both are written out even
@@ -245,8 +248,9 @@ class Program {
   }
 
   /// A class that is a subtype of [cls], has a `noSuchMethod` of its own (it, or a class or mixin in its chain of
-  /// inheritance (superclasses and mixins; not an interface it only implements) declares one: not Object's) and no body for the member: its instances answer the call by `noSuchMethod`, so the call may reach
-  /// something that is not a candidate. (`class Fake implements Root { noSuchMethod(...) }`.)
+  /// inheritance (superclasses and mixins; not an interface it only implements) declares one: not Object's) and no
+  /// body for the member: its instances answer the call by `noSuchMethod`, so the call may reach something that is
+  /// not a candidate. (`class Fake implements Root { noSuchMethod(...) }`.)
   bool _hasBodilessNoSuchMethod(ExecutableElement m, InterfaceElement cls) {
     final name = memberKey(m.baseElement);
     final key = classKey(cls);

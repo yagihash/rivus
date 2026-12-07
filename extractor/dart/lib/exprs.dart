@@ -458,6 +458,13 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
       ..['kind'] = 'dynamic'
       ..['symbol'] = sym
       ..['candidates'] = superCands;
+  } else if (superMixin != null && superRes!.unresolved) {
+    // every application has no next member that is read: the member of the `on` type is not certain either, so the call is dynamic
+    final own = funcId(el);
+    callee_
+      ..['kind'] = 'dynamic'
+      ..['symbol'] = sym
+      ..['candidates'] = f.prog.bodies.contains(own) ? [own] : <String>[];
   } else if (isMethod && !isSuper) {
     callee_
       ..['kind'] = 'dynamic'
@@ -618,9 +625,10 @@ int _constructorCall(FnLower f, ConstructorElement ctor, ArgumentList list, AstN
     {Map<FormalParameterElement, FormalParameterElement>? passed, Pos? passedAt}) {
   var (args, nodes) = _arguments(f, ctor, list);
   // `factory A(x) = B;` makes what B makes (the factory has no body but the call): the call goes to B, at the call of the factory
-  // (only when the code of the target is here: a factory of the SDK that redirects into a private class, `Uri(...)`, stays the call that the models name)
+  // (only when the code of the target is here, and the factory is the project's: a factory of the SDK or of a dependency that redirects into a
+  // private class, `Uri(...)`, stays the call that the models name; its own body goes on to the target)
   final target = _redirectTarget(ctor);
-  if (target != null && passed == null && ctor.library.uri.scheme != 'dart' && f.prog.ctorsOut.contains(funcId(target))) {
+  if (target != null && passed == null && ctor.library.uri.scheme != 'dart' && !f.prog.depFiles.contains(ctor.firstFragment.libraryFragment.source.fullName) && f.prog.ctorsOut.contains(funcId(target))) {
     args = _redirectedArguments(f, ctor, target, args, at);
     ctor = target;
   }

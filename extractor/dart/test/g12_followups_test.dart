@@ -1,0 +1,69 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:rivus_dart/extract.dart';
+import 'package:test/test.dart';
+
+// The follow-ups of #884 and #896: a factory of a dependency that redirects, the `!=` pattern, and a mixin's `super` that no application resolves.
+void main() {
+  late Directory dir;
+  setUp(() => dir = Directory.systemTemp.createTempSync('rivus-dart-g12'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  void write(String path, String text) {
+    final f = File(p.join(dir.path, path));
+    f.parent.createSync(recursive: true);
+    f.writeAsStringSync(text);
+  }
+
+  /// The `callee` maps of the calls in each function (short name -> callees).
+  Future<Map<String, List<Map<String, dynamic>>>> run({List<String> depDirs = const []}) async {
+    final r = await Process.run(Platform.resolvedExecutable, ['pub', 'get', '--offline'], workingDirectory: dir.path);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    final out = StringBuffer();
+    await extract(dir.path, out, depDirs: depDirs);
+    final res = <String, List<Map<String, dynamic>>>{};
+    for (final m in const LineSplitter().convert(out.toString()).map((l) => jsonDecode(l) as Map<String, dynamic>).where((m) => m['kind'] == 'func')) {
+      final id = (m['func']['id'] as String).split('#').last;
+      for (final b in ((m['func']['blocks'] ?? []) as List)) {
+        for (final i in ((b['instrs'] ?? []) as List)) {
+          if (i['op'] == 'call') (res[id] ??= []).add(i['callee'] as Map<String, dynamic>);
+        }
+      }
+    }
+    return res;
+  }
+
+  test('a factory of a dependency that redirects stays the call of the factory (the models name it)', () async {
+    write('pubspec.yaml', 'name: app\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  dep:\n    path: dep\n');
+    write('dep/pubspec.yaml', 'name: dep\nenvironment:\n  sdk: ^3.0.0\n');
+    write('dep/lib/dep.dart', 'abstract class Foo { factory Foo(int n) = _FooImpl; }\nclass _FooImpl implements Foo { _FooImpl(this.n); final int n; }\n');
+    write('lib/main.dart', "import 'package:dep/dep.dart';\nFoo f() => Foo(1);\nvoid main() { f(); }\n");
+    final c = await run(depDirs: ['dep']);
+    final syms = [for (final k in c['f']!) k['func'] as String];
+    expect(syms, contains('package:dep/dep.dart#Foo.new'));
+    expect(syms.where((s) => s.contains('_FooImpl')), isEmpty);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('a != pattern is not a call of the operator that the element names (it is the ==)', () async {
+    write('pubspec.yaml', 'name: app\nenvironment:\n  sdk: ^3.0.0\n');
+    write('lib/main.dart', 'class N { const N(); @override bool operator ==(Object o) => true; @override int get hashCode => 0; }\n'
+        'int f(Object o) => switch (o) { != 1 => 1, _ => 0 };\n'
+        'bool g(N n) => switch (n) { != const N() => true, _ => false };\n'
+        'void main() { f(1); g(const N()); }\n');
+    final c = await run();
+    expect([for (final k in c['g'] ?? <Map<String, dynamic>>[]) k['symbol']], isNot(contains(endsWith('N.=='))));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('a mixin super that no application resolves is not a static edge to the `on` type', () async {
+    write('pubspec.yaml', 'name: app\nenvironment:\n  sdk: ^3.0.0\n');
+    write('lib/main.dart', 'class Base { String who() => "b"; }\n'
+        'mixin M on Base { String who() => super.who(); }\n'
+        'class A extends Object with M implements Base {}\n'
+        'void main() {}\n');
+    final c = await run();
+    final k = c['M.who']!.single;
+    expect(k['kind'], 'dynamic');
+  }, timeout: const Timeout(Duration(minutes: 2)));
+}
