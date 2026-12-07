@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -20,9 +21,16 @@ type tools struct {
 // No -numeric-taint: the work of the lane of strings is what is counted (the int lane runs with it and drops to a number in the sources; see README).
 var dartRivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "dart", "-detail", "summary", "-rules", "rules.yaml", "./..."}
 
+// rustRivusArgs: the Rust input of gen-scale is a crate (Cargo.toml, main.rs), made ready by prepareRust. Like Dart, no -numeric-taint. The Rust extractor
+// needs its own environment (a pinned nightly on PATH, RIVUS_UNSAFE_HOST_EXEC=1 for this trusted input, and so on; see README), which scalecmp passes on as it is.
+var rustRivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "rust", "-detail", "summary", "-rules", "rules.yaml", "./..."}
+
 func (s *Shape) rivusArgs() []string {
 	if s.Lang == "dart" {
 		return dartRivusArgs
+	}
+	if s.Lang == "rust" {
+		return rustRivusArgs
 	}
 	return rivusArgs
 }
@@ -48,8 +56,11 @@ func (t *tools) generate(ctx context.Context, s *Shape, dir string, n int) error
 	if _, err := command(ctx, t.benchDir, t.harness, s.genArgs(dir, n)...); err != nil {
 		return fmt.Errorf("rivus-bench gen-scale: %w", err)
 	}
-	if s.Lang == "dart" {
+	switch s.Lang {
+	case "dart":
 		return prepareDart(dir)
+	case "rust":
+		return prepareRust(ctx, dir)
 	}
 	return nil
 }
@@ -131,4 +142,58 @@ func buildTools(ctx context.Context, repo, work, benchDir string, shapes []Shape
 		return nil, fmt.Errorf("building the harness of rivus-bench: %w", err)
 	}
 	return t, nil
+}
+
+// rustRulesTmpl: the source and the sink of the harness of rivus-bench (bench.rs): source(k) and source_string(k), sink(j, v) and sink_string(j, v)
+// (the value is the argument 1). %s is the name of the crate.
+const rustRulesTmpl = `ruleset: rivus/scalecmp-rust@1
+
+sources:
+  - symbol: %[1]s::bench::source
+    labels: [bench]
+  - symbol: %[1]s::bench::source_string
+    labels: [bench]
+
+sinks:
+  - symbol: %[1]s::bench::sink
+    args: [1]
+    category: bench
+  - symbol: %[1]s::bench::sink_string
+    args: [1]
+    category: bench
+`
+
+var cargoPackageName = regexp.MustCompile(`(?m)^name\s*=\s*"([^"]+)"`)
+
+// rustCrateName reads the name of the package of the Cargo.toml that gen-scale wrote (the crate is that name with "-" written "_").
+func rustCrateName(dir string) (string, error) {
+	b, err := os.ReadFile(filepath.Join(dir, "Cargo.toml"))
+	if err != nil {
+		return "", fmt.Errorf("gen-scale made no Cargo.toml: %w", err)
+	}
+	m := cargoPackageName.FindSubmatch(b)
+	if m == nil {
+		return "", fmt.Errorf("no package name in %s/Cargo.toml", dir)
+	}
+	return strings.ReplaceAll(string(m[1]), "-", "_"), nil
+}
+
+// prepareRust makes the directory of gen-scale ready for rivus: rules.yaml (the crate is named by its Cargo.toml), and Cargo.lock, which gen-scale does not
+// write and which the first cargo makes (made while rivus read the crate, it fails the run: see scripts/bench/rust-lockfiles.sh). `cargo generate-lockfile
+// --offline`: the crate has no dependency, so nothing is downloaded.
+func prepareRust(ctx context.Context, dir string) error {
+	crate, err := rustCrateName(dir)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "rules.yaml"), []byte(fmt.Sprintf(rustRulesTmpl, crate)), 0o644); err != nil {
+		return err
+	}
+	if _, err := command(ctx, dir, "cargo", "generate-lockfile", "--offline"); err != nil {
+		return fmt.Errorf("cargo: %w", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "Cargo.lock")); err != nil {
+		return fmt.Errorf("no Cargo.lock after cargo generate-lockfile: %w", err)
+	}
+	return nil
 }

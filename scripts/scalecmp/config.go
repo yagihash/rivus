@@ -14,7 +14,7 @@ type Shape struct {
 	Name string `json:"name"`
 	// Gen is the generator of the input: "goscalegen" (the default; internal/testutil/goscalegen, Go only) or "rivus-bench" (the
 	// `harness gen-scale` of rivus-bench, at the commit of scripts/bench/rivus-bench.version). Lang is the language of the input:
-	// "go" (the default) or "dart". It is the language rivus is run with, too.
+	// "go" (the default), "dart" or "rust". It is the language rivus is run with, too.
 	Gen       string         `json:"gen"`
 	Lang      string         `json:"lang"`
 	GenShapes string         `json:"gen_shapes"` // -shapes of goscalegen, -shape of gen-scale
@@ -98,8 +98,8 @@ func (c *Config) resolve() error {
 			return fmt.Errorf("shape %s: twice", s.Name)
 		case s.Gen != genGoscalegen && s.Gen != genBench:
 			return fmt.Errorf("shape %s: gen must be %s or %s, not %q", s.Name, genGoscalegen, genBench, s.Gen)
-		case s.Lang != "go" && s.Lang != "dart":
-			return fmt.Errorf("shape %s: lang must be go or dart, not %q", s.Name, s.Lang)
+		case s.Lang != "go" && s.Lang != "dart" && s.Lang != "rust":
+			return fmt.Errorf("shape %s: lang must be go, dart or rust, not %q", s.Name, s.Lang)
 		case s.Gen == genGoscalegen && s.Lang != "go":
 			return fmt.Errorf("shape %s: goscalegen makes Go only; use gen %s for %s", s.Name, genBench, s.Lang)
 		case s.GenShapes == "" || s.Param == "":
