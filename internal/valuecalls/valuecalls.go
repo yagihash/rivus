@@ -331,17 +331,16 @@ func (r *resolver) resolve(fn *ir.Func, bi, ii int, in *ir.Instr) {
 	}
 }
 
-// madeHere is the make_closure of the closure id in fn when fn makes it at one place and nowhere else: a call in fn that
+// madeHere is the make_closure of the closure id in fn when the program makes it at that one place and nowhere else: a call in fn that
 // may reach the closure (the extractor's call graph says so, by the type of the value: a slice, a map, a channel, a field)
 // reaches the one that this place made, and the values it captured are the ones that place was given. nil if the closure
-// captures nothing, is made in another function or at more than one place (the values are then not known).
+// captures nothing, or is made at more than one place of the program (this function or another) (the values are then not known).
 func (r *resolver) madeHere(fn *ir.Func, id ir.FuncID) *ir.Binding {
 	var here *callSite
 	for _, m := range r.makersOf(id) {
-		if r.fn(m.ref) != fn {
-			continue
-		}
-		if here != nil {
+		if r.fn(m.ref) != fn || here != nil {
+			// another function makes it too (a method value `x.M` is the same closure wherever it is written): a closure
+			// that came from outside is not the one made here
 			return nil
 		}
 		m := m
