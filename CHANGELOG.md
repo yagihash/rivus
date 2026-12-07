@@ -2,6 +2,18 @@
 
 ## [v0.1.2](https://github.com/yagihash/rivus/compare/v0.1.1...v0.1.2) - 2026-12-07
 
+### Features
+- feat: 呼び出しのグラフに std が呼ぶメソッドの辺と印を出す(fmt・errors) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/894
+- feat: sort・slices・strings のコールバックと std のイテレータに暗黙の辺を出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/895
+- feat: Dart の暗黙の呼び出しに辺か uncertainty を出す(G12) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/896
+- feat: Go の std のコールバックの表を go-callbacks.yaml の calls の行にまとめ、graph をそこから作る by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/912
+- feat: analyze が std の暗黙の呼び先(fmt・errors・sort.Sort)を適用する by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/913
+### Bug Fixes
+- feat: 候補が 0 の interface 呼び出しの呼ぶ位置に uncertainty を出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/897
+- fix: implicit の辺を通る path は uncertain にし、暗黙の辺の follow-up を直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/901
+
+## [v0.1.2](https://github.com/yagihash/rivus/compare/v0.1.1...v0.1.2) - 2026-12-07
+
 この版の変更は #892 で CHANGELOG に入ったが、そのマージのコミットを tagpr がリリース PR のマージと見分けられず、タグが打たれなかった。#923 で打ち直した。
 
 ### Features
