@@ -741,7 +741,7 @@ Pages の build は、Rust を足した最初の main(`f8ea52c4`)から 4 回続
 
 - G12 の終わりは 1 つの `bench-flow` が 5:36〜5:48 だった。言語ごとに分けた今は、いちばん長い `bench-flow (rust)` でも最大 4:38(`da61b4d9`)。最初の run(`f8ea52c4`)は 4:06(キャッシュが無かった分を含むと考えられるが、確かめていない)で、残りの 5 回は 3:08〜3:29。どのジョブも 6 分以内。
 - `rust-ci-estimate.md` の見積もり(`bench-flow (rust)` 4〜5.5 分、`bench-flow-default (rust)` 2.5〜4 分)の中に収まる。`bench-flow (go)` は 2:31 から 4:06 に増えている(`c8382e93` 以降、3:56〜4:06。見積もり 3.5〜4.5 分の中)。Go の解析が遅くなったかは、`c8382e93` の前後で確かめていない。
-- Pages の build(3 言語を 1 つのジョブで測る): 失敗した 4 回の時間は 14:32、12:55、15:41、17:12(失敗までの時間。規模の見張りが 60〜119 秒を含む)。見積もりの 17〜20 分に近い。直したあとの成功した build(`749ae486`、run 47802536124)の `build` のジョブは 11:27(`Measure` 5:53、`Measure with the default flags` 3:39、サイトの build 1:15)。これは見積もりの 17〜20 分より短い(見積もりより 6〜9 分短く、`timeout-minutes` の 30 分に対して 18 分半の余裕がある。失敗した 4 回が 13〜17 分かかった理由は、この節では調べていない)。そのうち規模の見張り(`scale.json` の `elapsed_seconds`)は全体で 74 秒。形ごとの `elapsed_seconds` は記録されないので、その run の成果物(`github-pages` の `latest/scale/scale.json`)の Rust の 6 つの形・18 の run の時間を足すと、analyze の外から測った時間(`wall_ms`)が 13.8 秒、`rivus index` が 12.8 秒、`rivus graph` の 2 つの引きが 0.4 秒で、合わせて約 27 秒(74 秒の約 36%。入力の生成と `Cargo.lock` の生成の時間は記録されないので入っていない)。
+- Pages の build(3 言語を 1 つのジョブで測る): 失敗した 4 回の時間は 14:32、12:55、15:41、17:12(失敗までの時間。規模の見張りが 60〜119 秒を含む)。見積もりの 17〜20 分に近い。直したあとの成功した build(`749ae486`、run 47802536124)の `build` のジョブは 11:27(`Measure` 5:53、`Measure with the default flags` 3:39、サイトの build 1:15)。これは見積もりの 17〜20 分より短い(見積もりより 6〜9 分短く、`timeout-minutes` の 30 分に対して 18 分半の余裕がある。失敗した 4 回が 13〜17 分かかった理由は、この節では調べていない)。そのうち規模の見張り(`scale.json` の `elapsed_seconds`)は全体で 74 秒。形ごとの `elapsed_seconds` は記録されないので、その run の成果物(`github-pages` の `latest/scale/scale.json`)の Rust の 6 つの形・18 の run の時間を足すと、analyze の外から測った時間(`wall_ms`)が 13.8 秒、`rivus index` が 12.8 秒、`rivus graph` の 2 つの引きが 0.4 秒で、合わせて約 27 秒(74 秒の約 36%。入力の生成と `Cargo.lock` の生成の時間は記録されないので入っていない)。`scripts/scalecmp/README.md` の「約 19%」は、このうち analyze の `wall_ms`(13.8 秒)だけの割合。
 - 時間の増え方: 言語ごとのジョブが並列なので、CI 全体の待ちは、いちばん長い 1 ジョブ(Rust の 3〜4.5 分)で決まる。G12 の終わりの 5:36〜5:48 より短い。Pages は、Rust を足したぶん長くなっている(Dart を足したあとの Pages の時間との比べは、していない)。
 
 #### 結論
@@ -923,7 +923,7 @@ Go の 9 つの文脈と Dart の 8 つの文脈のすべてで、値の流れ�
 - CI の 3 つの `bench-flow` と 3 つの `bench-flow-default` はすべて success。ログは `benchcmp ratchet: ok (the same as the baseline)`(`baseline.json`、`baseline-default.json`)、`benchcmp calls-ratchet: ok (the same as the baseline; go: 264 lines)`(dart 394、rust 451)。
 - G15 の終わり(`749ae486`)の基準との比べ: `baseline.json` の Go は `match` 357 → 359、`match_caveat` 75 → 81、Dart は 518 → 526、68 → 60。`baseline-default.json` の Go は `match` 163 → 164、Dart は 235 → 239。`silent_miss`・`false_positive` は Go と Dart で 0 のまま。Rust は同じ。`calls-baseline.json` は Dart の `implicit_edge` 79 → 82 で、ほかは同じ(`silent_miss`・`implicit_no_edge`・`static_silent_miss` は Go と Dart で 0。`extra` の欄は G15 のあとに入った: Go 0、Dart 17、Rust 20)。悪くなった欄は無い。
 
-#### 4. 2 回同じ結果になる: 満たした(ただし、Dart の全部の欄の一致は 1 回の計測しか見ていない)
+#### 4. 2 回同じ結果になる: 一部だけ(Dart の全部の欄の一致は 1 回の計測しか見ていない)
 
 - `a6a74808` を 2 回測った: CI の `bench-flow (go)`・`bench-flow (dart)` と、pages の `build`(別の runner で、Go と Dart を 1 つのジョブで測る)。2 回とも `combos-ratchet` が「基準と同じ」なので、ラチェットの欄(値の流れの `silent_miss`・`false_positive`・`match`・`match_caveat`、呼び出しの 6 つの欄と `extra`)は 2 回で同じ。
 - Go は、#964 の前の `fd177074` の pages の計測(`coverage.json`)とも、全部の欄(`uncertain_*`、`control_ok`、暗黙、`extra_unprobed` を含む)が同じ。#964 は Dart だけを変える。
