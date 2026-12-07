@@ -15,7 +15,7 @@
     "implicit_edge": 89,
     "static_edge": 0,
     "static_silent_miss": 0,
-    "extra": 3
+    "extra": 0
   },
   "rust": {
     "silent_miss": 4,

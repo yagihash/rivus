@@ -71,6 +71,11 @@ v0.3.0 からは、rivus-bench が本体の無いコンストラクタの一覧(
 
 **G12 のあと(Go)**: 下の Go の表のうち、`implicit_no_edge` と `implicit_uncertain` の行(fmt、errors、sort、slices、strings、range-over-func の標準ライブラリのイテレータ。計 30 行)は、全部 `implicit_edge` になった(`implicit_no_edge` 0、`implicit_uncertain` 0、`implicit_edge` 89、`edge` 172、`extra` 3)。表に書いた原因は、G12 の直しの前のもの。直しは `internal/frontend/goir/stdcalls.go`(標準ライブラリの関数の表と、引数の型・関数値の読み取り)と、`rivus graph calls` の `implicit` の辺・`implicit_callee_unknown` の印。
 
+**G17 のあと(Go)**: 下の Go の表の `extra` 3 行(arraytype 1、rangestmt--func-iterator 2)は、全部消えた(`extra` 3 → 0。`edge` 172、`implicit_edge` 89、`uncertain` 3 と、ほかの行の class は動かない)。表に書いた原因は、G17 の直しの前のもの。候補はどちらも Go の抽出器の呼び出しグラフ(VTA)が作っていた。
+
+- `yield`(22:7)の 44:2、78:2: VTA は、引数を、与えられた呼び出しグラフの辺に沿って仮引数に流す。最初のグラフ(CHA)は、関数値の呼び出し(`for v := range flowSeqflow_iterator_yield(x)` の、返された関数の呼び出し)を、同じシグネチャ `func(func(int) bool)` の関数の全部(`numbers` も)につなぐので、`numbers` の `yield` に、ほかの変種の range の本体が入っていた。VTA を 2 回、2 回目は 1 回目の結果を最初のグラフにして走らせる(`internal/callgraph/callgraph.go`)。VTA は与えたグラフが健全なら健全なので、2 回目も健全。
+- `g[0]()`(27:2)の `first`: VTA は、配列の要素の全部を 1 つのノードにする。呼ぶ値が定数のインデックスの要素(`index_load` の `Index`)で、配列がその関数の変数(アドレスが load、store、`index_load`、`index_store` 以外に行かない)のときは、読む位置から後ろ向きに、各経路で一番近い、その要素か配列全体への書き込みを探し、書かれた関数に候補を絞る(`internal/valuecalls/elemstore.go`)。動的なインデックスへの書き込み、アドレスが呼び出しなどに渡る、書かれた値が関数そのものでない(引数、呼び出しの結果)ときは、VTA の候補をそのまま残す。`fs[i]()`(26:2)は動的なインデックスなので、`first`、`second` のまま。
+
 ### Go
 
 | 数 | class | 内訳 | 原因 |
@@ -83,8 +88,8 @@ v0.3.0 からは、rivus-bench が本体の無いコンストラクタの一覧(
 | 1 | implicit_no_edge | rangestmt--func-std | 標準ライブラリのイテレータ(`slices.Values`)が呼ぶ range-over-func の本体の辺が無い |
 | 2 | uncertain | chantype 26:3 → `first`、`second`(`unresolved_callee`。呼び出しの記録の `no_candidates` も同じ位置に出る) | チャネルを通った関数値の呼び先が解決できない |
 | 1 | uncertain | fmt-error 33:7 → `E.Error`(`u := errors.Unwrap(w); u.Error()`、`no_candidates`) | 標準ライブラリの関数が返したインターフェースの値の呼び出し。呼び先の型が分からず候補が 0 で、辺は張れない。呼ぶ位置に、呼び出しの記録(`rivus graph calls`)が `unresolved: no_candidates` を出す(`detail` は `graph:no_candidates`)。分析の uncertainty は、値が流れた関数にしか出ない(この関数には値が流れない)ので、計測は呼び出しの記録のこの印も uncertainty に数える(G9 の直し)。値が流れる場合(`testdata/go-unwrap`)も、分析は呼ぶ位置に uncertainty を出さない(G10 のタスクで直す) |
-| 1 | extra | arraytype 27:2 → `first`(value) | 配列の要素の関数値を区別せず、`g[0]()` に `first` も候補にする |
-| 2 | extra | rangestmt--func-iterator 22:7 → 44:2、55:2(value) | `yield` の呼び先の候補に、フィクスチャのほかの関数リテラル(別の変種のもの)も出す。(a) を直したあとに、イテレータが動いたと見られて数えられるようになった |
+| 1 | extra | arraytype 27:2 → `first`(value) | 配列の要素の関数値を区別せず、`g[0]()` に `first` も候補にする(G17 で直した。上の「G17 のあと」) |
+| 2 | extra | rangestmt--func-iterator 22:7 → 44:2、55:2(value) | `yield` の呼び先の候補に、フィクスチャのほかの関数リテラル(別の変種のもの)も出す。(a) を直したあとに、イテレータが動いたと見られて数えられるようになった(G17 で直した。上の「G17 のあと」。直す前の rivus-bench の版では 44:2、78:2) |
 
 ### Dart
 
