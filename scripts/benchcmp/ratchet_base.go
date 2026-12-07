@@ -10,7 +10,8 @@ import (
 )
 
 // The check of the baseline itself: a pull request must not make scripts/bench/baseline.json worse than the one of its base, or the ratchet could be
-// passed by rewriting the numbers it compares with. Getting better, or staying the same, passes. match_caveat is not judged.
+// passed by rewriting the numbers it compares with. Getting better, or staying the same, passes. match_caveat is not judged here (it has no worse side,
+// and the check against the measured rows already keeps it equal to the measurement): a change of it is printed, so that it is seen in the log.
 
 // CheckBaselineAgainstBase returns the lines that make the check fail: a language of the base that is gone, and a metric that got worse in pr.
 // A language that only pr has is not judged.
@@ -119,8 +120,10 @@ func baselineAgainstBaseMain(basePath, prPath string, warn bool, rowsPath string
 	bad := CheckBaselineAgainstBase(base, pr)
 	if len(bad) == 0 {
 		fmt.Fprintln(stdout, "benchcmp ratchet: ok (the baseline is not worse than the one of the base)")
+		printCaveatMoves(stdout, base, pr)
 		return 0
 	}
+	printCaveatMoves(stdout, base, pr)
 	if !warn {
 		fmt.Fprintln(stderr, "benchcmp ratchet: FAIL (the baseline of this change is worse than the one of the base)")
 		for _, s := range bad {
@@ -156,4 +159,16 @@ func baselineAgainstBaseMain(basePath, prPath string, warn bool, rowsPath string
 	}
 	fmt.Fprintln(stdout, "approve this change only if every moved row is explained in the pull request: see scripts/benchcmp/README.md")
 	return 0
+}
+
+// printCaveatMoves prints the languages whose match_caveat differs between the baseline of the base and the one of this change. It is not a failure.
+func printCaveatMoves(w io.Writer, base, pr RatchetFile) {
+	moved := changedCaveats(base, pr, nil)
+	if len(moved) == 0 {
+		return
+	}
+	fmt.Fprintln(w, "match_caveat moved from the baseline of the base (not judged here: the rows of this change keep it equal to the measurement):")
+	for _, s := range moved {
+		fmt.Fprintln(w, "  "+s)
+	}
 }

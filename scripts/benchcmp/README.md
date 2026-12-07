@@ -79,7 +79,7 @@ finding の一致は、source と sink の**ファイル(名前)・行・列**�
 | `silent_miss` | 主な指標(明示の流れのサイレントな見逃し。暗黙の流れは別の分類なので入らない)。増えたら失敗 |
 | `false_positive` | 守る指標(構造的な誤検出)。増えたら失敗 |
 | `match` | 守る指標(正しく検出、uncertainty なし)。減ったら失敗 |
-| `match_caveat` | 参考。判定に使わない |
+| `match_caveat` | 基準と同じ値を守る数(正しく検出、注意つき)。良くなる向きが 2 つ(`uncertain_miss` から移って増える、`match` へ移って減る)あるので大小では決めず、測った数が基準と違えば失敗 |
 
 ```
 benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baseline.json]                                    判定(CI の bench-flow が呼ぶ)
@@ -92,6 +92,7 @@ benchcmp ratchet -base <base の baseline.json> [-baseline <PR の baseline.json
 
 - 悪くなった(`silent_miss` か `false_positive` が増えた、`match` が減った)ら、どの言語のどの指標がいくつからいくつになったかを出して失敗する。
 - 良くなった(`silent_miss` か `false_positive` が減った、`match` が増えた)のに基準が今の値と違うときも失敗する。良くなった分を基準に取り込んで、次から守るため。
+- `match_caveat` が基準と違う(増えても減っても)ときも失敗し、どの言語がいくつからいくつになったかを出す(`(changed)`)。良くなったときと同じく、同じ PR で基準を書き直す(`-update`)。基準が古いまま残り、前後の比べを誤らないようにするため。
 - 基準にない言語を測った、基準にある言語を測らなかったときも失敗する(`-update` は測った言語だけ書き、ほかは残す)。
 - 同じ入力は同じ判定になる(乱数や時刻を使わない)。
 
@@ -99,7 +100,7 @@ benchcmp ratchet -base <base の baseline.json> [-baseline <PR の baseline.json
 
 PR の中で `baseline.json` を悪い向きに書き換えれば、測った結果との比較(上)は通ってしまう。そこで PR の CI(`scripts/ci/bench-flow.sh`)は、base のコミットの `baseline.json` と PR のものを比べる。
 
-- どれか 1 つの言語で `silent_miss` か `false_positive` が増えた、`match` が減った、base にあった言語が消えた、のどれかなら失敗し、言語・項目・前後の値を出す。良くなる向き・同じ値は通る。`match_caveat` は見ない。
+- どれか 1 つの言語で `silent_miss` か `false_positive` が増えた、`match` が減った、base にあった言語が消えた、のどれかなら失敗し、言語・項目・前後の値を出す。良くなる向き・同じ値は通る。`match_caveat` は悪い向きが無いので、ここでは失敗にせず、base の基準から動いた言語と前後の値をログに出すだけにする(PR の基準が測った数と同じことは、上の測った結果との比較が `-langs` でも確かめる)。
 - base の sha は ci.yml が env `BASE_SHA` で渡す。取れなかったら失敗にする(黙って通さない)。push(main)では比べるものがないので飛ばし、ログに出す。
 
 #### 定義や正解の変更だけの PR は警告にする
