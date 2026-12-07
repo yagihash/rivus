@@ -20,6 +20,8 @@ trap 'rm -rf "$work"' EXIT
 export BENCH_ANALYSIS_DIR=$work/analysis
 mkdir -p "$BENCH_ANALYSIS_DIR"
 make bench-flow BENCH_OUT="$out"
+# TEMP-DIAG G15: print rows.tsv of rust to the log
+awk -F'\t' 'NR==1||$1=="rust"{print "ROWSTSV\t" $0}' "$out/rows.tsv" >&2
 # rows.tsv has a header line
 need_nonzero "rows classified" "$(awk 'END { print (NR > 1 ? NR - 1 : 0) }' "$out/rows.tsv")"
 # every measured language has rows: one that silently has 0 rows must not pass (the first column of rows.tsv is the language)
