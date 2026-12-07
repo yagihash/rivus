@@ -124,6 +124,9 @@ func (fn *Func) intern(in interner) {
 				for k := range c.Candidates {
 					c.Candidates[k] = FuncID(in.of(string(c.Candidates[k])))
 				}
+				for k := range c.Implicit {
+					c.Implicit[k] = FuncID(in.of(string(c.Implicit[k])))
+				}
 			}
 		}
 	}

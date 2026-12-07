@@ -26,13 +26,20 @@ type CallEdge struct {
 	ToFile          string
 	ToLine, ToCol   int
 	ToHasBody       bool
+	// Implicit is set on an edge that the call does not write (KindImplicit): the function the call names calls the target in its
+	// own code.
+	Implicit bool
+	// ImplicitUnknown is set on the row that follows the rows of a call site that may call functions that its edges do not name (the
+	// row has no target): the function without a body that the call names calls something on what it is given, and which
+	// function it is, is not known.
+	ImplicitUnknown bool
 }
 
 // WalkCalls calls fn for every call site of the functions of the code (of the dependencies too, with deps), one row for
 // each function that the call may reach, in an order that does not depend on how the file was written: by the file,
 // line and column of the call, then the caller, then the callee. It stops at the first error of fn.
 func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
-	q := `SELECT c.id, cf.fid, coalesce(fl.path,''), c.line, c.col, c.kind, coalesce(c.callee,''), c.ncand,
+	q := `SELECT c.id, cf.fid, coalesce(fl.path,''), c.line, c.col, c.kind, coalesce(c.callee,''), c.ncand, c.implicit_unknown, coalesce(e.kind,''),
 		coalesce(tf.fid,''), coalesce(tf.symbol,''), coalesce(tfl.path,''), coalesce(tf.line,0), coalesce(tf.col,0), coalesce(tf.has_body,0)
 	FROM callsites c
 	JOIN funcs cf ON cf.id = c.func_id
@@ -49,17 +56,42 @@ func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 		return err
 	}
 	defer rows.Close()
+	var pending *CallEdge // the row of the unknown calls of the last call site, given when the next call site starts
+	flush := func() error {
+		if pending == nil {
+			return nil
+		}
+		u := *pending
+		pending = nil
+		return fn(u)
+	}
 	for rows.Next() {
 		var e CallEdge
 		var body sql.NullInt64
-		if err := rows.Scan(&e.CallSite, &e.Caller, &e.File, &e.Line, &e.Col, &e.Kind, &e.Callee, &e.NCand,
+		var unknown int
+		var edgeKind string
+		if err := rows.Scan(&e.CallSite, &e.Caller, &e.File, &e.Line, &e.Col, &e.Kind, &e.Callee, &e.NCand, &unknown, &edgeKind,
 			&e.ToFID, &e.ToSymbol, &e.ToFile, &e.ToLine, &e.ToCol, &body); err != nil {
 			return fmt.Errorf("read calls: %w", err)
 		}
 		e.ToHasBody = body.Int64 != 0
+		e.Implicit = edgeKind == KindImplicit
+		if pending != nil && pending.CallSite != e.CallSite {
+			if err := flush(); err != nil {
+				return err
+			}
+		}
+		if unknown != 0 && (pending == nil || pending.CallSite != e.CallSite) {
+			u := e
+			u.ToFID, u.ToSymbol, u.ToFile, u.ToLine, u.ToCol, u.ToHasBody, u.Implicit, u.ImplicitUnknown = "", "", "", 0, 0, false, false, true
+			pending = &u
+		}
 		if err := fn(e); err != nil {
 			return err
 		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	return flush()
 }
