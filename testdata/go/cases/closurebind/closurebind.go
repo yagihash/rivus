@@ -57,3 +57,101 @@ func Loop() {
 	}
 	lib.Sink(fs[0]()) // @sink(loop)
 }
+
+// The closure is kept in a slice and called from it; no other call of a function value has its type, so every call that
+// may reach it binds what it captured (no assumed_call at the place it is made).
+func Covered() {
+	x := lib.Source() // @source(covered)
+	fs := []func(int8) string{func(int8) string { return x }}
+	lib.Sink(fs[0](1)) // @sink(covered)
+}
+
+func callIt(f func(uint8) string) string { return f(0) }
+
+// The closure is given to another function (a known miss: the result of a call through a parameter is case 2 of
+// scripts/bench/capture-unbound.md): it is called where it is not seen from here, so it is taken to be called where
+// it is made (assumed_call), as before.
+func Given() {
+	x := lib.Source()
+	lib.Sink(callIt(func(uint8) string { return x }))
+}
+
+func callFirst(fs []func(int16) string) string { return fs[0](0) }
+
+// The closure is put in a slice that is given to another function, which calls it: the call is not seen from here.
+func SliceGiven() {
+	x := lib.Source()
+	lib.Sink(callFirst([]func(int16) string{func(int16) string { return x }}))
+}
+
+func callReceived(ch chan func(int32) string) string {
+	f := <-ch
+	return f(0)
+}
+
+// The closure is sent over a channel that another function receives from: it is called there.
+func ChanGiven() {
+	x := lib.Source()
+	ch := make(chan func(int32) string, 1)
+	ch <- func(int32) string { return x }
+	lib.Sink(callReceived(ch))
+}
+
+// The same, received and called in a goroutine.
+func ChanGoroutine() {
+	x := lib.Source()
+	ch := make(chan func(int64) string, 1)
+	ch <- func(int64) string { return x }
+	go func() {
+		f := <-ch
+		lib.Sink(f(0))
+	}()
+}
+
+var kept []func(uint) string
+
+// The closure is written to a global: it is called where it is not seen.
+func WrittenToGlobal() {
+	x := lib.Source()
+	kept = append(kept, func(uint) string { return x })
+	_ = kept[0](0)
+}
+
+func makeFns() []func(uint16) string {
+	x := lib.Source()
+	fs := []func(uint16) string{func(uint16) string { return x }}
+	_ = fs[0](0)
+	return fs
+}
+
+// The container with the closure is returned: it is called where it is not seen.
+func ReturnedContainer() []func(uint16) string { return makeFns() }
+
+func fill(fs []func(uint32) string) {}
+
+// A container that was made here is given to a function that may write to or read it.
+func GivenToCall() {
+	x := lib.Source()
+	fs := []func(uint32) string{func(uint32) string { return x }}
+	fill(fs)
+	_ = fs[0](0)
+}
+
+// A container that came in as a parameter: the closure goes out with it.
+func IntoParameter(fs []func(uint64) string) {
+	x := lib.Source()
+	fs[0] = func(uint64) string { return x }
+	_ = fs[0](0)
+}
+
+// Closures kept in a slice that is made here, and called in a range: every call is seen, and nothing leaves.
+func Ranged() {
+	var fs []func(bool) string
+	for i := 0; i < 3; i++ {
+		x := lib.Source()
+		fs = append(fs, func(bool) string { return x })
+	}
+	for _, f := range fs {
+		_ = f(true)
+	}
+}
