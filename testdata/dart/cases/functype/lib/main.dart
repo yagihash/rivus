@@ -13,6 +13,20 @@ class Box {
 
 bool pick() => DateTime.now().second.isEven;
 
+class Plain {
+  Plain();
+}
+
+class Foo<T> {
+  Foo();
+}
+
+typedef MkS = Foo<String> Function();
+typedef MkP = Plain Function();
+
+Foo<String> mkS() => Foo<String>();
+Plain mkP() => Plain();
+
 // `name` flows to `o`, and is not an Op: the call reaches `inc` only.
 void c_typed() {
   Object o = name;
@@ -55,7 +69,28 @@ void c_none() {
   f(1);
 }
 
+// A constructor of a class that is not generic is left out as a function is (`name` is not a MkP).
+void c_ctor() {
+  Object o = name;
+  if (pick()) o = Plain.new;
+  if (pick()) o = mkP;
+  final MkP g = o as MkP;
+  g();
+}
+
+// The constructor of a generic class is one function for every type argument: `Foo<int>.new` elsewhere does not leave it out.
+void c_genericCtor() {
+  Object a = Foo<int>.new;
+  a.toString();
+  Object o = Foo<String>.new;
+  if (pick()) o = mkS;
+  final MkS g = o as MkS;
+  g();
+}
+
 void main() {
+  c_ctor();
+  c_genericCtor();
   c_typed();
   c_closure();
   c_kept();

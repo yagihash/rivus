@@ -78,6 +78,9 @@ func TestDartGraphCallsFuncType(t *testing.T) {
 		"c_kept":    {"Box.m$bound", "inc", "same"},
 		"c_untyped": {"inc", "name"},
 		"c_none":    {"name"},
+		// the constructors: of a class that is not generic, and of a generic one torn off with another type argument elsewhere
+		"c_ctor":        {"Plain.new", "mkP"},
+		"c_genericCtor": {"Foo.new", "mkS"},
 	}
 	for caller, w := range want {
 		if !reflect.DeepEqual(got[caller], w) {

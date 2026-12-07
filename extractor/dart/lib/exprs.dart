@@ -112,7 +112,9 @@ int lowerExpr(FnLower f, Expression e) {
       }
       final d = f.tmp(e.staticType);
       f.emit('make_closure', dsts: [d], args: const [], at: f.pos(e), more: {'func': funcId(ctor)});
-      f.prog.funcTypes.func(funcId(ctor), ctor.type, ctor.library);
+      // the declared type (`Foo<T> Function()`, left without a key), not the one of `Foo<int>.new`: the function is the same for
+      // every type argument
+      f.prog.funcTypes.func(funcId(ctor), ctor.baseElement.type, ctor.library);
       return d;
     case TypeLiteral():
       return f.constant('string', e.toSource(), e.staticType, f.pos(e));
