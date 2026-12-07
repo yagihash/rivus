@@ -96,6 +96,14 @@ benchcmp ratchet -base <base の baseline.json> [-baseline <PR の baseline.json
 - 基準にない言語を測った、基準にある言語を測らなかったときも失敗する(`-update` は測った言語だけ書き、ほかは残す)。
 - 同じ入力は同じ判定になる(乱数や時刻を使わない)。
 
+### 基準のファイルの決まり
+
+基準のファイル(`scripts/bench/baseline.json`、`baseline-default.json`、`calls-baseline.json`)に共通の決まり。
+
+- **欄は全部、ラチェットが判定する欄にする。** 判定しない数は置かない。判定しない数は、測った数と比べられないので、基準を更新しても誰も気づかないまま古くなる(#948)。読むだけの数(`calls.json` の `uncertain`、`extra_unprobed`、`lines` など)は、`scripts/bench/calls-notes.md` などの文書に、測った run(CI の run、rivus と rivus-bench のコミット)と一緒に書く。`real_baselines_test.go` の `TestRealBaselinesHoldOnlyJudgedFields` が、3 つのファイルの欄とラチェットが判定する欄(値の流れは `silent_miss`、`false_positive`、`match`、`match_caveat`。呼び出しは下の「呼び出しのラチェット」の「守る」の欄)を突き合わせ、どの欄も 1 動かせばラチェットが落ちることを確かめる。
+- **基準を更新するときは、全部の欄を書き直す。** `-update`(`make bench-baseline`、`make bench-baseline-default`、`benchcmp calls-ratchet -counts calls.json -update`)で、測った数から書く。手で一部の欄だけを足し引きしない(#946 は、古い数に増え分を足して、測った数と合わない基準になった)。
+- **数は CI の実測を正とする。** 手元で測れない言語やフラグ(Rust、既定のフラグなど)は、CI のログ(`bench-flow` などのジョブ)に出た数で書く。手元の数が CI と違うときも、CI の数にする。
+
 ### 基準そのものの検査(`-base`)
 
 PR の中で `baseline.json` を悪い向きに書き換えれば、測った結果との比較(上)は通ってしまう。そこで PR の CI(`scripts/ci/bench-flow.sh`)は、base のコミットの `baseline.json` と PR のものを比べる。

@@ -270,6 +270,8 @@ func (r *resolver) resolve(fn *ir.Func, bi, ii int, in *ir.Instr) {
 	if cs := in.Callee.Candidates; len(cs) > 0 {
 		// The extractor's call graph says. Which parameter they came through is
 		// worth knowing only when there are several.
+		cs = r.narrowElem(fn, form, root, cs) // an element read by a constant index (elemstore.go)
+		in.Callee.Candidates = cs
 		via := -1
 		if len(cs) > 1 {
 			via = r.onlyParam(fn, form, root)
