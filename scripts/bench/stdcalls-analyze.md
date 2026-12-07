@@ -11,7 +11,7 @@
 - **stdFmt 13、stdChain 3、stdMethods 3 の計 19 項目は、analyze が暗黙の呼び先(`String`、`Error`、`Format`、`GoString`、`Is`、`As`、`Unwrap`、`Len`、`Less`、`Swap`)に値を届けない。**呼び先の本体にある sink は、直接呼ぶと出る finding が、`fmt.Println(x)` 経由では出ない。しかも 13 項目(`fmt` の `Print*`、`Sprint*`、`Fprint*`、`Errorf` の 10、`errors.Is`、`errors.As`、`sort.Sort`)では uncertainty も出ない(黙って切れる)。モデルが無い 6 項目(`fmt.Append*` の 3、`errors.Unwrap`、`sort.Stable`、`sort.IsSorted`)は `unmodeled_library_call` が出るが、それは暗黙の呼び出しのことではない。呼び先の戻り値が `fmt` の結果に届く向き(`String()` が source を返す)も、すべて黙って切れる。
 - stdFuncs 35 項目は、34 項目で、コールバックの本体にある sink に値が届く(rune を渡す strings 7 項目と bytes 8 項目は、既定のフラグでは値が数で止まり、`-numeric-taint` で届く。これは数の決まりどおり)。届く理由は 3 通りで、モデルの行の有無で分かれる(下の表)。**`strings.TrimRightFunc` だけは、どちらのフラグでも届かない(黙って切れる)**: モデルに `flows` だけあって `calls` の行が無いので、渡された関数が呼ばれない。
 - go-callbacks.yaml の `calls` にあって `stdRules` に無いのは 4 項目(`(*sync.Once).Do`、`os.Expand`、`(*regexp.Regexp).ReplaceAllStringFunc`、`(*regexp.Regexp).ReplaceAllFunc`)と、go-stdlib-more.yaml にある 1 項目(`path/filepath.Walk`)。5 項目とも graph に辺は無く、呼び出しに `unresolved: implicit_callee_unknown` の印が付く(黙ってはいない)。analyze は 5 項目とも流れる。
-- Dart には `stdRules` の表が無い。G12 の暗黙の呼び出し(既定のコンストラクタ、補間の `toString`、パターンの `==` と `<`、リダイレクトのファクトリ、`call`)は、extractor が IR に普通の呼び出しとして出すので、graph と analyze は同じ呼び出しを見て、食い違わない。食い違うのは 2 つ: (1) 補間の `toString` の戻り値が文字列に流れない(Go の fmt と同じ向き)、(2)(G13 で直した) `Iterable.forEach` / `map` / `where` / `List.sort` などのコールバックは、analyze にはモデルの `calls` 行 40 行があって流れるが、graph には閉包への辺が無かった(呼び出しに `no_candidates` の印だけ)。直したあとは、モデルの行から graph の暗黙の辺を作る(第 3 節)。
+- Dart には `stdRules` の表が無い。G12 の暗黙の呼び出し(既定のコンストラクタ、補間の `toString`、パターンの `==` と `<`、リダイレクトのファクトリ、`call`)は、extractor が IR に普通の呼び出しとして出すので、graph と analyze は同じ呼び出しを見て、食い違わない。食い違うのは 2 つ: (1)(G13 で直した) 補間の `toString` の戻り値が文字列に流れない(Go の fmt と同じ向き)、(2)(G13 で直した) `Iterable.forEach` / `map` / `where` / `List.sort` などのコールバックは、analyze にはモデルの `calls` 行 40 行があって流れるが、graph には閉包への辺が無かった(呼び出しに `no_candidates` の印だけ)。直したあとは、モデルの行から graph の暗黙の辺を作る(第 3 節)。
 
 ## 確かめ方
 
@@ -302,7 +302,7 @@ go-callbacks.yaml の `calls` を持つ行は 15 行。`stdRules` にもある�
 
 Dart で `calls` の行を持つモデルは 40 行(dart-core.yaml 24、dart-async.yaml 8、dart-collection.yaml 5、dart-dio.yaml 2、dart-packages.yaml 1)。Go の逆向きの 5 項目と同じ形の食い違いだった(graph の側に表が無かった)。(2)は G13 で直した: graph の暗黙の辺を、この 40 行から作る(`internal/graphdb/dartcalls.go`)。
 
-Dart で直すとすれば、候補は (1) 補間の `toString` の戻り値を文字列に流す(extractor と解析の仕事)、(2) コアライブラリのコールバックの辺を graph に出す(`calls` の行から作る。Go の stdFuncs と同じ)の 2 つ。(2)は直した(G13)。(1)は直していない。
+Dart で直すとすれば、候補は (1) 補間の `toString` の戻り値を文字列に流す(extractor と解析の仕事)、(2) コアライブラリのコールバックの辺を graph に出す(`calls` の行から作る。Go の stdFuncs と同じ)の 2 つ。(2)は直した(G13)。(1)も直した(00168)。
 
 ## 4. 「1 か所に置く表の形」の提案
 
@@ -352,10 +352,7 @@ Dart で直すとすれば、候補は (1) 補間の `toString` の戻り値を�
 2. `goir` が stdFuncs の辺を built-in のモデルの `calls` の行から作り、`callsFuncs` の表を無くす。逆向きの 5 項目の graph の辺が出る(#912)。
 3. `Callee.Implicit` に受け手の operand(`ImplicitOperand`)を持たせ、analyze が stdFmt・stdChain・stdMethods の 19 項目を適用する。`testdata/go/cases/stdcalls` の 4 つが `TestCaseStdCalls` で固定している(#913)。
 
-残るもの(直していない。ユーザーの判断を待つ):
-
-- 手順 4: Go の `fmt` の結果へ、呼び先の戻り値(`String()` が source を返す)が流れる向き(B)。#913 は決めずに残した。
-- 手順 5: Dart の 2 つの食い違い(3 節)。(1) 補間の `toString` の戻り値が文字列に流れない。(2) `Iterable.forEach` などのコアライブラリのコールバックは、analyze にはモデルの `calls` の行があるが、graph に閉包への辺が無い。
+残るもの: 無い。手順 4(Go の B の向き)は 00168(#919)、手順 5 の Dart の 2 つ((1) 補間の `toString`、(2) コアライブラリのコールバックの辺)は 00168 と 00169(#918)で直した。照合は `scripts/benchcmp/README.md` の「B と D のあとの main の数字」。
 
 ## B の向きを直した(G13)
 
