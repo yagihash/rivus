@@ -43,11 +43,11 @@ func TestCheckRatchet(t *testing.T) {
 	}
 }
 
-func TestCheckRatchetReferenceOnlyAndLangs(t *testing.T) {
+func TestCheckRatchetCaveatAndLangs(t *testing.T) {
 	base := RatchetFile{"go": bl(1, 1, 1)}
 	now := RatchetFile{"go": {SilentMiss: 1, FalsePositive: 1, Match: 1, MatchCaveat: 9}}
-	if got := CheckRatchet(base, now); len(got) != 0 {
-		t.Errorf("match_caveat must not be judged: %v", got)
+	if got := strings.Join(CheckRatchet(base, now), "\n"); !strings.Contains(got, "go: match_caveat 0 -> 9 (changed)") || !strings.Contains(got, "make bench-baseline") {
+		t.Errorf("a match_caveat that differs from the baseline must fail: %q", got)
 	}
 	if got := CheckRatchet(base, RatchetFile{"go": base["go"], "dart": bl(0, 0, 0)}); len(got) == 0 {
 		t.Error("a language that is not in the baseline must fail")
@@ -123,6 +123,27 @@ func TestRatchetMain(t *testing.T) {
 	}
 	if c, out := run(); c != 0 {
 		t.Errorf("after update: %s", out)
+	}
+	// match_caveat: either way it moves fails until the baseline is updated
+	for _, rs := range []string{tsvRow("go", "match") + tsvRow("go", "match_caveat"), tsvRow("go", "match_caveat") + tsvRow("go", "match_caveat")} {
+		write(tsvHead + rs)
+		if c, _ := run("-update"); c != 0 {
+			t.Fatal("update")
+		}
+	}
+	write(tsvHead + tsvRow("go", "match_caveat") + tsvRow("go", "match_caveat") + tsvRow("go", "match_caveat"))
+	if c, out := run(); c == 0 || !strings.Contains(out, "match_caveat 2 -> 3 (changed)") {
+		t.Errorf("match_caveat up: %d %s", c, out)
+	}
+	write(tsvHead + tsvRow("go", "match_caveat"))
+	if c, out := run(); c == 0 || !strings.Contains(out, "match_caveat 2 -> 1 (changed)") {
+		t.Errorf("match_caveat down: %d %s", c, out)
+	}
+	if c, _ := run("-update"); c != 0 {
+		t.Fatal("update")
+	}
+	if c, out := run(); c != 0 {
+		t.Errorf("after the update of match_caveat: %s", out)
 	}
 	if after, _ := os.ReadFile(basePath); bytes.Equal(first, after) {
 		t.Error("the baseline was not rewritten")

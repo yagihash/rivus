@@ -186,3 +186,13 @@ Dart の行の数(前 → 後): `implicit_no_edge` 13 → 0、`implicit_edge` 69
 上の 2 行(`constructorreference` 39:11、`fielddeclaration` 14:20)は、案 (1) で、`benchcmp` の側で合わせた(rivus の辺の位置は変えていない)。`implicit` の `kind: lazy-init` と `kind: std-callback` で、辺が無い行に限り、`extra` になるはずの辺のうち、呼び先が同じで同じ文の中にあるものを、その行の辺とみなす(`lazy-init` は辺の行が `stmt` の行と同じ、`std-callback` は行が `stmt` を持たないので `site` の行かその 1 つ前。`scripts/benchcmp/README.md`)。
 
 数(Dart。Go と Rust は動かない): `extra` 23 → 21、`implicit_edge` 79 → 81、`implicit_uncertain` 12 → 10。動いた行は `constructorreference` 40:8(`implicit_uncertain` → `implicit_edge`)と 39:11 の `extra`、`fielddeclaration` 22:17(`implicit_uncertain` → `implicit_edge`)と 14:20 の `extra` だけ。`fielddeclaration` 25:18(`static`)は辺が無いので、`implicit_uncertain` のまま。
+
+### 案 1(a)を直した: mixin のメソッドを受け手の静的な型で引く(G17)
+
+`ma.who()`(`ma` の型は `MA = Mid with A`)の候補に `B.who` が入っていたのは、`MethodInvocation` の呼び出しの候補を、解決したメソッドの宣言元(mixin `A`)のサブタイプから作っていたため(`Program.candidates` の `receiver` が `null` で、`A` を適用するほかのクラス `class AB = Base with A, B;` が `B.who` を継ぐ)。`extractor/dart/lib/exprs.dart` の `_staticReceiverClass` で、受け手の式の静的な型(`MA`)が宣言元のサブタイプなら、それを `receiver` にして候補を作る(`MA` とそのサブタイプの実装だけ)。`this` や `super`、型が無い・クラスでない・拡張型の受け手は、これまでどおり宣言元から作る。
+
+消えた行(4 行。ほかの行は 1 行も動かない): `classtypealias` 64:19、`mixindeclaration` 80:19、`mixinonclause` 66:19、`withclause` 66:19 → `B.who`(interface)。
+
+数(Dart。Go と Rust は動かない): `extra` 21 → 17。`edge` 303、`implicit_edge` 81、`static_edge` 109、`silent_miss` 0、`implicit_no_edge` 0、`static_silent_miss` 0 は同じ。値の流れ(`-numeric-taint` 付きと、`BENCH_FLOW_FLAGS=default` の既定のフラグ)の Dart の `rows.tsv` は、前後で同じ。
+
+案 2(関数型で絞る 2 行)は残した。候補は `internal/valuecalls` の `resolve` → `funcsOf` が、`Object o = name; ... o = inc;` の φ をたどって見つける(`name` も `o` に流れるので候補に入る)。IR には関数の型が無い(Dart の extractor の `typeId` は、関数型を全部 `Function` にする)ので、絞るには、呼ばれる値の宣言の関数型と、候補の関数の型を IR に足し(`rivus.ir/3` に上げる)、`internal/valuecalls` で合わない候補を外すことになる。版を上げると 3 つの extractor と読み手の全部にかかるので、別のタスクにする。
