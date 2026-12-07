@@ -64,6 +64,7 @@ rivus graph callers -C . lib.Sink
 | プロジェクトを解析する、フラグを選ぶ、時間やメモリを抑える | `references/analyze.md` |
 | 出力を読む: finding、経路、uncertainty、`summary` | `references/output.md` |
 | 呼び出しの関係を引く(`index`、`graph`、`resolve`) | `references/graph.md` |
+| grep で見つけた所から、呼び出し元・source・sink まで追い込む | `references/grep-graph.md` |
 | 独自の source と sink、ルールを足す、外から差し込む | `references/rules.md` |
 | モデルのない関数を調べる(`models coverage` など) | `references/models.md` |
 | 出力の `stats` の欄を読む | `references/stats.md` |
