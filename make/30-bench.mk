@@ -14,7 +14,7 @@ bench: build ## the tables of Go and Dart, a table for each language (Markdown):
 	@bench="$(or $(BENCH),$(RIVUS_BENCH))"; [ -n "$$bench" ] || { echo "make bench: BENCH=<checkout of rivus-bench> (or RIVUS_BENCH) is not set"; exit 1; }; \
 	go run ./scripts/benchcmp -bench "$$bench" -rivus "$(CURDIR)/rivus" -lang go,dart
 
-bench-flow: build ## the rows (rows.tsv) and the counts (summary.md) of the flow of values in BENCH_OUT (bench-out), with rivus-bench at the commit of scripts/bench/rivus-bench.version (RIVUS_BENCH=<checkout> to use yours; BENCH_LANGS=go,dart)
+bench-flow: build ## the rows (rows.tsv) and the counts (summary.md) of the flow of values in BENCH_OUT (bench-out), with rivus-bench at the commit of scripts/bench/rivus-bench.version (RIVUS_BENCH=<checkout> to use yours; BENCH_LANGS=go,dart (the default; go,dart,rust adds Rust, which needs the pinned nightly and the Rust extractor))
 	bash scripts/bench/flow.sh "$(or $(BENCH_OUT),bench-out)"
 
 bench-baseline: ## rewrite scripts/bench/baseline.json with the counts of the rows in BENCH_OUT (bench-out, from `make bench-flow`; the languages it does not hold are kept): commit the file in the change that made the numbers better
@@ -25,5 +25,5 @@ bench-baseline-default: ## rewrite scripts/bench/baseline-default.json with the 
 	@[ -s "$(or $(BENCH_OUT),bench-out)/default/rows.tsv" ] || { echo "make bench-baseline-default: run BENCH_FLOW_FLAGS=default make bench-flow BENCH_OUT=$(or $(BENCH_OUT),bench-out)/default first"; exit 1; }
 	go run ./scripts/benchcmp ratchet -update -rows "$(or $(BENCH_OUT),bench-out)/default/rows.tsv" -baseline scripts/bench/baseline-default.json
 
-bench-calls: build ## the rows (calls.tsv), the counts (calls.json) and calls-summary.md of the call graph against the calls of rivus-bench in BENCH_OUT (bench-out), with rivus-bench at the commit of scripts/bench/rivus-bench.version (RIVUS_BENCH=<checkout> to use yours; BENCH_LANGS=go,dart)
+bench-calls: build ## the rows (calls.tsv), the counts (calls.json) and calls-summary.md of the call graph against the calls of rivus-bench in BENCH_OUT (bench-out), with rivus-bench at the commit of scripts/bench/rivus-bench.version (RIVUS_BENCH=<checkout> to use yours; BENCH_LANGS=go,dart (the default; go,dart,rust adds Rust, which needs the pinned nightly and the Rust extractor))
 	bash scripts/bench/calls.sh "$(or $(BENCH_OUT),bench-out)"

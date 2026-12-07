@@ -72,7 +72,7 @@ finding の一致は、source と sink の**ファイル(名前)・行・列**�
 
 ## ラチェット
 
-`scripts/bench/baseline.json` は基準のファイル。言語(`go`、`dart`)ごとに、`rows.tsv` の次の行数を持つ。
+`scripts/bench/baseline.json` は基準のファイル。言語(`go`、`dart`、`rust`)ごとに、`rows.tsv` の次の行数を持つ(Rust は G15 で入れた。既定のフラグの `baseline-default.json` では Rust の `match` が 0、`silent_miss` が 299 のまま基準にしてある)。
 
 | 数 | 役割 |
 | --- | --- |
@@ -207,7 +207,7 @@ make bench-calls        # scripts/bench/calls.sh: rivus-bench at the commit of r
 
 ### 呼び出しのラチェット(G8)
 
-`scripts/bench/calls-baseline.json` は呼び出しの基準のファイル。言語(`go`、`dart`)ごとに、`calls.json` の次の数を持つ。値の流れのラチェット(上の「ラチェット」)と同じ作りで、`benchcmp calls-ratchet` が判定する。
+`scripts/bench/calls-baseline.json` は呼び出しの基準のファイル。言語(`go`、`dart`、`rust`)ごとに、`calls.json` の次の数を持つ(Rust は G15 で入れた)。値の流れのラチェット(上の「ラチェット」)と同じ作りで、`benchcmp calls-ratchet` が判定する。
 
 | 数 | 向き | 扱い |
 | --- | --- | --- |
@@ -625,4 +625,4 @@ G13 の節の表との差は Dart の 3 欄だけ: 暗黙: edge 77 → 79、暗�
 
 ## Rust
 
-`-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(CI の常のジョブには入れていない。`baseline.json` にも無い)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。
+`-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(3 つの基準 `baseline.json`、`baseline-default.json`、`calls-baseline.json` には Rust を入れた(G15)。`BENCH_LANGS` の既定は `go,dart` のまま: 手元の `make bench-flow` に Rust の道具(nightly と抽出器)を要求しないため。Rust も測るときは `BENCH_LANGS=go,dart,rust` を渡す。言語ごとに分けた CI のジョブは `-langs` で自分の言語だけ基準と比べる)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。

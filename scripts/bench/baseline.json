@@ -10,5 +10,11 @@
     "false_positive": 0,
     "match": 357,
     "match_caveat": 75
+  },
+  "rust": {
+    "silent_miss": 360,
+    "false_positive": 8,
+    "match": 256,
+    "match_caveat": 93
   }
 }
