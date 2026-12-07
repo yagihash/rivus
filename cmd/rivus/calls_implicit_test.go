@@ -21,7 +21,7 @@ func implicitCalls(t *testing.T, src string) map[int]struct {
 } {
 	t.Helper()
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "go.mod"), "module example.com/c\n\ngo 1.21\n")
+	write(t, filepath.Join(dir, "go.mod"), "module example.com/c\n\ngo 1.23\n")
 	write(t, filepath.Join(dir, "fixture.go"), src)
 	db := filepath.Join(dir, "g.db")
 	runIn(t, binary, dir, nil, "index", "-graph", db, "./...")
@@ -37,7 +37,7 @@ func implicitCalls(t *testing.T, src string) map[int]struct {
 		}
 		var line int
 		if _, err := fmtSscanSite(l.Site, &line); err != nil {
-			continue
+			line = 0 // a call that has no place in the source (the call of an iterator by a range over a function)
 		}
 		r := out[line]
 		switch {
@@ -152,7 +152,11 @@ func param(x any, xs ...any) {
 		{"Println(x)", nil, true},
 		{"Println(xs...)", nil, true},
 	} {
-		r := got[implicitLineOf(t, src, c.text)]
+		line := 0
+		if c.text != "" {
+			line = implicitLineOf(t, src, c.text)
+		}
+		r := got[line]
 		if strings.Join(r.Callees, ",") != strings.Join(c.callees, ",") || (len(r.Unresolved) > 0) != c.unknown {
 			t.Errorf("%s: callees %v, unresolved %v; want callees %v, unknown %v", c.text, r.Callees, r.Unresolved, c.callees, c.unknown)
 		}
@@ -202,7 +206,11 @@ func param(err error) {
 		{"errors.Is(Base{}", nil, false}, // Base has no Is and no Unwrap: nothing to call, and the chain ends
 		{"errors.Is(err", nil, true},
 	} {
-		r := got[implicitLineOf(t, src, c.text)]
+		line := 0
+		if c.text != "" {
+			line = implicitLineOf(t, src, c.text)
+		}
+		r := got[line]
 		if strings.Join(r.Callees, ",") != strings.Join(c.callees, ",") || (len(r.Unresolved) > 0) != c.unknown {
 			t.Errorf("%s: callees %v, unresolved %v; want callees %v, unknown %v", c.text, r.Callees, r.Unresolved, c.callees, c.unknown)
 		}
@@ -213,23 +221,89 @@ func param(err error) {
 // (a call graph does not leave the edge out in silence), and a function without a function value in its arguments does not.
 func TestGraphCallsFuncValueToLibraryIsUnresolved(t *testing.T) {
 	t.Parallel()
-	got := implicitCalls(t, `package main
+	src := `package main
 
 import (
+	"strings"
+	"time"
+)
+
+func main() {
+	time.AfterFunc(time.Second, func() {})
+	_ = strings.ToUpper("x")
+}
+`
+	got := implicitCalls(t, src)
+	if r := got[implicitLineOf(t, src, "time.AfterFunc")]; len(r.Unresolved) == 0 || len(r.Callees) != 0 {
+		t.Errorf("time.AfterFunc(d, func) is not marked: %+v", r)
+	}
+	if r := got[implicitLineOf(t, src, "strings.ToUpper")]; len(r.Unresolved) != 0 {
+		t.Errorf("strings.ToUpper has a mark: %+v", r)
+	}
+}
+
+// What the functions of sort, slices and strings call: the methods of sort.Interface, the function value that is given (a function literal,
+// through a variable too, or a declared function). A function value that is not known (a parameter) is marked.
+func TestGraphCallsSortSlicesStringsImplicit(t *testing.T) {
+	t.Parallel()
+	src := `package main
+
+import (
+	"slices"
 	"sort"
 	"strings"
 )
 
+type S []int
+
+func (s S) Len() int           { return len(s) }
+func (s S) Less(i, j int) bool { return s[i] < s[j] }
+func (s S) Swap(i, j int)      { s[i], s[j] = s[j], s[i] }
+
+func up(r rune) rune { return r }
+
 func main() {
-	s := []int{2, 1}
+	s := S{3, 1, 2}
+	sort.Sort(s)
+	sort.IsSorted(s)
 	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
-	_ = strings.ToUpper("x")
+	pred := func(v int) bool { return v > 1 }
+	_ = slices.IndexFunc(s, pred)
+	_ = strings.Map(up, "x")
+	sort.Search(3, func(i int) bool { return true })
 }
-`)
-	if len(got[10].Unresolved) == 0 {
-		t.Errorf("sort.Slice(s, func) has no mark: %+v", got[10])
+
+func param(s []int, f func(int, int) int) {
+	slices.SortFunc(s, f)
+}
+
+func iter(s []int) {
+	for range slices.Values(s) {
 	}
-	if len(got[11].Unresolved) != 0 {
-		t.Errorf("strings.ToUpper has a mark: %+v", got[11])
+}
+`
+	got := implicitCalls(t, src)
+	for _, c := range []struct {
+		text    string
+		callees []string
+		unknown bool
+	}{
+		{"sort.Sort(s)", []string{"(example.com/c.S).Len", "(example.com/c.S).Less", "(example.com/c.S).Swap"}, false},
+		{"sort.IsSorted(s)", []string{"(example.com/c.S).Len", "(example.com/c.S).Less"}, false},
+		{"sort.Slice(", []string{"example.com/c.main$1"}, false},
+		{"slices.IndexFunc(", []string{"example.com/c.main$2"}, false},
+		{"strings.Map(", []string{"example.com/c.up"}, false},
+		{"sort.Search(", []string{"example.com/c.main$3"}, false},
+		{"slices.SortFunc(", nil, true},
+		{"", []string{"example.com/c.iter$1"}, false}, // the call of the iterator has no place in the source
+	} {
+		line := 0
+		if c.text != "" {
+			line = implicitLineOf(t, src, c.text)
+		}
+		r := got[line]
+		if strings.Join(r.Callees, ",") != strings.Join(c.callees, ",") || (len(r.Unresolved) > 0) != c.unknown {
+			t.Errorf("%s: callees %v, unresolved %v; want callees %v, unknown %v", c.text, r.Callees, r.Unresolved, c.callees, c.unknown)
+		}
 	}
 }

@@ -69,6 +69,8 @@ v0.3.0 からは、rivus-bench が本体の無いコンストラクタの一覧(
 
 明示の呼び出しの `silent_miss` は、Go も Dart も 0(Go の `errors.Unwrap` の結果の `u.Error()` は #866 で `uncertain` になり、Dart の mixin の `super.who()` は #865、パターンの `for` は #867 で `edge` になった)。暗黙の呼び出しで辺の無い行(Go 30、Dart 22)は、G12 で「呼ぶ位置に uncertainty がある」`implicit_uncertain`(Go 4、Dart 9)と、「辺も uncertainty も無い」`implicit_no_edge`(Go 26、Dart 13)に分けた(分類の付け替えだけで、`edge`、`implicit_edge`、明示の行は動かない)。G12 の終わりの条件は後者が 0 になること。Go の `implicit_no_edge` 26 行の内訳は 4 + 11 + 3 + 7 + 1、Dart の 13 行は 1 + 4 + 2 + 2 + 4(同じ内容を `scripts/benchcmp/README.md` の「G9 のあとの main の呼び出しの数字」にも書く)。
 
+**G12 のあと(Go)**: 下の Go の表のうち、`implicit_no_edge` と `implicit_uncertain` の行(fmt、errors、sort、slices、strings、range-over-func の標準ライブラリのイテレータ。計 30 行)は、全部 `implicit_edge` になった(`implicit_no_edge` 0、`implicit_uncertain` 0、`implicit_edge` 89、`edge` 172、`extra` 3)。表に書いた原因は、G12 の直しの前のもの。直しは `internal/frontend/goir/stdcalls.go`(標準ライブラリの関数の表と、引数の型・関数値の読み取り)と、`rivus graph calls` の `implicit` の辺・`implicit_callee_unknown` の印。
+
 ### Go
 
 | 数 | class | 内訳 | 原因 |
