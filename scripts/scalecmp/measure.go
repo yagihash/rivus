@@ -20,9 +20,10 @@ type Run struct {
 	WallMS          int64 `json:"wall_ms"`           // the process, seen from outside
 	PeakMemoryBytes int64 `json:"peak_memory_bytes"` // summary.memory_peak_bytes of rivus
 	// Of the shapes of Dart and Rust only (the wall time of the command; see graph.go): rivus index, rivus graph callers, rivus graph path.
-	IndexMS   int64 `json:"index_ms,omitempty"`
-	CallersMS int64 `json:"graph_callers_ms,omitempty"`
-	PathMS    int64 `json:"graph_path_ms,omitempty"`
+	// Pointers: nil is "not a run that pulls a graph" (the fields are left out); 0 is a measured 0 ms and stays in the JSON.
+	IndexMS   *int64 `json:"index_ms,omitempty"`
+	CallersMS *int64 `json:"graph_callers_ms,omitempty"`
+	PathMS    *int64 `json:"graph_path_ms,omitempty"`
 }
 
 // rivusArgs: -workers is fixed, because some counts depend on it; -no-deps and -lang go keep the

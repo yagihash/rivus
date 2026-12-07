@@ -96,8 +96,8 @@ func writeGraphTimes(w io.Writer, rep *Report) {
 	var rows []string
 	for _, s := range rep.Shapes {
 		for _, r := range s.Runs {
-			if r.IndexMS > 0 || r.CallersMS > 0 || r.PathMS > 0 {
-				rows = append(rows, fmt.Sprintf("| %s | %d | %d | %d | %d |", s.Name, r.N, r.IndexMS, r.CallersMS, r.PathMS))
+			if r.IndexMS != nil || r.CallersMS != nil || r.PathMS != nil {
+				rows = append(rows, fmt.Sprintf("| %s | %d | %s | %s | %s |", s.Name, r.N, msOrDash(r.IndexMS), msOrDash(r.CallersMS), msOrDash(r.PathMS)))
 			}
 		}
 	}
@@ -112,4 +112,12 @@ func writeGraphTimes(w io.Writer, rep *Report) {
 	for _, row := range rows {
 		fmt.Fprintln(w, row)
 	}
+}
+
+// msOrDash: a time that was not measured (a step that failed before it) is "-", not 0.
+func msOrDash(p *int64) string {
+	if p == nil {
+		return "-"
+	}
+	return fmt.Sprint(*p)
 }
