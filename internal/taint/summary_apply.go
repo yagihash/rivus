@@ -145,7 +145,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				for _, l := range cc.rd.throw {
 					dsts = append(dsts, Loc{l.Root, l.Path + o.Path})
 				}
-			} else if !cc.made {
+			} else if !cc.made || cc.throwsUp {
 				dsts = []Loc{{excRoot(), o.Path}}
 			}
 		case OutParam:

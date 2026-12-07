@@ -38,6 +38,10 @@ func (s *state) applyImplicit(cc *callCtx) {
 	if c.ImplicitUnknown {
 		s.newNote(cc.in, KindDynamicDispatch, cc.sym+" calls methods of its operand that rivus cannot tell: the type of the operand is not known, or a value inside it may be printed through its own methods", cc.sym)
 	}
+	// What the method throws is the panic of the call, unless the library recovers it (fmt does; sort and errors do not).
+	// The Go extractor draws no exception edge today (HasExceptions is false for Go), so this has no effect on Go yet:
+	// it is what the throw does once a Go panic reaches a handler.
+	recovers := ir.StdCallRecoversPanic(cc.sym)
 	var ids []string
 	for _, id := range c.Implicit {
 		ids = append(ids, string(id))
@@ -54,7 +58,7 @@ func (s *state) applyImplicit(cc *callCtx) {
 			for k := 1; k < len(args); k++ {
 				args[k] = &sg.Value{Kind: sg.KUndef} // what the library hands the method is not known
 			}
-			x := &callCtx{in: cc.in, args: args, roots: cc.roots, sym: cc.sym, rd: &redirect{}, made: true}
+			x := &callCtx{in: cc.in, args: args, roots: cc.roots, sym: cc.sym, rd: &redirect{}, made: true, throwsUp: !recovers}
 			s.applySummary(x, fn, nil, nil, nil)
 		}
 	}

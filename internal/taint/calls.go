@@ -20,6 +20,9 @@ type callCtx struct {
 	// made: the closure's summary is applied where the closure is made (C-7), not at a call: what
 	// it throws goes to no handler here, and it has no result to give.
 	made bool
+	// throwsUp: a panic of the function applied (OutThrow) goes to the caller's handler although the call is made(): the
+	// standard library function that calls it does not recover it (ir.StdCallRecoversPanic).
+	throwsUp bool
 	// rd: the callback of a row of calls, whose outputs go where the row says (callrows.go)
 	rd *redirect
 	// noResult: the body is read for what it does to the sinks, the arguments, the receiver and
