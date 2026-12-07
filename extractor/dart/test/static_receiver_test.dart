@@ -60,4 +60,18 @@ void main() { print(run(MA())); }
 ''', 'run', 'who');
     expect(calls.single['candidates'], [id('A.who'), id('Base.who'), id('Mid.who')]);
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('a method that the SDK declares, on a receiver of a class of the project: not a direct call', () async {
+    final calls = await callsIn('''
+class Mine {}
+class Sub extends Mine { String toString() => 'sub'; }
+String run(Mine m) => m.toString();
+void main() { print(run(Sub()) + run(Mine())); }
+''', 'run', 'toString');
+    expect(calls, hasLength(1));
+    // a Mine runs Object.toString, which is not read: one candidate here is not the one callee
+    expect(calls.single['kind'], 'dynamic');
+    expect(calls.single.containsKey('closed_world'), isFalse);
+    expect(calls.single['candidates'], [id('Sub.toString')]);
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }
