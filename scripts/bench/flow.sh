@@ -3,7 +3,7 @@
 # Usage: scripts/bench/flow.sh [output directory (default: bench-out)]
 # Writes <dir>/rows.tsv (a line per row of the ground truth) and <dir>/summary.md (the counts, headed by the commit of rivus and the one of rivus-bench).
 # The combos of rivus-bench (combos/<lang>/, v0.6.0: the syntax of a row inside a context) are measured after them (benchcmp combos): <dir>/combo-rows.tsv,
-# <dir>/combo-calls.tsv (not with BENCH_FLOW_FLAGS=default), <dir>/combos.json, and a section of summary.md of their own (never added to the counts above; no ratchet yet).
+# <dir>/combo-calls.tsv (not with BENCH_FLOW_FLAGS=default), <dir>/combos.json, and a section of summary.md of their own (never added to the counts above; their ratchet, scripts/bench/combos-baseline.json, is checked by scripts/ci/bench-combos.sh).
 # BENCH_ANALYSIS_DIR (optional): where the output of rivus analyze is kept.
 # BENCH_FLOW_FLAGS=default measures without -numeric-taint and only the rows of type string (benchcmp -default-flags); the default (numeric) measures all rows with -numeric-taint.
 # BENCH_LANGS (default go,dart; go,dart,rust measures Rust too, which needs the pinned nightly and the Rust extractor, see rust-lockfiles.sh) is the list of languages: a language that cannot be run here fails the run, it is never skipped. RIVUS_BENCH: see fetch.sh.
