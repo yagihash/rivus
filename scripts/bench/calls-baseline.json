@@ -6,7 +6,7 @@
     "implicit_edge": 81,
     "static_edge": 109,
     "static_silent_miss": 0,
-    "extra": 17
+    "extra": 15
   },
   "go": {
     "silent_miss": 0,
