@@ -271,6 +271,12 @@ func (s *state) callBody(cc *callCtx) {
 		// that says `pure` leaves the body alone to say what happens.
 		fns, _ := s.callees(ci)
 		s.noteDepBodies(ci, cc, fns)
+		if ci.Callee.Kind == ir.CalleeDynamic && len(fns) == 0 {
+			// The call has no candidate (the value came out of a library whose body is not read: errors.Unwrap): the model is
+			// all that says what happens, and the place says that the callee is not known, as for a call that has no model.
+			// It does not depend on what flows in, as the call graph's "no_candidates" does not.
+			s.noCandidates(cc)
+		}
 		if !hasOwnBody(fns) {
 			return
 		}
@@ -574,4 +580,13 @@ func (s *state) variadicElems(v *sg.Value) []*sg.Value {
 		}
 	}
 	return out
+}
+
+// noCandidates records, at a call through an interface that has no candidate and whose method has a model, the dynamic_dispatch
+// that an unmodelled call gets in callBody (the same attributable_to): the model says what the unknown implementations do, and
+// the place says that no implementation is known.
+func (s *state) noCandidates(cc *callCtx) {
+	d := s.newNote(cc.in, KindDynamicDispatch, "call through an interface or function value", cc.sym)
+	d.Detail = "no implementation is known: the implementations are outside the loaded code; the model of the interface method says what they do"
+	d.AttributableTo = AttributableRivus
 }
