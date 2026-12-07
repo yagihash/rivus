@@ -63,3 +63,15 @@ func Funcs() {
 		return false
 	})
 }
+
+// ImplicitUnknown: the type of the operand is not known (an `any` parameter), so fmt may call any method of it. The call
+// says so (dynamic_dispatch), and what it prints still goes to its result: the flow is not cut at the call.
+func printed(v any) string {
+	return fmt.Sprint(v) // @unknown_operand
+}
+
+func Unknown() {
+	src := lib.Source() // @source(std_unknown)
+	out := printed(src)
+	lib.Sink(out) // @sink(std_unknown)
+}

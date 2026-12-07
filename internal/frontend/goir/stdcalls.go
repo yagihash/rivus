@@ -20,6 +20,8 @@ import (
 // call may call more than those: the type of an operand is not known, or a value that the operand holds may be
 // printed through its own methods).
 //
+// Whether the function recovers the panic of the method it calls is told by ir.StdCallRecoversPanic (internal/ir/stdrecover.go).
+//
 // The table says what the function calls, not what a rule wants of it: a function that is not in it is not
 // known to call anything on what it is given (graphdb leaves a mark at the call when a function value goes to
 // a function without a body that the table does not name).
