@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/yagihash/rivus/internal/sandbox"
+	"github.com/yagihash/rivus/internal/testutil/nestedsandbox"
 )
 
 // TestSandboxedBuildScriptCannotEscape: a build script that is hostile on purpose (extractor/rust/test/hostile_sandbox) runs the probe
@@ -234,6 +235,7 @@ path = "src/main.rs"
 
 // SBX-4: a child that writes a terminal control sequence to its standard error, under the sandbox, and the stage that reports it.
 func TestSandboxChildStderrHasNoControlCharacter(t *testing.T) {
+	nestedsandbox.Skip(t)
 	if _, err := exec.LookPath("sandbox-exec"); err != nil {
 		t.Skip("no sandbox-exec")
 	}
