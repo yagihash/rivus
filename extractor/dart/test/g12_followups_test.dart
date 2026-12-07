@@ -18,11 +18,13 @@ void main() {
   }
 
   /// The `callee` maps of the calls in each function (short name -> callees).
-  Future<Map<String, List<Map<String, dynamic>>>> run({List<String> depDirs = const []}) async {
-    final r = await Process.run(Platform.resolvedExecutable, ['pub', 'get', '--offline'], workingDirectory: dir.path);
+  /// [app] is the directory of the project under the temporary one ('' for the temporary one itself).
+  Future<Map<String, List<Map<String, dynamic>>>> run({List<String> depDirs = const [], String app = ''}) async {
+    final root = p.join(dir.path, app);
+    final r = await Process.run(Platform.resolvedExecutable, ['pub', 'get', '--offline'], workingDirectory: root);
     expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
     final out = StringBuffer();
-    await extract(dir.path, out, depDirs: depDirs);
+    await extract(root, out, depDirs: depDirs);
     final res = <String, List<Map<String, dynamic>>>{};
     for (final m in const LineSplitter().convert(out.toString()).map((l) => jsonDecode(l) as Map<String, dynamic>).where((m) => m['kind'] == 'func')) {
       final id = (m['func']['id'] as String).split('#').last;
@@ -58,15 +60,16 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('a mixin super that no application resolves is not a static edge to the `on` type', () async {
-    // `Base` is a class of a dependency that is not read, so no application of `M` that the program has resolves the `super`
-    write('pubspec.yaml', 'name: app\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  dep:\n    path: dep\n');
+    // `Base` is a class of a dependency that is not read, so no application of `M` that the program has resolves the `super`.
+    // The dependency lies outside the project's directory: one under it (`path: dep`) is the project's own code, and is read.
+    write('app/pubspec.yaml', 'name: app\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  dep:\n    path: ../dep\n');
     write('dep/pubspec.yaml', 'name: dep\nenvironment:\n  sdk: ^3.0.0\n');
     write('dep/lib/dep.dart', 'class Base { String who() => "b"; }\n');
-    write('lib/main.dart', "import 'package:dep/dep.dart';\n"
+    write('app/lib/main.dart', "import 'package:dep/dep.dart';\n"
         'mixin M on Base { String who() => super.who(); }\n'
         'class A extends Base with M {}\n'
         'void main() {}\n');
-    final c = await run();
+    final c = await run(app: 'app');
     final k = c['M.who']!.single;
     expect(k['kind'], 'dynamic');
   }, timeout: const Timeout(Duration(minutes: 2)));
