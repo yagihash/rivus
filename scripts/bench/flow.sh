@@ -31,17 +31,10 @@ case ",$langs," in
   *,rust,*) "$ROOT/scripts/bench/rust-lockfiles.sh" "$bench" ;;
 esac
 
-# Dart: the extractor is compiled here unless one is named or is on PATH (benchcmp does not compile it: it says Dart was NOT run).
+# Dart: the extractor is made from this source (dart-extractor.sh) unless one is named; a rivus-dart on PATH is not used, it may be an old one and the
+# counts then differ (benchcmp does not compile it: it says Dart was NOT run).
 case ",$langs," in
-  *,dart,*)
-    if [ -z "${RIVUS_DART_EXTRACTOR:-}" ] && ! command -v rivus-dart >/dev/null 2>&1; then
-      exe=${BENCH_CACHE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/rivus-bench-cache}/dart/rivus-dart
-      mkdir -p "$(dirname "$exe")"
-      (cd extractor/dart && dart pub get --enforce-lockfile >&2 \
-        && dart compile exe "-DRIVUS_SRC_HASH=$(cd "$ROOT" && go run ./scripts/extractor-hash dart)" bin/rivus_dart.dart -o "$exe" >&2)
-      export RIVUS_DART_EXTRACTOR=$exe
-    fi
-    ;;
+  *,dart,*) RIVUS_DART_EXTRACTOR=$(scripts/bench/dart-extractor.sh); export RIVUS_DART_EXTRACTOR ;;
 esac
 
 mkdir -p "$out"

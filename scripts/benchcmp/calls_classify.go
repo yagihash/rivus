@@ -162,6 +162,7 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 		}
 		for _, i := range take {
 			used[i] = true
+			ran[res.Edges[i].CalleeID] = true // the callee ran, as the one of a line that matches (the line is implicit, never derived: static)
 		}
 		if len(take) > 0 {
 			rows[ri].Class, rows[ri].Detail = CallImplicitEdge, kinds
