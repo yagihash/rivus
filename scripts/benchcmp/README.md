@@ -573,6 +573,53 @@ main 104d487f の CI の run https://github.com/yagihash/rivus/actions/runs/4776
 - 「2 回で一致」は、#913 の行 1 つと、その前の 4 回の行の `work` が同じ、という意味でしか確かめていない(同じコミットを 2 回測った行は `history.jsonl` に無い)。
 - #913 で `testdata/go-scale/expected` の `dynamic_dispatch` が増えた(`all-w1.json` 93 → 104。`stderr-w1.json` +8、`types-w1.json` +1、`typeschain-w1.json` +1。差の 1 は内訳を確かめていない)のは、`ImplicitUnknown` の呼び出し(operand の型が分からない `fmt` などの呼び出し)に uncertainty を出すようにしたためで、finding は増えていない。
 
+### B と D のあとの main の数字(G13 の終わりの条件 (B)(D) の確認)
+
+G13 の終わりの条件に足された (B)(暗黙の呼び先の戻り値が、呼んだ側の結果に流れる。#919、00168)と (D)(Dart のコアライブラリのコールバックの閉包への辺が graph に出る。#918、00169)を照合した。main の SHA と CI の run:
+
+- D のあと: 0febf3e9(#918 のマージ)。CI の run https://github.com/yagihash/rivus/actions/runs/47774883420 は success。Pages(`history.jsonl`)に行がある。
+- B のあと: 04b0ff58(#919 のマージ。D も入っている)。CI の run https://github.com/yagihash/rivus/actions/runs/47778131095 と pages の run https://github.com/yagihash/rivus/actions/runs/47778131031 は、この節を書いた時点で in_progress だった(下の「確かめていないこと」)。
+
+#### 1. B: Go と Dart のケースがあり、テストが固定している
+
+- Go: `testdata/go/cases/stdcallsret/stdcallsret.go`(`Sprintf`、`Println`、`Errorf`、`Fprintf`、`Unwrap`、`Clean`)を `internal/taint/cases_stdcallsret_test.go` の `TestCaseStdCallsRet` が固定している。`fmt` の `String()` / `Error()` と `Errorf`、`errors.Unwrap` を含む。コードは `internal/taint/implicitcalls.go`。
+- Dart: `testdata/dart/cases/interpb`(補間の `toString` が source を返し、補間の文字列が sink へ)を `cmd/rivus/dart_interpb_test.go` の `TestDartInterpolationToStringResult` が固定している。Dart の extractor が補間の `toString` の戻り値を補間の文字列の部品に足す。
+- Dart のテストは `RIVUS_DART` が要るので、このタスクの sandbox では走らせていない(CI の `test` が走らせる)。
+
+#### 2. D: Dart のコールバックの graph の辺
+
+- `testdata/dart/cases/stdcallbacks` を `cmd/rivus/dart_stdcallbacks_test.go` の `TestDartGraphCallsCoreCallbacks` が固定している(`forEach`、`map`、`where`、`sort`、tear-off、`Ctor.new`)。
+- 辺はモデルの `calls` の行から作られる: `internal/graphdb/dartcalls.go` の `dartCallbackSelectors` が built-in のモデルの `calls` の行(`fn: argN`)を一度だけ読んで表にし、`dartImplicit` が呼びの引数の関数値からその辺を作る。呼び元は `internal/graphdb/implicit.go:21`。関数値が決まらないときは `implicit_callee_unknown` の uncertainty。
+
+#### 3. 値の流れの基準のファイル
+
+0febf3e9 の `bench-flow`(`-numeric-taint` つき)と `bench-flow-default` は success(`ci-ok` も success)。基準のファイルは G13 の節(104d487f)のあとに、B のタスクで 2 行だけ変わった(3430a54a):
+
+- `baseline.json`(整数の行、`-numeric-taint` つき): Go の `match` 355 → 357。
+- `baseline-default.json`(既定のフラグの文字列の行): Go の `match` 162 → 163。
+- どちらも**良くなる向き**で、B が `String()` / `Error()` の戻り値を結果に流すので、正しく検出する行が増えた。ラチェットは悪くなる向きだけを落とすので、基準を上げた。Dart の基準は変わらない。
+- `silent_miss` と `false_positive` は、`history.jsonl` の 104d487f から 0febf3e9 までの 6 行のすべてで 0(`total`。Go も Dart も含む)。`uncertain_miss` 14 と `uncertain_false_positive` 12 も同じ。
+
+#### 4. 呼び出しの数字
+
+`calls-baseline.json` は 104d487f のあとに 1 か所だけ変わった(d54959df): Dart の `implicit_edge` 77 → 79。D で、コアライブラリのコールバックの暗黙の辺がベンチの行に 2 つ付いたため。`history.jsonl` の 0febf3e9 の行(`calls`):
+
+| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし | 静的: edge | 静的: uncertain | 静的: silent_miss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dart | 394 | 303 | 0 | 0 | 23 | 79 | 12 | 0 | 109 | 7 | 0 |
+| go | 264 | 172 | 3 | 0 | 3 | 89 | 0 | 0 | 0 | 0 | 0 |
+
+G13 の節の表との差は Dart の 3 欄だけ: 暗黙: edge 77 → 79、暗黙: uncertain 14 → 12、`extra` 22 → 23。暗黙の 2 行が uncertainty から辺になった(D の狙いどおり)。`extra` の +1 は、辺が新しく付いた呼び出しが、正解の行に無い呼び先も持つようになった数と読めるが、その行は特定していない(確かめていない)。`implicit_no_edge` と `static_silent_miss` は Go も Dart も 0。Go は表も 104d487f と同じ。
+
+#### 5. 規模の見張り(Pages)
+
+`history.jsonl`(0febf3e9 の行まで、146 行)の `scale` は、104d487f から 0febf3e9 までの 6 行のすべてで `ok: true`(`elapsed_seconds` は 22〜81)。共通の 10 の形(30 の測定)の `work` の値は 6 行で完全に同じで、仕事の量は動いていない。動いたのは測定の数だけ: 940ecf50 で Dart の 6 つの形(`dart-chain`、`dart-scc`、`dart-callsites`、`dart-nest`、`dart-dispatch`、`dart-closure`。別のタスクが足した)が加わり、16 の形、48 の測定になった。
+
+#### 確かめていないこと
+
+- B のあとの main(04b0ff58)の CI の結果と、Pages の `history.jsonl` の行(`scale`、`calls`、値の流れの数)。この節を書いた時点で run が in_progress で、`history.jsonl` の最後の行は 0febf3e9 だった。B のあとの数字は、基準のファイル(3430a54a で上げた)と 0febf3e9 までの行からは読めない。
+- 0febf3e9 のジョブのログ(`benchcmp ratchet: ok` の行)は、sandbox から取れなかった(`gh` のキャッシュに書けない)。ジョブの結論(success)と、`history.jsonl` の数字から照合した。
+
 ## Rust
 
 `-lang rust` / `BENCH_LANGS=rust` で Rust のフィクスチャを測る(CI の常のジョブには入れていない。`baseline.json` にも無い)。Dart と同じく行だけで比べる。必要なもの: `rivus-rust`(`-rust-extractor` か `RIVUS_RUST_EXTRACTOR`)と、その nightly。最初の 1 回の数字と条件は `scripts/bench/rust-first-numbers.md`。
