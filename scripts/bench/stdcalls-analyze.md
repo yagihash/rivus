@@ -181,16 +181,16 @@ func c_rvWalk() {
 | `fmt.Print` | `pure`(go-stdlib-more.yaml:19) | 黙って切れる | 結果なし | `c_fmtA_Print` |
 | `fmt.Println` | `pure`(go-stdlib-more.yaml:15) | 黙って切れる | 結果なし | `c_fmtA_Println`(A の `Error` / `Format`: `c_fmtM_Error`、`c_fmtM_Format` も黙って切れる) |
 | `fmt.Printf` | `pure`(go-stdlib-more.yaml:17) | 黙って切れる | 結果なし | `c_fmtA_Printf`(`%#v` の `GoString`: `c_fmtM_GoString` も黙って切れる) |
-| `fmt.Sprint` | `flows: args → result`(go-stdlib.yaml:100) | 黙って切れる | 黙って切れる | `c_fmtA_Sprint`、`c_fmtB_Sprint` |
-| `fmt.Sprintln` | `flows: args → result`(go-stdlib.yaml:103) | 黙って切れる | 黙って切れる | `c_fmtA_Sprintln`、`c_fmtB_Sprintln` |
-| `fmt.Sprintf` | `flows: args → result`(go-stdlib.yaml:97) | 黙って切れる | 黙って切れる | `c_fmtA_Sprintf`、`c_fmtB_Sprintf` |
-| `fmt.Fprint` | `flows: args → arg0.content`(go-stdlib.yaml:113)。sink の行は go-net-http.yaml:101 | 黙って切れる | 黙って切れる | `c_fmtA_Fprint`、`c_fmtB_Fprint` |
-| `fmt.Fprintln` | 同(go-stdlib.yaml:116、go-net-http.yaml:106) | 黙って切れる | 黙って切れる | `c_fmtA_Fprintln`、`c_fmtB_Fprintln` |
-| `fmt.Fprintf` | 同(go-stdlib.yaml:110、go-net-http.yaml:111) | 黙って切れる | 黙って切れる | `c_fmtA_Fprintf`、`c_fmtB_Fprintf` |
+| `fmt.Sprint` | `flows: args → result`(go-stdlib.yaml:100) | 黙って切れる | 直した(流れる) | `c_fmtA_Sprint`、`c_fmtB_Sprint` |
+| `fmt.Sprintln` | `flows: args → result`(go-stdlib.yaml:103) | 黙って切れる | 直した(流れる) | `c_fmtA_Sprintln`、`c_fmtB_Sprintln` |
+| `fmt.Sprintf` | `flows: args → result`(go-stdlib.yaml:97) | 黙って切れる | 直した(流れる) | `c_fmtA_Sprintf`、`c_fmtB_Sprintf` |
+| `fmt.Fprint` | `flows: args → arg0.content`(go-stdlib.yaml:113)。sink の行は go-net-http.yaml:101 | 黙って切れる | 直した(流れる) | `c_fmtA_Fprint`、`c_fmtB_Fprint` |
+| `fmt.Fprintln` | 同(go-stdlib.yaml:116、go-net-http.yaml:106) | 黙って切れる | 直した(流れる) | `c_fmtA_Fprintln`、`c_fmtB_Fprintln` |
+| `fmt.Fprintf` | 同(go-stdlib.yaml:110、go-net-http.yaml:111) | 黙って切れる | 直した(流れる) | `c_fmtA_Fprintf`、`c_fmtB_Fprintf` |
 | `fmt.Append` | モデルが無い。`unmodeled_library_call`(operand が source そのものなら、引数が結果へ行く推測の finding は出る: `c_fmtV_Append`) | uncertainty(`unmodeled_library_call`。暗黙の呼び先のことではない。finding は出ない) | 同(finding は出ない) | `c_fmtA_Append`、`c_fmtB_Append` |
 | `fmt.Appendln` | モデルが無い。同上 | uncertainty(同上) | 同上 | `c_fmtA_Appendln`、`c_fmtB_Appendln` |
 | `fmt.Appendf` | モデルが無い。同上 | uncertainty(同上) | 同上 | `c_fmtA_Appendf`、`c_fmtB_Appendf`、`c_fmtV_Appendf` |
-| `fmt.Errorf` | `flows: args → result`(go-stdlib.yaml:105) | 黙って切れる | 黙って切れる(注) | `c_fmtA_Errorf`、`c_fmtB_Errorf` |
+| `fmt.Errorf` | `flows: args → result`(go-stdlib.yaml:105) | 黙って切れる | 直した(流れる)(注) | `c_fmtA_Errorf`、`c_fmtB_Errorf` |
 
 注: `c_fmtB_Errorf` と `c_fmtV_Errorf` には `dynamic_dispatch` が付くが、これは sink に渡す式の `.Error()`(結果の interface のメソッド)に付くもので、`fmt.Errorf` の暗黙の呼び出しではない。
 
@@ -202,7 +202,7 @@ operand が `String()` などを持たない普通の値のときは、モデル
 | --- | --- | --- | --- | --- | --- |
 | `errors.Is` | stdChain | `pure`(go-pure.yaml:92) | `Is`、`Unwrap` の本体の sink | 黙って切れる(両方)。`-numeric-taint` では、呼び元に `numeric_stop`(結果が bool なので)。切れていることを言うものではない | `c_errIs_Is`、`c_errIs_Unwrap` |
 | `errors.As` | stdChain | `flows: arg0 → arg1`(go-stdlib-more.yaml:297) | `As`、`Unwrap` の本体の sink | 黙って切れる(両方) | `c_errAs_As`、`c_errAs_Unwrap` |
-| `errors.Unwrap` | stdChain | モデルが無い | `Unwrap` の本体の sink、`Unwrap` の戻り値(source)が結果へ | uncertainty(`unmodeled_library_call`)。finding は出ない(本体の sink にも、戻り値が結果へも)。戻り値の側は、sink の式の `.Error()` の `dynamic_dispatch` も付く | `c_errUnwrap_Unwrap`、`c_errUnwrap_result` |
+| `errors.Unwrap` | stdChain | モデルが無い | `Unwrap` の本体の sink、`Unwrap` の戻り値(source)が結果へ | uncertainty(`unmodeled_library_call`)。本体の sink には finding が出ない。戻り値が結果へ行く向きは直した(finding が出る)。戻り値の側は、sink の式の `.Error()` の `dynamic_dispatch` も付く | `c_errUnwrap_Unwrap`、`c_errUnwrap_result` |
 | `sort.Sort` | stdMethods | `pure`(go-stdlib-more.yaml:216) | `Len`、`Less`、`Swap` の本体の sink | 黙って切れる(3 つとも) | `c_sortSort_Less`、`c_sortSort_Swap`、`c_sortSort_Len` |
 | `sort.Stable` | stdMethods | モデルが無い | `Less` の本体の sink | uncertainty(`unmodeled_library_call`)。finding は出ない | `c_sortStable_Less` |
 | `sort.IsSorted` | stdMethods | モデルが無い | `Less` の本体の sink | uncertainty(`unmodeled_library_call`)。finding は出ない | `c_sortIsSorted_Less` |
@@ -287,7 +287,7 @@ go-callbacks.yaml の `calls` を持つ行は 15 行。`stdRules` にもある�
 | 暗黙の呼び出し | 試した関数 | graph | analyze | 食い違い |
 | --- | --- | --- | --- | --- |
 | 補間の `toString`(A: `toString` の本体の sink) | `c_interpA`: `'x ${TA(src())}'`、`TA.toString` が `sink(v)` | 辺(`TA.toString`、interface、候補 1) | 流れる(finding) | なし |
-| 補間の `toString`(B: `toString` が source を返し、補間の文字列が sink へ) | `c_interpB`: `sink('x ${TB()}')`、`TB.toString` は `src()` を返す | 辺(`TB.toString`) | **黙って切れる**(finding なし。`unmodeled_library_call` は `TB.new` に付くもの) | あり。呼び先の戻り値が文字列に流れない(G12 の「戻り値は使わない」)。Go の fmt の B と同じ向き |
+| 補間の `toString`(B: `toString` が source を返し、補間の文字列が sink へ) | `c_interpB`: `sink('x ${TB()}')`、`TB.toString` は `src()` を返す | 辺(`TB.toString`) | 直した(流れる。finding が出る) | なし(直した)。呼び先の戻り値は補間の文字列に入る(`testdata/dart/cases/interpb`) |
 | パターンの `==`(定数パターン)と `<`(関係パターン) | `c_patConst`、`c_patRel` | 辺(`N.==`、`N.<`) | 流れる(finding) | なし |
 | 既定のコンストラクタ → 親のコンストラクタ、親のフィールドの初期化 | `c_superInit`: `class SubInit extends WithInit {}` | 辺(`SubInit.new`) | 流れる(finding) | なし |
 | リダイレクトのファクトリ | `c_redirect`: `factory D(String v) = D._;` | 辺(`D._`) | 流れる(finding) | なし |
@@ -356,3 +356,8 @@ Dart で直すとすれば、候補は (1) 補間の `toString` の戻り値を�
 
 - 手順 4: Go の `fmt` の結果へ、呼び先の戻り値(`String()` が source を返す)が流れる向き(B)。#913 は決めずに残した。
 - 手順 5: Dart の 2 つの食い違い(3 節)。(1) 補間の `toString` の戻り値が文字列に流れない。(2) `Iterable.forEach` などのコアライブラリのコールバックは、analyze にはモデルの `calls` の行があるが、graph に閉包への辺が無い。
+
+## B の向きを直した(G13)
+
+- Go: `internal/taint/implicitcalls.go` が、暗黙の呼び先の戻り値を、`fmt.Sprint*`・`Errorf`・`Append*` の結果、`fmt.Fprint*` の書き出し先(`arg0.content`)、`errors.Unwrap` の結果へ流す。`Print*` は結果が無い。stdChain の `errors.Is`(bool)・`errors.As`(ポインタに書く)と stdMethods(`sort.*`)は戻り値が結果に入らないので対象外。`testdata/go/cases/stdcallsret`。
+- Dart: extractor が補間の `toString` の戻り値を補間の文字列の部品に足す(値そのものも残す)。IR の版は上げない。`testdata/dart/cases/interpb`。

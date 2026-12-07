@@ -149,7 +149,10 @@ int _interpolation(FnLower f, StringInterpolation e) {
       case InterpolationExpression():
         final v = lowerExpr(f, el.expression);
         parts.add(v);
-        _implicitToString(f, v, el.expression.staticType, e);
+        // what `toString` returns is part of the string, beside the value (a value that holds a source makes the string
+        // tainted whatever the method does; a method that returns one does too)
+        final printed = _implicitToString(f, v, el.expression.staticType, e);
+        if (printed != null) parts.add(printed);
     }
   }
   return _concat(f, parts, e);
@@ -168,16 +171,16 @@ MethodElement? lookUpMethod(DartType? t, String name) {
 
 /// `'$x'` calls `x.toString()` when the string is built: a call at the string, made on what the type of `x` says (the
 /// `toString` it declares or inherits, and the ones that a subclass overrides it with). Said only for a class of the code, and when some code of the
-/// program is behind it: `'$n'` of an `int` is no call that anything follows. What the call returns is not used (the
-/// value itself goes on into the string, as it did before).
-void _implicitToString(FnLower f, int value, DartType? t, StringInterpolation e) {
+/// program is behind it: `'$n'` of an `int` is no call that anything follows. The call gives back its result (the caller
+/// puts it into the string, beside the value itself), or null when there is no call.
+int? _implicitToString(FnLower f, int value, DartType? t, StringInterpolation e) {
   final m = lookUpMethod(t, 'toString');
-  if (m == null) return;
+  if (m == null) return null;
   final cls = (t as InterfaceType).element;
   // a value that the SDK types (`Object`, a collection) may be any class: what it prints is not said here (that is every `toString` of the program)
-  if (cls.library.uri.scheme == 'dart') return;
-  if (!_hasBodyHere(f, m) && f.prog.candidates(m, cls).isEmpty) return;
-  _call(f, m, value, const [], null, e, f.pos(e), recvClass: cls);
+  if (cls.library.uri.scheme == 'dart') return null;
+  if (!_hasBodyHere(f, m) && f.prog.candidates(m, cls).isEmpty) return null;
+  return _call(f, m, value, const [], m.returnType, e, f.pos(e), recvClass: cls);
 }
 
 /// Reading a variable of the library, a static field or a `late` field whose initializer calls something runs the initializer, at the first read:

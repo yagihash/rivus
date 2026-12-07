@@ -8,7 +8,7 @@
   "go": {
     "silent_miss": 0,
     "false_positive": 0,
-    "match": 355,
+    "match": 357,
     "match_caveat": 75
   }
 }

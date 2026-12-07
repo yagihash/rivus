@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -14,8 +15,10 @@ import (
 // given (sort.Search) are not here: the rows of calls of the model say it (callrows.go), from the same table.
 //
 // Here each such method is applied as a call at the site: the operand is its receiver, and what it takes besides is
-// not known (nothing). What it returns is not used (as the interpolation of Dart: the value of a call that the
-// source does not write does not reach the result). When the extractor could not tell the type of an operand (or a
+// not known (nothing). What it returns goes where the library puts what it prints (implicitRetDest): the result of
+// fmt.Sprint*, Errorf and Append*, the content of the writer of fmt.Fprint*, the result of errors.Unwrap. The others do
+// not put it into their result (errors.Is and As answer a bool or fill a pointer, sort.* answers nothing of it; Print*
+// writes to stdout), so what the method returns is dropped there. When the extractor could not tell the type of an operand (or a
 // value inside what is printed may be printed through its own methods), the call says so, as a dynamic_dispatch.
 
 // applyImplicit applies the methods that the call makes in the code of the standard library.
@@ -42,6 +45,7 @@ func (s *state) applyImplicit(cc *callCtx) {
 	// The Go extractor draws no exception edge today (HasExceptions is false for Go), so this has no effect on Go yet:
 	// it is what the throw does once a Go panic reaches a handler.
 	recovers := ir.StdCallRecoversPanic(cc.sym)
+	rd := &redirect{ret: s.implicitRet(cc)}
 	var ids []string
 	for _, id := range c.Implicit {
 		ids = append(ids, string(id))
@@ -58,7 +62,7 @@ func (s *state) applyImplicit(cc *callCtx) {
 			for k := 1; k < len(args); k++ {
 				args[k] = &sg.Value{Kind: sg.KUndef} // what the library hands the method is not known
 			}
-			x := &callCtx{in: cc.in, args: args, roots: cc.roots, sym: cc.sym, rd: &redirect{}, made: true, throwsUp: !recovers}
+			x := &callCtx{in: cc.in, args: args, roots: cc.roots, sym: cc.sym, rd: rd, made: true, throwsUp: !recovers}
 			s.applySummary(x, fn, nil, nil, nil)
 		}
 	}
@@ -77,4 +81,43 @@ func (e *Engine) implicitFuncs(ci *sg.Instr) []*sg.Func {
 		}
 	}
 	return out
+}
+
+// implicitRetDest says where what the methods return goes, for the functions of the table whose result holds it. The
+// place is a selector of the model (the same as the `flows` of the function says for its arguments).
+var implicitRetDest = map[string]string{
+	"fmt.Sprint": "result", "fmt.Sprintln": "result", "fmt.Sprintf": "result", "fmt.Errorf": "result",
+	"fmt.Append": "result", "fmt.Appendln": "result", "fmt.Appendf": "result",
+	"fmt.Fprint": "arg0.content", "fmt.Fprintln": "arg0.content", "fmt.Fprintf": "arg0.content",
+	"errors.Unwrap": "result",
+}
+
+// implicitRet are the places that what the methods return goes to at the call (none for a function that is not in
+// implicitRetDest).
+func (s *state) implicitRet(cc *callCtx) []Loc {
+	t, ok := implicitRetDest[cc.sym]
+	if !ok {
+		return nil
+	}
+	to, err := model.ParseDest(t)
+	if err != nil {
+		return nil
+	}
+	if to.Kind == model.SelResult {
+		if to.Index < len(cc.roots) {
+			return []Loc{{cc.roots[to.Index], ""}}
+		}
+		return nil
+	}
+	if to.Index >= len(cc.args) || cc.args[to.Index] == nil {
+		return nil
+	}
+	v := cc.args[to.Index]
+	here := append(append([]Loc(nil), s.locs(v)...), s.pointeeOfInterface(v)...)
+	if to.Content && s.contentOnly(to, v, false) {
+		for i := range here {
+			here[i].Path = pathJoin(here[i].Path, model.ContentStep)
+		}
+	}
+	return here
 }
