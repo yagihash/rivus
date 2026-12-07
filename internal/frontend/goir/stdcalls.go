@@ -123,6 +123,7 @@ func (c *conv) implicitCalls(callee *ir.Callee, fn *ssa.Function, args []ssa.Val
 		case stdMethods:
 			r.methodsCall(rule, args[rule.operand])
 		}
+		callee.ImplicitOperand = rule.operand
 	}
 	if len(r.ids) > 0 {
 		sort.Slice(r.ids, func(i, j int) bool { return r.ids[i] < r.ids[j] })

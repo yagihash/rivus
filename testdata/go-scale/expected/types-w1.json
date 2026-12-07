@@ -4,6 +4,7 @@
     "truth/types.go:13 -\u003e truth/types.go:17"
   ],
   "uncertainty_kinds": {
+    "dynamic_dispatch": 2,
     "reflection": 3,
     "unmodeled_library_call": 2
   },

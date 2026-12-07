@@ -476,3 +476,23 @@ func TestIRSpillHelperProcess(t *testing.T) {
 	fmt.Printf("ready %d\n", s.Stats().Bytes)
 	time.Sleep(time.Minute)
 }
+
+// What the Go extractor says a call of the standard library calls (Implicit, ImplicitUnknown, ImplicitOperand) is not in
+// the JSON, so Diff does not compare it: the spill keeps it, for the analysis to apply.
+func TestIRSpillKeepsImplicitCallees(t *testing.T) {
+	f := &ir.Func{ID: "p.L", Blocks: []ir.Block{{Instrs: []ir.Instr{
+		{Op: ir.OpCall, Callee: &ir.Callee{Kind: ir.CalleeStatic, Symbol: "fmt.Fprintln", Implicit: []ir.FuncID{"p.T.String"}, ImplicitOperand: 1}},
+		{Op: ir.OpCall, Callee: &ir.Callee{Kind: ir.CalleeStatic, Symbol: "fmt.Println", ImplicitUnknown: true}},
+	}}}}
+	got, _, err := Decode(Encode(nil, f))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := got.Blocks[0].Instrs[0].Callee, got.Blocks[0].Instrs[1].Callee
+	if len(a.Implicit) != 1 || a.Implicit[0] != "p.T.String" || a.ImplicitOperand != 1 || a.ImplicitUnknown {
+		t.Errorf("implicit callees of the first call: %+v", a)
+	}
+	if len(b.Implicit) != 0 || !b.ImplicitUnknown || b.ImplicitOperand != 0 {
+		t.Errorf("implicit callees of the second call: %+v", b)
+	}
+}

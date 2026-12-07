@@ -76,7 +76,7 @@ func (e *Engine) Run() *Result {
 		}
 		// the functions that the callback rows of a model make concrete here (a library function that calls
 		// what it was given): this function needs their summaries
-		cb := e.callbackFuncs(ci)
+		cb := append(e.callbackFuncs(ci), e.implicitFuncs(ci)...)
 		if len(cb) == 0 {
 			if ci.StaticID != "" {
 				if ci.Static != nil {

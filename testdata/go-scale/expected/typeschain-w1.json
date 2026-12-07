@@ -3,6 +3,7 @@
     "truth/typeschain.go:10 -\u003e truth/typeschain.go:12"
   ],
   "uncertainty_kinds": {
+    "dynamic_dispatch": 1,
     "unmodeled_library_call": 1
   },
   "converged": true,

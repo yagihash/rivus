@@ -501,6 +501,11 @@ type Callee struct {
 	// knows the function calls something on an operand, and the extractor could not tell which type or
 	// function value the operand is.
 	ImplicitUnknown bool `json:"-"`
+	// ImplicitOperand is the index of the argument that Implicit and ImplicitUnknown are about: the operands that fmt
+	// prints (the slice of the variadic parameter), the error that errors.Is asks, the value that sort.Sort asks.
+	// The analysis gives it, as the receiver, to the functions of Implicit. Meaningful only when Implicit is not empty or
+	// ImplicitUnknown is set. Not in the JSON stream, like them.
+	ImplicitOperand int `json:"-"`
 	// ValueCands are the functions a call of a function value may reach, with
 	// the names the rules use for them. They are not part of the stream: the
 	// core fills them in (internal/valuecalls), so that the sites and the
