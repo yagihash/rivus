@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# The job bench-combos. Usage: scripts/ci/bench-combos-measure.sh [output directory (default: bench-out/combos)]
+# It measures the combos of rivus-bench (`BENCH_COMBOS=only make bench-flow`: benchcmp combos, with the flags of bench-flow, -numeric-taint and the calls) into
+# the output directory (combo-rows.tsv, combo-calls.tsv, combos.json, summary.md) and checks their ratchet (scripts/ci/bench-combos.sh against
+# scripts/bench/combos-baseline.json; in a pull request against the base's too). It is a job of its own so that the job bench-flow keeps its time: with the
+# combos in it, bench-flow (go) took 6 min 38 s, 2 min 29 s of it the combos (CI of a6a74808). The two jobs run side by side; ci-ok waits for both.
+# The numbers are the ones bench-flow.sh measured with the combos in it: the same benchcmp combos, the same flags, the same baseline. pages.yml still
+# measures the combos inside bench-flow.sh (BENCH_COMBOS unset), not with this script.
+# A measurement that classified no flow row of a language with a ground truth of the combos fails (bench-combos.sh fails too when a language is not reported).
+source "$(dirname "$0")/lib.sh"
+out=${1:-bench-out/combos}
+rm -rf "$out"
+export BENCH_LANGS=${BENCH_LANGS:-go,dart}
+work=$(mktemp -d "$TMP_DIR/bench-combos-measure.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+BENCH_COMBOS=only make bench-flow BENCH_OUT="$out"
+[ -s "$out/combos.json" ] || die "$out/combos.json is missing or empty"
+[ -s "$out/summary.md" ] || die "$out/summary.md is empty"
+# every measured language with a ground truth has flow rows (the first column of combo-rows.tsv is the language; a language with no ground truth, Rust
+# before rivus-bench v0.8.0, is named in no_truth of combos.json and has none)
+IFS=, read -ra langs <<<"$BENCH_LANGS"
+for l in "${langs[@]}"; do
+  if jq -e --arg l "$l" '(.no_truth // []) | index($l)' "$out/combos.json" >/dev/null; then
+    log "combos ($l): no ground truth in this rivus-bench"
+    continue
+  fi
+  need_nonzero "combo rows classified ($l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l { n++ } END { print n + 0 }' "$out/combo-rows.tsv")"
+done
+# benchcmp is built first and then run (see bench-flow.sh: the messages of the go command must not mix into summary.md)
+benchcmp=$work/benchcmp
+go build -o "$benchcmp" ./scripts/benchcmp
+scripts/ci/bench-combos.sh "$out" "$benchcmp"

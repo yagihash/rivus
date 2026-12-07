@@ -11,10 +11,17 @@
 # The calls (scripts/ci/bench-calls.sh: calls.tsv, calls.json, calls-summary.md) are measured into the same directory, after the flow of values. They have a ratchet of their own (scripts/bench/calls-baseline.json); a row that
 # is not classified, a language with no row, or a worse count fails (the failure is kept to the end, so that the ratchet below is still printed).
 # The combos (combos.json, measured by `make bench-flow`) have a ratchet of their own too (scripts/bench/combos-baseline.json, scripts/ci/bench-combos.sh), run last.
+# BENCH_COMBOS=without (the job bench-flow of ci.yml) leaves the combos out, measure and ratchet: the job bench-combos measures them (scripts/ci/bench-combos-measure.sh),
+# so that bench-flow keeps its time. pages.yml leaves it unset and measures everything here. BENCH_COMBOS=only is not for this script (bench-combos-measure.sh).
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
 rm -rf "$out"
 export BENCH_LANGS=${BENCH_LANGS:-go,dart}
+export BENCH_COMBOS=${BENCH_COMBOS:-with}
+case "$BENCH_COMBOS" in
+  with | without) ;;
+  *) die "BENCH_COMBOS must be with or without here (only is scripts/ci/bench-combos-measure.sh)" ;;
+esac
 # every temporary file of this script lives in one directory, removed when the script ends
 work=$(mktemp -d "$TMP_DIR/bench-flow.XXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -52,7 +59,11 @@ printf '%s\n' "$base_out" | tee -a "$out/summary.md" >&2
 [ "$calls_status" -eq 0 ] || log "bench-calls failed (exit $calls_status)"
 # the ratchet of the combos (scripts/ci/bench-combos.sh: combos.json, measured by make bench-flow above, against scripts/bench/combos-baseline.json)
 combos_status=0
-scripts/ci/bench-combos.sh "$out" "$benchcmp" || combos_status=$?
+if [ "$BENCH_COMBOS" = with ]; then
+  scripts/ci/bench-combos.sh "$out" "$benchcmp" || combos_status=$?
+else
+  log "the combos are not measured here (BENCH_COMBOS=without): the job bench-combos measures them"
+fi
 [ "$ratchet_status" -eq 0 ] && [ "$base_status" -ne 0 ] && exit "$base_status"
 [ "$ratchet_status" -ne 0 ] && exit "$ratchet_status"
 [ "$calls_status" -ne 0 ] && exit "$calls_status"
