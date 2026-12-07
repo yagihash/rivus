@@ -1,19 +1,36 @@
 package goir
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/ir"
 )
 
 // The table of which functions recover the panic of a method they call (ir.StdCallRecoversPanic) is read by the analysis;
-// every function of stdRules must be one the table was thought through for: fmt recovers, errors and sort do not.
+// every function of stdRules must be one the table was thought through for. The expectation is listed by hand, per
+// function: a function of stdRules that is not in the list fails, so a new package needs a decision here and in
+// internal/ir/stdrecover.go.
 func TestStdRulesKnowIfTheyRecover(t *testing.T) {
+	recovers := map[string]bool{
+		"fmt.Print": true, "fmt.Println": true, "fmt.Printf": true, "fmt.Sprint": true, "fmt.Sprintln": true,
+		"fmt.Sprintf": true, "fmt.Fprint": true, "fmt.Fprintln": true, "fmt.Fprintf": true, "fmt.Append": true,
+		"fmt.Appendln": true, "fmt.Appendf": true, "fmt.Errorf": true,
+		"errors.Is": false, "errors.As": false, "errors.Unwrap": false,
+		"sort.Sort": false, "sort.Stable": false, "sort.IsSorted": false,
+	}
 	for sym := range stdRules {
-		want := strings.HasPrefix(sym, "fmt.")
+		want, ok := recovers[sym]
+		if !ok {
+			t.Errorf("%s is in stdRules but not in the list of this test: decide whether it recovers (internal/ir/stdrecover.go)", sym)
+			continue
+		}
 		if got := ir.StdCallRecoversPanic(sym); got != want {
-			t.Errorf("%s: StdCallRecoversPanic = %v; a new package in stdRules needs a decision in internal/ir/stdrecover.go", sym, got)
+			t.Errorf("%s: StdCallRecoversPanic = %v, want %v", sym, got, want)
+		}
+	}
+	for sym := range recovers {
+		if _, ok := stdRules[sym]; !ok {
+			t.Errorf("%s is in the list of this test but not in stdRules", sym)
 		}
 	}
 }

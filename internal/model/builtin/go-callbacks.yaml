@@ -64,10 +64,10 @@ propagators:
     pure: true
     calls: [{fn: arg2, params: 2, with: [arg0, arg1]}]
   - symbol: slices.CompactFunc
-    flows: [{from: arg0, to: result}]
+    flows: [{from: arg0, to: result0}]
     calls: [{fn: arg1, params: 2, with: [arg0, arg0]}]
   - symbol: slices.DeleteFunc
-    flows: [{from: arg0, to: result}]
+    flows: [{from: arg0, to: result0}]
     calls: [{fn: arg1, params: 1, with: [arg0]}]
   - symbol: slices.EqualFunc
     pure: true
@@ -76,10 +76,10 @@ propagators:
     pure: true
     calls: [{fn: arg1, params: 2, with: [arg0, arg0]}]
   - symbol: slices.MaxFunc
-    flows: [{from: arg0, to: result}]
+    flows: [{from: arg0, to: result0}]
     calls: [{fn: arg1, params: 2, with: [arg0, arg0]}]
   - symbol: slices.MinFunc
-    flows: [{from: arg0, to: result}]
+    flows: [{from: arg0, to: result0}]
     calls: [{fn: arg1, params: 2, with: [arg0, arg0]}]
   - symbol: slices.CompareFunc
     pure: true
@@ -97,10 +97,10 @@ propagators:
     pure: true
     calls: [{fn: arg1, params: 1, with: [arg0]}]
   - symbol: strings.TrimLeftFunc
-    flows: [{from: arg0, to: result}]
+    flows: [{from: arg0, to: result0}]
     calls: [{fn: arg1, params: 1, with: [arg0]}]
   - symbol: strings.TrimRightFunc
-    flows: [{from: arg0, to: result}]
+    flows: [{from: arg0, to: result0}]
     calls: [{fn: arg1, params: 1, with: [arg0]}]
   - symbol: bytes.ContainsFunc
     pure: true
@@ -112,16 +112,16 @@ propagators:
     pure: true
     calls: [{fn: arg1, params: 1, with: [arg0]}]
   - symbol: bytes.FieldsFunc
-    flows: [{from: arg0, to: result}]
+    flows: [{from: arg0, to: result0}]
     calls: [{fn: arg1, params: 1, with: [arg0]}]
   - symbol: bytes.TrimFunc
-    flows: [{from: arg0, to: result}]
+    flows: [{from: arg0, to: result0}]
     calls: [{fn: arg1, params: 1, with: [arg0]}]
   - symbol: bytes.TrimLeftFunc
-    flows: [{from: arg0, to: result}]
+    flows: [{from: arg0, to: result0}]
     calls: [{fn: arg1, params: 1, with: [arg0]}]
   - symbol: bytes.TrimRightFunc
-    flows: [{from: arg0, to: result}]
+    flows: [{from: arg0, to: result0}]
     calls: [{fn: arg1, params: 1, with: [arg0]}]
   - symbol: bytes.Map
     calls: [{fn: arg0, params: 1, with: [arg1], ret: result0}]
