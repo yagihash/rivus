@@ -1,0 +1,41 @@
+# grep で場所を見つけて、graph で source と sink まで追い込む
+
+コードのどこかが気になる(この関数は何から呼ばれるか、この呼び出しは危険な所に行くか)とき、全部を解析する前に、grep で場所を見つけ、`graph` で呼び出しの関係を辿り、必要なら `analyze` で値が流れるかを確かめる。
+
+1. **grep で見つける**: `rg` や `grep` で、気になる関数名や呼び出しの行を探す。ここは rivus のコマンドではない。関数名(と、あれば `file:line`)を控える。
+2. **`rivus index` で 1 回読む**: コードを 1 回読んで call graph を保存する。以後の `graph` はこれを引くだけで速い。コードを直したら、もう一度 `index` する(古ければ `snapshot.fresh` が false になり、標準エラーに警告が出る)。
+3. **`graph` で辿る**: grep で見つけた関数を target にして、呼び出し元と呼び先を引く。
+4. **値が流れるかは `analyze` で確かめる**: `graph` の答えは `"flows": "not_checked"`、つまり呼び出しの関係で、値の流れではない。道があっても値が届くとは限らず、道がなくても(関数値、リフレクション、フレームワークからの呼び出し)届かないとは限らない。
+
+```sh example
+rivus index ./cases/stdcalls
+rivus graph callers -C . lib.Sink
+rivus graph callers -C . --depth 2 lib.Sink
+rivus graph path -C . --from cases/stdcalls.Fmt --to lib.Sink
+```
+
+- target は、grep で見つけた名前の終わりだけでよい(`lib.Sink`)。ほかに同じ終わりの関数があれば、答えが候補を並べる。`file:line:col` や `file:line`(grep の出力の位置)も target にできる。
+- `callers --depth N` で呼び出し元を上へ辿り、`callees` で呼び先を下へ辿り、`path --from <a> --to <b>` で 2 点の間の道を出す。entry(source を持つ関数)から sink まで道があるかは `path` に聞く。
+- 道が見つかったら、その道の上の関数を grep の結果と照らして、読むべき所を絞る。
+
+## analyze に移る
+
+道が見つかった、または道を引けなかったが気になる、というときに、値が流れるかを調べる。まず `sites` で source と sink の当たりを付け、`analyze` をカテゴリで絞る。
+
+```sh example
+rivus sites -rules rules.yaml -role sink ./cases/stdcalls
+rivus analyze -rules rules.yaml -categories test -detail summary ./cases/stdcalls
+```
+
+- `sites` は解析をしないので速い。grep で見つけた場所が、sink か source のルールに当たっているかを見る。
+- `analyze -categories <名前>` は、見たい種類の finding だけを出す(解析は同じ)。カテゴリの名前は、`sites` の `category` の値。
+- finding が出なければ、「ない」と言う前に、`uncertainties` と `summary` を読む(`references/output.md`)。
+
+## graph と analyze の食い違いに注意する
+
+Go の std が、渡されたものに対して自分のコードで呼ぶもの(`fmt` が呼ぶ `String()`・`Error()`、`errors.Is` が呼ぶ `Is`・`Unwrap`、`sort.Sort` が呼ぶ `Less`、`sort.Slice` に渡した関数、など)は、呼び出しに書かれていない。`graph` と `analyze` は同じ表を読んで、どちらもこの呼び先を見る。
+
+- `graph` の辺に `"kind": "implicit"` と `candidates` が付く。この辺を通る path の `certainty` は `uncertain`(候補が多ければ `hub`)で、`certain` にはならない。上の例の `Fmt` から `lib.Sink` への path が、そうである(`fmt.Println` が `String()` を呼ぶ)。
+- `rivus graph calls` では、その行に `"implicit": true` が付く。型や関数値が分からず、ほかにも呼びうるときは、その呼び出しに `"unresolved": "implicit_callee_unknown"`(`callee` なし)の行が付く。`path` はこれを出さないので、道がないと言う前に `calls` で見る。
+- `analyze` では、この呼び先の中にある sink に値が届き、finding が出る。解けなかった所は uncertainty(`implicit_callee_unknown`、`dynamic_dispatch` など。`references/output.md`)で言う。
+- Dart のコアライブラリのコールバック(`forEach`、`map`、`where`、`List.sort` など)は、今は `graph` に閉包への辺がない。呼ぶ位置に印が付くだけで、`path` はその先へ辿れない。`analyze` は、モデルの行で、閉包に値を流す。Dart で `graph` の道が切れたら、`analyze` で確かめる。
