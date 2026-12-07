@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The ratchet of the combos (G16 手順 3). Usage: scripts/ci/bench-combos.sh [output directory (default: bench-out)] [benchcmp (default: built here)]
-# bench-flow.sh (with the combos in it: pages.yml, and the Rust job of ci.yml) calls it after its own ratchet, and bench-combos-measure.sh (the job bench-combos) after
+# bench-flow.sh (with the combos in it: pages.yml) calls it after its own ratchet, and bench-combos-measure.sh (the job bench-combos of ci.yml) after
 # `BENCH_COMBOS=only make bench-flow`, with the same output directory: scripts/bench/flow.sh has already measured the combos (benchcmp combos) into
 # <dir>/combos.json, so nothing is measured again here.
 # The counts per language and context of combos.json are checked against scripts/bench/combos-baseline.json (`benchcmp combos-ratchet -langs $BENCH_LANGS`):

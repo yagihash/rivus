@@ -15,6 +15,9 @@ import (
 //go:embed rules.combo.go.yaml.tmpl
 var goComboRulesTmpl string
 
+//go:embed rules.combo.rust.yaml.tmpl
+var rustComboRulesTmpl string
+
 // comboDir is where the combos of a language are in a checkout of rivus-bench (v0.6.0, its DESIGN.md §5b): fixtures/<fixture>/ and truth/<fixture>.{flow,calls}.jsonl.
 func comboDir(bench, lang string) string { return filepath.Join(bench, "combos", lang) }
 
@@ -35,6 +38,12 @@ func comboLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 			return Lang{}, false, err
 		}
 		return dartComboLang(ws), true, nil
+	case "rust":
+		ws, err := rustComboWorkspace(bench, tmp)
+		if err != nil {
+			return Lang{}, false, err
+		}
+		return rustComboLang(ws), true, nil
 	}
 	return Lang{}, false, fmt.Errorf("combos/%s has a ground truth, and benchcmp does not know how to run its fixtures yet", l.Name)
 }
@@ -85,6 +94,72 @@ func dartComboLang(ws string) Lang {
 		},
 		Check: func(bench string) error { return checkDart(bench, dartExtractor) },
 	}
+}
+
+// rustComboLang: a Rust combo fixture is a crate of its own (combos/rust/fixtures/<fixture>, rivus-bench v0.8.0) with the crate of the context pkg
+// below it (ext/, a path dependency that reaches the runtime through the crate rivus-bench-rt). They are run from a copy in the workspace ws
+// (rustComboWorkspace). The rules name the sink of both crates (rules.combo.rust.yaml.tmpl). As for fixtures/rust, only the lines are compared (no
+// Source); Bodiless reads the probes (probedPlaces, by lines).
+func rustComboLang(ws string) Lang {
+	dir := func(fixture string) string { return filepath.Join(ws, "fixtures", "rust", fixture) }
+	return Lang{
+		Name:  "rust",
+		Title: "Rust",
+		Rules: func(_, fixture string) (string, error) {
+			return render("rules", rustComboRulesTmpl, struct{ Crate string }{rustCrate(fixture)})
+		},
+		Args: func(_, fixture string) []string {
+			args := []string{"-lang", "rust", "-C", dir(fixture)}
+			if rustExtractor != "" {
+				args = append(args, "-rust-extractor", rustExtractor)
+			}
+			return args
+		},
+		Bodiless: func(_, fixture string) (func(Pos, string) bool, error) {
+			return probedPlaces(dir(fixture), false)
+		},
+		Check: func(bench string) error { return checkRust(bench, rustExtractor) },
+	}
+}
+
+// rustComboWorkspace makes the directory that the Rust combo fixtures are analysed in. Their manifests and drivers name the runtime of the harness as
+// ../../../harness/rt/rust from the fixture (ext/: ../../../../), the place that rivus-bench builds them in (fixtures/rust/<fixture> of a copy, its
+// harness/truth), not combos/rust/fixtures/<fixture> where they are kept. So the fixtures are copied into tmp/rust-combos/fixtures/rust, the runtime
+// crate into tmp/rust-combos/harness/rt/rust, and every fixture gets its Cargo.lock there (rustLockfile; it is not in git, and a cargo that makes it
+// while rivus reads the crate fails the run, see scripts/bench/rust-lockfiles.sh). The checkout itself is not written.
+func rustComboWorkspace(bench, tmp string) (string, error) {
+	ws := filepath.Join(tmp, "rust-combos")
+	src := filepath.Join(comboDir(bench, "rust"), "fixtures")
+	if err := copyTree(src, filepath.Join(ws, "fixtures", "rust")); err != nil {
+		return "", err
+	}
+	if err := copyTree(filepath.Join(bench, "harness", "rt", "rust"), filepath.Join(ws, "harness", "rt", "rust")); err != nil {
+		return "", fmt.Errorf("%s: the runtime crate of the harness: %w", rustNotRun, err)
+	}
+	manifests, err := filepath.Glob(filepath.Join(ws, "fixtures", "rust", "*", "Cargo.toml"))
+	if err != nil {
+		return "", err
+	}
+	if len(manifests) == 0 {
+		return "", fmt.Errorf("no Cargo.toml in %s", src)
+	}
+	for _, m := range manifests {
+		if err := rustLockfile(filepath.Dir(m)); err != nil {
+			return "", err
+		}
+	}
+	return ws, nil
+}
+
+// rustLockfile makes the Cargo.lock of the crate in dir: `cargo generate-lockfile --offline` (the crates of the combos have path dependencies only). A
+// variable for the tests.
+var rustLockfile = func(dir string) error {
+	cmd := exec.Command("cargo", "generate-lockfile", "--offline")
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("%s: `cargo generate-lockfile --offline` in %s failed: %w: %s", rustNotRun, dir, err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
 // dartComboWorkspace makes the package that the Dart combo fixtures are analysed in. combos/dart/fixtures of rivus-bench has no pubspec.yaml (its
@@ -150,6 +225,9 @@ func copyTree(src, dst string) error {
 // p('<file>:<line>:<col> <name>') in Dart, which names the place of the function (the place that a callee of the calls truth has).
 var probeRe = regexp.MustCompile(`(?:\brt\.P\("|\bp\(')([^"' ]+:[0-9]+:[0-9]+) `)
 
+// rustProbeRe is probeRe of Rust: p("<file>:<line>:<col> <name>") (let _a = p(...), the first statement of a function). It is read in .rs files only.
+var rustProbeRe = regexp.MustCompile(`\bp\("([^" ]+:[0-9]+:[0-9]+) `)
+
 // probedPlaces gives the function that says whether a callee of rivus (its declaration place) is a function of the combo fixture in dir that has no
 // probe: rivus-bench records a call only to a function with a probe, so the ground truth cannot have a line for it (the sink of the package of the
 // context pkg, a constructor without a body, the one that the compiler makes for a class at 1:1). Such an edge is extra_unprobed, as the edges to the
@@ -159,7 +237,7 @@ func probedPlaces(dir string, cols bool) (func(Pos, string) bool, error) {
 	probed := map[Pos]bool{}
 	files := map[string]bool{}
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || (!strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, ".dart")) {
+		if err != nil || d.IsDir() || (!strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, ".dart") && !strings.HasSuffix(p, ".rs")) {
 			return err
 		}
 		rel, err := filepath.Rel(dir, p)
@@ -171,7 +249,11 @@ func probedPlaces(dir string, cols bool) (func(Pos, string) bool, error) {
 		if err != nil {
 			return err
 		}
-		for _, m := range probeRe.FindAllSubmatch(b, -1) {
+		re := probeRe
+		if strings.HasSuffix(p, ".rs") {
+			re = rustProbeRe
+		}
+		for _, m := range re.FindAllSubmatch(b, -1) {
 			at, err := parseLoc(string(m[1]))
 			if err != nil {
 				return fmt.Errorf("%s: a probe: %w", rel, err)

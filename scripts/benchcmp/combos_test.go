@@ -147,8 +147,8 @@ func TestComboLangNoTruth(t *testing.T) {
 	if _, ok, err := comboLang(registry["rust"], bench, t.TempDir()); ok || err != nil {
 		t.Errorf("a language without combos/<lang>/truth: ok %v, err %v", ok, err)
 	}
-	writeFiles(t, bench, map[string]string{"combos/rust/truth/x.flow.jsonl": "{}\n"})
-	if _, _, err := comboLang(registry["rust"], bench, t.TempDir()); err == nil {
+	writeFiles(t, bench, map[string]string{"combos/x/truth/x.flow.jsonl": "{}\n"})
+	if _, _, err := comboLang(Lang{Name: "x"}, bench, t.TempDir()); err == nil {
 		t.Error("a language with a combo truth that benchcmp cannot run is not an error")
 	}
 }
