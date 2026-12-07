@@ -9,7 +9,7 @@
     "silent_miss": 0,
     "false_positive": 0,
     "match": 357,
-    "match_caveat": 75
+    "match_caveat": 81
   },
   "rust": {
     "silent_miss": 360,

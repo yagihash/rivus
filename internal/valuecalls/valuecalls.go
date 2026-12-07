@@ -275,7 +275,9 @@ func (r *resolver) resolve(fn *ir.Func, bi, ii int, in *ir.Instr) {
 			via = r.onlyParam(fn, form, root)
 		}
 		for _, id := range cs {
-			in.Callee.ValueCands = append(in.Callee.ValueCands, r.candOf(id, via))
+			c := r.candOf(id, via)
+			c.Bind = r.madeHere(fn, id)
+			in.Callee.ValueCands = append(in.Callee.ValueCands, c)
 		}
 		return
 	}
@@ -327,6 +329,28 @@ func (r *resolver) resolve(fn *ir.Func, bi, ii int, in *ir.Instr) {
 		c.Returned = f.returned && f.bind == nil
 		in.Callee.ValueCands = append(in.Callee.ValueCands, c)
 	}
+}
+
+// madeHere is the make_closure of the closure id in fn when fn makes it at one place and nowhere else: a call in fn that
+// may reach the closure (the extractor's call graph says so, by the type of the value: a slice, a map, a channel, a field)
+// reaches the one that this place made, and the values it captured are the ones that place was given. nil if the closure
+// captures nothing, is made in another function or at more than one place (the values are then not known).
+func (r *resolver) madeHere(fn *ir.Func, id ir.FuncID) *ir.Binding {
+	var here *callSite
+	for _, m := range r.makersOf(id) {
+		if r.fn(m.ref) != fn {
+			continue
+		}
+		if here != nil {
+			return nil
+		}
+		m := m
+		here = &m
+	}
+	if here == nil || len(fn.Blocks[here.b].Instrs[here.i].Args) == 0 {
+		return nil
+	}
+	return &ir.Binding{Block: here.b, Instr: here.i}
 }
 
 // callersOf lists the calls that reach the function with the ID, in the order of the program: the static ones and the
