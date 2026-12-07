@@ -116,6 +116,29 @@ func (t CallTruth) matches(e CallEdge, cols bool) bool {
 	return e.Site.at(t.Site, cols) || (t.Kind == "defer" && t.Stmt.Line != 0 && e.Site.at(t.Stmt, cols))
 }
 
+// sameStmtConvention says whether the edge e is at the place that rivus gives to a call that the ground truth records where it ran, for the two kinds
+// of implicit lines whose place differs by convention (not by the call). It is not part of matches: ClassifyCalls asks it only of the edges that would
+// be extra, for the lines that have no edge otherwise.
+//   - lazy-init (a `late` initialiser): the ground truth has the place of the read, rivus the place of the declaration, which is the `stmt` of the
+//     line. The edge is in the statement when it is on the line of the stmt (the lines are compared, not the columns: the call is inside the declaration);
+//   - std-callback (the callback of a lazy iterator, `[5].map(Box.new).toList()`): the ground truth has the place of the call that runs it (`toList`),
+//     rivus the place of the call that is given it (`map`). The line has no stmt, so the edge counts when it is on the line of the site or on the line
+//     before it (the chain of one statement goes on to the next line).
+//
+// The callee is still compared by the caller, so an edge to another function, in another file or in another statement is not the line's.
+func (t CallTruth) sameStmtConvention(e CallEdge) bool {
+	if !t.Implicit || e.Site.File != t.Site.File {
+		return false
+	}
+	switch t.Kind {
+	case "lazy-init":
+		return t.Stmt.Line != 0 && e.Site.File == t.Stmt.File && e.Site.Line == t.Stmt.Line
+	case "std-callback":
+		return t.Stmt.Line == 0 && (e.Site.Line == t.Site.Line || e.Site.Line == t.Site.Line-1)
+	}
+	return false
+}
+
 // noSiteKinds are the kinds of the implicit lines whose call rivus has without a site: a range-over-func loop calls its iterator, a package calls its
 // init functions and the init of the packages it imports.
 var noSiteKinds = map[string]bool{"range-func": true, "init-func": true, "import-init": true}

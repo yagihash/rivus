@@ -149,6 +149,7 @@ rivus-bench の版を上げて正解の行が増えた、などで基準を悪�
 - ファイルは名前だけで比べる(`dep/dep.go` は `dep.go`)。
 - 位置の取り方の違いを、比べる前に直す(G8。どれも、rivus に辺はあるのに位置の取り方のせいで合わなかった行):
   - Go の `defer`: 正解の `site` は実行した位置(関数が終わる `return` や閉じ括弧)で、`stmt` が `defer` 文の位置。rivus は辺を `defer` 文の位置に置く。`kind` が `defer` の行は、`site` に加えて `stmt` の位置の辺も、その行の辺とみなす(`CallTruth.matches`)。
+  - `lazy-init` と `std-callback` の暗黙の行(Dart): 正解は呼びが実際に走った位置に行を持ち、rivus は別の位置に辺を置く(`late int l = init();` は、正解が読みの位置、rivus が宣言の位置。`[5].map(Box.new).toList()` は、正解が回す側の `toList`、rivus が `map`)。辺が無いこの 2 つの `kind` の行に限り、その辺が `extra` になるはずのもの(どの行にも合わず、走った関数の中にある)で、呼び先が同じで、同じ文の中にあれば、その行の辺とみなして `implicit_edge` に数え、`extra` から外す(`CallTruth.sameStmtConvention`)。同じ文とは、`lazy-init` は辺の行が行の `stmt` の行と同じこと。`std-callback` は `stmt` が無いので、辺の行が `site` の行か、その 1 つ前の行であること(呼びの連鎖が次の行に続く)。呼び先が違う辺、別の文の辺、ほかの `kind` の行には合わせない。
   - Go の range-over-func の本体: 正解の callee は `for` の位置(`range-body`)、rivus の宣言は `range` キーワードの位置。callee の宣言の位置を、`Lang.Decl`(Go は `Source.normalizeDecl`)で `for` の位置に直す。
   - Go の位置の無い辺: range-over-func がイテレータを呼ぶ辺、パッケージが `init` を呼ぶ辺は、rivus の `rivus graph calls` では `site` が無い。`kind` が `range-func`、`init-func`、`import-init` の暗黙の行にだけ、位置の無い辺を合わせる(`noSiteKinds`)。コンパイラが足すポインタのラッパーやサンクの辺(位置が無い)を、標準ライブラリの呼び出し(`fmt`、`sort`、`errors`)の行に合わせない。
   - Dart の注釈付きのメソッド: rivus はメソッドの宣言を最初の注釈(`@override`)の行に置き、正解はメソッドの名前の行に置く。callee の宣言の位置が `@` で始まる行なら、注釈でない最初の行に直す(`dartDeclPlace`。1 行の注釈だけ)。

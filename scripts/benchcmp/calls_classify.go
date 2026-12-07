@@ -141,6 +141,32 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 		}
 		rows = append(rows, row)
 	}
+	// An implicit line of a kind whose place is a convention (lazy-init, std-callback, see sameStmtConvention) that has no edge takes an edge that would
+	// be extra, of the same callee and the same statement: the edge is right, and the ground truth puts the line at another place.
+	inScope := func(i int) bool {
+		e := res.Edges[i]
+		return !used[i] && ran[e.Caller] && files[e.Site.File] && files[e.Callee.File]
+	}
+	for ri := range rows {
+		t := truths[ri]
+		if c := rows[ri].Class; c != CallImplicitUncertain && c != CallImplicitNoEdge {
+			continue
+		}
+		var kinds []string
+		var take []int
+		for i, e := range res.Edges {
+			if inScope(i) && t.sameStmtConvention(e) && e.Callee.at(t.Callee, cols) {
+				take = append(take, i)
+				kinds = appendOnce(kinds, e.Kind)
+			}
+		}
+		for _, i := range take {
+			used[i] = true
+		}
+		if len(take) > 0 {
+			rows[ri].Class, rows[ri].Detail = CallImplicitEdge, kinds
+		}
+	}
 	seen := map[[2]Pos]bool{}
 	for i, e := range res.Edges {
 		if used[i] || !ran[e.Caller] || !files[e.Site.File] || !files[e.Callee.File] || seen[[2]Pos{e.Site, e.Callee}] {
