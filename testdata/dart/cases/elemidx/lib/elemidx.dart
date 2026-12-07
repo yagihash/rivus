@@ -239,3 +239,39 @@ void restWholeF() {
     sink(rest[0]);
   }
 }
+
+// the call that moves the elements is in a function that is called: the caller's `[k]` is not where it was
+void ins(List<String> l) => l.insert(0, 'z');
+void srt(List<String> l) {
+  l.sort();
+}
+
+void viaIns(List<String> l) {
+  ins(l);
+}
+
+void calleeInsertF() {
+  final l = [source(), 'c'];
+  ins(l);
+  sink(l[1]);
+}
+
+void calleeSortF() {
+  final l = ['b', source()];
+  srt(l);
+  sink(l[0]);
+}
+
+void calleeTwiceF() {
+  final l = [source(), 'c'];
+  viaIns(l);
+  sink(l[1]);
+}
+
+void calleeRemoveAtF() {
+  final l = ['a', source()];
+  (List<String> x) {
+    x.removeAt(0);
+  }(l);
+  sink(l[0]);
+}

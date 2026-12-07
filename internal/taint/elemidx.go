@@ -232,29 +232,42 @@ func (s *state) elemLocs(in *sg.Instr, base []Loc, pointerElem bool) []Loc {
 }
 
 // mixElems says that a call that the model gives no flow (pure), or that it says reorders, may have moved the elements of the
-// arrays, the slices and the lists it was given (a sort, a list's insert or removeAt): what a constant index names in them (a "[k]") may now be at any index. The taint of each is put to
-// "[]" as well, where a read of any element, and of any "[k]", finds it.
+// arrays, the slices and the lists it was given (a sort, a list's insert or removeAt): what a constant index names in them (a
+// "[k]") may now be at any index. The taint of each is put to "[]" as well, where a read of any element, and of any "[k]",
+// finds it.
 func (s *state) mixElems(cc *callCtx) {
+	for _, v := range cc.argv() {
+		s.mixElemsOf(v, cc.sym, cc.in)
+	}
+}
+
+// mixElemsOf is mixElems for one value. A value that is a parameter of this function has no "[k]" cell here (they are the
+// caller's): it is said in the summary (Summary.ReorderedParams) and the callers do it.
+func (s *state) mixElemsOf(v *sg.Value, sym string, in *sg.Instr) {
+	if v == nil || !(pointerLike(v) || v.Class == ir.ClassInterface) {
+		return
+	}
+	if v.Kind == sg.KParam && v.Func == s.fn {
+		if s.reordered == nil {
+			s.reordered = map[int]bool{}
+		}
+		s.reordered[v.Param] = true
+	}
 	if !s.anyIdx {
 		return
 	}
-	for _, v := range cc.argv() {
-		if v == nil || !(pointerLike(v) || v.Class == ir.ClassInterface) {
-			continue
-		}
-		here := append(append([]Loc(nil), s.locs(v)...), s.pointeeOfInterface(v)...)
-		for _, l := range here {
-			for _, f := range s.collect(l) {
-				if f.Rel == "" || !hasIdxSeg(f.Rel) {
-					continue
-				}
-				dl := Loc{l.Root, l.Path + collapseIdx(f.Rel)}
-				f.E = s.carried(f)
-				if s.plainExists(dl, f.E, ref{f.Cell, f.Orig}, true) {
-					continue
-				}
-				s.add(dl, f.E, s.whyFn(cc.in, "elements moved by "+cc.sym)(f))
+	here := append(append([]Loc(nil), s.locs(v)...), s.pointeeOfInterface(v)...)
+	for _, l := range here {
+		for _, f := range s.collect(l) {
+			if f.Rel == "" || !hasIdxSeg(f.Rel) {
+				continue
 			}
+			dl := Loc{l.Root, l.Path + collapseIdx(f.Rel)}
+			f.E = s.carried(f)
+			if s.plainExists(dl, f.E, ref{f.Cell, f.Orig}, true) {
+				continue
+			}
+			s.add(dl, f.E, s.whyFn(in, "elements moved by "+sym)(f))
 		}
 	}
 }

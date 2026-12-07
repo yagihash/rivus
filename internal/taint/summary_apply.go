@@ -70,6 +70,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			s.markOpaque(argv[i], cc.in)
 		}
 	}
+	for _, i := range sum.ReorderedParams {
+		if i < len(argv) {
+			s.mixElemsOf(argv[i], "a call of "+s.eng.funcID(fn), cc.in)
+		}
+	}
 	for _, i := range sum.UnresolvedParams {
 		if i >= len(argv) {
 			continue

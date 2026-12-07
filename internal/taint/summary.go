@@ -62,6 +62,10 @@ type Summary struct {
 	// call that has more candidates than rivus keeps (candidate_limit): what a caller passes there is not followed, and
 	// the caller is told. Internal: it is not in the result, nor in the index file.
 	LimitedParams []int
+	// ReorderedParams are the parameters whose elements this function (or a function it passes the parameter to) moved (a sort, an
+	// insert, a remove: Propagator.Reorders, a pure row): what a caller's constant index named in them is not there after the call,
+	// so the caller does what mixElems does for the call itself. In signature(), not in the result or the index file.
+	ReorderedParams []int
 	// WidenedOutputs is how many outputs of this summary had more than maxOutElems elements, and had the parts of a
 	// parameter merged into the whole of it (widen). Internal, like LimitedParams: it is not in signature(), the
 	// result's summaries or any index file; the engine reads it from the final summaries to record out_limit.
@@ -190,6 +194,10 @@ func (s *state) summarize() *Summary {
 		sum.LimitedParams = append(sum.LimitedParams, p)
 	}
 	sort.Ints(sum.LimitedParams)
+	for p := range s.reordered {
+		sum.ReorderedParams = append(sum.ReorderedParams, p)
+	}
+	sort.Ints(sum.ReorderedParams)
 	for p := range s.unresolved {
 		sum.UnresolvedParams = append(sum.UnresolvedParams, p)
 	}
@@ -292,6 +300,9 @@ func (sum *Summary) signature() string {
 	}
 	for _, i := range sum.LimitedParams {
 		parts = append(parts, "limited", strconv.Itoa(i))
+	}
+	for _, i := range sum.ReorderedParams {
+		parts = append(parts, "reordered", strconv.Itoa(i))
 	}
 	for _, i := range sum.UnresolvedParams {
 		parts = append(parts, "unresolved", strconv.Itoa(i))
