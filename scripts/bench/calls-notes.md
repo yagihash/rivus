@@ -214,3 +214,9 @@ Dart の行の数(前 → 後): `implicit_no_edge` 13 → 0、`implicit_edge` 69
 消えた行(2 行。ほかの行は 1 行も動かない): `functiontypealias` 27:12、`generictypealias` 27:12 → `name`(value)。
 
 数(Dart。Go は動かない。Rust は測っていない): `extra` 17 → 15。`edge` 303、`implicit_edge` 81、`static_edge` 109、`silent_miss` 0、`implicit_no_edge` 0、`static_silent_miss` 0 は同じ。値の流れ(`-numeric-taint` 付きと、`BENCH_FLOW_FLAGS=default` の既定のフラグ)の Go・Dart は `baseline.json` / `baseline-default.json` と同じ。組み合わせ(`combos.json`)も `combos-baseline.json` と同じ。
+
+### 受け手の静的な型で候補を作るのを、メソッド以外の呼び出しにも広げた(G17)
+
+案 1(a)の `_staticReceiverClass` は `MethodInvocation` だけに使っていた。`extractor/dart/lib/exprs.dart` の `_call` で、受け手の式(`_receiverOf`)から引くようにして、getter(`PropertyAccess`・`PrefixedIdentifier`)、setter、二項・前置の演算子、`[]` / `[]=`、カスケードの区切り(`realTarget`)にも使う。`this`・`super`・受け手を書かない呼び出し、複合代入(`a.x += b` の `+`)、パターンの中の呼び出しは、これまでどおり宣言元から作る。
+
+rivus-bench の行は 1 行も動かない(bench の fixture に、mixin のメンバを getter や演算子で呼ぶ形が無い)。`testdata/dart/cases/recvtype` で、`MA = Mid with A` の受け手への 7 つの形の呼び出しが `B` のメンバに行かないことを確かめた(直す前は 6 つの形で `B` の辺も出ていた)。値の流れ(`-numeric-taint` 付きと既定のフラグ)と組み合わせの Dart の数も、基準と同じ。
