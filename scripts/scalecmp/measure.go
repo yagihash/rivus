@@ -19,7 +19,7 @@ type Run struct {
 	DurationMS      int64 `json:"duration_ms"`       // stats.duration_ms of rivus
 	WallMS          int64 `json:"wall_ms"`           // the process, seen from outside
 	PeakMemoryBytes int64 `json:"peak_memory_bytes"` // summary.memory_peak_bytes of rivus
-	// Of the shapes of Dart only (the wall time of the command; see graph.go): rivus index, rivus graph callers, rivus graph path.
+	// Of the shapes of Dart and Rust only (the wall time of the command; see graph.go): rivus index, rivus graph callers, rivus graph path.
 	IndexMS   int64 `json:"index_ms,omitempty"`
 	CallersMS int64 `json:"graph_callers_ms,omitempty"`
 	PathMS    int64 `json:"graph_path_ms,omitempty"`
@@ -115,8 +115,8 @@ func measure(ctx context.Context, t *tools, rivus, work string, s *Shape, n int)
 		return Run{}, err
 	}
 	r.N, r.WallMS = n, wall.Milliseconds()
-	if s.Lang == "dart" {
-		if err := graphTimes(ctx, rivus, dir, &r); err != nil {
+	if s.Lang == "dart" || s.Lang == "rust" {
+		if err := graphTimes(ctx, rivus, dir, s.Lang, &r); err != nil {
 			return Run{}, err
 		}
 	}
