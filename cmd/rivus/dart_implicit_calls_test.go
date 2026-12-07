@@ -113,7 +113,8 @@ func TestDartGraphCallsImplicit(t *testing.T) {
 	if !hasUnresolved(lineOf("=> lazy;"), "#lazy$init") {
 		t.Errorf("the first read of a variable whose initializer calls something says nothing\n%s", out)
 	}
-	if !hasUnresolved(lineOf("in gen()"), "#Iterable.iterator") {
-		t.Errorf("the loop over an Iterable says nothing\n%s", out)
+	// the body of the sync* function runs in the loop (dart_syncstar_test.go has the other shapes)
+	if !hasEdge("#total", lineOf("in gen()"), "#gen") {
+		t.Errorf("the loop over the Iterable of a sync* function has no edge to it\n%s", out)
 	}
 }

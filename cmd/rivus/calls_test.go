@@ -22,6 +22,7 @@ type callLine struct {
 		ID, Symbol, Decl string
 	} `json:"callee"`
 	Unresolved string `json:"unresolved"`
+	Implicit   bool   `json:"implicit"`
 }
 
 func parseCalls(t *testing.T, out []byte) []callLine {
