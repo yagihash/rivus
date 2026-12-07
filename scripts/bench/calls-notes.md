@@ -22,7 +22,7 @@ G6 の最初の数字(Go: 正解の行 264、edge 168、uncertain 3、silent_mis
 
 (rivus-bench v0.5.0 での数。v0.4.0 までは `extra_unprobed` が Dart 40 で、「静的」の 3 列は無かった。下の「v0.5.0」の節。)
 
-(G17 のあとの数と、残りの `extra` の分け方は、節「G17 のあと: 残りの `extra` 15 行」。Go の組み合わせの `extra` 918 行は、節「Go の組み合わせの `extra` 918 行(G17)」。)
+(G17 のあとの数と、残りの `extra` の分け方は、節「G17 のあと: 残りの `extra` 15 行」。Go の組み合わせの `extra` 918 行は、節「Go の組み合わせの `extra` 918 行(G17)」。main の CI で照合した G17 の終わりは、節「G17 のあとの main の呼び出しの数字(G17 の終わりの条件の確認)」。)
 
 G6 から動いた行:
 
@@ -330,3 +330,90 @@ rivus-bench に返すこと: **無し**(正解の側の抜けは 0 行)。
 ### 残る過大近似
 
 この 3 つの fixture に残る `extra` は無い。上の「VTA の候補をそのまま残す」形(スライスやチャネルが関数の外に出る、など)では、型ごとの候補が残る。そうした呼び出しは `rivus graph calls` の `kind: value` で `candidates` が 2 つ以上なので、値の型による過大近似と見分けられる(解析は `dynamic_dispatch` を付ける)。`testdata/go/cases/calleeloop` の `SliceEscapes`、`ChanEscapes`、`AppendSpread`、`Param`、`SubSlice` がその形で、候補が VTA のままであることをテスト(`internal/taint/calleeloop_test.go`)で固定した。
+
+## G17 のあとの main の呼び出しの数字(G17 の終わりの条件の確認)
+
+G17(graph の余計な辺を減らす)の終わりの条件は、(1) 本当に余計な辺が 0 か、残る辺の全部に理由があること、(2) `extra` がラチェットで守られていること、(3) 明示と暗黙の呼び出しの数字が悪くならないこと。G17 の作業(Go の 3 行 #954(00193)、`extra` のラチェット #945(00195)、Dart の残り #965〜#968・#974、Go の組み合わせの `extra` 918 → 0 #976)が全部入った main の push(5e198c3c、#976 のマージ)の CI と Pages の run で、手元ではなく CI の実測で照合した。
+
+### main の run
+
+| run | rivus | rivus-bench | 何を見たか |
+| --- | --- | --- | --- |
+| CI https://github.com/yagihash/rivus/actions/runs/47943903060 | 5e198c3c | v0.7.0(`63a3c462`) | `bench-flow (go)`・`bench-flow (dart)`・`bench-flow (rust)` の `calls-summary.md` の表と `calls-ratchet` のログ、`bench-combos (go)`・`bench-combos (dart)` の `combos-ratchet` のログ |
+| Pages PAGES_RUN | 5e198c3c | v0.7.0(`63a3c462`) | 公開された `coverage.json` の `calls` と `combos`、`latest/calls.tsv` |
+
+どちらも `-numeric-taint` などの `rivusFlags` が付く(`scripts/benchcmp/run.go`。既定のフラグの run(`bench-flow-default`)は呼び出しを数えない)。CI は言語ごとのジョブ、Pages は 3 つの言語を 1 つのジョブで測る。
+
+ラチェットのログ(CI の run。どれも push なので `-base` は `skipped (no BASE_SHA: not a pull request)`):
+
+- `bench-flow (go)`: `benchcmp calls-ratchet: ok (the same as the baseline; go: 264 lines)`、`benchcmp ratchet: ok (the same as the baseline)`
+- `bench-flow (dart)`: `benchcmp calls-ratchet: ok (the same as the baseline; dart: 394 lines)`、`benchcmp ratchet: ok (the same as the baseline)`
+- `bench-flow (rust)`: `benchcmp calls-ratchet: ok (the same as the baseline; rust: 451 lines)`
+- `bench-combos (go)`: `benchcmp combos-ratchet: ok (the same as the baseline; go: 9 contexts, 3177 flow rows, 4469 calls lines)`
+- `bench-combos (dart)`: `benchcmp combos-ratchet: ok (the same as the baseline; dart: 8 contexts, 3872 flow rows, 4544 calls lines)`
+
+本体の fixture の呼び出し(CI の run の `calls-summary.md` の表):
+
+| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし | 静的: edge | 静的: uncertain | 静的: silent_miss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dart | 394 | 303 | 0 | 0 | 15 | 0 | 82 | 9 | 0 | 109 | 7 | 0 |
+| go | 264 | 172 | 3 | 0 | 0 | 0 | 89 | 0 | 0 | 0 | 0 | 0 |
+| rust | 451 | 263 | 3 | 4 | 20 | 0 | 91 | 9 | 81 | 0 | 0 | 0 |
+
+`calls-baseline.json` の Go・Dart の 7 つの欄(`silent_miss`、`implicit_no_edge`、`edge`、`implicit_edge`、`static_edge`、`static_silent_miss`、`extra`)と全部同じ(ラチェットが `ok` なのもこのため)。
+
+組み合わせ(`combos-baseline.json`。`combos-ratchet` が `ok` で、文脈ごとの数が基準と同じ): 呼び出しの `extra` は Go・Dart とも 0(組み合わせの `extra` は文脈の欄が空で、言語ごとに 1 つの数)。文脈ごとの `silent_miss`・`implicit_no_edge`・`static_silent_miss` は全部の文脈で 0。`edge` / 暗黙の `edge` は、Go が `call`・`generic`・`file`・`pkg`・`closure`・`iface`・`ref` で 519 / 56、`field`・`elem` で 166 / 56、Dart が `call`・`generic`・`file`・`pkg`・`closure`・`iface` で 601 / 86、`field`・`elem` で 117 / 86。
+
+2 回の run で同じか: PAGES_SAME
+
+### Dart の `extra` 15 行を、節「G17 のあと: 残りの `extra` 15 行」と突き合わせた
+
+Pages の `latest/calls.tsv`(PAGES_TSV)の `class` が `extra` の Dart の行を、節「G17 のあと: 残りの `extra` 15 行」の「分け方(15 行)」の表と 1 行ずつ突き合わせた。15 行とも表にあり、**載っていない行は無い**。`kind` と `candidates` は、5e198c3c のソースから作った rivus と Dart の extractor で、fixture ごとに `rivus analyze -numeric-taint -graph`(`-lang dart -allow-deps-under <rivus-bench>/harness`、`benchcmp` と同じ引数)のあと `rivus graph calls` を走らせて見た(手元。CI の数は上の表)。
+
+| fixture | 呼ぶ位置 | 余計な呼び先(`calls.tsv` の callee) | 分類(上の節) | `kind` / `candidates` | 利用者が見分けられるか |
+| --- | --- | --- | --- | --- | --- |
+| `classtypealias` | 62:18 `x.who()` | 4:3 `Base.who`、19:3 `Mid.who` | 本当に余計な辺: CHA | `interface` / 4 | 見分けられる: 候補が 4 つで、受け手の宣言の型(`Base`)のサブタイプの全部の実装と分かる |
+| `classtypealias` | 65:19 `x.pass(2)` | 10:3 `Base.pass` | 本当に余計な辺: CHA | `interface` / 2 | 見分けられる: 候補が 2 つ |
+| `mixindeclaration` | 78:18 `x.who()` | 4:3 `Base.who`、19:3 `Mid.who` | 本当に余計な辺: CHA | `interface` / 4 | 同上 |
+| `mixindeclaration` | 81:19 `x.pass(2)` | 10:3 `Base.pass` | 本当に余計な辺: CHA | `interface` / 2 | 同上 |
+| `mixinonclause` | 64:18 `x.who()` | 4:3 `Base.who`、19:3 `Mid.who` | 本当に余計な辺: CHA | `interface` / 4 | 同上 |
+| `mixinonclause` | 67:19 `x.pass(2)` | 10:3 `Base.pass` | 本当に余計な辺: CHA | `interface` / 2 | 同上 |
+| `withclause` | 64:18 `x.who()` | 4:3 `Base.who`、19:3 `Mid.who` | 本当に余計な辺: CHA | `interface` / 4 | 同上 |
+| `withclause` | 67:19 `x.pass(2)` | 10:3 `Base.pass` | 本当に余計な辺: CHA | `interface` / 2 | 同上 |
+| `constantpattern` | 37:10 | 18:3 `Num.==` | 本当に余計な辺: 定数パターンの使い回し | `interface` / 1 | 見分けられない: 候補は 1 つで、2 つ目の比べを VM が省くのは実装の振る舞い(言語の決まりではない) |
+| `propertyaccess--null-aware` | 80:23 `?.m()` | 31:3 `Box.m` | 実行されない分岐の辺 | `interface` / 1 | 見分けられない: 書かれたコードとしては正しい辺で、いつも `null` かは値を見ないと分からない |
+| `switchexpression--guard` | 17:13 | 3:1 `arm` | 実行されない分岐の辺 | `static` / 1 | 見分けられない: 着けない腕の呼び出しで、辺そのものは正しい |
+
+(行の数え方: `calls.tsv` の行は呼び先ごとなので、CHA の 8 か所で 12 行、ほかの 3 行と合わせて 15 行。`constantpattern` の callee の 18:3 は、`rivus graph calls` の `decl` では 17:3(注釈の行)で、`benchcmp` が正解の宣言の行に合わせる。)
+
+見分けられない 3 行は、どれも辺としては書かれたコードのとおりで、除くと別の値で走る同じ形がサイレントな抜けになる(上の節の「残す理由」)。CHA の 12 行は過大近似で、`kind: interface` と `candidates` 2 以上で見分けられる。
+
+### G9 の終わりとの比べ(明示・暗黙の呼び出し)
+
+G9 の終わり(`scripts/benchcmp/README.md`「G9 のあとの main の呼び出しの数字」、a562b7e3、rivus-bench v0.2.0)と、いま(5e198c3c、v0.7.0):
+
+| 言語 | 欄 | G9 の終わり → いま | 悪くなったか |
+| --- | --- | --- | --- |
+| go | 正解の行 | 264 → 264 | — |
+| go | edge / uncertain / silent_miss(明示) | 172 / 3 / 0 → 172 / 3 / 0 | いいえ(同じ) |
+| go | 暗黙: edge / edge なし | 59 / 30 → 89 / 0(暗黙: uncertain 0) | いいえ(G12 で 30 行が edge に) |
+| go | extra | 3 → 0 | いいえ(G17 で 0) |
+| dart | 正解の行 | 394 → 394 | — |
+| dart | edge / uncertain / silent_miss(明示) | 303 / 0 / 0 → 303 / 0 / 0 | いいえ(同じ) |
+| dart | 暗黙: edge / edge なし | 69 / 22 → 82 / 0(暗黙: uncertain 9) | いいえ(暗黙の行 91 は同じで、edge が 13 増え、edge なしが 0 に) |
+| dart | extra / extra_unprobed | 21 / 40 → 15 / 0 | いいえ(`extra_unprobed` 40 は rivus-bench v0.5.0 で正解に入った。上の「v0.5.0」の節) |
+| dart | 静的: edge / uncertain / silent_miss | (G9 では無い欄)→ 109 / 7 / 0 | — (v0.5.0 で足された欄。最初は 76 / 23 / 17) |
+
+Dart の暗黙の `edge` は、節「G17 のあと: 残りの `extra` 15 行」の表では 81(`暗黙: uncertain` 10)だった。そのあと 1ef2e31f(`sync*` の関数の辺を、呼んだ位置から反復の位置に移す)で 1 行が `implicit_uncertain` から `implicit_edge` に動き、`calls-baseline.json` の `implicit_edge` も 81 → 82 になった。良くなる向きで、`extra` は動いていない。
+
+### 終わりの条件
+
+| 条件 | 満たしたか | main の run の根拠 | 足りないもの |
+| --- | --- | --- | --- |
+| 本当に余計な辺が 0 か、全部に理由がある(Go) | 満たした: 本体 0、組み合わせ 0 | CI の `bench-flow (go)` の表(`extra` 0)、`bench-combos (go)` の `combos-ratchet: ok`(基準の `extra` 0) | 無し |
+| 本当に余計な辺が 0 か、全部に理由がある(Dart) | 満たした: 本体 15 行は全部、節「G17 のあと: 残りの `extra` 15 行」に理由がある。組み合わせ 0 | CI の `bench-flow (dart)` の表(`extra` 15)、Pages の `latest/calls.tsv` の 15 行との突き合わせ(上)、`bench-combos (dart)` の `combos-ratchet: ok` | 無し。ただし 15 行のうち CHA の 12 行は直せる過大近似として残している(受け手に流れるクラスで絞るか RTA。上の節で、このゴールではしないとした) |
+| `extra` がラチェットで守られている | 満たした | `calls-baseline.json` の `extra`(Go 0、Dart 15)と `combos-baseline.json` の `extra`(Go・Dart 0)を、CI の `calls-ratchet` と `combos-ratchet` が毎回照合し、どちらも `ok` | 無し |
+| 明示と暗黙の呼び出しの数字が悪くならない | 満たした | CI の `calls-ratchet: ok`(`silent_miss`・`implicit_no_edge`・`edge`・`implicit_edge`・`static_*` も基準と同じ)。G9 の終わりとの比べ(上の表)で、悪くなった欄は無い | 無し |
+| 過大近似として残す辺が利用者に見分けられる | 一部: CHA の 12 行は見分けられる。3 行は見分けられない | 上の表(`kind`・`candidates`) | 実行されない分岐の 2 行と定数パターンの 1 行は、`rivus graph calls` の形では見分けられない(辺は書かれたコードとしては正しく、走るかは rivus が判断しない事実)。直していない |
+
+Rust は G19 の範囲で、ここでは数だけ書く: `extra` 20、`silent_miss` 4、`implicit_no_edge` 81(CI の `bench-flow (rust)`、`calls-ratchet: ok (the same as the baseline; rust: 451 lines)`)。
