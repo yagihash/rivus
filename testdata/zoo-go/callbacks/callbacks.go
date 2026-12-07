@@ -11,6 +11,8 @@
 package callbacks
 
 import (
+	"bytes"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -136,6 +138,144 @@ func Run() []Observed {
 		var r rec
 		b := regexp.MustCompile("ÿ").ReplaceAllFunc([]byte("ÿx"), func(m []byte) []byte { r.see(string(m)); return []byte(retStr) })
 		add("(*regexp.Regexp).ReplaceAllFunc", map[string]string{"arg0": "ÿ"}, &r, string(b))
+	}
+	{
+		var r rec
+		x := []string{"b", "a"}
+		_ = sort.SliceIsSorted(x, func(i, j int) bool { r.see(itoa(i), itoa(j)); return x[i] < x[j] })
+		add("sort.SliceIsSorted", nil, &r, "")
+	}
+	{
+		var r rec
+		_, _ = sort.Find(4, func(i int) int { r.see(itoa(i)); return 2 - i })
+		add("sort.Find", nil, &r, "")
+	}
+	{
+		var r rec
+		x := []string{"ARG0-b", "ARG0-a"}
+		_, _ = slices.BinarySearchFunc(x, "ARG1-a", func(a, t string) int { r.see(a, t); return strings.Compare(a, t) })
+		add("slices.BinarySearchFunc", map[string]string{"arg0": "ARG0", "arg1": "ARG1-a"}, &r, "")
+	}
+	{
+		var r rec
+		x := []string{"ARG0-b", "ARG0-a"}
+		x = slices.CompactFunc(x, func(a, c string) bool { r.see(a, c); return false })
+		add("slices.CompactFunc", map[string]string{"arg0": "ARG0"}, &r, strings.Join(x, ","))
+	}
+	{
+		var r rec
+		x := []string{"ARG0-b", "ARG0-a"}
+		x = slices.DeleteFunc(x, func(a string) bool { r.see(a); return false })
+		add("slices.DeleteFunc", map[string]string{"arg0": "ARG0"}, &r, strings.Join(x, ","))
+	}
+	{
+		var r rec
+		x := []string{"ARG0-b", "ARG0-a"}
+		y := []string{"ARG1-b", "ARG1-a"}
+		_ = slices.EqualFunc(x, y, func(a, c string) bool { r.see(a, c); return false })
+		add("slices.EqualFunc", map[string]string{"arg0": "ARG0", "arg1": "ARG1"}, &r, "")
+	}
+	{
+		var r rec
+		x := []string{"ARG0-b", "ARG0-a"}
+		_ = slices.IsSortedFunc(x, func(a, c string) int { r.see(a, c); return 0 })
+		add("slices.IsSortedFunc", map[string]string{"arg0": "ARG0"}, &r, "")
+	}
+	{
+		var r rec
+		x := []string{"ARG0-b", "ARG0-a"}
+		m := slices.MaxFunc(x, func(a, c string) int { r.see(a, c); return strings.Compare(a, c) })
+		add("slices.MaxFunc", map[string]string{"arg0": "ARG0"}, &r, m)
+	}
+	{
+		var r rec
+		x := []string{"ARG0-b", "ARG0-a"}
+		m := slices.MinFunc(x, func(a, c string) int { r.see(a, c); return strings.Compare(a, c) })
+		add("slices.MinFunc", map[string]string{"arg0": "ARG0"}, &r, m)
+	}
+	{
+		var r rec
+		x := []string{"ARG0-b", "ARG0-a"}
+		y := []string{"ARG1-b", "ARG1-a"}
+		_ = slices.CompareFunc(x, y, func(a, c string) int { r.see(a, c); return 0 })
+		add("slices.CompareFunc", map[string]string{"arg0": "ARG0", "arg1": "ARG1"}, &r, "")
+	}
+	{
+		var r rec
+		m := map[string]string{"ARG0-k": "ARG0-v"}
+		maps.DeleteFunc(m, func(k, v string) bool { r.see(k, v); return false })
+		add("maps.DeleteFunc", map[string]string{"arg0": "ARG0"}, &r, "")
+	}
+	{
+		var r rec
+		m := map[string]string{"k": "ARG0-v"}
+		n := map[string]string{"k": "ARG1-v"}
+		_ = maps.EqualFunc(m, n, func(a, c string) bool { r.see(a, c); return false })
+		add("maps.EqualFunc", map[string]string{"arg0": "ARG0", "arg1": "ARG1"}, &r, "")
+	}
+	{
+		var r rec
+		n := strings.ContainsFunc("ÿ", func(c rune) bool { r.see(string(c)); return false })
+		add("strings.ContainsFunc", map[string]string{"arg0": "ÿ"}, &r, boolStr(n))
+	}
+	{
+		var r rec
+		n := strings.LastIndexFunc("ÿ", func(c rune) bool { r.see(string(c)); return false })
+		add("strings.LastIndexFunc", map[string]string{"arg0": "ÿ"}, &r, itoa(n))
+	}
+	{
+		var r rec
+		s := strings.TrimLeftFunc("ÿx", func(c rune) bool { r.see(string(c)); return c == 'x' })
+		add("strings.TrimLeftFunc", map[string]string{"arg0": "ÿ"}, &r, s)
+	}
+	{
+		var r rec
+		s := strings.TrimRightFunc("xÿ", func(c rune) bool { r.see(string(c)); return c == 'x' })
+		add("strings.TrimRightFunc", map[string]string{"arg0": "ÿ"}, &r, s)
+	}
+	{
+		var r rec
+		n := bytes.ContainsFunc([]byte("ÿ"), func(c rune) bool { r.see(string(c)); return false })
+		add("bytes.ContainsFunc", map[string]string{"arg0": "ÿ"}, &r, boolStr(n))
+	}
+	{
+		var r rec
+		n := bytes.IndexFunc([]byte("ÿ"), func(c rune) bool { r.see(string(c)); return false })
+		add("bytes.IndexFunc", map[string]string{"arg0": "ÿ"}, &r, itoa(n))
+	}
+	{
+		var r rec
+		n := bytes.LastIndexFunc([]byte("ÿ"), func(c rune) bool { r.see(string(c)); return false })
+		add("bytes.LastIndexFunc", map[string]string{"arg0": "ÿ"}, &r, itoa(n))
+	}
+	{
+		var r rec
+		s := bytes.FieldsFunc([]byte("ÿx"), func(c rune) bool { r.see(string(c)); return c == 'x' })
+		var j []string
+		for _, f := range s {
+			j = append(j, string(f))
+		}
+		add("bytes.FieldsFunc", map[string]string{"arg0": "ÿ"}, &r, strings.Join(j, ","))
+	}
+	{
+		var r rec
+		s := bytes.TrimFunc([]byte("ÿx"), func(c rune) bool { r.see(string(c)); return c == 'x' })
+		add("bytes.TrimFunc", map[string]string{"arg0": "ÿ"}, &r, string(s))
+	}
+	{
+		var r rec
+		s := bytes.TrimLeftFunc([]byte("ÿx"), func(c rune) bool { r.see(string(c)); return c == 'x' })
+		add("bytes.TrimLeftFunc", map[string]string{"arg0": "ÿ"}, &r, string(s))
+	}
+	{
+		var r rec
+		s := bytes.TrimRightFunc([]byte("xÿ"), func(c rune) bool { r.see(string(c)); return c == 'x' })
+		add("bytes.TrimRightFunc", map[string]string{"arg0": "ÿ"}, &r, string(s))
+	}
+	{
+		var r rec
+		s := bytes.Map(func(c rune) rune { r.see(string(c)); return retRune }, []byte("ÿ"))
+		add("bytes.Map", map[string]string{"arg1": "ÿ"}, &r, string(s))
 	}
 	return out
 }

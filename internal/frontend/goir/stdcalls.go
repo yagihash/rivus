@@ -35,8 +35,6 @@ const (
 	stdChain
 	// stdMethods: the interface value at stdRule.operand is asked the methods in stdRule.methods (sort.Sort asks Len, Less and Swap).
 	stdMethods
-	// stdFuncs: the function values at stdRule.funcs are called (sort.Search calls its second argument).
-	stdFuncs
 )
 
 // stdRule is what one function of the standard library calls on its arguments.
@@ -49,8 +47,6 @@ type stdRule struct {
 	format int
 	// methods are the methods that a stdChain or stdMethods function asks.
 	methods []string
-	// funcs are the indexes of the arguments that a stdFuncs function calls.
-	funcs []int
 }
 
 func printOps(operand int) stdRule { return stdRule{kind: stdFmt, operand: operand, format: -1} }
@@ -58,12 +54,14 @@ func printfOps(operand int) stdRule {
 	return stdRule{kind: stdFmt, operand: operand, format: operand - 1}
 }
 
-func callsFuncs(funcs ...int) stdRule { return stdRule{kind: stdFuncs, funcs: funcs} }
 func asksMethods(methods ...string) stdRule {
 	return stdRule{kind: stdMethods, methods: methods}
 }
 
-// stdRules is keyed by the symbol of the function (go/types FullName).
+// stdRules is keyed by the symbol of the function (go/types FullName). It holds the functions whose callee is told by
+// the type of an operand (fmt, errors, sort.Sort). The functions that call a function value they are given
+// (sort.Search, strings.Map, ...) are not here: their table is the rows of calls of the built-in model
+// (go-callbacks.yaml), which `rivus analyze` reads for the same call (stdFuncArgs).
 var stdRules = map[string]stdRule{
 	"fmt.Print":    printOps(0),
 	"fmt.Println":  printOps(0),
@@ -86,76 +84,44 @@ var stdRules = map[string]stdRule{
 	"sort.Sort":     asksMethods("Len", "Less", "Swap"),
 	"sort.Stable":   asksMethods("Len", "Less", "Swap"),
 	"sort.IsSorted": asksMethods("Len", "Less"),
-
-	"sort.Slice":         callsFuncs(1),
-	"sort.SliceStable":   callsFuncs(1),
-	"sort.SliceIsSorted": callsFuncs(1),
-	"sort.Search":        callsFuncs(1),
-	"sort.Find":          callsFuncs(1),
-
-	"slices.BinarySearchFunc": callsFuncs(2),
-	"slices.CompactFunc":      callsFuncs(1),
-	"slices.ContainsFunc":     callsFuncs(1),
-	"slices.DeleteFunc":       callsFuncs(1),
-	"slices.EqualFunc":        callsFuncs(2),
-	"slices.IndexFunc":        callsFuncs(1),
-	"slices.IsSortedFunc":     callsFuncs(1),
-	"slices.MaxFunc":          callsFuncs(1),
-	"slices.MinFunc":          callsFuncs(1),
-	"slices.SortFunc":         callsFuncs(1),
-	"slices.SortStableFunc":   callsFuncs(1),
-	"slices.CompareFunc":      callsFuncs(2),
-
-	"maps.DeleteFunc": callsFuncs(1),
-	"maps.EqualFunc":  callsFuncs(2),
-
-	"strings.ContainsFunc":  callsFuncs(1),
-	"strings.FieldsFunc":    callsFuncs(1),
-	"strings.IndexFunc":     callsFuncs(1),
-	"strings.LastIndexFunc": callsFuncs(1),
-	"strings.Map":           callsFuncs(0),
-	"strings.TrimFunc":      callsFuncs(1),
-	"strings.TrimLeftFunc":  callsFuncs(1),
-	"strings.TrimRightFunc": callsFuncs(1),
-
-	"bytes.ContainsFunc":  callsFuncs(1),
-	"bytes.FieldsFunc":    callsFuncs(1),
-	"bytes.IndexFunc":     callsFuncs(1),
-	"bytes.LastIndexFunc": callsFuncs(1),
-	"bytes.Map":           callsFuncs(0),
-	"bytes.TrimFunc":      callsFuncs(1),
-	"bytes.TrimLeftFunc":  callsFuncs(1),
-	"bytes.TrimRightFunc": callsFuncs(1),
 }
 
 // implicitCalls fills Callee.Implicit and ImplicitUnknown of the call of a function that the table names.
 func (c *conv) implicitCalls(callee *ir.Callee, fn *ssa.Function, args []ssa.Value) {
-	rule, ok := stdRules[gossa.Symbol(fn)]
-	if !ok || rule.operand >= len(args) {
-		return
-	}
-	for _, i := range rule.funcs {
-		if i >= len(args) {
-			return
-		}
-	}
+	sym := gossa.Symbol(fn)
 	r := &implicitResult{seen: map[ir.FuncID]bool{}}
-	switch rule.kind {
-	case stdFmt:
-		r.fmtCall(rule, args)
-	case stdChain:
-		r.chainCall(rule, args[rule.operand])
-	case stdMethods:
-		r.methodsCall(rule, args[rule.operand])
-	case stdFuncs:
-		for _, i := range rule.funcs {
-			ids, ok := funcValues(args[i], 0)
+	if idx, ok := stdFuncArgs(sym); ok {
+		// the positions of a row do not count the receiver; the arguments of the call do
+		off := 0
+		if fn.Signature.Recv() != nil {
+			off = 1
+		}
+		for _, i := range idx {
+			if i+off >= len(args) {
+				return
+			}
+		}
+		for _, i := range idx {
+			ids, ok := funcValues(args[i+off], 0)
 			if !ok {
 				r.unknown = true
 			}
 			for _, id := range ids {
 				r.add(id)
 			}
+		}
+	} else {
+		rule, ok := stdRules[sym]
+		if !ok || rule.operand >= len(args) {
+			return
+		}
+		switch rule.kind {
+		case stdFmt:
+			r.fmtCall(rule, args)
+		case stdChain:
+			r.chainCall(rule, args[rule.operand])
+		case stdMethods:
+			r.methodsCall(rule, args[rule.operand])
 		}
 	}
 	if len(r.ids) > 0 {

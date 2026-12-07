@@ -66,7 +66,6 @@ path/filepath.Ext | debt | the standard library: no cell of the zoo calls it yet
 reflect.TypeFor | debt | the standard library: no cell of the zoo calls it yet
 sort.Ints | debt | the standard library: no cell of the zoo calls it yet
 strings.Title | debt | the standard library: no cell of the zoo calls it yet
-strings.TrimRightFunc | debt | the standard library: no cell of the zoo calls it yet
 time.Now | debt | the standard library: no cell of the zoo calls it yet
 time.Since | debt | the standard library: no cell of the zoo calls it yet
 time.Sleep | debt | the standard library: no cell of the zoo calls it yet
