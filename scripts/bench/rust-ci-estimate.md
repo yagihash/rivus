@@ -264,7 +264,7 @@ Rust を `bench-flow`・`bench-flow-default` の matrix に足した PR の CI(r
 
 どのジョブも 6 分以内で、Rust の `-numeric-taint` 付きも余裕がある(「その場で手を打つ」は要らなかった)。`Cargo.lock` の競合で落ちた run は無かった(事前の生成 `rust-lockfiles.sh` が効いている)。
 
-Linux の CI では `-numeric-taint` 付きの Rust が macOS の手元と 7 行違った(`silent_miss` 367 → 360、`match` 249 → 256)。基準は CI の数にしてある。原因は調べていない。
+Linux の CI では `-numeric-taint` 付きの Rust が macOS の手元と 7 行違った(`silent_miss` 367 → 360、`match` 249 → 256)。基準は CI の数にしてある。原因は下の節(手元の macOS との 7 行の差)。
 
 ### 手元(macOS)との 7 行の差
 
