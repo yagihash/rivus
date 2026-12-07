@@ -9,6 +9,9 @@ name: auto-merge
 # merge it at once, unreviewed. Such a pull request has auto-merge turned off (also when its base moved there after it was
 # turned on), and gets it once its base becomes the default branch (edited), when the one below has merged (ADR-071).
 #
+# The release pull request of tagpr (its head branch starts with tagpr-from-) is left out: the user decides on a release and
+# merges it themselves.
+#
 # pull_request_target runs the definition on the default branch, which a pull request cannot change. Nothing of the pull
 # request is checked out or run: only its number goes to gh.
 #
@@ -26,9 +29,11 @@ concurrency:
 
 jobs:
   auto-merge:
-    # edited: only a change of base, not of the title or body.
+    # edited: only a change of base, not of the title or body. The release pull request of tagpr is left out (startsWith
+    # ignores case, which only leaves out more: auto-merge is then not turned on, the guard does not loosen).
     if: >-
       ${{ !github.event.pull_request.draft
+      && !startsWith(github.event.pull_request.head.ref, 'tagpr-from-')
       && (github.event.action != 'edited' || github.event.changes.base.ref.from != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
