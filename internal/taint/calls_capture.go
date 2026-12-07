@@ -71,6 +71,9 @@ func (s *state) captured(in *sg.Instr) {
 	if s.coveredByModel(in) {
 		return // the call it is given to applies it, with what it captured: nothing is assumed
 	}
+	if s.coveredByCalls(in, fn) {
+		return // every call that may reach it binds what it captured (the make_closure here): applying it here counts it twice
+	}
 	sigOf := func() int {
 		sum := 1
 		for _, v := range in.Args {

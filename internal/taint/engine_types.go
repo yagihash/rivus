@@ -99,6 +99,10 @@ type Engine struct {
 	// cellCalls is, for the calls of function values that read functions from a cell (funccells.go), the functions: *sg.Instr -> *cellCands
 	cellCalls sync.Map
 
+	// boundOnce, boundCalls: for each closure, how its calls are bound (callscovered.go)
+	boundOnce  sync.Once
+	boundCalls map[ir.FuncID]*closureCalls
+
 	// implsIndex are the implementations of the trait methods that the program has, by the last name of the
 	// trait and the method (callrows.go, methodImpls)
 	implsOnce  sync.Once
