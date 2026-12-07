@@ -177,7 +177,7 @@ func (s *state) callBody(cc *callCtx) {
 			x := *cc
 			x.sym = site.Symbol
 			sc = &x
-			if site.Role == sites.RoleSink {
+			if site.Role == sites.RoleSink && !exactCall(ci) {
 				// the flow reaches the sink if the call goes to this implementation: the
 				// finding says it is one of the candidates
 				d := s.newNote(ci, KindDynamicDispatch, "call through an interface or function value", cc.sym)
@@ -323,7 +323,7 @@ func (s *state) callBody(cc *callCtx) {
 	var notes []*Uncertainty
 	var dispatch *Uncertainty
 	invoke := ci.Callee.Kind == ir.CalleeDynamic
-	if invoke || len(fns) > 1 {
+	if (invoke || len(fns) > 1) && !(exactCall(ci) && len(fns) == 1) {
 		dispatch = s.newNote(ci, KindDynamicDispatch, "call through an interface or function value", cc.sym)
 		for _, c := range fns {
 			dispatch.Candidates = append(dispatch.Candidates, c.id)
@@ -422,6 +422,12 @@ func (s *state) callBody(cc *callCtx) {
 		// a function value that is given is taken to be called, and its result to reach the result (unmodeledcb.go)
 		s.noModelCallbacks(cc)
 	}
+}
+
+// exactCall says that a call through an interface reaches its one candidate for certain (ir.Callee.Exact): it is
+// not a dynamic dispatch.
+func exactCall(ci *sg.Instr) bool {
+	return ci.Callee != nil && ci.Callee.Kind == ir.CalleeDynamic && ci.Callee.Exact && len(ci.Candidates) == 1
 }
 
 // valueCandidates is a call of a function value that may reach several

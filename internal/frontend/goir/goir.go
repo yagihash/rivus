@@ -196,6 +196,9 @@ type callKey struct {
 type liftedCall struct {
 	key   callKey
 	cands []ir.FuncID
+	// exact: the receiver of a call through an interface was made in the function from a value of one concrete type, and
+	// cands is the one method of that type (exactrecv.go)
+	exact bool
 }
 
 // LiftedTable is gossa.Options.OnLifted for the extraction: it makes the table
@@ -226,7 +229,11 @@ func liftedTable(prog *ssa.Program) map[string][][]liftedCall {
 				for _, callee := range graph.Callees(ci) {
 					ids = append(ids, ir.FuncID(gossa.FuncID(callee)))
 				}
-				calls = append(calls, liftedCall{k, ids})
+				exact := false
+				if m := exactCallee(prog, ci, graph.Callees(ci)); m != nil {
+					ids, exact = []ir.FuncID{ir.FuncID(gossa.FuncID(m))}, true
+				}
+				calls = append(calls, liftedCall{k, ids, exact})
 			}
 		}
 		// Several functions can have one name (the closure that binds a
@@ -273,7 +280,7 @@ type conv struct {
 	// liftedCall maps a call of this function to what the call graph says of
 	// the same call in the lifted SSA (one answer for each lifted function
 	// of the name).
-	liftedCall map[ssa.CallInstruction][][]ir.FuncID
+	liftedCall map[ssa.CallInstruction][]liftedCall
 	global     map[string]ir.Global
 	cur        *[]ir.Instr
 }
@@ -707,15 +714,15 @@ func (c *conv) matchCalls(liftedFns [][]liftedCall) {
 	if len(liftedFns) == 0 {
 		return
 	}
-	pools := make([]map[callKey][][]ir.FuncID, len(liftedFns))
+	pools := make([]map[callKey][]liftedCall, len(liftedFns))
 	for i, calls := range liftedFns {
-		pool := map[callKey][][]ir.FuncID{}
+		pool := map[callKey][]liftedCall{}
 		for _, lc := range calls {
-			pool[lc.key] = append(pool[lc.key], lc.cands)
+			pool[lc.key] = append(pool[lc.key], lc)
 		}
 		pools[i] = pool
 	}
-	c.liftedCall = map[ssa.CallInstruction][][]ir.FuncID{}
+	c.liftedCall = map[ssa.CallInstruction][]liftedCall{}
 	for _, b := range c.fn.Blocks {
 		for _, in := range b.Instrs {
 			ci, ok := in.(ssa.CallInstruction)
