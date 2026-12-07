@@ -550,7 +550,7 @@ InterfaceElement? _staticReceiverClass(ExecutableElement el, Expression? target)
   final type = target.staticType;
   if (type is! InterfaceType) return null;
   final cls = type.element;
-  if (cls is ExtensionTypeElement || cls is! InterfaceElement) return null;
+  if (cls is ExtensionTypeElement) return null;
   final declKey = classKey(decl);
   if (classKey(cls) == declKey) return null;
   if (!cls.allSupertypes.any((s) => classKey(s.element) == declKey)) return null;
