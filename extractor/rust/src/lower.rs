@@ -430,6 +430,33 @@ struct Walk {
     /// array there is held as a pointer to its elements, which is one step further than the
     /// place. After a dereference it is the pointer to the elements that is walked.
     by_value: bool,
+    /// The place is a part of a slice or an array that does not start at its first element (`rest @ ..`): the element k
+    /// of it is not the element k of what it is a part of, so an index into it is any element.
+    shifted: bool,
+}
+
+/// The elements below this have a cell of their own (`index` of an index_load and an index_store: k+1, 0 for any element):
+/// the same rule as Go's (internal/frontend/goir/elem.go) and Dart's.
+const MAX_FIXED_ELEM: i64 = 8;
+
+/// k+1 for the element k of an array or a slice, when k is a constant below MAX_FIXED_ELEM; 0 for any element.
+fn fixed_elem(k: Option<i64>) -> i64 {
+    match k {
+        Some(k) if (0..MAX_FIXED_ELEM).contains(&k) => k + 1,
+        _ => 0,
+    }
+}
+
+/// The value of a constant of an integer type.
+fn int_of(c: &MirConst) -> Option<i64> {
+    let ty = c.ty();
+    if !matches!(ty.kind(), TyKind::RigidTy(RigidTy::Uint(_)) | TyKind::RigidTy(RigidTy::Int(_))) {
+        return None;
+    }
+    match c.kind() {
+        ConstantKind::Allocated(alloc) => const_of(&ty, alloc).get("value")?.as_str()?.parse().ok(),
+        _ => None,
+    }
 }
 
 pub struct Lower<'a, 'tcx> {
@@ -439,6 +466,9 @@ pub struct Lower<'a, 'tcx> {
     cur: usize,
     var: Vec<usize>,
     cells: HashSet<usize>,
+    /// Locals that are written once, by a constant integer (`let i = 1;`, the temporary of `a[1]`): the value is what an
+    /// index by the local names, so the element it reads or writes is known.
+    consts: HashMap<usize, i64>,
     span: Span,
 }
 
@@ -452,6 +482,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             cur: 0,
             var: vec![],
             cells: HashSet::new(),
+            consts: HashMap::new(),
             span: item_span,
         };
         l.run();
@@ -548,6 +579,53 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         d
     }
 
+    /// The locals that are written once in the whole body, by a constant integer, and whose address is not taken: what is
+    /// read from one is that constant wherever it is read. A parameter, the return place and what a call or an assembly
+    /// writes count as a write.
+    fn find_consts(&mut self) {
+        let body = self.body;
+        let mut writes: HashMap<usize, usize> = HashMap::new();
+        let mut value: HashMap<usize, i64> = HashMap::new();
+        for i in 0..=body.arg_locals().len() {
+            *writes.entry(i).or_insert(0) += 1;
+        }
+        for bb in &body.blocks {
+            for st in &bb.statements {
+                match &st.kind {
+                    StatementKind::Assign(place, rv) if place.projection.is_empty() => {
+                        *writes.entry(place.local).or_insert(0) += 1;
+                        if let Rvalue::Use(Operand::Constant(c), _) = rv {
+                            if let Some(v) = int_of(&c.const_) {
+                                value.insert(place.local, v);
+                            }
+                        }
+                    }
+                    // default-ok: a write of a part of a local, or no write: a local of an integer type has no parts
+                    _ => {}
+                }
+            }
+            match &bb.terminator.kind {
+                TerminatorKind::Call { destination, .. } if destination.projection.is_empty() => {
+                    *writes.entry(destination.local).or_insert(0) += 1;
+                }
+                TerminatorKind::InlineAsm { operands, .. } => {
+                    for o in operands {
+                        if let Some(p) = &o.out_place {
+                            *writes.entry(p.local).or_insert(0) += 1;
+                        }
+                    }
+                }
+                // default-ok: a terminator that writes no local
+                _ => {}
+            }
+        }
+        for (l, v) in value {
+            if writes.get(&l) == Some(&1) && !self.cells.contains(&l) {
+                self.consts.insert(l, v);
+            }
+        }
+    }
+
     // --- the body -------------------------------------------------------------
 
     fn run(&mut self) {
@@ -572,6 +650,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 }
             }
         }
+        self.find_consts();
         let mut names: HashMap<usize, String> = HashMap::new();
         for d in &body.var_debug_info {
             if let VarDebugInfoContents::Place(p) = &d.value {
@@ -654,7 +733,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
     fn start(&self, p: &Place) -> Walk {
         let ty = self.body.locals()[p.local].ty;
         let cur = if self.cells.contains(&p.local) { Cur::Ptr(self.var[p.local]) } else { Cur::Val(self.var[p.local]) };
-        Walk { cur, ty, variant: None, by_value: self.cells.contains(&p.local) }
+        Walk { cur, ty, variant: None, by_value: self.cells.contains(&p.local), shifted: false }
     }
 
     fn field_name(&self, w: &Walk, i: usize) -> String {
@@ -761,13 +840,30 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             }
             ProjectionElem::Index(l) => {
                 let idx = self.read_local(*l, pos);
-                self.index_step(w, idx, last, pos);
+                let k = self.consts.get(l).copied();
+                self.index_step(w, idx, fixed_elem(k), last, pos);
             }
-            ProjectionElem::ConstantIndex { offset, .. } => {
+            ProjectionElem::ConstantIndex { offset, from_end, .. } => {
                 let idx = self.constant_int(*offset as i64, pos);
-                self.index_step(w, idx, last, pos);
+                // counted from the end: the place of the element is not known
+                let k = if *from_end { None } else { Some(*offset as i64) };
+                self.index_step(w, idx, fixed_elem(k), last, pos);
             }
-            ProjectionElem::Subslice { .. } => {}
+            ProjectionElem::Subslice { .. } => {
+                // a part that starts later: the same cells, but its element k is another element of the whole (the view of a
+                // slice expression of Go, ir.Instr.View): the pointer to it is a copy that says so
+                let from = match w.cur {
+                    Cur::Ptr(c) => c,
+                    Cur::Val(v) => v,
+                };
+                let d = self.pointer_local("");
+                self.emit("copy", &[d], &[from], pos, json!({"view": true}));
+                w.cur = match w.cur {
+                    Cur::Ptr(_) => Cur::Ptr(d),
+                    Cur::Val(_) => Cur::Val(d),
+                };
+                w.shifted = true;
+            }
             ProjectionElem::Downcast(v) => {
                 w.variant = Some(*v);
             }
@@ -787,7 +883,13 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         }
     }
 
-    fn index_step(&mut self, w: &mut Walk, idx: usize, last: bool, pos: &Pos) {
+    /// `k1` is k+1 for the element k when it is known (see fixed_elem), 0 when it is any element. A step on a part of an array that
+    /// starts later (`shifted`) is any element. The `index` of an `addr_of` step (the address of an element that something
+    /// goes on from: `a[1].x`) is not given: the step of the path has no index (ir.Step), so the cell is "[]", which every
+    /// "[k]" is part of.
+    fn index_step(&mut self, w: &mut Walk, idx: usize, k1: i64, last: bool, pos: &Pos) {
+        let k1 = if w.shifted { 0 } else { k1 };
+        w.shifted = false;
         self.into_array(w, pos);
         let elem = match w.ty.kind() {
             TyKind::RigidTy(RigidTy::Array(t, _)) | TyKind::RigidTy(RigidTy::Slice(t)) => t,
@@ -804,12 +906,12 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             }
             Cur::Ptr(p) => {
                 let d = self.new_local("", Some(&elem));
-                self.emit("index_load", &[d], &[p, idx], pos, json!({"folded": true, "addr_pos": pos.to_json()}));
+                self.emit("index_load", &[d], &[p, idx], pos, elem_extra(json!({"folded": true, "addr_pos": pos.to_json()}), k1));
                 w.cur = Cur::Val(d);
             }
             Cur::Val(v) => {
                 let d = self.new_local("", Some(&elem));
-                self.emit("index_load", &[d], &[v, idx], pos, json!({}));
+                self.emit("index_load", &[d], &[v, idx], pos, elem_extra(json!({}), k1));
                 w.cur = Cur::Val(d);
             }
         }
@@ -884,13 +986,15 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             }
             ProjectionElem::Index(l) => {
                 let idx = self.read_local(*l, pos);
+                let k1 = if w.shifted { 0 } else { fixed_elem(self.consts.get(l).copied()) };
                 self.into_array(&mut w, pos);
-                self.index_store(&w, idx, value, pos);
+                self.index_store(&w, idx, k1, value, pos);
             }
-            ProjectionElem::ConstantIndex { offset, .. } => {
+            ProjectionElem::ConstantIndex { offset, from_end, .. } => {
                 let idx = self.constant_int(*offset as i64, pos);
+                let k1 = if w.shifted || *from_end { 0 } else { fixed_elem(Some(*offset as i64)) };
                 self.into_array(&mut w, pos);
-                self.index_store(&w, idx, value, pos);
+                self.index_store(&w, idx, k1, value, pos);
             }
             other => {
                 // a write through a projection that is not lowered (a cast of the type of the place)
@@ -900,7 +1004,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         }
     }
 
-    fn index_store(&mut self, w: &Walk, idx: usize, value: usize, pos: &Pos) {
+    fn index_store(&mut self, w: &Walk, idx: usize, k1: i64, value: usize, pos: &Pos) {
         let (base, folded) = match w.cur {
             Cur::Ptr(c) => (c, true),
             Cur::Val(v) => (v, false),
@@ -910,7 +1014,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             extra["folded"] = json!(true);
             extra["addr_pos"] = pos.to_json();
         }
-        self.emit("index_store", &[], &[base, idx, value], pos, extra);
+        self.emit("index_store", &[], &[base, idx, value], pos, elem_extra(extra, k1));
     }
 
     // --- operands and values ------------------------------------------------
@@ -1048,7 +1152,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                         AggregateKind::Adt(_, vi, _, _, active) => match ty.as_ref() {
                             // a union holds one of its fields: the one that is written, not the operand's place
                             Some(t) => {
-                                let w = Walk { cur: Cur::Val(d), ty: *t, variant: Some(*vi), by_value: false };
+                                let w = Walk { cur: Cur::Val(d), ty: *t, variant: Some(*vi), by_value: false, shifted: false };
                                 self.field_name(&w, active.unwrap_or(i))
                             }
                             None => i.to_string(),
@@ -1060,7 +1164,9 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                     };
                     if matches!(kind, AggregateKind::Array(_)) {
                         let idx = self.constant_int(i as i64, pos);
-                        self.emit("index_store", &[], &[d, idx, *v], pos, json!({}));
+                        // a literal of more than MAX_FIXED_ELEM elements is one cell, as it was
+                        let k1 = if vals.len() as i64 <= MAX_FIXED_ELEM { fixed_elem(Some(i as i64)) } else { 0 };
+                        self.emit("index_store", &[], &[d, idx, *v], pos, elem_extra(json!({}), k1));
                     } else {
                         self.emit("field_store", &[], &[d, *v], pos, json!({"field": name}));
                     }
@@ -1093,6 +1199,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             Rvalue::Repeat(o, _) => {
                 let v = self.operand(o, pos);
                 let d = out(self);
+                // `[x; N]`: every element is x, at index 0 here: no `index`, so that a read of any element sees it
                 self.emit("alloc", &[d], &[], pos, json!({"type": ty.as_ref().map(type_id).unwrap_or_default(), "class": "container"}));
                 let idx = self.constant_int(0, pos);
                 self.emit("index_store", &[], &[d, idx, v], pos, json!({}));
@@ -1577,6 +1684,14 @@ fn static_of(ty: &Ty, alloc: &Allocation) -> Option<String> {
 }
 
 /// A constant of a type, from its bytes.
+/// `extra` with the `index` of an index_load or an index_store (k+1), when the element is known.
+fn elem_extra(mut extra: Value, k1: i64) -> Value {
+    if k1 > 0 {
+        extra["index"] = json!(k1);
+    }
+    extra
+}
+
 fn const_of(ty: &Ty, alloc: &Allocation) -> Value {
     let bytes: Vec<u8> = alloc.bytes.iter().filter_map(|b| *b).collect();
     match ty.kind() {

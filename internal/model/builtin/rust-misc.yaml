@@ -103,10 +103,12 @@ propagators:
     flows: [{from: args, to: result}]
   - symbol: std::slice::sort
     flows: [{from: args, to: result}]
+    reorders: true
   - symbol: std::vec::Vec::truncate
     flows: [{from: args, to: result}]
   - symbol: std::slice::reverse
     flows: [{from: args, to: result}]
+    reorders: true
   - symbol: std::collections::HashSet::new
     flows: [{from: args, to: result}]
   - symbol: std::collections::HashSet::iter

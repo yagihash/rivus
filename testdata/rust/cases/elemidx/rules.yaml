@@ -1,0 +1,10 @@
+# Rules of the elemidx fixture: the source and the sink are plain functions of src/lib.rs.
+ruleset: rivus/rust-elemidx@1
+
+sources:
+  - symbol: elemidx::source
+    labels: [user_input]
+
+sinks:
+  - symbol: elemidx::sink
+    category: test
