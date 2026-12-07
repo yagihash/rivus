@@ -15,10 +15,12 @@ G6 の最初の数字(Go: 正解の行 264、edge 168、uncertain 3、silent_mis
 
 (この表は G9 の パターンの `for` の本体の呼び出しと、Go の `no_candidates` を uncertainty に数える変更のあとの数で、`calls-baseline.json` と同じ。#852 で Dart の `uncertain` 2 行が `edge` になった分も入っている。)
 
-| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: edge なし |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| dart | 394 | 303 | 0 | 0 | 21 | 40 | 69 | 22 |
-| go | 264 | 172 | 3 | 0 | 3 | 0 | 59 | 30 |
+| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: edge なし | 静的: edge | 静的: uncertain | 静的: silent_miss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dart | 394 | 303 | 0 | 0 | 21 | 0 | 69 | 22 | 76 | 23 | 17 |
+| go | 264 | 172 | 3 | 0 | 3 | 0 | 59 | 30 | 0 | 0 | 0 |
+
+(rivus-bench v0.5.0 での数。v0.4.0 までは `extra_unprobed` が Dart 40 で、「静的」の 3 列は無かった。下の「v0.5.0」の節。)
 
 G6 から動いた行:
 
@@ -33,6 +35,20 @@ G6 から動いた行:
 | dart | (b) プローブの無いコンストラクタ | 40 行 | extra → extra_unprobed |
 
 (a) の根拠は、`calls.tsv` の前後の差分が、この表の行だけであること(ほかの行の class は動かない。Dart の `Mid` の `extra` は callee の行番号の表記だけが変わった)。
+
+## v0.5.0: `derived: static` の行(G12)
+
+- 測った rivus: main の b39ba163 に、この PR の benchcmp の変更だけを足したもの。rivus-bench: v0.5.0(`df1134f7`)。フラグ: `gmake bench-calls`(`rivusFlags` の `-numeric-taint` などが付く。既定のフラグでは測っていない)。
+
+v0.5.0 は、Dart の正解に、本体の無いコンストラクタへの呼び出しの行を 116 行足した(`"derived": "static"`。実行で見た行ではなく、源から読んだ行)。benchcmp はこの行を、実行で取った行と分けて数える(`static_edge` 76、`static_uncertain` 23、`static_silent_miss` 17。計 116)。実行で取った行の数(上の表の左から 7 つ目までと「暗黙」の 2 欄)は v0.4.0 と同じで、`calls-baseline.json` は動かない。Go に静的な行は無い。
+
+`extra_unprobed` は 40 から 0 になった。v0.4.0 の 40 本は、v0.5.0 では静的な行に合う(`static_edge` 76 の一部)ので、`extra_unprobed` に残る辺は無い。合わせるには、静的な行に限って比べ方を 2 つ広げた(`scripts/benchcmp/README.md`): (1) コンパイラが作るコンストラクタは、rivus が呼び先を `1:1` に置き、行はクラスの宣言(`3:7`)に置く。名前が同じなら合う。(2) クラスの暗黙のコンストラクタが親のコンストラクタを呼ぶ行(`kind: super-ctor`)は、rivus が呼ぶ位置を `1:1` に置く(`extension*` の `Sub extends Box` の 4 本。呼び先は比べる)。
+
+`static_uncertain` 23 行: rivus は辺を持たないが、その位置に `analysis:unmodeled_library_call` がある(`classtypealias`、`mixindeclaration`、`mixinonclause`、`withclause`、`objectpattern`、`typeliteral` などの `AB()`、`BA()`、`MA()`、`A()` の呼び出し)。
+
+`static_silent_miss` 17 行: すべて `implicit: true`、`kind: super-ctor` の行(クラスが持たないコンストラクタが、親クラスのコンストラクタを呼ぶ。`class Mid extends Base {...}`、`class AB extends Base with A, B {}`、`class B extends A {}` など。Base 12、Mid 4、A 1)。rivus はその位置に辺も uncertainty も出さない。同じ形の `Sub extends Box`(`extension*` の 4 フィクスチャ)には辺があるので、全部の形で出ないのではない。出ないのは `withclause`、`classtypealias`、`mixindeclaration`、`mixinonclause`、`typeliteral` のフィクスチャ。原因は見ていない(このタスクは rivus の解析を直さない)。暗黙の行なので、これまでの決まり(暗黙の呼び出しの抜けは `silent_miss` に混ぜない)に沿って、`silent_miss` ではなく静的の欄に数えている。
+
+実行が届かないコードの呼び出しの行もありうる(rivus-bench の DESIGN.md §3)ので、「静的」の数は「ran した呼び出し」の数ではない。基準は、いまは静的の欄を守らない。守るなら `static_edge` と `static_silent_miss` を `calls-baseline.json` に足す(PR の `-base` の検査が、基準に無い欄を 0 と読むので、足す PR は警告扱いにしないと落ちる)。それは別の PR にした。
 
 ## (b) 正解の側の抜け: `extra_unprobed` 40 行(Dart)
 

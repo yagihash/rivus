@@ -100,3 +100,10 @@ v0.2.0 の `int` の行は消えておらず、id と判定も変わっていな
 ### 測った環境の注
 
 サンドボックスでは Dart の抽出器を、`extractor/dart` のこのコミットから `dart compile exe` で作って使った(`RIVUS_DART_EXTRACTOR`)。CI の数と食い違えば CI の数を基準にする。
+
+## rivus-bench v0.5.0 の分(v0.4.0 からの変化。G12)
+
+- rivus: main の `b39ba163`(この PR の作業ツリー。rivus の解析は変えていない)。rivus-bench: v0.5.0(`df1134f7`)。前は v0.4.0(`6d09af63`)。
+- v0.5.0 が変えたのは Dart の呼び出しの正解(本体の無いコンストラクタへの呼び出しの 116 行。`derived: static`)で、値の流れの正解(`flow.jsonl`)は変えない。
+- 値の流れの行の数は v0.4.0 のときと同じ: `-numeric-taint` 付き(`gmake bench-flow`。`int` と `string` の全部の行)は `rows.tsv` が 1981 行、既定のフラグ(`BENCH_FLOW_FLAGS=default`。文字列の行だけ)は 830 行。どちらも `benchcmp ratchet` が `baseline.json`、`baseline-default.json` と「同じ」と言う(分類ごとの数が全部同じ)ので、`baseline.json` と `baseline-default.json` は変えない。
+- 呼び出しの計測(`gmake bench-calls`)は、実行で取った行の数が `calls-baseline.json` と同じ(Dart: edge 303、silent_miss 0、暗黙の edge 69、暗黙の edge なし 22。Go も同じ)で、基準は変えない。静的な行 116 行は別の欄に数える(`calls-notes.md` の「v0.5.0」の節)。

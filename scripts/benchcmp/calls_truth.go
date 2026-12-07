@@ -21,7 +21,13 @@ type CallTruth struct {
 	// Stmt is the place of the statement that makes the call (`stmt` of a line), or the zero Pos when the line has none. A deferred call runs where the
 	// function ends (Site), and rivus puts its edge at the `defer` statement (Stmt).
 	Stmt Pos
+	// Derived is `derived` of a line: "static" for a line that rivus-bench read from the source (a call to a constructor that has no body: no probe, so
+	// no run saw it), empty for a line that a run recorded (v0.5.0, DESIGN.md §3).
+	Derived string
 }
+
+// derivedStatic is the value of `derived` of a line that was read from the source and not seen in a run.
+const derivedStatic = "static"
 
 // ID is the callee as the line of the ground truth writes it ("fixture.go:5:6 first").
 func (t CallTruth) ID() string { return fmt.Sprintf("%s %s", t.Callee, t.Name) }
@@ -33,6 +39,7 @@ type callTruthLine struct {
 	Kind     string `json:"kind"`
 	Site     string `json:"site"`
 	Stmt     string `json:"stmt"`
+	Derived  string `json:"derived"`
 }
 
 // ParseCallTruth reads a calls.jsonl. A blank line is skipped; any other line that is not as expected is an error that names the line. The line of
@@ -71,9 +78,26 @@ func ParseCallTruth(r io.Reader) ([]CallTruth, error) {
 				return nil, fmt.Errorf("line %d: stmt: %w", n, err)
 			}
 		}
-		out = append(out, CallTruth{Fixture: l.Fixture, Site: site, Callee: callee, Name: name, Implicit: l.Implicit, Kind: l.Kind, Stmt: stmt})
+		if l.Derived != "" && l.Derived != derivedStatic {
+			return nil, fmt.Errorf("line %d: derived is %q, not %q", n, l.Derived, derivedStatic)
+		}
+		out = append(out, CallTruth{Fixture: l.Fixture, Site: site, Callee: callee, Name: name, Implicit: l.Implicit, Kind: l.Kind, Stmt: stmt, Derived: l.Derived})
 	}
 	return out, sc.Err()
+}
+
+// implicitCtorCallee says whether the edge e goes to the constructor that the line of a static call (derived: static) names, as a constructor that the
+// compiler makes for a class that has none (implicit-default): rivus gives it no place of its own (1:1 of the file), where the line puts it at the
+// class (3:7). The name of the callee is what tells it from another function, and only a line that was read from the source can name such a constructor
+// (a run records only a function that has a probe, and it has a body).
+func (t CallTruth) implicitCtorCallee(e CallEdge) bool {
+	return t.Derived == derivedStatic && e.Callee.File == t.Callee.File && e.Callee.Line == 1 && e.Callee.Col == 1 && ctorName(e.CalleeID) == ctorName(t.Name)
+}
+
+// staticSuperCtor says whether the line is the call of a class's implicit constructor to the one of its super class (kind super-ctor), read from the
+// source (derived: static). The compiler makes the constructor, so it has no place, and rivus puts its call at 1:1 of the file (the callee is still compared).
+func (t CallTruth) staticSuperCtor() bool {
+	return t.Derived == derivedStatic && t.Kind == "super-ctor"
 }
 
 // matches says whether the edge e is the call of the line, as far as its place goes (the callee is compared by the caller). The place is the one of the
@@ -85,6 +109,9 @@ func ParseCallTruth(r io.Reader) ([]CallTruth, error) {
 func (t CallTruth) matches(e CallEdge, cols bool) bool {
 	if e.NoSite {
 		return t.Implicit && noSiteKinds[t.Kind]
+	}
+	if t.staticSuperCtor() && e.Site.Line == 1 && e.Site.Col == 1 {
+		return true // the constructor that the compiler made has no place: rivus puts the call at 1:1 of the file
 	}
 	return e.Site.at(t.Site, cols) || (t.Kind == "defer" && t.Stmt.Line != 0 && e.Site.at(t.Stmt, cols))
 }

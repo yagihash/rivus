@@ -12,31 +12,43 @@ import (
 type CallClass int
 
 const (
-	CallEdgeFound      CallClass = iota // rivus has the edge: site -> callee
-	CallUncertain                       // no edge, but rivus says it is not sure of the call at that site
-	CallSilentMiss                      // no edge and no uncertainty at that site: the edge is lost without a word
-	CallImplicitEdge                    // an implicit call that rivus has the edge of
-	CallImplicitNoEdge                  // an implicit call that rivus has no edge of (an uncertainty at the site or not)
-	CallExtra                           // an edge that the ground truth does not have, to a function of the fixture, from a place of the fixture
-	CallExtraUnprobed                   // an edge that the ground truth cannot have: to a constructor that has no probe (rivus-bench probes the functions that have a body)
+	CallEdgeFound        CallClass = iota // rivus has the edge: site -> callee
+	CallUncertain                         // no edge, but rivus says it is not sure of the call at that site
+	CallSilentMiss                        // no edge and no uncertainty at that site: the edge is lost without a word
+	CallImplicitEdge                      // an implicit call that rivus has the edge of
+	CallImplicitNoEdge                    // an implicit call that rivus has no edge of (an uncertainty at the site or not)
+	CallExtra                             // an edge that the ground truth does not have, to a function of the fixture, from a place of the fixture
+	CallStaticEdge                        // a line read from the source (derived: static, not seen in a run) that rivus has the edge of
+	CallStaticUncertain                   // a derived: static line with no edge, but an uncertainty at the site
+	CallStaticSilentMiss                  // a derived: static line with no edge and no uncertainty at the site
+	CallExtraUnprobed                     // an edge that the ground truth cannot have: to a constructor that has no probe (rivus-bench probes the functions that have a body)
 	numCallClasses
 )
 
 // callSlugs are the names of the classes in the TSV.
 var callSlugs = [numCallClasses]string{
-	CallEdgeFound:      "edge",
-	CallUncertain:      "uncertain",
-	CallSilentMiss:     "silent_miss",
-	CallImplicitEdge:   "implicit_edge",
-	CallImplicitNoEdge: "implicit_no_edge",
-	CallExtra:          "extra",
-	CallExtraUnprobed:  "extra_unprobed",
+	CallEdgeFound:        "edge",
+	CallUncertain:        "uncertain",
+	CallSilentMiss:       "silent_miss",
+	CallImplicitEdge:     "implicit_edge",
+	CallImplicitNoEdge:   "implicit_no_edge",
+	CallExtra:            "extra",
+	CallStaticEdge:       "static_edge",
+	CallStaticUncertain:  "static_uncertain",
+	CallStaticSilentMiss: "static_silent_miss",
+	CallExtraUnprobed:    "extra_unprobed",
 }
 
 func (c CallClass) String() string { return callSlugs[c] }
 
 // isExtra says whether the row is an edge of rivus (extra, or extra_unprobed) and not a line of the ground truth.
 func (c CallClass) isExtra() bool { return c == CallExtra || c == CallExtraUnprobed }
+
+// isStatic says whether the row is a line that was read from the source (derived: static) and not seen in a run. Such a line is counted apart from the
+// lines that ran: it is not a call that ran, and a call that rivus loses there is not the loss of a call that ran.
+func (c CallClass) isStatic() bool {
+	return c == CallStaticEdge || c == CallStaticUncertain || c == CallStaticSilentMiss
+}
 
 // CallRow is a line of the ground truth with its class, or (CallExtra) an edge of rivus that has no line.
 type CallRow struct {
@@ -79,7 +91,7 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 		files[t.Site.File], files[t.Callee.File] = true, true
 		var kinds []string
 		for i, e := range res.Edges {
-			if t.matches(e, cols) && e.Callee.at(t.Callee, cols) {
+			if t.matches(e, cols) && (e.Callee.at(t.Callee, cols) || t.implicitCtorCallee(e)) {
 				used[i] = true
 				ran[e.Caller], ran[e.CalleeID] = true, true
 				kinds = appendOnce(kinds, e.Kind)
@@ -92,9 +104,16 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 			if t.Implicit {
 				row.Class = CallImplicitEdge
 			}
+			if t.Derived == derivedStatic {
+				row.Class = CallStaticEdge
+			}
 		default:
 			row.Detail = res.uncertaintyKindsAt(t.Site)
 			switch {
+			case t.Derived == derivedStatic && len(row.Detail) > 0:
+				row.Class = CallStaticUncertain
+			case t.Derived == derivedStatic:
+				row.Class = CallStaticSilentMiss
 			case t.Implicit:
 				row.Class = CallImplicitNoEdge
 			case len(row.Detail) > 0:

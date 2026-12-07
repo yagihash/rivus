@@ -57,6 +57,10 @@ type CallCounts struct {
 	ImplicitNoEdge int `json:"implicit_no_edge"`
 	Extra          int `json:"extra"`
 	ExtraUnprobed  int `json:"extra_unprobed"`
+	// The lines that were read from the source (derived: static), apart from Lines: no run saw them.
+	StaticEdge       int `json:"static_edge"`
+	StaticUncertain  int `json:"static_uncertain"`
+	StaticSilentMiss int `json:"static_silent_miss"`
 }
 
 // CountCalls counts the rows per language.
@@ -68,7 +72,7 @@ func CountCalls(rows []CallRow) map[string]*CallCounts {
 			c = &CallCounts{}
 			out[r.Lang] = c
 		}
-		if !r.Class.isExtra() {
+		if !r.Class.isExtra() && !r.Class.isStatic() {
 			c.Lines++
 		}
 		switch r.Class {
@@ -84,6 +88,12 @@ func CountCalls(rows []CallRow) map[string]*CallCounts {
 			c.ImplicitNoEdge++
 		case CallExtra:
 			c.Extra++
+		case CallStaticEdge:
+			c.StaticEdge++
+		case CallStaticUncertain:
+			c.StaticUncertain++
+		case CallStaticSilentMiss:
+			c.StaticSilentMiss++
 		case CallExtraUnprobed:
 			c.ExtraUnprobed++
 		}
@@ -102,12 +112,12 @@ func sortedLangs(m map[string]*CallCounts) []string {
 
 // WriteCallsSummary prints the Markdown table of the counts: a row per language. The same input gives the same bytes.
 func WriteCallsSummary(w io.Writer, counts map[string]*CallCounts) error {
-	if _, err := fmt.Fprint(w, "| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: edge なし |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n"); err != nil {
+	if _, err := fmt.Fprint(w, "| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | extra_unprobed | 暗黙: edge | 暗黙: edge なし | 静的: edge | 静的: uncertain | 静的: silent_miss |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n"); err != nil {
 		return err
 	}
 	for _, l := range sortedLangs(counts) {
 		c := counts[l]
-		if _, err := fmt.Fprintf(w, "| %s | %d | %d | %d | %d | %d | %d | %d | %d |\n", l, c.Lines, c.Edge, c.Uncertain, c.SilentMiss, c.Extra, c.ExtraUnprobed, c.ImplicitEdge, c.ImplicitNoEdge); err != nil {
+		if _, err := fmt.Fprintf(w, "| %s | %d | %d | %d | %d | %d | %d | %d | %d | %d | %d | %d |\n", l, c.Lines, c.Edge, c.Uncertain, c.SilentMiss, c.Extra, c.ExtraUnprobed, c.ImplicitEdge, c.ImplicitNoEdge, c.StaticEdge, c.StaticUncertain, c.StaticSilentMiss); err != nil {
 			return err
 		}
 	}
@@ -117,6 +127,7 @@ func WriteCallsSummary(w io.Writer, counts map[string]*CallCounts) error {
 
 const callsLegend = `- 正解の行 = edge + uncertain + silent_miss + 暗黙の 2 欄(暗黙の行は implicit: true、別の欄に数え、silent_miss に混ぜない)。extra と extra_unprobed は正解の行ではない。
 - edge: rivus に呼ぶ位置 → 呼び先の辺がある。uncertain: 辺は無いが、その位置に uncertainty がある。silent_miss: 辺も uncertainty も無い。
+- 静的: 正解の行のうち "derived": "static" の行(rivus-bench v0.5.0。本体の無いコンストラクタへの呼び出しを、実行で見ずに源から読んだもの)。実行で取った行と分けて数え、「正解の行」にも edge / uncertain / silent_miss にも混ぜない。静的: edge は辺がある行、静的: uncertain は辺は無いがその位置に uncertainty がある行、静的: silent_miss は辺も uncertainty も無い行。実行が届かないコードの呼び出しの行もありうる(DESIGN.md §3)。
 - extra: 正解に無い辺(比べる範囲はフィクスチャの中の関数への辺。README.md)。
 - extra_unprobed: 正解に無い辺のうち、正解が持てない辺(呼び先が、プローブの無いコンストラクタ。rivus-bench は本体のある関数にだけプローブを入れる)。extra には数えない。
 `
