@@ -45,6 +45,12 @@ func callsOf(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*CallRe
 	if err != nil {
 		return nil, fmt.Errorf("rivus graph calls: %w", err)
 	}
+	return callResult(lang, bench, fixture, analysis, edges, src)
+}
+
+// callResult reads what rivus said of the calls of a fixture: analysis is the output of rivus analyze, edges the one of rivus graph calls.
+func callResult(lang Lang, bench, fixture string, analysis, edges []byte, src *Source) (*CallResult, error) {
+	var err error
 	if _, err := ParseResult(bytes.NewReader(analysis), src); err != nil { // the checks of the table of the flows
 		return nil, err
 	}

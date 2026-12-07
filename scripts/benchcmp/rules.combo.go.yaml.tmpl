@@ -1,0 +1,24 @@
+# The rules of benchcmp for a combo fixture of rivus-bench (Go, combos/go/fixtures/<fixture>). As rules.go.yaml.tmpl, and the package of the context pkg
+# ({{.Package}}/carrier) defines a sink of its own (func sink(v int) { rt.Sink(v) }), which the body of a row in that context calls: it is a sink too.
+# No model of any use is added: the rest is what rivus reads of the code.
+ruleset: rivus/benchcmp-go-combo@1
+
+sources:
+  - symbol: {{.Package}}.source
+    labels: [bench]
+  - symbol: {{.Package}}.sourceString
+    labels: [bench]
+
+sinks:
+  - symbol: {{.Package}}.sink
+    args: [0]
+    category: bench
+  - symbol: {{.Package}}.sinkString
+    args: [0]
+    category: bench
+  - symbol: {{.Package}}/carrier.sink
+    args: [0]
+    category: bench
+  - symbol: {{.Package}}/carrier.sinkString
+    args: [0]
+    category: bench

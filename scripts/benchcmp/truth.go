@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -116,5 +117,18 @@ func parseLoc(s string) (Pos, error) {
 			return Pos{}, fmt.Errorf("bad column in %q", s)
 		}
 	}
-	return Pos{File: path.Base(parts[0]), Line: line, Col: col}, nil
+	return Pos{File: fileKey(parts[0]), Line: line, Col: col}, nil
+}
+
+// fileKey is the name of a file in a Pos: a relative path (the ground truth's, or what rivus prints relative to the directory it analysed) is kept,
+// cleaned and with slashes, so that two files of one name in two directories of a fixture (carrier.go and carrier/carrier.go of a combo) stay apart;
+// an absolute path (a file outside the fixture: the harness, a library) is its base name. A file of a flat fixture is its base name either way.
+func fileKey(f string) string {
+	if f == "" {
+		return ""
+	}
+	if filepath.IsAbs(f) || path.IsAbs(filepath.ToSlash(f)) {
+		return path.Base(filepath.ToSlash(f))
+	}
+	return path.Clean(filepath.ToSlash(f))
 }
