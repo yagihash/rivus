@@ -668,7 +668,7 @@ Pages の build が、Rust を足した最初の main から 4 回続けて失�
 
 #### Rust の欄ごとの数(CI の `f8ea52c4` と `de33a40f` で同じ)
 
-値の流れ、`-numeric-taint` つき(`rivusFlags` に `-numeric-taint` がある。`rows` の合計 1259。`baseline.json` の 4 欄と、`rust-platform-diff.md` の他の欄から。2 回のログに表は無く、基準の 4 欄は日記ではなく基準のファイルの値):
+値の流れ、`-numeric-taint` つき(合計 1259。`match`、`match_caveat`、`silent_miss`、`false_positive` は基準のファイル `baseline.json` の値、`uncertain_false_positive`、`control_ok`、`implicit_*` は `rust-platform-diff.md` の Linux の数。`uncertain_miss` 0 は、合計が 1259 になることから出した。CI のログには表が出ない):
 
 | 欄 | 行数 |
 | --- | ---: |
@@ -700,7 +700,7 @@ Pages の build が、Rust を足した最初の main から 4 回続けて失�
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | rust | 451 | 263 | 3 | 4 | 20 | 0 | 91 | 9 | 81 | 0 | 0 | 0 |
 
-次のゴールの材料として: Rust の値の流れは、`-numeric-taint` つきで `silent_miss` が 360(1259 行のうち、見逃しの行の約 3 割)、既定のフラグでは string の行 525 のうち 299 がサイレントな見逃しで、正しく検出が 0。呼び出しは `silent_miss` 4、暗黙の呼び出しで辺も uncertainty も無い行が 81。これらは直していない。
+次のゴールの材料として: Rust の値の流れは、`-numeric-taint` つきで `silent_miss` が 360(1259 行の約 3 割)、既定のフラグでは string の行 525 のうち 299 がサイレントな見逃しで、正しく検出が 0。呼び出しは `silent_miss` 4、暗黙の呼び出しで辺も uncertainty も無い行が 81。これらは直していない。
 
 #### CI の時間
 
@@ -710,12 +710,12 @@ Pages の build が、Rust を足した最初の main から 4 回続けて失�
 | --- | --- | --- |
 | `bench-flow (go)` | 2:31〜4:06 | 2:24〜3:59 |
 | `bench-flow (dart)` | 2:00〜2:59 | 1:46〜2:41 |
-| `bench-flow (rust)` | 3:08〜4:38 | 2:33〜4:06 |
+| `bench-flow (rust)` | 3:08〜4:38 | 2:32〜4:06 |
 | `bench-flow-default (go)` | 2:01〜2:53 | 1:50〜2:46 |
-| `bench-flow-default (dart)` | 2:04〜2:32 | 1:48〜2:17 |
+| `bench-flow-default (dart)` | 2:04〜2:32 | 1:47〜2:17 |
 | `bench-flow-default (rust)` | 2:00〜2:54 | 1:29〜2:30 |
 
-- G12 の終わりは 1 つの `bench-flow` が 5:36〜5:48 だった。言語ごとに分けた今は、いちばん長い `bench-flow (rust)` でも 4:38(最初の run。`f8ea52c4` で、キャッシュが無かった分を含む。次の 6 回は 3:08〜3:29 のはずだが、`da61b4d9` は 4:38 で、キャッシュのせいかは確かめていない)。どのジョブも 6 分以内。
+- G12 の終わりは 1 つの `bench-flow` が 5:36〜5:48 だった。言語ごとに分けた今は、いちばん長い `bench-flow (rust)` でも最大 4:38(`da61b4d9`)。最初の run(`f8ea52c4`)は 4:06(キャッシュが無かった分を含むと考えられるが、確かめていない)で、残りの 5 回は 3:08〜3:29。どのジョブも 6 分以内。
 - `rust-ci-estimate.md` の見積もり(`bench-flow (rust)` 4〜5.5 分、`bench-flow-default (rust)` 2.5〜4 分)の中に収まる。`bench-flow (go)` は 2:31 から 4:06 に増えている(`c8382e93` 以降、3:56〜4:06。見積もり 3.5〜4.5 分の中)。Go の解析が遅くなったかは、`c8382e93` の前後で確かめていない。
 - Pages の build(3 言語を 1 つのジョブで測る): 失敗した 4 回の時間は 14:32、12:55、15:41、17:12(失敗までの時間。規模の見張りが 60〜119 秒を含む)。見積もりの 17〜20 分に近い。成功した build の時間は、まだ無い。
 - 時間の増え方: 言語ごとのジョブが並列なので、CI 全体の待ちは、いちばん長い 1 ジョブ(Rust の 3〜4.5 分)で決まる。G12 の終わりの 5:36〜5:48 より短い。Pages は、Rust を足したぶん長くなっている(Dart を足したあとの Pages の時間との比べは、成功した build が無いので出来ない)。
