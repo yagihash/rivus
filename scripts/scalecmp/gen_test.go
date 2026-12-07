@@ -165,8 +165,11 @@ func TestRustRules(t *testing.T) {
 			t.Errorf("rules lack %q", want)
 		}
 	}
-	if !strings.HasPrefix(rustGraphSinkTarget, "scalebench::bench::") || !strings.HasPrefix(rustGraphPathFrom, "scalebench::run::") {
-		t.Error("graph targets are not in the crate scalebench")
+	for _, crate := range []string{"scalebench", "scale_bench"} {
+		sink, from := rustGraphTargets(crate)
+		if sink != crate+"::bench::sink_string" || from != crate+"::run::run_string" {
+			t.Errorf("graph targets of %s: %q, %q", crate, sink, from)
+		}
 	}
 }
 

@@ -130,8 +130,8 @@ Dart の行の数(前 → 後): `implicit_no_edge` 13 → 0、`implicit_edge` 69
 ## Dart の `extra` 23 行を 1 行ずつ確かめた(#896 と #918 で 21 → 23 に増えた分)
 
 - 測った rivus: main の 0c4b3da1(作業ツリーは clean)。rivus-bench: v0.5.0(`df1134f7`)。フラグ: `gmake bench-calls`(`BENCH_LANGS=dart`。`rivusFlags` の `-numeric-taint` などが付く。既定のフラグでは測っていない)。
-- extractor は、この rivus のソースから `dart compile exe` で作り直したもの(`RIVUS_DART_EXTRACTOR`)。PATH にある `rivus-dart` は古く、それを使うと数が合わない(`暗黙: edge なし` が 13、`extra` が 22 になる)。`calls.sh` は PATH のものがあれば作り直さないので、手元で測るときは気を付ける。
-- 数: `extra` 23、`extra_unprobed` 0、`edge` 303、`silent_miss` 0、暗黙は edge 79 / uncertain 12 / edge なし 0。`calls-baseline.json` と同じ。
+- extractor は、この rivus のソースから `dart compile exe` で作り直したもの(`RIVUS_DART_EXTRACTOR`)。PATH にある `rivus-dart` は古く、それを使うと数が合わない(`暗黙: edge なし` が 13、`extra` が 22 になる)。`calls.sh` は今は PATH の `rivus-dart` を使わず、この rivus のソースから作った extractor(`scripts/bench/dart-extractor.sh`)で測る。
+- 数: `calls-baseline.json` と照らした数は、`edge` 303、`implicit_edge` 79、`implicit_no_edge` 0、`silent_miss` 0 で、基準と同じ。基準に無い数は、`extra` 23、`extra_unprobed` 0、暗黙の uncertain 12(基準は照らさず、この節で行ごとに確かめた)。
 - 確かめ方: 行ごとに fixture のソース(`fixtures/dart/<fixture>/fixture.dart`)と正解(`truth/dart/<fixture>.calls.jsonl`、`.cfg.jsonl`)を読んだ。rivus-bench の駆動は、`d()` の答えの並びを全部たどる(DESIGN.md §2.1)ので、「観測が走らなかった」のは分岐に行く並びが無いときではなく、その並びで呼ばれないときである。**前の節で「正解の観測で実行しなかった分岐」と書いた 3 行(`switchexpression--guard`、`propertyaccess--null-aware`、`constantpattern`)は、読み直すと原因が違った**(下)。
 
 ### 増えた 2 行
