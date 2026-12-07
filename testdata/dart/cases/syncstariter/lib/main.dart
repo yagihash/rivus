@@ -75,3 +75,15 @@ int fromField(Holder h) {
 
 // the Iterable is given to a function without a body (toList runs the body there): the call keeps its edge
 List<int> listed(int a) => gen(a).toList();
+
+// the elements of a sync* function handed on with yield* by one whose Iterable goes to toList: the body of the inner one runs
+// in toList too, so the call of it keeps its edge
+Iterable<int> handedInner(int v) sync* {
+  yield v;
+}
+
+Iterable<int> handedOuter(int v) sync* {
+  yield* handedInner(v);
+}
+
+List<int> handedListed(int a) => handedOuter(a).toList();

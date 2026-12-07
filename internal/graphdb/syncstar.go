@@ -20,7 +20,8 @@ import (
 //     (implicit_unknown).
 //   - the call of a sync* function has no edge, and no line, when its Iterable goes only to such loops (or nowhere: the
 //     body never runs). An Iterable that goes anywhere else (a function without a body such as toList, a field, a
-//     comparison) keeps the edge at the call, as before: the body may run in code that is not followed.
+//     comparison, the `yield*` of a generator that is itself iterated there) keeps the edge at the call, as before: the body
+//     may run in code that is not followed, and no loop of the project has its edge.
 //
 // The extractor (extractor/dart/lib/lower.dart, forEachLoop) writes the call of Iterable.iterator right before the
 // iter.start of the loop, with no value (nil): the Iterable is the argument of that iter.start.
@@ -354,12 +355,33 @@ func (s *syncStar) handedOn(f *sg.Func, depth int, seen map[*sg.Value]bool, gens
 
 // deferred says whether the call of a sync* function has no edge at its place: the Iterable it makes goes only to loops
 // over it (directly, or through copies, φ functions, the parameters of functions with a body, what a function returns,
-// what a closure captured, and `yield*`), whose places have the edge, or nowhere (the body never runs).
+// what a closure captured, and the `yield*` of a generator whose own calls are deferred), whose places have the edge, or
+// nowhere (the body never runs).
 func (s *syncStar) deferred(in *sg.Instr) bool {
 	if !s.syncStarCall(in) {
 		return false
 	}
 	return s.onlyIterated(in.Dsts[0], 0, map[*sg.Value]bool{})
+}
+
+// handedOnOnlyToLoops says whether the generator that holds the `yield*` of st has its own calls moved to loops: every call of
+// it is a sync* call whose Iterable goes only to loops (those loops have the edges of what it hands on, see handedOn). When the
+// generator is iterated anywhere else (a function without a body, a field), or by code that was not read, the call of what it
+// hands on keeps its edge.
+func (s *syncStar) handedOnOnlyToLoops(st *sg.Instr, depth int, seen map[*sg.Value]bool) bool {
+	if st.Block == nil || st.Block.Func == nil {
+		return false
+	}
+	f := st.Block.Func
+	if f.Entry || len(s.callers[f]) == 0 {
+		return false
+	}
+	for _, c := range s.callers[f] {
+		if !s.syncStarCall(c) || !s.onlyIterated(c.Dsts[0], depth+1, seen) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *syncStar) onlyIterated(v *sg.Value, depth int, seen map[*sg.Value]bool) bool {
@@ -423,7 +445,13 @@ func (s *syncStar) usedForIteration(u *sg.Instr, v *sg.Value, depth int, seen ma
 		return true
 	case ir.OpCall:
 		if isIterStart(u) {
-			return len(u.Args) > 0 && u.Args[0] == v && (loopStart(u) || yieldStar(u))
+			if len(u.Args) == 0 || u.Args[0] != v {
+				return false
+			}
+			if loopStart(u) {
+				return true
+			}
+			return yieldStar(u) && s.handedOnOnlyToLoops(u, depth, seen)
 		}
 		// given to a function: what the function does with the parameter
 		if u.Callee == nil || !allKnown(u) {

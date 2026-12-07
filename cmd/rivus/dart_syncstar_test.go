@@ -110,8 +110,16 @@ func TestDartGraphCallsSyncStar(t *testing.T) {
 			t.Errorf("%s: %d edges to %s at %q, want none (the body does not run there)\n%s", e.what, n, e.callee, e.line, out)
 		}
 	}
-	if n, implicit := edges(lineOf("gen(a).toList()"), "#gen"); n == 0 || implicit {
-		t.Errorf("the call whose Iterable toList iterates lost its edge (%d edges, implicit %v)\n%s", n, implicit, out)
+	for _, e := range []struct {
+		what, line, callee string
+	}{
+		{"the call whose Iterable toList iterates", "gen(a).toList()", "#gen"},
+		{"... of one that yield* hands on", "handedOuter(a).toList()", "#handedOuter"},
+		{"the call that yield* hands on, in a generator that toList iterates", "yield* handedInner(v)", "#handedInner"},
+	} {
+		if n, implicit := edges(lineOf(e.line), e.callee); n == 0 || implicit {
+			t.Errorf("%s: the call lost its edge to %s at %q (%d edges, implicit %v)\n%s", e.what, e.callee, e.line, n, implicit, out)
+		}
 	}
 	unresolved := false
 	for _, l := range calls {
