@@ -248,8 +248,14 @@ func TestSkillKindsTableCoversKinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// only the table of the section "uncertainty": the tables of the other sections have words in backquotes too
+	_, sec, ok := strings.Cut(string(data), "\n## uncertainty\n")
+	if !ok {
+		t.Fatal("references/output.md has no section \"## uncertainty\"")
+	}
+	sec, _, _ = strings.Cut(sec, "\n## ")
 	listed := map[string]bool{}
-	for _, l := range strings.Split(string(data), "\n") {
+	for _, l := range strings.Split(sec, "\n") {
 		if !strings.HasPrefix(l, "| `") {
 			continue
 		}
