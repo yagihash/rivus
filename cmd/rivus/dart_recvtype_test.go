@@ -76,6 +76,9 @@ func TestDartGraphCallsReceiverType(t *testing.T) {
 		}
 		n, _ := strconv.Atoi(parts[1])
 		name, ok := lines[n]
+		if strings.HasSuffix(l.Caller, "#A.who$bound") {
+			name, ok = "bound", true
+		}
 		if !ok || l.Kind == "static" && strings.HasSuffix(l.Callee.ID, ".new") {
 			continue
 		}
@@ -93,6 +96,8 @@ func TestDartGraphCallsReceiverType(t *testing.T) {
 		"c_index":   {"A.[]"},
 		"c_cascade": {"A.who"},
 		"c_other":   {"B.who"},
+		// the function of the tear-offs `ma.who` and `x.who` (an A that is an AB)
+		"bound": {"A.who", "B.who"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("callees by call: got %v, want %v\n%s", got, want, out)
