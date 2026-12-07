@@ -535,8 +535,26 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
     base = lowerExpr(f, t);
   }
   final (args, nodes) = _arguments(f, el, e.argumentList);
-  final result = _call(f, el, base, args, e.staticType, e, at, argList: e.argumentList, slots: nodes);
+  final result = _call(f, el, base, args, e.staticType, e, at, argList: e.argumentList, slots: nodes, recvClass: _staticReceiverClass(el, t));
   return result;
+}
+
+/// The class that the static type of the receiver [target] names, when the instance method [el] is a member of it
+/// (declared by it or inherited, a mixin's included): the candidates of a call are then the subtypes of that class, not
+/// of the class that declares the method (`ma.who()` with `MA = Mid with A` does not reach `B.who`). Null otherwise
+/// (no receiver, `super`, a type that is not a class, an extension type): the declaring class is used.
+InterfaceElement? _staticReceiverClass(ExecutableElement el, Expression? target) {
+  if (target == null || target is SuperExpression || target is ThisExpression) return null;
+  final decl = el.enclosingElement;
+  if (decl is! InterfaceElement || el.isStatic || el is ConstructorElement) return null;
+  final type = target.staticType;
+  if (type is! InterfaceType) return null;
+  final cls = type.element;
+  if (cls is ExtensionTypeElement || cls is! InterfaceElement) return null;
+  final declKey = classKey(decl);
+  if (classKey(cls) == declKey) return null;
+  if (!cls.allSupertypes.any((s) => classKey(s.element) == declKey)) return null;
+  return cls;
 }
 
 /// `.make(3)`: a static method (or a constructor) of the type the context asks for.
