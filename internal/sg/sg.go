@@ -401,6 +401,12 @@ func (p *Program) reach(extra []*Func) map[*Func]bool {
 				for _, c := range in.CandidateFns {
 					add(c)
 				}
+				// the methods that the standard library calls on what the call gives it (fmt calls String)
+				if in.Callee != nil {
+					for _, id := range in.Callee.Implicit {
+						add(p.ByID[string(id)])
+					}
+				}
 				// a closure that captured values, made as the alloc of its environment (Rust)
 				add(p.EnvClosures[in])
 				// A closure that captured a value is made here, and the function it runs is

@@ -3,6 +3,7 @@
     "truth/stderr.go:11 -\u003e truth/stderr.go:13"
   ],
   "uncertainty_kinds": {
+    "dynamic_dispatch": 8,
     "global_holds_nothing": 1,
     "unmodeled_library_call": 25
   },
