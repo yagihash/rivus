@@ -25,7 +25,7 @@ func main() { os.Exit(run()) }
 
 func run() int {
 	rivus := flag.String("rivus", "", "the rivus binary (required)")
-	config := flag.String("config", "scripts/scalecmp/shapes.json", "the file of the shapes")
+	config := flag.String("config", "scripts/scalecmp/shapes.json", "the file of the shapes (several: comma separated; a shape name is in one file only)")
 	jsonOut := flag.String("json", "", "write the JSON of the measurement to this file")
 	only := flag.String("only", "", "measure only these shapes (comma separated)")
 	repo := flag.String("repo", ".", "the checkout of rivus (goscalegen is built from it)")
@@ -57,11 +57,11 @@ func run() int {
 }
 
 func measureAll(ctx context.Context, repo, rivus, config, only, bench string) (*Report, error) {
-	cfg, err := loadConfig(config)
+	all, err := loadShapes(config)
 	if err != nil {
 		return nil, err
 	}
-	shapes, err := selectShapes(cfg.Shapes, only, config)
+	shapes, err := selectShapes(all, only, config)
 	if err != nil {
 		return nil, err
 	}
@@ -85,6 +85,9 @@ func measureAll(ctx context.Context, repo, rivus, config, only, bench string) (*
 	for i := range shapes {
 		s := &shapes[i]
 		res := ShapeResult{Name: s.Name, Param: s.Param, Gate: s.Gate, Limit: s.MaxRatio}
+		if s.Lang != "go" {
+			res.Lang = s.Lang
+		}
 		for _, n := range s.sizes() {
 			fmt.Fprintf(os.Stderr, "scalecmp: %s %s=%d\n", s.Name, s.Param, n)
 			r, err := measure(ctx, tl, rivusAbs, work, s, n)
@@ -101,6 +104,32 @@ func measureAll(ctx context.Context, repo, rivus, config, only, bench string) (*
 		rep.Shapes = append(rep.Shapes, res)
 	}
 	return rep, nil
+}
+
+// loadShapes reads the files of the config (comma separated) and gives their shapes in the order of the files. A name twice is an error.
+func loadShapes(config string) ([]Shape, error) {
+	var all []Shape
+	seen := map[string]string{}
+	for _, f := range strings.Split(config, ",") {
+		if f = strings.TrimSpace(f); f == "" {
+			continue
+		}
+		cfg, err := loadConfig(f)
+		if err != nil {
+			return nil, err
+		}
+		for _, sh := range cfg.Shapes {
+			if prev, ok := seen[sh.Name]; ok {
+				return nil, fmt.Errorf("shape %s is in %s and in %s", sh.Name, prev, f)
+			}
+			seen[sh.Name] = f
+		}
+		all = append(all, cfg.Shapes...)
+	}
+	if len(all) == 0 {
+		return nil, fmt.Errorf("no shape in %q", config)
+	}
+	return all, nil
 }
 
 // selectShapes keeps the shapes named in only (comma separated; an empty element, as in "scc,", is skipped); an empty only keeps all.
