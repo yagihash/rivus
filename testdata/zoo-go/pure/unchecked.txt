@@ -1,5 +1,5 @@
 # The pure rows of Go in the built-in model that TestZooPureGo does not call (R-03), each with the reason.
-# 273 pure rows of Go: 22 are called (bench/zoo-go/pure, with the marker of two variants, in an argument or in a value of the receiver's type), 251 are listed here.
+# 286 pure rows of Go: 22 are called (bench/zoo-go/pure, with the marker of two variants, in an argument or in a value of the receiver's type), 264 are listed here.
 # Not called is not checked: a result that comes from the receiver (Err(), Name(), String()) is not covered by a call
 # with a marker in the arguments. A row is read by the criterion in docs/MODELING.md ("When a function may be pure").
 # The list is a ratchet: a pure row of Go that is neither called nor listed fails the test, and a row listed that is
@@ -130,6 +130,9 @@
 (time.Time).Unix  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (time.Time).UnixNano  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (time.Time).Year  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+bytes.ContainsFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+bytes.IndexFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+bytes.LastIndexFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 context.Background  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 context.TODO  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 crypto/aes.NewCipher  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
@@ -180,6 +183,8 @@ log/slog.NewJSONHandler  # no string or bytes argument (a number, a bool, a hand
 log/slog.NewTextHandler  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 log/slog.SetDefault  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 log/slog.Warn  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
+maps.DeleteFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+maps.EqualFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 math.Ceil  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 math.Floor  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 math.Log  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -211,14 +216,20 @@ runtime.FuncForPC  # no string or bytes argument (a number, a bool, a handle, a 
 runtime.NumGoroutine  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 runtime.Version  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 runtime/debug.Stack  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+slices.BinarySearchFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+slices.CompareFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 slices.ContainsFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+slices.EqualFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 slices.IndexFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+slices.IsSortedFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 slices.SortFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 slices.SortStableFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+sort.Find  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 sort.Ints  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 sort.Search  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 sort.SearchStrings  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 sort.Slice  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+sort.SliceIsSorted  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 sort.SliceStable  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 sort.Sort  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 sort.Strings  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -227,7 +238,9 @@ strconv.FormatFloat  # no string or bytes argument (a number, a bool, a handle, 
 strconv.FormatInt  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 strconv.FormatUint  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 strconv.Itoa  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+strings.ContainsFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 strings.IndexFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+strings.LastIndexFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 time.Date  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 time.NewTimer  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 time.Now  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed

@@ -54,3 +54,74 @@ propagators:
   - symbol: (*regexp.Regexp).ReplaceAllFunc
     flows: [{from: arg0, to: result0}]
     calls: [{fn: arg1, with: [arg0], ret: result0}]
+  - symbol: sort.SliceIsSorted
+    pure: true
+    calls: [{fn: arg1, params: 2}]
+  - symbol: sort.Find
+    pure: true
+    calls: [{fn: arg1, params: 1}]
+  - symbol: slices.BinarySearchFunc
+    pure: true
+    calls: [{fn: arg2, params: 2, with: [arg0, arg1]}]
+  - symbol: slices.CompactFunc
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg1, params: 2, with: [arg0, arg0]}]
+  - symbol: slices.DeleteFunc
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+  - symbol: slices.EqualFunc
+    pure: true
+    calls: [{fn: arg2, params: 2, with: [arg0, arg1]}]
+  - symbol: slices.IsSortedFunc
+    pure: true
+    calls: [{fn: arg1, params: 2, with: [arg0, arg0]}]
+  - symbol: slices.MaxFunc
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg1, params: 2, with: [arg0, arg0]}]
+  - symbol: slices.MinFunc
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg1, params: 2, with: [arg0, arg0]}]
+  - symbol: slices.CompareFunc
+    pure: true
+    calls: [{fn: arg2, params: 2, with: [arg0, arg1]}]
+  - symbol: maps.DeleteFunc
+    pure: true
+    calls: [{fn: arg1, params: 2, with: [arg0, arg0]}]
+  - symbol: maps.EqualFunc
+    pure: true
+    calls: [{fn: arg2, params: 2, with: [arg0, arg1]}]
+  - symbol: strings.ContainsFunc
+    pure: true
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+  - symbol: strings.LastIndexFunc
+    pure: true
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+  - symbol: strings.TrimLeftFunc
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+  - symbol: strings.TrimRightFunc
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+  - symbol: bytes.ContainsFunc
+    pure: true
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+  - symbol: bytes.IndexFunc
+    pure: true
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+  - symbol: bytes.LastIndexFunc
+    pure: true
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+  - symbol: bytes.FieldsFunc
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+  - symbol: bytes.TrimFunc
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+  - symbol: bytes.TrimLeftFunc
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+  - symbol: bytes.TrimRightFunc
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg1, params: 1, with: [arg0]}]
+  - symbol: bytes.Map
+    calls: [{fn: arg0, params: 1, with: [arg1], ret: result0}]
