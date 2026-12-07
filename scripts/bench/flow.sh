@@ -24,6 +24,11 @@ bench_sha=$(git -C "$bench" rev-parse HEAD)
 rivus_sha=$(git rev-parse HEAD)
 [ -z "$(git status --porcelain --untracked-files=no)" ] || rivus_sha="$rivus_sha (with changes)"
 
+# Rust: make every Cargo.lock first (it is not in git; a cargo that makes it while rivus reads fails the run). Nothing is done for the other languages.
+case ",$langs," in
+  *,rust,*) "$ROOT/scripts/bench/rust-lockfiles.sh" "$bench" ;;
+esac
+
 # Dart: the extractor is compiled here unless one is named or is on PATH (benchcmp does not compile it: it says Dart was NOT run).
 case ",$langs," in
   *,dart,*)
