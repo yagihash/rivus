@@ -244,3 +244,5 @@ G7 の終わりの条件:
 ## CI と Pages
 
 `scripts/ci/scale-watch.sh <出力ディレクトリ>` が、`rivus` を作って `scalecmp` を走らせ、`scale.json` と `scale.md` を書く。`GITHUB_EVENT_NAME` が `push` でなければ、走らせずに、走らせなかったことをログに出して成功で終わる(PR の CI では走らない)。測った形の数が 0 のときは失敗。ゲートの失敗は終了コード 1。呼ぶのは `scripts/ci/pages-build.sh`(main への push でだけ動く `pages` ワークフロー)で、結果は `history.jsonl` の行の `scale` の欄に入り、Pages の「規模の見張り」の節に出る。
+
+main への push の見張り(`scale-watch.sh`)は、`shapes.json` と `shapes-dart.json` の両方を測る(`-config` はコンマで区切って複数のファイルを取れる。形の名前は重ならない)。Dart の形があるときは、Dart の抽出器(`RIVUS_DART_EXTRACTOR`、PATH の `rivus-dart`、runner では同じ job の `bench-flow` が作ったもの、どれもなければここで `dart compile exe`)が要る。Dart の形が 0 のとき、`index` の時間が 1 つもないときは失敗する。`history.jsonl` の `scale` の形は、Dart のものに `lang` があり、run に `index_ms` `graph_callers_ms` `graph_path_ms` がある(Go のものは変わらない)。Pages の「規模の見張り」の表に、Dart の形と index の推移の列が出る。

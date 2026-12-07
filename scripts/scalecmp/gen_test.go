@@ -103,3 +103,18 @@ func TestPrepareDart(t *testing.T) {
 		t.Error("no .dart file: no error")
 	}
 }
+
+func TestLoadShapesSeveralFiles(t *testing.T) {
+	a := writeConfig(t, `{"shapes":[{"name":"a","gen_shapes":"scc","param":"ring","base":10,"steps":2,"gate":["x"],"max_ratio":2}]}`)
+	b := writeConfig(t, `{"shapes":[{"name":"b","gen_shapes":"scc","param":"ring","base":10,"steps":2,"gate":["x"],"max_ratio":2}]}`)
+	all, err := loadShapes(a + "," + b)
+	if err != nil || len(all) != 2 || all[0].Name != "a" || all[1].Name != "b" {
+		t.Fatalf("shapes %v, err %v", all, err)
+	}
+	if _, err := loadShapes(a + "," + a); err == nil {
+		t.Error("a name in two files: no error")
+	}
+	if _, err := loadShapes(","); err == nil {
+		t.Error("no file: no error")
+	}
+}
