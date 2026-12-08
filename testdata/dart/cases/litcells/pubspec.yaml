@@ -1,0 +1,4 @@
+name: litcells
+publish_to: none
+environment:
+  sdk: ^3.10.0

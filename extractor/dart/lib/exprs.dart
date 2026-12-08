@@ -1043,7 +1043,7 @@ int _index(FnLower f, IndexExpression e) {
   if (m != null && _hasBodyHere(f, m)) return _call(f, m, base, [idx], e.staticType, e, f.pos(e));
   final d = f.tmp(e.staticType);
   final isMap = _isMap(t?.staticType);
-  f.emit('index_load', dsts: [d], args: [base, idx], at: f.pos(e), more: {if (isMap) 'keyed': true, ..._elemMore(_fixedElem(t?.staticType, e.index))});
+  f.emit('index_load', dsts: [d], args: [base, idx], at: f.pos(e), more: {if (isMap) 'keyed': true, ..._elemMore(_readElem(t, e.index))});
   return d;
 }
 
@@ -1053,6 +1053,7 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
   var n = 0;
   // Only a list literal whose elements are all plain expressions and are not more than maxFixedElem has known places.
   final positional = e is ListLiteral && elements.length <= maxFixedElem && elements.every((x) => x is Expression);
+  final cells = _litCells(e, elements); // a literal with an `if`, a `?x` or a `for` that stays here (elemidx.dart)
   Map<String, Object?> elemAt(int k) => positional && k < maxFixedElem ? {'index': k + 1} : const {};
   void add(CollectionElement el) {
     switch (el) {
@@ -1063,7 +1064,7 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
       case Expression():
         final v = lowerExpr(f, el);
         final i = f.constant('int', '$n', null, f.pos(el));
-        f.emit('index_store', args: [d, i, v], at: f.pos(el), more: isMap ? {'keyed': true} : elemAt(n));
+        f.emit('index_store', args: [d, i, v], at: f.pos(el), more: isMap ? {'keyed': true} : cells != null ? _elemMore(cells[el] ?? 0) : elemAt(n));
         n++;
       case SpreadElement():
         final v = lowerExpr(f, el.expression);
@@ -1100,7 +1101,7 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
         // `?x`: the element is there when x is not null; x is what it holds
         final v = lowerExpr(f, el.value);
         final i = f.constant('int', '${n++}', null, f.pos(el));
-        f.emit('index_store', args: [d, i, v], at: f.pos(el), more: isMap ? {'keyed': true} : {});
+        f.emit('index_store', args: [d, i, v], at: f.pos(el), more: isMap ? {'keyed': true} : _elemMore(cells?[el] ?? 0));
       default:
         f.emit('unsupported', at: f.pos(el), more: {'reason': 'collection element ${el.runtimeType}'});
     }
