@@ -70,7 +70,7 @@ func (k *seqKeeper) singleElement(c *sg.Value) bool {
 	want := 1 // the writes that the function makes into the collection
 	switch {
 	case def.Op == ir.OpAlloc && root.Class == ir.ClassContainer && !isGeneratedResult(root):
-	case def.Op == ir.OpCall && def.Static != nil && k.genYields(def.Static) == 1:
+	case def.Op == ir.OpCall && delegate(def) != nil && k.genYields(delegate(def)) == 1:
 		want = 0
 	default:
 		return false
@@ -198,8 +198,8 @@ func (k *seqKeeper) useMap(fn *sg.Func) map[*sg.Value][]*sg.Instr {
 }
 
 // genYields is the number of values a call of the generator gives: the stores into what it gives back. It is -1 when the
-// function is not a generator, or when that cannot be said from its shape: a `yield` in a loop, a `yield*` (the stored value
-// comes from the loop over another collection), a use of the collection that is not a `yield` or the return, or more than a
+// function is not a generator, or when that cannot be said from its shape: a `yield` in a loop, a `yield*` of a generator that is not decided
+// (a call that is not known, a recursion, a count of -1), a use of the collection that is not a `yield` or the return, or more than a
 // few instructions to look at.
 func (k *seqKeeper) genYields(fn *sg.Func) int {
 	if n, ok := k.gens[fn]; ok {
@@ -208,12 +208,14 @@ func (k *seqKeeper) genYields(fn *sg.Func) int {
 	if k.gens == nil {
 		k.gens = map[*sg.Func]int{}
 	}
-	n := countYields(fn)
+	k.gens[fn] = -1 // while it is counted: a generator that gives back to itself (through others) is not decided
+	n := k.countYields(fn)
 	k.gens[fn] = n
 	return n
 }
 
-func countYields(fn *sg.Func) int {
+// countYields counts the `yield`s of fn, and a `yield*` (not in a loop) as the number the generator it delegates to gives.
+func (k *seqKeeper) countYields(fn *sg.Func) int {
 	n := 0
 	seen := false
 	for _, b := range fn.Blocks {
@@ -226,8 +228,20 @@ func countYields(fn *sg.Func) int {
 				switch {
 				case in.Op == sg.OpReturn:
 				case in.Op == ir.OpIndexStore && len(in.Args) == 3 && i == 0 && !isGeneratedResult(in.Args[1]) && !isGeneratedResult(in.Args[2]):
-					if inLoop(in.Block) || fromIterNext(in.Args[2]) {
+					if inLoop(in.Block) {
 						return -1
+					}
+					if fromIterNext(in.Args[2]) {
+						inner := starGenerator(in.Args[2])
+						if inner == nil {
+							return -1
+						}
+						m := k.genYields(inner)
+						if m < 0 {
+							return -1
+						}
+						n += m
+						continue
 					}
 					n++
 				default:
@@ -259,4 +273,49 @@ func fromIterNext(v *sg.Value) bool {
 		}
 	}
 	return true // not followed to the end: it may be
+}
+
+// starGenerator is the function the `yield*` that stored v delegates to: the loop over the result of a static call. It is nil
+// when that is not so (a call that is not known, a collection that is not a call's result).
+func starGenerator(v *sg.Value) *sg.Func {
+	for i := 0; i < 8; i++ {
+		in := v.Instr
+		if v.Kind != sg.KResult || in == nil {
+			return nil
+		}
+		switch {
+		case in.Op == ir.OpCopy && len(in.Args) == 1:
+			v = in.Args[0]
+			continue
+		case in.Op == ir.OpCall && in.Callee != nil && (in.Callee.Symbol == symRangeNext || in.Callee.Symbol == symRangeNextS) && len(in.Args) == 1:
+		default:
+			return nil
+		}
+		it := in.Args[0]
+		if it.Kind != sg.KResult || it.Instr == nil || it.Instr.Op != ir.OpCall || it.Instr.Callee == nil ||
+			it.Instr.Callee.Symbol != symRangeStart || len(it.Instr.Args) != 1 {
+			return nil
+		}
+		c := it.Instr.Args[0]
+		for j := 0; j < 8 && c.Kind == sg.KResult && c.Instr != nil && c.Instr.Op == ir.OpCopy && len(c.Instr.Args) == 1; j++ {
+			c = c.Instr.Args[0]
+		}
+		if c.Kind != sg.KResult || c.Instr == nil || c.Instr.Op != ir.OpCall {
+			return nil
+		}
+		return delegate(c.Instr)
+	}
+	return nil
+}
+
+// delegate is the function a call reaches when that is one function: a static call, or a call of a function value (a local
+// function that another captured) that one function flows to. It is nil otherwise.
+func delegate(call *sg.Instr) *sg.Func {
+	if call.Static != nil {
+		return call.Static
+	}
+	if call.Callee != nil && call.Callee.Kind == ir.CalleeValue && len(call.CandidateFns) == 1 && len(call.Candidates) == 1 {
+		return call.CandidateFns[0]
+	}
+	return nil
 }

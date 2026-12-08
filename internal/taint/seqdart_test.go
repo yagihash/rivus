@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -47,6 +48,15 @@ func generator(id string, stores ...string) *ir.Func {
 	var done []ir.Block
 	for _, st := range stores {
 		store := ir.Instr{Op: ir.OpIndexStore, Args: []ir.LocalID{g, c, v}}
+		if strings.HasPrefix(st, "call:") {
+			// a `yield*` of the result of a static call of the named function
+			r := s.local(ir.ClassContainer)
+			cur.Instrs = append(cur.Instrs, ir.Instr{Op: ir.OpCall, Dsts: []ir.LocalID{r}, Args: []ir.LocalID{v},
+				Callee: &ir.Callee{Kind: ir.CalleeStatic, Func: ir.FuncID(st[len("call:"):]), Symbol: st[len("call:"):]}})
+			it, ok, k, e := s.local(ir.ClassContainer), s.local(ir.ClassBool), s.local(ir.ClassNumber), s.local(ir.ClassString)
+			cur.Instrs = append(cur.Instrs, startCall(it, r), nextCall(ok, k, e, it))
+			store.Args[2] = e
+		}
 		if st == "star" {
 			it, ok, k, e := s.local(ir.ClassContainer), s.local(ir.ClassBool), s.local(ir.ClassNumber), s.local(ir.ClassString)
 			cur.Instrs = append(cur.Instrs, startCall(it, v), nextCall(ok, k, e, it))
@@ -97,13 +107,38 @@ func TestDartGeneratorYields(t *testing.T) {
 		generator("package:p/a.dart#two", "one", "one"),
 		generator("package:p/a.dart#star", "star"),
 		generator("package:p/a.dart#loop", "loop"),
+		// a `yield*` is the number its generator gives
+		generator("package:p/a.dart#starOne", "call:package:p/a.dart#one"),
+		generator("package:p/a.dart#starTwo", "call:package:p/a.dart#two"),
+		generator("package:p/a.dart#starStarOne", "call:package:p/a.dart#starOne"),
+		generator("package:p/a.dart#yieldStar", "one", "call:package:p/a.dart#one"),
+		generator("package:p/a.dart#starOfLoop", "call:package:p/a.dart#loop"),
+		generator("package:p/a.dart#starNotGen", "call:package:p/a.dart#nothing"),
+		generator("package:p/a.dart#selfStar", "call:package:p/a.dart#selfStar"),
+		generator("package:p/a.dart#ping", "call:package:p/a.dart#pong"),
+		generator("package:p/a.dart#pong", "call:package:p/a.dart#ping"),
+		generator("package:p/a.dart#starInLoop", "loop", "call:package:p/a.dart#one"),
+		plainFunc("package:p/a.dart#nothing"),
 	)
 	k := &seqKeeper{}
-	for id, want := range map[string]int{"package:p/a.dart#one": 1, "package:p/a.dart#two": 2, "package:p/a.dart#star": -1, "package:p/a.dart#loop": -1} {
+	for id, want := range map[string]int{"package:p/a.dart#one": 1, "package:p/a.dart#two": 2, "package:p/a.dart#star": -1, "package:p/a.dart#loop": -1,
+		"package:p/a.dart#starOne": 1, "package:p/a.dart#starTwo": 2, "package:p/a.dart#starStarOne": 1, "package:p/a.dart#yieldStar": 2,
+		"package:p/a.dart#starOfLoop": -1, "package:p/a.dart#starNotGen": -1, "package:p/a.dart#selfStar": -1,
+		"package:p/a.dart#ping": -1, "package:p/a.dart#pong": -1, "package:p/a.dart#starInLoop": -1} {
 		if got := k.genYields(fns[id]); got != want {
 			t.Errorf("%s: %d yields, want %d", id, got, want)
 		}
 	}
+}
+
+// plainFunc is a function that is not a generator.
+func plainFunc(id string) *ir.Func {
+	s := &dartShape{}
+	v := s.local(ir.ClassString)
+	s.blocks = []ir.Block{{ID: 0, Instrs: []ir.Instr{{Op: ir.OpParam, Dsts: []ir.LocalID{v}, Index: 0}}, Term: ir.Term{Kind: ir.TermReturn, Values: []ir.LocalID{v}}}}
+	f := s.fn(id)
+	f.Params = []ir.Param{{Name: "v", Class: ir.ClassString}}
+	return f
 }
 
 // list makes a list with the stores, then does what the extra says with it.
