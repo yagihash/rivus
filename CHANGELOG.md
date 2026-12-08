@@ -1,5 +1,29 @@
 # Changelog
 
+## [v0.1.5](https://github.com/yagihash/rivus/compare/v0.1.4...v0.1.5) - 2026-12-08
+
+### Features
+- feat: Dart のリストのリテラルの if・?x・for の要素の位置にセルを付ける(G18 K1・K2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/984
+- feat: Go の recover() に、defer した関数の panic の値を結ぶ(G18 C) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/985
+- feat: Dart の暗黙のコール参照を call の tear-off として書く(G18 O) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/986
+- feat: rivus-bench v0.9.0、Go の文字列の組み合わせを既定のフラグでラチェットに by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/987
+- feat: Dart の spread・rest パターン・Set の要素にも位置のセルを付ける(G18 K3・K4・M) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/993
+- feat: Go の map の定数のキーの delete を強い書き込みにする(G18 E2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/996
+- fix: Rust の抽出器の Drop の呼び先を、HashSet の順に依らず決める(PR 1/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/999
+- feat: rivus-bench v0.12.0(Dart の :ret、Rust の文字列の組み合わせ)を数えてラチェットに入れる(PR 2/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1000
+- feat: Dart の map の定数の整数のキーごとにセルを付ける(G18 E1) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1005
+- feat: Dart の yield* を順の注で数え、要素が 1 つのジェネレータの注を外す(G18 F2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1006
+- feat: Go の既定で -char-taint を on にする(finding が増えうる)(G18) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1011
+### Bug Fixes
+- fix: 呼び先で文字を読んで呼び出しに渡す形の numeric_stop の注を呼び元に届ける by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/988
+- fix: 規模の見張りを CI で言語ごとに測り、Pages は読むだけにする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/992
+- fix: 構造体の要素のフィールドと m[k]++ の要素の注を外す(G18 PR 1/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1013
+- fix: ジェネリックな関数の関数リテラルを候補 1 つにまとめる(G18 PR 2/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1014
+- fix: append の追加位置と s[k:] の添字を保つ(G18 PR 3/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1015
+- fix: Dart の catch が箱の外の記号の要素を延ばさないようにする(G18 PR 4/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1016
+### Dependencies
+- feat: rivus-bench を v0.8.0 に上げ、Rust の組み合わせを文脈ごとに数える by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/980
+
 ## [v0.1.4](https://github.com/yagihash/rivus/compare/v0.1.3...v0.1.4) - 2026-12-08
 
 ### Features
