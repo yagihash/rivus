@@ -91,8 +91,11 @@ for d in "${combos[@]}"; do need "$d/combos.json"; done
 combo_json "${combos[@]/%//combos.json}" >"$out/combos.json"
 # one section for all the combos, not one per job: the jobs of the two directions each print the whole section (title, text, tables), so the title, the text and the
 # heads of the tables come from the first and every job adds its notes (the "- <lang>(<dir>): ..." lines) and its rows of each table (languages in order, arg before ret)
+# combo_rest <summary.md>: the sections after the combos' own (the ratchet of the job, with its direction), kept whole for every job
+combo_rest() { summary_body "$1" | awk '/^## / && !/^## 組み合わせ/ { r = 1 } r'; }
 combo_part() { # <part> <summary.md>: part = intro (up to the flags line), notes, flowhead, flowrows, callshead, callsrows, callsnote
   summary_body "$2" | awk -v part="$1" '
+    /^## / { sec = "" }
     /^### 値の流れ/ { sec = "flow"; head = 1 }
     /^### 呼び出し/ { sec = "calls"; head = 1 }
     sec == "" && part == "intro" { print }
@@ -117,6 +120,7 @@ if [ "${#combos[@]}" -gt 0 ]; then
     echo >>"$out/summary.md"
     combo_part callsnote "$first" >>"$out/summary.md"
   fi
+  for d in "${combos[@]}"; do echo >>"$out/summary.md"; combo_rest "$d/summary.md" >>"$out/summary.md"; done
 fi
 # the flow of values with the default flags
 concat "$out/default/rows.tsv" rows.tsv "${dflt[@]}"
