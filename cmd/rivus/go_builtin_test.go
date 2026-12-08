@@ -10,8 +10,8 @@ import (
 )
 
 // The result of a builtin function is made of its arguments: min / max, and the builtins of package unsafe. A builtin
-// that this version does not know is taken to give its result from its arguments, and is said. recover() says that
-// the value of a panic is not followed.
+// that this version does not know is taken to give its result from its arguments, and is said. recover() in a
+// function that a defer statement calls gives the value of the panic of the function that defers it.
 const goBuiltinSrc = `package main
 
 import (
@@ -123,7 +123,7 @@ func TestBuiltinResultIsMadeOfItsArguments(t *testing.T) {
 	for _, f := range r.Findings {
 		got[f.Source.Func[strings.LastIndex(f.Source.Func, ".")+1:]] = true
 	}
-	for _, want := range []string{"fMin", "fMax", "fUnsafeString", "fUnsafeSlice", "fStringData", "fRangeFunc"} {
+	for _, want := range []string{"fMin", "fMax", "fUnsafeString", "fUnsafeSlice", "fStringData", "fRangeFunc", "fRecover"} {
 		if !got[want] {
 			t.Errorf("no finding of %s", want)
 		}
@@ -133,13 +133,11 @@ func TestBuiltinResultIsMadeOfItsArguments(t *testing.T) {
 			t.Errorf("a finding of %s, which has no source in its result", not)
 		}
 	}
-	// recover() says that the value of a panic is not followed
-	said := false
+	// the closure that recovers is deferred where it is made, and nowhere else: its recover() is followed, with no note
 	for _, u := range r.Uncertainties {
-		said = said || (u.Kind == "unsupported_construct" && strings.Contains(u.Detail, "recover()"))
-	}
-	if !said {
-		t.Errorf("no note of recover(): %+v", r.Uncertainties)
+		if u.Kind == "unsupported_construct" && strings.Contains(u.Detail, "recover()") {
+			t.Errorf("a note of recover() whose deferred call is seen: %+v", u)
+		}
 	}
 }
 

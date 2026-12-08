@@ -71,8 +71,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	// the pointer's target below "/*" (make_interface), the summary speaks of the target.
 	s.recvBoxed = cc.in.Callee != nil && cc.in.Callee.Kind == ir.CalleeDynamic && cc.recv != nil && !pointerLike(cc.recv) &&
 		len(fn.Params) > 0 && pointerLike(fn.Params[0])
+	s.panicBind = s.panicBindOf(cc) // what recover() in the callee returns (recover.go)
 	defer func() {
-		s.collectMemo, s.expandMemo, s.recvBoxed = nil, nil, false
+		s.collectMemo, s.expandMemo, s.recvBoxed, s.panicBind = nil, nil, false, panicNil
 		clear(s.expBuf)
 		s.expBuf = s.expBuf[:0]
 	}()
@@ -161,7 +162,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				for _, l := range cc.rd.throw {
 					dsts = append(dsts, Loc{l.Root, l.Path + o.Path})
 				}
-			} else if !cc.made || cc.throwsUp {
+			} else if (!cc.made || cc.throwsUp) && (cc.in.IR == nil || !cc.in.IR.Go) {
+				// (a panic of a go statement's call is of another goroutine: not this function's)
 				dsts = []Loc{{excRoot(), o.Path}}
 			}
 		case OutParam:
@@ -197,7 +199,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				continue // the call passes constants that rule this flow out
 			}
 			if cc.made && o.Kind == OutGlobal && o.Path == "" && oe.E.Kind == Param && oe.E.Mods() == "" &&
-				int(oe.E.Param) < len(argv) && identityOfGlobal(s.fn, argv[oe.E.Param], oe.E.Path(), o.Global) {
+				oe.E.Param >= 0 && int(oe.E.Param) < len(argv) && identityOfGlobal(s.fn, argv[oe.E.Param], oe.E.Path(), o.Global) {
 				// The closure writes back the whole value of the variable that was read, whole, where it
 				// was made (`before := G; ...; G = before`, the cleanup of a mock). The analysis does not
 				// follow the order, so G holds what it was read to hold: writing it to G adds nothing,

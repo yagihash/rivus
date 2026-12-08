@@ -144,6 +144,8 @@ type state struct {
 	// recvBoxed: the receiver of the call being applied is an interface value that holds a
 	// pointer (what it points to lives under "/*"), and the callee takes the pointer itself
 	recvBoxed bool
+	// panicBind: what the element of recover() (panicParam) is at the call being applied (recover.go)
+	panicBind panicBind
 
 	// opaque are the roots of the values that a call neither read nor modelled was given (noteOpaque)
 	opaque map[Root]bool

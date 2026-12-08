@@ -246,7 +246,7 @@ func (s *state) transfer(in *sg.Instr) {
 		}
 
 	case sg.OpThrow:
-		if !s.eng.prog.HasExceptions {
+		if !s.followsPanics() {
 			return
 		}
 		gs := s.blockGuards(in.Block)
