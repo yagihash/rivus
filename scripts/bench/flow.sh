@@ -72,7 +72,7 @@ fi
   echo "- rivus: $rivus_sha"
   echo "- rivus-bench: $bench_sha"
   echo "- languages: $langs"
-  # the Rust fixtures have code under #[cfg(target_arch = "x86_64")]: the numbers of Rust depend on the CPU (scripts/bench/rust-platform-diff.md); the baseline is the one of CI (Linux, x86_64)
+  # the Rust fixtures have code under #[cfg(target_arch = "x86_64")]: the numbers of Rust depend on the CPU (the 7 rows of inline-assembly-* fixtures differ between x86_64 and aarch64: asm! is not in the MIR of the other architecture); the baseline is the one of CI (Linux, x86_64)
   echo "- platform: $(uname -s)/$(uname -m)"
   echo "- flags: $flags_note"
   echo

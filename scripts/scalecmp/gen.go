@@ -18,11 +18,11 @@ type tools struct {
 }
 
 // dartRivusArgs: the Dart input of gen-scale is made a package by prepareDart (lib/, pubspec.yaml, .dart_tool/package_config.json, rules.yaml).
-// No -numeric-taint: the work of the lane of strings is what is counted (the int lane runs with it and drops to a number in the sources; see README).
+// No -numeric-taint: the work of the lane of strings is what is counted (the int lane runs with it and drops to a number in the sources; see doc.go).
 var dartRivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "dart", "-detail", "summary", "-rules", "rules.yaml", "./..."}
 
 // rustRivusArgs: the Rust input of gen-scale is a crate (Cargo.toml, main.rs), made ready by prepareRust. Like Dart, no -numeric-taint. The Rust extractor
-// needs its own environment (a pinned nightly on PATH, RIVUS_UNSAFE_HOST_EXEC=1 for this trusted input, and so on; see README), which scalecmp passes on as it is.
+// needs its own environment (a pinned nightly on PATH, RIVUS_UNSAFE_HOST_EXEC=1 for this trusted input, and so on; see doc.go), which scalecmp passes on as it is.
 var rustRivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "rust", "-detail", "summary", "-rules", "rules.yaml", "./..."}
 
 func (s *Shape) rivusArgs() []string {

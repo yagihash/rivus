@@ -25,7 +25,7 @@ type Shape struct {
 	Record    []string       `json:"record"`     // the work counts written down (the gated ones are always written)
 	Gate      []string       `json:"gate"`       // the work counts whose ratio must not pass max_ratio
 	MaxRatio  float64        `json:"max_ratio"`  // the limit of the ratio of a doubling
-	// Limits is the limit of single gated counts of this shape, where the shape grows in its own way (see README): a count
+	// Limits is the limit of single gated counts of this shape, where the shape grows in its own way (see doc.go): a count
 	// that is not in it has max_ratio. Only the shape's own, never the defaults'.
 	Limits map[string]float64 `json:"limits"`
 }

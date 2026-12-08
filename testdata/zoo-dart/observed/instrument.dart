@@ -1,4 +1,4 @@
-// A trial of docs/DESIGN-observed-calls.md (method B; not run by CI): puts a call of `__rv.rvEnter()` at the start
+// A trial (method B; not run by CI; the steps are in the docstring of compare.py): puts a call of `__rv.rvEnter()` at the start
 // of every function body of the Dart files that it is given (a copy of the cells, never the originals), so that every
 // call that happens leaves the stack of its callee: the callee and the place of the call. Syntax only (no types).
 //

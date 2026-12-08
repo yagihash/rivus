@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:rivus_dart/extract.dart';
 import 'package:test/test.dart';
 
-// The calls that the source makes without writing them (G12: scripts/bench/calls-notes.md): the constructor that a class has by
+// The calls that the source makes without writing them (a call that is not written still has an edge in the graph): the constructor that a class has by
 // default, the toString of an interpolated value, the operators of a pattern, a redirecting factory, the initializer that a
 // first read runs, and the iterator of an Iterable.
 void main() {
