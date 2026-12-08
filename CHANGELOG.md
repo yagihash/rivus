@@ -1,5 +1,29 @@
 # Changelog
 
+## [v0.1.4](https://github.com/yagihash/rivus/compare/v0.1.3...v0.1.4) - 2026-12-08
+
+### Features
+- feat: rivus-bench を v0.6.0 に上げ、組み合わせの行を文脈ごとに数える by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/957
+- feat: 組み合わせの行(combo-flow・combo-calls)にラチェットを付ける by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/962
+- feat: Pages に組み合わせの行の文脈ごとの表を出す(G16) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/963
+- feat: IR を rivus.ir/3 に上げ、関数値の候補を宣言の関数型で絞れるようにする(G17 PR 1/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/965
+- feat: Dart の extractor が関数値の型を書き、型の合わない候補を外す(G17 PR 2/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/966
+- feat: Dart の getter・演算子・カスケードも受け手の静的な型で候補を作る(G17 PR 3/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/967
+- fix: Go の map の定数のキーの値にセルを分け、注を外す(G18 1) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/970
+### Bug Fixes
+- fix: Dart のメソッドの呼び出しの候補を、受け手の静的な型から作る(G17 案 1(a)) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/949
+- fix: 値の流れのラチェットで match_caveat が基準と違えば落とす by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/950
+- fix: Go の配列の要素と yield の余計な呼び先の候補を減らす(G17) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/954
+- fix: bench の flow.sh の Dart の extractor と、約束で合わせた呼び先の ran を直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/958
+- fix: Dart の sync* の関数の辺を、呼んだ位置から反復の位置に移す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/964
+- fix: Go の配列の要素の関数値の候補を、ループの中の alloc で止めて絞る by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/972
+- fix: Dart の Object・dynamic の == から上書きした == への辺と、受け手の型での絞り込みの残り by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/974
+- fix: 渡した先の要約が欠けうる閉包の assumed_call を残し、pathTrunc と dogfood の記録を直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/975
+- fix: Go の局所のスライス・チャネルから読む関数値の候補を絞る(G17、組み合わせの extra 918 → 0) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/976
+- fix: 受け手の型が関数の中で 1 つに決まる interface の呼び出しに dynamic_dispatch を付けない by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/977
+### Dependencies
+- feat: rivus-bench を v0.7.0 に上げ、Dart の組み合わせを文脈ごとに数える by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/960
+
 ## [v0.1.3](https://github.com/yagihash/rivus/compare/v0.1.2...v0.1.3) - 2026-12-07
 
 ### Features
