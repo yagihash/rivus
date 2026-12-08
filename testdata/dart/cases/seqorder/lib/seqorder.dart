@@ -78,14 +78,81 @@ void yieldLoopU(int n) {
   sink(r);
 }
 
-// the generator gives what another generator gives (yield*): not followed into it, the note stays
-void yieldStarU() {
+// the generator gives what another generator gives (yield*), and that one gives one value: one element
+void yieldStarN() {
   Iterable<String> inner(String v) sync* {
     yield v;
   }
 
   Iterable<String> outer(String v) sync* {
     yield* inner(v);
+  }
+
+  var r = '';
+  for (final x in outer(source())) {
+    r = x;
+  }
+  sink(r);
+}
+
+// a yield and a yield* of a generator of one yield: two elements
+void yieldAndStarU() {
+  Iterable<String> inner(String v) sync* {
+    yield v;
+  }
+
+  Iterable<String> outer(String v) sync* {
+    yield 'a';
+    yield* inner(v);
+  }
+
+  var r = '';
+  for (final x in outer(source())) {
+    r = x;
+  }
+  sink(r);
+}
+
+// a yield* of a generator that yields in a loop
+void yieldStarLoopU(int n) {
+  Iterable<String> inner(String v, int n) sync* {
+    for (var i = 0; i < n; i++) {
+      yield v;
+    }
+  }
+
+  Iterable<String> outer(String v, int n) sync* {
+    yield* inner(v, n);
+  }
+
+  var r = '';
+  for (final x in outer(source(), n)) {
+    r = x;
+  }
+  sink(r);
+}
+
+// a yield* of the generator itself
+void yieldStarRecursiveU() {
+  Iterable<String> outer(String v, int n) sync* {
+    if (n > 0) {
+      yield* outer(v, n - 1);
+    } else {
+      yield v;
+    }
+  }
+
+  var r = '';
+  for (final x in outer(source(), 2)) {
+    r = x;
+  }
+  sink(r);
+}
+
+// a yield* of a collection that is not the result of a call that is known
+void yieldStarUnknownU(Iterable<String> Function(String) f) {
+  Iterable<String> outer(String v) sync* {
+    yield* f(v);
   }
 
   var r = '';

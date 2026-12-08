@@ -96,7 +96,7 @@
 | K4 | `extractor/dart` | 1 / 2 | `...rest` は新しいリストなので、元のリストの長さが分かるなら、`rest[k]` = 元の `[k + 前の要素の数]` の `index_load` / `index_store`(`Index` つき)に展開できる。長さが分からないときは、G15 のとおり `view` の `copy`(`[]`)のまま(そうしないと `rest-take` がサイレントな見逃しになる)。**直した**(G18、00226。下の「直したこと: K3・K4・M」) |
 | M | `extractor/dart` | 2 / 4 | `Set` のリテラルにも要素の式ごとのセルを付け、`first` を最初の要素のセル、`last` を全部の要素のセルの合流として読む(重複が消えると、`last` は前の要素になりうる)。**直した**(G18、00226。下の「直したこと: K3・K4・M」) |
 | E1 | `extractor/dart` | 2 / 4 | Go の `internal/frontend/goir/mapelem.go`(#970)と同じ条件で、定数の整数のキーの keyed の `index_load` / `index_store`(map パターン `{2: var v}` を含む)に `Index` を付ける。`internal/taint` は #970 で keyed の `Index` を扱える。map のキーと値は 00200 の範囲なので、そちらと合わせる。**直した**(G18、00229。下の「直したこと: E1」) |
-| F2 | `internal/taint/seqdart.go` | 1 / 2 | `genYields` が `yield*` を数えない。ループの外の `yield*` 1 つで、その先のジェネレータの `yield` が 1 つなら、1 つと数える |
+| F2 | `internal/taint/seqdart.go` | 1 / 2 | `genYields` が `yield*` を数えない。ループの外の `yield*` 1 つで、その先のジェネレータの `yield` が 1 つなら、1 つと数える。**直した**(G18、00230。下の「直したこと: F2」) |
 | O | `extractor/dart/lib/exprs.dart` | 1 / 2 | `ImplicitCallReference`(`o` を関数の型に入れる)を、`o.call` のメソッドの tear-off と同じに書く(tear-off はもう書ける)。同じフィクスチャの `unsupported_construct` 5 か所も消える。**直した**(G18、00225。下の「直したこと: O」) |
 | P | `internal/taint`(`transfer.go` の `globalNote`) | 2 / 4 | 今は、パッケージ変数・static フィールドの読みに必ず付ける設計。案: 同じ関数で書いたあと、間に呼び出しも `await` も無く読むなら(isolate の中では、その間にほかのコードは走らない)、書いた値だけを見て注を付けない(`top-level-write-read`)。`prefixed-static` は、セッター・ゲッターと、間のゲッターの呼び出しがその変数を書かないことまで要る。Go の `global_var` も同じ注なので、両方の言語の設計として別に決める。いまは推さない |
 | F1 | 直さない | — | U の形で、`d()` が何周目で `break` するかで残る要素が変わる。rivus はループの回を数えないので、注は言っているとおり(Go の「順の注」の U の形と同じで、`seqdrop` も外さない形)。消すには、ループを回ごとに分けて追う必要があり、行の割に大きい |
@@ -139,6 +139,12 @@
 - 測った数(rivus-bench v0.13.0。手元の Darwin/arm64、Dart の行だけ): `-numeric-taint` 付き(`gmake bench-flow` と同じフラグ)で `match` 556 → 560、`match_caveat` 30 → 26(`mappat-key`・`mapentry-value` の int と string の 4 行)。既定のフラグ(`BENCH_FLOW_FLAGS=default`。string の行だけ)で `match` 254 → 256、`match_caveat` 15 → 13(`mappat-key-string`・`mapentry-value-string`)。combos は各文脈で、`-numeric-taint` 付きの `match` が 352 → 356(`call` 系 188 → 190 など)、`match_caveat` は 20 → 16・11 → 9、既定のフラグ(`flow_default`)で `match` 163 → 165、`match_caveat` 10 → 8。`silent_miss`・`false_positive`・呼び出しの `extra` は動かず、L の行(`entry-value`・`map-value`)と対照の行も動いていない。
 - テストは `testdata/dart/cases/litcells/lib/mapcells.dart`(`cmd/rivus/dart_litcells_test.go` が `litcells.dart` と一緒に読む)。注が外れる形(リテラルと map パターン、`m[k]` の定数の読み、`if` の要素の中の map パターン)、別のキーを読めば流れない形、残る形(リテラルや読みの定数でないキー、同じキーが 2 つ、`int` でないキー、8 以上のキー、書き込み、ループで書く、`remove`、呼び出しに渡す、パターンのあとに定数でないキーで読む)。
 - 残る穴: 書き込み(`m[k] = v`)のある map と、`switch` で map パターンに合わせる形は、まだ分けない。
+
+#### 直したこと: F2(G18、00230)
+
+- `internal/taint/seqdart.go`: `genYields` が、ループの外の `yield*`(`iter.start` / `iter.next` のあとの `index_store`)を、その先のジェネレータの `genYields` の値として数える(`yield` と組なら足す)。先は、静的な呼び(`Static`)か、候補が 1 つに決まる関数値の呼び(`outer` が捕まえた局所関数 `inner` など)の結果を `iter.start` に渡しているときだけ。呼び先が決まらない、ループの中、再帰(数えている最中の関数に戻る。-1 を仮に置く)、先が -1 のときは、今までどおり -1 で注が残る。同じ呼び先の決め方を、`yield*` の `iter.next` の注(`singleElement`)にも使う(`outer` の本体の注が外れるのに要る)。
+- 測った数(rivus-bench v0.13.0。手元の Darwin/arm64、Dart の行だけ): `-numeric-taint` 付き(`gmake bench-flow` と同じフラグ)で `match` 560 → 562、`match_caveat` 26 → 24(`yield-star-value` の int と string)。既定のフラグ(`BENCH_FLOW_FLAGS=default`。string の行だけ)で `match` 256 → 257、`match_caveat` 13 → 12(`yield-star-value-string`)。直しは既定のフラグでも効く。combos は各文脈で、`-numeric-taint` 付きの `match` が 356 → 358、`match_caveat` 16 → 14、既定のフラグ(`flow_default`)で `match` 165 → 166、`match_caveat` 8 → 7。`silent_miss`・`false_positive` は 0 のまま、`rows.tsv` を行ごとに比べて動いたのは `yield-star-value`(と `-string`)の 2 行(既定のフラグは 1 行)だけ。
+- テストは `internal/taint/seqdart_test.go`(`TestDartGeneratorYields` に、1 つの `yield*`、`yield*` の `yield*`、`yield` と `yield*` の組、ループの中、再帰(自分、2 つの関数で互いに)、ループの `yield` のジェネレータ、ジェネレータでない呼び先)と `testdata/dart/cases/seqorder`(`cmd/rivus/dart_seqorder_test.go`。外れる形 `yieldStarN`、残る形 `yieldAndStarU`・`yieldStarLoopU`・`yieldStarRecursiveU`・`yieldStarUnknownU`)。
 
 #### 直したこと: O(G18、00225)
 

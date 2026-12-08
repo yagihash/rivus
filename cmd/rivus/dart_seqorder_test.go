@@ -84,7 +84,7 @@ func TestDartSeqOrderNotes(t *testing.T) {
 				t.Errorf("%v: %s: no note of the order on a flow that depends on it", flags, name)
 			}
 		}
-		for _, n := range []string{"yieldOnceN", "awaitForOnceN", "listOneN", "listVarOneN", "yieldTwiceU", "yieldLoopU", "yieldStarU",
+		for _, n := range []string{"yieldOnceN", "awaitForOnceN", "listOneN", "listVarOneN", "yieldTwiceU", "yieldLoopU", "yieldStarN", "yieldAndStarU", "yieldStarLoopU", "yieldStarRecursiveU", "yieldStarUnknownU",
 			"awaitForTwiceU", "listTwoU", "listAddU", "listPassedU", "listWrittenInLoopU"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
