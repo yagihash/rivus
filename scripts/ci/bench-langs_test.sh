@@ -33,4 +33,5 @@ check() { # <job> <baseline files...>
 check bench-flow scripts/bench/baseline.json scripts/bench/calls-baseline.json
 check bench-flow-default scripts/bench/baseline-default.json
 check bench-combos scripts/bench/combos-baseline.json
+check bench-programs scripts/bench/programs-baseline.json
 need_nonzero "baselines compared with a matrix" "$n"

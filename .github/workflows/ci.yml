@@ -955,6 +955,91 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # The programs of rivus-bench (programs/<lang>: layers stacked, several sources and sinks in one program, v0.14.0; scripts/ci/bench-programs-measure.sh: benchcmp programs with
+  # the flags of `bench-flow` and with the default flags, and their ratchet against scripts/bench/programs-baseline.json): a job of its own, so that `bench-flow` keeps its time.
+  # One job per language, as `bench-flow`. Same condition and same setup.
+  bench-programs:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [go, dart, rust]
+    env:
+      BENCH_LANGS: ${{ matrix.lang }}
+      DART_SDK: 3.14.2 # the same as the job `bench-flow`
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - if: matrix.lang == 'dart'
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: ${{ env.DART_SDK }}
+      # Rust (matrix.lang == 'rust' only): the same pinned nightly and the same built extractor as the job `test`, with the same cache keys (a pull request only restores,
+      # a push to main saves). The extractor is named by RIVUS_RUST_EXTRACTOR in the step Measure.
+      - name: Cache the pinned nightly
+        id: rustup
+        if: matrix.lang == 'rust'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.rustup/toolchains
+          key: rustup-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}
+      - name: Install the pinned nightly
+        if: matrix.lang == 'rust'
+        run: scripts/ci/test.sh rust-install
+      - name: Save the pinned nightly
+        if: matrix.lang == 'rust' && github.event_name != 'pull_request' && steps.rustup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.rustup/toolchains
+          key: ${{ steps.rustup.outputs.cache-primary-key }}
+      - name: Hash of the source of the Rust extractor
+        id: rusthash
+        if: matrix.lang == 'rust'
+        run: scripts/ci/test.sh rust-hash
+      - name: Restore the built Rust extractor
+        id: rustexe
+        if: matrix.lang == 'rust'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: rustexe-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}-${{ steps.rusthash.outputs.hash }}
+      - name: Build the Rust extractor
+        if: matrix.lang == 'rust' && steps.rustexe.outputs.cache-hit != 'true'
+        run: scripts/ci/test.sh rust-build
+      - name: Save the built Rust extractor
+        if: matrix.lang == 'rust' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: ${{ steps.rustexe.outputs.cache-primary-key }}
+      - name: Measure
+        run: scripts/ci/bench-programs-measure.sh bench-out/programs
+        env:
+          # the base commit of a pull request (empty on a push): the script checks that programs-baseline.json is not worse than the base's
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-flow-default`. Nothing else of the job runs untrusted code.
+          RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
+          RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
+      # main (push) only: pages.yml builds the site from this (workflow_run), so the measurement is not made a second time. A pull request keeps nothing.
+      - name: Keep the measurement for Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-programs-${{ matrix.lang }}
+          path: bench-out/programs
+          if-no-files-found: error
+          retention-days: 3
+
   # The tests of the scripts of scripts/ci (release-pr, pages-build, history-check, split-check ...). They were a step of `bench-flow` (2.3 min of its 7.5);
   # a job of their own runs in parallel with it, so the measurement is not held up and a failed measurement (the ratchet) does not hide them.
   # Same condition as `bench-flow` (the change of any script is `code`), so they run for the same changes as before.
@@ -1002,7 +1087,7 @@ jobs:
   # when they passed or were skipped (nothing that a test reads changed). A job added above has to be added here.
   ci-ok:
     if: always()
-    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, release-pr, check-actions-security, bench-flow, bench-combos, bench-flow-default, script-tests]
+    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, release-pr, check-actions-security, bench-flow, bench-combos, bench-flow-default, bench-programs, script-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

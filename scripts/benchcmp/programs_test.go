@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -111,5 +113,47 @@ func TestProgramsRatchetUpdateKeepsOtherSide(t *testing.T) {
 	mergeProgUpdate(merged, progMeasured{Default: true, File: ProgramsRatchetFile{"go": {"p": {FlowDefault: &Baseline{Match: 4}}}}})
 	if merged["go"]["p"].Flow.Match != 2 || merged["go"]["p"].FlowDefault.Match != 4 {
 		t.Fatalf("%+v", merged["go"]["p"])
+	}
+}
+
+// The real baseline reads, every side of it is a side that the check judges, and moving any judged number by 1 makes the check fail.
+func TestRealProgramsBaseline(t *testing.T) {
+	f, err := readProgramsBaselineFile("../bench/programs-baseline.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.allCounts()) == 0 {
+		t.Fatal("no counts")
+	}
+	for l, progs := range f {
+		for n, b := range progs {
+			if b.Flow == nil || b.Calls == nil || b.FlowDefault == nil {
+				t.Errorf("%s/%s: a side is missing (flow, calls and flow_default are all measured)", l, n)
+			}
+		}
+	}
+	var b bytes.Buffer
+	if err := WriteProgramsBaseline(&b, f); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile("../bench/programs-baseline.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.String() != string(got) {
+		t.Error("programs-baseline.json is not the bytes that -update writes")
+	}
+	base := f.allCounts()
+	for k, ms := range base {
+		for i, m := range ms {
+			moved := countSet{}
+			for k2, v := range base {
+				moved[k2] = slices.Clone(v)
+			}
+			moved[k][i].value++
+			if bad := checkCounts(base, moved, ""); len(bad) == 0 {
+				t.Errorf("%s: %s moved by 1 is not caught", k, m.name)
+			}
+		}
 	}
 }
