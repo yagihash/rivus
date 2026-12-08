@@ -14,7 +14,7 @@ import (
 )
 
 // The elements of a Dart list literal with an `if`, an `if case`, a `?x` or a `for` element are told apart when the list stays in the
-// function that makes it (extractor/dart/lib/elemidx.dart), and the read of a `for` over one of a few lists of at most one element has
+// function that makes it (extractor/dart/lib/elemidx.dart; so are the keys of a map literal with constant integer keys: lib/mapcells.dart), and the read of a `for` over one of a few lists of at most one element has
 // no note of the order (internal/taint/seqdart.go): testdata/dart/cases/litcells. A function that ends in N has the finding without
 // container_element_imprecision, one that ends in U has it, one that ends in C has no finding. Both without and with -numeric-taint.
 func TestDartLiteralCells(t *testing.T) {
@@ -31,9 +31,13 @@ func TestDartLiteralCells(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src, err := os.ReadFile(filepath.Join(dir, "lib", "litcells.dart"))
-	if err != nil {
-		t.Fatal(err)
+	var src []byte
+	for _, name := range []string{"litcells.dart", "mapcells.dart"} {
+		b, err := os.ReadFile(filepath.Join(dir, "lib", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		src = append(src, b...)
 	}
 	words := strings.Fields(dart)
 	// the package has no dependency: pub resolves it without the network

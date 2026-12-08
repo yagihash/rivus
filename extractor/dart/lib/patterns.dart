@@ -182,11 +182,14 @@ extension PatternLowering on FnLower {
           bindPattern(e as DartPattern, d, fail);
         }
       case MapPattern():
+        // a map literal that stays here has a cell per constant key, and a map pattern that matches it reads that cell (elemidx.dart)
+        final cv = _caseValue(p);
+        final cells = cv != null && _mapOf(cv) != null;
         for (final e in p.elements) {
           if (e is MapPatternEntry) {
             final k = expr(e.key);
             final d = tmp(null);
-            emit('index_load', dsts: [d], args: [v, k], at: pos(e), more: {'keyed': true});
+            emit('index_load', dsts: [d], args: [v, k], at: pos(e), more: {'keyed': true, if (cells) ..._elemMore(_constKey(e.key))});
             bindPattern(e.value, d, fail);
           } else if (e is RestPatternElement) {
             final sub = e.pattern;
