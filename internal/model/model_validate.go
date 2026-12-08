@@ -412,7 +412,12 @@ func (p *Propagator) validateCalls(what string) error {
 			}
 		}
 		if c.Ret != "" {
-			if _, err := pos("ret", c.Ret, true); err != nil {
+			// a cell of a collection (`recv[]`: what a map holds as values) is a place that a result is written to
+			if sel, err := ParseDest(c.Ret); err == nil && sel.Cell != "" {
+				if sel.Content {
+					return fmt.Errorf("%s.ret: %q is not a position", w, c.Ret)
+				}
+			} else if _, err := pos("ret", c.Ret, true); err != nil {
 				return err
 			}
 		}

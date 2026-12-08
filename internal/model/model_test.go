@@ -344,7 +344,7 @@ func TestCallbackParamIsIndexedBySymbolWithItsSetsCounting(t *testing.T) {
 	}
 }
 
-// a cell is read from a flow's source only: ParseSelector (calls:, a destination) refuses it, and so does an alias
+// a cell is read from a flow source and written by a destination or a ret: ParseSelector (calls:) refuses it, and so does an alias
 func TestParseSourceCell(t *testing.T) {
 	good := map[string]Selector{
 		"recv[k]": {Kind: SelRecv, Cell: "[k]"},
@@ -362,7 +362,12 @@ func TestParseSourceCell(t *testing.T) {
 			t.Errorf("ParseSource(%q) succeeded", in)
 		}
 	}
-	for _, in := range []string{"recv[]", "arg0[k]"} {
+	for in, want := range map[string]Selector{"recv[]": {Kind: SelRecv, Cell: "[]"}, "arg0[k]": {Kind: SelArg, Cell: "[k]"}} {
+		if got, err := ParseDest(in); err != nil || got != want {
+			t.Errorf("ParseDest(%q) = %+v, %v; want %+v", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"result[]", "args[k]", "recv[x]"} {
 		if _, err := ParseDest(in); err == nil {
 			t.Errorf("ParseDest(%q) succeeded", in)
 		}

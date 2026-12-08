@@ -324,6 +324,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 						here[i].Path = pathJoin(here[i].Path, model.ContentStep)
 					}
 				}
+				if to.Cell != "" {
+					here = suffix(here, to.Cell)
+				}
 				dsts = append(dsts, here...)
 				// a variadic destination: the pointers that were stored in the slice the call was given
 				// (row.Columns(&a, &b)) are where the data goes, as for a source that fills its arguments
@@ -351,6 +354,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 						wm = s.withCutNote(wm, f.Cell.Root, f.E.Path(), -1, "read")
 					}
 					wm.setModel(mref)
+					if to.Cell != "" {
+						wm = s.withContainerNote(wm, "", f.Cell.Path, d.Path) // written to a cell of a map: the elements are not told apart
+					}
 					if approx != nil {
 						wm.setNotes(append(append([]*Uncertainty(nil), wm.notes()...), approx...))
 					}
