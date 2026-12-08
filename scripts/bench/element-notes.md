@@ -332,3 +332,22 @@ Dart の抽出器が、`List`(と、`List` を継ぐ型)への、整数リテラ
 - 要素の位置を動かす呼び出し(`List.insert`、`removeAt`、`sort`)は、モデルに `reorders: true`(新しい行の項目。Go の `pure` の行にある `mixElems` と同じ働き。`internal/taint/elemidx.go`)を付けて、`[k]` の taint を `[]` にも置く。付けないと `l.insert(0, x)` のあとの `l[1]` が、元の `l[0]` の taint を落とす(`testdata/dart/cases/elemidx` の `insertF`・`removeAtF`・`sortF`)。`removeWhere` などの `pure` の行は、もとから `mixElems` を呼ぶ。
 - 数(rivus-bench `df1134f7`、`-numeric-taint` 付き): Dart の `match_caveat` 68 → 60、`match` 518 → 526(C の 4 行 × int と string = 8 行: listpattern listpat-second、listliteral の list-first・list-second、assignedvariablepattern assignvar-swap)。`silent_miss` と `false_positive` は 0 のまま。既定のフラグ(string の行だけ)は `match_caveat` 34 → 30、`match` 235 → 239。呼び出しの数は変わらない。
 - 残る Dart の要素の注は、C 以外の 30 行(上の「分類」)。objectpattern objpat-getter(`implicit_reported`)は、`List.last` の注が付かなくなったが、行の種類は変わらない。
+
+## G18 D: map のキーと値(memos の zip のエントリ名の誤検出。保留)
+
+memos(`usememos/memos` a05e7cc30)の `path_traversal` の 63 件(と、前からある同じ形の 14 件)は、`core/memoexport/reader.go` の
+`archive.entries[file.Name] = file` から、値の `*zip.File` の中身(JSON の `entry.Filename`)を通って添付の保存・削除に届く。
+はじめは「map のキーの taint が値に移っている」と見たが、そうではなかった。
+
+- **map のキーと値は、もう分かれて追われている。** `index_store`(`keyed`)はキーを `[k]`、値を `[]` のセルに書く(`internal/taint/transfer.go`)。`range` のキーは `[k]` を、
+  `m[k]` と `range` の値は `[]` を読む。キーに書いた taint は値を読む側に届かない。`testdata/go/cases/mapkv` で固定した(`IndexValue`・`IndexRangeValue` は検出しない、
+  `IndexRangeKey`・`KeyAsPath` は検出する)。
+- **誤検出の原因は、深さの上限で切られる field source のセル。** `file.Name` を読むと、`fieldSources` がラベルを「`zr.File` の要素が指す `*zip.File` の `Name`」のセル
+  `/File/*/[]/*/Name`(5 段)に書く。これが K=3 で `/File/*/[]` に切られ、ラベルが `*zip.File` まるごと(map に入れる値そのもの)を表すことになる。その値から
+  `(*zip.File).Open` で読んだ中身も汚れる(経路に `access_path_truncated`)。キーを定数にして、`file.Name` を `strings.HasSuffix` で読むだけにしても同じ検出が出る。
+  一時的に K=8 にしたビルドでは消え、`range` のキーの検出だけが残った(調べただけ。上限は変えていない)。`mapkv` の `ArchiveValue` は、この検出を残ったまま期待として固定している。
+- **採らなかった案(A)と、それで失うもの**: field source が書くセルが上限で切られるときは、そのセルに書かず、読んだ結果にだけラベルを付ける。これで memos の形は消えるが、
+  深い所でフィールドを読んだ入れ物を丸ごと sink(や、未モデルの関数)に渡す流れを、注もなく黙って失う(切られない深さなら見えている流れが、深さだけで見えなくなる)。
+  「多めに出し、少なくはしない」に反するので、保留にした(ユーザー、2026-12-08)。直すなら、範囲の要素のポインタの指す先に根を持たせるなど、切らずに済む作りを別の作業で考える。
+- Dart の `Map` も同じ作り: Dart の抽出器は `m[k] = v` を `keyed` の `index_store` で出し(`extractor/dart`)、上の `transfer.go` の同じ所を通るので、キーは `[k]`、値は `[]` に入る。
+- 解析は変えていない。数は動かない。
