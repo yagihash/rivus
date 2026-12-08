@@ -69,8 +69,8 @@ func (s *state) builtin(cc *callCtx, name string) {
 	case "complex", "real", "imag", "delete", "clear", "close", "print", "println", "ssa:deferstack":
 		// a number, or no result: nothing flows (the number stops where a number does)
 	case "recover":
-		// the value of a panic is not followed (there is no edge from a panic to its recover): said where it is read
-		s.newNote(cc.in, KindUnsupported, "recover(): the value of a panic is not followed, so what it holds is not traced", "")
+		// the value of the panic of the frame that defers this function (recover.go)
+		s.recoverCall(cc)
 	default:
 		// a builtin that this version does not know (a Go that has more of them): the result is taken to come from the
 		// arguments, more than the truth and never less, and it is said, on the way of the flow

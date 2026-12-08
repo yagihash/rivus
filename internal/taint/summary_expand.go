@@ -96,6 +96,9 @@ func (q *elemSeen) add(e Elem, at int) {
 // one (the cells are told apart by the field that a sink reads: the same element may be in the field in
 // one and beside it in another).
 func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
+	if e.Param == panicParam {
+		return s.expandPanic(e) // what recover() returned (recover.go)
+	}
 	if e.Param < 0 || int(e.Param) >= len(argv) {
 		return nil
 	}
