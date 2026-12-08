@@ -157,3 +157,20 @@ func TestRealProgramsBaseline(t *testing.T) {
 		}
 	}
 }
+
+func TestDartProgDeclPlace(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(dir+"/a.dart", []byte("class A {\n  /// doc\n  /// more\n  @override\n  void m() {}\n  void n() {}\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := dartProgDeclPlace(dir)
+	if got := f(Pos{"a.dart", 2, 3}); got.Line != 5 {
+		t.Fatalf("a doc comment and an annotation: %v", got)
+	}
+	if got := f(Pos{"a.dart", 6, 3}); got.Line != 6 {
+		t.Fatalf("a place at the name stays: %v", got)
+	}
+	if got := f(Pos{"missing.dart", 2, 3}); got.Line != 2 {
+		t.Fatalf("an unreadable file stays: %v", got)
+	}
+}
