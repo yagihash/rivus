@@ -124,6 +124,9 @@ type Engine struct {
 	// chanIx is who calls whom, for the sends of a channel that is given to other functions (seqchan.go)
 	chanOnce sync.Once
 	chanIx   *chanIndex
+	// recoverIx is what the program says of recover() (recover.go)
+	recoverOnce sync.Once
+	recoverIx   *recoverIndex
 	// fieldNames are the field names that the instructions of the program use (the sinks that name a
 	// field check theirs against it: fieldsink.go).
 	fieldNamesOnce sync.Once

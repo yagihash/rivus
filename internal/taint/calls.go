@@ -114,6 +114,10 @@ func (s *state) callSig(cc *callCtx) int {
 	if s.funcCellCall(cc.in) || (s.capCellsOn() && cc.in.Callee.Kind == ir.CalleeValue && len(cc.in.Args) > 0) {
 		add(cc.in.Args[0])
 	}
+	// a deferred call reads what this function throws: what recover() in the callee returns (recover.go)
+	if cc.in.IR != nil && cc.in.IR.Defer {
+		sum += s.rootVer[excRoot()]
+	}
 	return sum
 }
 

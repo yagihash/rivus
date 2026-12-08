@@ -456,7 +456,7 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 | `dynamic_dispatch` | I. 引数で渡った関数値の呼び出し(ジェネリックな関数の中) | 1 | indexlistexpr--func `generic-call-string` |
 | `pointer_alias` | J. range-over-func の本体が捕まえた変数への書き込み | 1 | rangestmt--func-iterator `iterator-yield-string` |
 | `numeric_stop` | A. 文字列を `byte` / `rune` にして戻す(下の A の節) | 4 | indexexpr--string `string-byte-string` †、sliceexpr--string `string-substring-string` †、rangestmt--string `string-rune-string` †、strings-map `map-callback-string` † |
-| `unsupported_construct` | C. `recover()` が panic の値を受ける(下の C の節) | 2 | deferstmt--panic `panic-value-string` †、deferstmt--recover-indirect `indirect-recover-string` † |
+| `unsupported_construct` | C. `recover()` が panic の値を受ける(下の C の節) | **2 → 0**(G18 C) | deferstmt--panic `panic-value-string`、deferstmt--recover-indirect `indirect-recover-string`(どちらも G18 C で `uncertain_miss` → `match`) |
 
 合計は main で 52 行(`match_caveat` 38 + `uncertain_false_positive` 8 + `uncertain_miss` 6)、この変更のあとで 46 行(`match_caveat` 32)。種類で数えると `container_element_imprecision` が 24(E1〜E6)+ チャネルの 8 + G の 2、`dynamic_dispatch` が 13(G〜I)。ステップで数えると、いちばん大きいまとまりは F(チャネル、8)、H(インターフェース、7)、E1(map の定数のキー、6)、E4(6)だが、**直したときに消える行**は E1 がいちばん多い(6 行)。F の `concurrency` は goroutine の順を扱わない設計の注で、消すには並行のモデルが要る。H のうち、局所で型が 1 つに決まる呼び出し(`iface-arg`、`iface-receiver`、`assert-interface`)は 3 行。G18 1 H(下の節)のあとは 43 行(`match_caveat` 29)。
 
@@ -511,6 +511,13 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 - 流れ: `panic(a)` の値を `defer` の関数の `recover()` が受けて返す。`recover()` に panic の値が渡るモデルが無く、`unsupported_construct` を出して止める。
 - 直し方: **rivus の解析**(`panic` の値を、同じ goroutine の `defer` の中の `recover()` の結果に結ぶモデル。C2 は「直接 `recover()` する関数だけが受ける」区別も要る)。
 - G12 の暗黙の呼び出しの直しで消える見込み: **一部**。`panic` と関数の終わりから `defer` の関数への暗黙の辺は `implicit_no_edge`(暗黙の行)で、G12 の直しで辺が付く見込みがある。ただし辺が付いても `recover()` のモデルが無いので、この 2 行の uncertainty は消えない(辺は必要条件で、十分条件ではない)。
+- 直した(G18 C): `recover()` は、それを呼ぶ関数を `defer` した関数の panic の値を返す(`internal/taint/recover.go`)。
+  - Go の `panic(v)` を、例外の throw と同じく、関数の投げる値の欄(`excRoot`、要約の `OutThrow`)に入れ、呼んだ先の panic も呼び出しの所で呼び手の欄に上げる。今までは Go の panic は追わなかった(`HasExceptions` は Dart だけ)。追うのは、解析するコード(依存でない関数)に `recover()` があるプログラムだけ(読むのは `recover()` だけなので、無いプログラムの要約は変わらない)。`go` 文の呼び出しの panic は別の goroutine のもので、呼び手の欄に上げない。
+  - `recover()` の結果は、引数と同じ記号の要素(`panicParam`)。要約を当てる所で、`defer` の呼び出しならその呼び手の投げる値(`excRoot`)に、go/ssa の包み(`$bound`、`$thunk`。runtime は包みを通して recover させる)ならその包みの `panicParam` に、それ以外の呼び出し(ふつうの呼び出し、`go` 文、作った所で当てる閉包)では何もない値になる。Go の決まり(`recover()` が値を返すのは defer された関数が直接呼ぶときだけ)どおり、`indirect-recover` の `tryRecover()` は nil を返す。
+  - 呼び出しを飛ばす印(`callSig`)に、`defer` の呼び出しでは呼び手の投げる値の欄の版を足した(`panic` は `defer` の後に来るので、それを見て当て直す)。
+  - 注が残る形: `recover()` を呼ぶ関数が、見えない所で `defer` されうる(公開された関数、値として渡す関数・閉包)ときは、前と同じ `unsupported_construct` をその `recover()` に付ける。
+  - 確かめた形は `testdata/go/cases/recover`(`internal/taint/recover_test.go`)。流れる: 関数の中の直接の panic、呼んだ先の panic、名前の付いた関数の `defer`、閉包の中の sink。流れない: 間接の `recover()`、panic の無い道、別の goroutine の panic。注が残る: 公開された関数、引数で渡して `defer` される閉包。
+  - 数(rivus は d913ee85 と、この変更。rivus-bench v0.8.0。手元の Darwin/arm64。Go だけを測り、行ごとに比べた): 既定のフラグ(`-numeric-taint` なし)で `uncertain_miss` → `match` が 2 行(上の C の 2 行。Go: `match` 174 → 176)。`-numeric-taint` 付き(`rivusFlags`)で 4 行(int の `panic-value`・`indirect-recover` も。`match` 379 → 383、`uncertain_miss` 4 → 0)。組み合わせ(`combos`)は 9 つの文脈で 2 行ずつ、18 行が `uncertain_miss` → `match`(`match` 1142 → 1160)。呼び出し(`calls.tsv`、`combo-calls.tsv`)は同じ。`silent_miss` と構造的な `false_positive` は動かず、対照の行は `control_ok` のまま。規模の見張り(`testdata/go-scale/expected`)は動かない。
 
 #### 数が動いたら
 
