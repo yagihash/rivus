@@ -1,28 +1,19 @@
 name: pages
 
-# Publishes the result of the measurement of the flow of values (scripts/ci/bench-flow.sh) on GitHub Pages: the page, coverage.json and the
-# history of the measurements (history.jsonl). It runs only on a push to main (a pull request is measured by the job `bench-flow` of ci.yml).
-# It is a Pages deployment of Actions, not a push to a branch. The history is the history.jsonl of the site that is published now: the build
-# fetches it and appends to it.
+# Publishes the result of the measurement of the flow of values on GitHub Pages: the page, coverage.json and the history of the measurements (history.jsonl).
+# It does not measure: CI (ci.yml) measures a language in a job each and, on a push to main, keeps the result as artifacts (bench-flow-<lang>, bench-combos-<lang>,
+# bench-flow-default-<lang>). This runs when that CI run ends (workflow_run), merges the artifacts of the run (scripts/ci/pages-merge.sh) and builds the site from them
+# (scripts/ci/pages-build.sh). It is a Pages deployment of Actions, not a push to a branch. The history is the history.jsonl of the site that is published now: the
+# build fetches it and appends to it.
+# Only a CI run that is a push to main and succeeded publishes. A run that failed or was cancelled does not (the site stays as it is). A CI run of a push that changed
+# nothing the measurement reads has no artifacts (the jobs were skipped): the build says so and publishes nothing.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
-    # Only what changes the measurement (the inputs of scripts/ci/bench-flow.sh and of the build of the site). README.md, CHANGELOG.md, renovate.json,
-    # LICENSE, the other workflows and the README.md of the extractors do not: a push of them is not measured (no line in history.jsonl for it).
-    # Keep this list in step with the filter `code` of the job `changes` in ci.yml (a new top-level directory goes into both).
-    paths:
-      - 'go.mod'
-      - 'go.sum'
-      - 'cmd/**'
-      - 'internal/**'
-      - 'testdata/**'
-      - 'extractor/**'
-      - '!extractor/*/README.md'
-      - 'scripts/**'
-      - 'Makefile'
-      - 'make/**'
-      - '.github/workflows/pages.yml'
 
+# the permissions of each job below; actions: read (the artifacts of the CI run) is added to `build` only
 permissions: {}
 
 concurrency:
@@ -31,69 +22,70 @@ concurrency:
 
 jobs:
   build:
+    # the CI run is a push to main and it succeeded (the same check on the event, the branch and the conclusion as the filter `branches` above, which also matches a pull request from a branch named main of a fork)
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
+      actions: read # download the artifacts of the CI run
     outputs:
       gate_failed: ${{ steps.site.outputs.gate_failed }}
+      publish: ${{ steps.artifacts.outputs.publish }}
     env:
-      DART_SDK: 3.14.2 # the same as the job `bench-flow` of ci.yml
-      # all three languages in one job (ci.yml has a job per language): pages-build.sh reads one directory. 30 minutes hold it (about 17 to 20 are expected).
-      BENCH_LANGS: go,dart,rust
-      # Rust: the fixtures of rivus-bench are trusted code, so the extractor runs them on the host (see the job `bench-flow` of ci.yml)
-      RIVUS_UNSAFE_HOST_EXEC: '1'
-      RIVUS_RUST_EXTRACTOR: ${{ github.workspace }}/extractor/rust/target/debug/rivus-rust
+      # the commit CI measured: the site shows this rivus commit, so the checkout (the scripts, the flags read from scripts/benchcmp/run.go, the scale watch) is it
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      BENCH_LANGS: dart go rust # the matrix of bench-flow, bench-combos and bench-flow-default of ci.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 2 # HEAD^ is the commit before it on main, for the check of the history
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - name: Check the commit and find the artifacts of the CI run
+        id: artifacts
+        run: |
+          [ "$(git rev-parse HEAD)" = "$HEAD_SHA" ] || { echo "error: the checkout is not $HEAD_SHA" >&2; exit 1; }
+          names=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" --jq '.artifacts[].name')
+          want=""
+          for l in $BENCH_LANGS; do want="$want bench-flow-$l bench-combos-$l bench-flow-default-$l"; done
+          have=0 missing=""
+          for n in $want; do if grep -qx "$n" <<<"$names"; then have=$((have + 1)); else missing="$missing $n"; fi; done
+          if [ "$have" -eq 0 ]; then
+            echo "CI run $RUN_ID has no measurement (its measuring jobs were skipped): nothing is published" >&2
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "$missing" ]; then
+            echo "error: CI run $RUN_ID lacks the artifacts:$missing" >&2
+            exit 1
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.artifacts.outputs.publish == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      # the artifacts are data (TSV, JSON, Markdown) that pages-merge.sh reads; nothing in them is run. Each goes into a directory of its own name.
+      - if: steps.artifacts.outputs.publish == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          sdk: ${{ env.DART_SDK }}
-      # Rust: the same pinned nightly and the same built extractor as the job `test`, with the same cache keys (it only runs on a push to main, which saves them on a miss). The extractor is named by RIVUS_RUST_EXTRACTOR (env above).
-      - name: Cache the pinned nightly
-        id: rustup
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.rustup/toolchains
-          key: rustup-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}
-      - name: Install the pinned nightly
-        run: scripts/ci/test.sh rust-install
-      - name: Save the pinned nightly
-        if: steps.rustup.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.rustup/toolchains
-          key: ${{ steps.rustup.outputs.cache-primary-key }}
-      - name: Hash of the source of the Rust extractor
-        id: rusthash
-        run: scripts/ci/test.sh rust-hash
-      - name: Restore the built Rust extractor
-        id: rustexe
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: extractor/rust/target/debug/rivus-rust
-          key: rustexe-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}-${{ steps.rusthash.outputs.hash }}
-      - name: Build the Rust extractor
-        if: steps.rustexe.outputs.cache-hit != 'true'
-        run: scripts/ci/test.sh rust-build
-      - name: Save the built Rust extractor
-        if: steps.rustexe.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: extractor/rust/target/debug/rivus-rust
-          key: ${{ steps.rustexe.outputs.cache-primary-key }}
-      - name: Measure
-        run: scripts/ci/bench-flow.sh bench-out
-      # the flow of values with the default flags goes into bench-out/default (bench-flow.sh empties bench-out first, so this runs after it); pages-build.sh reads both
-      - name: Measure with the default flags
-        run: scripts/ci/bench-flow-default.sh bench-out/default
+          pattern: bench-*
+          path: ${{ runner.temp }}/artifacts
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Merge the artifacts
+        if: steps.artifacts.outputs.publish == 'true'
+        run: |
+          read -ra langs <<<"$BENCH_LANGS"
+          scripts/ci/pages-merge.sh "$RUNNER_TEMP/artifacts" "$RUNNER_TEMP/bench-out" "${langs[@]}"
       - name: Fetch the history of the published site (a 404 is the first run)
+        if: steps.artifacts.outputs.publish == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/site"
           code=$(curl -sS -o "$RUNNER_TEMP/site/history.jsonl" -w '%{http_code}' "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/history.jsonl")
@@ -103,25 +95,29 @@ jobs:
             *) echo "error: history.jsonl: HTTP $code" >&2; exit 1 ;;
           esac
       - name: Check that the history has the line of the previous commit (a warning only)
-        run: scripts/ci/history-check.sh "$RUNNER_TEMP/site/history.jsonl" "$BEFORE_SHA"
-        env:
-          BEFORE_SHA: ${{ github.event.before }}
+        if: steps.artifacts.outputs.publish == 'true'
+        run: scripts/ci/history-check.sh "$RUNNER_TEMP/site/history.jsonl" "$(git rev-parse HEAD^)"
       # A failed gate of the scale watch does not fail this step: the site (with the failed gate and the line of the commit in history.jsonl) is published, and the job
-      # `gate` fails after the deploy.
+      # `gate` fails after the deploy. The scale watch runs here (it is a measurement of rivus itself, needs only Go).
       - name: Build the site
         id: site
+        if: steps.artifacts.outputs.publish == 'true'
         run: |
-          scripts/ci/pages-build.sh bench-out "$RUNNER_TEMP/site"
+          scripts/ci/pages-build.sh "$RUNNER_TEMP/bench-out" "$RUNNER_TEMP/site"
           if [ -e "$RUNNER_TEMP/gate-failed" ]; then echo "gate_failed=true" >> "$GITHUB_OUTPUT"; fi
         env:
           PAGES_GATE_FAILED_FILE: ${{ runner.temp }}/gate-failed
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+          SCALE_WATCH_FORCE: '1' # the CI run was a push (checked in the `if` of the job), and the scale watch runs on a push only
+      - if: steps.artifacts.outputs.publish == 'true'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - if: steps.artifacts.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/site
 
   deploy:
     needs: build
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

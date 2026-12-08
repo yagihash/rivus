@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Checks scripts/ci/pages-merge.sh on made-up per-language artifacts (what ci.yml keeps on a push to main): the merge, and the refusals (a missing artifact, a
+# commit that differs, an empty file). Usage: scripts/ci/pages-merge_test.sh
+source "$(dirname "$0")/lib.sh"
+t=$(mktemp -d "$TMP_DIR/pages-merge-test.XXXXXX")
+trap 'rm -rf "$t"' EXIT
+check() { [ "$2" = "$3" ] || die "$1: got '$2', want '$3'"; }
+mkart() { # <artifacts dir> <lang> <rivus sha>
+  local a=$1 l=$2 sha=$3 d
+  d=$a/bench-flow-$l; mkdir -p "$d"
+  printf 'lang\tx\n%s\t1\n%s\t2\n' "$l" "$l" > "$d/rows.tsv"
+  printf '# rivus: the flow of values\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n- flags: f\n\n## body %s\n' "$sha" "$l" "$l" > "$d/summary.md"
+  printf 'lang\tc\n%s\ta\n' "$l" > "$d/calls.tsv"
+  printf '{"%s": {"lines": 3, "edge": 3}}\n' "$l" > "$d/calls.json"
+  printf '# rivus: the calls\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## calls %s\n' "$sha" "$l" "$l" > "$d/calls-summary.md"
+  d=$a/bench-combos-$l; mkdir -p "$d"
+  printf 'lang\tc\n%s\ta\n' "$l" > "$d/combo-rows.tsv"; printf 'lang\tc\n%s\tb\n' "$l" > "$d/combo-calls.tsv"
+  printf '{"rivus_flags":["-numeric-taint"],"languages":["%s"],"no_truth":[],"flow":{"%s":{"rows":1}},"calls":{"%s":{"total":{}}},"out_of_scope":{"%s":0}}\n' "$l" "$l" "$l" "$l" > "$d/combos.json"
+  printf '# rivus: the flow of values\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## 組み合わせ %s\n' "$sha" "$l" "$l" > "$d/summary.md"
+  d=$a/bench-flow-default-$l; mkdir -p "$d"
+  printf 'lang\tx\n%s\t9\n' "$l" > "$d/rows.tsv"; printf 'lang\tc\n%s\ta\n' "$l" > "$d/combo-rows.tsv"
+  printf '{"rivus_flags":[],"languages":["%s"],"flow":{"%s":{"rows":1}},"out_of_scope":{"%s":2}}\n' "$l" "$l" "$l" > "$d/combos.json"
+  printf '# rivus: the flow of values\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## default %s\n' "$sha" "$l" "$l" > "$d/summary.md"
+}
+for l in go dart rust; do mkart "$t/in" "$l" aaaa; done
+scripts/ci/pages-merge.sh "$t/in" "$t/out" rust go dart >/dev/null 2>&1 || die "the merge failed"
+check "rows.tsv" "$(tr '\n' ' ' < "$t/out/rows.tsv")" 'lang	x dart	1 dart	2 go	1 go	2 rust	1 rust	2 '
+check "calls.json languages" "$(jq -c 'keys' "$t/out/calls.json")" '["dart","go","rust"]'
+check "combos.json" "$(jq -c '[.languages, (.flow | keys), (.calls | keys), .rivus_flags]' "$t/out/combos.json")" '[["dart","go","rust"],["dart","go","rust"],["dart","go","rust"],["-numeric-taint"]]'
+check "default combos.json" "$(jq -c '[.out_of_scope, .calls]' "$t/out/default/combos.json")" '[{"dart":2,"go":2,"rust":2},null]'
+check "default rows" "$(wc -l < "$t/out/default/rows.tsv" | tr -d ' ')" 4
+check "summary languages" "$(grep -c '^- languages: dart,go,rust$' "$t/out/summary.md")" 1
+check "summary bodies" "$(grep -c '^## ' "$t/out/summary.md")" 6
+check "calls-summary bodies" "$(grep -c '^## calls' "$t/out/calls-summary.md")" 3
+check "combo-calls rows" "$(wc -l < "$t/out/combo-calls.tsv" | tr -d ' ')" 4
+# refusals
+rm -rf "$t/in2"; cp -R "$t/in" "$t/in2"; rm -rf "$t/in2/bench-combos-rust"
+! scripts/ci/pages-merge.sh "$t/in2" "$t/o2" go dart rust >/dev/null 2>&1 || die "a missing artifact passed"
+rm -rf "$t/in3"; cp -R "$t/in" "$t/in3"; sed -i.bak 's/^- rivus: aaaa/- rivus: cccc/' "$t/in3/bench-flow-default-dart/summary.md"
+! scripts/ci/pages-merge.sh "$t/in3" "$t/o3" go dart rust >/dev/null 2>&1 || die "another commit passed"
+rm -rf "$t/in4"; cp -R "$t/in" "$t/in4"; : > "$t/in4/bench-flow-go/calls.json"
+! scripts/ci/pages-merge.sh "$t/in4" "$t/o4" go dart rust >/dev/null 2>&1 || die "an empty file passed"
+echo "pages-merge_test: ok" >&2
