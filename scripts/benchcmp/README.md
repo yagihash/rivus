@@ -72,7 +72,7 @@ finding の一致は、source と sink の**ファイル(名前)・行・列**�
 
 ## ラチェット
 
-`scripts/bench/baseline.json` は基準のファイル。言語(`go`、`dart`、`rust`)ごとに、`rows.tsv` の次の行数を持つ(Rust は G15 で入れた。既定のフラグの `baseline-default.json` では Rust の `match` が 0、`silent_miss` が 299 のまま基準にしてある)。
+`scripts/bench/baseline.json` は基準のファイル。言語(`go`、`dart`、`rust`)ごとに、`rows.tsv` の次の行数を持つ(Rust は G15 で入れた。既定のフラグの `baseline-default.json` の Rust は、G15 では `match` 0・`silent_miss` 299 だったが、文字列の規則を足して書き直した(節「Rust の本体の文字列の行を、文字列の規則で測る」))。
 
 | 数 | 役割 |
 | --- | --- |
