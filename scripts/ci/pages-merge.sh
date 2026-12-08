@@ -7,6 +7,7 @@
 #   bench-flow-<lang>          rows.tsv summary.md calls.tsv calls.json calls-summary.md          -> <out>/
 #   bench-combos-<lang>        combos.json combo-rows.tsv combo-calls.tsv summary.md (combos)      -> <out>/ (summary.md: its section of the combos is appended)
 #   bench-flow-default-<lang>  rows.tsv summary.md combos.json combo-rows.tsv                       -> <out>/default/
+#   bench-scale-<lang>         scale.json scale.md (scripts/ci/bench-scale.sh: the scale watch of the language) -> <out>/scale/ (the shapes of every language in one report)
 # The files are data (TSV, JSON, Markdown): nothing in the artifacts is run. A language with a missing artifact or file, a file that is empty, or a commit
 # that differs between the artifacts (the "- rivus:" and "- rivus-bench:" lines of summary.md) fails: a site must not mix two commits.
 source "$(dirname "$0")/lib.sh"
@@ -47,9 +48,9 @@ check_sha() {
 
 rm -rf "$out"
 mkdir -p "$out/default"
-flow=() combos=() dflt=()
+flow=() combos=() dflt=() scale=()
 for l in "${langs[@]}"; do
-  flow+=("$in/bench-flow-$l") combos+=("$in/bench-combos-$l") dflt+=("$in/bench-flow-default-$l")
+  flow+=("$in/bench-flow-$l") combos+=("$in/bench-combos-$l") dflt+=("$in/bench-flow-default-$l") scale+=("$in/bench-scale-$l")
 done
 
 for kind in flow dflt; do
@@ -94,4 +95,11 @@ concat "$out/default/combo-rows.tsv" combo-rows.tsv "${dflt[@]}"
 for d in "${dflt[@]}"; do need "$d/combos.json"; done
 combo_json "${dflt[@]/%//combos.json}" >"$out/default/combos.json"
 merged_summary "$out/default/summary.md" "${dflt[@]/%//summary.md}"
+# the scale watch: one report with the shapes of every language (ok only when every one is; the time of the first; the seconds are the sum of the jobs)
+mkdir -p "$out/scale"
+for d in "${scale[@]}"; do need "$d/scale.json"; need "$d/scale.md"; done
+jq -s '{schema: .[0].schema, time: .[0].time, go_version: .[0].go_version, workers: .[0].workers, ok: (all(.[]; .ok)), failures: (map(.failures // []) | add),
+  shapes: (map(.shapes) | add), elapsed_seconds: (map(.elapsed_seconds // 0) | add)}' "${scale[@]/%//scale.json}" >"$out/scale/scale.json"
+need_nonzero "shapes of the scale watch" "$(jq '.shapes | length' "$out/scale/scale.json")"
+cat "${scale[@]/%//scale.md}" >"$out/scale/scale.md"
 log "pages-merge: ${langs[*]} at rivus $rivus, rivus-bench $bench -> $out"

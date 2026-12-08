@@ -762,6 +762,23 @@ jobs:
           path: bench-out
           if-no-files-found: error
           retention-days: 3
+      # main (push) only: the scale watch of the language (scripts/ci/bench-scale.sh), here because this job has the toolchain and the extractor of the language and pages.yml
+      # has none. A gate that fails does not fail the step (the report is kept, and pages.yml fails after it publishes); anything that could not be measured does.
+      - name: Scale watch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: scripts/ci/bench-scale.sh "$LANG_SCALE" scale-out
+        env:
+          LANG_SCALE: ${{ matrix.lang }}
+          RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }} # the inputs are the trusted code of gen-scale
+          RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
+      - name: Keep the scale watch for Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-scale-${{ matrix.lang }}
+          path: scale-out
+          if-no-files-found: error
+          retention-days: 3
 
   # The combos of rivus-bench (scripts/ci/bench-combos-measure.sh: benchcmp combos with the flags of `bench-flow`, and their ratchet against
   # scripts/bench/combos-baseline.json): a job of its own, so that `bench-flow` keeps its time (bench-flow (go) was 6 min 38 s with them in it, 2 min 29 s of it

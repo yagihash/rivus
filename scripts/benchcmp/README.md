@@ -1133,3 +1133,18 @@ main の pages の `build` は、G15 の後の 888 秒(15 分)から約 1,453 �
 - 計測のステップ(Rust の toolchain と extractor、Dart の SDK)は pages から外した。規模の見張りと履歴の追記、`gate_failed` の仕組みはそのまま。
 - 同じ commit の `coverage.json` の確かめ(Go だけ。この環境では Dart と Rust は動かせない): 1 つのジョブで測った形(`bench-flow.sh` と `bench-flow-default.sh`)と、CI の 3 つのジョブの形(`bench-flow.sh` の `BENCH_COMBOS=without`、`bench-combos-measure.sh`、`bench-flow-default.sh`)を `pages-merge.sh` で 1 つにした形から `pages-build.sh` で作った `coverage.json` と `history.jsonl` は、バイト単位で同じ。`rows.tsv`、`calls.*`、`combo-*.tsv`、`default/rows.tsv` も同じで、`combos.json` は JSON として同じ。`summary.md` は、ラチェットの出力の置き場所だけが違う(測った数は同じ)。
 - `build` の時間: 前 1,453 秒。変更の後の最初の main の run の時間は、そこで測って書く(目安は 3 分以内。成果物の取得、規模の見張り(約 74 秒)、サイトの build)。
+
+### 規模の見張りを CI で測る(2026-12-08、#989 のあと)
+
+#989 のあとの最初の main(61d77581)の pages の `build` は、規模の見張り(`scale-watch.sh`)が Rust の抽出器を要るために 12 秒で落ち、Pages が公開されなかった(`the config has Rust shapes and there is no Rust extractor`)。#989 が Pages から Rust の toolchain と抽出器の準備を外したが、規模の見張りは Pages の中で rivus を走らせていた。
+
+- 選んだ形: (a)。規模の見張りも CI で言語ごとに測り、成果物にして Pages が読む。(b)(Pages で抽出器のキャッシュを復元する)は取らなかった。抽出器のキャッシュは `main` の push の CI だけが保存するが、規模の見張りは Rust の `cargo`(固定した nightly)も要るので、Pages に nightly の取得と、キャッシュが外れたときの抽出器の build を戻すことになる。#989 の「Pages は計測しない」に反し、`build` の 3 分の目安を cache の当たり外れに預ける。(a) はその準備が元々ある `bench-flow` のジョブに足すだけで済む。この環境では GitHub Actions の時間を測れないので、時間の比較は理由にしていない(上の理由は構成から)。
+- CI: `bench-flow` の各言語のジョブに、main への push のときだけ `scripts/ci/bench-scale.sh <lang> scale-out` を足した(go は `shapes.json`、dart は `shapes-dart.json`、rust は `shapes-rust.json`)。結果は成果物 `bench-scale-<lang>`(`scale.json`、`scale.md`)。PR の CI は変わらない。ゲートが失敗しても、`scale.json` に `"ok": false` と形が書かれていればそのステップは成功にする(CI が success でないと Pages が動かず、ページに「ゲート: 失敗」が出ないため)。測れなかったときは落とす。判定(`scalecmp` のゲート)と `gate_failed` の仕組みは変えていない。
+- Pages: `pages-merge.sh` が 3 言語の `scale.json` を 1 つ(形は全部つなぐ、`ok` は全部が true のとき、`elapsed_seconds` は足し合わせ)にして `scale/` に出し、`pages-build.sh` はそれを読む(規模の見張りを走らせない)。`bench-scale-<lang>` が欠けていると `pages.yml` の確認で失敗する。`pages.yml` から `SCALE_WATCH_FORCE` を外した。
+- 履歴の抜け: 公開が止まっている間の main のコミット(61d77581 と、この直しまで)は `history.jsonl` に行が付かない。この直しのあとの最初の commit の `history-check.sh` が「前のコミットの行が無い」と警告するが、警告だけで build は止まらない。抜けた行は、あとから補わない(その commit の計測は CI の成果物の保存期間(3 日)で消えるため、古い commit の run は再計測が要る)。
+- 終わりの条件の確かめ(**未了**。この PR が main に入ったあとの最初の main の pages の run でしか確かめられないので、00238 に移した。結果はそこで書く):
+  - `build` の時間(前 約 1,453 秒、目安 3 分以内)。
+  - Pages の `coverage.json` と `latest/` の数字が、同じ commit の CI のログの数字と全部の欄で同じこと。
+  - 同じ commit で、前の形(自分で計測)と後の形(CI の成果物から作る)の `coverage.json` が同じこと(1 回)。
+  - CI が失敗・取り消しの run で Pages が動かない(前の公開が残る)こと。
+- 手元の確認: `scripts/ci/pages-merge_test.sh`、`scripts/ci/pages-build_test.sh`(規模の見張りの成果物から読む形に直した)。`bench-scale.sh` を実際に 3 言語で走らせるのは CI(この環境に Dart と Rust の抽出器は無い)。

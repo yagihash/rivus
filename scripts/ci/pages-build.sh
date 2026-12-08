@@ -24,7 +24,7 @@
 #                  "line_only":{<class>:n}, "approx":{<class>:n}} (the last two as in coverage.json; the lines of older commits do not have them: a reader takes
 #                  a missing one as unknown, not 0).
 #                  A commit that is already in the file is not added again.
-#                  The line of a commit that the scale watch (scripts/ci/scale-watch.sh) measured has one more field, "scale": {"time", "elapsed_seconds", "ok", "shapes":
+#                  The line of a commit that the scale watch (scripts/ci/bench-scale.sh, in CI; the report is in the artifact) measured has one more field, "scale": {"time", "elapsed_seconds", "ok", "shapes":
 #                  [{"name","param","limit","gate":[..],"runs":[{"n","work":{<count>:n},"duration_ms","wall_ms","peak_memory_bytes"}],"ratios":[the gated ones: {"metric","from_n","to_n","ratio","infinite","ok"}]}]};
 #                  a line without it was not measured (a push of a pull request is never). coverage.json has the same "scale" (null when not measured). The page has a section of it.
 #   "calls" (coverage.json, a field added with schema still 1): the call graph of rivus against the calls of the ground truth (scripts/ci/bench-calls.sh, from calls.json of the artifact):
@@ -72,13 +72,19 @@ jq -c --arg rivus "$calls_rivus" --arg bench "$calls_bench" '
 rivus_flags=$(sed -n 's/^var rivusFlags = \[\]string{\(.*\)}$/[\1]/p' scripts/benchcmp/run.go | head -1)
 jq -e 'type == "array" and length > 0 and all(type == "string")' <<<"$rivus_flags" >/dev/null 2>&1 || die "rivusFlags is not in scripts/benchcmp/run.go"
 
-# The scale watch runs here, on a push only (it logs that it did not run otherwise); its files are in $art/scale and go into latest/ with the rest.
-# A gate that fails does not stop the build: the page and the history of this commit are written and published first (the page says "ゲート: 失敗"), and then this script fails.
-# Anything else that fails (it could not measure) stops here, as nothing was measured.
+# The scale watch is not run here (it needs the extractors of Dart and Rust): CI measured it per language (scripts/ci/bench-scale.sh), and pages-merge.sh put the reports
+# together in $art/scale; it goes into latest/ with the rest. An artifact without it (a run by hand) has none. A gate that failed does not stop the build: the page and the
+# history of this commit are written and published first (the page says "ゲート: 失敗"), and then this script fails.
+# $PAGES_REQUIRE_SCALE=1 (pages.yml sets it) makes a missing report an error; an artifact handed in by hand does not need one.
 scale_failed=0
-"${SCALE_WATCH:-scripts/ci/scale-watch.sh}" "$art/scale" || scale_failed=1
-if [ "$scale_failed" -eq 1 ]; then
-  [ -s "$art/scale/scale.json" ] && [ "$(jq '.ok == false and (.shapes | length) > 0' "$art/scale/scale.json")" = true ] || die "the scale watch failed and left no report of a failed gate"
+if [ "${PAGES_REQUIRE_SCALE:-}" = 1 ] && [ ! -s "$art/scale/scale.json" ]; then
+  die "PAGES_REQUIRE_SCALE=1 and $art/scale/scale.json is missing or empty: CI measured no scale watch for this commit"
+fi
+if [ -s "$art/scale/scale.json" ]; then
+  [ "$(jq '.ok' "$art/scale/scale.json")" = true ] || scale_failed=1
+  if [ "$scale_failed" -eq 1 ]; then
+    [ "$(jq '.ok == false and (.shapes | length) > 0' "$art/scale/scale.json")" = true ] || die "the scale report says it failed and has no shapes"
+  fi
 fi
 
 mkdir -p "$site/latest"
