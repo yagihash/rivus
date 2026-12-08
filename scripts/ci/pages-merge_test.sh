@@ -38,6 +38,7 @@ check "calls-summary bodies" "$(grep -c '^## calls' "$t/out/calls-summary.md")" 
 check "combo-calls rows" "$(wc -l < "$t/out/combo-calls.tsv" | tr -d ' ')" 4
 check "scale shapes" "$(jq -c '[.shapes[].name]' "$t/out/scale/scale.json")" '["dart-chain","go-chain","rust-chain"]'
 check "scale ok and seconds" "$(jq -c '[.ok, .elapsed_seconds]' "$t/out/scale/scale.json")" '[true,30]'
+check "scale times" "$(jq -c '.times' "$t/out/scale/scale.json")" '{"dart":"t","go":"t","rust":"t"}'
 check "scale.md" "$(grep -c '^## scale' "$t/out/scale/scale.md")" 3
 rm -rf "$t/in4"; cp -R "$t/in" "$t/in4"; jq '.ok = false | .failures = ["x"]' "$t/in4/bench-scale-rust/scale.json" > "$t/in4/s.json"; mv "$t/in4/s.json" "$t/in4/bench-scale-rust/scale.json"
 scripts/ci/pages-merge.sh "$t/in4" "$t/o4" go dart rust >/dev/null 2>&1 || die "a failed gate stopped the merge"

@@ -1062,7 +1062,9 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
   var n = 0;
   // Only a list literal whose elements are all plain expressions and are not more than maxFixedElem has known places.
   final positional = e is ListLiteral && elements.length <= maxFixedElem && elements.every((x) => x is Expression);
-  final plan = _litCells(e, elements); final cells = plan?.cells; // a literal with an `if`, a `?x` or a `for` that stays here (elemidx.dart)
+  // a list literal with an `if`, a `?x` or a `for` that stays here, or a spread of a local list literal, has a place per element (`plan`, elemidx.dart); a Set literal is `setCells` below
+  final plan = _litCells(e, elements);
+  final cells = plan?.cells;
   final setCells = !isMap && e is SetOrMapLiteral && _setCells(e, elements);
   Map<String, Object?> elemAt(int k) => (positional || setCells) && k < maxFixedElem ? {'index': k + 1} : const {};
   void add(CollectionElement el) {

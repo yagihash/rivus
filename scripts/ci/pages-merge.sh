@@ -95,10 +95,10 @@ concat "$out/default/combo-rows.tsv" combo-rows.tsv "${dflt[@]}"
 for d in "${dflt[@]}"; do need "$d/combos.json"; done
 combo_json "${dflt[@]/%//combos.json}" >"$out/default/combos.json"
 merged_summary "$out/default/summary.md" "${dflt[@]/%//summary.md}"
-# the scale watch: one report with the shapes of every language (ok only when every one is; the time of the first; the seconds are the sum of the jobs)
+# the scale watch: one report with the shapes of every language (ok only when every one is; "time" is the first language's (the field the page and history.jsonl read), "times" is the time of each language ({go, dart, rust}: the jobs measure at their own moment); the seconds are the sum of the jobs)
 mkdir -p "$out/scale"
 for d in "${scale[@]}"; do need "$d/scale.json"; need "$d/scale.md"; done
-jq -s '{schema: .[0].schema, time: .[0].time, go_version: .[0].go_version, workers: .[0].workers, ok: (all(.[]; .ok)), failures: (map(.failures // []) | add),
+jq -s --arg langs "${langs[*]}" '($langs | split(" ")) as $l | {schema: .[0].schema, time: .[0].time, times: ([range(length) as $i | {key: $l[$i], value: .[$i].time}] | from_entries), go_version: .[0].go_version, workers: .[0].workers, ok: (all(.[]; .ok)), failures: (map(.failures // []) | add),
   shapes: (map(.shapes) | add), elapsed_seconds: (map(.elapsed_seconds // 0) | add)}' "${scale[@]/%//scale.json}" >"$out/scale/scale.json"
 need_nonzero "shapes of the scale watch" "$(jq '.shapes | length' "$out/scale/scale.json")"
 cat "${scale[@]/%//scale.md}" >"$out/scale/scale.md"

@@ -1,4 +1,4 @@
-// The places of the elements of a list literal with an `if`, an `if case`, a `?x` or a `for` element (extractor/dart/lib/elemidx.dart):
+// The places of the elements of a list literal with an `if` or a `for` element, or a spread of a local list literal, the rest of a list pattern, or a Set literal (extractor/dart/lib/elemidx.dart):
 // when the list stays in the function that makes it, each element has a cell of its own, and the `for` element one cell for all it
 // puts. A function whose name ends in N has the finding without the note container_element_imprecision, one that ends in U has it
 // (the list goes out of the function, is written after it is made, or has a shape whose places are not known), one that ends in C
