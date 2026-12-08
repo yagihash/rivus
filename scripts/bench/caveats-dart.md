@@ -91,7 +91,7 @@
 
 | 原因 | 直す場所 | 消える行(既定 / `-numeric-taint`) | 案、または直さない理由 |
 | --- | --- | ---: | --- |
-| K1・K2 | `extractor/dart`(`lib/elemidx.dart` の続き) | **9 / 18** | 下の「推す直し」 |
+| K1・K2 | `extractor/dart`(`lib/elemidx.dart` の続き) | **9 / 18** | 下の「推す直し」。**直した**(G18、00224。下の「直したこと」) |
 | K3 | `extractor/dart` | 2 / 4 | K1・K2 の仕組みで、spread の元が長さの分かるリテラル(関数の中で作って外に出ないもの)なら、その `[k]` を新しいリストの `[位置のずれ + k]` に写す。`...?b` も、`b` がリテラルなら同じ |
 | K4 | `extractor/dart` | 1 / 2 | `...rest` は新しいリストなので、元のリストの長さが分かるなら、`rest[k]` = 元の `[k + 前の要素の数]` の `index_load` / `index_store`(`Index` つき)に展開できる。長さが分からないときは、G15 のとおり `view` の `copy`(`[]`)のまま(そうしないと `rest-take` がサイレントな見逃しになる) |
 | M | `extractor/dart` | 2 / 4 | `Set` のリテラルにも要素の式ごとのセルを付け、`first` を最初の要素のセル、`last` を全部の要素のセルの合流として読む(重複が消えると、`last` は前の要素になりうる) |
@@ -113,6 +113,14 @@
 - `internal/taint` は、`[k]` のセルだけを通る経路に注を付けない(`element-notes.md` の A。G15 で Dart の C の 4 行もこれで外れた)ので、変えずに済む見込み。ただし `for` の要素のセルへの書き込みはループの中なので、`seqmark.go` / `seqdart.go` の順の注が付かないかを確かめる(付くなら `seqdart.go` にも手が要る)。
 - 消える行: K1 4 + K2 5 = 既定 9 行、`-numeric-taint` 付き 18 行(`match_caveat` → `match`)。対照(`ctrl-*`)は、読む位置の候補が狭くなるだけなので、`control_ok` から動かない見込み(`[sourceString(), "c20"].last` のような形は、今より精密になる)。
 - 続き: 同じ「リテラルの形から位置の候補を出す」仕組みで、K3(2 / 4)・K4(1 / 2)・M(2 / 4)も消せる。合わせると 14 行 / 28 行。
+
+#### 直したこと: K1・K2(G18、00224)
+
+- `extractor/dart/lib/elemidx.dart` の `_litCells`: `if`・`if case`・`?x`・`for` の要素を含むリストのリテラルで、条件の無い要素のあとに、最後の要素として 1 つだけ条件つきの要素か `for` の要素がある形に、要素の式ごとのセル(`Index`)を付ける。`if` の 2 つの枝は同じ位置、`for` の本体は 1 つのセル。リストは `final l = [...]`(か `var l`)の値で、使うのが同じ関数の中の `l[k]`・`l.first`・`l.last` の読みだけのとき(`_staysHere`。呼び出しに渡す、返す、閉包が捕まえる、`l[k] = v` と書く、ほかのメソッドを呼ぶ、のどれかがあれば付けない)。ほかの形は今のまま `[]`。
+- 読み: `l[k]` は、`k` が `for` の要素の位置か、それより後なら、`for` のセルを読む(`_readElem`)。`for` を最後の要素に限るので、どの `l[k]` も来うるセルは 1 つ。`l.first`・`l.last` は今のまま `dart:core#List` のモデル(`recv` → `result`)で、リストの全部のセル(`[k]` だけ)を読む。来うるセルの合流より広いが、`[k]` のセルだけを読むので注は付かない(`[a, b].last` と同じ)。
+- `for` の要素のセルへの書き込みはループの中だが、書くのは `[k]` のセルなので要素の注が出ず、`seqmark.go` の順の印も付かない。
+- `for-in-elem` の 2 つ目の注(58:18、`src = c && d() ? [a] : <String>[]` を回す `for` の読み)は、`[k]` では消えないので、`internal/taint/seqdart.go` の `fewElements` で外した: 回すコレクションが、関数の中で作った要素が高々 1 つのリテラルの φ なら、どれであっても順は無い。
+- 測った数(rivus-bench v0.8.0): 既定のフラグで `match` 239 → 248、`match_caveat` 30 → 21。`-numeric-taint` 付きで `match` 526 → 544、`match_caveat` 60 → 42。combos は各文脈で `match` 178 → 185、`match_caveat` 21 → 14。ほかの行、呼び出しの数は動いていない。テストは `testdata/dart/cases/litcells`(`cmd/rivus/dart_litcells_test.go`)。
 
 ### 前の 38 行(v0.2.0)から動いた行
 

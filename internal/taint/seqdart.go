@@ -18,6 +18,9 @@ import (
 //   - the result of a call of a generator (`sync*`, `async*`) that has one `yield` that is not in a loop and not a `yield*`
 //     (genYields), used the same way, and not written to here.
 //
+// The read of a `for` / `await for` over a φ of such lists (`c ? [a] : <String>[]`) is dropped too when each list the φ may be has at
+// most one element (fewElements): whichever it is, there is no order.
+//
 // The note of the `yield` and of the return of the generator is dropped when it has one `yield`, with the same limits. What
 // cannot be said from the shape (two writes, a write in a loop, a `yield*`, a map, a collection that is passed on, a call
 // that is not known) is kept. The answer comes from the shape alone, as for Go.
@@ -42,7 +45,7 @@ func (k *seqKeeper) keepDart(m *seqMark) bool {
 			start.Callee.Symbol != symRangeStart || len(start.Args) != 1 {
 			return true
 		}
-		return !k.singleElement(start.Args[0])
+		return !k.singleElement(start.Args[0]) && !k.fewElements(start.Args[0])
 	}
 	return true
 }
@@ -72,6 +75,13 @@ func (k *seqKeeper) singleElement(c *sg.Value) bool {
 	default:
 		return false
 	}
+	writes, ok := k.allocWrites(root, fn, false)
+	return ok && writes == want
+}
+
+// allocWrites walks the uses of the collection root (in fn), as singleElement says, and counts the writes into it. phis lets a φ
+// that takes it be used as a copy of it (a write through the φ is counted for each collection the φ may be).
+func (k *seqKeeper) allocWrites(root *sg.Value, fn *sg.Func, phis bool) (int, bool) {
 	uses := k.useMap(fn)
 	set := map[*sg.Value]bool{root: true}
 	queue := []*sg.Value{root}
@@ -81,27 +91,79 @@ func (k *seqKeeper) singleElement(c *sg.Value) bool {
 		queue = queue[1:]
 		for _, u := range uses[v] {
 			if len(set) > maxDartWalk || len(uses[v]) > maxDartWalk {
-				return false
+				return 0, false
 			}
 			switch {
-			case u.Op == ir.OpCopy && len(u.Args) == 1 && len(u.Dsts) == 1:
+			case (u.Op == ir.OpCopy && len(u.Args) == 1 || phis && u.Op == sg.OpPhi) && len(u.Dsts) == 1:
 				if !set[u.Dsts[0]] {
 					set[u.Dsts[0]] = true
 					queue = append(queue, u.Dsts[0])
 				}
 			case u.Op == ir.OpIndexStore && len(u.Args) == 3 && u.Args[0] == v && !(u.IR != nil && u.IR.Keyed):
 				if set[u.Args[1]] || set[u.Args[2]] || inLoop(u.Block) {
-					return false
+					return 0, false
 				}
 				writes++
 			case u.Op == ir.OpIndexLoad && len(u.Args) >= 1 && u.Args[0] == v && !hasSet(u.Args[1:], set):
 			case u.Op == ir.OpCall && u.Callee != nil && u.Callee.Symbol == symRangeStart && len(u.Args) == 1:
 			default:
-				return false
+				return 0, false
 			}
 		}
 	}
-	return writes == want
+	return writes, true
+}
+
+// fewElements reports whether the collection c (through copies) is a φ of lists or sets that its function makes, each written
+// to by at most one index_store that is not in a loop and used as singleElement says (a φ of them as a copy): whichever of them
+// c is, it has no two elements to be in an order.
+func (k *seqKeeper) fewElements(c *sg.Value) bool {
+	for i := 0; c.Kind == sg.KResult && c.Instr != nil && c.Instr.Op == ir.OpCopy && len(c.Instr.Args) == 1; i++ {
+		if i == 8 {
+			return false
+		}
+		c = c.Instr.Args[0]
+	}
+	if c.Kind != sg.KPhi || c.Func == nil {
+		return false
+	}
+	fn := c.Func
+	var roots []*sg.Value
+	seen := map[*sg.Value]bool{}
+	var walk func(v *sg.Value) bool
+	walk = func(v *sg.Value) bool {
+		if seen[v] {
+			return true
+		}
+		seen[v] = true
+		in := v.Instr
+		switch {
+		case len(seen) > maxDartWalk || in == nil:
+			return false
+		case v.Kind == sg.KPhi:
+			for _, a := range in.Args {
+				if !walk(a) {
+					return false
+				}
+			}
+			return true
+		case v.Kind == sg.KResult && in.Op == ir.OpCopy && len(in.Args) == 1:
+			return walk(in.Args[0])
+		case v.Kind == sg.KResult && in.Op == ir.OpAlloc && v.Class == ir.ClassContainer && !isGeneratedResult(v) && v.Func == fn:
+			roots = append(roots, v)
+			return true
+		}
+		return false
+	}
+	if !walk(c) || len(roots) == 0 {
+		return false
+	}
+	for _, r := range roots {
+		if w, ok := k.allocWrites(r, fn, true); !ok || w > 1 {
+			return false
+		}
+	}
+	return true
 }
 
 func hasSet(vs []*sg.Value, set map[*sg.Value]bool) bool {
