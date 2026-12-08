@@ -12,7 +12,7 @@
 # has no such file; a warning, not a failure, in the cases of scripts/ci/bench-base-mode.sh). The output goes to the end of <dir>/summary.md and the log.
 # BENCH_FLOW_FLAGS=default (scripts/ci/bench-flow-default.sh) checks a combos.json of the default flags (the flow rows of type string, without -numeric-taint and
 # without the calls) against the side flow_default of the same baseline (`benchcmp combos-ratchet -default-flags`); a language with no row of type string in
-# this rivus-bench (Dart and Rust before their G13-STR) is said, not failed.
+# this rivus-bench (Rust before its G13-STR) is said, not failed.
 # BENCH_COMBOS_BASELINE names the baseline (for the test).
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
