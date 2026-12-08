@@ -1336,17 +1336,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         let Ok(ty) = place.ty(self.body.locals()) else { return };
         let want = type_id(&ty);
         let want = want.split('<').next().unwrap_or(&want).to_string();
-        const TAIL: &str = " as std::ops::Drop>::drop";
-        let found = self
-            .cx
-            .bodies
-            .iter()
-            .filter(|n| n.starts_with('<') && n.ends_with(TAIL))
-            .find(|n| {
-                let inner = &n[1..n.len() - TAIL.len()];
-                inner.split('<').next().unwrap_or(inner) == want
-            })
-            .cloned();
+        let found = drop_impl_of(&self.cx.bodies, &want);
         let Some(name) = found else {
             // The impl of Drop is in the crate of the type. A type of another crate of the workspace (or a
             // dependency) has it there: the merge finds it among the functions of all the crates, and
@@ -1492,6 +1482,23 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
 /// names: it has no `/`, which the paths of the analysis use) and the number of the field.
 pub(crate) fn closure_field(def: rustc_public::ty::ClosureDef, i: usize) -> String {
     format!("{}.{}", def.name(), i)
+}
+
+/// The name of the `Drop::drop` impl of a type of the crate, by the head of its type (`want`: the type up to its first `<`). Several impls can share
+/// the head (the types declared inside different functions all have the head ""), and `bodies` is a `HashSet`, whose order changes from one run to the
+/// next: the first match of its order made the call go to another impl each time (the extra edges of the Rust combos were 5505 to 5507 from run to run).
+/// The smallest name is taken, as `link_across_crates` takes the first of the sorted names, so the same input gives the same call.
+fn drop_impl_of(bodies: &HashSet<String>, want: &str) -> Option<String> {
+    const TAIL: &str = " as std::ops::Drop>::drop";
+    bodies
+        .iter()
+        .filter(|n| n.starts_with('<') && n.ends_with(TAIL))
+        .filter(|n| {
+            let inner = &n[1..n.len() - TAIL.len()];
+            inner.split('<').next().unwrap_or(inner) == want
+        })
+        .min()
+        .cloned()
 }
 
 /// The ID of the function of the closure `def`, if its body is in the stream (`bodies`: the names of the functions that are lowered): the
@@ -1810,5 +1817,39 @@ mod typed_symbol_tests {
         let f = "<&mut std::vec::Vec<u8> as std::iter::IntoIterator>::into_iter";
         assert_eq!(typed_symbol(f, "std::iter::Iterator::next"), None);
         assert_eq!(typed_symbol("std::vec::Vec::len", INTO_ITER), None);
+    }
+}
+
+#[cfg(test)]
+mod drop_impl_tests {
+    use super::drop_impl_of;
+    use std::collections::HashSet;
+
+    const NAMES: [&str; 4] = [
+        "<<a::fixture::CtxImplSC as a::fixture::CtxRunnerSC>::run::Gd<'_, T> as std::ops::Drop>::drop",
+        "<<a::fixture::CtxImplC as a::fixture::CtxRunnerC>::run::Gd<'_, T> as std::ops::Drop>::drop",
+        "<<a::fixture::CtxImplI as a::fixture::CtxRunnerI>::run::Gd<'_, T> as std::ops::Drop>::drop",
+        "<a::Guard as std::ops::Drop>::drop",
+    ];
+
+    // the impls that share the head of the type are told apart by the order of the names, not by the order of a HashSet (which changes from run to run)
+    #[test]
+    fn the_same_impl_is_chosen_whatever_the_order_of_the_set() {
+        // the head of a type declared inside a function is "" (its name starts with `<`)
+        let want = "";
+        let mut seen = HashSet::new();
+        for rot in 0..NAMES.len() {
+            let set: HashSet<String> = NAMES.iter().cycle().skip(rot).take(NAMES.len()).map(|s| s.to_string()).collect();
+            seen.insert(drop_impl_of(&set, want));
+        }
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen.into_iter().next().unwrap().as_deref(), Some(NAMES[1]));
+    }
+
+    #[test]
+    fn a_type_with_one_impl_and_a_type_with_none() {
+        let set: HashSet<String> = NAMES.iter().map(|s| s.to_string()).collect();
+        assert_eq!(drop_impl_of(&set, "a::Guard").as_deref(), Some(NAMES[3]));
+        assert_eq!(drop_impl_of(&set, "a::Other"), None);
     }
 }
