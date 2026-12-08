@@ -128,6 +128,9 @@ func fileKey(f string) string {
 		return ""
 	}
 	if filepath.IsAbs(f) || path.IsAbs(filepath.ToSlash(f)) {
+		if rel, ok := progRel(f); ok {
+			return rel
+		}
 		return path.Base(filepath.ToSlash(f))
 	}
 	return path.Clean(filepath.ToSlash(f))
