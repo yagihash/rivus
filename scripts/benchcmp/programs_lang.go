@@ -151,7 +151,7 @@ func dartProgLang(ws string) Lang {
 			}
 			return args
 		},
-		Decl:  func(_, name string) (func(Pos) Pos, error) { return dartDeclPlace(filepath.Join(ws, name)), nil },
+		Decl:  func(_, name string) (func(Pos) Pos, error) { return dartProgDeclPlace(filepath.Join(ws, name)), nil },
 		Check: func(bench string) error { return checkDart(bench, dartExtractor) },
 	}
 }
@@ -268,4 +268,33 @@ func copyProgram(src, dst, ext, prefix string) error {
 		b = bytes.ReplaceAll(b, []byte("{{probe}}"), nil)
 		return os.WriteFile(to, append([]byte(prefix), b...), 0o644)
 	})
+}
+
+// dartProgDeclPlace is dartDeclPlace for a program: a function of a program has a doc comment ("///") before it, and rivus declares it at the first line of
+// the comment (as it does at the first annotation), where the ground truth has the line of the name. The place is moved to the first following line that is
+// not an annotation or a comment (the places are compared by line).
+func dartProgDeclPlace(dir string) func(Pos) Pos {
+	lines := map[string][]string{}
+	return func(p Pos) Pos {
+		ls, ok := lines[p.File]
+		if !ok {
+			if b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(p.File))); err == nil {
+				ls = strings.Split(string(b), "\n")
+			}
+			lines[p.File] = ls
+		}
+		line := p.Line
+		for line >= 1 && line <= len(ls) {
+			t := strings.TrimSpace(ls[line-1])
+			if !strings.HasPrefix(t, "@") && !strings.HasPrefix(t, "//") {
+				break
+			}
+			line++
+		}
+		if line == p.Line || line > len(ls) {
+			return p
+		}
+		text := ls[line-1]
+		return Pos{File: p.File, Line: line, Col: len(text) - len(strings.TrimLeft(text, " \t")) + 1}
+	}
 }
