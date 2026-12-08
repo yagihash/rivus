@@ -2,6 +2,7 @@
 // the extractor writes it as the tear-off `o.call` (extractor/dart/lib/exprs.dart), so the call of the variable reaches `call`.
 // A function whose name ends in N has a finding, one that ends in C has none (the flow would be a false positive).
 // (cmd/rivus/dart_implicit_call_ref_test.go)
+import 'far.dart';
 import 'lib.dart';
 
 class Echo {
@@ -63,4 +64,23 @@ void superN(bool c) {
   final Fn o = c ? EchoFn() : DropFn();
   final String Function(String) f = o;
   sink(f(source()));
+}
+
+// --- a class of another file: the bound function is at the place of its `call` there ---
+
+void farN() {
+  final String Function(String) f = Far();
+  sink(f(source()));
+}
+
+// --- a method of the SDK as a value: the receiver is what the function returns ---
+
+void sdkN() {
+  final String Function() f = source().trim;
+  sink(f());
+}
+
+void sdkC() {
+  final String Function() f = 'y'.trim;
+  sink(f());
 }

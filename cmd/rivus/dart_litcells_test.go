@@ -32,7 +32,7 @@ func TestDartLiteralCells(t *testing.T) {
 		t.Fatal(err)
 	}
 	var src []byte
-	for _, name := range []string{"litcells.dart", "mapcells.dart"} {
+	for _, name := range []string{"litcells.dart", "mapcells.dart", "mapkv.dart"} {
 		b, err := os.ReadFile(filepath.Join(dir, "lib", name))
 		if err != nil {
 			t.Fatal(err)

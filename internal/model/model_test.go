@@ -22,7 +22,7 @@ func TestParseSelector(t *testing.T) {
 		}
 	}
 	// strconv.Atoi took a sign and leading zeros: arg+1 and arg01 were read as arg1, result+0 as result0 (a misspelling that went through)
-	for _, in := range []string{"", "arg", "arg-1", "argx", "res", "receiver", "arg+1", "arg01", "arg00", "result+0", "result01", "arg 1", "arg1 ", "arg１"} {
+	for _, in := range []string{"", "arg", "arg-1", "argx", "res", "receiver", "arg+1", "arg01", "arg00", "result+0", "result01", "arg 1", "arg1 ", "arg１", "recv[]", "arg0[k]"} {
 		if _, err := ParseSelector(in); err == nil {
 			t.Errorf("ParseSelector(%q) succeeded", in)
 		}
@@ -341,5 +341,38 @@ func TestCallbackParamIsIndexedBySymbolWithItsSetsCounting(t *testing.T) {
 	}
 	if len(r.ParamFuncs)+len(r.ParamTypes)+len(r.CallSources) != 0 {
 		t.Errorf("a callback_param is no other kind of source")
+	}
+}
+
+// a cell is read from a flow's source only: ParseSelector (calls:, a destination) refuses it, and so does an alias
+func TestParseSourceCell(t *testing.T) {
+	good := map[string]Selector{
+		"recv[k]": {Kind: SelRecv, Cell: "[k]"},
+		"recv[]":  {Kind: SelRecv, Cell: "[]"},
+		"arg1[]":  {Kind: SelArg, Index: 1, Cell: "[]"},
+		"recv":    {Kind: SelRecv},
+	}
+	for in, want := range good {
+		if got, err := ParseSource(in); err != nil || got != want {
+			t.Errorf("ParseSource(%q) = %+v, %v; want %+v", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"result[]", "args[]", "[]", "recv[x]"} {
+		if _, err := ParseSource(in); err == nil {
+			t.Errorf("ParseSource(%q) succeeded", in)
+		}
+	}
+	for _, in := range []string{"recv[]", "arg0[k]"} {
+		if _, err := ParseDest(in); err == nil {
+			t.Errorf("ParseDest(%q) succeeded", in)
+		}
+	}
+	for name, y := range map[string]string{
+		"calls fn":   "propagators:\n  - symbol: a.B\n    calls: [{fn: \"arg0[]\"}]\n    pure: true\n",
+		"alias cell": "propagators:\n  - symbol: a.B\n    flows: [{from: \"recv[]\", to: result, alias: true}]\n",
+	} {
+		if _, err := Parse(strings.NewReader(y), name); err == nil {
+			t.Errorf("%s: a cell was accepted", name)
+		}
 	}
 }

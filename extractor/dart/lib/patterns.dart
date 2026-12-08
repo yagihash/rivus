@@ -86,7 +86,7 @@ extension PatternLowering on FnLower {
         // `v < c`: an operator that some code defines is a call of its body, and so is an operator of the SDK that some code
         // overrides (`case == c` on an `Object` reaches `P.==`; `case != null` calls no `==`)
         final m = p.element;
-        if (m != null && (_hasBodyHere(this, m) || _overriddenHere(this, m, p, toNull: p.operand is NullLiteral))) {
+        if (m != null && !(p.operand is NullLiteral && (p.operator.lexeme == '==' || p.operator.lexeme == '!=')) && (_hasBodyHere(this, m) || _overriddenHere(this, m, p))) {
           final r = _call(this, m, v, [c], null, p, at);
           if (p.operator.lexeme == '!=') {
             // `v != c` is `!(v == c)` and `p.element` of it is the `==`: call it, and the pattern fails when it holds

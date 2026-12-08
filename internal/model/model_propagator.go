@@ -273,6 +273,10 @@ type Selector struct {
 	// holds of the data written to it, as a step of its own below the value, beside the fields of
 	// the value. Only a destination (`to:`) of a flow can say it (ParseDest).
 	Content bool
+	// Cell is the cell of a collection that a source (`from:`) reads: `recv[k]` is what a map holds under its keys, `recv[]`
+	// what it holds as values (the cells that an index_store writes: internal/taint/transfer.go). Empty: the whole position.
+	// Only a recv or an argN has one, and only a source.
+	Cell string
 }
 
 // ContentSuffix is how a model names the content step of a destination, and ContentStep is the step it
@@ -293,6 +297,23 @@ func ParseDest(s string) (Selector, error) {
 		}
 		sel.Content = true
 		return sel, nil
+	}
+	return ParseSelector(s)
+}
+
+// ParseSource parses the source of a flow (`from:`): a Selector, or `recv[k]` / `recv[]` / `argN[k]` / `argN[]`, a cell of a
+// collection (Selector.Cell). Only the `from` of a flow that is not an alias reads a cell; every other place that names a
+// position (`calls:`, a destination) takes ParseSelector, which refuses one.
+func ParseSource(s string) (Selector, error) {
+	for _, cell := range []string{"[k]", "[]"} {
+		if base, ok := strings.CutSuffix(s, cell); ok {
+			sel, err := ParseSelector(base)
+			if err != nil || sel.Kind == SelResult || sel.All {
+				return Selector{}, fmt.Errorf("invalid selector %q (%s is for recv or argN)", s, cell)
+			}
+			sel.Cell = cell
+			return sel, nil
+		}
 	}
 	return ParseSelector(s)
 }

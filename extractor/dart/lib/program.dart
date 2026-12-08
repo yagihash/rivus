@@ -121,6 +121,7 @@ class Program {
   /// field is then read and written by a call (its accessor is one candidate, the subclass's another), not by `field_load`.
   final overriddenAccessors = <String>{};
   final boundDone = <String>{}; // the bound-method functions (a tear-off of an instance method) already written
+  final overriddenEq = <String, bool>{}; // whether an SDK `==` is overridden by the program, by (operator, class): exprs.dart `_overriddenHere`
   final unitsByPath = <String, UnitInfo>{}; // the units read, by the full path of their file
   final bodies = <String>{}; // the symbols of what has a body here
   /// The constructors that are written out: the ones that have something to do, and the ones that a
