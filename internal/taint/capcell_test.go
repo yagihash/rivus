@@ -6,8 +6,8 @@ import (
 )
 
 // A closure that is called in another function than the one that made it (returned, passed as an argument, the body of a
-// range over a function): the values it captured are carried by the closure value, and bound where it is called (G18,
-// scripts/bench/capture-unbound.md).
+// range over a function): the values it captured are carried by the closure value, and bound where it is called (where it
+// is called they are not at hand, so a flow through a captured value would be lost without a word otherwise).
 func TestCapturedValuesCarriedByTheClosure(t *testing.T) { checkCase(t, "capcell") }
 
 // The assumed_call of a closure that is passed to the functions of the project which call it is not made (the call binds

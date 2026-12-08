@@ -6,7 +6,7 @@ import 'package:rivus_dart/extract.dart';
 import 'package:test/test.dart';
 
 // The calls in the body of a `for` that declares a pattern (`for (var (i, j) = ...; ...)`), of a statement and of a
-// collection element, and in the branch of an `if` element with a `case` (G9: scripts/bench/calls-notes.md).
+// collection element, and in the branch of an `if` element with a `case` (a call there was dropped from the graph, and a flow through it was lost).
 void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('rivus-dart-forpat'));
