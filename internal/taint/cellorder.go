@@ -26,7 +26,8 @@ import (
 // in every run.
 
 // maxOrderBlocks is the number of blocks above which the order is not looked at (the reach of a block is a set of blocks).
-const maxOrderBlocks = 4096
+// (a variable so that a test can lower it)
+var maxOrderBlocks = 4096
 
 // maxCellWriters is the number of instructions that write one cell above which all of its writes are taken to be possible
 // anywhere.

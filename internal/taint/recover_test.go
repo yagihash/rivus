@@ -17,13 +17,13 @@ func TestRecoverGetsThePanicValue(t *testing.T) {
 			noted[u.Func] = true
 		}
 	}
-	for _, fn := range []string{"example.com/cases/cases/recover.Recoverer", "example.com/cases/cases/recover.Given$1"} {
+	for _, fn := range []string{"example.com/cases/cases/recover.Recoverer", "example.com/cases/cases/recover.Given$1", "(example.com/cases/cases/recover.mark).rec", "(example.com/cases/cases/recover.mark2).rec"} {
 		if !noted[fn] {
 			t.Errorf("%s: no unsupported_construct for its recover() (have %v)", fn, noted)
 		}
 	}
 	for fn := range noted {
-		if !strings.HasSuffix(fn, "recover.Recoverer") && !strings.HasSuffix(fn, "recover.Given$1") {
+		if !strings.HasSuffix(fn, "recover.Recoverer") && !strings.HasSuffix(fn, "recover.Given$1") && !strings.HasSuffix(fn, "mark).rec") && !strings.HasSuffix(fn, "mark2).rec") {
 			t.Errorf("%s: an unsupported_construct for a recover() whose deferred calls are all seen", fn)
 		}
 	}

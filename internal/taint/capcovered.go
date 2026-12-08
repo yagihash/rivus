@@ -10,8 +10,8 @@ import (
 // A closure that is passed as an argument to a function of the project, which calls it (apply(f)) or passes it on to
 // another one that does (twice(f), the body of a range over a function), is called with what it captured: the closure
 // value carries it, and the call binds it there. Applying it where it is made as well (assumed_call) counts it twice.
-// coveredByCarried says when it is so, by the form of the program alone (not by what the analysis found, so that it does
-// not depend on the order): every use of the closure is a call of it here, a copy or a φ, or an argument of a call of a
+// coveredByCarried says when it is so, by the form of the program (not by what the analysis found, so that it does not
+// depend on the order) and, for one condition, by whether a summary is complete (summaryMayMiss, below): every use of the closure is a call of it here, a copy or a φ, or an argument of a call of a
 // function of the project whose parameter is only called or passed on in the same way; and every call of a function
 // value that has the closure as a candidate is one of those calls (or binds the closure where it is made). A closure that
 // is returned, stored, put in a container (coveredByCalls), given to a dependency or a function without a body, keeps its
@@ -21,6 +21,13 @@ import (
 // was stopped (the budget, a time limit) or did not reach a fixed point may have no summary of that call, and the flow
 // would be lost with no word of it at the closure: the closure made here keeps its assumed_call then (summaryMayMiss).
 // That is not the form of the program, but it only grows (a function once stopped is not analysed again).
+//
+// Known gap (not fixed; review of #975): when the function that makes the closure and the function it is passed to are in
+// one SCC of the call graph, the callee may get degraded after the caller was analysed. The caller is analysed again only
+// when the Sig of a summary it uses changes; a degraded mark that leaves the Sig as it is does not, so the caller keeps
+// the answer "covered" it had, and its assumed_call stays off. The flow that the stopped callee's summary lacks is then
+// missed at the closure with no note at the closure (the callee itself is noted as degraded). The case needs a closure
+// passed around inside a recursive cycle whose analysis hits a limit; rivus-bench has none.
 
 // paramReach is what a value passed at a parameter reaches: the calls of function values that call it, and ok when every
 // use of it is one that coveredByCarried accepts.

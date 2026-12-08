@@ -98,6 +98,26 @@ func SubSlice() int {
 	return fs[1]() // @calls(first,second,third,ForLoop$1,RangeLoop$1,Given$1)
 }
 
+// A closure that is called here puts a function in the slice (it captured the variable): the candidates stay those of the
+// call graph.
+func ClosureAppends() int {
+	fs := []func() int{first}
+	func() { fs = append(fs, third) }()
+	return fs[0]() // @calls(first,second,third,ForLoop$1,RangeLoop$1,Given$1)
+}
+
+// A receive in a select is not followed to the send: the candidates stay those of the call graph.
+func SelectRecv() int {
+	ch := make(chan func() int, 1)
+	ch <- first
+	select {
+	case g := <-ch:
+		return g() // @calls(Chan$1,first,second,third)
+	default:
+		return 0
+	}
+}
+
 func Given() {
 	Param([]func() int{func() int { return 4 }})
 }

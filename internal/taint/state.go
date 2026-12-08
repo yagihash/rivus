@@ -81,6 +81,7 @@ type state struct {
 	// charStopped are the parameters whose data stopped here at a character read, and the function (Summary.CharStopped)
 	charStopped map[int]string
 	carries     int8 // carriesOut: 1 yes, -1 no, 0 not worked out
+	deletedMaps int8 // hasDeletedMap: 1 yes, -1 no, 0 not worked out
 
 	paramRoot map[Root]int // parameter and free variable roots -> index
 	numbering map[*sg.Value]int
