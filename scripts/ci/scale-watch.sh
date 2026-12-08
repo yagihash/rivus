@@ -3,14 +3,14 @@
 # Runs scripts/scalecmp (rivus on the inputs of goscalegen at N, 2N, 4N for each shape of scripts/scalecmp/shapes.json, and on the Go-free inputs of the
 # gen-scale of rivus-bench, the Dart shapes of scripts/scalecmp/shapes-dart.json and the Rust shapes of scripts/scalecmp/shapes-rust.json, where rivus index and rivus graph are timed too) and writes scale.json (one
 # measurement, with the seconds it took) and scale.md into the output directory. It runs only on a push ($GITHUB_EVENT_NAME is push; $SCALE_WATCH_FORCE=1
-# runs it anywhere, for a test or by hand); anything else logs that it did not run and exits 0 with no file. It is called by scripts/ci/pages-build.sh,
-# which the workflow pages.yml (a push to main) runs, never by a pull request.
+# runs it anywhere, for a test or by hand); anything else logs that it did not run and exits 0 with no file. It is called by scripts/ci/bench-scale.sh, which the job
+# bench-flow of ci.yml runs for each language on a push to main (pages.yml reads the report, it does not measure).
 # The ratio of a doubling of the counts of work is gated: a gate that fails fails this script (exit 1) after the files are written. A watch that measured
 # no shape fails too. SCALE_CONFIG is the file of the shapes (default: shapes.json, shapes-dart.json and shapes-rust.json, comma separated).
 # A config with Dart shapes needs the Dart SDK and the Dart extractor: $RIVUS_DART_EXTRACTOR, or rivus-dart on PATH, or else it is compiled here (as bench/flow.sh does).
 # A watch with Dart shapes that measured none (or no time of index and graph) fails too.
-# A config with Rust shapes needs the Rust extractor ($RIVUS_RUST_EXTRACTOR, or rivus-rust on PATH: the job pages builds it) and a cargo (Cargo.lock of each input is made
-# with it), and $RIVUS_UNSAFE_HOST_EXEC=1 (the inputs are the trusted code of gen-scale; the job pages sets it). It does not build the extractor. Same check on the result as Dart.
+# A config with Rust shapes needs the Rust extractor ($RIVUS_RUST_EXTRACTOR, or rivus-rust on PATH: the job bench-flow (rust) builds it) and a cargo (Cargo.lock of each input is made
+# with it), and $RIVUS_UNSAFE_HOST_EXEC=1 (the inputs are the trusted code of gen-scale; the job bench-flow sets it). It does not build the extractor. Same check on the result as Dart.
 source "$(dirname "$0")/lib.sh"
 out=${1:?usage: scale-watch.sh <output directory>}
 if [ "${SCALE_WATCH_FORCE:-}" != 1 ] && [ "${GITHUB_EVENT_NAME:-}" != push ]; then
