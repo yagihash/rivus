@@ -623,7 +623,7 @@ func (c *conv) instr(in ssa.Instruction, blk *ir.Block, b *ssa.BasicBlock) {
 		pos = c.rangePos(pos, in.X, in.Index)
 		base, idx := c.val(in.X), c.val(in.Index)
 		if !c.fused[in] {
-			c.emit(ir.Instr{Op: ir.OpAddrOf, Dsts: c.dst(in), Args: []ir.LocalID{base}, Path: []ir.Step{{Kind: ir.StepIndex}}, Pos: pos})
+			c.emit(ir.Instr{Op: ir.OpAddrOf, Dsts: c.dst(in), Args: []ir.LocalID{base}, Path: []ir.Step{ir.IndexStep(addrElem(in))}, Pos: pos})
 		} else {
 			c.addr[in] = addrInfo{base: base, index: idx, isIdx: true, elem: fixedElem(in.X, in.Index), pos: pos}
 		}

@@ -239,8 +239,14 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 			return ownRoot
 		}
 		out := s.locs(in.Args[0])
-		for _, seg := range pathSegs(in.IR.Path) {
-			out = suffix(out, seg)
+		for _, st := range in.IR.Path {
+			if k, ok := st.ElemNumber(); ok {
+				out = elemSegLocs(out, k)
+				continue
+			}
+			for _, seg := range pathSegs([]ir.Step{st}) {
+				out = suffix(out, seg)
+			}
 		}
 		return out
 	case ir.OpFieldLoad:

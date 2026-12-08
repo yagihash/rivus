@@ -31,6 +31,8 @@ func TestContainerNoteOnlyWhereElementsAreNotToldApart(t *testing.T) {
 	sort.Strings(names)
 	for _, n := range names {
 		switch {
+		case strings.HasSuffix(n, "C"):
+			t.Errorf("%s: a flow that is not there is reported", n)
 		case strings.HasSuffix(n, "N") && noted[n]:
 			t.Errorf("%s: a container_element_imprecision note where the elements are told apart", n)
 		case strings.HasSuffix(n, "U") && !noted[n]:
@@ -38,6 +40,7 @@ func TestContainerNoteOnlyWhereElementsAreNotToldApart(t *testing.T) {
 		}
 	}
 	for _, n := range []string{"PositionN", "StoreN", "ArrayN", "CopyN", "VariadicN", "ParamN", "WholeN",
+		"FieldOfElementN", "FieldOfDynamicElementU",
 		"DynamicReadU", "DynamicWriteU", "RangeU", "AliasWriteU", "MapU"} {
 		if _, ok := noted[n]; !ok {
 			t.Errorf("%s: no finding (found: %v)", n, names)

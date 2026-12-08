@@ -81,3 +81,43 @@ func TestCaseMapKeyDeleteWithoutOrder(t *testing.T) {
 		t.Errorf("DeleteRestC: the read of the deleted key finds nothing: the cell was read as before (found: %v)", seen)
 	}
 }
+
+// `m[k]++` and `m[k] -= 1` are not an update that writes over the key (carriesLookup): the number of the source is in the key
+// with no note of the elements, as it is read after them.
+func TestCaseMapKeyIncrement(t *testing.T) {
+	prog := loadIR(t, testutil.Testdata(), "./cases/mapkey/...")
+	rules := testutil.Rules(t)
+	rules.Expand(prog.gossa, 0)
+	st := prog.sites(rules)
+	opts := DefaultOptions()
+	opts.NumericTaint = true
+	got := map[string]string{}
+	for _, f := range prog.engine(st, rules, opts).Run().Findings {
+		name := f.Source.Func[strings.LastIndex(f.Source.Func, ".")+1:]
+		if !strings.HasPrefix(name, "Inc") {
+			continue
+		}
+		k := "F"
+		for _, u := range f.Uncertainties {
+			if u.Kind == KindContainerImprecision {
+				k = "U"
+			}
+		}
+		if got[name] != "U" {
+			got[name] = k
+		}
+	}
+	if _, ok := got["IncOtherC"]; ok {
+		t.Errorf("IncOtherC: a flow that is not there is reported")
+	}
+	for _, n := range []string{"IncF", "IncTwiceF"} {
+		if got[n] != "F" {
+			t.Errorf("%s: want a finding with no container_element_imprecision, got %q", n, got[n])
+		}
+	}
+	for _, n := range []string{"IncAfterWriteU", "IncByVariableU"} {
+		if got[n] == "F" {
+			t.Errorf("%s: a finding with no container_element_imprecision", n)
+		}
+	}
+}

@@ -107,7 +107,11 @@ func (f *Func) formatInstr(in Instr) string {
 			case StepField:
 				ps = append(ps, "."+s.Field)
 			case StepIndex:
-				ps = append(ps, "[]")
+				if k, ok := s.ElemNumber(); ok {
+					ps = append(ps, fmt.Sprintf("[%d]", k-1))
+				} else {
+					ps = append(ps, "[]")
+				}
 			case StepDeref:
 				ps = append(ps, "*")
 			}

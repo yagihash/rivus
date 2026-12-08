@@ -182,10 +182,19 @@ func (c *conv) mapElemsOf(m *ssa.MakeMap) {
 //
 // A way that goes through another update and no delete does not write w over for the cell, so it is not that.
 func (c *conv) mapKeyCell(m *ssa.MakeMap, st []*ssa.MapUpdate, ld []*ssa.Lookup, dels []*ssa.Call) bool {
+	carry := map[*ssa.MapUpdate]bool{}
 	for _, w := range st {
+		if len(dels) == 0 && carriesLookup(w, ld) {
+			carry[w] = true
+		}
+	}
+	for _, w := range st {
+		if carry[w] {
+			continue
+		}
 		stop := map[ssa.Instruction]bool{m: true}
 		for _, o := range st {
-			if o != w {
+			if o != w && !carry[o] {
 				stop[o] = true
 			}
 		}
@@ -310,4 +319,62 @@ func reaches(from, to ssa.Instruction, stop map[ssa.Instruction]bool) bool {
 		}
 	}
 	return false
+}
+
+// carriesLookup reports whether the update w writes back what the key held, with a constant added (`m[k]++`, `m[k] += 1`:
+// go/ssa lowers it to `t := m[k]; m[k] = t + 1`): its value is a sum or a difference of a lookup of the same key and a
+// constant, the lookup is in the block of w with no other update of the map and no delete between them. What w writes is
+// then made of what the key held, so it does not write over the update that reached the lookup (the cell keeps it, and the
+// value of w holds what the lookup found); and nothing the lookup does not see is added to it. Such an update is not one that
+// stops the others (mapKeyCell), and its own way to a lookup is not asked for. `m[k] += y` with a y that is not a constant is
+// not that: the taint of y is not in what the lookup found.
+func carriesLookup(w *ssa.MapUpdate, ld []*ssa.Lookup) bool {
+	b, ok := w.Value.(*ssa.BinOp)
+	if !ok || (b.Op != token.ADD && b.Op != token.SUB) {
+		return false
+	}
+	var l *ssa.Lookup
+	switch x, y := b.X, b.Y; {
+	case isIntConst(y):
+		l, _ = x.(*ssa.Lookup)
+	case isIntConst(x):
+		l, _ = y.(*ssa.Lookup)
+	}
+	if l == nil || l.CommaOk || l.Block() != w.Block() {
+		return false
+	}
+	found := false
+	for _, k := range ld {
+		found = found || k == l
+	}
+	if !found {
+		return false
+	}
+	seen := false
+	for _, in := range w.Block().Instrs {
+		switch in := in.(type) {
+		case *ssa.Lookup:
+			if in == l {
+				seen = true
+			}
+		case *ssa.MapUpdate:
+			if in == w {
+				return seen
+			}
+			if seen {
+				return false // another update of the map between the lookup and w
+			}
+		case *ssa.Call:
+			if b, _ := in.Call.Value.(*ssa.Builtin); seen && b != nil && b.Name() == "delete" {
+				return false
+			}
+		}
+	}
+	return false
+}
+
+// isIntConst reports whether v is a constant integer.
+func isIntConst(v ssa.Value) bool {
+	c, ok := v.(*ssa.Const)
+	return ok && c.Value != nil && c.Value.Kind() == constant.Int
 }
