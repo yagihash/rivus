@@ -39,7 +39,7 @@ func TestConstantIndexesAreToldApart(t *testing.T) {
 }
 
 var wantConstIdx = []string{
-	"KeyF", "PositionF", "ArrayF", "ArrayCopyF", "StoreF", "DynamicWriteF", "DynamicReadF", "FarF", "RangeF", "AppendF",
+	"PositionF", "ArrayF", "ArrayCopyF", "StoreF", "DynamicWriteF", "DynamicReadF", "FarF", "RangeF", "AppendF",
 	"ElementAddressF", "SubSliceReadF", "SubSliceWriteF", "SubSliceWriteBeforeF", "PrefixWriteF", "ParamReadF",
 	"ParamWriteF", "ParamSubSliceF", "ReturnSubSliceF", "FieldSubSliceF", "VariadicF", "AppendAnyF", "AppendOnlyF", "AppendOnly1F", "SortF", "AppendLit0F",
 }

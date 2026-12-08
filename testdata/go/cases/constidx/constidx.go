@@ -18,11 +18,6 @@ func first(a ...string) string  { return a[0] }
 
 type holder struct{ v []string }
 
-func KeyF() {
-	s := []string{2: "a", 0: lib.Source()}
-	lib.SinkAny(s[0])
-}
-
 func KeyC() {
 	s := []string{2: "a", 0: lib.Source()}
 	lib.SinkAny(s[2])

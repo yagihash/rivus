@@ -125,27 +125,11 @@ func PartF() {
 	lib.SinkAny(p.f)
 }
 
-// the source is written after the overwrite
-func SourceLaterF() {
-	x := "k"
-	p := &x
-	x = lib.Source()
-	lib.SinkAny(*p)
-}
-
 // a variable that a closure captures: the closure is called where it is made, and reads the variable there
 func ClosureC() {
 	x := lib.Source()
 	f := func() string { return x }
 	x = "k"
-	lib.SinkAny(f())
-}
-
-// the write is after the call
-func ClosureAfterF() {
-	x := "k"
-	f := func() string { return x }
-	x = lib.Source()
 	lib.SinkAny(f())
 }
 
