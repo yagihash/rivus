@@ -116,6 +116,24 @@ func constIndexRead(v *sg.Value) bool {
 	return false
 }
 
+// constStringByteRead reports whether the value is the byte at a constant index of a string (Go: t[0]), through copies and
+// conversions. It is not a character read for the count (isCharRead), but the data of a text that stops there is as lost for
+// the callers as at s[i]: they are told too (Summary.CharStopped).
+func constStringByteRead(v *sg.Value) bool {
+	for i := 0; i < 8 && v != nil && v.Instr != nil; i++ {
+		in := v.Instr
+		switch {
+		case (in.Op == ir.OpCopy || in.Op == ir.OpConvert) && len(in.Args) == 1:
+			v = in.Args[0]
+		case in.Op == ir.OpIndexLoad && len(in.Args) > 1 && in.Args[0] != nil && in.Args[1] != nil:
+			return in.Args[0].Class == ir.ClassString && throughCopies(in.Args[1]).Kind == sg.KConst
+		default:
+			return false
+		}
+	}
+	return false
+}
+
 // isCharType reports whether the value is a byte, a rune or a char by its type: a function that returns one makes text of it
 // (the callback of strings.Map), so what it does with a character is not nothing for its callers.
 func isCharType(v *sg.Value) bool {
@@ -234,7 +252,7 @@ func madeOfCharRead(v *sg.Value, depth int) bool {
 	if v == nil || depth > 6 {
 		return false
 	}
-	if isCharRead(v) {
+	if isCharRead(v) || constStringByteRead(v) {
 		return true
 	}
 	in := v.Instr

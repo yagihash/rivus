@@ -29,6 +29,11 @@ func sinkRange(s string) {
 	}
 }
 
+func sinkConst(s string) {
+	t := s[len(s)-1:]
+	exec.Command(string(t[0])).Run()
+}
+
 func check(s string) {
 	for _, r := range s {
 		if r < 'a' {
@@ -39,11 +44,13 @@ func check(s string) {
 
 func viaIndex(r *http.Request) { sinkIndex(r.URL.Query().Get("q")) }
 func viaRange(r *http.Request) { sinkRange(r.URL.Query().Get("q")) }
+func viaConst(r *http.Request) { sinkConst(r.URL.Query().Get("q")) }
 func viaCheck(r *http.Request) { check(r.URL.Query().Get("q")) }
 
 func main() {
 	http.HandleFunc("/i", func(w http.ResponseWriter, r *http.Request) { viaIndex(r) })
 	http.HandleFunc("/r", func(w http.ResponseWriter, r *http.Request) { viaRange(r) })
+	http.HandleFunc("/k", func(w http.ResponseWriter, r *http.Request) { viaConst(r) })
 	http.HandleFunc("/c", func(w http.ResponseWriter, r *http.Request) { viaCheck(r) })
 	http.ListenAndServe(":0", nil)
 }
@@ -58,7 +65,7 @@ func main() {
 		return r
 	}
 	got := strings.Join(run().notes(), ",")
-	want := "viaIndex: example.com/app.sinkIndex,viaRange: example.com/app.sinkRange"
+	want := "viaConst: example.com/app.sinkConst,viaIndex: example.com/app.sinkIndex,viaRange: example.com/app.sinkRange"
 	if got != want {
 		t.Errorf("notes %q, want %q", got, want)
 	}
