@@ -223,6 +223,12 @@ func (s *state) elemLocs(in *sg.Instr, base []Loc, pointerElem bool) []Loc {
 	if k == 0 || pointerElem {
 		return suffix(base, "[]")
 	}
+	return elemSegLocs(base, k)
+}
+
+// elemSegLocs are the cells of the element k-1 below the locations base ("[k-1]"; any element below a slice that may start
+// later than its array).
+func elemSegLocs(base []Loc, k int) []Loc {
 	seg := idxSeg(k - 1)
 	out := make([]Loc, len(base))
 	for i, l := range base {

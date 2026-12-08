@@ -248,3 +248,43 @@ func DeleteAllBranchesC(c int) {
 	}
 	lib.SinkAny(m[0])
 }
+
+// `m[k]++` writes back what the key held (internal/frontend/goir/mapelem.go: carriesLookup): with -numeric-taint the
+// number the source gives is in the key still after it (TestCaseMapKeyIncrement)
+
+func IncF() {
+	m := map[int]int{0: len(lib.Source())}
+	m[0]++
+	lib.SinkAny(m[0])
+}
+
+func IncTwiceF() {
+	m := map[int]int{0: len(lib.Source())}
+	m[0]++
+	m[0] -= 2
+	lib.SinkAny(m[0])
+}
+
+// the other key holds the source
+func IncOtherC() {
+	m := map[int]int{0: len(lib.Source()), 1: 0}
+	m[0]++
+	lib.SinkAny(m[1])
+}
+
+// a write of another value between the read and the write back is not carried: the key may not hold what was read
+func IncAfterWriteU() {
+	m := map[int]int{0: 0}
+	t := m[0]
+	m[0] = len(lib.Source())
+	m[0] = t + 1
+	lib.SinkAny(m[0])
+}
+
+// a sum with a variable adds what the lookup does not see: the key is any element
+func IncByVariableU() {
+	m := map[int]int{0: 0}
+	y := len(lib.Source())
+	m[0] += y
+	lib.SinkAny(m[0])
+}

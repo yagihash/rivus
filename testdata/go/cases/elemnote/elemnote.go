@@ -78,3 +78,23 @@ func MapU() {
 	m := map[string]string{"a": lib.Source()}
 	lib.SinkAny(m["a"])
 }
+
+type item struct{ x, y string }
+
+// the field of a constant element of a slice of structs: the address of the element is the element 0, then the field
+func FieldOfElementN() {
+	s := []item{{x: lib.Source(), y: "b"}}
+	lib.SinkAny(s[0].x)
+}
+
+// the field of an element that the index does not name (a variable) is any element
+func FieldOfDynamicElementU() {
+	s := []item{{y: lib.Source()}}
+	lib.SinkAny(s[n-1].y)
+}
+
+// the other element holds the source
+func FieldOfOtherElementC() {
+	s := []item{{x: lib.Source()}, {x: "a"}}
+	lib.SinkAny(s[1].x)
+}

@@ -13,6 +13,7 @@ package ir
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -429,10 +430,29 @@ const (
 )
 
 // Step is one step of the path of an addr_of: x.f[i] is field f, then index.
-// The index value is not recorded: the engine does not distinguish elements.
+// The index value is not recorded but for a constant one below a small bound: an index step then has the number k+1 of the
+// element k in Field, as a decimal (the same as Instr.Index of an index_load of it: Go, where the element is not a pointer or a
+// container); an empty Field is any element. The engine does not otherwise distinguish elements. A field step has the name.
 type Step struct {
 	Kind  StepKind `json:"kind"`
 	Field string   `json:"field,omitempty"`
+}
+
+// ElemNumber is the number k+1 of the element that an index step names (Field), and false for any element.
+func (s Step) ElemNumber() (int, bool) {
+	if s.Kind != StepIndex || s.Field == "" {
+		return 0, false
+	}
+	k, err := strconv.Atoi(s.Field)
+	return k, err == nil && k > 0
+}
+
+// IndexStep is the index step of the element k+1 (0: any element).
+func IndexStep(elem int) Step {
+	if elem <= 0 {
+		return Step{Kind: StepIndex}
+	}
+	return Step{Kind: StepIndex, Field: strconv.Itoa(elem)}
 }
 
 // CalleeKind says how the callee is known.

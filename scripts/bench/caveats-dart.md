@@ -46,7 +46,7 @@
 | `container_element_imprecision` | M. `Set` のリテラルの `first` / `last` | 2 / 4 | setormapliteral--set `set-first`・`set-last` | 要らない: `first` はいつも最初の要素、`last` はどれかの要素 |
 | `dynamic_dispatch` | I. 条件で 2 つの関数リテラルから選んだ関数値の呼び出し(`(g)(a)`) | 1 / 2 | functionexpressioninvocation `invoke-arg` | 正しい: 候補は 2 つで、どちらが呼ばれるかは条件で決まる |
 | `unresolved_callee` | O. 暗黙のコール参照(`call` を持つオブジェクトを関数の型の変数に入れる)を通る呼び出し | 1 / 2 | implicitcallreference `call-through-ref` | 抽出器が構文を式にできていない(`unsupported_construct`)。直せる |
-| `global_var` | P. パッケージ変数・static フィールドに書いて、読み戻す | 2 / 4 | toplevelvariabledeclaration `top-level-write-read`、prefixedidentifier `prefixed-static` | 設計の注: パッケージ変数は共有の状態として、読みに必ず付ける |
+| `global_var` | P. パッケージ変数・static フィールドに書いて、読み戻す | 2 / 4 | toplevelvariabledeclaration `top-level-write-read`、prefixedidentifier `prefixed-static` | 設計の注: パッケージ変数は共有の状態として、読みに必ず付ける。**理由つきで残す**(ユーザーの決め、2026-12-08。下の「直し方の案と、直さない理由」の P) |
 
 (F1 6 + F2 1 + K1 4 + K2 5 + K3 2 + K4 1 + E1 2 + L 3 + M 2 = 26、+ I 1 + O 1 + P 2 = 30。`-numeric-taint` 付きはそれぞれ倍で 60。)
 
@@ -98,7 +98,7 @@
 | E1 | `extractor/dart` | 2 / 4 | Go の `internal/frontend/goir/mapelem.go`(#970)と同じ条件で、定数の整数のキーの keyed の `index_load` / `index_store`(map パターン `{2: var v}` を含む)に `Index` を付ける。`internal/taint` は #970 で keyed の `Index` を扱える。map のキーと値は 00200 の範囲なので、そちらと合わせる。**直した**(G18、00229。下の「直したこと: E1」) |
 | F2 | `internal/taint/seqdart.go` | 1 / 2 | `genYields` が `yield*` を数えない。ループの外の `yield*` 1 つで、その先のジェネレータの `yield` が 1 つなら、1 つと数える。**直した**(G18、00230。下の「直したこと: F2」) |
 | O | `extractor/dart/lib/exprs.dart` | 1 / 2 | `ImplicitCallReference`(`o` を関数の型に入れる)を、`o.call` のメソッドの tear-off と同じに書く(tear-off はもう書ける)。同じフィクスチャの `unsupported_construct` 5 か所も消える。**直した**(G18、00225。下の「直したこと: O」) |
-| P | `internal/taint`(`transfer.go` の `globalNote`) | 2 / 4 | 今は、パッケージ変数・static フィールドの読みに必ず付ける設計。案: 同じ関数で書いたあと、間に呼び出しも `await` も無く読むなら(isolate の中では、その間にほかのコードは走らない)、書いた値だけを見て注を付けない(`top-level-write-read`)。`prefixed-static` は、セッター・ゲッターと、間のゲッターの呼び出しがその変数を書かないことまで要る。Go の `global_var` も同じ注なので、両方の言語の設計として別に決める。いまは推さない |
+| P | `internal/taint`(`transfer.go` の `globalNote`) | 0 / 0 | **直さない**(ユーザーの決め、2026-12-08。00250)。どの読みにも `global_var` を付ける今の設計のまま。理由: (1) 動くのは Dart の 1〜2 行(既定 / `-numeric-taint`)だけ。(2) 「同じ関数で書いたあと、間に呼び出しも `await` も無く読むなら付けない」は、理屈では正しい(isolate の中では、その間にほかのコードは走らない)。しかし「間に呼び出しが無い」を判定するには、暗黙の呼び出し(getter、setter、演算子、文字列の補間の `toString` など)まで数える必要があり、数え忘れると注を誤って外す(見逃しを隠す)。得るもの(1〜2 行)に対して危険が大きい。`prefixed-static` は、さらにセッター・ゲッターの中まで見る必要がある。(3) Go は goroutine があり、間にほかのコードが走りうるので、同じ前提がそもそも成り立たない(Go の `global_var` は、注意つきの行にはなく、暗黙の流れの行に付く) |
 | F1 | 直さない | — | U の形で、`d()` が何周目で `break` するかで残る要素が変わる。rivus はループの回を数えないので、注は言っているとおり(Go の「順の注」の U の形と同じで、`seqdrop` も外さない形)。消すには、ループを回ごとに分けて追う必要があり、行の割に大きい |
 | L | 直さない | — | `k & 1` は定数でない式で、フィクスチャは「定数で決まらないインデックス・キー」の形として書いている。`final k = 20` を畳めば定数になるが、行の意図に反するし、rivus は局所の `final` を定数として畳まない。注は正しい |
 | I | 直さない(いまは) | — | 候補 2 つ(`f1`、`f2`)はどちらも読んで、値を運ぶ流れは出ている。呼び先が条件で決まることを言う注で、Go の H の `dynamic-first`・`dynamic-second`(2 つの型から選ぶ)と同じ判断が要る。00219(#977)は、受け手の型が 1 つに決まる Go の呼び出しで、この形ではない |

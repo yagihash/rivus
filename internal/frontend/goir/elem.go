@@ -5,6 +5,8 @@ import (
 	"go/types"
 
 	"golang.org/x/tools/go/ssa"
+
+	"github.com/yagihash/rivus/internal/ir"
 )
 
 // maxFixedElem bounds the elements that get a cell of their own: an index below it that is a constant, in an array that is
@@ -28,6 +30,17 @@ func fixedElem(x, idx ssa.Value) int {
 		return 0
 	}
 	return int(k) + 1
+}
+
+// addrElem is fixedElem for the address of an element (an IndexAddr that is not fused into a load or a store), 0 where the
+// element is a pointer or a container: those are any element ("[]/*", internal/taint/elemidx.go), as for a load.
+func addrElem(in *ssa.IndexAddr) int {
+	if p, ok := in.Type().Underlying().(*types.Pointer); ok {
+		if c := classOf(p.Elem()); c == ir.ClassPointer || c == ir.ClassContainer {
+			return 0
+		}
+	}
+	return fixedElem(in.X, in.Index)
 }
 
 // isPositional reports whether the type is an array, a pointer to an array or a slice: what an index counts the
