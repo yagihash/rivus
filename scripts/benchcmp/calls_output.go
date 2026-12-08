@@ -131,7 +131,7 @@ func WriteCallsSummary(w io.Writer, counts map[string]*CallCounts) error {
 const callsLegend = `- 正解の行 = edge + uncertain + silent_miss + 暗黙の 3 欄(暗黙の行は implicit: true、別の欄に数え、silent_miss に混ぜない。暗黙: edge、暗黙: uncertain = 辺は無いがその位置に uncertainty がある、暗黙: edge なし = 辺も uncertainty も無い)。extra と extra_unprobed は正解の行ではない。
 - edge: rivus に呼ぶ位置 → 呼び先の辺がある。uncertain: 辺は無いが、その位置に uncertainty がある。silent_miss: 辺も uncertainty も無い。
 - 静的: 正解の行のうち "derived": "static" の行(rivus-bench v0.5.0。本体の無いコンストラクタへの呼び出しを、実行で見ずに源から読んだもの)。実行で取った行と分けて数え、「正解の行」にも edge / uncertain / silent_miss にも混ぜない。静的: edge は辺がある行、静的: uncertain は辺は無いがその位置に uncertainty がある行、静的: silent_miss は辺も uncertainty も無い行。実行が届かないコードの呼び出しの行もありうる(DESIGN.md §3)。
-- extra: 正解に無い辺(比べる範囲はフィクスチャの中の関数への辺。README.md)。
+- extra: 正解に無い辺(比べる範囲はフィクスチャの中の関数への辺。doc.go)。
 - extra_unprobed: 正解に無い辺のうち、正解が持てない辺(呼び先が、プローブの無いコンストラクタ。rivus-bench は本体のある関数にだけプローブを入れる)。extra には数えない。
 `
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A trial of docs/DESIGN-observed-calls.md (not run by CI).
+"""A trial (not run by CI; the steps are in the docstring of compare.py).
 
 For every @miss line of the sources: is there an observed edge that the graph lacks, in the same file?
 

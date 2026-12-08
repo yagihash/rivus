@@ -1,21 +1,3 @@
-// benchcmp compares the output of `rivus analyze` with the ground truth of the flows of rivus-bench and classifies every row of the ground truth.
-//
-//	benchcmp -bench <rivus-bench> [-rivus <rivus>] [-lang go,dart]      run rivus on the fixtures of rivus-bench (RIVUS_BENCH is the default of -bench)
-//	benchcmp -truth <rivus-bench>/truth/go -results <dir> -bench <rivus-bench>   compare outputs of rivus that were saved
-//
-// -tsv FILE writes a line per row of the ground truth with its class; -summary FILE (the standard output by default) the Markdown counts per
-// language, kind and class. README.md has the classes and how the places are compared.
-//
-//	benchcmp calls -bench <rivus-bench> [-rivus <rivus>] [-lang go,dart] [-tsv FILE] [-summary FILE] [-json FILE]   the calls (see calls_main.go and README.md)
-//	benchcmp combos -bench <rivus-bench> [-rivus <rivus>] [-lang go,dart] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]   the combos per context (see combos_main.go and README.md)
-//	benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baseline.json] [-update]   the ratchet (see ratchet.go and README.md)
-//	benchcmp ratchet -base <baseline.json of the base> [-baseline scripts/bench/baseline.json]   the baseline of a change is not worse than the base's
-//	benchcmp calls-ratchet -counts calls.json [-baseline scripts/bench/calls-baseline.json] [-update]   the ratchet of the calls (see calls_ratchet.go)
-//	benchcmp calls-ratchet -base <calls-baseline.json of the base> [-baseline scripts/bench/calls-baseline.json] [-warn]   the baseline of the calls of a change is not worse than the base's
-//	benchcmp combos-ratchet -counts combos.json [-baseline scripts/bench/combos-baseline.json] [-langs L] [-update]   the ratchet of the combos (see combos_ratchet.go)
-//	benchcmp combos-ratchet -base <combos-baseline.json of the base> [-baseline scripts/bench/combos-baseline.json] [-warn]   the baseline of the combos of a change is not worse than the base's
-//
-// The truth directory holds <fixture>.flow.jsonl; the results directory holds <fixture>.json, the output of `rivus analyze` on that fixture.
 package main
 
 import (
@@ -120,7 +102,7 @@ func output(rows []Row, tsvFile, summaryFile string) error {
 		}
 	}
 	if n > 0 {
-		fmt.Fprintf(os.Stderr, "benchcmp: %d rows are reported on their lines but not at their columns (see the README): check the places\n", n)
+		fmt.Fprintf(os.Stderr, "benchcmp: %d rows are reported on their lines but not at their columns (see `go doc ./scripts/benchcmp`, Places): check the places\n", n)
 	}
 	return nil
 }

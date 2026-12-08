@@ -1,11 +1,46 @@
 #!/usr/bin/env python3
-"""A trial of docs/DESIGN-observed-calls.md (not run by CI).
+"""A trial of comparing the calls that happened with the graph (not run by CI).
 
-Reads the stacks that the Dart zoo recorded at its sinks (ZOO_STACKS=1, see README.md here) and the graph that
-`rivus index` made of the cells (graph.db), and lists the calls that happened and that the graph does not have.
+Reads the stacks that the Dart zoo recorded at its sinks (ZOO_STACKS=1) and the graph that `rivus index` made of the
+cells (graph.db), and lists the calls that happened and that the graph does not have: for each edge, `ok`, `no_edge`,
+`no_callsite` or `callee_unresolved`.
 
-usage: compare.py stacks.json graph.db [--json out.json]
+usage: compare.py stacks.json graph.db [--json out.json] [--line-only]
+
+The files of this directory:
+  compare.py        the comparison above. An operator or a setter (`[]`, `[]=`, `x=`, `==`) is looked up at a call site
+                    on the same line to the left of the frame's column that has an edge to the callee.
+  instrument.dart   method B: puts `__rv.rvEnter()` at the start of every function of a COPY of the cells (syntax only)
+  test_compare.py   the unit tests of compare.py (`python3 -m unittest discover -s testdata/zoo-dart/observed`)
+  vs_miss.py        for each `@miss` line, counts the observed edges that the graph lacks in the same file; --others
+                    also lists the edges of files without `@miss`
+  graph_path.py, exhaustive_rate.py   other trials on the graph
+The recording side is testdata/zoo-dart/exec/zoo_mark/lib/zoo_mark.dart (it keeps the stack only when ZOO_STACKS=1; the
+usual output does not change) and exec/test/zoo_test.dart (it writes to ZOO_STACKS_OUT).
+
+Steps (from the root of the repository; $T is a working directory):
+
+  # 0. build rivus, pub get of the extractor and of the cells
+  go build -o $T/rivus ./cmd/rivus
+  (cd extractor/dart && dart pub get) && (cd testdata/zoo-dart/cells && dart pub get)
+  # 1. the graph, from the original cells
+  (cd testdata/zoo-dart/cells && RIVUS_DART_EXTRACTOR="dart run $PWD/../../../extractor/dart/bin/rivus_dart.dart" \\
+    $T/rivus index -C . -graph $T/zoo-dart.db ./...)
+  # 2. method A: the stack at the call of each sink, with the harness as it is
+  (cd testdata/zoo-dart/exec && dart pub get && ZOO_STACKS=1 ZOO_STACKS_OUT=$T/stacks.json dart test test/zoo_test.dart)
+  python3 testdata/zoo-dart/observed/compare.py $T/stacks.json $T/zoo-dart.db --json $T/zoo-A.json
+  python3 testdata/zoo-dart/observed/vs_miss.py $T/zoo-A.json testdata/zoo-dart/cells/lib package:zoo_cells/ --others
+  # 3. method B: copy cells and exec, mark the start of the functions of the copy, take the stack of every call
+  mkdir $T/zoo2 && cp -R testdata/zoo-dart/cells testdata/zoo-dart/exec $T/zoo2/
+  dart --packages=extractor/dart/.dart_tool/package_config.json testdata/zoo-dart/observed/instrument.dart $T/zoo2/cells/lib
+  # (for the functions in the skeleton packages, pass the lib of each package that depends on zoo_mark the same way)
+  (cd $T/zoo2/exec && dart pub get && ZOO_STACKS=1 ZOO_STACKS_OUT=$T/stacks-enter.json dart test test/zoo_test.dart)
+  python3 testdata/zoo-dart/observed/compare.py $T/stacks-enter.json $T/zoo-dart.db --line-only --json $T/zoo-B.json
+
+Method B shifts the columns of the lines it touches, so it is compared with --line-only (`ok` when any call site on the
+same line has an edge to the callee); the graph is made from the original cells, whose line numbers are the same.
 """
+
 import collections
 import json
 import re
