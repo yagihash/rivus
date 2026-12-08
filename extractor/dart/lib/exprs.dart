@@ -332,7 +332,7 @@ String _boundMethod(FnLower f, ExecutableElement method, AstNode n) {
   // the place of the method it binds, as a method value of Go (`F$bound`) has: the function stands for the method, and a call of the
   // value is a call of the method there. The tear-off's own place when the file of the method was not read (the SDK's)
   final frag = m.firstFragment;
-  final declUnit = f.prog.unitsByPath[frag.libraryFragment?.source.fullName];
+  final declUnit = f.prog.unitsByPath[frag.libraryFragment.source.fullName];
   out.pos = declUnit == null ? at : declUnit.at(frag.nameOffset ?? frag.offset);
   final child = FnLower(f.prog, f.unit, out, cells: const {}, assigned: const {});
   child.cur = child.newBlock();
