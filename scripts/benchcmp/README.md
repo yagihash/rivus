@@ -1148,3 +1148,10 @@ main の pages の `build` は、G15 の後の 888 秒(15 分)から約 1,453 �
   - 同じ commit で、前の形(自分で計測)と後の形(CI の成果物から作る)の `coverage.json` が同じこと(1 回)。
   - CI が失敗・取り消しの run で Pages が動かない(前の公開が残る)こと。
 - 手元の確認: `scripts/ci/pages-merge_test.sh`、`scripts/ci/pages-build_test.sh`(規模の見張りの成果物から読む形に直した)。`bench-scale.sh` を実際に 3 言語で走らせるのは CI(この環境に Dart と Rust の抽出器は無い)。
+
+### Pages の workflow_run の形の残り(2026-12-08、#989 の follow-up)
+
+1. 公開の判断(ユーザーの決め、2026-12-08): 公開の条件は `conclusion == 'success'` のまま。計測の 3 ジョブ(と規模の見張り)だけで判断する形にはしない。計測と関係の無いジョブの失敗でその commit の行が `history.jsonl` から抜けるのは許す。理由(ユーザー): 計測と関係の無いジョブで main が落ちるのはまれで、そのコミットの行が抜けても推移に点が 1 つ欠けるだけ。赤い main の数字を公開すると、ページからは赤かったことが分からない。#989 の守り(CI が緑のコミットの数字だけを公開する)は、分かりやすいまま保つ。
+2. `pages-paths.sh` は入力を最後まで読む(最初に当たった行で `exit 0` しない)。約 64KB を超える一覧で `git diff` が SIGPIPE で終わり、`pipefail` のもとで「公開しない」に倒れるのを防ぐ。あわせて `pages.yml` に `defaults.run.shell: bash`(`bash --noprofile --norc -eo pipefail`)を足し、この説明が実際に当たるようにした(それまでの `run` は `bash -e` で `pipefail` が無かった)。`pages-paths_test.sh` に 10 万バイト超の一覧(先頭・末尾で当たる、当たらない)を足した。
+3. `extractor/*/README.md` は正規表現(`^extractor/[^/]+/README\.md$`)にして、深い階層の README は外さない(`ci.yml` の `code` の `!extractor/*/README.md` と同じ)。テストを足した。
+4. 順番: workflow_run は CI の終わった順に動くので、`concurrency` だけでは古い commit が後に公開されうる(待ちが 1 つに詰められる点も同じ)。`build` の確認のステップで公開中の `history.jsonl` を取り、最後の行の commit が、この run の commit より先(`compare` の `status` が `ahead`)なら公開しない。`concurrency` で 1 つずつ動くので、その時点の `history.jsonl` が最新。公開を飛ばされた古い commit の行は補わない(1 の「公開しない」と同じく、その commit の成果物は 3 日で消える)。待ちの run が新しい run に置き換えられて落ちるのは前からで、変えていない。

@@ -5,13 +5,20 @@ name: pages
 # bench-flow-default-<lang>, and bench-scale-<lang>: the scale watch of the language, scripts/ci/bench-scale.sh). This runs when that CI run ends (workflow_run), merges the artifacts of the run (scripts/ci/pages-merge.sh) and builds the site from them
 # (scripts/ci/pages-build.sh). It is a Pages deployment of Actions, not a push to a branch. The history is the history.jsonl of the site that is published now: the
 # build fetches it and appends to it.
-# Only a CI run that is a push to main and succeeded publishes. A run that failed or was cancelled does not (the site stays as it is). CI measures every push to main, but a
+# Only a CI run that is a push to main and succeeded publishes. A run that failed or was cancelled does not (the site stays as it is): the numbers of a red main are not published (the page could not
+# say that main was red), and the line of a commit whose CI failed in a job that does not measure is missing from history.jsonl, which the user accepted (a point of the trend is missing).
+# A run whose commit is older than the last line of the published history.jsonl does not publish either (workflow_run runs in the order CI ended, not the order of the commits). CI measures every push to main, but a
 # push that changed nothing the measurement reads (README.md, CHANGELOG.md, renovate.json, LICENSE, the other workflows ...: scripts/ci/pages-paths.sh) is not published: no line in history.jsonl for it.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
+
+# every `run` step is `bash --noprofile --norc -eo pipefail` (the default of a step without `shell:` is `bash -e`, with no pipefail)
+defaults:
+  run:
+    shell: bash
 
 # the permissions of each job below; actions: read (the artifacts of the CI run) is added to `build` only
 permissions: {}
@@ -66,9 +73,26 @@ jobs:
           elif [ -n "$missing" ]; then
             echo "error: CI run $RUN_ID lacks the artifacts:$missing" >&2
             exit 1
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
+          # Order: the published history.jsonl is fetched here (the runs of this workflow are one at a time: concurrency). When its last line is a commit that is ahead of this one on
+          # main, a newer run was published first: publishing this one now would put an older commit after it (and its numbers as the latest).
+          mkdir -p "$RUNNER_TEMP/site"
+          code=$(curl -sS -o "$RUNNER_TEMP/site/history.jsonl" -w '%{http_code}' "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/history.jsonl")
+          case "$code" in
+            200) ;;
+            404) : > "$RUNNER_TEMP/site/history.jsonl" ;;
+            *) echo "error: history.jsonl: HTTP $code" >&2; exit 1 ;;
+          esac
+          last=$(tail -n 1 "$RUNNER_TEMP/site/history.jsonl" | jq -r '.rivus // empty' 2>/dev/null || true)
+          if [ -n "$last" ] && [ "${HEAD_SHA#"$last"}" = "$HEAD_SHA" ]; then
+            status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${HEAD_SHA}...${last}" --jq .status 2>/dev/null || echo unknown)
+            if [ "$status" = ahead ]; then
+              echo "$HEAD_SHA is older than the last published commit $last: nothing is published (a newer run was published first)" >&2
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
       - if: steps.artifacts.outputs.publish == 'true'
@@ -89,16 +113,6 @@ jobs:
         run: |
           read -ra langs <<<"$BENCH_LANGS"
           scripts/ci/pages-merge.sh "$RUNNER_TEMP/artifacts" "$RUNNER_TEMP/bench-out" "${langs[@]}"
-      - name: Fetch the history of the published site (a 404 is the first run)
-        if: steps.artifacts.outputs.publish == 'true'
-        run: |
-          mkdir -p "$RUNNER_TEMP/site"
-          code=$(curl -sS -o "$RUNNER_TEMP/site/history.jsonl" -w '%{http_code}' "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/history.jsonl")
-          case "$code" in
-            200) ;;
-            404) : > "$RUNNER_TEMP/site/history.jsonl" ;;
-            *) echo "error: history.jsonl: HTTP $code" >&2; exit 1 ;;
-          esac
       - name: Check that the history has the line of the previous commit (a warning only)
         if: steps.artifacts.outputs.publish == 'true'
         run: scripts/ci/history-check.sh "$RUNNER_TEMP/site/history.jsonl" "$(git rev-parse HEAD^)"
