@@ -960,7 +960,9 @@ Go の 9 つの文脈と Dart の 8 つの文脈のすべてで、値の流れ�
 
 #### 既定のフラグ(文字列)の組み合わせ
 
-v0.7.0 の組み合わせの行は全部 `type: int` で、`bench-flow-default` の 3 つのログは `benchcmp combos: 0 flow rows, 0 calls rows`(`coverage.json` の `combos.out_of_scope` は `{"dart":0,"go":0}`)。G16 の「整数と文字列(既定のフラグ)の両方で測る」のうち、文字列の側は数える行が無く、測れていない。rivus の側では行を作れないので、rivus-bench に文字列の組み合わせの行を頼むかどうかは、ユーザーが決める。
+v0.7.0 の組み合わせの行は全部 `type: int` で、`bench-flow-default` の 3 つのログは `benchcmp combos: 0 flow rows, 0 calls rows`(`coverage.json` の `combos.out_of_scope` は `{"dart":0,"go":0}`)。G16 の「整数と文字列(既定のフラグ)の両方で測る」のうち、文字列の側は数える行が無く、まだ測れていない。
+
+決まったこと(ユーザー、2026-12-08): 文字列の組み合わせの行は rivus-bench の G13-STR を待ち、出たら取り込む。G13-STR は rivus-bench のタスク 00405 の土台のあと、Go・Dart・Rust の順に、int の組み合わせと同じ作りで `type: string` の行を足す。rivus の側では行を作らない。
 
 #### CI の時間
 
@@ -976,22 +978,33 @@ v0.7.0 の組み合わせの行は全部 `type: int` で、`bench-flow-default` 
 | `fd177074`(#962) | 47896374080 | 397 | 247 | 268 | 172 / 155 / 131 | 411 | 429 |
 | `a6a74808`(#964) | 47913987516 | 398 | 238 | 229 | 172 / 137 / 184 | 381 | 552 |
 
+#971(`7a3cefc9`)で組み合わせを別のジョブ `bench-combos`(Go、Dart)に分けた。そのあとの main の成功した run(`gh run list -b main -w CI`、`gh run view --json jobs`。秒)。run 全体は最初のジョブ(`changes`)の始まりから `ci-ok` の終わりまで。
+
+| rivus の commit | CI の run | `bench-flow (go)` | `bench-flow (dart)` | `bench-flow (rust)` | `bench-combos (go)` | `bench-combos (dart)` | `bench-flow-default` go / dart / rust | `test (0)` | いちばん長いジョブ | run 全体 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- | ---: |
+| `7a3cefc9`(#971) | 47928529556 | 210 | 164 | 180 | 198 | 120 | 131 / 108 / 123 | 276 | `test (1)` 338 | 353 |
+| `5e198c3c`(#976) | 47943903060 | 233 | 170 | 227 | 186 | 148 | 171 / 145 / 153 | 354 | `test (0)` 354 | 377 |
+| `0f4a3d19`(#979) | 47947604178 | 240 | 172 | 224 | 148 | 157 | 136 / 109 / 167 | 380 | `test (2)` 382 | 401 |
+
 - `a6a74808` の `bench-flow (go)` の内訳(ログの時刻): rivus の build(モジュールの取得を含む)約 40 秒、`flow.sh` 約 5 分(うち `benchcmp combos: 3177 flow rows, 5740 calls rows in 2m29s`)、`calls.sh` 49 秒。`bench-flow (dart)` は `benchcmp combos ... in 1m5s`。
 - 組み合わせの前(#957 の README の記録: main で `bench-flow (go)` 181〜231 秒、`bench-flow (dart)` 132〜172 秒、上の `b2231fb2` は 239 秒、132 秒)と比べ、`bench-flow (go)` は 300〜398 秒(1〜2.5 分増)、`bench-flow (dart)` は 185〜268 秒(1〜2 分増)。`bench-flow-default` と `bench-flow (rust)` は組み合わせの前と同じくらい。
 - **6 分の目安を超えた**: `bench-flow (go)` は `19b2a66f` から 5 回のうち 4 回で 6 分を超え(383〜398 秒)、`a6a74808` は 6 分 38 秒で CI のいちばん長いジョブ。#957 の見込み(「1 分前後増え、6 分の目安は超えない」)より、CI の Go の `benchcmp combos`(2 分 29 秒)が長い。run 全体は組み合わせの前から 6 分を超えていて(`b2231fb2` で 6 分 18 秒。`test (0)` も 290 → 381〜411 秒に延びた)、`a6a74808` の 9 分 12 秒には、ジョブが runner を待った約 2 分を含む。ここでは縮めていない。
+- **#971 のあと、bench のジョブは 6 分の目安の内に戻った**: `bench-flow (go)` は 210〜240 秒(組み合わせの前の 181〜239 秒と同じくらい)、`bench-flow (dart)` は 164〜172 秒、`bench-combos (go)` は 148〜198 秒、`bench-combos (dart)` は 120〜157 秒で、どれも 4 分以下。run 全体は 353〜401 秒(5 分 53 秒〜6 分 41 秒)で、3 回のうち 1 回だけ 6 分の内。run 全体を決めるのは bench ではなく `test (0)`〜`test (3)`(いちばん長いジョブは 338〜382 秒)で、組み合わせの前(`b2231fb2` の 378 秒)と同じくらいに戻った。`test` のジョブはここでは縮めていない。
 - Pages の `build`(3 言語を 1 つのジョブで測る): `b2231fb2` 1025 秒、`21e9c94e` 930 秒、`fd177074` 1255 秒、`a6a74808` 995 秒。run ごとのゆれが大きく、組み合わせで延びたかはこの 4 回からは言えない。`timeout-minutes`(30 分)の中。
 
 #### 次のゴールに渡す残り(直していない)
 
 - **Go の文脈 iface の 151 行が全部 `match_caveat`**(ほかの文脈の `match` 120 と `match_caveat` 31 が、全部 `match_caveat` になる)。151 行すべての uncertainty に `dynamic_dispatch` が付く(128 行は `dynamic_dispatch` だけ、23 行はほかの種類と一緒)。呼び出しの `edge` は文脈 call と同じ 519 で、辺は正しい呼び先に出ている。フィクスチャのインターフェースは実装が 1 つ(rivus-bench の `templates/go/combos/iface.tmpl`)なので、このフィクスチャの中では呼び先がほかにありえず、uncertainty が「呼び先がほかにもありうる」ことを表していない。「誤った uncertainty」に当たるか(interface の実装を全部見られるときに `dynamic_dispatch` を出さないか)は G18(注意つき)の候補で、ここでは決めていない。Dart の iface には付かない(`match_caveat` 21 は文脈 call と同じ)。→ G18 1 H で、受け手がその関数で 1 つの型から作られる形(このテンプレートの `var ctxR ctxRunner = ctxImpl{}`)として直した(「実装が 1 つ」には依らない)。iface の `match_caveat` は文脈 call と同じ数になった(この変更だけで 25 行、#976 と合わせて 24 行。上の「H を直した」の節)。
-- **Go の `extra` 918**: `forstmt--loopvar-closure`、`rangestmt--loopvar-closure`、`sendstmt--func-value` に 306 ずつ(`combo-calls.tsv`)。関数値の呼び出しが、フィクスチャの閉包を全部候補にする。G17 の候補。
+- **Go の `extra` 918**: `forstmt--loopvar-closure`、`rangestmt--loopvar-closure`、`sendstmt--func-value` に 306 ずつ(`combo-calls.tsv`)。関数値の呼び出しが、フィクスチャの閉包を全部候補にする。G17 の候補。→ #976(`5e198c3c`、関数の中だけで使うスライス・チャネルから読む関数値の候補を絞る)で 918 → 0 になった。
 - **Go の各文脈の `uncertain_miss` 2・`uncertain_false_positive` 8**(9 つの文脈で 18 と 72)。`uncertain_miss` は `deferstmt--panic` と `deferstmt--recover-indirect`(文脈ごとに 1 行ずつ)。`uncertain_false_positive` は `deferstmt--loop`、`exprstmt--builtin`、`exprstmt--receive`、`forstmt--loopvar-closure`、`rangestmt--array-pointer`、`rangestmt--loopvar-closure`、`rangestmt--slice`、`sendstmt--buffered`(文脈ごとに 1 行ずつ。uncertainty は `container_element_imprecision`、`concurrency`、`dynamic_dispatch`)。
 - **Dart の `暗黙: uncertain` 16**: #964 のあとに残るのは全部 `implicitcallreference`(8 つの文脈で 2 行ずつ。uncertainty は `analysis:unresolved_callee`、`graph:no_candidates`)。
-- **既定のフラグ(文字列)の組み合わせの行が 0**(上の節)。rivus-bench に文字列の組み合わせの行を頼むかどうかは、ユーザーが決める。
-- **`bench-flow (go)` が 6 分の目安を超えた**(上の「CI の時間」)。
+- **Go の文脈 iface の `match_caveat` 151 → 24**: #977(`5cf058c5`、受け手の型が関数の中で 1 つに決まる interface の呼び出しに `dynamic_dispatch` を付けない)で、#976 と合わせて 24 行(文脈 call と同じ数)になった(上の iface の項)。
+- **既定のフラグ(文字列)の組み合わせの行が 0**(上の節)。rivus-bench の G13-STR(Go・Dart・Rust の順、`type: string`)を待ち、出たら取り込む(ユーザー、2026-12-08)。
+- **`bench-flow (go)` が 6 分の目安を超えた**(上の「CI の時間」)。→ #971 で組み合わせを `bench-combos` に分け、bench のジョブは全部 4 分以下に戻った。run 全体(353〜401 秒)は `test` のジョブで決まる。
 
 #### 結論
 
 - 満たした: サイレントな見逃しと構造的な誤検出が 0(1)、文脈ごとの数字が CI と Pages に出る(2)、今ある値の流れと呼び出しの数字が悪くならない(3)、CI の時間を記録した。
 - 一部だけ: 2 回同じ結果(4)。ラチェットの欄は 2 回、Go は全部の欄が 2 回で同じ。Dart のラチェットに無い欄は 1 回。
-- 満たしていない: 文字列(既定のフラグ)の組み合わせは数える行が 0 で測れていない。`bench-flow (go)` は 6 分の目安を超えた。
+- 残り: 文字列(既定のフラグ)の組み合わせは数える行が 0 で、まだ測れていない。rivus-bench の G13-STR を待って取り込むと決まった(ユーザー、2026-12-08)。`bench-flow (go)` が 6 分の目安を超えたのは #971 で直った。
+- **G16 は完了**(ユーザー、2026-12-08: 「G16 は完了でよい。Go と Dart の全部の文脈で、値の流れと呼び出しのサイレントな見逃し・構造的な誤検出・余計な辺が 0 になった」)。
