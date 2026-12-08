@@ -204,7 +204,52 @@ func (s *state) carriesOut() bool {
 			}
 		}
 	}
+	if s.carries < 0 && s.passesCharOn() {
+		s.carries = 1
+	}
 	return s.carries > 0
+}
+
+// passesCharOn reports whether the function hands something made of a character read to a call (Sink(string(s[i])),
+// sb.WriteRune(r)): what it gives out is not in its outputs, but a sink or a callee past the read is not reached without
+// -numeric-taint, so the callers are told too.
+func (s *state) passesCharOn() bool {
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op != ir.OpCall {
+				continue
+			}
+			for _, a := range in.Args {
+				if madeOfCharRead(a, 0) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// madeOfCharRead reports whether the value is a character read, or is made of one by copies, conversions, operators and phis.
+func madeOfCharRead(v *sg.Value, depth int) bool {
+	if v == nil || depth > 6 {
+		return false
+	}
+	if isCharRead(v) {
+		return true
+	}
+	in := v.Instr
+	if in == nil {
+		return false
+	}
+	switch in.Op {
+	case ir.OpCopy, ir.OpConvert, ir.OpUnop, ir.OpBinop, sg.OpPhi:
+		for _, a := range in.Args {
+			if madeOfCharRead(a, depth+1) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // noteCharStopped records that the data of parameter p stopped at a character read in function f (the smallest id stays).
