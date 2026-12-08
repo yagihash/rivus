@@ -44,20 +44,20 @@ func comboLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 	return comboLangDir(l, bench, tmp, dirArg)
 }
 
-// comboLangDir is comboLang for a direction (dirArg, dirRet). Only Go has a return direction (rivus-bench v0.11.0).
+// comboLangDir is comboLang for a direction (dirArg, dirRet). Go (rivus-bench v0.11.0) and Dart (v0.12.0) have a return direction; Rust has none yet (G14-RUST).
 func comboLangDir(l Lang, bench, tmp, dir string) (lang Lang, ok bool, err error) {
 	files, err := filepath.Glob(filepath.Join(comboRoot(bench, l.Name, dir), "truth", "*.flow.jsonl"))
 	if err != nil || len(files) == 0 {
 		return Lang{}, false, err
 	}
-	if dir == dirRet && l.Name != "go" {
+	if dir == dirRet && l.Name == "rust" {
 		return Lang{}, false, fmt.Errorf("combos/%s/return has a ground truth, and benchcmp does not know how to run its fixtures yet", l.Name)
 	}
 	switch l.Name {
 	case "go":
 		return goComboLang(dir), true, nil
 	case "dart":
-		ws, err := dartComboWorkspace(bench, tmp)
+		ws, err := dartComboWorkspace(bench, tmp, dir)
 		if err != nil {
 			return Lang{}, false, err
 		}
@@ -193,8 +193,12 @@ var rustLockfile = func(dir string) error {
 // dartComboWorkspace makes the package that the Dart combo fixtures are analysed in. combos/dart/fixtures of rivus-bench has no pubspec.yaml (its
 // harness builds each fixture in a package of its own), so the fixtures are copied into tmp/dart-combos, next to a pubspec.yaml that is the one of
 // fixtures/dart with the path of the runtime made absolute, and `dart pub get --offline` is run there once. The checkout itself is not written.
-func dartComboWorkspace(bench, tmp string) (string, error) {
+func dartComboWorkspace(bench, tmp, dir string) (string, error) {
 	ws := filepath.Join(tmp, "dart-combos")
+	if dir == dirRet {
+		// the return direction (rivus-bench v0.12.0) has fixtures of its own, with the same layout: a workspace of its own
+		ws += "-ret"
+	}
 	pub, err := os.ReadFile(filepath.Join(bench, "fixtures", "dart", "pubspec.yaml"))
 	if err != nil {
 		return "", err
@@ -208,7 +212,7 @@ func dartComboWorkspace(bench, tmp string) (string, error) {
 		return "", fmt.Errorf("fixtures/dart/pubspec.yaml has no %q: the workspace of the Dart combos cannot be made", rel)
 	}
 	pub = []byte(strings.Replace(string(pub), rel, "path: "+rt, 1))
-	src := filepath.Join(comboDir(bench, "dart"), "fixtures")
+	src := filepath.Join(comboRoot(bench, "dart", dir), "fixtures")
 	if err := copyTree(src, ws); err != nil {
 		return "", err
 	}
