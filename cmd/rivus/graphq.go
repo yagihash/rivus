@@ -47,6 +47,12 @@ var storedFlagNames = map[string]bool{
 func adoptStoredFlags(fs *flag.FlagSet, stored map[string]string) {
 	given := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	if _, ok := stored["lang"]; ok && !given["char-taint"] {
+		if _, has := stored["char-taint"]; !has {
+			// a record of a version before -char-taint was the default: the file was made without it
+			fs.Set("char-taint", "false")
+		}
+	}
 	for name, v := range stored {
 		if name == "patterns" || name == "allow-deps-under" || name == "dep-dir" || given[name] || !storedFlagNames[name] {
 			continue

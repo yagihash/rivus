@@ -335,7 +335,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 111,
-          "match_caveat": 20
+          "match_caveat": 24
         }
       },
       "closure": {
@@ -357,7 +357,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 111,
-          "match_caveat": 20
+          "match_caveat": 24
         }
       },
       "elem": {
@@ -379,7 +379,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 111,
-          "match_caveat": 20
+          "match_caveat": 24
         }
       },
       "field": {
@@ -401,7 +401,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 111,
-          "match_caveat": 20
+          "match_caveat": 24
         }
       },
       "file": {
@@ -423,7 +423,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 111,
-          "match_caveat": 20
+          "match_caveat": 24
         }
       },
       "generic": {
@@ -445,7 +445,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 110,
-          "match_caveat": 21
+          "match_caveat": 25
         }
       },
       "iface": {
@@ -467,7 +467,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 111,
-          "match_caveat": 20
+          "match_caveat": 24
         }
       },
       "pkg": {
@@ -489,7 +489,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 111,
-          "match_caveat": 20
+          "match_caveat": 24
         }
       },
       "ref": {
@@ -511,7 +511,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 111,
-          "match_caveat": 20
+          "match_caveat": 24
         }
       }
     }

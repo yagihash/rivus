@@ -35,7 +35,7 @@ func lex(s string) []string {
 func f(s string) string { return strings.Join(lex(s), " ") }
 
 func vuln() { // @vuln
-	v := mark.Src("conv-char-lexer-vuln") // @source(conv-char-lexer-vuln) @miss(silent) @ref(#185)
+	v := mark.Src("conv-char-lexer-vuln") // @source(conv-char-lexer-vuln)
 	mark.SinkCmd(f(v))                    // @sink(conv-char-lexer-vuln)
 }
 
@@ -44,7 +44,7 @@ func fixed() { // @fixed
 }
 
 func decoy() { // @decoy
-	a := mark.Src("conv-char-lexer-decoy") // @source(conv-char-lexer-decoy) @miss(silent) @ref(#185)
+	a := mark.Src("conv-char-lexer-decoy") // @source(conv-char-lexer-decoy)
 	mark.SinkCmd(f("a b"))                 // @sink(none) @nosink(conv-char-lexer-decoy)
 	mark.SinkSQL(f(a))                     // @sink(conv-char-lexer-decoy)
 }

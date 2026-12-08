@@ -27,7 +27,7 @@ func f(s string) string {
 }
 
 func vuln() { // @vuln
-	v := mark.Src("conv-char-case-vuln") // @source(conv-char-case-vuln) @miss(silent) @ref(#185)
+	v := mark.Src("conv-char-case-vuln") // @source(conv-char-case-vuln)
 	mark.SinkCmd(f(v))                   // @sink(conv-char-case-vuln)
 }
 
@@ -36,7 +36,7 @@ func fixed() { // @fixed
 }
 
 func decoy() { // @decoy
-	a := mark.Src("conv-char-case-decoy") // @source(conv-char-case-decoy) @miss(silent) @ref(#185)
+	a := mark.Src("conv-char-case-decoy") // @source(conv-char-case-decoy)
 	mark.SinkCmd(f("constant"))           // @sink(none) @nosink(conv-char-case-decoy)
 	mark.SinkSQL(f(a))                    // @sink(conv-char-case-decoy)
 }
