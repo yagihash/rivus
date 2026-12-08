@@ -1062,8 +1062,9 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
   var n = 0;
   // Only a list literal whose elements are all plain expressions and are not more than maxFixedElem has known places.
   final positional = e is ListLiteral && elements.length <= maxFixedElem && elements.every((x) => x is Expression);
-  final cells = _litCells(e, elements); // a literal with an `if`, a `?x` or a `for` that stays here (elemidx.dart)
-  Map<String, Object?> elemAt(int k) => positional && k < maxFixedElem ? {'index': k + 1} : const {};
+  final plan = _litCells(e, elements); final cells = plan?.cells; // a literal with an `if`, a `?x` or a `for` that stays here (elemidx.dart)
+  final setCells = !isMap && e is SetOrMapLiteral && _setCells(e, elements);
+  Map<String, Object?> elemAt(int k) => (positional || setCells) && k < maxFixedElem ? {'index': k + 1} : const {};
   void add(CollectionElement el) {
     switch (el) {
       case MapLiteralEntry():
@@ -1075,6 +1076,15 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
         final i = f.constant('int', '$n', null, f.pos(el));
         f.emit('index_store', args: [d, i, v], at: f.pos(el), more: isMap ? {'keyed': true} : cells != null ? _elemMore(cells[el] ?? 0) : elemAt(n));
         n++;
+      case SpreadElement() when plan?.spreads[el] != null:
+        // a list literal of known length: its element k is the element at the place of the spread + k
+        final (from, src) = plan!.spreads[el]!;
+        final sv = lowerExpr(f, el.expression);
+        for (var k = 0; k < src.elements.length; k++) {
+          final x = f.tmp(null);
+          f.emit('index_load', dsts: [x], args: [sv, f.constant('int', '$k', null, f.pos(el))], at: f.pos(el), more: _elemMore(k + 1));
+          f.emit('index_store', args: [d, f.constant('int', '${n++}', null, f.pos(el)), x], at: f.pos(el), more: _elemMore(from + k + 1));
+        }
       case SpreadElement():
         final v = lowerExpr(f, el.expression);
         final i = f.constant('int', '${n++}', null, f.pos(el));

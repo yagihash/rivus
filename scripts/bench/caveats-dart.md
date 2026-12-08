@@ -92,9 +92,9 @@
 | 原因 | 直す場所 | 消える行(既定 / `-numeric-taint`) | 案、または直さない理由 |
 | --- | --- | ---: | --- |
 | K1・K2 | `extractor/dart`(`lib/elemidx.dart` の続き) | **9 / 18** | 下の「推す直し」。**直した**(G18、00224。下の「直したこと」) |
-| K3 | `extractor/dart` | 2 / 4 | K1・K2 の仕組みで、spread の元が長さの分かるリテラル(関数の中で作って外に出ないもの)なら、その `[k]` を新しいリストの `[位置のずれ + k]` に写す。`...?b` も、`b` がリテラルなら同じ |
-| K4 | `extractor/dart` | 1 / 2 | `...rest` は新しいリストなので、元のリストの長さが分かるなら、`rest[k]` = 元の `[k + 前の要素の数]` の `index_load` / `index_store`(`Index` つき)に展開できる。長さが分からないときは、G15 のとおり `view` の `copy`(`[]`)のまま(そうしないと `rest-take` がサイレントな見逃しになる) |
-| M | `extractor/dart` | 2 / 4 | `Set` のリテラルにも要素の式ごとのセルを付け、`first` を最初の要素のセル、`last` を全部の要素のセルの合流として読む(重複が消えると、`last` は前の要素になりうる) |
+| K3 | `extractor/dart` | 2 / 4 | K1・K2 の仕組みで、spread の元が長さの分かるリテラル(関数の中で作って外に出ないもの)なら、その `[k]` を新しいリストの `[位置のずれ + k]` に写す。`...?b` も、`b` がリテラルなら同じ | **直した**(G18、00226。下の「直したこと: K3・K4・M」)
+| K4 | `extractor/dart` | 1 / 2 | `...rest` は新しいリストなので、元のリストの長さが分かるなら、`rest[k]` = 元の `[k + 前の要素の数]` の `index_load` / `index_store`(`Index` つき)に展開できる。長さが分からないときは、G15 のとおり `view` の `copy`(`[]`)のまま(そうしないと `rest-take` がサイレントな見逃しになる) | **直した**(G18、00226。下の「直したこと: K3・K4・M」)
+| M | `extractor/dart` | 2 / 4 | `Set` のリテラルにも要素の式ごとのセルを付け、`first` を最初の要素のセル、`last` を全部の要素のセルの合流として読む(重複が消えると、`last` は前の要素になりうる) | **直した**(G18、00226。下の「直したこと: K3・K4・M」)
 | E1 | `extractor/dart` | 2 / 4 | Go の `internal/frontend/goir/mapelem.go`(#970)と同じ条件で、定数の整数のキーの keyed の `index_load` / `index_store`(map パターン `{2: var v}` を含む)に `Index` を付ける。`internal/taint` は #970 で keyed の `Index` を扱える。map のキーと値は 00200 の範囲なので、そちらと合わせる |
 | F2 | `internal/taint/seqdart.go` | 1 / 2 | `genYields` が `yield*` を数えない。ループの外の `yield*` 1 つで、その先のジェネレータの `yield` が 1 つなら、1 つと数える |
 | O | `extractor/dart/lib/exprs.dart` | 1 / 2 | `ImplicitCallReference`(`o` を関数の型に入れる)を、`o.call` のメソッドの tear-off と同じに書く(tear-off はもう書ける)。同じフィクスチャの `unsupported_construct` 5 か所も消える。**直した**(G18、00225。下の「直したこと: O」) |
@@ -121,6 +121,14 @@
 - `for` の要素のセルへの書き込みはループの中だが、書くのは `[k]` のセルなので要素の注が出ず、`seqmark.go` の順の印も付かない。
 - `for-in-elem` の 2 つ目の注(58:18、`src = c && d() ? [a] : <String>[]` を回す `for` の読み)は、`[k]` では消えないので、`internal/taint/seqdart.go` の `fewElements` で外した: 回すコレクションが、関数の中で作った要素が高々 1 つのリテラルの φ なら、どれであっても順は無い。
 - 測った数(rivus-bench v0.8.0): 既定のフラグで `match` 239 → 248、`match_caveat` 30 → 21。`-numeric-taint` 付きで `match` 526 → 544、`match_caveat` 60 → 42。combos は各文脈で `match` 178 → 185、`match_caveat` 21 → 14。ほかの行、呼び出しの数は動いていない。テストは `testdata/dart/cases/litcells`(`cmd/rivus/dart_litcells_test.go`)。
+
+#### 直したこと: K3・K4・M(G18、00226)
+
+- `extractor/dart/lib/elemidx.dart`: K1・K2 と同じ仕組み(関数の中で作って外に出ないリスト)を 3 つに延ばした。
+  - K3: `_litCells` が spread `...a`・`...?b` を受ける。`a` が、同じ関数の `final a = [...]`(要素が全部ふつうの式で 8 個以下、読みは `a[k]`・`first`・`last` と spread だけ)なら、新しいリストの位置 `ずれ + k` に、`a[k]` を読んで書く(`_collection` が `index_load`・`index_store` を `Index` つきで出す)。長さが分からない元(引数、呼び出しに渡す、別の式)の spread は、今のまま 1 つの `[]`。そのあとに `if`・`?x`・`for` の要素が 1 つ続く形も位置が決まる。
+  - K4: `if (l case [..., ...var rest, ...])` で `l` が上の形のリテラルなら、`rest` を新しいリスト(`alloc`)にして、`rest[k]` を元の `l[k + 前の要素の数]` として書く(`patterns.dart`)。長さが分からないときは、今のまま `view` の `copy`。
+  - M: `Set` のリテラル(要素が全部ふつうの式で 8 個以下、`first`・`last` だけで読む)の要素に、式ごとのセルを付ける(`_setCells`)。`first`・`last` は `dart:core` のモデルのままで、全部のセルを読む(合流。`[k]` のセルだけなので注は付かない)。`for (x in s)` などほかの読みがあれば付けない。
+- 測った数(rivus-bench v0.10.0。手元の Darwin/arm64): 既定のフラグ(`-numeric-taint` なし)で `match` 249 → 254、`match_caveat` 20 → 15。`-numeric-taint` 付きで `match` 546 → 556、`match_caveat` 40 → 30。combos は各文脈で、`-numeric-taint` 付きで `match` 346 → 352、`match_caveat` 26 → 20、既定のフラグ(`flow_default`)で `match` 160 → 163、`match_caveat` 13 → 10。`silent_miss`・`false_positive` は 0 のまま、対照の行は動いていない。動いたのは `spread-all`・`spread-aware`・`rest-take`・`set-first`・`set-last`(と `-string`)。テストは `testdata/dart/cases/litcells`(`cmd/rivus/dart_litcells_test.go`)に足した。注が外れる形(`*N`)と、残る形(元のリストが外に出る、長さが分からない、`Set` を `for` で読む。`*U`)、位置が違えば流れない形(`*C`)。
 
 #### 直したこと: O(G18、00225)
 

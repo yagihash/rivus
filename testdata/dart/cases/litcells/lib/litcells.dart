@@ -137,3 +137,107 @@ void forDynamicU(List<int> xs, int i) {
   final l = ['', for (final x in xs) source()];
   sink(l[i]);
 }
+
+// --- a spread of a local list literal: its element k is the place of the spread + k ---
+
+void spreadN(bool c) {
+  final a = [source()];
+  final b = ['y'];
+  final l = [...a, ...?b];
+  sink(l[0]);
+}
+
+void spreadSecondN() {
+  final a = ['y'];
+  final b = [source()];
+  final l = [...a, ...?b];
+  sink(l[1]);
+}
+
+void spreadOtherC() {
+  final a = [source()];
+  final b = ['y'];
+  final l = [...a, ...b];
+  sink(l[1]);
+}
+
+void spreadThenIfN(bool c) {
+  final a = ['y', source()];
+  final l = [...a, if (c) 'z'];
+  sink(l[1]);
+}
+
+// the list that is spread goes out of the function (or its length is not known): the elements are not told apart
+void spreadEscapesU() {
+  final a = [source()];
+  final b = ['y'];
+  keep(a);
+  final l = [...a, ...b];
+  sink(l[0]);
+}
+
+void spreadParamU(List<String> b) {
+  final a = [source()];
+  final l = [...a, ...b];
+  sink(l[0]);
+}
+
+void keep(List<String> x) {}
+
+// --- the rest of a list pattern of a list literal of known length ---
+
+void restN() {
+  final l = ['y', source()];
+  if (l case [_, ...var rest]) {
+    sink(rest[0]);
+  }
+}
+
+void restOtherC() {
+  final l = [source(), 'y'];
+  if (l case [_, ...var rest]) {
+    sink(rest[0]);
+  }
+}
+
+void restAfterN() {
+  final l = ['y', 'z', source(), 'w'];
+  if (l case [_, ...var rest, _]) {
+    sink(rest[1]);
+  }
+}
+
+// the length is not known: the rest is a view of the list
+void restParamU(bool c) {
+  final l = c ? ['y', source()] : ['y', source(), 'z'];
+  if (l case [_, ...var rest]) {
+    sink(rest[0]);
+  }
+}
+
+void restEscapesU() {
+  final l = ['y', source()];
+  keep(l);
+  if (l case [_, ...var rest]) {
+    sink(rest[0]);
+  }
+}
+
+// --- the elements of a set literal ---
+
+void setFirstN() {
+  final s = <String>{source(), 'y'};
+  sink(s.first);
+}
+
+void setLastN() {
+  final s = <String>{'y', source()};
+  sink(s.last);
+}
+
+void setEscapesU() {
+  final s = <String>{'y', source()};
+  for (final x in s) {
+    sink(x);
+  }
+}
