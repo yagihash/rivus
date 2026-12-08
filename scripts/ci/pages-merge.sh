@@ -89,7 +89,39 @@ combo_json() {
 }
 for d in "${combos[@]}"; do need "$d/combos.json"; done
 combo_json "${combos[@]/%//combos.json}" >"$out/combos.json"
-for d in "${combos[@]}"; do summary_body "$d/summary.md" >>"$out/summary.md"; done
+# one section for all the combos, not one per job: the jobs of the two directions each print the whole section (title, text, tables), so the title, the text and the
+# heads of the tables come from the first and every job adds its notes (the "- <lang>(<dir>): ..." lines) and its rows of each table (languages in order, arg before ret)
+# combo_rest <summary.md>: the sections after the combos' own (the ratchet of the job, with its direction), kept whole for every job
+combo_rest() { summary_body "$1" | awk '/^## / && !/^## 組み合わせ/ { r = 1 } r'; }
+combo_part() { # <part> <summary.md>: part = intro (up to the flags line), notes, flowhead, flowrows, callshead, callsrows, callsnote
+  summary_body "$2" | awk -v part="$1" '
+    /^## / { sec = "" }
+    /^### 値の流れ/ { sec = "flow"; head = 1 }
+    /^### 呼び出し/ { sec = "calls"; head = 1 }
+    sec == "" && part == "intro" { print }
+    sec == "" && part == "notes" && /^- / && !/^- フラグ/ { print }
+    sec != "" && head && part == sec "head" { print }
+    sec != "" && !head && /^\|/ && part == sec "rows" { print }
+    sec == "calls" && /^- 呼び出しの欄/ && part == "callsnote" { print }
+    /^\| --- / { head = 0 }'
+}
+if [ "${#combos[@]}" -gt 0 ]; then
+  first=${combos[0]}/summary.md
+  # the intro ends with the flags line; the first job's notes come after it, so the intro is cut there
+  combo_part intro "$first" | awk '{ print } /^- フラグ/ { exit }' >>"$out/summary.md"
+  for d in "${combos[@]}"; do combo_part notes "$d/summary.md"; done | awk '!seen[$0]++' >>"$out/summary.md"
+  echo >>"$out/summary.md"
+  combo_part flowhead "$first" >>"$out/summary.md"
+  for d in "${combos[@]}"; do combo_part flowrows "$d/summary.md"; done >>"$out/summary.md"
+  if [ -n "$(combo_part callshead "$first")" ]; then
+    echo >>"$out/summary.md"
+    combo_part callshead "$first" >>"$out/summary.md"
+    for d in "${combos[@]}"; do combo_part callsrows "$d/summary.md"; done >>"$out/summary.md"
+    echo >>"$out/summary.md"
+    combo_part callsnote "$first" >>"$out/summary.md"
+  fi
+  for d in "${combos[@]}"; do echo >>"$out/summary.md"; combo_rest "$d/summary.md" >>"$out/summary.md"; done
+fi
 # the flow of values with the default flags
 concat "$out/default/rows.tsv" rows.tsv "${dflt[@]}"
 concat "$out/default/combo-rows.tsv" combo-rows.tsv "${dflt[@]}"
