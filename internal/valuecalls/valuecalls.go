@@ -275,6 +275,7 @@ func (r *resolver) resolve(fn *ir.Func, bi, ii int, in *ir.Instr) {
 		cs = r.narrowElem(fn, form, root, cs) // an element read by a constant index (elemstore.go)
 		// a slice or a channel that the function keeps to itself (localstore.go)
 		cs, in.Callee.ValueElems = r.narrowLocal(fn, form, root, cs)
+		cs = r.dropGenericBodies(cs)
 		in.Callee.Candidates = cs
 		via := -1
 		if len(cs) > 1 {
@@ -329,6 +330,12 @@ func (r *resolver) resolve(fn *ir.Func, bi, ii int, in *ir.Instr) {
 		ids = append(ids, string(id))
 	}
 	sort.Strings(ids)
+	if keep := r.dropGenericBodies(idsOf(ids)); len(keep) < len(ids) {
+		ids = ids[:0]
+		for _, id := range keep {
+			ids = append(ids, string(id))
+		}
+	}
 	for _, id := range ids {
 		f := found[ir.FuncID(id)]
 		c := r.candOf(ir.FuncID(id), f.via)
@@ -824,4 +831,12 @@ func (w *fieldWalk) walk(ref irssa.Ref) {
 	default:
 		w.ok = false
 	}
+}
+
+func idsOf(ss []string) []ir.FuncID {
+	out := make([]ir.FuncID, len(ss))
+	for i, s := range ss {
+		out[i] = ir.FuncID(s)
+	}
+	return out
 }
