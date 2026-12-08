@@ -12,7 +12,7 @@ func (s *state) copyLoc(src, dst Loc, w func(f found) *why) {
 		}
 		rel := f.Rel
 		if s.shifted {
-			rel = collapseIdx(rel)
+			rel = shiftIdx(rel, s.shiftAt)
 		}
 		dl := Loc{dst.Root, dst.Path + rel}
 		f.E = s.carried(f)

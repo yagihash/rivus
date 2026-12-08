@@ -277,10 +277,10 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 		// A copy of a pointer is the same pointer: what is written through
 		// one is read through the other.
 		if pointerLike(v) && pointerLike(in.Args[0]) {
-			if in.IR.View && in.IR.Elem == 0 {
+			if in.IR.View && in.IR.Elem != 1 {
 				// a slice that may start later than its array: the same cells, but its element k is not the element k of
-				// them (elemidx.go)
-				return suffix(s.locs(in.Args[0]), viewSeg)
+				// them (elemidx.go): Elem is the low bound + 1 when it is a constant (2 and more here)
+				return viewLocs(s.locs(in.Args[0]), in.IR.Elem-1)
 			}
 			return s.locs(in.Args[0])
 		}

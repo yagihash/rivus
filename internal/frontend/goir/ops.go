@@ -112,6 +112,9 @@ func (c *conv) call(ci ssa.CallInstruction, v *ssa.Call, cc *ssa.CallCommon, pos
 			}
 			in.Callee = &ir.Callee{Kind: ir.CalleeStatic, Symbol: "builtin." + name}
 			in.Args = c.vals(cc.Args)
+			if name == "append" && len(cc.Args) == 2 {
+				in.Index = appendAt(cc.Args[0]) // where the elements come (slicelen.go)
+			}
 		case *ssa.Function:
 			in.Callee = &ir.Callee{Kind: ir.CalleeStatic, Func: ir.FuncID(gossa.FuncID(fn)), Symbol: gossa.Symbol(fn), Recv: fn.Signature.Recv() != nil && len(cc.Args) > 0}
 			in.Args = c.vals(cc.Args)

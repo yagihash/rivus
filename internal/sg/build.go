@@ -594,7 +594,7 @@ type infoKey struct {
 func (p *Program) infoOf(in *ir.Instr) *InstrInfo {
 	k := infoKey{operator: in.Operator, field: in.Field, global: in.Global, reason: in.Reason, fn: in.Func,
 		view: in.View, folded: in.Folded, keyed: in.Keyed, charRead: in.CharRead, goStmt: in.Go, deferStmt: in.Defer}
-	if in.Op == ir.OpIndexLoad || in.Op == ir.OpIndexStore || in.Op == ir.OpAlloc || (in.Op == ir.OpCopy && in.View) {
+	if in.Op == ir.OpIndexLoad || in.Op == ir.OpIndexStore || in.Op == ir.OpAlloc || (in.Op == ir.OpCopy && in.View) || in.Op == ir.OpCall {
 		k.elem = in.Index
 	}
 	if in.Op == ir.OpAlloc && strings.HasPrefix(string(in.Type), "{closure@") {

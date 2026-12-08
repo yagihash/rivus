@@ -605,9 +605,11 @@ type Instr struct {
 	// that reads or writes the element k of an array, a slice or a list, where the index is a constant below a small bound,
 	// has k+1 (0: any element). Go also sets it on a keyed one, the lookup or the update of the constant integer key k of a
 	// map that has a cell of its own (internal/frontend/goir/mapelem.go), and on the delete of such a key, which it lowers as
-	// the update of the key with the zero value. The alloc of such a map, whose deletes are that, has 1. A copy that is a
-	// View of a slice expression with no low bound (or 0) has 1 (0: the first element of the view may not be the first of
-	// the source).
+	// the update of the key with the zero value. The alloc of such a map, whose deletes are that, has 1. A call of the builtin append (Go) has n+1 when the length n of the slice it appends to
+	// is known and below that bound: the elements it adds come at n, n+1, ... (internal/frontend/goir/slicelen.go; 0: not known). A copy that is a
+	// View of a slice expression has k+1 when its low bound is the constant k below that small bound (no low bound is 0): the
+	// element j of the view is the element k+j of the source, and 1 says that the places are kept (0: the low bound is not a constant:
+	// the first element of the view may not be any one of the source).
 	Index int `json:"index,omitempty"`
 	// Type is the type of an alloc, a convert or a type_assert. Class is the
 	// class of the type an alloc allocates (the value it holds), which tells

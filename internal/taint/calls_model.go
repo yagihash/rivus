@@ -24,8 +24,11 @@ func (s *state) builtin(cc *callCtx, name string) {
 			if pointerLike(args[1]) {
 				// the elements come after the ones of the first argument: they are not at the places they were
 				s.shifted = true
+				if cc.in.IR != nil {
+					s.shiftAt = cc.in.IR.Elem // the length of the first argument + 1, when known (goir/slicelen.go)
+				}
 				s.copyLocs(s.locs(args[1]), res, "append", cc.in)
-				s.shifted = false
+				s.shifted, s.shiftAt = false, 0
 			} else {
 				s.put(Loc{cc.roots[0], "/[]"}, s.flatten(s.locs(args[1])), s.whyFn(cc.in, "append"))
 			}
