@@ -1,259 +1,259 @@
 {
   "dart": {
     "cfgreader": {
-      "calls": {
-        "edge": 20,
-        "extra": 29,
-        "implicit_edge": 0,
-        "implicit_no_edge": 2,
-        "silent_miss": 39
-      },
       "flow": {
+        "silent_miss": 5,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 9,
-        "silent_miss": 5
+        "match_caveat": 9
+      },
+      "calls": {
+        "silent_miss": 39,
+        "implicit_no_edge": 2,
+        "edge": 20,
+        "implicit_edge": 0,
+        "extra": 29
       },
       "flow_default": {
+        "silent_miss": 5,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 6,
-        "silent_miss": 5
+        "match_caveat": 6
       }
     },
     "eventloop": {
-      "calls": {
-        "edge": 40,
-        "extra": 24,
-        "implicit_edge": 1,
-        "implicit_no_edge": 1,
-        "silent_miss": 27
-      },
       "flow": {
+        "silent_miss": 9,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 2,
-        "silent_miss": 9
+        "match_caveat": 2
+      },
+      "calls": {
+        "silent_miss": 27,
+        "implicit_no_edge": 1,
+        "edge": 40,
+        "implicit_edge": 1,
+        "extra": 24
       },
       "flow_default": {
+        "silent_miss": 4,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "silent_miss": 4
+        "match_caveat": 0
       }
     },
     "pipeline": {
-      "calls": {
-        "edge": 29,
-        "extra": 31,
-        "implicit_edge": 0,
-        "implicit_no_edge": 1,
-        "silent_miss": 32
-      },
       "flow": {
+        "silent_miss": 7,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 4,
-        "silent_miss": 7
+        "match_caveat": 4
+      },
+      "calls": {
+        "silent_miss": 32,
+        "implicit_no_edge": 1,
+        "edge": 29,
+        "implicit_edge": 0,
+        "extra": 31
       },
       "flow_default": {
+        "silent_miss": 4,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 1,
-        "silent_miss": 4
+        "match_caveat": 1
       }
     },
     "reqhandler": {
-      "calls": {
-        "edge": 26,
-        "extra": 33,
-        "implicit_edge": 0,
-        "implicit_no_edge": 2,
-        "silent_miss": 35
-      },
       "flow": {
+        "silent_miss": 5,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 3,
-        "silent_miss": 5
+        "match_caveat": 3
+      },
+      "calls": {
+        "silent_miss": 35,
+        "implicit_no_edge": 2,
+        "edge": 26,
+        "implicit_edge": 0,
+        "extra": 33
       },
       "flow_default": {
+        "silent_miss": 2,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 1,
-        "silent_miss": 2
+        "match_caveat": 1
       }
     }
   },
   "go": {
     "cfgreader": {
-      "calls": {
-        "edge": 43,
-        "extra": 0,
-        "implicit_edge": 0,
-        "implicit_no_edge": 0,
-        "silent_miss": 0
-      },
       "flow": {
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 1,
-        "match_caveat": 6,
-        "silent_miss": 0
+        "match_caveat": 6
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 43,
+        "implicit_edge": 0,
+        "extra": 0
       },
       "flow_default": {
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 1,
-        "match_caveat": 6,
-        "silent_miss": 0
+        "match_caveat": 6
       }
     },
     "eventloop": {
-      "calls": {
-        "edge": 47,
-        "extra": 17,
-        "implicit_edge": 5,
-        "implicit_no_edge": 0,
-        "silent_miss": 0
-      },
       "flow": {
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 10,
-        "silent_miss": 0
+        "match_caveat": 10
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 47,
+        "implicit_edge": 5,
+        "extra": 17
       },
       "flow_default": {
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 3,
-        "silent_miss": 0
+        "match_caveat": 3
       }
     },
     "pipeline": {
-      "calls": {
-        "edge": 45,
-        "extra": 0,
-        "implicit_edge": 2,
-        "implicit_no_edge": 0,
-        "silent_miss": 0
-      },
       "flow": {
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "silent_miss": 0
+        "match_caveat": 0
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 45,
+        "implicit_edge": 2,
+        "extra": 0
       },
       "flow_default": {
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "silent_miss": 0
+        "match_caveat": 0
       }
     },
     "reqhandler": {
-      "calls": {
-        "edge": 48,
-        "extra": 0,
-        "implicit_edge": 2,
-        "implicit_no_edge": 0,
-        "silent_miss": 0
-      },
       "flow": {
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 6,
-        "silent_miss": 0
+        "match_caveat": 6
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 48,
+        "implicit_edge": 2,
+        "extra": 0
       },
       "flow_default": {
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 3,
-        "silent_miss": 0
+        "match_caveat": 3
       }
     }
   },
   "rust": {
     "cfgreader": {
-      "calls": {
-        "edge": 48,
-        "extra": 2,
-        "implicit_edge": 5,
-        "implicit_no_edge": 6,
-        "silent_miss": 0
-      },
       "flow": {
+        "silent_miss": 8,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 4,
-        "silent_miss": 8
+        "match_caveat": 4
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 6,
+        "edge": 48,
+        "implicit_edge": 5,
+        "extra": 2
       },
       "flow_default": {
+        "silent_miss": 5,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 2,
-        "silent_miss": 5
+        "match_caveat": 2
       }
     },
     "eventloop": {
-      "calls": {
-        "edge": 64,
-        "extra": 2,
-        "implicit_edge": 21,
-        "implicit_no_edge": 2,
-        "silent_miss": 0
-      },
       "flow": {
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 12,
-        "silent_miss": 0
+        "match_caveat": 12
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 2,
+        "edge": 64,
+        "implicit_edge": 21,
+        "extra": 2
       },
       "flow_default": {
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 5,
-        "silent_miss": 0
+        "match_caveat": 5
       }
     },
     "pipeline": {
-      "calls": {
-        "edge": 52,
-        "extra": 6,
-        "implicit_edge": 2,
-        "implicit_no_edge": 1,
-        "silent_miss": 0
-      },
       "flow": {
+        "silent_miss": 14,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "silent_miss": 14
+        "match_caveat": 0
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 1,
+        "edge": 52,
+        "implicit_edge": 2,
+        "extra": 6
       },
       "flow_default": {
+        "silent_miss": 7,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "silent_miss": 7
+        "match_caveat": 0
       }
     },
     "reqhandler": {
-      "calls": {
-        "edge": 53,
-        "extra": 7,
-        "implicit_edge": 1,
-        "implicit_no_edge": 4,
-        "silent_miss": 0
-      },
       "flow": {
+        "silent_miss": 1,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 7,
-        "silent_miss": 1
+        "match_caveat": 7
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 4,
+        "edge": 53,
+        "implicit_edge": 1,
+        "extra": 7
       },
       "flow_default": {
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 3,
-        "silent_miss": 0
+        "match_caveat": 3
       }
     }
   }
