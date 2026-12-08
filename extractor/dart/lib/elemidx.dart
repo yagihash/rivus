@@ -145,18 +145,23 @@ Element? _staysHere(TypedLiteral e, {bool spreadOk = false, bool map = false}) {
   final v = decl.declaredFragment?.element.baseElement;
   final body = e.thisOrAncestorOfType<FunctionBody>();
   if (v == null || body == null) return null;
-  final RecursiveAstVisitor<void> uses = map ? _MapUses(v, body) : _ListUses(v, body, spreadOk);
+  final _Uses uses = map ? _MapUses(v, body) : _ListUses(v, body, spreadOk);
   body.accept(uses);
-  return (uses is _MapUses ? uses.ok : (uses as _ListUses).ok) ? v : null;
+  return uses.ok ? v : null;
 }
 
-class _ListUses extends RecursiveAstVisitor<void> {
+/// The visitor that decides whether a local variable's literal keeps its cells (_staysHere): [ok] turns false at a use that could
+/// read or move a cell where the cells do not tell.
+abstract class _Uses extends RecursiveAstVisitor<void> {
+  bool ok = true;
+}
+
+class _ListUses extends _Uses {
   _ListUses(this.v, this.body, this.spreadOk);
 
   final Element v;
   final FunctionBody body;
   final bool spreadOk;
-  bool ok = true;
 
   @override
   void visitSimpleIdentifier(SimpleIdentifier node) {
@@ -228,6 +233,14 @@ bool _mapShape(TypedLiteral e) {
   return true;
 }
 
+class _MapMemo {
+  _MapMemo(this.literal);
+  final SetOrMapLiteral? literal;
+}
+
+/// What _mapOf found for a variable (it walks the whole function body, and every read of the map asks again).
+final _mapMemo = Expando<_MapMemo>('mapOf');
+
 /// The map literal that a local variable holds for good, when its keys have cells (_mapCells); null otherwise.
 SetOrMapLiteral? _mapOf(Expression x) {
   while (x is ParenthesizedExpression) {
@@ -237,21 +250,24 @@ SetOrMapLiteral? _mapOf(Expression x) {
   final v = x.element?.baseElement;
   final body = x.thisOrAncestorOfType<FunctionBody>();
   if (v == null || body == null) return null;
+  final memo = _mapMemo[v];
+  if (memo != null) return memo.literal;
   final finder = _DeclFinder(v);
   body.accept(finder);
   final init = finder.init;
-  return init is SetOrMapLiteral && _mapCells(init) ? init : null;
+  final lit = init is SetOrMapLiteral && _mapCells(init) ? init : null;
+  _mapMemo[v] = _MapMemo(lit);
+  return lit;
 }
 
 /// The uses of a local map variable that leave the cells of its keys as the literal made them: a read `m[k]` with a constant
 /// integer key, and `if (m case {k: …, …})` with constant integer keys, in the function itself (not in a closure). Any other use
 /// (a write, `remove`, a call that is given the map, a return, a capture, a read with another key) null the cells.
-class _MapUses extends RecursiveAstVisitor<void> {
+class _MapUses extends _Uses {
   _MapUses(this.v, this.body);
 
   final Element v;
   final FunctionBody body;
-  bool ok = true;
 
   @override
   void visitSimpleIdentifier(SimpleIdentifier node) {

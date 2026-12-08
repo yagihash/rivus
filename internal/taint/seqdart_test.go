@@ -183,3 +183,17 @@ func TestDartSingleElement(t *testing.T) {
 		}
 	}
 }
+
+// delegate names the one candidate of a call of a function value only when the candidates are all it may reach.
+func TestDelegateValuePartial(t *testing.T) {
+	fn := &sg.Func{}
+	call := func(limit string) *sg.Instr {
+		return &sg.Instr{Callee: &ir.Callee{Kind: ir.CalleeValue, ValueLimit: limit}, CandidateFns: []*sg.Func{fn}, Candidates: []ir.FuncID{"f"}}
+	}
+	if delegate(call("")) != fn {
+		t.Fatal("a complete single candidate is the delegate")
+	}
+	if delegate(call(ir.ValuePartial)) != nil {
+		t.Fatal("a partial candidate set is not the delegate")
+	}
+}
