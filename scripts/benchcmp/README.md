@@ -72,7 +72,7 @@ finding の一致は、source と sink の**ファイル(名前)・行・列**�
 
 ## ラチェット
 
-`scripts/bench/baseline.json` は基準のファイル。言語(`go`、`dart`、`rust`)ごとに、`rows.tsv` の次の行数を持つ(Rust は G15 で入れた。既定のフラグの `baseline-default.json` では Rust の `match` が 0、`silent_miss` が 299 のまま基準にしてある)。
+`scripts/bench/baseline.json` は基準のファイル。言語(`go`、`dart`、`rust`)ごとに、`rows.tsv` の次の行数を持つ(Rust は G15 で入れた。既定のフラグの `baseline-default.json` の Rust は、G15 では `match` 0・`silent_miss` 299 だったが、文字列の規則を足して書き直した(節「Rust の本体の文字列の行を、文字列の規則で測る」))。
 
 | 数 | 役割 |
 | --- | --- |
@@ -794,6 +794,22 @@ Pages の build は、Rust を足した最初の main(`f8ea52c4`)から 4 回続
 - 満たした: 全部の行が分類される(1)、Go と Dart が悪くならない(4)、2 回同じ結果(2。バイト単位の一致を除く)。
 - 満たした: Pages に Rust が出ること(3)。Pages の build は `f8ea52c4` から 4 回落ちたが、#934 が直し、`749ae486` の run 47802536124 が成功した。公開中の `coverage.json` に Rust の 3 つの形(値の流れ、呼び出し、規模の見張り)が、CI と同じ数で出ている。
 - 上の 1〜4 はすべて満たした。
+
+### Rust の本体の文字列の行を、文字列の規則で測る
+
+`scripts/benchcmp/rules.rust.yaml.tmpl` に `source_string`・`sink_string`(`<crate>::rt::source_string`、`<crate>::rt::sink_string`)を足した。組み合わせの規則(`rules.combo.rust.yaml.tmpl`、#1000)と同じ形で、Go(`sourceString`・`sinkString`)・Dart と揃う。それまで `truth/rust` の文字列の行 525 は、規則に文字列の source・sink が無く、全部がサイレントな見逃しになっていた。
+
+数(CI の run 48042059783。Rust、基準 → 測定。前は規則を足す前の基準):
+
+| フラグ | `silent_miss` | `false_positive` | `match` | `match_caveat` |
+| --- | ---: | ---: | ---: | ---: |
+| `-numeric-taint` あり(全 1259 行) | 360 → 113 | 8 → 16 | 256 → 413 | 93 → 183 |
+| 既定のフラグ(文字列の 525 行) | 299 → 52 | 0 → 8 | 0 → 157 | 0 → 90 |
+
+- G15 の節の「既定のフラグで正しく検出が 0 行(文字列の 525 行のうち `silent_miss` 299)」は、この規則の抜けによるもの: 299 のうち 247 が文字列の規則で `match`(157)と `match_caveat`(90)に動いた。52 は残る(規則の抜けではなく、Rust の解析の見逃し。G19 の材料で、ここでは直していない)。`-numeric-taint` ありでも同じ向きに、`silent_miss` が 247 減り、`match` が 157 増えた(`match_caveat` は 93 → 183 で、`uncertain_miss` から上がる向きの変化。悪い側は無い)。
+- `false_positive` の +8(どちらのフラグも)は、悪い向きの動き。規則の抜けで `silent_miss` に隠れていた文字列の行が見えるようになったもの。CI のラチェットが出した動いた行(`-numeric-taint` あり)は、8 つのフィクスチャ(`attributes-outerattribute--derive`、`conditional-compilation-cfgattrattribute--derive`、`expressions-field-expr-fieldexpression--deref`・`--field`、`expressions-method-call-expr-methodcallexpression--auto-ref`、`expressions-return-expr-returnexpression--return`、`expressions-tuple-expr-tupleindexingexpression`、`patterns-identifierpattern--ref-mut`)の `ctrl-1` と `ctrl-2` の 16 行で、int の行の構造的な誤検出 8 件と同じフィクスチャ(`ctrl-2` が文字列の行で、新しく見えた 8)という見当(**見当。int の 8 件との行ごとの照合まではしていない**)。組み合わせの文字列の行は、文脈ごとに `false_positive` 7 で、同じ形。G19 の材料にする。
+- 呼び出し(`calls-baseline.json`)と組み合わせの基準は動かさない(ラチェットは基準と同じ)。
+- 基準 `baseline.json`・`baseline-default.json` の Rust を上の数に書き直した。数は CI の実測。
 
 ## Rust
 

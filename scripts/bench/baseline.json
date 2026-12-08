@@ -12,9 +12,9 @@
     "match_caveat": 59
   },
   "rust": {
-    "silent_miss": 360,
-    "false_positive": 8,
-    "match": 256,
-    "match_caveat": 93
+    "silent_miss": 113,
+    "false_positive": 16,
+    "match": 413,
+    "match_caveat": 183
   }
 }
