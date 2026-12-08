@@ -504,7 +504,7 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 - **E2(map の `delete`)**: `delete(m, 0)` のあとに読まれるのは消えた値ではないが、セルは値を取り去れない。消したキーの値は `[]` に入るので、ほかのキーの読み(`delete-rest` の `m[1]`)にも注つきで見える。案: `delete` を、キー k のセルを空にする「強い書き込み」として扱う(`internal/taint/strong.go` の、関数のセルの上書きと同じ作り。今は要素のパスを対象にしていない)。あるいは、消したキーの値を `[]` でなく、注の付く別のセルに入れて、ほかのキーから見えないようにする。**直した(G18 E2)。** 下の「E2 を直した」。
 - **E3(map の `range`)**: どの要素も読むのが正しい形で、キーが 1 つの map でも、キーと値の組を区別しないと注は外せない。案: キーが定数だけの map の `range` を、キーごとの読みに分ける。大きい割に行が少ない(2 行)。
 - **E4(`range` の途中の書き込み)・E5(並べ替え)**: どの回にどの要素を読むかの順が要る。E4 は `seqdrop`(順に依らない形で注を外す)の対象外の形(ループの中で別の要素を書く)。E5 は並べ替えが要素を動かす(`mixElems`)ので、注は正しい。直さない。
-- **E6**: `append` と `copy` の結果の添字、構造体の要素(ポインタになる要素は `[]` にする作り)、2 番目から始まるスライスの書き込み(`[~]`)、定数でない添字。それぞれ個別の形で、1 つずつ 1 行。
+- **E6**: `append` と `copy` の結果の添字、構造体の要素のフィールド、2 番目から始まるスライスへの書き込み(`[~]`)、定数でない添字の `defer` のループ。それぞれ個別の形で、1 つずつ 1 行。注が正しいか、直せるかは、下の「注意つきの行の原因ごとの照合」の 5(00248)に書いた(`append`・構造体の要素のフィールド・2 番目から始まるスライスは直す案、`defer` のループは理由つきで残す)。
 - **F(チャネル)**: `concurrency` は goroutine の順を扱わない設計の注。同じ goroutine の中のバッファ付きチャネルの順(`buffered-first`、`recv-first`)は案になるが、`select` の形も要る。
 - **G(閉包を積んで呼ぶ)**: 閉包を積んだスライス・チャネルの要素の区別(E と同じ)と、関数値の候補の区別(`scripts/bench/capture-unbound.md` の案 2 のセル)が両方要る。
 - **H(インターフェース)**: 受け手が同じ関数の中で 1 つの型から作られた値なら(`var s I = T{…}; s.add(n)`)、呼び先は 1 つに決まり、`dynamic_dispatch` を付けなくてよい(3 行。G18 1 H で直した、上の節)。構造体のフィールドを通る値(`embedded-receiver`、`holder-receiver`)と、2 つの型から選ぶ値(`dynamic-first`・`dynamic-second`。候補は 2 つでどちらも本体を読んでいる)は、別の判断が要る。
@@ -536,11 +536,12 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 
 ### 注意つきの行の原因ごとの照合(G18 の終わりの確認、00231)
 
-G18 の終わりの条件「原因ごとに、直したか、理由が書かれている。値の流れと呼び出しの数字が悪くならない」を、今の main の `match_caveat`・`uncertain_miss`・`uncertain_false_positive` の行で照合した。原因の一覧は Go が上の「既定のフラグの Go の uncertainty つきの行と `match_caveat`」、Dart が `scripts/bench/caveats-dart.md`。ここは、どの原因が済み、どれが理由つきで残り、どれに理由がまだ無いかを 1 か所に集めた表で、解析は直さない。
+G18 の終わりの条件「原因ごとに、直したか、理由が書かれている。値の流れと呼び出しの数字が悪くならない」を、今の main の `match_caveat`・`uncertain_miss`・`uncertain_false_positive` の行で照合した。原因の一覧は Go が上の「既定のフラグの Go の uncertainty つきの行と `match_caveat`」、Dart が `scripts/bench/caveats-dart.md`。ここは、どの原因が済み、どれが理由つきで残り、どれが直す案になっているか(00248 まで理由が無かった 4 つの原因を調べた結果)を 1 か所に集めた表で、解析は直さない。
 
 - 測った rivus は 9710ff9a(#1006 のマージ、Dart の `yield*` の直しのあとの main)、rivus-bench は v0.13.0(`b5b2007b`)、手元の Darwin/arm64、Go と Dart(Rust は G19)。
 - 測り方: `BENCH_LANGS=go,dart BENCH_ANALYSIS_DIR=<dir> scripts/bench/flow.sh <out>`(`-numeric-taint` 付き。`gmake bench-flow` と同じ `rivusFlags`)と、`BENCH_FLOW_FLAGS=default` を足した同じ呼び出し(既定のフラグ、文字列の行だけ)。どちらも組み合わせ(`combos`)を含む。呼び出しは `BENCH_ANALYSIS_DIR` を渡した `scripts/bench/calls.sh`。Dart の extractor はこのソースから `scripts/bench/dart-extractor.sh` で作ったもの。
 - 原因への当て方: 行の `fixture` と `id`、`rows.tsv` の `uncertainty_kinds` を、上の 2 つの文書の原因の行と照らした。**どの行も、下の表のどれかの原因に当たった**(Go 既定 38 行、Go `-numeric-taint` 73 行、Dart 既定 12 行、Dart `-numeric-taint` 24 行。合計は下の各表の行数の和と同じ)。文書に無い原因が 3 つあった(E7、Q、R。下)。
+- 00248 で、理由が無かった 4 つの原因(E6、E7、Q、R)を調べて、下の 5・6 を書き直した。測った rivus は 6c495e8c(#1007 のマージ)、rivus-bench は v0.13.0(`b5b2007b`)、手元の Darwin/arm64。この変更は文書だけで、解析は直していない。
 
 #### 1. 前の数(G18 の始め)と今
 
@@ -559,7 +560,7 @@ G18 の終わりの条件「原因ごとに、直したか、理由が書かれ�
 
 #### 2. 原因ごとの表
 
-状態は 4 つ: **直した**(PR)、**理由つきで残す**(理由の場所)、**ユーザーが決める**(下の 4)、**理由が無い**(下の 5。行数と一緒に挙げた)。行数は「既定 / `-numeric-taint`」(`-numeric-taint` 付きは int の行と文字列の行を数え、対照の `ctrl-*` を含む)。「行」は、その原因に当たる行の fixture。
+状態は 4 つ: **直した**(PR)、**理由つきで残す**(理由の場所)、**ユーザーが決める**(下の 4)、**直す案**(下の 5。直し方・触るファイル・動く行を書いた。別のタスクにできる。00248 で「理由が無い」だった原因を、調べて 2 つに分けた)。行数は「既定 / `-numeric-taint`」(`-numeric-taint` 付きは int の行と文字列の行を数え、対照の `ctrl-*` を含む)。「行」は、その原因に当たる行の fixture。
 
 Go:
 
@@ -580,10 +581,11 @@ Go:
 | I 引数の関数値の呼び出し(ジェネリックな関数の中) | 1 / 2 | 理由つきで残す | 同 I・J(候補は呼び出し側で決まる) | indexlistexpr--func `generic-call` |
 | J range-over-func が捕まえた変数への書き込み | 1 / 2 | 理由つきで残す | 同 I・J(`pointer_alias` は別名で書く近似の注) | rangestmt--func-iterator `iterator-yield` |
 | A 文字列から 1 文字を取って戻す | 4 / 4 | ユーザーが決める | 下の 4 | indexexpr--string、sliceexpr--string、rangestmt--string、strings-map(既定では `uncertain_miss` 4 行。`-numeric-taint` 付きでは `string-byte`・`string-substring` の int と文字列の 4 行が `match_caveat`、`string-rune`・`map-callback` は `match`) |
-| **E6** 配列・スライスのほかの要素の形(`append` と `copy`、構造体の要素のフィールド、2 番目から始まるスライスへの書き込み、`defer` のループ) | **5 / 10** | **理由が無い** | 下の 5 | callexpr--builtin `builtin-append`、compositelit--elided `elided-field`、sliceexpr--two-index `two-shared`、deferstmt--loop `defer-lifo` と `ctrl-2` |
-| **E7** map の定数のキーの `m[0]++` | **0 / 1** | **理由が無い** | 下の 5 | incdecstmt--map `step-elem`(int の行だけ。文字列の版が無い) |
+| E6 の `defer` のループ(定数でない添字) | 2 / 4 | 理由つきで残す | 下の 5(注は正しい。添字だけ直すと `ctrl-*` が構造的な誤検出になる。00248) | deferstmt--loop `defer-lifo`・`ctrl-1`・`ctrl-2` |
+| **E6** の `append`、構造体の要素のフィールド、2 番目から始まるスライスへの書き込み | **3 / 6** | **直す案** | 下の 5(00248) | callexpr--builtin `builtin-append`、compositelit--elided `elided-field`、sliceexpr--two-index `two-shared` |
+| **E7** map の定数のキーの `m[0]++` | **0 / 1** | **直す案** | 下の 5(00248。手元で試して狙った行だけが動いた) | incdecstmt--map `step-elem`(int の行だけ。文字列の版が無い) |
 
-Go の合計は既定 38 行(= 理由つきで残す 29 + ユーザーが決める 4 + 理由が無い 5)、`-numeric-taint` 73 行(= 58 + 4 + 11)。
+Go の合計は既定 38 行(= 理由つきで残す 31 + ユーザーが決める 4 + 直す案 3)、`-numeric-taint` 73 行(= 62 + 4 + 7)。
 
 Dart:
 
@@ -599,23 +601,23 @@ Dart:
 | I 条件で 2 つの関数リテラルから選んだ関数値の呼び出し | 1 / 2 | 理由つきで残す | 同 I(候補が 2 つで、どちらが呼ばれるかは条件で決まる) | functionexpressioninvocation `invoke-arg` |
 | P パッケージ変数・static フィールドの読み | 2 / 4 | ユーザーが決める | 下の 4 | toplevelvariabledeclaration `top-level-write-read`、prefixedidentifier `prefixed-static` |
 
-Dart の合計は既定 12 行(= 理由つきで残す 10 + ユーザーが決める 2 + 理由が無い 0)、`-numeric-taint` 24 行(= 20 + 4 + 0)。Dart の `uncertain_miss`・`uncertain_false_positive` は 0。
+Dart の合計は既定 12 行(= 理由つきで残す 10 + ユーザーが決める 2 + 直す案 0)、`-numeric-taint` 24 行(= 20 + 4 + 0)。Dart の `uncertain_miss`・`uncertain_false_positive` は 0。
 
 #### 3. 組み合わせ(`combos`、文脈ごと)
 
 組み合わせの注意つきの行は、文脈ごとに、同じ原因の数になる(`combo-rows.tsv` の `fixture` を原因に当てて数えた)。数えたのは `match_caveat`、`uncertain_miss`、`uncertain_false_positive` の和。向きは `arg`(引数の向き)と `ret`(戻り値の向き)。文字列の行は既定のフラグで測る(Go・Dart とも `arg` だけ。`ret` は文字列の行が無い)。数は文脈ごと(Go は 9 文脈、Dart は 8 文脈)、`generic` だけ違う所は括弧に書く。
 
-| 言語・向き・フラグ | 文脈ごとの注意つきの行 | 理由つきで残す | A(ユーザーが決める) | 理由が無い | 全文脈の合計 |
+| 言語・向き・フラグ | 文脈ごとの注意つきの行 | 理由つきで残す | A(ユーザーが決める) | 直す案 | 全文脈の合計 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Go `arg` `-numeric-taint` | 59(generic は 61) | 46 | 4 | 9(generic は 11) | 533 |
-| Go `ret` `-numeric-taint` | 30(generic は 31) | 23 | 2 | 5(generic は 6) | 271 |
-| Go `arg` 既定 | 31(generic は 32) | 23 | 4 | 4(generic は 5) | 280 |
+| Go `arg` `-numeric-taint` | 59(generic は 61) | 48 | 4 | 7(generic は 9) | 533 |
+| Go `ret` `-numeric-taint` | 30(generic は 31) | 24 | 2 | 4(generic は 5) | 271 |
+| Go `arg` 既定 | 31(generic は 32) | 24 | 4 | 3(generic は 4) | 280 |
 | Dart `arg` `-numeric-taint` | 14 | 14 | 0 | 0 | 112 |
 | Dart `ret` `-numeric-taint` | 8 | 7 | 0 | 1 | 64 |
 | Dart `arg` 既定 | 7 | 7 | 0 | 0 | 56 |
 
 - 原因の数は、Go の `arg` `-numeric-taint` の 1 文脈で A 4、E3 2、E4 8、E5 6、E6 8、E7 1、F 12、G 8、H 6、I 2、J 2(= 59)。`ret` は A 2、E3 1、E4 4、E5 3、E6 4、E7 1、F 6、G 4、H 3、I 1、J 1(= 30)。既定の `arg` は A 4、E3 1、E4 4、E5 3、E6 4、F 6、G 4、H 3、I 1、J 1(= 31)。Dart の `arg` は F1 6、I 2、L 6(既定は 3、1、3)。`ret` は F1 3、I 1、L 3、R 1。
-- 全文脈の合計の内訳(Go `arg` `-numeric-taint` 533 = 理由つき 414 + A 36 + 理由が無い 83、`ret` 271 = 207 + 18 + 46、既定 280 = 207 + 36 + 37。Dart `ret` 64 = 56 + 8)。Go の `arg` `-numeric-taint` の 533 は `match_caveat` 407 と `uncertain_false_positive` 126、既定の 280 は `match_caveat` 181 と `uncertain_false_positive` 63 と `uncertain_miss` 36(A の 4 行 × 9 文脈)。
+- 全文脈の合計の内訳(Go `arg` `-numeric-taint` 533 = 理由つき 432 + A 36 + 直す案 65、`ret` 271 = 216 + 18 + 37、既定 280 = 216 + 36 + 28。Dart `ret` 64 = 56 + 直す案 8)。Go の `arg` `-numeric-taint` の 533 は `match_caveat` 407 と `uncertain_false_positive` 126、既定の 280 は `match_caveat` 181 と `uncertain_false_positive` 63 と `uncertain_miss` 36(A の 4 行 × 9 文脈)。
 - **組み合わせだけに出る原因が 2 つある**(Go の Q と Dart の R。下の 5)。ほかは、文脈によらず、元の行と同じ原因。Dart の P(`toplevelvariabledeclaration`、`prefixedidentifier`)は、組み合わせに fixture があるが、`global_var` の注は付かず、`match`(`prefixedidentifier` は 24 行)になる。
 - 文脈 iface の `match_caveat` は、文脈 call と同じ数になっている(H の直しのあと。下の「G16 の終わりに挙げた残りと、そのあとの状態」の iface の項)。文脈 generic の Go だけが、call より多い(Q のぶん)。
 
@@ -640,30 +642,40 @@ Dart の合計は既定 12 行(= 理由つきで残す 10 + ユーザーが決�
 
 (2) の直しは `internal/taint/transfer.go` の `globalNote` に手が入る(`caveats-dart.md` の P)。`silent_miss` への影響は測っていない。
 
-#### 5. 理由が無い原因(行の数と一緒)
+#### 5. 理由が無かった原因の調べ(00248)
 
-「注が正しいのか、直せるのか、直さないならなぜか」が、どの文書にも書かれていない原因。**4 つ(E6、E7、Q、R)。元の行は、既定で Go 5 行・Dart 0 行、`-numeric-taint` で Go 11 行・Dart 0 行。組み合わせの行は下の表**。
+前の版(00231)で「理由が無い」とした 4 つの原因(E6、E7、Q、R)を、行ごとの `analyze` の注の位置と、原因の命令・コードを読んで調べた。結果は、**注は正しいので理由つきで残す 1 つ(E6 の `defer` のループ)と、注が rivus の作りから出ていて直せる 6 つの形(E6 の 3 つ、E7、Q、R)**。直せるものは、直し方・触るファイル・動く行の数の見込みを書いた(別のタスクにできる形。ここでは直していない)。
 
-| 原因 | 既定の行数 | `-numeric-taint` の行数 | 組み合わせ | 何が分かっていて、何が分かっていないか |
-| --- | ---: | ---: | --- | --- |
-| E6 配列・スライスのほかの要素の形 | 5 | 10 | 文脈ごとに `arg` 8(`-numeric-taint`)・4(既定)、`ret` 4 | 上の「残りの原因の直し方の案と、直さない理由」の E6 は、形ごとに注が付く仕組み(`append` と `copy` の結果の添字、構造体の要素のフィールド、2 番目から始まるスライスへの書き込み `[~]`、定数でない添字)を書くだけで、注が正しいのか直せるのかは書いていない。`defer-lifo`・`ctrl-2` は `defer` のループ(順の注)の形 |
-| E7 map の定数のキーの `m[0]++`(`incdecstmt--map`) | 0 | 1 | 文脈ごとに `arg` 1、`ret` 1(`-numeric-taint` だけ。int の行だけ) | `m := map[int]int{0: source()}` のあと `m[0]++` で読み書きして `sink(m[0])`。注は `container_element_imprecision`(リテラルの位置)。E1 のセルを分ける条件に当たらない理由は調べていない(読んでから書くので、書き込みが上書きに見えるのかもしれない)。文字列の行が無いので、既定のフラグの表には出ない |
-| **Q** 文脈 `generic` の関数値の引数の呼び出し(`functype--param` の `param-call`) | 0(組み合わせだけの原因) | 0 | Go の文脈 generic だけ。`arg` 2(`-numeric-taint`)・1(既定)、`ret` 1。全文脈の合計には、その行が入っている | `apply(f func(int) int, n int)` を、型パラメータを持つ関数 `ctxGenE` から呼ぶ形。`apply` の `f(n)` に `dynamic_dispatch` が付く。同じフィクスチャは、ほかの 8 文脈では注が付かない。I(`generic-call`)と同じ種類の注だが、なぜ文脈 generic でだけ付くのかは調べていない |
-| **R** Dart の `assert` のメッセージを `e.message` で読んで返す(`assertstatement` の `assert-message`、`ret` の向き) | 0(組み合わせだけの原因) | 0 | Dart の全 8 文脈の `ret` に 1 行ずつ(`-numeric-taint` の int の行。合計 8 行) | `assert(c >= 0 && d(), ctxSrc)` が失敗して `catch` した `e.message` を `x` に入れて返す。uncertainty は `access_path_truncated`。`arg` の向き(戻り値でない形)と、元の行(戻り値を通さない `assert-message`)には付かない。経路を切る理由は調べていない |
+調べ方: 各フィクスチャを、benchcmp と同じ規則(`-no-builtin-sources-sinks -no-project-rules`、`-numeric-taint` 付き。`scripts/benchcmp/rules.go.yaml.tmpl` と同じ source/sink)で `rivus analyze -detail summary` にかけ、finding の `uncertainties` の位置(行:桁)を読んだ(Go の元の行は `flow.sh` の `BENCH_ANALYSIS_DIR` の結果と同じもの。Dart と Go の組み合わせは `rules.dart.yaml` と、`combos/*/fixtures/<fixture>` の `rules.combo.go.yaml.tmpl` と同じ source/sink で直接走らせた)。直す案が効くかは、**手元で最小の差分を当てた rivus を作って測り**(コミットしていない)、Go の元の行 844 行の分類が、狙った行だけ動いたかを `rows.tsv` で見た(E6 の構造体の要素と E7 を同時に当てた測り: 狙った 3 行が `match_caveat` → `match`、ほかの 841 行は同じ。`silent_miss` と構造的な `false_positive` は 0 のまま)。組み合わせの行(文脈ごと)は、この差分では測っていない。
 
-`理由が無い` の行数の合計: Go の元の行は既定 5(E6)、`-numeric-taint` 11(E6 10 + E7 1)。Dart の元の行は 0(既定も `-numeric-taint` も)。組み合わせは、全文脈の合計で Go の `arg` `-numeric-taint` 83(E6 72、E7 9、Q 2)、`ret` 46(E6 36、E7 9、Q 1)、既定 37(E6 36、Q 1)、Dart の `ret` 8(R)。
+| 原因 | 行(既定 / `-numeric-taint`) | 見立て | 注の場所と理由 | 直す案(ファイル、規模、動く行) |
+| --- | ---: | --- | --- | --- |
+| **E6 の `append`**(callexpr--builtin `builtin-append`) | 1 / 2 | **直す案**(注は rivus の知らないことを言うが、知れる) | 注は 3 つ: 93:13 `append([]int{}, a)`、95:6 `copy(t, s)`、96:13 `t[0]` の読み。`internal/taint/calls_model.go` の `builtin` の `append` が、追加する要素の値を `put(Loc{…, "/[]"}, …)` で「どれかの要素」のセルに入れる(先の要素の数が分からないので、位置が決められない)。そのあとの `copy` は添字を保つが、入っているのが `[]` なので注を引き継ぎ、`t[0]`(定数の添字 0)の読みは `[]` を拾うので `withContainerNote`(`state_notes.go`)が付ける。要素は本当に位置 0 にあり、流れは本物 | **スライスの値の長さを持つ**。スライスの値(ヘッダ)の長さは、`[]T{…}`・`make([]T, n)`(定数)・`append(長さの分かるもの, …)` で値ごとに決まり、あとで変わらない。`goir` が `append` の呼び出しに「先の長さ k(k が 8 未満)」を `ir.Instr.Index` のように渡し、`calls_model.go` が `[k]` に入れる(複数の要素は `[k]`、`[k+1]`…)。触る場所: `internal/frontend/goir`(長さの追跡。`elem.go` に隣り合う新しいファイル)、`internal/ir/ir.go`(`internal/irspill/codec.go` も)、`internal/taint/calls_model.go`。100 行ほど。長さが分からないとき(ループで伸ばした `append`、引数)は今のまま `[]`。間違った長さを渡すと別の `[j]` の読みを見逃すので、値の長さだけを根拠にする。**試していない**。動く行の見込み: 元の行 1 / 2(`builtin-append`、`builtin-append-string`)。組み合わせは文脈ごとに `arg` 2(既定 1)、`ret` 1 |
+| **E6 の構造体の要素のフィールド**(compositelit--elided `elided-field`) | 1 / 2 | **直す案** | 注は 41:12(`s[0].x` の `.x`。文字列の版は 49:12)だけ。`s[0]` は `IndexAddr` で、その結果に `FieldAddr` が続くので、`goir.go` の `IndexAddr` は融合されず、`addr_of` に `StepIndex` だけを持たせて出す。`internal/taint/locs.go` の `pathSegs` が `StepIndex` を `[]` と書き、`fixedElem` の定数が捨てられる。`s[0].x` の読みが `[]/x` を通るので、`[]` を通る読みとして注が付く(`withContainerNote`)。ポインタになる要素を `[]` にする作り(`elemLocs` の `pointerElem`)は原因ではない(その条件を外して作った rivus でも注は同じに付いた) | **`ir.Step` に添字を持たせる**。`IndexAddr` の `addr_of` の `Step`(`internal/ir/ir.go`)に `fixedElem` の値を足し(`internal/irspill/codec.go` の `Step` の書き出しにも)、`goir.go` の `IndexAddr` の出し方と、`locs.go` の `pathSegs` / `OpAddrOf` が `[k]` を使う(`[~]` の下では `[]` に戻す。`elemLocs` と同じ)。30 行ほど、4 ファイル。**手元で、`Step.Field` に添字の文字列を詰める簡単な形(codec に触らない)で試した**: `elided-field`・`elided-field-string` が `match_caveat` → `match`、ほかの行は動かない。動く行: 元の行 1 / 2、組み合わせは文脈ごとに `arg` 2(既定 1)、`ret` 1(組み合わせは測っていない) |
+| **E6 の 2 番目から始まるスライス**(sliceexpr--two-index `two-shared`) | 1 / 2 | **直す案** | 注は 37:4(`t[0] = c`)と 39:8(`s[1]` の読み)。`t := s[1:]` の `view` の `copy` は、`goir/elem.go` の `fromFirst` で「最初から始まるか(1)、そうでないか(0)」しか持たず、後者の `t` の位置は `[~]`(`elemidx.go` の `viewSeg`)の下に入り、`t[0]` の書き込みは `elemLocs` で `[]` になる。`s[1]` の読みは `[1]` のセルと `[]` の和を読むので注が付く。`t[0]` は本当に `s[1]` で、定数の下限から決まる | **下限の定数を持つ**。`fromFirst` を「下限 k(定数で 8 未満)」に広げ(`ir.Instr.Index` の意味を足す)、`[~]` を `[~k]` にして、`elemLocs`・`normPath`・`collectIdx`(`elemidx.go`)が、定数の添字 j の要素を `[k+j]` にする。下限が定数でない `s[a:]` は今の `[~]`。60〜100 行、`goir/elem.go`、`goir.go`、`ir.go`(と codec)、`taint/elemidx.go`。間違うと見逃しになりうるので、`[~k]` を重ねた `s[1:][1:]` のテストが要る。**試していない**。動く行: 元の行 1 / 2、組み合わせは文脈ごとに `arg` 2(既定 1)、`ret` 1 |
+| **E6 の `defer` のループ**(deferstmt--loop `defer-lifo`・`ctrl-1`・`ctrl-2`) | 2 / 4 | **理由つきで残す(注は正しい)** | 注は 31:36 `defer store(p, xs[i])`(`ctrl-*` は 67:27、85:27)の、`for i := 0; i < 2; i++` の `i` で配列を読むところだけ。`i` は定数でないので `[]` を読み、注は「どの要素か決まらない」と正しく言う。どの `defer` がいつ走るかの順(LIFO)は rivus は持たない。**添字を直しても `ctrl-1`・`ctrl-2` は直らない**: 同じ形の定数版(`defer st(&x, 10)` のあとに `defer st(&x, b)`。実行は LIFO なので `b` の書き込みが先、`10` が最後に勝つ)を作って走らせると、`b`(source)から `x` の sink への流れが、注なしで出た(構造的な `false_positive`。ポインタ越しの書き込みは足されるだけで、`defer` の順で上書きを数えない)。今は `i` の注があるので `uncertain_false_positive` で済んでいる | F(チャネルの順)・E4(`range` の途中の書き込み)と同じ、回・呼び出しの順を持たない設計の注。消すには、回ごとに添字を分ける(数が定数のループの展開)のと、`defer` の呼び出しの順の強い上書き(ポインタ引数への書き込みを順に上書きとして扱う)の両方が要り、行(元の行で 2 / 4)の割に大きい。**直さない**。もし E4・F の順のモデルを作るなら、その一部として `ctrl-*` の誤検出と一緒に扱う(添字だけを直すと、`ctrl-*` が構造的な `false_positive` になって、G18 の数字が悪くなる) |
+| **E7**(incdecstmt--map `step-elem`) | 0 / 1 | **直す案** | 注は 19:20(`map[int]int{0: source()}` のリテラル)と 23:8(`sink(m[0])` の読み)。`goir/mapelem.go` の `mapKeyCell` は、「キーごとのセルは、どの更新もどの読みに生きて届く(間に別の更新が無い道がある)ときだけ」と決めている。`m[0]++` は `t := m[0]; m[0] = t + 1`(読んで足して書く)で、リテラルの書き込みから `sink` の読みへの道には必ず `m[0] = t + 1` が入る。この更新が間にあるので、リテラルの更新は「いつも上書きされる」と数えられ、`m[0] = t + 1` から `t := m[0]` の読み(更新のほうが読みの後ろにある)も届かないので、キーは「どれかの要素」になる。実際は、`t + 1` は `t` を読んで作られるので、リテラルの値は上書きされず引き継がれる | **「読んで定数を足して書く」更新を、他の更新を止めるものから外す**。`mapKeyCell` で、更新の値が「同じキーの読み(`ld` にある `*ssa.Lookup`)」と定数の `BinOp`(`m[k]++`、`m[k] += 1`)なら、止める更新の集合に入れず、その更新自身の「届く」確認もしない(その値は読みの値の一部なので、足されても、どの読みにも、読みに無い値は増えない)。14 行ほど、`internal/frontend/goir/mapelem.go` だけ。`m[k] += y`(`y` が定数でない)は、`y` の taint が前の読みに見えてしまうので外さない。**手元で試した**: `step-elem` が `match_caveat` → `match`、`ctrl-1` と、ほかの行は動かない(上の測り)。動く行: 元の行 0 / 1、組み合わせは文脈ごとに `arg` 1、`ret` 1(`-numeric-taint` だけ。組み合わせは測っていない) |
+| **Q**(組み合わせの文脈 `generic` の `functype--param` `param-call`) | 0 / 0(組み合わせだけ) | **直す案**(注は同じ関数の本体と、その具体化を数えた重複) | 注は `apply` の `f(n)`(35:10)で、`candidates` が `ctxGenE$1` と `ctxGenE[int]$1` の 2 つ。`ctxGenE[ctxT ~int]` は型パラメータを持ち、go/ssa は本体(`ctxGenE`)と具体化(`ctxGenE[int]`)の 2 つの関数を作る(`gossa/load.go` の `InstantiateGenerics`)。どちらも `apply(f, x)` を呼び、どちらも同じ関数リテラル(48:7)から別の関数値を作るので、`apply` の `f` の候補(`internal/valuecalls/valuecalls.go` が呼び出し元から集める)が 2 つになり、`calls.go` の `valueCandidates` が `dynamic_dispatch` を付ける。ほかの 8 文脈は、`ctxCallE` のような型パラメータを持たない関数なので、呼び出し元も候補も 1 つ。実際に呼ばれる関数リテラルは 1 つ | **候補を、元のソースの関数リテラルで 1 つにまとめる**。`valuecalls` が候補を集めるところ(`candOf`)で、具体化の関数と元の本体のものが同じソースの位置の関数リテラルなら 1 つにする(`ir.ValueCand` の重複を、位置と本体の同一で消す)。ほかの候補(本当に別の関数)は残す。候補が 1 つになれば、ほかの 8 文脈と同じく注が付かない。20〜40 行、`internal/valuecalls/` だけ。**試していない**。動く行: 組み合わせの文脈 generic だけ、`arg` 2(既定 1)、`ret` 1(元の行は動かない)。`generic-call`(I)は別の形(呼び出し側で決まる候補が本当に 2 つ以上)で、動かない |
+| **R**(Dart の組み合わせの `ret`、`assertstatement` `assert-message`) | 0 / 0(組み合わせだけ) | **直す案**(注は、経路の伸びを切った印で、流れは本物) | 注は `x = e.message as int;`(`ctxCallE` の 21:11 など。文脈ごとに 1 行、8 文脈)の「read field」で、`access_path_truncated`: 「`e/*/*/*` で読んだ、もっと長い経路から」。**K=3 を 4、5、6 に上げても、同じ注が `e/*/*/*/*`、`e/*/*/*/*/*`、…と毎回切れる**: 深さが足りないのではなく、経路が回ごとに伸びている。`internal/taint/state.go` の `collect` が、関数の引数の記号の要素(`Param`)の経路に、読む経路の続き(`rest`)を足して `pathTrunc` で K に切る所(491 行ほど)で切れる。この切り方は `Param` の要素だけに行う作りで(具体の source の要素は切らない)、戻り値の向き(関数の要約に引数の記号が入る)の行にだけ注があり、引数の向きの行に無いことと合う。何が伸ばすのか: 切り分けると、(1) `on AssertionError catch (e)` の型つきの `catch` と、`e.message` の読みの両方が要る(型なしの `catch (e)` と `(e as dynamic).message`、`throw` した int を `on int catch (e)` で受ける形では出ない)、(2) **`transfer.go` の `OpExceptionValue` の 2 つ目のコピー**(`excRoot` の `/*` を `e` にコピーする。「`e as T` でも `e.field` でも読めるようにする」ための 2 通りの形)を外して作った rivus では、8 文脈の注が全部消え、8 つの流れは残った(下の「試したこと」) | **2 つ目のコピーが、記号の引数の経路を伸ばす循環を作らないようにする**(案、未検証)。投げた値が箱(`/*`)に入るのは `pointerLike` のときだけ(`OpThrow`)なので、`OpExceptionValue` の 2 つ目のコピー(`/*` の下)は、箱に入った値だけを対象にし、記号の要素が `/*` を足し続けないようにする。ただし 2 つ目のコピーは `on T catch (e)` の `e.field` が箱の中の物を読めるようにするもので、外すと見逃しになる形がありうるので、`testdata` の `catch` の形(`cmd/rivus` の例外のテスト)を通したうえで決める。どこで伸びるかの内訳(`/*` が回ごとに 1 つ足される経路)は追っていない。動く行: 組み合わせの Dart の `ret` の 8 文脈で 1 行ずつ = 8 行(元の行は動かない)。`scripts/bench/caveats-dart.md` にも書いた |
+
+(「試した」差分はコミットしていない。E6 の構造体の要素: `goir.go` の `IndexAddr` の `addr_of` の `Step.Field` に `fixedElem` の添字を詰め、`locs.go` の `OpAddrOf` でその `[k]` を使う(`[~]` の下は `[]`)、約 25 行。E7: `mapelem.go` の `mapKeyCell` に「`m[k] = m[k] op 定数` の更新を、止める更新とその更新自身の確認から外す」、約 14 行。R: `transfer.go` の `OpExceptionValue` の 2 つ目の `copyLocs` を消しただけ(これは直しではなく、原因の確認)。)
 
 #### 6. 結論
 
 - 直した: Go の E1・E2・H(局所)・B・C、関数値の候補(G17 の `extra`)、Dart の K1〜K4・E1・M・F2・O。
-- 理由つきで残す: Go の E3・E4・E5・F・G・H(残る 4 行)・I・J、Dart の F1・L・I。
+- 理由つきで残す: Go の E3・E4・E5・F・G・H(残る 4 行)・I・J、**E6 の `defer` のループ**(00248。注は正しく、添字だけ直すと `ctrl-*` が構造的な `false_positive` になる)、Dart の F1・L・I。
+- **直す案(別のタスクにできる。00248)**: Go の E6 の `append`・構造体の要素のフィールド・2 番目から始まるスライス(元の行 3 / 6)、E7(0 / 1)、組み合わせだけの Q(generic の文脈、`arg` 2・`ret` 1・既定 1)と Dart の R(`ret` の 8 文脈で 8 行)。直し方・触るファイル・動く行は上の 5 の表。優先は、手元で試して狙った行だけが動いた **E6 の構造体の要素のフィールド**(30 行ほど)と **E7**(14 行ほど)。**Q** は小さい(`internal/valuecalls/` で 20〜40 行)。**R** は例外の 2 つ目のコピーの意味を保つ案が要る。**`append` の長さ**と**2 番目から始まるスライス**は 60〜100 行で、間違うと見逃しになるので、テストが厚く要る。
 - ユーザーが決める: A(Go 4 行)、P(Dart 2 行 / 4 行)。選択肢と動く行は上の 4。
-- **理由が無い**: Go の E6(5 行 / 10 行)、E7(0 / 1)、組み合わせだけの Q、R。G18 を閉じるには、この 4 つに「注は正しい」「直す」のどちらかを決めるか、A と P を決める必要がある。
-- 値の流れと呼び出しの数字は、G18 の始めより悪くなっていない(上の 1)。
+- 「理由が無い」の原因は無くなった: 4 つ(E6、E7、Q、R)は、理由つきで残す(E6 の `defer`)か、直す案が書かれている(ほか)。G18 の終わりの条件「原因ごとに、直したか、理由が書かれている」は、直す案を**直す**か**理由つきで残す**かの決定を除いて満たした。直す案を直すかは、タスクにするかで決める。
+- 値の流れと呼び出しの数字は、G18 の始めより悪くなっていない(上の 1)。この変更は文書だけで、数字は動かない。
 
 #### 確かめていないこと
 
-- 原因への当ては、`rows.tsv`・`combo-rows.tsv` の `fixture` と `uncertainty_kinds` で行った。行ごとの `analyze` の結果の注の位置まで読んだのは E7(map のリテラル)だけで、E6 の個々の注の位置、Q、R は読んでいない(上の 5 のとおり、原因は調べていない)。
+- 原因への当ては、`rows.tsv`・`combo-rows.tsv` の `fixture` と `uncertainty_kinds` で行った。行ごとの `analyze` の結果の注の位置は、00248 で E6(全部の形)・E7・Q・R について読んだ(上の 5)。それ以外の原因は、前の版のまま(文書の原因の行との照合だけ)。
+- 00248 の調べは、Go の元の行(`-numeric-taint` 付き。`flow.sh` と同じ source/sink の規則)と、組み合わせの 2 つのフィクスチャ(Go の `functype--param`、Dart の `assertstatement`。どちらも `-numeric-taint` 付きの int の行)の直接の `analyze` で行った。既定のフラグ(`-numeric-taint` なし)の文字列の行は、種類は 00231 の測り(`rows.tsv` の `uncertainty_kinds`)で分かっているが、注の位置は読んでいない(同じ形の文に付くと見た)。
+- 「直す案」の効果は、E6 の構造体の要素のフィールドと E7 だけ、手元で作った差分(コミットしていない)で測った。測ったのは Go の元の行 844 行(`-numeric-taint`)で、組み合わせの行、既定のフラグ、Dart、基準のファイルの照合(`benchcmp ratchet` など)、`gmake test` のテストは走らせていない。E6 の `append`・2 番目から始まるスライス、Q の案は、コードを読んだだけで、差分は作っていない(行の数は、フィクスチャと原因の構造から数えた見込み)。R は、2 つ目のコピーを外すと注が消えて流れが残ることだけを測った(外してよいかは確かめていない)。
+- R の「経路が回ごとに伸びる」のは、K を 4〜6 に上げても切れることから言ったことで、`/*` を足す命令の連なりは追っていない。
+- `defer` のループで添字だけ直すと構造的な `false_positive` になる、は、定数の添字の同じ形を作って 1 つ走らせた結果(`defer st(&x, 10)` のあとに `defer st(&x, b)`)。`defer-lifo`・`ctrl-*` の実物を直して測ったのではない。
 - A の (2) は 4 つのフィクスチャの直接の `analyze` で、benchcmp の分類(`match_caveat` になるか)は通していない。
 - 規模の見張り(`gmake scale-watch`)、Rust(G19)、`gmake test` の全部のテストは走らせていない(CI が確かめる)。
 
@@ -1369,7 +1381,7 @@ G16 の終わりに「次のゴールに渡す」とした 7 項目を、2 つ�
 
 **残る**
 
-- **Go の各文脈の `uncertain_miss` 2・`uncertain_false_positive` 8**(9 つの文脈で 18 と 72)。`uncertain_miss` は `deferstmt--panic` と `deferstmt--recover-indirect`(文脈ごとに 1 行ずつ)。`uncertain_false_positive` は `deferstmt--loop`、`exprstmt--builtin`、`exprstmt--receive`、`forstmt--loopvar-closure`、`rangestmt--array-pointer`、`rangestmt--loopvar-closure`、`rangestmt--slice`、`sendstmt--buffered`(文脈ごとに 1 行ずつ。uncertainty は `container_element_imprecision`、`concurrency`、`dynamic_dispatch`)。 → `uncertain_miss`(`deferstmt--panic`、`deferstmt--recover-indirect`)は #985(G18 C)で 0。`uncertain_false_positive` は #996(G18 E2)で `exprstmt--builtin` が外れ、残るのは `deferstmt--loop`、`exprstmt--receive`、`forstmt--loopvar-closure`、`rangestmt--array-pointer`、`rangestmt--loopvar-closure`、`rangestmt--slice`、`sendstmt--buffered` の 7 つ(int の行だけの文脈ごとの数。int と文字列の行を数えると 14)。原因は E4・E6・F・G の `ctrl-2` で、上の「注意つきの行の原因ごとの照合」の表の理由つきの行(E6 は理由が無い)。
+- **Go の各文脈の `uncertain_miss` 2・`uncertain_false_positive` 8**(9 つの文脈で 18 と 72)。`uncertain_miss` は `deferstmt--panic` と `deferstmt--recover-indirect`(文脈ごとに 1 行ずつ)。`uncertain_false_positive` は `deferstmt--loop`、`exprstmt--builtin`、`exprstmt--receive`、`forstmt--loopvar-closure`、`rangestmt--array-pointer`、`rangestmt--loopvar-closure`、`rangestmt--slice`、`sendstmt--buffered`(文脈ごとに 1 行ずつ。uncertainty は `container_element_imprecision`、`concurrency`、`dynamic_dispatch`)。 → `uncertain_miss`(`deferstmt--panic`、`deferstmt--recover-indirect`)は #985(G18 C)で 0。`uncertain_false_positive` は #996(G18 E2)で `exprstmt--builtin` が外れ、残るのは `deferstmt--loop`、`exprstmt--receive`、`forstmt--loopvar-closure`、`rangestmt--array-pointer`、`rangestmt--loopvar-closure`、`rangestmt--slice`、`sendstmt--buffered` の 7 つ(int の行だけの文脈ごとの数。int と文字列の行を数えると 14)。原因は E4・E6・F・G の `ctrl-2` で、上の「注意つきの行の原因ごとの照合」の表の理由つきの行(E6 の `defer` のループは理由つきで残す。00248)。
 
 #### 結論
 
