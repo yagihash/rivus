@@ -534,6 +534,139 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 
 数え直すには、上の測り方で `rows.tsv` の `class` が `match_caveat` / `uncertain_miss` / `uncertain_false_positive` の `lang = go` の行を取り出し、行ごとの `analyze` の結果の finding の `uncertainties` を見る。rivus-bench の版が上がると行は変わる。
 
+### 注意つきの行の原因ごとの照合(G18 の終わりの確認、00231)
+
+G18 の終わりの条件「原因ごとに、直したか、理由が書かれている。値の流れと呼び出しの数字が悪くならない」を、今の main の `match_caveat`・`uncertain_miss`・`uncertain_false_positive` の行で照合した。原因の一覧は Go が上の「既定のフラグの Go の uncertainty つきの行と `match_caveat`」、Dart が `scripts/bench/caveats-dart.md`。ここは、どの原因が済み、どれが理由つきで残り、どれに理由がまだ無いかを 1 か所に集めた表で、解析は直さない。
+
+- 測った rivus は 9710ff9a(#1006 のマージ、Dart の `yield*` の直しのあとの main)、rivus-bench は v0.13.0(`b5b2007b`)、手元の Darwin/arm64、Go と Dart(Rust は G19)。
+- 測り方: `BENCH_LANGS=go,dart BENCH_ANALYSIS_DIR=<dir> scripts/bench/flow.sh <out>`(`-numeric-taint` 付き。`gmake bench-flow` と同じ `rivusFlags`)と、`BENCH_FLOW_FLAGS=default` を足した同じ呼び出し(既定のフラグ、文字列の行だけ)。どちらも組み合わせ(`combos`)を含む。呼び出しは `BENCH_ANALYSIS_DIR` を渡した `scripts/bench/calls.sh`。Dart の extractor はこのソースから `scripts/bench/dart-extractor.sh` で作ったもの。
+- 原因への当て方: 行の `fixture` と `id`、`rows.tsv` の `uncertainty_kinds` を、上の 2 つの文書の原因の行と照らした。**どの行も、下の表のどれかの原因に当たった**(Go 既定 38 行、Go `-numeric-taint` 73 行、Dart 既定 12 行、Dart `-numeric-taint` 24 行。合計は下の各表の行数の和と同じ)。文書に無い原因が 3 つあった(E7、Q、R。下)。
+
+#### 1. 前の数(G18 の始め)と今
+
+`silent_miss` と構造的な `false_positive` は、どちらも 0(Go と Dart、値の流れと組み合わせ)。
+
+| 計測 | 前(G18 の始め) | 今(9710ff9a) |
+| --- | --- | --- |
+| Go 既定(文字列 370 行) | `match` 164、`match_caveat` 38、`uncertain_miss` 6、`uncertain_false_positive` 8、`control_ok` 137(上の「既定のフラグの Go の uncertainty つきの行」の数。a6a74808) | `match` 177、`match_caveat` 27、`uncertain_miss` 4、`uncertain_false_positive` 7、`control_ok` 138 |
+| Go `-numeric-taint` | `match` 359、`match_caveat` 81(G16 のあとの `baseline.json`)。`uncertain_miss` は C(上の「C を直した」)の前が 4、`uncertain_false_positive` は E2 の前が 16(それぞれの節の数から) | `match` 385、`match_caveat` 59、`uncertain_miss` 0、`uncertain_false_positive` 14 |
+| Dart 既定(文字列 460 行) | `match` 239、`match_caveat` 30(`caveats-dart.md` の「今の数(G18 1)」) | `match` 257、`match_caveat` 12 |
+| Dart `-numeric-taint` | `match` 526、`match_caveat` 60 | `match` 562、`match_caveat` 24 |
+| 呼び出し(`calls.sh`) | Go `edge` 172・`implicit_edge` 89・`extra` 0、Dart `edge` 303・`implicit_edge` 82(G16 のあと)・`extra` 17 | Go は同じ、Dart は `implicit_edge` 84・`extra` 15、`silent_miss`・`implicit_no_edge`・`static_silent_miss` は 0 |
+| 組み合わせ(`combos`) | G16 のあとの数は、あとで足された文字列の行と戻り値の向き(rivus-bench v0.9.0〜v0.13.0)を含まないので、同じ土俵では比べられない(G16 の表を参照) | 基準(`combos-baseline.json`)と同じ。下の「3. 組み合わせ」 |
+
+悪くなった欄は無い。測った数は、CI と同じコマンドで 4 つの基準と照らして全部「基準と同じ」だった: `benchcmp ratchet`(`baseline.json`、`baseline-default.json`)、`benchcmp calls-ratchet`(`calls-baseline.json`)、`benchcmp combos-ratchet`(`combos-baseline.json`、`-numeric-taint` 付きと `-default-flags` の両方)。基準のファイルは変えていない。
+
+#### 2. 原因ごとの表
+
+状態は 4 つ: **直した**(PR)、**理由つきで残す**(理由の場所)、**ユーザーが決める**(下の 4)、**理由が無い**(下の 5。行数と一緒に挙げた)。行数は「既定 / `-numeric-taint`」(`-numeric-taint` 付きは int の行と文字列の行を数え、対照の `ctrl-*` を含む)。「行」は、その原因に当たる行の fixture。
+
+Go:
+
+| 原因 | 行数(既定 / `-numeric-taint`) | 状態 | PR、または理由の場所 | 行(fixture) |
+| --- | ---: | --- | --- | --- |
+| E1 map の定数の整数のキー | 0 / 0 | 直した | #970 | (Go の `match_caveat` 6 行が `match`) |
+| E2 map の `delete` | 0 / 0 | 直した | #996(G18 E2) | |
+| H のうち局所で型が 1 つに決まる呼び出し | 0 / 0 | 直した | #977(G18 1 H) | |
+| B 閉包が離れた所で呼ばれる(`capture_unbound`) | 0 / 0 | 直した | #946、#947、#955(G (閉包を積んで呼ぶ)の 4 行はその残り) | |
+| C `recover()` | 0 / 0 | 直した | #985(G18 C) | |
+| 関数値の候補(G17)と `extra` | 0 / 0 | 直した | #976 | `sendstmt--func-value` の `func-captured-string` は `match` |
+| E3 map の `range` | 2 / 4 | 理由つきで残す | 上の「残りの原因の直し方の案と、直さない理由」の E3(どの要素も読むのが正しい形) | rangestmt--map `map-key`・`map-value` |
+| E4 スライス・配列の `range` の途中で要素を書く | 6 / 12 | 理由つきで残す | 同 E4(回ごとの順が要る。`seqdrop` の対象外) | rangestmt--slice、rangestmt--array-pointer の `*-first`・`*-written`・`ctrl-2` |
+| E5 要素を動かす並べ替え | 3 / 6 | 理由つきで残す | 同 E5(`mixElems` で要素が動くので注は正しい) | sort-slice、slices-sortfunc、sort-sort |
+| F チャネルの送受信 | 8 / 16 | 理由つきで残す | 同 F(`concurrency` は goroutine の順を扱わない設計の注) | commclause--send、exprstmt--receive、sendstmt--buffered、unaryexpr--lt-minus |
+| G 閉包をスライス・チャネルに積んで呼ぶ | 4 / 8 | 理由つきで残す | 同 G(要素の区別(E)と関数値の候補の区別の両方が要る) | forstmt--loopvar-closure、rangestmt--loopvar-closure(`*-first`・`*-capture`・`ctrl-2`) |
+| H のうち残る 4 行 | 4 / 8 | 理由つきで残す | 上の「H を直した」の「残る H の 4 行」(2 つの型の φ は注が正しい、フィールドを通る受け手は決めない) | interfacetype--dynamic、structtype--embedded-interface、structtype--interface |
+| I 引数の関数値の呼び出し(ジェネリックな関数の中) | 1 / 2 | 理由つきで残す | 同 I・J(候補は呼び出し側で決まる) | indexlistexpr--func `generic-call` |
+| J range-over-func が捕まえた変数への書き込み | 1 / 2 | 理由つきで残す | 同 I・J(`pointer_alias` は別名で書く近似の注) | rangestmt--func-iterator `iterator-yield` |
+| A 文字列から 1 文字を取って戻す | 4 / 4 | ユーザーが決める | 下の 4 | indexexpr--string、sliceexpr--string、rangestmt--string、strings-map(既定では `uncertain_miss` 4 行。`-numeric-taint` 付きでは `string-byte`・`string-substring` の int と文字列の 4 行が `match_caveat`、`string-rune`・`map-callback` は `match`) |
+| **E6** 配列・スライスのほかの要素の形(`append` と `copy`、構造体の要素のフィールド、2 番目から始まるスライスへの書き込み、`defer` のループ) | **5 / 10** | **理由が無い** | 下の 5 | callexpr--builtin `builtin-append`、compositelit--elided `elided-field`、sliceexpr--two-index `two-shared`、deferstmt--loop `defer-lifo` と `ctrl-2` |
+| **E7** map の定数のキーの `m[0]++` | **0 / 1** | **理由が無い** | 下の 5 | incdecstmt--map `step-elem`(int の行だけ。文字列の版が無い) |
+
+Go の合計は既定 38 行(= 理由つきで残す 29 + ユーザーが決める 4 + 理由が無い 5)、`-numeric-taint` 73 行(= 58 + 4 + 11)。
+
+Dart:
+
+| 原因 | 行数(既定 / `-numeric-taint`) | 状態 | PR、または理由の場所 | 行(fixture) |
+| --- | ---: | --- | --- | --- |
+| K1・K2 リストのリテラルの条件つきの要素と `for` の要素 | 0 / 0 | 直した | #984(G18 K1・K2) | |
+| K3・K4・M spread、`...rest`、`Set` のリテラル | 0 / 0 | 直した | #993(G18 K3・K4・M) | |
+| E1 map の定数の整数のキー | 0 / 0 | 直した | #1005(G18 E1) | |
+| F2 `yield*` を通るジェネレータ | 0 / 0 | 直した | #1006(G18 F2) | |
+| O 暗黙のコール参照 | 0 / 0 | 直した | #986(G18 O。Dart の `implicitcallreference` の行、組み合わせの `暗黙: uncertain` 16 も 0) | |
+| F1 ループが要素を順に取り出して上書きし、`break` で止まりうる | 6 / 12 | 理由つきで残す | `caveats-dart.md` の「直さない理由」F1(回数を数えないので注は正しい) | forstatement--for-in、foreachpartswithidentifier、forstatement--await-for の `*-first`・`*-second` |
+| L 定数でないインデックス・キー | 3 / 6 | 理由つきで残す | 同 L(書く・読む要素が決まらない。注は正しい) | assignmentexpression--index、mapliteralentry、setormapliteral--map |
+| I 条件で 2 つの関数リテラルから選んだ関数値の呼び出し | 1 / 2 | 理由つきで残す | 同 I(候補が 2 つで、どちらが呼ばれるかは条件で決まる) | functionexpressioninvocation `invoke-arg` |
+| P パッケージ変数・static フィールドの読み | 2 / 4 | ユーザーが決める | 下の 4 | toplevelvariabledeclaration `top-level-write-read`、prefixedidentifier `prefixed-static` |
+
+Dart の合計は既定 12 行(= 理由つきで残す 10 + ユーザーが決める 2 + 理由が無い 0)、`-numeric-taint` 24 行(= 20 + 4 + 0)。Dart の `uncertain_miss`・`uncertain_false_positive` は 0。
+
+#### 3. 組み合わせ(`combos`、文脈ごと)
+
+組み合わせの注意つきの行は、文脈ごとに、同じ原因の数になる(`combo-rows.tsv` の `fixture` を原因に当てて数えた)。数えたのは `match_caveat`、`uncertain_miss`、`uncertain_false_positive` の和。向きは `arg`(引数の向き)と `ret`(戻り値の向き)。文字列の行は既定のフラグで測る(Go・Dart とも `arg` だけ。`ret` は文字列の行が無い)。数は文脈ごと(Go は 9 文脈、Dart は 8 文脈)、`generic` だけ違う所は括弧に書く。
+
+| 言語・向き・フラグ | 文脈ごとの注意つきの行 | 理由つきで残す | A(ユーザーが決める) | 理由が無い | 全文脈の合計 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Go `arg` `-numeric-taint` | 59(generic は 61) | 46 | 4 | 9(generic は 11) | 533 |
+| Go `ret` `-numeric-taint` | 30(generic は 31) | 23 | 2 | 5(generic は 6) | 271 |
+| Go `arg` 既定 | 31(generic は 32) | 23 | 4 | 4(generic は 5) | 280 |
+| Dart `arg` `-numeric-taint` | 14 | 14 | 0 | 0 | 112 |
+| Dart `ret` `-numeric-taint` | 8 | 7 | 0 | 1 | 64 |
+| Dart `arg` 既定 | 7 | 7 | 0 | 0 | 56 |
+
+- 原因の数は、Go の `arg` `-numeric-taint` の 1 文脈で A 4、E3 2、E4 8、E5 6、E6 8、E7 1、F 12、G 8、H 6、I 2、J 2(= 59)。`ret` は A 2、E3 1、E4 4、E5 3、E6 4、E7 1、F 6、G 4、H 3、I 1、J 1(= 30)。既定の `arg` は A 4、E3 1、E4 4、E5 3、E6 4、F 6、G 4、H 3、I 1、J 1(= 31)。Dart の `arg` は F1 6、I 2、L 6(既定は 3、1、3)。`ret` は F1 3、I 1、L 3、R 1。
+- 全文脈の合計の内訳(Go `arg` `-numeric-taint` 533 = 理由つき 414 + A 36 + 理由が無い 83、`ret` 271 = 207 + 18 + 46、既定 280 = 207 + 36 + 37。Dart `ret` 64 = 56 + 8)。Go の `arg` `-numeric-taint` の 533 は `match_caveat` 407 と `uncertain_false_positive` 126、既定の 280 は `match_caveat` 181 と `uncertain_false_positive` 63 と `uncertain_miss` 36(A の 4 行 × 9 文脈)。
+- **組み合わせだけに出る原因が 2 つある**(Go の Q と Dart の R。下の 5)。ほかは、文脈によらず、元の行と同じ原因。Dart の P(`toplevelvariabledeclaration`、`prefixedidentifier`)は、組み合わせに fixture があるが、`global_var` の注は付かず、`match`(`prefixedidentifier` は 24 行)になる。
+- 文脈 iface の `match_caveat` は、文脈 call と同じ数になっている(H の直しのあと。下の「G16 の終わりに挙げた残りと、そのあとの状態」の iface の項)。文脈 generic の Go だけが、call より多い(Q のぶん)。
+
+#### 4. ユーザーが決めるもの
+
+**A. 文字列から 1 文字を取って文字列に戻す形**(Go の 4 行。`string-byte`、`string-substring`、`string-rune`、`map-callback`)。今の rivus は、既定のフラグでは 1 文字を数値として扱い(`numeric_stop`)、流れを止めて `uncertain_miss` にする。uncertainty は原因を正しく指している(誤った印ではない)。選択肢と、動く行の数:
+
+| 選択肢 | 既定の Go の 4 行 | 組み合わせ(既定、Go) | 測ったか |
+| --- | --- | --- | --- |
+| (1) 既定で `-numeric-taint` と同じに追う | 4 行の `uncertain_miss` → `match` 2 行(`string-rune-string`、`map-callback-string`)と `match_caveat` 2 行(`string-byte-string`、`string-substring-string`。`container_element_imprecision`) | 文脈ごとに 4 行(36 行)が同じように動く | 4 行は `-numeric-taint` 付きの文字列の行の結果(上の表)。ただし、既定が `-numeric-taint` になると、文字列の行だけでなく int の流れも出るので、ほかのプロジェクトで finding が増える。その量は測っていない |
+| (2) 既定で `-char-taint`(Go にある、既定 off のフラグ)を付ける | 4 行とも finding が出る。uncertainty は `char_transform`(`string-byte`・`string-substring` は `container_element_imprecision` も)で、`match_caveat` になる見込み | 文脈ごとに 4 行(36 行)が `uncertain_miss` → `match_caveat` の見込み | 4 つのフィクスチャを `rivus analyze -char-taint` で直接走らせて、finding が出ることと、その uncertainty を見た(benchcmp の分類は通していない)。組み合わせは測っていない。このフラグは Go だけ(Dart の同じ形は表に無い) |
+| (3) rivus-bench の正解を「既定では追わない」に変える | 4 行が `uncertain_miss` でなくなる(どの欄に動くかは rivus-bench の定義による。対象外にするなら数えず、`flow: false` にするなら finding の無い行) | 36 行が同じように動く | rivus-bench 側の変更なので、測っていない |
+
+(1) と (2) は rivus の既定を変える。(3) は rivus を変えない。決まったら、(1)(2) は G18 の続きの task、(3) は rivus-bench への依頼になる。
+
+**P. パッケージ変数(`global_var`)の設計**。今の rivus は、パッケージ変数・static フィールドの読みに、必ず `global_var` を付ける(共有の状態で、ほかのコードが書いたかもしれないため)。注意つきの行(`match_caveat`)で動くのは Dart だけで、Go の `global_var` は注意つきの行に無い。Go の `global_var` は、暗黙の流れの行(`implicit_reported`。パッケージの初期化の順の `package-call-init`、`package-order-first`、`package-order-second`)の 3 / 6 行(既定 / `-numeric-taint`)に付く。Dart にも同じ形の行(`static-lazy-init`、`top-level-lazy-init`)が 2 / 4 行ある。この暗黙の行は `match_caveat` でないので、上の表には入れていない。
+
+| 選択肢 | Dart の既定 / `-numeric-taint` | Go |
+| --- | --- | --- |
+| (1) 今のまま(どの読みにも付ける) | 動かない(2 / 4 行の `match_caveat`) | 動かない(暗黙の行 3 / 6 行に `global_var` が付いたまま) |
+| (2) 同じ関数で書いたあと、間に呼び出しも `await` も無く読むなら付けない(isolate の中ではその間にほかのコードは走らない) | `top-level-write-read` の 1 / 2 行が `match`。`prefixed-static`(static のセッターとゲッターを通る)は、間の呼び出しがその変数を書かないことまで見る必要があり、これも外すなら 2 / 4 行、外さないなら 1 / 2 行(`caveats-dart.md` の P) | Go は goroutine があり、間にほかのコードが走りうるので、同じ前提は成り立たない。Dart だけの規則になる(`caveats-dart.md` の P のとおり、両言語の設計として別に決める。片方だけ変えてよいかも決める)。Go の暗黙の行(`package-*`)は、初期化の順の注で、この規則とは別 |
+
+(2) の直しは `internal/taint/transfer.go` の `globalNote` に手が入る(`caveats-dart.md` の P)。`silent_miss` への影響は測っていない。
+
+#### 5. 理由が無い原因(行の数と一緒)
+
+「注が正しいのか、直せるのか、直さないならなぜか」が、どの文書にも書かれていない原因。**4 つ(E6、E7、Q、R)。元の行は、既定で Go 5 行・Dart 0 行、`-numeric-taint` で Go 11 行・Dart 0 行。組み合わせの行は下の表**。
+
+| 原因 | 既定の行数 | `-numeric-taint` の行数 | 組み合わせ | 何が分かっていて、何が分かっていないか |
+| --- | ---: | ---: | --- | --- |
+| E6 配列・スライスのほかの要素の形 | 5 | 10 | 文脈ごとに `arg` 8(`-numeric-taint`)・4(既定)、`ret` 4 | 上の「残りの原因の直し方の案と、直さない理由」の E6 は、形ごとに注が付く仕組み(`append` と `copy` の結果の添字、構造体の要素のフィールド、2 番目から始まるスライスへの書き込み `[~]`、定数でない添字)を書くだけで、注が正しいのか直せるのかは書いていない。`defer-lifo`・`ctrl-2` は `defer` のループ(順の注)の形 |
+| E7 map の定数のキーの `m[0]++`(`incdecstmt--map`) | 0 | 1 | 文脈ごとに `arg` 1、`ret` 1(`-numeric-taint` だけ。int の行だけ) | `m := map[int]int{0: source()}` のあと `m[0]++` で読み書きして `sink(m[0])`。注は `container_element_imprecision`(リテラルの位置)。E1 のセルを分ける条件に当たらない理由は調べていない(読んでから書くので、書き込みが上書きに見えるのかもしれない)。文字列の行が無いので、既定のフラグの表には出ない |
+| **Q** 文脈 `generic` の関数値の引数の呼び出し(`functype--param` の `param-call`) | 0(組み合わせだけの原因) | 0 | Go の文脈 generic だけ。`arg` 2(`-numeric-taint`)・1(既定)、`ret` 1。全文脈の合計には、その行が入っている | `apply(f func(int) int, n int)` を、型パラメータを持つ関数 `ctxGenE` から呼ぶ形。`apply` の `f(n)` に `dynamic_dispatch` が付く。同じフィクスチャは、ほかの 8 文脈では注が付かない。I(`generic-call`)と同じ種類の注だが、なぜ文脈 generic でだけ付くのかは調べていない |
+| **R** Dart の `assert` のメッセージを `e.message` で読んで返す(`assertstatement` の `assert-message`、`ret` の向き) | 0(組み合わせだけの原因) | 0 | Dart の全 8 文脈の `ret` に 1 行ずつ(`-numeric-taint` の int の行。合計 8 行) | `assert(c >= 0 && d(), ctxSrc)` が失敗して `catch` した `e.message` を `x` に入れて返す。uncertainty は `access_path_truncated`。`arg` の向き(戻り値でない形)と、元の行(戻り値を通さない `assert-message`)には付かない。経路を切る理由は調べていない |
+
+`理由が無い` の行数の合計: Go の元の行は既定 5(E6)、`-numeric-taint` 11(E6 10 + E7 1)。Dart の元の行は 0(既定も `-numeric-taint` も)。組み合わせは、全文脈の合計で Go の `arg` `-numeric-taint` 83(E6 72、E7 9、Q 2)、`ret` 46(E6 36、E7 9、Q 1)、既定 37(E6 36、Q 1)、Dart の `ret` 8(R)。
+
+#### 6. 結論
+
+- 直した: Go の E1・E2・H(局所)・B・C、関数値の候補(G17 の `extra`)、Dart の K1〜K4・E1・M・F2・O。
+- 理由つきで残す: Go の E3・E4・E5・F・G・H(残る 4 行)・I・J、Dart の F1・L・I。
+- ユーザーが決める: A(Go 4 行)、P(Dart 2 行 / 4 行)。選択肢と動く行は上の 4。
+- **理由が無い**: Go の E6(5 行 / 10 行)、E7(0 / 1)、組み合わせだけの Q、R。G18 を閉じるには、この 4 つに「注は正しい」「直す」のどちらかを決めるか、A と P を決める必要がある。
+- 値の流れと呼び出しの数字は、G18 の始めより悪くなっていない(上の 1)。
+
+#### 確かめていないこと
+
+- 原因への当ては、`rows.tsv`・`combo-rows.tsv` の `fixture` と `uncertainty_kinds` で行った。行ごとの `analyze` の結果の注の位置まで読んだのは E7(map のリテラル)だけで、E6 の個々の注の位置、Q、R は読んでいない(上の 5 のとおり、原因は調べていない)。
+- A の (2) は 4 つのフィクスチャの直接の `analyze` で、benchcmp の分類(`match_caveat` になるか)は通していない。
+- 規模の見張り(`gmake scale-watch`)、Rust(G19)、`gmake test` の全部のテストは走らせていない(CI が確かめる)。
+
 ### G12 のあとの main の呼び出しの数字(G12 の確認)
 
 G12(暗黙の呼び出しを黙って抜けないようにする)の終わりの条件を、main の push の CI(`bench-flow` と `bench-flow-default`)と Pages の数字で照合した。G12 の PR(Go と Dart の暗黙の辺・uncertainty、#897 の候補 0 の interface 呼び出しの uncertainty、静的な行の欄、#899〜#901 の follow-up)が main に入ったあとの 3 回を見た。rivus-bench は 3 回とも v0.5.0(`df1134f7`)。#902(4dc2ca41)の CI は、この節を書いた時点では実行中で、数に入れていない。
@@ -1221,15 +1354,22 @@ v0.7.0 の組み合わせの行は全部 `type: int` で、`bench-flow-default` 
 - **#971 のあと、bench のジョブは 6 分の目安の内に戻った**: `bench-flow (go)` は 210〜240 秒(組み合わせの前の 181〜239 秒と同じくらい)、`bench-flow (dart)` は 164〜172 秒、`bench-combos (go)` は 148〜198 秒、`bench-combos (dart)` は 120〜157 秒で、どれも 4 分以下。run 全体は 353〜401 秒(5 分 53 秒〜6 分 41 秒)で、3 回のうち 1 回だけ 6 分の内。run 全体を決めるのは bench ではなく `test (0)`〜`test (3)`(いちばん長いジョブは 338〜382 秒)で、組み合わせの前(`b2231fb2` の 378 秒)と同じくらいに戻った。`test` のジョブはここでは縮めていない。
 - Pages の `build`(3 言語を 1 つのジョブで測る): `b2231fb2` 1025 秒、`21e9c94e` 930 秒、`fd177074` 1255 秒、`a6a74808` 995 秒。run ごとのゆれが大きく、組み合わせで延びたかはこの 4 回からは言えない。`timeout-minutes`(30 分)の中。
 
-#### 次のゴールに渡す残り(直していない)
+#### G16 の終わりに挙げた残りと、そのあとの状態(G18 の確認で、直ったものと残るものに分けた)
+
+G16 の終わりに「次のゴールに渡す」とした 7 項目を、2 つに分ける。直った項目の文は、そのときの記録のまま(`→` のあとが直した PR)。残る項目は、今の数と、上の「注意つきの行の原因ごとの照合」の原因を `→` のあとに書いた。
+
+**直った**
 
 - **Go の文脈 iface の 151 行が全部 `match_caveat`**(ほかの文脈の `match` 120 と `match_caveat` 31 が、全部 `match_caveat` になる)。151 行すべての uncertainty に `dynamic_dispatch` が付く(128 行は `dynamic_dispatch` だけ、23 行はほかの種類と一緒)。呼び出しの `edge` は文脈 call と同じ 519 で、辺は正しい呼び先に出ている。フィクスチャのインターフェースは実装が 1 つ(rivus-bench の `templates/go/combos/iface.tmpl`)なので、このフィクスチャの中では呼び先がほかにありえず、uncertainty が「呼び先がほかにもありうる」ことを表していない。「誤った uncertainty」に当たるか(interface の実装を全部見られるときに `dynamic_dispatch` を出さないか)は G18(注意つき)の候補で、ここでは決めていない。Dart の iface には付かない(`match_caveat` 21 は文脈 call と同じ)。→ G18 1 H で、受け手がその関数で 1 つの型から作られる形(このテンプレートの `var ctxR ctxRunner = ctxImpl{}`)として直した(「実装が 1 つ」には依らない)。iface の `match_caveat` は文脈 call と同じ数になった(この変更だけで 25 行、#976 と合わせて 24 行。上の「H を直した」の節)。
 - **Go の `extra` 918**: `forstmt--loopvar-closure`、`rangestmt--loopvar-closure`、`sendstmt--func-value` に 306 ずつ(`combo-calls.tsv`)。関数値の呼び出しが、フィクスチャの閉包を全部候補にする。G17 の候補。→ #976(`5e198c3c`、関数の中だけで使うスライス・チャネルから読む関数値の候補を絞る)で 918 → 0 になった。
-- **Go の各文脈の `uncertain_miss` 2・`uncertain_false_positive` 8**(9 つの文脈で 18 と 72)。`uncertain_miss` は `deferstmt--panic` と `deferstmt--recover-indirect`(文脈ごとに 1 行ずつ)。`uncertain_false_positive` は `deferstmt--loop`、`exprstmt--builtin`、`exprstmt--receive`、`forstmt--loopvar-closure`、`rangestmt--array-pointer`、`rangestmt--loopvar-closure`、`rangestmt--slice`、`sendstmt--buffered`(文脈ごとに 1 行ずつ。uncertainty は `container_element_imprecision`、`concurrency`、`dynamic_dispatch`)。
-- **Dart の `暗黙: uncertain` 16**: #964 のあとに残るのは全部 `implicitcallreference`(8 つの文脈で 2 行ずつ。uncertainty は `analysis:unresolved_callee`、`graph:no_candidates`)。
 - **Go の文脈 iface の `match_caveat` 151 → 24**: #977(`5cf058c5`、受け手の型が関数の中で 1 つに決まる interface の呼び出しに `dynamic_dispatch` を付けない)で、#976 と合わせて 24 行(文脈 call と同じ数)になった(上の iface の項)。
-- **既定のフラグ(文字列)の組み合わせの行が 0**(上の節)。rivus-bench の G13-STR(Go・Dart・Rust の順、`type: string`)を待ち、出たら取り込む(ユーザー、2026-12-08)。→ Go は v0.9.0 で取り込んだ(上の「rivus-bench v0.9.0」の節)。
+- **Dart の `暗黙: uncertain` 16**: #964 のあとに残るのは全部 `implicitcallreference`(8 つの文脈で 2 行ずつ。uncertainty は `analysis:unresolved_callee`、`graph:no_candidates`)。 → #986(G18 O、`ImplicitCallReference` を `call` の tear-off として書く)で 0。main(9710ff9a)の組み合わせの `暗黙: uncertain` は Go・Dart とも 0。
+- **既定のフラグ(文字列)の組み合わせの行が 0**(上の節)。rivus-bench の G13-STR(Go・Dart・Rust の順、`type: string`)を待ち、出たら取り込む(ユーザー、2026-12-08)。→ Go は v0.9.0 で取り込んだ(上の「rivus-bench v0.9.0」の節)。 Dart は v0.10.0、Rust は v0.12.0 で入った。Go と Dart の文字列の組み合わせは、既定のフラグで測っている(`combos-baseline.json` の `flow_default`)。
 - **`bench-flow (go)` が 6 分の目安を超えた**(上の「CI の時間」)。→ #971 で組み合わせを `bench-combos` に分け、bench のジョブは全部 4 分以下に戻った。run 全体(353〜401 秒)は `test` のジョブで決まる。
+
+**残る**
+
+- **Go の各文脈の `uncertain_miss` 2・`uncertain_false_positive` 8**(9 つの文脈で 18 と 72)。`uncertain_miss` は `deferstmt--panic` と `deferstmt--recover-indirect`(文脈ごとに 1 行ずつ)。`uncertain_false_positive` は `deferstmt--loop`、`exprstmt--builtin`、`exprstmt--receive`、`forstmt--loopvar-closure`、`rangestmt--array-pointer`、`rangestmt--loopvar-closure`、`rangestmt--slice`、`sendstmt--buffered`(文脈ごとに 1 行ずつ。uncertainty は `container_element_imprecision`、`concurrency`、`dynamic_dispatch`)。 → `uncertain_miss`(`deferstmt--panic`、`deferstmt--recover-indirect`)は #985(G18 C)で 0。`uncertain_false_positive` は #996(G18 E2)で `exprstmt--builtin` が外れ、残るのは `deferstmt--loop`、`exprstmt--receive`、`forstmt--loopvar-closure`、`rangestmt--array-pointer`、`rangestmt--loopvar-closure`、`rangestmt--slice`、`sendstmt--buffered` の 7 つ(int の行だけの文脈ごとの数。int と文字列の行を数えると 14)。原因は E4・E6・F・G の `ctrl-2` で、上の「注意つきの行の原因ごとの照合」の表の理由つきの行(E6 は理由が無い)。
 
 #### 結論
 
