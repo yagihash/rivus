@@ -293,6 +293,7 @@ func (r *resolver) resolve(fn *ir.Func, bi, ii int, in *ir.Instr) {
 	r.partial = nil
 	r.funcsOf(fn, root, fn, found, map[funcsKey]bool{}, 0, -1, nil)
 	r.dropByType(in.Callee, found)
+	r.dropFoundGenericBodies(found) // before the count: a body that is left out is not a function the call may reach
 	if len(found) > most {
 		// the functions are known, rivus leaves them out: not "the callee is not known"
 		in.Callee.ValueLimit, in.Callee.ValueFound = ir.ValueCandidateLimit, len(found)
@@ -330,18 +331,31 @@ func (r *resolver) resolve(fn *ir.Func, bi, ii int, in *ir.Instr) {
 		ids = append(ids, string(id))
 	}
 	sort.Strings(ids)
-	if keep := r.dropGenericBodies(idsOf(ids)); len(keep) < len(ids) {
-		ids = ids[:0]
-		for _, id := range keep {
-			ids = append(ids, string(id))
-		}
-	}
 	for _, id := range ids {
 		f := found[ir.FuncID(id)]
 		c := r.candOf(ir.FuncID(id), f.via)
 		c.Bind = f.bind
 		c.Returned = f.returned && f.bind == nil
 		in.Callee.ValueCands = append(in.Callee.ValueCands, c)
+	}
+}
+
+// dropFoundGenericBodies removes from found the bodies that dropGenericBodies leaves out (generic.go), so that the number of
+// functions that is judged against `most` and reported (ValueFound) is of the ones that stay.
+func (r *resolver) dropFoundGenericBodies(found map[ir.FuncID]*found) {
+	ids := make([]ir.FuncID, 0, len(found))
+	for id := range found {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	keep := map[ir.FuncID]bool{}
+	for _, id := range r.dropGenericBodies(ids) {
+		keep[id] = true
+	}
+	for _, id := range ids {
+		if !keep[id] {
+			delete(found, id)
+		}
 	}
 }
 
@@ -831,12 +845,4 @@ func (w *fieldWalk) walk(ref irssa.Ref) {
 	default:
 		w.ok = false
 	}
-}
-
-func idsOf(ss []string) []ir.FuncID {
-	out := make([]ir.FuncID, len(ss))
-	for i, s := range ss {
-		out[i] = ir.FuncID(s)
-	}
-	return out
 }
