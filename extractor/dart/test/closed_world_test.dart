@@ -5,7 +5,8 @@ import 'package:path/path.dart' as p;
 import 'package:rivus_dart/extract.dart';
 import 'package:test/test.dart';
 
-// Program.candidates and singleRootCandidate (the closed world of scripts/bench/closed-world-dart.md): the
+// Program.candidates and singleRootCandidate (the closed world: a class that no file of the program reads cannot
+// be a candidate, but one that is read must be): the
 // subclasses that are read must be candidates, and what is not read must be said.
 void main() {
   late Directory dir;

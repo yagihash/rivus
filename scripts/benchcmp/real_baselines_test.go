@@ -75,7 +75,7 @@ func TestRealBaselinesPassPerLanguage(t *testing.T) {
 	}
 }
 
-// Every field of the real baselines is one that the ratchet judges (README, "基準のファイルの決まり"): a number that is not judged goes stale in the
+// Every field of the real baselines is one that the ratchet judges (doc.go, "Rules for the baseline files"): a number that is not judged goes stale in the
 // file (#948). For each language of each file, the keys must be the judged metrics (the guarded counts, and match_caveat for the flows), and moving
 // any one of them by one must make the ratchet of that language fail.
 func TestRealBaselinesHoldOnlyJudgedFields(t *testing.T) {
@@ -155,7 +155,7 @@ func TestRealBaselinesHoldOnlyJudgedFields(t *testing.T) {
 			}
 			for k := range counts {
 				if !judged[k] {
-					t.Errorf("%s: %s has %s, which the ratchet does not judge (a number that is only read goes in a document such as scripts/bench/calls-notes.md, with the run it was measured in)", f.name, lang, k)
+					t.Errorf("%s: %s has %s, which the ratchet does not judge (a number that is only read goes in the body of the pull request, with the run it was measured in)", f.name, lang, k)
 					continue
 				}
 				moved := map[string]map[string]int{}

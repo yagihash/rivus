@@ -828,7 +828,7 @@ ExecutableElement? _dynamicEquals(BinaryExpression e) {
 
 /// Whether the `==` that the SDK (or a dependency that has no body here) declares, as the static type of the left operand
 /// names it, is overridden by code of the program: `Object o; o == p` runs `P.==` when `o` is a `P`, so it is a call with
-/// the overrides as its candidates (the SDK's own body is not one: see `calls-notes.md`). The caller leaves out a comparison to
+/// the overrides as its candidates (the SDK's own body is not one: it would add a candidate to every call of a member of `Object` and gain nothing, since the model and `dynamic_dispatch` already cover it). The caller leaves out a comparison to
 /// the literal `null`, which calls no `==` (the language compares to null itself).
 ///
 /// Only `==`: another operator of the SDK (`List.+`, `int.+`) stays a `binop` even when a class of the program overrides it. The

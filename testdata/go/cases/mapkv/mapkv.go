@@ -104,8 +104,8 @@ func (a *archive) read(name string) (*record, error) {
 // that the element of zr.File points to (/File/*/[]/*/Name, five steps). The depth limit (K=3) cuts it to /File/*/[]: the
 // label then stands for the whole *zip.File, which is the value put in the map, and what (*zip.File).Open gives is
 // taken to carry it (access_path_truncated on the path). The name of the entry does not reach the record in truth.
-// Kept as it is (G18 D): not writing the cut cell would lose, without a word, the flow of a container whose field was
-// read deep down and that is then given whole to a sink (scripts/bench/element-notes.md, "G18 D").
+// Kept as it is: not writing the cut cell would lose, without a word, the flow of a container whose field was
+// read deep down and that is then given whole to a sink.
 func ArchiveValue(zr *zip.Reader) {
 	a := openArchive(zr)
 	r, err := a.read("manifest.json")
