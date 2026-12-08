@@ -152,7 +152,7 @@
 - 束縛したメソッドの関数の位置を、Go の `F$bound` と同じに、束ねるメソッドの宣言の位置にした(そのメソッドのファイルを読んでいないとき(SDK)は、今までどおり tear-off の位置)。中のメソッドの呼び出しは、ソースに書かれていないので位置を持たない。tear-off の位置のままだと、rivus-bench の呼び出しの行(`f(1)` → `Box.call`)に合わず、`implicit_no_edge` と `extra` が 2 つずつ増えた。この変更は Dart の tear-off の全部に効く。
 - 測った数(rivus-bench v0.8.0): 既定のフラグで `match` 248 → 249、`match_caveat` 21 → 20。`-numeric-taint` 付きで `match` 544 → 546、`match_caveat` 42 → 40(動いたのは `call-through-ref` と `call-through-ref-string`)。呼び出しは `implicit_edge` 82 → 84(`fixture.dart:80:14` と `82:9` の `Box.call`)で、`extra` は 15 のまま。combos は各文脈で `match` 185 → 186、`match_caveat` 14 → 13、`implicit_edge` 86 → 88。テストは `testdata/dart/cases/implicitcallref`(`cmd/rivus/dart_implicit_call_ref_test.go`)。
 
-#### R. 組み合わせの `ret` の向きだけに出る注(00248)
+#### R. 組み合わせの `ret` の向きだけに出る注(00248。**直した**: G18 PR 4/4、00250、#PR4)
 
 元の行(`fixtures/dart`)には出ず、組み合わせ(`combos/dart/return`)の `assertstatement` の `assert-message` が、8 つの文脈の全部で `match_caveat`(`access_path_truncated`、1 行ずつ。`-numeric-taint` の int の行)になる。`arg` の向きの組み合わせにも、元の行にも無い。**注は、経路の伸びを切った印で、流れは本物**(`assert(…, ctxSrc)` が失敗して `catch` した `e.message` を返す流れは、本当にある)。
 
@@ -160,7 +160,8 @@
 - **K を上げても消えない**: `-k 4`・`-k 5`・`-k 6` で同じ注が `e/*/*/*/*`・`e/*/*/*/*/*`・… と毎回切れる。K=3 の深さが足りないのではなく、経路が回ごとに伸びる。
 - 切り分け(`assertstatement` の `ctxCallE` の本体だけを変えて、同じ規則で走らせた): 型つきの `on AssertionError catch (e)` と `e.message` の読みの両方があるときだけ出る。`throw ctxSrc` を `catch (e)` で `e as int` と受ける形、`(e as dynamic).message`、`on int catch (e)` では出ない。`assert(false, ctxSrc)` でも出る(`d()` や `&&` は関係ない)。
 - 原因の見立て: `internal/taint/transfer.go` の `OpExceptionValue` が、ハンドラの値に、投げた値を 2 通りの形で入れる(`excRoot` の本体と、箱の中の `excRoot/*`。「`e as T` でも `e.field` でも読める」ため)。**この 2 つ目のコピーを外して作った rivus では、8 文脈の注が全部消え、8 つの流れは残った**(測った。ただし、外すと見逃しになる形がありうるので、これは直しではなく原因の確認)。どこで経路が回ごとに伸びるか(`/*` を足す命令の連なり)までは追っていない。
-- 直す案(未検証): 2 つ目のコピーを、投げた値が箱に入るとき(`OpThrow` の `pointerLike`)だけに限る、または記号の要素が `/*` を足し続けないようにする。`on T catch (e)` の `e.field` が見逃しにならないことを、例外のテスト(`cmd/rivus` の `catch` の形)で確かめてから決める。
+- **直したこと(#PR4)**: `transfer.go` の `OpExceptionValue` の 2 つ目のコピー(`excRoot/*` を `e` へ)が、箱の外(`excRoot` の `""` のセル)にある引数の記号の要素(`Param`)を `/*` で延ばして持ち込んでいた。投げた値が箱に入るのは `pointerLike` のとき(`OpThrow`)だけなので、箱の外の記号の要素の `/*` は、箱の中の物ではない。`state.inBox` を立てて `copyLoc` が、その要素を持ち込まないようにした(箱の中の要素と、1 つ目のコピーは今までどおり)。測った結果(rivus-bench v0.13.0、Dart、`-numeric-taint` あり): 組み合わせの `ret` の `assertstatement` `assert-message` の 8 文脈の `match_caveat` が `match` になり(8 行)、元の行・`arg`・既定のフラグ・呼び出しは同じ。例外のテスト `TestThrownObjectFieldsReachTheHandler`(`on T catch (e)` の `e.field`、動的、呼び先の `throw`)は通り、`assert` の `e.message` のテスト(`TestAssertMessageFlowHasNoPathCut`)を足した。
+- 直す案だった(未検証。上の「直したこと」で直した): 2 つ目のコピーを、投げた値が箱に入るとき(`OpThrow` の `pointerLike`)だけに限る、または記号の要素が `/*` を足し続けないようにする。`on T catch (e)` の `e.field` が見逃しにならないことを、例外のテスト(`cmd/rivus` の `catch` の形)で確かめてから決める。
 - 動く行: 組み合わせの Dart の `ret` の 8 文脈で 1 行ずつ = 8 行(`match_caveat` → `match` の見込み)。元の行は動かない。`scripts/benchcmp/README.md` の「注意つきの行の原因ごとの照合」の 5 に、Go の E6・E7・Q と一緒に書いた。
 - 測り方: rivus 6c495e8c、rivus-bench v0.13.0(`b5b2007b`)、Dart の extractor はこのソースから作ったもの。`rules.dart.yaml` と `-numeric-taint` 付き(`gmake bench-flow` と同じフラグ)の `rivus analyze -detail summary` を、`combos/dart/return/fixtures/assertstatement`(rivus-bench の `fixtures/dart/pubspec.yaml` の `rivus_bench_rt` の path を直したワークスペースに置いたもの)に直接かけた。既定のフラグ(`-numeric-taint` なし)の組み合わせは、`ret` に文字列の行が無いので無い。
 

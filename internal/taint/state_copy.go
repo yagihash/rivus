@@ -10,6 +10,9 @@ func (s *state) copyLoc(src, dst Loc, w func(f found) *why) {
 		if s.order != nil && s.unseenAtRead(f) {
 			continue
 		}
+		if s.inBox && f.E.Kind == Param && !pathHasPrefix(f.Cell.Path, src.Path) {
+			continue // not in the box: what a parameter that was thrown as it is holds is not "/*" of it
+		}
 		rel := f.Rel
 		if s.shifted {
 			rel = shiftIdx(rel, s.shiftAt)

@@ -145,6 +145,9 @@ type state struct {
 	// shiftAt: with shifted, the number of the element that the first element of the slice comes to (0: not known, the places are not
 	// kept): append(x, y...) with the length of x known puts the element j of y at n+j (shiftIdx)
 	shiftAt int
+	// inBox: copyLoc is copying what is in the box of a thrown value (OpExceptionValue): a symbolic element of a parameter that is
+	// found in a cell above the box (a value that was thrown with no box) is not extended into it
+	inBox bool
 	// recvBoxed: the receiver of the call being applied is an interface value that holds a
 	// pointer (what it points to lives under "/*"), and the callee takes the pointer itself
 	recvBoxed bool
