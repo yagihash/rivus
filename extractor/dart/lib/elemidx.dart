@@ -38,6 +38,7 @@ final _forCell = Expando<int>('forCell');
 /// _fixedElem of a read `target[idx]`: a place at or after the `for` element of a literal that the variable holds is the cell of
 /// that element (the loop puts any number of elements there, each from its one expression).
 int _readElem(Expression? target, Expression idx) {
+  if (_isMap(target?.staticType)) return target == null || _mapOf(target) == null ? 0 : _constKey(idx);
   final k1 = _fixedElem(target?.staticType, idx);
   if (k1 == 0 || target is! SimpleIdentifier) return k1;
   final v = target.element?.baseElement;
@@ -138,15 +139,15 @@ class _DeclFinder extends RecursiveAstVisitor<void> {
 /// `l[k] = v`, a method of the list) could read or move an element at a place that the cells do not tell: null then.
 ///
 /// [spreadOk]: the list may also be spread into a literal (`...l`) or be the value that an `if (l case [...])` matches.
-Element? _staysHere(TypedLiteral e, {bool spreadOk = false}) {
+Element? _staysHere(TypedLiteral e, {bool spreadOk = false, bool map = false}) {
   final decl = e.parent;
   if (decl is! VariableDeclaration || !identical(decl.initializer, e) || decl.parent?.parent is! VariableDeclarationStatement) return null;
   final v = decl.declaredFragment?.element.baseElement;
   final body = e.thisOrAncestorOfType<FunctionBody>();
   if (v == null || body == null) return null;
-  final uses = _ListUses(v, body, spreadOk);
+  final RecursiveAstVisitor<void> uses = map ? _MapUses(v, body) : _ListUses(v, body, spreadOk);
   body.accept(uses);
-  return uses.ok ? v : null;
+  return (uses is _MapUses ? uses.ok : (uses as _ListUses).ok) ? v : null;
 }
 
 class _ListUses extends RecursiveAstVisitor<void> {
@@ -183,15 +184,94 @@ class _ListUses extends RecursiveAstVisitor<void> {
 /// The list literal that `if (l case [..., ...rest, ...])` matches, when it is known (_listOf): the list pattern is the whole
 /// pattern of the case, and `l` a local list literal that stays here.
 ListLiteral? _matchedLiteral(ListPattern p) {
+  final x = _caseValue(p);
+  return x == null ? null : _listOf(x);
+}
+
+/// The value of `if (x case pattern)` (an `if` statement or element) when the pattern is the whole pattern of the case.
+Expression? _caseValue(DartPattern p) {
   final g = p.parent;
   final c = g is GuardedPattern ? g.parent : null;
   if (c is! CaseClause) return null;
-  final x = switch (c.parent) {
+  return switch (c.parent) {
     IfStatement(:final expression) => expression,
     IfElement(:final expression) => expression,
     _ => null,
   };
-  return x == null ? null : _listOf(x);
+}
+
+/// The key of an entry of a map: the k+1 of the cell when it is an integer literal (of type int) in [0, maxFixedElem), 0 otherwise.
+int _constKey(Expression idx) {
+  var e = idx;
+  while (e is ParenthesizedExpression) {
+    e = e.expression;
+  }
+  final k = e is IntegerLiteral && (e.staticType?.isDartCoreInt ?? false) ? e.value : null;
+  return k == null || k < 0 || k >= maxFixedElem ? 0 : k + 1;
+}
+
+/// Whether the elements of a map literal have a cell of their own by the key (the map holds the cells of its keys, as a list does
+/// by its places): every entry has a different constant integer key (_constKey, at most maxFixedElem entries), and the map is the
+/// value of a local variable that stays here (_MapUses): only a read `m[k]` with a constant key and the whole pattern of an
+/// `if (m case {k: …})` with constant keys read it, so that the cell of a key holds what the literal puts at that key and nothing
+/// else (no write, no `remove`, no call that is given the map, no other key).
+bool _mapCells(TypedLiteral e) => _mapShape(e) && _staysHere(e, map: true) != null;
+
+bool _mapShape(TypedLiteral e) {
+  if (e is! SetOrMapLiteral || !e.isMap || e.elements.isEmpty || e.elements.length > maxFixedElem) return false;
+  final seen = <int>{};
+  for (final el in e.elements) {
+    if (el is! MapLiteralEntry) return false;
+    final k1 = _constKey(el.key);
+    if (k1 == 0 || !seen.add(k1)) return false;
+  }
+  return true;
+}
+
+/// The map literal that a local variable holds for good, when its keys have cells (_mapCells); null otherwise.
+SetOrMapLiteral? _mapOf(Expression x) {
+  while (x is ParenthesizedExpression) {
+    x = x.expression;
+  }
+  if (x is! SimpleIdentifier) return null;
+  final v = x.element?.baseElement;
+  final body = x.thisOrAncestorOfType<FunctionBody>();
+  if (v == null || body == null) return null;
+  final finder = _DeclFinder(v);
+  body.accept(finder);
+  final init = finder.init;
+  return init is SetOrMapLiteral && _mapCells(init) ? init : null;
+}
+
+/// The uses of a local map variable that leave the cells of its keys as the literal made them: a read `m[k]` with a constant
+/// integer key, and `if (m case {k: …, …})` with constant integer keys, in the function itself (not in a closure). Any other use
+/// (a write, `remove`, a call that is given the map, a return, a capture, a read with another key) null the cells.
+class _MapUses extends RecursiveAstVisitor<void> {
+  _MapUses(this.v, this.body);
+
+  final Element v;
+  final FunctionBody body;
+  bool ok = true;
+
+  @override
+  void visitSimpleIdentifier(SimpleIdentifier node) {
+    if (!identical(node.element?.baseElement, v)) return;
+    if (!identical(node.thisOrAncestorOfType<FunctionBody>(), body) || !_cellRead(node)) ok = false;
+  }
+
+  static bool _cellRead(SimpleIdentifier node) {
+    final p = node.parent;
+    bool mapCase(CaseClause? c) {
+      final pat = c?.guardedPattern.pattern;
+      return pat is MapPattern && pat.elements.every((x) => x is MapPatternEntry && _constKey(x.key) != 0);
+    }
+    return switch (p) {
+      IndexExpression() => identical(p.target, node) && !p.inSetterContext() && _constKey(p.index) != 0,
+      IfStatement() => identical(p.expression, node) && mapCase(p.caseClause),
+      IfElement() => identical(p.expression, node) && mapCase(p.caseClause),
+      _ => false,
+    };
+  }
 }
 
 /// Whether the elements of a set literal have a cell of their own: plain expressions (at most maxFixedElem), and the set is the

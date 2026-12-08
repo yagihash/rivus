@@ -1066,13 +1066,15 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
   final plan = _litCells(e, elements);
   final cells = plan?.cells;
   final setCells = !isMap && e is SetOrMapLiteral && _setCells(e, elements);
+  // a map literal with a constant integer key per entry that stays here has a cell per key (elemidx.dart)
+  final mapCells = isMap && _mapCells(e);
   Map<String, Object?> elemAt(int k) => (positional || setCells) && k < maxFixedElem ? {'index': k + 1} : const {};
   void add(CollectionElement el) {
     switch (el) {
       case MapLiteralEntry():
         final k = lowerExpr(f, el.key);
         final v = lowerExpr(f, el.value);
-        f.emit('index_store', args: [d, k, v], at: f.pos(el), more: {'keyed': true});
+        f.emit('index_store', args: [d, k, v], at: f.pos(el), more: {'keyed': true, if (mapCells) ..._elemMore(_constKey(el.key))});
       case Expression():
         final v = lowerExpr(f, el);
         final i = f.constant('int', '$n', null, f.pos(el));

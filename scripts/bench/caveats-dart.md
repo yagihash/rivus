@@ -95,7 +95,7 @@
 | K3 | `extractor/dart` | 2 / 4 | K1・K2 の仕組みで、spread の元が長さの分かるリテラル(関数の中で作って外に出ないもの)なら、その `[k]` を新しいリストの `[位置のずれ + k]` に写す。`...?b` も、`b` がリテラルなら同じ。**直した**(G18、00226。下の「直したこと: K3・K4・M」) |
 | K4 | `extractor/dart` | 1 / 2 | `...rest` は新しいリストなので、元のリストの長さが分かるなら、`rest[k]` = 元の `[k + 前の要素の数]` の `index_load` / `index_store`(`Index` つき)に展開できる。長さが分からないときは、G15 のとおり `view` の `copy`(`[]`)のまま(そうしないと `rest-take` がサイレントな見逃しになる)。**直した**(G18、00226。下の「直したこと: K3・K4・M」) |
 | M | `extractor/dart` | 2 / 4 | `Set` のリテラルにも要素の式ごとのセルを付け、`first` を最初の要素のセル、`last` を全部の要素のセルの合流として読む(重複が消えると、`last` は前の要素になりうる)。**直した**(G18、00226。下の「直したこと: K3・K4・M」) |
-| E1 | `extractor/dart` | 2 / 4 | Go の `internal/frontend/goir/mapelem.go`(#970)と同じ条件で、定数の整数のキーの keyed の `index_load` / `index_store`(map パターン `{2: var v}` を含む)に `Index` を付ける。`internal/taint` は #970 で keyed の `Index` を扱える。map のキーと値は 00200 の範囲なので、そちらと合わせる |
+| E1 | `extractor/dart` | 2 / 4 | Go の `internal/frontend/goir/mapelem.go`(#970)と同じ条件で、定数の整数のキーの keyed の `index_load` / `index_store`(map パターン `{2: var v}` を含む)に `Index` を付ける。`internal/taint` は #970 で keyed の `Index` を扱える。map のキーと値は 00200 の範囲なので、そちらと合わせる。**直した**(G18、00229。下の「直したこと: E1」) |
 | F2 | `internal/taint/seqdart.go` | 1 / 2 | `genYields` が `yield*` を数えない。ループの外の `yield*` 1 つで、その先のジェネレータの `yield` が 1 つなら、1 つと数える |
 | O | `extractor/dart/lib/exprs.dart` | 1 / 2 | `ImplicitCallReference`(`o` を関数の型に入れる)を、`o.call` のメソッドの tear-off と同じに書く(tear-off はもう書ける)。同じフィクスチャの `unsupported_construct` 5 か所も消える。**直した**(G18、00225。下の「直したこと: O」) |
 | P | `internal/taint`(`transfer.go` の `globalNote`) | 2 / 4 | 今は、パッケージ変数・static フィールドの読みに必ず付ける設計。案: 同じ関数で書いたあと、間に呼び出しも `await` も無く読むなら(isolate の中では、その間にほかのコードは走らない)、書いた値だけを見て注を付けない(`top-level-write-read`)。`prefixed-static` は、セッター・ゲッターと、間のゲッターの呼び出しがその変数を書かないことまで要る。Go の `global_var` も同じ注なので、両方の言語の設計として別に決める。いまは推さない |
@@ -129,6 +129,16 @@
   - K4: `if (l case [..., ...var rest, ...])` で `l` が上の形のリテラルなら、`rest` を新しいリスト(`alloc`)にして、`rest[k]` を元の `l[k + 前の要素の数]` として書く(`patterns.dart`)。長さが分からないときは、今のまま `view` の `copy`。
   - M: `Set` のリテラル(要素が全部ふつうの式で 8 個以下、`first`・`last` だけで読む)の要素に、式ごとのセルを付ける(`_setCells`)。`first`・`last` は `dart:core` のモデルのままで、全部のセルを読む(合流。`[k]` のセルだけなので注は付かない)。`for (x in s)` などほかの読みがあれば付けない。
 - 測った数(rivus-bench v0.10.0。手元の Darwin/arm64): 既定のフラグ(`-numeric-taint` なし)で `match` 249 → 254、`match_caveat` 20 → 15。`-numeric-taint` 付きで `match` 546 → 556、`match_caveat` 40 → 30。combos は各文脈で、`-numeric-taint` 付きで `match` 346 → 352、`match_caveat` 26 → 20、既定のフラグ(`flow_default`)で `match` 160 → 163、`match_caveat` 13 → 10。`silent_miss`・`false_positive` は 0 のまま、対照の行は動いていない。動いたのは `spread-all`・`spread-aware`・`rest-take`・`set-first`・`set-last`(と `-string`)。テストは `testdata/dart/cases/litcells`(`cmd/rivus/dart_litcells_test.go`)に足した。注が外れる形(`*N`)と、残る形(元のリストが外に出る、長さが分からない、`Set` を `for` で読む。`*U`)、位置が違えば流れない形(`*C`)。
+
+#### 直したこと: E1(G18、00229)
+
+- `extractor/dart/lib/elemidx.dart`: map のリテラルの定数の整数のキーごとにセル(`Index` = k+1、keyed の `index_store`)を付け、そのキーを読む形に同じ `Index` を付ける。セルを分けるのは、`_mapCells` が次を全部満たすときだけ(Go の `mapelem.go` と同じ考えで、いちばん狭い形)。
+  - リテラルの要素が全部 `key: value` で、キーが全部違う `int` のリテラル(0 以上 8 未満。8 個以下)。
+  - リテラルが、同じ関数の `final m = {…}`(または `var`)の値で、`m` の使いが `m[k]`(`k` は定数。書き込みでない)と、`if (m case {k: …, …})` の全体のパターン(キーが全部定数)だけ。書き込み(`m[k] = v`、ループの中も)、`remove` などのメソッド、ほかの呼び出しへの引数、返す、閉包が捕まえる、定数でないキーの読み、別のキーの読みがあれば、その map は今のまま `[]` と注。
+  - 読みの側は、`_mapOf` が同じ変数の宣言からリテラルを見つけ、同じ `_mapCells` で決める(`exprs.dart` の `m[k]` は `_readElem`、`patterns.dart` の map パターンは `_caseValue`)。書き込みを認めないので、Go の「書き込みが読みに届く道」の分析は要らない。
+- 測った数(rivus-bench v0.13.0。手元の Darwin/arm64、Dart の行だけ): `-numeric-taint` 付き(`gmake bench-flow` と同じフラグ)で `match` 556 → 560、`match_caveat` 30 → 26(`mappat-key`・`mapentry-value` の int と string の 4 行)。既定のフラグ(`BENCH_FLOW_FLAGS=default`。string の行だけ)で `match` 254 → 256、`match_caveat` 15 → 13(`mappat-key-string`・`mapentry-value-string`)。combos は各文脈で、`-numeric-taint` 付きの `match` が 352 → 356(`call` 系 188 → 190 など)、`match_caveat` は 20 → 16・11 → 9、既定のフラグ(`flow_default`)で `match` 163 → 165、`match_caveat` 10 → 8。`silent_miss`・`false_positive`・呼び出しの `extra` は動かず、L の行(`entry-value`・`map-value`)と対照の行も動いていない。
+- テストは `testdata/dart/cases/litcells/lib/mapcells.dart`(`cmd/rivus/dart_litcells_test.go` が `litcells.dart` と一緒に読む)。注が外れる形(リテラルと map パターン、`m[k]` の定数の読み、`if` の要素の中の map パターン)、別のキーを読めば流れない形、残る形(リテラルや読みの定数でないキー、同じキーが 2 つ、`int` でないキー、8 以上のキー、書き込み、ループで書く、`remove`、呼び出しに渡す、パターンのあとに定数でないキーで読む)。
+- 残る穴: 書き込み(`m[k] = v`)のある map と、`switch` で map パターンに合わせる形は、まだ分けない。
 
 #### 直したこと: O(G18、00225)
 
