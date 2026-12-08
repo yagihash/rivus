@@ -164,6 +164,11 @@ Future<void> main() async {
   }
   {
     final r = Rec();
+    final res = <String, String>{}.putIfAbsent('k', () { r.see([]); return 'Ж'; });
+    add('dart:core#Map.putIfAbsent', recv, r, res);
+  }
+  {
+    final r = Rec();
     final res = await Future<String>.value('RECV').then((x) { r.see([x]); return 'Ж'; });
     add('dart:async#Future.then', recv, r, res);
   }
