@@ -5,7 +5,8 @@
 # and `bench-flow-default.sh bench-out/default` wrote when pages.yml measured everything in one job).
 # The artifacts directory has a directory per artifact (actions/download-artifact), named <kind>-<language>:
 #   bench-flow-<lang>          rows.tsv summary.md calls.tsv calls.json calls-summary.md          -> <out>/
-#   bench-combos-<lang>        combos.json combo-rows.tsv combo-calls.tsv summary.md (combos)      -> <out>/ (summary.md: its section of the combos is appended)
+#   bench-combos-<lang>-<dir>  combos.json combo-rows.tsv combo-calls.tsv summary.md (combos)      -> <out>/ (summary.md: its section of the combos is appended;
+#                              <dir> is arg or ret, the direction a job measured: both are needed, and the two are merged into the one combos.json)
 #   bench-flow-default-<lang>  rows.tsv summary.md combos.json combo-rows.tsv                       -> <out>/default/
 #   bench-scale-<lang>         scale.json scale.md (scripts/ci/bench-scale.sh: the scale watch of the language) -> <out>/scale/ (the shapes of every language in one report)
 # The files are data (TSV, JSON, Markdown): nothing in the artifacts is run. A language with a missing artifact or file, a file that is empty, or a commit
@@ -50,7 +51,7 @@ rm -rf "$out"
 mkdir -p "$out/default"
 flow=() combos=() dflt=() scale=()
 for l in "${langs[@]}"; do
-  flow+=("$in/bench-flow-$l") combos+=("$in/bench-combos-$l") dflt+=("$in/bench-flow-default-$l") scale+=("$in/bench-scale-$l")
+  flow+=("$in/bench-flow-$l") combos+=("$in/bench-combos-$l-arg" "$in/bench-combos-$l-ret") dflt+=("$in/bench-flow-default-$l") scale+=("$in/bench-scale-$l")
 done
 
 for kind in flow dflt; do

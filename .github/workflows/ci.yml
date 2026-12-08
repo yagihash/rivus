@@ -782,7 +782,9 @@ jobs:
 
   # The combos of rivus-bench (scripts/ci/bench-combos-measure.sh: benchcmp combos with the flags of `bench-flow`, and their ratchet against
   # scripts/bench/combos-baseline.json): a job of its own, so that `bench-flow` keeps its time (bench-flow (go) was 6 min 38 s with them in it, 2 min 29 s of it
-  # the combos). One job per language that has a ground truth of the combos (Go, Dart, and Rust from rivus-bench v0.8.0). Same condition and same setup as `bench-flow`.
+  # the combos). One job per language that has a ground truth of the combos (Go, Dart, and Rust from rivus-bench v0.8.0) and per direction (`dir`: arg is the
+  # argument direction, ret the return direction of rivus-bench v0.11.0): bench-combos (go) took 6 min 5 s with both, and the return direction of Rust (v0.13.0) will add
+  # to it. Each job measures and checks its direction only (BENCH_COMBOS_DIR); together they check what the one job checked. Same condition and same setup as `bench-flow`.
   bench-combos:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -794,8 +796,10 @@ jobs:
       fail-fast: false
       matrix:
         lang: [go, dart, rust]
+        dir: [arg, ret]
     env:
       BENCH_LANGS: ${{ matrix.lang }}
+      BENCH_COMBOS_DIR: ${{ matrix.dir }}
       DART_SDK: 3.14.2 # the same as the job `bench-flow`
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -860,7 +864,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bench-combos-${{ matrix.lang }}
+          name: bench-combos-${{ matrix.lang }}-${{ matrix.dir }}
           path: bench-out/combos
           if-no-files-found: error
           retention-days: 3

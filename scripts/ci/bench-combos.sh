@@ -13,11 +13,14 @@
 # BENCH_FLOW_FLAGS=default (scripts/ci/bench-flow-default.sh) checks a combos.json of the default flags (the flow rows of type string, without -numeric-taint and
 # without the calls) against the side flow_default of the same baseline (`benchcmp combos-ratchet -default-flags`); a language with no row of type string in
 # this rivus-bench (Rust before its G13-STR) is said, not failed.
-# BENCH_COMBOS_BASELINE names the baseline (for the test).
+# BENCH_COMBOS_BASELINE names the baseline (for the test). BENCH_COMBOS_DIR (both, arg or ret; default both) is the direction the job measured (the jobs of
+# bench-combos in ci.yml measure one each): only that direction is checked, `benchcmp combos-ratchet -dir`, and a pass must name every language in it.
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
 benchcmp=${2:-}
 export BENCH_LANGS=${BENCH_LANGS:-go,dart}
+dir=${BENCH_COMBOS_DIR:-both}
+case "$dir" in both | arg | ret) ;; *) die "BENCH_COMBOS_DIR must be both, arg or ret" ;; esac
 baseline=${BENCH_COMBOS_BASELINE:-scripts/bench/combos-baseline.json}
 case "${BENCH_FLOW_FLAGS:-numeric}" in
   numeric) def_arg=(); title="ラチェット(combos-baseline.json)" ;;
@@ -33,12 +36,17 @@ if [ -z "$benchcmp" ]; then
   go build -o "$benchcmp" ./scripts/benchcmp
 fi
 ratchet_status=0
-ratchet_out=$("$benchcmp" combos-ratchet ${def_arg[@]+"${def_arg[@]}"} -counts "$out/combos.json" -baseline "$baseline" -langs "$BENCH_LANGS" 2>&1) || ratchet_status=$?
+ratchet_out=$("$benchcmp" combos-ratchet ${def_arg[@]+"${def_arg[@]}"} -counts "$out/combos.json" -baseline "$baseline" -langs "$BENCH_LANGS" -dir "$dir" 2>&1) || ratchet_status=$?
 # a pass says every language it compared (or that it has no ground truth): a pass that compared nothing is not a pass
 if [ "$ratchet_status" -eq 0 ]; then
   IFS=, read -ra langs <<<"$BENCH_LANGS"
   # both directions of a language (rivus-bench v0.11.0: "<lang>:ret" is the return direction, which only Go has so far; the others say they have no ground truth)
-  for l in "${langs[@]}" "${langs[@]/%/:ret}"; do
+  case "$dir" in
+    both) names=("${langs[@]}" "${langs[@]/%/:ret}") ;;
+    arg) names=("${langs[@]}") ;;
+    ret) names=("${langs[@]/%/:ret}") ;;
+  esac
+  for l in "${names[@]}"; do
     case "$ratchet_out" in *"$l: "[1-9]*" contexts"* | *"$l: no ground truth"* | *"$l: no row of type string"*) ;; *) ratchet_status=1; ratchet_out="$ratchet_out
 benchcmp combos-ratchet: FAIL (it did not report any context of $l)" ;; esac
   done

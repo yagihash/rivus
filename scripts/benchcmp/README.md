@@ -804,7 +804,7 @@ Pages の build は、Rust を足した最初の main(`f8ea52c4`)から 4 回続
 rivus-bench v0.6.0 から、`combos/<lang>/` に「構文 × 文脈」の行がある(`combo-flow` 6,665 行、`combo-calls` 8,045 行。Go は 9 つの文脈 call、closure、iface、field、elem、file、pkg、generic、ref、Dart は ref を除く 8 つ。Rust は v0.8.0、Dart の 22 の fixture は v0.7.0)。行は `ctx`(文脈)、`combo`(`<lang>-<fixture>@<ctx>`)、`hops` を持つ。`benchcmp combos` はこの行を、値の流れの 7 つ(と暗黙の 2 つ)の分類と呼び出しの分類で数え、**文脈ごと**に集計する。`truth/<lang>/` の行の表・TSV・ラチェットとは混ぜない。
 
 ```
-benchcmp combos -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-calls=false] [-default-flags] [-tsv combo-rows.tsv] [-calls-tsv combo-calls.tsv] [-json combos.json] [-summary FILE]
+benchcmp combos -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-dir arg|ret|both] [-calls=false] [-default-flags] [-tsv combo-rows.tsv] [-calls-tsv combo-calls.tsv] [-json combos.json] [-summary FILE]
 ```
 
 - フィクスチャ 1 つにつき `rivus analyze -graph` を 1 回走らせ、その graph に `rivus graph calls` をかける(フラグは値の流れと同じ `flowFlags()`)。分類の規則は上の「分類」と「呼び出し」のまま。
@@ -817,7 +817,7 @@ benchcmp combos -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-calls=false
 `scripts/bench/combos-baseline.json` は組み合わせの基準のファイル。言語ごと・文脈ごとに、`combos.json`(`benchcmp combos -json`)の数を持ち、`benchcmp combos-ratchet` が判定する。決まりは今の 2 つのラチェットと同じで、それを文脈ごとにしたもの。
 
 ```
-benchcmp combos-ratchet -counts combos.json [-baseline scripts/bench/combos-baseline.json] [-langs go]   判定(CI の bench-combos が呼ぶ)
+benchcmp combos-ratchet -counts combos.json [-baseline scripts/bench/combos-baseline.json] [-langs go] [-dir arg|ret]   判定(CI の bench-combos が呼ぶ)
 benchcmp combos-ratchet -counts combos.json -update                                                      基準を測った数で書き直す(測った言語は全部の欄を書き直し、ほかの言語は残す)
 benchcmp combos-ratchet -base <base の combos-baseline.json> [-baseline <PR のもの>] [-warn]                PR の基準が base の基準より悪くなっていないか
 ```
@@ -838,7 +838,7 @@ benchcmp combos-ratchet -base <base の combos-baseline.json> [-baseline <PR の
   benchcmp combos-ratchet -default-flags -counts default/combos.json [-baseline FILE] [-langs go] [-update]
   ```
 - `-base`: `ratchet -base` と同じ。悪くなった数と、base にあって PR の基準から消えた文脈は失敗。`match_caveat` の動きはログに出すだけ。base にまだファイルが無いときは見送る。定義や正解だけを変える PR(`bench-base-mode.sh` が `warn`)では警告にする(行の一覧は出さない)。
-- CI: 別のジョブ `bench-combos`(`scripts/ci/bench-combos-measure.sh`、言語ごと: Go、Dart、Rust)が `BENCH_COMBOS=only make bench-flow` で組み合わせだけを測り、その `combos.json` に `scripts/ci/bench-combos.sh` をかける。組み合わせの表はジョブのログにも出る。`bench-flow` のジョブ(`BENCH_COMBOS=without`)は組み合わせを測らない。`pages.yml` は、今までどおり `scripts/ci/bench-flow.sh` が `make bench-flow` の測った `combos.json` に `bench-combos.sh` をかける(測り直さない)。結果は `summary.md` の終わりの節「ラチェット(combos-baseline.json)」とログに出る。落ちたときは、測った数を `-update` の形でログに出す(基準の数は CI の実測で書く)。
+- CI: 別のジョブ `bench-combos`(`scripts/ci/bench-combos-measure.sh`、言語 × 向きごと: Go・Dart・Rust の `arg` と `ret` の 6 つ。下の「ジョブ `bench-combos` を向きごとに分ける」)が `BENCH_COMBOS=only make bench-flow` で組み合わせだけを測り、その `combos.json` に `scripts/ci/bench-combos.sh` をかける。組み合わせの表はジョブのログにも出る。`bench-flow` のジョブ(`BENCH_COMBOS=without`)は組み合わせを測らない。`pages.yml` は、今までどおり `scripts/ci/bench-flow.sh` が `make bench-flow` の測った `combos.json` に `bench-combos.sh` をかける(測り直さない)。結果は `summary.md` の終わりの節「ラチェット(combos-baseline.json)」とログに出る。落ちたときは、測った数を `-update` の形でログに出す(基準の数は CI の実測で書く)。
 
 ### 今の行との違い
 
@@ -891,6 +891,12 @@ benchcmp combos-ratchet -base <base の combos-baseline.json> [-baseline <PR の
 この変更の PR(#957)の CI の run 47866959565 で測った数: `bench-flow (go)` 269 秒、`bench-flow (dart)` 255 秒(main の 2 回の run ではそれぞれ 181〜231 秒、132〜172 秒。それぞれ 40〜120 秒増えた)。`bench-flow-default` は go 176 秒・dart 144 秒・rust 159 秒、`bench-flow (rust)` 246 秒で、main と同じくらい。run 全体は 4 分 47 秒で、6 分の目安に収まった。いちばん長いジョブは `bench-flow (go)` になった。
 
 その後、main の `bench-flow (go)` は 5 回のうち 4 回で 6 分を超えた(`a6a74808` の run 47913987516 で 6 分 38 秒。内訳は `rivus` のビルド 41 秒、値の流れ 2 分 28 秒、組み合わせ 2 分 29 秒、呼び出し 49 秒)。組み合わせは CPU で決まる(フィクスチャ 164 個のどれも、依存の標準ライブラリをソースから型検査する。手元の 12 コアで workers 1 → 4 → 8 が 90 → 39 → 35 秒、CPU 時間は 4 workers で user 198 秒・sys 81 秒)。CI のランナー(公開リポジトリの `ubuntu-latest`、4 vCPU)では workers は既に 4 で、並列の数を上げても縮まない。フィクスチャを 1 回の解析にまとめると、解析の範囲が変わって数が変わりうる。そこで組み合わせの測りを別のジョブ `bench-combos`(Go、Dart)に分け、`bench-flow` と並べて走らせる(`ci-ok` が両方を待つ)。数は同じ `benchcmp combos`・同じフラグ・同じ基準で測る。
+
+#### ジョブ `bench-combos` を向きごとに分ける
+
+`bench-combos (go)` が 6 分 5 秒になり、目安の 6 分を超えた(v0.11.0 の Go の `:ret`、#997 の分。v0.13.0 で Rust の `:ret` も入るので、Rust も延びる見込み)。main の最近の CI の run と #1000 の PR の run の `bench-combos (go)` は 239〜357 秒(4 分 0 秒〜5 分 57 秒)、`bench-combos (dart)` は 2 分 0 秒〜3 分 10 秒、`bench-combos (rust)` は 3 分 40 秒〜5 分 11 秒(`gh run view --json jobs` の開始〜終了)。
+
+分け方: matrix を言語 × 向き(`lang: [go, dart, rust]`、`dir: [arg, ret]`)にした。各ジョブは自分の向きだけを測り(`benchcmp combos -dir`、`BENCH_COMBOS_DIR`)、自分の向きだけをラチェットにかける(`benchcmp combos-ratchet -dir`、`scripts/ci/bench-combos.sh` が呼ぶ)。2 つの向きは別の数(`go` と `go:ret`)なので、測る中身・基準のファイル・判定は今までと同じで、6 つのジョブの結果を合わせると、今の 3 つのジョブと同じ判定になる(どの向きの基準も、その向きのジョブが測らなければ「測っていない」で落ちる)。`-base` の検査(PR の基準が base より悪くないか)は、基準のファイル全体を見る検査で、どのジョブでも同じものが走る。Pages の成果物は `bench-combos-<lang>-<arg|ret>` の 2 つで、`pages-merge.sh` が 2 つの `combos.json` を 1 つに合わせる(2 つのどちらが欠けても落ちる)。Rust の `ret` は rivus-bench v0.12.0 までは正解が無く(`no_truth` の `rust:ret`)、すぐ終わる。
 
 ### rivus-bench v0.7.0(Dart の組み合わせが揃った)
 

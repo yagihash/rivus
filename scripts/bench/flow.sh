@@ -26,6 +26,12 @@ case "$combos" in
   with | without | only) ;;
   *) echo "error: BENCH_COMBOS must be with, without or only" >&2; exit 1 ;;
 esac
+# BENCH_COMBOS_DIR (default both): the direction of the combos to measure, arg or ret (CI measures each in a job of its own: scripts/ci/bench-combos-measure.sh)
+combos_dir=${BENCH_COMBOS_DIR:-both}
+case "$combos_dir" in
+  both | arg | ret) ;;
+  *) echo "error: BENCH_COMBOS_DIR must be both, arg or ret" >&2; exit 1 ;;
+esac
 [ -x ./rivus ] || { echo "error: ./rivus is not built (make bench-flow builds it)" >&2; exit 1; }
 
 bench=$(scripts/bench/fetch.sh)
@@ -50,7 +56,7 @@ body=$(mktemp "${TMPDIR:-/tmp}/bench-summary.XXXXXX")
 combos_body=$(mktemp "${TMPDIR:-/tmp}/bench-combos.XXXXXX")
 trap 'rm -f "$body" "$combos_body"' EXIT
 if [ "$combos" != only ]; then
-  go run ./scripts/benchcmp ${BENCH_ANALYSIS_DIR:+-analysis-dir "$BENCH_ANALYSIS_DIR"} -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" ${flags_arg[@]+"${flags_arg[@]}"} -tsv "$out/rows.tsv" -summary "$body"
+  go run ./scripts/benchcmp ${BENCH_ANALYSIS_DIR:+-analysis-dir "$BENCH_ANALYSIS_DIR"} -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" -dir "$combos_dir" ${flags_arg[@]+"${flags_arg[@]}"} -tsv "$out/rows.tsv" -summary "$body"
 fi
 # the combos: the calls are measured with the flags of the calls (rivusFlags), so only in the measurement with them (not with the default flags)
 if [ "$combos" != without ]; then

@@ -7,12 +7,15 @@
 # The numbers are the ones bench-flow.sh measured with the combos in it: the same benchcmp combos, the same flags, the same baseline. pages.yml builds the site
 # from this job's artifact. Rust (rivus-bench v0.8.0) needs what the job bench-flow (rust) needs:
 # the pinned nightly, the Rust extractor (RIVUS_RUST_EXTRACTOR) and RIVUS_UNSAFE_HOST_EXEC=1 (the fixtures are trusted code).
+# BENCH_COMBOS_DIR (both, arg or ret; default both) is the direction to measure: the jobs of bench-combos in ci.yml measure one each (the return direction made
+# bench-combos (go) 6 min 5 s), and the ratchet checks only that direction.
 # The tables of the combos (summary.md: the section of the combos, per language and context) are printed to the log too: CI keeps no file of this job.
 # A measurement that classified no flow row of a language with a ground truth of the combos fails (bench-combos.sh fails too when a language is not reported).
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out/combos}
 rm -rf "$out"
 export BENCH_LANGS=${BENCH_LANGS:-go,dart}
+export BENCH_COMBOS_DIR=${BENCH_COMBOS_DIR:-both}
 work=$(mktemp -d "$TMP_DIR/bench-combos-measure.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 BENCH_COMBOS=only make bench-flow BENCH_OUT="$out"
@@ -27,7 +30,10 @@ for l in "${langs[@]}"; do
     log "combos ($l): no ground truth in this rivus-bench"
     continue
   fi
-  need_nonzero "combo rows classified ($l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l && $2 == "arg" { n++ } END { print n + 0 }' "$out/combo-rows.tsv")"
+  if [ "$BENCH_COMBOS_DIR" != ret ]; then
+    need_nonzero "combo rows classified ($l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l && $2 == "arg" { n++ } END { print n + 0 }' "$out/combo-rows.tsv")"
+  fi
+  [ "$BENCH_COMBOS_DIR" != arg ] || continue
   # the return direction (rivus-bench v0.11.0; the second column of combo-rows.tsv is dir): only Go has it so far, the others are named in no_truth as "<lang>:ret"
   if jq -e --arg l "$l:ret" '(.no_truth // []) | index($l)' "$out/combos.json" >/dev/null; then
     log "combos ($l, ret): no ground truth in this rivus-bench"
