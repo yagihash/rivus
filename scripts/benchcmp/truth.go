@@ -14,7 +14,7 @@ import (
 )
 
 // Pos is a place in a fixture: the file (its base name), the line and the column (1-based, in bytes; 0 when it is not known). The ground truth
-// points at the start of the expression (see README.md); rivus points at the opening parenthesis of a call, which Source.startOf turns into it.
+// points at the start of the expression (see doc.go, "Places"); rivus points at the opening parenthesis of a call, which Source.startOf turns into it.
 type Pos struct {
 	File      string
 	Line, Col int

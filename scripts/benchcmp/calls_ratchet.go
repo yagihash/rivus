@@ -264,14 +264,14 @@ func callsRatchetMain(args []string, stdout, stderr io.Writer) int {
 			for _, s := range bad {
 				fmt.Fprintln(stdout, s)
 			}
-			fmt.Fprintln(stdout, "approve this change only if every moved count is explained in the pull request: see scripts/benchcmp/README.md")
+			fmt.Fprintln(stdout, "approve this change only if every moved count is explained in the pull request: see `go doc ./scripts/benchcmp`")
 			return 0
 		} else if len(bad) > 0 {
 			fmt.Fprintln(stderr, "benchcmp calls-ratchet: FAIL (the baseline of this change is worse than the one of the base)")
 			for _, s := range bad {
 				fmt.Fprintln(stderr, s)
 			}
-			fmt.Fprintln(stderr, "do not loosen the baseline in a change: see scripts/benchcmp/README.md (the baseline is loosened by the user)")
+			fmt.Fprintln(stderr, "do not loosen the baseline in a change: see `go doc ./scripts/benchcmp` (the baseline is loosened by the user)")
 			return 1
 		}
 		fmt.Fprintf(stdout, "benchcmp calls-ratchet: ok (the baseline is not worse than the one of the base; %d languages)\n", len(pr))
