@@ -92,9 +92,9 @@
 | 原因 | 直す場所 | 消える行(既定 / `-numeric-taint`) | 案、または直さない理由 |
 | --- | --- | ---: | --- |
 | K1・K2 | `extractor/dart`(`lib/elemidx.dart` の続き) | **9 / 18** | 下の「推す直し」。**直した**(G18、00224。下の「直したこと」) |
-| K3 | `extractor/dart` | 2 / 4 | K1・K2 の仕組みで、spread の元が長さの分かるリテラル(関数の中で作って外に出ないもの)なら、その `[k]` を新しいリストの `[位置のずれ + k]` に写す。`...?b` も、`b` がリテラルなら同じ | **直した**(G18、00226。下の「直したこと: K3・K4・M」)
-| K4 | `extractor/dart` | 1 / 2 | `...rest` は新しいリストなので、元のリストの長さが分かるなら、`rest[k]` = 元の `[k + 前の要素の数]` の `index_load` / `index_store`(`Index` つき)に展開できる。長さが分からないときは、G15 のとおり `view` の `copy`(`[]`)のまま(そうしないと `rest-take` がサイレントな見逃しになる) | **直した**(G18、00226。下の「直したこと: K3・K4・M」)
-| M | `extractor/dart` | 2 / 4 | `Set` のリテラルにも要素の式ごとのセルを付け、`first` を最初の要素のセル、`last` を全部の要素のセルの合流として読む(重複が消えると、`last` は前の要素になりうる) | **直した**(G18、00226。下の「直したこと: K3・K4・M」)
+| K3 | `extractor/dart` | 2 / 4 | K1・K2 の仕組みで、spread の元が長さの分かるリテラル(関数の中で作って外に出ないもの)なら、その `[k]` を新しいリストの `[位置のずれ + k]` に写す。`...?b` も、`b` がリテラルなら同じ。**直した**(G18、00226。下の「直したこと: K3・K4・M」) |
+| K4 | `extractor/dart` | 1 / 2 | `...rest` は新しいリストなので、元のリストの長さが分かるなら、`rest[k]` = 元の `[k + 前の要素の数]` の `index_load` / `index_store`(`Index` つき)に展開できる。長さが分からないときは、G15 のとおり `view` の `copy`(`[]`)のまま(そうしないと `rest-take` がサイレントな見逃しになる)。**直した**(G18、00226。下の「直したこと: K3・K4・M」) |
+| M | `extractor/dart` | 2 / 4 | `Set` のリテラルにも要素の式ごとのセルを付け、`first` を最初の要素のセル、`last` を全部の要素のセルの合流として読む(重複が消えると、`last` は前の要素になりうる)。**直した**(G18、00226。下の「直したこと: K3・K4・M」) |
 | E1 | `extractor/dart` | 2 / 4 | Go の `internal/frontend/goir/mapelem.go`(#970)と同じ条件で、定数の整数のキーの keyed の `index_load` / `index_store`(map パターン `{2: var v}` を含む)に `Index` を付ける。`internal/taint` は #970 で keyed の `Index` を扱える。map のキーと値は 00200 の範囲なので、そちらと合わせる |
 | F2 | `internal/taint/seqdart.go` | 1 / 2 | `genYields` が `yield*` を数えない。ループの外の `yield*` 1 つで、その先のジェネレータの `yield` が 1 つなら、1 つと数える |
 | O | `extractor/dart/lib/exprs.dart` | 1 / 2 | `ImplicitCallReference`(`o` を関数の型に入れる)を、`o.call` のメソッドの tear-off と同じに書く(tear-off はもう書ける)。同じフィクスチャの `unsupported_construct` 5 か所も消える。**直した**(G18、00225。下の「直したこと: O」) |

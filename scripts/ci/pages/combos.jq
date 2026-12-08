@@ -34,7 +34,7 @@ def combos_section($cov; $h; $sev; $names; $shapes):
         + flowrow($le; "<b>合計</b>"; $f.rows // 0; $f.total // {}; "sum")] | join(""))
   + "</tbody></table>"
   + "<p class=\"sub\">列の印は上の「言語ごとの集計」と同じ分類で、失敗の重い順(左ほど重い)です。印にカーソルを置くと分類の名前が出ます。赤い数字はサイレントな見逃しです。向きは <code>arg</code>(引数の向き: 呼ばれた側の引数から sink に渡す)と <code>ret</code>(戻り値の向き: 呼ばれた側が構文を走らせて結果を返し、呼んだ側が sink に渡す。行の id は <code>&lt;言語&gt;-&lt;fixture&gt;@&lt;文脈&gt;:ret</code>)で、数もラチェットも分けています。"
-  + (if (($c.no_truth // []) | length) > 0 then " 組み合わせの正解が無い言語(" + ($c.no_truth | map(cb_lang + "(" + cb_dir + ")") | join(", ") | cb_esc) + ")は測っていません。" else "" end)
+  + (if (($c.no_truth // []) | length) > 0 then " 組み合わせの正解が無い言語(" + ($c.no_truth | map(if cb_dir == "ret" then cb_lang + " の戻り値" else cb_lang end) | join("、") | cb_esc) + ")は測っていません。" else "" end)
   + ([($c.out_of_scope // {}) | to_entries[] | select(.value > 0) | (.key | cb_lang) + "(" + (.key | cb_dir) + ") " + (.value | tostring) + " 行"] | if length > 0 then " 対象外で数えていない行: " + (join(", ") | cb_esc) + "。" else "" end)
   + "</p>"
   + ($cov.combos_default as $d

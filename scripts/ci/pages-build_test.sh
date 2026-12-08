@@ -165,7 +165,7 @@ grep -q '<tr class="first"><td>go</td><td>arg</td><td>call</td><td class="r">2</
 grep -q '<td class="r ngr">1</td>' "$cbi" || die "the silent_miss of a context is not marked"
 grep -q 'combos-flow.*<th class="r k k-silent_miss" title="サイレントな見逃し"><span class="sw " aria-hidden="true"></span></th><th class="r k k-false_positive"' "$cbi" || die "the classes of the combos are not in the order of the weight"
 grep -q '<div class="mini" role="img" aria-label="サイレントな見逃し 1, 正しく検出 1">' "$cbi" || die "no band of a context"
-grep -q '正解が無い言語(rust(arg))' "$cbi" || die "no note of the languages without truth"
+grep -q '正解が無い言語(rust)' "$cbi" || die "no note of the languages without truth"
 grep -q 'href="latest/combo-rows.tsv"' "$cbi" || die "no link to combo-rows.tsv"
 grep -q 'コミットごとの推移(1)' "$cbi" || die "no history of the combos"
 ! grep -q 'id="combos"' "$t/site/index.html" || die "a section of the combos without combos.json"
@@ -189,7 +189,7 @@ check "combos: silent_miss of a context of the return direction" "$(jq '.combos.
 grep -q '<tr class="first"><td>go</td><td>ret</td><td>call</td><td class="r">3</td>' "$cri" || die "no row of the return direction in the flow table"
 grep -q '<tr class="first"><td>go</td><td>arg</td><td>call</td><td class="r">2</td>' "$cri" || die "the argument direction is not in the flow table next to the return one"
 check "combos: rows of the calls table of the return direction" "$(grep -o '<tr class="[a-z]*"><td>go</td><td>ret</td><td>' "$cri" | wc -l | tr -d ' ')" 4
-grep -q 'dart(ret)' "$cri" || die "the return direction of Dart (no ground truth) is not said"
+grep -q 'dart の戻り値' "$cri" || die "the return direction of Dart (no ground truth) is not said"
 check "combos: the history has the return direction" "$(jq -c '.combos | [.flow["go:ret"].rows, .calls["go:ret"].edge]' "$t/sitecbr/history.jsonl")" '[3,1]'
 grep -q '<td>go</td><td>ret</td><td class="r">3</td>' "$cri" || die "the history does not name the direction"
 # the combos of the default flags (bench-flow-default.sh: default/combos.json, the rows of type string, no calls): coverage.json has them, and the section a table of

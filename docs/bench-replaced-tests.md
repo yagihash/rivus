@@ -1,6 +1,6 @@
 # rivus-bench で置き換えられる既存のテストの一覧
 
-rivus-bench より前からある、正解つきのテストを全部挙げ、rivus-bench の行で置き換えられるかを決めた一覧(2026-12-08、rivus-bench は `scripts/bench/rivus-bench.version` の v0.9.0 で調べた)。置き換えられるものを消す PR は、この一覧に従う。
+rivus-bench より前からある、正解つきのテストを全部挙げ、rivus-bench の行で置き換えられるかを決めた一覧(2026-12-08、rivus-bench は v0.9.0 で調べた。同じ日に、今の main の rivus-bench v0.12.0 と、Dart の litcells の変更(005dc720、G18 の K3・K4・M)に合わせて確かめ直した。下の「v0.12.0 での確かめ直し」)。置き換えられるものを消す PR は、この一覧に従う。
 
 ## 決め方
 
@@ -16,7 +16,7 @@ rivus-bench より前からある、正解つきのテストを全部挙げ、ri
 
 | 区分 | 消す | 一部消す | 残す |
 | --- | --- | --- | --- |
-| Go の case(`testdata/go/cases` 62 dir と、読むテスト) | 0 | 5 テスト(約 12 関数) | それ以外すべて |
+| Go の case(`testdata/go/cases` 62 dir と、読むテスト) | 0 | 3 テスト(4 関数: `overwrite` の `SourceLaterF` `ClosureAfterF`、`constidx` の `KeyF`、`funcvalue` の `Literal`。C 系 7 関数を残すユーザーの決めの後) | それ以外すべて |
 | Dart(`testdata/dart/cases` 12 dir、`numeric`、`dart-curated`、`cmd/rivus/dart_*_test.go`) | 1 ファイル(`dart_exttype_ctor_test.go`) | 8(case 7 dir と `dart_callable_test.go` の `direct`) | それ以外すべて |
 | zoo(`testdata/zoo*`、`zoo_*_test.go`) | 0 | 0 | すべて |
 | それ以外(curated・gcp・scale・dogfood・`internal/**`・`scripts/**`・`extractor/**`) | 0 | 0 | すべて |
@@ -53,6 +53,14 @@ bench 行の分類は、rivus-bench v0.9.0 に対して `make bench-flow`(`-nume
 - 消せるものは Go の 4 関数と Dart の 8 関数・1 ファイルで、どれも数秒に満たない。CI の時間は、測れるほどは変わらない見込み(PR 2 の後の実測は、PR 2 の本文に書く)。
 - 変更前のカバレッジ(`go test -short -count=1 -coverprofile ./...`、sandbox の中): 全体 68.2%。PR 2 の後も 68.2%(Dart のテストは RIVUS_DART 無しで skip されるので、この数には入らない)。
 
+## v0.12.0 での確かめ直し
+
+調べた版は v0.9.0 だったので、今の main(`scripts/bench/rivus-bench.version` の v0.12.0)で確かめた。
+
+- Go: `BENCH_LANGS=go` で `make bench-flow`(`-numeric-taint` つき)を v0.12.0 に対して走らせ、PR 2 で消した Go の行(`amp-alias-string` `capture-by-reference-string` `index-key-string` `param-call-string` `immediate-arg-string`)が、どれも `flow: true` の `match` のままであることを `rows.tsv` で見た。
+- Dart: 消した行の id(`ifel-then` `ifel-skip` `case-bind` `null-aware-elem` `for-3-body` `for-in-elem` `await-for-elem` `for-pattern-bind` `extension-type-arg`)は、v0.12.0 の `truth/dart/` に今もある。`await-for-elem` は `forelement--await-for` のほかに `foreachpartswithdeclaration` にもある。sandbox では Dart を走らせられなかったので、Dart の分類は測り直していない。005dc720 は Dart の 10 行を `match_caveat` から `match` に動かした(`baseline.json` の `match` 546→556、`baseline-default.json` の `match` 249→254)だけで、消した行は PR 2 の時点でもう `match` だった。残した Dart の「一部消す」のうち `seqorder` が `match_caveat` のままかは、同じ理由で測り直していない(消すときに `rows.tsv` で確かめる)。
+- 「判断が要る所」の 4(litcells の行の分類)は、PR 2 で `rows.tsv` を見て確かめ済み。
+
 ## 各テストの判断
 
 次の 4 つの節は、範囲を分けて調べた表。「理由と置き換える rivus-bench の fixture(行)」の列に、同じ形の fixture と行 id を書いてある。
@@ -60,7 +68,7 @@ bench 行の分類は、rivus-bench v0.9.0 に対して `make bench-flow`(`-nume
 
 ---
 
-## A: testdata/go/cases と、それを読むテストの棚卸し(読むだけの調査。リポジトリは触っていない)
+## A: testdata/go/cases と、それを読むテストの棚卸し(読むだけの調査。この節を書いた時点の下調べで、リポジトリのファイルは変えていない)
 
 ### 前提(判断の物差し)
 
@@ -139,9 +147,9 @@ bench 行の分類は、rivus-bench v0.9.0 に対して `make bench-flow`(`-nume
 ### 数の集計
 
 - 消す(全部): 0
-- 一部消す: 5(cellorder、overwrite、constidx、nilselect、funcvalue(要判断)。recover は実質残す)
+- 一部消す: 5(cellorder、overwrite、constidx、nilselect、funcvalue(要判断)。recover は実質残す) ※ C 系を残す決めの後は 3(overwrite、constidx、funcvalue)。
 - 残す: 上の表の残り。case dir は 62 のうち、一部でも消せるのは 5。どれも dir 自体は残る(残りの関数のため)。
-- 一部消す全体で消せるテスト関数は合計 12 前後(`ArrayCopyC` `MethodValueC` `RangeC` / `AmpC` `SourceLaterF` `ClosureC` `ClosureAfterF` / `KeyC` `KeyF` / `NilRecvC` / `ThroughParameter` `Literal`)。
+- 下調べの時点では、一部消す全体で消せるテスト関数は合計 12 前後(`ArrayCopyC` `MethodValueC` `RangeC` / `AmpC` `SourceLaterF` `ClosureC` `ClosureAfterF` / `KeyC` `KeyF` / `NilRecvC` / `ThroughParameter` `Literal`)。C 系 7 関数を残すユーザーの決め(上)の後は、消すのは `SourceLaterF` `ClosureAfterF` `KeyF` `Literal` の 4 関数で、一部消すテストは `overwrite` `constidx` `funcvalue` の 3 つ(`cellorder` と `nilselect` は C 系だけなので、そのまま残る)。
 
 ### いちばん不確かな所
 
@@ -171,7 +179,7 @@ bench 行の分類は、rivus-bench v0.9.0 に対して `make bench-flow`(`-nume
 
 ## B-dart: Dart の旧 ground-truth テストと rivus-bench の対応
 
-調べ方: 読むだけ(リポジトリは未編集、テストは走らせていない)。rivus-bench は `fixtures/dart/<構文>/fixture.dart` と `truth/dart/<構文>.{flow,calls}.jsonl` を直接読んで、形と期待結果を比べた。
+調べ方: 読むだけ(下調べの時点で、テストは走らせていない)。rivus-bench は `fixtures/dart/<構文>/fixture.dart` と `truth/dart/<構文>.{flow,calls}.jsonl` を直接読んで、形と期待結果を比べた。
 ラチェットの守り方: `baseline.json` / `baseline-default.json`(Dart の `match`/`match_caveat`/`silent_miss`/`false_positive` の件数)、`calls-baseline.json`(`edge`/`implicit_edge`/`static_edge`/`silent_miss`/`extra` など)、`combos-baseline.json`。件数のラチェットなので、行を名指しで守るのではなく「その行が `match` / `match_caveat` のまま」であることを件数で守る。
 bench の流れの行は 1 構文につき 1〜2 本の source -> sink で、finding のフィールド・path・kind・順序・件数は見ない。bench の list 系の行は `sink(l[0] + l[1])` のように両方の位置を sink に入れるので、「l[1] には流れない」型の区別は検査していない。
 
@@ -309,7 +317,7 @@ bench の流れの行は 1 構文につき 1〜2 本の source -> sink で、fin
 
 | 対象(テスト関数/ファイル/ディレクトリ) | 判断(消す/一部消す/残す) | 理由と置き換える rivus-bench の fixture(行) |
 | --- | --- | --- |
-| cmd/rivus/bench_curated_test.go: TestCuratedGo, TestCuratedRust, TestCuratedRustOpen(Dart の TestCuratedDart は他担当) | 残す | testdata/go-curated は Gin/Macaron 風の実プロジェクトの形(router group、middleware、ORM、DI、functional options、alias、embedding)。`@miss(<kind>)`/`@fp`/`@noisy(N)` で uncertainty の kind と数を両側から固定する。bench の `callexpr--interface-method`、`structtype--embedded-interface`、`typespec--alias`、`typespec--generic`、`deferstmt--*`、`sendstmt--*`、`errors-*`、combos の context(field/closure/iface/elem/ref)と形は部分的に重なる。ただし (a) 単文の形でプロジェクトの形ではない、(b) kind の検証が無い、(c) go.mod 付きの複数パッケージを見る。rust-curated(`Fn`/`FnMut`/`FnOnce` を helper に渡す、`Box<dyn Fn>`、`?`、別 crate の `shared`、parseable.rs)の近い bench は `expressions-closure-expr-closureexpression--fn/fn-mut/fn-once/move/std-option/std-iterator/std-sort-by`、`callexpression--fn-pointer`。bench の rust は `silent_miss` 360 を許し、`@noisy` の数も見ないので、同じ期待結果ではない。rust-curated-lib(main の無いライブラリ)と rust-curated-ffi(FFI)に近い bench の fixture は無い。`extern` が 1 個あるだけ。 |
+| cmd/rivus/bench_curated_test.go: TestCuratedGo, TestCuratedRust, TestCuratedRustOpen(Dart の TestCuratedDart は B-dart の節で扱う) | 残す | testdata/go-curated は Gin/Macaron 風の実プロジェクトの形(router group、middleware、ORM、DI、functional options、alias、embedding)。`@miss(<kind>)`/`@fp`/`@noisy(N)` で uncertainty の kind と数を両側から固定する。bench の `callexpr--interface-method`、`structtype--embedded-interface`、`typespec--alias`、`typespec--generic`、`deferstmt--*`、`sendstmt--*`、`errors-*`、combos の context(field/closure/iface/elem/ref)と形は部分的に重なる。ただし (a) 単文の形でプロジェクトの形ではない、(b) kind の検証が無い、(c) go.mod 付きの複数パッケージを見る。rust-curated(`Fn`/`FnMut`/`FnOnce` を helper に渡す、`Box<dyn Fn>`、`?`、別 crate の `shared`、parseable.rs)の近い bench は `expressions-closure-expr-closureexpression--fn/fn-mut/fn-once/move/std-option/std-iterator/std-sort-by`、`callexpression--fn-pointer`。bench の rust は `silent_miss` 360 を許し、`@noisy` の数も見ないので、同じ期待結果ではない。rust-curated-lib(main の無いライブラリ)と rust-curated-ffi(FFI)に近い bench の fixture は無い。`extern` が 1 個あるだけ。 |
 | cmd/rivus/bench_scale_test.go: TestScaleSynth(testdata/go-scale/expected/*.json) | 残す | 合成の規模入力(chain、scc、types、widen ...)で、findings の集合、uncertainty の kind、`converged`、passes、reanalyses、summary_elems を ±10% で固定する。bench は perf/ に規模の生成器を持つ(docs/SCALE.md)。rivus 側の ratchet は scripts/scalecmp(倍率の比のゲート)で、値そのものや converged や findings は見ない。PR の `-short` でも走る。 |
 | cmd/rivus/accept_test.go: TestAcceptZoo, TestAcceptCurated, TestAcceptSeesAMissingFinding, TestAcceptSpillZoo, TestAcceptSpillCurated, TestAcceptSpillLoadOrder, TestAcceptSpillFunctionValues | 残す | curated と zoo の注釈を、spill(IR のディスク退避)の経路でも比べる。「欠けた finding を検知できること」のメタテストも含む。bench に spill 経路や、流れを検知する側のテストは無い。 |
 | cmd/rivus/dead_rows_test.go: TestBuiltinRowsAreHitByTheZoo | 残す | built-in モデルの行が zoo か curated のどれかに当たるかを見る(死んだ行の検出)。流れの正解ではない。bench は `-no-builtin-sources-sinks` で測るのでモデルの行は見ない。 |
@@ -325,7 +333,7 @@ bench の流れの行は 1 構文につき 1〜2 本の source -> sink で、fin
 | cmd/rivus/depth_boundary_test.go: TestDepthBoundaryGo, TestDepthSummaryValues | 残す | `-dep-k`/`-k` の深さごとの結果の表と summary の値。bench は既定の深さのみ。 |
 | cmd/rivus/callback_unresolved_test.go, widened_step_test.go | 残す | `callback_param_unresolved` の summary と note、widened output の step note の順序と confidence。文言と summary の項目で、bench に無い。 |
 | cmd/rivus/bodyreplaced_test.go(13 関数), bodyreplaced_rust_test.go | 残す | body_replaced の宣言された本体の扱い、index key、extractor とフィルタの一致、Dart。モデルとキャッシュの仕組みで、流れの正解ではない。 |
-| cmd/rivus/path_omitted_test.go, unwrap_case_test.go(testdata/go-unwrap), paramshare_test.go, unread_test.go | 残す | 長い path の省略の note、callee の無い呼びに付く uncertainty、param source の共有オブジェクト(testdata/go/cases/paramshare は他担当の cases)、読まれないファイル。note・uncertainty の文言を見る。 |
+| cmd/rivus/path_omitted_test.go, unwrap_case_test.go(testdata/go-unwrap), paramshare_test.go, unread_test.go | 残す | 長い path の省略の note、callee の無い呼びに付く uncertainty、param source の共有オブジェクト(testdata/go/cases/paramshare は A の節で扱う cases)、読まれないファイル。note・uncertainty の文言を見る。 |
 | cmd/rivus/auto_rust_test.go, rust_test.go, rust_bigoffset_test.go, rust_callcheck_ir_test.go, rust_closure_id_test.go, rust_reach_test.go, rust_skipped_test.go, rust_tests_default_test.go, extract_rust_test.go, extract_rust_linux_test.go | 残す | Rust の extractor、toolchain、build.rs の確認、大きい offset、到達性、読めない関数の扱い。`TestRustExtractor` は extractor/rust/test/sample の注釈 53 件以上を見るが、extractor の検証で、`OpUnsupported` と FFI の印も確かめる(KEEP「extractor itself」)。bench の rust は `silent_miss` が 360 で、同じ期待結果ではない。 |
 | cmd/rivus/go_outside_test.go, go_project_test.go, go_tests_default_test.go, irspill_test.go, irspill_bigoffset_test.go, irspill_fault_test.go, irspill_lang_test.go, sample_test.go, skill_examples_test.go, skill_test.go | 残す | ビルド設定の外のファイル、project の範囲(workspace/replace)、テストファイルの数え方、IR spill の等価性・故障・大きい offset、`checkSampleFlows` のヘルパ、skill の例。プラミングと文書の整合で、流れの正解ではない。 |
 | cmd/rivus/nosourcessinks_test.go, categories_test.go, resolve_test.go, rulesfifo_test.go, unverified_test.go, notbuiltin_test.go, adoptflags_test.go, models_versions_test.go, oldflags_test.go, flaginfo_test.go, flagsides_test.go | 残す | ルールとフラグ(built-in の無効化、category、resolve/bookmark、LLM モデルの抑制、rules の順序)。bench は built-in もプロジェクトルールも無効にして測る。 |
@@ -334,10 +342,10 @@ bench の流れの行は 1 構文につき 1〜2 本の source -> sink で、fin
 | cmd/rivus/cli_test.go, commands_test.go, completion_test.go, lang_test.go, badflag_exit_test.go, exitincomplete_test.go, emptyinput_test.go, queryincomplete_test.go, addsstats_test.go, passstats_top_test.go(testdata/scc), sigctx_test.go, skip_test.go, offsource_test.go | 残す | CLI の形、終了コード、補完、空入力、不完全な結果の扱い、stats の項目、シグナル。 |
 | cmd/rivus/analyze_graph_test.go, graph_filter_test.go, graph_impls_test.go, graph_lang_test.go, graph_query_test.go, graph_refs_test.go, graph_test.go, graphkey_isolation_test.go | 残す | `graph` サブコマンド、graph DB、index の鍵。 |
 | cmd/rivus/dogfood_test.go(testdata/dogfood) | 残す | rivus 自身の解析。flows の txt を linux と darwin の 2 つ固定する。週 1 回の CI(`RIVUS_DOGFOOD`)でのみ走る。bench にこの形は無い。 |
-| cmd/rivus/exceptions_test.go(testdata/ir/dart) | 残す | 注釈付きの Dart IR を直接読む。Dart は他担当だが、IR 入力の検証なので bench の行では置き換えられない。 |
-| cmd/rivus/dart_*_test.go, dartexe_test.go, dartversion_test.go, zoo_*_test.go, depth_boundary_dart_test.go | 対象外 | 他担当。 |
+| cmd/rivus/exceptions_test.go(testdata/ir/dart) | 残す | 注釈付きの Dart IR を直接読む。Dart の節(B-dart)の範囲だが、IR 入力の検証なので bench の行では置き換えられない。 |
+| cmd/rivus/dart_*_test.go, dartexe_test.go, dartversion_test.go, zoo_*_test.go, depth_boundary_dart_test.go | 対象外 | B-dart と C-zoo の節で扱う。 |
 | internal/taint(cases を読まないもの): absorb, add, applied, bigoffset(Rust の offset)、callrows_method, capstop 以外の unit、guards_chain/eval/std, helper, implicitcalls_dest, kept, kinds, limits, locsbudget, merge, notconverged, outlimit, pathtrunc, provfold, ptralias_deadline, realcode, rope, seqdart, seqmark, skipped, summarydump, transfer, cpu_thread, depuncertain | 残す | 内部関数と不変条件(join、budget、limit、rope、path の切り詰め、Kind の表、guards の評価)、Dart の生成器の手書きの形(seqdart)、`RIVUS_TEST_MODULE` の頑健性(realcode)。内部の挙動で、bench の行では置き換えられない。 |
-| internal/taint(testdata/go/cases を読むが、担当表に名前が無いもの): capcell, capstop, closurebind, globalshold, lenflow, lenshape, ptralias, reach, revisit, sharedstate, unsupported(cases_stdcallsret も) | 残す(暫定。cases 担当の判断を優先) | 私の読み: capcell/closurebind は bench の `closure`/`funclit--*`/combos の closure と形が近いが、`/cap:` の path 要素と note の確認を含む。lenflow は `-numeric-taint` の有無で割れる結果を見て、bench の fmt-* の len 行は numeric のみ。lenshape は len/cap の構造。ptralias は `pointer_alias` の note。reach は reachability のフィールド。sharedstate は Finding.SharedState の証拠。unsupported は `unsupported_construct` の note。いずれも文言・フィールドを見る。 |
+| internal/taint(testdata/go/cases を読むが、担当表に名前が無いもの): capcell, capstop, closurebind, globalshold, lenflow, lenshape, ptralias, reach, revisit, sharedstate, unsupported(cases_stdcallsret も) | 残す(暫定。A の節の判断を優先) | 読み: capcell/closurebind は bench の `closure`/`funclit--*`/combos の closure と形が近いが、`/cap:` の path 要素と note の確認を含む。lenflow は `-numeric-taint` の有無で割れる結果を見て、bench の fmt-* の len 行は numeric のみ。lenshape は len/cap の構造。ptralias は `pointer_alias` の note。reach は reachability のフィールド。sharedstate は Finding.SharedState の証拠。unsupported は `unsupported_construct` の note。いずれも文言・フィールドを見る。 |
 | internal/taint/coarse_test.go(testdata/scccoarse), determinism 用の testdata/scc | 残す | SCC の budget/coarse 化の仕様(note の文言、既定 N、worker 数に依らないこと)。正解の注釈の無い生成物。 |
 | internal/frontend/goir, frontend/gossa, ssabuild, ssacheck, irssa | 残す | Go の SSA/IR 構築の検査と accept の規則(`testdata/go` を読む load_test も)。extractor の単体テスト。 |
 | internal/ir, internal/irspill, internal/extractorhash, internal/graphdb, internal/graphq | 残す | IR のスキーマ、spill、hash、graph DB、グラフ照会。flow の正解ではない。 |
