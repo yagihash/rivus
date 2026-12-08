@@ -6,7 +6,7 @@ import 'package:rivus_dart/extract.dart';
 import 'package:test/test.dart';
 
 // `super.m()` in the body of a mixin reaches what comes next in the order in which each class applies the mixin
-// (G9: scripts/bench/calls-notes.md), not only the member of the `on` type.
+// (a mixin can be applied after another), not only the member of the `on` type.
 void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('rivus-dart-mixsuper'));
