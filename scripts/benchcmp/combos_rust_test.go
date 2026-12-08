@@ -60,7 +60,7 @@ func TestComboLangRust(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"symbol: assert_eq::rt::source", "symbol: assert_eq::rt::sink", "symbol: rivus_bench_rt::rt::sink"} {
+	for _, want := range []string{"symbol: assert_eq::rt::source", "symbol: assert_eq::rt::sink", "symbol: rivus_bench_rt::rt::sink", "symbol: assert_eq::rt::source_string", "symbol: assert_eq::rt::sink_string", "symbol: rivus_bench_rt::rt::sink_string"} {
 		if !strings.Contains(rules, want) {
 			t.Errorf("the rules have no %q:\n%s", want, rules)
 		}

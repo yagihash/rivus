@@ -2,6 +2,8 @@
 # the runtime of the harness as `mod rt`, so the source and the sink of the crate of the fixture are {{.Crate}}::rt::source and {{.Crate}}::rt::sink. The
 # crate of the context pkg (ext/, a path dependency) reaches the runtime through the crate rivus-bench-rt instead (`use rivus_bench_rt::rt::sink`), and
 # the body of a row in that context calls that sink: it is a source and a sink too.
+# The rows of type string (rivus-bench v0.12.0) use `source_string() -> String` and `sink_string(impl AsRef<str>)` of the same runtime: they are a source and a
+# sink of both crates too (without them every string row is a silent_miss that is only the rules' gap).
 # No model of any use is added: the rest is what rivus reads of the code.
 ruleset: rivus/benchcmp-rust-combo@1
 
@@ -10,11 +12,21 @@ sources:
     labels: [bench]
   - symbol: rivus_bench_rt::rt::source
     labels: [bench]
+  - symbol: {{.Crate}}::rt::source_string
+    labels: [bench]
+  - symbol: rivus_bench_rt::rt::source_string
+    labels: [bench]
 
 sinks:
   - symbol: {{.Crate}}::rt::sink
     args: [0]
     category: bench
   - symbol: rivus_bench_rt::rt::sink
+    args: [0]
+    category: bench
+  - symbol: {{.Crate}}::rt::sink_string
+    args: [0]
+    category: bench
+  - symbol: rivus_bench_rt::rt::sink_string
     args: [0]
     category: bench
