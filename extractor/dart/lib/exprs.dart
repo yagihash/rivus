@@ -1115,7 +1115,12 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
       case SpreadElement():
         final v = lowerExpr(f, el.expression);
         final i = f.constant('int', '${n++}', null, f.pos(el));
-        f.emit('index_store', args: [d, i, v], at: f.pos(el));
+        // a map's spread (`{...o}`) puts the keys of o too: all of o is the key and the value, so that `keys` and `values` of the result see it
+        if (isMap) {
+          f.emit('index_store', args: [d, v, v], at: f.pos(el), more: {'keyed': true});
+        } else {
+          f.emit('index_store', args: [d, i, v], at: f.pos(el));
+        }
       case IfElement():
         final cc = el.caseClause;
         if (cc != null) {

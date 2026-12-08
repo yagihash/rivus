@@ -474,8 +474,12 @@ func validateFlows(flows []Flow, what string) error {
 				return fmt.Errorf("%s.flows[%d]: a model has at most one flow with alias (the result is the same storage as one argument)", what, i)
 			}
 		}
-		if _, err := ParseSelector(f.From); err != nil {
+		src, err := ParseSource(f.From)
+		if err != nil {
 			return fmt.Errorf("%s.flows[%d].from: %w", what, i, err)
+		}
+		if f.Alias && src.Cell != "" {
+			return fmt.Errorf("%s.flows[%d]: alias needs the whole argument, not a cell of it", what, i)
 		}
 		to, err := ParseDest(f.To)
 		if err != nil {

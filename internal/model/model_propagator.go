@@ -290,9 +290,6 @@ const (
 // ParseDest parses the destination of a flow: a Selector, or `recv.content` / `argN.content`, the content
 // of a writer (a destination that is not a result).
 func ParseDest(s string) (Selector, error) {
-	if strings.HasSuffix(s, "[]") || strings.HasSuffix(s, "[k]") {
-		return Selector{}, fmt.Errorf("invalid destination %q (a cell can be read from, not written to)", s)
-	}
 	if base, ok := strings.CutSuffix(s, ContentSuffix); ok {
 		sel, err := ParseSelector(base)
 		if err != nil || sel.Kind == SelResult || sel.All {
@@ -304,8 +301,10 @@ func ParseDest(s string) (Selector, error) {
 	return ParseSelector(s)
 }
 
-// ParseSelector parses "recv", "arg0", "args", "result", "result1", "results".
-func ParseSelector(s string) (Selector, error) {
+// ParseSource parses the source of a flow (`from:`): a Selector, or `recv[k]` / `recv[]` / `argN[k]` / `argN[]`, a cell of a
+// collection (Selector.Cell). Only the `from` of a flow that is not an alias reads a cell; every other place that names a
+// position (`calls:`, a destination) takes ParseSelector, which refuses one.
+func ParseSource(s string) (Selector, error) {
 	for _, cell := range []string{"[k]", "[]"} {
 		if base, ok := strings.CutSuffix(s, cell); ok {
 			sel, err := ParseSelector(base)
@@ -316,6 +315,11 @@ func ParseSelector(s string) (Selector, error) {
 			return sel, nil
 		}
 	}
+	return ParseSelector(s)
+}
+
+// ParseSelector parses "recv", "arg0", "args", "result", "result1", "results".
+func ParseSelector(s string) (Selector, error) {
 	switch s {
 	case "recv":
 		return Selector{Kind: SelRecv}, nil

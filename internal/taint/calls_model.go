@@ -239,7 +239,7 @@ func (s *state) suppressedByCut(cc *callCtx, p *model.Propagator, mref *ModelRef
 		if !p.Pure {
 			for _, fl := range p.Flows {
 				to, err1 := model.ParseDest(fl.To)
-				from, err2 := model.ParseSelector(fl.From)
+				from, err2 := model.ParseSource(fl.From)
 				if err1 != nil || err2 != nil || to.Kind != model.SelResult || !(to.All || to.Index == i) {
 					continue
 				}
@@ -278,7 +278,7 @@ func modelRef(symbol, role string, p model.Provenance) *ModelRef {
 
 func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, mref *ModelRef) {
 	for _, fl := range flows {
-		from, err1 := model.ParseSelector(fl.From)
+		from, err1 := model.ParseSource(fl.From)
 		to, err2 := model.ParseDest(fl.To)
 		if err1 != nil || err2 != nil {
 			continue

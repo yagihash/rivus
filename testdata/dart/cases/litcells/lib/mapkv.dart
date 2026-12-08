@@ -27,3 +27,17 @@ void valueToKeysC() {
   m['k'] = source();
   sink(m.keys.first);
 }
+
+// the spread of a map into a map literal keeps the keys and the values of it
+
+void spreadKeyToKeysU(Map<String, String> o) {
+  o[source()] = 'v';
+  final m = {...o};
+  sink(m.keys.first);
+}
+
+void spreadValueToValuesU(Map<String, String> o) {
+  o['k'] = source();
+  final m = {...o};
+  sink(m.values.first);
+}
