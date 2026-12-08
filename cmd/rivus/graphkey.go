@@ -140,7 +140,7 @@ func (k *keyCtx) compute() (*keyResult, error) {
 		// without it is what it was. (The hash of the built-in rules, below, is of their files, left out or not.)
 		cfg["flags.no-builtin-sources-sinks"] = "true"
 	}
-	if o.charTaint && !o.numeric {
+	if o.charTaintOn(langs) {
 		// the elements of an index made with it carry the mark: not one made without it. Set only when on (and when it does
 		// something), so that the key of an index made without it is what it was.
 		cfg["flags.char-taint"] = "true"

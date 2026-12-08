@@ -190,7 +190,7 @@ func (o *analyzeOpts) flagValues(patterns []string) map[string]string {
 		m["no-builtin-sources-sinks"] = "true"
 	}
 	// always written: the default is on, and a file made without it (or by a version before the default) must not be read as made with it
-	m["char-taint"] = fmt.Sprint(o.charTaint && !o.numeric)
+	m["char-taint"] = fmt.Sprint(o.charTaintOn(o.knownLangs()))
 	if len(o.bodyReplaced) > 0 {
 		m["body-replaced"] = strings.Join(sortedUnique(o.bodyReplaced), "\n")
 	}

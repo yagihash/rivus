@@ -87,7 +87,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	opts.FuncTimeout = o.funcTimeout
 	opts.MaxPasses = o.passes
 	opts.NumericTaint = o.numeric
-	opts.CharTaint = o.charTaint && !o.numeric
+	opts.CharTaint = o.charTaintOn(o.knownLangs())
 	if o.charTaint && o.charTaintSet && o.numeric {
 		fmt.Fprintln(os.Stderr, "rivus: -char-taint does nothing with -numeric-taint (which follows every number)")
 	}

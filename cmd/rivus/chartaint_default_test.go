@@ -18,14 +18,21 @@ func TestCharTaintDefaultAndStoredRecord(t *testing.T) {
 		}
 		return o
 	}
-	if o := parse(); !o.charTaint || o.charTaintSet || o.flagValues(nil)["char-taint"] != "true" {
+	if o := parse("-lang", "go"); !o.charTaint || o.charTaintSet || o.flagValues(nil)["char-taint"] != "true" {
 		t.Errorf("default: charTaint=%v set=%v record=%q", o.charTaint, o.charTaintSet, o.flagValues(nil)["char-taint"])
 	}
-	if o := parse("-char-taint=false"); o.charTaint || o.flagValues(nil)["char-taint"] != "false" {
+	if o := parse("-lang", "go", "-char-taint=false"); o.charTaint || o.flagValues(nil)["char-taint"] != "false" {
 		t.Errorf("-char-taint=false: charTaint=%v record=%q", o.charTaint, o.flagValues(nil)["char-taint"])
 	}
-	if o := parse("-numeric-taint"); o.flagValues(nil)["char-taint"] != "false" {
+	if o := parse("-lang", "go", "-numeric-taint"); o.flagValues(nil)["char-taint"] != "false" {
 		t.Errorf("-numeric-taint: the mark does nothing, so it is not recorded as on: %q", o.flagValues(nil)["char-taint"])
+	}
+
+	if o := parse("-lang", "dart"); o.flagValues(nil)["char-taint"] != "false" || o.charTaintOn(nil) {
+		t.Errorf("Dart: the default is not changed: %q", o.flagValues(nil)["char-taint"])
+	}
+	if o := parse("-lang", "dart", "-char-taint"); !o.charTaintOn(nil) {
+		t.Error("-char-taint given with Dart is followed (as before)")
 	}
 
 	adopt := func(stored map[string]string, args ...string) bool {

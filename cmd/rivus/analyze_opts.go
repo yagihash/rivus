@@ -113,6 +113,33 @@ func (o *analyzeOpts) registerLanguages(fs *flag.FlagSet) {
 	kind(fs, "file", "dart-extractor", "rust-extractor", "isolation-read")
 }
 
+// charTaintOn says whether the marks of -char-taint are followed. Given (-char-taint, -char-taint=false) it is what was given; not
+// given it is on only when Go is the only language read (G18: Dart and Rust are not changed; an IR stream of -ir is not Go's), and it
+// does nothing with -numeric-taint. langs are the languages read (nil: not known yet, -lang as it is written).
+func (o *analyzeOpts) charTaintOn(langs []string) bool {
+	if o.numeric || !o.charTaint {
+		return false
+	}
+	if o.charTaintSet {
+		return true
+	}
+	if o.irFile != "" {
+		return false
+	}
+	if langs == nil {
+		langs = strings.Split(o.lang, ",")
+	}
+	return len(langs) == 1 && langs[0] == langGo
+}
+
+// knownLangs are the languages read, when they are decided already (else nil).
+func (o *analyzeOpts) knownLangs() []string {
+	if o.langsDone && o.langsErr == nil {
+		return o.langsOut
+	}
+	return nil
+}
+
 // charTaintValue is the flag -char-taint (on by default): it remembers that it was given.
 type charTaintValue analyzeOpts
 
