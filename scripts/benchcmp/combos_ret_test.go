@@ -122,16 +122,17 @@ func TestCombosRatchetRet(t *testing.T) {
 	}
 }
 
-// TestComboLangDirRet: the return direction is read from combos/<lang>/return (rivus-bench v0.11.0 Go, v0.12.0 Dart); a language without a truth there
-// has no ground truth in that direction, and Rust (G14-RUST, not yet) is refused when it has one, not run as the argument direction.
+// TestComboLangDirRet: the return direction is read from combos/<lang>/return (rivus-bench v0.11.0 Go, v0.12.0 Dart, v0.13.0 Rust); a language without a
+// truth there has no ground truth in that direction.
 func TestComboLangDirRet(t *testing.T) {
 	bench := t.TempDir()
-	if _, ok, err := comboLangDir(registry["dart"], bench, t.TempDir(), dirRet); ok || err != nil {
-		t.Errorf("Dart without combos/dart/return/truth: ok %v, err %v", ok, err)
+	for _, l := range []string{"dart", "rust"} {
+		if _, ok, err := comboLangDir(registry[l], bench, t.TempDir(), dirRet); ok || err != nil {
+			t.Errorf("%s without combos/%s/return/truth: ok %v, err %v", l, l, ok, err)
+		}
 	}
-	writeFiles(t, bench, map[string]string{"combos/rust/return/truth/x.flow.jsonl": "{}\n"})
-	if _, ok, err := comboLangDir(registry["rust"], bench, t.TempDir(), dirRet); ok || err == nil {
-		t.Errorf("Rust with a return truth: ok %v, err %v (it must be refused)", ok, err)
+	if got := comboRoot(bench, "rust", dirRet); !strings.HasSuffix(got, filepath.Join("combos", "rust", "return")) {
+		t.Errorf("comboRoot(rust, ret) = %s", got)
 	}
 	if got := comboRoot(bench, "dart", dirRet); !strings.HasSuffix(got, filepath.Join("combos", "dart", "return")) {
 		t.Errorf("comboRoot(dart, ret) = %s", got)
