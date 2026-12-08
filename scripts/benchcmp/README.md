@@ -821,7 +821,7 @@ benchcmp combos-ratchet -base <base の combos-baseline.json> [-baseline <PR の
 - 良くなった数も、基準を書き直すまで失敗する。基準に無い文脈(や言語)を測った、基準にある文脈を測らなかったときも失敗する。文脈の名前は失敗の行に `go/call flow`、`go/call calls`、`go calls`(`extra`)の形で出る。
 - `-langs`: 言語ごとのジョブ用(`ratchet` と同じ)。組み合わせの正解が無い言語(`combos.json` の `no_truth`。v0.7.0 までの Rust)は、基準に無ければ「正解が無い」と出して通す。基準にあるのに正解が無ければ失敗する。`scripts/ci/bench-langs_test.sh`(基準の言語 = matrix の言語)は、このファイルの言語をジョブ `bench-combos` の matrix(Go、Dart、Rust)と比べる。
 - 呼び出しを測っていない `combos.json`(`-calls=false`、既定のフラグの計測)は、`-default-flags` なしでは読めない。
-- 既定のフラグ(`-default-flags`、rivus-bench v0.9.0 から): `benchcmp combos -default-flags -calls=false` の `combos.json`(型が文字列の行だけ、`-numeric-taint` なし、呼び出しなし)を、同じファイルの文脈の欄 `flow_default` と比べる。判定は値の流れ(`flow`)と同じ 4 つ。失敗の行には `go/call flow_default` の形で出る。`-update` は `flow_default` だけを書き直し、`flow`・`calls`・`extra` は残す(`-default-flags` なしの `-update` は逆に `flow_default` を残す)。型が文字列の行が無い言語(今は Dart と Rust)は、基準に `flow_default` が無ければ「文字列の行が無い」と出して通す。`-base` はどちらの欄も読む。CI ではジョブ `bench-flow-default`(`scripts/ci/bench-flow-default.sh`)が、測った `combos.json` に `BENCH_FLOW_FLAGS=default scripts/ci/bench-combos.sh` をかける(節「ラチェット(combos-baseline.json、既定のフラグ)」)。
+- 既定のフラグ(`-default-flags`、rivus-bench v0.9.0 から): `benchcmp combos -default-flags -calls=false` の `combos.json`(型が文字列の行だけ、`-numeric-taint` なし、呼び出しなし)を、同じファイルの文脈の欄 `flow_default` と比べる。判定は値の流れ(`flow`)と同じ 4 つ。失敗の行には `go/call flow_default` の形で出る。`-update` は `flow_default` だけを書き直し、`flow`・`calls`・`extra` は残す(`-default-flags` なしの `-update` は逆に `flow_default` を残す)。型が文字列の行が無い言語(今は Rust)は、基準に `flow_default` が無ければ「文字列の行が無い」と出して通す。`-base` はどちらの欄も読む。CI ではジョブ `bench-flow-default`(`scripts/ci/bench-flow-default.sh`)が、測った `combos.json` に `BENCH_FLOW_FLAGS=default scripts/ci/bench-combos.sh` をかける(節「ラチェット(combos-baseline.json、既定のフラグ)」)。
   ```
   benchcmp combos-ratchet -default-flags -counts default/combos.json [-baseline FILE] [-langs go] [-update]
   ```
@@ -980,6 +980,25 @@ Go の文字列の組み合わせ、既定のフラグ(`rivus analyze -no-builti
 - 構造的な `false_positive` は 0、余計な辺(`extra`)も 0。`uncertain_false_positive` 72 と `match_caveat` 190 は、`truth/go` の文字列の行と同じ種類の注(E2〜E6、F、G、H、I、J。文脈ごとに 8 と 21)。generic の `match_caveat` 1 行は `functype--param`。
 
 CI の時間: 手元(Darwin/arm64、4 workers)で Go の `benchcmp combos` は `-numeric-taint` 付きで 34 秒 → 42 秒(v0.8.0 → v0.9.0)、既定のフラグで 0 → 29 秒(v0.8.0 では Go のフィクスチャを走らせない)。CI の数は PR の本文に書く。
+
+### rivus-bench v0.10.0(Dart の文字列の組み合わせ、G13-STR-DART)
+
+v0.10.0 で Dart の組み合わせに `type: string` の行が入った(`combo-flow` +2,864、`combo-calls` +3,668。フィクスチャは同じ 179 で、それぞれの終わりに文字列の代表の本体が足された。文脈は 8 つ: call・closure・elem・field・file・generic・iface・pkg。ref は無い)。Rust の文字列の組み合わせ(rivus-bench 00408)は次の版。
+
+- 前からある行は動かない: 手元で Dart の組み合わせを `-numeric-taint` 付きで測り、基準と比べた。動いたのは `match`(186 → 346、文脈ごと +160)、`match_caveat`(13 → 26)、呼び出しの `edge`・`implicit_edge` だけで、`silent_miss`・`false_positive`・`uncertain_*`・`extra` は 0 のまま、増えた分は文字列の行。Go の数(int と文字列)は v0.9.0 の基準のままで、このタスクでは Go の基準を書き換えていない。Rust の組み合わせの `truth/` と int の行は、CI のラチェットが基準と同じであることで確かめる。
+- `-numeric-taint` 付き(ジョブ `bench-combos (dart)`): 値の流れ 3,872 → 6,736 行、呼び出しの正解の行は 8,212(`edge` 6,868、`implicit_edge` 1,344、`silent_miss` 0、`extra` 0)。基準の Dart の `flow`・`calls` を測った数で書き直した。
+- 既定のフラグ(`-numeric-taint` なし。ジョブ `bench-flow-default (dart)`): Dart の文字列の行 2,864(文脈ごと 358)を数える。基準の文脈の欄 `flow_default` に入れた。Pages では節「組み合わせ(文脈ごと)」の表「値の流れ(既定のフラグ、文字列の行)」に Dart の行が出る。
+
+Dart の文字列の組み合わせ、既定のフラグ(`rivus analyze -no-builtin-sources-sinks -no-project-rules`)。文脈 call・closure・elem・field・file・generic・iface・pkg は全部同じ数:
+
+| 言語 | 文脈 | 行 | silent_miss | false_positive | uncertain_miss | uncertain_false_positive | match_caveat | match | control_ok | 暗黙: 検出 | 暗黙: 検出なし |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dart | 各文脈 | 358 | 0 | 0 | 0 | 0 | 13 | 160 | 179 | 4 | 2 |
+| dart | **合計** | 2,864 | 0 | 0 | 0 | 0 | 104 | 1,280 | 1,432 | 32 | 16 |
+
+- `silent_miss` 0、構造的な `false_positive` 0、余計な辺(`extra`)0。直すものは無い。
+- Dart の文字列の行は、`-numeric-taint` の有無で `uncertain_*` が出ない(数値の止まりが無い)。`match_caveat` 13 は文脈ごとに同じ行(int の行の数と同じ)。
+- 手元(Darwin/arm64)の時間: `benchcmp combos` は既定のフラグで 17 秒(2,864 行)、`-numeric-taint` 付きで 19 秒(6,736 行、呼び出し 9,945 行)。CI の時間は PR の本文に書く。
 
 ### G16 のあとの main の組み合わせの数字(G16 の終わりの条件の確認)
 
