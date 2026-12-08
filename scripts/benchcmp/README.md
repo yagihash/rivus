@@ -803,11 +803,11 @@ Pages の build は、Rust を足した最初の main(`f8ea52c4`)から 4 回続
 
 | フラグ | `silent_miss` | `false_positive` | `match` | `match_caveat` |
 | --- | ---: | ---: | ---: | ---: |
-| `-numeric-taint` あり(全 1259 行) | 360 → 113 | 8 → 16 | 256 → 413 | 93 → 93 |
+| `-numeric-taint` あり(全 1259 行) | 360 → 113 | 8 → 16 | 256 → 413 | 93 → 183 |
 | 既定のフラグ(文字列の 525 行) | 299 → 52 | 0 → 8 | 0 → 157 | 0 → 90 |
 
-- G15 の節の「既定のフラグで正しく検出が 0 行(文字列の 525 行のうち `silent_miss` 299)」は、この規則の抜けによるもの: 299 のうち 247 が文字列の規則で `match`(157)と `match_caveat`(90)に動いた。52 は残る(規則の抜けではなく、Rust の解析の見逃し。G19 の材料で、ここでは直していない)。`-numeric-taint` ありでも同じ向きに、`silent_miss` が 247 減り、`match` が 157 増えた(`match_caveat` は動かない)。
-- `false_positive` の +8(どちらのフラグも)は、悪い向きの動き。規則の抜けで `silent_miss` に隠れていた文字列の行が見えるようになったもので、int の行にある Rust の構造的な誤検出 8 件と同じ形の行、という見当(**見当。行ごとの照合はしていない**: CI は `rows.tsv` を残さず、手元では Rust を測れない)。組み合わせの文字列の行は、文脈ごとに `false_positive` 7 で、同じ形。G19 の材料にする。
+- G15 の節の「既定のフラグで正しく検出が 0 行(文字列の 525 行のうち `silent_miss` 299)」は、この規則の抜けによるもの: 299 のうち 247 が文字列の規則で `match`(157)と `match_caveat`(90)に動いた。52 は残る(規則の抜けではなく、Rust の解析の見逃し。G19 の材料で、ここでは直していない)。`-numeric-taint` ありでも同じ向きに、`silent_miss` が 247 減り、`match` が 157 増えた(`match_caveat` は 93 → 183 で、`uncertain_miss` から上がる向きの変化。悪い側は無い)。
+- `false_positive` の +8(どちらのフラグも)は、悪い向きの動き。規則の抜けで `silent_miss` に隠れていた文字列の行が見えるようになったもの。CI のラチェットが出した動いた行(`-numeric-taint` あり)は、8 つのフィクスチャ(`attributes-outerattribute--derive`、`conditional-compilation-cfgattrattribute--derive`、`expressions-field-expr-fieldexpression--deref`・`--field`、`expressions-method-call-expr-methodcallexpression--auto-ref`、`expressions-return-expr-returnexpression--return`、`expressions-tuple-expr-tupleindexingexpression`、`patterns-identifierpattern--ref-mut`)の `ctrl-1` と `ctrl-2` の 16 行で、int の行の構造的な誤検出 8 件と同じフィクスチャ(`ctrl-2` が文字列の行で、新しく見えた 8)という見当(**見当。int の 8 件との行ごとの照合まではしていない**)。組み合わせの文字列の行は、文脈ごとに `false_positive` 7 で、同じ形。G19 の材料にする。
 - 呼び出し(`calls-baseline.json`)と組み合わせの基準は動かさない(ラチェットは基準と同じ)。
 - 基準 `baseline.json`・`baseline-default.json` の Rust を上の数に書き直した。数は CI の実測。
 
