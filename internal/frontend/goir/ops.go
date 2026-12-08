@@ -99,7 +99,7 @@ func (c *conv) call(ci ssa.CallInstruction, v *ssa.Call, cc *ssa.CallCommon, pos
 	}
 	switch {
 	case cc.IsInvoke():
-		in.Callee = &ir.Callee{Kind: ir.CalleeDynamic, Symbol: cc.Method.FullName(), Candidates: c.candidates(ci)}
+		in.Callee = &ir.Callee{Kind: ir.CalleeDynamic, Symbol: cc.Method.FullName(), Candidates: c.candidates(ci), Exact: c.exact(ci)}
 		in.Args = append([]ir.LocalID{c.val(cc.Value)}, c.vals(cc.Args)...)
 	default:
 		switch fn := cc.Value.(type) {
@@ -359,8 +359,8 @@ func (c *conv) candidates(ci ssa.CallInstruction) []ir.FuncID {
 	n := 1
 	if l, ok := c.liftedCall[ci]; ok {
 		n = len(l)
-		for _, ids := range l {
-			out = append(out, ids...)
+		for _, lc := range l {
+			out = append(out, lc.cands...)
 		}
 	}
 	if n > 1 {

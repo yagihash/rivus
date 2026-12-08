@@ -559,6 +559,10 @@ type Callee struct {
 	// Program.FuncTypes (Dart): a function whose type is not a subtype of it cannot be the value. Empty when the
 	// extractor does not say (the type is dynamic or Function, or names a type parameter).
 	FuncType string `json:"func_type,omitempty"`
+	// Exact says that a call through an interface reaches its one candidate for certain: the receiver was made in the
+	// function that holds the call from a value of one concrete type, and nothing else can reach it there (Go:
+	// goir/exactrecv.go). The call carries no dynamic_dispatch. Not in the JSON stream (the spill of the run keeps it).
+	Exact bool `json:"-"`
 }
 
 // Instr is an instruction. Which fields are used depends on Op (see Validate

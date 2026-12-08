@@ -58,7 +58,7 @@
   "uncertainty_kinds": {
     "assumed_call": 9,
     "depth_limit": 54,
-    "dynamic_dispatch": 104,
+    "dynamic_dispatch": 103,
     "global_holds_nothing": 1,
     "reflection": 3,
     "unmodeled_library_call": 30

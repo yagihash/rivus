@@ -1,4 +1,135 @@
-# Dart の「正しく検出(注意つき)」38 行: 原因ごとの一覧
+# Dart の「正しく検出(注意つき)」の行: 原因ごとの一覧
+
+この文書は、Dart の `match_caveat` の行(と `uncertain_*` の行)それぞれの uncertainty の種類と、原因のステップ(どの命令で付いたか)を書き、原因ごとに直し方の案を書く。解析は直さない。
+今の数は「今の数」の節。rivus-bench v0.2.0 の 38 行の記録は、下の「前の数」に残してある。
+
+## 今の数(G18 1: rivus 5e198c3c、rivus-bench v0.7.0)
+
+### 測り方
+
+- rivus 5e198c3c(main、作業ツリーは clean)、rivus-bench v0.7.0(`63a3c462`、`scripts/bench/rivus-bench.version`)。手元の Darwin/arm64。
+- 既定のフラグ: `BENCH_LANGS=dart BENCH_FLOW_FLAGS=default BENCH_COMBOS=without BENCH_ANALYSIS_DIR=<dir> scripts/bench/flow.sh <out>`(`-no-builtin-sources-sinks -no-project-rules`。`-numeric-taint` なし。string の行だけ: 460 行)。
+- `-numeric-taint` 付き: `BENCH_LANGS=dart BENCH_COMBOS=without BENCH_ANALYSIS_DIR=<dir> scripts/bench/flow.sh <out>`(benchcmp の `rivusFlags`。int と string の全部の行: 1137 行)。
+- Dart の extractor は、このソースから `scripts/bench/dart-extractor.sh` で作ったもの。
+- 原因は、行ごとの `analyze` の結果(`BENCH_ANALYSIS_DIR` の `<fixture>.analysis.json`)の、その行の関数を sink に持つ finding の `uncertainties`(種類と位置)と、フィクスチャのソースで決めた。
+
+### 数
+
+| フラグ | `match` | `match_caveat` | `uncertain_miss` | `uncertain_false_positive` | `silent_miss` | `false_positive` | 基準 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 既定(string の行) | 239 | **30** | 0 | 0 | 0 | 0 | `baseline-default.json` の Dart と同じ |
+| `-numeric-taint` 付き(int と string の行) | 526 | **60** | 0 | 0 | 0 | 0 | `baseline.json` の Dart と同じ |
+
+- `-numeric-taint` 付きの 60 行は、既定の 30 行(`<id>-string`)と、同じフィクスチャの int の版(`<id>`)の 30 行。int の行と string の行は、どれも同じ文に同じ種類の注が付く(位置の行番号だけが違う)。だから、下の表は 30 行で書き、行数は「既定 / `-numeric-taint` 付き」で書く。
+- `uncertain_*` の行は、どちらのフラグでも 0。`uncertain-miss.md` の Dart の 4 行は、今は残っていない。
+
+### 結論
+
+- 30 行 = 要素の注(`container_element_imprecision`)26 行 + `global_var` 2 行 + `dynamic_dispatch` 1 行 + `unresolved_callee` 1 行。
+- 要素の注 26 行は、原因のステップで 9 つに分かれる(下の表の F1・F2・K1〜K4・E1・L・M)。注が要らない(区別すれば外れる)のは K1〜K4・E1・M・F2 の 17 行、注が正しくて直さないのは F1・L の 9 行。
+- いちばん多く消える直しは **K1・K2(コレクションのリテラルの `if`・`?x`・`for` の要素の位置。9 行 / 18 行)**。直す場所は `extractor/dart`。同じ仕組みを延ばせば K3・K4・M の 5 行 / 10 行も消える(下の「推す直し」)。
+
+### 30 行の原因
+
+分け方は、Go の一覧(`scripts/benchcmp/README.md` の「既定のフラグの Go の uncertainty つきの行と `match_caveat`」、#970)の記号に合わせた。Go に同じ原因があるものは Go の記号(E1、F、I)を使い、Dart だけの原因は、`element-notes.md` の「Dart」の節の K・L・M を引き継ぎ、O・P を足した(N は「N の形」と紛れるので使わない)。
+
+| 原因(uncertainty の種類) | ステップ | 行数(既定 / `-numeric-taint`) | 行(fixture / 行の id。既定の行は id に `-string` が付く) | 注は |
+| --- | --- | ---: | --- | --- |
+| `container_element_imprecision` | F1. 順: ループ(`for`-in、`await for`)が要素を順に取り出して上書きし、`break` で止まりうる(U の形) | 6 / 12 | forstatement--for-in `forin-first`・`forin-second`、foreachpartswithidentifier `foreachid-first`・`foreachid-second`、forstatement--await-for `awaitfor-first`・`awaitfor-second` | 正しい: どの要素が残るかが、何周目で止まるかで決まる |
+| `container_element_imprecision` | F2. 順: `yield*` を通るジェネレータの要素を `for` で読む(N の形) | 1 / 2 | yieldstatement--yield-star `yield-star-value` | 要らない: 要素は 1 つ。`yield*` を数えないので残っている |
+| `container_element_imprecision` | K1. リストのリテラルの条件つきの要素(`if`、`if case`、`?x`)のあとで、`l.last` を読む | 4 / 8 | ifelement--if `ifel-skip`・`ifel-then`、ifelement--case `case-bind`、nullawareelement `null-aware-elem` | 要らない: 条件つきの要素の位置は決まる。`last` に来うる要素は 2 つで、どちらも分かる |
+| `container_element_imprecision` | K2. リストのリテラルの `for` の要素(`for (;;)`、`for`-in、`await for`、`for` のパターン)を、`l.last` か `l[0]` で読む | 5 / 10 | forelement--for-3 `for-3-body`・`for-3-body-second`、forelement--for-in `for-in-elem`、forelement--await-for `await-for-elem`、forelement--for-pattern `for-pattern-bind` | 要らない: `for` の要素は、どれも本体の 1 つの式から来る |
+| `container_element_imprecision` | K3. spread(`...a`、`...?b`)で作ったリストを `l[0]`・`l[1]` で読む | 2 / 4 | spreadelement `spread-all`・`spread-aware` | 要らない(元のリストの長さが分かるとき): `a`・`b` は長さ 1 のリテラル |
+| `container_element_imprecision` | K4. リストパターンの `...rest` を `rest[0]` で読む | 1 / 2 | restpatternelement `rest-take` | 要らない(元のリストの長さが分かるとき): `rest[0]` は元の `l[1]` |
+| `container_element_imprecision` | E1. map の定数の整数のキー(リテラル `{1: …, 2: …}` と、map パターン `{2: var v}`) | 2 / 4 | mappattern `mappat-key`、mappatternentry `mapentry-value` | 要らない: Go では #970 で外した形 |
+| `container_element_imprecision` | L. 定数でないインデックス・キー(`l[k & 1] = a`、`m[k & 1]`、`{k & 1: a}`) | 3 / 6 | assignmentexpression--index `index-store`、mapliteralentry `entry-value`、setormapliteral--map `map-value` | 正しい: 書く(読む)要素が分からない |
+| `container_element_imprecision` | M. `Set` のリテラルの `first` / `last` | 2 / 4 | setormapliteral--set `set-first`・`set-last` | 要らない: `first` はいつも最初の要素、`last` はどれかの要素 |
+| `dynamic_dispatch` | I. 条件で 2 つの関数リテラルから選んだ関数値の呼び出し(`(g)(a)`) | 1 / 2 | functionexpressioninvocation `invoke-arg` | 正しい: 候補は 2 つで、どちらが呼ばれるかは条件で決まる |
+| `unresolved_callee` | O. 暗黙のコール参照(`call` を持つオブジェクトを関数の型の変数に入れる)を通る呼び出し | 1 / 2 | implicitcallreference `call-through-ref` | 抽出器が構文を式にできていない(`unsupported_construct`)。直せる |
+| `global_var` | P. パッケージ変数・static フィールドに書いて、読み戻す | 2 / 4 | toplevelvariabledeclaration `top-level-write-read`、prefixedidentifier `prefixed-static` | 設計の注: パッケージ変数は共有の状態として、読みに必ず付ける |
+
+(F1 6 + F2 1 + K1 4 + K2 5 + K3 2 + K4 1 + E1 2 + L 3 + M 2 = 26、+ I 1 + O 1 + P 2 = 30。`-numeric-taint` 付きはそれぞれ倍で 60。)
+
+### 行ごとの注の位置
+
+「注の位置」は、既定のフラグの `analyze` の finding の `uncertainties`(行:桁)。ソースは各フィクスチャの `fixture.dart`。int の行(`-numeric-taint` 付きだけ)は、同じ形の文の、ファイルの前のほうの位置に付く。
+
+| 原因 | fixture / id | 注の位置と、その命令 |
+| --- | --- | --- |
+| F1 | forstatement--for-in / forin-first-string | 64:3 `for (final e in [sourceString(), "c20"])` |
+| F1 | forstatement--for-in / forin-second-string | 78:3 `for (final e in ["c10", sourceString()])` |
+| F1 | foreachpartswithidentifier / foreachid-first-string | 63:3 `for (e in [sourceString(), "c20"])` |
+| F1 | foreachpartswithidentifier / foreachid-second-string | 76:3 `for (e in ["c10", sourceString()])` |
+| F1 | forstatement--await-for / awaitfor-first-string | 90:3 `yield a`、88:66 ジェネレータの本体、101:3 `await for (final e in gen…(a, b))`(`yield a; yield b` の 2 回) |
+| F1 | forstatement--await-for / awaitfor-second-string | 113:3 `yield b`、110:67 ジェネレータの本体、123:3 `await for` |
+| F2 | yieldstatement--yield-star / yield-star-value-string | 76:5 `yield* inner(v)`、74:36 `outer` の本体、81:3 `for (final x in outer(a))` |
+| K1 | ifelement--if / ifel-skip-string | 90:14 `[sourceString(), if (c >= 0 && d()) "c20"]`(`l.last`) |
+| K1 | ifelement--if / ifel-then-string | 82:40 `["c10", if (c >= 0 && d()) sourceString()]`(`l.last`) |
+| K1 | ifelement--case / case-bind-string | 74:52 `["", if (o case String v when v != "") v]`(`l.last`) |
+| K1 | nullawareelement / null-aware-elem-string | 64:18 `["", ?n]`(`l.last`) |
+| K2 | forelement--for-3 / for-3-body-string | 53:46 `["", for (var i = 0; i < 1; i++) a + b]`(`l.last`) |
+| K2 | forelement--for-3 / for-3-body-second-string | 62:46(同じ形) |
+| K2 | forelement--for-in / for-in-elem-string | 58:18・58:39 `["", for (final x in src) x]`(`src` は `[a]` か `[]`。`l.last`) |
+| K2 | forelement--await-for / await-for-elem-string | 53:71 `[await for (final x in genv…(a)) x]`、54:14 `l[0]` |
+| K2 | forelement--for-pattern / for-pattern-bind-string | 42:52 `[for (var (x, y) = (a, 0); y < 1; y++) x]`、43:14 `l[0]` |
+| K3 | spreadelement / spread-all-string | 68:14 `[...a, ...?b]`、69:14 `l[0] + l[1]` |
+| K3 | spreadelement / spread-aware-string | 77:20、78:14(同じ形) |
+| K4 | restpatternelement / rest-take-string | 34:16 `rest[0]`(`l = ["c10", sourceString()]`、`[_, ...var rest]`) |
+| E1 | mappattern / mappat-key-string | 31:24 `{1: "c10", 2: sourceString()}`、33:15 `{2: var v}` |
+| E1 | mappatternentry / mapentry-value-string | 31:24、33:15(同じ形) |
+| L | assignmentexpression--index / index-store-string | 51:3 `l[k & 1] = a`、52:13 `l[0]` |
+| L | mapliteralentry / entry-value-string | 68:14 `{0: a, 1: ""}`、69:14 `m[k & 1]` |
+| L | setormapliteral--map / map-value-string | 70:14 `{k & 1: a, 2: ""}`、71:14 `m[0]` |
+| M | setormapliteral--set / set-first-string | 61:22 `<String>{a, b}`(`s.first * 2 + s.last`) |
+| M | setormapliteral--set / set-last-string | 70:25(同じ形) |
+| I | functionexpressioninvocation / invoke-arg-string | 72:16 `(g)(a)`(`g = c >= 0 && d() ? f1 : f2`。候補 2) |
+| O | implicitcallreference / call-through-ref-string | 167:14 `f(a)`(`final String Function(String) f = o;` の 166:37 に `unsupported_construct`: `ImplicitCallReferenceImpl`) |
+| P | toplevelvariabledeclaration / top-level-write-read-string | 57:13 `final r = topflow_…;`(56:3 で `a` を書いた直後の読み) |
+| P | prefixedidentifier / prefixed-static-string | 293:12 `return _s;`(static ゲッター `s`。310:3 で static セッターが `c` を書き、313:13 で読む) |
+
+### 直し方の案と、直さない理由
+
+| 原因 | 直す場所 | 消える行(既定 / `-numeric-taint`) | 案、または直さない理由 |
+| --- | --- | ---: | --- |
+| K1・K2 | `extractor/dart`(`lib/elemidx.dart` の続き) | **9 / 18** | 下の「推す直し」 |
+| K3 | `extractor/dart` | 2 / 4 | K1・K2 の仕組みで、spread の元が長さの分かるリテラル(関数の中で作って外に出ないもの)なら、その `[k]` を新しいリストの `[位置のずれ + k]` に写す。`...?b` も、`b` がリテラルなら同じ |
+| K4 | `extractor/dart` | 1 / 2 | `...rest` は新しいリストなので、元のリストの長さが分かるなら、`rest[k]` = 元の `[k + 前の要素の数]` の `index_load` / `index_store`(`Index` つき)に展開できる。長さが分からないときは、G15 のとおり `view` の `copy`(`[]`)のまま(そうしないと `rest-take` がサイレントな見逃しになる) |
+| M | `extractor/dart` | 2 / 4 | `Set` のリテラルにも要素の式ごとのセルを付け、`first` を最初の要素のセル、`last` を全部の要素のセルの合流として読む(重複が消えると、`last` は前の要素になりうる) |
+| E1 | `extractor/dart` | 2 / 4 | Go の `internal/frontend/goir/mapelem.go`(#970)と同じ条件で、定数の整数のキーの keyed の `index_load` / `index_store`(map パターン `{2: var v}` を含む)に `Index` を付ける。`internal/taint` は #970 で keyed の `Index` を扱える。map のキーと値は 00200 の範囲なので、そちらと合わせる |
+| F2 | `internal/taint/seqdart.go` | 1 / 2 | `genYields` が `yield*` を数えない。ループの外の `yield*` 1 つで、その先のジェネレータの `yield` が 1 つなら、1 つと数える |
+| O | `extractor/dart/lib/exprs.dart` | 1 / 2 | `ImplicitCallReference`(`o` を関数の型に入れる)を、`o.call` のメソッドの tear-off と同じに書く(tear-off はもう書ける)。同じフィクスチャの `unsupported_construct` 5 か所も消える |
+| P | `internal/taint`(`transfer.go` の `globalNote`) | 2 / 4 | 今は、パッケージ変数・static フィールドの読みに必ず付ける設計。案: 同じ関数で書いたあと、間に呼び出しも `await` も無く読むなら(isolate の中では、その間にほかのコードは走らない)、書いた値だけを見て注を付けない(`top-level-write-read`)。`prefixed-static` は、セッター・ゲッターと、間のゲッターの呼び出しがその変数を書かないことまで要る。Go の `global_var` も同じ注なので、両方の言語の設計として別に決める。いまは推さない |
+| F1 | 直さない | — | U の形で、`d()` が何周目で `break` するかで残る要素が変わる。rivus はループの回を数えないので、注は言っているとおり(Go の「順の注」の U の形と同じで、`seqdrop` も外さない形)。消すには、ループを回ごとに分けて追う必要があり、行の割に大きい |
+| L | 直さない | — | `k & 1` は定数でない式で、フィクスチャは「定数で決まらないインデックス・キー」の形として書いている。`final k = 20` を畳めば定数になるが、行の意図に反するし、rivus は局所の `final` を定数として畳まない。注は正しい |
+| I | 直さない(いまは) | — | 候補 2 つ(`f1`、`f2`)はどちらも読んで、値を運ぶ流れは出ている。呼び先が条件で決まることを言う注で、Go の H の `dynamic-first`・`dynamic-second`(2 つの型から選ぶ)と同じ判断が要る。00219(#977)は、受け手の型が 1 つに決まる Go の呼び出しで、この形ではない |
+
+#### 推す直し: K1・K2(リストのリテラルの要素の位置の候補)
+
+- 流れ: `final l = ["", if (c) a]` や `final l = ["", for (…) x]` のように、条件つきの要素や `for` の要素を含むリストのリテラルは、G15 の `[k]` を付けない(`elemidx.dart` の「an element that a spread, an `if` or a `for` puts into a literal is not at a place that is known」)。要素は全部 `[]` に入り、`l.last`(`dart:core#List.last` のモデルは `recv` → `result`)や `l[0]` の読みに要素の注が付く。
+- 直し: 関数の中で作り、外に出ないリスト(呼び出しに渡さない、返さない、閉包が捕まえない、作ったあとに書かない。Go の `mapelem.go` の map の条件と同じ考え)のリテラルについて、`extractor/dart` が、要素の**式**ごとにセル(`Index`)を決める。
+  - 条件の無い要素と、条件の無い要素だけのあとの `if`・`if case`・`?x` の要素は、位置が決まる(`ifel-then` の `sourceString()`、`ifel-skip` の `"c20"`、`null-aware-elem` の `n`、`case-bind` の `v` は、どれもあれば位置 1)。
+  - `for` の要素は、何回回っても本体の 1 つの式の値なので、全部を 1 つのセルに入れる(`for` のあとに要素が続くリテラルは、位置が決まらないので今のまま `[]`)。
+  - 読み(`l[k]`、`l.first`、`l.last`)は、その位置に来うる式のセルの読みを合流(phi)させたものとして書く。`ifel-skip` の `l.last` は位置 0(`sourceString()`)か位置 1(`"c20"`)、`for-3-body` の `l.last` は位置 0(`""`)か `for` のセル、`for-pattern-bind`・`await-for-elem` の `l[0]` は `for` のセルだけ。合流は分岐の合流と同じ「どれかの値」の答えで、要素を区別しないことの注ではない。
+- `internal/taint` は、`[k]` のセルだけを通る経路に注を付けない(`element-notes.md` の A。G15 で Dart の C の 4 行もこれで外れた)ので、変えずに済む見込み。ただし `for` の要素のセルへの書き込みはループの中なので、`seqmark.go` / `seqdart.go` の順の注が付かないかを確かめる(付くなら `seqdart.go` にも手が要る)。
+- 消える行: K1 4 + K2 5 = 既定 9 行、`-numeric-taint` 付き 18 行(`match_caveat` → `match`)。対照(`ctrl-*`)は、読む位置の候補が狭くなるだけなので、`control_ok` から動かない見込み(`[sourceString(), "c20"].last` のような形は、今より精密になる)。
+- 続き: 同じ「リテラルの形から位置の候補を出す」仕組みで、K3(2 / 4)・K4(1 / 2)・M(2 / 4)も消せる。合わせると 14 行 / 28 行。
+
+### 前の 38 行(v0.2.0)から動いた行
+
+前の記録(下の「前の数」、`-numeric-taint` 付きの int の行だけで 38 行)と比べた。
+
+- `match` になった 11 行: A の 6 行(`yield-value`、`async-star-yield`、`sync-star-yield`、foreachpartswithdeclaration `await-for-elem`、`foreachpat-second`、`declared-element`。`internal/taint/seqdart.go` の 1 要素のコレクション)、C の 4 行(`listpat-second`、`list-first`、`list-second`、`assignvar-swap`。G15 の Dart の `[k]`)、`dynamic_dispatch` の `factory-arg-field`(G17 の呼び先の候補の絞り込みのあと。どの PR で外れたかは確かめていない)。
+- 増えた 3 行(rivus-bench v0.2.0 のあとの版で足された行): ifelement--case `case-bind`(K1)、forelement--for-pattern `for-pattern-bind`(K2)、prefixedidentifier `prefixed-static`(P)。
+- 38 − 11 + 3 = 30(int の行。string の行も同じ 30 行)。
+- 前の分け方との対応: 前の A の残り(`yield-star-value`)→ F2、B → F1、D → K1〜K4(と増えた 2 行)、E → E1(定数のキー 2 行)と L(動的なキー 2 行)、F → L、G → M。`unresolved_callee` → O、`global_var` → P、`dynamic_dispatch` の `invoke-arg` → I。
+
+### 数が動いたら
+
+上の測り方で `rows.tsv` の `lang = dart` の `class` が `match_caveat` / `uncertain_miss` / `uncertain_false_positive` の行を取り出し、`BENCH_ANALYSIS_DIR` の `<fixture>.analysis.json` で、その行の関数を sink に持つ finding の `uncertainties` を見る。
+
+## 前の数: rivus-bench v0.2.0 の 38 行(rivus 7dbd460c)
+
+以下は、G5・v0.2.0 のころの記録のまま(数と分け方は、そのときのもの)。今の数は上の節。
 
 > **更新(手順 3: A の注を外した)**: A の 7 行のうち 6 行(yield-value、async-star-yield、sync-star-yield、await-for-elem、foreachpat-second、declared-element)は、`internal/taint/seqdart.go` が注を外して `match` になった。今の Dart は `match` 281、`match_caveat` 34(`baseline.json`)。yield-star-value(#4)だけが、`yield*` を追わない(外せない)ので `match_caveat` のまま。以下の 38 行の表と位置は、外す前に測ったもの。`0:0` だった注には、実際の位置(ループの `for` の位置、ジェネレータの本体の位置)が付くようになった(PR 1/2。注の数は同じ。これまで 0:0 でまとまっていた注が、別の位置の注になる)。
 
@@ -8,21 +139,21 @@
 
 この文書は、38 行それぞれの uncertainty の種類と原因を、行ごとに書く。解析は直さない。直し方は案として書く。
 
-## 確かめ方
+### 確かめ方
 
 - `scripts/bench/flow.sh` が通す `-numeric-taint` つきで測った(benchcmp は常に `-numeric-taint` を渡す)。**既定のフラグ(`-numeric-taint` なし)では測っていない**(フィクスチャの値が `int` なので、既定では数値で止まって流れが出ない)。
 - Dart の extractor は、この rivus のソースから `dart compile exe` したものを `RIVUS_DART_EXTRACTOR` で渡した(PATH にある古い `rivus-dart` は IR の schema が違い、動かない)。
 - 行は `rows.tsv` の `lang = dart`、`class = match_caveat`。付いた注と位置は、同じフラグ・同じ規則(`scripts/benchcmp/rules.dart.yaml`)でフィクスチャごとに `rivus analyze -detail summary` を走らせ、その行の関数の finding の `uncertainties` を読んだ(行:桁)。`0:0` は注に位置が入っていないこと。1 つのフィクスチャに複数の関数があるので、位置の一覧には隣の関数のものも混じる。表には、その行の関数のものだけを書いた。
 - 前の記録(rivus-bench `0b5b654`、13 行)にあった 13 行は、v0.2.0 でも同じ行・同じ注・同じ位置で付いている(下の「前からある 13 行」)。
 
-## 結論
+### 結論
 
 - 38 行 = 要素の注(`container_element_imprecision`)34 行 + `dynamic_dispatch` 2 行 + `unresolved_callee` 1 行 + `global_var` 1 行。
 - v0.2.0 で増えた 25 行(13 → 38)は、要素の注 22 行と、`dynamic_dispatch` 1 行(`invoke-arg`)、`unresolved_callee` 1 行(`call-through-ref`)、`global_var` 1 行(`top-level-write-read`)。
 - 要素の注 34 行は、同じ理由ではなく、原因が 7 つに分かれる(A〜G。下の表)。注が正しいもの 23 行(B・D・E・F・G)、要らないもの 7 行(A)、`[k]` を IR に足せば外れるもの 4 行(C)。
 - 呼び先の解決が原因の行は 3 行(`factory-arg-field` と `invoke-arg` は候補が 2 つあって 1 つに絞れない `dynamic_dispatch`、`call-through-ref` は呼び先が分からない `unresolved_callee`)。`unmodeled_library_call` の行は無い。
 
-## 38 行の一覧
+### 38 行の一覧
 
 | 種類 | 行数 |
 | --- | ---: |
@@ -31,7 +162,7 @@
 | `unresolved_callee`(呼び先が分からない) | 1 |
 | `global_var`(パッケージ変数の読み) | 1 |
 
-### 要素の注 34 行: 7 つの原因
+#### 要素の注 34 行: 7 つの原因
 
 コレクションの要素を通る流れで、どの要素かを区別できない(Dart の IR に定数インデックス `[k]` が無く、`index_load` / `index_store` が要素を `[]` にまとめる。`elemidx.go` は Go のみ)ために付く。注の文言は「the elements of the container are not told apart, and writes through other references to it are not followed」。
 
@@ -47,7 +178,7 @@
 
 (A 7 + B 6 + C 4 + D 10 + E 4 + F 1 + G 2 = 34。)
 
-#### 行ごとの注の位置
+##### 行ごとの注の位置
 
 「注の位置」は、`rivus analyze` の finding の `uncertainties`(行:桁)。ソースは `fixture.dart`。
 
@@ -88,7 +219,7 @@
 | G | setormapliteral--set / set-first | 43:19 `<int>{a, b}`(`s.first * 2 + s.last`) |
 | G | setormapliteral--set / set-last | 52:22(同じ形) |
 
-#### 原因ごとの説明
+##### 原因ごとの説明
 
 - **A(7 行、注は要らない)**: `yield` は 1 回で、`for` / `await for` の本体は `r = x` とスカラーを上書きするか、読んだ値をシンクに渡すだけで、コンテナに書かない。全部の要素を和集合で見るだけなので、順番にも位置にも結果が依らない。declared-element は 1 要素のリスト(`[a]`)を回す。不確かに見せているだけで、Go の N の形(`element-notes.md` の「順の注」)と同じ。
 - **B(6 行、注は正しい)**: ループの本体が毎回 `x = e` と(または `e` に直接)上書きし、`d()` で `break` する。何周目で止まるかで、`x`(または `e`)に残る要素が変わる。first は 1 番目の要素が、second は 2 番目の要素が、止まらなければ残る。順番が結果に効く U の形で、注は言っていることのとおり。
@@ -98,7 +229,7 @@
 - **F(1 行、注は正しい)**: `l[k & 1] = a` の `k & 1` は、定数ではない。書く要素が 0 か 1 かが分からないので、`l[0]` を読んでも同じ要素とは言えない。
 - **G(2 行、注は正しい)**: `Set` は要素にインデックスのセルを持たない。`s.first` / `s.last` は挿入順で、どの要素かは位置の言葉でしか言えない。
 
-### `dynamic_dispatch` 2 行
+#### `dynamic_dispatch` 2 行
 
 | 行 | 注の位置 | 候補 | 原因 |
 | --- | --- | --- | --- |
@@ -107,15 +238,15 @@
 
 どちらも、注が消えるのは、候補を 1 つに絞れたとき、または Dart でも複数の候補の注を別に扱うと決めたとき。
 
-### `unresolved_callee` 1 行
+#### `unresolved_callee` 1 行
 
 - implicitcallreference / call-through-ref(`flow_call_through_ref`): 126:14 `f(a)` に `unresolved_callee`(「the called function is not known」)。`final int Function(int) f = o;`(`o` は `call` を持つ `Fx`)は、`o` から関数の型への暗黙のコール参照で、extractor がこの構文(`ImplicitCallReferenceImpl`、125:31)を式にできず `unsupported_construct` を出す。そのために `f` の呼び先が分からない。同じ関数の finding の `uncertainties` には `unresolved_callee` が付き、全体の `uncertainties` には `unsupported_construct` も付く。流れは `a` が `r` に渡る形で出ている(match)ので、注は流れを隠さないが、呼び先は解けていない。直すのは extractor 側(暗黙のコール参照を、`Fx.call` の呼び出しに展開する)で、この文書の範囲の外。
 
-### `global_var` 1 行
+#### `global_var` 1 行
 
 - toplevelvariabledeclaration / top-level-write-read(`flow_top_level_write_read`): 30:13 `final r = topflow_top_level_write_read;` に `global_var`(「the value is read from the package variable ...」)。パッケージ変数 `topflow_top_level_write_read` に `a` を書いて読み戻す。候補は書き手の 2 つ(`flow_top_level_write_read`、初期化子 `topflow_top_level_write_read$init`)。ほかの関数が書くかは、閉じた世界のこの範囲で見ているだけで、パッケージ変数は共有の状態なので、注が付く。流れそのものは出ている(match)。
 
-## 前からある 13 行(0b5b654 の記録との照合)
+### 前からある 13 行(0b5b654 の記録との照合)
 
 前の記録の 13 行は、v0.2.0 で、同じ行・同じ uncertainty の種類・同じ注の位置で付いている。照合した位置:
 
@@ -133,11 +264,11 @@
 
 分類は前の記録(N の形 6 + `[k]` で直る 1 + `[k]` だけでは直らない 5 + `dynamic_dispatch` 1)と同じで、いまの A の 6 行(declared-element を除く)、C の 1 行(listpat-second)、D の 4 行(ifel 2、spread 2)と E の 1 行(mappat-key)、`dynamic_dispatch` 1 行に当たる。
 
-## 履歴: 最初の版から 13 行までの 6 行
+### 履歴: 最初の版から 13 行までの 6 行
 
 最初の版(rivus f994a661)は 19 行だった。6 行が消えたのは、G1(候補が 1 つのインスタンスメンバの呼び出しを static にする)、G3(本体の無いコンストラクタ)、G4(primary constructor)による。`unmodeled_library_call` と `unresolved_callee` の行は、そのとき 0 になった。`unresolved_callee` の行は、v0.2.0 で `call-through-ref` が入って 1 行になった(上の節)。G2(抽象ゲッターの実装が、サブクラスのフィールドの暗黙のゲッターで、メソッドの実装に数えられない)は、factory-arg-field を `no implementation is known`(候補 0)から、`call through an interface or function value`(候補 2)に変えた。
 
-## ほかの文書との関係
+### ほかの文書との関係
 
 - 要素の注 34 行の分け方(A〜G)は、`element-notes.md` の「Dart(34 行)」の表と同じで、そこに Go の原因表(A〜J)との対応(C は Go の A、E は Go の B など)が書いてある。
 - `uncertain_miss`(Dart 4 行)は `uncertain-miss.md`。この 38 行には入らない。
