@@ -1,11 +1,3 @@
-// Command scalecmp runs rivus on the inputs of goscalegen or of rivus-bench (gen-scale) at sizes N, 2N, (4N), collects the counts of
-// work that depend on the input only, and gates the ratio of a doubling: a shape that was linear and
-// is not any more fails. The time and the memory are written down and never gated.
-//
-//	go run ./scripts/scalecmp -rivus ./rivus [-config scripts/scalecmp/shapes.json] [-json out.json] [-only scc,dyn] [-bench <rivus-bench>]
-//
-// The Markdown goes to stdout, the JSON (one measurement: one line of a history) to -json. Exit 0: every
-// gate passed; 1: a gate failed; 2: it could not measure (no shape, rivus failed, a count is missing).
 package main
 
 import (

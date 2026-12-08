@@ -36,7 +36,7 @@
 #   "combos" (coverage.json, a field added with schema still 1): the combos of rivus-bench (combos/<lang>/: the syntax of a row inside a context), from combos.json of the
 #                  artifact (benchcmp combos, written by bench-flow.sh): {"rivus_flags", "languages", "no_truth", "flow":{"<lang>":{"rows", "total":{<class>:n},
 #                  "contexts":{"<ctx>":{"rows", "classes":{<class>:n}}}}}, "calls":{"<lang>":{"total":{<count>:n}, "contexts":{"<ctx>":{<count>:n}}}}, "out_of_scope"}
-#                  (scripts/benchcmp/README.md). null for an artifact without it. The line of history.jsonl of a commit with it has "combos": {"flow":{"<lang>":{"rows",
+#                  (`go doc ./scripts/benchcmp`). null for an artifact without it. The line of history.jsonl of a commit with it has "combos": {"flow":{"<lang>":{"rows",
 #                  "total":{<class>:n}}}, "calls":{"<lang>":{<count>:n}}} (the totals per language, without the contexts; a line without it was measured before: unknown, not 0).
 #                  The page has a section of it (scripts/ci/pages/combos.jq: the tables per language and context, and the history), none for an artifact without it.
 #   "combos_default" (coverage.json, a field added with schema still 1): the same of default/combos.json (bench-flow-default.sh: the flow rows of type string, measured

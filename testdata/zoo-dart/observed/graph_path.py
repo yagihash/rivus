@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A trial of docs/DESIGN-observed-calls.md (OBS-2; not run by CI): for each observed edge that the graph does not have,
+"""A trial (not run by CI; the steps are in the docstring of compare.py): for each observed edge that the graph does not have,
 asks `rivus graph path` from the function that holds the call to the function that was called, and says what the graph
 answers: reachable, or "no path" with exhaustive true (the answer that is wrong when the call really happened).
 

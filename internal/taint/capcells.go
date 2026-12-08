@@ -1,6 +1,6 @@
 package taint
 
-// The values that a closure captured, carried by the closure value (G18, scripts/bench/capture-unbound.md, case 2).
+// The values that a closure captured, carried by the closure value (a flow through a captured value is not lost where the closure is called away from the place that made it).
 //
 // A closure that is called in another function than the one that made it (returned, passed as an argument, the body of
 // a range over a function) is called where the values it captured are not at hand. So that they are, the place that

@@ -15,7 +15,7 @@ import (
 var rivusFlags = []string{"-no-builtin-sources-sinks", "-no-project-rules", "-numeric-taint"}
 
 // defaultFlags (-default-flags) measures with the flags a user gives by default: without -numeric-taint, and only the rows of type "string" (see
-// README.md, "Flags"). The int rows are not measured then: the value of an int row is followed only with -numeric-taint.
+// doc.go, "Default flags"). The int rows are not measured then: the value of an int row is followed only with -numeric-taint.
 var defaultFlags bool
 
 // flowFlags are the flags of rivus analyze of this measurement: rivusFlags, less -numeric-taint with -default-flags.

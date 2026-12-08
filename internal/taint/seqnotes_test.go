@@ -91,7 +91,7 @@ func TestSequenceUncertainties(t *testing.T) {
 // callee's summary at the call, and the note of the `go` is on the effects that the call carries into the caller's locals, not
 // on a package variable. The read carries a `global_var` note that lists the writers (the callee among them), which is what says
 // that the writer is another goroutine's work; a `concurrency` note on it would change the notes of findings, which is a change of
-// the analysis, not a check (scripts/bench/false-positives-go.md). This pins the state as it is.
+// the analysis, not a check. This pins the state as it is.
 func TestGlobalWrittenByGoCalleeHasGlobalNote(t *testing.T) {
 	prog := loadIR(t, testutil.Testdata(), "./cases/seqorder/...")
 	rules := testutil.Rules(t)
