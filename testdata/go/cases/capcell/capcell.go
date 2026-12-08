@@ -1,6 +1,6 @@
 // Package capcell holds closures that are called in another function than the one that made them: returned, passed as
 // an argument, the body of a range over a function. The values they captured are carried by the closure value (the
-// /cap cells: G18, scripts/bench/capture-unbound.md).
+// /cap cells).
 package capcell
 
 import (

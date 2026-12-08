@@ -129,7 +129,7 @@ func baselineAgainstBaseMain(basePath, prPath string, warn bool, rowsPath string
 		for _, s := range bad {
 			fmt.Fprintln(stderr, s)
 		}
-		fmt.Fprintln(stderr, "do not loosen the baseline in a change: see scripts/benchcmp/README.md (the baseline is loosened by the user)")
+		fmt.Fprintln(stderr, "do not loosen the baseline in a change: see `go doc ./scripts/benchcmp` (the baseline is loosened by the user)")
 		return 1
 	}
 	if gone := goneLanguages(base, pr); len(gone) > 0 {
@@ -157,7 +157,7 @@ func baselineAgainstBaseMain(basePath, prPath string, warn bool, rowsPath string
 			fmt.Fprintln(stdout, "  "+s)
 		}
 	}
-	fmt.Fprintln(stdout, "approve this change only if every moved row is explained in the pull request: see scripts/benchcmp/README.md")
+	fmt.Fprintln(stdout, "approve this change only if every moved row is explained in the pull request: see `go doc ./scripts/benchcmp`")
 	return 0
 }
 

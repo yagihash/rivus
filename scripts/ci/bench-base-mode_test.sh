@@ -6,7 +6,7 @@ mode() { printf '%s' "$1" | scripts/ci/bench-base-mode.sh; }
 check() { [ "$(mode "$2")" = "$1" ] || die "bench-base-mode: want $1 for: $2"; }
 check warn $'scripts/benchcmp/compare.go\nscripts/bench/baseline.json\n'
 check warn $'scripts/bench/rivus-bench.version\nscripts/bench/baseline.json\n'
-check warn $'scripts/benchcmp/README.md\nscripts/bench/rivus-bench.version\n'
+check warn $'scripts/benchcmp/doc.go\nscripts/bench/rivus-bench.version\n'
 check fail $'scripts/benchcmp/compare.go\ninternal/flow/x.go\n'
 check fail $'scripts/bench/rivus-bench.version\ncmd/rivus/main.go\n'
 check fail $'scripts/benchcmp/a.go\ngo.mod\n'
