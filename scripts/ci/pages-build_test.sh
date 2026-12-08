@@ -176,6 +176,22 @@ jq '.flow["a<b"] = .flow.go' "$t/cb/combos.json" > "$t/cbx/combos.json"
 scripts/ci/pages-build.sh "$t/cbx" "$t/sitecbx" >/dev/null 2>&1 || die "a special language name in combos.json failed"
 grep -q '<td>a&lt;b</td>' "$t/sitecbx/index.html" || die "the language name of the combos is not escaped"
 ! grep -q '<td>a<b</td>' "$t/sitecbx/index.html" || die "a language name of the combos is in the page as it is"
+# the combos of the default flags (bench-flow-default.sh: default/combos.json, the rows of type string, no calls): coverage.json has them, and the section a table of
+# its own with the languages that have such rows (dart, with none, is left out); an artifact without it has null and no such table
+check "combos_default without the file" "$(jq -c '.combos_default' "$t/sitecb/coverage.json")" null
+! grep -q 'id="combos-flow-default"' "$cbi" || die "a table of the combos of the default flags without default/combos.json"
+mk "$t/cbd" cbdd; cp "$t/cb/combos.json" "$t/cbd/"; mkdir -p "$t/cbd/default"
+printf '{"rivus_flags":["-no-project-rules"],"languages":["dart","go"],"no_truth":[],"flow":{"dart":{"rows":0,"total":{},"contexts":{}},"go":{"rows":3,"total":{"match":1,"silent_miss":2},"contexts":{"call":{"rows":3,"classes":{"match":1,"silent_miss":2}}}}},"calls":null,"out_of_scope":{"go":4,"dart":5}}\n' > "$t/cbd/default/combos.json"
+scripts/ci/pages-build.sh "$t/cbd" "$t/sitecbd" >/dev/null 2>&1 || die "an artifact with default/combos.json failed"
+check "combos_default: silent_miss of a context" "$(jq '.combos_default.flow.go.contexts.call.classes.silent_miss' "$t/sitecbd/coverage.json")" 2
+cdi=$t/sitecbd/index.html
+grep -q 'id="combos-flow-default"' "$cdi" || die "no table of the combos of the default flags"
+check "combos_default: rows of the table (a context and the total, go only)" "$(sed -n 's/.*<table id="combos-flow-default">\(.*\)<\/table><p class="sub">型が文字列の行の無い.*/\1/p' "$cdi" | grep -o '<tr class="[a-z]*"><td>[a-z]*</td>' | sort -u | tr -d '\n')" '<tr class="first"><td>go</td><tr class="sum"><td>go</td>'
+grep -q '<code>rivus analyze -no-project-rules</code>(<code>-numeric-taint</code> なし)' "$cdi" || die "the flags of the combos of the default flags are not said"
+grep -q 'href="latest/default/combos.json"' "$cdi" || die "no link to default/combos.json"
+[ -s "$t/sitecbd/latest/default/combos.json" ] || die "default/combos.json is not in latest/"
+printf '[]\n' > "$t/cbd/default/combos.json"
+! scripts/ci/pages-build.sh "$t/cbd" "$t/sitecbd2" >/dev/null 2>&1 || die "a default/combos.json without flow passed"
 printf '[]\n' > "$t/cb/combos.json"
 ! scripts/ci/pages-build.sh "$t/cb" "$t/sitecb2" >/dev/null 2>&1 || die "a combos.json without flow passed"
 # An artifact from before the fields (rows.tsv with 10 columns) and an old history line without them: unknown, not 0, and the page is built.

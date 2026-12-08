@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"sort"
@@ -29,10 +30,13 @@ type ComboCallsBaseline struct {
 	StaticEdge       int `json:"static_edge"`
 }
 
-// ComboContextBaseline is a context of a language: the counts of its flow rows and of its calls rows. A side is null when the context has no row of it.
+// ComboContextBaseline is a context of a language: the counts of its flow rows and of its calls rows (measured with -numeric-taint, as bench-flow), and
+// those of its flow rows of type string measured with the default flags (flow_default: benchcmp combos -default-flags, as bench-flow-default; checked by
+// combos-ratchet -default-flags). A side is null when the context has no row of it.
 type ComboContextBaseline struct {
-	Flow  *Baseline           `json:"flow,omitempty"`
-	Calls *ComboCallsBaseline `json:"calls,omitempty"`
+	Flow        *Baseline           `json:"flow,omitempty"`
+	Calls       *ComboCallsBaseline `json:"calls,omitempty"`
+	FlowDefault *Baseline           `json:"flow_default,omitempty"`
 }
 
 // ComboLangBaseline is a language of the file: extra (the edges of rivus that the ground truth of the combos does not have; they have no context) and
@@ -54,11 +58,23 @@ func comboKey(lang, ctx, side string) string {
 }
 
 // counts flattens the file into guarded counts, one entry per language and context and side (and one for the extra of a language). With langs, only
-// those languages are read.
-func (f CombosRatchetFile) counts(langs []string) countSet {
+// those languages are read. def reads the side of the default flags (flow_default) only; without it, that side is left out (and a language that has
+// no other side has no entry, not even its extra).
+func (f CombosRatchetFile) counts(langs []string, def bool) countSet {
 	out := countSet{}
 	for l, b := range f {
 		if langs != nil && !slices.Contains(langs, l) {
+			continue
+		}
+		if def {
+			for ctx, c := range b.Contexts {
+				if c.FlowDefault != nil {
+					out[comboKey(l, ctx, sideFlowDefault)] = RatchetFile{"": *c.FlowDefault}.counts()[""]
+				}
+			}
+			continue
+		}
+		if !b.has(false) {
 			continue
 		}
 		out[comboKey(l, "", "calls")] = metrics{{"extra", b.Extra, false}}
@@ -76,16 +92,16 @@ func (f CombosRatchetFile) counts(langs []string) countSet {
 	return out
 }
 
-// caveats returns match_caveat of every context that has flow rows, by the key of counts.
-func (f CombosRatchetFile) caveats(langs []string) map[string]int {
+// caveats returns match_caveat of every context that has flow rows (def: flow rows of the default flags), by the key of counts.
+func (f CombosRatchetFile) caveats(langs []string, def bool) map[string]int {
 	out := map[string]int{}
 	for l, b := range f {
 		if langs != nil && !slices.Contains(langs, l) {
 			continue
 		}
 		for ctx, c := range b.Contexts {
-			if c.Flow != nil {
-				out[comboKey(l, ctx, "flow")] = c.Flow.MatchCaveat
+			if fl, side := c.flowSide(def); fl != nil {
+				out[comboKey(l, ctx, side)] = fl.MatchCaveat
 			}
 		}
 	}
@@ -94,19 +110,27 @@ func (f CombosRatchetFile) caveats(langs []string) map[string]int {
 
 // comboMeasured is what the check reads of combos.json: the guarded counts, the languages that have no ground truth of the combos in the checkout
 // (no_truth; they were not measured, and that is not a failure), and the rows of each measured language (for the line of a pass).
+// Default: the counts were measured with the default flags (benchcmp combos -default-flags; File holds the side flow_default only), and NoRows names
+// the languages that have no flow row of type string in the checkout (not measured, and that is not a failure while the baseline has none of them).
 type comboMeasured struct {
 	File    CombosRatchetFile
 	NoTruth []string
 	Rows    map[string]int
 	Lines   map[string]int
+	Default bool
+	NoRows  []string
 }
 
 // ReadComboCounts reads combos.json (the output of benchcmp combos -json). It fails when the calls were not measured (-calls=false: the ratchet guards
 // them), and when a measured language has no flow row or no line of the ground truth of the calls (nothing was measured).
-func ReadComboCounts(r io.Reader) (comboMeasured, error) {
+// With def, it reads a combos.json of the default flags (readDefaultComboCounts).
+func ReadComboCounts(r io.Reader, def bool) (comboMeasured, error) {
 	var j comboJSON
 	if err := json.NewDecoder(r).Decode(&j); err != nil {
 		return comboMeasured{}, err
+	}
+	if def {
+		return readDefaultComboCounts(j)
 	}
 	if j.Calls == nil {
 		return comboMeasured{}, errors.New("combos.json has no calls (benchcmp combos -calls=false): the ratchet of the combos guards them")
@@ -189,15 +213,19 @@ func CheckCombosRatchet(base CombosRatchetFile, now comboMeasured, langs []strin
 	var bad []string
 	if langs != nil {
 		for _, l := range langs {
-			_, inBase := base[l]
+			inBase := base[l].has(now.Default)
 			_, inNow := now.File[l]
-			if !inBase && !inNow && !slices.Contains(now.NoTruth, l) {
+			if !inBase && !inNow && !slices.Contains(now.NoTruth, l) && !slices.Contains(now.NoRows, l) {
 				bad = append(bad, fmt.Sprintf("%s: it is in -langs, but it is neither in the baseline nor measured", l))
 			}
 		}
 	}
-	bad = append(bad, checkCounts(base.counts(langs), now.File.counts(nil), combosUpdateHint)...)
-	b, n := base.caveats(langs), now.File.caveats(nil)
+	hint := combosUpdateHint
+	if now.Default {
+		hint = combosDefaultUpdateHint
+	}
+	bad = append(bad, checkCounts(base.counts(langs, now.Default), now.File.counts(nil, now.Default), hint)...)
+	b, n := base.caveats(langs, now.Default), now.File.caveats(nil, now.Default)
 	var changed []string
 	for k, v := range b {
 		if w, ok := n[k]; ok && v != w {
@@ -206,7 +234,7 @@ func CheckCombosRatchet(base CombosRatchetFile, now comboMeasured, langs []strin
 	}
 	if len(changed) > 0 {
 		sort.Strings(changed)
-		bad = append(append(append(bad, caveatHead), changed...), combosUpdateHint)
+		bad = append(append(append(bad, caveatHead), changed...), hint)
 	}
 	return bad
 }
@@ -214,10 +242,10 @@ func CheckCombosRatchet(base CombosRatchetFile, now comboMeasured, langs []strin
 // CheckCombosBaselineAgainstBase: a pull request must not make combos-baseline.json worse than the one of its base; see checkCountsAgainstBase. A context
 // (or a side of one) of the base that is gone fails.
 func CheckCombosBaselineAgainstBase(base, pr CombosRatchetFile) []string {
-	return checkCountsAgainstBase(base.counts(nil), pr.counts(nil))
+	return checkCountsAgainstBase(base.allCounts(), pr.allCounts())
 }
 
-// combosRatchetMain is `benchcmp combos-ratchet -counts combos.json [-baseline FILE] [-langs L] [-update]`, and
+// combosRatchetMain is `benchcmp combos-ratchet -counts combos.json [-baseline FILE] [-langs L] [-default-flags] [-update]`, and
 // `benchcmp combos-ratchet -base BASE_FILE [-baseline FILE] [-warn]`; it returns the exit code. A pass says which languages it compared, with their
 // contexts and rows.
 func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
@@ -229,6 +257,7 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
 	warn := fs.Bool("warn", false, "with -base: a baseline that is worse is a warning, not a failure")
 	langsFlag := fs.String("langs", "", "check only these languages (comma-separated; a job that measures a subset of them)")
+	def := fs.Bool("default-flags", false, "-counts is a combos.json of the default flags (benchcmp combos -default-flags): check or update the side flow_default")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -244,12 +273,14 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 	switch {
 	case langs != nil && (*update || *baseBaseline != ""):
 		return usage("-langs cannot be used with -update or -base")
+	case *def && *baseBaseline != "":
+		return usage("-default-flags cannot be used with -base (it reads every side)")
 	case *warn && *baseBaseline == "":
 		return usage("-warn needs -base")
 	case *baseBaseline != "" && (*update || *countsPath != ""):
 		return usage("-base cannot be used with -update or -counts")
 	case *baseBaseline == "" && *countsPath == "":
-		return usage("usage: benchcmp combos-ratchet -counts combos.json [-baseline FILE] [-langs L] [-update]\n       benchcmp combos-ratchet -base BASE_BASELINE [-baseline FILE] [-warn]")
+		return usage("usage: benchcmp combos-ratchet -counts combos.json [-baseline FILE] [-langs L] [-default-flags] [-update]\n       benchcmp combos-ratchet -base BASE_BASELINE [-baseline FILE] [-warn]")
 	}
 	fail := func(err error) int {
 		fmt.Fprintln(stderr, "benchcmp combos-ratchet:", err)
@@ -262,7 +293,7 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
-	now, err := ReadComboCounts(f)
+	now, err := ReadComboCounts(f, *def)
 	f.Close()
 	if err != nil {
 		return fail(err)
@@ -276,9 +307,7 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return fail(err)
 		}
-		for l, b := range now.File {
-			merged[l] = b
-		}
+		mergeComboUpdate(merged, now)
 		out, err := os.Create(*basePath)
 		if err == nil {
 			err = WriteCombosBaseline(out, merged)
@@ -305,12 +334,23 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 	}
 	var parts []string
 	for _, l := range sortedKeys(now.File) {
-		parts = append(parts, fmt.Sprintf("%s: %d contexts, %d flow rows, %d calls lines", l, len(now.File[l].Contexts), now.Rows[l], now.Lines[l]))
+		if now.Default {
+			parts = append(parts, fmt.Sprintf("%s: %d contexts, %d flow rows of type string", l, len(now.File[l].Contexts), now.Rows[l]))
+		} else {
+			parts = append(parts, fmt.Sprintf("%s: %d contexts, %d flow rows, %d calls lines", l, len(now.File[l].Contexts), now.Rows[l], now.Lines[l]))
+		}
 	}
 	for _, l := range now.NoTruth {
 		parts = append(parts, fmt.Sprintf("%s: no ground truth of the combos in this rivus-bench (not measured)", l))
 	}
-	fmt.Fprintf(stdout, "benchcmp combos-ratchet: ok (the same as the baseline; %s)\n", strings.Join(parts, "; "))
+	for _, l := range now.NoRows {
+		parts = append(parts, fmt.Sprintf("%s: no row of type string in the combos of this rivus-bench (not measured)", l))
+	}
+	what := "the same as the baseline"
+	if now.Default {
+		what += ", the default flags"
+	}
+	fmt.Fprintf(stdout, "benchcmp combos-ratchet: ok (%s; %s)\n", what, strings.Join(parts, "; "))
 	return 0
 }
 
@@ -327,7 +367,9 @@ func combosAgainstBaseMain(basePath, prPath string, warn bool, stdout, stderr io
 		fmt.Fprintln(stderr, "benchcmp combos-ratchet:", err)
 		return 1
 	}
-	b, p := base.caveats(nil), pr.caveats(nil)
+	b, p := base.caveats(nil, false), pr.caveats(nil, false)
+	maps.Copy(b, base.caveats(nil, true))
+	maps.Copy(p, pr.caveats(nil, true))
 	var moved []string
 	for k, v := range b {
 		if w, ok := p[k]; ok && v != w {

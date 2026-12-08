@@ -130,8 +130,8 @@ footer { margin-top: 48px; color: var(--mute); font-size: 14px; }
 /* the section of the combos (combos.jq): a table per measurement, the rows of a language start with a rule and end with their total */
 .trend h3 { margin: 4px 0 6px; }
 .trend h3 ~ h3 { margin-top: 28px; }
-#combos-flow, #combos-calls { margin-top: 8px; }
-#combos-flow tr.first td, #combos-calls tr.first td { border-top: 2px solid var(--rule); }
-#combos-flow tr.sum td, #combos-calls tr.sum td { border-bottom: 2px solid var(--ink); font-weight: 600; }
-#combos-flow td.bar { width: 18%; min-width: 140px; vertical-align: middle; }
-#combos-flow th .sw { margin: 0; }
+#combos-flow, #combos-flow-default, #combos-calls { margin-top: 8px; }
+#combos-flow tr.first td, #combos-flow-default tr.first td, #combos-calls tr.first td { border-top: 2px solid var(--rule); }
+#combos-flow tr.sum td, #combos-flow-default tr.sum td, #combos-calls tr.sum td { border-bottom: 2px solid var(--ink); font-weight: 600; }
+#combos-flow td.bar, #combos-flow-default td.bar { width: 18%; min-width: 140px; vertical-align: middle; }
+#combos-flow th .sw, #combos-flow-default th .sw { margin: 0; }

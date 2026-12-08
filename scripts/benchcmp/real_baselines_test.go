@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -212,6 +213,11 @@ func TestRealCombosBaseline(t *testing.T) {
 		if got := CheckCombosRatchet(base, comboMeasured{File: CombosRatchetFile{l: b}}, []string{l}); len(got) != 0 {
 			t.Errorf("combos, -langs %s: %v", l, got)
 		}
+		if b.has(true) {
+			if got := CheckCombosRatchet(base, comboMeasured{File: CombosRatchetFile{l: b}, Default: true}, []string{l}); len(got) != 0 {
+				t.Errorf("combos, -default-flags -langs %s: %v", l, got)
+			}
+		}
 	}
 	// every number of the file, moved by one: the ratchet of its language fails
 	var raw map[string]any
@@ -252,7 +258,9 @@ func TestRealCombosBaseline(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := CheckCombosRatchet(base, comboMeasured{File: CombosRatchetFile{p[0]: now[p[0]]}}, []string{p[0]}); len(got) == 0 {
+		// a count of flow_default is judged by the check of the default flags (combos-ratchet -default-flags)
+		def := slices.Contains(p, sideFlowDefault)
+		if got := CheckCombosRatchet(base, comboMeasured{File: CombosRatchetFile{p[0]: now[p[0]]}, Default: def}, []string{p[0]}); len(got) == 0 {
 			t.Errorf("combos-baseline.json: %s moved by one, but the ratchet passed: the field is not judged", strings.Join(p, "."))
 		}
 	}
