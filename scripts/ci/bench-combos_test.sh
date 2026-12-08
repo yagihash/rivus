@@ -75,4 +75,23 @@ run go "$t/benchcmp" && die "a worse match of go:ret passed"
 grep -q 'go:ret/call flow: match 3 -> 2 (worse)' "$t/log" || die "the worse count of go:ret is not named: $(cat "$t/log")"
 combos 2 >"$t/out/combos.json"
 run go "$t/benchcmp" && die "a measurement without go:ret passed while the baseline has it"
+# a job of one direction (BENCH_COMBOS_DIR=arg|ret, as the matrix of bench-combos in ci.yml): it checks that direction only, with the baseline of both
+rundir() { # rundir <dir>: the script on $t/out for the direction, with a fresh summary.md
+  echo "# summary" >"$t/out/summary.md"
+  env -u BASE_SHA BENCH_LANGS=go BENCH_COMBOS_DIR="$1" BENCH_COMBOS_BASELINE="$t/baseline.json" scripts/ci/bench-combos.sh "$t/out" "$t/benchcmp" >"$t/log" 2>&1
+}
+retcombos 3 >"$t/out/combos.json"
+jq '.flow |= with_entries(select(.key == "go")) | .calls |= with_entries(select(.key == "go")) | .out_of_scope |= with_entries(select(.key == "go")) | .languages = ["go"] | .no_truth = ["go:ret"]' "$t/out/combos.json" >"$t/arg.json"
+jq '.flow |= with_entries(select(.key == "go:ret")) | .calls |= with_entries(select(.key == "go:ret")) | .out_of_scope |= with_entries(select(.key == "go:ret")) | .languages = ["go:ret"] | .no_truth = ["go"]' "$t/out/combos.json" >"$t/ret.json"
+cp "$t/arg.json" "$t/out/combos.json"
+rundir arg || { cat "$t/log"; die "the argument direction alone failed"; }
+grep -q 'go: 1 contexts' "$t/log" || die "the argument job did not name go: $(cat "$t/log")"
+rundir ret && die "the argument measurement passed as the return direction"
+cp "$t/ret.json" "$t/out/combos.json"
+rundir ret || { cat "$t/log"; die "the return direction alone failed"; }
+grep -q 'go:ret: 1 contexts, 4 flow rows, 3 calls lines' "$t/log" || die "the return job did not name go:ret: $(cat "$t/log")"
+rundir arg && die "the return measurement passed as the argument direction"
+jq '.flow["go:ret"].contexts.call.classes.match = 2' "$t/ret.json" >"$t/out/combos.json"
+rundir ret && die "a worse match of go:ret passed in its own job"
+grep -q 'go:ret/call flow: match 3 -> 2 (worse)' "$t/log" || die "the worse count of go:ret is not named in its own job: $(cat "$t/log")"
 echo "bench-combos_test: ok" >&2

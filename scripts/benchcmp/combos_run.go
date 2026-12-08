@@ -91,7 +91,10 @@ func baseLang(key string) string {
 
 // runCombos measures the combos of every language of the list: the flow rows and, with calls, the calls rows. Every language is checked first, as
 // for the rows of truth/<lang>.
-func runCombos(list, rivus, bench string, workers int, calls bool) ([]comboResult, error) {
+func runCombos(list, rivus, bench string, workers int, calls bool, dirs ...string) ([]comboResult, error) {
+	if len(dirs) == 0 {
+		dirs = []string{dirArg, dirRet}
+	}
 	langs, err := parseLangs(list)
 	if err != nil {
 		return nil, err
@@ -108,7 +111,7 @@ func runCombos(list, rivus, bench string, workers int, calls bool) ([]comboResul
 	var cls []unit
 	var out []comboResult
 	for _, l := range langs {
-		for _, dir := range []string{dirArg, dirRet} {
+		for _, dir := range dirs {
 			cl, ok, err := comboLangDir(l, bench, tmp, dir)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", dirKey(l.Name, dir), err)

@@ -26,6 +26,12 @@ case "$combos" in
   with | without | only) ;;
   *) echo "error: BENCH_COMBOS must be with, without or only" >&2; exit 1 ;;
 esac
+# BENCH_COMBOS_DIR (default both): the direction of the combos to measure, arg or ret (CI measures each in a job of its own: scripts/ci/bench-combos-measure.sh)
+combos_dir=${BENCH_COMBOS_DIR:-both}
+case "$combos_dir" in
+  both | arg | ret) ;;
+  *) echo "error: BENCH_COMBOS_DIR must be both, arg or ret" >&2; exit 1 ;;
+esac
 [ -x ./rivus ] || { echo "error: ./rivus is not built (make bench-flow builds it)" >&2; exit 1; }
 
 bench=$(scripts/bench/fetch.sh)
@@ -58,7 +64,7 @@ if [ "$combos" != without ]; then
     numeric) combos_calls=(-calls-tsv "$out/combo-calls.tsv") ;;
     default) combos_calls=(-calls=false) ;;
   esac
-  go run ./scripts/benchcmp combos -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" ${flags_arg[@]+"${flags_arg[@]}"} "${combos_calls[@]}" -tsv "$out/combo-rows.tsv" -json "$out/combos.json" -summary "$combos_body"
+  go run ./scripts/benchcmp combos -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" -dir "$combos_dir" ${flags_arg[@]+"${flags_arg[@]}"} "${combos_calls[@]}" -tsv "$out/combo-rows.tsv" -json "$out/combos.json" -summary "$combos_body"
 fi
 {
   echo "# rivus: the flow of values"

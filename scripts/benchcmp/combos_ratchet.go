@@ -228,8 +228,22 @@ const combosUpdateHint = "to take the new numbers as the baseline: benchcmp comb
 // match_caveat that differs, a language or a context (or a side of one) that is on one side only. A language of langs that has no ground truth of the
 // combos (noTruth) and is not in the baseline is not a failure; one that has neither and was not measured is.
 func CheckCombosRatchet(base CombosRatchetFile, now comboMeasured, langs []string) []string {
+	return checkCombosRatchetDir(base, now, langs, "both")
+}
+
+// checkCombosRatchetDir is CheckCombosRatchet for a job that measures one direction (dir: arg, ret; both is every one): with ret, langs are read as
+// the return direction of each ("go" is "go:ret"), with arg the return direction is not added to them.
+func checkCombosRatchetDir(base CombosRatchetFile, now comboMeasured, langs []string, dir string) []string {
 	var bad []string
-	langs = withRet(langs, base, now)
+	switch {
+	case dir == dirRet && langs != nil:
+		langs = slices.Clone(langs)
+		for i, l := range langs {
+			langs[i] = dirKey(l, dirRet)
+		}
+	case dir != dirArg:
+		langs = withRet(langs, base, now)
+	}
 	if langs != nil {
 		for _, l := range langs {
 			inBase := base[l].has(now.Default)
@@ -275,6 +289,7 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 	update := fs.Bool("update", false, "write the counts into the baseline (a measured language is written whole; the languages that are not measured are kept)")
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
 	warn := fs.Bool("warn", false, "with -base: a baseline that is worse is a warning, not a failure")
+	dirFlag := fs.String("dir", "both", "with -langs: check only this direction of them (arg, ret or both; the job that measured only that direction)")
 	langsFlag := fs.String("langs", "", "check only these languages (comma-separated; a job that measures a subset of them)")
 	def := fs.Bool("default-flags", false, "-counts is a combos.json of the default flags (benchcmp combos -default-flags): check or update the side flow_default")
 	if err := fs.Parse(args); err != nil {
@@ -285,11 +300,17 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "benchcmp combos-ratchet:", err)
 		return 2
 	}
+	if _, err := parseComboDirs(*dirFlag); err != nil {
+		fmt.Fprintln(stderr, "benchcmp combos-ratchet:", err)
+		return 2
+	}
 	usage := func(msg string) int {
 		fmt.Fprintln(stderr, "benchcmp combos-ratchet:", msg)
 		return 2
 	}
 	switch {
+	case *dirFlag != "both" && langs == nil:
+		return usage("-dir needs -langs")
 	case langs != nil && (*update || *baseBaseline != ""):
 		return usage("-langs cannot be used with -update or -base")
 	case *def && *baseBaseline != "":
@@ -344,7 +365,7 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
-	if bad := CheckCombosRatchet(base, now, langs); len(bad) > 0 {
+	if bad := checkCombosRatchetDir(base, now, langs, *dirFlag); len(bad) > 0 {
 		fmt.Fprintln(stderr, "benchcmp combos-ratchet: FAIL")
 		for _, s := range bad {
 			fmt.Fprintln(stderr, s)
