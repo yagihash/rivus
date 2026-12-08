@@ -37,7 +37,8 @@ ratchet_out=$("$benchcmp" combos-ratchet ${def_arg[@]+"${def_arg[@]}"} -counts "
 # a pass says every language it compared (or that it has no ground truth): a pass that compared nothing is not a pass
 if [ "$ratchet_status" -eq 0 ]; then
   IFS=, read -ra langs <<<"$BENCH_LANGS"
-  for l in "${langs[@]}"; do
+  # both directions of a language (rivus-bench v0.11.0: "<lang>:ret" is the return direction, which only Go has so far; the others say they have no ground truth)
+  for l in "${langs[@]}" "${langs[@]/%/:ret}"; do
     case "$ratchet_out" in *"$l: "[1-9]*" contexts"* | *"$l: no ground truth"* | *"$l: no row of type string"*) ;; *) ratchet_status=1; ratchet_out="$ratchet_out
 benchcmp combos-ratchet: FAIL (it did not report any context of $l)" ;; esac
   done

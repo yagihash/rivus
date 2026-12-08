@@ -831,6 +831,7 @@ benchcmp combos-ratchet -base <base の combos-baseline.json> [-baseline <PR の
 - 呼び出し(`calls`): 文脈ごとに、「呼び出しのラチェット」の守る欄のうち `extra` を除く 6 つ(同じ向き)。`extra` は文脈を持たないので、言語ごとに 1 つ(`extra`)。読むだけの数(`uncertain`、`extra_unprobed`、`lines`、`control_ok` など)は置かない。
 - 良くなった数も、基準を書き直すまで失敗する。基準に無い文脈(や言語)を測った、基準にある文脈を測らなかったときも失敗する。文脈の名前は失敗の行に `go/call flow`、`go/call calls`、`go calls`(`extra`)の形で出る。
 - `-langs`: 言語ごとのジョブ用(`ratchet` と同じ)。組み合わせの正解が無い言語(`combos.json` の `no_truth`。v0.7.0 までの Rust)は、基準に無ければ「正解が無い」と出して通す。基準にあるのに正解が無ければ失敗する。`scripts/ci/bench-langs_test.sh`(基準の言語 = matrix の言語)は、このファイルの言語をジョブ `bench-combos` の matrix(Go、Dart、Rust)と比べる。
+- 戻り値の向き(rivus-bench v0.11.0 から、`:ret`): 言語の別の欄 `go:ret` に、文脈ごとの `flow`・`calls` と言語ごとの `extra` を持つ(向きごとに別で数え、基準も別)。失敗の行は `go:ret/call flow`、`go:ret calls` の形。`-langs go` は `go:ret` も見る(`withRet`: 基準か測定にあるとき)。正解の無い向き(今は Dart・Rust)は `combos.json` の `no_truth` に `dart:ret` の名で入り、「正解が無い」と出して通す。`scripts/ci/bench-langs_test.sh` は `go:ret` を Go として数える。
 - 呼び出しを測っていない `combos.json`(`-calls=false`、既定のフラグの計測)は、`-default-flags` なしでは読めない。
 - 既定のフラグ(`-default-flags`、rivus-bench v0.9.0 から): `benchcmp combos -default-flags -calls=false` の `combos.json`(型が文字列の行だけ、`-numeric-taint` なし、呼び出しなし)を、同じファイルの文脈の欄 `flow_default` と比べる。判定は値の流れ(`flow`)と同じ 4 つ。失敗の行には `go/call flow_default` の形で出る。`-update` は `flow_default` だけを書き直し、`flow`・`calls`・`extra` は残す(`-default-flags` なしの `-update` は逆に `flow_default` を残す)。型が文字列の行が無い言語(今は Rust)は、基準に `flow_default` が無ければ「文字列の行が無い」と出して通す。`-base` はどちらの欄も読む。CI ではジョブ `bench-flow-default`(`scripts/ci/bench-flow-default.sh`)が、測った `combos.json` に `BENCH_FLOW_FLAGS=default scripts/ci/bench-combos.sh` をかける(節「ラチェット(combos-baseline.json、既定のフラグ)」)。
   ```
@@ -1010,6 +1011,31 @@ Dart の文字列の組み合わせ、既定のフラグ(`rivus analyze -no-buil
 - `silent_miss` 0、構造的な `false_positive` 0、余計な辺(`extra`)0。直すものは無い。
 - Dart の文字列の行は、`-numeric-taint` の有無で `uncertain_*` が出ない(数値の止まりが無い)。`match_caveat` 13 は文脈ごとに同じ行(int の行の数と同じ)。
 - 手元(Darwin/arm64)の時間: `benchcmp combos` は既定のフラグで 17 秒(2,864 行)、`-numeric-taint` 付きで 19 秒(6,736 行、呼び出し 9,945 行)。CI の時間は PR の本文に書く。
+
+### rivus-bench v0.11.0(Go の戻り値の向き、G14-GO)
+
+v0.11.0 で Go の組み合わせに戻り値の向きの行(`:ret`)が入った。呼ばれた側が構文を走らせて結果を返し、呼んだ側が sink に渡す形。ファイルは `combos/go/return/{fixtures,truth}/`(164 のフィクスチャ、9 つの文脈)、行の id は `<lang>-<fixture>@<ctx>:ret`、行に `"dir":"ret"`(`combo-flow` は `combo-ret-flow` +3,177、`combo-calls` は `combo-ret-calls` +5,175)。Dart・Rust の `:ret`(G14-DART、G14-RUST)は後の版。
+
+- 前からある行は動かない: 手元(Darwin/arm64)で Go の組み合わせを `-numeric-taint` 付きで測り、`combos-ratchet -langs go` にかけると、基準の Go と同じ数(`go: 9 contexts, 5751 flow rows, 8433 calls lines`)で、足されたのは `go:ret` の行だけ。基準の Go の欄は 1 行も書き換わっていない(`combos-baseline.json` の差は足しだけ)。既定のフラグでも Go の文字列の行 2,574 は基準と同じ。Dart と Rust の組み合わせ、`truth/` の行は、`benchcmp` が `combos/<lang>/` の直下(`return/` の外)だけを今までどおり読むので変わらない。CI のラチェットが基準と同じであることで確かめる。
+- 数え方: 戻り値の向きは、言語の別の項目として `go:ret` の名前で数える(`combos.json` の `languages`・`flow`・`calls`・`out_of_scope`・`no_truth`、`combos-baseline.json` の言語の欄)。文脈・`extra` は向きごとに別で、足し合わせない。`benchcmp combos` が 2 つの向きを続けて測る(フィクスチャは別なので `rivus analyze` は 164 回ふえる)。`-lang go,dart` は両方の向きの意味で、`combos-ratchet -langs go` も `go:ret` を見る(基準か測定にあるとき。正解の無い向きは `go:ret: no ground truth` と出して通す)。表と TSV には欄 `向き`(TSV は `dir`: `arg` または `ret`)が付く。Pages の表も言語と向きの欄を分けた。
+- 文字列の行は戻り値の向きにまだ無い(rivus-bench は `-dir ret` で `-type string` を断る)ので、既定のフラグの `go:ret` は「文字列の行が無い」と出て通る。
+
+`-numeric-taint` 付き、Go の戻り値の向き(`rivus analyze -no-builtin-sources-sinks -no-project-rules -numeric-taint`)。文脈 call・closure・iface・field・elem・file・pkg・ref は全部同じ数(行 353)、generic だけ `match_caveat` 24・`match` 129:
+
+| 言語 | 向き | 文脈 | 行 | silent_miss | false_positive | uncertain_miss | uncertain_false_positive | match_caveat | match | control_ok | 暗黙: 検出 | 暗黙: 検出なし |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| go | ret | 各文脈(generic 以外) | 353 | 0 | 0 | 0 | 7 | 23 | 130 | 157 | 0 | 36 |
+| go | ret | generic | 353 | 0 | 0 | 0 | 7 | 24 | 129 | 157 | 0 | 36 |
+| go | ret | **合計**(9 文脈) | 3,177 | 0 | 0 | 0 | 63 | 208 | 1,169 | 1,413 | 0 | 324 |
+
+呼び出し(文脈ごとに同じ): 正解の行 575(`edge` 519、`implicit_edge` 56、`uncertain` 0、`silent_miss` 0)。合計 5,175、`extra` 0、`extra_unprobed` 0。
+
+- `silent_miss` 0、構造的な `false_positive` 0、呼び出しの `silent_miss` 0、`extra` 0。直すものは無い。
+- `uncertain_false_positive` 7(文脈ごと): どれも対照の行 `ctrl-1`(流れが無い行)で、`deferstmt--loop`、`exprstmt--receive`、`forstmt--loopvar-closure`、`rangestmt--array-pointer`、`rangestmt--loopvar-closure`、`rangestmt--slice`、`sendstmt--buffered`。引数の向きの `uncertain_false_positive`(文脈ごと 14)と同じフィクスチャ・同じ理由(`container_element_imprecision`、`concurrency`)の行で、引数の向きは `ctrl-1` と `ctrl-2` の 2 本、戻り値の向きは `ctrl-1` の 1 本なので半分。新しい種類の取りこぼしではない。
+- `match_caveat` 23: 引数の向きの同じ構文のもの(`container_element_imprecision`、`dynamic_dispatch`、`concurrency`、`pointer_alias`)と同じ印。generic だけ 1 行、`match` が `match_caveat` になる。引数の向きの generic(`match` 241、`match_caveat` 47)も他の文脈より 2 行ずれていて、同じ種類。
+- 暗黙の 36 は「検出なし」(`暗黙: 検出なし`)として数えるだけで、判定する欄ではない。
+- 基準: Go の `go:ret` を `combos-baseline.json` に足した(判定する欄だけ、測った数で全部の欄: `flow`・`calls`、`extra`)。`flow_default` は足していない(文字列の行が無い)。
+- 手元(Darwin/arm64、4 workers)の時間: Go の `benchcmp combos` は `-numeric-taint` 付きで 1 分 29 秒(両方の向き、8,928 行・呼び出し 14,247 行)、既定のフラグで 49 秒(`make bench-flow` 全体)。CI の時間は PR の本文に書く。
 
 ### G16 のあとの main の組み合わせの数字(G16 の終わりの条件の確認)
 

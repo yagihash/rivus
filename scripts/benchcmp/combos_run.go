@@ -18,6 +18,8 @@ import (
 type ComboRow struct {
 	Row
 	Ctx, Combo string
+	// Dir is the direction of the combo: dirArg or dirRet.
+	Dir string
 }
 
 // ComboCallRow is a calls row of a combo, classified as the calls of truth/<lang> are. An extra edge has no context (Ctx and Combo are empty): it is
@@ -25,6 +27,7 @@ type ComboRow struct {
 type ComboCallRow struct {
 	CallRow
 	Ctx, Combo string
+	Dir        string
 }
 
 // comboTag is what a combo row has besides the fields of a row of truth/<lang>.
@@ -58,13 +61,32 @@ func readComboTags(b []byte) ([]comboTag, error) {
 
 // comboResult is what the measurement of the combos gives for one language.
 type comboResult struct {
-	Lang  string
+	Lang string
+	// Dir is dirArg or dirRet: the return direction of a language is a result of its own (Key: "go:ret"), counted and guarded apart from the argument one.
+	Dir   string
 	Rows  []ComboRow
 	Calls []ComboCallRow
 	// OutOfScope is the number of the flow rows that were not measured (-default-flags: the rows that are not of type string).
 	OutOfScope int
 	// NoTruth: the checkout has no combo for the language (comboLang): nothing was measured.
 	NoTruth bool
+}
+
+// Key names the result in combos.json and combos-baseline.json: the language, and ":ret" for the return direction.
+func (r comboResult) Key() string { return dirKey(r.Lang, r.Dir) }
+
+// dirKey is the key of a language in a direction.
+func dirKey(lang, dir string) string {
+	if dir == dirRet {
+		return lang + ":" + dirRet
+	}
+	return lang
+}
+
+// baseLang is the language of a key of dirKey ("go:ret" is Go's).
+func baseLang(key string) string {
+	l, _, _ := strings.Cut(key, ":")
+	return l
 }
 
 // runCombos measures the combos of every language of the list: the flow rows and, with calls, the calls rows. Every language is checked first, as
@@ -79,38 +101,49 @@ func runCombos(list, rivus, bench string, workers int, calls bool) ([]comboResul
 		return nil, err
 	}
 	defer os.RemoveAll(tmp)
-	var cls []Lang
+	type unit struct {
+		l   Lang
+		dir string
+	}
+	var cls []unit
 	var out []comboResult
 	for _, l := range langs {
-		cl, ok, err := comboLang(l, bench, tmp)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", l.Name, err)
+		for _, dir := range []string{dirArg, dirRet} {
+			cl, ok, err := comboLangDir(l, bench, tmp, dir)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", dirKey(l.Name, dir), err)
+			}
+			if !ok {
+				out = append(out, comboResult{Lang: l.Name, Dir: dir, NoTruth: true})
+				continue
+			}
+			if err := cl.Check(bench); err != nil {
+				return nil, err
+			}
+			cls = append(cls, unit{cl, dir})
 		}
-		if !ok {
-			out = append(out, comboResult{Lang: l.Name, NoTruth: true})
-			continue
-		}
-		if err := cl.Check(bench); err != nil {
-			return nil, err
-		}
-		cls = append(cls, cl)
 	}
-	for _, cl := range cls {
-		r, err := runComboLang(cl, rivus, bench, tmp, workers, calls)
+	for _, u := range cls {
+		r, err := runComboLang(u.l, rivus, bench, tmp, workers, calls, u.dir)
 		if err != nil {
-			return nil, fmt.Errorf("%s: combos: %w", cl.Name, err)
+			return nil, fmt.Errorf("%s: combos: %w", dirKey(u.l.Name, u.dir), err)
 		}
 		out = append(out, r)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Lang < out[j].Lang })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Lang != out[j].Lang {
+			return out[i].Lang < out[j].Lang
+		}
+		return out[i].Dir == dirArg && out[j].Dir != dirArg
+	})
 	return out, nil
 }
 
 // runComboLang runs rivus once on every combo fixture of the language (rivus analyze -graph; with calls, rivus graph calls on that graph) and
 // classifies its rows. A fixture that has no row to measure (-default-flags, and no calls) is not run.
-func runComboLang(l Lang, rivus, bench, tmp string, workers int, calls bool) (comboResult, error) {
-	res := comboResult{Lang: l.Name}
-	files, err := filepath.Glob(filepath.Join(comboDir(bench, l.Name), "truth", "*.flow.jsonl"))
+func runComboLang(l Lang, rivus, bench, tmp string, workers int, calls bool, dir string) (comboResult, error) {
+	res := comboResult{Lang: l.Name, Dir: dir}
+	files, err := filepath.Glob(filepath.Join(comboRoot(bench, l.Name, dir), "truth", "*.flow.jsonl"))
 	if err != nil {
 		return res, err
 	}
@@ -133,7 +166,7 @@ func runComboLang(l Lang, rivus, bench, tmp string, workers int, calls bool) (co
 			defer func() { <-sem }()
 			fixture := strings.TrimSuffix(filepath.Base(f), ".flow.jsonl")
 			o := &outs[i]
-			o.rows, o.calls, o.lines, o.outOfScope, o.err = comboFixture(l, rivus, bench, fixture, tmp, calls)
+			o.rows, o.calls, o.lines, o.outOfScope, o.err = comboFixture(l, rivus, bench, fixture, tmp, calls, dir)
 			if o.err != nil {
 				o.err = fmt.Errorf("%s: %w", fixture, o.err)
 			}
@@ -162,8 +195,8 @@ func runComboLang(l Lang, rivus, bench, tmp string, workers int, calls bool) (co
 }
 
 // comboFixture classifies the rows of one combo fixture. lines is the number of the lines of its calls truth (0 without calls).
-func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool) (rows []ComboRow, crows []ComboCallRow, lines, outOfScope int, err error) {
-	truthDir := filepath.Join(comboDir(bench, l.Name), "truth")
+func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool, dir string) (rows []ComboRow, crows []ComboCallRow, lines, outOfScope int, err error) {
+	truthDir := filepath.Join(comboRoot(bench, l.Name, dir), "truth")
 	fb, err := os.ReadFile(filepath.Join(truthDir, fixture+".flow.jsonl"))
 	if err != nil {
 		return nil, nil, 0, 0, err
@@ -220,11 +253,11 @@ func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool) (rows [
 	if err != nil {
 		return nil, nil, 0, 0, err
 	}
-	rulesFile := filepath.Join(tmp, l.Name+"-"+fixture+".rules.yaml")
+	rulesFile := filepath.Join(tmp, l.Name+"-"+dir+"-"+fixture+".rules.yaml")
 	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
 		return nil, nil, 0, 0, err
 	}
-	graph := filepath.Join(tmp, l.Name+"-"+fixture+".graph.db")
+	graph := filepath.Join(tmp, l.Name+"-"+dir+"-"+fixture+".graph.db")
 	args := append(append([]string{"analyze"}, flowFlags()...), "-detail", "summary", "-rules", rulesFile, "-graph", graph)
 	analysis, err := runRivus(rivus, append(args, l.Args(bench, fixture)...)...)
 	if err != nil {
@@ -235,7 +268,7 @@ func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool) (rows [
 		return nil, nil, 0, 0, err
 	}
 	for i, r := range ClassifyAll(l.Name, keep, res) {
-		rows = append(rows, ComboRow{Row: r, Ctx: keepTags[i].Ctx, Combo: keepTags[i].Combo})
+		rows = append(rows, ComboRow{Row: r, Ctx: keepTags[i].Ctx, Combo: keepTags[i].Combo, Dir: dir})
 	}
 	if calls {
 		edges, err := runRivus(rivus, "graph", "calls", "-graph", graph)
@@ -248,7 +281,7 @@ func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool) (rows [
 		}
 		// ClassifyCalls gives a row per line of the ground truth, in the order of the lines, and then the extra edges
 		for i, r := range ClassifyCalls(l.Name, fixture, ctruths, cres) {
-			c := ComboCallRow{CallRow: r}
+			c := ComboCallRow{CallRow: r, Dir: dir}
 			if i < len(ctags) {
 				c.Ctx, c.Combo = ctags[i].Ctx, ctags[i].Combo
 			}

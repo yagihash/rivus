@@ -108,6 +108,24 @@ func (f CombosRatchetFile) caveats(langs []string, def bool) map[string]int {
 	return out
 }
 
+// withRet adds the return direction ("<lang>:ret", rivus-bench v0.11.0) of every language of langs that has one in the baseline or in the measurement
+// (counts or no_truth): -langs names languages, and a language is checked in both directions (a direction that has no ground truth in the checkout is
+// said, not failed). nil stays nil.
+func withRet(langs []string, base CombosRatchetFile, now comboMeasured) []string {
+	if langs == nil {
+		return nil
+	}
+	out := slices.Clone(langs)
+	for _, l := range langs {
+		k := dirKey(l, dirRet)
+		_, inNow := now.File[k]
+		if base[k].has(now.Default) || inNow || slices.Contains(now.NoTruth, k) || slices.Contains(now.NoRows, k) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
 // comboMeasured is what the check reads of combos.json: the guarded counts, the languages that have no ground truth of the combos in the checkout
 // (no_truth; they were not measured, and that is not a failure), and the rows of each measured language (for the line of a pass).
 // Default: the counts were measured with the default flags (benchcmp combos -default-flags; File holds the side flow_default only), and NoRows names
@@ -211,6 +229,7 @@ const combosUpdateHint = "to take the new numbers as the baseline: benchcmp comb
 // combos (noTruth) and is not in the baseline is not a failure; one that has neither and was not measured is.
 func CheckCombosRatchet(base CombosRatchetFile, now comboMeasured, langs []string) []string {
 	var bad []string
+	langs = withRet(langs, base, now)
 	if langs != nil {
 		for _, l := range langs {
 			inBase := base[l].has(now.Default)

@@ -209,8 +209,20 @@ func TestRealCombosBaseline(t *testing.T) {
 	if len(base) == 0 {
 		t.Fatal("combos-baseline.json has no language")
 	}
+	// a language is measured with its return direction ("<lang>:ret", rivus-bench v0.11.0), which -langs checks with it: of is the measurement of a key with its
+	// return direction as the baseline has it
+	of := func(l string, b ComboLangBaseline) CombosRatchetFile {
+		f := CombosRatchetFile{l: b}
+		if r, ok := base[dirKey(l, dirRet)]; ok && !strings.Contains(l, ":") {
+			f[dirKey(l, dirRet)] = r
+		}
+		return f
+	}
 	for l, b := range base {
-		if got := CheckCombosRatchet(base, comboMeasured{File: CombosRatchetFile{l: b}}, []string{l}); len(got) != 0 {
+		if strings.Contains(l, ":") {
+			continue // checked with its language
+		}
+		if got := CheckCombosRatchet(base, comboMeasured{File: of(l, b)}, []string{l}); len(got) != 0 {
 			t.Errorf("combos, -langs %s: %v", l, got)
 		}
 		if b.has(true) {
@@ -260,7 +272,12 @@ func TestRealCombosBaseline(t *testing.T) {
 		}
 		// a count of flow_default is judged by the check of the default flags (combos-ratchet -default-flags)
 		def := slices.Contains(p, sideFlowDefault)
-		if got := CheckCombosRatchet(base, comboMeasured{File: CombosRatchetFile{p[0]: now[p[0]]}, Default: def}, []string{p[0]}); len(got) == 0 {
+		measured := CombosRatchetFile{p[0]: now[p[0]]}
+		if !def && !strings.Contains(p[0], ":") {
+			measured = of(p[0], now[p[0]])
+			measured[p[0]] = now[p[0]]
+		}
+		if got := CheckCombosRatchet(base, comboMeasured{File: measured, Default: def}, []string{p[0]}); len(got) == 0 {
 			t.Errorf("combos-baseline.json: %s moved by one, but the ratchet passed: the field is not judged", strings.Join(p, "."))
 		}
 	}
