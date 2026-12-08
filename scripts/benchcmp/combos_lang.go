@@ -44,14 +44,11 @@ func comboLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 	return comboLangDir(l, bench, tmp, dirArg)
 }
 
-// comboLangDir is comboLang for a direction (dirArg, dirRet). Go (rivus-bench v0.11.0) and Dart (v0.12.0) have a return direction; Rust has none yet (G14-RUST).
+// comboLangDir is comboLang for a direction (dirArg, dirRet). Go (rivus-bench v0.11.0), Dart (v0.12.0) and Rust (v0.13.0) have a return direction.
 func comboLangDir(l Lang, bench, tmp, dir string) (lang Lang, ok bool, err error) {
 	files, err := filepath.Glob(filepath.Join(comboRoot(bench, l.Name, dir), "truth", "*.flow.jsonl"))
 	if err != nil || len(files) == 0 {
 		return Lang{}, false, err
-	}
-	if dir == dirRet && l.Name == "rust" {
-		return Lang{}, false, fmt.Errorf("combos/%s/return has a ground truth, and benchcmp does not know how to run its fixtures yet", l.Name)
 	}
 	switch l.Name {
 	case "go":
@@ -63,7 +60,7 @@ func comboLangDir(l Lang, bench, tmp, dir string) (lang Lang, ok bool, err error
 		}
 		return dartComboLang(ws), true, nil
 	case "rust":
-		ws, err := rustComboWorkspace(bench, tmp)
+		ws, err := rustComboWorkspace(bench, tmp, dir)
 		if err != nil {
 			return Lang{}, false, err
 		}
@@ -155,9 +152,13 @@ func rustComboLang(ws string) Lang {
 // harness/truth), not combos/rust/fixtures/<fixture> where they are kept. So the fixtures are copied into tmp/rust-combos/fixtures/rust, the runtime
 // crate into tmp/rust-combos/harness/rt/rust, and every fixture gets its Cargo.lock there (rustLockfile; it is not in git, and a cargo that makes it
 // while rivus reads the crate fails the run, see scripts/bench/rust-lockfiles.sh). The checkout itself is not written.
-func rustComboWorkspace(bench, tmp string) (string, error) {
+func rustComboWorkspace(bench, tmp, dir string) (string, error) {
 	ws := filepath.Join(tmp, "rust-combos")
-	src := filepath.Join(comboDir(bench, "rust"), "fixtures")
+	if dir == dirRet {
+		// the return direction (rivus-bench v0.13.0) has fixtures of its own, with the same layout: a workspace of its own
+		ws += "-ret"
+	}
+	src := filepath.Join(comboRoot(bench, "rust", dir), "fixtures")
 	if err := copyTree(src, filepath.Join(ws, "fixtures", "rust")); err != nil {
 		return "", err
 	}

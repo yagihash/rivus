@@ -678,7 +678,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 122,
-          "edge": 1374,
+          "edge": 1378,
           "implicit_edge": 236,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -700,7 +700,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 122,
-          "edge": 1374,
+          "edge": 1378,
           "implicit_edge": 236,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -766,7 +766,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 122,
-          "edge": 1374,
+          "edge": 1378,
           "implicit_edge": 236,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -788,7 +788,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 122,
-          "edge": 1374,
+          "edge": 1378,
           "implicit_edge": 236,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -810,7 +810,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 206,
-          "edge": 1374,
+          "edge": 1378,
           "implicit_edge": 152,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -832,7 +832,7 @@
         "calls": {
           "silent_miss": 520,
           "implicit_no_edge": 374,
-          "edge": 862,
+          "edge": 866,
           "implicit_edge": 0,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -854,7 +854,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 122,
-          "edge": 1374,
+          "edge": 1378,
           "implicit_edge": 236,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -864,6 +864,155 @@
           "false_positive": 7,
           "match": 90,
           "match_caveat": 51
+        }
+      }
+    }
+  },
+  "rust:ret": {
+    "extra": 1687,
+    "contexts": {
+      "call": {
+        "flow": {
+          "silent_miss": 24,
+          "false_positive": 7,
+          "match": 125,
+          "match_caveat": 52
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 675,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "closure": {
+        "flow": {
+          "silent_miss": 24,
+          "false_positive": 5,
+          "match": 125,
+          "match_caveat": 52
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 675,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "elem": {
+        "flow": {
+          "silent_miss": 24,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 177
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 675,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "field": {
+        "flow": {
+          "silent_miss": 24,
+          "false_positive": 7,
+          "match": 125,
+          "match_caveat": 52
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 675,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "file": {
+        "flow": {
+          "silent_miss": 24,
+          "false_positive": 7,
+          "match": 125,
+          "match_caveat": 52
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 675,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "generic": {
+        "flow": {
+          "silent_miss": 24,
+          "false_positive": 7,
+          "match": 126,
+          "match_caveat": 51
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 675,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "iface": {
+        "flow": {
+          "silent_miss": 24,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 177
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 60,
+          "edge": 675,
+          "implicit_edge": 105,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "pkg": {
+        "flow": {
+          "silent_miss": 24,
+          "false_positive": 7,
+          "match": 125,
+          "match_caveat": 52
+        },
+        "calls": {
+          "silent_miss": 216,
+          "implicit_no_edge": 173,
+          "edge": 463,
+          "implicit_edge": 0,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "ref": {
+        "flow": {
+          "silent_miss": 24,
+          "false_positive": 7,
+          "match": 125,
+          "match_caveat": 52
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 675,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
         }
       }
     }
