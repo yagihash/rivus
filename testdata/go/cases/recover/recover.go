@@ -16,7 +16,7 @@ func direct(a string) (r string) {
 }
 
 func Direct() {
-	x := lib.Source() // @source(direct)
+	x := lib.Source()   // @source(direct)
 	lib.Sink(direct(x)) // @sink(direct)
 }
 
@@ -33,7 +33,7 @@ func fromCallee(a string) (r string) {
 }
 
 func FromCallee() {
-	x := lib.Source() // @source(callee)
+	x := lib.Source()       // @source(callee)
 	lib.Sink(fromCallee(x)) // @sink(callee)
 }
 

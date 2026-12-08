@@ -7,6 +7,6 @@ type MD map[string][]string
 
 func (md MD) Get(k string) []string { return md[k] }
 
-func FromIncomingContext(ctx context.Context) (MD, bool)               { return nil, false }
+func FromIncomingContext(ctx context.Context) (MD, bool)                { return nil, false }
 func ValueFromIncomingContext(ctx context.Context, key string) []string { return nil }
-func FromOutgoingContext(ctx context.Context) (MD, bool)               { return nil, false }
+func FromOutgoingContext(ctx context.Context) (MD, bool)                { return nil, false }

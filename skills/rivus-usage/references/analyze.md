@@ -30,7 +30,7 @@ rivus analyze -rules rules.yaml -detail summary ./cases/hello
 ## 追う値の範囲
 
 - 既定では、数と bool の値は追わない(インジェクションを運べないため)。`-numeric-taint` で追う。追わずに止めた数は `summary.numeric_stops`。
-- `-char-taint`: 文字列から読んだ 1 文字(byte、rune)を通って、文字列に戻る流れも追う。**Go では既定で on**(それまでは off)。切るのは `-char-taint=false`(そのときは 1 文字の読みで流れが止まり、`numeric_stop` の uncertainty になる)。1 文字を数・添字・長さ・比較に使う流れは、on でも追わない。`-numeric-taint` と一緒のときは何もしない。on にしたぶん finding が増えうる(手書きのエスケープやエンコードで、文字列を 1 文字ずつ読んで組み直す形)。その finding は、文字列を分けて組み直しただけで出ている(実際より多い)かもしれず、経路に `char_transform` が付く。Dart・Rust には同じフラグの効きは無い。
+- `-char-taint`: 文字列から読んだ 1 文字(byte、rune)を通って、文字列に戻る流れも追う。**既定で on になるのは Go だけを読むとき**(`-lang go`、または auto で Go だけと判定されたとき。それまでは off)。Go と Dart・Rust が混ざるとき(auto で `go,dart` など)と `-ir` では、Go の部分も既定で off なので、追いたいときは `-char-taint` を明示する。切るのは `-char-taint=false`(そのときは 1 文字の読みで流れが止まり、`numeric_stop` の uncertainty になる)。1 文字を数・添字・長さ・比較に使う流れは、on でも追わない。`-numeric-taint` と一緒のときは何もしない。on にしたぶん finding が増えうる(手書きのエスケープやエンコードで、文字列を 1 文字ずつ読んで組み直す形)。その finding は、文字列を分けて組み直しただけで出ている(実際より多い)かもしれず、経路に `char_transform` が付く。Dart・Rust には同じフラグの効きは無い。
 
 ## ルールの指定
 

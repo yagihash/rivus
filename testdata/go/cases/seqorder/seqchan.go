@@ -133,7 +133,9 @@ func ChanReturnedU() {
 	lib.Sink(<-ch)
 }
 
-type sender interface{ send(ch chan string, v string) }
+type sender interface {
+	send(ch chan string, v string)
+}
 
 type plainSender struct{}
 
