@@ -159,7 +159,19 @@ extension PatternLowering on FnLower {
             final sub = e.pattern;
             if (sub != null) {
               final r = tmp(p.matchedValueType);
-              emit('copy', dsts: [r], args: [v], at: pos(e), more: {'view': true});
+              final src = _matchedLiteral(p);
+              final after = p.elements.length - i - 1; // the elements after the rest
+              if (src != null && i + after <= src.elements.length) {
+                // the length of the list is known: the element k of the rest is the element k + i of the list, in a new list
+                emit('alloc', dsts: [r], at: pos(e), more: {'type': typeId(p.matchedValueType), 'class': 'container'});
+                for (var k = 0; k < src.elements.length - i - after; k++) {
+                  final x = tmp(null);
+                  emit('index_load', dsts: [x], args: [v, constant('int', '${i + k}', null, at)], at: pos(e), more: {'index': i + k + 1});
+                  emit('index_store', args: [r, constant('int', '$k', null, at), x], at: pos(e), more: {'index': k + 1});
+                }
+              } else {
+                emit('copy', dsts: [r], args: [v], at: pos(e), more: {'view': true});
+              }
               bindPattern(sub, r, fail);
             }
             continue;

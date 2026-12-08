@@ -45,83 +45,157 @@ int _readElem(Expression? target, Expression idx) {
   return p != null && k1 > p + 1 ? p + 1 : k1;
 }
 
-/// The cells (k+1) of the elements of a list literal that has an `if`, an `if case`, a `?x` or a `for` element, by the
+/// What _litCells decides for a literal: the cell (k+1) of each stored expression, and the spreads whose elements are copied one by
+/// one from a list literal of known length (the place the first one lands at, and the literal).
+class _LitPlan {
+  final cells = Map<AstNode, int>.identity();
+  final spreads = Map<AstNode, (int, ListLiteral)>.identity();
+}
+
+/// The cells (k+1) of the elements of a list literal that has an `if`, an `if case`, a `?x`, a `for` or a spread element, by the
 /// expression that is stored (the element, the branch of an `if`, the body of a `for`); null when the elements are not told
 /// apart (each is any element, as before). The places are known in this shape:
 ///
-///   - plain expressions, each at its place, then at most one element that is the last of the literal:
+///   - plain expressions, each at its place, and spreads `...a` / `...?a` of a local list literal of plain expressions that stays
+///     here (_listOf): its element k is the element at the place of the spread + k;
+///   - then at most one element that is the last of the literal:
 ///   - an `if` or an `if case` whose branches are plain expressions, or a `?x`: what it puts is at the place after them (both
 ///     branches at the same place);
 ///   - a `for` whose body is a plain expression: every element it puts is in one cell, the place after them. A read of that
 ///     place or of a later one reads that cell (_readElem).
 ///
 /// The list is the value of a local variable that is read only by an index (`l[k]`) and by `first` and `last` (_staysHere).
-Map<AstNode, int>? _litCells(TypedLiteral e, NodeList<CollectionElement> elements) {
+_LitPlan? _litCells(TypedLiteral e, NodeList<CollectionElement> elements) {
   if (e is! ListLiteral || elements.isEmpty || elements.length > maxFixedElem || elements.every((x) => x is Expression)) return null;
-  final cells = Map<AstNode, int>.identity();
+  final plan = _LitPlan();
   int? forAt;
+  var at = 0; // the place of the next element
   for (var i = 0; i < elements.length; i++) {
     final el = elements[i];
     final last = i == elements.length - 1;
     switch (el) {
       case Expression():
-        cells[el] = i + 1;
+        plan.cells[el] = ++at;
+      case SpreadElement():
+        final src = _listOf(el.expression);
+        if (src == null || at + src.elements.length > maxFixedElem) return null;
+        plan.spreads[el] = (at, src);
+        at += src.elements.length;
       case IfElement(thenElement: Expression t) when last && (el.elseElement == null || el.elseElement is Expression):
-        cells[t] = i + 1;
+        plan.cells[t] = at + 1;
         final o = el.elseElement;
-        if (o != null) cells[o] = i + 1;
+        if (o != null) plan.cells[o] = at + 1;
+        at++;
       case NullAwareElement() when last:
-        cells[el] = i + 1;
+        plan.cells[el] = ++at;
       case ForElement(body: Expression b) when last:
-        cells[b] = i + 1;
-        forAt = i;
+        plan.cells[b] = at + 1;
+        forAt = at++;
       default:
         // default-ok: another shape is not lowered here: its elements stay any element ([]), as before
         return null;
     }
+    if (at > maxFixedElem) return null;
   }
   final v = _staysHere(e);
   if (v == null) return null;
   if (forAt != null) _forCell[v] = forAt;
-  return cells;
+  return plan;
+}
+
+/// The list literal of plain expressions (at most maxFixedElem) that a local variable `a` holds for good, when only this function
+/// reads it and only at places or by a spread (so its length is the length of the literal); null otherwise.
+ListLiteral? _listOf(Expression x) {
+  while (x is ParenthesizedExpression) {
+    x = x.expression;
+  }
+  if (x is! SimpleIdentifier) return null;
+  final v = x.element?.baseElement;
+  final body = x.thisOrAncestorOfType<FunctionBody>();
+  if (v == null || body == null) return null;
+  final finder = _DeclFinder(v);
+  body.accept(finder);
+  final init = finder.init;
+  if (init is! ListLiteral || init.elements.length > maxFixedElem || !init.elements.every((e) => e is Expression)) return null;
+  return _staysHere(init, spreadOk: true) == null ? null : init;
+}
+
+class _DeclFinder extends RecursiveAstVisitor<void> {
+  _DeclFinder(this.v);
+  final Element v;
+  Expression? init;
+
+  @override
+  void visitVariableDeclaration(VariableDeclaration node) {
+    if (identical(node.declaredFragment?.element.baseElement, v) && node.parent?.parent is VariableDeclarationStatement) init = node.initializer;
+    super.visitVariableDeclaration(node);
+  }
 }
 
 /// The local variable that the literal is the value of, when it holds that list for good and nothing but this function reads
 /// it, and only at places: `final l = [...]` (or `var l`) that is never assigned, and whose every use is a read `l[k]`, `l.first`
 /// or `l.last` in the same function (not in a closure). Any other use (a call that is given it, a return, a capture, a write
 /// `l[k] = v`, a method of the list) could read or move an element at a place that the cells do not tell: null then.
-Element? _staysHere(ListLiteral e) {
+///
+/// [spreadOk]: the list may also be spread into a literal (`...l`) or be the value that an `if (l case [...])` matches.
+Element? _staysHere(TypedLiteral e, {bool spreadOk = false}) {
   final decl = e.parent;
   if (decl is! VariableDeclaration || !identical(decl.initializer, e) || decl.parent?.parent is! VariableDeclarationStatement) return null;
   final v = decl.declaredFragment?.element.baseElement;
   final body = e.thisOrAncestorOfType<FunctionBody>();
   if (v == null || body == null) return null;
-  final uses = _ListUses(v, body);
+  final uses = _ListUses(v, body, spreadOk);
   body.accept(uses);
   return uses.ok ? v : null;
 }
 
 class _ListUses extends RecursiveAstVisitor<void> {
-  _ListUses(this.v, this.body);
+  _ListUses(this.v, this.body, this.spreadOk);
 
   final Element v;
   final FunctionBody body;
+  final bool spreadOk;
   bool ok = true;
 
   @override
   void visitSimpleIdentifier(SimpleIdentifier node) {
     if (!identical(node.element?.baseElement, v)) return;
-    if (!identical(node.thisOrAncestorOfType<FunctionBody>(), body) || !_placeRead(node)) ok = false;
+    if (!identical(node.thisOrAncestorOfType<FunctionBody>(), body) || !_placeRead(node, spreadOk)) ok = false;
   }
 
-  static bool _placeRead(SimpleIdentifier node) {
+  static bool _placeRead(SimpleIdentifier node, bool spreadOk) {
     final p = node.parent;
     bool firstLast(SimpleIdentifier name) => (name.name == 'first' || name.name == 'last') && !name.inSetterContext();
     return switch (p) {
       IndexExpression() => identical(p.target, node) && !p.inSetterContext(),
       PrefixedIdentifier() => identical(p.prefix, node) && firstLast(p.identifier),
       PropertyAccess() => identical(p.target, node) && firstLast(p.propertyName),
+      // `...l` of a list literal: the places are read one by one when the literal is lowered (_collection)
+      SpreadElement() => spreadOk && identical(p.expression, node),
+      // `if (l case [...])`: a list pattern reads the places and the rest (patterns.dart)
+      IfStatement() => spreadOk && identical(p.expression, node) && p.caseClause?.guardedPattern.pattern is ListPattern,
+      IfElement() => spreadOk && identical(p.expression, node) && p.caseClause?.guardedPattern.pattern is ListPattern,
       _ => false,
     };
   }
 }
+
+/// The list literal that `if (l case [..., ...rest, ...])` matches, when it is known (_listOf): the list pattern is the whole
+/// pattern of the case, and `l` a local list literal that stays here.
+ListLiteral? _matchedLiteral(ListPattern p) {
+  final g = p.parent;
+  final c = g is GuardedPattern ? g.parent : null;
+  if (c is! CaseClause) return null;
+  final x = switch (c.parent) {
+    IfStatement(:final expression) => expression,
+    IfElement(:final expression) => expression,
+    _ => null,
+  };
+  return x == null ? null : _listOf(x);
+}
+
+/// Whether the elements of a set literal have a cell of their own: plain expressions (at most maxFixedElem), and the set is the
+/// value of a local variable that only `first` and `last` read here (_staysHere). `first` and `last` read every cell (as they do
+/// for a list), and a cell is read without the note of imprecise elements.
+bool _setCells(TypedLiteral e, NodeList<CollectionElement> elements) =>
+    e is SetOrMapLiteral && e.isSet && elements.length <= maxFixedElem && elements.every((x) => x is Expression) && _staysHere(e) != null;
