@@ -437,7 +437,7 @@ func combosAgainstBaseMain(basePath, prPath string, warn bool, stdout, stderr io
 			fmt.Fprintln(stdout, s)
 		}
 		printMoved()
-		fmt.Fprintln(stdout, "approve this change only if every moved count is explained in the pull request: see scripts/benchcmp/README.md")
+		fmt.Fprintln(stdout, "approve this change only if every moved count is explained in the pull request: see `go doc ./scripts/benchcmp`")
 		return 0
 	}
 	printMoved()
@@ -445,6 +445,6 @@ func combosAgainstBaseMain(basePath, prPath string, warn bool, stdout, stderr io
 	for _, s := range bad {
 		fmt.Fprintln(stderr, s)
 	}
-	fmt.Fprintln(stderr, "do not loosen the baseline in a change: see scripts/benchcmp/README.md (the baseline is loosened by the user)")
+	fmt.Fprintln(stderr, "do not loosen the baseline in a change: see `go doc ./scripts/benchcmp` (the baseline is loosened by the user)")
 	return 1
 }

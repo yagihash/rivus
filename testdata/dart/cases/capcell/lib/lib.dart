@@ -1,5 +1,5 @@
 // Closures that are called in another function than the one that made them: returned, passed as an argument, a local
-// function passed as an argument (G18, scripts/bench/capture-unbound.md). The values they captured are carried by the
+// function passed as an argument. The values they captured are carried by the
 // closure value (internal/taint/capcells.go). A function whose name ends in F has a flow; one that ends in C has none.
 
 String source() => 'tainted';

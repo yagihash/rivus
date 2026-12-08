@@ -6,7 +6,7 @@ import (
 )
 
 // A closure that is made and called in one function, but reaches the call through a φ, a slice, a map or a channel: the
-// values it captured are bound at the call (G18, scripts/bench/capture-unbound.md).
+// values it captured are bound at the call (the call is where they are needed; without it the flow through them is not followed).
 func TestClosureBoundThroughContainers(t *testing.T) { checkCase(t, "closurebind") }
 
 // The assumed_call of a closure that every call that may reach it binds is not made (the call applies it, with what it
