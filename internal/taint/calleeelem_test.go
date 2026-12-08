@@ -17,8 +17,15 @@ import (
 // element of the array), the yield of a range-over-func iterator has the body of the range statement that runs it (not the
 // body of another one of the same type), and the forms that cannot be narrowed keep the candidates of the call graph.
 func TestCandidatesOfElementsAndYield(t *testing.T) {
-	dir := filepath.Join(testutil.Testdata(), "cases", "calleeelem")
-	src, err := os.ReadFile(filepath.Join(dir, "calleeelem.go"))
+	checkValueCandidates(t, "calleeelem")
+}
+
+// checkValueCandidates checks that each call of a function value in testdata/go/cases/<name>/<name>.go whose line has a
+// comment @calls(...) has the functions it lists as candidates, and no other.
+func checkValueCandidates(t *testing.T, name string) {
+	t.Helper()
+	dir := filepath.Join(testutil.Testdata(), "cases", name)
+	src, err := os.ReadFile(filepath.Join(dir, name+".go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,13 +33,15 @@ func TestCandidatesOfElementsAndYield(t *testing.T) {
 	mark := regexp.MustCompile(`// @calls\(([^)]*)\)`)
 	for i, line := range strings.Split(string(src), "\n") {
 		if m := mark.FindStringSubmatch(line); m != nil {
-			want[i+1] = m[1]
+			names := strings.Split(m[1], ",")
+			sort.Strings(names)
+			want[i+1] = strings.Join(names, ",")
 		}
 	}
-	prog := loadIR(t, testutil.Testdata(), "./cases/calleeelem/...")
+	prog := loadIR(t, testutil.Testdata(), "./cases/"+name+"/...")
 	got := map[int]string{}
 	for _, fn := range prog.sg.Funcs {
-		if !strings.HasSuffix(filepath.ToSlash(fn.Pos.File), "cases/calleeelem/calleeelem.go") {
+		if !strings.HasSuffix(filepath.ToSlash(fn.Pos.File), "cases/"+name+"/"+name+".go") {
 			continue
 		}
 		for _, b := range fn.Blocks {
@@ -52,7 +61,7 @@ func TestCandidatesOfElementsAndYield(t *testing.T) {
 	}
 	for line, w := range want {
 		if got[line] != w {
-			t.Errorf("calleeelem.go:%d: the candidates are %q, want %q", line, got[line], w)
+			t.Errorf("%s.go:%d: the candidates are %q, want %q", name, line, got[line], w)
 		}
 	}
 }

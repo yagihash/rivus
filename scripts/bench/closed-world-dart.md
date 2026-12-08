@@ -153,7 +153,7 @@
 
 - **案 B(`summary.closed_world`):** 前提で static にした呼び出し(IR の `callee.closed_world`)の件数と、読まなかったもの(読まなかった test のファイル数、`skipped_dirs`、`unread`、拒否した依存、`--no-deps`、`--body-replaced`、選ばれなかった設定のファイル)を並べた注。件数が 0 なら出さない。数は入力と指定したフラグだけから決まる。
 - **案 E(`closed_world_assumed`):** 読んだファイルと命令の中に前提が崩れる証拠があるときだけ、前提で static にした呼び出し(`callee.closed_world_doubt`)に付く uncertainty(`attributable_to: target`)。証拠は、無い `part`(`part_not_read`)、無いか古い `package_config.json`、`dependency_not_allowed` で拒否した依存、**選ばれなかった設定のファイルを読めなかった条件つきの import**(`conditional_import_not_read`、下)。テストがあるだけ(S4)や兄弟パッケージ(S11)では付けない。
-- IR は `rivus.ir/2`(`callee` に `closed_world`、`closed_world_doubt`)、結果は `rivus.result/8`。
+- IR は `rivus.ir/2`(`callee` に `closed_world`、`closed_world_doubt`)、結果は `rivus.result/8`。(版は実装した 2026-12-06 の時点のもの。IR はそのあと #965 で `rivus.ir/3` に上がった。今の版は `internal/ir/ir.go` の `SchemaVersion` を見る。)
 
 ### 条件つきの import(S3 の続き)
 

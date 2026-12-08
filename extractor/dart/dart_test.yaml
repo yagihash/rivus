@@ -12,8 +12,10 @@ paths:
   - test/implicit_calls_test.dart
   - test/mixin_super_test.dart
   - test/not_equal_pattern_test.dart
+  - test/object_equals_test.dart
   - test/package_dir_test.dart
   - test/primary_constructor_test.dart
+  - test/receiver_type_implicit_test.dart
   - test/review_followups_test.dart
   - test/smoke_test.dart
   - test/static_member_test.dart

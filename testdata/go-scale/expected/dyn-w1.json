@@ -4,7 +4,7 @@
     "truth/dyn.go:18 -\u003e truth/dyn.go:21"
   ],
   "uncertainty_kinds": {
-    "dynamic_dispatch": 41
+    "dynamic_dispatch": 40
   },
   "converged": true,
   "passes": 1,

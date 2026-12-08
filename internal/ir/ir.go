@@ -18,7 +18,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/2"
+const SchemaVersion = "rivus.ir/3"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -528,6 +528,10 @@ type Callee struct {
 	// ValueWhy is, when ValueLimit is "partial" (ValueCands are set, ValueFound of them), why not
 	// every caller's value could be followed: the causes, sorted.
 	ValueWhy []string `json:"-"`
+	// ValueElems is set when the candidates are what a slice or a channel of the function holds, and it may hold more than
+	// one value (internal/valuecalls, localstore.go): which of them is read is not told apart (the closures that a loop
+	// made, each with the values of its own iteration, are one). Not in the stream.
+	ValueElems bool `json:"-"`
 	// NarrowedFrom is the number of candidates a call through Fn::call (Rust) had before the
 	// candidates were narrowed to the functions that flow to the receiver (internal/valuecalls); 0 when
 	// they were not. NarrowBasis is the assumption the narrowing rests on ("closed_world_entry", or empty
@@ -551,6 +555,14 @@ type Callee struct {
 	// closed_world_assumed.
 	ClosedWorld      bool `json:"closed_world,omitempty"`
 	ClosedWorldDoubt bool `json:"closed_world_doubt,omitempty"`
+	// FuncType is, for a call of a function value, the static type of the value that is called, as a key of
+	// Program.FuncTypes (Dart): a function whose type is not a subtype of it cannot be the value. Empty when the
+	// extractor does not say (the type is dynamic or Function, or names a type parameter).
+	FuncType string `json:"func_type,omitempty"`
+	// Exact says that a call through an interface reaches its one candidate for certain: the receiver was made in the
+	// function that holds the call from a value of one concrete type, and nothing else can reach it there (Go:
+	// goir/exactrecv.go). The call carries no dynamic_dispatch. Not in the JSON stream (the spill of the run keeps it).
+	Exact bool `json:"-"`
 }
 
 // Instr is an instruction. Which fields are used depends on Op (see Validate
@@ -571,7 +583,8 @@ type Instr struct {
 	Operator string `json:"operator,omitempty"`
 	// Index is the position of a param. Go and Dart also set it on two other instructions: an index_load or an index_store that
 	// reads or writes the element k of an array, a slice or a list, where the index is a constant below a small bound, has k+1 (0:
-	// any element); a copy that is a View of a slice expression with no low bound (or 0) has 1 (0: the first element of
+	// any element); Go also sets it on a keyed one, the lookup or the update of the constant integer key k of a map that has
+	// a cell of its own (internal/frontend/goir/mapelem.go); a copy that is a View of a slice expression with no low bound (or 0) has 1 (0: the first element of
 	// the view may not be the first of the source).
 	Index int `json:"index,omitempty"`
 	// Type is the type of an alloc, a convert or a type_assert. Class is the
@@ -642,6 +655,17 @@ type Implementations struct {
 	Impls  []FuncID `json:"impls"`
 }
 
+// FuncType is a function type of the program (Dart): the functions that the program uses as values and have this type
+// (Funcs), and the static types of called values (Callee.FuncType) that this type is not a subtype of (NotSubtypeOf).
+// A call of a value whose static type is one of those does not reach Funcs: the language's types are sound, so the
+// value that a variable of a function type holds has a subtype of that type. A function that no record names is never
+// left out of a call.
+type FuncType struct {
+	ID           string   `json:"id"`
+	Funcs        []FuncID `json:"funcs,omitempty"`
+	NotSubtypeOf []string `json:"not_subtype_of,omitempty"`
+}
+
 // TypeInfo says what a class is a subtype of: the types it extends,
 // implements and mixes in, directly. The type IDs are those of the
 // parameters (Param.Type).
@@ -684,6 +708,8 @@ type Program struct {
 	BodiesNotRead []BodyNotRead `json:"bodies_not_read,omitempty"`
 	// FnSkipped are the functions whose body the extractor could not read, one by one (see FnSkipped).
 	FnSkipped []FnSkipped `json:"fn_skipped,omitempty"`
+	// FuncTypes are the types of the functions that the program uses as values (see FuncType).
+	FuncTypes []FuncType `json:"func_types,omitempty"`
 
 	// ClosedWorldCalls is how many calls the extractor made direct on a closed world (Callee.ClosedWorld), and
 	// ClosedWorldDoubted how many of them it also marked with evidence against it (Callee.ClosedWorldDoubt). Counted by the

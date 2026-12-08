@@ -1,0 +1,151 @@
+// Package mapkey: the value of a constant integer key of a map that the function makes and keeps to itself has a cell of its
+// own (internal/frontend/goir/mapelem.go), where the key is written once, before every read of it, and not deleted. A function
+// whose name ends in F has a flow that is found with no note, one that ends in U has a flow (or may have one) that is found
+// with container_element_imprecision, and one that ends in C has none and is not found.
+package mapkey
+
+import "example.com/cases/lib"
+
+var n = 1 // not a constant
+
+func use(m map[int]string) { _ = m }
+
+func del(m map[int]string) { delete(m, 0) }
+
+// the other key holds the source
+func OtherC() {
+	m := map[int]string{0: lib.Source(), 1: "a"}
+	lib.SinkAny(m[1])
+}
+
+func KeyF() {
+	m := map[int]string{0: "a", 1: lib.Source()}
+	lib.SinkAny(m[1])
+}
+
+// a store after the literal, and a copy of the variable
+func StoreF() {
+	m := make(map[int]string)
+	m[2] = lib.Source()
+	c := m
+	lib.SinkAny(c[2])
+}
+
+func CommaOkF() {
+	m := map[int]string{0: lib.Source()}
+	v, ok := m[0]
+	if !ok {
+		v = "x"
+	}
+	lib.SinkAny(v)
+}
+
+// a delete of another key does not touch the key that holds the source
+func DeleteOtherF() {
+	m := map[int]string{0: "a", 1: lib.Source()}
+	delete(m, 0)
+	lib.SinkAny(m[1])
+}
+
+// a key that is not a constant reads any element
+func DynamicReadU() {
+	m := map[int]string{0: "a", 1: lib.Source()}
+	lib.SinkAny(m[n])
+}
+
+// a range reads any element
+func RangeU() {
+	m := map[int]string{0: "a", 1: lib.Source()}
+	for _, v := range m {
+		lib.SinkAny(v)
+	}
+}
+
+// what the cells cannot tell keeps the note: a second write of the key (it may write over the first), a delete of the key,
+// a read before the write, a write with a key that is not a constant, a map that leaves the function
+func OverwriteU() {
+	m := map[int]string{}
+	m[0] = lib.Source()
+	m[0] = "k"
+	lib.SinkAny(m[0])
+}
+
+func DeleteU() {
+	m := map[int]string{0: lib.Source(), 1: "a"}
+	delete(m, 0)
+	lib.SinkAny(m[0])
+}
+
+func ReadBeforeU() {
+	m := map[int]string{}
+	r := m[0]
+	m[0] = lib.Source()
+	lib.SinkAny(r)
+}
+
+func DynamicWriteU() {
+	m := map[int]string{0: lib.Source()}
+	m[n] = "k"
+	lib.SinkAny(m[0])
+}
+
+func CalleeU() {
+	m := map[int]string{0: lib.Source(), 1: "a"}
+	del(m)
+	lib.SinkAny(m[0])
+}
+
+func GivenU() {
+	m := map[int]string{0: lib.Source(), 1: "a"}
+	use(m)
+	lib.SinkAny(m[1])
+}
+
+// the key is written on one branch only: the read may see it
+func BranchF(c bool) {
+	m := map[int]string{1: "a"}
+	if c {
+		m[0] = lib.Source()
+	}
+	lib.SinkAny(m[0])
+}
+
+// a second write on one branch only does not always write over the first
+func OverwriteBranchF(c bool) {
+	m := map[int]string{0: lib.Source()}
+	if c {
+		m[0] = "k"
+	}
+	lib.SinkAny(m[0])
+}
+
+// the key is a variable that holds one constant
+func VariableKeyF() {
+	k := 20 & 1
+	m := map[int]string{0: lib.Source(), 1: "a"}
+	lib.SinkAny(m[k])
+}
+
+// the two branches together write over the first: the cells cannot tell it
+func BothBranchesU(c bool) {
+	m := map[int]string{0: lib.Source()}
+	if c {
+		m[0] = "a"
+	} else {
+		m[0] = "b"
+	}
+	lib.SinkAny(m[0])
+}
+
+// a new map in each run of the loop: what the last run wrote is not in the map that is read
+func FreshMapU(xs []int) {
+	r := ""
+	for i := range xs {
+		m := map[int]string{}
+		if i == 1 {
+			r = m[0]
+		}
+		m[0] = lib.Source()
+	}
+	lib.SinkAny(r)
+}

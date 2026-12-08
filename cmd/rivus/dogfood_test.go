@@ -100,7 +100,9 @@ func checkDogfood(t *testing.T, goos, flowsFile string, wantCaptureUnbound int) 
 		t.Errorf("%d findings have a path without a step in their source function: more than the %d of today", noSourceOnPath, maxNoSourceOnPath)
 	}
 	checkDogfoodFlows(t, &rep, flowsFile)
-	for _, s := range []string{"os.ReadFile", "os.Create", "os.WriteFile"} {
+	// the files that rivus writes (the report, the graph) are written beside the file and moved into place (os.Rename): report.Save
+	// called os.WriteFile before it did so
+	for _, s := range []string{"os.ReadFile", "os.Create", "os.Rename"} {
 		if !sinks[s] {
 			t.Errorf("no finding reaches %s: %v", s, sinks)
 		}

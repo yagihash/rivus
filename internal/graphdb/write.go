@@ -151,6 +151,8 @@ type writer struct {
 	funcIDs map[string]int64
 	nFiles  int64
 	nFuncs  int64
+	// syncStar moves the edges of the calls of Dart sync* functions to the loops that run their bodies (syncstar.go).
+	syncStar *syncStar
 
 	insFile, insFunc, insCall, insEdge, insSite, insRef *sql.Stmt
 }
@@ -185,7 +187,7 @@ func write(path string, in *Input) (*Counts, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}}
+	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: newSyncStar(in.Graph)}
 	for _, p := range []struct {
 		dst **sql.Stmt
 		q   string
@@ -225,7 +227,7 @@ func write(path string, in *Input) (*Counts, error) {
 		counts.Refs += n
 		for _, b := range fn.Blocks {
 			for _, ins := range b.Instrs {
-				if ins.Op != ir.OpCall || ins.Callee == nil {
+				if ins.Op != ir.OpCall || ins.Callee == nil || w.syncStar.deferred(ins) {
 					continue
 				}
 				id, ne, err := w.callSite(fn, fid, ins)
@@ -490,6 +492,9 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 		callee = in.Callee.Symbol
 	}
 	implicit, unknown := implicitOf(in)
+	if len(implicit) == 0 && !unknown {
+		implicit, unknown = w.syncStar.iterated(in)
+	}
 	res, err := w.insCall.Exec(from, nullInt(file), pos.Line, pos.Col, pos.Offset, kind, callee, len(targets), b2i(in.IR != nil && in.IR.Go), b2i(unknown))
 	if err != nil {
 		return 0, 0, err

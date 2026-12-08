@@ -83,9 +83,10 @@ extension PatternLowering on FnLower {
         _test(eq, fail, at);
       case RelationalPattern():
         final c = expr(p.operand);
-        // `v < c`: an operator that some code defines is a call of its body
+        // `v < c`: an operator that some code defines is a call of its body, and so is an operator of the SDK that some code
+        // overrides (`case == c` on an `Object` reaches `P.==`; `case != null` calls no `==`)
         final m = p.element;
-        if (m != null && _hasBodyHere(this, m)) {
+        if (m != null && (_hasBodyHere(this, m) || _overriddenHere(this, m, p, toNull: p.operand is NullLiteral))) {
           final r = _call(this, m, v, [c], null, p, at);
           if (p.operator.lexeme == '!=') {
             // `v != c` is `!(v == c)` and `p.element` of it is the `==`: call it, and the pattern fails when it holds

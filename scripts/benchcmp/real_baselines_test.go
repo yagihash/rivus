@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"maps"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -183,4 +184,76 @@ func metricNames(m metrics) []string {
 		names = append(names, c.name)
 	}
 	return names
+}
+
+// The real baseline of the combos (combos-baseline.json) follows the same rules: it is written in the form of -update (so that it holds the judged
+// counts and nothing else), every count of it is judged (moving any one by one makes the ratchet of its language fail), and each language of it passes
+// on its own with -langs (the jobs of CI measure one language each). Rust is not in it while rivus-bench has no ground truth of its combos.
+func TestRealCombosBaseline(t *testing.T) {
+	file, err := os.ReadFile("../bench/combos-baseline.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, err := ReadCombosBaseline(bytes.NewReader(file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var again bytes.Buffer
+	if err := WriteCombosBaseline(&again, base); err != nil {
+		t.Fatal(err)
+	}
+	if again.String() != string(file) {
+		t.Errorf("combos-baseline.json is not in the form that -update writes (a field that is not judged, or one that is missing?):\n%s", again.String())
+	}
+	if len(base) == 0 {
+		t.Fatal("combos-baseline.json has no language")
+	}
+	for l, b := range base {
+		if got := CheckCombosRatchet(base, comboMeasured{File: CombosRatchetFile{l: b}}, []string{l}); len(got) != 0 {
+			t.Errorf("combos, -langs %s: %v", l, got)
+		}
+	}
+	// every number of the file, moved by one: the ratchet of its language fails
+	var raw map[string]any
+	if err := json.Unmarshal(file, &raw); err != nil {
+		t.Fatal(err)
+	}
+	var paths [][]string
+	var walk func(v any, path []string)
+	walk = func(v any, path []string) {
+		switch x := v.(type) {
+		case map[string]any:
+			for k, c := range x {
+				walk(c, append(append([]string(nil), path...), k))
+			}
+		case float64:
+			paths = append(paths, path)
+		}
+	}
+	walk(raw, nil)
+	if len(paths) == 0 {
+		t.Fatal("combos-baseline.json has no number")
+	}
+	for _, p := range paths {
+		var moved map[string]any
+		if err := json.Unmarshal(file, &moved); err != nil {
+			t.Fatal(err)
+		}
+		m := moved
+		for _, k := range p[:len(p)-1] {
+			m = m[k].(map[string]any)
+		}
+		m[p[len(p)-1]] = m[p[len(p)-1]].(float64) + 1
+		b, err := json.Marshal(moved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		now, err := ReadCombosBaseline(bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := CheckCombosRatchet(base, comboMeasured{File: CombosRatchetFile{p[0]: now[p[0]]}}, []string{p[0]}); len(got) == 0 {
+			t.Errorf("combos-baseline.json: %s moved by one, but the ratchet passed: the field is not judged", strings.Join(p, "."))
+		}
+	}
 }

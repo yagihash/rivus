@@ -13,7 +13,7 @@
 | # | 原因 | 注が付く位置 | 注は正しいか | 行 |
 |---|---|---|---|---|
 | A | 定数のインデックス(`s[0]`、`[]int{x, 20}` の位置、`t := s` の後の `t[0]`、可変長引数 `a[0]`)で、同じ要素のセルを書いて読むだけの経路 | `withContainerNote`(`hasElementSegment` が `[0]` も要素と数えていた) | 誤り: `[k]` のセルは要素ごとに別。**この PR で外した** | 23 行(下の「外した行」) |
-| B | 定数キーの map(`m["a"]`、`map[string]int{"a": x}`) | `withContainerNote`(map の要素は `[]` 1 つ) | 正しい: map は定数キーごとのセルを持たない。キーごとのセルを足すのは別の作業 | compositelit--map(map-first, map-second, map-shared)、keyvalueexpr--map map-value、indexexpr--map map-elem、incdecstmt--map step-elem、assignstmt--comma-ok comma-ok-value、exprstmt--builtin delete-rest |
+| B | 定数キーの map(`m["a"]`、`map[string]int{"a": x}`) | `withContainerNote`(map の要素は `[]` 1 つ) | 正しい: map は定数キーごとのセルを持たない。キーごとのセルを足すのは別の作業。**G18 1 で、Go の定数の整数のキーにセルを足した**(`internal/frontend/goir/mapelem.go`、`scripts/benchcmp/README.md` の「既定のフラグの Go の uncertainty つきの行と `match_caveat`」の E1): map-first、map-second、map-shared、map-value、map-elem、comma-ok-value は `match` になった。delete-rest(`delete`)と step-elem(`m[0]++` がリテラルの値を必ず上書きする)は、セルが値を取り去れないので注が残る。文字列のキー(`m["a"]`)は今も分けない | compositelit--map(map-first, map-second, map-shared)、keyvalueexpr--map map-value、indexexpr--map map-elem、incdecstmt--map step-elem、assignstmt--comma-ok comma-ok-value、exprstmt--builtin delete-rest |
 | C | `range` の要素・イテレータ・`yield`(要素を順に取り出す) | `withContainerNote`(`range` は「どの要素か」を持たない `[]` を読む) | 正しい: 動的なインデックス相当 | rangestmt--array(array-first, array-second)、rangestmt--array-pointer(pointer-first, pointer-written)、rangestmt--slice(slice-first, slice-written)、rangestmt--map(map-key, map-value) |
 | D | チャネルの要素(送って受ける、`select`、`go` の引数、`<-ch`) | `withContainerNote`(チャネルは要素 1 つに畳む)+ concurrency | 正しい: 複数の送信の順を区別しない | rangestmt--chan chan-recv、selectstmt(select-default, select-recv)、sendstmt(buffered-first, handoff-recv)、unaryexpr--lt-minus(recv-first, recv-second)、gostmt(go-args-at-statement, go-call, go-capture)、**v0.2.0 で増えた 9 行**: commclause(default-first default-ready、nil-channel nil-other、recv-assign、recv-ok recv-ok-value、recv-value、send send-full・send-ready、send-handoff handoff)、exprstmt--receive receive-next |
 | E | 部分スライス `s[1:]`(別の添字で同じセルを見る)・要素の別名を通る書き込み | `withContainerNote`(`viewSeg` の後ろは `[]`) | 正しい: 要素 k が元の要素 k+low になるので、定数インデックスを保てない | sliceexpr--two-index two-shared |
@@ -48,6 +48,7 @@ dynamic_dispatch / unmodeled_library_call の行は、この文書の対象(cont
 ## Dart(34 行)
 
 (G15 のあと: Dart の抽出器も定数のインデックスに `[k]` を出す。下の「G15: Dart の `[k]`」。次の表と「行ごとに」の節は、その前の v0.2.0 の記録のまま。)
+(G18 1 の今の数: rivus 5e198c3c・rivus-bench v0.7.0 では、Dart の要素の注は既定のフラグで 26 行(`-numeric-taint` 付きで 52 行)。A は `yield-star-value` だけ、C は 0 行で、残りを F1・F2・K1〜K4・E1・L・M に分け直した表と直し方の案は `caveats-dart.md` の「今の数」。)
 この記録を取ったときの Dart の IR には定数のインデックスのセル(`[k]`)がなく、要素は常に `[]`。rivus-bench v0.2.0 の Dart の `match_caveat` 38 行のうち、要素の注(`container_element_imprecision`)は **34 行**
 (0b5b654 のときは 12 行。残る 4 行は `dynamic_dispatch` 2、`unresolved_callee` 1、`global_var` 1 で、この文書の対象ではない: `caveats-dart.md`)。
 34 行を、原因ごとに分けると次のとおり。Go の原因表(A〜J)に入るものは、その記号を書く。入らないものは、Dart の原因として K・L・M を足した。

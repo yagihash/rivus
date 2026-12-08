@@ -177,7 +177,7 @@ func (s *state) callBody(cc *callCtx) {
 			x := *cc
 			x.sym = site.Symbol
 			sc = &x
-			if site.Role == sites.RoleSink {
+			if site.Role == sites.RoleSink && !exactCall(ci) {
 				// the flow reaches the sink if the call goes to this implementation: the
 				// finding says it is one of the candidates
 				d := s.newNote(ci, KindDynamicDispatch, "call through an interface or function value", cc.sym)
@@ -323,7 +323,7 @@ func (s *state) callBody(cc *callCtx) {
 	var notes []*Uncertainty
 	var dispatch *Uncertainty
 	invoke := ci.Callee.Kind == ir.CalleeDynamic
-	if invoke || len(fns) > 1 {
+	if (invoke || len(fns) > 1) && !(exactCall(ci) && len(fns) == 1) {
 		dispatch = s.newNote(ci, KindDynamicDispatch, "call through an interface or function value", cc.sym)
 		for _, c := range fns {
 			dispatch.Candidates = append(dispatch.Candidates, c.id)
@@ -346,6 +346,9 @@ func (s *state) callBody(cc *callCtx) {
 	if ci.Callee.Kind == ir.CalleeValue && ci.Callee.ValueLimit == ir.ValuePartial {
 		// one function was found (several are told by valueCandidates): followed, and said not to be all
 		notes = append(notes, s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), ""))
+	}
+	if ci.Callee.Kind == ir.CalleeValue && ci.Callee.ValueElems {
+		notes = append(notes, s.newNote(ci, KindContainerImprecision, valueElemsDetail, ""))
 	}
 	if ci.IR.Go {
 		n := s.pathNote(KindConcurrency, "the callee runs in another goroutine; the order of effects is not modelled", ci.Pos)
@@ -421,6 +424,12 @@ func (s *state) callBody(cc *callCtx) {
 	}
 }
 
+// exactCall says that a call through an interface reaches its one candidate for certain (ir.Callee.Exact): it is
+// not a dynamic dispatch.
+func exactCall(ci *sg.Instr) bool {
+	return ci.Callee != nil && ci.Callee.Kind == ir.CalleeDynamic && ci.Callee.Exact && len(ci.Candidates) == 1
+}
+
 // valueCandidates is a call of a function value that may reach several
 // functions, found from the function itself (they were copied or chosen in it:
 // every one is reached), or from the callers of the function (it is a
@@ -439,6 +448,9 @@ func (s *state) valueCandidates(cc *callCtx) {
 	if ci.Callee.ValueLimit == ir.ValuePartial {
 		// the candidates found are followed, and said not to be all of them
 		notes = append(notes, s.newNote(ci, KindUnresolvedCallee, ci.Callee.ValueLimitDetail(), ""))
+	}
+	if ci.Callee.ValueElems {
+		notes = append(notes, s.newNote(ci, KindContainerImprecision, valueElemsDetail, ""))
 	}
 	if ci.IR.Go {
 		n := s.pathNote(KindConcurrency, "the callee runs in another goroutine; the order of effects is not modelled", ci.Pos)

@@ -56,7 +56,10 @@ void main() {
         'void main() { f(1); g(const N()); }\n');
     final c = await run();
     expect([for (final k in c['g'] ?? <Map<String, dynamic>>[]) (k['func'] ?? k['symbol']) as String?], contains(endsWith('N.==')));
-    expect(c['f'] ?? const [], isEmpty); // `!= 1` on an int is a binop, not a call
+    // `!= 1` on an Object calls the == of the matched value (G17): N's, when o is an N (the int's is not read)
+    expect([for (final k in c['f'] ?? <Map<String, dynamic>>[]) k['candidates']], [
+      ['package:app/main.dart#N.==']
+    ]);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('a mixin super that no application resolves is not a static edge to the `on` type', () async {

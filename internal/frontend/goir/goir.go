@@ -196,6 +196,9 @@ type callKey struct {
 type liftedCall struct {
 	key   callKey
 	cands []ir.FuncID
+	// exact: the receiver of a call through an interface was made in the function from a value of one concrete type, and
+	// cands is the one method of that type (exactrecv.go)
+	exact bool
 }
 
 // LiftedTable is gossa.Options.OnLifted for the extraction: it makes the table
@@ -226,7 +229,11 @@ func liftedTable(prog *ssa.Program) map[string][][]liftedCall {
 				for _, callee := range graph.Callees(ci) {
 					ids = append(ids, ir.FuncID(gossa.FuncID(callee)))
 				}
-				calls = append(calls, liftedCall{k, ids})
+				exact := false
+				if m := exactCallee(prog, ci, graph.Callees(ci)); m != nil {
+					ids, exact = []ir.FuncID{ir.FuncID(gossa.FuncID(m))}, true
+				}
+				calls = append(calls, liftedCall{k, ids, exact})
 			}
 		}
 		// Several functions can have one name (the closure that binds a
@@ -268,10 +275,12 @@ type conv struct {
 	tuples map[ssa.Value][]ir.LocalID
 	fused  map[ssa.Value]bool // address instructions folded into a load or a store
 	addr   map[ssa.Value]addrInfo
+	// mapElem is the Index of the lookups and the updates of a map whose key has a cell of its own (mapelem.go)
+	mapElem map[ssa.Instruction]int
 	// liftedCall maps a call of this function to what the call graph says of
 	// the same call in the lifted SSA (one answer for each lifted function
 	// of the name).
-	liftedCall map[ssa.CallInstruction][][]ir.FuncID
+	liftedCall map[ssa.CallInstruction][]liftedCall
 	global     map[string]ir.Global
 	cur        *[]ir.Instr
 }
@@ -289,13 +298,14 @@ type addrInfo struct {
 
 func convertFunc(p *gossa.Program, fn *ssa.Function, liftedFns [][]liftedCall, globals map[string]ir.Global) *ir.Func {
 	c := &conv{
-		p:      p,
-		fn:     fn,
-		locals: map[ssa.Value]ir.LocalID{},
-		tuples: map[ssa.Value][]ir.LocalID{},
-		fused:  map[ssa.Value]bool{},
-		addr:   map[ssa.Value]addrInfo{},
-		global: globals,
+		p:       p,
+		fn:      fn,
+		locals:  map[ssa.Value]ir.LocalID{},
+		tuples:  map[ssa.Value][]ir.LocalID{},
+		fused:   map[ssa.Value]bool{},
+		addr:    map[ssa.Value]addrInfo{},
+		global:  globals,
+		mapElem: map[ssa.Instruction]int{},
 	}
 	c.out = &ir.Func{
 		ID:     ir.FuncID(gossa.FuncID(fn)),
@@ -320,6 +330,7 @@ func convertFunc(p *gossa.Program, fn *ssa.Function, liftedFns [][]liftedCall, g
 
 	c.matchCalls(liftedFns)
 	c.findFused()
+	c.findMapElems()
 
 	// Parameters first, in block 0.
 	var entry []ir.Instr
@@ -610,9 +621,9 @@ func (c *conv) instr(in ssa.Instruction, blk *ir.Block, b *ssa.BasicBlock) {
 		if in.CommaOk {
 			dsts = c.tupleDsts(in, 2)
 		}
-		c.emit(ir.Instr{Op: ir.OpIndexLoad, Dsts: dsts, Args: []ir.LocalID{c.val(in.X), c.val(in.Index)}, Keyed: true, CharRead: isStringType(in.X.Type()), Pos: pos})
+		c.emit(ir.Instr{Op: ir.OpIndexLoad, Dsts: dsts, Args: []ir.LocalID{c.val(in.X), c.val(in.Index)}, Keyed: true, Index: c.mapElem[in], CharRead: isStringType(in.X.Type()), Pos: pos})
 	case *ssa.MapUpdate:
-		c.emit(ir.Instr{Op: ir.OpIndexStore, Args: []ir.LocalID{c.val(in.Map), c.val(in.Key), c.val(in.Value)}, Keyed: true, Pos: pos})
+		c.emit(ir.Instr{Op: ir.OpIndexStore, Args: []ir.LocalID{c.val(in.Map), c.val(in.Key), c.val(in.Value)}, Keyed: true, Index: c.mapElem[in], Pos: pos})
 	case *ssa.Store:
 		c.store(in, pos)
 	case *ssa.TypeAssert:
@@ -703,15 +714,15 @@ func (c *conv) matchCalls(liftedFns [][]liftedCall) {
 	if len(liftedFns) == 0 {
 		return
 	}
-	pools := make([]map[callKey][][]ir.FuncID, len(liftedFns))
+	pools := make([]map[callKey][]liftedCall, len(liftedFns))
 	for i, calls := range liftedFns {
-		pool := map[callKey][][]ir.FuncID{}
+		pool := map[callKey][]liftedCall{}
 		for _, lc := range calls {
-			pool[lc.key] = append(pool[lc.key], lc.cands)
+			pool[lc.key] = append(pool[lc.key], lc)
 		}
 		pools[i] = pool
 	}
-	c.liftedCall = map[ssa.CallInstruction][][]ir.FuncID{}
+	c.liftedCall = map[ssa.CallInstruction][]liftedCall{}
 	for _, b := range c.fn.Blocks {
 		for _, in := range b.Instrs {
 			ci, ok := in.(ssa.CallInstruction)

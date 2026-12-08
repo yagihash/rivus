@@ -3,10 +3,10 @@
     "silent_miss": 0,
     "implicit_no_edge": 0,
     "edge": 303,
-    "implicit_edge": 81,
+    "implicit_edge": 82,
     "static_edge": 109,
     "static_silent_miss": 0,
-    "extra": 17
+    "extra": 15
   },
   "go": {
     "silent_miss": 0,

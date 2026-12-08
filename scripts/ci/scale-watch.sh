@@ -6,7 +6,7 @@
 # runs it anywhere, for a test or by hand); anything else logs that it did not run and exits 0 with no file. It is called by scripts/ci/pages-build.sh,
 # which the workflow pages.yml (a push to main) runs, never by a pull request.
 # The ratio of a doubling of the counts of work is gated: a gate that fails fails this script (exit 1) after the files are written. A watch that measured
-# no shape fails too. SCALE_CONFIG is the file of the shapes (default: shapes.json and shapes-dart.json, comma separated).
+# no shape fails too. SCALE_CONFIG is the file of the shapes (default: shapes.json, shapes-dart.json and shapes-rust.json, comma separated).
 # A config with Dart shapes needs the Dart SDK and the Dart extractor: $RIVUS_DART_EXTRACTOR, or rivus-dart on PATH, or else it is compiled here (as bench/flow.sh does).
 # A watch with Dart shapes that measured none (or no time of index and graph) fails too.
 # A config with Rust shapes needs the Rust extractor ($RIVUS_RUST_EXTRACTOR, or rivus-rust on PATH: the job pages builds it) and a cargo (Cargo.lock of each input is made

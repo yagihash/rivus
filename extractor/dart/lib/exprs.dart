@@ -112,6 +112,9 @@ int lowerExpr(FnLower f, Expression e) {
       }
       final d = f.tmp(e.staticType);
       f.emit('make_closure', dsts: [d], args: const [], at: f.pos(e), more: {'func': funcId(ctor)});
+      // the declared type (`Foo<T> Function()`, left without a key), not the one of `Foo<int>.new`: the function is the same for
+      // every type argument
+      f.prog.funcTypes.func(funcId(ctor), ctor.baseElement.type, ctor.library);
       return d;
     case TypeLiteral():
       return f.constant('string', e.toSource(), e.staticType, f.pos(e));
@@ -298,6 +301,7 @@ int _readMember(FnLower f, Element? el, int? base, AstNode n, DartType? t, Pos a
         return d;
       }
       f.emit('make_closure', dsts: [d], args: const [], at: at, more: {'func': funcId(target)});
+      f.prog.funcTypes.func(funcId(target), target.type, target.library);
       return d;
     case ClassElement() || MixinElement() || EnumElement() || ExtensionTypeElement() || TypeAliasElement() || TypeParameterElement() || Element(kind: ElementKind.DYNAMIC || ElementKind.NEVER):
     case PrefixElement() || LibraryElement() || LabelElement() || MultiplyDefinedElement():
@@ -337,7 +341,10 @@ String _boundMethod(FnLower f, ExecutableElement method, AstNode n) {
   child.captures.add(thisKey);
   child.captureLocal[thisKey] = recv;
   child.vars[thisKey] = recv;
-  final r = _call(child, m, recv, args, null, n, at);
+  // the function is one for the method (boundDone), shared by every tear-off of it whatever the type of its receiver: the
+  // candidates are made from the declaring class, not from the receiver of the tear-off that came first
+  final decl = m.enclosingElement;
+  final r = _call(child, m, recv, args, null, n, at, recvClass: decl is InterfaceElement ? decl : null);
   child.ret([r], Pos.none);
   child.finishCaptures();
   f.prog.out.func(out);
@@ -432,7 +439,7 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
       (n is PropertyAccess && n.target is SuperExpression) ||
       (n is BinaryExpression && n.leftOperand is SuperExpression) ||
       (n is IndexExpression && n.target is SuperExpression);
-  final cls = isMethod ? (recvClass ?? el.enclosingElement as InterfaceElement) : null;
+  final cls = isMethod ? (recvClass ?? _staticReceiverClass(el, _receiverTypeOf(n)) ?? el.enclosingElement as InterfaceElement) : null;
   // `super.m()` in the body of a mixin runs what comes next in the order in which each class applies the mixin
   final superMixin = isSuper && isMethod ? _enclosingMixin(n) : null;
   final superRes = superMixin == null ? null : f.prog.superCandidates(superMixin, el);
@@ -535,19 +542,50 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
     base = lowerExpr(f, t);
   }
   final (args, nodes) = _arguments(f, el, e.argumentList);
-  final result = _call(f, el, base, args, e.staticType, e, at, argList: e.argumentList, slots: nodes, recvClass: _staticReceiverClass(el, t));
+  final result = _call(f, el, base, args, e.staticType, e, at, argList: e.argumentList, slots: nodes);
   return result;
 }
 
-/// The class that the static type of the receiver [target] names, when the instance method [el] is a member of it
-/// (declared by it or inherited, a mixin's included): the candidates of a call are then the subtypes of that class, not
-/// of the class that declares the method (`ma.who()` with `MA = Mid with A` does not reach `B.who`). Null otherwise
-/// (no receiver, `super`, a type that is not a class, an extension type): the declaring class is used.
-InterfaceElement? _staticReceiverClass(ExecutableElement el, Expression? target) {
+/// The receiver that the call [n] of an instance member is made on, as the source writes it: the target of a method, a
+/// getter or a setter (`x.m()`, `x.g`, `x.s = v`, the target of a cascade for a section of it), the left operand of an
+/// operator, the operand of a prefix operator, the target of an index. Null when there is none (a member of `this`
+/// called by its name, a compound assignment, a pattern: see [_receiverTypeOf]).
+Expression? _receiverOf(AstNode n) => switch (n) {
+      MethodInvocation() => n.realTarget,
+      PropertyAccess() => n.realTarget,
+      PrefixedIdentifier() => n.prefix,
+      BinaryExpression() => n.leftOperand,
+      PrefixExpression() => n.operand,
+      IndexExpression() => n.realTarget,
+      _ => null,
+    };
+
+/// The static type of the receiver of the call [n] of an instance member: of the expression [_receiverOf] gives (not `this`
+/// or `super`), and where the source writes no receiver: the value that the operator of a compound assignment is called on
+/// (`a.x += b`: the type that `a.x` reads), the matched value of a relational pattern (`case < c`), the type of an object
+/// pattern for the getter of one of its fields (`case MA(name: var n)`). Null otherwise.
+DartType? _receiverTypeOf(AstNode n) {
+  switch (n) {
+    case AssignmentExpression():
+      return n.readType;
+    case RelationalPattern():
+      return n.matchedValueType;
+    case PatternField(parent: ObjectPattern(:final type)):
+      return type.type;
+  }
+  final target = _receiverOf(n);
   if (target == null || target is SuperExpression || target is ThisExpression) return null;
+  return target.staticType;
+}
+
+/// The class that the static type [type] of the receiver names, when the instance member [el] is a member of it
+/// (declared by it or inherited, a mixin's included): the candidates of a call are then the subtypes of that class, not
+/// of the class that declares the member (`ma.who()` with `MA = Mid with A` does not reach `B.who`; the same for a
+/// getter, a setter, an operator and a section of a cascade). Null otherwise (no receiver, `super`, a type that is not a
+/// class, an extension type): the declaring class is used.
+InterfaceElement? _staticReceiverClass(ExecutableElement el, DartType? type) {
   final decl = el.enclosingElement;
   if (decl is! InterfaceElement || el.isStatic || el is ConstructorElement) return null;
-  final type = target.staticType;
   if (type is! InterfaceType) return null;
   final cls = type.element;
   if (cls is ExtensionTypeElement) return null;
@@ -609,8 +647,10 @@ int _callValue(FnLower f, int fn, ArgumentList list, AstNode n, DartType? t) {
   }
   final d = f.tmp(t);
   final pos = f.unit.callPos(n, list, nodes);
+  // the static type of what is called (a generic one is instantiated here, and has no key: functypes.dart)
+  final type = f.prog.funcTypes.called(n is InvocationExpression ? n.staticInvokeType : null, f.unit.unit.declaredFragment?.element);
   final instr = f.emit('call', dsts: [d], args: [fn, ...args], at: pos, more: {
-    'callee': {'kind': 'value'}
+    'callee': {'kind': 'value', if (type != null) 'func_type': type}
   });
   f._lastCall = instr;
   f.mayThrow();
@@ -749,11 +789,32 @@ int _binary(FnLower f, BinaryExpression e) {
   final l = lowerExpr(f, e.leftOperand);
   final r = lowerExpr(f, e.rightOperand);
   // an operator that the code defines is a call of its body
-  final m = e.element;
-  if (m != null && _hasBodyHere(f, m)) return _call(f, m, l, [r], e.staticType, e, f.pos(e, e.operator.offset));
+  final m = e.element ?? _dynamicEquals(e);
+  if (m != null && (_hasBodyHere(f, m) || _overriddenHere(f, m, e, toNull: e.leftOperand is NullLiteral || e.rightOperand is NullLiteral))) return _call(f, m, l, [r], e.staticType, e, f.pos(e, e.operator.offset));
   final d = f.tmp(e.staticType);
   f.emit('binop', dsts: [d], args: [l, r], at: f.pos(e, e.operator.offset), more: {'operator': e.operator.lexeme});
   return d;
+}
+
+/// `d == x` and `d != x` of a `dynamic` `d`: the `==` of Object, which every value has (the analyzer names no element for it).
+ExecutableElement? _dynamicEquals(BinaryExpression e) {
+  final op = e.operator.type;
+  if (op != TokenType.EQ_EQ && op != TokenType.BANG_EQ) return null;
+  if (e.leftOperand.staticType is! DynamicType) return null;
+  final lib = e.thisOrAncestorOfType<CompilationUnit>()?.declaredFragment?.element.library;
+  return lib?.typeProvider.objectType.element.getMethod('==');
+}
+
+/// Whether an operator that the SDK (or a dependency that has no body here) declares, as the static type of the left operand
+/// names it, is overridden by code of the program: `Object o; o == p` runs `P.==` when `o` is a `P`, so it is a call with
+/// the overrides as its candidates (the SDK's own body is not one: see `calls-notes.md`). `x == null` and `null == x` call no
+/// `==` (the language compares to null itself: [toNull] says the other side is the literal `null`), so they stay a `binop`.
+/// [n] is the call (a binary expression, a relational pattern) whose receiver [_receiverTypeOf] gives.
+bool _overriddenHere(FnLower f, ExecutableElement m, AstNode n, {required bool toNull}) {
+  if (m.enclosingElement is! InterfaceElement || m.isStatic) return false;
+  if (toNull && m.name == '==') return false;
+  final cls = _staticReceiverClass(m, _receiverTypeOf(n)) ?? m.enclosingElement as InterfaceElement;
+  return f.prog.candidates(m, cls).isNotEmpty;
 }
 
 /// Whether the method is one that the program has a body for (an operator of
@@ -1090,6 +1151,7 @@ int lowerClosure(FnLower f, FunctionExpression fe, {String? name, Object? selfKe
     if (l != null) args.add(l);
   }
   f.emit('make_closure', dsts: [d], args: args, at: out.pos, more: {'func': id});
+  f.prog.funcTypes.func(id, fe.staticType, f.unit.unit.declaredFragment?.element);
   return d;
 }
 

@@ -50,8 +50,10 @@ Test: `RIVUS_DART="dart" go test -run TestDartExtractor ./cmd/rivus` (or
 `RIVUS_DART="mise exec dart@3.13.6 -- dart"`). The sample is `test/sample`: every
 flow the annotations (`@source(tag)`, `@sink(tag)`) declare is found, and no sink
 marked `@sink(none)` is reached.
-`cd extractor/dart && dart test` runs `test/smoke_test.dart` (the extractor runs on the sample and writes JSON Lines);
-the sample needs `dart pub get` first. `dart_test.yaml` lists the file, because the other packages under `test/` are inputs, not tests.
+`cd extractor/dart && dart test` runs every test file that `dart_test.yaml` lists (all of `test/*_test.dart`;
+`test/smoke_test.dart`, for one, runs the extractor on the sample and checks the JSON Lines it writes).
+The sample needs `dart pub get` first. `dart_test.yaml` lists the files, because the other packages under `test/` are inputs, not tests,
+and `test/dart_test_yaml_test.dart` fails when a `test/*_test.dart` is left out of the list.
 
 ## Symbols
 
@@ -109,7 +111,10 @@ file_content]`, so that the label a sanitizer adds does not make it fire.
 - **Calls through function values**: the core finds the functions that flow to the value
   through copies, φ functions and the arguments of the callers of the parameter. A
   function kept in a field or a list is not found. A closure found from another function does not get
-  the values it captured (they carry nothing); one made in the function that calls it does.
+  the values it captured (they carry nothing); one made in the function that calls it does. When the called value has
+  a function type (`final Op f = o; f(1)`), the call carries it (`func_type` of the callee), and a `func_type` record
+  (`id`, `funcs`, `not_subtype_of`) says which functions used as values have a type that is not a subtype of it: the
+  core leaves those out (`lib/functypes.dart` says which types get a key).
 - **Streams**: what a generator (`async*`, `sync*`) yields is collected in its result, so
   `await for` and `for` over a call of it see the values. A stream passed through a
   `StreamController` is modeled (`dart-async.yaml`); `Stream.listen`, `Future.then` and the
