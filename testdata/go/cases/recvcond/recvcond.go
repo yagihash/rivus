@@ -33,7 +33,7 @@ type Box struct{}
 func (Box) Fill(dst Out, s string) {}
 
 func FillWeb() {
-	x := lib.Source() // @source(arg-web)
+	x := lib.Source()         // @source(arg-web)
 	Box{}.Fill(Out(Web{}), x) // @sink(arg-web)
 }
 
