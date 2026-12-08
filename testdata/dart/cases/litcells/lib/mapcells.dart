@@ -121,4 +121,20 @@ void patternKeyU(int k) {
   sink(m[k]);
 }
 
+// the variable is written over with another literal
+void overwriteU() {
+  var m = {1: 'c10', 2: source()};
+  m = {1: source(), 2: 'c20'};
+  sink(m[2]);
+}
+
+// a `switch` that matches the map with a map pattern
+void switchPatternU() {
+  final m = {1: 'c10', 2: source()};
+  switch (m) {
+    case {2: var v}:
+      sink(v);
+  }
+}
+
 void keepMap(Map<int, String> m) {}
