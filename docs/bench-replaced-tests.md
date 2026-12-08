@@ -33,6 +33,11 @@ rivus-bench より前からある、正解つきのテストを全部挙げ、ri
 3. `dart_exttype_ctor_test.go` は `unmodeled_library_call` が出ないことも見ている。bench の行が注なしの `match` であることで足りるとみなして「消す」にしたが、重く見るなら「一部消す」。
 4. Dart の litcells の bench 行の現在の分類(`match` か `match_caveat` か)と、seqorder の `awaitForTwiceU` の形は、細かく確かめていない。消す PR で `rows.tsv` を見て確かめる。
 
+## ユーザーの決め(2026-12-08)
+
+1. 「流れない」側(C 系)の旧テスト 7 関数(`ArrayCopyC` `MethodValueC` `RangeC` `AmpC` `ClosureC` `KeyC` `NilRecvC`)は**残す**。ラチェットが `uncertain_false_positive` を守らないので、消すと守りが弱まる(上の「判断が要る所」の 1)。下の表で「消せる」とある C 系も、この決めで残す。
+2. ラチェットで守られる「流れる」側の関数と、Dart の「一部消す」「消す」を消す(PR 2)。消すときに bench 行の今の分類を `rows.tsv` で確かめ、守られていない行に当たるものは残す。`funcvalue` の `ThroughParameter` は名前つきの関数を渡す形で bench と同形でないので残す。
+
 ## CI の時間とカバレッジ
 
 - 変更前の CI(main、2026-12-08 の実行): test のシャード 4 つが並んで 263〜392 秒(最も遅いのが全体を決める)、bench-flow(go)232 秒、bench-combos(rust)300 秒。
