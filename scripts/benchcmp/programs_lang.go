@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	_ "embed"
 	"fmt"
 	"os"
@@ -262,6 +263,9 @@ func copyProgram(src, dst, ext, prefix string) error {
 		if err != nil {
 			return err
 		}
+		// the generator leaves the line of the entry probe ({{probe}}) of a shared fake as it is, and the take of rivus-bench writes the probe on it: here
+		// it is a blank line (no line moves), as in a function of the program
+		b = bytes.ReplaceAll(b, []byte("{{probe}}"), nil)
 		return os.WriteFile(to, append([]byte(prefix), b...), 0o644)
 	})
 }
