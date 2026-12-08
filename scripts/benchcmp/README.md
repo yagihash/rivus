@@ -898,6 +898,8 @@ benchcmp combos-ratchet -base <base の combos-baseline.json> [-baseline <PR の
 
 分け方: matrix を言語 × 向き(`lang: [go, dart, rust]`、`dir: [arg, ret]`)にした。各ジョブは自分の向きだけを測り(`benchcmp combos -dir`、`BENCH_COMBOS_DIR`)、自分の向きだけをラチェットにかける(`benchcmp combos-ratchet -dir`、`scripts/ci/bench-combos.sh` が呼ぶ)。2 つの向きは別の数(`go` と `go:ret`)なので、測る中身・基準のファイル・判定は今までと同じで、6 つのジョブの結果を合わせると、今の 3 つのジョブと同じ判定になる(どの向きの基準も、その向きのジョブが測らなければ「測っていない」で落ちる)。`-base` の検査(PR の基準が base より悪くないか)は、基準のファイル全体を見る検査で、どのジョブでも同じものが走る。Pages の成果物は `bench-combos-<lang>-<arg|ret>` の 2 つで、`pages-merge.sh` が 2 つの `combos.json` を 1 つに合わせる(2 つのどちらが欠けても落ちる)。Rust の `ret` は rivus-bench v0.12.0 までは正解が無く(`no_truth` の `rust:ret`)、すぐ終わる。
 
+分けたあとの時間(#1002 の CI の run 48036365134、開始〜終了): `bench-combos` は go の arg 2 分 31 秒・ret 3 分 32 秒、dart の arg 2 分 22 秒・ret 2 分 17 秒、rust の arg 4 分 51 秒・ret 1 分 8 秒。いちばん長い `bench-combos` が 4 分 51 秒で、6 分の目安の内。同じ run のほかの bench ジョブは `bench-flow` が 2 分 53 秒〜4 分 26 秒、`bench-flow-default` が 2 分 45 秒〜5 分 57 秒(rust。この変更で変えていない)。
+
 ### rivus-bench v0.7.0(Dart の組み合わせが揃った)
 
 v0.7.0 で Dart の組み合わせのフィクスチャは 190 → 212(`todo` は 0)。`combo-flow` は +384 行(Dart 3,488 → 3,872)、`combo-calls` は +968 行。Go と `truth/<lang>/` の行は変わらない(`rows.tsv` は v0.6.0 と同じバイト列)。
