@@ -273,6 +273,10 @@ type Selector struct {
 	// holds of the data written to it, as a step of its own below the value, beside the fields of
 	// the value. Only a destination (`to:`) of a flow can say it (ParseDest).
 	Content bool
+	// Cell is the cell of a collection that a source (`from:`) reads: `recv[k]` is what a map holds under its keys, `recv[]`
+	// what it holds as values (the cells that an index_store writes: internal/taint/transfer.go). Empty: the whole position.
+	// Only a recv or an argN has one, and only a source.
+	Cell string
 }
 
 // ContentSuffix is how a model names the content step of a destination, and ContentStep is the step it
@@ -286,6 +290,9 @@ const (
 // ParseDest parses the destination of a flow: a Selector, or `recv.content` / `argN.content`, the content
 // of a writer (a destination that is not a result).
 func ParseDest(s string) (Selector, error) {
+	if strings.HasSuffix(s, "[]") || strings.HasSuffix(s, "[k]") {
+		return Selector{}, fmt.Errorf("invalid destination %q (a cell can be read from, not written to)", s)
+	}
 	if base, ok := strings.CutSuffix(s, ContentSuffix); ok {
 		sel, err := ParseSelector(base)
 		if err != nil || sel.Kind == SelResult || sel.All {
@@ -299,6 +306,16 @@ func ParseDest(s string) (Selector, error) {
 
 // ParseSelector parses "recv", "arg0", "args", "result", "result1", "results".
 func ParseSelector(s string) (Selector, error) {
+	for _, cell := range []string{"[k]", "[]"} {
+		if base, ok := strings.CutSuffix(s, cell); ok {
+			sel, err := ParseSelector(base)
+			if err != nil || sel.Kind == SelResult || sel.All {
+				return Selector{}, fmt.Errorf("invalid selector %q (%s is for recv or argN)", s, cell)
+			}
+			sel.Cell = cell
+			return sel, nil
+		}
+	}
 	switch s {
 	case "recv":
 		return Selector{Kind: SelRecv}, nil

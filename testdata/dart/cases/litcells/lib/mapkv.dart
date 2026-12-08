@@ -1,0 +1,29 @@
+// The keys and the values of a map are in cells of their own (`m[k] = v` writes the key to `[k]` and the value to `[]`), and
+// `keys`, `values` read the one they name (internal/model/builtin/dart-core.yaml: `recv[k]`, `recv[]`). A function whose name ends in N
+// has the finding (with the note container_element_imprecision: the map is not a literal with constant keys), one that ends in C has no finding
+// (the flow would be a false positive). (cmd/rivus/dart_litcells_test.go)
+import 'lib.dart';
+
+void keyToKeysU() {
+  final m = <String, String>{};
+  m[source()] = 'v';
+  sink(m.keys.first);
+}
+
+void keyToValuesC() {
+  final m = <String, String>{};
+  m[source()] = 'v';
+  sink(m.values.first);
+}
+
+void valueToValuesU() {
+  final m = <String, String>{};
+  m['k'] = source();
+  sink(m.values.first);
+}
+
+void valueToKeysC() {
+  final m = <String, String>{};
+  m['k'] = source();
+  sink(m.keys.first);
+}

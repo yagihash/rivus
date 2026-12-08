@@ -285,6 +285,10 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		}
 		var src []found
 		for _, v := range s.selectVals(cc, from) {
+			if from.Cell != "" {
+				src = append(src, s.flatten(suffix(s.locs(v), from.Cell))...)
+				continue
+			}
 			src = append(src, s.flatten(s.locs(v))...)
 		}
 		if len(src) == 0 {

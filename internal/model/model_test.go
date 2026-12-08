@@ -14,6 +14,9 @@ func TestParseSelector(t *testing.T) {
 		"result":  {Kind: SelResult},
 		"result1": {Kind: SelResult, Index: 1},
 		"results": {Kind: SelResult, All: true},
+		"recv[k]": {Kind: SelRecv, Cell: "[k]"},
+		"recv[]":  {Kind: SelRecv, Cell: "[]"},
+		"arg1[]":  {Kind: SelArg, Index: 1, Cell: "[]"},
 	}
 	for in, want := range good {
 		got, err := ParseSelector(in)
@@ -22,7 +25,7 @@ func TestParseSelector(t *testing.T) {
 		}
 	}
 	// strconv.Atoi took a sign and leading zeros: arg+1 and arg01 were read as arg1, result+0 as result0 (a misspelling that went through)
-	for _, in := range []string{"", "arg", "arg-1", "argx", "res", "receiver", "arg+1", "arg01", "arg00", "result+0", "result01", "arg 1", "arg1 ", "arg１"} {
+	for _, in := range []string{"", "arg", "arg-1", "argx", "res", "receiver", "arg+1", "arg01", "arg00", "result+0", "result01", "arg 1", "arg1 ", "arg１", "result[]", "args[]", "[]", "recv[x]"} {
 		if _, err := ParseSelector(in); err == nil {
 			t.Errorf("ParseSelector(%q) succeeded", in)
 		}
@@ -341,5 +344,14 @@ func TestCallbackParamIsIndexedBySymbolWithItsSetsCounting(t *testing.T) {
 	}
 	if len(r.ParamFuncs)+len(r.ParamTypes)+len(r.CallSources) != 0 {
 		t.Errorf("a callback_param is no other kind of source")
+	}
+}
+
+// a cell is read from, not written to
+func TestParseDestRefusesCell(t *testing.T) {
+	for _, in := range []string{"recv[]", "arg0[k]"} {
+		if _, err := ParseDest(in); err == nil {
+			t.Errorf("ParseDest(%q) succeeded", in)
+		}
 	}
 }

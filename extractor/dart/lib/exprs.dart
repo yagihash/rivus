@@ -342,7 +342,9 @@ String _boundMethod(FnLower f, ExecutableElement method, AstNode n) {
     final p = params[i];
     final l = child.local(p.name ?? '', p.type);
     out.params.add(Param(p.name ?? '', typeId(p.type), typeClass(p.type), displayType(p.type)));
-    child.emit('param', dsts: [l], at: at, more: {'index': i});
+    // the place of the parameter in the file of the method too, so that the places of one function are of one file
+    final pfrag = p.firstFragment;
+    child.emit('param', dsts: [l], at: declUnit == null ? at : declUnit.at(pfrag.nameOffset ?? pfrag.offset), more: {'index': i});
     args.add(l);
   }
   final recv = child.local('', null);
@@ -565,6 +567,7 @@ Expression? _receiverOf(AstNode n) => switch (n) {
       PrefixedIdentifier() => n.prefix,
       BinaryExpression() => n.leftOperand,
       PrefixExpression() => n.operand,
+      PostfixExpression() => n.operand,
       IndexExpression() => n.realTarget,
       _ => null,
     };
@@ -799,7 +802,16 @@ int _binary(FnLower f, BinaryExpression e) {
   final r = lowerExpr(f, e.rightOperand);
   // an operator that the code defines is a call of its body
   final m = e.element ?? _dynamicEquals(e);
-  if (m != null && (_hasBodyHere(f, m) || _overriddenHere(f, m, e, toNull: e.leftOperand is NullLiteral || e.rightOperand is NullLiteral))) return _call(f, m, l, [r], e.staticType, e, f.pos(e, e.operator.offset));
+  // `x == null` and `null != x` call no `==` (the language compares to null itself), whoever defines it: a `binop`
+  final toNull = (op == TokenType.EQ_EQ || op == TokenType.BANG_EQ) && (e.leftOperand is NullLiteral || e.rightOperand is NullLiteral);
+  if (m != null && !toNull && (_hasBodyHere(f, m) || _overriddenHere(f, m, e))) {
+    final res = _call(f, m, l, [r], e.staticType, e, f.pos(e, e.operator.offset));
+    if (op != TokenType.BANG_EQ) return res;
+    // `a != b` is `!(a == b)`, and the element of it is the `==`: the call holds when they are equal
+    final d = f.tmp(e.staticType);
+    f.emit('unop', dsts: [d], args: [res], at: f.pos(e, e.operator.offset), more: {'operator': '!'});
+    return d;
+  }
   final d = f.tmp(e.staticType);
   f.emit('binop', dsts: [d], args: [l, r], at: f.pos(e, e.operator.offset), more: {'operator': e.operator.lexeme});
   return d;
@@ -814,29 +826,41 @@ ExecutableElement? _dynamicEquals(BinaryExpression e) {
   return lib?.typeProvider.objectType.element.getMethod('==');
 }
 
-/// Whether an operator that the SDK (or a dependency that has no body here) declares, as the static type of the left operand
+/// Whether the `==` that the SDK (or a dependency that has no body here) declares, as the static type of the left operand
 /// names it, is overridden by code of the program: `Object o; o == p` runs `P.==` when `o` is a `P`, so it is a call with
-/// the overrides as its candidates (the SDK's own body is not one: see `calls-notes.md`). `x == null` and `null == x` call no
-/// `==` (the language compares to null itself: [toNull] says the other side is the literal `null`), so they stay a `binop`.
+/// the overrides as its candidates (the SDK's own body is not one: see `calls-notes.md`). The caller leaves out a comparison to
+/// the literal `null`, which calls no `==` (the language compares to null itself).
+///
+/// Only `==`: another operator of the SDK (`List.+`, `int.+`) stays a `binop` even when a class of the program overrides it. The
+/// model knows no row for it, so a call would have no flow, and the `binop` is what carries the operands to the result (the
+/// overrides are not candidates then; a class of the program that overrides `+` of a list is rare). The answer is kept for
+/// each (operator, class), so that the classes are not all looked through at each use of an operator.
 /// [n] is the call (a binary expression, a relational pattern) whose receiver [_receiverTypeOf] gives.
-bool _overriddenHere(FnLower f, ExecutableElement m, AstNode n, {required bool toNull}) {
-  if (m.enclosingElement is! InterfaceElement || m.isStatic) return false;
-  if (toNull && m.name == '==') return false;
+bool _overriddenHere(FnLower f, ExecutableElement m, AstNode n) {
+  if (m.name != '==' || m.enclosingElement is! InterfaceElement || m.isStatic) return false;
   final cls = _staticReceiverClass(m, _receiverTypeOf(n)) ?? m.enclosingElement as InterfaceElement;
-  return f.prog.candidates(m, cls).isNotEmpty;
+  return f.prog.overriddenEq.putIfAbsent('${funcId(m.baseElement)}|${classKey(cls)}', () => f.prog.candidates(m, cls).isNotEmpty);
 }
 
 /// Whether the method is one that the program has a body for (an operator of
 /// the project, not `int.+`).
 bool _hasBodyHere(FnLower f, ExecutableElement m) => f.prog.bodies.contains(funcId(m));
 
+/// `v + 1` of `++v`, `v++` (`-` for `--`): a call of the `+` that the code defines on the operand (`p++` on a `P` that has `operator +`;
+/// [m] is that operator), a `binop` otherwise.
+int _step(FnLower f, Expression e, ExecutableElement? m, int v, int one, TokenType op) {
+  if (m != null && _hasBodyHere(f, m)) return _call(f, m, v, [one], e.staticType, e, f.pos(e));
+  final d = f.tmp(e.staticType);
+  f.emit('binop', dsts: [d], args: [v, one], at: f.pos(e), more: {'operator': op == TokenType.PLUS_PLUS ? '+' : '-'});
+  return d;
+}
+
 int _prefix(FnLower f, PrefixExpression e) {
   final op = e.operator.type;
   if (op == TokenType.PLUS_PLUS || op == TokenType.MINUS_MINUS) {
     final v = lowerExpr(f, e.operand);
     final one = f.constant('int', '1', null, f.pos(e));
-    final d = f.tmp(e.staticType);
-    f.emit('binop', dsts: [d], args: [v, one], at: f.pos(e), more: {'operator': op == TokenType.PLUS_PLUS ? '+' : '-'});
+    final d = _step(f, e, e.element, v, one, op);
     lowerAssign(f, e.operand, d);
     return d;
   }
@@ -853,8 +877,7 @@ int _postfix(FnLower f, PostfixExpression e) {
   if (op == TokenType.PLUS_PLUS || op == TokenType.MINUS_MINUS) {
     final v = lowerExpr(f, e.operand);
     final one = f.constant('int', '1', null, f.pos(e));
-    final d = f.tmp(e.staticType);
-    f.emit('binop', dsts: [d], args: [v, one], at: f.pos(e), more: {'operator': op == TokenType.PLUS_PLUS ? '+' : '-'});
+    final d = _step(f, e, e.element, v, one, op);
     lowerAssign(f, e.operand, d);
     return v;
   }

@@ -92,11 +92,19 @@ func TestDartImplicitCallReference(t *testing.T) {
 		"Echo.call$bound": {"Echo.call"},
 		"Drop.call$bound": {"Drop.call"},
 		"Fn.call$bound":   {"DropFn.call", "EchoFn.call"},
+		"farN":            {"Far.call$bound"},
+		"Far.call$bound":  {"Far.call"},
 	}
 	for caller, w := range want {
 		if !reflect.DeepEqual(got[caller], w) {
 			t.Errorf("%s: callees %v, want %v\n%s", caller, got[caller], w, out)
 		}
+	}
+
+	// the places of the bound function of a class of another file: the function, and its parameter, are at the `call` in far.dart
+	// (not in the file of the tear-off), so that the places of one function are of one file
+	if !boundIsAt(string(stream), "Far.call$bound", "far.dart") {
+		t.Errorf("the places of Far.call$bound are not all in far.dart")
 	}
 
 	// the flows
@@ -133,4 +141,46 @@ func TestDartImplicitCallReference(t *testing.T) {
 			}
 		}
 	}
+}
+
+// boundIsAt reports whether the function with the id suffix [id] of the IR stream has its own place and the place of every
+// parameter that has one (the captured receiver has none) in the file [file].
+func boundIsAt(stream, id, file string) bool {
+	found := false
+	for _, line := range strings.Split(stream, "\n") {
+		if !strings.Contains(line, `"`+"kind"+`":"func"`) || !strings.Contains(line, id+`"`) {
+			continue
+		}
+		var m struct {
+			Func struct {
+				ID  string `json:"id"`
+				Pos struct {
+					File string `json:"file"`
+				} `json:"pos"`
+				Blocks []struct {
+					Instrs []struct {
+						Op  string `json:"op"`
+						Pos struct {
+							File string `json:"file"`
+						} `json:"pos"`
+					} `json:"instrs"`
+				} `json:"blocks"`
+			} `json:"func"`
+		}
+		if json.Unmarshal([]byte(line), &m) != nil || !strings.HasSuffix(m.Func.ID, id) {
+			continue
+		}
+		found = true
+		if !strings.HasSuffix(m.Func.Pos.File, file) {
+			return false
+		}
+		for _, b := range m.Func.Blocks {
+			for _, in := range b.Instrs {
+				if in.Op == "param" && in.Pos.File != "" && !strings.HasSuffix(in.Pos.File, file) {
+					return false
+				}
+			}
+		}
+	}
+	return found
 }

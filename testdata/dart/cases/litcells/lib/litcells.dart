@@ -193,3 +193,39 @@ void setEscapesU() {
     sink(x);
   }
 }
+
+// --- a use that is not a read of a place: the cells are not made (_staysHere) ---
+
+// a write to an element with a compound assignment
+void compoundWriteU(bool c) {
+  final l = [source(), if (c) 'z'];
+  l[1] += 'q';
+  sink(l[0]);
+}
+
+// a write to `last`
+void lastWriteU(bool c) {
+  final l = [source(), if (c) 'z'];
+  l.last = 'q';
+  sink(l[0]);
+}
+
+// the list in an interpolation
+void interpolationU(bool c) {
+  final l = [source(), if (c) 'z'];
+  sink('$l');
+}
+
+// --- a shape that is not planned (_litCells): the elements stay any element ---
+
+// an `if` in the `for`
+void forIfU(List<int> xs, bool c) {
+  final l = ['y', for (final x in xs) if (c) source()];
+  sink(l[1]);
+}
+
+// an `if` that is not the last element
+void ifNotLastU(bool c) {
+  final l = [if (c) source(), 'y'];
+  sink(l[1]);
+}
