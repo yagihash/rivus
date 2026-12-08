@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The job bench-flow. Usage: scripts/ci/bench-flow.sh [output directory (default: bench-out)]
-# It measures the flow of values (`make bench-flow`) and writes the result into the output directory (ci.yml does not upload it; pages.yml runs this script
-# itself on a push to main and builds the site from the directory).
+# It measures the flow of values (`make bench-flow`) and writes the result into the output directory (ci.yml uploads it as an artifact on a push to main;
+# pages.yml builds the site from the artifacts: scripts/ci/pages-merge.sh).
 # The numbers of the classes are a ratchet (scripts/bench/baseline.json, `benchcmp ratchet`): a worse silent_miss, false_positive or match
 # fails, and so does a better one while the baseline is not updated in the same change (`make bench-baseline`); a match_caveat that differs from the baseline
 # fails too, either way (it has no worse side: it rises from uncertain_miss and falls to match). In a pull request ($BASE_SHA is set) the baseline
@@ -12,7 +12,7 @@
 # is not classified, a language with no row, or a worse count fails (the failure is kept to the end, so that the ratchet below is still printed).
 # The combos (combos.json, measured by `make bench-flow`) have a ratchet of their own too (scripts/bench/combos-baseline.json, scripts/ci/bench-combos.sh), run last.
 # BENCH_COMBOS=without (the job bench-flow of ci.yml) leaves the combos out, measure and ratchet: the job bench-combos measures them (scripts/ci/bench-combos-measure.sh),
-# so that bench-flow keeps its time. pages.yml leaves it unset and measures everything here. BENCH_COMBOS=only is not for this script (bench-combos-measure.sh).
+# so that bench-flow keeps its time. (the combos are only for a run by hand here.) BENCH_COMBOS=only is not for this script (bench-combos-measure.sh).
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
 rm -rf "$out"

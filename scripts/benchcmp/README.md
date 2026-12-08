@@ -1111,3 +1111,14 @@ v0.7.0 の組み合わせの行は全部 `type: int` で、`bench-flow-default` 
 - 一部だけ: 2 回同じ結果(4)。ラチェットの欄は 2 回、Go は全部の欄が 2 回で同じ。Dart のラチェットに無い欄は 1 回。
 - 残り: 文字列(既定のフラグ)の組み合わせは数える行が 0 で、まだ測れていない。rivus-bench の G13-STR を待って取り込むと決まった(ユーザー、2026-12-08)。`bench-flow (go)` が 6 分の目安を超えたのは #971 で直った。
 - **G16 は完了**(ユーザー、2026-12-08: 「G16 は完了でよい。Go と Dart の全部の文脈で、値の流れと呼び出しのサイレントな見逃し・構造的な誤検出・余計な辺が 0 になった」)。
+
+## Pages を CI の計測の結果から作る(2026-12-08)
+
+main の pages の `build` は、G15 の後の 888 秒(15 分)から約 1,453 秒(24 分)に延びていた(`timeout-minutes: 30` に近く、マージが続くと前の run が取り消された)。原因は、`build` が CI の `bench-flow`、`bench-flow-default`、`bench-combos` と同じ計測を、1 つのジョブで 3 言語分、順番にやり直していたこと。
+
+- CI: main への push のときだけ、3 つのジョブが言語ごとに結果を成果物として残す(`bench-flow-<lang>` は `bench-out`、`bench-combos-<lang>` は `bench-out/combos`、`bench-flow-default-<lang>` は `bench-out/default`。保存は 3 日。PR では残さないので、PR の CI の時間は変わらない)。
+- `pages.yml`: `workflow_run`(workflow `CI` の `completed`)で動く。動くのは、元の run が `push`、ブランチが `main`、結論が `success` のときだけ(`build` の `if`)。`actions: read` を `build` にだけ足し(ほかは `contents: read` のまま)、元の run の `head_sha` をチェックアウトして、その run の成果物を取る。成果物は `scripts/ci/pages-merge.sh` が、言語ごとのファイルを 1 つの `bench-out`(`rows.tsv`、`calls.*`、`combos.json`、`combo-*.tsv`、`default/`)に直し、`scripts/ci/pages-build.sh` に渡す。成果物の中は TSV・JSON・Markdown としてだけ読み、実行しない。`pages-merge.sh` は、成果物が欠けているとき、空のファイルがあるとき、ファイルの測った commit(`summary.md` の `- rivus:` と `- rivus-bench:`)が揃わないときに失敗する。
+- CI の run が失敗・取り消しのときは `build` が動かない(公開は前のまま)。push でも計測のジョブが飛ばされた run(計測に関係の無い変更)は成果物が 0 個なので、`build` は「公開しない」と言って終わり、`deploy` は動かない。
+- 計測のステップ(Rust の toolchain と extractor、Dart の SDK)は pages から外した。規模の見張りと履歴の追記、`gate_failed` の仕組みはそのまま。
+- 同じ commit の `coverage.json` の確かめ(Go だけ。この環境では Dart と Rust は動かせない): 1 つのジョブで測った形(`bench-flow.sh` と `bench-flow-default.sh`)と、CI の 3 つのジョブの形(`bench-flow.sh` の `BENCH_COMBOS=without`、`bench-combos-measure.sh`、`bench-flow-default.sh`)を `pages-merge.sh` で 1 つにした形から `pages-build.sh` で作った `coverage.json` と `history.jsonl` は、バイト単位で同じ。`rows.tsv`、`calls.*`、`combo-*.tsv`、`default/rows.tsv` も同じで、`combos.json` は JSON として同じ。`summary.md` は、ラチェットの出力の置き場所だけが違う(測った数は同じ)。
+- `build` の時間: 前 1,453 秒。変更の後の最初の main の run の時間は、そこで測って書く(目安は 3 分以内。成果物の取得、規模の見張り(約 74 秒)、サイトの build)。
