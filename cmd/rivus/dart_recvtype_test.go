@@ -71,14 +71,21 @@ func TestDartGraphCallsReceiverType(t *testing.T) {
 	}
 	got := map[string][]string{}
 	for _, l := range parseCalls(t, out) {
-		parts := strings.Split(l.Site, ":")
-		if len(parts) < 2 || l.Callee == nil {
+		if l.Callee == nil {
 			continue
 		}
-		n, _ := strconv.Atoi(parts[1])
-		name, ok := lines[n]
-		if strings.HasSuffix(l.Caller, "#A.who$bound") {
+		parts := strings.Split(l.Site, ":")
+		var name string
+		var ok bool
+		switch {
+		case strings.HasSuffix(l.Caller, "#A.who$bound"):
+			// the call of the bound function has no place: the source does not write it
 			name, ok = "bound", true
+		case len(parts) < 2:
+			continue
+		default:
+			n, _ := strconv.Atoi(parts[1])
+			name, ok = lines[n]
 		}
 		if !ok || l.Kind == "static" && strings.HasSuffix(l.Callee.ID, ".new") {
 			continue
