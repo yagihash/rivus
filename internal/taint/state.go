@@ -313,7 +313,7 @@ func (s *state) add(l Loc, e Elem, w *why) {
 		s.countNumericStop(l.Root.V, e)
 		if e.Kind == Real {
 			s.noteNumericStop(e, w, l.Root.V)
-		} else if e.Kind == Param && isCharRead(l.Root.V) && s.carriesOut() {
+		} else if e.Kind == Param && (isCharRead(l.Root.V) || constStringByteRead(l.Root.V)) && s.carriesOut() {
 			// only a note for the callers (Summary.CharStopped), no flow: the judgment that counts char_reads may be used
 			s.noteCharStopped(int(e.Param), s.eng.funcID(s.fn))
 		}

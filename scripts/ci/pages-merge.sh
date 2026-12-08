@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Usage: scripts/ci/pages-merge.sh <downloaded artifacts directory> <output directory> <language>...
+# pages.yml builds the site from the artifacts of the CI run of the commit (ci.yml uploads them on a push to main), not from a measurement of its own. CI measures a
+# language in a job each; this puts the per-language artifacts back into the one directory that pages-build.sh reads (what `BENCH_LANGS=<all> bench-flow.sh bench-out`
+# and `bench-flow-default.sh bench-out/default` wrote when pages.yml measured everything in one job).
+# The artifacts directory has a directory per artifact (actions/download-artifact), named <kind>-<language>:
+#   bench-flow-<lang>          rows.tsv summary.md calls.tsv calls.json calls-summary.md          -> <out>/
+#   bench-combos-<lang>        combos.json combo-rows.tsv combo-calls.tsv summary.md (combos)      -> <out>/ (summary.md: its section of the combos is appended)
+#   bench-flow-default-<lang>  rows.tsv summary.md combos.json combo-rows.tsv                       -> <out>/default/
+# The files are data (TSV, JSON, Markdown): nothing in the artifacts is run. A language with a missing artifact or file, a file that is empty, or a commit
+# that differs between the artifacts (the "- rivus:" and "- rivus-bench:" lines of summary.md) fails: a site must not mix two commits.
+source "$(dirname "$0")/lib.sh"
+in=${1:?usage: pages-merge.sh <artifacts directory> <output directory> <language>...}
+out=${2:?usage: pages-merge.sh <artifacts directory> <output directory> <language>...}
+shift 2
+[ $# -gt 0 ] || die "no language"
+command -v jq >/dev/null || die "jq is needed"
+# the rows of benchcmp are ordered by language (name), so the merge is too
+mapfile -t langs < <(printf '%s\n' "$@" | LC_ALL=C sort -u)
+
+need() { [ -s "$1" ] || die "$1 is missing or empty"; }
+# concat <output> <file name> <directory>...: the header of the first, the rows of every one (a file without rows has the header only)
+concat() {
+  local dest=$1 name=$2 d
+  shift 2
+  for d in "$@"; do need "$d/$name"; done
+  head -n 1 "$1/$name" >"$dest"
+  for d in "$@"; do tail -n +2 "$d/$name" >>"$dest"; done
+}
+# header_sha <summary.md> <label>: the commit a summary says it was measured at
+sha_of() { sed -n "s/^- $2: //p" "$1" | head -1; }
+# the header of a summary is up to its second blank line (the title and the list of facts); the body is the rest
+summary_body() { awk 'b >= 2 { print; next } /^$/ { b++ }' "$1"; }
+# merged_summary <output> <title kind> <file>...: the header of the first with all languages, then the body of each
+merged_summary() {
+  local dest=$1 f first all
+  shift
+  first=$1
+  all=$(IFS=,; echo "${langs[*]}")
+  awk -v langs="$all" 'b >= 2 { exit } /^- languages: / { print "- languages: " langs; next } { print } /^$/ { b++ }' "$first" >"$dest"
+  for f in "$@"; do summary_body "$f" >>"$dest"; done
+}
+check_sha() {
+  local f=$1 label=$2 want=$3
+  [ "$(sha_of "$f" "$label")" = "$want" ] || die "$f was measured at another commit ($label: $(sha_of "$f" "$label")) than the others ($want)"
+}
+
+rm -rf "$out"
+mkdir -p "$out/default"
+flow=() combos=() dflt=()
+for l in "${langs[@]}"; do
+  flow+=("$in/bench-flow-$l") combos+=("$in/bench-combos-$l") dflt+=("$in/bench-flow-default-$l")
+done
+
+for kind in flow dflt; do
+  case $kind in flow) dirs=("${flow[@]}") ;; dflt) dirs=("${dflt[@]}") ;; esac
+  for d in "${dirs[@]}"; do need "$d/summary.md"; done
+done
+rivus=$(sha_of "${flow[0]}/summary.md" rivus)
+bench=$(sha_of "${flow[0]}/summary.md" rivus-bench)
+[ -n "$rivus" ] && [ -n "$bench" ] || die "${flow[0]}/summary.md has no '- rivus:' or '- rivus-bench:' line"
+for d in "${flow[@]}" "${combos[@]}" "${dflt[@]}"; do
+  need "$d/summary.md"
+  check_sha "$d/summary.md" rivus "$rivus"
+  check_sha "$d/summary.md" rivus-bench "$bench"
+done
+for d in "${flow[@]}"; do
+  need "$d/calls-summary.md"
+  check_sha "$d/calls-summary.md" rivus "$rivus"
+  check_sha "$d/calls-summary.md" rivus-bench "$bench"
+done
+
+# the flow of values (numeric flags) and the calls
+concat "$out/rows.tsv" rows.tsv "${flow[@]}"
+concat "$out/calls.tsv" calls.tsv "${flow[@]}"
+for d in "${flow[@]}"; do need "$d/calls.json"; done
+jq -s 'add' "${flow[@]/%//calls.json}" >"$out/calls.json"
+merged_summary "$out/calls-summary.md" "${flow[@]/%//calls-summary.md}"
+merged_summary "$out/summary.md" "${flow[@]/%//summary.md}"
+# the combos: the section of each (summary.md of bench-combos has the header, then the section of the combos)
+concat "$out/combo-rows.tsv" combo-rows.tsv "${combos[@]}"
+concat "$out/combo-calls.tsv" combo-calls.tsv "${combos[@]}"
+combo_json() {
+  jq -s 'def u($k): [.[][$k] // []] | add | unique;
+    {rivus_flags: .[0].rivus_flags, languages: u("languages"), no_truth: u("no_truth"),
+     flow: (map(.flow // {}) | add), calls: ([.[].calls // empty] | if length > 0 then add else null end), out_of_scope: (map(.out_of_scope // {}) | add)}' "$@"
+}
+for d in "${combos[@]}"; do need "$d/combos.json"; done
+combo_json "${combos[@]/%//combos.json}" >"$out/combos.json"
+for d in "${combos[@]}"; do summary_body "$d/summary.md" >>"$out/summary.md"; done
+# the flow of values with the default flags
+concat "$out/default/rows.tsv" rows.tsv "${dflt[@]}"
+concat "$out/default/combo-rows.tsv" combo-rows.tsv "${dflt[@]}"
+for d in "${dflt[@]}"; do need "$d/combos.json"; done
+combo_json "${dflt[@]/%//combos.json}" >"$out/default/combos.json"
+merged_summary "$out/default/summary.md" "${dflt[@]/%//summary.md}"
+log "pages-merge: ${langs[*]} at rivus $rivus, rivus-bench $bench -> $out"

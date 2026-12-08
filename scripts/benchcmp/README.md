@@ -821,7 +821,7 @@ benchcmp combos-ratchet -base <base の combos-baseline.json> [-baseline <PR の
 - 良くなった数も、基準を書き直すまで失敗する。基準に無い文脈(や言語)を測った、基準にある文脈を測らなかったときも失敗する。文脈の名前は失敗の行に `go/call flow`、`go/call calls`、`go calls`(`extra`)の形で出る。
 - `-langs`: 言語ごとのジョブ用(`ratchet` と同じ)。組み合わせの正解が無い言語(`combos.json` の `no_truth`。v0.7.0 までの Rust)は、基準に無ければ「正解が無い」と出して通す。基準にあるのに正解が無ければ失敗する。`scripts/ci/bench-langs_test.sh`(基準の言語 = matrix の言語)は、このファイルの言語をジョブ `bench-combos` の matrix(Go、Dart、Rust)と比べる。
 - 呼び出しを測っていない `combos.json`(`-calls=false`、既定のフラグの計測)は、`-default-flags` なしでは読めない。
-- 既定のフラグ(`-default-flags`、rivus-bench v0.9.0 から): `benchcmp combos -default-flags -calls=false` の `combos.json`(型が文字列の行だけ、`-numeric-taint` なし、呼び出しなし)を、同じファイルの文脈の欄 `flow_default` と比べる。判定は値の流れ(`flow`)と同じ 4 つ。失敗の行には `go/call flow_default` の形で出る。`-update` は `flow_default` だけを書き直し、`flow`・`calls`・`extra` は残す(`-default-flags` なしの `-update` は逆に `flow_default` を残す)。型が文字列の行が無い言語(今は Dart と Rust)は、基準に `flow_default` が無ければ「文字列の行が無い」と出して通す。`-base` はどちらの欄も読む。CI ではジョブ `bench-flow-default`(`scripts/ci/bench-flow-default.sh`)が、測った `combos.json` に `BENCH_FLOW_FLAGS=default scripts/ci/bench-combos.sh` をかける(節「ラチェット(combos-baseline.json、既定のフラグ)」)。
+- 既定のフラグ(`-default-flags`、rivus-bench v0.9.0 から): `benchcmp combos -default-flags -calls=false` の `combos.json`(型が文字列の行だけ、`-numeric-taint` なし、呼び出しなし)を、同じファイルの文脈の欄 `flow_default` と比べる。判定は値の流れ(`flow`)と同じ 4 つ。失敗の行には `go/call flow_default` の形で出る。`-update` は `flow_default` だけを書き直し、`flow`・`calls`・`extra` は残す(`-default-flags` なしの `-update` は逆に `flow_default` を残す)。型が文字列の行が無い言語(今は Rust)は、基準に `flow_default` が無ければ「文字列の行が無い」と出して通す。`-base` はどちらの欄も読む。CI ではジョブ `bench-flow-default`(`scripts/ci/bench-flow-default.sh`)が、測った `combos.json` に `BENCH_FLOW_FLAGS=default scripts/ci/bench-combos.sh` をかける(節「ラチェット(combos-baseline.json、既定のフラグ)」)。
   ```
   benchcmp combos-ratchet -default-flags -counts default/combos.json [-baseline FILE] [-langs go] [-update]
   ```
@@ -975,11 +975,30 @@ Go の文字列の組み合わせ、既定のフラグ(`rivus analyze -no-builti
 
 同じ文字列の行、`-numeric-taint` 付き(参考。`bench-combos` の数の一部): 文脈ごとに `silent_miss` 0、`false_positive` 0、`uncertain_miss` 0、`uncertain_false_positive` 8、`match_caveat` 23(generic は 24)、`match` 112(generic は 111)、`control_ok` 135、暗黙: 検出なし 8。呼び出し(`-numeric-taint` 付き、文字列の組み合わせの分を含む Go 全体)は `silent_miss` 0、`implicit_no_edge` 0、`extra` 0。
 
-- **`silent_miss` 22**(と、同じ 4 つの行の残りの `uncertain_miss`): `indexexpr--string` `string-byte-string`、`sliceexpr--string` `string-substring-string`、`rangestmt--string` `string-rune-string`。文字列を 1 文字(`byte`・`rune`)にしてから文字列に戻す行で、`truth/go` では同じ行が `numeric_stop` の `uncertain_miss`(上の「A」)。見当: 1 文字ずつ読む所で流れが止まると、rivus は `summary.numeric_stops` には関数を数えるが、uncertainty(`numeric_stop`)を出すのはその止まりが行の関数そのもの(文脈 elem)か、そこからの動的な呼び出し(文脈 iface。`sliceexpr` を除く)にあるときだけで、止まりが呼び先(文脈 call・closure・field・file・pkg・generic・ref の本体の関数)にあるときは、呼び元に注が届かない(手元で `indexexpr--string` を解析し、`numeric_stop` の uncertainty は 3 つ、ほかの 7 つの文脈の本体の関数には無いのを見た)。`-numeric-taint` 付きでは流れが止まらないので、この行は全部 `match`。直しは別のタスク。
+- **`silent_miss` 22**(と、同じ 4 つの行の残りの `uncertain_miss`): `indexexpr--string` `string-byte-string`、`sliceexpr--string` `string-substring-string`、`rangestmt--string` `string-rune-string`。文字列を 1 文字(`byte`・`rune`)にしてから文字列に戻す行で、`truth/go` では同じ行が `numeric_stop` の `uncertain_miss`(上の「A」)。見当: 1 文字ずつ読む所で流れが止まると、rivus は `summary.numeric_stops` には関数を数えるが、uncertainty(`numeric_stop`)を出すのはその止まりが行の関数そのもの(文脈 elem)か、そこからの動的な呼び出し(文脈 iface。`sliceexpr` を除く)にあるときだけで、止まりが呼び先(文脈 call・closure・field・file・pkg・generic・ref の本体の関数)にあるときは、呼び元に注が届かない(手元で `indexexpr--string` を解析し、`numeric_stop` の uncertainty は 3 つ、ほかの 7 つの文脈の本体の関数には無いのを見た)。`-numeric-taint` 付きでは流れが止まらないので、この行は全部 `match`。直し(00233): 見当のとおりで、原因は `carriesOut` だった。呼び先が文字を読んで、その文字をそのまま呼び出し(本体の中の sink)に渡すだけで何も返さない形は「持ち出すものが無い」と見なされ、`char_read_in_callee` の注が呼び元に出なかった。文字の読み取りから作った値を呼び出しに渡す関数も持ち出す関数に数えるようにした(`passesCharOn`)。`flow_default` の `silent_miss` は 22 → 0 の見込み(CI の実測で確かめる)。
 - `uncertain_miss` のうち 9 行は `strings-map` `map-callback-string`(全部の文脈。`truth/go` と同じ A)。
 - 構造的な `false_positive` は 0、余計な辺(`extra`)も 0。`uncertain_false_positive` 72 と `match_caveat` 190 は、`truth/go` の文字列の行と同じ種類の注(E2〜E6、F、G、H、I、J。文脈ごとに 8 と 21)。generic の `match_caveat` 1 行は `functype--param`。
 
 CI の時間: 手元(Darwin/arm64、4 workers)で Go の `benchcmp combos` は `-numeric-taint` 付きで 34 秒 → 42 秒(v0.8.0 → v0.9.0)、既定のフラグで 0 → 29 秒(v0.8.0 では Go のフィクスチャを走らせない)。CI の数は PR の本文に書く。
+
+### rivus-bench v0.10.0(Dart の文字列の組み合わせ、G13-STR-DART)
+
+v0.10.0 で Dart の組み合わせに `type: string` の行が入った(`combo-flow` +2,864、`combo-calls` +3,668。フィクスチャは同じ 179 で、それぞれの終わりに文字列の代表の本体が足された。文脈は 8 つ: call・closure・elem・field・file・generic・iface・pkg。ref は無い)。Rust の文字列の組み合わせ(rivus-bench 00408)は次の版。
+
+- 前からある行は動かない: 手元で Dart の組み合わせを `-numeric-taint` 付きで測り、基準と比べた。動いたのは `match`(186 → 346、文脈ごと +160)、`match_caveat`(13 → 26)、呼び出しの `edge`・`implicit_edge` だけで、`silent_miss`・`false_positive`・`uncertain_*`・`extra` は 0 のまま、増えた分は文字列の行。Go の数(int と文字列)は v0.9.0 の基準のままで、このタスクでは Go の基準を書き換えていない。Rust の組み合わせの `truth/` と int の行は、CI のラチェットが基準と同じであることで確かめる。
+- `-numeric-taint` 付き(ジョブ `bench-combos (dart)`): 値の流れ 3,872 → 6,736 行、呼び出しの正解の行は 8,212(`edge` 6,868、`implicit_edge` 1,344、`silent_miss` 0、`extra` 0)。基準の Dart の `flow`・`calls` を測った数で書き直した。
+- 既定のフラグ(`-numeric-taint` なし。ジョブ `bench-flow-default (dart)`): Dart の文字列の行 2,864(文脈ごと 358)を数える。基準の文脈の欄 `flow_default` に入れた。Pages では節「組み合わせ(文脈ごと)」の表「値の流れ(既定のフラグ、文字列の行)」に Dart の行が出る。
+
+Dart の文字列の組み合わせ、既定のフラグ(`rivus analyze -no-builtin-sources-sinks -no-project-rules`)。文脈 call・closure・elem・field・file・generic・iface・pkg は全部同じ数:
+
+| 言語 | 文脈 | 行 | silent_miss | false_positive | uncertain_miss | uncertain_false_positive | match_caveat | match | control_ok | 暗黙: 検出 | 暗黙: 検出なし |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dart | 各文脈 | 358 | 0 | 0 | 0 | 0 | 13 | 160 | 179 | 4 | 2 |
+| dart | **合計** | 2,864 | 0 | 0 | 0 | 0 | 104 | 1,280 | 1,432 | 32 | 16 |
+
+- `silent_miss` 0、構造的な `false_positive` 0、余計な辺(`extra`)0。直すものは無い。
+- Dart の文字列の行は、`-numeric-taint` の有無で `uncertain_*` が出ない(数値の止まりが無い)。`match_caveat` 13 は文脈ごとに同じ行(int の行の数と同じ)。
+- 手元(Darwin/arm64)の時間: `benchcmp combos` は既定のフラグで 17 秒(2,864 行)、`-numeric-taint` 付きで 19 秒(6,736 行、呼び出し 9,945 行)。CI の時間は PR の本文に書く。
 
 ### G16 のあとの main の組み合わせの数字(G16 の終わりの条件の確認)
 
@@ -1092,3 +1111,14 @@ v0.7.0 の組み合わせの行は全部 `type: int` で、`bench-flow-default` 
 - 一部だけ: 2 回同じ結果(4)。ラチェットの欄は 2 回、Go は全部の欄が 2 回で同じ。Dart のラチェットに無い欄は 1 回。
 - 残り: 文字列(既定のフラグ)の組み合わせは数える行が 0 で、まだ測れていない。rivus-bench の G13-STR を待って取り込むと決まった(ユーザー、2026-12-08)。`bench-flow (go)` が 6 分の目安を超えたのは #971 で直った。
 - **G16 は完了**(ユーザー、2026-12-08: 「G16 は完了でよい。Go と Dart の全部の文脈で、値の流れと呼び出しのサイレントな見逃し・構造的な誤検出・余計な辺が 0 になった」)。
+
+## Pages を CI の計測の結果から作る(2026-12-08)
+
+main の pages の `build` は、G15 の後の 888 秒(15 分)から約 1,453 秒(24 分)に延びていた(`timeout-minutes: 30` に近く、マージが続くと前の run が取り消された)。原因は、`build` が CI の `bench-flow`、`bench-flow-default`、`bench-combos` と同じ計測を、1 つのジョブで 3 言語分、順番にやり直していたこと。
+
+- CI: main への push のときだけ、3 つのジョブが言語ごとに結果を成果物として残す(`bench-flow-<lang>` は `bench-out`、`bench-combos-<lang>` は `bench-out/combos`、`bench-flow-default-<lang>` は `bench-out/default`。保存は 3 日。PR では残さないので、PR の CI の時間は変わらない)。
+- `pages.yml`: `workflow_run`(workflow `CI` の `completed`)で動く。動くのは、元の run が `push`、ブランチが `main`、結論が `success` のときだけ(`build` の `if`)。`actions: read` を `build` にだけ足し(ほかは `contents: read` のまま)、元の run の `head_sha` をチェックアウトして、その run の成果物を取る。成果物は `scripts/ci/pages-merge.sh` が、言語ごとのファイルを 1 つの `bench-out`(`rows.tsv`、`calls.*`、`combos.json`、`combo-*.tsv`、`default/`)に直し、`scripts/ci/pages-build.sh` に渡す。成果物の中は TSV・JSON・Markdown としてだけ読み、実行しない。`pages-merge.sh` は、成果物が欠けているとき、空のファイルがあるとき、ファイルの測った commit(`summary.md` の `- rivus:` と `- rivus-bench:`)が揃わないときに失敗する。
+- CI の run が失敗・取り消しのときは `build` が動かない(公開は前のまま)。push でも計測のジョブが飛ばされた run(計測に関係の無い変更)は成果物が 0 個なので、`build` は「公開しない」と言って終わり、`deploy` は動かない。
+- 計測のステップ(Rust の toolchain と extractor、Dart の SDK)は pages から外した。規模の見張りと履歴の追記、`gate_failed` の仕組みはそのまま。
+- 同じ commit の `coverage.json` の確かめ(Go だけ。この環境では Dart と Rust は動かせない): 1 つのジョブで測った形(`bench-flow.sh` と `bench-flow-default.sh`)と、CI の 3 つのジョブの形(`bench-flow.sh` の `BENCH_COMBOS=without`、`bench-combos-measure.sh`、`bench-flow-default.sh`)を `pages-merge.sh` で 1 つにした形から `pages-build.sh` で作った `coverage.json` と `history.jsonl` は、バイト単位で同じ。`rows.tsv`、`calls.*`、`combo-*.tsv`、`default/rows.tsv` も同じで、`combos.json` は JSON として同じ。`summary.md` は、ラチェットの出力の置き場所だけが違う(測った数は同じ)。
+- `build` の時間: 前 1,453 秒。変更の後の最初の main の run の時間は、そこで測って書く(目安は 3 分以内。成果物の取得、規模の見張り(約 74 秒)、サイトの build)。
