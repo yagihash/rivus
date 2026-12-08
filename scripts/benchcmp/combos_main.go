@@ -31,7 +31,7 @@ func combosMain(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if *bench == "" {
-		fmt.Fprintln(stderr, "usage: benchcmp combos -bench DIR [-rivus CMD] [-lang go,dart] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]")
+		fmt.Fprintln(stderr, "usage: benchcmp combos -bench DIR [-rivus CMD] [-lang go,dart] [-dir arg|ret|both] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]")
 		return 2
 	}
 	dirs, err := parseComboDirs(*dir)
