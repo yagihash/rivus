@@ -15,12 +15,61 @@ import (
 //   - "[]" is any element, so it is each "[k]": a write to "[]" is seen by a read of "[k]", and a read of "[]" sees every "[k]"
 //     (segCompat). Nothing a write put in an element is lost by reading it another way.
 //   - A slice that does not start at the first element of its array (t := s[1:]) shares the cells of s, but its element k is the element
-//     k+low of s. Its locations carry the segment viewSeg after the path of s, and what is read or written below
-//     it is "any element": the segment never reaches a cell (normPath takes it out and makes the "[k]" after it "[]"). A
-//     copy of what is read below it has no "[k]" either (collapseIdx): the places of the elements are not kept.
+//     k+low of s. Its locations carry the segment viewSeg after the path of s, and the segment never reaches a cell (normPath
+//     takes it out). When the low bound is a constant (ir.Instr.Index of the copy is low+1) the segment is "[~low]" and the "[j]"
+//     after it is the cell "[low+j]" ("[]" when that is beyond the bound); a low bound that is not a constant is "[~]": what is
+//     read or written below it is "any element" (the "[j]" after it is "[]"). A copy of what is read below a segment that has no
+//     "[j]" after it has no "[k]" either (collapseIdx): the places of the elements are not kept.
 //
 // Only a read of a "[k]", or a function that has a "[k]" cell, uses this relation (state.anyIdx): the others are read as before.
 const viewSeg = "[~]"
+
+// maxViewOffset is the low bound from which the offset of a view is any (a view of a view adds the offsets: the sum is kept below
+// it, so that a slice that is cut again round a loop reaches "[~]" and the paths stop growing). It is the bound of the elements that
+// have a cell of their own (goir.maxFixedElem).
+const maxViewOffset = 8
+
+// viewOffset is the offset of a view segment: -1 for "[~]" (any), the number for "[~k]", and false for another segment.
+func viewOffset(seg string) (int, bool) {
+	if seg == viewSeg {
+		return -1, true
+	}
+	if len(seg) > 3 && seg[0] == '[' && seg[1] == '~' && seg[len(seg)-1] == ']' {
+		k, err := strconv.Atoi(seg[2 : len(seg)-1])
+		return k, err == nil && k > 0
+	}
+	return 0, false
+}
+
+// viewLocs are the locations of a slice that starts at the element low of the slice at base (low 0: it may start anywhere). A view
+// of a view adds the offsets.
+func viewLocs(base []Loc, low int) []Loc {
+	out := make([]Loc, len(base))
+	for i, l := range base {
+		p := l.Path
+		cur, had := 0, false
+		if j := strings.LastIndexByte(p, '/'); j >= 0 {
+			if k, ok := viewOffset(p[j+1:]); ok {
+				p, cur, had = p[:j], k, true
+			}
+		}
+		n := low
+		if low <= 0 || (had && cur < 0) {
+			n = -1
+		} else if had {
+			n += cur
+		}
+		if n >= maxViewOffset {
+			n = -1
+		}
+		seg := viewSeg
+		if n > 0 {
+			seg = "[~" + strconv.Itoa(n) + "]"
+		}
+		out[i] = Loc{l.Root, pathJoin(p, seg)}
+	}
+	return out
+}
 
 // isIdxSeg reports whether the segment is "[k]": a constant index.
 func isIdxSeg(seg string) bool {
@@ -66,23 +115,42 @@ func segCompat(a, b string) bool {
 // normPath takes viewSeg out of a path, and makes "[]" of each "[k]" after it. wild says there was one: what is read
 // there is any element of what is below the path that is left.
 func normPath(p string) (string, bool) {
-	if !strings.Contains(p, "/"+viewSeg) {
+	if !strings.Contains(p, "/[~") {
 		return p, false
 	}
 	var b strings.Builder
 	wild := false
+	off := 0 // the offset of the view segment just before, 0: none
 	for i := 0; i < len(p); {
 		seg, end := segAt(p, i)
 		i = end
+		k, isView := viewOffset(seg)
 		switch {
-		case seg == viewSeg:
-			wild = true
-		case wild && isIdxSeg(seg):
-			b.WriteString("/[]")
+		case isView && k < 0:
+			wild, off = true, 0
+		case isView:
+			if off > 0 { // not met: a view of a view is one segment (viewLocs)
+				k += off
+			}
+			off = k
+		case isIdxSeg(seg) && (wild || off > 0):
+			j, _ := strconv.Atoi(seg[1 : len(seg)-1])
+			if !wild && off > 0 && off+j < maxViewOffset {
+				b.WriteString("/[" + strconv.Itoa(off+j) + "]")
+			} else {
+				b.WriteString("/[]")
+			}
+			off = 0
 		default:
+			if off > 0 { // a view that no "[j]" follows: what is below it is read as a whole
+				wild, off = true, 0
+			}
 			b.WriteByte('/')
 			b.WriteString(seg)
 		}
+	}
+	if off > 0 {
+		wild = true
 	}
 	return b.String(), wild
 }
@@ -98,6 +166,35 @@ func collapseIdx(p string) string {
 		i = end
 		if isIdxSeg(seg) {
 			seg = "[]"
+		}
+		b.WriteByte('/')
+		b.WriteString(seg)
+	}
+	return b.String()
+}
+
+// shiftIdx is the path rel of the elements of a slice that were put after n-1 others (n is the number of the element that
+// the first comes to, 0: it is not known): the first "[j]" of it is "[n-1+j]", where that is below the bound, and any "[k]" is "[]"
+// otherwise. What is below the element keeps its places (they are the places in the element, not in the slice).
+func shiftIdx(rel string, n int) string {
+	if n <= 0 || !hasIdxSeg(rel) {
+		return collapseIdx(rel)
+	}
+	var b strings.Builder
+	done := false
+	for i := 0; i < len(rel); {
+		seg, end := segAt(rel, i)
+		i = end
+		if !done && isIdxSeg(seg) {
+			done = true
+			j, _ := strconv.Atoi(seg[1 : len(seg)-1])
+			if n-1+j < maxViewOffset {
+				seg = idxSeg(n - 1 + j)
+			} else {
+				seg = "[]"
+			}
+		} else if !done && seg == "[]" {
+			done = true
 		}
 		b.WriteByte('/')
 		b.WriteString(seg)
@@ -232,8 +329,10 @@ func elemSegLocs(base []Loc, k int) []Loc {
 	seg := idxSeg(k - 1)
 	out := make([]Loc, len(base))
 	for i, l := range base {
-		if strings.Contains(l.Path, "/"+viewSeg) {
-			out[i] = Loc{l.Root, pathJoin(l.Path, "[]")}
+		if strings.Contains(l.Path, "/[~") {
+			// below a view the element is the one that the offset gives, or any element
+			p, _ := normPath(pathJoin(l.Path, seg))
+			out[i] = Loc{l.Root, p}
 		} else {
 			out[i] = Loc{l.Root, pathJoin(l.Path, seg)}
 		}

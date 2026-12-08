@@ -56,15 +56,16 @@ func isPositional(t types.Type) bool {
 	return false
 }
 
-// fromFirst reports whether a slice expression starts at the first element of what it slices (no low bound, or the
-// constant 0): then the element k of the result is the element k of the operand. Any other low bound moves them.
+// fromFirst is k+1 for a slice expression that starts at the element k of what it slices (no low bound is 0) when the low
+// bound is a constant below maxFixedElem: then the element j of the result is the element k+j of the operand. 1 says that
+// it starts at the first element (the same cells, the places kept). Any other low bound (0) moves them by an amount that is not known.
 func fromFirst(in *ssa.Slice) int {
 	if in.Low == nil {
 		return 1
 	}
 	if c, ok := in.Low.(*ssa.Const); ok && c.Value != nil && c.Value.Kind() == constant.Int {
-		if k, exact := constant.Int64Val(c.Value); exact && k == 0 {
-			return 1
+		if k, exact := constant.Int64Val(c.Value); exact && k >= 0 && k < maxFixedElem {
+			return int(k) + 1
 		}
 	}
 	return 0

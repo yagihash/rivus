@@ -8,8 +8,8 @@
   "go": {
     "silent_miss": 0,
     "false_positive": 0,
-    "match": 178,
-    "match_caveat": 30
+    "match": 180,
+    "match_caveat": 28
   },
   "rust": {
     "silent_miss": 52,
