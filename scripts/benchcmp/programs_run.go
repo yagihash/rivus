@@ -232,7 +232,7 @@ func progProgram(l Lang, rivus, bench, name, tmp string, calls bool) (rows []Pro
 	}
 	res, err := ParseResult(bytes.NewReader(analysis), src)
 	if err != nil {
-		return nil, nil, 0, 0, err
+		return nil, nil, 0, 0, fmt.Errorf("%w%s", err, summaryOf(analysis))
 	}
 	for i, r := range ClassifyAll(l.Name, keep, res) {
 		t := keepTags[i]
@@ -315,4 +315,20 @@ func cutHop(hops []progHop, byEdge map[[2]string]CallClass) string {
 		return fmt.Sprintf("%d/%d %s %s", k+1, len(hops), h.Edge, h.Callee)
 	}
 	return ""
+}
+
+// summaryOf is the `summary` of the output of rivus analyze (cut to 4000 bytes), for the message of an analysis that was refused: the count alone does not
+// say which package was not read.
+func summaryOf(analysis []byte) string {
+	var j struct {
+		Summary json.RawMessage `json:"summary"`
+	}
+	if json.Unmarshal(analysis, &j) != nil || len(j.Summary) == 0 {
+		return ""
+	}
+	b := j.Summary
+	if len(b) > 4000 {
+		b = append(b[:4000:4000], "..."...)
+	}
+	return "\nsummary: " + string(b)
 }
