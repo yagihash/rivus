@@ -3,8 +3,11 @@ package goir
 import (
 	"go/constant"
 	"go/token"
+	"go/types"
 
 	"golang.org/x/tools/go/ssa"
+
+	"github.com/yagihash/rivus/internal/ir"
 )
 
 // The value of a key of a map that a constant names gets a cell of its own, as the element k of an array does (elem.go,
@@ -17,10 +20,14 @@ import (
 //     len and delete with a constant key: it is not given to any other call (clear included), stored but in a local
 //     variable of its own, returned, captured, converted or merged by a φ, so no other code reads or writes it;
 //   - every update has a constant key below the bound (an update with any other key may write over the value of k);
-//   - the key k is not deleted, and each update of k reaches each lookup of k on a way that no other update of k and no
-//     run of the make (a new map) is on: then what the cell holds may be what the lookup reads, and a value that a later
-//     update always writes over, or one that only a lookup before it would read, is not in it. Two updates on the two
-//     sides of an `if` are both kept; one that is always written over keeps the note.
+//   - each update of k reaches each lookup of k on a way that no other update of k and no run of the make (a new map) is on:
+//     then what the cell holds may be what the lookup reads, and a value that a later update always writes over, or one that
+//     only a lookup before it would read, is not in it. Two updates on the two sides of an `if` are both kept; one that is
+//     always written over keeps the note.
+//   - a delete of the key k (a constant) is a strong write of the cell of k (internal/taint/strong.go), lowered as the
+//     update of k with the zero value: it is on all the ways from an update to a lookup or on none (see mapKeyCell),
+//     and the map has the cell of the function that its reads look at the order of (Index 1 of the alloc). A delete on one
+//     of the two sides of an `if`, in a loop, or of a key that is not a constant is not that: the key is any element.
 //
 // A constant key is a constant of go/ssa, or a local variable that is only ever given that one constant (go/ssa without
 // lifting keeps `k := 1` a variable). A key that does not meet the last condition, and every key of a map that does not
@@ -49,7 +56,7 @@ func (c *conv) mapElemsOf(m *ssa.MakeMap) {
 	vars := map[*ssa.Alloc]bool{}
 	stores := map[int][]*ssa.MapUpdate{}
 	loads := map[int][]*ssa.Lookup{}
-	deleted := map[int]bool{}
+	deleted := map[int][]*ssa.Call{}
 	work := []ssa.Value{m}
 	for len(work) > 0 {
 		v := work[len(work)-1]
@@ -83,13 +90,13 @@ func (c *conv) mapElemsOf(m *ssa.MakeMap) {
 					return
 				case b.Name() == "len" && len(r.Call.Args) == 1:
 				case b.Name() == "delete" && len(r.Call.Args) == 2 && r.Call.Args[1] != v:
-					// a delete of the key k takes its value out, which the cells do not tell: k is any element, as
-					// when it is written twice (the other keys are not touched)
+					// a delete of the key k takes its value out: it is a strong write of the cell of k (below), where the
+					// cells can tell it; where they cannot, k is any element (the other keys are not touched)
 					k, ok := mapKey(r.Call.Args[1])
 					if !ok {
 						return
 					}
-					deleted[k] = true
+					deleted[k] = append(deleted[k], r)
 				default:
 					return
 				}
@@ -127,34 +134,85 @@ func (c *conv) mapElemsOf(m *ssa.MakeMap) {
 			}
 		}
 	}
+	// the keys that have a cell of their own
+	cell := map[int]bool{}
 	for k, st := range stores {
-		if deleted[k] {
+		if c.mapKeyCell(m, st, loads[k], deleted[k]) {
+			cell[k] = true
+		}
+	}
+	// a delete is a strong write of the cell of its key (taint/strong.go), and the map is a cell of the function whose
+	// reads look at the order (the alloc, below): that is so only where every key that is deleted has a cell, and its
+	// delete is on none of the ways to a read but on all of them. If one key does not, the deletes are calls as before and
+	// the keys that are deleted are any element.
+	strong := len(deleted) > 0
+	elem, isMap := m.Type().Underlying().(*types.Map)
+	for k := range deleted {
+		if len(stores[k]) == 0 || !cell[k] || !isMap || classOf(elem.Elem()) == ir.ClassPointer || classOf(elem.Elem()) == ir.ClassContainer {
+			strong = false
+		}
+	}
+	for k := range cell {
+		if !strong && len(deleted[k]) > 0 {
 			continue
 		}
-		ok := true
-		for _, w := range st {
-			stop := map[ssa.Instruction]bool{m: true}
-			for _, o := range st {
-				if o != w {
-					stop[o] = true
-				}
-			}
-			for _, l := range loads[k] {
-				if !reaches(w, l, stop) {
-					ok = false
-				}
-			}
-		}
-		if !ok {
-			continue
-		}
-		for _, w := range st {
+		for _, w := range stores[k] {
 			c.mapElem[w] = k + 1
 		}
 		for _, l := range loads[k] {
 			c.mapElem[l] = k + 1
 		}
+		for _, d := range deleted[k] {
+			c.mapElem[d] = k + 1
+		}
 	}
+	if strong {
+		c.mapCell[m] = true
+	}
+}
+
+// mapKeyCell decides whether the key with the updates st, the lookups ld and the deletes dels has a cell of its own (the
+// conditions are in the comment at the top). For each update w and lookup l:
+//
+//   - w is live at l: it reaches l on a way that no other update, no delete and no run of the make is on. Then it is in
+//     the cell and may be read. Where a delete of the key may also be on a way from w to l, the cell says that the delete
+//     is or is not run, which it cannot tell: the key is any element;
+//   - or every way from w to l goes through a delete (and one exists): the delete writes over w there, and the analysis
+//     leaves it out at l (taint/strong.go).
+//
+// A way that goes through another update and no delete does not write w over for the cell, so it is not that.
+func (c *conv) mapKeyCell(m *ssa.MakeMap, st []*ssa.MapUpdate, ld []*ssa.Lookup, dels []*ssa.Call) bool {
+	for _, w := range st {
+		stop := map[ssa.Instruction]bool{m: true}
+		for _, o := range st {
+			if o != w {
+				stop[o] = true
+			}
+		}
+		stopD := map[ssa.Instruction]bool{}
+		onlyD := map[ssa.Instruction]bool{}
+		for k := range stop {
+			stopD[k] = true
+		}
+		for _, d := range dels {
+			stopD[d] = true
+			onlyD[d] = true
+		}
+		for _, l := range ld {
+			switch {
+			case reaches(w, l, stopD):
+				for _, d := range dels {
+					if reaches(w, d, nil) && reaches(d, l, nil) {
+						return false
+					}
+				}
+			case len(dels) > 0 && !reaches(w, l, onlyD) && reaches(w, l, nil):
+			default:
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // mapKey is k for a constant integer key k below maxFixedElem: a constant, or the load of a local variable that is given

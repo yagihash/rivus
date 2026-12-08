@@ -277,6 +277,8 @@ type conv struct {
 	addr   map[ssa.Value]addrInfo
 	// mapElem is the Index of the lookups and the updates of a map whose key has a cell of its own (mapelem.go)
 	mapElem map[ssa.Instruction]int
+	// mapCell is the maps whose deletes are strong writes of their cells, and that are cells of the function (mapelem.go)
+	mapCell map[*ssa.MakeMap]bool
 	// liftedCall maps a call of this function to what the call graph says of
 	// the same call in the lifted SSA (one answer for each lifted function
 	// of the name).
@@ -306,6 +308,7 @@ func convertFunc(p *gossa.Program, fn *ssa.Function, liftedFns [][]liftedCall, g
 		addr:    map[ssa.Value]addrInfo{},
 		global:  globals,
 		mapElem: map[ssa.Instruction]int{},
+		mapCell: map[*ssa.MakeMap]bool{},
 	}
 	c.out = &ir.Func{
 		ID:     ir.FuncID(gossa.FuncID(fn)),
@@ -575,10 +578,21 @@ func (c *conv) instr(in ssa.Instruction, blk *ir.Block, b *ssa.BasicBlock) {
 		c.emit(ir.Instr{Op: ir.OpAlloc, Dsts: c.dst(in), Type: ir.TypeID(typeString(t)), Class: classOf(t), Pos: pos})
 	case *ssa.MakeSlice, *ssa.MakeMap, *ssa.MakeChan:
 		v := in.(ssa.Value)
-		c.emit(ir.Instr{Op: ir.OpAlloc, Dsts: c.dst(v), Type: ir.TypeID(typeString(v.Type())), Pos: pos})
+		a := ir.Instr{Op: ir.OpAlloc, Dsts: c.dst(v), Type: ir.TypeID(typeString(v.Type())), Pos: pos}
+		if m, ok := in.(*ssa.MakeMap); ok && c.mapCell[m] {
+			a.Index = 1 // the map is touched only by instructions of this function (mapelem.go)
+		}
+		c.emit(a)
 	case *ssa.Phi:
 		c.local(in) // lowered later
 	case *ssa.Call:
+		if k := c.mapElem[in]; k > 0 {
+			// delete(m, k) of a key that has a cell of its own: the update of k with the zero value (mapelem.go)
+			args := in.Call.Args
+			zero := c.val(ssa.NewConst(nil, args[0].Type().Underlying().(*types.Map).Elem()))
+			c.emit(ir.Instr{Op: ir.OpIndexStore, Args: []ir.LocalID{c.val(args[0]), c.val(args[1]), zero}, Keyed: true, Index: k, Pos: pos})
+			break
+		}
 		c.call(in, in, in.Common(), pos, false, false)
 	case *ssa.Go:
 		c.call(in, nil, in.Common(), pos, true, false)

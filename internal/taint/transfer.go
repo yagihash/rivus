@@ -196,6 +196,10 @@ func (s *state) transfer(in *sg.Instr) {
 		}
 		dst := in.Dsts[0]
 		src := s.elemLocs(in, s.locs(in.Args[0]), pointerLike(dst))
+		if s.order != nil && in.IR.Keyed && in.IR.Elem > 0 && !isDartFunc(s.fn.ID) {
+			s.order.readAt = in // the lookup of a key that has a cell of its own does not see what was written over (strong.go)
+			defer func() { s.order.readAt = nil }()
+		}
 		if s.eng.opts.CharTaint {
 			s.tableLookup(in)
 		}

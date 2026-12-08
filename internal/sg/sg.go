@@ -203,7 +203,7 @@ type InstrInfo struct {
 	Keyed    bool
 	// CharRead is the attribute of the same name of the instruction (ir.Instr.CharRead).
 	CharRead bool
-	// Elem is the Index of an index_load, an index_store (k+1 for the fixed element k, 0 for any) and a View copy (1: it starts at
+	// Elem is the Index of an alloc (1: a map that only the instructions of its function touch), an index_load, an index_store (k+1 for the fixed element k, 0 for any) and a View copy (1: it starts at
 	// the first element of its source): see ir.Instr.Index.
 	Elem int
 	Go   bool

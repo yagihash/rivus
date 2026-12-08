@@ -584,7 +584,8 @@ type Instr struct {
 	// Index is the position of a param. Go and Dart also set it on two other instructions: an index_load or an index_store that
 	// reads or writes the element k of an array, a slice or a list, where the index is a constant below a small bound, has k+1 (0:
 	// any element); Go also sets it on a keyed one, the lookup or the update of the constant integer key k of a map that has
-	// a cell of its own (internal/frontend/goir/mapelem.go); a copy that is a View of a slice expression with no low bound (or 0) has 1 (0: the first element of
+	// a cell of its own (internal/frontend/goir/mapelem.go), and the delete of such a key, which it lowers as the update of the key with
+	// the zero value; the alloc of such a map, whose deletes are that, has 1; a copy that is a View of a slice expression with no low bound (or 0) has 1 (0: the first element of
 	// the view may not be the first of the source).
 	Index int `json:"index,omitempty"`
 	// Type is the type of an alloc, a convert or a type_assert. Class is the
