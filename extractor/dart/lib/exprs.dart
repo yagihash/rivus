@@ -1115,9 +1115,17 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
       case SpreadElement():
         final v = lowerExpr(f, el.expression);
         final i = f.constant('int', '${n++}', null, f.pos(el));
-        // a map's spread (`{...o}`) puts the keys of o too: all of o is the key and the value, so that `keys` and `values` of the result see it
+        // a map's spread (`{...o}`) puts the keys of o as the keys and the values of o as the values, as `o.keys` and `o.values` read them
+        // (the models of Map.keys and Map.values), so that `keys` and `values` of the result do not see the other one
         if (isMap) {
-          f.emit('index_store', args: [d, v, v], at: f.pos(el), more: {'keyed': true});
+          final ks = f.tmp(null);
+          final vs = f.tmp(null);
+          for (final (dst, name) in [(ks, 'keys'), (vs, 'values')]) {
+            f.emit('call', dsts: [dst], args: [v], at: f.pos(el), more: {
+              'callee': {'kind': 'dynamic', 'symbol': 'dart:core#Map.$name', 'candidates': <String>[]}
+            });
+          }
+          f.emit('index_store', args: [d, ks, vs], at: f.pos(el), more: {'keyed': true});
         } else {
           f.emit('index_store', args: [d, i, v], at: f.pos(el));
         }
