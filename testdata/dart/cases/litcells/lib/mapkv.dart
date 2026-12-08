@@ -91,3 +91,17 @@ void updateNewValueToValuesU() {
   m.update('k', (v) => source(), ifAbsent: () => 'v');
   sink(m.values.first);
 }
+
+// ... and the key of o is not a value of the result, nor the value of o a key of it
+
+void spreadKeyToValuesC(Map<String, String> o) {
+  o[source()] = 'v';
+  final m = {...o};
+  sink(m.values.first);
+}
+
+void spreadValueToKeysC(Map<String, String> o) {
+  o['k'] = source();
+  final m = {...o};
+  sink(m.keys.first);
+}
