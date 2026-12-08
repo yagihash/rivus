@@ -17,7 +17,8 @@ import (
 //   - it is a store or a field store whose address is one place of one cell of cellorder.go (the address is that variable
 //     itself or a field of it, no other cell is a possible target, and the write is not one that goes through a pointer
 //     that was loaded: ptrAlias);
-//   - the path of the place is exact: fields and `*` only (no element, however it is written, no view of a slice), and not
+//   - the path of the place is exact: fields and `*` only (no element, however it is written, no view of a slice; but the
+//     update of a key of a map that has a cell of its own, whose element "[k]" is the last segment), and not
 //     cut at the depth limit. A store of a value writes the place and all that is below it, so it overwrites all of that.
 //
 // A write w of an element at a path is overwritten at the read r when every way from w to r goes through a strong store of
@@ -50,6 +51,13 @@ func (s *state) initStrong() {
 					continue
 				}
 				addr, val, alias = suffix(s.locs(in.Args[0]), in.IR.Field), in.Args[1], s.aliasSuffix(in.Args[0], in.IR.Field)
+			case ir.OpIndexStore:
+				// the update of a key of a map that has a cell of its own, with a value that is not a pointer: it writes
+				// over what the cell of the key held (goir/mapelem.go: the delete of a constant key is one)
+				if len(in.Args) != 3 || in.IR == nil || !in.IR.Keyed || in.IR.Elem == 0 || pointerLike(in.Args[2]) {
+					continue
+				}
+				addr, val = s.elemLocs(in, s.locs(in.Args[0]), false), in.Args[2]
 			default:
 				continue
 			}
@@ -64,7 +72,12 @@ func (s *state) initStrong() {
 			if pointerLike(val) {
 				p = pathJoin(p, "*")
 			}
-			if strings.Contains(p, "[") {
+			if in.Op == ir.OpIndexStore {
+				// the one element "[k]" at the end of the path
+				if i := strings.LastIndexByte(p, '/'); i < 0 || !isIdxSeg(p[i+1:]) || strings.Contains(p[:i], "[") {
+					continue
+				}
+			} else if strings.Contains(p, "[") {
 				continue
 			}
 			if cut, trunc := pathTrunc(p, s.k()); trunc || cut != p {

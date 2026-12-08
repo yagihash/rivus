@@ -47,6 +47,65 @@ func DeleteOtherF() {
 	lib.SinkAny(m[1])
 }
 
+// a delete of the constant key writes over its cell (DeleteC): the read of the key finds nothing, the read of another key
+// finds its own
+func DeleteRestF() {
+	m := map[int]string{0: "a", 1: lib.Source()}
+	delete(m, 0)
+	lib.SinkAny(m[1])
+}
+
+func DeleteRestC() {
+	m := map[int]string{0: lib.Source(), 1: "a"}
+	delete(m, 0)
+	lib.SinkAny(m[1])
+}
+
+// a read before the delete finds the value, and a write after it
+func DeleteAfterReadF() {
+	m := map[int]string{0: lib.Source()}
+	r := m[0]
+	delete(m, 0)
+	lib.SinkAny(r)
+}
+
+func DeleteRewriteF() {
+	m := map[int]string{0: "a"}
+	delete(m, 0)
+	m[0] = lib.Source()
+	lib.SinkAny(m[0])
+}
+
+func DeleteRewriteC() {
+	m := map[int]string{0: lib.Source()}
+	delete(m, 0)
+	m[0] = "k"
+	lib.SinkAny(m[0])
+}
+
+// a delete on one branch, or in a loop, or of a key that is not a constant: the cells cannot tell it
+func DeleteBranchU(c bool) {
+	m := map[int]string{0: lib.Source(), 1: "a"}
+	if c {
+		delete(m, 0)
+	}
+	lib.SinkAny(m[0])
+}
+
+func DeleteLoopU(xs []int) {
+	m := map[int]string{0: lib.Source(), 1: "a"}
+	for range xs {
+		delete(m, 0)
+	}
+	lib.SinkAny(m[0])
+}
+
+func DeleteDynamicU() {
+	m := map[int]string{0: lib.Source(), 1: "a"}
+	delete(m, n)
+	lib.SinkAny(m[0])
+}
+
 // a key that is not a constant reads any element
 func DynamicReadU() {
 	m := map[int]string{0: "a", 1: lib.Source()}
@@ -61,7 +120,7 @@ func RangeU() {
 	}
 }
 
-// what the cells cannot tell keeps the note: a second write of the key (it may write over the first), a delete of the key,
+// what the cells cannot tell keeps the note: a second write of the key (it may write over the first),
 // a read before the write, a write with a key that is not a constant, a map that leaves the function
 func OverwriteU() {
 	m := map[int]string{}
@@ -70,7 +129,7 @@ func OverwriteU() {
 	lib.SinkAny(m[0])
 }
 
-func DeleteU() {
+func DeleteC() {
 	m := map[int]string{0: lib.Source(), 1: "a"}
 	delete(m, 0)
 	lib.SinkAny(m[0])

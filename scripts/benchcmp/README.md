@@ -445,7 +445,7 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 | 原因(uncertainty の種類) | ステップ | 行数(main → この変更) | 行(fixture / 行の id。`ctrl-2` は `uncertain_false_positive`、`*-string` の `uncertain_miss` は † 、ほかは `match_caveat`) |
 | --- | --- | ---: | --- |
 | `container_element_imprecision` | E1. map の定数の整数のキーの値(リテラル `map[int]string{0: …}`、`m[0]`、comma-ok `v, ok := m[k]`) | **6 → 0** | assignstmt--comma-ok `comma-ok-value-string`、compositelit--map `map-first-string`・`map-second-string`・`map-shared-string`、keyvalueexpr--map `map-value-string`、indexexpr--map `map-elem-string` |
-| `container_element_imprecision` | E2. map の `delete` | 2 | exprstmt--builtin `delete-rest-string`、`ctrl-2` |
+| `container_element_imprecision` | E2. map の `delete` | **2 → 0**(G18 E2) | exprstmt--builtin `delete-rest-string`(`match_caveat` → `match`)、`ctrl-2`(`uncertain_false_positive` → `control_ok`) |
 | `container_element_imprecision` | E3. map の `range` | 2 | rangestmt--map `map-key-string`、`map-value-string` |
 | `container_element_imprecision` | E4. スライス・配列の `range` の途中で要素を書く | 6 | rangestmt--slice `slice-first-string`・`slice-written-string`・`ctrl-2`、rangestmt--array-pointer `pointer-first-string`・`pointer-written-string`・`ctrl-2` |
 | `container_element_imprecision` | E5. 要素を動かす並べ替え(`sort.Slice`、`slices.SortFunc`、`sort.Sort`) | 3 | sort-slice `slice-moved-string`、slices-sortfunc `sortfunc-moved-string`、sort-sort `sort-moved-string` |
@@ -471,6 +471,17 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 - 確かめた形は `testdata/go/cases/mapkey`(`internal/taint/cases_mapkey_test.go`)。注が外れるのは、定数のキー、`make` のあとの書き込みと変数のコピー、comma-ok、ほかのキーの `delete`、片方の枝だけの書き込み・上書き、定数を 1 つだけ持つ変数のキー。注が残るのは、定数でないキーの読み・書き、`range`、上書き、そのキーの `delete`、書く前の読み、両方の枝での上書き、ほかの関数に渡す map、ループの回ごとに作り直す map。
 - 数: 既定のフラグの Go で `match_caveat` → `match` が 6 行(E1 の全部)。ほかの行の分類は動かない(`rows.tsv` を行ごとに比べた)。`-numeric-taint` 付き(`gmake bench-flow` と同じ `rivusFlags`)では、同じ 6 つのフィクスチャの int と文字列の 12 行が `match_caveat` → `match`(Go: `match` 359 → 371、`match_caveat` 81 → 69)。組み合わせ(`combos`)の Go の行は 32 行が `match_caveat` → `match`(8 の文脈で 4 行ずつ。`match` 959 → 991、`match_caveat` 400 → 368)、呼び出し(`combo-calls.tsv`)は同じ。`silent_miss` と構造的な `false_positive` は動かない。
 
+#### E2 を直した(G18 E2)
+
+- 流れ: `delete(m, 0)` で消したキーの値は、セルから取り去れず `[]` に入っていた。ほかのキーの読み(`m[1]`)にも、消したキーの読み(対照)にも、注つきで見えていた。
+- 直し: map がその関数の中だけで使われ(E1 と同じ条件)、`delete` のキーが定数のとき、`delete(m, k)` を「キー k のセルを空にする強い書き込み」にする。
+  - `internal/frontend/goir/mapelem.go`: 消すキーにも、E1 のセルを分ける条件を適用する(`mapKeyCell`)。書き込み w と読み l の組ごとに、(a) w が、ほかの書き込み・`delete`・map の作り直しを通らない道で l に届く(このとき、w から l への道の上に `delete` が来うるなら、セルは「消した」とも「消していない」とも言えないので分けない)か、(b) w から l へのどの道も `delete` を通る、のどちらか。片方の枝だけの `delete`、ループの中の `delete`、定数でないキーの `delete`、消すキーの 1 つでもセルを分けられない map は、前のまま(`delete` は呼び出しで、そのキーは `[]` と注)。分けるときは、`delete(m, k)` を「キー k に値のゼロ値を書く」`index_store` にして(`Index` は k+1)、map の alloc に `Index` 1 を付ける(map がこの関数の命令だけで触られることを taint に伝える。`ir.Instr.Index` の説明にも書いた)。
+  - `internal/taint/cellorder.go`: `Index` 1 の map の alloc を、アドレスが外に出ない alloc と同じく、順を見るセルにする(map は変数に入れて持つので、アドレスは store に使われ、今までは対象でなかった)。
+  - `internal/taint/strong.go`: キーのセル `[k]` への `index_store`(値がポインタでないもの)を強い書き込みに数える。パスは `…/[k]` で、それより前に要素の段が無いものだけ。`internal/taint/transfer.go`: セルを持つキーの読み(`index_load`)が、強い書き込みで上書きされた書き込みを見ないようにする(`readAt`)。
+- 確かめた形は `testdata/go/cases/mapkey`(`internal/taint/cases_mapkey_test.go`)。注が外れるのは、定数のキーの `delete` のあとのほかのキーの読み、`delete` のあとの書き直し、`delete` の前の読み。消したキーの読みは何も読まない(`DeleteC`、`DeleteRewriteC`)。注が残るのは、片方の枝の `delete`、ループの中の `delete`、定数でないキーの `delete`。
+- 数: 既定のフラグの Go で `match_caveat` → `match` が 1 行(`delete-rest-string`)、`uncertain_false_positive` → `control_ok` が 1 行(`ctrl-2`)。`-numeric-taint` 付きでは、int の `delete-rest`(`match_caveat` → `match`)と `ctrl-1`(→ `control_ok`)も(Go: `match` 383 → 385、`match_caveat` 61 → 59)。組み合わせ(`combos`)の Go は、`exprstmt--builtin` の 4 行が 9 の文脈ごとに動く(`-numeric-taint` 付き: 文脈ごとに `match_caveat` → `match` が 2 行と、`uncertain_false_positive` → `control_ok` が 2 行)。呼び出し(`combo-calls.tsv`)は同じ。`silent_miss` と構造的な `false_positive` は動かず、ほかの行の分類も動かない(`rows.tsv`、`combo-rows.tsv` を main と行ごとに比べた)。規模の見張り(`gmake scale-watch`)は上限の中。
+- 残る穴: 順を見る仕組みが止まる関数(ブロックが 4096 を超える、`delete` の書き手が 1 つのキーで 64 を超える)では、強い書き込みが効かず、消したキーの値が注なしで読まれうる。
+
 #### H を直した(G18 1 H)
 
 - 流れ: 同じ関数の中で `var s I = T{…}` と作ったインターフェースの値のメソッドを呼ぶ。呼び先は `T` のメソッドしかありえないのに、rivus はインターフェースの呼び出しにいつも `dynamic_dispatch` を付けていた。
@@ -490,7 +501,7 @@ G8 の終わり(rivus-bench v0.2.0)は、Go が `match` 188 / `match_caveat` 40�
 
 #### 残りの原因の直し方の案と、直さない理由
 
-- **E2(map の `delete`)**: `delete(m, 0)` のあとに読まれるのは消えた値ではないが、セルは値を取り去れない。消したキーの値は `[]` に入るので、ほかのキーの読み(`delete-rest` の `m[1]`)にも注つきで見える。案: `delete` を、キー k のセルを空にする「強い書き込み」として扱う(`internal/taint/strong.go` の、関数のセルの上書きと同じ作り。今は要素のパスを対象にしていない)。あるいは、消したキーの値を `[]` でなく、注の付く別のセルに入れて、ほかのキーから見えないようにする。
+- **E2(map の `delete`)**: `delete(m, 0)` のあとに読まれるのは消えた値ではないが、セルは値を取り去れない。消したキーの値は `[]` に入るので、ほかのキーの読み(`delete-rest` の `m[1]`)にも注つきで見える。案: `delete` を、キー k のセルを空にする「強い書き込み」として扱う(`internal/taint/strong.go` の、関数のセルの上書きと同じ作り。今は要素のパスを対象にしていない)。あるいは、消したキーの値を `[]` でなく、注の付く別のセルに入れて、ほかのキーから見えないようにする。**直した(G18 E2)。** 下の「E2 を直した」。
 - **E3(map の `range`)**: どの要素も読むのが正しい形で、キーが 1 つの map でも、キーと値の組を区別しないと注は外せない。案: キーが定数だけの map の `range` を、キーごとの読みに分ける。大きい割に行が少ない(2 行)。
 - **E4(`range` の途中の書き込み)・E5(並べ替え)**: どの回にどの要素を読むかの順が要る。E4 は `seqdrop`(順に依らない形で注を外す)の対象外の形(ループの中で別の要素を書く)。E5 は並べ替えが要素を動かす(`mixElems`)ので、注は正しい。直さない。
 - **E6**: `append` と `copy` の結果の添字、構造体の要素(ポインタになる要素は `[]` にする作り)、2 番目から始まるスライスの書き込み(`[~]`)、定数でない添字。それぞれ個別の形で、1 つずつ 1 行。

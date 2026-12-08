@@ -40,12 +40,12 @@ func TestCaseMapKey(t *testing.T) {
 			t.Errorf("%s: a flow that is not there is reported", n)
 		}
 	}
-	for _, n := range []string{"KeyF", "StoreF", "CommaOkF", "DeleteOtherF", "BranchF", "OverwriteBranchF", "VariableKeyF"} {
+	for _, n := range []string{"KeyF", "StoreF", "CommaOkF", "DeleteOtherF", "BranchF", "OverwriteBranchF", "VariableKeyF", "DeleteRestF", "DeleteAfterReadF", "DeleteRewriteF"} {
 		if got[n] != "F" {
 			t.Errorf("%s: want a finding with no container_element_imprecision, got %q (found: %v)", n, got[n], names)
 		}
 	}
-	for _, n := range []string{"DynamicReadU", "RangeU", "OverwriteU", "DeleteU", "ReadBeforeU", "DynamicWriteU", "CalleeU", "GivenU", "BothBranchesU", "FreshMapU"} {
+	for _, n := range []string{"DynamicReadU", "RangeU", "OverwriteU", "ReadBeforeU", "DynamicWriteU", "CalleeU", "GivenU", "BothBranchesU", "FreshMapU", "DeleteBranchU", "DeleteLoopU", "DeleteDynamicU"} {
 		if got[n] != "U" {
 			t.Errorf("%s: want a finding with container_element_imprecision, got %q (found: %v)", n, got[n], names)
 		}
