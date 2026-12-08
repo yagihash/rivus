@@ -210,6 +210,34 @@ printf '[]\n' > "$t/cbd/default/combos.json"
 ! scripts/ci/pages-build.sh "$t/cbd" "$t/sitecbd2" >/dev/null 2>&1 || die "a default/combos.json without flow passed"
 printf '[]\n' > "$t/cb/combos.json"
 ! scripts/ci/pages-build.sh "$t/cb" "$t/sitecb2" >/dev/null 2>&1 || die "a combos.json without flow passed"
+# The programs (benchcmp programs, bench-programs-measure.sh: programs/programs.json, and the default flags in programs/default/programs.json): coverage.json has the counts as they are,
+# the page has the tables of the programs (the rows that flow, the controls per reason with control_shared, the calls), and an artifact without them has null and no section.
+check "programs without the file" "$(jq -c '[.programs, .programs_default]' "$t/site/coverage.json")" '[null,null]'
+! grep -q 'id="programs"' "$t/site/index.html" || die "a section of the programs without programs.json"
+mk "$t/pg" gggg; mkdir -p "$t/pg/programs/default"
+printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":["rust"],"flow":{"go":{"programs":{"reqhandler":{"rows":5,"classes":{"match":1,"silent_miss":1,"false_positive":1,"control_ok":1,"control_shared":1},"reasons":{"other-field":{"false_positive":1,"control_ok":1},"other-request":{"control_shared":1}}}},"total":{"rows":5,"classes":{"match":1,"silent_miss":1,"false_positive":1,"control_ok":1,"control_shared":1},"reasons":{"other-field":{"false_positive":1,"control_ok":1},"other-request":{"control_shared":1}}}}},"calls":{"go":{"programs":{"reqhandler":{"lines":3,"edge":2,"silent_miss":1,"extra":4}},"total":{"lines":3,"edge":2,"silent_miss":1,"extra":4}}},"out_of_scope":{"go":0}}\n' > "$t/pg/programs/programs.json"
+printf '{"rivus_flags":[],"languages":["go"],"no_truth":[],"flow":{"go":{"programs":{"reqhandler":{"rows":2,"classes":{"match":2},"reasons":{}}},"total":{"rows":2,"classes":{"match":2},"reasons":{}}}},"calls":null,"out_of_scope":{"go":3}}\n' > "$t/pg/programs/default/programs.json"
+scripts/ci/pages-build.sh "$t/pg" "$t/sitepg" >/dev/null 2>&1 || die "an artifact with programs/programs.json failed"
+check "programs: silent_miss of a program" "$(jq '.programs.flow.go.programs.reqhandler.classes.silent_miss' "$t/sitepg/coverage.json")" 1
+check "programs: calls of a program" "$(jq '[.programs.calls.go.programs.reqhandler.edge, .programs.calls.go.total.extra]' "$t/sitepg/coverage.json" | tr -d ' \n')" '[2,4]'
+check "programs: the default flags" "$(jq -c '[.programs_default.flow.go.total.rows, .programs_default.rivus_flags]' "$t/sitepg/coverage.json")" '[2,[]]'
+check "programs: not in the history" "$(jq -c 'has("programs")' "$t/sitepg/history.jsonl" | sort -u)" false
+pgi=$t/sitepg/index.html
+for id in programs programs-flow programs-control programs-flow-default programs-control-default programs-calls; do grep -q "id=\"$id\"" "$pgi" || die "no $id in the page"; done
+check "programs: rows of the flow table (a program and the total)" "$(grep -o '<tr class="[a-z]*"><td>go</td><td>[^<]*</td><td class="r">' "$pgi" | wc -l | tr -d ' ')" 3
+grep -q 'programs-flow.*<th class="r k k-silent_miss" title="サイレントな見逃し">' "$pgi" || die "the classes of the programs are not led by the silent miss"
+grep -q '同位置で別シナリオに届く' "$pgi" || die "control_shared is not said in the page"
+grep -q '<td>other-request</td><td class="r z">0</td><td class="r z">0</td><td class="r z">0</td><td class="r">1</td>' "$pgi" || die "control_shared of other-request is not 1 in the controls table"
+grep -q 'href="latest/programs/rows.tsv"' "$pgi" || die "no link to programs/rows.tsv"
+grep -q '<code>rivus analyze -numeric-taint</code>' "$pgi" || die "the flags of the programs are not said"
+printf '[]\n' > "$t/pg/programs/programs.json"
+! scripts/ci/pages-build.sh "$t/pg" "$t/sitepg2" >/dev/null 2>&1 || die "a programs.json without flow passed"
+# a program or a language with special characters is escaped
+mk "$t/pgx" xxxx; mkdir -p "$t/pgx/programs"; jq '.flow["a<b"] = .flow.go | .calls["a<b"] = .calls.go' "$t/sitepg/coverage.json" >/dev/null
+printf '{"rivus_flags":[],"languages":["a<b"],"no_truth":[],"flow":{"a<b":{"programs":{"p<q":{"rows":1,"classes":{"match":1},"reasons":{}}},"total":{"rows":1,"classes":{"match":1},"reasons":{}}}},"calls":null,"out_of_scope":{}}\n' > "$t/pgx/programs/programs.json"
+scripts/ci/pages-build.sh "$t/pgx" "$t/sitepgx" >/dev/null 2>&1 || die "a special name in programs.json failed"
+grep -q '<td>a&lt;b</td><td>p&lt;q</td>' "$t/sitepgx/index.html" || die "the names of the programs are not escaped"
+! grep -q '<td>p<q</td>' "$t/sitepgx/index.html" || die "a name of a program is in the page as it is"
 # An artifact from before the fields (rows.tsv with 10 columns) and an old history line without them: unknown, not 0, and the page is built.
 mkdir -p "$t/old"
 printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\ttrue\tfalse\tsilent_miss\n' > "$t/old/rows.tsv"

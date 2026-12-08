@@ -42,6 +42,11 @@
 #   "combos_default" (coverage.json, a field added with schema still 1): the same of default/combos.json (bench-flow-default.sh: the flow rows of type string, measured
 #                  without -numeric-taint and without the calls): {"rivus_flags", "languages", "flow", "out_of_scope"}. null for an artifact without it. It is a table of the
 #                  section of the combos (the languages with rows of type string only); it is not in history.jsonl.
+#   "programs" (coverage.json, a field added with schema still 1): the programs of rivus-bench (programs/<lang>/<name>: layers stacked, several sources and sinks in one program),
+#                  from programs/programs.json of the artifact (benchcmp programs; scripts/ci/bench-programs-measure.sh, put together by pages-merge.sh): {"rivus_flags", "languages",
+#                  "no_truth", "flow":{"<lang>":{"programs":{"<name>":{"rows","classes","reasons"}},"total":{...}}}, "calls":{"<lang>":{"programs":{"<name>":{<count>:n}},"total":{<count>:n}}},
+#                  "out_of_scope"} (`go doc ./scripts/benchcmp`). null for an artifact without it. "programs_default": the same of programs/default/programs.json (the rows of type string, the
+#                  default flags, no calls): {"rivus_flags", "languages", "flow", "out_of_scope"}. Neither is in history.jsonl. The page has a section of it (scripts/ci/pages/programs.jq).
 #   latest/        the files of the artifact (rows.tsv, summary.md) as they are.
 source "$(dirname "$0")/lib.sh"
 art=${1:?usage: pages-build.sh <artifact directory> <site directory>}
@@ -135,7 +140,16 @@ echo null > "$tmp/combos_default.json"
 if [ -s "$art/default/combos.json" ]; then
   jq -c 'if (type == "object" and (.flow | type) == "object") | not then error("default/combos.json has no flow") else {rivus_flags, languages, flow, out_of_scope} end' "$art/default/combos.json" > "$tmp/combos_default.json" || die "default/combos.json cannot be read"
 fi
-jq --slurpfile scale "$tmp/scale.json" --slurpfile calls "$tmp/calls.json" --slurpfile default_flags "$tmp/default_flags.json" --slurpfile combos "$tmp/combos.json" --slurpfile combos_default "$tmp/combos_default.json" '. + {scale: $scale[0], calls: $calls[0], default_flags: $default_flags[0], combos: $combos[0], combos_default: $combos_default[0]}' "$tmp/cov0.json" > "$tmp/cov.json"
+# The programs (benchcmp programs: $art/programs/programs.json, and the default flags: $art/programs/default/programs.json): the counts per language and program, as they are. null without them.
+echo null > "$tmp/programs.json"
+if [ -s "$art/programs/programs.json" ]; then
+  jq -c 'if (type == "object" and (.flow | type) == "object") | not then error("programs/programs.json has no flow") else {rivus_flags, languages, no_truth, flow, calls, out_of_scope} end' "$art/programs/programs.json" > "$tmp/programs.json" || die "programs/programs.json cannot be read"
+fi
+echo null > "$tmp/programs_default.json"
+if [ -s "$art/programs/default/programs.json" ]; then
+  jq -c 'if (type == "object" and (.flow | type) == "object") | not then error("programs/default/programs.json has no flow") else {rivus_flags, languages, flow, out_of_scope} end' "$art/programs/default/programs.json" > "$tmp/programs_default.json" || die "programs/default/programs.json cannot be read"
+fi
+jq --slurpfile scale "$tmp/scale.json" --slurpfile calls "$tmp/calls.json" --slurpfile default_flags "$tmp/default_flags.json" --slurpfile combos "$tmp/combos.json" --slurpfile combos_default "$tmp/combos_default.json" --slurpfile programs "$tmp/programs.json" --slurpfile programs_default "$tmp/programs_default.json" '. + {scale: $scale[0], calls: $calls[0], default_flags: $default_flags[0], combos: $combos[0], combos_default: $combos_default[0], programs: $programs[0], programs_default: $programs_default[0]}' "$tmp/cov0.json" > "$tmp/cov.json"
 jq -S . "$tmp/cov.json" > "$site/coverage.json"
 
 # History: append this commit unless it is there already. No history is an empty start.

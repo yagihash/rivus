@@ -24,6 +24,12 @@ mkart() { # <artifacts dir> <lang> <rivus sha>
   d=$a/bench-scale-$l; mkdir -p "$d"
   printf '{"schema":1,"time":"t","go_version":"g","workers":1,"ok":true,"failures":[],"elapsed_seconds":10,"shapes":[{"name":"%s-chain","runs":[],"ratios":[]}]}\n' "$l" > "$d/scale.json"
   printf '## scale: ok %s\n' "$l" > "$d/scale.md"
+  d=$a/bench-programs-$l; mkdir -p "$d/default"
+  printf 'lang\tx\n%s\t1\n' "$l" > "$d/rows.tsv"; printf 'lang\tc\n%s\ta\n%s\tb\n' "$l" "$l" > "$d/calls.tsv"; printf 'lang\tx\n%s\t2\n' "$l" > "$d/default/rows.tsv"
+  printf '{"rivus_flags":["-numeric-taint"],"languages":["%s"],"no_truth":[],"flow":{"%s":{"programs":{"p":{"rows":1}},"total":{"rows":1}}},"calls":{"%s":{"programs":{},"total":{"lines":2}}},"out_of_scope":{"%s":0}}\n' "$l" "$l" "$l" "$l" > "$d/programs.json"
+  printf '{"rivus_flags":[],"languages":["%s"],"no_truth":[],"flow":{"%s":{"programs":{"p":{"rows":1}},"total":{"rows":1}}},"calls":null,"out_of_scope":{"%s":3}}\n' "$l" "$l" "$l" > "$d/default/programs.json"
+  printf '# rivus: the programs\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## programs %s\n' "$sha" "$l" "$l" > "$d/summary.md"
+  printf '# rivus: the programs\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## programs default %s\n' "$sha" "$l" "$l" > "$d/default/summary.md"
   d=$a/bench-flow-default-$l; mkdir -p "$d"
   printf 'lang\tx\n%s\t9\n' "$l" > "$d/rows.tsv"; printf 'lang\tc\n%s\ta\n' "$l" > "$d/combo-rows.tsv"
   printf '{"rivus_flags":[],"languages":["%s"],"flow":{"%s":{"rows":1}},"out_of_scope":{"%s":2}}\n' "$l" "$l" "$l" > "$d/combos.json"
@@ -45,6 +51,13 @@ check "combos notes" "$(grep -c ': note$' "$t/out/summary.md")" 6
 check "combos tables" "$(grep -c '^### ' "$t/out/summary.md")" 2
 check "calls-summary bodies" "$(grep -c '^## calls' "$t/out/calls-summary.md")" 3
 check "combo-calls rows" "$(wc -l < "$t/out/combo-calls.tsv" | tr -d ' ')" 7
+check "programs rows" "$(tr '\n' ' ' < "$t/out/programs/rows.tsv")" 'lang	x dart	1 go	1 rust	1 '
+check "programs calls rows" "$(wc -l < "$t/out/programs/calls.tsv" | tr -d ' ')" 7
+check "programs default rows" "$(wc -l < "$t/out/programs/default/rows.tsv" | tr -d ' ')" 4
+check "programs.json" "$(jq -c '[.languages, (.flow | keys), .calls.go.total.lines, .rivus_flags]' "$t/out/programs/programs.json")" '[["dart","go","rust"],["dart","go","rust"],2,["-numeric-taint"]]'
+check "default programs.json" "$(jq -c '[.out_of_scope, .calls]' "$t/out/programs/default/programs.json")" '[{"dart":3,"go":3,"rust":3},null]'
+check "programs summary" "$(grep -c '^## programs ' "$t/out/programs/summary.md")" 3
+check "programs default summary" "$(grep -c '^## programs default' "$t/out/programs/default/summary.md")" 3
 check "scale shapes" "$(jq -c '[.shapes[].name]' "$t/out/scale/scale.json")" '["dart-chain","go-chain","rust-chain"]'
 check "scale ok and seconds" "$(jq -c '[.ok, .elapsed_seconds]' "$t/out/scale/scale.json")" '[true,30]'
 check "scale times" "$(jq -c '.times' "$t/out/scale/scale.json")" '{"dart":"t","go":"t","rust":"t"}'
@@ -57,6 +70,10 @@ rm -rf "$t/in5"; cp -R "$t/in" "$t/in5"; rm -rf "$t/in5/bench-scale-dart"
 # refusals
 rm -rf "$t/in2"; cp -R "$t/in" "$t/in2"; rm -rf "$t/in2/bench-combos-rust-arg"
 ! scripts/ci/pages-merge.sh "$t/in2" "$t/o2" go dart rust >/dev/null 2>&1 || die "a missing artifact passed"
+rm -rf "$t/in7"; cp -R "$t/in" "$t/in7"; rm -rf "$t/in7/bench-programs-dart"
+! scripts/ci/pages-merge.sh "$t/in7" "$t/o7" go dart rust >/dev/null 2>&1 || die "a missing artifact of the programs passed"
+rm -rf "$t/in8"; cp -R "$t/in" "$t/in8"; sed -i.bak 's/^- rivus: aaaa/- rivus: cccc/' "$t/in8/bench-programs-go/summary.md"
+! scripts/ci/pages-merge.sh "$t/in8" "$t/o8" go dart rust >/dev/null 2>&1 || die "the programs of another commit passed"
 rm -rf "$t/in6"; cp -R "$t/in" "$t/in6"; rm -rf "$t/in6/bench-combos-go-ret"
 ! scripts/ci/pages-merge.sh "$t/in6" "$t/o6" go dart rust >/dev/null 2>&1 || die "a missing artifact of the return direction passed"
 rm -rf "$t/in3"; cp -R "$t/in" "$t/in3"; sed -i.bak 's/^- rivus: aaaa/- rivus: cccc/' "$t/in3/bench-flow-default-dart/summary.md"

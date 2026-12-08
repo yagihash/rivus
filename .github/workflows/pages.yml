@@ -2,7 +2,7 @@ name: pages
 
 # Publishes the result of the measurement of the flow of values on GitHub Pages: the page, coverage.json and the history of the measurements (history.jsonl).
 # It does not measure: CI (ci.yml) measures a language in a job each and, on a push to main, keeps the result as artifacts (bench-flow-<lang>, bench-combos-<lang>-<arg|ret>,
-# bench-flow-default-<lang>, and bench-scale-<lang>: the scale watch of the language, scripts/ci/bench-scale.sh). This runs when that CI run ends (workflow_run), merges the artifacts of the run (scripts/ci/pages-merge.sh) and builds the site from them
+# bench-flow-default-<lang>, bench-programs-<lang> (the programs of rivus-bench, scripts/ci/bench-programs-measure.sh), and bench-scale-<lang>: the scale watch of the language, scripts/ci/bench-scale.sh). This runs when that CI run ends (workflow_run), merges the artifacts of the run (scripts/ci/pages-merge.sh) and builds the site from them
 # (scripts/ci/pages-build.sh). It is a Pages deployment of Actions, not a push to a branch. The history is the history.jsonl of the site that is published now: the
 # build fetches it and appends to it.
 # Only a CI run that is a push to main and succeeded publishes. A run that failed or was cancelled does not (the site stays as it is): the numbers of a red main are not published (the page could not
@@ -46,7 +46,7 @@ jobs:
       # the commit CI measured: the site shows this rivus commit, so the checkout (the scripts, the flags read from scripts/benchcmp/run.go, the scale watch) is it
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
       RUN_ID: ${{ github.event.workflow_run.id }}
-      BENCH_LANGS: dart go rust # the matrix of bench-flow, bench-combos and bench-flow-default of ci.yml (bench-scale runs in the bench-flow job)
+      BENCH_LANGS: dart go rust # the matrix of bench-flow, bench-combos, bench-flow-default and bench-programs of ci.yml (bench-scale runs in the bench-flow job)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,7 +64,7 @@ jobs:
           fi
           names=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" --jq '.artifacts[].name')
           want=""
-          for l in $BENCH_LANGS; do want="$want bench-flow-$l bench-combos-$l-arg bench-combos-$l-ret bench-flow-default-$l bench-scale-$l"; done
+          for l in $BENCH_LANGS; do want="$want bench-flow-$l bench-combos-$l-arg bench-combos-$l-ret bench-flow-default-$l bench-programs-$l bench-scale-$l"; done
           have=0 missing=""
           for n in $want; do if grep -qx "$n" <<<"$names"; then have=$((have + 1)); else missing="$missing $n"; fi; done
           if [ "$have" -eq 0 ]; then
