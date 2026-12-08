@@ -2,7 +2,7 @@
 # The job bench-flow-default. Usage: scripts/ci/bench-flow-default.sh [output directory (default: bench-out/default)]
 # It measures the flow of values with the default flags (`BENCH_FLOW_FLAGS=default make bench-flow`: without -numeric-taint, and only the rows of type string; the
 # int rows are out of scope, see scripts/benchcmp/README.md) and writes rows.tsv and summary.md into the output directory. It is a job of its own so that
-# scripts/ci/bench-flow.sh keeps its time (pages.yml runs both on a push to main and builds the site from bench-out, which holds bench-out/default).
+# scripts/ci/bench-flow.sh keeps its time (ci.yml keeps its output as an artifact on a push to main, and pages.yml builds the site from it).
 # The numbers are a ratchet (scripts/bench/baseline-default.json, `benchcmp ratchet`), checked as the one of bench-flow.sh is: a worse or a better count fails, and so does a match_caveat that
 # differs from the baseline, either way (it has no worse side); in a
 # pull request ($BASE_SHA is set) the baseline must not be worse than the base's (skipped when the base has no such file), a warning only for a change of the

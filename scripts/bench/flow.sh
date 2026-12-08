@@ -6,7 +6,7 @@
 # <dir>/combo-calls.tsv (not with BENCH_FLOW_FLAGS=default), <dir>/combos.json, and a section of summary.md of their own (never added to the counts above; their ratchet, scripts/bench/combos-baseline.json, is checked by scripts/ci/bench-combos.sh).
 # BENCH_COMBOS (default with): with measures the rows and then the combos; without measures the rows only (no combo file, no section of the combos); only measures
 # the combos only (no rows.tsv: summary.md is the header and the section of the combos). CI measures the combos in a job of its own (scripts/ci/bench-combos-measure.sh),
-# so that bench-flow keeps its time; pages.yml measures both in one run (the default).
+# so that bench-flow keeps its time; a run by hand measures both in one run (the default).
 # BENCH_ANALYSIS_DIR (optional): where the output of rivus analyze is kept.
 # BENCH_FLOW_FLAGS=default measures without -numeric-taint and only the rows of type string (benchcmp -default-flags); the default (numeric) measures all rows with -numeric-taint.
 # BENCH_LANGS (default go,dart; go,dart,rust measures Rust too, which needs the pinned nightly and the Rust extractor, see rust-lockfiles.sh) is the list of languages: a language that cannot be run here fails the run, it is never skipped. RIVUS_BENCH: see fetch.sh.

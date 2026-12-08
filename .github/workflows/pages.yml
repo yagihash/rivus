@@ -5,8 +5,8 @@ name: pages
 # bench-flow-default-<lang>). This runs when that CI run ends (workflow_run), merges the artifacts of the run (scripts/ci/pages-merge.sh) and builds the site from them
 # (scripts/ci/pages-build.sh). It is a Pages deployment of Actions, not a push to a branch. The history is the history.jsonl of the site that is published now: the
 # build fetches it and appends to it.
-# Only a CI run that is a push to main and succeeded publishes. A run that failed or was cancelled does not (the site stays as it is). A CI run of a push that changed
-# nothing the measurement reads has no artifacts (the jobs were skipped): the build says so and publishes nothing.
+# Only a CI run that is a push to main and succeeded publishes. A run that failed or was cancelled does not (the site stays as it is). CI measures every push to main, but a
+# push that changed nothing the measurement reads (README.md, CHANGELOG.md, renovate.json, LICENSE, the other workflows ...: scripts/ci/pages-paths.sh) is not published: no line in history.jsonl for it.
 on:
   workflow_run:
     workflows: [CI]
@@ -46,18 +46,23 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 2 # HEAD^ is the commit before it on main, for the check of the history
           persist-credentials: false
-      - name: Check the commit and find the artifacts of the CI run
+      - name: Check the commit, whether it is published, and the artifacts of the CI run
         id: artifacts
         run: |
           [ "$(git rev-parse HEAD)" = "$HEAD_SHA" ] || { echo "error: the checkout is not $HEAD_SHA" >&2; exit 1; }
+          if ! git diff --name-only HEAD^ HEAD | scripts/ci/pages-paths.sh; then
+            echo "$HEAD_SHA changed nothing the measurement reads (scripts/ci/pages-paths.sh): nothing is published" >&2
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           names=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" --jq '.artifacts[].name')
           want=""
           for l in $BENCH_LANGS; do want="$want bench-flow-$l bench-combos-$l bench-flow-default-$l"; done
           have=0 missing=""
           for n in $want; do if grep -qx "$n" <<<"$names"; then have=$((have + 1)); else missing="$missing $n"; fi; done
           if [ "$have" -eq 0 ]; then
-            echo "CI run $RUN_ID has no measurement (its measuring jobs were skipped): nothing is published" >&2
-            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "error: CI run $RUN_ID has no measurement artifacts" >&2
+            exit 1
           elif [ -n "$missing" ]; then
             echo "error: CI run $RUN_ID lacks the artifacts:$missing" >&2
             exit 1
