@@ -21,17 +21,41 @@ var rustComboRulesTmpl string
 // comboDir is where the combos of a language are in a checkout of rivus-bench (v0.6.0, its DESIGN.md §5b): fixtures/<fixture>/ and truth/<fixture>.{flow,calls}.jsonl.
 func comboDir(bench, lang string) string { return filepath.Join(bench, "combos", lang) }
 
+// The two directions of a combo: dirArg is the one of v0.6.0 (the row writes the syntax and passes the result to the sink in the callee's argument), dirRet
+// is the return direction of rivus-bench v0.11.0 (G14: the callee runs the syntax and returns the result, the caller passes it to the sink), whose files
+// are in combos/<lang>/return/ (the same layout as combos/<lang>/) and whose rows carry "dir":"ret" and the id <lang>-<fixture>@<ctx>:ret.
+const (
+	dirArg = "arg"
+	dirRet = "ret"
+)
+
+// comboRoot is comboDir of a direction: combos/<lang> for dirArg, combos/<lang>/return for dirRet.
+func comboRoot(bench, lang, dir string) string {
+	if dir == dirRet {
+		return filepath.Join(comboDir(bench, lang), "return")
+	}
+	return comboDir(bench, lang)
+}
+
 // comboLang gives the Lang that runs rivus on the combo fixtures of the language l: the same as l but with the fixtures of combos/<lang>/fixtures. ok is
 // false for a language whose combos have no ground truth in this checkout (Rust before rivus-bench v0.8.0): it has no combo rows to measure, and that is
 // said in the summary; it is not a language that cannot be run. tmp is a directory that the Lang may write into (the Dart workspace).
 func comboLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
-	files, err := filepath.Glob(filepath.Join(comboDir(bench, l.Name), "truth", "*.flow.jsonl"))
+	return comboLangDir(l, bench, tmp, dirArg)
+}
+
+// comboLangDir is comboLang for a direction (dirArg, dirRet). Only Go has a return direction (rivus-bench v0.11.0).
+func comboLangDir(l Lang, bench, tmp, dir string) (lang Lang, ok bool, err error) {
+	files, err := filepath.Glob(filepath.Join(comboRoot(bench, l.Name, dir), "truth", "*.flow.jsonl"))
 	if err != nil || len(files) == 0 {
 		return Lang{}, false, err
 	}
+	if dir == dirRet && l.Name != "go" {
+		return Lang{}, false, fmt.Errorf("combos/%s/return has a ground truth, and benchcmp does not know how to run its fixtures yet", l.Name)
+	}
 	switch l.Name {
 	case "go":
-		return goComboLang(), true, nil
+		return goComboLang(dir), true, nil
 	case "dart":
 		ws, err := dartComboWorkspace(bench, tmp)
 		if err != nil {
@@ -50,13 +74,17 @@ func comboLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 
 // goComboLang: a Go combo fixture is a package of the module of rivus-bench with a second package below it (carrier/, the context pkg). Its sink is
 // called in both packages, so the rules name the source and the sink of both (rules.combo.go.yaml.tmpl).
-func goComboLang() Lang {
-	dir := func(bench, fixture string) string { return filepath.Join(comboDir(bench, "go"), "fixtures", fixture) }
+func goComboLang(direction string) Lang {
+	dir := func(bench, fixture string) string { return filepath.Join(comboRoot(bench, "go", direction), "fixtures", fixture) }
 	return Lang{
 		Name:  "go",
 		Title: "Go",
 		Rules: func(_, fixture string) (string, error) {
-			return render("rules", goComboRulesTmpl, struct{ Package string }{path.Join(modulePath, "combos/go/fixtures", fixture)})
+			root := "combos/go/fixtures"
+			if direction == dirRet {
+				root = "combos/go/return/fixtures"
+			}
+			return render("rules", goComboRulesTmpl, struct{ Package string }{path.Join(modulePath, root, fixture)})
 		},
 		Args:   func(bench, fixture string) []string { return []string{"-C", dir(bench, fixture)} },
 		Source: func(bench, fixture string) (*Source, error) { return LoadSourceTree(dir(bench, fixture)) },

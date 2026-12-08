@@ -4,11 +4,15 @@
 # $cov.combos_default is the same counts measured with the default flags (benchcmp combos -default-flags -calls=false: the flow rows of type string, no calls),
 # {rivus_flags, languages, flow, out_of_scope}, or null for an artifact without it; it has a flow table of its own (the languages with rows of type string only).
 # The field "combos" of a line of history.jsonl is {flow: {<lang>: {rows, total}}, calls: {<lang>: <total>}}; a line without it was measured before the combos (left out of the history).
+# The return direction of a language (rivus-bench v0.11.0, the callee runs the syntax and returns the result) is counted apart under the key "<lang>:ret" in every map
+# (languages, no_truth, flow, calls, out_of_scope, and the history); the tables split the key into the columns 言語 and 向き ("arg" for the key of a language alone).
 # $sev, $names and $shapes come from index.jq (the order of the classes, their names, and their marks: "part", "ring" or "").
 def cb_esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
 def cb_sha: sub(" .*$"; "");
 # The contexts in the order of rivus-bench (README of combos), then any other one by name.
 def cb_ctxs: ["call", "closure", "iface", "field", "elem", "file", "pkg", "generic", "ref"] as $o | keys_unsorted as $k | ([$o[] | select(. as $c | $k | index($c))] + ([$k[] | select(. as $c | $o | index($c) | not)] | sort));
+def cb_lang: split(":")[0];
+def cb_dir: (split(":")[1:] | first) // "arg";
 def cb_n($t; $k): $t[$k] // 0;
 def cb_cell($t; $k): "<td class=\"r" + (if cb_n($t; $k) == 0 then " z" elif $k == "silent_miss" then " ngr" else "" end) + "\">" + (cb_n($t; $k) | tostring) + "</td>";
 def cb_calls_keys: ["lines", "edge", "uncertain", "silent_miss", "implicit_edge", "implicit_uncertain", "implicit_no_edge"];
@@ -16,28 +20,28 @@ def combos_section($cov; $h; $sev; $names; $shapes):
   def sw($c): "<span class=\"sw " + $shapes[$c] + "\" aria-hidden=\"true\"></span>";
   def mini($t): "<div class=\"mini\" role=\"img\" aria-label=\"" + ([$sev[] | select(cb_n($t; .) > 0) | $names[.] + " " + (cb_n($t; .) | tostring)] | join(", ") | cb_esc) + "\">"
     + ([$sev[] | select(cb_n($t; .) > 0) | "<i class=\"k k-" + . + " " + $shapes[.] + "\" style=\"flex:" + (cb_n($t; .) | tostring) + " 1 0\"></i>"] | join("")) + "</div>";
-  def flowrow($lang; $ctx; $rows; $t; $cls): "<tr class=\"" + $cls + "\"><td>" + $lang + "</td><td>" + $ctx + "</td><td class=\"r\">" + ($rows | tostring) + "</td><td class=\"bar\">" + mini($t) + "</td>" + ([$sev[] as $c | cb_cell($t; $c)] | join("")) + "</tr>";
-  def callrow($lang; $ctx; $t; $cls; $extra): "<tr class=\"" + $cls + "\"><td>" + $lang + "</td><td>" + $ctx + "</td>" + ([cb_calls_keys[] as $k | cb_cell($t; $k)] | join("")) + $extra + "</tr>";
+  def flowrow($lang; $ctx; $rows; $t; $cls): "<tr class=\"" + $cls + "\"><td>" + ($lang | cb_lang) + "</td><td>" + ($lang | cb_dir) + "</td><td>" + $ctx + "</td><td class=\"r\">" + ($rows | tostring) + "</td><td class=\"bar\">" + mini($t) + "</td>" + ([$sev[] as $c | cb_cell($t; $c)] | join("")) + "</tr>";
+  def callrow($lang; $ctx; $t; $cls; $extra): "<tr class=\"" + $cls + "\"><td>" + ($lang | cb_lang) + "</td><td>" + ($lang | cb_dir) + "</td><td>" + $ctx + "</td>" + ([cb_calls_keys[] as $k | cb_cell($t; $k)] | join("")) + $extra + "</tr>";
   if $cov.combos == null then "" else
   $cov.combos as $c
   | [$h[] | select(.combos != null)] as $hc
   | (($c.flow // {}) | keys) as $fl
   | "<h2 id=\"combos\">組み合わせ(文脈ごと)</h2><p class=\"lead\">rivus-bench の組み合わせの行(<code>combos/&lt;言語&gt;/</code>)は、上の行と同じ構文を、別の文脈(呼び出しの先、クロージャ、インターフェース、フィールド、別のファイル、別のパッケージなど)の中に置いたものです。言語 × 文脈ごとに、値の流れの分類と呼び出しの分類で数えています。上の表(<code>truth/</code> の行)とは混ぜていません。同じ構文でも文脈によって結果が変わるなら、その文脈の扱いに穴があります。</p>"
   + "<div class=\"trend\"><h3>値の流れ</h3><p class=\"sub\"><code>rivus analyze " + (($c.rivus_flags // []) | join(" ") | cb_esc) + "</code> で測っています。行ごとの分類: <a href=\"latest/combo-rows.tsv\">latest/combo-rows.tsv</a> · 数: <a href=\"latest/combos.json\">latest/combos.json</a></p>"
-  + "<table id=\"combos-flow\"><thead><tr><th>言語</th><th>文脈</th><th class=\"r\">行</th><th>割合</th>" + ([$sev[] | "<th class=\"r k k-" + . + "\" title=\"" + ($names[.] | cb_esc) + "\">" + sw(.) + "</th>"] | join("")) + "</tr></thead><tbody>"
+  + "<table id=\"combos-flow\"><thead><tr><th>言語</th><th>向き</th><th>文脈</th><th class=\"r\">行</th><th>割合</th>" + ([$sev[] | "<th class=\"r k k-" + . + "\" title=\"" + ($names[.] | cb_esc) + "\">" + sw(.) + "</th>"] | join("")) + "</tr></thead><tbody>"
   + ([$fl[] as $l | $c.flow[$l] as $f | ($l | cb_esc) as $le
       | ([$f.contexts // {} | cb_ctxs[] as $x | flowrow($le; $x | cb_esc; $f.contexts[$x].rows // 0; $f.contexts[$x].classes // {}; (if $x == ($f.contexts | cb_ctxs | first) then "first" else "" end))] | join(""))
         + flowrow($le; "<b>合計</b>"; $f.rows // 0; $f.total // {}; "sum")] | join(""))
   + "</tbody></table>"
-  + "<p class=\"sub\">列の印は上の「言語ごとの集計」と同じ分類で、失敗の重い順(左ほど重い)です。印にカーソルを置くと分類の名前が出ます。赤い数字はサイレントな見逃しです。"
-  + (if (($c.no_truth // []) | length) > 0 then " 組み合わせの正解が無い言語(" + ($c.no_truth | join(", ") | cb_esc) + ")は測っていません。" else "" end)
-  + ([($c.out_of_scope // {}) | to_entries[] | select(.value > 0) | .key + " " + (.value | tostring) + " 行"] | if length > 0 then " 対象外で数えていない行: " + (join(", ") | cb_esc) + "。" else "" end)
+  + "<p class=\"sub\">列の印は上の「言語ごとの集計」と同じ分類で、失敗の重い順(左ほど重い)です。印にカーソルを置くと分類の名前が出ます。赤い数字はサイレントな見逃しです。向きは <code>arg</code>(引数の向き: 呼ばれた側の引数から sink に渡す)と <code>ret</code>(戻り値の向き: 呼ばれた側が構文を走らせて結果を返し、呼んだ側が sink に渡す。行の id は <code>&lt;言語&gt;-&lt;fixture&gt;@&lt;文脈&gt;:ret</code>)で、数もラチェットも分けています。"
+  + (if (($c.no_truth // []) | length) > 0 then " 組み合わせの正解が無い言語(" + ($c.no_truth | map(cb_lang + "(" + cb_dir + ")") | join(", ") | cb_esc) + ")は測っていません。" else "" end)
+  + ([($c.out_of_scope // {}) | to_entries[] | select(.value > 0) | (.key | cb_lang) + "(" + (.key | cb_dir) + ") " + (.value | tostring) + " 行"] | if length > 0 then " 対象外で数えていない行: " + (join(", ") | cb_esc) + "。" else "" end)
   + "</p>"
   + ($cov.combos_default as $d
     | (if $d == null then [] else [($d.flow // {}) | to_entries[] | select((.value.rows // 0) > 0) | .key] end) as $dl
     | if ($dl | length) == 0 then "" else
       "<h3>値の流れ(既定のフラグ、文字列の行)</h3><p class=\"sub\"><code>rivus analyze " + (($d.rivus_flags // []) | join(" ") | cb_esc) + "</code>(<code>-numeric-taint</code> なし)で、型が文字列の行だけを測っています。数: <a href=\"latest/default/combos.json\">latest/default/combos.json</a> · 行ごとの分類: <a href=\"latest/default/combo-rows.tsv\">latest/default/combo-rows.tsv</a></p>"
-      + "<table id=\"combos-flow-default\"><thead><tr><th>言語</th><th>文脈</th><th class=\"r\">行</th><th>割合</th>" + ([$sev[] | "<th class=\"r k k-" + . + "\" title=\"" + ($names[.] | cb_esc) + "\">" + sw(.) + "</th>"] | join("")) + "</tr></thead><tbody>"
+      + "<table id=\"combos-flow-default\"><thead><tr><th>言語</th><th>向き</th><th>文脈</th><th class=\"r\">行</th><th>割合</th>" + ([$sev[] | "<th class=\"r k k-" + . + "\" title=\"" + ($names[.] | cb_esc) + "\">" + sw(.) + "</th>"] | join("")) + "</tr></thead><tbody>"
       + ([$dl[] as $l | $d.flow[$l] as $f | ($l | cb_esc) as $le
           | ([$f.contexts // {} | cb_ctxs[] as $x | flowrow($le; $x | cb_esc; $f.contexts[$x].rows // 0; $f.contexts[$x].classes // {}; (if $x == ($f.contexts | cb_ctxs | first) then "first" else "" end))] | join(""))
             + flowrow($le; "<b>合計</b>"; $f.rows // 0; $f.total // {}; "sum")] | join(""))
@@ -45,7 +49,7 @@ def combos_section($cov; $h; $sev; $names; $shapes):
     end)
   + (if (($c.calls // {}) | length) == 0 then "" else
       "<h3>呼び出し</h3><p class=\"sub\">分類は下の「呼び出し」と同じです。行ごとの分類: <a href=\"latest/combo-calls.tsv\">latest/combo-calls.tsv</a></p>"
-      + "<table id=\"combos-calls\"><thead><tr><th>言語</th><th>文脈</th><th class=\"r\">正解の行</th><th class=\"r\">edge</th><th class=\"r\">uncertain</th><th class=\"r\">silent_miss</th><th class=\"r\">暗黙: edge</th><th class=\"r\">暗黙: uncertain</th><th class=\"r\">暗黙: edge なし</th><th class=\"r\">extra</th><th class=\"r\">extra_unprobed</th></tr></thead><tbody>"
+      + "<table id=\"combos-calls\"><thead><tr><th>言語</th><th>向き</th><th>文脈</th><th class=\"r\">正解の行</th><th class=\"r\">edge</th><th class=\"r\">uncertain</th><th class=\"r\">silent_miss</th><th class=\"r\">暗黙: edge</th><th class=\"r\">暗黙: uncertain</th><th class=\"r\">暗黙: edge なし</th><th class=\"r\">extra</th><th class=\"r\">extra_unprobed</th></tr></thead><tbody>"
       + ([$c.calls | keys[] as $l | $c.calls[$l] as $k | ($l | cb_esc) as $le
           | ([$k.contexts // {} | cb_ctxs[] as $x | callrow($le; $x | cb_esc; $k.contexts[$x]; (if $x == ($k.contexts | cb_ctxs | first) then "first" else "" end); "<td class=\"r z\">–</td><td class=\"r z\">–</td>")] | join(""))
             + callrow($le; "<b>合計</b>"; $k.total // {}; "sum"; cb_cell($k.total // {}; "extra") + cb_cell($k.total // {}; "extra_unprobed"))] | join(""))
@@ -53,9 +57,9 @@ def combos_section($cov; $h; $sev; $names; $shapes):
     end)
   + "<details><summary>コミットごとの推移(\($hc | length))</summary>"
   + (if ($hc | length) == 0 then "<p class=\"sub\">まだ記録がありません。</p>" else
-      "<table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th class=\"r\">行</th>" + ([$sev[] | "<th class=\"r k k-" + . + "\" title=\"" + ($names[.] | cb_esc) + "\">" + sw(.) + "</th>"] | join("")) + "<th class=\"r\">呼び出し: silent_miss</th></tr></thead><tbody>"
+      "<table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th>向き</th><th class=\"r\">行</th>" + ([$sev[] | "<th class=\"r k k-" + . + "\" title=\"" + ($names[.] | cb_esc) + "\">" + sw(.) + "</th>"] | join("")) + "<th class=\"r\">呼び出し: silent_miss</th></tr></thead><tbody>"
       + ([$hc[] | . as $e | (.combos.flow // {}) | keys[] as $l | $e.combos.flow[$l] as $f
-          | "<tr><td><code>" + ($e.rivus | cb_sha | .[0:12] | cb_esc) + "</code></td><td><code>" + ($e.rivus_bench | cb_sha | .[0:12] | cb_esc) + "</code></td><td>" + ($l | cb_esc) + "</td><td class=\"r\">" + ($f.rows // 0 | tostring) + "</td>"
+          | "<tr><td><code>" + ($e.rivus | cb_sha | .[0:12] | cb_esc) + "</code></td><td><code>" + ($e.rivus_bench | cb_sha | .[0:12] | cb_esc) + "</code></td><td>" + ($l | cb_lang | cb_esc) + "</td><td>" + ($l | cb_dir | cb_esc) + "</td><td class=\"r\">" + ($f.rows // 0 | tostring) + "</td>"
             + ([$sev[] as $s | cb_cell($f.total // {}; $s)] | join(""))
             + (if $e.combos.calls[$l] == null then "<td class=\"r z\">–</td>" else cb_cell($e.combos.calls[$l]; "silent_miss") end) + "</tr>"] | reverse | join(""))
       + "</tbody></table>"

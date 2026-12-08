@@ -16,6 +16,22 @@ var comboCtxOrder = []string{"call", "closure", "iface", "field", "elem", "file"
 // comboClassOrder is the order of the classes in the table of the combos: by the weight of a failure, as on the page (silent_miss first).
 var comboClassOrder = []Class{SilentMiss, FalsePositive, UncertainMiss, UncertainFalsePositive, MatchCaveat, Match, ControlOK, ImplicitReported, ImplicitNotReported}
 
+// rowDir is the direction of a row: a row built by hand with none is of the argument direction.
+func rowDir(d string) string {
+	if d == "" {
+		return dirArg
+	}
+	return d
+}
+
+// keyDir is the direction of a key of dirKey.
+func keyDir(key string) string {
+	if _, d, ok := strings.Cut(key, ":"); ok {
+		return d
+	}
+	return dirArg
+}
+
 func sortCtxs(ctxs []string) {
 	rank := func(c string) int {
 		if i := slices.Index(comboCtxOrder, c); i >= 0 {
@@ -57,7 +73,8 @@ type comboCallCounts struct {
 	Contexts map[string]*CallCounts `json:"contexts"`
 }
 
-// comboJSON is what -json writes: the counts of the combos per language. calls is null when the calls were not measured (-calls=false).
+// comboJSON is what -json writes: the counts of the combos per language. The return direction (rivus-bench v0.11.0) of a language is counted apart under
+// the key "<lang>:ret" (Languages, NoTruth, Flow, Calls, OutOfScope), with the contexts of its own; the key of the argument direction is the language. calls is null when the calls were not measured (-calls=false).
 type comboJSON struct {
 	RivusFlags []string                    `json:"rivus_flags"`
 	Languages  []string                    `json:"languages"`
@@ -73,12 +90,13 @@ func countCombos(results []comboResult, calls bool) comboJSON {
 		j.Calls = map[string]*comboCallCounts{}
 	}
 	for _, r := range results {
+		key := r.Key()
 		if r.NoTruth {
-			j.NoTruth = append(j.NoTruth, r.Lang)
+			j.NoTruth = append(j.NoTruth, key)
 			continue
 		}
-		j.Languages = append(j.Languages, r.Lang)
-		j.OutOfScope[r.Lang] = r.OutOfScope
+		j.Languages = append(j.Languages, key)
+		j.OutOfScope[key] = r.OutOfScope
 		fc := &comboFlowCounts{Total: newClassMap(), Contexts: map[string]comboCounts{}}
 		for _, row := range r.Rows {
 			c, ok := fc.Contexts[row.Ctx]
@@ -91,7 +109,7 @@ func countCombos(results []comboResult, calls bool) comboJSON {
 			fc.Rows++
 			fc.Total[row.Class.String()]++
 		}
-		j.Flow[r.Lang] = fc
+		j.Flow[key] = fc
 		if calls {
 			byCtx := map[string][]CallRow{}
 			var all []CallRow
@@ -105,7 +123,7 @@ func countCombos(results []comboResult, calls bool) comboJSON {
 			for ctx, rows := range byCtx {
 				cc.Contexts[ctx] = orZero(CountCalls(rows)[r.Lang])
 			}
-			j.Calls[r.Lang] = cc
+			j.Calls[key] = cc
 		}
 	}
 	return j
@@ -120,7 +138,7 @@ func orZero(c *CallCounts) *CallCounts {
 
 // WriteComboTSV prints a line per flow row of the combos, with a header, in the order of language, fixture, id.
 func WriteComboTSV(w io.Writer, results []comboResult) error {
-	if _, err := fmt.Fprintln(w, "lang\tcombo\tctx\tfixture\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tuncertainty_kinds\ttype"); err != nil {
+	if _, err := fmt.Fprintln(w, "lang\tdir\tcombo\tctx\tfixture\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tuncertainty_kinds\ttype"); err != nil {
 		return err
 	}
 	for _, r := range results {
@@ -132,7 +150,7 @@ func WriteComboTSV(w io.Writer, results []comboResult) error {
 			return rows[i].ID < rows[j].ID
 		})
 		for _, x := range rows {
-			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Combo), tsv(x.Ctx), tsv(x.Fixture), tsv(x.ID), tsv(x.Func),
+			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(rowDir(x.Dir)), tsv(x.Combo), tsv(x.Ctx), tsv(x.Fixture), tsv(x.ID), tsv(x.Func),
 				x.Source, x.Sink, strconv.FormatBool(x.Flow), strconv.FormatBool(x.Implicit), x.Class, tsv(strings.Join(x.Kinds, ",")), tsv(x.Type)); err != nil {
 				return err
 			}
@@ -143,14 +161,14 @@ func WriteComboTSV(w io.Writer, results []comboResult) error {
 
 // WriteComboCallsTSV prints a line per calls row of the combos (and per extra edge, with an empty combo and ctx), with a header, in the order of SortCallRows.
 func WriteComboCallsTSV(w io.Writer, results []comboResult) error {
-	if _, err := fmt.Fprintln(w, "lang\tcombo\tctx\tfixture\tsite\tcallee\timplicit\tclass\tdetail"); err != nil {
+	if _, err := fmt.Fprintln(w, "lang\tdir\tcombo\tctx\tfixture\tsite\tcallee\timplicit\tclass\tdetail"); err != nil {
 		return err
 	}
 	for _, r := range results {
 		rows := slices.Clone(r.Calls)
 		sort.SliceStable(rows, func(i, j int) bool { return callRowLess(rows[i].CallRow, rows[j].CallRow) })
 		for _, x := range rows {
-			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Combo), tsv(x.Ctx), tsv(x.Fixture), x.Site, tsv(x.Callee), strconv.FormatBool(x.Implicit), x.Class, tsv(strings.Join(x.Detail, ","))); err != nil {
+			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(rowDir(x.Dir)), tsv(x.Combo), tsv(x.Ctx), tsv(x.Fixture), x.Site, tsv(x.Callee), strconv.FormatBool(x.Implicit), x.Class, tsv(strings.Join(x.Detail, ","))); err != nil {
 				return err
 			}
 		}
@@ -200,15 +218,15 @@ func WriteComboSummary(w io.Writer, j comboJSON) error {
 	b.WriteString("rivus-bench の `combos/<lang>/` の行(構文 × 文脈。`combo` = `<lang>-<fixture>@<ctx>`)を、上の行と同じ分類で数えた。上の表(`truth/<lang>/` の行)とは足さない。ラチェットは `scripts/bench/combos-baseline.json`(`benchcmp combos-ratchet`、CI では `bench-combos` のジョブ)。\n\n")
 	fmt.Fprintf(&b, "- フラグ: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
 	for _, l := range j.NoTruth {
-		fmt.Fprintf(&b, "- %s: この rivus-bench には組み合わせの正解が無い(測っていない)\n", l)
+		fmt.Fprintf(&b, "- %s(%s): この rivus-bench には組み合わせの正解が無い(測っていない)\n", baseLang(l), keyDir(l))
 	}
 	for _, l := range j.Languages {
 		if n := j.OutOfScope[l]; n > 0 {
-			fmt.Fprintf(&b, "- %s: -default-flags で測らない行(型が string でない行) %d 行\n", l, n)
+			fmt.Fprintf(&b, "- %s(%s): -default-flags で測らない行(型が string でない行) %d 行\n", baseLang(l), keyDir(l), n)
 		}
 	}
-	b.WriteString("\n### 値の流れ(文脈ごと)\n\n| 言語 | 文脈 | 行 |")
-	sep := "| --- | --- | ---: |"
+	b.WriteString("\n### 値の流れ(文脈ごと)\n\n向き: `arg` = 引数の向き(行が構文を書き、結果を呼ばれた側の引数から sink に渡す)、`ret` = 戻り値の向き(rivus-bench v0.11.0、呼ばれた側が構文を走らせて結果を返し、呼んだ側が sink に渡す。`combo` = `<lang>-<fixture>@<ctx>:ret`)。\n\n| 言語 | 向き | 文脈 | 行 |")
+	sep := "| --- | --- | --- | ---: |"
 	for _, c := range comboClassOrder {
 		b.WriteString(" " + comboClassTitles[c] + " |")
 		sep += " ---: |"
@@ -219,7 +237,7 @@ func WriteComboSummary(w io.Writer, j comboJSON) error {
 		ctxs := sortedKeys(fc.Contexts)
 		sortCtxs(ctxs)
 		line := func(name string, rows int, m map[string]int) {
-			fmt.Fprintf(&b, "| %s | %s | %d |", l, name, rows)
+			fmt.Fprintf(&b, "| %s | %s | %s | %d |", baseLang(l), keyDir(l), name, rows)
 			for _, c := range comboClassOrder {
 				fmt.Fprintf(&b, " %d |", m[c.String()])
 			}
@@ -232,14 +250,14 @@ func WriteComboSummary(w io.Writer, j comboJSON) error {
 	}
 	if j.Calls != nil {
 		b.WriteString("\n### 呼び出し(文脈ごと)\n\n")
-		b.WriteString("| 言語 | 文脈 | 正解の行 | edge | uncertain | silent_miss | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし | 静的: edge | 静的: uncertain | 静的: silent_miss | extra | extra_unprobed |\n")
-		b.WriteString("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
+		b.WriteString("| 言語 | 向き | 文脈 | 正解の行 | edge | uncertain | silent_miss | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし | 静的: edge | 静的: uncertain | 静的: silent_miss | extra | extra_unprobed |\n")
+		b.WriteString("| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 		for _, l := range j.Languages {
 			cc := j.Calls[l]
 			ctxs := sortedKeys(cc.Contexts)
 			sortCtxs(ctxs)
 			line := func(name string, c *CallCounts, extra, unprobed string) {
-				fmt.Fprintf(&b, "| %s | %s | %d | %d | %d | %d | %d | %d | %d | %d | %d | %d | %s | %s |\n", l, name, c.Lines, c.Edge, c.Uncertain, c.SilentMiss,
+				fmt.Fprintf(&b, "| %s | %s | %s | %d | %d | %d | %d | %d | %d | %d | %d | %d | %d | %s | %s |\n", baseLang(l), keyDir(l), name, c.Lines, c.Edge, c.Uncertain, c.SilentMiss,
 					c.ImplicitEdge, c.ImplicitUncertain, c.ImplicitNoEdge, c.StaticEdge, c.StaticUncertain, c.StaticSilentMiss, extra, unprobed)
 			}
 			for _, ctx := range ctxs {

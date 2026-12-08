@@ -160,12 +160,12 @@ cbi=$t/sitecb/index.html
 grep -q 'id="combos"' "$cbi" || die "no section of the combos"
 grep -q 'id="combos-flow"' "$cbi" || die "no table of the flow of the combos"
 grep -q 'id="combos-calls"' "$cbi" || die "no table of the calls of the combos"
-check "combos: rows of the flow table (a context and the total)" "$(sed -n 's/.*<table id="combos-flow">\(.*\)<\/table><p class="sub">列の印.*/\1/p' "$cbi" | grep -o '<tr class="[a-z]*"><td>go</td>' | wc -l | tr -d ' ')" 2
-grep -q '<tr class="first"><td>go</td><td>call</td><td class="r">2</td>' "$cbi" || die "no row of the context call"
+check "combos: rows of the flow table (a context and the total)" "$(sed -n 's/.*<table id="combos-flow">\(.*\)<\/table><p class="sub">列の印.*/\1/p' "$cbi" | grep -o '<tr class="[a-z]*"><td>go</td><td>arg</td>' | wc -l | tr -d ' ')" 2
+grep -q '<tr class="first"><td>go</td><td>arg</td><td>call</td><td class="r">2</td>' "$cbi" || die "no row of the context call"
 grep -q '<td class="r ngr">1</td>' "$cbi" || die "the silent_miss of a context is not marked"
 grep -q 'combos-flow.*<th class="r k k-silent_miss" title="サイレントな見逃し"><span class="sw " aria-hidden="true"></span></th><th class="r k k-false_positive"' "$cbi" || die "the classes of the combos are not in the order of the weight"
 grep -q '<div class="mini" role="img" aria-label="サイレントな見逃し 1, 正しく検出 1">' "$cbi" || die "no band of a context"
-grep -q '正解が無い言語(rust)' "$cbi" || die "no note of the languages without truth"
+grep -q '正解が無い言語(rust(arg))' "$cbi" || die "no note of the languages without truth"
 grep -q 'href="latest/combo-rows.tsv"' "$cbi" || die "no link to combo-rows.tsv"
 grep -q 'コミットごとの推移(1)' "$cbi" || die "no history of the combos"
 ! grep -q 'id="combos"' "$t/site/index.html" || die "a section of the combos without combos.json"
@@ -173,13 +173,25 @@ grep -q 'コミットごとの推移(1)' "$cbi" || die "no history of the combos
 mk "$t/cb2" cbcb; cp "$t/cb/combos.json" "$t/cb2/"
 cp "$t/sitecb/history.jsonl" "$t/hcb"; echo '{"rivus":"oldold","rivus_bench":"x","total":{"silent_miss":3},"langs":{"go":{"silent_miss":3}}}' > "$t/sitecb/history.jsonl"; cat "$t/hcb" >> "$t/sitecb/history.jsonl"
 scripts/ci/pages-build.sh "$t/cb2" "$t/sitecb" >/dev/null 2>&1 || die "a second artifact with combos.json failed"
-grep -q 'コミットごとの推移(2)</summary><table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th class="r">行</th>' "$cbi" || die "the history of the combos does not have the two lines with them"
+grep -q 'コミットごとの推移(2)</summary><table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th>向き</th><th class="r">行</th>' "$cbi" || die "the history of the combos does not have the two lines with them"
 # a language name with special characters is escaped in the tables of the combos
 mk "$t/cbx" cbxx
 jq '.flow["a<b"] = .flow.go' "$t/cb/combos.json" > "$t/cbx/combos.json"
 scripts/ci/pages-build.sh "$t/cbx" "$t/sitecbx" >/dev/null 2>&1 || die "a special language name in combos.json failed"
 grep -q '<td>a&lt;b</td>' "$t/sitecbx/index.html" || die "the language name of the combos is not escaped"
 ! grep -q '<td>a<b</td>' "$t/sitecbx/index.html" || die "a language name of the combos is in the page as it is"
+# the return direction (rivus-bench v0.11.0): "<lang>:ret" is a language of its own in combos.json, and the tables split it into the columns 言語 and 向き
+mk "$t/cbr" cbrr; cp "$t/cb/combos.json" "$t/cbr/"
+jq '.languages += ["go:ret"] | .no_truth += ["dart:ret"] | .flow["go:ret"] = {rows: 3, total: {match: 2, silent_miss: 1}, contexts: {call: {rows: 3, classes: {match: 2, silent_miss: 1}}}} | .calls["go:ret"] = {total: {lines: 2, edge: 1, silent_miss: 1, extra: 4}, contexts: {call: {lines: 2, edge: 1, silent_miss: 1}}} | .out_of_scope["go:ret"] = 0' "$t/cb/combos.json" > "$t/cbr/combos.json"
+scripts/ci/pages-build.sh "$t/cbr" "$t/sitecbr" >/dev/null 2>&1 || die "an artifact with go:ret in combos.json failed"
+cri=$t/sitecbr/index.html
+check "combos: silent_miss of a context of the return direction" "$(jq '.combos.flow["go:ret"].contexts.call.classes.silent_miss' "$t/sitecbr/coverage.json")" 1
+grep -q '<tr class="first"><td>go</td><td>ret</td><td>call</td><td class="r">3</td>' "$cri" || die "no row of the return direction in the flow table"
+grep -q '<tr class="first"><td>go</td><td>arg</td><td>call</td><td class="r">2</td>' "$cri" || die "the argument direction is not in the flow table next to the return one"
+check "combos: rows of the calls table of the return direction" "$(grep -o '<tr class="[a-z]*"><td>go</td><td>ret</td><td>' "$cri" | wc -l | tr -d ' ')" 4
+grep -q 'dart(ret)' "$cri" || die "the return direction of Dart (no ground truth) is not said"
+check "combos: the history has the return direction" "$(jq -c '.combos | [.flow["go:ret"].rows, .calls["go:ret"].edge]' "$t/sitecbr/history.jsonl")" '[3,1]'
+grep -q '<td>go</td><td>ret</td><td class="r">3</td>' "$cri" || die "the history does not name the direction"
 # the combos of the default flags (bench-flow-default.sh: default/combos.json, the rows of type string, no calls): coverage.json has them, and the section a table of
 # its own with the languages that have such rows (dart, with none, is left out); an artifact without it has null and no such table
 check "combos_default without the file" "$(jq -c '.combos_default' "$t/sitecb/coverage.json")" null
