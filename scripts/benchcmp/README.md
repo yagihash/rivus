@@ -831,7 +831,7 @@ benchcmp combos-ratchet -base <base の combos-baseline.json> [-baseline <PR の
 - 呼び出し(`calls`): 文脈ごとに、「呼び出しのラチェット」の守る欄のうち `extra` を除く 6 つ(同じ向き)。`extra` は文脈を持たないので、言語ごとに 1 つ(`extra`)。読むだけの数(`uncertain`、`extra_unprobed`、`lines`、`control_ok` など)は置かない。
 - 良くなった数も、基準を書き直すまで失敗する。基準に無い文脈(や言語)を測った、基準にある文脈を測らなかったときも失敗する。文脈の名前は失敗の行に `go/call flow`、`go/call calls`、`go calls`(`extra`)の形で出る。
 - `-langs`: 言語ごとのジョブ用(`ratchet` と同じ)。組み合わせの正解が無い言語(`combos.json` の `no_truth`。v0.7.0 までの Rust)は、基準に無ければ「正解が無い」と出して通す。基準にあるのに正解が無ければ失敗する。`scripts/ci/bench-langs_test.sh`(基準の言語 = matrix の言語)は、このファイルの言語をジョブ `bench-combos` の matrix(Go、Dart、Rust)と比べる。
-- 戻り値の向き(rivus-bench v0.11.0 から、`:ret`): 言語の別の欄 `go:ret` に、文脈ごとの `flow`・`calls` と言語ごとの `extra` を持つ(向きごとに別で数え、基準も別)。失敗の行は `go:ret/call flow`、`go:ret calls` の形。`-langs go` は `go:ret` も見る(`withRet`: 基準か測定にあるとき)。正解の無い向き(今は Dart・Rust)は `combos.json` の `no_truth` に `dart:ret` の名で入り、「正解が無い」と出して通す。`scripts/ci/bench-langs_test.sh` は `go:ret` を Go として数える。
+- 戻り値の向き(rivus-bench v0.11.0 から、`:ret`): 言語の別の欄 `go:ret` に、文脈ごとの `flow`・`calls` と言語ごとの `extra` を持つ(向きごとに別で数え、基準も別)。失敗の行は `go:ret/call flow`、`go:ret calls` の形。`-langs go` は `go:ret` も見る(`withRet`: 基準か測定にあるとき)。正解の無い向き(rivus-bench v0.13.0 で Go・Dart・Rust の全部に入ったので、今は無い)は `combos.json` の `no_truth` に `<言語>:ret` の名で入り、「正解が無い」と出して通す。`scripts/ci/bench-langs_test.sh` は `go:ret` を Go として数える。
 - 呼び出しを測っていない `combos.json`(`-calls=false`、既定のフラグの計測)は、`-default-flags` なしでは読めない。
 - 既定のフラグ(`-default-flags`、rivus-bench v0.9.0 から): `benchcmp combos -default-flags -calls=false` の `combos.json`(型が文字列の行だけ、`-numeric-taint` なし、呼び出しなし)を、同じファイルの文脈の欄 `flow_default` と比べる。判定は値の流れ(`flow`)と同じ 4 つ。失敗の行には `go/call flow_default` の形で出る。`-update` は `flow_default` だけを書き直し、`flow`・`calls`・`extra` は残す(`-default-flags` なしの `-update` は逆に `flow_default` を残す)。型が文字列の行が無い言語(rivus-bench v0.12.0 までに Go・Dart・Rust の全部に入った。向き `:ret` にはまだ無い)は、基準に `flow_default` が無ければ「文字列の行が無い」と出して通す。`-base` はどちらの欄も読む。CI ではジョブ `bench-flow-default`(`scripts/ci/bench-flow-default.sh`)が、測った `combos.json` に `BENCH_FLOW_FLAGS=default scripts/ci/bench-combos.sh` をかける(節「ラチェット(combos-baseline.json、既定のフラグ)」)。
   ```
@@ -1073,6 +1073,34 @@ Rust の `-numeric-taint` 付き(int + 文字列)の文脈ごとの `flow`:
 - Rust の `false_positive` 7(文字列、文脈ごと): int の 7 と同じ数で、同じ構文の対照の行と見られる(行ごとの照合は未)。
 - Rust の呼び出し: `silent_miss` は pkg だけ 244 → 520(文字列の行の分 +276)。`extra`(余計な辺)は 1,680 → 5,507(+3,825)。見当: 文字列の行のフィクスチャに増えた標準ライブラリ呼び出し(`format!`・`to_string`・`as_ref` など)の辺を、正解(probe のある関数だけ)が持たないため。直しは別のタスク。
 - CI の時間(ジョブ全体、PR の head 124f1da7): `bench-combos (rust)` 3 分 41 秒(`benchcmp combos` 2 分 39 秒)、`bench-combos (dart)` 4 分 9 秒(2 分 38 秒、10,608 行)、`bench-flow-default (rust)` 4 分 50 秒(2 分 18 秒)、`bench-flow-default (dart)` 4 分 2 秒、`bench-flow-default (go)` 4 分 27 秒。どれも 6 分の目安の内。`bench-combos (go)` は 6 分 5 秒(`benchcmp combos` 5 分 11 秒、8,928 行)で、v0.11.0 で足された Go の `:ret` の分。このタスクは Go を変えていないが、目安は超えている(別のタスクで matrix を分ける)。
+
+### rivus-bench v0.13.0(Rust の戻り値の向き G14-RUST。これで 3 言語とも `:ret` が揃う)
+
+v0.13.0 で Rust の `:ret` が入った(`combo-ret-flow` +4,167、`combo-ret-calls` +7,668、218 のフィクスチャ、9 つの文脈、置き場は `combos/rust/return/`)。ほかに、Rust の文字列の組み合わせの 4 つのループのフィクスチャの対照の直し(rivus-bench #540)が入った。`:ret` のセルは `check-grammar --no-todo` の対象になった。
+
+- 前からある行は動かない: 手元(Darwin/arm64)で Go(`-numeric-taint` 付き)を測り、基準と同じ数(go・go:ret とも)。Dart は手元のサンドボックスで dartdev が動かず測れていない(CI の `bench-combos (dart)`、`bench-flow*` は通った)。Rust は CI で測った: 動いたのは #540 の分だけ(次)。
+- #540 で動いた Rust の行: 値の流れ(`flow`)の文脈ごとの数は基準と同じ(行は動いていない)。呼び出しの `edge` が、`silent_miss` でない文脈ごとに 4 行増えた(call・closure・file・generic・iface・ref で 1374 → 1378、pkg で 862 → 866。`combo-calls` +28 のうち、基準に出る分は 7 文脈 × 4 = 28)。`silent_miss`・`extra`(5,507)は同じ。基準を測った数に書き直した。
+- benchcmp: Rust の `combos/rust/return/` を読む(作業用のワークスペースは向きごとの `rust-combos-ret`。構成は引数の向きと同じ)。規則(`rules.combo.rust.yaml.tmpl`)は v0.12.0 のままで足りた(`source`・`sink`・`source_string`・`sink_string`)。
+- 基準: `rust:ret` を足した(`flow`・`calls`・`extra`)。`flow_default` は足していない(向き `:ret` には文字列の行が無い)。数は CI のログの「測った数」から取った(Rust の拡張は手元でビルドできない)。
+
+Rust の `:ret`(`-numeric-taint` 付き)の文脈ごとの `flow`(行 463 = 正解 + 対照):
+
+| 文脈 | silent_miss | false_positive | uncertain_false_positive | match_caveat | match | control_ok |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| call・field・file・pkg・ref | 24 | 7 | 6 | 52 | 125 | 205 |
+| closure | 24 | 5 | 8 | 52 | 125 | 205 |
+| generic | 24 | 7 | 6 | 51 | 126 | 205 |
+| elem・iface | 24 | 0 | 13 | 177 | 0 | 205 |
+| **合計**(4,167 行) | 216 | 47 | 70 | 717 | 876 | 1,845 |
+
+(引数の向きの Rust は、前から pkg だけ見逃しが多い(372)。`:ret` は pkg も他と同じ形で、見逃しは文脈ごとに 24。)
+
+呼び出し(`:ret`): 正解の行 852 / 文脈(合計 7,668)。`silent_miss` は pkg だけ 216(他は 0)、`extra` 1,687(`extra_unprobed` 1,168)。
+
+- Rust の `silent_miss` 24(文脈ごと): 引数の向きの 52 の見逃しと同じ構文が戻り値の向きに出ている、と見られる(行ごとの照合は未)。直しは別のタスク(G19 の材料)。
+- Rust の `false_positive` 7(closure は 5): 引数の向きの 14(closure は 12)の半分で、同じ形の対照の行と見られる(照合は未)。構造的な誤検出で、直しは別のタスク。
+- Rust の呼び出しの `silent_miss`: pkg だけ 216(引数の向きの pkg の 520 と同じ「別の crate `ext/` の関数を通す形」)。`extra` 1,687: 見当は v0.12.0 と同じ(標準ライブラリ呼び出しの辺を、正解がプローブのある関数だけにしか持たないため)。
+- Rust のラチェットの揺れ: 同じ rivus-bench で、v0.12.0 の直し(Drop の呼び先を決まった順で選ぶ)のあとの `extra` は 5,507 のまま(この PR の CI 1 回目。再実行の数は PR の本文)。
 
 ### G16 のあとの main の組み合わせの数字(G16 の終わりの条件の確認)
 
