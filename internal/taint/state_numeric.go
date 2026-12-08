@@ -254,6 +254,9 @@ func (s *state) passesCharOn() bool {
 			if !passes {
 				continue
 			}
+			if checkOnlyCallee(in) {
+				continue // a check of the project that gives nothing out: validRune(r) (checkonly.go)
+			}
 			if len(in.Dsts) == 0 || writable {
 				return true // nothing comes back (a sink, a writer), or there is somewhere to put it
 			}

@@ -97,7 +97,8 @@ func (w *elemWalk) storedElem(alloc irssa.Ref, idx, b, i, depth int) ([]irssa.Re
 	if !ok {
 		return nil, false
 	}
-	aliases := map[irssa.Ref]bool{alloc: true}
+	// Grow from the root, not from alloc: alloc may be one copy of it, and a write through another copy is a write too.
+	aliases := map[irssa.Ref]bool{start: true}
 	for changed := true; changed; {
 		changed = false
 		for bi := range f.Blocks {

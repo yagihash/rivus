@@ -11,6 +11,7 @@ import (
 	"archive/zip"
 	"encoding/json"
 	"io"
+	"maps"
 
 	"example.com/cases/lib"
 )
@@ -112,4 +113,31 @@ func ArchiveValue(zr *zip.Reader) {
 		return
 	}
 	lib.Sink(r.Filename) // @sink(cut)
+}
+
+// --- maps.Keys and maps.Values: iterators over the key and the value of a map ---
+//
+// The iterator is a function of the standard library with no body: it calls the body of the range as `yield` in code that
+// is not read, and there is no model row that could say what it gives (a flow from the map to the result does not reach
+// the yield: with such a row the call has no note and the miss is silent). So the flows below are not found, and the call
+// of the iterator has an unmodeled_library_call note (TestMapsIteratorsAreNoted); the sinks are marked none for that.
+
+func MapsKeys(zr *zip.Reader) {
+	for _, file := range zr.File {
+		m := map[string]bool{}
+		m[file.Name] = true // @source(mapskeys)
+		for k := range maps.Keys(m) {
+			lib.Sink(k) // @sink(none): missed, with a note on maps.Keys
+		}
+	}
+}
+
+func MapsValues(zr *zip.Reader) {
+	for _, file := range zr.File {
+		m := map[string]string{}
+		m["k"] = file.Name // @source(mapsvalues)
+		for v := range maps.Values(m) {
+			lib.Sink(v) // @sink(none): missed, with a note on maps.Values
+		}
+	}
 }

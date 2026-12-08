@@ -109,3 +109,15 @@ func FreshInLoop(n int, c bool) {
 		fs[0] = third
 	}
 }
+
+// The array is written through one pointer to it and read through a copy of another: both are the one variable, so the
+// write is never missed (the candidates stay those of the call graph; a narrowing to the elements that this walk saw
+// before the write through the other pointer would lose third).
+func WriteThroughAnotherPointer() {
+	fs := [2]func(){first, second}
+	p := &fs
+	p[0] = third
+	q := &fs
+	v := *q
+	v[0]() // @calls(first,second,third)
+}

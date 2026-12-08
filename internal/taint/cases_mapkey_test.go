@@ -40,14 +40,44 @@ func TestCaseMapKey(t *testing.T) {
 			t.Errorf("%s: a flow that is not there is reported", n)
 		}
 	}
-	for _, n := range []string{"KeyF", "StoreF", "CommaOkF", "DeleteOtherF", "BranchF", "OverwriteBranchF", "VariableKeyF", "DeleteRestF", "DeleteAfterReadF", "DeleteRewriteF"} {
+	for _, n := range []string{"KeyF", "StoreF", "CommaOkF", "DeleteOtherF", "BranchF", "OverwriteBranchF", "VariableKeyF", "DeleteRestF", "DeleteAfterReadF", "DeleteRewriteF", "ReadBeforeLoopF"} {
 		if got[n] != "F" {
 			t.Errorf("%s: want a finding with no container_element_imprecision, got %q (found: %v)", n, got[n], names)
 		}
 	}
-	for _, n := range []string{"DynamicReadU", "RangeU", "OverwriteU", "ReadBeforeU", "DynamicWriteU", "CalleeU", "GivenU", "BothBranchesU", "FreshMapU", "DeleteBranchU", "DeleteLoopU", "DeleteDynamicU"} {
+	for _, n := range []string{"DynamicReadU", "RangeU", "OverwriteU", "ReadBeforeU", "DynamicWriteU", "CalleeU", "GivenU", "BothBranchesU", "FreshMapU", "DeleteBranchU", "DeleteLoopU", "DeleteDynamicU", "DeferredDeleteU"} {
 		if got[n] != "U" {
 			t.Errorf("%s: want a finding with container_element_imprecision, got %q (found: %v)", n, got[n], names)
 		}
+	}
+}
+
+// A function the order is not looked at in (here: too many blocks) does not take a deleted key out of its cell, so the read
+// of it finds the value; it says that the elements are not told apart, and never reports it with no note (nodelete.go).
+func TestCaseMapKeyDeleteWithoutOrder(t *testing.T) {
+	old := maxOrderBlocks
+	maxOrderBlocks = 0
+	defer func() { maxOrderBlocks = old }()
+	prog := loadIR(t, testutil.Testdata(), "./cases/mapkey/...")
+	rules := testutil.Rules(t)
+	rules.Expand(prog.gossa, 0)
+	st := prog.sites(rules)
+	seen := map[string]bool{}
+	for _, f := range prog.engine(st, rules, DefaultOptions()).Run().Findings {
+		name := f.Source.Func[strings.LastIndex(f.Source.Func, ".")+1:]
+		if !strings.HasPrefix(name, "Delete") && !strings.HasPrefix(name, "Deferred") {
+			continue
+		}
+		seen[name] = true
+		noted := false
+		for _, u := range f.Uncertainties {
+			noted = noted || u.Kind == KindContainerImprecision
+		}
+		if !noted {
+			t.Errorf("%s: a flow through a deleted key with no container_element_imprecision", name)
+		}
+	}
+	if !seen["DeleteRestC"] {
+		t.Errorf("DeleteRestC: the read of the deleted key finds nothing: the cell was read as before (found: %v)", seen)
 	}
 }

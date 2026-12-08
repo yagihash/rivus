@@ -142,6 +142,17 @@ func ReadBeforeU() {
 	lib.SinkAny(r)
 }
 
+// the read is before the write in the loop, and the write reaches it only by the back edge (the loop form of ReadBeforeU):
+// the flow is there, from the iteration before, and the order does not take it away (the back edge is a way back)
+func ReadBeforeLoopF(xs []int) {
+	m := map[int]string{}
+	for range xs {
+		r := m[0]
+		lib.SinkAny(r)
+		m[0] = lib.Source()
+	}
+}
+
 func DynamicWriteU() {
 	m := map[int]string{0: lib.Source()}
 	m[n] = "k"
@@ -207,4 +218,33 @@ func FreshMapU(xs []int) {
 		m[0] = lib.Source()
 	}
 	lib.SinkAny(r)
+}
+
+// the delete runs before the read in a function that has a defer: the read of the deleted key finds nothing
+func DeleteInDeferFuncC() {
+	m := map[int]string{0: lib.Source(), 1: "a"}
+	defer func() {}()
+	delete(m, 0)
+	lib.SinkAny(m[0])
+}
+
+// the delete is in the deferred call: the read runs before it and finds the value
+func DeferredDeleteU() {
+	m := map[int]string{0: lib.Source(), 1: "a"}
+	defer delete(m, 0)
+	lib.SinkAny(m[0])
+}
+
+// the delete is in every branch of a switch: it is on all the ways to the read, so it takes the value away
+func DeleteAllBranchesC(c int) {
+	m := map[int]string{0: lib.Source(), 1: "a"}
+	switch c {
+	case 0:
+		delete(m, 0)
+	case 1:
+		delete(m, 0)
+	default:
+		delete(m, 0)
+	}
+	lib.SinkAny(m[0])
 }

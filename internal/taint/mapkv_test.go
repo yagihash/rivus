@@ -31,3 +31,18 @@ func TestMapValueFindingIsTheCut(t *testing.T) {
 		t.Fatalf("findings into ArchiveValue = %d, want 1", n)
 	}
 }
+
+// maps.Keys and maps.Values give an iterator that a range reads: the standard library calls the body, and no model row
+// can carry the map to it. The flow is missed, and the call says so (unmodeled_library_call), not in silence.
+func TestMapsIteratorsAreNoted(t *testing.T) {
+	res, _ := runCase(t, "mapkv")
+	noted := map[string]bool{}
+	for _, u := range res.Uncertainties {
+		if u.Kind == KindUnmodeledLibraryCall && (strings.HasSuffix(u.Func, "mapkv.MapsKeys") || strings.HasSuffix(u.Func, "mapkv.MapsValues")) {
+			noted[u.Func] = true
+		}
+	}
+	if len(noted) != 2 {
+		t.Errorf("want an unmodeled_library_call in MapsKeys and in MapsValues, got %v", noted)
+	}
+}

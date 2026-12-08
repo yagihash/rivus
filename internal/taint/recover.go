@@ -78,6 +78,25 @@ func (e *Engine) recoverIdx() *recoverIndex {
 				}
 			}
 		}
+		// A method value or a method expression given away is its wrapper ($bound, $thunk) that carries the mark: the
+		// method that the wrapper calls is given with it.
+		for again := true; again; {
+			again = false
+			for fn := range given {
+				if !isGoWrapper(fn) {
+					continue
+				}
+				for _, b := range fn.Blocks {
+					for _, in := range b.Instrs {
+						if in.Op != ir.OpCall || in.Static == nil || in.Static.Dep || given[in.Static] {
+							continue
+						}
+						given[in.Static] = true
+						again = true
+					}
+				}
+			}
+		}
 		for fn := range recovers {
 			if fn.Exported || given[fn] {
 				ix.unseen[fn] = true
