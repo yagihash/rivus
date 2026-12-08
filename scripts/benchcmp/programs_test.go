@@ -1,0 +1,115 @@
+package main
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+func TestScenarioOf(t *testing.T) {
+	if got := scenarioOf("req-ok--r-name--k-name", "r-name", "k-name"); got != "req-ok" {
+		t.Fatalf("scenario %q", got)
+	}
+}
+
+func TestMarkSharedAndCounts(t *testing.T) {
+	a, b := Pos{"a.go", 1, 1}, Pos{"a.go", 2, 1}
+	mk := func(id string, flow bool, c Class, reason string, sink Pos) ProgRow {
+		return ProgRow{Row: Row{Lang: "go", Truth: Truth{ID: id, Flow: flow, Source: a, Sink: sink}, Class: c}, Name: "p", Reason: reason}
+	}
+	rows := []ProgRow{
+		mk("s1--x--y", true, Match, "", b),
+		mk("s2--x--y", false, FalsePositive, "other-request", b), // same places as a row that flows: shared
+		mk("s2--x--z", false, FalsePositive, "sanitised", Pos{"a.go", 3, 1}),
+	}
+	markShared(rows)
+	if !rows[1].Shared || rows[0].Shared || rows[2].Shared {
+		t.Fatalf("shared: %v %v %v", rows[0].Shared, rows[1].Shared, rows[2].Shared)
+	}
+	j := countPrograms([]progResult{{Lang: "go", Rows: rows}}, false)
+	c := j.Flow["go"].Programs["p"]
+	if c.Rows != 3 || c.Classes["match"] != 1 || c.Classes["false_positive"] != 1 || c.Classes[classControlShared] != 1 {
+		t.Fatalf("counts %+v", c)
+	}
+	if c.Reasons["other-request"][classControlShared] != 1 || c.Reasons["sanitised"]["false_positive"] != 1 || len(c.Reasons) != 2 {
+		t.Fatalf("reasons %+v", c.Reasons)
+	}
+	var w1, w2 bytes.Buffer
+	for _, w := range []*bytes.Buffer{&w1, &w2} {
+		if err := WriteProgTSV(w, []progResult{{Lang: "go", Rows: rows}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if w1.String() != w2.String() || !strings.Contains(w1.String(), "\tother-request\ttrue\t") {
+		t.Fatalf("tsv:\n%s", w1.String())
+	}
+}
+
+func TestDistinctCalls(t *testing.T) {
+	site, callee := Pos{"a.go", 1, 1}, Pos{"b.go", 2, 2}
+	rows := []CallTruth{{Fixture: "p", Site: site, Callee: callee, Name: "f"}, {Fixture: "p", Site: site, Callee: callee, Name: "f"}, {Fixture: "p", Site: site, Callee: callee, Name: "f", Implicit: true}}
+	if got := distinctCalls(rows, "p"); len(got) != 2 {
+		t.Fatalf("%d rows", len(got))
+	}
+}
+
+func TestCutHop(t *testing.T) {
+	hops := []progHop{{Site: "a.go:1:1", Callee: "b.go:2:2 f", Edge: "arg-param"}, {Site: "b.go:3:3", Callee: "c.go:4:4 g", Edge: "dispatch"}}
+	by := map[[2]string]CallClass{{"a.go:1:1", "b.go:2:2 f"}: CallEdgeFound, {"b.go:3:3", "c.go:4:4 g"}: CallSilentMiss}
+	if got := cutHop(hops, by); got != "2/2 dispatch c.go:4:4 g" {
+		t.Fatalf("cut %q", got)
+	}
+	by[[2]string{"b.go:3:3", "c.go:4:4 g"}] = CallEdgeFound
+	if got := cutHop(hops, by); got != "" {
+		t.Fatalf("cut %q", got)
+	}
+}
+
+func TestProgRel(t *testing.T) {
+	progWS.Store("/tmp/ws/dart-programs")
+	defer progWS.Store("")
+	if got, ok := progRel("/tmp/ws/dart-programs/reqhandler/fakes/db.dart"); !ok || got != "fakes/db.dart" {
+		t.Fatalf("%q %v", got, ok)
+	}
+	if _, ok := progRel("/elsewhere/rt.dart"); ok {
+		t.Fatal("a file outside the workspace has no relative name")
+	}
+	if got := fileKey("/tmp/ws/dart-programs/reqhandler/main.dart"); got != "main.dart" {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestProgramsRatchet(t *testing.T) {
+	counts := func(silent int) progMeasured {
+		return progMeasured{File: ProgramsRatchetFile{"go": {"p": {Flow: &Baseline{SilentMiss: silent, Match: 3, MatchCaveat: 1}, Calls: &ProgCallsBaseline{Edge: 5, Extra: 1}}}}, Rows: map[string]int{"go": 4}, Lines: map[string]int{"go": 6}}
+	}
+	base := counts(1).File
+	if bad := CheckProgramsRatchet(base, counts(1), []string{"go"}); len(bad) != 0 {
+		t.Fatalf("the same counts: %v", bad)
+	}
+	if bad := CheckProgramsRatchet(base, counts(2), []string{"go"}); len(bad) == 0 || !strings.Contains(strings.Join(bad, "\n"), "go/p flow: silent_miss 1 -> 2 (worse)") {
+		t.Fatalf("worse: %v", bad)
+	}
+	if bad := CheckProgramsRatchet(base, counts(0), nil); len(bad) == 0 || !strings.Contains(strings.Join(bad, "\n"), "(better)") {
+		t.Fatalf("better: %v", bad)
+	}
+	if bad := CheckProgramsRatchet(base, counts(1), []string{"go", "dart"}); len(bad) == 0 {
+		t.Fatal("a language of -langs that is neither in the baseline nor measured must fail")
+	}
+	// the baseline of a change must not be worse than the one of its base
+	if bad := checkCountsAgainstBase(base.allCounts(), counts(2).File.allCounts()); len(bad) == 0 {
+		t.Fatal("a worse baseline must fail")
+	}
+}
+
+func TestProgramsRatchetUpdateKeepsOtherSide(t *testing.T) {
+	merged := ProgramsRatchetFile{"go": {"p": {Flow: &Baseline{Match: 1}, FlowDefault: &Baseline{Match: 9}}}}
+	mergeProgUpdate(merged, progMeasured{File: ProgramsRatchetFile{"go": {"p": {Flow: &Baseline{Match: 2}}}}})
+	if merged["go"]["p"].Flow.Match != 2 || merged["go"]["p"].FlowDefault.Match != 9 {
+		t.Fatalf("%+v", merged["go"]["p"])
+	}
+	mergeProgUpdate(merged, progMeasured{Default: true, File: ProgramsRatchetFile{"go": {"p": {FlowDefault: &Baseline{Match: 4}}}}})
+	if merged["go"]["p"].Flow.Match != 2 || merged["go"]["p"].FlowDefault.Match != 4 {
+		t.Fatalf("%+v", merged["go"]["p"])
+	}
+}

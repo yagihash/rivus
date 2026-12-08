@@ -1,0 +1,217 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// classControlShared is the class of a row that does not flow and shares its source and sink places with a row that flows (ProgRow.Shared). It is not one of
+// the classes of the table of the flows: a finding of the pair of places cannot say which scenario it is of.
+const classControlShared = "control_shared"
+
+// progFlowCounts is the counts of the flow rows of one program (or the sum of a language): every row is in one class of Classes (the slug of its class, or
+// control_shared), and the rows that do not flow are counted again per reason (Reasons: reason -> class -> rows).
+type progFlowCounts struct {
+	Rows    int                       `json:"rows"`
+	Classes map[string]int            `json:"classes"`
+	Reasons map[string]map[string]int `json:"reasons"`
+}
+
+func newProgFlowCounts() *progFlowCounts {
+	c := &progFlowCounts{Classes: newClassMap(), Reasons: map[string]map[string]int{}}
+	c.Classes[classControlShared] = 0
+	return c
+}
+
+func (c *progFlowCounts) add(r ProgRow) {
+	class := r.Class.String()
+	if r.Shared {
+		class = classControlShared
+	}
+	c.Rows++
+	c.Classes[class]++
+	if !r.Flow {
+		if c.Reasons[r.Reason] == nil {
+			c.Reasons[r.Reason] = map[string]int{}
+		}
+		c.Reasons[r.Reason][class]++
+	}
+}
+
+// progLangCounts is the counts of a language: per program, and in total.
+type progLangCounts struct {
+	Programs map[string]*progFlowCounts `json:"programs"`
+	Total    *progFlowCounts            `json:"total"`
+}
+
+// progCallCounts is the counts of the calls rows of a language: per program, and in total (the extra edges are in the program that they are in).
+type progCallCounts struct {
+	Programs map[string]*CallCounts `json:"programs"`
+	Total    *CallCounts            `json:"total"`
+}
+
+// progJSON is what -json writes. calls is null when the calls were not measured (-default-flags).
+type progJSON struct {
+	RivusFlags []string                   `json:"rivus_flags"`
+	Languages  []string                   `json:"languages"`
+	NoTruth    []string                   `json:"no_truth"`
+	Flow       map[string]*progLangCounts `json:"flow"`
+	Calls      map[string]*progCallCounts `json:"calls"`
+	OutOfScope map[string]int             `json:"out_of_scope"`
+}
+
+func countPrograms(results []progResult, calls bool) progJSON {
+	j := progJSON{RivusFlags: flowFlags(), Languages: []string{}, NoTruth: []string{}, Flow: map[string]*progLangCounts{}, OutOfScope: map[string]int{}}
+	if calls {
+		j.Calls = map[string]*progCallCounts{}
+	}
+	for _, r := range results {
+		if r.NoTruth {
+			j.NoTruth = append(j.NoTruth, r.Lang)
+			continue
+		}
+		j.Languages = append(j.Languages, r.Lang)
+		j.OutOfScope[r.Lang] = r.OutOfScope
+		fc := &progLangCounts{Programs: map[string]*progFlowCounts{}, Total: newProgFlowCounts()}
+		for _, row := range r.Rows {
+			if fc.Programs[row.Name] == nil {
+				fc.Programs[row.Name] = newProgFlowCounts()
+			}
+			fc.Programs[row.Name].add(row)
+			fc.Total.add(row)
+		}
+		j.Flow[r.Lang] = fc
+		if calls {
+			byName := map[string][]CallRow{}
+			var all []CallRow
+			for _, c := range r.Calls {
+				all = append(all, c.CallRow)
+				byName[c.Name] = append(byName[c.Name], c.CallRow)
+			}
+			cc := &progCallCounts{Total: orZero(CountCalls(all)[r.Lang]), Programs: map[string]*CallCounts{}}
+			for n, rows := range byName {
+				cc.Programs[n] = orZero(CountCalls(rows)[r.Lang])
+			}
+			j.Calls[r.Lang] = cc
+		}
+	}
+	return j
+}
+
+// WriteProgTSV prints a line per flow row of the programs, with a header, in the order of language, program, id. shared is true for a row that does not
+// flow and whose places are those of a row that flows; cut is the first hop without an edge of a row that flows and was not detected.
+func WriteProgTSV(w io.Writer, results []progResult) error {
+	if _, err := fmt.Fprintln(w, "lang\tprog\tname\tid\tscenario\tsource_id\tsink_id\tfunc\tsource\tsink\tflow\timplicit\tclass\treason\tshared\thops\tcut\tuncertainty_kinds\ttype"); err != nil {
+		return err
+	}
+	for _, r := range results {
+		rows := slices.Clone(r.Rows)
+		sort.SliceStable(rows, func(i, j int) bool {
+			if rows[i].Name != rows[j].Name {
+				return rows[i].Name < rows[j].Name
+			}
+			return rows[i].ID < rows[j].ID
+		})
+		for _, x := range rows {
+			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Prog), tsv(x.Name), tsv(x.ID), tsv(x.Scenario),
+				tsv(x.SourceID), tsv(x.SinkID), tsv(x.Func), x.Source, x.Sink, strconv.FormatBool(x.Flow), strconv.FormatBool(x.Implicit), x.Class, tsv(x.Reason),
+				strconv.FormatBool(x.Shared), x.Hops, tsv(x.Cut), tsv(strings.Join(x.Kinds, ",")), tsv(x.Type)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// WriteProgCallsTSV prints a line per calls row of the programs (and per extra edge), with a header, in the order of SortCallRows.
+func WriteProgCallsTSV(w io.Writer, results []progResult) error {
+	if _, err := fmt.Fprintln(w, "lang\tname\tsite\tcallee\timplicit\tclass\tdetail"); err != nil {
+		return err
+	}
+	for _, r := range results {
+		rows := slices.Clone(r.Calls)
+		sort.SliceStable(rows, func(i, j int) bool { return callRowLess(rows[i].CallRow, rows[j].CallRow) })
+		for _, x := range rows {
+			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Name), x.Site, tsv(x.Callee), strconv.FormatBool(x.Implicit), x.Class, tsv(strings.Join(x.Detail, ","))); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// WriteProgJSON prints the counts as JSON (map keys are sorted by encoding/json, so the same rows give the same bytes).
+func WriteProgJSON(w io.Writer, j progJSON) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(j)
+}
+
+// progReasons is the order of the reasons of the rows that do not flow (rivus-bench harness/programs Reasons) in the summary; one that is not here comes after, sorted.
+var progReasons = []string{"sanitised", "overwritten", "other-field", "wrong-instance", "before-write", "dead-branch", "other-request"}
+
+func sortedReasons(m map[string]map[string]int) []string {
+	var out []string
+	for _, r := range progReasons {
+		if _, ok := m[r]; ok {
+			out = append(out, r)
+		}
+	}
+	var rest []string
+	for r := range m {
+		if !slices.Contains(progReasons, r) {
+			rest = append(rest, r)
+		}
+	}
+	sort.Strings(rest)
+	return append(out, rest...)
+}
+
+// WriteProgSummary prints the Markdown section: per language and program, the rows that flow by class and the controls by reason, and the calls.
+func WriteProgSummary(w io.Writer, j progJSON) error {
+	p := func(f string, a ...any) { fmt.Fprintf(w, f, a...) }
+	p("## programs (層を重ねたプログラム)\n\n- flags: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
+	if len(j.NoTruth) > 0 {
+		p("- 正解なし: %s\n", strings.Join(j.NoTruth, ", "))
+	}
+	for _, l := range j.Languages {
+		fc := j.Flow[l]
+		p("\n### %s\n\n届く組(flow: true)。\n\n| プログラム | 行 | match | match_caveat | silent_miss | uncertain_miss | 暗黙: 検出 | 暗黙: 検出なし |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n", l)
+		names := sortedKeys(fc.Programs)
+		for _, n := range append(names, "合計") {
+			c := fc.Total
+			if n != "合計" {
+				c = fc.Programs[n]
+			}
+			reached := 0
+			for _, k := range []string{"match", "match_caveat", "silent_miss", "uncertain_miss", "implicit_reported", "implicit_not_reported"} {
+				reached += c.Classes[k]
+			}
+			p("| %s | %d | %d | %d | %d | %d | %d | %d |\n", n, reached, c.Classes["match"], c.Classes["match_caveat"], c.Classes["silent_miss"], c.Classes["uncertain_miss"], c.Classes["implicit_reported"], c.Classes["implicit_not_reported"])
+		}
+		p("\n対照(flow: false)を reason ごとに。control_shared は、届く組と source・sink の位置が同じ対照(別のシナリオで届く)で、位置では見分けられないので別に数える。\n\n| reason | false_positive | uncertain_false_positive | control_ok | control_shared |\n| --- | ---: | ---: | ---: | ---: |\n")
+		for _, r := range sortedReasons(fc.Total.Reasons) {
+			c := fc.Total.Reasons[r]
+			p("| %s | %d | %d | %d | %d |\n", r, c["false_positive"], c["uncertain_false_positive"], c["control_ok"], c[classControlShared])
+		}
+	}
+	if j.Calls != nil {
+		p("\n### calls\n\n| 言語 | プログラム | 呼び出し | edge | uncertain | silent_miss | 暗黙: edge なし | extra |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n")
+		for _, l := range j.Languages {
+			cc := j.Calls[l]
+			for _, n := range append(sortedKeys(cc.Programs), "合計") {
+				c := cc.Total
+				if n != "合計" {
+					c = cc.Programs[n]
+				}
+				p("| %s | %s | %d | %d | %d | %d | %d | %d |\n", l, n, c.Lines, c.Edge, c.Uncertain, c.SilentMiss, c.ImplicitNoEdge, c.Extra)
+			}
+		}
+	}
+	return nil
+}

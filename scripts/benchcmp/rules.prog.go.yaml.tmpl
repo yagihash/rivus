@@ -1,0 +1,19 @@
+# The rules of benchcmp for a program of rivus-bench (programs/go/<name>, package main). The program's stubs.go defines
+#   func source(id string) int, func sourceString(id string) string, func sink(id string, v int), func sinkString(id, v string)
+# and the program calls them where its input is produced and where its output goes out. The ground truth names the lines of those calls, so the rules name the
+# four functions of the package of the program ({{.Package}}). The value of a sink is its second argument (the first is the id of the call site).
+ruleset: rivus/benchcmp-go-prog@1
+
+sources:
+  - symbol: {{.Package}}.source
+    labels: [bench]
+  - symbol: {{.Package}}.sourceString
+    labels: [bench]
+
+sinks:
+  - symbol: {{.Package}}.sink
+    args: [1]
+    category: bench
+  - symbol: {{.Package}}.sinkString
+    args: [1]
+    category: bench

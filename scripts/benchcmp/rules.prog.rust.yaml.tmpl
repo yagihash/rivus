@@ -1,0 +1,19 @@
+# The rules of benchcmp for a program of rivus-bench (programs/rust/<name>). The program is one crate ({{.Crate}}) whose root (driver.rs, written by benchcmp)
+# includes the runtime of the programs as `mod progrt` (harness/rt/rust/prog/progrt.rs), and every file of the program starts with a `use` of
+#   progrt::{source_at, source_string_at, sink_at, sink_string_at}
+# The value of a sink is its second argument (the first is the id of the call site).
+ruleset: rivus/benchcmp-rust-prog@1
+
+sources:
+  - symbol: {{.Crate}}::progrt::source_at
+    labels: [bench]
+  - symbol: {{.Crate}}::progrt::source_string_at
+    labels: [bench]
+
+sinks:
+  - symbol: {{.Crate}}::progrt::sink_at
+    args: [1]
+    category: bench
+  - symbol: {{.Crate}}::progrt::sink_string_at
+    args: [1]
+    category: bench

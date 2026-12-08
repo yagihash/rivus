@@ -1,0 +1,31 @@
+# The rules of benchcmp for a program of rivus-bench (programs/dart/<name>). Every file of the program is analysed with `import 'package:rivus_bench_rt/prog.dart';`
+# put in front of its first line (no line moves, as the take of rivus-bench does it), and prog.dart has
+#   int source(String id), String sourceString(String id), void sink(String id, int v), void sinkString(String id, String v)
+# The value of a sink is its second argument. The probes (p, pe, px, t, d of rt.dart) are pure, as in rules.dart.yaml.
+ruleset: rivus/benchcmp-dart-prog@1
+
+sources:
+  - symbol: "package:rivus_bench_rt/prog.dart#source"
+    labels: [bench]
+  - symbol: "package:rivus_bench_rt/prog.dart#sourceString"
+    labels: [bench]
+
+sinks:
+  - symbol: "package:rivus_bench_rt/prog.dart#sink"
+    args: [1]
+    category: bench
+  - symbol: "package:rivus_bench_rt/prog.dart#sinkString"
+    args: [1]
+    category: bench
+
+propagators:
+  - symbol: "package:rivus_bench_rt/rt.dart#p"
+    pure: true
+  - symbol: "package:rivus_bench_rt/rt.dart#pe"
+    pure: true
+  - symbol: "package:rivus_bench_rt/rt.dart#px"
+    pure: true
+  - symbol: "package:rivus_bench_rt/rt.dart#t"
+    pure: true
+  - symbol: "package:rivus_bench_rt/rt.dart#d"
+    pure: true
