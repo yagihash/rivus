@@ -277,7 +277,9 @@ func (s *state) transfer(in *sg.Instr) {
 			// variable as it is (`on T catch (e)`, a dynamic `e.field`): then the object is the value
 			// itself, and the second copy gives it that. The value has both shapes, which says more than
 			// is true, not less.
+			s.inBox = true
 			s.copyLocs([]Loc{{excRoot(), "/*"}}, []Loc{{own(in.Dsts[0]), ""}}, "caught", in)
+			s.inBox = false
 		}
 
 	case ir.OpUnsupported:
