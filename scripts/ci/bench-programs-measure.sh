@@ -39,4 +39,7 @@ for l in "${langs[@]}"; do
   need_nonzero "program calls rows classified ($l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l { n++ } END { print n + 0 }' "$out/calls.tsv")"
   need_nonzero "program flow rows classified (default flags, $l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l { n++ } END { print n + 0 }' "$out/default/rows.tsv")"
 done
+# the calls that were missed and the extra edges, to the log (CI keeps no file of a pull request): what the numbers of the baseline are made of
+{ echo "== calls rows that are silent_miss or extra (the first 60 of each)"; for c in silent_miss extra; do awk -F'\t' -v c="$c" '$6 == c' "$out/calls.tsv" | head -60; done; } >&2
+{ echo "== flow rows that flow and were not found (the first 80)"; awk -F'\t' '$11 == "true" && ($13 == "silent_miss" || $13 == "uncertain_miss")' "$out/rows.tsv" | cut -f1,4,9,10,13,17 | head -80; } >&2
 scripts/ci/bench-programs.sh "$out" "$benchcmp"
