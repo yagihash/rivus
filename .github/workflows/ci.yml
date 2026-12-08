@@ -747,8 +747,8 @@ jobs:
         env:
           # the base commit of a pull request (empty on a push): bench-flow.sh checks that baseline.json is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          # the combos of Go and Dart are measured by the job `bench-combos`; Rust's have no ground truth in rivus-bench yet (nothing is run), so they stay here
-          BENCH_COMBOS: ${{ matrix.lang == 'rust' && 'with' || 'without' }}
+          # the combos of every language are measured by the job `bench-combos`
+          BENCH_COMBOS: without
           # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): under the sandbox of Linux every one
           # of the 342 builds would start its own sandbox, and the job would run long (measured: 3:24 to 4:45, see scripts/bench/rust-ci-estimate.md). Nothing else of the job runs untrusted code.
           RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
@@ -756,7 +756,7 @@ jobs:
 
   # The combos of rivus-bench (scripts/ci/bench-combos-measure.sh: benchcmp combos with the flags of `bench-flow`, and their ratchet against
   # scripts/bench/combos-baseline.json): a job of its own, so that `bench-flow` keeps its time (bench-flow (go) was 6 min 38 s with them in it, 2 min 29 s of it
-  # the combos). One job per language that has a ground truth of the combos (Go, Dart); Rust's stay in `bench-flow` (none yet, nothing is run). Same condition as `bench-flow`.
+  # the combos). One job per language that has a ground truth of the combos (Go, Dart, and Rust from rivus-bench v0.8.0). Same condition and same setup as `bench-flow`.
   bench-combos:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -767,7 +767,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lang: [go, dart]
+        lang: [go, dart, rust]
     env:
       BENCH_LANGS: ${{ matrix.lang }}
       DART_SDK: 3.14.2 # the same as the job `bench-flow`
@@ -783,11 +783,52 @@ jobs:
         uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: ${{ env.DART_SDK }}
+      # Rust (matrix.lang == 'rust' only): the same pinned nightly and the same built extractor as the job `test`, with the same cache keys (a pull request only restores,
+      # a push to main saves). The extractor is named by RIVUS_RUST_EXTRACTOR in the step Measure.
+      - name: Cache the pinned nightly
+        id: rustup
+        if: matrix.lang == 'rust'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.rustup/toolchains
+          key: rustup-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}
+      - name: Install the pinned nightly
+        if: matrix.lang == 'rust'
+        run: scripts/ci/test.sh rust-install
+      - name: Save the pinned nightly
+        if: matrix.lang == 'rust' && github.event_name != 'pull_request' && steps.rustup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.rustup/toolchains
+          key: ${{ steps.rustup.outputs.cache-primary-key }}
+      - name: Hash of the source of the Rust extractor
+        id: rusthash
+        if: matrix.lang == 'rust'
+        run: scripts/ci/test.sh rust-hash
+      - name: Restore the built Rust extractor
+        id: rustexe
+        if: matrix.lang == 'rust'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: rustexe-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}-${{ steps.rusthash.outputs.hash }}
+      - name: Build the Rust extractor
+        if: matrix.lang == 'rust' && steps.rustexe.outputs.cache-hit != 'true'
+        run: scripts/ci/test.sh rust-build
+      - name: Save the built Rust extractor
+        if: matrix.lang == 'rust' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: ${{ steps.rustexe.outputs.cache-primary-key }}
       - name: Measure
         run: scripts/ci/bench-combos-measure.sh bench-out/combos
         env:
           # the base commit of a pull request (empty on a push): bench-combos.sh checks that combos-baseline.json is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # Rust: as the job `bench-flow` (the fixtures of rivus-bench are trusted code, so the extractor runs them on the host)
+          RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
+          RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
 
   # The measurement of the flow of values with the default flags (without -numeric-taint; scripts/ci/bench-flow-default.sh): a job of its own, so that `bench-flow`
   # keeps its time (it was 9 min with this measurement in it). Same condition and same setup as `bench-flow`.

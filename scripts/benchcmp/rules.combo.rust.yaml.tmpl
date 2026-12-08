@@ -1,0 +1,20 @@
+# The rules of benchcmp for a combo fixture of rivus-bench (Rust, combos/rust/fixtures/<fixture>). As rules.rust.yaml.tmpl: the driver (main.rs) includes
+# the runtime of the harness as `mod rt`, so the source and the sink of the crate of the fixture are {{.Crate}}::rt::source and {{.Crate}}::rt::sink. The
+# crate of the context pkg (ext/, a path dependency) reaches the runtime through the crate rivus-bench-rt instead (`use rivus_bench_rt::rt::sink`), and
+# the body of a row in that context calls that sink: it is a source and a sink too.
+# No model of any use is added: the rest is what rivus reads of the code.
+ruleset: rivus/benchcmp-rust-combo@1
+
+sources:
+  - symbol: {{.Crate}}::rt::source
+    labels: [bench]
+  - symbol: rivus_bench_rt::rt::source
+    labels: [bench]
+
+sinks:
+  - symbol: {{.Crate}}::rt::sink
+    args: [0]
+    category: bench
+  - symbol: rivus_bench_rt::rt::sink
+    args: [0]
+    category: bench

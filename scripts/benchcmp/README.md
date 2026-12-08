@@ -792,7 +792,7 @@ benchcmp combos -bench $RIVUS_BENCH [-rivus rivus] [-lang go,dart] [-calls=false
 - フィクスチャ 1 つにつき `rivus analyze -graph` を 1 回走らせ、その graph に `rivus graph calls` をかける(フラグは値の流れと同じ `flowFlags()`)。分類の規則は上の「分類」と「呼び出し」のまま。
 - `scripts/bench/flow.sh` が値の流れのあとに走らせ、`combo-rows.tsv`、`combo-calls.tsv`、`combos.json` を出し、`summary.md` の終わりに節「組み合わせ(文脈ごと)」を足す。`BENCH_FLOW_FLAGS=default` では呼び出しを測らない(`-calls=false`。呼び出しは `rivusFlags` で測るもの)。Pages の `coverage.json` には `combos` の欄として入る。ページには節「組み合わせ(文脈ごと)」(言語 × 文脈の表)として出し、`history.jsonl` には言語ごとの合計(文脈なし)を `combos` の欄として足す(G16 手順 2)。
 - ラチェットは `scripts/bench/combos-baseline.json`(下の「組み合わせのラチェット」)。
-- 組み合わせの正解が無い言語(v0.6.0 の Rust)は測らず、要約に「正解が無い」と書く。失敗にはしない。
+- 組み合わせの正解が無い言語(v0.7.0 までの Rust)は測らず、要約に「正解が無い」と書く。失敗にはしない。
 
 ### 組み合わせのラチェット(G16 手順 3)
 
@@ -812,10 +812,10 @@ benchcmp combos-ratchet -base <base の combos-baseline.json> [-baseline <PR の
 - 値の流れ(`flow`): 文脈ごとに、上の「ラチェット」の 4 つ。`silent_miss`・`false_positive` は増えたら、`match` は減ったら失敗、`match_caveat` は基準と違えば失敗(00197 と同じ)。
 - 呼び出し(`calls`): 文脈ごとに、「呼び出しのラチェット」の守る欄のうち `extra` を除く 6 つ(同じ向き)。`extra` は文脈を持たないので、言語ごとに 1 つ(`extra`)。読むだけの数(`uncertain`、`extra_unprobed`、`lines`、`control_ok` など)は置かない。
 - 良くなった数も、基準を書き直すまで失敗する。基準に無い文脈(や言語)を測った、基準にある文脈を測らなかったときも失敗する。文脈の名前は失敗の行に `go/call flow`、`go/call calls`、`go calls`(`extra`)の形で出る。
-- `-langs`: 言語ごとのジョブ用(`ratchet` と同じ)。組み合わせの正解が無い言語(`combos.json` の `no_truth`。今は Rust)は、基準に無ければ「正解が無い」と出して通す。基準にあるのに正解が無ければ失敗する。Rust の正解が rivus-bench に入ると、`bench-flow (rust)` は基準に無い言語を測ったとして落ちるので、その PR で `-update` する。`scripts/ci/bench-langs_test.sh`(基準の言語 = matrix の言語)は、このファイルの言語をジョブ `bench-combos` の matrix(Go、Dart。Rust は正解が無いので `bench-flow (rust)` に残る)と比べる。
+- `-langs`: 言語ごとのジョブ用(`ratchet` と同じ)。組み合わせの正解が無い言語(`combos.json` の `no_truth`。v0.7.0 までの Rust)は、基準に無ければ「正解が無い」と出して通す。基準にあるのに正解が無ければ失敗する。`scripts/ci/bench-langs_test.sh`(基準の言語 = matrix の言語)は、このファイルの言語をジョブ `bench-combos` の matrix(Go、Dart、Rust)と比べる。
 - 呼び出しを測っていない `combos.json`(`-calls=false`、既定のフラグの計測)は読めない。既定のフラグの組み合わせ(数える行が 0)にはラチェットを付けない。
 - `-base`: `ratchet -base` と同じ。悪くなった数と、base にあって PR の基準から消えた文脈は失敗。`match_caveat` の動きはログに出すだけ。base にまだファイルが無いときは見送る。定義や正解だけを変える PR(`bench-base-mode.sh` が `warn`)では警告にする(行の一覧は出さない)。
-- CI: Go と Dart は別のジョブ `bench-combos`(`scripts/ci/bench-combos-measure.sh`)が `BENCH_COMBOS=only make bench-flow` で組み合わせだけを測り、その `combos.json` に `scripts/ci/bench-combos.sh` をかける。`bench-flow` のジョブ(`BENCH_COMBOS=without`)は組み合わせを測らない。Rust(正解が無いので rivus を走らせない)と `pages.yml` は、今までどおり `scripts/ci/bench-flow.sh` が `make bench-flow` の測った `combos.json` に `bench-combos.sh` をかける(測り直さない)。結果は `summary.md` の終わりの節「ラチェット(combos-baseline.json)」とログに出る。落ちたときは、測った数を `-update` の形でログに出す(基準の数は CI の実測で書く)。
+- CI: 別のジョブ `bench-combos`(`scripts/ci/bench-combos-measure.sh`、言語ごと: Go、Dart、Rust)が `BENCH_COMBOS=only make bench-flow` で組み合わせだけを測り、その `combos.json` に `scripts/ci/bench-combos.sh` をかける。組み合わせの表はジョブのログにも出る。`bench-flow` のジョブ(`BENCH_COMBOS=without`)は組み合わせを測らない。`pages.yml` は、今までどおり `scripts/ci/bench-flow.sh` が `make bench-flow` の測った `combos.json` に `bench-combos.sh` をかける(測り直さない)。結果は `summary.md` の終わりの節「ラチェット(combos-baseline.json)」とログに出る。落ちたときは、測った数を `-update` の形でログに出す(基準の数は CI の実測で書く)。
 
 ### 今の行との違い
 
@@ -897,6 +897,48 @@ v0.7.0 で Dart の組み合わせのフィクスチャは 190 → 212(`todo` �
 
 時間: 手元で `benchcmp combos`(Go と Dart)は 1 分 15 秒〜1 分 50 秒で、v0.6.0 と同じくらい。
 
+
+### rivus-bench v0.8.0(Rust の組み合わせ)
+
+v0.8.0 で Rust の組み合わせが入った(`combos/rust/`、フィクスチャ 232、`combo-flow` 4,419 行、`combo-calls` 7,514 行。9 つの文脈 call、closure、iface、field、elem、file、pkg、generic、ref で 491 行ずつ)。前からある行(`truth/<lang>/` の flow、calls)と Go・Dart の組み合わせは動かない(3 つの言語の `bench-flow`・`bench-flow-default`、Go・Dart の `bench-combos` のラチェットが基準と同じ)。
+
+- 走らせ方: Rust の組み合わせのフィクスチャは、`Cargo.toml` と `main.rs` が実行時の crate を `../../../harness/rt/rust`(`ext/` からは `../../../../`)で指す。rivus-bench のハーネスがフィクスチャを `fixtures/rust/<id>` に写してビルドするための道で、`combos/rust/fixtures/<id>` のままでは解決しない。そこで Dart と同じく一時ディレクトリに写し(`fixtures/rust/<id>` と `harness/rt/rust`)、フィクスチャごとに `cargo generate-lockfile --offline` で `Cargo.lock` を作ってから解析する(`rustComboWorkspace`)。checkout には書かない。
+- ルール(`rules.combo.rust.yaml.tmpl`): フィクスチャの crate の `<crate>::rt::source`・`<crate>::rt::sink`(`mod rt` で取り込む)と、文脈 pkg の crate `ext`(path 依存)が使う `rivus_bench_rt::rt::source`・`rivus_bench_rt::rt::sink`。比べるのは `truth/rust` と同じく行だけ。`extra_unprobed` はプローブ `p("<file>:<line>:<col> <name>")`(`.rs`)で分ける。
+- CI: ジョブ `bench-combos` の matrix に rust を足した。nightly・抽出器・`RIVUS_UNSAFE_HOST_EXEC=1` は `bench-flow (rust)` と同じ。`bench-flow (rust)` は組み合わせを測らない(`BENCH_COMBOS=without`)。
+
+最初の数(PR #980 の CI の run 47948360134、rivus `c97eeb61`(この PR の head `c997c1d1` を main に重ねたもの)、rivus-bench `d48b56c9`、Linux/x86_64)。値の流れ、`-numeric-taint` 付き(`rivus analyze -no-builtin-sources-sinks -no-project-rules -numeric-taint`。組み合わせの行は全部 `type: int`):
+
+| 言語 | 文脈 | 行 | silent_miss | false_positive | uncertain_miss | uncertain_false_positive | match_caveat | match | control_ok | 暗黙: 検出 | 暗黙: 検出なし |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| rust | call | 491 | 29 | 7 | 0 | 6 | 52 | 127 | 219 | 11 | 40 |
+| rust | closure | 491 | 29 | 5 | 0 | 8 | 52 | 127 | 219 | 11 | 40 |
+| rust | iface | 491 | 29 | 0 | 0 | 13 | 179 | 0 | 219 | 10 | 41 |
+| rust | field | 491 | 29 | 7 | 0 | 6 | 52 | 127 | 219 | 11 | 40 |
+| rust | elem | 491 | 29 | 0 | 0 | 13 | 179 | 0 | 219 | 11 | 40 |
+| rust | file | 491 | 29 | 7 | 0 | 6 | 52 | 127 | 219 | 11 | 40 |
+| rust | pkg | 491 | 208 | 0 | 0 | 0 | 0 | 0 | 232 | 0 | 51 |
+| rust | generic | 491 | 29 | 7 | 0 | 6 | 51 | 128 | 219 | 11 | 40 |
+| rust | ref | 491 | 29 | 7 | 0 | 6 | 52 | 127 | 219 | 11 | 40 |
+| rust | **合計** | 4419 | 440 | 40 | 0 | 64 | 669 | 763 | 1984 | 87 | 372 |
+
+呼び出し(`rivusFlags` 付き):
+
+| 言語 | 文脈 | 正解の行 | edge | uncertain | silent_miss | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| rust | call、closure、file、generic、ref(それぞれ) | 944 | 731 | 4 | 0 | 135 | 8 | 66 |
+| rust | iface | 944 | 731 | 4 | 0 | 110 | 8 | 91 |
+| rust | field、elem(それぞれ) | 453 | 240 | 4 | 0 | 135 | 8 | 66 |
+| rust | pkg | 944 | 491 | 0 | 244 | 0 | 0 | 209 |
+| rust | **合計** | 7514 | 5357 | 32 | 244 | 1055 | 64 | 762 |
+
+- 言語の合計の extra 1,680、extra_unprobed 1,088。静的の 3 欄は 0。
+- 文脈 pkg は値の流れの見つけた行が 0(silent_miss 208、control_ok 232)で、呼び出しも `ext` の中の 244 行が silent_miss。`ext` は path 依存で workspace の member ではないので、抽出器(`RUSTC_WORKSPACE_WRAPPER` で member だけを読む)が本体を読まないためと見られる(確かめてはいない)。直すのは G19。
+- ほかの文脈の silent_miss 29 行(8 つの文脈で同じ数)と構造的な false_positive(call、field、file、generic、ref で 7、closure で 5)も G19 の材料。ここでは数えてラチェットで守るだけ。
+- 基準(`combos-baseline.json`)の Rust は、この run のログに出た `-update` の形の数(判定する欄だけ、全部の欄)。
+
+既定のフラグ(`-numeric-taint` なし): Rust の組み合わせの行も全部 int なので、**数える行は 0**(4,419 行が対象外)。ラチェットは付けない(Go・Dart と同じ)。
+
+CI の時間(同じ run): `bench-combos (rust)` 4 分 52 秒(うち `benchcmp combos` 3 分 41 秒、Cargo.lock を含む)、`bench-flow (rust)` 4 分 28 秒(組み合わせを測らない)、`bench-flow-default (rust)` 2 分 46 秒。どれも 6 分の目安の内。
 ### G16 のあとの main の組み合わせの数字(G16 の終わりの条件の確認)
 
 G16(組み合わせの行)の終わりの条件(Go と Dart の組み合わせの行でサイレントな見逃しと構造的な誤検出が 0、文脈ごとの数字が CI と Pages に出る、今ある値の流れの数字が悪くならない、CI の時間を記録する)を、00209(#964、Dart の `sync*` の辺)のマージのあとの main の CI の実測で照合した。手元の数ではない。
