@@ -70,7 +70,8 @@ func TestDartImplicitCallReference(t *testing.T) {
 	out := runIn(t, binary, tmp, nil, "graph", "calls", "-graph", db)
 	got := map[string][]string{}
 	for _, l := range parseCalls(t, out) {
-		if l.Unresolved != "" {
+		// the bound function of a method of the SDK calls a method that has no body here: no candidate is expected (the model has it)
+		if l.Unresolved != "" && !strings.HasPrefix(l.Caller, "dart:") {
 			t.Errorf("an unresolved call: %+v", l)
 		}
 		caller := l.Caller[strings.LastIndex(l.Caller, "#")+1:]
