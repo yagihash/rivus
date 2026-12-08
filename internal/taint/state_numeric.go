@@ -197,7 +197,8 @@ func posBefore(a, b ir.Pos) bool {
 // carriesOut reports whether the function has an output that can carry data out: a result, or a parameter that it can write
 // into (a pointer, a slice or a map, an interface, a struct), that is not a number or a bool. A function that gives nothing
 // but a number or a bool (a check of a name) loses nothing at a character read that -numeric-taint would keep: it is not
-// told to its callers. Decided by the types of the signature alone.
+// told to its callers. Decided by the types of the signature, and by the calls that are given something made of a character read
+// (passesCharOn).
 func (s *state) carriesOut() bool {
 	if s.carries != 0 {
 		return s.carries > 0
@@ -228,17 +229,36 @@ func (s *state) carriesOut() bool {
 	return s.carries > 0
 }
 
-// passesCharOn reports whether the function hands something made of a character read to a call (Sink(string(s[i])),
-// sb.WriteRune(r)): what it gives out is not in its outputs, but a sink or a callee past the read is not reached without
-// -numeric-taint, so the callers are told too.
+// passesCharOn reports whether the function hands something made of a character read to a call that can take it out (Sink(string(s[i])),
+// exec.Command(string(r)), sb.WriteRune(r)): what it gives out is not in its outputs, but a sink or a callee past the read is not
+// reached without -numeric-taint, so the callers are told too. A call that only checks the character (unicode.IsLetter(r),
+// strings.ContainsRune(set, r): it gives a number or a bool and writes into nothing) does not count: that is the check function that
+// carriesOut leaves out.
 func (s *state) passesCharOn() bool {
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
 			if in.Op != ir.OpCall {
 				continue
 			}
+			passes, writable := false, false
 			for _, a := range in.Args {
+				if a == nil {
+					continue
+				}
 				if madeOfCharRead(a, 0) {
+					passes = true
+				} else if a.Class != ir.ClassNumber && a.Class != ir.ClassBool && a.Class != ir.ClassString {
+					writable = true // a pointer, a slice, a map, an interface, a receiver: the character can be written there
+				}
+			}
+			if !passes {
+				continue
+			}
+			if len(in.Dsts) == 0 || writable {
+				return true // nothing comes back (a sink, a writer), or there is somewhere to put it
+			}
+			for _, d := range in.Dsts {
+				if d != nil && d.Class != ir.ClassNumber && d.Class != ir.ClassBool {
 					return true
 				}
 			}
