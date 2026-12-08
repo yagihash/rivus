@@ -8,6 +8,14 @@
       "context": "5935855348a187bf",
       "occurrence": 0,
       "message": "trigger \"pull_request_target\" is dangerous: it runs in the context of the base repository with a write token (id-token) and no secrets, even when the pull request comes from a fork. use \"pull_request\" unless write access is required, and never check out or run code of the pull request"
+    },
+    {
+      "file": ".github/workflows/pages.yml",
+      "rule": "dangerous-triggers",
+      "fingerprint": "09cfdb16b2a98036",
+      "context": "36b936d1654e3276",
+      "occurrence": 0,
+      "message": "trigger \"workflow_run\" is dangerous: it runs in the context of the default branch with a write token (id-token, pages) and no secrets, but processes artifacts and metadata produced by a run that a fork may control. consider a reusable workflow called with \"workflow_call\" instead, and never trust the artifacts or the event payload"
     }
   ]
 }

@@ -4,8 +4,8 @@
 # the output directory (combo-rows.tsv, combo-calls.tsv, combos.json, summary.md) and checks their ratchet (scripts/ci/bench-combos.sh against
 # scripts/bench/combos-baseline.json; in a pull request against the base's too). It is a job of its own so that the job bench-flow keeps its time: with the
 # combos in it, bench-flow (go) took 6 min 38 s, 2 min 29 s of it the combos (CI of a6a74808). The two jobs run side by side; ci-ok waits for both.
-# The numbers are the ones bench-flow.sh measured with the combos in it: the same benchcmp combos, the same flags, the same baseline. pages.yml still
-# measures the combos inside bench-flow.sh (BENCH_COMBOS unset), not with this script. Rust (rivus-bench v0.8.0) needs what the job bench-flow (rust) needs:
+# The numbers are the ones bench-flow.sh measured with the combos in it: the same benchcmp combos, the same flags, the same baseline. pages.yml builds the site
+# from this job's artifact. Rust (rivus-bench v0.8.0) needs what the job bench-flow (rust) needs:
 # the pinned nightly, the Rust extractor (RIVUS_RUST_EXTRACTOR) and RIVUS_UNSAFE_HOST_EXEC=1 (the fixtures are trusted code).
 # The tables of the combos (summary.md: the section of the combos, per language and context) are printed to the log too: CI keeps no file of this job.
 # A measurement that classified no flow row of a language with a ground truth of the combos fails (bench-combos.sh fails too when a language is not reported).
