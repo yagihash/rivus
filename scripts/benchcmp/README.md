@@ -633,6 +633,12 @@ Dart の合計は既定 12 行(= 理由つきで残す 10 + ユーザーが決�
 
 (1) と (2) は rivus の既定を変える。(3) は rivus を変えない。決まったら、(1)(2) は G18 の続きの task、(3) は rivus-bench への依頼になる。
 
+**決めと結果(G18、2026-12-08)**: ユーザーは (2) を選んだ。Go の `rivus analyze`(と同じフラグを持つ `graph` など)は、既定で `-char-taint` が on(`-char-taint=false` で切る。Go だけ。`-numeric-taint` と一緒のときは今までどおり何もしない)。測った結果(rivus-bench v0.13.0、Go、既定のフラグ `-no-builtin-sources-sinks -no-project-rules`、`-numeric-taint` なし):
+
+- 既定の Go の 4 行(`string-byte-string`、`string-substring-string`、`string-rune-string`、`map-callback-string`)は、`uncertain_miss` → `match_caveat`(`baseline-default.json` の Go は `match_caveat` 27 → 31、`match` と `silent_miss` と `false_positive` は同じ)。
+- 組み合わせの既定(`flow_default`)は、Go の 9 文脈すべてで `match_caveat` が 4 行ずつ増えた(20 → 24、`generic` は 21 → 25。計 36 行)。`combos-baseline.json` の Go の `flow_default` を書き直した。
+- 悪くなった欄は無い。`-numeric-taint` の側(`baseline.json`、`combos-baseline.json` の `flow`)は、`-char-taint` が `-numeric-taint` と一緒のときは何もしないので動かない。
+
 **P. パッケージ変数(`global_var`)の設計**。今の rivus は、パッケージ変数・static フィールドの読みに、必ず `global_var` を付ける(共有の状態で、ほかのコードが書いたかもしれないため)。注意つきの行(`match_caveat`)で動くのは Dart だけで、Go の `global_var` は注意つきの行に無い。Go の `global_var` は、暗黙の流れの行(`implicit_reported`。パッケージの初期化の順の `package-call-init`、`package-order-first`、`package-order-second`)の 3 / 6 行(既定 / `-numeric-taint`)に付く。Dart にも同じ形の行(`static-lazy-init`、`top-level-lazy-init`)が 2 / 4 行ある。この暗黙の行は `match_caveat` でないので、上の表には入れていない。
 
 | 選択肢 | Dart の既定 / `-numeric-taint` | Go |

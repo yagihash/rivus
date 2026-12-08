@@ -64,7 +64,7 @@
 | `container_element_imprecision` | rivus | コンテナの要素を区別していない |
 | `access_path_truncated` | rivus | 経路が、深さの上限で切ったアクセスパスを通った |
 | `pointer_alias` | rivus | ポインタ越しの書き込みや読み出しを、別名で近似した所を通る |
-| `char_transform` | rivus | 文字列から読んだ 1 文字が、数や bool の場所に入った(`-char-taint`) |
+| `char_transform` | rivus | 文字列から読んだ 1 文字が、数や bool の場所に入った(`-char-taint`。Go では既定で on) |
 | `func_value_into_dependency` | rivus | 自分のコードの関数値が、モデルのない依存の関数に渡された |
 | `field_imprecision`、`field_unresolved`、`named_unresolved` | rivus | フィールドや名前つきの引数で指した sink の、指し方が合わなかった |
 | `global_holds_nothing` | rivus | 何も保持しないとルールが宣言した変数に、汚染を書いた関数がある |

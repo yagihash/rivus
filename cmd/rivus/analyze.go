@@ -88,7 +88,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	opts.MaxPasses = o.passes
 	opts.NumericTaint = o.numeric
 	opts.CharTaint = o.charTaint && !o.numeric
-	if o.charTaint && o.numeric {
+	if o.charTaint && o.charTaintSet && o.numeric {
 		fmt.Fprintln(os.Stderr, "rivus: -char-taint does nothing with -numeric-taint (which follows every number)")
 	}
 	opts.Workers = o.workers

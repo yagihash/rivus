@@ -76,7 +76,7 @@ func main() {
 		}
 		return r
 	}
-	got := strings.Join(run().notes(), ",")
+	got := strings.Join(run("-char-taint=false").notes(), ",")
 	want := "viaConst: example.com/app.sinkConst,viaIndex: example.com/app.sinkIndex,viaRange: example.com/app.sinkRange"
 	if got != want {
 		t.Errorf("notes %q, want %q", got, want)

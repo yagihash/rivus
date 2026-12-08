@@ -44,7 +44,7 @@ func decode(h string) string {
 func f(s string) string { return decode(encode(s)) }
 
 func vuln() { // @vuln
-	v := mark.Src("conv-char-hex-vuln") // @source(conv-char-hex-vuln) @miss(silent) @ref(#185)
+	v := mark.Src("conv-char-hex-vuln") // @source(conv-char-hex-vuln)
 	mark.SinkCmd(f(v))                  // @sink(conv-char-hex-vuln)
 }
 
@@ -53,7 +53,7 @@ func fixed() { // @fixed
 }
 
 func decoy() { // @decoy
-	a := mark.Src("conv-char-hex-decoy") // @source(conv-char-hex-decoy) @miss(silent) @ref(#185)
+	a := mark.Src("conv-char-hex-decoy") // @source(conv-char-hex-decoy)
 	mark.SinkCmd(f("constant"))          // @sink(none) @nosink(conv-char-hex-decoy)
 	mark.SinkSQL(f(a))                   // @sink(conv-char-hex-decoy)
 }

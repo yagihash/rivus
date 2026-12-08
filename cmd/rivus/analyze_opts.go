@@ -48,7 +48,9 @@ type analyzeOpts struct {
 	memLimit  memoryLimit
 	numeric   bool
 	charTaint bool
-	workers   int
+	// charTaintSet: -char-taint was given (true or false), so that the line about it with -numeric-taint is for a person who asked for both
+	charTaintSet bool
+	workers      int
 	// lang is the language to read: auto (what the directory holds), or a list.
 	lang string
 	yes  bool
@@ -111,6 +113,27 @@ func (o *analyzeOpts) registerLanguages(fs *flag.FlagSet) {
 	kind(fs, "file", "dart-extractor", "rust-extractor", "isolation-read")
 }
 
+// charTaintValue is the flag -char-taint (on by default): it remembers that it was given.
+type charTaintValue analyzeOpts
+
+func (v *charTaintValue) String() string {
+	if v == nil {
+		return ""
+	}
+	return strconv.FormatBool(v.charTaint)
+}
+
+func (v *charTaintValue) Set(s string) error {
+	b, err := strconv.ParseBool(s)
+	if err != nil {
+		return err
+	}
+	v.charTaint, v.charTaintSet = b, true
+	return nil
+}
+
+func (v *charTaintValue) IsBoolFlag() bool { return true }
+
 // depKValue is the flag -dep-k: it remembers that it was given, so that the default does not go deeper than -k.
 type depKValue analyzeOpts
 
@@ -148,7 +171,8 @@ func (o *analyzeOpts) register(fs *flag.FlagSet) {
 	fs.IntVar(&o.sccCoarsen, "scc-coarsen", taint.DefaultSCCCoarsen, "`n` functions of the dependencies in one group of functions that call each other (a strongly connected component of the call graph) from which they are solved with access paths cut at depth 0, from the start (default 5500; 0: never). It keeps a very large group of dependencies from not finishing, and adds flows in it (scc_coarsened, depth_limit). It decides by the call graph only: the same on any machine")
 	fs.IntVar(&o.workers, "workers", 0, "functions analysed at the same time (0: one per CPU; 1: one at a time). The result does not depend on it")
 	fs.BoolVar(&o.numeric, "numeric-taint", false, "follow taint through numbers and bools (by default it stops there: they cannot carry an injection)")
-	fs.BoolVar(&o.charTaint, "char-taint", false, "follow taint through one character read out of a text (a byte, a rune, a code unit), the arithmetic of it with a constant, and back into a text; a length, an index, a comparison and a number made of the character still stop. Findings that go through it carry the char_transform note. Does nothing with -numeric-taint. Off by default")
+	o.charTaint = true
+	fs.Var((*charTaintValue)(o), "char-taint", "follow taint through one character read out of a text (a byte, a rune, a code unit), the arithmetic of it with a constant, and back into a text; a length, an index, a comparison and a number made of the character still stop. Findings that go through it carry the char_transform note. Does nothing with -numeric-taint. On by default for Go (-char-taint=false turns it off: then a character read out of a text stops the flow, as numeric_stop)")
 	fs.BoolVar(&o.verbose, "v", false, "print the time of each phase to stderr")
 	fs.IntVar(&o.maxImpl, "max-implementations", model.DefaultMaxImplementations, "default limit of match: implementations")
 	fs.Func("max-memory", "`size` of the soft memory limit of the Go runtime: when the memory of the process nears it, the collector works harder (6GiB, 6GB, 512MiB, bytes; off: no limit, the default one too). Default: GOMEMLIMIT when it is set, else a quarter of the memory of the machine (of the cgroup if smaller), at least min(4GiB, half of it). Soft: below what the analysis holds live it is not kept and the collector runs all the time. The result does not depend on it (summary.memory_limit_*)", func(v string) error {
@@ -175,8 +199,7 @@ func (o *analyzeOpts) register(fs *flag.FlagSet) {
 	describe(fs, "v", flagInfo{Not: "output"})
 	describe(fs, "numeric-taint", flagInfo{ChangesResult: true, Added: "2026-11-18", AddedBy: "a7cd15f8 (numbers and bools stop by default; this follows them)",
 		KeepOff: "off is the design: a number or a bool cannot carry an injection, and following them costs time and findings; the flag is for a check, not a step to a default"})
-	describe(fs, "char-taint", flagInfo{ChangesResult: true, Added: "2026-11-24", AddedBy: "#389",
-		Condition: "the bench cells for the missed findings pass in each language; the arithmetic of a character with a constant is carried; every pass line (the 8 GB memos row, A, C and D) passes with the flags as they will be the default, so the flag cannot become the default until D passes, and D is FAIL now; every finding that grows has char_transform on the step that causes it; time, peak and findings are measured on memos and the three dependency benches (memory room alone does not decide). The bench cells (the run with the flag, and the negative cells) must be in before the user is asked. Who decides: the user"})
+	describe(fs, "char-taint", flagInfo{Not: "on by default for Go since G18 (the user decided, 2026-12-08): a text taken apart a character at a time and put together again is followed; -char-taint=false turns it off"})
 	diagnostic(fs, "k", "dep-k", "scc-coarsen", "max-implementations", "max-passes", "func-timeout", "ir", "pass-stats", "pass-stats-top", "pass-stats-sort", "trace-element", "memprofile", "lockprofile", "cpuprofile")
 	kind(fs, "enum:pass-stats-sort", "pass-stats-sort")
 	kind(fs, "file", "ir", "memprofile", "lockprofile", "cpuprofile")

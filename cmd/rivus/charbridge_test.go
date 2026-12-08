@@ -197,7 +197,7 @@ func TestCharReadInCalleeNote(t *testing.T) {
 		"viaRange: example.com/third.Range",
 	}
 	for _, w := range []string{"1", "4"} {
-		r := run("-workers", w)
+		r := run("-char-taint=false", "-workers", w) // the stops are what is off
 		got := r.notes()
 		if strings.Join(got, "\n") != strings.Join(want, "\n") {
 			t.Errorf("-workers %s: notes %q, want %q", w, got, want)

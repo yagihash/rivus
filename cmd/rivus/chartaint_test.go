@@ -221,14 +221,14 @@ func TestCharTaint(t *testing.T) {
 	flows := []string{"fIndex", "fRange", "fUpper", "fPlusOne", "fField", "fHelper", "fEscape", "fTable"}
 	stops := []string{"nLen", "nIndex", "nCompare", "nNumber", "nLenOfChars", "nIntArith"}
 
-	off, _ := charTaintRun(t, dir)
+	off, _ := charTaintRun(t, dir, "-char-taint=false")
 	for _, n := range append(append([]string{}, flows...), stops...) {
 		if _, ok := off[n]; ok {
 			t.Errorf("without the flag: a finding of %s", n)
 		}
 	}
 
-	on, _ := charTaintRun(t, dir, "-char-taint")
+	on, _ := charTaintRun(t, dir)
 	for _, n := range flows {
 		kinds, ok := on[n]
 		if !ok {
@@ -251,7 +251,10 @@ func TestCharTaint(t *testing.T) {
 
 	// the findings of the others do not change, and with -numeric-taint the flag does nothing (and says so once)
 	both, msg := charTaintRun(t, dir, "-char-taint", "-numeric-taint")
-	num, _ := charTaintRun(t, dir, "-numeric-taint")
+	num, numMsg := charTaintRun(t, dir, "-numeric-taint")
+	if strings.Contains(numMsg, "-char-taint") {
+		t.Errorf("-numeric-taint alone (-char-taint is the default) says something about -char-taint: %q", numMsg)
+	}
 	if len(both) != len(num) {
 		t.Errorf("-char-taint with -numeric-taint changed the findings: %d, %d", len(both), len(num))
 	}

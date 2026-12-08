@@ -46,7 +46,7 @@ func main() {
 		return r
 	}
 	var got []string
-	for _, u := range run().Uncertainties {
+	for _, u := range run("-char-taint=false").Uncertainties {
 		if strings.Contains(u.Func, "$") {
 			continue // the handlers: they pass the request itself, which is a source by its type
 		}

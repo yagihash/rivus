@@ -27,7 +27,7 @@ func reverse(s string) string {
 func f(s string) string { return reverse(reverse(s)) }
 
 func vuln() { // @vuln
-	v := mark.Src("conv-char-reverse-vuln") // @source(conv-char-reverse-vuln) @miss(silent) @ref(#185)
+	v := mark.Src("conv-char-reverse-vuln") // @source(conv-char-reverse-vuln)
 	mark.SinkCmd(f(v))                      // @sink(conv-char-reverse-vuln)
 }
 
@@ -36,7 +36,7 @@ func fixed() { // @fixed
 }
 
 func decoy() { // @decoy
-	a := mark.Src("conv-char-reverse-decoy") // @source(conv-char-reverse-decoy) @miss(silent) @ref(#185)
+	a := mark.Src("conv-char-reverse-decoy") // @source(conv-char-reverse-decoy)
 	mark.SinkCmd(f("constant"))              // @sink(none) @nosink(conv-char-reverse-decoy)
 	mark.SinkSQL(f(a))                       // @sink(conv-char-reverse-decoy)
 }
