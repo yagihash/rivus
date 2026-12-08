@@ -1158,7 +1158,7 @@ main の pages の `build` は、G15 の後の 888 秒(15 分)から約 1,453 �
 - CI の run が失敗・取り消しのときは `build` が動かない(公開は前のまま)。push でも計測のジョブが飛ばされた run(計測に関係の無い変更)は成果物が 0 個なので、`build` は「公開しない」と言って終わり、`deploy` は動かない。
 - 計測のステップ(Rust の toolchain と extractor、Dart の SDK)は pages から外した。規模の見張りと履歴の追記、`gate_failed` の仕組みはそのまま。
 - 同じ commit の `coverage.json` の確かめ(Go だけ。この環境では Dart と Rust は動かせない): 1 つのジョブで測った形(`bench-flow.sh` と `bench-flow-default.sh`)と、CI の 3 つのジョブの形(`bench-flow.sh` の `BENCH_COMBOS=without`、`bench-combos-measure.sh`、`bench-flow-default.sh`)を `pages-merge.sh` で 1 つにした形から `pages-build.sh` で作った `coverage.json` と `history.jsonl` は、バイト単位で同じ。`rows.tsv`、`calls.*`、`combo-*.tsv`、`default/rows.tsv` も同じで、`combos.json` は JSON として同じ。`summary.md` は、ラチェットの出力の置き場所だけが違う(測った数は同じ)。
-- `build` の時間: 前 1,453 秒。変更の後の最初の main の run の時間は、そこで測って書く(目安は 3 分以内。成果物の取得、規模の見張り(約 74 秒)、サイトの build)。
+- `build` の時間: 前 1,453 秒。変更の後の時間は下の「終わりの条件の確かめ」に書いた(21 秒)。
 
 ### 規模の見張りを CI で測る(2026-12-08、#989 のあと)
 
@@ -1168,11 +1168,14 @@ main の pages の `build` は、G15 の後の 888 秒(15 分)から約 1,453 �
 - CI: `bench-flow` の各言語のジョブに、main への push のときだけ `scripts/ci/bench-scale.sh <lang> scale-out` を足した(go は `shapes.json`、dart は `shapes-dart.json`、rust は `shapes-rust.json`)。結果は成果物 `bench-scale-<lang>`(`scale.json`、`scale.md`)。PR の CI は変わらない。ゲートが失敗しても、`scale.json` に `"ok": false` と形が書かれていればそのステップは成功にする(CI が success でないと Pages が動かず、ページに「ゲート: 失敗」が出ないため)。測れなかったときは落とす。判定(`scalecmp` のゲート)と `gate_failed` の仕組みは変えていない。
 - Pages: `pages-merge.sh` が 3 言語の `scale.json` を 1 つ(形は全部つなぐ、`ok` は全部が true のとき、`elapsed_seconds` は足し合わせ)にして `scale/` に出し、`pages-build.sh` はそれを読む(規模の見張りを走らせない)。`bench-scale-<lang>` が欠けていると `pages.yml` の確認で失敗する。`pages.yml` から `SCALE_WATCH_FORCE` を外した。
 - 履歴の抜け: 公開が止まっている間の main のコミット(61d77581 と、この直しまで)は `history.jsonl` に行が付かない。この直しのあとの最初の commit の `history-check.sh` が「前のコミットの行が無い」と警告するが、警告だけで build は止まらない。抜けた行は、あとから補わない(その commit の計測は CI の成果物の保存期間(3 日)で消えるため、古い commit の run は再計測が要る)。
-- 終わりの条件の確かめ(**未了**。この PR が main に入ったあとの最初の main の pages の run でしか確かめられないので、00238 に移した。結果はそこで書く):
-  - `build` の時間(前 約 1,453 秒、目安 3 分以内)。
-  - Pages の `coverage.json` と `latest/` の数字が、同じ commit の CI のログの数字と全部の欄で同じこと。
-  - 同じ commit で、前の形(自分で計測)と後の形(CI の成果物から作る)の `coverage.json` が同じこと(1 回)。
-  - CI が失敗・取り消しの run で Pages が動かない(前の公開が残る)こと。
+- 終わりの条件の確かめ(2026-12-08、00243。#995 のマージのあとの main の 4346a0d0 の pages の run 48010759234 と、同じ commit の CI の run 48009815350 を使った。数は、公開されたサイト(`https://yagihash.github.io/rivus/`)を取って読んだもの):
+  - `build` の時間: **21 秒**(07:27:19〜07:27:40。目安 3 分以内、前 1,453 秒)。`deploy` は 7 秒で成功、`gate` は skipped。ほかの後の run も 12〜19 秒(f3467bf2 の run 47996265034 は 12 秒、1b4d03ed の run 47997312163 は 19 秒、3a001449 の run 48007025154 は 12 秒)。規模の見張りは pages では走らず、CI の 3 つの `bench-flow` のジョブの中(go 17 秒、dart 40 秒、rust 41 秒の合計 98 秒)で測られている。
+  - Pages の数字と CI の数字(同じ commit):
+    - CI の成果物(`bench-flow-*`、`bench-flow-default-*`、`bench-combos-*`、`bench-scale-*` の 12 個)を取って `pages-merge.sh` で 1 つにし、`pages-build.sh` に渡して作った `coverage.json` は、公開された `coverage.json` と**バイト単位で同じ**(`history.jsonl` の最後の行の md5 も同じ、198 行)。`latest/` の `rows.tsv`、`summary.md`、`calls.tsv`、`calls.json`、`calls-summary.md`、`combos.json`、`combo-rows.tsv`、`combo-calls.tsv`、`default/rows.tsv`、`default/combos.json`、`default/combo-rows.tsv` の 11 個も、公開されたものと同じ(`cmp`)。`default/summary.md` と `scale/` はサイトに公開されない(`scale` は `coverage.json` の中)。
+    - CI のジョブのログ(`gh api repos/yagihash/rivus/actions/jobs/<id>/logs`)の数との照合: 値の流れの行数(`rows classified`)は go 844、dart 1,137、rust 1,259 で、`coverage.json` の `langs.<lang>.total` の合計と同じ。呼び出しの行数(`call rows classified`)は go 264、dart 394、rust 451 で、`calls.langs.<lang>.lines` と同じ。go の呼び出しの表の行(正解の行 264、edge 172、uncertain 3、silent_miss 0、extra 0、extra_unprobed 0、暗黙: edge 89、暗黙: uncertain 0、暗黙: edge なし 0)は `calls.langs.go` の欄と同じ。既定のフラグの行数(`rows classified (default flags)`)は go 370、dart 460、rust 525 で、`latest/default/rows.tsv` の言語ごとの行数と同じ。組み合わせの行数(`combo rows classified`)は go 5,751、dart 6,736、rust 4,419 で、`combos.flow.<lang>.rows` と同じ。規模の見張りは、測った形が go 10 + dart 6 + rust 6 = 22、走らせた回数が 30 + 18 + 18 = 66、時間が 17 + 40 + 41 = 98 秒で、`scale.shapes` の数(22)、その `runs` の数(66)、`scale.elapsed_seconds`(98)、`scale.ok`(true、各ジョブのログは `## scale: ok`)と同じ。
+    - 照合は、ログに出ている数(行数と go の呼び出しの表)と、成果物から作り直した `coverage.json` が公開のものとバイト単位で同じことの 2 つで足りるとした。dart と rust の呼び出しの表と、クラスごとの数のログとの 1 つずつの照合は、していない(成果物からの作り直しが同じであることで代えた)。
+  - 前の形(自分で計測)と後の形の `coverage.json` が同じこと: **この回は確かめられなかった**。前の形は 3 言語を `bench-flow.sh` などで測り直すもので、この環境には Dart と Rust の抽出器が無い。Go だけの確かめは上の節(#989)に書いたとおりで、それが今も当てはまる。代わりに、上の後の形の確かめ(CI の成果物から作り直した `coverage.json` が公開のものと同じ)を取った。前の形で Pages が測った最後の公開(afdd2318 の run 47978038583)と 4346a0d0 の `bench-flow` の数は、commit が違うので突き合わせられない。
+  - CI が失敗・取り消しの run で Pages が動かない(前の公開が残る)こと: **main の push の CI が失敗・取り消しだった run は、この形になってからまだ無い**(`gh run list --workflow ci.yml --branch main --status failure` の最後は 12-07 17:20 の 5777910d で、#989 の前)。そのため実際の run では見られなかった。見られたのは次の 2 つ。(1) `build` の `if`(元の run が push、ブランチが main、結論が success)が `pages.yml` にある。(2) 公開しない run: 1b4d03ed の run 47996547046 は、`build` が成功(6 秒)して `deploy` が skipped(`publish=false`)。#989 の直後に fed038a1(run 47991505748)、61d77581(run 47980954940)、f3467bf2(run 47995706863)の `build` は落ち(61d77581 は上の節のとおり規模の見張りが Rust の抽出器を要したため。ほかの 2 つの原因はここでは調べていない)、`deploy` は skipped で、公開は前のままだった(次の成功の run 47996265034 まで)。CI が失敗した run の確かめは、次に main の CI が失敗したときに、その run の pages の run が `build` skipped で終わることを見る(この README では閉じない)。
 - 手元の確認: `scripts/ci/pages-merge_test.sh`、`scripts/ci/pages-build_test.sh`(規模の見張りの成果物から読む形に直した)。`bench-scale.sh` を実際に 3 言語で走らせるのは CI(この環境に Dart と Rust の抽出器は無い)。
 
 ### Pages の workflow_run の形の残り(2026-12-08、#989 の follow-up)
