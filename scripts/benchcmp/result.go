@@ -59,9 +59,11 @@ type resultJSON struct {
 		TimedOut      bool `json:"timed_out"`
 	} `json:"stats"`
 	Uncertainties []struct {
-		Func     string `json:"func"`
-		Symbol   string `json:"symbol"`
-		Position struct {
+		Kind       string   `json:"kind"`
+		Func       string   `json:"func"`
+		Symbol     string   `json:"symbol"`
+		Candidates []string `json:"candidates"`
+		Position   struct {
 			File string `json:"file"`
 		} `json:"position"`
 	} `json:"uncertainties"`
@@ -109,6 +111,13 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 			continue
 		}
 		res.Uncertainties = append(res.Uncertainties, Uncertainty{Func: funcName(u.Func), InFixture: src.inside(u.Position.File)})
+		if u.Kind == "numeric_stop" {
+			// rivus makes one numeric_stop for each kind of source (Func is the first function, the place) and lists the other
+			// functions that stop the data of it in candidates: the note is theirs too
+			for _, c := range u.Candidates {
+				res.Uncertainties = append(res.Uncertainties, Uncertainty{Func: funcName(c), InFixture: src.inside(u.Position.File)})
+			}
+		}
 	}
 	return res, nil
 }
