@@ -56,7 +56,7 @@ body=$(mktemp "${TMPDIR:-/tmp}/bench-summary.XXXXXX")
 combos_body=$(mktemp "${TMPDIR:-/tmp}/bench-combos.XXXXXX")
 trap 'rm -f "$body" "$combos_body"' EXIT
 if [ "$combos" != only ]; then
-  go run ./scripts/benchcmp ${BENCH_ANALYSIS_DIR:+-analysis-dir "$BENCH_ANALYSIS_DIR"} -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" -dir "$combos_dir" ${flags_arg[@]+"${flags_arg[@]}"} -tsv "$out/rows.tsv" -summary "$body"
+  go run ./scripts/benchcmp ${BENCH_ANALYSIS_DIR:+-analysis-dir "$BENCH_ANALYSIS_DIR"} -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" ${flags_arg[@]+"${flags_arg[@]}"} -tsv "$out/rows.tsv" -summary "$body"
 fi
 # the combos: the calls are measured with the flags of the calls (rivusFlags), so only in the measurement with them (not with the default flags)
 if [ "$combos" != without ]; then
@@ -64,7 +64,7 @@ if [ "$combos" != without ]; then
     numeric) combos_calls=(-calls-tsv "$out/combo-calls.tsv") ;;
     default) combos_calls=(-calls=false) ;;
   esac
-  go run ./scripts/benchcmp combos -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" ${flags_arg[@]+"${flags_arg[@]}"} "${combos_calls[@]}" -tsv "$out/combo-rows.tsv" -json "$out/combos.json" -summary "$combos_body"
+  go run ./scripts/benchcmp combos -bench "$bench" -rivus "$ROOT/rivus" -lang "$langs" -dir "$combos_dir" ${flags_arg[@]+"${flags_arg[@]}"} "${combos_calls[@]}" -tsv "$out/combo-rows.tsv" -json "$out/combos.json" -summary "$combos_body"
 fi
 {
   echo "# rivus: the flow of values"
