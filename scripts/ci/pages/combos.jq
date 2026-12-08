@@ -1,6 +1,8 @@
 # The section "組み合わせ(文脈ごと)" of the page (included by index.jq): the combos of rivus-bench (combos/<lang>/: the syntax of a row inside a context), counted per language
 # and context by benchcmp combos. $cov.combos is {rivus_flags, languages, no_truth, flow: {<lang>: {rows, total: {<class>:n}, contexts: {<ctx>: {rows, classes: {<class>:n}}}}},
 # calls: {<lang>: {total: {<count>:n}, contexts: {<ctx>: {<count>:n}}}}, out_of_scope: {<lang>: n}} (see pages-build.sh), or null for an artifact without it (then there is no section).
+# $cov.combos_default is the same counts measured with the default flags (benchcmp combos -default-flags -calls=false: the flow rows of type string, no calls),
+# {rivus_flags, languages, flow, out_of_scope}, or null for an artifact without it; it has a flow table of its own (the languages with rows of type string only).
 # The field "combos" of a line of history.jsonl is {flow: {<lang>: {rows, total}}, calls: {<lang>: <total>}}; a line without it was measured before the combos (left out of the history).
 # $sev, $names and $shapes come from index.jq (the order of the classes, their names, and their marks: "part", "ring" or "").
 def cb_esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
@@ -31,6 +33,16 @@ def combos_section($cov; $h; $sev; $names; $shapes):
   + (if (($c.no_truth // []) | length) > 0 then " 組み合わせの正解が無い言語(" + ($c.no_truth | join(", ") | cb_esc) + ")は測っていません。" else "" end)
   + ([($c.out_of_scope // {}) | to_entries[] | select(.value > 0) | .key + " " + (.value | tostring) + " 行"] | if length > 0 then " 対象外で数えていない行: " + (join(", ") | cb_esc) + "。" else "" end)
   + "</p>"
+  + ($cov.combos_default as $d
+    | (if $d == null then [] else [($d.flow // {}) | to_entries[] | select((.value.rows // 0) > 0) | .key] end) as $dl
+    | if ($dl | length) == 0 then "" else
+      "<h3>値の流れ(既定のフラグ、文字列の行)</h3><p class=\"sub\"><code>rivus analyze " + (($d.rivus_flags // []) | join(" ") | cb_esc) + "</code>(<code>-numeric-taint</code> なし)で、型が文字列の行だけを測っています。数: <a href=\"latest/default/combos.json\">latest/default/combos.json</a> · 行ごとの分類: <a href=\"latest/default/combo-rows.tsv\">latest/default/combo-rows.tsv</a></p>"
+      + "<table id=\"combos-flow-default\"><thead><tr><th>言語</th><th>文脈</th><th class=\"r\">行</th><th>割合</th>" + ([$sev[] | "<th class=\"r k k-" + . + "\" title=\"" + ($names[.] | cb_esc) + "\">" + sw(.) + "</th>"] | join("")) + "</tr></thead><tbody>"
+      + ([$dl[] as $l | $d.flow[$l] as $f | ($l | cb_esc) as $le
+          | ([$f.contexts // {} | cb_ctxs[] as $x | flowrow($le; $x | cb_esc; $f.contexts[$x].rows // 0; $f.contexts[$x].classes // {}; (if $x == ($f.contexts | cb_ctxs | first) then "first" else "" end))] | join(""))
+            + flowrow($le; "<b>合計</b>"; $f.rows // 0; $f.total // {}; "sum")] | join(""))
+      + "</tbody></table><p class=\"sub\">型が文字列の行の無い言語は表にありません。整数の行は <code>-numeric-taint</code> なしでは追わないので数えていません。</p>"
+    end)
   + (if (($c.calls // {}) | length) == 0 then "" else
       "<h3>呼び出し</h3><p class=\"sub\">分類は下の「呼び出し」と同じです。行ごとの分類: <a href=\"latest/combo-calls.tsv\">latest/combo-calls.tsv</a></p>"
       + "<table id=\"combos-calls\"><thead><tr><th>言語</th><th>文脈</th><th class=\"r\">正解の行</th><th class=\"r\">edge</th><th class=\"r\">uncertain</th><th class=\"r\">silent_miss</th><th class=\"r\">暗黙: edge</th><th class=\"r\">暗黙: uncertain</th><th class=\"r\">暗黙: edge なし</th><th class=\"r\">extra</th><th class=\"r\">extra_unprobed</th></tr></thead><tbody>"

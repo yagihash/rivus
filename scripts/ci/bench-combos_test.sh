@@ -38,4 +38,27 @@ run rust "$t/benchcmp" || { cat "$t/log"; die "rust without a ground truth faile
 grep -q 'rust: no ground truth' "$t/log" || die "rust without a ground truth is not said: $(cat "$t/log")"
 rm "$t/out/combos.json"
 run go "$t/benchcmp" && die "a missing combos.json passed"
+# BENCH_FLOW_FLAGS=default: a combos.json of the default flags (no calls) is checked against the side flow_default; a language without rows of type string passes
+combos 2 >"$t/out/combos.json"
+"$t/benchcmp" combos-ratchet -counts "$t/out/combos.json" -baseline "$t/baseline.json" -update >/dev/null
+defcombos() { # defcombos <match of go/call>: a combos.json of the default flags with go measured and dart without rows of type string
+  printf '{"rivus_flags":[],"languages":["dart","go"],"no_truth":[],"flow":{"dart":{"rows":0,"total":{},"contexts":{}},"go":{"rows":2,"total":{},"contexts":{"call":{"rows":2,"classes":{"match":%s}}}}},"calls":null,"out_of_scope":{"go":3,"dart":1}}\n' "$1"
+}
+defcombos 2 >"$t/out/combos.json"
+"$t/benchcmp" combos-ratchet -default-flags -counts "$t/out/combos.json" -baseline "$t/baseline.json" -update >/dev/null
+run_def() { # run_def <langs>: run with BENCH_FLOW_FLAGS=default
+  echo "# summary" >"$t/out/summary.md"
+  env -u BASE_SHA BENCH_FLOW_FLAGS=default BENCH_LANGS="$1" BENCH_COMBOS_BASELINE="$t/baseline.json" scripts/ci/bench-combos.sh "$t/out" "$t/benchcmp" >"$t/log" 2>&1
+}
+run_def go,dart || { cat "$t/log"; die "the same counts of the default flags failed"; }
+grep -q 'go: 1 contexts, 2 flow rows of type string' "$t/log" || die "a pass of the default flags did not name go: $(cat "$t/log")"
+grep -q 'dart: no row of type string' "$t/log" || die "dart without rows of type string is not said: $(cat "$t/log")"
+grep -q '^## ラチェット(combos-baseline.json、既定のフラグ)' "$t/out/summary.md" || die "summary.md has no section of the ratchet of the default flags"
+defcombos 1 >"$t/out/combos.json"
+run_def go && die "a worse match of the default flags passed"
+grep -q 'go/call flow_default: match 2 -> 1 (worse)' "$t/log" || die "the worse count of the default flags is not named: $(cat "$t/log")"
+grep -q '"flow_default"' "$t/log" || die "a failure of the default flags did not print the measured counts"
+# the side of -numeric-taint is still checked as before
+combos 2 >"$t/out/combos.json"
+run go "$t/benchcmp" || { cat "$t/log"; die "the side of -numeric-taint failed with flow_default in the baseline"; }
 echo "bench-combos_test: ok" >&2

@@ -39,6 +39,9 @@
 #                  (scripts/benchcmp/README.md). null for an artifact without it. The line of history.jsonl of a commit with it has "combos": {"flow":{"<lang>":{"rows",
 #                  "total":{<class>:n}}}, "calls":{"<lang>":{<count>:n}}} (the totals per language, without the contexts; a line without it was measured before: unknown, not 0).
 #                  The page has a section of it (scripts/ci/pages/combos.jq: the tables per language and context, and the history), none for an artifact without it.
+#   "combos_default" (coverage.json, a field added with schema still 1): the same of default/combos.json (bench-flow-default.sh: the flow rows of type string, measured
+#                  without -numeric-taint and without the calls): {"rivus_flags", "languages", "flow", "out_of_scope"}. null for an artifact without it. It is a table of the
+#                  section of the combos (the languages with rows of type string only); it is not in history.jsonl.
 #   latest/        the files of the artifact (rows.tsv, summary.md) as they are.
 source "$(dirname "$0")/lib.sh"
 art=${1:?usage: pages-build.sh <artifact directory> <site directory>}
@@ -121,7 +124,12 @@ echo null > "$tmp/combos.json"
 if [ -s "$art/combos.json" ]; then
   jq -c 'if (type == "object" and (.flow | type) == "object") | not then error("combos.json has no flow") else {rivus_flags, languages, no_truth, flow, calls, out_of_scope} end' "$art/combos.json" > "$tmp/combos.json" || die "combos.json cannot be read"
 fi
-jq --slurpfile scale "$tmp/scale.json" --slurpfile calls "$tmp/calls.json" --slurpfile default_flags "$tmp/default_flags.json" --slurpfile combos "$tmp/combos.json" '. + {scale: $scale[0], calls: $calls[0], default_flags: $default_flags[0], combos: $combos[0]}' "$tmp/cov0.json" > "$tmp/cov.json"
+# The combos measured with the default flags (bench-flow-default.sh: $art/default/combos.json, the flow rows of type string, no calls). null without it.
+echo null > "$tmp/combos_default.json"
+if [ -s "$art/default/combos.json" ]; then
+  jq -c 'if (type == "object" and (.flow | type) == "object") | not then error("default/combos.json has no flow") else {rivus_flags, languages, flow, out_of_scope} end' "$art/default/combos.json" > "$tmp/combos_default.json" || die "default/combos.json cannot be read"
+fi
+jq --slurpfile scale "$tmp/scale.json" --slurpfile calls "$tmp/calls.json" --slurpfile default_flags "$tmp/default_flags.json" --slurpfile combos "$tmp/combos.json" --slurpfile combos_default "$tmp/combos_default.json" '. + {scale: $scale[0], calls: $calls[0], default_flags: $default_flags[0], combos: $combos[0], combos_default: $combos_default[0]}' "$tmp/cov0.json" > "$tmp/cov.json"
 jq -S . "$tmp/cov.json" > "$site/coverage.json"
 
 # History: append this commit unless it is there already. No history is an empty start.
