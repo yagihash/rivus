@@ -103,6 +103,10 @@ int lowerExpr(FnLower f, Expression e) {
     case FunctionReference():
       // `f<T>`: a tear-off with its type arguments, the same function
       return lowerExpr(f, e.function);
+    case ImplicitCallReference():
+      // `String Function(String) f = o;` with an `o` that has `call`: the tear-off `o.call`, the same as when it is written
+      final recv = lowerExpr(f, e.expression);
+      return _readMember(f, e.element, recv, e, e.staticType, f.pos(e), dynamicName: 'call');
     case ConstructorReference():
       // `C.new`, `C<T>.named`: a tear-off of the constructor
       final ctor = e.constructorName.element;
@@ -325,7 +329,11 @@ String _boundMethod(FnLower f, ExecutableElement method, AstNode n) {
     ..symbol = ''
     ..dep = f.out.dep;
   final at = f.pos(n);
-  out.pos = at;
+  // the place of the method it binds, as a method value of Go (`F$bound`) has: the function stands for the method, and a call of the
+  // value is a call of the method there. The tear-off's own place when the file of the method was not read (the SDK's)
+  final frag = m.firstFragment;
+  final declUnit = f.prog.unitsByPath[frag.libraryFragment.source.fullName];
+  out.pos = declUnit == null ? at : declUnit.at(frag.nameOffset ?? frag.offset);
   final child = FnLower(f.prog, f.unit, out, cells: const {}, assigned: const {});
   child.cur = child.newBlock();
   final params = orderedParams(m);
@@ -344,7 +352,8 @@ String _boundMethod(FnLower f, ExecutableElement method, AstNode n) {
   // the function is one for the method (boundDone), shared by every tear-off of it whatever the type of its receiver: the
   // candidates are made from the declaring class, not from the receiver of the tear-off that came first
   final decl = m.enclosingElement;
-  final r = _call(child, m, recv, args, null, n, at, recvClass: decl is InterfaceElement ? decl : null);
+  // the call has no place in the source, as the one of a wrapper of Go: the source writes the call of the value, not this one
+  final r = _call(child, m, recv, args, null, n, Pos.none, recvClass: decl is InterfaceElement ? decl : null);
   child.ret([r], Pos.none);
   child.finishCaptures();
   f.prog.out.func(out);

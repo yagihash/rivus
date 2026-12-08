@@ -97,7 +97,7 @@
 | M | `extractor/dart` | 2 / 4 | `Set` のリテラルにも要素の式ごとのセルを付け、`first` を最初の要素のセル、`last` を全部の要素のセルの合流として読む(重複が消えると、`last` は前の要素になりうる) |
 | E1 | `extractor/dart` | 2 / 4 | Go の `internal/frontend/goir/mapelem.go`(#970)と同じ条件で、定数の整数のキーの keyed の `index_load` / `index_store`(map パターン `{2: var v}` を含む)に `Index` を付ける。`internal/taint` は #970 で keyed の `Index` を扱える。map のキーと値は 00200 の範囲なので、そちらと合わせる |
 | F2 | `internal/taint/seqdart.go` | 1 / 2 | `genYields` が `yield*` を数えない。ループの外の `yield*` 1 つで、その先のジェネレータの `yield` が 1 つなら、1 つと数える |
-| O | `extractor/dart/lib/exprs.dart` | 1 / 2 | `ImplicitCallReference`(`o` を関数の型に入れる)を、`o.call` のメソッドの tear-off と同じに書く(tear-off はもう書ける)。同じフィクスチャの `unsupported_construct` 5 か所も消える |
+| O | `extractor/dart/lib/exprs.dart` | 1 / 2 | `ImplicitCallReference`(`o` を関数の型に入れる)を、`o.call` のメソッドの tear-off と同じに書く(tear-off はもう書ける)。同じフィクスチャの `unsupported_construct` 5 か所も消える。**直した**(G18、00225。下の「直したこと: O」) |
 | P | `internal/taint`(`transfer.go` の `globalNote`) | 2 / 4 | 今は、パッケージ変数・static フィールドの読みに必ず付ける設計。案: 同じ関数で書いたあと、間に呼び出しも `await` も無く読むなら(isolate の中では、その間にほかのコードは走らない)、書いた値だけを見て注を付けない(`top-level-write-read`)。`prefixed-static` は、セッター・ゲッターと、間のゲッターの呼び出しがその変数を書かないことまで要る。Go の `global_var` も同じ注なので、両方の言語の設計として別に決める。いまは推さない |
 | F1 | 直さない | — | U の形で、`d()` が何周目で `break` するかで残る要素が変わる。rivus はループの回を数えないので、注は言っているとおり(Go の「順の注」の U の形と同じで、`seqdrop` も外さない形)。消すには、ループを回ごとに分けて追う必要があり、行の割に大きい |
 | L | 直さない | — | `k & 1` は定数でない式で、フィクスチャは「定数で決まらないインデックス・キー」の形として書いている。`final k = 20` を畳めば定数になるが、行の意図に反するし、rivus は局所の `final` を定数として畳まない。注は正しい |
@@ -121,6 +121,12 @@
 - `for` の要素のセルへの書き込みはループの中だが、書くのは `[k]` のセルなので要素の注が出ず、`seqmark.go` の順の印も付かない。
 - `for-in-elem` の 2 つ目の注(58:18、`src = c && d() ? [a] : <String>[]` を回す `for` の読み)は、`[k]` では消えないので、`internal/taint/seqdart.go` の `fewElements` で外した: 回すコレクションが、関数の中で作った要素が高々 1 つのリテラルの φ なら、どれであっても順は無い。
 - 測った数(rivus-bench v0.8.0): 既定のフラグで `match` 239 → 248、`match_caveat` 30 → 21。`-numeric-taint` 付きで `match` 526 → 544、`match_caveat` 60 → 42。combos は各文脈で `match` 178 → 185、`match_caveat` 21 → 14。ほかの行、呼び出しの数は動いていない。テストは `testdata/dart/cases/litcells`(`cmd/rivus/dart_litcells_test.go`)。
+
+#### 直したこと: O(G18、00225)
+
+- `extractor/dart/lib/exprs.dart`: `ImplicitCallReference`(`final String Function(String) f = o;`)を、`o` を式にしたうえで `o.call` の tear-off と同じ束縛したメソッドの関数(`Box.call$bound`)として書く。`f(a)` の呼び先は分かるようになり、`unresolved_callee` は付かない。フィクスチャの `unsupported_construct`(`ImplicitCallReferenceImpl`)は 5 か所(79・125・166・207・248 行)とも消えた(上の表の「5 か所も」は、このフィクスチャで数えて 5 か所)。
+- 束縛したメソッドの関数の位置を、Go の `F$bound` と同じに、束ねるメソッドの宣言の位置にした(そのメソッドのファイルを読んでいないとき(SDK)は、今までどおり tear-off の位置)。中のメソッドの呼び出しは、ソースに書かれていないので位置を持たない。tear-off の位置のままだと、rivus-bench の呼び出しの行(`f(1)` → `Box.call`)に合わず、`implicit_no_edge` と `extra` が 2 つずつ増えた。この変更は Dart の tear-off の全部に効く。
+- 測った数(rivus-bench v0.8.0): 既定のフラグで `match` 248 → 249、`match_caveat` 21 → 20。`-numeric-taint` 付きで `match` 544 → 546、`match_caveat` 42 → 40(動いたのは `call-through-ref` と `call-through-ref-string`)。呼び出しは `implicit_edge` 82 → 84(`fixture.dart:80:14` と `82:9` の `Box.call`)で、`extra` は 15 のまま。combos は各文脈で `match` 185 → 186、`match_caveat` 14 → 13、`implicit_edge` 86 → 88。テストは `testdata/dart/cases/implicitcallref`(`cmd/rivus/dart_implicit_call_ref_test.go`)。
 
 ### 前の 38 行(v0.2.0)から動いた行
 

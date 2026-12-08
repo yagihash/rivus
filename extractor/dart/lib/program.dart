@@ -121,6 +121,7 @@ class Program {
   /// field is then read and written by a call (its accessor is one candidate, the subclass's another), not by `field_load`.
   final overriddenAccessors = <String>{};
   final boundDone = <String>{}; // the bound-method functions (a tear-off of an instance method) already written
+  final unitsByPath = <String, UnitInfo>{}; // the units read, by the full path of their file
   final bodies = <String>{}; // the symbols of what has a body here
   /// The constructors that are written out: the ones that have something to do, and the ones that a
   /// constructor which has something to do calls (the implicit `super()` runs the field initializers
@@ -347,6 +348,8 @@ extension on Program {
 class UnitInfo {
   UnitInfo(this.prog, this.file, this.unit, this.source, this.lines, {this.dep = false}) {
     if (dep) prog.texts.skip.add(file);
+    final path = unit.declaredFragment?.source.fullName;
+    if (path != null) prog.unitsByPath[path] = this;
   }
   final bool dep; // a file of a dependency: read so that calls into it are followed
   final Program prog;
