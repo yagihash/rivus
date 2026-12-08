@@ -36,7 +36,10 @@ const cbRet = "Ж"
 
 // uncheckedCalls are the rows that no harness calls, with the reason. A row of the model that is neither
 // called nor here fails the test: it is a claim nobody holds to the run.
-var uncheckedCalls = map[string]string{}
+var uncheckedCalls = map[string]string{
+	// two rows for two closures of one call (update, ifAbsent): a call runs only one of them, and a harness check holds every row to every call of the symbol
+	"dart:core#Map.update": "update and ifAbsent are two rows, and one call runs only one of the closures",
+}
 
 // checkCallbackRows holds the rows of calls of the rule sets (of one language: pick) to the observations.
 func checkCallbackRows(t *testing.T, pick func(*model.RuleSet) bool, obs []cbObserved) {

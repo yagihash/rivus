@@ -41,3 +41,53 @@ void spreadValueToValuesU(Map<String, String> o) {
   final m = {...o};
   sink(m.values.first);
 }
+
+// putIfAbsent and update write the key to the keys and what they compute to the values
+
+void putIfAbsentKeyToKeysU() {
+  final m = <String, String>{};
+  m.putIfAbsent(source(), () => 'v');
+  sink(m.keys.first);
+}
+
+void putIfAbsentKeyToValuesC() {
+  final m = <String, String>{};
+  m.putIfAbsent(source(), () => 'v');
+  sink(m.values.first);
+}
+
+void putIfAbsentValueToValuesU() {
+  final m = <String, String>{};
+  m.putIfAbsent('k', () => source());
+  sink(m.values.first);
+}
+
+void putIfAbsentValueToKeysC() {
+  final m = <String, String>{};
+  m.putIfAbsent('k', () => source());
+  sink(m.keys.first);
+}
+
+void updateKeyToKeysU() {
+  final m = <String, String>{};
+  m.update(source(), (v) => v, ifAbsent: () => 'v');
+  sink(m.keys.first);
+}
+
+void updateIfAbsentToValuesU() {
+  final m = <String, String>{};
+  m.update('k', (v) => v, ifAbsent: () => source());
+  sink(m.values.first);
+}
+
+void updateIfAbsentToKeysC() {
+  final m = <String, String>{};
+  m.update('k', (v) => v, ifAbsent: () => source());
+  sink(m.keys.first);
+}
+
+void updateNewValueToValuesU() {
+  final m = <String, String>{};
+  m.update('k', (v) => source(), ifAbsent: () => 'v');
+  sink(m.values.first);
+}

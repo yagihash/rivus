@@ -82,7 +82,14 @@ void map_entries() {
 
 void putIfAbsent_value() {
   final m = <String, String>{};
-  final t = source(); // @source(put-if-absent) @miss(assumed_call)
+  final t = source(); // @source(put-if-absent)
   final v = m.putIfAbsent('k', () => t);
   sink(v); // @sink(put-if-absent)
+}
+
+void update_value() {
+  final m = <String, String>{'k': 'a'};
+  final t = source(); // @source(update)
+  final v = m.update('k', (x) => t);
+  sink(v); // @sink(update)
 }

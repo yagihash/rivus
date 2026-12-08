@@ -275,7 +275,8 @@ type Selector struct {
 	Content bool
 	// Cell is the cell of a collection that a source (`from:`) reads: `recv[k]` is what a map holds under its keys, `recv[]`
 	// what it holds as values (the cells that an index_store writes: internal/taint/transfer.go). Empty: the whole position.
-	// Only a recv or an argN has one, and only a source.
+	// Only a recv or an argN has one, and only a source or a destination (ParseDest: `to: "recv[k]"` writes to the keys of a map,
+	// `to: "recv[]"` to its values, as an index_store of a keyed element does).
 	Cell string
 }
 
@@ -288,8 +289,19 @@ const (
 )
 
 // ParseDest parses the destination of a flow: a Selector, or `recv.content` / `argN.content`, the content
-// of a writer (a destination that is not a result).
+// of a writer (a destination that is not a result), or `recv[k]` / `recv[]` / `argN[k]` / `argN[]`, a cell of a collection
+// that the flow writes to (Selector.Cell).
 func ParseDest(s string) (Selector, error) {
+	for _, cell := range []string{"[k]", "[]"} {
+		if base, ok := strings.CutSuffix(s, cell); ok {
+			sel, err := ParseSelector(base)
+			if err != nil || sel.Kind == SelResult || sel.All {
+				return Selector{}, fmt.Errorf("invalid destination %q (%s is for recv or argN)", s, cell)
+			}
+			sel.Cell = cell
+			return sel, nil
+		}
+	}
 	if base, ok := strings.CutSuffix(s, ContentSuffix); ok {
 		sel, err := ParseSelector(base)
 		if err != nil || sel.Kind == SelResult || sel.All {

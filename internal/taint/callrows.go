@@ -214,6 +214,10 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 	if row.Assumed != "" {
 		notes = append(notes, s.newNote(cc.in, KindAssumedCall, row.Assumed, cc.sym))
 	}
+	if sel, err := model.ParseDest(row.Ret); err == nil && sel.Cell != "" {
+		// what the callback returns is written to a cell of a collection (the values of a map): its elements are not told apart
+		notes = append(notes, s.pathNote(KindContainerImprecision, "the elements of the container are not told apart, and writes through other references to it are not followed", cc.in.Pos))
+	}
 	if len(cs) > 1 {
 		d := s.newNote(cc.in, KindDynamicDispatch, "the function given to "+cc.sym+" is one of several", cc.sym)
 		for _, c := range cs {
@@ -250,9 +254,17 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 
 // callRowDests are the places that a row of calls names with a selector of the call: the result, or what an operand holds.
 func (s *state) callRowDests(cc *callCtx, t string) []Loc {
-	sel, err := model.ParseSelector(t)
-	if err != nil {
+	sel, err := model.ParseDest(t)
+	if err != nil || sel.Content {
 		return nil
+	}
+	if sel.Cell != "" {
+		// a cell of what the operand holds (`recv[]`: the values of a map)
+		v := pick(cc.recv, cc.args, sel)
+		if v == nil {
+			return nil
+		}
+		return suffix(append(append([]Loc(nil), s.locs(v)...), s.pointeeOfInterface(v)...), sel.Cell)
 	}
 	if sel.Kind == model.SelResult {
 		if sel.Index < len(cc.roots) {
