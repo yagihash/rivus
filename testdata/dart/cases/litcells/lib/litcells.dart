@@ -5,17 +5,7 @@
 // has no finding (the flow would be a false positive). (cmd/rivus/dart_litcells_test.go)
 import 'lib.dart';
 
-// --- an `if`, an `if case` and a `?x` after plain elements ---
-
-void ifThenN(bool c) {
-  final l = ['y', if (c) source()];
-  sink(l.last);
-}
-
-void ifSkipN(bool c) {
-  final l = [source(), if (c) 'y'];
-  sink(l.last);
-}
+// --- an `if` after plain elements ---
 
 void ifElseN(bool c) {
   final l = ['y', if (c) 'z' else source()];
@@ -27,30 +17,7 @@ void ifOtherC(bool c) {
   sink(l[1]);
 }
 
-void ifCaseN(bool c) {
-  final Object o = c ? source() : 1.5;
-  final l = ['', if (o case String v when v != '') v];
-  sink(l.last);
-}
-
-void nullAwareN(bool c) {
-  final String? n = c ? source() : null;
-  final l = ['', ?n];
-  sink(l.last);
-}
-
 // --- a `for` element: every element it puts is in one cell ---
-
-void forThreeN(int n) {
-  final a = source();
-  final l = ['', for (var i = 0; i < n; i++) a];
-  sink(l.last);
-}
-
-void forInN(List<int> xs) {
-  final l = ['', for (final x in xs) source()];
-  sink(l.last);
-}
 
 // a later place is the cell of the `for` too
 void forLaterN(List<int> xs) {
@@ -60,21 +27,6 @@ void forLaterN(List<int> xs) {
 
 void forBeforeC(List<int> xs) {
   final l = ['y', for (final x in xs) source()];
-  sink(l[0]);
-}
-
-Stream<String> gen(String v) async* {
-  yield v;
-}
-
-Future<void> awaitForN() async {
-  final l = [await for (final x in gen(source())) x];
-  sink(l[0]);
-}
-
-void forPatternN() {
-  final a = source();
-  final l = [for (var (x, y) = (a, 0); y < 1; y++) x];
   sink(l[0]);
 }
 

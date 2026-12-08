@@ -38,11 +38,20 @@ rivus-bench より前からある、正解つきのテストを全部挙げ、ri
 1. 「流れない」側(C 系)の旧テスト 7 関数(`ArrayCopyC` `MethodValueC` `RangeC` `AmpC` `ClosureC` `KeyC` `NilRecvC`)は**残す**。ラチェットが `uncertain_false_positive` を守らないので、消すと守りが弱まる(上の「判断が要る所」の 1)。下の表で「消せる」とある C 系も、この決めで残す。
 2. ラチェットで守られる「流れる」側の関数と、Dart の「一部消す」「消す」を消す(PR 2)。消すときに bench 行の今の分類を `rows.tsv` で確かめ、守られていない行に当たるものは残す。`funcvalue` の `ThroughParameter` は名前つきの関数を渡す形で bench と同形でないので残す。
 
+## PR 2 で消したもの
+
+bench 行の分類は、rivus-bench v0.9.0 に対して `make bench-flow`(`-numeric-taint` つきと既定のフラグ。Go と Dart)を走らせ、`rows.tsv` で確かめた。どの行も `flow: true` の `match`(注なし)で、ラチェットの `match` の数に入る。
+
+- Go: `overwrite` の `SourceLaterF`(`unaryexpr--amp` `amp-alias-string`)と `ClosureAfterF`(`funclit--closure` `capture-by-reference-string`)、`constidx` の `KeyF`(`keyvalueexpr--index` `index-key-string`)、`funcvalue` の `Literal`(`functype--param` `param-call-string`、`funclit--immediate` `immediate-arg-string`)。期待する流れの一覧(`overwrite_test.go`、`constidx_test.go`)からも外した。
+- Dart: `testdata/dart/cases/litcells` の `ifThenN` `ifSkipN` `ifCaseN` `nullAwareN` `forThreeN` `forInN` `awaitForN` `forPatternN`(`ifelement--if` `ifel-then`/`ifel-skip`、`ifelement--case` `case-bind`、`nullawareelement` `null-aware-elem`、`forelement--for-3` `for-3-body`、`forelement--for-in` `for-in-elem`、`forelement--await-for` `await-for-elem`、`forelement--for-pattern` `for-pattern-bind`、どれも `match`)と、それだけが使う `gen`。`dart_exttype_ctor_test.go` は全部(`extensiontypedeclaration` `extension-type-arg`)。
+
+一覧で「一部消す」とした残りの Dart(`implicitcallref`、`implicitcalls`、`interpb`、`seqorder`、`stdcallbacks`、`syncstariter`、`dart_callable_test.go` の `direct`)は、この PR では消さずに残した。理由: 呼び出しの辺の検査は `calls-baseline.json` が数でしか守らない、`stringinterpolation` の行は `implicit_reported`、`seqorder` の行は `match_caveat`(注の位置を見る旧テストは別)、`direct` は bench が結果を sink する形で、旧テストは呼ばれた側の中の sink を見る、と同形と言い切れないため。同形と確かめられたら、別の変更で消す。
+
 ## CI の時間とカバレッジ
 
 - 変更前の CI(main、2026-12-08 の実行): test のシャード 4 つが並んで 263〜392 秒(最も遅いのが全体を決める)、bench-flow(go)232 秒、bench-combos(rust)300 秒。
-- 消せるものは約 12 の Go 関数と Dart の数ケースで、どれも数秒に満たない。CI の時間は、測れるほどは変わらない見込み。消した PR の後の値は、その PR の本文に書く。
-- 変更前のカバレッジ(`go test -short -count=1 -coverprofile ./...`、sandbox の中): 全体 68.2%。
+- 消せるものは Go の 4 関数と Dart の 8 関数・1 ファイルで、どれも数秒に満たない。CI の時間は、測れるほどは変わらない見込み(PR 2 の後の実測は、PR 2 の本文に書く)。
+- 変更前のカバレッジ(`go test -short -count=1 -coverprofile ./...`、sandbox の中): 全体 68.2%。PR 2 の後も 68.2%(Dart のテストは RIVUS_DART 無しで skip されるので、この数には入らない)。
 
 ## 各テストの判断
 

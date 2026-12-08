@@ -57,7 +57,7 @@ func TestDartLiteralCells(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := regexp.MustCompile(`(?m)^(?:void|Future<void>) (\w+[NUC])\(`).FindAllStringSubmatch(string(src), -1)
-	if len(cases) < 20 {
+	if len(cases) < 10 {
 		t.Fatalf("only %d cases read from the fixture", len(cases))
 	}
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {

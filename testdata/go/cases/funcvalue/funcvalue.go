@@ -28,9 +28,3 @@ func Chosen(c bool) {
 	x := lib.Source() // @source(chosen)
 	lib.Sink(f(x))    // @sink(chosen)
 }
-
-// A closure that captures nothing.
-func Literal() {
-	x := lib.Source()                                      // @source(literal)
-	lib.Sink(apply(func(s string) string { return s }, x)) // @sink(literal)
-}
