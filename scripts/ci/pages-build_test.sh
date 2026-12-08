@@ -126,6 +126,13 @@ mkdir -p "$t/sn/scale"
 echo '{"time":"2026-01-01T00:00:00Z","ok":false,"failures":[],"shapes":[]}' > "$t/sn/scale/scale.json"
 ! scripts/ci/pages-build.sh "$t/sn" "$t/site8" >/dev/null 2>&1 || die "a failed report with no shape passed"
 [ ! -e "$t/site8/index.html" ] || die "a page was written for a report with no shape"
+# PAGES_REQUIRE_SCALE=1 (as pages.yml runs it): an artifact without scale/scale.json fails and publishes nothing; without the variable it passes (checked above)
+mk "$t/sr" nnnn
+! PAGES_REQUIRE_SCALE=1 scripts/ci/pages-build.sh "$t/sr" "$t/site11" >/dev/null 2>&1 || die "a missing scale report passed with PAGES_REQUIRE_SCALE=1"
+[ ! -e "$t/site11/index.html" ] || die "a page was written for a missing scale report"
+mk "$t/sr2" oooo
+scale_fail "$t/sr2"
+PAGES_REQUIRE_SCALE=1 PAGES_GATE_FAILED_FILE="$t/flag2" scripts/ci/pages-build.sh "$t/sr2" "$t/site12" >/dev/null 2>&1 || die "a present scale report failed with PAGES_REQUIRE_SCALE=1"
 # The default flags (bench-flow.sh: default/rows.tsv, only the rows of type string): its counts go into coverage.json and the page has the table; an artifact without it has null.
 check "default_flags without the directory" "$(jq -c '.default_flags' "$t/site/coverage.json")" null
 mk "$t/df" eeee
