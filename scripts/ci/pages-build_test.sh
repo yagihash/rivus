@@ -2,9 +2,7 @@
 # Checks scripts/ci/pages-build.sh on a sample of the output of bench-flow: the same commit twice (one line of history), another commit (two),
 # no history (starts empty), and an empty artifact (fails). Usage: scripts/ci/pages-build_test.sh
 source "$(dirname "$0")/lib.sh"
-# scripts/ci/scale-watch.sh (called by pages-build.sh) must not run here, whatever event runs this test (a push to main runs it with GITHUB_EVENT_NAME=push)
-export GITHUB_EVENT_NAME=pull_request
-unset SCALE_WATCH_FORCE
+# pages-build.sh does not run the scale watch: it reads the report CI measured (scale/scale.json of the artifact, scripts/ci/bench-scale.sh)
 t=$(mktemp -d "$TMP_DIR/pages-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
 mk() { # <dir> <rivus sha>
@@ -101,21 +99,19 @@ scripts/ci/pages-build.sh "$t/new2" "$t/site6" >/dev/null 2>&1 || die "a boundar
 check "polyline after the boundary" "$(grep -o '<polyline class="ln"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 check "still one boundary" "$(grep -o 'class="cutlab"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 # A scale gate that fails: the page and the history of the commit are written and published first, and then the build fails.
-cat > "$t/scale-fail.sh" <<'STUB'
-#!/usr/bin/env bash
-# the stub of scale-watch.sh: writes a report whose gate failed, and fails as the real one does
-mkdir -p "$1"
-echo '{"time":"2026-01-01T00:00:00Z","ok":false,"failures":["scc adds_total 2.9 > 2.5"],"elapsed_seconds":1,"shapes":[{"name":"scc","param":"ring","gate":["adds_total"],"max_ratio":2.5,"runs":[{"n":200,"work":{"adds_total":1000},"duration_ms":5,"wall_ms":6,"peak_memory_bytes":1000000},{"n":400,"work":{"adds_total":2900},"duration_ms":9,"wall_ms":10,"peak_memory_bytes":1000000}],"ratios":[{"metric":"adds_total","from_n":200,"to_n":400,"from":1000,"to":2900,"ratio":2.9,"gated":true,"limit":2.5,"ok":false}]}]}' > "$1/scale.json"
-exit 1
-STUB
-chmod +x "$t/scale-fail.sh"
+scale_fail() { # <artifact dir>: a report whose gate failed, as CI keeps it
+  mkdir -p "$1/scale"
+  echo '{"time":"2026-01-01T00:00:00Z","ok":false,"failures":["scc adds_total 2.9 > 2.5"],"elapsed_seconds":1,"shapes":[{"name":"scc","param":"ring","gate":["adds_total"],"max_ratio":2.5,"runs":[{"n":200,"work":{"adds_total":1000},"duration_ms":5,"wall_ms":6,"peak_memory_bytes":1000000},{"n":400,"work":{"adds_total":2900},"duration_ms":9,"wall_ms":10,"peak_memory_bytes":1000000}],"ratios":[{"metric":"adds_total","from_n":200,"to_n":400,"from":1000,"to":2900,"ratio":2.9,"gated":true,"limit":2.5,"ok":false}]}]}' > "$1/scale/scale.json"
+}
 mk "$t/sf" jjjj
-! SCALE_WATCH="$t/scale-fail.sh" scripts/ci/pages-build.sh "$t/sf" "$t/site7" >/dev/null 2>&1 || die "a failed scale gate passed"
+scale_fail "$t/sf"
+! scripts/ci/pages-build.sh "$t/sf" "$t/site7" >/dev/null 2>&1 || die "a failed scale gate passed"
 check "history line of a failed gate" "$(jq -c 'select(.rivus == "jjjj") | .scale.ok' "$t/site7/history.jsonl")" false
 grep -q 'ゲート: 失敗' "$t/site7/index.html" || die "the page does not say the gate failed"
 # with $PAGES_GATE_FAILED_FILE (as pages.yml runs it) the script succeeds and says so in that file, so that the workflow can publish and fail after
 mk "$t/sf2" llll
-PAGES_GATE_FAILED_FILE="$t/flag" SCALE_WATCH="$t/scale-fail.sh" scripts/ci/pages-build.sh "$t/sf2" "$t/site9" >/dev/null 2>&1 || die "a failed gate with the file for it failed the script"
+scale_fail "$t/sf2"
+PAGES_GATE_FAILED_FILE="$t/flag" scripts/ci/pages-build.sh "$t/sf2" "$t/site9" >/dev/null 2>&1 || die "a failed gate with the file for it failed the script"
 [ -s "$t/flag" ] || die "a failed gate did not write the file for it"
 grep -q 'ゲート: 失敗' "$t/site9/index.html" || die "no failed gate in the page of the run with the file"
 rm -f "$t/flag"
@@ -124,11 +120,19 @@ PAGES_GATE_FAILED_FILE="$t/flag" scripts/ci/pages-build.sh "$t/sf3" "$t/site10" 
 [ ! -e "$t/flag" ] || die "the file for a failed gate was written without one"
 [ -s "$t/site7/latest/scale/scale.json" ] || die "the report of the failed gate is not in latest/"
 check "values of the failed gate in coverage.json" "$(jq -c .scale.ok "$t/site7/coverage.json")" false
-# a watch that could not measure (no report) stops the build at once, with nothing published
-printf '#!/usr/bin/env bash\nexit 1\n' > "$t/scale-none.sh"; chmod +x "$t/scale-none.sh"
+# a report that says it failed and has no shape is not a failed gate: nothing is published
 mk "$t/sn" kkkk
-! SCALE_WATCH="$t/scale-none.sh" scripts/ci/pages-build.sh "$t/sn" "$t/site8" >/dev/null 2>&1 || die "a watch with no report passed"
-[ ! -e "$t/site8/index.html" ] || die "a page was written for a watch that could not measure"
+mkdir -p "$t/sn/scale"
+echo '{"time":"2026-01-01T00:00:00Z","ok":false,"failures":[],"shapes":[]}' > "$t/sn/scale/scale.json"
+! scripts/ci/pages-build.sh "$t/sn" "$t/site8" >/dev/null 2>&1 || die "a failed report with no shape passed"
+[ ! -e "$t/site8/index.html" ] || die "a page was written for a report with no shape"
+# PAGES_REQUIRE_SCALE=1 (as pages.yml runs it): an artifact without scale/scale.json fails and publishes nothing; without the variable it passes (checked above)
+mk "$t/sr" nnnn
+! PAGES_REQUIRE_SCALE=1 scripts/ci/pages-build.sh "$t/sr" "$t/site11" >/dev/null 2>&1 || die "a missing scale report passed with PAGES_REQUIRE_SCALE=1"
+[ ! -e "$t/site11/index.html" ] || die "a page was written for a missing scale report"
+mk "$t/sr2" oooo
+scale_fail "$t/sr2"
+PAGES_REQUIRE_SCALE=1 PAGES_GATE_FAILED_FILE="$t/flag2" scripts/ci/pages-build.sh "$t/sr2" "$t/site12" >/dev/null 2>&1 || die "a present scale report failed with PAGES_REQUIRE_SCALE=1"
 # The default flags (bench-flow.sh: default/rows.tsv, only the rows of type string): its counts go into coverage.json and the page has the table; an artifact without it has null.
 check "default_flags without the directory" "$(jq -c '.default_flags' "$t/site/coverage.json")" null
 mk "$t/df" eeee

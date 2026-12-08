@@ -17,6 +17,9 @@ mkart() { # <artifacts dir> <lang> <rivus sha>
   printf 'lang\tc\n%s\ta\n' "$l" > "$d/combo-rows.tsv"; printf 'lang\tc\n%s\tb\n' "$l" > "$d/combo-calls.tsv"
   printf '{"rivus_flags":["-numeric-taint"],"languages":["%s"],"no_truth":[],"flow":{"%s":{"rows":1}},"calls":{"%s":{"total":{}}},"out_of_scope":{"%s":0}}\n' "$l" "$l" "$l" "$l" > "$d/combos.json"
   printf '# rivus: the flow of values\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## 組み合わせ %s\n' "$sha" "$l" "$l" > "$d/summary.md"
+  d=$a/bench-scale-$l; mkdir -p "$d"
+  printf '{"schema":1,"time":"t","go_version":"g","workers":1,"ok":true,"failures":[],"elapsed_seconds":10,"shapes":[{"name":"%s-chain","runs":[],"ratios":[]}]}\n' "$l" > "$d/scale.json"
+  printf '## scale: ok %s\n' "$l" > "$d/scale.md"
   d=$a/bench-flow-default-$l; mkdir -p "$d"
   printf 'lang\tx\n%s\t9\n' "$l" > "$d/rows.tsv"; printf 'lang\tc\n%s\ta\n' "$l" > "$d/combo-rows.tsv"
   printf '{"rivus_flags":[],"languages":["%s"],"flow":{"%s":{"rows":1}},"out_of_scope":{"%s":2}}\n' "$l" "$l" "$l" > "$d/combos.json"
@@ -33,6 +36,14 @@ check "summary languages" "$(grep -c '^- languages: dart,go,rust$' "$t/out/summa
 check "summary bodies" "$(grep -c '^## ' "$t/out/summary.md")" 6
 check "calls-summary bodies" "$(grep -c '^## calls' "$t/out/calls-summary.md")" 3
 check "combo-calls rows" "$(wc -l < "$t/out/combo-calls.tsv" | tr -d ' ')" 4
+check "scale shapes" "$(jq -c '[.shapes[].name]' "$t/out/scale/scale.json")" '["dart-chain","go-chain","rust-chain"]'
+check "scale ok and seconds" "$(jq -c '[.ok, .elapsed_seconds]' "$t/out/scale/scale.json")" '[true,30]'
+check "scale.md" "$(grep -c '^## scale' "$t/out/scale/scale.md")" 3
+rm -rf "$t/in4"; cp -R "$t/in" "$t/in4"; jq '.ok = false | .failures = ["x"]' "$t/in4/bench-scale-rust/scale.json" > "$t/in4/s.json"; mv "$t/in4/s.json" "$t/in4/bench-scale-rust/scale.json"
+scripts/ci/pages-merge.sh "$t/in4" "$t/o4" go dart rust >/dev/null 2>&1 || die "a failed gate stopped the merge"
+check "a failed gate of one language" "$(jq -c '[.ok, .failures]' "$t/o4/scale/scale.json")" '[false,["x"]]'
+rm -rf "$t/in5"; cp -R "$t/in" "$t/in5"; rm -rf "$t/in5/bench-scale-dart"
+! scripts/ci/pages-merge.sh "$t/in5" "$t/o5" go dart rust >/dev/null 2>&1 || die "a missing scale artifact passed"
 # refusals
 rm -rf "$t/in2"; cp -R "$t/in" "$t/in2"; rm -rf "$t/in2/bench-combos-rust"
 ! scripts/ci/pages-merge.sh "$t/in2" "$t/o2" go dart rust >/dev/null 2>&1 || die "a missing artifact passed"

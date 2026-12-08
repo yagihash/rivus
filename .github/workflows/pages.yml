@@ -2,7 +2,7 @@ name: pages
 
 # Publishes the result of the measurement of the flow of values on GitHub Pages: the page, coverage.json and the history of the measurements (history.jsonl).
 # It does not measure: CI (ci.yml) measures a language in a job each and, on a push to main, keeps the result as artifacts (bench-flow-<lang>, bench-combos-<lang>,
-# bench-flow-default-<lang>). This runs when that CI run ends (workflow_run), merges the artifacts of the run (scripts/ci/pages-merge.sh) and builds the site from them
+# bench-flow-default-<lang>, and bench-scale-<lang>: the scale watch of the language, scripts/ci/bench-scale.sh). This runs when that CI run ends (workflow_run), merges the artifacts of the run (scripts/ci/pages-merge.sh) and builds the site from them
 # (scripts/ci/pages-build.sh). It is a Pages deployment of Actions, not a push to a branch. The history is the history.jsonl of the site that is published now: the
 # build fetches it and appends to it.
 # Only a CI run that is a push to main and succeeded publishes. A run that failed or was cancelled does not (the site stays as it is). CI measures every push to main, but a
@@ -39,7 +39,7 @@ jobs:
       # the commit CI measured: the site shows this rivus commit, so the checkout (the scripts, the flags read from scripts/benchcmp/run.go, the scale watch) is it
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
       RUN_ID: ${{ github.event.workflow_run.id }}
-      BENCH_LANGS: dart go rust # the matrix of bench-flow, bench-combos and bench-flow-default of ci.yml
+      BENCH_LANGS: dart go rust # the matrix of bench-flow, bench-combos and bench-flow-default of ci.yml (bench-scale runs in the bench-flow job)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,7 +57,7 @@ jobs:
           fi
           names=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" --jq '.artifacts[].name')
           want=""
-          for l in $BENCH_LANGS; do want="$want bench-flow-$l bench-combos-$l bench-flow-default-$l"; done
+          for l in $BENCH_LANGS; do want="$want bench-flow-$l bench-combos-$l bench-flow-default-$l bench-scale-$l"; done
           have=0 missing=""
           for n in $want; do if grep -qx "$n" <<<"$names"; then have=$((have + 1)); else missing="$missing $n"; fi; done
           if [ "$have" -eq 0 ]; then
@@ -103,7 +103,7 @@ jobs:
         if: steps.artifacts.outputs.publish == 'true'
         run: scripts/ci/history-check.sh "$RUNNER_TEMP/site/history.jsonl" "$(git rev-parse HEAD^)"
       # A failed gate of the scale watch does not fail this step: the site (with the failed gate and the line of the commit in history.jsonl) is published, and the job
-      # `gate` fails after the deploy. The scale watch runs here (it is a measurement of rivus itself, needs only Go).
+      # `gate` fails after the deploy. The scale watch is not run here (it needs the extractors of Dart and Rust): it is the artifact bench-scale-<lang> of CI.
       - name: Build the site
         id: site
         if: steps.artifacts.outputs.publish == 'true'
@@ -112,7 +112,7 @@ jobs:
           if [ -e "$RUNNER_TEMP/gate-failed" ]; then echo "gate_failed=true" >> "$GITHUB_OUTPUT"; fi
         env:
           PAGES_GATE_FAILED_FILE: ${{ runner.temp }}/gate-failed
-          SCALE_WATCH_FORCE: '1' # the CI run was a push (checked in the `if` of the job), and the scale watch runs on a push only
+          PAGES_REQUIRE_SCALE: '1' # the report of the scale watch is an artifact of CI (bench-scale-<lang>): without it nothing is published
       - if: steps.artifacts.outputs.publish == 'true'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - if: steps.artifacts.outputs.publish == 'true'

@@ -2,7 +2,7 @@
 # Checks scripts/ci/scale-watch.sh on Rust shapes: they are measured (rivus-bench gen-scale), every run has the time of rivus index and of rivus graph, and two
 # runs have the same counts of work. It needs the Rust extractor ($RIVUS_RUST_EXTRACTOR or rivus-rust on PATH), the pinned nightly's cargo, $RIVUS_UNSAFE_HOST_EXEC=1
 # and rivus-bench (scripts/bench/fetch.sh, or RIVUS_BENCH=<a checkout>). It is not a *_test.sh of scripts/ci/script-tests.sh, because the job of that script has no
-# Rust extractor: run it by hand (the job `pages` runs the same watch on every push to main). Usage: scripts/ci/scale-watch-rust-check.sh
+# Rust extractor: run it by hand (the job `bench-flow` runs the same watch for each language on every push to main). Usage: scripts/ci/scale-watch-rust-check.sh
 source "$(dirname "$0")/lib.sh"
 t=$(mktemp -d "$TMP_DIR/scale-watch-rust.XXXXXX")
 trap 'rm -rf "$t"' EXIT
