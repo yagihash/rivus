@@ -80,8 +80,12 @@ func checkOnlyCall(in *sg.Instr, depth int, onPath map[*sg.Func]bool) bool {
 	if in.Static != nil && !in.Static.Dep && len(in.Static.Blocks) > 0 {
 		return len(in.Dsts) == 0 && checkOnlyFunc(in.Static, depth+1, onPath)
 	}
-	// a function with no body: it must give a number or a bool, and have nothing to write into
+	// a function with no body, or a dependency (its body is read only for writes): it must give a number or a bool, and have
+	// nothing to write into
 	if len(in.Dsts) == 0 {
+		return false
+	}
+	if in.Static != nil && in.Static.Dep && len(in.Static.Blocks) > 0 && !depWritesNothing(in.Static, 0, map[*sg.Func]bool{}) {
 		return false
 	}
 	for _, a := range in.Args {
@@ -92,6 +96,38 @@ func checkOnlyCall(in *sg.Instr, depth int, onPath map[*sg.Func]bool) bool {
 	for _, d := range in.Dsts {
 		if d != nil && d.Class != ir.ClassNumber && d.Class != ir.ClassBool {
 			return false
+		}
+	}
+	return true
+}
+
+// depWritesNothing reports whether the body of a dependency's function writes nothing that outlives the call: no store to a
+// field, an element, a global or through a pointer, no closure, and every call in it is of a function that writes nothing
+// either (a static call, to a body that is read in the same way, or to none) or a builtin. Its signature alone (numbers in,
+// a number out) does not say so: a dependency can take a number and set a global. A call that is not static, or a body that
+// is deeper than maxCheckOnlyDepth, counts as writing.
+func depWritesNothing(fn *sg.Func, depth int, onPath map[*sg.Func]bool) bool {
+	if depth > maxCheckOnlyDepth || onPath[fn] {
+		return false
+	}
+	onPath[fn] = true
+	defer delete(onPath, fn)
+	for _, b := range fn.Blocks {
+		for _, in := range b.Instrs {
+			switch in.Op {
+			case ir.OpStore, ir.OpFieldStore, ir.OpIndexStore, ir.OpGlobalStore, ir.OpMakeClosure:
+				return false
+			case ir.OpCall:
+				if in.Callee == nil || in.Callee.Kind != ir.CalleeStatic {
+					return false
+				}
+				if builtinName(in) != "" || in.Callee.Symbol == "rt.rundefers" {
+					continue
+				}
+				if in.Static != nil && len(in.Static.Blocks) > 0 && !depWritesNothing(in.Static, depth+1, onPath) {
+					return false
+				}
+			}
 		}
 	}
 	return true
