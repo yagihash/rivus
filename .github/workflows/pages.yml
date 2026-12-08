@@ -5,16 +5,20 @@ name: pages
 # bench-flow-default-<lang>, and bench-scale-<lang>: the scale watch of the language, scripts/ci/bench-scale.sh). This runs when that CI run ends (workflow_run), merges the artifacts of the run (scripts/ci/pages-merge.sh) and builds the site from them
 # (scripts/ci/pages-build.sh). It is a Pages deployment of Actions, not a push to a branch. The history is the history.jsonl of the site that is published now: the
 # build fetches it and appends to it.
-# Only a CI run that is a push to main and ended in success or failure is looked at (a cancelled one never publishes: the site stays as it is). A failed run publishes too when it kept every
-# measurement artifact (a job that does not measure failed, e.g. a lint: the measurement is still whole, and a commit must not drop out of history.jsonl for it); the artifacts are uploaded only
-# by a measuring job that succeeded (the ratchet and the scale watch are before the upload), so "all of them are there" is the judgment on the measuring jobs. A failed run that lacks some does not publish (CI is red already, so this run is not).
-# A run whose commit is older than the last line of the published history.jsonl does not publish (workflow_run runs in the order CI ended, not the order of the commits). CI measures every push to main, but a
+# Only a CI run that is a push to main and succeeded publishes. A run that failed or was cancelled does not (the site stays as it is): the numbers of a red main are not published (the page could not
+# say that main was red), and the line of a commit whose CI failed in a job that does not measure is missing from history.jsonl, which the user accepted (a point of the trend is missing).
+# A run whose commit is older than the last line of the published history.jsonl does not publish either (workflow_run runs in the order CI ended, not the order of the commits). CI measures every push to main, but a
 # push that changed nothing the measurement reads (README.md, CHANGELOG.md, renovate.json, LICENSE, the other workflows ...: scripts/ci/pages-paths.sh) is not published: no line in history.jsonl for it.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
+
+# every `run` step is `bash --noprofile --norc -eo pipefail` (the default of a step without `shell:` is `bash -e`, with no pipefail)
+defaults:
+  run:
+    shell: bash
 
 # the permissions of each job below; actions: read (the artifacts of the CI run) is added to `build` only
 permissions: {}
@@ -25,11 +29,11 @@ concurrency:
 
 jobs:
   build:
-    # the CI run is a push to main and it ended in success or failure (the artifacts below decide whether the measurement is whole) (the same check on the event, the branch and the conclusion as the filter `branches` above, which also matches a pull request from a branch named main of a fork)
+    # the CI run is a push to main and it succeeded (the same check on the event, the branch and the conclusion as the filter `branches` above, which also matches a pull request from a branch named main of a fork)
     if: >-
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
-      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')
+      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -61,14 +65,9 @@ jobs:
           names=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" --jq '.artifacts[].name')
           want=""
           for l in $BENCH_LANGS; do want="$want bench-flow-$l bench-combos-$l bench-flow-default-$l bench-scale-$l"; done
-          conclusion=${CONCLUSION}
           have=0 missing=""
           for n in $want; do if grep -qx "$n" <<<"$names"; then have=$((have + 1)); else missing="$missing $n"; fi; done
-          if [ -n "$missing" ] && [ "$conclusion" = failure ]; then
-            echo "CI run $RUN_ID failed and lacks the artifacts:$missing: nothing is published" >&2
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          elif [ "$have" -eq 0 ]; then
+          if [ "$have" -eq 0 ]; then
             echo "error: CI run $RUN_ID has no measurement artifacts" >&2
             exit 1
           elif [ -n "$missing" ]; then
@@ -96,7 +95,6 @@ jobs:
           echo "publish=true" >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
-          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
       - if: steps.artifacts.outputs.publish == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
