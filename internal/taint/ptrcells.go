@@ -358,7 +358,7 @@ func (s *state) aliasNote(pos ir.Pos) *Uncertainty {
 // pointer loaded from a cell): the ones that a pointer the cell does not have would not reach. Nothing when
 // the function has no ptrAlias.
 func (s *state) ptrAliasLocs(v *sg.Value) map[Loc]bool {
-	if len(s.ptrAlias) == 0 || v == nil {
+	if (len(s.ptrAlias) == 0 && len(s.aliasCalls) == 0) || v == nil { // aliasCalls: a call may hand back an argument (retAliasLocs)
 		return nil
 	}
 	alias, direct := map[Loc]bool{}, map[Loc]bool{}
@@ -380,12 +380,29 @@ func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg
 		}
 	}
 	in := v.Instr
+	if in != nil && !seen[v] && pointerLike(v) && len(in.Dsts) == 3 && in.Dsts[2] == v && in.Op == ir.OpCall && in.Callee != nil &&
+		(in.Callee.Symbol == symRangeNext || in.Callee.Symbol == symRangeNextS) && len(in.Args) >= 1 {
+		// the value of a range step: the pointee that the element cell holds is there only because of ptrAlias (elemPointees)
+		seen[v] = true
+		slots := suffix(s.locs(in.Args[0]), "[]")
+		add(direct, suffix(slots, "*"))
+		add(alias, s.elemPointees(slots))
+		return
+	}
 	if in == nil || seen[v] || len(in.Dsts) == 0 || in.Dsts[0] != v {
 		add(direct, s.locs(v))
 		return
 	}
 	seen[v] = true
 	switch {
+	case in.Op == ir.OpIndexLoad && pointerLike(v):
+		slots := suffix(s.locs(in.Args[0]), "[]")
+		add(direct, suffix(slots, "*"))
+		add(alias, s.elemPointees(slots))
+	case in.Op == ir.OpCall && in.Callee != nil && pointerLike(v) && len(s.retAliasLocs(in, v)) > 0 && !s.hasAliasArg(in):
+		// a function that hands back an object that it was given: the places of the argument are there only because of ptrAlias
+		add(direct, []Loc{{own(v), ""}})
+		add(alias, s.retAliasLocs(in, v))
 	case in.Op == sg.OpPhi && pointerLike(v):
 		for _, e := range in.Args {
 			s.splitAlias(e, alias, direct, seen)
@@ -406,6 +423,15 @@ func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg
 	default:
 		add(direct, s.locs(v))
 	}
+}
+
+// hasAliasArg says whether the call is one of the symbols whose result is an alias of an argument (computeLocs reads that before retAliasLocs).
+func (s *state) hasAliasArg(in *sg.Instr) bool {
+	if in.Callee.Symbol == symRangeStart {
+		return true
+	}
+	_, ok := s.eng.aliasArgs[in.Callee.Symbol]
+	return ok
 }
 
 // markAliased returns the locations of ls that are in the set, and the ones that are not.

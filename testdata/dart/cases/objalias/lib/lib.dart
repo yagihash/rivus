@@ -114,3 +114,33 @@ void routeC() {
   viaRoute(table, source());
   sink(st.last);
 }
+
+// an object that is read out of a list by an index (the pointees of the element cells, taint's elemPointees), and one that a function hands
+// back (the aliasRet of its summary, retAliasLocs): a write through it is a write to the object, and a flow that goes this way says pointer_alias
+void elemLoadF() {
+  final a = Stats();
+  final all = [a];
+  all[0].last = source();
+  sink(a.last);
+}
+
+void elemLoadC() {
+  final a = Stats();
+  final all = [Stats()];
+  all[0].last = source();
+  sink(a.last);
+}
+
+Stats same(Stats s) => s;
+
+void retAliasF() {
+  final a = Stats();
+  same(a).last = source();
+  sink(a.last);
+}
+
+void retAliasC() {
+  final a = Stats();
+  same(Stats()).last = source();
+  sink(a.last);
+}
