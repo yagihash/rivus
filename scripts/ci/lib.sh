@@ -47,6 +47,17 @@ go_test_verbose() {
   need_nonzero "tests that passed" "$n"
 }
 
+# bench_base_sha: the commit that a pull request is compared with. The checkout of a pull request is the merge commit (refs/pull/N/merge) of the head and
+# the main of that moment, while $BASE_SHA is the base the pull request was made on: main may have moved since. Compared with the old $BASE_SHA, the files
+# and the baseline that main took in meanwhile look like this change's. So when HEAD is a merge commit, its first parent (that main) is the base for both the
+# changed files and the baseline of the base; otherwise $BASE_SHA. (`cat-file -p` shows the parent lines of the commit object itself: in a shallow checkout
+# `rev-list --parents` hides them.)
+bench_base_sha() {
+  local parents
+  parents=$(git cat-file -p HEAD | sed -n 's/^parent //p')
+  if [ "$(printf '%s\n' "$parents" | grep -c .)" -eq 2 ]; then printf '%s\n' "$parents" | sed -n 1p; else printf '%s\n' "$BASE_SHA"; fi
+}
+
 # bench_ratchet_base <label> <baseline path> <rows.tsv> <benchcmp> <work dir> <missing: fail|skip>: the baseline against the baseline of the base
 # (`benchcmp ratchet -base`) of the jobs bench-flow and bench-flow-default. It sets $base_out (the text for summary.md) and $base_status (0 or the exit
 # status). Skipped on a push (no $BASE_SHA); in a pull request a baseline of the base that cannot be read fails, except that a base without the file is
@@ -62,13 +73,8 @@ bench_ratchet_base() {
     base_out="$label: skipped (no BASE_SHA: not a pull request)"
     return 0
   fi
-  # The checkout of a pull request is the merge commit (refs/pull/N/merge) of the head and the main of that moment, while $BASE_SHA is the base the pull
-  # request was made on: main may have moved since. Compared with the old $BASE_SHA, the files and the baseline that main took in meanwhile look like this
-  # change's. So when HEAD is a merge commit, its first parent (that main) is the base for both the changed files and the baseline of the base.
-  # (`cat-file -p` shows the parent lines of the commit object itself: in a shallow checkout `rev-list --parents` hides them.)
-  local sha=$BASE_SHA parents
-  parents=$(git cat-file -p HEAD | sed -n 's/^parent //p')
-  if [ "$(printf '%s\n' "$parents" | grep -c .)" -eq 2 ]; then sha=$(printf '%s\n' "$parents" | sed -n 1p); fi
+  local sha
+  sha=$(bench_base_sha)
   # a public repository: no credentials are needed. The checkout has depth 1, so the base commit is fetched.
   # A fetch that fails is FAIL in both jobs, on purpose (the older bench-flow-default skipped it: that hid a base that could not be read; <missing> is
   # only for a base that has no baseline file). The base commit is not at hand in a depth-1 checkout, so there is nothing to compare with without it.
@@ -102,4 +108,10 @@ bench_ratchet_base() {
   if [ -n "$changed" ]; then mode=$(printf '%s\n' "$changed" | "$ROOT/scripts/ci/bench-base-mode.sh"); fi
   if [ "$mode" = warn ] && [ "$cmd" = ratchet ]; then warn_args=(-warn -rows "$rows"); elif [ "$mode" = warn ]; then warn_args=(-warn); fi
   base_out=$("$benchcmp" "$cmd" -base "$base_file" -baseline "$baseline" ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?
+  # an entry of loosen.json that nothing used is only a line among the others: say it at the top of summary.md too (and as an annotation), so that it is removed
+  if grep -q 'an entry of scripts/bench/loosen.json was not used' <<<"$base_out"; then
+    echo "::warning::$label: an entry of scripts/bench/loosen.json was not used (remove it)" >&2
+    base_out="**WARNING: $label: an entry of scripts/bench/loosen.json was not used (remove it)**
+$base_out"
+  fi
 }
