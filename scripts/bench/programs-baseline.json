@@ -174,10 +174,10 @@
   "rust": {
     "cfgreader": {
       "flow": {
-        "silent_miss": 8,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 4
+        "match_caveat": 12
       },
       "calls": {
         "silent_miss": 0,
@@ -187,10 +187,10 @@
         "extra": 2
       },
       "flow_default": {
-        "silent_miss": 5,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 2
+        "match_caveat": 7
       }
     },
     "eventloop": {
