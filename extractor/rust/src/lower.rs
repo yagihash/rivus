@@ -1357,7 +1357,9 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 self.fmt_impl_call(&func, &sym, v, loads, pos);
             }
         }
-        self.emit("call", &[d], &vals, pos, json!({"callee": callee}));
+        if !self.try_branch(&callee, &vals, d, pos) {
+            self.emit("call", &[d], &vals, pos, json!({"callee": callee}));
+        }
         if !plain {
             self.write_place(dest, d, pos);
         }
@@ -1365,6 +1367,35 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             Some(t) => self.jump(t),
             None => self.f.blocks[self.cur].term = Some(json!({"kind": "unreachable"})),
         }
+    }
+
+    /// `Try::branch` of a `Result` or an `Option` (what `?` calls) written out: `Ok.0` (`Some.0`) goes to `Continue.0` of the `ControlFlow`, and `Err.0`
+    /// goes to `Err.0` of the residual that `Break.0` holds. The model of the call moves the taint with the path it has (`Ok.0`), and the code after the
+    /// call reads `Continue.0` and `Break.0`, which a path that is not there does not reach. Returns whether it wrote the call out.
+    fn try_branch(&mut self, callee: &Value, vals: &[usize], d: usize, pos: &Pos) -> bool {
+        if callee.get("symbol").and_then(Value::as_str) != Some("std::ops::Try::branch") || vals.len() != 1 {
+            return false;
+        }
+        let (ok, residual) = match self.f.locals[vals[0]].ty.as_str() {
+            "std::result::Result" => ("Ok.0", Some(("Err.0", "std::result::Result"))),
+            "std::option::Option" => ("Some.0", None),
+            // default-ok: not a Result or an Option: the call stays a call, and the model of Try::branch says what it does
+            _ => return false,
+        };
+        let r = vals[0];
+        self.emit("alloc", &[d], &[], pos, json!({"type": "std::ops::ControlFlow", "class": "struct"}));
+        let v = self.new_local("", None);
+        self.emit("field_load", &[v], &[r], pos, json!({"field": ok}));
+        self.emit("field_store", &[], &[d, v], pos, json!({"field": "Continue.0"}));
+        if let Some((err, ty)) = residual {
+            let e = self.new_local("", None);
+            self.emit("field_load", &[e], &[r], pos, json!({"field": err}));
+            let res = self.new_local("", None);
+            self.emit("alloc", &[res], &[], pos, json!({"type": ty, "class": "struct"}));
+            self.emit("field_store", &[], &[res, e], pos, json!({"field": err}));
+            self.emit("field_store", &[], &[d, res], pos, json!({"field": "Break.0"}));
+        }
+        true
     }
 
     /// A formatting macro (`format!`, `println!`, `write!`, `panic!`, `dbg!`) does not call the `fmt` of what it formats: it wraps `&x` with
