@@ -11,6 +11,11 @@ import (
 // of the fixture (dir) and, when the line of the place starts with "@", moves the place to the first following line that does not (an annotation of
 // one line; a place that is not at an annotation is as it was).
 func dartDeclPlace(dir string) func(Pos) Pos {
+	return dartDeclMover(dir, func(t string) bool { return strings.HasPrefix(t, "@") })
+}
+
+// dartDeclMover is the reading and the moving that dartDeclPlace and dartProgDeclPlace share; skip says, of a trimmed line, whether the place moves past it.
+func dartDeclMover(dir string, skip func(trimmed string) bool) func(Pos) Pos {
 	lines := map[string][]string{} // the file (fileKey: a path below dir) -> its lines (nil: not readable)
 	return func(p Pos) Pos {
 		ls, ok := lines[p.File]
@@ -21,7 +26,7 @@ func dartDeclPlace(dir string) func(Pos) Pos {
 			lines[p.File] = ls
 		}
 		line := p.Line
-		for line >= 1 && line <= len(ls) && strings.HasPrefix(strings.TrimSpace(ls[line-1]), "@") {
+		for line >= 1 && line <= len(ls) && skip(strings.TrimSpace(ls[line-1])) {
 			line++
 		}
 		if line == p.Line || line > len(ls) {
