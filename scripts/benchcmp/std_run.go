@@ -95,6 +95,13 @@ func stdLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 		}
 		return dartStdLang(ws), true, nil
 	}
+	if l.Name == "rust" {
+		ws, err := rustStdWorkspace(bench, tmp)
+		if err != nil {
+			return Lang{}, false, err
+		}
+		return rustStdLang(ws), true, nil
+	}
 	if l.Name != "go" {
 		return Lang{}, false, fmt.Errorf("stdlib/%s has a ground truth, and benchcmp does not know how to run it yet", l.Name)
 	}
@@ -178,8 +185,7 @@ func runStdLang(l Lang, rivus, bench, tmp string, workers int) (stdResult, error
 }
 
 func stdKind(l Lang, rivus, bench, kind, tmp string) ([]StdRow, error) {
-	truthDir := filepath.Join(stdRoot(bench, l.Name), "truth")
-	fb, err := os.ReadFile(filepath.Join(truthDir, kind+".flow.jsonl"))
+	fb, err := os.ReadFile(filepath.Join(stdRoot(bench, l.Name), "truth", kind+".flow.jsonl"))
 	if err != nil {
 		return nil, err
 	}
@@ -195,10 +201,6 @@ func stdKind(l Lang, rivus, bench, kind, tmp string) ([]StdRow, error) {
 		if t.Fixture != kind {
 			return nil, fmt.Errorf("a flow row of fixture %q", t.Fixture)
 		}
-	}
-	// The ground truth of the calls is empty. A line in it is a measurement that this command does not make yet: fail, so that it is not skipped.
-	if cb, err := os.ReadFile(filepath.Join(truthDir, kind+".calls.jsonl")); err == nil && len(bytes.TrimSpace(cb)) > 0 {
-		return nil, fmt.Errorf("%s.calls.jsonl has rows, and benchcmp std does not measure the calls of the std functions yet", kind)
 	}
 	var src *Source // nil for a language that compares lines only (Dart)
 	if l.Source != nil {

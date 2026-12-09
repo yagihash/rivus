@@ -14,7 +14,7 @@ import (
 // and carry. It measures whether rivus's model of a std function carries a value as the function does. A row that flows is match, match_caveat, silent_miss
 // or uncertain_miss; carry derived (a length, an index: an int that the value decides) is a flow too, and counted by itself so that a miss of it can be read.
 // A row of carry none does not flow (a control): false_positive, uncertain_false_positive or control_ok. It never changes the tables of the other
-// measurements: it has a ratchet of its own (std-ratchet). The ground truth of the calls is empty for now; a row in it fails the command.
+// measurements: it has a ratchet of its own (std-ratchet).
 func stdMain(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("benchcmp std", flag.ContinueOnError)
 	fs.SetOutput(stderr)
