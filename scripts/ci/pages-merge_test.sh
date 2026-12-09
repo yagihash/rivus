@@ -36,6 +36,10 @@ mkart() { # <artifacts dir> <lang> <rivus sha>
   printf '# rivus: the flow of values\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## default %s\n' "$sha" "$l" "$l" > "$d/summary.md"
 }
 for l in go dart rust; do mkart "$t/in" "$l" aaaa; done
+mkdir -p "$t/in/bench-std"
+printf 'lang\tkind\ngo\tstrings\n' > "$t/in/bench-std/rows.tsv"
+printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":["dart","rust"],"flow":{"go":{"kinds":{},"total":{"total":{"rows":1,"classes":{}},"carries":{}}}}}\n' > "$t/in/bench-std/std.json"
+printf '# rivus: the std functions\n\n- rivus: aaaa\n- rivus-bench: bbbb\n- languages: go,dart,rust\n\n## std\n' > "$t/in/bench-std/summary.md"
 scripts/ci/pages-merge.sh "$t/in" "$t/out" rust go dart >/dev/null 2>&1 || die "the merge failed"
 check "rows.tsv" "$(tr '\n' ' ' < "$t/out/rows.tsv")" 'lang	x dart	1 dart	2 go	1 go	2 rust	1 rust	2 '
 check "calls.json languages" "$(jq -c 'keys' "$t/out/calls.json")" '["dart","go","rust"]'
@@ -60,6 +64,8 @@ check "programs.json" "$(jq -c '[.languages, (.flow | keys), .calls.go.total.lin
 check "default programs.json" "$(jq -c '[.out_of_scope, .calls]' "$t/out/programs/default/programs.json")" '[{"dart":3,"go":3,"rust":3},null]'
 check "programs summary" "$(grep -c '^## programs ' "$t/out/programs/summary.md")" 3
 check "programs default summary" "$(grep -c '^## programs default' "$t/out/programs/default/summary.md")" 3
+check "std rows" "$(tr '\n' ' ' < "$t/out/std/rows.tsv")" 'lang	kind go	strings '
+check "std.json" "$(jq -c '[.languages, .no_truth]' "$t/out/std/std.json")" '[["go"],["dart","rust"]]'
 check "scale shapes" "$(jq -c '[.shapes[].name]' "$t/out/scale/scale.json")" '["dart-chain","go-chain","rust-chain"]'
 check "scale ok and seconds" "$(jq -c '[.ok, .elapsed_seconds]' "$t/out/scale/scale.json")" '[true,30]'
 check "scale times" "$(jq -c '.times' "$t/out/scale/scale.json")" '{"dart":"t","go":"t","rust":"t"}'
@@ -74,6 +80,8 @@ rm -rf "$t/in2"; cp -R "$t/in" "$t/in2"; rm -rf "$t/in2/bench-combos-rust-arg"
 ! scripts/ci/pages-merge.sh "$t/in2" "$t/o2" go dart rust >/dev/null 2>&1 || die "a missing artifact passed"
 rm -rf "$t/in7"; cp -R "$t/in" "$t/in7"; rm -rf "$t/in7/bench-programs-dart"
 ! scripts/ci/pages-merge.sh "$t/in7" "$t/o7" go dart rust >/dev/null 2>&1 || die "a missing artifact of the programs passed"
+rm -rf "$t/in9"; cp -R "$t/in" "$t/in9"; rm -rf "$t/in9/bench-std"
+! scripts/ci/pages-merge.sh "$t/in9" "$t/o9" go dart rust >/dev/null 2>&1 || die "a missing artifact of the std functions passed"
 rm -rf "$t/in8"; cp -R "$t/in" "$t/in8"; sed -i.bak 's/^- rivus: aaaa/- rivus: cccc/' "$t/in8/bench-programs-go/summary.md"
 ! scripts/ci/pages-merge.sh "$t/in8" "$t/o8" go dart rust >/dev/null 2>&1 || die "the programs of another commit passed"
 rm -rf "$t/in6"; cp -R "$t/in" "$t/in6"; rm -rf "$t/in6/bench-combos-go-ret"

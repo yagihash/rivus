@@ -9,6 +9,7 @@
 #                              <dir> is arg or ret, the direction a job measured: both are needed, and the two are merged into the one combos.json)
 #   bench-flow-default-<lang>  rows.tsv summary.md combos.json combo-rows.tsv                       -> <out>/default/
 #   bench-programs-<lang>      rows.tsv calls.tsv programs.json summary.md, default/{rows.tsv programs.json summary.md} (scripts/ci/bench-programs-measure.sh) -> <out>/programs/
+#   bench-std                  rows.tsv std.json summary.md (scripts/ci/bench-std-measure.sh: the std functions, every language in one artifact) -> <out>/std/
 #   bench-scale-<lang>         scale.json scale.md (scripts/ci/bench-scale.sh: the scale watch of the language) -> <out>/scale/ (the shapes of every language in one report)
 # The files are data (TSV, JSON, Markdown): nothing in the artifacts is run. A language with a missing artifact or file, a file that is empty, or a commit
 # that differs between the artifacts (the "- rivus:" and "- rivus-bench:" lines of summary.md) fails: a site must not mix two commits.
@@ -62,7 +63,8 @@ done
 rivus=$(sha_of "${flow[0]}/summary.md" rivus)
 bench=$(sha_of "${flow[0]}/summary.md" rivus-bench)
 [ -n "$rivus" ] && [ -n "$bench" ] || die "${flow[0]}/summary.md has no '- rivus:' or '- rivus-bench:' line"
-for d in "${flow[@]}" "${combos[@]}" "${dflt[@]}" "${progs[@]}"; do
+std=$in/bench-std
+for d in "${flow[@]}" "${combos[@]}" "${dflt[@]}" "${progs[@]}" "$std"; do
   need "$d/summary.md"
   check_sha "$d/summary.md" rivus "$rivus"
   check_sha "$d/summary.md" rivus-bench "$bench"
@@ -146,6 +148,10 @@ programs_json "${progs[@]/%//programs.json}" >"$out/programs/programs.json"
 programs_json "${progs[@]/%//default/programs.json}" >"$out/programs/default/programs.json"
 merged_summary "$out/programs/summary.md" "${progs[@]/%//summary.md}"
 merged_summary "$out/programs/default/summary.md" "${progs[@]/%//default/summary.md}"
+# the std functions (benchcmp std, one job for every language): as they are
+mkdir -p "$out/std"
+need "$std/rows.tsv"; need "$std/std.json"
+cp "$std/rows.tsv" "$std/std.json" "$std/summary.md" "$out/std/"
 # the scale watch: one report with the shapes of every language (ok only when every one is; "time" is the first language's (the field the page and history.jsonl read), "times" is the time of each language ({go, dart, rust}: the jobs measure at their own moment); the seconds are the sum of the jobs)
 mkdir -p "$out/scale"
 for d in "${scale[@]}"; do need "$d/scale.json"; need "$d/scale.md"; done

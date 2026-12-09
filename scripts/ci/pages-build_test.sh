@@ -360,4 +360,21 @@ check "rust: in the history" "$(jq -c '[(.langs | keys), .calls.langs.rust.edge]
 grep -q 'id="lang-rust"' "$t/siteR/index.html" || die "no card of rust"
 grep -q 'id="fl-rust"' "$t/siteR/index.html" || die "no filter for rust"
 grep -q 'id="calls-rust"' "$t/siteR/index.html" || die "no row of rust in the calls"
+# The std functions (benchcmp std, bench-std-measure.sh: std/std.json): coverage.json has the counts as they are, the page has the table (a row per kind and carry, and the total of the language),
+# and an artifact without them has null and no section.
+check "std without the file" "$(jq -c '.std' "$t/site/coverage.json")" null
+! grep -q 'id="std"' "$t/site/index.html" || die "a section of the std functions without std.json"
+mk "$t/sd" ssss; mkdir -p "$t/sd/std"
+printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":["dart"],"flow":{"go":{"kinds":{"strings<":{"total":{"rows":3,"classes":{"match":1,"silent_miss":1,"false_positive":1}},"carries":{"whole":{"rows":2,"classes":{"match":1,"silent_miss":1}},"none":{"rows":1,"classes":{"false_positive":1}}}}},"total":{"total":{"rows":3,"classes":{"match":1,"silent_miss":1,"false_positive":1}},"carries":{"whole":{"rows":2,"classes":{"match":1,"silent_miss":1}},"none":{"rows":1,"classes":{"false_positive":1}}}}}}}\n' > "$t/sd/std/std.json"
+scripts/ci/pages-build.sh "$t/sd" "$t/sitesd" >/dev/null 2>&1 || die "an artifact with std/std.json failed"
+check "std: silent_miss of a kind" "$(jq '.std.flow.go.kinds["strings<"].carries.whole.classes.silent_miss' "$t/sitesd/coverage.json")" 1
+sdi=$t/sitesd/index.html
+grep -q 'id="std-flow"' "$sdi" || die "no table of the std functions in the page"
+check "std: rows of the table (two kinds' carries and the two of the total)" "$(grep -o '<tr class="[a-z]*"><td>go</td><td>[^<]*\(<b>[^<]*</b>\)*[^<]*</td><td>[a-z]*</td>' "$sdi" | wc -l | tr -d ' ')" 4
+grep -q '<td>strings&lt;</td>' "$sdi" || die "the name of a kind is not escaped"
+grep -q 'href="latest/std/rows.tsv"' "$sdi" || die "no link to std/rows.tsv"
+grep -q 'まだ正解のない言語: dart' "$sdi" || die "the language with no ground truth is not said"
+printf '[]\n' > "$t/sd/std/std.json"
+! scripts/ci/pages-build.sh "$t/sd" "$t/sitesd2" >/dev/null 2>&1 || die "a std.json without flow passed"
+
 echo "pages-build_test: ok" >&2
