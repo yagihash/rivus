@@ -129,10 +129,10 @@ func TestLoadSourceXmod(t *testing.T) {
 
 // TestCheckCombosRatchetXmod: a job of the other module checks "<lang>:xmod" only, and the job of both directions fails when it is missing.
 func TestCheckCombosRatchetXmod(t *testing.T) {
-	base := CombosRatchetFile{"go": ComboLangBaseline{Contexts: map[string]ComboContextBaseline{"call": {Flow: &Baseline{Match: 1}, Calls: &ComboCallsBaseline{Edge: 1}}}},
+	base := CombosRatchetFile{"go": ComboLangBaseline{Contexts: map[string]ComboContextBaseline{"call": {Flow: &ProgFlowBaseline{Baseline: Baseline{Match: 1}}, Calls: &ComboCallsBaseline{Edge: 1}}}},
 		"go:xmod": ComboLangBaseline{Contexts: map[string]ComboContextBaseline{
-			"xmod":  {Flow: &Baseline{Match: 5}, Calls: &ComboCallsBaseline{Edge: 6}},
-			"xwork": {Flow: &Baseline{Match: 2}, Calls: &ComboCallsBaseline{Edge: 3}},
+			"xmod":  {Flow: &ProgFlowBaseline{Baseline: Baseline{Match: 5}}, Calls: &ComboCallsBaseline{Edge: 6}},
+			"xwork": {Flow: &ProgFlowBaseline{Baseline: Baseline{Match: 2}}, Calls: &ComboCallsBaseline{Edge: 3}},
 		}}}
 	now := measured(cloneCombos(t, base))
 	xmodOnly := measured(CombosRatchetFile{"go:xmod": base["go:xmod"]})
@@ -147,7 +147,7 @@ func TestCheckCombosRatchetXmod(t *testing.T) {
 	}
 	worse := cloneCombos(t, base)
 	c := worse["go:xmod"].Contexts["xwork"]
-	c.Flow = &Baseline{Match: 1}
+	c.Flow = &ProgFlowBaseline{Baseline: Baseline{Match: 1}}
 	worse["go:xmod"].Contexts["xwork"] = c
 	delete(worse, "go")
 	if got := strings.Join(checkCombosRatchetDir(base, measured(worse), []string{"go"}, dirXmod), "\n"); !strings.Contains(got, "go:xmod/xwork flow: match 2 -> 1 (worse)") {

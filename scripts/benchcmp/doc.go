@@ -242,7 +242,7 @@ rivus-bench has rows of "syntax x context" in combos/<lang>/ (combo-flow and com
 
 ## Ratchet of the combos
 
-scripts/bench/combos-baseline.json holds, per language and per context, the numbers of combos.json (`benchcmp combos -json`); `benchcmp combos-ratchet` judges them. The rules are those of the two ratchets above, per context.
+scripts/bench/combos-baseline.json holds, per language and per context, the numbers of combos.json (`benchcmp combos -json`); `benchcmp combos-ratchet` judges them. The rules are those of the two ratchets above, per context. The `flow` and `flow_default` of a context also hold control_ok (a control that rivus does not report), judged as match is: a precision lost to an approximation that reports a control with a caveat shows as fewer (fails), and more fails until the baseline is rewritten. It is in every direction (arg, ret, xmod, async) and every language.
 
 	{"go": {"extra": 0, "contexts": {"call": {"flow": {"silent_miss": 0, "false_positive": 0, "match": 0, "match_caveat": 0},
 	                                          "calls": {"silent_miss": 0, "implicit_no_edge": 0, "edge": 0, "implicit_edge": 0, "static_silent_miss": 0, "static_edge": 0}}, ...}}}
