@@ -116,6 +116,7 @@ pub fn register_all() {
     c::rust::closure_fnonce::register();
     c::rust::deref::register();
     c::rust::display_format::register();
+    c::rust::fmt_macro_impl::register();
     c::rust::drop_::register();
     c::rust::dyn_vs_mono::register();
     c::rust::from_into::register();

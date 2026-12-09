@@ -338,6 +338,16 @@ fn is_smart_pointer(ty: &Ty) -> bool {
     false
 }
 
+/// How many references a type is: `&&P` is 2.
+fn ref_depth(ty: &Ty) -> usize {
+    let (mut t, mut n) = (*ty, 0);
+    while let TyKind::RigidTy(RigidTy::Ref(_, inner, _)) = t.kind() {
+        t = inner;
+        n += 1;
+    }
+    n
+}
+
 /// The identity of a type for the IR: the path of a struct or an enum without
 /// its type arguments, `&` and `*` kept: `axum::extract::Query<P>` is
 /// `axum::extract::Query`, the type a rule names.
@@ -1027,8 +1037,20 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 self.emit("unop", &[d], &[x], pos, json!({"operator": o}));
                 d
             }
-            Rvalue::Cast(_, a, t) => {
+            Rvalue::Cast(kind, a, t) => {
                 let x = self.operand(a, pos);
+                // `&P` made `&dyn Debug` (`dbg!` does it before it formats): see `fmt_impls_of`
+                if matches!(kind, CastKind::PointerCoercion(PointerCoercion::Unsize)) {
+                    if let Ok(from) = a.ty(self.body.locals()) {
+                        for tr in ["Debug", "Display"] {
+                            if format!("{}", t) == format!("&dyn std::fmt::{}", tr) {
+                                if let Some(f) = self.fmt_impl_of_type(tr, &from) {
+                                    self.fmt_impl_call(&f, &format!("std::fmt::{}::fmt", tr), x, ref_depth(&from).saturating_sub(1), pos);
+                                }
+                            }
+                        }
+                    }
+                }
                 let d = out(self);
                 self.emit("convert", &[d], &[x], pos, json!({"operator": "convert", "type": type_id(t)}));
                 d
@@ -1199,10 +1221,15 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         let fty = func.ty(self.body.locals()).ok();
         let ret_ty = dest.ty(self.body.locals()).ok();
         let mut callee = json!({"kind": "value"});
+        // the `fmt` of the type that a formatting macro hands to std (`Argument::new_display::<T>(&x)`): see `fmt_impls_of`
+        let mut fmt_impls: Vec<(usize, String, String, usize)> = Vec::new();
         match fty.as_ref().map(|t| t.kind()) {
             Some(TyKind::RigidTy(RigidTy::FnDef(def, gargs))) => {
                 let def_name = clean_symbol(&def.name());
                 let resolved = resolve(def, &gargs);
+                if let Some(i) = resolved.as_ref() {
+                    fmt_impls = self.fmt_impls_of(&def_name, i, &gargs);
+                }
                 let virtual_call = resolved.as_ref().map(|i| matches!(i.kind, InstanceKind::Virtual { .. })).unwrap_or(false);
                 let inst = resolved.as_ref().map(|i| i.name());
                 // the function that holds the code, named as the definition names it (in every crate)
@@ -1325,6 +1352,11 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         }
         let plain = dest.projection.is_empty() && !self.cells.contains(&dest.local);
         let d = if plain { self.var[dest.local] } else { self.new_local("", ret_ty.as_ref()) };
+        for (i, func, sym, loads) in fmt_impls {
+            if let Some(v) = vals.get(i).copied() {
+                self.fmt_impl_call(&func, &sym, v, loads, pos);
+            }
+        }
         self.emit("call", &[d], &vals, pos, json!({"callee": callee}));
         if !plain {
             self.write_place(dest, d, pos);
@@ -1333,6 +1365,101 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             Some(t) => self.jump(t),
             None => self.f.blocks[self.cur].term = Some(json!({"kind": "unreachable"})),
         }
+    }
+
+    /// A formatting macro (`format!`, `println!`, `write!`, `panic!`, `dbg!`) does not call the `fmt` of what it formats: it wraps `&x` with
+    /// `Argument::new_display::<T>(&x)` (or `new_debug`, `new_lower_hex`, ...), which holds the function pointer `<T as Display>::fmt`, and std
+    /// calls it later, in code that is not lowered. `assert_eq!` does the same for both sides when it fails: `assert_failed::<T, U>(kind, &l, &r, ..)`
+    /// turns them into `&dyn Debug`. When the impl is one of the crate, the call of it (the value, and a formatter that holds nothing) is written
+    /// where the value is handed over. Returns, for each, the index of the argument that is the value, the impl and the symbol of the trait method.
+    fn fmt_impls_of(&self, def_name: &str, inst: &Instance, gargs: &GenericArgs) -> Vec<(usize, String, String, usize)> {
+        let tys: Vec<Ty> = gargs.0.iter().filter_map(|g| if let GenericArgKind::Type(t) = g { Some(*t) } else { None }).collect();
+        if def_name == "std::panicking::assert_failed" {
+            let mut out = Vec::new();
+            for (i, t) in tys.iter().take(2).enumerate() {
+                if let Some(f) = self.fmt_impl_of_type("Debug", t) {
+                    out.push((i + 1, f, "std::fmt::Debug::fmt".to_string(), ref_depth(t)));
+                }
+            }
+            return out;
+        }
+        let Some(kind) = def_name.strip_prefix("std::fmt::rt::Argument::new_") else { return vec![] };
+        let tr = match kind {
+            "display" => "Display",
+            "debug" => "Debug",
+            "octal" => "Octal",
+            "lower_hex" => "LowerHex",
+            "upper_hex" => "UpperHex",
+            "binary" => "Binary",
+            "pointer" => "Pointer",
+            "lower_exp" => "LowerExp",
+            "upper_exp" => "UpperExp",
+            // default-ok: not a syntax kind: a constructor of std that is not one of the formatting traits
+            _ => return vec![],
+        };
+        let sym = format!("std::fmt::{}::fmt", tr);
+        let suffix = format!(" as std::fmt::{}>::fmt", tr);
+        // the body of the wrapper, for this `T`, names the pointer
+        let mut found: Vec<String> = match inst.body() {
+            Some(body) => fns_named_by(&body).into_iter().filter(|n| n.ends_with(&suffix) && self.cx.bodies.contains(n)).collect(),
+            None => vec![],
+        };
+        found.sort();
+        found.dedup();
+        if let [one] = found.as_slice() {
+            return vec![(0, one.clone(), sym, 0)];
+        }
+        // `dbg!` formats `&tmp`: `T` is `&P`, whose impl is the one of std that forwards to the impl of `P`
+        match tys.last().and_then(|t| self.fmt_impl_of_type(tr, t)) {
+            Some(f) => vec![(0, f, sym, tys.last().map_or(0, ref_depth))],
+            None => vec![],
+        }
+    }
+
+    /// The impl of a formatting trait of the crate for a type, by the head of the type once the references are taken off (the smallest name
+    /// when several impls share the head, as `drop_impl_of` does).
+    fn fmt_impl_of_type(&self, tr: &str, ty: &Ty) -> Option<String> {
+        let mut t = *ty;
+        while let TyKind::RigidTy(RigidTy::Ref(_, inner, _)) = t.kind() {
+            t = inner;
+        }
+        let TyKind::RigidTy(RigidTy::Adt(..)) = t.kind() else { return None };
+        let id = type_id(&t);
+        let want = id.split('<').next().unwrap_or(&id);
+        let tail = format!(" as std::fmt::{}>::fmt", tr);
+        self.cx
+            .bodies
+            .iter()
+            .filter(|n| n.starts_with('<') && n.ends_with(&tail))
+            .filter(|n| {
+                let inner = &n[1..n.len() - tail.len()];
+                inner.split('<').next().unwrap_or(inner) == want
+            })
+            .min()
+            .cloned()
+    }
+
+    /// The call of the `fmt` of `func` on `recv`, a pointer to a value that is behind `loads` more references than `fmt` takes (`&&P`, for the
+    /// impl of `P`: the impl of std for `&P` forwards to it).
+    fn fmt_impl_call(&mut self, func: &str, sym: &str, mut recv: usize, loads: usize, pos: &Pos) {
+        // the type of what is read, so that the analysis knows it is a pointer: taken from the local that is read
+        let mut ty = self.f.locals[recv].ty.clone();
+        for _ in 0..loads {
+            let d = self.new_local("", None);
+            if let Some(inner) = ty.strip_prefix('&') {
+                ty = inner.strip_prefix("mut ").unwrap_or(inner).to_string();
+                self.f.locals[d].ty = ty.clone();
+                if ty.starts_with('&') {
+                    self.f.locals[d].class = "pointer";
+                }
+            }
+            self.emit("load", &[d], &[recv], pos, json!({}));
+            recv = d;
+        }
+        let f = self.new_local("", None);
+        self.emit("const", &[f], &[], pos, json!({"const": {"kind": "nil"}}));
+        let d = self.new_local("", None);
+        self.emit("call", &[d], &[recv, f], pos, json!({"callee": {"kind": "static", "func": func, "symbol": sym}}));
     }
 
     /// The call of `<T as Drop>::drop(&mut place)` for a type of the crate that has one.
