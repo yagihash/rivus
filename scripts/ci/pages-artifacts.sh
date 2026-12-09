@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Prints the names of the artifacts a CI run of this commit keeps on a push to main (one per line), for the languages given.
+# Usage: scripts/ci/pages-artifacts.sh <lang>...
+# pages.yml runs this from the checkout of the commit CI measured, not from main's pages.yml: workflow_run always runs main's pages.yml, so a list inside it
+# would be applied to a commit from before an artifact was added (and fail for an artifact that commit never made). Add an artifact here, in the same commit as ci.yml.
+set -euo pipefail
+[ "$#" -gt 0 ] || { echo "usage: $0 <lang>..." >&2; exit 2; }
+for l in "$@"; do
+  for n in "bench-flow-$l" "bench-combos-$l-arg" "bench-combos-$l-ret" "bench-combos-$l-xmod" "bench-flow-default-$l" "bench-programs-$l" "bench-scale-$l"; do echo "$n"; done
+done
+echo bench-std
