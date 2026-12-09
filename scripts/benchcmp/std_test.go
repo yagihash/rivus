@@ -1,0 +1,67 @@
+package main
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+func stdRow(kind, carry, id string, flow bool, c Class) StdRow {
+	return StdRow{Row: Row{Lang: "go", Truth: Truth{ID: id, Flow: flow, Fixture: kind}, Class: c}, Kind: kind, Carry: carry}
+}
+
+func TestCountStdAndRatchet(t *testing.T) {
+	rows := []StdRow{
+		stdRow("strings", "whole", "a", true, Match),
+		stdRow("strings", "whole", "b", true, SilentMiss),
+		stdRow("strings", "derived", "c", true, UncertainMiss),
+		stdRow("strings", "none", "d", false, FalsePositive),
+		stdRow("errors", "none", "e", false, ControlOK),
+	}
+	j := countStd([]stdResult{{Lang: "go", Rows: rows}, {Lang: "dart", NoTruth: true}})
+	lc := j.Flow["go"]
+	if c := lc.Kinds["strings"].Carries["whole"]; c.Rows != 2 || c.Classes["match"] != 1 || c.Classes["silent_miss"] != 1 {
+		t.Fatalf("whole %+v", c)
+	}
+	if lc.Total.Total.Rows != 5 || lc.Total.Carries["none"].Rows != 2 || len(j.NoTruth) != 1 {
+		t.Fatalf("total %+v", lc.Total)
+	}
+	var js, w1, w2 bytes.Buffer
+	if err := WriteStdJSON(&js, j); err != nil {
+		t.Fatal(err)
+	}
+	now, err := ReadStdCounts(&js)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := now.File
+	if bad := CheckStdRatchet(base, now, []string{"go", "dart"}); len(bad) != 0 {
+		t.Fatalf("same counts: %v", bad)
+	}
+	worse := StdRatchetFile{"go": {"strings": {"whole": {SilentMiss: 0, Match: 1}}}}
+	worseNow := stdMeasured{File: StdRatchetFile{"go": {"strings": {"whole": {SilentMiss: 1, Match: 1}}}}}
+	if bad := CheckStdRatchet(worse, worseNow, []string{"go"}); len(bad) == 0 || !strings.Contains(strings.Join(bad, "\n"), "go/strings whole: silent_miss 0 -> 1 (worse)") {
+		t.Fatalf("worse: %v", bad)
+	}
+	if bad := CheckStdRatchet(worseNow.File, worse2(), []string{"go"}); len(bad) == 0 {
+		t.Fatal("better count passed")
+	}
+	for _, w := range []*bytes.Buffer{&w1, &w2} {
+		if err := WriteStdTSV(w, []stdResult{{Lang: "go", Rows: rows}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if w1.String() != w2.String() || strings.Count(w1.String(), "\n") != 6 {
+		t.Fatalf("tsv:\n%s", w1.String())
+	}
+}
+
+func worse2() stdMeasured {
+	return stdMeasured{File: StdRatchetFile{"go": {"strings": {"whole": {SilentMiss: 0, Match: 1}}}}}
+}
+
+func TestReadStdTagsNeedsKind(t *testing.T) {
+	if _, err := readStdTags([]byte(`{"id":"x"}` + "\n")); err == nil {
+		t.Fatal("a row without std_kind was read")
+	}
+}

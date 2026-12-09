@@ -141,3 +141,9 @@ footer { margin-top: 48px; color: var(--mute); font-size: 14px; }
 #programs-flow tr.sum td, #programs-flow-default tr.sum td, #programs-control tr.sum td, #programs-control-default tr.sum td, #programs-calls tr.sum td { border-bottom: 2px solid var(--ink); font-weight: 600; }
 #programs-flow td.bar, #programs-flow-default td.bar { width: 18%; min-width: 140px; vertical-align: middle; }
 #programs-flow th .sw, #programs-flow-default th .sw, #programs-control th .sw, #programs-control-default th .sw { margin: 0; }
+/* the section of the std functions (std.jq): the same table as the programs, one row per kind and carry */
+#std-flow { margin-top: 8px; }
+#std-flow tr.first td, #std-flow tr.sumfirst td { border-top: 2px solid var(--rule); }
+#std-flow tr.sum td, #std-flow tr.sumfirst td { font-weight: 600; }
+#std-flow td.bar { width: 18%; min-width: 140px; vertical-align: middle; }
+#std-flow th .sw { margin: 0; }

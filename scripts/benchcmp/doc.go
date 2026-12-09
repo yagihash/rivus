@@ -8,6 +8,7 @@ benchcmp compares the output of `rivus analyze` and `rivus graph calls` with the
 	benchcmp calls -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-tsv FILE] [-summary FILE] [-json FILE]   the calls
 	benchcmp combos -bench <rivus-bench> [-rivus rivus] [-lang go,dart] [-dir arg|ret|both] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]
 	benchcmp programs -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]
+	benchcmp std -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-tsv FILE] [-json FILE] [-summary FILE]
 	benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baseline.json] [-langs L] [-update]
 	benchcmp ratchet -base <baseline.json of the base> [-baseline ...] [-warn [-rows rows.tsv]]
 	benchcmp calls-ratchet -counts calls.json [-baseline scripts/bench/calls-baseline.json] [-langs L] [-update]
@@ -16,12 +17,20 @@ benchcmp compares the output of `rivus analyze` and `rivus graph calls` with the
 	benchcmp combos-ratchet -base <combos-baseline.json of the base> [-baseline ...] [-warn]
 	benchcmp programs-ratchet -counts programs.json [-baseline scripts/bench/programs-baseline.json] [-langs L] [-default-flags] [-update]
 	benchcmp programs-ratchet -base <programs-baseline.json of the base> [-baseline ...] [-warn]
+	benchcmp std-ratchet -counts std.json [-baseline scripts/bench/std-baseline.json] [-langs L] [-update]
+	benchcmp std-ratchet -base <std-baseline.json of the base> [-baseline ...] [-warn]
 
 The truth directory holds <fixture>.flow.jsonl; the results directory holds <fixture>.json, the output of `rivus analyze` on that fixture. -results needs -bench (or $RIVUS_BENCH), because the correction of the places (below) needs the source of the fixtures. -tsv writes a line per row (columns lang, fixture, kind, id, func, source, sink, flow, implicit, class, line_only, approx, uncertainty_kinds, type, sink_type, ordered by lang, fixture, id; scripts/ci/pages-build.sh reads the first columns by position, so a new column goes last). -summary writes the Markdown counts per language, kind and class (the standard output by default, "-" is the standard output too, empty writes none).
 
 A measurement that a clock limit changed (-func-timeout and the like) is a failure: when `stats` of the output has load_dependent true, func_timeouts or run_timeouts of 1 or more, or timed_out true (an old rivus without load_dependent is judged by the counts), the language exits non-zero, prints no counts, and `ratchet -update` writes no baseline. The result would depend on the load of the machine and would not be deterministic. The message names the fixtures and the counts of `stats`.
 
 The files that start the measurement: `make bench-flow` and `make bench-calls` (scripts/bench/flow.sh and calls.sh) run it in the commit of rivus-bench named by scripts/bench/rivus-bench.version, and scripts/ci/bench-flow.sh, bench-flow-default.sh, bench-combos-measure.sh and bench-combos.sh run it in CI. Every measurement here passes the flags of rivusFlags, which include -numeric-taint; only -default-flags leaves it out.
+
+# The std functions
+
+`benchcmp std` measures the model of the standard library: the fixtures of rivus-bench's `stdlib/<lang>/<kind>/` (kind: strings, format, encoding, errors) call one std function and nothing else, and the ground truth (`stdlib/<lang>/truth/<kind>.flow.jsonl`) says what the real function does with the value, decided by running it. A fixture is a package main of the module of rivus-bench, as a fixture of fixtures/go is, so the rules and the places are those of the flows. Each row says its function (`std_func`, `std_pkg`) and its `carry`: `whole` (the sink holds the source string), `part` (a piece of it), `derived` (an int that the value decides: a length, an index; a flow, counted by itself so that its misses can be read) and `none` (the result does not depend on the source: a control, `flow: false`). The classes are those of the flows, counted per language, kind and carry (std.json, rows.tsv with the function of every row). A language that has no `stdlib/` tree in the checkout is reported as having no ground truth and is not measured; a calls ground truth with rows is an error (it is empty, and the command does not measure it). It is measured with the flags of `bench-flow` (with -numeric-taint: a derived row is an int); the default flags are not measured.
+
+The ratchet (`scripts/bench/std-baseline.json`, `benchcmp std-ratchet`, `scripts/ci/bench-std.sh`) keeps silent_miss, false_positive, match and match_caveat of every language, kind and carry as the ratchet of the flows does, and a carry is its own entry so that a gain in one cannot hide a loss in another. The job bench-std (scripts/ci/bench-std-measure.sh) runs it for every language in one job; a language that needs an extractor gets the steps of bench-programs when its fixtures come.
 
 # Types of the values
 
