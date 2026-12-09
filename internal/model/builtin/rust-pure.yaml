@@ -47,33 +47,22 @@ propagators:
     pure: true
   - symbol: std::result::Result::is_err
     pure: true
-  # a comparison makes a bool of its arguments: with -numeric-taint the bool is followed (`(a < b) as i64`), without it a bool is not
-  # (as for the comparison of two numbers, a BinaryOp, in internal/taint/transfer.go). A type of the project that implements the trait says it by
-  # its own body (flows_unless_body); the model is for the types whose body is not read (String, &str, Vec)
   - symbol: std::cmp::PartialEq::eq
-    flows: [{from: args, to: result}]
-    flows_unless_body: true
+    pure: true
   - symbol: std::cmp::PartialEq::ne
-    flows: [{from: args, to: result}]
-    flows_unless_body: true
+    pure: true
   - symbol: std::cmp::PartialOrd::partial_cmp
-    flows: [{from: args, to: result}]
-    flows_unless_body: true
+    pure: true
   - symbol: std::cmp::PartialOrd::lt
-    flows: [{from: args, to: result}]
-    flows_unless_body: true
+    pure: true
   - symbol: std::cmp::PartialOrd::le
-    flows: [{from: args, to: result}]
-    flows_unless_body: true
+    pure: true
   - symbol: std::cmp::PartialOrd::gt
-    flows: [{from: args, to: result}]
-    flows_unless_body: true
+    pure: true
   - symbol: std::cmp::PartialOrd::ge
-    flows: [{from: args, to: result}]
-    flows_unless_body: true
+    pure: true
   - symbol: std::cmp::Ord::cmp
-    flows: [{from: args, to: result}]
-    flows_unless_body: true
+    pure: true
   # min and max give one of their arguments (an Ord: a String as well as a number): the result is made of the arguments (a
   # number that comes out stops where a number does)
   - symbol: std::cmp::min

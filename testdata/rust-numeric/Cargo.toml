@@ -1,6 +1,0 @@
-[package]
-name = "rust_numeric"
-version = "0.0.0"
-edition = "2021"
-
-[workspace]

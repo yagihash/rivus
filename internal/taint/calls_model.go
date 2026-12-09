@@ -123,12 +123,6 @@ func (s *state) applyModel(cc *callCtx) {
 			// ... but a function that is pure may still move the elements it was given (a sort)
 			s.mixElems(cc)
 		} else if len(p.Flows) > 0 {
-			if p.FlowsUnlessBody {
-				// the callees' bodies of the project say what happens (the join of calls.go reads them): nothing is added here
-				if fns, _ := s.callees(cc.in); hasOwnBody(fns) {
-					continue
-				}
-			}
 			s.applyFlows(cc, p.Flows, nil, "", modelRef(cc.sym, model.RolePropagator, p.Provenance))
 			s.noteNumericStopOfUncovered(cc, p.Flows)
 		}
