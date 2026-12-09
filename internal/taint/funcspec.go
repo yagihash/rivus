@@ -1,0 +1,273 @@
+package taint
+
+// A function that calls a function value it reads from what it was given, analysed with the function values that a
+// caller gives it.
+//
+// The summary of a function says what flows from its parameters, and a call of a value that was read from a parameter
+// (a function kept in a field of the object it was given: `saved()`, `r.h(ev)`, `next(ev)`) has no function to apply
+// when the summary is made: the functions are in the cells of the caller (funccells.go). So the summary says which
+// parameters hold a function value that the function calls (Summary.FuncCallParams), and a caller whose argument holds
+// functions (the elements of funcLabel, at which step of the argument) has the callee analysed again with those
+// elements put in the cells of the parameters: the call of the value finds them as it finds the ones that the function
+// made itself, and the summary that comes of it, which has what the called functions do, is applied at the call
+// instead of the general one. What the called function reads of its parameters (and of what a closure captured,
+// capcells.go) stays symbolic, and the caller's cells fill it in, as for any summary: only the function values are given.
+//
+// The analysis is made once for a function and the function values given (specKey) and is kept while the summaries it
+// read are the same (specEntry); the functions that used it are analysed again when one of them changes
+// (Engine.specUsers). It reads the summaries of the other functions as the engine has them, and writes nothing else:
+// the findings, the notes and the cells of this analysis are dropped (the findings are made where the summary is
+// applied). The depth (maxSpecDepth: a function that is given functions and passes them on) and the number of
+// analyses of one function (maxSpecPerFunc) are limited; beyond them the general summary is applied, as before (the
+// functions that the call may reach are not followed there: a limit of rivus').
+//
+// What this does not follow: a write that a called function makes through an object that was stored in a field or a list
+// (the constructor of `Quiet(st)` keeps a copy of what `st` holds under "/st/*", ptrcells.go: only a program with closure
+// environments remembers where the pointer pointed), is not seen by whoever reads the same object through another holder
+// (the reader of `st.last`, the `db` that a closure captured and that the repository holds, the receivers of a list that a
+// function calls through). The function values are found; the aliasing of the objects the called functions read and write
+// is a limit of the cells, not of the functions that are called. The programs of rivus-bench (`benchcmp programs`) that
+// stay silent for it are the rows that name such a holder.
+
+import (
+	"sort"
+	"strings"
+
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+const (
+	// maxSpecDepth is how many functions deep the function values are passed on to be analysed with.
+	maxSpecDepth = 4
+	// maxSpecPerFunc is how many analyses (function values given) a function keeps.
+	maxSpecPerFunc = 8
+	// maxSpecSeeds is how many function values one analysis is given.
+	maxSpecSeeds = 64
+)
+
+// funcSeed is a function value given to a parameter: the step of the parameter's cell that holds it, and the function.
+type funcSeed struct {
+	param int
+	path  string
+	id    string
+}
+
+// specCtx is what the analysis of a function with function values given has.
+type specCtx struct {
+	seeds []funcSeed
+	depth int
+	// deps are the summaries that the analysis read (the function and the signature it had), with those that the
+	// analyses it made read
+	deps map[*sg.Func]string
+}
+
+type specEntry struct {
+	sum  *Summary
+	deps map[*sg.Func]string
+}
+
+// sumOf is the summary of a function as the engine has it, and what an analysis with function values given read.
+func (s *state) sumOf(fn *sg.Func) *Summary {
+	sum := s.eng.summaryOf(fn)
+	if s.spec != nil && sum != nil {
+		s.spec.deps[fn] = sum.Sig
+	}
+	return sum
+}
+
+// noteFuncParams records the parameters that the cell of the called value is made of: a caller that gives functions
+// there has this function analysed with them.
+func (s *state) noteFuncParams(called *sg.Value) {
+	for _, f := range s.flatten(s.locs(called)) {
+		if f.E.Kind == Param {
+			if s.funcParams == nil {
+				s.funcParams = map[int]bool{}
+			}
+			s.funcParams[int(f.E.Param)] = true
+		}
+	}
+}
+
+// seedSpec puts the function values that the analysis was given in the cells of the parameters.
+func (s *state) seedSpec() {
+	if s.spec == nil {
+		return
+	}
+	params := append(append([]*sg.Value(nil), s.fn.Params...), s.fn.FreeVars...)
+	for _, sd := range s.spec.seeds {
+		if sd.param >= len(params) {
+			continue
+		}
+		v := params[sd.param]
+		s.add(Loc{own(v), sd.path}, RealElem(funcLabel, funcOrigin+sd.id), s.origin(v.Pos, "function value: given to the parameter"))
+	}
+}
+
+// funcSeedsOf are the function values that the arguments at the parameters hold, with the steps they are at.
+func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
+	var out []funcSeed
+	seen := map[funcSeed]bool{}
+	for _, i := range params {
+		if i >= len(argv) || argv[i] == nil {
+			continue
+		}
+		for _, l := range s.locs(argv[i]) {
+			cm := s.cells[l.Root]
+			for _, p := range s.pathsOf(l.Root, cm) {
+				rel := ""
+				switch {
+				case p == l.Path || strings.HasPrefix(p, l.Path+"/"):
+					rel = p[len(l.Path):]
+				case p == "" || strings.HasPrefix(l.Path, p+"/"):
+					// what a cell above holds is read below it too (a function value that was put in the whole of an object)
+				default:
+					continue
+				}
+				for e := range cm[p] {
+					if !isFuncElem(e) {
+						continue
+					}
+					sd := funcSeed{i, rel, strings.TrimPrefix(e.Origin(), funcOrigin)}
+					if !seen[sd] {
+						seen[sd] = true
+						out = append(out, sd)
+					}
+				}
+			}
+		}
+	}
+	sort.Slice(out, func(a, b int) bool {
+		x, y := out[a], out[b]
+		if x.param != y.param {
+			return x.param < y.param
+		}
+		if x.path != y.path {
+			return x.path < y.path
+		}
+		return x.id < y.id
+	})
+	return out
+}
+
+func specKey(fn *sg.Func, seeds []funcSeed) string {
+	var b strings.Builder
+	b.WriteString(fn.ID)
+	for _, sd := range seeds {
+		b.WriteString("\x00")
+		b.WriteString(itoa(sd.param))
+		b.WriteString("\x01")
+		b.WriteString(sd.path)
+		b.WriteString("\x01")
+		b.WriteString(sd.id)
+	}
+	return b.String()
+}
+
+// specSummary is the summary to apply for a call of fn: the one that the analysis of fn with the function values that
+// the arguments hold has, or sum itself when the arguments hold none or a limit is met.
+func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summary {
+	if len(sum.FuncCallParams) == 0 || !s.funcCellsOn() || fn.Dep || !isDartFunc(fn.ID) {
+		return sum
+	}
+	depth := 0
+	if s.spec != nil {
+		depth = s.spec.depth
+	}
+	if depth >= maxSpecDepth {
+		return sum
+	}
+	seeds := s.funcSeedsOf(argv, sum.FuncCallParams)
+	if len(seeds) == 0 || len(seeds) > maxSpecSeeds {
+		return sum
+	}
+	got := s.eng.specOf(s.fn, fn, seeds, depth)
+	if got == nil {
+		return sum
+	}
+	if s.spec != nil {
+		for d, sig := range got.deps {
+			s.spec.deps[d] = sig
+		}
+	}
+	return got.sum
+}
+
+// specOf is the analysis of fn with the function values given, made if it is not kept or what it read changed.
+func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, depth int) *specEntry {
+	key := specKey(fn, seeds)
+	e.specMu.Lock()
+	ent := e.specs[key]
+	if ent == nil && e.specCount[fn] >= maxSpecPerFunc {
+		e.specMu.Unlock()
+		return nil
+	}
+	e.specMu.Unlock()
+	if ent != nil && e.specFresh(ent) {
+		e.noteSpecUser(user, ent)
+		return ent
+	}
+	sp := &specCtx{seeds: seeds, depth: depth + 1, deps: map[*sg.Func]string{}}
+	s := e.newState(fn)
+	s.spec = sp
+	s.analyze()
+	if s.exceeded {
+		return nil
+	}
+	sum := s.summarize()
+	if ent != nil {
+		sum = joinSummaries(ent.sum, sum)
+	}
+	if g := e.summaryOf(fn); g != nil {
+		sp.deps[fn] = g.Sig
+	}
+	fresh := &specEntry{sum: sum, deps: sp.deps}
+	e.specMu.Lock()
+	if e.specs == nil {
+		e.specs = map[string]*specEntry{}
+		e.specCount = map[*sg.Func]int{}
+	}
+	if e.specs[key] == nil {
+		e.specCount[fn]++
+	}
+	e.specs[key] = fresh
+	e.specMu.Unlock()
+	e.noteSpecUser(user, fresh)
+	return fresh
+}
+
+// specFresh says whether the summaries that the analysis read are the ones the engine has now.
+func (e *Engine) specFresh(ent *specEntry) bool {
+	for d, sig := range ent.deps {
+		if cur := e.summaryOf(d); cur == nil || cur.Sig != sig {
+			return false
+		}
+	}
+	return true
+}
+
+// noteSpecUser records that the function used the analysis: it is analysed again when a summary that the analysis read changes.
+func (e *Engine) noteSpecUser(user *sg.Func, ent *specEntry) {
+	e.specMu.Lock()
+	defer e.specMu.Unlock()
+	if e.specUsers == nil {
+		e.specUsers = map[*sg.Func]map[*sg.Func]bool{}
+	}
+	for d := range ent.deps {
+		m := e.specUsers[d]
+		if m == nil {
+			m = map[*sg.Func]bool{}
+			e.specUsers[d] = m
+		}
+		m[user] = true
+	}
+}
+
+// markSpecUsers marks the functions that used an analysis that read the summary of fn.
+func (e *Engine) markSpecUsers(fn *sg.Func) {
+	e.specMu.Lock()
+	users := e.specUsers[fn]
+	e.specMu.Unlock()
+	for u := range users {
+		e.dirty[u] = true
+	}
+}

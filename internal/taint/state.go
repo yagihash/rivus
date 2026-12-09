@@ -78,6 +78,10 @@ type state struct {
 	// unresolved are the parameters that this function holds a function in that it calls with no candidate
 	// (Summary.UnresolvedParams)
 	unresolved map[int]bool
+	// funcParams are the parameters whose cell holds a function value that this function calls (Summary.FuncCallParams),
+	// and spec is what the analysis of this function with function values given (funcspec.go) has
+	funcParams map[int]bool
+	spec       *specCtx
 	// charStopped are the parameters whose data stopped here at a character read, and the function (Summary.CharStopped)
 	charStopped map[int]string
 	carries     int8 // carriesOut: 1 yes, -1 no, 0 not worked out

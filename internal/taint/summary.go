@@ -73,6 +73,9 @@ type Summary struct {
 	// UnresolvedParams are the parameters that this function (or a function it passes the parameter to) holds a function in
 	// that it calls, with no candidate: which function it is, is not known. A caller that passes something there is told.
 	UnresolvedParams []int
+	// FuncCallParams are the parameters whose cell holds a function value that this function (or a function it passes the
+	// parameter to) calls (funcspec.go): a caller whose argument holds functions has the function analysed again with them.
+	FuncCallParams []int
 	// CharStopped are the parameters whose data stopped at a character read (s[i], range s: the IR attribute char_read) in
 	// this function or in one it passes the parameter to, with the function where it stopped (the smallest id, so that the
 	// order of the work does not matter). A caller that passes data of a source there is told (numeric_stop,
@@ -202,6 +205,10 @@ func (s *state) summarize() *Summary {
 		sum.UnresolvedParams = append(sum.UnresolvedParams, p)
 	}
 	sort.Ints(sum.UnresolvedParams)
+	for p := range s.funcParams {
+		sum.FuncCallParams = append(sum.FuncCallParams, p)
+	}
+	sort.Ints(sum.FuncCallParams)
 	for p, f := range s.charStopped {
 		sum.CharStopped = append(sum.CharStopped, CharStop{p, f})
 	}
@@ -306,6 +313,9 @@ func (sum *Summary) signature() string {
 	}
 	for _, i := range sum.UnresolvedParams {
 		parts = append(parts, "unresolved", strconv.Itoa(i))
+	}
+	for _, i := range sum.FuncCallParams {
+		parts = append(parts, "funccall", strconv.Itoa(i))
 	}
 	for _, c := range sum.CharStopped {
 		parts = append(parts, "charstop", strconv.Itoa(c.Param), c.Func)

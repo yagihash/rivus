@@ -108,6 +108,7 @@ func (s *state) applyFuncCells(cc *callCtx) {
 	if !s.funcCellCall(ci) {
 		return
 	}
+	s.noteFuncParams(ci.Args[0])
 	ids := s.funcCellCands(ci)
 	if len(ids) == 0 {
 		return
