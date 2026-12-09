@@ -123,6 +123,18 @@ func (s *state) applyModel(cc *callCtx) {
 			// ... but a function that is pure may still move the elements it was given (a sort)
 			s.mixElems(cc)
 		} else if len(p.Flows) > 0 {
+			if p.FlowsUnlessBody {
+				// a callee whose body is read says what happens (the join of calls.go reads the project's own; a path dependency of the
+				// workspace is one too, with the same impl): nothing is added here. The std types have no body: the model is theirs
+				fns, _ := s.callees(cc.in)
+				hasBody := false
+				for _, c := range fns {
+					hasBody = hasBody || c.fn != nil
+				}
+				if hasBody {
+					continue
+				}
+			}
 			s.applyFlows(cc, p.Flows, nil, "", modelRef(cc.sym, model.RolePropagator, p.Provenance))
 			s.noteNumericStopOfUncovered(cc, p.Flows)
 		}
