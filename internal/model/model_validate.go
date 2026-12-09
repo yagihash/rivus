@@ -364,6 +364,9 @@ func (rs *RuleSet) validate() error {
 		if err := validateFlows(p.Flows, what); err != nil {
 			return err
 		}
+		if err := validateFlows(p.NumericFlows, what+".numeric_flows"); err != nil {
+			return err
+		}
 		for _, f := range p.Flows {
 			if f.Alias {
 				if aliased[p.Symbol] {

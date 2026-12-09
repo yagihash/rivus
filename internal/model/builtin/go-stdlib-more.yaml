@@ -20,20 +20,28 @@ propagators:
     pure: true
   - symbol: strconv.Itoa
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
   - symbol: strconv.Atoi
     flows: [{from: arg0, to: result1}]
+    numeric_flows: [{from: arg0, to: result0, approximate: "the number is the text read as one: it carries the text only when the text is a number (a text that is not one gives 0 and an error), which the analysis cannot tell"}]
   - symbol: strconv.ParseUint
     flows: [{from: arg0, to: result1}]
+    numeric_flows: [{from: arg0, to: result0, approximate: "the number is the text read as one: it carries the text only when the text is a number (a text that is not one gives 0 and an error), which the analysis cannot tell"}]
   - symbol: strconv.FormatUint
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
   - symbol: strconv.ParseBool
     flows: [{from: arg0, to: result1}]
+    numeric_flows: [{from: arg0, to: result0, approximate: "the number is the text read as one: it carries the text only when the text is a number (a text that is not one gives 0 and an error), which the analysis cannot tell"}]
   - symbol: strconv.FormatBool
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
   - symbol: strconv.ParseFloat
     flows: [{from: arg0, to: result1}]
+    numeric_flows: [{from: arg0, to: result0, approximate: "the number is the text read as one: it carries the text only when the text is a number (a text that is not one gives 0 and an error), which the analysis cannot tell"}]
   - symbol: strconv.FormatFloat
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
   - symbol: log/slog.New
     pure: true
   - symbol: log/slog.Default

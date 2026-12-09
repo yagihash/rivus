@@ -46,6 +46,11 @@ type Propagator struct {
 	// the clock). It replaces the guess that everything flows, and the
 	// uncertainty that goes with the guess.
 	Pure bool `yaml:"pure"`
+	// NumericFlows are flows that are applied only with -numeric-taint, when a number or a bool carries taint: the digits of a number
+	// formatted into a text (strconv.Itoa), the number that a text parses into (strconv.Atoi). Without that flag the number has none
+	// to give and none to take, so the model stays as Flows or Pure say. A function that has them is not one whose input "stops at a number"
+	// when the flag is on (no numeric_stop is noted).
+	NumericFlows []Flow `yaml:"numeric_flows"`
 	// FlowsUnlessBody says that Flows stand for a function whose body is not read (a comparison of a String, of a std type), and
 	// that a call that has a callee whose body is read (the project's, or a dependency's) is told by that body alone: the model is not applied there.
 	// A trait method that the project implements (`PartialEq::eq`) is called through a generic as well, and what a model says

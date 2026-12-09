@@ -96,10 +96,10 @@
   "go": {
     "cfgreader": {
       "flow": {
-        "silent_miss": 3,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 1,
-        "match_caveat": 6,
+        "match_caveat": 9,
         "control_ok": 2
       },
       "calls": {
@@ -168,8 +168,8 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 6,
-        "control_ok": 3
+        "match_caveat": 8,
+        "control_ok": 2
       },
       "calls": {
         "silent_miss": 0,
