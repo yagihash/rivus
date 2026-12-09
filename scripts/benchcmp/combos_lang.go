@@ -92,8 +92,11 @@ func goComboLang(direction string) Lang {
 		Title: "Go",
 		Rules: func(_, fixture string) (string, error) {
 			root := "combos/go/fixtures"
-			if direction == dirRet {
+			switch direction {
+			case dirRet:
 				root = "combos/go/return/fixtures"
+			case dirAsync:
+				root = "combos/go/async/fixtures"
 			}
 			return render("rules", goComboRulesTmpl, struct{ Package string }{path.Join(modulePath, root, fixture)})
 		},
