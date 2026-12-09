@@ -208,7 +208,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 7,
-        "control_ok": 0
+        "control_ok": 1
       }
     },
     "eventloop": {
@@ -231,7 +231,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 5,
-        "control_ok": 0
+        "control_ok": 3
       }
     },
     "pipeline": {
@@ -240,7 +240,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 10
       },
       "calls": {
         "silent_miss": 0,
@@ -254,7 +254,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 5
       }
     },
     "reqhandler": {
@@ -263,7 +263,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 7,
-        "control_ok": 0
+        "control_ok": 3
       },
       "calls": {
         "silent_miss": 0,
@@ -277,7 +277,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 3,
-        "control_ok": 0
+        "control_ok": 2
       }
     }
   }
