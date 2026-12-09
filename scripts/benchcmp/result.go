@@ -24,6 +24,8 @@ type Finding struct {
 // has a place in the files of the fixture. Only an uncertainty with a place in the fixture is counted: one that has no place (the whole program, an
 // init of a library) or a place in the harness says nothing of the function of the row.
 type Uncertainty struct {
+	Kind      string
+	Pos       Pos    // the place of the uncertainty (the line is what a path row compares: see uncertainForRow)
 	Func      string // the name of the function without its package, closures cut: "flow_x" for "pkg/path.flow_x.func1", "T.m" for a method
 	InFixture bool
 }
@@ -64,7 +66,9 @@ type resultJSON struct {
 		Symbol     string   `json:"symbol"`
 		Candidates []string `json:"candidates"`
 		Position   struct {
-			File string `json:"file"`
+			File   string `json:"file"`
+			Line   int    `json:"line"`
+			Column int    `json:"column"`
 		} `json:"position"`
 	} `json:"uncertainties"`
 }
@@ -110,12 +114,13 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 		if isHarnessSymbol(u.Symbol) || (src == nil && isHarnessFile(u.Position.File)) {
 			continue
 		}
-		res.Uncertainties = append(res.Uncertainties, Uncertainty{Func: funcName(u.Func), InFixture: src.inside(u.Position.File)})
+		at := Pos{File: fileKey(u.Position.File), Line: u.Position.Line, Col: u.Position.Column}
+		res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: funcName(u.Func), InFixture: src.inside(u.Position.File)})
 		if u.Kind == "numeric_stop" {
 			// rivus makes one numeric_stop for each kind of source (Func is the first function, the place) and lists the other
 			// functions that stop the data of it in candidates: the note is theirs too
 			for _, c := range u.Candidates {
-				res.Uncertainties = append(res.Uncertainties, Uncertainty{Func: funcName(c), InFixture: src.inside(u.Position.File)})
+				res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: funcName(c), InFixture: src.inside(u.Position.File)})
 			}
 		}
 	}

@@ -96,7 +96,7 @@
   "go": {
     "cfgreader": {
       "flow": {
-        "silent_miss": 0,
+        "silent_miss": 3,
         "false_positive": 0,
         "match": 1,
         "match_caveat": 6,
