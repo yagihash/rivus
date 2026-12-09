@@ -1581,11 +1581,6 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         out
     }
 
-    /// The implementations in this crate of a trait method named by its path: the
-    /// `impl`s of the trait (named `<Type as path::Trait>::method`), and the body the trait
-    /// itself has for the method (a default method). The trait is matched by its name:
-    /// the path of the trait where it is defined (`core::iter::traits::iterator::Iterator`)
-    /// is not the path of an `impl` (`std::iter::Iterator`).
     /// The impls that a comparison method (`PartialEq::eq`, `PartialOrd::lt`, `Ord::cmp` and the like) called through a type
     /// parameter can run, when the receiver is a type of this crate whose impl of the method is here: that impl alone. The call is
     /// unresolved because a parameter `T` is open (a derived `eq` of `Pair<T>`, whose field `Ign<T>` has its own `eq`), but the
@@ -1637,6 +1632,11 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         if out.is_empty() { None } else { Some(out) }
     }
 
+    /// The implementations in this crate of a trait method named by its path: the
+    /// `impl`s of the trait (named `<Type as path::Trait>::method`), and the body the trait
+    /// itself has for the method (a default method). The trait is matched by its name:
+    /// the path of the trait where it is defined (`core::iter::traits::iterator::Iterator`)
+    /// is not the path of an `impl` (`std::iter::Iterator`).
     fn candidates(&self, def_name: &str) -> Vec<String> {
         let (trait_path, method) = match def_name.rsplit_once("::") {
             Some(x) => x,

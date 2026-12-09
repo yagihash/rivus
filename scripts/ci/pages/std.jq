@@ -23,7 +23,7 @@ def std_section($cov; $sev; $names; $shapes):
   + "<div class=\"trend\"><h3>値の流れ</h3><p class=\"sub\"><code>rivus analyze " + (($s.rivus_flags // []) | join(" ") | sd_esc) + "</code> で測っています。行ごとの分類(関数名つき): <a href=\"latest/std/rows.tsv\">latest/std/rows.tsv</a> · 数: <a href=\"latest/std/std.json\">latest/std/std.json</a></p>"
   + "<table id=\"std-flow\"><thead><tr><th>言語</th><th>種類</th><th>carry</th><th class=\"r\">行</th><th>割合</th>" + ([sd_classes[] | head(.)] | join("")) + "</tr></thead><tbody>"
   + ([$fl[] as $l | $s.flow[$l] as $f | ($l | sd_esc) as $le
-      | ([($f.kinds // {}) as $fk | $fk | keys[] as $k | ($fk[$k].carries // {}) as $c | $c | sd_carries[] as $x | row($le; $k | sd_esc; $x; $c[$x]; (if $x == ($c | sd_carries | first) then "first" else "" end))] | join(""))
+      | ([($f.kinds // {}) as $fk | $fk | keys[] as $k | ($fk[$k].carries // {}) as $c | $c | sd_carries[] as $x | row($le; $k | sd_esc; $x | sd_esc; $c[$x]; (if $x == ($c | sd_carries | first) then "first" else "" end))] | join(""))
         + ([($f.total.carries // {}) as $c | $c | sd_carries[] as $x | row($le; "<b>合計</b>"; $x; $c[$x]; (if $x == ($c | sd_carries | first) then "sumfirst" else "sum" end))] | join(""))] | join(""))
   + "</tbody></table>"
   + "<p class=\"sub\">列の印は上の「言語ごとの集計」と同じ分類で、失敗の重い順(左ほど重い)です。赤い数字は、サイレントな見逃し(届く値を見落とした)と、誤検出(<code>none</code> の行に届くと言った)です。<code>none</code> の行は届かない対照なので、<code>false_positive</code>、<code>uncertain_false_positive</code>、<code>control_ok</code> に分かれ、それ以外の carry の行は、届く側の分類に分かれます。</p>"

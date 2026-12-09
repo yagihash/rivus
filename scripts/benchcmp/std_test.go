@@ -65,3 +65,27 @@ func TestReadStdTagsNeedsKind(t *testing.T) {
 		t.Fatal("a row without std_kind was read")
 	}
 }
+
+// The comma and the space of the lists in the TSV and in the summary are the ones of strings.Join: a row's kinds are
+// joined with "," and the flags and the languages without truth with " ".
+func TestStdOutputJoins(t *testing.T) {
+	row := stdRow("strings", "whole", "a", true, Match)
+	row.Kinds = []string{"x", "y"}
+	var tsv bytes.Buffer
+	if err := WriteStdTSV(&tsv, []stdResult{{Lang: "go", Rows: []StdRow{row}}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(tsv.String(), "\tx,y\t") {
+		t.Errorf("kinds are not joined with a comma: %q", tsv.String())
+	}
+	var md bytes.Buffer
+	j := stdJSON{RivusFlags: []string{"-a", "-b"}, NoTruth: []string{"dart", "rust"}, Flow: map[string]*stdLangCounts{}}
+	if err := WriteStdSummary(&md, j); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"`rivus analyze -a -b`", "- 正解なし: dart rust\n"} {
+		if !strings.Contains(md.String(), want) {
+			t.Errorf("summary lacks %q: %q", want, md.String())
+		}
+	}
+}
