@@ -878,7 +878,7 @@
       },
       "iface": {
         "flow": {
-          "silent_miss": 15,
+          "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
           "match_caveat": 357
@@ -892,7 +892,7 @@
           "static_edge": 0
         },
         "flow_default": {
-          "silent_miss": 13,
+          "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
           "match_caveat": 151
@@ -1045,7 +1045,7 @@
       },
       "iface": {
         "flow": {
-          "silent_miss": 9,
+          "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
           "match_caveat": 192
