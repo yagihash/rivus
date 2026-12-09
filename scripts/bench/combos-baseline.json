@@ -764,7 +764,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 288
+          "match_caveat": 288,
+          "control_ok": 293
         },
         "calls": {
           "silent_miss": 0,
@@ -778,7 +779,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 135
+          "match_caveat": 135,
+          "control_ok": 136
         }
       },
       "chan:ret": {
@@ -786,7 +788,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 133,
-          "match_caveat": 20
+          "match_caveat": 20,
+          "control_ok": 157
         },
         "calls": {
           "silent_miss": 0,
@@ -802,7 +805,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 288
+          "match_caveat": 288,
+          "control_ok": 293
         },
         "calls": {
           "silent_miss": 0,
@@ -816,7 +820,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 135
+          "match_caveat": 135,
+          "control_ok": 136
         }
       },
       "go:ret": {
@@ -824,7 +829,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 133,
-          "match_caveat": 20
+          "match_caveat": 20,
+          "control_ok": 157
         },
         "calls": {
           "silent_miss": 0,
@@ -840,7 +846,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 288
+          "match_caveat": 288,
+          "control_ok": 293
         },
         "calls": {
           "silent_miss": 0,
@@ -854,7 +861,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 135
+          "match_caveat": 135,
+          "control_ok": 136
         }
       },
       "wg:ret": {
@@ -862,7 +870,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 153
+          "match_caveat": 153,
+          "control_ok": 157
         },
         "calls": {
           "silent_miss": 0,
