@@ -154,6 +154,7 @@ func stdRatchetMain(args []string, stdout, stderr io.Writer) int {
 	basePath := fs.String("baseline", "scripts/bench/std-baseline.json", "the baseline")
 	update := fs.Bool("update", false, "write the counts into the baseline (a measured language is written whole; the languages that are not measured are kept)")
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
+	loosenPath := addLoosenFlag(fs)
 	warn := fs.Bool("warn", false, "with -base: a baseline that is worse is a warning, not a failure")
 	langsFlag := fs.String("langs", "", "check only these languages (comma-separated; a job that measures a subset of them)")
 	if err := fs.Parse(args); err != nil {
@@ -183,6 +184,9 @@ func stdRatchetMain(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if *baseBaseline != "" {
+		if err := useLoosen(*loosenPath, *basePath); err != nil {
+			return fail(err)
+		}
 		base, err := readStdBaselineFile(*baseBaseline)
 		if err != nil {
 			return fail(err)
@@ -192,6 +196,7 @@ func stdRatchetMain(args []string, stdout, stderr io.Writer) int {
 			return fail(err)
 		}
 		bad := checkCountsAgainstBase(base.counts(nil), pr.counts(nil))
+		reportLoosen(stdout)
 		switch {
 		case len(bad) == 0:
 			fmt.Fprintf(stdout, "benchcmp std-ratchet: ok (the baseline is not worse than the one of the base; %d languages)\n", len(pr))

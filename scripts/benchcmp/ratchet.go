@@ -120,6 +120,7 @@ func ratchetMain(args []string, stdout, stderr io.Writer) int {
 	basePath := fs.String("baseline", "scripts/bench/baseline.json", "the baseline")
 	update := fs.Bool("update", false, "write the counts of the rows into the baseline (the languages that are not in the rows are kept)")
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -rows)")
+	loosenPath := addLoosenFlag(fs)
 	warn := fs.Bool("warn", false, "with -base: a baseline that is worse is a warning, not a failure (with -rows, the rows of the classes that moved are listed)")
 	langsFlag := fs.String("langs", "", "check only these languages (comma-separated; a job that measures a subset of them). Each must be measured and in the baseline")
 	if err := fs.Parse(args); err != nil {
@@ -142,6 +143,10 @@ func ratchetMain(args []string, stdout, stderr io.Writer) int {
 		if *update || (*rows != "" && !*warn) {
 			fmt.Fprintln(stderr, "benchcmp ratchet: -base cannot be used with -update, or with -rows unless -warn is given")
 			return 2
+		}
+		if err := useLoosen(*loosenPath, *basePath); err != nil {
+			fmt.Fprintln(stderr, "benchcmp ratchet:", err)
+			return 1
 		}
 		return baselineAgainstBaseMain(*baseBaseline, *basePath, *warn, *rows, stdout, stderr)
 	}

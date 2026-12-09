@@ -103,7 +103,7 @@ func checkCountsAgainstBase(base, pr countSet) []string {
 			continue
 		}
 		for i, m := range base[l] {
-			if v := p.at(i); (v > m.value) != m.higherIsBetter && v != m.value {
+			if v := p.at(i); (v > m.value) != m.higherIsBetter && v != m.value && !loosened(l, m.name, m.value, v) {
 				bad = append(bad, fmt.Sprintf("%s: %s %d -> %d (worse)", l, m.name, m.value, v))
 			}
 		}
