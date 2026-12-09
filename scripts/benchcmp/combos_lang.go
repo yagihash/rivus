@@ -31,6 +31,9 @@ const (
 
 // comboRoot is comboDir of a direction: combos/<lang> for dirArg, combos/<lang>/return for dirRet, combos/<lang>/xmod for dirXmod (rivus-bench v0.18.0).
 func comboRoot(bench, lang, dir string) string {
+	if dir == dirAsync {
+		return filepath.Join(comboDir(bench, lang), "async")
+	}
 	if dir == dirXmod {
 		return filepath.Join(comboDir(bench, lang), "xmod")
 	}
@@ -52,6 +55,10 @@ func comboLangDir(l Lang, bench, tmp, dir string) (lang Lang, ok bool, err error
 	files, err := filepath.Glob(filepath.Join(comboRoot(bench, l.Name, dir), "truth", "*.flow.jsonl"))
 	if err != nil || len(files) == 0 {
 		return Lang{}, false, err
+	}
+	if dir == dirAsync {
+		lang, err = asyncLang(l, bench, tmp)
+		return lang, err == nil, err
 	}
 	if dir == dirXmod {
 		lang, err = xmodLang(l, bench, tmp)
@@ -204,9 +211,9 @@ var rustLockfile = func(dir string) error {
 // fixtures/dart with the path of the runtime made absolute, and `dart pub get --offline` is run there once. The checkout itself is not written.
 func dartComboWorkspace(bench, tmp, dir string) (string, error) {
 	ws := filepath.Join(tmp, "dart-combos")
-	if dir == dirRet {
-		// the return direction (rivus-bench v0.12.0) has fixtures of its own, with the same layout: a workspace of its own
-		ws += "-ret"
+	if dir == dirRet || dir == dirAsync {
+		// the return direction (rivus-bench v0.12.0) and the async combos (v0.19.0) have fixtures of their own, with the same layout: a workspace of its own
+		ws += "-" + dir
 	}
 	pub, err := os.ReadFile(filepath.Join(bench, "fixtures", "dart", "pubspec.yaml"))
 	if err != nil {

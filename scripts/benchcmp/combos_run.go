@@ -34,6 +34,8 @@ type ComboCallRow struct {
 type comboTag struct {
 	Ctx   string `json:"ctx"`
 	Combo string `json:"combo"`
+	// Dir is "ret" on a row of the return direction (the async combos keep both directions in one truth file).
+	Dir string `json:"dir"`
 }
 
 // readComboTags reads `ctx` and `combo` of every line of a combo truth file that is not blank, in the order of the lines (the order of ParseTruth and
@@ -77,7 +79,7 @@ func (r comboResult) Key() string { return dirKey(r.Lang, r.Dir) }
 
 // dirKey is the key of a language in a direction.
 func dirKey(lang, dir string) string {
-	if dir == dirRet || dir == dirXmod {
+	if dir == dirRet || dir == dirXmod || dir == dirAsync {
 		return lang + ":" + dir
 	}
 	return lang
@@ -247,6 +249,17 @@ func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool, dir str
 	if len(keep) == 0 && !calls {
 		return nil, nil, 0, outOfScope, nil
 	}
+	if dir == dirAsync {
+		// one analysis per direction: the return fixture is a directory of its own (<fixture>--ret)
+		for _, p := range splitAsync(fixture, keep, keepTags, ctruths, ctags) {
+			r, c, err := comboAnalyze(l, rivus, bench, p.unit, tmp, p.keep, p.keepTag, p.calls, p.callTag, calls, dir)
+			if err != nil {
+				return nil, nil, 0, 0, fmt.Errorf("%s: %w", p.unit, err)
+			}
+			rows, crows, lines = append(rows, r...), append(crows, c...), lines+len(p.calls)
+		}
+		return rows, crows, lines, outOfScope, nil
+	}
 	if dir == dirXmod {
 		// one analysis per context: the xwork fixture is a directory of its own (<fixture>@xwork), and a row is measured in the one of its context
 		for _, ctx := range xmodCtxs {
@@ -326,7 +339,7 @@ func comboAnalyze(l Lang, rivus, bench, unit, tmp string, keep []Truth, keepTags
 			return nil, nil, err
 		}
 		// ClassifyCalls gives a row per line of the ground truth, in the order of the lines, and then the extra edges
-		for i, r := range ClassifyCalls(l.Name, strings.TrimSuffix(unit, xmodWorkSuffix), ctruths, cres) {
+		for i, r := range ClassifyCalls(l.Name, truthFixture(unit, dir), ctruths, cres) {
 			c := ComboCallRow{CallRow: r, Dir: dir}
 			if i < len(ctags) {
 				c.Ctx, c.Combo = ctags[i].Ctx, ctags[i].Combo
@@ -336,4 +349,12 @@ func comboAnalyze(l Lang, rivus, bench, unit, tmp string, keep []Truth, keepTags
 	}
 	_ = os.Remove(graph)
 	return rows, crows, nil
+}
+
+// truthFixture is the fixture that the rows of a unit name: the unit without the suffix of the directory of its direction or context.
+func truthFixture(unit, dir string) string {
+	if dir == dirAsync {
+		return strings.TrimSuffix(unit, asyncRetSuffix)
+	}
+	return strings.TrimSuffix(unit, xmodWorkSuffix)
 }
