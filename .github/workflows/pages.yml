@@ -63,9 +63,16 @@ jobs:
             exit 0
           fi
           names=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" --jq '.artifacts[].name')
-          want=""
-          for l in $BENCH_LANGS; do want="$want bench-flow-$l bench-combos-$l-arg bench-combos-$l-ret bench-combos-$l-xmod bench-flow-default-$l bench-programs-$l bench-scale-$l"; done
-          want="$want bench-std"
+          # the list comes from the checkout of the commit CI measured (not from this file, which is main's today): a commit from before an artifact was added is not asked for it.
+          # A commit from before the script existed has none: it is asked for what CI kept then (without bench-combos-<lang>-xmod: a looser check for those commits only; the pages-merge.sh of that commit still fails when it lacks what it reads).
+          if [ -x scripts/ci/pages-artifacts.sh ]; then
+            # shellcheck disable=SC2086
+            want=$(scripts/ci/pages-artifacts.sh $BENCH_LANGS)
+          else
+            want=""
+            for l in $BENCH_LANGS; do want="$want bench-flow-$l bench-combos-$l-arg bench-combos-$l-ret bench-flow-default-$l bench-programs-$l bench-scale-$l"; done
+            want="$want bench-std"
+          fi
           have=0 missing=""
           for n in $want; do if grep -qx "$n" <<<"$names"; then have=$((have + 1)); else missing="$missing $n"; fi; done
           if [ "$have" -eq 0 ]; then
