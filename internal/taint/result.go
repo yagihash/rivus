@@ -19,8 +19,13 @@ const (
 	// KindProjectBodyUnread: a call of a function of the project whose body the extractor could not read (fn_skipped:
 	// the compiler's interface stopped on it). Not a library call that has no model: the code is the project's, and what
 	// it does with the value is not in the analysis (rivus' limit; the extractor says why in the detail).
-	KindProjectBodyUnread    = "project_body_unread"
-	KindUnresolvedCallee     = "unresolved_callee"
+	KindProjectBodyUnread = "project_body_unread"
+	KindUnresolvedCallee  = "unresolved_callee"
+	// KindContainerImprecision: the elements of a container (a list, a map, a string read by index) share a cell, so a value put into
+	// one element is read back from any. A Dart program that lexes a file by "text[i]" and builds objects from the tokens
+	// (the programs of rivus-bench, cfgreader) carries what it read from the file into the key of an entry as well as its value:
+	// the controls that tell the key from the value are reported with this kind (uncertain_false_positive), not as "no flow". Telling
+	// them apart takes a container that keeps the position of an element, which is not built yet; this approximation is the same problem.
 	KindContainerImprecision = "container_element_imprecision"
 	KindDepthLimit           = "depth_limit"
 	// KindAccessPathTruncated is on a hop where a value went through a path that was cut at the depth limit (-k, or

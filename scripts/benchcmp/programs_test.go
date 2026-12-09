@@ -83,7 +83,7 @@ func TestProgRel(t *testing.T) {
 
 func TestProgramsRatchet(t *testing.T) {
 	counts := func(silent int) progMeasured {
-		return progMeasured{File: ProgramsRatchetFile{"go": {"p": {Flow: &Baseline{SilentMiss: silent, Match: 3, MatchCaveat: 1}, Calls: &ProgCallsBaseline{Edge: 5, Extra: 1}}}}, Rows: map[string]int{"go": 4}, Lines: map[string]int{"go": 6}}
+		return progMeasured{File: ProgramsRatchetFile{"go": {"p": {Flow: &ProgFlowBaseline{Baseline: Baseline{SilentMiss: silent, Match: 3, MatchCaveat: 1}, ControlOK: 2}, Calls: &ProgCallsBaseline{Edge: 5, Extra: 1}}}}, Rows: map[string]int{"go": 4}, Lines: map[string]int{"go": 6}}
 	}
 	base := counts(1).File
 	if bad := CheckProgramsRatchet(base, counts(1), []string{"go"}); len(bad) != 0 {
@@ -104,13 +104,30 @@ func TestProgramsRatchet(t *testing.T) {
 	}
 }
 
+// control_ok is guarded like match: fewer fails, more fails until the baseline is rewritten.
+func TestProgramsRatchetControlOK(t *testing.T) {
+	mk := func(n int) progMeasured {
+		return progMeasured{File: ProgramsRatchetFile{"go": {"p": {Flow: &ProgFlowBaseline{ControlOK: n}}}}, Rows: map[string]int{"go": 1}}
+	}
+	base := mk(5).File
+	if bad := CheckProgramsRatchet(base, mk(4), []string{"go"}); !strings.Contains(strings.Join(bad, "\n"), "control_ok 5 -> 4 (worse)") {
+		t.Fatalf("fewer: %v", bad)
+	}
+	if bad := CheckProgramsRatchet(base, mk(6), []string{"go"}); !strings.Contains(strings.Join(bad, "\n"), "control_ok 5 -> 6 (better)") {
+		t.Fatalf("more: %v", bad)
+	}
+	if bad := CheckProgramsRatchet(base, mk(5), []string{"go"}); len(bad) != 0 {
+		t.Fatalf("same: %v", bad)
+	}
+}
+
 func TestProgramsRatchetUpdateKeepsOtherSide(t *testing.T) {
-	merged := ProgramsRatchetFile{"go": {"p": {Flow: &Baseline{Match: 1}, FlowDefault: &Baseline{Match: 9}}}}
-	mergeProgUpdate(merged, progMeasured{File: ProgramsRatchetFile{"go": {"p": {Flow: &Baseline{Match: 2}}}}})
+	merged := ProgramsRatchetFile{"go": {"p": {Flow: &ProgFlowBaseline{Baseline: Baseline{Match: 1}}, FlowDefault: &ProgFlowBaseline{Baseline: Baseline{Match: 9}}}}}
+	mergeProgUpdate(merged, progMeasured{File: ProgramsRatchetFile{"go": {"p": {Flow: &ProgFlowBaseline{Baseline: Baseline{Match: 2}}}}}})
 	if merged["go"]["p"].Flow.Match != 2 || merged["go"]["p"].FlowDefault.Match != 9 {
 		t.Fatalf("%+v", merged["go"]["p"])
 	}
-	mergeProgUpdate(merged, progMeasured{Default: true, File: ProgramsRatchetFile{"go": {"p": {FlowDefault: &Baseline{Match: 4}}}}})
+	mergeProgUpdate(merged, progMeasured{Default: true, File: ProgramsRatchetFile{"go": {"p": {FlowDefault: &ProgFlowBaseline{Baseline: Baseline{Match: 4}}}}}})
 	if merged["go"]["p"].Flow.Match != 2 || merged["go"]["p"].FlowDefault.Match != 4 {
 		t.Fatalf("%+v", merged["go"]["p"])
 	}
