@@ -123,8 +123,8 @@ func (s *state) applyFuncCells(cc *callCtx) {
 		s.eng.noteCellCands(ci, ids)
 	} else {
 		// The call graph keeps what the general analysis of the function found: the analysis with function values given (funcspec.go)
-		// reads cells that do not tell the instances apart more widely, and its candidates would be edges that no call has
-		// (they would add edges that no call has). They are kept apart, and the call says that it has more.
+		// reads cells that do not tell the instances apart more widely, and its candidates would be edges that no call has.
+		// They are kept apart, and the call says that it has more.
 		s.eng.noteSpecCands(ci, ids)
 	}
 	n := s.newNote(ci, KindUnresolvedCallee, "func_cells: the functions that were put in the cell this value is read from are followed ("+itoa(len(ids))+
