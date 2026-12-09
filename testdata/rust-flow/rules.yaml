@@ -1,0 +1,11 @@
+# Rules of the Rust flow fixture: the source and the sink are plain functions, so that what is looked at is how a value
+# goes through a syntax of the language (`?`, async, for, ...). It is read with -numeric-taint: the values are numbers.
+ruleset: rivus/rust-flow@1
+
+sources:
+  - symbol: rust_flow::source
+    labels: [user_input]
+
+sinks:
+  - symbol: rust_flow::sink
+    category: test

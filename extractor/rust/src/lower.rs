@@ -450,6 +450,9 @@ pub struct Lower<'a, 'tcx> {
     var: Vec<usize>,
     cells: HashSet<usize>,
     span: Span,
+    /// For a block that only one edge reaches, and that edge is a branch on a `bool` local: the local and the value it has in the block
+    /// (see `bool_guards`).
+    guards: HashMap<usize, (usize, bool)>,
 }
 
 impl<'a, 'tcx> Lower<'a, 'tcx> {
@@ -463,6 +466,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             var: vec![],
             cells: HashSet::new(),
             span: item_span,
+            guards: HashMap::new(),
         };
         l.run();
         // a closure takes itself as its first parameter, as a method does: a call through
@@ -565,6 +569,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         for _ in 0..body.blocks.len() {
             self.f.blocks.push(Block::default());
         }
+        self.guards = bool_guards(body);
         // which locals live in cells: those whose address is taken
         for bb in &body.blocks {
             for st in &bb.statements {
@@ -638,6 +643,19 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             StatementKind::Assign(place, rv) => {
                 let pos = self.here();
                 let dst = if place.projection.is_empty() && !self.cells.contains(&place.local) { Some(self.var[place.local]) } else { None };
+                // `a && b` is `if a { b } else { false }`: where `a` is false the result is `a` itself, which is how the data of `a` reaches it (the
+                // else arm assigns a constant, and a branch is no flow of data). The same for `||` and `true`.
+                if let (Rvalue::Use(Operand::Constant(c), _), Some(&(g, val))) = (rv, self.guards.get(&self.cur)) {
+                    if const_bool(c) == Some(val) {
+                        let v = self.read_local(g, &pos);
+                        let d = dst.unwrap_or_else(|| self.new_local("", None));
+                        self.emit("copy", &[d], &[v], &pos, json!({}));
+                        if dst.is_none() {
+                            self.write_place(place, d, &pos);
+                        }
+                        return;
+                    }
+                }
                 let v = self.rvalue(rv, dst, &pos);
                 if dst.is_none() || dst != Some(v) {
                     self.write_place(place, v, &pos);
@@ -1052,7 +1070,20 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                     }
                 }
                 let d = out(self);
-                self.emit("convert", &[d], &[x], pos, json!({"operator": "convert", "type": type_id(t)}));
+                // `&[T; N]` made `&[T]`: the pointer to the array, which a pointer to the slot that holds the array by value is, becomes the pointer
+                // to its elements (as `into_array` goes on from a pointer to it), which the reads of the slice go through. A `convert` would lose
+                // the cell
+                let unsize = matches!(kind, CastKind::PointerCoercion(PointerCoercion::Unsize));
+                let from_array = a.ty(self.body.locals()).ok().map_or(false, |f| match f.kind() {
+                    TyKind::RigidTy(RigidTy::Ref(_, p, _)) | TyKind::RigidTy(RigidTy::RawPtr(p, _)) => matches!(p.kind(), TyKind::RigidTy(RigidTy::Array(..))),
+                    // default-ok: not a syntax kind: the type that is cast: only a pointer to an array is the case here
+                    _ => false,
+                });
+                if unsize && from_array && self.f.locals[x].class == "pointer" {
+                    self.emit("addr_of", &[d], &[x], pos, json!({"path": [{"kind": "deref"}]}));
+                } else {
+                    self.emit("convert", &[d], &[x], pos, json!({"operator": "convert", "type": type_id(t)}));
+                }
                 d
             }
             Rvalue::Aggregate(kind, ops) => {
@@ -1087,6 +1118,13 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                         self.emit("field_store", &[], &[d, *v], pos, json!({"field": name}));
                     }
                 }
+                // The poll of a coroutine is not followed through a future that is a type parameter (`block_on<F: Future>`): the call has no body
+                // to name, the models move the taint with the path it has (the upvars of the coroutine) and the body reads the `Poll` it returns.
+                // The candidates of the poll would be the bodies of every coroutine of the crate, and `valuecalls` narrows only a call through
+                // `Fn::call` to the function value that reaches it: the sources inside the other coroutines would be mixed into every poll (the
+                // decoys of the cell F/rust/async-await of the zoo). So the values that go through an `.await` or a `block_on` are left to the
+                // eager run below, and the `Poll` of a future that is not known is not read.
+                //
                 // An `async fn` makes a coroutine that holds its arguments, and its
                 // body runs when something polls it: a framework's executor, which
                 // is not in the code that is read. The body is run here, as if the
@@ -1357,7 +1395,9 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 self.fmt_impl_call(&func, &sym, v, loads, pos);
             }
         }
-        self.emit("call", &[d], &vals, pos, json!({"callee": callee}));
+        if !self.try_branch(&callee, &vals, d, pos) {
+            self.emit("call", &[d], &vals, pos, json!({"callee": callee}));
+        }
         if !plain {
             self.write_place(dest, d, pos);
         }
@@ -1365,6 +1405,35 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             Some(t) => self.jump(t),
             None => self.f.blocks[self.cur].term = Some(json!({"kind": "unreachable"})),
         }
+    }
+
+    /// `Try::branch` of a `Result` or an `Option` (what `?` calls) written out: `Ok.0` (`Some.0`) goes to `Continue.0` of the `ControlFlow`, and `Err.0`
+    /// goes to `Err.0` of the residual that `Break.0` holds. The model of the call moves the taint with the path it has (`Ok.0`), and the code after the
+    /// call reads `Continue.0` and `Break.0`, which a path that is not there does not reach. Returns whether it wrote the call out.
+    fn try_branch(&mut self, callee: &Value, vals: &[usize], d: usize, pos: &Pos) -> bool {
+        if callee.get("symbol").and_then(Value::as_str) != Some("std::ops::Try::branch") || vals.len() != 1 {
+            return false;
+        }
+        let (ok, residual) = match self.f.locals[vals[0]].ty.as_str() {
+            "std::result::Result" => ("Ok.0", Some(("Err.0", "std::result::Result"))),
+            "std::option::Option" => ("Some.0", None),
+            // default-ok: not a Result or an Option: the call stays a call, and the model of Try::branch says what it does
+            _ => return false,
+        };
+        let r = vals[0];
+        self.emit("alloc", &[d], &[], pos, json!({"type": "std::ops::ControlFlow", "class": "struct"}));
+        let v = self.new_local("", None);
+        self.emit("field_load", &[v], &[r], pos, json!({"field": ok}));
+        self.emit("field_store", &[], &[d, v], pos, json!({"field": "Continue.0"}));
+        if let Some((err, ty)) = residual {
+            let e = self.new_local("", None);
+            self.emit("field_load", &[e], &[r], pos, json!({"field": err}));
+            let res = self.new_local("", None);
+            self.emit("alloc", &[res], &[], pos, json!({"type": ty, "class": "struct"}));
+            self.emit("field_store", &[], &[res, e], pos, json!({"field": err}));
+            self.emit("field_store", &[], &[d, res], pos, json!({"field": "Break.0"}));
+        }
+        true
     }
 
     /// A formatting macro (`format!`, `println!`, `write!`, `panic!`, `dbg!`) does not call the `fmt` of what it formats: it wraps `&x` with
@@ -1737,6 +1806,44 @@ pub(crate) fn has_rust_abi(def: FnDef) -> bool {
         def.fn_sig().skip_binder().abi,
         Abi::Rust | Abi::RustCall | Abi::RustCold | Abi::RustPreserveNone | Abi::RustTail | Abi::RustInvalid | Abi::Custom | Abi::LlvmIntrinsic
     )
+}
+
+/// The blocks that only the edge of a branch on a `bool` local reaches: the local, and the value it has there (`switchInt(_3) -> [0: bb4, otherwise: bb5]`
+/// makes bb4 `(3, false)` and bb5 `(3, true)`), if no other edge (a goto, an unwind) reaches them.
+fn bool_guards(body: &Body) -> HashMap<usize, (usize, bool)> {
+    let mut preds: HashMap<usize, usize> = HashMap::new();
+    for bb in &body.blocks {
+        for t in bb.terminator.successors() {
+            *preds.entry(t).or_default() += 1;
+        }
+    }
+    let mut out = HashMap::new();
+    for bb in &body.blocks {
+        let TerminatorKind::SwitchInt { discr: Operand::Copy(p) | Operand::Move(p), targets } = &bb.terminator.kind else { continue };
+        if !p.projection.is_empty() || !matches!(body.locals()[p.local].ty.kind(), TyKind::RigidTy(RigidTy::Bool)) {
+            continue;
+        }
+        let branches: Vec<(u128, usize)> = targets.branches().collect();
+        let [(0, zero)] = branches[..] else { continue };
+        let other = targets.otherwise();
+        if zero != other && preds.get(&zero) == Some(&1) && preds.get(&other) == Some(&1) {
+            out.insert(zero, (p.local, false));
+            out.insert(other, (p.local, true));
+        }
+    }
+    out
+}
+
+/// The value of a constant of type `bool`.
+fn const_bool(c: &ConstOperand) -> Option<bool> {
+    if !matches!(c.ty().kind(), TyKind::RigidTy(RigidTy::Bool)) {
+        return None;
+    }
+    match c.const_.kind() {
+        ConstantKind::Allocated(alloc) => alloc.bytes.first().copied().flatten().map(|b| b != 0),
+        // default-ok: not a syntax kind: a constant that is not evaluated has no value here: it stays a constant
+        _ => None,
+    }
 }
 
 /// Whether the body is the body of a closure: its first parameter is the closure (or a

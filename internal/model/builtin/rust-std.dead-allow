@@ -82,7 +82,18 @@ std::mem::take | debt | the standard library: no cell of the zoo calls it yet
 std::mem::transmute | debt | the standard library: no cell of the zoo calls it yet
 std::net::TcpStream::connect | debt | the standard library: no cell of the zoo calls it yet
 std::net::UdpSocket::connect | debt | the standard library: no cell of the zoo calls it yet
+std::ops::AddAssign::add_assign | debt | the standard library: no cell of the zoo calls it yet
+std::ops::BitAndAssign::bitand_assign | debt | the standard library: no cell of the zoo calls it yet
+std::ops::BitOrAssign::bitor_assign | debt | the standard library: no cell of the zoo calls it yet
+std::ops::BitXorAssign::bitxor_assign | debt | the standard library: no cell of the zoo calls it yet
+std::ops::DivAssign::div_assign | debt | the standard library: no cell of the zoo calls it yet
 std::ops::IndexMut::index_mut | debt | the standard library: no cell of the zoo calls it yet
+std::ops::MulAssign::mul_assign | debt | the standard library: no cell of the zoo calls it yet
+std::ops::RemAssign::rem_assign | debt | the standard library: no cell of the zoo calls it yet
+std::ops::ShlAssign::shl_assign | debt | the standard library: no cell of the zoo calls it yet
+std::ops::ShrAssign::shr_assign | debt | the standard library: no cell of the zoo calls it yet
+std::ops::SubAssign::sub_assign | debt | the standard library: no cell of the zoo calls it yet
+std::ops::Try::branch | debt | the extractor writes the call out for a Result and an Option (what `?` calls); no cell of the zoo has another type
 std::option::Option::as_deref | debt | the standard library: no cell of the zoo calls it yet
 std::option::Option::as_mut | debt | the standard library: no cell of the zoo calls it yet
 std::option::Option::cloned | debt | the standard library: no cell of the zoo calls it yet

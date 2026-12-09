@@ -365,6 +365,27 @@ propagators:
   - symbol: std::fmt::Debug::fmt
     flows: [{from: args, to: result}]
   # what is put into a container or a string is in it
+  # `x += y` on a number or a String of std (an operator of a type of the project is the body of its own impl): x is made of x and y
+  - symbol: std::ops::AddAssign::add_assign
+    flows: [{from: args, to: arg0}]
+  - symbol: std::ops::SubAssign::sub_assign
+    flows: [{from: args, to: arg0}]
+  - symbol: std::ops::MulAssign::mul_assign
+    flows: [{from: args, to: arg0}]
+  - symbol: std::ops::DivAssign::div_assign
+    flows: [{from: args, to: arg0}]
+  - symbol: std::ops::RemAssign::rem_assign
+    flows: [{from: args, to: arg0}]
+  - symbol: std::ops::BitAndAssign::bitand_assign
+    flows: [{from: args, to: arg0}]
+  - symbol: std::ops::BitOrAssign::bitor_assign
+    flows: [{from: args, to: arg0}]
+  - symbol: std::ops::BitXorAssign::bitxor_assign
+    flows: [{from: args, to: arg0}]
+  - symbol: std::ops::ShlAssign::shl_assign
+    flows: [{from: args, to: arg0}]
+  - symbol: std::ops::ShrAssign::shr_assign
+    flows: [{from: args, to: arg0}]
   - symbol: std::string::String::push_str
     flows: [{from: arg1, to: arg0}]
   - symbol: std::string::String::push
