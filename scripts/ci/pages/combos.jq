@@ -5,12 +5,12 @@
 # {rivus_flags, languages, flow, out_of_scope}, or null for an artifact without it; it has a flow table of its own (the languages with rows of type string only).
 # The field "combos" of a line of history.jsonl is {flow: {<lang>: {rows, total}}, calls: {<lang>: <total>}}; a line without it was measured before the combos (left out of the history).
 # The return direction of a language (rivus-bench v0.11.0, the callee runs the syntax and returns the result) is counted apart under the key "<lang>:ret" in every map
-# (languages, no_truth, flow, calls, out_of_scope, and the history); the tables split the key into the columns 言語 and 向き ("arg" for the key of a language alone).
+# (languages, no_truth, flow, calls, out_of_scope, and the history), and so is the one of a callee in another module (rivus-bench v0.18.0, contexts xmod and xwork): "<lang>:xmod"; the tables split the key into the columns 言語 and 向き ("arg" for the key of a language alone).
 # $sev, $names and $shapes come from index.jq (the order of the classes, their names, and their marks: "part", "ring" or "").
 def cb_esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
 def cb_sha: sub(" .*$"; "");
 # The contexts in the order of rivus-bench (README of combos), then any other one by name.
-def cb_ctxs: ["call", "closure", "iface", "field", "elem", "file", "pkg", "generic", "ref"] as $o | keys_unsorted as $k | ([$o[] | select(. as $c | $k | index($c))] + ([$k[] | select(. as $c | $o | index($c) | not)] | sort));
+def cb_ctxs: ["call", "closure", "iface", "field", "elem", "file", "pkg", "generic", "ref", "xmod", "xwork"] as $o | keys_unsorted as $k | ([$o[] | select(. as $c | $k | index($c))] + ([$k[] | select(. as $c | $o | index($c) | not)] | sort));
 def cb_lang: split(":")[0];
 def cb_dir: (split(":")[1:] | first) // "arg";
 def cb_n($t; $k): $t[$k] // 0;
@@ -33,8 +33,8 @@ def combos_section($cov; $h; $sev; $names; $shapes):
       | ([$f.contexts // {} | cb_ctxs[] as $x | flowrow($le; $x | cb_esc; $f.contexts[$x].rows // 0; $f.contexts[$x].classes // {}; (if $x == ($f.contexts | cb_ctxs | first) then "first" else "" end))] | join(""))
         + flowrow($le; "<b>合計</b>"; $f.rows // 0; $f.total // {}; "sum")] | join(""))
   + "</tbody></table>"
-  + "<p class=\"sub\">列の印は上の「言語ごとの集計」と同じ分類で、失敗の重い順(左ほど重い)です。印にカーソルを置くと分類の名前が出ます。赤い数字はサイレントな見逃しです。向きは <code>arg</code>(引数の向き: 呼ばれた側の引数から sink に渡す)と <code>ret</code>(戻り値の向き: 呼ばれた側が構文を走らせて結果を返し、呼んだ側が sink に渡す。行の id は <code>&lt;言語&gt;-&lt;fixture&gt;@&lt;文脈&gt;:ret</code>)で、数もラチェットも分けています。"
-  + (if (($c.no_truth // []) | length) > 0 then " 組み合わせの正解が無い言語(" + ($c.no_truth | map(if cb_dir == "ret" then cb_lang + " の戻り値" else cb_lang end) | join("、") | cb_esc) + ")は測っていません。" else "" end)
+  + "<p class=\"sub\">列の印は上の「言語ごとの集計」と同じ分類で、失敗の重い順(左ほど重い)です。印にカーソルを置くと分類の名前が出ます。赤い数字はサイレントな見逃しです。向きは <code>arg</code>(引数の向き: 呼ばれた側の引数から sink に渡す)と <code>ret</code>(戻り値の向き: 呼ばれた側が構文を走らせて結果を返し、呼んだ側が sink に渡す。行の id は <code>&lt;言語&gt;-&lt;fixture&gt;@&lt;文脈&gt;:ret</code>)と <code>xmod</code>(呼ばれた側が、自分の manifest を持つ別のモジュールにある向き。文脈は <code>xmod</code> と、Go だけの <code>xwork</code>(<code>go.work</code> でつなぐ)。行の id は <code>&lt;言語&gt;-&lt;fixture&gt;@xmod</code> か <code>@xwork</code>)で、数もラチェットも分けています。"
+  + (if (($c.no_truth // []) | length) > 0 then " 組み合わせの正解が無い言語(" + ($c.no_truth | map(if cb_dir == "ret" then cb_lang + " の戻り値" elif cb_dir == "xmod" then cb_lang + " の別のモジュール" else cb_lang end) | join("、") | cb_esc) + ")は測っていません。" else "" end)
   + ([($c.out_of_scope // {}) | to_entries[] | select(.value > 0) | (.key | cb_lang) + "(" + (.key | cb_dir) + ") " + (.value | tostring) + " 行"] | if length > 0 then " 対象外で数えていない行: " + (join(", ") | cb_esc) + "。" else "" end)
   + "</p>"
   + ($cov.combos_default as $d

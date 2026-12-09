@@ -192,6 +192,16 @@ check "combos: rows of the calls table of the return direction" "$(grep -o '<tr 
 grep -q 'dart の戻り値' "$cri" || die "the return direction of Dart (no ground truth) is not said"
 check "combos: the history has the return direction" "$(jq -c '.combos | [.flow["go:ret"].rows, .calls["go:ret"].edge]' "$t/sitecbr/history.jsonl")" '[3,1]'
 grep -q '<td>go</td><td>ret</td><td class="r">3</td>' "$cri" || die "the history does not name the direction"
+# a callee in another module (rivus-bench v0.18.0): "<lang>:xmod" with the contexts xmod and xwork, in the order of the contexts after the others
+mk "$t/cbm" cbmm
+jq '.languages += ["go:xmod"] | .no_truth += ["dart:xmod"] | .flow["go:xmod"] = {rows: 4, total: {match: 3, silent_miss: 1}, contexts: {xwork: {rows: 1, classes: {match: 1}}, xmod: {rows: 3, classes: {match: 2, silent_miss: 1}}}} | .calls["go:xmod"] = {total: {lines: 4, edge: 4, extra: 0}, contexts: {xwork: {lines: 1, edge: 1}, xmod: {lines: 3, edge: 3}}} | .out_of_scope["go:xmod"] = 0' "$t/cb/combos.json" > "$t/cbm/combos.json"
+scripts/ci/pages-build.sh "$t/cbm" "$t/sitecbm" >/dev/null 2>&1 || die "an artifact with go:xmod in combos.json failed"
+cmi=$t/sitecbm/index.html
+grep -q '<tr class="first"><td>go</td><td>xmod</td><td>xmod</td><td class="r">3</td>' "$cmi" || die "no row of the context xmod in the flow table"
+grep -q '<td>go</td><td>xmod</td><td>xwork</td><td class="r">1</td>' "$cmi" || die "no row of the context xwork in the flow table"
+check "combos: xmod comes before xwork" "$(grep -o '<td>go</td><td>xmod</td><td>x[a-z]*</td>' "$cmi" | head -2 | sed 's/<[^>]*>/ /g' | tr -s ' ' | tr '\n' ',')" ' go xmod xmod , go xmod xwork ,'
+grep -q 'dart の別のモジュール' "$cmi" || die "the other-module direction of Dart (no ground truth) is not said"
+check "combos: the history has the other module" "$(jq -c '.combos | [.flow["go:xmod"].rows, .calls["go:xmod"].edge]' "$t/sitecbm/history.jsonl")" '[4,4]'
 # the combos of the default flags (bench-flow-default.sh: default/combos.json, the rows of type string, no calls): coverage.json has them, and the section a table of
 # its own with the languages that have such rows (dart, with none, is left out); an artifact without it has null and no such table
 check "combos_default without the file" "$(jq -c '.combos_default' "$t/sitecb/coverage.json")" null
