@@ -19,7 +19,7 @@ mkart() { # <artifacts dir> <lang> <rivus sha>
     d=$a/bench-combos-$l-$dir; mkdir -p "$d"
     printf 'lang\tc\n%s\ta\n' "$k" > "$d/combo-rows.tsv"; printf 'lang\tc\n%s\tb\n' "$k" > "$d/combo-calls.tsv"
     printf '{"rivus_flags":["-numeric-taint"],"languages":["%s"],"no_truth":[],"flow":{"%s":{"rows":1}},"calls":{"%s":{"total":{}}},"out_of_scope":{"%s":0}}\n' "$k" "$k" "$k" "$k" > "$d/combos.json"
-    printf '# rivus: the flow of values\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## 組み合わせ(文脈ごと)\n\ntext\n\n- フラグ: f\n- %s: note\n\n### 値の流れ(文脈ごと)\n\n| 言語 | 向き |\n| --- | --- |\n| %s | %s |\n\n### 呼び出し(文脈ごと)\n\n| 言語 | 向き |\n| --- | --- |\n| %s | %s c |\n\n- 呼び出しの欄 note\n\n## ラチェット(combos-baseline.json)\n\n```\nratchet %s ok\n```\n' "$sha" "$l" "$k" "$l" "$dir" "$l" "$dir" "$k" > "$d/summary.md"
+    printf '# rivus: the flow of values\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## 組み合わせ(文脈ごと)\n\ntext\n\n- フラグ: f\n- %s: note\n\n### 値の流れ(文脈ごと)\n\n| 言語 | 向き |\n| --- | --- |\n| %s | %s |\n\n### 呼び出し(文脈ごと)\n\n| 言語 | 向き |\n| --- | --- |\n| %s | %s c |\n\n- 呼び出しの欄 note\n\n## ラチェット(combos-baseline.json)\n\n- ratchet-bullet\n\n```\nratchet %s ok\n```\n' "$sha" "$l" "$k" "$l" "$dir" "$l" "$dir" "$k" > "$d/summary.md"
   done
   d=$a/bench-scale-$l; mkdir -p "$d"
   printf '{"schema":1,"time":"t","go_version":"g","workers":1,"ok":true,"failures":[],"elapsed_seconds":10,"shapes":[{"name":"%s-chain","runs":[],"ratios":[]}]}\n' "$l" > "$d/scale.json"
@@ -45,6 +45,8 @@ check "default rows" "$(wc -l < "$t/out/default/rows.tsv" | tr -d ' ')" 4
 check "summary languages" "$(grep -c '^- languages: dart,go,rust$' "$t/out/summary.md")" 1
 check "summary bodies" "$(grep -c '^## ' "$t/out/summary.md")" 10
 check "ratchet kept per job" "$(grep -c '^ratchet .* ok$' "$t/out/summary.md")" 6
+check "a bullet of the ratchet is not a note" "$(grep -c '^- ratchet-bullet$' "$t/out/summary.md")" 6
+check "ratchet headings name the job" "$(grep '^## ラチェット' "$t/out/summary.md" | sort | tr '\n' '|')" '## ラチェット(combos-baseline.json) — dart arg|## ラチェット(combos-baseline.json) — dart ret|## ラチェット(combos-baseline.json) — go arg|## ラチェット(combos-baseline.json) — go ret|## ラチェット(combos-baseline.json) — rust arg|## ラチェット(combos-baseline.json) — rust ret|'
 check "one combos section" "$(grep -c '^## 組み合わせ' "$t/out/summary.md")" 1
 check "combos flow rows" "$(grep -c '^| [a-z]* | \(arg\|ret\) |$' "$t/out/summary.md")" 6
 check "combos notes" "$(grep -c ': note$' "$t/out/summary.md")" 6

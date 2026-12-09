@@ -8,7 +8,7 @@ def pg_esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;"
 def pg_n($t; $k): $t[$k] // 0;
 def pg_cell($t; $k): "<td class=\"r" + (if pg_n($t; $k) == 0 then " z" elif $k == "silent_miss" or $k == "false_positive" then " ngr" else "" end) + "\">" + (pg_n($t; $k) | tostring) + "</td>";
 # The classes of a row that flows, and of a control, from the heaviest failure to the lightest.
-def pg_reached: ["silent_miss", "uncertain_miss", "match_caveat", "match", "implicit_not_reported", "implicit_reported"];
+def pg_reached: ["silent_miss", "uncertain_miss", "match_caveat", "match", "implicit_reported", "implicit_not_reported"];
 def pg_control: ["false_positive", "uncertain_false_positive", "control_ok", "control_shared"];
 def pg_reached_rows($t): [pg_reached[] as $k | pg_n($t; $k)] | add;
 def pg_reasons: ["sanitised", "overwritten", "other-field", "wrong-instance", "before-write", "dead-branch", "other-request"] as $o | keys_unsorted as $k | ([$o[] | select(. as $r | $k | index($r))] + ([$k[] | select(. as $r | $o | index($r) | not)] | sort));
@@ -22,14 +22,14 @@ def programs_section($cov; $sev; $names; $shapes):
   def reachedtable($id; $flow; $langs):
     "<table id=\"" + $id + "\"><thead><tr><th>言語</th><th>プログラム</th><th class=\"r\">届く組</th><th>割合</th>" + ([pg_reached[] | head(.)] | join("")) + "</tr></thead><tbody>"
     + ([$langs[] as $l | $flow[$l] as $f | ($l | pg_esc) as $le
-        | ([$f.programs | keys[] as $n | reachedrow($le; $n | pg_esc; $f.programs[$n]; (if $n == ($f.programs | keys | first) then "first" else "" end))] | join(""))
+        | ([($f.programs // {}) as $fp | $fp | keys[] as $n | reachedrow($le; $n | pg_esc; $fp[$n]; (if $n == ($fp | keys | first) then "first" else "" end))] | join(""))
           + reachedrow($le; "<b>合計</b>"; $f.total; "sum")] | join(""))
     + "</tbody></table>";
   def controlrow($lang; $name; $reason; $t; $cls): "<tr class=\"" + $cls + "\"><td>" + $lang + "</td><td>" + $name + "</td><td>" + ($reason | pg_esc) + "</td>" + ([pg_control[] as $k | pg_cell($t; $k)] | join("")) + "</tr>";
   def controltable($id; $flow; $langs):
     "<table id=\"" + $id + "\"><thead><tr><th>言語</th><th>プログラム</th><th>reason</th>" + ([pg_control[] | if . == "control_shared" then "<th class=\"r\" title=\"届く組と source・sink の位置が同じ対照(別のシナリオで届く)。位置では見分けられないので、誤検出にも検出なしにも数えない\">同位置で別シナリオに届く</th>" else head(.) end] | join("")) + "</tr></thead><tbody>"
     + ([$langs[] as $l | $flow[$l] as $f | ($l | pg_esc) as $le
-        | ([$f.programs | keys[] as $n | ($f.programs[$n].reasons // {}) as $r | $r | pg_reasons[] as $x | controlrow($le; $n | pg_esc; $x; $r[$x]; "")] | join(""))
+        | ([($f.programs // {}) as $fp | $fp | keys[] as $n | ($fp[$n].reasons // {}) as $r | $r | pg_reasons[] as $x | controlrow($le; $n | pg_esc; $x; $r[$x]; "")] | join(""))
           + ([($f.total.reasons // {}) as $r | $r | pg_reasons[] as $x | controlrow($le; "<b>合計</b>"; $x; $r[$x]; "sum")] | join(""))] | join(""))
     + "</tbody></table>";
   if $cov.programs == null then "" else
@@ -53,8 +53,8 @@ def programs_section($cov; $sev; $names; $shapes):
   + (if (($p.calls // {}) | length) == 0 then "" else
       "<h3>呼び出し</h3><p class=\"sub\">分類は下の「呼び出し」と同じです。同じ呼び出しは、通るシナリオが違っても 1 行に数えます。行ごとの分類: <a href=\"latest/programs/calls.tsv\">latest/programs/calls.tsv</a></p>"
       + "<table id=\"programs-calls\"><thead><tr><th>言語</th><th>プログラム</th><th class=\"r\">正解の行</th><th class=\"r\">edge</th><th class=\"r\">uncertain</th><th class=\"r\">silent_miss</th><th class=\"r\">暗黙: edge</th><th class=\"r\">暗黙: edge なし</th><th class=\"r\">extra</th></tr></thead><tbody>"
-      + ([$p.calls | keys[] as $l | $p.calls[$l] as $k | ($l | pg_esc) as $le
-          | ([$k.programs | keys[] as $n | "<tr class=\"" + (if $n == ($k.programs | keys | first) then "first" else "" end) + "\"><td>" + $le + "</td><td>" + ($n | pg_esc) + "</td>" + ([["lines", "edge", "uncertain", "silent_miss", "implicit_edge", "implicit_no_edge", "extra"][] as $c | pg_cell($k.programs[$n]; $c)] | join("")) + "</tr>"] | join(""))
+      + ([$p.calls | keys[] as $l | $p.calls[$l] as $k | ($k.programs // {}) as $kp | ($l | pg_esc) as $le
+          | ([$kp | keys[] as $n | "<tr class=\"" + (if $n == ($kp | keys | first) then "first" else "" end) + "\"><td>" + $le + "</td><td>" + ($n | pg_esc) + "</td>" + ([["lines", "edge", "uncertain", "silent_miss", "implicit_edge", "implicit_no_edge", "extra"][] as $c | pg_cell($kp[$n]; $c)] | join("")) + "</tr>"] | join(""))
             + "<tr class=\"sum\"><td>" + $le + "</td><td><b>合計</b></td>" + ([["lines", "edge", "uncertain", "silent_miss", "implicit_edge", "implicit_no_edge", "extra"][] as $c | pg_cell($k.total; $c)] | join("")) + "</tr>"] | join(""))
       + "</tbody></table>"
     end)

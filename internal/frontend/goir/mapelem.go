@@ -324,10 +324,11 @@ func reaches(from, to ssa.Instruction, stop map[ssa.Instruction]bool) bool {
 // carriesLookup reports whether the update w writes back what the key held, with a constant added (`m[k]++`, `m[k] += 1`:
 // go/ssa lowers it to `t := m[k]; m[k] = t + 1`): its value is a sum or a difference of a lookup of the same key and a
 // constant, the lookup is in the block of w with no other update (of any map: the maps are not compared, as two
-// values may be one map) and no delete (of any map) between them. What w writes is then made of what the key held, so it does not write over the update that reached the lookup (the cell keeps it, and the
-// value of w holds what the lookup found); and nothing the lookup does not see is added to it. Such an update is not one that
-// stops the others (mapKeyCell), and its own way to a lookup is not asked for. `m[k] += y` with a y that is not a constant is
-// not that: the taint of y is not in what the lookup found.
+// values may be one map) and no delete (of any map) between them. What w writes is then made of what the key held, so it
+// does not write over the update that reached the lookup (the cell keeps it, and the value of w holds what the lookup
+// found); and nothing the lookup does not see is added to it. Such an update is not one that stops the others (mapKeyCell),
+// and its own way to a lookup is not asked for. `m[k] += y` with a y that is not a constant is not that: the taint of y is
+// not in what the lookup found.
 func carriesLookup(w *ssa.MapUpdate, ld []*ssa.Lookup) bool {
 	b, ok := w.Value.(*ssa.BinOp)
 	if !ok || (b.Op != token.ADD && b.Op != token.SUB) {
@@ -362,7 +363,7 @@ func carriesLookup(w *ssa.MapUpdate, ld []*ssa.Lookup) bool {
 				return seen
 			}
 			if seen {
-				return false // another update of the map between the lookup and w
+				return false // another update of any map between the lookup and w
 			}
 		case *ssa.Call:
 			if b, _ := in.Call.Value.(*ssa.Builtin); seen && b != nil && b.Name() == "delete" {
