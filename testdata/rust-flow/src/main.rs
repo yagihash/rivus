@@ -1,3 +1,4 @@
+mod assign_op;
 mod async_await;
 mod try_op;
 
@@ -12,6 +13,9 @@ fn main() {
     try_op::try_err();
     try_op::try_some();
     try_op::try_ok_clean();
+    assign_op::add_assign_ref();
+    assign_op::for_array_sum();
+    assign_op::for_array_sum_clean();
     async_await::async_fn();
     async_await::async_block();
     async_await::await_in_block();
