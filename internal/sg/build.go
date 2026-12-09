@@ -642,3 +642,12 @@ func (p *Program) SetCellCandidates(in *Instr, ids []string) {
 		in.Candidates = append(in.Candidates, vc.ID)
 	}
 }
+
+// SetCallMoreCallees says that the call may reach functions that its candidates do not name: the graph shows it with a
+// line of "implicit_callee_unknown" on the call. For a call of a function value that the taint analysis followed to functions
+// that are not candidates of the call (internal/taint, FuncSpecOnlyCalls).
+func (p *Program) SetCallMoreCallees(in *Instr) {
+	if in.Callee != nil && in.Callee.Kind == ir.CalleeValue {
+		in.Callee.ImplicitUnknown = true
+	}
+}

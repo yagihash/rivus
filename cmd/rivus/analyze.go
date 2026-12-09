@@ -146,6 +146,9 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		for in, ids := range eng.FuncCellCandidates() {
 			graph.SetCellCandidates(in, ids)
 		}
+		for _, in := range eng.FuncSpecOnlyCalls() {
+			graph.SetCallMoreCallees(in)
+		}
 		if err := o.afterRead(l, rules, st, graph, bodies); err != nil {
 			return nil, err
 		}

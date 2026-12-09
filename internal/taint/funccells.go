@@ -120,9 +120,12 @@ func (s *state) applyFuncCells(cc *callCtx) {
 		s.newNote(ci, KindDepthLimit, "candidate_limit: the cell of the function value holds "+itoa(len(ids))+" functions, more than the "+itoa(ir.ValueEnumerateMost)+" that rivus keeps for a call; all of them are followed here, because a flow added while the cell held fewer cannot be taken back (rivus' limit, not the code's)", "")
 	}
 	if s.spec == nil {
-		// the call graph keeps what the general analysis of the function found: the analysis with function values given (funcspec.go)
-		// reads cells that do not tell the instances apart more widely, and its candidates would be edges that no call has
 		s.eng.noteCellCands(ci, ids)
+	} else {
+		// The call graph keeps what the general analysis of the function found: the analysis with function values given (funcspec.go)
+		// reads cells that do not tell the instances apart more widely, and its candidates would be edges that no call has.
+		// They are kept apart, and the call says that it has more.
+		s.eng.noteSpecCands(ci, ids)
 	}
 	n := s.newNote(ci, KindUnresolvedCallee, "func_cells: the functions that were put in the cell this value is read from are followed ("+itoa(len(ids))+
 		"); the cell does not tell apart the instances that one allocation makes or the keys of a container, so a function that this call does not call may be among them, and the value may be a function that was not put in the cell", "")
@@ -188,6 +191,47 @@ func (e *Engine) noteCellCands(ci *sg.Instr, ids []string) {
 		c.ids[id] = true
 	}
 	c.mu.Unlock()
+}
+
+// noteSpecCands records the functions that a call read from a cell in an analysis with function values given.
+func (e *Engine) noteSpecCands(ci *sg.Instr, ids []string) {
+	v, _ := e.specCalls.LoadOrStore(ci, &cellCands{ids: map[string]bool{}})
+	c := v.(*cellCands)
+	c.mu.Lock()
+	for _, id := range ids {
+		c.ids[id] = true
+	}
+	c.mu.Unlock()
+}
+
+// FuncSpecOnlyCalls are the calls of function values that an analysis with function values given (funcspec.go) found a
+// function for that the graph does not have as a candidate of the call (FuncCellCandidates, or what the call names): the
+// analysis follows a function there that the edges of the call do not show, and the graph says it on the call
+// (Callee.ImplicitUnknown: "there may be more"), after Run.
+func (e *Engine) FuncSpecOnlyCalls() []*sg.Instr {
+	general := e.FuncCellCandidates()
+	var out []*sg.Instr
+	e.specCalls.Range(func(k, v any) bool {
+		in := k.(*sg.Instr)
+		have := map[string]bool{}
+		for _, id := range in.Candidates {
+			have[string(id)] = true
+		}
+		for _, id := range general[in] {
+			have[id] = true
+		}
+		c := v.(*cellCands)
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		for id := range c.ids {
+			if !have[id] {
+				out = append(out, in)
+				break
+			}
+		}
+		return true
+	})
+	return out
 }
 
 // FuncCellCandidates are the functions that the calls of function values read from a cell (sorted), after Run: the
