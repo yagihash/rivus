@@ -14,5 +14,4 @@ done
 # pages.yml must not carry a list of its own
 ! grep -q 'bench-combos-\$l-xmod' .github/workflows/pages.yml || die "pages.yml has its own list of artifacts"
 grep -q 'scripts/ci/pages-artifacts.sh' .github/workflows/pages.yml || die "pages.yml does not use pages-artifacts.sh"
-# a commit from before the script exists (the checkout has none): the step falls back to the list without xmod and still requires the rest
 echo "pages-artifacts_test: ok" >&2

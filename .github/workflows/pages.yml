@@ -64,7 +64,7 @@ jobs:
           fi
           names=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" --jq '.artifacts[].name')
           # the list comes from the checkout of the commit CI measured (not from this file, which is main's today): a commit from before an artifact was added is not asked for it.
-          # A commit from before the script existed has none: it is asked for what CI kept then (no bench-combos-<lang>-xmod, which every commit that has it also has the script for).
+          # A commit from before the script existed has none: it is asked for what CI kept then (without bench-combos-<lang>-xmod: a looser check for those commits only; the pages-merge.sh of that commit still fails when it lacks what it reads).
           if [ -x scripts/ci/pages-artifacts.sh ]; then
             # shellcheck disable=SC2086
             want=$(scripts/ci/pages-artifacts.sh $BENCH_LANGS)
