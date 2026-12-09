@@ -124,7 +124,7 @@ func (s *state) applyFuncCells(cc *callCtx) {
 	} else {
 		// The call graph keeps what the general analysis of the function found: the analysis with function values given (funcspec.go)
 		// reads cells that do not tell the instances apart more widely, and its candidates would be edges that no call has
-		// (the extra edges of the calls of rivus-bench rose from 3 to 17). They are kept apart, and the call says that it has more.
+		// (they would add edges that no call has). They are kept apart, and the call says that it has more.
 		s.eng.noteSpecCands(ci, ids)
 	}
 	n := s.newNote(ci, KindUnresolvedCallee, "func_cells: the functions that were put in the cell this value is read from are followed ("+itoa(len(ids))+
