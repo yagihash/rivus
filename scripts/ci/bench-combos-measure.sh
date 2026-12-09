@@ -7,8 +7,8 @@
 # The numbers are the ones bench-flow.sh measured with the combos in it: the same benchcmp combos, the same flags, the same baseline. pages.yml builds the site
 # from this job's artifact. Rust (rivus-bench v0.8.0) needs what the job bench-flow (rust) needs:
 # the pinned nightly, the Rust extractor (RIVUS_RUST_EXTRACTOR) and RIVUS_UNSAFE_HOST_EXEC=1 (the fixtures are trusted code).
-# BENCH_COMBOS_DIR (both, arg or ret; default both) is the direction to measure: the jobs of bench-combos in ci.yml measure one each (the return direction made
-# bench-combos (go) 6 min 5 s), and the ratchet checks only that direction.
+# BENCH_COMBOS_DIR (both, arg, ret or xmod; default both) is the direction to measure: the jobs of bench-combos in ci.yml measure one each (the return direction
+# made bench-combos (go) 6 min 5 s, and the other module, xmod, is a third), and the ratchet checks only that direction.
 # The tables of the combos (summary.md: the section of the combos, per language and context) are printed to the log too: CI keeps no file of this job.
 # A measurement that classified no flow row of a language with a ground truth of the combos fails (bench-combos.sh fails too when a language is not reported).
 source "$(dirname "$0")/lib.sh"
@@ -23,23 +23,24 @@ BENCH_COMBOS=only make bench-flow BENCH_OUT="$out"
 [ -s "$out/summary.md" ] || die "$out/summary.md is empty"
 cat "$out/summary.md" >&2
 # every measured language with a ground truth has flow rows (the first column of combo-rows.tsv is the language; a language with no ground truth, Rust
-# before rivus-bench v0.8.0, is named in no_truth of combos.json and has none; the return direction of v0.11.0 is counted per language the same way, "<lang>:ret")
+# before rivus-bench v0.8.0, is named in no_truth of combos.json and has none; the return direction of v0.11.0 and the other module of v0.18.0 are counted per language the same way, "<lang>:ret" and "<lang>:xmod")
 IFS=, read -ra langs <<<"$BENCH_LANGS"
 for l in "${langs[@]}"; do
   if jq -e --arg l "$l" '(.no_truth // []) | index($l)' "$out/combos.json" >/dev/null; then
     log "combos ($l): no ground truth in this rivus-bench"
     continue
   fi
-  if [ "$BENCH_COMBOS_DIR" != ret ]; then
-    need_nonzero "combo rows classified ($l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l && $2 == "arg" { n++ } END { print n + 0 }' "$out/combo-rows.tsv")"
-  fi
-  [ "$BENCH_COMBOS_DIR" != arg ] || continue
-  # the return direction (rivus-bench v0.11.0; the second column of combo-rows.tsv is dir): only Go has it so far, the others are named in no_truth as "<lang>:ret"
-  if jq -e --arg l "$l:ret" '(.no_truth // []) | index($l)' "$out/combos.json" >/dev/null; then
-    log "combos ($l, ret): no ground truth in this rivus-bench"
-    continue
-  fi
-  need_nonzero "combo rows classified ($l, ret)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l && $2 == "ret" { n++ } END { print n + 0 }' "$out/combo-rows.tsv")"
+  # a direction that the job measures: a language with no ground truth in it is named in no_truth as "<lang>:<dir>" (the second column of combo-rows.tsv is dir)
+  for d in arg ret xmod; do
+    [ "$BENCH_COMBOS_DIR" = both ] || [ "$BENCH_COMBOS_DIR" = "$d" ] || continue
+    key=$l
+    [ "$d" = arg ] || key=$l:$d
+    if [ "$d" != arg ] && jq -e --arg l "$key" '(.no_truth // []) | index($l)' "$out/combos.json" >/dev/null; then
+      log "combos ($l, $d): no ground truth in this rivus-bench"
+      continue
+    fi
+    need_nonzero "combo rows classified ($l, $d)" "$(awk -F'\t' -v l="$l" -v d="$d" 'NR > 1 && $1 == l && $2 == d { n++ } END { print n + 0 }' "$out/combo-rows.tsv")"
+  done
 done
 # benchcmp is built first and then run (see bench-flow.sh: the messages of the go command must not mix into summary.md)
 benchcmp=$work/benchcmp

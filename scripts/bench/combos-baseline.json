@@ -313,6 +313,33 @@
       }
     }
   },
+  "dart:xmod": {
+    "extra": 0,
+    "contexts": {
+      "xmod": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 358,
+          "match_caveat": 14
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 1069,
+          "implicit_edge": 168,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 166,
+          "match_caveat": 7
+        }
+      }
+    }
+  },
   "go": {
     "extra": 0,
     "contexts": {
@@ -661,6 +688,55 @@
           "implicit_edge": 56,
           "static_silent_miss": 0,
           "static_edge": 0
+        }
+      }
+    }
+  },
+  "go:xmod": {
+    "extra": 0,
+    "contexts": {
+      "xmod": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 248,
+          "match_caveat": 40
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 969,
+          "implicit_edge": 110,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 113,
+          "match_caveat": 22
+        }
+      },
+      "xwork": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 252,
+          "match_caveat": 36
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 423,
+          "implicit_edge": 50,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 115,
+          "match_caveat": 20
         }
       }
     }

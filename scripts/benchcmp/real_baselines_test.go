@@ -209,12 +209,14 @@ func TestRealCombosBaseline(t *testing.T) {
 	if len(base) == 0 {
 		t.Fatal("combos-baseline.json has no language")
 	}
-	// a language is measured with its return direction ("<lang>:ret", rivus-bench v0.11.0), which -langs checks with it: of is the measurement of a key with its
-	// return direction as the baseline has it
+	// a language is measured with its return direction ("<lang>:ret", rivus-bench v0.11.0) and the one of the other module ("<lang>:xmod", v0.18.0), which
+	// -langs checks with it: of is the measurement of a key with its other directions as the baseline has them
 	of := func(l string, b ComboLangBaseline) CombosRatchetFile {
 		f := CombosRatchetFile{l: b}
-		if r, ok := base[dirKey(l, dirRet)]; ok && !strings.Contains(l, ":") {
-			f[dirKey(l, dirRet)] = r
+		for _, d := range []string{dirRet, dirXmod} {
+			if r, ok := base[dirKey(l, d)]; ok && !strings.Contains(l, ":") {
+				f[dirKey(l, d)] = r
+			}
 		}
 		return f
 	}
@@ -226,7 +228,7 @@ func TestRealCombosBaseline(t *testing.T) {
 			t.Errorf("combos, -langs %s: %v", l, got)
 		}
 		if b.has(true) {
-			if got := CheckCombosRatchet(base, comboMeasured{File: CombosRatchetFile{l: b}, Default: true}, []string{l}); len(got) != 0 {
+			if got := CheckCombosRatchet(base, comboMeasured{File: of(l, b), Default: true}, []string{l}); len(got) != 0 {
 				t.Errorf("combos, -default-flags -langs %s: %v", l, got)
 			}
 		}

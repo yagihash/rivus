@@ -26,11 +26,11 @@ case "$combos" in
   with | without | only) ;;
   *) echo "error: BENCH_COMBOS must be with, without or only" >&2; exit 1 ;;
 esac
-# BENCH_COMBOS_DIR (default both): the direction of the combos to measure, arg or ret (CI measures each in a job of its own: scripts/ci/bench-combos-measure.sh)
+# BENCH_COMBOS_DIR (default both): the direction of the combos to measure, arg, ret or xmod (CI measures each in a job of its own: scripts/ci/bench-combos-measure.sh)
 combos_dir=${BENCH_COMBOS_DIR:-both}
 case "$combos_dir" in
-  both | arg | ret) ;;
-  *) echo "error: BENCH_COMBOS_DIR must be both, arg or ret" >&2; exit 1 ;;
+  both | arg | ret | xmod) ;;
+  *) echo "error: BENCH_COMBOS_DIR must be both, arg, ret or xmod" >&2; exit 1 ;;
 esac
 [ -x ./rivus ] || { echo "error: ./rivus is not built (make bench-flow builds it)" >&2; exit 1; }
 

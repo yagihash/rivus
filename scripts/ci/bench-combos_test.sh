@@ -8,7 +8,7 @@ t=$(mktemp -d "$TMP_DIR/bench-combos-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
 go build -o "$t/benchcmp" ./scripts/benchcmp
 combos() { # combos <match of go/call>: a combos.json with go measured and rust without a ground truth
-  printf '{"rivus_flags":[],"languages":["go"],"no_truth":["rust","rust:ret","go:ret"],"flow":{"go":{"rows":3,"total":{},"contexts":{"call":{"rows":3,"classes":{"match":%s,"silent_miss":1}}}}},"calls":{"go":{"total":{"lines":2,"edge":2,"extra":1},"contexts":{"call":{"lines":2,"edge":2}}}},"out_of_scope":{"go":0}}\n' "$1"
+  printf '{"rivus_flags":[],"languages":["go"],"no_truth":["rust","rust:ret","go:ret","rust:xmod","go:xmod"],"flow":{"go":{"rows":3,"total":{},"contexts":{"call":{"rows":3,"classes":{"match":%s,"silent_miss":1}}}}},"calls":{"go":{"total":{"lines":2,"edge":2,"extra":1},"contexts":{"call":{"lines":2,"edge":2}}}},"out_of_scope":{"go":0}}\n' "$1"
 }
 mkdir -p "$t/out"
 combos 2 >"$t/out/combos.json"
@@ -33,7 +33,7 @@ combos 3 >"$t/out/combos.json"
 run go "$t/benchcmp" && die "a better match with the baseline not updated passed"
 grep -q '(better)' "$t/log" || die "the better count is not named: $(cat "$t/log")"
 # a language with no ground truth of the combos is said, not failed
-printf '{"rivus_flags":[],"languages":[],"no_truth":["rust","rust:ret"],"flow":{},"calls":{},"out_of_scope":{}}\n' >"$t/out/combos.json"
+printf '{"rivus_flags":[],"languages":[],"no_truth":["rust","rust:ret","rust:xmod"],"flow":{},"calls":{},"out_of_scope":{}}\n' >"$t/out/combos.json"
 run rust "$t/benchcmp" || { cat "$t/log"; die "rust without a ground truth failed"; }
 grep -q 'rust: no ground truth' "$t/log" || die "rust without a ground truth is not said: $(cat "$t/log")"
 rm "$t/out/combos.json"
@@ -42,7 +42,7 @@ run go "$t/benchcmp" && die "a missing combos.json passed"
 combos 2 >"$t/out/combos.json"
 "$t/benchcmp" combos-ratchet -counts "$t/out/combos.json" -baseline "$t/baseline.json" -update >/dev/null
 defcombos() { # defcombos <match of go/call>: a combos.json of the default flags with go measured and dart without rows of type string
-  printf '{"rivus_flags":[],"languages":["dart","go"],"no_truth":["dart:ret","go:ret"],"flow":{"dart":{"rows":0,"total":{},"contexts":{}},"go":{"rows":2,"total":{},"contexts":{"call":{"rows":2,"classes":{"match":%s}}}}},"calls":null,"out_of_scope":{"go":3,"dart":1}}\n' "$1"
+  printf '{"rivus_flags":[],"languages":["dart","go"],"no_truth":["dart:ret","go:ret","dart:xmod","go:xmod"],"flow":{"dart":{"rows":0,"total":{},"contexts":{}},"go":{"rows":2,"total":{},"contexts":{"call":{"rows":2,"classes":{"match":%s}}}}},"calls":null,"out_of_scope":{"go":3,"dart":1}}\n' "$1"
 }
 defcombos 2 >"$t/out/combos.json"
 "$t/benchcmp" combos-ratchet -default-flags -counts "$t/out/combos.json" -baseline "$t/baseline.json" -update >/dev/null
@@ -64,7 +64,7 @@ run go "$t/benchcmp" || { cat "$t/log"; die "the side of -numeric-taint failed w
 # the return direction ("go:ret", rivus-bench v0.11.0) is a language of its own: a pass names it, and the same pass needs it reported (a run that measured
 # only the argument direction of a language that has the other in the baseline fails)
 retcombos() { # retcombos <match of go:ret/call>: go in both directions
-  printf '{"rivus_flags":[],"languages":["go","go:ret"],"no_truth":[],"flow":{"go":{"rows":3,"total":{},"contexts":{"call":{"rows":3,"classes":{"match":2,"silent_miss":1}}}},"go:ret":{"rows":4,"total":{},"contexts":{"call":{"rows":4,"classes":{"match":%s,"silent_miss":1}}}}},"calls":{"go":{"total":{"lines":2,"edge":2,"extra":1},"contexts":{"call":{"lines":2,"edge":2}}},"go:ret":{"total":{"lines":3,"edge":3,"extra":0},"contexts":{"call":{"lines":3,"edge":3}}}},"out_of_scope":{"go":0,"go:ret":0}}\n' "$1"
+  printf '{"rivus_flags":[],"languages":["go","go:ret"],"no_truth":["go:xmod"],"flow":{"go":{"rows":3,"total":{},"contexts":{"call":{"rows":3,"classes":{"match":2,"silent_miss":1}}}},"go:ret":{"rows":4,"total":{},"contexts":{"call":{"rows":4,"classes":{"match":%s,"silent_miss":1}}}}},"calls":{"go":{"total":{"lines":2,"edge":2,"extra":1},"contexts":{"call":{"lines":2,"edge":2}}},"go:ret":{"total":{"lines":3,"edge":3,"extra":0},"contexts":{"call":{"lines":3,"edge":3}}}},"out_of_scope":{"go":0,"go:ret":0}}\n' "$1"
 }
 retcombos 3 >"$t/out/combos.json"
 "$t/benchcmp" combos-ratchet -counts "$t/out/combos.json" -baseline "$t/baseline.json" -update >/dev/null
@@ -94,4 +94,16 @@ rundir arg && die "the return measurement passed as the argument direction"
 jq '.flow["go:ret"].contexts.call.classes.match = 2' "$t/ret.json" >"$t/out/combos.json"
 rundir ret && die "a worse match of go:ret passed in its own job"
 grep -q 'go:ret/call flow: match 3 -> 2 (worse)' "$t/log" || die "the worse count of go:ret is not named in its own job: $(cat "$t/log")"
+# the other module ("go:xmod", rivus-bench v0.18.0, with the contexts xmod and xwork) is checked by a job of its own the same way
+xmodcombos() { # xmodcombos <match of go:xmod/xmod>
+  printf '{"rivus_flags":[],"languages":["go:xmod"],"no_truth":[],"flow":{"go:xmod":{"rows":3,"total":{},"contexts":{"xmod":{"rows":2,"classes":{"match":%s}},"xwork":{"rows":1,"classes":{"match":1}}}}},"calls":{"go:xmod":{"total":{"lines":3,"edge":3,"extra":0},"contexts":{"xmod":{"lines":2,"edge":2},"xwork":{"lines":1,"edge":1}}}},"out_of_scope":{"go:xmod":0}}\n' "$1"
+}
+xmodcombos 2 >"$t/out/combos.json"
+"$t/benchcmp" combos-ratchet -counts "$t/out/combos.json" -baseline "$t/baseline.json" -update >/dev/null
+rundir xmod || { cat "$t/log"; die "the other module alone failed"; }
+grep -q 'go:xmod: 2 contexts, 3 flow rows, 3 calls lines' "$t/log" || die "the xmod job did not name go:xmod: $(cat "$t/log")"
+rundir arg && die "the xmod measurement passed as the argument direction"
+xmodcombos 1 >"$t/out/combos.json"
+rundir xmod && die "a worse match of go:xmod passed in its own job"
+grep -q 'go:xmod/xmod flow: match 2 -> 1 (worse)' "$t/log" || die "the worse count of go:xmod is not named: $(cat "$t/log")"
 echo "bench-combos_test: ok" >&2
