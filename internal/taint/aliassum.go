@@ -189,7 +189,7 @@ func (s *state) collectAliasCalls() {
 // every object that such a closure captured, and of what those objects hold by pointer (ptrAlias). Without it a write that a
 // callee makes through a closure, deep in a field of a field, is cut before the step of the captured object that tells where it goes
 // (capMirror finds none), and the object never sees it.
-func (s *state) capCutMirror(c Loc, add func(Loc)) {
+func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 	if len(s.capAlias) == 0 || !isDartFunc(s.fn.ID) {
 		return
 	}
@@ -235,7 +235,9 @@ func (s *state) capCutMirror(c Loc, add func(Loc)) {
 		}
 	}
 	for _, w := range whole {
-		add(w)
+		if s.hasField(w, cutNames) {
+			add(w)
+		}
 	}
 }
 

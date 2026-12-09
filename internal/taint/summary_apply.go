@@ -157,6 +157,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	for _, o := range sum.Outputs {
 		var dsts []Loc
 		var mirrored map[Loc]int // destinations that are there only because of ptrAlias / copyOf
+		var seeds []Loc          // the places that mirror says the rest of
 		switch o.Kind {
 		case OutResult:
 			if cc.noResult {
@@ -189,13 +190,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					dsts = append(dsts, Loc{l.Root, l.Path + o.Path})
 					// a pointer held in a field of what was passed (the environment of a closure that captured a
 					// variable by `&mut`): the write is to the variable it points to as well (ENV-PTR)
-					for _, m := range s.mirror(Loc{l.Root, l.Path + o.Path}) {
-						dsts = append(dsts, m)
-						if mirrored == nil {
-							mirrored = map[Loc]int{}
-						}
-						mirrored[m]++
-					}
+					seeds = append(seeds, Loc{l.Root, l.Path + o.Path})
 					if o.Index == 0 && s.recvBoxed {
 						dsts = append(dsts, Loc{l.Root, l.Path + "/*" + o.Path})
 					}
@@ -209,9 +204,42 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		case OutGlobal:
 			dsts = []Loc{{own(o.Global), o.Path}}
 		}
+		// the destinations that mirror adds depend on what the cut of the write of an element dropped (capCutMirror): they are made
+		// once for each set of names
+		baseDsts := dsts
+		type dstSet struct {
+			dsts     []Loc
+			mirrored map[Loc]int
+		}
+		var byNames map[string]dstSet
 		for _, oe := range o.Elems {
 			if len(oe.Guards) > 0 && !info.feasible(oe.Guards) {
 				continue // the call passes constants that rule this flow out
+			}
+			dsts, mirrored = baseDsts, nil
+			if len(seeds) > 0 {
+				key := ""
+				if len(oe.CutNames) > 0 {
+					key = "#" + strings.Join(oe.CutNames, ",")
+				}
+				ds, ok := byNames[key]
+				if !ok {
+					ds.dsts = baseDsts
+					for _, sd := range seeds {
+						for _, m := range s.mirror(sd, oe.CutNames) {
+							ds.dsts = append(ds.dsts[:len(ds.dsts):len(ds.dsts)], m)
+							if ds.mirrored == nil {
+								ds.mirrored = map[Loc]int{}
+							}
+							ds.mirrored[m]++
+						}
+					}
+					if byNames == nil {
+						byNames = map[string]dstSet{}
+					}
+					byNames[key] = ds
+				}
+				dsts, mirrored = ds.dsts, ds.mirrored
 			}
 			if cc.made && o.Kind == OutGlobal && o.Path == "" && oe.E.Kind == Param && oe.E.Mods() == "" &&
 				oe.E.Param >= 0 && int(oe.E.Param) < len(argv) && identityOfGlobal(s.fn, argv[oe.E.Param], oe.E.Path(), o.Global) {

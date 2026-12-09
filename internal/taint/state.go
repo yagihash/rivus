@@ -113,7 +113,10 @@ type state struct {
 	closureMk map[string]*sg.Instr
 	// the values that closures captured, carried by the closure value (capcells.go): the make_closure that capture a
 	// variable by reference, the bindings made for a call and their locations, and the calls that may be unbound
-	capMakes   []*sg.Instr
+	capMakes []*sg.Instr
+	// cutNames: for each cell that a write was cut to, the names of the last field that the cut dropped (capcut.go)
+	cutNames   map[cutKey]map[string]bool
+	cutCells   map[Loc]bool
 	capAlias   map[string]map[Loc]struct{} // the step of the closure values -> the variable it captured by reference
 	capVals    map[capKey][]*sg.Value
 	capLocs    map[*sg.Value][]Loc
@@ -291,6 +294,9 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 		e = t.e
 	}
 	t.loc.Path, t.trunc = pathTrunc(l.Path, s.k())
+	if t.trunc && create {
+		s.noteCut(l.Path, t.loc.Path, l.Root, t.e)
+	}
 	if create {
 		cm := s.cellsOf(l.Root)
 		t.set = cm[t.loc.Path]

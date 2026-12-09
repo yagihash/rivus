@@ -144,3 +144,60 @@ void retAliasC() {
   same(Stats()).last = source();
   sink(a.last);
 }
+
+// A write through a closure that is cut at the depth limit still reaches the object that the closure captured: the loop below hands
+// the event to a handler held in a route of a table of a server of a loop, and the caller reads what the handler
+// wrote to the shared state (the cut drops the field `last`: the write is to the captured objects that have such a field, which the guard
+// that holds only a limit does not).
+class Guard {
+  final Handler next;
+  final int max;
+  Guard(this.next, this.max);
+  void call(String m) {
+    if (m.length > max) {
+      return;
+    }
+    next(m);
+  }
+}
+
+class Server {
+  final List<Route> table;
+  final Stats st;
+  Server(this.table, this.st);
+  void serve(String m) {
+    for (final r in table) {
+      r.h(m);
+    }
+  }
+
+  void close() {
+    st.count = st.count;
+  }
+}
+
+class Loop {
+  final Server srv;
+  Loop(this.srv);
+  void run(String m) {
+    try {
+      srv.serve(m);
+    } finally {
+      srv.close();
+    }
+  }
+}
+
+void deepClosureF() {
+  final st = Stats();
+  final table = [Route('n', Guard(Noter(st).call, 100).call)];
+  Loop(Server(table, st)).run(source());
+  sink(st.last);
+}
+
+void deepClosureC() {
+  final st = Stats();
+  final table = [Route('n', Guard(Noter(Stats()).call, 100).call)];
+  Loop(Server(table, st)).run(source());
+  sink(st.last);
+}

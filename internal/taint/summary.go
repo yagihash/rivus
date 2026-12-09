@@ -3,6 +3,7 @@ package taint
 import (
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
@@ -36,6 +37,9 @@ type OutElem struct {
 	// Guards are the conditions, depending on parameters, under which this
 	// element reaches the output.
 	Guards []Guard
+	// CutNames: the names of the last field that the cut of a write of this element dropped (capcut.go); "" says a cut that named
+	// none. Empty: the write was not cut. Internal, like Output.Widened; it is in signature().
+	CutNames []string
 }
 
 // Output says which taint ends up in a result, in (the object behind) a
@@ -175,7 +179,7 @@ func (s *state) summarize() *Summary {
 				if over {
 					s.guardOverflow = true
 				}
-				elems = append(elems, OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Guards: gs})
+				elems = append(elems, OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e)})
 			}
 			if len(elems) > 0 {
 				w, merged := widen(elems)
@@ -274,6 +278,7 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 		if oe.Steps.len() < cur.Steps.len() {
 			cur.Steps = oe.Steps
 		}
+		cur.CutNames = unionNames(cur.CutNames, oe.CutNames)
 		if !sameGuards(cur.Guards, oe.Guards) {
 			cur.Guards = nil // merged: no single condition describes them
 		}
@@ -300,7 +305,7 @@ func (sum *Summary) signature() string {
 		}
 		parts = append(parts, "out", o.Kind, strconv.Itoa(o.Index), g, o.Path)
 		for _, e := range o.Elems {
-			parts = append(parts, e.E.String(), guardsKey(e.Guards))
+			parts = append(parts, e.E.String(), guardsKey(e.Guards), strings.Join(e.CutNames, ","))
 		}
 	}
 	for _, k := range sum.Sinks {
@@ -352,11 +357,20 @@ func absorbWhole(list []OutElem) []OutElem {
 	out := list[:0:0]
 	for _, oe := range list {
 		if oe.E.Kind == Param && oe.E.Path() != "" {
-			if w, ok := whole[key{oe.E.Param, oe.E.Mods()}]; ok && (len(w.Guards) == 0 || sameGuards(w.Guards, oe.Guards)) {
+			k := key{oe.E.Param, oe.E.Mods()}
+			if w, ok := whole[k]; ok && (len(w.Guards) == 0 || sameGuards(w.Guards, oe.Guards)) {
+				// the part is the whole's: what the cut of the part dropped, the cut of the whole may have dropped too
+				w.CutNames = unionNames(w.CutNames, oe.CutNames)
+				whole[k] = w
 				continue
 			}
 		}
 		out = append(out, oe)
+	}
+	for i, oe := range out {
+		if oe.E.Kind == Param && oe.E.Path() == "" {
+			out[i].CutNames = whole[key{oe.E.Param, oe.E.Mods()}].CutNames
+		}
 	}
 	return out
 }
