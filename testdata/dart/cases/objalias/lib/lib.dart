@@ -201,3 +201,53 @@ void deepClosureC() {
   Loop(Server(table, st)).run(source());
   sink(st.last);
 }
+
+// The variable of a for-in over a list of an interface (the fan-out of the pipeline program of rivus-bench): which method it calls comes from the
+// type of the variable (the element type of the list). Without the type the call has no callee, and the write that the method makes to the
+// receiver (`last = m`, `names.add(m)`) is lost: the flow is missed with no word of it. C hands the message to other receivers.
+abstract class Receiver {
+  void take(String m);
+}
+
+class Drop implements Receiver {
+  int n = 0;
+  @override
+  void take(String m) {
+    n++;
+  }
+}
+
+class Tally implements Receiver {
+  final List<String> names = [];
+  String last = '';
+  @override
+  void take(String m) {
+    names.add(m);
+    last = m;
+  }
+}
+
+void fanout(List<Receiver> rxs, String m) {
+  for (final rx in rxs) {
+    rx.take(m);
+  }
+}
+
+void forInTakeF() {
+  final t = Tally();
+  final rxs = <Receiver>[Drop(), t];
+  fanout(rxs, source());
+  sink(t.last);
+}
+
+void forInTakeNamesF() {
+  final t = Tally();
+  fanout([Drop(), t], source());
+  sink(t.names.first);
+}
+
+void forInTakeC() {
+  final t = Tally();
+  fanout([Drop(), Tally()], source());
+  sink(t.last);
+}
