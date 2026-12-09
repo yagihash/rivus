@@ -15,7 +15,7 @@ void register() {
 void vuln() { // @vuln
   final boxes = [Box()];
   for (final b in boxes) {
-    b.v = src('cont-ptr-range-slice-vuln'); // @source(cont-ptr-range-slice-vuln) @miss(silent) @ref(#172,PARITY)
+    b.v = src('cont-ptr-range-slice-vuln'); // @source(cont-ptr-range-slice-vuln)
   }
   sinkCmd(boxes[0].v); // @sink(cont-ptr-range-slice-vuln)
 }
@@ -32,7 +32,7 @@ void decoy() { // @decoy
   final boxes = [Box()];
   final others = [Box()];
   for (final b in boxes) {
-    b.v = src('cont-ptr-range-slice-decoy'); // @source(cont-ptr-range-slice-decoy) @miss(silent) @ref(#172,PARITY)
+    b.v = src('cont-ptr-range-slice-decoy'); // @source(cont-ptr-range-slice-decoy)
   }
   sinkCmd(others[0].v); // @sink(none)
   sinkSql(boxes[0].v); // @sink(cont-ptr-range-slice-decoy)
