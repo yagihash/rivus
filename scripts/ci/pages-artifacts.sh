@@ -4,8 +4,11 @@
 # pages.yml runs this from the checkout of the commit CI measured, not from main's pages.yml: workflow_run always runs main's pages.yml, so a list inside it
 # would be applied to a commit from before an artifact was added (and fail for an artifact that commit never made). Add an artifact here, in the same commit as ci.yml.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/combo-dirs.sh"
 [ "$#" -gt 0 ] || { echo "usage: $0 <lang>..." >&2; exit 2; }
 for l in "$@"; do
-  for n in "bench-flow-$l" "bench-combos-$l-arg" "bench-combos-$l-ret" "bench-combos-$l-xmod" "bench-flow-default-$l" "bench-programs-$l" "bench-scale-$l"; do echo "$n"; done
+  echo "bench-flow-$l"
+  for d in $(combo_dirs "$l"); do echo "bench-combos-$l-$d"; done
+  for n in "bench-flow-default-$l" "bench-programs-$l" "bench-scale-$l"; do echo "$n"; done
 done
 echo bench-std

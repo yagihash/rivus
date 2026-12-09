@@ -7,7 +7,7 @@
 # The numbers are the ones bench-flow.sh measured with the combos in it: the same benchcmp combos, the same flags, the same baseline. pages.yml builds the site
 # from this job's artifact. Rust (rivus-bench v0.8.0) needs what the job bench-flow (rust) needs:
 # the pinned nightly, the Rust extractor (RIVUS_RUST_EXTRACTOR) and RIVUS_UNSAFE_HOST_EXEC=1 (the fixtures are trusted code).
-# BENCH_COMBOS_DIR (both, arg, ret or xmod; default both) is the direction to measure: the jobs of bench-combos in ci.yml measure one each (the return direction
+# BENCH_COMBOS_DIR (both, arg, ret, xmod or async; default both) is the direction to measure: the jobs of bench-combos in ci.yml measure one each (the return direction
 # made bench-combos (go) 6 min 5 s, and the other module, xmod, is a third), and the ratchet checks only that direction.
 # The tables of the combos (summary.md: the section of the combos, per language and context) are printed to the log too: CI keeps no file of this job.
 # A measurement that classified no flow row of a language with a ground truth of the combos fails (bench-combos.sh fails too when a language is not reported).
@@ -23,7 +23,7 @@ BENCH_COMBOS=only make bench-flow BENCH_OUT="$out"
 [ -s "$out/summary.md" ] || die "$out/summary.md is empty"
 cat "$out/summary.md" >&2
 # every measured language with a ground truth has flow rows (the first column of combo-rows.tsv is the language; a language with no ground truth, Rust
-# before rivus-bench v0.8.0, is named in no_truth of combos.json and has none; the return direction of v0.11.0 and the other module of v0.18.0 are counted per language the same way, "<lang>:ret" and "<lang>:xmod")
+# before rivus-bench v0.8.0, is named in no_truth of combos.json and has none; the return direction of v0.11.0 and the other module of v0.18.0 are counted per language the same way, "<lang>:ret", "<lang>:xmod" and, of v0.19.0, "<lang>:async")
 IFS=, read -ra langs <<<"$BENCH_LANGS"
 for l in "${langs[@]}"; do
   if jq -e --arg l "$l" '(.no_truth // []) | index($l)' "$out/combos.json" >/dev/null; then
@@ -31,7 +31,7 @@ for l in "${langs[@]}"; do
     continue
   fi
   # a direction that the job measures: a language with no ground truth in it is named in no_truth as "<lang>:<dir>" (the second column of combo-rows.tsv is dir)
-  for d in arg ret xmod; do
+  for d in arg ret xmod async; do
     [ "$BENCH_COMBOS_DIR" = both ] || [ "$BENCH_COMBOS_DIR" = "$d" ] || continue
     key=$l
     [ "$d" = arg ] || key=$l:$d

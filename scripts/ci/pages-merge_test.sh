@@ -2,6 +2,7 @@
 # Checks scripts/ci/pages-merge.sh on made-up per-language artifacts (what ci.yml keeps on a push to main): the merge, and the refusals (a missing artifact, a
 # commit that differs, an empty file). Usage: scripts/ci/pages-merge_test.sh
 source "$(dirname "$0")/lib.sh"
+source "$(dirname "$0")/combo-dirs.sh"
 t=$(mktemp -d "$TMP_DIR/pages-merge-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
 check() { [ "$2" = "$3" ] || die "$1: got '$2', want '$3'"; }
@@ -13,8 +14,8 @@ mkart() { # <artifacts dir> <lang> <rivus sha>
   printf 'lang\tc\n%s\ta\n' "$l" > "$d/calls.tsv"
   printf '{"%s": {"lines": 3, "edge": 3}}\n' "$l" > "$d/calls.json"
   printf '# rivus: the calls\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## calls %s\n' "$sha" "$l" "$l" > "$d/calls-summary.md"
-  # the combos: a job of each direction (arg, ret, xmod), the others count "<lang>:ret" and "<lang>:xmod"
-  for dir in arg ret xmod; do
+  # the combos: a job of each direction of the language (combo_dirs), the others count "<lang>:ret", "<lang>:xmod" and "<lang>:async"
+  for dir in $(combo_dirs "$l"); do
     k=$l; [ "$dir" = arg ] || k=$l:$dir
     d=$a/bench-combos-$l-$dir; mkdir -p "$d"
     printf 'lang\tc\n%s\ta\n' "$k" > "$d/combo-rows.tsv"; printf 'lang\tc\n%s\tb\n' "$k" > "$d/combo-calls.tsv"
@@ -43,20 +44,20 @@ printf '# rivus: the std functions\n\n- rivus: aaaa\n- rivus-bench: bbbb\n- lang
 scripts/ci/pages-merge.sh "$t/in" "$t/out" rust go dart >/dev/null 2>&1 || die "the merge failed"
 check "rows.tsv" "$(tr '\n' ' ' < "$t/out/rows.tsv")" 'lang	x dart	1 dart	2 go	1 go	2 rust	1 rust	2 '
 check "calls.json languages" "$(jq -c 'keys' "$t/out/calls.json")" '["dart","go","rust"]'
-check "combos.json" "$(jq -c '[.languages, (.flow | keys), (.calls | keys), .rivus_flags]' "$t/out/combos.json")" '[["dart","dart:ret","dart:xmod","go","go:ret","go:xmod","rust","rust:ret","rust:xmod"],["dart","dart:ret","dart:xmod","go","go:ret","go:xmod","rust","rust:ret","rust:xmod"],["dart","dart:ret","dart:xmod","go","go:ret","go:xmod","rust","rust:ret","rust:xmod"],["-numeric-taint"]]'
+check "combos.json" "$(jq -c '[.languages, (.flow | keys), (.calls | keys), .rivus_flags]' "$t/out/combos.json")" '[["dart","dart:async","dart:ret","dart:xmod","go","go:ret","go:xmod","rust","rust:ret","rust:xmod"],["dart","dart:async","dart:ret","dart:xmod","go","go:ret","go:xmod","rust","rust:ret","rust:xmod"],["dart","dart:async","dart:ret","dart:xmod","go","go:ret","go:xmod","rust","rust:ret","rust:xmod"],["-numeric-taint"]]'
 check "default combos.json" "$(jq -c '[.out_of_scope, .calls]' "$t/out/default/combos.json")" '[{"dart":2,"go":2,"rust":2},null]'
 check "default rows" "$(wc -l < "$t/out/default/rows.tsv" | tr -d ' ')" 4
 check "summary languages" "$(grep -c '^- languages: dart,go,rust$' "$t/out/summary.md")" 1
-check "summary bodies" "$(grep -c '^## ' "$t/out/summary.md")" 13
-check "ratchet kept per job" "$(grep -c '^ratchet .* ok$' "$t/out/summary.md")" 9
-check "a bullet of the ratchet is not a note" "$(grep -c '^- ratchet-bullet$' "$t/out/summary.md")" 9
-check "ratchet headings name the job" "$(grep '^## ラチェット' "$t/out/summary.md" | sort | tr '\n' '|')" '## ラチェット(combos-baseline.json) — dart arg|## ラチェット(combos-baseline.json) — dart ret|## ラチェット(combos-baseline.json) — dart xmod|## ラチェット(combos-baseline.json) — go arg|## ラチェット(combos-baseline.json) — go ret|## ラチェット(combos-baseline.json) — go xmod|## ラチェット(combos-baseline.json) — rust arg|## ラチェット(combos-baseline.json) — rust ret|## ラチェット(combos-baseline.json) — rust xmod|'
+check "summary bodies" "$(grep -c '^## ' "$t/out/summary.md")" 14
+check "ratchet kept per job" "$(grep -c '^ratchet .* ok$' "$t/out/summary.md")" 10
+check "a bullet of the ratchet is not a note" "$(grep -c '^- ratchet-bullet$' "$t/out/summary.md")" 10
+check "ratchet headings name the job" "$(grep '^## ラチェット' "$t/out/summary.md" | sort | tr '\n' '|')" '## ラチェット(combos-baseline.json) — dart arg|## ラチェット(combos-baseline.json) — dart async|## ラチェット(combos-baseline.json) — dart ret|## ラチェット(combos-baseline.json) — dart xmod|## ラチェット(combos-baseline.json) — go arg|## ラチェット(combos-baseline.json) — go ret|## ラチェット(combos-baseline.json) — go xmod|## ラチェット(combos-baseline.json) — rust arg|## ラチェット(combos-baseline.json) — rust ret|## ラチェット(combos-baseline.json) — rust xmod|'
 check "one combos section" "$(grep -c '^## 組み合わせ' "$t/out/summary.md")" 1
-check "combos flow rows" "$(grep -c '^| [a-z]* | \(arg\|ret\|xmod\) |$' "$t/out/summary.md")" 9
-check "combos notes" "$(grep -c ': note$' "$t/out/summary.md")" 9
+check "combos flow rows" "$(grep -c '^| [a-z]* | \(arg\|ret\|xmod\|async\) |$' "$t/out/summary.md")" 10
+check "combos notes" "$(grep -c ': note$' "$t/out/summary.md")" 10
 check "combos tables" "$(grep -c '^### ' "$t/out/summary.md")" 2
 check "calls-summary bodies" "$(grep -c '^## calls' "$t/out/calls-summary.md")" 3
-check "combo-calls rows" "$(wc -l < "$t/out/combo-calls.tsv" | tr -d ' ')" 10
+check "combo-calls rows" "$(wc -l < "$t/out/combo-calls.tsv" | tr -d ' ')" 11
 check "programs rows" "$(tr '\n' ' ' < "$t/out/programs/rows.tsv")" 'lang	x dart	1 go	1 rust	1 '
 check "programs calls rows" "$(wc -l < "$t/out/programs/calls.tsv" | tr -d ' ')" 7
 check "programs default rows" "$(wc -l < "$t/out/programs/default/rows.tsv" | tr -d ' ')" 4
@@ -88,6 +89,8 @@ rm -rf "$t/in6"; cp -R "$t/in" "$t/in6"; rm -rf "$t/in6/bench-combos-go-ret"
 ! scripts/ci/pages-merge.sh "$t/in6" "$t/o6" go dart rust >/dev/null 2>&1 || die "a missing artifact of the return direction passed"
 rm -rf "$t/in6"; cp -R "$t/in" "$t/in6"; rm -rf "$t/in6/bench-combos-rust-xmod"
 ! scripts/ci/pages-merge.sh "$t/in6" "$t/o6" go dart rust >/dev/null 2>&1 || die "a missing artifact of the other-module direction passed"
+rm -rf "$t/in6"; cp -R "$t/in" "$t/in6"; rm -rf "$t/in6/bench-combos-dart-async"
+! scripts/ci/pages-merge.sh "$t/in6" "$t/o6" go dart rust >/dev/null 2>&1 || die "a missing artifact of the async direction passed"
 rm -rf "$t/in3"; cp -R "$t/in" "$t/in3"; sed -i.bak 's/^- rivus: aaaa/- rivus: cccc/' "$t/in3/bench-flow-default-dart/summary.md"
 ! scripts/ci/pages-merge.sh "$t/in3" "$t/o3" go dart rust >/dev/null 2>&1 || die "another commit passed"
 rm -rf "$t/in4"; cp -R "$t/in" "$t/in4"; : > "$t/in4/bench-flow-go/calls.json"

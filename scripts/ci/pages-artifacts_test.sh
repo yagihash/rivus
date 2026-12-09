@@ -2,9 +2,10 @@
 # Checks scripts/ci/pages-artifacts.sh and that pages.yml takes the list from the checkout of the CI run's commit. Usage: scripts/ci/pages-artifacts_test.sh
 source "$(dirname "$0")/lib.sh"
 out=$(scripts/ci/pages-artifacts.sh dart go)
-for n in bench-flow-dart bench-combos-go-xmod bench-combos-dart-arg bench-programs-go bench-scale-dart bench-flow-default-go bench-std; do
+for n in bench-flow-dart bench-combos-go-xmod bench-combos-dart-arg bench-combos-dart-async bench-programs-go bench-scale-dart bench-flow-default-go bench-std; do
   grep -qx "$n" <<<"$out" || die "pages-artifacts.sh lacks $n"
 done
+! grep -qx bench-combos-go-async <<<"$out" || die "pages-artifacts.sh lists an async artifact of Go, which has none"
 [ "$(grep -c bench-std <<<"$out")" -eq 1 ] || die "bench-std is not listed once"
 ! scripts/ci/pages-artifacts.sh 2>/dev/null || die "no language was accepted"
 # every artifact ci.yml uploads under a language is in the list, so the list and ci.yml cannot drift apart

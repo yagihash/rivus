@@ -6,7 +6,7 @@
 # The artifacts directory has a directory per artifact (actions/download-artifact), named <kind>-<language>:
 #   bench-flow-<lang>          rows.tsv summary.md calls.tsv calls.json calls-summary.md          -> <out>/
 #   bench-combos-<lang>-<dir>  combos.json combo-rows.tsv combo-calls.tsv summary.md (combos)      -> <out>/ (summary.md: its section of the combos is appended;
-#                              <dir> is arg, ret or xmod, the direction a job measured: all are needed, and they are merged into the one combos.json)
+#                              <dir> is arg, ret, xmod or async (combo_dirs), the direction a job measured: all are needed, and they are merged into the one combos.json)
 #   bench-flow-default-<lang>  rows.tsv summary.md combos.json combo-rows.tsv                       -> <out>/default/
 #   bench-programs-<lang>      rows.tsv calls.tsv programs.json summary.md, default/{rows.tsv programs.json summary.md} (scripts/ci/bench-programs-measure.sh) -> <out>/programs/
 #   bench-std                  rows.tsv std.json summary.md (scripts/ci/bench-std-measure.sh: the std functions, every language in one artifact) -> <out>/std/
@@ -14,6 +14,7 @@
 # The files are data (TSV, JSON, Markdown): nothing in the artifacts is run. A language with a missing artifact or file, a file that is empty, or a commit
 # that differs between the artifacts (the "- rivus:" and "- rivus-bench:" lines of summary.md) fails: a site must not mix two commits.
 source "$(dirname "$0")/lib.sh"
+source "$(dirname "$0")/combo-dirs.sh"
 in=${1:?usage: pages-merge.sh <artifacts directory> <output directory> <language>...}
 out=${2:?usage: pages-merge.sh <artifacts directory> <output directory> <language>...}
 shift 2
@@ -53,7 +54,8 @@ rm -rf "$out"
 mkdir -p "$out/default"
 flow=() combos=() dflt=() scale=() progs=()
 for l in "${langs[@]}"; do
-  flow+=("$in/bench-flow-$l") combos+=("$in/bench-combos-$l-arg" "$in/bench-combos-$l-ret" "$in/bench-combos-$l-xmod") dflt+=("$in/bench-flow-default-$l") scale+=("$in/bench-scale-$l") progs+=("$in/bench-programs-$l")
+  flow+=("$in/bench-flow-$l") dflt+=("$in/bench-flow-default-$l") scale+=("$in/bench-scale-$l") progs+=("$in/bench-programs-$l")
+  for d in $(combo_dirs "$l"); do combos+=("$in/bench-combos-$l-$d"); done
 done
 
 for kind in flow dflt; do
@@ -93,7 +95,7 @@ combo_json() {
 for d in "${combos[@]}"; do need "$d/combos.json"; done
 combo_json "${combos[@]/%//combos.json}" >"$out/combos.json"
 # one section for all the combos, not one per job: the jobs of the three directions each print the whole section (title, text, tables), so the title, the text and the
-# heads of the tables come from the first and every job adds its notes (the "- <lang>(<dir>): ..." lines) and its rows of each table (languages in order, arg before ret before xmod)
+# heads of the tables come from the first and every job adds its notes (the "- <lang>(<dir>): ..." lines) and its rows of each table (languages in order, arg before ret before xmod before async)
 # combo_rest <summary.md> <job>: the sections after the combos' own (the ratchet of the job), kept whole for every job; the job (language and direction) is added to each
 # heading, because the sections of the jobs sit one after another and say the same title
 combo_rest() { summary_body "$1" | awk -v job="$2" '/^## / && !/^## 組み合わせ/ { r = 1 } r && /^## / { $0 = $0 " — " job } r'; }
