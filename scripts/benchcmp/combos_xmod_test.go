@@ -154,3 +154,20 @@ func TestCheckCombosRatchetXmod(t *testing.T) {
 		t.Errorf("the worse count is not named: %s", got)
 	}
 }
+
+// TestComboFixtureXmodUnknownCtx: a row of a context that is neither xmod nor xwork is an error, not a row that is skipped and not counted.
+func TestComboFixtureXmodUnknownCtx(t *testing.T) {
+	bench := t.TempDir()
+	truth := filepath.Join(comboRoot(bench, "go", dirXmod), "truth")
+	if err := os.MkdirAll(truth, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	row := `{"fixture":"f","id":"a","func":"flow__x","flow":true,"type":"string","source":"f.go:1:1","sink":"f.go:2:2","ctx":"xother","combo":"c"}` + "\n"
+	if err := os.WriteFile(filepath.Join(truth, "f.flow.jsonl"), []byte(row), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, _, _, err := comboFixture(Lang{Name: "go"}, "rivus", bench, "f", t.TempDir(), false, dirXmod)
+	if err == nil || !strings.Contains(err.Error(), `"xother"`) {
+		t.Fatalf("err = %v, want an error naming the context xother", err)
+	}
+}

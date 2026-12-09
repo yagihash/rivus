@@ -63,17 +63,20 @@ benchcmp calls-ratchet: FAIL (it did not report any line of $l)" ;; esac
   done
 fi
 base_status=0
+base_sha=${BASE_SHA:-}
 base_file=${BENCH_CALLS_BASE_BASELINE:-}
 if [ -z "$base_file" ] && [ -n "${BASE_SHA:-}" ]; then
-  if git fetch --quiet --depth=1 origin "$BASE_SHA" 2>/dev/null; then
-    if git cat-file -e "$BASE_SHA:scripts/bench/calls-baseline.json" 2>/dev/null; then
+  # as bench_ratchet_base: in the merge commit of a pull request the base is its first parent (main of that moment), not $BASE_SHA (see bench_base_sha)
+  base_sha=$(bench_base_sha)
+  if git fetch --quiet --depth=1 origin "$base_sha" 2>/dev/null; then
+    if git cat-file -e "$base_sha:scripts/bench/calls-baseline.json" 2>/dev/null; then
       base_file=$work/calls-base.json
-      git show "$BASE_SHA:scripts/bench/calls-baseline.json" >"$base_file"
+      git show "$base_sha:scripts/bench/calls-baseline.json" >"$base_file"
     else
-      base_out="benchcmp calls-ratchet -base: skipped (the base commit $BASE_SHA has no scripts/bench/calls-baseline.json yet)"
+      base_out="benchcmp calls-ratchet -base: skipped (the base commit $base_sha has no scripts/bench/calls-baseline.json yet)"
     fi
   else
-    base_out="benchcmp calls-ratchet -base: FAIL (could not get the base commit $BASE_SHA)"
+    base_out="benchcmp calls-ratchet -base: FAIL (could not get the base commit $base_sha)"
     base_status=1
   fi
 elif [ -z "$base_file" ]; then
@@ -83,10 +86,15 @@ if [ -n "$base_file" ]; then
   # the files this change touches; when they cannot be known the mode is fail (the stricter one), as in bench-flow.sh
   mode=${BENCH_CALLS_BASE_MODE:-fail}
   if [ -z "${BENCH_CALLS_BASE_MODE:-}" ] && [ -n "${BASE_SHA:-}" ]; then
-    changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || {
-      git fetch --quiet --deepen=500 origin "$(git rev-parse HEAD)" "$BASE_SHA" 2>/dev/null || true
-      changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || changed=""
-    }
+    if [ "$base_sha" != "$BASE_SHA" ]; then
+      # merge commit: the diff against its first parent is the change itself
+      changed=$(git diff --name-only "$base_sha" HEAD 2>/dev/null) || changed=""
+    else
+      changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || {
+        git fetch --quiet --deepen=500 origin "$(git rev-parse HEAD)" "$BASE_SHA" 2>/dev/null || true
+        changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || changed=""
+      }
+    fi
     if [ -n "$changed" ]; then mode=$(printf '%s\n' "$changed" | scripts/ci/bench-base-mode.sh); fi
   fi
   warn_args=()

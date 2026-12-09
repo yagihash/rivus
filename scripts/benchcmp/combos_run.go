@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -261,7 +262,13 @@ func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool, dir str
 		return rows, crows, lines, outOfScope, nil
 	}
 	if dir == dirXmod {
-		// one analysis per context: the xwork fixture is a directory of its own (<fixture>@xwork), and a row is measured in the one of its context
+		// one analysis per context: the xwork fixture is a directory of its own (<fixture>@xwork), and a row is measured in the one of its context.
+		// A row of another context would be skipped by the loop below, and neither measured nor counted: it is an error.
+		for _, tag := range append(append([]comboTag(nil), keepTags...), ctags...) {
+			if !slices.Contains(xmodCtxs, tag.Ctx) {
+				return nil, nil, 0, 0, fmt.Errorf("%s: a row of the context %q (xmod fixtures know %v)", fixture, tag.Ctx, xmodCtxs)
+			}
+		}
 		for _, ctx := range xmodCtxs {
 			var k []Truth
 			var kt []comboTag

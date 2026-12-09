@@ -52,6 +52,10 @@ var loosenState struct {
 	used  []bool
 }
 
+// resetLoosen empties loosenState. A run of the command starts with useLoosen, which does it; a test calls it when it ends, so that the entries of one test
+// do not stay for the next (the state is the package's: a command is one run of the process).
+func resetLoosen() { loosenState.items, loosenState.used = nil, nil }
+
 // readLoosen reads loosen.json: a JSON array of entries. A file that cannot be read, a field it does not know, a missing field and trailing data all fail.
 func readLoosen(path string) ([]loosening, error) {
 	data, err := os.ReadFile(path)
@@ -82,7 +86,7 @@ func addLoosenFlag(fs *flag.FlagSet) *string {
 
 // useLoosen loads the entries of loosen.json for the baseline named by baselinePath (by its file name). Without it nothing is loosened.
 func useLoosen(loosenPath, baselinePath string) error {
-	loosenState.items, loosenState.used = nil, nil
+	resetLoosen()
 	items, err := readLoosen(loosenPath)
 	if err != nil {
 		return err

@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
 
 func TestLoosenBase(t *testing.T) {
+	t.Cleanup(resetLoosen)
 	dir := t.TempDir()
 	write := func(name, s string) string {
 		p := filepath.Join(dir, name)
@@ -18,7 +20,7 @@ func TestLoosenBase(t *testing.T) {
 		return p
 	}
 	prog := func(controlOK int) string {
-		return `{"go":{"reqhandler":{"flow":{"silent_miss":0,"false_positive":0,"match":5,"match_caveat":0,"control_ok":` + string(rune('0'+controlOK)) + `},"calls":{"silent_miss":0,"implicit_no_edge":0,"edge":1,"implicit_edge":0,"extra":0}}}}`
+		return `{"go":{"reqhandler":{"flow":{"silent_miss":0,"false_positive":0,"match":5,"match_caveat":0,"control_ok":` + strconv.Itoa(controlOK) + `},"calls":{"silent_miss":0,"implicit_no_edge":0,"edge":1,"implicit_edge":0,"extra":0}}}}`
 	}
 	base := write("base.json", prog(3))
 	pr := write("programs-baseline.json", prog(2))
