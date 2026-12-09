@@ -1092,5 +1092,32 @@
         }
       }
     }
+  },
+  "rust:xmod": {
+    "extra": 122,
+    "contexts": {
+      "xmod": {
+        "flow": {
+          "silent_miss": 15,
+          "false_positive": 10,
+          "match": 247,
+          "match_caveat": 110
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 68,
+          "edge": 1210,
+          "implicit_edge": 144,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 13,
+          "false_positive": 5,
+          "match": 98,
+          "match_caveat": 53
+        }
+      }
+    }
   }
 }
