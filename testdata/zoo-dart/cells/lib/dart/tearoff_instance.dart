@@ -56,7 +56,7 @@ class Form {
 
 void vuln3() { // @vuln
   final b = Form().build();
-  b.press(src('dart-tearoff-instance-vuln3')); // @source(dart-tearoff-instance-vuln3) @miss(unmodeled_library_call) @ref(R-14)
+  b.press(src('dart-tearoff-instance-vuln3')); // @source(dart-tearoff-instance-vuln3) @ref(R-14)
 }
 
 class PrinterFixed {

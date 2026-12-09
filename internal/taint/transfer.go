@@ -21,6 +21,7 @@ func (s *state) analyze() {
 	}
 	s.initOrder()
 	s.seed()
+	s.seedSpec()
 	steps := 0
 	for iter := 0; iter < 50; iter++ {
 		s.changed = false

@@ -23,10 +23,10 @@
     },
     "eventloop": {
       "flow": {
-        "silent_miss": 7,
+        "silent_miss": 1,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 4
+        "match_caveat": 10
       },
       "calls": {
         "silent_miss": 0,
@@ -36,18 +36,18 @@
         "extra": 3
       },
       "flow_default": {
-        "silent_miss": 2,
+        "silent_miss": 1,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 2
+        "match_caveat": 3
       }
     },
     "pipeline": {
       "flow": {
-        "silent_miss": 5,
+        "silent_miss": 4,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 6
+        "match_caveat": 7
       },
       "calls": {
         "silent_miss": 0,
@@ -57,10 +57,10 @@
         "extra": 5
       },
       "flow_default": {
-        "silent_miss": 4,
+        "silent_miss": 3,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 1
+        "match_caveat": 2
       }
     },
     "reqhandler": {
