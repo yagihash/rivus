@@ -45,4 +45,34 @@ export BASE_SHA=$(git -C "$t/origin" rev-parse HEAD)
 run scripts/bench/baseline.json fail; want 3 "-base"
 export BASE_SHA=0000000000000000000000000000000000000000
 run scripts/bench/baseline.json fail; want 1 "could not get the base commit"
+# A pull request made on an old base, after which main took in changes of scripts/ci/ and .github/ and rewrote the baseline: the checkout is the merge commit
+# (depth 1) and $BASE_SHA is still the old base. The change itself is only scripts/benchcmp/, so the mode is warn, and the baseline of the base is main's.
+cd "$t"
+g() { git -C "$t/o2" -c user.name=t -c user.email=t@t "$@"; }
+git init -q -b main "$t/o2"
+mkdir -p "$t/o2/scripts/bench" "$t/o2/scripts/benchcmp"
+echo good >"$t/o2/scripts/bench/baseline.json"
+g add -A; g commit -q -m base
+old=$(g rev-parse HEAD)
+g checkout -q -b pr
+echo x >"$t/o2/scripts/benchcmp/x.go"; g add -A; g commit -q -m pr
+g checkout -q main
+mkdir -p "$t/o2/scripts/ci" "$t/o2/.github/workflows"
+echo y >"$t/o2/scripts/ci/pages.sh"; echo y >"$t/o2/.github/workflows/pages.yml"; echo bad >"$t/o2/scripts/bench/baseline.json"
+g add -A; g commit -q -m main-moves
+g checkout -q -b merge
+g merge -q --no-ff -m merge pr
+g config uploadpack.allowAnySHA1InWant true
+git clone -q --depth=1 --branch merge "file://$t/o2" "$t/work2"
+cd "$t/work2"
+export BASE_SHA=$old
+run scripts/bench/baseline.json fail
+want 3 "-warn"   # the fake benchcmp fails on main's baseline ("bad"), which proves the base file is main's, not the old base's
+# a change of the pull request itself under scripts/ci/bench-*.sh stays fail
+cd "$t/o2"; g checkout -q pr; mkdir -p scripts/ci; echo z >scripts/ci/bench-x.sh; g add -A; g commit -q -m pr2
+g checkout -q -b merge2 main; g merge -q --no-ff -m merge2 pr
+rm -rf "$t/work3"; git clone -q --depth=1 --branch merge2 "file://$t/o2" "$t/work3"
+cd "$t/work3"
+run scripts/bench/baseline.json fail
+case "$base_out" in *-warn*) die "bench-ratchet-base: warn for a change of scripts/ci/bench-*.sh ($base_out)" ;; esac
 echo "bench-ratchet-base_test: ok" >&2
