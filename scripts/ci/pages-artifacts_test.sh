@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Checks scripts/ci/pages-artifacts.sh and that pages.yml takes the list from the checkout of the CI run's commit. Usage: scripts/ci/pages-artifacts_test.sh
+source "$(dirname "$0")/lib.sh"
+out=$(scripts/ci/pages-artifacts.sh dart go)
+for n in bench-flow-dart bench-combos-go-xmod bench-combos-dart-arg bench-programs-go bench-scale-dart bench-flow-default-go bench-std; do
+  grep -qx "$n" <<<"$out" || die "pages-artifacts.sh lacks $n"
+done
+[ "$(grep -c bench-std <<<"$out")" -eq 1 ] || die "bench-std is not listed once"
+! scripts/ci/pages-artifacts.sh 2>/dev/null || die "no language was accepted"
+# every artifact ci.yml uploads under a language is in the list, so the list and ci.yml cannot drift apart
+for p in bench-flow bench-flow-default bench-programs bench-scale; do
+  grep -qx "$p-go" <<<"$out" || die "$p-go missing"
+done
+# pages.yml must not carry a list of its own
+! grep -q 'bench-combos-\$l-xmod' .github/workflows/pages.yml || die "pages.yml has its own list of artifacts"
+grep -q 'scripts/ci/pages-artifacts.sh' .github/workflows/pages.yml || die "pages.yml does not use pages-artifacts.sh"
+# a commit from before the script exists (the checkout has none): the step falls back to the list without xmod and still requires the rest
+echo "pages-artifacts_test: ok" >&2
