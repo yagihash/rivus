@@ -79,10 +79,21 @@ func stdKinds(bench, lang string) ([]string, error) {
 
 // stdLang gives the Lang that runs rivus on the fixtures of stdlib/<lang>/<kind>. ok is false for a language with no ground truth in this checkout. A
 // fixture of Go is a package main of the module of rivus-bench, as a fixture of fixtures/go is, so it has the same rules and the same places.
-func stdLang(l Lang, bench string) (lang Lang, ok bool, err error) {
+func stdLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 	kinds, err := stdKinds(bench, l.Name)
 	if err != nil || len(kinds) == 0 {
 		return Lang{}, false, err
+	}
+	if l.Name == "dart" {
+		// the extractor and the SDK are checked before the packages are fetched: a machine without them says so, not "pub get failed"
+		if err := checkDart(bench, dartExtractor); err != nil {
+			return Lang{}, false, err
+		}
+		ws, err := dartStdWorkspace(bench, tmp)
+		if err != nil {
+			return Lang{}, false, err
+		}
+		return dartStdLang(ws), true, nil
 	}
 	if l.Name != "go" {
 		return Lang{}, false, fmt.Errorf("stdlib/%s has a ground truth, and benchcmp does not know how to run it yet", l.Name)
@@ -113,7 +124,7 @@ func runStd(list, rivus, bench string, workers int) ([]stdResult, error) {
 	defer os.RemoveAll(tmp)
 	var out []stdResult
 	for _, l := range langs {
-		sl, ok, err := stdLang(l, bench)
+		sl, ok, err := stdLang(l, bench, tmp)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", l.Name, err)
 		}
@@ -189,9 +200,11 @@ func stdKind(l Lang, rivus, bench, kind, tmp string) ([]StdRow, error) {
 	if cb, err := os.ReadFile(filepath.Join(truthDir, kind+".calls.jsonl")); err == nil && len(bytes.TrimSpace(cb)) > 0 {
 		return nil, fmt.Errorf("%s.calls.jsonl has rows, and benchcmp std does not measure the calls of the std functions yet", kind)
 	}
-	src, err := l.Source(bench, kind)
-	if err != nil {
-		return nil, err
+	var src *Source // nil for a language that compares lines only (Dart)
+	if l.Source != nil {
+		if src, err = l.Source(bench, kind); err != nil {
+			return nil, err
+		}
 	}
 	rules, err := l.Rules(bench, kind)
 	if err != nil {
