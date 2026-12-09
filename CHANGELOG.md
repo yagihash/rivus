@@ -1,5 +1,26 @@
 # Changelog
 
+## [v0.1.6](https://github.com/yagihash/rivus/compare/v0.1.5...v0.1.6) - 2026-12-09
+
+### Features
+- feat: benchcmp programs で層を重ねたプログラムを数える (PR 2/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1033
+- feat: プログラムの数をラチェットで守る CI のジョブを足す (PR 3/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1034
+- feat: プログラムの数を Pages に出す (PR 4/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1035
+- feat: Dart の関数値を引数・フィールド経由で呼ぶ形を解析し直して追う(既定で findings が増える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1043
+### Bug Fixes
+- fix: Dart の Map.putIfAbsent / update がキーと値を map のセルに書く(PR 1/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1017
+- fix: Dart の map の spread でキーと値を分けて写す(PR 2/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1018
+- fix: ValuePartial の関数値の呼びを generator の委譲先にしない (1/6) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1030
+- fix: 本体のある依存を型だけで検査とみなさない (2/6) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1028
+- fix: nodelete の読みを削除のある map の読みに絞る (3/6) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1029
+- fix: 関数値の候補の数を総称の本体を外したあとで数える (6/6) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1031
+- fix: Rust の比較メソッドの動的呼び出しの候補を、受け手の型の実装だけに絞る(PR 1/2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1036
+- fix: Rust の比較の式で値の流れが切れる見逃しを直す(PR 2/2、-numeric-taint で検出が増える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1038
+- fix: Dart のパターンが読んだ値に型をつける(既定で findings が増える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1039
+- fix: Rust のマクロが呼ぶ Display/Debug の impl を流れに書く(既定で findings が増える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1042
+### Dependencies
+- feat: rivus-bench を v0.14.0 に上げる (PR 1/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1032
+
 ## [v0.1.5](https://github.com/yagihash/rivus/compare/v0.1.4...v0.1.5) - 2026-12-08
 
 ### Features
