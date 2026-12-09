@@ -1054,7 +1054,20 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                     }
                 }
                 let d = out(self);
-                self.emit("convert", &[d], &[x], pos, json!({"operator": "convert", "type": type_id(t)}));
+                // `&[T; N]` made `&[T]`: the pointer to the array, which a pointer to the slot that holds the array by value is, becomes the pointer
+                // to its elements (as `into_array` goes on from a pointer to it), which the reads of the slice go through. A `convert` would lose
+                // the cell
+                let unsize = matches!(kind, CastKind::PointerCoercion(PointerCoercion::Unsize));
+                let from_array = a.ty(self.body.locals()).ok().map_or(false, |f| match f.kind() {
+                    TyKind::RigidTy(RigidTy::Ref(_, p, _)) | TyKind::RigidTy(RigidTy::RawPtr(p, _)) => matches!(p.kind(), TyKind::RigidTy(RigidTy::Array(..))),
+                    // default-ok: not a syntax kind: the type that is cast: only a pointer to an array is the case here
+                    _ => false,
+                });
+                if unsize && from_array && self.f.locals[x].class == "pointer" {
+                    self.emit("addr_of", &[d], &[x], pos, json!({"path": [{"kind": "deref"}]}));
+                } else {
+                    self.emit("convert", &[d], &[x], pos, json!({"operator": "convert", "type": type_id(t)}));
+                }
                 d
             }
             Rvalue::Aggregate(kind, ops) => {

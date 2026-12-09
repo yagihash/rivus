@@ -1,5 +1,6 @@
 mod assign_op;
 mod async_await;
+mod slice;
 mod try_op;
 
 pub fn source() -> i64 {
@@ -16,6 +17,8 @@ fn main() {
     assign_op::add_assign_ref();
     assign_op::for_array_sum();
     assign_op::for_array_sum_clean();
+    slice::slice_of_array();
+    slice::slice_of_array_clean();
     async_await::async_fn();
     async_await::async_block();
     async_await::await_in_block();
