@@ -30,6 +30,8 @@ type Lang struct {
 	// Bodiless, when not nil, gives the function that says whether the function with an id (as rivus names it), declared at a place, is a constructor that
 	// rivus-bench lists as one without a body (the ground truth has no calls to it). Nil: none is.
 	Bodiless func(bench, fixture string) (func(callee Pos, id string) bool, error)
+	// Xmod, when not nil, is how the output of rivus is read for the fixtures of the context xmod and xwork (combos_xmod.go).
+	Xmod *XmodSpec
 	// Check says whether this machine can analyse the language at all. An error is a language that was NOT run, not an empty table.
 	Check func(bench string) error
 	// Flags, when not nil, adds the command line flags that are specific to the language.

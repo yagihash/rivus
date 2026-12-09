@@ -11,7 +11,7 @@ import (
 )
 
 // comboCtxOrder is the order of the contexts in the tables (rivus-bench v0.6.0, DESIGN.md §5b). A context that is not listed comes after them, by name.
-var comboCtxOrder = []string{"call", "closure", "iface", "field", "elem", "file", "pkg", "generic", "ref"}
+var comboCtxOrder = []string{"call", "closure", "iface", "field", "elem", "file", "pkg", "generic", "ref", "xmod", "xwork"}
 
 // comboClassOrder is the order of the classes in the table of the combos: by the weight of a failure, as on the page (silent_miss first).
 var comboClassOrder = []Class{SilentMiss, FalsePositive, UncertainMiss, UncertainFalsePositive, MatchCaveat, Match, ControlOK, ImplicitReported, ImplicitNotReported}
@@ -74,7 +74,7 @@ type comboCallCounts struct {
 }
 
 // comboJSON is what -json writes: the counts of the combos per language. The return direction (rivus-bench v0.11.0) of a language is counted apart under
-// the key "<lang>:ret" (Languages, NoTruth, Flow, Calls, OutOfScope), with the contexts of its own; the key of the argument direction is the language. calls is null when the calls were not measured (-calls=false).
+// the key "<lang>:ret" ("<lang>:xmod" for the other module, v0.18.0; Languages, NoTruth, Flow, Calls, OutOfScope), with the contexts of its own; the key of the argument direction is the language. calls is null when the calls were not measured (-calls=false).
 type comboJSON struct {
 	RivusFlags []string                    `json:"rivus_flags"`
 	Languages  []string                    `json:"languages"`
@@ -225,7 +225,7 @@ func WriteComboSummary(w io.Writer, j comboJSON) error {
 			fmt.Fprintf(&b, "- %s(%s): -default-flags で測らない行(型が string でない行) %d 行\n", baseLang(l), keyDir(l), n)
 		}
 	}
-	b.WriteString("\n### 値の流れ(文脈ごと)\n\n向き: `arg` = 引数の向き(行が構文を書き、結果を呼ばれた側の引数から sink に渡す)、`ret` = 戻り値の向き(rivus-bench v0.11.0、呼ばれた側が構文を走らせて結果を返し、呼んだ側が sink に渡す。`combo` = `<lang>-<fixture>@<ctx>:ret`)。\n\n| 言語 | 向き | 文脈 | 行 |")
+	b.WriteString("\n### 値の流れ(文脈ごと)\n\n向き: `arg` = 引数の向き(行が構文を書き、結果を呼ばれた側の引数から sink に渡す)、`ret` = 戻り値の向き(rivus-bench v0.11.0、呼ばれた側が構文を走らせて結果を返し、呼んだ側が sink に渡す。`combo` = `<lang>-<fixture>@<ctx>:ret`)、`xmod` = 呼ばれた側が、自分の manifest を持つ別のモジュールにある向き(rivus-bench v0.18.0、文脈は `xmod` と、Go の `go.work` でつなぐ `xwork`。`combo` = `<lang>-<fixture>@xmod` か `@xwork`)。\n\n| 言語 | 向き | 文脈 | 行 |")
 	sep := "| --- | --- | --- | ---: |"
 	for _, c := range comboClassOrder {
 		b.WriteString(" " + comboClassTitles[c] + " |")

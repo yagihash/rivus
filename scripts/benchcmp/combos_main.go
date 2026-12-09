@@ -19,7 +19,7 @@ func combosMain(args []string, stdout, stderr io.Writer) int {
 	rivus := fs.String("rivus", "rivus", "the rivus command")
 	langs := fs.String("lang", "go,dart", "languages: a comma separated list of "+strings.Join(langNames(), ", "))
 	workers := fs.Int("workers", 4, "fixtures analysed at once")
-	dir := fs.String("dir", "both", "directions to measure: arg, ret or both (CI measures them in jobs of their own)")
+	dir := fs.String("dir", "both", "directions to measure: arg, ret, xmod or both (both is every one; CI measures them in jobs of their own)")
 	calls := fs.Bool("calls", true, "measure the calls rows too (rivus graph calls on the graph of the same analysis)")
 	tsvFile := fs.String("tsv", "", "write the flow rows to this file (- is the standard output)")
 	callsTSV := fs.String("calls-tsv", "", "write the calls rows to this file (- is the standard output)")
@@ -31,7 +31,7 @@ func combosMain(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if *bench == "" {
-		fmt.Fprintln(stderr, "usage: benchcmp combos -bench DIR [-rivus CMD] [-lang go,dart] [-dir arg|ret|both] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]")
+		fmt.Fprintln(stderr, "usage: benchcmp combos -bench DIR [-rivus CMD] [-lang go,dart] [-dir arg|ret|xmod|both] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]")
 		return 2
 	}
 	dirs, err := parseComboDirs(*dir)
@@ -84,8 +84,8 @@ func parseComboDirs(s string) ([]string, error) {
 	switch s {
 	case "both":
 		return nil, nil
-	case dirArg, dirRet:
+	case dirArg, dirRet, dirXmod:
 		return []string{s}, nil
 	}
-	return nil, fmt.Errorf("-dir %q must be arg, ret or both", s)
+	return nil, fmt.Errorf("-dir %q must be arg, ret, xmod or both", s)
 }

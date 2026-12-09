@@ -72,13 +72,13 @@ type comboResult struct {
 	NoTruth bool
 }
 
-// Key names the result in combos.json and combos-baseline.json: the language, and ":ret" for the return direction.
+// Key names the result in combos.json and combos-baseline.json: the language, and ":ret" for the return direction and ":xmod" for the other module.
 func (r comboResult) Key() string { return dirKey(r.Lang, r.Dir) }
 
 // dirKey is the key of a language in a direction.
 func dirKey(lang, dir string) string {
-	if dir == dirRet {
-		return lang + ":" + dirRet
+	if dir == dirRet || dir == dirXmod {
+		return lang + ":" + dir
 	}
 	return lang
 }
@@ -93,7 +93,7 @@ func baseLang(key string) string {
 // for the rows of truth/<lang>.
 func runCombos(list, rivus, bench string, workers int, calls bool, dirs ...string) ([]comboResult, error) {
 	if len(dirs) == 0 {
-		dirs = []string{dirArg, dirRet}
+		dirs = []string{dirArg, dirRet, dirXmod}
 	}
 	langs, err := parseLangs(list)
 	if err != nil {
@@ -246,29 +246,68 @@ func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool, dir str
 	if len(keep) == 0 && !calls {
 		return nil, nil, 0, outOfScope, nil
 	}
+	if dir == dirXmod {
+		// one analysis per context: the xwork fixture is a directory of its own (<fixture>@xwork), and a row is measured in the one of its context
+		for _, ctx := range xmodCtxs {
+			var k []Truth
+			var kt []comboTag
+			for i, t := range keep {
+				if keepTags[i].Ctx == ctx {
+					k, kt = append(k, t), append(kt, keepTags[i])
+				}
+			}
+			var ct []CallTruth
+			var ctt []comboTag
+			for i, t := range ctruths {
+				if ctags[i].Ctx == ctx {
+					ct, ctt = append(ct, t), append(ctt, ctags[i])
+				}
+			}
+			if len(k) == 0 && len(ct) == 0 {
+				continue
+			}
+			r, c, err := comboAnalyze(l, rivus, bench, xmodUnit(fixture, ctx), tmp, k, kt, ct, ctt, calls, dir)
+			if err != nil {
+				return nil, nil, 0, 0, fmt.Errorf("%s: %w", ctx, err)
+			}
+			rows, crows, lines = append(rows, r...), append(crows, c...), lines+len(ct)
+		}
+		return rows, crows, lines, outOfScope, nil
+	}
+	rows, crows, err = comboAnalyze(l, rivus, bench, fixture, tmp, keep, keepTags, ctruths, ctags, calls, dir)
+	return rows, crows, len(ctruths), outOfScope, err
+}
+
+// comboAnalyze runs rivus once on the fixture directory unit and classifies the given rows with the result. unit is the name of the fixture, or for the other
+// module the name of the directory of one context (xmodUnit).
+func comboAnalyze(l Lang, rivus, bench, unit, tmp string, keep []Truth, keepTags []comboTag, ctruths []CallTruth, ctags []comboTag, calls bool, dir string) (rows []ComboRow, crows []ComboCallRow, err error) {
+	fixture := unit
 	var src *Source
 	if l.Source != nil {
 		if src, err = l.Source(bench, fixture); err != nil {
-			return nil, nil, 0, 0, err
+			return nil, nil, err
 		}
 	}
 	rules, err := l.Rules(bench, fixture)
 	if err != nil {
-		return nil, nil, 0, 0, err
+		return nil, nil, err
 	}
 	rulesFile := filepath.Join(tmp, l.Name+"-"+dir+"-"+fixture+".rules.yaml")
 	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
-		return nil, nil, 0, 0, err
+		return nil, nil, err
 	}
 	graph := filepath.Join(tmp, l.Name+"-"+dir+"-"+fixture+".graph.db")
 	args := append(append([]string{"analyze"}, flowFlags()...), "-detail", "summary", "-rules", rulesFile, "-graph", graph)
 	analysis, err := runRivus(rivus, append(args, l.Args(bench, fixture)...)...)
 	if err != nil {
-		return nil, nil, 0, 0, fmt.Errorf("rivus analyze: %w", err)
+		return nil, nil, fmt.Errorf("rivus analyze: %w", err)
+	}
+	if analysis, err = l.Xmod.normalizeJSON(bench, fixture, analysis); err != nil {
+		return nil, nil, err
 	}
 	res, err := ParseResult(bytes.NewReader(analysis), src)
 	if err != nil {
-		return nil, nil, 0, 0, err
+		return nil, nil, err
 	}
 	for i, r := range ClassifyAll(l.Name, keep, res) {
 		rows = append(rows, ComboRow{Row: r, Ctx: keepTags[i].Ctx, Combo: keepTags[i].Combo, Dir: dir})
@@ -276,14 +315,17 @@ func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool, dir str
 	if calls {
 		edges, err := runRivus(rivus, "graph", "calls", "-graph", graph)
 		if err != nil {
-			return nil, nil, 0, 0, fmt.Errorf("rivus graph calls: %w", err)
+			return nil, nil, fmt.Errorf("rivus graph calls: %w", err)
+		}
+		if edges, err = l.Xmod.normalizeEdges(bench, fixture, edges); err != nil {
+			return nil, nil, err
 		}
 		cres, err := callResult(l, bench, fixture, analysis, edges, src)
 		if err != nil {
-			return nil, nil, 0, 0, err
+			return nil, nil, err
 		}
 		// ClassifyCalls gives a row per line of the ground truth, in the order of the lines, and then the extra edges
-		for i, r := range ClassifyCalls(l.Name, fixture, ctruths, cres) {
+		for i, r := range ClassifyCalls(l.Name, strings.TrimSuffix(unit, xmodWorkSuffix), ctruths, cres) {
 			c := ComboCallRow{CallRow: r, Dir: dir}
 			if i < len(ctags) {
 				c.Ctx, c.Combo = ctags[i].Ctx, ctags[i].Combo
@@ -292,5 +334,5 @@ func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool, dir str
 		}
 	}
 	_ = os.Remove(graph)
-	return rows, crows, len(ctruths), outOfScope, nil
+	return rows, crows, nil
 }
