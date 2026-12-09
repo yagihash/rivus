@@ -40,6 +40,11 @@ func joinSummaries(old, cur *Summary) *Summary {
 			}
 			for _, oe := range o.Elems {
 				have, ok := m[oe.E]
+				if ok {
+					// the names of both stay, whichever of the two is kept
+					oe.CutNames = unionNames(have.CutNames, oe.CutNames)
+					have.CutNames = oe.CutNames
+				}
 				switch {
 				case !ok:
 					m[oe.E] = oe

@@ -134,6 +134,8 @@ type Engine struct {
 	recoverIx   *recoverIndex
 	// fieldNames are the field names that the instructions of the program use (the sinks that name a
 	// field check theirs against it: fieldsink.go).
+	// fields: the fields of each type (capcut.go)
+	fields         fieldIndex
 	fieldNamesOnce sync.Once
 	fieldNames     map[string]bool
 	// reach is what the program can reach from its entry points (nil: unknown).
