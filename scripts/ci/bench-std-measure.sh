@@ -14,6 +14,10 @@ work=$(mktemp -d "$TMP_DIR/bench-std-measure.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 make build
 bench=$(scripts/bench/fetch.sh)
+# Dart: the extractor is made from this source (as bench-programs-measure.sh does)
+case ",$BENCH_LANGS," in
+  *,dart,*) RIVUS_DART_EXTRACTOR=$(scripts/bench/dart-extractor.sh); export RIVUS_DART_EXTRACTOR ;;
+esac
 # built first and then run (see bench-flow.sh: the messages of the go command must not mix into summary.md)
 benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
