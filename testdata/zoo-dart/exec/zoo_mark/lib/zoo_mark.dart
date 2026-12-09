@@ -93,8 +93,9 @@ Future<void> runCase(String id) async {
 /// The hits so far.
 List<Hit> hits() => List.of(_hits);
 
-/// The stack of every call of a sink, with the case that made it (docs/DESIGN-observed-calls.md): recorded
-/// only when ZOO_STACKS=1, and written by the harness to ZOO_STACKS_OUT. A trial, no part of what the zoo holds.
+/// The stack of every call of a sink, with the case that made it (the trial that reads it is
+/// testdata/zoo-dart/observed/compare.py; see its docstring): recorded only when ZOO_STACKS=1, and written by the harness to
+/// ZOO_STACKS_OUT. A trial, no part of what the zoo holds.
 final bool _stacks = Platform.environment['ZOO_STACKS'] == '1';
 final _stackRows = <Map<String, Object?>>[];
 

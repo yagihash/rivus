@@ -1,7 +1,7 @@
 # zoo: cases of one shape each, with answers that a run backs
 
 The design document (`docs/DESIGN-zoo.md`) was removed from the repository together with `docs/` (4f277a8f); this is how to work with what is built
-(stage 1: Go, `bench/zoo-go`; stage 2: Dart, `bench/zoo-dart`, see the last section; stage 4: Rust, `bench/zoo-rust`, the section "Rust" at the end; all three follow the same `spec.json`).
+(stage 1: Go, `bench/zoo-go`; stage 2: Dart, `testdata/zoo-dart`, see the last section; stage 4: Rust, `bench/zoo-rust`, the section "Rust" at the end; all three follow the same `spec.json`).
 
 **The answer is what the case does when it runs, not what rivus says.** A source returns a marker; a sink
 records what it got and does nothing else. The three runs of the cases (`TestZooExecGo`) say whether the
@@ -33,7 +33,7 @@ A PR that adds a cell in one language runs `TestZoo*` of all three languages (Go
    **A Go cell has a counterpart in the other two zoos:** `TestZooRust` fails when a cell of the Go zoo has no Rust cell
    of the same name, nor an `@na(F/<family>/<shape>: reason)` (the form does not exist in Rust) or `@todo(F/<family>/<shape>:
    PARITY: reason)` in `bench/zoo-rust/cells/src/lib.rs` (the Dart zoo counts a Go cell with no mark as a `@todo`; it has
-   `@na` lines in `bench/zoo-dart/na.txt`). The other way round, a Dart cell that Go can have and has not: `@todo(F/<family>/<shape>: PARITY: reason)` in `bench/zoo-go/parity-todo.txt` (read by `TestZooDart`; no lock; the reason has no `)`). `@na` and `@todo` are marks that loosen the truth: they need the user's approval.
+   `@na` lines in `testdata/zoo-dart/na.txt`). The other way round, a Dart cell that Go can have and has not: `@todo(F/<family>/<shape>: PARITY: reason)` in `bench/zoo-go/parity-todo.txt` (read by `TestZooDart`; no lock; the reason has no `)`). `@na` and `@todo` are marks that loosen the truth: they need the user's approval.
    A Dart cell that has no Go cell of the same name says which of the two it is: `@na(go: <why>)` (the form does not exist in Go: no getters and setters, no mixins) or `@elsewhere(go: <where>)` (the form exists in Go and is measured in another place; `<where>` is a cell of `bench/zoo-go-pkg`, `F/pkg/<package>/<cell>`, or a case of `bench/gcp`, `bench/gcp/<package>/<case>`; `TestZooDart` fails when the place is not there, and counts the cell as `elsewhere-miss` when the place has a `@miss`). `@elsewhere` is a loosening mark too (lock kind `elsewhere`, `Zoo-Loosened:`).
    Run `make test` before the push when a cell changes (it fails, and does not skip, when the Dart SDK or the Rust extractor is
    not there, as CI does); `make check` is the short check.
@@ -64,7 +64,7 @@ A PR that adds a cell in one language runs `TestZoo*` of all three languages (Go
   program, and `converged: false` is then expected (and checked from both sides).
 * A report that must not be there: `@sink(none) @fp @nosink(tag) @fp @ref(<item>)` (the `@fp` goes after `@sink(none)` and after
   `@nosink(...)`).
-* `@ref(...)` is required on both (a review item such as `CORE-J`, an issue of `docs/ISSUES.md` such as `#77`, a CWE). A `@miss` without it fails.
+* `@ref(...)` is required on both (a review item such as `CORE-J`, a CWE). A `@miss` without it fails.
 * `@manual(<reason>)` on a sink line: only for what a run cannot show. At most 3% of the cases and one to a cell.
 * When the whole zoo fails, each cell is analysed alone (`ZOO_ALONE=1` asks for it): green alone and red in the whole is a
   mix with the others (the engine's problem); red alone is the cell.
@@ -101,16 +101,16 @@ of the cases in the analysis (the design says the analysis must not see them).
 ## Light tier
 
 `bench/compare.sh --light` has `zoo-go` (`./...` of `bench/zoo-go`: the cells and `mark`; the harness, the `pure` package and
-`cmd/` are behind the `zooexec` tag). A cell added in head shows as `+N` of that benchmark. `zoo-dart` is the same for Dart (`bench/zoo-dart/cells`; the Dart extractor, about 9 s and 1.1 GB). `zoo-rust` is the same for Rust (`bench/zoo-rust`: the Rust extractor builds the cells and `zoo-mark`, which have no dependency, with `cargo check`).
+`cmd/` are behind the `zooexec` tag). A cell added in head shows as `+N` of that benchmark. `zoo-dart` is the same for Dart (`testdata/zoo-dart/cells`; the Dart extractor, about 9 s and 1.1 GB). `zoo-rust` is the same for Rust (`bench/zoo-rust`: the Rust extractor builds the cells and `zoo-mark`, which have no dependency, with `cargo check`).
 
-## Dart (`bench/zoo-dart`)
+## Dart (`testdata/zoo-dart`)
 
 The same marker, the same judgement (`spec.json`), the same annotations and the same checks as Go. What differs:
 
 | file | what |
 | --- | --- |
-| `bench/zoo-dart/cells` | the package that rivus analyses (`rivus analyze` reads this directory; `compare.sh` has `zoo-dart`). `lib/<family>/<shape>.dart` is one cell = one file = three cases; `rules.yaml`; `packages/zoo_mark` has the **declarations** of the marks with empty bodies (`src`, `In`, `sinkCmd`/`sinkCmdBytes`/`sinkSql`/`sinkHtml`/`sinkPath(base, s)`/`sinkAny`, `cleanCmd` ..., `zooCase`) |
-| `bench/zoo-dart/exec` | the harness: the recording `zoo_mark` (`exec/zoo_mark`, put in place of the declarations by `dependency_overrides`), `lib/cases.dart` (the list of the cells' `register()`: **generated** from the files of `cells/lib` that have a `void register()`, not committed; the tests write it, `make zoo-dart-gen` writes it by hand), `test/zoo_test.dart` (one `test()` per case) and `test/spec_test.dart` (the constants and the probes of `spec.json`, in both variants). rivus does not read this directory |
+| `testdata/zoo-dart/cells` | the package that rivus analyses (`rivus analyze` reads this directory; `compare.sh` has `zoo-dart`). `lib/<family>/<shape>.dart` is one cell = one file = three cases; `rules.yaml`; `packages/zoo_mark` has the **declarations** of the marks with empty bodies (`src`, `In`, `sinkCmd`/`sinkCmdBytes`/`sinkSql`/`sinkHtml`/`sinkPath(base, s)`/`sinkAny`, `cleanCmd` ..., `zooCase`) |
+| `testdata/zoo-dart/exec` | the harness: the recording `zoo_mark` (`exec/zoo_mark`, put in place of the declarations by `dependency_overrides`), `lib/cases.dart` (the list of the cells' `register()`: **generated** from the files of `cells/lib` that have a `void register()`, not committed; the tests write it, `make zoo-dart-gen` writes it by hand), `test/zoo_test.dart` (one `test()` per case) and `test/spec_test.dart` (the constants and the probes of `spec.json`, in both variants). rivus does not read this directory |
 | `cmd/rivus/zoo_dart_test.go` | `TestZooExecDart` (`dart test --coverage` three times: variant 0, variant 1, variant 0 in the reverse order, in different processes; the lines of `cells/lib` that no run executed fail), `TestZooTruthDart`, `TestZooDart`, `TestZooMarkIndependentDart`. They share the comparison of the runs, the checks of the cells and of the lines, and the headline with the Go ones (`zoo_test.go`). `RIVUS_DART` names the Dart command; without it they skip (`RIVUS_REQUIRE_DART=1`: they fail) |
 
 Adding a cell: `cells/lib/<family>/<shape>.dart` with `// @cell(F/<family>/<shape>)` and `// @shape: ...` in the first lines, `void register() { zooCase('F/<family>/<shape>/vuln', vuln); ... }`, the three functions with `// @vuln`, `// @fixed`, `// @decoy` on the line of their declaration (more vulnerable cases are `vuln2` ... with their own tags: `<family>-<shape>-vuln2`), and nothing else to register (`exec/lib/cases.dart` is generated). A skeleton package for a cell is a directory in `cells/packages/<name>/`; `make zoo-dart-gen` adds it to `cells/pubspec.yaml` (path dependencies in the order of the names, held by `TestZooDartGenerate`).
@@ -218,10 +218,9 @@ was kept in a field, a variable, a list or a map is not followed to its call).
 | --- | --- | --- |
 | `bench/zoo/marks.lock` | `bench/zoo/marks.d/<言語>/<セルのパス>.lock`(1 セル 1 ファイル。下の節) | なし(セルごとに別のファイル) |
 | `bench/parity/dead-allow.txt` | `internal/model/builtin/<モデルのファイル>.dead-allow`(1 モデルのファイル 1 ファイル。`bench/parity/README.md`) | なし |
-| `bench/zoo-dart/exec/lib/cases.dart` | `cells/lib` から**生成**(コミットしない。`make zoo-dart-gen`、テストも書く) | なし |
-| `bench/zoo-dart/{cells,exec}/pubspec.lock` | コミットしない(`.gitignore`。CI と `make setup` が `dart pub get`) | なし |
-| `bench/zoo-dart/{cells,exec}/pubspec.yaml` | **生成**(コミットしない。`make zoo-dart-gen`、テストも書く)。cells は `cells/packages/` のディレクトリごとの path 依存、exec は、骨組みの `pubspec.yaml` の `zoo_exec_override: <範囲>` から、ぶつかる名前の `dependency_overrides` | なし(パッケージのディレクトリだけ) |
-| `docs/ISSUES.md` の「次の番号」の行と表 | 行は廃止(最大 + 1)。モデルの PR の課題は `docs/issues/model-<パッケージ>-<名前>.md`(番号なし、表に載せない) | なし |
+| `testdata/zoo-dart/exec/lib/cases.dart` | `cells/lib` から**生成**(コミットしない。`make zoo-dart-gen`、テストも書く) | なし |
+| `testdata/zoo-dart/{cells,exec}/pubspec.lock` | コミットしない(`.gitignore`。CI と `make setup` が `dart pub get`) | なし |
+| `testdata/zoo-dart/{cells,exec}/pubspec.yaml` | **生成**(コミットしない。`make zoo-dart-gen`、テストも書く)。cells は `cells/packages/` のディレクトリごとの path 依存、exec は、骨組みの `pubspec.yaml` の `zoo_exec_override: <範囲>` から、ぶつかる名前の `dependency_overrides` | なし(パッケージのディレクトリだけ) |
 
 ## 正解を緩めるマークの固定(`marks.d`)
 
