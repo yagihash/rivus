@@ -42,7 +42,7 @@ func (c Class) String() string { return slugs[c] }
 func Classify(t Truth, res *Result) Class {
 	reported, kinds := res.foundKinds(t)
 	// a reported row is uncertain by the uncertainties of its own finding (the notes of its path included); a row that is not reported, by the ones of
-	// the result that lie in the function of the flow and the functions of the fixture that it calls (a row that has a path: the functions of the path, see pathFuncs)
+	// the result that lie in the function of the flow and the functions of the fixture that it calls (a row that has a path: the lines of its hops' calls, its source and its sink, see uncertainForRow)
 	uncertain := len(kinds) > 0
 	if !reported {
 		uncertain = res.uncertainForRow(t)

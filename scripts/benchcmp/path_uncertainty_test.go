@@ -1,11 +1,18 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
 
-// A row with a path counts the uncertainties of the functions of the path only; a row without one keeps the functions that the function of the row calls.
+// uncAt is an uncertainty of the function fn at a line of fixture.go.
+func uncAt(fn string, line int) string {
+	return fmt.Sprintf(`{"func":%q,"position":{"file":"fixture.go","line":%d,"column":3}}`, fn, line)
+}
+
+// A row with a path counts the uncertainties on the lines that the path names (the call of a hop, the source, the sink); an uncertainty elsewhere, in a
+// function of the path too, is not counted. A row without a path keeps the functions that the function of the row calls.
 func TestUncertainOnPath(t *testing.T) {
 	src := writeFixture(t)
 	helperHop := Hop{Name: "helper", Decl: Pos{"fixture.go", 11, 6}, Site: Pos{"fixture.go", 15, 2}}
@@ -16,12 +23,15 @@ func TestUncertainOnPath(t *testing.T) {
 		unc    string
 		class  Class
 	}{
-		{"off the path: a function that the row only calls", true, nil, unc("x.helper", "fixture.go"), SilentMiss},
-		{"the same row without a path keeps the old rule", false, nil, unc("x.helper", "fixture.go"), UncertainMiss},
-		{"on the path: a hop's callee", true, []Hop{helperHop}, unc("x.helper", "fixture.go"), UncertainMiss},
-		{"on the path: the function of the row", true, nil, unc("x.flow_call", "fixture.go"), UncertainMiss},
-		{"off the path: another function of the fixture", true, []Hop{helperHop}, unc("x.flow_plain", "fixture.go"), SilentMiss},
-		{"a hop with no callee (a capture) adds nothing", true, []Hop{{Site: Pos{"fixture.go", 15, 2}}}, unc("x.helper", "fixture.go"), SilentMiss},
+		{"off the path: a function that the row only calls", true, nil, uncAt("x.helper", 11), SilentMiss},
+		{"the same row without a path keeps the old rule", false, nil, uncAt("x.helper", 11), UncertainMiss},
+		{"in a function of the path, on a line that the path does not name", true, []Hop{helperHop}, uncAt("x.helper", 11), SilentMiss},
+		{"in the function of the row, on a line that the path does not name", true, []Hop{helperHop}, uncAt("x.flow_call", 14+1000), SilentMiss},
+		{"at the site of a hop", true, []Hop{helperHop}, uncAt("x.flow_call", 15), UncertainMiss},
+		{"at the source", true, []Hop{helperHop}, uncAt("x.flow_call", 14), UncertainMiss},
+		{"at the sink", true, []Hop{helperHop}, uncAt("x.flow_call", 16), UncertainMiss},
+		{"another function of the fixture", true, []Hop{helperHop}, uncAt("x.flow_plain", 7), SilentMiss},
+		{"a hop with no callee (a capture) has its site", true, []Hop{{Site: Pos{"fixture.go", 15, 2}}}, uncAt("x.flow_call", 15), UncertainMiss},
 	} {
 		r := row("flow_call", true, false, 14, 7, 16, 2)
 		r.OnPath, r.Hops = tc.onPath, tc.hops
@@ -31,20 +41,19 @@ func TestUncertainOnPath(t *testing.T) {
 	}
 }
 
-// Without a Source (Dart, Rust) the names of the hops stand for the functions of the path.
+// Without a Source (Dart, Rust) the places are compared the same way.
 func TestUncertainOnPathNoSource(t *testing.T) {
 	hop := Hop{Name: "helper", Decl: Pos{"fixture.go", 11, 6}, Site: Pos{"fixture.go", 15, 2}}
 	for _, tc := range []struct {
 		name string
-		hops []Hop
 		unc  string
 		want Class
 	}{
-		{"a hop's callee", []Hop{hop}, unc("x.helper", "fixture.go"), UncertainMiss},
-		{"not on the path", nil, unc("x.helper", "fixture.go"), SilentMiss},
+		{"at a hop's site", uncAt("x.flow_call", 15), UncertainMiss},
+		{"in the callee, off the lines", uncAt("x.helper", 11), SilentMiss},
 	} {
 		r := row("flow_call", true, false, 14, 7, 16, 2)
-		r.OnPath, r.Hops = true, tc.hops
+		r.OnPath, r.Hops = true, []Hop{hop}
 		if got := ClassifyAll("dart", []Truth{r}, result(t, nil, nil, []string{tc.unc}))[0]; got.Class != tc.want {
 			t.Errorf("%s: %s, want %s", tc.name, got.Class, tc.want)
 		}

@@ -39,43 +39,31 @@ func parseHop(callee, site string) (Hop, error) {
 	return Hop{Name: name, Decl: d, Site: s}, nil
 }
 
-// pathFuncs are the functions that the path of the row goes through: the function of the row, the functions that hold its source, its sink, and each
-// hop's call and callee. A closure is the function that holds it (the names of the uncertainties have their closures cut). For a row that has no hops
-// the path is the function of the row and the functions of its two places. Without a Source (Dart, Rust) the places cannot be turned into functions: the
-// names of the hops are used, as the names of the uncertainties are made (funcName).
-func (r *Result) pathFuncs(t Truth) map[string]bool {
-	set := map[string]bool{t.Func: true}
-	add := func(name string) {
-		if name != "" {
-			set[name] = true
-		}
-	}
-	if r.src != nil {
-		add(r.src.funcAt(t.Source))
-		add(r.src.funcAt(t.Sink))
-		for _, h := range t.Hops {
-			add(r.src.funcAt(h.Site))
-			add(r.src.funcAt(h.Decl))
-			if h.Name != "" && r.src.funcs[h.Name] {
-				add(h.Name)
-			}
-		}
-		return set
-	}
-	for _, h := range t.Hops {
-		if h.Name != "" && h.Name != "func-lit" {
-			add(funcName("#" + h.Name))
-		}
-	}
-	return set
-}
-
-// uncertainForRow says whether a row that is not reported has an uncertainty. A row with a path (OnPath) counts only the uncertainties in the functions of
-// the path: the ones that lie in a function that the path only calls, or that the program only has, say nothing of why this flow was lost. Any other row
-// counts the ones in its function and in the functions of the fixture that it calls (uncertainFor).
+// uncertainForRow says whether a row that is not reported has an uncertainty. A row with a path (OnPath) counts only the uncertainties that stand on a
+// line that the path names: the call of a hop (its site), the source or the sink. An uncertainty elsewhere in a function that the path goes through (a
+// call that the value never reaches: strings.ContainsRune in a lexer that the path only calls) says nothing of why this flow was lost, and counting it
+// hid a silent miss as an uncertain_miss, out of the ratchet's reach (a silent_miss is judged, an uncertain_miss is not). The lines are compared, not
+// the columns: rivus and the ground truth take the column of a call differently. Any other row counts the uncertainties in its function and in the
+// functions of the fixture that it calls (uncertainFor).
 func (r *Result) uncertainForRow(t Truth) bool {
 	if !t.OnPath {
 		return r.uncertainFor(t.Func)
 	}
-	return r.uncertainIn(r.pathFuncs(t))
+	lines := map[Pos]bool{}
+	add := func(p Pos) {
+		if p.File != "" {
+			lines[Pos{File: fileKey(p.File), Line: p.Line}] = true
+		}
+	}
+	add(t.Source)
+	add(t.Sink)
+	for _, h := range t.Hops {
+		add(h.Site)
+	}
+	for _, u := range r.Uncertainties {
+		if u.InFixture && lines[Pos{File: u.Pos.File, Line: u.Pos.Line}] {
+			return true
+		}
+	}
+	return false
 }
