@@ -1040,9 +1040,8 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # The standard-library functions of rivus-bench (stdlib/<lang>: one call of one std function per fixture, v0.15.0; scripts/ci/bench-std-measure.sh: benchcmp std with the flags
-  # of `bench-flow`, and its ratchet against scripts/bench/std-baseline.json): a job of its own, so that `bench-flow` keeps its time. One job for every language (it takes seconds
-  # and needs no extractor yet; a language whose fixtures are not in the checkout is reported as having no ground truth). A language that needs an extractor gets the steps of
+  # The standard-library functions of rivus-bench (stdlib/<lang>: one call of one std function per fixture, v0.15.0 (Go) and v0.16.0 (Dart); scripts/ci/bench-std-measure.sh: benchcmp std with the flags
+  # of `bench-flow`, and its ratchet against scripts/bench/std-baseline.json): a job of its own, so that `bench-flow` keeps its time. One job for every language (Go takes seconds; Dart needs its extractor, compiled here as in `bench-programs`; a language whose fixtures are not in the checkout is reported as having no ground truth). A language that needs an extractor gets the steps of
   # `bench-programs` when its fixtures come.
   bench-std:
     needs: changes
@@ -1053,6 +1052,7 @@ jobs:
       contents: read
     env:
       BENCH_LANGS: go,dart,rust
+      DART_SDK: 3.14.2 # the same as the jobs `bench-flow` and `bench-programs`
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1061,6 +1061,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: ${{ env.DART_SDK }}
       - name: Measure
         run: scripts/ci/bench-std-measure.sh bench-out/std
         env:
