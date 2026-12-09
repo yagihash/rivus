@@ -35,6 +35,7 @@ import (
 func (s *state) collectPtrStores() {
 	s.ptrStores, s.valStores, s.ptrAlias, s.copyOf, s.capAlias = s.ptrStores[:0], s.valStores[:0], nil, nil, nil
 	hasEnv := s.eng.prog.HasEnv
+	dart := isDartFunc(s.fn.ID)
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
 			var val *sg.Value
@@ -46,7 +47,14 @@ func (s *state) collectPtrStores() {
 				}
 			case ir.OpFieldStore:
 				val = in.Args[1]
-				if !hasEnv {
+				if !hasEnv && !(dart && pointerLike(val)) {
+					continue
+				}
+			case ir.OpIndexStore:
+				// an object put into a list or a map (Dart): the cell holds a copy of it, and what a callee writes through the
+				// element is written to the object as well
+				val = in.Args[2]
+				if !dart || !pointerLike(val) {
 					continue
 				}
 			default:
@@ -59,6 +67,7 @@ func (s *state) collectPtrStores() {
 			}
 		}
 	}
+	s.collectAliasCalls()
 	s.collectCapMakes()
 }
 
@@ -85,10 +94,21 @@ func holdsPointers(v *sg.Value) bool {
 	return false
 }
 
+// storedValue is the value that a store puts into its cell.
+func storedValue(in *sg.Instr) *sg.Value {
+	if in.Op == ir.OpIndexStore {
+		return in.Args[2]
+	}
+	return in.Args[1]
+}
+
 // slotsOf are the cells a store writes into.
 func (s *state) slotsOf(in *sg.Instr) []Loc {
-	if in.Op == ir.OpFieldStore {
+	switch in.Op {
+	case ir.OpFieldStore:
 		return suffix(s.locs(in.Args[0]), in.IR.Field)
+	case ir.OpIndexStore:
+		return s.elemLocs(in, s.locs(in.Args[0]), true)
 	}
 	return s.locs(in.Args[0])
 }
@@ -136,10 +156,18 @@ const aliasCheckEvery = 4096
 // loops count their steps and look at the clock now and then, like the rest of the function's analysis
 // (-timeout, -func-timeout).
 func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
-	if len(s.ptrStores) == 0 && len(s.valStores) == 0 && len(s.capMakes) == 0 {
+	if len(s.ptrStores) == 0 && len(s.valStores) == 0 && len(s.capMakes) == 0 && len(s.aliasCalls) == 0 && len(s.funcLoads) == 0 {
 		return false, true
 	}
 	steps := 0
+	if c, ok := s.callAliases(limit); !ok {
+		return changed, false
+	} else if c {
+		changed = true
+	}
+	if s.loadCopies() {
+		changed = true
+	}
 	// the steps of the closure values that hold a variable captured by reference (capcells.go)
 	s.capAliases(func(seg string, t Loc) {
 		if s.addCapAlias(seg, t) {
@@ -149,7 +177,7 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 	for _, in := range s.valStores {
 		// a value that is not a pointer is stored whole (a struct, a closure's environment): what is
 		// written through a pointer inside the copy is written through the pointer inside the original
-		srcs := s.locs(in.Args[1])
+		srcs := s.locs(storedValue(in))
 		if len(srcs) == 0 {
 			continue
 		}
@@ -165,7 +193,7 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 		}
 	}
 	for _, in := range s.ptrStores {
-		targets := s.locs(in.Args[1])
+		targets := s.locs(storedValue(in))
 		if len(targets) == 0 {
 			continue
 		}
@@ -184,7 +212,7 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 	for len(s.ptrAlias) > 0 {
 		grew := false
 		for _, in := range s.valStores {
-			srcs := s.locs(in.Args[1])
+			srcs := s.locs(storedValue(in))
 			if len(srcs) == 0 {
 				continue
 			}
@@ -260,6 +288,13 @@ func (s *state) mirror(l Loc) []Loc {
 				}
 			})
 		}
+		s.capCutMirror(c, func(nl Loc) {
+			if !seen[nl] {
+				seen[nl] = true
+				out = append(out, nl)
+				work = append(work, nl)
+			}
+		})
 		for i := 0; i+2 <= len(p); i++ {
 			if p[i] != '/' || p[i+1] != '*' || (i+2 < len(p) && p[i+2] != '/') {
 				continue

@@ -1,0 +1,116 @@
+// An object that is put into a field of another object, into a list, or captured by a bound method is the same object where it
+// is written through the holder (internal/taint/aliassum.go, ptrcells.go). A function whose name ends in F has a flow; one that
+// ends in C has none (a different object).
+
+String source() => 'tainted';
+void sink(String s) {}
+
+class Stats {
+  String last = '';
+  final List<String> names = [];
+}
+
+class Noter {
+  final Stats st;
+  Noter(this.st);
+  void call(String msg) {
+    st.last = msg;
+  }
+}
+
+typedef Handler = void Function(String);
+
+class Route {
+  final String name;
+  final Handler h;
+  Route(this.name, this.h);
+}
+
+extension Lookup on List<Route> {
+  Route? find(String name) {
+    for (final r in this) {
+      if (r.name == name) {
+        return r;
+      }
+    }
+    return null;
+  }
+}
+
+void callIt(Handler h, String m) {
+  h(m);
+}
+
+void fanOut(List<Stats> all, String m) {
+  for (final s in all) {
+    s.names.add(m);
+  }
+}
+
+void viaRoute(List<Route> table, String m) {
+  final r = table.find('n');
+  if (r != null) {
+    r.h(m);
+  }
+}
+
+// the constructor puts the object into a field, a method of the holder writes it
+void ctorFieldF() {
+  final st = Stats();
+  final n = Noter(st);
+  n.call(source());
+  sink(st.last);
+}
+
+void ctorFieldC() {
+  final st = Stats();
+  final other = Stats();
+  final n = Noter(other);
+  n.call(source());
+  sink(st.last);
+}
+
+// the object is an element of a list that a function walks
+void listElemF() {
+  final a = Stats();
+  final all = [Stats(), a];
+  fanOut(all, source());
+  sink(a.names.first);
+}
+
+void listElemC() {
+  final a = Stats();
+  final all = [Stats()];
+  fanOut(all, source());
+  sink(a.names.isEmpty ? '' : a.names.first);
+}
+
+// a bound method carries its receiver, which is the object, not a copy
+void boundMethodF() {
+  final st = Stats();
+  final note = Noter(st).call;
+  callIt(note, source());
+  sink(st.last);
+}
+
+void boundMethodC() {
+  final st = Stats();
+  final note = Noter(Stats()).call;
+  callIt(note, source());
+  sink(st.last);
+}
+
+// a closure held in a field of an object that a list holds, found by a lookup
+void routeF() {
+  final st = Stats();
+  final table = [Route('n', Noter(st).call)];
+  viaRoute(table, source());
+  sink(st.last);
+}
+
+void routeC() {
+  final st = Stats();
+  final table = [Route('n', Noter(Stats()).call)];
+  viaRoute(table, source());
+  sink(st.last);
+}

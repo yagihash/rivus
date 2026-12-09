@@ -347,13 +347,15 @@ String _boundMethod(FnLower f, ExecutableElement method, AstNode n) {
     child.emit('param', dsts: [l], at: declUnit == null ? at : declUnit.at(pfrag.nameOffset ?? pfrag.offset), more: {'index': i});
     args.add(l);
   }
-  final recv = child.local('', null);
+  // typed with the class of the method, so that the receiver is an object (a pointer): the closure captures the object itself, and what
+  // the method writes through it is written to the object that the tear-off was made of
+  final decl = m.enclosingElement;
+  final recv = child.local('', decl is InterfaceElement ? decl.thisType : null);
   child.captures.add(thisKey);
   child.captureLocal[thisKey] = recv;
   child.vars[thisKey] = recv;
   // the function is one for the method (boundDone), shared by every tear-off of it whatever the type of its receiver: the
   // candidates are made from the declaring class, not from the receiver of the tear-off that came first
-  final decl = m.enclosingElement;
   // the call has no place in the source, as the one of a wrapper of Go: the source writes the call of the value, not this one
   final r = _call(child, m, recv, args, null, n, Pos.none, recvClass: decl is InterfaceElement ? decl : null);
   child.ret([r], Pos.none);

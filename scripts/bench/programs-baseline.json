@@ -2,10 +2,10 @@
   "dart": {
     "cfgreader": {
       "flow": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 13
+        "match_caveat": 14
       },
       "calls": {
         "silent_miss": 0,
@@ -15,18 +15,18 @@
         "extra": 3
       },
       "flow_default": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 10
+        "match_caveat": 11
       }
     },
     "eventloop": {
       "flow": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 10
+        "match_caveat": 11
       },
       "calls": {
         "silent_miss": 0,
@@ -36,18 +36,18 @@
         "extra": 3
       },
       "flow_default": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 3
+        "match_caveat": 4
       }
     },
     "pipeline": {
       "flow": {
-        "silent_miss": 4,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 7
+        "match_caveat": 11
       },
       "calls": {
         "silent_miss": 0,
@@ -57,18 +57,18 @@
         "extra": 5
       },
       "flow_default": {
-        "silent_miss": 3,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 2
+        "match_caveat": 5
       }
     },
     "reqhandler": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 6
+        "match_caveat": 8
       },
       "calls": {
         "silent_miss": 0,
@@ -78,10 +78,10 @@
         "extra": 6
       },
       "flow_default": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 2
+        "match_caveat": 3
       }
     }
   },

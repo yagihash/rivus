@@ -161,6 +161,19 @@ func joinSummaries(old, cur *Summary) *Summary {
 		}
 	}
 	sort.Ints(out.FuncCallParams)
+	aliases := map[AliasOut]bool{}
+	for _, sum := range []*Summary{old, cur} {
+		for _, a := range sum.Aliases {
+			if !aliases[a] {
+				aliases[a] = true
+				out.Aliases = append(out.Aliases, a)
+			}
+		}
+	}
+	sort.Slice(out.Aliases, func(i, j int) bool { return lessAliasOut(out.Aliases[i], out.Aliases[j]) })
+	if len(out.Aliases) > maxAliasOuts {
+		out.Aliases = out.Aliases[:maxAliasOuts]
+	}
 	stopped := map[int]string{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, c := range sum.CharStopped {
