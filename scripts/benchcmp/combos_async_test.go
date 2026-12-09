@@ -1,0 +1,55 @@
+package main
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestAsyncKeysAndRoot(t *testing.T) {
+	if k := (comboResult{Lang: "dart", Dir: dirAsync}).Key(); k != "dart:async" {
+		t.Errorf("key: %q", k)
+	}
+	if baseLang("dart:async") != "dart" || keyDir("dart:async") != "async" {
+		t.Error("baseLang or keyDir")
+	}
+	if got := comboRoot("b", "dart", dirAsync); got != filepath.Join("b", "combos", "dart", "async") {
+		t.Errorf("comboRoot = %s", got)
+	}
+	if d, err := parseComboDirs("async"); err != nil || len(d) != 1 || d[0] != dirAsync {
+		t.Errorf("-dir async: %v %v", d, err)
+	}
+}
+
+// TestSplitAsync: the rows of the two directions of a fixture are analysed in the directory of their own, and a return row is counted under "<ctx>:ret".
+func TestSplitAsync(t *testing.T) {
+	keep := []Truth{{ID: "a"}, {ID: "b"}, {ID: "c"}}
+	tags := []comboTag{{Ctx: "await"}, {Ctx: "then", Dir: "ret"}, {Ctx: "await", Dir: "ret"}}
+	calls := []CallTruth{{}, {}}
+	ctags := []comboTag{{Ctx: "listen", Dir: "ret"}, {Ctx: "listen"}}
+	parts := splitAsync("x", keep, tags, calls, ctags)
+	if len(parts) != 2 || parts[0].unit != "x" || parts[1].unit != "x--ret" {
+		t.Fatalf("parts: %+v", parts)
+	}
+	if len(parts[0].keep) != 1 || parts[0].keepTag[0].Ctx != "await" || len(parts[0].calls) != 1 || parts[0].callTag[0].Ctx != "listen" {
+		t.Errorf("arg part: %+v", parts[0])
+	}
+	r := parts[1]
+	if len(r.keep) != 2 || r.keepTag[0].Ctx != "then:ret" || r.keepTag[1].Ctx != "await:ret" || r.callTag[0].Ctx != "listen:ret" {
+		t.Errorf("ret part: %+v", r)
+	}
+	if truthFixture("x--ret", dirAsync) != "x" || truthFixture("x", dirAsync) != "x" || truthFixture("x@xwork", dirXmod) != "x" {
+		t.Error("truthFixture")
+	}
+}
+
+// TestComboLangDirAsync: a checkout without combos/<lang>/async has no ground truth in that direction; a language that has one but cannot be run yet says so.
+func TestComboLangDirAsync(t *testing.T) {
+	bench := t.TempDir()
+	if _, ok, err := comboLangDir(registry["dart"], bench, t.TempDir(), dirAsync); ok || err != nil {
+		t.Errorf("no truth: ok %v, err %v", ok, err)
+	}
+	if _, err := asyncLang(registry["go"], bench, t.TempDir()); err == nil || !strings.Contains(err.Error(), "does not know how") {
+		t.Errorf("go: %v", err)
+	}
+}

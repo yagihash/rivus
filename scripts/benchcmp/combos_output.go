@@ -11,7 +11,7 @@ import (
 )
 
 // comboCtxOrder is the order of the contexts in the tables (rivus-bench v0.6.0, DESIGN.md §5b). A context that is not listed comes after them, by name.
-var comboCtxOrder = []string{"call", "closure", "iface", "field", "elem", "file", "pkg", "generic", "ref", "xmod", "xwork"}
+var comboCtxOrder = []string{"call", "closure", "iface", "field", "elem", "file", "pkg", "generic", "ref", "xmod", "xwork", "await", "await:ret", "then", "then:ret", "listen", "listen:ret", "awaitfor", "awaitfor:ret"}
 
 // comboClassOrder is the order of the classes in the table of the combos: by the weight of a failure, as on the page (silent_miss first).
 var comboClassOrder = []Class{SilentMiss, FalsePositive, UncertainMiss, UncertainFalsePositive, MatchCaveat, Match, ControlOK, ImplicitReported, ImplicitNotReported}
