@@ -30,12 +30,20 @@ type ProgCallsBaseline struct {
 	Extra          int `json:"extra"`
 }
 
+// ProgFlowBaseline is the guarded counts of the flow rows of a program: those of a combo, and control_ok (a control that rivus does not report). A
+// control is not a flow that can be missed, but its precision is lost when an approximation reports it with a caveat (uncertain_false_positive), so
+// a program guards how many controls are still reported as nothing: fewer fails, more fails until the baseline is rewritten, as match does.
+type ProgFlowBaseline struct {
+	Baseline
+	ControlOK int `json:"control_ok"`
+}
+
 // ProgBaseline is a program of a language: the counts of its flow rows and calls rows (measured with -numeric-taint) and those of its flow rows of type
 // string measured with the default flags (flow_default). A side is null when the program has none of it.
 type ProgBaseline struct {
-	Flow        *Baseline          `json:"flow,omitempty"`
+	Flow        *ProgFlowBaseline  `json:"flow,omitempty"`
 	Calls       *ProgCallsBaseline `json:"calls,omitempty"`
-	FlowDefault *Baseline          `json:"flow_default,omitempty"`
+	FlowDefault *ProgFlowBaseline  `json:"flow_default,omitempty"`
 }
 
 // ProgramsRatchetFile is the content of programs-baseline.json: language, then program.
@@ -64,10 +72,10 @@ func (f ProgramsRatchetFile) counts(langs []string, def bool) countSet {
 		name := strings.TrimSuffix(key, " ")
 		switch {
 		case def && b.FlowDefault != nil:
-			out[name+" "+sideFlowDefault] = RatchetFile{"": *b.FlowDefault}.counts()[""]
+			out[name+" "+sideFlowDefault] = b.FlowDefault.counts()
 		case !def:
 			if b.Flow != nil {
-				out[name+" flow"] = RatchetFile{"": *b.Flow}.counts()[""]
+				out[name+" flow"] = b.Flow.counts()
 			}
 			if k := b.Calls; k != nil {
 				out[name+" calls"] = metrics{{"silent_miss", k.SilentMiss, false}, {"implicit_no_edge", k.ImplicitNoEdge, false}, {"edge", k.Edge, true},
@@ -117,9 +125,14 @@ type progMeasured struct {
 	Default bool
 }
 
-func flowBaseline(c *progFlowCounts) *Baseline {
-	return &Baseline{SilentMiss: c.Classes[SilentMiss.String()], FalsePositive: c.Classes[FalsePositive.String()], Match: c.Classes[Match.String()],
-		MatchCaveat: c.Classes[MatchCaveat.String()]}
+// counts are the guarded counts of the combos' ratchet, then control_ok.
+func (b ProgFlowBaseline) counts() metrics {
+	return append(RatchetFile{"": b.Baseline}.counts()[""], countMetric{"control_ok", b.ControlOK, true})
+}
+
+func flowBaseline(c *progFlowCounts) *ProgFlowBaseline {
+	return &ProgFlowBaseline{Baseline: Baseline{SilentMiss: c.Classes[SilentMiss.String()], FalsePositive: c.Classes[FalsePositive.String()], Match: c.Classes[Match.String()],
+		MatchCaveat: c.Classes[MatchCaveat.String()]}, ControlOK: c.Classes[ControlOK.String()]}
 }
 
 // ReadProgCounts reads programs.json (the output of benchcmp programs -json). A measured language with no flow row, and (without def) with no calls row,
