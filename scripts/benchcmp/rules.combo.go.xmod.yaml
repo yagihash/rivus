@@ -1,0 +1,25 @@
+# The rules of benchcmp for a fixture of the context xmod or xwork of rivus-bench (Go, combos/go/xmod/fixtures/<fixture>): two modules, the app (module
+# xmodapp, whose driver defines source, sourceString, sink and sinkString) and the lib (module xmodlib, package xmodlib/carrier, which defines a sink of its own
+# that the body of a row calls). As rules.combo.go.yaml.tmpl, the source and the sink of both modules are named, so that a finding stands on the line of the
+# variant and not on the one of rt.Source. No model of any use is added: the rest is what rivus reads of the code.
+ruleset: rivus/benchcmp-go-xmod@1
+
+sources:
+  - symbol: xmodapp.source
+    labels: [bench]
+  - symbol: xmodapp.sourceString
+    labels: [bench]
+
+sinks:
+  - symbol: xmodapp.sink
+    args: [0]
+    category: bench
+  - symbol: xmodapp.sinkString
+    args: [0]
+    category: bench
+  - symbol: xmodlib/carrier.sink
+    args: [0]
+    category: bench
+  - symbol: xmodlib/carrier.sinkString
+    args: [0]
+    category: bench

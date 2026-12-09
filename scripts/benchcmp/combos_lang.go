@@ -29,8 +29,11 @@ const (
 	dirRet = "ret"
 )
 
-// comboRoot is comboDir of a direction: combos/<lang> for dirArg, combos/<lang>/return for dirRet.
+// comboRoot is comboDir of a direction: combos/<lang> for dirArg, combos/<lang>/return for dirRet, combos/<lang>/xmod for dirXmod (rivus-bench v0.18.0).
 func comboRoot(bench, lang, dir string) string {
+	if dir == dirXmod {
+		return filepath.Join(comboDir(bench, lang), "xmod")
+	}
 	if dir == dirRet {
 		return filepath.Join(comboDir(bench, lang), "return")
 	}
@@ -49,6 +52,10 @@ func comboLangDir(l Lang, bench, tmp, dir string) (lang Lang, ok bool, err error
 	files, err := filepath.Glob(filepath.Join(comboRoot(bench, l.Name, dir), "truth", "*.flow.jsonl"))
 	if err != nil || len(files) == 0 {
 		return Lang{}, false, err
+	}
+	if dir == dirXmod {
+		lang, err = xmodLang(l, bench, tmp)
+		return lang, err == nil, err
 	}
 	switch l.Name {
 	case "go":
@@ -154,9 +161,10 @@ func rustComboLang(ws string) Lang {
 // while rivus reads the crate fails the run, see scripts/bench/rust-lockfiles.sh). The checkout itself is not written.
 func rustComboWorkspace(bench, tmp, dir string) (string, error) {
 	ws := filepath.Join(tmp, "rust-combos")
-	if dir == dirRet {
-		// the return direction (rivus-bench v0.13.0) has fixtures of its own, with the same layout: a workspace of its own
-		ws += "-ret"
+	if dir == dirRet || dir == dirXmod {
+		// the return direction (rivus-bench v0.13.0) and the other module (v0.18.0) have fixtures of their own, with the same layout and names: a workspace of
+		// its own each (one run measures every direction, and the copies must not overwrite each other)
+		ws += "-" + dir
 	}
 	src := filepath.Join(comboRoot(bench, "rust", dir), "fixtures")
 	if err := copyTree(src, filepath.Join(ws, "fixtures", "rust")); err != nil {

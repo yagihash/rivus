@@ -31,12 +31,25 @@ func LoadSource(dir string) (*Source, error) { return loadSource(dir, false) }
 // second package). A file is named by its path below dir (fileKey), and a call pkg.f of a function f of such a package is a callee as f is.
 func LoadSourceTree(dir string) (*Source, error) { return loadSource(dir, true) }
 
+// LoadSourceXmod is LoadSourceTree for a fixture of the context xmod or xwork (two modules, app/ and lib/): the files are app/*.go and lib/<package>/*.go, named
+// by their path below dir, and a call pkg.f of a function f of a package of lib is a callee as f is.
+func LoadSourceXmod(dir string) (*Source, error) {
+	app, err := filepath.Glob(filepath.Join(dir, "app", "*.go"))
+	if err != nil {
+		return nil, err
+	}
+	lib, err := filepath.Glob(filepath.Join(dir, "lib", "*", "*.go"))
+	if err != nil {
+		return nil, err
+	}
+	return loadSourceFiles(dir, append(app, lib...), true, "lib")
+}
+
 func loadSource(dir string, tree bool) (*Source, error) {
 	names, err := filepath.Glob(filepath.Join(dir, "*.go"))
 	if err != nil {
 		return nil, err
 	}
-	subpkgs := map[string]bool{} // the names under which a file imports a package of a directory below dir
 	if tree {
 		sub, err := filepath.Glob(filepath.Join(dir, "*", "*.go"))
 		if err != nil {
@@ -44,6 +57,12 @@ func loadSource(dir string, tree bool) (*Source, error) {
 		}
 		names = append(names, sub...)
 	}
+	return loadSourceFiles(dir, names, tree, "")
+}
+
+// loadSourceFiles parses the .go files names of dir. pkgs is the directory below dir that holds the packages that a file imports (empty: dir itself).
+func loadSourceFiles(dir string, names []string, tree bool, pkgs string) (*Source, error) {
+	subpkgs := map[string]bool{} // the names under which a file imports a package of a directory below dir
 	sort.Strings(names)
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -73,7 +92,7 @@ func loadSource(dir string, tree bool) (*Source, error) {
 			base = fileKey(rel)
 			for _, im := range f.Imports {
 				p := strings.Trim(im.Path.Value, `"`)
-				if _, err := os.Stat(filepath.Join(dir, path.Base(p))); err != nil || !strings.HasSuffix(p, "/"+path.Base(p)) {
+				if _, err := os.Stat(filepath.Join(dir, pkgs, path.Base(p))); err != nil || !strings.HasSuffix(p, "/"+path.Base(p)) {
 					continue
 				}
 				if im.Name != nil {
