@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -43,6 +44,12 @@ sinks:
     args: [0]
     category: cmd
 `)
+	// more callers than any per-function limit could keep, each with a function value of its own
+	var manyB strings.Builder
+	for i := 0; i < 12; i++ {
+		fmt.Fprintf(&manyB, "void many%d() { final b = Box((x) { sink(x + '%d'); }); b.run(source()); }\n", i, i)
+	}
+	many := manyB.String()
 	write("lib/lib.dart", `String source() => 'x';
 void sink(Object o) {}
 typedef H = void Function(String);
@@ -69,7 +76,7 @@ class Guard {
 H wrap(H n) => Guard(n).call;
 void wrapped() { wrap(wrap((x) { sink(x); }))(source()); }
 void wrappedQuiet() { wrap(wrap((x) {}))(source()); }
-`)
+`+many)
 	get := exec.Command(words[0], append(append([]string{}, words[1:]...), "pub", "get")...)
 	get.Dir = dir
 	if out, err := get.CombinedOutput(); err != nil {
@@ -106,6 +113,11 @@ void wrappedQuiet() { wrap(wrap((x) {}))(source()); }
 	for _, want := range []string{"fieldCalled", "twoDeep", "listCalled", "wrapped"} {
 		if !found[want] {
 			t.Errorf("no finding from %s (have %v)", want, found)
+		}
+	}
+	for i := 0; i < 12; i++ {
+		if !found[fmt.Sprintf("many%d", i)] {
+			t.Errorf("no finding from many%d (have %v)", i, found)
 		}
 	}
 	for _, not := range []string{"otherBox", "wrappedQuiet"} {

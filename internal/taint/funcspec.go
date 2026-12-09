@@ -18,7 +18,8 @@ package taint
 // (Engine.specUsers). It reads the summaries of the other functions as the engine has them, and writes nothing else:
 // the findings, the notes and the cells of this analysis are dropped (the findings are made where the summary is
 // applied). The depth (maxSpecDepth: a function that is given functions and passes them on) and the number of
-// analyses of one function (maxSpecPerFunc) are limited; beyond them the general summary is applied, as before (the
+// function values one analysis is given (maxSpecSeeds) are limited, each by what the call has alone (a limit on the number of
+// analyses of one function would depend on which caller came first, and the result on -workers); beyond them the general summary is applied, as before (the
 // functions that the call may reach are not followed there: a limit of rivus').
 //
 // What this does not follow: a write that a called function makes through an object that was stored in a field or a list
@@ -39,8 +40,6 @@ import (
 const (
 	// maxSpecDepth is how many functions deep the function values are passed on to be analysed with.
 	maxSpecDepth = 4
-	// maxSpecPerFunc is how many analyses (function values given) a function keeps.
-	maxSpecPerFunc = 8
 	// maxSpecSeeds is how many function values one analysis is given.
 	maxSpecSeeds = 64
 )
@@ -192,10 +191,6 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, depth int) *specEnt
 	key := specKey(fn, seeds)
 	e.specMu.Lock()
 	ent := e.specs[key]
-	if ent == nil && e.specCount[fn] >= maxSpecPerFunc {
-		e.specMu.Unlock()
-		return nil
-	}
 	e.specMu.Unlock()
 	if ent != nil && e.specFresh(ent) {
 		e.noteSpecUser(user, ent)
@@ -219,10 +214,6 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, depth int) *specEnt
 	e.specMu.Lock()
 	if e.specs == nil {
 		e.specs = map[string]*specEntry{}
-		e.specCount = map[*sg.Func]int{}
-	}
-	if e.specs[key] == nil {
-		e.specCount[fn]++
 	}
 	e.specs[key] = fresh
 	e.specMu.Unlock()

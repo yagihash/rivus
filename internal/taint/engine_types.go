@@ -102,7 +102,6 @@ type Engine struct {
 	// summary they read, the functions that used them
 	specMu    sync.Mutex
 	specs     map[string]*specEntry
-	specCount map[*sg.Func]int
 	specUsers map[*sg.Func]map[*sg.Func]bool
 
 	// boundOnce, boundCalls: for each closure, how its calls are bound (callscovered.go)
