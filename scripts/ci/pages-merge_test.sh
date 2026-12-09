@@ -13,9 +13,9 @@ mkart() { # <artifacts dir> <lang> <rivus sha>
   printf 'lang\tc\n%s\ta\n' "$l" > "$d/calls.tsv"
   printf '{"%s": {"lines": 3, "edge": 3}}\n' "$l" > "$d/calls.json"
   printf '# rivus: the calls\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## calls %s\n' "$sha" "$l" "$l" > "$d/calls-summary.md"
-  # the combos: a job of each direction (arg, ret), the ret one counts "<lang>:ret"
-  for dir in arg ret; do
-    k=$l; [ "$dir" = ret ] && k=$l:ret
+  # the combos: a job of each direction (arg, ret, xmod), the others count "<lang>:ret" and "<lang>:xmod"
+  for dir in arg ret xmod; do
+    k=$l; [ "$dir" = arg ] || k=$l:$dir
     d=$a/bench-combos-$l-$dir; mkdir -p "$d"
     printf 'lang\tc\n%s\ta\n' "$k" > "$d/combo-rows.tsv"; printf 'lang\tc\n%s\tb\n' "$k" > "$d/combo-calls.tsv"
     printf '{"rivus_flags":["-numeric-taint"],"languages":["%s"],"no_truth":[],"flow":{"%s":{"rows":1}},"calls":{"%s":{"total":{}}},"out_of_scope":{"%s":0}}\n' "$k" "$k" "$k" "$k" > "$d/combos.json"
@@ -43,20 +43,20 @@ printf '# rivus: the std functions\n\n- rivus: aaaa\n- rivus-bench: bbbb\n- lang
 scripts/ci/pages-merge.sh "$t/in" "$t/out" rust go dart >/dev/null 2>&1 || die "the merge failed"
 check "rows.tsv" "$(tr '\n' ' ' < "$t/out/rows.tsv")" 'lang	x dart	1 dart	2 go	1 go	2 rust	1 rust	2 '
 check "calls.json languages" "$(jq -c 'keys' "$t/out/calls.json")" '["dart","go","rust"]'
-check "combos.json" "$(jq -c '[.languages, (.flow | keys), (.calls | keys), .rivus_flags]' "$t/out/combos.json")" '[["dart","dart:ret","go","go:ret","rust","rust:ret"],["dart","dart:ret","go","go:ret","rust","rust:ret"],["dart","dart:ret","go","go:ret","rust","rust:ret"],["-numeric-taint"]]'
+check "combos.json" "$(jq -c '[.languages, (.flow | keys), (.calls | keys), .rivus_flags]' "$t/out/combos.json")" '[["dart","dart:ret","dart:xmod","go","go:ret","go:xmod","rust","rust:ret","rust:xmod"],["dart","dart:ret","dart:xmod","go","go:ret","go:xmod","rust","rust:ret","rust:xmod"],["dart","dart:ret","dart:xmod","go","go:ret","go:xmod","rust","rust:ret","rust:xmod"],["-numeric-taint"]]'
 check "default combos.json" "$(jq -c '[.out_of_scope, .calls]' "$t/out/default/combos.json")" '[{"dart":2,"go":2,"rust":2},null]'
 check "default rows" "$(wc -l < "$t/out/default/rows.tsv" | tr -d ' ')" 4
 check "summary languages" "$(grep -c '^- languages: dart,go,rust$' "$t/out/summary.md")" 1
-check "summary bodies" "$(grep -c '^## ' "$t/out/summary.md")" 10
-check "ratchet kept per job" "$(grep -c '^ratchet .* ok$' "$t/out/summary.md")" 6
-check "a bullet of the ratchet is not a note" "$(grep -c '^- ratchet-bullet$' "$t/out/summary.md")" 6
-check "ratchet headings name the job" "$(grep '^## ラチェット' "$t/out/summary.md" | sort | tr '\n' '|')" '## ラチェット(combos-baseline.json) — dart arg|## ラチェット(combos-baseline.json) — dart ret|## ラチェット(combos-baseline.json) — go arg|## ラチェット(combos-baseline.json) — go ret|## ラチェット(combos-baseline.json) — rust arg|## ラチェット(combos-baseline.json) — rust ret|'
+check "summary bodies" "$(grep -c '^## ' "$t/out/summary.md")" 13
+check "ratchet kept per job" "$(grep -c '^ratchet .* ok$' "$t/out/summary.md")" 9
+check "a bullet of the ratchet is not a note" "$(grep -c '^- ratchet-bullet$' "$t/out/summary.md")" 9
+check "ratchet headings name the job" "$(grep '^## ラチェット' "$t/out/summary.md" | sort | tr '\n' '|')" '## ラチェット(combos-baseline.json) — dart arg|## ラチェット(combos-baseline.json) — dart ret|## ラチェット(combos-baseline.json) — dart xmod|## ラチェット(combos-baseline.json) — go arg|## ラチェット(combos-baseline.json) — go ret|## ラチェット(combos-baseline.json) — go xmod|## ラチェット(combos-baseline.json) — rust arg|## ラチェット(combos-baseline.json) — rust ret|## ラチェット(combos-baseline.json) — rust xmod|'
 check "one combos section" "$(grep -c '^## 組み合わせ' "$t/out/summary.md")" 1
-check "combos flow rows" "$(grep -c '^| [a-z]* | \(arg\|ret\) |$' "$t/out/summary.md")" 6
-check "combos notes" "$(grep -c ': note$' "$t/out/summary.md")" 6
+check "combos flow rows" "$(grep -c '^| [a-z]* | \(arg\|ret\|xmod\) |$' "$t/out/summary.md")" 9
+check "combos notes" "$(grep -c ': note$' "$t/out/summary.md")" 9
 check "combos tables" "$(grep -c '^### ' "$t/out/summary.md")" 2
 check "calls-summary bodies" "$(grep -c '^## calls' "$t/out/calls-summary.md")" 3
-check "combo-calls rows" "$(wc -l < "$t/out/combo-calls.tsv" | tr -d ' ')" 7
+check "combo-calls rows" "$(wc -l < "$t/out/combo-calls.tsv" | tr -d ' ')" 10
 check "programs rows" "$(tr '\n' ' ' < "$t/out/programs/rows.tsv")" 'lang	x dart	1 go	1 rust	1 '
 check "programs calls rows" "$(wc -l < "$t/out/programs/calls.tsv" | tr -d ' ')" 7
 check "programs default rows" "$(wc -l < "$t/out/programs/default/rows.tsv" | tr -d ' ')" 4
@@ -86,6 +86,8 @@ rm -rf "$t/in8"; cp -R "$t/in" "$t/in8"; sed -i.bak 's/^- rivus: aaaa/- rivus: c
 ! scripts/ci/pages-merge.sh "$t/in8" "$t/o8" go dart rust >/dev/null 2>&1 || die "the programs of another commit passed"
 rm -rf "$t/in6"; cp -R "$t/in" "$t/in6"; rm -rf "$t/in6/bench-combos-go-ret"
 ! scripts/ci/pages-merge.sh "$t/in6" "$t/o6" go dart rust >/dev/null 2>&1 || die "a missing artifact of the return direction passed"
+rm -rf "$t/in6"; cp -R "$t/in" "$t/in6"; rm -rf "$t/in6/bench-combos-rust-xmod"
+! scripts/ci/pages-merge.sh "$t/in6" "$t/o6" go dart rust >/dev/null 2>&1 || die "a missing artifact of the other-module direction passed"
 rm -rf "$t/in3"; cp -R "$t/in" "$t/in3"; sed -i.bak 's/^- rivus: aaaa/- rivus: cccc/' "$t/in3/bench-flow-default-dart/summary.md"
 ! scripts/ci/pages-merge.sh "$t/in3" "$t/o3" go dart rust >/dev/null 2>&1 || die "another commit passed"
 rm -rf "$t/in4"; cp -R "$t/in" "$t/in4"; : > "$t/in4/bench-flow-go/calls.json"
