@@ -13,10 +13,10 @@ import (
 func comboBase() CombosRatchetFile {
 	return CombosRatchetFile{
 		"go": {Extra: 3, Contexts: map[string]ComboContextBaseline{
-			"call": {Flow: &Baseline{SilentMiss: 2, FalsePositive: 1, Match: 10, MatchCaveat: 4}, Calls: &ComboCallsBaseline{SilentMiss: 1, ImplicitNoEdge: 1, Edge: 20, ImplicitEdge: 5, StaticSilentMiss: 1, StaticEdge: 2}},
-			"pkg":  {Flow: &Baseline{Match: 7}},
+			"call": {Flow: &ProgFlowBaseline{Baseline: Baseline{SilentMiss: 2, FalsePositive: 1, Match: 10, MatchCaveat: 4}}, Calls: &ComboCallsBaseline{SilentMiss: 1, ImplicitNoEdge: 1, Edge: 20, ImplicitEdge: 5, StaticSilentMiss: 1, StaticEdge: 2}},
+			"pkg":  {Flow: &ProgFlowBaseline{Baseline: Baseline{Match: 7}}},
 		}},
-		"dart": {Contexts: map[string]ComboContextBaseline{"call": {Flow: &Baseline{Match: 3}, Calls: &ComboCallsBaseline{Edge: 4}}}},
+		"dart": {Contexts: map[string]ComboContextBaseline{"call": {Flow: &ProgFlowBaseline{Baseline: Baseline{Match: 3}}, Calls: &ComboCallsBaseline{Edge: 4}}}},
 	}
 }
 
@@ -43,7 +43,7 @@ func TestCheckCombosRatchet(t *testing.T) {
 	if got := CheckCombosRatchet(base, measured(cloneCombos(t, base)), nil); len(got) != 0 {
 		t.Fatalf("the same counts: %v", got)
 	}
-	flow := func(f CombosRatchetFile) *Baseline { return f["go"].Contexts["call"].Flow }
+	flow := func(f CombosRatchetFile) *ProgFlowBaseline { return f["go"].Contexts["call"].Flow }
 	calls := func(f CombosRatchetFile) *ComboCallsBaseline { return f["go"].Contexts["call"].Calls }
 	cases := []struct {
 		name        string
@@ -100,7 +100,7 @@ func TestCheckCombosRatchet(t *testing.T) {
 func TestCheckCombosRatchetContexts(t *testing.T) {
 	base := comboBase()
 	now := cloneCombos(t, base)
-	now["go"].Contexts["iface"] = ComboContextBaseline{Flow: &Baseline{Match: 1}}
+	now["go"].Contexts["iface"] = ComboContextBaseline{Flow: &ProgFlowBaseline{Baseline: Baseline{Match: 1}}}
 	if got := strings.Join(CheckCombosRatchet(base, measured(now), nil), "\n"); !strings.Contains(got, "go/iface flow: measured, but it is not in the baseline") {
 		t.Errorf("a new context: %q", got)
 	}
@@ -186,7 +186,7 @@ func TestCombosRatchetMain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// only the judged counts are written: no uncertain, extra_unprobed, lines, control_ok
+	// only the judged counts are written: no uncertain, extra_unprobed, lines
 	want := `{
   "go": {
     "extra": 2,
@@ -196,7 +196,8 @@ func TestCombosRatchetMain(t *testing.T) {
           "silent_miss": 1,
           "false_positive": 0,
           "match": 1,
-          "match_caveat": 1
+          "match_caveat": 1,
+          "control_ok": 0
         },
         "calls": {
           "silent_miss": 1,
@@ -212,7 +213,8 @@ func TestCombosRatchetMain(t *testing.T) {
           "silent_miss": 0,
           "false_positive": 0,
           "match": 2,
-          "match_caveat": 0
+          "match_caveat": 0,
+          "control_ok": 5
         }
       }
     }

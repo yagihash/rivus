@@ -9,7 +9,7 @@ import (
 
 // The side of the default flags of the ratchet of the combos: the flow rows of type string of the combos, measured without -numeric-taint (benchcmp
 // combos -default-flags -calls=false, in the job bench-flow-default), go into the field flow_default of a context of combos-baseline.json. They are
-// judged as the flow rows of the side of -numeric-taint are (silent_miss, false_positive, match, and match_caveat that must equal the measurement), by
+// judged as the flow rows of the side of -numeric-taint are (silent_miss, false_positive, match, control_ok, and match_caveat that must equal the measurement), by
 // `benchcmp combos-ratchet -default-flags`. The calls are not measured with the default flags (they are measured with the flags of the calls), so
 // this side has no calls and no extra.
 
@@ -19,7 +19,7 @@ const sideFlowDefault = "flow_default"
 const combosDefaultUpdateHint = "to take the new numbers as the baseline: benchcmp combos-ratchet -default-flags -counts combos.json -update (then commit scripts/bench/combos-baseline.json)"
 
 // flowSide is the flow counts of a context on one side (def: the default flags), with the name of the side.
-func (c ComboContextBaseline) flowSide(def bool) (*Baseline, string) {
+func (c ComboContextBaseline) flowSide(def bool) (*ProgFlowBaseline, string) {
 	if def {
 		return c.FlowDefault, sideFlowDefault
 	}
@@ -66,8 +66,7 @@ func readDefaultComboCounts(j comboJSON) (comboMeasured, error) {
 			if c.Rows == 0 {
 				continue
 			}
-			b.Contexts[ctx] = ComboContextBaseline{FlowDefault: &Baseline{SilentMiss: c.Classes[SilentMiss.String()], FalsePositive: c.Classes[FalsePositive.String()],
-				Match: c.Classes[Match.String()], MatchCaveat: c.Classes[MatchCaveat.String()]}}
+			b.Contexts[ctx] = ComboContextBaseline{FlowDefault: comboFlowBaseline(c.Classes)}
 		}
 		if len(b.Contexts) == 0 {
 			return comboMeasured{}, fmt.Errorf("combos.json: %s has %d flow rows, but no context", l, fc.Rows)

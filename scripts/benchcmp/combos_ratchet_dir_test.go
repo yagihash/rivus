@@ -11,7 +11,7 @@ func TestCheckCombosRatchetDir(t *testing.T) {
 	base := comboBase()
 	dart := base["dart"]
 	delete(base, "dart")
-	base["go:ret"] = ComboLangBaseline{Contexts: map[string]ComboContextBaseline{"call": {Flow: &Baseline{Match: 5}, Calls: &ComboCallsBaseline{Edge: 6}}}}
+	base["go:ret"] = ComboLangBaseline{Contexts: map[string]ComboContextBaseline{"call": {Flow: &ProgFlowBaseline{Baseline: Baseline{Match: 5}}, Calls: &ComboCallsBaseline{Edge: 6}}}}
 	arg := cloneCombos(t, base)
 	delete(arg, "go:ret")
 	ret := CombosRatchetFile{"go:ret": cloneCombos(t, base)["go:ret"]}
@@ -36,7 +36,7 @@ func TestCheckCombosRatchetDir(t *testing.T) {
 	}
 	worse := cloneCombos(t, ret)
 	c := worse["go:ret"].Contexts["call"]
-	c.Flow = &Baseline{Match: 4}
+	c.Flow = &ProgFlowBaseline{Baseline: Baseline{Match: 4}}
 	worse["go:ret"].Contexts["call"] = c
 	if got := strings.Join(checkCombosRatchetDir(base, measured(worse), langs, dirRet), "\n"); !strings.Contains(got, "go:ret/call flow: match 5 -> 4 (worse)") {
 		t.Errorf("the worse count of go:ret is not named: %s", got)
