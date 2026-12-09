@@ -62,31 +62,43 @@ bench_ratchet_base() {
     base_out="$label: skipped (no BASE_SHA: not a pull request)"
     return 0
   fi
+  # The checkout of a pull request is the merge commit (refs/pull/N/merge) of the head and the main of that moment, while $BASE_SHA is the base the pull
+  # request was made on: main may have moved since. Compared with the old $BASE_SHA, the files and the baseline that main took in meanwhile look like this
+  # change's. So when HEAD is a merge commit, its first parent (that main) is the base for both the changed files and the baseline of the base.
+  # (`cat-file -p` shows the parent lines of the commit object itself: in a shallow checkout `rev-list --parents` hides them.)
+  local sha=$BASE_SHA parents
+  parents=$(git cat-file -p HEAD | sed -n 's/^parent //p')
+  if [ "$(printf '%s\n' "$parents" | grep -c .)" -eq 2 ]; then sha=$(printf '%s\n' "$parents" | sed -n 1p); fi
   # a public repository: no credentials are needed. The checkout has depth 1, so the base commit is fetched.
   # A fetch that fails is FAIL in both jobs, on purpose (the older bench-flow-default skipped it: that hid a base that could not be read; <missing> is
   # only for a base that has no baseline file). The base commit is not at hand in a depth-1 checkout, so there is nothing to compare with without it.
-  if ! git fetch --quiet --depth=1 origin "$BASE_SHA"; then
-    base_out="$label: FAIL (could not get the base commit $BASE_SHA)"
+  if ! git fetch --quiet --depth=1 origin "$sha"; then
+    base_out="$label: FAIL (could not get the base commit $sha)"
     base_status=1
     return 0
   fi
-  if ! git cat-file -e "$BASE_SHA:$baseline" 2>/dev/null; then
+  if ! git cat-file -e "$sha:$baseline" 2>/dev/null; then
     if [ "$missing" = skip ]; then
       base_out="$label: skipped (the base commit has no $baseline)"
     else
-      base_out="$label: FAIL (could not get $baseline of the base commit $BASE_SHA)"
+      base_out="$label: FAIL (could not get $baseline of the base commit $sha)"
       base_status=1
     fi
     return 0
   fi
-  git show "$BASE_SHA:$baseline" >"$base_file"
+  git show "$sha:$baseline" >"$base_file"
   # the files this change touches; when they cannot be known the mode is fail (the stricter one)
   mode=fail
-  # the checkout is a merge commit of depth 1 (refs/pull/N/merge): deepen that commit itself (not `origin HEAD`, which is the default branch)
-  changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || {
-    git fetch --quiet --deepen=500 origin "$(git rev-parse HEAD)" "$BASE_SHA" 2>/dev/null || true
-    changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || changed=""
-  }
+  if [ "$sha" != "$BASE_SHA" ]; then
+    # merge commit: the diff against its first parent is the change itself (both trees are at hand after the fetch above)
+    changed=$(git diff --name-only "$sha" HEAD 2>/dev/null) || changed=""
+  else
+    # not a merge commit: the merge base with $BASE_SHA; deepen HEAD itself (not `origin HEAD`, which is the default branch)
+    changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || {
+      git fetch --quiet --deepen=500 origin "$(git rev-parse HEAD)" "$BASE_SHA" 2>/dev/null || true
+      changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || changed=""
+    }
+  fi
   if [ -n "$changed" ]; then mode=$(printf '%s\n' "$changed" | "$ROOT/scripts/ci/bench-base-mode.sh"); fi
   if [ "$mode" = warn ] && [ "$cmd" = ratchet ]; then warn_args=(-warn -rows "$rows"); elif [ "$mode" = warn ]; then warn_args=(-warn); fi
   base_out=$("$benchcmp" "$cmd" -base "$base_file" -baseline "$baseline" ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?
