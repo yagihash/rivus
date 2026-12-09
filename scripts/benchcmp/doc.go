@@ -122,11 +122,12 @@ A change of only the definition or the ground truth is a warning. When a pull re
   - Any other change that makes a baseline worse fails as before.
   - The changed files are `git diff --name-only $BASE_SHA...HEAD` (fetched when the checkout is shallow). When they cannot be had, or nothing changed, it falls to the failing side.
   - An unreadable baseline, and a language of the base that is gone from the baseline of the pull request, fail even when the rest is a warning.
+  - A count that got worse passes only when scripts/bench/loosen.json (a JSON array) has an entry for it that the user approved: `file` (the baseline file name), `lang`, `program` and `side` when the count has them (the key of a failing line: `go/reqhandler flow`), `metric`, `from` (the value of the base), `to` (the value of this change) and `reason` (when the user approved it, and in which pull request). Both values must be exactly those; any other change still fails. The log lists the entries used, and warns of an entry that was not (remove it). A file that cannot be read or is malformed fails (-loosen FILE changes the path). It is a key of the gate: the pull request that loosens adds its own entry, with the user's approval.
   - scripts/ci/bench-base-mode.sh and its test (bench-base-mode_test.sh) treat scripts/benchcmp/* as a definition, doc.go included.
 
 # Loosening a baseline
 
-When a baseline really has to move in the worse direction (the version of rivus-bench was raised and the ground truth has more rows, for example), a developer does not loosen it. The pull request stops with a question that says which index of which language moves, and why. **Only the user loosens a baseline**; the check is the brake for that, and it is not weakened to let a change through.
+When a baseline really has to move in the worse direction (the version of rivus-bench was raised and the ground truth has more rows, for example), a developer does not loosen it. The pull request stops with a question that says which index of which language moves, and why. **Only the user loosens a baseline**; the check is the brake for that, and it is not weakened to let a change through. When the user approves one, the pull request adds that exact count to scripts/bench/loosen.json (above), with the approval in `reason`.
 
 # Updating a baseline
 
