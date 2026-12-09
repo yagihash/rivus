@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.1.7](https://github.com/yagihash/rivus/compare/v0.1.6...v0.1.7) - 2026-12-09
+
+### Bug Fixes
+- fix: Dart の層を重ねた合成プログラムの見逃しを 0 にする(別名の近似。流れない所にも注意つきの finding が出ることがある、既定で findings が増える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1047
+- fix: Dart の elemPointees・retAliasLocs 経由の流れに pointer_alias を付ける by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1050
+- fix: Dart の list の要素が持つ別のオブジェクトへの書き込みの見逃しを直す(finding が増える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1059
+- fix: benchcmp の uncertain_miss を、経路の上の uncertainty だけに絞る by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1060
+
 ## [v0.1.6](https://github.com/yagihash/rivus/compare/v0.1.5...v0.1.6) - 2026-12-09
 
 ### Features
