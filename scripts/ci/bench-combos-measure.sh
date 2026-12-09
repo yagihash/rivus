@@ -22,6 +22,8 @@ BENCH_COMBOS=only make bench-flow BENCH_OUT="$out"
 [ -s "$out/combos.json" ] || die "$out/combos.json is missing or empty"
 [ -s "$out/summary.md" ] || die "$out/summary.md is empty"
 cat "$out/summary.md" >&2
+# every uncertain_miss row with the uncertainties that made it so (kind@place/role, see Result.pathHits), to the log (CI keeps no file of a pull request)
+{ echo "== combo flow rows that are uncertain_miss, with their uncertainties"; awk -F'\t' '$12 == "uncertain_miss"' "$out/combo-rows.tsv" | cut -f1-6,8,9,13; } >&2
 # every measured language with a ground truth has flow rows (the first column of combo-rows.tsv is the language; a language with no ground truth, Rust
 # before rivus-bench v0.8.0, is named in no_truth of combos.json and has none; the return direction of v0.11.0 and the other module of v0.18.0 are counted per language the same way, "<lang>:ret", "<lang>:xmod" and, of v0.19.0, "<lang>:async")
 IFS=, read -ra langs <<<"$BENCH_LANGS"

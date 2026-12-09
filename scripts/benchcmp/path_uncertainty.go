@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -49,21 +50,39 @@ func (r *Result) uncertainForRow(t Truth) bool {
 	if !t.OnPath {
 		return r.uncertainFor(t.Func)
 	}
-	lines := map[Pos]bool{}
-	add := func(p Pos) {
+	return len(r.pathHits(t)) > 0
+}
+
+// pathHits are the uncertainties that uncertainForRow counts for a row with a path, as "<kind>@<place>/<role>" (role: source, sink or hop<N>, the
+// number being the place of the hop in the path from 1; sorted, each once). The column of uncertainty_kinds of an uncertain_miss row carries them, so
+// that whoever reads the output can see whether the uncertainty is of this flow or of another call on the same line.
+func (r *Result) pathHits(t Truth) []string {
+	roles := map[Pos][]string{}
+	add := func(p Pos, role string) {
 		if p.File != "" {
-			lines[Pos{File: fileKey(p.File), Line: p.Line}] = true
+			k := Pos{File: fileKey(p.File), Line: p.Line}
+			roles[k] = append(roles[k], role)
 		}
 	}
-	add(t.Source)
-	add(t.Sink)
-	for _, h := range t.Hops {
-		add(h.Site)
+	add(t.Source, "source")
+	add(t.Sink, "sink")
+	for i, h := range t.Hops {
+		add(h.Site, fmt.Sprintf("hop%d", i+1))
 	}
+	seen := map[string]bool{}
+	var out []string
 	for _, u := range r.Uncertainties {
-		if u.InFixture && lines[Pos{File: u.Pos.File, Line: u.Pos.Line}] {
-			return true
+		if !u.InFixture {
+			continue
+		}
+		for _, role := range roles[Pos{File: u.Pos.File, Line: u.Pos.Line}] {
+			h := u.Kind + "@" + u.Pos.String() + "/" + role
+			if !seen[h] {
+				seen[h] = true
+				out = append(out, h)
+			}
 		}
 	}
-	return false
+	sort.Strings(out)
+	return out
 }

@@ -7,7 +7,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 358,
-          "match_caveat": 14
+          "match_caveat": 14,
+          "control_ok": 391
         },
         "calls": {
           "silent_miss": 0,
@@ -21,7 +22,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 166,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 179
         }
       },
       "closure": {
@@ -29,7 +31,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 358,
-          "match_caveat": 14
+          "match_caveat": 14,
+          "control_ok": 391
         },
         "calls": {
           "silent_miss": 0,
@@ -43,7 +46,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 166,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 179
         }
       },
       "elem": {
@@ -51,7 +55,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 358,
-          "match_caveat": 14
+          "match_caveat": 14,
+          "control_ok": 391
         },
         "calls": {
           "silent_miss": 0,
@@ -65,7 +70,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 166,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 179
         }
       },
       "field": {
@@ -73,7 +79,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 358,
-          "match_caveat": 14
+          "match_caveat": 14,
+          "control_ok": 391
         },
         "calls": {
           "silent_miss": 0,
@@ -87,7 +94,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 166,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 179
         }
       },
       "file": {
@@ -95,7 +103,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 358,
-          "match_caveat": 14
+          "match_caveat": 14,
+          "control_ok": 391
         },
         "calls": {
           "silent_miss": 0,
@@ -109,7 +118,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 166,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 179
         }
       },
       "generic": {
@@ -117,7 +127,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 358,
-          "match_caveat": 14
+          "match_caveat": 14,
+          "control_ok": 391
         },
         "calls": {
           "silent_miss": 0,
@@ -131,7 +142,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 166,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 179
         }
       },
       "iface": {
@@ -139,7 +151,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 358,
-          "match_caveat": 14
+          "match_caveat": 14,
+          "control_ok": 391
         },
         "calls": {
           "silent_miss": 0,
@@ -153,7 +166,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 166,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 179
         }
       },
       "pkg": {
@@ -161,7 +175,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 358,
-          "match_caveat": 14
+          "match_caveat": 14,
+          "control_ok": 391
         },
         "calls": {
           "silent_miss": 0,
@@ -175,7 +190,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 166,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 179
         }
       }
     }
@@ -188,7 +204,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 358,
-          "match_caveat": 14
+          "match_caveat": 14,
+          "control_ok": 391
         },
         "calls": {
           "silent_miss": 0,
@@ -202,7 +219,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 166,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 179
         }
       },
       "await:ret": {
@@ -210,7 +228,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 192,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 212
         },
         "calls": {
           "silent_miss": 0,
@@ -226,7 +245,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 372
+          "match_caveat": 372,
+          "control_ok": 391
         },
         "calls": {
           "silent_miss": 0,
@@ -240,7 +260,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 173
+          "match_caveat": 173,
+          "control_ok": 179
         }
       },
       "awaitfor:ret": {
@@ -248,7 +269,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 199
+          "match_caveat": 199,
+          "control_ok": 212
         },
         "calls": {
           "silent_miss": 0,
@@ -264,7 +286,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 358,
-          "match_caveat": 14
+          "match_caveat": 14,
+          "control_ok": 391
         },
         "calls": {
           "silent_miss": 0,
@@ -278,7 +301,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 166,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 179
         }
       },
       "listen:ret": {
@@ -286,7 +310,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 192,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 212
         },
         "calls": {
           "silent_miss": 0,
@@ -302,7 +327,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 358,
-          "match_caveat": 14
+          "match_caveat": 14,
+          "control_ok": 391
         },
         "calls": {
           "silent_miss": 0,
@@ -316,7 +342,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 166,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 179
         }
       },
       "then:ret": {
@@ -324,7 +351,8 @@
           "silent_miss": 0,
           "false_positive": 212,
           "match": 199,
-          "match_caveat": 0
+          "match_caveat": 0,
+          "control_ok": 0
         },
         "calls": {
           "silent_miss": 0,
@@ -345,7 +373,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 192,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 212
         },
         "calls": {
           "silent_miss": 0,
@@ -361,7 +390,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 192,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 212
         },
         "calls": {
           "silent_miss": 0,
@@ -377,7 +407,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 192,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 212
         },
         "calls": {
           "silent_miss": 0,
@@ -393,7 +424,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 192,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 212
         },
         "calls": {
           "silent_miss": 0,
@@ -409,7 +441,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 192,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 212
         },
         "calls": {
           "silent_miss": 0,
@@ -425,7 +458,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 192,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 212
         },
         "calls": {
           "silent_miss": 0,
@@ -441,7 +475,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 192,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 212
         },
         "calls": {
           "silent_miss": 0,
@@ -457,7 +492,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 192,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 212
         },
         "calls": {
           "silent_miss": 0,
@@ -478,7 +514,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 358,
-          "match_caveat": 14
+          "match_caveat": 14,
+          "control_ok": 391
         },
         "calls": {
           "silent_miss": 0,
@@ -492,7 +529,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 166,
-          "match_caveat": 7
+          "match_caveat": 7,
+          "control_ok": 179
         }
       }
     }
@@ -505,7 +543,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 248,
-          "match_caveat": 40
+          "match_caveat": 40,
+          "control_ok": 293
         },
         "calls": {
           "silent_miss": 0,
@@ -519,7 +558,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 113,
-          "match_caveat": 22
+          "match_caveat": 22,
+          "control_ok": 136
         }
       },
       "closure": {
@@ -527,7 +567,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 248,
-          "match_caveat": 40
+          "match_caveat": 40,
+          "control_ok": 293
         },
         "calls": {
           "silent_miss": 0,
@@ -541,7 +582,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 113,
-          "match_caveat": 22
+          "match_caveat": 22,
+          "control_ok": 136
         }
       },
       "elem": {
@@ -549,7 +591,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 248,
-          "match_caveat": 40
+          "match_caveat": 40,
+          "control_ok": 293
         },
         "calls": {
           "silent_miss": 0,
@@ -563,7 +606,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 113,
-          "match_caveat": 22
+          "match_caveat": 22,
+          "control_ok": 136
         }
       },
       "field": {
@@ -571,7 +615,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 248,
-          "match_caveat": 40
+          "match_caveat": 40,
+          "control_ok": 293
         },
         "calls": {
           "silent_miss": 0,
@@ -585,7 +630,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 113,
-          "match_caveat": 22
+          "match_caveat": 22,
+          "control_ok": 136
         }
       },
       "file": {
@@ -593,7 +639,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 248,
-          "match_caveat": 40
+          "match_caveat": 40,
+          "control_ok": 293
         },
         "calls": {
           "silent_miss": 0,
@@ -607,7 +654,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 113,
-          "match_caveat": 22
+          "match_caveat": 22,
+          "control_ok": 136
         }
       },
       "generic": {
@@ -615,7 +663,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 248,
-          "match_caveat": 40
+          "match_caveat": 40,
+          "control_ok": 293
         },
         "calls": {
           "silent_miss": 0,
@@ -629,7 +678,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 113,
-          "match_caveat": 22
+          "match_caveat": 22,
+          "control_ok": 136
         }
       },
       "iface": {
@@ -637,7 +687,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 248,
-          "match_caveat": 40
+          "match_caveat": 40,
+          "control_ok": 293
         },
         "calls": {
           "silent_miss": 0,
@@ -651,7 +702,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 113,
-          "match_caveat": 22
+          "match_caveat": 22,
+          "control_ok": 136
         }
       },
       "pkg": {
@@ -659,7 +711,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 248,
-          "match_caveat": 40
+          "match_caveat": 40,
+          "control_ok": 293
         },
         "calls": {
           "silent_miss": 0,
@@ -673,7 +726,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 113,
-          "match_caveat": 22
+          "match_caveat": 22,
+          "control_ok": 136
         }
       },
       "ref": {
@@ -681,7 +735,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 248,
-          "match_caveat": 40
+          "match_caveat": 40,
+          "control_ok": 293
         },
         "calls": {
           "silent_miss": 0,
@@ -695,7 +750,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 113,
-          "match_caveat": 22
+          "match_caveat": 22,
+          "control_ok": 136
         }
       }
     }
@@ -827,7 +883,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 133,
-          "match_caveat": 20
+          "match_caveat": 20,
+          "control_ok": 157
         },
         "calls": {
           "silent_miss": 0,
@@ -843,7 +900,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 133,
-          "match_caveat": 20
+          "match_caveat": 20,
+          "control_ok": 157
         },
         "calls": {
           "silent_miss": 0,
@@ -859,7 +917,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 133,
-          "match_caveat": 20
+          "match_caveat": 20,
+          "control_ok": 157
         },
         "calls": {
           "silent_miss": 0,
@@ -875,7 +934,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 133,
-          "match_caveat": 20
+          "match_caveat": 20,
+          "control_ok": 157
         },
         "calls": {
           "silent_miss": 0,
@@ -891,7 +951,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 133,
-          "match_caveat": 20
+          "match_caveat": 20,
+          "control_ok": 157
         },
         "calls": {
           "silent_miss": 0,
@@ -907,7 +968,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 133,
-          "match_caveat": 20
+          "match_caveat": 20,
+          "control_ok": 157
         },
         "calls": {
           "silent_miss": 0,
@@ -923,7 +985,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 133,
-          "match_caveat": 20
+          "match_caveat": 20,
+          "control_ok": 157
         },
         "calls": {
           "silent_miss": 0,
@@ -939,7 +1002,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 133,
-          "match_caveat": 20
+          "match_caveat": 20,
+          "control_ok": 157
         },
         "calls": {
           "silent_miss": 0,
@@ -955,7 +1019,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 133,
-          "match_caveat": 20
+          "match_caveat": 20,
+          "control_ok": 157
         },
         "calls": {
           "silent_miss": 0,
@@ -976,7 +1041,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 248,
-          "match_caveat": 40
+          "match_caveat": 40,
+          "control_ok": 293
         },
         "calls": {
           "silent_miss": 0,
@@ -990,7 +1056,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 113,
-          "match_caveat": 22
+          "match_caveat": 22,
+          "control_ok": 136
         }
       },
       "xwork": {
@@ -998,7 +1065,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 252,
-          "match_caveat": 36
+          "match_caveat": 36,
+          "control_ok": 0
         },
         "calls": {
           "silent_miss": 0,
@@ -1012,7 +1080,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 115,
-          "match_caveat": 20
+          "match_caveat": 20,
+          "control_ok": 0
         }
       }
     }
@@ -1025,7 +1094,8 @@
           "silent_miss": 15,
           "false_positive": 14,
           "match": 247,
-          "match_caveat": 110
+          "match_caveat": 110,
+          "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
@@ -1039,7 +1109,8 @@
           "silent_miss": 13,
           "false_positive": 7,
           "match": 98,
-          "match_caveat": 53
+          "match_caveat": 53,
+          "control_ok": 176
         }
       },
       "closure": {
@@ -1047,7 +1118,8 @@
           "silent_miss": 15,
           "false_positive": 12,
           "match": 239,
-          "match_caveat": 118
+          "match_caveat": 118,
+          "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
@@ -1061,7 +1133,8 @@
           "silent_miss": 13,
           "false_positive": 7,
           "match": 98,
-          "match_caveat": 53
+          "match_caveat": 53,
+          "control_ok": 176
         }
       },
       "elem": {
@@ -1069,7 +1142,8 @@
           "silent_miss": 15,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 357
+          "match_caveat": 357,
+          "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
@@ -1083,7 +1157,8 @@
           "silent_miss": 13,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 151
+          "match_caveat": 151,
+          "control_ok": 176
         }
       },
       "field": {
@@ -1091,7 +1166,8 @@
           "silent_miss": 15,
           "false_positive": 14,
           "match": 247,
-          "match_caveat": 110
+          "match_caveat": 110,
+          "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
@@ -1105,7 +1181,8 @@
           "silent_miss": 13,
           "false_positive": 7,
           "match": 98,
-          "match_caveat": 53
+          "match_caveat": 53,
+          "control_ok": 176
         }
       },
       "file": {
@@ -1113,7 +1190,8 @@
           "silent_miss": 15,
           "false_positive": 14,
           "match": 247,
-          "match_caveat": 110
+          "match_caveat": 110,
+          "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
@@ -1127,7 +1205,8 @@
           "silent_miss": 13,
           "false_positive": 7,
           "match": 98,
-          "match_caveat": 53
+          "match_caveat": 53,
+          "control_ok": 176
         }
       },
       "generic": {
@@ -1135,7 +1214,8 @@
           "silent_miss": 15,
           "false_positive": 14,
           "match": 248,
-          "match_caveat": 109
+          "match_caveat": 109,
+          "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
@@ -1149,7 +1229,8 @@
           "silent_miss": 13,
           "false_positive": 7,
           "match": 98,
-          "match_caveat": 53
+          "match_caveat": 53,
+          "control_ok": 176
         }
       },
       "iface": {
@@ -1157,7 +1238,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 357
+          "match_caveat": 357,
+          "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
@@ -1171,7 +1253,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 151
+          "match_caveat": 151,
+          "control_ok": 176
         }
       },
       "pkg": {
@@ -1179,7 +1262,8 @@
           "silent_miss": 372,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 0
+          "match_caveat": 0,
+          "control_ok": 421
         },
         "calls": {
           "silent_miss": 520,
@@ -1193,7 +1277,8 @@
           "silent_miss": 164,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 0
+          "match_caveat": 0,
+          "control_ok": 189
         }
       },
       "ref": {
@@ -1201,7 +1286,8 @@
           "silent_miss": 15,
           "false_positive": 14,
           "match": 247,
-          "match_caveat": 110
+          "match_caveat": 110,
+          "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
@@ -1215,7 +1301,8 @@
           "silent_miss": 13,
           "false_positive": 7,
           "match": 98,
-          "match_caveat": 53
+          "match_caveat": 53,
+          "control_ok": 176
         }
       }
     }
@@ -1228,7 +1315,8 @@
           "silent_miss": 9,
           "false_positive": 7,
           "match": 136,
-          "match_caveat": 56
+          "match_caveat": 56,
+          "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
@@ -1244,7 +1332,8 @@
           "silent_miss": 9,
           "false_positive": 5,
           "match": 128,
-          "match_caveat": 64
+          "match_caveat": 64,
+          "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
@@ -1260,7 +1349,8 @@
           "silent_miss": 9,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 192
+          "match_caveat": 192,
+          "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
@@ -1276,7 +1366,8 @@
           "silent_miss": 9,
           "false_positive": 7,
           "match": 136,
-          "match_caveat": 56
+          "match_caveat": 56,
+          "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
@@ -1292,7 +1383,8 @@
           "silent_miss": 9,
           "false_positive": 7,
           "match": 136,
-          "match_caveat": 56
+          "match_caveat": 56,
+          "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
@@ -1308,7 +1400,8 @@
           "silent_miss": 9,
           "false_positive": 7,
           "match": 137,
-          "match_caveat": 55
+          "match_caveat": 55,
+          "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
@@ -1324,7 +1417,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 192
+          "match_caveat": 192,
+          "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
@@ -1340,7 +1434,8 @@
           "silent_miss": 10,
           "false_positive": 7,
           "match": 136,
-          "match_caveat": 55
+          "match_caveat": 55,
+          "control_ok": 205
         },
         "calls": {
           "silent_miss": 216,
@@ -1356,7 +1451,8 @@
           "silent_miss": 9,
           "false_positive": 7,
           "match": 136,
-          "match_caveat": 56
+          "match_caveat": 56,
+          "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
@@ -1377,7 +1473,8 @@
           "silent_miss": 15,
           "false_positive": 10,
           "match": 247,
-          "match_caveat": 110
+          "match_caveat": 110,
+          "control_ok": 360
         },
         "calls": {
           "silent_miss": 0,
@@ -1391,7 +1488,8 @@
           "silent_miss": 13,
           "false_positive": 5,
           "match": 98,
-          "match_caveat": 53
+          "match_caveat": 53,
+          "control_ok": 160
         }
       }
     }

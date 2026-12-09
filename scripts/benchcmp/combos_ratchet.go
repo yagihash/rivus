@@ -15,7 +15,7 @@ import (
 
 // The ratchet of the combos (G16 手順 3): scripts/bench/combos-baseline.json holds, for each language and each context of the combos of rivus-bench,
 // the counts of combos.json (benchcmp combos -json) that must not get worse. It is the ratchet of the rows (ratchet.go) and the one of the calls
-// (calls_ratchet.go) per context: the flow rows of a context are judged as the rows of baseline.json are (silent_miss, false_positive, match, and
+// (calls_ratchet.go) per context: the flow rows of a context are judged as the rows of baseline.json are (silent_miss, false_positive, match, control_ok, and
 // match_caveat that must equal the measurement), the calls rows of a context as the calls of calls-baseline.json are, and extra (which has no context)
 // once per language. A count that gets worse fails, a count that gets better fails too until the baseline is rewritten (benchcmp combos-ratchet -update),
 // and a pull request must not make the file worse than the one of its base (-base).
@@ -34,9 +34,9 @@ type ComboCallsBaseline struct {
 // those of its flow rows of type string measured with the default flags (flow_default: benchcmp combos -default-flags, as bench-flow-default; checked by
 // combos-ratchet -default-flags). A side is null when the context has no row of it.
 type ComboContextBaseline struct {
-	Flow        *Baseline           `json:"flow,omitempty"`
+	Flow        *ProgFlowBaseline         `json:"flow,omitempty"`
 	Calls       *ComboCallsBaseline `json:"calls,omitempty"`
-	FlowDefault *Baseline           `json:"flow_default,omitempty"`
+	FlowDefault *ProgFlowBaseline         `json:"flow_default,omitempty"`
 }
 
 // ComboLangBaseline is a language of the file: extra (the edges of rivus that the ground truth of the combos does not have; they have no context) and
@@ -69,7 +69,7 @@ func (f CombosRatchetFile) counts(langs []string, def bool) countSet {
 		if def {
 			for ctx, c := range b.Contexts {
 				if c.FlowDefault != nil {
-					out[comboKey(l, ctx, sideFlowDefault)] = RatchetFile{"": *c.FlowDefault}.counts()[""]
+					out[comboKey(l, ctx, sideFlowDefault)] = c.FlowDefault.counts()
 				}
 			}
 			continue
@@ -80,7 +80,7 @@ func (f CombosRatchetFile) counts(langs []string, def bool) countSet {
 		out[comboKey(l, "", "calls")] = metrics{{"extra", b.Extra, false}}
 		for ctx, c := range b.Contexts {
 			if c.Flow != nil {
-				out[comboKey(l, ctx, "flow")] = RatchetFile{"": *c.Flow}.counts()[""]
+				out[comboKey(l, ctx, "flow")] = c.Flow.counts()
 			}
 			if c.Calls != nil {
 				k := c.Calls
@@ -141,6 +141,12 @@ type comboMeasured struct {
 	NoRows  []string
 }
 
+// comboFlowBaseline is the guarded counts of the flow rows of a context, from the classes of combos.json.
+func comboFlowBaseline(classes map[string]int) *ProgFlowBaseline {
+	return &ProgFlowBaseline{Baseline: Baseline{SilentMiss: classes[SilentMiss.String()], FalsePositive: classes[FalsePositive.String()], Match: classes[Match.String()],
+		MatchCaveat: classes[MatchCaveat.String()]}, ControlOK: classes[ControlOK.String()]}
+}
+
 // ReadComboCounts reads combos.json (the output of benchcmp combos -json). It fails when the calls were not measured (-calls=false: the ratchet guards
 // them), and when a measured language has no flow row or no line of the ground truth of the calls (nothing was measured).
 // With def, it reads a combos.json of the default flags (readDefaultComboCounts).
@@ -167,8 +173,7 @@ func ReadComboCounts(r io.Reader, def bool) (comboMeasured, error) {
 		b := ComboLangBaseline{Extra: cc.Total.Extra, Contexts: map[string]ComboContextBaseline{}}
 		for ctx, c := range fc.Contexts {
 			x := b.Contexts[ctx]
-			x.Flow = &Baseline{SilentMiss: c.Classes[SilentMiss.String()], FalsePositive: c.Classes[FalsePositive.String()], Match: c.Classes[Match.String()],
-				MatchCaveat: c.Classes[MatchCaveat.String()]}
+			x.Flow = comboFlowBaseline(c.Classes)
 			b.Contexts[ctx] = x
 		}
 		for ctx, c := range cc.Contexts {

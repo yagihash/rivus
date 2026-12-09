@@ -51,7 +51,8 @@ func TestCombosRatchetDefaultFlags(t *testing.T) {
           "silent_miss": 1,
           "false_positive": 0,
           "match": 1,
-          "match_caveat": 1
+          "match_caveat": 1,
+          "control_ok": 0
         },
         "calls": {
           "silent_miss": 1,
@@ -65,7 +66,8 @@ func TestCombosRatchetDefaultFlags(t *testing.T) {
           "silent_miss": 1,
           "false_positive": 0,
           "match": 2,
-          "match_caveat": 1
+          "match_caveat": 1,
+          "control_ok": 0
         }
       },
       "pkg": {
@@ -73,13 +75,15 @@ func TestCombosRatchetDefaultFlags(t *testing.T) {
           "silent_miss": 0,
           "false_positive": 0,
           "match": 2,
-          "match_caveat": 0
+          "match_caveat": 0,
+          "control_ok": 5
         },
         "flow_default": {
           "silent_miss": 0,
           "false_positive": 0,
           "match": 2,
-          "match_caveat": 0
+          "match_caveat": 0,
+          "control_ok": 0
         }
       }
     }
@@ -106,7 +110,7 @@ func TestCombosRatchetDefaultFlags(t *testing.T) {
 	}
 	// a worse count of the default flags fails, named by its side
 	worse := filepath.Join(dir, "worse.json")
-	if err := os.WriteFile(worse, bytes.Replace(written, []byte("\"match\": 2,\n          \"match_caveat\": 1\n        }\n      },"), []byte("\"match\": 3,\n          \"match_caveat\": 1\n        }\n      },"), 1), 0o600); err != nil {
+	if err := os.WriteFile(worse, bytes.Replace(written, []byte("\"match\": 2,\n          \"match_caveat\": 1,\n          \"control_ok\": 0\n        }\n      },"), []byte("\"match\": 3,\n          \"match_caveat\": 1,\n          \"control_ok\": 0\n        }\n      },"), 1), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if code, out := run("-default-flags", "-counts", counts, "-baseline", worse, "-langs", "go"); code != 1 || !strings.Contains(out, "go/call flow_default: match 3 -> 2 (worse)") {
@@ -130,12 +134,12 @@ func TestCombosRatchetDefaultFlags(t *testing.T) {
 
 // A language whose rows of type string are in the baseline but were not measured fails; a language with no row of type string that is not in it passes.
 func TestCheckCombosRatchetDefaultLangs(t *testing.T) {
-	side := &Baseline{Match: 2}
+	side := &ProgFlowBaseline{Baseline: Baseline{Match: 2}}
 	base := CombosRatchetFile{
-		"go":   {Contexts: map[string]ComboContextBaseline{"call": {Flow: &Baseline{Match: 1}, FlowDefault: side}}},
-		"dart": {Contexts: map[string]ComboContextBaseline{"call": {Flow: &Baseline{Match: 1}}}},
+		"go":   {Contexts: map[string]ComboContextBaseline{"call": {Flow: &ProgFlowBaseline{Baseline: Baseline{Match: 1}}, FlowDefault: side}}},
+		"dart": {Contexts: map[string]ComboContextBaseline{"call": {Flow: &ProgFlowBaseline{Baseline: Baseline{Match: 1}}}}},
 	}
-	now := comboMeasured{File: CombosRatchetFile{"go": {Contexts: map[string]ComboContextBaseline{"call": {FlowDefault: &Baseline{Match: 2}}}}}, Default: true, NoRows: []string{"dart"}}
+	now := comboMeasured{File: CombosRatchetFile{"go": {Contexts: map[string]ComboContextBaseline{"call": {FlowDefault: &ProgFlowBaseline{Baseline: Baseline{Match: 2}}}}}}, Default: true, NoRows: []string{"dart"}}
 	if got := CheckCombosRatchet(base, now, []string{"go", "dart"}); len(got) != 0 {
 		t.Errorf("the same counts: %v", got)
 	}
