@@ -1,3 +1,4 @@
+mod async_await;
 mod try_op;
 
 pub fn source() -> i64 {
@@ -11,4 +12,7 @@ fn main() {
     try_op::try_err();
     try_op::try_some();
     try_op::try_ok_clean();
+    async_await::async_fn();
+    async_await::async_block();
+    async_await::await_in_block();
 }

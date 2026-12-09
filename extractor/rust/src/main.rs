@@ -264,7 +264,10 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
                     }
                 })
             }) {
-                cx.closures.insert(name, tys);
+                cx.closures.insert(name.clone(), tys);
+            }
+            if let Ok(Some(true)) = guarded(|| item.body().map(|b| lower::is_coroutine_body(&b))) {
+                cx.coroutines.push(name);
             }
         }
     }

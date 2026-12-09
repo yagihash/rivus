@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// testdata/rust-flow holds, a module for each syntax of Rust whose flow of values the extractor has to write out (`?`, ...), the flows and the
+// testdata/rust-flow holds, a module for each syntax of Rust whose flow of values the extractor has to write out (`?`, async and await, ...), the flows and the
 // controls with annotations, and the run with -numeric-taint (the values are numbers) must find exactly what they say.
 func TestRustFlowSyntaxes(t *testing.T) {
 	t.Parallel()
@@ -28,7 +28,7 @@ func TestRustFlowSyntaxes(t *testing.T) {
 		t.Fatalf("the extractor failed: %v", err)
 	}
 	c := checkCuratedIROpts(t, dir, stream, ".rs", annotOpts{extraArgs: []string{"-numeric-taint"}})
-	if c.detect != 3 || c.quiet != 1 {
-		t.Errorf("want three flows to find and one sink to keep quiet, got %+v", c)
+	if c.detect != 6 || c.quiet != 1 {
+		t.Errorf("want six flows to find and one sink to keep quiet, got %+v", c)
 	}
 }
