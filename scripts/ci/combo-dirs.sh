@@ -7,6 +7,6 @@ combo_dirs() {
   echo ret
   echo xmod
   case "$1" in
-    dart) echo async ;;
+    dart | go) echo async ;;
   esac
 }

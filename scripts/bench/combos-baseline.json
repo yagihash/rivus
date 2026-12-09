@@ -756,6 +756,134 @@
       }
     }
   },
+  "go:async": {
+    "extra": 0,
+    "contexts": {
+      "chan": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 288,
+          "control_ok": 293
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 330,
+          "implicit_edge": 749,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 135,
+          "control_ok": 136
+        }
+      },
+      "chan:ret": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 133,
+          "match_caveat": 20,
+          "control_ok": 157
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 166,
+          "implicit_edge": 409,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "go": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 288,
+          "control_ok": 293
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 330,
+          "implicit_edge": 749,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 135,
+          "control_ok": 136
+        }
+      },
+      "go:ret": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 133,
+          "match_caveat": 20,
+          "control_ok": 157
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 166,
+          "implicit_edge": 409,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "wg": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 288,
+          "control_ok": 293
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 330,
+          "implicit_edge": 749,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 135,
+          "control_ok": 136
+        }
+      },
+      "wg:ret": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 153,
+          "control_ok": 157
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 166,
+          "implicit_edge": 409,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      }
+    }
+  },
   "go:ret": {
     "extra": 0,
     "contexts": {
