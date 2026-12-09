@@ -136,6 +136,7 @@ pub mod rust {
     pub mod closure_fnonce;
     pub mod deref;
     pub mod display_format;
+    pub mod fmt_macro_impl;
     pub mod drop_;
     pub mod dyn_vs_mono;
     pub mod from_into;
