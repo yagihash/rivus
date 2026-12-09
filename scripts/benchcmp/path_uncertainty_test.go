@@ -71,3 +71,14 @@ func TestParseTruthHops(t *testing.T) {
 		t.Errorf("hops = %+v, want %+v", rows[0].Hops, want)
 	}
 }
+
+// An uncertain_miss row with a path names the uncertainties that made it so (kind, place, role) in its uncertainty_kinds column.
+func TestUncertainMissNamesItsUncertainties(t *testing.T) {
+	src := writeFixture(t)
+	r := row("flow_call", true, false, 14, 7, 16, 2)
+	r.OnPath, r.Hops = true, []Hop{{Name: "helper", Decl: Pos{"fixture.go", 11, 6}, Site: Pos{"fixture.go", 15, 2}}}
+	got := ClassifyAll("go", []Truth{r}, result(t, src, nil, []string{uncAt("x.flow_call", 15), uncAt("x.flow_call", 99)}))[0]
+	if got.Class != UncertainMiss || len(got.Kinds) != 1 || !strings.HasSuffix(got.Kinds[0], ":15:3/hop1") || !strings.Contains(got.Kinds[0], "@") {
+		t.Fatalf("class %s kinds %v", got.Class, got.Kinds)
+	}
+}
