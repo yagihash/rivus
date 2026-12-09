@@ -13,14 +13,14 @@
 # BENCH_FLOW_FLAGS=default (scripts/ci/bench-flow-default.sh) checks a combos.json of the default flags (the flow rows of type string, without -numeric-taint and
 # without the calls) against the side flow_default of the same baseline (`benchcmp combos-ratchet -default-flags`); a language with no row of type string in
 # this rivus-bench (Rust before its G13-STR) is said, not failed.
-# BENCH_COMBOS_BASELINE names the baseline (for the test). BENCH_COMBOS_DIR (both, arg, ret or xmod; default both) is the direction the job measured (the jobs of
+# BENCH_COMBOS_BASELINE names the baseline (for the test). BENCH_COMBOS_DIR (both, arg, ret, xmod or async; default both) is the direction the job measured (the jobs of
 # bench-combos in ci.yml measure one each): only that direction is checked, `benchcmp combos-ratchet -dir`, and a pass must name every language in it.
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
 benchcmp=${2:-}
 export BENCH_LANGS=${BENCH_LANGS:-go,dart}
 dir=${BENCH_COMBOS_DIR:-both}
-case "$dir" in both | arg | ret | xmod) ;; *) die "BENCH_COMBOS_DIR must be both, arg, ret or xmod" ;; esac
+case "$dir" in both | arg | ret | xmod | async) ;; *) die "BENCH_COMBOS_DIR must be both, arg, ret, xmod or async" ;; esac
 baseline=${BENCH_COMBOS_BASELINE:-scripts/bench/combos-baseline.json}
 case "${BENCH_FLOW_FLAGS:-numeric}" in
   numeric) def_arg=(); title="ラチェット(combos-baseline.json)" ;;
@@ -40,12 +40,13 @@ ratchet_out=$("$benchcmp" combos-ratchet ${def_arg[@]+"${def_arg[@]}"} -counts "
 # a pass says every language it compared (or that it has no ground truth): a pass that compared nothing is not a pass
 if [ "$ratchet_status" -eq 0 ]; then
   IFS=, read -ra langs <<<"$BENCH_LANGS"
-  # every direction of a language ("<lang>:ret" is the return direction, v0.11.0, "<lang>:xmod" the other module, v0.18.0; one that has no ground truth says so)
+  # every direction of a language ("<lang>:ret" is the return direction, v0.11.0, "<lang>:xmod" the other module, v0.18.0, "<lang>:async" the async contexts, v0.19.0; one that has no ground truth says so)
   case "$dir" in
-    both) names=("${langs[@]}" "${langs[@]/%/:ret}" "${langs[@]/%/:xmod}") ;;
+    both) names=("${langs[@]}" "${langs[@]/%/:ret}" "${langs[@]/%/:xmod}" "${langs[@]/%/:async}") ;;
     arg) names=("${langs[@]}") ;;
     ret) names=("${langs[@]/%/:ret}") ;;
     xmod) names=("${langs[@]/%/:xmod}") ;;
+    async) names=("${langs[@]/%/:async}") ;;
   esac
   for l in "${names[@]}"; do
     case "$ratchet_out" in *"$l: "[1-9]*" contexts"* | *"$l: no ground truth"* | *"$l: no row of type string"*) ;; *) ratchet_status=1; ratchet_out="$ratchet_out

@@ -95,7 +95,7 @@ func baseLang(key string) string {
 // for the rows of truth/<lang>.
 func runCombos(list, rivus, bench string, workers int, calls bool, dirs ...string) ([]comboResult, error) {
 	if len(dirs) == 0 {
-		dirs = []string{dirArg, dirRet, dirXmod}
+		dirs = []string{dirArg, dirRet, dirXmod, dirAsync}
 	}
 	langs, err := parseLangs(list)
 	if err != nil {

@@ -108,7 +108,7 @@ func (f CombosRatchetFile) caveats(langs []string, def bool) map[string]int {
 	return out
 }
 
-// withRet adds the return direction ("<lang>:ret", rivus-bench v0.11.0) and the one of the other module ("<lang>:xmod", v0.18.0) of every language of langs
+// withRet adds the return direction ("<lang>:ret", rivus-bench v0.11.0) the one of the other module ("<lang>:xmod", v0.18.0) and the async one ("<lang>:async", v0.19.0) of every language of langs
 // that has one in the baseline or in the measurement (counts or no_truth): -langs names languages, and a language is checked in every direction (a direction
 // that has no ground truth in the checkout is said, not failed). nil stays nil.
 func withRet(langs []string, base CombosRatchetFile, now comboMeasured) []string {
@@ -117,7 +117,7 @@ func withRet(langs []string, base CombosRatchetFile, now comboMeasured) []string
 	}
 	out := slices.Clone(langs)
 	for _, l := range langs {
-		for _, dir := range []string{dirRet, dirXmod} {
+		for _, dir := range []string{dirRet, dirXmod, dirAsync} {
 			k := dirKey(l, dir)
 			_, inNow := now.File[k]
 			if base[k].has(now.Default) || inNow || slices.Contains(now.NoTruth, k) || slices.Contains(now.NoRows, k) {
@@ -233,12 +233,12 @@ func CheckCombosRatchet(base CombosRatchetFile, now comboMeasured, langs []strin
 	return checkCombosRatchetDir(base, now, langs, "both")
 }
 
-// checkCombosRatchetDir is CheckCombosRatchet for a job that measures one direction (dir: arg, ret, xmod; both is every one): with ret or xmod, langs are
+// checkCombosRatchetDir is CheckCombosRatchet for a job that measures one direction (dir: arg, ret, xmod, async; both is every one): with a direction other than arg, langs are
 // read as that direction of each ("go" is "go:ret"), with arg the other directions are not added to them.
 func checkCombosRatchetDir(base CombosRatchetFile, now comboMeasured, langs []string, dir string) []string {
 	var bad []string
 	switch {
-	case (dir == dirRet || dir == dirXmod) && langs != nil:
+	case (dir == dirRet || dir == dirXmod || dir == dirAsync) && langs != nil:
 		langs = slices.Clone(langs)
 		for i, l := range langs {
 			langs[i] = dirKey(l, dir)
@@ -292,7 +292,7 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
 	loosenPath := addLoosenFlag(fs)
 	warn := fs.Bool("warn", false, "with -base: a baseline that is worse is a warning, not a failure")
-	dirFlag := fs.String("dir", "both", "with -langs: check only this direction of them (arg, ret, xmod or both; the job that measured only that direction)")
+	dirFlag := fs.String("dir", "both", "with -langs: check only this direction of them (arg, ret, xmod, async or both; the job that measured only that direction)")
 	langsFlag := fs.String("langs", "", "check only these languages (comma-separated; a job that measures a subset of them)")
 	def := fs.Bool("default-flags", false, "-counts is a combos.json of the default flags (benchcmp combos -default-flags): check or update the side flow_default")
 	if err := fs.Parse(args); err != nil {

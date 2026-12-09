@@ -180,6 +180,163 @@
       }
     }
   },
+  "dart:async": {
+    "extra": 484,
+    "contexts": {
+      "await": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 358,
+          "match_caveat": 14
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 1069,
+          "implicit_edge": 168,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 166,
+          "match_caveat": 7
+        }
+      },
+      "await:ret": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 192,
+          "match_caveat": 7
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 601,
+          "implicit_edge": 88,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "awaitfor": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 372
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 227,
+          "implicit_edge": 168,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 173
+        }
+      },
+      "awaitfor:ret": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 199
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 117,
+          "implicit_edge": 88,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "listen": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 358,
+          "match_caveat": 14
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 1069,
+          "implicit_edge": 168,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 166,
+          "match_caveat": 7
+        }
+      },
+      "listen:ret": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 192,
+          "match_caveat": 7
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 601,
+          "implicit_edge": 88,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "then": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 358,
+          "match_caveat": 14
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 227,
+          "implicit_edge": 1010,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 166,
+          "match_caveat": 7
+        }
+      },
+      "then:ret": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 212,
+          "match": 199,
+          "match_caveat": 0
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 117,
+          "implicit_edge": 572,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      }
+    }
+  },
   "dart:ret": {
     "extra": 0,
     "contexts": {

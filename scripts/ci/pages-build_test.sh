@@ -202,6 +202,12 @@ grep -q '<td>go</td><td>xmod</td><td>xwork</td><td class="r">1</td>' "$cmi" || d
 check "combos: xmod comes before xwork" "$(grep -o '<td>go</td><td>xmod</td><td>x[a-z]*</td>' "$cmi" | head -2 | sed 's/<[^>]*>/ /g' | tr -s ' ' | tr '\n' ',')" ' go xmod xmod , go xmod xwork ,'
 grep -q 'dart の別のモジュール' "$cmi" || die "the other-module direction of Dart (no ground truth) is not said"
 check "combos: the history has the other module" "$(jq -c '.combos | [.flow["go:xmod"].rows, .calls["go:xmod"].edge]' "$t/sitecbm/history.jsonl")" '[4,4]'
+# the async contexts (rivus-bench v0.19.0): "<lang>:async" with the contexts await, then, listen, awaitfor and their return direction "<ctx>:ret", in the order of rivus-bench
+mk "$t/cba" cbaa
+jq '.languages += ["dart:async"] | .no_truth += ["go:async"] | .flow["dart:async"] = {rows: 5, total: {match: 4, false_positive: 1}, contexts: {"then:ret": {rows: 1, classes: {false_positive: 1}}, "await:ret": {rows: 1, classes: {match: 1}}, then: {rows: 1, classes: {match: 1}}, await: {rows: 2, classes: {match: 2}}}} | .calls["dart:async"] = {total: {lines: 5, edge: 5, extra: 0}, contexts: {"await:ret": {lines: 1, edge: 1}, await: {lines: 4, edge: 4}}} | .out_of_scope["dart:async"] = 0' "$t/cb/combos.json" > "$t/cba/combos.json"
+scripts/ci/pages-build.sh "$t/cba" "$t/sitecba" >/dev/null 2>&1 || die "an artifact with dart:async in combos.json failed"
+check "combos: the async contexts are in the order of rivus-bench" "$(grep -o '<td>dart</td><td>async</td><td>[a-z:]*</td>' "$t/sitecba/index.html" | head -4 | sed 's/<[^>]*>/ /g' | tr -s ' ' | tr '\n' ',')" ' dart async await , dart async await:ret , dart async then , dart async then:ret ,'
+grep -q 'go の非同期' "$t/sitecba/index.html" || die "the async direction of Go (no ground truth) is not said"
 # the combos of the default flags (bench-flow-default.sh: default/combos.json, the rows of type string, no calls): coverage.json has them, and the section a table of
 # its own with the languages that have such rows (dart, with none, is left out); an artifact without it has null and no such table
 check "combos_default without the file" "$(jq -c '.combos_default' "$t/sitecb/coverage.json")" null
