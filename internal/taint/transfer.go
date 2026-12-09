@@ -125,7 +125,10 @@ func (s *state) transfer(in *sg.Instr) {
 		s.copyLocsAlias(src, []Loc{{own(dst), ""}}, al, nil, "load", in, s.globalNote(src, in.Pos))
 
 	case ir.OpBinop:
-		if isComparison(in.IR.Operator) {
+		// A comparison makes a bool. Without -numeric-taint a bool is not followed (add stops at it), so nothing is put here; with
+		// it, the bool carries what its operands carry: Rust turns it into a number (`(a < b) as i64`), a value that Go and Dart
+		// reach by a branch (an implicit flow) and that a branch alone does not need.
+		if isComparison(in.IR.Operator) && !s.eng.opts.NumericTaint {
 			return
 		}
 		fs := append(s.flatten(s.locs(in.Args[0])), s.flatten(s.locs(in.Args[1]))...)
