@@ -61,7 +61,9 @@ jobs:
         run: |
           number=$(jq -r '.number // empty' <<< "$PR_JSON")
           [ -n "$number" ] || exit 0
-          if gh api "repos/${GH_REPO}/pulls/${number}/requested_reviewers" --jq '.users[].login' | grep -qx 'yagihash'; then
+          # not in a pipe: a failure of gh api must stop the step, not read as "not requested yet"
+          requested=$(gh api "repos/${GH_REPO}/pulls/${number}/requested_reviewers" --jq '.users[].login')
+          if grep -qx 'yagihash' <<< "$requested"; then
             echo "Review is already requested from yagihash on #${number}"
             exit 0
           fi
