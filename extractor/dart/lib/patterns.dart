@@ -181,7 +181,7 @@ extension PatternLowering on FnLower {
           final idx = constant('int', '${i++}', null, at);
           final d = tmp((e as DartPattern).matchedValueType);
           emit('index_load', dsts: [d], args: [v, idx], at: pos(e), more: !afterRest && i <= maxFixedElem ? {'index': i} : {});
-          bindPattern(e as DartPattern, d, fail);
+          bindPattern(e, d, fail);
         }
       case MapPattern():
         // a map literal that stays here has a cell per constant key, and a map pattern that matches it reads that cell (elemidx.dart)
