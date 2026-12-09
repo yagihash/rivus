@@ -6,6 +6,12 @@ for n in bench-flow-dart bench-combos-go-xmod bench-combos-dart-arg bench-combos
   grep -qx "$n" <<<"$out" || die "pages-artifacts.sh lacks $n"
 done
 ! grep -qx bench-combos-go-async <<<"$out" || die "pages-artifacts.sh lists an async artifact of Go, which has none"
+# the languages with an async job in ci.yml (`include` of bench-combos: "lang: X" and the next line "dir: async") are the ones combo_dirs gives async to
+source "$(dirname "$0")/combo-dirs.sh"
+ci_async=$(awk '/^ +- lang: [a-z]+$/ { l = $3 } /^ +dir: async$/ && l != "" { print l; l = "" }' .github/workflows/ci.yml | sort | tr '\n' ' ')
+cd_async=""
+for l in go dart rust; do [[ " $(combo_dirs "$l" | tr '\n' ' ') " == *" async "* ]] && cd_async="$cd_async$l "; done
+[ "$(printf '%s' "$cd_async" | tr ' ' '\n' | sort | tr '\n' ' ')" = "$ci_async" ] || die "combo_dirs gives async to [$cd_async] but the include of bench-combos in ci.yml has [$ci_async]"
 [ "$(grep -c bench-std <<<"$out")" -eq 1 ] || die "bench-std is not listed once"
 ! scripts/ci/pages-artifacts.sh 2>/dev/null || die "no language was accepted"
 # every artifact ci.yml uploads under a language is in the list, so the list and ci.yml cannot drift apart
