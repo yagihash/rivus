@@ -196,7 +196,7 @@ propagators:
     flows: [{from: recv, to: result}]
   # a map holds its keys in the cell [k] and its values in [] (index_store): keys and values are told apart
   - symbol: dart:core#Map.values
-    flows: [{from: "recv[]", to: result}, {from: recv, to: result, alias: true}]
+    flows: [{from: "recv[]", to: result}]
   - symbol: dart:core#Map.keys
     flows: [{from: "recv[k]", to: result}]
   - symbol: dart:core#Map.entries

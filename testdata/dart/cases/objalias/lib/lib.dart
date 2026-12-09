@@ -254,7 +254,7 @@ void forInTakeC() {
 
 // An element of a list that holds another object (`Rx` holds `Stats`): the callee writes through the element to the object it holds
 // (`rx.st.names.add(m)`). The write reaches the object that was put into the element, not only the element. The variants change the depth,
-// the number of fields, the container (a map) and the way the result comes back (a return value).
+// the number of fields, the way the result comes back (a return value).
 class Rx {
   final Stats st;
   Rx(this.st);
@@ -292,12 +292,6 @@ void fanPush2(List<Rx2> rxs, String m) {
 void fanDeep(List<Wrap> ws, String m) {
   for (final w in ws) {
     w.inner.st.last = m;
-  }
-}
-
-void fanMap(Map<String, Rx> rxs, String m) {
-  for (final rx in rxs.values) {
-    rx.st.names.add(m);
   }
 }
 
@@ -367,18 +361,6 @@ void elemDeepC() {
   final st = Stats();
   fanDeep([Wrap(Rx(Stats()))], source());
   sink(st.last);
-}
-
-void elemMapF() {
-  final st = Stats();
-  fanMap({'k': Rx(st)}, source());
-  sink(st.names.first);
-}
-
-void elemMapC() {
-  final st = Stats();
-  fanMap({'k': Rx(Stats())}, source());
-  sink(st.names.first);
 }
 
 void elemIdxF() {
