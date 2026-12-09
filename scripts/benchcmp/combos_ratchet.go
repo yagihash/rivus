@@ -290,6 +290,7 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 	basePath := fs.String("baseline", "scripts/bench/combos-baseline.json", "the baseline")
 	update := fs.Bool("update", false, "write the counts into the baseline (a measured language is written whole; the languages that are not measured are kept)")
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
+	loosenPath := addLoosenFlag(fs)
 	warn := fs.Bool("warn", false, "with -base: a baseline that is worse is a warning, not a failure")
 	dirFlag := fs.String("dir", "both", "with -langs: check only this direction of them (arg, ret, xmod or both; the job that measured only that direction)")
 	langsFlag := fs.String("langs", "", "check only these languages (comma-separated; a job that measures a subset of them)")
@@ -329,6 +330,9 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if *baseBaseline != "" {
+		if err := useLoosen(*loosenPath, *basePath); err != nil {
+			return fail(err)
+		}
 		return combosAgainstBaseMain(*baseBaseline, *basePath, *warn, stdout, stderr)
 	}
 	f, err := os.Open(*countsPath)
@@ -428,6 +432,7 @@ func combosAgainstBaseMain(basePath, prPath string, warn bool, stdout, stderr io
 		}
 	}
 	bad := CheckCombosBaselineAgainstBase(base, pr)
+	reportLoosen(stdout)
 	switch {
 	case len(bad) == 0:
 		fmt.Fprintf(stdout, "benchcmp combos-ratchet: ok (the baseline is not worse than the one of the base; %d languages)\n", len(pr))

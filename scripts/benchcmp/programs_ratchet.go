@@ -295,6 +295,7 @@ func programsRatchetMain(args []string, stdout, stderr io.Writer) int {
 	basePath := fs.String("baseline", "scripts/bench/programs-baseline.json", "the baseline")
 	update := fs.Bool("update", false, "write the counts into the baseline (a measured language is written whole; the languages that are not measured are kept)")
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
+	loosenPath := addLoosenFlag(fs)
 	warn := fs.Bool("warn", false, "with -base: a baseline that is worse is a warning, not a failure")
 	langsFlag := fs.String("langs", "", "check only these languages (comma-separated; a job that measures a subset of them)")
 	def := fs.Bool("default-flags", false, "-counts is a programs.json of the default flags (benchcmp programs -default-flags): check or update the side flow_default")
@@ -327,6 +328,9 @@ func programsRatchetMain(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if *baseBaseline != "" {
+		if err := useLoosen(*loosenPath, *basePath); err != nil {
+			return fail(err)
+		}
 		return programsAgainstBaseMain(*baseBaseline, *basePath, *warn, stdout, stderr)
 	}
 	f, err := os.Open(*countsPath)
@@ -423,6 +427,7 @@ func programsAgainstBaseMain(basePath, prPath string, warn bool, stdout, stderr 
 		}
 	}
 	bad := checkCountsAgainstBase(base.allCounts(), pr.allCounts())
+	reportLoosen(stdout)
 	switch {
 	case len(bad) == 0:
 		fmt.Fprintf(stdout, "benchcmp programs-ratchet: ok (the baseline is not worse than the one of the base; %d languages)\n", len(pr))

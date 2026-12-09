@@ -118,6 +118,7 @@ func baselineAgainstBaseMain(basePath, prPath string, warn bool, rowsPath string
 		return 1
 	}
 	bad := CheckBaselineAgainstBase(base, pr)
+	reportLoosen(stdout)
 	if len(bad) == 0 {
 		fmt.Fprintln(stdout, "benchcmp ratchet: ok (the baseline is not worse than the one of the base)")
 		printCaveatMoves(stdout, base, pr)
