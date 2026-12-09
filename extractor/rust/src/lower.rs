@@ -452,6 +452,9 @@ pub struct Lower<'a, 'tcx> {
     var: Vec<usize>,
     cells: HashSet<usize>,
     span: Span,
+    /// For a block that only one edge reaches, and that edge is a branch on a `bool` local: the local and the value it has in the block
+    /// (see `bool_guards`).
+    guards: HashMap<usize, (usize, bool)>,
 }
 
 impl<'a, 'tcx> Lower<'a, 'tcx> {
@@ -465,6 +468,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             var: vec![],
             cells: HashSet::new(),
             span: item_span,
+            guards: HashMap::new(),
         };
         l.run();
         // a closure takes itself as its first parameter, as a method does: a call through
@@ -567,6 +571,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         for _ in 0..body.blocks.len() {
             self.f.blocks.push(Block::default());
         }
+        self.guards = bool_guards(body);
         // which locals live in cells: those whose address is taken
         for bb in &body.blocks {
             for st in &bb.statements {
@@ -640,6 +645,19 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             StatementKind::Assign(place, rv) => {
                 let pos = self.here();
                 let dst = if place.projection.is_empty() && !self.cells.contains(&place.local) { Some(self.var[place.local]) } else { None };
+                // `a && b` is `if a { b } else { false }`: where `a` is false the result is `a` itself, which is how the data of `a` reaches it (the
+                // else arm assigns a constant, and a branch is no flow of data). The same for `||` and `true`.
+                if let (Rvalue::Use(Operand::Constant(c), _), Some(&(g, val))) = (rv, self.guards.get(&self.cur)) {
+                    if const_bool(c) == Some(val) {
+                        let v = self.read_local(g, &pos);
+                        let d = dst.unwrap_or_else(|| self.new_local("", None));
+                        self.emit("copy", &[d], &[v], &pos, json!({}));
+                        if dst.is_none() {
+                            self.write_place(place, d, &pos);
+                        }
+                        return;
+                    }
+                }
                 let v = self.rvalue(rv, dst, &pos);
                 if dst.is_none() || dst != Some(v) {
                     self.write_place(place, v, &pos);
@@ -1810,6 +1828,44 @@ pub(crate) fn has_rust_abi(def: FnDef) -> bool {
         def.fn_sig().skip_binder().abi,
         Abi::Rust | Abi::RustCall | Abi::RustCold | Abi::RustPreserveNone | Abi::RustTail | Abi::RustInvalid | Abi::Custom | Abi::LlvmIntrinsic
     )
+}
+
+/// The blocks that only the edge of a branch on a `bool` local reaches: the local, and the value it has there (`switchInt(_3) -> [0: bb4, otherwise: bb5]`
+/// makes bb4 `(3, false)` and bb5 `(3, true)`), if no other edge (a goto, an unwind) reaches them.
+fn bool_guards(body: &Body) -> HashMap<usize, (usize, bool)> {
+    let mut preds: HashMap<usize, usize> = HashMap::new();
+    for bb in &body.blocks {
+        for t in bb.terminator.successors() {
+            *preds.entry(t).or_default() += 1;
+        }
+    }
+    let mut out = HashMap::new();
+    for bb in &body.blocks {
+        let TerminatorKind::SwitchInt { discr: Operand::Copy(p) | Operand::Move(p), targets } = &bb.terminator.kind else { continue };
+        if !p.projection.is_empty() || !matches!(body.locals()[p.local].ty.kind(), TyKind::RigidTy(RigidTy::Bool)) {
+            continue;
+        }
+        let branches: Vec<(u128, usize)> = targets.branches().collect();
+        let [(0, zero)] = branches[..] else { continue };
+        let other = targets.otherwise();
+        if zero != other && preds.get(&zero) == Some(&1) && preds.get(&other) == Some(&1) {
+            out.insert(zero, (p.local, false));
+            out.insert(other, (p.local, true));
+        }
+    }
+    out
+}
+
+/// The value of a constant of type `bool`.
+fn const_bool(c: &ConstOperand) -> Option<bool> {
+    if !matches!(c.ty().kind(), TyKind::RigidTy(RigidTy::Bool)) {
+        return None;
+    }
+    match c.const_.kind() {
+        ConstantKind::Allocated(alloc) => alloc.bytes.first().copied().flatten().map(|b| b != 0),
+        // default-ok: not a syntax kind: a constant that is not evaluated has no value here: it stays a constant
+        _ => None,
+    }
 }
 
 /// Whether the body is the body of a coroutine (an `async` block or the future of an `async fn`): its first parameter is `Pin<&mut the coroutine>`.
