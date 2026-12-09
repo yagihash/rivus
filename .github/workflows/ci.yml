@@ -1040,14 +1040,13 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # The standard-library functions of rivus-bench (stdlib/<lang>: one call of one std function per fixture, v0.15.0 (Go) and v0.16.0 (Dart); scripts/ci/bench-std-measure.sh: benchcmp std with the flags
-  # of `bench-flow`, and its ratchet against scripts/bench/std-baseline.json): a job of its own, so that `bench-flow` keeps its time. One job for every language (Go takes seconds; Dart needs its extractor, compiled here as in `bench-programs`; a language whose fixtures are not in the checkout is reported as having no ground truth). Rust, when its fixtures come, needs its extractor built
-  # here with the steps of `bench-programs`.
+  # The standard-library functions of rivus-bench (stdlib/<lang>: one call of one std function per fixture, v0.15.0 (Go), v0.16.0 (Dart) and v0.17.0 (Rust); scripts/ci/bench-std-measure.sh: benchcmp std with the flags
+  # of `bench-flow`, and its ratchet against scripts/bench/std-baseline.json): a job of its own, so that `bench-flow` keeps its time. One job for every language (Go takes seconds; Dart and Rust need their extractors, built or restored here as in `bench-programs`; a language whose fixtures are not in the checkout is reported as having no ground truth).
   bench-std:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
     env:
@@ -1064,11 +1063,47 @@ jobs:
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: ${{ env.DART_SDK }}
+      # Rust: the same pinned nightly and the same built extractor as the jobs `test` and `bench-programs`, with the same cache keys (a pull request only restores, a push to main saves).
+      - name: Cache the pinned nightly
+        id: rustup
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.rustup/toolchains
+          key: rustup-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}
+      - name: Install the pinned nightly
+        run: scripts/ci/test.sh rust-install
+      - name: Save the pinned nightly
+        if: github.event_name != 'pull_request' && steps.rustup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.rustup/toolchains
+          key: ${{ steps.rustup.outputs.cache-primary-key }}
+      - name: Hash of the source of the Rust extractor
+        id: rusthash
+        run: scripts/ci/test.sh rust-hash
+      - name: Restore the built Rust extractor
+        id: rustexe
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: rustexe-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}-${{ steps.rusthash.outputs.hash }}
+      - name: Build the Rust extractor
+        if: steps.rustexe.outputs.cache-hit != 'true'
+        run: scripts/ci/test.sh rust-build
+      - name: Save the built Rust extractor
+        if: github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: ${{ steps.rustexe.outputs.cache-primary-key }}
       - name: Measure
         run: scripts/ci/bench-std-measure.sh bench-out/std
         env:
           # the base commit of a pull request (empty on a push): the script checks that std-baseline.json is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-programs`. Nothing else of the job runs untrusted code.
+          RIVUS_UNSAFE_HOST_EXEC: '1'
+          RIVUS_RUST_EXTRACTOR: ${{ github.workspace }}/extractor/rust/target/debug/rivus-rust
       # main (push) only: pages.yml builds the site from this (workflow_run), so the measurement is not made a second time. A pull request keeps nothing.
       - name: Keep the measurement for Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
