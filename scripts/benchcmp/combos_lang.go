@@ -29,8 +29,11 @@ const (
 	dirRet = "ret"
 )
 
-// comboRoot is comboDir of a direction: combos/<lang> for dirArg, combos/<lang>/return for dirRet.
+// comboRoot is comboDir of a direction: combos/<lang> for dirArg, combos/<lang>/return for dirRet, combos/<lang>/xmod for dirXmod (rivus-bench v0.18.0).
 func comboRoot(bench, lang, dir string) string {
+	if dir == dirXmod {
+		return filepath.Join(comboDir(bench, lang), "xmod")
+	}
 	if dir == dirRet {
 		return filepath.Join(comboDir(bench, lang), "return")
 	}
@@ -49,6 +52,10 @@ func comboLangDir(l Lang, bench, tmp, dir string) (lang Lang, ok bool, err error
 	files, err := filepath.Glob(filepath.Join(comboRoot(bench, l.Name, dir), "truth", "*.flow.jsonl"))
 	if err != nil || len(files) == 0 {
 		return Lang{}, false, err
+	}
+	if dir == dirXmod {
+		lang, err = xmodLang(l, bench, tmp)
+		return lang, err == nil, err
 	}
 	switch l.Name {
 	case "go":
