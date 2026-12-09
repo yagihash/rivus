@@ -78,7 +78,7 @@ func TestXmodUnitAndKeys(t *testing.T) {
 	if got := comboRoot("b", "go", dirXmod); got != filepath.Join("b", "combos", "go", "xmod") {
 		t.Errorf("comboRoot = %s", got)
 	}
-	if dirs, err := parseComboDirs("both"); err != nil || dirs != nil {
+	if dirs, err := parseComboDirs("both"); err != nil || dirs != nil { // nil: every direction (runCombos)
 		t.Errorf("-dir both: %v %v", dirs, err)
 	}
 	if dirs, err := parseComboDirs("xmod"); err != nil || len(dirs) != 1 || dirs[0] != dirXmod {

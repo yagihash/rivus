@@ -7,7 +7,7 @@ wf=.github/workflows/ci.yml
 
 # baseline_langs <file>: the top-level keys of a baseline (two-space indent, as the writers of the files make them), sorted, on one line.
 # "<lang>:ret" (combos-baseline.json: the return direction of a language, rivus-bench v0.11.0) is the language, measured by the same job.
-baseline_langs() { grep -E '^  "[a-z]+(:ret)?": \{' "$1" | sed -E 's/^  "([a-z]+)(:ret)?".*/\1/' | sort -u | tr '\n' ' '; }
+baseline_langs() { grep -E '^  "[a-z]+(:ret|:xmod)?": \{' "$1" | sed -E 's/^  "([a-z]+)(:ret|:xmod)?".*/\1/' | sort -u | tr '\n' ' '; }
 
 # matrix_langs <job>: the `lang: [a, b]` of a job of the workflow, sorted, on one line.
 matrix_langs() {
