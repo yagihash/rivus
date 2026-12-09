@@ -124,8 +124,14 @@ func (s *state) applyModel(cc *callCtx) {
 			s.mixElems(cc)
 		} else if len(p.Flows) > 0 {
 			if p.FlowsUnlessBody {
-				// the callees' bodies of the project say what happens (the join of calls.go reads them): nothing is added here
-				if fns, _ := s.callees(cc.in); hasOwnBody(fns) {
+				// a callee whose body is read says what happens (the join of calls.go reads the project's own; a path dependency of the
+				// workspace is one too, with the same impl): nothing is added here. The std types have no body: the model is theirs
+				fns, _ := s.callees(cc.in)
+				hasBody := false
+				for _, c := range fns {
+					hasBody = hasBody || c.fn != nil
+				}
+				if hasBody {
 					continue
 				}
 			}

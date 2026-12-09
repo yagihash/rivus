@@ -47,7 +47,7 @@ type Propagator struct {
 	// uncertainty that goes with the guess.
 	Pure bool `yaml:"pure"`
 	// FlowsUnlessBody says that Flows stand for a function whose body is not read (a comparison of a String, of a std type), and
-	// that a call that has a body of the project among its callees is told by that body alone: the model is not applied there.
+	// that a call that has a callee whose body is read (the project's, or a dependency's) is told by that body alone: the model is not applied there.
 	// A trait method that the project implements (`PartialEq::eq`) is called through a generic as well, and what a model says
 	// of the callees outside the project must not be added to what an implementation of the project does with its arguments (a
 	// `PartialEq` that ignores a field).
