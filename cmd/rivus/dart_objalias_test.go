@@ -96,12 +96,12 @@ func TestDartObjectsHeldInOtherObjectsAreTheSameObject(t *testing.T) {
 				t.Errorf("%v: %s: a finding where nothing flows", flags, n)
 			}
 		}
-		for _, n := range []string{"ctorFieldF", "listElemF", "boundMethodF", "routeF", "deepClosureF"} {
+		for _, n := range []string{"ctorFieldF", "listElemF", "boundMethodF", "routeF", "deepClosureF", "forInPutF"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
 			}
 		}
-		for _, n := range []string{"ctorFieldC", "listElemC", "boundMethodC", "routeC", "deepClosureC"} {
+		for _, n := range []string{"ctorFieldC", "listElemC", "boundMethodC", "routeC", "deepClosureC", "forInPutC"} {
 			if seen[n] {
 				t.Errorf("%v: %s: a finding where nothing flows", flags, n)
 			}

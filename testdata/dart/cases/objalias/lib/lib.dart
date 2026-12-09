@@ -201,3 +201,31 @@ void deepClosureC() {
   Loop(Server(table, st)).run(source());
   sink(st.last);
 }
+
+// The variable of a for-in over a list: what a method called on it does comes from the type of the variable (the element type of the
+// list). Without the type the call has no callee, and the write that the method makes to the receiver is lost: the flow is missed
+// with no word of it. C is the same with another object.
+class Cell {
+  String last = '';
+  void put(String m) {
+    last = m;
+  }
+}
+
+void fanPut(List<Cell> cs, String m) {
+  for (final c in cs) {
+    c.put(m);
+  }
+}
+
+void forInPutF() {
+  final c = Cell();
+  fanPut([Cell(), c], source());
+  sink(c.last);
+}
+
+void forInPutC() {
+  final c = Cell();
+  fanPut([Cell()], source());
+  sink(c.last);
+}
