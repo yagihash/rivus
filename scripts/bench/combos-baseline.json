@@ -666,7 +666,7 @@
     }
   },
   "rust": {
-    "extra": 5507,
+    "extra": 4527,
     "contexts": {
       "call": {
         "flow": {
@@ -869,7 +869,7 @@
     }
   },
   "rust:ret": {
-    "extra": 1687,
+    "extra": 1449,
     "contexts": {
       "call": {
         "flow": {

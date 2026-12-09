@@ -1286,8 +1286,12 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                         } else {
                             self.candidates(&def_name)
                         };
+                        let exact = if is_fn { None } else { self.exact_comparison_impls(&def_name, vals.first().copied()) };
+                        let cands = exact.clone().unwrap_or(cands);
                         callee = json!({"kind": "dynamic", "symbol": def_name, "candidates": cands});
-                        if !is_fn {
+                        // by_trait asks the merge of the crates (main.rs) to add every impl of the trait of the whole program; an exact
+                        // answer is the impl of one type of this crate, which no other crate can add to, so it stays as it is
+                        if !is_fn && exact.is_none() {
                             callee["by_trait"] = json!(true);
                             if let Some(t) = (self.cx.callee_trait)(def) {
                                 callee["by_trait_def"] = json!(t);
@@ -1455,6 +1459,57 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
     /// itself has for the method (a default method). The trait is matched by its name:
     /// the path of the trait where it is defined (`core::iter::traits::iterator::Iterator`)
     /// is not the path of an `impl` (`std::iter::Iterator`).
+    /// The impls that a comparison method (`PartialEq::eq`, `PartialOrd::lt`, `Ord::cmp` and the like) called through a type
+    /// parameter can run, when the receiver is a type of this crate whose impl of the method is here: that impl alone. The call is
+    /// unresolved because a parameter `T` is open (a derived `eq` of `Pair<T>`, whose field `Ign<T>` has its own `eq`), but the
+    /// first argument of these methods is `Self` (by reference), so its type, which is known, says the impl. Taking every impl of
+    /// the trait instead made a value flow through the body of each of them (a `PartialEq` that ignores a field was joined with
+    /// the ones that compare it). The candidates are not widened by the merge of the crates (main.rs `link_across_crates`): by
+    /// coherence no other crate has an impl of a trait for a type of this one, besides the generic impls (which have no head
+    /// type of the crate, and are not an exact answer: `None`). `None` too when the type is not known to be of this crate, or its
+    /// impl of the method is not (a default method).
+    fn exact_comparison_impls(&self, def_name: &str, recv: Option<usize>) -> Option<Vec<String>> {
+        const CMP: [&str; 8] = [
+            "std::cmp::PartialEq::eq",
+            "std::cmp::PartialEq::ne",
+            "std::cmp::PartialOrd::partial_cmp",
+            "std::cmp::PartialOrd::lt",
+            "std::cmp::PartialOrd::le",
+            "std::cmp::PartialOrd::gt",
+            "std::cmp::PartialOrd::ge",
+            "std::cmp::Ord::cmp",
+        ];
+        // the trait is named where it is defined (`core::cmp::PartialEq::eq`) or where it is used (`std::cmp::...`)
+        let name = def_name.strip_prefix("core::").map(|r| format!("std::{}", r)).unwrap_or_else(|| def_name.to_string());
+        if !CMP.contains(&name.as_str()) {
+            return None;
+        }
+        let ty = self.f.locals[recv?].ty.clone();
+        let mut t = ty.as_str();
+        while let Some(r) = t.strip_prefix('&') {
+            t = r.strip_prefix("mut ").unwrap_or(r);
+        }
+        // a path of an ADT (the type id has no generic arguments); `T`, `impl Trait`, a tuple or a slice are none
+        if !t.contains("::") || t.contains(|c: char| matches!(c, '<' | ' ' | '(' | '[')) {
+            return None;
+        }
+        let suffix = format!(">::{}", name.rsplit("::").next()?);
+        let mut out: Vec<String> = self
+            .cx
+            .bodies
+            .iter()
+            .filter(|n| n.starts_with('<') && n.ends_with(&suffix))
+            .filter(|n| {
+                let Some((slf, _)) = n[1..].split_once(" as ") else { return false };
+                slf.split('<').next().unwrap_or(slf) == t && impl_of_trait(n, &suffix).map_or(false, |tr| same_trait(tr, name.rsplit_once("::").map_or("", |x| x.0)))
+            })
+            .cloned()
+            .collect();
+        out.sort();
+        out.dedup();
+        if out.is_empty() { None } else { Some(out) }
+    }
+
     fn candidates(&self, def_name: &str) -> Vec<String> {
         let (trait_path, method) = match def_name.rsplit_once("::") {
             Some(x) => x,
