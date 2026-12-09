@@ -1,0 +1,10 @@
+# Rules of the objalias fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-objalias@1
+
+sources:
+  - symbol: package:objalias/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:objalias/lib.dart#sink
+    category: test

@@ -646,6 +646,17 @@ class FnLower {
     });
   }
 
+  /// The type of what an `Iterable` gives, when the static type [t] is one.
+  static DartType? _iterableElement(DartType? t) {
+    if (t is! InterfaceType) return null;
+    for (final s in [t, ...t.allSupertypes]) {
+      if (s.element.name == 'Iterable' && s.element.library.uri.toString() == 'dart:core' && s.typeArguments.length == 1) {
+        return s.typeArguments.first;
+      }
+    }
+    return null;
+  }
+
   /// [over] is the expression that is looped over, when it is known (for the call that the loop makes on it, see [_iterationCall]).
   void forEachLoop(Set<String> labels, int iterable, void Function() body, bool isAwait, void Function(int) bind, {Pos at = Pos.none, Expression? over}) {
     if (over != null && !isAwait) _iterationCall(over);
@@ -660,7 +671,11 @@ class FnLower {
     cur = head;
     final ok = local('', null);
     final k = local('', null);
-    final v = local('', null);
+    // the element is typed when it is an object or a collection, so that what the loop body writes through it reaches the
+    // element of the list (a value of a type that the engine has no class for stands for itself, a copy)
+    final et = isAwait || over == null ? null : _iterableElement(over.staticType);
+    final ec = typeClass(et);
+    final v = local('', ec == 'pointer' || ec == 'container' ? et : null);
     out.locals[ok] = Local('', 'dart:core#bool', 'bool');
     emit('call', dsts: [ok, k, v], args: [it], at: at, more: {
       'callee': {'kind': 'static', 'symbol': 'iter.next'},

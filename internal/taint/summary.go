@@ -82,6 +82,9 @@ type Summary struct {
 	// char_read_in_callee). Internal, like LimitedParams: in signature(), not in the result or the index. Empty with
 	// -numeric-taint (nothing stops).
 	CharStopped []CharStop
+	// Aliases are the cells of the result and of the parameters that hold a pointer to a parameter (aliassum.go). Internal, like
+	// LimitedParams: in signature(), not in the result or the index.
+	Aliases []AliasOut
 	// Coarse is set on the summary of a dependency function that is solved at depth 0 because its component is large
 	// (coarse.go). Internal: not in signature(), the result or the index.
 	Coarse *coarseSCC
@@ -213,6 +216,7 @@ func (s *state) summarize() *Summary {
 		sum.CharStopped = append(sum.CharStopped, CharStop{p, f})
 	}
 	sort.Slice(sum.CharStopped, func(i, j int) bool { return sum.CharStopped[i].Param < sum.CharStopped[j].Param })
+	sum.Aliases = s.summaryAliases()
 	sum.Sig = sum.signature()
 	return sum
 }
@@ -319,6 +323,9 @@ func (sum *Summary) signature() string {
 	}
 	for _, c := range sum.CharStopped {
 		parts = append(parts, "charstop", strconv.Itoa(c.Param), c.Func)
+	}
+	for _, a := range sum.Aliases {
+		parts = append(parts, "alias", a.Kind, strconv.Itoa(a.Index), a.Path, strconv.Itoa(a.Param), a.TPath)
 	}
 	return fingerprint.Hash(parts...)
 }

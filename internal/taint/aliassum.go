@@ -1,0 +1,303 @@
+package taint
+
+import (
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// Objects held in the fields of other objects (Dart).
+//
+// A class instance of Dart is a pointer. `Noter(st, out)` stores `st` into a field of the object it makes, and a method of that object
+// writes `this.st.last = msg`: the cell of the field holds a copy of `st`, so the write lands in the copy, and the caller that reads
+// `st.last` does not see it. In one function ptrAlias (ptrcells.go) says where the pointer in a cell came from. The call is another
+// function, so its summary says it as well: AliasOut, which a caller adds to its own ptrAlias (callAliases) before it works out the
+// locations of its values.
+
+// AliasOut says that the cell Path of the result (or of the parameter) Index holds a pointer to the object of the parameter Param
+// (below TPath): what is written through the cell is written to that object as well.
+type AliasOut struct {
+	Kind  string // OutResult or OutParam
+	Index int
+	Path  string
+	Param int
+	TPath string
+}
+
+// aliasRet is the Kind of an AliasOut that says that the result itself is a pointer into a parameter: the object that the function
+// hands back is the one that it was given (an element of a list that it looked up, a field that it reads), not a new one. Path is
+// empty; Param and TPath are where the pointer points.
+const aliasRet = "ret"
+
+// maxAliasOuts bounds the aliases a summary says; a function that makes more is not told apart from one that says these.
+const maxAliasOuts = 32
+
+func lessAliasOut(a, b AliasOut) bool {
+	if a.Kind != b.Kind {
+		return a.Kind < b.Kind
+	}
+	if a.Index != b.Index {
+		return a.Index < b.Index
+	}
+	if a.Path != b.Path {
+		return a.Path < b.Path
+	}
+	if a.Param != b.Param {
+		return a.Param < b.Param
+	}
+	return a.TPath < b.TPath
+}
+
+// summaryAliases are the aliases of this function that a caller needs: a cell of a parameter or of what is returned that holds a
+// pointer to (a part of) a parameter. Only for Dart, where every object is held by pointer.
+func (s *state) summaryAliases() []AliasOut {
+	if !isDartFunc(s.fn.ID) {
+		return nil
+	}
+	seen := map[AliasOut]bool{}
+	var out []AliasOut
+	add := func(a AliasOut) {
+		if !seen[a] {
+			seen[a] = true
+			out = append(out, a)
+		}
+	}
+	// the locations that each result is made of: a cell below one of them is a cell of the result
+	var rets []Loc
+	var idx []int
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op != sg.OpReturn {
+				continue
+			}
+			for i, r := range in.Args {
+				for _, l := range s.locs(r) {
+					rets = append(rets, l)
+					idx = append(idx, i)
+					if p, ok := s.paramRoot[l.Root]; ok && pointerLike(r) {
+						add(AliasOut{Kind: aliasRet, Index: i, Param: p, TPath: l.Path})
+					}
+				}
+			}
+		}
+	}
+	for slot, targets := range s.ptrAlias {
+		var from []AliasOut
+		if p, ok := s.paramRoot[slot.Root]; ok {
+			from = append(from, AliasOut{Kind: OutParam, Index: p, Path: slot.Path})
+		}
+		for i, l := range rets {
+			if l.Root == slot.Root && pathHasPrefix(slot.Path, l.Path) {
+				from = append(from, AliasOut{Kind: OutResult, Index: idx[i], Path: slot.Path[len(l.Path):]})
+			}
+		}
+		if len(from) == 0 {
+			continue
+		}
+		for t := range targets {
+			p, ok := s.paramRoot[t.Root]
+			if !ok {
+				continue
+			}
+			for _, f := range from {
+				if f.Kind == OutParam && f.Index == p && f.Path == t.Path {
+					continue
+				}
+				f.Param, f.TPath = p, t.Path
+				add(f)
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
+	if len(out) > maxAliasOuts {
+		out = out[:maxAliasOuts]
+	}
+	return out
+}
+
+// callAliases adds to ptrAlias what the summaries of the functions called here say (Summary.Aliases): the cell of the result (or
+// of an argument) that holds a pointer to another argument. Only the calls of one function (static, or through an interface that
+// has one implementation), the constructors and the setters. It reports whether something was added.
+func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
+	steps := 0
+	for _, in := range s.aliasCalls {
+		fns, bindings := s.callees(in)
+		if len(fns) != 1 || fns[0].fn == nil {
+			continue
+		}
+		sum := s.sumOf(fns[0].fn)
+		if sum == nil || len(sum.Aliases) == 0 {
+			continue
+		}
+		argv := append(append([]*sg.Value(nil), in.Args...), bindings...)
+		for _, a := range sum.Aliases {
+			if a.Param >= len(argv) || argv[a.Param] == nil || a.Kind == aliasRet {
+				continue
+			}
+			var slots []Loc
+			switch a.Kind {
+			case OutResult:
+				if a.Index < len(in.Dsts) {
+					slots = []Loc{{own(in.Dsts[a.Index]), a.Path}}
+				}
+			case OutParam:
+				if a.Index < len(argv) && argv[a.Index] != nil {
+					for _, l := range s.locs(argv[a.Index]) {
+						slots = append(slots, Loc{l.Root, l.Path + a.Path})
+					}
+				}
+			}
+			for _, t := range s.locs(argv[a.Param]) {
+				for _, sl := range slots {
+					if steps++; steps%aliasCheckEvery == 0 && time.Now().After(limit) {
+						return changed, false
+					}
+					if s.addAlias(sl, Loc{t.Root, t.Path + a.TPath}) {
+						changed = true
+					}
+				}
+			}
+		}
+	}
+	return changed, true
+}
+
+// collectAliasCalls lists the calls whose summary may say an alias, and the loads of a function value out of a field or an
+// element (loadCopies).
+func (s *state) collectAliasCalls() {
+	s.aliasCalls, s.funcLoads = s.aliasCalls[:0], s.funcLoads[:0]
+	if !isDartFunc(s.fn.ID) {
+		return
+	}
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if (in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassFunc {
+				s.funcLoads = append(s.funcLoads, in)
+			}
+			if in.Op == ir.OpCall && in.Callee != nil && (in.StaticID != "" || len(in.Candidates) == 1) {
+				s.aliasCalls = append(s.aliasCalls, in)
+			}
+		}
+	}
+}
+
+// capCutMirror are the cells that a write at c is also a write at when c is above the closures that hold an object (a bound
+// method, a lambda): the write is whole below c (an access path that was cut at depth -k says so), so it is a write to the whole of
+// every object that such a closure captured, and of what those objects hold by pointer (ptrAlias). Without it a write that a
+// callee makes through a closure, deep in a field of a field, is cut before the step of the captured object that tells where it goes
+// (capMirror finds none), and the object never sees it.
+func (s *state) capCutMirror(c Loc, add func(Loc)) {
+	if len(s.capAlias) == 0 || !isDartFunc(s.fn.ID) {
+		return
+	}
+	cm := s.cells[c.Root]
+	if len(cm) == 0 {
+		return
+	}
+	var whole []Loc
+	seen := map[string]bool{}
+	for _, p := range s.pathsOf(c.Root, cm) {
+		if !pathHasPrefix(p, c.Path) {
+			continue
+		}
+		// the closures held at or below c: each is the function that a function value of the cell names
+		for e := range cm[p] {
+			if !isFuncElem(e) {
+				continue
+			}
+			base := capBase(strings.TrimPrefix(e.Origin(), funcOrigin))
+			if seen[base] {
+				continue
+			}
+			seen[base] = true
+			for key, ts := range s.capAlias {
+				// the step of the i-th value that the closure captured
+				if strings.HasPrefix(key, base+":") {
+					for t := range ts {
+						whole = append(whole, t)
+					}
+				}
+			}
+		}
+	}
+	// what the captured objects hold by pointer is written to as well
+	for k := 0; k < len(whole) && k < 64; k++ {
+		t := whole[k]
+		for slot, ts := range s.ptrAlias {
+			if slot.Root == t.Root && len(slot.Path) > len(t.Path) && pathHasPrefix(slot.Path, t.Path) {
+				for u := range ts {
+					whole = append(whole, u)
+				}
+			}
+		}
+	}
+	for _, w := range whole {
+		add(w)
+	}
+}
+
+// loadCopies says that a function value that is loaded out of a field or an element is a copy of the cell it came from: what a
+// callee writes through the closure that it holds (the state that the closure captured) is written to the cell it was loaded from
+// as well (copyOf). Without it the write lands in the temporary that the load made, and the function that holds the closure
+// (a parameter, an object in a list) never says it.
+func (s *state) loadCopies() (changed bool) {
+	for _, in := range s.funcLoads {
+		var srcs []Loc
+		if in.Op == ir.OpFieldLoad {
+			srcs = suffix(s.locs(in.Args[0]), in.IR.Field)
+		} else {
+			srcs = s.elemLocs(in, s.locs(in.Args[0]), false)
+		}
+		for _, src := range srcs {
+			if s.addCopy(Loc{own(in.Dsts[0]), ""}, src) {
+				changed = true
+			}
+		}
+	}
+	return changed
+}
+
+// retAliasLocs are the places that the pointer a call hands back points to, from the summary of the function it calls: the places
+// of the argument that the result is (aliasRet). Nothing when the call is not of one function, or its summary says none.
+func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
+	if !isDartFunc(s.fn.ID) || in.Callee == nil || !(in.StaticID != "" || len(in.Candidates) == 1) {
+		return nil
+	}
+	fns, bindings := s.callees(in)
+	if len(fns) != 1 || fns[0].fn == nil {
+		return nil
+	}
+	sum := s.sumOf(fns[0].fn)
+	if sum == nil {
+		return nil
+	}
+	var out []Loc
+	var argv []*sg.Value
+	for _, a := range sum.Aliases {
+		if a.Kind != aliasRet || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
+			continue
+		}
+		if argv == nil {
+			argv = append(append([]*sg.Value(nil), in.Args...), bindings...)
+		}
+		if a.Param >= len(argv) || argv[a.Param] == nil {
+			continue
+		}
+		for _, l := range s.locs(argv[a.Param]) {
+			out = append(out, Loc{l.Root, l.Path + a.TPath})
+		}
+	}
+	return out
+}
+
+// elemPointees are the pointees of the element cells of a list or a map: the objects that were put into it (Dart only; the lists of
+// the other languages hold the pointers they were given as cells, and nothing tells where they came from).
+func (s *state) elemPointees(slots []Loc) []Loc {
+	if !isDartFunc(s.fn.ID) {
+		return nil
+	}
+	return s.pointees(slots)
+}

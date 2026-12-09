@@ -229,7 +229,8 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 		// step: a pointer taken from it is the pointer stored in the element.
 		if in.Op == ir.OpCall && len(in.Dsts) == 3 && in.Dsts[2] == v && pointerLike(v) &&
 			(in.Callee.Symbol == symRangeNext || in.Callee.Symbol == symRangeNextS) && len(in.Args) >= 1 {
-			return suffix(suffix(s.locs(in.Args[0]), "[]"), "*")
+			slots := suffix(s.locs(in.Args[0]), "[]")
+			return append(suffix(slots, "*"), s.elemPointees(slots)...)
 		}
 		return ownRoot
 	}
@@ -256,7 +257,8 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 		}
 	case ir.OpIndexLoad:
 		if pointerLike(v) {
-			return suffix(suffix(s.locs(in.Args[0]), "[]"), "*")
+			slots := suffix(s.locs(in.Args[0]), "[]")
+			return append(suffix(slots, "*"), s.elemPointees(slots)...)
 		}
 	case ir.OpLoad, ir.OpGlobalLoad:
 		if pointerLike(v) {
@@ -299,6 +301,12 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 		}
 		if i, ok := s.eng.aliasArgs[in.Callee.Symbol]; ok && i < len(in.Args) {
 			return s.aliasLocs(v, in.Args[i], ownRoot)
+		}
+		if pointerLike(v) {
+			if ls := s.retAliasLocs(in, v); len(ls) > 0 {
+				// a function that hands back an object that it was given: the same object, not a copy of it (aliassum.go)
+				return append(ownRoot, ls...)
+			}
 		}
 	}
 	return ownRoot
