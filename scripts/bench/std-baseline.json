@@ -210,5 +210,111 @@
         "match_caveat": 0
       }
     }
+  },
+  "rust": {
+    "encoding": {
+      "derived": {
+        "silent_miss": 1,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 1
+      },
+      "none": {
+        "silent_miss": 0,
+        "false_positive": 1,
+        "match": 0,
+        "match_caveat": 0
+      },
+      "part": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 0
+      },
+      "whole": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 4
+      }
+    },
+    "errors": {
+      "derived": {
+        "silent_miss": 1,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0
+      },
+      "none": {
+        "silent_miss": 0,
+        "false_positive": 1,
+        "match": 0,
+        "match_caveat": 0
+      },
+      "part": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 0
+      },
+      "whole": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 2
+      }
+    },
+    "format": {
+      "derived": {
+        "silent_miss": 1,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0
+      },
+      "none": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0
+      },
+      "part": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 1
+      },
+      "whole": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 3,
+        "match_caveat": 4
+      }
+    },
+    "strings": {
+      "derived": {
+        "silent_miss": 1,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 1
+      },
+      "none": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 0,
+        "match_caveat": 0
+      },
+      "part": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 4,
+        "match_caveat": 2
+      },
+      "whole": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 6,
+        "match_caveat": 2
+      }
+    }
   }
 }
