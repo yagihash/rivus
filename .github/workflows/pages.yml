@@ -1,7 +1,7 @@
 name: pages
 
 # Publishes the result of the measurement of the flow of values on GitHub Pages: the page, coverage.json and the history of the measurements (history.jsonl).
-# It does not measure: CI (ci.yml) measures a language in a job each and, on a push to main, keeps the result as artifacts (bench-flow-<lang>, bench-combos-<lang>-<arg|ret>,
+# It does not measure: CI (ci.yml) measures a language in a job each and, on a push to main, keeps the result as artifacts (bench-flow-<lang>, bench-combos-<lang>-<arg|ret|xmod>,
 # bench-flow-default-<lang>, bench-programs-<lang> (the programs of rivus-bench, scripts/ci/bench-programs-measure.sh), bench-std (the std functions of rivus-bench, every language in one artifact, scripts/ci/bench-std-measure.sh), and bench-scale-<lang>: the scale watch of the language, scripts/ci/bench-scale.sh). This runs when that CI run ends (workflow_run), merges the artifacts of the run (scripts/ci/pages-merge.sh) and builds the site from them
 # (scripts/ci/pages-build.sh). It is a Pages deployment of Actions, not a push to a branch. The history is the history.jsonl of the site that is published now: the
 # build fetches it and appends to it.
@@ -64,7 +64,7 @@ jobs:
           fi
           names=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" --jq '.artifacts[].name')
           want=""
-          for l in $BENCH_LANGS; do want="$want bench-flow-$l bench-combos-$l-arg bench-combos-$l-ret bench-flow-default-$l bench-programs-$l bench-scale-$l"; done
+          for l in $BENCH_LANGS; do want="$want bench-flow-$l bench-combos-$l-arg bench-combos-$l-ret bench-combos-$l-xmod bench-flow-default-$l bench-programs-$l bench-scale-$l"; done
           want="$want bench-std"
           have=0 missing=""
           for n in $want; do if grep -qx "$n" <<<"$names"; then have=$((have + 1)); else missing="$missing $n"; fi; done
