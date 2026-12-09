@@ -539,6 +539,8 @@ propagators:
     flows: [{from: args, to: result}]
   - symbol: std::pin::Pin::new
     flows: [{from: args, to: result}]
+  - symbol: std::pin::Pin::as_mut
+    flows: [{from: args, to: result}]
   - symbol: std::pin::Pin::get_mut
     flows: [{from: args, to: result}]
   - symbol: std::pin::Pin::get_unchecked_mut
