@@ -1,5 +1,5 @@
 /*
-benchcmp compares the output of `rivus analyze` and `rivus graph calls` with the ground truth of rivus-bench (the flows, the calls and the combos per context) and classifies every row of the ground truth. The ground truth is not made from the output of rivus. It is the gauge of the bench: CI (the jobs bench-flow, bench-flow-default and bench-combos) and the site of Pages (scripts/ci/pages*) show what it measures, and the ratchets keep it from getting worse. Read `go doc ./scripts/benchcmp` for how it works; the numbers are in the logs of CI and on Pages, not here.
+benchcmp compares the output of `rivus analyze` and `rivus graph calls` with the ground truth of rivus-bench (the flows, the calls and the combos per context) and classifies every row of the ground truth. The ground truth is not made from the output of rivus. It is the gauge of the bench: CI (the jobs bench-flow, bench-flow-default and bench-combos) and the site of Pages (scripts/ci/pages*) show what it measures, and the ratchets keep it from getting worse. The numbers are in the logs of CI and on Pages, not here.
 
 # Commands
 
@@ -14,6 +14,8 @@ benchcmp compares the output of `rivus analyze` and `rivus graph calls` with the
 	benchcmp calls-ratchet -base <calls-baseline.json of the base> [-baseline ...] [-warn]
 	benchcmp combos-ratchet -counts combos.json [-baseline scripts/bench/combos-baseline.json] [-langs L] [-dir arg|ret] [-default-flags] [-update]
 	benchcmp combos-ratchet -base <combos-baseline.json of the base> [-baseline ...] [-warn]
+	benchcmp programs-ratchet -counts programs.json [-baseline scripts/bench/programs-baseline.json] [-langs L] [-default-flags] [-update]
+	benchcmp programs-ratchet -base <programs-baseline.json of the base> [-baseline ...] [-warn]
 
 The truth directory holds <fixture>.flow.jsonl; the results directory holds <fixture>.json, the output of `rivus analyze` on that fixture. -results needs -bench (or $RIVUS_BENCH), because the correction of the places (below) needs the source of the fixtures. -tsv writes a line per row (columns lang, fixture, kind, id, func, source, sink, flow, implicit, class, line_only, approx, uncertainty_kinds, type, sink_type, ordered by lang, fixture, id; scripts/ci/pages-build.sh reads the first columns by position, so a new column goes last). -summary writes the Markdown counts per language, kind and class (the standard output by default, "-" is the standard output too, empty writes none).
 
@@ -125,15 +127,15 @@ When a baseline really has to move in the worse direction (the version of rivus-
 
 The gauge of the call graph. Each row of the ground truth truth/<lang>/<fixture>.calls.jsonl (a calling place `site` and a called function `callee`, observed by running) is matched with the call edges of rivus (`rivus graph calls`) and classified. It is apart from the table of the flows and does not touch its classification: a flow reaches by another path when one call is missing, and this counts the missing edges directly.
 
-		class                the row                 rivus
-		edge                 explicit call           the edge from the site to the callee exists
-		uncertain            explicit call           no edge, but the site has an uncertainty
-		silent_miss          explicit call           neither an edge nor an uncertainty (a silent lack of an edge)
-		implicit_edge        implicit: true          an edge exists
-		implicit_uncertain   implicit: true          no edge, an uncertainty at the site
-		implicit_no_edge     implicit: true          neither (the silent_miss of an implicit row, not mixed into silent_miss)
-		extra                (not a row)             an edge that the ground truth does not have
-		static_edge, static_uncertain, static_silent_miss     rows with "derived": "static" (below)
+			class                the row                 rivus
+			edge                 explicit call           the edge from the site to the callee exists
+			uncertain            explicit call           no edge, but the site has an uncertainty
+			silent_miss          explicit call           neither an edge nor an uncertainty (a silent lack of an edge)
+			implicit_edge        implicit: true          an edge exists
+			implicit_uncertain   implicit: true          no edge, an uncertainty at the site
+			implicit_no_edge     implicit: true          neither (the silent_miss of an implicit row, not mixed into silent_miss)
+			extra                (not a row)             an edge that the ground truth does not have
+			static_edge, static_uncertain, static_silent_miss     rows with "derived": "static" (below)
 
 	  - An implicit call (defer, a getter, the toString of an interpolation: a call that the source does not write) is counted in its own columns, as with the flows.
 	  - A site with several callees (a call of an interface or of a function value) is a row per callee in the ground truth. For each row it looks whether the edge to that callee exists; for a row with no edge the uncertainty of the site is the same whatever the callee.
@@ -193,11 +195,11 @@ They are compared as the observed rows (the line of the calling place, the place
 
 scripts/bench/calls-baseline.json is the baseline of the calls. It has, per language (go, dart, rust), these numbers of calls.json, judged by `benchcmp calls-ratchet` the same way as the flows:
 
-		silent_miss, implicit_no_edge        lower is better. Kept (the main indexes; implicit_no_edge is not mixed into silent_miss)
-		edge, implicit_edge                  higher is better. Kept
-		static_silent_miss, static_edge      lower / higher is better. Kept, only when the baseline has them
-		extra                                lower is better. Kept (the extra edges of rivus), only when the baseline has it
-		uncertain, implicit_uncertain, extra_unprobed, static_uncertain, lines     only read, not judged (calls-summary.md and Pages)
+			silent_miss, implicit_no_edge        lower is better. Kept (the main indexes; implicit_no_edge is not mixed into silent_miss)
+			edge, implicit_edge                  higher is better. Kept
+			static_silent_miss, static_edge      lower / higher is better. Kept, only when the baseline has them
+			extra                                lower is better. Kept (the extra edges of rivus), only when the baseline has it
+			uncertain, implicit_uncertain, extra_unprobed, static_uncertain, lines     only read, not judged (calls-summary.md and Pages)
 
 	  - uncertain is not kept because a silent_miss that moves to uncertain is "fewer silent misses" and an edge that grows makes uncertain fall. extra is kept as the number of extra edges on the side of rivus, once the misses on the side of the ground truth and the edges that only differ in how places are taken were taken out. extra_unprobed is an edge that the ground truth cannot have and does not say whether rivus is good, so it is only read. lines is decided by the ground truth. When a field for the lack of the ground truth (extra_unprobed now) grows, whether it says that rivus is good or not decides whether it is kept or only read.
 	  - A larger extra than the baseline fails, a smaller one asks for an update of the baseline. A language whose baseline has no extra is not kept on it (as for static_*; a pull request that adds it is not worse than the base), but a pull request that removes an extra once put in fails. When a new version of the ground truth moves extra (it added edges, say), the -base comparison is a warning, as for the other numbers, in a pull request that changes only scripts/bench/rivus-bench.version or scripts/benchcmp/** (bench-base-mode.sh). The body of the ratchet (the baseline equals the measured numbers) is not a warning, so such a pull request does `-update` and says in its body the numbers that moved and why.

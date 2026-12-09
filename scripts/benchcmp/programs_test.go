@@ -174,3 +174,17 @@ func TestDartProgDeclPlace(t *testing.T) {
 		t.Fatalf("an unreadable file stays: %v", got)
 	}
 }
+
+// The two Dart declaration movers differ only in the lines they skip: on a file with annotations only they give the same place.
+func TestDartDeclMoversAgree(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(dir+"/a.dart", []byte("class A {\n  @a\n  @b\n  void m() {}\n  void n() {}\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f, g := dartDeclPlace(dir), dartProgDeclPlace(dir)
+	for line := 0; line <= 8; line++ {
+		if a, b := f(Pos{"a.dart", line, 3}), g(Pos{"a.dart", line, 3}); a != b {
+			t.Errorf("line %d: %v != %v", line, a, b)
+		}
+	}
+}

@@ -242,6 +242,10 @@ class _MapMemo {
 final _mapMemo = Expando<_MapMemo>('mapOf');
 
 /// The map literal that a local variable holds for good, when its keys have cells (_mapCells); null otherwise.
+///
+/// The literal that the memo keeps may be a node of an AST resolved earlier (the same file is resolved again with
+/// `getResolvedUnit`, and the memo of the variable stays); it is not the node of the unit being read. The callers only
+/// look at whether the result is null, so that is enough.
 SetOrMapLiteral? _mapOf(Expression x) {
   while (x is ParenthesizedExpression) {
     x = x.expression;

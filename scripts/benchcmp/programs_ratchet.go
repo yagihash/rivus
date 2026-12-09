@@ -46,7 +46,7 @@ const programsDefaultUpdateHint = "to take the new numbers as the baseline: benc
 
 func progKey(lang, name, side string) string { return lang + "/" + name + " " + side }
 
-func (f ProgramsRatchetFile) side(langs []string, def bool, fn func(key string, b ProgBaseline)) {
+func (f ProgramsRatchetFile) side(langs []string, fn func(key string, b ProgBaseline)) {
 	for l, progs := range f {
 		if langs != nil && !slices.Contains(langs, l) {
 			continue
@@ -60,7 +60,7 @@ func (f ProgramsRatchetFile) side(langs []string, def bool, fn func(key string, 
 // counts flattens the file into guarded counts, one entry per language, program and side. With def, the side of the default flags only.
 func (f ProgramsRatchetFile) counts(langs []string, def bool) countSet {
 	out := countSet{}
-	f.side(langs, def, func(key string, b ProgBaseline) {
+	f.side(langs, func(key string, b ProgBaseline) {
 		name := strings.TrimSuffix(key, " ")
 		switch {
 		case def && b.FlowDefault != nil:
@@ -87,7 +87,7 @@ func (f ProgramsRatchetFile) allCounts() countSet {
 // caveats returns match_caveat of every program that has flow rows (def: of the default flags), by the key of counts.
 func (f ProgramsRatchetFile) caveats(langs []string, def bool) map[string]int {
 	out := map[string]int{}
-	f.side(langs, def, func(key string, b ProgBaseline) {
+	f.side(langs, func(key string, b ProgBaseline) {
 		name := strings.TrimSuffix(key, " ")
 		if def && b.FlowDefault != nil {
 			out[name+" "+sideFlowDefault] = b.FlowDefault.MatchCaveat

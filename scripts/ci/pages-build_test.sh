@@ -230,6 +230,14 @@ grep -q '同位置で別シナリオに届く' "$pgi" || die "control_shared is 
 grep -q '<td>other-request</td><td class="r z">0</td><td class="r z">0</td><td class="r z">0</td><td class="r">1</td>' "$pgi" || die "control_shared of other-request is not 1 in the controls table"
 grep -q 'href="latest/programs/rows.tsv"' "$pgi" || die "no link to programs/rows.tsv"
 grep -q '<code>rivus analyze -numeric-taint</code>' "$pgi" || die "the flags of the programs are not said"
+# the order of the columns is the one of the classes above (implicit_reported before implicit_not_reported)
+check "programs: implicit columns in the order of the classes" "$(grep -o 'id="programs-flow".*' "$pgi" | grep -o 'k-implicit_[a-z_]*" title' | head -2 | tr '\n' ' ')" 'k-implicit_reported" title k-implicit_not_reported" title '
+# a language whose flow or calls have no `programs` is read as having none (it does not fail)
+cp "$t/pg/programs/programs.json" "$t/pg-programs.json"
+printf '{"rivus_flags":[],"languages":["go"],"no_truth":[],"flow":{"go":{"total":{"rows":0,"classes":{},"reasons":{}}}},"calls":{"go":{"total":{"lines":0}}},"out_of_scope":{"go":0}}\n' > "$t/pg/programs/programs.json"
+scripts/ci/pages-build.sh "$t/pg" "$t/sitepg-null" >/dev/null 2>&1 || die "a programs.json with no programs of a language failed"
+grep -q 'id="programs-flow"' "$t/sitepg-null/index.html" || die "no section of the programs when a language has no programs"
+cp "$t/pg-programs.json" "$t/pg/programs/programs.json"
 printf '[]\n' > "$t/pg/programs/programs.json"
 ! scripts/ci/pages-build.sh "$t/pg" "$t/sitepg2" >/dev/null 2>&1 || die "a programs.json without flow passed"
 # a program or a language with special characters is escaped
