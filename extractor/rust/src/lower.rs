@@ -31,8 +31,6 @@ pub struct Ctx<'tcx> {
     /// The closures of the crate, with the types of their arguments (the closure
     /// itself is not one of them): what a call through Fn::call may reach.
     pub closures: HashMap<String, Vec<String>>,
-    /// The bodies of the coroutines of the crate (an `async` block, the future of an `async fn`): what a poll of a future that is a type parameter can run.
-    pub coroutines: Vec<String>,
     /// The traits of the crate, by name: whether the source says the trait is private to its crate (no `pub`).
     /// A method of a trait (a default body) is as visible as the trait: it has no `pub` of its own.
     pub traits: HashMap<String, bool>,
@@ -46,7 +44,7 @@ pub struct Ctx<'tcx> {
 
 impl<'tcx> Ctx<'tcx> {
     pub fn new(root: String, bodies: HashSet<String>) -> Ctx<'tcx> {
-        Ctx { callee_trait: Box::new(|_| None), root, files: HashMap::new(), texts: Texts::default(), bodies, closures: HashMap::new(), coroutines: Vec::new(), traits: HashMap::new(), promoted: HashMap::new() }
+        Ctx { callee_trait: Box::new(|_| None), root, files: HashMap::new(), texts: Texts::default(), bodies, closures: HashMap::new(), traits: HashMap::new(), promoted: HashMap::new() }
     }
 
     fn lines(&mut self, path: &str) -> Rc<Vec<String>> {
@@ -1120,6 +1118,13 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                         self.emit("field_store", &[], &[d, *v], pos, json!({"field": name}));
                     }
                 }
+                // The poll of a coroutine is not followed through a future that is a type parameter (`block_on<F: Future>`): the call has no body
+                // to name, the models move the taint with the path it has (the upvars of the coroutine) and the body reads the `Poll` it returns.
+                // The candidates of the poll would be the bodies of every coroutine of the crate, and `valuecalls` narrows only a call through
+                // `Fn::call` to the function value that reaches it: the sources inside the other coroutines would be mixed into every poll (the
+                // decoys of the cell F/rust/async-await of the zoo). So the values that go through an `.await` or a `block_on` are left to the
+                // eager run below, and the `Poll` of a future that is not known is not read.
+                //
                 // An `async fn` makes a coroutine that holds its arguments, and its
                 // body runs when something polls it: a framework's executor, which
                 // is not in the code that is read. The body is run here, as if the
@@ -1301,7 +1306,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                     }
                     // default-ok: a guarded arm of the call through a trait object: the arms below take the other cases and say what the callee is
                     _ if virtual_call => {
-                        let cands = self.with_coroutines(&def_name, self.candidates(&def_name));
+                        let cands = self.candidates(&def_name);
                         // by_trait: the merge adds the impls of the other crates of the workspace (and removes the mark). by_trait_def: where the
                         // trait is defined (the crate and the path), which the merge compares with the trait of each impl, and removes too
                         callee = json!({"kind": "dynamic", "symbol": def_name, "candidates": cands, "by_trait": true});
@@ -1344,7 +1349,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                             };
                             self.closure_candidates(&tys)
                         } else {
-                            self.with_coroutines(&def_name, self.candidates(&def_name))
+                            self.candidates(&def_name)
                         };
                         let exact = if is_fn { None } else { self.exact_comparison_impls(&def_name, vals.first().copied()) };
                         let cands = exact.clone().unwrap_or(cands);
@@ -1406,22 +1411,6 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
     /// goes to `Err.0` of the residual that `Break.0` holds. The model of the call moves the taint with the path it has (`Ok.0`), and the code after the
     /// call reads `Continue.0` and `Break.0`, which a path that is not there does not reach. Returns whether it wrote the call out.
     fn try_branch(&mut self, callee: &Value, vals: &[usize], d: usize, pos: &Pos) -> bool {
-        // `Box::pin(x)` is a `Pin` that holds the box in its `pointer`, which is where the body of a coroutine reads what it is (see `Pin<&mut Self>`
-        // in `rvalue`); the model of the call moves what x holds to the result and leaves out that field
-        if callee.get("symbol").and_then(Value::as_str) == Some("std::boxed::Box::pin") && vals.len() == 1 {
-            let cell = self.new_local("", None);
-            self.f.locals[cell].class = "pointer";
-            self.emit("alloc", &[cell], &[], pos, json!({"type": self.f.locals[vals[0]].ty.clone(), "class": "pointer"}));
-            self.emit("store", &[], &[cell, vals[0]], pos, json!({}));
-            self.emit("alloc", &[d], &[], pos, json!({"type": "std::pin::Pin", "class": "struct"}));
-            self.emit("field_store", &[], &[d, cell], pos, json!({"field": "pointer"}));
-            return true;
-        }
-        // `Pin::as_mut(&mut pin)` is the pin that the reference points to
-        if callee.get("symbol").and_then(Value::as_str) == Some("std::pin::Pin::as_mut") && vals.len() == 1 {
-            self.emit("load", &[d], &[vals[0]], pos, json!({}));
-            return true;
-        }
         if callee.get("symbol").and_then(Value::as_str) != Some("std::ops::Try::branch") || vals.len() != 1 {
             return false;
         }
@@ -1717,17 +1706,6 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         if out.is_empty() { None } else { Some(out) }
     }
 
-    /// The poll of a future that is not known here (`F: Future`, `dyn Future`) can run the body of any coroutine of the crate: it takes the
-    /// coroutine as `Pin<&mut Self>` and returns the `Poll`, as the body is called where the coroutine is made.
-    fn with_coroutines(&self, def_name: &str, mut cands: Vec<String>) -> Vec<String> {
-        if def_name == "std::future::Future::poll" {
-            cands.extend(self.cx.coroutines.iter().cloned());
-            cands.sort();
-            cands.dedup();
-        }
-        cands
-    }
-
     fn candidates(&self, def_name: &str) -> Vec<String> {
         let (trait_path, method) = match def_name.rsplit_once("::") {
             Some(x) => x,
@@ -1866,15 +1844,6 @@ fn const_bool(c: &ConstOperand) -> Option<bool> {
         // default-ok: not a syntax kind: a constant that is not evaluated has no value here: it stays a constant
         _ => None,
     }
-}
-
-/// Whether the body is the body of a coroutine (an `async` block or the future of an `async fn`): its first parameter is `Pin<&mut the coroutine>`.
-pub fn is_coroutine_body(body: &Body) -> bool {
-    let Some(first) = body.arg_locals().first() else { return false };
-    let TyKind::RigidTy(RigidTy::Adt(_, args)) = first.ty.kind() else { return false };
-    let Some(GenericArgKind::Type(pinned)) = args.0.first() else { return false };
-    let TyKind::RigidTy(RigidTy::Ref(_, inner, _)) = pinned.kind() else { return false };
-    matches!(inner.kind(), TyKind::RigidTy(RigidTy::Coroutine(..)))
 }
 
 /// Whether the body is the body of a closure: its first parameter is the closure (or a

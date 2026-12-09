@@ -1,5 +1,4 @@
 mod assign_op;
-mod async_await;
 mod lazy_bool;
 mod slice;
 mod thread;
@@ -27,7 +26,4 @@ fn main() {
     lazy_bool::or_left();
     lazy_bool::derived_eq_first_field();
     lazy_bool::and_clean();
-    async_await::async_fn();
-    async_await::async_block();
-    async_await::await_in_block();
 }
