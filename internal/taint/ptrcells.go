@@ -267,7 +267,7 @@ func (s *state) pointees(slots []Loc) []Loc {
 
 // mirror are the cells that a write at l is also a write at: the pointee of a pointer that is held on the
 // way (l is "<slot>/*<rest>", and the pointer in <slot> points to t: then t<rest>).
-func (s *state) mirror(l Loc, cutNames []string) []Loc {
+func (s *state) mirror(l Loc, cutNames []string, ptrCut bool) []Loc {
 	if len(s.ptrAlias) == 0 && len(s.copyOf) == 0 && len(s.capAlias) == 0 {
 		return nil
 	}
@@ -295,6 +295,15 @@ func (s *state) mirror(l Loc, cutNames []string) []Loc {
 				work = append(work, nl)
 			}
 		})
+		if ptrCut {
+			s.ptrCutMirror(c, cutNames, func(nl Loc) {
+				if !seen[nl] {
+					seen[nl] = true
+					out = append(out, nl)
+					work = append(work, nl)
+				}
+			})
+		}
 		for i := 0; i+2 <= len(p); i++ {
 			if p[i] != '/' || p[i+1] != '*' || (i+2 < len(p) && p[i+2] != '/') {
 				continue

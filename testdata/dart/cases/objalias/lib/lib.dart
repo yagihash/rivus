@@ -251,3 +251,138 @@ void forInTakeC() {
   fanout([Drop(), Tally()], source());
   sink(t.last);
 }
+
+// An element of a list that holds another object (`Rx` holds `Stats`): the callee writes through the element to the object it holds
+// (`rx.st.names.add(m)`). The write reaches the object that was put into the element, not only the element. The variants change the depth,
+// the number of fields, the way the result comes back (a return value).
+class Rx {
+  final Stats st;
+  Rx(this.st);
+}
+
+class Rx2 {
+  final Stats a;
+  final Stats b;
+  Rx2(this.a, this.b);
+}
+
+class Wrap {
+  final Rx inner;
+  Wrap(this.inner);
+}
+
+void fanPush(List<Rx> rxs, String m) {
+  for (final rx in rxs) {
+    rx.st.names.add(m);
+  }
+}
+
+void fanSet(List<Rx> rxs, String m) {
+  for (final rx in rxs) {
+    rx.st.last = m;
+  }
+}
+
+void fanPush2(List<Rx2> rxs, String m) {
+  for (final rx in rxs) {
+    rx.b.names.add(m);
+  }
+}
+
+void fanDeep(List<Wrap> ws, String m) {
+  for (final w in ws) {
+    w.inner.st.last = m;
+  }
+}
+
+void fanIdx(List<Rx> rxs, String m) {
+  rxs[0].st.last = m;
+}
+
+List<Rx> fanRet(List<Rx> rxs, String m) {
+  for (final rx in rxs) {
+    rx.st.last = m;
+  }
+  return rxs;
+}
+
+void elemOfElemF() {
+  final st = Stats();
+  fanPush([Rx(st)], source());
+  sink(st.names.first);
+}
+
+void elemOfElemC() {
+  final st = Stats();
+  fanPush([Rx(Stats())], source());
+  sink(st.names.first);
+}
+
+void elemOfElemVarF() {
+  final st = Stats();
+  final rxs = [Rx(Stats()), Rx(st)];
+  fanPush(rxs, source());
+  sink(st.names.first);
+}
+
+void elemOfElemFieldF() {
+  final st = Stats();
+  fanSet([Rx(st)], source());
+  sink(st.last);
+}
+
+void elemOfElemFieldC() {
+  final st = Stats();
+  fanSet([Rx(Stats())], source());
+  sink(st.last);
+}
+
+void elemTwoFieldsF() {
+  final a = Stats();
+  final b = Stats();
+  fanPush2([Rx2(a, b)], source());
+  sink(b.names.first);
+}
+
+void elemTwoFieldsC() {
+  final a = Stats();
+  final b = Stats();
+  fanPush2([Rx2(a, b)], source());
+  sink(a.names.first);
+}
+
+void elemDeepF() {
+  final st = Stats();
+  fanDeep([Wrap(Rx(st))], source());
+  sink(st.last);
+}
+
+void elemDeepC() {
+  final st = Stats();
+  fanDeep([Wrap(Rx(Stats()))], source());
+  sink(st.last);
+}
+
+void elemIdxF() {
+  final st = Stats();
+  fanIdx([Rx(st)], source());
+  sink(st.last);
+}
+
+void elemIdxC() {
+  final st = Stats();
+  fanIdx([Rx(Stats())], source());
+  sink(st.last);
+}
+
+void elemRetF() {
+  final st = Stats();
+  final back = fanRet([Rx(st)], source());
+  sink(back.first.st.last);
+}
+
+void elemRetC() {
+  final st = Stats();
+  final back = fanRet([Rx(Stats())], source());
+  sink(st.last);
+}
