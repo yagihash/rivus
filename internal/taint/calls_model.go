@@ -119,7 +119,9 @@ func (s *state) applyModel(cc *callCtx) {
 		if p.Pure {
 			// nothing flows: that is the model. When what comes out is a number or a bool, and what went
 			// in came from a source, this is where the input becomes a number: said, where it happens
-			s.noteNumericStopOfPure(cc)
+			if len(p.NumericFlows) == 0 || !s.eng.opts.NumericTaint {
+				s.noteNumericStopOfPure(cc)
+			}
 			// ... but a function that is pure may still move the elements it was given (a sort)
 			s.mixElems(cc)
 		} else if len(p.Flows) > 0 {
@@ -136,7 +138,12 @@ func (s *state) applyModel(cc *callCtx) {
 				}
 			}
 			s.applyFlows(cc, p.Flows, nil, "", modelRef(cc.sym, model.RolePropagator, p.Provenance))
-			s.noteNumericStopOfUncovered(cc, p.Flows)
+			if len(p.NumericFlows) == 0 || !s.eng.opts.NumericTaint {
+				s.noteNumericStopOfUncovered(cc, p.Flows)
+			}
+		}
+		if s.eng.opts.NumericTaint && len(p.NumericFlows) > 0 {
+			s.applyFlows(cc, p.NumericFlows, nil, "", modelRef(cc.sym, model.RolePropagator, p.Provenance))
 		}
 		for i := range p.Calls {
 			s.applyCallRow(cc, &p, i, modelRef(cc.sym, model.RolePropagator, p.Provenance))

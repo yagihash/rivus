@@ -1,0 +1,15 @@
+ruleset: rivus/numstrconv@1
+
+sources:
+  - symbol: example.com/numstrconv.SourceInt
+    labels: [user_input]
+  - symbol: example.com/numstrconv.SourceString
+    labels: [user_input]
+
+sinks:
+  - symbol: example.com/numstrconv.SinkInt
+    args: [0]
+    category: command_injection
+  - symbol: example.com/numstrconv.SinkString
+    args: [0]
+    category: command_injection

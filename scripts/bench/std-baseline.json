@@ -111,7 +111,7 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 1
+        "match_caveat": 2
       },
       "none": {
         "silent_miss": 0,
@@ -178,9 +178,9 @@
         "match_caveat": 0
       },
       "whole": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
-        "match": 7,
+        "match": 8,
         "match_caveat": 0
       }
     },

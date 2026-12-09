@@ -214,6 +214,7 @@ propagators:
     pure: true
   - symbol: strconv.FormatInt
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
   - symbol: strings.Title
     flows: [{from: arg0, to: result}]
   - symbol: bytes.ReplaceAll
@@ -237,6 +238,7 @@ propagators:
     flows: [{from: recv, to: result1}]
   - symbol: strconv.ParseInt
     flows: [{from: arg0, to: result1}]
+    numeric_flows: [{from: arg0, to: result0, approximate: "the number is the text read as one: it carries the text only when the text is a number (a text that is not one gives 0 and an error), which the analysis cannot tell"}]
 
 globals:
   # What is written to the standard output and the standard error goes out of the program: nobody reads it back.
