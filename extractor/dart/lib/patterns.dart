@@ -144,7 +144,9 @@ extension PatternLowering on FnLower {
         var i = 0;
         for (final f in p.fields) {
           final name = f.name?.name?.lexeme ?? f.effectiveName ?? positionalName(++i);
-          final d = tmp(null);
+          // typed by what the pattern matches: a value of `dynamic` is of class "other", which holds no object, and the
+          // object that a record holds (`final (fs, n) = world()`) would lose what its fields hold
+          final d = tmp(f.pattern.matchedValueType);
           emit('field_load', dsts: [d], args: [v], at: pos(f), more: {'field': name});
           bindPattern(f.pattern, d, fail);
         }
@@ -177,9 +179,9 @@ extension PatternLowering on FnLower {
             continue;
           }
           final idx = constant('int', '${i++}', null, at);
-          final d = tmp(null);
+          final d = tmp((e as DartPattern).matchedValueType);
           emit('index_load', dsts: [d], args: [v, idx], at: pos(e), more: !afterRest && i <= maxFixedElem ? {'index': i} : {});
-          bindPattern(e as DartPattern, d, fail);
+          bindPattern(e, d, fail);
         }
       case MapPattern():
         // a map literal that stays here has a cell per constant key, and a map pattern that matches it reads that cell (elemidx.dart)
@@ -188,7 +190,7 @@ extension PatternLowering on FnLower {
         for (final e in p.elements) {
           if (e is MapPatternEntry) {
             final k = expr(e.key);
-            final d = tmp(null);
+            final d = tmp(e.value.matchedValueType);
             emit('index_load', dsts: [d], args: [v, k], at: pos(e), more: {'keyed': true, if (cells) ..._elemMore(_constKey(e.key))});
             bindPattern(e.value, d, fail);
           } else if (e is RestPatternElement) {

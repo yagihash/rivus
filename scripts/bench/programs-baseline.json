@@ -2,10 +2,10 @@
   "dart": {
     "cfgreader": {
       "flow": {
-        "silent_miss": 5,
+        "silent_miss": 1,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 9
+        "match_caveat": 13
       },
       "calls": {
         "silent_miss": 0,
@@ -15,18 +15,18 @@
         "extra": 3
       },
       "flow_default": {
-        "silent_miss": 5,
+        "silent_miss": 1,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 6
+        "match_caveat": 10
       }
     },
     "eventloop": {
       "flow": {
-        "silent_miss": 9,
+        "silent_miss": 7,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 2
+        "match_caveat": 4
       },
       "calls": {
         "silent_miss": 0,
@@ -36,18 +36,18 @@
         "extra": 3
       },
       "flow_default": {
-        "silent_miss": 4,
+        "silent_miss": 2,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0
+        "match_caveat": 2
       }
     },
     "pipeline": {
       "flow": {
-        "silent_miss": 7,
+        "silent_miss": 5,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 4
+        "match_caveat": 6
       },
       "calls": {
         "silent_miss": 0,
@@ -65,10 +65,10 @@
     },
     "reqhandler": {
       "flow": {
-        "silent_miss": 5,
+        "silent_miss": 2,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 3
+        "match_caveat": 6
       },
       "calls": {
         "silent_miss": 0,
@@ -78,10 +78,10 @@
         "extra": 6
       },
       "flow_default": {
-        "silent_miss": 2,
+        "silent_miss": 1,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 1
+        "match_caveat": 2
       }
     }
   },

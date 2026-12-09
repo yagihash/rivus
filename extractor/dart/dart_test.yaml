@@ -15,6 +15,7 @@ paths:
   - test/object_equals_test.dart
   - test/operator_followups_test.dart
   - test/package_dir_test.dart
+  - test/pattern_types_test.dart
   - test/primary_constructor_test.dart
   - test/receiver_type_implicit_test.dart
   - test/review_followups_test.dart
