@@ -79,6 +79,7 @@ type Row struct {
 	// Approx: the uncertainty of the row may be only the one of the guess of the callees (see Result.approxFor). Only a row that is not reported and has an uncertainty has it (a reported row is uncertain by its own finding: nothing is guessed).
 	Approx bool
 	// Kinds: for a row that is reported, the kinds of the uncertainties of its findings (see Result.foundKinds); it is the reason of MatchCaveat and UncertainFalsePositive.
+	// For an UncertainMiss row with a path, the uncertainties that made it so, with their places and roles (see Result.pathHits).
 	Kinds []string
 }
 
@@ -91,6 +92,9 @@ func ClassifyAll(lang string, rows []Truth, res *Result) []Row {
 	for _, t := range rows {
 		c := Classify(t, res)
 		_, kinds := res.foundKinds(t)
+		if c == UncertainMiss && t.OnPath {
+			kinds = res.pathHits(t)
+		}
 		out = append(out, Row{Lang: lang, Truth: t, Class: c, LineOnly: (c == SilentMiss || c == UncertainMiss || c == ControlOK || c == ImplicitNotReported) && res.foundOnLines(t),
 			Approx: c == UncertainMiss && !t.OnPath && res.approxFor(t.Func), Kinds: kinds})
 	}
