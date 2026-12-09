@@ -42,10 +42,10 @@ func (c Class) String() string { return slugs[c] }
 func Classify(t Truth, res *Result) Class {
 	reported, kinds := res.foundKinds(t)
 	// a reported row is uncertain by the uncertainties of its own finding (the notes of its path included); a row that is not reported, by the ones of
-	// the result that lie in the function of the flow and the functions of the fixture that it calls
+	// the result that lie in the function of the flow and the functions of the fixture that it calls (a row that has a path: the functions of the path, see pathFuncs)
 	uncertain := len(kinds) > 0
 	if !reported {
-		uncertain = res.uncertainFor(t.Func)
+		uncertain = res.uncertainForRow(t)
 	}
 	switch {
 	case t.Flow && t.Implicit && reported:
@@ -92,7 +92,7 @@ func ClassifyAll(lang string, rows []Truth, res *Result) []Row {
 		c := Classify(t, res)
 		_, kinds := res.foundKinds(t)
 		out = append(out, Row{Lang: lang, Truth: t, Class: c, LineOnly: (c == SilentMiss || c == UncertainMiss || c == ControlOK || c == ImplicitNotReported) && res.foundOnLines(t),
-			Approx: c == UncertainMiss && res.approxFor(t.Func), Kinds: kinds})
+			Approx: c == UncertainMiss && !t.OnPath && res.approxFor(t.Func), Kinds: kinds})
 	}
 	return out
 }

@@ -47,6 +47,10 @@ type Truth struct {
 	// one of the source (empty when it is the same: a comparison of ints is a row whose sink is a bool). rivus-bench v0.3.0 puts `type` on every row.
 	Type     string
 	SinkType string
+	// Hops are the layers that the flow crosses (rows of programs/ and combos/ have them), and OnPath says that the row is counted by the functions of its path
+	// (see pathFuncs); the runners of programs and combos set it, a row of truth/<lang> and of stdlib/ has neither.
+	Hops   []Hop
+	OnPath bool
 }
 
 // Kind is the kind of syntax of a fixture: what stands before "--" in <kind>--<variant> (the whole id when there is no "--").
@@ -65,6 +69,10 @@ type truthLine struct {
 	SinkType string `json:"sink_type"`
 	Source   string `json:"source"`
 	Type     string `json:"type"`
+	Hops     []struct {
+		Callee string `json:"callee"`
+		Site   string `json:"site"`
+	} `json:"hops"`
 }
 
 // ParseTruth reads a flow.jsonl. A blank line is skipped; any other line that is not as expected is an error that names the line.
@@ -96,7 +104,15 @@ func ParseTruth(r io.Reader) ([]Truth, error) {
 		if l.Type == "" {
 			return nil, fmt.Errorf("line %d: no type (rivus-bench v0.3.0 or newer puts `type` on every row): is this a ground truth of an older version?", n)
 		}
-		out = append(out, Truth{Fixture: l.Fixture, ID: l.ID, Func: l.Func, Flow: l.Flow, Implicit: l.Implicit, Source: src, Sink: snk, Type: l.Type, SinkType: l.SinkType})
+		t := Truth{Fixture: l.Fixture, ID: l.ID, Func: l.Func, Flow: l.Flow, Implicit: l.Implicit, Source: src, Sink: snk, Type: l.Type, SinkType: l.SinkType}
+		for _, h := range l.Hops {
+			hop, err := parseHop(h.Callee, h.Site)
+			if err != nil {
+				return nil, fmt.Errorf("line %d: hop: %w", n, err)
+			}
+			t.Hops = append(t.Hops, hop)
+		}
+		out = append(out, t)
 	}
 	return out, sc.Err()
 }
