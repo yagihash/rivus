@@ -31,9 +31,9 @@
       "calls": {
         "silent_miss": 0,
         "implicit_no_edge": 0,
-        "edge": 73,
-        "implicit_edge": 7,
-        "extra": 17
+        "edge": 70,
+        "implicit_edge": 2,
+        "extra": 3
       },
       "flow_default": {
         "silent_miss": 1,
@@ -52,7 +52,7 @@
       "calls": {
         "silent_miss": 0,
         "implicit_no_edge": 0,
-        "edge": 69,
+        "edge": 64,
         "implicit_edge": 5,
         "extra": 5
       },
@@ -73,7 +73,7 @@
       "calls": {
         "silent_miss": 0,
         "implicit_no_edge": 0,
-        "edge": 66,
+        "edge": 64,
         "implicit_edge": 3,
         "extra": 6
       },

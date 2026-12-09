@@ -114,15 +114,10 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 		for _, l := range s.locs(argv[i]) {
 			cm := s.cells[l.Root]
 			for _, p := range s.pathsOf(l.Root, cm) {
-				rel := ""
-				switch {
-				case p == l.Path || strings.HasPrefix(p, l.Path+"/"):
-					rel = p[len(l.Path):]
-				case p == "" || strings.HasPrefix(l.Path, p+"/"):
-					// what a cell above holds is read below it too (a function value that was put in the whole of an object)
-				default:
+				if p != l.Path && !strings.HasPrefix(p, l.Path+"/") {
 					continue
 				}
+				rel := p[len(l.Path):]
 				for e := range cm[p] {
 					if !isFuncElem(e) {
 						continue
