@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/taint"
 )
 
 // An object of Dart that is put into a field of another object (by a constructor), into a list, or captured by a bound method is
@@ -62,9 +63,38 @@ func TestDartObjectsHeldInOtherObjectsAreTheSameObject(t *testing.T) {
 			t.Fatal(err)
 		}
 		seen := map[string]bool{}
+		aliased := map[string]bool{} // the findings that say pointer_alias
 		for _, f := range rep.Findings {
 			name := f.Sink.Func[strings.LastIndex(f.Sink.Func, "#")+1:]
 			seen[name] = true
+			for _, u := range f.Uncertainties {
+				if u.Kind == taint.KindPointerAlias {
+					aliased[name] = true
+				}
+			}
+			// a note of a hop belongs to the hops of the paths (-detail snippet keeps them)
+			for _, p := range f.Paths {
+				for _, st := range p.Steps {
+					for _, u := range st.Notes {
+						if u.Kind == taint.KindPointerAlias {
+							aliased[name] = true
+						}
+					}
+				}
+			}
+		}
+		// the places that elemPointees and retAliasLocs add are approximations of a pointer: a flow through them is not told as exact
+		for _, n := range []string{"elemLoadF", "retAliasF"} {
+			if !seen[n] {
+				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
+			} else if !aliased[n] {
+				t.Errorf("%v: %s: the flow goes through an aliased place but has no pointer_alias", flags, n)
+			}
+		}
+		for _, n := range []string{"elemLoadC", "retAliasC"} {
+			if seen[n] {
+				t.Errorf("%v: %s: a finding where nothing flows", flags, n)
+			}
 		}
 		for _, n := range []string{"ctorFieldF", "listElemF", "boundMethodF", "routeF"} {
 			if !seen[n] {
