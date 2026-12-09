@@ -196,7 +196,7 @@ func stdKind(l Lang, rivus, bench, kind, tmp string) ([]StdRow, error) {
 			return nil, fmt.Errorf("a flow row of fixture %q", t.Fixture)
 		}
 	}
-	// The ground truth of the calls is empty in v0.15.0. A line in it is a measurement that this command does not make yet: fail, so that it is not skipped.
+	// The ground truth of the calls is empty. A line in it is a measurement that this command does not make yet: fail, so that it is not skipped.
 	if cb, err := os.ReadFile(filepath.Join(truthDir, kind+".calls.jsonl")); err == nil && len(bytes.TrimSpace(cb)) > 0 {
 		return nil, fmt.Errorf("%s.calls.jsonl has rows, and benchcmp std does not measure the calls of the std functions yet", kind)
 	}

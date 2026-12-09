@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // stdCounts is the counts of some flow rows of the std functions: every row is in one class (the slug of its class).
@@ -90,23 +91,12 @@ func WriteStdTSV(w io.Writer, results []stdResult) error {
 		})
 		for _, x := range rows {
 			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Kind), tsv(x.Carry), tsv(x.ID), tsv(x.StdPkg), tsv(x.StdFunc),
-				tsv(x.Func), x.Source, x.Sink, strconv.FormatBool(x.Flow), x.Class, tsv(joinComma(x.Kinds)), tsv(x.Type)); err != nil {
+				tsv(x.Func), x.Source, x.Sink, strconv.FormatBool(x.Flow), x.Class, tsv(strings.Join(x.Kinds, ",")), tsv(x.Type)); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
-}
-
-func joinComma(s []string) string {
-	out := ""
-	for i, v := range s {
-		if i > 0 {
-			out += ","
-		}
-		out += v
-	}
-	return out
 }
 
 // WriteStdJSON prints the counts as JSON (map keys are sorted by encoding/json).
@@ -138,9 +128,9 @@ func sortedCarries(m map[string]*stdCounts) []string {
 // WriteStdSummary prints the Markdown section: per language, kind and carry, the rows that flow by class and the controls (carry none).
 func WriteStdSummary(w io.Writer, j stdJSON) error {
 	p := func(f string, a ...any) { fmt.Fprintf(w, f, a...) }
-	p("## std (標準ライブラリの値の流れ)\n\n- flags: `rivus analyze %s`\n", joinSpace(j.RivusFlags))
+	p("## std (標準ライブラリの値の流れ)\n\n- flags: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
 	if len(j.NoTruth) > 0 {
-		p("- 正解なし: %s\n", joinSpace(j.NoTruth))
+		p("- 正解なし: %s\n", strings.Join(j.NoTruth, " "))
 	}
 	for _, l := range j.Languages {
 		lc := j.Flow[l]
@@ -159,15 +149,4 @@ func WriteStdSummary(w io.Writer, j stdJSON) error {
 		}
 	}
 	return nil
-}
-
-func joinSpace(s []string) string {
-	out := ""
-	for i, v := range s {
-		if i > 0 {
-			out += " "
-		}
-		out += v
-	}
-	return out
 }

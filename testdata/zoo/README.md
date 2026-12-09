@@ -1,7 +1,7 @@
 # zoo: cases of one shape each, with answers that a run backs
 
 The design document (`docs/DESIGN-zoo.md`) was removed from the repository together with `docs/` (4f277a8f); this is how to work with what is built
-(stage 1: Go, `bench/zoo-go`; stage 2: Dart, `testdata/zoo-dart`, see the last section; stage 4: Rust, `bench/zoo-rust`, the section "Rust" at the end; all three follow the same `spec.json`).
+(stage 1: Go, `testdata/zoo-go`; stage 2: Dart, `testdata/zoo-dart`, see the last section; stage 4: Rust, `testdata/zoo-rust`, the section "Rust" at the end; all three follow the same `spec.json`).
 
 **The answer is what the case does when it runs, not what rivus says.** A source returns a marker; a sink
 records what it got and does nothing else. The three runs of the cases (`TestZooExecGo`) say whether the
@@ -13,12 +13,12 @@ fails the day rivus agrees, and the mark is to be removed). **Never change an an
 
 | file | what |
 | --- | --- |
-| `bench/zoo/spec.json` | the marker, the dangers of both variants, the judgement of "reached" of each class, the probes. Every language copies it into constants and checks them against this file |
-| `bench/zoo-go/mark` | what the cases call: `Src`, `SrcBytes`, `NewIn` (a parameter-type source), `SinkCmd`/`SinkCmdBytes`/`SinkSQL`/`SinkHTML`/`SinkPath(base, s)`/`SinkAny` (structs and containers only), `CleanCmd` ..., `Case`. `mark.go` is what rivus reads: declarations with empty bodies. `mark_exec.go` (`-tags zooexec`) records |
-| `bench/zoo-go/rules.yaml` | the meaning of `mark` for rivus: public rules only |
-| `bench/zoo-go/cells/<family>/<shape>/` | one cell = one package = three cases |
-| `bench/zoo-go/cmd/observe` | the harness (`-tags zooexec -cover`); `imports.go` lists every cell (the test checks it) |
-| `bench/zoo-go/pure`, `cmd/pure` | calls the `pure` rows of the built-in model with the marker (R-03) |
+| `testdata/zoo/spec.json` | the marker, the dangers of both variants, the judgement of "reached" of each class, the probes. Every language copies it into constants and checks them against this file |
+| `testdata/zoo-go/mark` | what the cases call: `Src`, `SrcBytes`, `NewIn` (a parameter-type source), `SinkCmd`/`SinkCmdBytes`/`SinkSQL`/`SinkHTML`/`SinkPath(base, s)`/`SinkAny` (structs and containers only), `CleanCmd` ..., `Case`. `mark.go` is what rivus reads: declarations with empty bodies. `mark_exec.go` (`-tags zooexec`) records |
+| `testdata/zoo-go/rules.yaml` | the meaning of `mark` for rivus: public rules only |
+| `testdata/zoo-go/cells/<family>/<shape>/` | one cell = one package = three cases |
+| `testdata/zoo-go/cmd/observe` | the harness (`-tags zooexec -cover`); `imports.go` lists every cell (the test checks it) |
+| `testdata/zoo-go/pure`, `cmd/pure` | calls the `pure` rows of the built-in model with the marker (R-03) |
 | `cmd/rivus/zoo_*_test.go` | `TestZooExecGo`, `TestZooTruthGo`, `TestZooGo`, `TestZooMarkIndependent`, `TestZooPureGo` |
 
 ## Adding a cell
@@ -32,9 +32,8 @@ A PR that adds a cell in one language runs `TestZoo*` of all three languages (Go
    vulnerable case (the chains of 3, 13 and 30 stages) names the others `vuln13` ...
    **A Go cell has a counterpart in the other two zoos:** `TestZooRust` fails when a cell of the Go zoo has no Rust cell
    of the same name, nor an `@na(F/<family>/<shape>: reason)` (the form does not exist in Rust) or `@todo(F/<family>/<shape>:
-   PARITY: reason)` in `bench/zoo-rust/cells/src/lib.rs` (the Dart zoo counts a Go cell with no mark as a `@todo`; it has
-   `@na` lines in `testdata/zoo-dart/na.txt`). The other way round, a Dart cell that Go can have and has not: `@todo(F/<family>/<shape>: PARITY: reason)` in `bench/zoo-go/parity-todo.txt` (read by `TestZooDart`; no lock; the reason has no `)`). `@na` and `@todo` are marks that loosen the truth: they need the user's approval.
-   A Dart cell that has no Go cell of the same name says which of the two it is: `@na(go: <why>)` (the form does not exist in Go: no getters and setters, no mixins) or `@elsewhere(go: <where>)` (the form exists in Go and is measured in another place; `<where>` is a cell of `bench/zoo-go-pkg`, `F/pkg/<package>/<cell>`, or a case of `bench/gcp`, `bench/gcp/<package>/<case>`; `TestZooDart` fails when the place is not there, and counts the cell as `elsewhere-miss` when the place has a `@miss`). `@elsewhere` is a loosening mark too (lock kind `elsewhere`, `Zoo-Loosened:`).
+   PARITY: reason)` in `testdata/zoo-rust/cells/src/lib.rs` (the Dart zoo has the same marks in the header of a Dart cell or in its own cells). `@na` and `@todo` are marks that loosen the truth: they need the user's approval.
+   A Dart cell that has no Go cell of the same name says which of the two it is: `@na(go: <why>)` (the form does not exist in Go: no getters and setters, no mixins) or `@elsewhere(go: <where>)` (the form exists in Go and is measured in another place; `<where>` is a cell of `testdata/zoo-go-pkg`, `F/pkg/<package>/<cell>`, or a case of `bench/gcp`, `bench/gcp/<package>/<case>`; `TestZooDart` fails when the place is not there, and counts the cell as `elsewhere-miss` when the place has a `@miss`).
    Run `make test` before the push when a cell changes (it fails, and does not skip, when the Dart SDK or the Rust extractor is
    not there, as CI does); `make check` is the short check.
 3. Annotate (the same syntax as the curated projects, plus the ones below). Tags are `[a-z0-9-]+`, one source per tag,
@@ -98,18 +97,13 @@ zoo-go: cells 29 / cases 89 | found 25 / 31 | @miss 6 (trace 2, silent 4, no rul
 `TestZooMarkIndependent` holds that the findings are the same with the real implementation of `mark` and the registration
 of the cases in the analysis (the design says the analysis must not see them).
 
-## Light tier
-
-`bench/compare.sh --light` has `zoo-go` (`./...` of `bench/zoo-go`: the cells and `mark`; the harness, the `pure` package and
-`cmd/` are behind the `zooexec` tag). A cell added in head shows as `+N` of that benchmark. `zoo-dart` is the same for Dart (`testdata/zoo-dart/cells`; the Dart extractor, about 9 s and 1.1 GB). `zoo-rust` is the same for Rust (`bench/zoo-rust`: the Rust extractor builds the cells and `zoo-mark`, which have no dependency, with `cargo check`).
-
 ## Dart (`testdata/zoo-dart`)
 
 The same marker, the same judgement (`spec.json`), the same annotations and the same checks as Go. What differs:
 
 | file | what |
 | --- | --- |
-| `testdata/zoo-dart/cells` | the package that rivus analyses (`rivus analyze` reads this directory; `compare.sh` has `zoo-dart`). `lib/<family>/<shape>.dart` is one cell = one file = three cases; `rules.yaml`; `packages/zoo_mark` has the **declarations** of the marks with empty bodies (`src`, `In`, `sinkCmd`/`sinkCmdBytes`/`sinkSql`/`sinkHtml`/`sinkPath(base, s)`/`sinkAny`, `cleanCmd` ..., `zooCase`) |
+| `testdata/zoo-dart/cells` | the package that rivus analyses (`rivus analyze` reads this directory). `lib/<family>/<shape>.dart` is one cell = one file = three cases; `rules.yaml`; `packages/zoo_mark` has the **declarations** of the marks with empty bodies (`src`, `In`, `sinkCmd`/`sinkCmdBytes`/`sinkSql`/`sinkHtml`/`sinkPath(base, s)`/`sinkAny`, `cleanCmd` ..., `zooCase`) |
 | `testdata/zoo-dart/exec` | the harness: the recording `zoo_mark` (`exec/zoo_mark`, put in place of the declarations by `dependency_overrides`), `lib/cases.dart` (the list of the cells' `register()`: **generated** from the files of `cells/lib` that have a `void register()`, not committed; the tests write it, `make zoo-dart-gen` writes it by hand), `test/zoo_test.dart` (one `test()` per case) and `test/spec_test.dart` (the constants and the probes of `spec.json`, in both variants). rivus does not read this directory |
 | `cmd/rivus/zoo_dart_test.go` | `TestZooExecDart` (`dart test --coverage` three times: variant 0, variant 1, variant 0 in the reverse order, in different processes; the lines of `cells/lib` that no run executed fail), `TestZooTruthDart`, `TestZooDart`, `TestZooMarkIndependentDart`. They share the comparison of the runs, the checks of the cells and of the lines, and the headline with the Go ones (`zoo_test.go`). `RIVUS_DART` names the Dart command; without it they skip (`RIVUS_REQUIRE_DART=1`: they fail) |
 
@@ -149,16 +143,16 @@ and the position of such a source is the line of the `@override` of the method).
 | `R-16` | the interpolation `'$w'` does not call the `toString` (the result carries the whole object). (The other half, the implementation that a class takes from a mixin or a superclass and a call through the interface, is fixed: `dart/super-mixin-impl`) | `dart/interp-tostring` `decoy` |
 | `KEYED-MAP` | the keys of a list or a map are not told apart (also a `Map<Object, _>` that a store keeps by provider) | `cont/slice`, `cont/map-key-vs-value`, `state/provider-store` (the decoys) |
 
-## Rust (`bench/zoo-rust`)
+## Rust (`testdata/zoo-rust`)
 
 The same marker, the same judgement (`spec.json`), the same annotations and the same checks as Go and Dart. **The zoo has no dependency at all** (std only: no registry crate, no `build.rs`, no proc macro, no network): the Rust extractor runs `cargo check` on what it reads, and that runs the build scripts and proc macros of the target and of its dependencies, so the zoo is code of our own and nothing else. `Cargo.lock` is committed (no packages); every command is `--locked --offline`.
 
 | file | what |
 | --- | --- |
-| `bench/zoo-rust` | the workspace that rivus analyses (`cells`, `zoo-mark`; `exec` is excluded). `rules.yaml` is next to `Cargo.toml` |
-| `bench/zoo-rust/zoo-mark` | what the cases call (`src`, `src_bytes`, `In`, `sink_cmd` / `sink_cmd_own` (ownership moves in) / `sink_cmd_bytes` / `sink_sql` / `sink_html` / `sink_path(base, s)` / `sink_any` (structs and containers: the `Debug` text), `clean_cmd` ..., `case`). `src/decl.rs` is what rivus reads: declarations with empty bodies. `src/exec.rs` (feature `exec`) records, with `#[track_caller]` for the line of the call |
-| `bench/zoo-rust/cells/src/<family>/<shape>.rs` | one cell = one file = three cases; `register()` hands them to `zoo_mark::case`. `lib.rs` lists the modules inline (`dyns` is the family `dyn`: a keyword). The family `rust` is the shapes of Rust |
-| `bench/zoo-rust/exec` | the harness, a workspace of its own: `zoo-observe` (the three runs), `tests/spec.rs` (`cargo test`: the constants and the probes of `spec.json`, with a small JSON reader of its own), `tests/cases.rs`, `src/cases.rs` (the table of the cells' `register()`; the test checks that every file is there). `zoo-cells` is built with its feature `extra` (the cell `rust/cfg-feature`) |
+| `testdata/zoo-rust` | the workspace that rivus analyses (`cells`, `zoo-mark`; `exec` is excluded). `rules.yaml` is next to `Cargo.toml` |
+| `testdata/zoo-rust/zoo-mark` | what the cases call (`src`, `src_bytes`, `In`, `sink_cmd` / `sink_cmd_own` (ownership moves in) / `sink_cmd_bytes` / `sink_sql` / `sink_html` / `sink_path(base, s)` / `sink_any` (structs and containers: the `Debug` text), `clean_cmd` ..., `case`). `src/decl.rs` is what rivus reads: declarations with empty bodies. `src/exec.rs` (feature `exec`) records, with `#[track_caller]` for the line of the call |
+| `testdata/zoo-rust/cells/src/<family>/<shape>.rs` | one cell = one file = three cases; `register()` hands them to `zoo_mark::case`. `lib.rs` lists the modules inline (`dyns` is the family `dyn`: a keyword). The family `rust` is the shapes of Rust |
+| `testdata/zoo-rust/exec` | the harness, a workspace of its own: `zoo-observe` (the three runs), `tests/spec.rs` (`cargo test`: the constants and the probes of `spec.json`, with a small JSON reader of its own), `tests/cases.rs`, `src/cases.rs` (the table of the cells' `register()`; the test checks that every file is there). `zoo-cells` is built with its feature `extra` (the cell `rust/cfg-feature`) |
 | `cmd/rivus/zoo_rust_test.go` | `TestZooExecRust` (`cargo test` of the harness in both variants; the harness built with `-C instrument-coverage` by the toolchain of `extractor/rust/rust-toolchain.toml` (the nightly that has `llvm-tools`), run three times (variant 0, variant 1, variant 0 in the reverse order, in different processes); `llvm-profdata merge` and `llvm-cov export`: every code region of `cells/src` must have run), `TestZooTruthRust`, `TestZooRust`, `TestZooMarkIndependentRust` (the analysis with `default = ["exec"]` and the table of the cases inside the cells crate: the same findings). They share the comparison of the runs, the checks of the cells and of the lines, and the headline with Go and Dart (`zoo_test.go`). `RIVUS_RUST` names the extractor; without it they skip (`RIVUS_REQUIRE_RUST=1`: they fail) |
 
 Adding a cell: `cells/src/<family>/<shape>.rs` with `// @cell(F/<family>/<shape>)` and `// @shape: ...` in the first lines, `pub fn register() { m::case("F/<family>/<shape>/vuln", vuln); ... }`, the three functions with `// @vuln`, `// @fixed`, `// @decoy` on the line of the `fn` (more vulnerable cases: `vuln2` ..., registered too, with their own tags), the module in `cells/src/lib.rs` and the file in `exec/src/cases.rs` (both are plain lists). A shape that Rust cannot have at all is told in `lib.rs` as `@na(F/<family>/<shape>: the reason)`; a shape that Rust can have and the cell is not written yet is `@todo(F/<family>/<shape>: PARITY: the reason)` (the parity table counts the two apart); the test fails for a cell of the Go zoo that the Rust zoo has neither as a cell nor as `@na`. Things that are Rust's:
@@ -182,9 +176,9 @@ New names (not from a review) say what the zoo saw; the cause is not investigate
 | `CAP`, `STD-MODEL`, `ASYNC` | `thread::spawn` and the closure it takes; `mpsc::channel` has no model; an `async` block / `.await` | `rust/arc-mutex`, `rust/channel`, `rust/async-await` |
 | `ENV-PTR` (fixed, ADR-072) | a closure that writes through a captured `&mut` (`FnMut`, `for_each`): the pointer in the field of the environment is the variable, and the fields of the environment are named for their closure, so that a call that cannot tell which closure it runs does not mix the closures (`@noisy` and `@fp` of the family `clos` and `rust/closure-fnonce` are gone). What is left in `clos/capture-write-by-ref` is not this: `vuln3` (the variable of a loop: `FUNC-VALUE-MEMORY`), `vuln5` (`Once::call_once` reading a variable written later) | `rust/closure-fnmut`, `rust/iterator-chain` `vuln2`, `clos/capture-write-by-ref` |
 
-## Reachability: the app of the Rust zoo (`bench/zoo-rust-app`)
+## Reachability: the app of the Rust zoo (`testdata/zoo-rust-app`)
 
-The cells of the three zoos have no `main`: their `from_entry` is the reading of a library (every exported function of the code that was read is a root), and it does not measure whether a program reaches its handlers. `bench/zoo-rust-app` has a `main` (a workspace of its own, so that the cells of `bench/zoo-rust` and their findings do not change): `main` builds an `HttpServer` with a closure, the closure configures an `App` with a function, and the function registers handlers that implement a trait of the framework (`zoo_web`, a skeleton in the shape of actix-web; the trait is re-exported in `dev`). `TestZooRustReach` (`RIVUS_RUST`) reads the comment of each `sink_cmd` line of `app/src/*.rs`, as `TestDartFrameworkCallbacks` does for the Dart app, and compares it with the `reachability` of the finding:
+The cells of the three zoos have no `main`: their `from_entry` is the reading of a library (every exported function of the code that was read is a root), and it does not measure whether a program reaches its handlers. `testdata/zoo-rust-app` has a `main` (a workspace of its own, so that the cells of `testdata/zoo-rust` and their findings do not change): `main` builds an `HttpServer` with a closure, the closure configures an `App` with a function, and the function registers handlers that implement a trait of the framework (`zoo_web`, a skeleton in the shape of actix-web; the trait is re-exported in `dev`). `TestZooRustReach` (`RIVUS_RUST`) reads the comment of each `sink_cmd` line of `app/src/*.rs`, as `TestDartFrameworkCallbacks` does for the Dart app, and compares it with the `reachability` of the finding:
 
 * `// from_entry`: the finding is not `not_from_entry` (`from_entry` or `from_framework_callback`: it holds whichever way the handlers come to be found).
 * `// from_entry @miss(not_from_entry) @ref(#234)`: the same expectation, and the engine says `not_from_entry` today. A ratchet: when it does not, the test fails, and the `@miss(not_from_entry)` goes in the same commit. These rows are in `marks.d/rust/app/`.
@@ -216,18 +210,6 @@ was kept in a field, a variable, a list or a map is not followed to its call).
 
 | もとの共有のファイル | 今の置き方 | 並べて出したときの conflict |
 | --- | --- | --- |
-| `bench/zoo/marks.lock` | `bench/zoo/marks.d/<言語>/<セルのパス>.lock`(1 セル 1 ファイル。下の節) | なし(セルごとに別のファイル) |
-| `bench/parity/dead-allow.txt` | `internal/model/builtin/<モデルのファイル>.dead-allow`(1 モデルのファイル 1 ファイル。`bench/parity/README.md`) | なし |
 | `testdata/zoo-dart/exec/lib/cases.dart` | `cells/lib` から**生成**(コミットしない。`make zoo-dart-gen`、テストも書く) | なし |
 | `testdata/zoo-dart/{cells,exec}/pubspec.lock` | コミットしない(`.gitignore`。CI と `make setup` が `dart pub get`) | なし |
 | `testdata/zoo-dart/{cells,exec}/pubspec.yaml` | **生成**(コミットしない。`make zoo-dart-gen`、テストも書く)。cells は `cells/packages/` のディレクトリごとの path 依存、exec は、骨組みの `pubspec.yaml` の `zoo_exec_override: <範囲>` から、ぶつかる名前の `dependency_overrides` | なし(パッケージのディレクトリだけ) |
-
-## 正解を緩めるマークの固定(`marks.d`)
-
-`@miss` / `@fp` / `@noisy` / `@na` / `@elsewhere` / `@todo` / `@manual` / `@sink(none)` を、3 言語の zoo から集めて `bench/zoo/marks.d` に固定している(1 行 = 言語、ファイル、種類、その行の注釈、ケース。行番号は持たない)。**セルのファイル 1 つにつき、固定のファイルも 1 つ**: `bench/zoo/marks.d/<言語>/<セルのパス>.lock`(例: `marks.d/dart/call/direct.dart.lock`)。セルを足す PR は、そのセルのファイルを足すだけで、ほかの PR と同じファイルを触らない。
-
-- `TestZooMarksLock` が、ソースから作った行とファイルの組(ファイルの過不足を含む)を比べる。マークを足す・変える・外すと失敗する。書き直すのは `ZOO_MARKS_UPDATE=1 go test -run ZooMarksLock ./cmd/rivus`。
-- CI の `zoo-loosened` が、PR 全体の `marks.d` の変更を、**merge-base との差分**で見る(main を取り込んだマージコミットが持ち込む main の行は、差分に出ない)。承認の行(`Zoo-Loosened: <理由>。ユーザーの承認: <日付>`。範囲のどれかのコミットのメッセージ)を求めるのは、**緩め**だけ: (a) merge-base の `marks.d` にすでにあるセル(そのセルのファイルが merge-base にある)に**行を足す**、または、そのセルのマークを**変える**(消して別の行を足す形も同じ)、(b) 新しいセルの行のうち、`@sink(none)`、`@miss`、`@fp` **以外**の種類(`@noisy`、`@na`、`@elsewhere`、`@todo`、`@manual`)。**求めない**のは、新しいセル(そのセルのファイルが merge-base にない)の `@sink(none)`、`@miss`、`@fp` の行(ユーザーが 2026-11-23 に承認した)。ただし、新しい `@miss` と `@fp` の行は、課題の `@ref(#N)`(`docs/issues/N-*.md` がある)か `@ref(model-<パッケージ>-<名前>)`(`docs/issues/model-<パッケージ>-<名前>.md` があり、`docs/issues/README.md` の節がある)が付いていることを、承認の行があっても確認する(`PARITY` のような別の名前は、課題のほかに足してよい)。すでにある行は、再確認しない。行が減る(直ってマークが外れる)のは何も不要。セルのファイルを消して作り直す形(範囲のコミットがファイルを消し、head にまたある)、パスと行のセルが合わないファイル、`marks.d` に `.lock` でないファイルがあること、単一の `marks.lock` が head にあること、列が減ることは失敗する。セルのソースのファイルを移すと、新しいセルとして扱う(分ける前と同じ)。
-- **例外(承認の行を求めない)**: 新しいセルを 1 つの言語に足したときに、ほかの言語の側に足す `@todo(...: PARITY: ...)` は、承認の行を求めない(ユーザーの決定、2026-11-23)。セルのファイルの外に書くマーク(Rust の `lib.rs` の先頭の `//! @todo(...)` など)も `marks.d/rust/lib.rs.lock` の行になり、`PARITY` の `@todo`(種類 `todo-parity`)だけが対象。`PARITY` でない `@todo`、`@na`、`@elsewhere`、`@noisy`、`@manual`、既存のセルへのマークの追加と変更は、これまでどおり承認の行を求める。件数は `make daily-stats` で数える。
-- **付け替えのルール**(ユーザーが相談役に判断を任せた、2026-11-22): `@miss(silent)` を「テストが確かめた uncertainty の kind」(`@miss(depth_limit)` など)へ付け替えるのは、テストが「a trace has come」と出力し、kind を指定したときに限り、相談役やユーザーに聞かずに行ってよい(`Zoo-Loosened:` の行は、事実のとおりに書く)。逆向き(uncertainty つき → silent)、`@miss` / `@fp` を既存の行に新しく足す、`@sink(tag)` → `none`、`@na` / `@elsewhere` / `@todo` の追加は、これまでどおり、聞く。
-- 範囲: zoo だけ。`@sink(tag)` の数が減る向きと、curated / wild / go-scale の正解の件数は、まだ固定していない([ROADMAP.md](../../docs/ROADMAP.md))。

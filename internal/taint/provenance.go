@@ -557,8 +557,8 @@ func (t *tracer) walkAddr(addr, read *sg.Value, fn *sg.Func, chain []string, sit
 			// An index step stops here even when it names a constant element (ElemNumber): the engine tells such an element
 			// apart (elemSegLocs, defined in elemidx.go and called from locs.go), but this tracer walks back from a read to the
 			// stores of a field or a variable and has no walk to the stores of one element of a container; the same as an
-			// index_load above. Following it would be a new walk, so the stop stays, and it says that the path is not complete, which is the side that does not
-			// tell a set of values as complete.
+			// index_load above. Following it would be a new walk, so the stop stays, and it says that the path is not
+			// complete, which is the side that does not tell a set of values as complete.
 			t.stop(KindContainerImprecision, "an element of a container: the elements are not told apart", "", a.Pos, chain, nil)
 		}
 	case addr.Instr != nil && addr.Instr.Op == ir.OpAlloc:
