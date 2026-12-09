@@ -98,6 +98,8 @@ type Engine struct {
 	applied sync.Map // *sg.Instr -> *appliedSet
 	// cellCalls is, for the calls of function values that read functions from a cell (funccells.go), the functions: *sg.Instr -> *cellCands
 	cellCalls sync.Map
+	// specCalls is the same for the analyses with function values given (funcspec.go), kept apart from cellCalls
+	specCalls sync.Map
 	// specs are the analyses of a function with function values given (funcspec.go), and specUsers, for a function whose
 	// summary they read, the functions that used them
 	specMu    sync.Mutex
