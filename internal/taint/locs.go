@@ -253,7 +253,11 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 	case ir.OpFieldLoad:
 		if pointerLike(v) {
 			slots := suffix(s.locs(in.Args[0]), in.IR.Field)
-			return append(suffix(slots, "*"), s.pointees(slots)...)
+			out := append(suffix(slots, "*"), s.pointees(slots)...)
+			if in.IR.Field == "value" {
+				out = append(out, s.mapEntryValueLocs(in.Args[0])...)
+			}
+			return out
 		}
 	case ir.OpIndexLoad:
 		if pointerLike(v) {
@@ -297,7 +301,11 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 		if in.Callee.Symbol == symRangeStart && len(in.Args) == 1 {
 			// The iterator of a range reads the elements of the ranged value
 			// itself: a pointer taken from a step is the one stored in it.
-			return append(ownRoot, s.locs(in.Args[0])...)
+			out := append(ownRoot, s.locs(in.Args[0])...)
+			if m := mapValuesOwner(in.Args[0]); m != nil {
+				out = append(out, s.locs(m)...)
+			}
+			return out
 		}
 		if i, ok := s.eng.aliasArgs[in.Callee.Symbol]; ok && i < len(in.Args) {
 			return s.aliasLocs(v, in.Args[i], ownRoot)

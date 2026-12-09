@@ -386,3 +386,47 @@ void elemRetC() {
   final back = fanRet([Rx(Stats())], source());
   sink(st.last);
 }
+
+// The values of a map: an element of `m.values` is the object the map holds, so a write through it reaches the object that is read
+// back by `m[k]` (the same for the `value` of an entry of `m.entries`). The loop over another map, and the key of an entry, write nowhere near it.
+void mapValuesForInF() {
+  final m = <String, Stats>{'a': Stats()};
+  for (final v in m.values) {
+    v.last = source();
+  }
+  sink(m['a']!.last);
+}
+
+void mapValuesForInC() {
+  final m = <String, Stats>{'a': Stats()};
+  final other = <String, Stats>{'a': Stats()};
+  for (final v in other.values) {
+    v.last = source();
+  }
+  sink(m['a']!.last);
+}
+
+void mapEntriesForInF() {
+  final m = <String, Stats>{'a': Stats()};
+  for (final e in m.entries) {
+    e.value.last = source();
+  }
+  sink(m['a']!.last);
+}
+
+void mapEntriesForInC() {
+  final m = <String, Stats>{'a': Stats()};
+  final other = <String, Stats>{'a': Stats()};
+  for (final e in other.entries) {
+    e.value.last = source();
+  }
+  sink(m['a']!.last);
+}
+
+// the key of an entry is not the value
+void mapEntriesKeyC() {
+  final m = <String, Stats>{'a': Stats()};
+  for (final e in m.entries) {
+    sink(e.key);
+  }
+}
