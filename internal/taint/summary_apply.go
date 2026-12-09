@@ -210,13 +210,15 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		type dstSet struct {
 			dsts     []Loc
 			mirrored map[Loc]int
+			ptrCut   map[Loc]bool // the destinations that only ptrCutMirror adds
 		}
 		var byNames map[string]dstSet
+		var ptrCut map[Loc]bool
 		for _, oe := range o.Elems {
 			if len(oe.Guards) > 0 && !info.feasible(oe.Guards) {
 				continue // the call passes constants that rule this flow out
 			}
-			dsts, mirrored = baseDsts, nil
+			dsts, mirrored, ptrCut = baseDsts, nil, nil
 			if len(seeds) > 0 {
 				key := ""
 				if len(oe.CutNames) > 0 {
@@ -226,12 +228,22 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				if !ok {
 					ds.dsts = baseDsts
 					for _, sd := range seeds {
-						for _, m := range s.mirror(sd, oe.CutNames) {
+						plain := map[Loc]bool{}
+						for _, m := range s.mirror(sd, oe.CutNames, false) {
+							plain[m] = true
+						}
+						for _, m := range s.mirror(sd, oe.CutNames, true) {
 							ds.dsts = append(ds.dsts[:len(ds.dsts):len(ds.dsts)], m)
 							if ds.mirrored == nil {
 								ds.mirrored = map[Loc]int{}
 							}
 							ds.mirrored[m]++
+							if !plain[m] {
+								if ds.ptrCut == nil {
+									ds.ptrCut = map[Loc]bool{}
+								}
+								ds.ptrCut[m] = true
+							}
 						}
 					}
 					if byNames == nil {
@@ -239,7 +251,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					}
 					byNames[key] = ds
 				}
-				dsts, mirrored = ds.dsts, ds.mirrored
+				dsts, mirrored, ptrCut = ds.dsts, ds.mirrored, ds.ptrCut
 			}
 			if cc.made && o.Kind == OutGlobal && o.Path == "" && oe.E.Kind == Param && oe.E.Mods() == "" &&
 				oe.E.Param >= 0 && int(oe.E.Param) < len(argv) && identityOfGlobal(s.fn, argv[oe.E.Param], oe.E.Path(), o.Global) {
@@ -251,6 +263,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				s.eng.noteIdentityStore(cc.in)
 				continue
 			}
+			selfCopy := o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index) && oe.E.Path() == o.Path
 			for _, x := range s.expandElem(oe.E, argv) {
 				// Most of what a summary says is already known here: then adding
 				// it changes nothing, and its reason (the largest thing made) is
@@ -303,6 +316,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				}
 				var wa *why
 				for _, d := range dsts {
+					if ptrCut[d] && (isFuncElem(x.E) || selfCopy) {
+						// a function value in a cut cell is a closure stored there, and a cell copied into itself (`st.count = st.count`,
+						// cut: the whole of the cell) adds nothing to what the pointer points to: neither is held by that object
+						continue
+					}
 					if mirrored[d] > 0 && !plainDst(dsts, mirrored, d) {
 						if wa == nil {
 							wa = s.withAliasNote(w, cc.in.Pos)
