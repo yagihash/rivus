@@ -103,7 +103,7 @@ func (s *state) captured(in *sg.Instr) {
 }
 
 func (s *state) applyMade(in *sg.Instr, fn *sg.Func) {
-	sum := s.eng.summaryOf(fn)
+	sum := s.sumOf(fn)
 	if sum == nil {
 		return // not analysed yet; a later round picks it up
 	}

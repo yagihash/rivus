@@ -336,16 +336,21 @@ type fnResult struct {
 	reads   []globalReader
 }
 
-// compute analyses a function. It writes nothing that another function reads:
-// it reads the summaries of the callees and the global state as they are.
-func (e *Engine) compute(fn *sg.Func) *fnResult {
-	s := &state{
+// newState is the state of an analysis of a function.
+func (e *Engine) newState(fn *sg.Func) *state {
+	return &state{
 		eng: e, fn: fn, coarse: e.coarse[fn] != nil,
 		cells:       map[Root]map[string]Set{},
 		paramRoot:   map[Root]int{},
 		findings:    map[findingKey]*rawFinding{},
 		sinkReaches: map[sinkKey]*SinkReach{},
 	}
+}
+
+// compute analyses a function. It writes nothing that another function reads:
+// it reads the summaries of the callees and the global state as they are.
+func (e *Engine) compute(fn *sg.Func) *fnResult {
+	s := e.newState(fn)
 	var cpu0 time.Duration
 	var haveCPU bool
 	if e.opts.SlowFunc != nil {
@@ -461,6 +466,7 @@ func (e *Engine) commit(fn *sg.Func, r *fnResult, callers map[*sg.Func][]*sg.Fun
 		for _, c := range callers[fn] {
 			e.dirty[c] = true
 		}
+		e.markSpecUsers(fn)
 	}
 	e.summaries[fn] = sum
 	e.pendingGlobals = append(e.pendingGlobals, r.writes...)

@@ -108,6 +108,7 @@ func (s *state) applyFuncCells(cc *callCtx) {
 	if !s.funcCellCall(ci) {
 		return
 	}
+	s.noteFuncParams(ci.Args[0])
 	ids := s.funcCellCands(ci)
 	if len(ids) == 0 {
 		return
@@ -118,7 +119,11 @@ func (s *state) applyFuncCells(cc *callCtx) {
 		// the call says that there are more than rivus keeps for a call (condition ii)
 		s.newNote(ci, KindDepthLimit, "candidate_limit: the cell of the function value holds "+itoa(len(ids))+" functions, more than the "+itoa(ir.ValueEnumerateMost)+" that rivus keeps for a call; all of them are followed here, because a flow added while the cell held fewer cannot be taken back (rivus' limit, not the code's)", "")
 	}
-	s.eng.noteCellCands(ci, ids)
+	if s.spec == nil {
+		// the call graph keeps what the general analysis of the function found: the analysis with function values given (funcspec.go)
+		// reads cells that do not tell the instances apart more widely, and its candidates would be edges that no call has
+		s.eng.noteCellCands(ci, ids)
+	}
 	n := s.newNote(ci, KindUnresolvedCallee, "func_cells: the functions that were put in the cell this value is read from are followed ("+itoa(len(ids))+
 		"); the cell does not tell apart the instances that one allocation makes or the keys of a container, so a function that this call does not call may be among them, and the value may be a function that was not put in the cell", "")
 	n.Candidates = ids

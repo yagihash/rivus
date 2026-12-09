@@ -16,7 +16,7 @@ class Emitter {
 void emitter_flow() {
   final e = Emitter();
   e.on((s) => sink(s)); // @sink(emit)
-  e.emit(source()); // @source(emit) @miss(silent)
+  e.emit(source()); // @source(emit)
 }
 
 // two emitters: the subscriber of one is not called by the other
@@ -25,7 +25,7 @@ void emitter_two() {
   final e2 = Emitter();
   e1.on((s) => sink(s)); // @sink(emit-two)
   e2.on((s) => sink(s)); // @sink(none)
-  e1.emit(source()); // @source(emit-two) @miss(silent)
+  e1.emit(source()); // @source(emit-two)
   e2.emit('const');
 }
 
@@ -37,7 +37,7 @@ class Lazy<T> {
 }
 
 void lazy_value() {
-  final a = source(); // @source(lazy) @miss(assumed_call)
+  final a = source(); // @source(lazy)
   final l = Lazy(() => a);
   sink(l.value); // @sink(lazy)
 }

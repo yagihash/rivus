@@ -151,6 +151,16 @@ func joinSummaries(old, cur *Summary) *Summary {
 		}
 	}
 	sort.Ints(out.UnresolvedParams)
+	funcCalls := map[int]bool{}
+	for _, sum := range []*Summary{old, cur} {
+		for _, i := range sum.FuncCallParams {
+			if !funcCalls[i] {
+				funcCalls[i] = true
+				out.FuncCallParams = append(out.FuncCallParams, i)
+			}
+		}
+	}
+	sort.Ints(out.FuncCallParams)
 	stopped := map[int]string{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, c := range sum.CharStopped {
