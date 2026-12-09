@@ -187,6 +187,7 @@ func progProgram(l Lang, rivus, bench, name, tmp string, calls bool) (rows []Pro
 			outOfScope++
 			continue
 		}
+		t.OnPath = true
 		keep, keepTags = append(keep, t), append(keepTags, tags[i])
 	}
 	var ctruths []CallTruth

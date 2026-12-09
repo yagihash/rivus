@@ -222,6 +222,7 @@ func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool, dir str
 			outOfScope++
 			continue
 		}
+		t.OnPath = true
 		keep, keepTags = append(keep, t), append(keepTags, tags[i])
 	}
 	var ctruths []CallTruth
