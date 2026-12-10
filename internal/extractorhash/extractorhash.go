@@ -42,7 +42,7 @@ var tables = map[string]table{
 // documents.
 var Excluded = map[string][]string{
 	"rust": {"test", "target", "README.md", "LICENSE", ".dockerignore"},
-	"dart": {"test", ".dart_tool", "README.md", "dart_test.yaml"},
+	"dart": {"test", ".dart_tool", ".claude", "README.md", "dart_test.yaml"},
 }
 
 // Langs are the languages that have an extractor, in order.

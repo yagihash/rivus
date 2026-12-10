@@ -10,8 +10,8 @@ import (
 )
 
 // Future.then (testdata/dart/cases/futurethen, the real Dart extractor): the result is what the callback returns, so a callback
-// that returns a constant stays quiet, and a callback that is not known leaves the finding out but says it could not tell
-// (unresolved_callee), so that it is no silent miss.
+// that returns a constant stays quiet, and a callback that is not known keeps the finding and says on it that the call was
+// assumed (assumed_call), so that it is no silent miss.
 func TestDartFutureThen(t *testing.T) {
 	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")

@@ -86,15 +86,7 @@ if [ -n "$base_file" ]; then
   # the files this change touches; when they cannot be known the mode is fail (the stricter one), as in bench-flow.sh
   mode=${BENCH_CALLS_BASE_MODE:-fail}
   if [ -z "${BENCH_CALLS_BASE_MODE:-}" ] && [ -n "${BASE_SHA:-}" ]; then
-    if [ "$base_sha" != "$BASE_SHA" ]; then
-      # merge commit: the diff against its first parent is the change itself
-      changed=$(git diff --name-only "$base_sha" HEAD 2>/dev/null) || changed=""
-    else
-      changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || {
-        git fetch --quiet --deepen=500 origin "$(git rev-parse HEAD)" "$BASE_SHA" 2>/dev/null || true
-        changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || changed=""
-      }
-    fi
+    changed=$(bench_changed_files "$base_sha")
     if [ -n "$changed" ]; then mode=$(printf '%s\n' "$changed" | scripts/ci/bench-base-mode.sh); fi
   fi
   warn_args=()

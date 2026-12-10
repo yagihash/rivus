@@ -20,7 +20,8 @@ out=${1:-bench-out}
 benchcmp=${2:-}
 export BENCH_LANGS=${BENCH_LANGS:-go,dart}
 dir=${BENCH_COMBOS_DIR:-both}
-case "$dir" in both | arg | ret | xmod | async) ;; *) die "BENCH_COMBOS_DIR must be both, arg, ret, xmod or async" ;; esac
+source "$(dirname "$0")/combo-dirs.sh"
+combo_dir_ok "$dir" || die "BENCH_COMBOS_DIR must be both or one of: $(combo_dirs_all | tr '\n' ' ')"
 baseline=${BENCH_COMBOS_BASELINE:-scripts/bench/combos-baseline.json}
 case "${BENCH_FLOW_FLAGS:-numeric}" in
   numeric) def_arg=(); title="ラチェット(combos-baseline.json)" ;;
@@ -41,13 +42,11 @@ ratchet_out=$("$benchcmp" combos-ratchet ${def_arg[@]+"${def_arg[@]}"} -counts "
 if [ "$ratchet_status" -eq 0 ]; then
   IFS=, read -ra langs <<<"$BENCH_LANGS"
   # every direction of a language ("<lang>:ret" is the return direction, v0.11.0, "<lang>:xmod" the other module, v0.18.0, "<lang>:async" the async contexts, v0.19.0; one that has no ground truth says so)
-  case "$dir" in
-    both) names=("${langs[@]}" "${langs[@]/%/:ret}" "${langs[@]/%/:xmod}" "${langs[@]/%/:async}") ;;
-    arg) names=("${langs[@]}") ;;
-    ret) names=("${langs[@]/%/:ret}") ;;
-    xmod) names=("${langs[@]/%/:xmod}") ;;
-    async) names=("${langs[@]/%/:async}") ;;
-  esac
+  names=()
+  for d in $(combo_dirs_all); do
+    [ "$dir" = both ] || [ "$dir" = "$d" ] || continue
+    if [ "$d" = arg ]; then names+=("${langs[@]}"); else names+=("${langs[@]/%/:$d}"); fi
+  done
   for l in "${names[@]}"; do
     case "$ratchet_out" in *"$l: "[1-9]*" contexts"* | *"$l: no ground truth"* | *"$l: no row of type string"*) ;; *) ratchet_status=1; ratchet_out="$ratchet_out
 benchcmp combos-ratchet: FAIL (it did not report any context of $l)" ;; esac

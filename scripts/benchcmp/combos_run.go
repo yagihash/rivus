@@ -19,7 +19,7 @@ import (
 type ComboRow struct {
 	Row
 	Ctx, Combo string
-	// Dir is the direction of the combo: dirArg or dirRet.
+	// Dir is the direction of the combo: dirArg, dirRet, dirXmod or dirAsync.
 	Dir string
 }
 
@@ -65,7 +65,7 @@ func readComboTags(b []byte) ([]comboTag, error) {
 // comboResult is what the measurement of the combos gives for one language.
 type comboResult struct {
 	Lang string
-	// Dir is dirArg or dirRet: the return direction of a language is a result of its own (Key: "go:ret"), counted and guarded apart from the argument one.
+	// Dir is dirArg, dirRet, dirXmod or dirAsync: each direction of a language is a result of its own (Key: "go:ret", "go:xmod", "go:async"), counted and guarded apart from the argument one.
 	Dir   string
 	Rows  []ComboRow
 	Calls []ComboCallRow
@@ -80,7 +80,7 @@ func (r comboResult) Key() string { return dirKey(r.Lang, r.Dir) }
 
 // dirKey is the key of a language in a direction.
 func dirKey(lang, dir string) string {
-	if dir == dirRet || dir == dirXmod || dir == dirAsync {
+	if slices.Contains(keyedDirs(), dir) {
 		return lang + ":" + dir
 	}
 	return lang
@@ -96,7 +96,7 @@ func baseLang(key string) string {
 // for the rows of truth/<lang>.
 func runCombos(list, rivus, bench string, workers int, calls bool, dirs ...string) ([]comboResult, error) {
 	if len(dirs) == 0 {
-		dirs = []string{dirArg, dirRet, dirXmod, dirAsync}
+		dirs = comboDirs
 	}
 	langs, err := parseLangs(list)
 	if err != nil {

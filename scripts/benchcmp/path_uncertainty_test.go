@@ -82,3 +82,35 @@ func TestUncertainMissNamesItsUncertainties(t *testing.T) {
 		t.Fatalf("class %s kinds %v", got.Class, got.Kinds)
 	}
 }
+
+// uncKindAt is an uncertainty of a kind at a line of fixture.go.
+func uncKindAt(kind string, line int) string {
+	return fmt.Sprintf(`{"kind":%q,"func":"x.flow_call","position":{"file":"fixture.go","line":%d,"column":3}}`, kind, line)
+}
+
+// The whole of the column: the kind, the place and the role. A line that the path names twice (the sink and the call of a hop) gives one entry per role.
+func TestUncertainMissKindsInFull(t *testing.T) {
+	src := writeFixture(t)
+	hop := Hop{Name: "helper", Decl: Pos{"fixture.go", 11, 6}, Site: Pos{"fixture.go", 15, 2}}
+	sameLine := Hop{Name: "helper", Decl: Pos{"fixture.go", 11, 6}, Site: Pos{"fixture.go", 16, 2}}
+	for _, tc := range []struct {
+		name string
+		hops []Hop
+		uncs []string
+		want []string
+	}{
+		{"a hop", []Hop{hop}, []string{uncKindAt("unresolved_call", 15)}, []string{"unresolved_call@fixture.go:15:3/hop1"}},
+		{"the source", []Hop{hop}, []string{uncKindAt("numeric_stop", 14)}, []string{"numeric_stop@fixture.go:14:3/source"}},
+		{"the sink and a hop on the same line", []Hop{sameLine}, []string{uncKindAt("unresolved_call", 16)},
+			[]string{"unresolved_call@fixture.go:16:3/hop1", "unresolved_call@fixture.go:16:3/sink"}},
+		{"sorted, each once", []Hop{hop}, []string{uncKindAt("b_kind", 15), uncKindAt("a_kind", 15), uncKindAt("a_kind", 15)},
+			[]string{"a_kind@fixture.go:15:3/hop1", "b_kind@fixture.go:15:3/hop1"}},
+	} {
+		r := row("flow_call", true, false, 14, 7, 16, 2)
+		r.OnPath, r.Hops = true, tc.hops
+		got := ClassifyAll("go", []Truth{r}, result(t, src, nil, tc.uncs))[0]
+		if got.Class != UncertainMiss || strings.Join(got.Kinds, "|") != strings.Join(tc.want, "|") {
+			t.Errorf("%s: class %s kinds %v, want %v", tc.name, got.Class, got.Kinds, tc.want)
+		}
+	}
+}

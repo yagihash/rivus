@@ -49,7 +49,7 @@ func TestComboLangDirAsync(t *testing.T) {
 	if _, ok, err := comboLangDir(registry["dart"], bench, t.TempDir(), dirAsync); ok || err != nil {
 		t.Errorf("no truth: ok %v, err %v", ok, err)
 	}
-	if _, err := asyncLang(registry["rust"], bench, t.TempDir()); err == nil || !strings.Contains(err.Error(), "does not know how") {
-		t.Errorf("rust: %v", err)
+	if _, err := asyncLang(Lang{Name: "swift"}, bench, t.TempDir()); err == nil || !strings.Contains(err.Error(), "does not know how") {
+		t.Errorf("swift: %v", err)
 	}
 }

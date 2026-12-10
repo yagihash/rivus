@@ -278,7 +278,7 @@ func TestPathUncertaintyKinds(t *testing.T) {
 	// path has no note (a goroutine, above, has the one of the channel that leaves the function)
 	for _, marker := range []string{"@sink(chan)", "@sink(select)"} {
 		if got := kindsOn(t, res, marker); len(got) != 0 {
-			t.Errorf("%s: a channel with one send carries no uncertainty, got %v", marker, got)
+			t.Errorf("%s: a channel that is made here and sent to once carries no uncertainty, got %v", marker, got)
 		}
 	}
 	if got := kindsOn(t, res, "@sink(plain)"); len(got) != 0 {

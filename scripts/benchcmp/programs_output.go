@@ -194,10 +194,16 @@ func WriteProgSummary(w io.Writer, j progJSON) error {
 			}
 			p("| %s | %d | %d | %d | %d | %d | %d | %d |\n", n, reached, c.Classes["match"], c.Classes["match_caveat"], c.Classes["silent_miss"], c.Classes["uncertain_miss"], c.Classes["implicit_reported"], c.Classes["implicit_not_reported"])
 		}
-		p("\n対照(flow: false)を reason ごとに。control_shared は、届く組と source・sink の位置が同じ対照(別のシナリオで届く)で、位置では見分けられないので別に数える。\n\n| reason | false_positive | uncertain_false_positive | control_ok | control_shared |\n| --- | ---: | ---: | ---: | ---: |\n")
-		for _, r := range sortedReasons(fc.Total.Reasons) {
-			c := fc.Total.Reasons[r]
-			p("| %s | %d | %d | %d | %d |\n", r, c["false_positive"], c["uncertain_false_positive"], c["control_ok"], c[classControlShared])
+		p("\n対照(flow: false)をプログラムと reason ごとに。control_shared は、届く組と source・sink の位置が同じ対照(別のシナリオで届く)で、位置では見分けられないので別に数える。\n\n| プログラム | reason | false_positive | uncertain_false_positive | control_ok | control_shared |\n| --- | --- | ---: | ---: | ---: | ---: |\n")
+		for _, n := range append(sortedKeys(fc.Programs), "合計") {
+			c := fc.Total
+			if n != "合計" {
+				c = fc.Programs[n]
+			}
+			for _, r := range sortedReasons(c.Reasons) {
+				rc := c.Reasons[r]
+				p("| %s | %s | %d | %d | %d | %d |\n", n, r, rc["false_positive"], rc["uncertain_false_positive"], rc["control_ok"], rc[classControlShared])
+			}
 		}
 	}
 	if j.Calls != nil {

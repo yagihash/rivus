@@ -58,6 +58,22 @@ bench_base_sha() {
   if [ "$(printf '%s\n' "$parents" | grep -c .)" -eq 2 ]; then printf '%s\n' "$parents" | sed -n 1p; else printf '%s\n' "$BASE_SHA"; fi
 }
 
+# bench_changed_files <base sha from bench_base_sha>: the files this change touches, one per line (empty when they cannot be known).
+bench_changed_files() {
+  local sha=$1 changed
+  if [ "$sha" != "$BASE_SHA" ]; then
+    # merge commit: the diff against its first parent is the change itself (both trees are at hand after the fetch of the base)
+    git diff --name-only "$sha" HEAD 2>/dev/null || true
+  else
+    # not a merge commit: the merge base with $BASE_SHA; deepen HEAD itself (not `origin HEAD`, which is the default branch)
+    changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || {
+      git fetch --quiet --deepen=500 origin "$(git rev-parse HEAD)" "$BASE_SHA" 2>/dev/null || true
+      changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || changed=""
+    }
+    printf '%s' "$changed"
+  fi
+}
+
 # bench_ratchet_base <label> <baseline path> <rows.tsv> <benchcmp> <work dir> <missing: fail|skip>: the baseline against the baseline of the base
 # (`benchcmp ratchet -base`) of the jobs bench-flow and bench-flow-default. It sets $base_out (the text for summary.md) and $base_status (0 or the exit
 # status). Skipped on a push (no $BASE_SHA); in a pull request a baseline of the base that cannot be read fails, except that a base without the file is
@@ -95,16 +111,7 @@ bench_ratchet_base() {
   git show "$sha:$baseline" >"$base_file"
   # the files this change touches; when they cannot be known the mode is fail (the stricter one)
   mode=fail
-  if [ "$sha" != "$BASE_SHA" ]; then
-    # merge commit: the diff against its first parent is the change itself (both trees are at hand after the fetch above)
-    changed=$(git diff --name-only "$sha" HEAD 2>/dev/null) || changed=""
-  else
-    # not a merge commit: the merge base with $BASE_SHA; deepen HEAD itself (not `origin HEAD`, which is the default branch)
-    changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || {
-      git fetch --quiet --deepen=500 origin "$(git rev-parse HEAD)" "$BASE_SHA" 2>/dev/null || true
-      changed=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null) || changed=""
-    }
-  fi
+  changed=$(bench_changed_files "$sha")
   if [ -n "$changed" ]; then mode=$(printf '%s\n' "$changed" | "$ROOT/scripts/ci/bench-base-mode.sh"); fi
   if [ "$mode" = warn ] && [ "$cmd" = ratchet ]; then warn_args=(-warn -rows "$rows"); elif [ "$mode" = warn ]; then warn_args=(-warn); fi
   base_out=$("$benchcmp" "$cmd" -base "$base_file" -baseline "$baseline" ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?

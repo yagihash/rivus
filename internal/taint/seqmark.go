@@ -138,7 +138,8 @@ func blockReachesBlock(a, b *sg.Block) bool {
 
 // goMark is the mark of the note of a `go` statement: what the callee is given, when that is channels and values that it can
 // only read (a value that is not an address, or a captured variable that the closure only loads and the caller does not write after the call). Where the call is given
-// anything else (an address, another function value), or no channel, there is no mark and the note stays.
+// anything else (an address, another function value), or no channel, there is no mark and the note stays. The other judgement, of a parameter that the sink reads as a copy, is copiedParam
+// (gocopied.go).
 func goMark(ci *sg.Instr) *seqMark {
 	var chans []*sg.Value
 	args := ci.Args

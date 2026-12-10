@@ -22,14 +22,6 @@ type Source struct {
 	callees map[string][]string // function -> the functions of the fixture that its body names, sorted
 	direct  map[string][]string // callees without the guess of x.m (every method m of the fixture): the functions named as identifiers only, sorted
 	funcs   map[string]bool     // the functions and methods that the fixture declares
-	spans   []funcSpan          // where each function declaration stands (funcAt)
-}
-
-// funcSpan is the place of a function declaration: from its start to its end, in one file.
-type funcSpan struct {
-	name     string
-	file     string
-	from, to Pos
 }
 
 // LoadSource parses the .go files of dir (no _test.go).
@@ -127,7 +119,6 @@ func loadSourceFiles(dir string, names []string, tree bool, pkgs string) (*Sourc
 		for _, d := range f.Decls {
 			if fd, ok := d.(*ast.FuncDecl); ok && fd.Body != nil {
 				decls = append(decls, fd)
-				s.spans = append(s.spans, funcSpan{name: declName(fd), file: base, from: pos(fd.Pos()), to: pos(fd.End())})
 			}
 		}
 	}
@@ -287,14 +278,4 @@ func (s *Source) inside(file string) bool {
 	}
 	rel = filepath.ToSlash(filepath.Clean(rel))
 	return s.files[rel] // the fixture is a flat directory
-}
-
-// funcAt is the function (or method: "T.m") of the fixture whose declaration holds the place p: a closure is the function that holds it. Empty when p is in none.
-func (s *Source) funcAt(p Pos) string {
-	for _, f := range s.spans {
-		if f.file == p.File && (p.Line > f.from.Line || p.Line == f.from.Line && p.Col >= f.from.Col) && (p.Line < f.to.Line || p.Line == f.to.Line && p.Col <= f.to.Col) {
-			return f.name
-		}
-	}
-	return ""
 }

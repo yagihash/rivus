@@ -11,6 +11,27 @@ ci_async=$(awk '/^ +- lang: [a-z]+$/ { l = $3 } /^ +dir: async$/ && l != "" { pr
 cd_async=""
 for l in go dart rust; do [[ " $(combo_dirs "$l" | tr '\n' ' ') " == *" async "* ]] && cd_async="$cd_async$l "; done
 [ "$(printf '%s' "$cd_async" | tr ' ' '\n' | sort | tr '\n' ' ')" = "$ci_async" ] || die "combo_dirs gives async to [$cd_async] but the include of bench-combos in ci.yml has [$ci_async]"
+# the whole matrix of bench-combos (lang x dir, plus the include) is what combo_dirs gives, for every direction (not only async): the dir list of the matrix and the
+# include pairs of ci.yml, expanded, against combo_dirs of each language
+ci_pairs=$(awk '
+  /^  bench-combos:/ { j = 1; next }
+  j && /^  [a-z-]+:/ { j = 0 }
+  j && /^ +lang: \[/ { gsub(/^ +lang: \[|\]$/, ""); gsub(/,/, ""); nl = split($0, L, " ") }
+  j && /^ +dir: \[/ { gsub(/^ +dir: \[|\]$/, ""); gsub(/,/, ""); nd = split($0, D, " ") }
+  j && /^ +- lang: / { il = $3 }
+  j && /^ +dir: [a-z]+$/ && il != "" { inc[il " " $2] = 1; il = "" }
+  END { for (i = 1; i <= nl; i++) for (k = 1; k <= nd; k++) print L[i] " " D[k]; for (p in inc) print p }
+' .github/workflows/ci.yml | sort -u)
+cd_pairs=$(for l in $(awk '/^  bench-combos:/ { j = 1 } j && /^ +lang: \[/ { gsub(/^ +lang: \[|\]$/, ""); gsub(/,/, ""); print; exit }' .github/workflows/ci.yml); do for d in $(combo_dirs "$l"); do echo "$l $d"; done; done | sort -u)
+[ -n "$ci_pairs" ] || die "no lang and dir pair of bench-combos was found in ci.yml"
+[ "$ci_pairs" = "$cd_pairs" ] || die "the matrix of bench-combos in ci.yml and combo_dirs differ:
+ci.yml:
+$ci_pairs
+combo_dirs:
+$cd_pairs"
+# every direction of combo_dirs_all is measured for some language, and combo_dirs gives nothing outside it
+for d in $(combo_dirs_all); do grep -q " $d$" <<<"$ci_pairs" || die "no job of bench-combos measures the direction $d"; done
+for l in go dart rust; do for d in $(combo_dirs "$l"); do [[ " $(combo_dirs_all | tr '\n' ' ') " == *" $d "* ]] || die "combo_dirs gives $d, which combo_dirs_all does not have"; done; done
 [ "$(grep -c bench-std <<<"$out")" -eq 1 ] || die "bench-std is not listed once"
 ! scripts/ci/pages-artifacts.sh 2>/dev/null || die "no language was accepted"
 # every artifact ci.yml uploads is in the list, so the list and ci.yml cannot drift apart: the `name:` under each upload-artifact of ci.yml, with the language
@@ -23,7 +44,9 @@ while read -r n; do
       for l in dart go; do
         want=${n//'${{ matrix.lang }}'/$l}
         if [[ $want == *'${{ matrix.dir }}'* ]]; then
-          grep -q "^${want%%'${{ matrix.dir }}'*}" <<<"$out" || die "no artifact like $want in the list of pages-artifacts.sh"
+          for d in $(combo_dirs "$l"); do
+            grep -qx "${want//'${{ matrix.dir }}'/$d}" <<<"$out" || die "no artifact ${want//'${{ matrix.dir }}'/$d} in the list of pages-artifacts.sh"
+          done
         else
           grep -qx "$want" <<<"$out" || die "$want (uploaded by ci.yml) is not in the list of pages-artifacts.sh"
         fi

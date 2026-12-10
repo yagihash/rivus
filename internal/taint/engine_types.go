@@ -117,9 +117,12 @@ type Engine struct {
 	implsOnce  sync.Once
 	implsIndex map[string][]*sg.Func
 	// projectUnits are the packages that have a function of the code of the project (bodyreplaced.go)
-	projectOnce   sync.Once
-	projectUnits  map[string]bool
-	methodsOnce   sync.Once
+	projectOnce  sync.Once
+	projectUnits map[string]bool
+	methodsOnce  sync.Once
+	// typeClasses: the class of each type that a value of the program has (gocopied.go)
+	typeClassOnce sync.Once
+	typeClasses   map[ir.TypeID]ir.TypeClass
 	methodsByType map[string][]*sg.Func
 	// identityStores are the closures made (the make_closure instructions) whose write of a global was left out because it
 	// writes back the value that was read from it (stats.identity_global_stores).

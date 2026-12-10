@@ -403,7 +403,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					continue
 				}
 			}
-			call := newRec(s.eng.funcID(s.fn), desc, packPos(cc.in.Pos), nil, appendNote(notes, fnote))
+			hopNotes := notes
+			if cc.in.IR.Go && s.eng.copiedParam(fn, *sr) {
+				hopNotes = withoutGoNote(notes)
+			}
+			call := newRec(s.eng.funcID(s.fn), desc, packPos(cc.in.Pos), nil, appendNote(hopNotes, fnote))
 			steps = cat(cat(steps, leaf(call)), sr.Steps)
 			var chain []Guard
 			var over bool
