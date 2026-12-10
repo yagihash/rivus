@@ -106,4 +106,10 @@ rundir arg && die "the xmod measurement passed as the argument direction"
 xmodcombos 1 >"$t/out/combos.json"
 rundir xmod && die "a worse match of go:xmod passed in its own job"
 grep -q 'go:xmod/xmod flow: match 2 -> 1 (worse)' "$t/log" || die "the worse count of go:xmod is not named: $(cat "$t/log")"
+# a value that is not one direction as a whole is refused, though its words are directions
+for bad in "arg ret" "ar" "arg
+ret" "arg "; do
+  rundir "$bad" && die "BENCH_COMBOS_DIR='$bad' passed"
+  grep -q 'BENCH_COMBOS_DIR must be' "$t/log" || die "BENCH_COMBOS_DIR='$bad' was not refused by the check of the script: $(cat "$t/log")"
+done
 echo "bench-combos_test: ok" >&2

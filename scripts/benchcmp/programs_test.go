@@ -47,6 +47,28 @@ func TestMarkSharedAndCounts(t *testing.T) {
 	}
 }
 
+// The summary gives the controls per program and reason (not only per language), so that a program's uncertain_false_positive and control_ok are read from the log.
+func TestProgSummaryControlsPerProgram(t *testing.T) {
+	mk := func(name, id string, c Class, reason string) ProgRow {
+		return ProgRow{Row: Row{Lang: "go", Truth: Truth{ID: id, Flow: false, Source: Pos{"a.go", 1, 1}, Sink: Pos{"a.go", len(id), 1}}, Class: c}, Name: name, Reason: reason}
+	}
+	rows := []ProgRow{
+		mk("p", "s1--a--b", UncertainFalsePositive, "sanitised"),
+		mk("q", "s1--a--bb", ControlOK, "sanitised"),
+		mk("q", "s1--a--bbb", ControlOK, "dead-branch"),
+	}
+	j := countPrograms([]progResult{{Lang: "go", Rows: rows}}, false)
+	var w bytes.Buffer
+	if err := WriteProgSummary(&w, j); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"| p | sanitised | 0 | 1 | 0 | 0 |", "| q | sanitised | 0 | 0 | 1 | 0 |", "| q | dead-branch | 0 | 0 | 1 | 0 |", "| 合計 | sanitised | 0 | 1 | 1 | 0 |"} {
+		if !strings.Contains(w.String(), want) {
+			t.Errorf("summary lacks %q:\n%s", want, w.String())
+		}
+	}
+}
+
 func TestDistinctCalls(t *testing.T) {
 	site, callee := Pos{"a.go", 1, 1}, Pos{"b.go", 2, 2}
 	rows := []CallTruth{{Fixture: "p", Site: site, Callee: callee, Name: "f"}, {Fixture: "p", Site: site, Callee: callee, Name: "f"}, {Fixture: "p", Site: site, Callee: callee, Name: "f", Implicit: true}}
