@@ -15,7 +15,7 @@ pub fn across_b() {
 }
 
 pub fn across_each() {
-    let items = vec![source()]; // @source(across-each) @miss(silent)
+    let items = vec![source()]; // @source(across-each) @miss(concurrency)
     shared::each(items, |x| sink(&x)); // @sink(across-each) @noisy(28)
 }
 
