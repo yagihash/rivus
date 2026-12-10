@@ -23,6 +23,13 @@ func TestPathTruncCountsTheCapStepsItKeeps(t *testing.T) {
 		{"/a/b/c/d/cap:h/cap:h:0", "/a/b/c", true},
 		// only maxCapSegs of them do not count: the third one counts as a step
 		{"/cap:x/cap:y/cap:z/a/b", "/cap:x/cap:y/cap:z/a/b", false},
+		// the "*" and "[]" steps do not count, up to maxElemSegs of them
+		{"/files/*/[]/Content", "/files/*/[]/Content", false},
+		{"/in/*/[]/a/b", "/in/*/[]/a/b", false},
+		{"/in/*/[]/a/b/c", "/in/*/[]/a/b", true},
+		{"/*/*/*/*/a/b/c/d", "/*/*/*/*/a/b", true},
+		{"/*/*/*/*/*/a/b", "/*/*/*/*/*/a", true},
+		{"/cap:h:0/*/[]/a/b/c/d", "/cap:h:0/*/[]/a/b/c", true},
 		// more than k+maxCapSegs steps: cut at k, as before
 		{"/cap:h/cap:h:0/a/b/c/d", "/cap:h/cap:h:0/a", true},
 	} {

@@ -267,10 +267,19 @@ func pathDepth(p string) int { return strings.Count(p, "/") }
 // pathTrunc cuts p to its first k steps. The steps of the values that closures captured (/cap:, capcells.go) do not count,
 // up to maxCapSegs of them, and only those among the steps that are kept: a /cap: step below the k-th step does not let
 // one more other step stay (capTrunc). A path of more than k+maxCapSegs steps is cut at k, as before.
+//
+// The steps "*" (what a pointer or a reference points to) and "[]" (any element) are not fields: a layered value
+// (`s.files` a slice of pointers to structs, `h.in` a pointer to a slice) spends two or three steps on them before the
+// first field it is read for, and the limit was meant to bound how far down the fields go. They do not count either, up
+// to maxElemSegs of them (elemTrunc), so that a path of the fields that is within k is not cut for the steps it takes
+// to get to them. The allowance is bounded, so a recursive structure (a list, a tree) is still cut.
 func pathTrunc(p string, k int) (string, bool) {
 	d := pathDepth(p)
 	if d <= k {
 		return p, false
+	}
+	if hasElemStep(p) {
+		return elemTrunc(p, k)
 	}
 	if d <= k+maxCapSegs && capAllowance(p) > 0 {
 		return capTrunc(p, k)
@@ -284,6 +293,38 @@ func pathTrunc(p string, k int) (string, bool) {
 		idx += j + 1
 	}
 	return p[:idx], true
+}
+
+// maxElemSegs is how many "*" and "[]" steps of a path do not count in its depth (pathTrunc).
+const maxElemSegs = 3
+
+func hasElemStep(p string) bool {
+	return strings.Contains(p, "/*") || strings.Contains(p, "/[]")
+}
+
+// elemTrunc is pathTrunc of a path that has "*" or "[]" steps: it keeps the steps up to the (k+1)-th one that counts, the
+// first maxElemSegs of those steps and the first maxCapSegs /cap: steps not counting.
+func elemTrunc(p string, k int) (string, bool) {
+	caps, elems, n := 0, 0, 0
+	for i := 0; i < len(p); {
+		end := len(p)
+		if j := strings.IndexByte(p[i+1:], '/'); j >= 0 {
+			end = i + 1 + j
+		}
+		seg := p[i+1 : end]
+		switch {
+		case strings.HasPrefix(seg, "cap:") && caps < maxCapSegs:
+			caps++
+		case (seg == "*" || seg == "[]") && elems < maxElemSegs:
+			elems++
+		default:
+			if n++; n > k {
+				return p[:i], true
+			}
+		}
+		i = end
+	}
+	return p, false
 }
 
 // capTrunc is pathTrunc of a path that has /cap: steps: it keeps the steps up to the (k+1)-th one that counts, the first

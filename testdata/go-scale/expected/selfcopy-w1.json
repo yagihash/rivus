@@ -41,9 +41,7 @@
     "selfcopy/selfcopy.go:79 -\u003e selfcopy/selfcopy.go:82",
     "selfcopy/selfcopy.go:91 -\u003e selfcopy/selfcopy.go:94"
   ],
-  "uncertainty_kinds": {
-    "depth_limit": 1
-  },
+  "uncertainty_kinds": {},
   "converged": true,
   "passes": 2,
   "reanalyses": 2107,
