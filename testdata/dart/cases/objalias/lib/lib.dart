@@ -202,6 +202,54 @@ void deepClosureC() {
   sink(st.last);
 }
 
+// What the cut of deepClosure drops is the name of a field (capCutMirror narrows the captured objects by it). A closure that writes two
+// fields of two captured objects is cut with two names, and both objects get the write (deepBothLastF, deepBothNameF); deepShallowF is the
+// same closure called without the depth limit: the write is whole, and reaches both.
+class Tag {
+  String name = '';
+}
+
+class Both {
+  final Stats st;
+  final Tag tag;
+  Both(this.st, this.tag);
+  void call(String m) {
+    st.last = m;
+    tag.name = m;
+  }
+}
+
+void deepBothLastF() {
+  final st = Stats();
+  final tag = Tag();
+  final table = [Route('n', Guard(Both(st, tag).call, 100).call)];
+  Loop(Server(table, st)).run(source());
+  sink(st.last);
+}
+
+void deepBothNameF() {
+  final st = Stats();
+  final tag = Tag();
+  final table = [Route('n', Guard(Both(st, tag).call, 100).call)];
+  Loop(Server(table, st)).run(source());
+  sink(tag.name);
+}
+
+void deepBothC() {
+  final st = Stats();
+  final tag = Tag();
+  final table = [Route('n', Guard(Both(Stats(), Tag()).call, 100).call)];
+  Loop(Server(table, st)).run(source());
+  sink(tag.name);
+}
+
+void deepShallowF() {
+  final st = Stats();
+  final tag = Tag();
+  Both(st, tag).call(source());
+  sink(tag.name);
+}
+
 // The variable of a for-in over a list of an interface (the fan-out of the pipeline program of rivus-bench): which method it calls comes from the
 // type of the variable (the element type of the list). Without the type the call has no callee, and the write that the method makes to the
 // receiver (`last = m`, `names.add(m)`) is lost: the flow is missed with no word of it. C hands the message to other receivers.

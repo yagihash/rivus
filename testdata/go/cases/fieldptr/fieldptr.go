@@ -210,3 +210,30 @@ func StoreSliceF() {
 		lib.SinkAny(row.Name)
 	}
 }
+
+// The controls of FanoutF, SliceVarF and StoreF: the write goes through the same kind of copy, to a variable that is not the one read.
+
+func FanoutC() {
+	a, b := &St{}, &St{}
+	rs := []Taker{b}
+	fanout(lib.Source(), rs)
+	lib.SinkAny(a.Last)
+}
+
+func SliceVarC() {
+	st := &St{}
+	other := &St{}
+	var xs []Taker
+	xs = append(xs, other)
+	xs[0].Take(lib.Source())
+	lib.SinkAny(st.Last)
+}
+
+func StoreC() {
+	db, other := &DB{}, &DB{}
+	rs := []RecTaker{&DBStore{DB: other}}
+	fanRec(Rec{Name: lib.Source()}, rs)
+	for _, row := range db.Scan() {
+		lib.SinkAny(row.Name)
+	}
+}

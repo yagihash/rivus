@@ -83,7 +83,8 @@ func ElemRxF() {
 	lib.Sink(st.Last)             // @sink(elemrx)
 }
 
-// DirectCalleeF: the pointer is passed directly (this one is found today).
+// DirectCalleeF: the pointer is a field of a struct built in the argument itself, with no slice or variable between: the base case that
+// the cases around it are the same as but for one step of indirection.
 func DirectCalleeF() {
 	st := &Stats{}
 	setViaRx(&Rx{St: st}, lib.Source()) // @source(directcallee)
