@@ -10,8 +10,10 @@ import (
 // and not of the map (the comment of ArchiveValue).
 func TestMapKeyAndValueApart(t *testing.T) { checkCase(t, "mapkv") }
 
-// The finding that is left in the memos shape says that it may exist only because of the cut.
-func TestMapValueFindingIsTheCut(t *testing.T) {
+// The finding that is left in the memos shape is not a certain one: it carries the uncertainties of what it goes
+// through (the elements of the container, a library call with no model). The depth limit no longer cuts the path: the
+// "*" and "[]" steps do not count in it (pathTrunc).
+func TestMapValueFindingIsUncertain(t *testing.T) {
 	res, _ := runCase(t, "mapkv")
 	n := 0
 	for _, f := range res.Findings {
@@ -19,12 +21,12 @@ func TestMapValueFindingIsTheCut(t *testing.T) {
 			continue
 		}
 		n++
-		cut := false
+		kinds := map[string]bool{}
 		for _, u := range f.Uncertainties {
-			cut = cut || u.Kind == KindAccessPathTruncated
+			kinds[u.Kind] = true
 		}
-		if !cut {
-			t.Errorf("finding %s -> %s has no %s: %+v", f.Source.Func, f.Sink.Func, KindAccessPathTruncated, f.Uncertainties)
+		if !kinds[KindContainerImprecision] || !kinds[KindUnmodeledLibraryCall] {
+			t.Errorf("finding %s -> %s: uncertainties %v, want the container elements and the unmodeled call", f.Source.Func, f.Sink.Func, kinds)
 		}
 	}
 	if n != 1 {
