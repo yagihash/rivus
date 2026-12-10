@@ -21,6 +21,8 @@
 (*database/sql.Tx).QueryContext | debt | the standard library: no cell of the zoo calls it yet
 (*database/sql.Tx).QueryRow | debt | the standard library: no cell of the zoo calls it yet
 (*database/sql.Tx).QueryRowContext | debt | the standard library: no cell of the zoo calls it yet
+(*encoding/base64.Encoding).Decode | debt | the standard library: no cell of the zoo calls it yet
+(*encoding/base64.Encoding).Encode | debt | the standard library: no cell of the zoo calls it yet
 (*encoding/base64.Encoding).DecodeString | debt | the standard library: no cell of the zoo calls it yet
 (*encoding/base64.Encoding).EncodeToString | debt | the standard library: no cell of the zoo calls it yet
 (*encoding/json.Decoder).Decode | debt | the standard library: no cell of the zoo calls it yet
