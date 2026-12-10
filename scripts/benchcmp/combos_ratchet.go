@@ -34,9 +34,9 @@ type ComboCallsBaseline struct {
 // those of its flow rows of type string measured with the default flags (flow_default: benchcmp combos -default-flags, as bench-flow-default; checked by
 // combos-ratchet -default-flags). A side is null when the context has no row of it.
 type ComboContextBaseline struct {
-	Flow        *ProgFlowBaseline         `json:"flow,omitempty"`
+	Flow        *ProgFlowBaseline   `json:"flow,omitempty"`
 	Calls       *ComboCallsBaseline `json:"calls,omitempty"`
-	FlowDefault *ProgFlowBaseline         `json:"flow_default,omitempty"`
+	FlowDefault *ProgFlowBaseline   `json:"flow_default,omitempty"`
 }
 
 // ComboLangBaseline is a language of the file: extra (the edges of rivus that the ground truth of the combos does not have; they have no context) and
