@@ -355,7 +355,7 @@ func (s *state) callBody(cc *callCtx) {
 		notes = append(notes, s.newNote(ci, KindContainerImprecision, valueElemsDetail, ""))
 	}
 	if ci.IR.Go {
-		n := s.pathNote(KindConcurrency, "the callee runs in another goroutine; the order of effects is not modelled", ci.Pos)
+		n := s.pathNote(KindConcurrency, goNoteDetail, ci.Pos)
 		n.seq = goMark(ci)
 		notes = append(notes, n)
 	}
@@ -457,7 +457,7 @@ func (s *state) valueCandidates(cc *callCtx) {
 		notes = append(notes, s.newNote(ci, KindContainerImprecision, valueElemsDetail, ""))
 	}
 	if ci.IR.Go {
-		n := s.pathNote(KindConcurrency, "the callee runs in another goroutine; the order of effects is not modelled", ci.Pos)
+		n := s.pathNote(KindConcurrency, goNoteDetail, ci.Pos)
 		n.seq = goMark(ci)
 		notes = append(notes, n)
 	}

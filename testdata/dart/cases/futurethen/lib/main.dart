@@ -1,6 +1,6 @@
 // Future.then: the result is what the callback returns (a Future of it is flattened), not the value the
 // Future holds. The names say what is expected: t_* reach the sink, q_* stay quiet, u_* give a source whose
-// callback is not known (the finding is not reported, but the call says it could not tell).
+// callback is not known (the finding is reported, and it says the call was assumed: assumed_call).
 String source() => 'x';
 void sink(Object? o) {}
 
