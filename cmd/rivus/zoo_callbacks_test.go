@@ -27,8 +27,11 @@ type cbObserved struct {
 	// Calls: how many times the closure was called. Params: what it was called with, the first time (printed).
 	Calls  int      `json:"calls"`
 	Params []string `json:"params"`
-	// Result: what the call returned, printed.
+	// Result: what the call returned, printed; for a row that writes a cell (`ret: recv[]`) the harness prints that cell instead.
 	Result string `json:"result"`
+	// Fn: which closure of the call the observation is of (`arg1`), when the call has more than one that a run calls
+	// one of (`Map.update`: update, or ifAbsent). Empty: the call has one, and the observation holds every row of the symbol.
+	Fn string `json:"fn"`
 }
 
 // cbRet is what the closures return, when they return something that can carry it (a string).
@@ -36,10 +39,7 @@ const cbRet = "Ж"
 
 // uncheckedCalls are the rows that no harness calls, with the reason. A row of the model that is neither
 // called nor here fails the test: it is a claim nobody holds to the run.
-var uncheckedCalls = map[string]string{
-	// two rows for two closures of one call (update, ifAbsent): a call runs only one of them, and a harness check holds every row to every call of the symbol
-	"dart:core#Map.update": "update and ifAbsent are two rows, and one call runs only one of the closures",
-}
+var uncheckedCalls = map[string]string{}
 
 // checkCallbackRows holds the rows of calls of the rule sets (of one language: pick) to the observations.
 func checkCallbackRows(t *testing.T, pick func(*model.RuleSet) bool, obs []cbObserved) {
@@ -86,10 +86,18 @@ func checkCallbackRows(t *testing.T, pick func(*model.RuleSet) bool, obs []cbObs
 			seen[p.Symbol] = true
 			for i, row := range p.Calls {
 				rows++
+				held := false
 				for _, o := range os {
+					if o.Fn != "" && o.Fn != row.Fn {
+						continue // the observation is of another closure of the call
+					}
+					held = true
 					if msg := cbCheck(row, o); msg != "" {
 						t.Errorf("%s calls[%d] (%s): %s", p.Symbol, i, fmt.Sprintf("fn: %s with: %v ret: %q", row.Fn, row.With, row.Ret), msg)
 					}
+				}
+				if !held {
+					t.Errorf("%s calls[%d] (fn: %s): no observation of its closure", p.Symbol, i, row.Fn)
 				}
 			}
 		}
@@ -138,9 +146,9 @@ func cbCheck(row model.CallRow, o cbObserved) string {
 		}
 	}
 	// where the result goes
-	toResult := strings.HasPrefix(row.Ret, "result")
+	toResult := strings.HasPrefix(row.Ret, "result") || strings.HasSuffix(row.Ret, "[]") || strings.HasSuffix(row.Ret, "[k]")
 	if toResult && !contains(o.Result, cbRet) {
-		return fmt.Sprintf("ret is %s, and what the closure returned (%q) is not in what the call returned (%q)", row.Ret, cbRet, o.Result)
+		return fmt.Sprintf("ret is %s, and what the closure returned (%q) is not in what the call returned or the cell it writes (%q)", row.Ret, cbRet, o.Result)
 	}
 	if row.Ret == "" && contains(o.Result, cbRet) {
 		return fmt.Sprintf("the row drops what the closure returns, and it is in what the call returned (%q)", o.Result)

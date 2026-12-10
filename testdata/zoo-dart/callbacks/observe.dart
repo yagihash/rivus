@@ -21,6 +21,11 @@ void add(String symbol, Map<String, String> markers, Rec r, Object? result) {
   out.add({'symbol': symbol, 'markers': markers, 'calls': r.calls, 'params': r.params, 'result': '$result'});
 }
 
+// addFn is add for one closure of a call that has two (Map.update): fn says which, as the model names it.
+void addFn(String symbol, String fn, Map<String, String> markers, Rec r, Object? result) {
+  out.add({'symbol': symbol, 'fn': fn, 'markers': markers, 'calls': r.calls, 'params': r.params, 'result': '$result'});
+}
+
 const recv = {'recv': 'RECV'};
 
 Future<void> main() async {
@@ -166,6 +171,21 @@ Future<void> main() async {
     final r = Rec();
     final res = <String, String>{}.putIfAbsent('k', () { r.see([]); return 'Ж'; });
     add('dart:core#Map.putIfAbsent', recv, r, res);
+  }
+  // update(key, update, ifAbsent: ...) runs one of its two closures, so each is observed by a call of its own. The result
+  // printed is the values of the map: the cell that `ret: recv[]` writes. The key has a marker too (recv[k]): update is given
+  // the old value, never the key.
+  {
+    final r = Rec();
+    final m = <String, String>{'KEY': 'RECV'};
+    m.update('KEY', (v) { r.see([v]); return 'Ж'; }, ifAbsent: () => 'x');
+    addFn('dart:core#Map.update', 'arg1', {'recv[]': 'RECV', 'recv[k]': 'KEY'}, r, m.values.toList());
+  }
+  {
+    final r = Rec();
+    final m = <String, String>{};
+    m.update('KEY', (v) => 'x', ifAbsent: () { r.see([]); return 'Ж'; });
+    addFn('dart:core#Map.update', 'arg2', {'recv[]': 'RECV', 'recv[k]': 'KEY'}, r, m.values.toList());
   }
   {
     final r = Rec();
