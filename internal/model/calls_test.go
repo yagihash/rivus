@@ -64,11 +64,19 @@ func TestCallsRowErrors(t *testing.T) {
 		"pure with flows":      "propagators:\n  - symbol: a.B\n    pure: true\n    flows: [{from: recv, to: result}]\n    calls: [{fn: arg0}]\n",
 		"fn and method":        "propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, method: write}]\n",
 		"method is not a name": "propagators:\n  - symbol: a.B\n    calls: [{method: \"a b\"}]\n",
+		"ret cell of a result": "propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, with: [recv], ret: \"result0[]\"}]\n",
+		"ret cell of args":     "propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, with: [recv], ret: \"args[]\"}]\n",
+		"ret cell, bad index":  "propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, with: [recv], ret: \"arg01[]\"}]\n",
 		"method with ret":      "propagators:\n  - symbol: a.B\n    calls: [{method: write, with: [arg1], ret: result0}]\n",
 	}
 	for name, text := range cases {
 		if _, err := parseCalls(t, text); err == nil {
 			t.Errorf("%s: accepted", name)
+		}
+	}
+	for _, ret := range []string{"recv[]", "recv[k]", "arg2[]", "arg1[k]"} {
+		if _, err := parseCalls(t, "propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, with: [recv], ret: \""+ret+"\"}]\n"); err != nil {
+			t.Errorf("ret %s: %v", ret, err)
 		}
 	}
 	// ret without with is fine when flows say where the result comes from

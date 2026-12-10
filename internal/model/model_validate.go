@@ -420,6 +420,10 @@ func (p *Propagator) validateCalls(what string) error {
 				if sel.Content {
 					return fmt.Errorf("%s.ret: %q is not a position", w, c.Ret)
 				}
+				// the collection is a position like any other: the same check as for a ret that is not a cell (recv or argN)
+				if _, err := pos("ret", strings.TrimSuffix(c.Ret, sel.Cell), false); err != nil {
+					return err
+				}
 			} else if _, err := pos("ret", c.Ret, true); err != nil {
 				return err
 			}
