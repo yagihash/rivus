@@ -429,6 +429,9 @@ func (s *state) unmodeled(cc *callCtx, note *Uncertainty) {
 }
 
 // calleeHasBody says whether a callee of the call has a body that is read.
+// It is true when any one does, not when all do: the candidates of a call through a trait are the impls of the project only (the
+// extractor lists no std type's impl, String among them), so a mix of a project impl and a std type cannot be told from the call
+// alone, and applying the model per candidate would need the extractor to say which std types the call can reach.
 func (s *state) calleeHasBody(cc *callCtx) bool {
 	fns, _ := s.callees(cc.in)
 	for _, c := range fns {

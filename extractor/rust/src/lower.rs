@@ -40,11 +40,14 @@ pub struct Ctx<'tcx> {
     /// The trait (the crate and the path where it is defined, `traitdef.rs`) that a method called through a trait belongs to: the
     /// mark `by_trait_def` of the call. `None` when it cannot be told (the call then has no mark: the names of the traits are compared).
     pub callee_trait: Box<dyn Fn(rustc_public::ty::FnDef) -> Option<String> + 'tcx>,
+    /// The impls of the formatting traits of the crate, by the trait and the head of the type (the smallest name when several share
+    /// it), made once: `fmt_impl_of_type` is asked for every argument of every formatting macro.
+    fmt_heads: std::cell::OnceCell<HashMap<(String, String), String>>,
 }
 
 impl<'tcx> Ctx<'tcx> {
     pub fn new(root: String, bodies: HashSet<String>) -> Ctx<'tcx> {
-        Ctx { callee_trait: Box::new(|_| None), root, files: HashMap::new(), texts: Texts::default(), bodies, closures: HashMap::new(), traits: HashMap::new(), promoted: HashMap::new() }
+        Ctx { callee_trait: Box::new(|_| None), root, files: HashMap::new(), texts: Texts::default(), bodies, closures: HashMap::new(), traits: HashMap::new(), promoted: HashMap::new(), fmt_heads: Default::default() }
     }
 
     fn lines(&mut self, path: &str) -> Rc<Vec<String>> {
@@ -453,6 +456,8 @@ pub struct Lower<'a, 'tcx> {
     /// For a block that only one edge reaches, and that edge is a branch on a `bool` local: the local and the value it has in the block
     /// (see `bool_guards`).
     guards: HashMap<usize, (usize, bool)>,
+    /// The locals assigned so far in the block that is lowered: a guard that was written in it is not the value of the edge any more.
+    block_writes: HashSet<usize>,
 }
 
 impl<'a, 'tcx> Lower<'a, 'tcx> {
@@ -467,6 +472,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             cells: HashSet::new(),
             span: item_span,
             guards: HashMap::new(),
+            block_writes: HashSet::new(),
         };
         l.run();
         // a closure takes itself as its first parameter, as a method does: a call through
@@ -629,6 +635,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         }
         for (i, bb) in body.blocks.iter().enumerate() {
             self.cur = i;
+            self.block_writes.clear();
             for st in &bb.statements {
                 self.span = st.source_info.span.clone();
                 self.statement(&st.kind);
@@ -646,16 +653,18 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 // `a && b` is `if a { b } else { false }`: where `a` is false the result is `a` itself, which is how the data of `a` reaches it (the
                 // else arm assigns a constant, and a branch is no flow of data). The same for `||` and `true`.
                 if let (Rvalue::Use(Operand::Constant(c), _), Some(&(g, val))) = (rv, self.guards.get(&self.cur)) {
-                    if const_bool(c) == Some(val) {
+                    if const_bool(c) == Some(val) && !self.block_writes.contains(&g) {
                         let v = self.read_local(g, &pos);
                         let d = dst.unwrap_or_else(|| self.new_local("", None));
                         self.emit("copy", &[d], &[v], &pos, json!({}));
                         if dst.is_none() {
                             self.write_place(place, d, &pos);
                         }
+                        self.block_writes.insert(place.local);
                         return;
                     }
                 }
+                self.block_writes.insert(place.local);
                 let v = self.rvalue(rv, dst, &pos);
                 if dst.is_none() || dst != Some(v) {
                     self.write_place(place, v, &pos);
@@ -1061,7 +1070,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 if matches!(kind, CastKind::PointerCoercion(PointerCoercion::Unsize)) {
                     if let Ok(from) = a.ty(self.body.locals()) {
                         for tr in ["Debug", "Display"] {
-                            if format!("{}", t) == format!("&dyn std::fmt::{}", tr) {
+                            if is_ref_to_dyn(t, tr) {
                                 if let Some(f) = self.fmt_impl_of_type(tr, &from) {
                                     self.fmt_impl_call(&f, &format!("std::fmt::{}::fmt", tr), x, ref_depth(&from).saturating_sub(1), pos);
                                 }
@@ -1351,7 +1360,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                         } else {
                             self.candidates(&def_name)
                         };
-                        let exact = if is_fn { None } else { self.exact_comparison_impls(&def_name, vals.first().copied()) };
+                        let exact = if is_fn { None } else { self.exact_comparison_impls(&def_name, vals.first().copied(), vals.get(1).copied()) };
                         let cands = exact.clone().unwrap_or(cands);
                         callee = json!({"kind": "dynamic", "symbol": def_name, "candidates": cands});
                         // by_trait asks the merge of the crates (main.rs) to add every impl of the trait of the whole program; an exact
@@ -1494,18 +1503,20 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         }
         let TyKind::RigidTy(RigidTy::Adt(..)) = t.kind() else { return None };
         let id = type_id(&t);
-        let want = id.split('<').next().unwrap_or(&id);
-        let tail = format!(" as std::fmt::{}>::fmt", tr);
-        self.cx
-            .bodies
-            .iter()
-            .filter(|n| n.starts_with('<') && n.ends_with(&tail))
-            .filter(|n| {
-                let inner = &n[1..n.len() - tail.len()];
-                inner.split('<').next().unwrap_or(inner) == want
-            })
-            .min()
-            .cloned()
+        let want = id.split('<').next().unwrap_or(&id).to_string();
+        let table = self.cx.fmt_heads.get_or_init(|| {
+            let mut names: Vec<&String> = self.cx.bodies.iter().filter(|n| n.starts_with('<')).collect();
+            names.sort();
+            let mut out: HashMap<(String, String), String> = HashMap::new();
+            for n in names {
+                let Some((slf, rest)) = n[1..].split_once(" as std::fmt::") else { continue };
+                let Some(tr) = rest.strip_suffix(">::fmt") else { continue };
+                // the smallest name wins: the names are in order
+                out.entry((tr.to_string(), slf.split('<').next().unwrap_or(slf).to_string())).or_insert_with(|| n.clone());
+            }
+            out
+        });
+        table.get(&(tr.to_string(), want)).cloned()
     }
 
     /// The call of the `fmt` of `func` on `recv`, a pointer to a value that is behind `loads` more references than `fmt` takes (`&&P`, for the
@@ -1656,10 +1667,12 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
     /// first argument of these methods is `Self` (by reference), so its type, which is known, says the impl. Taking every impl of
     /// the trait instead made a value flow through the body of each of them (a `PartialEq` that ignores a field was joined with
     /// the ones that compare it). The candidates are not widened by the merge of the crates (main.rs `link_across_crates`): by
-    /// coherence no other crate has an impl of a trait for a type of this one, besides the generic impls (which have no head
-    /// type of the crate, and are not an exact answer: `None`). `None` too when the type is not known to be of this crate, or its
+    /// coherence no other crate has an impl of `PartialEq<Self>` (the one whose other operand has the type of the receiver) for a
+    /// type of this one, besides the generic impls (which have no head type of the crate, and are not an exact answer: `None`). A
+    /// downstream crate can write `impl PartialEq<Theirs> for Ours`: a call whose other operand is not of the receiver's type is
+    /// not answered here. `None` too when the type is not known to be of this crate, or its
     /// impl of the method is not (a default method).
-    fn exact_comparison_impls(&self, def_name: &str, recv: Option<usize>) -> Option<Vec<String>> {
+    fn exact_comparison_impls(&self, def_name: &str, recv: Option<usize>, rhs: Option<usize>) -> Option<Vec<String>> {
         const CMP: [&str; 8] = [
             "std::cmp::PartialEq::eq",
             "std::cmp::PartialEq::ne",
@@ -1675,11 +1688,20 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         if !CMP.contains(&name.as_str()) {
             return None;
         }
-        let ty = self.f.locals[recv?].ty.clone();
-        let mut t = ty.as_str();
-        while let Some(r) = t.strip_prefix('&') {
-            t = r.strip_prefix("mut ").unwrap_or(r);
+        let bare = |i: usize| {
+            let mut t = self.f.locals[i].ty.clone();
+            while let Some(r) = t.strip_prefix('&') {
+                t = r.strip_prefix("mut ").unwrap_or(r).to_string();
+            }
+            t
+        };
+        let ty = bare(recv?);
+        // `Rhs` is `Self` only when the other operand has the type of the receiver: a downstream crate can write `impl PartialEq<Theirs> for
+        // Ours`, which a call with another `Rhs` can reach, so the answer is not exact then (`None`: by trait)
+        if bare(rhs?) != ty {
+            return None;
         }
+        let t = ty.as_str();
         // a path of an ADT (the type id has no generic arguments); `T`, `impl Trait`, a tuple or a slice are none
         if !t.contains("::") || t.contains(|c: char| matches!(c, '<' | ' ' | '(' | '[')) {
             return None;
@@ -1832,6 +1854,20 @@ fn bool_guards(body: &Body) -> HashMap<usize, (usize, bool)> {
         }
     }
     out
+}
+
+/// Whether the type is `&dyn std::fmt::<tr>` (a reference to a trait object whose only trait is that one).
+fn is_ref_to_dyn(t: &Ty, tr: &str) -> bool {
+    let TyKind::RigidTy(RigidTy::Ref(_, inner, _)) = t.kind() else { return false };
+    let TyKind::RigidTy(RigidTy::Dynamic(preds, ..)) = inner.kind() else { return false };
+    preds.iter().any(|p| match &p.value {
+        ExistentialPredicate::Trait(tref) => {
+            let n = tref.def_id.name();
+            n == format!("std::fmt::{}", tr) || n == format!("core::fmt::{}", tr)
+        }
+        // default-ok: not a syntax kind: a projection or an auto trait does not name the trait
+        _ => false,
+    })
 }
 
 /// The value of a constant of type `bool`.
