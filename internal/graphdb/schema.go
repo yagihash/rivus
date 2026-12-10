@@ -15,7 +15,8 @@ package graphdb
 //
 // Version 2 added the refs table (where a function is named as a value).
 // Version 3 added callsites.implicit_unknown, and the edge kind "implicit".
-const SchemaVersion = 3
+// Version 4 added callsites.found_callees.
+const SchemaVersion = 4
 
 // SchemaName is the name of the JSON that the graph commands print.
 const SchemaName = "rivus.graph/1"
@@ -102,7 +103,9 @@ CREATE TABLE callsites (
 	ncand   INTEGER NOT NULL,
 	is_go   INTEGER NOT NULL,
 	-- 1: the function without a body that the call names may call functions that the edges do not name (implicit_unknown of the callee)
-	implicit_unknown INTEGER NOT NULL DEFAULT 0
+	implicit_unknown INTEGER NOT NULL DEFAULT 0,
+	-- the functions that the analysis found a call of a function value to, that the edges do not name: IDs, one on each line
+	found_callees TEXT
 );
 
 -- a call site and a function it may reach; ncand is the number of candidates of the call site

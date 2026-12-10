@@ -38,7 +38,7 @@ reaches none has one line with "unresolved" (and no "callee"); a builtin has "ki
 value) or "builtin". A line with "implicit": true is a callee that the call does not write: the function without a body that the
 call names (of the standard library) calls it in its own code, on what it is given (the String method that fmt.Println calls, the
 function that sort.Slice calls). When that function may call more than the lines name (a function value or a type that is not
-known: a parameter), one more line follows the call, with "unresolved": "implicit_callee_unknown" and no "callee". "kind" does not say how far rivus resolved the call: that is "candidates" and "callee", so a call through
+known: a parameter), one more line follows the call, with "unresolved": "implicit_callee_unknown" and no "callee" (and a "found" list of {id, symbol} when "rivus analyze" followed the call to functions that the lines do not name, with "rivus index -taint"). "kind" does not say how far rivus resolved the call: that is "candidates" and "callee", so a call through
 an interface that has one implementation is still "interface" (with "candidates": 1), in Go and in Dart.
 Positions are file:line:col, the line and the column counted from 1, the file relative to the analysed directory.
 A call with no place in the source (a call that the builder adds) has no "site".
