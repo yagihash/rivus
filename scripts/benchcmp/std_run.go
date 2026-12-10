@@ -18,10 +18,24 @@ import (
 // the way the real function does. Carry is what the run decided (whole, part, derived, none); a derived row (a length, an index) counts as a flow.
 type StdRow struct {
 	Row
-	Kind    string // strings, format, encoding, errors
+	Kind    string // strings, format, encoding, errors, collections
 	Carry   string
 	StdFunc string
 	StdPkg  string
+	// ValueDependent is the mark of a row of carry none whose verdict is decided by the values the take used (int.tryParse(s) ?? 0 is always 0 for the four
+	// non-numeric sources, and a numeric one would flow): a static tool cannot tell it from a real none, so it is counted apart (see CarryKey).
+	ValueDependent bool
+}
+
+// stdCarryValueDependent is the carry key under which the rows marked value_dependent are counted: their own entry, next to the none of the rows with no mark.
+const stdCarryValueDependent = "none_value_dependent"
+
+// CarryKey is the carry under which a row is counted: its carry, except that a value_dependent row has an entry of its own.
+func (r StdRow) CarryKey() string {
+	if r.ValueDependent {
+		return stdCarryValueDependent
+	}
+	return r.Carry
 }
 
 // stdResult is what the measurement of the std functions gives for one language.
@@ -38,6 +52,8 @@ type stdTag struct {
 	Carry   string `json:"carry"`
 	StdFunc string `json:"std_func"`
 	StdPkg  string `json:"std_pkg"`
+	// ValueDependent is omitted by a row with no mark.
+	ValueDependent bool `json:"value_dependent"`
 }
 
 func readStdTags(b []byte) ([]stdTag, error) {
@@ -228,7 +244,7 @@ func stdKind(l Lang, rivus, bench, kind, tmp string) ([]StdRow, error) {
 	var rows []StdRow
 	for i, r := range ClassifyAll(l.Name, truths, res) {
 		t := tags[i]
-		rows = append(rows, StdRow{Row: r, Kind: t.Kind, Carry: t.Carry, StdFunc: t.StdFunc, StdPkg: t.StdPkg})
+		rows = append(rows, StdRow{Row: r, Kind: t.Kind, Carry: t.Carry, StdFunc: t.StdFunc, StdPkg: t.StdPkg, ValueDependent: t.ValueDependent})
 	}
 	return rows, nil
 }
