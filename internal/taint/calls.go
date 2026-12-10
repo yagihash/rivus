@@ -102,6 +102,12 @@ func (s *state) callSig(cc *callCtx) int {
 	for _, v := range cc.argv() {
 		add(v)
 	}
+	if s.resWatch[cc.in] {
+		// the callee reads what is put into its result later (resultseed.go)
+		for _, r := range cc.roots {
+			sum += s.rootVer[r]
+		}
+	}
 	for _, b := range cc.in.Bindings {
 		add(b)
 	}

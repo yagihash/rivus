@@ -28,16 +28,27 @@ type unfilledRead struct {
 // A parameter, a global and the value of a variable itself (no path below it) are not kept: a parameter carries the read to the
 // callers in its own summary, and a value that carries nothing is the plain case of a call that has no taint to pass.
 func (s *state) pendUnfilled(sr *SinkReach, argv []*sg.Value) {
-	if int(sr.Elem.Param) >= len(argv) || sr.Elem.Param < 0 {
-		return
-	}
 	ep := sr.Elem.Path()
-	arg := argv[sr.Elem.Param]
-	given := slices.Contains(s.rowWith, arg)
-	for _, l := range s.locs(arg) {
+	var locs []Loc
+	given, viaResult := false, false
+	if i, ok := resultIndex(sr.Elem.Param); ok {
+		// the callee's own sink read of what its result holds (resultseed.go): the same call, one function up
+		if i >= len(s.resBind) {
+			return
+		}
+		locs, viaResult = []Loc{{s.resBind[i], ""}}, true
+	} else {
+		if int(sr.Elem.Param) >= len(argv) || sr.Elem.Param < 0 {
+			return
+		}
+		arg := argv[sr.Elem.Param]
+		given = slices.Contains(s.rowWith, arg)
+		locs = s.locs(arg)
+	}
+	for _, l := range locs {
 		cell := Loc{l.Root, l.Path + ep}
 		switch rp, _ := normPath(cell.Path); {
-		case madeHere(l.Root) && rp != "":
+		case (madeHere(l.Root) || viaResult && madeValue(l.Root)) && rp != "":
 		case given && madeValue(l.Root):
 			// a callback is handed a value of the call (the stream it listens to, the list it runs over): it is run on what is put
 			// into that value, which may be later
@@ -96,6 +107,7 @@ func (s *state) unfilledReads() {
 		if len(s.collect(p.cell)) > 0 {
 			continue
 		}
+		s.unfilledLeft = append(s.unfilledLeft, p)
 		site := s.eng.sites.ByID[p.site]
 		if site == nil {
 			continue

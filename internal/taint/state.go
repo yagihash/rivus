@@ -128,6 +128,13 @@ type state struct {
 	capPending []capPend
 	// unfilled: the sink reads of a callee that no cell of the caller could carry (unfilled.go)
 	unfilled []unfilledRead
+	// unfilledLeft: the ones that nothing filled (said, and the reason to seed the results: resultseed.go); resultSeeds: what is seeded
+	unfilledLeft []unfilledRead
+	resultSeeds  []resultSeed
+	// resBind: the roots of the results of the call being applied (resultseed.go)
+	resBind []Root
+	// resWatch: the calls whose callee has a sink reach of its result, which read the cells of the result of the call again when they change
+	resWatch map[*sg.Instr]bool
 	rowWith  []*sg.Value // the values that a row of calls hands to the callback it applies
 	// order: the cells whose reads look at the order of the instructions (cellorder.go); nil where there are none
 	order     *cellOrder

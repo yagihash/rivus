@@ -161,6 +161,9 @@ func (s *state) summarize() *Summary {
 				if kind == OutParam && p == "" && (e == ParamElem(idx, "") || e == ParamElem(idx, "").WithChar(true)) {
 					continue // the parameter's own taint: no flow
 				}
+				if i, ok := resultIndex(e.Param); ok && e.Kind == Param && kind == OutResult && i == idx && e.Path() == p {
+					continue // what the result holds of itself (resultseed.go): no flow
+				}
 				if kind == OutParam && cm[p][e].isParamSeed() {
 					// A `kind: param` source says something about the value the
 					// function received: the seed is not written back.
