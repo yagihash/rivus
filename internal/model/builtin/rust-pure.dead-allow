@@ -1,5 +1,4 @@
 # The rows of rust-pure.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
-std::any::type_name_of_val | debt | the standard library: only the fixture of rivus-bench (format@type) calls it, no cell of the zoo yet
 std::cmp::PartialEq::eq | debt | the standard library: no cell of the zoo calls it yet
 std::cmp::PartialEq::ne | debt | the standard library: no cell of the zoo calls it yet
 std::cmp::PartialOrd::ge | debt | the standard library: no cell of the zoo calls it yet

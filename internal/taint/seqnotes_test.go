@@ -120,7 +120,7 @@ func TestGlobalWrittenByGoCalleeHasGlobalNote(t *testing.T) {
 }
 
 // A `go` statement's note is taken off where the sink reads a copy that the statement made (gocopied.go): a string, or the
-// element of a channel with one send; it stays where the value is shared across the goroutine boundary.
+// element of a channel (the judgement does not look at how many sends there are); it stays where the value is shared across the goroutine boundary.
 func TestGoNoteOffForCopies(t *testing.T) {
 	prog := loadIR(t, testutil.Testdata(), "./cases/seqorder/...")
 	rules := testutil.Rules(t)
