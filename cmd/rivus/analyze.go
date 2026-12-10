@@ -143,10 +143,11 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	if o.afterRead != nil {
 		// With the taint layer the graph is written after the analysis: the functions that the analysis found in the cells that a
 		// call of a function value reads are candidates of the call, and edges of the graph
-		for in, ids := range eng.FuncCellCandidates() {
+		general := eng.FuncCellCandidates()
+		for in, ids := range general {
 			graph.SetCellCandidates(in, ids)
 		}
-		for _, in := range eng.FuncSpecOnlyCalls() {
+		for _, in := range eng.FuncSpecOnlyCalls(general) {
 			graph.SetCallMoreCallees(in)
 		}
 		if err := o.afterRead(l, rules, st, graph, bodies); err != nil {

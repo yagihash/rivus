@@ -46,6 +46,8 @@ fn decoy() { // @decoy
     let v = m::src("rust-display-format-decoy"); // @source(rust-display-format-decoy)
     let a = format!("run {}", "constant");
     let b = format!("run {}", v);
+    let t = std::any::type_name_of_val(&v); // the name of the type says nothing of the value
+    m::sink_cmd(t); // @sink(none) @nosink(rust-display-format-decoy)
     m::sink_cmd(&a); // @sink(none) @nosink(rust-display-format-decoy)
     m::sink_sql(&b); // @sink(rust-display-format-decoy)
 }
