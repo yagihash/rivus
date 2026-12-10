@@ -6,15 +6,16 @@ import (
 )
 
 // elemViewOwner is the collection whose elements (the objects it holds) v holds too, when v is that collection itself, a copy of it,
-// or a copy made by a method of elemKeepers (`l.toList()`, `l.where(f)`), and nil otherwise. It is mapViewOwner for a List (or any
+// or a copy made by a method of elemKeepers (`l.toList()`, `l.where(f)`). ok is false when there is no such collection: the view is
+// one of a map, or the chain of copies is too long. A v that is no view gives (v, true): it is its own owner. It is mapViewOwner for a List (or any
 // Iterable that keeps its elements in the cell `[]`): the elements are references, so a write through an element of the copy, or
 // of the receiver of `l.forEach(f)`, is a write to the object that `l[i]` gives. A view of a map (`m.values`, `m.entries`) is the
 // business of mapViewOwner, and is left to it.
-func elemViewOwner(v *sg.Value) *sg.Value {
+func elemViewOwner(v *sg.Value) (owner *sg.Value, ok bool) {
 	for i := 0; i < 8 && v != nil; i++ {
 		in := v.Instr
 		if in == nil {
-			return v
+			return v, true
 		}
 		switch {
 		case in.Op == ir.OpCopy && len(in.Args) == 1:
@@ -23,10 +24,21 @@ func elemViewOwner(v *sg.Value) *sg.Value {
 			v = in.Args[0]
 		default:
 			if in.Op == ir.OpCall && in.Callee != nil && (in.Callee.Symbol == symDartMapValues || in.Callee.Symbol == symDartMapEntries) {
-				return nil
+				return nil, false
 			}
-			return v
+			return v, true
 		}
 	}
-	return nil
+	return nil, false
+}
+
+// elemViewOf is the owner of v when v is a view of another collection (a copy, `l.toList()`), and not v itself.
+func elemViewOf(v *sg.Value) (*sg.Value, bool) {
+	o, ok := elemViewOwner(v)
+	return o, ok && o != v
+}
+
+func isElemView(v *sg.Value) bool {
+	_, ok := elemViewOf(v)
+	return ok
 }

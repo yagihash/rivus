@@ -182,7 +182,7 @@ func (s *state) collectAliasCalls() {
 				// (Go: a struct value that may hold a pointer, loaded out of a cell: a copy of it)
 				s.funcLoads = append(s.funcLoads, in)
 			}
-			if dart && in.Op == ir.OpCall && in.Callee != nil && elemKeepers[in.Callee.Symbol] && len(in.Dsts) > 0 && pointerLike(in.Dsts[0]) && (mapValuesOwner(in.Dsts[0]) != nil || elemViewOwner(in.Dsts[0]) != in.Dsts[0] && elemViewOwner(in.Dsts[0]) != nil) {
+			if dart && in.Op == ir.OpCall && in.Callee != nil && elemKeepers[in.Callee.Symbol] && len(in.Dsts) > 0 && pointerLike(in.Dsts[0]) && (mapValuesOwner(in.Dsts[0]) != nil || isElemView(in.Dsts[0])) {
 				s.mapLists = append(s.mapLists, in)
 			}
 			if dart && in.Op == ir.OpCall && in.Callee != nil && (in.StaticID != "" || len(in.Candidates) == 1) {

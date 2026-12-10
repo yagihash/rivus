@@ -340,6 +340,7 @@ type fnResult struct {
 func (e *Engine) newState(fn *sg.Func) *state {
 	return &state{
 		eng: e, fn: fn, coarse: e.coarse[fn] != nil,
+		isGo:        fn != nil && ir.LangOf(ir.FuncID(fn.ID)) == "go",
 		cells:       map[Root]map[string]Set{},
 		paramRoot:   map[Root]int{},
 		findings:    map[findingKey]*rawFinding{},

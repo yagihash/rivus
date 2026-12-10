@@ -7,7 +7,7 @@ package taint
 // makes the closure puts each value it captured in the cell of the closure value, at the step capSeg(<closure>, i): a
 // value as it is, a variable that the closure captured by reference (a pointer to the cell of the variable) as what the
 // pointer points to, at the step itself (not below a "/*": the step is one step of the path, whatever is captured). The
-// steps of the captured values do not count in the depth of a path (-k), up to maxCapSegs of them (pathTrunc): a closure
+// steps of the captured values do not count in the depth of a path (-k), up to maxCapSegs of them (pathTruncFree): a closure
 // that captures a closure (a helper that wraps the function it is given) is not cut short. The cell of the closure value is carried
 // as data is (copies, φ, fields, containers, the results and the arguments of calls), and the summary of a function
 // that returns the closure or is given it says what is at these steps.
@@ -71,7 +71,7 @@ func capSlot(l Loc, fn string, i int) Loc {
 	return Loc{l.Root, pathJoin(l.Path, capSeg(fn, i))}
 }
 
-// maxCapSegs is how many steps of captured values a path may have that do not count in its depth (pathTrunc).
+// maxCapSegs is how many steps of captured values a path may have that do not count in its depth (pathTruncFree).
 const maxCapSegs = 2
 
 // capAllowance is how many steps of the path are steps of captured values, up to maxCapSegs.

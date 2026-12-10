@@ -58,7 +58,9 @@ type state struct {
 	// coarse: the function is a dependency function of a component that was moved to the coarse summary (coarse.go): its
 	// access paths are cut at depth 0.
 	coarse bool
-	eng    *Engine
+	// isGo: the function is Go (decided once, when the state is made: trunc asks for it at every cut)
+	isGo bool
+	eng  *Engine
 	// useIndex: the instructions that use a value of this function (made when needed: callrows.go)
 	useIndex map[*sg.Value][]*sg.Instr
 	// sinkNotes are the uncertainties of the sink being checked (a sink behind an interface).

@@ -123,7 +123,7 @@ func (s *state) mapCallbackDsts(cc *callCtx, o Output) []Loc {
 	path := o.Path
 	if m := mapValuesOwner(recv); m != nil {
 		cells = s.mapValueCells(m)
-	} else if l := elemViewOwner(recv); l != nil && pointerLike(l) {
+	} else if l, ok := elemViewOwner(recv); ok && pointerLike(l) {
 		cells = s.mapValueCells(l)
 	} else if m := mapViewOwner(recv, symDartMapEntries); m != nil && strings.HasPrefix(o.Path, "/value/*") {
 		// the parameter is an entry: its `value` is the object of the map
@@ -145,7 +145,7 @@ func (s *state) mapValuesArgDsts(arg *sg.Value, o Output) []Loc {
 	}
 	m := mapValuesOwner(arg)
 	if m == nil {
-		m = elemViewOwner(arg)
+		m, _ = elemViewOf(arg)
 	}
 	if m == nil || m == arg {
 		return nil
@@ -165,7 +165,7 @@ func (s *state) mapListAliases() bool {
 	for _, in := range s.mapLists {
 		m := mapValuesOwner(in.Dsts[0])
 		if m == nil {
-			m = elemViewOwner(in.Dsts[0])
+			m, _ = elemViewOf(in.Dsts[0])
 		}
 		if m == nil || m == in.Dsts[0] {
 			continue
