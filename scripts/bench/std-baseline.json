@@ -26,10 +26,10 @@
         "match_caveat": 1
       },
       "whole": {
-        "silent_miss": 4,
+        "silent_miss": 1,
         "false_positive": 0,
         "match": 21,
-        "match_caveat": 22
+        "match_caveat": 25
       }
     },
     "encoding": {
