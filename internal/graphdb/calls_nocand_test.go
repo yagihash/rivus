@@ -23,7 +23,7 @@ func TestWalkCallsNoCandidatesAndUnknown(t *testing.T) {
 	}
 	for _, q := range []string{
 		`INSERT INTO funcs VALUES (1,'caller','caller',NULL,1,1,0,0,0,0,0,1,'go',NULL)`,
-		`INSERT INTO callsites VALUES (10,1,NULL,5,5,0,'value','f',0,0,1)`,
+		`INSERT INTO callsites VALUES (10,1,NULL,5,5,0,'value','f',0,0,1,'caller'||char(10)||'gone')`,
 	} {
 		if _, err := raw.Exec(q); err != nil {
 			t.Fatalf("%s: %v", q, err)
@@ -36,16 +36,25 @@ func TestWalkCallsNoCandidatesAndUnknown(t *testing.T) {
 	}
 	defer d.Close()
 	var got []bool // ImplicitUnknown of each row
+	var found []graphdb.FoundCallee
 	if err := d.WalkCalls(true, func(e graphdb.CallEdge) error {
 		if e.ToFID != "" {
 			t.Errorf("row with a callee %q for a call with no edge", e.ToFID)
 		}
 		got = append(got, e.ImplicitUnknown)
+		if e.ImplicitUnknown {
+			found = e.Found
+		}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 2 || got[0] || !got[1] {
 		t.Errorf("rows (ImplicitUnknown) = %v, want [false true]: no_candidates, then implicit_callee_unknown", got)
+	}
+	// the symbol of a function the graph has, and the ID for one it has not
+	want := []graphdb.FoundCallee{{ID: "caller", Symbol: "caller"}, {ID: "gone", Symbol: "gone"}}
+	if len(found) != 2 || found[0] != want[0] || found[1] != want[1] {
+		t.Errorf("Found = %v, want %v", found, want)
 	}
 }

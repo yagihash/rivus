@@ -3,6 +3,7 @@ package graphdb
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 )
 
 // CallEdge is one row of the listing of every call: a call site and one function it may reach. A call site that
@@ -33,13 +34,20 @@ type CallEdge struct {
 	// row has no target): the function without a body that the call names calls something on what it is given, and which
 	// function it is, is not known.
 	ImplicitUnknown bool
+	// Found is set on the same row: the functions that "rivus analyze" followed the call to, that the edges do not name (ID and symbol).
+	Found []FoundCallee
+	// foundIDs is the column that Found is made from.
+	foundIDs string
 }
+
+// FoundCallee is a function that the taint analysis followed a call of a function value to, that the call's edges do not name.
+type FoundCallee struct{ ID, Symbol string }
 
 // WalkCalls calls fn for every call site of the functions of the code (of the dependencies too, with deps), one row for
 // each function that the call may reach, in an order that does not depend on how the file was written: by the file,
 // line and column of the call, then the caller, then the callee. It stops at the first error of fn.
 func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
-	q := `SELECT c.id, cf.fid, coalesce(fl.path,''), c.line, c.col, c.kind, coalesce(c.callee,''), c.ncand, c.implicit_unknown, coalesce(e.kind,''),
+	q := `SELECT c.id, cf.fid, coalesce(fl.path,''), c.line, c.col, c.kind, coalesce(c.callee,''), c.ncand, c.implicit_unknown, coalesce(e.kind,''), coalesce(c.found_callees,''),
 		coalesce(tf.fid,''), coalesce(tf.symbol,''), coalesce(tfl.path,''), coalesce(tf.line,0), coalesce(tf.col,0), coalesce(tf.has_body,0)
 	FROM callsites c
 	JOIN funcs cf ON cf.id = c.func_id
@@ -51,6 +59,30 @@ func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 		q += ` WHERE cf.dep = 0`
 	}
 	q += ` ORDER BY coalesce(fl.path,''), c.line, c.col, cf.fid, c.kind, coalesce(c.callee,''), c.id, coalesce(tf.fid,'')`
+	symbols := map[string]string{}
+	var nFound int
+	if err := d.db.QueryRow(`SELECT count(*) FROM callsites WHERE found_callees IS NOT NULL`).Scan(&nFound); err != nil {
+		return err
+	}
+	if nFound > 0 {
+		sr, err := d.db.Query(`SELECT fid, symbol FROM funcs`)
+		if err != nil {
+			return err
+		}
+		for sr.Next() {
+			var fid, sym string
+			if err := sr.Scan(&fid, &sym); err != nil {
+				sr.Close()
+				return fmt.Errorf("read calls: %w", err)
+			}
+			symbols[fid] = sym
+		}
+		if err := sr.Err(); err != nil {
+			sr.Close()
+			return err
+		}
+		sr.Close()
+	}
 	rows, err := d.db.Query(q)
 	if err != nil {
 		return err
@@ -63,6 +95,16 @@ func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 		}
 		u := *pending
 		pending = nil
+		for _, id := range strings.Split(u.foundIDs, "\n") {
+			if id != "" {
+				sym := symbols[id]
+				if sym == "" {
+					sym = id
+				}
+				u.Found = append(u.Found, FoundCallee{ID: id, Symbol: sym})
+			}
+		}
+		u.foundIDs = ""
 		return fn(u)
 	}
 	for rows.Next() {
@@ -70,7 +112,7 @@ func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 		var body sql.NullInt64
 		var unknown int
 		var edgeKind string
-		if err := rows.Scan(&e.CallSite, &e.Caller, &e.File, &e.Line, &e.Col, &e.Kind, &e.Callee, &e.NCand, &unknown, &edgeKind,
+		if err := rows.Scan(&e.CallSite, &e.Caller, &e.File, &e.Line, &e.Col, &e.Kind, &e.Callee, &e.NCand, &unknown, &edgeKind, &e.foundIDs,
 			&e.ToFID, &e.ToSymbol, &e.ToFile, &e.ToLine, &e.ToCol, &body); err != nil {
 			return fmt.Errorf("read calls: %w", err)
 		}
