@@ -171,8 +171,8 @@ func rustComboLang(ws string) Lang {
 // while rivus reads the crate fails the run, see scripts/bench/rust-lockfiles.sh). The checkout itself is not written.
 func rustComboWorkspace(bench, tmp, dir string) (string, error) {
 	ws := filepath.Join(tmp, "rust-combos")
-	if dir == dirRet || dir == dirXmod {
-		// the return direction (rivus-bench v0.13.0) and the other module (v0.18.0) have fixtures of their own, with the same layout and names: a workspace of
+	if dir == dirRet || dir == dirXmod || dir == dirAsync {
+		// the return direction (rivus-bench v0.13.0), the other module (v0.18.0) and the async contexts (v0.21.0) have fixtures of their own, with the same layout and names: a workspace of
 		// its own each (one run measures every direction, and the copies must not overwrite each other)
 		ws += "-" + dir
 	}

@@ -2,7 +2,7 @@ package main
 
 import "fmt"
 
-// The async combos (combos/<lang>/async/): the callee is reached through an asynchronous context (Dart: await, then, listen, awaitfor; Go: go, chan, wg). Both directions
+// The async combos (combos/<lang>/async/): the callee is reached through an asynchronous context (Dart: await, then, listen, awaitfor; Go: go, chan, wg; Rust: thread, mpsc, scope). Both directions
 // are in the one directory: the fixture <fixture> is the argument direction and <fixture>--ret the return direction, each with its own driver and its own
 // line numbers, while the rows of the two are in the one truth file <fixture>.{flow,calls}.jsonl (a return row has "dir":"ret" and a cell
 // <lang>-<fixture>@<ctx>:ret). A row is therefore analysed in the unit of its direction (asyncUnit), and counted under the context "<ctx>:ret" when it is a
@@ -32,12 +32,18 @@ func asyncCtx(ctx, ret string) string {
 	return ctx
 }
 
-// asyncLang gives the Lang that runs rivus on the async fixtures of the language l. Dart (rivus-bench v0.19.0) and Go (v0.20.0: go, chan, wg) have them; a language that gets them
+// asyncLang gives the Lang that runs rivus on the async fixtures of the language l. Dart (rivus-bench v0.19.0), Go (v0.20.0: go, chan, wg) and Rust (v0.21.0: thread, mpsc, scope) have them; a language that gets them
 // later is one more case here, and its Lang takes the unit (a fixture or <fixture>--ret) as the fixture of every other combo.
 func asyncLang(l Lang, bench, tmp string) (Lang, error) {
 	switch l.Name {
 	case "go":
 		return goComboLang(dirAsync), nil
+	case "rust":
+		ws, err := rustComboWorkspace(bench, tmp, dirAsync)
+		if err != nil {
+			return Lang{}, err
+		}
+		return rustComboLang(ws), nil
 	case "dart":
 		ws, err := dartComboWorkspace(bench, tmp, dirAsync)
 		if err != nil {
