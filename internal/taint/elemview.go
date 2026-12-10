@@ -33,6 +33,7 @@ func elemViewOwner(v *sg.Value) (owner *sg.Value, ok bool) {
 }
 
 // elemViewOf is the owner of v when v is a view of another collection (a copy, `l.toList()`), and not v itself.
+// When ok is false, v is not such a view and the returned value is not meant to be used (it may be v itself or nil).
 func elemViewOf(v *sg.Value) (*sg.Value, bool) {
 	o, ok := elemViewOwner(v)
 	return o, ok && o != v
