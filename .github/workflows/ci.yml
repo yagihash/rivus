@@ -747,6 +747,8 @@ jobs:
         env:
           # the base commit of a pull request (empty on a push): bench-flow.sh checks that baseline.json is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           # the combos of every language are measured by the job `bench-combos`
           BENCH_COMBOS: without
           # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): under the sandbox of Linux every one
@@ -865,6 +867,8 @@ jobs:
         env:
           # the base commit of a pull request (empty on a push): bench-combos.sh checks that combos-baseline.json is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           # Rust: as the job `bench-flow` (the fixtures of rivus-bench are trusted code, so the extractor runs them on the host)
           RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
           RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
@@ -950,6 +954,8 @@ jobs:
         env:
           # the base commit of a pull request (empty on a push): the script checks that baseline-default.json is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): under the sandbox of Linux every one
           # of the 342 builds would start its own sandbox, and the job would run long (measured: 3:24 to 4:45). Nothing else of the job runs untrusted code.
           RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
@@ -1036,6 +1042,8 @@ jobs:
         env:
           # the base commit of a pull request (empty on a push): the script checks that programs-baseline.json is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-flow-default`. Nothing else of the job runs untrusted code.
           RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
           RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
@@ -1110,6 +1118,8 @@ jobs:
         env:
           # the base commit of a pull request (empty on a push): the script checks that std-baseline.json is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-programs`. Nothing else of the job runs untrusted code.
           RIVUS_UNSAFE_HOST_EXEC: '1'
           RIVUS_RUST_EXTRACTOR: ${{ github.workspace }}/extractor/rust/target/debug/rivus-rust

@@ -24,9 +24,13 @@ func TestLoosenBase(t *testing.T) {
 	}
 	base := write("base.json", prog(3))
 	pr := write("programs-baseline.json", prog(2))
-	entry := func(file string, from, to string) string {
-		return `[{"file":"` + file + `","lang":"go","program":"reqhandler","side":"flow","metric":"control_ok","from":` + from + `,"to":` + to + `,"reason":"approved"}]`
+	const sha = "0123456789abcdef0123456789abcdef01234567"
+	t.Setenv("PR_NUMBER", "1065")
+	t.Setenv("BASE_SHA", sha)
+	entryFor := func(file string, from, to, approval string) string {
+		return `[{"file":"` + file + `","lang":"go","program":"reqhandler","side":"flow","metric":"control_ok","from":` + from + `,"to":` + to + `,` + approval + `"reason":"approved"}]`
 	}
+	entry := func(file string, from, to string) string { return entryFor(file, from, to, `"pr":1065,`) }
 	run := func(loosen string) (int, string, string) {
 		var out, errb bytes.Buffer
 		code := programsRatchetMain([]string{"-base", base, "-baseline", pr, "-loosen", loosen}, &out, &errb)
@@ -44,6 +48,15 @@ func TestLoosenBase(t *testing.T) {
 		"unknown":    `[{"file":"programs-baseline.json","bogus":1}]`,
 		"no reason":  `[{"file":"programs-baseline.json","lang":"go","metric":"control_ok","from":3,"to":2}]`,
 		"trailing":   `[] []`,
+		"other pr":   entryFor("programs-baseline.json", "3", "2", `"pr":1066,`),
+		"other base": entryFor("programs-baseline.json", "3", "2", `"base":"`+strings.Repeat("a", 40)+`",`),
+		// a missing or malformed approval fails, it does not loosen
+		"no approval": entryFor("programs-baseline.json", "3", "2", ``),
+		"both":        entryFor("programs-baseline.json", "3", "2", `"pr":1065,"base":"`+sha+`",`),
+		"pr string":   entryFor("programs-baseline.json", "3", "2", `"pr":"1065",`),
+		"pr negative": entryFor("programs-baseline.json", "3", "2", `"pr":-1,`),
+		"short base":  entryFor("programs-baseline.json", "3", "2", `"base":"0123456",`),
+		"upper base":  entryFor("programs-baseline.json", "3", "2", `"base":"`+strings.ToUpper(sha)+`",`),
 	} {
 		if code, _, _ := run(write(name+".json", s)); code != 1 {
 			t.Errorf("%s: must fail, got %d", name, code)
@@ -52,6 +65,19 @@ func TestLoosenBase(t *testing.T) {
 	if code, _, _ := run(filepath.Join(dir, "missing.json")); code != 1 {
 		t.Errorf("a missing loosen file must fail, got %d", code)
 	}
+	// an entry for the base commit works too; one for another pull request does not, and is warned of
+	if code, out, _ := run(write("b.json", entryFor("programs-baseline.json", "3", "2", `"base":"`+sha+`",`))); code != 0 || !strings.Contains(out, "loosened") {
+		t.Errorf("an entry of the base commit must pass, got %d %s", code, out)
+	}
+	for _, env := range [][2]string{{"1066", sha}, {"", ""}, {"abc", ""}} {
+		t.Setenv("PR_NUMBER", env[0])
+		t.Setenv("BASE_SHA", env[1])
+		if code, out, _ := run(write("p.json", entry("programs-baseline.json", "3", "2"))); code != 1 || strings.Contains(out, "  loosened") {
+			t.Errorf("PR_NUMBER=%q BASE_SHA=%q: an entry of pull request 1065 must not loosen, got %d %s", env[0], env[1], code, out)
+		}
+	}
+	t.Setenv("PR_NUMBER", "1065")
+	t.Setenv("BASE_SHA", sha)
 	// an entry that nothing used is warned of
 	if err := os.Mkdir(filepath.Join(dir, "same"), 0o755); err != nil {
 		t.Fatal(err)
@@ -67,6 +93,19 @@ func TestLoosenBase(t *testing.T) {
 func TestRepoLoosenFileReads(t *testing.T) {
 	if _, err := readLoosen(filepath.Join("..", "bench", "loosen.json")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A push has neither variable: no entry of the repository's file is used then.
+func TestLoosenNothingWithoutPR(t *testing.T) {
+	t.Cleanup(resetLoosen)
+	t.Setenv("PR_NUMBER", "")
+	t.Setenv("BASE_SHA", "")
+	if err := useLoosen(filepath.Join("..", "bench", "loosen.json"), "programs-baseline.json"); err != nil {
+		t.Fatal(err)
+	}
+	if len(loosenState.items) == 0 || loosened("go/reqhandler flow", "control_ok", 3, 2) {
+		t.Errorf("an entry must be kept but not used without a pull request: %v", loosenState.items)
 	}
 }
 
