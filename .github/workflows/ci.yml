@@ -1160,13 +1160,13 @@ jobs:
         run: scripts/ci/script-tests.sh
 
   # The release pull request of tagpr (its branch starts with `tagpr-from-`): the files that changed are CHANGELOG.md only, and the CI of the base
-  # commit (a push to main) passed (waits up to 15 minutes for it). The code is the one of that commit, so what ran there is not run again. If another
+  # commit (a push to main) passed (waits up to 40 minutes for it). The code is the one of that commit, so what ran there is not run again. If another
   # file changed, this job fails (and the jobs above run as in any pull request). The branch name is only compared here; it is never given to the script.
   release-pr:
     needs: changes
     if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'tagpr-from-')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     permissions:
       contents: read
       actions: read # the runs of ci.yml on the base commit

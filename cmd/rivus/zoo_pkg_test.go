@@ -24,7 +24,8 @@ import (
 //     rows that the zoo hits, dependency or not (a cell hits the row of an external package by calling the skeleton).
 //   - The harness of a package is not in the repository: Go builds it with an overlay (the same cmd/observe as the zoo's, and
 //     an imports.go of the directories under cells/), Rust writes a crate in a temporary directory (the cells of src, run).
-//   - The cells are named F/pkg/<package>/<cell>; the marks are in testdata/zoo/marks.d/<lang>/pkg/<package>/.
+//   - The cells are named F/pkg/<package>/<cell>; the marks (@cell, @source, ...) are comments in the cell's own source, under
+//     testdata/zoo-<lang>-pkg/<package>/cells/.
 
 func zooBenchDir(t testing.TB) string {
 	t.Helper()
