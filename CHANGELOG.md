@@ -1,5 +1,20 @@
 # Changelog
 
+## [v0.1.8](https://github.com/yagihash/rivus/compare/v0.1.7...v0.1.8) - 2026-12-10
+
+### Features
+- feat: benchcmp combos で Dart の async の組み合わせを測る(PR 2/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1068
+- feat: Dart の async の組み合わせをラチェットと Pages に入れる(PR 3/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1069
+- feat: 組み合わせ(combos)の control_ok をラチェットで守る by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1072
+- feat: benchcmp の uncertain_miss の行に、拾った uncertainty の kind と場所を出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1071
+- feat: 解析し直しで追う関数値の呼びに、graph で呼び先を全部は出していない印を付ける by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1075
+### Bug Fixes
+- fix: Dart の Map.values / Map.entries の for-in で要素への書き込みを見逃さない(finding が増える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1073
+- fix: 標準ライブラリのモデルの過大近似(%T・Join の区切り・Dart の length など)を直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1076
+- fix: Dart の Future.then の結果に受け手の値が混ざらなくなる(既定の動きが変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1077
+### Dependencies
+- chore: rivus-bench を v0.19.0 に上げる(PR 1/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1067
+
 ## [v0.1.7](https://github.com/yagihash/rivus/compare/v0.1.6...v0.1.7) - 2026-12-09
 
 ### Bug Fixes
