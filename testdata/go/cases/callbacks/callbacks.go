@@ -72,3 +72,24 @@ func FirstParameterDecoy() {
 		lib.Sink(m) // @sink(none)
 	})
 }
+
+// A row that gives the callback a cell of an operand (`with: ["arg0[]"]`) gives it the values of the map: a value of the
+// map arrives in the closure's parameter.
+func ValueOfMap(k string) {
+	src := lib.Source() // @source(cb_cell_value)
+	m := map[string]string{}
+	m[k] = src
+	lib.EachValue(m, func(s string) {
+		lib.Sink(s) // @sink(cb_cell_value)
+	})
+}
+
+// ... and the key is not one of the values
+func KeyOfMap() {
+	src := lib.Source() // @source(cb_cell_key)
+	m := map[string]string{}
+	m[src] = "v"
+	lib.EachValue(m, func(s string) {
+		lib.Sink(s) // @sink(none)
+	})
+}

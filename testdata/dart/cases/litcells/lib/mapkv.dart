@@ -92,6 +92,21 @@ void updateNewValueToValuesU() {
   sink(m.values.first);
 }
 
+// update is given the old value (the cell of the values), not the whole map: the key does not come out of it as a value
+
+void updateKeyToValuesC() {
+  final m = <String, String>{};
+  m.update(source(), (v) => v, ifAbsent: () => 'v');
+  sink(m.values.first);
+}
+
+void updateOldValueToValuesU() {
+  final m = <String, String>{};
+  m['k'] = source();
+  m.update('k', (v) => v + '!');
+  sink(m.values.first);
+}
+
 // ... and the key of o is not a value of the result, nor the value of o a key of it
 
 void spreadKeyToValuesC(Map<String, String> o) {

@@ -124,6 +124,7 @@ type state struct {
 	capAlias   map[string]map[Loc]struct{} // the step of the closure values -> the variable it captured by reference
 	capVals    map[capKey][]*sg.Value
 	capLocs    map[*sg.Value][]Loc
+	cellWiths  map[cellWithKey]*sg.Value // the values that a cell of an operand fills a callback's parameter with (callrows.go)
 	capPending []capPend
 	// order: the cells whose reads look at the order of the instructions (cellorder.go); nil where there are none
 	order     *cellOrder

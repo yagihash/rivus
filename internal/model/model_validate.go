@@ -410,6 +410,16 @@ func (p *Propagator) validateCalls(what string) error {
 			if x == "" {
 				continue
 			}
+			// a cell of what an operand holds (`recv[]`: the values of a map) fills a parameter of a callback that a row of fn calls
+			if sel, err := ParseSource(x); err == nil && sel.Cell != "" {
+				if c.Method != "" {
+					return fmt.Errorf("%s.with[%d]: %q: a row with a method takes whole operands, not a cell", w, j, x)
+				}
+				if _, err := pos(fmt.Sprintf("with[%d]", j), strings.TrimSuffix(x, sel.Cell), false); err != nil {
+					return err
+				}
+				continue
+			}
 			if _, err := pos(fmt.Sprintf("with[%d]", j), x, false); err != nil {
 				return err
 			}
