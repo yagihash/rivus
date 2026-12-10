@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -28,6 +29,13 @@ const (
 	dirArg = "arg"
 	dirRet = "ret"
 )
+
+// comboDirs is every direction of the combos: the one list that the rest of benchcmp (-dir, runCombos, the keys of the ratchet) takes them from. scripts/ci/combo-dirs.sh
+// (combo_dirs_all) keeps the same list for the shell scripts of CI; combos_dirs_test.go fails when the two differ.
+var comboDirs = []string{dirArg, dirRet, dirXmod, dirAsync}
+
+// keyedDirs are the directions that a key names ("<lang>:<dir>", see dirKey): every one but dirArg, whose key is the language itself.
+func keyedDirs() []string { return comboDirs[1:] }
 
 // comboRoot is comboDir of a direction: combos/<lang> for dirArg, combos/<lang>/return for dirRet, combos/<lang>/xmod for dirXmod (rivus-bench v0.18.0).
 func comboRoot(bench, lang, dir string) string {
@@ -171,7 +179,7 @@ func rustComboLang(ws string) Lang {
 // while rivus reads the crate fails the run, see scripts/bench/rust-lockfiles.sh). The checkout itself is not written.
 func rustComboWorkspace(bench, tmp, dir string) (string, error) {
 	ws := filepath.Join(tmp, "rust-combos")
-	if dir == dirRet || dir == dirXmod || dir == dirAsync {
+	if slices.Contains(keyedDirs(), dir) {
 		// the return direction (rivus-bench v0.13.0), the other module (v0.18.0) and the async contexts (v0.21.0) have fixtures of their own, with the same layout and names: a workspace of
 		// its own each (one run measures every direction, and the copies must not overwrite each other)
 		ws += "-" + dir

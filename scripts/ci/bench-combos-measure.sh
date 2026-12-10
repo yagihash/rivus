@@ -12,6 +12,7 @@
 # The tables of the combos (summary.md: the section of the combos, per language and context) are printed to the log too: CI keeps no file of this job.
 # A measurement that classified no flow row of a language with a ground truth of the combos fails (bench-combos.sh fails too when a language is not reported).
 source "$(dirname "$0")/lib.sh"
+source "$(dirname "$0")/combo-dirs.sh"
 out=${1:-bench-out/combos}
 rm -rf "$out"
 export BENCH_LANGS=${BENCH_LANGS:-go,dart}
@@ -33,7 +34,7 @@ for l in "${langs[@]}"; do
     continue
   fi
   # a direction that the job measures: a language with no ground truth in it is named in no_truth as "<lang>:<dir>" (the second column of combo-rows.tsv is dir)
-  for d in arg ret xmod async; do
+  for d in $(combo_dirs_all); do
     [ "$BENCH_COMBOS_DIR" = both ] || [ "$BENCH_COMBOS_DIR" = "$d" ] || continue
     key=$l
     [ "$d" = arg ] || key=$l:$d

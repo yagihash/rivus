@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"slices"
 	"io"
 	"os"
 	"strings"
@@ -84,8 +85,9 @@ func parseComboDirs(s string) ([]string, error) {
 	switch s {
 	case "both":
 		return nil, nil
-	case dirArg, dirRet, dirXmod, dirAsync:
+	}
+	if slices.Contains(comboDirs, s) {
 		return []string{s}, nil
 	}
-	return nil, fmt.Errorf("-dir %q must be arg, ret, xmod, async or both", s)
+	return nil, fmt.Errorf("-dir %q must be %s or both", s, strings.Join(comboDirs, ", "))
 }

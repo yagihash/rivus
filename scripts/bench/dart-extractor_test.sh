@@ -31,6 +31,7 @@ got=$(run RUNNER_TEMP="$t/tmp") && [ "$got" = "$t/tmp/rivus-bench-cache/dart/riv
 r=$t/repo
 mkdir -p "$r/scripts/bench" "$r/extractor/dart" "$t/bench"
 cp scripts/bench/flow.sh scripts/bench/dart-extractor.sh "$r/scripts/bench/"
+mkdir -p "$r/scripts/ci"; cp scripts/ci/combo-dirs.sh "$r/scripts/ci/"
 printf '#!/bin/sh\n' > "$r/rivus"
 chmod +x "$r/rivus"
 git -C "$r" init -q && git -C "$r" -c core.hooksPath=/dev/null -c user.name=t -c user.email=t@t commit -q --allow-empty -m t

@@ -117,7 +117,7 @@ func withRet(langs []string, base CombosRatchetFile, now comboMeasured) []string
 	}
 	out := slices.Clone(langs)
 	for _, l := range langs {
-		for _, dir := range []string{dirRet, dirXmod, dirAsync} {
+		for _, dir := range keyedDirs() {
 			k := dirKey(l, dir)
 			_, inNow := now.File[k]
 			if base[k].has(now.Default) || inNow || slices.Contains(now.NoTruth, k) || slices.Contains(now.NoRows, k) {
@@ -243,7 +243,7 @@ func CheckCombosRatchet(base CombosRatchetFile, now comboMeasured, langs []strin
 func checkCombosRatchetDir(base CombosRatchetFile, now comboMeasured, langs []string, dir string) []string {
 	var bad []string
 	switch {
-	case (dir == dirRet || dir == dirXmod || dir == dirAsync) && langs != nil:
+	case slices.Contains(keyedDirs(), dir) && langs != nil:
 		langs = slices.Clone(langs)
 		for i, l := range langs {
 			langs[i] = dirKey(l, dir)
