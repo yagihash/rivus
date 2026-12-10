@@ -32,4 +32,7 @@ fn main() {
     elem_field::held_reference();
     elem_field::iter_mut_other_clean();
     elem_field::held_reference_other_clean();
+    elem_field::iter_mut_for_each();
+    elem_field::for_in_mut_ref();
+    elem_field::cloned_copy_clean();
 }

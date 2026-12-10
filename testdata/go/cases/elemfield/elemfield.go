@@ -135,3 +135,31 @@ func RangeOtherC() {
 	}
 	lib.Sink(by.F) // @sink(none)
 }
+
+// IdxValueF: the elements of a slice of structs are written in place through the index.
+func IdxValueF() {
+	bs := make([]Box, 1)
+	for i := range bs {
+		bs[i].F = lib.Source() // @source(idxvalue)
+	}
+	lib.Sink(bs[0].F) // @sink(idxvalue)
+}
+
+// RangeCopyC: the loop variable of a range over structs is a copy, so the write does not reach the slice.
+func RangeCopyC() {
+	bs := make([]Box, 1)
+	for _, b := range bs {
+		b.F = lib.Source()
+	}
+	lib.Sink(bs[0].F) // @sink(none)
+}
+
+// RangeCopyViaIdxF: the copy is stored back into the slice.
+func RangeCopyViaIdxF() {
+	bs := make([]Box, 1)
+	for i, b := range bs {
+		b.F = lib.Source() // @source(rangecopyidx)
+		bs[i] = b
+	}
+	lib.Sink(bs[0].F) // @sink(rangecopyidx)
+}
