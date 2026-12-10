@@ -27,7 +27,7 @@ func TestAddAndItsLookAheadsAgree(t *testing.T) {
 	}
 	plainAt := func(s *state, l Loc, e Elem) {
 		cm := s.cellsOf(l.Root)
-		p, _ := pathTrunc(l.Path, s.eng.opts.K)
+		p, _ := pathTruncFree(l.Path, s.eng.opts.K, maxElemSegs)
 		if cm[p] == nil {
 			cm[p] = Set{}
 		}

@@ -33,11 +33,11 @@ func TestPathTruncCountsTheCapStepsItKeeps(t *testing.T) {
 		// more than k+maxCapSegs steps: cut at k, as before
 		{"/cap:h/cap:h:0/a/b/c/d", "/cap:h/cap:h:0/a", true},
 	} {
-		got, cut := pathTrunc(tc.p, k)
+		got, cut := pathTruncFree(tc.p, k, maxElemSegs)
 		if got != tc.want || cut != tc.cut {
 			t.Errorf("pathTrunc(%q, %d) = %q, %v; want %q, %v", tc.p, k, got, cut, tc.want, tc.cut)
 		}
-		if again, cut2 := pathTrunc(got, k); again != got || cut2 {
+		if again, cut2 := pathTruncFree(got, k, maxElemSegs); again != got || cut2 {
 			t.Errorf("pathTrunc(%q, %d) = %q, %v: cutting %q again changes it", got, k, again, cut2, got)
 		}
 	}
@@ -48,5 +48,29 @@ func TestPathTruncFreeWithoutAllowance(t *testing.T) {
 	got, cut := pathTruncFree("/files/*/[]/Content", 3, 0)
 	if got != "/files/*/[]" || !cut {
 		t.Errorf("pathTruncFree = %q, %v; want %q, true", got, cut, "/files/*/[]")
+	}
+}
+
+// At depth 0 nothing is free (a coarsened function, -dep-k 0).
+func TestPathTruncDepthZeroCutsElemSteps(t *testing.T) {
+	if got, cut := pathTruncFree("/*/[]/*", 0, maxElemSegs); got != "" || !cut {
+		t.Errorf("pathTruncFree = %q, %v; want \"\", true", got, cut)
+	}
+}
+
+// The /cap: steps are free under the condition they have without "*" and "[]": the path without the free steps is within
+// k+maxCapSegs. Else the path is cut at k as before.
+func TestPathTruncCapStepsOfAPathWithElemSteps(t *testing.T) {
+	for _, tc := range []struct {
+		p, want string
+		k       int
+	}{
+		{"/cap:a/cap:b/x/y/z/w", "/cap:a", 1},
+		{"/cap:a/cap:b/*/x/y/z/w", "/cap:a", 1},
+		{"/cap:a/cap:b/*/x/y", "/cap:a/cap:b/*/x/y", 2},
+	} {
+		if got, _ := pathTruncFree(tc.p, tc.k, maxElemSegs); got != tc.want {
+			t.Errorf("pathTruncFree(%q, %d) = %q, want %q", tc.p, tc.k, got, tc.want)
+		}
 	}
 }

@@ -265,7 +265,7 @@ func pathJoin(p, seg string) string { return p + "/" + seg }
 
 func pathDepth(p string) int { return strings.Count(p, "/") }
 
-// pathTrunc cuts p to its first k steps. The steps of the values that closures captured (/cap:, capcells.go) do not count,
+// pathTruncFree cuts p to its first k steps. The steps of the values that closures captured (/cap:, capcells.go) do not count,
 // up to maxCapSegs of them, and only those among the steps that are kept: a /cap: step below the k-th step does not let
 // one more other step stay (capTrunc). A path of more than k+maxCapSegs steps is cut at k, as before.
 //
@@ -274,14 +274,16 @@ func pathDepth(p string) int { return strings.Count(p, "/") }
 // first field it is read for, and the limit was meant to bound how far down the fields go. They do not count either, up
 // to maxElemSegs of them (elemTrunc; only in Go, see freeElemSegs), so that a path of the fields that is within k is not cut for the steps it takes
 // to get to them. The allowance is bounded, so a recursive structure (a list, a tree) is still cut.
-func pathTrunc(p string, k int) (string, bool) { return pathTruncFree(p, k, maxElemSegs) }
-
-// pathTruncFree is pathTrunc with the number of "*" and "[]" steps that do not count given (0: they count, as the other
-// steps do).
+//
+// elems is how many "*" and "[]" steps do not count (0: they count, as the other steps do). At depth 0 (a coarsened
+// function, -dep-k 0) none does: everything below the object is cut.
 func pathTruncFree(p string, k, elems int) (string, bool) {
 	d := pathDepth(p)
 	if d <= k {
 		return p, false
+	}
+	if k == 0 {
+		elems = 0
 	}
 	if elems > 0 && hasElemStep(p) {
 		return elemTrunc(p, k, elems)
@@ -300,7 +302,7 @@ func pathTruncFree(p string, k, elems int) (string, bool) {
 	return p[:idx], true
 }
 
-// maxElemSegs is how many "*" and "[]" steps of a path do not count in its depth (pathTrunc).
+// maxElemSegs is how many "*" and "[]" steps of a path do not count in its depth (pathTruncFree).
 const maxElemSegs = 3
 
 func hasElemStep(p string) bool {
@@ -309,7 +311,18 @@ func hasElemStep(p string) bool {
 
 // elemTrunc is pathTrunc of a path that has "*" or "[]" steps: it keeps the steps up to the (k+1)-th one that counts, the
 // first maxElemSegs of those steps and the first maxCapSegs /cap: steps not counting.
+//
+// The /cap: steps do not count under the condition they have without "*" and "[]" (pathTruncFree): the path without the
+// steps that do not count is not longer than k+maxCapSegs. Else they count as the other steps do.
 func elemTrunc(p string, k, maxElems int) (string, bool) {
+	rest, free := pathDepth(p), maxElems
+	for _, seg := range strings.Split(p[1:], "/") {
+		if (seg == "*" || seg == "[]") && free > 0 {
+			free--
+			rest--
+		}
+	}
+	capsFree := rest <= k+maxCapSegs
 	caps, elems, n := 0, 0, 0
 	for i := 0; i < len(p); {
 		end := len(p)
@@ -318,7 +331,7 @@ func elemTrunc(p string, k, maxElems int) (string, bool) {
 		}
 		seg := p[i+1 : end]
 		switch {
-		case strings.HasPrefix(seg, "cap:") && caps < maxCapSegs:
+		case capsFree && strings.HasPrefix(seg, "cap:") && caps < maxCapSegs:
 			caps++
 		case (seg == "*" || seg == "[]") && elems < maxElems:
 			elems++
