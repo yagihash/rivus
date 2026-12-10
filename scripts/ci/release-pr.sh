@@ -3,7 +3,7 @@
 #   1. the files that changed against the base are CHANGELOG.md and nothing else (the release PR changes nothing else: .tagpr has versionFile "-");
 #   2. the CI of the base commit (a push to main, workflow ci.yml) succeeded; if it is still running (or has not started), wait for it.
 # Usage: scripts/ci/release-pr.sh <base sha> <head sha>      Environment: GITHUB_REPOSITORY, GH_TOKEN (read of Actions), and for the tests:
-#   RELEASE_PR_REPO_DIR (the git directory; default: the repository), RELEASE_PR_WAIT (seconds to wait at most; default 900), RELEASE_PR_POLL (seconds between asks; default 20).
+#   RELEASE_PR_REPO_DIR (the git directory; default: the repository), RELEASE_PR_WAIT (seconds to wait at most; default 2400), RELEASE_PR_POLL (seconds between asks; default 20).
 # It prints the number of the files it looked at, the base commit and the conclusion of its CI; it fails when it could not look at anything.
 source "$(dirname "$0")/lib.sh"
 
@@ -13,7 +13,7 @@ case "$base$head" in *[!0-9a-f]*) die "the commits '$base' '$head' are not hashe
 repo=${GITHUB_REPOSITORY:-}
 [ -n "$repo" ] || die "GITHUB_REPOSITORY is empty"
 dir=${RELEASE_PR_REPO_DIR:-$ROOT}
-wait_max=${RELEASE_PR_WAIT:-900}
+wait_max=${RELEASE_PR_WAIT:-2400}
 poll=${RELEASE_PR_POLL:-20}
 
 # 1. the files
