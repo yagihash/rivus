@@ -72,6 +72,9 @@ func readStdTags(b []byte) ([]stdTag, error) {
 		if t.Kind == "" || t.Carry == "" || t.StdFunc == "" {
 			return nil, fmt.Errorf("line %d: no std_kind, carry or std_func: is this a row of stdlib/ (rivus-bench v0.15.0 or newer)?", n)
 		}
+		if t.ValueDependent && t.Carry != "none" {
+			return nil, fmt.Errorf("line %d: value_dependent is only for a row whose carry is none, not %q", n, t.Carry)
+		}
 		out = append(out, t)
 	}
 	return out, sc.Err()
