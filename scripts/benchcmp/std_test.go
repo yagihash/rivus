@@ -66,6 +66,18 @@ func TestReadStdTagsNeedsKind(t *testing.T) {
 	}
 }
 
+func TestReadStdTagsValueDependentNeedsCarryNone(t *testing.T) {
+	row := func(carry string) []byte {
+		return []byte(`{"std_kind":"strings","carry":"` + carry + `","std_func":"f","value_dependent":true}` + "\n")
+	}
+	if _, err := readStdTags(row("whole")); err == nil {
+		t.Fatal("value_dependent on a row with carry whole was read")
+	}
+	if _, err := readStdTags(row("none")); err != nil {
+		t.Fatalf("value_dependent on a row with carry none: %v", err)
+	}
+}
+
 // The comma and the space of the lists in the TSV and in the summary are the ones of strings.Join: a row's kinds are
 // joined with "," and the flags and the languages without truth with " ".
 func TestStdOutputJoins(t *testing.T) {

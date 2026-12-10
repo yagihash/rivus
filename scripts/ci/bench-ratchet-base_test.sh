@@ -9,7 +9,7 @@ cat >"$t/benchcmp" <<'EOS'
 #!/usr/bin/env bash
 echo "benchcmp $*"
 b=$3
-grep -q unused "$b" && echo "  WARNING: an entry of scripts/bench/loosen.json was not used (it does not match the base and this change; remove it): x"
+grep -q unused "$b" && echo "  WARNING: an entry of scripts/bench/loosen.json was not used (it does not match the base and this change, or it is for another pull request; remove it): x"
 grep -q bad "$b" && exit 3
 exit 0
 EOS
