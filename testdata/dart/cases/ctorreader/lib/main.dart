@@ -1,16 +1,14 @@
-import 'dart:async';
-
-// A constructor that starts a listener on a stream of the object it builds; what the listener is given is added later, by whoever
-// got the object. The sink is in the listener, and the flow is the caller's.
+// A constructor that starts a reader of a collection of the object it builds (a callback that is run over the elements the
+// collection holds); what the callback is given is added later, by whoever got the object. The sink is in the callback, and the
+// flow is the caller's.
 String source() => 'x';
 void sink(Object? o) {}
 
 class Bus {
-  final StreamController<String> ch = StreamController<String>(sync: true);
+  final List<String> items = [];
 
   Bus() {
-    final Stream<String> lines = ch.stream;
-    lines.listen(read);
+    items.forEach(read);
   }
 
   void read(String s) {
@@ -18,7 +16,7 @@ class Bus {
   }
 
   void put(String s) {
-    ch.add(s);
+    items.add(s);
   }
 }
 

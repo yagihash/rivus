@@ -50,3 +50,27 @@ func Own() {
 	close(b.ch)
 	<-b.done
 }
+
+type pair struct {
+	out  chan string
+	side chan string
+}
+
+func (p *pair) drain() {
+	for s := range p.side {
+		lib.Sink(s) // the sink of a cell of an object that is not the one that is returned
+	}
+}
+
+// newPair returns out, and starts a reader of the channel of a second object that it keeps to itself: no caller can fill it, and
+// the summary has no result for it to say.
+func newPair() *pair {
+	p := &pair{out: make(chan string), side: make(chan string)}
+	q := &pair{side: make(chan string)}
+	go q.drain()
+	return p
+}
+
+func Pair() {
+	_ = newPair()
+}
