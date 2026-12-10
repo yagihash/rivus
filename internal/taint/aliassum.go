@@ -305,5 +305,8 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
 // elemPointees are the pointees of the element cells of a list or a map: the objects that were put into it (Dart and Go; Rust does not
 // record the pointers that a container holds).
 func (s *state) elemPointees(slots []Loc) []Loc {
+	if s.eng.prog.HasEnv && !isDartFunc(s.fn.ID) {
+		return nil
+	}
 	return s.pointees(slots)
 }

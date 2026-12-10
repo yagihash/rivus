@@ -3,6 +3,7 @@ package taint
 import (
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
+	"strings"
 )
 
 // A pointer inside an interface value (Go).
@@ -78,6 +79,9 @@ func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 	// the pointer is held in the cell: a function that is given the cell (a parameter) says the write below its "/*", and its caller
 	// knows where the pointer in it points to (ptrAlias, mirror)
 	for _, l := range slots {
+		if !strings.HasSuffix(l.Path, "/[]") {
+			continue // a field: the cells below it are the object it holds, and every candidate of the call writes to its own
+		}
 		out = append(out, Loc{l.Root, l.Path + "/*" + path})
 	}
 	return out
@@ -85,7 +89,7 @@ func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 
 // ifaceSlots are the cells that the interface value v was loaded out of: a field, an element, or the step of a range.
 func (s *state) ifaceSlots(v *sg.Value) []Loc {
-	if v == nil || pointerLike(v) || v.Kind != sg.KResult || v.Instr == nil {
+	if v == nil || v.Class != ir.ClassInterface || v.Kind != sg.KResult || v.Instr == nil || isDartFunc(s.fn.ID) || s.eng.prog.HasEnv {
 		return nil
 	}
 	in := v.Instr

@@ -81,6 +81,9 @@ func (s *state) collectPtrStores() {
 // keepsPointer reports whether a store of the value (Go) is one that the cell may hold a pointer through: a pointer, an interface
 // value made of one, or a struct that may hold one (the cell holds a copy of it).
 func (s *state) keepsPointer(v *sg.Value) bool {
+	if isDartFunc(s.fn.ID) {
+		return pointerLike(v)
+	}
 	return pointerLike(v) || v != nil && (v.Class == ir.ClassStruct && s.mayHoldPointer(v) || len(ifacePointers(v)) > 0)
 }
 
