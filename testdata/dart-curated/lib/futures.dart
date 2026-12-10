@@ -22,7 +22,7 @@ void then_return() {
 void then_const() {
   final f = Future.value(source()); // @source(then-const)
   final g = f.then((v) => 'fixed');
-  g.then((w) => sink(w)); // @sink(none) @fp
+  g.then((w) => sink(w)); // @sink(none)
   f.then((v) => sink(v)); // @sink(then-const)
 }
 
