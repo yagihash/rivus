@@ -3,9 +3,9 @@ package main
 import (
 	"flag"
 	"fmt"
-	"slices"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 )
