@@ -2,7 +2,7 @@ package taint
 
 import "testing"
 
-// pathTrunc does not count the /cap: steps (the values that closures captured), up to maxCapSegs of them, among the steps
+// pathTruncFree does not count the /cap: steps (the values that closures captured), up to maxCapSegs of them, among the steps
 // that it keeps. A /cap: step below the k-th step does not let one more other step stay: the path that is kept has at most
 // k steps that count, and cutting it again does not change it.
 func TestPathTruncCountsTheCapStepsItKeeps(t *testing.T) {
@@ -35,10 +35,10 @@ func TestPathTruncCountsTheCapStepsItKeeps(t *testing.T) {
 	} {
 		got, cut := pathTruncFree(tc.p, k, maxElemSegs)
 		if got != tc.want || cut != tc.cut {
-			t.Errorf("pathTrunc(%q, %d) = %q, %v; want %q, %v", tc.p, k, got, cut, tc.want, tc.cut)
+			t.Errorf("pathTruncFree(%q, %d) = %q, %v; want %q, %v", tc.p, k, got, cut, tc.want, tc.cut)
 		}
 		if again, cut2 := pathTruncFree(got, k, maxElemSegs); again != got || cut2 {
-			t.Errorf("pathTrunc(%q, %d) = %q, %v: cutting %q again changes it", got, k, again, cut2, got)
+			t.Errorf("pathTruncFree(%q, %d) = %q, %v: cutting %q again changes it", got, k, again, cut2, got)
 		}
 	}
 }

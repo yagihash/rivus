@@ -358,6 +358,12 @@ func (rs *RuleSet) validate() error {
 		if p.FlowsUnlessBody && (len(p.NumericFlows) > 0 || len(p.Calls) > 0) {
 			return fmt.Errorf("%s: flows_unless_body leaves a callee whose body is read to that body alone, so it cannot have numeric_flows or calls (they would be applied there)", what)
 		}
+		// pure, reorders and boundary are applied to a callee whose body is read too (the engine reads them before flows_unless_body),
+		// so a row that says them with flows_unless_body would contradict it. The cut of a model that is not a built-in one is only
+		// recorded for the call (suppressedByCut) and changes nothing that flows, so it is not refused here.
+		if p.FlowsUnlessBody && (p.Pure || p.Reorders || p.Boundary != "") {
+			return fmt.Errorf("%s: flows_unless_body leaves a callee whose body is read to that body alone, so it cannot have pure, reorders or boundary (they would be applied there)", what)
+		}
 		if p.Boundary != "" && p.Boundary != BoundaryStoredData {
 			return fmt.Errorf("%s: unknown boundary %q (stored_data)", what, p.Boundary)
 		}

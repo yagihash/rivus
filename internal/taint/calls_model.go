@@ -127,7 +127,8 @@ func (s *state) applyModel(cc *callCtx) {
 		} else if len(p.Flows) > 0 && !(p.FlowsUnlessBody && s.calleeHasBody(cc)) {
 			// FlowsUnlessBody: a callee whose body is read says what happens (the join of calls.go reads the project's own; a path
 			// dependency of the workspace is one too, with the same impl): nothing is added here. The std types have no body: the
-			// model is theirs. Only Flows are skipped: NumericFlows below still apply
+			// model is theirs. Only Flows are skipped here: validation refuses a row with the flag that has NumericFlows, Calls, Pure, Reorders
+			// or Boundary, so nothing else of the row is applied to a callee with a body
 			s.applyFlows(cc, p.Flows, nil, "", modelRef(cc.sym, model.RolePropagator, p.Provenance))
 			if len(p.NumericFlows) == 0 || !s.eng.opts.NumericTaint {
 				s.noteNumericStopOfUncovered(cc, p.Flows)

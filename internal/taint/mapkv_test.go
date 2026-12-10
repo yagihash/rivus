@@ -12,7 +12,7 @@ func TestMapKeyAndValueApart(t *testing.T) { checkCase(t, "mapkv") }
 
 // The finding that is left in the memos shape is not a certain one: it carries the uncertainties of what it goes
 // through (the elements of the container, a library call with no model). The depth limit no longer cuts the path: the
-// "*" and "[]" steps do not count in it (pathTrunc).
+// "*" and "[]" steps do not count in it (pathTruncFree).
 func TestMapValueFindingIsUncertain(t *testing.T) {
 	res, _ := runCase(t, "mapkv")
 	n := 0

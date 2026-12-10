@@ -96,12 +96,17 @@ func TestRepoLoosenFileReads(t *testing.T) {
 	}
 }
 
-// A push has neither variable: no entry of the repository's file is used then.
+// A push has neither variable: no entry of a file is used then.
 func TestLoosenNothingWithoutPR(t *testing.T) {
 	t.Cleanup(resetLoosen)
 	t.Setenv("PR_NUMBER", "")
 	t.Setenv("BASE_SHA", "")
-	if err := useLoosen(filepath.Join("..", "bench", "loosen.json"), "programs-baseline.json"); err != nil {
+	path := filepath.Join(t.TempDir(), "loosen.json")
+	entry := `[{"file":"programs-baseline.json","lang":"go","program":"reqhandler","side":"flow","metric":"control_ok","from":3,"to":2,"pr":1065,"reason":"approved"}]`
+	if err := os.WriteFile(path, []byte(entry), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := useLoosen(path, "programs-baseline.json"); err != nil {
 		t.Fatal(err)
 	}
 	if len(loosenState.items) == 0 || loosened("go/reqhandler flow", "control_ok", 3, 2) {

@@ -55,8 +55,8 @@ type Propagator struct {
 	// that a call that has a callee whose body is read (the project's, or a dependency's) is told by that body alone: the model is not applied there.
 	// A trait method that the project implements (`PartialEq::eq`) is called through a generic as well, and what a model says
 	// of the callees outside the project must not be added to what an implementation of the project does with its arguments (a
-	// `PartialEq` that ignores a field). That is for the whole row, so a row with this flag has no NumericFlows and no Calls
-	// (validation refuses them): the engine would apply them to a callee with a body.
+	// `PartialEq` that ignores a field). That is for the whole row, so a row with this flag has no NumericFlows, Calls, Pure,
+	// Reorders or Boundary (validation refuses them): the engine would apply them to a callee with a body.
 	FlowsUnlessBody bool `yaml:"flows_unless_body"`
 	// Reorders says that the function moves the elements of the collections it is given (an insert, a remove, a sort): what a
 	// constant index named in them ("[k]") may be at another index after it. Its flows are still applied; a pure function

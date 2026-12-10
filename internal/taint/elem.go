@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 )
 
@@ -309,7 +308,7 @@ func hasElemStep(p string) bool {
 	return strings.Contains(p, "/*") || strings.Contains(p, "/[]")
 }
 
-// elemTrunc is pathTrunc of a path that has "*" or "[]" steps: it keeps the steps up to the (k+1)-th one that counts, the
+// elemTrunc is pathTruncFree of a path that has "*" or "[]" steps: it keeps the steps up to the (k+1)-th one that counts, the
 // first maxElemSegs of those steps and the first maxCapSegs /cap: steps not counting.
 //
 // The /cap: steps do not count under the condition they have without "*" and "[]" (pathTruncFree): the path without the
@@ -345,7 +344,7 @@ func elemTrunc(p string, k, maxElems int) (string, bool) {
 	return p, false
 }
 
-// capTrunc is pathTrunc of a path that has /cap: steps: it keeps the steps up to the (k+1)-th one that counts, the first
+// capTrunc is pathTruncFree of a path that has /cap: steps: it keeps the steps up to the (k+1)-th one that counts, the first
 // maxCapSegs /cap: steps not counting.
 func capTrunc(p string, k int) (string, bool) {
 	free, n := 0, 0
@@ -376,11 +375,11 @@ func pathHasPrefix(p, prefix string) bool {
 //   - Dart: a flow through a stage that holds closures that capture closures (the pipeline of the programs of rivus-bench) is
 //     found only through the cut cell, and is lost when the path is kept (match_caveat falls to uncertain_miss).
 func (s *state) freeElemSegs() int {
-	if s.fn != nil && ir.LangOf(ir.FuncID(s.fn.ID)) == "go" {
+	if s.isGo {
 		return maxElemSegs
 	}
 	return 0
 }
 
-// trunc is pathTrunc at the depth k of this function.
+// trunc is pathTruncFree at the depth k of this function.
 func (s *state) trunc(p string, k int) (string, bool) { return pathTruncFree(p, k, s.freeElemSegs()) }

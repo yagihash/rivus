@@ -270,11 +270,9 @@ jobs:
       # which is saved after the tests.
       - name: Compile the dependencies of testdata for the cache
         run: scripts/ci/go-packages.sh warm
-      # the same range as `gmake check` (make/10-check.mk)
+      # the same script as `gmake check` (make/10-check.mk)
       - name: gofmt
-        run: |
-          bad="$(gofmt -l cmd internal testdata scripts)"
-          if [ -n "$bad" ]; then echo "gofmt: not formatted:"; echo "$bad"; exit 1; fi
+        run: sh scripts/ci/gofmt-check.sh
       - name: Vet
         run: scripts/ci/go-packages.sh vet
       # The files for macOS of cmd/rivus (`*_darwin*.go`: the isolation) are built by no job on Linux: vet them for macOS (no cgo needed)
