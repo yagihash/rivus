@@ -29,7 +29,7 @@ esac
 # BENCH_COMBOS_DIR (default both): the direction of the combos to measure, arg, ret, xmod or async (CI measures each in a job of its own: scripts/ci/bench-combos-measure.sh)
 combos_dir=${BENCH_COMBOS_DIR:-both}
 source scripts/ci/combo-dirs.sh # combo_dirs_all: the one list of the directions
-[[ $combos_dir == both || " $(combo_dirs_all | tr '\n' ' ') " == *" $combos_dir "* ]] || { echo "error: BENCH_COMBOS_DIR must be both or one of: $(combo_dirs_all | tr '\n' ' ')" >&2; exit 1; }
+combo_dir_ok "$combos_dir" || { echo "error: BENCH_COMBOS_DIR must be both or one of: $(combo_dirs_all | tr '\n' ' ')" >&2; exit 1; }
 [ -x ./rivus ] || { echo "error: ./rivus is not built (make bench-flow builds it)" >&2; exit 1; }
 
 bench=$(scripts/bench/fetch.sh)

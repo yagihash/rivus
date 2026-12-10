@@ -5,6 +5,13 @@
 # combo_dirs_all: every direction there is (what -dir of `benchcmp combos` takes, one per line), the same list as comboDirs of scripts/benchcmp/combos_lang.go
 # (combos_dirs_test.go fails when they differ). A direction is added here, there and to the matrix of the job bench-combos in the same commit.
 combo_dirs_all() { printf '%s\n' arg ret xmod async; }
+# combo_dir_ok <value>: the value is both or exactly one line of combo_dirs_all (a whole-line match, so "arg ret" is not one).
+combo_dir_ok() {
+  local d
+  [[ $1 == both ]] && return 0
+  for d in $(combo_dirs_all); do [[ $1 == "$d" ]] && return 0; done
+  return 1
+}
 
 combo_dirs() {
   echo arg

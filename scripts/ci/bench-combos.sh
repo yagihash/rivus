@@ -21,7 +21,7 @@ benchcmp=${2:-}
 export BENCH_LANGS=${BENCH_LANGS:-go,dart}
 dir=${BENCH_COMBOS_DIR:-both}
 source "$(dirname "$0")/combo-dirs.sh"
-[[ $dir == both || " $(combo_dirs_all | tr '\n' ' ') " == *" $dir "* ]] || die "BENCH_COMBOS_DIR must be both or one of: $(combo_dirs_all | tr '\n' ' ')"
+combo_dir_ok "$dir" || die "BENCH_COMBOS_DIR must be both or one of: $(combo_dirs_all | tr '\n' ' ')"
 baseline=${BENCH_COMBOS_BASELINE:-scripts/bench/combos-baseline.json}
 case "${BENCH_FLOW_FLAGS:-numeric}" in
   numeric) def_arg=(); title="ラチェット(combos-baseline.json)" ;;
