@@ -141,6 +141,7 @@ type Engine struct {
 	// field check theirs against it: fieldsink.go).
 	// fields: the fields of each type (capcut.go)
 	fields         fieldIndex
+	holders        ptrHolderIndex // the structs that may hold a pointer (ptrholders.go)
 	fieldNamesOnce sync.Once
 	fieldNames     map[string]bool
 	// reach is what the program can reach from its entry points (nil: unknown).

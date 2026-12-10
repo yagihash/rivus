@@ -1,0 +1,59 @@
+package taint
+
+import (
+	"strings"
+	"sync"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// Struct values that may hold a pointer (Go).
+//
+// A struct value that is copied (loaded out of a cell, stored into one) takes the pointers inside it with it, so what is written
+// through a pointer in the copy is a write through the pointer in the original (copyOf). A struct whose fields are all plain values
+// (numbers, strings) has no pointer to write through, and a copy of it needs no such step: following it only makes summaries bigger.
+// The fields that the instructions of the program load and store tell which structs may hold a pointer: one whose field is a pointer,
+// a container, an interface, a function, another struct, or a type that has no class.
+
+type ptrHolderIndex struct {
+	once   sync.Once
+	byType map[ir.TypeID]bool
+}
+
+// holderType is the type of a struct value, the same for the struct and the pointer to it.
+func holderType(t ir.TypeID) ir.TypeID { return ir.TypeID(strings.TrimPrefix(string(t), "*")) }
+
+// mayHoldPointer reports whether a struct value of v's type may hold a pointer.
+func (s *state) mayHoldPointer(v *sg.Value) bool {
+	if v == nil || v.Type == "" {
+		return true
+	}
+	e := s.eng
+	e.holders.once.Do(func() {
+		e.holders.byType = map[ir.TypeID]bool{}
+		for _, fn := range e.prog.Funcs {
+			for _, b := range fn.Blocks {
+				for _, in := range b.Instrs {
+					if (in.Op != ir.OpFieldLoad && in.Op != ir.OpFieldStore) || len(in.Args) == 0 || in.Args[0] == nil {
+						continue
+					}
+					var fv *sg.Value
+					if in.Op == ir.OpFieldStore && len(in.Args) > 1 {
+						fv = in.Args[1]
+					} else if in.Op == ir.OpFieldLoad && len(in.Dsts) > 0 {
+						fv = in.Dsts[0]
+					}
+					if fv == nil {
+						continue
+					}
+					switch fv.Class {
+					case ir.ClassPointer, ir.ClassContainer, ir.ClassInterface, ir.ClassFunc, ir.ClassStruct, ir.ClassOther:
+						e.holders.byType[holderType(in.Args[0].Type)] = true
+					}
+				}
+			}
+		}
+	})
+	return e.holders.byType[holderType(v.Type)]
+}

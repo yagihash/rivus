@@ -185,7 +185,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		case OutParam:
 			if o.Index < len(argv) {
 				// an interface value made of a pointer: the write is to what the pointer points to as well
-				dsts = append(dsts, s.ifaceTargets(argv[o.Index], o.Path)...)
+				it := s.ifaceTargets(argv[o.Index], o.Path)
+				dsts = append(dsts, it...)
+				seeds = append(seeds, it...) // what these hold by pointer is written to as well
 				for _, l := range s.locs(argv[o.Index]) {
 					dsts = append(dsts, Loc{l.Root, l.Path + o.Path})
 					// a pointer held in a field of what was passed (the environment of a closure that captured a

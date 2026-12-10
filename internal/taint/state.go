@@ -103,11 +103,13 @@ type state struct {
 	// a value that is not a pointer (a closure's environment copied into the variable that holds it):
 	// the two make ptrAlias (ptrcells.go). Only in a program of a language that has closure environments.
 	ptrStores []*sg.Instr
-	valStores []*sg.Instr
-	ptrAlias  map[Loc]map[Loc]struct{}
-	copyOf    map[Loc][]Loc // a cell that holds a copy of a struct -> the cells it was copied from
-	locSet    map[*sg.Value]map[Loc]bool
-	locCache  map[*sg.Value][]Loc
+	// appendCalls are the calls of the builtin append whose elements are given as a slice (Go): ptrAlias follows the elements into the result
+	appendCalls []*sg.Instr
+	valStores   []*sg.Instr
+	ptrAlias    map[Loc]map[Loc]struct{}
+	copyOf      map[Loc][]Loc // a cell that holds a copy of a struct -> the cells it was copied from
+	locSet      map[*sg.Value]map[Loc]bool
+	locCache    map[*sg.Value][]Loc
 	// the function values seeded in this function (funccells.go)
 	funcSeeded map[*sg.Value]bool
 	// the closures made in this function, by the function they are (funccells.go)

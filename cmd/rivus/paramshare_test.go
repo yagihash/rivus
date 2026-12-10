@@ -160,33 +160,16 @@ func TestParamSourceNotWrittenBackIsLost(t *testing.T) {
 	t.Skip("known miss: the taint of a param source is not written back to the caller")
 }
 
-// TestParamSourceReachedThroughAnotherPointerIsLost: ctxstate with the caller's own
-// pointer to the shared object. handler writes c.Query into c.App.Last; reader gets the
-// App itself (reader(app)), not the Ctx. KNOWN MISS: the same object reaches the
-// two functions through two pointers, and rivus has no full pointer analysis (an accepted
-// approximation, not an effect of not writing a parameter source back). It was silent; since CORE-K the sink-only call
-// in reader is an unmodeled_library_call, which is a trace (in the curated project the same shape
-// stays silent: go-curated/api/alias.go). The trace is checked here.
-func TestParamSourceReachedThroughAnotherPointerIsLost(t *testing.T) {
+// TestParamSourceReachedThroughAnotherPointer: ctxstate with the caller's own pointer to the shared object. handler writes c.Query into
+// c.App.Last; reader gets the App itself (reader(app)), not the Ctx. The same object reaches the two functions through two pointers: the
+// pointer that Main keeps in the field (c.App = app) says where it points, so the write is to app as well.
+func TestParamSourceReachedThroughAnotherPointer(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
 	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "./cases/paramshare/ctxptr"), &rep); err != nil {
 		t.Fatal(err)
 	}
-	if len(rep.Findings) != 0 {
-		t.Fatalf("the known miss is found now (%d findings): make this test fail on a miss", len(rep.Findings))
+	if len(rep.Findings) != 1 {
+		t.Fatalf("%d findings, want the one from handler's c.Query to reader's a.Last", len(rep.Findings))
 	}
-	traced := false
-	for _, u := range rep.Uncertainties {
-		if strings.HasSuffix(u.Func, "ctxptr.handler") || strings.HasSuffix(u.Func, "ctxptr.reader") {
-			traced = true
-			if u.Kind != "unmodeled_library_call" {
-				t.Errorf("a trace of another kind (%s in %s): correct this test", u.Kind, u.Func)
-			}
-		}
-	}
-	if !traced {
-		t.Error("no trace now: it was an unmodeled_library_call in reader (CORE-K); if it went, the miss is silent again")
-	}
-	t.Skip("known miss (trace: unmodeled_library_call): one object reached through two pointers (handler(c) writes c.App.Last, reader(app) reads it)")
 }

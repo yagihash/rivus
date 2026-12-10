@@ -169,18 +169,23 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 // element (loadCopies).
 func (s *state) collectAliasCalls() {
 	s.aliasCalls, s.funcLoads, s.mapLists = s.aliasCalls[:0], s.funcLoads[:0], s.mapLists[:0]
-	if !isDartFunc(s.fn.ID) {
+	dart := isDartFunc(s.fn.ID)
+	if !dart && s.eng.prog.HasEnv {
 		return
 	}
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
-			if (in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassFunc {
+			if dart && (in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassFunc {
 				s.funcLoads = append(s.funcLoads, in)
 			}
-			if in.Op == ir.OpCall && in.Callee != nil && elemKeepers[in.Callee.Symbol] && len(in.Dsts) > 0 && pointerLike(in.Dsts[0]) && mapValuesOwner(in.Dsts[0]) != nil {
+			if !dart && (in.Op == ir.OpLoad || in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassStruct && s.mayHoldPointer(in.Dsts[0]) {
+				// (Go: a struct value that may hold a pointer, loaded out of a cell: a copy of it)
+				s.funcLoads = append(s.funcLoads, in)
+			}
+			if dart && in.Op == ir.OpCall && in.Callee != nil && elemKeepers[in.Callee.Symbol] && len(in.Dsts) > 0 && pointerLike(in.Dsts[0]) && mapValuesOwner(in.Dsts[0]) != nil {
 				s.mapLists = append(s.mapLists, in)
 			}
-			if in.Op == ir.OpCall && in.Callee != nil && (in.StaticID != "" || len(in.Candidates) == 1) {
+			if dart && in.Op == ir.OpCall && in.Callee != nil && (in.StaticID != "" || len(in.Candidates) == 1) {
 				s.aliasCalls = append(s.aliasCalls, in)
 			}
 		}
@@ -257,7 +262,9 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 func (s *state) loadCopies() (changed bool) {
 	for _, in := range s.funcLoads {
 		var srcs []Loc
-		if in.Op == ir.OpFieldLoad {
+		if in.Op == ir.OpLoad {
+			srcs = s.loadAddr(in)
+		} else if in.Op == ir.OpFieldLoad {
 			srcs = suffix(s.locs(in.Args[0]), in.IR.Field)
 		} else {
 			srcs = s.elemLocs(in, s.locs(in.Args[0]), false)
@@ -304,10 +311,10 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
 	return out
 }
 
-// elemPointees are the pointees of the element cells of a list or a map: the objects that were put into it (Dart only; the lists of
-// the other languages hold the pointers they were given as cells, and nothing tells where they came from).
+// elemPointees are the pointees of the element cells of a list or a map: the objects that were put into it (Dart and Go; Rust does not
+// record the pointers that a container holds).
 func (s *state) elemPointees(slots []Loc) []Loc {
-	if !isDartFunc(s.fn.ID) {
+	if s.eng.prog.HasEnv && !isDartFunc(s.fn.ID) {
 		return nil
 	}
 	return s.pointees(slots)
