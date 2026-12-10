@@ -198,6 +198,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					}
 				}
 			}
+			dsts = append(dsts, s.mapCallbackDsts(cc, o)...)
+			if o.Index < len(argv) {
+				dsts = append(dsts, s.mapValuesArgDsts(argv[o.Index], o)...)
+			}
 			if cc.rd != nil {
 				for _, l := range cc.rd.writes[o.Index] {
 					dsts = append(dsts, Loc{l.Root, l.Path + o.Path})

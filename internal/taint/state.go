@@ -97,6 +97,7 @@ type state struct {
 	charCount    int         // a value read as an element of a string, bytes or runes (any element: a parameter's too)
 	stores       []*sg.Instr // the stores of the function (aliasLocs looks for what a cell holds)
 	aliasCalls   []*sg.Instr // the calls whose summary may say an alias (aliassum.go)
+	mapLists     []*sg.Instr // the calls that make a list of the objects of `m.values` (mapvalues.go)
 	funcLoads    []*sg.Instr // the loads of a function value out of a field or an element (loadCopies)
 	// ptrStores are the stores (store, field_store) of a pointer into a cell, and valStores the stores of
 	// a value that is not a pointer (a closure's environment copied into the variable that holds it):

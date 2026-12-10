@@ -186,7 +186,7 @@ const aliasCheckEvery = 4096
 // loops count their steps and look at the clock now and then, like the rest of the function's analysis
 // (-timeout, -func-timeout).
 func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
-	if len(s.ptrStores) == 0 && len(s.appendCalls) == 0 && len(s.valStores) == 0 && len(s.capMakes) == 0 && len(s.aliasCalls) == 0 && len(s.funcLoads) == 0 {
+	if len(s.ptrStores) == 0 && len(s.appendCalls) == 0 && len(s.valStores) == 0 && len(s.capMakes) == 0 && len(s.aliasCalls) == 0 && len(s.funcLoads) == 0 && len(s.mapLists) == 0 {
 		return false, true
 	}
 	steps := 0
@@ -196,6 +196,9 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 		changed = true
 	}
 	if s.loadCopies() {
+		changed = true
+	}
+	if s.mapListAliases() {
 		changed = true
 	}
 	// the steps of the closure values that hold a variable captured by reference (capcells.go)

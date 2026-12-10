@@ -168,7 +168,7 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 // collectAliasCalls lists the calls whose summary may say an alias, and the loads of a function value out of a field or an
 // element (loadCopies).
 func (s *state) collectAliasCalls() {
-	s.aliasCalls, s.funcLoads = s.aliasCalls[:0], s.funcLoads[:0]
+	s.aliasCalls, s.funcLoads, s.mapLists = s.aliasCalls[:0], s.funcLoads[:0], s.mapLists[:0]
 	dart := isDartFunc(s.fn.ID)
 	if !dart && s.eng.prog.HasEnv {
 		return
@@ -181,6 +181,9 @@ func (s *state) collectAliasCalls() {
 			if !dart && (in.Op == ir.OpLoad || in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassStruct && s.mayHoldPointer(in.Dsts[0]) {
 				// (Go: a struct value that may hold a pointer, loaded out of a cell: a copy of it)
 				s.funcLoads = append(s.funcLoads, in)
+			}
+			if dart && in.Op == ir.OpCall && in.Callee != nil && elemKeepers[in.Callee.Symbol] && len(in.Dsts) > 0 && pointerLike(in.Dsts[0]) && mapValuesOwner(in.Dsts[0]) != nil {
+				s.mapLists = append(s.mapLists, in)
 			}
 			if dart && in.Op == ir.OpCall && in.Callee != nil && (in.StaticID != "" || len(in.Candidates) == 1) {
 				s.aliasCalls = append(s.aliasCalls, in)
