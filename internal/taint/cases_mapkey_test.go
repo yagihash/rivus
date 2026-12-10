@@ -121,3 +121,38 @@ func TestCaseMapKeyIncrement(t *testing.T) {
 		}
 	}
 }
+
+// In a function the order is not looked at in, a read of a map that has no delete keeps its cells while the function has another
+// map with a delete (mayBeDeletedMap): UntouchedKeyF finds the key that holds the source with no note, and UntouchedOtherKeyC does not
+// find the other key. Were every read of such a function taken to read any element, the second would be found.
+func TestCaseMapKeyUntouchedMapWithoutOrder(t *testing.T) {
+	old := maxOrderBlocks
+	maxOrderBlocks = 0
+	defer func() { maxOrderBlocks = old }()
+	prog := loadIR(t, testutil.Testdata(), "./cases/mapkey/...")
+	rules := testutil.Rules(t)
+	rules.Expand(prog.gossa, 0)
+	st := prog.sites(rules)
+	got := map[string]string{}
+	for _, f := range prog.engine(st, rules, DefaultOptions()).Run().Findings {
+		name := f.Source.Func[strings.LastIndex(f.Source.Func, ".")+1:]
+		if !strings.HasPrefix(name, "Untouched") {
+			continue
+		}
+		k := "F"
+		for _, u := range f.Uncertainties {
+			if u.Kind == KindContainerImprecision {
+				k = "U"
+			}
+		}
+		if got[name] != "U" {
+			got[name] = k
+		}
+	}
+	if _, ok := got["UntouchedOtherKeyC"]; ok {
+		t.Errorf("UntouchedOtherKeyC: the map with no delete was read as any element (a flow that is not there is reported)")
+	}
+	if got["UntouchedKeyF"] != "F" {
+		t.Errorf("UntouchedKeyF: want a finding with no container_element_imprecision, got %q", got["UntouchedKeyF"])
+	}
+}
