@@ -118,6 +118,7 @@ type state struct {
 	// cutNames: for each cell that a write was cut to, the names of the last field that the cut dropped (capcut.go)
 	cutNames   map[cutKey]map[string]bool
 	cutCells   map[Loc]bool
+	uncutKeys  map[cutKey]bool             // elements written whole to a cell as deep as a cut path (capcut.go)
 	capAlias   map[string]map[Loc]struct{} // the step of the closure values -> the variable it captured by reference
 	capVals    map[capKey][]*sg.Value
 	capLocs    map[*sg.Value][]Loc
@@ -297,6 +298,8 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 	t.loc.Path, t.trunc = pathTrunc(l.Path, s.k())
 	if t.trunc && create {
 		s.noteCut(l.Path, t.loc.Path, l.Root, t.e)
+	} else if create {
+		s.noteUncut(t.loc, t.e)
 	}
 	if create {
 		cm := s.cellsOf(l.Root)
