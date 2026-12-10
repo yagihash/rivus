@@ -54,7 +54,7 @@ func asyncLang(l Lang, bench, tmp string) (Lang, error) {
 	return Lang{}, fmt.Errorf("combos/%s/async has a ground truth, and benchcmp does not know how to run its fixtures yet", l.Name)
 }
 
-// asyncUnit is one analysis of a fixture of the async combos: the rows of one direction.
+// asyncPart is one analysis of a fixture of the async combos: the rows of one direction (its unit is named by asyncUnit).
 type asyncPart struct {
 	unit    string
 	keep    []Truth
