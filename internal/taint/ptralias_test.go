@@ -7,8 +7,8 @@ import (
 )
 
 // A finding whose path goes through a write via a pointer that rivus approximates by aliasing (ptrAlias) carries the pointer_alias
-// note; a finding in the same program whose path does not, carries none. The program is Go, with sg.Program.HasEnv turned on (the
-// closure environments of Rust): the pointer in the field is held in the cell, as it is for a Go struct.
+// note; a finding in the same program whose path does not, carries none. The program is Go, run with sg.Program.HasEnv
+// on (the closure environments of Rust) and off (Go as it is).
 func TestPointerAliasNoteOnlyOnThePathThatUsedTheAlias(t *testing.T) {
 	run := func(hasEnv bool) *Result {
 		prog := loadIR(t, testutil.Testdata(), "./cases/ptralias/...")
@@ -33,11 +33,13 @@ func TestPointerAliasNoteOnlyOnThePathThatUsedTheAlias(t *testing.T) {
 		}
 		return
 	}
-	res := run(true)
-	if found, noted := noteOf(res, "ThroughSlot"); !found || !noted {
-		t.Errorf("ThroughSlot: found %v, pointer_alias %v: the flow is the aliasing's, and says so", found, noted)
-	}
-	if found, noted := noteOf(res, "Direct"); !found || noted {
-		t.Errorf("Direct: found %v, pointer_alias %v: no aliasing in its path", found, noted)
+	for _, hasEnv := range []bool{true, false} {
+		res := run(hasEnv)
+		if found, noted := noteOf(res, "ThroughSlot"); !found || !noted {
+			t.Errorf("HasEnv=%v ThroughSlot: found %v, pointer_alias %v: the flow is the aliasing's, and says so", hasEnv, found, noted)
+		}
+		if found, noted := noteOf(res, "Direct"); !found || noted {
+			t.Errorf("HasEnv=%v Direct: found %v, pointer_alias %v: no aliasing in its path", hasEnv, found, noted)
+		}
 	}
 }

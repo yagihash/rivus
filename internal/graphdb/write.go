@@ -436,7 +436,6 @@ func (w *writer) funcRow(fid, symbol string, pos ir.Pos, body bool, fn *sg.Func,
 	return id, nil
 }
 
-// callSite adds a call and the edges from it, and returns its row and the number of edges.
 // foundText is the found_callees column: the IDs, one on each line (an ID has no newline), and NULL for none.
 func foundText(ids []ir.FuncID, unknown bool) any {
 	if len(ids) == 0 || !unknown {
@@ -449,6 +448,7 @@ func foundText(ids []ir.FuncID, unknown bool) any {
 	return strings.Join(s, "\n")
 }
 
+// callSite adds a call and the edges from it, and returns its row and the number of edges.
 func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, error) {
 	pos := in.Pos
 	if pos.File == "" {
