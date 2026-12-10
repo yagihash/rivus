@@ -118,3 +118,43 @@ func TestGlobalWrittenByGoCalleeHasGlobalNote(t *testing.T) {
 		t.Error("GlobalGoU: no finding")
 	}
 }
+
+// A `go` statement's note is taken off where the sink reads a copy that the statement made (gocopied.go): a string, or the
+// element of a channel with one send; it stays where the value is shared across the goroutine boundary.
+func TestGoNoteOffForCopies(t *testing.T) {
+	prog := loadIR(t, testutil.Testdata(), "./cases/seqorder/...")
+	rules := testutil.Rules(t)
+	rules.Expand(prog.gossa, 0)
+	res := prog.engine(prog.sites(rules), rules, DefaultOptions()).Run()
+	found := map[string]bool{}
+	concurrency := map[string]bool{}
+	for _, f := range res.Findings {
+		if !strings.Contains(f.Sink.Func, "seqorder.") {
+			continue
+		}
+		name := f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]
+		found[name] = true
+		for _, u := range f.Uncertainties {
+			if u.Kind == KindConcurrency {
+				concurrency[name] = true
+			}
+		}
+	}
+	for _, n := range []string{"copyA", "copyC", "copyL"} {
+		if !found[n] {
+			t.Errorf("%s: no finding", n)
+		} else if concurrency[n] {
+			t.Errorf("%s: a copied argument still has the note of the go statement", n)
+		}
+	}
+	for _, n := range []string{"GoKeepD", "GoKeepE", "GoKeepF", "keepG", "keepH", "keepI", "keepK", "GoKeepB$1"} {
+		if !found[n] {
+			t.Errorf("%s: no finding", n)
+		} else if !concurrency[n] {
+			t.Errorf("%s: no note of the go statement", n)
+		}
+	}
+	if found["copyJ"] {
+		t.Errorf("copyJ: a finding for a value written after the go statement")
+	}
+}
