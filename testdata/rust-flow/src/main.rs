@@ -1,4 +1,5 @@
 mod assign_op;
+mod elem_field;
 mod lazy_bool;
 mod slice;
 mod thread;
@@ -26,4 +27,9 @@ fn main() {
     lazy_bool::or_left();
     lazy_bool::derived_eq_first_field();
     lazy_bool::and_clean();
+    elem_field::iter_mut_field();
+    elem_field::iter_mut_in_callee();
+    elem_field::held_reference();
+    elem_field::iter_mut_other_clean();
+    elem_field::held_reference_other_clean();
 }

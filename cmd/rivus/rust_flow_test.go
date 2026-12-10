@@ -28,7 +28,7 @@ func TestRustFlowSyntaxes(t *testing.T) {
 		t.Fatalf("the extractor failed: %v", err)
 	}
 	c := checkCuratedIROpts(t, dir, stream, ".rs", annotOpts{extraArgs: []string{"-numeric-taint"}})
-	if c.detect != 10 || c.quiet != 5 {
-		t.Errorf("want ten flows to find and five sinks to keep quiet, got %+v", c)
+	if c.detect != 13 || c.quiet != 7 {
+		t.Errorf("want thirteen flows to find and seven sinks to keep quiet, got %+v", c)
 	}
 }
