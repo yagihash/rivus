@@ -310,12 +310,13 @@ func starGenerator(v *sg.Value) *sg.Func {
 
 // delegate is the function a call reaches when that is one function: a static call, or a call of a function value (a local
 // function that another captured) that one function flows to. It is nil otherwise, and nil also when the call is a function value
-// whose candidates are only some of the functions it may reach (ValuePartial): one candidate is then not the whole.
+// that has a ValueLimit of any kind (ValuePartial, candidate_limit, ...): its candidates are then not the whole, and a limit that
+// is added later is safe too.
 func delegate(call *sg.Instr) *sg.Func {
 	if call.Static != nil {
 		return call.Static
 	}
-	if call.Callee != nil && call.Callee.Kind == ir.CalleeValue && call.Callee.ValueLimit != ir.ValuePartial && len(call.CandidateFns) == 1 && len(call.Candidates) == 1 {
+	if call.Callee != nil && call.Callee.Kind == ir.CalleeValue && call.Callee.ValueLimit == "" && len(call.CandidateFns) == 1 && len(call.Candidates) == 1 {
 		return call.CandidateFns[0]
 	}
 	return nil
