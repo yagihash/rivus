@@ -166,8 +166,11 @@ extension PatternLowering on FnLower {
               if (src != null && i + after <= src.elements.length) {
                 // the length of the list is known: the element k of the rest is the element k + i of the list, in a new list
                 emit('alloc', dsts: [r], at: pos(e), more: {'type': typeId(p.matchedValueType), 'class': 'container'});
+                // typed by the element of the list that is matched (a value of `dynamic` is of class "other", which holds no object)
+                final mt = p.matchedValueType;
+                final elemType = mt is InterfaceType && mt.typeArguments.length == 1 ? mt.typeArguments.single : null;
                 for (var k = 0; k < src.elements.length - i - after; k++) {
-                  final x = tmp(null);
+                  final x = tmp(elemType);
                   emit('index_load', dsts: [x], args: [v, constant('int', '${i + k}', null, at)], at: pos(e), more: {'index': i + k + 1});
                   emit('index_store', args: [r, constant('int', '$k', null, at), x], at: pos(e), more: {'index': k + 1});
                 }
@@ -208,7 +211,8 @@ extension PatternLowering on FnLower {
     if (el != null) {
       return _readMember(this, el, base, f, null, at);
     }
-    final d = tmp(null);
+    // the member is not resolved: the type of the value is what the pattern of the field matches
+    final d = tmp(f.pattern.matchedValueType);
     emit('field_load', dsts: [d], args: [base], at: at, more: {'field': f.effectiveName ?? ''});
     return d;
   }
