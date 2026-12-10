@@ -39,9 +39,10 @@ var tables = map[string]table{
 }
 
 // Excluded are the names in the directory of an extractor that are not part of what it is made of: the tests, the products of a build, the
-// documents.
+// documents. ".claude" is the settings directory that an agent session started inside the extractor's directory leaves (it is not
+// committed): the test of this package reads the directory on disk, so without it that test fails on such a checkout. It is in both lists.
 var Excluded = map[string][]string{
-	"rust": {"test", "target", "README.md", "LICENSE", ".dockerignore"},
+	"rust": {"test", "target", "README.md", "LICENSE", ".dockerignore", ".claude"},
 	"dart": {"test", ".dart_tool", ".claude", "README.md", "dart_test.yaml"},
 }
 

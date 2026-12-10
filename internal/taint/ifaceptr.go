@@ -60,10 +60,10 @@ func collectIfacePointers(v *sg.Value, depth int, seen map[*sg.Value]bool, out [
 func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 	ptrs := ifacePointers(v)
 	slots := s.ifaceSlots(v)
-	held := s.pointees(slots)
 	if len(ptrs) == 0 && len(slots) == 0 {
 		return nil
 	}
+	held := s.pointees(slots)
 	if len(path) >= 2 && path[0] == '/' && path[1] == '*' && (len(path) == 2 || path[2] == '/') {
 		path = path[2:]
 	}
