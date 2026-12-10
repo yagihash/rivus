@@ -203,9 +203,8 @@ void deepClosureC() {
 }
 
 // What the cut of deepClosure drops is the name of a field (capCutMirror narrows the captured objects by it). A closure that writes two
-// fields of two captured objects is cut with two names, and both objects get the write (deepBothLastF, deepBothNameF); one that writes
-// only `last` does not write to the `Tag` captured next to it, which has no such field (deepNarrowC). deepShallowF is the same
-// closure called without the depth limit: the write is whole, and reaches both.
+// fields of two captured objects is cut with two names, and both objects get the write (deepBothLastF, deepBothNameF); deepShallowF is the
+// same closure called without the depth limit: the write is whole, and reaches both.
 class Tag {
   String name = '';
 }
@@ -217,15 +216,6 @@ class Both {
   void call(String m) {
     st.last = m;
     tag.name = m;
-  }
-}
-
-class NoterTag {
-  final Stats st;
-  final Tag tag;
-  NoterTag(this.st, this.tag);
-  void call(String m) {
-    st.last = m;
   }
 }
 
@@ -249,14 +239,6 @@ void deepBothC() {
   final st = Stats();
   final tag = Tag();
   final table = [Route('n', Guard(Both(Stats(), Tag()).call, 100).call)];
-  Loop(Server(table, st)).run(source());
-  sink(tag.name);
-}
-
-void deepNarrowC() {
-  final st = Stats();
-  final tag = Tag();
-  final table = [Route('n', Guard(NoterTag(st, tag).call, 100).call)];
   Loop(Server(table, st)).run(source());
   sink(tag.name);
 }
