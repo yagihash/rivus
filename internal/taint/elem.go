@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 )
 
@@ -271,15 +272,19 @@ func pathDepth(p string) int { return strings.Count(p, "/") }
 // The steps "*" (what a pointer or a reference points to) and "[]" (any element) are not fields: a layered value
 // (`s.files` a slice of pointers to structs, `h.in` a pointer to a slice) spends two or three steps on them before the
 // first field it is read for, and the limit was meant to bound how far down the fields go. They do not count either, up
-// to maxElemSegs of them (elemTrunc), so that a path of the fields that is within k is not cut for the steps it takes
+// to maxElemSegs of them (elemTrunc; only in Go, see freeElemSegs), so that a path of the fields that is within k is not cut for the steps it takes
 // to get to them. The allowance is bounded, so a recursive structure (a list, a tree) is still cut.
-func pathTrunc(p string, k int) (string, bool) {
+func pathTrunc(p string, k int) (string, bool) { return pathTruncFree(p, k, maxElemSegs) }
+
+// pathTruncFree is pathTrunc with the number of "*" and "[]" steps that do not count given (0: they count, as the other
+// steps do).
+func pathTruncFree(p string, k, elems int) (string, bool) {
 	d := pathDepth(p)
 	if d <= k {
 		return p, false
 	}
-	if hasElemStep(p) {
-		return elemTrunc(p, k)
+	if elems > 0 && hasElemStep(p) {
+		return elemTrunc(p, k, elems)
 	}
 	if d <= k+maxCapSegs && capAllowance(p) > 0 {
 		return capTrunc(p, k)
@@ -304,7 +309,7 @@ func hasElemStep(p string) bool {
 
 // elemTrunc is pathTrunc of a path that has "*" or "[]" steps: it keeps the steps up to the (k+1)-th one that counts, the
 // first maxElemSegs of those steps and the first maxCapSegs /cap: steps not counting.
-func elemTrunc(p string, k int) (string, bool) {
+func elemTrunc(p string, k, maxElems int) (string, bool) {
 	caps, elems, n := 0, 0, 0
 	for i := 0; i < len(p); {
 		end := len(p)
@@ -315,7 +320,7 @@ func elemTrunc(p string, k int) (string, bool) {
 		switch {
 		case strings.HasPrefix(seg, "cap:") && caps < maxCapSegs:
 			caps++
-		case (seg == "*" || seg == "[]") && elems < maxElemSegs:
+		case (seg == "*" || seg == "[]") && elems < maxElems:
 			elems++
 		default:
 			if n++; n > k {
@@ -350,3 +355,19 @@ func capTrunc(p string, k int) (string, bool) {
 func pathHasPrefix(p, prefix string) bool {
 	return prefix == "" || p == prefix || strings.HasPrefix(p, prefix+"/")
 }
+
+// freeElemSegs is how many "*" and "[]" steps of a path of the function do not count in its depth. Only Go has the allowance:
+//   - Rust: the copies of a container's elements (`iter().cloned().collect()`) are not told apart from the elements they were
+//     copied from, and a write that is kept whole at its deep cell reaches a read of the original (false positives of
+//     elem-write and of the collections of the standard library).
+//   - Dart: a flow through a stage that holds closures that capture closures (the pipeline of the programs of rivus-bench) is
+//     found only through the cut cell, and is lost when the path is kept (match_caveat falls to uncertain_miss).
+func (s *state) freeElemSegs() int {
+	if s.fn != nil && ir.LangOf(ir.FuncID(s.fn.ID)) == "go" {
+		return maxElemSegs
+	}
+	return 0
+}
+
+// trunc is pathTrunc at the depth k of this function.
+func (s *state) trunc(p string, k int) (string, bool) { return pathTruncFree(p, k, s.freeElemSegs()) }

@@ -42,3 +42,11 @@ func TestPathTruncCountsTheCapStepsItKeeps(t *testing.T) {
 		}
 	}
 }
+
+// With no allowance (Dart and Rust: freeElemSegs) the "*" and "[]" steps count as the other steps do.
+func TestPathTruncFreeWithoutAllowance(t *testing.T) {
+	got, cut := pathTruncFree("/files/*/[]/Content", 3, 0)
+	if got != "/files/*/[]" || !cut {
+		t.Errorf("pathTruncFree = %q, %v; want %q, true", got, cut, "/files/*/[]")
+	}
+}

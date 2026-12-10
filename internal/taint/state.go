@@ -297,7 +297,7 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 		t.charNote = true
 		e = t.e
 	}
-	t.loc.Path, t.trunc = pathTrunc(l.Path, s.k())
+	t.loc.Path, t.trunc = s.trunc(l.Path, s.k())
 	if t.trunc && create {
 		s.noteCut(l.Path, t.loc.Path, l.Root, t.e)
 	} else if create {
@@ -513,7 +513,7 @@ func (s *state) collectUncached(l Loc, lp string, wild bool) []found {
 			if e.Kind == Param {
 				// Without the bound a recursive structure would extend
 				// the path in every pass, forever.
-				tp, cut := pathTrunc(e.Path()+rest, s.k())
+				tp, cut := s.trunc(e.Path()+rest, s.k())
 				ext = ext.WithPath(tp)
 				isCut = cut
 			}
