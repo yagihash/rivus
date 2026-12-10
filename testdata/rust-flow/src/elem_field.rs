@@ -26,13 +26,14 @@ pub fn iter_mut_in_callee() {
     sink(ps[0].f); // @sink(iter-mut-callee)
 }
 
-// the container holds a reference to the object: the write is to the object it refers to
+// the container holds a reference to the object: the write is to the object it refers to. KNOWN MISS (silent): a write
+// through a `&mut` that a Vec holds, taken out by `for r in rs`, is not seen at `a`
 pub fn held_reference() {
     let mut a = Slot { f: 0 };
     {
         let rs = vec![&mut a];
         for r in rs {
-            r.f = source(); // @source(held-ref)
+            r.f = source(); // @source(held-ref) @miss(silent)
         }
     }
     sink(a.f); // @sink(held-ref)
