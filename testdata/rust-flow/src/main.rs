@@ -1,5 +1,6 @@
 mod assign_op;
 mod elem_field;
+mod fmt_dyn;
 mod lazy_bool;
 mod slice;
 mod thread;
@@ -27,6 +28,7 @@ fn main() {
     lazy_bool::or_left();
     lazy_bool::derived_eq_first_field();
     lazy_bool::and_clean();
+    lazy_bool::guard_written_clean();
     elem_field::iter_mut_field();
     elem_field::iter_mut_in_callee();
     elem_field::held_reference();
@@ -35,4 +37,11 @@ fn main() {
     elem_field::iter_mut_for_each();
     elem_field::for_in_mut_ref();
     elem_field::cloned_copy_clean();
+    fmt_dyn::dyn_ref();
+    fmt_dyn::dyn_send();
+    fmt_dyn::dyn_mut();
+    fmt_dyn::dyn_other_trait_clean();
+    fmt_dyn::dyn_display_clean();
+    fmt_dyn::fmt_table_generic();
+    fmt_dyn::fmt_table_trait_clean();
 }
