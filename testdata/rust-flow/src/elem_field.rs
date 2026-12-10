@@ -2,6 +2,7 @@
 // object is the one in the container, so the field is read from the holder.
 use crate::{sink, source};
 
+#[derive(Clone)]
 pub struct Slot {
     pub f: i64,
 }
@@ -60,4 +61,27 @@ pub fn held_reference_other_clean() {
         }
     }
     sink(b.f); // @sink(none)
+}
+
+pub fn iter_mut_for_each() {
+    let mut ps = vec![Slot { f: 0 }];
+    ps.iter_mut().for_each(|p| p.f = source()); // @source(iter-mut-for-each)
+    sink(ps[0].f); // @sink(iter-mut-for-each)
+}
+
+pub fn for_in_mut_ref() {
+    let mut ps = vec![Slot { f: 0 }];
+    for p in &mut ps {
+        p.f = source(); // @source(for-in-mut-ref)
+    }
+    sink(ps[0].f); // @sink(for-in-mut-ref)
+}
+
+// the control: `cloned()` copies the elements, so the write does not reach the vector
+pub fn cloned_copy_clean() {
+    let ps = vec![Slot { f: 0 }];
+    for mut p in ps.iter().cloned() {
+        p.f = source();
+    }
+    sink(ps[0].f); // @sink(none)
 }
