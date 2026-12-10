@@ -8,8 +8,8 @@
     "dynamic_dispatch": 163
   },
   "converged": true,
-  "passes": 1,
-  "reanalyses": 2802,
-  "summary_elems": 108893,
-  "largest_summary_elems": 322
+  "passes": 2,
+  "reanalyses": 3287,
+  "summary_elems": 137810,
+  "largest_summary_elems": 413
 }

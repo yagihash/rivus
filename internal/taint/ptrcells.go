@@ -35,26 +35,29 @@ import (
 func (s *state) collectPtrStores() {
 	s.ptrStores, s.valStores, s.ptrAlias, s.copyOf, s.capAlias = s.ptrStores[:0], s.valStores[:0], nil, nil, nil
 	hasEnv := s.eng.prog.HasEnv
-	dart := isDartFunc(s.fn.ID)
+	s.appendCalls = s.appendCalls[:0]
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
+			if !hasEnv && in.Op == ir.OpCall && in.Callee != nil && len(in.Dsts) > 0 && builtinName(in) == "append" && len(in.CallArgs()) > 1 && pointerLike(in.CallArgs()[1]) {
+				s.appendCalls = append(s.appendCalls, in)
+			}
 			var val *sg.Value
 			switch in.Op {
 			case ir.OpStore:
 				val = in.Args[1]
-				if !hasEnv && !(pointerLike(val) && isLocalCell(in.Args[0])) {
+				if !hasEnv && !(s.keepsPointer(val) && isLocalCell(in.Args[0])) {
 					continue
 				}
 			case ir.OpFieldStore:
 				val = in.Args[1]
-				if !hasEnv && !(dart && pointerLike(val)) {
+				if !hasEnv && !s.keepsPointer(val) {
 					continue
 				}
 			case ir.OpIndexStore:
 				// an object put into a list or a map (Dart): the cell holds a copy of it, and what a callee writes through the
 				// element is written to the object as well
 				val = in.Args[2]
-				if !dart || !pointerLike(val) {
+				if hasEnv || !s.keepsPointer(val) {
 					continue
 				}
 			default:
@@ -64,11 +67,21 @@ func (s *state) collectPtrStores() {
 				s.ptrStores = append(s.ptrStores, in)
 			} else if holdsPointers(val) {
 				s.valStores = append(s.valStores, in)
+				if len(ifacePointers(val)) > 0 {
+					// an interface value made of a pointer (Go): the cell holds the pointer too
+					s.ptrStores = append(s.ptrStores, in)
+				}
 			}
 		}
 	}
 	s.collectAliasCalls()
 	s.collectCapMakes()
+}
+
+// keepsPointer reports whether a store of the value (Go) is one that the cell may hold a pointer through: a pointer, an interface
+// value made of one, or a struct that may hold one (the cell holds a copy of it).
+func (s *state) keepsPointer(v *sg.Value) bool {
+	return pointerLike(v) || v != nil && (v.Class == ir.ClassStruct && s.mayHoldPointer(v) || len(ifacePointers(v)) > 0)
 }
 
 // isLocalCell reports whether the address is a variable of the function that the closures capture (an Alloc). Go has no
@@ -100,6 +113,20 @@ func storedValue(in *sg.Instr) *sg.Value {
 		return in.Args[2]
 	}
 	return in.Args[1]
+}
+
+// storedTargets are the places that the pointer a store puts into its cell points to: the places of the pointer, or of the
+// pointers that the interface value was made of.
+func (s *state) storedTargets(in *sg.Instr) []Loc {
+	v := storedValue(in)
+	if pointerLike(v) {
+		return s.locs(v)
+	}
+	var out []Loc
+	for _, p := range ifacePointers(v) {
+		out = append(out, s.locs(p)...)
+	}
+	return out
 }
 
 // slotsOf are the cells a store writes into.
@@ -156,7 +183,7 @@ const aliasCheckEvery = 4096
 // loops count their steps and look at the clock now and then, like the rest of the function's analysis
 // (-timeout, -func-timeout).
 func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
-	if len(s.ptrStores) == 0 && len(s.valStores) == 0 && len(s.capMakes) == 0 && len(s.aliasCalls) == 0 && len(s.funcLoads) == 0 {
+	if len(s.ptrStores) == 0 && len(s.appendCalls) == 0 && len(s.valStores) == 0 && len(s.capMakes) == 0 && len(s.aliasCalls) == 0 && len(s.funcLoads) == 0 {
 		return false, true
 	}
 	steps := 0
@@ -192,8 +219,26 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 			}
 		}
 	}
+	// append(xs, ys...): the pointers held in the elements of both are held in the elements of the result
+	for _, in := range s.appendCalls {
+		args := in.CallArgs()
+		for _, dst := range suffix(s.locs(in.Dsts[0]), "[]") {
+			for _, a := range args[:2] {
+				for _, src := range suffix(s.locs(a), "[]") {
+					for t := range s.ptrAlias[src] {
+						if steps++; steps%aliasCheckEvery == 0 && time.Now().After(limit) {
+							return changed, false
+						}
+						if s.addAlias(dst, t) {
+							changed = true
+						}
+					}
+				}
+			}
+		}
+	}
 	for _, in := range s.ptrStores {
-		targets := s.locs(storedValue(in))
+		targets := s.storedTargets(in)
 		if len(targets) == 0 {
 			continue
 		}

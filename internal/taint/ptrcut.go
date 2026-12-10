@@ -16,7 +16,7 @@ const maxPtrCutHops = 3
 
 // ptrCutMirror adds the objects that the pointer in the cell c points to, and the ones those hold by pointer in their fields.
 func (s *state) ptrCutMirror(c Loc, cutNames []string, add func(Loc)) {
-	if len(s.ptrAlias) == 0 || !isDartFunc(s.fn.ID) {
+	if len(s.ptrAlias) == 0 {
 		return
 	}
 	for _, n := range cutNames {

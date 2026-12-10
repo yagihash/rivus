@@ -6,9 +6,9 @@ import (
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
-// A finding whose path goes through a write via a pointer that rivus approximates by aliasing (ptrAlias, Rust only
-// today) carries the pointer_alias note; a finding in the same program whose path does not, carries none. The
-// program is Go, with sg.Program.HasEnv turned on, so that the mechanism runs on it.
+// A finding whose path goes through a write via a pointer that rivus approximates by aliasing (ptrAlias) carries the pointer_alias
+// note; a finding in the same program whose path does not, carries none. The program is Go, with sg.Program.HasEnv turned on (the
+// closure environments of Rust): the pointer in the field is held in the cell, as it is for a Go struct.
 func TestPointerAliasNoteOnlyOnThePathThatUsedTheAlias(t *testing.T) {
 	run := func(hasEnv bool) *Result {
 		prog := loadIR(t, testutil.Testdata(), "./cases/ptralias/...")
@@ -39,13 +39,5 @@ func TestPointerAliasNoteOnlyOnThePathThatUsedTheAlias(t *testing.T) {
 	}
 	if found, noted := noteOf(res, "Direct"); !found || noted {
 		t.Errorf("Direct: found %v, pointer_alias %v: no aliasing in its path", found, noted)
-	}
-	// without the mechanism no finding has the note
-	for _, f := range run(false).Findings {
-		for _, u := range f.Uncertainties {
-			if u.Kind == KindPointerAlias {
-				t.Errorf("a finding has the note with no ptrAlias: %+v", f.Sink.Position)
-			}
-		}
 	}
 }

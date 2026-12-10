@@ -9,8 +9,8 @@
     "dynamic_dispatch": 52
   },
   "converged": true,
-  "passes": 1,
-  "reanalyses": 2215,
-  "summary_elems": 14646,
-  "largest_summary_elems": 220
+  "passes": 2,
+  "reanalyses": 2247,
+  "summary_elems": 16383,
+  "largest_summary_elems": 311
 }

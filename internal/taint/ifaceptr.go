@@ -58,7 +58,9 @@ func collectIfacePointers(v *sg.Value, depth int, seen map[*sg.Value]bool, out [
 // pointer's target: the "/*" that the interface value keeps it below is left out.
 func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 	ptrs := ifacePointers(v)
-	if len(ptrs) == 0 {
+	slots := s.ifaceSlots(v)
+	held := s.pointees(slots)
+	if len(ptrs) == 0 && len(slots) == 0 {
 		return nil
 	}
 	if len(path) >= 2 && path[0] == '/' && path[1] == '*' && (len(path) == 2 || path[2] == '/') {
@@ -70,5 +72,32 @@ func (s *state) ifaceTargets(v *sg.Value, path string) []Loc {
 			out = append(out, Loc{l.Root, l.Path + path})
 		}
 	}
+	for _, l := range held {
+		out = append(out, Loc{l.Root, l.Path + path})
+	}
+	// the pointer is held in the cell: a function that is given the cell (a parameter) says the write below its "/*", and its caller
+	// knows where the pointer in it points to (ptrAlias, mirror)
+	for _, l := range slots {
+		out = append(out, Loc{l.Root, l.Path + "/*" + path})
+	}
 	return out
+}
+
+// ifaceSlots are the cells that the interface value v was loaded out of: a field, an element, or the step of a range.
+func (s *state) ifaceSlots(v *sg.Value) []Loc {
+	if v == nil || pointerLike(v) || v.Kind != sg.KResult || v.Instr == nil {
+		return nil
+	}
+	in := v.Instr
+	switch in.Op {
+	case ir.OpFieldLoad:
+		return suffix(s.locs(in.Args[0]), in.IR.Field)
+	case ir.OpIndexLoad:
+		return suffix(s.locs(in.Args[0]), "[]")
+	case ir.OpCall:
+		if len(in.Dsts) == 3 && in.Dsts[2] == v && in.Callee != nil && (in.Callee.Symbol == symRangeNext || in.Callee.Symbol == symRangeNextS) && len(in.Args) >= 1 {
+			return suffix(s.locs(in.Args[0]), "[]")
+		}
+	}
+	return nil
 }
