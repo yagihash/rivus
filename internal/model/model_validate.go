@@ -355,6 +355,9 @@ func (rs *RuleSet) validate() error {
 		if len(p.Flows) > 0 && p.Pure {
 			return fmt.Errorf("%s: pure: true and flows contradict each other", what)
 		}
+		if p.FlowsUnlessBody && (len(p.NumericFlows) > 0 || len(p.Calls) > 0) {
+			return fmt.Errorf("%s: flows_unless_body leaves a callee whose body is read to that body alone, so it cannot have numeric_flows or calls (they would be applied there)", what)
+		}
 		if p.Boundary != "" && p.Boundary != BoundaryStoredData {
 			return fmt.Errorf("%s: unknown boundary %q (stored_data)", what, p.Boundary)
 		}
