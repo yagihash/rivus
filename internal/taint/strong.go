@@ -80,7 +80,7 @@ func (s *state) initStrong() {
 			} else if strings.Contains(p, "[") {
 				continue
 			}
-			if cut, trunc := pathTrunc(p, s.k()); trunc || cut != p {
+			if cut, trunc := s.trunc(p, s.k()); trunc || cut != p {
 				continue
 			}
 			c.strong = append(c.strong, strongWrite{in, p})

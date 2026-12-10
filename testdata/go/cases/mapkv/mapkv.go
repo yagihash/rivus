@@ -101,11 +101,10 @@ func (a *archive) read(name string) (*record, error) {
 }
 
 // A false positive that is not made by the map. Reading file.Name puts the label in the cell of the field, in the object
-// that the element of zr.File points to (/File/*/[]/*/Name, five steps). The depth limit (K=3) cuts it to /File/*/[]: the
-// label then stands for the whole *zip.File, which is the value put in the map, and what (*zip.File).Open gives is
-// taken to carry it (access_path_truncated on the path). The name of the entry does not reach the record in truth.
-// Kept as it is: not writing the cut cell would lose, without a word, the flow of a container whose field was
-// read deep down and that is then given whole to a sink.
+// that the element of zr.File points to (/File/*/[]/*/Name; the "*" and "[]" steps do not count in the depth limit). The
+// *zip.File is put in the map whole, and what (*zip.File).Open gives (a function with no body and no model) is taken to
+// carry it: the name of the entry does not reach the record in truth. The finding says so with the uncertainties of the
+// container's elements and of the unmodeled call.
 func ArchiveValue(zr *zip.Reader) {
 	a := openArchive(zr)
 	r, err := a.read("manifest.json")

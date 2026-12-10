@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 )
 
@@ -264,13 +265,28 @@ func pathJoin(p, seg string) string { return p + "/" + seg }
 
 func pathDepth(p string) int { return strings.Count(p, "/") }
 
-// pathTrunc cuts p to its first k steps. The steps of the values that closures captured (/cap:, capcells.go) do not count,
+// pathTruncFree cuts p to its first k steps. The steps of the values that closures captured (/cap:, capcells.go) do not count,
 // up to maxCapSegs of them, and only those among the steps that are kept: a /cap: step below the k-th step does not let
 // one more other step stay (capTrunc). A path of more than k+maxCapSegs steps is cut at k, as before.
-func pathTrunc(p string, k int) (string, bool) {
+//
+// The steps "*" (what a pointer or a reference points to) and "[]" (any element) are not fields: a layered value
+// (`s.files` a slice of pointers to structs, `h.in` a pointer to a slice) spends two or three steps on them before the
+// first field it is read for, and the limit was meant to bound how far down the fields go. They do not count either, up
+// to maxElemSegs of them (elemTrunc; only in Go, see freeElemSegs), so that a path of the fields that is within k is not cut for the steps it takes
+// to get to them. The allowance is bounded, so a recursive structure (a list, a tree) is still cut.
+//
+// elems is how many "*" and "[]" steps do not count (0: they count, as the other steps do). At depth 0 (a coarsened
+// function, -dep-k 0) none does: everything below the object is cut.
+func pathTruncFree(p string, k, elems int) (string, bool) {
 	d := pathDepth(p)
 	if d <= k {
 		return p, false
+	}
+	if k == 0 {
+		elems = 0
+	}
+	if elems > 0 && hasElemStep(p) {
+		return elemTrunc(p, k, elems)
 	}
 	if d <= k+maxCapSegs && capAllowance(p) > 0 {
 		return capTrunc(p, k)
@@ -284,6 +300,49 @@ func pathTrunc(p string, k int) (string, bool) {
 		idx += j + 1
 	}
 	return p[:idx], true
+}
+
+// maxElemSegs is how many "*" and "[]" steps of a path do not count in its depth (pathTruncFree).
+const maxElemSegs = 3
+
+func hasElemStep(p string) bool {
+	return strings.Contains(p, "/*") || strings.Contains(p, "/[]")
+}
+
+// elemTrunc is pathTrunc of a path that has "*" or "[]" steps: it keeps the steps up to the (k+1)-th one that counts, the
+// first maxElemSegs of those steps and the first maxCapSegs /cap: steps not counting.
+//
+// The /cap: steps do not count under the condition they have without "*" and "[]" (pathTruncFree): the path without the
+// steps that do not count is not longer than k+maxCapSegs. Else they count as the other steps do.
+func elemTrunc(p string, k, maxElems int) (string, bool) {
+	rest, free := pathDepth(p), maxElems
+	for _, seg := range strings.Split(p[1:], "/") {
+		if (seg == "*" || seg == "[]") && free > 0 {
+			free--
+			rest--
+		}
+	}
+	capsFree := rest <= k+maxCapSegs
+	caps, elems, n := 0, 0, 0
+	for i := 0; i < len(p); {
+		end := len(p)
+		if j := strings.IndexByte(p[i+1:], '/'); j >= 0 {
+			end = i + 1 + j
+		}
+		seg := p[i+1 : end]
+		switch {
+		case capsFree && strings.HasPrefix(seg, "cap:") && caps < maxCapSegs:
+			caps++
+		case (seg == "*" || seg == "[]") && elems < maxElems:
+			elems++
+		default:
+			if n++; n > k {
+				return p[:i], true
+			}
+		}
+		i = end
+	}
+	return p, false
 }
 
 // capTrunc is pathTrunc of a path that has /cap: steps: it keeps the steps up to the (k+1)-th one that counts, the first
@@ -309,3 +368,19 @@ func capTrunc(p string, k int) (string, bool) {
 func pathHasPrefix(p, prefix string) bool {
 	return prefix == "" || p == prefix || strings.HasPrefix(p, prefix+"/")
 }
+
+// freeElemSegs is how many "*" and "[]" steps of a path of the function do not count in its depth. Only Go has the allowance:
+//   - Rust: the copies of a container's elements (`iter().cloned().collect()`) are not told apart from the elements they were
+//     copied from, and a write that is kept whole at its deep cell reaches a read of the original (false positives of
+//     elem-write and of the collections of the standard library).
+//   - Dart: a flow through a stage that holds closures that capture closures (the pipeline of the programs of rivus-bench) is
+//     found only through the cut cell, and is lost when the path is kept (match_caveat falls to uncertain_miss).
+func (s *state) freeElemSegs() int {
+	if s.fn != nil && ir.LangOf(ir.FuncID(s.fn.ID)) == "go" {
+		return maxElemSegs
+	}
+	return 0
+}
+
+// trunc is pathTrunc at the depth k of this function.
+func (s *state) trunc(p string, k int) (string, bool) { return pathTruncFree(p, k, s.freeElemSegs()) }

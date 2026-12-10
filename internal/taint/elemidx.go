@@ -293,7 +293,7 @@ func (s *state) collectIdx(l Loc, wild bool, paths []string, cm map[string]Set) 
 			ext := e
 			isCut := false
 			if e.Kind == Param {
-				tp, cut := pathTrunc(e.Path()+rest, s.k())
+				tp, cut := s.trunc(e.Path()+rest, s.k())
 				ext = ext.WithPath(tp)
 				isCut = cut
 			}
