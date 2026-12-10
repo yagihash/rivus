@@ -101,8 +101,11 @@ func checkOnlyCall(in *sg.Instr, depth int, onPath map[*sg.Func]bool) bool {
 	return true
 }
 
+// writingBuiltins are the builtins that write into what they are given or what they close.
+var writingBuiltins = map[string]bool{"copy": true, "append": true, "delete": true, "clear": true, "close": true}
+
 // depWritesNothing reports whether the body of a dependency's function writes nothing that outlives the call: no store to a
-// field, an element, a global or through a pointer, no closure, and every call in it is of a function that writes nothing
+// field, an element, a global or through a pointer, no closure or unsupported instruction, no builtin that writes, and every call in it is of a function that writes nothing
 // either (a static call, to a body that is read in the same way, or to none) or a builtin. Its signature alone (numbers in,
 // a number out) does not say so: a dependency can take a number and set a global. A call that is not static, or a body that
 // is deeper than maxCheckOnlyDepth, counts as writing.
@@ -115,17 +118,33 @@ func depWritesNothing(fn *sg.Func, depth int, onPath map[*sg.Func]bool) bool {
 	for _, b := range fn.Blocks {
 		for _, in := range b.Instrs {
 			switch in.Op {
-			case ir.OpStore, ir.OpFieldStore, ir.OpIndexStore, ir.OpGlobalStore, ir.OpMakeClosure:
+			case ir.OpStore, ir.OpFieldStore, ir.OpIndexStore, ir.OpGlobalStore, ir.OpMakeClosure, ir.OpUnsupported:
 				return false
 			case ir.OpCall:
 				if in.Callee == nil || in.Callee.Kind != ir.CalleeStatic {
 					return false
 				}
-				if builtinName(in) != "" || in.Callee.Symbol == "rt.rundefers" {
+				if name := builtinName(in); name != "" {
+					if writingBuiltins[name] {
+						return false
+					}
 					continue
 				}
-				if in.Static != nil && len(in.Static.Blocks) > 0 && !depWritesNothing(in.Static, depth+1, onPath) {
-					return false
+				if in.Callee.Symbol == "rt.rundefers" {
+					continue
+				}
+				if in.Static != nil && len(in.Static.Blocks) > 0 {
+					if !depWritesNothing(in.Static, depth+1, onPath) {
+						return false
+					}
+					continue
+				}
+				// no body to read: it can write only through what it is given, so an argument that is not a number, a bool or a
+				// string (a pointer, a slice, a map) is a place it may write into
+				for _, a := range in.Args {
+					if a != nil && a.Class != ir.ClassNumber && a.Class != ir.ClassBool && a.Class != ir.ClassString {
+						return false
+					}
 				}
 			}
 		}

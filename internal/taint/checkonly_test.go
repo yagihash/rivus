@@ -54,3 +54,37 @@ func TestDepWritesNothing(t *testing.T) {
 		}
 	}
 }
+
+// A builtin that writes, a call of a function with no body that is given something it can write into, and an instruction that
+// is not supported are writes; a builtin that reads (len), and a call with no body that is given numbers only, are not.
+func TestDepWritesNothingCalls(t *testing.T) {
+	call := func(callee string, classes ...ir.TypeClass) *sg.Instr {
+		in := &sg.Instr{Op: ir.OpCall, Callee: &ir.Callee{Kind: ir.CalleeStatic, Symbol: callee}}
+		for _, c := range classes {
+			in.Args = append(in.Args, &sg.Value{Class: c})
+		}
+		return in
+	}
+	body := func(ins ...*sg.Instr) *sg.Func {
+		return &sg.Func{Dep: true, Blocks: []*sg.Block{{Instrs: ins}}}
+	}
+	cases := []struct {
+		name string
+		in   *sg.Instr
+		want bool
+	}{
+		{"len", call("builtin.len", ir.ClassPointer), true},
+		{"copy", call("builtin.copy", ir.ClassPointer, ir.ClassPointer), false},
+		{"append", call("builtin.append", ir.ClassPointer, ir.ClassNumber), false},
+		{"delete", call("builtin.delete", ir.ClassPointer, ir.ClassString), false},
+		{"clear", call("builtin.clear", ir.ClassPointer), false},
+		{"no body, numbers", call("pkg.F", ir.ClassNumber, ir.ClassString), true},
+		{"no body, pointer", call("pkg.F", ir.ClassPointer), false},
+		{"unsupported", &sg.Instr{Op: ir.OpUnsupported}, false},
+	}
+	for _, c := range cases {
+		if got := depWritesNothing(body(c.in), 0, map[*sg.Func]bool{}); got != c.want {
+			t.Errorf("%s: depWritesNothing = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
