@@ -39,14 +39,14 @@ func TestStdArgsCarryOnlyWhatGoesIntoTheResult(t *testing.T) {
 	if _, ok := got[17]; ok {
 		t.Errorf("Sprintf(%%T, s): a finding at line 17, want none (the type is all that is printed): %v", got)
 	}
-	for _, line := range []int{24, 31, 42} {
+	for _, line := range []int{24, 31, 38, 49} {
 		if ks, ok := got[line]; !ok || len(ks) != 0 {
 			t.Errorf("line %d: want a finding with no uncertainty, got %v (%v)", line, ok, ks)
 		}
 	}
-	ks, ok := got[37]
+	ks, ok := got[44]
 	if !ok {
-		t.Fatalf("strings.Join separator: no finding at line 37: %v", got)
+		t.Fatalf("strings.Join separator: no finding at line 44: %v", got)
 	}
 	approx := false
 	for _, k := range ks {

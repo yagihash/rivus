@@ -2,6 +2,7 @@ package goir
 
 import (
 	"go/constant"
+	"go/types"
 	"strings"
 
 	"golang.org/x/tools/go/ssa"
@@ -27,11 +28,35 @@ func (c *conv) dropTypeOnlyOperands(in *ir.Instr, sym string, args []ssa.Value) 
 	if !ok {
 		return
 	}
-	ts, ok := variadicTypes(args[rule.operand], 0)
-	if !ok || len(ts) > verbs {
+	n, ok := operandCount(args[rule.operand])
+	if !ok || n > verbs {
 		return
 	}
 	in.Args[rule.operand] = c.val(ssa.NewConst(nil, args[rule.operand].Type()))
+}
+
+// operandCount gives the number of operands of a variadic `...any` argument: the length of the array that the slice is made on (a nil operand
+// counts, as it does not have a type that variadicTypes could give), and 0 for a nil slice.
+func operandCount(v ssa.Value) (int, bool) {
+	switch v := v.(type) {
+	case *ssa.Const:
+		return 0, true
+	case *ssa.Slice:
+		alloc, ok := v.X.(*ssa.Alloc)
+		if !ok {
+			return 0, false
+		}
+		p, ok := alloc.Type().(*types.Pointer)
+		if !ok {
+			return 0, false
+		}
+		arr, ok := p.Elem().(*types.Array)
+		if !ok {
+			return 0, false
+		}
+		return int(arr.Len()), true
+	}
+	return 0, false
 }
 
 // typeOnlyVerbs gives the number of %T verbs of a format whose every verb is %T or %%, and whether the format is of that shape.

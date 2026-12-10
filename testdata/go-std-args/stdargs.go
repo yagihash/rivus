@@ -31,7 +31,14 @@ func ExtraOperand() {
 	SinkString(r)
 }
 
-// JoinSeparator: the separator is a guess (line 37: with a caveat); the elements are sure (line 42).
+// NilExtraOperand: a nil operand is an operand too, so the one after it is extra and printed with its value (line 38 flows).
+func NilExtraOperand() {
+	s := SourceString()
+	r := fmt.Sprintf("%T", nil, s)
+	SinkString(r)
+}
+
+// JoinSeparator: the separator is a guess (line 44: with a caveat); the elements are sure (line 49).
 func JoinSeparator() {
 	s := SourceString()
 	SinkString(strings.Join([]string{"a"}, s))
