@@ -115,6 +115,10 @@ func stdLang(l Lang, bench, tmp string) (lang Lang, ok bool, err error) {
 		return dartStdLang(ws), true, nil
 	}
 	if l.Name == "rust" {
+		// as for Dart: the fixtures and the extractor are checked before the workspace is made
+		if err := checkRust(bench, rustExtractor); err != nil {
+			return Lang{}, false, err
+		}
 		ws, err := rustStdWorkspace(bench, tmp)
 		if err != nil {
 			return Lang{}, false, err
