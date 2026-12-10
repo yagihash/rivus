@@ -89,3 +89,32 @@ func TestStdOutputJoins(t *testing.T) {
 		}
 	}
 }
+
+// A row marked value_dependent is counted in an entry of its own, so that it is told from a none that is none for every value; the ratchet then
+// guards the two apart, and a kind that the baseline does not know fails (it is not dropped).
+func TestStdValueDependentCountedApart(t *testing.T) {
+	marked := stdRow("strings", "none", "m", false, FalsePositive)
+	marked.ValueDependent = true
+	rows := []StdRow{stdRow("strings", "none", "d", false, FalsePositive), marked, stdRow("collections", "whole", "w", true, Match)}
+	j := countStd([]stdResult{{Lang: "go", Rows: rows}})
+	k := j.Flow["go"].Kinds["strings"]
+	if k.Carries["none"].Rows != 1 || k.Carries[stdCarryValueDependent].Rows != 1 || k.Total.Rows != 2 {
+		t.Fatalf("carries %+v", k.Carries)
+	}
+	var js bytes.Buffer
+	if err := WriteStdJSON(&js, j); err != nil {
+		t.Fatal(err)
+	}
+	now, err := ReadStdCounts(&js)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := StdRatchetFile{"go": {"strings": {"none": {FalsePositive: 1}, stdCarryValueDependent: {FalsePositive: 1}}}}
+	bad := CheckStdRatchet(old, now, []string{"go"})
+	if len(bad) == 0 || !strings.Contains(strings.Join(bad, "\n"), "go/collections whole: measured, but it is not in the baseline") {
+		t.Fatalf("a new kind passed silently: %v", bad)
+	}
+	if bad := CheckStdRatchet(now.File, now, []string{"go"}); len(bad) != 0 {
+		t.Fatalf("same counts: %v", bad)
+	}
+}

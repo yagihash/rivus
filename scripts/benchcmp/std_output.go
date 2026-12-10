@@ -35,10 +35,11 @@ func newStdKindCounts() *stdKindCounts {
 
 func (k *stdKindCounts) add(r StdRow) {
 	k.Total.add(r)
-	if k.Carries[r.Carry] == nil {
-		k.Carries[r.Carry] = newStdCounts()
+	key := r.CarryKey()
+	if k.Carries[key] == nil {
+		k.Carries[key] = newStdCounts()
 	}
-	k.Carries[r.Carry].add(r)
+	k.Carries[key].add(r)
 }
 
 // stdLangCounts is the counts of a language: per kind, and in total.
@@ -78,7 +79,7 @@ func countStd(results []stdResult) stdJSON {
 
 // WriteStdTSV prints a line per flow row, with a header, in the order of language, kind, id. A new column goes last.
 func WriteStdTSV(w io.Writer, results []stdResult) error {
-	if _, err := fmt.Fprintln(w, "lang\tkind\tcarry\tid\tstd_pkg\tstd_func\tfunc\tsource\tsink\tflow\tclass\tuncertainty_kinds\ttype"); err != nil {
+	if _, err := fmt.Fprintln(w, "lang\tkind\tcarry\tid\tstd_pkg\tstd_func\tfunc\tsource\tsink\tflow\tclass\tuncertainty_kinds\ttype\tvalue_dependent"); err != nil {
 		return err
 	}
 	for _, r := range results {
@@ -90,8 +91,8 @@ func WriteStdTSV(w io.Writer, results []stdResult) error {
 			return rows[i].ID < rows[j].ID
 		})
 		for _, x := range rows {
-			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Kind), tsv(x.Carry), tsv(x.ID), tsv(x.StdPkg), tsv(x.StdFunc),
-				tsv(x.Func), x.Source, x.Sink, strconv.FormatBool(x.Flow), x.Class, tsv(strings.Join(x.Kinds, ",")), tsv(x.Type)); err != nil {
+			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Kind), tsv(x.Carry), tsv(x.ID), tsv(x.StdPkg), tsv(x.StdFunc),
+				tsv(x.Func), x.Source, x.Sink, strconv.FormatBool(x.Flow), x.Class, tsv(strings.Join(x.Kinds, ",")), tsv(x.Type), strconv.FormatBool(x.ValueDependent)); err != nil {
 				return err
 			}
 		}
@@ -107,7 +108,7 @@ func WriteStdJSON(w io.Writer, j stdJSON) error {
 }
 
 // stdCarries is the order of the carries in the summary; one that is not here comes after, sorted.
-var stdCarries = []string{"whole", "part", "derived", "none"}
+var stdCarries = []string{"whole", "part", "derived", "none", stdCarryValueDependent}
 
 func sortedCarries(m map[string]*stdCounts) []string {
 	var out, rest []string
