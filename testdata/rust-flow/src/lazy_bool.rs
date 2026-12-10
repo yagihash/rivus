@@ -39,15 +39,17 @@ pub fn and_clean() {
 }
 
 // the control: the guard of the branch is written in the arm before the constant `true` is assigned, so the result is not a copy of the
-// guard (which then holds the data of `t`), it is the constant
+// guard (which then holds the data of `t`), it is the constant. A `match` on the place switches on the local itself (an `if` switches on a
+// temporary copy that the arm does not write)
 pub fn guard_written_clean() {
     let mut a = (10 & 1) == 0;
     let t = (source() & 1) == 0;
-    let r = if a {
-        a = t;
-        true
-    } else {
-        false
+    let r = match a {
+        true => {
+            a = t;
+            true
+        }
+        false => false,
     };
     let _ = a;
     sink(r as i64); // @sink(none)
