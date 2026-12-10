@@ -22,8 +22,9 @@ sanitizers:
 
 propagators:
   # strings
+  # The separator (arg1) is in the result only when there are two elements or more, which the model does not count: a guess, said as one.
   - symbol: strings.Join
-    flows: [{from: args, to: result}]
+    flows: [{from: arg0, to: result}, {from: arg1, to: result, approximate: "the separator is in the result only when there are two elements or more"}]
   # `old` (arg1) is only searched for, it is not in the result (model-diff: EXTRA); `new` and `s` are.
   - symbol: strings.Replace
     flows: [{from: arg0, to: result}, {from: arg2, to: result}]
@@ -219,6 +220,11 @@ propagators:
   # encoding/json
   # the error of a syntax error quotes the byte of the input (`invalid character 'x' ...`): input -> error
   # model-diff: miss-reviewed encoding/json.Unmarshal@arg1 type-only the reading of the body puts only the type of `v` (reflect.TypeOf) in the error, not what it holds; no flow of data
+  # Not made exact on purpose. The input goes into the fields whose names it has, and a flow row cannot name them, so every field of the target
+  # is taken to hold it. rivus-bench's json.Unmarshal@other (a value in field A of a struct that was Marshalled, read from field B) says
+  # "no flow", but that is so only because Marshal escapes the value in a round trip inside one program. What is common is JSON from outside
+  # that is Unmarshalled: any field of the target may hold the outside value, and the whole target is the right answer there. Saying it
+  # with `approximate` would put a caveat on every such path and the caveat would stop meaning anything. The row stays a false_positive.
   - symbol: encoding/json.Unmarshal
     flows: [{from: arg0, to: arg1}, {from: arg0, to: result0}]
   - symbol: encoding/json.NewDecoder
@@ -236,6 +242,11 @@ propagators:
   # model-diff: extra (*encoding/base64.Encoding).DecodeString #151 the reading of the body works on bytes one by one (numbers), which the analysis stops; the result is the input recoded
   - symbol: (*encoding/base64.Encoding).DecodeString
     flows: [{from: arg0, to: result0}]
+  # Decode and Encode write the recoded input into the buffer that they are given (dst, arg0); the count they return does not carry it.
+  - symbol: (*encoding/base64.Encoding).Decode
+    flows: [{from: arg1, to: arg0}]
+  - symbol: (*encoding/base64.Encoding).Encode
+    flows: [{from: arg1, to: arg0}]
   # model-diff: extra (*encoding/base64.Encoding).EncodeToString #151 the reading of the body works on bytes one by one (numbers), which the analysis stops; the result is the input recoded
   - symbol: (*encoding/base64.Encoding).EncodeToString
     flows: [{from: arg0, to: result}]

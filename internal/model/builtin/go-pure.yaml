@@ -79,8 +79,10 @@ propagators:
     pure: true
   - symbol: strings.EqualFold
     pure: true
+  # The place of the substring is a number that the text decides: with -numeric-taint it carries what the text carries (as len does).
   - symbol: strings.Index
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
   - symbol: strings.Count
     pure: true
   - symbol: bytes.Equal

@@ -16,8 +16,10 @@ propagators:
     pure: true
   - symbol: dart:core#List.length
     pure: true
+  # The length of a text is a number that the text decides: with -numeric-taint it carries what the text carries (as len does in Go).
   - symbol: dart:core#String.length
     pure: true
+    numeric_flows: [{from: recv, to: result}]
   - symbol: dart:core#Iterable.length
     pure: true
   - symbol: dart:core#Map.length

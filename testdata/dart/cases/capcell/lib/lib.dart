@@ -44,7 +44,7 @@ void localFnArgF() {
 void returnedC() {
   final x = source();
   final f = makeReader('constant');
-  sink(f() + x.length.toString());
+  sink(f() + x.isEmpty.toString());
 }
 
 void argApplyC() {

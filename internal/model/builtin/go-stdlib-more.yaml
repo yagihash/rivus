@@ -599,6 +599,7 @@ propagators:
     pure: true
   - symbol: unicode/utf8.RuneCountInString
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
   - symbol: (encoding/binary.bigEndian).Uint32
     pure: true
   - symbol: math/rand.Float64

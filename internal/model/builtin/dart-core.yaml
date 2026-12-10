@@ -30,8 +30,9 @@ propagators:
     flows: [{from: recv, to: result}, {from: args, to: result}]
   - symbol: dart:core#String.substring
     flows: [{from: recv, to: result}, {from: args, to: result}]
+  # `from` (arg0) is only searched for, it is not in the result; the text and `replace` (arg1) are.
   - symbol: dart:core#String.replaceAll
-    flows: [{from: recv, to: result}, {from: args, to: result}]
+    flows: [{from: recv, to: result}, {from: arg1, to: result}]
   - symbol: dart:core#String.replaceFirst
     flows: [{from: recv, to: result}, {from: args, to: result}]
   - symbol: dart:core#String.replaceFirstMapped
@@ -110,6 +111,10 @@ propagators:
     flows: [{from: recv, to: result}, {from: args, to: result}]
   - symbol: dart:core#int.parse
     flows: [{from: args, to: result}]
+  # Not made exact on purpose. A text that is not a number gives null, so the number carries the text only when the text is one, and
+  # there is no way to tell that statically. rivus-bench's int.tryParse@s (`int.tryParse(s) ?? 0` with a source that is not digits) says "no
+  # flow" only for that input: with digits the value flows (its @digits row). `approximate` (as strconv.Atoi in Go) would not make it exact
+  # either, and would turn the derived row of int.tryParse from match into match_caveat. The row stays a false_positive.
   - symbol: dart:core#int.tryParse
     flows: [{from: args, to: result}]
   - symbol: dart:core#double.parse
