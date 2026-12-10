@@ -361,6 +361,7 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	}
 	began := time.Now()
 	s.analyze()
+	s = e.withResultSeeds(fn, s)
 	took := time.Since(began)
 	// the summary is joined with the one of the earlier visits
 	sum := joinSummaries(e.summaryOf(fn), s.summarize())

@@ -214,6 +214,8 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 		}
 	}
 
+	s.rowWith = with // pendUnfilled: what fills the parameters of the callback is a value of the call
+	defer func() { s.rowWith = nil }()
 	var notes []*Uncertainty
 	if row.Assumed != "" {
 		notes = append(notes, s.newNote(cc.in, KindAssumedCall, row.Assumed, cc.sym))

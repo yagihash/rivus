@@ -68,13 +68,15 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	}
 	s.collectMemo = map[Loc][]found{}
 	s.expandMemo = map[Elem][]expanded{}
+	s.resBind = cc.roots
+	s.watchResult(cc, sum)
 	// A call through an interface whose method has a pointer receiver: the interface holds
 	// the pointer's target below "/*" (make_interface), the summary speaks of the target.
 	s.recvBoxed = cc.in.Callee != nil && cc.in.Callee.Kind == ir.CalleeDynamic && cc.recv != nil && !pointerLike(cc.recv) &&
 		len(fn.Params) > 0 && pointerLike(fn.Params[0])
 	s.panicBind = s.panicBindOf(cc) // what recover() in the callee returns (recover.go)
 	defer func() {
-		s.collectMemo, s.expandMemo, s.recvBoxed, s.panicBind = nil, nil, false, panicNil
+		s.collectMemo, s.expandMemo, s.recvBoxed, s.panicBind, s.resBind = nil, nil, false, panicNil, nil
 		clear(s.expBuf)
 		s.expBuf = s.expBuf[:0]
 	}()
@@ -350,6 +352,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			xs = s.expandElem(sr.Elem, argv)
 		} else {
 			xs = s.expandParam(sr.Elem, argv, true)
+		}
+		if len(xs) == 0 && sr.Elem.Kind == Param {
+			s.pendUnfilled(sr, argv)
 		}
 		for _, x := range xs {
 			if x.From != nil && hasCapSeg(x.Rel) {

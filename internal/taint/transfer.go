@@ -22,6 +22,7 @@ func (s *state) analyze() {
 	s.initOrder()
 	s.seed()
 	s.seedSpec()
+	s.seedResults()
 	steps := 0
 	for iter := 0; iter < 50; iter++ {
 		s.changed = false
@@ -47,11 +48,13 @@ func (s *state) analyze() {
 		}
 		if !s.changed {
 			s.unboundCaptures()
+			s.unfilledReads()
 			return
 		}
 	}
 	s.eng.noteNotConverged(s.fn)
 	s.unboundCaptures()
+	s.unfilledReads()
 }
 
 // seed gives every parameter its symbolic taint, and the real taint of

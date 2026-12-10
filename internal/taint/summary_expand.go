@@ -99,10 +99,19 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 	if e.Param == panicParam {
 		return s.expandPanic(e) // what recover() returned (recover.go)
 	}
-	if e.Param < 0 || int(e.Param) >= len(argv) {
-		return nil
+	var locs []Loc
+	if i, ok := resultIndex(e.Param); ok {
+		// what the caller puts in the object the call returned (resultseed.go)
+		if i >= len(s.resBind) {
+			return nil
+		}
+		locs = []Loc{{s.resBind[i], ""}}
+	} else {
+		if e.Param < 0 || int(e.Param) >= len(argv) {
+			return nil
+		}
+		locs = s.locs(argv[e.Param])
 	}
-	locs := s.locs(argv[e.Param])
 	ep := e.Path()
 	if e.Param == 0 && s.recvBoxed {
 		// both places: the interface holds the pointer's target below "/*" in Go; a language that
