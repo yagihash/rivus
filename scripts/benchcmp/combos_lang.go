@@ -94,7 +94,9 @@ func comboLangDir(l Lang, bench, tmp, dir string) (lang Lang, ok bool, err error
 // goComboLang: a Go combo fixture is a package of the module of rivus-bench with a second package below it (carrier/, the context pkg). Its sink is
 // called in both packages, so the rules name the source and the sink of both (rules.combo.go.yaml.tmpl).
 func goComboLang(direction string) Lang {
-	dir := func(bench, fixture string) string { return filepath.Join(comboRoot(bench, "go", direction), "fixtures", fixture) }
+	dir := func(bench, fixture string) string {
+		return filepath.Join(comboRoot(bench, "go", direction), "fixtures", fixture)
+	}
 	return Lang{
 		Name:  "go",
 		Title: "Go",

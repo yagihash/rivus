@@ -18,6 +18,11 @@ const goNoteDetail = "the callee runs in another goroutine; the order of effects
 // for what its elements are. Anything that is not clearly a copy (a struct, an array, a pointer, a slice, a map, a
 // function, an interface, a path into the argument, a captured variable) keeps the note.
 
+// The note of a `go` statement is judged in two places, each for what it can see: goMark (seqmark.go) and keepSeqNotes
+// (seqdrop.go) drop it where the channels and values handed over cannot make the order matter, at the path's steps;
+// copiedParam drops it where the sink reads a parameter that was a copy, at the point the summary is applied
+// (summary_apply.go), where the callee's parameter is known.
+
 // copiedParam reports whether the sink reach reads a parameter of fn that the `go` statement handed over as a copy.
 func (e *Engine) copiedParam(fn *sg.Func, sr SinkReach) bool {
 	el := sr.Elem

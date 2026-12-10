@@ -207,9 +207,9 @@ func (e *Engine) noteSpecCands(ci *sg.Instr, ids []string) {
 // FuncSpecOnlyCalls are the calls of function values that an analysis with function values given (funcspec.go) found a
 // function for that the graph does not have as a candidate of the call (FuncCellCandidates, or what the call names): the
 // analysis follows a function there that the edges of the call do not show, and the graph says it on the call
-// (Callee.ImplicitUnknown: "there may be more"), after Run.
-func (e *Engine) FuncSpecOnlyCalls() []*sg.Instr {
-	general := e.FuncCellCandidates()
+// (Callee.ImplicitUnknown: "there may be more"), after Run. general is the result of FuncCellCandidates (the caller
+// has it already).
+func (e *Engine) FuncSpecOnlyCalls(general map[*sg.Instr][]string) []*sg.Instr {
 	var out []*sg.Instr
 	e.specCalls.Range(func(k, v any) bool {
 		in := k.(*sg.Instr)
