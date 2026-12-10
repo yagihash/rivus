@@ -22,8 +22,9 @@ sanitizers:
 
 propagators:
   # strings
+  # The separator (arg1) is in the result only when there are two elements or more, which the model does not count: a guess, said as one.
   - symbol: strings.Join
-    flows: [{from: args, to: result}]
+    flows: [{from: arg0, to: result}, {from: arg1, to: result, approximate: "the separator is in the result only when there are two elements or more"}]
   # `old` (arg1) is only searched for, it is not in the result (model-diff: EXTRA); `new` and `s` are.
   - symbol: strings.Replace
     flows: [{from: arg0, to: result}, {from: arg2, to: result}]
@@ -219,6 +220,9 @@ propagators:
   # encoding/json
   # the error of a syntax error quotes the byte of the input (`invalid character 'x' ...`): input -> error
   # model-diff: miss-reviewed encoding/json.Unmarshal@arg1 type-only the reading of the body puts only the type of `v` (reflect.TypeOf) in the error, not what it holds; no flow of data
+  # The input goes into the fields whose names it has; a flow row cannot name them, so every field of the target gets it (rivus-bench's
+  # json.Unmarshal@other: a value in field A, read from field B, is a false positive). Saying it as `approximate` would turn the matches
+  # of every path through Unmarshal into match_caveat, which is worse than this one over-claim, so it is left.
   - symbol: encoding/json.Unmarshal
     flows: [{from: arg0, to: arg1}, {from: arg0, to: result0}]
   - symbol: encoding/json.NewDecoder

@@ -119,6 +119,7 @@ func (c *conv) call(ci ssa.CallInstruction, v *ssa.Call, cc *ssa.CallCommon, pos
 			in.Callee = &ir.Callee{Kind: ir.CalleeStatic, Func: ir.FuncID(gossa.FuncID(fn)), Symbol: gossa.Symbol(fn), Recv: fn.Signature.Recv() != nil && len(cc.Args) > 0}
 			in.Args = c.vals(cc.Args)
 			c.implicitCalls(in.Callee, fn, cc.Args)
+			c.dropTypeOnlyOperands(&in, in.Callee.Symbol, cc.Args)
 		default:
 			in.Callee = &ir.Callee{Kind: ir.CalleeValue}
 			if _, closure := cc.Value.(*ssa.MakeClosure); !closure {
