@@ -63,6 +63,9 @@ type Site struct {
 	order int
 }
 
+// Pos is the place of the site in the IR (the position of the call, or of the parameter).
+func (s *Site) Pos() ir.Pos { return s.irpos }
+
 // Result is the enumeration of a program.
 type Result struct {
 	Sites []*Site

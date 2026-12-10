@@ -351,6 +351,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		} else {
 			xs = s.expandParam(sr.Elem, argv, true)
 		}
+		if len(xs) == 0 && sr.Elem.Kind == Param {
+			s.pendUnfilled(sr, argv)
+		}
 		for _, x := range xs {
 			if x.From != nil && hasCapSeg(x.Rel) {
 				continue // what a closure captured is not read by a sink that reads the closure (capcells.go)

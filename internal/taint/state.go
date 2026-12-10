@@ -126,6 +126,9 @@ type state struct {
 	capLocs    map[*sg.Value][]Loc
 	cellWiths  map[cellWithKey]*sg.Value // the values that a cell of an operand fills a callback's parameter with (callrows.go)
 	capPending []capPend
+	// unfilled: the sink reads of a callee that no cell of the caller could carry (unfilled.go)
+	unfilled []unfilledRead
+	rowWith  []*sg.Value // the values that a row of calls hands to the callback it applies
 	// order: the cells whose reads look at the order of the instructions (cellorder.go); nil where there are none
 	order     *cellOrder
 	locsFinal bool // locCache may be filled: the fixed point of the locations is reached
