@@ -430,3 +430,157 @@ void mapEntriesKeyC() {
     sink(e.key);
   }
 }
+
+// The same through a copy of the values: `m.values.toList()`, `m.values` or `m.entries` kept in a variable, and a closure given to
+// `m.entries.map` or `m.values.forEach`. The C of each writes into the objects of another map.
+void mapValuesToListF() {
+  final m = <String, Stats>{'a': Stats()};
+  for (final v in m.values.toList()) {
+    v.last = source();
+  }
+  sink(m['a']!.last);
+}
+
+void mapValuesToListC() {
+  final m = <String, Stats>{'a': Stats()};
+  final other = <String, Stats>{'a': Stats()};
+  for (final v in other.values.toList()) {
+    v.last = source();
+  }
+  sink(m['a']!.last);
+}
+
+void mapValuesVarF() {
+  final m = <String, Stats>{'a': Stats()};
+  final vs = m.values;
+  for (final v in vs) {
+    v.last = source();
+  }
+  sink(m['a']!.last);
+}
+
+void mapValuesVarC() {
+  final m = <String, Stats>{'a': Stats()};
+  final other = <String, Stats>{'a': Stats()};
+  final vs = other.values;
+  for (final v in vs) {
+    v.last = source();
+  }
+  sink(m['a']!.last);
+}
+
+void mapEntriesVarF() {
+  final m = <String, Stats>{'a': Stats()};
+  final es = m.entries;
+  for (final e in es) {
+    e.value.last = source();
+  }
+  sink(m['a']!.last);
+}
+
+void mapEntriesVarC() {
+  final m = <String, Stats>{'a': Stats()};
+  final other = <String, Stats>{'a': Stats()};
+  final es = other.entries;
+  for (final e in es) {
+    e.value.last = source();
+  }
+  sink(m['a']!.last);
+}
+
+void mapEntriesMapF() {
+  final m = <String, Stats>{'a': Stats()};
+  m.entries.map((e) {
+    e.value.last = source();
+    return 0;
+  }).toList();
+  sink(m['a']!.last);
+}
+
+void mapEntriesMapC() {
+  final m = <String, Stats>{'a': Stats()};
+  final other = <String, Stats>{'a': Stats()};
+  other.entries.map((e) {
+    e.value.last = source();
+    return 0;
+  }).toList();
+  sink(m['a']!.last);
+}
+
+void mapValuesForEachF() {
+  final m = <String, Stats>{'a': Stats()};
+  m.values.forEach((v) {
+    v.last = source();
+  });
+  sink(m['a']!.last);
+}
+
+void mapValuesForEachC() {
+  final m = <String, Stats>{'a': Stats()};
+  final other = <String, Stats>{'a': Stats()};
+  other.values.forEach((v) {
+    v.last = source();
+  });
+  sink(m['a']!.last);
+}
+
+void mapEntriesForEachF() {
+  final m = <String, Stats>{'a': Stats()};
+  m.entries.forEach((e) {
+    e.value.last = source();
+  });
+  sink(m['a']!.last);
+}
+
+void mapValuesMapF() {
+  final m = <String, Stats>{'a': Stats()};
+  m.values.map((v) {
+    v.last = source();
+    return 0;
+  }).toList();
+  sink(m['a']!.last);
+}
+
+void writeAll(Iterable<Stats> xs) {
+  for (final x in xs) {
+    x.last = source();
+  }
+}
+
+void mapValuesPassF() {
+  final m = <String, Stats>{'a': Stats()};
+  writeAll(m.values);
+  sink(m['a']!.last);
+}
+
+void mapValuesPassToListF() {
+  final m = <String, Stats>{'a': Stats()};
+  writeAll(m.values.toList());
+  sink(m['a']!.last);
+}
+
+void mapValuesPassC() {
+  final m = <String, Stats>{'a': Stats()};
+  final other = <String, Stats>{'a': Stats()};
+  writeAll(other.values);
+  sink(m['a']!.last);
+}
+
+List<Stats> allOf(Map<String, Stats> m) => m.values.toList();
+
+void mapValuesRetF() {
+  final m = <String, Stats>{'a': Stats()};
+  for (final v in allOf(m)) {
+    v.last = source();
+  }
+  sink(m['a']!.last);
+}
+
+void mapValuesRetC() {
+  final m = <String, Stats>{'a': Stats()};
+  final other = <String, Stats>{'a': Stats()};
+  for (final v in allOf(other)) {
+    v.last = source();
+  }
+  sink(m['a']!.last);
+}

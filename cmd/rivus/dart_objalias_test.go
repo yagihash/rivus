@@ -96,12 +96,12 @@ func TestDartObjectsHeldInOtherObjectsAreTheSameObject(t *testing.T) {
 				t.Errorf("%v: %s: a finding where nothing flows", flags, n)
 			}
 		}
-		for _, n := range []string{"ctorFieldF", "listElemF", "boundMethodF", "routeF", "deepClosureF", "forInTakeF", "forInTakeNamesF", "elemOfElemF", "elemOfElemVarF", "elemOfElemFieldF", "elemTwoFieldsF", "elemDeepF", "elemIdxF", "elemRetF", "mapValuesForInF", "mapEntriesForInF"} {
+		for _, n := range []string{"ctorFieldF", "listElemF", "boundMethodF", "routeF", "deepClosureF", "forInTakeF", "forInTakeNamesF", "elemOfElemF", "elemOfElemVarF", "elemOfElemFieldF", "elemTwoFieldsF", "elemDeepF", "elemIdxF", "elemRetF", "mapValuesForInF", "mapEntriesForInF", "mapValuesToListF", "mapValuesVarF", "mapEntriesVarF", "mapEntriesMapF", "mapValuesForEachF", "mapEntriesForEachF", "mapValuesMapF", "mapValuesPassF", "mapValuesPassToListF", "mapValuesRetF"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
 			}
 		}
-		for _, n := range []string{"ctorFieldC", "listElemC", "boundMethodC", "routeC", "deepClosureC", "forInTakeC", "elemOfElemC", "elemOfElemFieldC", "elemTwoFieldsC", "elemDeepC", "elemIdxC", "elemRetC", "mapValuesForInC", "mapEntriesForInC", "mapEntriesKeyC"} {
+		for _, n := range []string{"ctorFieldC", "listElemC", "boundMethodC", "routeC", "deepClosureC", "forInTakeC", "elemOfElemC", "elemOfElemFieldC", "elemTwoFieldsC", "elemDeepC", "elemIdxC", "elemRetC", "mapValuesForInC", "mapEntriesForInC", "mapEntriesKeyC", "mapValuesToListC", "mapValuesVarC", "mapEntriesVarC", "mapEntriesMapC", "mapValuesForEachC", "mapValuesPassC", "mapValuesRetC"} {
 			if seen[n] {
 				t.Errorf("%v: %s: a finding where nothing flows", flags, n)
 			}

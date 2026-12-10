@@ -307,6 +307,12 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 			}
 			return out
 		}
+		if elemKeepers[in.Callee.Symbol] && pointerLike(v) {
+			if m := mapValuesOwner(v); m != nil {
+				// a list made of `m.values` holds the objects of the map (mapvalues.go)
+				return append(ownRoot, s.locs(m)...)
+			}
+		}
 		if i, ok := s.eng.aliasArgs[in.Callee.Symbol]; ok && i < len(in.Args) {
 			return s.aliasLocs(v, in.Args[i], ownRoot)
 		}

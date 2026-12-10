@@ -1,6 +1,8 @@
 package taint
 
 import (
+	"strings"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -16,20 +18,61 @@ const symDartMapValues = "dart:core#Map.values"
 // map's locations for them (computeLocs). The model of Map.values cannot say it with an alias flow: that makes the whole result
 // the same storage as the map, and a read of the result (`m.values.first`) then reads the cells of the keys as well (`keyToValuesC`
 // of testdata/dart/cases/litcells has a key that must not reach a value).
+//
+// The result may have been kept in a variable (a copy) or passed through a method that hands back the same objects in a list, a set
+// or a lazy view (`m.values.toList()`): these are the same objects too (mapViewOwner).
 func mapValuesOwner(v *sg.Value) *sg.Value {
-	in := v.Instr
-	if in == nil || in.Op != ir.OpCall || in.Callee == nil || in.Callee.Symbol != symDartMapValues || len(in.Args) < 1 {
-		return nil
-	}
-	return in.Args[0]
+	return mapViewOwner(v, symDartMapValues)
 }
+
+// elemKeepers are the methods of an Iterable whose result holds the very objects of the receiver (a copy of the list, not of the
+// objects), so that a write through an element of the result is a write to the object of the receiver.
+var elemKeepers = map[string]bool{
+	"dart:core#Iterable.toList":    true,
+	"dart:core#Iterable.toSet":     true,
+	"dart:core#Iterable.where":     true,
+	"dart:core#Iterable.take":      true,
+	"dart:core#Iterable.skip":      true,
+	"dart:core#Iterable.takeWhile": true,
+	"dart:core#Iterable.skipWhile": true,
+	"dart:core#Iterable.whereType": true,
+	"dart:core#Iterable.cast":      true,
+}
+
+// mapViewOwner is the map that v is the getter sym (Map.values or Map.entries) of, through copies of it and the methods of elemKeepers,
+// and nil otherwise.
+func mapViewOwner(v *sg.Value, sym string) *sg.Value {
+	for i := 0; i < 8 && v != nil && v.Instr != nil; i++ {
+		in := v.Instr
+		switch {
+		case in.Op == ir.OpCopy && len(in.Args) == 1:
+			v = in.Args[0]
+		case in.Op == ir.OpCall && in.Callee != nil && len(in.Dsts) >= 1 && in.Dsts[0] == v && len(in.Args) >= 1:
+			if in.Callee.Symbol == sym {
+				return in.Args[0]
+			}
+			if !elemKeepers[in.Callee.Symbol] {
+				return nil
+			}
+			v = in.Args[0]
+		default:
+			return nil
+		}
+	}
+	return nil
+}
+
+const (
+	symIterableForEach = "dart:core#Iterable.forEach"
+	symIterableMap     = "dart:core#Iterable.map"
+)
 
 // symDartMapEntries is the getter whose result is the entries of a map.
 const symDartMapEntries = "dart:core#Map.entries"
 
 // mapEntryOwner is the map that v is an entry of when v is the variable of a for-in over `m.entries` (through the copies of the
 // variable), and nil otherwise. `e.value` of such an entry is the object that `m[k]` gives, as an element of `m.values` is
-// (fieldLoadLocs).
+// (the `OpFieldLoad` of computeLocs).
 func mapEntryOwner(v *sg.Value) *sg.Value {
 	for i := 0; i < 8 && v != nil && v.Instr != nil; i++ {
 		in := v.Instr
@@ -42,11 +85,7 @@ func mapEntryOwner(v *sg.Value) *sg.Value {
 			if start == nil || start.Op != ir.OpCall || start.Callee == nil || start.Callee.Symbol != symRangeStart || len(start.Args) != 1 {
 				return nil
 			}
-			e := start.Args[0].Instr
-			if e == nil || e.Op != ir.OpCall || e.Callee == nil || e.Callee.Symbol != symDartMapEntries || len(e.Args) < 1 {
-				return nil
-			}
-			return e.Args[0]
+			return mapViewOwner(start.Args[0], symDartMapEntries)
 		default:
 			return nil
 		}
@@ -61,6 +100,54 @@ func (s *state) mapEntryValueLocs(base *sg.Value) []Loc {
 	if m == nil || !isDartFunc(s.fn.ID) {
 		return nil
 	}
+	return s.mapValueCells(m)
+}
+
+// mapValueCells are the cells of the values of the map m and the objects that were put into them.
+func (s *state) mapValueCells(m *sg.Value) []Loc {
 	slots := suffix(s.locs(m), "[]")
 	return append(suffix(slots, "*"), s.elemPointees(slots)...)
+}
+
+// mapCallbackDsts are the places that a write of the callback of `m.values.forEach(f)` (or of `.map`, and of `m.entries`) lands in
+// besides the receiver: the callback gets the values (or the entries) of the map one at a time, and writes through its parameter
+// (the output o) to the objects that the map holds. Where the call does not tell which map the receiver is a view of, there are
+// none.
+func (s *state) mapCallbackDsts(cc *callCtx, o Output) []Loc {
+	if cc.rd == nil || o.Index != 0 || (cc.sym != symIterableForEach && cc.sym != symIterableMap) || cc.in == nil ||
+		len(cc.in.Args) < 1 || !isDartFunc(s.fn.ID) {
+		return nil
+	}
+	recv := cc.in.Args[0]
+	var cells []Loc
+	path := o.Path
+	if m := mapValuesOwner(recv); m != nil {
+		cells = s.mapValueCells(m)
+	} else if m := mapViewOwner(recv, symDartMapEntries); m != nil && strings.HasPrefix(o.Path, "/value/*") {
+		// the parameter is an entry: its `value` is the object of the map
+		cells, path = s.mapValueCells(m), strings.TrimPrefix(o.Path, "/value/*")
+	}
+	out := make([]Loc, 0, len(cells))
+	for _, l := range cells {
+		out = append(out, Loc{l.Root, l.Path + path})
+	}
+	return out
+}
+
+// mapValuesArgDsts are the places that a write of a callee to the elements of a parameter lands in when the argument is `m.values`
+// (or a list made of it): the elements are the objects that the map holds, and the map keeps its values in the cell `[]`, as a list
+// does its elements, so the path of the write is the same below the map.
+func (s *state) mapValuesArgDsts(arg *sg.Value, o Output) []Loc {
+	if arg == nil || !strings.HasPrefix(o.Path, "/[]") || !isDartFunc(s.fn.ID) {
+		return nil
+	}
+	m := mapValuesOwner(arg)
+	if m == nil {
+		return nil
+	}
+	var out []Loc
+	for _, l := range s.locs(m) {
+		out = append(out, Loc{l.Root, l.Path + o.Path})
+	}
+	return out
 }
