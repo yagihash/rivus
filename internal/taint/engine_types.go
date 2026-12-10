@@ -2,6 +2,7 @@ package taint
 
 import (
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -102,7 +103,10 @@ type Engine struct {
 	specCalls sync.Map
 	// specs are the analyses of a function with function values given (funcspec.go), and specUsers, for a function whose
 	// summary they read, the functions that used them
-	specMu    sync.Mutex
+	specMu sync.Mutex
+	// specRuns is how many times a function was analysed with the function values it was given (funcspec.go): counted in
+	// Stats.Reanalyses, so that the scale watch sees the work that grows with the number of callers.
+	specRuns  atomic.Int64
 	specs     map[string]*specEntry
 	specUsers map[*sg.Func]map[*sg.Func]bool
 
