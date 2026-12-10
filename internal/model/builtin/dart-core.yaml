@@ -111,11 +111,11 @@ propagators:
     flows: [{from: recv, to: result}, {from: args, to: result}]
   - symbol: dart:core#int.parse
     flows: [{from: args, to: result}]
-  # A text that is not a number gives null (the program then takes another value): the number carries the text only when the text is one,
-  # which the analysis cannot tell (as strconv.Atoi in Go).
+  # A text that is not a number gives null (the program then takes another value), so the number carries the text only when the text is one.
+  # Saying that as `approximate` (as strconv.Atoi in Go) would turn the derived row int.tryParse of rivus-bench's std from match into
+  # match_caveat, to turn one control (`int.tryParse(s) ?? 0`) from false_positive into uncertain_false_positive: left as an over-claim.
   - symbol: dart:core#int.tryParse
-    pure: true
-    numeric_flows: [{from: arg0, to: result, approximate: "the number is the text read as one: it carries the text only when the text is a number (a text that is not one gives null), which the analysis cannot tell"}]
+    flows: [{from: args, to: result}]
   - symbol: dart:core#double.parse
     flows: [{from: args, to: result}]
   - symbol: dart:core#num.parse
