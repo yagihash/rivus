@@ -3,12 +3,15 @@
 ruleset: rivus/rust/pure@1
 
 propagators:
+  # The length of a text is a number that the text decides: with -numeric-taint it carries what the text carries (as len does in Go).
   - symbol: std::string::String::len
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
   - symbol: std::string::String::is_empty
     pure: true
   - symbol: std::str::len
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
   - symbol: std::str::is_empty
     pure: true
   - symbol: std::str::contains
@@ -100,6 +103,9 @@ propagators:
   - symbol: std::time::Duration::from_millis
     pure: true
   - symbol: std::thread::sleep
+    pure: true
+  # the name of the type of a value says nothing of the value
+  - symbol: std::any::type_name_of_val
     pure: true
   - symbol: std::mem::drop
     pure: true

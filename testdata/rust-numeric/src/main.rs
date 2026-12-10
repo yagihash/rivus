@@ -1,4 +1,5 @@
 mod cmp;
+mod stdlib;
 
 pub fn source() -> i64 {
     7
@@ -18,4 +19,10 @@ fn main() {
     cmp::overloaded_eq();
     cmp::int_lt_clean();
     cmp::string_lt_clean();
+    stdlib::str_len();
+    stdlib::string_len();
+    stdlib::format_len();
+    stdlib::replace_new();
+    stdlib::replace_old_clean();
+    stdlib::len_clean();
 }

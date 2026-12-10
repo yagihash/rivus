@@ -128,10 +128,11 @@ propagators:
     flows: [{from: args, to: result}]
   - symbol: std::str::to_uppercase
     flows: [{from: args, to: result}]
+  # `from` (arg1) is only searched for, it is not in the result; the text (arg0) and `to` (arg2) are.
   - symbol: std::str::replace
-    flows: [{from: args, to: result}]
+    flows: [{from: arg0, to: result}, {from: arg2, to: result}]
   - symbol: std::str::replacen
-    flows: [{from: args, to: result}]
+    flows: [{from: arg0, to: result}, {from: arg2, to: result}]
   - symbol: std::str::split
     flows: [{from: args, to: result}]
   - symbol: std::str::splitn
@@ -144,6 +145,9 @@ propagators:
     flows: [{from: args, to: result}]
   - symbol: std::str::bytes
     flows: [{from: args, to: result}]
+  # model-diff: not fixed. The result is a Result that the model holds as one value, so the text goes to the Ok (a text that is a number) and to the Err (it does not
+  # quote the text) alike: rivus-bench's str::parse@s and @err are false positives. Saying it as `approximate` (as strconv.Atoi in Go) would turn the match of
+  # str::parse@digits into a match_caveat, a worse std-baseline.json, which needs the user's approval (loosen.json).
   - symbol: std::str::parse
     flows: [{from: args, to: result}]
   - symbol: std::str::strip_prefix
@@ -154,8 +158,9 @@ propagators:
     flows: [{from: args, to: result}]
   - symbol: std::str::get
     flows: [{from: args, to: result}]
+  # The separator (arg1) is in the result only when there are two elements or more, which the model does not count: a guess, said as one.
   - symbol: std::slice::join
-    flows: [{from: args, to: result}]
+    flows: [{from: arg0, to: result}, {from: arg1, to: result, approximate: "the separator is in the result only when there are two elements or more"}]
   - symbol: std::slice::concat
     flows: [{from: args, to: result}]
   - symbol: std::vec::Vec::concat
