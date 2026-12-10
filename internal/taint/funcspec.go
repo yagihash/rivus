@@ -196,6 +196,7 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, depth int) *specEnt
 		e.noteSpecUser(user, ent)
 		return ent
 	}
+	e.specRuns.Add(1)
 	sp := &specCtx{seeds: seeds, depth: depth + 1, deps: map[*sg.Func]string{}}
 	s := e.newState(fn)
 	s.spec = sp

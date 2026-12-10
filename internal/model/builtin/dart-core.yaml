@@ -140,10 +140,10 @@ propagators:
     flows: [{from: recv, to: result}, {from: arg0, to: "recv[k]"}]
     calls: [{fn: arg1, with: [], ret: "recv[]"}]
   # update(key, update, ifAbsent: ...): the new value is what update returns for the old one, or what ifAbsent returns.
-  # update is given the whole map (a cell cannot be named in `with`), so the keys reach it too: it is an over-approximation, not a miss
+  # update is given the old value, the cell of the values (`recv[]`)
   - symbol: dart:core#Map.update
     flows: [{from: recv, to: result}, {from: arg0, to: "recv[k]"}]
-    calls: [{fn: arg1, with: [recv], ret: "recv[]"}, {fn: arg2, with: [], ret: "recv[]"}]
+    calls: [{fn: arg1, with: ["recv[]"], ret: "recv[]"}, {fn: arg2, with: [], ret: "recv[]"}]
   - symbol: dart:core#Iterable.first
     flows: [{from: recv, to: result}]
   - symbol: dart:core#Iterable.last

@@ -1119,6 +1119,10 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
         final i = f.constant('int', '${n++}', null, f.pos(el));
         // a map's spread (`{...o}`) puts the keys of o as the keys and the values of o as the values, as `o.keys` and `o.values` read them
         // (the models of Map.keys and Map.values), so that `keys` and `values` of the result do not see the other one
+        // The calls have no candidates: only the model reads the map. A `keys` or `values` that a class of the program overrides (a
+        // `MapBase` subclass) is not followed here, as it is not for a call written as `o.keys`, whose candidates are the overrides:
+        // a flow that only the override makes is missed through a spread. Naming them takes the getter of the static type of the
+        // spread (the analyzer's lookup, which is not read here), so it is left; the model's flows are the same as for any other Map.
         if (isMap) {
           final ks = f.tmp(null);
           final vs = f.tmp(null);

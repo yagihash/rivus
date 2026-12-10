@@ -415,7 +415,9 @@ func (s *state) unmodeled(cc *callCtx, note *Uncertainty) {
 	}
 	s.noteOpaque(cc)
 	src := s.flatten(valuesLocs(s, cc.argv()))
-	if s.eng.opts.PassStats && cc.sym != "" {
+	// not in the analysis of a function with the function values it was given (funcspec.go): the call was counted in the analysis
+	// of the function itself, and a count per analysis would grow with the number of callers
+	if s.eng.opts.PassStats && cc.sym != "" && s.spec == nil {
 		s.eng.noteUnmodeled(cc.sym, len(src) > 0)
 	}
 	for i, r := range cc.roots {

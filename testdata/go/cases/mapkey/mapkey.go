@@ -288,3 +288,21 @@ func IncByVariableU() {
 	m[0] += y
 	lib.SinkAny(m[0])
 }
+
+// a function that has a map with a delete and one with none (the order is not looked at in it: TestCaseMapKeyUntouchedMapWithoutOrder):
+// a read of the map with no delete keeps its cells, so the key that holds the source is found with no note and the other key is not
+func UntouchedKeyF() {
+	m := map[int]string{0: "a", 1: lib.Source()}
+	d := map[int]string{0: "x", 1: "y"}
+	delete(d, 0)
+	lib.SinkAny(d[1])
+	lib.SinkAny(m[1])
+}
+
+func UntouchedOtherKeyC() {
+	m := map[int]string{0: "a", 1: lib.Source()}
+	d := map[int]string{0: "x", 1: "y"}
+	delete(d, 0)
+	lib.SinkAny(d[1])
+	lib.SinkAny(m[0])
+}

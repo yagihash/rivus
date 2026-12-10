@@ -490,8 +490,8 @@ func (s *state) hasAliasArg(in *sg.Instr) bool {
 	if in.Callee.Symbol == symRangeStart {
 		return true
 	}
-	_, ok := s.eng.aliasArgs[in.Callee.Symbol]
-	return ok
+	i, ok := s.eng.aliasArgs[in.Callee.Symbol]
+	return ok && i < len(in.Args) // the same condition as computeLocs: an alias argument that the call does not have is no alias
 }
 
 // markAliased returns the locations of ls that are in the set, and the ones that are not.

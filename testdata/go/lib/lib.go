@@ -84,6 +84,13 @@ func Each(xs []string, f func(string)) {
 	}
 }
 
+// EachValue calls f with every value of m (the model has calls, with the cell of the values: `with: ["arg0[]"]`).
+func EachValue(m map[string]string, f func(string)) {
+	for _, v := range m {
+		f(v)
+	}
+}
+
 // Later runs f on its own (calls with mode go).
 func Later(f func()) { go f() }
 

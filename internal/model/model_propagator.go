@@ -404,8 +404,8 @@ func (c CallRow) WithOperands(hasRecv bool) []int {
 	out := make([]int, len(c.With))
 	for k, t := range c.With {
 		out[k] = -1
-		if sel, err := ParseSelector(t); err == nil {
-			out[k] = sel.Operand(hasRecv)
+		if sel, err := ParseSource(t); err == nil {
+			out[k] = sel.Operand(hasRecv) // a cell is held by its operand: the operand is where the value comes from
 		}
 	}
 	return out

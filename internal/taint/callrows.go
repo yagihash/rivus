@@ -186,9 +186,13 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 		return
 	}
 	with := make([]*sg.Value, len(row.With))
+	cellWith := false
 	for k, t := range row.With {
-		if sel, err := model.ParseSelector(t); err == nil {
+		if sel, err := model.ParseSource(t); err == nil {
 			with[k] = pick(cc.recv, cc.args, sel)
+			if sel.Cell != "" && with[k] != nil {
+				with[k], cellWith = s.cellOperand(cc, k, with[k], sel.Cell), true
+			}
 		}
 		if with[k] == nil {
 			with[k] = &sg.Value{Kind: sg.KUndef}
@@ -214,8 +218,9 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 	if row.Assumed != "" {
 		notes = append(notes, s.newNote(cc.in, KindAssumedCall, row.Assumed, cc.sym))
 	}
-	if sel, err := model.ParseDest(row.Ret); err == nil && sel.Cell != "" {
-		// what the callback returns is written to a cell of a collection (the values of a map): its elements are not told apart
+	if sel, err := model.ParseDest(row.Ret); (err == nil && sel.Cell != "") || cellWith {
+		// what the callback returns is written to a cell of a collection (the values of a map), or what it is given is read from one:
+		// its elements are not told apart
 		notes = append(notes, s.pathNote(KindContainerImprecision, "the elements of the container are not told apart, and writes through other references to it are not followed", cc.in.Pos))
 	}
 	if len(cs) > 1 {
@@ -250,6 +255,30 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 		x := &callCtx{in: cc.in, args: args, roots: cc.roots, sym: cc.sym, rd: rd}
 		s.applySummary(x, fn, bindings, notes, nil)
 	}
+}
+
+// cellOperand is the value that fills a parameter of a callback with a cell of what an operand holds (`with: ["recv[]"]`): one
+// value for the call and the parameter, whose locations are the cell of the operand's.
+func (s *state) cellOperand(cc *callCtx, param int, operand *sg.Value, cell string) *sg.Value {
+	k := cellWithKey{cc.in, param}
+	v := s.cellWiths[k]
+	if v == nil {
+		v = &sg.Value{Kind: sg.KResult, Func: s.fn, Name: "cell"}
+		if s.cellWiths == nil {
+			s.cellWiths = map[cellWithKey]*sg.Value{}
+		}
+		s.cellWiths[k] = v
+	}
+	if s.capLocs == nil {
+		s.capLocs = map[*sg.Value][]Loc{}
+	}
+	s.capLocs[v] = suffix(append(append([]Loc(nil), s.locs(operand)...), s.pointeeOfInterface(operand)...), cell)
+	return v
+}
+
+type cellWithKey struct {
+	in    *sg.Instr
+	param int
 }
 
 // callRowDests are the places that a row of calls names with a selector of the call: the result, or what an operand holds.
