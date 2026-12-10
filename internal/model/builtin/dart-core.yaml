@@ -30,8 +30,9 @@ propagators:
     flows: [{from: recv, to: result}, {from: args, to: result}]
   - symbol: dart:core#String.substring
     flows: [{from: recv, to: result}, {from: args, to: result}]
+  # `from` (arg0) is only searched for, it is not in the result; the text and `replace` (arg1) are.
   - symbol: dart:core#String.replaceAll
-    flows: [{from: recv, to: result}, {from: args, to: result}]
+    flows: [{from: recv, to: result}, {from: arg1, to: result}]
   - symbol: dart:core#String.replaceFirst
     flows: [{from: recv, to: result}, {from: args, to: result}]
   - symbol: dart:core#String.replaceFirstMapped
@@ -110,8 +111,11 @@ propagators:
     flows: [{from: recv, to: result}, {from: args, to: result}]
   - symbol: dart:core#int.parse
     flows: [{from: args, to: result}]
+  # A text that is not a number gives null (the program then takes another value): the number carries the text only when the text is one,
+  # which the analysis cannot tell (as strconv.Atoi in Go).
   - symbol: dart:core#int.tryParse
-    flows: [{from: args, to: result}]
+    pure: true
+    numeric_flows: [{from: arg0, to: result, approximate: "the number is the text read as one: it carries the text only when the text is a number (a text that is not one gives null), which the analysis cannot tell"}]
   - symbol: dart:core#double.parse
     flows: [{from: args, to: result}]
   - symbol: dart:core#num.parse
