@@ -115,6 +115,29 @@
         "control_ok": 3
       }
     },
+    "repo": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 10,
+        "control_ok": 10
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 77,
+        "implicit_edge": 0,
+        "extra": 9
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 1,
+        "match_caveat": 9,
+        "control_ok": 9
+      }
+    },
     "reqhandler": {
       "flow": {
         "silent_miss": 0,
@@ -136,6 +159,29 @@
         "match": 0,
         "match_caveat": 3,
         "control_ok": 2
+      }
+    },
+    "router": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 3
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 52,
+        "implicit_edge": 2,
+        "extra": 6
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 3
       }
     }
   },
@@ -255,6 +301,29 @@
         "control_ok": 3
       }
     },
+    "repo": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 11,
+        "control_ok": 11
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 54,
+        "implicit_edge": 1,
+        "extra": 1
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 10,
+        "control_ok": 10
+      }
+    },
     "reqhandler": {
       "flow": {
         "silent_miss": 0,
@@ -276,6 +345,29 @@
         "match": 0,
         "match_caveat": 3,
         "control_ok": 2
+      }
+    },
+    "router": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 12,
+        "control_ok": 0
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 49,
+        "implicit_edge": 4,
+        "extra": 20
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 8,
+        "control_ok": 0
       }
     }
   },
@@ -372,6 +464,52 @@
         "control_ok": 5
       }
     },
+    "plugins": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 15,
+        "control_ok": 1
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 75,
+        "implicit_edge": 0,
+        "extra": 9
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 10,
+        "control_ok": 3
+      }
+    },
+    "repo": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 11,
+        "control_ok": 7
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 66,
+        "implicit_edge": 1,
+        "extra": 17
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 10,
+        "control_ok": 6
+      }
+    },
     "reqhandler": {
       "flow": {
         "silent_miss": 0,
@@ -393,6 +531,29 @@
         "match": 0,
         "match_caveat": 3,
         "control_ok": 2
+      }
+    },
+    "router": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 3,
+        "control_ok": 4
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 41,
+        "implicit_edge": 1,
+        "extra": 0
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 3,
+        "control_ok": 4
       }
     }
   }
