@@ -151,3 +151,25 @@ func (s *state) mapValuesArgDsts(arg *sg.Value, o Output) []Loc {
 	}
 	return out
 }
+
+// mapListAliases make the cell of the elements of a list made of `m.values` (`m.values.toList()`) hold pointers to the objects of the
+// map: a write through an element reaches the object, while the list stays storage of its own (a write to the list, `l.add(x)`, does
+// not reach the map, and a read of the list does not read the keys of the map). It reports whether something was added.
+func (s *state) mapListAliases() bool {
+	changed := false
+	for _, in := range s.mapLists {
+		m := mapValuesOwner(in.Dsts[0])
+		if m == nil {
+			continue
+		}
+		targets := s.mapValueCells(m)
+		for _, slot := range suffix(s.locs(in.Dsts[0]), "[]") {
+			for _, t := range targets {
+				if s.addAlias(slot, t) {
+					changed = true
+				}
+			}
+		}
+	}
+	return changed
+}

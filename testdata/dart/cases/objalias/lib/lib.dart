@@ -584,3 +584,33 @@ void mapValuesRetC() {
   }
   sink(m['a']!.last);
 }
+
+// The list that `m.values.toList()` makes is storage of its own: what is added to it, or stored into it, is not stored into the map,
+// and a read of it does not read the keys of the map.
+void mapValuesListAddC() {
+  final m = <String, Stats>{'a': Stats()};
+  final l = m.values.toList();
+  l.add(Stats()..last = source());
+  sink(m['a']!.last);
+}
+
+void mapValuesListAddWholeC() {
+  final m = <String, String>{'a': 'x'};
+  final l = m.values.toList();
+  l.add(source());
+  sink(m['a']!);
+}
+
+void mapValuesListSetC() {
+  final m = <String, Stats>{'a': Stats()};
+  final l = m.values.toList();
+  final s = Stats();
+  s.last = source();
+  l[0] = s;
+  sink(m['a']!.last);
+}
+
+void mapValuesListKeyC() {
+  final m = <String, String>{source(): 'x'};
+  sink(m.values.toList().first);
+}
