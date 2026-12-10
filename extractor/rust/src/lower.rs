@@ -1856,7 +1856,10 @@ fn bool_guards(body: &Body) -> HashMap<usize, (usize, bool)> {
     out
 }
 
-/// Whether the type is `&dyn std::fmt::<tr>` (a reference to a trait object whose only trait is that one).
+/// Whether the type is a reference (shared or `&mut`) to a trait object that has `std::fmt::<tr>` among its traits. What decides it is
+/// which `fmt` the coercion makes reachable: `&dyn Debug + Send` and `&mut dyn Debug` call the same `Debug::fmt` as `&dyn Debug`, and a
+/// formatting macro reads any of them, so a trait object is not required to have that trait alone (the auto traits are `Trait`
+/// predicates too, which is why this looks through the list instead of reading its first element).
 fn is_ref_to_dyn(t: &Ty, tr: &str) -> bool {
     let TyKind::RigidTy(RigidTy::Ref(_, inner, _)) = t.kind() else { return false };
     let TyKind::RigidTy(RigidTy::Dynamic(preds, ..)) = inner.kind() else { return false };
