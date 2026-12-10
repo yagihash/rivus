@@ -168,7 +168,7 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 // collectAliasCalls lists the calls whose summary may say an alias, and the loads of a function value out of a field or an
 // element (loadCopies).
 func (s *state) collectAliasCalls() {
-	s.aliasCalls, s.funcLoads = s.aliasCalls[:0], s.funcLoads[:0]
+	s.aliasCalls, s.funcLoads, s.mapLists = s.aliasCalls[:0], s.funcLoads[:0], s.mapLists[:0]
 	if !isDartFunc(s.fn.ID) {
 		return
 	}
@@ -176,6 +176,9 @@ func (s *state) collectAliasCalls() {
 		for _, in := range b.Instrs {
 			if (in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassFunc {
 				s.funcLoads = append(s.funcLoads, in)
+			}
+			if in.Op == ir.OpCall && in.Callee != nil && elemKeepers[in.Callee.Symbol] && len(in.Dsts) > 0 && pointerLike(in.Dsts[0]) && mapValuesOwner(in.Dsts[0]) != nil {
+				s.mapLists = append(s.mapLists, in)
 			}
 			if in.Op == ir.OpCall && in.Callee != nil && (in.StaticID != "" || len(in.Candidates) == 1) {
 				s.aliasCalls = append(s.aliasCalls, in)
