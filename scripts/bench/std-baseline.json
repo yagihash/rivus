@@ -214,10 +214,10 @@
   "rust": {
     "encoding": {
       "derived": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 1,
-        "match_caveat": 1
+        "match_caveat": 2
       },
       "none": {
         "silent_miss": 0,
@@ -240,9 +240,9 @@
     },
     "errors": {
       "derived": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
+        "match": 1,
         "match_caveat": 0
       },
       "none": {
@@ -266,10 +266,10 @@
     },
     "format": {
       "derived": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0
+        "match_caveat": 1
       },
       "none": {
         "silent_miss": 0,
@@ -292,14 +292,14 @@
     },
     "strings": {
       "derived": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
+        "match": 1,
         "match_caveat": 1
       },
       "none": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 0,
         "match_caveat": 0
       },
