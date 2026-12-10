@@ -86,6 +86,9 @@ void direct() { final g = (String x) { sink(x); }; g(source()); }
 		}
 		if l.Unresolved == "implicit_callee_unknown" {
 			marked++
+			if len(l.Found) == 0 || l.Found[0].ID == "" || l.Found[0].Symbol == "" {
+				t.Errorf("the line of implicit_callee_unknown names %v, want the closure that analyze followed the call to\n%s", l.Found, out)
+			}
 		}
 	}
 	if marked != 1 {

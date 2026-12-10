@@ -115,6 +115,9 @@ type Instr struct {
 	// functions that have a body).
 	Candidates   []ir.FuncID
 	CandidateFns []*Func
+	// FoundCallees are the functions that the taint analysis followed a call of a function value to that are not
+	// Candidates (SetCallMoreCallees), for the graph's "implicit_callee_unknown" line.
+	FoundCallees []ir.FuncID
 	// CandidateBindings are the values a candidate closure captured, when the
 	// candidate was found from the closure being made (a call of a function
 	// value).

@@ -208,9 +208,9 @@ func (e *Engine) noteSpecCands(ci *sg.Instr, ids []string) {
 // function for that the graph does not have as a candidate of the call (FuncCellCandidates, or what the call names): the
 // analysis follows a function there that the edges of the call do not show, and the graph says it on the call
 // (Callee.ImplicitUnknown: "there may be more"), after Run. general is the result of FuncCellCandidates (the caller
-// has it already).
-func (e *Engine) FuncSpecOnlyCalls(general map[*sg.Instr][]string) []*sg.Instr {
-	var out []*sg.Instr
+// has it already). The value is the functions it found that the call does not have (sorted).
+func (e *Engine) FuncSpecOnlyCalls(general map[*sg.Instr][]string) map[*sg.Instr][]string {
+	out := map[*sg.Instr][]string{}
 	e.specCalls.Range(func(k, v any) bool {
 		in := k.(*sg.Instr)
 		have := map[string]bool{}
@@ -223,11 +223,15 @@ func (e *Engine) FuncSpecOnlyCalls(general map[*sg.Instr][]string) []*sg.Instr {
 		c := v.(*cellCands)
 		c.mu.Lock()
 		defer c.mu.Unlock()
+		var extra []string
 		for id := range c.ids {
 			if !have[id] {
-				out = append(out, in)
-				break
+				extra = append(extra, id)
 			}
+		}
+		if len(extra) > 0 {
+			sort.Strings(extra)
+			out[in] = extra
 		}
 		return true
 	})
