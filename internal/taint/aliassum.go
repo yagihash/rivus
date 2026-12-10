@@ -227,7 +227,13 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 		}
 	}
 	// what the captured objects hold by pointer is written to as well
-	for k := 0; k < len(whole) && k < 64; k++ {
+	truncated := false
+	for k := 0; k < len(whole); k++ {
+		if k >= 64 {
+			// the expansion was cut short: an object with the field may be beyond, so do not narrow by name
+			truncated = true
+			break
+		}
 		t := whole[k]
 		for slot, ts := range s.ptrAlias {
 			if slot.Root == t.Root && len(slot.Path) > len(t.Path) && pathHasPrefix(slot.Path, t.Path) {
@@ -238,7 +244,7 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 		}
 	}
 	for _, w := range whole {
-		if s.hasField(w, cutNames) {
+		if truncated || s.hasField(w, cutNames) {
 			add(w)
 		}
 	}

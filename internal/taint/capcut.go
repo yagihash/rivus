@@ -10,7 +10,7 @@ import (
 
 // A write that a callee makes through a closure, deep in a field of a field, is cut at depth -k, and the step of the captured
 // object that tells where it goes is below the cut (capCutMirror). The cut loses what was below it, so a state remembers the
-// name of the last field that the cut dropped (cutNames), the output of the summary carries it (Output.CutNames), and
+// name of the last field that the cut dropped (cutNames), the output of the summary carries it (OutElem.CutNames), and
 // capCutMirror writes only to the captured objects whose class has a field of that name: `st.last = msg` in a closure is not
 // a write to the `limit` of the guard that was captured next to it.
 //
@@ -62,6 +62,18 @@ func (s *state) noteCut(full, kept string, root Root, e Elem) {
 	m[cutName(full, kept)] = true
 }
 
+// noteUncut records that e was written to l whole (not cut), when l is as deep as a cut path: a cut write of the same element to the
+// same cell must not narrow this one, so the names of the cell carry "" (cutNamesOf).
+func (s *state) noteUncut(l Loc, e Elem) {
+	if s.fn == nil || !isDartFunc(s.fn.ID) || pathDepth(l.Path) < s.k() {
+		return
+	}
+	if s.uncutKeys == nil {
+		s.uncutKeys = map[cutKey]bool{}
+	}
+	s.uncutKeys[cutKey{l, e}] = true
+}
+
 // cutKey is an element at a cell that a write was cut to.
 type cutKey struct {
 	l Loc
@@ -73,6 +85,9 @@ type cutKey struct {
 // elemsOf) is given "": it may be anywhere.
 func (s *state) cutNamesOf(l Loc, e Elem) []string {
 	m := s.cutNames[cutKey{l, e}]
+	if len(m) > 0 && s.uncutKeys[cutKey{l, e}] {
+		m = map[string]bool{"": true}
+	}
 	if len(m) == 0 {
 		if s.cutCells[l] {
 			return []string{""}
@@ -114,6 +129,42 @@ func unionNames(a, b []string) []string {
 type fieldIndex struct {
 	once   sync.Once
 	byType map[ir.TypeID]map[string]bool
+	mu     sync.Mutex
+	// related: for a type, the field names of the types related to it (itself, subtypes, supertypes); nil when there are none.
+	related map[ir.TypeID]map[string]bool
+	known   map[ir.TypeID]bool
+}
+
+// relatedFields are the names of the fields that the instructions use on a value of ty or a related type, and whether there is such
+// a type. Each answer is kept: IsSubtype over every type is not asked again.
+func (e *Engine) relatedFields(ty ir.TypeID) (map[string]bool, bool) {
+	f := &e.fields
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if k, ok := f.known[ty]; ok {
+		return f.related[ty], k
+	}
+	if f.known == nil {
+		f.known = map[ir.TypeID]bool{}
+		f.related = map[ir.TypeID]map[string]bool{}
+	}
+	var names map[string]bool
+	known := false
+	for t, fs := range f.byType {
+		if t != ty && !e.prog.IR.IsSubtype(t, ty) && !e.prog.IR.IsSubtype(ty, t) {
+			continue
+		}
+		known = true
+		if names == nil {
+			names = map[string]bool{}
+		}
+		for n := range fs {
+			names[n] = true
+		}
+	}
+	f.known[ty] = known
+	f.related[ty] = names
+	return names, known
 }
 
 // hasField says whether the object at t may have a field named one of names: it does when there is no name (the write was not cut),
@@ -146,17 +197,14 @@ func (s *state) hasField(t Loc, names []string) bool {
 			}
 		}
 	})
-	known := false
-	for ty, fs := range e.fields.byType {
-		if ty != t.Root.V.Type && !e.prog.IR.IsSubtype(ty, t.Root.V.Type) && !e.prog.IR.IsSubtype(t.Root.V.Type, ty) {
-			continue
-		}
-		known = true
-		for _, n := range names {
-			if fs[n] {
-				return true
-			}
+	fs, known := e.relatedFields(t.Root.V.Type)
+	if !known {
+		return true
+	}
+	for _, n := range names {
+		if fs[n] {
+			return true
 		}
 	}
-	return !known
+	return false
 }
