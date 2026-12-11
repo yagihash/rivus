@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"time"
 
@@ -28,6 +29,24 @@ func (m *extractMetrics) fill(st *taint.Stats) {
 	st.IRBytes = m.irBytes
 	st.ExtractorMilli = m.extractor.Milliseconds()
 	st.ReadMilli = m.read.Milliseconds()
+}
+
+// summary is the line that rivus index and analyze -v print on stderr (index appends its own total).
+func (m *extractMetrics) summary() string {
+	return fmt.Sprintf("%d bytes of IR, extractor %d ms, rivus read %d ms", m.irBytes, m.extractor.Milliseconds(), m.read.Milliseconds())
+}
+
+// waitReader adds up the time spent inside Read, which for a pipe is the time spent waiting for the writer.
+type waitReader struct {
+	r      io.Reader
+	waited time.Duration
+}
+
+func (w *waitReader) Read(p []byte) (int, error) {
+	t0 := time.Now()
+	n, err := w.r.Read(p)
+	w.waited += time.Since(t0)
+	return n, err
 }
 
 // countWriter counts what goes through it. A nil one has counted nothing.
