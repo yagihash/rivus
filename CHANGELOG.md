@@ -1,5 +1,35 @@
 # Changelog
 
+## [v0.1.9](https://github.com/yagihash/rivus/compare/v0.1.8...v0.1.9) - 2026-12-11
+
+### Features
+- feat: rivus-bench を v0.21.0 に上げ、Rust の並行の組み合わせをラチェットと Pages に入れる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1081
+- feat: rivus-bench を v0.24.0 に上げ、合成プログラム eventbus と plugins を programs の測定に入れる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1082
+- feat: implicit_callee_unknown の行に analyze が見つけた呼び先を found で足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1093
+- feat: 規模の見張りに、揺れの無い数と抽出器の時間を記録だけで足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1113
+- feat: rivus-bench を v0.32.0 に上げ、動的な呼び(dyn)と listen-async を取り込む by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1118
+- feat: Rust の抽出器の target を RIVUS_RUST_TARGET で選べるようにし、linux 固定を README・skill に書く by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1129
+- feat: rivus-bench を v0.33.0 に上げ、Go の入れ子の文脈(nest)を測定に入れる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1131
+### Bug Fixes
+- fix: Rust の標準ライブラリの見逃し 4 行と誤検出 2 行を直す(len の数、replace、join) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1078
+- fix: go 文の concurrency の注を、コピーの引数で外す(既定の挙動が変わる。finding の数は変わらない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1079
+- fix: Dart の Map の値を通した書き込みの見逃しを直す(findings が増える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1088
+- fix: capcut の名前で狭める処理の見逃し 2 点を直す(#1053 の follow-up) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1092
+- fix: Go のフィールド・要素・interface に入れたポインタ越しの書き込みを読む(見つかる経路が増える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1090
+- fix: 経路の深さの上限で * と [] を段として数えない by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1097
+- fix: Dart の List の要素のフィールドへの書き込みの見逃しを直す(findings が増える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1101
+- fix: strconv.ParseBool の文と applyModel の NumericFlows の順序(#1065 の follow-up) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1102
+- fix: 解析と Dart のモデルのレビューの follow-up をまとめて直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1103
+- fix: flows_unless_body の行に numeric_flows と calls を書けないようにし、zoo_pkg_test のコメントを直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1106
+- fix: コンストラクタが始めた読みが後で埋まるセルの sink を、注と結果起点の要約で拾う by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1109
+- fix: 規模の見張りの read_ms を decode だけにし、Dart 抽出器の片付け by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1117
+- fix: 自分だけで持つ物の読みに concurrency の注を出さない by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1123
+- feat: Rust の抽出器の target を x86_64-unknown-linux-gnu に固定する by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1125
+- fix: widen が閉包の捕まえた値の段をまとめて失い、閉包のリストの .tag を見逃すのを直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1128
+- fix: CI の Rust extractor は、キャッシュに保存する前に source の hash がキーと合うかを確かめる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1134
+### Dependencies
+- feat: rivus-bench を v0.30.0 に上げる(手順 1: 版の引き上げ) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1112
+
 ## [v0.1.8](https://github.com/yagihash/rivus/compare/v0.1.7...v0.1.8) - 2026-12-10
 
 ### Features
