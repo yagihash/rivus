@@ -776,7 +776,11 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 // The fields of a union share their memory: what is written to one is read from another, and the field
                 // names here are told apart. The flow between two fields is not followed, so it is said where a field is read.
                 if let TyKind::RigidTy(RigidTy::Adt(def, _)) = w.ty.kind() {
-                    if matches!(def.kind(), AdtKind::Union) {
+                    // the unions of the standard library (`MaybeUninit`, `ManuallyDrop`) have one field that is read: no other field is
+                    // meant to hold what was written, and every iterator and collection goes through them
+                    let dn = def.name();
+                    let std_union = dn.starts_with("core::") || dn.starts_with("std::") || dn.starts_with("alloc::");
+                    if matches!(def.kind(), AdtKind::Union) && !std_union {
                         self.unsupported("a field of a union: the fields share their memory, and what is written to another field is not followed", pos);
                     }
                 }
