@@ -43,14 +43,18 @@ func TestSplitPaired(t *testing.T) {
 	}
 }
 
-// TestComboLangDirPaired: a checkout without combos/<lang>/async has no ground truth in that direction; a language that has one but cannot be run yet says so.
+// TestComboLangDirPaired: for each paired direction (async, dyn), a checkout without combos/<lang>/<dir> has no ground truth in that direction; a language that has one but cannot be run yet says so.
 func TestComboLangDirPaired(t *testing.T) {
-	bench := t.TempDir()
-	if _, ok, err := comboLangDir(registry["dart"], bench, t.TempDir(), dirAsync); ok || err != nil {
-		t.Errorf("no truth: ok %v, err %v", ok, err)
-	}
-	if _, err := pairedLang(Lang{Name: "swift"}, bench, t.TempDir(), dirAsync); err == nil || !strings.Contains(err.Error(), "does not know how") {
-		t.Errorf("swift: %v", err)
+	for _, dir := range []string{dirAsync, dirDyn} {
+		t.Run(dir, func(t *testing.T) {
+			bench := t.TempDir()
+			if _, ok, err := comboLangDir(registry["dart"], bench, t.TempDir(), dir); ok || err != nil {
+				t.Errorf("no truth: ok %v, err %v", ok, err)
+			}
+			if _, err := pairedLang(Lang{Name: "swift"}, bench, t.TempDir(), dir); err == nil || !strings.Contains(err.Error(), "does not know how") {
+				t.Errorf("swift: %v", err)
+			}
+		})
 	}
 }
 

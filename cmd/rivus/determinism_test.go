@@ -136,7 +136,7 @@ func firstDifference(a, b []byte) string {
 	for i := range ra.Findings {
 		pa, pb := ra.Findings[i].Fingerprint["path@1"], rb.Findings[i].Fingerprint["path@1"]
 		if pa != pb {
-			return fmt.Sprintf("finding %s: path %s and %s\n  %s\n  %s", ra.Findings[i].ID, pa, pb, stepFuncs(ra.Findings[i].Paths[0].Steps), stepFuncs(rb.Findings[i].Paths[0].Steps))
+			return fmt.Sprintf("finding %s: path %s and %s\n  %s\n  %s", ra.Findings[i].ID, pa, pb, stepFuncs(ra.Findings[i].Paths[0].StepList()), stepFuncs(rb.Findings[i].Paths[0].StepList()))
 		}
 	}
 	// not in the paths of the findings: say what else differs (the stats, the uncertainties ...), the first few places

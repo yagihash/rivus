@@ -70,7 +70,7 @@ func stepNotes(t *testing.T, out []byte) (lines []string, rep report.Report) {
 	seen := map[string]bool{}
 	for _, f := range rep.Findings {
 		for _, p := range f.Paths {
-			for _, st := range p.Steps {
+			for _, st := range p.StepList() {
 				noted := false
 				for _, n := range st.Notes {
 					if n.Kind == "depth_limit" && strings.HasPrefix(n.Detail, "out_widened:") {

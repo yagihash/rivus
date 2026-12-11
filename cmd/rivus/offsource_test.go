@@ -29,7 +29,7 @@ func hasStepIn(f *taint.Finding, fn string) bool {
 	if len(f.Paths) == 0 {
 		return false
 	}
-	for _, st := range f.Paths[0].Steps {
+	for _, st := range f.Paths[0].StepList() {
 		if st.Func == fn {
 			return true
 		}

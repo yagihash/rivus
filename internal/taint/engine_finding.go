@@ -140,7 +140,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	sort.Strings(f.ThroughCoarsenedSCC)
 	// the path keeps the rope, not its own copy of the steps: the findings of one sink share the parts of it, and a copy
 	// for each is what made the memory grow with the cube of the size (the steps are made again where they are read)
-	f.Paths = []Path{{OmittedSteps: omitted, ref: &pathRef{eng: e, rope: rf.steps, n: len(steps)}}}
+	f.Paths = []Path{{OmittedSteps: omitted, steps: &pathRef{eng: e, rope: rf.steps, n: len(steps)}}}
 	f.PathSteps = len(steps)
 	if omitted > 0 {
 		// the middle of a long path is not shown: say so (it is not a path that was read in full)
@@ -352,29 +352,19 @@ func (e *Engine) shownSteps(r *rope) (steps []Step, omitted int) {
 	return steps, omitted
 }
 
-// pathRef is what a Path keeps of its steps: the rope (shared with the other findings) and how many steps it shows.
+// pathRef is what a Path keeps of its steps: the rope (shared with the other findings) and how many steps it shows. It
+// keeps the engine, which makes them again (the decisions about the notes of the order are the engine's, seqdrop.go).
+// Keeping only what that needs was tried: the live heap (live_heap_max_bytes) did not change, since its peak is in the
+// analysis, before any output is written.
 type pathRef struct {
 	eng  *Engine
 	rope *rope
 	n    int
 }
 
-// Len is the number of steps the path shows.
-func (p *Path) Len() int {
-	if p.ref != nil {
-		return p.ref.n
-	}
-	return len(p.Steps)
-}
-
-// StepList makes the steps of the path, with their positions and snippets. A path made by the engine keeps no list of its
-// own, so the list is made again at each call and is the caller's to drop.
-func (p *Path) StepList() []Step {
-	if p.ref == nil {
-		return p.Steps
-	}
-	e := p.ref.eng
-	steps, _ := e.shownSteps(p.ref.rope)
+func (r *pathRef) list() []Step {
+	e := r.eng
+	steps, _ := e.shownSteps(r.rope)
 	for i := range steps {
 		st := &steps[i]
 		if !st.pos.IsZero() {
@@ -383,6 +373,42 @@ func (p *Path) StepList() []Step {
 		}
 	}
 	return steps
+}
+
+func (r *pathRef) len() int { return r.n }
+
+// pathSteps is the steps of a Path, in the one of two ways it has them: a list that was given (stepList: a path that was
+// read from JSON or made by a test), or a reference to the rope that the engine built them from (*pathRef).
+type pathSteps interface {
+	list() []Step
+	len() int
+}
+
+type stepList []Step
+
+func (l stepList) list() []Step { return l }
+func (l stepList) len() int     { return len(l) }
+
+// NewPath is a Path with the steps that are given.
+func NewPath(steps []Step, omitted int) Path {
+	return Path{OmittedSteps: omitted, steps: stepList(steps)}
+}
+
+// Len is the number of steps the path shows.
+func (p *Path) Len() int {
+	if p.steps == nil {
+		return 0
+	}
+	return p.steps.len()
+}
+
+// StepList makes the steps of the path, with their positions and snippets. A path made by the engine keeps no list of its
+// own, so the list is made again at each call and is the caller's to drop.
+func (p *Path) StepList() []Step {
+	if p.steps == nil {
+		return nil
+	}
+	return p.steps.list()
 }
 
 // pathJSON is the JSON of a Path.
@@ -397,4 +423,14 @@ func (Path) JSONShape() any { return pathJSON{} }
 // MarshalJSON writes the steps that StepList makes.
 func (p Path) MarshalJSON() ([]byte, error) {
 	return json.Marshal(pathJSON{p.StepList(), p.OmittedSteps})
+}
+
+// UnmarshalJSON reads the list that MarshalJSON wrote.
+func (p *Path) UnmarshalJSON(b []byte) error {
+	var j pathJSON
+	if err := json.Unmarshal(b, &j); err != nil {
+		return err
+	}
+	*p = NewPath(j.Steps, j.OmittedSteps)
+	return nil
 }

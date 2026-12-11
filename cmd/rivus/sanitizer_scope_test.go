@@ -87,7 +87,7 @@ func TestSanitizerHidesTheValueFromItsOwnCategoryOnly(t *testing.T) {
 		if fn == "EncodeToHTML" {
 			var steps []string
 			for _, p := range f.Paths {
-				for _, s := range p.Steps {
+				for _, s := range p.StepList() {
 					steps = append(steps, s.Desc)
 				}
 			}
