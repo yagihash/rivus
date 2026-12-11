@@ -29,6 +29,7 @@ fn run(tag: &str, target: Option<&str>) -> (String, std::process::Output) {
     let out = c.output().unwrap();
     let log = fs::read_to_string(&log).unwrap_or_default();
     println!("{}", log);
+    let _ = fs::remove_dir_all(&root);
     (log, out)
 }
 

@@ -1006,8 +1006,6 @@ mod tests {
         v.iter().map(|s| s.to_string()).collect()
     }
 
-    // a build script of another name was read as shipped code, and its main became an entry
-    // the library and its test build are one crate, told apart by the name of the fragment
     #[test]
     fn the_target_is_the_default_unless_a_valid_one_is_chosen() {
         use std::ffi::OsStr;
@@ -1019,6 +1017,7 @@ mod tests {
         }
     }
 
+    // the library and its test build are one crate, told apart by the name of the fragment
     #[test]
     fn a_fragment_says_its_crate_and_whether_it_is_a_test_build() {
         assert_eq!(fragment_origin(Path::new("/t/frags/app-1234.jsonl")), ("app".to_string(), false));
@@ -1060,6 +1059,7 @@ mod tests {
         assert!(fragment_files(&dir.path().join("gone")).is_err());
     }
 
+    // a build script of another name was read as shipped code, and its main became an entry
     #[test]
     fn a_build_script_of_any_name_is_one() {
         // (cargo gives `--crate-type bin` to the build script of any name: `build = "codegen.rs"` gives `--crate-name build_script_codegen`)

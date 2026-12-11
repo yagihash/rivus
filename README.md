@@ -30,7 +30,7 @@ rivus analyze -C path/to/project  # ディレクトリを指す。言語は go.m
 
 ## Rust を読むとき
 
-Rust は、どの OS の上でも `x86_64-unknown-linux-gnu` の cfg で読みます(`cargo check --target x86_64-unknown-linux-gnu`)。MIR が手元の OS に左右されないためです。そのため macOS の上でも `cfg(target_os = "linux")` 側のコードを読み、macOS 専用の依存を cfg なしで使う crate は check に通らないことがあります。以前の版から Rust の finding の数が変わりえます。macOS・Windows でしか使わないコードを読むときは、環境変数 `RIVUS_RUST_TARGET` に target(例: `aarch64-apple-darwin`)を渡します(空なら既定のまま。target の三つ組として使える文字だけを受け付け、そうでなければ理由を言って止まります)。その target の rust-std が要るので、先に `rustup target add <target> --toolchain nightly-2026-11-15` を実行します。sandbox の中の build には環境が渡らないので、`-isolation-env RIVUS_RUST_TARGET=<target>` で渡します。
+Rust は、どの OS の上でも `x86_64-unknown-linux-gnu` の cfg で読みます(`cargo check --target x86_64-unknown-linux-gnu`)。MIR が手元の OS に左右されないためです。そのため macOS の上でも `cfg(target_os = "linux")` 側のコードを読み、macOS 専用の依存を cfg なしで使う crate は check に通らないことがあります。以前の版から Rust の finding の数が変わりえます。macOS・Windows でしか使わないコードを読むときは、環境変数 `RIVUS_RUST_TARGET` に target(例: `aarch64-apple-darwin`)を渡します(空なら既定のまま。target の三つ組として使える文字だけを受け付け、そうでなければ理由を言って止まります)。その target の rust-std が要るので、先に `rustup target add <target> --toolchain <toolchain>`(`<toolchain>` は `rivus setup rust` が使う toolchain。`extractor/rust/rust-toolchain.toml` の channel) を実行します。sandbox の中の build には環境が渡らないので、`-isolation-env RIVUS_RUST_TARGET=<target>` で渡します。
 
 ## ライセンス
 

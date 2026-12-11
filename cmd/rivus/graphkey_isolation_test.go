@@ -43,3 +43,20 @@ func TestIsolationSettingsOrderDoesNotMatter(t *testing.T) {
 		}
 	}
 }
+
+// Run on this machine, the extractor reads RIVUS_RUST_TARGET from the environment of rivus: another target is another key, the same target is the
+// same key. Under the sandbox the environment is not passed, so the variable of the host is not in the key.
+func TestRustTargetOfTheHostIsInTheKey(t *testing.T) {
+	key := func(hostExec bool, v string) map[string]string {
+		cfg := map[string]string{}
+		rustTargetConfig(cfg, hostExec, v)
+		return cfg
+	}
+	a, a2, b := key(true, "aarch64-apple-darwin"), key(true, "aarch64-apple-darwin"), key(true, "x86_64-pc-windows-msvc")
+	if len(a) == 0 || a["env.rust-target"] != a2["env.rust-target"] || a["env.rust-target"] == b["env.rust-target"] {
+		t.Errorf("target changes the key, same target does not: %v %v %v", a, a2, b)
+	}
+	if len(key(true, "")) != 0 || len(key(false, "aarch64-apple-darwin")) != 0 {
+		t.Errorf("the default target, or the sandbox, leaves the key as it was")
+	}
+}

@@ -35,7 +35,7 @@ rivus analyze -ir workspace.jsonl -rules rules.yaml
 
 The workspace is checked for `x86_64-unknown-linux-gnu` whatever the host is, so the IR does not depend on the machine. To read code
 of another target (`cfg(target_os = "macos")`), set `RIVUS_RUST_TARGET` (for example `aarch64-apple-darwin`; only letters, digits, `_`, `-` and `.`
-are accepted) and install its `rust-std` first: `rustup target add <target> --toolchain nightly-2026-11-15`.
+are accepted) and install its `rust-std` first: `rustup target add <target> --toolchain <toolchain>` (`<toolchain>` is the one `rivus setup rust` uses: the channel of `rust-toolchain.toml`).
 
 Only the library and the binaries are read: the code that is shipped. Tests, examples and
 benchmarks are not even compiled, so `#[cfg(test)]` code cannot get in. `--include-tests`
@@ -58,7 +58,7 @@ of a call of a function value are the closures of the crate that makes the call.
 The extractor is pinned to one nightly, written in `rust-toolchain.toml` (`build.rs` hands it to the code):
 `rustc_public` is unstable, and moves with the compiler. To move it, change that file and
 the install hint in `cmd/rivus/lang.go` (a test checks they agree), and fix what the new compiler
-broke. The extractor checks at start that the nightly is installed, and says how to install it if not.
+broke (and the toolchain named in the install commands at the top of this file, and in the Rust target notes of `README.md` and `skills/rivus-usage/references/analyze.md`). The extractor checks at start that the nightly is installed, and says how to install it if not.
 
 Test: `RIVUS_RUST=$PWD/extractor/rust/target/debug/rivus-rust go test -run TestRustExtractor ./cmd/rivus`.
 The sample is `test/sample`, with `@source(tag)` and `@sink(tag)` annotations.
