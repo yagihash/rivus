@@ -50,7 +50,7 @@ func TestDartCapturedValuesCarriedByTheClosure(t *testing.T) {
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
+	for _, flags := range [][]string{nil, {"-numeric-taint"}, {"-k", "4", "-dep-k", "4"}, {"-k", "8", "-dep-k", "8"}} {
 		args := append([]string{"analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml")}, flags...)
 		c := exec.Command(binary, args...)
 		c.Dir = dir
@@ -71,7 +71,7 @@ func TestDartCapturedValuesCarriedByTheClosure(t *testing.T) {
 				t.Errorf("%v: %s: a finding where nothing flows", flags, name)
 			}
 		}
-		for _, n := range []string{"returnedF", "returnedTwiceF", "argApplyF", "argTwiceF", "localFnArgF", "writeByRefF"} {
+		for _, n := range []string{"returnedF", "returnedTwiceF", "argApplyF", "argTwiceF", "localFnArgF", "writeByRefF", "flowThenF", "holderF", "holderFnF", "listParamF", "listFnsF", "fnListF"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
 			}

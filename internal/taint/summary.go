@@ -260,6 +260,7 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 	type key struct {
 		param int
 		mods  string
+		cap   string
 	}
 	merged := map[key]OutElem{}
 	var order []key
@@ -269,12 +270,16 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 			out = append(out, oe)
 			continue
 		}
-		k := key{int(oe.E.Param), oe.E.Mods()}
+		// the parts below a step that holds a captured value are merged into that step, not into the whole parameter:
+		// a read of the whole parameter leaves out what is below such a step (dropCaps), so the merge would lose
+		// the flow of what the closure captured
+		cp := capPrefix(oe.E.Path())
+		k := key{int(oe.E.Param), oe.E.Mods(), cp}
 		cur, ok := merged[k]
 		if !ok {
 			order = append(order, k)
 			w := oe
-			w.E.path = 0
+			w.E.path = intern(cp)
 			merged[k] = w
 			continue
 		}
@@ -291,6 +296,19 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 		out = append(out, merged[k])
 	}
 	return out, len(out) < len(elems)
+}
+
+// capPrefix is the path up to and including its first step that holds a captured value, and "" for a path without one.
+func capPrefix(p string) string {
+	i := strings.Index(p, "/cap:")
+	if i < 0 {
+		return ""
+	}
+	j := strings.Index(p[i+1:], "/")
+	if j < 0 {
+		return p
+	}
+	return p[:i+1+j]
 }
 
 func (s *state) isParamRoot(r Root) bool {
