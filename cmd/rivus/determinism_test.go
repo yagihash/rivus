@@ -80,7 +80,7 @@ func analyzeMayStop(t *testing.T, dir, procs string, args ...string) []byte {
 
 func analyzeRun(t *testing.T, dir, procs string, mayStop bool, args ...string) []byte {
 	t.Helper()
-	cmd := exec.Command(binary, append([]string{"analyze"}, args...)...)
+	cmd := exec.Command(binary, append([]string{"analyze"}, heavyLimits(args...)...)...)
 	cmd.Dir = dir
 	cmd.Env = os.Environ()
 	if procs != "" {

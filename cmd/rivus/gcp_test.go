@@ -1,12 +1,15 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yagihash/rivus/internal/model/builtin"
 	"github.com/yagihash/rivus/internal/report"
@@ -53,26 +56,41 @@ func TestGCPRows(t *testing.T) {
 		t.Skipf("the modules of testdata/gcp are not in the module cache (go mod download): %v", err)
 	}
 
-	// The analysis is heavy (about 20 CPU-minutes, 3.5 GB live, a few minutes on four cores), and the two limits that
-	// make a run incomplete (exit 4) are not about what is checked here but about the machine: -func-timeout is a clock
-	// (60 s a function, so a loaded runner cuts a function and the result depends on the load: main's CI had this test
-	// take 845 s and end with exit 4), and the default soft memory limit of a 16 GB runner (4 GiB) is close to the live heap,
-	// so the collector runs all the time (about 1.4 times slower here). Neither changes the result when it does not
-	// fire; they are lifted, and an incomplete run is still a failure below, with its reasons.
-	cmd := exec.Command(binary, "analyze", "-func-timeout", "30m", "-max-memory", "off", "-rules", "rules-stored.yaml", "./...")
+	// -func-timeout is a clock, so a loaded runner cuts a function and the result depends on the load; the default
+	// soft memory limit is close to the live heap of this analysis, so the collector runs all the time. Neither
+	// changes the result when it does not fire, so both are lifted here; an incomplete run is still a failure below,
+	// with its reasons.
+	args := []string{"analyze", "-func-timeout", "30m", "-max-memory", "off", "-rules", "rules-stored.yaml", "./..."}
+
+	// The child gets a deadline a little before the one of `go test -timeout`: when that one fires first it panics
+	// and neither the reason nor the stderr of the child is kept. Without a deadline (t.Deadline is not ok: -timeout 0)
+	// the child runs until it ends.
+	ctx := context.Background()
+	if d, ok := t.Deadline(); ok {
+		margin := time.Until(d) / 20
+		if margin < 5*time.Second {
+			margin = 5 * time.Second
+		}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, d.Add(-margin))
+		defer cancel()
+	}
+	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Dir = dir
-	out, err := cmd.Output()
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err = cmd.Run()
+	out := stdout.Bytes()
 	if err != nil {
-		var stderr []byte
-		if ee, ok := err.(*exec.ExitError); ok {
-			stderr = ee.Stderr
+		if ctx.Err() != nil {
+			t.Fatalf("analyze did not end before the deadline of the test (%v): killed\n%s", ctx.Err(), tailOf(stderr.String()))
 		}
 		var partial report.Report
 		reasons := "unreadable output"
 		if json.Unmarshal(out, &partial) == nil {
 			reasons = strings.Join(partial.Summary.IncompleteReasons, ",")
 		}
-		t.Fatalf("analyze: %v (incomplete_reasons: %s)\n%s", err, reasons, tailOf(string(stderr)))
+		t.Fatalf("analyze: %v (incomplete_reasons: %s)\n%s", err, reasons, tailOf(stderr.String()))
 	}
 	var rep report.Report
 	if err := json.Unmarshal(out, &rep); err != nil {
