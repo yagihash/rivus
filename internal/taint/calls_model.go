@@ -298,12 +298,64 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			continue
 		}
 		var src []found
+		var keep []Loc
 		for _, v := range s.selectVals(cc, from) {
+			if fl.KeepShape && o == nil && to.Kind == model.SelResult {
+				l := s.locs(v)
+				if from.Cell != "" {
+					l = suffix(l, from.Cell)
+				}
+				views := elemViews(l)
+				keep = append(keep, views...)
+				// what the caller holds in the parameter is not known here, so its shape cannot be kept: it goes to the
+				// root of the result, as without keep_shape
+				for _, f := range s.flatten(l) {
+					if f.E.Kind == Param {
+						src = append(src, f)
+					}
+				}
+				continue
+			}
 			if from.Cell != "" {
 				src = append(src, s.flatten(suffix(s.locs(v), from.Cell))...)
 				continue
 			}
 			src = append(src, s.flatten(s.locs(v))...)
+		}
+		if len(keep) > 0 {
+			var rs []Loc
+			for _, r := range cc.roots {
+				rs = append(rs, Loc{r, ""})
+			}
+			if !to.All && to.Index < len(rs) {
+				rs = rs[to.Index : to.Index+1]
+			}
+			var approx []*Uncertainty
+			if fl.Approximate != "" {
+				approx = append(approx, s.newNote(cc.in, KindModelApproximation, fl.Approximate, cc.sym))
+			}
+			if fl.Assumed != "" {
+				approx = append(approx, s.newNote(cc.in, KindAssumedCall, fl.Assumed, cc.sym))
+			}
+			base := s.whyFn(cc.in, "propagated by "+cc.sym)
+			hop := func(f found) *why {
+				w := base(f)
+				w.setModel(mref)
+				if approx != nil {
+					w.setNotes(append(append([]*Uncertainty(nil), w.notes()...), approx...))
+				}
+				return w
+			}
+			if len(s.opaque) > 0 {
+				s.carryOpaque(keep, rs)
+			}
+			s.skipParams = true
+			for _, d := range rs {
+				for _, sl := range keep {
+					s.copyLoc(sl, d, hop)
+				}
+			}
+			s.skipParams = false
 		}
 		if len(src) == 0 {
 			continue
@@ -441,4 +493,19 @@ func (s *state) calleeHasBody(cc *callCtx) bool {
 		}
 	}
 	return false
+}
+
+// elemViews are the places that a container's elements are found at, for a flow that keeps the shape of what it
+// moves (Flow.KeepShape): below the "*" step, below the step of an item that an iterator over it handed out
+// ("Some.0/*", where a write through `for p in v.iter_mut()` is kept), below the value of a pair ("1/*"), and the container itself (a write through
+// the result of IndexMut::index_mut is the same storage as the container, with no step of its own). Each is
+// copied to the root of the result, so that a field of the element is a field of the result.
+func elemViews(locs []Loc) []Loc {
+	out := append([]Loc(nil), locs...)
+	out = append(out, suffix(locs, "*")...)
+	out = append(out, suffix(locs, "Some.0/*")...)
+	// the value of an entry that a map's iterator hands out as a pair (`for_each(|e| e.1.g = ..)` on iter_mut)
+	out = append(out, suffix(locs, "1/*")...)
+	// an element that push, insert and extend stored (a cell of any index)
+	return append(out, suffix(locs, "[]")...)
 }

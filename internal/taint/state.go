@@ -174,6 +174,9 @@ type state struct {
 	// inBox: copyLoc is copying what is in the box of a thrown value (OpExceptionValue): a symbolic element of a parameter that is
 	// found in a cell above the box (a value that was thrown with no box) is not extended into it
 	inBox bool
+	// skipParams: copyLoc leaves out the symbolic elements of parameters (a flow that keeps the shape of an element gives them
+	// to the root of the result instead: the caller's cells below a view of the parameter are not known here)
+	skipParams bool
 	// recvBoxed: the receiver of the call being applied is an interface value that holds a
 	// pointer (what it points to lives under "/*"), and the callee takes the pointer itself
 	recvBoxed bool
