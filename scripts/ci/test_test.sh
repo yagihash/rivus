@@ -23,6 +23,12 @@ n=$((n + 1))
 for bad in unknown other broken "$t/missing"; do
   case "$bad" in /*) exe=$bad ;; *) exe=$t/$bad ;; esac
   if verify "$exe"; then die "a bad binary ($bad) passed"; fi
+  case "$bad" in
+    unknown | other) reason="does not say the hash of its source" ;;
+    broken) reason="--rivus-version failed" ;;
+    *) reason="no extractor to check" ;;
+  esac
+  grep -q -- "$reason" "$t/log" || die "$bad was not refused for its reason ($reason): $(cat "$t/log")"
   n=$((n + 1))
 done
 if verify "$t/unknown"; then die "source=unknown passed"; fi

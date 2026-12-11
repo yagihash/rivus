@@ -2,7 +2,7 @@
 # Rewrite the baselines of scripts/bench/ with the numbers a run of CI measured, so that a difference between this machine and CI is fixed in one round.
 # Usage: scripts/bench/from-ci.sh <run-id> [lang,lang,...]      (downloads the artifacts of the run with `gh run download`)
 #        scripts/bench/from-ci.sh -d <directory of artifacts> [lang,...]   (a directory that already holds them, one directory per artifact)
-# The artifacts are those of scripts/ci/pages-merge.sh (bench-flow-<lang>, bench-flow-default-<lang>-rows and bench-flow-default-<lang>-<dir>, bench-combos-<lang>-<dir>, bench-programs-<lang>, bench-axes-<lang>, bench-std);
+# The artifacts are those of scripts/ci/pages-merge.sh (bench-flow-<lang>, bench-flow-default-<lang>-rows and bench-flow-default-<lang>-<dir>, bench-combos-<lang>-<dir>, bench-programs-<lang>, bench-axes-<lang>, bench-std;
 # the list of their names is scripts/ci/pages-artifacts.sh's, and an artifact of it that the download lacks fails the run, never skipped);
 # ci.yml keeps them for a pull request too. The languages are those that have a bench-flow-<lang> artifact (go, dart, rust) unless they are given.
 #
@@ -57,10 +57,13 @@ fi
 [ "${#langs[@]}" -gt 0 ] || die "no bench-flow-<lang> artifact in $dl_dir (the run kept none: it may be older than ci.yml's upload for pull requests)"
 
 # every artifact the run keeps for these languages (the list of pages-artifacts.sh; the scale watch is not a baseline) must be there: a name that does not fit fails, it is not skipped
+# (the list is taken first, so that a failure of pages-artifacts.sh itself is seen)
+names=$("$(dirname "$0")/../ci/pages-artifacts.sh" "${langs[@]}") || die "scripts/ci/pages-artifacts.sh failed"
+[ -n "$names" ] || die "scripts/ci/pages-artifacts.sh named no artifact"
 while read -r n; do
   case "$n" in bench-scale-*) continue ;; esac
   [ -d "$dl_dir/$n" ] || die "the artifact $n (named by scripts/ci/pages-artifacts.sh) is not in $dl_dir"
-done < <("$(dirname "$0")/../ci/pages-artifacts.sh" "${langs[@]}")
+done <<<"$names"
 
 need() { [ -s "$1" ] || die "$1 is missing or empty (the run does not hold every artifact of: ${langs[*]})"; }
 
