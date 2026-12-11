@@ -33,6 +33,10 @@ target/debug/rivus-rust path/to/workspace > workspace.jsonl
 rivus analyze -ir workspace.jsonl -rules rules.yaml
 ```
 
+The workspace is checked for `x86_64-unknown-linux-gnu` whatever the host is, so the IR does not depend on the machine. To read code
+of another target (`cfg(target_os = "macos")`), set `RIVUS_RUST_TARGET` (for example `aarch64-apple-darwin`; only letters, digits, `_`, `-` and `.`
+are accepted) and install its `rust-std` first: `rustup target add <target> --toolchain nightly-2026-11-15`.
+
 Only the library and the binaries are read: the code that is shipped. Tests, examples and
 benchmarks are not even compiled, so `#[cfg(test)]` code cannot get in. `--include-tests`
 (also spelled `--tests`, like `rivus -tests` for Go; before the directory) reads them too (`cargo check --all-targets`).

@@ -10,6 +10,7 @@ rivus analyze -rules rules.yaml -detail summary ./cases/hello
 
 - `-C <dir>`: 解析するディレクトリ(既定は `.`)。`[packages]` は Go のパッケージの指定(`./...` など)。
 - `-lang auto`(既定): `go.mod` / `go.work`、`pubspec.yaml`、`Cargo.toml` から言語を決める。`-lang go,dart` のように指す。Rust は、読むとビルドスクリプトが動くので、聞かれて yes と答えるか `-yes` か `-lang rust` のときだけ読む。sandbox のない所では読まない。読まなかった言語は `summary.unread.skipped_languages` に出る。Rust を読む準備は `rivus setup rust`、Dart の extractor の用意は `rivus setup dart`。
+- Rust の target: Rust は、どの OS の上でも `x86_64-unknown-linux-gnu` の cfg で読む(macOS の上でも linux の cfg。macOS 専用の依存を cfg なしで使う crate は check に通らないことがあり、以前の版と finding の数が変わりうる)。macOS・Windows 向けのコードを読むときは、環境変数 `RIVUS_RUST_TARGET=<target>`(例 `aarch64-apple-darwin`)を渡し、先に `rustup target add <target> --toolchain nightly-2026-11-15` を実行する。sandbox の build には `-isolation-env RIVUS_RUST_TARGET=<target>` で渡す。三つ組として使えない値は理由つきで止まる。
 - `-tests`: テストなど、ビルドに入らないものも読む。既定では読まない(読まなかった分は `stats.tests_skipped`)。
 - `-no-deps`: 依存のソースを読まない(軽いが、依存への呼び出しは全部が推測になる)。既定は標準ライブラリを除く依存を読む。
 - `-dep-dir <dir>`(Go)、`-allow-deps-under <dir>`(Dart): どこまでをプロジェクトとし、どこまで依存として読むか。
