@@ -773,6 +773,17 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 w.variant = None;
             }
             ProjectionElem::Field(i, fty) => {
+                // The fields of a union share their memory: what is written to one is read from another, and the field
+                // names here are told apart. The flow between two fields is not followed, so it is said where a field is read.
+                if let TyKind::RigidTy(RigidTy::Adt(def, _)) = w.ty.kind() {
+                    // the unions of the standard library (`MaybeUninit`, `ManuallyDrop`) have one field that is read: no other field is
+                    // meant to hold what was written, and every iterator and collection goes through them
+                    let dn = def.name();
+                    let std_union = dn.starts_with("core::") || dn.starts_with("std::") || dn.starts_with("alloc::");
+                    if matches!(def.kind(), AdtKind::Union) && !std_union {
+                        self.unsupported("a field of a union: the fields share their memory, and what is written to another field is not followed", pos);
+                    }
+                }
                 let name = self.field_name(w, *i);
                 match w.cur {
                     Cur::Ptr(p) if !last => {
@@ -1155,6 +1166,9 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                         let resume = self.constant_int(0, pos);
                         let r = self.new_local("", None);
                         self.emit("call", &[r], &[pin, resume], pos, json!({"callee": {"kind": "static", "func": body, "symbol": clean_symbol(&body)}}));
+                    } else {
+                        // the body is not in the stream (not read, or skipped): what the future does with what it holds is not followed
+                        self.unsupported("the body of an async block or fn is not read: what it does with what it captured is not followed", pos);
                     }
                 }
                 d
@@ -1238,6 +1252,9 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                     }
                 }
                 let d = self.new_local("", None);
+                // the assembly is not read: it may write memory that the operands point to, read memory that no operand names, and
+                // write one output from another only in the way the model says (every input to every output)
+                self.unsupported("inline assembly: what it reads and writes is taken from its operands only", &pos);
                 self.emit("call", &[d], &ins, &pos, json!({"callee": {"kind": "static", "func": "std::arch::asm", "symbol": "std::arch::asm"}}));
                 for o in operands {
                     if let Some(p) = &o.out_place {

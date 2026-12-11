@@ -7,6 +7,7 @@ mod rec_path;
 mod slice;
 mod thread;
 mod try_op;
+mod unmodeled;
 
 pub fn source() -> i64 {
     7
@@ -26,6 +27,9 @@ fn main() {
     assign_op::for_array_sum_clean();
     slice::slice_of_array();
     slice::slice_of_array_clean();
+    unmodeled::union_other_field();
+    unmodeled::union_other_field_clean();
+    unmodeled::asm_writes_through_pointer();
     thread::spawn_join();
     thread::spawn_join_clean();
     lazy_bool::and_left();

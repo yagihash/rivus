@@ -39,7 +39,7 @@ func TestRustExtractor(t *testing.T) {
 	checkSampleFlows(t, stream, filepath.Join(root, "rules.yaml"), root, []string{"src/lib.rs", "src/std_flows.rs", "src/traits.rs", "src/async_flows.rs", "src/unsafe_flows.rs", "src/global_flows.rs", "src/review_flows.rs"}, 53)
 
 	// What the extractor could not express is said in the IR (REVIEW-2026-11-19, the rule
-	// that nothing is left out without a trace): the sample has nothing of the kind, and a
+	// that nothing is left out without a trace): the sample has nothing of the kind but those two, and a
 	// call of a foreign function says that it leaves the language.
 	prog, err := ir.Read(bytes.NewReader(stream))
 	if err != nil {
@@ -53,7 +53,8 @@ func TestRustExtractor(t *testing.T) {
 				if in.Op == ir.OpMakeClosure && f.ID == "sample::review_flows::promoted_fn_values" {
 					valued[string(in.Func)] = true
 				}
-				if in.Op == ir.OpUnsupported {
+				// the two that the sample holds on purpose: an inline assembly and a read of a field of a union say that they are not followed
+				if in.Op == ir.OpUnsupported && f.ID != "sample::unsafe_flows::assembled" && f.ID != "sample::review_flows::union_flow" {
 					t.Errorf("%s: unsupported: %s", f.ID, in.Reason)
 				}
 				if in.Op == ir.OpCall && in.Callee != nil && in.Callee.FFI && f.ID == "sample::review_flows::foreign_call" {
