@@ -4,7 +4,7 @@
 analysis engine `rivus` itself is a Go program, <https://github.com/yagihash/rivus>.)
 
 ```sh
-rustup toolchain install nightly-2026-11-15 --profile minimal -c rustc-dev -c llvm-tools -c rust-src
+rustup toolchain install nightly-2026-11-15 --profile minimal -c rustc-dev -c llvm-tools -c rust-src -t x86_64-unknown-linux-gnu
 cargo +nightly-2026-11-15 install rivus     # the command: rivus-rust
 ```
 

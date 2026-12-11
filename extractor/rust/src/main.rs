@@ -39,6 +39,11 @@ fn plus() -> Vec<String> {
 /// It is read from rust-toolchain.toml by build.rs: the nightly is written in that one place.
 const TOOLCHAIN: &str = env!("RIVUS_TOOLCHAIN");
 
+/// The target the workspace is checked for, whatever machine this runs on: the MIR of `#[cfg(target_arch = ...)]` and `#[cfg(target_os = ...)]` code
+/// is the one of Linux on x86_64 (what CI measures), so the IR does not depend on the host. Build scripts and proc macros still run on the host.
+/// Nothing is linked (`cargo check`), so the `rust-std` of this target is all it needs.
+const TARGET: &str = "x86_64-unknown-linux-gnu";
+
 /// Whether rustc is asked to compile the build script of a package: cargo names its crate `build_script_<the name of its file>`
 /// (`build_script_build` for build.rs, `build_script_codegen` for `build = "codegen.rs"`; `_` where the file has `-`) and gives it
 /// `--crate-type bin`. A crate of the workspace that only starts with the same words (a binary `build_script_runner`, a library
@@ -424,10 +429,24 @@ fn cli() -> ExitCode {
                 Err(e) => format!("cannot run rustc: {}", e),
             };
             eprintln!("rivus-rust: the toolchain {} is needed ({}); install it:", TOOLCHAIN, why);
-            eprintln!("  rustup toolchain install {} --profile minimal -c rustc-dev -c llvm-tools -c rust-src", TOOLCHAIN);
+            eprintln!("  rustup toolchain install {} --profile minimal -c rustc-dev -c llvm-tools -c rust-src -t {}", TOOLCHAIN, TARGET);
             return ExitCode::from(1);
         }
     };
+    // The `rust-std` of the target has to be there: a missing one is said as that, not as an error of the code (and not by falling back to the host).
+    let target_ok = match Command::new("rustc").args(plus().iter().map(String::as_str).chain(["--print", "target-libdir", "--target", TARGET])).output() {
+        Ok(o) if o.status.success() => {
+            let dir = String::from_utf8_lossy(&o.stdout).trim().to_string();
+            std::fs::read_dir(&dir).map(|mut d| d.next().is_some()).unwrap_or(false)
+        }
+        // default-ok: not a syntax kind: rustc could not say where the library of the target is (the check below then fails the same way)
+        _ => false,
+    };
+    if !target_ok {
+        eprintln!("rivus-rust: the standard library of the target {} is needed (rust-std of the toolchain {}); install it:", TARGET, TOOLCHAIN);
+        eprintln!("  rustup target add {} --toolchain {}", TARGET, TOOLCHAIN);
+        return ExitCode::from(1);
+    }
     // the library path of the compiler goes in front of what the environment has, which stays
     let with_lib = |var: &str| -> String {
         let lib = format!("{}/lib", sysroot);
@@ -438,7 +457,7 @@ fn cli() -> ExitCode {
         }
     };
 
-    let mut check = vec!["check", "--workspace", "--quiet"];
+    let mut check = vec!["check", "--workspace", "--quiet", "--target", TARGET];
     if include_tests {
         check.push("--all-targets");
     }

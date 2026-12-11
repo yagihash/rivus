@@ -52,11 +52,11 @@ func runSetupRust(argv []string) error {
 		if lerr != nil {
 			return fmt.Errorf("the pinned toolchain is not there, and rustup is not (%v): install rustup first (brew install rustup, or https://rustup.rs), then run this again", lerr)
 		}
-		fmt.Fprintf(os.Stderr, "rivus: the pinned toolchain %s is not there. It will be downloaded from the Rust project by rustup (about 1 GB, into ~/.rustup): %s toolchain install %s --profile minimal -c rustc-dev -c llvm-tools -c rust-src\n", pinnedToolchain, rustup, pinnedToolchain)
+		fmt.Fprintf(os.Stderr, "rivus: the pinned toolchain %s is not there. It will be downloaded from the Rust project by rustup (about 1 GB, into ~/.rustup): %s toolchain install %s --profile minimal -c rustc-dev -c llvm-tools -c rust-src -t x86_64-unknown-linux-gnu\n", pinnedToolchain, rustup, pinnedToolchain)
 		if !*yes && !confirm("download it now? [y/N] ") {
 			return fmt.Errorf("not downloaded: run rivus setup rust again with -y when you want it")
 		}
-		cmd := exec.Command(rustup, "toolchain", "install", pinnedToolchain, "--profile", "minimal", "-c", "rustc-dev", "-c", "llvm-tools", "-c", "rust-src")
+		cmd := exec.Command(rustup, "toolchain", "install", pinnedToolchain, "--profile", "minimal", "-c", "rustc-dev", "-c", "llvm-tools", "-c", "rust-src", "-t", "x86_64-unknown-linux-gnu")
 		cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("rustup toolchain install %s: %v", pinnedToolchain, err)

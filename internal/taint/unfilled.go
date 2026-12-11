@@ -76,14 +76,18 @@ func madeValue(r Root) bool {
 	return r.V != nil && r.V.Kind == sg.KResult && r.V.Instr != nil
 }
 
-// handedOut is the set of roots that a return of the function hands out: the roots of a returned value, and what a store puts
-// into a cell of one of them (a pair that keeps a made object in a field). Only an object in it can have its cell filled by
-// somebody else: an object that stays in the function is filled here, in any order, or not at all.
+// handedOut is the set of roots that the function hands out: the roots of a returned value, the roots that a store puts into a
+// cell of a parameter or a global (the caller, or any other function, reaches that cell after the call and can put into the
+// object at once or later, as it can into a returned one), and what a store puts into a cell of one of those roots (a pair that
+// keeps a made object in a field). Only an object in it can have its cell filled by somebody else: an object that stays in the
+// function is filled here, in any order, or not at all.
+// A returned object itself is carried by the summary (resultseed.go), so the note is left for what is reached through a field of
+// the result, through an argument or through a global, which the result element does not name.
 func (s *state) handedOut() map[Root]bool {
 	out := map[Root]bool{}
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
-			if in.Op != sg.OpReturn {
+			if in.Op != sg.OpReturn && in.Op != ir.OpGlobalStore {
 				continue
 			}
 			for _, r := range in.Args {
@@ -104,7 +108,7 @@ func (s *state) handedOut() map[Root]bool {
 				held := false
 				for _, a := range in.Args[:n-1] {
 					for _, l := range s.locs(a) {
-						held = held || out[l.Root]
+						held = held || out[l.Root] || l.Root.V != nil && !madeValue(l.Root)
 					}
 				}
 				if !held {
