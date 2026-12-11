@@ -354,6 +354,9 @@ type Path struct {
 	// OmittedSteps is how many steps were left out of the middle of the path (it kept the first and the last
 	// maxPathSteps/2). The finding has a depth_limit note ("path_steps_omitted:") for it.
 	OmittedSteps int `json:"omitted_steps,omitempty"`
+
+	// ref is set on a path that the engine made: Steps stays empty and StepList makes the steps from the rope.
+	ref *pathRef
 }
 
 // Kinds of conditional node.

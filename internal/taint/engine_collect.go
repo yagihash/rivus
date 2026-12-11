@@ -234,7 +234,7 @@ func (e *Engine) collect(st Stats) *Result {
 	res.Findings = e.mergeParamSources(res.Findings)
 	for _, f := range res.Findings {
 		for _, p := range f.Paths {
-			res.Stats.PathStepsTotal += len(p.Steps)
+			res.Stats.PathStepsTotal += p.Len()
 		}
 	}
 	sort.SliceStable(res.Findings, func(i, j int) bool {

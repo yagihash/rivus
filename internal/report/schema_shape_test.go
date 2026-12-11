@@ -65,14 +65,18 @@ func shapeLines() ([]string, error) {
 			return
 		}
 		seen[t] = true
-		if t.Implements(marshalerType) || reflect.PointerTo(t).Implements(marshalerType) {
+		name, fields := t.String(), t
+		if sh, ok := reflect.Zero(t).Interface().(interface{ JSONShape() any }); ok {
+			// the JSON is written by hand but has a shape that the type says (taint.Path): it is read from that struct
+			fields = reflect.TypeOf(sh.JSONShape())
+		} else if t.Implements(marshalerType) || reflect.PointerTo(t).Implements(marshalerType) {
 			// the JSON of this type is written by hand: its name is all that the shape can say
 			lines = append(lines, t.String()+" {marshaler}")
 			return
 		}
 		var fs []string
-		for i := 0; i < t.NumField(); i++ {
-			f := t.Field(i)
+		for i := 0; i < fields.NumField(); i++ {
+			f := fields.Field(i)
 			if !f.IsExported() && !f.Anonymous {
 				continue
 			}
@@ -87,7 +91,7 @@ func shapeLines() ([]string, error) {
 			walk(f.Type)
 		}
 		sort.Strings(fs) // the order of the keys is not a shape
-		lines = append(lines, t.String()+" {"+strings.Join(fs, "; ")+"}")
+		lines = append(lines, name+" {"+strings.Join(fs, "; ")+"}")
 	}
 	walk(reflect.TypeOf(Report{}))
 	enums, err := enumValues()

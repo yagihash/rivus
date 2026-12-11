@@ -37,10 +37,10 @@ func TestRealCode(t *testing.T) {
 		t.Errorf("too slow: %v", elapsed)
 	}
 	for _, f := range res.Findings {
-		if len(f.Paths) == 0 || len(f.Paths[0].Steps) == 0 {
+		if len(f.Paths) == 0 || len(f.Paths[0].StepList()) == 0 {
 			t.Errorf("finding without a path: %s", f.ID)
 		}
-		for _, s := range f.Paths[0].Steps {
+		for _, s := range f.Paths[0].StepList() {
 			if s.Position.Line == 0 && len(s.Notes) == 0 {
 				t.Errorf("step without position: %+v", s)
 			}
