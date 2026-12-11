@@ -292,6 +292,7 @@ fn typed_symbol(func: &str, def_name: &str) -> Option<String> {
     if def_name == "std::clone::Clone::clone" {
         let recv = match func.find(" for ") {
             Some(at) if func.contains("::<impl ") => func[at + 5..].strip_suffix(">::clone").map(str::trim),
+            // default-ok: not syntax: a name that is not an impl block is `<RECEIVER as TRAIT>::clone`
             _ => into_iter_receiver(func),
         }?;
         let base = recv.split('<').next().unwrap_or("").trim();
