@@ -24,7 +24,7 @@ func TestMergedSourcesShowTheCleanestPath(t *testing.T) {
 			Sink:            SiteRef{ID: "sink"},
 			Category:        "x",
 			Labels:          []string{"user_input"},
-			Paths:           []Path{{Steps: make([]Step, steps)}},
+			Paths:           []Path{NewPath(make([]Step, steps), 0)},
 			PathSteps:       steps,
 			DispatchWidened: widened,
 			Reachability:    reach,

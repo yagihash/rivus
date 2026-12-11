@@ -350,13 +350,13 @@ const FrameworkCallbackNote = "from_framework_callback: a function on the path i
 
 // Path is one way the data gets from the source to the sink.
 type Path struct {
-	Steps []Step `json:"steps"`
 	// OmittedSteps is how many steps were left out of the middle of the path (it kept the first and the last
 	// maxPathSteps/2). The finding has a depth_limit note ("path_steps_omitted:") for it.
 	OmittedSteps int `json:"omitted_steps,omitempty"`
 
-	// ref is set on a path that the engine made: Steps stays empty and StepList makes the steps from the rope.
-	ref *pathRef
+	// steps is the list that NewPath was given, or the reference to the rope that the engine made the path from;
+	// StepList reads either (never both).
+	steps pathSteps
 }
 
 // Kinds of conditional node.

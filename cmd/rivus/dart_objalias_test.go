@@ -74,7 +74,7 @@ func TestDartObjectsHeldInOtherObjectsAreTheSameObject(t *testing.T) {
 			}
 			// a note of a hop belongs to the hops of the paths (-detail snippet keeps them)
 			for _, p := range f.Paths {
-				for _, st := range p.Steps {
+				for _, st := range p.StepList() {
 					for _, u := range st.Notes {
 						if u.Kind == taint.KindPointerAlias {
 							aliased[name] = true

@@ -89,22 +89,22 @@ func TestAnalyzeCommand(t *testing.T) {
 		t.Fatalf("want 1 finding, got %d", len(rep.Findings))
 	}
 	f := rep.Findings[0]
-	if f.Source.Position.Line != 6 || f.Sink.Position.Line != 7 || len(f.Paths) != 1 || len(f.Paths[0].Steps) == 0 {
+	if f.Source.Position.Line != 6 || f.Sink.Position.Line != 7 || len(f.Paths) != 1 || len(f.Paths[0].StepList()) == 0 {
 		t.Errorf("unexpected finding: %+v", f)
 	}
 	want := "requires_review"
 	if len(f.Uncertainties) == 0 {
 		want = "no_uncertainty_on_path"
 	}
-	if f.Confidence != want || f.PathSteps != len(f.Paths[0].Steps) {
+	if f.Confidence != want || f.PathSteps != len(f.Paths[0].StepList()) {
 		t.Errorf("confidence = %q, path_steps = %d", f.Confidence, f.PathSteps)
 	}
 	if !rep.Stats.Converged {
 		t.Error("analysis did not converge")
 	}
 	// the counts the scale watch records: one finding built, and its steps kept
-	if rep.Stats.FindingsBuilt != 1 || rep.Stats.PathStepsTotal != len(f.Paths[0].Steps) {
-		t.Errorf("findings_built = %d, path_steps_total = %d (the finding keeps %d steps)", rep.Stats.FindingsBuilt, rep.Stats.PathStepsTotal, len(f.Paths[0].Steps))
+	if rep.Stats.FindingsBuilt != 1 || rep.Stats.PathStepsTotal != len(f.Paths[0].StepList()) {
+		t.Errorf("findings_built = %d, path_steps_total = %d (the finding keeps %d steps)", rep.Stats.FindingsBuilt, rep.Stats.PathStepsTotal, len(f.Paths[0].StepList()))
 	}
 }
 

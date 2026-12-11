@@ -81,7 +81,7 @@ func TestParamSourceSharedObject(t *testing.T) {
 			for _, f := range rep.Findings {
 				name := f.Source.Func[strings.LastIndex(f.Source.Func, ".")+1:]
 				in := false
-				for _, s := range f.Paths[0].Steps {
+				for _, s := range f.Paths[0].StepList() {
 					if s.Func == f.Source.Func {
 						in = true
 					}
@@ -135,7 +135,7 @@ func TestGlobalWriterIsOnThePath(t *testing.T) {
 		t.Errorf("%d findings have a path without a step in their source function", got)
 	}
 	var funcs []string
-	for _, s := range f.Paths[0].Steps {
+	for _, s := range f.Paths[0].StepList() {
 		funcs = append(funcs, s.Func[strings.LastIndex(s.Func, ".")+1:])
 	}
 	if got, want := strings.Join(funcs, " "), "W W R R"; got != want {
