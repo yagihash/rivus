@@ -2,6 +2,7 @@ package taint
 
 import (
 	"strings"
+	"sync"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
@@ -43,7 +44,7 @@ func (e *Engine) keepSeqNotes(steps []Step) []Step {
 		ns := steps[i].Notes
 		var out []*Uncertainty
 		for j, n := range ns {
-			if n == nil || n.seq == nil || k.keep(n.seq) {
+			if n == nil || n.seq == nil || e.keepMark(&k, n.seq) {
 				if out != nil {
 					out = append(out, n)
 				}
@@ -58,6 +59,32 @@ func (e *Engine) keepSeqNotes(steps []Step) []Step {
 		}
 	}
 	return steps
+}
+
+// keepMark is k.keep, decided once for each mark: the steps of a path are made again when the output is written, and by then
+// the program has changed (rivus analyze -graph adds the candidates of function values), so a second answer could differ from the
+// one that the finding was built on (its path_steps, its uncertainties).
+func (e *Engine) keepMark(k *seqKeeper, m *seqMark) bool {
+	e.seqKept.mu.Lock()
+	r, ok := e.seqKept.m[m]
+	e.seqKept.mu.Unlock()
+	if ok {
+		return r
+	}
+	r = k.keep(m)
+	e.seqKept.mu.Lock()
+	if e.seqKept.m == nil {
+		e.seqKept.m = map[*seqMark]bool{}
+	}
+	e.seqKept.m[m] = r
+	e.seqKept.mu.Unlock()
+	return r
+}
+
+// seqDecisions are the answers of keepMark.
+type seqDecisions struct {
+	mu sync.Mutex
+	m  map[*seqMark]bool
 }
 
 // keep reports whether the note of the mark stays.
