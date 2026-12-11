@@ -37,13 +37,13 @@ Future<void> main() async {
   {
     final r = Rec();
     final res = <String>['RECV'].map((x) { r.see([x]); return 'Ж'; }).toList();
-    add('dart:core#List.map', recv, r, res);
+    add('dart:core#List.map', {'recv[]': 'RECV'}, r, res);
   }
   {
     final r = Rec();
     final Iterable<String> it = Iterable<String>.generate(1, (_) => 'RECV');
     final res = it.map((x) { r.see([x]); return 'Ж'; }).toList();
-    add('dart:core#Iterable.map', recv, r, res);
+    add('dart:core#Iterable.map', {'recv[]': 'RECV'}, r, res);
   }
   {
     final r = Rec();
@@ -91,7 +91,7 @@ Future<void> main() async {
     final r = Rec();
     final Iterable<String> it = Iterable<String>.generate(1, (_) => 'RECV');
     it.forEach((x) { r.see([x]); });
-    add('dart:core#Iterable.forEach', recv, r, '');
+    add('dart:core#Iterable.forEach', {'recv[]': 'RECV'}, r, '');
   }
   {
     final r = Rec();
@@ -164,7 +164,7 @@ Future<void> main() async {
   {
     final r = Rec();
     final res = <String>['RECV'].fold<String>('INIT', (a, b) { r.see([a, b]); return 'Ж'; });
-    add('dart:core#Iterable.fold', {'arg0': 'INIT', 'recv': 'RECV'}, r, res);
+    add('dart:core#Iterable.fold', {'arg0': 'INIT', 'recv[]': 'RECV'}, r, res);
   }
   // a forEach on a List or a Set is written by the extractor as Iterable.forEach (they inherit it), so it is the one row
   {
