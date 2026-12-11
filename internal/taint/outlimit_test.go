@@ -80,3 +80,25 @@ func TestJoinKeepsWidened(t *testing.T) {
 		t.Errorf("the join depends on the order")
 	}
 }
+
+// What widen merged below a step that holds a captured value is one element at that step, and an apply of it says
+// out_widened, like the merge into the whole parameter: the flow may exist only because of the merge.
+func TestWidenedCapElementIsNoted(t *testing.T) {
+	var list []OutElem
+	for i := 0; i < maxOutElems+1; i++ {
+		list = append(list, OutElem{E: ParamElem(0, "/x/cap:X:0/f"+itoa(i))})
+	}
+	out, merged := widen(list)
+	if !merged || len(out) != 1 || out[0].E.Path() != "/x/cap:X:0" {
+		t.Fatalf("widen = %v (merged %v), want one element at /x/cap:X:0", out, merged)
+	}
+	if !(Output{Widened: true}).standsForMerged(out[0]) {
+		t.Error("the merged element at the step of the capture has no out_widened note")
+	}
+	if (Output{}).standsForMerged(out[0]) {
+		t.Error("an output that was not widened has the note")
+	}
+	if (Output{Widened: true}).standsForMerged(OutElem{E: ParamElem(0, "/x/cap:X:0/f0")}) {
+		t.Error("an element below the step, which no merge made, has the note")
+	}
+}
