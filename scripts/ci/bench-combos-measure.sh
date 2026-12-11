@@ -2,7 +2,7 @@
 # The job bench-combos. Usage: scripts/ci/bench-combos-measure.sh [output directory (default: bench-out/combos)]
 # It measures the combos of rivus-bench (`BENCH_COMBOS=only make bench-flow`: benchcmp combos, with the flags of bench-flow, -numeric-taint and the calls) into
 # the output directory (combo-rows.tsv, combo-calls.tsv, combos.json, summary.md) and checks their ratchet (scripts/ci/bench-combos.sh against
-# scripts/bench/combos-baseline.json; in a pull request against the base's too). It is a job of its own so that the job bench-flow keeps its time: with the
+# scripts/bench/baselines/combos; in a pull request against the base's too). It is a job of its own so that the job bench-flow keeps its time: with the
 # combos in it, bench-flow (go) took 6 min 38 s, 2 min 29 s of it the combos (CI of a6a74808). The two jobs run side by side; ci-ok waits for both.
 # The numbers are the ones bench-flow.sh measured with the combos in it: the same benchcmp combos, the same flags, the same baseline. pages.yml builds the site
 # from this job's artifact. Rust (rivus-bench v0.8.0) needs what the job bench-flow (rust) needs:

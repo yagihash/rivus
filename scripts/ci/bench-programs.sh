@@ -2,9 +2,9 @@
 # The ratchet of the programs. Usage: scripts/ci/bench-programs.sh [output directory (default: bench-out/programs)] [benchcmp (default: built here)]
 # bench-programs-measure.sh (the job bench-programs of ci.yml) calls it after `benchcmp programs` wrote <dir>/programs.json (with -numeric-taint and the calls) and
 # <dir>/default/programs.json (the default flags: the flow rows of type string, no calls). The counts per language and program are checked against
-# scripts/bench/programs-baseline.json (`benchcmp programs-ratchet -langs $BENCH_LANGS`): the flow rows of a program as the rows of baseline.json (a worse
+# scripts/bench/baselines/programs (`benchcmp programs-ratchet -langs $BENCH_LANGS`): the flow rows of a program as the rows of baselines/flow (a worse
 # silent_miss, false_positive or match fails, a better one fails until the baseline is updated, a match_caveat that differs fails), the calls rows as
-# calls-baseline.json (with extra), and the flow rows of the default flags against the side flow_default. A pass must name every language of BENCH_LANGS.
+# baselines/calls (with extra), and the flow rows of the default flags against the side flow_default. A pass must name every language of BENCH_LANGS.
 # When a check fails, the measured counts are printed as the baseline would hold them (the numbers to commit come from the log of CI).
 # In a pull request ($BASE_SHA is set) the baseline must not be worse than the one of the base (`benchcmp programs-ratchet -base`; skipped while the base has no
 # such file; a warning, not a failure, in the cases of scripts/ci/bench-base-mode.sh). The output goes to the end of <dir>/summary.md and the log.
@@ -13,7 +13,7 @@ source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out/programs}
 benchcmp=${2:-}
 export BENCH_LANGS=${BENCH_LANGS:-go,dart}
-baseline=${BENCH_PROGRAMS_BASELINE:-scripts/bench/programs-baseline.json}
+baseline=${BENCH_PROGRAMS_BASELINE:-scripts/bench/baselines/programs}
 [ -s "$out/programs.json" ] || die "$out/programs.json is missing or empty (bench-programs-measure.sh writes it)"
 [ -s "$out/default/programs.json" ] || die "$out/default/programs.json is missing or empty (bench-programs-measure.sh writes it)"
 work=$(mktemp -d "$TMP_DIR/bench-programs.XXXXXX")
@@ -46,10 +46,10 @@ $(cat "$work/measured.json")"
   printf '%s\n' "$res" >&2
   [ "$st" -eq 0 ] || status=1
 }
-check "ラチェット(programs-baseline.json)" "$out/programs.json"
-check "ラチェット(programs-baseline.json、既定のフラグ)" "$out/default/programs.json" -default-flags
+check "ラチェット(baselines/programs)" "$out/programs.json"
+check "ラチェット(baselines/programs、既定のフラグ)" "$out/default/programs.json" -default-flags
 bench_ratchet_base "benchcmp programs-ratchet -base" "$baseline" "" "$benchcmp" "$work" skip programs-ratchet
-printf '\n## ラチェット(programs-baseline.json、base との比較)\n\n```\n%s\n```\n' "$base_out" >>"$out/summary.md"
+printf '\n## ラチェット(baselines/programs、base との比較)\n\n```\n%s\n```\n' "$base_out" >>"$out/summary.md"
 printf '%s\n' "$base_out" >&2
 [ "$status" -eq 0 ] || die "the ratchet of the programs failed (see $out/summary.md)"
-[ "$base_status" -eq 0 ] || die "the check of programs-baseline.json against the base failed (see $out/summary.md)"
+[ "$base_status" -eq 0 ] || die "the check of baselines/programs against the base failed (see $out/summary.md)"

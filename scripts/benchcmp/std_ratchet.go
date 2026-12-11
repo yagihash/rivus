@@ -12,15 +12,15 @@ import (
 	"strings"
 )
 
-// The ratchet of the std functions: scripts/bench/std-baseline.json holds, for each language, kind and carry of stdlib/<lang> of rivus-bench, the counts of
+// The ratchet of the std functions: scripts/bench/baselines/std holds, for each language, kind and carry of stdlib/<lang> of rivus-bench, the counts of
 // std.json (benchcmp std -json) that must not get worse: silent_miss and false_positive must not grow, match must not fall, and match_caveat must equal the
-// measurement (as in baseline.json). A carry is its own entry, so that a gain in one cannot hide a loss in another. A count that gets better fails until the
+// measurement (as in baselines/flow). A carry is its own entry, so that a gain in one cannot hide a loss in another. A count that gets better fails until the
 // baseline is rewritten (benchcmp std-ratchet -update), and a pull request must not make the file worse than the one of its base (-base).
 
-// StdRatchetFile is the content of std-baseline.json: language, kind, carry.
+// StdRatchetFile is the content of baselines/std: language, kind, carry.
 type StdRatchetFile map[string]map[string]map[string]Baseline
 
-const stdUpdateHint = "to take the new numbers as the baseline: benchcmp std-ratchet -counts std.json -update (then commit scripts/bench/std-baseline.json)"
+const stdUpdateHint = "to take the new numbers as the baseline: benchcmp std-ratchet -counts std.json -update (then commit scripts/bench/baselines/std)"
 
 func (f StdRatchetFile) each(langs []string, fn func(key string, b Baseline)) {
 	for l, kinds := range f {
@@ -81,7 +81,7 @@ func ReadStdCounts(r io.Reader) (stdMeasured, error) {
 	return out, nil
 }
 
-// ReadStdBaseline reads std-baseline.json; an unknown key is an error (at every level).
+// ReadStdBaseline reads baselines/std; an unknown key is an error (at every level).
 func ReadStdBaseline(r io.Reader) (StdRatchetFile, error) {
 	var f StdRatchetFile
 	dec := json.NewDecoder(r)
@@ -98,7 +98,7 @@ func ReadStdBaseline(r io.Reader) (StdRatchetFile, error) {
 }
 
 func readStdBaselineFile(path string) (StdRatchetFile, error) {
-	f, err := os.Open(path)
+	f, err := openBaseline(path)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +151,7 @@ func stdRatchetMain(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("std-ratchet", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	countsPath := fs.String("counts", "", "std.json, the output of benchcmp std -json")
-	basePath := fs.String("baseline", "scripts/bench/std-baseline.json", "the baseline")
+	basePath := fs.String("baseline", "scripts/bench/baselines/std", "the baseline")
 	update := fs.Bool("update", false, "write the counts into the baseline (a measured language is written whole; the languages that are not measured are kept)")
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
 	loosenPath := addLoosenFlag(fs)
@@ -236,7 +236,7 @@ func stdRatchetMain(args []string, stdout, stderr io.Writer) int {
 		for l, k := range now.File {
 			merged[l] = k
 		}
-		out, err := os.Create(*basePath)
+		out, err := createBaseline(*basePath)
 		if err == nil {
 			err = WriteStdBaseline(out, merged)
 			if cerr := out.Close(); err == nil {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The job bench-std. Usage: scripts/ci/bench-std-measure.sh [output directory (default: bench-out/std)]
 # It measures the standard-library functions of rivus-bench (stdlib/<lang>: one call of one std function per fixture) with `benchcmp std` and checks their ratchet
-# (scripts/ci/bench-std.sh against scripts/bench/std-baseline.json; in a pull request against the base's too). The output directory gets std.json, rows.tsv and
+# (scripts/ci/bench-std.sh against scripts/bench/baselines/std; in a pull request against the base's too). The output directory gets std.json, rows.tsv and
 # summary.md, measured with the flags of bench-flow (with -numeric-taint: a derived row is an int). BENCH_LANGS lists the languages; one that the checkout has no
 # stdlib/ tree for is reported as having no ground truth and not measured. On a push to main ci.yml keeps the directory as an artifact and pages.yml builds the site
 # from it (scripts/ci/pages-merge.sh): Pages measures nothing.

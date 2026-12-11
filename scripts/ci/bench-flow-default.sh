@@ -3,12 +3,12 @@
 # It measures the flow of values with the default flags (`BENCH_FLOW_FLAGS=default make bench-flow`: without -numeric-taint, and only the rows of type string; the
 # int rows are out of scope, see `go doc ./scripts/benchcmp`) and writes rows.tsv and summary.md into the output directory. It is a job of its own so that
 # scripts/ci/bench-flow.sh keeps its time (ci.yml keeps its output as an artifact on a push to main, and pages.yml builds the site from it).
-# The numbers are a ratchet (scripts/bench/baseline-default.json, `benchcmp ratchet`), checked as the one of bench-flow.sh is: a worse or a better count fails, and so does a match_caveat that
+# The numbers are a ratchet (scripts/bench/baselines/flow-default, `benchcmp ratchet`), checked as the one of bench-flow.sh is: a worse or a better count fails, and so does a match_caveat that
 # differs from the baseline, either way (it has no worse side); in a
 # pull request ($BASE_SHA is set) the baseline must not be worse than the base's (skipped when the base has no such file), a warning only for a change of the
 # definition of the bench (scripts/ci/bench-base-mode.sh). A measurement that classified no row, or none of a language, fails too.
 # The combos of rivus-bench are measured here with the default flags too (their rows of type string; Go from rivus-bench v0.9.0), and checked against the side
-# flow_default of scripts/bench/combos-baseline.json (scripts/ci/bench-combos.sh with BENCH_FLOW_FLAGS=default). The tables of the combos are printed to the log.
+# flow_default of scripts/bench/baselines/combos (scripts/ci/bench-combos.sh with BENCH_FLOW_FLAGS=default). The tables of the combos are printed to the log.
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out/default}
 rm -rf "$out"
@@ -30,13 +30,13 @@ sed -n '/^## 組み合わせ/,$p' "$out/summary.md" >&2
 benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
 ratchet_status=0
-ratchet_out=$("$benchcmp" ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline-default.json -langs "$BENCH_LANGS" 2>&1) || ratchet_status=$?
+ratchet_out=$("$benchcmp" ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baselines/flow-default -langs "$BENCH_LANGS" 2>&1) || ratchet_status=$?
 printf '%s\n' "$ratchet_out" | tee -a "$out/summary.md" >&2
 
-bench_ratchet_base "benchcmp ratchet -base (default flags)" scripts/bench/baseline-default.json "$out/rows.tsv" "$benchcmp" "$work" skip
+bench_ratchet_base "benchcmp ratchet -base (default flags)" scripts/bench/baselines/flow-default "$out/rows.tsv" "$benchcmp" "$work" skip
 printf '%s\n' "$base_out" | tee -a "$out/summary.md" >&2
 # the combos: make bench-flow measured their rows of type string into combos.json (benchcmp combos -default-flags -calls=false); their ratchet is the
-# side flow_default of scripts/bench/combos-baseline.json (scripts/ci/bench-combos.sh, which appends to summary.md)
+# side flow_default of scripts/bench/baselines/combos (scripts/ci/bench-combos.sh, which appends to summary.md)
 combos_status=0
 BENCH_FLOW_FLAGS=default scripts/ci/bench-combos.sh "$out" "$benchcmp" || combos_status=$?
 [ "$ratchet_status" -ne 0 ] && exit "$ratchet_status"

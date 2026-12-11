@@ -147,7 +147,7 @@ propagators:
     flows: [{from: args, to: result}]
   # model-diff: not fixed. The result is a Result that the model holds as one value, so the text goes to the Ok (a text that is a number) and to the Err (it does not
   # quote the text) alike: rivus-bench's str::parse@s and @err are false positives. Saying it as `approximate` (as strconv.Atoi in Go) would turn the match of
-  # str::parse@digits into a match_caveat, a worse std-baseline.json, which needs the user's approval (loosen.json).
+  # str::parse@digits into a match_caveat, a worse baselines/std, which needs the user's approval (loosen.json).
   - symbol: std::str::parse
     flows: [{from: args, to: result}]
   - symbol: std::str::strip_prefix

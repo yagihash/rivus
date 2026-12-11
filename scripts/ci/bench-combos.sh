@@ -3,9 +3,9 @@
 # bench-flow.sh (with the combos in it: pages.yml) calls it after its own ratchet, and bench-combos-measure.sh (the job bench-combos of ci.yml) after
 # `BENCH_COMBOS=only make bench-flow`, with the same output directory: scripts/bench/flow.sh has already measured the combos (benchcmp combos) into
 # <dir>/combos.json, so nothing is measured again here.
-# The counts per language and context of combos.json are checked against scripts/bench/combos-baseline.json (`benchcmp combos-ratchet -langs $BENCH_LANGS`):
-# the flow rows of a context as the rows of baseline.json (a worse silent_miss, false_positive or match fails, a better one fails until the baseline is
-# updated, a match_caveat that differs fails), the calls rows of a context as calls-baseline.json, and extra once per language. A language with no ground
+# The counts per language and context of combos.json are checked against scripts/bench/baselines/combos (`benchcmp combos-ratchet -langs $BENCH_LANGS`):
+# the flow rows of a context as the rows of baselines/flow (a worse silent_miss, false_positive or match fails, a better one fails until the baseline is
+# updated, a match_caveat that differs fails), the calls rows of a context as baselines/calls, and extra once per language. A language with no ground
 # truth of the combos in this rivus-bench (Rust before v0.8.0) is said, not failed. A pass must name every language of BENCH_LANGS. When the check fails,
 # the measured counts are printed as the baseline would hold them (the numbers to commit come from the log of CI).
 # In a pull request ($BASE_SHA is set) the baseline must not be worse than the one of the base (`benchcmp combos-ratchet -base`; skipped while the base
@@ -22,10 +22,10 @@ export BENCH_LANGS=${BENCH_LANGS:-go,dart}
 dir=${BENCH_COMBOS_DIR:-both}
 source "$(dirname "$0")/combo-dirs.sh"
 combo_dir_ok "$dir" || die "BENCH_COMBOS_DIR must be both or one of: $(combo_dirs_all | tr '\n' ' ')"
-baseline=${BENCH_COMBOS_BASELINE:-scripts/bench/combos-baseline.json}
+baseline=${BENCH_COMBOS_BASELINE:-scripts/bench/baselines/combos}
 case "${BENCH_FLOW_FLAGS:-numeric}" in
-  numeric) def_arg=(); title="ラチェット(combos-baseline.json)" ;;
-  default) def_arg=(-default-flags); title="ラチェット(combos-baseline.json、既定のフラグ)" ;;
+  numeric) def_arg=(); title="ラチェット(baselines/combos)" ;;
+  default) def_arg=(-default-flags); title="ラチェット(baselines/combos、既定のフラグ)" ;;
   *) die "BENCH_FLOW_FLAGS must be numeric or default" ;;
 esac
 [ -s "$out/combos.json" ] || die "$out/combos.json is missing or empty (make bench-flow writes it)"
@@ -61,4 +61,4 @@ bench_ratchet_base "benchcmp combos-ratchet -base" "$baseline" "" "$benchcmp" "$
 printf '\n## %s\n\n```\n%s\n%s\n```\n' "$title" "$ratchet_out" "$base_out" >>"$out/summary.md"
 printf '%s\n%s\n' "$ratchet_out" "$base_out" >&2
 [ "$ratchet_status" -eq 0 ] || die "the ratchet of the combos failed (see $out/summary.md)"
-[ "$base_status" -eq 0 ] || die "the check of combos-baseline.json against the base failed (see $out/summary.md)"
+[ "$base_status" -eq 0 ] || die "the check of baselines/combos against the base failed (see $out/summary.md)"

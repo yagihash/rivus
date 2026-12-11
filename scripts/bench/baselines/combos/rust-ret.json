@@ -1,0 +1,228 @@
+{
+  "rust:ret": {
+    "extra": 3117,
+    "contexts": {
+      "bound": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 197,
+          "control_ok": 204
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 60,
+          "edge": 1156,
+          "implicit_edge": 105,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "bound-dyn": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 197,
+          "control_ok": 204
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 83,
+          "edge": 1156,
+          "implicit_edge": 82,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "call": {
+        "flow": {
+          "silent_miss": 8,
+          "false_positive": 7,
+          "match": 136,
+          "match_caveat": 61,
+          "control_ok": 204
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 685,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "closure": {
+        "flow": {
+          "silent_miss": 8,
+          "false_positive": 5,
+          "match": 128,
+          "match_caveat": 69,
+          "control_ok": 204
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 685,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "elem": {
+        "flow": {
+          "silent_miss": 8,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 197,
+          "control_ok": 204
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 685,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "field": {
+        "flow": {
+          "silent_miss": 8,
+          "false_positive": 7,
+          "match": 136,
+          "match_caveat": 61,
+          "control_ok": 204
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 685,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "file": {
+        "flow": {
+          "silent_miss": 8,
+          "false_positive": 7,
+          "match": 136,
+          "match_caveat": 61,
+          "control_ok": 204
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 685,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "generic": {
+        "flow": {
+          "silent_miss": 8,
+          "false_positive": 7,
+          "match": 137,
+          "match_caveat": 60,
+          "control_ok": 204
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 685,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "iface": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 197,
+          "control_ok": 204
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 83,
+          "edge": 685,
+          "implicit_edge": 82,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "impl-arg": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 197,
+          "control_ok": 204
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 83,
+          "edge": 1156,
+          "implicit_edge": 82,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "impl-ret": {
+        "flow": {
+          "silent_miss": 8,
+          "false_positive": 7,
+          "match": 136,
+          "match_caveat": 61,
+          "control_ok": 204
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 83,
+          "edge": 1156,
+          "implicit_edge": 82,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "pkg": {
+        "flow": {
+          "silent_miss": 9,
+          "false_positive": 7,
+          "match": 136,
+          "match_caveat": 60,
+          "control_ok": 205
+        },
+        "calls": {
+          "silent_miss": 226,
+          "implicit_no_edge": 173,
+          "edge": 471,
+          "implicit_edge": 0,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "ref": {
+        "flow": {
+          "silent_miss": 8,
+          "false_positive": 7,
+          "match": 136,
+          "match_caveat": 61,
+          "control_ok": 204
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 685,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      }
+    }
+  }
+}

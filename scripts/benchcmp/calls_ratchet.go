@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-// The ratchet of the calls: scripts/bench/calls-baseline.json holds, for each language, the counts of calls.json (benchcmp calls -json) that must not get
+// The ratchet of the calls: scripts/bench/baselines/calls holds, for each language, the counts of calls.json (benchcmp calls -json) that must not get
 // worse. It is built like the one of the flows (ratchet.go): a count that gets worse fails, a count that gets better fails too until the baseline is
 // rewritten (benchcmp calls-ratchet -update), and a pull request must not make the file worse than the one of its base (-base).
 
@@ -105,7 +105,7 @@ func (b CallsBaseline) MarshalJSON() ([]byte, error) {
 	return json.Marshal(h)
 }
 
-// CallsRatchetFile is the content of calls-baseline.json: the language to its counts.
+// CallsRatchetFile is the content of baselines/calls: the language to its counts.
 type CallsRatchetFile map[string]CallsBaseline
 
 func (f CallsRatchetFile) counts() countSet {
@@ -150,7 +150,7 @@ func ReadCallCounts(r io.Reader) (CallsRatchetFile, map[string]int, error) {
 	return out, lines, nil
 }
 
-// ReadCallsBaseline reads calls-baseline.json; an unknown key is an error.
+// ReadCallsBaseline reads baselines/calls; an unknown key is an error.
 func ReadCallsBaseline(r io.Reader) (CallsRatchetFile, error) {
 	var f CallsRatchetFile
 	dec := json.NewDecoder(r)
@@ -171,7 +171,7 @@ func WriteCallsBaseline(w io.Writer, f CallsRatchetFile) error {
 	return err
 }
 
-const callsUpdateHint = "to take the new numbers as the baseline: benchcmp calls-ratchet -counts calls.json -update (then commit scripts/bench/calls-baseline.json)"
+const callsUpdateHint = "to take the new numbers as the baseline: benchcmp calls-ratchet -counts calls.json -update (then commit scripts/bench/baselines/calls)"
 
 // CheckCallsRatchet compares the counts of now with the baseline; see checkCounts.
 func CheckCallsRatchet(base, now CallsRatchetFile) []string {
@@ -183,7 +183,7 @@ func CheckCallsRatchetLangs(base, now CallsRatchetFile, langs []string) []string
 	return checkCountsLangs(base.counts(), now.counts(), callsUpdateHint, langs)
 }
 
-// CheckCallsBaselineAgainstBase: a pull request must not make calls-baseline.json worse than the one of its base; see checkCountsAgainstBase.
+// CheckCallsBaselineAgainstBase: a pull request must not make baselines/calls worse than the one of its base; see checkCountsAgainstBase.
 func CheckCallsBaselineAgainstBase(base, pr CallsRatchetFile) []string {
 	bad := checkCountsAgainstBase(base.counts(), pr.counts())
 	// A language whose static counts are 0 passes the comparison above as 0 -> 0 even when this change drops the two fields, and the static counts
@@ -203,7 +203,7 @@ func CheckCallsBaselineAgainstBase(base, pr CallsRatchetFile) []string {
 }
 
 func readCallsBaselineFile(path string) (CallsRatchetFile, error) {
-	f, err := os.Open(path)
+	f, err := openBaseline(path)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +221,7 @@ func callsRatchetMain(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("calls-ratchet", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	countsPath := fs.String("counts", "", "calls.json, the output of benchcmp calls -json")
-	basePath := fs.String("baseline", "scripts/bench/calls-baseline.json", "the baseline")
+	basePath := fs.String("baseline", "scripts/bench/baselines/calls", "the baseline")
 	update := fs.Bool("update", false, "write the counts into the baseline (the languages that are not in calls.json are kept)")
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
 	loosenPath := addLoosenFlag(fs)
@@ -312,7 +312,7 @@ func callsRatchetMain(args []string, stdout, stderr io.Writer) int {
 		for l, b := range now {
 			merged[l] = b
 		}
-		out, err := os.Create(*basePath)
+		out, err := createBaseline(*basePath)
 		if err == nil {
 			err = WriteCallsBaseline(out, merged)
 			if cerr := out.Close(); err == nil {

@@ -1,0 +1,55 @@
+{
+  "go:xmod": {
+    "extra": 0,
+    "contexts": {
+      "xmod": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 248,
+          "match_caveat": 40,
+          "control_ok": 293
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 969,
+          "implicit_edge": 110,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 113,
+          "match_caveat": 22,
+          "control_ok": 136
+        }
+      },
+      "xwork": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 252,
+          "match_caveat": 36,
+          "control_ok": 0
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 423,
+          "implicit_edge": 50,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 115,
+          "match_caveat": 20,
+          "control_ok": 0
+        }
+      }
+    }
+  }
+}
