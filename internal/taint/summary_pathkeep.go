@@ -6,8 +6,8 @@ import (
 )
 
 // pathKeepOn is the experiment of keeping the path of the field of an argument in the result of a function that returns
-// (a part of) its parameter: RIVUS_EXPERIMENT_PATHKEEP=1 turns it on. Measured only; not a feature.
-var pathKeepOn = os.Getenv("RIVUS_EXPERIMENT_PATHKEEP") == "1"
+// (a part of) its parameter: RIVUS_EXPERIMENT_PATHKEEP=0 turns it off (on by default on this branch, so that CI measures it). Measured only; not a feature.
+var pathKeepOn = os.Getenv("RIVUS_EXPERIMENT_PATHKEEP") != "0"
 
 // pathKeepRel says whether the place where the element was found below the argument (Rel) may be kept in the result. It is
 // not kept when
