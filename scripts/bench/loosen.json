@@ -119,5 +119,15 @@
     "to": 168,
     "pr": 1112,
     "reason": "rivus-bench v0.30.0 の新しい行の分(前からある行の後退は 0)。ユーザーが 2026-12-11 12:2x JST に承認、#1112"
+  },
+  {
+    "file": "combos-baseline.json",
+    "lang": "dart:async",
+    "side": "calls",
+    "metric": "extra",
+    "from": 484,
+    "to": 968,
+    "pr": 1118,
+    "reason": "rivus-bench v0.32.0 の listen-async の新しい関数の分(前からある 8 文脈の後退は 0)。ユーザーが 2026-12-11 14:3x JST に承認、#1118"
   }
 ]
