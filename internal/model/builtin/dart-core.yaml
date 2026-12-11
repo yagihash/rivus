@@ -123,7 +123,7 @@ propagators:
     flows: [{from: args, to: result}]
   # collections: what is put in is in the collection
   - symbol: dart:core#List.add
-    flows: [{from: arg0, to: "recv[]"}]
+    flows: [{from: arg0, to: recv}]
   - symbol: dart:core#List.addAll
     flows: [{from: arg0, to: recv}]
   - symbol: dart:core#List.insert

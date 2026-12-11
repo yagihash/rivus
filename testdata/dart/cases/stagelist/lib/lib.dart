@@ -4,8 +4,8 @@
 // that rivus does not find yet (KNOWN MISS), and the test (cmd/rivus/dart_stagelist_test.go) pins that it has no finding. The list
 // is followed whichever way it is filled (a literal, a spread, `List.of`, `toList`, `List.unmodifiable`, `add`, `addAll`, a chain
 // or a cascade of `add`) and whichever way it is walked (`for`, an index, `fold`, `forEach`, `map`). What is not followed: a
-// closure that captured the source and is put in a list of the same function by `add` or by a spread (`localAddMissF`): the
-// list keeps the closure, but not what the closure captured, so the call of the stage has no data.
+// closure that captured the source and is put in a list of the same function by a spread (`localSpreadMissF`): the list keeps
+// the closure, but not what the closure captured, so the call of the stage has no data.
 
 typedef Stage = String Function(String);
 
@@ -443,9 +443,8 @@ void ctorAddF() => sink(PipeAdd(markStage(source())).run('x'));
 void runForEachF() => sink(PipeForEach([markStage(source())]).run('x'));
 void runMapF() => sink(PipeMap([markStage(source())]).run('x'));
 
-// the list is filled and walked in one function: what a model of a call (add, a spread) writes to the list is the closure, and
-// what the closure captured is not written below it (KNOWN MISS)
-void localAddMissF() {
+// the list is filled and walked in one function
+void localAddF() {
   final l = <Stage>[];
   l.add(markStage(source()));
   var x = 'x';
@@ -455,6 +454,8 @@ void localAddMissF() {
   sink(x);
 }
 
+// a spread is a call of addAll: what the model of addAll writes to the list is the closure, and what the closure captured is not
+// written below it (KNOWN MISS)
 void localSpreadMissF() {
   final a = <Stage>[markStage(source())];
   final l = [...a];

@@ -220,9 +220,10 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 	if row.Assumed != "" {
 		notes = append(notes, s.newNote(cc.in, KindAssumedCall, row.Assumed, cc.sym))
 	}
-	if sel, err := model.ParseDest(row.Ret); (err == nil && sel.Cell != "") || cellWith {
+	if sel, err := model.ParseDest(row.Ret); (err == nil && sel.Cell != "") || (cellWith && !elementsOfIterable(cc.sym)) {
 		// what the callback returns is written to a cell of a collection (the values of a map), or what it is given is read from one:
-		// its elements are not told apart
+		// its elements are not told apart (not said for a list or an Iterable: the callback of forEach is given an element, as it was
+		// when it was given the whole list)
 		notes = append(notes, s.pathNote(KindContainerImprecision, "the elements of the container are not told apart, and writes through other references to it are not followed", cc.in.Pos))
 	}
 	if len(cs) > 1 {
