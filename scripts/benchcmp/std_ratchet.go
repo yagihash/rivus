@@ -226,7 +226,7 @@ func stdRatchetMain(args []string, stdout, stderr io.Writer) int {
 	}
 	if *update {
 		merged := StdRatchetFile{}
-		if _, err := os.Stat(*basePath); err == nil {
+		if err := statBaseline(*basePath); err == nil {
 			if merged, err = readStdBaselineFile(*basePath); err != nil {
 				return fail(err)
 			}

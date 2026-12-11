@@ -298,7 +298,7 @@ func callsRatchetMain(args []string, stdout, stderr io.Writer) int {
 	}
 	var base CallsRatchetFile
 	if *update {
-		if _, err := os.Stat(*basePath); err == nil {
+		if err := statBaseline(*basePath); err == nil {
 			if base, err = readCallsBaselineFile(*basePath); err != nil {
 				return fail(err)
 			}

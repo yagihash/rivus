@@ -78,7 +78,8 @@ func readBaselineBytes(path string) ([]byte, error) {
 		all[want] = one[want]
 	}
 	if len(all) == 0 {
-		return nil, fmt.Errorf("%s: no baseline file in it", path)
+		// an empty directory holds no baseline, as a path that does not exist (an -update then makes it)
+		return nil, fmt.Errorf("%s: no baseline file in it: %w", path, os.ErrNotExist)
 	}
 	return json.Marshal(all)
 }
@@ -161,4 +162,22 @@ func mustMarshal(v any) []byte {
 		panic(err)
 	}
 	return b
+}
+
+// statBaseline is os.Stat for a baseline: a directory with no baseline file in it is as missing as a path that does not exist.
+func statBaseline(path string) error {
+	st, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if st.IsDir() {
+		ents, err := os.ReadDir(path)
+		if err != nil {
+			return err
+		}
+		if len(ents) == 0 {
+			return os.ErrNotExist
+		}
+	}
+	return nil
 }

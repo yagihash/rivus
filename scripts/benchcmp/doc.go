@@ -141,6 +141,7 @@ When a baseline really has to move in the worse direction (the version of rivus-
  1. `make bench-flow` (rivus-bench at the commit of scripts/bench/rivus-bench.version) writes bench-out/rows.tsv.
  2. `make bench-baseline` rewrites scripts/bench/baselines/flow.
  3. Say in the body of the pull request why it got better (which change), and commit the files of scripts/bench/baselines/flow that moved in the same pull request. Take a worse number into the baseline only with its reason in the body and a review. A raise of the commit of rivus-bench that moves the numbers goes the same way, in the same pull request.
+ 4. When the numbers of CI differ from yours (Rust, the default flags, a row that differs between machines): `scripts/bench/from-ci.sh <run-id>` writes every baseline from the artifacts of a run of CI (ci.yml keeps them for a pull request too) with the same -update, checks the result against the baseline of the base like CI does, and writes nothing, naming the counts that need an entry of loosen.json, when one got worse.
 
 # Calls (benchcmp calls)
 

@@ -351,7 +351,7 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 	}
 	if *update {
 		merged := CombosRatchetFile{}
-		if _, err := os.Stat(*basePath); err == nil {
+		if err := statBaseline(*basePath); err == nil {
 			if merged, err = readCombosBaselineFile(*basePath); err != nil {
 				return fail(err)
 			}
