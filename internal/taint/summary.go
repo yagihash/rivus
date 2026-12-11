@@ -260,6 +260,7 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 	type key struct {
 		param int
 		mods  string
+		cap   string
 	}
 	merged := map[key]OutElem{}
 	var order []key
@@ -269,12 +270,17 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 			out = append(out, oe)
 			continue
 		}
-		k := key{int(oe.E.Param), oe.E.Mods()}
+		// the parts below a step that holds a captured value are merged into that step (not into the whole parameter, so
+		// the number of elements is bounded by the number of such steps, not by maxOutElems):
+		// a read of the whole parameter leaves out what is below such a step (dropCaps), so the merge would lose
+		// the flow of what the closure captured
+		cp := capPrefix(oe.E.Path())
+		k := key{int(oe.E.Param), oe.E.Mods(), cp}
 		cur, ok := merged[k]
 		if !ok {
 			order = append(order, k)
 			w := oe
-			w.E.path = 0
+			w.E.path = intern(cp)
 			merged[k] = w
 			continue
 		}
@@ -291,6 +297,30 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 		out = append(out, merged[k])
 	}
 	return out, len(out) < len(elems)
+}
+
+// standsForMerged reports whether the element of a widened output may stand for parts of a parameter that widen merged:
+// one of the whole parameter, or one that ends at a step that holds a captured value (where widen merges what is below
+// it). An element that ends there without a merge is counted too: a note too many, never one too few.
+func (o Output) standsForMerged(oe OutElem) bool {
+	if !o.Widened || oe.E.Kind != Param {
+		return false
+	}
+	p := oe.E.Path()
+	return p == "" || capPrefix(p) == p
+}
+
+// capPrefix is the path up to and including its first step that holds a captured value, and "" for a path without one.
+func capPrefix(p string) string {
+	i := strings.Index(p, "/cap:")
+	if i < 0 {
+		return ""
+	}
+	j := strings.Index(p[i+1:], "/")
+	if j < 0 {
+		return p
+	}
+	return p[:i+1+j]
 }
 
 func (s *state) isParamRoot(r Root) bool {
