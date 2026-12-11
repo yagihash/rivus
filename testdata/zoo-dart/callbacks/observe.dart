@@ -187,6 +187,12 @@ Future<void> main() async {
     m.update('KEY', (v) => 'x', ifAbsent: () { r.see([]); return 'Ж'; });
     addFn('dart:core#Map.update', 'arg2', {'recv[]': 'RECV', 'recv[k]': 'KEY'}, r, m.values.toList());
   }
+  // Function.apply(f, positional): f is given the elements of the list (arg1[]); namedArguments are not modeled.
+  {
+    final r = Rec();
+    final res = Function.apply((String x) { r.see([x]); return 'Ж'; }, ['RECV']);
+    add('dart:core#Function.apply', {'arg1[]': 'RECV'}, r, res);
+  }
   {
     final r = Rec();
     final res = await Future<String>.value('RECV').then((x) { r.see([x]); return 'Ж'; });
