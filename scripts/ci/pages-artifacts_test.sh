@@ -29,6 +29,23 @@ ci.yml:
 $ci_pairs
 combo_dirs:
 $cd_pairs"
+# the `part` of the matrix of bench-flow-default is `rows` and every direction there is (per language, minus its exclude): the third list of the directions
+fd_pairs=$(awk '
+  /^  bench-flow-default:/ { j = 1; next }
+  j && /^  [a-z-]+:/ { j = 0 }
+  j && /^ +lang: \[/ { gsub(/^ +lang: \[|\]$/, ""); gsub(/,/, ""); nl = split($0, L, " ") }
+  j && /^ +part: \[/ { gsub(/^ +part: \[|\]$/, ""); gsub(/,/, ""); np = split($0, P, " ") }
+  j && /^ +- lang: / { xl = $3 }
+  j && /^ +part: [a-z]+$/ && xl != "" { ex[xl " " $2] = 1; xl = "" }
+  END { for (i = 1; i <= nl; i++) for (k = 1; k <= np; k++) if (!((L[i] " " P[k]) in ex)) print L[i] " " P[k] }
+' .github/workflows/ci.yml | sort -u)
+fd_want=$(for l in $(awk '/^  bench-flow-default:/ { j = 1 } j && /^ +lang: \[/ { gsub(/^ +lang: \[|\]$/, ""); gsub(/,/, ""); print; exit }' .github/workflows/ci.yml); do echo "$l rows"; for d in $(combo_dirs "$l"); do echo "$l $d"; done; done | sort -u)
+[ -n "$fd_pairs" ] || die "no lang and part pair of bench-flow-default was found in ci.yml"
+[ "$fd_pairs" = "$fd_want" ] || die "the matrix of bench-flow-default in ci.yml and combo_dirs differ:
+ci.yml:
+$fd_pairs
+combo_dirs (and rows):
+$fd_want"
 # every direction of combo_dirs_all is measured for some language, and combo_dirs gives nothing outside it
 for d in $(combo_dirs_all); do grep -q " $d$" <<<"$ci_pairs" || die "no job of bench-combos measures the direction $d"; done
 for l in go dart rust; do for d in $(combo_dirs "$l"); do [[ " $(combo_dirs_all | tr '\n' ' ') " == *" $d "* ]] || die "combo_dirs gives $d, which combo_dirs_all does not have"; done; done
