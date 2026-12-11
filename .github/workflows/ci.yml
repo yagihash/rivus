@@ -8,7 +8,7 @@ name: CI
 # system, and the files that both use).
 # A pull request runs the tests with -short; a push to main and a run by hand run all of them.
 # The commands of the jobs are in scripts/ci/<job>.sh (the workflow keeps the triggers, the permissions, the actions, the caches and the conditions); a script that passes has run
-# something (it counts what it ran and fails on 0; scripts/ci/bench-flow.sh counts the rows it classified and fails on 0, and its ratchet against scripts/bench/baseline.json fails on a worse or a better count).
+# something (it counts what it ran and fails on 0; scripts/ci/bench-flow.sh counts the rows it classified and fails on 0, and its ratchet against scripts/bench/baselines/flow fails on a worse or a better count).
 # One test is the exception: TestDogfood (rivus analysing itself, 160-230 s) runs only in a run by hand (the step `dogfood` of `changes`). Never in a pull request or a push to main.
 on:
   push:
@@ -755,7 +755,7 @@ jobs:
       - name: Measure
         run: scripts/ci/bench-flow.sh bench-out
         env:
-          # the base commit of a pull request (empty on a push): bench-flow.sh checks that baseline.json is not worse than the base's
+          # the base commit of a pull request (empty on a push): bench-flow.sh checks that baselines/flow is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -794,7 +794,7 @@ jobs:
           retention-days: 3
 
   # The combos of rivus-bench (scripts/ci/bench-combos-measure.sh: benchcmp combos with the flags of `bench-flow`, and their ratchet against
-  # scripts/bench/combos-baseline.json): a job of its own, so that `bench-flow` keeps its time (bench-flow (go) was 6 min 38 s with them in it, 2 min 29 s of it
+  # scripts/bench/baselines/combos): a job of its own, so that `bench-flow` keeps its time (bench-flow (go) was 6 min 38 s with them in it, 2 min 29 s of it
   # the combos). One job per language that has a ground truth of the combos (Go, Dart, and Rust from rivus-bench v0.8.0) and per direction (`dir`: arg is the
   # argument direction, ret the return direction of rivus-bench v0.11.0, xmod the callee in another module of v0.18.0 with the contexts xmod and xwork, async the callee reached through await, then, listen and await for of v0.19.0 for Dart and, of v0.20.0, the contexts go, chan and wg for Go and, of v0.21.0, thread, mpsc and scope for Rust): bench-combos (go)
   # took 6 min 5 s with the first two, and the return direction of Rust (v0.13.0) will add
@@ -889,7 +889,7 @@ jobs:
       - name: Measure
         run: scripts/ci/bench-combos-measure.sh bench-out/combos
         env:
-          # the base commit of a pull request (empty on a push): bench-combos.sh checks that combos-baseline.json is not worse than the base's
+          # the base commit of a pull request (empty on a push): bench-combos.sh checks that baselines/combos is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -909,8 +909,8 @@ jobs:
 
   # The measurement of the flow of values with the default flags (without -numeric-taint; scripts/ci/bench-flow-default.sh): a job of its own, so that `bench-flow`
   # keeps its time (it was 9 min with this measurement in it). Same condition and same setup as `bench-flow`.
-  # One job per language and part, as `bench-flow` and `bench-combos`: `rows` measures the rows and checks baseline-default.json, a direction (arg, ret, ...) measures its combos and checks the side
-  # flow_default of combos-baseline.json for that direction (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PART). Each part checks its own ratchet, as the one job did; ci-ok needs every cell.
+  # One job per language and part, as `bench-flow` and `bench-combos`: `rows` measures the rows and checks baselines/flow-default, a direction (arg, ret, ...) measures its combos and checks the side
+  # flow_default of baselines/combos for that direction (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PART). Each part checks its own ratchet, as the one job did; ci-ok needs every cell.
   bench-flow-default:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -989,7 +989,7 @@ jobs:
       - name: Measure
         run: scripts/ci/bench-flow-default.sh bench-out/default
         env:
-          # the base commit of a pull request (empty on a push): the script checks that baseline-default.json is not worse than the base's
+          # the base commit of a pull request (empty on a push): the script checks that baselines/flow-default is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -1009,7 +1009,7 @@ jobs:
           retention-days: 3
 
   # The programs of rivus-bench (programs/<lang>: layers stacked, several sources and sinks in one program, v0.14.0; scripts/ci/bench-programs-measure.sh: benchcmp programs with
-  # the flags of `bench-flow` and with the default flags, and their ratchet against scripts/bench/programs-baseline.json): a job of its own, so that `bench-flow` keeps its time.
+  # the flags of `bench-flow` and with the default flags, and their ratchet against scripts/bench/baselines/programs): a job of its own, so that `bench-flow` keeps its time.
   # One job per language, as `bench-flow`. Same condition and same setup.
   bench-programs:
     needs: changes
@@ -1081,7 +1081,7 @@ jobs:
       - name: Measure
         run: scripts/ci/bench-programs-measure.sh bench-out/programs
         env:
-          # the base commit of a pull request (empty on a push): the script checks that programs-baseline.json is not worse than the base's
+          # the base commit of a pull request (empty on a push): the script checks that baselines/programs is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -1100,7 +1100,7 @@ jobs:
           retention-days: 3
 
   # The standard-library functions of rivus-bench (stdlib/<lang>: one call of one std function per fixture, at the version of scripts/bench/rivus-bench.version; scripts/ci/bench-std-measure.sh: benchcmp std with the flags
-  # of `bench-flow`, and its ratchet against scripts/bench/std-baseline.json): a job of its own, so that `bench-flow` keeps its time. One job for every language (Go takes seconds; Dart and Rust need their extractors, built or restored here as in `bench-programs`; a language whose fixtures are not in the checkout is reported as having no ground truth).
+  # of `bench-flow`, and its ratchet against scripts/bench/baselines/std): a job of its own, so that `bench-flow` keeps its time. One job for every language (Go takes seconds; Dart and Rust need their extractors, built or restored here as in `bench-programs`; a language whose fixtures are not in the checkout is reported as having no ground truth).
   bench-std:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -1161,7 +1161,7 @@ jobs:
       - name: Measure
         run: scripts/ci/bench-std-measure.sh bench-out/std
         env:
-          # the base commit of a pull request (empty on a push): the script checks that std-baseline.json is not worse than the base's
+          # the base commit of a pull request (empty on a push): the script checks that baselines/std is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
           PR_NUMBER: ${{ github.event.pull_request.number }}

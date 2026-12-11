@@ -2,15 +2,15 @@
 # The job bench-flow. Usage: scripts/ci/bench-flow.sh [output directory (default: bench-out)]
 # It measures the flow of values (`make bench-flow`) and writes the result into the output directory (ci.yml uploads it as an artifact on a push to main;
 # pages.yml builds the site from the artifacts: scripts/ci/pages-merge.sh).
-# The numbers of the classes are a ratchet (scripts/bench/baseline.json, `benchcmp ratchet`): a worse silent_miss, false_positive or match
+# The numbers of the classes are a ratchet (scripts/bench/baselines/flow, `benchcmp ratchet`): a worse silent_miss, false_positive or match
 # fails, and so does a better one while the baseline is not updated in the same change (`make bench-baseline`); a match_caveat that differs from the baseline
 # fails too, either way (it has no worse side: it rises from uncertain_miss and falls to match). In a pull request ($BASE_SHA is set) the baseline
 # itself must not be worse than the one of the base (`benchcmp ratchet -base`); it is a warning, not a failure, only when the change touches
 # scripts/benchcmp/** or scripts/bench/rivus-bench.version and no code of the analysis (scripts/ci/bench-base-mode.sh). A measurement that classified no row fails too.
 # The flow of values with the default flags (without -numeric-taint; only the rows of type string) is measured by the job bench-flow-default (scripts/ci/bench-flow-default.sh), not here.
-# The calls (scripts/ci/bench-calls.sh: calls.tsv, calls.json, calls-summary.md) are measured into the same directory, after the flow of values. They have a ratchet of their own (scripts/bench/calls-baseline.json); a row that
+# The calls (scripts/ci/bench-calls.sh: calls.tsv, calls.json, calls-summary.md) are measured into the same directory, after the flow of values. They have a ratchet of their own (scripts/bench/baselines/calls); a row that
 # is not classified, a language with no row, or a worse count fails (the failure is kept to the end, so that the ratchet below is still printed).
-# The combos (combos.json, measured by `make bench-flow`) have a ratchet of their own too (scripts/bench/combos-baseline.json, scripts/ci/bench-combos.sh), run last.
+# The combos (combos.json, measured by `make bench-flow`) have a ratchet of their own too (scripts/bench/baselines/combos, scripts/ci/bench-combos.sh), run last.
 # BENCH_COMBOS=without (the job bench-flow of ci.yml) leaves the combos out, measure and ratchet: the job bench-combos measures them (scripts/ci/bench-combos-measure.sh),
 # so that bench-flow keeps its time. (the combos are only for a run by hand here.) BENCH_COMBOS=only is not for this script (bench-combos-measure.sh).
 source "$(dirname "$0")/lib.sh"
@@ -50,14 +50,14 @@ scripts/ci/bench-calls.sh "$out" || calls_status=$?
 benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
 ratchet_status=0
-ratchet_out=$("$benchcmp" ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline.json -langs "$BENCH_LANGS" 2>&1) || ratchet_status=$?
+ratchet_out=$("$benchcmp" ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baselines/flow -langs "$BENCH_LANGS" 2>&1) || ratchet_status=$?
 printf '%s\n' "$ratchet_out" | tee -a "$out/summary.md" >&2
 
 # the baseline against the baseline of the base: skipped on a push (nothing to compare with); in a pull request a baseline that cannot be read fails
-bench_ratchet_base "benchcmp ratchet -base" scripts/bench/baseline.json "$out/rows.tsv" "$benchcmp" "$work" fail
+bench_ratchet_base "benchcmp ratchet -base" scripts/bench/baselines/flow "$out/rows.tsv" "$benchcmp" "$work" fail
 printf '%s\n' "$base_out" | tee -a "$out/summary.md" >&2
 [ "$calls_status" -eq 0 ] || log "bench-calls failed (exit $calls_status)"
-# the ratchet of the combos (scripts/ci/bench-combos.sh: combos.json, measured by make bench-flow above, against scripts/bench/combos-baseline.json)
+# the ratchet of the combos (scripts/ci/bench-combos.sh: combos.json, measured by make bench-flow above, against scripts/bench/baselines/combos)
 combos_status=0
 if [ "$BENCH_COMBOS" = with ]; then
   scripts/ci/bench-combos.sh "$out" "$benchcmp" || combos_status=$?

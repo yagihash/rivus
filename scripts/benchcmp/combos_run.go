@@ -75,7 +75,7 @@ type comboResult struct {
 	NoTruth bool
 }
 
-// Key names the result in combos.json and combos-baseline.json: the language, and ":ret" for the return direction and ":xmod" for the other module.
+// Key names the result in combos.json and baselines/combos: the language, and ":ret" for the return direction and ":xmod" for the other module.
 func (r comboResult) Key() string { return dirKey(r.Lang, r.Dir) }
 
 // dirKey is the key of a language in a direction.

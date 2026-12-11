@@ -19,7 +19,7 @@ run() { # run <langs> [benchcmp]: runs the script on $t/out with a fresh summary
 }
 run go "$t/benchcmp" || { cat "$t/log"; die "the same counts failed"; }
 grep -q 'go: 1 contexts, 3 flow rows, 2 calls lines' "$t/log" || die "a pass did not name go: $(cat "$t/log")"
-grep -q '^## ラチェット(combos-baseline.json)' "$t/out/summary.md" || die "summary.md has no section of the ratchet"
+grep -q '^## ラチェット(baselines/combos)' "$t/out/summary.md" || die "summary.md has no section of the ratchet"
 grep -q 'skipped (no BASE_SHA' "$t/out/summary.md" || die "the check against the base was not reported"
 # benchcmp is built by the script when it is not given
 run go || { cat "$t/log"; die "the same counts failed (benchcmp built by the script)"; }
@@ -53,7 +53,7 @@ run_def() { # run_def <langs>: run with BENCH_FLOW_FLAGS=default
 run_def go,dart || { cat "$t/log"; die "the same counts of the default flags failed"; }
 grep -q 'go: 1 contexts, 2 flow rows of type string' "$t/log" || die "a pass of the default flags did not name go: $(cat "$t/log")"
 grep -q 'dart: no row of type string' "$t/log" || die "dart without rows of type string is not said: $(cat "$t/log")"
-grep -q '^## ラチェット(combos-baseline.json、既定のフラグ)' "$t/out/summary.md" || die "summary.md has no section of the ratchet of the default flags"
+grep -q '^## ラチェット(baselines/combos、既定のフラグ)' "$t/out/summary.md" || die "summary.md has no section of the ratchet of the default flags"
 defcombos 1 >"$t/out/combos.json"
 run_def go && die "a worse match of the default flags passed"
 grep -q 'go/call flow_default: match 2 -> 1 (worse)' "$t/log" || die "the worse count of the default flags is not named: $(cat "$t/log")"

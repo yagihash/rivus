@@ -157,7 +157,7 @@ func TestProgramsRatchetUpdateKeepsOtherSide(t *testing.T) {
 
 // The real baseline reads, every side of it is a side that the check judges, and moving any judged number by 1 makes the check fail.
 func TestRealProgramsBaseline(t *testing.T) {
-	f, err := readProgramsBaselineFile("../bench/programs-baseline.json")
+	f, err := readProgramsBaselineFile("../bench/baselines/programs")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,12 +175,12 @@ func TestRealProgramsBaseline(t *testing.T) {
 	if err := WriteProgramsBaseline(&b, f); err != nil {
 		t.Fatal(err)
 	}
-	got, err := os.ReadFile("../bench/programs-baseline.json")
+	got, err := realBaselineFile("../bench/baselines/programs")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if b.String() != string(got) {
-		t.Error("programs-baseline.json is not the bytes that -update writes")
+		t.Error("baselines/programs is not the bytes that -update writes")
 	}
 	base := f.allCounts()
 	for k, ms := range base {

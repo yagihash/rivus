@@ -1,0 +1,31 @@
+{
+  "dart:xmod": {
+    "extra": 0,
+    "contexts": {
+      "xmod": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 362,
+          "match_caveat": 14,
+          "control_ok": 395
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 1093,
+          "implicit_edge": 168,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 168,
+          "match_caveat": 7,
+          "control_ok": 181
+        }
+      }
+    }
+  }
+}

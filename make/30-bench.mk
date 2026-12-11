@@ -17,13 +17,13 @@ bench: build ## the tables of Go and Dart, a table for each language (Markdown):
 bench-flow: build ## the rows (rows.tsv) and the counts (summary.md) of the flow of values in BENCH_OUT (bench-out), with rivus-bench at the commit of scripts/bench/rivus-bench.version (RIVUS_BENCH=<checkout> to use yours; BENCH_LANGS=go,dart (the default; go,dart,rust adds Rust, which needs the pinned nightly and the Rust extractor))
 	bash scripts/bench/flow.sh "$(or $(BENCH_OUT),bench-out)"
 
-bench-baseline: ## rewrite scripts/bench/baseline.json with the counts of the rows in BENCH_OUT (bench-out, from `make bench-flow`; the languages it does not hold are kept): commit the file in the change that made the numbers better
+bench-baseline: ## rewrite the files of scripts/bench/baselines/flow (one per language) with the counts of the rows in BENCH_OUT (bench-out, from `make bench-flow`; the languages it does not hold are kept): commit the file in the change that made the numbers better
 	@[ -s "$(or $(BENCH_OUT),bench-out)/rows.tsv" ] || { echo "make bench-baseline: run make bench-flow first ($(or $(BENCH_OUT),bench-out)/rows.tsv is missing)"; exit 1; }
-	go run ./scripts/benchcmp ratchet -update -rows "$(or $(BENCH_OUT),bench-out)/rows.tsv" -baseline scripts/bench/baseline.json
+	go run ./scripts/benchcmp ratchet -update -rows "$(or $(BENCH_OUT),bench-out)/rows.tsv" -baseline scripts/bench/baselines/flow
 
-bench-baseline-default: ## rewrite scripts/bench/baseline-default.json with the counts of BENCH_OUT/default/rows.tsv (the flow of values with the default flags: `BENCH_FLOW_FLAGS=default make bench-flow BENCH_OUT=bench-out/default`)
+bench-baseline-default: ## rewrite the files of scripts/bench/baselines/flow-default (one per language) with the counts of BENCH_OUT/default/rows.tsv (the flow of values with the default flags: `BENCH_FLOW_FLAGS=default make bench-flow BENCH_OUT=bench-out/default`)
 	@[ -s "$(or $(BENCH_OUT),bench-out)/default/rows.tsv" ] || { echo "make bench-baseline-default: run BENCH_FLOW_FLAGS=default make bench-flow BENCH_OUT=$(or $(BENCH_OUT),bench-out)/default first"; exit 1; }
-	go run ./scripts/benchcmp ratchet -update -rows "$(or $(BENCH_OUT),bench-out)/default/rows.tsv" -baseline scripts/bench/baseline-default.json
+	go run ./scripts/benchcmp ratchet -update -rows "$(or $(BENCH_OUT),bench-out)/default/rows.tsv" -baseline scripts/bench/baselines/flow-default
 
 bench-calls: build ## the rows (calls.tsv), the counts (calls.json) and calls-summary.md of the call graph against the calls of rivus-bench in BENCH_OUT (bench-out), with rivus-bench at the commit of scripts/bench/rivus-bench.version (RIVUS_BENCH=<checkout> to use yours; BENCH_LANGS=go,dart (the default; go,dart,rust adds Rust, which needs the pinned nightly and the Rust extractor))
 	bash scripts/bench/calls.sh "$(or $(BENCH_OUT),bench-out)"

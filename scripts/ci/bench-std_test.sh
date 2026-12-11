@@ -19,7 +19,7 @@ run() { # run <langs> [benchcmp]: runs the script on $t/out with a fresh summary
 run go,dart "$t/benchcmp" || { cat "$t/log"; die "the same counts failed"; }
 grep -q 'go: 1 kinds, 3 flow rows' "$t/log" || die "a pass did not name go: $(cat "$t/log")"
 grep -q 'dart: no ground truth' "$t/log" || die "a pass did not say that dart has no ground truth: $(cat "$t/log")"
-grep -q '^## ラチェット(std-baseline.json)' "$t/out/summary.md" || die "summary.md has no section of the ratchet"
+grep -q '^## ラチェット(baselines/std)' "$t/out/summary.md" || die "summary.md has no section of the ratchet"
 grep -q 'skipped (no BASE_SHA' "$t/out/summary.md" || die "the check against the base was not reported"
 run go || { cat "$t/log"; die "the same counts failed (benchcmp built by the script)"; }
 run rust "$t/benchcmp" && die "-langs rust with go measured passed"

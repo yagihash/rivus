@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 // The loosenings that the user approved (scripts/bench/loosen.json). The check of a baseline against the one of its base (-base) fails on any count
@@ -78,11 +80,16 @@ var loosenState struct {
 	items   []loosening
 	applies []bool // whether the entry is for this pull request
 	used    []bool
+	// perFile: the baseline is a directory of files of a language (baseline_store.go), so an entry names the file the count is in (<measure>/<lang>[-<dir>].json),
+	// and loosens a count of that file only.
+	perFile bool
 }
 
 // resetLoosen empties loosenState. A run of the command starts with useLoosen, which does it; a test calls it when it ends, so that the entries of one test
 // do not stay for the next (the state is the package's: a command is one run of the process).
-func resetLoosen() { loosenState.items, loosenState.applies, loosenState.used = nil, nil, nil }
+func resetLoosen() {
+	loosenState.items, loosenState.applies, loosenState.used, loosenState.perFile = nil, nil, nil, false
+}
 
 // readLoosen reads loosen.json: a JSON array of entries. A file that cannot be read, a field it does not know, a missing field and trailing data all fail.
 func readLoosen(path string) ([]loosening, error) {
@@ -118,7 +125,7 @@ func addLoosenFlag(fs *flag.FlagSet) *string {
 	return fs.String("loosen", defaultLoosenPath, "with -base: the loosenings that the user approved")
 }
 
-// useLoosen loads the entries of loosen.json for the baseline named by baselinePath (by its file name) that are for this pull request ($PR_NUMBER or
+// useLoosen loads the entries of loosen.json for the baseline named by baselinePath that are for this pull request ($PR_NUMBER or
 // $BASE_SHA). The other entries are kept apart, so that they are warned of, and never loosen anything. Without it nothing is loosened.
 func useLoosen(loosenPath, baselinePath string) error {
 	resetLoosen()
@@ -126,8 +133,9 @@ func useLoosen(loosenPath, baselinePath string) error {
 	if err != nil {
 		return err
 	}
+	loosenState.perFile = isBaselineDir(baselinePath)
 	for _, it := range items {
-		if it.File == filepath.Base(baselinePath) {
+		if it.File == loosenFileName(baselinePath) || (loosenState.perFile && path.Dir(it.File) == filepath.Base(baselinePath)) {
 			loosenState.items = append(loosenState.items, it)
 			loosenState.applies = append(loosenState.applies, it.appliesTo(os.Getenv("PR_NUMBER"), os.Getenv("BASE_SHA")))
 		}
@@ -139,6 +147,9 @@ func useLoosen(loosenPath, baselinePath string) error {
 // loosened says whether a worse count (from -> to) is approved, and marks the entry used.
 func loosened(key, metric string, from, to int) bool {
 	for i, it := range loosenState.items {
+		if loosenState.perFile && path.Base(it.File) != fragmentFile(keyLang(key)) {
+			continue
+		}
 		if loosenState.applies[i] && it.key() == key && it.Metric == metric && it.From == from && it.To == to {
 			loosenState.used[i] = true
 			return true
@@ -156,4 +167,20 @@ func reportLoosen(w io.Writer) {
 			fmt.Fprintln(w, "  WARNING: an entry of scripts/bench/loosen.json was not used (it does not match the base and this change, or it is for another pull request; remove it):", it)
 		}
 	}
+}
+
+// loosenFileName is how an entry names a baseline that is one file: the name of the file. A directory is named by the files in it (<measure>/<lang>.json).
+func loosenFileName(baselinePath string) string {
+	if isBaselineDir(baselinePath) {
+		return ""
+	}
+	return filepath.Base(baselinePath)
+}
+
+// keyLang is the language key (with ":<dir>" of a direction of the combos) that a count's key starts with: the key is told as "lang[/program][ side]".
+func keyLang(key string) string {
+	if i := strings.IndexAny(key, "/ "); i >= 0 {
+		return key[:i]
+	}
+	return key
 }

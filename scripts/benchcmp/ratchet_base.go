@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// The check of the baseline itself: a pull request must not make scripts/bench/baseline.json worse than the one of its base, or the ratchet could be
+// The check of the baseline itself: a pull request must not make scripts/bench/baselines/flow worse than the one of its base, or the ratchet could be
 // passed by rewriting the numbers it compares with. Getting better, or staying the same, passes. match_caveat is not judged here (it has no worse side,
 // and the check against the measured rows already keeps it equal to the measurement): a change of it is printed, so that it is seen in the log.
 
@@ -32,7 +32,7 @@ func goneLanguages(base, pr RatchetFile) []string {
 }
 
 func readBaselineFile(path string) (RatchetFile, error) {
-	f, err := os.Open(path)
+	f, err := openBaseline(path)
 	if err != nil {
 		return nil, err
 	}

@@ -5,7 +5,7 @@ import (
 	"sort"
 )
 
-// The part of the ratchet that the flows (baseline.json) and the calls (calls-baseline.json) share: a language has a list of guarded counts, and the
+// The part of the ratchet that the flows (baselines/flow) and the calls (baselines/calls) share: a language has a list of guarded counts, and the
 // two checks (the counts against the baseline, the baseline against the one of the base) read only that list.
 
 // countMetric is a guarded count: its name in the file, its value, and whether a higher value is the better one.

@@ -8,7 +8,7 @@ import (
 )
 
 // The side of the default flags of the ratchet of the combos: the flow rows of type string of the combos, measured without -numeric-taint (benchcmp
-// combos -default-flags -calls=false, in the job bench-flow-default), go into the field flow_default of a context of combos-baseline.json. They are
+// combos -default-flags -calls=false, in the job bench-flow-default), go into the field flow_default of a context of baselines/combos. They are
 // judged as the flow rows of the side of -numeric-taint are (silent_miss, false_positive, match, control_ok, and match_caveat that must equal the measurement), by
 // `benchcmp combos-ratchet -default-flags`. The calls are not measured with the default flags (they are measured with the flags of the calls), so
 // this side has no calls and no extra.
@@ -16,7 +16,7 @@ import (
 // sideFlowDefault names the side of the default flags in the lines of the check: "go/call flow_default".
 const sideFlowDefault = "flow_default"
 
-const combosDefaultUpdateHint = "to take the new numbers as the baseline: benchcmp combos-ratchet -default-flags -counts combos.json -update (then commit scripts/bench/combos-baseline.json)"
+const combosDefaultUpdateHint = "to take the new numbers as the baseline: benchcmp combos-ratchet -default-flags -counts combos.json -update (then commit scripts/bench/baselines/combos)"
 
 // flowSide is the flow counts of a context on one side (def: the default flags), with the name of the side.
 func (c ComboContextBaseline) flowSide(def bool) (*ProgFlowBaseline, string) {

@@ -13,10 +13,10 @@ import (
 	"strings"
 )
 
-// The ratchet of the programs: scripts/bench/programs-baseline.json holds, for each language and each program of rivus-bench (programs/<lang>/<name>),
+// The ratchet of the programs: scripts/bench/baselines/programs holds, for each language and each program of rivus-bench (programs/<lang>/<name>),
 // the counts of programs.json (benchcmp programs -json) that must not get worse. It is the ratchet of the combos with the program in the place of the
-// context: the flow rows of a program are judged as the rows of baseline.json are (silent_miss, false_positive, match, and match_caveat that must equal the
-// measurement), its calls rows as the calls of calls-baseline.json are (and extra), and the flow rows of type string measured with the default flags
+// context: the flow rows of a program are judged as the rows of baselines/flow are (silent_miss, false_positive, match, and match_caveat that must equal the
+// measurement), its calls rows as the calls of baselines/calls are (and extra), and the flow rows of type string measured with the default flags
 // (flow_default) as the flow rows are. A control that shares its places with a row that flows (control_shared) is not judged. A count that gets worse fails,
 // a count that gets better fails too until the baseline is rewritten (benchcmp programs-ratchet -update), and a pull request must not make the file
 // worse than the one of its base (-base).
@@ -46,11 +46,11 @@ type ProgBaseline struct {
 	FlowDefault *ProgFlowBaseline  `json:"flow_default,omitempty"`
 }
 
-// ProgramsRatchetFile is the content of programs-baseline.json: language, then program.
+// ProgramsRatchetFile is the content of baselines/programs: language, then program.
 type ProgramsRatchetFile map[string]map[string]ProgBaseline
 
-const programsUpdateHint = "to take the new numbers as the baseline: benchcmp programs-ratchet -counts programs.json -update (then commit scripts/bench/programs-baseline.json)"
-const programsDefaultUpdateHint = "to take the new numbers as the baseline: benchcmp programs-ratchet -default-flags -counts programs.json -update (then commit scripts/bench/programs-baseline.json)"
+const programsUpdateHint = "to take the new numbers as the baseline: benchcmp programs-ratchet -counts programs.json -update (then commit scripts/bench/baselines/programs)"
+const programsDefaultUpdateHint = "to take the new numbers as the baseline: benchcmp programs-ratchet -default-flags -counts programs.json -update (then commit scripts/bench/baselines/programs)"
 
 func progKey(lang, name, side string) string { return lang + "/" + name + " " + side }
 
@@ -182,7 +182,7 @@ func ReadProgCounts(r io.Reader, def bool) (progMeasured, error) {
 	return out, nil
 }
 
-// ReadProgramsBaseline reads programs-baseline.json; an unknown key is an error (at every level).
+// ReadProgramsBaseline reads baselines/programs; an unknown key is an error (at every level).
 func ReadProgramsBaseline(r io.Reader) (ProgramsRatchetFile, error) {
 	var f ProgramsRatchetFile
 	dec := json.NewDecoder(r)
@@ -199,7 +199,7 @@ func ReadProgramsBaseline(r io.Reader) (ProgramsRatchetFile, error) {
 }
 
 func readProgramsBaselineFile(path string) (ProgramsRatchetFile, error) {
-	f, err := os.Open(path)
+	f, err := openBaseline(path)
 	if err != nil {
 		return nil, err
 	}
@@ -292,7 +292,7 @@ func programsRatchetMain(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("programs-ratchet", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	countsPath := fs.String("counts", "", "programs.json, the output of benchcmp programs -json")
-	basePath := fs.String("baseline", "scripts/bench/programs-baseline.json", "the baseline")
+	basePath := fs.String("baseline", "scripts/bench/baselines/programs", "the baseline")
 	update := fs.Bool("update", false, "write the counts into the baseline (a measured language is written whole; the languages that are not measured are kept)")
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
 	loosenPath := addLoosenFlag(fs)
@@ -344,7 +344,7 @@ func programsRatchetMain(args []string, stdout, stderr io.Writer) int {
 	}
 	if *update {
 		merged := ProgramsRatchetFile{}
-		if _, err := os.Stat(*basePath); err == nil {
+		if err := statBaseline(*basePath); err == nil {
 			if merged, err = readProgramsBaselineFile(*basePath); err != nil {
 				return fail(err)
 			}
@@ -352,7 +352,7 @@ func programsRatchetMain(args []string, stdout, stderr io.Writer) int {
 			return fail(err)
 		}
 		mergeProgUpdate(merged, now)
-		out, err := os.Create(*basePath)
+		out, err := createBaseline(*basePath)
 		if err == nil {
 			err = WriteProgramsBaseline(out, merged)
 			if cerr := out.Close(); err == nil {

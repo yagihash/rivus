@@ -74,6 +74,30 @@ bench_changed_files() {
   fi
 }
 
+# bench_extract_baseline <sha> <baseline path> <dest>: the baseline of <sha> (a directory of scripts/bench/baselines/<measure>, or a file) into <dest>; fails when <sha>
+# has none. A base from before the baselines were split (one scripts/bench/<name>.json for all languages) is read as that file: `benchcmp -base` takes either form
+# (the directory is put together into the form of the file), so the first change after the split is still compared with the numbers of its base.
+bench_extract_baseline() {
+  local sha=$1 path=$2 dest=$3 legacy
+  case "$(git cat-file -t "$sha:$path" 2>/dev/null)" in
+    tree)
+      mkdir -p "$dest"
+      git archive "$sha:$path" | tar -x -C "$dest"
+      return 0 ;;
+    blob)
+      git show "$sha:$path" >"$dest"
+      return 0 ;;
+  esac
+  case "$path" in
+    scripts/bench/baselines/flow) legacy=scripts/bench/baseline.json ;;
+    scripts/bench/baselines/flow-default) legacy=scripts/bench/baseline-default.json ;;
+    scripts/bench/baselines/*) legacy=scripts/bench/${path##*/}-baseline.json ;;
+    *) return 1 ;;
+  esac
+  git cat-file -e "$sha:$legacy" 2>/dev/null || return 1
+  git show "$sha:$legacy" >"$dest"
+}
+
 # bench_ratchet_base <label> <baseline path> <rows.tsv> <benchcmp> <work dir> <missing: fail|skip>: the baseline against the baseline of the base
 # (`benchcmp ratchet -base`) of the jobs bench-flow and bench-flow-default. It sets $base_out (the text for summary.md) and $base_status (0 or the exit
 # status). Skipped on a push (no $BASE_SHA); in a pull request a baseline of the base that cannot be read fails, except that a base without the file is
@@ -99,7 +123,7 @@ bench_ratchet_base() {
     base_status=1
     return 0
   fi
-  if ! git cat-file -e "$sha:$baseline" 2>/dev/null; then
+  if ! bench_extract_baseline "$sha" "$baseline" "$base_file"; then
     if [ "$missing" = skip ]; then
       base_out="$label: skipped (the base commit has no $baseline)"
     else
@@ -108,7 +132,6 @@ bench_ratchet_base() {
     fi
     return 0
   fi
-  git show "$sha:$baseline" >"$base_file"
   # the files this change touches; when they cannot be known the mode is fail (the stricter one)
   mode=fail
   changed=$(bench_changed_files "$sha")

@@ -1,0 +1,89 @@
+{
+  "rust:dyn": {
+    "extra": 572,
+    "contexts": {
+      "any-downcast": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 0,
+          "control_ok": 429
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 90,
+          "edge": 516,
+          "implicit_edge": 268,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 0,
+          "control_ok": 193
+        }
+      },
+      "any-downcast:ret": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 205,
+          "control_ok": 0
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 214,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      },
+      "any-method": {
+        "flow": {
+          "silent_miss": 14,
+          "false_positive": 14,
+          "match": 247,
+          "match_caveat": 119,
+          "control_ok": 395
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 90,
+          "edge": 1398,
+          "implicit_edge": 268,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 13,
+          "false_positive": 7,
+          "match": 98,
+          "match_caveat": 57,
+          "control_ok": 176
+        }
+      },
+      "any-method:ret": {
+        "flow": {
+          "silent_miss": 8,
+          "false_positive": 7,
+          "match": 136,
+          "match_caveat": 61,
+          "control_ok": 205
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 36,
+          "edge": 685,
+          "implicit_edge": 129,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        }
+      }
+    }
+  }
+}
