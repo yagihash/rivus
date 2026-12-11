@@ -765,9 +765,10 @@ jobs:
           # of the 342 builds would start its own sandbox, and the job would run long (measured: 3:24 to 4:45). Nothing else of the job runs untrusted code.
           RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
           RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
-      # main (push) only: pages.yml builds the site from this (workflow_run), so the measurement is not made a second time. A pull request keeps nothing.
+      # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
+      # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
       - name: Keep the measurement for Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-flow-${{ matrix.lang }}
@@ -895,9 +896,10 @@ jobs:
           # Rust: as the job `bench-flow` (the fixtures of rivus-bench are trusted code, so the extractor runs them on the host)
           RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
           RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
-      # main (push) only: pages.yml builds the site from this (workflow_run), so the measurement is not made a second time. A pull request keeps nothing.
+      # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
+      # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
       - name: Keep the measurement for Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-combos-${{ matrix.lang }}-${{ matrix.dir }}
@@ -986,9 +988,10 @@ jobs:
           # of the 342 builds would start its own sandbox, and the job would run long (measured: 3:24 to 4:45). Nothing else of the job runs untrusted code.
           RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
           RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
-      # main (push) only: pages.yml builds the site from this (workflow_run), so the measurement is not made a second time. A pull request keeps nothing.
+      # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
+      # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
       - name: Keep the measurement for Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-flow-default-${{ matrix.lang }}
@@ -1076,9 +1079,10 @@ jobs:
           # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-flow-default`. Nothing else of the job runs untrusted code.
           RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
           RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
-      # main (push) only: pages.yml builds the site from this (workflow_run), so the measurement is not made a second time. A pull request keeps nothing.
+      # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
+      # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
       - name: Keep the measurement for Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-programs-${{ matrix.lang }}
@@ -1155,9 +1159,10 @@ jobs:
           # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-programs`. Nothing else of the job runs untrusted code.
           RIVUS_UNSAFE_HOST_EXEC: '1'
           RIVUS_RUST_EXTRACTOR: ${{ github.workspace }}/extractor/rust/target/debug/rivus-rust
-      # main (push) only: pages.yml builds the site from this (workflow_run), so the measurement is not made a second time. A pull request keeps nothing.
+      # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
+      # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
       - name: Keep the measurement for Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-std
