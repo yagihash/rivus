@@ -38,7 +38,7 @@ var gcpUncertain = map[string]string{
 // RIVUS_REQUIRE_GCP=1 makes their absence a failure.
 func TestGCPRows(t *testing.T) {
 	if testing.Short() {
-		t.Skip("analyses the Google Cloud clients: about a minute and 4 GB")
+		t.Skip("analyses the Google Cloud clients: a few minutes and 6 GB")
 	}
 	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "gcp"))
 	if err != nil {
@@ -53,11 +53,26 @@ func TestGCPRows(t *testing.T) {
 		t.Skipf("the modules of testdata/gcp are not in the module cache (go mod download): %v", err)
 	}
 
-	cmd := exec.Command(binary, "analyze", "-rules", "rules-stored.yaml", "./...")
+	// The analysis is heavy (about 20 CPU-minutes, 3.5 GB live, a few minutes on four cores), and the two limits that
+	// make a run incomplete (exit 4) are not about what is checked here but about the machine: -func-timeout is a clock
+	// (60 s a function, so a loaded runner cuts a function and the result depends on the load: main's CI had this test
+	// take 845 s and end with exit 4), and the default soft memory limit of a 16 GB runner (4 GiB) is close to the live heap,
+	// so the collector runs all the time (about 1.4 times slower here). Neither changes the result when it does not
+	// fire; they are lifted, and an incomplete run is still a failure below, with its reasons.
+	cmd := exec.Command(binary, "analyze", "-func-timeout", "30m", "-max-memory", "off", "-rules", "rules-stored.yaml", "./...")
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("analyze: %v", err)
+		var stderr []byte
+		if ee, ok := err.(*exec.ExitError); ok {
+			stderr = ee.Stderr
+		}
+		var partial report.Report
+		reasons := "unreadable output"
+		if json.Unmarshal(out, &partial) == nil {
+			reasons = strings.Join(partial.Summary.IncompleteReasons, ",")
+		}
+		t.Fatalf("analyze: %v (incomplete_reasons: %s)\n%s", err, reasons, tailOf(string(stderr)))
 	}
 	var rep report.Report
 	if err := json.Unmarshal(out, &rep); err != nil {
