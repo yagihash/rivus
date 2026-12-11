@@ -2,7 +2,7 @@
 # Checks scripts/ci/pages-artifacts.sh and that pages.yml takes the list from the checkout of the CI run's commit. Usage: scripts/ci/pages-artifacts_test.sh
 source "$(dirname "$0")/lib.sh"
 out=$(scripts/ci/pages-artifacts.sh dart go)
-for n in bench-flow-dart bench-combos-go-xmod bench-combos-go-async bench-combos-dart-arg bench-combos-dart-async bench-programs-go bench-scale-dart bench-flow-default-go-rows bench-flow-default-go-combos bench-std; do
+for n in bench-flow-dart bench-combos-go-xmod bench-combos-go-async bench-combos-dart-arg bench-combos-dart-async bench-programs-go bench-scale-dart bench-flow-default-go-rows bench-flow-default-go-nest bench-flow-default-dart-async bench-std; do
   grep -qx "$n" <<<"$out" || die "pages-artifacts.sh lacks $n"
 done
 # the languages with an async job in ci.yml (`include` of bench-combos: "lang: X" and the next line "dir: async") are the ones combo_dirs gives async to
@@ -44,7 +44,7 @@ while read -r n; do
       for l in dart go; do
         want=${n//'${{ matrix.lang }}'/$l}
         if [[ $want == *'${{ matrix.part }}'* ]]; then
-          for part in rows combos; do
+          for part in rows $(combo_dirs "$l"); do
             grep -qx "${want//'${{ matrix.part }}'/$part}" <<<"$out" || die "no artifact ${want//'${{ matrix.part }}'/$part} in the list of pages-artifacts.sh"
           done
         elif [[ $want == *'${{ matrix.dir }}'* ]]; then

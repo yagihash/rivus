@@ -907,8 +907,8 @@ jobs:
 
   # The measurement of the flow of values with the default flags (without -numeric-taint; scripts/ci/bench-flow-default.sh): a job of its own, so that `bench-flow`
   # keeps its time (it was 9 min with this measurement in it). Same condition and same setup as `bench-flow`.
-  # One job per language and part, as `bench-flow` and `bench-combos`: `rows` measures the rows and checks baseline-default.json, `combos` measures the combos and checks the side
-  # flow_default of combos-baseline.json (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PART). Each part checks its own ratchet, as the one job did; ci-ok needs every cell.
+  # One job per language and part, as `bench-flow` and `bench-combos`: `rows` measures the rows and checks baseline-default.json, a direction (arg, ret, ...) measures its combos and checks the side
+  # flow_default of combos-baseline.json for that direction (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PART). Each part checks its own ratchet, as the one job did; ci-ok needs every cell.
   bench-flow-default:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -920,7 +920,13 @@ jobs:
       fail-fast: false
       matrix:
         lang: [go, dart, rust]
-        part: [rows, combos]
+        # rows, and a direction of the combos each (the ones of the job bench-combos; scripts/ci/combo-dirs.sh)
+        part: [rows, arg, ret, xmod, async, dyn, nest]
+        exclude:
+          - lang: dart
+            part: nest
+          - lang: rust
+            part: nest
     env:
       BENCH_LANGS: ${{ matrix.lang }}
       BENCH_DEFAULT_PART: ${{ matrix.part }}

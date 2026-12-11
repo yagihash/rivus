@@ -8,7 +8,7 @@
 #   bench-combos-<lang>-<dir>  combos.json combo-rows.tsv combo-calls.tsv summary.md (combos)      -> <out>/ (summary.md: its section of the combos is appended;
 #                              <dir> is arg, ret, xmod, async, dyn or nest (combo_dirs), the direction a job measured: all are needed, and they are merged into the one combos.json)
 #   bench-flow-default-<lang>-rows    rows.tsv summary.md                                         -> <out>/default/ (the job of the part rows)
-#   bench-flow-default-<lang>-combos  combos.json combo-rows.tsv summary.md                       -> <out>/default/ (the job of the part combos; both are needed)
+#   bench-flow-default-<lang>-<dir>   combos.json combo-rows.tsv summary.md                       -> <out>/default/ (a job per direction of combo_dirs; all are needed, merged into the one combos.json)
 #   bench-programs-<lang>      rows.tsv calls.tsv programs.json summary.md, default/{rows.tsv programs.json summary.md} (scripts/ci/bench-programs-measure.sh) -> <out>/programs/
 #   bench-std                  rows.tsv std.json summary.md (scripts/ci/bench-std-measure.sh: the std functions, every language in one artifact) -> <out>/std/
 #   bench-scale-<lang>         scale.json scale.md (scripts/ci/bench-scale.sh: the scale watch of the language) -> <out>/scale/ (the shapes of every language in one report)
@@ -55,12 +55,11 @@ rm -rf "$out"
 mkdir -p "$out/default"
 flow=() combos=() dflt=() dflt_rows=() dflt_combos=() scale=() progs=()
 for l in "${langs[@]}"; do
-  flow+=("$in/bench-flow-$l") dflt_rows+=("$in/bench-flow-default-$l-rows") dflt_combos+=("$in/bench-flow-default-$l-combos") scale+=("$in/bench-scale-$l") progs+=("$in/bench-programs-$l")
-  for d in $(combo_dirs "$l"); do combos+=("$in/bench-combos-$l-$d"); done
+  flow+=("$in/bench-flow-$l") dflt_rows+=("$in/bench-flow-default-$l-rows") scale+=("$in/bench-scale-$l") progs+=("$in/bench-programs-$l")
+  for d in $(combo_dirs "$l"); do combos+=("$in/bench-combos-$l-$d"); dflt_combos+=("$in/bench-flow-default-$l-$d"); done
 done
 
-# a language's default-flag summary is its rows part then its combos part
-for i in "${!dflt_rows[@]}"; do dflt+=("${dflt_rows[$i]}" "${dflt_combos[$i]}"); done
+dflt=("${dflt_rows[@]}" "${dflt_combos[@]}")
 for d in "${flow[@]}"; do need "$d/summary.md"; done
 rivus=$(sha_of "${flow[0]}/summary.md" rivus)
 bench=$(sha_of "${flow[0]}/summary.md" rivus-bench)

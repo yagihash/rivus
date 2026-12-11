@@ -34,10 +34,12 @@ mkart() { # <artifacts dir> <lang> <rivus sha>
   d=$a/bench-flow-default-$l-rows; mkdir -p "$d"
   printf 'lang\tx\n%s\t9\n' "$l" > "$d/rows.tsv"
   printf '# rivus: the flow of values\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## default %s\n' "$sha" "$l" "$l" > "$d/summary.md"
-  d=$a/bench-flow-default-$l-combos; mkdir -p "$d"
-  printf 'lang\tc\n%s\ta\n' "$l" > "$d/combo-rows.tsv"
-  printf '{"rivus_flags":[],"languages":["%s"],"flow":{"%s":{"rows":1}},"out_of_scope":{"%s":2}}\n' "$l" "$l" "$l" > "$d/combos.json"
-  printf '# rivus: the flow of values\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## default combos %s\n' "$sha" "$l" "$l" > "$d/summary.md"
+  for dir in $(combo_dirs "$l"); do
+    d=$a/bench-flow-default-$l-$dir; mkdir -p "$d"
+    printf 'lang\tc\n%s\ta\n' "$l" > "$d/combo-rows.tsv"
+    printf '{"rivus_flags":[],"languages":["%s"],"flow":{"%s":{"rows":1}},"out_of_scope":{"%s":2}}\n' "$l" "$l" "$l" > "$d/combos.json"
+    printf '# rivus: the flow of values\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## default %s %s\n' "$sha" "$l" "$l" "$dir" > "$d/summary.md"
+  done
 }
 for l in go dart rust; do mkart "$t/in" "$l" aaaa; done
 mkdir -p "$t/in/bench-std"
@@ -94,11 +96,11 @@ rm -rf "$t/in6"; cp -R "$t/in" "$t/in6"; rm -rf "$t/in6/bench-combos-rust-xmod"
 ! scripts/ci/pages-merge.sh "$t/in6" "$t/o6" go dart rust >/dev/null 2>&1 || die "a missing artifact of the other-module direction passed"
 rm -rf "$t/in6"; cp -R "$t/in" "$t/in6"; rm -rf "$t/in6/bench-combos-dart-async"
 ! scripts/ci/pages-merge.sh "$t/in6" "$t/o6" go dart rust >/dev/null 2>&1 || die "a missing artifact of the async direction passed"
-for part in rows combos; do
+for part in rows xmod ret; do
   rm -rf "$t/in7"; cp -R "$t/in" "$t/in7"; rm -rf "$t/in7/bench-flow-default-go-$part"
   ! scripts/ci/pages-merge.sh "$t/in7" "$t/o7" go dart rust >/dev/null 2>&1 || die "a missing default-flag artifact of the part $part passed"
 done
-rm -rf "$t/in3"; cp -R "$t/in" "$t/in3"; sed -i.bak 's/^- rivus: aaaa/- rivus: cccc/' "$t/in3/bench-flow-default-dart-combos/summary.md"
+rm -rf "$t/in3"; cp -R "$t/in" "$t/in3"; sed -i.bak 's/^- rivus: aaaa/- rivus: cccc/' "$t/in3/bench-flow-default-dart-ret/summary.md"
 ! scripts/ci/pages-merge.sh "$t/in3" "$t/o3" go dart rust >/dev/null 2>&1 || die "another commit passed"
 rm -rf "$t/in4"; cp -R "$t/in" "$t/in4"; : > "$t/in4/bench-flow-go/calls.json"
 ! scripts/ci/pages-merge.sh "$t/in4" "$t/o4" go dart rust >/dev/null 2>&1 || die "an empty file passed"

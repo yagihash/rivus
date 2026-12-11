@@ -9,16 +9,18 @@
 # definition of the bench (scripts/ci/bench-base-mode.sh). A measurement that classified no row, or none of a language, fails too.
 # The combos of rivus-bench are measured here with the default flags too (their rows of type string; Go from rivus-bench v0.9.0), and checked against the side
 # flow_default of scripts/bench/combos-baseline.json (scripts/ci/bench-combos.sh with BENCH_FLOW_FLAGS=default). The tables of the combos are printed to the log.
-# BENCH_DEFAULT_PART (default both) splits the work so that CI runs it in two jobs per language (the matrix `part` of bench-flow-default in ci.yml): rows measures the rows and
-# checks the ratchet of baseline-default.json (rows.tsv, summary.md), combos measures the combos and checks the side flow_default of combos-baseline.json (combos.json,
-# combo-rows.tsv, summary.md). Each part does what both did on its half (the same make bench-flow with BENCH_COMBOS=without or only, the same ratchets); pages-merge.sh puts them together.
+# BENCH_DEFAULT_PART (default both) splits the work so that CI runs it in several jobs per language (the matrix `part` of bench-flow-default in ci.yml): rows measures the rows
+# and checks the ratchet of baseline-default.json (rows.tsv, summary.md); a direction of the combos (arg, ret, xmod, async, dyn or nest, as in the job bench-combos) measures
+# that direction and checks it against the side flow_default of combos-baseline.json (combos.json, combo-rows.tsv, summary.md). Each part does what both did on its share (the
+# same make bench-flow with BENCH_COMBOS=without or only and BENCH_COMBOS_DIR, the same ratchets); pages-merge.sh puts them together.
 source "$(dirname "$0")/lib.sh"
+source "$(dirname "$0")/combo-dirs.sh"
 part=${BENCH_DEFAULT_PART:-both}
 case "$part" in
   both) bench_combos=with ;;
   rows) bench_combos=without ;;
-  combos) bench_combos=only ;;
-  *) die "BENCH_DEFAULT_PART must be both, rows or combos" ;;
+  *) combo_dir_ok "$part" && [ "$part" != both ] || die "BENCH_DEFAULT_PART must be both, rows or one of: $(combo_dirs_all | tr '\n' ' ')"
+     bench_combos=only; export BENCH_COMBOS_DIR=$part ;;
 esac
 out=${1:-bench-out/default}
 rm -rf "$out"
@@ -32,7 +34,7 @@ IFS=, read -ra langs <<<"$BENCH_LANGS"
 benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
 status=0
-if [ "$part" != combos ]; then
+if [ "$part" = both ] || [ "$part" = rows ]; then
   need_nonzero "rows classified (default flags)" "$(awk 'END { print (NR > 1 ? NR - 1 : 0) }' "$out/rows.tsv")"
   for l in "${langs[@]}"; do
     need_nonzero "rows classified (default flags, $l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l { n++ } END { print n + 0 }' "$out/rows.tsv")"
