@@ -4,8 +4,8 @@
 // find yet (KNOWN MISS: the test pins that there is no finding); one that ends in FpC has no flow but is reported now (KNOWN FALSE
 // POSITIVE: the test pins that there is a finding). Why, in the IR (cmd/rivus/dart_dyncall_test.go pins it): the extractor lowers
 // `d.m(x)` to dart:core#dynamic.invoke, which does not carry the name `m` and has no candidates, so no edge reaches `m` and what it
-// returns is taken to come from the arguments; `Function.apply` has no model, so the function it is given is taken to be called by
-// it (assumed_call, with unmodeled_library_call) without an edge in the call graph.
+// returns is taken to come from the arguments; `Function.apply` has a model (calls of arg0 with the elements of arg1), so the function it is given is called with an
+// implicit std-callback edge, and what it returns is what the call returns.
 
 String source() => 'tainted';
 void sink(String s) {}
@@ -67,7 +67,7 @@ void dynFnC() {
   f(source());
 }
 
-// Function.apply: the flow is found, with assumed_call, and the call graph has no edge from the call to the function
+// Function.apply: the flow is found, and the call graph has an implicit edge from the call to the function
 void applyF() {
   Function.apply(sinkFn, [source()]);
 }
@@ -102,7 +102,7 @@ void applyRetF() {
   sink(Function.apply(sameFn, [source()]) as String);
 }
 
-// Function.apply has no model: what goes in comes out, so a callee that returns a constant is still reported
-void applyRetFpC() {
+// the callee returns a constant, and the model says the call returns what the callee returns
+void applyRetC() {
   sink(Function.apply(fixedFn, [source()]) as String);
 }

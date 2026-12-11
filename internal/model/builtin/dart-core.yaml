@@ -144,6 +144,10 @@ propagators:
   - symbol: dart:core#Map.update
     flows: [{from: recv, to: result}, {from: arg0, to: "recv[k]"}]
     calls: [{fn: arg1, with: ["recv[]"], ret: "recv[]"}, {fn: arg2, with: [], ret: "recv[]"}]
+  # Function.apply(f, positional, [named]): f is called with the elements of the positional list (the cell `arg1[]`) and the
+  # call returns what f returns. namedArguments (arg2) are not read: a named parameter of f gets nothing from the map.
+  - symbol: dart:core#Function.apply
+    calls: [{fn: arg0, with: ["arg1[]"], ret: result}]
   - symbol: dart:core#Iterable.first
     flows: [{from: recv, to: result}]
   - symbol: dart:core#Iterable.last

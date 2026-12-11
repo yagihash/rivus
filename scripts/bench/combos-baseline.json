@@ -520,14 +520,14 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 374,
+          "match_caveat": 376,
           "control_ok": 395
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 243,
-          "implicit_edge": 168,
+          "implicit_edge": 1018,
           "static_silent_miss": 0,
           "static_edge": 0
         },
@@ -545,13 +545,13 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 201,
-          "control_ok": 0
+          "control_ok": 214
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 125,
-          "implicit_edge": 88,
+          "implicit_edge": 576,
           "static_silent_miss": 0,
           "static_edge": 0
         }
