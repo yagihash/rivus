@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -58,5 +60,34 @@ func TestRustTargetOfTheHostIsInTheKey(t *testing.T) {
 	}
 	if len(key(true, "")) != 0 || len(key(false, "aarch64-apple-darwin")) != 0 {
 		t.Errorf("the default target, or the sandbox, leaves the key as it was")
+	}
+}
+
+// Through keyCtx.compute: the target of the host (RIVUS_RUST_TARGET) is in the key of a Rust project run on this machine, and is not under the sandbox.
+func TestRustTargetChangesTheComputedKey(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "Cargo.toml"), []byte("[package]\nname = \"x\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hash := func(hostExec bool, target string) string {
+		t.Setenv("RIVUS_RUST_TARGET", target)
+		t.Setenv("RIVUS_UNSAFE_HOST_EXEC", "")
+		o := &analyzeOpts{dir: dir, lang: langRust, rustExtractor: exe, unsafeHostExec: hostExec}
+		r, err := (&keyCtx{o: o, dir: dir}).compute()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Hash
+	}
+	a, a2, b, def := hash(true, "aarch64-apple-darwin"), hash(true, "aarch64-apple-darwin"), hash(true, "x86_64-pc-windows-msvc"), hash(true, "")
+	if a != a2 || a == b || a == def {
+		t.Errorf("another target is another key, the same target the same key: %s %s %s %s", a, a2, b, def)
+	}
+	if hash(false, "aarch64-apple-darwin") != hash(false, "") {
+		t.Errorf("under the sandbox the variable of the host is not in the key")
 	}
 }
