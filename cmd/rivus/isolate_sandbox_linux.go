@@ -66,7 +66,7 @@ func pinnedToolchainDir() (string, error) {
 			return d, nil
 		}
 	}
-	return "", fmt.Errorf("the pinned toolchain %s is not there (looked for %s in %s): prepare it with `rustup toolchain install %s --profile minimal -c rustc-dev -c llvm-tools -c rust-src` (it is downloaded from the Rust project, outside the sandbox, and never from the code that is read), or name the directory with RIVUS_RUST_TOOLCHAIN_DIR", pinnedToolchain, pinnedToolchain+"-"+arch+"-unknown-linux-*", filepath.Join(rustup, "toolchains"), pinnedToolchain)
+	return "", fmt.Errorf("the pinned toolchain %s is not there (looked for %s in %s): prepare it with `rustup toolchain install %s --profile minimal -c rustc-dev -c llvm-tools -c rust-src -t x86_64-unknown-linux-gnu` (it is downloaded from the Rust project, outside the sandbox, and never from the code that is read), or name the directory with RIVUS_RUST_TOOLCHAIN_DIR", pinnedToolchain, pinnedToolchain+"-"+arch+"-unknown-linux-*", filepath.Join(rustup, "toolchains"), pinnedToolchain)
 }
 
 // sandboxPrograms are the programs that a build may run, each by its path (not the directories /usr/bin and /bin: curl, ssh, python ...
