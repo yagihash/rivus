@@ -3,6 +3,7 @@ mod elem_field;
 mod elem_other_field;
 mod fmt_dyn;
 mod lazy_bool;
+mod rec_path;
 mod slice;
 mod thread;
 mod try_op;
@@ -15,6 +16,8 @@ pub fn source() -> i64 {
 pub fn sink(_v: i64) {}
 
 fn main() {
+    rec_path::id_name();
+    rec_path::id_other();
     try_op::try_ok();
     try_op::try_err();
     try_op::try_some();
