@@ -62,7 +62,7 @@ func pairedLang(l Lang, bench, tmp, dir string) (Lang, error) {
 	return Lang{}, fmt.Errorf("combos/%s/%s has a ground truth, and benchcmp does not know how to run its fixtures yet", l.Name, dir)
 }
 
-// pairedPart is one analysis of a fixture of the async combos: the rows of one direction (its unit is named by pairedUnit).
+// pairedPart is one analysis of a fixture of the paired combos (async, dyn): the rows of one direction (its unit is named by pairedUnit).
 type pairedPart struct {
 	unit    string
 	keep    []Truth

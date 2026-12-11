@@ -21,8 +21,8 @@ func TestAsyncKeysAndRoot(t *testing.T) {
 	}
 }
 
-// TestSplitAsync: the rows of the two directions of a fixture are analysed in the directory of their own, and a return row is counted under "<ctx>:ret".
-func TestSplitAsync(t *testing.T) {
+// TestSplitPaired: the rows of the two directions of a fixture are analysed in the directory of their own, and a return row is counted under "<ctx>:ret".
+func TestSplitPaired(t *testing.T) {
 	keep := []Truth{{ID: "a"}, {ID: "b"}, {ID: "c"}}
 	tags := []comboTag{{Ctx: "await"}, {Ctx: "then", Dir: "ret"}, {Ctx: "await", Dir: "ret"}}
 	calls := []CallTruth{{}, {}}
@@ -43,8 +43,8 @@ func TestSplitAsync(t *testing.T) {
 	}
 }
 
-// TestComboLangDirAsync: a checkout without combos/<lang>/async has no ground truth in that direction; a language that has one but cannot be run yet says so.
-func TestComboLangDirAsync(t *testing.T) {
+// TestComboLangDirPaired: a checkout without combos/<lang>/async has no ground truth in that direction; a language that has one but cannot be run yet says so.
+func TestComboLangDirPaired(t *testing.T) {
 	bench := t.TempDir()
 	if _, ok, err := comboLangDir(registry["dart"], bench, t.TempDir(), dirAsync); ok || err != nil {
 		t.Errorf("no truth: ok %v, err %v", ok, err)
