@@ -146,14 +146,21 @@ propagators:
     calls: [{fn: arg1, with: ["recv[]"], ret: "recv[]"}, {fn: arg2, with: [], ret: "recv[]"}]
   # Function.apply(f, positional, [named]): f is called with the elements of the positional list (the cell `arg1[]`) and the
   # call returns what f returns. The values of namedArguments (arg2[]) are given to the parameters that the positional list
-  # does not fill, which the model cannot tell by name: it gives them to parameter 0 (f has only named parameters) and to
-  # parameter 1 (one positional, then named). A named value that goes further is a miss; one that lands in a positional
-  # parameter is imprecise, never silent.
+  # does not fill, which the model cannot tell by name: it gives them to each of the parameters 0 to 7, the one that is the
+  # named one among them being the one that is read. A named parameter after more than eight others is a miss (a function that
+  # long is rare, and every parameter added is one more place for a false positive); one that lands in a positional parameter
+  # is imprecise, never silent.
   - symbol: dart:core#Function.apply
     calls:
       - {fn: arg0, with: ["arg1[]"], ret: result}
       - {fn: arg0, with: ["arg2[]"], ret: result}
       - {fn: arg0, with: [{param: 1, from: "arg2[]"}], ret: result}
+      - {fn: arg0, with: [{param: 2, from: "arg2[]"}], ret: result}
+      - {fn: arg0, with: [{param: 3, from: "arg2[]"}], ret: result}
+      - {fn: arg0, with: [{param: 4, from: "arg2[]"}], ret: result}
+      - {fn: arg0, with: [{param: 5, from: "arg2[]"}], ret: result}
+      - {fn: arg0, with: [{param: 6, from: "arg2[]"}], ret: result}
+      - {fn: arg0, with: [{param: 7, from: "arg2[]"}], ret: result}
   - symbol: dart:core#Iterable.first
     flows: [{from: recv, to: result}]
   - symbol: dart:core#Iterable.last

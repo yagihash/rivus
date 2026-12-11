@@ -3,10 +3,10 @@
 // whose name ends in F has a flow that is found; one that ends in C has none; one that ends in MissF has a flow that rivus does not
 // find yet (KNOWN MISS: the test pins that there is no finding); one that ends in FpC has no flow but is reported now (KNOWN FALSE
 // POSITIVE: the test pins that there is a finding). Why, in the IR (cmd/rivus/dart_dyncall_test.go pins it): the extractor lowers
-// `d.m(x)` to dart:core#dynamic.invoke, which does not carry the name `m` and has no candidates, so no edge reaches `m` and what it
-// returns is taken to come from the arguments; `Function.apply` has a model (calls of arg0 with the
-// elements of arg1 and the values of arg2), so the function it is given is called with an implicit std-callback edge, and what it
-// returns is what the call returns.
+// `d.m(x)` to dart:core#dynamic.invoke, which does not carry the name `m` and has no
+// candidates, so no edge reaches `m` and what it returns is taken to come from the arguments; `Function.apply` has a model (calls
+// of arg0 with the elements of arg1 and the values of arg2), so the function it is given is called with an implicit std-callback
+// edge, and what it returns is what the call returns.
 
 String source() => 'tainted';
 void sink(String s) {}
@@ -135,4 +135,32 @@ void applyNamedRetF() {
 void applyVarF() {
   final args = [source()];
   Function.apply(sinkFn, args);
+}
+
+void sinkThird(String a, String b, {String s = ''}) {
+  sink(s);
+}
+
+void dropThird(String a, String b, {String s = ''}) {
+  sink('constant');
+}
+
+// a named argument after two positional ones reaches parameter 2
+void applyThirdNamedF() {
+  Function.apply(sinkThird, ['a', 'b'], {#s: source()});
+}
+
+void applyThirdNamedC() {
+  Function.apply(dropThird, ['a', 'b'], {#s: source()});
+}
+
+// the positional list is a spread
+void applySpreadF() {
+  final xs = [source()];
+  Function.apply(sinkFn, [...xs]);
+}
+
+void applySpreadC() {
+  final xs = [source()];
+  Function.apply(dropFn, [...xs]);
 }
