@@ -19,7 +19,7 @@ type Run struct {
 	DurationMS      int64 `json:"duration_ms"`       // stats.duration_ms of rivus
 	WallMS          int64 `json:"wall_ms"`           // the process, seen from outside
 	PeakMemoryBytes int64 `json:"peak_memory_bytes"` // summary.memory_peak_bytes of rivus
-	// stats.extractor_ms and stats.read_ms: the time of the extractor processes and of rivus taking the stream in (Dart and Rust only; they overlap with the IR on disk).
+	// stats.extractor_ms and stats.read_ms: the time of the extractor processes and of rivus decoding the stream, without the time it waited for the extractor (Dart and Rust only; they overlap with the IR on disk).
 	ExtractorMS *int64 `json:"extractor_ms,omitempty"`
 	ReadMS      *int64 `json:"read_ms,omitempty"`
 	// Of the shapes of Dart and Rust only (the wall time of the command; see graph.go): rivus index, rivus graph callers, rivus graph path.
