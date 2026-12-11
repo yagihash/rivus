@@ -471,11 +471,12 @@ jobs:
           path: ~/.cache/go-build
           key: ${{ steps.gobuild.outputs.cache-primary-key }}
       - name: Check the built Rust extractor before it is cached
+        id: rustverify
         if: ${{ !cancelled() && matrix.shard == 0 && needs.changes.outputs.rust == 'true' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true' }}
         run: scripts/ci/test.sh rust-verify
       - name: Save the built Rust extractor
         # one shard saves: every shard builds the same file and would save the same key (the others fail to reserve it and warn)
-        if: ${{ !cancelled() && matrix.shard == 0 && needs.changes.outputs.rust == 'true' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && matrix.shard == 0 && needs.changes.outputs.rust == 'true' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true' && steps.rustverify.outcome == 'success' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: extractor/rust/target/debug/rivus-rust
