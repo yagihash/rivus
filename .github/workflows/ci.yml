@@ -826,8 +826,12 @@ jobs:
             dir: dyn
           - lang: rust
             dir: dyn
-          # the nest contexts (the callee reached through two contexts, one in the other): Go only (rivus-bench v0.33.0)
+          # the nest contexts (the callee reached through two contexts, one in the other): Go (rivus-bench v0.33.0), Dart and Rust (v0.34.0)
           - lang: go
+            dir: nest
+          - lang: dart
+            dir: nest
+          - lang: rust
             dir: nest
     env:
       BENCH_LANGS: ${{ matrix.lang }}
@@ -924,11 +928,6 @@ jobs:
         lang: [go, dart, rust]
         # rows, and a direction of the combos each (the ones of the job bench-combos; scripts/ci/combo-dirs.sh)
         part: [rows, arg, ret, xmod, async, dyn, nest]
-        exclude:
-          - lang: dart
-            part: nest
-          - lang: rust
-            part: nest
     env:
       BENCH_LANGS: ${{ matrix.lang }}
       BENCH_DEFAULT_PART: ${{ matrix.part }}

@@ -77,7 +77,7 @@ func TestDynKeysAndRoot(t *testing.T) {
 	}
 }
 
-// The direction nest (rivus-bench v0.33.0, Go only) is read from combos/go/nest and kept as "go:nest". Its contexts are "<outer>+<inner>": the "+" is part of the
+// The direction nest (rivus-bench v0.33.0 Go, v0.34.0 Dart and Rust) is read from combos/go/nest and kept as "go:nest". Its contexts are "<outer>+<inner>": the "+" is part of the
 // name, so a context is never split, and the rows of the return direction are counted under "<outer>+<inner>:ret", a context of their own.
 func TestNestKeysAndContexts(t *testing.T) {
 	if k := (comboResult{Lang: "go", Dir: dirNest}).Key(); k != "go:nest" {
