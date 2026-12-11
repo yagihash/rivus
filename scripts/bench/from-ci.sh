@@ -2,7 +2,7 @@
 # Rewrite the baselines of scripts/bench/ with the numbers a run of CI measured, so that a difference between this machine and CI is fixed in one round.
 # Usage: scripts/bench/from-ci.sh <run-id> [lang,lang,...]      (downloads the artifacts of the run with `gh run download`)
 #        scripts/bench/from-ci.sh -d <directory of artifacts> [lang,...]   (a directory that already holds them, one directory per artifact)
-# The artifacts are those of scripts/ci/pages-merge.sh (bench-flow-<lang>, bench-flow-default-<lang>, bench-combos-<lang>-<dir>, bench-programs-<lang>, bench-std);
+# The artifacts are those of scripts/ci/pages-merge.sh (bench-flow-<lang>, bench-flow-default-<lang>, bench-combos-<lang>-<dir>, bench-programs-<lang>, bench-axes-<lang>, bench-std);
 # ci.yml keeps them for a pull request too. The languages are those that have a bench-flow-<lang> artifact (go, dart, rust) unless they are given.
 #
 # It writes with the same `-update` of benchcmp that `make bench-baseline` and the like use (every field is rewritten from the measured counts; a language that is not
@@ -62,11 +62,11 @@ go build -o "$benchcmp" ./scripts/benchcmp
 new=$work/new
 mkdir -p "$new"
 # a baseline is a directory with one file per language (and direction): scripts/bench/baselines/<measure>/<lang>[-<dir>].json
-files=(flow flow-default calls combos programs std)
+files=(flow flow-default calls combos programs axes std)
 for f in "${files[@]}"; do if [ -d "$baselines/$f" ]; then cp -R "$baselines/$f" "$new/$f"; else mkdir "$new/$f"; fi; done
 
 # what the languages of the run measured
-combos=() combos_dflt=() progs=() progs_dflt=()
+combos=() combos_dflt=() progs=() progs_dflt=() axes=()
 for l in "${langs[@]}"; do
   need "$dl_dir/bench-flow-$l/rows.tsv"
   need "$dl_dir/bench-flow-$l/calls.json"
@@ -74,6 +74,7 @@ for l in "${langs[@]}"; do
   need "$dl_dir/bench-flow-default-$l/combos.json"
   need "$dl_dir/bench-programs-$l/programs.json"
   need "$dl_dir/bench-programs-$l/default/programs.json"
+  need "$dl_dir/bench-axes-$l/axes.json"
   "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-$l/rows.tsv" -baseline "$new/flow" >/dev/null
   "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-default-$l/rows.tsv" -baseline "$new/flow-default" >/dev/null
   "$benchcmp" calls-ratchet -update -counts "$dl_dir/bench-flow-$l/calls.json" -baseline "$new/calls" >/dev/null
@@ -84,15 +85,18 @@ for l in "${langs[@]}"; do
   combos_dflt+=("$dl_dir/bench-flow-default-$l/combos.json")
   progs+=("$dl_dir/bench-programs-$l/programs.json")
   progs_dflt+=("$dl_dir/bench-programs-$l/default/programs.json")
+  axes+=("$dl_dir/bench-axes-$l/axes.json")
 done
 merge_json "${combos[@]}" >"$work/combos.json"
 merge_json "${combos_dflt[@]}" >"$work/combos-default.json"
 merge_json "${progs[@]}" >"$work/programs.json"
 merge_json "${progs_dflt[@]}" >"$work/programs-default.json"
+merge_json "${axes[@]}" >"$work/axes.json"
 "$benchcmp" combos-ratchet -update -counts "$work/combos.json" -baseline "$new/combos" >/dev/null
 "$benchcmp" combos-ratchet -update -default-flags -counts "$work/combos-default.json" -baseline "$new/combos" >/dev/null
 "$benchcmp" programs-ratchet -update -counts "$work/programs.json" -baseline "$new/programs" >/dev/null
 "$benchcmp" programs-ratchet -update -default-flags -counts "$work/programs-default.json" -baseline "$new/programs" >/dev/null
+"$benchcmp" axes-ratchet -update -counts "$work/axes.json" -baseline "$new/axes" >/dev/null
 need "$dl_dir/bench-std/std.json"
 "$benchcmp" std-ratchet -update -counts "$dl_dir/bench-std/std.json" -baseline "$new/std" >/dev/null
 
@@ -129,6 +133,7 @@ check ratchet flow-default
 check calls-ratchet calls
 check combos-ratchet combos
 check programs-ratchet programs
+check axes-ratchet axes
 check std-ratchet std
 if [ "$bad" -ne 0 ]; then
   echo "from-ci: nothing was written; loosen.json was not touched" >&2

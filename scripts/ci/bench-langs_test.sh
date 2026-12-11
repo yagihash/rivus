@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that the languages of the baselines (the files of scripts/bench/baselines/flow, flow-default and calls) are the languages of the matrix of the
-# jobs bench-flow and bench-flow-default in .github/workflows/ci.yml, and that the languages of baselines/combos are the matrix of the job bench-combos. A language that is in a baseline but not in the matrix is never measured by the CI of a
+# jobs bench-flow and bench-flow-default in .github/workflows/ci.yml, that the languages of baselines/combos are the matrix of the job bench-combos, and so are those of baselines/programs and baselines/axes (bench-programs, bench-axes). A language that is in a baseline but not in the matrix is never measured by the CI of a
 # pull request, so its ratchet is not seen there (and a language in the matrix with no baseline fails the job). Usage: scripts/ci/bench-langs_test.sh
 source "$(dirname "$0")/lib.sh"
 wf=.github/workflows/ci.yml
@@ -34,4 +34,5 @@ check bench-flow scripts/bench/baselines/flow scripts/bench/baselines/calls
 check bench-flow-default scripts/bench/baselines/flow-default
 check bench-combos scripts/bench/baselines/combos
 check bench-programs scripts/bench/baselines/programs
+check bench-axes scripts/bench/baselines/axes
 need_nonzero "baselines compared with a matrix" "$n"

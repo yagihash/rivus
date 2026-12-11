@@ -2,7 +2,7 @@
 # Checks scripts/ci/pages-artifacts.sh and that pages.yml takes the list from the checkout of the CI run's commit. Usage: scripts/ci/pages-artifacts_test.sh
 source "$(dirname "$0")/lib.sh"
 out=$(scripts/ci/pages-artifacts.sh dart go)
-for n in bench-flow-dart bench-combos-go-xmod bench-combos-go-async bench-combos-dart-arg bench-combos-dart-async bench-programs-go bench-scale-dart bench-flow-default-go-rows bench-flow-default-go-nest bench-flow-default-dart-async bench-std; do
+for n in bench-flow-dart bench-combos-go-xmod bench-combos-go-async bench-combos-dart-arg bench-combos-dart-async bench-programs-go bench-axes-go bench-axes-dart bench-scale-dart bench-flow-default-go-rows bench-flow-default-go-nest bench-flow-default-dart-async bench-std; do
   grep -qx "$n" <<<"$out" || die "pages-artifacts.sh lacks $n"
 done
 # the languages with an async job in ci.yml (`include` of bench-combos: "lang: X" and the next line "dir: async") are the ones combo_dirs gives async to

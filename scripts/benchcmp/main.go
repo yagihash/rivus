@@ -26,6 +26,12 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "programs-ratchet" {
 		os.Exit(programsRatchetMain(os.Args[2:], os.Stdout, os.Stderr))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "axes-ratchet" {
+		os.Exit(axesRatchetMain(os.Args[2:], os.Stdout, os.Stderr))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "axes" {
+		os.Exit(axesMain(os.Args[2:], os.Stdout, os.Stderr))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "std-ratchet" {
 		os.Exit(stdRatchetMain(os.Args[2:], os.Stdout, os.Stderr))
 	}

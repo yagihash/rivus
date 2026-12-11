@@ -49,8 +49,25 @@ type ProgBaseline struct {
 // ProgramsRatchetFile is the content of baselines/programs: language, then program.
 type ProgramsRatchetFile map[string]map[string]ProgBaseline
 
-const programsUpdateHint = "to take the new numbers as the baseline: benchcmp programs-ratchet -counts programs.json -update (then commit scripts/bench/baselines/programs)"
-const programsDefaultUpdateHint = "to take the new numbers as the baseline: benchcmp programs-ratchet -default-flags -counts programs.json -update (then commit scripts/bench/baselines/programs)"
+// progRatchetSet is what differs between the ratchets that have the form of the programs': the programs themselves and the axes (axes_ratchet.go), which
+// are counted per fixture in the same way. cmd is the subcommand of benchcmp, baseline the default path of the baseline, counts the name of the file that
+// -json writes, noun what a key of a language is (programs, fixtures), read reads that file, and defaultFlags says whether the set has the side of the
+// default flags and the calls (the programs have; the axes have only the flow rows with -numeric-taint).
+type progRatchetSet struct {
+	cmd, baseline, counts, noun string
+	read                        func(io.Reader, bool) (progMeasured, error)
+	defaultFlags                bool
+}
+
+var programsSet = progRatchetSet{cmd: "programs-ratchet", baseline: "scripts/bench/baselines/programs", counts: "programs.json", noun: "programs", read: ReadProgCounts, defaultFlags: true}
+
+func (s progRatchetSet) updateHint(def bool) string {
+	flags := ""
+	if def {
+		flags = "-default-flags "
+	}
+	return fmt.Sprintf("to take the new numbers as the baseline: benchcmp %s %s-counts %s -update (then commit %s)", s.cmd, flags, s.counts, s.baseline)
+}
 
 func progKey(lang, name, side string) string { return lang + "/" + name + " " + side }
 
@@ -259,6 +276,11 @@ func mergeProgUpdate(merged ProgramsRatchetFile, now progMeasured) {
 // differs, a language or a program (or a side of one) that is on one side only. A language of langs with no ground truth of the programs (noTruth) that is
 // not in the baseline is not a failure; one that has neither and was not measured is.
 func CheckProgramsRatchet(base ProgramsRatchetFile, now progMeasured, langs []string) []string {
+	return checkProgRatchet(programsSet, base, now, langs)
+}
+
+// checkProgRatchet is CheckProgramsRatchet for a set.
+func checkProgRatchet(set progRatchetSet, base ProgramsRatchetFile, now progMeasured, langs []string) []string {
 	var bad []string
 	for _, l := range langs {
 		_, inNow := now.File[l]
@@ -266,10 +288,7 @@ func CheckProgramsRatchet(base ProgramsRatchetFile, now progMeasured, langs []st
 			bad = append(bad, fmt.Sprintf("%s: it is in -langs, but it is neither in the baseline nor measured", l))
 		}
 	}
-	hint := programsUpdateHint
-	if now.Default {
-		hint = programsDefaultUpdateHint
-	}
+	hint := set.updateHint(now.Default)
 	bad = append(bad, checkCounts(base.counts(langs, now.Default), now.File.counts(nil, now.Default), hint)...)
 	b, n := base.caveats(langs, now.Default), now.File.caveats(nil, now.Default)
 	var changed []string
@@ -289,26 +308,34 @@ func CheckProgramsRatchet(base ProgramsRatchetFile, now progMeasured, langs []st
 // `benchcmp programs-ratchet -base BASE_FILE [-baseline FILE] [-warn]`; it returns the exit code. A pass says which languages it compared, with their
 // programs and rows.
 func programsRatchetMain(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("programs-ratchet", flag.ContinueOnError)
+	return progRatchetMain(programsSet, args, stdout, stderr)
+}
+
+// progRatchetMain is programsRatchetMain for a set.
+func progRatchetMain(set progRatchetSet, args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet(set.cmd, flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	countsPath := fs.String("counts", "", "programs.json, the output of benchcmp programs -json")
-	basePath := fs.String("baseline", "scripts/bench/baselines/programs", "the baseline")
+	countsPath := fs.String("counts", "", set.counts+", the output of benchcmp -json")
+	basePath := fs.String("baseline", set.baseline, "the baseline")
 	update := fs.Bool("update", false, "write the counts into the baseline (a measured language is written whole; the languages that are not measured are kept)")
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
 	loosenPath := addLoosenFlag(fs)
 	warn := fs.Bool("warn", false, "with -base: a baseline that is worse is a warning, not a failure")
 	langsFlag := fs.String("langs", "", "check only these languages (comma-separated; a job that measures a subset of them)")
-	def := fs.Bool("default-flags", false, "-counts is a programs.json of the default flags (benchcmp programs -default-flags): check or update the side flow_default")
+	def := new(bool)
+	if set.defaultFlags {
+		def = fs.Bool("default-flags", false, "-counts is a programs.json of the default flags (benchcmp programs -default-flags): check or update the side flow_default")
+	}
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	langs, err := parseRatchetLangs(*langsFlag)
 	if err != nil {
-		fmt.Fprintln(stderr, "benchcmp programs-ratchet:", err)
+		fmt.Fprintln(stderr, "benchcmp "+set.cmd+":", err)
 		return 2
 	}
 	usage := func(msg string) int {
-		fmt.Fprintln(stderr, "benchcmp programs-ratchet:", msg)
+		fmt.Fprintln(stderr, "benchcmp "+set.cmd+":", msg)
 		return 2
 	}
 	switch {
@@ -321,23 +348,23 @@ func programsRatchetMain(args []string, stdout, stderr io.Writer) int {
 	case *baseBaseline != "" && (*update || *countsPath != ""):
 		return usage("-base cannot be used with -update or -counts")
 	case *baseBaseline == "" && *countsPath == "":
-		return usage("usage: benchcmp programs-ratchet -counts programs.json [-baseline FILE] [-langs L] [-default-flags] [-update]\n       benchcmp programs-ratchet -base BASE_BASELINE [-baseline FILE] [-warn]")
+		return usage("usage: benchcmp " + set.cmd + " -counts " + set.counts + " [-baseline FILE] [-langs L] [-update]\n       benchcmp " + set.cmd + " -base BASE_BASELINE [-baseline FILE] [-warn]")
 	}
 	fail := func(err error) int {
-		fmt.Fprintln(stderr, "benchcmp programs-ratchet:", err)
+		fmt.Fprintln(stderr, "benchcmp "+set.cmd+":", err)
 		return 1
 	}
 	if *baseBaseline != "" {
 		if err := useLoosen(*loosenPath, *basePath); err != nil {
 			return fail(err)
 		}
-		return programsAgainstBaseMain(*baseBaseline, *basePath, *warn, stdout, stderr)
+		return progAgainstBaseMain(set, *baseBaseline, *basePath, *warn, stdout, stderr)
 	}
 	f, err := os.Open(*countsPath)
 	if err != nil {
 		return fail(err)
 	}
-	now, err := ReadProgCounts(f, *def)
+	now, err := set.read(f, *def)
 	f.Close()
 	if err != nil {
 		return fail(err)
@@ -362,15 +389,15 @@ func programsRatchetMain(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(err)
 		}
-		fmt.Fprintln(stdout, "benchcmp programs-ratchet: wrote", *basePath)
+		fmt.Fprintln(stdout, "benchcmp "+set.cmd+": wrote", *basePath)
 		return 0
 	}
 	base, err := readProgramsBaselineFile(*basePath)
 	if err != nil {
 		return fail(err)
 	}
-	if bad := CheckProgramsRatchet(base, now, langs); len(bad) > 0 {
-		fmt.Fprintln(stderr, "benchcmp programs-ratchet: FAIL")
+	if bad := checkProgRatchet(set, base, now, langs); len(bad) > 0 {
+		fmt.Fprintln(stderr, "benchcmp "+set.cmd+": FAIL")
 		for _, s := range bad {
 			fmt.Fprintln(stderr, s)
 		}
@@ -379,33 +406,37 @@ func programsRatchetMain(args []string, stdout, stderr io.Writer) int {
 	var parts []string
 	for _, l := range sortedKeys(now.File) {
 		if now.Default {
-			parts = append(parts, fmt.Sprintf("%s: %d programs, %d flow rows of type string", l, len(now.File[l]), now.Rows[l]))
+			parts = append(parts, fmt.Sprintf("%s: %d %s, %d flow rows of type string", l, len(now.File[l]), set.noun, now.Rows[l]))
 		} else {
-			parts = append(parts, fmt.Sprintf("%s: %d programs, %d flow rows, %d calls lines", l, len(now.File[l]), now.Rows[l], now.Lines[l]))
+			if set.defaultFlags {
+				parts = append(parts, fmt.Sprintf("%s: %d %s, %d flow rows, %d calls lines", l, len(now.File[l]), set.noun, now.Rows[l], now.Lines[l]))
+			} else {
+				parts = append(parts, fmt.Sprintf("%s: %d %s, %d flow rows", l, len(now.File[l]), set.noun, now.Rows[l]))
+			}
 		}
 	}
 	for _, l := range now.NoTruth {
-		parts = append(parts, fmt.Sprintf("%s: no ground truth of the programs in this rivus-bench (not measured)", l))
+		parts = append(parts, fmt.Sprintf("%s: no ground truth of the %s in this rivus-bench (not measured)", l, set.noun))
 	}
 	what := "the same as the baseline"
 	if now.Default {
 		what += ", the default flags"
 	}
-	fmt.Fprintf(stdout, "benchcmp programs-ratchet: ok (%s; %s)\n", what, strings.Join(parts, "; "))
+	fmt.Fprintf(stdout, "benchcmp "+set.cmd+": ok (%s; %s)\n", what, strings.Join(parts, "; "))
 	return 0
 }
 
 // programsAgainstBaseMain is the check of -base: the baseline of this change against the one of its base. With warn, a baseline that is worse is a
 // warning (exit 0). A move of match_caveat is printed, not judged.
-func programsAgainstBaseMain(basePath, prPath string, warn bool, stdout, stderr io.Writer) int {
+func progAgainstBaseMain(set progRatchetSet, basePath, prPath string, warn bool, stdout, stderr io.Writer) int {
 	base, err := readProgramsBaselineFile(basePath)
 	if err != nil {
-		fmt.Fprintln(stderr, "benchcmp programs-ratchet:", err)
+		fmt.Fprintln(stderr, "benchcmp "+set.cmd+":", err)
 		return 1
 	}
 	pr, err := readProgramsBaselineFile(prPath)
 	if err != nil {
-		fmt.Fprintln(stderr, "benchcmp programs-ratchet:", err)
+		fmt.Fprintln(stderr, "benchcmp "+set.cmd+":", err)
 		return 1
 	}
 	b, p := base.caveats(nil, false), pr.caveats(nil, false)
@@ -430,11 +461,11 @@ func programsAgainstBaseMain(basePath, prPath string, warn bool, stdout, stderr 
 	reportLoosen(stdout)
 	switch {
 	case len(bad) == 0:
-		fmt.Fprintf(stdout, "benchcmp programs-ratchet: ok (the baseline is not worse than the one of the base; %d languages)\n", len(pr))
+		fmt.Fprintf(stdout, "benchcmp "+set.cmd+": ok (the baseline is not worse than the one of the base; %d languages)\n", len(pr))
 		printMoved()
 		return 0
 	case warn:
-		fmt.Fprintln(stdout, "benchcmp programs-ratchet: WARN (the baseline of this change is worse than the one of the base; this change only changes the definition or the ground truth)")
+		fmt.Fprintln(stdout, "benchcmp "+set.cmd+": WARN (the baseline of this change is worse than the one of the base; this change only changes the definition or the ground truth)")
 		for _, s := range bad {
 			fmt.Fprintln(stdout, s)
 		}
@@ -443,7 +474,7 @@ func programsAgainstBaseMain(basePath, prPath string, warn bool, stdout, stderr 
 		return 0
 	}
 	printMoved()
-	fmt.Fprintln(stderr, "benchcmp programs-ratchet: FAIL (the baseline of this change is worse than the one of the base)")
+	fmt.Fprintln(stderr, "benchcmp "+set.cmd+": FAIL (the baseline of this change is worse than the one of the base)")
 	for _, s := range bad {
 		fmt.Fprintln(stderr, s)
 	}
