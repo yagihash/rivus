@@ -35,6 +35,8 @@ type analyzeOpts struct {
 	lockLangs []string
 	// rustIsolation is how the Rust project was read (set when it was); it goes to the summary
 	rustIsolation *report.Isolation
+	// extractMetrics is what the extractors cost (stats.ir_bytes, extractor_ms, read_ms)
+	extractMetrics extractMetrics
 	// extractorChecks are the answers of the extractors that ran, before they read (summary.extractor); cmdMemo are the commands of the extractors
 	// that were found (asked once: the Dart one says on the standard error why a compiled executable is not used)
 	extractorChecks []report.ExtractorCheck

@@ -156,3 +156,14 @@ func TestParseOutputClockLimits(t *testing.T) {
 		t.Errorf("no limit reached is not an error: %v", err)
 	}
 }
+
+func TestParseOutputExtractorTimes(t *testing.T) {
+	r, err := parseOutput([]byte(`{"stats":{"passes":2,"extractor_ms":40,"read_ms":0,"ir_bytes":123}}`), []string{"passes", "ir_bytes"})
+	if err != nil || r.ExtractorMS == nil || *r.ExtractorMS != 40 || r.ReadMS == nil || *r.ReadMS != 0 || r.Work["ir_bytes"] != 123 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	r, err = parseOutput([]byte(`{"stats":{"passes":2}}`), []string{"passes"})
+	if err != nil || r.ExtractorMS != nil || r.ReadMS != nil {
+		t.Errorf("a run with no extractor has no times: %+v %v", r, err)
+	}
+}

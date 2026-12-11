@@ -78,6 +78,7 @@ func writeMarkdown(w io.Writer, rep *Report) {
 			fmt.Fprintf(w, "| %s | %d | %d | %d | %.1f |\n", s.Name, r.N, r.DurationMS, r.WallMS, float64(r.PeakMemoryBytes)/(1<<20))
 		}
 	}
+	writeExtractorTimes(w, rep)
 	writeGraphTimes(w, rep)
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "gated: "+strings.Join(gatedSummary(rep), "; "))
@@ -120,4 +121,27 @@ func msOrDash(p *int64) string {
 		return "-"
 	}
 	return fmt.Sprint(*p)
+}
+
+// writeExtractorTimes: the time of the extractor and of rivus's own part of a run of Dart or Rust (recorded, never gated). The IR bytes are a count (ir_bytes in the ratios).
+func writeExtractorTimes(w io.Writer, rep *Report) {
+	var rows []string
+	for _, s := range rep.Shapes {
+		for _, r := range s.Runs {
+			if r.ExtractorMS != nil || r.ReadMS != nil {
+				rows = append(rows, fmt.Sprintf("| %s | %d | %s | %s |", s.Name, r.N, msOrDash(r.ExtractorMS), msOrDash(r.ReadMS)))
+			}
+		}
+	}
+	if len(rows) == 0 {
+		return
+	}
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "### extractor and rivus (ms; recorded, never gated)")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "| shape | N | extractor_ms | rivus read_ms |")
+	fmt.Fprintln(w, "|---|--:|--:|--:|")
+	for _, row := range rows {
+		fmt.Fprintln(w, row)
+	}
 }

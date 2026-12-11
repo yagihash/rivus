@@ -1,5 +1,5 @@
 {
-  "defaults": {"gen": "rivus-bench", "lang": "rust", "param": "n", "steps": 3, "record": ["functions", "passes", "reanalyses", "adds_total", "summary_elems", "summary_steps", "levels", "largest_scc"], "gate": ["reanalyses", "adds_total", "summary_elems", "summary_steps"], "max_ratio": 2.5},
+  "defaults": {"gen": "rivus-bench", "lang": "rust", "param": "n", "steps": 3, "record": ["functions", "passes", "reanalyses", "adds_total", "summary_elems", "summary_steps", "levels", "largest_scc", "findings_built", "path_steps_total", "ir_bytes"], "gate": ["reanalyses", "adds_total", "summary_elems", "summary_steps"], "max_ratio": 2.5},
   "shapes": [
     {"name": "rust-chain", "gen_shapes": "chain", "base": 100, "limits": {"reanalyses": 2.3, "adds_total": 2.0, "summary_elems": 1.3, "summary_steps": 1.3}},
     {"name": "rust-scc", "gen_shapes": "scc", "base": 16, "gate": ["summary_elems", "summary_steps"], "limits": {"summary_elems": 2.2, "summary_steps": 1.7}},
