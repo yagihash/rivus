@@ -141,10 +141,11 @@ $base_out"
   fi
 }
 
-# merge_json <combos.json or programs.json>...: the files of the jobs (a language, a direction) as one document. scripts/ci/pages-merge.sh and scripts/bench/from-ci.sh
+# merge_json <combos.json, programs.json or axes.json>...: the files of the jobs (a language, a direction) as one document. scripts/ci/pages-merge.sh and scripts/bench/from-ci.sh
 # share it, so that what the page is built from and what the baselines are written from are merged the same way.
 merge_json() {
   jq -s 'def u($k): [.[][$k] // []] | add | unique;
     {rivus_flags: .[0].rivus_flags, languages: u("languages"), no_truth: u("no_truth"),
-     flow: (map(.flow // {}) | add), calls: ([.[].calls // empty] | if length > 0 then add else null end), out_of_scope: (map(.out_of_scope // {}) | add)}' "$@"
+     flow: (map(.flow // {}) | add), calls: ([.[].calls // empty] | if length > 0 then add else null end), out_of_scope: (map(.out_of_scope // {}) | add)}
+    + (if any(.[]; has("axes")) then {axes: (map(.axes // {}) | add), fixtures: (map(.fixtures // {}) | add)} else {} end)' "$@"
 }

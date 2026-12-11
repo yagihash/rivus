@@ -141,6 +141,12 @@ footer { margin-top: 48px; color: var(--mute); font-size: 14px; }
 #programs-flow tr.sum td, #programs-flow-default tr.sum td, #programs-control tr.sum td, #programs-control-default tr.sum td, #programs-calls tr.sum td { border-bottom: 2px solid var(--ink); font-weight: 600; }
 #programs-flow td.bar, #programs-flow-default td.bar { width: 18%; min-width: 140px; vertical-align: middle; }
 #programs-flow th .sw, #programs-flow-default th .sw, #programs-control th .sw, #programs-control-default th .sw { margin: 0; }
+/* the section of the axes (axes.jq): the same tables as the programs, an axis and a fixture per row */
+#axes-axes, #axes-fixtures { margin-top: 8px; }
+#axes-axes tr.first td, #axes-fixtures tr.first td { border-top: 2px solid var(--rule); }
+#axes-axes tr.sum td, #axes-fixtures tr.sum td { border-bottom: 2px solid var(--ink); font-weight: 600; }
+#axes-axes td.bar, #axes-fixtures td.bar { width: 18%; min-width: 140px; vertical-align: middle; }
+#axes-axes th .sw, #axes-fixtures th .sw { margin: 0; }
 /* the section of the std functions (std.jq): the same table as the programs, one row per kind and carry */
 #std-flow { margin-top: 8px; }
 #std-flow tr.first td, #std-flow tr.sumfirst td { border-top: 2px solid var(--rule); }
