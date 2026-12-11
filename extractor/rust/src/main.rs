@@ -42,7 +42,25 @@ const TOOLCHAIN: &str = env!("RIVUS_TOOLCHAIN");
 /// The target the workspace is checked for, whatever machine this runs on: the MIR of `#[cfg(target_arch = ...)]` and `#[cfg(target_os = ...)]` code
 /// is the one of Linux on x86_64 (what CI measures), so the IR does not depend on the host. Build scripts and proc macros still run on the host.
 /// Nothing is linked (`cargo check`), so the `rust-std` of this target is all it needs.
-const TARGET: &str = "x86_64-unknown-linux-gnu";
+/// `RIVUS_RUST_TARGET` chooses another one (to read code of `cfg(target_os = "macos")`, say).
+const DEFAULT_TARGET: &str = "x86_64-unknown-linux-gnu";
+
+/// The target the workspace is checked for: the one place that decides it. The value of `RIVUS_RUST_TARGET` when it is not empty, else
+/// the default. It is checked here, where it comes in, and what is returned is trusted by the pre-check, `cargo check` and the install hint.
+fn target_from(value: Option<&std::ffi::OsStr>) -> Result<String, String> {
+    let v = match value.filter(|v| !v.is_empty()) {
+        // default-ok: not a syntax kind: the variable is not set or empty, so the default target
+        None => return Ok(DEFAULT_TARGET.to_string()),
+        Some(v) => v,
+    };
+    let s = v.to_str().ok_or_else(|| "RIVUS_RUST_TARGET is not valid UTF-8".to_string())?;
+    // a target triple (or the name of a custom target): letters, digits, `_`, `-` and `.`, not starting with `-` (it would be read as a flag)
+    let ok = s.len() <= 100 && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'));
+    if !ok {
+        return Err(format!("RIVUS_RUST_TARGET={:?} is not a target triple (letters, digits, `_`, `-` and `.` only, up to 100 characters, not starting with `-`)", s));
+    }
+    Ok(s.to_string())
+}
 
 /// Whether rustc is asked to compile the build script of a package: cargo names its crate `build_script_<the name of its file>`
 /// (`build_script_build` for build.rs, `build_script_codegen` for `build = "codegen.rs"`; `_` where the file has `-`) and gives it
@@ -420,6 +438,14 @@ fn cli() -> ExitCode {
         return ExitCode::from(1);
     }
     let exe = std::env::current_exe().expect("the path of the extractor");
+    let target = match target_from(std::env::var_os("RIVUS_RUST_TARGET").as_deref()) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("rivus-rust: {}", e);
+            return ExitCode::from(1);
+        }
+    };
+    let target = target.as_str();
     // The toolchain has to be there: a missing one is said as that, not as code that does not compile.
     let sysroot = match Command::new("rustc").args(plus().iter().map(String::as_str).chain(["--print", "sysroot"])).output() {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).trim().to_string(),
@@ -429,12 +455,12 @@ fn cli() -> ExitCode {
                 Err(e) => format!("cannot run rustc: {}", e),
             };
             eprintln!("rivus-rust: the toolchain {} is needed ({}); install it:", TOOLCHAIN, why);
-            eprintln!("  rustup toolchain install {} --profile minimal -c rustc-dev -c llvm-tools -c rust-src -t {}", TOOLCHAIN, TARGET);
+            eprintln!("  rustup toolchain install {} --profile minimal -c rustc-dev -c llvm-tools -c rust-src -t {}", TOOLCHAIN, target);
             return ExitCode::from(1);
         }
     };
     // The `rust-std` of the target has to be there: a missing one is said as that, not as an error of the code (and not by falling back to the host).
-    let target_ok = match Command::new("rustc").args(plus().iter().map(String::as_str).chain(["--print", "target-libdir", "--target", TARGET])).output() {
+    let target_ok = match Command::new("rustc").args(plus().iter().map(String::as_str).chain(["--print", "target-libdir", "--target", target])).output() {
         Ok(o) if o.status.success() => {
             let dir = String::from_utf8_lossy(&o.stdout).trim().to_string();
             std::fs::read_dir(&dir).map(|mut d| d.next().is_some()).unwrap_or(false)
@@ -443,8 +469,8 @@ fn cli() -> ExitCode {
         _ => false,
     };
     if !target_ok {
-        eprintln!("rivus-rust: the standard library of the target {} is needed (rust-std of the toolchain {}); install it:", TARGET, TOOLCHAIN);
-        eprintln!("  rustup target add {} --toolchain {}", TARGET, TOOLCHAIN);
+        eprintln!("rivus-rust: the standard library of the target {} is needed (rust-std of the toolchain {}); install it:", target, TOOLCHAIN);
+        eprintln!("  rustup target add {} --toolchain {}", target, TOOLCHAIN);
         return ExitCode::from(1);
     }
     // the library path of the compiler goes in front of what the environment has, which stays
@@ -457,7 +483,7 @@ fn cli() -> ExitCode {
         }
     };
 
-    let mut check = vec!["check", "--workspace", "--quiet", "--target", TARGET];
+    let mut check = vec!["check", "--workspace", "--quiet", "--target", target];
     if include_tests {
         check.push("--all-targets");
     }
@@ -982,6 +1008,17 @@ mod tests {
 
     // a build script of another name was read as shipped code, and its main became an entry
     // the library and its test build are one crate, told apart by the name of the fragment
+    #[test]
+    fn the_target_is_the_default_unless_a_valid_one_is_chosen() {
+        use std::ffi::OsStr;
+        assert_eq!(target_from(None).unwrap(), "x86_64-unknown-linux-gnu");
+        assert_eq!(target_from(Some(OsStr::new(""))).unwrap(), "x86_64-unknown-linux-gnu");
+        assert_eq!(target_from(Some(OsStr::new("aarch64-apple-darwin"))).unwrap(), "aarch64-apple-darwin");
+        for bad in ["a b", "x86_64\n", "-C", "a;b", "a\u{1b}[0m", "../x", &"a".repeat(101)] {
+            assert!(target_from(Some(OsStr::new(bad))).is_err(), "{:?}", bad);
+        }
+    }
+
     #[test]
     fn a_fragment_says_its_crate_and_whether_it_is_a_test_build() {
         assert_eq!(fragment_origin(Path::new("/t/frags/app-1234.jsonl")), ("app".to_string(), false));
