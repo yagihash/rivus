@@ -52,5 +52,90 @@
     "to": 82,
     "pr": 1131,
     "reason": "rivus-bench v0.33.0 の Rust の fixture に足された generic な Drop 型で、前からある暗黙の drop の edge が出なくなった分(rivus は同じ)。ユーザーが 2026-12-11 20:3x JST に承認、#1131"
+  },
+  {
+    "file": "combos-baseline.json",
+    "lang": "rust",
+    "side": "calls",
+    "metric": "extra",
+    "from": 4527,
+    "to": 10327,
+    "pr": 1131,
+    "reason": "rivus-bench v0.33.0 の新しい行・文脈の分(前からある行の後退は 0)。ユーザーが 2026-12-11 20:5x JST に承認、#1131"
+  },
+  {
+    "file": "combos-baseline.json",
+    "lang": "rust:ret",
+    "side": "calls",
+    "metric": "extra",
+    "from": 1449,
+    "to": 3117,
+    "pr": 1131,
+    "reason": "rivus-bench v0.33.0 の新しい行・文脈の分(前からある行の後退は 0)。ユーザーが 2026-12-11 20:5x JST に承認、#1131"
+  },
+  {
+    "file": "combos-baseline.json",
+    "lang": "dart:async",
+    "side": "calls",
+    "metric": "extra",
+    "from": 968,
+    "to": 976,
+    "pr": 1131,
+    "reason": "rivus-bench v0.33.0 の新しい行・文脈の分(前からある行の後退は 0)。ユーザーが 2026-12-11 20:5x JST に承認、#1131"
+  },
+  {
+    "file": "combos-baseline.json",
+    "lang": "dart:dyn",
+    "program": "dynamic-call",
+    "side": "calls",
+    "metric": "silent_miss",
+    "from": 842,
+    "to": 850,
+    "pr": 1131,
+    "reason": "rivus-bench v0.33.0 の新しい行・文脈の分(前からある行の後退は 0)。ユーザーが 2026-12-11 20:5x JST に承認、#1131"
+  },
+  {
+    "file": "combos-baseline.json",
+    "lang": "dart:dyn",
+    "program": "dynamic-call",
+    "side": "flow",
+    "metric": "silent_miss",
+    "from": 372,
+    "to": 376,
+    "pr": 1131,
+    "reason": "rivus-bench v0.33.0 の新しい行・文脈の分(前からある行の後退は 0)。ユーザーが 2026-12-11 20:5x JST に承認、#1131"
+  },
+  {
+    "file": "combos-baseline.json",
+    "lang": "dart:dyn",
+    "program": "dynamic-call",
+    "side": "flow_default",
+    "metric": "silent_miss",
+    "from": 173,
+    "to": 175,
+    "pr": 1131,
+    "reason": "rivus-bench v0.33.0 の新しい行・文脈の分(前からある行の後退は 0)。ユーザーが 2026-12-11 20:5x JST に承認、#1131"
+  },
+  {
+    "file": "combos-baseline.json",
+    "lang": "dart:dyn",
+    "program": "dynamic-call:ret",
+    "side": "calls",
+    "metric": "silent_miss",
+    "from": 484,
+    "to": 488,
+    "pr": 1131,
+    "reason": "rivus-bench v0.33.0 の新しい行・文脈の分(前からある行の後退は 0)。ユーザーが 2026-12-11 20:5x JST に承認、#1131"
+  },
+  {
+    "file": "combos-baseline.json",
+    "lang": "dart:dyn",
+    "program": "dynamic-call:ret",
+    "side": "flow",
+    "metric": "false_positive",
+    "from": 212,
+    "to": 214,
+    "pr": 1131,
+    "reason": "rivus-bench v0.33.0 の新しい行・文脈の分(前からある行の後退は 0)。ユーザーが 2026-12-11 20:5x JST に承認、#1131"
   }
 ]
