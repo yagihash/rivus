@@ -15,7 +15,7 @@
 #   pub.dev (Dart packages)
 set -euo pipefail
 
-GO_VERSION=1.27.4
+GO_VERSION=1.27.5
 DART_VERSION=3.13.6
 # sha256 of go${GO_VERSION}.linux-<arch>.tar.gz (go.dev/dl) and dartsdk-linux-<arch>-release.zip (the .sha256sum next to it in dart-archive)
 GO_SHA256_amd64=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
@@ -41,7 +41,7 @@ case "$GO_VERSION" in
   "$want_go" | "$want_go".*) ;;
   *) echo "dev-setup: go.mod says go $want_go but GO_VERSION is $GO_VERSION: update the pin and its checksums"; exit 1 ;;
 esac
-# the minor version of go.mod (1.27 of 1.27.4): what go_ok compares with
+# the minor version of go.mod (1.27 of 1.27.5): what go_ok compares with
 want_minor=$(echo "$want_go" | cut -d. -f1,2)
 # ci.yml names the Dart SDK in `DART_SDK:` of the jobs (setup-dart reads it as `sdk: ${{ env.DART_SDK }}`) and in a `sdk: X.Y.Z` of
 # setup-dart itself (the job model-diff); every one has to be the pin
@@ -59,7 +59,7 @@ download() {
 
 # --- Go ---
 # What is there counts when it is the minor version of go.mod (1.27) and not older than GO_VERSION (a newer patch is kept).
-# With GOTOOLCHAIN=auto (the default) an older go fetches the toolchain that go.mod names (go.mod says go 1.27.4: with the patch,
+# With GOTOOLCHAIN=auto (the default) an older go fetches the toolchain that go.mod names (go.mod says go 1.27.5: with the patch,
 # checked by the Go checksum database), so what `go version` then says is that one, and it counts when it is not older than the
 # pin; a go older than the minor of go.mod, or none, gets the pinned archive.
 go_ok() {
