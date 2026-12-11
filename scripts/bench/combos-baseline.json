@@ -1103,13 +1103,13 @@
           "silent_miss": 14,
           "false_positive": 14,
           "match": 247,
-          "match_caveat": 111,
+          "match_caveat": 119,
           "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 90,
-          "edge": 1378,
+          "edge": 1398,
           "implicit_edge": 268,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1118,7 +1118,7 @@
           "silent_miss": 13,
           "false_positive": 7,
           "match": 98,
-          "match_caveat": 53,
+          "match_caveat": 57,
           "control_ok": 176
         }
       },
@@ -1127,13 +1127,13 @@
           "silent_miss": 14,
           "false_positive": 12,
           "match": 239,
-          "match_caveat": 119,
+          "match_caveat": 127,
           "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 90,
-          "edge": 1378,
+          "edge": 1398,
           "implicit_edge": 268,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1142,7 +1142,7 @@
           "silent_miss": 13,
           "false_positive": 7,
           "match": 98,
-          "match_caveat": 53,
+          "match_caveat": 57,
           "control_ok": 176
         }
       },
@@ -1151,13 +1151,13 @@
           "silent_miss": 14,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 358,
+          "match_caveat": 366,
           "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 90,
-          "edge": 512,
+          "edge": 516,
           "implicit_edge": 268,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1166,7 +1166,7 @@
           "silent_miss": 13,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 151,
+          "match_caveat": 155,
           "control_ok": 176
         }
       },
@@ -1175,13 +1175,13 @@
           "silent_miss": 14,
           "false_positive": 14,
           "match": 247,
-          "match_caveat": 111,
+          "match_caveat": 119,
           "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 90,
-          "edge": 512,
+          "edge": 516,
           "implicit_edge": 268,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1190,7 +1190,7 @@
           "silent_miss": 13,
           "false_positive": 7,
           "match": 98,
-          "match_caveat": 53,
+          "match_caveat": 57,
           "control_ok": 176
         }
       },
@@ -1199,13 +1199,13 @@
           "silent_miss": 14,
           "false_positive": 14,
           "match": 247,
-          "match_caveat": 111,
+          "match_caveat": 119,
           "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 90,
-          "edge": 1378,
+          "edge": 1398,
           "implicit_edge": 268,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1214,7 +1214,7 @@
           "silent_miss": 13,
           "false_positive": 7,
           "match": 98,
-          "match_caveat": 53,
+          "match_caveat": 57,
           "control_ok": 176
         }
       },
@@ -1223,13 +1223,13 @@
           "silent_miss": 14,
           "false_positive": 14,
           "match": 248,
-          "match_caveat": 110,
+          "match_caveat": 118,
           "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 90,
-          "edge": 1378,
+          "edge": 1398,
           "implicit_edge": 268,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1238,7 +1238,7 @@
           "silent_miss": 13,
           "false_positive": 7,
           "match": 98,
-          "match_caveat": 53,
+          "match_caveat": 57,
           "control_ok": 176
         }
       },
@@ -1247,13 +1247,13 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 358,
+          "match_caveat": 366,
           "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 174,
-          "edge": 1378,
+          "edge": 1398,
           "implicit_edge": 184,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1262,32 +1262,32 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 151,
+          "match_caveat": 155,
           "control_ok": 176
         }
       },
       "pkg": {
         "flow": {
-          "silent_miss": 372,
+          "silent_miss": 380,
           "false_positive": 0,
           "match": 0,
           "match_caveat": 0,
-          "control_ok": 421
+          "control_ok": 429
         },
         "calls": {
-          "silent_miss": 520,
+          "silent_miss": 540,
           "implicit_no_edge": 374,
-          "edge": 866,
+          "edge": 882,
           "implicit_edge": 0,
           "static_silent_miss": 0,
           "static_edge": 0
         },
         "flow_default": {
-          "silent_miss": 164,
+          "silent_miss": 168,
           "false_positive": 0,
           "match": 0,
           "match_caveat": 0,
-          "control_ok": 189
+          "control_ok": 193
         }
       },
       "ref": {
@@ -1295,13 +1295,13 @@
           "silent_miss": 14,
           "false_positive": 14,
           "match": 247,
-          "match_caveat": 111,
+          "match_caveat": 119,
           "control_ok": 393
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 90,
-          "edge": 1378,
+          "edge": 1398,
           "implicit_edge": 268,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1310,7 +1310,7 @@
           "silent_miss": 13,
           "false_positive": 7,
           "match": 98,
-          "match_caveat": 53,
+          "match_caveat": 57,
           "control_ok": 176
         }
       }
@@ -1325,12 +1325,12 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 0,
-          "control_ok": 421
+          "control_ok": 429
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 956,
-          "edge": 1378,
+          "implicit_no_edge": 972,
+          "edge": 1398,
           "implicit_edge": 268,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1340,7 +1340,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 0,
-          "control_ok": 189
+          "control_ok": 193
         }
       },
       "mpsc:ret": {
@@ -1349,12 +1349,12 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 0,
-          "control_ok": 218
+          "control_ok": 222
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 499,
-          "edge": 675,
+          "implicit_no_edge": 507,
+          "edge": 685,
           "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1365,13 +1365,13 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 358,
+          "match_caveat": 366,
           "control_ok": 395
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 90,
-          "edge": 1378,
+          "edge": 1398,
           "implicit_edge": 268,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1380,7 +1380,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 151,
+          "match_caveat": 155,
           "control_ok": 176
         }
       },
@@ -1389,13 +1389,13 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 201,
+          "match_caveat": 205,
           "control_ok": 0
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 36,
-          "edge": 675,
+          "edge": 685,
           "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1406,13 +1406,13 @@
           "silent_miss": 14,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 358,
+          "match_caveat": 366,
           "control_ok": 395
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 956,
-          "edge": 1378,
+          "implicit_no_edge": 972,
+          "edge": 1398,
           "implicit_edge": 268,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1421,22 +1421,22 @@
           "silent_miss": 13,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 151,
+          "match_caveat": 155,
           "control_ok": 176
         }
       },
       "thread:ret": {
         "flow": {
           "silent_miss": 0,
-          "false_positive": 218,
-          "match": 201,
+          "false_positive": 222,
+          "match": 205,
           "match_caveat": 0,
           "control_ok": 0
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 499,
-          "edge": 675,
+          "implicit_no_edge": 507,
+          "edge": 685,
           "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1452,13 +1452,13 @@
           "silent_miss": 8,
           "false_positive": 7,
           "match": 136,
-          "match_caveat": 57,
+          "match_caveat": 61,
           "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 36,
-          "edge": 675,
+          "edge": 685,
           "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1469,13 +1469,13 @@
           "silent_miss": 8,
           "false_positive": 5,
           "match": 128,
-          "match_caveat": 65,
+          "match_caveat": 69,
           "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 36,
-          "edge": 675,
+          "edge": 685,
           "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1486,13 +1486,13 @@
           "silent_miss": 8,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 193,
+          "match_caveat": 197,
           "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 36,
-          "edge": 675,
+          "edge": 685,
           "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1503,13 +1503,13 @@
           "silent_miss": 8,
           "false_positive": 7,
           "match": 136,
-          "match_caveat": 57,
+          "match_caveat": 61,
           "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 36,
-          "edge": 675,
+          "edge": 685,
           "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1520,13 +1520,13 @@
           "silent_miss": 8,
           "false_positive": 7,
           "match": 136,
-          "match_caveat": 57,
+          "match_caveat": 61,
           "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 36,
-          "edge": 675,
+          "edge": 685,
           "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1537,13 +1537,13 @@
           "silent_miss": 8,
           "false_positive": 7,
           "match": 137,
-          "match_caveat": 56,
+          "match_caveat": 60,
           "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 36,
-          "edge": 675,
+          "edge": 685,
           "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1554,13 +1554,13 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 193,
+          "match_caveat": 197,
           "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 60,
-          "edge": 675,
+          "edge": 685,
           "implicit_edge": 105,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1571,13 +1571,13 @@
           "silent_miss": 9,
           "false_positive": 7,
           "match": 136,
-          "match_caveat": 56,
+          "match_caveat": 60,
           "control_ok": 205
         },
         "calls": {
-          "silent_miss": 216,
+          "silent_miss": 226,
           "implicit_no_edge": 173,
-          "edge": 463,
+          "edge": 471,
           "implicit_edge": 0,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1588,13 +1588,13 @@
           "silent_miss": 8,
           "false_positive": 7,
           "match": 136,
-          "match_caveat": 57,
+          "match_caveat": 61,
           "control_ok": 204
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 36,
-          "edge": 675,
+          "edge": 685,
           "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1610,13 +1610,13 @@
           "silent_miss": 14,
           "false_positive": 10,
           "match": 247,
-          "match_caveat": 111,
+          "match_caveat": 119,
           "control_ok": 360
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 68,
-          "edge": 1210,
+          "edge": 1230,
           "implicit_edge": 144,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -1625,7 +1625,7 @@
           "silent_miss": 13,
           "false_positive": 5,
           "match": 98,
-          "match_caveat": 53,
+          "match_caveat": 57,
           "control_ok": 160
         }
       }
