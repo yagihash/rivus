@@ -105,3 +105,79 @@ pub fn first_mut_other_field() {
     }
     sink(ps[0].f); // @sink(none)
 }
+
+pub fn map_iter_mut_for_each_same_field() {
+    let mut m: HashMap<i64, Pair> = HashMap::new();
+    m.insert(0, pair());
+    let s = source(); // @source(map-for-each-g)
+    m.iter_mut().for_each(|e| {
+        e.1.g = s;
+    });
+    sink(m[&0].g); // @sink(map-for-each-g)
+}
+
+pub fn map_iter_mut_for_each_other_field() {
+    let mut m: HashMap<i64, Pair> = HashMap::new();
+    m.insert(0, pair());
+    let s = source();
+    m.iter_mut().for_each(|e| {
+        e.1.g = s;
+    });
+    sink(m[&0].f); // @sink(none)
+}
+
+pub fn push_then_index_same_field() {
+    let mut ps: Vec<Pair> = Vec::new();
+    ps.push(Pair { f: 0, g: source() }); // @source(push-index-g)
+    sink(ps[0].g); // @sink(push-index-g)
+}
+
+pub fn index_then_write_own_field() {
+    let mut ps: Vec<Pair> = Vec::new();
+    ps.push(pair());
+    let i = 0;
+    ps[i].g = source(); // @source(index-write-own-g)
+    sink(ps[i].g.clone()); // @sink(index-write-own-g)
+}
+
+pub struct File {
+    pub path: String,
+    pub content: i64,
+}
+
+pub struct Fs {
+    files: Vec<File>,
+}
+
+impl Fs {
+    fn find(&self, path: &str) -> Option<usize> {
+        for (i, f) in self.files.iter().enumerate() {
+            if f.path == path {
+                return Some(i);
+            }
+        }
+        None
+    }
+
+    fn read_all(&self, path: &str) -> i64 {
+        match self.find(path) {
+            Some(i) => self.files[i].content,
+            None => 0,
+        }
+    }
+
+    fn write_file(&mut self, path: &str, content: i64) {
+        match self.find(path) {
+            Some(i) => self.files[i].content = content,
+            None => self.files.push(File { path: path.to_string(), content: content }),
+        }
+    }
+}
+
+pub fn fs_write_read() {
+    let mut fs = Fs { files: Vec::new() };
+    let line = source(); // @source(fs-write-read)
+    fs.write_file("a", line);
+    fs.write_file("a", line);
+    sink(fs.read_all("a")); // @sink(fs-write-read)
+}

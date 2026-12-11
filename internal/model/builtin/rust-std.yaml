@@ -245,7 +245,7 @@ propagators:
   - symbol: std::ops::Index::index
     flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::ops::IndexMut::index_mut
-    flows: [{from: args, to: result, alias: true, keep_shape: true}]
+    flows: [{from: args, to: result, alias: true}]
   - symbol: std::ops::Try::branch
     flows: [{from: args, to: result}]
   - symbol: std::ops::FromResidual::from_residual

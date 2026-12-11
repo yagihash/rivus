@@ -305,7 +305,15 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				if from.Cell != "" {
 					l = suffix(l, from.Cell)
 				}
-				keep = append(keep, elemViews(l)...)
+				views := elemViews(l)
+				keep = append(keep, views...)
+				// what the caller holds in the parameter is not known here, so its shape cannot be kept: it goes to the
+				// root of the result, as without keep_shape
+				for _, f := range s.flatten(l) {
+					if f.E.Kind == Param {
+						src = append(src, f)
+					}
+				}
 				continue
 			}
 			if from.Cell != "" {
@@ -322,7 +330,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if !to.All && to.Index < len(rs) {
 				rs = rs[to.Index : to.Index+1]
 			}
+			s.skipParams = true
 			s.copyLocs(keep, rs, "propagated by "+cc.sym, cc.in)
+			s.skipParams = false
 		}
 		if len(src) == 0 {
 			continue
@@ -464,11 +474,15 @@ func (s *state) calleeHasBody(cc *callCtx) bool {
 
 // elemViews are the places that a container's elements are found at, for a flow that keeps the shape of what it
 // moves (Flow.KeepShape): below the "*" step, below the step of an item that an iterator over it handed out
-// ("Some.0/*", where a write through `for p in v.iter_mut()` is kept), and the container itself (a write through
+// ("Some.0/*", where a write through `for p in v.iter_mut()` is kept), below the value of a pair ("1/*"), and the container itself (a write through
 // the result of IndexMut::index_mut is the same storage as the container, with no step of its own). Each is
 // copied to the root of the result, so that a field of the element is a field of the result.
 func elemViews(locs []Loc) []Loc {
 	out := append([]Loc(nil), locs...)
 	out = append(out, suffix(locs, "*")...)
-	return append(out, suffix(locs, "Some.0/*")...)
+	out = append(out, suffix(locs, "Some.0/*")...)
+	// the value of an entry that a map's iterator hands out as a pair (`for_each(|e| e.1.g = ..)` on iter_mut)
+	out = append(out, suffix(locs, "1/*")...)
+	// an element that push, insert and extend stored (a cell of any index)
+	return append(out, suffix(locs, "[]")...)
 }
