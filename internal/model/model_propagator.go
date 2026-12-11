@@ -111,6 +111,11 @@ type Flow struct {
 	// guard): what is written through the result is written to the argument.
 	// Without it a flow copies the taint, and the result is a value of its own.
 	Alias bool `yaml:"alias"`
+	// KeepShape says that what the argument holds below its root is carried to the same places below the result
+	// (a copy of the subtree, as the built-in append does), not collected into the root of the result. A call that
+	// hands back an element of a container (Index::index) has to say it: collected, the write to one field of
+	// the element would be read back from every other field.
+	KeepShape bool `yaml:"keep_shape"`
 	// Approximate says that the flow is a guess that the model makes (the output of an external program:
 	// whether it carries the arguments depends on the program): the text is the reason. A finding whose
 	// path goes through the flow has one uncertainty of kind model_approximation, with the reason as its
