@@ -394,5 +394,25 @@ grep -q 'href="latest/std/rows.tsv"' "$sdi" || die "no link to std/rows.tsv"
 grep -q 'まだ正解のない言語: dart' "$sdi" || die "the language with no ground truth is not said"
 printf '[]\n' > "$t/sd/std/std.json"
 ! scripts/ci/pages-build.sh "$t/sd" "$t/sitesd2" >/dev/null 2>&1 || die "a std.json without flow passed"
+# The axes (benchcmp axes, bench-axes-measure.sh: axes/axes.json): coverage.json has the counts as they are, the page has the tables (a row per axis and per fixture, and the total of the
+# language, the classes from the heaviest failure to the lightest), and an artifact without them has null and no section.
+check "axes without the file" "$(jq -c '.axes' "$t/site/coverage.json")" null
+! grep -q 'id="axes"' "$t/site/index.html" || die "a section of the axes without axes.json"
+mk "$t/ax" aaaa; mkdir -p "$t/ax/axes"
+printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":["dart"],"flow":{"go":{"programs":{},"total":{"rows":8}}},"axes":{"go":{"branch":{"pairs":2,"distinguished":1,"classes":{"match":2,"control_ok":1,"false_positive":1}},"ctx":{"pairs":2,"distinguished":2,"classes":{"match":2,"control_ok":2}},"x<y":{"pairs":1,"distinguished":0,"classes":{"silent_miss":1,"control_ok":1}}}},"fixtures":{"go":{"branch--local":{"pairs":2,"distinguished":1,"classes":{"match":2,"control_ok":1,"false_positive":1}},"ctx--call":{"pairs":2,"distinguished":2,"classes":{"match":2,"control_ok":2}}}}}\n' > "$t/ax/axes/axes.json"
+scripts/ci/pages-build.sh "$t/ax" "$t/siteax" >/dev/null 2>&1 || die "an artifact with axes/axes.json failed"
+check "axes: distinguished of an axis" "$(jq '.axes.axes.go.branch.distinguished' "$t/siteax/coverage.json")" 1
+check "axes: not in the history" "$(jq -c 'has("axes")' "$t/siteax/history.jsonl" | sort -u)" false
+axi=$t/siteax/index.html
+for id in axes axes-axes axes-fixtures; do grep -q "id=\"$id\"" "$axi" || die "no $id in the page"; done
+axtbl=$(grep -o 'id="axes-axes".*' "$axi" | sed 's/id="axes-fixtures".*//')
+check "axes: rows of the axes table (an axis each and the total)" "$(printf '%s' "$axtbl" | grep -o '<tr class="[a-z]*"><td>go</td>' | wc -l | tr -d ' ')" 4
+check "axes: the axes are in the order of rivus-bench (ctx before branch)" "$(printf '%s' "$axtbl" | grep -o '<td>\(ctx\|branch\|x&lt;y\)</td>' | tr '\n' ' ')" '<td>ctx</td> <td>branch</td> <td>x&lt;y</td> '
+grep -q 'id="axes-axes"><thead><tr><th>言語</th><th>軸</th>.*k-silent_miss.*k-false_positive.*k-uncertain_miss.*k-uncertain_false_positive.*k-match_caveat.*k-match.*k-control_ok' "$axi" || die "the classes of the axes are not led by the silent miss"
+grep -q '<td class="r">5</td><td class="r ngr">3</td>' "$axi" || die "the total of the axes is not summed (5 pairs, 3 distinguished)"
+grep -q 'href="latest/axes/rows.tsv"' "$axi" || die "no link to axes/rows.tsv"
+grep -q 'まだ正解のない言語: dart' "$axi" || die "the language with no ground truth is not said"
+printf '[]\n' > "$t/ax/axes/axes.json"
+! scripts/ci/pages-build.sh "$t/ax" "$t/siteax2" >/dev/null 2>&1 || die "an axes.json without axes passed"
 
 echo "pages-build_test: ok" >&2

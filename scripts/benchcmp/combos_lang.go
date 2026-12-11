@@ -196,7 +196,12 @@ func rustComboWorkspace(bench, tmp, dir string) (string, error) {
 		// its own each (one run measures every direction, and the copies must not overwrite each other)
 		ws += "-" + dir
 	}
-	src := filepath.Join(comboRoot(bench, "rust", dir), "fixtures")
+	return rustWorkspace(bench, ws, filepath.Join(comboRoot(bench, "rust", dir), "fixtures"))
+}
+
+// rustWorkspace copies the crates of src (a directory of <fixture>/Cargo.toml) into ws/fixtures/rust, the runtime of the harness into ws/harness/rt/rust, and
+// makes the Cargo.lock of each crate (the sets of rivus-bench that are crates: combos/rust and axes/rust).
+func rustWorkspace(bench, ws, src string) (string, error) {
 	if err := copyTree(src, filepath.Join(ws, "fixtures", "rust")); err != nil {
 		return "", err
 	}
@@ -238,6 +243,12 @@ func dartComboWorkspace(bench, tmp, dir string) (string, error) {
 		// the return direction (rivus-bench v0.12.0) and the async and dyn combos (v0.19.0, v0.31.0) have fixtures of their own, with the same layout: a workspace of its own
 		ws += "-" + dir
 	}
+	return dartWorkspace(bench, ws, filepath.Join(comboRoot(bench, "dart", dir), "fixtures"))
+}
+
+// dartWorkspace copies the packages of src (a directory of <fixture>/*.dart) into ws, next to the pubspec.yaml of fixtures/dart with the path of the
+// runtime made absolute, and runs `dart pub get --offline` there (the sets of rivus-bench that are Dart packages: combos/dart and axes/dart).
+func dartWorkspace(bench, ws, src string) (string, error) {
 	pub, err := os.ReadFile(filepath.Join(bench, "fixtures", "dart", "pubspec.yaml"))
 	if err != nil {
 		return "", err
@@ -248,10 +259,9 @@ func dartComboWorkspace(bench, tmp, dir string) (string, error) {
 	}
 	const rel = "path: ../../harness/rt/dart"
 	if !strings.Contains(string(pub), rel) {
-		return "", fmt.Errorf("fixtures/dart/pubspec.yaml has no %q: the workspace of the Dart combos cannot be made", rel)
+		return "", fmt.Errorf("fixtures/dart/pubspec.yaml has no %q: the workspace of the Dart fixtures cannot be made", rel)
 	}
 	pub = []byte(strings.Replace(string(pub), rel, "path: "+rt, 1))
-	src := filepath.Join(comboRoot(bench, "dart", dir), "fixtures")
 	if err := copyTree(src, ws); err != nil {
 		return "", err
 	}

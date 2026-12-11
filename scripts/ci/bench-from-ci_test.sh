@@ -22,9 +22,12 @@ combos() { # combos <key> <match> [flags]: a combos.json with one context
 programs() { # programs <calls>: the counts of one program of go; the default flags have no calls (null)
   printf '{"rivus_flags":[],"languages":["go"],"no_truth":[],"flow":{"go":{"programs":{"p":{"rows":3,"classes":{"match":2,"silent_miss":1},"reasons":{}}},"total":{"rows":3,"classes":{},"reasons":{}}}},"calls":%s,"out_of_scope":{"go":0}}\n' "$1"
 }
+axes() { # axes: the counts of one fixture of go (the key of a fixture is <axis>--<variant>)
+  printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":[],"flow":{"go":{"programs":{"ctx--local":{"rows":3,"classes":{"match":2,"silent_miss":1},"reasons":{}}},"total":{"rows":3,"classes":{},"reasons":{}}}},"axes":{"go":{}},"fixtures":{"go":{}}}\n'
+}
 artifacts() { # artifacts <dir> <class of the third flow row>
   local a=$1 d
-  mkdir -p "$a/bench-flow-go" "$a/bench-flow-default-go" "$a/bench-programs-go/default" "$a/bench-std"
+  mkdir -p "$a/bench-flow-go" "$a/bench-flow-default-go" "$a/bench-programs-go/default" "$a/bench-axes-go" "$a/bench-std"
   rows "$2" >"$a/bench-flow-go/rows.tsv"
   rows match >"$a/bench-flow-default-go/rows.tsv"
   echo '{"go":{"lines":2,"edge":2,"silent_miss":0,"implicit_edge":0,"implicit_no_edge":0,"uncertain":0,"implicit_uncertain":0,"extra":0,"extra_unprobed":0,"static_edge":0,"static_uncertain":0,"static_silent_miss":0}}' >"$a/bench-flow-go/calls.json"
@@ -35,9 +38,10 @@ artifacts() { # artifacts <dir> <class of the third flow row>
   done
   programs '{"go":{"programs":{"p":{"lines":2,"edge":2}},"total":{"lines":2,"edge":2,"extra":1}}}' >"$a/bench-programs-go/programs.json"
   programs null >"$a/bench-programs-go/default/programs.json"
+  axes >"$a/bench-axes-go/axes.json"
   printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":[],"flow":{"go":{"kinds":{"strings":{"total":{"rows":3,"classes":{}},"carries":{"whole":{"rows":3,"classes":{"match":2,"silent_miss":1}}}}},"total":{"total":{"rows":3,"classes":{}},"carries":{}}}}}\n' >"$a/bench-std/std.json"
 }
-files="flow flow-default calls combos programs std"
+files="flow flow-default calls combos programs axes std"
 mkdir -p "$t/bl" "$t/empty" "$t/loosen"
 for f in $files; do mkdir "$t/bl/$f"; done
 run() { # run <artifacts> [base dir]
@@ -78,7 +82,7 @@ env -u PR_NUMBER FROM_CI_BASELINES="$t/bl3" FROM_CI_BASE_DIR="$t/empty" scripts/
 grep -q 'c?\[31mx' "$t/log" || { cat "$t/log"; die "the name with a control character is not printed with ? "; }
 grep -q $'\033' "$t/log" && die "an escape character reached the log"
 # the jobs of two languages are one document: both languages stay after merge_json (shared with pages-merge.sh), for combos and programs
-for k in combos programs; do
+for k in combos programs axes; do
   for l in go dart; do
     mkdir -p "$t/m/$l"
     printf '{"rivus_flags":["-numeric-taint"],"languages":["%s"],"no_truth":[],"flow":{"%s":{"rows":1}},"calls":{"%s":{"total":{"lines":1}}},"out_of_scope":{"%s":0}}\n' "$l" "$l" "$l" "$l" >"$t/m/$l/$k.json"

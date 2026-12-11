@@ -31,6 +31,10 @@ mkart() { # <artifacts dir> <lang> <rivus sha>
   printf '{"rivus_flags":[],"languages":["%s"],"no_truth":[],"flow":{"%s":{"programs":{"p":{"rows":1}},"total":{"rows":1}}},"calls":null,"out_of_scope":{"%s":3}}\n' "$l" "$l" "$l" > "$d/default/programs.json"
   printf '# rivus: the programs\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## programs %s\n' "$sha" "$l" "$l" > "$d/summary.md"
   printf '# rivus: the programs\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## programs default %s\n' "$sha" "$l" "$l" > "$d/default/summary.md"
+  d=$a/bench-axes-$l; mkdir -p "$d"
+  printf 'lang\tx\n%s\t1\n%s\t2\n' "$l" "$l" > "$d/rows.tsv"
+  printf '{"rivus_flags":["-numeric-taint"],"languages":["%s"],"no_truth":[],"flow":{"%s":{"programs":{"a--b":{"rows":1}},"total":{"rows":1}}},"axes":{"%s":{"a":{"pairs":1}}},"fixtures":{"%s":{"a--b":{"pairs":1}}}}\n' "$l" "$l" "$l" "$l" > "$d/axes.json"
+  printf '# rivus: the axes\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## axes %s\n' "$sha" "$l" "$l" > "$d/summary.md"
   d=$a/bench-flow-default-$l-rows; mkdir -p "$d"
   printf 'lang\tx\n%s\t9\n' "$l" > "$d/rows.tsv"
   printf '# rivus: the flow of values\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## default %s\n' "$sha" "$l" "$l" > "$d/summary.md"
@@ -63,6 +67,9 @@ check "combos notes" "$(grep -c ': note$' "$t/out/summary.md")" 18
 check "combos tables" "$(grep -c '^### ' "$t/out/summary.md")" 2
 check "calls-summary bodies" "$(grep -c '^## calls' "$t/out/calls-summary.md")" 3
 check "combo-calls rows" "$(wc -l < "$t/out/combo-calls.tsv" | tr -d ' ')" 19
+check "axes rows" "$(tr '\n' ' ' < "$t/out/axes/rows.tsv")" 'lang	x dart	1 dart	2 go	1 go	2 rust	1 rust	2 '
+check "axes.json" "$(jq -c '[.languages, (.axes | keys), (.fixtures | keys), (.flow | keys), .calls]' "$t/out/axes/axes.json")" '[["dart","go","rust"],["dart","go","rust"],["dart","go","rust"],["dart","go","rust"],null]'
+check "axes summary" "$(grep -c '^## axes ' "$t/out/axes/summary.md")" 3
 check "programs rows" "$(tr '\n' ' ' < "$t/out/programs/rows.tsv")" 'lang	x dart	1 go	1 rust	1 '
 check "programs calls rows" "$(wc -l < "$t/out/programs/calls.tsv" | tr -d ' ')" 7
 check "programs default rows" "$(wc -l < "$t/out/programs/default/rows.tsv" | tr -d ' ')" 4
@@ -84,6 +91,8 @@ rm -rf "$t/in5"; cp -R "$t/in" "$t/in5"; rm -rf "$t/in5/bench-scale-dart"
 # refusals
 rm -rf "$t/in2"; cp -R "$t/in" "$t/in2"; rm -rf "$t/in2/bench-combos-rust-arg"
 ! scripts/ci/pages-merge.sh "$t/in2" "$t/o2" go dart rust >/dev/null 2>&1 || die "a missing artifact passed"
+rm -rf "$t/in9"; cp -R "$t/in" "$t/in9"; rm -rf "$t/in9/bench-axes-dart"
+! scripts/ci/pages-merge.sh "$t/in9" "$t/o9" go dart rust >/dev/null 2>&1 || die "a missing artifact of the axes passed"
 rm -rf "$t/in7"; cp -R "$t/in" "$t/in7"; rm -rf "$t/in7/bench-programs-dart"
 ! scripts/ci/pages-merge.sh "$t/in7" "$t/o7" go dart rust >/dev/null 2>&1 || die "a missing artifact of the programs passed"
 rm -rf "$t/in9"; cp -R "$t/in" "$t/in9"; rm -rf "$t/in9/bench-std"
