@@ -10,6 +10,7 @@
 #   bench-flow-default-<lang>-rows    rows.tsv summary.md                                         -> <out>/default/ (the job of the part rows)
 #   bench-flow-default-<lang>-<dir>   combos.json combo-rows.tsv summary.md                       -> <out>/default/ (a job per direction of combo_dirs; all are needed, merged into the one combos.json)
 #   bench-programs-<lang>      rows.tsv calls.tsv programs.json summary.md, default/{rows.tsv programs.json summary.md} (scripts/ci/bench-programs-measure.sh) -> <out>/programs/
+#   bench-axes-<lang>          rows.tsv axes.json summary.md (scripts/ci/bench-axes-measure.sh: the axes of rivus-bench) -> <out>/axes/
 #   bench-std                  rows.tsv std.json summary.md (scripts/ci/bench-std-measure.sh: the std functions, every language in one artifact) -> <out>/std/
 #   bench-scale-<lang>         scale.json scale.md (scripts/ci/bench-scale.sh: the scale watch of the language) -> <out>/scale/ (the shapes of every language in one report)
 # The files are data (TSV, JSON, Markdown): nothing in the artifacts is run. A language with a missing artifact or file, a file that is empty, or a commit
@@ -53,9 +54,9 @@ check_sha() {
 
 rm -rf "$out"
 mkdir -p "$out/default"
-flow=() combos=() dflt=() dflt_rows=() dflt_combos=() scale=() progs=()
+flow=() combos=() dflt=() dflt_rows=() dflt_combos=() scale=() progs=() axes=()
 for l in "${langs[@]}"; do
-  flow+=("$in/bench-flow-$l") dflt_rows+=("$in/bench-flow-default-$l-rows") scale+=("$in/bench-scale-$l") progs+=("$in/bench-programs-$l")
+  flow+=("$in/bench-flow-$l") dflt_rows+=("$in/bench-flow-default-$l-rows") scale+=("$in/bench-scale-$l") progs+=("$in/bench-programs-$l") axes+=("$in/bench-axes-$l")
   for d in $(combo_dirs "$l"); do combos+=("$in/bench-combos-$l-$d"); dflt_combos+=("$in/bench-flow-default-$l-$d"); done
 done
 
@@ -65,7 +66,7 @@ rivus=$(sha_of "${flow[0]}/summary.md" rivus)
 bench=$(sha_of "${flow[0]}/summary.md" rivus-bench)
 [ -n "$rivus" ] && [ -n "$bench" ] || die "${flow[0]}/summary.md has no '- rivus:' or '- rivus-bench:' line"
 std=$in/bench-std
-for d in "${flow[@]}" "${combos[@]}" "${dflt[@]}" "${progs[@]}" "$std"; do
+for d in "${flow[@]}" "${combos[@]}" "${dflt[@]}" "${progs[@]}" "${axes[@]}" "$std"; do
   need "$d/summary.md"
   check_sha "$d/summary.md" rivus "$rivus"
   check_sha "$d/summary.md" rivus-bench "$bench"
@@ -139,6 +140,12 @@ merge_json "${progs[@]/%//programs.json}" >"$out/programs/programs.json"
 merge_json "${progs[@]/%//default/programs.json}" >"$out/programs/default/programs.json"
 merged_summary "$out/programs/summary.md" "${progs[@]/%//summary.md}"
 merged_summary "$out/programs/default/summary.md" "${progs[@]/%//default/summary.md}"
+# the axes (benchcmp axes, one job a language): the rows and the counts of every language
+mkdir -p "$out/axes"
+concat "$out/axes/rows.tsv" rows.tsv "${axes[@]}"
+for d in "${axes[@]}"; do need "$d/axes.json"; done
+merge_json "${axes[@]/%//axes.json}" >"$out/axes/axes.json"
+merged_summary "$out/axes/summary.md" "${axes[@]/%//summary.md}"
 # the std functions (benchcmp std, one job for every language): as they are
 mkdir -p "$out/std"
 need "$std/rows.tsv"; need "$std/std.json"
