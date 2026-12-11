@@ -47,24 +47,33 @@ func (s *signalReader) Read(p []byte) (int, error) {
 
 // The wait for the writer is not decode time.
 func TestWaitReaderCountsTheWait(t *testing.T) {
+	const hold = 20 * time.Millisecond
 	pr, pw := io.Pipe()
-	// The writer is held by a channel until the reader is inside Read, and the test measures the span it held the reader
-	// itself. The counted wait must cover that span whatever the clock does, so no fixed sleep is needed.
+	// The writer is held by a channel that the test releases only after the reader has been inside Read for at least hold
+	// by the clock (the test yields until then, no sleep), so a counted wait shorter than hold means the wait was not counted.
 	started := make(chan struct{})
-	var held time.Duration
+	release := make(chan struct{})
 	go func() {
-		<-started
-		t0 := time.Now()
-		runtime.Gosched()
-		held = time.Since(t0)
+		<-release
 		pw.Write([]byte("x"))
 		pw.Close()
 	}()
 	w := &waitReader{r: &signalReader{r: pr, started: started}}
-	if _, err := io.ReadAll(w); err != nil {
+	done := make(chan error, 1)
+	go func() {
+		_, err := io.ReadAll(w)
+		done <- err
+	}()
+	<-started
+	t0 := time.Now()
+	for time.Since(t0) < hold {
+		runtime.Gosched()
+	}
+	close(release)
+	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if w.waited < held {
-		t.Errorf("waited %v, the writer held the reader for %v", w.waited, held)
+	if w.waited < hold {
+		t.Errorf("waited %v, the writer held the reader for at least %v", w.waited, hold)
 	}
 }

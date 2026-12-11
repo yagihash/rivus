@@ -67,8 +67,8 @@ func comboLangDir(l Lang, bench, tmp, dir string) (lang Lang, ok bool, err error
 	if err != nil || len(files) == 0 {
 		return Lang{}, false, err
 	}
-	if dir == dirAsync || dir == dirDyn {
-		lang, err = asyncLang(l, bench, tmp, dir)
+	if hasPairedDirs(dir) {
+		lang, err = pairedLang(l, bench, tmp, dir)
 		return lang, err == nil, err
 	}
 	if dir == dirXmod {
@@ -224,12 +224,12 @@ var rustLockfile = func(dir string) error {
 	return nil
 }
 
-// dartComboWorkspace makes the package that the Dart combo fixtures are analysed in. combos/dart/fixtures of rivus-bench has no pubspec.yaml (its
+// dartComboWorkspace (dir: arg, ret, async or dyn; the last three have a workspace of their own) makes the package that the Dart combo fixtures are analysed in. combos/dart/fixtures of rivus-bench has no pubspec.yaml (its
 // harness builds each fixture in a package of its own), so the fixtures are copied into tmp/dart-combos, next to a pubspec.yaml that is the one of
 // fixtures/dart with the path of the runtime made absolute, and `dart pub get --offline` is run there once. The checkout itself is not written.
 func dartComboWorkspace(bench, tmp, dir string) (string, error) {
 	ws := filepath.Join(tmp, "dart-combos")
-	if dir == dirRet || dir == dirAsync || dir == dirDyn {
+	if dir == dirRet || hasPairedDirs(dir) {
 		// the return direction (rivus-bench v0.12.0) and the async combos (v0.19.0) have fixtures of their own, with the same layout: a workspace of its own
 		ws += "-" + dir
 	}
