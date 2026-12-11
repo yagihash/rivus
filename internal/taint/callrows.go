@@ -220,9 +220,10 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 	if row.Assumed != "" {
 		notes = append(notes, s.newNote(cc.in, KindAssumedCall, row.Assumed, cc.sym))
 	}
-	if sel, err := model.ParseDest(row.Ret); (err == nil && sel.Cell != "") || cellWith {
+	if sel, err := model.ParseDest(row.Ret); (err == nil && sel.Cell != "") || (cellWith && !elementsOfIterable(cc.sym)) {
 		// what the callback returns is written to a cell of a collection (the values of a map), or what it is given is read from one:
-		// its elements are not told apart
+		// its elements are not told apart (not said for a list or an Iterable: the callback of forEach is given an element, as it was
+		// when it was given the whole list)
 		notes = append(notes, s.pathNote(KindContainerImprecision, "the elements of the container are not told apart, and writes through other references to it are not followed", cc.in.Pos))
 	}
 	if len(cs) > 1 {
@@ -274,8 +275,21 @@ func (s *state) cellOperand(cc *callCtx, param int, operand *sg.Value, cell stri
 	if s.capLocs == nil {
 		s.capLocs = map[*sg.Value][]Loc{}
 	}
-	s.capLocs[v] = suffix(append(append([]Loc(nil), s.locs(operand)...), s.pointeeOfInterface(operand)...), cell)
+	whole := append(append([]Loc(nil), s.locs(operand)...), s.pointeeOfInterface(operand)...)
+	s.capLocs[v] = suffix(whole, cell)
+	if cell == "[]" && elementsOfIterable(cc.sym) {
+		// A list keeps what the closures that were put in it captured at its own level (a summary that returns or stores the
+		// list does not put them below the element cell), so an element is the list as well as its cell: the callback reads
+		// the function it is given, and what that function captured. A map is not given the whole: its keys are not values.
+		s.capLocs[v] = append(s.capLocs[v], whole...)
+	}
 	return v
+}
+
+// elementsOfIterable says whether the members of the library that the symbol names give a callback an element of the receiver
+// (an Iterable of Dart and its lists), as opposed to the values of a map.
+func elementsOfIterable(sym string) bool {
+	return strings.HasPrefix(sym, "dart:core#Iterable.") || strings.HasPrefix(sym, "dart:core#List.")
 }
 
 type cellWithKey struct {

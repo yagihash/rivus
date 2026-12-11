@@ -113,10 +113,16 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 		for _, l := range s.locs(argv[i]) {
 			cm := s.cells[l.Root]
 			for _, p := range s.pathsOf(l.Root, cm) {
-				if p != l.Path && !strings.HasPrefix(p, l.Path+"/") {
+				// "[]" (any element, what a callback of forEach and map is given) is each "[k]" too (elemidx.go)
+				// and a function that the cell holds above the place (the list, not its element) may be any of its elements
+				r, _, po := pathMatch(l.Path, p)
+				if r == relNone {
 					continue
 				}
-				rel := p[len(l.Path):]
+				rel := ""
+				if r == relBelow {
+					rel = p[po:]
+				}
 				for e := range cm[p] {
 					if !isFuncElem(e) {
 						continue
