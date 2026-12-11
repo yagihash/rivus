@@ -51,7 +51,7 @@ func TestDartStageListPipe(t *testing.T) {
 			kinds[n]++ // sink, applyAll: the helpers that are not cases
 		}
 	}
-	want := map[string]int{"F": 35, "C": 5, "MissF": 1, "sink": 1, "applyAll": 1}
+	want := map[string]int{"F": 36, "C": 5, "MissF": 1, "sink": 1, "applyAll": 1}
 	if !reflect.DeepEqual(kinds, want) {
 		t.Fatalf("the case functions are not as pinned: %v, want %v", kinds, want)
 	}

@@ -50,8 +50,8 @@ type Output struct {
 	Global *sg.Value // OutGlobal
 	Path   string
 	Elems  []OutElem
-	// Widened: widen merged elements of this output (into the whole parameter, or into a step of a captured value), in this summary or in one it was joined from. Internal, like
-	// Summary.LimitedParams: not in signature(), the result or the index.
+	// Widened: widen merged elements of this output (into the whole parameter, or into a step of a captured value), in this
+	// summary or in one it was joined from. Internal, like Summary.LimitedParams: not in signature(), the result or the index.
 	Widened bool
 }
 
@@ -71,8 +71,9 @@ type Summary struct {
 	// so the caller does what mixElems does for the call itself. In signature(), not in the result or the index file.
 	ReorderedParams []int
 	// WidenedOutputs is how many outputs of this summary had more than maxOutElems elements, and had the parts of a
-	// parameter merged into the whole of it, or into the step of a captured value (widen). Internal, like LimitedParams: it is not in signature(), the
-	// result's summaries or any index file; the engine reads it from the final summaries to record out_limit.
+	// parameter merged into the whole of it, or into the step of a captured value (widen). Internal, like LimitedParams: it
+	// is not in signature(), the result's summaries or any index file; the engine reads it from the final summaries to
+	// record out_limit.
 	WidenedOutputs int
 	// UnresolvedParams are the parameters that this function (or a function it passes the parameter to) holds a function in
 	// that it calls, with no candidate: which function it is, is not known. A caller that passes something there is told.
