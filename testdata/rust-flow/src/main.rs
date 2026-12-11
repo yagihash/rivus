@@ -2,6 +2,7 @@ mod assign_op;
 mod elem_field;
 mod elem_other_field;
 mod fmt_dyn;
+mod fn_list;
 mod lazy_bool;
 mod rec_path;
 mod slice;
@@ -58,4 +59,5 @@ fn main() {
     fmt_dyn::dyn_display_clean();
     fmt_dyn::fmt_table_generic();
     fmt_dyn::fmt_table_trait_clean();
+    fn_list::through_list();
 }

@@ -9,7 +9,7 @@
 // through a method (Stage.call) take the whole record to the result. The test says that it is found, so that a fix has to
 // move it to C.
 import 'lib.dart' show source, sink;
-import 'stages.dart' show Rec, Stage, trimStage, markStage;
+import 'stages.dart' show Rec, Stage, Pipe, runList, trimStage, markStage;
 
 Stage<Rec> markNameStage(String extra) {
   Rec mark(Rec r) => r.copy(name: '${r.name}/$extra');
@@ -73,19 +73,18 @@ void loopTagF() {
   sink(callLoop(Box(markTagFn(source())), Rec('a', 'b')).tag);
 }
 
-// The closures of a list that a function calls one after the other.
-Rec runList(List<Stage<Rec>> l, Rec r) {
-  var cur = r;
-  for (final s in l) {
-    cur = s(cur);
-  }
-  return cur;
-}
-
+// The closures of a list that a function calls one after the other (runList of stages.dart).
 void listNameKnownC() {
   sink(runList([markNameStage(source())], Rec('a', 'b')).tag);
 }
 
 void listTagF() {
   sink(runList([markStage(source())], Rec('a', 'b')).tag);
+}
+
+// A Pipe of a stage made by `then` that writes `name`, read at `.tag`: nothing flows, and the default depth and a lower one (-k 3,
+// -k 4) report it (a known false positive; -k 8 does not). Its name ends in KnownC, and the test says at which depths it is found.
+void pipeThenNameKnownC() {
+  final p = Pipe<Rec>([trimStage().then(markNameStage(source()))]);
+  sink(p.run(Rec('a', 'b')).tag);
 }

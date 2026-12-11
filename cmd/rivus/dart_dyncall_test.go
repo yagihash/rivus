@@ -50,10 +50,9 @@ func TestDartDynamicCalls(t *testing.T) {
 	}
 	cmd := exec.Command(words[0], append(append([]string{}, words[1:]...), "run", "bin/rivus_dart.dart", dir)...)
 	cmd.Dir = extractor
-	if built := os.Getenv("RIVUS_DART_EXTRACTOR"); built != "" {
+	// read as a command of words, as rivus does: `dart run ...` or a path; only blanks is the same as empty
+	if bw := strings.Fields(os.Getenv("RIVUS_DART_EXTRACTOR")); len(bw) > 0 {
 		// a built extractor (the one rivus finds itself) where `dart run` cannot write the pub cache
-		// read as a command of words, as rivus does: `dart run ...` or a path
-		bw := strings.Fields(built)
 		cmd = exec.Command(bw[0], append(append([]string{}, bw[1:]...), dir)...)
 	}
 	var stderr strings.Builder
