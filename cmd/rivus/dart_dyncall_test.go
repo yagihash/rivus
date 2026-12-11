@@ -13,7 +13,7 @@ import (
 )
 
 // testdata/dart/cases/dyncall holds the calls of Dart that name no function: `d.m(x)` on a `dynamic`, `f(x)` of a function value held
-// in a `dynamic`, and `Function.apply(f, [x])`. The test pins today's result, so that a fix shows as a failure to turn into the
+// in a `dynamic`, and `Function.apply(f, [x])`. The test pins the result, so that a fix shows as a failure to turn into the
 // right name: a function whose name ends in F has a flow that is found, C has none, MissF is a flow that is not found (a known
 // miss) and FpC has no flow but is reported (a known false positive). It also pins what the IR and the call graph say about the
 // three calls, which is where the misses come from.
@@ -36,7 +36,7 @@ func TestDartDynamicCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := regexp.MustCompile(`(?m)^void (\w+)\(`).FindAllStringSubmatch(string(src), -1)
-	if len(names) < 14 {
+	if len(names) < 18 {
 		t.Fatalf("the case functions were not found: %d", len(names))
 	}
 	words := strings.Fields(dart)
@@ -112,15 +112,10 @@ func TestDartDynamicCalls(t *testing.T) {
 					t.Errorf("%v: %s: a finding where nothing flows", flags, n)
 				}
 			}
-			// only Function.apply says it does not know: the function it is given is assumed to be called (assumed_call, when the sink is
-			// in it), or what goes in is what comes out (unmodeled_library_call, when the sink reads the result); the other calls say nothing
-			if seen[n] {
-				apply, ret := strings.HasPrefix(n, "apply"), strings.Contains(n, "Ret")
-				if got, want := kinds[n]["assumed_call"], apply && !ret; got != want {
-					t.Errorf("%v: %s: assumed_call = %v, want %v", flags, n, got, want)
-				}
-				if got, want := kinds[n]["unmodeled_library_call"], apply && ret; got != want {
-					t.Errorf("%v: %s: unmodeled_library_call = %v, want %v", flags, n, got, want)
+			// Function.apply is modeled: it says nothing of not knowing what it calls
+			for _, k := range []string{"assumed_call", "unmodeled_library_call"} {
+				if seen[n] && kinds[n][k] {
+					t.Errorf("%v: %s: uncertainty %s", flags, n, k)
 				}
 			}
 		}
@@ -176,11 +171,11 @@ func TestDartDynamicCalls(t *testing.T) {
 	if e, _ := hasEdge("dynFnF", "sinkFn"); !e {
 		t.Errorf("dynFnF: no edge to sinkFn")
 	}
-	// Function.apply: a static call of a function without a body, and no implicit edge to the function it is given
+	// Function.apply: a static call of a function without a body, with an implicit edge to the function it is given
 	if e, _ := hasEdge("applyF", "Function.apply"); !e {
 		t.Errorf("applyF: no call of Function.apply")
 	}
-	if e, _ := hasEdge("applyF", "sinkFn"); e {
-		t.Errorf("applyF: an edge to sinkFn now (implicit std-callback): the case is fixed, pin it")
+	if e, imp := hasEdge("applyF", "sinkFn"); !e || !imp {
+		t.Errorf("applyF: want an implicit edge to sinkFn, got edge=%v implicit=%v", e, imp)
 	}
 }

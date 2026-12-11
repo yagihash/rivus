@@ -26,6 +26,11 @@ void addFn(String symbol, String fn, Map<String, String> markers, Rec r, Object?
   out.add({'symbol': symbol, 'fn': fn, 'markers': markers, 'calls': r.calls, 'params': r.params, 'result': '$result'});
 }
 
+// addRow is add for one row of a function whose rows stand for different forms of the call.
+void addRow(String symbol, int row, Map<String, String> markers, Rec r, Object? result) {
+  out.add({'symbol': symbol, 'row': row, 'markers': markers, 'calls': r.calls, 'params': r.params, 'result': '$result'});
+}
+
 const recv = {'recv': 'RECV'};
 
 Future<void> main() async {
@@ -186,6 +191,23 @@ Future<void> main() async {
     final m = <String, String>{};
     m.update('KEY', (v) => 'x', ifAbsent: () { r.see([]); return 'Ж'; });
     addFn('dart:core#Map.update', 'arg2', {'recv[]': 'RECV', 'recv[k]': 'KEY'}, r, m.values.toList());
+  }
+  // Function.apply(f, positional, named): one observation per row of the model (the positional form, the named values in
+  // parameter 0 when f has only named parameters, and in parameter 1 after one positional).
+  {
+    final r = Rec();
+    final res = Function.apply((String x) { r.see([x]); return 'Ж'; }, ['RECV']);
+    addRow('dart:core#Function.apply', 0, {'arg1[]': 'RECV'}, r, res);
+  }
+  {
+    final r = Rec();
+    final res = Function.apply(({String? n}) { r.see([n]); return 'Ж'; }, [], {#n: 'RECV'});
+    addRow('dart:core#Function.apply', 1, {'arg2[]': 'RECV'}, r, res);
+  }
+  {
+    final r = Rec();
+    final res = Function.apply((String p, {String? n}) { r.see([p, n]); return 'Ж'; }, ['P'], {#n: 'RECV'});
+    addRow('dart:core#Function.apply', 2, {'arg2[]': 'RECV'}, r, res);
   }
   {
     final r = Rec();

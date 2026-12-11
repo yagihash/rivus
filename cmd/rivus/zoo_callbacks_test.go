@@ -32,6 +32,9 @@ type cbObserved struct {
 	// Fn: which closure of the call the observation is of (`arg1`), when the call has more than one that a run calls
 	// one of (`Map.update`: update, or ifAbsent). Empty: the call has one, and the observation holds every row of the symbol.
 	Fn string `json:"fn"`
+	// Row: the index of the row of the symbol that the observation is of, when rows of one function differ by the form
+	// of the call that they stand for (`Function.apply`: positional, named). Nil: it holds every row.
+	Row *int `json:"row"`
 }
 
 // cbRet is what the closures return, when they return something that can carry it (a string).
@@ -91,6 +94,9 @@ func checkCallbackRows(t *testing.T, pick func(*model.RuleSet) bool, obs []cbObs
 					if o.Fn != "" && o.Fn != row.Fn {
 						continue // the observation is of another closure of the call
 					}
+					if o.Row != nil && *o.Row != i {
+						continue // the observation is of another row
+					}
 					held = true
 					if msg := cbCheck(row, o); msg != "" {
 						t.Errorf("%s calls[%d] (%s): %s", p.Symbol, i, fmt.Sprintf("fn: %s with: %v ret: %q", row.Fn, row.With, row.Ret), msg)
@@ -123,6 +129,9 @@ func cbCheck(row model.CallRow, o cbObserved) string {
 	contains := func(text, m string) bool { return strings.Contains(text, m) }
 	// what the row says it is called with
 	for k, sel := range row.With {
+		if sel == "" {
+			continue // the row leaves this parameter empty
+		}
 		m, ok := o.Markers[sel]
 		if !ok {
 			return fmt.Sprintf("with[%d] is %s, which the harness did not give a marker", k, sel)
