@@ -108,5 +108,16 @@
     "to": 1,
     "pr": 1112,
     "reason": "rivus-bench v0.30.0 の新しい行の分(前からある行の後退は 0)。ユーザーが 2026-12-11 12:1x JST に承認、#1112"
+  },
+  {
+    "file": "combos-baseline.json",
+    "lang": "rust",
+    "program": "pkg",
+    "side": "flow_default",
+    "metric": "silent_miss",
+    "from": 164,
+    "to": 168,
+    "pr": 1112,
+    "reason": "rivus-bench v0.30.0 の新しい行の分(前からある行の後退は 0)。ユーザーが 2026-12-11 12:2x JST に承認、#1112"
   }
 ]
