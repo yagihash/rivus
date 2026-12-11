@@ -22,12 +22,17 @@ type CallTruth struct {
 	// function ends (Site), and rivus puts its edge at the `defer` statement (Stmt).
 	Stmt Pos
 	// Derived is `derived` of a line: "static" for a line that rivus-bench read from the source (a call to a constructor that has no body: no probe, so
-	// no run saw it), empty for a line that a run recorded (v0.5.0, DESIGN.md §3).
+	// no run saw it), "site" for a line whose call a run saw but whose site it did not (rivus-bench v0.31.0: the frame of the code that awaits a default
+	// StreamController's listener is not visible at run time, so the site is the `add` call), empty for a line that a run recorded (v0.5.0, DESIGN.md §3).
+	// A "site" line is counted as any line a run recorded.
 	Derived string
 }
 
 // derivedStatic is the value of `derived` of a line that was read from the source and not seen in a run.
 const derivedStatic = "static"
+
+// derivedSite is the value of `derived` of a line that a run saw, with the site taken from the source.
+const derivedSite = "site"
 
 // ID is the callee as the line of the ground truth writes it ("fixture.go:5:6 first").
 func (t CallTruth) ID() string { return fmt.Sprintf("%s %s", t.Callee, t.Name) }
@@ -78,8 +83,8 @@ func ParseCallTruth(r io.Reader) ([]CallTruth, error) {
 				return nil, fmt.Errorf("line %d: stmt: %w", n, err)
 			}
 		}
-		if l.Derived != "" && l.Derived != derivedStatic {
-			return nil, fmt.Errorf("line %d: derived is %q, not %q", n, l.Derived, derivedStatic)
+		if l.Derived != "" && l.Derived != derivedStatic && l.Derived != derivedSite {
+			return nil, fmt.Errorf("line %d: derived is %q, not %q or %q", n, l.Derived, derivedStatic, derivedSite)
 		}
 		out = append(out, CallTruth{Fixture: l.Fixture, Site: site, Callee: callee, Name: name, Implicit: l.Implicit, Kind: l.Kind, Stmt: stmt, Derived: l.Derived})
 	}

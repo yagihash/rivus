@@ -811,6 +811,13 @@ jobs:
             dir: async
           - lang: rust
             dir: async
+          # the dyn contexts (calls that name no function): Go reflect-*, Dart dynamic-*/fn-apply, Rust any-* (rivus-bench v0.31.0, v0.32.0)
+          - lang: dart
+            dir: dyn
+          - lang: go
+            dir: dyn
+          - lang: rust
+            dir: dyn
     env:
       BENCH_LANGS: ${{ matrix.lang }}
       BENCH_COMBOS_DIR: ${{ matrix.dir }}

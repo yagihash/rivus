@@ -49,7 +49,26 @@ func TestComboLangDirAsync(t *testing.T) {
 	if _, ok, err := comboLangDir(registry["dart"], bench, t.TempDir(), dirAsync); ok || err != nil {
 		t.Errorf("no truth: ok %v, err %v", ok, err)
 	}
-	if _, err := asyncLang(Lang{Name: "swift"}, bench, t.TempDir()); err == nil || !strings.Contains(err.Error(), "does not know how") {
+	if _, err := asyncLang(Lang{Name: "swift"}, bench, t.TempDir(), dirAsync); err == nil || !strings.Contains(err.Error(), "does not know how") {
+		t.Errorf("swift: %v", err)
+	}
+}
+
+// The direction dyn (rivus-bench v0.31.0) is read from combos/<lang>/dyn, kept as "<lang>:dyn", and split into the units of its two directions as async is.
+func TestDynKeysAndRoot(t *testing.T) {
+	if k := (comboResult{Lang: "go", Dir: dirDyn}).Key(); k != "go:dyn" {
+		t.Errorf("key: %q", k)
+	}
+	if got := comboRoot("b", "rust", dirDyn); got != filepath.Join("b", "combos", "rust", "dyn") {
+		t.Errorf("comboRoot = %s", got)
+	}
+	if d, err := parseComboDirs("dyn"); err != nil || len(d) != 1 || d[0] != dirDyn {
+		t.Errorf("-dir dyn: %v %v", d, err)
+	}
+	if truthFixture("x--ret", dirDyn) != "x" {
+		t.Error("truthFixture")
+	}
+	if _, err := asyncLang(Lang{Name: "swift"}, t.TempDir(), t.TempDir(), dirDyn); err == nil || !strings.Contains(err.Error(), "combos/swift/dyn") {
 		t.Errorf("swift: %v", err)
 	}
 }

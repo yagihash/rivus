@@ -32,7 +32,7 @@ const (
 
 // comboDirs is every direction of the combos: the one list that the rest of benchcmp (-dir, runCombos, the keys of the ratchet) takes them from. scripts/ci/combo-dirs.sh
 // (combo_dirs_all) keeps the same list for the shell scripts of CI; combos_dirs_test.go fails when the two differ.
-var comboDirs = []string{dirArg, dirRet, dirXmod, dirAsync}
+var comboDirs = []string{dirArg, dirRet, dirXmod, dirAsync, dirDyn}
 
 // keyedDirs are the directions that a key names ("<lang>:<dir>", see dirKey): every one but dirArg, whose key is the language itself.
 func keyedDirs() []string { return comboDirs[1:] }
@@ -41,6 +41,9 @@ func keyedDirs() []string { return comboDirs[1:] }
 func comboRoot(bench, lang, dir string) string {
 	if dir == dirAsync {
 		return filepath.Join(comboDir(bench, lang), "async")
+	}
+	if dir == dirDyn {
+		return filepath.Join(comboDir(bench, lang), "dyn")
 	}
 	if dir == dirXmod {
 		return filepath.Join(comboDir(bench, lang), "xmod")
@@ -64,8 +67,8 @@ func comboLangDir(l Lang, bench, tmp, dir string) (lang Lang, ok bool, err error
 	if err != nil || len(files) == 0 {
 		return Lang{}, false, err
 	}
-	if dir == dirAsync {
-		lang, err = asyncLang(l, bench, tmp)
+	if dir == dirAsync || dir == dirDyn {
+		lang, err = asyncLang(l, bench, tmp, dir)
 		return lang, err == nil, err
 	}
 	if dir == dirXmod {
@@ -107,6 +110,8 @@ func goComboLang(direction string) Lang {
 				root = "combos/go/return/fixtures"
 			case dirAsync:
 				root = "combos/go/async/fixtures"
+			case dirDyn:
+				root = "combos/go/dyn/fixtures"
 			}
 			return render("rules", goComboRulesTmpl, struct{ Package string }{path.Join(modulePath, root, fixture)})
 		},
@@ -224,7 +229,7 @@ var rustLockfile = func(dir string) error {
 // fixtures/dart with the path of the runtime made absolute, and `dart pub get --offline` is run there once. The checkout itself is not written.
 func dartComboWorkspace(bench, tmp, dir string) (string, error) {
 	ws := filepath.Join(tmp, "dart-combos")
-	if dir == dirRet || dir == dirAsync {
+	if dir == dirRet || dir == dirAsync || dir == dirDyn {
 		// the return direction (rivus-bench v0.12.0) and the async combos (v0.19.0) have fixtures of their own, with the same layout: a workspace of its own
 		ws += "-" + dir
 	}
