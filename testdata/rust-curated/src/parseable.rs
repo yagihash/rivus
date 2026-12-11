@@ -25,7 +25,7 @@ pub mod web {
         }
     }
     impl<T> Form<T> {
-        pub fn into_inner(self) -> T { // @source(pb_target) @miss(concurrency)
+        pub fn into_inner(self) -> T { // @source(pb_target) @miss(silent)
             self.0
         }
     }
