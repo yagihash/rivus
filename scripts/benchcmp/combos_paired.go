@@ -2,7 +2,7 @@ package main
 
 import "fmt"
 
-// The async, dyn and nest combos (combos/<lang>/async/, combos/<lang>/dyn/, combos/go/nest/; "paired" below): the callee is reached through an asynchronous context (Dart: await, then, listen, awaitfor; Go: go, chan, wg; Rust: thread, mpsc, scope). Both directions
+// The async, dyn and nest combos (combos/<lang>/async/, combos/<lang>/dyn/, combos/go/nest/; "paired" below): the callee is reached through a context that is not a plain call. By direction: async through an asynchronous context (Dart: await, then, listen, awaitfor; Go: go, chan, wg; Rust: thread, mpsc, scope), dyn through a call that names no function (reflect, dynamic, Any), nest through two synchronous contexts one inside the other. Both directions
 // are in the one directory: the fixture <fixture> is the argument direction and <fixture>--ret the return direction, each with its own driver and its own
 // line numbers, while the rows of the two are in the one truth file <fixture>.{flow,calls}.jsonl (a return row has "dir":"ret" and a cell
 // <lang>-<fixture>@<ctx>:ret). A row is therefore analysed in the unit of its direction (pairedUnit), and counted under the context "<ctx>:ret" when it is a
