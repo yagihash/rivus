@@ -935,7 +935,7 @@ fn link_across_crates(funcs: &mut std::collections::BTreeMap<String, String>, un
         }
         if id.ends_with(DROP_TAIL) {
             let inner = &id[1..id.len() - DROP_TAIL.len()];
-            drops.entry(inner.split('<').next().unwrap_or(inner).to_string()).or_default().push(id.clone());
+            drops.entry(lower::type_head(inner).to_string()).or_default().push(id.clone());
         }
     }
     let ids: HashSet<String> = funcs.keys().cloned().chain(unread).collect();
