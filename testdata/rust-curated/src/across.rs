@@ -31,3 +31,10 @@ pub fn across_capture() {
     shared::each(vec![1], |_i| out = t.clone());
     sink(&out); // @sink(across-cap)
 }
+
+// The closure's call is in the other crate, and the extractor lists the closures of the crate it reads only: the call
+// `f(key)` of `shared::call_with_key` has no candidate, so the argument never reaches the closure that holds the sink.
+pub fn across_key() {
+    let k = shared::Key(source()); // @source(across-key) @miss(silent)
+    shared::call_with_key(k, |k| sink(&k.0)); // @sink(across-key)
+}
