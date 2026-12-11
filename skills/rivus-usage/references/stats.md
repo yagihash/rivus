@@ -19,6 +19,8 @@ rivus analyze -rules rules.yaml -pass-stats -detail summary ./cases/hello
 | `timed_out` | `-timeout` で止まった |
 | `summary_elems`、`summary_steps`、`largest_summary`、`largest_summary_elems` | 関数の要約の大きさ(時間とメモリがどこに行くか) |
 | `adds_total`、`adds_max_single_run`、`adds_max_function_total`、`adds_per_function` | 集合に入れた要素の数(仕事の量。マシンによらない) |
+| `findings_built`、`path_steps_total` | 組み立てた finding の数(`-categories` で絞る前)と、finding が保持した path の step の合計(マシンによらない) |
+| `ir_bytes`、`extractor_ms`、`read_ms` | Dart と Rust だけ。抽出器が書いた IR のバイト数、抽出器の時間、rivus が IR を取り込んだ時間(時計。IR をディスクに置くと両者は重なる) |
 | `scc_coarsened`、`out_widened_funcs`、`out_widened_outputs` | 大きな塊を粗く解いた数、出力を広げた数(`depth_limit` の記録と対) |
 | `dropped_globals` | `holds: nothing` のルールで追わなかった変数と、書いた関数の数 |
 | `tests_skipped` | `-tests` なしで読まなかったもの |

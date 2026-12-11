@@ -1,5 +1,5 @@
 {
-  "defaults": {"steps": 3, "fixed": {"funcs": 20, "pkgs": 2}, "record": ["functions", "passes", "reanalyses", "adds_total", "summary_elems", "summary_steps", "levels", "largest_scc"], "gate": ["reanalyses", "adds_total", "summary_elems", "summary_steps"], "max_ratio": 2.5},
+  "defaults": {"steps": 3, "fixed": {"funcs": 20, "pkgs": 2}, "record": ["functions", "passes", "reanalyses", "adds_total", "summary_elems", "summary_steps", "levels", "largest_scc", "findings_built", "path_steps_total"], "gate": ["reanalyses", "adds_total", "summary_elems", "summary_steps"], "max_ratio": 2.5},
   "shapes": [
     {"name": "scc", "gen_shapes": "scc", "param": "ring", "base": 200, "limits": {"reanalyses": 2.4, "adds_total": 2.4, "summary_elems": 2.7, "summary_steps": 2.8}},
     {"name": "widen", "gen_shapes": "widen", "param": "wide", "base": 16, "limits": {"reanalyses": 2.2, "adds_total": 2.3, "summary_elems": 2.2, "summary_steps": 2.3}},

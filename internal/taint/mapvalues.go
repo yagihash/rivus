@@ -145,10 +145,10 @@ func (s *state) mapValuesArgDsts(arg *sg.Value, o Output) []Loc {
 	}
 	m := mapValuesOwner(arg)
 	if m == nil {
-		m, _ = elemViewOf(arg)
-	}
-	if m == nil || m == arg {
-		return nil
+		var ok bool
+		if m, ok = elemViewOf(arg); !ok {
+			return nil
+		}
 	}
 	var out []Loc
 	for _, l := range s.locs(m) {
@@ -165,10 +165,10 @@ func (s *state) mapListAliases() bool {
 	for _, in := range s.mapLists {
 		m := mapValuesOwner(in.Dsts[0])
 		if m == nil {
-			m, _ = elemViewOf(in.Dsts[0])
-		}
-		if m == nil || m == in.Dsts[0] {
-			continue
+			var ok bool
+			if m, ok = elemViewOf(in.Dsts[0]); !ok {
+				continue
+			}
 		}
 		targets := s.mapValueCells(m)
 		for _, slot := range suffix(s.locs(in.Dsts[0]), "[]") {

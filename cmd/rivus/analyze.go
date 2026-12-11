@@ -140,6 +140,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		eng.SetIterationDump(d)
 	}
 	res = eng.Run()
+	o.extractMetrics.fill(&res.Stats)
 	if o.afterRead != nil {
 		// With the taint layer the graph is written after the analysis: the functions that the analysis found in the cells that a
 		// call of a function value reads are candidates of the call, and edges of the graph
@@ -184,6 +185,9 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	phase("taint")
 	if o.verbose {
 		fmt.Fprintf(os.Stderr, "rivus: %d distinct strings in the elements\n", taint.InternedStrings())
+		if m := o.extractMetrics; m.irBytes > 0 {
+			fmt.Fprintf(os.Stderr, "rivus: extractor: %d bytes of IR, extractor %d ms, rivus read %d ms\n", m.irBytes, m.extractor.Milliseconds(), m.read.Milliseconds())
+		}
 	}
 	if o.lockProf != "" {
 		for _, n := range []string{"mutex", "block"} {

@@ -55,6 +55,11 @@ func runIndex(args []string) error {
 	}
 	fmt.Fprintf(os.Stderr, "rivus: wrote %s (%d functions, %d call sites, %d edges, %d sites, %d files read, %d ms)\n",
 		path, counts.Funcs, counts.CallSites, counts.Edges, counts.Sites, counts.Files, time.Since(started).Milliseconds())
+	if m := o.extractMetrics; m.irBytes > 0 {
+		// the stream of the extractor and what each side cost (the extractor's time and the core's; they overlap when the IR goes to disk)
+		fmt.Fprintf(os.Stderr, "rivus: extractor: %d bytes of IR, extractor %d ms, rivus read %d ms, rivus total %d ms\n",
+			m.irBytes, m.extractor.Milliseconds(), m.read.Milliseconds(), time.Since(started).Milliseconds())
+	}
 	if !*taint {
 		fmt.Fprintln(os.Stderr, "rivus: the file has the structure layer only (functions, call sites, edges, sites): there is no taint layer, so it holds no findings and says nothing of whether the code has any. -taint runs the analysis and writes the JSON index")
 		return nil
