@@ -2228,7 +2228,7 @@ mod drop_impl_tests {
         use super::type_head;
         // a `<` met with the depth at 0 (the `>` at the end is the one of `->`) used to underflow the counter
         assert_eq!(type_head("a<b ->"), "a<b ->");
-        assert_eq!(type_head("<a>b ->"), "<a>b ->");
+        assert_eq!(type_head("a<b, c ->"), "a<b, c ->");
         assert_eq!(type_head("->"), "->");
         assert_eq!(type_head("<"), "<");
     }
