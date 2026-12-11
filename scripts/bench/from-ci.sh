@@ -10,7 +10,7 @@
 # origin/main, or the commit in $BASE_SHA) the way CI does (`benchcmp <ratchet> -base`, with scripts/bench/loosen.json and $PR_NUMBER). When a count got worse it writes NOTHING,
 # prints the counts that need an entry of loosen.json (only the user approves one; this never writes it) and exits 1. Otherwise it copies the files, prints
 # `git diff --stat` and the counts that changed, item by item, before and after.
-# FROM_CI_BASELINES (default scripts/bench) and FROM_CI_BASE_DIR (a directory with the baselines of the base; default: taken from git) are for the test.
+# FROM_CI_BASELINES (default scripts/bench/baselines) and FROM_CI_BASE_DIR (a directory with the baselines of the base; default: taken from git) are for the test.
 source "$(dirname "$0")/../ci/lib.sh"
 source "$(dirname "$0")/../ci/combo-dirs.sh"
 command -v jq >/dev/null || die "jq is needed"
@@ -24,7 +24,7 @@ else
   shift
 fi
 lang_arg=${1:-}
-baselines=${FROM_CI_BASELINES:-scripts/bench}
+baselines=${FROM_CI_BASELINES:-scripts/bench/baselines}
 
 work=$(mktemp -d "$TMP_DIR/from-ci.XXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -63,8 +63,9 @@ merge_json() {
 
 new=$work/new
 mkdir -p "$new"
-files=(baseline.json baseline-default.json calls-baseline.json combos-baseline.json programs-baseline.json std-baseline.json)
-for f in "${files[@]}"; do cp "$baselines/$f" "$new/$f"; done
+# a baseline is a directory with one file per language (and direction): scripts/bench/baselines/<measure>/<lang>[-<dir>].json
+files=(flow flow-default calls combos programs std)
+for f in "${files[@]}"; do if [ -d "$baselines/$f" ]; then cp -R "$baselines/$f" "$new/$f"; else mkdir "$new/$f"; fi; done
 
 # what the languages of the run measured
 combos=() combos_dflt=() progs=() progs_dflt=()
@@ -75,9 +76,9 @@ for l in "${langs[@]}"; do
   need "$dl_dir/bench-flow-default-$l/combos.json"
   need "$dl_dir/bench-programs-$l/programs.json"
   need "$dl_dir/bench-programs-$l/default/programs.json"
-  "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-$l/rows.tsv" -baseline "$new/baseline.json" >/dev/null
-  "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-default-$l/rows.tsv" -baseline "$new/baseline-default.json" >/dev/null
-  "$benchcmp" calls-ratchet -update -counts "$dl_dir/bench-flow-$l/calls.json" -baseline "$new/calls-baseline.json" >/dev/null
+  "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-$l/rows.tsv" -baseline "$new/flow" >/dev/null
+  "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-default-$l/rows.tsv" -baseline "$new/flow-default" >/dev/null
+  "$benchcmp" calls-ratchet -update -counts "$dl_dir/bench-flow-$l/calls.json" -baseline "$new/calls" >/dev/null
   for d in $(combo_dirs "$l"); do
     need "$dl_dir/bench-combos-$l-$d/combos.json"
     combos+=("$dl_dir/bench-combos-$l-$d/combos.json")
@@ -90,12 +91,12 @@ merge_json "${combos[@]}" >"$work/combos.json"
 merge_json "${combos_dflt[@]}" >"$work/combos-default.json"
 merge_json "${progs[@]}" >"$work/programs.json"
 merge_json "${progs_dflt[@]}" >"$work/programs-default.json"
-"$benchcmp" combos-ratchet -update -counts "$work/combos.json" -baseline "$new/combos-baseline.json" >/dev/null
-"$benchcmp" combos-ratchet -update -default-flags -counts "$work/combos-default.json" -baseline "$new/combos-baseline.json" >/dev/null
-"$benchcmp" programs-ratchet -update -counts "$work/programs.json" -baseline "$new/programs-baseline.json" >/dev/null
-"$benchcmp" programs-ratchet -update -default-flags -counts "$work/programs-default.json" -baseline "$new/programs-baseline.json" >/dev/null
+"$benchcmp" combos-ratchet -update -counts "$work/combos.json" -baseline "$new/combos" >/dev/null
+"$benchcmp" combos-ratchet -update -default-flags -counts "$work/combos-default.json" -baseline "$new/combos" >/dev/null
+"$benchcmp" programs-ratchet -update -counts "$work/programs.json" -baseline "$new/programs" >/dev/null
+"$benchcmp" programs-ratchet -update -default-flags -counts "$work/programs-default.json" -baseline "$new/programs" >/dev/null
 need "$dl_dir/bench-std/std.json"
-"$benchcmp" std-ratchet -update -counts "$dl_dir/bench-std/std.json" -baseline "$new/std-baseline.json" >/dev/null
+"$benchcmp" std-ratchet -update -counts "$dl_dir/bench-std/std.json" -baseline "$new/std" >/dev/null
 
 # the baselines of the base: what CI compares with (bench_ratchet_base of scripts/ci/lib.sh); a file the base does not have is not checked, as there
 base_dir=${FROM_CI_BASE_DIR:-}
@@ -104,7 +105,7 @@ if [ -z "$base_dir" ]; then
   mkdir -p "$base_dir"
   base_sha=${BASE_SHA:-$(git merge-base HEAD origin/main 2>/dev/null || true)}
   [ -n "$base_sha" ] || die "no base commit: git fetch origin, or set BASE_SHA"
-  for f in "${files[@]}"; do git show "$base_sha:scripts/bench/$f" >"$base_dir/$f" 2>/dev/null || rm -f "$base_dir/$f"; done
+  for f in "${files[@]}"; do bench_extract_baseline "$base_sha" "scripts/bench/baselines/$f" "$base_dir/$f" 2>/dev/null || rm -rf "$base_dir/$f"; done
 fi
 
 # clean: the text without its control characters (newline and tab stay)
@@ -120,12 +121,12 @@ check() { # check <subcommand> <file>
     printf '%s: worse than the base (these counts need an entry of scripts/bench/loosen.json, which only the user approves):\n%s\n' "$f" "$(printf '%s' "$out" | clean)" >&2
   fi
 }
-check ratchet baseline.json
-check ratchet baseline-default.json
-check calls-ratchet calls-baseline.json
-check combos-ratchet combos-baseline.json
-check programs-ratchet programs-baseline.json
-check std-ratchet std-baseline.json
+check ratchet flow
+check ratchet flow-default
+check calls-ratchet calls
+check combos-ratchet combos
+check programs-ratchet programs
+check std-ratchet std
 if [ "$bad" -ne 0 ]; then
   echo "from-ci: nothing was written; loosen.json was not touched" >&2
   exit 1
@@ -136,13 +137,17 @@ fi
 # too, which separates the fields) and what benchcmp prints is cleaned the same way (clean) before it reaches the terminal.
 flat() { jq -r 'def safe: tostring | gsub("[\u0000-\u001f\u007f]"; "?"); [paths(scalars) as $p | [($p | map(safe) | join("/")), (getpath($p) | safe)] | join("\t")] | .[]' "$1" | sort; }
 changed=0
+# a baseline in the form of one file (the files of its directory put together): benchcmp reads a directory, so the old and the new are compared in that form
+whole() { jq -s 'add // {}' "$1"/*.json 2>/dev/null || echo '{}'; }
 for f in "${files[@]}"; do
-  cmp -s "$baselines/$f" "$new/$f" && continue
+  diff -r "$baselines/$f" "$new/$f" >/dev/null 2>&1 && continue
   changed=1
   echo "== $f" >&2
-  join -t "$(printf '\t')" -a1 -a2 -e '(none)' -o 0,1.2,2.2 <(flat "$baselines/$f") <(flat "$new/$f") |
+  join -t "$(printf '\t')" -a1 -a2 -e '(none)' -o 0,1.2,2.2 <(whole "$baselines/$f" | flat /dev/stdin) <(whole "$new/$f" | flat /dev/stdin) |
     awk -F'\t' '$2 != $3 { printf "  %s: %s -> %s\n", $1, $2, $3 }' >&2
-  cp "$new/$f" "$baselines/$f"
+  rm -rf "$baselines/$f"
+  mkdir -p "$baselines"
+  cp -R "$new/$f" "$baselines/$f"
 done
 if [ "$changed" -eq 0 ]; then
   echo "from-ci: the baselines already hold the numbers of the run (nothing changed)" >&2

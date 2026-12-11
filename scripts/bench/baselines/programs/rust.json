@@ -1,0 +1,188 @@
+{
+  "rust": {
+    "cfgreader": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 12,
+        "control_ok": 0
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 1,
+        "edge": 48,
+        "implicit_edge": 11,
+        "extra": 2
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 7,
+        "control_ok": 1
+      }
+    },
+    "eventbus": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 6
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 1,
+        "edge": 64,
+        "implicit_edge": 0,
+        "extra": 0
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 5
+      }
+    },
+    "eventloop": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 12,
+        "control_ok": 0
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 1,
+        "edge": 64,
+        "implicit_edge": 22,
+        "extra": 2
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 5,
+        "control_ok": 3
+      }
+    },
+    "pipeline": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 10
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 51,
+        "implicit_edge": 3,
+        "extra": 6
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 5
+      }
+    },
+    "plugins": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 15,
+        "control_ok": 1
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 73,
+        "implicit_edge": 0,
+        "extra": 9
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 10,
+        "control_ok": 3
+      }
+    },
+    "repo": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 11,
+        "control_ok": 7
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 65,
+        "implicit_edge": 1,
+        "extra": 17
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 10,
+        "control_ok": 6
+      }
+    },
+    "reqhandler": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 7,
+        "control_ok": 3
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 1,
+        "edge": 53,
+        "implicit_edge": 4,
+        "extra": 7
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 3,
+        "control_ok": 2
+      }
+    },
+    "router": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 4,
+        "control_ok": 4
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 42,
+        "implicit_edge": 1,
+        "extra": 0
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 3,
+        "control_ok": 4
+      }
+    }
+  }
+}

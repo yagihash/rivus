@@ -3,7 +3,7 @@
 # Usage: scripts/bench/flow.sh [output directory (default: bench-out)]
 # Writes <dir>/rows.tsv (a line per row of the ground truth) and <dir>/summary.md (the counts, headed by the commit of rivus and the one of rivus-bench).
 # The combos of rivus-bench (combos/<lang>/, v0.6.0: the syntax of a row inside a context) are measured after them (benchcmp combos): <dir>/combo-rows.tsv,
-# <dir>/combo-calls.tsv (not with BENCH_FLOW_FLAGS=default), <dir>/combos.json, and a section of summary.md of their own (never added to the counts above; their ratchet, scripts/bench/combos-baseline.json, is checked by scripts/ci/bench-combos.sh).
+# <dir>/combo-calls.tsv (not with BENCH_FLOW_FLAGS=default), <dir>/combos.json, and a section of summary.md of their own (never added to the counts above; their ratchet, scripts/bench/baselines/combos, is checked by scripts/ci/bench-combos.sh).
 # BENCH_COMBOS (default with): with measures the rows and then the combos; without measures the rows only (no combo file, no section of the combos); only measures
 # the combos only (no rows.tsv: summary.md is the header and the section of the combos). CI measures the combos in a job of its own (scripts/ci/bench-combos-measure.sh),
 # so that bench-flow keeps its time; a run by hand measures both in one run (the default).

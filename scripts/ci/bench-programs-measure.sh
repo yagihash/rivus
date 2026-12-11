@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The job bench-programs. Usage: scripts/ci/bench-programs-measure.sh [output directory (default: bench-out/programs)]
 # It measures the programs of rivus-bench (programs/<lang>: layers stacked, several sources and sinks in one program, v0.14.0) with `benchcmp programs`
-# and checks their ratchet (scripts/ci/bench-programs.sh against scripts/bench/programs-baseline.json; in a pull request against the base's too). The
+# and checks their ratchet (scripts/ci/bench-programs.sh against scripts/bench/baselines/programs; in a pull request against the base's too). The
 # output directory gets programs.json, rows.tsv, calls.tsv and summary.md (with -numeric-taint and the calls, the flags of bench-flow) and default/ with
 # programs.json, rows.tsv and summary.md (the default flags: the rows of type string, no calls). It is a job of its own so that `bench-flow` keeps its time.
 # On a push to main ci.yml keeps the directory as an artifact and pages.yml builds the site from it (scripts/ci/pages-merge.sh): Pages measures nothing.

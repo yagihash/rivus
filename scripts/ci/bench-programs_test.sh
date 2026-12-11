@@ -25,7 +25,7 @@ run() { # run <langs> [benchcmp]: runs the script on $t/out with a fresh summary
 run go "$t/benchcmp" || { cat "$t/log"; die "the same counts failed"; }
 grep -q 'go: 1 programs, 3 flow rows, 2 calls lines' "$t/log" || die "a pass did not name go: $(cat "$t/log")"
 grep -q 'go: 1 programs, 2 flow rows of type string' "$t/log" || die "a pass of the default flags did not name go: $(cat "$t/log")"
-grep -q '^## ラチェット(programs-baseline.json)' "$t/out/summary.md" || die "summary.md has no section of the ratchet"
+grep -q '^## ラチェット(baselines/programs)' "$t/out/summary.md" || die "summary.md has no section of the ratchet"
 grep -q 'skipped (no BASE_SHA' "$t/out/summary.md" || die "the check against the base was not reported"
 # benchcmp is built by the script when it is not given
 run go || { cat "$t/log"; die "the same counts failed (benchcmp built by the script)"; }

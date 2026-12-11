@@ -4,18 +4,17 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// The real baselines (scripts/bench/*.json) hold go, dart and rust. A job of one language (BENCH_LANGS=go, as the matrix of ci.yml runs it) measures
+// The real baselines (scripts/bench/baselines/) hold go, dart and rust. A job of one language (BENCH_LANGS=go, as the matrix of ci.yml runs it) measures
 // only that language: the counts it measured are the baseline's own, restricted to it, and they must pass with -langs of that language and
 // with the pair go,dart (the job of before Rust), while the whole file without -langs must still fail for a language that was not measured.
 func TestRealBaselinesPassPerLanguage(t *testing.T) {
-	for _, name := range []string{"baseline.json", "baseline-default.json"} {
-		f, err := os.Open("../bench/" + name)
+	for _, name := range []string{"flow", "flow-default"} {
+		f, err := openBaseline("../bench/baselines/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -46,7 +45,7 @@ func TestRealBaselinesPassPerLanguage(t *testing.T) {
 			t.Errorf("%s: without -langs, rust not measured must fail", name)
 		}
 	}
-	f, err := os.Open("../bench/calls-baseline.json")
+	f, err := openBaseline("../bench/baselines/calls")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,10 +56,10 @@ func TestRealBaselinesPassPerLanguage(t *testing.T) {
 	}
 	for _, l := range []string{"go", "dart", "rust"} {
 		if _, ok := base[l]; !ok {
-			t.Fatalf("calls-baseline.json has no %s", l)
+			t.Fatalf("baselines/calls has no %s", l)
 		}
 		if !base[l].hasExtra {
-			t.Errorf("calls-baseline.json: %s does not guard extra", l)
+			t.Errorf("baselines/calls: %s does not guard extra", l)
 		}
 		if got := CheckCallsRatchetLangs(base, CallsRatchetFile{l: base[l]}, []string{l}); len(got) != 0 {
 			t.Errorf("calls, -langs %s: %v", l, got)
@@ -129,8 +128,8 @@ func TestRealBaselinesHoldOnlyJudgedFields(t *testing.T) {
 	for _, f := range []struct {
 		name string
 		kind kind
-	}{{"baseline.json", flows}, {"baseline-default.json", flows}, {"calls-baseline.json", calls}} {
-		file, err := os.ReadFile("../bench/" + f.name)
+	}{{"flow", flows}, {"flow-default", flows}, {"calls", calls}} {
+		file, err := realBaselineFile("../bench/baselines/" + f.name)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -187,11 +186,11 @@ func metricNames(m metrics) []string {
 	return names
 }
 
-// The real baseline of the combos (combos-baseline.json) follows the same rules: it is written in the form of -update (so that it holds the judged
+// The real baseline of the combos (baselines/combos) follows the same rules: it is written in the form of -update (so that it holds the judged
 // counts and nothing else), every count of it is judged (moving any one by one makes the ratchet of its language fail), and each language of it passes
 // on its own with -langs (the jobs of CI measure one language each). Rust is not in it while rivus-bench has no ground truth of its combos.
 func TestRealCombosBaseline(t *testing.T) {
-	file, err := os.ReadFile("../bench/combos-baseline.json")
+	file, err := realBaselineFile("../bench/baselines/combos")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,10 +203,10 @@ func TestRealCombosBaseline(t *testing.T) {
 		t.Fatal(err)
 	}
 	if again.String() != string(file) {
-		t.Errorf("combos-baseline.json is not in the form that -update writes (a field that is not judged, or one that is missing?):\n%s", again.String())
+		t.Errorf("baselines/combos is not in the form that -update writes (a field that is not judged, or one that is missing?):\n%s", again.String())
 	}
 	if len(base) == 0 {
-		t.Fatal("combos-baseline.json has no language")
+		t.Fatal("baselines/combos has no language")
 	}
 	// a language is measured with its return direction ("<lang>:ret", rivus-bench v0.11.0) and the one of the other module ("<lang>:xmod", v0.18.0), which
 	// -langs checks with it: of is the measurement of a key with its other directions as the baseline has them
@@ -252,7 +251,7 @@ func TestRealCombosBaseline(t *testing.T) {
 	}
 	walk(raw, nil)
 	if len(paths) == 0 {
-		t.Fatal("combos-baseline.json has no number")
+		t.Fatal("baselines/combos has no number")
 	}
 	for _, p := range paths {
 		var moved map[string]any
@@ -280,7 +279,22 @@ func TestRealCombosBaseline(t *testing.T) {
 			measured[p[0]] = now[p[0]]
 		}
 		if got := CheckCombosRatchet(base, comboMeasured{File: measured, Default: def}, []string{p[0]}); len(got) == 0 {
-			t.Errorf("combos-baseline.json: %s moved by one, but the ratchet passed: the field is not judged", strings.Join(p, "."))
+			t.Errorf("baselines/combos: %s moved by one, but the ratchet passed: the field is not judged", strings.Join(p, "."))
 		}
 	}
+}
+
+// realBaselineFile is a real baseline (a directory of scripts/bench/baselines) in the form of the single file that -update writes: the files put together,
+// indented, with a trailing newline.
+func realBaselineFile(dir string) ([]byte, error) {
+	b, err := readBaselineBytes(dir)
+	if err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	if err := json.Indent(&out, b, "", "  "); err != nil {
+		return nil, err
+	}
+	out.WriteByte('\n')
+	return out.Bytes(), nil
 }

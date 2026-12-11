@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// The ratchet: scripts/bench/baseline.json holds, for each language, the numbers of the rows of rows.tsv that must not get worse. A number that gets
+// The ratchet: scripts/bench/baselines/flow holds, for each language, the numbers of the rows of rows.tsv that must not get worse. A number that gets
 // worse fails; a number that gets better fails too until the baseline is rewritten (benchcmp ratchet -update), so that the gain is kept.
 
 // Baseline is the counts of a language: the main metric (silent_miss: an explicit flow that rivus misses without saying so) and the two that are
@@ -23,7 +23,7 @@ type Baseline struct {
 	MatchCaveat   int `json:"match_caveat"`
 }
 
-// RatchetFile is the content of baseline.json: the language to its counts.
+// RatchetFile is the content of a baseline of the flows (baselines/flow): the language to its counts.
 type RatchetFile map[string]Baseline
 
 // ReadRows counts the classes of the rows of a rows.tsv (the output of -tsv), per language.
@@ -70,7 +70,7 @@ func ReadRows(r io.Reader) (RatchetFile, error) {
 	return out, nil
 }
 
-// ReadBaseline reads baseline.json; an unknown key is an error.
+// ReadBaseline reads a baseline of the flows; an unknown key is an error.
 func ReadBaseline(r io.Reader) (RatchetFile, error) {
 	var f RatchetFile
 	dec := json.NewDecoder(r)
@@ -91,7 +91,7 @@ func WriteBaseline(w io.Writer, f RatchetFile) error {
 	return err
 }
 
-const updateHint = "to take the new numbers as the baseline: make bench-baseline (then commit scripts/bench/baseline.json)"
+const updateHint = "to take the new numbers as the baseline: make bench-baseline (then commit scripts/bench/baselines/flow)"
 
 func (f RatchetFile) counts() countSet {
 	out := countSet{}
@@ -117,7 +117,7 @@ func ratchetMain(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("ratchet", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	rows := fs.String("rows", "", "rows.tsv, the output of -tsv")
-	basePath := fs.String("baseline", "scripts/bench/baseline.json", "the baseline")
+	basePath := fs.String("baseline", "scripts/bench/baselines/flow", "the baseline")
 	update := fs.Bool("update", false, "write the counts of the rows into the baseline (the languages that are not in the rows are kept)")
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -rows)")
 	loosenPath := addLoosenFlag(fs)
@@ -166,7 +166,7 @@ func ratchetMain(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	var base RatchetFile
-	if bf, err := os.Open(*basePath); err == nil {
+	if bf, err := openBaseline(*basePath); err == nil {
 		base, err = ReadBaseline(bf)
 		bf.Close()
 		if err != nil {
@@ -185,7 +185,7 @@ func ratchetMain(args []string, stdout, stderr io.Writer) int {
 		for l, b := range now {
 			merged[l] = b
 		}
-		out, err := os.Create(*basePath)
+		out, err := createBaseline(*basePath)
 		if err == nil {
 			err = WriteBaseline(out, merged)
 			if cerr := out.Close(); err == nil {

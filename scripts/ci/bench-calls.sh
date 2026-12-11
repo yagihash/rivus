@@ -4,7 +4,7 @@
 # neither workflow changes). It runs `make bench-calls` (scripts/bench/calls.sh) and writes calls.tsv, calls.json and calls-summary.md into the directory.
 # It fails when no row was classified (in all, and in each language of BENCH_LANGS), when a row has a class that this script does not know (a row that is not
 # classified), and when the counts of calls.json do not agree with the rows of calls.tsv.
-# The ratchet (scripts/bench/calls-baseline.json, `benchcmp calls-ratchet`): a worse silent_miss, implicit_no_edge, edge or implicit_edge fails, and so does a
+# The ratchet (scripts/bench/baselines/calls, `benchcmp calls-ratchet`): a worse silent_miss, implicit_no_edge, edge or implicit_edge fails, and so does a
 # better one while the baseline is not updated in the same change (`benchcmp calls-ratchet -update`). Its output (the reason of a failure, or the languages and
 # the lines it compared) is appended to calls-summary.md. In a pull request ($BASE_SHA is set) the baseline must not be worse than the one of the base
 # (`benchcmp calls-ratchet -base`; a warning, not a failure, in the cases of scripts/ci/bench-base-mode.sh). The failure is kept to the end, so that the
@@ -49,7 +49,7 @@ check_rows "$out"
 
 # the ratchet: calls.json against the baseline, then the baseline against the one of the base. benchcmp is built first and then run (not `go run`): the
 # messages of the go command must not mix into calls-summary.md.
-baseline=${BENCH_CALLS_BASELINE:-scripts/bench/calls-baseline.json}
+baseline=${BENCH_CALLS_BASELINE:-scripts/bench/baselines/calls}
 benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
 ratchet_status=0
@@ -69,11 +69,10 @@ if [ -z "$base_file" ] && [ -n "${BASE_SHA:-}" ]; then
   # as bench_ratchet_base: in the merge commit of a pull request the base is its first parent (main of that moment), not $BASE_SHA (see bench_base_sha)
   base_sha=$(bench_base_sha)
   if git fetch --quiet --depth=1 origin "$base_sha" 2>/dev/null; then
-    if git cat-file -e "$base_sha:scripts/bench/calls-baseline.json" 2>/dev/null; then
-      base_file=$work/calls-base.json
-      git show "$base_sha:scripts/bench/calls-baseline.json" >"$base_file"
-    else
-      base_out="benchcmp calls-ratchet -base: skipped (the base commit $base_sha has no scripts/bench/calls-baseline.json yet)"
+    base_file=$work/calls-base
+    if ! bench_extract_baseline "$base_sha" scripts/bench/baselines/calls "$base_file"; then
+      base_file=
+      base_out="benchcmp calls-ratchet -base: skipped (the base commit $base_sha has no scripts/bench/baselines/calls yet)"
     fi
   else
     base_out="benchcmp calls-ratchet -base: FAIL (could not get the base commit $base_sha)"
@@ -94,7 +93,7 @@ if [ -n "$base_file" ]; then
   base_out=$("$benchcmp" calls-ratchet -base "$base_file" -baseline "$baseline" ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?
 fi
 {
-  printf '\n## ラチェット(calls-baseline.json)\n\n```\n%s\n%s\n```\n' "$ratchet_out" "$base_out"
+  printf '\n## ラチェット(baselines/calls)\n\n```\n%s\n%s\n```\n' "$ratchet_out" "$base_out"
 } >>"$out/calls-summary.md"
 # the counts and the ratchet go into the log too (the first numbers of a change are read from it)
 cat "$out/calls-summary.md" >&2
@@ -111,4 +110,4 @@ if [ "${BENCH_CALLS_REPEAT:-}" = 1 ]; then
   log "bench-calls: two runs gave the same calls.tsv and calls.json"
 fi
 [ "$ratchet_status" -eq 0 ] || die "the calls ratchet failed (see $out/calls-summary.md)"
-[ "$base_status" -eq 0 ] || die "the check of calls-baseline.json against the base failed (see $out/calls-summary.md)"
+[ "$base_status" -eq 0 ] || die "the check of baselines/calls against the base failed (see $out/calls-summary.md)"

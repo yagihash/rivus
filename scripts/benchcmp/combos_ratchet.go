@@ -13,10 +13,10 @@ import (
 	"strings"
 )
 
-// The ratchet of the combos (G16 手順 3): scripts/bench/combos-baseline.json holds, for each language and each context of the combos of rivus-bench,
+// The ratchet of the combos (G16 手順 3): scripts/bench/baselines/combos holds, for each language and each context of the combos of rivus-bench,
 // the counts of combos.json (benchcmp combos -json) that must not get worse. It is the ratchet of the rows (ratchet.go) and the one of the calls
-// (calls_ratchet.go) per context: the flow rows of a context are judged as the rows of baseline.json are (silent_miss, false_positive, match, control_ok, and
-// match_caveat that must equal the measurement), the calls rows of a context as the calls of calls-baseline.json are, and extra (which has no context)
+// (calls_ratchet.go) per context: the flow rows of a context are judged as the rows of baselines/flow are (silent_miss, false_positive, match, control_ok, and
+// match_caveat that must equal the measurement), the calls rows of a context as the calls of baselines/calls are, and extra (which has no context)
 // once per language. A count that gets worse fails, a count that gets better fails too until the baseline is rewritten (benchcmp combos-ratchet -update),
 // and a pull request must not make the file worse than the one of its base (-base).
 
@@ -46,7 +46,7 @@ type ComboLangBaseline struct {
 	Contexts map[string]ComboContextBaseline `json:"contexts"`
 }
 
-// CombosRatchetFile is the content of combos-baseline.json: the language to its counts.
+// CombosRatchetFile is the content of baselines/combos: the language to its counts.
 type CombosRatchetFile map[string]ComboLangBaseline
 
 // comboKey names an entry of the counts of the combos in the lines of the check: "go/call flow", "go/call calls", and "go calls" for extra.
@@ -189,7 +189,7 @@ func ReadComboCounts(r io.Reader, def bool) (comboMeasured, error) {
 	return out, nil
 }
 
-// ReadCombosBaseline reads combos-baseline.json; an unknown key is an error (at every level).
+// ReadCombosBaseline reads baselines/combos; an unknown key is an error (at every level).
 func ReadCombosBaseline(r io.Reader) (CombosRatchetFile, error) {
 	var f CombosRatchetFile
 	dec := json.NewDecoder(r)
@@ -206,7 +206,7 @@ func ReadCombosBaseline(r io.Reader) (CombosRatchetFile, error) {
 }
 
 func readCombosBaselineFile(path string) (CombosRatchetFile, error) {
-	f, err := os.Open(path)
+	f, err := openBaseline(path)
 	if err != nil {
 		return nil, err
 	}
@@ -228,7 +228,7 @@ func WriteCombosBaseline(w io.Writer, f CombosRatchetFile) error {
 	return err
 }
 
-const combosUpdateHint = "to take the new numbers as the baseline: benchcmp combos-ratchet -counts combos.json -update (then commit scripts/bench/combos-baseline.json)"
+const combosUpdateHint = "to take the new numbers as the baseline: benchcmp combos-ratchet -counts combos.json -update (then commit scripts/bench/baselines/combos)"
 
 // CheckCombosRatchet compares the measured counts with the baseline, for the languages in langs only (all of them with no langs; see checkCountsLangs).
 // It returns the lines that make the check fail: a count that got worse, one that got better while the baseline still holds the old number, a
@@ -279,7 +279,7 @@ func checkCombosRatchetDir(base CombosRatchetFile, now comboMeasured, langs []st
 	return bad
 }
 
-// CheckCombosBaselineAgainstBase: a pull request must not make combos-baseline.json worse than the one of its base; see checkCountsAgainstBase. A context
+// CheckCombosBaselineAgainstBase: a pull request must not make baselines/combos worse than the one of its base; see checkCountsAgainstBase. A context
 // (or a side of one) of the base that is gone fails.
 func CheckCombosBaselineAgainstBase(base, pr CombosRatchetFile) []string {
 	return checkCountsAgainstBase(base.allCounts(), pr.allCounts())
@@ -292,7 +292,7 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("combos-ratchet", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	countsPath := fs.String("counts", "", "combos.json, the output of benchcmp combos -json")
-	basePath := fs.String("baseline", "scripts/bench/combos-baseline.json", "the baseline")
+	basePath := fs.String("baseline", "scripts/bench/baselines/combos", "the baseline")
 	update := fs.Bool("update", false, "write the counts into the baseline (a measured language is written whole; the languages that are not measured are kept)")
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
 	loosenPath := addLoosenFlag(fs)
@@ -351,7 +351,7 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 	}
 	if *update {
 		merged := CombosRatchetFile{}
-		if _, err := os.Stat(*basePath); err == nil {
+		if err := statBaseline(*basePath); err == nil {
 			if merged, err = readCombosBaselineFile(*basePath); err != nil {
 				return fail(err)
 			}
@@ -359,7 +359,7 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 			return fail(err)
 		}
 		mergeComboUpdate(merged, now)
-		out, err := os.Create(*basePath)
+		out, err := createBaseline(*basePath)
 		if err == nil {
 			err = WriteCombosBaseline(out, merged)
 			if cerr := out.Close(); err == nil {

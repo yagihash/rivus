@@ -37,9 +37,9 @@ artifacts() { # artifacts <dir> <class of the third flow row>
   programs null >"$a/bench-programs-go/default/programs.json"
   printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":[],"flow":{"go":{"kinds":{"strings":{"total":{"rows":3,"classes":{}},"carries":{"whole":{"rows":3,"classes":{"match":2,"silent_miss":1}}}}},"total":{"total":{"rows":3,"classes":{}},"carries":{}}}}}\n' >"$a/bench-std/std.json"
 }
-files="baseline.json baseline-default.json calls-baseline.json combos-baseline.json programs-baseline.json std-baseline.json"
+files="flow flow-default calls combos programs std"
 mkdir -p "$t/bl" "$t/empty" "$t/loosen"
-for f in $files; do echo '{}' >"$t/bl/$f"; done
+for f in $files; do mkdir "$t/bl/$f"; done
 run() { # run <artifacts> [base dir]
   env -u PR_NUMBER FROM_CI_BASELINES="$t/bl" FROM_CI_BASE_DIR="${2:-$t/empty}" scripts/bench/from-ci.sh -d "$1" go >"$t/log" 2>&1
 }
@@ -48,7 +48,7 @@ loosen_before=$(cat scripts/bench/loosen.json)
 # the first run fills every baseline (the base has none: not checked)
 artifacts "$t/a1" silent_miss
 run "$t/a1" || { cat "$t/log"; die "the first run failed"; }
-for f in $files; do [ "$(jq 'length' "$t/bl/$f")" -gt 0 ] || die "$f was not written"; done
+for f in $files; do [ "$(jq -s 'add | length' "$t/bl/$f"/*.json)" -gt 0 ] || die "$f was not written"; done
 grep -q 'match: 0 -> 2\|go/match: (none) -> 2\|match: (none) -> 2' "$t/log" || { cat "$t/log"; die "the counts that changed are not printed"; }
 # the same run again: nothing changes
 cp -r "$t/bl" "$t/base"
@@ -58,7 +58,7 @@ grep -q 'nothing changed' "$t/log" || die "a second run changed something: $(cat
 artifacts "$t/a2" match
 run "$t/a2" "$t/base" || { cat "$t/log"; die "a better run failed"; }
 grep -q 'silent_miss: 1 -> 0' "$t/log" && grep -q 'match: 2 -> 3' "$t/log" || { cat "$t/log"; die "the better counts are not printed"; }
-[ "$(jq '.go.match' "$t/bl/baseline.json")" = 3 ] || die "baseline.json does not hold the better count"
+[ "$(jq '.go.match' "$t/bl/flow/go.json")" = 3 ] || die "flow/go.json does not hold the better count"
 # a worse count (against the base, which now holds the better one) writes nothing and names the count
 cp -r "$t/bl" "$t/base2"
 cp -r "$t/bl" "$t/before"
@@ -73,7 +73,7 @@ run "$t/a2" "$t/base2" && die "a run without bench-std passed"
 # a name with a control character in an artifact does not reach the log
 cp -r "$t/a1" "$t/a3"
 jq '.flow["go"].contexts |= with_entries(.key |= "c\u001b[31mx")' "$t/a3/bench-combos-go-arg/combos.json" >"$t/c.json" && mv "$t/c.json" "$t/a3/bench-combos-go-arg/combos.json"
-rm -rf "$t/bl3"; mkdir "$t/bl3"; for f in $files; do echo '{}' >"$t/bl3/$f"; done
+rm -rf "$t/bl3"; mkdir "$t/bl3"; for f in $files; do mkdir "$t/bl3/$f"; done
 env -u PR_NUMBER FROM_CI_BASELINES="$t/bl3" FROM_CI_BASE_DIR="$t/empty" scripts/bench/from-ci.sh -d "$t/a3" go >"$t/log" 2>&1 || { cat "$t/log"; die "the run with a control character failed"; }
 grep -q 'c?\[31mx' "$t/log" || { cat "$t/log"; die "the name with a control character is not printed with ? "; }
 grep -q $'\033' "$t/log" && die "an escape character reached the log"
