@@ -818,6 +818,9 @@ jobs:
             dir: dyn
           - lang: rust
             dir: dyn
+          # the nest contexts (the callee reached through two contexts, one in the other): Go only (rivus-bench v0.33.0)
+          - lang: go
+            dir: nest
     env:
       BENCH_LANGS: ${{ matrix.lang }}
       BENCH_COMBOS_DIR: ${{ matrix.dir }}

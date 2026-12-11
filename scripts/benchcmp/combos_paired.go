@@ -2,7 +2,7 @@ package main
 
 import "fmt"
 
-// The async and dyn combos (combos/<lang>/async/, combos/<lang>/dyn/; "paired" below): the callee is reached through an asynchronous context (Dart: await, then, listen, awaitfor; Go: go, chan, wg; Rust: thread, mpsc, scope). Both directions
+// The async, dyn and nest combos (combos/<lang>/async/, combos/<lang>/dyn/, combos/go/nest/; "paired" below): the callee is reached through an asynchronous context (Dart: await, then, listen, awaitfor; Go: go, chan, wg; Rust: thread, mpsc, scope). Both directions
 // are in the one directory: the fixture <fixture> is the argument direction and <fixture>--ret the return direction, each with its own driver and its own
 // line numbers, while the rows of the two are in the one truth file <fixture>.{flow,calls}.jsonl (a return row has "dir":"ret" and a cell
 // <lang>-<fixture>@<ctx>:ret). A row is therefore analysed in the unit of its direction (pairedUnit), and counted under the context "<ctx>:ret" when it is a
@@ -12,6 +12,10 @@ const (
 	// dirDyn (rivus-bench v0.31.0, v0.32.0) has the layout of the async combos: both directions in one directory, the return fixtures as <fixture>--ret.
 	// Its contexts are the calls that name no function (Go: reflect-call, reflect-method, reflect-index; Dart: dynamic-call, dynamic-fn, fn-apply; Rust: any-downcast, any-method).
 	dirDyn = "dyn"
+	// dirNest (rivus-bench v0.33.0, Go only) has the same layout: the callee is reached through two contexts, one inside the other (combos/go/nest/). Its contexts are
+	// "<outer>+<inner>" (call+generic, iface+field, closure+closure, ...: 23 pairs of the contexts that are synchronous), and a return row's context is "<outer>+<inner>:ret". The
+	// "+" is part of the name: a context is never split, and it is counted as one.
+	dirNest = "nest"
 
 	// pairedRetSuffix is what the directory of the return fixture has after the name of the fixture, and what a context of the return direction has after
 	// the context.
@@ -19,9 +23,9 @@ const (
 	pairedRetCtx    = ":ret"
 )
 
-// hasPairedDirs tells whether the direction dir keeps both of its directions (arg and ret) in one directory (dirAsync, dirDyn), the return fixtures being <fixture>--ret.
+// hasPairedDirs tells whether the direction dir keeps both of its directions (arg and ret) in one directory (dirAsync, dirDyn, dirNest), the return fixtures being <fixture>--ret.
 func hasPairedDirs(dir string) bool {
-	return dir == dirAsync || dir == dirDyn
+	return dir == dirAsync || dir == dirDyn || dir == dirNest
 }
 
 // pairedUnit is the name of the directory that a row of the direction ret (the "dir" of its tag) is analysed in.
@@ -40,7 +44,7 @@ func pairedCtx(ctx, ret string) string {
 	return ctx
 }
 
-// pairedLang gives the Lang that runs rivus on the fixtures of the direction dir (dirAsync or dirDyn) of the language l. Dart (rivus-bench v0.19.0), Go (v0.20.0: go, chan, wg) and Rust (v0.21.0: thread, mpsc, scope) have them; a language that gets them
+// pairedLang gives the Lang that runs rivus on the fixtures of the direction dir (dirAsync, dirDyn or dirNest) of the language l. Dart (rivus-bench v0.19.0), Go (v0.20.0: go, chan, wg) and Rust (v0.21.0: thread, mpsc, scope) have them; a language that gets them
 // later is one more case here, and its Lang takes the unit (a fixture or <fixture>--ret) as the fixture of every other combo.
 func pairedLang(l Lang, bench, tmp, dir string) (Lang, error) {
 	switch l.Name {
@@ -62,7 +66,7 @@ func pairedLang(l Lang, bench, tmp, dir string) (Lang, error) {
 	return Lang{}, fmt.Errorf("combos/%s/%s has a ground truth, and benchcmp does not know how to run its fixtures yet", l.Name, dir)
 }
 
-// pairedPart is one analysis of a fixture of the paired combos (async, dyn): the rows of one direction (its unit is named by pairedUnit).
+// pairedPart is one analysis of a fixture of the paired combos (async, dyn, nest): the rows of one direction (its unit is named by pairedUnit).
 type pairedPart struct {
 	unit    string
 	keep    []Truth

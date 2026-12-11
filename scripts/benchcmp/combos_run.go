@@ -19,7 +19,7 @@ import (
 type ComboRow struct {
 	Row
 	Ctx, Combo string
-	// Dir is the direction of the combo: dirArg, dirRet, dirXmod, dirAsync or dirDyn.
+	// Dir is the direction of the combo: dirArg, dirRet, dirXmod, dirAsync, dirDyn or dirNest.
 	Dir string
 }
 
@@ -65,7 +65,7 @@ func readComboTags(b []byte) ([]comboTag, error) {
 // comboResult is what the measurement of the combos gives for one language.
 type comboResult struct {
 	Lang string
-	// Dir is dirArg, dirRet, dirXmod, dirAsync or dirDyn: each direction of a language is a result of its own (Key: "go:ret", "go:xmod", "go:async", "go:dyn"), counted and guarded apart from the argument one.
+	// Dir is dirArg, dirRet, dirXmod, dirAsync, dirDyn or dirNest: each direction of a language is a result of its own (Key: "go:ret", "go:xmod", "go:async", "go:dyn"), counted and guarded apart from the argument one.
 	Dir   string
 	Rows  []ComboRow
 	Calls []ComboCallRow

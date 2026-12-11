@@ -72,3 +72,45 @@ func TestDynKeysAndRoot(t *testing.T) {
 		t.Errorf("swift: %v", err)
 	}
 }
+
+// The direction nest (rivus-bench v0.33.0, Go only) is read from combos/go/nest and kept as "go:nest". Its contexts are "<outer>+<inner>": the "+" is part of the
+// name, so a context is never split, and the rows of the return direction are counted under "<outer>+<inner>:ret", a context of their own.
+func TestNestKeysAndContexts(t *testing.T) {
+	if k := (comboResult{Lang: "go", Dir: dirNest}).Key(); k != "go:nest" {
+		t.Errorf("key: %q", k)
+	}
+	if baseLang("go:nest") != "go" || keyDir("go:nest") != "nest" {
+		t.Error("baseLang or keyDir")
+	}
+	if got := comboRoot("b", "go", dirNest); got != filepath.Join("b", "combos", "go", "nest") {
+		t.Errorf("comboRoot = %s", got)
+	}
+	if d, err := parseComboDirs("nest"); err != nil || len(d) != 1 || d[0] != dirNest {
+		t.Errorf("-dir nest: %v %v", d, err)
+	}
+	if truthFixture("x--ret", dirNest) != "x" || truthFixture("x", dirNest) != "x" {
+		t.Error("truthFixture")
+	}
+	if got := pairedCtx("call+generic", dirRet); got != "call+generic:ret" {
+		t.Errorf("pairedCtx ret = %q", got)
+	}
+	if got := pairedCtx("closure+closure", dirArg); got != "closure+closure" {
+		t.Errorf("pairedCtx arg = %q", got)
+	}
+	keep := []Truth{{ID: "go-assignstmt--define@call+generic"}, {ID: "go-assignstmt--define@call+generic:ret"}}
+	tags := []comboTag{{Ctx: "call+generic"}, {Ctx: "call+generic", Dir: "ret"}}
+	parts := splitPaired("assignstmt--define", keep, tags, nil, nil)
+	if len(parts) != 2 || parts[0].unit != "assignstmt--define" || parts[1].unit != "assignstmt--define--ret" ||
+		parts[0].keepTag[0].Ctx != "call+generic" || parts[1].keepTag[0].Ctx != "call+generic:ret" {
+		t.Errorf("parts: %+v", parts)
+	}
+	if !hasPairedDirs(dirNest) {
+		t.Error("nest keeps both directions in one directory")
+	}
+	if got := goComboLang(dirNest); got.Name != "go" {
+		t.Errorf("goComboLang(nest) = %+v", got)
+	}
+	if _, err := pairedLang(Lang{Name: "swift"}, t.TempDir(), t.TempDir(), dirNest); err == nil || !strings.Contains(err.Error(), "combos/swift/nest") {
+		t.Errorf("swift: %v", err)
+	}
+}
