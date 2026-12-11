@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/yagihash/rivus/internal/frontend/goir"
 	"github.com/yagihash/rivus/internal/ir"
@@ -398,7 +399,9 @@ func (o *analyzeOpts) runExtractor(lang string) (*ir.Program, error) {
 	if err != nil {
 		return nil, err
 	}
+	t0 := time.Now()
 	prog, err := readExtracted(lang, out)
+	o.extractMetrics.addRead(time.Since(t0))
 	if err != nil {
 		return nil, o.withExtractorPath(lang, err)
 	}
@@ -417,6 +420,7 @@ func (o *analyzeOpts) runExtractorSpill(lang string) (*ir.Program, *irspill.Disk
 		err  error
 	}
 	done := make(chan read, 1)
+	t0 := time.Now()
 	go func() {
 		prog, disk, err := readSpill(pr)
 		io.Copy(io.Discard, pr) // the extractor is not left to block on a pipe that nobody reads
@@ -425,6 +429,7 @@ func (o *analyzeOpts) runExtractorSpill(lang string) (*ir.Program, *irspill.Disk
 	_, runErr := o.extractInto(lang, pw)
 	pw.Close()
 	r := <-done
+	o.extractMetrics.addRead(time.Since(t0))
 	if runErr != nil {
 		if r.disk != nil {
 			r.disk.Release()
@@ -444,6 +449,18 @@ func (o *analyzeOpts) extractRaw(lang string) ([]byte, error) {
 
 // extractInto is extractRaw; with w, the stream goes to w as the extractor writes it and nothing is returned.
 func (o *analyzeOpts) extractInto(lang string, w io.Writer) ([]byte, error) {
+	t0 := time.Now()
+	var cw *countWriter
+	if w != nil {
+		cw = &countWriter{w: w}
+		w = cw
+	}
+	out, err := o.extractIntoUnmeasured(lang, w)
+	o.extractMetrics.add(time.Since(t0), int64(len(out))+cw.count())
+	return out, err
+}
+
+func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, error) {
 	if lang == langRust && !o.hostExec() {
 		o.rustIsolation = &report.Isolation{Mode: "sandbox", Detail: "the build scripts and the macros of the project ran under " + sandboxDesc + ": no network while it was built (the fetch stage has one, and runs no code of the project), no files but the project, its dependencies and a work directory"}
 		return o.rawRustIsolated(w)

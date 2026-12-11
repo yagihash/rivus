@@ -19,6 +19,9 @@ type Run struct {
 	DurationMS      int64 `json:"duration_ms"`       // stats.duration_ms of rivus
 	WallMS          int64 `json:"wall_ms"`           // the process, seen from outside
 	PeakMemoryBytes int64 `json:"peak_memory_bytes"` // summary.memory_peak_bytes of rivus
+	// stats.extractor_ms and stats.read_ms: the time of the extractor processes and of rivus taking the stream in (Dart and Rust only; they overlap with the IR on disk).
+	ExtractorMS *int64 `json:"extractor_ms,omitempty"`
+	ReadMS      *int64 `json:"read_ms,omitempty"`
 	// Of the shapes of Dart and Rust only (the wall time of the command; see graph.go): rivus index, rivus graph callers, rivus graph path.
 	// Pointers: nil is "not a run that pulls a graph" (the fields are left out); 0 is a measured 0 ms and stays in the JSON.
 	IndexMS   *int64 `json:"index_ms,omitempty"`
@@ -73,6 +76,14 @@ func parseOutput(b []byte, metrics []string) (Run, error) {
 	}
 	if raw, ok := doc.Stats["duration_ms"]; ok {
 		_ = json.Unmarshal(raw, &r.DurationMS)
+	}
+	for key, dst := range map[string]**int64{"extractor_ms": &r.ExtractorMS, "read_ms": &r.ReadMS} {
+		if raw, ok := doc.Stats[key]; ok {
+			var v int64
+			if json.Unmarshal(raw, &v) == nil {
+				*dst = &v
+			}
+		}
 	}
 	return r, nil
 }

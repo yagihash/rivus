@@ -230,7 +230,13 @@ func (e *Engine) collect(st Stats) *Result {
 			res.Findings = append(res.Findings, f)
 		}
 	}
+	res.Stats.FindingsBuilt = len(res.Findings)
 	res.Findings = e.mergeParamSources(res.Findings)
+	for _, f := range res.Findings {
+		for _, p := range f.Paths {
+			res.Stats.PathStepsTotal += len(p.Steps)
+		}
+	}
 	sort.SliceStable(res.Findings, func(i, j int) bool {
 		a, b := res.Findings[i], res.Findings[j]
 		// the findings that went through no group solved at depth 0 come first; inside each, the order is the same

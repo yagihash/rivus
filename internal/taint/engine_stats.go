@@ -70,6 +70,17 @@ type Stats struct {
 	SummarySteps   int    `json:"summary_steps"`
 	LargestSummary string `json:"largest_summary,omitempty"`
 	LargestElems   int    `json:"largest_summary_elems,omitempty"`
+	// FindingsBuilt is the number of findings the engine assembled (before the findings of a parameter were merged and before
+	// -categories filtered), and PathStepsTotal the sum of the steps of the paths the findings keep. They do not depend on the clock or on
+	// the order of the workers: recorded by the scale watch to compare a change before and after, never gated.
+	FindingsBuilt  int `json:"findings_built"`
+	PathStepsTotal int `json:"path_steps_total"`
+	// IRBytes is the size of the stream of IR the extractors wrote, ExtractorMilli the time of the extractor processes and ReadMilli
+	// the time of the core to take the stream in (the two overlap when the IR goes to disk). Only a run that ran an extractor of
+	// Dart or Rust has them; the times are a clock.
+	IRBytes        int64 `json:"ir_bytes,omitempty"`
+	ExtractorMilli int64 `json:"extractor_ms,omitempty"`
+	ReadMilli      int64 `json:"read_ms,omitempty"`
 	// OutWidenedFuncs and OutWidenedOutputs: the functions whose final summary has an output that was widened
 	// (more than 24 elements, the parts of a parameter merged into the whole of it), and how many such outputs
 	// there are (the out_limit record).

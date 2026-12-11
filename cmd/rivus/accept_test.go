@@ -28,7 +28,7 @@ import (
 var machineSummaryKeys = []string{"memory_peak_bytes", "memory_limit_exceeded", "gc_cpu_fraction", "live_heap_max_bytes"}
 
 // machineStatsKeys are the clocks in the stats.
-var machineStatsKeys = []string{"duration_ms", "dep_spent_ms", "own_spent_ms"}
+var machineStatsKeys = []string{"duration_ms", "dep_spent_ms", "own_spent_ms", "extractor_ms", "read_ms"}
 
 // acceptResult is what an analysis gave, by item. Each item is the JSON of it with the keys in order.
 type acceptResult struct {
