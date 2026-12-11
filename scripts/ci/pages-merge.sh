@@ -86,13 +86,8 @@ merged_summary "$out/summary.md" "${flow[@]/%//summary.md}"
 # the combos: the section of each (summary.md of bench-combos has the header, then the section of the combos)
 concat "$out/combo-rows.tsv" combo-rows.tsv "${combos[@]}"
 concat "$out/combo-calls.tsv" combo-calls.tsv "${combos[@]}"
-combo_json() {
-  jq -s 'def u($k): [.[][$k] // []] | add | unique;
-    {rivus_flags: .[0].rivus_flags, languages: u("languages"), no_truth: u("no_truth"),
-     flow: (map(.flow // {}) | add), calls: ([.[].calls // empty] | if length > 0 then add else null end), out_of_scope: (map(.out_of_scope // {}) | add)}' "$@"
-}
 for d in "${combos[@]}"; do need "$d/combos.json"; done
-combo_json "${combos[@]/%//combos.json}" >"$out/combos.json"
+merge_json "${combos[@]/%//combos.json}" >"$out/combos.json"
 # one section for all the combos, not one per job: the jobs of the three directions each print the whole section (title, text, tables), so the title, the text and the
 # heads of the tables come from the first and every job adds its notes (the "- <lang>(<dir>): ..." lines) and its rows of each table (languages in order, arg before ret before xmod before async before dyn before nest)
 # combo_rest <summary.md> <job>: the sections after the combos' own (the ratchet of the job), kept whole for every job; the job (language and direction) is added to each
@@ -132,21 +127,16 @@ fi
 concat "$out/default/rows.tsv" rows.tsv "${dflt_rows[@]}"
 concat "$out/default/combo-rows.tsv" combo-rows.tsv "${dflt_combos[@]}"
 for d in "${dflt_combos[@]}"; do need "$d/combos.json"; done
-combo_json "${dflt_combos[@]/%//combos.json}" >"$out/default/combos.json"
+merge_json "${dflt_combos[@]/%//combos.json}" >"$out/default/combos.json"
 merged_summary "$out/default/summary.md" "${dflt[@]/%//summary.md}"
 # the programs (benchcmp programs, one job a language): the rows and the counts of every language, and those of the default flags
 mkdir -p "$out/programs/default"
 concat "$out/programs/rows.tsv" rows.tsv "${progs[@]}"
 concat "$out/programs/calls.tsv" calls.tsv "${progs[@]}"
 concat "$out/programs/default/rows.tsv" rows.tsv "${progs[@]/%//default}"
-programs_json() {
-  jq -s 'def u($k): [.[][$k] // []] | add | unique;
-    {rivus_flags: .[0].rivus_flags, languages: u("languages"), no_truth: u("no_truth"),
-     flow: (map(.flow // {}) | add), calls: ([.[].calls // empty] | if length > 0 then add else null end), out_of_scope: (map(.out_of_scope // {}) | add)}' "$@"
-}
 for d in "${progs[@]}"; do need "$d/programs.json"; need "$d/default/programs.json"; need "$d/default/summary.md"; done
-programs_json "${progs[@]/%//programs.json}" >"$out/programs/programs.json"
-programs_json "${progs[@]/%//default/programs.json}" >"$out/programs/default/programs.json"
+merge_json "${progs[@]/%//programs.json}" >"$out/programs/programs.json"
+merge_json "${progs[@]/%//default/programs.json}" >"$out/programs/default/programs.json"
 merged_summary "$out/programs/summary.md" "${progs[@]/%//summary.md}"
 merged_summary "$out/programs/default/summary.md" "${progs[@]/%//default/summary.md}"
 # the std functions (benchcmp std, one job for every language): as they are

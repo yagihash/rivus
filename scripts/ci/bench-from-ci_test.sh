@@ -77,4 +77,12 @@ rm -rf "$t/bl3"; mkdir "$t/bl3"; for f in $files; do mkdir "$t/bl3/$f"; done
 env -u PR_NUMBER FROM_CI_BASELINES="$t/bl3" FROM_CI_BASE_DIR="$t/empty" scripts/bench/from-ci.sh -d "$t/a3" go >"$t/log" 2>&1 || { cat "$t/log"; die "the run with a control character failed"; }
 grep -q 'c?\[31mx' "$t/log" || { cat "$t/log"; die "the name with a control character is not printed with ? "; }
 grep -q $'\033' "$t/log" && die "an escape character reached the log"
+# the jobs of two languages are one document: both languages stay after merge_json (shared with pages-merge.sh), for combos and programs
+for k in combos programs; do
+  for l in go dart; do
+    mkdir -p "$t/m/$l"
+    printf '{"rivus_flags":["-numeric-taint"],"languages":["%s"],"no_truth":[],"flow":{"%s":{"rows":1}},"calls":{"%s":{"total":{"lines":1}}},"out_of_scope":{"%s":0}}\n' "$l" "$l" "$l" "$l" >"$t/m/$l/$k.json"
+  done
+  [ "$(merge_json "$t/m/go/$k.json" "$t/m/dart/$k.json" | jq -c '[(.languages | sort), (.flow | keys | sort), (.calls | keys | sort), (.out_of_scope | keys | sort)]')" = '[["dart","go"],["dart","go"],["dart","go"],["dart","go"]]' ] || die "merge_json lost a language ($k)"
+done
 echo "bench-from-ci_test: ok" >&2
