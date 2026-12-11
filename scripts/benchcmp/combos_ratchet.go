@@ -238,7 +238,7 @@ func CheckCombosRatchet(base CombosRatchetFile, now comboMeasured, langs []strin
 	return checkCombosRatchetDir(base, now, langs, "both")
 }
 
-// checkCombosRatchetDir is CheckCombosRatchet for a job that measures one direction (dir: arg, ret, xmod, async, dyn; both is every one): with a direction other than arg, langs are
+// checkCombosRatchetDir is CheckCombosRatchet for a job that measures one direction (dir: arg, ret, xmod, async, dyn, nest; both is every one): with a direction other than arg, langs are
 // read as that direction of each ("go" is "go:ret"), with arg the other directions are not added to them.
 func checkCombosRatchetDir(base CombosRatchetFile, now comboMeasured, langs []string, dir string) []string {
 	var bad []string
@@ -297,7 +297,7 @@ func combosRatchetMain(args []string, stdout, stderr io.Writer) int {
 	baseBaseline := fs.String("base", "", "the baseline of the base of the pull request: check that -baseline is not worse than it (no -counts)")
 	loosenPath := addLoosenFlag(fs)
 	warn := fs.Bool("warn", false, "with -base: a baseline that is worse is a warning, not a failure")
-	dirFlag := fs.String("dir", "both", "with -langs: check only this direction of them (arg, ret, xmod, async, dyn or both; the job that measured only that direction)")
+	dirFlag := fs.String("dir", "both", "with -langs: check only this direction of them (arg, ret, xmod, async, dyn, nest or both; the job that measured only that direction)")
 	langsFlag := fs.String("langs", "", "check only these languages (comma-separated; a job that measures a subset of them)")
 	def := fs.Bool("default-flags", false, "-counts is a combos.json of the default flags (benchcmp combos -default-flags): check or update the side flow_default")
 	if err := fs.Parse(args); err != nil {

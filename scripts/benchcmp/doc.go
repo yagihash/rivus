@@ -6,14 +6,14 @@ benchcmp compares the output of `rivus analyze` and `rivus graph calls` with the
 	benchcmp -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-tsv rows.tsv] [-summary summary.md]   run rivus on the fixtures (RIVUS_BENCH is the default of -bench)
 	benchcmp -truth <rivus-bench>/truth/go -results <dir> -bench <rivus-bench> [-tsv ...]                   compare outputs of rivus that were saved
 	benchcmp calls -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-tsv FILE] [-summary FILE] [-json FILE]   the calls
-	benchcmp combos -bench <rivus-bench> [-rivus rivus] [-lang go,dart] [-dir arg|ret|xmod|async|dyn|both] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]
+	benchcmp combos -bench <rivus-bench> [-rivus rivus] [-lang go,dart] [-dir arg|ret|xmod|async|dyn|nest|both] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]
 	benchcmp programs -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]
 	benchcmp std -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-tsv FILE] [-json FILE] [-summary FILE]
 	benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baseline.json] [-langs L] [-update]
 	benchcmp ratchet -base <baseline.json of the base> [-baseline ...] [-warn [-rows rows.tsv]]
 	benchcmp calls-ratchet -counts calls.json [-baseline scripts/bench/calls-baseline.json] [-langs L] [-update]
 	benchcmp calls-ratchet -base <calls-baseline.json of the base> [-baseline ...] [-warn]
-	benchcmp combos-ratchet -counts combos.json [-baseline scripts/bench/combos-baseline.json] [-langs L] [-dir arg|ret|xmod|async|dyn] [-default-flags] [-update]
+	benchcmp combos-ratchet -counts combos.json [-baseline scripts/bench/combos-baseline.json] [-langs L] [-dir arg|ret|xmod|async|dyn|nest] [-default-flags] [-update]
 	benchcmp combos-ratchet -base <combos-baseline.json of the base> [-baseline ...] [-warn]
 	benchcmp programs-ratchet -counts programs.json [-baseline scripts/bench/programs-baseline.json] [-langs L] [-default-flags] [-update]
 	benchcmp programs-ratchet -base <programs-baseline.json of the base> [-baseline ...] [-warn]

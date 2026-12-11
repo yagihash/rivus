@@ -26,7 +26,7 @@ case "$combos" in
   with | without | only) ;;
   *) echo "error: BENCH_COMBOS must be with, without or only" >&2; exit 1 ;;
 esac
-# BENCH_COMBOS_DIR (default both): the direction of the combos to measure, arg, ret, xmod, async or dyn (CI measures each in a job of its own: scripts/ci/bench-combos-measure.sh)
+# BENCH_COMBOS_DIR (default both): the direction of the combos to measure, arg, ret, xmod, async, dyn or nest (CI measures each in a job of its own: scripts/ci/bench-combos-measure.sh)
 combos_dir=${BENCH_COMBOS_DIR:-both}
 source scripts/ci/combo-dirs.sh # combo_dirs_all: the one list of the directions
 combo_dir_ok "$combos_dir" || { echo "error: BENCH_COMBOS_DIR must be both or one of: $(combo_dirs_all | tr '\n' ' ')" >&2; exit 1; }

@@ -32,7 +32,7 @@ const (
 
 // comboDirs is every direction of the combos: the one list that the rest of benchcmp (-dir, runCombos, the keys of the ratchet) takes them from. scripts/ci/combo-dirs.sh
 // (combo_dirs_all) keeps the same list for the shell scripts of CI; combos_dirs_test.go fails when the two differ.
-var comboDirs = []string{dirArg, dirRet, dirXmod, dirAsync, dirDyn}
+var comboDirs = []string{dirArg, dirRet, dirXmod, dirAsync, dirDyn, dirNest}
 
 // keyedDirs are the directions that a key names ("<lang>:<dir>", see dirKey): every one but dirArg, whose key is the language itself.
 func keyedDirs() []string { return comboDirs[1:] }
@@ -44,6 +44,9 @@ func comboRoot(bench, lang, dir string) string {
 	}
 	if dir == dirDyn {
 		return filepath.Join(comboDir(bench, lang), "dyn")
+	}
+	if dir == dirNest {
+		return filepath.Join(comboDir(bench, lang), "nest")
 	}
 	if dir == dirXmod {
 		return filepath.Join(comboDir(bench, lang), "xmod")
@@ -112,6 +115,8 @@ func goComboLang(direction string) Lang {
 				root = "combos/go/async/fixtures"
 			case dirDyn:
 				root = "combos/go/dyn/fixtures"
+			case dirNest:
+				root = "combos/go/nest/fixtures"
 			}
 			return render("rules", goComboRulesTmpl, struct{ Package string }{path.Join(modulePath, root, fixture)})
 		},

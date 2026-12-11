@@ -1,5 +1,5 @@
 # The release of rivus-bench (github.com/yagihash/rivus-bench) that the measurement of the flow of values uses: the ONE place that fixes it.
 # scripts/bench/fetch.sh reads the 40-digit commit (the last line; the tag above it is for people and Renovate); Renovate moves the tag and the commit together to the newest release tag (renovate.json, the custom manager of this file). Keep the three lines as they are.
 # renovate: datasource=git-tags depName=https://github.com/yagihash/rivus-bench versioning=semver
-v0.32.0
-562f6a991fc7ce1f182f215208bd8b3addc99252
+v0.33.0
+32bcc71da009728d21e9f79598cd7a51a3101fa8

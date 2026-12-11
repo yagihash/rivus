@@ -13,7 +13,7 @@
 # BENCH_FLOW_FLAGS=default (scripts/ci/bench-flow-default.sh) checks a combos.json of the default flags (the flow rows of type string, without -numeric-taint and
 # without the calls) against the side flow_default of the same baseline (`benchcmp combos-ratchet -default-flags`); a language with no row of type string in
 # this rivus-bench (Rust before its G13-STR) is said, not failed.
-# BENCH_COMBOS_BASELINE names the baseline (for the test). BENCH_COMBOS_DIR (both, arg, ret, xmod, async or dyn; default both) is the direction the job measured (the jobs of
+# BENCH_COMBOS_BASELINE names the baseline (for the test). BENCH_COMBOS_DIR (both, arg, ret, xmod, async, dyn or nest; default both) is the direction the job measured (the jobs of
 # bench-combos in ci.yml measure one each): only that direction is checked, `benchcmp combos-ratchet -dir`, and a pass must name every language in it.
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}

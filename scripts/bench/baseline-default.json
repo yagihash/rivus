@@ -2,7 +2,7 @@
   "dart": {
     "silent_miss": 0,
     "false_positive": 0,
-    "match": 257,
+    "match": 259,
     "match_caveat": 12
   },
   "go": {
