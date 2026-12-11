@@ -36,7 +36,7 @@ func TestDartDynamicCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := regexp.MustCompile(`(?m)^void (\w+)\(`).FindAllStringSubmatch(string(src), -1)
-	if len(names) < 14 {
+	if len(names) < 18 {
 		t.Fatalf("the case functions were not found: %d", len(names))
 	}
 	words := strings.Fields(dart)

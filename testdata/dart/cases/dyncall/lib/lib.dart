@@ -4,8 +4,9 @@
 // find yet (KNOWN MISS: the test pins that there is no finding); one that ends in FpC has no flow but is reported now (KNOWN FALSE
 // POSITIVE: the test pins that there is a finding). Why, in the IR (cmd/rivus/dart_dyncall_test.go pins it): the extractor lowers
 // `d.m(x)` to dart:core#dynamic.invoke, which does not carry the name `m` and has no candidates, so no edge reaches `m` and what it
-// returns is taken to come from the arguments; `Function.apply` has a model (calls of arg0 with the elements of arg1), so the function it is given is called with an
-// implicit std-callback edge, and what it returns is what the call returns.
+// returns is taken to come from the arguments; `Function.apply` has a model (calls of arg0 with the
+// elements of arg1 and the values of arg2), so the function it is given is called with an implicit std-callback edge, and what it
+// returns is what the call returns.
 
 String source() => 'tainted';
 void sink(String s) {}
@@ -22,6 +23,16 @@ class Holder {
   String same(String s) => s;
   String fixed(String s) => 'constant';
 }
+
+void sinkNamed({String s = ''}) {
+  sink(s);
+}
+
+void sinkMixed(String p, {String s = ''}) {
+  sink(s);
+}
+
+String retNamed({String s = ''}) => s;
 
 void sinkFn(String s) {
   sink(s);
@@ -105,4 +116,23 @@ void applyRetF() {
 // the callee returns a constant, and the model says the call returns what the callee returns
 void applyRetC() {
   sink(Function.apply(fixedFn, [source()]) as String);
+}
+
+// namedArguments: a value in the map reaches the named parameter (the model gives arg2[] to parameter 0 and 1)
+void applyNamedF() {
+  Function.apply(sinkNamed, [], {#s: source()});
+}
+
+void applyMixedF() {
+  Function.apply(sinkMixed, ['p'], {#s: source()});
+}
+
+void applyNamedRetF() {
+  sink(Function.apply(retNamed, [], {#s: source()}) as String);
+}
+
+// the positional list is not a literal: it is held in a variable
+void applyVarF() {
+  final args = [source()];
+  Function.apply(sinkFn, args);
 }
