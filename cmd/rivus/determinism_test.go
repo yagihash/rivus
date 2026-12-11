@@ -35,7 +35,7 @@ func stable(t *testing.T, out []byte) []byte {
 		t.Fatal(err)
 	}
 	if st, ok := rep["stats"].(map[string]any); ok {
-		for _, k := range []string{"duration_ms", "dep_spent_ms", "own_spent_ms"} {
+		for _, k := range []string{"duration_ms", "dep_spent_ms", "own_spent_ms", "extractor_ms", "read_ms"} {
 			delete(st, k)
 		}
 		// slowest_funcs (-pass-stats) is a list of the slowest functions by the clock
