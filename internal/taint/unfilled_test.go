@@ -45,3 +45,25 @@ func TestUnfilledReadOfAnObjectKeptHereIsNotSaid(t *testing.T) {
 		}
 	}
 }
+
+// A reader of a cell of an object that the function made and handed out through something the result element does not name (a
+// field of the result, a parameter, a global) is said: whoever reaches that cell afterwards can fill it, and the summary does
+// not carry the sink back to them. The object that nobody else reaches is not said (unfilledreader's keep).
+func TestUnfilledReadIsSaidWhereTheObjectIsHandedOut(t *testing.T) {
+	res, _ := runCase(t, "unfilledreader")
+	said := map[string]bool{}
+	for _, u := range res.Uncertainties {
+		if u.Kind == KindConcurrency && strings.Contains(u.Detail, "holds nothing yet") {
+			said[u.Func] = true
+		}
+	}
+	const pkg = "(*example.com/cases/cases/unfilledreader."
+	for _, form := range []string{"viaResult", "viaArg", "viaGlobal"} {
+		if !said[pkg+form+").run"] {
+			t.Errorf("no note on the reader of the object handed out by %s", form)
+		}
+	}
+	if said[pkg+"kept).run"] {
+		t.Error("a note on the reader of an object that nobody else reaches")
+	}
+}
