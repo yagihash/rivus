@@ -288,6 +288,20 @@ fn into_iter_receiver(func: &str) -> Option<&str> {
 /// trait, and so does every other method. `func` is the name of the resolved
 /// instance, `<RECEIVER as TRAIT>::into_iter`.
 fn typed_symbol(func: &str, def_name: &str) -> Option<String> {
+    // the clone of an `Arc` or an `Rc` is the same storage (the models say it of these two and not of every `Clone::clone`)
+    if def_name == "std::clone::Clone::clone" {
+        let recv = match func.find(" for ") {
+            Some(at) if func.contains("::<impl ") => func[at + 5..].strip_suffix(">::clone").map(str::trim),
+            _ => into_iter_receiver(func),
+        }?;
+        let base = recv.split('<').next().unwrap_or("").trim();
+        return match base {
+            "std::sync::Arc" | "alloc::sync::Arc" | "Arc" => Some("std::sync::Arc::clone".to_string()),
+            "std::rc::Rc" | "alloc::rc::Rc" | "Rc" => Some("std::rc::Rc::clone".to_string()),
+            // default-ok: not syntax: any other type keeps the trait's symbol, and the model of `Clone::clone` says what it does
+            _ => None,
+        };
+    }
     if def_name != "std::iter::IntoIterator::into_iter" {
         return None;
     }
@@ -2190,6 +2204,15 @@ mod typed_symbol_tests {
         let f = "<&mut std::vec::Vec<u8> as std::iter::IntoIterator>::into_iter";
         assert_eq!(typed_symbol(f, "std::iter::Iterator::next"), None);
         assert_eq!(typed_symbol("std::vec::Vec::len", INTO_ITER), None);
+    }
+
+    #[test]
+    fn the_clone_of_an_arc_or_an_rc_is_typed_and_no_other() {
+        let clone = "std::clone::Clone::clone";
+        assert_eq!(typed_symbol("<std::sync::Arc<T> as std::clone::Clone>::clone", clone), Some("std::sync::Arc::clone".to_string()));
+        assert_eq!(typed_symbol("<alloc::rc::Rc<T> as core::clone::Clone>::clone", clone), Some("std::rc::Rc::clone".to_string()));
+        assert_eq!(typed_symbol("<std::vec::Vec<T> as std::clone::Clone>::clone", clone), None);
+        assert_eq!(typed_symbol("<std::option::Option<std::sync::Arc<T>> as std::clone::Clone>::clone", clone), None);
     }
 }
 
