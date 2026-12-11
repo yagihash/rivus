@@ -18,8 +18,8 @@ set -euo pipefail
 GO_VERSION=1.27.5
 DART_VERSION=3.13.6
 # sha256 of go${GO_VERSION}.linux-<arch>.tar.gz (go.dev/dl) and dartsdk-linux-<arch>-release.zip (the .sha256sum next to it in dart-archive)
-GO_SHA256_amd64=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
-GO_SHA256_arm64=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92
+GO_SHA256_amd64=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+GO_SHA256_arm64=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
 DART_SHA256_x64=f80780c01ade17b789cf4dc2425d662f63bdd40eceda53b36c0d46af650de41b
 DART_SHA256_arm64=73753a2e009505a2ba0d0c0bd449e248001a01984c805a3fcc19671dbb9616b1
 
