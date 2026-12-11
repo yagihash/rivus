@@ -186,7 +186,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	if o.verbose {
 		fmt.Fprintf(os.Stderr, "rivus: %d distinct strings in the elements\n", taint.InternedStrings())
 		if m := o.extractMetrics; m.irBytes > 0 {
-			fmt.Fprintf(os.Stderr, "rivus: extractor: %d bytes of IR, extractor %d ms, rivus read %d ms\n", m.irBytes, m.extractor.Milliseconds(), m.read.Milliseconds())
+			fmt.Fprintf(os.Stderr, "rivus: extractor: %s\n", m.summary())
 		}
 	}
 	if o.lockProf != "" {

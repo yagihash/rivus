@@ -304,13 +304,15 @@ sr='{"n":%d,"work":{"adds_total":%d,"reanalyses":%d},"duration_ms":%d,"wall_ms":
   printf '{"time":"2026-01-01T00:00:00Z","go_version":"go1.27","workers":1,"ok":true,"failures":[],"elapsed_seconds":42,"shapes":['
   printf '{"name":"scc","param":"ring","gate":["adds_total"],"max_ratio":2.5,"runs":[%s,%s,%s],' "$(printf "$sr" 200 1000 100 5 50 16000000)" "$(printf "$sr" 400 2000 200 9 60 17000000)" "$(printf "$sr" 800 4100 400 17 70 20000000)"
   printf '"ratios":[{"metric":"adds_total","from_n":200,"to_n":400,"from":1000,"to":2000,"ratio":2,"gated":true,"limit":2.5,"ok":true},{"metric":"adds_total","from_n":400,"to_n":800,"from":2000,"to":4100,"ratio":2.05,"gated":true,"limit":2.5,"ok":true},{"metric":"reanalyses","from_n":200,"to_n":400,"from":100,"to":200,"ratio":2,"gated":false,"ok":true}]}'
-  printf ',{"name":"dart-chain","param":"n","lang":"dart","gate":["adds_total"],"max_ratio":2.5,"runs":[%s,%s],"ratios":[]}' "$(printf "$sr" 100 800 100 5 50 16000000 | sed 's/}$/,"index_ms":400,"graph_callers_ms":12,"graph_path_ms":9}/')" "$(printf "$sr" 200 1600 200 9 60 17000000 | sed 's/}$/,"index_ms":500,"graph_callers_ms":15,"graph_path_ms":11}/')"
+  printf ',{"name":"dart-chain","param":"n","lang":"dart","gate":["adds_total"],"max_ratio":2.5,"runs":[%s,%s],"ratios":[]}' "$(printf "$sr" 100 800 100 5 50 16000000 | sed 's/}$/,"index_ms":400,"graph_callers_ms":12,"graph_path_ms":9}/')" "$(printf "$sr" 200 1600 200 9 60 17000000 | sed 's/}$/,"index_ms":500,"graph_callers_ms":15,"graph_path_ms":11,"extractor_ms":321,"read_ms":45}/')"
   printf ',{"name":"rust-chain","param":"n","lang":"rust","gate":["adds_total"],"max_ratio":2.5,"runs":[%s,%s],"ratios":[]}' "$(printf "$sr" 100 800 100 5 50 16000000 | sed 's/}$/,"index_ms":300,"graph_callers_ms":7,"graph_path_ms":6}/')" "$(printf "$sr" 200 1600 200 9 60 17000000 | sed 's/}$/,"index_ms":350,"graph_callers_ms":8,"graph_path_ms":7}/')"
   printf ']}\n'
 } > "$t/sc/scale/scale.json"
 scripts/ci/pages-build.sh "$t/sc" "$t/site" >/dev/null 2>&1 || die "an artifact with a scale failed"
 check "scale in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.shapes[0].runs[2].work.adds_total' "$t/site/history.jsonl")" 4100
 check "the time of index of a Dart shape in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.shapes[1] | [.lang, .runs[1].index_ms, .runs[1].graph_path_ms]' "$t/site/history.jsonl")" '["dart",500,11]'
+check "extractor_ms and read_ms of a Dart run in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.shapes[1].runs | [.[1].extractor_ms, .[1].read_ms, (.[0] | has("extractor_ms"))]' "$t/site/history.jsonl")" '[321,45,false]'
+grep -q '<td class="r">321</td><td class="r">45</td>' "$t/site/index.html" || die "no extractor_ms and read_ms columns in the page"
 check "a Go shape has no lang and no index in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.shapes[0] | [has("lang"), (.runs[0] | has("index_ms"))]' "$t/site/history.jsonl")" '[false,false]'
 grep -q 'dart-chain' "$t/site/index.html" || die "no Dart shape in the page"
 check "the time of index of a Rust shape in the history" "$(jq -c 'select(.rivus == "eeee") | .scale.shapes[2] | [.lang, .runs[1].index_ms, .runs[1].graph_path_ms]' "$t/site/history.jsonl")" '["rust",350,7]'

@@ -420,16 +420,21 @@ func (o *analyzeOpts) runExtractorSpill(lang string) (*ir.Program, *irspill.Disk
 		err  error
 	}
 	done := make(chan read, 1)
-	t0 := time.Now()
+	// read_ms is the time the core spent decoding, not the time it waited for the extractor to write: the wait is
+	// taken out (it is extractor_ms).
+	tr := &waitReader{r: pr}
+	var decode time.Duration
 	go func() {
-		prog, disk, err := readSpill(pr)
+		t0 := time.Now()
+		prog, disk, err := readSpill(tr)
+		decode = time.Since(t0) - tr.waited
 		io.Copy(io.Discard, pr) // the extractor is not left to block on a pipe that nobody reads
 		done <- read{prog, disk, err}
 	}()
 	_, runErr := o.extractInto(lang, pw)
 	pw.Close()
 	r := <-done
-	o.extractMetrics.addRead(time.Since(t0))
+	o.extractMetrics.addRead(decode)
 	if runErr != nil {
 		if r.disk != nil {
 			r.disk.Release()

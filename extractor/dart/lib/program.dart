@@ -166,7 +166,7 @@ class Program {
 
   void noteGlobal(String name, String type, Pos pos) => globals.putIfAbsent(name, () => (type, pos));
 
-  // What [candidates] reads, kept until [classes] or [bodies] (and so [methods], which only grows with [bodies]) change:
+  // What [candidates] reads, kept until [classes] or [bodies] (and so [methods], which only grows when [bodies] does: [_noteBody] adds to it only for a body it added) change:
   // a call site asks it several times, and each ask used to walk every class and compare keys of strings.
   int _candSig = -1;
   final _candMemo = <String, List<String>>{};
@@ -193,7 +193,7 @@ class Program {
     final self = funcId(base);
     final start = receiver ?? base.enclosingElement;
     final startKey = start is InterfaceElement ? classKey(start) : null;
-    return _candMemo['$self\u0000$startKey'] ??= _candidates(base, self, start, startKey);
+    return _candMemo['$self\u0000$startKey'] ??= List.unmodifiable(_candidates(base, self, start, startKey));
   }
 
   List<String> _candidates(ExecutableElement base, String self, Element? start, String? startKey) {
