@@ -38,6 +38,11 @@ propagators:
     flows: [{from: args, to: result}]
   - symbol: std::clone::Clone::clone
     flows: [{from: args, to: result}]
+  # the clone of an `Arc` or an `Rc` is the same storage: what is written through one is read through the other
+  - symbol: std::sync::Arc::clone
+    flows: [{from: args, to: result, alias: true}]
+  - symbol: std::rc::Rc::clone
+    flows: [{from: args, to: result, alias: true}]
   - symbol: std::ops::Deref::deref
     flows: [{from: args, to: result, alias: true}]
   - symbol: std::ops::DerefMut::deref_mut

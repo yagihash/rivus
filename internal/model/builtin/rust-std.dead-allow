@@ -184,3 +184,4 @@ std::vec::Vec::with_capacity | debt | the standard library: no cell of the zoo c
 std::vec::from_elem | debt | the standard library: no cell of the zoo calls it yet
 ureq::get | dependency | not the standard library: the zoo has no such dependency
 ureq::post | dependency | not the standard library: the zoo has no such dependency
+std::rc::Rc::clone | debt | the standard library: no cell of the zoo clones an Rc yet

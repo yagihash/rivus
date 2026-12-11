@@ -288,6 +288,21 @@ fn into_iter_receiver(func: &str) -> Option<&str> {
 /// trait, and so does every other method. `func` is the name of the resolved
 /// instance, `<RECEIVER as TRAIT>::into_iter`.
 fn typed_symbol(func: &str, def_name: &str) -> Option<String> {
+    // the clone of an `Arc` or an `Rc` is the same storage (the models say it of these two and not of every `Clone::clone`)
+    if def_name == "std::clone::Clone::clone" {
+        let recv = match func.find(" for ") {
+            Some(at) if func.contains("::<impl ") => func[at + 5..].strip_suffix(">::clone").map(str::trim),
+            // default-ok: not syntax: a name that is not an impl block is `<RECEIVER as TRAIT>::clone`
+            _ => into_iter_receiver(func),
+        }?;
+        let base = recv.split('<').next().unwrap_or("").trim();
+        return match base {
+            "std::sync::Arc" | "alloc::sync::Arc" | "Arc" => Some("std::sync::Arc::clone".to_string()),
+            "std::rc::Rc" | "alloc::rc::Rc" | "Rc" => Some("std::rc::Rc::clone".to_string()),
+            // default-ok: not syntax: any other type keeps the trait's symbol, and the model of `Clone::clone` says what it does
+            _ => None,
+        };
+    }
     if def_name != "std::iter::IntoIterator::into_iter" {
         return None;
     }
@@ -773,6 +788,17 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 w.variant = None;
             }
             ProjectionElem::Field(i, fty) => {
+                // The fields of a union share their memory: what is written to one is read from another, and the field
+                // names here are told apart. The flow between two fields is not followed, so it is said where a field is read.
+                if let TyKind::RigidTy(RigidTy::Adt(def, _)) = w.ty.kind() {
+                    // the unions of the standard library (`MaybeUninit`, `ManuallyDrop`) have one field that is read: no other field is
+                    // meant to hold what was written, and every iterator and collection goes through them
+                    let dn = def.name();
+                    let std_union = dn.starts_with("core::") || dn.starts_with("std::") || dn.starts_with("alloc::");
+                    if matches!(def.kind(), AdtKind::Union) && !std_union {
+                        self.unsupported("a field of a union: the fields share their memory, and what is written to another field is not followed", pos);
+                    }
+                }
                 let name = self.field_name(w, *i);
                 match w.cur {
                     Cur::Ptr(p) if !last => {
@@ -1155,6 +1181,9 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                         let resume = self.constant_int(0, pos);
                         let r = self.new_local("", None);
                         self.emit("call", &[r], &[pin, resume], pos, json!({"callee": {"kind": "static", "func": body, "symbol": clean_symbol(&body)}}));
+                    } else {
+                        // the body is not in the stream (not read, or skipped): what the future does with what it holds is not followed
+                        self.unsupported("the body of an async block or fn is not read: what it does with what it captured is not followed", pos);
                     }
                 }
                 d
@@ -1238,6 +1267,9 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                     }
                 }
                 let d = self.new_local("", None);
+                // the assembly is not read: it may write memory that the operands point to, read memory that no operand names, and
+                // write one output from another only in the way the model says (every input to every output)
+                self.unsupported("inline assembly: what it reads and writes is taken from its operands only", &pos);
                 self.emit("call", &[d], &ins, &pos, json!({"callee": {"kind": "static", "func": "std::arch::asm", "symbol": "std::arch::asm"}}));
                 for o in operands {
                     if let Some(p) = &o.out_place {
@@ -2175,6 +2207,15 @@ mod typed_symbol_tests {
         let f = "<&mut std::vec::Vec<u8> as std::iter::IntoIterator>::into_iter";
         assert_eq!(typed_symbol(f, "std::iter::Iterator::next"), None);
         assert_eq!(typed_symbol("std::vec::Vec::len", INTO_ITER), None);
+    }
+
+    #[test]
+    fn the_clone_of_an_arc_or_an_rc_is_typed_and_no_other() {
+        let clone = "std::clone::Clone::clone";
+        assert_eq!(typed_symbol("<std::sync::Arc<T> as std::clone::Clone>::clone", clone), Some("std::sync::Arc::clone".to_string()));
+        assert_eq!(typed_symbol("<alloc::rc::Rc<T> as core::clone::Clone>::clone", clone), Some("std::rc::Rc::clone".to_string()));
+        assert_eq!(typed_symbol("<std::vec::Vec<T> as std::clone::Clone>::clone", clone), None);
+        assert_eq!(typed_symbol("<std::option::Option<std::sync::Arc<T>> as std::clone::Clone>::clone", clone), None);
     }
 }
 
