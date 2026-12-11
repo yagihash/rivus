@@ -277,7 +277,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				// it changes nothing, and its reason (the largest thing made) is
 				// not needed.
 				var nf ref
-				dsts := dsts
+				dsts := s.pathKeepDsts(&o, oe, x, dsts)
 				if x.From != nil {
 					nf = ref{x.From.Cell, x.From.Orig}
 					if hasCapSeg(x.Rel) {

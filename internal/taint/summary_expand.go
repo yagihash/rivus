@@ -14,6 +14,8 @@ type expanded struct {
 	// Unguarded: the same element was found in another cell too, and the guards of the two chains differ: the guards of
 	// the chain of From do not describe it (the element is there under either condition).
 	Unguarded bool
+	// Dup (experiment of the path of a field, pathkeep): the same element was found in other cells too, and they were dropped.
+	Dup bool
 }
 
 // expandElem translates an element of a callee summary using the actual
@@ -154,6 +156,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 						seen.add(x, len(out))
 						out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel})
 					} else {
+						out[k].Dup = true
 						s.dropOtherGuards(&out[k], f)
 					}
 				}
@@ -165,6 +168,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 				seen.add(x, len(out))
 				out = append(out, expanded{E: x, From: f, Enclosing: enclosing, Rel: f.Rel})
 			} else {
+				out[k].Dup = true
 				s.dropOtherGuards(&out[k], f)
 			}
 		}
