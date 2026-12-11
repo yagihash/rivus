@@ -213,7 +213,7 @@ func TestRealCombosBaseline(t *testing.T) {
 	// -langs checks with it: of is the measurement of a key with its other directions as the baseline has them
 	of := func(l string, b ComboLangBaseline) CombosRatchetFile {
 		f := CombosRatchetFile{l: b}
-		for _, d := range []string{dirRet, dirXmod, dirAsync} {
+		for _, d := range []string{dirRet, dirXmod, dirAsync, dirDyn} {
 			if r, ok := base[dirKey(l, d)]; ok && !strings.Contains(l, ":") {
 				f[dirKey(l, d)] = r
 			}

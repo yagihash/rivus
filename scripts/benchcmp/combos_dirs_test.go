@@ -30,7 +30,7 @@ func TestComboDirsAgreeWithCIScript(t *testing.T) {
 	if dirs, err := parseComboDirs("both"); err != nil || dirs != nil {
 		t.Errorf("parseComboDirs(both) = %v, %v", dirs, err)
 	}
-	if _, err := parseComboDirs("nope"); err == nil || !strings.Contains(err.Error(), "arg, ret, xmod, async") {
+	if _, err := parseComboDirs("nope"); err == nil || !strings.Contains(err.Error(), "arg, ret, xmod, async, dyn") {
 		t.Errorf("parseComboDirs(nope) error = %v", err)
 	}
 }
