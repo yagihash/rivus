@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The job test (one shard of the matrix). Usage: scripts/ci/test.sh <step>
 #   dart-gen | dart-pub-get | rust-install | rust-hash | rust-build | dart-analyze | dart-test | dart-zoo-analyze
-#   rust-test | rust-zoo-build | rust-zoo-test | warm | shard
+#   rust-verify | rust-test | rust-zoo-build | rust-zoo-test | warm | shard
 # Environment of `shard`: SHORT, SHARD_INDEX, SHARD_TOTAL, RIVUS_DART, RIVUS_REQUIRE_DART, RIVUS_RUST, RIVUS_REQUIRE_RUST,
 # RIVUS_REQUIRE_EXTRACTOR_HASH, RIVUS_REQUIRE_GCP, RIVUS_DOGFOOD, RIVUS_DART_EXE_DIR (they are passed by the workflow).
 source "$(dirname "$0")/lib.sh"
@@ -35,6 +35,19 @@ pub_get_all() {
   pub_get "" "$@"
 }
 
+# rust_verify: the built extractor says the hash of the source that the cache key holds. A binary without it (source=unknown) or of
+# another source must never be kept: the cache is keyed by that hash and every later run would restore it.
+rust_verify() {
+  local want line
+  want="$(go run ./scripts/extractor-hash rust)"
+  [ -x extractor/rust/target/debug/rivus-rust ] || die "no extractor to check: extractor/rust/target/debug/rivus-rust"
+  line="$(extractor/rust/target/debug/rivus-rust --rivus-version)" || die "rivus-rust --rivus-version failed"
+  case "$line" in
+    *" source=$want") echo "the extractor says its source hash: $line" ;;
+    *) die "the built extractor does not say the hash of its source: got '$line', want source=$want" ;;
+  esac
+}
+
 out=$(mktemp "$TMP_DIR/test.XXXXXX")
 trap 'rm -f "$out"' EXIT
 
@@ -51,9 +64,13 @@ case "${1:?usage: test.sh <step>}" in
   rust-build)
     RIVUS_EXTRACTOR_SRC_HASH="$(go run ./scripts/extractor-hash rust)"
     export RIVUS_EXTRACTOR_SRC_HASH
-    (cd extractor/rust && cargo build --locked)
+    # the build script reads the hash: make it run again whatever a restored target holds
+    (cd extractor/rust && { cargo clean -p rivus 2>/dev/null || true; } && cargo build --locked)
     [ -x extractor/rust/target/debug/rivus-rust ] || die "the Rust extractor was not built: extractor/rust/target/debug/rivus-rust"
+    rust_verify
     echo "built: extractor/rust/target/debug/rivus-rust" ;;
+  rust-verify)
+    rust_verify ;;
   dart-analyze)
     (cd extractor/dart && dart analyze lib bin) ;;
   dart-test)

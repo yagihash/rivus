@@ -4,6 +4,7 @@ pub mod capture;
 pub mod errors;
 pub mod fnself;
 pub mod fnvalues;
+pub mod globalptr;
 pub mod helpers;
 pub mod iters;
 pub mod modelled;
