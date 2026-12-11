@@ -1,5 +1,5 @@
-// A package variable reached through a function that returns its address (`&SLOT`): a store through the returned pointer
-// is a store into the cell of the caller, not into the variable, so the other function that reads the variable does not
+// A `static` (global) reached through a function that returns its address (`&SLOT`): a store through the returned pointer
+// is a store into the cell of the caller, not into the `static`, so the other function that reads the variable does not
 // see it. The shape of `targets()` of `parseable.rs` (`OnceLock::get_or_init` returns the reference, and has no model).
 use crate::{sink, source};
 use std::collections::HashMap;

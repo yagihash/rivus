@@ -37,11 +37,12 @@ pub_get_all() {
 
 # rust_verify: the built extractor says the hash of the source that the cache key holds. A binary without it (source=unknown) or of
 # another source must never be kept: the cache is keyed by that hash and every later run would restore it.
+# RIVUS_RUST_EXE and RIVUS_RUST_WANT_HASH replace the binary and the hash, so that test_test.sh can use a fake binary.
 rust_verify() {
-  local want line
-  want="$(go run ./scripts/extractor-hash rust)"
-  [ -x extractor/rust/target/debug/rivus-rust ] || die "no extractor to check: extractor/rust/target/debug/rivus-rust"
-  line="$(extractor/rust/target/debug/rivus-rust --rivus-version)" || die "rivus-rust --rivus-version failed"
+  local want line exe=${RIVUS_RUST_EXE:-extractor/rust/target/debug/rivus-rust}
+  want="${RIVUS_RUST_WANT_HASH:-$(go run ./scripts/extractor-hash rust)}"
+  [ -x "$exe" ] || die "no extractor to check: $exe"
+  line="$("$exe" --rivus-version)" || die "rivus-rust --rivus-version failed"
   case "$line" in
     *" source=$want") echo "the extractor says its source hash: $line" ;;
     *) die "the built extractor does not say the hash of its source: got '$line', want source=$want" ;;
@@ -65,7 +66,8 @@ case "${1:?usage: test.sh <step>}" in
     RIVUS_EXTRACTOR_SRC_HASH="$(go run ./scripts/extractor-hash rust)"
     export RIVUS_EXTRACTOR_SRC_HASH
     # the build script reads the hash: make it run again whatever a restored target holds
-    (cd extractor/rust && { cargo clean -p rivus 2>/dev/null || true; } && cargo build --locked)
+    # a failed clean is logged, not fatal: the build goes on, but the log says that the build script may not have run again
+    (cd extractor/rust && { cargo clean -p rivus || echo "warning: cargo clean -p rivus failed; the build script may not run again with the new hash" >&2; } && cargo build --locked)
     [ -x extractor/rust/target/debug/rivus-rust ] || die "the Rust extractor was not built: extractor/rust/target/debug/rivus-rust"
     rust_verify
     echo "built: extractor/rust/target/debug/rivus-rust" ;;

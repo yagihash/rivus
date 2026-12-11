@@ -10,6 +10,9 @@
 # origin/main, or the commit in $BASE_SHA) the way CI does (`benchcmp <ratchet> -base`, with scripts/bench/loosen.json and $PR_NUMBER). When a count got worse it writes NOTHING,
 # prints the counts that need an entry of loosen.json (only the user approves one; this never writes it) and exits 1. Otherwise it copies the files, prints
 # `git diff --stat` and the counts that changed, item by item, before and after.
+# The check is stricter than CI's: CI reads the files the change touches (scripts/ci/bench-base-mode.sh) and only warns (`-warn`) for a change of the definitions or
+# the ground truth, while this always checks as in the mode fail. So a count that this reports as worse can still pass in CI as a warning; do not loosen for it
+# before CI says so.
 # FROM_CI_BASELINES (default scripts/bench/baselines) and FROM_CI_BASE_DIR (a directory with the baselines of the base; default: taken from git) are for the test.
 source "$(dirname "$0")/../ci/lib.sh"
 source "$(dirname "$0")/../ci/combo-dirs.sh"
@@ -54,12 +57,7 @@ need() { [ -s "$1" ] || die "$1 is missing or empty (the run does not hold every
 benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
 
-# combos.json and programs.json: the files of the jobs of a language are one document, as scripts/ci/pages-merge.sh puts them (a language is written whole by -update)
-merge_json() {
-  jq -s 'def u($k): [.[][$k] // []] | add | unique;
-    {rivus_flags: .[0].rivus_flags, languages: u("languages"), no_truth: u("no_truth"),
-     flow: (map(.flow // {}) | add), calls: ([.[].calls // empty] | if length > 0 then add else null end), out_of_scope: (map(.out_of_scope // {}) | add)}' "$@"
-}
+# combos.json and programs.json: the files of the jobs of a language are one document (merge_json of scripts/ci/lib.sh, as pages-merge.sh puts them; a language is written whole by -update)
 
 new=$work/new
 mkdir -p "$new"
@@ -105,7 +103,12 @@ if [ -z "$base_dir" ]; then
   mkdir -p "$base_dir"
   base_sha=${BASE_SHA:-$(git merge-base HEAD origin/main 2>/dev/null || true)}
   [ -n "$base_sha" ] || die "no base commit: git fetch origin, or set BASE_SHA"
-  for f in "${files[@]}"; do bench_extract_baseline "$base_sha" "scripts/bench/baselines/$f" "$base_dir/$f" 2>/dev/null || rm -rf "$base_dir/$f"; done
+  for f in "${files[@]}"; do
+    ext=0
+    bench_extract_baseline "$base_sha" "scripts/bench/baselines/$f" "$base_dir/$f" 2>/dev/null || ext=$?
+    # 2: the base has none (not checked); any other failure is a failure, as in CI
+    if [ "$ext" -eq 2 ]; then rm -rf "$base_dir/$f"; elif [ "$ext" -ne 0 ]; then die "could not get scripts/bench/baselines/$f of $base_sha"; fi
+  done
 fi
 
 # clean: the text without its control characters (newline and tab stay)

@@ -74,28 +74,21 @@ bench_changed_files() {
   fi
 }
 
-# bench_extract_baseline <sha> <baseline path> <dest>: the baseline of <sha> (a directory of scripts/bench/baselines/<measure>, or a file) into <dest>; fails when <sha>
-# has none. A base from before the baselines were split (one scripts/bench/<name>.json for all languages) is read as that file: `benchcmp -base` takes either form
-# (the directory is put together into the form of the file), so the first change after the split is still compared with the numbers of its base.
+# bench_extract_baseline <sha> <baseline path> <dest>: the baseline of <sha> (a directory of scripts/bench/baselines/<measure>, or a file) into <dest>; returns 2 when <sha>
+# has none and 1 when it cannot be extracted (a half-read baseline must not be compared with).
 bench_extract_baseline() {
-  local sha=$1 path=$2 dest=$3 legacy
+  local sha=$1 path=$2 dest=$3
   case "$(git cat-file -t "$sha:$path" 2>/dev/null)" in
     tree)
-      mkdir -p "$dest"
+      mkdir -p "$dest" || return 1
       git archive "$sha:$path" | tar -x -C "$dest"
-      return 0 ;;
+      # a failure of git archive is in PIPESTATUS, not in the status of the pipe
+      local st=("${PIPESTATUS[@]}")
+      [ "${st[0]}" -eq 0 ] && [ "${st[1]}" -eq 0 ] ;;
     blob)
-      git show "$sha:$path" >"$dest"
-      return 0 ;;
+      git show "$sha:$path" >"$dest" ;;
+    *) return 2 ;;
   esac
-  case "$path" in
-    scripts/bench/baselines/flow) legacy=scripts/bench/baseline.json ;;
-    scripts/bench/baselines/flow-default) legacy=scripts/bench/baseline-default.json ;;
-    scripts/bench/baselines/*) legacy=scripts/bench/${path##*/}-baseline.json ;;
-    *) return 1 ;;
-  esac
-  git cat-file -e "$sha:$legacy" 2>/dev/null || return 1
-  git show "$sha:$legacy" >"$dest"
 }
 
 # bench_ratchet_base <label> <baseline path> <rows.tsv> <benchcmp> <work dir> <missing: fail|skip>: the baseline against the baseline of the base
@@ -123,8 +116,10 @@ bench_ratchet_base() {
     base_status=1
     return 0
   fi
-  if ! bench_extract_baseline "$sha" "$baseline" "$base_file"; then
-    if [ "$missing" = skip ]; then
+  local ext=0
+  bench_extract_baseline "$sha" "$baseline" "$base_file" || ext=$?
+  if [ "$ext" -ne 0 ]; then
+    if [ "$ext" -eq 2 ] && [ "$missing" = skip ]; then
       base_out="$label: skipped (the base commit has no $baseline)"
     else
       base_out="$label: FAIL (could not get $baseline of the base commit $sha)"
@@ -144,4 +139,12 @@ bench_ratchet_base() {
     base_out="**WARNING: $label: an entry of scripts/bench/loosen.json was not used (remove it)**
 $base_out"
   fi
+}
+
+# merge_json <combos.json or programs.json>...: the files of the jobs (a language, a direction) as one document. scripts/ci/pages-merge.sh and scripts/bench/from-ci.sh
+# share it, so that what the page is built from and what the baselines are written from are merged the same way.
+merge_json() {
+  jq -s 'def u($k): [.[][$k] // []] | add | unique;
+    {rivus_flags: .[0].rivus_flags, languages: u("languages"), no_truth: u("no_truth"),
+     flow: (map(.flow // {}) | add), calls: ([.[].calls // empty] | if length > 0 then add else null end), out_of_scope: (map(.out_of_scope // {}) | add)}' "$@"
 }

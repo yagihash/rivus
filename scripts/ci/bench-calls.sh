@@ -70,9 +70,16 @@ if [ -z "$base_file" ] && [ -n "${BASE_SHA:-}" ]; then
   base_sha=$(bench_base_sha)
   if git fetch --quiet --depth=1 origin "$base_sha" 2>/dev/null; then
     base_file=$work/calls-base
-    if ! bench_extract_baseline "$base_sha" scripts/bench/baselines/calls "$base_file"; then
+    ext=0
+    bench_extract_baseline "$base_sha" scripts/bench/baselines/calls "$base_file" || ext=$?
+    if [ "$ext" -eq 2 ]; then
       base_file=
       base_out="benchcmp calls-ratchet -base: skipped (the base commit $base_sha has no scripts/bench/baselines/calls yet)"
+    elif [ "$ext" -ne 0 ]; then
+      # a baseline that cannot be read is not "none": a half-read one must not be compared with, nor skipped
+      base_file=
+      base_out="benchcmp calls-ratchet -base: FAIL (could not get scripts/bench/baselines/calls of the base commit $base_sha)"
+      base_status=1
     fi
   else
     base_out="benchcmp calls-ratchet -base: FAIL (could not get the base commit $base_sha)"

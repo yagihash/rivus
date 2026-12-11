@@ -63,4 +63,25 @@ run ok BENCH_CALLS_BASE_BASELINE="$t/b-better.json" || { cat "$t/log"; die "a ba
 grep -q 'go: silent_miss 0 -> 1 (worse)' "$t/out/calls-summary.md" || { cat "$t/out/calls-summary.md"; die "calls-summary.md does not give the reason (worse than the base)"; }
 run ok BENCH_CALLS_BASE_BASELINE="$t/b-worse.json" BENCH_CALLS_BASE_MODE=warn || { cat "$t/log"; die "a worse baseline failed in warn mode"; }
 grep -q 'WARN' "$t/out/calls-summary.md" || die "no warning in warn mode"
+# the base's baseline: "the base has none" (2) skips the comparison, a baseline that cannot be extracted (1) fails it. A git that fetches nothing and cannot archive
+# stands for the second; an object that does not exist for the first (HEAD may be a merge commit, so the sha of the base is not fixed).
+real_git=$(command -v git)
+mkdir "$t/gitbin"
+cat > "$t/gitbin/git" <<FAKE
+#!/usr/bin/env bash
+case "\$1" in
+  fetch) exit 0 ;;
+  cat-file) if [ "\${2:-}" = -t ]; then
+      if [ -n "\${GIT_FAKE_EXTRACT_FAIL:-}" ]; then echo tree; exit 0; fi
+      exit 128
+    fi ;;
+  archive) [ -n "\${GIT_FAKE_EXTRACT_FAIL:-}" ] && exit 1 ;;
+esac
+exec "$real_git" "\$@"
+FAKE
+chmod +x "$t/gitbin/git"
+run ok PATH="$t/gitbin:$t/bin:$PATH" BASE_SHA=0123456789abcdef0123456789abcdef01234567 || { cat "$t/log"; die "a base without the baseline failed (it is skipped)"; }
+grep -q 'calls-ratchet -base: skipped (the base commit' "$t/out/calls-summary.md" || { cat "$t/out/calls-summary.md"; die "a base without the baseline is not skipped"; }
+! run ok PATH="$t/gitbin:$t/bin:$PATH" BASE_SHA=0123456789abcdef0123456789abcdef01234567 GIT_FAKE_EXTRACT_FAIL=1 || die "a baseline of the base that cannot be extracted passed"
+grep -q 'calls-ratchet -base: FAIL (could not get' "$t/out/calls-summary.md" || { cat "$t/out/calls-summary.md"; die "an extraction that failed is not reported as FAIL"; }
 echo "bench-calls_test: ok" >&2

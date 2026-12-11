@@ -82,8 +82,8 @@ rm -rf "$t/work3"; git clone -q --depth=1 --branch merge2 "file://$t/o2" "$t/wor
 cd "$t/work3"
 run scripts/bench/baseline.json fail
 case "$base_out" in *-warn*) die "bench-ratchet-base: warn for a change of scripts/ci/bench-*.sh ($base_out)" ;; esac
-# A baseline that is a directory (scripts/bench/baselines/<measure>) is taken out of the base whole; a base from before the split has one file, which is
-# taken for it (the fake benchcmp reads $3, so a directory with "bad" in a file of it, or the old file, fails)
+# A baseline that is a directory (scripts/bench/baselines/<measure>) is taken out of the base whole; a base from before the split has none (see below)
+# (the fake benchcmp reads $3, so a directory with "bad" in a file of it fails)
 cd "$t"
 h() { git -C "$t/o3" -c user.name=t -c user.email=t@t "$@"; }
 git init -q -b main "$t/o3"
@@ -101,8 +101,14 @@ rm -rf "$t/work4"; git clone -q "file://$t/o3" "$t/work4"
 cd "$t/work4"
 export BASE_SHA=$split
 bench_ratchet_base "label" scripts/bench/baselines/calls "" "$t/benchcmp" "$t/tmp" skip; want 3 "-base $t/tmp/base-calls"
+# a base from before the split has no such directory: nothing to compare with (skip), or a failure when the baseline is required
 export BASE_SHA=$legacy
 mkdir "$t/tmp2"
-bench_ratchet_base "label" scripts/bench/baselines/calls "" "$t/benchcmp" "$t/tmp2" skip; want 0 "-base $t/tmp2/base-calls"
-bench_ratchet_base "label" scripts/bench/baselines/std "" "$t/benchcmp" "$t/tmp2" skip; want 0 "skipped (the base commit has no scripts/bench/baselines/std)"
+bench_ratchet_base "label" scripts/bench/baselines/calls "" "$t/benchcmp" "$t/tmp2" skip; want 0 "skipped (the base commit has no scripts/bench/baselines/calls)"
+bench_ratchet_base "label" scripts/bench/baselines/calls "" "$t/benchcmp" "$t/tmp2" fail; want 1 "FAIL (could not get scripts/bench/baselines/calls"
+# an extraction that fails is a failure, never a pass without the comparison
+export BASE_SHA=$split
+mkdir "$t/badbin" "$t/tmp3"
+printf '#!/bin/sh\nexit 1\n' >"$t/badbin/tar"; chmod +x "$t/badbin/tar"
+PATH="$t/badbin:$PATH" bench_ratchet_base "label" scripts/bench/baselines/calls "" "$t/benchcmp" "$t/tmp3" skip; want 1 "FAIL (could not get scripts/bench/baselines/calls"
 echo "bench-ratchet-base_test: ok" >&2

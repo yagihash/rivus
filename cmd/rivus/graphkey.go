@@ -429,6 +429,9 @@ func (k *keyCtx) extractorConfig(cfg map[string]string, lang string) {
 			cfg["tool."+lang+".extractor"] = "unreadable"
 		}
 	}
+	if lang == langRust {
+		rustTargetConfig(cfg, k.o.hostExec(), os.Getenv("RIVUS_RUST_TARGET"))
+	}
 	if lang == langDart {
 		cfg["tool.dart.extractor-version"] = runVersion(append(append([]string(nil), words...), "--version")...)
 		// the line of the version only: a shim (mise) may print what it installs first
@@ -488,6 +491,15 @@ func isolationConfig(cfg map[string]string, env, read []string) {
 	}
 	if len(read) > 0 {
 		cfg["flags.isolation-read"] = strings.Join(sortedUnique(read), "\n")
+	}
+}
+
+// rustTargetConfig puts the target the Rust extractor reads the code for in the key. Run on this machine (-unsafe-host-exec), the extractor takes
+// RIVUS_RUST_TARGET from the environment of rivus; under the sandbox no variable is passed but by -isolation-env, which isolationConfig has.
+// Set only when it is chosen, so that the key of an index made with the default target is what it was.
+func rustTargetConfig(cfg map[string]string, hostExec bool, value string) {
+	if hostExec && value != "" {
+		cfg["env.rust-target"] = value
 	}
 }
 
