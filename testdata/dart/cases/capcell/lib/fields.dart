@@ -1,12 +1,13 @@
 // A closure that writes what it captured to the field `name` of a record, read at `.tag`: nothing flows (a function whose
 // name ends in C). The same shape that writes `tag` has a flow (ends in F).
 //
-// A function whose name ends in KnownC is a known false positive: the value is a function that is read from a field and
-// called more than once on a result of the call before (twice, or in a loop). The call of a function value that the cell
-// of a field gives candidates for (funcCellCall) is also an unmodeled call (the value may be a function that was not put
-// in the cell), and an unmodeled call takes the whole of its arguments to its result: the second call has `name` in its
-// argument, and its result has the whole record, `tag` too. It is the same at every -k (the cause is not the cut of paths).
-// The test says that they are found, so that a fix has to move them to C.
+// A call of a function value that the cell of a field gives candidates for (funcCellCall) keeps the paths of its arguments
+// in its result: the value read from a field and called more than once on a result of the call before (twice, or in a loop)
+// does not take `name` to `tag` (twiceNameC, loopNameC).
+//
+// A function whose name ends in KnownC is a known false positive: the closures of a list called one after the other
+// through a method (Stage.call) take the whole record to the result. The test says that it is found, so that a fix has to
+// move it to C.
 import 'lib.dart' show source, sink;
 import 'stages.dart' show Rec, Stage, trimStage, markStage;
 
@@ -42,7 +43,7 @@ class Box {
 
 Rec callTwice(Box b, Rec r) => b.fn(b.fn(r));
 
-void twiceNameKnownC() {
+void twiceNameC() {
   sink(callTwice(Box(markNameFn(source())), Rec('a', 'b')).tag);
 }
 
@@ -64,7 +65,7 @@ Rec callLoop(Box b, Rec r) {
   return cur;
 }
 
-void loopNameKnownC() {
+void loopNameC() {
   sink(callLoop(Box(markNameFn(source())), Rec('a', 'b')).tag);
 }
 

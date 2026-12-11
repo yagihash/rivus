@@ -2,7 +2,11 @@ package taint
 
 import "github.com/yagihash/rivus/internal/ir"
 
-// EXPERIMENT (measurement only): like unmodeled, but the arguments (not the called value) reach the result with their paths kept.
+// unmodeledKeepPath is unmodeled for a call of a function value whose cell gave candidates (applyFuncCells): the summaries of the
+// candidates are applied already, and what the call does for a value that is not among them is that what goes in comes out at
+// the same path. The whole of the arguments is not taken to the result (that is what unmodeled does), because a function value
+// that a field holds, called on the result of the call before, would take `name` to `tag` of the record. A function that is not
+// in the cell and moves a field to another is not followed (the call keeps its unresolved_callee note).
 func (s *state) unmodeledKeepPath(cc *callCtx, note *Uncertainty) {
 	if cc.recv != nil {
 		note.Recv = &Operand{Type: cc.recv.Type, Class: cc.recv.Class}

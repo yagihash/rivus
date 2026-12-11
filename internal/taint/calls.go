@@ -1,7 +1,6 @@
 package taint
 
 import (
-	"os"
 	"sort"
 	"strings"
 
@@ -29,7 +28,7 @@ type callCtx struct {
 	// noResult: the body is read for what it does to the sinks, the arguments, the receiver and
 	// the globals, and what it returns is dropped (the rule is a sanitizer: it says the result is clean)
 	noResult bool
-	// EXPERIMENT: the cell gave candidates
+	// cellCands: the cell of the called value gave candidates (applyFuncCells), so the call is told apart from one that nothing is known of
 	cellCands bool
 }
 
@@ -401,7 +400,7 @@ func (s *state) callBody(cc *callCtx) {
 			}
 		}
 	case len(fns) == 0:
-		if cc.cellCands && os.Getenv("RIVUS_EXP_CELLPATH") == "1" {
+		if cc.cellCands {
 			s.unmodeledKeepPath(cc, s.newNote(ci, KindUnresolvedCallee, "the called function is not known", cc.sym))
 		} else {
 			s.unmodeled(cc, s.newNote(ci, KindUnresolvedCallee, "the called function is not known", cc.sym))
