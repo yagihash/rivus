@@ -129,7 +129,7 @@ type Flow struct {
 // Modes of a call row.
 const (
 	CallModeCall  = "call"  // the callback is called, and the caller waits for it (the default)
-	CallModeGo    = "go"    // it runs on its own (a thread, a task): what it does counts, what it returns does not
+	CallModeGo    = "go"    // it runs on its own (a thread, a task): what it does counts; what it returns goes only where ret says (a thread's handle), not to the caller at once
 	CallModeDefer = "defer" // it runs later: the same
 )
 
@@ -254,7 +254,8 @@ func (w *WithList) UnmarshalYAML(n *yaml.Node) error {
 // DerivedFlows are the flows that stand for the rows of calls when the function that was passed
 // cannot be told (it is a parameter, read from memory, one of more than four): what goes in
 // (with) comes out (ret), whole, and each use says assumed_call. A flow that is written is added to
-// these, not replaced by them. A row without a ret or without a with has none: nothing is carried.
+// these, not replaced by them. A row without a ret or without a with has none: nothing is carried. A callback that
+// runs on its own (go, defer) has none either: what it returns is carried by ret when the callback is known.
 func (p *Propagator) DerivedFlows(row int) []Flow {
 	c := p.Calls[row]
 	if c.Ret == "" || c.Mode == CallModeGo || c.Mode == CallModeDefer {

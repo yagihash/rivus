@@ -111,10 +111,10 @@
       "thread:ret": {
         "flow": {
           "silent_miss": 0,
-          "false_positive": 222,
+          "false_positive": 0,
           "match": 205,
           "match_caveat": 0,
-          "control_ok": 0
+          "control_ok": 222
         },
         "calls": {
           "silent_miss": 0,
