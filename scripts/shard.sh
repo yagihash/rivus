@@ -11,6 +11,7 @@
 # have shards of about the same time. Shard 2 also runs the checks of the Dart and Rust extractors (ci.yml), so it has less here.
 # When the times drift, move a name to another shard here: nothing else depends on the place of a test. A name that is no longer a test
 # is ignored.
+# TestRustExtractorSaysItsSourceHash is never in shard 2: that shard runs `cargo test` of the extractor (ci.yml), which builds the extractor again without the hash.
 # ALL="<names>" (sorted, one on each line) is used instead of `go test -list` (for the check, which lists once).
 set -euo pipefail
 i=${1:?index}
@@ -35,7 +36,8 @@ PIN=${PIN:-"
   TestBodyReplacedOfAProjectRuleFile:3 TestCharTaint:3 TestDepthBoundaryGo:3 TestDeterministicCuratedGo:3
   TestDeterministicPassStats:3 TestGraphSitesAreTheSitesOfTheSitesCommand:3 TestIRSpillDartSameResult:3
   TestNoBuiltinSourcesSinks:3 TestNoBuiltinSourcesSinksCategories:3 TestReadDeclaredBodiesIsTheRunWithoutTheDeclaration:3
-  TestScaleSynth:3 TestWorkspaceAndReplacedModulesAreTheProject:3 TestZooExecDart:3 TestZooGo:3 TestZooMarkIndependentRust:3"}
+  TestScaleSynth:3 TestWorkspaceAndReplacedModulesAreTheProject:3 TestZooExecDart:3 TestZooGo:3 TestZooMarkIndependentRust:3
+  TestRustExtractorSaysItsSourceHash:0"}
 if [ -n "${ALL:-}" ]; then
   all=$ALL
 else
