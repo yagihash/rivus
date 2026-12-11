@@ -77,6 +77,8 @@ func TestGCPRows(t *testing.T) {
 	}
 	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Dir = dir
+	// A grandchild (go list, ...) that keeps the stderr pipe open must not hold Wait after the kill at the deadline.
+	cmd.WaitDelay = 5 * time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err = cmd.Run()
