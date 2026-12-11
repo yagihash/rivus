@@ -36,7 +36,7 @@ if [ -z "$dl_dir" ]; then
   gh run download "$run" -p 'bench-*' -D "$dl_dir" || die "gh run download $run failed (does the run keep its artifacts? ci.yml uploads them for a pull request; they expire after 3 days)"
   head_sha=$(gh run view "$run" --json headSha -q .headSha 2>/dev/null || true)
   if [ -n "$head_sha" ] && [ "$head_sha" != "$(git rev-parse HEAD)" ]; then
-    log "warning: the run measured $head_sha, but HEAD is $(git rev-parse HEAD): the numbers are those of the run"
+    log "warning: the run measured $(printf '%s' "$head_sha" | clean), but HEAD is $(git rev-parse HEAD): the numbers are those of the run"
   fi
 fi
 [ -d "$dl_dir" ] || die "$dl_dir is not a directory"
@@ -107,6 +107,8 @@ if [ -z "$base_dir" ]; then
   for f in "${files[@]}"; do git show "$base_sha:scripts/bench/$f" >"$base_dir/$f" 2>/dev/null || rm -f "$base_dir/$f"; done
 fi
 
+# clean: the text without its control characters (newline and tab stay)
+clean() { LC_ALL=C tr -d '\000-\010\013-\037\177'; }
 # the check: the new baselines are not worse than the base's (the judgement of CI, with loosen.json)
 bad=0
 check() { # check <subcommand> <file>
@@ -115,7 +117,7 @@ check() { # check <subcommand> <file>
   out=$("$benchcmp" "$sub" -base "$base_dir/$f" -baseline "$new/$f" 2>&1) || st=$?
   if [ "$st" -ne 0 ]; then
     bad=1
-    printf '%s: worse than the base (these counts need an entry of scripts/bench/loosen.json, which only the user approves):\n%s\n' "$f" "$out" >&2
+    printf '%s: worse than the base (these counts need an entry of scripts/bench/loosen.json, which only the user approves):\n%s\n' "$f" "$(printf '%s' "$out" | clean)" >&2
   fi
 }
 check ratchet baseline.json
@@ -130,7 +132,9 @@ if [ "$bad" -ne 0 ]; then
 fi
 
 # every number of a baseline, one per line: <path>\t<value>
-flat() { jq -r '[paths(scalars) as $p | [($p | map(tostring) | join("/")), (getpath($p) | tostring)] | join("\t")] | .[]' "$1" | sort; }
+# The artifacts are input from outside: a name in them (a program, a context) can hold a control character, so every control character becomes "?" here (the tab
+# too, which separates the fields) and what benchcmp prints is cleaned the same way (clean) before it reaches the terminal.
+flat() { jq -r 'def safe: tostring | gsub("[\u0000-\u001f\u007f]"; "?"); [paths(scalars) as $p | [($p | map(safe) | join("/")), (getpath($p) | safe)] | join("\t")] | .[]' "$1" | sort; }
 changed=0
 for f in "${files[@]}"; do
   cmp -s "$baselines/$f" "$new/$f" && continue

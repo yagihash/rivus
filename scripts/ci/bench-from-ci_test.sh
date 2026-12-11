@@ -70,4 +70,11 @@ diff -r "$t/before" "$t/bl" >/dev/null || die "a worse run wrote a baseline"
 # a run that lacks an artifact fails
 rm -r "$t/a2/bench-std"
 run "$t/a2" "$t/base2" && die "a run without bench-std passed"
+# a name with a control character in an artifact does not reach the log
+cp -r "$t/a1" "$t/a3"
+jq '.flow["go"].contexts |= with_entries(.key |= "c\u001b[31mx")' "$t/a3/bench-combos-go-arg/combos.json" >"$t/c.json" && mv "$t/c.json" "$t/a3/bench-combos-go-arg/combos.json"
+rm -rf "$t/bl3"; mkdir "$t/bl3"; for f in $files; do echo '{}' >"$t/bl3/$f"; done
+env -u PR_NUMBER FROM_CI_BASELINES="$t/bl3" FROM_CI_BASE_DIR="$t/empty" scripts/bench/from-ci.sh -d "$t/a3" go >"$t/log" 2>&1 || { cat "$t/log"; die "the run with a control character failed"; }
+grep -q 'c?\[31mx' "$t/log" || { cat "$t/log"; die "the name with a control character is not printed with ? "; }
+grep -q $'\033' "$t/log" && die "an escape character reached the log"
 echo "bench-from-ci_test: ok" >&2
