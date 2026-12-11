@@ -230,7 +230,7 @@ var rustLockfile = func(dir string) error {
 func dartComboWorkspace(bench, tmp, dir string) (string, error) {
 	ws := filepath.Join(tmp, "dart-combos")
 	if dir == dirRet || hasPairedDirs(dir) {
-		// the return direction (rivus-bench v0.12.0) and the async combos (v0.19.0) have fixtures of their own, with the same layout: a workspace of its own
+		// the return direction (rivus-bench v0.12.0) and the async and dyn combos (v0.19.0, v0.31.0) have fixtures of their own, with the same layout: a workspace of its own
 		ws += "-" + dir
 	}
 	pub, err := os.ReadFile(filepath.Join(bench, "fixtures", "dart", "pubspec.yaml"))

@@ -315,7 +315,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				if len(oe.Guards) > 0 {
 					w.setCallee(oe.Guards, info)
 				}
-				if o.Widened && oe.E.Kind == Param && oe.E.Path() == "" {
+				if o.standsForMerged(oe) {
 					if widenedNotes == nil {
 						// the same for every hop of this call: made once, shared (the notes of a call are shared already)
 						widenedNotes = appendNote(notes, s.pathNote(KindDepthLimit, outWidenedDetail, cc.in.Pos))
