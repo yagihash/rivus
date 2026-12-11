@@ -50,7 +50,7 @@ type Output struct {
 	Global *sg.Value // OutGlobal
 	Path   string
 	Elems  []OutElem
-	// Widened: widen merged elements of this output, in this summary or in one it was joined from. Internal, like
+	// Widened: widen merged elements of this output (into the whole parameter, or into a step of a captured value), in this summary or in one it was joined from. Internal, like
 	// Summary.LimitedParams: not in signature(), the result or the index.
 	Widened bool
 }
@@ -71,7 +71,7 @@ type Summary struct {
 	// so the caller does what mixElems does for the call itself. In signature(), not in the result or the index file.
 	ReorderedParams []int
 	// WidenedOutputs is how many outputs of this summary had more than maxOutElems elements, and had the parts of a
-	// parameter merged into the whole of it (widen). Internal, like LimitedParams: it is not in signature(), the
+	// parameter merged into the whole of it, or into the step of a captured value (widen). Internal, like LimitedParams: it is not in signature(), the
 	// result's summaries or any index file; the engine reads it from the final summaries to record out_limit.
 	WidenedOutputs int
 	// UnresolvedParams are the parameters that this function (or a function it passes the parameter to) holds a function in
@@ -230,18 +230,19 @@ func (s *state) summarize() *Summary {
 
 // maxOutElems bounds the elements of one output. Beyond it, the symbolic
 // elements that stand for different parts of the same parameter are merged
-// into one that stands for the whole parameter. That says "may come from
-// anywhere in this parameter", which is more than the truth and never less,
-// and it keeps the summaries of pointer-heavy code from growing with the
+// into one that stands for the whole parameter, or, below a step that holds a captured value (/cap:), into one that
+// stands for everything below that step (so the number of elements may pass maxOutElems by the number of such steps).
+// That says "may come from anywhere in this parameter (or below that step)", which is more than the truth and never
+// less, and it keeps the summaries of pointer-heavy code from growing with the
 // number of fields.
 const maxOutElems = 24
 
 // outWidenedDetail is the note on a hop that applied an element of a widened output (Output.Widened) that stands for
-// the whole parameter: the caller's value went through a merge of parts that the code tells apart (more flows than
+// the whole parameter, or for everything below a step that holds a captured value: the caller's value went through a merge of parts that the code tells apart (more flows than
 // there are, never fewer). The note belongs to the hop (the hop of the call), like access_path_truncated; it is not in
 // the elements, the signature or the summary. The finding that has the hop has it in its uncertainties (so it is
 // requires_review), like access_path_truncated. One call makes the note once and the hops of the call share it.
-const outWidenedDetail = "out_widened: the value was taken from an output of the callee that was widened (too many elements; see out_limit), where the parts of a parameter were merged into the whole of it: the flow from here may exist only because of the merge (more flows than there are, never fewer)"
+const outWidenedDetail = "out_widened: the value was taken from an output of the callee that was widened (too many elements; see out_limit), where the parts of a parameter were merged into the whole of it (or, below a step that holds a captured value, into everything below that step): the flow from here may exist only because of the merge (more flows than there are, never fewer)"
 
 // widen returns the elements, and whether it merged any: false when there are maxOutElems or fewer, or when no two
 // elements stood for parts of the same parameter.
@@ -369,19 +370,26 @@ func (sum *Summary) signature() string {
 }
 
 // absorbWhole drops the elements that stand for a part of a parameter when the element that
-// stands for the whole of it (what widen makes) is there too, with the same operations (mods)
+// stands for all of it (what widen makes) is there too, with the same operations (mods)
 // and the same conditions, or none: the part adds nothing, because the whole is read at the same
 // place and below it. Without it, a summary that was widened and is joined with one that was
 // not has both, is widened again, and the elements go up and down for ever.
+// "All of it" for a part below a step that holds a captured value (/cap:) is the element that ends at that step (what
+// widen makes there), never the element of the whole parameter: a read of the whole leaves out what is below such a
+// step (dropCaps), so absorbing it there would lose the flow of what the closure captured.
 func absorbWhole(list []OutElem) []OutElem {
 	type key struct {
 		param int32
 		mods  string
+		path  string // "" for the whole parameter, or the path that ends at a step that holds a captured value
 	}
 	whole := map[key]OutElem{}
 	for _, oe := range list {
-		if oe.E.Kind == Param && oe.E.Path() == "" {
-			whole[key{oe.E.Param, oe.E.Mods()}] = oe
+		if oe.E.Kind != Param {
+			continue
+		}
+		if p := oe.E.Path(); p == "" || capPrefix(p) == p {
+			whole[key{oe.E.Param, oe.E.Mods(), p}] = oe
 		}
 	}
 	if len(whole) == 0 {
@@ -389,8 +397,8 @@ func absorbWhole(list []OutElem) []OutElem {
 	}
 	out := list[:0:0]
 	for _, oe := range list {
-		if oe.E.Kind == Param && oe.E.Path() != "" {
-			k := key{oe.E.Param, oe.E.Mods()}
+		if p := oe.E.Path(); oe.E.Kind == Param && p != "" && capPrefix(p) != p {
+			k := key{oe.E.Param, oe.E.Mods(), capPrefix(p)}
 			if w, ok := whole[k]; ok && (len(w.Guards) == 0 || sameGuards(w.Guards, oe.Guards)) {
 				// the part is the whole's: what the cut of the part dropped, the cut of the whole may have dropped too
 				w.CutNames = unionNames(w.CutNames, oe.CutNames)
@@ -401,8 +409,8 @@ func absorbWhole(list []OutElem) []OutElem {
 		out = append(out, oe)
 	}
 	for i, oe := range out {
-		if oe.E.Kind == Param && oe.E.Path() == "" {
-			out[i].CutNames = whole[key{oe.E.Param, oe.E.Mods()}].CutNames
+		if p := oe.E.Path(); oe.E.Kind == Param && (p == "" || capPrefix(p) == p) {
+			out[i].CutNames = whole[key{oe.E.Param, oe.E.Mods(), p}].CutNames
 		}
 	}
 	return out
