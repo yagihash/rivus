@@ -477,7 +477,7 @@ class _Index extends RecursiveAstVisitor<void> {
   void _noteBody(Element el) {
     final base = el.baseElement;
     final id = funcId(base);
-    prog.bodies.add(id);
+    if (!prog.bodies.add(id)) return;
     final cls = base.enclosingElement;
     if (cls is InterfaceElement && base is! ConstructorElement) {
       (prog.methods[memberKey(base)] ??= []).add(MethodImpl(cls, id));

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"testing"
 	"time"
 
@@ -20,5 +21,29 @@ func TestExtractMetricsFill(t *testing.T) {
 	m.fill(&st)
 	if st.IRBytes != 8 || st.ExtractorMilli != 40 || st.ReadMilli != 7 {
 		t.Errorf("%+v", st)
+	}
+}
+
+func TestExtractMetricsSummary(t *testing.T) {
+	m := extractMetrics{irBytes: 1234, extractor: 250 * time.Millisecond, read: 40 * time.Millisecond}
+	if got, want := m.summary(), "1234 bytes of IR, extractor 250 ms, rivus read 40 ms"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// The wait for the writer is not decode time.
+func TestWaitReaderCountsTheWait(t *testing.T) {
+	pr, pw := io.Pipe()
+	go func() {
+		time.Sleep(60 * time.Millisecond)
+		pw.Write([]byte("x"))
+		pw.Close()
+	}()
+	w := &waitReader{r: pr}
+	if _, err := io.ReadAll(w); err != nil {
+		t.Fatal(err)
+	}
+	if w.waited < 50*time.Millisecond {
+		t.Errorf("waited %v", w.waited)
 	}
 }
