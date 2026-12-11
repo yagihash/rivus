@@ -193,7 +193,7 @@ Future<void> main() async {
     addFn('dart:core#Map.update', 'arg2', {'recv[]': 'RECV', 'recv[k]': 'KEY'}, r, m.values.toList());
   }
   // Function.apply(f, positional, named): one observation per row of the model (the positional form, the named values in
-  // parameter 0 when f has only named parameters, and in parameter 1 after one positional).
+  // parameter 0 when f has only named parameters, and in parameter k after k positional, up to 7).
   {
     final r = Rec();
     final res = Function.apply((String x) { r.see([x]); return 'Ж'; }, ['RECV']);
@@ -208,6 +208,36 @@ Future<void> main() async {
     final r = Rec();
     final res = Function.apply((String p, {String? n}) { r.see([p, n]); return 'Ж'; }, ['P'], {#n: 'RECV'});
     addRow('dart:core#Function.apply', 2, {'arg2[]': 'RECV'}, r, res);
+  }
+  {
+    final r = Rec();
+    final res = Function.apply((String a, String b, {String? n}) { r.see([a, b, n]); return 'Ж'; }, ['P', 'P'], {#n: 'RECV'});
+    addRow('dart:core#Function.apply', 3, {'arg2[]': 'RECV'}, r, res);
+  }
+  {
+    final r = Rec();
+    final res = Function.apply((String a, String b, String c, {String? n}) { r.see([a, b, c, n]); return 'Ж'; }, ['P', 'P', 'P'], {#n: 'RECV'});
+    addRow('dart:core#Function.apply', 4, {'arg2[]': 'RECV'}, r, res);
+  }
+  {
+    final r = Rec();
+    final res = Function.apply((String a, String b, String c, String d, {String? n}) { r.see([a, b, c, d, n]); return 'Ж'; }, ['P', 'P', 'P', 'P'], {#n: 'RECV'});
+    addRow('dart:core#Function.apply', 5, {'arg2[]': 'RECV'}, r, res);
+  }
+  {
+    final r = Rec();
+    final res = Function.apply((String a, String b, String c, String d, String e, {String? n}) { r.see([a, b, c, d, e, n]); return 'Ж'; }, ['P', 'P', 'P', 'P', 'P'], {#n: 'RECV'});
+    addRow('dart:core#Function.apply', 6, {'arg2[]': 'RECV'}, r, res);
+  }
+  {
+    final r = Rec();
+    final res = Function.apply((String a, String b, String c, String d, String e, String f, {String? n}) { r.see([a, b, c, d, e, f, n]); return 'Ж'; }, ['P', 'P', 'P', 'P', 'P', 'P'], {#n: 'RECV'});
+    addRow('dart:core#Function.apply', 7, {'arg2[]': 'RECV'}, r, res);
+  }
+  {
+    final r = Rec();
+    final res = Function.apply((String a, String b, String c, String d, String e, String f, String g, {String? n}) { r.see([a, b, c, d, e, f, g, n]); return 'Ж'; }, ['P', 'P', 'P', 'P', 'P', 'P', 'P'], {#n: 'RECV'});
+    addRow('dart:core#Function.apply', 8, {'arg2[]': 'RECV'}, r, res);
   }
   {
     final r = Rec();

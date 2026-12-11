@@ -36,7 +36,7 @@ func TestDartDynamicCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := regexp.MustCompile(`(?m)^void (\w+)\(`).FindAllStringSubmatch(string(src), -1)
-	if len(names) < 18 {
+	if len(names) < 22 {
 		t.Fatalf("the case functions were not found: %d", len(names))
 	}
 	words := strings.Fields(dart)
@@ -52,7 +52,9 @@ func TestDartDynamicCalls(t *testing.T) {
 	cmd.Dir = extractor
 	if built := os.Getenv("RIVUS_DART_EXTRACTOR"); built != "" {
 		// a built extractor (the one rivus finds itself) where `dart run` cannot write the pub cache
-		cmd = exec.Command(built, dir)
+		// read as a command of words, as rivus does: `dart run ...` or a path
+		bw := strings.Fields(built)
+		cmd = exec.Command(bw[0], append(append([]string{}, bw[1:]...), dir)...)
 	}
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
