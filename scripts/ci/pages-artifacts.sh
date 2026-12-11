@@ -9,6 +9,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/combo-dirs.sh"
 for l in "$@"; do
   echo "bench-flow-$l"
   for d in $(combo_dirs "$l"); do echo "bench-combos-$l-$d"; done
-  for n in "bench-flow-default-$l" "bench-programs-$l" "bench-scale-$l"; do echo "$n"; done
+  for n in "bench-flow-default-$l-rows" "bench-flow-default-$l-combos" "bench-programs-$l" "bench-scale-$l"; do echo "$n"; done
 done
 echo bench-std

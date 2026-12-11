@@ -9,36 +9,50 @@
 # definition of the bench (scripts/ci/bench-base-mode.sh). A measurement that classified no row, or none of a language, fails too.
 # The combos of rivus-bench are measured here with the default flags too (their rows of type string; Go from rivus-bench v0.9.0), and checked against the side
 # flow_default of scripts/bench/combos-baseline.json (scripts/ci/bench-combos.sh with BENCH_FLOW_FLAGS=default). The tables of the combos are printed to the log.
+# BENCH_DEFAULT_PART (default both) splits the work so that CI runs it in two jobs per language (the matrix `part` of bench-flow-default in ci.yml): rows measures the rows and
+# checks the ratchet of baseline-default.json (rows.tsv, summary.md), combos measures the combos and checks the side flow_default of combos-baseline.json (combos.json,
+# combo-rows.tsv, summary.md). Each part does what both did on its half (the same make bench-flow with BENCH_COMBOS=without or only, the same ratchets); pages-merge.sh puts them together.
 source "$(dirname "$0")/lib.sh"
+part=${BENCH_DEFAULT_PART:-both}
+case "$part" in
+  both) bench_combos=with ;;
+  rows) bench_combos=without ;;
+  combos) bench_combos=only ;;
+  *) die "BENCH_DEFAULT_PART must be both, rows or combos" ;;
+esac
 out=${1:-bench-out/default}
 rm -rf "$out"
 export BENCH_LANGS=${BENCH_LANGS:-go,dart}
 work=$(mktemp -d "$TMP_DIR/bench-flow-default.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-BENCH_FLOW_FLAGS=default make bench-flow BENCH_OUT="$out"
-need_nonzero "rows classified (default flags)" "$(awk 'END { print (NR > 1 ? NR - 1 : 0) }' "$out/rows.tsv")"
+BENCH_COMBOS=$bench_combos BENCH_FLOW_FLAGS=default make bench-flow BENCH_OUT="$out"
 IFS=, read -ra langs <<<"$BENCH_LANGS"
-for l in "${langs[@]}"; do
-  need_nonzero "rows classified (default flags, $l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l { n++ } END { print n + 0 }' "$out/rows.tsv")"
-done
 [ -s "$out/summary.md" ] || die "$out/summary.md is empty"
-[ -s "$out/combos.json" ] || die "$out/combos.json is missing or empty"
-# the section of the combos (per language and context) goes to the log: CI keeps no file of this job
-sed -n '/^## 組み合わせ/,$p' "$out/summary.md" >&2
-
 # benchcmp is built first and then run (see bench-flow.sh: the messages of the go command must not mix into summary.md)
 benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
-ratchet_status=0
-ratchet_out=$("$benchcmp" ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline-default.json -langs "$BENCH_LANGS" 2>&1) || ratchet_status=$?
-printf '%s\n' "$ratchet_out" | tee -a "$out/summary.md" >&2
-
-bench_ratchet_base "benchcmp ratchet -base (default flags)" scripts/bench/baseline-default.json "$out/rows.tsv" "$benchcmp" "$work" skip
-printf '%s\n' "$base_out" | tee -a "$out/summary.md" >&2
-# the combos: make bench-flow measured their rows of type string into combos.json (benchcmp combos -default-flags -calls=false); their ratchet is the
-# side flow_default of scripts/bench/combos-baseline.json (scripts/ci/bench-combos.sh, which appends to summary.md)
-combos_status=0
-BENCH_FLOW_FLAGS=default scripts/ci/bench-combos.sh "$out" "$benchcmp" || combos_status=$?
-[ "$ratchet_status" -ne 0 ] && exit "$ratchet_status"
-[ "$base_status" -ne 0 ] && exit "$base_status"
-exit "$combos_status"
+status=0
+if [ "$part" != combos ]; then
+  need_nonzero "rows classified (default flags)" "$(awk 'END { print (NR > 1 ? NR - 1 : 0) }' "$out/rows.tsv")"
+  for l in "${langs[@]}"; do
+    need_nonzero "rows classified (default flags, $l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l { n++ } END { print n + 0 }' "$out/rows.tsv")"
+  done
+  ratchet_status=0
+  ratchet_out=$("$benchcmp" ratchet -rows "$out/rows.tsv" -baseline scripts/bench/baseline-default.json -langs "$BENCH_LANGS" 2>&1) || ratchet_status=$?
+  printf '%s\n' "$ratchet_out" | tee -a "$out/summary.md" >&2
+  bench_ratchet_base "benchcmp ratchet -base (default flags)" scripts/bench/baseline-default.json "$out/rows.tsv" "$benchcmp" "$work" skip
+  printf '%s\n' "$base_out" | tee -a "$out/summary.md" >&2
+  status=$ratchet_status
+  [ "$status" -ne 0 ] || status=$base_status
+fi
+if [ "$part" != rows ]; then
+  [ -s "$out/combos.json" ] || die "$out/combos.json is missing or empty"
+  # the section of the combos (per language and context) goes to the log: CI keeps no file of this job
+  sed -n '/^## 組み合わせ/,$p' "$out/summary.md" >&2
+  # the combos: make bench-flow measured their rows of type string into combos.json (benchcmp combos -default-flags -calls=false); their ratchet is the
+  # side flow_default of scripts/bench/combos-baseline.json (scripts/ci/bench-combos.sh, which appends to summary.md)
+  combos_status=0
+  BENCH_FLOW_FLAGS=default scripts/ci/bench-combos.sh "$out" "$benchcmp" || combos_status=$?
+  [ "$status" -ne 0 ] || status=$combos_status
+fi
+exit "$status"
