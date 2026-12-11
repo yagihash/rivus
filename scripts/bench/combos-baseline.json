@@ -1787,9 +1787,9 @@
       },
       "any-method": {
         "flow": {
-          "silent_miss": 20,
+          "silent_miss": 14,
           "false_positive": 14,
-          "match": 241,
+          "match": 247,
           "match_caveat": 119,
           "control_ok": 395
         },
@@ -1811,9 +1811,9 @@
       },
       "any-method:ret": {
         "flow": {
-          "silent_miss": 14,
+          "silent_miss": 8,
           "false_positive": 7,
-          "match": 130,
+          "match": 136,
           "match_caveat": 61,
           "control_ok": 205
         },
