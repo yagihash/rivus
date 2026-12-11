@@ -91,7 +91,7 @@ func TestScaleSynth(t *testing.T) {
 				t.Fatalf("gen: %v\n%s", err, out)
 			}
 			for _, w := range pr.workers {
-				cmd := exec.Command(binary, "analyze", "-sites", "-workers", fmt.Sprint(w), "-rules", "rules.yaml", "./...")
+				cmd := exec.Command(binary, append([]string{"analyze"}, heavyLimits("-sites", "-workers", fmt.Sprint(w), "-rules", "rules.yaml", "./...")...)...)
 				cmd.Dir = dir
 				out, err := cmd.Output()
 				// exit code 4 (not complete) only for the chains that stop by the pass limit on purpose (noconv); the expected file holds converged
