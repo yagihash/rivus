@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -35,8 +36,24 @@ func TestDartStageListPipe(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := regexp.MustCompile(`(?m)^void (\w+)\(`).FindAllStringSubmatch(string(src), -1)
-	if len(names) < 30 {
-		t.Fatalf("the case functions were not found: %d", len(names))
+	// A case that does not follow the naming (a name that ends in none of F, C, MissF) is not counted by the switch below, and
+	// would pass without being looked at: the number of each kind is pinned, so that it is added here by whoever adds a case.
+	kinds := map[string]int{}
+	for _, m := range names {
+		switch n := m[1]; {
+		case strings.HasSuffix(n, "MissF"):
+			kinds["MissF"]++
+		case strings.HasSuffix(n, "F"):
+			kinds["F"]++
+		case strings.HasSuffix(n, "C"):
+			kinds["C"]++
+		default:
+			kinds[n]++ // sink, applyAll: the helpers that are not cases
+		}
+	}
+	want := map[string]int{"F": 34, "C": 5, "MissF": 2, "sink": 1, "applyAll": 1}
+	if !reflect.DeepEqual(kinds, want) {
+		t.Fatalf("the case functions are not as pinned: %v, want %v", kinds, want)
 	}
 	words := strings.Fields(dart)
 	// the package has no dependency: pub resolves it without the network

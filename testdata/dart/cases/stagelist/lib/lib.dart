@@ -1,11 +1,11 @@
 // A Pipe that holds a list of Stages (a closure of String -> String) in a field and applies each one in `run`: the source is
 // captured by a stage that is made in the caller (`markStage(source())`) and the sink reads what `run` returns. A function whose
 // name ends in F has a flow; one that ends in C has none (the flow would be a false positive); one that ends in MissF has a flow
-// that rivus does not find yet (KNOWN MISS), and the test (cmd/rivus/dart_stagelist_test.go) pins that it has no finding. What the
-// misses have in common: the call of the stage (`x = s(x)`, or `stages[0](x)` of a list that was filled another way) is reported as
-// unresolved_callee in `run`, so the closure that the list holds is not followed: the list is filled by a spread (`[...s]`), by
-// `add` in a constructor, or the stage is called inside a callback of the list (`forEach`, `map`). A list that a literal, `List.of`,
-// `toList`, `List.unmodifiable` or `addAll` fills is followed.
+// that rivus does not find yet (KNOWN MISS), and the test (cmd/rivus/dart_stagelist_test.go) pins that it has no finding. The list
+// is followed whichever way it is filled (a literal, a spread, `List.of`, `toList`, `List.unmodifiable`, `add`, `addAll`, a chain
+// or a cascade of `add`) and whichever way it is walked (`for`, an index, `fold`, `forEach`, `map`). What is not followed: a
+// closure that captured the source and is put in a list of the same function by `add` or by a spread (`localAddMissF`): the
+// list keeps the closure, but not what the closure captured, so the call of the stage has no data.
 
 typedef Stage = String Function(String);
 
@@ -292,7 +292,7 @@ class Pipe3 {
   }
 }
 
-void p3UnmodifiableMissF() {
+void p3UnmodifiableF() {
   sink(Pipe3([markStage(source())]).run('x'));
 }
 
@@ -300,11 +300,11 @@ void p3ThenF() {
   sink(Pipe3.empty().then(markStage(source())).run('x'));
 }
 
-void p3MapMissF() {
+void p3MapF() {
   sink(Pipe3([markStage(source())]).runReduce('x'));
 }
 
-void p3ForEachMissF() {
+void p3ForEachF() {
   sink(Pipe3([markStage(source())]).runWhere('x'));
 }
 
@@ -324,11 +324,11 @@ class Pipe4 {
   }
 }
 
-void p4AddMissF() {
+void p4AddF() {
   sink((Pipe4()..add(markStage(source()))).run('x'));
 }
 
-void p4AddChainMissF() {
+void p4AddChainF() {
   sink(Pipe4().add(markStage(source())).run('x'));
 }
 
@@ -436,9 +436,31 @@ class PipeMap {
 
 void ctorOfF() => sink(PipeOf([markStage(source())]).run('x'));
 void ctorToListF() => sink(PipeToList([markStage(source())]).run('x'));
-void ctorSpreadMissF() => sink(PipeSpread([markStage(source())]).run('x'));
+void ctorSpreadF() => sink(PipeSpread([markStage(source())]).run('x'));
 void ctorUnmodF() => sink(PipeUnmod([markStage(source())]).run('x'));
 void ctorAddAllF() => sink(PipeAddAll([markStage(source())]).run('x'));
-void ctorAddMissF() => sink(PipeAdd(markStage(source())).run('x'));
-void runForEachMissF() => sink(PipeForEach([markStage(source())]).run('x'));
-void runMapMissF() => sink(PipeMap([markStage(source())]).run('x'));
+void ctorAddF() => sink(PipeAdd(markStage(source())).run('x'));
+void runForEachF() => sink(PipeForEach([markStage(source())]).run('x'));
+void runMapF() => sink(PipeMap([markStage(source())]).run('x'));
+
+// the list is filled and walked in one function: what a model of a call (add, a spread) writes to the list is the closure, and
+// what the closure captured is not written below it (KNOWN MISS)
+void localAddMissF() {
+  final l = <Stage>[];
+  l.add(markStage(source()));
+  var x = 'x';
+  for (final s in l) {
+    x = s(x);
+  }
+  sink(x);
+}
+
+void localSpreadMissF() {
+  final a = <Stage>[markStage(source())];
+  final l = [...a];
+  var x = 'x';
+  for (final s in l) {
+    x = s(x);
+  }
+  sink(x);
+}

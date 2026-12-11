@@ -9,7 +9,7 @@ propagators:
   # functions that call a function they are given: forEach and listen deliver what the receiver holds
   - symbol: dart:core#Iterable.forEach
     pure: true
-    calls: [{fn: arg0, with: [recv]}]
+    calls: [{fn: arg0, with: ["recv[]"]}]
   - symbol: dart:core#Map.forEach
     pure: true
     calls: [{fn: arg0, with: [recv, recv]}]
@@ -123,7 +123,7 @@ propagators:
     flows: [{from: args, to: result}]
   # collections: what is put in is in the collection
   - symbol: dart:core#List.add
-    flows: [{from: arg0, to: recv}]
+    flows: [{from: arg0, to: "recv[]"}]
   - symbol: dart:core#List.addAll
     flows: [{from: arg0, to: recv}]
   - symbol: dart:core#List.insert
@@ -314,13 +314,13 @@ propagators:
   - symbol: dart:core#StringBuffer.toString
     flows: [{from: recv, to: result}, {from: args, to: result}]
   - symbol: dart:core#Iterable.map
-    calls: [{fn: arg0, with: [recv], ret: result0}]
+    calls: [{fn: arg0, with: ["recv[]"], ret: result0}]
   - symbol: dart:core#Iterable.expand
     flows: [{from: recv, to: result}, {from: args, to: result}]
     calls: [{fn: arg0, with: [recv], ret: result0}]
   - symbol: dart:core#Iterable.fold
     flows: [{from: recv, to: result}, {from: args, to: result}]
-    calls: [{fn: arg1, with: [arg0, recv], ret: result0}]
+    calls: [{fn: arg1, with: [arg0, "recv[]"], ret: result0}]
   - symbol: dart:core#Iterable.reduce
     flows: [{from: recv, to: result}, {from: args, to: result}]
     calls: [{fn: arg0, with: [recv, recv], ret: result0}]
@@ -331,7 +331,7 @@ propagators:
     flows: [{from: recv, to: result}]
     calls: [{fn: arg0, with: [recv]}]
   - symbol: dart:core#List.map
-    calls: [{fn: arg0, with: [recv], ret: result0}]
+    calls: [{fn: arg0, with: ["recv[]"], ret: result0}]
   # a function that is given and called with what the receiver holds (docs/issues/216): the test of removeWhere and the like
   # gets an element (a map: the key and the value), and the call changes the receiver or returns a number, so there is
   # nothing to carry to the result except what the row says. A List and a Set are the receiver of their own members.

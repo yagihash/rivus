@@ -1133,7 +1133,13 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
           }
           f.emit('index_store', args: [d, ks, vs], at: f.pos(el), more: {'keyed': true});
         } else {
-          f.emit('index_store', args: [d, i, v], at: f.pos(el));
+          // `[...s]` puts the elements of s in the list, as `l.addAll(s)` does (the model of List.addAll): a store of s as one
+          // element would keep s itself in the cell of an element, and what s holds (the closures of a list of stages) would
+          // not be read back by a loop over the new list.
+          final into = e is ListLiteral ? 'List' : 'Set';
+          f.emit('call', dsts: [f.tmp(null)], args: [d, v], at: f.pos(el), more: {
+            'callee': {'kind': 'dynamic', 'symbol': 'dart:core#$into.addAll', 'candidates': <String>[]}
+          });
         }
       case IfElement():
         final cc = el.caseClause;
