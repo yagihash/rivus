@@ -76,7 +76,8 @@ type Stats struct {
 	FindingsBuilt  int `json:"findings_built"`
 	PathStepsTotal int `json:"path_steps_total"`
 	// IRBytes is the size of the stream of IR the extractors wrote, ExtractorMilli the time of the extractor processes and ReadMilli
-	// the time of the core to take the stream in (the two overlap when the IR goes to disk). Only a run that ran an extractor of
+	// the time of the core to decode the stream, without the time it waited for the extractor to write (so it does not
+	// grow with a slow extractor; the two can still overlap when the IR goes to disk). Only a run that ran an extractor of
 	// Dart or Rust has them; the times are a clock.
 	IRBytes        int64 `json:"ir_bytes,omitempty"`
 	ExtractorMilli int64 `json:"extractor_ms,omitempty"`

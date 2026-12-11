@@ -21,8 +21,8 @@ func (m *extractMetrics) add(d time.Duration, bytes int64) {
 	m.irBytes += bytes
 }
 
-// addRead is the time of the core to take the stream in. With the IR on disk the core reads while the extractor writes, so
-// this overlaps extractor_ms.
+// addRead is the time of the core to decode the stream, without the time it waited for the extractor to write. With the IR on
+// disk the core reads while the extractor writes, so this can still overlap extractor_ms.
 func (m *extractMetrics) addRead(d time.Duration) { m.read += d }
 
 func (m *extractMetrics) fill(st *taint.Stats) {
