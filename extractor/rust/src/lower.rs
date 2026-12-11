@@ -1503,7 +1503,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         }
         let TyKind::RigidTy(RigidTy::Adt(..)) = t.kind() else { return None };
         let id = type_id(&t);
-        let want = id.split('<').next().unwrap_or(&id).to_string();
+        let want = type_head(&id).to_string();
         let table = self.cx.fmt_heads.get_or_init(|| {
             let mut names: Vec<&String> = self.cx.bodies.iter().filter(|n| n.starts_with('<')).collect();
             names.sort();
@@ -1512,7 +1512,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 let Some((slf, rest)) = n[1..].split_once(" as std::fmt::") else { continue };
                 let Some(tr) = rest.strip_suffix(">::fmt") else { continue };
                 // the smallest name wins: the names are in order
-                out.entry((tr.to_string(), slf.split('<').next().unwrap_or(slf).to_string())).or_insert_with(|| n.clone());
+                out.entry((tr.to_string(), type_head(slf).to_string())).or_insert_with(|| n.clone());
             }
             out
         });
@@ -1546,7 +1546,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
     fn drop_call(&mut self, place: &Place, pos: &Pos) {
         let Ok(ty) = place.ty(self.body.locals()) else { return };
         let want = type_id(&ty);
-        let want = want.split('<').next().unwrap_or(&want).to_string();
+        let want = type_head(&want).to_string();
         let found = drop_impl_of(&self.cx.bodies, &want);
         let Some(name) = found else {
             // The impl of Drop is in the crate of the type. A type of another crate of the workspace (or a
@@ -1757,6 +1757,33 @@ pub(crate) fn closure_field(def: rustc_public::ty::ClosureDef, i: usize) -> Stri
     format!("{}.{}", def.name(), i)
 }
 
+/// A type without its generic arguments: the path an impl is named by. A type declared in a method of an impl has a path that starts with
+/// `<` (`<a::C as a::T>::run::Gd<'_, X>`), so cutting at the first `<` leaves "" for all of them and two such types of one file (the `Gd` of two
+/// methods) were taken for one: the impl of the wrong one was called. Only the arguments at the end are cut.
+pub(crate) fn type_head(ty: &str) -> &str {
+    if !ty.ends_with('>') {
+        return ty;
+    }
+    let b = ty.as_bytes();
+    let mut depth = 0usize;
+    for i in (0..b.len()).rev() {
+        match b[i] {
+            // the `>` of `->` (a function pointer type in the arguments) is not a bracket
+            b'>' if i > 0 && b[i - 1] == b'-' => {}
+            b'>' => depth += 1,
+            b'<' => {
+                depth -= 1;
+                if depth == 0 {
+                    return &ty[..i];
+                }
+            }
+            // default-ok: not a syntax kind: a scan of the characters of a type name
+            _ => {}
+        }
+    }
+    ty
+}
+
 /// The name of the `Drop::drop` impl of a type of the crate, by the head of its type (`want`: the type up to its first `<`). Several impls can share
 /// the head (the types declared inside different functions all have the head ""), and `bodies` is a `HashSet`, whose order changes from one run to the
 /// next: the first match of its order made the call go to another impl each time (the extra edges of the Rust combos were 5505 to 5507 from run to run).
@@ -1768,7 +1795,7 @@ fn drop_impl_of(bodies: &HashSet<String>, want: &str) -> Option<String> {
         .filter(|n| n.starts_with('<') && n.ends_with(TAIL))
         .filter(|n| {
             let inner = &n[1..n.len() - TAIL.len()];
-            inner.split('<').next().unwrap_or(inner) == want
+            type_head(inner) == want
         })
         .min()
         .cloned()
@@ -2154,25 +2181,44 @@ mod drop_impl_tests {
     use super::drop_impl_of;
     use std::collections::HashSet;
 
-    const NAMES: [&str; 4] = [
+    const NAMES: [&str; 5] = [
         "<<a::fixture::CtxImplSC as a::fixture::CtxRunnerSC>::run::Gd<'_, T> as std::ops::Drop>::drop",
         "<<a::fixture::CtxImplC as a::fixture::CtxRunnerC>::run::Gd<'_, T> as std::ops::Drop>::drop",
         "<<a::fixture::CtxImplI as a::fixture::CtxRunnerI>::run::Gd<'_, T> as std::ops::Drop>::drop",
         "<a::Guard as std::ops::Drop>::drop",
+        "<a::Guard<u8> as std::ops::Drop>::drop",
     ];
 
     // the impls that share the head of the type are told apart by the order of the names, not by the order of a HashSet (which changes from run to run)
     #[test]
     fn the_same_impl_is_chosen_whatever_the_order_of_the_set() {
-        // the head of a type declared inside a function is "" (its name starts with `<`)
-        let want = "";
+        let want = "a::Guard";
         let mut seen = HashSet::new();
         for rot in 0..NAMES.len() {
             let set: HashSet<String> = NAMES.iter().cycle().skip(rot).take(NAMES.len()).map(|s| s.to_string()).collect();
             seen.insert(drop_impl_of(&set, want));
         }
         assert_eq!(seen.len(), 1);
-        assert_eq!(seen.into_iter().next().unwrap().as_deref(), Some(NAMES[1]));
+        assert_eq!(seen.into_iter().next().unwrap().as_deref(), Some(NAMES[3]));
+    }
+
+    #[test]
+    fn types_declared_in_methods_are_told_apart_by_their_path() {
+        let set: HashSet<String> = NAMES.iter().map(|s| s.to_string()).collect();
+        let want = "<a::fixture::CtxImplI as a::fixture::CtxRunnerI>::run::Gd";
+        assert_eq!(drop_impl_of(&set, want).as_deref(), Some(NAMES[2]));
+        let want = "<a::fixture::CtxImplSC as a::fixture::CtxRunnerSC>::run::Gd";
+        assert_eq!(drop_impl_of(&set, want).as_deref(), Some(NAMES[0]));
+    }
+
+    #[test]
+    fn type_head_cuts_only_the_arguments_at_the_end() {
+        use super::type_head;
+        assert_eq!(type_head("a::Guard"), "a::Guard");
+        assert_eq!(type_head("a::Guard<'_, T>"), "a::Guard");
+        assert_eq!(type_head("<a::C as a::T>::run::Gd<'_, Vec<u8>>"), "<a::C as a::T>::run::Gd");
+        assert_eq!(type_head("a::W<fn(u8) -> u8>"), "a::W");
+        assert_eq!(type_head("<a::C as a::T>::run::Gd"), "<a::C as a::T>::run::Gd");
     }
 
     #[test]
