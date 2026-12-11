@@ -27,12 +27,13 @@ axes() { # axes: the counts of one fixture of go (the key of a fixture is <axis>
 }
 artifacts() { # artifacts <dir> <class of the third flow row>
   local a=$1 d
-  mkdir -p "$a/bench-flow-go" "$a/bench-flow-default-go" "$a/bench-programs-go/default" "$a/bench-axes-go" "$a/bench-std"
+  mkdir -p "$a/bench-flow-go" "$a/bench-flow-default-go-rows" "$a/bench-programs-go/default" "$a/bench-axes-go" "$a/bench-std"
   rows "$2" >"$a/bench-flow-go/rows.tsv"
-  rows match >"$a/bench-flow-default-go/rows.tsv"
+  rows match >"$a/bench-flow-default-go-rows/rows.tsv"
   echo '{"go":{"lines":2,"edge":2,"silent_miss":0,"implicit_edge":0,"implicit_no_edge":0,"uncertain":0,"implicit_uncertain":0,"extra":0,"extra_unprobed":0,"static_edge":0,"static_uncertain":0,"static_silent_miss":0}}' >"$a/bench-flow-go/calls.json"
-  combos go 2 >"$a/bench-flow-default-go/combos.json"
   for d in $(combo_dirs go); do
+    mkdir -p "$a/bench-flow-default-go-$d"
+    if [ "$d" = arg ]; then combos go 2; else combos "go:$d" 2; fi >"$a/bench-flow-default-go-$d/combos.json"
     mkdir -p "$a/bench-combos-go-$d"
     if [ "$d" = arg ]; then combos go 2 '"-numeric-taint"'; else combos "go:$d" 2 '"-numeric-taint"'; fi >"$a/bench-combos-go-$d/combos.json"
   done
@@ -74,6 +75,12 @@ diff -r "$t/before" "$t/bl" >/dev/null || die "a worse run wrote a baseline"
 # a run that lacks an artifact fails
 rm -r "$t/a2/bench-std"
 run "$t/a2" "$t/base2" && die "a run without bench-std passed"
+# an artifact the list of pages-artifacts.sh names but the download lacks (a name that does not fit) fails, whichever it is
+for n in bench-flow-default-go-rows bench-flow-default-go-nest bench-axes-go bench-combos-go-dyn; do
+  rm -rf "$t/a4"; cp -r "$t/a1" "$t/a4"; rm -r "$t/a4/$n"
+  run "$t/a4" "$t/empty" && die "a run without $n passed"
+  grep -q "$n" "$t/log" || { cat "$t/log"; die "the failure does not name $n"; }
+done
 # a name with a control character in an artifact does not reach the log
 cp -r "$t/a1" "$t/a3"
 jq '.flow["go"].contexts |= with_entries(.key |= "c\u001b[31mx")' "$t/a3/bench-combos-go-arg/combos.json" >"$t/c.json" && mv "$t/c.json" "$t/a3/bench-combos-go-arg/combos.json"
