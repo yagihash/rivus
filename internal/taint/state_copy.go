@@ -6,11 +6,18 @@ import (
 
 // copyLoc copies the structure below src to dst.
 func (s *state) copyLoc(src, dst Loc, w func(f found) *why) {
+	s.copyLocParams(src, dst, w, true)
+}
+
+// copyLocParams is copyLoc that says whether the symbolic elements of parameters are copied. A flow that keeps the shape of an element
+// leaves them out (withParams false): it gives them to the root of the result instead, because the caller's cells below a view of the
+// parameter are not known here.
+func (s *state) copyLocParams(src, dst Loc, w func(f found) *why, withParams bool) {
 	for _, f := range s.collect(src) {
 		if s.order != nil && s.unseenAtRead(f) {
 			continue
 		}
-		if s.skipParams && f.E.Kind == Param {
+		if !withParams && f.E.Kind == Param {
 			continue
 		}
 		if s.inBox && f.E.Kind == Param && !pathHasPrefix(f.Cell.Path, src.Path) {

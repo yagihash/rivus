@@ -349,13 +349,11 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if len(s.opaque) > 0 {
 				s.carryOpaque(keep, rs)
 			}
-			s.skipParams = true
 			for _, d := range rs {
 				for _, sl := range keep {
-					s.copyLoc(sl, d, hop)
+					s.copyLocParams(sl, d, hop, false)
 				}
 			}
-			s.skipParams = false
 		}
 		if len(src) == 0 {
 			continue
@@ -500,6 +498,10 @@ func (s *state) calleeHasBody(cc *callCtx) bool {
 // ("Some.0/*", where a write through `for p in v.iter_mut()` is kept), below the value of a pair ("1/*"), and the container itself (a write through
 // the result of IndexMut::index_mut is the same storage as the container, with no step of its own). Each is
 // copied to the root of the result, so that a field of the element is a field of the result.
+//
+// "1/*" is the value of the pair (key, value) that std::collections::HashMap::iter_mut hands out: the pair's field 1, then the
+// "/*" step of the reference it holds. A container of tuples (Vec<(A, B)>) keeps its tuple below the element step, so its field is
+// "*/1": the container's own path is not followed by "1/*", and the views of such a Vec do not reach it (elem_views_test.go).
 func elemViews(locs []Loc) []Loc {
 	out := append([]Loc(nil), locs...)
 	out = append(out, suffix(locs, "*")...)

@@ -1772,7 +1772,9 @@ pub(crate) fn type_head(ty: &str) -> &str {
             b'>' if i > 0 && b[i - 1] == b'-' => {}
             b'>' => depth += 1,
             b'<' => {
-                depth -= 1;
+                // a `<` with no `>` after it (`<T as A>::f ->` read from the end) is not the head of arguments
+                let Some(d) = depth.checked_sub(1) else { return ty };
+                depth = d;
                 if depth == 0 {
                     return &ty[..i];
                 }
@@ -2219,6 +2221,16 @@ mod drop_impl_tests {
         assert_eq!(type_head("<a::C as a::T>::run::Gd<'_, Vec<u8>>"), "<a::C as a::T>::run::Gd");
         assert_eq!(type_head("a::W<fn(u8) -> u8>"), "a::W");
         assert_eq!(type_head("<a::C as a::T>::run::Gd"), "<a::C as a::T>::run::Gd");
+    }
+
+    #[test]
+    fn type_head_does_not_panic_on_an_unbalanced_type() {
+        use super::type_head;
+        // a `<` met with the depth at 0 (the `>` at the end is the one of `->`) used to underflow the counter
+        assert_eq!(type_head("a<b ->"), "a<b ->");
+        assert_eq!(type_head("<a>b ->"), "<a>b ->");
+        assert_eq!(type_head("->"), "->");
+        assert_eq!(type_head("<"), "<");
     }
 
     #[test]
