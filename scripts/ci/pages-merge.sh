@@ -7,7 +7,8 @@
 #   bench-flow-<lang>          rows.tsv summary.md calls.tsv calls.json calls-summary.md          -> <out>/
 #   bench-combos-<lang>-<dir>  combos.json combo-rows.tsv combo-calls.tsv summary.md (combos)      -> <out>/ (summary.md: its section of the combos is appended;
 #                              <dir> is arg, ret, xmod, async, dyn or nest (combo_dirs), the direction a job measured: all are needed, and they are merged into the one combos.json)
-#   bench-flow-default-<lang>  rows.tsv summary.md combos.json combo-rows.tsv                       -> <out>/default/
+#   bench-flow-default-<lang>-rows    rows.tsv summary.md                                         -> <out>/default/ (the job of the part rows)
+#   bench-flow-default-<lang>-<dir>   combos.json combo-rows.tsv summary.md                       -> <out>/default/ (a job per direction of combo_dirs; all are needed, merged into the one combos.json)
 #   bench-programs-<lang>      rows.tsv calls.tsv programs.json summary.md, default/{rows.tsv programs.json summary.md} (scripts/ci/bench-programs-measure.sh) -> <out>/programs/
 #   bench-std                  rows.tsv std.json summary.md (scripts/ci/bench-std-measure.sh: the std functions, every language in one artifact) -> <out>/std/
 #   bench-scale-<lang>         scale.json scale.md (scripts/ci/bench-scale.sh: the scale watch of the language) -> <out>/scale/ (the shapes of every language in one report)
@@ -52,16 +53,14 @@ check_sha() {
 
 rm -rf "$out"
 mkdir -p "$out/default"
-flow=() combos=() dflt=() scale=() progs=()
+flow=() combos=() dflt=() dflt_rows=() dflt_combos=() scale=() progs=()
 for l in "${langs[@]}"; do
-  flow+=("$in/bench-flow-$l") dflt+=("$in/bench-flow-default-$l") scale+=("$in/bench-scale-$l") progs+=("$in/bench-programs-$l")
-  for d in $(combo_dirs "$l"); do combos+=("$in/bench-combos-$l-$d"); done
+  flow+=("$in/bench-flow-$l") dflt_rows+=("$in/bench-flow-default-$l-rows") scale+=("$in/bench-scale-$l") progs+=("$in/bench-programs-$l")
+  for d in $(combo_dirs "$l"); do combos+=("$in/bench-combos-$l-$d"); dflt_combos+=("$in/bench-flow-default-$l-$d"); done
 done
 
-for kind in flow dflt; do
-  case $kind in flow) dirs=("${flow[@]}") ;; dflt) dirs=("${dflt[@]}") ;; esac
-  for d in "${dirs[@]}"; do need "$d/summary.md"; done
-done
+dflt=("${dflt_rows[@]}" "${dflt_combos[@]}")
+for d in "${flow[@]}"; do need "$d/summary.md"; done
 rivus=$(sha_of "${flow[0]}/summary.md" rivus)
 bench=$(sha_of "${flow[0]}/summary.md" rivus-bench)
 [ -n "$rivus" ] && [ -n "$bench" ] || die "${flow[0]}/summary.md has no '- rivus:' or '- rivus-bench:' line"
@@ -130,10 +129,10 @@ if [ "${#combos[@]}" -gt 0 ]; then
   for d in "${combos[@]}"; do echo >>"$out/summary.md"; combo_rest "$d/summary.md" "$(basename "$d" | sed 's/^bench-combos-//; s/-/ /g')" >>"$out/summary.md"; done
 fi
 # the flow of values with the default flags
-concat "$out/default/rows.tsv" rows.tsv "${dflt[@]}"
-concat "$out/default/combo-rows.tsv" combo-rows.tsv "${dflt[@]}"
-for d in "${dflt[@]}"; do need "$d/combos.json"; done
-combo_json "${dflt[@]/%//combos.json}" >"$out/default/combos.json"
+concat "$out/default/rows.tsv" rows.tsv "${dflt_rows[@]}"
+concat "$out/default/combo-rows.tsv" combo-rows.tsv "${dflt_combos[@]}"
+for d in "${dflt_combos[@]}"; do need "$d/combos.json"; done
+combo_json "${dflt_combos[@]/%//combos.json}" >"$out/default/combos.json"
 merged_summary "$out/default/summary.md" "${dflt[@]/%//summary.md}"
 # the programs (benchcmp programs, one job a language): the rows and the counts of every language, and those of the default flags
 mkdir -p "$out/programs/default"
