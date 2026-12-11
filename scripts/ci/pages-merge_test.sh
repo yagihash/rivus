@@ -14,7 +14,7 @@ mkart() { # <artifacts dir> <lang> <rivus sha>
   printf 'lang\tc\n%s\ta\n' "$l" > "$d/calls.tsv"
   printf '{"%s": {"lines": 3, "edge": 3}}\n' "$l" > "$d/calls.json"
   printf '# rivus: the calls\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## calls %s\n' "$sha" "$l" "$l" > "$d/calls-summary.md"
-  # the combos: a job of each direction of the language (combo_dirs), the others count "<lang>:ret", "<lang>:xmod" and "<lang>:async", "<lang>:dyn" and "<lang>:nest" (Go only)
+  # the combos: a job of each direction of the language (combo_dirs), the others count "<lang>:ret", "<lang>:xmod" and "<lang>:async", "<lang>:dyn" and "<lang>:nest"
   for dir in $(combo_dirs "$l"); do
     k=$l; [ "$dir" = arg ] || k=$l:$dir
     d=$a/bench-combos-$l-$dir; mkdir -p "$d"
@@ -49,20 +49,20 @@ printf '# rivus: the std functions\n\n- rivus: aaaa\n- rivus-bench: bbbb\n- lang
 scripts/ci/pages-merge.sh "$t/in" "$t/out" rust go dart >/dev/null 2>&1 || die "the merge failed"
 check "rows.tsv" "$(tr '\n' ' ' < "$t/out/rows.tsv")" 'lang	x dart	1 dart	2 go	1 go	2 rust	1 rust	2 '
 check "calls.json languages" "$(jq -c 'keys' "$t/out/calls.json")" '["dart","go","rust"]'
-check "combos.json" "$(jq -c '[.languages, (.flow | keys), (.calls | keys), .rivus_flags]' "$t/out/combos.json")" '[["dart","dart:async","dart:dyn","dart:ret","dart:xmod","go","go:async","go:dyn","go:nest","go:ret","go:xmod","rust","rust:async","rust:dyn","rust:ret","rust:xmod"],["dart","dart:async","dart:dyn","dart:ret","dart:xmod","go","go:async","go:dyn","go:nest","go:ret","go:xmod","rust","rust:async","rust:dyn","rust:ret","rust:xmod"],["dart","dart:async","dart:dyn","dart:ret","dart:xmod","go","go:async","go:dyn","go:nest","go:ret","go:xmod","rust","rust:async","rust:dyn","rust:ret","rust:xmod"],["-numeric-taint"]]'
+check "combos.json" "$(jq -c '[.languages, (.flow | keys), (.calls | keys), .rivus_flags]' "$t/out/combos.json")" '[["dart","dart:async","dart:dyn","dart:nest","dart:ret","dart:xmod","go","go:async","go:dyn","go:nest","go:ret","go:xmod","rust","rust:async","rust:dyn","rust:nest","rust:ret","rust:xmod"],["dart","dart:async","dart:dyn","dart:nest","dart:ret","dart:xmod","go","go:async","go:dyn","go:nest","go:ret","go:xmod","rust","rust:async","rust:dyn","rust:nest","rust:ret","rust:xmod"],["dart","dart:async","dart:dyn","dart:nest","dart:ret","dart:xmod","go","go:async","go:dyn","go:nest","go:ret","go:xmod","rust","rust:async","rust:dyn","rust:nest","rust:ret","rust:xmod"],["-numeric-taint"]]'
 check "default combos.json" "$(jq -c '[.out_of_scope, .calls]' "$t/out/default/combos.json")" '[{"dart":2,"go":2,"rust":2},null]'
 check "default rows" "$(wc -l < "$t/out/default/rows.tsv" | tr -d ' ')" 4
 check "summary languages" "$(grep -c '^- languages: dart,go,rust$' "$t/out/summary.md")" 1
-check "summary bodies" "$(grep -c '^## ' "$t/out/summary.md")" 20
-check "ratchet kept per job" "$(grep -c '^ratchet .* ok$' "$t/out/summary.md")" 16
-check "a bullet of the ratchet is not a note" "$(grep -c '^- ratchet-bullet$' "$t/out/summary.md")" 16
-check "ratchet headings name the job" "$(grep '^## ラチェット' "$t/out/summary.md" | sort | tr '\n' '|')" '## ラチェット(baselines/combos) — dart arg|## ラチェット(baselines/combos) — dart async|## ラチェット(baselines/combos) — dart dyn|## ラチェット(baselines/combos) — dart ret|## ラチェット(baselines/combos) — dart xmod|## ラチェット(baselines/combos) — go arg|## ラチェット(baselines/combos) — go async|## ラチェット(baselines/combos) — go dyn|## ラチェット(baselines/combos) — go nest|## ラチェット(baselines/combos) — go ret|## ラチェット(baselines/combos) — go xmod|## ラチェット(baselines/combos) — rust arg|## ラチェット(baselines/combos) — rust async|## ラチェット(baselines/combos) — rust dyn|## ラチェット(baselines/combos) — rust ret|## ラチェット(baselines/combos) — rust xmod|'
+check "summary bodies" "$(grep -c '^## ' "$t/out/summary.md")" 22
+check "ratchet kept per job" "$(grep -c '^ratchet .* ok$' "$t/out/summary.md")" 18
+check "a bullet of the ratchet is not a note" "$(grep -c '^- ratchet-bullet$' "$t/out/summary.md")" 18
+check "ratchet headings name the job" "$(grep '^## ラチェット' "$t/out/summary.md" | sort | tr '\n' '|')" '## ラチェット(baselines/combos) — dart arg|## ラチェット(baselines/combos) — dart async|## ラチェット(baselines/combos) — dart dyn|## ラチェット(baselines/combos) — dart nest|## ラチェット(baselines/combos) — dart ret|## ラチェット(baselines/combos) — dart xmod|## ラチェット(baselines/combos) — go arg|## ラチェット(baselines/combos) — go async|## ラチェット(baselines/combos) — go dyn|## ラチェット(baselines/combos) — go nest|## ラチェット(baselines/combos) — go ret|## ラチェット(baselines/combos) — go xmod|## ラチェット(baselines/combos) — rust arg|## ラチェット(baselines/combos) — rust async|## ラチェット(baselines/combos) — rust dyn|## ラチェット(baselines/combos) — rust nest|## ラチェット(baselines/combos) — rust ret|## ラチェット(baselines/combos) — rust xmod|'
 check "one combos section" "$(grep -c '^## 組み合わせ' "$t/out/summary.md")" 1
-check "combos flow rows" "$(grep -c '^| [a-z]* | \(arg\|ret\|xmod\|async\|dyn\|nest\) |$' "$t/out/summary.md")" 16
-check "combos notes" "$(grep -c ': note$' "$t/out/summary.md")" 16
+check "combos flow rows" "$(grep -c '^| [a-z]* | \(arg\|ret\|xmod\|async\|dyn\|nest\) |$' "$t/out/summary.md")" 18
+check "combos notes" "$(grep -c ': note$' "$t/out/summary.md")" 18
 check "combos tables" "$(grep -c '^### ' "$t/out/summary.md")" 2
 check "calls-summary bodies" "$(grep -c '^## calls' "$t/out/calls-summary.md")" 3
-check "combo-calls rows" "$(wc -l < "$t/out/combo-calls.tsv" | tr -d ' ')" 17
+check "combo-calls rows" "$(wc -l < "$t/out/combo-calls.tsv" | tr -d ' ')" 19
 check "programs rows" "$(tr '\n' ' ' < "$t/out/programs/rows.tsv")" 'lang	x dart	1 go	1 rust	1 '
 check "programs calls rows" "$(wc -l < "$t/out/programs/calls.tsv" | tr -d ' ')" 7
 check "programs default rows" "$(wc -l < "$t/out/programs/default/rows.tsv" | tr -d ' ')" 4

@@ -2,7 +2,7 @@ package main
 
 import "fmt"
 
-// The async, dyn and nest combos (combos/<lang>/async/, combos/<lang>/dyn/, combos/go/nest/; "paired" below): the callee is reached through a context that is not a plain call. By direction: async through an asynchronous context (Dart: await, then, listen, awaitfor; Go: go, chan, wg; Rust: thread, mpsc, scope), dyn through a call that names no function (reflect, dynamic, Any), nest through two synchronous contexts one inside the other. Both directions
+// The async, dyn and nest combos (combos/<lang>/async/, combos/<lang>/dyn/, combos/<lang>/nest/; "paired" below): the callee is reached through a context that is not a plain call. By direction: async through an asynchronous context (Dart: await, then, listen, awaitfor; Go: go, chan, wg; Rust: thread, mpsc, scope), dyn through a call that names no function (reflect, dynamic, Any), nest through two synchronous contexts one inside the other. Both directions
 // are in the one directory: the fixture <fixture> is the argument direction and <fixture>--ret the return direction, each with its own driver and its own
 // line numbers, while the rows of the two are in the one truth file <fixture>.{flow,calls}.jsonl (a return row has "dir":"ret" and a cell
 // <lang>-<fixture>@<ctx>:ret). A row is therefore analysed in the unit of its direction (pairedUnit), and counted under the context "<ctx>:ret" when it is a
@@ -12,8 +12,8 @@ const (
 	// dirDyn (rivus-bench v0.31.0, v0.32.0) has the layout of the async combos: both directions in one directory, the return fixtures as <fixture>--ret.
 	// Its contexts are the calls that name no function (Go: reflect-call, reflect-method, reflect-index; Dart: dynamic-call, dynamic-fn, fn-apply; Rust: any-downcast, any-method).
 	dirDyn = "dyn"
-	// dirNest (rivus-bench v0.33.0, Go only) has the same layout: the callee is reached through two contexts, one inside the other (combos/go/nest/). Its contexts are
-	// "<outer>+<inner>" (call+generic, iface+field, closure+closure, ...: 23 pairs of the contexts that are synchronous), and a return row's context is "<outer>+<inner>:ret". The
+	// dirNest (rivus-bench v0.33.0 Go, v0.34.0 Dart and Rust) has the same layout: the callee is reached through two contexts, one inside the other (combos/<lang>/nest/). Its contexts are
+	// "<outer>+<inner>" (call+generic, iface+field, closure+closure, ...: 23 pairs of the contexts that are synchronous; Dart has no ref pair, so 19), and a return row's context is "<outer>+<inner>:ret". The
 	// "+" is part of the name: a context is never split, and it is counted as one.
 	dirNest = "nest"
 
