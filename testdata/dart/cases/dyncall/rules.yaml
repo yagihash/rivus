@@ -1,0 +1,10 @@
+# Rules of the dyncall fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-dyncall@1
+
+sources:
+  - symbol: package:dyncall/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:dyncall/lib.dart#sink
+    category: test
