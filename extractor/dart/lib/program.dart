@@ -166,25 +166,59 @@ class Program {
 
   void noteGlobal(String name, String type, Pos pos) => globals.putIfAbsent(name, () => (type, pos));
 
+  // What [candidates] reads, kept until [classes] or [bodies] (and so [methods], which only grows with [bodies]) change:
+  // a call site asks it several times, and each ask used to walk every class and compare keys of strings.
+  int _candSig = -1;
+  final _candMemo = <String, List<String>>{};
+  final _selfAndSupers = <InterfaceElement, Set<String>>{}; // a class -> its own [classKey] and those of its supertypes
+  Map<String, List<InterfaceElement>>? _subtypesByKey; // a [classKey] -> the classes read that are it or a subtype of it
+
+  void _candValidate() {
+    final sig = classes.length * 1000003 + bodies.length;
+    if (sig == _candSig) return;
+    _candSig = sig;
+    _candMemo.clear();
+    _selfAndSupers.clear();
+    _subtypesByKey = null;
+  }
+
+  Set<String> _keysOf(InterfaceElement c) =>
+      _selfAndSupers[c] ??= {classKey(c), for (final s in c.allSupertypes) classKey(s.element)};
+
   /// The functions a call to the method may reach, among the code here: the
   /// method itself and what overrides it (class hierarchy analysis).
   List<String> candidates(ExecutableElement m, InterfaceElement? receiver) {
+    _candValidate();
     final base = m.baseElement;
-    final out = <String>{};
     final self = funcId(base);
-    if (bodies.contains(self)) out.add(self);
-    final name = memberKey(base);
     final start = receiver ?? base.enclosingElement;
     final startKey = start is InterfaceElement ? classKey(start) : null;
-    for (final impl in methods[name] ?? const <MethodImpl>[]) {
-      if (startKey == null) continue;
-      if (classKey(impl.cls) == startKey || impl.cls.allSupertypes.any((s) => classKey(s.element) == startKey)) out.add(impl.id);
+    return _candMemo['$self\u0000$startKey'] ??= _candidates(base, self, start, startKey);
+  }
+
+  List<String> _candidates(ExecutableElement base, String self, Element? start, String? startKey) {
+    final out = <String>{};
+    if (bodies.contains(self)) out.add(self);
+    final name = memberKey(base);
+    final impls = methods[name] ?? const <MethodImpl>[];
+    if (startKey != null) {
+      for (final impl in impls) {
+        if (_keysOf(impl.cls).contains(startKey)) out.add(impl.id);
+      }
     }
     // A class that declares no such method and takes it from a mixin or a superclass: it is a subtype of the
     // receiver's type, and the method it runs is the inherited one (the mixin does not have to be a subtype of it).
-    if (start is InterfaceElement && (methods[name] ?? const <MethodImpl>[]).isNotEmpty) {
-      for (final c in classes) {
-        if (classKey(c) != startKey && !c.allSupertypes.any((s) => classKey(s.element) == startKey)) continue;
+    if (start is InterfaceElement && impls.isNotEmpty) {
+      final index = _subtypesByKey ??= () {
+        final r = <String, List<InterfaceElement>>{};
+        for (final c in classes) {
+          for (final k in _keysOf(c)) {
+            (r[k] ??= []).add(c);
+          }
+        }
+        return r;
+      }();
+      for (final c in index[startKey] ?? const <InterfaceElement>[]) {
         final id = inherited(c, name);
         if (id != null) out.add(id);
       }
