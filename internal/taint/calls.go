@@ -28,6 +28,8 @@ type callCtx struct {
 	// noResult: the body is read for what it does to the sinks, the arguments, the receiver and
 	// the globals, and what it returns is dropped (the rule is a sanitizer: it says the result is clean)
 	noResult bool
+	// cellCands: the cell of the called value gave candidates (applyFuncCells), so the call is told apart from one that nothing is known of
+	cellCands bool
 }
 
 // argv lists the operands in parameter order (receiver first).
@@ -398,7 +400,11 @@ func (s *state) callBody(cc *callCtx) {
 			}
 		}
 	case len(fns) == 0:
-		s.unmodeled(cc, s.newNote(ci, KindUnresolvedCallee, "the called function is not known", cc.sym))
+		if cc.cellCands {
+			s.unmodeledKeepPath(cc, s.newNote(ci, KindUnresolvedCallee, "the called function is not known", cc.sym))
+		} else {
+			s.unmodeled(cc, s.newNote(ci, KindUnresolvedCallee, "the called function is not known", cc.sym))
+		}
 		if ci.Callee != nil && ci.Callee.Kind == ir.CalleeValue {
 			// the callers of this function that pass something there are told (applySummary)
 			for _, p := range ci.Callee.ValueUnresolvedParams {

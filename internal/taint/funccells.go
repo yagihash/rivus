@@ -113,6 +113,7 @@ func (s *state) applyFuncCells(cc *callCtx) {
 	if len(ids) == 0 {
 		return
 	}
+	cc.cellCands = true
 	if len(ids) > ir.ValueEnumerateMost {
 		// A flow that was added while the cell held fewer cannot be taken back, so the result would depend on the order of
 		// the iteration if the cell were folded: every function of the cell is followed (the same whatever the order), and
