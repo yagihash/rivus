@@ -501,8 +501,15 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
     if (isMethod || isExt) callee_['recv'] = true;
   }
   final names = _argNames(el, args.length, recv: recv != null);
+  if (sym == 'dart:core#List.add' && recv != null && args.length == 1 && f.out.locals[args[0]].cls == 'func') {
+    f.emit('index_store', args: [recv, f.constant('int', '0', null, pos), args[0]], at: pos);
+  }
   final instr = f.emit('call', dsts: [d], args: all, at: pos, more: {'callee': callee_, if (names != null) 'arg_names': names});
   f._lastCall = instr;
+  // `l.add(fn)` puts a function in the list: the model of List.add writes what is added to the list as a whole, where the loop and
+  // the callbacks that read the elements (`[]`) do not find a function value. A store of the function as an element says it for
+  // function values only: a write of every added value to the element cell would make the elements of the lists of objects
+  // imprecise (the aliases of what a list holds, `names.add(m)` of a list that an element of a list holds).
   f.mayThrow();
   return d;
 }
@@ -1133,7 +1140,17 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
           }
           f.emit('index_store', args: [d, ks, vs], at: f.pos(el), more: {'keyed': true});
         } else {
+          // `[...s]` of a list of functions also puts the elements of s in the list, as `l.addAll(s)` does (the model of List.addAll): the
+          // store of s as one element alone keeps s itself in the cell of an element, and the functions that s holds (the stages of
+          // a pipe) are not read back by a loop over the new list. Only a list of functions has the call: the flows of the other
+          // lists stay as they were (the note that the elements are not told apart).
           f.emit('index_store', args: [d, i, v], at: f.pos(el));
+          final st = el.expression.staticType;
+          if (st is InterfaceType && st.typeArguments.length == 1 && typeClass(st.typeArguments.single) == 'func') {
+            f.emit('call', dsts: [f.tmp(null)], args: [d, v], at: f.pos(el), more: {
+              'callee': {'kind': 'dynamic', 'symbol': 'dart:core#${e is ListLiteral ? 'List' : 'Set'}.addAll', 'candidates': <String>[]}
+            });
+          }
         }
       case IfElement():
         final cc = el.caseClause;
