@@ -35,20 +35,13 @@ func TestResultSinkCarriesTheFillOfTheCaller(t *testing.T) {
 	}
 }
 
-// A function that makes an object and hands it out leaves a read of a cell of it unfilled where nothing carries it: it is said.
-// The reader here reads the channel of an object that the function keeps to itself while it returns another.
-func TestUnfilledReadIsSaidWhereNothingCarriesIt(t *testing.T) {
+// A reader of a cell of an object that the function keeps to itself (ctorreader's newPair: it returns another object) is not
+// said: nobody else can fill that cell.
+func TestUnfilledReadOfAnObjectKeptHereIsNotSaid(t *testing.T) {
 	res, _ := runCase(t, "ctorreader")
-	var said int
 	for _, u := range res.Uncertainties {
-		if u.Kind == KindConcurrency && strings.Contains(u.Detail, "holds nothing yet") {
-			said++
-			if !strings.HasSuffix(u.Func, ".drain") {
-				t.Errorf("the note is not on the sink of the reader: %s", u.Func)
-			}
+		if u.Kind == KindConcurrency && strings.Contains(u.Detail, "holds nothing yet") && strings.HasSuffix(u.Func, ".drain") {
+			t.Errorf("a note on the reader of an object that is kept in the function: %s:%d", u.Position.File, u.Position.Line)
 		}
-	}
-	if said == 0 {
-		t.Error("no note of an unfilled read")
 	}
 }

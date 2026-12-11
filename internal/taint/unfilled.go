@@ -76,10 +76,11 @@ func madeValue(r Root) bool {
 	return r.V != nil && r.V.Kind == sg.KResult && r.V.Instr != nil
 }
 
-// returnsMade reports whether the function hands out something it made: a value that a return reads is, or holds, an object
-// of an instruction of the function. Only such a function can leave a cell empty for somebody else to fill: an object that stays
-// in the function is filled here, in any order, or not at all.
-func (s *state) returnsMade() bool {
+// handedOut is the set of roots that a return of the function hands out: the roots of a returned value, and what a store puts
+// into a cell of one of them (a pair that keeps a made object in a field). Only an object in it can have its cell filled by
+// somebody else: an object that stays in the function is filled here, in any order, or not at all.
+func (s *state) handedOut() map[Root]bool {
+	out := map[Root]bool{}
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
 			if in.Op != sg.OpReturn {
@@ -87,24 +88,49 @@ func (s *state) returnsMade() bool {
 			}
 			for _, r := range in.Args {
 				for _, l := range s.locs(r) {
-					if madeValue(l.Root) {
-						return true
+					out[l.Root] = true
+				}
+			}
+		}
+	}
+	for grown := true; grown; {
+		grown = false
+		for _, b := range s.fn.Blocks {
+			for _, in := range b.Instrs {
+				n := len(in.Args)
+				if (in.Op != ir.OpStore && in.Op != ir.OpFieldStore && in.Op != ir.OpIndexStore) || n < 2 {
+					continue
+				}
+				held := false
+				for _, a := range in.Args[:n-1] {
+					for _, l := range s.locs(a) {
+						held = held || out[l.Root]
+					}
+				}
+				if !held {
+					continue
+				}
+				for _, l := range s.locs(in.Args[n-1]) {
+					if !out[l.Root] {
+						out[l.Root] = true
+						grown = true
 					}
 				}
 			}
 		}
 	}
-	return false
+	return out
 }
 
 // unfilledReads says the reads that pendUnfilled kept and that nothing filled, once the cells are final.
 func (s *state) unfilledReads() {
-	if s.inDep() || !s.returnsMade() {
+	if s.inDep() || len(s.unfilled) == 0 {
 		s.unfilled = nil
 		return
 	}
+	out := s.handedOut()
 	for _, p := range s.unfilled {
-		if len(s.collect(p.cell)) > 0 {
+		if !out[p.cell.Root] || len(s.collect(p.cell)) > 0 {
 			continue
 		}
 		s.unfilledLeft = append(s.unfilledLeft, p)
