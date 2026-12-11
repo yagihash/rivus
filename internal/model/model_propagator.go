@@ -114,7 +114,7 @@ type Flow struct {
 	// KeepShape says that what the argument holds below its root is carried to the same places below the result
 	// (a copy of the subtree, as the built-in append does), not collected into the root of the result. A call that
 	// hands back an element of a container (Index::index) has to say it: collected, the write to one field of
-	// the element would be read back from every other field.
+	// the element would be read back from every other field. A flow of a sanitizer collects, as without it.
 	KeepShape bool `yaml:"keep_shape"`
 	// Approximate says that the flow is a guess that the model makes (the output of an external program:
 	// whether it carries the arguments depends on the program): the text is the reason. A finding whose

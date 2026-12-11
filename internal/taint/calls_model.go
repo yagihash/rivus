@@ -300,7 +300,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		var src []found
 		var keep []Loc
 		for _, v := range s.selectVals(cc, from) {
-			if fl.KeepShape && to.Kind == model.SelResult {
+			if fl.KeepShape && o == nil && to.Kind == model.SelResult {
 				l := s.locs(v)
 				if from.Cell != "" {
 					l = suffix(l, from.Cell)
@@ -330,8 +330,31 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if !to.All && to.Index < len(rs) {
 				rs = rs[to.Index : to.Index+1]
 			}
+			var approx []*Uncertainty
+			if fl.Approximate != "" {
+				approx = append(approx, s.newNote(cc.in, KindModelApproximation, fl.Approximate, cc.sym))
+			}
+			if fl.Assumed != "" {
+				approx = append(approx, s.newNote(cc.in, KindAssumedCall, fl.Assumed, cc.sym))
+			}
+			base := s.whyFn(cc.in, "propagated by "+cc.sym)
+			hop := func(f found) *why {
+				w := base(f)
+				w.setModel(mref)
+				if approx != nil {
+					w.setNotes(append(append([]*Uncertainty(nil), w.notes()...), approx...))
+				}
+				return w
+			}
+			if len(s.opaque) > 0 {
+				s.carryOpaque(keep, rs)
+			}
 			s.skipParams = true
-			s.copyLocs(keep, rs, "propagated by "+cc.sym, cc.in)
+			for _, d := range rs {
+				for _, sl := range keep {
+					s.copyLoc(sl, d, hop)
+				}
+			}
 			s.skipParams = false
 		}
 		if len(src) == 0 {
