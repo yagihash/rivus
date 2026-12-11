@@ -99,11 +99,11 @@ func TestTheStepsOfAPathKeepALargeOffsetAndItsText(t *testing.T) {
 					t.Fatalf("finding %d: %d paths, then %d", i, len(f.Paths), len(g.Paths))
 				}
 				for j, p := range f.Paths {
-					if len(p.Steps) != len(g.Paths[j].Steps) {
-						t.Fatalf("finding %d path %d: %d steps, then %d", i, j, len(p.Steps), len(g.Paths[j].Steps))
+					if len(p.StepList()) != len(g.Paths[j].StepList()) {
+						t.Fatalf("finding %d path %d: %d steps, then %d", i, j, len(p.StepList()), len(g.Paths[j].StepList()))
 					}
-					for k, st := range p.Steps {
-						bs := g.Paths[j].Steps[k]
+					for k, st := range p.StepList() {
+						bs := g.Paths[j].StepList()[k]
 						if st.Position.Offset == 0 {
 							continue
 						}

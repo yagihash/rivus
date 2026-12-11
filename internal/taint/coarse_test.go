@@ -476,7 +476,7 @@ func TestCoarseStructuredOutput(t *testing.T) {
 		}
 		hop := false
 		for _, p := range f.Paths {
-			for _, st := range p.Steps {
+			for _, st := range p.StepList() {
 				for _, n := range st.Notes {
 					if n.CoarsenedSCC != nil && n.CoarsenedSCC.ID == c.ID {
 						hop = true

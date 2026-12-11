@@ -654,7 +654,7 @@ func TestUnmodeledCallAssumesTheResultOfTheFunctionGiven(t *testing.T) {
 	for _, f := range res.Findings {
 		// no row of a model decided a step: it reads as "no row, assumed by default" (the note), not as a model
 		for _, p := range f.Paths {
-			for _, st := range p.Steps {
+			for _, st := range p.StepList() {
 				if st.Model != nil {
 					t.Errorf("line %d: the step %q refers to a model row (%+v), and there is none", f.Source.Position.Line, st.Desc, st.Model)
 				}

@@ -80,6 +80,7 @@ func DefaultOptions() Options {
 
 // Engine runs the whole-program analysis.
 type Engine struct {
+	seqKept      seqDecisions   // whether a note of the order stays, decided when a finding is built (seqdrop.go)
 	suppressions []*Suppression // the places that models removed taint, for the findings that are built after them
 	// the diagnostics
 	pass        int

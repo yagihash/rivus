@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"encoding/json"
 	"slices"
 	"sort"
 	"strings"
@@ -37,14 +38,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 
 	// Steps without a position (compiler generated hops) tell a reader
 	// nothing, unless they carry an uncertainty.
-	steps := make([]Step, 0, rf.steps.len())
-	flat, omitted := rf.steps.flattenOmitted(maxPathSteps)
-	flat = e.keepSeqNotes(flat)
-	for _, st := range flat {
-		if !st.pos.IsZero() || len(st.Notes) > 0 {
-			steps = append(steps, st)
-		}
-	}
+	steps, omitted := e.shownSteps(rf.steps)
 	// What the path says (uncertainties, models, reachability) is read from every step, also from the ones
 	// that a long path does not show (CORE-1): what is left out of the view is not left out of the facts.
 	agg := steps
@@ -99,12 +93,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	}
 	var funcs []string // the steps that are shown (the fingerprint of the path)
 	for i := range steps {
-		st := &steps[i]
-		if !st.pos.IsZero() {
-			st.Position = position(st.pos)
-			st.Snippet = e.texts.Snippet(st.pos)
-		}
-		funcs = append(funcs, st.Func)
+		funcs = append(funcs, steps[i].Func)
 	}
 	var allFuncs []string
 	seen := map[string]bool{}
@@ -149,7 +138,9 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 			" more cuts on the path are not listed (the first "+itoa(maxCutNotes)+" are)", ""))
 	}
 	sort.Strings(f.ThroughCoarsenedSCC)
-	f.Paths = []Path{{Steps: steps, OmittedSteps: omitted}}
+	// the path keeps the rope, not its own copy of the steps: the findings of one sink share the parts of it, and a copy
+	// for each is what made the memory grow with the cube of the size (the steps are made again where they are read)
+	f.Paths = []Path{{OmittedSteps: omitted, ref: &pathRef{eng: e, rope: rf.steps, n: len(steps)}}}
 	f.PathSteps = len(steps)
 	if omitted > 0 {
 		// the middle of a long path is not shown: say so (it is not a path that was read in full)
@@ -308,7 +299,7 @@ func (e *Engine) mergeParamSources(fs []*Finding) []*Finding {
 			if da, db := a.DispatchWidened, b.DispatchWidened; da != db {
 				return da < db
 			}
-			if la, lb := len(a.Paths[0].Steps), len(b.Paths[0].Steps); la != lb {
+			if la, lb := a.Paths[0].Len(), b.Paths[0].Len(); la != lb {
 				return la < lb
 			}
 			if a.Source.Func != b.Source.Func {
@@ -343,4 +334,67 @@ func sharedPlaceNames(ss []SharedState) []string {
 		}
 	}
 	return out
+}
+
+// shownSteps are the steps of the rope that a path shows: the first and the last maxPathSteps/2 of a long one, without the
+// notes of the order that cannot matter, and without the steps that have neither a position nor a note (compiler generated
+// hops tell a reader nothing, unless they carry an uncertainty). omitted is what the middle of a long path left out.
+func (e *Engine) shownSteps(r *rope) (steps []Step, omitted int) {
+	var flat []Step
+	flat, omitted = r.flattenOmitted(maxPathSteps)
+	flat = e.keepSeqNotes(flat)
+	steps = flat[:0]
+	for _, st := range flat {
+		if !st.pos.IsZero() || len(st.Notes) > 0 {
+			steps = append(steps, st)
+		}
+	}
+	return steps, omitted
+}
+
+// pathRef is what a Path keeps of its steps: the rope (shared with the other findings) and how many steps it shows.
+type pathRef struct {
+	eng  *Engine
+	rope *rope
+	n    int
+}
+
+// Len is the number of steps the path shows.
+func (p *Path) Len() int {
+	if p.ref != nil {
+		return p.ref.n
+	}
+	return len(p.Steps)
+}
+
+// StepList makes the steps of the path, with their positions and snippets. A path made by the engine keeps no list of its
+// own, so the list is made again at each call and is the caller's to drop.
+func (p *Path) StepList() []Step {
+	if p.ref == nil {
+		return p.Steps
+	}
+	e := p.ref.eng
+	steps, _ := e.shownSteps(p.ref.rope)
+	for i := range steps {
+		st := &steps[i]
+		if !st.pos.IsZero() {
+			st.Position = position(st.pos)
+			st.Snippet = e.texts.Snippet(st.pos)
+		}
+	}
+	return steps
+}
+
+// pathJSON is the JSON of a Path.
+type pathJSON struct {
+	Steps        []Step `json:"steps"`
+	OmittedSteps int    `json:"omitted_steps,omitempty"`
+}
+
+// JSONShape tells the shape of the JSON that MarshalJSON writes (schema_shape_test.go reads it).
+func (Path) JSONShape() any { return pathJSON{} }
+
+// MarshalJSON writes the steps that StepList makes.
+func (p Path) MarshalJSON() ([]byte, error) {
+	return json.Marshal(pathJSON{p.StepList(), p.OmittedSteps})
 }
