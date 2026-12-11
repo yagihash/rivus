@@ -14,7 +14,7 @@ import (
 // A closure of Dart that is called in another function than the one that made it (returned, passed as an argument, a local
 // function passed as an argument) is called with the values it captured: the closure value carries them
 // (internal/taint/capcells.go), and the call binds them (testdata/dart/cases/capcell: a function whose name ends in F has a
-// flow, one that ends in C has none). No capture_unbound is said of them. Both without and with -numeric-taint.
+// flow, one that ends in C has none; KnownC: none, but a false positive that is known). No capture_unbound is said of them. Both without and with -numeric-taint.
 func TestDartCapturedValuesCarriedByTheClosure(t *testing.T) {
 	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")
@@ -67,13 +67,19 @@ func TestDartCapturedValuesCarriedByTheClosure(t *testing.T) {
 			name := f.Sink.Func[strings.LastIndex(f.Sink.Func, "#")+1:]
 			name, _, _ = strings.Cut(name, "$") // a sink in a local function is the case's
 			seen[name] = true
-			if strings.HasSuffix(name, "C") {
+			if strings.HasSuffix(name, "C") && !strings.HasSuffix(name, "KnownC") {
 				t.Errorf("%v: %s: a finding where nothing flows", flags, name)
 			}
 		}
-		for _, n := range []string{"returnedF", "returnedTwiceF", "argApplyF", "argTwiceF", "localFnArgF", "writeByRefF", "flowThenF", "holderF", "holderFnF", "listParamF", "listFnsF", "fnListF"} {
+		for _, n := range []string{"returnedF", "returnedTwiceF", "argApplyF", "argTwiceF", "localFnArgF", "writeByRefF", "flowThenF", "holderF", "holderFnF", "listParamF", "listFnsF", "fnListF", "directTagF", "twiceTagF", "loopTagF", "listTagF"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
+			}
+		}
+		// false positives that are known (lib/fields.dart says why): when one is fixed, rename the case to C
+		for _, n := range []string{"twiceNameKnownC", "loopNameKnownC", "listNameKnownC"} {
+			if !seen[n] {
+				t.Errorf("%v: %s: no finding: the case is a known false positive; if it is fixed, rename it to end in C", flags, n)
 			}
 		}
 		for _, u := range rep.Uncertainties {

@@ -1,6 +1,6 @@
 {
   "rust:ret": {
-    "extra": 3117,
+    "extra": 2914,
     "contexts": {
       "bound": {
         "flow": {
@@ -12,9 +12,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 60,
+          "implicit_no_edge": 36,
           "edge": 1156,
-          "implicit_edge": 105,
+          "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -29,9 +29,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 83,
+          "implicit_no_edge": 36,
           "edge": 1156,
-          "implicit_edge": 82,
+          "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -148,9 +148,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 83,
+          "implicit_no_edge": 36,
           "edge": 685,
-          "implicit_edge": 82,
+          "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -165,9 +165,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 83,
+          "implicit_no_edge": 36,
           "edge": 1156,
-          "implicit_edge": 82,
+          "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -182,9 +182,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 83,
+          "implicit_no_edge": 36,
           "edge": 1156,
-          "implicit_edge": 82,
+          "implicit_edge": 129,
           "static_silent_miss": 0,
           "static_edge": 0
         }
