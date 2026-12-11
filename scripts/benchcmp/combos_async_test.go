@@ -27,7 +27,7 @@ func TestSplitAsync(t *testing.T) {
 	tags := []comboTag{{Ctx: "await"}, {Ctx: "then", Dir: "ret"}, {Ctx: "await", Dir: "ret"}}
 	calls := []CallTruth{{}, {}}
 	ctags := []comboTag{{Ctx: "listen", Dir: "ret"}, {Ctx: "listen"}}
-	parts := splitAsync("x", keep, tags, calls, ctags)
+	parts := splitPaired("x", keep, tags, calls, ctags)
 	if len(parts) != 2 || parts[0].unit != "x" || parts[1].unit != "x--ret" {
 		t.Fatalf("parts: %+v", parts)
 	}
@@ -49,7 +49,7 @@ func TestComboLangDirAsync(t *testing.T) {
 	if _, ok, err := comboLangDir(registry["dart"], bench, t.TempDir(), dirAsync); ok || err != nil {
 		t.Errorf("no truth: ok %v, err %v", ok, err)
 	}
-	if _, err := asyncLang(Lang{Name: "swift"}, bench, t.TempDir(), dirAsync); err == nil || !strings.Contains(err.Error(), "does not know how") {
+	if _, err := pairedLang(Lang{Name: "swift"}, bench, t.TempDir(), dirAsync); err == nil || !strings.Contains(err.Error(), "does not know how") {
 		t.Errorf("swift: %v", err)
 	}
 }
@@ -68,7 +68,7 @@ func TestDynKeysAndRoot(t *testing.T) {
 	if truthFixture("x--ret", dirDyn) != "x" {
 		t.Error("truthFixture")
 	}
-	if _, err := asyncLang(Lang{Name: "swift"}, t.TempDir(), t.TempDir(), dirDyn); err == nil || !strings.Contains(err.Error(), "combos/swift/dyn") {
+	if _, err := pairedLang(Lang{Name: "swift"}, t.TempDir(), t.TempDir(), dirDyn); err == nil || !strings.Contains(err.Error(), "combos/swift/dyn") {
 		t.Errorf("swift: %v", err)
 	}
 }
