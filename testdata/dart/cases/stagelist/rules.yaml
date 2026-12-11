@@ -1,0 +1,10 @@
+# Rules of the stagelist fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-stagelist@1
+
+sources:
+  - symbol: package:stagelist/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:stagelist/lib.dart#sink
+    category: test

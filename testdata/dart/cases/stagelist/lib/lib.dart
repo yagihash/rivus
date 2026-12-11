@@ -1,0 +1,444 @@
+// A Pipe that holds a list of Stages (a closure of String -> String) in a field and applies each one in `run`: the source is
+// captured by a stage that is made in the caller (`markStage(source())`) and the sink reads what `run` returns. A function whose
+// name ends in F has a flow; one that ends in C has none (the flow would be a false positive); one that ends in MissF has a flow
+// that rivus does not find yet (KNOWN MISS), and the test (cmd/rivus/dart_stagelist_test.go) pins that it has no finding. What the
+// misses have in common: the call of the stage (`x = s(x)`, or `stages[0](x)` of a list that was filled another way) is reported as
+// unresolved_callee in `run`, so the closure that the list holds is not followed: the list is filled by a spread (`[...s]`), by
+// `add` in a constructor, or the stage is called inside a callback of the list (`forEach`, `map`). A list that a literal, `List.of`,
+// `toList`, `List.unmodifiable` or `addAll` fills is followed.
+
+typedef Stage = String Function(String);
+
+String source() => 'tainted';
+void sink(String s) {}
+
+Stage markStage(String m) => (v) => v + m;
+Stage cleanStage() => (v) => v;
+
+class Pipe {
+  final List<Stage> stages;
+  Pipe(this.stages);
+
+  String run(String input) {
+    var x = input;
+    for (final s in stages) {
+      x = s(x);
+    }
+    return x;
+  }
+
+  String runIndexed(String input) {
+    var x = input;
+    for (var i = 0; i < stages.length; i++) {
+      x = stages[i](x);
+    }
+    return x;
+  }
+
+  String runFirst(String input) => stages[0](input);
+}
+
+// the whole shape: a list of one stage in a field, the stage a closure that captured the source
+void flowSingleF() {
+  sink(Pipe([markStage(source())]).run('x'));
+}
+
+void flowSingleC() {
+  sink(Pipe([cleanStage()]).run('x'));
+}
+
+// the list is built first, then given to the Pipe
+void flowListVarF() {
+  final l = <Stage>[markStage(source())];
+  sink(Pipe(l).run('x'));
+}
+
+// the stage is a variable, the list is a literal of it
+void flowStageVarF() {
+  final s = markStage(source());
+  sink(Pipe([s]).run('x'));
+}
+
+// the stage is an inline closure that captured the source
+void flowInlineF() {
+  final m = source();
+  sink(Pipe([(v) => v + m]).run('x'));
+}
+
+// the stage list is read by an index, not by a loop
+void flowIndexedF() {
+  sink(Pipe([markStage(source())]).runIndexed('x'));
+}
+
+void flowFirstF() {
+  sink(Pipe([markStage(source())]).runFirst('x'));
+}
+
+// without a Pipe: the same loop in the function that made the list
+void flowLoopF() {
+  final stages = <Stage>[markStage(source())];
+  var x = 'x';
+  for (final s in stages) {
+    x = s(x);
+  }
+  sink(x);
+}
+
+// the list is a parameter of a function, not a field
+String runAll(List<Stage> stages, String input) {
+  var x = input;
+  for (final s in stages) {
+    x = s(x);
+  }
+  return x;
+}
+
+void flowParamF() {
+  sink(runAll([markStage(source())], 'x'));
+}
+
+void flowParamC() {
+  sink(runAll([cleanStage()], 'x'));
+}
+
+// the source is the input of run, not captured by a stage
+void flowInputF() {
+  sink(Pipe([cleanStage()]).run(source()));
+}
+
+// a stage that holds the source is an object of a class, not a closure
+abstract class Step {
+  String apply(String v);
+}
+
+class MarkStep implements Step {
+  final String m;
+  MarkStep(this.m);
+  @override
+  String apply(String v) => v + m;
+}
+
+class StepPipe {
+  final List<Step> steps;
+  StepPipe(this.steps);
+  String run(String input) {
+    var x = input;
+    for (final s in steps) {
+      x = s.apply(x);
+    }
+    return x;
+  }
+}
+
+void flowStepObjectF() {
+  sink(StepPipe([MarkStep(source())]).run('x'));
+}
+
+// a field that is not a list: the same stage
+class OnePipe {
+  final Stage stage;
+  OnePipe(this.stage);
+  String run(String input) => stage(input);
+}
+
+void flowOneStageF() {
+  sink(OnePipe(markStage(source())).run('x'));
+}
+
+// Stage as a class with several implementations (a call of `apply` has more than one candidate): a Pipe of stages that holds
+// the source in one of them
+abstract class Stage2 {
+  String apply(String v);
+}
+
+class UpperStage implements Stage2 {
+  @override
+  String apply(String v) => v.toUpperCase();
+}
+
+class TrimStage implements Stage2 {
+  @override
+  String apply(String v) => v.trim();
+}
+
+class MarkStage implements Stage2 {
+  final String m;
+  MarkStage(this.m);
+  @override
+  String apply(String v) => v + m;
+}
+
+Stage2 markStage2(String m) => MarkStage(m);
+
+class Pipe2 {
+  final List<Stage2> stages;
+  Pipe2(this.stages);
+
+  String run(String input) {
+    var x = input;
+    for (final s in stages) {
+      x = s.apply(x);
+    }
+    return x;
+  }
+
+  String runFold(String input) => stages.fold(input, (x, s) => s.apply(x));
+}
+
+void flowManyImplsSingleF() {
+  sink(Pipe2([markStage2(source())]).run('x'));
+}
+
+void flowManyImplsMixedF() {
+  sink(Pipe2([UpperStage(), markStage2(source()), TrimStage()]).run('x'));
+}
+
+void flowManyImplsFoldF() {
+  sink(Pipe2([markStage2(source())]).runFold('x'));
+}
+
+void flowManyImplsC() {
+  sink(Pipe2([UpperStage(), TrimStage()]).run('x'));
+}
+
+void flowManyImplsInputF() {
+  sink(Pipe2([UpperStage()]).run(source()));
+}
+
+// A stage that writes into the item it is given (the result of `run` is the item itself): what the source reaches is a field of
+// the item, written by a closure that the list in the field holds
+class Item {
+  String tag = '';
+  String other = '';
+}
+
+typedef Writer = void Function(Item);
+
+Writer tagWriter(String m) => (it) {
+      it.tag = m;
+    };
+Writer noopWriter() => (it) {};
+
+class WPipe {
+  final List<Writer> stages;
+  WPipe(this.stages);
+
+  Item run(Item it) {
+    for (final s in stages) {
+      s(it);
+    }
+    return it;
+  }
+}
+
+void writerSingleF() {
+  final it = Item();
+  WPipe([tagWriter(source())]).run(it);
+  sink(it.tag);
+}
+
+void writerResultF() {
+  sink(WPipe([tagWriter(source())]).run(Item()).tag);
+}
+
+void writerOtherFieldC() {
+  final it = Item();
+  WPipe([tagWriter(source())]).run(it);
+  sink(it.other);
+}
+
+void writerCleanC() {
+  final it = Item();
+  WPipe([noopWriter()]).run(it);
+  sink(it.tag);
+}
+
+// without the Pipe
+void writerLoopF() {
+  final it = Item();
+  final stages = <Writer>[tagWriter(source())];
+  for (final s in stages) {
+    s(it);
+  }
+  sink(it.tag);
+}
+
+void writerParamF() {
+  final it = Item();
+  applyAll([tagWriter(source())], it);
+  sink(it.tag);
+}
+
+void applyAll(List<Writer> stages, Item it) {
+  for (final s in stages) {
+    s(it);
+  }
+}
+
+// more ways to hold and to walk the list
+class Pipe3 {
+  final List<Stage> _stages;
+  Pipe3(List<Stage> stages) : _stages = List.unmodifiable(stages);
+  Pipe3.empty() : _stages = [];
+
+  Pipe3 then(Stage s) => Pipe3([..._stages, s]);
+
+  String run(String input) => _stages.fold(input, (x, s) => s(x));
+  String runReduce(String input) => _stages.map((s) => s(input)).join(',');
+  String runWhere(String input) {
+    var x = input;
+    _stages.forEach((s) => x = s(x));
+    return x;
+  }
+}
+
+void p3UnmodifiableMissF() {
+  sink(Pipe3([markStage(source())]).run('x'));
+}
+
+void p3ThenF() {
+  sink(Pipe3.empty().then(markStage(source())).run('x'));
+}
+
+void p3MapMissF() {
+  sink(Pipe3([markStage(source())]).runReduce('x'));
+}
+
+void p3ForEachMissF() {
+  sink(Pipe3([markStage(source())]).runWhere('x'));
+}
+
+class Pipe4 {
+  final List<Stage> stages = [];
+  Pipe4 add(Stage s) {
+    stages.add(s);
+    return this;
+  }
+
+  String run(String input) {
+    var x = input;
+    for (final s in stages) {
+      x = s(x);
+    }
+    return x;
+  }
+}
+
+void p4AddMissF() {
+  sink((Pipe4()..add(markStage(source()))).run('x'));
+}
+
+void p4AddChainMissF() {
+  sink(Pipe4().add(markStage(source())).run('x'));
+}
+
+// the sink is not in the function of the source: the Pipe is built by a helper
+Pipe buildPipe(String m) => Pipe([markStage(m)]);
+
+void builtByHelperF() {
+  sink(buildPipe(source()).run('x'));
+}
+
+// how the constructor keeps the list
+class PipeOf {
+  final List<Stage> stages;
+  PipeOf(List<Stage> s) : stages = List.of(s);
+  String run(String input) {
+    var x = input;
+    for (final s in stages) {
+      x = s(x);
+    }
+    return x;
+  }
+}
+
+class PipeToList {
+  final List<Stage> stages;
+  PipeToList(List<Stage> s) : stages = s.toList();
+  String run(String input) {
+    var x = input;
+    for (final s in stages) {
+      x = s(x);
+    }
+    return x;
+  }
+}
+
+class PipeSpread {
+  final List<Stage> stages;
+  PipeSpread(List<Stage> s) : stages = [...s];
+  String run(String input) {
+    var x = input;
+    for (final s in stages) {
+      x = s(x);
+    }
+    return x;
+  }
+}
+
+class PipeUnmod {
+  final List<Stage> stages;
+  PipeUnmod(List<Stage> s) : stages = List.unmodifiable(s);
+  String run(String input) {
+    var x = input;
+    for (final s in stages) {
+      x = s(x);
+    }
+    return x;
+  }
+}
+
+class PipeAddAll {
+  final List<Stage> stages = [];
+  PipeAddAll(List<Stage> s) {
+    stages.addAll(s);
+  }
+  String run(String input) {
+    var x = input;
+    for (final s in stages) {
+      x = s(x);
+    }
+    return x;
+  }
+}
+
+class PipeAdd {
+  final List<Stage> stages = [];
+  PipeAdd(Stage s) {
+    stages.add(s);
+  }
+  String run(String input) {
+    var x = input;
+    for (final s in stages) {
+      x = s(x);
+    }
+    return x;
+  }
+}
+
+class PipeForEach {
+  final List<Stage> stages;
+  PipeForEach(this.stages);
+  String run(String input) {
+    var x = input;
+    stages.forEach((s) {
+      x = s(x);
+    });
+    return x;
+  }
+}
+
+class PipeMap {
+  final List<Stage> stages;
+  PipeMap(this.stages);
+  String run(String input) => stages.map((s) => s(input)).join(',');
+}
+
+void ctorOfF() => sink(PipeOf([markStage(source())]).run('x'));
+void ctorToListF() => sink(PipeToList([markStage(source())]).run('x'));
+void ctorSpreadMissF() => sink(PipeSpread([markStage(source())]).run('x'));
+void ctorUnmodF() => sink(PipeUnmod([markStage(source())]).run('x'));
+void ctorAddAllF() => sink(PipeAddAll([markStage(source())]).run('x'));
+void ctorAddMissF() => sink(PipeAdd(markStage(source())).run('x'));
+void runForEachMissF() => sink(PipeForEach([markStage(source())]).run('x'));
+void runMapMissF() => sink(PipeMap([markStage(source())]).run('x'));

@@ -1,5 +1,6 @@
 mod assign_op;
 mod elem_field;
+mod elem_other_field;
 mod fmt_dyn;
 mod lazy_bool;
 mod slice;
@@ -37,6 +38,12 @@ fn main() {
     elem_field::iter_mut_for_each();
     elem_field::for_in_mut_ref();
     elem_field::cloned_copy_clean();
+    elem_other_field::for_mut_ref_same_field();
+    elem_other_field::for_mut_ref_other_field();
+    elem_other_field::iter_mut_same_field();
+    elem_other_field::iter_mut_other_field();
+    elem_other_field::values_mut_same_field();
+    elem_other_field::values_mut_other_field();
     fmt_dyn::dyn_ref();
     fmt_dyn::dyn_send();
     fmt_dyn::dyn_mut();
