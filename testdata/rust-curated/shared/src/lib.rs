@@ -26,3 +26,11 @@ impl Hub {
         }
     }
 }
+
+// A helper of another crate with a type of its own, so that the closure given to it is a candidate of no other call
+// (the count of `@noisy` of the other fixtures stays).
+pub struct Key(pub String);
+
+pub fn call_with_key(key: Key, f: impl FnOnce(Key)) {
+    f(key)
+}
