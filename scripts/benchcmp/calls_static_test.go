@@ -6,10 +6,11 @@ import (
 	"testing"
 )
 
-// `derived` of a line is read ("static", or none); another value is an error.
+// `derived` of a line is read ("static", "site", or none); another value is an error. A "site" line is one that a run saw: it is not a static line.
 func TestParseCallTruthDerived(t *testing.T) {
 	in := `{"callee":"fixture.dart:3:7 Box","derived":"static","fixture":"x","implicit":false,"site":"fixture.dart:16:13"}
 {"callee":"fixture.dart:5:3 f","fixture":"x","implicit":false,"site":"fixture.dart:17:3"}
+{"callee":"fixture.dart:9:1 func-lit","derived":"site","fixture":"x","implicit":true,"kind":"std-callback","site":"fixture.dart:18:3"}
 `
 	got, err := ParseCallTruth(strings.NewReader(in))
 	if err != nil {
@@ -17,6 +18,9 @@ func TestParseCallTruthDerived(t *testing.T) {
 	}
 	if got[0].Derived != "static" || got[1].Derived != "" {
 		t.Errorf("derived = %q, %q", got[0].Derived, got[1].Derived)
+	}
+	if got[2].Derived != "site" || got[2].Derived == derivedStatic {
+		t.Errorf("a derived: site line = %q", got[2].Derived)
 	}
 	if _, err := ParseCallTruth(strings.NewReader(`{"callee":"a.dart:3:7 Box","derived":"guess","fixture":"x","site":"a.dart:1:1"}`)); err == nil {
 		t.Error("no error for an unknown derived")

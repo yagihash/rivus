@@ -7,7 +7,7 @@
 # The numbers are the ones bench-flow.sh measured with the combos in it: the same benchcmp combos, the same flags, the same baseline. pages.yml builds the site
 # from this job's artifact. Rust (rivus-bench v0.8.0) needs what the job bench-flow (rust) needs:
 # the pinned nightly, the Rust extractor (RIVUS_RUST_EXTRACTOR) and RIVUS_UNSAFE_HOST_EXEC=1 (the fixtures are trusted code).
-# BENCH_COMBOS_DIR (both, arg, ret, xmod or async; default both) is the direction to measure: the jobs of bench-combos in ci.yml measure one each (the return direction
+# BENCH_COMBOS_DIR (both, arg, ret, xmod, async or dyn; default both) is the direction to measure: the jobs of bench-combos in ci.yml measure one each (the return direction
 # made bench-combos (go) 6 min 5 s, and the other module, xmod, is a third), and the ratchet checks only that direction.
 # The tables of the combos (summary.md: the section of the combos, per language and context) are printed to the log too: CI keeps no file of this job.
 # A measurement that classified no flow row of a language with a ground truth of the combos fails (bench-combos.sh fails too when a language is not reported).

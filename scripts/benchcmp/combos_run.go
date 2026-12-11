@@ -19,7 +19,7 @@ import (
 type ComboRow struct {
 	Row
 	Ctx, Combo string
-	// Dir is the direction of the combo: dirArg, dirRet, dirXmod or dirAsync.
+	// Dir is the direction of the combo: dirArg, dirRet, dirXmod, dirAsync or dirDyn.
 	Dir string
 }
 
@@ -65,7 +65,7 @@ func readComboTags(b []byte) ([]comboTag, error) {
 // comboResult is what the measurement of the combos gives for one language.
 type comboResult struct {
 	Lang string
-	// Dir is dirArg, dirRet, dirXmod or dirAsync: each direction of a language is a result of its own (Key: "go:ret", "go:xmod", "go:async"), counted and guarded apart from the argument one.
+	// Dir is dirArg, dirRet, dirXmod, dirAsync or dirDyn: each direction of a language is a result of its own (Key: "go:ret", "go:xmod", "go:async"), counted and guarded apart from the argument one.
 	Dir   string
 	Rows  []ComboRow
 	Calls []ComboCallRow
@@ -250,7 +250,7 @@ func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool, dir str
 	if len(keep) == 0 && !calls {
 		return nil, nil, 0, outOfScope, nil
 	}
-	if dir == dirAsync {
+	if dir == dirAsync || dir == dirDyn {
 		// one analysis per direction: the return fixture is a directory of its own (<fixture>--ret)
 		for _, p := range splitAsync(fixture, keep, keepTags, ctruths, ctags) {
 			r, c, err := comboAnalyze(l, rivus, bench, p.unit, tmp, p.keep, p.keepTag, p.calls, p.callTag, calls, dir)
@@ -360,7 +360,7 @@ func comboAnalyze(l Lang, rivus, bench, unit, tmp string, keep []Truth, keepTags
 
 // truthFixture is the fixture that the rows of a unit name: the unit without the suffix of the directory of its direction or context.
 func truthFixture(unit, dir string) string {
-	if dir == dirAsync {
+	if dir == dirAsync || dir == dirDyn {
 		return strings.TrimSuffix(unit, asyncRetSuffix)
 	}
 	return strings.TrimSuffix(unit, xmodWorkSuffix)

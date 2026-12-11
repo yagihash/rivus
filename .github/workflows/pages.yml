@@ -1,7 +1,7 @@
 name: pages
 
 # Publishes the result of the measurement of the flow of values on GitHub Pages: the page, coverage.json and the history of the measurements (history.jsonl).
-# It does not measure: CI (ci.yml) measures a language in a job each and, on a push to main, keeps the result as artifacts (bench-flow-<lang>, bench-combos-<lang>-<arg|ret|xmod|async>,
+# It does not measure: CI (ci.yml) measures a language in a job each and, on a push to main, keeps the result as artifacts (bench-flow-<lang>, bench-combos-<lang>-<arg|ret|xmod|async|dyn>,
 # bench-flow-default-<lang>, bench-programs-<lang> (the programs of rivus-bench, scripts/ci/bench-programs-measure.sh), bench-std (the std functions of rivus-bench, every language in one artifact, scripts/ci/bench-std-measure.sh), and bench-scale-<lang>: the scale watch of the language, scripts/ci/bench-scale.sh). This runs when that CI run ends (workflow_run), merges the artifacts of the run (scripts/ci/pages-merge.sh) and builds the site from them
 # (scripts/ci/pages-build.sh). It is a Pages deployment of Actions, not a push to a branch. The history is the history.jsonl of the site that is published now: the
 # build fetches it and appends to it.

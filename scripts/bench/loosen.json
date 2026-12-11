@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "file": "combos-baseline.json",
+    "lang": "dart:async",
+    "side": "calls",
+    "metric": "extra",
+    "from": 484,
+    "to": 968,
+    "pr": 1118,
+    "reason": "rivus-bench v0.32.0 の listen-async の新しい関数の分(前からある 8 文脈の後退は 0)。ユーザーが 2026-12-11 14:3x JST に承認、#1118"
+  }
+]
