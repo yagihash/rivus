@@ -42,7 +42,7 @@ var tables = map[string]table{
 // documents. ".claude" is the settings directory that an agent session started inside the extractor's directory leaves (it is not
 // committed): the test of this package reads the directory on disk, so without it that test fails on such a checkout. It is in both lists.
 var Excluded = map[string][]string{
-	"rust": {"test", "target", "README.md", "LICENSE", ".dockerignore", ".claude"},
+	"rust": {"test", "tests", "target", "README.md", "LICENSE", ".dockerignore", ".claude"},
 	"dart": {"test", ".dart_tool", ".claude", "README.md", "dart_test.yaml"},
 }
 
