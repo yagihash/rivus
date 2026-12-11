@@ -2,7 +2,7 @@
 # Rewrite the baselines of scripts/bench/ with the numbers a run of CI measured, so that a difference between this machine and CI is fixed in one round.
 # Usage: scripts/bench/from-ci.sh <run-id> [lang,lang,...]      (downloads the artifacts of the run with `gh run download`)
 #        scripts/bench/from-ci.sh -d <directory of artifacts> [lang,...]   (a directory that already holds them, one directory per artifact)
-# The artifacts are those of scripts/ci/pages-merge.sh (bench-flow-<lang>, bench-flow-default-<lang>, bench-combos-<lang>-<dir>, bench-programs-<lang>, bench-axes-<lang>, bench-std);
+# The artifacts are those of scripts/ci/pages-merge.sh (bench-flow-<lang>, bench-flow-default-<lang>-rows and bench-flow-default-<lang>-<dir>, bench-combos-<lang>-<dir>, bench-programs-<lang>, bench-axes-<lang>, bench-std);
 # ci.yml keeps them for a pull request too. The languages are those that have a bench-flow-<lang> artifact (go, dart, rust) unless they are given.
 #
 # It writes with the same `-update` of benchcmp that `make bench-baseline` and the like use (every field is rewritten from the measured counts; a language that is not
@@ -70,19 +70,19 @@ combos=() combos_dflt=() progs=() progs_dflt=() axes=()
 for l in "${langs[@]}"; do
   need "$dl_dir/bench-flow-$l/rows.tsv"
   need "$dl_dir/bench-flow-$l/calls.json"
-  need "$dl_dir/bench-flow-default-$l/rows.tsv"
-  need "$dl_dir/bench-flow-default-$l/combos.json"
+  need "$dl_dir/bench-flow-default-$l-rows/rows.tsv"
   need "$dl_dir/bench-programs-$l/programs.json"
   need "$dl_dir/bench-programs-$l/default/programs.json"
   need "$dl_dir/bench-axes-$l/axes.json"
   "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-$l/rows.tsv" -baseline "$new/flow" >/dev/null
-  "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-default-$l/rows.tsv" -baseline "$new/flow-default" >/dev/null
+  "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-default-$l-rows/rows.tsv" -baseline "$new/flow-default" >/dev/null
   "$benchcmp" calls-ratchet -update -counts "$dl_dir/bench-flow-$l/calls.json" -baseline "$new/calls" >/dev/null
   for d in $(combo_dirs "$l"); do
     need "$dl_dir/bench-combos-$l-$d/combos.json"
     combos+=("$dl_dir/bench-combos-$l-$d/combos.json")
+    need "$dl_dir/bench-flow-default-$l-$d/combos.json"
+    combos_dflt+=("$dl_dir/bench-flow-default-$l-$d/combos.json")
   done
-  combos_dflt+=("$dl_dir/bench-flow-default-$l/combos.json")
   progs+=("$dl_dir/bench-programs-$l/programs.json")
   progs_dflt+=("$dl_dir/bench-programs-$l/default/programs.json")
   axes+=("$dl_dir/bench-axes-$l/axes.json")
