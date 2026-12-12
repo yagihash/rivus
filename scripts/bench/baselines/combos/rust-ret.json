@@ -8,7 +8,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 197,
-          "control_ok": 204
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
@@ -25,7 +25,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 197,
-          "control_ok": 204
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
@@ -39,10 +39,10 @@
       "call": {
         "flow": {
           "silent_miss": 8,
-          "false_positive": 7,
+          "false_positive": 5,
           "match": 136,
           "match_caveat": 61,
-          "control_ok": 204
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
@@ -56,10 +56,10 @@
       "closure": {
         "flow": {
           "silent_miss": 8,
-          "false_positive": 5,
+          "false_positive": 3,
           "match": 128,
           "match_caveat": 69,
-          "control_ok": 204
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
@@ -76,7 +76,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 197,
-          "control_ok": 204
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
@@ -90,10 +90,10 @@
       "field": {
         "flow": {
           "silent_miss": 8,
-          "false_positive": 7,
+          "false_positive": 5,
           "match": 136,
           "match_caveat": 61,
-          "control_ok": 204
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
@@ -107,10 +107,10 @@
       "file": {
         "flow": {
           "silent_miss": 8,
-          "false_positive": 7,
+          "false_positive": 5,
           "match": 136,
           "match_caveat": 61,
-          "control_ok": 204
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
@@ -124,10 +124,10 @@
       "generic": {
         "flow": {
           "silent_miss": 8,
-          "false_positive": 7,
+          "false_positive": 5,
           "match": 137,
           "match_caveat": 60,
-          "control_ok": 204
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
@@ -144,7 +144,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 197,
-          "control_ok": 204
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
@@ -161,7 +161,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 197,
-          "control_ok": 204
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
@@ -175,10 +175,10 @@
       "impl-ret": {
         "flow": {
           "silent_miss": 8,
-          "false_positive": 7,
+          "false_positive": 5,
           "match": 136,
           "match_caveat": 61,
-          "control_ok": 204
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
@@ -192,10 +192,10 @@
       "pkg": {
         "flow": {
           "silent_miss": 9,
-          "false_positive": 7,
+          "false_positive": 5,
           "match": 136,
           "match_caveat": 60,
-          "control_ok": 205
+          "control_ok": 207
         },
         "calls": {
           "silent_miss": 226,
@@ -209,10 +209,10 @@
       "ref": {
         "flow": {
           "silent_miss": 8,
-          "false_positive": 7,
+          "false_positive": 5,
           "match": 136,
           "match_caveat": 61,
-          "control_ok": 204
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
