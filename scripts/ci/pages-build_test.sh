@@ -46,6 +46,10 @@ check "bench sha" "$(jq -r .rivus_bench "$t/site/coverage.json")" 31287a9595db55
 grep -q 'rivus-bench/blob/31287a9595db55b5cf791989b62f73924f28d43e/fixtures/go/assignstmt--define/main.go#L5' "$t/site/index.html" || die "no link to the row"
 grep -q 'b&lt;1&gt;' "$t/site/index.html" || die "the id is not escaped"
 ! grep -qi '<script\|http-equiv' "$t/site/index.html" || die "script in the page"
+# the contents: one link per h2 of the page, in the same order and with the same text; none for a section left out
+check "contents match the headings" "$(grep -o '<li><a href="#[^"]*">[^<]*</a></li>' "$t/site/index.html" | sed 's/<li><a href="#\([^"]*\)">\([^<]*\)<\/a><\/li>/\1 \2/')" "$(grep -o '<h2 id="[^"]*">[^<]*</h2>' "$t/site/index.html" | sed 's/<h2 id="\([^"]*\)">\([^<]*\)<\/h2>/\1 \2/')"
+check "one contents" "$(grep -o '<nav class="toc"' "$t/site/index.html" | wc -l | tr -d ' ')" 1
+! grep -q 'href="#combos"' "$t/site/index.html" || die "a link to a section that is not in the page"
 idx=$t/site/index.html
 for c in match match_caveat silent_miss uncertain_miss false_positive uncertain_false_positive control_ok implicit_reported implicit_not_reported; do
   grep -q "id=\"fc-$c\"" "$idx" || die "no filter for the class $c"
