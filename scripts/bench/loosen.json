@@ -383,16 +383,6 @@
   {
     "file": "combos/dart-dyn.json",
     "lang": "dart:dyn",
-    "side": "calls",
-    "metric": "extra",
-    "from": 0,
-    "to": 4010,
-    "pr": 1219,
-    "reason": "Dart の dynamic な受け手へのメソッドの呼び(d.m(x))を、同名メソッドを候補にした dynamic の呼びにした。名前だけで候補を引くので、正解にない同名メソッドへの辺が増えた(dynamic-call と dynamic-call:ret の extra の合計。同じ変更で calls の silent_miss 850→0・488→0、flow の silent_miss 376→0、false_positive 214→0)。ユーザーが 2026-12-12 23:3x JST に承認、#1219"
-  },
-  {
-    "file": "combos/dart-dyn.json",
-    "lang": "dart:dyn",
     "program": "dynamic-call:ret",
     "side": "flow",
     "metric": "match",

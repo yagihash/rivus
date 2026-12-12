@@ -553,7 +553,7 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
     }
     final names = named.keys.toList()..sort();
     final lib = e.root is CompilationUnit ? (e.root as CompilationUnit).declaredFragment?.element : null;
-    final cands = f.prog.dynamicCandidates(e.methodName.name, pos.length, names, lib);
+    final cands = f.prog.dynamicCandidates(e.methodName.name, pos.length, names, lib, dynamicReceiverClasses(target));
     final d = f.tmp(e.staticType);
     if (cands.isEmpty) {
       // what the method is, is not known: what it returns is taken to come from the receiver and the arguments

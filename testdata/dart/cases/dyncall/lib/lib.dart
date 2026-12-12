@@ -218,8 +218,73 @@ void dynDupRetF() {
   sink(d.dup(source()));
 }
 
-// the receiver is a DupB, but the name is all that is known: DupA.dup is a candidate too (KNOWN FALSE POSITIVE of the name)
-void dynDupRetFpC() {
+// the receiver is a DupB, and DupB is what d held before it became dynamic: DupA.dup is not a candidate
+void dynDupRetC() {
   dynamic d = DupB();
   sink(d.dup(source()));
+}
+
+// The class that the receiver was before it became dynamic narrows the candidates: a method of the same name in another
+// class is not reached, and an unknown receiver (a parameter) still reaches every one of them.
+class Quiet {
+  void put(String s) {
+    sink('constant');
+  }
+}
+
+class Loud2 {
+  void put(String s) {
+    sink(s);
+  }
+}
+
+// the only value in d is a Quiet: Loud2.put is not a candidate
+void narrowedPutC() {
+  dynamic d = Quiet();
+  d.put(source());
+}
+
+// d holds a Quiet or a Loud2: both are candidates
+void twoClassesF(bool b) {
+  dynamic d = Quiet();
+  if (b) d = Loud2();
+  d.put(source());
+}
+
+// nothing says what the parameter is: every method of the name is a candidate
+void unknownF(dynamic d) {
+  d.put(source());
+}
+
+// `as dynamic` keeps the static type of what it is applied to
+void castNarrowedC() {
+  final q = Quiet();
+  (q as dynamic).put(source());
+}
+
+// a subtype that takes the method from a mixin, not from a supertype of the receiver's type: the mixin's method is run
+class MixBase {
+  void mix(String s) {
+    sink('constant');
+  }
+}
+
+mixin MixM {
+  void mix(String s) {
+    sink(s);
+  }
+}
+
+class MixD extends MixBase with MixM {}
+
+void mixinSubtypeF(MixBase b) {
+  dynamic d = b;
+  d.mix(source());
+}
+
+// `d++` writes d with what an operator returns: the class is not known, so every method of the name is a candidate
+void incrementedF() {
+  dynamic d = Quiet();
+  d++;
+  d.put(source());
 }

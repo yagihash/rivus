@@ -1,6 +1,6 @@
 {
   "dart:dyn": {
-    "extra": 4010,
+    "extra": 0,
     "contexts": {
       "dynamic-call": {
         "flow": {
@@ -32,7 +32,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 201,
-          "control_ok": 9
+          "control_ok": 214
         },
         "calls": {
           "silent_miss": 0,

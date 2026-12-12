@@ -184,6 +184,16 @@ class Program {
     _subtypesByKey = null;
   }
 
+  Map<String, List<InterfaceElement>> _subtypes() => _subtypesByKey ??= () {
+        final r = <String, List<InterfaceElement>>{};
+        for (final c in classes) {
+          for (final k in _keysOf(c)) {
+            (r[k] ??= []).add(c);
+          }
+        }
+        return r;
+      }();
+
   Set<String> _keysOf(InterfaceElement c) =>
       _selfAndSupers[c] ??= {classKey(c), for (final s in c.allSupertypes) classKey(s.element)};
 
@@ -211,15 +221,7 @@ class Program {
     // A class that declares no such method and takes it from a mixin or a superclass: it is a subtype of the
     // receiver's type, and the method it runs is the inherited one (the mixin does not have to be a subtype of it).
     if (start is InterfaceElement && impls.isNotEmpty) {
-      final index = _subtypesByKey ??= () {
-        final r = <String, List<InterfaceElement>>{};
-        for (final c in classes) {
-          for (final k in _keysOf(c)) {
-            (r[k] ??= []).add(c);
-          }
-        }
-        return r;
-      }();
+      final index = _subtypes();
       for (final c in index[startKey] ?? const <InterfaceElement>[]) {
         final id = inherited(c, name);
         if (id != null) out.add(id);
@@ -232,18 +234,21 @@ class Program {
   /// any class that is read, that takes the arguments of the call ([positional] of them, and the names [named] of the named
   /// ones). Nothing says which class the receiver is, so the name is all there is to go by (a method of another class with the
   /// same name is a candidate too: that is the price of finding the one that is called). A private name is only reached from its own
-  /// library ([from]).
+  /// library ([from]). When the classes that the receiver was before it became `dynamic` are known ([receivers]: dynamicReceiverClasses),
+  /// only the methods of those classes, of their supertypes and of their subtypes are candidates.
   ///
   /// The arguments of the call are laid out as for a callee (the positional ones, then the named ones by name: [_arguments]), so
   /// a candidate whose parameters would put them in other places is left out: one that has more positional parameters than the
   /// call has arguments when it passes a named one, and one whose named parameters do not start with the names that are passed.
-  List<MethodImpl> dynamicCandidates(String name, int positional, List<String> named, LibraryElement? from) {
+  List<MethodImpl> dynamicCandidates(String name, int positional, List<String> named, LibraryElement? from,
+      [Set<InterfaceElement>? receivers]) {
     final sorted = [...named]..sort();
     final out = <MethodImpl>[];
     for (final impl in methods[name] ?? const <MethodImpl>[]) {
       final el = impl.el;
       if (el is! MethodElement || el.isStatic || !bodies.contains(impl.id)) continue;
       if (name.startsWith('_') && from != null && el.library != from) continue;
+      if (receivers != null && !receivers.any((r) => _reaches(r, impl, name))) continue;
       final params = orderedParams(el);
       final pos = params.where((p) => !p.isNamed).toList();
       final nam = params.where((p) => p.isNamed).map((p) => p.name ?? '').toList();
@@ -262,6 +267,19 @@ class Program {
       out.add(impl);
     }
     return out..sort((a, b) => a.id.compareTo(b.id));
+  }
+
+  // Whether a value of class [r] (or of a subtype of it) may run [impl]: it is declared in r, in a supertype of r (inherited), in a
+  // subtype of r (an override), or in a class that a subtype of r takes it from without declaring it itself (a mixin or a
+  // superclass that is not a subtype of r: the same rule as [_candidates]).
+  bool _reaches(InterfaceElement r, MethodImpl impl, String name) {
+    _candValidate();
+    final rk = classKey(r);
+    if (_keysOf(impl.cls).contains(rk) || _keysOf(r).contains(classKey(impl.cls))) return true;
+    for (final c in _subtypes()[rk] ?? const <InterfaceElement>[]) {
+      if (inherited(c, name) == impl.id) return true;
+    }
+    return false;
   }
 
   /// The functions that `super.m()` (or `super.x`, `super.x = v`, `super + o`, `super[i]`) written in the mixin [mixin]
