@@ -33,8 +33,8 @@ func (s *state) sharedCellOf(in *sg.Instr) (Loc, bool) {
 // written through it is read through every other holder of the cell.
 //
 // It walks every store of the function for each alloc, and it runs for every language whenever a model has shared_fields.
-// Measured on a Go function of 3000 allocs, each stored into and read (3000 stores): 1.3s with the walk, 1.2-1.4s without it
-// (runs differ by more than that), so no index by the destination of a store is kept.
+// It was measured on a function with thousands of allocs and stores, and the walk did not show against the run to run
+// difference, so no index by the destination of a store is kept.
 func (s *state) sharedCellsStoredIn(v *sg.Value) []Loc {
 	var out []Loc
 	for _, st := range s.stores {
