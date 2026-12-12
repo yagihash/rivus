@@ -1,6 +1,9 @@
 package taint
 
 import (
+	"fmt"
+	"strings"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -93,6 +96,22 @@ func (s *state) unseenAtCall(fs []found, r *sg.Instr) []found {
 	}
 	saved := o.readAt
 	o.readAt = r
+	if strings.HasSuffix(s.fn.ID, "::assigned_after_poll") && len(fs) > 0 {
+		msg := fmt.Sprintf("DBGU ncells=%d call=%v\n", len(o.cells), r.Callee)
+		for _, f := range fs {
+			c := o.cells[f.Cell.Root]
+			msg += fmt.Sprintf("found root=%v path=%q orig=%v ordered=%v", f.Cell.Root, f.Cell.Path, f.Orig, c != nil)
+			if c != nil {
+				w := c.elems[elemKey{f.Cell.Path, f.Orig}]
+				msg += fmt.Sprintf(" any=%v nelems=%d w=%v", c.any, len(c.elems), w != nil)
+				if w != nil {
+					msg += fmt.Sprintf(" wany=%v nby=%d", w.any, len(w.by))
+				}
+			}
+			msg += "\n"
+		}
+		panic(msg)
+	}
 	defer func() { o.readAt = saved }()
 	var out []found
 	for i, f := range fs {
