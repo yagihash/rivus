@@ -1,5 +1,5 @@
 // Package boundrecv: a function value (a method value `x.M`, or a closure) that writes to the object it captured, and the write is
-// read from the original variable. A function whose name ends in F must find the flow; one that ends in C has none.
+// read from the original variable. A function whose name ends in F must find the flow; one that ends in C has none. (Two calls of one function share the step of the closure, so SharedStepF is a false positive that the approximation gives, kept as expected.)
 package boundrecv
 
 import "example.com/cases/lib"
