@@ -56,9 +56,12 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
 | ([range(1; $kn) | select($new[$K[.]] != $new[$K[. - 1]])]) as $cuts
 # The points where rivus-bench is another commit than at the point before, even by a line that was left out between them: a vertical divider (the answers grow there, and the number may jump). Positions in $K.
 | ([range(1; $kn) as $j | select([range($K[$j - 1] + 1; $K[$j] + 1) | ($h[.].rivus_bench | sha) != ($h[. - 1].rivus_bench | sha)] | any) | $j]) as $bench
-| (if $kn < 2 then 320 else 40 + (($kn - 1) * (if $kn > 60 then 12 else 40 end)) end | if . < 640 then 640 else . end) as $W
-| def px($i): if $kn < 2 then $W / 2 else 40 + ($i * (($W - 80) / ($kn - 1))) end;
-  def py($v): 170 - ($v * 140 / $top);
+# The chart is drawn in a unit box (x 0..1000, y 0..100 of the plot) that is stretched to the card; every text is HTML laid over it by percent, so that the stretch does not bend the letters.
+| (if $top <= 4 then [range(0; $top + 1)] else ([0, ($top / 3 | round), ($top * 2 / 3 | round), $top] | unique) end) as $ticks
+| def pxp($i): if $kn < 2 then 50 else $i * 100 / ($kn - 1) end;
+  def pyp($v): 100 - ($v * 100 / $top);
+  def px($i): pxp($i) * 10;
+  def py($v): pyp($v);
 "<!doctype html>
 <html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>rivus: 値の流れの計測</title>
 <link rel=\"stylesheet\" href=\"site.css\"><style>\($filter)</style></head><body><main>",
@@ -83,18 +86,21 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
     "<tr><td><b>合計</b></td><td class=\"r\">" + (total($d.total) | tostring) + "</td>" + ([sev[] as $c | "<td class=\"r\">" + ($d.total[$c] // 0 | tostring) + "</td>"] | join("")) + "</tr></tbody></table>"
 end),
 "<h2 id=\"trend\">推移</h2><div class=\"trend\"><p class=\"sub\">サイレントな見逃しの数が前のコミットから変わったコミットだけを描いています(右が新しい。最初と最新は必ず描きます。全 \($hn) コミットのうち \($kn) 点。全部の履歴は <a href=\"history.jsonl\">history.jsonl</a> にあります)。縦の点線は、rivus-bench のコミットが変わった所です(正解が増えるので、数が跳ぶことがあります)。下がるほどよい。</p>",
-"<svg viewBox=\"0 0 \($W) 210\" role=\"img\" aria-label=\"サイレントな見逃しの推移(数が変わった点のみ): " + ([$kv[] | tostring] | join(", ")) + "\"><line class=\"ax\" x1=\"40\" y1=\"170\" x2=\"\($W - 40)\" y2=\"170\"/><line class=\"ax\" x1=\"40\" y1=\"30\" x2=\"\($W - 40)\" y2=\"30\"/><text x=\"4\" y=\"34\">\($top)</text><text x=\"4\" y=\"174\">0</text>",
-([$bench[] | "<line class=\"ln bench\" x1=\"\(px(.))\" y1=\"30\" x2=\"\(px(.))\" y2=\"170\"><title>rivus-bench " + ($h[$K[.]].rivus_bench | sha | .[0:7] | esc) + "</title></line><text class=\"benchlab\" x=\"\(px(.) + 3)\" y=\"42\">" + ($h[$K[.]].rivus_bench | sha | .[0:7] | esc) + "</text>"] | join("")),
+"<div class=\"tg\"><div class=\"yc\"><div class=\"in\">" + ([$ticks[] | "<span style=\"top:\(pyp(.))%\">\(.)</span>"] | join("")) + "</div></div>",
+"<div class=\"pc\"><div class=\"in\"><svg viewBox=\"0 0 1000 100\" preserveAspectRatio=\"none\" role=\"img\" aria-label=\"サイレントな見逃しの推移(数が変わった点のみ): " + ([$kv[] | tostring] | join(", ") | esc) + "\">" + ([$ticks[] | "<line class=\"ax\" x1=\"0\" y1=\"\(py(.))\" x2=\"1000\" y2=\"\(py(.))\"/>"] | join("")),
+([$bench[] | "<g class=\"bn\"><line class=\"hit\" x1=\"\(px(.))\" y1=\"0\" x2=\"\(px(.))\" y2=\"100\"/><line class=\"ln bench\" x1=\"\(px(.))\" y1=\"0\" x2=\"\(px(.))\" y2=\"100\"/><title>rivus-bench " + ($h[$K[.]].rivus_bench | sha | .[0:7] | esc) + "</title></g>"] | join("")),
 (if $kn > 1 then
     ([0] + $cuts) as $b | ($cuts + [$kn]) as $e
     | ([range(0; $b | length) as $k | [range($b[$k]; $e[$k])] | select(length > 1) | "<polyline class=\"ln\" points=\"" + (map("\(px(.)),\(py($kv[.]))") | join(" ")) + "\"/>"] | join(""))
-    + ([$cuts[] | "<line class=\"ln cut\" x1=\"\(px(. - 1))\" y1=\"\(py($kv[. - 1]))\" x2=\"\(px(.))\" y2=\"\(py($kv[.]))\"><title>境目</title></line><text class=\"cutlab\" x=\"\((px(. - 1) + px(.)) / 2)\" y=\"\((py($kv[. - 1]) + py($kv[.])) / 2 + 18)\" text-anchor=\"middle\">境目</text>"] | join(""))
+    + ([$cuts[] | "<line class=\"ln cut\" x1=\"\(px(. - 1))\" y1=\"\(py($kv[. - 1]))\" x2=\"\(px(.))\" y2=\"\(py($kv[.]))\"><title>境目</title></line>"] | join(""))
   else "" end),
-([range(0; $kn) as $j | select($kn <= 40 or $j == $kn - 1 or $j == 0)
-   | "<circle class=\"dot\" cx=\"\(px($j))\" cy=\"\(py($kv[$j]))\" r=\"5\"><title>" + ($h[$K[$j]].rivus | sha | .[0:12] | esc) + ": " + ($kv[$j] | tostring) + "</title></circle><text class=\"lab\" x=\"\(px($j))\" y=\"\(py($kv[$j]) - 11)\" text-anchor=\"middle\">\($kv[$j])</text>"] | join("")),
-"<text x=\"\(px(0))\" y=\"195\" text-anchor=\"" + (if $kn < 2 then "middle" else "start" end) + "\">" + ($h[0].rivus | sha | .[0:7] | esc) + "</text>",
-(if $kn > 1 then "<text x=\"\(px($kn - 1))\" y=\"195\" text-anchor=\"end\">" + ($h[-1].rivus | sha | .[0:7] | esc) + "</text>" else "" end),
+([range(0; $kn) as $j | "<line class=\"dot\" x1=\"\(px($j))\" y1=\"\(py($kv[$j]))\" x2=\"\(px($j))\" y2=\"\(py($kv[$j]))\"><title>" + ($h[$K[$j]].rivus | sha | .[0:7] | esc) + ": " + ($kv[$j] | tostring) + "</title></line>"] | join("")),
 "</svg>",
+([$cuts[] | "<span class=\"cutlab\" style=\"left:\((pxp(. - 1) + pxp(.)) / 2)%;top:\((py($kv[. - 1]) + py($kv[.])) / 2)%\">境目</span>"] | join("")),
+([range(0; $kn - 1) as $j | select($kn <= 40 or $j == 0) | "<span class=\"lab\" style=\"left:\(pxp($j))%;top:\(pyp($kv[$j]))%\">\($kv[$j])</span>"] | join("")),
+"<span class=\"xl s\">" + ($h[0].rivus | sha | .[0:7] | esc) + "</span>",
+(if $kn > 1 then "<span class=\"xl e\">" + ($h[-1].rivus | sha | .[0:7] | esc) + "</span>" else "" end),
+"</div></div><div class=\"lc\"><div class=\"in\"><span class=\"now\" style=\"top:\(pyp($kv[-1]))%\">\($kv[-1])</span></div></div></div>",
 "<details><summary>コミットごとの内訳(\($hn))</summary><table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th>割合</th><th class=\"r\">見逃し</th><th class=\"r\">増減</th><th class=\"r\">LineOnly の見逃し</th></tr></thead><tbody>",
 ([range(0; $hn) as $i | $h[$i] as $e | ($i > 0 and $new[$i] != $new[$i - 1]) as $cut | ($sm[$i] - (if $i > 0 then $sm[$i - 1] else $sm[$i] end)) as $d
    | "<tr><td><code>" + ($e.rivus | sha | .[0:12] | esc) + "</code></td><td><code>" + ($e.rivus_bench | sha | .[0:12] | esc) + "</code></td><td>" + ($e.langs | keys | join(", ") | esc) + "</td><td>" + band($e.total; "mini") + "</td><td class=\"r\">\($sm[$i])</td><td class=\"r " + (if $cut then "z" elif $d > 0 then "up" elif $d < 0 then "down" else "z" end) + "\">" + (if $cut then "境目" elif $d > 0 then "▲ +\($d)" elif $d < 0 then "▼ \($d)" else "±0" end) + "</td><td class=\"r\">" + mk($e.line_only; "silent_miss") + "</td></tr>"] | reverse | join("")),

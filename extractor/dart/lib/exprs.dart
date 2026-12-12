@@ -176,6 +176,21 @@ MethodElement? lookUpMethod(DartType? t, String name) {
   return null;
 }
 
+/// The getter [name] (`keys`, `values`) that a map of the static type [t] has, with the class of the type, when the code reads a body that
+/// a call of it may reach (the getter's own, or an override of a subclass): the callee of the spread's call is then that getter, as for `o.keys`.
+(PropertyAccessorElement, InterfaceElement)? _spreadGetter(FnLower f, DartType? t, String name) {
+  if (t is! InterfaceType) return null;
+  final cls = t.element;
+  if (cls is ExtensionTypeElement) return null;
+  for (final c in <InterfaceElement>[cls, for (final s in cls.allSupertypes) s.element]) {
+    final g = c.getGetter(name);
+    if (g == null || g.isStatic) continue;
+    if (!_hasBodyHere(f, g) && f.prog.candidates(g, cls).isEmpty) return null;
+    return (g, cls);
+  }
+  return null;
+}
+
 /// `'$x'` calls `x.toString()` when the string is built: a call at the string, made on what the type of `x` says (the
 /// `toString` it declares or inherits, and the ones that a subclass overrides it with). Said only for a class of the code, and when some code of the
 /// program is behind it: `'$n'` of an `int` is no call that anything follows. The call gives back its result (the caller
@@ -1128,18 +1143,21 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
         final i = f.constant('int', '${n++}', null, f.pos(el));
         // a map's spread (`{...o}`) puts the keys of o as the keys and the values of o as the values, as `o.keys` and `o.values` read them
         // (the models of Map.keys and Map.values), so that `keys` and `values` of the result do not see the other one
-        // The calls have no candidates: only the model reads the map. A `keys` or `values` that a class of the program overrides (a
-        // `MapBase` subclass) is not followed here, as it is not for a call written as `o.keys`, whose candidates are the overrides:
-        // a flow that only the override makes is missed through a spread. Naming them takes the getter of the static type of the
-        // spread (the analyzer's lookup, which is not read here), so it is left; the model's flows are the same as for any other Map.
+        // A `keys` or `values` that a class of the program overrides (a `MapBase` subclass) is followed as it is for a call written
+        // as `o.keys`: the getter of the static type of the spread is the callee, with the overrides as its candidates (`_spreadGetter`).
+        // With no such getter the call has no candidates: only the model reads the map.
         if (isMap) {
-          final ks = f.tmp(null);
-          final vs = f.tmp(null);
-          for (final (dst, name) in [(ks, 'keys'), (vs, 'values')]) {
+          int part(String name) {
+            final g = _spreadGetter(f, el.expression.staticType, name);
+            if (g != null) return _call(f, g.$1, v, const [], g.$1.returnType, el, f.pos(el), isGetter: true, recvClass: g.$2);
+            final dst = f.tmp(null);
             f.emit('call', dsts: [dst], args: [v], at: f.pos(el), more: {
               'callee': {'kind': 'dynamic', 'symbol': 'dart:core#Map.$name', 'candidates': <String>[]}
             });
+            return dst;
           }
+          final ks = part('keys');
+          final vs = part('values');
           f.emit('index_store', args: [d, ks, vs], at: f.pos(el), more: {'keyed': true});
         } else {
           // `[...s]` of a list of functions also puts the elements of s in the list, as `l.addAll(s)` does (the model of List.addAll): the

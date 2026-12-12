@@ -38,12 +38,16 @@ Future<void> vuln3() async { // @vuln
   }).toList();
 }
 
-// vuln4: the listener gets the element.
+// vuln4: the listener gets the element (the handler is set by onData after the listen, while the subscription is paused).
 Future<void> vuln4() async { // @vuln
   final v = src('clos-to-later-vuln4'); // @source(clos-to-later-vuln4)
-  await Stream<String>.value(v).listen((s) {
+  final sub = Stream<String>.value(v).listen((s) {});
+  sub.pause();
+  sub.onData((s) {
     sinkCmd(s); // @sink(clos-to-later-vuln4)
-  }).asFuture<void>();
+  });
+  sub.resume();
+  await sub.asFuture<void>();
 }
 
 Future<void> fixed() async { // @fixed

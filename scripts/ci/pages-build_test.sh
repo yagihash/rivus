@@ -56,13 +56,15 @@ for l in go dart; do
   grep -q "id=\"fl-$l\"" "$idx" || die "no filter for the language $l"
 done
 grep -q '<svg [^>]*aria-label="[^"]*"' "$idx" || die "no chart of the history"
-check "points of the history" "$(grep -o '<circle class="dot"' "$idx" | wc -l | tr -d ' ')" 2
+check "points of the history" "$(grep -o '<line class="dot"' "$idx" | wc -l | tr -d ' ')" 2
 check "rows of the table" "$(grep -o '<tr data-lang=' "$idx" | wc -l | tr -d ' ')" 4
 check "silent_miss of the headline" "$(grep -o 'class="num">[0-9]*' "$idx" | grep -o '[0-9]*$')" 1
 grep -q '<li class="k k-uncertain_miss[^>]*><span class="sw part"' "$idx" || die "no hatched mark in the list of classes"
 grep -q '<li class="k k-control_ok[^>]*><span class="sw ring"' "$idx" || die "no ring mark in the list of classes"
 [ -s "$t/site/site.css" ] || die "no site.css"
 grep -q 'prefers-color-scheme: dark' "$t/site/site.css" || die "no dark mode"
+grep -q '^\.lead, \.sub { max-width: var(--measure)' "$t/site/site.css" || die "no measure for the paragraphs"
+grep -q 'td\.r, th\.r.*tabular-nums' "$t/site/site.css" || die "numbers are not tabular"
 grep -q 'rel="stylesheet" href="site.css"' "$idx" || die "the page does not link site.css"
 ! grep -Eqi '(src|href)="https?://(fonts|cdn)|@import|url\(http' "$idx" "$t/site/site.css" || die "an external file"
 # A language name with special characters stays inside its attribute, its id and its CSS string.
@@ -327,7 +329,7 @@ grep -q 'id="scale"' "$t/site/index.html" || die "no section of the scale"
 grep -q 'class="sp"' "$t/site/index.html" || die "no chart of the scale"
 grep -q '<span class="rt okr">adds_total 400→800 2.05 / 2.5</span>' "$t/site/index.html" || die "the cell of the ratios is not the one closest to its limit"
 grep -q '<div class="rl">adds_total <span class="okr">200→400 2</span> · <span class="okr">400→800 2.05</span> (≤ 2.5)</div></div></details>' "$t/site/index.html" || die "no line per metric of all ratios in the details"
-check "points of the history of silent_miss: the same number is left out" "$(grep -o '<circle class="dot"[^>]* r="5"' "$t/site/index.html" | wc -l | tr -d ' ')" 2
+check "points of the history of silent_miss: the same number is left out" "$(sed -n '/id="trend"/,/コミットごとの内訳/p' "$t/site/index.html" | grep -o '<line class="dot"' | wc -l | tr -d ' ')" 2
 # a second run with the same commit does not add a line, and the page stays
 scripts/ci/pages-build.sh "$t/sc" "$t/site" >/dev/null 2>&1 || die "rerun with a scale failed"
 check "lines after a rerun with a scale" "$(wc -l < "$t/site/history.jsonl" | tr -d ' ')" 3
@@ -427,9 +429,12 @@ for e in "r1 B1 3" "r2 B1 3" "r3 B1 3" "r4 B2 3" "r5 B2 5" "r6 B2 5"; do
 done
 scripts/ci/pages-build.sh "$t/pt" "$t/sitept" >/dev/null 2>&1 || die "a history with plateaus failed"
 check "history.jsonl keeps every line" "$(wc -l < "$t/sitept/history.jsonl" | tr -d ' ')" 7
-check "points of the trend: the same number is left out" "$(grep -o '<circle class="dot"' "$t/sitept/index.html" | wc -l | tr -d ' ')" 3
+check "points of the trend: the same number is left out" "$(sed -n '/id="trend"/,/コミットごとの内訳/p' "$t/sitept/index.html" | grep -o '<line class="dot"' | wc -l | tr -d ' ')" 3
 check "dividers where rivus-bench changed" "$(grep -o '<line class="ln bench"' "$t/sitept/index.html" | wc -l | tr -d ' ')" 2
-check "label of the first divider" "$(grep -o '<text class="benchlab"[^>]*>[^<]*' "$t/sitept/index.html" | sed 's/.*>//' | head -1)" B2
+check "title of the first divider" "$(grep -o '<title>rivus-bench [^<]*' "$t/sitept/index.html" | sed 's/.*bench //' | head -1)" B2
+grep -q 'class="now"' "$t/sitept/index.html" || die "no latest value at the end of the line"
+grep -q 'viewBox="0 0 1000 100" preserveAspectRatio="none"' "$t/sitept/index.html" || die "the trend is not stretched to the card"
+! grep -o '<svg[^>]*preserveAspectRatio="none".*</svg>' "$t/sitept/index.html" | grep -q '<text' || die "text inside the stretched svg" 
 grep -q '全 7 コミットのうち 3 点' "$t/sitept/index.html" || die "the trend does not say how many points of how many lines"
 # no divider when rivus-bench is the same at every point
 check "no divider with one bench" "$(grep -o '<line class="ln bench"' "$t/site/index.html" | wc -l | tr -d ' ')" 0
