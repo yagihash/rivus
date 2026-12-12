@@ -137,7 +137,7 @@ type Flow struct {
 // Modes of a call row.
 const (
 	CallModeCall  = "call"  // the callback is called, and the caller waits for it (the default)
-	CallModeGo    = "go"    // it runs on its own (a thread, a task): what it does counts, what it returns does not
+	CallModeGo    = "go"    // it runs on its own (a thread, a task): what it does counts, and what it returns goes where ret says (a JoinHandle that join reads), if the row says
 	CallModeDefer = "defer" // it runs later: the same
 )
 

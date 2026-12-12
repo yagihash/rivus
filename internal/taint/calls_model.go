@@ -331,7 +331,12 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if fl.Channel {
 				l = s.throughHandle(l)
 			}
-			src = append(src, s.flatten(l)...)
+			fs := s.flatten(l)
+			if s.order != nil && s.bodilessStaticCall(cc.in) {
+				// the call reads the cells of the function that it is given the address of where it is (cellorder.go: addressStays)
+				fs = s.unseenAtCall(fs, cc.in)
+			}
+			src = append(src, fs...)
 			if o == nil {
 				capSrc = append(capSrc, s.heldCaps(l)...)
 			}

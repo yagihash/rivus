@@ -46,6 +46,10 @@ check "bench sha" "$(jq -r .rivus_bench "$t/site/coverage.json")" 31287a9595db55
 grep -q 'rivus-bench/blob/31287a9595db55b5cf791989b62f73924f28d43e/fixtures/go/assignstmt--define/main.go#L5' "$t/site/index.html" || die "no link to the row"
 grep -q 'b&lt;1&gt;' "$t/site/index.html" || die "the id is not escaped"
 ! grep -qi '<script\|http-equiv' "$t/site/index.html" || die "script in the page"
+# the contents: one link per h2 of the page, in the same order and with the same text; none for a section left out
+check "contents match the headings" "$(grep -o '<li><a href="#[^"]*">[^<]*</a></li>' "$t/site/index.html" | sed 's/<li><a href="#\([^"]*\)">\([^<]*\)<\/a><\/li>/\1 \2/')" "$(grep -o '<h2 id="[^"]*">[^<]*</h2>' "$t/site/index.html" | sed 's/<h2 id="\([^"]*\)">\([^<]*\)<\/h2>/\1 \2/')"
+check "one contents" "$(grep -o '<nav class="toc"' "$t/site/index.html" | wc -l | tr -d ' ')" 1
+! grep -q 'href="#combos"' "$t/site/index.html" || die "a link to a section that is not in the page"
 idx=$t/site/index.html
 for c in match match_caveat silent_miss uncertain_miss false_positive uncertain_false_positive control_ok implicit_reported implicit_not_reported; do
   grep -q "id=\"fc-$c\"" "$idx" || die "no filter for the class $c"
@@ -82,13 +86,13 @@ mk "$t/ctl" gggg
 printf 'a\001b\037c\177\tf\tcall\to1\tf\tm:1\tm:2\ttrue\tfalse\tmatch\n' >> "$t/ctl/rows.tsv"
 scripts/ci/pages-build.sh "$t/ctl" "$t/site5" >/dev/null 2>&1 || die "a control character in a language name failed"
 grep -qF '[id="fl-a\1 b\1f c\7f "]' "$t/site5/index.html" || die "a control character is not escaped as its code point"
-# The boundary: an old line of history (the total has no implicit_* key) and a new one. The column of the change says 境目, not a number, and the line of the trend is cut there:
+# The boundary: an old line of history (the total has no implicit_* key) and a new one. The column of the change says 数え方変更, not a number, and the line of the trend is cut there:
 # the segment that crosses it is dashed and marked, and the line is two (here: no polyline of one point).
 mk "$t/new" hhhh
 mkdir -p "$t/site6"
 echo '{"rivus":"oldold","rivus_bench":"31287a9595db55b5cf791989b62f73924f28d43e","total":{"silent_miss":3},"langs":{"go":{"silent_miss":3}}}' > "$t/site6/history.jsonl"
 scripts/ci/pages-build.sh "$t/new" "$t/site6" >/dev/null 2>&1 || die "a boundary in the history failed"
-check "boundary in the table" "$(grep -o '<td class="r z">境目</td>' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
+check "boundary in the table" "$(grep -o '<td class="r z">数え方変更</td>' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 ! grep -q '▲\|▼' "$t/site6/index.html" || die "a difference is shown across the boundary"
 check "dashed segment across the boundary" "$(grep -o '<line class="ln cut"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 check "mark of the boundary in the trend" "$(grep -o 'class="cutlab"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
@@ -109,13 +113,13 @@ mk "$t/sf" jjjj
 scale_fail "$t/sf"
 ! scripts/ci/pages-build.sh "$t/sf" "$t/site7" >/dev/null 2>&1 || die "a failed scale gate passed"
 check "history line of a failed gate" "$(jq -c 'select(.rivus == "jjjj") | .scale.ok' "$t/site7/history.jsonl")" false
-grep -q 'ゲート: 失敗' "$t/site7/index.html" || die "the page does not say the gate failed"
+grep -q 'gate: 失敗' "$t/site7/index.html" || die "the page does not say the gate failed"
 # with $PAGES_GATE_FAILED_FILE (as pages.yml runs it) the script succeeds and says so in that file, so that the workflow can publish and fail after
 mk "$t/sf2" llll
 scale_fail "$t/sf2"
 PAGES_GATE_FAILED_FILE="$t/flag" scripts/ci/pages-build.sh "$t/sf2" "$t/site9" >/dev/null 2>&1 || die "a failed gate with the file for it failed the script"
 [ -s "$t/flag" ] || die "a failed gate did not write the file for it"
-grep -q 'ゲート: 失敗' "$t/site9/index.html" || die "no failed gate in the page of the run with the file"
+grep -q 'gate: 失敗' "$t/site9/index.html" || die "no failed gate in the page of the run with the file"
 rm -f "$t/flag"
 mk "$t/sf3" mmmm
 PAGES_GATE_FAILED_FILE="$t/flag" scripts/ci/pages-build.sh "$t/sf3" "$t/site10" >/dev/null 2>&1 || die "a run without a failed gate failed"
@@ -165,8 +169,8 @@ grep -q 'id="combos-calls"' "$cbi" || die "no table of the calls of the combos"
 check "combos: rows of the flow table (a context and the total)" "$(sed -n 's/.*<table id="combos-flow">\(.*\)<\/table><p class="sub">列の印.*/\1/p' "$cbi" | grep -o '<tr class="[a-z]*"><td>go</td><td>arg</td>' | wc -l | tr -d ' ')" 2
 grep -q '<tr class="first"><td>go</td><td>arg</td><td>call</td><td class="r">2</td>' "$cbi" || die "no row of the context call"
 grep -q '<td class="r ngr">1</td>' "$cbi" || die "the silent_miss of a context is not marked"
-grep -q 'combos-flow.*<th class="r k k-silent_miss" title="サイレントな見逃し"><span class="sw " aria-hidden="true"></span></th><th class="r k k-false_positive"' "$cbi" || die "the classes of the combos are not in the order of the weight"
-grep -q '<div class="mini" role="img" aria-label="サイレントな見逃し 1, 正しく検出 1">' "$cbi" || die "no band of a context"
+grep -q 'combos-flow.*<th class="r k k-silent_miss" title="silent miss"><span class="sw " aria-hidden="true"></span></th><th class="r k k-false_positive"' "$cbi" || die "the classes of the combos are not in the order of the weight"
+grep -q '<div class="mini" role="img" aria-label="silent miss 1, match 1">' "$cbi" || die "no band of a context"
 grep -q '正解が無い言語(rust)' "$cbi" || die "no note of the languages without truth"
 grep -q 'href="latest/combo-rows.tsv"' "$cbi" || die "no link to combo-rows.tsv"
 grep -q 'コミットごとの推移(1 / 1)' "$cbi" || die "no history of the combos"
@@ -243,8 +247,8 @@ check "programs: not in the history" "$(jq -c 'has("programs")' "$t/sitepg/histo
 pgi=$t/sitepg/index.html
 for id in programs programs-flow programs-control programs-flow-default programs-control-default programs-calls; do grep -q "id=\"$id\"" "$pgi" || die "no $id in the page"; done
 check "programs: rows of the flow table (a program and the total)" "$(grep -o '<tr class="[a-z]*"><td>go</td><td>[^<]*</td><td class="r">' "$pgi" | wc -l | tr -d ' ')" 3
-grep -q 'programs-flow.*<th class="r k k-silent_miss" title="サイレントな見逃し">' "$pgi" || die "the classes of the programs are not led by the silent miss"
-grep -q '同位置で別シナリオに届く' "$pgi" || die "control_shared is not said in the page"
+grep -q 'programs-flow.*<th class="r k k-silent_miss" title="silent miss">' "$pgi" || die "the classes of the programs are not led by the silent miss"
+grep -q 'control_shared</th>' "$pgi" || die "control_shared is not said in the page"
 grep -q '<td>other-request</td><td class="r z">0</td><td class="r z">0</td><td class="r z">0</td><td class="r">1</td>' "$pgi" || die "control_shared of other-request is not 1 in the controls table"
 grep -q 'href="latest/programs/rows.tsv"' "$pgi" || die "no link to programs/rows.tsv"
 grep -q '<code>rivus analyze -numeric-taint</code>' "$pgi" || die "the flags of the programs are not said"
@@ -298,7 +302,7 @@ mkdir "$t/empty"
 # into the history (one more field on the line), coverage.json and the page. A line of a commit that had no scale has no such field.
 check "no scale field without a measurement" "$(jq -c 'has("scale")' "$t/site/history.jsonl" | sort -u | paste -sd, -)" false
 check "scale of coverage.json without a measurement" "$(jq -c .scale "$t/site/coverage.json")" null
-grep -q '規模の見張り' "$t/site/index.html" || die "no section of the scale watch without a measurement"
+grep -q 'scale のチェック' "$t/site/index.html" || die "no section of the scale watch without a measurement"
 mk "$t/sc" eeee
 mkdir -p "$t/sc/scale"
 sr='{"n":%d,"work":{"adds_total":%d,"reanalyses":%d},"duration_ms":%d,"wall_ms":%d,"peak_memory_bytes":%d}'
@@ -352,7 +356,7 @@ check "the flow is untouched in the history" "$(jq -c 'select(.rivus == "ffff") 
 grep -q 'id="calls"' "$t/site/index.html" || die "no section of the calls"
 grep -q 'id="calls-dart"' "$t/site/index.html" || die "no row of dart in the calls"
 grep -q 'href="latest/calls.tsv"' "$t/site/index.html" || die "no link to calls.tsv"
-grep -q '暗黙: edge なし' "$t/site/index.html" || die "no implicit column in the calls"
+grep -q 'implicit: edge なし' "$t/site/index.html" || die "no implicit column in the calls"
 [ -s "$t/site/latest/calls.tsv" ] || die "calls.tsv is not in latest/"
 check "rows of the calls table" "$(grep -o '<tr id="calls-' "$t/site/index.html" | wc -l | tr -d ' ')" 2
 # a line of history from before the calls has no field: it is not in the trend of the calls, and the page is built
@@ -411,7 +415,7 @@ for id in axes axes-axes axes-fixtures; do grep -q "id=\"$id\"" "$axi" || die "n
 axtbl=$(grep -o 'id="axes-axes".*' "$axi" | sed 's/id="axes-fixtures".*//')
 check "axes: rows of the axes table (an axis each and the total)" "$(printf '%s' "$axtbl" | grep -o '<tr class="[a-z]*"><td>go</td>' | wc -l | tr -d ' ')" 4
 check "axes: the axes are in the order of rivus-bench (ctx before branch)" "$(printf '%s' "$axtbl" | grep -o '<td>\(ctx\|branch\|x&lt;y\)</td>' | tr '\n' ' ')" '<td>ctx</td> <td>branch</td> <td>x&lt;y</td> '
-grep -q 'id="axes-axes"><thead><tr><th>言語</th><th>軸</th>.*k-silent_miss.*k-false_positive.*k-uncertain_miss.*k-uncertain_false_positive.*k-match_caveat.*k-match.*k-control_ok' "$axi" || die "the classes of the axes are not led by the silent miss"
+grep -q 'id="axes-axes"><thead><tr><th>言語</th><th>axis</th>.*k-silent_miss.*k-false_positive.*k-uncertain_miss.*k-uncertain_false_positive.*k-match_caveat.*k-match.*k-control_ok' "$axi" || die "the classes of the axes are not led by the silent miss"
 grep -q '<td class="r">5</td><td class="r ngr">3</td>' "$axi" || die "the total of the axes is not summed (5 pairs, 3 distinguished)"
 grep -q 'href="latest/axes/rows.tsv"' "$axi" || die "no link to axes/rows.tsv"
 grep -q 'まだ正解のない言語: dart' "$axi" || die "the language with no ground truth is not said"

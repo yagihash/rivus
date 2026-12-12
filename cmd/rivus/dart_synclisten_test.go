@@ -265,9 +265,8 @@ func TestDartGraphCallsSyncListenGrowing(t *testing.T) {
 	}
 }
 
-// A handler that is given to onData is run by the add, but the graph has no edge to it (onData has no model row of calls): the
-// call of onData is then listed as unresolved, not left out, so that the handler is not lost without saying so. The handler's
-// own call of handle is in the graph (testdata/dart/cases/synclisten, onDataNewC).
+// A handler that is given to onData has an edge from the call of onData (the model has a row of calls for it, like the listen):
+// the call is resolved to the handler, and the handler's own call of handle is in the graph (testdata/dart/cases/synclisten, onDataNewC).
 func TestDartGraphCallsSyncListenOnDataHandler(t *testing.T) {
 	t.Parallel()
 	g := syncListenCalls(t, "synclisten")
@@ -277,8 +276,8 @@ func TestDartGraphCallsSyncListenOnDataHandler(t *testing.T) {
 		switch {
 		case strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") && strings.HasSuffix(l.Name, "StreamSubscription.onData"):
 			onData++
-			if l.Callee != nil || l.Unresolved == "" {
-				t.Errorf("the onData call is not listed as unresolved: %+v", l)
+			if l.Callee == nil || l.Unresolved != "" || !strings.HasSuffix(l.Callee.ID, "#onDataNewC$2") {
+				t.Errorf("the onData call has no edge to the new handler: %+v", l)
 			}
 		case strings.HasSuffix(l.Caller, "#onDataNewC$2") && l.Callee != nil && strings.HasSuffix(l.Callee.ID, "#handle"):
 			handle++
