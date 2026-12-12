@@ -13,8 +13,9 @@ propagators:
   - symbol: dart:core#Map.forEach
     pure: true
     calls: [{fn: arg0, with: [recv, recv]}]
-  # a method of a dynamic value: the extractor does not know which, and says that what it
-  # returns may come from the receiver and from the arguments (the receiver is the first)
+  # a method of a dynamic value that no method of the program has the name of (when one has, the call is
+  # a dynamic call to those methods and has no model): what it returns may come from the receiver and
+  # from the arguments (the receiver is the first)
   - symbol: dart:core#dynamic.invoke
     flows: [{from: args, to: result}]
   # strings: the result is made of the receiver (and the arguments)

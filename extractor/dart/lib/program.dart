@@ -52,9 +52,11 @@ List<ExecutableElement> implicitAccessors(FieldElement fe) {
 String classKey(InterfaceElement e) => typeId(e.thisType);
 
 class MethodImpl {
-  MethodImpl(this.cls, this.id);
+  MethodImpl(this.cls, this.id, [this.el]);
   final InterfaceElement cls;
   final String id;
+  /// The member itself, for [Program.dynamicCandidates] to read its parameters.
+  final ExecutableElement? el;
 }
 
 /// The texts, grouped as the stream has them: the same text for every
@@ -226,6 +228,42 @@ class Program {
     return out.toList()..sort();
   }
 
+  /// The functions that `d.m(x)` of a `dynamic` receiver may reach: every instance method named [name] with a body, in
+  /// any class that is read, that takes the arguments of the call ([positional] of them, and the names [named] of the named
+  /// ones). Nothing says which class the receiver is, so the name is all there is to go by (a method of another class with the
+  /// same name is a candidate too: that is the price of finding the one that is called). A private name is only reached from its own
+  /// library ([from]).
+  ///
+  /// The arguments of the call are laid out as for a callee (the positional ones, then the named ones by name: [_arguments]), so
+  /// a candidate whose parameters would put them in other places is left out: one that has more positional parameters than the
+  /// call has arguments when it passes a named one, and one whose named parameters do not start with the names that are passed.
+  List<MethodImpl> dynamicCandidates(String name, int positional, List<String> named, LibraryElement? from) {
+    final sorted = [...named]..sort();
+    final out = <MethodImpl>[];
+    for (final impl in methods[name] ?? const <MethodImpl>[]) {
+      final el = impl.el;
+      if (el is! MethodElement || el.isStatic || !bodies.contains(impl.id)) continue;
+      if (name.startsWith('_') && from != null && el.library != from) continue;
+      final params = orderedParams(el);
+      final pos = params.where((p) => !p.isNamed).toList();
+      final nam = params.where((p) => p.isNamed).map((p) => p.name ?? '').toList();
+      if (positional > pos.length || positional < pos.where((p) => p.isRequiredPositional).length) continue;
+      if (sorted.isNotEmpty) {
+        if (positional != pos.length || sorted.length > nam.length) continue;
+        var same = true;
+        for (var i = 0; i < sorted.length; i++) {
+          if (nam[i] != sorted[i]) same = false;
+        }
+        if (!same) continue;
+      }
+      // a required named parameter that the call does not pass is a call that cannot be made
+      final req = params.where((p) => p.isRequiredNamed).map((p) => p.name ?? '');
+      if (req.any((r) => !sorted.contains(r))) continue;
+      out.add(impl);
+    }
+    return out..sort((a, b) => a.id.compareTo(b.id));
+  }
+
   /// The functions that `super.m()` (or `super.x`, `super.x = v`, `super + o`, `super[i]`) written in the mixin [mixin]
   /// may reach: in each class that applies the mixin (`with`, or `class C = A with M;`), the member that comes next in the
   /// order of the application: the mixins applied before it (the last one first), then the superclass's. Empty when no
@@ -337,7 +375,7 @@ extension FieldOverrides on Program {
         if (a == null || !over) continue;
         final id = funcId(a);
         overriddenAccessors.add(id);
-        if (bodies.add(id)) (methods[memberKey(a)] ??= []).add(MethodImpl(cls, id));
+        if (bodies.add(id)) (methods[memberKey(a)] ??= []).add(MethodImpl(cls, id, a));
       }
     }
   }
