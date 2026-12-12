@@ -28,7 +28,7 @@ func TestRustFlowSyntaxes(t *testing.T) {
 		t.Fatalf("the extractor failed: %v", err)
 	}
 	c := checkCuratedIROpts(t, dir, stream, ".rs", annotOpts{extraArgs: []string{"-numeric-taint"}})
-	if c.detect != 65 || c.quiet != 38 || c.missSilent != 1 || c.missTrace != 1 || c.fp != 1 {
-		t.Errorf("want 65 flows to find (the two of thread.rs whose callee is not known, a union and an asm in unmodeled.rs, the six of mutex.rs, the four of overwritten_string.rs, the three of method_overwrite.rs and the one of ref_mut.rs, among them), one silent miss (held-ref in elem_field.rs), one miss with an unsupported_construct trace (a struct in a union field in unmodeled.rs), 38 sinks to keep quiet and one sink that is reported wrongly (rec_path.rs), got %+v", c)
+	if c.detect != 68 || c.quiet != 41 || c.missSilent != 1 || c.missTrace != 1 || c.fp != 1 {
+		t.Errorf("want 68 flows to find (the three of derive_clone.rs, the two of thread.rs whose callee is not known, a union and an asm in unmodeled.rs, the six of mutex.rs, the four of overwritten_string.rs, the three of method_overwrite.rs and the one of ref_mut.rs, among them), one silent miss (held-ref in elem_field.rs), one miss with an unsupported_construct trace (a struct in a union field in unmodeled.rs), 41 sinks to keep quiet (three of them in derive_clone.rs) and one sink that is reported wrongly (rec_path.rs), got %+v", c)
 	}
 }
