@@ -1,4 +1,4 @@
-# The section "規模の見張り" of the page (included by index.jq): the watch on the scale of the analysis (scripts/ci/scale-watch.sh). The data is the field "scale" of the
+# The section "scale のチェック" of the page (included by index.jq): the watch on the scale of the analysis (scripts/ci/scale-watch.sh). The data is the field "scale" of the
 # lines of history.jsonl (see pages-build.sh); a line without it was not measured and is left out of the trend.
 def sc_esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
 def sc_f($d): . * $d | round / $d;
@@ -36,12 +36,12 @@ def sc_ratios($sh):
 def scale_section($h):
   [$h[] | select(.scale != null)] as $s
   | if ($s | length) == 0 then
-      "<h2 id=\"scale\">規模の見張り</h2><div class=\"trend\"><p class=\"sub\">まだ記録がありません(main への push の測定で、記録が始まります)。</p></div>"
+      "<h2 id=\"scale\">scale のチェック</h2><div class=\"trend\"><p class=\"sub\">まだ記録がありません(main への push の測定で、記録が始まります)。</p></div>"
     else
       $s[-1] as $e | $e.scale as $l
-      | "<h2 id=\"scale\">規模の見張り</h2><p class=\"lead\">形ごとに、入力の大きさを N、2N、4N にして rivus を走らせ、仕事の量(<code>stats</code> の数。ゲートは reanalyses、adds_total、summary_elems、summary_steps)と、時間と、ピークのメモリを集めた結果です。大きさを倍にしたときの仕事の量の比が形ごとの上限(今の比に 0.3 を足したもの。README の表)を超えると、測定が失敗します。Dart の形(rivus-bench の gen-scale)では、<code>rivus index</code> の時間(index)と、<code>rivus graph callers</code>・<code>rivus graph path</code> の時間も測ります(下の全部の表)。時間とメモリは記録だけで、失敗の条件には入れていません。</p>"
-      + "<div class=\"trend\"><p class=\"sub\">最新の測定: rivus <code>" + ($e.rivus | sub(" .*$"; "") | .[0:12] | sc_esc) + "</code> · 全部で \($l.elapsed_seconds // "?") 秒 · \($s | length) 回の記録 · ゲート: " + (if $l.ok then "通過" else "失敗" end) + "。推移の線は、形ごとの最大の N の値です(右が新しい。0 から最大まで)。測る大きさを変えた回をまたぐと、線は途切れずにつながるので、変えた回の前後は比べないでください。</p>"
-      + "<table class=\"scale\"><thead><tr><th>形</th><th>最大の N</th><th>倍にしたときの比(上限)</th><th>仕事の量(adds_total)</th><th>時間(ms)</th><th>index(ms)</th><th>メモリ(MiB)</th></tr></thead><tbody>"
+      | "<h2 id=\"scale\">scale のチェック</h2><p class=\"lead\">shape ごとに、入力の大きさ(N)を N、2N、4N にして rivus を走らせ、仕事量(<code>stats</code> の数。gate の対象は reanalyses、adds_total、summary_elems、summary_steps)、時間、ピークのメモリを記録します。N を倍にしたときの仕事量の増え方が、shape ごとの上限(今の値に 0.3 を足したもの。README の表)を超えると、測定が失敗します。Dart の shape(rivus-bench の gen-scale)では、<code>rivus index</code> の時間(index)と、<code>rivus graph callers</code>・<code>rivus graph path</code> の時間も測ります(下の全部の表)。時間とメモリは記録だけで、失敗の条件には入れていません。</p>"
+      + "<div class=\"trend\"><p class=\"sub\">最新の測定: rivus <code>" + ($e.rivus | sub(" .*$"; "") | .[0:12] | sc_esc) + "</code> · 全部で \($l.elapsed_seconds // "?") 秒 · \($s | length) 回の記録 · gate: " + (if $l.ok then "通過" else "失敗" end) + "。推移の線は、shape ごとの最大の N の値です(右が新しい。0 から最大まで)。N を変えた回をまたいでも、線は途切れずにつながります。変えた回の前後は比べないでください。</p>"
+      + "<table class=\"scale\"><thead><tr><th>shape</th><th>最大の N</th><th>N を倍にしたときの増え方(上限)</th><th>仕事量(adds_total)</th><th>時間(ms)</th><th>index(ms)</th><th>メモリ(MiB)</th></tr></thead><tbody>"
       + ([$l.shapes[] | . as $sh
           | [$s[] | .scale.shapes[] | select(.name == $sh.name)] as $hs
           | "<tr><td>" + (.name | sc_esc) + "</td><td class=\"r\">\(.runs[-1].n)</td><td>"
@@ -51,7 +51,7 @@ def scale_section($h):
             + "<td>" + (if .runs[-1].index_ms == null then "-" else sc_spark([$hs[] | .runs[-1].index_ms]; (.name + " index ms")) end) + "</td>"
             + "<td>" + sc_spark([$hs[] | .runs[-1].peak_memory_bytes | if . == null then null else . / 1048576 | sc_f(10) end]; (.name + " メモリ MiB")) + "</td></tr>"] | join(""))
       + "</tbody></table>"
-      + "<details><summary>最新の測定の全部(形 × 大きさ)</summary><table class=\"scale\"><thead><tr><th>形</th><th class=\"r\">N</th><th class=\"r\">時間 ms</th><th class=\"r\">壁の時間 ms</th><th class=\"r\">メモリ MiB</th><th class=\"r\">index ms</th><th class=\"r\">callers ms</th><th class=\"r\">path ms</th><th class=\"r\">抽出器 ms</th><th class=\"r\">rivus の読み ms</th><th>仕事の量</th></tr></thead><tbody>"
+      + "<details><summary>最新の測定の全部(shape × N)</summary><table class=\"scale\"><thead><tr><th>shape</th><th class=\"r\">N</th><th class=\"r\">時間 ms</th><th class=\"r\">wall ms</th><th class=\"r\">メモリ MiB</th><th class=\"r\">index ms</th><th class=\"r\">callers ms</th><th class=\"r\">path ms</th><th class=\"r\">extractor ms</th><th class=\"r\">read ms</th><th>仕事量(stats)</th></tr></thead><tbody>"
       + ([$l.shapes[] | . as $sh | .runs[] | "<tr><td>" + ($sh.name | sc_esc) + "</td><td class=\"r\">\(.n)</td><td class=\"r\">\(.duration_ms)</td><td class=\"r\">\(.wall_ms)</td><td class=\"r\">" + (.peak_memory_bytes / 1048576 | sc_f(10) | tostring) + "</td>" + ([.index_ms, .graph_callers_ms, .graph_path_ms, .extractor_ms, .read_ms | "<td class=\"r\">" + (if . == null then "-" else tostring end) + "</td>"] | join("")) + "<td><code>" + (.work | to_entries | map("\(.key)=\(.value)") | join(" ") | sc_esc) + "</code></td></tr>"] | join(""))
       + "</tbody></table></details></div>"
     end;
