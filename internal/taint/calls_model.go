@@ -337,6 +337,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if fl.Assumed != "" {
 				approx = append(approx, s.newNote(cc.in, KindAssumedCall, fl.Assumed, cc.sym))
 			}
+			if fl.Channel {
+				approx = append(approx, s.channelNote(cc.in.Pos))
+			}
 			base := s.whyFn(cc.in, "propagated by "+cc.sym)
 			hop := func(f found) *why {
 				w := base(f)
@@ -364,6 +367,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		}
 		if fl.Assumed != "" {
 			approx = append(approx, s.newNote(cc.in, KindAssumedCall, fl.Assumed, cc.sym))
+		}
+		if fl.Channel {
+			approx = append(approx, s.channelNote(cc.in.Pos))
 		}
 		var dsts []Loc
 		if to.Kind == model.SelResult {

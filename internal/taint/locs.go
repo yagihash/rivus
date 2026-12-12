@@ -250,10 +250,21 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 			}
 		}
 		return out
+	case ir.OpAlloc:
+		if len(s.eng.sharedFields) > 0 {
+			return append(ownRoot, s.sharedCellsStoredIn(v)...)
+		}
 	case ir.OpFieldLoad:
+		cell, shared := s.sharedCellOf(in)
+		if shared && !pointerLike(v) {
+			return append(ownRoot, cell)
+		}
 		if pointerLike(v) {
 			slots := suffix(s.locs(in.Args[0]), in.IR.Field)
 			out := append(suffix(slots, "*"), s.pointees(slots)...)
+			if shared {
+				out = append(out, cell)
+			}
 			if in.IR.Field == "value" {
 				out = append(out, s.mapEntryValueLocs(in.Args[0])...)
 			}
@@ -306,6 +317,9 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 				out = append(out, s.locs(m)...)
 			}
 			return out
+		}
+		if cells := s.clonedSharedCells(in); len(cells) > 0 {
+			return append(ownRoot, cells...)
 		}
 		if i, ok := s.eng.aliasArgs[in.Callee.Symbol]; ok && i < len(in.Args) {
 			return s.aliasLocs(v, in.Args[i], ownRoot)
