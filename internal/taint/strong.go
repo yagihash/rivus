@@ -25,7 +25,8 @@ import (
 // the place of the element or above it (not w itself). Then the last run of w before a run of r is followed by such a store.
 // What the store writes itself is another element, with the store as its writer: it stays for the read.
 // A call or a goroutine that writes a cell is not seen from here, and the cells they could write are not these cells (their
-// address leaves, or the cell is seeded: any).
+// address leaves, or the cell is seeded: any), except a call of a function of the project that keeps the address to itself
+// and overwrites its place of it (strongcall.go): that call is a strong write itself, and a write of the cell as well.
 
 type strongWrite struct {
 	in   *sg.Instr
@@ -58,6 +59,9 @@ func (s *state) initStrong() {
 					continue
 				}
 				addr, val = s.elemLocs(in, s.locs(in.Args[0]), false), in.Args[2]
+			case ir.OpCall:
+				s.initStrongCall(in)
+				continue
 			default:
 				continue
 			}
