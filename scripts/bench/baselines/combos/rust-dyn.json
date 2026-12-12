@@ -45,9 +45,9 @@
       },
       "any-method": {
         "flow": {
-          "silent_miss": 4,
+          "silent_miss": 2,
           "false_positive": 11,
-          "match": 247,
+          "match": 249,
           "match_caveat": 129,
           "control_ok": 398
         },
@@ -69,9 +69,9 @@
       },
       "any-method:ret": {
         "flow": {
-          "silent_miss": 3,
+          "silent_miss": 1,
           "false_positive": 5,
-          "match": 136,
+          "match": 138,
           "match_caveat": 66,
           "control_ok": 207
         },
