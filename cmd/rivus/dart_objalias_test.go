@@ -101,6 +101,12 @@ func TestDartObjectsHeldInOtherObjectsAreTheSameObject(t *testing.T) {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
 			}
 		}
+		// A false positive that is pinned until it is fixed: a closure that writes only `last` is cut with that name, but the
+		// names of the other closures that the call may reach are joined with it (`name` of Both.call), so the Tag that
+		// NoterTag captured is written. When it is fixed, move it to the list below.
+		if !seen["deepNarrowC"] {
+			t.Errorf("%v: deepNarrowC: no finding: the false positive that is pinned is gone; move it to the cases where nothing flows", flags)
+		}
 		for _, n := range []string{"ctorFieldC", "listElemC", "boundMethodC", "routeC", "deepClosureC", "deepBothC", "forInTakeC", "elemOfElemC", "elemOfElemFieldC", "elemTwoFieldsC", "elemDeepC", "elemIdxC", "elemRetC", "mapValuesForInC", "mapEntriesForInC", "mapEntriesKeyC", "mapValuesToListC", "mapValuesVarC", "mapEntriesVarC", "mapEntriesMapC", "mapValuesForEachC", "mapValuesPassC", "mapValuesRetC", "mapValuesListAddC", "mapValuesListAddWholeC", "mapValuesListSetC", "mapValuesListKeyC", "listForEachC", "listToListForInC", "listMapC", "listVarHeldC", "listPassC", "listRetC", "listToListAddC"} {
 			if seen[n] {
 				t.Errorf("%v: %s: a finding where nothing flows", flags, n)
