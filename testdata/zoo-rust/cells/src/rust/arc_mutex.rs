@@ -13,7 +13,7 @@ pub fn register() {
 fn vuln() { // @vuln
     let shared = Arc::new(Mutex::new(String::new()));
     let s2 = Arc::clone(&shared);
-    let v = m::src("rust-arc-mutex-vuln"); // @source(rust-arc-mutex-vuln) @miss(unmodeled_library_call) @ref(CAP)
+    let v = m::src("rust-arc-mutex-vuln"); // @source(rust-arc-mutex-vuln)
     thread::spawn(move || {
         *s2.lock().unwrap() = v;
     })
@@ -38,7 +38,7 @@ fn decoy() { // @decoy
     let a = Arc::new(Mutex::new(String::new()));
     let b = Arc::new(Mutex::new(String::new()));
     let (a2, b2) = (Arc::clone(&a), Arc::clone(&b));
-    let v = m::src("rust-arc-mutex-decoy"); // @source(rust-arc-mutex-decoy) @miss(unmodeled_library_call) @ref(CAP)
+    let v = m::src("rust-arc-mutex-decoy"); // @source(rust-arc-mutex-decoy)
     thread::spawn(move || {
         *a2.lock().unwrap() = v;
         *b2.lock().unwrap() = "constant".to_string();

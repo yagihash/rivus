@@ -198,6 +198,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					if o.Index == 0 && s.recvBoxed {
 						dsts = append(dsts, Loc{l.Root, l.Path + "/*" + o.Path})
 					}
+					dsts = append(dsts, s.aliasHeld(Loc{l.Root, l.Path + o.Path})...)
 				}
 			}
 			dsts = append(dsts, s.mapCallbackDsts(cc, o)...)
