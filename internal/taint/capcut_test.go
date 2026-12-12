@@ -113,3 +113,35 @@ func TestNamesOfClosureKeepsTheNamesOfThatClosureAndOfNone(t *testing.T) {
 		t.Error("a write that was not cut is for every closure")
 	}
 }
+
+// A cut of an element that a callee had cut already keeps the names of that cut when the second cut drops only `*` or `[]` (the
+// name would otherwise be "" and narrow nothing); a cut that drops a field of its own is named by that field.
+func TestNoteCutKeepsTheNamesOfTheCalleesCut(t *testing.T) {
+	root := Root{V: &sg.Value{}}
+	var e Elem
+	for _, tc := range []struct {
+		name       string
+		in         []string
+		full, kept string
+		want       []string
+	}{
+		{"own field", nil, "/a/b/last", "/a/b", []string{"last"}},
+		{"drops only an element", []string{"last"}, "/a/b/*", "/a/b", []string{"last"}},
+		{"drops only a list element", []string{"last"}, "/a/b/[]", "/a/b", []string{"last"}},
+		{"drops a field after a callee's cut", []string{"last"}, "/a/b/st/*", "/a/b", []string{"last"}},
+		{"drops only an element, no name before", nil, "/a/b/*", "/a/b", []string{""}},
+	} {
+		s := &state{fn: &sg.Func{ID: "package:p/g.dart#g"}, inCutNames: tc.in}
+		s.noteCut(tc.full, tc.kept, root, e)
+		got := s.cutNamesOf(Loc{root, tc.kept}, e)
+		if len(got) != len(tc.want) || (len(got) > 0 && got[0] != tc.want[0]) {
+			t.Errorf("%s: names = %q; want %q", tc.name, got, tc.want)
+		}
+	}
+	// not Dart: nothing is recorded
+	s := &state{fn: &sg.Func{ID: "pkg.G"}, inCutNames: []string{"last"}}
+	s.noteCut("/a/b/*", "/a/b", root, e)
+	if s.cutNames != nil {
+		t.Error("a function that is not Dart records no cut names")
+	}
+}

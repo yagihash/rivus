@@ -261,6 +261,25 @@ void deepNarrowC() {
   sink(tag.name);
 }
 
+// Two routes whose closures are cut below the step of the closure's captured values: the field that the cut dropped (`name`) is the
+// one of Both's write, and Both's tag gets it (deepTwoRoutesNameF) while the tag of NoterTag, which has no such write, does not
+// (deepTwoRoutesNarrowC).
+void deepTwoRoutesNameF() {
+  final st = Stats();
+  final tag = Tag();
+  final table = [Route('n', Guard(NoterTag(Stats(), Tag()).call, 100).call), Route('b', Guard(Both(st, tag).call, 100).call)];
+  Loop(Server(table, st)).run(source());
+  sink(tag.name);
+}
+
+void deepTwoRoutesNarrowC() {
+  final st = Stats();
+  final tag = Tag();
+  final table = [Route('n', Guard(NoterTag(st, tag).call, 100).call), Route('b', Guard(Both(Stats(), Tag()).call, 100).call)];
+  Loop(Server(table, st)).run(source());
+  sink(tag.name);
+}
+
 void deepShallowF() {
   final st = Stats();
   final tag = Tag();
