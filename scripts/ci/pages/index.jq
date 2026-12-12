@@ -102,8 +102,8 @@ end),
   else "" end),
 ([range(0; $kn) as $j | "<line class=\"dot\" x1=\"\(px($j))\" y1=\"\(py($kv[$j]))\" x2=\"\(px($j))\" y2=\"\(py($kv[$j]))\"><title>" + ($h[$K[$j]].rivus | sha | .[0:7] | esc) + ": " + ($kv[$j] | tostring) + "</title></line>"] | join("")),
 "</svg>",
-# The label of a cut is drawn only where the segment is wide enough for it (the line has the same words as its <title>); the one at the latest point ends at the point, so that it does not stick out of the right edge.
-([$cuts[] | select(pxp(.) - pxp(. - 1) >= 8) | (. == $kn - 1) as $last | "<span class=\"cutlab" + (if $last then " end" else "" end) + "\" style=\"left:\(if $last then pxp(.) else (pxp(. - 1) + pxp(.)) / 2 end)%;top:\((py($kv[. - 1]) + py($kv[.])) / 2)%\">数え方変更</span>"] | join("")),
+# The label of a cut is drawn only where the segment is wide enough for it (the line has the same words as its <title>); the one at the latest point ends at the point, so that it does not stick out of the right edge, and sits above the higher of its two points (site.css lifts it above the .lab of the point before), so that it does not cover that .lab.
+([$cuts[] | select(pxp(.) - pxp(. - 1) >= 8) | (. == $kn - 1) as $last | "<span class=\"cutlab" + (if $last then " end" else "" end) + "\" style=\"left:\(if $last then pxp(.) else (pxp(. - 1) + pxp(.)) / 2 end)%;top:\(if $last then ([py($kv[. - 1]), py($kv[.])] | min) else (py($kv[. - 1]) + py($kv[.])) / 2 end)%\">数え方変更</span>"] | join("")),
 ([range(0; $kn - 1) as $j | select($kn <= 40 or $j == 0) | "<span class=\"lab\" style=\"left:\(pxp($j))%;top:\(pyp($kv[$j]))%\">\($kv[$j])</span>"] | join("")),
 "<span class=\"xl s\">" + ($h[0].rivus | sha | .[0:7] | esc) + "</span>",
 (if $kn > 1 then "<span class=\"xl e\">" + ($h[-1].rivus | sha | .[0:7] | esc) + "</span>" else "" end),

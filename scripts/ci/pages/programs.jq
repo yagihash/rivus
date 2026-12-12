@@ -41,7 +41,7 @@ def programs_section($cov; $sev; $names; $shapes):
   + "<p class=\"sub\">列の印は上の「言語ごとの集計」と同じ分類で、失敗の重い順(左ほど重い)です。赤い数字は silent miss です。</p>"
   + "<h3>値の流れ: 流れない組(control)を reason ごとに</h3>"
   + controltable("programs-control"; $p.flow; $fl)
-  + "<p class=\"sub\">control は、流れないように作った組です(<code>sanitised</code>: 値が変わらない、<code>overwritten</code>: 上書き、<code>other-field</code>: 別の field、<code>wrong-instance</code>: 別の instance、<code>before-write</code>: 書く前に読む、<code>dead-branch</code>: 通らない branch、<code>other-request</code>: 別の request の値)。rivus は program 全体を読み、finding は source と sink の位置で名指すので、別のシナリオで流れる組と位置が同じ control(多くは <code>other-request</code>)は、位置では見分けられません。それは <code>control_shared</code>(同じ位置の組が別のシナリオでは流れる control)に分けて数え、false positive にも control OK にも入れません。</p>"
+  + "<p class=\"sub\">control は、流れないように作った組です(<code>sanitised</code>: sanitiser を通した値が sink に届く、<code>overwritten</code>: 上書き、<code>other-field</code>: 別の field、<code>wrong-instance</code>: 別の instance、<code>before-write</code>: 書く前に読む、<code>dead-branch</code>: 通らない branch、<code>other-request</code>: 別の request の値)。rivus は program 全体を読み、finding は source と sink の位置で名指すので、別のシナリオで流れる組と位置が同じ control(多くは <code>other-request</code>)は、位置では見分けられません。それは <code>control_shared</code>(同じ位置の組が別のシナリオでは流れる control)に分けて数え、false positive にも control OK にも入れません。</p>"
   + ($p.out_of_scope // {} | [to_entries[] | select(.value > 0) | .key + " " + (.value | tostring) + " 行"] | if length > 0 then "<p class=\"sub\">対象外で数えていない行: " + (join(", ") | pg_esc) + "。</p>" else "" end)
   + ($cov.programs_default as $d
     | (if $d == null then [] else [($d.flow // {}) | to_entries[] | select((.value.total.rows // 0) > 0) | .key] end) as $dl
