@@ -50,7 +50,12 @@ func TestDartCapturedValuesCarriedByTheClosure(t *testing.T) {
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, flags := range [][]string{nil, {"-numeric-taint"}, {"-k", "4", "-dep-k", "4"}, {"-k", "8", "-dep-k", "8"}} {
+	// quiet: pipeThenNameKnownC is quiet at -k 8 only: the depth is what makes it a false positive
+	for _, tc := range []struct {
+		flags []string
+		quiet bool
+	}{{nil, false}, {[]string{"-numeric-taint"}, false}, {[]string{"-k", "4", "-dep-k", "4"}, false}, {[]string{"-k", "8", "-dep-k", "8"}, true}} {
+		flags := tc.flags
 		args := append([]string{"analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml")}, flags...)
 		c := exec.Command(binary, args...)
 		c.Dir = dir
@@ -78,10 +83,8 @@ func TestDartCapturedValuesCarriedByTheClosure(t *testing.T) {
 		}
 		// false positives that are known (lib/fields.dart says why): when one is fixed, rename the case to C
 		for _, n := range []string{"listNameKnownC", "pipeThenNameKnownC"} {
-			// pipeThenNameKnownC is quiet at -k 8 only: the depth is what makes it a false positive
-			deep := len(flags) > 1 && flags[1] == "8"
 			switch {
-			case n == "pipeThenNameKnownC" && deep:
+			case n == "pipeThenNameKnownC" && tc.quiet:
 				if seen[n] {
 					t.Errorf("%v: %s: found at -k 8 now: say so in lib/fields.dart", flags, n)
 				}
