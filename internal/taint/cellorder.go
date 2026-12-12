@@ -166,12 +166,25 @@ func (s *state) addressStays(v *sg.Value) bool {
 			case ir.OpCopy:
 				// Rust: the extractor puts a temporary between the address and its use (`let r = &s.g; *r`)
 				work = append(work, u.Dsts...)
+			case ir.OpCall:
+				// Rust: a method of a function that has no body (the standard library: `s.g.clone()`, `s.g.len()`) is given the address
+				// as its receiver and reads what is at it where the call is (callAt). The borrow rules keep a callee from holding the
+				// address past the call, and a write to the cell comes only from the instructions of this function.
+				if !s.bodilessStaticCall(u) {
+					return false
+				}
 			default:
 				return false
 			}
 		}
 	}
 	return true
+}
+
+// bodilessStaticCall reports whether the instruction is a static call of a function that the program has no body of.
+func (s *state) bodilessStaticCall(u *sg.Instr) bool {
+	c := u.Callee
+	return s.eng.prog.HasEnv && c != nil && c.Kind == ir.CalleeStatic && s.eng.prog.ByID[string(c.Func)] == nil
 }
 
 // noteWrite records that the instruction being transferred writes (or tries to write) the element e at path of the cell of
