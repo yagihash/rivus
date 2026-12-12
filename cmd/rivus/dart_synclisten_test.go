@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -108,6 +109,7 @@ func TestDartGraphCallsSyncListen(t *testing.T) {
 		{"localSyncF", "localSyncF$1"},
 		{"copySyncF", "copySyncF$1"},
 		{"lamRefF", "handle"},
+		{"bcastSyncF", "bcastSyncF$1"},
 	} {
 		if ids, found := calleesAt(lineIn(c.fn, ".add("), "StreamController.add"); !found || len(ids) != 1 || ids[0] != c.callee {
 			t.Errorf("%s: the add calls %v (found %v), want %s\n%s", c.fn, ids, found, c.callee, out)
@@ -116,11 +118,37 @@ func TestDartGraphCallsSyncListen(t *testing.T) {
 			t.Errorf("%s: the listen keeps the edge: %v (found %v)\n%s", c.fn, ids, found, out)
 		}
 	}
-	for _, fn := range []string{"defaultC", "syncFalseC", "syncVarC", "paramC", "callbackC", "addBeforeC"} {
-		if ids, found := calleesAt(lineIn(fn, ".add("), "StreamController.add"); !found || len(ids) != 0 {
+	// two listeners: the add calls both
+	for _, c := range []struct {
+		fn      string
+		callees []string
+	}{
+		{"twoListenersF", []string{"twoListenersF$1", "twoListenersF$2"}},
+		{"inLoopF", []string{"inLoopF$1"}},
+	} {
+		ids, found := calleesAt(lineIn(c.fn, ".add("), "StreamController.add")
+		sort.Strings(ids)
+		if !found || strings.Join(ids, ",") != strings.Join(c.callees, ",") {
+			t.Errorf("%s: the add calls %v (found %v), want %v\n%s", c.fn, ids, found, c.callees, out)
+		}
+		if ids, found := calleesAt(lineIn(c.fn, ".listen("), "Stream.listen"); !found || len(ids) != 0 {
+			t.Errorf("%s: the listen keeps the edge: %v (found %v)\n%s", c.fn, ids, found, out)
+		}
+	}
+	for _, fn := range []string{"defaultC", "syncFalseC", "syncVarC", "paramC", "callbackC", "addBeforeC",
+		"bcastAddBeforeC", "pauseC", "mapC", "sinkC", "unknownClosureC"} {
+		addName := "StreamController.add"
+		if fn == "sinkC" {
+			addName = "EventSink.add"
+		}
+		if ids, found := calleesAt(lineIn(fn, ".add("), addName); !found || len(ids) != 0 {
 			t.Errorf("%s: the add has an edge: %v (found %v)\n%s", fn, ids, found, out)
 		}
-		if ids, found := calleesAt(lineIn(fn, ".listen("), "Stream.listen"); !found || len(ids) != 1 {
+		want := 1
+		if fn == "unknownClosureC" {
+			want = 0 // the callback is not known: the listen has no edge either
+		}
+		if ids, found := calleesAt(lineIn(fn, ".listen("), "Stream.listen"); !found || len(ids) != want {
 			t.Errorf("%s: the listen lost its edge: %v (found %v)\n%s", fn, ids, found, out)
 		}
 	}

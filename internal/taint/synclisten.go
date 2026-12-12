@@ -12,7 +12,8 @@ import (
 // the callback of listen at the add (SyncListenEdges). It is made only where the code says it: the controller is made in the
 // same function as the listen and the add (the value of its constructor is what the receivers of both refer to), `sync` is the
 // literal true and no onListen, onCancel, onPause or onResume is given (their callbacks change the order), the callback of listen
-// is one to four known functions, and the listen can be followed by the add in the function (an add before the listen is run
+// is one to four known functions, no pause is called on the subscription that listen gives (add does not call a paused
+// listener), and the listen can be followed by the add in the function (an add before the listen is run
 // later, or not at all). Anything else keeps the edge at the listen, and the add says it has no callee, as before.
 
 const (
@@ -20,12 +21,14 @@ const (
 	streamControllerBroadcast = "dart:async#StreamController.broadcast"
 	streamControllerAdd       = "dart:async#StreamController.add"
 	streamListen              = "dart:async#Stream.listen"
+	subscriptionPause         = "dart:async#StreamSubscription.pause"
 )
 
 type streamCtl struct {
 	mu      sync.Mutex
 	listens map[*sg.Instr][]string // the call of listen -> its callbacks
 	adds    map[*sg.Instr]bool
+	subs    []*sg.Value // the values that the calls of listen give (the subscriptions)
 }
 
 // noteStreamCall records a call of listen or add of a controller that is made in the function.
@@ -45,6 +48,11 @@ func (s *state) noteStreamCall(cc *callCtx) {
 		rec.adds[cc.in] = true
 		return
 	}
+	for _, r := range cc.roots {
+		if r.V != nil {
+			rec.subs = append(rec.subs, throughCopies(r.V))
+		}
+	}
 	if len(cc.args) == 0 {
 		return
 	}
@@ -57,6 +65,15 @@ func (s *state) noteStreamCall(cc *callCtx) {
 		ids = append(ids, c.ID)
 	}
 	rec.listens[cc.in] = ids
+}
+
+// notePause records a call of pause on a subscription: add does not call the listener of a paused subscription, so the
+// controller of the listen that made it is not read to be sync. The pause is not modelled, so this is called for every call.
+func (s *state) notePause(cc *callCtx) {
+	if cc.recv == nil || cc.sym != subscriptionPause || s.inDep() {
+		return
+	}
+	s.eng.pausedSubs.Store(throughCopies(cc.recv), true)
 }
 
 // controllerOf is the value of the constructor of the one controller that v refers to, when it is made in this function and is
@@ -112,6 +129,11 @@ func (e *Engine) SyncListenEdges() (adds map[*sg.Instr][]string, moved map[*sg.I
 		rec := v.(*streamCtl)
 		rec.mu.Lock()
 		defer rec.mu.Unlock()
+		for _, sub := range rec.subs {
+			if _, paused := e.pausedSubs.Load(sub); paused {
+				return true
+			}
+		}
 		for add := range rec.adds {
 			set := map[string]bool{}
 			var from []*sg.Instr
