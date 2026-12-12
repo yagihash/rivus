@@ -41,7 +41,14 @@ func TestCondVerdictUnderArgumentsIsStable(t *testing.T) {
 	if first != verdictUnknown {
 		t.Errorf("verdict %v, want unknown (the parameter of a function that outside code calls)", first)
 	}
-	if len(fc.envVerdicts) != 1 {
-		t.Errorf("%d answers kept, want 1", len(fc.envVerdicts))
+	// a call with more arguments than the cache tells apart is answered the same
+	long := &callEnv{fn: fn, argv: make([]*sg.Value, maxEnvArgs+2)}
+	long.argv[0] = c
+	if got := fc.condVerdict(c, long); got != first {
+		t.Errorf("long call: %v, want %v", got, first)
+	}
+	// another call of the same function asks again, and gets the answer for its own arguments
+	if got := fc.condVerdict(c, &callEnv{fn: fn, argv: []*sg.Value{nil}}); got != first {
+		t.Errorf("other arguments: %v, want %v", got, first)
 	}
 }
