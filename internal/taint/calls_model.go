@@ -371,7 +371,8 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				}
 			}
 		}
-		if len(src) == 0 {
+		// what the closures of the elements captured is written even where the elements themselves carry nothing
+		if len(src) == 0 && len(capSrc) == 0 {
 			continue
 		}
 		var approx []*Uncertainty
@@ -420,7 +421,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			}
 		}
 		for _, d := range dsts {
-			s.putHeldCaps(d, capSrc, "propagated by "+cc.sym, cc.in, mref)
+			s.putHeldCaps(d, capSrc, "propagated by "+cc.sym, cc.in, mref, approx, to.Cell != "")
 			for _, f := range src {
 				elems := []Elem{s.carried(f)}
 				kind := "propagated by " + cc.sym
