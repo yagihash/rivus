@@ -44,7 +44,10 @@ type streamCtl struct {
 	subs    map[*sg.Value]bool // the values that the calls of listen give (the subscriptions)
 }
 
-// noteStreamCall records a call of listen or add of a controller that is made in the function.
+// noteStreamCall records a call of listen or add of a controller that is made in the function. It is called in every pass of
+// the analysis, and what it records is never taken back, so it is made only for a receiver that is already the one controller:
+// a call result (a callee whose summary is not final yet) is a location of its own in s.locs, so a receiver that a later pass
+// may grow does not give a key in an earlier one (testdata/dart/cases/synclisten_grow pins this).
 func (s *state) noteStreamCall(cc *callCtx) {
 	if cc.recv == nil || (cc.sym != streamListen && cc.sym != streamControllerAdd) || s.inDep() {
 		return
@@ -232,6 +235,46 @@ func reaches(a, b *sg.Instr) bool {
 	return false
 }
 
+// fieldClassOf is the type that stands for the family of classes that t is in: the classes joined by extends, implements and
+// with (up or down, the SDK's types left out, as every class has them), the least id of the family. A subclass may store a
+// controller in a field that its base class declares, and the listen and the add may be typed as either, so the key of a field
+// is made of the family, not of the type of the receiver. Two classes of a family that each declare a field of the same name
+// share a key too: that only turns a controller off (every store of the key must be sync), the side that keeps the edge at the
+// listen.
+func (e *Engine) fieldClassOf(t string) string {
+	e.fieldClassOnce.Do(func() {
+		adj := map[string][]string{}
+		if e.prog != nil && e.prog.IR != nil {
+			for _, ti := range e.prog.IR.Types {
+				for _, sup := range ti.Supers {
+					if !strings.HasPrefix(string(sup), "dart:") {
+						adj[string(ti.ID)] = append(adj[string(ti.ID)], string(sup))
+						adj[string(sup)] = append(adj[string(sup)], string(ti.ID))
+					}
+				}
+			}
+		}
+		e.fieldClassMap = map[string]string{}
+		for id := range adj {
+			if _, done := e.fieldClassMap[id]; done {
+				continue
+			}
+			fam := reach(id, adj)
+			least := id
+			for x := range fam {
+				least = min(least, x)
+			}
+			for x := range fam {
+				e.fieldClassMap[x] = least
+			}
+		}
+	})
+	if c, ok := e.fieldClassMap[t]; ok {
+		return c
+	}
+	return t
+}
+
 // fieldKeyOf is the key of the field that the controller v is read from, "<type of the object>\x00<field>": the same in every
 // method of the class, so a listen in one method and an add in another meet. "" when v is not one field of one object that a
 // parameter or an allocation stands for.
@@ -246,7 +289,7 @@ func (s *state) fieldKeyOf(v *sg.Value) string {
 		if r.Instr != nil && r.Instr.Op != ir.OpAlloc {
 			continue
 		}
-		k := string(r.Type) + "\x00" + field
+		k := s.eng.fieldClassOf(string(r.Type)) + "\x00" + field
 		if key != "" && key != k {
 			return ""
 		}
@@ -270,7 +313,7 @@ func (e *Engine) fieldSync() map[string]bool {
 					if in.Op != ir.OpFieldStore || len(in.Args) != 2 || in.IR == nil || in.Args[0] == nil || in.Args[0].Type == "" {
 						continue
 					}
-					k := string(in.Args[0].Type) + "\x00" + in.IR.Field
+					k := e.fieldClassOf(string(in.Args[0].Type)) + "\x00" + in.IR.Field
 					ok := false
 					if v := in.Args[1]; v != nil {
 						if c := throughCopies(v); c.Instr != nil && c.Instr.Op == ir.OpCall && c.Instr.Callee != nil &&

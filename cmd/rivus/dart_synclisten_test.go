@@ -239,3 +239,86 @@ func TestDartGraphCallsSyncListenUnboundPause(t *testing.T) {
 		}
 	}
 }
+
+// A controller that a subclass stores in a field its base class declares is one field: the edge is at the add when every store
+// of the field (in the base and in the subclasses) makes a sync controller, and stays at the listen when one does not
+// (testdata/dart/cases/synclisten_inherit).
+func TestDartGraphCallsSyncListenInherited(t *testing.T) {
+	t.Parallel()
+	out, calls, lines := syncListenCalls(t, "synclisten_inherit")
+	lineInClass := func(cls, what string) int {
+		in := false
+		for i, l := range lines {
+			if strings.HasPrefix(l, "class "+cls+" ") {
+				in = true
+			} else if in && strings.HasPrefix(l, "}") {
+				break
+			} else if in && strings.Contains(l, what) {
+				return i + 1
+			}
+		}
+		t.Fatalf("%s: no %q", cls, what)
+		return 0
+	}
+	at := func(line int, name string) (n int) {
+		for _, l := range calls {
+			if strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") && strings.HasSuffix(l.Name, name) && l.Callee != nil {
+				n++
+			}
+		}
+		return n
+	}
+	for _, c := range []struct {
+		listenIn, addIn string
+		moved           bool
+	}{
+		{"BaseA", "BaseA", true},
+		{"BaseB", "BaseB", false},
+		{"BaseC", "BaseC", false},
+		{"SubD", "BaseD", true},
+	} {
+		add, listen := at(lineInClass(c.addIn, ".add("), "StreamController.add"), at(lineInClass(c.listenIn, ".listen("), "Stream.listen")
+		if c.moved && (add != 1 || listen != 0) || !c.moved && (add != 0 || listen != 1) {
+			t.Errorf("%s/%s: the add has %d edges and the listen %d, moved=%v\n%s", c.listenIn, c.addIn, add, listen, c.moved, out)
+		}
+	}
+}
+
+// What a receiver refers to is found while the analysis runs: the call of listen and the call of add that were noted before a
+// callee added a controller to it (or one that is made in another function) must not move the edge
+// (testdata/dart/cases/synclisten_grow).
+func TestDartGraphCallsSyncListenGrowing(t *testing.T) {
+	t.Parallel()
+	out, calls, lines := syncListenCalls(t, "synclisten_grow")
+	lineIn := func(fn, what string) int {
+		in := false
+		for i, l := range lines {
+			if strings.HasPrefix(l, "void "+fn+"(") {
+				in = true
+			} else if in && strings.HasPrefix(l, "}") {
+				break
+			} else if in && strings.Contains(l, what) {
+				return i + 1
+			}
+		}
+		t.Fatalf("%s: no %q", fn, what)
+		return 0
+	}
+	at := func(line int, name string) (n int) {
+		for _, l := range calls {
+			if strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") && strings.HasSuffix(l.Name, name) && l.Callee != nil {
+				n++
+			}
+		}
+		return n
+	}
+	for _, c := range []struct {
+		fn    string
+		moved bool
+	}{{"growF", false}, {"foreignF", false}, {"cycleF", false}} {
+		add, listen := at(lineIn(c.fn, ".add("), "StreamController.add"), at(lineIn(c.fn, ".listen("), "Stream.listen")
+		if c.moved && (add != 1 || listen != 0) || !c.moved && (add != 0 || listen != 1) {
+			t.Errorf("%s: the add has %d edges and the listen %d, moved=%v\n%s", c.fn, add, listen, c.moved, out)
+		}
+	}
+}
