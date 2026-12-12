@@ -1,6 +1,8 @@
 package taint
 
 import (
+	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -109,6 +111,17 @@ type fieldConsts struct {
 	cuts   int // how many times a chain was cut (it came back to itself, or was too long)
 	// verdicts is the answer for each condition (condVerdict).
 	verdicts sync.Map // *sg.Value -> verdict
+	// envVerdicts is the answer for a condition under the arguments of a call (under mu): the same guard is met with the
+	// same arguments again and again, and each answer walks the chain of the fields.
+	envVerdicts map[envVerdictKey]verdict
+}
+
+// envVerdictKey is a condition and the arguments a call gives the function it is in. The arguments are values of the graph,
+// told apart by address.
+type envVerdictKey struct {
+	cond *sg.Value
+	fn   *sg.Func
+	argv string
 }
 
 // memo is a set that was worked out, or the place of one that is being worked out.
@@ -452,9 +465,22 @@ func (c *fieldConsts) condVerdict(cond *sg.Value, env *callEnv) verdict {
 		c.verdicts.Store(cond, v)
 	}
 	if v.(verdict) == verdictUnknown && env != nil {
+		var sb strings.Builder
+		for _, a := range env.argv {
+			fmt.Fprintf(&sb, "%p,", a)
+		}
+		k := envVerdictKey{cond, env.fn, sb.String()}
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		return c.condVerdictUncached(cond, 0, env)
+		if r, ok := c.envVerdicts[k]; ok {
+			return r
+		}
+		r := c.condVerdictUncached(cond, 0, env)
+		if c.envVerdicts == nil {
+			c.envVerdicts = map[envVerdictKey]verdict{}
+		}
+		c.envVerdicts[k] = r
+		return r
 	}
 	return v.(verdict)
 }
