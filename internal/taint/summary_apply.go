@@ -323,6 +323,13 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					}
 					w.setNotes(widenedNotes)
 				}
+				if x.From != nil && hasElementSegment(oe.E.Path()) && foundIsElement(*x.From) {
+					// the callee reads any element ("[]") of what it was given, and the caller has the cell of one element ("[k]"): the
+					// element is any of them, a union (withContainerNote); the hop is a copy, because the call shares its own
+					c := *w
+					c.rare = w.copyRare()
+					w = s.withContainerNote(&c, "/[]", "", "")
+				}
 				var wa *why
 				// a write that the callee cut already carries what it dropped: a cut here drops what is above it (noteCut)
 				s.inCutNames = oe.CutNames
