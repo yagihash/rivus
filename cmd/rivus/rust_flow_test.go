@@ -28,7 +28,7 @@ func TestRustFlowSyntaxes(t *testing.T) {
 		t.Fatalf("the extractor failed: %v", err)
 	}
 	c := checkCuratedIROpts(t, dir, stream, ".rs", annotOpts{extraArgs: []string{"-numeric-taint"}})
-	if c.detect != 62 || c.quiet != 36 || c.missSilent != 2 || c.missTrace != 0 || c.fp != 1 {
-		t.Errorf("want 62 flows to find (a union and an asm in unmodeled.rs, the six of mutex.rs, the four of overwritten_string.rs and the three of method_overwrite.rs, among them), two silent misses (held-ref in elem_field.rs, a struct in a union field in unmodeled.rs), 36 sinks to keep quiet and one sink that is reported wrongly (rec_path.rs), got %+v", c)
+	if c.detect != 63 || c.quiet != 38 || c.missSilent != 2 || c.missTrace != 0 || c.fp != 1 {
+		t.Errorf("want 63 flows to find (a union and an asm in unmodeled.rs, the six of mutex.rs, the four of overwritten_string.rs, the three of method_overwrite.rs and the one of ref_mut.rs, among them), two silent misses (held-ref in elem_field.rs, a struct in a union field in unmodeled.rs), 38 sinks to keep quiet and one sink that is reported wrongly (rec_path.rs), got %+v", c)
 	}
 }

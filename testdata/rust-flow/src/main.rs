@@ -10,6 +10,7 @@ mod mpsc;
 mod mutex;
 mod overwritten_field;
 mod overwritten_string;
+mod ref_mut;
 mod rec_path;
 mod slice;
 mod thread;
@@ -69,6 +70,9 @@ fn main() {
     overwritten_string::overwritten_clone_clean();
     overwritten_string::overwritten_len_clean();
     overwritten_string::overwritten_param_clean(source_str());
+    ref_mut::ref_mut_int_overwritten();
+    ref_mut::ref_mut_string_overwritten();
+    ref_mut::ref_mut_overwritten_on_one_branch(true);
     overwritten_string::clone_before_overwrite();
     overwritten_string::clone_without_overwrite();
     overwritten_string::push_after_overwrite();

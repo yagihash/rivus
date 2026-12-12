@@ -473,6 +473,8 @@ pub struct Lower<'a, 'tcx> {
     guards: HashMap<usize, (usize, bool)>,
     /// The locals assigned so far in the block that is lowered: a guard that was written in it is not the value of the edge any more.
     block_writes: HashSet<usize>,
+    /// For a local that holds the discriminant of a local enum that has a cell (`_3 = discriminant(_1)`): that enum local (see `variant_kills`).
+    discr_of: HashMap<usize, usize>,
 }
 
 impl<'a, 'tcx> Lower<'a, 'tcx> {
@@ -488,6 +490,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             span: item_span,
             guards: HashMap::new(),
             block_writes: HashSet::new(),
+            discr_of: HashMap::new(),
         };
         l.run();
         // a closure takes itself as its first parameter, as a method does: a call through
@@ -608,6 +611,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 }
             }
         }
+        self.discr_of = discr_of_cells(body, &self.cells);
         let mut names: HashMap<usize, String> = HashMap::new();
         for d in &body.var_debug_info {
             if let VarDebugInfoContents::Place(p) = &d.value {
@@ -1225,6 +1229,63 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
 
     // --- terminators --------------------------------------------------------
 
+    /// The payload fields that an edge of a `match` on a local enum that has a cell (a `ref mut` or a `&mut` of it is taken) cannot hold: those
+    /// of the variants that the edge does not select (the places `(_1 as V).i`), for each tested value in order and for `otherwise`. The
+    /// analysis does not follow the discriminant, so without them the edge of another variant keeps what the payload of the variant held
+    /// before the arm that writes over it, and the read after the `match` sees it. `None` when the switch is not on such an enum, or a
+    /// tested value is not the discriminant of one variant (the value cannot be told, so nothing is said).
+    fn variant_kills(&self, discr: &Operand, branches: &[(u128, usize)]) -> Option<(Vec<Vec<Place>>, Vec<Place>)> {
+        let (Operand::Copy(p) | Operand::Move(p)) = discr else { return None };
+        if !p.projection.is_empty() {
+            return None;
+        }
+        let e = *self.discr_of.get(&p.local)?;
+        let ty = self.body.locals()[e].ty;
+        let TyKind::RigidTy(RigidTy::Adt(def, _)) = ty.kind() else { return None };
+        let variants = def.variants();
+        let values: Vec<u128> = variants.iter().map(|v| def.discriminant_for_variant(v.idx()).val).collect();
+        let mut taken: Vec<Vec<usize>> = vec![];
+        for (v, _) in branches {
+            let m: Vec<usize> = (0..variants.len()).filter(|i| values[*i] == *v).collect();
+            if m.is_empty() {
+                return None;
+            }
+            taken.push(m);
+        }
+        let others: Vec<usize> = (0..variants.len()).filter(|i| !taken.iter().any(|t| t.contains(i))).collect();
+        let kill = |selected: &[usize]| -> Vec<Place> {
+            let mut out = vec![];
+            for (i, v) in variants.iter().enumerate() {
+                if selected.contains(&i) {
+                    continue;
+                }
+                for j in 0..v.fields().len() {
+                    out.push(Place { local: e, projection: vec![ProjectionElem::Downcast(v.idx()), ProjectionElem::Field(j, ty)] });
+                }
+            }
+            out
+        };
+        Some((taken.iter().map(|t| kill(t)).collect(), kill(&others)))
+    }
+
+    /// The block an edge goes to: when it has fields to kill (`variant_kills`), a block of its own that writes a constant over each of them and
+    /// goes on to `to`; `to` itself otherwise. The current block is left as it was.
+    fn kill_edge(&mut self, kills: &[Place], to: usize, pos: &Pos) -> usize {
+        if kills.is_empty() {
+            return to;
+        }
+        let save = self.cur;
+        let kb = self.new_block();
+        self.cur = kb;
+        for p in kills {
+            let v = self.constant_int(0, pos);
+            self.write_place(p, v, pos);
+        }
+        self.jump(to);
+        self.cur = save;
+        kb
+    }
+
     fn terminator(&mut self, k: &TerminatorKind) {
         let pos = self.here();
         match k {
@@ -1232,17 +1293,26 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             TerminatorKind::SwitchInt { discr, targets } => {
                 let d = self.operand(discr, &pos);
                 let branches: Vec<(u128, usize)> = targets.branches().collect();
-                for (v, t) in branches {
+                let kills = self.variant_kills(discr, &branches);
+                for (i, (v, t)) in branches.into_iter().enumerate() {
                     let c = self.constant_int(v as i64, &pos);
                     let eq = self.new_local("", None);
                     self.f.locals[eq].ty = "bool".into();
                     self.f.locals[eq].class = "bool";
                     self.emit("binop", &[eq], &[d, c], &pos, json!({"operator": "=="}));
                     let next = self.new_block();
+                    let t = match &kills {
+                        Some((per_branch, _)) => self.kill_edge(&per_branch[i], t, &pos),
+                        None => t,
+                    };
                     self.branch(eq, t, next, &pos);
                     self.cur = next;
                 }
-                self.jump(targets.otherwise());
+                let other = match &kills {
+                    Some((_, others)) => self.kill_edge(others, targets.otherwise(), &pos),
+                    None => targets.otherwise(),
+                };
+                self.jump(other);
             }
             TerminatorKind::Return => {
                 let r = self.read_local(0, &pos);
@@ -1906,6 +1976,28 @@ pub(crate) fn has_rust_abi(def: FnDef) -> bool {
         def.fn_sig().skip_binder().abi,
         Abi::Rust | Abi::RustCall | Abi::RustCold | Abi::RustPreserveNone | Abi::RustTail | Abi::RustInvalid | Abi::Custom | Abi::LlvmIntrinsic
     )
+}
+
+/// The locals that hold `discriminant(_e)` of a local enum `_e` that has a cell, assigned once in the body: the enum local for each.
+fn discr_of_cells(body: &Body, cells: &HashSet<usize>) -> HashMap<usize, usize> {
+    let mut assigns: HashMap<usize, usize> = HashMap::new();
+    let mut out = HashMap::new();
+    for bb in &body.blocks {
+        for st in &bb.statements {
+            let StatementKind::Assign(dest, rv) = &st.kind else { continue };
+            *assigns.entry(dest.local).or_default() += 1;
+            let Rvalue::Discriminant(p) = rv else { continue };
+            if dest.projection.is_empty() && p.projection.is_empty() && cells.contains(&p.local) {
+                if let TyKind::RigidTy(RigidTy::Adt(def, _)) = body.locals()[p.local].ty.kind() {
+                    if matches!(def.kind(), AdtKind::Enum) {
+                        out.insert(dest.local, p.local);
+                    }
+                }
+            }
+        }
+    }
+    out.retain(|d, _| assigns.get(d) == Some(&1));
+    out
 }
 
 /// The blocks that only the edge of a branch on a `bool` local reaches: the local, and the value it has there (`switchInt(_3) -> [0: bb4, otherwise: bb5]`
