@@ -1,27 +1,5 @@
 [
   {
-    "file": "combos/rust-async.json",
-    "lang": "rust:async",
-    "program": "mpsc",
-    "side": "flow",
-    "metric": "control_ok",
-    "from": 429,
-    "to": 398,
-    "pr": 1171,
-    "reason": "mpsc の流れが届くようになり、thread・scope と同じ pointer_alias・container_element_imprecision の注つきの対照が表に出た(uncertain_miss 380→12)。ユーザーが 2026-12-12 10:51 JST に承認、#1171"
-  },
-  {
-    "file": "combos/rust-async.json",
-    "lang": "rust:async",
-    "program": "mpsc:ret",
-    "side": "flow",
-    "metric": "control_ok",
-    "from": 222,
-    "to": 207,
-    "pr": 1171,
-    "reason": "mpsc の流れが届くようになり、thread・scope と同じ pointer_alias・container_element_imprecision の注つきの対照が表に出た(uncertain_miss 205→7)。ユーザーが 2026-12-12 10:51 JST に承認、#1171"
-  },
-  {
     "file": "programs/dart.json",
     "lang": "dart",
     "program": "eventbus",
@@ -42,17 +20,6 @@
     "to": 0,
     "pr": 1163,
     "reason": "流れが届くようになり、もとからある Bus.dispatch の topic の条件を追えない不正確さが表に出た(k-metric の silent_miss −1、uncertain_miss −10)。ユーザーが 2026-12-12 09:3x JST に承認、#1163"
-  },
-  {
-    "file": "combos/rust-async.json",
-    "lang": "rust:async",
-    "program": "mpsc",
-    "side": "flow_default",
-    "metric": "control_ok",
-    "from": 193,
-    "to": 177,
-    "pr": 1171,
-    "reason": "mpsc の流れが届くようになり、thread・scope と同じ pointer_alias・container_element_imprecision の注つきの対照が表に出た。ユーザーが 2026-12-12 11:19 JST に承認、#1171"
   },
   {
     "file": "programs/rust.json",
@@ -86,5 +53,331 @@
     "to": 0,
     "pr": 1202,
     "reason": "method value が渡った先の書き込みを元の変数に結んだので ev-run--e-msg--k-sum が直り(uncertain_miss → match_caveat)、場所が同じで区別できない別シナリオの対照が pointer_alias つきで見えた。ユーザーが 2026-12-12 18:08 JST に承認、#1202"
+  },
+  {
+    "file": "flow/rust.json",
+    "lang": "rust",
+    "metric": "match",
+    "from": 493,
+    "to": 491,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "flow-default/rust.json",
+    "lang": "rust",
+    "metric": "match",
+    "from": 171,
+    "to": 170,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "call",
+    "side": "flow",
+    "metric": "match",
+    "from": 249,
+    "to": 247,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "call",
+    "side": "flow_default",
+    "metric": "match",
+    "from": 98,
+    "to": 97,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "closure",
+    "side": "flow",
+    "metric": "match",
+    "from": 241,
+    "to": 239,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "closure",
+    "side": "flow_default",
+    "metric": "match",
+    "from": 98,
+    "to": 97,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "field",
+    "side": "flow",
+    "metric": "match",
+    "from": 249,
+    "to": 247,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "field",
+    "side": "flow_default",
+    "metric": "match",
+    "from": 98,
+    "to": 97,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "file",
+    "side": "flow",
+    "metric": "match",
+    "from": 249,
+    "to": 247,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "file",
+    "side": "flow_default",
+    "metric": "match",
+    "from": 98,
+    "to": 97,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "generic",
+    "side": "flow",
+    "metric": "match",
+    "from": 250,
+    "to": 248,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "generic",
+    "side": "flow_default",
+    "metric": "match",
+    "from": 98,
+    "to": 97,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "impl-ret",
+    "side": "flow",
+    "metric": "match",
+    "from": 249,
+    "to": 247,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "impl-ret",
+    "side": "flow_default",
+    "metric": "match",
+    "from": 98,
+    "to": 97,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "ref",
+    "side": "flow",
+    "metric": "match",
+    "from": 249,
+    "to": 247,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "ref",
+    "side": "flow_default",
+    "metric": "match",
+    "from": 98,
+    "to": 97,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-async.json",
+    "lang": "rust:async",
+    "program": "thread:ret",
+    "side": "flow",
+    "metric": "match",
+    "from": 205,
+    "to": 0,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-dyn.json",
+    "lang": "rust:dyn",
+    "program": "any-method",
+    "side": "flow",
+    "metric": "match",
+    "from": 249,
+    "to": 247,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-dyn.json",
+    "lang": "rust:dyn",
+    "program": "any-method",
+    "side": "flow_default",
+    "metric": "match",
+    "from": 98,
+    "to": 97,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-dyn.json",
+    "lang": "rust:dyn",
+    "program": "any-method:ret",
+    "side": "flow",
+    "metric": "match",
+    "from": 138,
+    "to": 137,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-ret.json",
+    "lang": "rust:ret",
+    "program": "call",
+    "side": "flow",
+    "metric": "match",
+    "from": 138,
+    "to": 137,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-ret.json",
+    "lang": "rust:ret",
+    "program": "closure",
+    "side": "flow",
+    "metric": "match",
+    "from": 130,
+    "to": 129,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-ret.json",
+    "lang": "rust:ret",
+    "program": "field",
+    "side": "flow",
+    "metric": "match",
+    "from": 138,
+    "to": 137,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-ret.json",
+    "lang": "rust:ret",
+    "program": "file",
+    "side": "flow",
+    "metric": "match",
+    "from": 138,
+    "to": 137,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-ret.json",
+    "lang": "rust:ret",
+    "program": "generic",
+    "side": "flow",
+    "metric": "match",
+    "from": 139,
+    "to": 138,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-ret.json",
+    "lang": "rust:ret",
+    "program": "impl-ret",
+    "side": "flow",
+    "metric": "match",
+    "from": 138,
+    "to": 137,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-ret.json",
+    "lang": "rust:ret",
+    "program": "pkg",
+    "side": "flow",
+    "metric": "match",
+    "from": 138,
+    "to": 137,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-ret.json",
+    "lang": "rust:ret",
+    "program": "ref",
+    "side": "flow",
+    "metric": "match",
+    "from": 138,
+    "to": 137,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-xmod.json",
+    "lang": "rust:xmod",
+    "program": "xmod",
+    "side": "flow",
+    "metric": "match",
+    "from": 249,
+    "to": 247,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/rust-xmod.json",
+    "lang": "rust:xmod",
+    "program": "xmod",
+    "side": "flow_default",
+    "metric": "match",
+    "from": 98,
+    "to": 97,
+    "pr": 1211,
+    "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
   }
 ]
