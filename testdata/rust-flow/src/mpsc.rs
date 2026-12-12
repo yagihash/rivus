@@ -99,3 +99,24 @@ pub fn send_by_value() {
     let v = rx.recv().unwrap();
     sink(v); // @sink(mpsc-byvalue)
 }
+
+// KNOWN UNMODELED: `Receiver::iter` and `into_iter` (`for v in rx`) have no model with `channel: true`. The flow is still found, by
+// luck of the generic `IntoIterator::into_iter` model and, for `iter`, of the default of a call that is not known (an
+// unmodeled_call on its path). The cases pin that, so that a change to either of them is seen here.
+pub fn recv_by_iter() {
+    let (tx, rx) = mpsc::channel();
+    tx.send(source()).unwrap(); // @source(mpsc-for-rx)
+    drop(tx);
+    for v in rx {
+        sink(v); // @sink(mpsc-for-rx)
+    }
+}
+
+pub fn recv_by_iter_method() {
+    let (tx, rx) = mpsc::channel();
+    tx.send(source()).unwrap(); // @source(mpsc-rx-iter)
+    drop(tx);
+    for v in rx.iter() {
+        sink(v); // @sink(mpsc-rx-iter)
+    }
+}

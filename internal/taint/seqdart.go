@@ -16,7 +16,9 @@ import (
 //     nothing but copies of it, reads of it and the start of a loop over it (no call, no closure, no return, no phi: nothing
 //     that could write one more element, or give the collection to another function that could); or
 //   - a stream that `Stream.fromIterable` makes of such a list, when the stream is used by nothing but copies of it and the start
-//     of an `await for` in the same function (streamReadHere): the stream gives the list's elements, so it has as many; or
+//     of an `await for` in the same function (streamReadHere): the stream gives the list's elements, so it has as many. The
+//     list is an alloc as above, or the result of a generator that has one `yield` (the case below); a stream that is also
+//     given to another function is not read only here, and its note stays; or
 //   - the result of a call of a generator (`sync*`, `async*`) that has one `yield` that is not in a loop and not a `yield*`
 //     (genYields), used the same way, and not written to here.
 //

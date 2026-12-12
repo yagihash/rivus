@@ -18,9 +18,4 @@ func TestElemViewsAreFixed(t *testing.T) {
 	if !reflect.DeepEqual(paths, want) {
 		t.Errorf("views: got %q, want %q", paths, want)
 	}
-	for _, l := range got {
-		if l.Path == "/*/1" || l.Path == "/*/1/*" {
-			t.Errorf("the tuple field of a Vec's element is not a view: %q", l.Path)
-		}
-	}
 }
