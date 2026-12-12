@@ -12,6 +12,7 @@ mod mutex;
 mod overwritten_field;
 mod overwritten_string;
 mod ref_mut;
+mod ref_mut_variants;
 mod rec_path;
 mod slice;
 mod thread;
@@ -74,6 +75,10 @@ fn main() {
     ref_mut::ref_mut_int_overwritten();
     ref_mut::ref_mut_string_overwritten();
     ref_mut::ref_mut_overwritten_on_one_branch(true);
+    ref_mut_variants::variant_other_arm_kept();
+    ref_mut_variants::variant_other_arm_kept_through_ref();
+    ref_mut_variants::variant_same_arm_overwritten();
+    ref_mut_variants::variant_write_in_other_arm();
     overwritten_string::clone_before_overwrite();
     overwritten_string::clone_without_overwrite();
     overwritten_string::push_after_overwrite();
