@@ -46,11 +46,18 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
 | (($sm | max) // 0 | if . < 1 then 1 else . end) as $top
 # A row of history.jsonl from before the implicit flows had classes of their own (00037, #776) has no implicit_* key in its total, and counts the implicit rows in silent_miss: its silent_miss is not comparable with a newer one.
 | ([$h[] | .total | has("implicit_reported")]) as $new
-# The segments of the trend that cross a boundary (a line that is the first after it): see 境目 in the table.
-| ([range(1; $h | length) | select($new[.] != $new[. - 1])]) as $cuts
+# The trend draws only the points where the number changed from the line before (and the first and the latest line, and the lines on either side of a boundary): $K holds their indexes in $h, and the
+# lines in between are left out of the drawing only (history.jsonl keeps all of them). $kv is the number of each point.
 | ($h | length) as $hn
-| (if $hn < 2 then 320 else 40 + (($hn - 1) * (if $hn > 60 then 12 else 40 end)) end | if . < 640 then 640 else . end) as $W
-| def px($i): if $hn < 2 then $W / 2 else 40 + ($i * (($W - 80) / ($hn - 1))) end;
+| ([range(0; $hn) | select(. == 0 or . == $hn - 1 or $sm[.] != $sm[. - 1] or $new[.] != $new[. - 1])]) as $K
+| ($K | length) as $kn
+| ([$K[] | $sm[.]]) as $kv
+# The segments of the trend that cross a boundary (a line that is the first after it): see 境目 in the table. Positions in $K.
+| ([range(1; $kn) | select($new[$K[.]] != $new[$K[. - 1]])]) as $cuts
+# The points where rivus-bench is another commit than at the point before, even by a line that was left out between them: a vertical divider (the answers grow there, and the number may jump). Positions in $K.
+| ([range(1; $kn) as $j | select([range($K[$j - 1] + 1; $K[$j] + 1) | ($h[.].rivus_bench | sha) != ($h[. - 1].rivus_bench | sha)] | any) | $j]) as $bench
+| (if $kn < 2 then 320 else 40 + (($kn - 1) * (if $kn > 60 then 12 else 40 end)) end | if . < 640 then 640 else . end) as $W
+| def px($i): if $kn < 2 then $W / 2 else 40 + ($i * (($W - 80) / ($kn - 1))) end;
   def py($v): 170 - ($v * 140 / $top);
 "<!doctype html>
 <html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>rivus: 値の流れの計測</title>
@@ -75,17 +82,18 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
     ($d.langs | to_entries[] | "<tr><td>" + (.key | esc) + "</td><td class=\"r\">" + (total(.value.total) | tostring) + "</td>" + ([sev[] as $c | "<td class=\"r" + (if (.value.total[$c] // 0) == 0 then " z" else "" end) + "\">" + (.value.total[$c] // 0 | tostring) + "</td>"] | join("")) + "</tr>"),
     "<tr><td><b>合計</b></td><td class=\"r\">" + (total($d.total) | tostring) + "</td>" + ([sev[] as $c | "<td class=\"r\">" + ($d.total[$c] // 0 | tostring) + "</td>"] | join("")) + "</tr></tbody></table>"
 end),
-"<h2 id=\"trend\">推移</h2><div class=\"trend\"><p class=\"sub\">コミットごとのサイレントな見逃しの数です(右が新しい)。下がるほどよい。</p>",
-"<svg viewBox=\"0 0 \($W) 210\" role=\"img\" aria-label=\"サイレントな見逃しの推移: " + ([$sm[] | tostring] | join(", ")) + "\"><line class=\"ax\" x1=\"40\" y1=\"170\" x2=\"\($W - 40)\" y2=\"170\"/><line class=\"ax\" x1=\"40\" y1=\"30\" x2=\"\($W - 40)\" y2=\"30\"/><text x=\"4\" y=\"34\">\($top)</text><text x=\"4\" y=\"174\">0</text>",
-(if $hn > 1 then
-    ([0] + $cuts) as $b | ($cuts + [$hn]) as $e
-    | ([range(0; $b | length) as $k | [range($b[$k]; $e[$k])] | select(length > 1) | "<polyline class=\"ln\" points=\"" + (map("\(px(.)),\(py($sm[.]))") | join(" ")) + "\"/>"] | join(""))
-    + ([$cuts[] | "<line class=\"ln cut\" x1=\"\(px(. - 1))\" y1=\"\(py($sm[. - 1]))\" x2=\"\(px(.))\" y2=\"\(py($sm[.]))\"><title>境目</title></line><text class=\"cutlab\" x=\"\((px(. - 1) + px(.)) / 2)\" y=\"\((py($sm[. - 1]) + py($sm[.])) / 2 + 18)\" text-anchor=\"middle\">境目</text>"] | join(""))
+"<h2 id=\"trend\">推移</h2><div class=\"trend\"><p class=\"sub\">サイレントな見逃しの数が前のコミットから変わったコミットだけを描いています(右が新しい。最初と最新は必ず描きます。全 \($hn) コミットのうち \($kn) 点。全部の履歴は <a href=\"history.jsonl\">history.jsonl</a> にあります)。縦の点線は、rivus-bench のコミットが変わった所です(正解が増えるので、数が跳ぶことがあります)。下がるほどよい。</p>",
+"<svg viewBox=\"0 0 \($W) 210\" role=\"img\" aria-label=\"サイレントな見逃しの推移(数が変わった点のみ): " + ([$kv[] | tostring] | join(", ")) + "\"><line class=\"ax\" x1=\"40\" y1=\"170\" x2=\"\($W - 40)\" y2=\"170\"/><line class=\"ax\" x1=\"40\" y1=\"30\" x2=\"\($W - 40)\" y2=\"30\"/><text x=\"4\" y=\"34\">\($top)</text><text x=\"4\" y=\"174\">0</text>",
+([$bench[] | "<line class=\"ln bench\" x1=\"\(px(.))\" y1=\"30\" x2=\"\(px(.))\" y2=\"170\"><title>rivus-bench " + ($h[$K[.]].rivus_bench | sha | .[0:7] | esc) + "</title></line><text class=\"benchlab\" x=\"\(px(.) + 3)\" y=\"42\">" + ($h[$K[.]].rivus_bench | sha | .[0:7] | esc) + "</text>"] | join("")),
+(if $kn > 1 then
+    ([0] + $cuts) as $b | ($cuts + [$kn]) as $e
+    | ([range(0; $b | length) as $k | [range($b[$k]; $e[$k])] | select(length > 1) | "<polyline class=\"ln\" points=\"" + (map("\(px(.)),\(py($kv[.]))") | join(" ")) + "\"/>"] | join(""))
+    + ([$cuts[] | "<line class=\"ln cut\" x1=\"\(px(. - 1))\" y1=\"\(py($kv[. - 1]))\" x2=\"\(px(.))\" y2=\"\(py($kv[.]))\"><title>境目</title></line><text class=\"cutlab\" x=\"\((px(. - 1) + px(.)) / 2)\" y=\"\((py($kv[. - 1]) + py($kv[.])) / 2 + 18)\" text-anchor=\"middle\">境目</text>"] | join(""))
   else "" end),
-([range(0; $hn) as $i | select($hn <= 40 or $i == $hn - 1 or $i == 0)
-   | "<circle class=\"dot\" cx=\"\(px($i))\" cy=\"\(py($sm[$i]))\" r=\"5\"><title>" + ($h[$i].rivus | sha | .[0:12] | esc) + ": " + ($sm[$i] | tostring) + "</title></circle><text class=\"lab\" x=\"\(px($i))\" y=\"\(py($sm[$i]) - 11)\" text-anchor=\"middle\">\($sm[$i])</text>"] | join("")),
-"<text x=\"\(px(0))\" y=\"195\" text-anchor=\"" + (if $hn < 2 then "middle" else "start" end) + "\">" + ($h[0].rivus | sha | .[0:7] | esc) + "</text>",
-(if $hn > 1 then "<text x=\"\(px($hn - 1))\" y=\"195\" text-anchor=\"end\">" + ($h[-1].rivus | sha | .[0:7] | esc) + "</text>" else "" end),
+([range(0; $kn) as $j | select($kn <= 40 or $j == $kn - 1 or $j == 0)
+   | "<circle class=\"dot\" cx=\"\(px($j))\" cy=\"\(py($kv[$j]))\" r=\"5\"><title>" + ($h[$K[$j]].rivus | sha | .[0:12] | esc) + ": " + ($kv[$j] | tostring) + "</title></circle><text class=\"lab\" x=\"\(px($j))\" y=\"\(py($kv[$j]) - 11)\" text-anchor=\"middle\">\($kv[$j])</text>"] | join("")),
+"<text x=\"\(px(0))\" y=\"195\" text-anchor=\"" + (if $kn < 2 then "middle" else "start" end) + "\">" + ($h[0].rivus | sha | .[0:7] | esc) + "</text>",
+(if $kn > 1 then "<text x=\"\(px($kn - 1))\" y=\"195\" text-anchor=\"end\">" + ($h[-1].rivus | sha | .[0:7] | esc) + "</text>" else "" end),
 "</svg>",
 "<details><summary>コミットごとの内訳(\($hn))</summary><table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th>割合</th><th class=\"r\">見逃し</th><th class=\"r\">増減</th><th class=\"r\">LineOnly の見逃し</th></tr></thead><tbody>",
 ([range(0; $hn) as $i | $h[$i] as $e | ($i > 0 and $new[$i] != $new[$i - 1]) as $cut | ($sm[$i] - (if $i > 0 then $sm[$i - 1] else $sm[$i] end)) as $d
