@@ -2,11 +2,14 @@ mod assign_op;
 mod elem_field;
 mod elem_other_field;
 mod fmt_dyn;
+mod fn_list;
 mod lazy_bool;
+mod overwritten_field;
 mod rec_path;
 mod slice;
 mod thread;
 mod try_op;
+mod unmodeled;
 
 pub fn source() -> i64 {
     7
@@ -26,12 +29,16 @@ fn main() {
     assign_op::for_array_sum_clean();
     slice::slice_of_array();
     slice::slice_of_array_clean();
+    unmodeled::union_other_field();
+    unmodeled::union_other_field_clean();
+    unmodeled::asm_writes_through_pointer();
     thread::spawn_join();
     thread::spawn_join_clean();
     lazy_bool::and_left();
     lazy_bool::or_left();
     lazy_bool::derived_eq_first_field();
     lazy_bool::and_clean();
+    overwritten_field::overwritten_clean(1);
     lazy_bool::guard_written_clean();
     elem_field::iter_mut_field();
     elem_field::iter_mut_in_callee();
@@ -54,4 +61,5 @@ fn main() {
     fmt_dyn::dyn_display_clean();
     fmt_dyn::fmt_table_generic();
     fmt_dyn::fmt_table_trait_clean();
+    fn_list::through_list();
 }

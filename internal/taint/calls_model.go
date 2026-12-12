@@ -349,13 +349,11 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if len(s.opaque) > 0 {
 				s.carryOpaque(keep, rs)
 			}
-			s.skipParams = true
 			for _, d := range rs {
 				for _, sl := range keep {
-					s.copyLoc(sl, d, hop)
+					s.copyLocParams(sl, d, hop, false)
 				}
 			}
-			s.skipParams = false
 		}
 		if len(src) == 0 {
 			continue
@@ -455,6 +453,23 @@ func (s *state) contentOnly(to model.Selector, v *sg.Value, selfFirst bool) bool
 // known: everything that goes in may come out. The result is recorded as
 // uncertainty so that a reviewer sees the guess.
 func (s *state) unmodeled(cc *callCtx, note *Uncertainty) {
+	dsts := s.unmodeledPrepare(cc, note)
+	src := s.flatten(valuesLocs(s, cc.argv()))
+	s.countUnmodeled(cc, func() bool { return len(src) > 0 })
+	for _, d := range dsts {
+		s.put(d, src, s.whyNote(cc.in, unmodeledDesc(cc), note))
+	}
+}
+
+// unmodeledDesc is the description of the hop of an unmodeled call. diagstats.go's unmodeledTop finds the calls on a path by
+// its suffix, so every unmodeled hop is written here.
+func unmodeledDesc(cc *callCtx) string {
+	return "call " + orUnknown(cc.sym) + " (unmodeled)"
+}
+
+// unmodeledPrepare fills the operands of the note of an unmodeled call, and returns what the result goes to: the roots of the
+// call, except a Bool (a Bool carries no string).
+func (s *state) unmodeledPrepare(cc *callCtx, note *Uncertainty) []Loc {
 	if cc.recv != nil {
 		note.Recv = &Operand{Type: cc.recv.Type, Class: cc.recv.Class}
 	}
@@ -467,17 +482,22 @@ func (s *state) unmodeled(cc *callCtx, note *Uncertainty) {
 		note.Operands = append(note.Operands, Operand{Type: a.Type, Class: a.Class})
 	}
 	s.noteOpaque(cc)
-	src := s.flatten(valuesLocs(s, cc.argv()))
-	// not in the analysis of a function with the function values it was given (funcspec.go): the call was counted in the analysis
-	// of the function itself, and a count per analysis would grow with the number of callers
-	if s.eng.opts.PassStats && cc.sym != "" && s.spec == nil {
-		s.eng.noteUnmodeled(cc.sym, len(src) > 0)
-	}
+	var dsts []Loc
 	for i, r := range cc.roots {
 		if i < len(cc.in.Dsts) && cc.in.Dsts[i].Class == ir.ClassBool {
 			continue
 		}
-		s.put(Loc{r, ""}, src, s.whyNote(cc.in, "call "+orUnknown(cc.sym)+" (unmodeled)", note))
+		dsts = append(dsts, Loc{r, ""})
+	}
+	return dsts
+}
+
+// countUnmodeled counts the call for -pass-stats. Not in the analysis of a function with the function values it was given
+// (funcspec.go): the call was counted in the analysis of the function itself, and a count per analysis would grow with the
+// number of callers. reached is asked only when the count is kept.
+func (s *state) countUnmodeled(cc *callCtx, reached func() bool) {
+	if s.eng.opts.PassStats && cc.sym != "" && s.spec == nil {
+		s.eng.noteUnmodeled(cc.sym, reached())
 	}
 }
 
@@ -500,6 +520,10 @@ func (s *state) calleeHasBody(cc *callCtx) bool {
 // ("Some.0/*", where a write through `for p in v.iter_mut()` is kept), below the value of a pair ("1/*"), and the container itself (a write through
 // the result of IndexMut::index_mut is the same storage as the container, with no step of its own). Each is
 // copied to the root of the result, so that a field of the element is a field of the result.
+//
+// "1/*" is the value of the pair (key, value) that std::collections::HashMap::iter_mut hands out: the pair's field 1, then the
+// "/*" step of the reference it holds. A container of tuples (Vec<(A, B)>) keeps its tuple below the element step, so its field is
+// "*/1": the container's own path is not followed by "1/*", and the views of such a Vec do not reach it (elem_views_test.go).
 func elemViews(locs []Loc) []Loc {
 	out := append([]Loc(nil), locs...)
 	out = append(out, suffix(locs, "*")...)

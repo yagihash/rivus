@@ -69,7 +69,7 @@ type killKey struct {
 // initOrder finds the cells whose reads look at the order. Called once the locations are final.
 func (s *state) initOrder() {
 	s.order = nil
-	if s.eng.prog.HasExceptions || s.eng.prog.HasEnv || len(s.fn.Blocks) > maxOrderBlocks {
+	if s.eng.prog.HasExceptions || len(s.fn.Blocks) > maxOrderBlocks {
 		return
 	}
 	for _, b := range s.fn.Blocks {
@@ -148,6 +148,9 @@ func (s *state) addressStays(v *sg.Value) bool {
 				if u.IR == nil || u.IR.Global != "" {
 					return false
 				}
+				work = append(work, u.Dsts...)
+			case ir.OpCopy:
+				// Rust: the extractor puts a temporary between the address and its use (`let r = &s.g; *r`)
 				work = append(work, u.Dsts...)
 			default:
 				return false
