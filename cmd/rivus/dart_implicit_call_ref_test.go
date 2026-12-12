@@ -2,8 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -11,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/taint"
 )
 
@@ -21,48 +18,14 @@ import (
 // has none; no function has unresolved_callee, and the extractor says nothing is unsupported. Both without and with -numeric-taint.
 func TestDartImplicitCallReference(t *testing.T) {
 	t.Parallel()
-	dart := os.Getenv("RIVUS_DART")
-	if dart == "" {
-		skipOrFail(t, "RIVUS_DART")
-	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "dart", "cases", "implicitcallref"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	extractor, err := filepath.Abs(filepath.Join("..", "..", "extractor", "dart"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	src, err := os.ReadFile(filepath.Join(dir, "lib", "main.dart"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	words := strings.Fields(dart)
-	// the package has no dependency: pub resolves it without the network
-	if _, err := os.Stat(filepath.Join(dir, ".dart_tool", "package_config.json")); err != nil {
-		get := exec.Command(words[0], append(append([]string{}, words[1:]...), "pub", "get", "--offline")...)
-		get.Dir = dir
-		if out, err := get.CombinedOutput(); err != nil {
-			t.Fatalf("pub get: %v\n%s", err, out)
-		}
-	}
-	cmd := exec.Command(words[0], append(append([]string{}, words[1:]...), "run", "bin/rivus_dart.dart", dir)...)
-	cmd.Dir = extractor
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	stream, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("the extractor failed: %v\n%s", err, stderr.String())
-	}
+	fx := dartFixture(t, "implicitcallref")
+	src := fx.read(t, "main.dart")
+	stream, irFile := fx.stream, fx.ir
 	if strings.Contains(string(stream), `"op":"unsupported"`) {
 		t.Errorf("the extractor said a construct is unsupported:\n%s", stream)
 	}
 	tmp := t.TempDir()
-	irFile := filepath.Join(tmp, "implicitcallref.jsonl")
-	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	rules := filepath.Join(dir, "rules.yaml")
+	rules := filepath.Join(fx.dir, "rules.yaml")
 
 	// the edges: per caller (the name after #), the callees of its calls of a function value and of the bound functions
 	db := filepath.Join(tmp, "g.db")
@@ -109,22 +72,12 @@ func TestDartImplicitCallReference(t *testing.T) {
 	}
 
 	// the flows
-	cases := regexp.MustCompile(`(?m)^void (\w+[NC])\(`).FindAllStringSubmatch(string(src), -1)
+	cases := regexp.MustCompile(`(?m)^void (\w+[NC])\(`).FindAllStringSubmatch(src, -1)
 	if len(cases) < 6 {
 		t.Fatalf("only %d cases read from the fixture", len(cases))
 	}
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
-		args := append([]string{"analyze", "-ir", irFile, "-rules", rules, "-no-project-rules"}, flags...)
-		c := exec.Command(binary, args...)
-		c.Dir = dir
-		out, err := c.Output()
-		if err = notFailedIf(err, false); err != nil {
-			t.Fatalf("analyze %v: %v", flags, err)
-		}
-		var rep report.Report
-		if err := json.Unmarshal(out, &rep); err != nil {
-			t.Fatal(err)
-		}
+		rep := fx.analyze(t, flags, "-no-project-rules")
 		seen := map[string]bool{}
 		for _, f := range rep.Findings {
 			name := f.Sink.Func[strings.LastIndex(f.Sink.Func, "#")+1:]
