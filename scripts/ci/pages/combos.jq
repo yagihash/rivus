@@ -25,6 +25,9 @@ def combos_section($cov; $h; $sev; $names; $shapes):
   if $cov.combos == null then "" else
   $cov.combos as $c
   | [$h[] | select(.combos != null)] as $hc
+  # One entry per (commit, language); the ones whose numbers are the same as the entry of the same language before are left out of the table (the first and the latest of a language stay).
+  | ([$hc | to_entries[] | . as $x | (.value.combos.flow // {}) | keys[] as $l | {i: $x.key, e: $x.value, l: $l, f: $x.value.combos.flow[$l], k: [$x.value.combos.flow[$l], $x.value.combos.calls[$l]]}]) as $all
+  | ([$all | group_by(.l)[] | . as $g | range(0; length) | select(. == 0 or . == ($g | length) - 1 or $g[.].k != $g[. - 1].k) | $g[.]] | sort_by(.i)) as $kept
   | (($c.flow // {}) | keys) as $fl
   | "<h2 id=\"combos\">組み合わせ(文脈ごと)</h2><p class=\"lead\">rivus-bench の組み合わせの行(<code>combos/&lt;言語&gt;/</code>)は、上の行と同じ構文を、別の文脈(呼び出しの先、クロージャ、インターフェース、フィールド、別のファイル、別のパッケージなど)の中に置いたものです。言語 × 文脈ごとに、値の流れの分類と呼び出しの分類で数えています。上の表(<code>truth/</code> の行)とは混ぜていません。同じ構文でも文脈によって結果が変わるなら、その文脈の扱いに穴があります。</p>"
   + "<div class=\"trend\"><h3>値の流れ</h3><p class=\"sub\"><code>rivus analyze " + (($c.rivus_flags // []) | join(" ") | cb_esc) + "</code> で測っています。行ごとの分類: <a href=\"latest/combo-rows.tsv\">latest/combo-rows.tsv</a> · 数: <a href=\"latest/combos.json\">latest/combos.json</a></p>"
@@ -55,10 +58,10 @@ def combos_section($cov; $h; $sev; $names; $shapes):
             + callrow($le; "<b>合計</b>"; $k.total // {}; "sum"; cb_cell($k.total // {}; "extra") + cb_cell($k.total // {}; "extra_unprobed"))] | join(""))
       + "</tbody></table><p class=\"sub\">extra と extra_unprobed は正解の行ではないので文脈を持たず、言語の合計にだけ数えます。</p>"
     end)
-  + "<details><summary>コミットごとの推移(\($hc | length))</summary>"
-  + (if ($hc | length) == 0 then "<p class=\"sub\">まだ記録がありません。</p>" else
-      "<table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th>向き</th><th class=\"r\">行</th>" + ([$sev[] | "<th class=\"r k k-" + . + "\" title=\"" + ($names[.] | cb_esc) + "\">" + sw(.) + "</th>"] | join("")) + "<th class=\"r\">呼び出し: silent_miss</th></tr></thead><tbody>"
-      + ([$hc[] | . as $e | (.combos.flow // {}) | keys[] as $l | $e.combos.flow[$l] as $f
+  + "<details><summary>コミットごとの推移(\($kept | length) / \($all | length))</summary>"
+  + (if ($all | length) == 0 then "<p class=\"sub\">まだ記録がありません。</p>" else "<p class=\"sub\">数が同じ行が続く所は省いています(言語ごとに、前の行と数が同じ行。最初と最新は残します)。全部は <a href=\"history.jsonl\">history.jsonl</a> にあります。</p>"
+      + "<table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th>向き</th><th class=\"r\">行</th>" + ([$sev[] | "<th class=\"r k k-" + . + "\" title=\"" + ($names[.] | cb_esc) + "\">" + sw(.) + "</th>"] | join("")) + "<th class=\"r\">呼び出し: silent_miss</th></tr></thead><tbody>"
+      + ([$kept[] | . as $x | $x.e as $e | $x.l as $l | $x.f as $f
           | "<tr><td><code>" + ($e.rivus | cb_sha | .[0:12] | cb_esc) + "</code></td><td><code>" + ($e.rivus_bench | cb_sha | .[0:12] | cb_esc) + "</code></td><td>" + ($l | cb_lang | cb_esc) + "</td><td>" + ($l | cb_dir | cb_esc) + "</td><td class=\"r\">" + ($f.rows // 0 | tostring) + "</td>"
             + ([$sev[] as $s | cb_cell($f.total // {}; $s)] | join(""))
             + (if $e.combos.calls[$l] == null then "<td class=\"r z\">–</td>" else cb_cell($e.combos.calls[$l]; "silent_miss") end) + "</tr>"] | reverse | join(""))
