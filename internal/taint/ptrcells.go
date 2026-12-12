@@ -369,7 +369,8 @@ func (s *state) mirror(l Loc, cutNames []string, ptrCut bool) []Loc {
 			}
 		}
 		// a struct that was copied: a write through a pointer in the copy is a write through the pointer in
-		// the original
+		// the original. A write through a captured pointer (a cap segment) is one too: a struct that holds a
+		// function value that was copied holds the same closure, which writes to the same object.
 		if len(s.copyOf) > 0 {
 			for i := 0; i <= len(p); i++ {
 				if i < len(p) && p[i] != '/' {
