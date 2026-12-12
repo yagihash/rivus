@@ -117,6 +117,8 @@ check "no mark without a boundary" "$(grep -o 'class="cutlab"' "$t/site/index.ht
 mk "$t/new2" iiii
 scripts/ci/pages-build.sh "$t/new2" "$t/site6" >/dev/null 2>&1 || die "a boundary and a line after it failed"
 check "polyline after the boundary" "$(grep -o '<polyline class="ln"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
+# The line is a step: from the point before it runs level, then changes at the next point (3 points for 2: no slanted segment).
+check "polyline is a step" "$(grep -o '<polyline class="ln" points="[^"]*"' "$t/site6/index.html" | sed 's/.*points="//; s/"$//' | awk '{ split($1, a, ","); split($2, b, ","); split($3, c, ","); print (NF == 3 && a[2] == b[2] && b[1] == c[1]) ? "step" : "slanted" }')" step
 check "still one boundary" "$(grep -o 'class="cutlab"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 # A scale gate that fails: the page and the history of the commit are written and published first, and then the build fails.
 scale_fail() { # <artifact dir>: a report whose gate failed, as CI keeps it
