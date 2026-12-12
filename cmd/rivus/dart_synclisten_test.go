@@ -283,3 +283,17 @@ func TestDartGraphCallsSyncListenOnDataHandler(t *testing.T) {
 		t.Errorf("the onData call is listed %d times and the handler's call of handle %d times, want 1 and 1\n%s", onData, handle, g.out)
 	}
 }
+
+// Two classes that extend one base share the key of a field of the same name (fieldClassOf joins the family), though the field
+// of each is its own: SharedSlow stores a controller that is not sync, so the add of SharedSync, whose own field is sync, stays
+// without an edge and the listen keeps it. That is the safe side (the edge is not moved when it may not be at the add), but the
+// move that could be made is missed (testdata/dart/cases/synclisten, SharedSync).
+func TestDartGraphCallsSyncListenSharedFieldName(t *testing.T) {
+	t.Parallel()
+	g := syncListenCalls(t, "synclisten")
+	add := g.edgesAt(g.lineInClass("SharedSync", ".add("), "StreamController.add")
+	listen := g.edgesAt(g.lineInClass("SharedSync", ".listen("), "Stream.listen")
+	if add != 0 || listen != 1 {
+		t.Errorf("SharedSync: the add has %d edges and the listen %d, want 0 and 1\n%s", add, listen, g.out)
+	}
+}
