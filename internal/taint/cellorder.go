@@ -12,7 +12,8 @@ import (
 //   - the cells are the allocs (a variable whose address is taken, an array or a struct that is a value) whose address does
 //     not leave the instructions that load, store, and take a field, an index or an address of it: it is not given to a
 //     call, stored, returned, captured by a closure or sent (Rust: a static call of a function that has no body is let
-//     through, for its borrow rules keep the callee from holding the address, and the call reads the cell where it is). What writes such a cell is one of these instructions, and
+//     through, for its borrow rules keep the callee from holding the address, and the call reads the cell where it is). What
+//     writes such a cell is one of these instructions, and
 //     runs where it is. A cell whose address leaves is written at times that are not seen from here (a call, a goroutine,
 //     a closure called later), and it is read as before;
 //   - each write to such a cell is recorded with the instruction that makes it (the targets of add, plainExists and
@@ -172,8 +173,9 @@ func (s *state) addressStays(v *sg.Value) bool {
 				work = append(work, u.Dsts...)
 			case ir.OpCall:
 				// Rust: a method of a function that has no body (the standard library: `s.g.clone()`, `s.g.len()`) is given the address
-				// as its receiver and reads what is at it where the call is: a model's annotation reads the cell by unseenAtCall(fs, cc.in), and what the model writes is recorded as a write of that call instruction. The borrow rules keep a callee from holding the
-				// address past the call, and a write to the cell comes only from the instructions of this function.
+				// as its receiver and reads what is at it where the call is: a model's annotation reads the cell by unseenAtCall(fs,
+				// cc.in), and what the model writes is recorded as a write of that call instruction. The borrow rules keep a callee from
+				// holding the address past the call, and a write to the cell comes only from the instructions of this function.
 				if !s.bodilessStaticCall(u) {
 					return false
 				}
