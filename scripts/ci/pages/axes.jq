@@ -33,7 +33,7 @@ def axes_section($cov; $sev; $names; $shapes):
   | "<h2 id=\"axes\">精度の軸</h2><p class=\"lead\">rivus-bench の軸(<code>axes/&lt;言語&gt;/fixtures/&lt;軸&gt;--&lt;変種&gt;/</code>)は、値の流れが何に左右されるかを 1 つずつ取り出したものです。軸は 8 つで、リクエスト(<code>ctx</code>)、フィールド(<code>field</code>)、添字やキー(<code>index</code>)、メソッドのレシーバ(<code>recv</code>)、オブジェクトの生成場所(<code>alloc</code>)、上書き(<code>overwrite</code>)、分岐(<code>branch</code>)、クロージャ(<code>closure</code>)です。各軸に変種(1 つの関数の中、呼び出しをまたぐ、その軸に固有のもの)があり、変種ごとに int と string の組を持ちます。組は flow の行(<code>&lt;型&gt;--flow</code>)と対照(<code>&lt;型&gt;--ctrl</code>)で、違いは 1 か所だけです。値を追うだけでその軸を扱わない道具は、対照も報告するので、組がどれだけ区別できたかで、道具が何を扱うかが分かります。上の表(<code>truth/</code> の行)や組み合わせ、プログラムとは混ぜていません。</p>"
   + "<div class=\"trend\"><h3>軸ごと</h3><p class=\"sub\"><code>rivus analyze " + (($a.rivus_flags // []) | join(" ") | ax_esc) + "</code> で測っています。行ごとの分類: <a href=\"latest/axes/rows.tsv\">latest/axes/rows.tsv</a> · 数: <a href=\"latest/axes/axes.json\">latest/axes/axes.json</a></p>"
   + table("axes-axes"; "軸"; $a.axes; $fl)
-  + "<p class=\"sub\">「組」は flow の行と対照の組の数、「区別できた」は、flow の行が検出され(match・match_caveat)、対照が検出されない(control_ok)組の数です。どちらかが違う組(flow を見逃した、対照を報告した、対照に uncertainty が付いた)は数えません。列の印は上の「言語ごとの集計」と同じ分類で、失敗の重い順(左ほど重い)です。赤い数字は、サイレントな見逃しと誤検出です。</p>"
+  + "<p class=\"sub\">「組」は flow の行と対照の組の数、「区別できた」は、flow の行が検出され(match・match_caveat)、対照が検出されない(control_ok)組の数です。どちらかが違う組(flow を見逃した、対照を報告した、対照に uncertainty が付いた)は数えません。列の印は上の「言語ごとの集計」と同じ分類で、失敗の重い順(左ほど重い)です。赤い数字は、サイレントな見逃しと誤検出の列と、「区別できた」が「組」より少ない行(区別できなかった組がある行)です。</p>"
   + "<h3>変種ごと</h3>"
   + table("axes-fixtures"; "軸--変種"; $a.fixtures; $fl)
   + ($a.no_truth // [] | if length > 0 then "<p class=\"sub\">まだ正解のない言語: " + (join(", ") | ax_esc) + "。</p>" else "" end)
