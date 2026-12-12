@@ -2,6 +2,7 @@ package taint
 
 import (
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -60,6 +61,83 @@ func (s *state) clonedSharedCells(in *sg.Instr) []Loc {
 		if l.Path == sharedCellPath {
 			out = append(out, l)
 		}
+	}
+	return out
+}
+
+// throughHandle is where a call of a channel's end reaches: the end that the places hold is a handle to the queue,
+// so the queue is what it points to ("*" below the place, for a function that reads the handle from its parameter, and
+// the places that the pointer is known to point to). The places themselves stay: they are what a caller reads when the
+// handle was not seen to be one.
+func (s *state) throughHandle(locs []Loc) []Loc {
+	out := append([]Loc(nil), locs...)
+	out = append(out, suffix(locs, "*")...)
+	out = append(out, s.pointees(locs)...)
+	return out
+}
+
+// writeThroughHandle is throughHandle for a write: a handle that a function holds in a copy of what it was given (the
+// environment of a closure, which it takes by value) is also the handle in the original, so the write is a write there too: it
+// is what the summary of the function says to its callers.
+func (s *state) writeThroughHandle(locs []Loc) []Loc {
+	out := s.throughHandle(locs)
+	for _, l := range out {
+		if throughPointer(l.Path) {
+			out = append(out, s.mirror(l, nil, false)...)
+		}
+	}
+	return out
+}
+
+// queueOf gives the cells of the queues that the end of a channel (the destination of a send, the source of a receive)
+// holds, and whether the call can reach a queue that this function does not follow: the end is not seen to be one of a channel
+// that this function made (a captured end, an argument: no cell), or an end of the same queue was given to a place that is
+// not followed (stored in a field: the environment of a closure that runs on its own).
+func (s *state) queueOf(cc *callCtx, from, to model.Selector) (cells []Loc, unfollowed bool) {
+	end := from
+	if from.Kind == model.SelArg && from.Index != 0 || to.Kind != model.SelResult {
+		end = to
+	}
+	for _, v := range s.selectVals(cc, end) {
+		for _, l := range s.throughHandle(s.locs(v)) {
+			if l.Path == sharedCellPath {
+				cells = append(cells, l)
+			}
+		}
+	}
+	if len(cells) == 0 {
+		return nil, true
+	}
+	esc := s.escapedCells()
+	for _, c := range cells {
+		if esc[c] {
+			return cells, true
+		}
+	}
+	return cells, false
+}
+
+// escapedCells are the common cells that an end of a channel was stored with in a field of something (`field_store`: the
+// environment that a closure captures its variables in). What is done with the field there is not followed to the queue.
+func (s *state) escapedCells() map[Loc]bool {
+	if s.escaped != nil {
+		return s.escaped
+	}
+	out := map[Loc]bool{}
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op != ir.OpFieldStore || len(in.Args) < 2 {
+				continue
+			}
+			for _, l := range s.locs(in.Args[len(in.Args)-1]) {
+				if l.Path == sharedCellPath {
+					out[l] = true
+				}
+			}
+		}
+	}
+	if s.locsFinal {
+		s.escaped = out
 	}
 	return out
 }

@@ -297,6 +297,13 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		if err1 != nil || err2 != nil {
 			continue
 		}
+		if fl.Channel {
+			if _, unfollowed := s.queueOf(cc, from, to); unfollowed {
+				// a queue that is not followed to its other ends (an end that is captured, an argument, or was given to a closure that
+				// runs on its own): said, as it was before the channel had a model
+				s.unmodeled(cc, s.newNote(cc.in, KindUnmodeledLibraryCall, "the channel of this end is not followed to its other ends here: what is sent may come out elsewhere", cc.sym))
+			}
+		}
 		var src []found
 		var keep []Loc
 		for _, v := range s.selectVals(cc, from) {
@@ -318,6 +325,10 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			}
 			if from.Cell != "" {
 				src = append(src, s.flatten(suffix(s.locs(v), from.Cell))...)
+				continue
+			}
+			if fl.Channel {
+				src = append(src, s.flatten(s.throughHandle(s.locs(v)))...)
 				continue
 			}
 			src = append(src, s.flatten(s.locs(v))...)
@@ -383,6 +394,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		} else {
 			for _, v := range s.selectVals(cc, to) {
 				here := append(append([]Loc(nil), s.locs(v)...), s.pointeeOfInterface(v)...)
+				if fl.Channel {
+					here = s.writeThroughHandle(here)
+				}
 				if to.Content && s.contentOnly(to, v, s.eng.rules.SelfFirst[cc.sym]) {
 					// what was written goes below the writer, in a step of its own: a field of the
 					// writer (a file name, a setting) is not what was written to it, and a read of the

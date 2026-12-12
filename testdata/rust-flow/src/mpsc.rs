@@ -51,3 +51,51 @@ pub fn send_in_function_clean() {
     let a = rx_a.recv().unwrap();
     sink(a); // @sink(none)
 }
+
+// the Sender is moved into a thread, which sends on it.
+pub fn send_in_thread() {
+    let (tx, rx) = mpsc::channel();
+    let s = source(); // @source(mpsc-thread)
+    let h = std::thread::spawn(move || {
+        tx.send(s).unwrap();
+    });
+    let v = rx.recv().unwrap();
+    h.join().unwrap();
+    sink(v); // @sink(mpsc-thread)
+}
+
+// the control: the thread sends a constant, the source goes to another channel
+pub fn send_in_thread_clean() {
+    let (tx, rx) = mpsc::channel();
+    let (tx_b, _rx_b) = mpsc::channel();
+    let s = source();
+    let h = std::thread::spawn(move || {
+        tx.send(1_i64).unwrap();
+        tx_b.send(s).unwrap();
+    });
+    let v = rx.recv().unwrap();
+    h.join().unwrap();
+    sink(v); // @sink(none)
+}
+
+pub fn send_in_closure() {
+    let (tx, rx) = mpsc::channel();
+    let s = source(); // @source(mpsc-closure)
+    let f = move || {
+        tx.send(s).unwrap();
+    };
+    f();
+    let v = rx.recv().unwrap();
+    sink(v); // @sink(mpsc-closure)
+}
+
+fn send_value(tx: mpsc::Sender<i64>, v: i64) {
+    tx.send(v).unwrap();
+}
+
+pub fn send_by_value() {
+    let (tx, rx) = mpsc::channel();
+    send_value(tx, source()); // @source(mpsc-byvalue)
+    let v = rx.recv().unwrap();
+    sink(v); // @sink(mpsc-byvalue)
+}

@@ -140,7 +140,8 @@ type state struct {
 	rowWith  []*sg.Value // the values that a row of calls hands to the callback it applies
 	// order: the cells whose reads look at the order of the instructions (cellorder.go); nil where there are none
 	order     *cellOrder
-	locsFinal bool // locCache may be filled: the fixed point of the locations is reached
+	escaped   map[Loc]bool // the common cells of channels that were stored in a field (sharedcells.go)
+	locsFinal bool         // locCache may be filled: the fixed point of the locations is reached
 	// anyIdx: a cell of a constant element ("[k]", elemidx.go) is, or was, in the function: the cells are read by the
 	// relation of "[]" and "[k]". False in the functions of the other languages, and in most of Go's.
 	anyIdx bool

@@ -69,4 +69,8 @@ fn main() {
     mpsc::other_channel_clean();
     mpsc::send_in_function();
     mpsc::send_in_function_clean();
+    mpsc::send_in_thread();
+    mpsc::send_in_thread_clean();
+    mpsc::send_in_closure();
+    mpsc::send_by_value();
 }

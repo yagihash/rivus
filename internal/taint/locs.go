@@ -55,6 +55,7 @@ func (s *state) prepareLocs(limit time.Time) bool {
 	// the iteration has reached it (a φ of a loop reads what comes round
 	// from the end of the body) must not be remembered as having none.
 	s.stores = s.stores[:0]
+	s.escaped = nil
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
 			if in.Op == ir.OpStore {
