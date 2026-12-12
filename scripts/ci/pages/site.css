@@ -159,6 +159,8 @@ footer { margin-top: 48px; color: var(--mute); font-size: 14px; }
   #rows-table td { border: 0; padding: 1px 4px; }
   #rows-table td::before { content: attr(data-l) " "; color: var(--mute); font-size: 12px; }
   .trend table { display: block; overflow-x: auto; }
+  /* The table is its own scroll container here, so its header sticks to the table, not to the page: it must not be moved down by the height of the contents. */
+  .trend table thead th { top: 0; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 /* the section of the scale watch (scale.jq) */
