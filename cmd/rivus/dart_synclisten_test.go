@@ -13,7 +13,8 @@ import (
 // The callback of Stream.listen of a controller that is made with `sync: true` is called by its add
 // (testdata/dart/cases/synclisten): the edge of the call graph is at the add, and the listen has none. In every other shape
 // (the default controller, `sync: false` or a variable, a controller that a parameter holds, a callback of onCancel, an add
-// before the listen) the edge stays at the listen and the add has none.
+// before the listen) the edge stays at the listen and the add has none. A controller held in a field is read the same way when
+// every store of the field makes a sync controller, with the listen and the add in other methods.
 func TestDartGraphCallsSyncListen(t *testing.T) {
 	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")
@@ -92,6 +93,21 @@ func TestDartGraphCallsSyncListen(t *testing.T) {
 		t.Fatalf("%s: no %q", fn, what)
 		return 0
 	}
+	// the line of the first call of what in the class cls
+	lineInClass := func(cls, what string) int {
+		in := false
+		for i, l := range lines {
+			if strings.HasPrefix(l, "class "+cls+" ") {
+				in = true
+			} else if in && strings.HasPrefix(l, "}") {
+				break
+			} else if in && strings.Contains(l, what) {
+				return i + 1
+			}
+		}
+		t.Fatalf("%s: no %q", cls, what)
+		return 0
+	}
 	// the callee ids (short) of the call of the name at the line
 	calleesAt := func(line int, name string) (ids []string, found bool) {
 		for _, l := range calls {
@@ -133,6 +149,26 @@ func TestDartGraphCallsSyncListen(t *testing.T) {
 		}
 		if ids, found := calleesAt(lineIn(c.fn, ".listen("), "Stream.listen"); !found || len(ids) != 0 {
 			t.Errorf("%s: the listen keeps the edge: %v (found %v)\n%s", c.fn, ids, found, out)
+		}
+	}
+	// a controller held in a field: the listen and the add are in other methods; the add calls the callback, and the call
+	// says that it may call more (the order of the methods is not known)
+	for _, c := range []struct{ cls, callee string }{{"Holder", "start$1"}, {"CtorHolder", "new$1"}} {
+		line := lineInClass(c.cls, ".add(")
+		ids, found := calleesAt(line, "StreamController.add")
+		if !found || len(ids) != 1 || ids[0] != c.cls+"."+c.callee {
+			t.Errorf("%s: the add calls %v (found %v), want %s\n%s", c.cls, ids, found, c.callee, out)
+		}
+		if ids, found := calleesAt(lineInClass(c.cls, ".listen("), "Stream.listen"); !found || len(ids) != 0 {
+			t.Errorf("%s: the listen keeps the edge: %v (found %v)\n%s", c.cls, ids, found, out)
+		}
+	}
+	for _, cls := range []string{"Mixed", "SlowHolder", "GivenHolder"} {
+		if ids, found := calleesAt(lineInClass(cls, ".add("), "StreamController.add"); !found || len(ids) != 0 {
+			t.Errorf("%s: the add has an edge: %v (found %v)\n%s", cls, ids, found, out)
+		}
+		if ids, found := calleesAt(lineInClass(cls, ".listen("), "Stream.listen"); !found || len(ids) != 1 {
+			t.Errorf("%s: the listen lost its edge: %v (found %v)\n%s", cls, ids, found, out)
 		}
 	}
 	for _, fn := range []string{"defaultC", "syncFalseC", "syncVarC", "paramC", "callbackC", "addBeforeC",

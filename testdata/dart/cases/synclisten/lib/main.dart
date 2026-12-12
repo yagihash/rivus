@@ -148,3 +148,87 @@ void unknownClosureC(int x, List<void Function(int)> fs) {
   c.stream.listen(fs[0]);
   c.add(x);
 }
+
+// ---- step 3: a controller held in a field, the listen and the add in other methods ----
+
+class Holder {
+  final StreamController<int> dl = StreamController<int>(sync: true);
+
+  void start() {
+    dl.stream.listen((v) {
+      handle(v);
+    });
+  }
+
+  void put(int x) {
+    dl.add(x);
+  }
+}
+
+class CtorHolder {
+  final StreamController<int> dl;
+
+  CtorHolder() : dl = StreamController<int>(sync: true) {
+    dl.stream.listen((v) {
+      handle(v);
+    });
+  }
+
+  void put(int x) {
+    dl.add(x);
+  }
+}
+
+// the field is made sync by one constructor and by default in the other
+class Mixed {
+  final StreamController<int> dl;
+
+  Mixed.fast() : dl = StreamController<int>(sync: true);
+  Mixed.slow() : dl = StreamController<int>();
+
+  void start() {
+    dl.stream.listen((v) {
+      handle(v);
+    });
+  }
+
+  void put(int x) {
+    dl.add(x);
+  }
+}
+
+class SlowHolder {
+  final StreamController<int> dl = StreamController<int>();
+
+  void start() {
+    dl.stream.listen((v) {
+      handle(v);
+    });
+  }
+
+  void put(int x) {
+    dl.add(x);
+  }
+}
+
+// the controller is given from outside: not read
+class GivenHolder {
+  final StreamController<int> dl;
+  GivenHolder(this.dl);
+
+  void start() {
+    dl.stream.listen((v) {
+      handle(v);
+    });
+  }
+
+  void put(int x) {
+    dl.add(x);
+  }
+}
+
+void fieldSyncF(int x) {
+  final h = Holder();
+  h.start();
+  h.put(x);
+}
