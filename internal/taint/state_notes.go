@@ -96,16 +96,17 @@ func (s *state) withContainerNote(w *why, read, from, to string) *why {
 // indexModelReadNote is the note of a load through the result of an index call that a model stands for (Rust's
 // std::ops::Index::index and IndexMut::index_mut, which a project's own container type, a map and a Vec are read through). The model
 // says that the result is the storage of the container it was given, whole: which element the index names is not known, so what is
-// read is any element of it, and a flow that goes through it has the container_element_imprecision note (withContainerNote has it
-// for a read of "[]"). It is said whether or not the cells below hold the elements apart ("[k]", elemidx.go): a container that was
-// made from a literal does not hold them apart any more once a model has carried them.
+// read is any element of it. Where the cells below hold the elements apart ("[k]", elemidx.go), that is a read of any element that
+// finds them: a union of the elements, which has the container_element_imprecision note (withContainerNote has it for a read of "[]").
 func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
 	if !isIndexModelResult(in.Args[0]) {
 		return nil
 	}
 	for _, l := range src {
-		if len(s.collect(l)) > 0 {
-			return s.pathNote(KindContainerImprecision, indexModelDetail, in.Pos)
+		for _, f := range s.collect(l) {
+			if foundIsElement(f) {
+				return s.pathNote(KindContainerImprecision, indexModelDetail, in.Pos)
+			}
 		}
 	}
 	return nil

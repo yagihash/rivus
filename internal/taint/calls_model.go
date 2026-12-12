@@ -307,9 +307,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		}
 		var src, capSrc []found
 		var keep []Loc
-		viaIndex := false // a source is the result of an index call that a model stands for (state_notes.go)
 		for _, v := range s.selectVals(cc, from) {
-			viaIndex = viaIndex || isIndexModelResult(v)
 			if fl.KeepShape && o == nil && to.Kind == model.SelResult {
 				l := s.locs(v)
 				if from.Cell != "" {
@@ -447,8 +445,10 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 						wm = s.withCutNote(wm, f.Cell.Root, f.E.Path(), -1, "read")
 					}
 					wm.setModel(mref)
-					if viaIndex {
-						wm = s.withContainerNote(wm, "/[]", "", "") // any element of what the index call handed back
+					if foundIsElement(f) {
+						// what was found is in the cell of one element, and a flow that does not keep the shape puts it in one place: the
+						// elements are not told apart from here on
+						wm = s.withContainerNote(wm, "/[]", "", "")
 					}
 					if to.Cell != "" {
 						wm = s.withContainerNote(wm, "", f.Cell.Path, d.Path) // written to a cell of a map: the elements are not told apart
