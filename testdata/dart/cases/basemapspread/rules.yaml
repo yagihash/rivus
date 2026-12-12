@@ -1,0 +1,10 @@
+# Rules of the basemapspread fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-basemapspread@1
+
+sources:
+  - symbol: package:basemapspread/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:basemapspread/lib.dart#sink
+    category: test
