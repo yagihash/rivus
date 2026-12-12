@@ -1,1 +1,24 @@
-[]
+[
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "eventbus",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 5,
+    "to": 0,
+    "pr": 1163,
+    "reason": "流れが届くようになり、もとからある Bus.dispatch の topic の条件を追えない不正確さが表に出た(k-metric の silent_miss −1、uncertain_miss −10)。ユーザーが 2026-12-12 09:3x JST に承認、#1163"
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "eventbus",
+    "side": "flow_default",
+    "metric": "control_ok",
+    "from": 5,
+    "to": 0,
+    "pr": 1163,
+    "reason": "流れが届くようになり、もとからある Bus.dispatch の topic の条件を追えない不正確さが表に出た(k-metric の silent_miss −1、uncertain_miss −10)。ユーザーが 2026-12-12 09:3x JST に承認、#1163"
+  }
+]
