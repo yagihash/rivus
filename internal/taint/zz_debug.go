@@ -2,12 +2,12 @@ package taint
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/yagihash/rivus/internal/sg"
 )
 
 func debugDump(s *state) {
+	out := ""
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
 			f, fn := "", ""
@@ -25,7 +25,8 @@ func debugDump(s *state) {
 			if in.Callee != nil {
 				callee = string(in.Callee.Func)
 			}
-			fmt.Fprintf(os.Stderr, "DBG %s b%d: %v dst=%v args=%v field=%q func=%q callee=%q\n", s.fn.ID, b.Index, in.Op, ids(in.Dsts), ids(in.Args), f, fn, callee)
+			out += fmt.Sprintf("DBG %s b%d: %v dst=%v args=%v field=%q func=%q callee=%q\n", s.fn.ID, b.Index, in.Op, ids(in.Dsts), ids(in.Args), f, fn, callee)
 		}
 	}
+	panic(out)
 }
