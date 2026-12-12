@@ -259,6 +259,9 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 			}
 			return out
 		}
+		if asyncHolder(v) {
+			return append(ownRoot, suffix(s.locs(in.Args[0]), in.IR.Field)...)
+		}
 	case ir.OpIndexLoad:
 		if pointerLike(v) {
 			slots := suffix(s.locs(in.Args[0]), "[]")
