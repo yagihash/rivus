@@ -11,9 +11,13 @@ def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") |
 def hex: "0123456789abcdef" as $d | if . < 16 then $d[.:. + 1] else ((. / 16 | floor) | hex) + $d[. % 16:. % 16 + 1] end;
 def cssstr: "\"" + (tostring | gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("<"; "\\3c ") | gsub("(?<c>[\u0000-\u001f\u007f])"; "\\" + (.c | explode[0] | hex) + " ")) + "\"";
 def sha: sub(" .*$"; "");
+# The words of the page (all of scripts/ci/pages/*.jq). A word of a developer is not translated: flow, control, fixture, baseline, ratchet, gate, edge, call graph,
+# callee, caller, context, shape, flag, kind, carry, program, layer, axis, variant, combos/programs/axes/std (the names of the sections, as in rivus-bench). The name of a class is
+# the English one of rows.tsv and coverage.json, and the same everywhere on the page (legend, filter, aria-label, title, table). Other fixed words: 数え方変更 (the point where
+# silent miss was counted another way), 仕事量(stats) (the numbers of rivus's stats), N を倍にしたときの増え方 (the ratio of two runs of scale), LineOnly (a row that matches by line only).
 def names: {match: "match", match_caveat: "match(caveat つき)", silent_miss: "silent miss", uncertain_miss: "uncertain miss",
             false_positive: "false positive", uncertain_false_positive: "uncertain false positive", control_ok: "control OK", implicit_reported: "implicit flow: 検出あり", implicit_not_reported: "implicit flow: 検出なし"};
-# The meaning of a class (the title of an item of the legend); the words are those of GLOSSARY.md.
+# The meaning of a class (the title of an item of the legend). This is the one place that says what a class means.
 def descs: {match: "値が流れる行で、rivus が検出した", match_caveat: "値が流れる行で、rivus が検出したが、caveat が付いた", silent_miss: "値が流れる行で、検出されず、uncertainty も付かなかった", uncertain_miss: "値が流れる行で、検出されず、uncertainty が付いた",
             false_positive: "値が流れない行で、rivus が検出した", uncertain_false_positive: "値が流れない行で、rivus が検出し、uncertainty が付いた", control_ok: "値が流れない行で、検出なし", implicit_reported: "implicit flow の行で、rivus が検出した", implicit_not_reported: "implicit flow の行で、rivus が検出しなかった"};
 # The classes from the heaviest failure to the lightest.
