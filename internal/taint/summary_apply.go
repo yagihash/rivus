@@ -415,6 +415,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			hopNotes := notes
 			if cc.in.IR.Go && s.eng.copiedParam(fn, *sr) {
 				hopNotes = withoutGoNote(notes)
+			} else if cc.goEnv != nil && s.eng.copiedFreeVar(cc.goEnv, fn, *sr) {
+				hopNotes = withoutBackgroundNote(notes)
 			}
 			call := newRec(s.eng.funcID(s.fn), desc, packPos(cc.in.Pos), nil, appendNote(hopNotes, fnote))
 			steps = cat(cat(steps, leaf(call)), sr.Steps)

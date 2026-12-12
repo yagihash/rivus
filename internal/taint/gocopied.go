@@ -23,7 +23,8 @@ const goNoteDetail = "the callee runs in another goroutine; the order of effects
 // copiedParam drops it where the sink reads a parameter that was a copy, at the point the summary is applied
 // (summary_apply.go), where the callee's parameter is known.
 
-// copiedParam reports whether the sink reach reads a parameter of fn that the `go` statement handed over as a copy.
+// copiedParam reports whether the sink reach reads a parameter of fn that the `go` statement handed over as a copy. Rust's
+// `thread::spawn` has the same judgement for the values a closure captured: copiedFreeVar (rustcopied.go).
 func (e *Engine) copiedParam(fn *sg.Func, sr SinkReach) bool {
 	el := sr.Elem
 	if sr.Field != "" || el.Kind != Param || el.Mods() != "" || int(el.Param) < 0 || int(el.Param) >= len(fn.Params) {

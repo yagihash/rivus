@@ -1,0 +1,18 @@
+# Rules of the thread_copy fixture: what a closure that `thread::spawn` runs captured, and whether the sink reads a copy of it.
+ruleset: rivus/rust-thread-copy@1
+
+sources:
+  - symbol: rust_thread_copy::source
+    labels: [user_input]
+  - symbol: rust_thread_copy::source_str
+    labels: [user_input]
+  - symbol: rust_thread_copy::source_bool
+    labels: [user_input]
+
+sinks:
+  - symbol: rust_thread_copy::sink
+    category: test
+  - symbol: rust_thread_copy::sink_str
+    category: test
+  - symbol: rust_thread_copy::sink_bool
+    category: test

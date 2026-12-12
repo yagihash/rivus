@@ -235,7 +235,7 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 		notes = append(notes, d)
 	}
 	if background {
-		notes = append(notes, s.pathNote(KindConcurrency, "the callback runs on its own; the order of effects is not modelled", cc.in.Pos))
+		notes = append(notes, s.pathNote(KindConcurrency, backgroundNoteDetail, cc.in.Pos))
 	}
 	for _, c := range cs {
 		fn := s.eng.prog.ByID[c.ID]
@@ -256,6 +256,9 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 			bindings = c.Make.Args
 		}
 		x := &callCtx{in: cc.in, args: args, roots: cc.roots, sym: cc.sym, rd: rd}
+		if row.Mode == model.CallModeGo {
+			x.goEnv = c.Env // copiedFreeVar judges the note of the callback by what the environment holds
+		}
 		s.applySummary(x, fn, bindings, notes, nil)
 	}
 }
