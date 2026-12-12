@@ -36,7 +36,7 @@ func TestDartDynamicCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := regexp.MustCompile(`(?m)^void (\w+)\(`).FindAllStringSubmatch(string(src), -1)
-	if len(names) < 22 {
+	if len(names) < 30 {
 		t.Fatalf("the case functions were not found: %d", len(names))
 	}
 	words := strings.Fields(dart)
@@ -143,18 +143,28 @@ func TestDartDynamicCalls(t *testing.T) {
 		}
 		byCaller[l.Caller[strings.LastIndex(l.Caller, "#")+1:]] = append(byCaller[l.Caller[strings.LastIndex(l.Caller, "#")+1:]], l)
 	}
-	// d.sinkIt(x) on a dynamic: a builtin call with no name of the method and no callee, so no edge reaches sinkIt (the typed call has one)
+	// d.sinkIt(x) on a dynamic: a call named by the method, with an edge to each method of that name (as the typed call has)
+	var named []call
+	for _, l := range byCaller["dynCallF"] {
+		if l.Name == "dart:core#dynamic.invoke" {
+			t.Errorf("dynCallF: a dart:core#dynamic.invoke where the method has a candidate: %+v", l)
+		}
+		if l.Callee != nil && strings.HasSuffix(l.Callee.ID, "Holder.sinkIt") {
+			named = append(named, l)
+		}
+	}
+	if len(named) != 1 || named[0].Kind != "interface" || named[0].Name != "dart:core#dynamic.sinkIt" {
+		t.Errorf("dynCallF: want one call dart:core#dynamic.sinkIt with an edge to Holder.sinkIt, got %+v", named)
+	}
+	// a name that no method has stays a builtin call with no callee
 	var inv []call
-	for _, l := range byCaller["dynCallMissF"] {
+	for _, l := range byCaller["dynUnknownRetF"] {
 		if l.Name == "dart:core#dynamic.invoke" {
 			inv = append(inv, l)
 		}
-		if l.Callee != nil && strings.HasSuffix(l.Callee.ID, "Holder.sinkIt") {
-			t.Errorf("dynCallMissF: an edge to sinkIt now: %+v", l)
-		}
 	}
 	if len(inv) != 1 || inv[0].Kind != "builtin" || inv[0].Callee != nil {
-		t.Errorf("dynCallMissF: want one builtin dart:core#dynamic.invoke without a callee, got %+v", inv)
+		t.Errorf("dynUnknownRetF: want one builtin dart:core#dynamic.invoke without a callee, got %+v", inv)
 	}
 	hasEdge := func(caller, callee string) (edge, implicit bool) {
 		for _, l := range byCaller[caller] {

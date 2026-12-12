@@ -379,5 +379,26 @@
     "to": 97,
     "pr": 1211,
     "reason": "thread::spawn の閉包の戻り値を JoinHandle へ運ぶ行(mode: go の ret)にしたので、join を通る流れが go の行の concurrency の注(順序は模さない)を持つようになり、match が match_caveat に移った(silent_miss・false_positive・uncertain_miss・control_ok は動かず、thread:ret の false_positive は 222→0)。ユーザーが 2026-12-12 21:3x JST に承認、#1211"
+  },
+  {
+    "file": "combos/dart-dyn.json",
+    "lang": "dart:dyn",
+    "side": "calls",
+    "metric": "extra",
+    "from": 0,
+    "to": 4010,
+    "pr": 1219,
+    "reason": "Dart の dynamic な受け手へのメソッドの呼び(d.m(x))を、同名メソッドを候補にした dynamic の呼びにした。名前だけで候補を引くので、正解にない同名メソッドへの辺が増えた(dynamic-call と dynamic-call:ret の extra の合計。同じ変更で calls の silent_miss 850→0・488→0、flow の silent_miss 376→0、false_positive 214→0)。ユーザーが 2026-12-12 23:3x JST に承認、#1219"
+  },
+  {
+    "file": "combos/dart-dyn.json",
+    "lang": "dart:dyn",
+    "program": "dynamic-call:ret",
+    "side": "flow",
+    "metric": "match",
+    "from": 201,
+    "to": 0,
+    "pr": 1219,
+    "reason": "Dart の dynamic な受け手へのメソッドの呼び(d.m(x))を、同名メソッドを候補にした dynamic の呼びにした。候補が複数になりうるので dynamic_dispatch の uncertainty がつき、match が同じ数だけ match_caveat に移った(match_caveat 0→201。silent_miss・false_positive・uncertain_miss・control_ok は悪くならない: false_positive 214→0)。ユーザーが 2026-12-12 23:3x JST に承認、#1219"
   }
 ]
