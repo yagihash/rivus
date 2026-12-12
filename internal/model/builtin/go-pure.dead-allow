@@ -71,3 +71,4 @@ time.Since | debt | the standard library: no cell of the zoo calls it yet
 time.Sleep | debt | the standard library: no cell of the zoo calls it yet
 time.Until | debt | the standard library: no cell of the zoo calls it yet
 (*os.File).WriteAt | not called: same shape as (*os.File).Write
+maps.clone | not called: it has no Go source (a linkname of the runtime), which only the body of maps.Clone in the standard library calls, and the zoo does not read the standard library; the std benchmark (bench-std) measures it

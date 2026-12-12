@@ -178,6 +178,9 @@ propagators:
     flows: [{from: recv, to: result0}]
   - symbol: os.TempDir
     pure: true
+  # maps.Clone is a call of the runtime's maps.clone (a linkname with no Go source), so the keys and the values of the argument are those of the copy.
+  - symbol: maps.clone
+    flows: [{from: arg0, to: result}]
   - symbol: bytes.Index
     pure: true
   - symbol: bytes.HasPrefix
