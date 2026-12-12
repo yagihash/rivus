@@ -34,6 +34,7 @@ fn main() {
     unmodeled::asm_writes_through_pointer();
     thread::spawn_join();
     thread::spawn_join_clean();
+    thread::spawn_join_drops_captured();
     lazy_bool::and_left();
     lazy_bool::or_left();
     lazy_bool::derived_eq_first_field();
