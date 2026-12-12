@@ -1,8 +1,6 @@
 package taint
 
 import (
-	"strings"
-
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -43,8 +41,7 @@ type cellOrder struct {
 	kills  map[killKey]bool       // memo of overwritten
 	cur    *sg.Instr              // the instruction being transferred (nil: not in one)
 	readAt *sg.Instr              // the load whose read is being made
-	callAt *sg.Instr              // the call of a closure whose summary is being applied: it reads the cells the closure captured
-	bodies map[string]bool        // the bodies of the coroutines this function makes (cellcoroutine.go; made when needed)
+	callAt *sg.Instr              // the call whose summary is being applied: it reads the cells a closure or a coroutine it is given captured
 }
 
 // cellWrites is what is known of the writes to one cell of the function.
@@ -83,9 +80,6 @@ func (s *state) initOrder() {
 				return
 			}
 		}
-	}
-	if strings.HasSuffix(s.fn.ID, "::assigned_after_poll") {
-		debugDump(s)
 	}
 	var cells map[Root]*cellWrites
 	for _, b := range s.fn.Blocks {
