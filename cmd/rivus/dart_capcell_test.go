@@ -86,7 +86,7 @@ func TestDartCapturedValuesCarriedByTheClosure(t *testing.T) {
 			switch {
 			case n == "pipeThenNameKnownC" && tc.quiet:
 				if seen[n] {
-					t.Errorf("%v: %s: found at -k 8 now: say so in lib/fields.dart", flags, n)
+					t.Errorf("%v: %s: found now: say so in lib/fields.dart", flags, n)
 				}
 			case !seen[n]:
 				t.Errorf("%v: %s: no finding: the case is a known false positive; if it is fixed, rename it to end in C", flags, n)
