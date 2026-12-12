@@ -44,11 +44,12 @@ nav.toc a { display: block; padding: 3px 0 3px 12px; color: var(--mute); text-de
 nav.toc a:hover { color: var(--ink); }
 nav.toc a:focus-visible { outline-offset: -3px; }
 @media (max-width: 2279px) {
-  :root { --stick: 42px; }
+  /* The height of the band: its link is 1.55em of line and .65em + .7em of padding, in the size of the text of nav.toc (--fs-s), plus the 1px rule; change the size and the band follows. */
+  :root { --stick: calc(var(--fs-s) * 2.9 + 1px); }
   body { display: block; }
   nav.toc { position: sticky; top: 0; z-index: 4; width: auto; padding: 0 20px; background: var(--paper); border-bottom: 1px solid var(--rule); overflow-x: auto; }
   nav.toc ul { display: flex; gap: 4px 20px; border-left: 0; white-space: nowrap; }
-  nav.toc a { padding: 9px 0 10px; line-height: 22px; }
+  nav.toc a { padding: .65em 0 .7em; line-height: 1.55; }
   main { margin: 0 auto; }
 }
 @media (max-width: 760px) { nav.toc { padding: 0 14px; } }

@@ -61,6 +61,7 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
 | ([$K[] | $sm[.]]) as $kv
 # The segments of the trend that cross a change of the way of counting (a line that is the first after it): see 数え方変更 in the table. Positions in $K.
 | ([range(1; $kn) | select($new[$K[.]] != $new[$K[. - 1]])]) as $cuts
+# A segment of the line is a step (it keeps the value of the point before until the next point, and changes there), because a point is kept only where the number changed: a slanted line would look like a number that changed little by little.
 # The points where rivus-bench is another commit than at the point before, even by a line that was left out between them: a vertical divider (the answers grow there, and the number may jump). Positions in $K.
 | ([range(1; $kn) as $j | select([range($K[$j - 1] + 1; $K[$j] + 1) | ($h[.].rivus_bench | sha) != ($h[. - 1].rivus_bench | sha)] | any) | $j]) as $bench
 # The chart is drawn in a unit box (x 0..1000, y 0..100 of the plot) that is stretched to the card; every text is HTML laid over it by percent, so that the stretch does not bend the letters.
@@ -97,7 +98,7 @@ end),
 ([$bench[] | "<g class=\"bn\"><line class=\"hit\" x1=\"\(px(.))\" y1=\"0\" x2=\"\(px(.))\" y2=\"100\"/><line class=\"ln bench\" x1=\"\(px(.))\" y1=\"0\" x2=\"\(px(.))\" y2=\"100\"/><title>rivus-bench " + ($h[$K[.]].rivus_bench | sha | .[0:7] | esc) + "</title></g>"] | join("")),
 (if $kn > 1 then
     ([0] + $cuts) as $b | ($cuts + [$kn]) as $e
-    | ([range(0; $b | length) as $k | [range($b[$k]; $e[$k])] | select(length > 1) | "<polyline class=\"ln\" points=\"" + (map("\(px(.)),\(py($kv[.]))") | join(" ")) + "\"/>"] | join(""))
+    | ([range(0; $b | length) as $k | [range($b[$k]; $e[$k])] | select(length > 1) | "<polyline class=\"ln\" points=\"" + (. as $L | ([$L[0] | "\(px(.)),\(py($kv[.]))"] + [$L[1:][] | "\(px(.)),\(py($kv[. - 1])) \(px(.)),\(py($kv[.]))"]) | join(" ")) + "\"/>"] | join(""))
     + ([$cuts[] | "<line class=\"ln cut\" x1=\"\(px(. - 1))\" y1=\"\(py($kv[. - 1]))\" x2=\"\(px(.))\" y2=\"\(py($kv[.]))\"><title>数え方変更</title></line>"] | join(""))
   else "" end),
 ([range(0; $kn) as $j | "<line class=\"dot\" x1=\"\(px($j))\" y1=\"\(py($kv[$j]))\" x2=\"\(px($j))\" y2=\"\(py($kv[$j]))\"><title>" + ($h[$K[$j]].rivus | sha | .[0:7] | esc) + ": " + ($kv[$j] | tostring) + "</title></line>"] | join("")),
