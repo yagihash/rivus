@@ -181,6 +181,14 @@ func newFieldConsts(p *sg.Program) *fieldConsts {
 		}
 	}
 	c.related = relatedTypes(p.IR)
+	// a method of a class that implements or extends a type of the SDK may be called by the SDK (Sink.add, Comparable.compareTo,
+	// Iterator.moveNext) with what no call we see passes
+	sdk := sdkSubtypes(p.IR)
+	for _, f := range p.Funcs {
+		if f.IR != nil && f.IR.Recv && len(f.IR.Params) > 0 && sdk[string(f.IR.Params[0].Type)] {
+			c.external[f] = true
+		}
+	}
 	// a store through a receiver that is not a class of the program (dynamic: the extractor writes `x.f = v` of a dynamic x as a store
 	// of the type dynamic) may write the field of any class: the name is not known
 	for k := range c.stores {
@@ -248,6 +256,37 @@ func (c *fieldConsts) scan(f *sg.Func, in *sg.Instr) {
 			c.callers[g] = append(c.callers[g], in)
 		}
 	}
+}
+
+// sdkSubtypes are the types that have a type of the SDK among the supertypes they extend, implement or mix in, directly or not
+// (`Object` is every class's, and says nothing).
+func sdkSubtypes(p *ir.Program) map[string]bool {
+	sup := map[string][]string{}
+	for _, t := range p.Types {
+		for _, s := range t.Supers {
+			sup[string(t.ID)] = append(sup[string(t.ID)], string(s))
+		}
+	}
+	out := map[string]bool{}
+	for _, t := range p.Types {
+		seen := map[string]bool{string(t.ID): true}
+		stack := []string{string(t.ID)}
+		for len(stack) > 0 && !out[string(t.ID)] {
+			x := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			for _, y := range sup[x] {
+				if strings.HasPrefix(y, "dart:") && y != "dart:core#Object" {
+					out[string(t.ID)] = true
+					break
+				}
+				if !seen[y] {
+					seen[y] = true
+					stack = append(stack, y)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // relatedTypes maps a type to itself, what it is a subtype of and what is a subtype of it: an object of a class may
