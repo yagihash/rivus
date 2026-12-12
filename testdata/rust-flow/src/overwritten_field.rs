@@ -14,3 +14,30 @@ pub fn overwritten_clean(n: i64) {
     let _ = n;
     sink(g); // @sink(none)
 }
+
+// The overwrite kills only what comes after it: an address that went through a copy and was handed to a callee or into the environment of a closure
+// before the overwrite lets the receiver read the source, so the flow stays.
+fn read_and_sink(p: &i64) {
+    sink(*p); // @sink(overwritten-call)
+}
+
+pub fn overwritten_after_call(n: i64) {
+    let mut s = Two { f: 10, g: source() }; // @source(overwritten-call)
+    let r = &s.g;
+    let r2 = r;
+    read_and_sink(r2);
+    s.g = 30;
+    let _ = n;
+}
+
+pub fn overwritten_after_closure(n: i64) {
+    let mut s = Two { f: 10, g: source() }; // @source(overwritten-closure)
+    let r = &s.g;
+    let r2 = r;
+    let c = move || {
+        sink(*r2); // @sink(overwritten-closure)
+    };
+    c();
+    s.g = 30;
+    let _ = n;
+}
