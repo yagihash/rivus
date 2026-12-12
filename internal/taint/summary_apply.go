@@ -198,6 +198,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					if o.Index == 0 && s.recvBoxed {
 						dsts = append(dsts, Loc{l.Root, l.Path + "/*" + o.Path})
 					}
+					dsts = append(dsts, s.aliasHeld(Loc{l.Root, l.Path + o.Path})...)
 				}
 			}
 			dsts = append(dsts, s.mapCallbackDsts(cc, o)...)
@@ -323,6 +324,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					w.setNotes(widenedNotes)
 				}
 				var wa *why
+				// a write that the callee cut already carries what it dropped: a cut here drops what is above it (noteCut)
+				s.inCutNames = oe.CutNames
 				for _, d := range dsts {
 					if ptrCut[d] && (isFuncElem(x.E) || selfCopy) {
 						// a function value in a cut cell is a closure stored there, and a cell copied into itself (`st.count = st.count`,
@@ -338,6 +341,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					}
 					s.add(d, x.E, w)
 				}
+				s.inCutNames = nil
 			}
 		}
 	}

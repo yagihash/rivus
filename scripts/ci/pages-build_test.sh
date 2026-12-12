@@ -56,7 +56,7 @@ for l in go dart; do
   grep -q "id=\"fl-$l\"" "$idx" || die "no filter for the language $l"
 done
 grep -q '<svg [^>]*aria-label="[^"]*"' "$idx" || die "no chart of the history"
-check "points of the history" "$(grep -o '<circle class="dot"' "$idx" | wc -l | tr -d ' ')" 2
+check "points of the history" "$(grep -o '<line class="dot"' "$idx" | wc -l | tr -d ' ')" 2
 check "rows of the table" "$(grep -o '<tr data-lang=' "$idx" | wc -l | tr -d ' ')" 4
 check "silent_miss of the headline" "$(grep -o 'class="num">[0-9]*' "$idx" | grep -o '[0-9]*$')" 1
 grep -q '<li class="k k-uncertain_miss[^>]*><span class="sw part"' "$idx" || die "no hatched mark in the list of classes"
@@ -167,13 +167,13 @@ grep -q 'combos-flow.*<th class="r k k-silent_miss" title="サイレントな見
 grep -q '<div class="mini" role="img" aria-label="サイレントな見逃し 1, 正しく検出 1">' "$cbi" || die "no band of a context"
 grep -q '正解が無い言語(rust)' "$cbi" || die "no note of the languages without truth"
 grep -q 'href="latest/combo-rows.tsv"' "$cbi" || die "no link to combo-rows.tsv"
-grep -q 'コミットごとの推移(1)' "$cbi" || die "no history of the combos"
+grep -q 'コミットごとの推移(1 / 1)' "$cbi" || die "no history of the combos"
 ! grep -q 'id="combos"' "$t/site/index.html" || die "a section of the combos without combos.json"
 # the history of the combos leaves out the lines without them
 mk "$t/cb2" cbcb; cp "$t/cb/combos.json" "$t/cb2/"
 cp "$t/sitecb/history.jsonl" "$t/hcb"; echo '{"rivus":"oldold","rivus_bench":"x","total":{"silent_miss":3},"langs":{"go":{"silent_miss":3}}}' > "$t/sitecb/history.jsonl"; cat "$t/hcb" >> "$t/sitecb/history.jsonl"
 scripts/ci/pages-build.sh "$t/cb2" "$t/sitecb" >/dev/null 2>&1 || die "a second artifact with combos.json failed"
-grep -q 'コミットごとの推移(2)</summary><table><thead><tr><th>rivus</th><th>rivus-bench</th><th>言語</th><th>向き</th><th class="r">行</th>' "$cbi" || die "the history of the combos does not have the two lines with them"
+grep -q 'コミットごとの推移(2 / 2)</summary>' "$cbi" || die "the history of the combos does not have the two lines with them"
 # a language name with special characters is escaped in the tables of the combos
 mk "$t/cbx" cbxx
 jq '.flow["a<b"] = .flow.go' "$t/cb/combos.json" > "$t/cbx/combos.json"
@@ -325,8 +325,9 @@ check "scale of coverage.json" "$(jq -c .scale.shapes[0].name "$t/site/coverage.
 check "schema is still 1" "$(jq .schema "$t/site/coverage.json")" 1
 grep -q 'id="scale"' "$t/site/index.html" || die "no section of the scale"
 grep -q 'class="sp"' "$t/site/index.html" || die "no chart of the scale"
-grep -q 'adds_total 400→800 2.05' "$t/site/index.html" || die "no ratio of the scale in the page"
-check "points of the history of silent_miss are unchanged" "$(grep -o '<circle class="dot"[^>]* r="5"' "$t/site/index.html" | wc -l | tr -d ' ')" 3
+grep -q '<span class="rt okr">adds_total 400→800 2.05 / 2.5</span>' "$t/site/index.html" || die "the cell of the ratios is not the one closest to its limit"
+grep -q '<div class="rl">adds_total <span class="okr">200→400 2</span> · <span class="okr">400→800 2.05</span> (≤ 2.5)</div></div></details>' "$t/site/index.html" || die "no line per metric of all ratios in the details"
+check "points of the history of silent_miss: the same number is left out" "$(sed -n '/id="trend"/,/コミットごとの内訳/p' "$t/site/index.html" | grep -o '<line class="dot"' | wc -l | tr -d ' ')" 2
 # a second run with the same commit does not add a line, and the page stays
 scripts/ci/pages-build.sh "$t/sc" "$t/site" >/dev/null 2>&1 || die "rerun with a scale failed"
 check "lines after a rerun with a scale" "$(wc -l < "$t/site/history.jsonl" | tr -d ' ')" 3
@@ -357,7 +358,7 @@ mkdir -p "$t/site11"
 echo '{"rivus":"oldold","rivus_bench":"31287a9595db55b5cf791989b62f73924f28d43e","total":{"silent_miss":3},"langs":{"go":{"silent_miss":3}}}' > "$t/site11/history.jsonl"
 mk "$t/c1" nnnn
 scripts/ci/pages-build.sh "$t/c1" "$t/site11" >/dev/null 2>&1 || die "an old history without calls failed"
-check "calls in the trend (the old line has none)" "$(sed -n '/id="calls"/,$p' "$t/site11/index.html" | grep -o 'コミットごとの推移(1)' | wc -l | tr -d ' ')" 1
+check "calls in the trend (the old line has none)" "$(sed -n '/id="calls"/,$p' "$t/site11/index.html" | grep -o 'コミットごとの推移(2 / 2)' | wc -l | tr -d ' ')" 1
 # no calls, a calls.json without a line, and calls measured at another commit than the flow stop the build
 mk "$t/nc" oooo; rm "$t/nc/calls.json"
 ! scripts/ci/pages-build.sh "$t/nc" "$t/siteX1" >/dev/null 2>&1 || die "an artifact without calls.json passed"
@@ -414,5 +415,37 @@ grep -q 'href="latest/axes/rows.tsv"' "$axi" || die "no link to axes/rows.tsv"
 grep -q 'まだ正解のない言語: dart' "$axi" || die "the language with no ground truth is not said"
 printf '[]\n' > "$t/ax/axes/axes.json"
 ! scripts/ci/pages-build.sh "$t/ax" "$t/siteax2" >/dev/null 2>&1 || die "an axes.json without axes passed"
+
+# The trend draws only the points where the number changed (and the first and the latest), and a vertical divider where rivus-bench changed; history.jsonl keeps every line.
+# Lines: r1..r3 (3, bench B1), r4 (3, bench B2: a divider, no point), r5 and r6 (5), then the artifact (1, another bench). Points: r1, r5, the artifact.
+mk "$t/pt" r7
+mkdir -p "$t/sitept"
+: > "$t/sitept/history.jsonl"
+for e in "r1 B1 3" "r2 B1 3" "r3 B1 3" "r4 B2 3" "r5 B2 5" "r6 B2 5"; do
+  set -- $e
+  echo '{"rivus":"'$1'","rivus_bench":"'$2'","total":{"silent_miss":'$3',"implicit_reported":0},"langs":{"go":{"silent_miss":'$3'}}}' >> "$t/sitept/history.jsonl"
+done
+scripts/ci/pages-build.sh "$t/pt" "$t/sitept" >/dev/null 2>&1 || die "a history with plateaus failed"
+check "history.jsonl keeps every line" "$(wc -l < "$t/sitept/history.jsonl" | tr -d ' ')" 7
+check "points of the trend: the same number is left out" "$(sed -n '/id="trend"/,/コミットごとの内訳/p' "$t/sitept/index.html" | grep -o '<line class="dot"' | wc -l | tr -d ' ')" 3
+check "dividers where rivus-bench changed" "$(grep -o '<line class="ln bench"' "$t/sitept/index.html" | wc -l | tr -d ' ')" 2
+check "title of the first divider" "$(grep -o '<title>rivus-bench [^<]*' "$t/sitept/index.html" | sed 's/.*bench //' | head -1)" B2
+grep -q 'class="now"' "$t/sitept/index.html" || die "no latest value at the end of the line"
+grep -q 'viewBox="0 0 1000 100" preserveAspectRatio="none"' "$t/sitept/index.html" || die "the trend is not stretched to the card"
+! grep -o '<svg[^>]*preserveAspectRatio="none".*</svg>' "$t/sitept/index.html" | grep -q '<text' || die "text inside the stretched svg" 
+grep -q '全 7 コミットのうち 3 点' "$t/sitept/index.html" || die "the trend does not say how many points of how many lines"
+# no divider when rivus-bench is the same at every point
+check "no divider with one bench" "$(grep -o '<line class="ln bench"' "$t/site/index.html" | wc -l | tr -d ' ')" 0
+# the table of the details still has every line
+check "the table of the details has every line" "$(grep -o 'コミットごとの内訳(7)' "$t/sitept/index.html" | wc -l | tr -d ' ')" 1
+# the tables of the calls and the combos leave out the rows of the same numbers: the lines of go below (the same numbers) are c2 and c3 are left out, the artifact (another number) and dart (one line) stay
+mkdir -p "$t/sitecs"
+for r in 1 2 3; do
+  echo '{"rivus":"c'$r'","rivus_bench":"B","total":{"silent_miss":1,"implicit_reported":0},"langs":{"go":{"silent_miss":1}},"calls":{"rivus":"c'$r'","rivus_bench":"B","langs":{"go":{"lines":9,"edge":5}}}}' >> "$t/sitecs/history.jsonl"
+done
+mk "$t/cs" c4
+scripts/ci/pages-build.sh "$t/cs" "$t/sitecs" >/dev/null 2>&1 || die "calls history with plateaus failed"
+grep -q 'コミットごとの推移(' "$t/sitecs/index.html" || die "no history of the calls"
+check "calls history: rows left out (kept / all)" "$(sed -n '/id="calls"/,$p' "$t/sitecs/index.html" | grep -o 'コミットごとの推移([0-9]* / [0-9]*)' | head -1)" 'コミットごとの推移(3 / 5)'
 
 echo "pages-build_test: ok" >&2

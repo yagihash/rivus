@@ -19,6 +19,7 @@ func (s *state) ptrCutMirror(c Loc, cutNames []string, add func(Loc)) {
 	if len(s.ptrAlias) == 0 || s.eng.prog.HasEnv && !isDartFunc(s.fn.ID) { // (not Rust)
 		return
 	}
+	cutNames = fieldNames(cutNames)
 	for _, n := range cutNames {
 		if n == "" {
 			return

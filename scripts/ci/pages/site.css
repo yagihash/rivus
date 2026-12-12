@@ -81,9 +81,30 @@ thead th { position: sticky; top: 0; background: var(--paper); border-bottom: 2p
 .trend text { fill: var(--mute); font-size: 11px; font-family: system-ui, sans-serif; }
 .trend .ln { fill: none; stroke: var(--silent_miss); stroke-width: 2.5; stroke-linejoin: round; }
 .trend .ln.cut { stroke-dasharray: 5 4; }
+.trend .ln.bench { stroke: var(--mute); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+.trend .benchlab { fill: var(--mute); font-size: 10px; }
 .trend .cutlab { fill: var(--ink); font-size: 11px; }
 .trend .dot { fill: var(--silent_miss); stroke: var(--card); stroke-width: 2; }
 .trend .lab { fill: var(--silent_miss); font-weight: 700; font-size: 12px; }
+.trend .tg { display: grid; grid-template-columns: 3.2em 1fr 3.6em; height: 300px; margin-top: 8px; }
+.trend .tg .in { position: absolute; top: 30px; bottom: 34px; left: 0; right: 0; }
+.trend .tg .pc .in { left: 24px; right: 24px; }
+.trend .tg > div { position: relative; }
+.trend .tg svg { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; overflow: visible; }
+.trend .tg .ax { vector-effect: non-scaling-stroke; }
+.trend .tg .ln { vector-effect: non-scaling-stroke; }
+.trend .tg .ln.bench { stroke: var(--rule); stroke-width: 1; stroke-dasharray: 3 4; }
+.trend .tg .hit { stroke: transparent; stroke-width: 12; vector-effect: non-scaling-stroke; }
+.trend .tg .dot { fill: none; stroke: var(--silent_miss); stroke-width: 10; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.trend .tg span { position: absolute; font-size: 14px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.trend .tg .yc span { right: 8px; transform: translateY(-50%); color: var(--mute); }
+.trend .tg .lab { transform: translate(-50%, calc(-100% - 12px)); color: var(--silent_miss); font-weight: 700; }
+.trend .tg .now { left: 10px; transform: translateY(-50%); color: var(--silent_miss); font-weight: 700; font-size: 18px; }
+.trend .tg .cutlab { transform: translate(-50%, calc(-100% - 10px)); color: var(--ink); }
+.trend .tg .xl { top: calc(100% + 10px); color: var(--mute); font-family: ui-monospace, monospace; }
+.trend .tg .xl.s { left: 0; }
+.trend .tg .xl.e { right: 0; }
+@media (max-width: 760px) { .trend .tg { height: 240px; } }
 .up { color: var(--silent_miss); font-weight: 600; } .down { color: var(--match); font-weight: 600; }
 .mini { display: flex; height: 12px; width: 100%; min-width: 120px; gap: 1px; }
 .mini i { display: block; background: var(--c); }
@@ -127,6 +148,13 @@ footer { margin-top: 48px; color: var(--mute); font-size: 14px; }
 .trend table.scale .spv { flex: none; min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
 .trend > table.scale td:nth-child(n+4) { width: 22%; }
 .trend .ngr { color: var(--silent_miss); font-weight: 700; }
+.trend table.scale .nearr { color: var(--silent_miss); }
+.trend table.scale td:nth-child(3) { white-space: nowrap; }
+.trend table.scale td:nth-child(3) > .rt { display: inline-block; vertical-align: middle; line-height: 30px; font-variant-numeric: tabular-nums; }
+.trend table.scale details.rd { display: inline-block; vertical-align: top; margin-left: 8px; line-height: 30px; }
+.trend table.scale details.rd > summary { display: inline-block; cursor: pointer; color: var(--mute); }
+.trend table.scale details.rd > div { line-height: 1.5; padding-bottom: 4px; }
+.trend table.scale details.rd .rl { white-space: nowrap; }
 /* the section of the combos (combos.jq): a table per measurement, the rows of a language start with a rule and end with their total */
 .trend h3 { margin: 4px 0 6px; }
 .trend h3 ~ h3 { margin-top: 28px; }
