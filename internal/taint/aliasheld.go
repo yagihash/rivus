@@ -61,7 +61,13 @@ func (s *state) isAliasCall(in *sg.Instr) bool {
 
 // envCopyParams are the local cells that hold, whole, a parameter that is the environment of a closure taken by value (the function
 // that `thread::spawn` runs: Rust moves the captured values into a local of the closure body, and the body writes through them
-// there), with the index of that parameter. Nothing when the program has no model that hands back the storage of an argument.
+// there), with the index of that parameter.
+//
+// It takes effect when both hold: a loaded model has a flow with alias (aliasArgs is not empty: the condition is about the
+// models, not the language), and the function stores a whole parameter of the function class into an alloc (a valStores entry,
+// for a function value holds pointers) that has a root in paramRoot. The code does not look at the language: any function whose
+// entry copies its environment parameter into a local this way is taken, which is the shape of a Rust closure body (and of
+// whatever other front end lowers a closure the same way); with no such model it returns nil.
 //
 // A write below such a cell is a write below the parameter as far as the caller is concerned: the environment is moved, so no one
 // reads the copy, but a pointer in it (an `Arc` that the closure captured) points to storage that the caller reads through another

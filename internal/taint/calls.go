@@ -30,6 +30,8 @@ type callCtx struct {
 	noResult bool
 	// cellCands: the cell of the called value gave candidates (applyFuncCells), so the call is told apart from one that nothing is known of
 	cellCands bool
+	// goEnv: the alloc of the environment of the closure (Rust) that a callback of mode go runs, nil for the others
+	goEnv *sg.Value
 }
 
 // argv lists the operands in parameter order (receiver first).
