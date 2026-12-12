@@ -40,6 +40,8 @@ fn main() {
     lazy_bool::derived_eq_first_field();
     lazy_bool::and_clean();
     overwritten_field::overwritten_clean(1);
+    overwritten_field::overwritten_after_call(1);
+    overwritten_field::overwritten_after_closure(1);
     lazy_bool::guard_written_clean();
     elem_field::iter_mut_field();
     elem_field::iter_mut_in_callee();
