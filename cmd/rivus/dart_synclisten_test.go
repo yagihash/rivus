@@ -1,0 +1,127 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// The callback of Stream.listen of a controller that is made with `sync: true` is called by its add
+// (testdata/dart/cases/synclisten): the edge of the call graph is at the add, and the listen has none. In every other shape
+// (the default controller, `sync: false` or a variable, a controller that a parameter holds, a callback of onCancel, an add
+// before the listen) the edge stays at the listen and the add has none.
+func TestDartGraphCallsSyncListen(t *testing.T) {
+	t.Parallel()
+	dart := os.Getenv("RIVUS_DART")
+	if dart == "" {
+		skipOrFail(t, "RIVUS_DART")
+	}
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "dart", "cases", "synclisten"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	extractor, err := filepath.Abs(filepath.Join("..", "..", "extractor", "dart"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	words := strings.Fields(dart)
+	if _, err := os.Stat(filepath.Join(dir, ".dart_tool", "package_config.json")); err != nil {
+		get := exec.Command(words[0], append(append([]string{}, words[1:]...), "pub", "get", "--offline")...)
+		get.Dir = dir
+		if out, err := get.CombinedOutput(); err != nil {
+			t.Fatalf("pub get: %v\n%s", err, out)
+		}
+	}
+	cmd := exec.Command(words[0], append(append([]string{}, words[1:]...), "run", "bin/rivus_dart.dart", dir)...)
+	cmd.Dir = extractor
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	stream, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("the extractor failed: %v\n%s", err, stderr.String())
+	}
+	tmp := t.TempDir()
+	irFile := filepath.Join(tmp, "synclisten.jsonl")
+	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rules := filepath.Join(tmp, "rules.yaml")
+	if err := os.WriteFile(rules, []byte("ruleset: t/synclisten@1\nsources:\n  - symbol: package:synclisten/main.dart#nothing\n    labels: [user_input]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// the edges that the taint analysis finds are written by analyze (index has no analysis)
+	var outs [][]byte
+	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
+		db := filepath.Join(tmp, "g"+strconv.Itoa(len(outs))+".db")
+		args := append([]string{"analyze", "-ir", irFile, "-rules", rules, "-no-project-rules", "-graph", db}, flags...)
+		c := exec.Command(binary, args...)
+		c.Dir = tmp
+		out, err := c.Output()
+		if err = notFailedIf(err, false); err != nil {
+			t.Fatalf("analyze %v: %v\n%s", flags, err, out)
+		}
+		outs = append(outs, runIn(t, binary, tmp, nil, "graph", "calls", "-graph", db))
+	}
+	if string(outs[0]) != string(outs[1]) {
+		t.Errorf("the call graph depends on -numeric-taint")
+	}
+	out := outs[0]
+	calls := parseCalls(t, out)
+
+	src, err := os.ReadFile(filepath.Join(dir, "lib", "main.dart"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(src), "\n")
+	// the line of the first call of what (a name) in the function fn
+	lineIn := func(fn, what string) int {
+		in := false
+		for i, l := range lines {
+			if strings.HasPrefix(l, "void "+fn+"(") {
+				in = true
+			} else if in && strings.HasPrefix(l, "}") {
+				break
+			} else if in && strings.Contains(l, what) {
+				return i + 1
+			}
+		}
+		t.Fatalf("%s: no %q", fn, what)
+		return 0
+	}
+	// the callee ids (short) of the call of the name at the line
+	calleesAt := func(line int, name string) (ids []string, found bool) {
+		for _, l := range calls {
+			if !strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") || !strings.HasSuffix(l.Name, name) {
+				continue
+			}
+			found = true
+			if l.Callee != nil {
+				ids = append(ids, l.Callee.ID[strings.LastIndex(l.Callee.ID, "#")+1:])
+			}
+		}
+		return ids, found
+	}
+	for _, c := range []struct{ fn, callee string }{
+		{"localSyncF", "localSyncF$1"},
+		{"copySyncF", "copySyncF$1"},
+		{"lamRefF", "handle"},
+	} {
+		if ids, found := calleesAt(lineIn(c.fn, ".add("), "StreamController.add"); !found || len(ids) != 1 || ids[0] != c.callee {
+			t.Errorf("%s: the add calls %v (found %v), want %s\n%s", c.fn, ids, found, c.callee, out)
+		}
+		if ids, found := calleesAt(lineIn(c.fn, ".listen("), "Stream.listen"); !found || len(ids) != 0 {
+			t.Errorf("%s: the listen keeps the edge: %v (found %v)\n%s", c.fn, ids, found, out)
+		}
+	}
+	for _, fn := range []string{"defaultC", "syncFalseC", "syncVarC", "paramC", "callbackC", "addBeforeC"} {
+		if ids, found := calleesAt(lineIn(fn, ".add("), "StreamController.add"); !found || len(ids) != 0 {
+			t.Errorf("%s: the add has an edge: %v (found %v)\n%s", fn, ids, found, out)
+		}
+		if ids, found := calleesAt(lineIn(fn, ".listen("), "Stream.listen"); !found || len(ids) != 1 {
+			t.Errorf("%s: the listen lost its edge: %v (found %v)\n%s", fn, ids, found, out)
+		}
+	}
+}

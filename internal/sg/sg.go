@@ -105,6 +105,13 @@ type Instr struct {
 
 	// For a call:
 	Callee *ir.Callee
+	// ArgNames are the names of the named parameters that the operands are for (ir.Instr.ArgNames), for Dart.
+	ArgNames []string
+	// ListenerIDs are the functions that a call of StreamController.add calls in the same function, as the listeners of a
+	// controller that is read to be sync (SetAddListeners, after the analysis); ListenMoved says that a call of
+	// Stream.listen has its edges there, so the graph does not give them to the listen as well.
+	ListenerIDs []ir.FuncID
+	ListenMoved bool
 	// Static is the function a static call, or a call of a closure made
 	// right there, reaches; StaticID is its ID even when it has no body.
 	Static   *Func

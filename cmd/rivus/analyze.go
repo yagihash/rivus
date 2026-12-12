@@ -151,6 +151,13 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		for in, ids := range eng.FuncSpecOnlyCalls(general) {
 			graph.SetCallMoreCallees(in, ids)
 		}
+		adds, moved := eng.SyncListenEdges()
+		for in, ids := range adds {
+			graph.SetAddListeners(in, ids)
+		}
+		for in := range moved {
+			graph.SetListenMoved(in)
+		}
 		if err := o.afterRead(l, rules, st, graph, bodies); err != nil {
 			return nil, err
 		}

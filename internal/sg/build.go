@@ -394,7 +394,7 @@ func (b *builder) buildInstrs() {
 					continue
 				}
 			}
-			in := &Instr{Op: irin.Op, IR: b.prog.infoOf(irin), IRBlock: bi, IRIndex: ii, Pos: irin.Pos, AddrPos: irin.AddrPos, Callee: irin.Callee}
+			in := &Instr{Op: irin.Op, IR: b.prog.infoOf(irin), IRBlock: bi, IRIndex: ii, Pos: irin.Pos, AddrPos: irin.AddrPos, Callee: irin.Callee, ArgNames: irin.ArgNames}
 			for k := range irin.Dsts {
 				in.Dsts = append(in.Dsts, b.values[valueKey{bi, ii, k}])
 			}
