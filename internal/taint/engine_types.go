@@ -110,6 +110,9 @@ type Engine struct {
 	anyPause      atomic.Bool
 	fieldSyncOnce sync.Once
 	fieldSyncMap  map[string]bool
+	// fieldClassOnce, fieldClassMap: the type that stands for each class family in a field key (fieldClassOf)
+	fieldClassOnce sync.Once
+	fieldClassMap  map[string]string
 	// specCalls is the same for the analyses with function values given (funcspec.go), kept apart from cellCalls
 	specCalls sync.Map
 	// specs are the analyses of a function with function values given (funcspec.go), and specUsers, for a function whose
