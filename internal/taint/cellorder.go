@@ -84,7 +84,7 @@ func (s *state) initOrder() {
 			}
 		}
 	}
-	if strings.Contains(s.fn.ID, "assigned_after_poll") {
+	if strings.HasSuffix(s.fn.ID, "::assigned_after_poll") {
 		debugDump(s)
 	}
 	var cells map[Root]*cellWrites
