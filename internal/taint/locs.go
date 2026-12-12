@@ -283,6 +283,9 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 			}
 		}
 	case ir.OpCopy:
+		if asyncHolder(v) && len(in.Args) == 1 && asyncHolder(in.Args[0]) {
+			return append(ownRoot, s.locs(in.Args[0])...)
+		}
 		// A copy of a pointer is the same pointer: what is written through
 		// one is read through the other.
 		if pointerLike(v) && pointerLike(in.Args[0]) {

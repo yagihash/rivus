@@ -195,3 +195,115 @@ void methRefC() {
   m.start();
   m.put(source());
 }
+
+// the shape of a program: the stream is kept in a variable, the subscription is used, and the controller is copied to a variable
+class Writer {
+  final StreamController<String> dl = StreamController<String>(sync: true);
+  late final Future<void> written;
+
+  Writer() {
+    final Stream<String> lines = dl.stream;
+    final StreamSubscription<String> sub = lines.listen(writeDead);
+    written = sub.asFuture<void>();
+  }
+
+  void writeDead(String line) {
+    sink(line);
+  }
+
+  void deadLetter(String s) {
+    final StreamController<String> ctl = dl;
+    ctl.add('x|$s');
+  }
+}
+
+void copiedF() {
+  Writer().deadLetter(source());
+}
+
+class VCopy {
+  final StreamController<String> dl = StreamController<String>();
+  late final Future<void> written;
+
+  VCopy() {
+    dl.stream.listen(w);
+  }
+
+  void w(String line) {
+    sink(line);
+  }
+
+  void put(String s) {
+    final StreamController<String> ctl = dl;
+    ctl.add(s);
+  }
+}
+
+void vVCopyF() {
+  VCopy().put(source());
+}
+
+class VLines {
+  final StreamController<String> dl = StreamController<String>();
+  late final Future<void> written;
+
+  VLines() {
+    final Stream<String> lines = dl.stream;
+    lines.listen(w);
+  }
+
+  void w(String line) {
+    sink(line);
+  }
+
+  void put(String s) {
+    dl.add(s);
+  }
+}
+
+void vVLinesF() {
+  VLines().put(source());
+}
+
+class VSub {
+  final StreamController<String> dl = StreamController<String>();
+  late final Future<void> written;
+
+  VSub() {
+    final sub = dl.stream.listen(w);
+    written = sub.asFuture<void>();
+  }
+
+  void w(String line) {
+    sink(line);
+  }
+
+  void put(String s) {
+    dl.add(s);
+  }
+}
+
+void vVSubF() {
+  VSub().put(source());
+}
+
+class VInterp {
+  final StreamController<String> dl = StreamController<String>();
+  late final Future<void> written;
+
+  VInterp() {
+    dl.stream.listen(w);
+  }
+
+  void w(String line) {
+    sink(line);
+  }
+
+  void put(String s) {
+    dl.add('x|$s');
+  }
+}
+
+void vVInterpF() {
+  VInterp().put(source());
+}

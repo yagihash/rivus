@@ -66,7 +66,7 @@ func TestDartFieldControllerReachesItsListener(t *testing.T) {
 		for _, f := range rep.Findings {
 			seen[f.Source.Func[strings.LastIndex(f.Source.Func, "#")+1:]] = true
 		}
-		for _, n := range []string{"ctorMethodRefF", "ctorLamF", "lambdaF", "methRefF", "sameMethodF", "addFirstF", "twoF", "localF"} {
+		for _, n := range []string{"ctorMethodRefF", "ctorLamF", "lambdaF", "methRefF", "sameMethodF", "addFirstF", "twoF", "localF", "copiedF", "vVCopyF", "vVLinesF", "vVSubF", "vVInterpF"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
 			}
