@@ -15,7 +15,9 @@ func implicitOf(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 		return nil, false
 	}
 	if len(in.ListenerIDs) > 0 {
-		return in.ListenerIDs, false // the call of add of a sync controller that calls its listeners
+		// the call of add of a sync controller that calls its listeners; when the listen is in another method, that it was made before
+		// the add is not known: the call says that it may call more (unknown)
+		return in.ListenerIDs, in.ListenerUnordered
 	}
 	if in.ListenMoved {
 		return nil, false // a listen whose callback is called at the add (the taint analysis moved the edge)

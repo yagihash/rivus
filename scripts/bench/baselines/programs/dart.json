@@ -35,8 +35,8 @@
         "silent_miss": 0,
         "implicit_no_edge": 0,
         "edge": 64,
-        "implicit_edge": 1,
-        "extra": 7
+        "implicit_edge": 2,
+        "extra": 6
       },
       "flow_default": {
         "silent_miss": 0,

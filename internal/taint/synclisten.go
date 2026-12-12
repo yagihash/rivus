@@ -2,6 +2,7 @@ package taint
 
 import (
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -36,11 +37,15 @@ func (s *state) noteStreamCall(cc *callCtx) {
 	if cc.recv == nil || (cc.sym != streamListen && cc.sym != streamControllerAdd) || s.inDep() {
 		return
 	}
-	ctl := s.controllerOf(cc.recv)
-	if ctl == nil {
-		return
+	var key any = s.controllerOf(cc.recv)
+	if key.(*sg.Value) == nil {
+		fk := s.fieldKeyOf(cc.recv)
+		if fk == "" {
+			return
+		}
+		key = fk
 	}
-	v, _ := s.eng.streamCtl.LoadOrStore(ctl, &streamCtl{listens: map[*sg.Instr][]string{}, adds: map[*sg.Instr]bool{}})
+	v, _ := s.eng.streamCtl.LoadOrStore(key, &streamCtl{listens: map[*sg.Instr][]string{}, adds: map[*sg.Instr]bool{}})
 	rec := v.(*streamCtl)
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
@@ -70,10 +75,19 @@ func (s *state) noteStreamCall(cc *callCtx) {
 // notePause records a call of pause on a subscription: add does not call the listener of a paused subscription, so the
 // controller of the listen that made it is not read to be sync. The pause is not modelled, so this is called for every call.
 func (s *state) notePause(cc *callCtx) {
-	if cc.recv == nil || cc.sym != subscriptionPause || s.inDep() {
+	if cc.sym != subscriptionPause || s.inDep() {
 		return
 	}
-	s.eng.pausedSubs.Store(throughCopies(cc.recv), true)
+	if cc.recv == nil {
+		s.eng.anyPause.Store(true)
+		return
+	}
+	sub := throughCopies(cc.recv)
+	s.eng.pausedSubs.Store(sub, true)
+	if sub.Instr == nil || sub.Instr.Op != ir.OpCall || sub.Instr.Callee == nil || sub.Instr.Callee.Symbol != streamListen {
+		// a subscription that was not made by a listen of this function (a field, a parameter): which controller it belongs to is not known
+		s.eng.anyPause.Store(true)
+	}
 }
 
 // controllerOf is the value of the constructor of the one controller that v refers to, when it is made in this function and is
@@ -121,11 +135,13 @@ func syncController(in *sg.Instr) bool {
 }
 
 // SyncListenEdges are, after Run, the calls of add of a sync controller with the functions that they call (sorted), and the calls
-// of listen whose edges are at those calls of add.
-func (e *Engine) SyncListenEdges() (adds map[*sg.Instr][]string, moved map[*sg.Instr]bool) {
+// of listen whose edges are at those calls of add. unordered are the adds of a controller held in a field, whose listen is in
+// another method: whether the listen comes before the add is not known, so the edge says that it may not be called.
+func (e *Engine) SyncListenEdges() (adds map[*sg.Instr][]string, moved, unordered map[*sg.Instr]bool) {
+	unordered = map[*sg.Instr]bool{}
 	adds = map[*sg.Instr][]string{}
 	moved = map[*sg.Instr]bool{}
-	e.streamCtl.Range(func(_, v any) bool {
+	e.streamCtl.Range(func(k, v any) bool {
 		rec := v.(*streamCtl)
 		rec.mu.Lock()
 		defer rec.mu.Unlock()
@@ -134,11 +150,21 @@ func (e *Engine) SyncListenEdges() (adds map[*sg.Instr][]string, moved map[*sg.I
 				return true
 			}
 		}
+		fieldCtl := false
+		if _, ok := k.(string); ok {
+			// a controller held in a field: it is read when every store of the field makes a sync controller, and no
+			// subscription is paused anywhere (the subscription may be kept in another field)
+			if e.anyPause.Load() || !e.fieldSync()[k.(string)] {
+				return true
+			}
+			fieldCtl = true
+		}
 		for add := range rec.adds {
 			set := map[string]bool{}
 			var from []*sg.Instr
 			for l, ids := range rec.listens {
-				if !reaches(l, add) {
+				// the order of the listen and the add in different methods is not known: the edge is made, and says so
+				if !fieldCtl && !reaches(l, add) {
 					continue
 				}
 				from = append(from, l)
@@ -155,13 +181,16 @@ func (e *Engine) SyncListenEdges() (adds map[*sg.Instr][]string, moved map[*sg.I
 			}
 			sort.Strings(ids)
 			adds[add] = ids
+			if fieldCtl {
+				unordered[add] = true
+			}
 			for _, l := range from {
 				moved[l] = true
 			}
 		}
 		return true
 	})
-	return adds, moved
+	return adds, moved, unordered
 }
 
 // reaches says that the control flow can go from the call a to the call b in their function (b after a in the block, or in a
@@ -188,4 +217,62 @@ func reaches(a, b *sg.Instr) bool {
 		work = append(work, blk.Succs...)
 	}
 	return false
+}
+
+// fieldKeyOf is the key of the field that the controller v is read from, "<type of the object>\x00<field>": the same in every
+// method of the class, so a listen in one method and an add in another meet. "" when v is not one field of one object that a
+// parameter or an allocation stands for.
+func (s *state) fieldKeyOf(v *sg.Value) string {
+	key := ""
+	for _, l := range s.locs(v) {
+		r := l.Root.V
+		field := strings.TrimPrefix(l.Path, "/")
+		if field == "" || r == nil || r.Type == "" || strings.ContainsAny(field, "/.*[]~") {
+			continue
+		}
+		if r.Instr != nil && r.Instr.Op != ir.OpAlloc {
+			continue
+		}
+		k := string(r.Type) + "\x00" + field
+		if key != "" && key != k {
+			return ""
+		}
+		key = k
+	}
+	return key
+}
+
+// fieldSync says, for each field key, that the controller of the field is read to be sync: the field is stored at least once
+// in the project, and every store gives the value of a constructor of a sync controller (a store of anything else, a parameter
+// or another call, makes it not read). It is made once, after Run.
+func (e *Engine) fieldSync() map[string]bool {
+	e.fieldSyncOnce.Do(func() {
+		e.fieldSyncMap = map[string]bool{}
+		for _, f := range e.prog.Funcs {
+			if f.Dep {
+				continue
+			}
+			for _, b := range f.Blocks {
+				for _, in := range b.Instrs {
+					if in.Op != ir.OpFieldStore || len(in.Args) != 2 || in.IR == nil || in.Args[0] == nil || in.Args[0].Type == "" {
+						continue
+					}
+					k := string(in.Args[0].Type) + "\x00" + in.IR.Field
+					ok := false
+					if v := in.Args[1]; v != nil {
+						if c := throughCopies(v); c.Instr != nil && c.Instr.Op == ir.OpCall && c.Instr.Callee != nil &&
+							(c.Instr.Callee.Symbol == streamControllerNew || c.Instr.Callee.Symbol == streamControllerBroadcast) {
+							ok = syncController(c.Instr)
+						}
+					}
+					if prev, seen := e.fieldSyncMap[k]; !seen {
+						e.fieldSyncMap[k] = ok
+					} else {
+						e.fieldSyncMap[k] = prev && ok
+					}
+				}
+			}
+		}
+	})
+	return e.fieldSyncMap
 }
