@@ -225,7 +225,6 @@ fn main() {
         // the thread of Scope::spawn is joined, and join hands back what its closure returned (thread::scope is in uncheckedCalls)
         let rec = Mutex::new(Rec::default());
         let got = std::thread::scope(|sc| {
-            rec.lock().unwrap().see(&[]);
             sc.spawn(|| {
                 rec.lock().unwrap().see(&[]);
                 s("Ж")
