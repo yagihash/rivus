@@ -63,9 +63,14 @@ func (g *syncListenGraph) calleesAt(line int, name string) (ids []string, found 
 	return ids, found
 }
 
-// edgesAt is how many callees the call of the name at the line has.
+// edgesAt is how many callees the call of the name at the line has. A call that is not in the graph fails the test, so that
+// an expected 0 is not met by a call that has gone.
 func (g *syncListenGraph) edgesAt(line int, name string) int {
-	ids, _ := g.calleesAt(line, name)
+	g.t.Helper()
+	ids, found := g.calleesAt(line, name)
+	if !found {
+		g.t.Fatalf("the call of %s is not in the graph at line %d\n%s", name, line, g.out)
+	}
 	return len(ids)
 }
 
