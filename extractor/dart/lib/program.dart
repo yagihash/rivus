@@ -232,18 +232,21 @@ class Program {
   /// any class that is read, that takes the arguments of the call ([positional] of them, and the names [named] of the named
   /// ones). Nothing says which class the receiver is, so the name is all there is to go by (a method of another class with the
   /// same name is a candidate too: that is the price of finding the one that is called). A private name is only reached from its own
-  /// library ([from]).
+  /// library ([from]). When the classes that the receiver was before it became `dynamic` are known ([receivers]: dynamicReceiverClasses),
+  /// only the methods of those classes, of their supertypes and of their subtypes are candidates.
   ///
   /// The arguments of the call are laid out as for a callee (the positional ones, then the named ones by name: [_arguments]), so
   /// a candidate whose parameters would put them in other places is left out: one that has more positional parameters than the
   /// call has arguments when it passes a named one, and one whose named parameters do not start with the names that are passed.
-  List<MethodImpl> dynamicCandidates(String name, int positional, List<String> named, LibraryElement? from) {
+  List<MethodImpl> dynamicCandidates(String name, int positional, List<String> named, LibraryElement? from,
+      [Set<InterfaceElement>? receivers]) {
     final sorted = [...named]..sort();
     final out = <MethodImpl>[];
     for (final impl in methods[name] ?? const <MethodImpl>[]) {
       final el = impl.el;
       if (el is! MethodElement || el.isStatic || !bodies.contains(impl.id)) continue;
       if (name.startsWith('_') && from != null && el.library != from) continue;
+      if (receivers != null && !receivers.any((r) => _related(r, impl.cls))) continue;
       final params = orderedParams(el);
       final pos = params.where((p) => !p.isNamed).toList();
       final nam = params.where((p) => p.isNamed).map((p) => p.name ?? '').toList();
@@ -263,6 +266,11 @@ class Program {
     }
     return out..sort((a, b) => a.id.compareTo(b.id));
   }
+
+  // A method declared in a class that is the receiver's class, a supertype of it (inherited) or a subtype of it (an override
+  // that the value may be an instance of).
+  static bool _related(InterfaceElement a, InterfaceElement b) =>
+      classKey(a) == classKey(b) || a.allSupertypes.any((s) => classKey(s.element) == classKey(b)) || b.allSupertypes.any((s) => classKey(s.element) == classKey(a));
 
   /// The functions that `super.m()` (or `super.x`, `super.x = v`, `super + o`, `super[i]`) written in the mixin [mixin]
   /// may reach: in each class that applies the mixin (`with`, or `class C = A with M;`), the member that comes next in the
