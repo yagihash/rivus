@@ -5,7 +5,11 @@ ruleset: rivus/rust-flow@1
 sources:
   - symbol: rust_flow::source
     labels: [user_input]
+  - symbol: rust_flow::source_str
+    labels: [user_input]
 
 sinks:
   - symbol: rust_flow::sink
+    category: test
+  - symbol: rust_flow::sink_str
     category: test

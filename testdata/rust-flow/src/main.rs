@@ -8,6 +8,7 @@ mod lazy_bool;
 mod mpsc;
 mod mutex;
 mod overwritten_field;
+mod overwritten_string;
 mod rec_path;
 mod slice;
 mod thread;
@@ -19,6 +20,12 @@ pub fn source() -> i64 {
 }
 
 pub fn sink(_v: i64) {}
+
+pub fn source_str() -> String {
+    String::from("7")
+}
+
+pub fn sink_str(_v: String) {}
 
 fn main() {
     rec_path::id_name();
@@ -58,6 +65,13 @@ fn main() {
     overwritten_field::overwritten_clean(1);
     overwritten_field::overwritten_after_call(1);
     overwritten_field::overwritten_after_closure(1);
+    overwritten_string::overwritten_clone_clean();
+    overwritten_string::overwritten_len_clean();
+    overwritten_string::overwritten_param_clean(source_str());
+    overwritten_string::clone_before_overwrite();
+    overwritten_string::clone_without_overwrite();
+    overwritten_string::push_after_overwrite();
+    overwritten_string::overwritten_in_loop();
     lazy_bool::guard_written_clean();
     elem_field::iter_mut_field();
     elem_field::iter_mut_in_callee();
