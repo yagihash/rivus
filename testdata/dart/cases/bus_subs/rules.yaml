@@ -1,0 +1,13 @@
+# Rules of the bus_subs fixture: the source and the two sinks are plain functions of lib/lib.dart (one sink per kind of subscriber, so a finding says
+# which subscriber it reached).
+ruleset: rivus/dart-bus_subs@1
+
+sources:
+  - symbol: package:bus_subs/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:bus_subs/lib.dart#sinkAudit
+    category: test
+  - symbol: package:bus_subs/lib.dart#sinkMetric
+    category: test
