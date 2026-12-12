@@ -20,9 +20,10 @@ import (
 //     a write that is in a block that the load's block cannot be reached from, or that comes after the load in the same
 //     block, with no way back (a loop) to it.
 //
-// Where the function has exception edges (Dart), too many blocks, or a write that is not made
-// by an instruction (a seed), nothing is left out (a cell whose address leaves through anything but a load, a store, a field, an index or a derived address, as a Rust
-// closure environment's does, is dropped by addressStays and not ordered): this only takes away the flows that cannot be, never one that can.
+// Where the function has exception edges (Dart), too many blocks, or a write that is not made by an instruction (a
+// seed), nothing is left out (a cell whose address leaves through anything but a load, a store, a field, an index or a
+// derived address, as a Rust closure environment's does, is dropped by addressStays and not ordered): this only takes
+// away the flows that cannot be, never one that can.
 // The answer comes from the graph only (the order of the iteration of the fixed point plays no part), so it is the same
 // in every run.
 
