@@ -47,6 +47,7 @@ dart:core#RangeError.new | debt | the standard library: no cell of the zoo calls
 dart:core#RangeError.range | debt | the standard library: no cell of the zoo calls it yet
 dart:core#Set.from | debt | the standard library: no cell of the zoo calls it yet
 dart:core#Set.of | debt | the standard library: no cell of the zoo calls it yet
+dart:core#StateError.new | debt | the standard library: no cell of the zoo calls it yet
 dart:core#String.characters | debt | the standard library: no cell of the zoo calls it yet
 dart:core#String.fromCharCodes | debt | the standard library: no cell of the zoo calls it yet
 dart:core#String.padLeft | debt | the standard library: no cell of the zoo calls it yet
