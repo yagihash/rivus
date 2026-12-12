@@ -225,7 +225,12 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 	if len(cm) == 0 {
 		return
 	}
-	var whole []Loc
+	// the objects that the closures captured, each with the names that apply to its closure
+	type captured struct {
+		loc   Loc
+		names []string
+	}
+	var whole []captured
 	seen := map[string]bool{}
 	for _, p := range s.pathsOf(c.Root, cm) {
 		if !pathHasPrefix(p, c.Path) {
@@ -241,11 +246,15 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 				continue
 			}
 			seen[base] = true
+			names, applies := namesOfClosure(cutNames, base)
+			if !applies {
+				continue
+			}
 			for key, ts := range s.capAlias {
 				// the step of the i-th value that the closure captured
 				if strings.HasPrefix(key, base+":") {
 					for t := range ts {
-						whole = append(whole, t)
+						whole = append(whole, captured{t, names})
 					}
 				}
 			}
@@ -261,16 +270,16 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 		}
 		t := whole[k]
 		for slot, ts := range s.ptrAlias {
-			if slot.Root == t.Root && len(slot.Path) > len(t.Path) && pathHasPrefix(slot.Path, t.Path) {
+			if slot.Root == t.loc.Root && len(slot.Path) > len(t.loc.Path) && pathHasPrefix(slot.Path, t.loc.Path) {
 				for u := range ts {
-					whole = append(whole, u)
+					whole = append(whole, captured{u, t.names})
 				}
 			}
 		}
 	}
 	for _, w := range whole {
-		if truncated || s.hasField(w, cutNames) {
-			add(w)
+		if truncated || s.hasField(w.loc, w.names) {
+			add(w.loc)
 		}
 	}
 }
