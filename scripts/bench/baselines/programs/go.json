@@ -51,8 +51,8 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 10,
-        "control_ok": 1
+        "match_caveat": 11,
+        "control_ok": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -65,7 +65,7 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 3,
+        "match_caveat": 4,
         "control_ok": 1
       }
     },

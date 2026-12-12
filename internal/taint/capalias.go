@@ -1,0 +1,64 @@
+package taint
+
+import (
+	"sort"
+
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// A closure that captured a pointer (Go: a method value `x.M` captures x, a closure captures the variables it names) and is
+// handed back by a function: the caller does not see the make_closure, so it does not know which variable the step of the
+// captured pointer stands for (capAlias), and what the closure writes through it is not written to the variable.
+//
+// The summary of the function that makes the closure says it: the step of the closure value (capSeg) stands for the object of a
+// parameter (aliasCap). A caller that calls the function adds the step to its capAlias, for the object of the argument, as it does
+// for a closure that it makes itself, so the write that a call of the value makes is written to the argument as well.
+//
+// The step names the closure and the place of the captured value, not the call: two calls of the function with different
+// arguments share it, as the turns of a loop that make a closure do (capcells.go).
+
+// aliasCap is the Kind of an AliasOut that says that the step Path (a capSeg) of the closure values of the function stands for the
+// object of the parameter Param, below TPath.
+const aliasCap = "cap"
+
+// aliasCapCell is the Kind of an AliasOut that says that the step Path of the closure values stands for a variable (a cell) that
+// holds a pointer to the object of the parameter Param, below TPath: a parameter that a closure names is captured by reference, as a
+// variable that holds it. The caller has no such variable, so it makes one up (capCell).
+const aliasCapCell = "capcell"
+
+// capSummaryAliases are the steps of the closure values of this function that stand for the object of a parameter (Go).
+func (s *state) capSummaryAliases() []AliasOut {
+	if len(s.capAlias) == 0 || isDartFunc(s.fn.ID) || s.eng.prog.HasEnv {
+		return nil
+	}
+	var out []AliasOut
+	for seg, ts := range s.capAlias {
+		for t := range ts {
+			if p, ok := s.paramRoot[t.Root]; ok {
+				out = append(out, AliasOut{Kind: aliasCap, Path: seg, Param: p, TPath: t.Path})
+				continue
+			}
+			for u := range s.ptrAlias[t] {
+				if p, ok := s.paramRoot[u.Root]; ok {
+					out = append(out, AliasOut{Kind: aliasCapCell, Path: seg, Param: p, TPath: u.Path})
+				}
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
+	return out
+}
+
+// capCell is the variable that the step seg stands for when the summary of a callee says aliasCapCell: a value of its own for each step, made
+// once, so that what is written below it (capMirror) is written to what it holds a pointer to (ptrAlias).
+func (s *state) capCell(seg string) Loc {
+	v := s.capCells[seg]
+	if v == nil {
+		v = &sg.Value{Kind: sg.KResult, Func: s.fn, Name: "capcell"}
+		if s.capCells == nil {
+			s.capCells = map[string]*sg.Value{}
+		}
+		s.capCells[seg] = v
+	}
+	return Loc{own(v), ""}
+}
