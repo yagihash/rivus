@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
 )
 
 // withCutNote is the hop with the access_path_truncated note added (a copy: the hop may be shared with the other
@@ -91,3 +92,34 @@ func (s *state) withContainerNote(w *why, read, from, to string) *why {
 		"the elements of the container are not told apart, and writes through other references to it are not followed", w.pos.pos())))
 	return w
 }
+
+// indexModelReadNote is the note of a load through the result of an index call that a model stands for (Rust's
+// std::ops::Index::index and IndexMut::index_mut, which a project's own container type is read through). The model says that the
+// result is the storage of the container it was given, whole: which element the index names is not known, so what is read is any
+// element of it. Where the cells below hold elements apart ("[k]", elemidx.go), that is a read of any element that finds them: a
+// union of the elements, which has the container_element_imprecision note (withContainerNote has it for a read of "[]").
+func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
+	v := in.Args[0]
+	for i := 0; i < 8 && v != nil && v.Instr != nil; i++ {
+		switch c := v.Instr; {
+		case c.Op == ir.OpCopy && len(c.Args) == 1:
+			v = c.Args[0]
+			continue
+		case c.Op == ir.OpCall && c.Callee != nil && (c.Callee.Symbol == symIndexModel || c.Callee.Symbol == symIndexMutModel):
+			for _, l := range src {
+				for _, f := range s.collect(l) {
+					if hasIdxSeg(f.Cell.Path) || hasIdxSeg(f.E.Path()) {
+						return s.pathNote(KindContainerImprecision, "the elements of the container are not told apart, and writes through other references to it are not followed", in.Pos)
+					}
+				}
+			}
+		}
+		return nil
+	}
+	return nil
+}
+
+const (
+	symIndexModel    = "std::ops::Index::index"
+	symIndexMutModel = "std::ops::IndexMut::index_mut"
+)

@@ -132,4 +132,7 @@ fn main() {
     elem_const::rest_last();
     elem_const::rest_first_other_clean();
     elem_const::rest_last_other_clean();
+    elem_const::string_second();
+    elem_const::string_first_clean();
+    elem_const::index_mut_written();
 }
