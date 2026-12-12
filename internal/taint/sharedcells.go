@@ -31,6 +31,10 @@ func (s *state) sharedCellOf(in *sg.Instr) (Loc, bool) {
 // the variable holds, or a clone of it (the result of a call whose model is an alias of its receiver, which
 // carries the cells of the receiver). The variable then has the cell as one of its locations, so that what is
 // written through it is read through every other holder of the cell.
+//
+// It walks every store of the function for each alloc, and it runs for every language whenever a model has shared_fields.
+// It was measured on a function with thousands of allocs and stores, and the walk did not show against the run to run
+// difference, so no index by the destination of a store is kept.
 func (s *state) sharedCellsStoredIn(v *sg.Value) []Loc {
 	var out []Loc
 	for _, st := range s.stores {
