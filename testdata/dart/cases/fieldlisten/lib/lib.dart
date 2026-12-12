@@ -336,6 +336,50 @@ void completerC() {
   WaiterC().run(source());
 }
 
+// the `complete` and the `future.then` are in different methods, the `complete` first: the value reaches the callback
+class Split {
+  final Completer<String> done = Completer<String>();
+
+  void put(String s) {
+    done.complete(s);
+  }
+
+  void listen() {
+    done.future.then((v) => sink(v));
+  }
+
+  void both(String s) {
+    put(s);
+    listen();
+  }
+}
+
+void completerSplitF() {
+  Split().both(source());
+}
+
+// the same shape, the callback sinks a constant
+class SplitC {
+  final Completer<String> done = Completer<String>();
+
+  void put(String s) {
+    done.complete(s);
+  }
+
+  void listen() {
+    done.future.then((v) => sink(''));
+  }
+
+  void both(String s) {
+    put(s);
+    listen();
+  }
+}
+
+void completerSplitC() {
+  SplitC().both(source());
+}
+
 // KNOWN MISSES: `Completer.future` and `StreamController.sink` are a flow from the receiver to the result, not an alias (as
 // `StreamController.stream` is), so what is written to the controller after the read is not seen through it. They are kept so:
 // a case that ends in C here has no finding today, and gains one the day the alias is added (remove this note then).
