@@ -61,9 +61,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	info := s.newCallInfo(cc, argv)
 	// Within one application the same symbolic element is expanded many
 	// times; the actual arguments do not change meanwhile.
-	if s.order != nil && len(bindings) > 0 {
+	if s.order != nil {
 		o, saved := s.order, s.order.callAt
-		o.callAt = cc.in // the call is the read of the cells the closure captured (cellclosure.go)
+		o.callAt = cc.in // the call is the read of the cells the closure or coroutine it is given captured (cellclosure.go, cellcoroutine.go)
 		defer func() { o.callAt = saved }()
 	}
 	s.collectMemo = map[Loc][]found{}
@@ -198,6 +198,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					if o.Index == 0 && s.recvBoxed {
 						dsts = append(dsts, Loc{l.Root, l.Path + "/*" + o.Path})
 					}
+					dsts = append(dsts, s.aliasHeld(Loc{l.Root, l.Path + o.Path})...)
 				}
 			}
 			dsts = append(dsts, s.mapCallbackDsts(cc, o)...)
@@ -323,6 +324,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					w.setNotes(widenedNotes)
 				}
 				var wa *why
+				// a write that the callee cut already carries what it dropped: a cut here drops what is above it (noteCut)
+				s.inCutNames = oe.CutNames
 				for _, d := range dsts {
 					if ptrCut[d] && (isFuncElem(x.E) || selfCopy) {
 						// a function value in a cut cell is a closure stored there, and a cell copied into itself (`st.count = st.count`,
@@ -338,6 +341,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					}
 					s.add(d, x.E, w)
 				}
+				s.inCutNames = nil
 			}
 		}
 	}

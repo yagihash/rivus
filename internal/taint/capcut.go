@@ -14,6 +14,13 @@ import (
 // capCutMirror writes only to the captured objects whose class has a field of that name: `st.last = msg` in a closure is not
 // a write to the `limit` of the guard that was captured next to it.
 //
+// A name says which closure's write it came from when the part the cut dropped went through the step of one (qualifyName): the
+// write of a summary that is applied to a call that may reach several closures (`h(m)` of a route table) carries the names of all
+// of them, and `name` written by one closure must not narrow what another captured. capCutMirror takes the names of the closure whose
+// objects it writes to (namesOfClosure). A cut of an element that a callee had cut already (the summary of a caller above) keeps the
+// names of the callee's cut (inCutNames): they are below what the second cut drops, and a cut that drops only `*` or `[]` would
+// otherwise turn them into "", which narrows nothing.
+//
 // An empty name stands for a cut that dropped no field to name (an element, a captured variable, a path that is not a
 // field): the write may be to anything that was captured, as before the names were kept.
 
@@ -30,6 +37,92 @@ func cutName(full, kept string) string {
 		}
 	}
 	return ""
+}
+
+// closureOfCut is the closure whose captured values the dropped part is in, as capBase writes it ("cap:<hash>"): the one whose step
+// ("cap:<hash>:<i>") the dropped part goes through, or, when it goes through none, the last one of the kept path (the steps of captured
+// values do not count in the depth, so a cut may fall below them). It is "" when there is none, and when the dropped part goes
+// through two (a closure inside the closure: the field belongs to what the inner one captured, and says nothing of the outer one).
+func closureOfCut(full, kept string) string {
+	if len(full) <= len(kept) {
+		return ""
+	}
+	var caps []string
+	for _, seg := range strings.Split(full[len(kept):], "/") {
+		caps = appendCapBase(caps, seg)
+	}
+	if len(caps) == 0 {
+		segs := strings.Split(kept, "/")
+		for i := len(segs) - 1; i >= 0 && len(caps) == 0; i-- {
+			caps = appendCapBase(caps, segs[i])
+		}
+	}
+	if len(caps) != 1 {
+		return ""
+	}
+	return caps[0]
+}
+
+// appendCapBase adds the closure that the step seg names, when it is a step of a captured value.
+func appendCapBase(caps []string, seg string) []string {
+	if !strings.HasPrefix(seg, "cap:") {
+		return caps
+	}
+	if j := strings.LastIndex(seg, ":"); j > len("cap:") {
+		return append(caps, seg[:j])
+	}
+	return caps
+}
+
+// closureSep joins a field name and the closure that the write came from; a field name has no "@".
+const closureSep = "@"
+
+// qualifyName is the name of a field of a write that went through the closure (a base made by capBase). Without a field or without a
+// closure the name is the field's.
+func qualifyName(field, closure string) string {
+	if field == "" || closure == "" {
+		return field
+	}
+	return field + closureSep + closure
+}
+
+// splitName undoes qualifyName.
+func splitName(n string) (field, closure string) {
+	if i := strings.Index(n, closureSep); i >= 0 {
+		return n[:i], n[i+1:]
+	}
+	return n, ""
+}
+
+// fieldNames are the field names of names, without the closures, sorted and without repeats.
+func fieldNames(names []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, n := range names {
+		f, _ := splitName(n)
+		if !seen[f] {
+			seen[f] = true
+			out = append(out, f)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// namesOfClosure are the field names that apply to the objects that the closure (a base made by capBase) captured: the names of its
+// own writes and the ones that came through no closure. applies is false when names has some and none of them is for the closure: a
+// write that went only through other closures says nothing about this one's objects.
+func namesOfClosure(names []string, closure string) (fields []string, applies bool) {
+	if len(names) == 0 {
+		return nil, true
+	}
+	for _, n := range names {
+		f, c := splitName(n)
+		if c == "" || c == closure {
+			fields = append(fields, f)
+		}
+	}
+	return fieldNames(fields), len(fields) > 0
 }
 
 // isFieldSeg says whether a step names a field: not an element ("*", "[]", "[k]"), not a captured value (/cap:), not a view.
@@ -59,7 +152,14 @@ func (s *state) noteCut(full, kept string, root Root, e Elem) {
 		m = map[string]bool{}
 		s.cutNames[k] = m
 	}
-	m[cutName(full, kept)] = true
+	if len(s.inCutNames) > 0 {
+		// the element was cut before it came here: what that cut dropped is below what this one drops, and is the last field
+		for _, n := range s.inCutNames {
+			m[n] = true
+		}
+		return
+	}
+	m[qualifyName(cutName(full, kept), closureOfCut(full, kept))] = true
 }
 
 // noteUncut records that e was written to l whole (not cut), when l is as deep as a cut path: a cut write of the same element to the

@@ -55,7 +55,7 @@ func lessAliasOut(a, b AliasOut) bool {
 // pointer to (a part of) a parameter. Only for Dart, where every object is held by pointer.
 func (s *state) summaryAliases() []AliasOut {
 	if !isDartFunc(s.fn.ID) {
-		return nil
+		return s.capSummaryAliases()
 	}
 	seen := map[AliasOut]bool{}
 	var out []AliasOut
@@ -137,6 +137,26 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 			if a.Param >= len(argv) || argv[a.Param] == nil || a.Kind == aliasRet {
 				continue
 			}
+			if a.Kind == aliasCap {
+				for _, t := range s.locs(argv[a.Param]) {
+					if s.addCapAlias(a.Path, Loc{t.Root, t.Path + a.TPath}) {
+						changed = true
+					}
+				}
+				continue
+			}
+			if a.Kind == aliasCapCell {
+				cell := s.capCell(a.Path)
+				if s.addCapAlias(a.Path, cell) {
+					changed = true
+				}
+				for _, t := range s.locs(argv[a.Param]) {
+					if s.addAlias(cell, Loc{t.Root, t.Path + a.TPath}) {
+						changed = true
+					}
+				}
+				continue
+			}
 			var slots []Loc
 			switch a.Kind {
 			case OutResult:
@@ -175,7 +195,7 @@ func (s *state) collectAliasCalls() {
 	}
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
-			if dart && (in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassFunc {
+			if (in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassFunc {
 				s.funcLoads = append(s.funcLoads, in)
 			}
 			if !dart && (in.Op == ir.OpLoad || in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassStruct && s.mayHoldPointer(in.Dsts[0]) {
@@ -185,7 +205,7 @@ func (s *state) collectAliasCalls() {
 			if dart && in.Op == ir.OpCall && in.Callee != nil && elemKeepers[in.Callee.Symbol] && len(in.Dsts) > 0 && pointerLike(in.Dsts[0]) && (mapValuesOwner(in.Dsts[0]) != nil || isElemView(in.Dsts[0])) {
 				s.mapLists = append(s.mapLists, in)
 			}
-			if dart && in.Op == ir.OpCall && in.Callee != nil && (in.StaticID != "" || len(in.Candidates) == 1) {
+			if in.Op == ir.OpCall && in.Callee != nil && (in.StaticID != "" || len(in.Candidates) == 1) {
 				s.aliasCalls = append(s.aliasCalls, in)
 			}
 		}
@@ -205,7 +225,12 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 	if len(cm) == 0 {
 		return
 	}
-	var whole []Loc
+	// the objects that the closures captured, each with the names that apply to its closure
+	type captured struct {
+		loc   Loc
+		names []string
+	}
+	var whole []captured
 	seen := map[string]bool{}
 	for _, p := range s.pathsOf(c.Root, cm) {
 		if !pathHasPrefix(p, c.Path) {
@@ -221,11 +246,15 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 				continue
 			}
 			seen[base] = true
+			names, applies := namesOfClosure(cutNames, base)
+			if !applies {
+				continue
+			}
 			for key, ts := range s.capAlias {
 				// the step of the i-th value that the closure captured
 				if strings.HasPrefix(key, base+":") {
 					for t := range ts {
-						whole = append(whole, t)
+						whole = append(whole, captured{t, names})
 					}
 				}
 			}
@@ -241,16 +270,16 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 		}
 		t := whole[k]
 		for slot, ts := range s.ptrAlias {
-			if slot.Root == t.Root && len(slot.Path) > len(t.Path) && pathHasPrefix(slot.Path, t.Path) {
+			if slot.Root == t.loc.Root && len(slot.Path) > len(t.loc.Path) && pathHasPrefix(slot.Path, t.loc.Path) {
 				for u := range ts {
-					whole = append(whole, u)
+					whole = append(whole, captured{u, t.names})
 				}
 			}
 		}
 	}
 	for _, w := range whole {
-		if truncated || s.hasField(w, cutNames) {
-			add(w)
+		if truncated || s.hasField(w.loc, w.names) {
+			add(w.loc)
 		}
 	}
 }

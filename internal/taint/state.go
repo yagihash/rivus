@@ -63,6 +63,8 @@ type state struct {
 	eng  *Engine
 	// useIndex: the instructions that use a value of this function (made when needed: callrows.go)
 	useIndex map[*sg.Value][]*sg.Instr
+	// the alloc that makes each address of the function (made when needed: cellcoroutine.go)
+	allocIndex map[*sg.Value]*sg.Instr
 	// sinkNotes are the uncertainties of the sink being checked (a sink behind an interface).
 	sinkNotes []*Uncertainty
 	fn        *sg.Func
@@ -121,11 +123,13 @@ type state struct {
 	capMakes []*sg.Instr
 	// cutNames: for each cell that a write was cut to, the names of the last field that the cut dropped (capcut.go)
 	cutNames   map[cutKey]map[string]bool
+	inCutNames []string // the names that the callee's cut of the element being applied dropped (noteCut)
 	cutCells   map[Loc]bool
 	uncutKeys  map[cutKey]bool             // elements written whole to a cell as deep as a cut path (capcut.go)
 	capAlias   map[string]map[Loc]struct{} // the step of the closure values -> the variable it captured by reference
 	capVals    map[capKey][]*sg.Value
 	capLocs    map[*sg.Value][]Loc
+	capCells   map[string]*sg.Value      // the variables that a callee's closure steps stand for (capalias.go)
 	cellWiths  map[cellWithKey]*sg.Value // the values that a cell of an operand fills a callback's parameter with (callrows.go)
 	capPending []capPend
 	// unfilled: the sink reads of a callee that no cell of the caller could carry (unfilled.go)

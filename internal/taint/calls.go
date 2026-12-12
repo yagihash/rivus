@@ -270,6 +270,7 @@ func (s *state) callBody(cc *callCtx) {
 		s.valueCandidates(cc)
 		return
 	}
+	s.notePause(cc)
 	// the function values that the cell of the called value holds are called, besides what follows (funccells.go)
 	s.applyFuncCells(cc)
 	rules := s.eng.rules

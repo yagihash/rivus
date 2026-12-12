@@ -1,0 +1,85 @@
+package taint
+
+import (
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// aliasHeld are the cells that a write at d is also a write at, when d is (below) a cell that holds the result of a call whose model
+// hands back the storage of its argument (`let s2 = Arc::clone(&shared)`: the cell of s2, or the field of a closure's environment
+// that captured it, holds the Arc that `shared` holds).
+//
+// A callee that is given `&s2` (or the closure) writes through the Arc, and the model of `Deref::deref` makes the write land at the
+// parameter's own cell, not below a "/*" step, so mirror (ptrAlias) does not take it to what the Arc points to: the write was seen by
+// a read through s2 and not by a read through `shared`. Only a cell that holds such a result stands for what it holds: any other
+// pointer in a cell is a pointer that the write may replace.
+func (s *state) aliasHeld(d Loc) []Loc {
+	if len(s.eng.aliasArgs) == 0 || len(s.ptrAlias) == 0 {
+		return nil
+	}
+	var out []Loc
+	for slot, targets := range s.ptrAlias {
+		if slot.Root != d.Root || !pathHasPrefix(d.Path, slot.Path) || !holdsAliasCall(s, targets) {
+			continue
+		}
+		for t := range targets {
+			if fromAliasCall(s, t.Root.V) {
+				continue // the cell that the call made: nothing else reads it
+			}
+			out = append(out, Loc{t.Root, t.Path + d.Path[len(slot.Path):]})
+		}
+	}
+	return out
+}
+
+func holdsAliasCall(s *state, targets map[Loc]struct{}) bool {
+	for t := range targets {
+		if t.Path == "" && fromAliasCall(s, t.Root.V) {
+			return true
+		}
+	}
+	return false
+}
+
+// fromAliasCall says whether v is the result of a call that hands back the storage of an argument.
+func fromAliasCall(s *state, v *sg.Value) bool {
+	if v == nil {
+		return false
+	}
+	in := v.Instr
+	if in == nil || in.Op != ir.OpCall || in.Callee == nil {
+		return false
+	}
+	i, ok := s.eng.aliasArgs[in.Callee.Symbol]
+	return ok && i < len(in.Args)
+}
+
+// envCopyParams are the local cells that hold, whole, a parameter that is the environment of a closure taken by value (the function
+// that `thread::spawn` runs: Rust moves the captured values into a local of the closure body, and the body writes through them
+// there), with the index of that parameter. Nothing when the program has no model that hands back the storage of an argument.
+//
+// A write below such a cell is a write below the parameter as far as the caller is concerned: the environment is moved, so no one
+// reads the copy, but a pointer in it (an `Arc` that the closure captured) points to storage that the caller reads through another
+// handle, and aliasHeld takes the write there.
+func (s *state) envCopyParams() map[Root]int {
+	if len(s.eng.aliasArgs) == 0 {
+		return nil
+	}
+	var out map[Root]int
+	for _, st := range s.valStores {
+		if st.Op != ir.OpStore || len(st.Args) < 2 || st.Args[0].Kind != sg.KResult || st.Args[0].Instr == nil || st.Args[0].Instr.Op != ir.OpAlloc {
+			continue
+		}
+		p := st.Args[1]
+		if p.Kind != sg.KParam || p.Class != ir.ClassFunc || p.Func != s.fn {
+			continue
+		}
+		if idx, ok := s.paramRoot[own(p)]; ok {
+			if out == nil {
+				out = map[Root]int{}
+			}
+			out[own(st.Args[0])] = idx
+		}
+	}
+	return out
+}

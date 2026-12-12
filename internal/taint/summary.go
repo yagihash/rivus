@@ -124,6 +124,7 @@ func (s *state) summarize() *Summary {
 		}
 		return false
 	})
+	envCopies := s.envCopyParams()
 	for _, r := range roots {
 		var kind string
 		var idx int
@@ -135,6 +136,8 @@ func (s *state) summarize() *Summary {
 			kind, idx = OutResult, r.Idx
 		case s.paramRoot[r] != 0 || s.isParamRoot(r):
 			kind, idx = OutParam, s.paramRoot[r]
+		case envCopies[r] != 0 || hasRoot(envCopies, r):
+			kind, idx = OutParam, envCopies[r]
 		default:
 			if r.V.Kind != sg.KGlobal {
 				continue
@@ -517,4 +520,9 @@ func plainDst(dsts []Loc, mirrored map[Loc]int, d Loc) bool {
 		}
 	}
 	return n > mirrored[d]
+}
+
+func hasRoot(m map[Root]int, r Root) bool {
+	_, ok := m[r]
+	return ok
 }

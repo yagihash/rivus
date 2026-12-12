@@ -735,6 +735,11 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 None => def.variants_iter().next(),
             };
             if let Some(v) = found {
+                // the fields of a union share their memory: what is written to one is read from another, so they are one slot
+                // (the unions of the standard library read one field only, and keep their names)
+                if matches!(def.kind(), AdtKind::Union) && !is_std_name(&def.name()) {
+                    return "union".to_string();
+                }
                 let fields = v.fields();
                 let fname = fields.get(i).map(|f| f.name.clone()).unwrap_or_else(|| i.to_string());
                 if matches!(def.kind(), AdtKind::Enum) {
@@ -788,17 +793,6 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 w.variant = None;
             }
             ProjectionElem::Field(i, fty) => {
-                // The fields of a union share their memory: what is written to one is read from another, and the field
-                // names here are told apart. The flow between two fields is not followed, so it is said where a field is read.
-                if let TyKind::RigidTy(RigidTy::Adt(def, _)) = w.ty.kind() {
-                    // the unions of the standard library (`MaybeUninit`, `ManuallyDrop`) have one field that is read: no other field is
-                    // meant to hold what was written, and every iterator and collection goes through them
-                    let dn = def.name();
-                    let std_union = dn.starts_with("core::") || dn.starts_with("std::") || dn.starts_with("alloc::");
-                    if matches!(def.kind(), AdtKind::Union) && !std_union {
-                        self.unsupported("a field of a union: the fields share their memory, and what is written to another field is not followed", pos);
-                    }
-                }
                 let name = self.field_name(w, *i);
                 match w.cur {
                     Cur::Ptr(p) if !last => {
@@ -1158,7 +1152,8 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 // The candidates of the poll would be the bodies of every coroutine of the crate, and `valuecalls` narrows only a call through
                 // `Fn::call` to the function value that reaches it: the sources inside the other coroutines would be mixed into every poll (the
                 // decoys of the cell F/rust/async-await of the zoo). So the values that go through an `.await` or a `block_on` are left to the
-                // eager run below, and the `Poll` of a future that is not known is not read.
+                // eager run below: the `Poll` of a future that is not known is read from the `Ready.0` that the eager run put there, not from
+                // a call to the poll.
                 //
                 // An `async fn` makes a coroutine that holds its arguments, and its
                 // body runs when something polls it: a framework's executor, which
@@ -1181,6 +1176,14 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                         let resume = self.constant_int(0, pos);
                         let r = self.new_local("", None);
                         self.emit("call", &[r], &[pin, resume], pos, json!({"callee": {"kind": "static", "func": body, "symbol": clean_symbol(&body)}}));
+                        // What the body returns is the `Poll::Ready` of its output. A poll that is only a model
+                        // (`Future::poll` of a future that is a parameter of the function that polls it) moves what
+                        // the future holds, and the `Poll` it gives back is read at `Ready.0`: the output is put
+                        // there, in the future itself, so that a function that is given the future and polls it
+                        // finds what the body made of what it captured (a summary reads `Ready.0` of its parameter).
+                        let out = self.new_local("", None);
+                        self.emit("field_load", &[out], &[r], pos, json!({"field": "Ready.0"}));
+                        self.emit("field_store", &[], &[d, out], pos, json!({"field": "Ready.0"}));
                     } else {
                         // the body is not in the stream (not read, or skipped): what the future does with what it holds is not followed
                         self.unsupported("the body of a coroutine (an async block or fn, a gen block) is not read: what it does with what it captured is not followed", pos);
@@ -1261,9 +1264,19 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 // call of a function without a body, whose result goes to every
                 // output (what a model or the conservative default says of it)
                 let mut ins = Vec::new();
+                // the operands that are pointers: the assembly may write through them (`mov [{p}], {v}`). A `*const` is taken too: the
+                // assembly does not obey the type (a `*const` made from a `*mut` is the usual way to hand a buffer over), so a raw pointer
+                // is not told apart by its mutability, and a `&T` is left out because a shared reference is not written through
+                let mut ptrs = Vec::new();
                 for o in operands {
                     if let Some(v) = &o.in_value {
-                        ins.push(self.operand(v, &pos));
+                        let l = self.operand(v, &pos);
+                        ins.push(l);
+                        if let Ok(t) = v.ty(self.body.locals()) {
+                            if matches!(t.kind(), TyKind::RigidTy(RigidTy::Ref(_, _, Mutability::Mut)) | TyKind::RigidTy(RigidTy::RawPtr(_, _))) {
+                                ptrs.push(l);
+                            }
+                        }
                     }
                 }
                 let d = self.new_local("", None);
@@ -1275,6 +1288,10 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                     if let Some(p) = &o.out_place {
                         self.write_place(p, d, &pos);
                     }
+                }
+                // what the assembly computes from every input is stored where each pointer input points
+                for l in ptrs {
+                    self.emit("store", &[], &[l, d], &pos, json!({}));
                 }
                 match destination {
                     Some(t) => self.jump(*t),
@@ -2285,4 +2302,9 @@ mod drop_impl_tests {
         assert_eq!(drop_impl_of(&set, "a::Guard").as_deref(), Some(NAMES[3]));
         assert_eq!(drop_impl_of(&set, "a::Other"), None);
     }
+}
+
+// is_std_name says whether an item is of the standard library (its path starts with the crate core, std or alloc).
+fn is_std_name(n: &str) -> bool {
+    n.starts_with("core::") || n.starts_with("std::") || n.starts_with("alloc::")
 }

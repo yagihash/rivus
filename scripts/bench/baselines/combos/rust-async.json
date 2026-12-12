@@ -7,7 +7,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 368,
+          "match_caveat": 380,
           "control_ok": 398
         },
         "calls": {
@@ -22,7 +22,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 156,
+          "match_caveat": 161,
           "control_ok": 177
         }
       },
@@ -31,7 +31,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 198,
+          "match_caveat": 205,
           "control_ok": 207
         },
         "calls": {
@@ -48,7 +48,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 368,
+          "match_caveat": 380,
           "control_ok": 398
         },
         "calls": {
@@ -63,7 +63,7 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 156,
+          "match_caveat": 161,
           "control_ok": 177
         }
       },
@@ -86,10 +86,10 @@
       },
       "thread": {
         "flow": {
-          "silent_miss": 12,
+          "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 368,
+          "match_caveat": 380,
           "control_ok": 398
         },
         "calls": {
@@ -101,20 +101,20 @@
           "static_edge": 0
         },
         "flow_default": {
-          "silent_miss": 12,
+          "silent_miss": 7,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 156,
+          "match_caveat": 161,
           "control_ok": 177
         }
       },
       "thread:ret": {
         "flow": {
           "silent_miss": 0,
-          "false_positive": 222,
-          "match": 205,
-          "match_caveat": 0,
-          "control_ok": 0
+          "false_positive": 0,
+          "match": 0,
+          "match_caveat": 205,
+          "control_ok": 207
         },
         "calls": {
           "silent_miss": 0,

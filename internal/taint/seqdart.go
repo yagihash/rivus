@@ -15,6 +15,10 @@ import (
 //   - a list or a set that the function makes (an alloc), written to by one index_store that is not in a loop, and used by
 //     nothing but copies of it, reads of it and the start of a loop over it (no call, no closure, no return, no phi: nothing
 //     that could write one more element, or give the collection to another function that could); or
+//   - a stream that `Stream.fromIterable` makes of such a list, when the stream is used by nothing but copies of it and the start
+//     of an `await for` in the same function (streamReadHere): the stream gives the list's elements, so it has as many. The
+//     list is an alloc as above, or the result of a generator that has one `yield` (the case below); a stream that is also
+//     given to another function is not read only here, and its note stays; or
 //   - the result of a call of a generator (`sync*`, `async*`) that has one `yield` that is not in a loop and not a `yield*`
 //     (genYields), used the same way, and not written to here.
 //
@@ -68,6 +72,23 @@ func (k *seqKeeper) singleElement(c *sg.Value) bool {
 	}
 	fn := def.Block.Func
 	want := 1 // the writes that the function makes into the collection
+	if def.Op == ir.OpCall && isStreamFromIterable(def) {
+		// a stream made from a list that the function makes: the elements are the list's, and the stream is read only here
+		if !k.streamReadHere(def, fn) {
+			return false
+		}
+		root = def.Args[0]
+		for i := 0; root.Kind == sg.KResult && root.Instr != nil && root.Instr.Op == ir.OpCopy && len(root.Instr.Args) == 1; i++ {
+			if i == 8 {
+				return false
+			}
+			root = root.Instr.Args[0]
+		}
+		def = root.Instr
+		if root.Kind != sg.KResult || def == nil || def.Block == nil || def.Block.Func != fn {
+			return false
+		}
+	}
 	switch {
 	case def.Op == ir.OpAlloc && root.Class == ir.ClassContainer && !isGeneratedResult(root):
 	case def.Op == ir.OpCall && delegate(def) != nil && k.genYields(delegate(def)) == 1:
@@ -106,12 +127,28 @@ func (k *seqKeeper) allocWrites(root *sg.Value, fn *sg.Func, phis bool) (int, bo
 				writes++
 			case u.Op == ir.OpIndexLoad && len(u.Args) >= 1 && u.Args[0] == v && !hasSet(u.Args[1:], set):
 			case u.Op == ir.OpCall && u.Callee != nil && u.Callee.Symbol == symRangeStart && len(u.Args) == 1:
+			case isStreamFromIterable(u) && u.Args[0] == v && k.streamReadHere(u, fn):
 			default:
 				return 0, false
 			}
 		}
 	}
 	return writes, true
+}
+
+// symStreamFromIterable is the stream that gives the elements of a list, in order, one by one.
+const symStreamFromIterable = "dart:async#Stream.fromIterable"
+
+// isStreamFromIterable reports whether the instruction is `Stream.fromIterable(list)` with the list as its one argument.
+func isStreamFromIterable(in *sg.Instr) bool {
+	return in.Op == ir.OpCall && in.Callee != nil && in.Callee.Symbol == symStreamFromIterable && len(in.Args) == 1 && len(in.Dsts) == 1
+}
+
+// streamReadHere reports whether the stream that the call gives (in fn) is used by nothing but copies of it and the start of
+// a loop over it: it is not given to another function, a closure or a return, so nothing else can read it or add to it.
+func (k *seqKeeper) streamReadHere(call *sg.Instr, fn *sg.Func) bool {
+	w, ok := k.allocWrites(call.Dsts[0], fn, false)
+	return ok && w == 0
 }
 
 // fewElements reports whether the collection c (through copies) is a φ of lists or sets that its function makes, each written

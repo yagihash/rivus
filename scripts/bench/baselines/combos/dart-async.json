@@ -1,6 +1,6 @@
 {
   "dart:async": {
-    "extra": 976,
+    "extra": 488,
     "contexts": {
       "await": {
         "flow": {
@@ -47,8 +47,8 @@
         "flow": {
           "silent_miss": 0,
           "false_positive": 0,
-          "match": 0,
-          "match_caveat": 376,
+          "match": 356,
+          "match_caveat": 20,
           "control_ok": 395
         },
         "calls": {
@@ -62,8 +62,8 @@
         "flow_default": {
           "silent_miss": 0,
           "false_positive": 0,
-          "match": 0,
-          "match_caveat": 175,
+          "match": 165,
+          "match_caveat": 10,
           "control_ok": 181
         }
       },
@@ -71,8 +71,8 @@
         "flow": {
           "silent_miss": 0,
           "false_positive": 0,
-          "match": 0,
-          "match_caveat": 201,
+          "match": 191,
+          "match_caveat": 10,
           "control_ok": 214
         },
         "calls": {
@@ -96,7 +96,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 1093,
-          "implicit_edge": 168,
+          "implicit_edge": 1018,
           "static_silent_miss": 0,
           "static_edge": 0
         },
@@ -161,7 +161,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 613,
-          "implicit_edge": 88,
+          "implicit_edge": 576,
           "static_silent_miss": 0,
           "static_edge": 0
         }

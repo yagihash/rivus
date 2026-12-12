@@ -1,0 +1,4 @@
+name: synclisten_grow
+publish_to: none
+environment:
+  sdk: ^3.10.0

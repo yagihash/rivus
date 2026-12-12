@@ -211,9 +211,15 @@ fn main() {
     {
         let rec = Arc::new(Mutex::new(Rec::default()));
         let r2 = Arc::clone(&rec);
-        std::thread::spawn(move || r2.lock().unwrap().see(&[])).join().unwrap();
+        // what join hands back is what the closure returned: the model has spawn carry it to the result
+        let got = std::thread::spawn(move || {
+            r2.lock().unwrap().see(&[]);
+            s("Ж")
+        })
+        .join()
+        .unwrap();
         let r = rec.lock().unwrap();
-        report(&mut out, "std::thread::spawn", &[], &r, String::new());
+        report(&mut out, "std::thread::spawn", &[], &r, got);
     }
     println!("[{}]", out.join(","));
 }

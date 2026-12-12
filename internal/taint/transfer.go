@@ -437,6 +437,14 @@ func (s *state) aliasSuffix(v *sg.Value, field string) map[Loc]bool {
 }
 
 func (s *state) storeNoted(in *sg.Instr, addr []Loc, val *sg.Value, seg string, note *Uncertainty, alias map[Loc]bool) {
+	if s.order != nil && s.order.coroutine {
+		// in a function that makes a coroutine every store reads the cells at its own place, not only the store of the
+		// address of a variable into what holds the coroutine (that one copies what the variable holds now,
+		// cellcoroutine.go): the store cannot be told apart here from the others without the extractor's help
+		saved := s.order.readAt
+		s.order.readAt = in
+		defer func() { s.order.readAt = saved }()
+	}
 	var dst []Loc
 	var dstAlias map[Loc]bool
 	for _, l := range addr {

@@ -331,8 +331,11 @@ func (s *state) heldCaps(locs []Loc) []found {
 
 // putHeldCaps writes what the closures of a container captured (heldCaps) at the same step below the destination, as the
 // closures themselves are kept in the cell of an element: a model that moves the elements of a list into another
-// (`addAll`, a spread) keeps the closures callable with what they captured.
-func (s *state) putHeldCaps(d Loc, fs []found, kind string, in *sg.Instr, mref *ModelRef) {
+// (`addAll`, a spread) keeps the closures callable with what they captured. The step carries the notes of the flow
+// (approx: approximate, assumed, channel) and, for a destination that is a cell of a map (toCell), the container note, as the
+// step of the elements themselves does: the two are one step of the model. A destination that is a cell of a map ends in an
+// element step (`[k]`, `[]`), and dl only adds to d.Path, so judging by d.Path or by dl.Path gives the same note.
+func (s *state) putHeldCaps(d Loc, fs []found, kind string, in *sg.Instr, mref *ModelRef, approx []*Uncertainty, toCell bool) {
 	for _, f := range fs {
 		dl := Loc{d.Root, d.Path + f.Rel}
 		e := s.carried(f)
@@ -342,6 +345,12 @@ func (s *state) putHeldCaps(d Loc, fs []found, kind string, in *sg.Instr, mref *
 		wm := newWhyFrom(s.fn, kind, f.Cell, f.Orig)
 		wm.pos = packPos(in.Pos)
 		wm.setModel(mref)
+		if toCell {
+			wm = s.withContainerNote(wm, "", f.Cell.Path, d.Path)
+		}
+		if approx != nil {
+			wm.setNotes(append(append([]*Uncertainty(nil), wm.notes()...), approx...))
+		}
 		s.add(dl, e, wm)
 	}
 }

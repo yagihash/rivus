@@ -25,24 +25,24 @@
     },
     "eventbus": {
       "flow": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 11,
+        "match_caveat": 12,
         "control_ok": 0
       },
       "calls": {
         "silent_miss": 0,
         "implicit_no_edge": 0,
         "edge": 64,
-        "implicit_edge": 1,
-        "extra": 7
+        "implicit_edge": 2,
+        "extra": 6
       },
       "flow_default": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 7,
+        "match_caveat": 8,
         "control_ok": 0
       }
     },

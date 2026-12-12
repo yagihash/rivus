@@ -181,7 +181,9 @@ propagators:
     flows: [{from: arg0, to: result}]
   - symbol: tokio::sync::oneshot::Sender::send
     flows: [{from: arg1, to: arg0}]
-  # std::sync::mpsc: the two ends of a channel are the fields 0 and 1 of what channel() returns, and are one queue
+  # std::sync::mpsc: the two ends of a channel are the fields 0 and 1 of what channel() returns, and are one queue. The types of
+  # the ends are also listed in channelEnds of internal/sg/build.go (a copy of an end is read as the same queue): keep the two in step.
+  # Receiver::iter and into_iter (`for v in rx`) have no model of their own: the flow is found by the generic into_iter and the default of an unknown call (testdata/rust-flow/src/mpsc.rs).
   - symbol: std::sync::mpsc::channel
     shared_fields: [0, 1]
     flows: [{from: args, to: result}]
@@ -263,8 +265,7 @@ propagators:
   - symbol: std::sync::atomic::Atomic::swap
     pure: true
   - symbol: std::thread::spawn
-    flows: [{from: arg0, to: result}]
-    calls: [{fn: arg0, mode: go}]
+    calls: [{fn: arg0, ret: result, mode: go}]
   - symbol: std::thread::JoinHandle::join
     flows: [{from: args, to: result}]
   - symbol: std::thread::yield_now

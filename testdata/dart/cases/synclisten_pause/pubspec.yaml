@@ -1,0 +1,4 @@
+name: synclisten_pause
+publish_to: none
+environment:
+  sdk: ^3.10.0

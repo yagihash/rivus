@@ -82,3 +82,34 @@ func TestCapCutMirrorDoesNotNarrowByNameWhenTheExpansionIsCutShort(t *testing.T)
 		t.Errorf("a chain cut short at 64: %d cells written to, want all that were reached (an object beyond may have the field)", n)
 	}
 }
+
+func TestCutNameIsTiedToTheClosureThatWasCrossed(t *testing.T) {
+	for _, tc := range []struct{ full, kept, want string }{
+		{"/t/*/[]/h/cap:abc:0/tag/*/name", "/t/*/[]", "cap:abc"},             // the dropped part crosses one closure
+		{"/t/*/[]/h/cap:abc:0/tag/*/name", "/t/*/[]/h/cap:abc:0", "cap:abc"}, // the cut fell below the step of the closure
+		{"/t/*/[]/h/cap:abc:0/next/cap:def:1/st/*/last", "/t/*/[]", ""},      // a closure in a closure: not told
+		{"/t/*/[]/st/*/last", "/t/*/[]", ""},                                 // no closure
+		{"/t/*/[]", "/t/*/[]", ""},
+	} {
+		if got := closureOfCut(tc.full, tc.kept); got != tc.want {
+			t.Errorf("closureOfCut(%q, %q) = %q; want %q", tc.full, tc.kept, got, tc.want)
+		}
+	}
+}
+
+func TestNamesOfClosureKeepsTheNamesOfThatClosureAndOfNone(t *testing.T) {
+	names := []string{qualifyName("last", "cap:a"), qualifyName("name", "cap:b"), "st"}
+	if f, ok := namesOfClosure(names, "cap:a"); !ok || len(f) != 2 || f[0] != "last" || f[1] != "st" {
+		t.Errorf("cap:a: %q %v", f, ok)
+	}
+	if f, ok := namesOfClosure(names, "cap:c"); !ok || len(f) != 1 || f[0] != "st" {
+		t.Errorf("cap:c: %q %v", f, ok)
+	}
+	only := []string{qualifyName("name", "cap:b")}
+	if _, ok := namesOfClosure(only, "cap:a"); ok {
+		t.Error("a write that went only through another closure says nothing of this one's objects")
+	}
+	if _, ok := namesOfClosure(nil, "cap:a"); !ok {
+		t.Error("a write that was not cut is for every closure")
+	}
+}

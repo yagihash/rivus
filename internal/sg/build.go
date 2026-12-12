@@ -242,7 +242,8 @@ func (b *builder) local(l ir.LocalID) (name string, t ir.TypeID, c ir.TypeClass)
 // channelEnds are the types of the two ends of a Rust channel. An end is a handle to the queue that its other ends
 // share, as an Arc is a handle: a copy of it (into a closure that is moved to a thread, a field, an argument) is the
 // same queue. The extractor says "struct" for them, so a copy would not be followed; they are read as a pointer here, as
-// it says of an Arc.
+// it says of an Arc. The model says the same of the ends from the other side: `shared_fields` of channel() and `channel: true`
+// of send and recv in internal/model/builtin/rust-misc.yaml; a new end type is added there and here.
 var channelEnds = map[string]bool{
 	"std::sync::mpsc::Sender":     true,
 	"std::sync::mpsc::SyncSender": true,
@@ -394,7 +395,7 @@ func (b *builder) buildInstrs() {
 					continue
 				}
 			}
-			in := &Instr{Op: irin.Op, IR: b.prog.infoOf(irin), IRBlock: bi, IRIndex: ii, Pos: irin.Pos, AddrPos: irin.AddrPos, Callee: irin.Callee}
+			in := &Instr{Op: irin.Op, IR: b.prog.infoOf(irin), IRBlock: bi, IRIndex: ii, Pos: irin.Pos, AddrPos: irin.AddrPos, Callee: irin.Callee, ArgNames: irin.ArgNames}
 			for k := range irin.Dsts {
 				in.Dsts = append(in.Dsts, b.values[valueKey{bi, ii, k}])
 			}

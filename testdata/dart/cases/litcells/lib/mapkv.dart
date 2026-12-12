@@ -2,6 +2,7 @@
 // `keys`, `values` read the one they name (internal/model/builtin/dart-core.yaml: `recv[k]`, `recv[]`). A function whose name ends in N
 // has the finding (with the note container_element_imprecision: the map is not a literal with constant keys), one that ends in C has no finding
 // (the flow would be a false positive). (cmd/rivus/dart_litcells_test.go)
+import 'dart:collection';
 import 'lib.dart';
 
 void keyToKeysU() {
@@ -117,6 +118,71 @@ void spreadKeyToValuesC(Map<String, String> o) {
 
 void spreadValueToKeysC(Map<String, String> o) {
   o['k'] = source();
+  final m = {...o};
+  sink(m.keys.first);
+}
+
+// a `MapBase` subclass that overrides `keys` and `values`: the spread reads the override, as `o.keys` and `o.values` do
+
+class KeyOverMap extends MapBase<String, String> {
+  KeyOverMap(this._k);
+  final String _k;
+  @override
+  Iterable<String> get keys => [_k];
+  @override
+  Iterable<String> get values => ['v'];
+  @override
+  String? operator [](Object? key) => null;
+  @override
+  void operator []=(String key, String value) {}
+  @override
+  void clear() {}
+  @override
+  String? remove(Object? key) => null;
+}
+
+class ValueOverMap extends MapBase<String, String> {
+  ValueOverMap(this._v);
+  final String _v;
+  @override
+  Iterable<String> get keys => ['k'];
+  @override
+  Iterable<String> get values => [_v];
+  @override
+  String? operator [](Object? key) => null;
+  @override
+  void operator []=(String key, String value) {}
+  @override
+  void clear() {}
+  @override
+  String? remove(Object? key) => null;
+}
+
+void overrideKeysViaDotN() {
+  final o = KeyOverMap(source());
+  sink(o.keys.first);
+}
+
+void overrideKeysViaSpreadToKeysU() {
+  final o = KeyOverMap(source());
+  final m = {...o};
+  sink(m.keys.first);
+}
+
+void overrideKeysViaSpreadToValuesC() {
+  final o = KeyOverMap(source());
+  final m = {...o};
+  sink(m.values.first);
+}
+
+void overrideValuesViaSpreadToValuesU() {
+  final o = ValueOverMap(source());
+  final m = {...o};
+  sink(m.values.first);
+}
+
+void overrideValuesViaSpreadToKeysC() {
+  final o = ValueOverMap(source());
   final m = {...o};
   sink(m.keys.first);
 }
