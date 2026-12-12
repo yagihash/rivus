@@ -510,6 +510,8 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   // the callbacks that read the elements (`[]`) do not find a function value. A store of the function as an element says it for
   // function values only: a write of every added value to the element cell would make the elements of the lists of objects
   // imprecise (the aliases of what a list holds, `names.add(m)` of a list that an element of a list holds).
+  // The same holds for the spread (`[...s]`, below): a type-independent form was not tried, because what it moves in the findings
+  // of other projects is only known by measuring them.
   f.mayThrow();
   return d;
 }
@@ -1143,7 +1145,10 @@ int _collection(FnLower f, TypedLiteral e, NodeList<CollectionElement> elements,
           // `[...s]` of a list of functions also puts the elements of s in the list, as `l.addAll(s)` does (the model of List.addAll): the
           // store of s as one element alone keeps s itself in the cell of an element, and the functions that s holds (the stages of
           // a pipe) are not read back by a loop over the new list. Only a list of functions has the call: the flows of the other
-          // lists stay as they were (the note that the elements are not told apart).
+          // lists stay as they were (the note that the elements are not told apart). Not for every element type, for the reason of
+          // the store of `List.add` (_call): the call writes every element of s into the element cell of the new list, which a list of
+          // objects keeps as aliases of what it holds, and what that moves in the findings of the project's dependencies is not
+          // known without measuring all of them.
           f.emit('index_store', args: [d, i, v], at: f.pos(el));
           final st = el.expression.staticType;
           if (st is InterfaceType && st.typeArguments.length == 1 && typeClass(st.typeArguments.single) == 'func') {

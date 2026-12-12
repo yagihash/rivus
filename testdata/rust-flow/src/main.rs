@@ -2,7 +2,9 @@ mod assign_op;
 mod elem_field;
 mod elem_other_field;
 mod fmt_dyn;
+mod fn_list;
 mod lazy_bool;
+mod overwritten_field;
 mod rec_path;
 mod slice;
 mod thread;
@@ -37,6 +39,7 @@ fn main() {
     lazy_bool::or_left();
     lazy_bool::derived_eq_first_field();
     lazy_bool::and_clean();
+    overwritten_field::overwritten_clean(1);
     lazy_bool::guard_written_clean();
     elem_field::iter_mut_field();
     elem_field::iter_mut_in_callee();
@@ -59,4 +62,5 @@ fn main() {
     fmt_dyn::dyn_display_clean();
     fmt_dyn::fmt_table_generic();
     fmt_dyn::fmt_table_trait_clean();
+    fn_list::through_list();
 }

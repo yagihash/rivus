@@ -465,3 +465,13 @@ void localSpreadMissF() {
   }
   sink(x);
 }
+
+// `l.add(fn)` is stored at the element 0 whichever add it is (the extractor does not count the adds): a read at an index that
+// is not 0 does not miss it (the element cell is read as any index of a list). The first stage is clean, the second holds the
+// source.
+void localAddSecondF() {
+  final l = <Stage>[];
+  l.add(cleanStage());
+  l.add(markStage(source()));
+  sink(l[1]('x'));
+}

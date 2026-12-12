@@ -147,7 +147,7 @@ propagators:
   # Function.apply(f, positional, [named]): f is called with the elements of the positional list (the cell `arg1[]`) and the
   # call returns what f returns. The values of namedArguments (arg2[]) are given to the parameters that the positional list
   # does not fill, which the model cannot tell by name: it gives them to each of the parameters 0 to 7, the one that is the
-  # named one among them being the one that is read. A named parameter after more than eight others is a miss (a function that
+  # named one among them being the one that is read. A named parameter after eight or more others is a miss (a function that
   # long is rare, and every parameter added is one more place for a false positive); one that lands in a positional parameter
   # is imprecise, never silent.
   - symbol: dart:core#Function.apply

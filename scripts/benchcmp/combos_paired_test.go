@@ -83,6 +83,11 @@ func TestNestKeysAndContexts(t *testing.T) {
 	if k := (comboResult{Lang: "go", Dir: dirNest}).Key(); k != "go:nest" {
 		t.Errorf("key: %q", k)
 	}
+	for _, l := range []string{"dart", "rust"} {
+		if k := (comboResult{Lang: l, Dir: dirNest}).Key(); k != l+":nest" {
+			t.Errorf("key: %q", k)
+		}
+	}
 	if baseLang("go:nest") != "go" || keyDir("go:nest") != "nest" {
 		t.Error("baseLang or keyDir")
 	}
