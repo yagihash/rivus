@@ -76,3 +76,49 @@ pub fn borrowed_source() {
     let r = block_on(fut);
     sink(r); // @sink(coroutine-borrowed)
 }
+
+// the future leaves the function that made it (by value): the one that polls it is another function
+fn make_future() -> impl Future<Output = i64> {
+    let s = source(); // @source(coroutine-returned)
+    async move { s }
+}
+
+pub fn returned_future() {
+    let r = block_on(make_future());
+    sink(r); // @sink(coroutine-returned)
+}
+
+// the control: the returned future holds a constant
+fn make_const_future() -> impl Future<Output = i64> {
+    let _s = source();
+    async move { 7_i64 }
+}
+
+pub fn returned_const_future() {
+    let r = block_on(make_const_future());
+    sink(r); // @sink(none)
+}
+
+fn keep<F: Future>(fut: F) -> std::pin::Pin<Box<F>> {
+    Box::pin(fut)
+}
+
+// the future that borrows `x` is given to a call that keeps it, and is polled after (the holder leaves the function: the order of
+// its cells is not looked at here)
+pub fn kept_then_polled() {
+    let x = source(); // @source(coroutine-kept)
+    let fut = async { x.clone() };
+    let kept = keep(fut);
+    let r = block_on(kept);
+    sink(r); // @sink(coroutine-kept)
+}
+
+// the control: the same, with a constant
+pub fn kept_then_polled_const() {
+    let x = 7_i64;
+    let _s = source();
+    let fut = async { x.clone() };
+    let kept = keep(fut);
+    let r = block_on(kept);
+    sink(r); // @sink(none)
+}

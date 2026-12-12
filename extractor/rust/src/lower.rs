@@ -1264,7 +1264,9 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 // call of a function without a body, whose result goes to every
                 // output (what a model or the conservative default says of it)
                 let mut ins = Vec::new();
-                // the operands that are pointers: the assembly may write through them (`mov [{p}], {v}`)
+                // the operands that are pointers: the assembly may write through them (`mov [{p}], {v}`). A `*const` is taken too: the
+                // assembly does not obey the type (a `*const` made from a `*mut` is the usual way to hand a buffer over), so a raw pointer
+                // is not told apart by its mutability, and a `&T` is left out because a shared reference is not written through
                 let mut ptrs = Vec::new();
                 for o in operands {
                     if let Some(v) = &o.in_value {
