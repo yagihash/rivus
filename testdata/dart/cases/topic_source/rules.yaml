@@ -1,0 +1,10 @@
+# Rules of the topic_source fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-topic_source@1
+
+sources:
+  - symbol: package:topic_source/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:topic_source/lib.dart#sink
+    category: test

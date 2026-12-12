@@ -117,6 +117,10 @@ type Engine struct {
 	// paramCalls: for a parameter of a function, the calls of function values that what is passed there reaches (capcovered.go)
 	paramCalls sync.Map
 
+	// consts is what the program says of the constants its fields hold (fieldconsts.go)
+	constsOnce sync.Once
+	consts     *fieldConsts
+
 	// implsIndex are the implementations of the trait methods that the program has, by the last name of the
 	// trait and the method (callrows.go, methodImpls)
 	implsOnce  sync.Once

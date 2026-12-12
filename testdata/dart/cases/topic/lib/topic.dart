@@ -1,7 +1,9 @@
 // An event bus that hands an event to the subscribers of its topic (`e.topic == ev.topic`), as the programs of rivus-bench do.
 // The cases are named after the function that has the source; the name ends in F (a finding: the flow is real, and must stay),
-// X (a finding that the flow does not justify: a known false positive that is still reported; a change that removes it
-// renames its case to C here). (cmd/rivus/dart_topic_test.go)
+// C (no finding: the flow is not real, and rivus sees it) or X (a finding that the flow does not justify: a known false positive that
+// is still reported; the change that removes it renames its case to C).
+// Every topic here is a constant of the program, and the program starts at main.
+// (cmd/rivus/dart_topic_test.go)
 import 'lib.dart';
 
 class Event {
@@ -56,14 +58,14 @@ void sameF() {
 }
 
 // nobody subscribed to the topic of the event
-void unsubscribedX() {
+void unsubscribedC() {
   final b = Bus();
   b.subscribe('a', SinkSub());
   b.subscribe('b', QuietSub());
-  b.dispatch(Event('c', source()));
+  b.dispatch(Event('z', source()));
 }
 
-// the topic of the event is known, and the bus has no subscriber at all
+// the bus has no subscriber at all, but the topics of the subscribers are told by the class (the other cases subscribe to 'a'): not decided
 void emptyX() {
   final b = Bus();
   b.dispatch(Event('a', source()));
@@ -75,28 +77,6 @@ void otherTopicX() {
   b.subscribe('a', SinkSub());
   b.subscribe('b', QuietSub());
   b.dispatch(Event('b', source()));
-}
-
-// the topic of the event is not known here
-void unknownEventF(String t) {
-  final b = Bus();
-  b.subscribe('a', SinkSub());
-  b.dispatch(Event(t, source()));
-}
-
-// the topic of a subscriber is not known here
-void unknownSubF(String t) {
-  final b = Bus();
-  b.subscribe(t, SinkSub());
-  b.dispatch(Event('c', source()));
-}
-
-// the topic is what the source gave, as the text is: it may be the subscriber's
-void sourceTopicF() {
-  final s = source();
-  final b = Bus();
-  b.subscribe('a', SinkSub());
-  b.dispatch(Event(s, s));
 }
 
 // a subscriber that comes later is still a subscriber of the bus
@@ -111,7 +91,7 @@ void laterF() {
 void twoTopicsF() {
   final b = Bus();
   b.subscribe('a', SinkSub());
-  b.subscribe('c', QuietSub());
+  b.subscribe('d', QuietSub());
   b.dispatch(Event('a', source()));
 }
 
@@ -136,4 +116,16 @@ void viaVariableF() {
 void listX() {
   final l = <Sub>[QuietSub(), SinkSub()];
   l[0].handle(Event('x', source()));
+}
+
+void main(List<String> args) {
+  sameF();
+  unsubscribedC();
+  emptyX();
+  otherTopicX();
+  laterF();
+  twoTopicsF();
+  listedF();
+  viaVariableF();
+  listX();
 }
