@@ -31,14 +31,7 @@ func (s *state) coroutineField(u *sg.Instr, x *sg.Value) bool {
 		return false
 	}
 	// a closure's environment is named the same way (closure_field) and its alloc says its function
-	for _, b := range s.fn.Blocks {
-		for _, in := range b.Instrs {
-			if in.Op == ir.OpAlloc && len(in.Dsts) == 1 && in.Dsts[0] == u.Args[0] {
-				return in.IR != nil && in.IR.Func == ""
-			}
-		}
-	}
-	return false
+	return s.plainAlloc(u.Args[0])
 }
 
 // coroutineBody is the ID of the body of the coroutine that the upvar field names, or "".
@@ -98,14 +91,21 @@ func (s *state) coroutineHolders() map[*sg.Value]bool {
 	return out
 }
 
-// plainAlloc reports whether v is made by an alloc that does not say a function (not a closure's environment).
+// plainAlloc reports whether v is made by an alloc that does not say a function (not a closure's environment). The allocs
+// of the function are indexed once (allocIndex), as addressStays asks this for every use.
 func (s *state) plainAlloc(v *sg.Value) bool {
-	for _, b := range s.fn.Blocks {
-		for _, in := range b.Instrs {
-			if in.Op == ir.OpAlloc && len(in.Dsts) == 1 && in.Dsts[0] == v {
-				return in.IR != nil && in.IR.Func == ""
+	if s.allocIndex == nil {
+		s.allocIndex = map[*sg.Value]*sg.Instr{}
+		for _, b := range s.fn.Blocks {
+			for _, in := range b.Instrs {
+				if in.Op == ir.OpAlloc && len(in.Dsts) == 1 {
+					if _, ok := s.allocIndex[in.Dsts[0]]; !ok {
+						s.allocIndex[in.Dsts[0]] = in
+					}
+				}
 			}
 		}
 	}
-	return false
+	in := s.allocIndex[v]
+	return in != nil && in.IR != nil && in.IR.Func == ""
 }
