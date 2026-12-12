@@ -55,3 +55,57 @@ func (s *state) coroutineBody(field string) string {
 	}
 	return field[:i]
 }
+
+// coroutineHolders are the allocs that the extractor makes around a coroutine to run its body (lower.rs): the coroutine,
+// the cell that holds it, and the `Pin` that holds the cell. What a write to the variable that the coroutine captured by
+// reference puts there is the same element as in the variable, found at these allocs when a summary reads through the
+// coroutine, so they are ordered as the variable is (they are given to a call, which addressStays does not allow).
+func (s *state) coroutineHolders() map[*sg.Value]bool {
+	var out map[*sg.Value]bool
+	add := func(v *sg.Value) {
+		if out == nil {
+			out = map[*sg.Value]bool{}
+		}
+		out[v] = true
+	}
+	var cor, cell = map[*sg.Value]bool{}, map[*sg.Value]bool{}
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op == ir.OpFieldStore && in.IR != nil && len(in.Args) == 2 && s.coroutineBody(in.IR.Field) != "" && s.plainAlloc(in.Args[0]) {
+				cor[in.Args[0]] = true
+				add(in.Args[0])
+			}
+		}
+	}
+	if out == nil {
+		return nil
+	}
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op == ir.OpStore && len(in.Args) == 2 && cor[in.Args[1]] {
+				cell[in.Args[0]] = true
+				add(in.Args[0])
+			}
+		}
+	}
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op == ir.OpFieldStore && in.IR != nil && in.IR.Field == "pointer" && len(in.Args) == 2 && cell[in.Args[1]] {
+				add(in.Args[0])
+			}
+		}
+	}
+	return out
+}
+
+// plainAlloc reports whether v is made by an alloc that does not say a function (not a closure's environment).
+func (s *state) plainAlloc(v *sg.Value) bool {
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op == ir.OpAlloc && len(in.Dsts) == 1 && in.Dsts[0] == v {
+				return in.IR != nil && in.IR.Func == ""
+			}
+		}
+	}
+	return false
+}

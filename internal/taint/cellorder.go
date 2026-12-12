@@ -82,9 +82,17 @@ func (s *state) initOrder() {
 		}
 	}
 	var cells map[Root]*cellWrites
+	holders := s.coroutineHolders()
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
 			if in.Op != ir.OpAlloc || len(in.Dsts) != 1 {
+				continue
+			}
+			if holders[in.Dsts[0]] {
+				if cells == nil {
+					cells = map[Root]*cellWrites{}
+				}
+				cells[own(in.Dsts[0])] = &cellWrites{}
 				continue
 			}
 			// the alloc of a map that goir/mapelem.go says is touched only by this function's lookups and updates (Index 1: the

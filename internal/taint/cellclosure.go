@@ -96,7 +96,7 @@ func (s *state) unseenAtCall(fs []found, r *sg.Instr) []found {
 	}
 	saved := o.readAt
 	o.readAt = r
-	if strings.HasSuffix(s.fn.ID, "::assigned_after_poll") && len(fs) > 0 {
+	if strings.HasSuffix(s.fn.ID, "::assigned_after_poll") && len(fs) > 0 && o.cells[fs[0].Cell.Root] == nil {
 		msg := fmt.Sprintf("DBGU ncells=%d call=%v\n", len(o.cells), r.Callee)
 		for _, f := range fs {
 			c := o.cells[f.Cell.Root]
