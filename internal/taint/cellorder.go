@@ -1,6 +1,8 @@
 package taint
 
 import (
+	"strings"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -81,6 +83,9 @@ func (s *state) initOrder() {
 				return
 			}
 		}
+	}
+	if strings.Contains(s.fn.ID, "assigned_after_poll") {
+		debugDump(s)
 	}
 	var cells map[Root]*cellWrites
 	for _, b := range s.fn.Blocks {
