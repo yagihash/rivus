@@ -244,7 +244,8 @@ propagators:
   - symbol: std::sync::atomic::Atomic::swap
     pure: true
   - symbol: std::thread::spawn
-    calls: [{fn: arg0, mode: go, ret: result}]
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg0, mode: go}]
   - symbol: std::thread::JoinHandle::join
     flows: [{from: args, to: result}]
   - symbol: std::thread::yield_now
