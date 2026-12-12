@@ -1183,7 +1183,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                         self.emit("call", &[r], &[pin, resume], pos, json!({"callee": {"kind": "static", "func": body, "symbol": clean_symbol(&body)}}));
                     } else {
                         // the body is not in the stream (not read, or skipped): what the future does with what it holds is not followed
-                        self.unsupported("the body of an async block or fn is not read: what it does with what it captured is not followed", pos);
+                        self.unsupported("the body of a coroutine (an async block or fn, a gen block) is not read: what it does with what it captured is not followed", pos);
                     }
                 }
                 d
@@ -2215,6 +2215,11 @@ mod typed_symbol_tests {
         assert_eq!(typed_symbol("<std::sync::Arc<T> as std::clone::Clone>::clone", clone), Some("std::sync::Arc::clone".to_string()));
         assert_eq!(typed_symbol("<alloc::rc::Rc<T> as core::clone::Clone>::clone", clone), Some("std::rc::Rc::clone".to_string()));
         assert_eq!(typed_symbol("<std::vec::Vec<T> as std::clone::Clone>::clone", clone), None);
+        // the name of an impl block
+        assert_eq!(typed_symbol("alloc::sync::<impl core::clone::Clone for alloc::sync::Arc<T, A>>::clone", clone), Some("std::sync::Arc::clone".to_string()));
+        assert_eq!(typed_symbol("alloc::rc::<impl core::clone::Clone for alloc::rc::Rc<T, A>>::clone", clone), Some("std::rc::Rc::clone".to_string()));
+        assert_eq!(typed_symbol("alloc::vec::<impl core::clone::Clone for alloc::vec::Vec<T, A>>::clone", clone), None);
+        assert_eq!(typed_symbol("alloc::sync::<impl core::clone::Clone for alloc::sync::Weak<T, A>>::clone", clone), None);
         assert_eq!(typed_symbol("<std::option::Option<std::sync::Arc<T>> as std::clone::Clone>::clone", clone), None);
     }
 }
