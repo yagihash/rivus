@@ -29,7 +29,7 @@ def sc_ratios($sh):
           "<details class=\"rd\"><summary>全部</summary><div>"
           + ([$rs[] | .metric] | reduce .[] as $m ([]; if index([$m]) != null then . else . + [$m] end) | map(. as $m
               | [$rs[] | select(.metric == $m)] as $g
-              | "<div class=\"rl\">" + ($m | sc_esc) + " " + ([$g[] | "<span class=\"" + (if .ok then "okr" else "ngr" end) + "\">" + sc_ratio_txt + (if .ok then "" else " ✗" end) + "</span>"] | join(" · ")) + (if $g[0].limit != null then " (≤ \($g[0].limit))" else "" end) + "</div>") | join(""))
+              | "<div class=\"rl\">" + ($m | sc_esc) + " " + ([$g[] | (sc_close > 0.9) as $near | "<span class=\"" + (if (.ok | not) then "ngr" elif $near then "nearr" else "okr" end) + "\">" + sc_ratio_txt + (if (.ok | not) then " ✗" elif $near then " ▲" else "" end) + "</span>"] | join(" · ")) + (if $g[0].limit != null then " (≤ \($g[0].limit))" else "" end) + "</div>") | join(""))
           + "</div></details>"
         else "" end)
   end;
