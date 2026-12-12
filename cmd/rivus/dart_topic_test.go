@@ -18,14 +18,14 @@ import (
 // Both without and with -numeric-taint.
 //
 // Which fields hold constants is a fact of the whole program, so a topic that is not a constant has a fixture of its own
-// (topic_event, topic_sub, topic_source): in one program it would turn every case into a flow that stays.
+// (topic_event, topic_sub, topic_source, topic_dynamic, topic_sdk): in one program it would turn every case into a flow that stays.
 func TestDartTopicRouting(t *testing.T) {
 	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")
 	if dart == "" {
 		skipOrFail(t, "RIVUS_DART")
 	}
-	for _, name := range []string{"topic", "topic_event", "topic_sub", "topic_source", "topic_dynamic"} {
+	for _, name := range []string{"topic", "topic_event", "topic_sub", "topic_source", "topic_dynamic", "topic_sdk", "topic_sdk_control"} {
 		t.Run(name, func(t *testing.T) { t.Parallel(); runDartTopic(t, dart, name) })
 	}
 }
