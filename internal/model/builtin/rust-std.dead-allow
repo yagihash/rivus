@@ -126,6 +126,7 @@ std::ptr::copy | debt | the standard library: no cell of the zoo calls it yet
 std::ptr::copy_nonoverlapping | debt | the standard library: no cell of the zoo calls it yet
 std::ptr::read | debt | the standard library: no cell of the zoo calls it yet
 std::ptr::write | debt | the standard library: no cell of the zoo calls it yet
+std::rc::Rc::clone | debt | the standard library: no cell of the zoo clones an Rc yet
 std::rc::Rc::new | debt | the standard library: no cell of the zoo calls it yet
 std::result::Result::as_ref | debt | the standard library: no cell of the zoo calls it yet
 std::result::Result::err | debt | the standard library: no cell of the zoo calls it yet
@@ -184,4 +185,3 @@ std::vec::Vec::with_capacity | debt | the standard library: no cell of the zoo c
 std::vec::from_elem | debt | the standard library: no cell of the zoo calls it yet
 ureq::get | dependency | not the standard library: the zoo has no such dependency
 ureq::post | dependency | not the standard library: the zoo has no such dependency
-std::rc::Rc::clone | debt | the standard library: no cell of the zoo clones an Rc yet

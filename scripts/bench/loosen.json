@@ -20,5 +20,27 @@
     "to": 207,
     "pr": 1171,
     "reason": "mpsc の流れが届くようになり、thread・scope と同じ pointer_alias・container_element_imprecision の注つきの対照が表に出た(uncertain_miss 205→7)。ユーザーが 2026-12-12 10:51 JST に承認、#1171"
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "eventbus",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 5,
+    "to": 0,
+    "pr": 1163,
+    "reason": "流れが届くようになり、もとからある Bus.dispatch の topic の条件を追えない不正確さが表に出た(k-metric の silent_miss −1、uncertain_miss −10)。ユーザーが 2026-12-12 09:3x JST に承認、#1163"
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "eventbus",
+    "side": "flow_default",
+    "metric": "control_ok",
+    "from": 5,
+    "to": 0,
+    "pr": 1163,
+    "reason": "流れが届くようになり、もとからある Bus.dispatch の topic の条件を追えない不正確さが表に出た(k-metric の silent_miss −1、uncertain_miss −10)。ユーザーが 2026-12-12 09:3x JST に承認、#1163"
   }
 ]

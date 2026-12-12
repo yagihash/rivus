@@ -1,0 +1,10 @@
+# Rules of the objstream fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-objstream@1
+
+sources:
+  - symbol: package:objstream/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:objstream/lib.dart#sink
+    category: test

@@ -383,3 +383,24 @@ func (s *state) freeElemSegs() int {
 
 // trunc is pathTruncFree at the depth k of this function.
 func (s *state) trunc(p string, k int) (string, bool) { return pathTruncFree(p, k, s.freeElemSegs()) }
+
+// elemHeld is the path that a read below a whole cell has when the cell holds the elements of a container, not a copy of it.
+// A model that puts what is added to a container (a list, a stream controller) into the container as a whole writes the element p
+// (`/[]/*`: the object that an element of a parameter's list points to) at the cell of the container, so the container's own step
+// `[]` of a read (`/[]/topic`, the elements of a stream; `/[]/*/topic`, the elements of a list, which the `*` follows) is the step that
+// p is already below. Joining the two (`/[]/*/[]/topic`) makes a path that no cell of the caller has, and the depth limit then keeps the
+// part of it that is not the object's. It is for a read that was cut: the path as it is joined stays too, as before. Reports false
+// when p is not the element of a container or the read does not start with the step of one.
+func elemHeld(p, rest string) (string, bool) {
+	if !strings.HasSuffix(p, "/[]") && !strings.HasSuffix(p, "/[]/*") {
+		return "", false
+	}
+	if !strings.HasPrefix(rest, "/[]") || (len(rest) > 3 && rest[3] != '/') {
+		return "", false
+	}
+	rest = rest[len("/[]"):]
+	if strings.HasSuffix(p, "/*") && (rest == "/*" || strings.HasPrefix(rest, "/*/")) {
+		rest = rest[len("/*"):]
+	}
+	return p + rest, true
+}
