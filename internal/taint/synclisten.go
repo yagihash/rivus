@@ -13,9 +13,20 @@ import (
 // the callback of listen at the add (SyncListenEdges). It is made only where the code says it: the controller is made in the
 // same function as the listen and the add (the value of its constructor is what the receivers of both refer to), `sync` is the
 // literal true and no onListen, onCancel, onPause or onResume is given (their callbacks change the order), the callback of listen
-// is one to four known functions, no pause is called on the subscription that listen gives (add does not call a paused
-// listener), and the listen can be followed by the add in the function (an add before the listen is run
-// later, or not at all). Anything else keeps the edge at the listen, and the add says it has no callee, as before.
+// is one to four known functions, no pause is called and no onData is set on the subscription that listen gives (add does not
+// call a paused listener, and onData replaces the callback), and the listen can be followed by the add in the function (an add
+// before the listen is run later, or not at all). Anything else keeps the edge at the listen, and the add says it has no
+// callee, as before.
+//
+// cancel is not looked at: it is nearly always called after the adds, and the edge says that the callee may be called, so an
+// edge that a cancel before the add would make false is the over side, like the edge at the listen was.
+//
+// The subscription of a pause or onData is found only when it is the value of the listen (through copies). One that went
+// through a phi, a field or another function is not tied to its controller, so the edge stays at the add (the over side); a
+// pause on such a subscription also turns every controller held in a field off.
+//
+// The edges are made by the taint analysis, so `rivus index` without -taint keeps every edge at the listen, and `analyze -graph`
+// puts them at the add: the two differ where this applies, as planned.
 
 const (
 	streamControllerNew       = "dart:async#StreamController.new"
@@ -23,16 +34,20 @@ const (
 	streamControllerAdd       = "dart:async#StreamController.add"
 	streamListen              = "dart:async#Stream.listen"
 	subscriptionPause         = "dart:async#StreamSubscription.pause"
+	subscriptionOnData        = "dart:async#StreamSubscription.onData"
 )
 
 type streamCtl struct {
 	mu      sync.Mutex
 	listens map[*sg.Instr][]string // the call of listen -> its callbacks
 	adds    map[*sg.Instr]bool
-	subs    []*sg.Value // the values that the calls of listen give (the subscriptions)
+	subs    map[*sg.Value]bool // the values that the calls of listen give (the subscriptions)
 }
 
-// noteStreamCall records a call of listen or add of a controller that is made in the function.
+// noteStreamCall records a call of listen or add of a controller that is made in the function. It is called in every pass of
+// the analysis, and what it records is never taken back, so it is made only for a receiver that is already the one controller:
+// a call result (a callee whose summary is not final yet) is a location of its own in s.locs, so a receiver that a later pass
+// may grow does not give a key in an earlier one (testdata/dart/cases/synclisten_grow pins this).
 func (s *state) noteStreamCall(cc *callCtx) {
 	if cc.recv == nil || (cc.sym != streamListen && cc.sym != streamControllerAdd) || s.inDep() {
 		return
@@ -45,7 +60,7 @@ func (s *state) noteStreamCall(cc *callCtx) {
 		}
 		key = fk
 	}
-	v, _ := s.eng.streamCtl.LoadOrStore(key, &streamCtl{listens: map[*sg.Instr][]string{}, adds: map[*sg.Instr]bool{}})
+	v, _ := s.eng.streamCtl.LoadOrStore(key, &streamCtl{listens: map[*sg.Instr][]string{}, adds: map[*sg.Instr]bool{}, subs: map[*sg.Value]bool{}})
 	rec := v.(*streamCtl)
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
@@ -55,7 +70,7 @@ func (s *state) noteStreamCall(cc *callCtx) {
 	}
 	for _, r := range cc.roots {
 		if r.V != nil {
-			rec.subs = append(rec.subs, throughCopies(r.V))
+			rec.subs[throughCopies(r.V)] = true
 		}
 	}
 	if len(cc.args) == 0 {
@@ -72,10 +87,11 @@ func (s *state) noteStreamCall(cc *callCtx) {
 	rec.listens[cc.in] = ids
 }
 
-// notePause records a call of pause on a subscription: add does not call the listener of a paused subscription, so the
-// controller of the listen that made it is not read to be sync. The pause is not modelled, so this is called for every call.
+// notePause records a call of pause or onData on a subscription: add does not call the listener of a paused subscription, and
+// onData replaces the callback, so the controller of the listen that made it is not read to be sync. They are not modelled, so
+// this is called for every call.
 func (s *state) notePause(cc *callCtx) {
-	if cc.sym != subscriptionPause || s.inDep() {
+	if (cc.sym != subscriptionPause && cc.sym != subscriptionOnData) || s.inDep() {
 		return
 	}
 	if cc.recv == nil {
@@ -145,7 +161,7 @@ func (e *Engine) SyncListenEdges() (adds map[*sg.Instr][]string, moved, unordere
 		rec := v.(*streamCtl)
 		rec.mu.Lock()
 		defer rec.mu.Unlock()
-		for _, sub := range rec.subs {
+		for sub := range rec.subs {
 			if _, paused := e.pausedSubs.Load(sub); paused {
 				return true
 			}
@@ -219,8 +235,49 @@ func reaches(a, b *sg.Instr) bool {
 	return false
 }
 
-// fieldKeyOf is the key of the field that the controller v is read from, "<type of the object>\x00<field>": the same in every
-// method of the class, so a listen in one method and an add in another meet. "" when v is not one field of one object that a
+// fieldClassOf is the type that stands for the family of classes that t is in: the classes joined by extends, implements and
+// with (up or down, the SDK's types left out, as every class has them), the least id of the family. A subclass may store a
+// controller in a field that its base class declares, and the listen and the add may be typed as either, so the key of a field
+// is made of the family, not of the type of the receiver. Two classes of a family that each declare a field of the same name
+// share a key too: that only turns a controller off (every store of the key must be sync), the side that keeps the edge at the
+// listen.
+func (e *Engine) fieldClassOf(t string) string {
+	e.fieldClassOnce.Do(func() {
+		adj := map[string][]string{}
+		if e.prog != nil && e.prog.IR != nil {
+			for _, ti := range e.prog.IR.Types {
+				for _, sup := range ti.Supers {
+					if !strings.HasPrefix(string(sup), "dart:") {
+						adj[string(ti.ID)] = append(adj[string(ti.ID)], string(sup))
+						adj[string(sup)] = append(adj[string(sup)], string(ti.ID))
+					}
+				}
+			}
+		}
+		e.fieldClassMap = map[string]string{}
+		for id := range adj {
+			if _, done := e.fieldClassMap[id]; done {
+				continue
+			}
+			fam := reach(id, adj)
+			least := id
+			for x := range fam {
+				least = min(least, x)
+			}
+			for x := range fam {
+				e.fieldClassMap[x] = least
+			}
+		}
+	})
+	if c, ok := e.fieldClassMap[t]; ok {
+		return c
+	}
+	return t
+}
+
+// fieldKeyOf is the key of the field that the controller v is read from, "<class that stands for the type of the object>\x00<field>"
+// (fieldClassOf: the types that share the field give one class): the same in every method of the class and of its subclasses,
+// so a listen in one method and an add in another meet. "" when v is not one field of one object that a
 // parameter or an allocation stands for.
 func (s *state) fieldKeyOf(v *sg.Value) string {
 	key := ""
@@ -233,7 +290,7 @@ func (s *state) fieldKeyOf(v *sg.Value) string {
 		if r.Instr != nil && r.Instr.Op != ir.OpAlloc {
 			continue
 		}
-		k := string(r.Type) + "\x00" + field
+		k := s.eng.fieldClassOf(string(r.Type)) + "\x00" + field
 		if key != "" && key != k {
 			return ""
 		}
@@ -257,7 +314,7 @@ func (e *Engine) fieldSync() map[string]bool {
 					if in.Op != ir.OpFieldStore || len(in.Args) != 2 || in.IR == nil || in.Args[0] == nil || in.Args[0].Type == "" {
 						continue
 					}
-					k := string(in.Args[0].Type) + "\x00" + in.IR.Field
+					k := e.fieldClassOf(string(in.Args[0].Type)) + "\x00" + in.IR.Field
 					ok := false
 					if v := in.Args[1]; v != nil {
 						if c := throughCopies(v); c.Instr != nil && c.Instr.Op == ir.OpCall && c.Instr.Callee != nil &&

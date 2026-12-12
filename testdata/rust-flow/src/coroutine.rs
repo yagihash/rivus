@@ -57,3 +57,22 @@ pub fn block_drops_captured() {
     });
     sink(r); // @sink(none)
 }
+
+// the control: the block borrows `x` and gives it back at once, and `x` is assigned a source only after the future was polled
+// (Rust does not let a variable that a live future borrows be written, so the block cannot see that write)
+pub fn assigned_after_poll() {
+    let mut x = 7_i64;
+    let fut = async { x.clone() };
+    let r = block_on(fut);
+    x = source();
+    let _ = x;
+    sink(r); // @sink(none)
+}
+
+// the flow: the block borrows `x` that holds a source when the future is made
+pub fn borrowed_source() {
+    let x = source(); // @source(coroutine-borrowed)
+    let fut = async { x.clone() };
+    let r = block_on(fut);
+    sink(r); // @sink(coroutine-borrowed)
+}

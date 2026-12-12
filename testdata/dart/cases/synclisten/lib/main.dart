@@ -232,3 +232,68 @@ void fieldSyncF(int x) {
   h.start();
   h.put(x);
 }
+
+// ---- the handler of the subscription is replaced: not read, the edge stays at the listen ----
+
+void onDataC(int x) {
+  final c = StreamController<int>(sync: true);
+  final sub = c.stream.listen((v) {
+    handle(v);
+  });
+  sub.onData((v) {});
+  c.add(x);
+}
+
+// the new handler is what the add runs, but onData has no model row of calls: the graph has no edge from the add or from onData
+// to the handler (the call of onData is listed as unresolved), and the handler's own call of handle is in the graph
+
+void onDataNewC(int x) {
+  final c = StreamController<int>(sync: true);
+  final sub = c.stream.listen((v) {});
+  sub.onData((v) {
+    handle(v);
+  });
+  c.add(x);
+}
+
+// ---- cancel is not looked at: the add calls the callback (a cancel after the adds is the usual one) ----
+
+void cancelF(int x) {
+  final c = StreamController<int>(sync: true);
+  final sub = c.stream.listen((v) {
+    handle(v);
+  });
+  c.add(x);
+  sub.cancel();
+}
+
+// ---- the field key is made of the family of classes: two subclasses of one base share a field name ----
+
+class SharedBase {
+  StreamController<int>? dl;
+}
+
+// a sync controller in the field, with its listen and its add
+class SharedSync extends SharedBase {
+  void init() {
+    dl = StreamController<int>(sync: true);
+  }
+
+  void start() {
+    dl!.stream.listen((v) {
+      handle(v);
+    });
+  }
+
+  void put(int x) {
+    dl!.add(x);
+  }
+}
+
+// the field of the same name holds a controller that is not sync. It is another object's field, but the key
+// is shared (the family is the same), so the add of SharedSync does not move the edge
+class SharedSlow extends SharedBase {
+  void init() {
+    dl = StreamController<int>();
+  }
+}

@@ -49,7 +49,7 @@
           "false_positive": 11,
           "match": 247,
           "match_caveat": 129,
-          "control_ok": 396
+          "control_ok": 398
         },
         "calls": {
           "silent_miss": 0,
@@ -64,7 +64,7 @@
           "false_positive": 6,
           "match": 98,
           "match_caveat": 62,
-          "control_ok": 176
+          "control_ok": 177
         }
       },
       "any-method:ret": {
@@ -73,7 +73,7 @@
           "false_positive": 5,
           "match": 136,
           "match_caveat": 66,
-          "control_ok": 206
+          "control_ok": 207
         },
         "calls": {
           "silent_miss": 0,
