@@ -1,5 +1,6 @@
 mod assign_op;
 mod coroutine;
+mod derive_clone;
 mod elem_field;
 mod elem_other_field;
 mod fmt_dyn;

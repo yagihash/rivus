@@ -278,7 +278,7 @@ func (s *state) callBody(cc *callCtx) {
 	s.replacedCallbacks(cc)
 	// the methods that the standard library calls on what it is given (fmt, errors, sort)
 	s.applyImplicit(cc)
-	modelled := cc.sym != "" && rules.HasModel(cc.sym)
+	modelled := cc.sym != "" && rules.HasModel(cc.sym) && !ownImplStandsForModel(ci)
 	if modelled {
 		s.applyModel(cc)
 		if ci.Callee.Kind != ir.CalleeDynamic && !staticImplOfModelledTrait(ci) {
