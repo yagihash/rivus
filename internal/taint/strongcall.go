@@ -78,6 +78,9 @@ func computeStrongPlaces(fn *sg.Func) []strongPlace {
 			if !ok || strings.Contains(path, "[") {
 				continue
 			}
+			if !pointerLike(fn.Params[j]) {
+				continue // a struct passed by value: the store writes the callee's copy, not the caller's cell
+			}
 			dominates := true
 			for _, r := range rets {
 				dominates = dominates && b.Dominates(r)
@@ -177,7 +180,7 @@ func (s *state) callKeepsAddress(u *sg.Instr, x *sg.Value) bool {
 			at = i
 		}
 	}
-	if at < 0 {
+	if at < 0 || !pointerLike(f.Params[at]) {
 		return false
 	}
 	return addressStaysIn(useIndexOf(f), f.Params[at])

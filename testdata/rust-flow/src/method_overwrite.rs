@@ -47,3 +47,18 @@ pub fn method_overwrite_string_clean(n: String) {
     m.set(n);
     sink_str(m.0); // @sink(none)
 }
+
+// A struct passed by value: the callee writes its own copy, the caller's field keeps what it held.
+#[derive(Clone, Copy)]
+struct P(i64);
+
+fn byval(mut p: P, v: i64) {
+    p.0 = v;
+    let _ = p;
+}
+
+pub fn method_overwrite_by_value() {
+    let a = P(source()); // @source(method-overwrite-byval)
+    byval(a, 0);
+    sink(a.0); // @sink(method-overwrite-byval)
+}

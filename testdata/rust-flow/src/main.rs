@@ -109,4 +109,5 @@ fn main() {
     method_overwrite::method_overwrite_flow(1);
     method_overwrite::method_overwrite_conditional(true);
     method_overwrite::method_overwrite_string_clean(String::new());
+    method_overwrite::method_overwrite_by_value();
 }
