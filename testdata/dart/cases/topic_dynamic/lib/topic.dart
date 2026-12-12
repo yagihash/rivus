@@ -7,7 +7,7 @@
 import 'lib.dart';
 
 class Event {
-  final String topic;
+  String topic;
   final String text;
   Event(this.topic, this.text);
 }
@@ -50,7 +50,7 @@ class Bus {
   }
 }
 
-// the topic is changed through a dynamic receiver, to the subscriber's: the flow is real
+// the topic is changed through a dynamic receiver, to the subscriber's: the flow is real (the field is not final, so the write runs)
 void retag(dynamic e, String t) {
   e.topic = t;
 }

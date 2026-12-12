@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"strings"
 	"sync"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -109,7 +110,22 @@ type fieldConsts struct {
 	cuts   int // how many times a chain was cut (it came back to itself, or was too long)
 	// verdicts is the answer for each condition (condVerdict).
 	verdicts sync.Map // *sg.Value -> verdict
+	// envVerdicts is the answer for a condition under the arguments of a call (under mu): the same guard is met with the
+	// same arguments again and again, and each answer walks the chain of the fields.
+	envVerdicts map[envVerdictKey]verdict
 }
+
+// envVerdictKey is a condition and the arguments a call gives the function it is in. The arguments are values of the graph,
+// told apart by address.
+type envVerdictKey struct {
+	cond *sg.Value
+	fn   *sg.Func
+	n    int
+	argv [maxEnvArgs]*sg.Value
+}
+
+// maxEnvArgs is how many arguments a cached answer tells apart; a call with more is answered each time.
+const maxEnvArgs = 8
 
 // memo is a set that was worked out, or the place of one that is being worked out.
 type memo struct {
@@ -168,6 +184,14 @@ func newFieldConsts(p *sg.Program) *fieldConsts {
 		}
 	}
 	c.related = relatedTypes(p.IR)
+	// a method of a class that implements or extends a type of the SDK may be called by the SDK (Sink.add, Comparable.compareTo,
+	// Iterator.moveNext) with what no call we see passes
+	sdk := sdkSubtypes(p.IR)
+	for _, f := range p.Funcs {
+		if f.IR != nil && f.IR.Recv && len(f.IR.Params) > 0 && sdk[string(f.IR.Params[0].Type)] {
+			c.external[f] = true
+		}
+	}
 	// a store through a receiver that is not a class of the program (dynamic: the extractor writes `x.f = v` of a dynamic x as a store
 	// of the type dynamic) may write the field of any class: the name is not known
 	for k := range c.stores {
@@ -237,37 +261,66 @@ func (c *fieldConsts) scan(f *sg.Func, in *sg.Instr) {
 	}
 }
 
-// relatedTypes maps a type to itself, what it is a subtype of and what is a subtype of it: an object of a class may
-// be of a subclass, and the field it reads may be declared (and stored) by the superclass.
-func relatedTypes(p *ir.Program) map[string][]string {
-	sup := map[string][]string{}
-	sub := map[string][]string{}
+// reach is start and every type that the edges lead to, directly or not.
+func reach(start string, next map[string][]string) map[string]bool {
+	seen := map[string]bool{start: true}
+	stack := []string{start}
+	for len(stack) > 0 {
+		x := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for _, y := range next[x] {
+			if !seen[y] {
+				seen[y] = true
+				stack = append(stack, y)
+			}
+		}
+	}
+	return seen
+}
+
+// superSubEdges are the supertypes and the subtypes each type of the program has, one step away.
+func superSubEdges(p *ir.Program) (sup, sub map[string][]string) {
+	sup, sub = map[string][]string{}, map[string][]string{}
 	for _, t := range p.Types {
 		for _, s := range t.Supers {
 			sup[string(t.ID)] = append(sup[string(t.ID)], string(s))
 			sub[string(s)] = append(sub[string(s)], string(t.ID))
 		}
 	}
-	out := map[string][]string{}
+	return sup, sub
+}
+
+// sdkSubtypes are the types that have a type of the SDK among the supertypes they extend, implement or mix in, directly or not.
+// The extractor does not list `Object` (every class's, and it says nothing) among the supertypes, so nothing is left out here.
+// This walks upward, which ir.Program.IsSubtype (downward from one super) cannot do without asking once per SDK type.
+func sdkSubtypes(p *ir.Program) map[string]bool {
+	sup, _ := superSubEdges(p)
+	out := map[string]bool{}
 	for _, t := range p.Types {
-		seen := map[string]bool{string(t.ID): true}
-		walk := func(next map[string][]string) {
-			stack := []string{string(t.ID)}
-			for len(stack) > 0 {
-				x := stack[len(stack)-1]
-				stack = stack[:len(stack)-1]
-				for _, y := range next[x] {
-					if !seen[y] {
-						seen[y] = true
-						stack = append(stack, y)
-					}
-				}
+		id := string(t.ID)
+		for x := range reach(id, sup) {
+			if x != id && strings.HasPrefix(x, "dart:") {
+				out[id] = true
+				break
 			}
 		}
-		walk(sup)
-		walk(sub)
+	}
+	return out
+}
+
+// relatedTypes maps a type to itself, what it is a subtype of and what is a subtype of it: an object of a class may
+// be of a subclass, and the field it reads may be declared (and stored) by the superclass.
+func relatedTypes(p *ir.Program) map[string][]string {
+	sup, sub := superSubEdges(p)
+	out := map[string][]string{}
+	for _, t := range p.Types {
+		id := string(t.ID)
+		seen := reach(id, sup)
+		for x := range reach(id, sub) {
+			seen[x] = true
+		}
 		for x := range seen {
-			out[string(t.ID)] = append(out[string(t.ID)], x)
+			out[id] = append(out[id], x)
 		}
 	}
 	return out
@@ -454,7 +507,20 @@ func (c *fieldConsts) condVerdict(cond *sg.Value, env *callEnv) verdict {
 	if v.(verdict) == verdictUnknown && env != nil {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		return c.condVerdictUncached(cond, 0, env)
+		if len(env.argv) > maxEnvArgs {
+			return c.condVerdictUncached(cond, 0, env)
+		}
+		k := envVerdictKey{cond: cond, fn: env.fn, n: len(env.argv)}
+		copy(k.argv[:], env.argv)
+		if r, ok := c.envVerdicts[k]; ok {
+			return r
+		}
+		r := c.condVerdictUncached(cond, 0, env)
+		if c.envVerdicts == nil {
+			c.envVerdicts = map[envVerdictKey]verdict{}
+		}
+		c.envVerdicts[k] = r
+		return r
 	}
 	return v.(verdict)
 }

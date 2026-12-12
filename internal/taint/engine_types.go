@@ -103,6 +103,13 @@ type Engine struct {
 	// streamCtl is, for the StreamController that a function makes (the value of the call that makes it), the calls of listen and
 	// add that name it (synclisten.go): *sg.Value -> *streamCtl
 	streamCtl sync.Map
+	// pausedSubs are the values that a call of StreamSubscription.pause is made on: *sg.Value -> true
+	pausedSubs sync.Map
+	// anyPause: a call of StreamSubscription.pause was seen on a subscription that is not the result of a listen in the same function; fieldSyncOnce and fieldSyncMap are the controllers held
+	// in fields that are read to be sync (fieldSync)
+	anyPause      atomic.Bool
+	fieldSyncOnce sync.Once
+	fieldSyncMap  map[string]bool
 	// specCalls is the same for the analyses with function values given (funcspec.go), kept apart from cellCalls
 	specCalls sync.Map
 	// specs are the analyses of a function with function values given (funcspec.go), and specUsers, for a function whose

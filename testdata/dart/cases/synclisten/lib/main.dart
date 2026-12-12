@@ -76,3 +76,181 @@ void addBeforeC(int x) {
     handle(v);
   });
 }
+
+// ---- step 2: broadcast, more than one listener, a loop ----
+
+void bcastSyncF(int x) {
+  final c = StreamController<int>.broadcast(sync: true);
+  c.stream.listen((v) {
+    handle(v);
+  });
+  c.add(x);
+}
+
+void twoListenersF(int x) {
+  final c = StreamController<int>.broadcast(sync: true);
+  c.stream.listen((v) {
+    handle(v);
+  });
+  c.stream.listen((v) {
+    handle(v + 1);
+  });
+  c.add(x);
+}
+
+void inLoopF(int x) {
+  final c = StreamController<int>(sync: true);
+  for (var i = 0; i < 3; i++) {
+    c.add(x);
+    c.stream.listen((v) {
+      handle(v);
+    });
+  }
+}
+
+// ---- step 2: as before ----
+
+void bcastAddBeforeC(int x) {
+  final c = StreamController<int>.broadcast(sync: true);
+  c.add(x);
+  c.stream.listen((v) {
+    handle(v);
+  });
+}
+
+void pauseC(int x) {
+  final c = StreamController<int>(sync: true);
+  final sub = c.stream.listen((v) {
+    handle(v);
+  });
+  sub.pause();
+  c.add(x);
+}
+
+void mapC(int x) {
+  final c = StreamController<int>(sync: true);
+  c.stream.map((v) => v + 1).listen((v) {
+    handle(v);
+  });
+  c.add(x);
+}
+
+void sinkC(int x) {
+  final c = StreamController<int>(sync: true);
+  c.stream.listen((v) {
+    handle(v);
+  });
+  c.sink.add(x);
+}
+
+void unknownClosureC(int x, List<void Function(int)> fs) {
+  final c = StreamController<int>(sync: true);
+  c.stream.listen(fs[0]);
+  c.add(x);
+}
+
+// ---- step 3: a controller held in a field, the listen and the add in other methods ----
+
+class Holder {
+  final StreamController<int> dl = StreamController<int>(sync: true);
+
+  void start() {
+    dl.stream.listen((v) {
+      handle(v);
+    });
+  }
+
+  void put(int x) {
+    dl.add(x);
+  }
+}
+
+class CtorHolder {
+  final StreamController<int> dl;
+
+  CtorHolder() : dl = StreamController<int>(sync: true) {
+    dl.stream.listen((v) {
+      handle(v);
+    });
+  }
+
+  void put(int x) {
+    dl.add(x);
+  }
+}
+
+// the field is made sync by one constructor and by default in the other
+class Mixed {
+  final StreamController<int> dl;
+
+  Mixed.fast() : dl = StreamController<int>(sync: true);
+  Mixed.slow() : dl = StreamController<int>();
+
+  void start() {
+    dl.stream.listen((v) {
+      handle(v);
+    });
+  }
+
+  void put(int x) {
+    dl.add(x);
+  }
+}
+
+class SlowHolder {
+  final StreamController<int> dl = StreamController<int>();
+
+  void start() {
+    dl.stream.listen((v) {
+      handle(v);
+    });
+  }
+
+  void put(int x) {
+    dl.add(x);
+  }
+}
+
+// the controller is given from outside: not read
+class GivenHolder {
+  final StreamController<int> dl;
+  GivenHolder(this.dl);
+
+  void start() {
+    dl.stream.listen((v) {
+      handle(v);
+    });
+  }
+
+  void put(int x) {
+    dl.add(x);
+  }
+}
+
+void fieldSyncF(int x) {
+  final h = Holder();
+  h.start();
+  h.put(x);
+}
+
+// ---- the handler of the subscription is replaced: not read, the edge stays at the listen ----
+
+void onDataC(int x) {
+  final c = StreamController<int>(sync: true);
+  final sub = c.stream.listen((v) {
+    handle(v);
+  });
+  sub.onData((v) {});
+  c.add(x);
+}
+
+// ---- cancel is not looked at: the add calls the callback (a cancel after the adds is the usual one) ----
+
+void cancelF(int x) {
+  final c = StreamController<int>(sync: true);
+  final sub = c.stream.listen((v) {
+    handle(v);
+  });
+  c.add(x);
+  sub.cancel();
+}

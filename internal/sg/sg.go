@@ -112,6 +112,8 @@ type Instr struct {
 	// Stream.listen has its edges there, so the graph does not give them to the listen as well.
 	ListenerIDs []ir.FuncID
 	ListenMoved bool
+	// ListenerUnordered: the listeners are those of a controller held in a field, listened to in other methods
+	ListenerUnordered bool
 	// Static is the function a static call, or a call of a closure made
 	// right there, reaches; StaticID is its ID even when it has no body.
 	Static   *Func
