@@ -275,6 +275,16 @@ Future<void> main() async {
     await sub.asFuture<void>();
     add('dart:async#Stream.listen', recv, r, '');
   }
+  // the handler that onData sets replaces the one of the listen; the subscription is paused until it is set, so no event is lost
+  {
+    final r = Rec();
+    final sub = Stream<String>.value('RECV').listen((x) {});
+    sub.pause();
+    sub.onData((x) { r.see([x]); });
+    sub.resume();
+    await sub.asFuture<void>();
+    add('dart:async#StreamSubscription.onData', recv, r, '');
+  }
   {
     final r = Rec();
     await Stream<String>.value('RECV').forEach((x) { r.see([x]); });
