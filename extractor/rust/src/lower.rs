@@ -888,12 +888,8 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 let d = self.pointer_local("");
                 // the address of the element k+1: its own cell ("[k]"), unless the element is a pointer or a container, which are any
                 // element as in Go (goir.addrElem)
-                let step = match class_of(&elem) {
-                    "pointer" | "container" => json!({"kind": "index"}),
-                    // default-ok: not a syntax kind: the class of the element decides whether its address names one element
-                    _ if elem_no > 0 => json!({"kind": "index", "field": elem_no.to_string()}),
-                    _ => json!({"kind": "index"}),
-                };
+                let one = elem_no > 0 && !matches!(class_of(&elem), "pointer" | "container");
+                let step = if one { json!({"kind": "index", "field": elem_no.to_string()}) } else { json!({"kind": "index"}) };
                 self.emit("addr_of", &[d], &[p], pos, json!({"path": [step]}));
                 w.cur = Cur::Ptr(d);
                 // the slot of an element: an array in it is held by value
