@@ -63,6 +63,8 @@ grep -q '<li class="k k-uncertain_miss[^>]*><span class="sw part"' "$idx" || die
 grep -q '<li class="k k-control_ok[^>]*><span class="sw ring"' "$idx" || die "no ring mark in the list of classes"
 [ -s "$t/site/site.css" ] || die "no site.css"
 grep -q 'prefers-color-scheme: dark' "$t/site/site.css" || die "no dark mode"
+grep -q '^\.lead, \.sub { max-width: var(--measure)' "$t/site/site.css" || die "no measure for the paragraphs"
+grep -q 'td\.r, th\.r.*tabular-nums' "$t/site/site.css" || die "numbers are not tabular"
 grep -q 'rel="stylesheet" href="site.css"' "$idx" || die "the page does not link site.css"
 ! grep -Eqi '(src|href)="https?://(fonts|cdn)|@import|url\(http' "$idx" "$t/site/site.css" || die "an external file"
 # A language name with special characters stays inside its attribute, its id and its CSS string.
