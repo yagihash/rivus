@@ -6,6 +6,8 @@ propagators:
   - symbol: dart:async#Stream.listen
     flows: [{from: recv, to: result}]
     calls: [{fn: arg0, with: [recv]}]
+  - symbol: dart:async#StreamSubscription.onData
+    calls: [{fn: arg0, with: [recv]}]
   - symbol: dart:async#Stream.forEach
     flows: [{from: recv, to: result}]
     calls: [{fn: arg0, with: [recv]}]

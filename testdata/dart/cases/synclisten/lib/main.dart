@@ -244,8 +244,8 @@ void onDataC(int x) {
   c.add(x);
 }
 
-// the new handler is what the add runs, but onData has no model row of calls: the graph has no edge from the add or from onData
-// to the handler (the call of onData is listed as unresolved), and the handler's own call of handle is in the graph
+// the new handler is what the add runs: onData has a model row of calls, so the graph has an edge from the call of onData to the
+// handler (the add has none), and the handler's own call of handle is in the graph
 
 void onDataNewC(int x) {
   final c = StreamController<int>(sync: true);
