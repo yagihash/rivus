@@ -118,6 +118,7 @@ func (s *state) unseenAtCall(fs []found, r *sg.Instr) []found {
 			panic(dbgBuf)
 		}
 	}
+	defer func() { o.readAt = saved }()
 	var out []found
 	for i, f := range fs {
 		if s.unseenAtRead(f) {
