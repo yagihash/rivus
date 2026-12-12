@@ -1,1 +1,24 @@
-[]
+[
+  {
+    "file": "combos/rust-async.json",
+    "lang": "rust:async",
+    "program": "mpsc",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 429,
+    "to": 398,
+    "pr": 1171,
+    "reason": "mpsc の流れが届くようになり、thread・scope と同じ pointer_alias・container_element_imprecision の注つきの対照が表に出た(uncertain_miss 380→12)。ユーザーが 2026-12-12 10:51 JST に承認、#1171"
+  },
+  {
+    "file": "combos/rust-async.json",
+    "lang": "rust:async",
+    "program": "mpsc:ret",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 222,
+    "to": 207,
+    "pr": 1171,
+    "reason": "mpsc の流れが届くようになり、thread・scope と同じ pointer_alias・container_element_imprecision の注つきの対照が表に出た(uncertain_miss 205→7)。ユーザーが 2026-12-12 10:51 JST に承認、#1171"
+  }
+]
