@@ -1181,6 +1181,14 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                         let resume = self.constant_int(0, pos);
                         let r = self.new_local("", None);
                         self.emit("call", &[r], &[pin, resume], pos, json!({"callee": {"kind": "static", "func": body, "symbol": clean_symbol(&body)}}));
+                        // What the body returns is the `Poll::Ready` of its output. A poll that is only a model
+                        // (`Future::poll` of a future that is a parameter of the function that polls it) moves what
+                        // the future holds, and the `Poll` it gives back is read at `Ready.0`: the output is put
+                        // there, in the future itself, so that a function that is given the future and polls it
+                        // finds what the body made of what it captured (a summary reads `Ready.0` of its parameter).
+                        let out = self.new_local("", None);
+                        self.emit("field_load", &[out], &[r], pos, json!({"field": "Ready.0"}));
+                        self.emit("field_store", &[], &[d, out], pos, json!({"field": "Ready.0"}));
                     } else {
                         // the body is not in the stream (not read, or skipped): what the future does with what it holds is not followed
                         self.unsupported("the body of a coroutine (an async block or fn, a gen block) is not read: what it does with what it captured is not followed", pos);

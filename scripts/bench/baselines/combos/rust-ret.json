@@ -7,8 +7,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 198,
-          "control_ok": 206
+          "match_caveat": 202,
+          "control_ok": 205
         },
         "calls": {
           "silent_miss": 0,
@@ -24,8 +24,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 198,
-          "control_ok": 206
+          "match_caveat": 202,
+          "control_ok": 205
         },
         "calls": {
           "silent_miss": 0,
@@ -38,11 +38,11 @@
       },
       "call": {
         "flow": {
-          "silent_miss": 7,
+          "silent_miss": 3,
           "false_positive": 5,
           "match": 136,
-          "match_caveat": 62,
-          "control_ok": 206
+          "match_caveat": 66,
+          "control_ok": 205
         },
         "calls": {
           "silent_miss": 0,
@@ -55,11 +55,11 @@
       },
       "closure": {
         "flow": {
-          "silent_miss": 7,
+          "silent_miss": 3,
           "false_positive": 3,
           "match": 128,
-          "match_caveat": 70,
-          "control_ok": 206
+          "match_caveat": 74,
+          "control_ok": 205
         },
         "calls": {
           "silent_miss": 0,
@@ -72,11 +72,11 @@
       },
       "elem": {
         "flow": {
-          "silent_miss": 7,
+          "silent_miss": 3,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 198,
-          "control_ok": 206
+          "match_caveat": 202,
+          "control_ok": 205
         },
         "calls": {
           "silent_miss": 0,
@@ -89,11 +89,11 @@
       },
       "field": {
         "flow": {
-          "silent_miss": 7,
+          "silent_miss": 3,
           "false_positive": 5,
           "match": 136,
-          "match_caveat": 62,
-          "control_ok": 206
+          "match_caveat": 66,
+          "control_ok": 205
         },
         "calls": {
           "silent_miss": 0,
@@ -106,11 +106,11 @@
       },
       "file": {
         "flow": {
-          "silent_miss": 7,
+          "silent_miss": 3,
           "false_positive": 5,
           "match": 136,
-          "match_caveat": 62,
-          "control_ok": 206
+          "match_caveat": 66,
+          "control_ok": 205
         },
         "calls": {
           "silent_miss": 0,
@@ -123,11 +123,11 @@
       },
       "generic": {
         "flow": {
-          "silent_miss": 7,
+          "silent_miss": 3,
           "false_positive": 5,
           "match": 137,
-          "match_caveat": 61,
-          "control_ok": 206
+          "match_caveat": 65,
+          "control_ok": 205
         },
         "calls": {
           "silent_miss": 0,
@@ -143,8 +143,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 198,
-          "control_ok": 206
+          "match_caveat": 202,
+          "control_ok": 205
         },
         "calls": {
           "silent_miss": 0,
@@ -160,8 +160,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 198,
-          "control_ok": 206
+          "match_caveat": 202,
+          "control_ok": 205
         },
         "calls": {
           "silent_miss": 0,
@@ -174,11 +174,11 @@
       },
       "impl-ret": {
         "flow": {
-          "silent_miss": 7,
+          "silent_miss": 3,
           "false_positive": 5,
           "match": 136,
-          "match_caveat": 62,
-          "control_ok": 206
+          "match_caveat": 66,
+          "control_ok": 205
         },
         "calls": {
           "silent_miss": 0,
@@ -191,11 +191,11 @@
       },
       "pkg": {
         "flow": {
-          "silent_miss": 8,
+          "silent_miss": 4,
           "false_positive": 5,
           "match": 136,
-          "match_caveat": 61,
-          "control_ok": 207
+          "match_caveat": 65,
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 226,
@@ -208,11 +208,11 @@
       },
       "ref": {
         "flow": {
-          "silent_miss": 7,
+          "silent_miss": 3,
           "false_positive": 5,
           "match": 136,
-          "match_caveat": 62,
-          "control_ok": 206
+          "match_caveat": 66,
+          "control_ok": 205
         },
         "calls": {
           "silent_miss": 0,
