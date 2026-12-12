@@ -43,10 +43,15 @@ func holdsAliasCall(s *state, targets map[Loc]struct{}) bool {
 
 // fromAliasCall says whether v is the result of a call that hands back the storage of an argument.
 func fromAliasCall(s *state, v *sg.Value) bool {
-	if v == nil {
+	if v == nil || v.Instr == nil {
 		return false
 	}
-	in := v.Instr
+	return s.isAliasCall(v.Instr)
+}
+
+// isAliasCall says whether the call is to a symbol of the models that hand back the storage of an argument, and has that argument
+// (an alias argument that the call does not have is no alias; computeLocs reads the same condition). hasAliasArg adds the range start.
+func (s *state) isAliasCall(in *sg.Instr) bool {
 	if in == nil || in.Op != ir.OpCall || in.Callee == nil {
 		return false
 	}

@@ -488,11 +488,7 @@ func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg
 
 // hasAliasArg says whether the call is one of the symbols whose result is an alias of an argument (computeLocs reads that before retAliasLocs).
 func (s *state) hasAliasArg(in *sg.Instr) bool {
-	if in.Callee.Symbol == symRangeStart {
-		return true
-	}
-	i, ok := s.eng.aliasArgs[in.Callee.Symbol]
-	return ok && i < len(in.Args) // the same condition as computeLocs: an alias argument that the call does not have is no alias
+	return in.Callee.Symbol == symRangeStart || s.isAliasCall(in)
 }
 
 // markAliased returns the locations of ls that are in the set, and the ones that are not.
