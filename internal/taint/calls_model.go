@@ -87,6 +87,7 @@ func (s *state) builtin(cc *callCtx, name string) {
 // --- models ---
 
 func (s *state) applyModel(cc *callCtx) {
+	s.noteStreamCall(cc)
 	rules := s.eng.rules
 	if cc.in.Callee != nil && cc.in.Callee.Kind == ir.CalleeDynamic && cc.recv != nil && rules.SelfFirst[cc.sym] {
 		// a call through a trait whose model names the receiver arg0 (Rust): the receiver is the first of the

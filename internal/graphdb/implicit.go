@@ -14,6 +14,12 @@ func implicitOf(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	if c == nil {
 		return nil, false
 	}
+	if len(in.ListenerIDs) > 0 {
+		return in.ListenerIDs, false // the call of add of a sync controller that calls its listeners
+	}
+	if in.ListenMoved {
+		return nil, false // a listen whose callback is called at the add (the taint analysis moved the edge)
+	}
 	ids, unknown = c.Implicit, c.ImplicitUnknown
 	if len(ids) > 0 || unknown {
 		return ids, unknown

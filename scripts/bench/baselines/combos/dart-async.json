@@ -1,6 +1,6 @@
 {
   "dart:async": {
-    "extra": 976,
+    "extra": 488,
     "contexts": {
       "await": {
         "flow": {
@@ -96,7 +96,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 1093,
-          "implicit_edge": 168,
+          "implicit_edge": 1018,
           "static_silent_miss": 0,
           "static_edge": 0
         },
@@ -161,7 +161,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 613,
-          "implicit_edge": 88,
+          "implicit_edge": 576,
           "static_silent_miss": 0,
           "static_edge": 0
         }
