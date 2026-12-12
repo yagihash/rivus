@@ -31,7 +31,5 @@ for bad in unknown other broken "$t/missing"; do
   grep -q -- "$reason" "$t/log" || die "$bad was not refused for its reason ($reason): $(cat "$t/log")"
   n=$((n + 1))
 done
-if verify "$t/unknown"; then die "source=unknown passed"; fi
-grep -q "does not say the hash" "$t/log" || die "source=unknown was not refused for its hash: $(cat "$t/log")"
 need_nonzero "rust-verify cases run" "$n"
 echo "test_test: ok" >&2
