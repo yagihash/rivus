@@ -29,9 +29,11 @@ const aliasCapCell = "capcell"
 // capSummaryAliases are the steps of the closure values of this function that stand for the object of a parameter (Go).
 //
 // There is no bound on the count, as maxAliasOuts bounds the aliases of Dart: a step names a place where a closure is made in this
-// function, and an entry is one such step and one parameter, so the count follows the size of the function and does not grow by
-// the paths that a pointer can reach. Were a bound added, it would cut the entries at the end of the sort order, and the
-// closure values of those steps would lose their writes in the callers: a missed flow, not an extra one.
+// function, and an entry is made for each place the step's closure values may stand for (a target of capAlias[step], with its path
+// below the parameter: aliasCap; and for each place that a pointer there may point to, ptrAlias: aliasCapCell), so the count follows
+// the size of the function and the pointers it holds, and grows with the paths that a pointer can reach. Were a bound added, it would
+// cut the entries at the end of the sort order, and the closure values of those steps would lose their writes in the callers: a
+// missed flow, not an extra one.
 func (s *state) capSummaryAliases() []AliasOut {
 	if len(s.capAlias) == 0 || isDartFunc(s.fn.ID) || s.eng.prog.HasEnv {
 		return nil

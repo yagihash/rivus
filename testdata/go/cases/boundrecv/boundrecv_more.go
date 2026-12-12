@@ -2,9 +2,9 @@ package boundrecv
 
 import "example.com/cases/lib"
 
-// SharedStepF: the two calls of takeOf share the step of the closure it returns, so a write through f1 is read from b as well.
+// SharedStepFP: the two calls of takeOf share the step of the closure it returns, so a write through f1 is read from b as well.
 // This is where the approximation ends; the flow is not there, and the finding is kept as expected.
-func SharedStepF() {
+func SharedStepFP() {
 	a := &St{}
 	b := &St{}
 	f1 := takeOf(a)

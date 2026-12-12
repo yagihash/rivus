@@ -13,7 +13,8 @@ package taint
 // instead of the general one. What the called function reads of its parameters (and of what a closure captured,
 // capcells.go) stays symbolic, and the caller's cells fill it in, as for any summary: only the function values are given.
 //
-// The analysis is made once for a function and the function values given (specKey) and is kept while the summaries it
+// The analysis is made once for a function, the function values given and the depth it is made at (specKey: the depth is in the
+// key, as an analysis made deeper stops passing the function values on sooner) and is kept while the summaries it
 // read are the same (specEntry); the functions that used it are analysed again when one of them changes
 // (Engine.specUsers). It reads the summaries of the other functions as the engine has them, and writes nothing else:
 // the findings, the notes and the cells of this analysis are dropped (the findings are made where the summary is
@@ -197,6 +198,12 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 }
 
 // specOf is the analysis of fn with the function values given, made if it is not kept or what it read changed.
+//
+// Two users may make the analysis of one key at the same time (the components of a level run together), and the later write is
+// the one that stays. The result does not depend on which is later: the analysis reads only the summaries of the functions below
+// the level (the same for both), so both make the same summary, and both join it with the same entry they found (joinSummaries
+// of that entry and the same new one gives the same result for both). Were one to have read an older summary, its entry names that
+// signature in deps, specFresh fails for it, and the next user makes the analysis again and joins.
 func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, depth int) *specEntry {
 	key := specKey(fn, seeds, depth)
 	e.specMu.Lock()
