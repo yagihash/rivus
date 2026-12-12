@@ -65,7 +65,7 @@ pub fn derive_clone_of_numbers_other_field() {
     sink(c.a); // @sink(none)
 }
 
-// A `Deref` of the project's own: the flow through its body stays.
+// A `Deref` of the project's own keeps its model beside its body (ownimpl.go): the flow stays.
 struct Cell2 {
     f: i64,
     g: i64,
