@@ -46,10 +46,10 @@
       "any-method": {
         "flow": {
           "silent_miss": 0,
-          "false_positive": 11,
+          "false_positive": 10,
           "match": 247,
           "match_caveat": 133,
-          "control_ok": 398
+          "control_ok": 399
         },
         "calls": {
           "silent_miss": 0,
@@ -61,10 +61,10 @@
         },
         "flow_default": {
           "silent_miss": 7,
-          "false_positive": 6,
+          "false_positive": 5,
           "match": 97,
           "match_caveat": 64,
-          "control_ok": 177
+          "control_ok": 178
         }
       },
       "any-method:ret": {
