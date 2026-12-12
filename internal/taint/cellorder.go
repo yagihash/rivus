@@ -36,12 +36,13 @@ var maxOrderBlocks = 4096
 const maxCellWriters = 64
 
 type cellOrder struct {
-	cells  map[Root]*cellWrites
-	reach  map[*sg.Block][]uint64 // the blocks that can run after the block (one or more edges away)
-	kills  map[killKey]bool       // memo of overwritten
-	cur    *sg.Instr              // the instruction being transferred (nil: not in one)
-	readAt *sg.Instr              // the load whose read is being made
-	callAt *sg.Instr              // the call whose summary is being applied: it reads the cells a closure or a coroutine it is given captured
+	cells     map[Root]*cellWrites
+	reach     map[*sg.Block][]uint64 // the blocks that can run after the block (one or more edges away)
+	kills     map[killKey]bool       // memo of overwritten
+	cur       *sg.Instr              // the instruction being transferred (nil: not in one)
+	readAt    *sg.Instr              // the load whose read is being made
+	coroutine bool                   // the function makes a coroutine that holds a variable by reference (cellcoroutine.go)
+	callAt    *sg.Instr              // the call whose summary is being applied: it reads the cells a closure or a coroutine it is given captured
 }
 
 // cellWrites is what is known of the writes to one cell of the function.
@@ -106,7 +107,7 @@ func (s *state) initOrder() {
 		}
 	}
 	if cells != nil {
-		s.order = &cellOrder{cells: cells}
+		s.order = &cellOrder{cells: cells, coroutine: holders != nil}
 		s.initStrong()
 	}
 }
