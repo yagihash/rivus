@@ -62,9 +62,8 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
   def pyp($v): 100 - ($v * 100 / $top);
   def px($i): pxp($i) * 10;
   def py($v): pyp($v);
-"<!doctype html>
-<html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>rivus: 値の流れの計測</title>
-<link rel=\"stylesheet\" href=\"site.css\"><style>\($filter)</style></head><body><main>",
+# The body is built first: the contents (nav.toc) are read from the h2 of the sections that were really written, so a section left out has no link.
+([
 "<header><h1>rivus: 値の流れの計測</h1><p class=\"lead\">rivus が、値の流れを正しく扱えているかの計測です。rivus-bench の fixture(正解つき)を rivus に読ませ、行ごとに、正解と rivus の出力を突き合わせた結果を出しています。</p>
 <div class=\"meta\"><span>rivus <b class=\"mono\">\($cov.rivus | esc)</b></span><span>rivus-bench <b class=\"mono\">\($cov.rivus_bench | esc)</b></span><span>機械向け: <a href=\"coverage.json\">coverage.json</a> · <a href=\"history.jsonl\">history.jsonl</a> · <a href=\"latest/rows.tsv\">rows.tsv</a></span></div></header>",
 "<section class=\"hero\" aria-label=\"サイレントな見逃し\"><span class=\"num\">\($T.silent_miss // 0)</span><div class=\"what\"><strong>サイレントな見逃し</strong>値が流れているのに、検出もされず、uncertainty も付かなかった行です。いちばん減らしたい数字です。<div class=\"sub\">値が流れる \(flowing($T)) 行のうち \(pct($T.silent_miss // 0; flowing($T)))(全 \($N) 行)</div><div class=\"sub\">うち LineOnly(列が合わず行だけ合う行) \(mk($cov.line_only; "silent_miss")) 行。下の「計測の注意」を見てください。</div></div></section>",
@@ -120,4 +119,9 @@ std_section($cov; sev; names; ([sev[] | {key: ., value: shape}] | from_entries))
   | "<tr data-lang=\"" + (.lang | esc) + "\" data-class=\"" + (.class | esc) + "\"><td data-l=\"言語\">" + (.lang | esc) + "</td><td data-l=\"fixture\">" + (.fixture | esc) + "</td><td data-l=\"id\"><a href=\"" + (link($r) | esc) + "\">" + (.id | esc) + "</a></td><td data-l=\"func\"><code>" + (.func | esc) + "</code></td><td data-l=\"source\"><code>" + (.source | esc) + "</code></td><td data-l=\"sink\"><code>" + (.sink | esc) + "</code></td><td data-l=\"flow\">" + (if .flow == "true" then "流れる" else "<span class=\"flowno\">流れない</span>" end) + (if .implicit == "true" then " (暗黙)" else "" end) + "</td><td data-l=\"分類\" class=\"cls k k-" + (.class | esc) + "\">" + (.class | sw) + " <span style=\"color:var(--ink)\">" + (names[.class] // .class | esc) + "</span></td></tr>"),
 "</tbody></table>",
 "<footer>表は失敗の重い順に並べています。この表の元のデータは <a href=\"latest/rows.tsv\">latest/rows.tsv</a> と <a href=\"latest/summary.md\">latest/summary.md</a> です。</footer>",
-"</main></body></html>"
+""
+] | join("\n")) as $body
+| ([$body | match("<h2 id=\"([^\"]+)\">([^<]*)</h2>"; "g") | .captures | "<li><a href=\"#" + .[0].string + "\">" + .[1].string + "</a></li>"] | join("")) as $toc
+| "<!doctype html>
+<html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>rivus: 値の流れの計測</title>
+<link rel=\"stylesheet\" href=\"site.css\"><style>\($filter)</style></head><body><nav class=\"toc\" aria-label=\"見出し\"><ul>" + $toc + "</ul></nav><main>" + $body + "</main></body></html>"
