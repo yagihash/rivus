@@ -5,6 +5,7 @@ mod elem_other_field;
 mod fmt_dyn;
 mod fn_list;
 mod lazy_bool;
+mod method_overwrite;
 mod mpsc;
 mod mutex;
 mod overwritten_field;
@@ -104,4 +105,8 @@ fn main() {
     mpsc::send_in_thread_clean();
     mpsc::send_in_closure();
     mpsc::send_by_value();
+    method_overwrite::method_overwrite_clean(1);
+    method_overwrite::method_overwrite_flow(1);
+    method_overwrite::method_overwrite_conditional(true);
+    method_overwrite::method_overwrite_string_clean(String::new());
 }

@@ -58,6 +58,9 @@ func (s *state) initStrong() {
 					continue
 				}
 				addr, val = s.elemLocs(in, s.locs(in.Args[0]), false), in.Args[2]
+			case ir.OpCall:
+				s.initStrongCall(in)
+				continue
 			default:
 				continue
 			}
