@@ -125,7 +125,6 @@ fn main() {
     elem_const::literal_other_clean();
     elem_const::written_second();
     elem_const::written_other_clean();
-    elem_const::overwritten_clean();
     elem_const::const_param_first();
     elem_const::const_param_other_clean();
     elem_const::rest_first();

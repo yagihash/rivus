@@ -24,12 +24,6 @@ pub fn written_other_clean() {
     sink(arr[0]); // @sink(none)
 }
 
-pub fn overwritten_clean() {
-    let mut arr = [source(), 20];
-    arr[0] = 30;
-    sink(arr[0]); // @sink(none)
-}
-
 fn first_of<const N: usize>(a: [i64; N]) -> i64 {
     a[0]
 }

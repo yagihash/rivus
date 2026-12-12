@@ -99,27 +99,43 @@ func (s *state) withContainerNote(w *why, read, from, to string) *why {
 // element of it. Where the cells below hold elements apart ("[k]", elemidx.go), that is a read of any element that finds them: a
 // union of the elements, which has the container_element_imprecision note (withContainerNote has it for a read of "[]").
 func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
-	v := in.Args[0]
-	for i := 0; i < 8 && v != nil && v.Instr != nil; i++ {
-		switch c := v.Instr; {
-		case c.Op == ir.OpCopy && len(c.Args) == 1:
-			v = c.Args[0]
-			continue
-		case c.Op == ir.OpCall && c.Callee != nil && (c.Callee.Symbol == symIndexModel || c.Callee.Symbol == symIndexMutModel):
-			for _, l := range src {
-				for _, f := range s.collect(l) {
-					if hasIdxSeg(f.Cell.Path) || hasIdxSeg(f.E.Path()) {
-						return s.pathNote(KindContainerImprecision, "the elements of the container are not told apart, and writes through other references to it are not followed", in.Pos)
-					}
-				}
-			}
-		}
+	if !isIndexModelResult(in.Args[0]) {
 		return nil
 	}
+	for _, l := range src {
+		for _, f := range s.collect(l) {
+			if foundIsElement(f) {
+				return s.pathNote(KindContainerImprecision, indexModelDetail, in.Pos)
+			}
+		}
+	}
 	return nil
+}
+
+// foundIsElement reports whether the element was found in the cell of one element of a container, or is one.
+func foundIsElement(f found) bool {
+	return hasIdxSeg(f.Cell.Path) || hasIdxSeg(f.E.Path())
+}
+
+// isIndexModelResult reports whether the value is the result of a call of an index that a model stands for (through copies).
+func isIndexModelResult(v *sg.Value) bool {
+	for i := 0; i < 8 && v != nil && v.Instr != nil; i++ {
+		c := v.Instr
+		switch {
+		case c.Op == ir.OpCopy && len(c.Args) == 1:
+			v = c.Args[0]
+		case c.Op == ir.OpCall && c.Callee != nil:
+			return c.Callee.Symbol == symIndexModel || c.Callee.Symbol == symIndexMutModel
+		default:
+			return false
+		}
+	}
+	return false
 }
 
 const (
 	symIndexModel    = "std::ops::Index::index"
 	symIndexMutModel = "std::ops::IndexMut::index_mut"
+
+	indexModelDetail = "the elements of the container are not told apart, and writes through other references to it are not followed"
 )
