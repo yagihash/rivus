@@ -4,11 +4,11 @@
     "contexts": {
       "xmod": {
         "flow": {
-          "silent_miss": 12,
+          "silent_miss": 4,
           "false_positive": 7,
           "match": 247,
-          "match_caveat": 121,
-          "control_ok": 363
+          "match_caveat": 129,
+          "control_ok": 361
         },
         "calls": {
           "silent_miss": 0,
@@ -19,11 +19,11 @@
           "static_edge": 0
         },
         "flow_default": {
-          "silent_miss": 12,
+          "silent_miss": 8,
           "false_positive": 4,
           "match": 98,
-          "match_caveat": 58,
-          "control_ok": 161
+          "match_caveat": 62,
+          "control_ok": 160
         }
       }
     }

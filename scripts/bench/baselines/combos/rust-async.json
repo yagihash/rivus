@@ -7,8 +7,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 368,
-          "control_ok": 398
+          "match_caveat": 376,
+          "control_ok": 396
         },
         "calls": {
           "silent_miss": 0,
@@ -22,8 +22,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 156,
-          "control_ok": 177
+          "match_caveat": 160,
+          "control_ok": 176
         }
       },
       "mpsc:ret": {
@@ -31,8 +31,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 198,
-          "control_ok": 207
+          "match_caveat": 202,
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
@@ -48,8 +48,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 368,
-          "control_ok": 398
+          "match_caveat": 376,
+          "control_ok": 396
         },
         "calls": {
           "silent_miss": 0,
@@ -63,8 +63,8 @@
           "silent_miss": 0,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 156,
-          "control_ok": 177
+          "match_caveat": 160,
+          "control_ok": 176
         }
       },
       "scope:ret": {
@@ -86,11 +86,11 @@
       },
       "thread": {
         "flow": {
-          "silent_miss": 12,
+          "silent_miss": 4,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 368,
-          "control_ok": 398
+          "match_caveat": 376,
+          "control_ok": 396
         },
         "calls": {
           "silent_miss": 0,
@@ -101,11 +101,11 @@
           "static_edge": 0
         },
         "flow_default": {
-          "silent_miss": 12,
+          "silent_miss": 8,
           "false_positive": 0,
           "match": 0,
-          "match_caveat": 156,
-          "control_ok": 177
+          "match_caveat": 160,
+          "control_ok": 176
         }
       },
       "thread:ret": {

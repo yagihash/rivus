@@ -45,11 +45,11 @@
       },
       "any-method": {
         "flow": {
-          "silent_miss": 12,
+          "silent_miss": 4,
           "false_positive": 11,
           "match": 247,
-          "match_caveat": 121,
-          "control_ok": 398
+          "match_caveat": 129,
+          "control_ok": 396
         },
         "calls": {
           "silent_miss": 0,
@@ -60,20 +60,20 @@
           "static_edge": 0
         },
         "flow_default": {
-          "silent_miss": 12,
+          "silent_miss": 8,
           "false_positive": 6,
           "match": 98,
-          "match_caveat": 58,
-          "control_ok": 177
+          "match_caveat": 62,
+          "control_ok": 176
         }
       },
       "any-method:ret": {
         "flow": {
-          "silent_miss": 7,
+          "silent_miss": 3,
           "false_positive": 5,
           "match": 136,
-          "match_caveat": 62,
-          "control_ok": 207
+          "match_caveat": 66,
+          "control_ok": 206
         },
         "calls": {
           "silent_miss": 0,
