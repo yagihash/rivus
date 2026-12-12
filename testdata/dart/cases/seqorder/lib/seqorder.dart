@@ -221,3 +221,59 @@ void listWrittenInLoopU() {
   }
   sink(r);
 }
+
+// a stream of a list of one element, read here by an await for
+Future<void> streamFromListOneN() async {
+  final s = Stream<String>.fromIterable(<String>[source()]);
+  var r = '';
+  await for (final x in s) {
+    r = x;
+  }
+  sink(r);
+}
+
+// the same stream, the list held by a variable first
+Future<void> streamFromListVarOneN() async {
+  final l = <String>[source()];
+  final s = Stream<String>.fromIterable(l);
+  var r = '';
+  await for (final x in s) {
+    r = x;
+  }
+  sink(r);
+}
+
+// a stream of a list of two elements
+Future<void> streamFromListTwoU() async {
+  final s = Stream<String>.fromIterable(<String>[source(), 'b']);
+  var r = '';
+  await for (final x in s) {
+    r = x;
+  }
+  sink(r);
+}
+
+// one element, and another is added after the stream is made
+Future<void> streamFromListAddU() async {
+  final l = <String>[source()];
+  final s = Stream<String>.fromIterable(l);
+  l.add('b');
+  var r = '';
+  await for (final x in s) {
+    r = x;
+  }
+  sink(r);
+}
+
+// the stream is given to another function, the sink is there
+Future<void> readStreamPassedU(Stream<String> s) async {
+  var r = '';
+  await for (final x in s) {
+    r = x;
+  }
+  sink(r);
+}
+
+Future<void> streamFromListPass() async {
+  await readStreamPassedU(Stream<String>.fromIterable(<String>[source()]));
+}
