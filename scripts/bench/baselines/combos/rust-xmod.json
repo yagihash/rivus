@@ -5,10 +5,10 @@
       "xmod": {
         "flow": {
           "silent_miss": 14,
-          "false_positive": 10,
+          "false_positive": 7,
           "match": 247,
           "match_caveat": 119,
-          "control_ok": 360
+          "control_ok": 363
         },
         "calls": {
           "silent_miss": 0,
@@ -20,10 +20,10 @@
         },
         "flow_default": {
           "silent_miss": 13,
-          "false_positive": 5,
+          "false_positive": 4,
           "match": 98,
           "match_caveat": 57,
-          "control_ok": 160
+          "control_ok": 161
         }
       }
     }
