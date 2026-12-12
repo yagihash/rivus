@@ -536,10 +536,11 @@ type callInfo struct {
 	hasRecv  bool
 	anyConst bool // some argument is a constant: the guards may be decided
 	anyTyped bool // some argument is an interface made right there: so may the dispatch guards
+	consts   *fieldConsts
 }
 
 func (s *state) newCallInfo(cc *callCtx, argv []*sg.Value) *callInfo {
-	ci := &callInfo{fn: s.fn, instr: cc.in, pos: cc.in.Pos, argv: argv, hasRecv: cc.recv != nil}
+	ci := &callInfo{fn: s.fn, instr: cc.in, pos: cc.in.Pos, argv: argv, hasRecv: cc.recv != nil, consts: s.eng.fieldConsts()}
 	for _, a := range argv {
 		if a.Kind == sg.KConst && a.Const != nil {
 			ci.anyConst = true
@@ -555,6 +556,12 @@ func (s *state) newCallInfo(cc *callCtx, argv []*sg.Value) *callInfo {
 // when every parameter a guard depends on is given a constant that makes the
 // condition take the other side.
 func (ci *callInfo) feasible(gs []Guard) bool {
+	// a condition that the constants of the fields decide, whatever the call passes
+	for _, g := range gs {
+		if g.cond != nil && ci.consts.never(g, ci.argv) {
+			return false
+		}
+	}
 	if !ci.anyConst && !ci.anyTyped && !hasFuncGuard(gs) {
 		return true
 	}
