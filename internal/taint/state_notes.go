@@ -94,17 +94,18 @@ func (s *state) withContainerNote(w *why, read, from, to string) *why {
 }
 
 // indexModelReadNote is the note of a load through the result of an index call that a model stands for (Rust's
-// std::ops::Index::index and IndexMut::index_mut, which a project's own container type, a map and a Vec are read through). The model
-// says that the result is the storage of the container it was given, whole: which element the index names is not known, so what is
-// read is any element of it. Where the cells below hold the elements apart ("[k]", elemidx.go), that is a read of any element that
-// finds them: a union of the elements, which has the container_element_imprecision note (withContainerNote has it for a read of "[]").
+// std::ops::Index::index and IndexMut::index_mut, which a project's own container type and a map are read through). The model says
+// that the result is the storage of the container it was given, whole: which element the index names is not known, so what is read
+// is any element of it. Where the cells below hold the elements apart ("[k]", elemidx.go), that is a read of any element that finds
+// them: a union of the elements, which has the container_element_imprecision note (withContainerNote has it for a read of "[]").
 func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
-	if !isIndexModelResult(in.Args[0]) {
+	call := indexModelCall(in.Args[0])
+	if call == nil {
 		return nil
 	}
 	for _, l := range src {
 		for _, f := range s.collect(l) {
-			if foundIsElement(f) {
+			if indexNoted(f, call) {
 				return s.pathNote(KindContainerImprecision, indexModelDetail, in.Pos)
 			}
 		}
@@ -112,25 +113,37 @@ func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
 	return nil
 }
 
+// indexNoted reports whether what an index call that a model stands for found has the note: it is in the cell of one element of a
+// container ("[k]"), or the container is a map, whose elements are told apart by the key and not by the cells (a map made of a
+// literal holds what the literal held, not apart).
+func indexNoted(f found, call *sg.Instr) bool {
+	return foundIsElement(f) || (len(call.Args) > 0 && call.Args[0] != nil && isMapType(call.Args[0].Type))
+}
+
+// isMapType reports whether the type is a map of Rust's std (HashMap, BTreeMap), or a reference to one.
+func isMapType(t ir.TypeID) bool {
+	return strings.HasSuffix(string(t), "collections::HashMap") || strings.HasSuffix(string(t), "collections::BTreeMap")
+}
+
 // foundIsElement reports whether the element was found in the cell of one element of a container ("[k]"), or is one.
 func foundIsElement(f found) bool {
 	return hasIdxSeg(f.Cell.Path) || hasIdxSeg(f.E.Path())
 }
 
-// isIndexModelResult reports whether the value is the result of a call of an index that a model stands for (through copies).
-func isIndexModelResult(v *sg.Value) bool {
+// indexModelCall is the call of an index that a model stands for whose result the value is (through copies), or nil.
+func indexModelCall(v *sg.Value) *sg.Instr {
 	for i := 0; i < 8 && v != nil && v.Instr != nil; i++ {
 		c := v.Instr
 		switch {
 		case c.Op == ir.OpCopy && len(c.Args) == 1:
 			v = c.Args[0]
-		case c.Op == ir.OpCall && c.Callee != nil:
-			return c.Callee.Symbol == symIndexModel || c.Callee.Symbol == symIndexMutModel
+		case c.Op == ir.OpCall && c.Callee != nil && (c.Callee.Symbol == symIndexModel || c.Callee.Symbol == symIndexMutModel):
+			return c
 		default:
-			return false
+			return nil
 		}
 	}
-	return false
+	return nil
 }
 
 const (
