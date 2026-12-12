@@ -35,4 +35,10 @@ func TestWriteThroughCapturedObjectIsReadFromTheOriginal(t *testing.T) {
 			t.Errorf("%s: no finding (found: %v)", n, names)
 		}
 	}
+	// false positives that the approximation gives (the name ends in FP): when one is fixed, rename it to end in C
+	for _, n := range []string{"SharedStepFP"} {
+		if !found[n] {
+			t.Errorf("%s: no finding: the case is a known false positive; if it is fixed, rename it to end in C (found: %v)", n, names)
+		}
+	}
 }

@@ -53,7 +53,7 @@ def cells($t): ($classes | map("<td class=\"r" + (if ($t[.] // 0) == 0 then " z"
 | (($sm | max) // 0 | if . < 1 then 1 else . end) as $top
 # A row of history.jsonl from before the implicit flows had classes of their own (00037, #776) has no implicit_* key in its total, and counts the implicit rows in silent_miss: its silent_miss is not comparable with a newer one.
 | ([$h[] | .total | has("implicit_reported")]) as $new
-# The trend draws only the points where the number changed from the line before (and the first and the latest line, and the lines on either side of a boundary): $K holds their indexes in $h, and the
+# The trend draws only the points where the number changed from the line before (and the first and the latest line, and the line right after a change of the way of counting): $K holds their indexes in $h, and the
 # lines in between are left out of the drawing only (history.jsonl keeps all of them). $kv is the number of each point.
 | ($h | length) as $hn
 | ([range(0; $hn) | select(. == 0 or . == $hn - 1 or $sm[.] != $sm[. - 1] or $new[.] != $new[. - 1])]) as $K
@@ -102,7 +102,8 @@ end),
   else "" end),
 ([range(0; $kn) as $j | "<line class=\"dot\" x1=\"\(px($j))\" y1=\"\(py($kv[$j]))\" x2=\"\(px($j))\" y2=\"\(py($kv[$j]))\"><title>" + ($h[$K[$j]].rivus | sha | .[0:7] | esc) + ": " + ($kv[$j] | tostring) + "</title></line>"] | join("")),
 "</svg>",
-([$cuts[] | "<span class=\"cutlab\" style=\"left:\((pxp(. - 1) + pxp(.)) / 2)%;top:\((py($kv[. - 1]) + py($kv[.])) / 2)%\">数え方変更</span>"] | join("")),
+# The label of a cut is drawn only where the segment is wide enough for it (the line has the same words as its <title>); the one at the latest point ends at the point, so that it does not stick out of the right edge.
+([$cuts[] | select(pxp(.) - pxp(. - 1) >= 8) | (. == $kn - 1) as $last | "<span class=\"cutlab" + (if $last then " end" else "" end) + "\" style=\"left:\(if $last then pxp(.) else (pxp(. - 1) + pxp(.)) / 2 end)%;top:\((py($kv[. - 1]) + py($kv[.])) / 2)%\">数え方変更</span>"] | join("")),
 ([range(0; $kn - 1) as $j | select($kn <= 40 or $j == 0) | "<span class=\"lab\" style=\"left:\(pxp($j))%;top:\(pyp($kv[$j]))%\">\($kv[$j])</span>"] | join("")),
 "<span class=\"xl s\">" + ($h[0].rivus | sha | .[0:7] | esc) + "</span>",
 (if $kn > 1 then "<span class=\"xl e\">" + ($h[-1].rivus | sha | .[0:7] | esc) + "</span>" else "" end),

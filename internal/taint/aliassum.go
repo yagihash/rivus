@@ -52,7 +52,8 @@ func lessAliasOut(a, b AliasOut) bool {
 }
 
 // summaryAliases are the aliases of this function that a caller needs: a cell of a parameter or of what is returned that holds a
-// pointer to (a part of) a parameter. Only for Dart, where every object is held by pointer.
+// pointer to (a part of) a parameter. Dart, where every object is held by pointer, gets them here; Go gets the steps of the closure
+// values that stand for the object of a parameter (capSummaryAliases).
 func (s *state) summaryAliases() []AliasOut {
 	if !isDartFunc(s.fn.ID) {
 		return s.capSummaryAliases()

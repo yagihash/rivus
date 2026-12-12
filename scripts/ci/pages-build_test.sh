@@ -95,7 +95,7 @@ scripts/ci/pages-build.sh "$t/new" "$t/site6" >/dev/null 2>&1 || die "a boundary
 check "boundary in the table" "$(grep -o '<td class="r z">数え方変更</td>' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 ! grep -q '▲\|▼' "$t/site6/index.html" || die "a difference is shown across the boundary"
 check "dashed segment across the boundary" "$(grep -o '<line class="ln cut"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
-check "mark of the boundary in the trend" "$(grep -o 'class="cutlab"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
+check "mark of the boundary in the trend (at the latest point: ends at the point)" "$(grep -o 'class="cutlab end" style="left:100%' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 check "no polyline across the boundary" "$(grep -o '<polyline class="ln"' "$t/site6/index.html" | wc -l | tr -d ' ')" 0
 # no boundary, no mark
 check "no mark without a boundary" "$(grep -o 'class="cutlab"' "$t/site/index.html" | wc -l | tr -d ' ')" 0
@@ -132,6 +132,9 @@ mkdir -p "$t/sn/scale"
 echo '{"time":"2026-01-01T00:00:00Z","ok":false,"failures":[],"shapes":[]}' > "$t/sn/scale/scale.json"
 ! scripts/ci/pages-build.sh "$t/sn" "$t/site8" >/dev/null 2>&1 || die "a failed report with no shape passed"
 [ ! -e "$t/site8/index.html" ] || die "a page was written for a report with no shape"
+# a ratio past 90% of its limit gets the same mark in the rows of <details> as in the closed cell
+near=$(jq -n -r -L scripts/ci/pages 'include "scale"; {ratios:[{metric:"m",from_n:1,to_n:2,ratio:2.4,limit:2.5,ok:true},{metric:"m",from_n:2,to_n:4,ratio:1,limit:2.5,ok:true}]} | sc_ratios({})')
+check "ratio near its limit in the rows of details" "$(printf '%s' "$near" | grep -o '<span class="nearr">[^<]*▲</span>' | wc -l | tr -d ' ')" 1
 # PAGES_REQUIRE_SCALE=1 (as pages.yml runs it): an artifact without scale/scale.json fails and publishes nothing; without the variable it passes (checked above)
 mk "$t/sr" nnnn
 ! PAGES_REQUIRE_SCALE=1 scripts/ci/pages-build.sh "$t/sr" "$t/site11" >/dev/null 2>&1 || die "a missing scale report passed with PAGES_REQUIRE_SCALE=1"
@@ -438,7 +441,7 @@ check "dividers where rivus-bench changed" "$(grep -o '<line class="ln bench"' "
 check "title of the first divider" "$(grep -o '<title>rivus-bench [^<]*' "$t/sitept/index.html" | sed 's/.*bench //' | head -1)" B2
 grep -q 'class="now"' "$t/sitept/index.html" || die "no latest value at the end of the line"
 grep -q 'viewBox="0 0 1000 100" preserveAspectRatio="none"' "$t/sitept/index.html" || die "the trend is not stretched to the card"
-! grep -o '<svg[^>]*preserveAspectRatio="none".*</svg>' "$t/sitept/index.html" | grep -q '<text' || die "text inside the stretched svg" 
+! sed -n '/preserveAspectRatio="none"/,/<\/svg>/p' "$t/sitept/index.html" | grep -q '<text' || die "text inside the stretched svg"
 grep -q '全 7 コミットのうち 3 点' "$t/sitept/index.html" || die "the trend does not say how many points of how many lines"
 # no divider when rivus-bench is the same at every point
 check "no divider with one bench" "$(grep -o '<line class="ln bench"' "$t/site/index.html" | wc -l | tr -d ' ')" 0

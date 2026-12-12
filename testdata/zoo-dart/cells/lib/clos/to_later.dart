@@ -9,6 +9,7 @@ void register() {
   zooCase('F/clos/to-later/vuln2', vuln2);
   zooCase('F/clos/to-later/vuln3', vuln3);
   zooCase('F/clos/to-later/vuln4', vuln4);
+  zooCase('F/clos/to-later/vuln5', vuln5);
   zooCase('F/clos/to-later/fixed', fixed);
   zooCase('F/clos/to-later/decoy', decoy);
 }
@@ -48,6 +49,14 @@ Future<void> vuln4() async { // @vuln
   });
   sub.resume();
   await sub.asFuture<void>();
+}
+
+// vuln5: the closure given to listen gets the element.
+Future<void> vuln5() async { // @vuln
+  final v = src('clos-to-later-vuln5'); // @source(clos-to-later-vuln5)
+  await Stream<String>.value(v).listen((s) {
+    sinkCmd(s); // @sink(clos-to-later-vuln5)
+  }).asFuture<void>();
 }
 
 Future<void> fixed() async { // @fixed
