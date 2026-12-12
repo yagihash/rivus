@@ -1,7 +1,7 @@
 {
   "rust": {
     "silent_miss": 26,
-    "false_positive": 3,
+    "false_positive": 1,
     "match": 170,
     "match_caveat": 107
   }
