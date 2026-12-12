@@ -25,7 +25,7 @@ func TestDartTopicRouting(t *testing.T) {
 	if dart == "" {
 		skipOrFail(t, "RIVUS_DART")
 	}
-	for _, name := range []string{"topic", "topic_event", "topic_sub", "topic_source"} {
+	for _, name := range []string{"topic", "topic_event", "topic_sub", "topic_source", "topic_dynamic"} {
 		t.Run(name, func(t *testing.T) { t.Parallel(); runDartTopic(t, dart, name) })
 	}
 }

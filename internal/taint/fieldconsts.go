@@ -168,7 +168,22 @@ func newFieldConsts(p *sg.Program) *fieldConsts {
 		}
 	}
 	c.related = relatedTypes(p.IR)
+	// a store through a receiver that is not a class of the program (dynamic: the extractor writes `x.f = v` of a dynamic x as a store
+	// of the type dynamic) may write the field of any class: the name is not known
+	for k := range c.stores {
+		if !c.known(k.typ) {
+			c.poisoned[k.field] = true
+		}
+	}
 	return c
+}
+
+// known says whether the type is a class of the program: one that has objects made, or whose supertypes are told.
+func (c *fieldConsts) known(typ string) bool {
+	if _, ok := c.related[typ]; ok {
+		return true
+	}
+	return len(c.allocs[typ]) > 0
 }
 
 func (c *fieldConsts) scan(f *sg.Func, in *sg.Instr) {
@@ -298,7 +313,7 @@ func (c *fieldConsts) valueSet(v *sg.Value, depth int, env *callEnv) constSet {
 				return c.valueSet(in.Args[0], depth+1, env)
 			}
 		case ir.OpFieldLoad:
-			if in.IR != nil && len(in.Args) == 1 {
+			if in.IR != nil && len(in.Args) == 1 && c.known(string(in.Args[0].Type)) {
 				// a parameter of the function the guard is in, and the call gives it an object made right there
 				if b := in.Args[0]; env != nil && b.Kind == sg.KParam && b.Func == env.fn && b.Param < len(env.argv) {
 					if set := c.madeFieldSet(env.argv[b.Param], string(b.Type), in.IR.Field, depth+1); !set.top {
