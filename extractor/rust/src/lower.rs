@@ -1158,7 +1158,8 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 // The candidates of the poll would be the bodies of every coroutine of the crate, and `valuecalls` narrows only a call through
                 // `Fn::call` to the function value that reaches it: the sources inside the other coroutines would be mixed into every poll (the
                 // decoys of the cell F/rust/async-await of the zoo). So the values that go through an `.await` or a `block_on` are left to the
-                // eager run below, and the `Poll` of a future that is not known is not read.
+                // eager run below: the `Poll` of a future that is not known is read from the `Ready.0` that the eager run put there, not from
+                // a call to the poll.
                 //
                 // An `async fn` makes a coroutine that holds its arguments, and its
                 // body runs when something polls it: a framework's executor, which
