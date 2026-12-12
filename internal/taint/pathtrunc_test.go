@@ -74,3 +74,26 @@ func TestPathTruncCapStepsOfAPathWithElemSteps(t *testing.T) {
 		}
 	}
 }
+
+// A whole cell that holds the element of a container, read through the container's own `[]` step, is the element's path with the
+// read below it (elemHeld); anything else is left to the plain join.
+func TestElemHeld(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ p, rest, want string }{
+		{"/[]/*", "/[]/topic", "/[]/*/topic"},   // the elements of a stream: the object is below no `*` of the read
+		{"/[]/*", "/[]/*/topic", "/[]/*/topic"}, // the elements of a list, which the read follows with a `*`
+		{"/[]/*", "/[]/*", "/[]/*"},             // the object itself
+		{"/[]", "/[]/x", "/[]/x"},               // the element, not a pointer
+		{"/[]/*", "/[]", "/[]/*"},               // the element step only
+		{"/[]/*", "/[]x/y", ""},                 // not a `[]` step
+		{"/[]/*", "/topic", ""},                 // the read is not through an element
+		{"/f", "/[]/topic", ""},                 // the held path is not an element
+		{"", "/[]/topic", ""},                   // the whole parameter
+		{"/[]/*/f", "/[]/topic", ""},            // an element's field
+	} {
+		got, ok := elemHeld(tc.p, tc.rest)
+		if (tc.want != "") != ok || got != tc.want {
+			t.Errorf("elemHeld(%q, %q) = %q, %v; want %q", tc.p, tc.rest, got, ok, tc.want)
+		}
+	}
+}
