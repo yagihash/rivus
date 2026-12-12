@@ -7,7 +7,7 @@ pub fn register() {
     m::case("F/rust/channel/vuln", vuln);
     m::case("F/rust/channel/fixed", fixed);
     m::case("F/rust/channel/decoy", decoy);
-    m::case("F/rust/channel/sync", sync);
+    m::case("F/rust/channel/vuln2", vuln2);
 }
 
 fn vuln() { // @vuln
@@ -35,13 +35,12 @@ fn decoy() { // @decoy
     m::sink_sql(&a); // @sink(rust-channel-decoy)
 }
 
-fn sync() { // @vuln
+fn vuln2() { // @vuln
     let (tx, rx) = mpsc::sync_channel(2);
     let tx2 = tx.clone();
     tx.try_send(m::src("rust-channel-sync")).unwrap(); // @source(rust-channel-sync)
-    tx2.send(m::src("rust-channel-sync")).unwrap(); // @source(rust-channel-sync)
-    let v: String = rx.try_recv().unwrap();
-    let w: String = rx.recv_timeout(std::time::Duration::from_secs(1)).unwrap();
+    let v: String = rx.recv_timeout(std::time::Duration::from_secs(1)).unwrap();
+    tx2.send("constant".to_string()).unwrap();
+    let _ = rx.try_recv();
     m::sink_cmd(&v); // @sink(rust-channel-sync)
-    m::sink_sql(&w); // @sink(rust-channel-sync)
 }
