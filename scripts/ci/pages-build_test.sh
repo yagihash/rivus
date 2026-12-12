@@ -97,6 +97,20 @@ check "boundary in the table" "$(grep -o '<td class="r z">数え方変更</td>' 
 check "dashed segment across the boundary" "$(grep -o '<line class="ln cut"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 check "mark of the boundary in the trend (at the latest point: ends at the point)" "$(grep -o 'class="cutlab end" style="left:100%' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 check "no polyline across the boundary" "$(grep -o '<polyline class="ln"' "$t/site6/index.html" | wc -l | tr -d ' ')" 0
+# The label of the boundary at the latest point must not cover the .lab of the point before it. There is no browser here, so the boxes are computed from the styles
+# (percent of the plot) for a narrow plot (300 x 236 px) and the sizes of site.css: 14px text, 5 full-width characters (70px), 8.5px a digit, .lab lifted 12px, .cutlab.end 30px.
+# .now is not in the plot but in its own column on the right (.lc), so it cannot meet the label in x.
+sed -n '/id="trend"/,/コミットごとの内訳/p' "$t/site6/index.html" | grep -o '<span class="\(cutlab end\|lab\)" style="[^"]*">[^<]*' > "$t/boxes.txt"
+awk -F'[:;%"<>]+' -v W=300 -v H=236 '
+  /cutlab end/ { for (i = 1; i <= NF; i++) { if ($i ~ /left$/) cl = $(i+1); if ($i ~ /top$/) ct = $(i+1) } c = 1 }
+  /class="lab"/ { for (i = 1; i <= NF; i++) { if ($i ~ /left$/) ll = $(i+1); if ($i ~ /top$/) lt = $(i+1) } lv = $(NF); lab = 1 }
+  END {
+    if (!c || !lab) { print "missing cutlab or lab"; exit 2 }
+    cx1 = cl * W / 100; cx0 = cx1 - 70; cb = ct * H / 100 - 30; ctp = cb - 14
+    lx0 = ll * W / 100 - 8.5 * length(lv) / 2; lx1 = ll * W / 100 + 8.5 * length(lv) / 2; lb = lt * H / 100 - 12; ltp = lb - 14
+    printf "cutlab x %.1f..%.1f y %.1f..%.1f; lab x %.1f..%.1f y %.1f..%.1f\n", cx0, cx1, ctp, cb, lx0, lx1, ltp, lb
+    if (cx0 < lx1 && lx0 < cx1 && ctp < lb && ltp < cb) { print "overlap"; exit 1 }
+  }' "$t/boxes.txt" || die "the label of the boundary at the latest point covers the label of the point before it"
 # no boundary, no mark
 check "no mark without a boundary" "$(grep -o 'class="cutlab"' "$t/site/index.html" | wc -l | tr -d ' ')" 0
 # Three lines (old, new, new): the line goes on after the boundary.

@@ -120,7 +120,7 @@ thead th { position: sticky; top: var(--stick); background: var(--paper); border
 .trend .tg .lab { transform: translate(-50%, calc(-100% - 12px)); color: var(--silent_miss); font-weight: 700; }
 .trend .tg .now { left: 10px; transform: translateY(-50%); color: var(--silent_miss); font-weight: 700; font-size: 18px; }
 .trend .tg .cutlab { transform: translate(-50%, calc(-100% - 10px)); color: var(--ink); }
-.trend .tg .cutlab.end { transform: translate(-100%, calc(-100% - 10px)); }
+.trend .tg .cutlab.end { transform: translate(-100%, calc(-100% - 30px)); }
 .trend .tg .xl { top: calc(100% + 10px); color: var(--mute); font-family: ui-monospace, monospace; }
 .trend .tg .xl.s { left: 0; }
 .trend .tg .xl.e { right: 0; }
