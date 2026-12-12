@@ -75,5 +75,16 @@
     "to": 2,
     "pr": 1171,
     "reason": "mpsc の流れが届くようになり、thread・scope と同じ pointer_alias・container_element_imprecision の注つきの対照が表に出た。ユーザーが 2026-12-12 11:19 JST に承認、#1171"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "eventloop",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 1,
+    "to": 0,
+    "pr": 1202,
+    "reason": "method value が渡った先の書き込みを元の変数に結んだので ev-run--e-msg--k-sum が直り(uncertain_miss → match_caveat)、場所が同じで区別できない別シナリオの対照が pointer_alias つきで見えた。ユーザーが 2026-12-12 18:08 JST に承認、#1202"
   }
 ]
