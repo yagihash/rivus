@@ -12,6 +12,10 @@ import (
 // the program does. Nil when that is not known by the shape of the function: the receiver is a parameter, was loaded
 // from a field, an element or a variable that a closure or a pointer can change (lifting keeps those in memory), came
 // out of a call, or joins values of more than one type (φ).
+// A receiver that was loaded from a field (a decorator's `next`) is not followed on purpose: what the field holds is what was
+// stored into it elsewhere, and the instances that one allocation makes are not told apart (the same decorator built from a
+// file, a net and a db plugin by the same factory call), so the types stored are all the call graph lists already and
+// narrowing by them removes nothing; telling the instances apart is a matter of context, not of the type.
 // The call graph must list the method among the callees (graph): otherwise the answer is nil, and the call keeps what
 // the graph says. That only one implementation exists in the program is not enough (a closed world): it is not asked.
 func exactCallee(prog *ssa.Program, ci ssa.CallInstruction, graph []*ssa.Function) *ssa.Function {
