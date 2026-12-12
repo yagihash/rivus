@@ -13,9 +13,20 @@ import (
 // the callback of listen at the add (SyncListenEdges). It is made only where the code says it: the controller is made in the
 // same function as the listen and the add (the value of its constructor is what the receivers of both refer to), `sync` is the
 // literal true and no onListen, onCancel, onPause or onResume is given (their callbacks change the order), the callback of listen
-// is one to four known functions, no pause is called on the subscription that listen gives (add does not call a paused
-// listener), and the listen can be followed by the add in the function (an add before the listen is run
-// later, or not at all). Anything else keeps the edge at the listen, and the add says it has no callee, as before.
+// is one to four known functions, no pause is called and no onData is set on the subscription that listen gives (add does not
+// call a paused listener, and onData replaces the callback), and the listen can be followed by the add in the function (an add
+// before the listen is run later, or not at all). Anything else keeps the edge at the listen, and the add says it has no
+// callee, as before.
+//
+// cancel is not looked at: it is nearly always called after the adds, and the edge says that the callee may be called, so an
+// edge that a cancel before the add would make false is the over side, like the edge at the listen was.
+//
+// The subscription of a pause or onData is found only when it is the value of the listen (through copies). One that went
+// through a phi, a field or another function is not tied to its controller, so the edge stays at the add (the over side); a
+// pause on such a subscription also turns every controller held in a field off.
+//
+// The edges are made by the taint analysis, so `rivus index` without -taint keeps every edge at the listen, and `analyze -graph`
+// puts them at the add: the two differ where this applies, as planned.
 
 const (
 	streamControllerNew       = "dart:async#StreamController.new"
@@ -23,13 +34,14 @@ const (
 	streamControllerAdd       = "dart:async#StreamController.add"
 	streamListen              = "dart:async#Stream.listen"
 	subscriptionPause         = "dart:async#StreamSubscription.pause"
+	subscriptionOnData        = "dart:async#StreamSubscription.onData"
 )
 
 type streamCtl struct {
 	mu      sync.Mutex
 	listens map[*sg.Instr][]string // the call of listen -> its callbacks
 	adds    map[*sg.Instr]bool
-	subs    []*sg.Value // the values that the calls of listen give (the subscriptions)
+	subs    map[*sg.Value]bool // the values that the calls of listen give (the subscriptions)
 }
 
 // noteStreamCall records a call of listen or add of a controller that is made in the function.
@@ -45,7 +57,7 @@ func (s *state) noteStreamCall(cc *callCtx) {
 		}
 		key = fk
 	}
-	v, _ := s.eng.streamCtl.LoadOrStore(key, &streamCtl{listens: map[*sg.Instr][]string{}, adds: map[*sg.Instr]bool{}})
+	v, _ := s.eng.streamCtl.LoadOrStore(key, &streamCtl{listens: map[*sg.Instr][]string{}, adds: map[*sg.Instr]bool{}, subs: map[*sg.Value]bool{}})
 	rec := v.(*streamCtl)
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
@@ -55,7 +67,7 @@ func (s *state) noteStreamCall(cc *callCtx) {
 	}
 	for _, r := range cc.roots {
 		if r.V != nil {
-			rec.subs = append(rec.subs, throughCopies(r.V))
+			rec.subs[throughCopies(r.V)] = true
 		}
 	}
 	if len(cc.args) == 0 {
@@ -72,10 +84,11 @@ func (s *state) noteStreamCall(cc *callCtx) {
 	rec.listens[cc.in] = ids
 }
 
-// notePause records a call of pause on a subscription: add does not call the listener of a paused subscription, so the
-// controller of the listen that made it is not read to be sync. The pause is not modelled, so this is called for every call.
+// notePause records a call of pause or onData on a subscription: add does not call the listener of a paused subscription, and
+// onData replaces the callback, so the controller of the listen that made it is not read to be sync. They are not modelled, so
+// this is called for every call.
 func (s *state) notePause(cc *callCtx) {
-	if cc.sym != subscriptionPause || s.inDep() {
+	if (cc.sym != subscriptionPause && cc.sym != subscriptionOnData) || s.inDep() {
 		return
 	}
 	if cc.recv == nil {
@@ -145,7 +158,7 @@ func (e *Engine) SyncListenEdges() (adds map[*sg.Instr][]string, moved, unordere
 		rec := v.(*streamCtl)
 		rec.mu.Lock()
 		defer rec.mu.Unlock()
-		for _, sub := range rec.subs {
+		for sub := range rec.subs {
 			if _, paused := e.pausedSubs.Load(sub); paused {
 				return true
 			}

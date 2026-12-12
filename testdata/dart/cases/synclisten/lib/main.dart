@@ -232,3 +232,25 @@ void fieldSyncF(int x) {
   h.start();
   h.put(x);
 }
+
+// ---- the handler of the subscription is replaced: not read, the edge stays at the listen ----
+
+void onDataC(int x) {
+  final c = StreamController<int>(sync: true);
+  final sub = c.stream.listen((v) {
+    handle(v);
+  });
+  sub.onData((v) {});
+  c.add(x);
+}
+
+// ---- cancel is not looked at: the add calls the callback (a cancel after the adds is the usual one) ----
+
+void cancelF(int x) {
+  final c = StreamController<int>(sync: true);
+  final sub = c.stream.listen((v) {
+    handle(v);
+  });
+  c.add(x);
+  sub.cancel();
+}
