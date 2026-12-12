@@ -137,3 +137,18 @@ class FnList {
 void fnListF() {
   sink(FnList([mk(source())]).run(Rec('a', 'b')).tag);
 }
+
+// a list of closures that captured the source is the key of a map (`putIfAbsent` writes its first argument to the cell of
+// the keys): what the closures captured is written below the key, the elements of the list among the steps
+Rec Function(Rec) mkKeyFn(String t) => (Rec r) => r.copy(tag: t);
+
+void mapKeyFnsF() {
+  final fns = <Rec Function(Rec)>[mkKeyFn(source())];
+  final m = <List<Rec Function(Rec)>, int>{};
+  m.putIfAbsent(fns, () => 1);
+  var cur = Rec('a', 'b');
+  for (final f in m.keys.first) {
+    cur = f(cur);
+  }
+  sink(cur.tag);
+}

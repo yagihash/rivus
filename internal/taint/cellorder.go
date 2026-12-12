@@ -36,12 +36,13 @@ var maxOrderBlocks = 4096
 const maxCellWriters = 64
 
 type cellOrder struct {
-	cells  map[Root]*cellWrites
-	reach  map[*sg.Block][]uint64 // the blocks that can run after the block (one or more edges away)
-	kills  map[killKey]bool       // memo of overwritten
-	cur    *sg.Instr              // the instruction being transferred (nil: not in one)
-	readAt *sg.Instr              // the load whose read is being made
-	callAt *sg.Instr              // the call of a closure whose summary is being applied: it reads the cells the closure captured
+	cells     map[Root]*cellWrites
+	reach     map[*sg.Block][]uint64 // the blocks that can run after the block (one or more edges away)
+	kills     map[killKey]bool       // memo of overwritten
+	cur       *sg.Instr              // the instruction being transferred (nil: not in one)
+	readAt    *sg.Instr              // the load whose read is being made
+	coroutine bool                   // the function makes a coroutine that holds a variable by reference (cellcoroutine.go)
+	callAt    *sg.Instr              // the call whose summary is being applied: it reads the cells a closure or a coroutine it is given captured
 }
 
 // cellWrites is what is known of the writes to one cell of the function.
@@ -82,9 +83,17 @@ func (s *state) initOrder() {
 		}
 	}
 	var cells map[Root]*cellWrites
+	holders := s.coroutineHolders()
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
 			if in.Op != ir.OpAlloc || len(in.Dsts) != 1 {
+				continue
+			}
+			if holders[in.Dsts[0]] {
+				if cells == nil {
+					cells = map[Root]*cellWrites{}
+				}
+				cells[own(in.Dsts[0])] = &cellWrites{}
 				continue
 			}
 			// the alloc of a map that goir/mapelem.go says is touched only by this function's lookups and updates (Index 1: the
@@ -98,7 +107,7 @@ func (s *state) initOrder() {
 		}
 	}
 	if cells != nil {
-		s.order = &cellOrder{cells: cells}
+		s.order = &cellOrder{cells: cells, coroutine: holders != nil}
 		s.initStrong()
 	}
 }
@@ -134,6 +143,9 @@ func (s *state) addressStays(v *sg.Value) bool {
 		}
 		seen[x] = true
 		for _, u := range use[x] {
+			if s.coroutineField(u, x) {
+				continue // an `async` block that captures it by reference (cellcoroutine.go)
+			}
 			if u.Op == ir.OpMakeClosure {
 				// a closure that only reads it and is only called here: the call is the read (cellclosure.go)
 				if !s.closureKeepsCell(u, x) {

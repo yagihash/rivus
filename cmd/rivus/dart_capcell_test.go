@@ -76,7 +76,7 @@ func TestDartCapturedValuesCarriedByTheClosure(t *testing.T) {
 				t.Errorf("%v: %s: a finding where nothing flows", flags, name)
 			}
 		}
-		for _, n := range []string{"returnedF", "returnedTwiceF", "argApplyF", "argTwiceF", "localFnArgF", "writeByRefF", "flowThenF", "holderF", "holderFnF", "listParamF", "listFnsF", "fnListF", "directTagF", "twiceTagF", "loopTagF", "listTagF"} {
+		for _, n := range []string{"returnedF", "returnedTwiceF", "argApplyF", "argTwiceF", "localFnArgF", "writeByRefF", "flowThenF", "holderF", "holderFnF", "listParamF", "listFnsF", "fnListF", "directTagF", "twiceTagF", "loopTagF", "listTagF", "mapKeyFnsF"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
 			}
@@ -91,6 +91,41 @@ func TestDartCapturedValuesCarriedByTheClosure(t *testing.T) {
 			case !seen[n]:
 				t.Errorf("%v: %s: no finding: the case is a known false positive; if it is fixed, rename it to end in C", flags, n)
 			}
+		}
+		// mapKeyFnsF puts a list of closures that captured the source in the keys of a map: the step of the model that writes
+		// them below an element of the list carries the container note (what is captured is read back from an imprecise cell)
+		var raw struct {
+			Findings []struct {
+				Sink  struct{ Func string }
+				Paths []struct {
+					Steps []struct {
+						Desc  string
+						Notes []struct{ Kind string }
+					}
+				}
+			}
+		}
+		if err := json.Unmarshal(out, &raw); err != nil {
+			t.Fatal(err)
+		}
+		noted := false
+		for _, f := range raw.Findings {
+			if !strings.HasSuffix(f.Sink.Func, "#mapKeyFnsF") {
+				continue
+			}
+			for _, p := range f.Paths {
+				for _, st := range p.Steps {
+					if !strings.Contains(st.Desc, "Map.putIfAbsent") {
+						continue
+					}
+					for _, n := range st.Notes {
+						noted = noted || n.Kind == "container_element_imprecision"
+					}
+				}
+			}
+		}
+		if !noted {
+			t.Errorf("%v: mapKeyFnsF: the step of Map.putIfAbsent has no container_element_imprecision note", flags)
 		}
 		for _, u := range rep.Uncertainties {
 			if strings.HasPrefix(u.Detail, "capture_unbound") {

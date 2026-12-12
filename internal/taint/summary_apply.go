@@ -61,9 +61,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	info := s.newCallInfo(cc, argv)
 	// Within one application the same symbolic element is expanded many
 	// times; the actual arguments do not change meanwhile.
-	if s.order != nil && len(bindings) > 0 {
+	if s.order != nil {
 		o, saved := s.order, s.order.callAt
-		o.callAt = cc.in // the call is the read of the cells the closure captured (cellclosure.go)
+		o.callAt = cc.in // the call is the read of the cells the closure or coroutine it is given captured (cellclosure.go, cellcoroutine.go)
 		defer func() { o.callAt = saved }()
 	}
 	s.collectMemo = map[Loc][]found{}
