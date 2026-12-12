@@ -126,6 +126,7 @@ type state struct {
 	capAlias   map[string]map[Loc]struct{} // the step of the closure values -> the variable it captured by reference
 	capVals    map[capKey][]*sg.Value
 	capLocs    map[*sg.Value][]Loc
+	capCells   map[string]*sg.Value      // the variables that a callee's closure steps stand for (capalias.go)
 	cellWiths  map[cellWithKey]*sg.Value // the values that a cell of an operand fills a callback's parameter with (callrows.go)
 	capPending []capPend
 	// unfilled: the sink reads of a callee that no cell of the caller could carry (unfilled.go)
