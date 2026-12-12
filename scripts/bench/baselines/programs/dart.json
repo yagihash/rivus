@@ -25,10 +25,10 @@
     },
     "eventbus": {
       "flow": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 11,
+        "match_caveat": 12,
         "control_ok": 0
       },
       "calls": {
@@ -39,10 +39,10 @@
         "extra": 7
       },
       "flow_default": {
-        "silent_miss": 1,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 7,
+        "match_caveat": 8,
         "control_ok": 0
       }
     },
