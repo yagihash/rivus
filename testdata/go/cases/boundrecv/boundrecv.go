@@ -124,3 +124,67 @@ func RetFieldF() {
 	f(lib.Source())
 	lib.SinkAny(s.A)
 }
+
+// --- held in the field of a struct, or in an element of a slice, that is passed on ---
+
+type Holder struct{ H Fn }
+
+func fire(h Holder, v string) { h.H(v) }
+
+func HolderF() {
+	st := &St{}
+	fire(Holder{H: st.Take}, lib.Source())
+	lib.SinkAny(st.Last)
+}
+
+func HolderC() {
+	st := &St{}
+	other := &St{}
+	fire(Holder{H: other.Take}, lib.Source())
+	lib.SinkAny(st.Last)
+}
+
+func fireAll(hs []Fn, v string) {
+	for _, h := range hs {
+		h(v)
+	}
+}
+
+func SliceF() {
+	st := &St{}
+	fireAll([]Fn{st.Take}, lib.Source())
+	lib.SinkAny(st.Last)
+}
+
+func SliceC() {
+	st := &St{}
+	other := &St{}
+	fireAll([]Fn{other.Take}, lib.Source())
+	lib.SinkAny(st.Last)
+}
+
+type Route struct {
+	Name string
+	H    Fn
+}
+
+func run(t []Route, v string) {
+	for _, r := range t {
+		r.H(v)
+	}
+}
+
+func TableF() {
+	st := &St{}
+	t := []Route{{Name: "a", H: st.Take}}
+	run(t, lib.Source())
+	lib.SinkAny(st.Last)
+}
+
+func TableC() {
+	st := &St{}
+	other := &St{}
+	t := []Route{{Name: "a", H: other.Take}}
+	run(t, lib.Source())
+	lib.SinkAny(st.Last)
+}

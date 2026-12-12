@@ -195,7 +195,7 @@ func (s *state) collectAliasCalls() {
 	}
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
-			if dart && (in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassFunc {
+			if (in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassFunc {
 				s.funcLoads = append(s.funcLoads, in)
 			}
 			if !dart && (in.Op == ir.OpLoad || in.Op == ir.OpFieldLoad || in.Op == ir.OpIndexLoad) && len(in.Dsts) > 0 && in.Dsts[0].Class == ir.ClassStruct && s.mayHoldPointer(in.Dsts[0]) {

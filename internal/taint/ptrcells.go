@@ -376,7 +376,7 @@ func (s *state) mirror(l Loc, cutNames []string, ptrCut bool) []Loc {
 					continue
 				}
 				rest := p[i:]
-				if !throughPointer(rest) {
+				if !throughPointer(rest) && !hasCapSeg(rest) {
 					continue
 				}
 				for _, src := range s.copyOf[Loc{c.Root, p[:i]}] {
