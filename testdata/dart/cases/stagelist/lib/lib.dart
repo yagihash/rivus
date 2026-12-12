@@ -474,3 +474,34 @@ void localAddSecondF() {
   l.add(markStage(source()));
   sink(l[1]('x'));
 }
+
+// the stages of the list that is copied are closures that hold nothing themselves and captured the source (or a constant):
+// addAll writes what they captured below the list it fills
+void localAddAllF() {
+  final a = <Stage>[markStage(source())];
+  final l = <Stage>[];
+  l.addAll(a);
+  var x = 'x';
+  for (final s in l) {
+    x = s(x);
+  }
+  sink(x);
+}
+
+void localAddAllC() {
+  final a = <Stage>[markStage('constant')];
+  final l = <Stage>[];
+  l.addAll(a);
+  var x = 'x';
+  for (final s in l) {
+    x = s(x);
+  }
+  sink(x);
+}
+
+void localAddAllCalledF() {
+  final a = <Stage>[markStage(source())];
+  final l = <Stage>[];
+  l.addAll(a);
+  sink(l[0]('x'));
+}
