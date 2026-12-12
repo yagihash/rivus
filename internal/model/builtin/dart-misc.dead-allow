@@ -1,7 +1,6 @@
 # The rows of dart-misc.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
 dart:async#EventSink.add | debt | the standard library: no cell of the zoo calls it yet
 dart:async#StreamIterator.new | debt | the standard library: no cell of the zoo calls it yet
-dart:async#Zone.current | debt | the standard library: no cell of the zoo calls it yet
 dart:async#runZonedGuarded | debt | the standard library: no cell of the zoo calls it yet
 dart:collection#HashMap.new | debt | the standard library: no cell of the zoo calls it yet
 dart:collection#HashSet.new | debt | the standard library: no cell of the zoo calls it yet

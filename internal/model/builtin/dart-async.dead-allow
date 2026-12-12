@@ -21,7 +21,6 @@ dart:async#Stream.last | debt | the standard library: no cell of the zoo calls i
 dart:async#Stream.single | debt | the standard library: no cell of the zoo calls it yet
 dart:async#Stream.skip | debt | the standard library: no cell of the zoo calls it yet
 dart:async#Stream.take | debt | the standard library: no cell of the zoo calls it yet
-dart:async#Stream.toList | debt | the standard library: no cell of the zoo calls it yet
 dart:async#Stream.toSet | debt | the standard library: no cell of the zoo calls it yet
 dart:async#Stream.transform | debt | the standard library: no cell of the zoo calls it yet
 dart:async#Stream.where | debt | the standard library: no cell of the zoo calls it yet

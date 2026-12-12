@@ -41,3 +41,10 @@ void dynamic_body() {
   final r = m.make();
   sink(r); // @sink(dyn-body)
 }
+
+// a name that no method of the program has: the call is a `dart:core#dynamic.invoke`, and the model says the result is made of the arguments
+void dynamic_unknown() {
+  final c = source(); // @source(dyn-unknown)
+  dynamic m = Mute();
+  sink(m.noMethodOfThisName(c)); // @sink(dyn-unknown)
+}

@@ -6,9 +6,7 @@ dart:html#Element.setInnerHtml | debt | the standard library: no cell of the zoo
 dart:io#Cookie.name | debt | the standard library: no cell of the zoo calls it yet
 dart:io#Cookie.value | debt | the standard library: no cell of the zoo calls it yet
 dart:io#Directory.fromUri | debt | the standard library: no cell of the zoo calls it yet
-dart:io#Directory.new | debt | the standard library: no cell of the zoo calls it yet
 dart:io#File.absolute | debt | the standard library: no cell of the zoo calls it yet
-dart:io#File.fromUri | debt | the standard library: no cell of the zoo calls it yet
 dart:io#File.new | debt | the standard library: no cell of the zoo calls it yet
 dart:io#File.parent | debt | the standard library: no cell of the zoo calls it yet
 dart:io#File.readAsBytes | debt | the standard library: no cell of the zoo calls it yet
@@ -40,7 +38,6 @@ dart:io#HttpRequest.uri | debt | the standard library: no cell of the zoo calls 
 dart:io#HttpResponse.add | debt | the standard library: no cell of the zoo calls it yet
 dart:io#HttpResponse.addStream | debt | the standard library: no cell of the zoo calls it yet
 dart:io#HttpResponse.headers | debt | the standard library: no cell of the zoo calls it yet
-dart:io#Link.new | debt | the standard library: no cell of the zoo calls it yet
 dart:io#Process.run | debt | the standard library: no cell of the zoo calls it yet
 dart:io#Process.start | debt | the standard library: no cell of the zoo calls it yet
 dart:io#Socket.connect | debt | the standard library: no cell of the zoo calls it yet
