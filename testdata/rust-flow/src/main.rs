@@ -4,6 +4,7 @@ mod elem_other_field;
 mod fmt_dyn;
 mod fn_list;
 mod lazy_bool;
+mod mpsc;
 mod overwritten_field;
 mod rec_path;
 mod slice;
@@ -65,4 +66,13 @@ fn main() {
     fmt_dyn::fmt_table_generic();
     fmt_dyn::fmt_table_trait_clean();
     fn_list::through_list();
+    mpsc::send_recv();
+    mpsc::clone_send();
+    mpsc::other_channel_clean();
+    mpsc::send_in_function();
+    mpsc::send_in_function_clean();
+    mpsc::send_in_thread();
+    mpsc::send_in_thread_clean();
+    mpsc::send_in_closure();
+    mpsc::send_by_value();
 }

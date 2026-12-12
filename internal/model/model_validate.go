@@ -364,6 +364,18 @@ func (rs *RuleSet) validate() error {
 		if p.FlowsUnlessBody && (p.Pure || p.Reorders || p.Boundary != "") {
 			return fmt.Errorf("%s: flows_unless_body leaves a callee whose body is read to that body alone, so it cannot have pure, reorders or boundary (they would be applied there)", what)
 		}
+		if len(p.SharedFields) > 0 {
+			if len(p.SharedFields) < 2 {
+				return fmt.Errorf("%s: shared_fields names the fields that are one memory: it needs two or more", what)
+			}
+			seen := map[int]bool{}
+			for _, f := range p.SharedFields {
+				if f < 0 || seen[f] {
+					return fmt.Errorf("%s: shared_fields has %d: a field is a number from 0, named once", what, f)
+				}
+				seen[f] = true
+			}
+		}
 		if p.Boundary != "" && p.Boundary != BoundaryStoredData {
 			return fmt.Errorf("%s: unknown boundary %q (stored_data)", what, p.Boundary)
 		}

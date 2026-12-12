@@ -47,6 +47,8 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 		coarse:     map[*sg.Func]*coarseSCC{},
 		globals:    newGlobalStore(),
 		aliasArgs:  aliasArgs,
+
+		sharedFields: rules.SharedFields(),
 	}
 }
 
