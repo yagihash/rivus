@@ -162,8 +162,8 @@ propagators:
       - {fn: arg0, with: [{param: 5, from: "arg2[]"}], ret: result}
       - {fn: arg0, with: [{param: 6, from: "arg2[]"}], ret: result}
       - {fn: arg0, with: [{param: 7, from: "arg2[]"}], ret: result}
-  # The rows below that read the receiver as a whole (last, take, where, firstWhere, reversed, and List.add into another list) are not
-  # made exact on purpose. Which element is returned or kept depends on its position or on a test of its value, and the container of
+  # The rows below that read the receiver as a whole (last, take, where, firstWhere, reversed) are not made exact on purpose, and
+  # neither is List.add above (what is put into another list). Which element is returned or kept depends on its position or on a test of its value, and the container of
   # rivus holds the elements as one value: it cannot tell the element asked about from the others. rivus-bench's last_other, take_other,
   # add_other, reversed_other, where_const and firstWhere_const are false positives for that reason and stay so.
   # Iterable.reduce, List.sort and the where_startswith case are of another kind: whether the value moves is decided by the values, which

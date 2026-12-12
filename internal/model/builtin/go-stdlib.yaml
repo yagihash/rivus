@@ -220,7 +220,6 @@ propagators:
   # encoding/json
   # the error of a syntax error quotes the byte of the input (`invalid character 'x' ...`): input -> error
   # model-diff: miss-reviewed encoding/json.Unmarshal@arg1 type-only the reading of the body puts only the type of `v` (reflect.TypeOf) in the error, not what it holds; no flow of data
-  # Structural, so not fixed: the fields are told apart by name, and the container of rivus holds all of them as one.
   # Not made exact on purpose. The input goes into the fields whose names it has, and a flow row cannot name them, so every field of the target
   # is taken to hold it. rivus-bench's json.Unmarshal@other (a value in field A of a struct that was Marshalled, read from field B) says
   # "no flow", but that is so only because Marshal escapes the value in a round trip inside one program. What is common is JSON from outside

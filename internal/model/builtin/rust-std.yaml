@@ -413,7 +413,7 @@ propagators:
     flows: [{from: arg2, to: arg0}]
   - symbol: std::vec::Vec::extend_from_slice
     flows: [{from: arg1, to: arg0}]
-  # Not made exact on purpose (the same for HashMap::clone and HashMap::retain): the map holds its keys and values as one value, so what is
+  # Not made exact on purpose (the same for the clone of a map, which std::clone::Clone::clone reads as a whole, and for HashMap::retain, which has no row): the map holds its keys and values as one value, so what is
   # put under one key is read from every key. rivus-bench's clone_other, insert_other and retain_const rows are false positives and stay so.
   - symbol: std::collections::HashMap::insert
     flows: [{from: arg1, to: arg0}, {from: arg2, to: arg0}]
