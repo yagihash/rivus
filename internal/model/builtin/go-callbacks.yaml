@@ -66,6 +66,13 @@ propagators:
   - symbol: slices.CompactFunc
     flows: [{from: arg0, to: result0}]
     calls: [{fn: arg1, params: 2, with: [arg0, arg0]}]
+  # Not made exact on purpose (the same for slices.MaxFunc below; slices.Delete, slices.Compact's length and slices.Reverse have no row
+  # and are read from their source, with the same result). What is kept or dropped depends on the position, the range or the order of the elements, and the
+  # container of rivus holds the elements as one value: it cannot say which element is gone, so what the slice held goes on to the
+  # result whole. rivus-bench's rows of these functions that keep a different element than the one asked about are false positives
+  # and stay so; a model that said otherwise would have to track positions.
+  # slices.Sort is of another kind: whether the value moves is decided by the values (the order they compare in), so it cannot be told
+  # statically either.
   - symbol: slices.DeleteFunc
     flows: [{from: arg0, to: result0}]
     calls: [{fn: arg1, params: 1, with: [arg0]}]
