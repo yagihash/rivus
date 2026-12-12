@@ -1,4 +1,5 @@
 mod assign_op;
+mod coroutine;
 mod elem_field;
 mod elem_other_field;
 mod fmt_dyn;
@@ -36,6 +37,11 @@ fn main() {
     thread::spawn_join();
     thread::spawn_join_clean();
     thread::spawn_join_drops_captured();
+    coroutine::block_argument();
+    coroutine::block_variable();
+    coroutine::await_in_block();
+    coroutine::async_fn_future();
+    coroutine::block_drops_captured();
     lazy_bool::and_left();
     lazy_bool::or_left();
     lazy_bool::derived_eq_first_field();
