@@ -325,7 +325,8 @@ check "scale of coverage.json" "$(jq -c .scale.shapes[0].name "$t/site/coverage.
 check "schema is still 1" "$(jq .schema "$t/site/coverage.json")" 1
 grep -q 'id="scale"' "$t/site/index.html" || die "no section of the scale"
 grep -q 'class="sp"' "$t/site/index.html" || die "no chart of the scale"
-grep -q 'adds_total 400→800 2.05' "$t/site/index.html" || die "no ratio of the scale in the page"
+grep -q '<span class="rt okr">adds_total 400→800 2.05 / 2.5</span>' "$t/site/index.html" || die "the cell of the ratios is not the one closest to its limit"
+grep -q '<div class="rl">adds_total <span class="okr">200→400 2</span> · <span class="okr">400→800 2.05</span> (≤ 2.5)</div></div></details>' "$t/site/index.html" || die "no line per metric of all ratios in the details"
 check "points of the history of silent_miss: the same number is left out" "$(grep -o '<circle class="dot"[^>]* r="5"' "$t/site/index.html" | wc -l | tr -d ' ')" 2
 # a second run with the same commit does not add a line, and the page stays
 scripts/ci/pages-build.sh "$t/sc" "$t/site" >/dev/null 2>&1 || die "rerun with a scale failed"

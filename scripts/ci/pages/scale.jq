@@ -12,6 +12,27 @@ def sc_spark($vs; $label):
       + "<line class=\"dot\" x1=\"\(if $n > 1 then 116 else 60 end)\" y1=\"\(26 - $v[-1] * 22 / $top)\" x2=\"\(if $n > 1 then 116 else 60 end)\" y2=\"\(26 - $v[-1] * 22 / $top)\"/></svg><span class=\"spv\">" + ($v[-1] | tostring) + "</span></div>"
   end;
 def sc_ratio: if .infinite then "∞" elif .ratio == null then "-" else (.ratio | sc_f(100) | tostring) end;
+# One ratio as "metric from→to ratio (≤ limit)" (the mark of a failure is added by the caller).
+def sc_ratio_txt: (.from_n | tostring) + "→" + (.to_n | tostring) + " " + sc_ratio;
+# How close a ratio is to its limit (ratio / limit); an infinite ratio is past any limit, one with no ratio or no limit is not rated.
+def sc_close: if .infinite then 1e9 elif .ratio == null or .limit == null or .limit == 0 then -1 else .ratio / .limit end;
+# The cell of the ratios of a shape: the one closest to its limit (a failed one first), marked "✗" when failed and "▲" when over 90% of the limit (the colour is not alone), and
+# all of them in a <details> (opened with CSS only), a line per metric. The closed cell is one line, as high as a sparkline.
+def sc_ratios($sh):
+  .ratios as $rs
+  | if ($rs | length) == 0 then (if ($sh.limit // null) != null then "<span class=\"sub\">≤ \($sh.limit)</span>" else "-" end) else
+    ($rs | max_by([(if .ok then 0 else 1 end), sc_close])) as $w
+    | ($w | sc_close) as $c
+    | (if ($w.ok | not) then "ngr" elif $c > 0.9 then "nearr" else "okr" end) as $cls
+    | "<span class=\"rt " + $cls + "\">" + ($w.metric | sc_esc) + " " + ($w | sc_ratio_txt) + (if $w.limit != null then " / \($w.limit)" else "" end) + (if ($w.ok | not) then " ✗" elif $c > 0.9 then " ▲" else "" end) + "</span>"
+      + (if ($rs | length) > 1 then
+          "<details class=\"rd\"><summary>全部</summary><div>"
+          + ([$rs[] | .metric] | reduce .[] as $m ([]; if index([$m]) != null then . else . + [$m] end) | map(. as $m
+              | [$rs[] | select(.metric == $m)] as $g
+              | "<div class=\"rl\">" + ($m | sc_esc) + " " + ([$g[] | "<span class=\"" + (if .ok then "okr" else "ngr" end) + "\">" + sc_ratio_txt + (if .ok then "" else " ✗" end) + "</span>"] | join(" · ")) + (if $g[0].limit != null then " (≤ \($g[0].limit))" else "" end) + "</div>") | join(""))
+          + "</div></details>"
+        else "" end)
+  end;
 def scale_section($h):
   [$h[] | select(.scale != null)] as $s
   | if ($s | length) == 0 then
@@ -24,8 +45,7 @@ def scale_section($h):
       + ([$l.shapes[] | . as $sh
           | [$s[] | .scale.shapes[] | select(.name == $sh.name)] as $hs
           | "<tr><td>" + (.name | sc_esc) + "</td><td class=\"r\">\(.runs[-1].n)</td><td>"
-            + ([.ratios[] | "<span class=\"" + (if .ok then "okr" else "ngr" end) + "\">" + (.metric | sc_esc) + " " + (.from_n | tostring) + "→" + (.to_n | tostring) + " " + sc_ratio + (if .limit != null then " (≤ \(.limit))" else "" end) + (if .ok then "" else " ✗" end) + "</span>"] | join("<br>"))
-            + (if ($sh.ratios[0].limit // null) == null then "<br><span class=\"sub\">≤ \($sh.limit)</span>" else "" end) + "</td>"
+            + sc_ratios($sh) + "</td>"
             + "<td>" + sc_spark([$hs[] | .runs[-1].work.adds_total]; (.name + " adds_total")) + "</td>"
             + "<td>" + sc_spark([$hs[] | .runs[-1].duration_ms]; (.name + " 時間 ms")) + "</td>"
             + "<td>" + (if .runs[-1].index_ms == null then "-" else sc_spark([$hs[] | .runs[-1].index_ms]; (.name + " index ms")) end) + "</td>"

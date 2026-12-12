@@ -129,6 +129,13 @@ footer { margin-top: 48px; color: var(--mute); font-size: 14px; }
 .trend table.scale .spv { flex: none; min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
 .trend > table.scale td:nth-child(n+4) { width: 22%; }
 .trend .ngr { color: var(--silent_miss); font-weight: 700; }
+.trend table.scale .nearr { color: var(--silent_miss); }
+.trend table.scale td:nth-child(3) { white-space: nowrap; }
+.trend table.scale td:nth-child(3) > .rt { display: inline-block; vertical-align: middle; line-height: 30px; font-variant-numeric: tabular-nums; }
+.trend table.scale details.rd { display: inline-block; vertical-align: top; margin-left: 8px; line-height: 30px; }
+.trend table.scale details.rd > summary { display: inline-block; cursor: pointer; color: var(--mute); }
+.trend table.scale details.rd > div { line-height: 1.5; padding-bottom: 4px; }
+.trend table.scale details.rd .rl { white-space: nowrap; }
 /* the section of the combos (combos.jq): a table per measurement, the rows of a language start with a rule and end with their total */
 .trend h3 { margin: 4px 0 6px; }
 .trend h3 ~ h3 { margin-top: 28px; }
