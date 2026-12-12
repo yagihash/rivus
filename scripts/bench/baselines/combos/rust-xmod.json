@@ -4,9 +4,9 @@
     "contexts": {
       "xmod": {
         "flow": {
-          "silent_miss": 4,
+          "silent_miss": 2,
           "false_positive": 7,
-          "match": 247,
+          "match": 249,
           "match_caveat": 129,
           "control_ok": 363
         },
