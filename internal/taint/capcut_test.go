@@ -114,8 +114,8 @@ func TestNamesOfClosureKeepsTheNamesOfThatClosureAndOfNone(t *testing.T) {
 	}
 }
 
-// A cut of an element that a callee had cut already keeps the names of that cut when the second cut drops only `*` or `[]` (the
-// name would otherwise be "" and narrow nothing); a cut that drops a field of its own is named by that field.
+// A cut of an element that a callee had cut already keeps the names of that cut, whatever the second cut drops (`*`, `[]` or a
+// field); with no name before it, the cut is named by what it drops itself (a field of its own, or "" for `*` or `[]` alone).
 func TestNoteCutKeepsTheNamesOfTheCalleesCut(t *testing.T) {
 	root := Root{V: &sg.Value{}}
 	var e Elem
