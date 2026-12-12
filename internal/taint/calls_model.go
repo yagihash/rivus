@@ -297,7 +297,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		if err1 != nil || err2 != nil {
 			continue
 		}
-		var src []found
+		var src, capSrc []found
 		var keep []Loc
 		for _, v := range s.selectVals(cc, from) {
 			if fl.KeepShape && o == nil && to.Kind == model.SelResult {
@@ -316,11 +316,14 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				}
 				continue
 			}
+			l := s.locs(v)
 			if from.Cell != "" {
-				src = append(src, s.flatten(suffix(s.locs(v), from.Cell))...)
-				continue
+				l = suffix(l, from.Cell)
 			}
-			src = append(src, s.flatten(s.locs(v))...)
+			src = append(src, s.flatten(l)...)
+			if o == nil {
+				capSrc = append(capSrc, s.heldCaps(l)...)
+			}
 		}
 		if len(keep) > 0 {
 			var rs []Loc
@@ -398,6 +401,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			}
 		}
 		for _, d := range dsts {
+			s.putHeldCaps(d, capSrc, "propagated by "+cc.sym, cc.in, mref)
 			for _, f := range src {
 				elems := []Elem{s.carried(f)}
 				kind := "propagated by " + cc.sym

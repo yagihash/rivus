@@ -313,3 +313,35 @@ func (s *state) capMirror(c Loc, add func(Loc)) {
 		}
 	}
 }
+
+// heldCaps are what the closures that a container holds captured: the elements below a step of a captured value that is
+// itself below an element of the container (not the closure that the locations hold themselves: a model that reads the whole
+// value does not read what it captured, see dropCaps).
+func (s *state) heldCaps(locs []Loc) []found {
+	var out []found
+	for _, l := range locs {
+		for _, f := range s.collect(l) {
+			if i := strings.Index(f.Rel, "/cap:"); i > 0 {
+				out = append(out, f)
+			}
+		}
+	}
+	return out
+}
+
+// putHeldCaps writes what the closures of a container captured (heldCaps) at the same step below the destination, as the
+// closures themselves are kept in the cell of an element: a model that moves the elements of a list into another
+// (`addAll`, a spread) keeps the closures callable with what they captured.
+func (s *state) putHeldCaps(d Loc, fs []found, kind string, in *sg.Instr, mref *ModelRef) {
+	for _, f := range fs {
+		dl := Loc{d.Root, d.Path + f.Rel}
+		e := s.carried(f)
+		if s.plainExists(dl, e, ref{f.Cell, f.Orig}, true) {
+			continue
+		}
+		wm := newWhyFrom(s.fn, kind, f.Cell, f.Orig)
+		wm.pos = packPos(in.Pos)
+		wm.setModel(mref)
+		s.add(dl, e, wm)
+	}
+}
