@@ -67,6 +67,11 @@ type Propagator struct {
 	// row names (CallRow). A row that has a ret also has flows that stand for it when the function
 	// that was passed is not one that can be told (see CallRow.DerivedFlows).
 	Calls []CallRow `yaml:"calls"`
+	// SharedFields names fields of the result (a tuple's `0` and `1`) that are the same memory: what is written
+	// through one is read through the others. The two ends of a channel are the case (`std::sync::mpsc::channel()`
+	// gives `(Sender, Receiver)`: what a Sender sends, the Receiver receives). Said by position and not by type, so
+	// that every channel made by the call is one queue of its own and two calls are never mixed.
+	SharedFields []int `yaml:"shared_fields"`
 	// Boundary marks a call that moves data between the code and a store that
 	// rivus does not follow (a database, a cache): "stored_data". The call is
 	// recorded as an uncertainty (stored_data_boundary), so that a place where
@@ -121,6 +126,9 @@ type Flow struct {
 	// path goes through the flow has one uncertainty of kind model_approximation, with the reason as its
 	// detail, so that it is not reported as a path without any uncertainty (C-8).
 	Approximate string `yaml:"approximate"`
+	// Channel says that the flow goes through a channel (the Rust `Sender::send`, `Receiver::recv`): the hop has
+	// the concurrency note that a hop of a Go channel has, because the order in which the values arrive is not modelled.
+	Channel bool `yaml:"channel"`
 	// Assumed is set on the flows that DerivedFlows makes (not read from a file): the use of the flow is
 	// an assumed_call, and the text is its detail.
 	Assumed string `yaml:"-"`

@@ -181,6 +181,25 @@ propagators:
     flows: [{from: arg0, to: result}]
   - symbol: tokio::sync::oneshot::Sender::send
     flows: [{from: arg1, to: arg0}]
+  # std::sync::mpsc: the two ends of a channel are the fields 0 and 1 of what channel() returns, and are one queue
+  - symbol: std::sync::mpsc::channel
+    shared_fields: [0, 1]
+    flows: [{from: args, to: result}]
+  - symbol: std::sync::mpsc::sync_channel
+    shared_fields: [0, 1]
+    flows: [{from: args, to: result}]
+  - symbol: std::sync::mpsc::Sender::send
+    flows: [{from: arg1, to: arg0, channel: true}]
+  - symbol: std::sync::mpsc::SyncSender::send
+    flows: [{from: arg1, to: arg0, channel: true}]
+  - symbol: std::sync::mpsc::SyncSender::try_send
+    flows: [{from: arg1, to: arg0, channel: true}]
+  - symbol: std::sync::mpsc::Receiver::recv
+    flows: [{from: arg0, to: result, channel: true}]
+  - symbol: std::sync::mpsc::Receiver::try_recv
+    flows: [{from: arg0, to: result, channel: true}]
+  - symbol: std::sync::mpsc::Receiver::recv_timeout
+    flows: [{from: arg0, to: result, channel: true}]
   - symbol: std::fmt::Formatter::write_str
     pure: true
   - symbol: std::fmt::Formatter::write_fmt

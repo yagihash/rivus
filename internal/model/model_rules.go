@@ -3,6 +3,7 @@ package model
 import (
 	"fmt"
 	"sort"
+	"strconv"
 )
 
 // AliasArgs gives, for the functions that have a flow with alias, the position
@@ -49,6 +50,23 @@ func (r *Rules) AliasArgs() (map[string]int, error) {
 		}
 	}
 	return out, err0
+}
+
+// SharedFields gives, for the functions whose model has shared_fields, the names of the result's fields that are the
+// same memory (Propagator.SharedFields), by symbol.
+func (r *Rules) SharedFields() map[string]map[string]bool {
+	out := map[string]map[string]bool{}
+	for sym, ps := range r.Propagators {
+		for _, p := range ps {
+			for _, f := range p.SharedFields {
+				if out[sym] == nil {
+					out[sym] = map[string]bool{}
+				}
+				out[sym][strconv.Itoa(f)] = true
+			}
+		}
+	}
+	return out
 }
 
 // CallbackParam is a callback_param source with what the set it is in says of how its operand is counted.

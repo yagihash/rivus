@@ -55,6 +55,7 @@ func (s *state) prepareLocs(limit time.Time) bool {
 	// the iteration has reached it (a φ of a loop reads what comes round
 	// from the end of the body) must not be remembered as having none.
 	s.stores = s.stores[:0]
+	s.escaped = nil
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
 			if in.Op == ir.OpStore {
@@ -250,10 +251,21 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 			}
 		}
 		return out
+	case ir.OpAlloc:
+		if len(s.eng.sharedFields) > 0 {
+			return append(ownRoot, s.sharedCellsStoredIn(v)...)
+		}
 	case ir.OpFieldLoad:
+		cell, shared := s.sharedCellOf(in)
+		if shared && !pointerLike(v) {
+			return append(ownRoot, cell)
+		}
 		if pointerLike(v) {
 			slots := suffix(s.locs(in.Args[0]), in.IR.Field)
 			out := append(suffix(slots, "*"), s.pointees(slots)...)
+			if shared {
+				out = append(out, cell)
+			}
 			if in.IR.Field == "value" {
 				out = append(out, s.mapEntryValueLocs(in.Args[0])...)
 			}
@@ -312,6 +324,9 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 				out = append(out, s.locs(m)...)
 			}
 			return out
+		}
+		if cells := s.clonedSharedCells(in); len(cells) > 0 {
+			return append(ownRoot, cells...)
 		}
 		if i, ok := s.eng.aliasArgs[in.Callee.Symbol]; ok && i < len(in.Args) {
 			return s.aliasLocs(v, in.Args[i], ownRoot)

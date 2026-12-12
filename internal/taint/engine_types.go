@@ -164,6 +164,9 @@ type Engine struct {
 	// aliasArgs: the calls whose result is the same storage as an argument
 	// (a model flow with alias), by symbol.
 	aliasArgs map[string]int
+	// sharedFields: the fields of the result of a call that are the same memory (a model with shared_fields), by
+	// symbol and field name (sharedcells.go).
+	sharedFields map[string]map[string]bool
 
 	// mu guards what the analyses of the functions of one level write together:
 	// the summaries, the states, the marks of the functions to analyse again,
