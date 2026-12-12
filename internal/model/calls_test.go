@@ -23,6 +23,8 @@ propagators:
   - symbol: a.Go
     pure: true
     calls: [{fn: arg0, mode: go}]
+  - symbol: a.GoRet
+    calls: [{fn: arg0, ret: result, mode: go}]
   - symbol: a.Err
     flows: [{from: recv, to: result0}]
     calls: [{fn: arg0, with: [recv], ret: result0}]
@@ -40,6 +42,9 @@ propagators:
 	}
 	if got := rs.Propagators[2].DerivedFlows(0); len(got) != 0 {
 		t.Errorf("a callback that runs on its own has no result: %+v", got)
+	}
+	if got := rs.Propagators[3].DerivedFlows(0); len(got) != 0 {
+		t.Errorf("a callback that runs on its own, with a ret, carries nothing when it is not known: %+v", got)
 	}
 	r := Merge(rs)
 	if !r.Calls["a.Map"] || r.Calls["a.Nothing"] {
@@ -59,7 +64,6 @@ func TestCallsRowErrors(t *testing.T) {
 		"bad mode":                             "propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, mode: later}]\n",
 		"negative writes":                      "propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, writes: {-1: recv}}]\n",
 		"ret without with":                     "propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, ret: result0}]\n",
-		"ret of a background":                  "propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, with: [recv], ret: result0, mode: go}]\n",
 		"unknown key in a row":                 "propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, feed: []}]\n",
 		"pure with flows":                      "propagators:\n  - symbol: a.B\n    pure: true\n    flows: [{from: recv, to: result}]\n    calls: [{fn: arg0}]\n",
 		"flows_unless_body with numeric_flows": "propagators:\n  - symbol: a.B\n    flows: [{from: recv, to: result}]\n    flows_unless_body: true\n    numeric_flows: [{from: arg0, to: result}]\n",

@@ -488,12 +488,11 @@ func (p *Propagator) validateCalls(what string) error {
 		default:
 			return fmt.Errorf("%s.mode: %q (want call, go or defer)", w, c.Mode)
 		}
-		if (c.Mode == CallModeGo || c.Mode == CallModeDefer) && c.Ret != "" {
-			return fmt.Errorf("%s: a callback that runs on its own has no result to read (ret with mode %s)", w, c.Mode)
-		}
 		// a row that returns something is a flow when its function cannot be told: it has to have one,
-		// from the row or written (an approximation that errs towards finding)
-		if c.Ret != "" && len(p.DerivedFlows(i)) == 0 && len(p.Flows) == 0 {
+		// from the row or written (an approximation that errs towards finding). A callback that runs on its own
+		// has none (its return is read only when the function is known: DerivedFlows)
+		background := c.Mode == CallModeGo || c.Mode == CallModeDefer
+		if c.Ret != "" && !background && len(p.DerivedFlows(i)) == 0 && len(p.Flows) == 0 {
 			return fmt.Errorf("%s: ret needs with (what goes in comes out when the function is not known), or flows that say where the result comes from", w)
 		}
 	}
