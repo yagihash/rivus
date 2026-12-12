@@ -2,8 +2,8 @@
 use crate::{sink, source};
 
 pub enum E {
-    A(i32),
-    B(i32),
+    A(i64),
+    B(i64),
 }
 
 // The write is on A's payload; the source is in B's, which the B arm did not touch.
