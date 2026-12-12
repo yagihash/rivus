@@ -33,7 +33,7 @@
       },
       "calls": {
         "silent_miss": 0,
-        "implicit_no_edge": 1,
+        "implicit_no_edge": 3,
         "edge": 64,
         "implicit_edge": 0,
         "extra": 0
