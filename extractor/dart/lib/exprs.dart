@@ -540,16 +540,45 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
   if (el == null && target != null) {
     final base = lowerExpr(f, target);
     if (e.methodName.name == 'call') return _callValue(f, base, e.argumentList, e, e.staticType);
-    // what the method is, is not known: what it returns is taken to come from the receiver and the arguments
-    final args = <int>[base];
+    // the arguments in the order of the source
+    final pos = <int>[];
+    final named = <String, int>{};
     for (final a in e.argumentList.arguments) {
-      args.add(lowerExpr(f, a.argumentExpression));
+      final v = lowerExpr(f, a.argumentExpression);
+      if (a is NamedArgument) {
+        named[a.name.lexeme] = v;
+      } else {
+        pos.add(v);
+      }
     }
+    final names = named.keys.toList()..sort();
+    final lib = e.root is CompilationUnit ? (e.root as CompilationUnit).declaredFragment?.element : null;
+    final cands = f.prog.dynamicCandidates(e.methodName.name, pos.length, names, lib);
     final d = f.tmp(e.staticType);
-    final instr = f.emit('call', dsts: [d], args: args, at: at, more: {
-      'callee': {'kind': 'static', 'symbol': 'dart:core#dynamic.invoke'}
-    });
-    f._lastCall = instr;
+    if (cands.isEmpty) {
+      // what the method is, is not known: what it returns is taken to come from the receiver and the arguments
+      final instr = f.emit('call', dsts: [d], args: [base, ...pos, for (final n in names) named[n]!], at: at, more: {
+        'callee': {'kind': 'static', 'symbol': 'dart:core#dynamic.invoke'}
+      });
+      f._lastCall = instr;
+    } else {
+      // the methods of that name that take these arguments, whatever the class: nothing says what the receiver is. The call
+      // has no model (what it returns is what they return), where `dynamic.invoke` says it comes from the arguments.
+      final args = [base, ...pos, for (final n in names) named[n]!];
+      final argNames = ['', for (var i = 0; i < pos.length; i++) '', ...names];
+      // what a candidate takes and the call leaves out is nil
+      final at0 = f.unit.at(e.argumentList.offset);
+      final most = cands.fold<int>(0, (m, c) => c.el!.formalParameters.length > m ? c.el!.formalParameters.length : m);
+      while (args.length - 1 < most) {
+        args.add(f.nilConst(at0));
+        argNames.add('');
+      }
+      final instr = f.emit('call', dsts: [d], args: args, at: at, more: {
+        'callee': {'kind': 'dynamic', 'symbol': 'dart:core#dynamic.${e.methodName.name}', 'candidates': [for (final c in cands) c.id]},
+        if (names.isNotEmpty) 'arg_names': argNames
+      });
+      f._lastCall = instr;
+    }
     f.mayThrow();
     return d;
   }

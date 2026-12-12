@@ -3,8 +3,9 @@
 // whose name ends in F has a flow that is found; one that ends in C has none; one that ends in MissF has a flow that rivus does not
 // find yet (KNOWN MISS: the test pins that there is no finding); one that ends in FpC has no flow but is reported now (KNOWN FALSE
 // POSITIVE: the test pins that there is a finding). Why, in the IR (cmd/rivus/dart_dyncall_test.go pins it): the extractor lowers
-// `d.m(x)` to dart:core#dynamic.invoke, which does not carry the name `m` and has no
-// candidates, so no edge reaches `m` and what it returns is taken to come from the arguments; `Function.apply` has a model (calls
+// `d.m(x)` to a call of kind dynamic whose candidates are every method named `m` of the program that takes those arguments (the
+// receiver's class is not known), so an edge reaches each of them and what it returns is what they return; a name that no method has is a
+// dart:core#dynamic.invoke, which has no candidate and whose result is taken to come from the arguments; `Function.apply` has a model (calls
 // of arg0 with the elements of arg1 and the values of arg2), so the function it is given is called with an implicit std-callback
 // edge, and what it returns is what the call returns.
 
@@ -46,7 +47,7 @@ String sameFn(String s) => s;
 String fixedFn(String s) => 'constant';
 
 // a method of a dynamic receiver, the sink is in the callee
-void dynCallMissF() {
+void dynCallF() {
   dynamic d = Holder();
   d.sinkIt(source());
 }
@@ -93,8 +94,8 @@ void dynCallRetF() {
   sink(d.same(source()));
 }
 
-// the callee returns a constant, and the result is still taken to come from the arguments
-void dynCallRetFpC() {
+// the callee returns a constant, and the result is not taken to come from the arguments
+void dynCallRetC() {
   dynamic d = Holder();
   sink(d.fixed(source()));
 }
@@ -163,4 +164,62 @@ void applySpreadF() {
 void applySpreadC() {
   final xs = [source()];
   Function.apply(dropFn, [...xs]);
+}
+
+// a name that no method of the program has: nothing to call, the result is taken to come from the arguments
+void dynUnknownRetF() {
+  dynamic d = Holder();
+  sink(d.noSuchMethodHere(source()));
+}
+
+class Named {
+  void sinkNamedArg(String p, {String s = ''}) {
+    sink(s);
+  }
+
+  void dropNamedArg(String p, {String s = ''}) {
+    sink('constant');
+  }
+}
+
+// a named argument of a dynamic call reaches the named parameter of the candidate
+void dynNamedF() {
+  dynamic d = Named();
+  d.sinkNamedArg('p', s: source());
+}
+
+void dynNamedC() {
+  dynamic d = Named();
+  d.dropNamedArg('p', s: source());
+}
+
+// a method that takes other arguments than the call passes is not a candidate: no flow reaches its sink
+class Arity {
+  void takesTwo(String a, String b) {
+    sink(a);
+  }
+}
+
+void dynArityC() {
+  dynamic d = Arity();
+  d.takesTwo(source());
+}
+
+class DupA {
+  String dup(String s) => s;
+}
+
+class DupB {
+  String dup(String s) => 'constant';
+}
+
+void dynDupRetF() {
+  dynamic d = DupA();
+  sink(d.dup(source()));
+}
+
+// the receiver is a DupB, but the name is all that is known: DupA.dup is a candidate too (KNOWN FALSE POSITIVE of the name)
+void dynDupRetFpC() {
+  dynamic d = DupB();
+  sink(d.dup(source()));
 }

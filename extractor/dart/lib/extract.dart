@@ -480,7 +480,7 @@ class _Index extends RecursiveAstVisitor<void> {
     if (!prog.bodies.add(id)) return;
     final cls = base.enclosingElement;
     if (cls is InterfaceElement && base is! ConstructorElement) {
-      (prog.methods[memberKey(base)] ??= []).add(MethodImpl(cls, id));
+      (prog.methods[memberKey(base)] ??= []).add(MethodImpl(cls, id, base is ExecutableElement ? base : null));
     }
   }
 
