@@ -21,7 +21,55 @@ import (
 // with the listen and the add in other methods (the add then says that it may call more); one constructor that makes it not
 // sync, or a controller that is given from outside, keeps the edge at the listen. Both runs (with and without -numeric-taint)
 // must give the same graph, which also shows that analysing a function again does not change what is recorded.
-func syncListenCalls(t *testing.T, name string) (out []byte, calls []callLine, lines []string) {
+// syncListenGraph is the call graph of a case and the lines of its source, with the lookups the tests share.
+type syncListenGraph struct {
+	t     *testing.T
+	out   []byte
+	calls []callLine
+	lines []string
+}
+
+// lineIn is the line of the first call of what (a name) in the function fn, and lineInClass the same in the class cls.
+func (g *syncListenGraph) lineIn(fn, what string) int { return g.lineOf("void "+fn+"(", what) }
+
+func (g *syncListenGraph) lineInClass(cls, what string) int { return g.lineOf("class "+cls+" ", what) }
+
+func (g *syncListenGraph) lineOf(start, what string) int {
+	in := false
+	for i, l := range g.lines {
+		if strings.HasPrefix(l, start) {
+			in = true
+		} else if in && strings.HasPrefix(l, "}") {
+			break
+		} else if in && strings.Contains(l, what) {
+			return i + 1
+		}
+	}
+	g.t.Fatalf("%s: no %q", start, what)
+	return 0
+}
+
+// calleesAt is the callee ids (short) of the call of the name at the line, and whether the call is in the graph at all.
+func (g *syncListenGraph) calleesAt(line int, name string) (ids []string, found bool) {
+	for _, l := range g.calls {
+		if !strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") || !strings.HasSuffix(l.Name, name) {
+			continue
+		}
+		found = true
+		if l.Callee != nil {
+			ids = append(ids, l.Callee.ID[strings.LastIndex(l.Callee.ID, "#")+1:])
+		}
+	}
+	return ids, found
+}
+
+// edgesAt is how many callees the call of the name at the line has.
+func (g *syncListenGraph) edgesAt(line int, name string) int {
+	ids, _ := g.calleesAt(line, name)
+	return len(ids)
+}
+
+func syncListenCalls(t *testing.T, name string) *syncListenGraph {
 	dart := os.Getenv("RIVUS_DART")
 	if dart == "" {
 		skipOrFail(t, "RIVUS_DART")
@@ -75,63 +123,21 @@ func syncListenCalls(t *testing.T, name string) (out []byte, calls []callLine, l
 	if string(outs[0]) != string(outs[1]) {
 		t.Errorf("the call graph depends on -numeric-taint")
 	}
-	out = outs[0]
-	calls = parseCalls(t, out)
+	out := outs[0]
+	calls := parseCalls(t, out)
 
 	src, err := os.ReadFile(filepath.Join(dir, "lib", "main.dart"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines = strings.Split(string(src), "\n")
-	return out, calls, lines
+	lines := strings.Split(string(src), "\n")
+	return &syncListenGraph{t: t, out: out, calls: calls, lines: lines}
 }
 
 func TestDartGraphCallsSyncListen(t *testing.T) {
 	t.Parallel()
-	out, calls, lines := syncListenCalls(t, "synclisten")
-	// the line of the first call of what (a name) in the function fn
-	lineIn := func(fn, what string) int {
-		in := false
-		for i, l := range lines {
-			if strings.HasPrefix(l, "void "+fn+"(") {
-				in = true
-			} else if in && strings.HasPrefix(l, "}") {
-				break
-			} else if in && strings.Contains(l, what) {
-				return i + 1
-			}
-		}
-		t.Fatalf("%s: no %q", fn, what)
-		return 0
-	}
-	// the line of the first call of what in the class cls
-	lineInClass := func(cls, what string) int {
-		in := false
-		for i, l := range lines {
-			if strings.HasPrefix(l, "class "+cls+" ") {
-				in = true
-			} else if in && strings.HasPrefix(l, "}") {
-				break
-			} else if in && strings.Contains(l, what) {
-				return i + 1
-			}
-		}
-		t.Fatalf("%s: no %q", cls, what)
-		return 0
-	}
-	// the callee ids (short) of the call of the name at the line
-	calleesAt := func(line int, name string) (ids []string, found bool) {
-		for _, l := range calls {
-			if !strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") || !strings.HasSuffix(l.Name, name) {
-				continue
-			}
-			found = true
-			if l.Callee != nil {
-				ids = append(ids, l.Callee.ID[strings.LastIndex(l.Callee.ID, "#")+1:])
-			}
-		}
-		return ids, found
-	}
+	g := syncListenCalls(t, "synclisten")
+	out := g.out
 	for _, c := range []struct{ fn, callee string }{
 		{"localSyncF", "localSyncF$1"},
 		{"copySyncF", "copySyncF$1"},
@@ -139,10 +145,10 @@ func TestDartGraphCallsSyncListen(t *testing.T) {
 		{"bcastSyncF", "bcastSyncF$1"},
 		{"cancelF", "cancelF$1"},
 	} {
-		if ids, found := calleesAt(lineIn(c.fn, ".add("), "StreamController.add"); !found || len(ids) != 1 || ids[0] != c.callee {
+		if ids, found := g.calleesAt(g.lineIn(c.fn, ".add("), "StreamController.add"); !found || len(ids) != 1 || ids[0] != c.callee {
 			t.Errorf("%s: the add calls %v (found %v), want %s\n%s", c.fn, ids, found, c.callee, out)
 		}
-		if ids, found := calleesAt(lineIn(c.fn, ".listen("), "Stream.listen"); !found || len(ids) != 0 {
+		if ids, found := g.calleesAt(g.lineIn(c.fn, ".listen("), "Stream.listen"); !found || len(ids) != 0 {
 			t.Errorf("%s: the listen keeps the edge: %v (found %v)\n%s", c.fn, ids, found, out)
 		}
 	}
@@ -154,49 +160,48 @@ func TestDartGraphCallsSyncListen(t *testing.T) {
 		{"twoListenersF", []string{"twoListenersF$1", "twoListenersF$2"}},
 		{"inLoopF", []string{"inLoopF$1"}},
 	} {
-		ids, found := calleesAt(lineIn(c.fn, ".add("), "StreamController.add")
+		ids, found := g.calleesAt(g.lineIn(c.fn, ".add("), "StreamController.add")
 		sort.Strings(ids)
 		if !found || strings.Join(ids, ",") != strings.Join(c.callees, ",") {
 			t.Errorf("%s: the add calls %v (found %v), want %v\n%s", c.fn, ids, found, c.callees, out)
 		}
-		if ids, found := calleesAt(lineIn(c.fn, ".listen("), "Stream.listen"); !found || len(ids) != 0 {
+		if ids, found := g.calleesAt(g.lineIn(c.fn, ".listen("), "Stream.listen"); !found || len(ids) != 0 {
 			t.Errorf("%s: the listen keeps the edge: %v (found %v)\n%s", c.fn, ids, found, out)
 		}
 	}
 	// a controller held in a field: the listen and the add are in other methods; the add calls the callback, and the call
 	// says that it may call more (the order of the methods is not known)
 	for _, c := range []struct{ cls, callee string }{{"Holder", "start$1"}, {"CtorHolder", "new$1"}} {
-		line := lineInClass(c.cls, ".add(")
-		ids, found := calleesAt(line, "StreamController.add")
+		ids, found := g.calleesAt(g.lineInClass(c.cls, ".add("), "StreamController.add")
 		if !found || len(ids) != 1 || ids[0] != c.cls+"."+c.callee {
 			t.Errorf("%s: the add calls %v (found %v), want %s\n%s", c.cls, ids, found, c.callee, out)
 		}
-		if ids, found := calleesAt(lineInClass(c.cls, ".listen("), "Stream.listen"); !found || len(ids) != 0 {
+		if ids, found := g.calleesAt(g.lineInClass(c.cls, ".listen("), "Stream.listen"); !found || len(ids) != 0 {
 			t.Errorf("%s: the listen keeps the edge: %v (found %v)\n%s", c.cls, ids, found, out)
 		}
 	}
 	for _, cls := range []string{"Mixed", "SlowHolder", "GivenHolder"} {
-		if ids, found := calleesAt(lineInClass(cls, ".add("), "StreamController.add"); !found || len(ids) != 0 {
+		if ids, found := g.calleesAt(g.lineInClass(cls, ".add("), "StreamController.add"); !found || len(ids) != 0 {
 			t.Errorf("%s: the add has an edge: %v (found %v)\n%s", cls, ids, found, out)
 		}
-		if ids, found := calleesAt(lineInClass(cls, ".listen("), "Stream.listen"); !found || len(ids) != 1 {
+		if ids, found := g.calleesAt(g.lineInClass(cls, ".listen("), "Stream.listen"); !found || len(ids) != 1 {
 			t.Errorf("%s: the listen lost its edge: %v (found %v)\n%s", cls, ids, found, out)
 		}
 	}
 	for _, fn := range []string{"defaultC", "syncFalseC", "syncVarC", "paramC", "callbackC", "addBeforeC",
-		"bcastAddBeforeC", "pauseC", "onDataC", "mapC", "sinkC", "unknownClosureC"} {
+		"bcastAddBeforeC", "pauseC", "onDataC", "onDataNewC", "mapC", "sinkC", "unknownClosureC"} {
 		addName := "StreamController.add"
 		if fn == "sinkC" {
 			addName = "EventSink.add"
 		}
-		if ids, found := calleesAt(lineIn(fn, ".add("), addName); !found || len(ids) != 0 {
+		if ids, found := g.calleesAt(g.lineIn(fn, ".add("), addName); !found || len(ids) != 0 {
 			t.Errorf("%s: the add has an edge: %v (found %v)\n%s", fn, ids, found, out)
 		}
 		want := 1
 		if fn == "unknownClosureC" {
 			want = 0 // the callback is not known: the listen has no edge either
 		}
-		if ids, found := calleesAt(lineIn(fn, ".listen("), "Stream.listen"); !found || len(ids) != want {
+		if ids, found := g.calleesAt(g.lineIn(fn, ".listen("), "Stream.listen"); !found || len(ids) != want {
 			t.Errorf("%s: the listen lost its edge: %v (found %v)\n%s", fn, ids, found, out)
 		}
 	}
@@ -207,35 +212,13 @@ func TestDartGraphCallsSyncListen(t *testing.T) {
 // runs, and the case fixes it as it is (testdata/dart/cases/synclisten_pause).
 func TestDartGraphCallsSyncListenUnboundPause(t *testing.T) {
 	t.Parallel()
-	out, calls, lines := syncListenCalls(t, "synclisten_pause")
-	lineIn := func(fn, what string) int {
-		in := false
-		for i, l := range lines {
-			if strings.HasPrefix(l, "void "+fn+"(") {
-				in = true
-			} else if in && strings.HasPrefix(l, "}") {
-				break
-			} else if in && strings.Contains(l, what) {
-				return i + 1
-			}
-		}
-		t.Fatalf("%s: no %q", fn, what)
-		return 0
-	}
-	at := func(line int, name string) (ids []string) {
-		for _, l := range calls {
-			if strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") && strings.HasSuffix(l.Name, name) && l.Callee != nil {
-				ids = append(ids, l.Callee.ID[strings.LastIndex(l.Callee.ID, "#")+1:])
-			}
-		}
-		return ids
-	}
+	g := syncListenCalls(t, "synclisten_pause")
 	for _, fn := range []string{"phiPauseF", "otherFnPauseF", "fieldPauseF"} {
-		if ids := at(lineIn(fn, ".add("), "StreamController.add"); len(ids) != 1 || ids[0] != fn+"$1" {
-			t.Errorf("%s: the add calls %v, want %s$1\n%s", fn, ids, fn, out)
+		if ids, _ := g.calleesAt(g.lineIn(fn, ".add("), "StreamController.add"); len(ids) != 1 || ids[0] != fn+"$1" {
+			t.Errorf("%s: the add calls %v, want %s$1\n%s", fn, ids, fn, g.out)
 		}
-		if ids := at(lineIn(fn, "c.stream.listen("), "Stream.listen"); len(ids) != 0 {
-			t.Errorf("%s: the listen keeps the edge: %v", fn, ids)
+		if n := g.edgesAt(g.lineIn(fn, "c.stream.listen("), "Stream.listen"); n != 0 {
+			t.Errorf("%s: the listen keeps the edge: %d", fn, n)
 		}
 	}
 }
@@ -245,29 +228,7 @@ func TestDartGraphCallsSyncListenUnboundPause(t *testing.T) {
 // (testdata/dart/cases/synclisten_inherit).
 func TestDartGraphCallsSyncListenInherited(t *testing.T) {
 	t.Parallel()
-	out, calls, lines := syncListenCalls(t, "synclisten_inherit")
-	lineInClass := func(cls, what string) int {
-		in := false
-		for i, l := range lines {
-			if strings.HasPrefix(l, "class "+cls+" ") {
-				in = true
-			} else if in && strings.HasPrefix(l, "}") {
-				break
-			} else if in && strings.Contains(l, what) {
-				return i + 1
-			}
-		}
-		t.Fatalf("%s: no %q", cls, what)
-		return 0
-	}
-	at := func(line int, name string) (n int) {
-		for _, l := range calls {
-			if strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") && strings.HasSuffix(l.Name, name) && l.Callee != nil {
-				n++
-			}
-		}
-		return n
-	}
+	g := syncListenCalls(t, "synclisten_inherit")
 	for _, c := range []struct {
 		listenIn, addIn string
 		moved           bool
@@ -277,9 +238,10 @@ func TestDartGraphCallsSyncListenInherited(t *testing.T) {
 		{"BaseC", "BaseC", false},
 		{"SubD", "BaseD", true},
 	} {
-		add, listen := at(lineInClass(c.addIn, ".add("), "StreamController.add"), at(lineInClass(c.listenIn, ".listen("), "Stream.listen")
+		add := g.edgesAt(g.lineInClass(c.addIn, ".add("), "StreamController.add")
+		listen := g.edgesAt(g.lineInClass(c.listenIn, ".listen("), "Stream.listen")
 		if c.moved && (add != 1 || listen != 0) || !c.moved && (add != 0 || listen != 1) {
-			t.Errorf("%s/%s: the add has %d edges and the listen %d, moved=%v\n%s", c.listenIn, c.addIn, add, listen, c.moved, out)
+			t.Errorf("%s/%s: the add has %d edges and the listen %d, moved=%v\n%s", c.listenIn, c.addIn, add, listen, c.moved, g.out)
 		}
 	}
 }
@@ -289,36 +251,35 @@ func TestDartGraphCallsSyncListenInherited(t *testing.T) {
 // (testdata/dart/cases/synclisten_grow).
 func TestDartGraphCallsSyncListenGrowing(t *testing.T) {
 	t.Parallel()
-	out, calls, lines := syncListenCalls(t, "synclisten_grow")
-	lineIn := func(fn, what string) int {
-		in := false
-		for i, l := range lines {
-			if strings.HasPrefix(l, "void "+fn+"(") {
-				in = true
-			} else if in && strings.HasPrefix(l, "}") {
-				break
-			} else if in && strings.Contains(l, what) {
-				return i + 1
-			}
+	g := syncListenCalls(t, "synclisten_grow")
+	for _, fn := range []string{"growF", "foreignF", "cycleF"} {
+		add, listen := g.edgesAt(g.lineIn(fn, ".add("), "StreamController.add"), g.edgesAt(g.lineIn(fn, ".listen("), "Stream.listen")
+		if add != 0 || listen != 1 {
+			t.Errorf("%s: the add has %d edges and the listen %d, want 0 and 1\n%s", fn, add, listen, g.out)
 		}
-		t.Fatalf("%s: no %q", fn, what)
-		return 0
 	}
-	at := func(line int, name string) (n int) {
-		for _, l := range calls {
-			if strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") && strings.HasSuffix(l.Name, name) && l.Callee != nil {
-				n++
+}
+
+// A handler that is given to onData is run by the add, but the graph has no edge to it (onData has no model row of calls): the
+// call of onData is then listed as unresolved, not left out, so that the handler is not lost without saying so. The handler's
+// own call of handle is in the graph (testdata/dart/cases/synclisten, onDataNewC).
+func TestDartGraphCallsSyncListenOnDataHandler(t *testing.T) {
+	t.Parallel()
+	g := syncListenCalls(t, "synclisten")
+	line := g.lineIn("onDataNewC", ".onData(")
+	var onData, handle int
+	for _, l := range g.calls {
+		switch {
+		case strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") && strings.HasSuffix(l.Name, "StreamSubscription.onData"):
+			onData++
+			if l.Callee != nil || l.Unresolved == "" {
+				t.Errorf("the onData call is not listed as unresolved: %+v", l)
 			}
+		case strings.HasSuffix(l.Caller, "#onDataNewC$2") && l.Callee != nil && strings.HasSuffix(l.Callee.ID, "#handle"):
+			handle++
 		}
-		return n
 	}
-	for _, c := range []struct {
-		fn    string
-		moved bool
-	}{{"growF", false}, {"foreignF", false}, {"cycleF", false}} {
-		add, listen := at(lineIn(c.fn, ".add("), "StreamController.add"), at(lineIn(c.fn, ".listen("), "Stream.listen")
-		if c.moved && (add != 1 || listen != 0) || !c.moved && (add != 0 || listen != 1) {
-			t.Errorf("%s: the add has %d edges and the listen %d, moved=%v\n%s", c.fn, add, listen, c.moved, out)
-		}
+	if onData != 1 || handle != 1 {
+		t.Errorf("the onData call is listed %d times and the handler's call of handle %d times, want 1 and 1\n%s", onData, handle, g.out)
 	}
 }

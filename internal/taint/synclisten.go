@@ -275,8 +275,9 @@ func (e *Engine) fieldClassOf(t string) string {
 	return t
 }
 
-// fieldKeyOf is the key of the field that the controller v is read from, "<type of the object>\x00<field>": the same in every
-// method of the class, so a listen in one method and an add in another meet. "" when v is not one field of one object that a
+// fieldKeyOf is the key of the field that the controller v is read from, "<class that stands for the type of the object>\x00<field>"
+// (fieldClassOf: the types that share the field give one class): the same in every method of the class and of its subclasses,
+// so a listen in one method and an add in another meet. "" when v is not one field of one object that a
 // parameter or an allocation stands for.
 func (s *state) fieldKeyOf(v *sg.Value) string {
 	key := ""
