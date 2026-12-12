@@ -3,9 +3,8 @@
 // name ends in F has a flow; one that ends in C has none (the flow would be a false positive); one that ends in MissF has a flow
 // that rivus does not find yet (KNOWN MISS), and the test (cmd/rivus/dart_stagelist_test.go) pins that it has no finding. The list
 // is followed whichever way it is filled (a literal, a spread, `List.of`, `toList`, `List.unmodifiable`, `add`, `addAll`, a chain
-// or a cascade of `add`) and whichever way it is walked (`for`, an index, `fold`, `forEach`, `map`). What is not followed: a
-// closure that captured the source and is put in a list of the same function by a spread (`localSpreadMissF`): the list keeps
-// the closure, but not what the closure captured, so the call of the stage has no data.
+// or a cascade of `add`) and whichever way it is walked (`for`, an index, `fold`, `forEach`, `map`). A closure that captured the
+// source and is put in a list of the same function by a spread (`localSpreadF`) keeps what it captured.
 
 typedef Stage = String Function(String);
 
@@ -454,9 +453,9 @@ void localAddF() {
   sink(x);
 }
 
-// a spread is a call of addAll: what the model of addAll writes to the list is the closure, and what the closure captured is not
-// written below it (KNOWN MISS)
-void localSpreadMissF() {
+// a spread is a call of addAll: what the model writes to the list is the closure, and what the closure captured is written below
+// it as well
+void localSpreadF() {
   final a = <Stage>[markStage(source())];
   final l = [...a];
   var x = 'x';

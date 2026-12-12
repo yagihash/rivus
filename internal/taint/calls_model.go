@@ -304,7 +304,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				s.unmodeled(cc, s.newNote(cc.in, KindUnmodeledLibraryCall, "the channel of this end is not followed to its other ends here: what is sent may come out elsewhere", cc.sym))
 			}
 		}
-		var src []found
+		var src, capSrc []found
 		var keep []Loc
 		for _, v := range s.selectVals(cc, from) {
 			if fl.KeepShape && o == nil && to.Kind == model.SelResult {
@@ -323,15 +323,17 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				}
 				continue
 			}
+			l := s.locs(v)
 			if from.Cell != "" {
-				src = append(src, s.flatten(suffix(s.locs(v), from.Cell))...)
-				continue
+				l = suffix(l, from.Cell)
 			}
 			if fl.Channel {
-				src = append(src, s.flatten(s.throughHandle(s.locs(v)))...)
-				continue
+				l = s.throughHandle(l)
 			}
-			src = append(src, s.flatten(s.locs(v))...)
+			src = append(src, s.flatten(l)...)
+			if o == nil {
+				capSrc = append(capSrc, s.heldCaps(l)...)
+			}
 		}
 		if len(keep) > 0 {
 			var rs []Loc
@@ -418,6 +420,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			}
 		}
 		for _, d := range dsts {
+			s.putHeldCaps(d, capSrc, "propagated by "+cc.sym, cc.in, mref)
 			for _, f := range src {
 				elems := []Elem{s.carried(f)}
 				kind := "propagated by " + cc.sym
