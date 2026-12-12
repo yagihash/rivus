@@ -797,6 +797,15 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 w.variant = None;
             }
             ProjectionElem::Field(i, fty) => {
+                // the fields of a union are one slot, but the fields of a struct inside a union field are still apart
+                // (`u.a.x` written, `u.b.y` read): what is written to one of them is not followed to another, so it is said
+                if !last {
+                    if let (TyKind::RigidTy(RigidTy::Adt(def, _)), TyKind::RigidTy(RigidTy::Adt(..) | RigidTy::Tuple(_))) = (w.ty.kind(), fty.kind()) {
+                        if matches!(def.kind(), AdtKind::Union) && !is_std_name(&def.name()) {
+                            self.unsupported("a field of a struct inside a union field: the union is one slot, but the fields below it are apart, and what is written to one is not followed to another", pos);
+                        }
+                    }
+                }
                 let name = self.field_name(w, *i);
                 match w.cur {
                     Cur::Ptr(p) if !last => {

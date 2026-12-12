@@ -34,11 +34,11 @@ union PairBits {
     b: Pair,
 }
 
-// the fields of the struct in a union field: `u.a.x` is written and `u.b.y` is read. A known miss, and a silent one: the slot of
-// the union is one for its direct fields only, the fields of a struct inside it are still apart, and no note says so
+// the fields of the struct in a union field: `u.a.x` is written and `u.b.y` is read. A known miss: the slot of the union
+// is one for its direct fields only, the fields of a struct inside it are still apart, and the extractor says so (unsupported_construct)
 pub fn union_struct_field() {
     let mut u = PairBits { a: Pair { x: 0, y: 0 } };
-    let s = source(); // @source(union-struct-field) @miss(silent)
+    let s = source(); // @source(union-struct-field) @miss(unsupported_construct)
     unsafe {
         u.a.x = s;
     }
