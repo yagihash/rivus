@@ -307,3 +307,66 @@ class VInterp {
 void vVInterpF() {
   VInterp().put(source());
 }
+
+// a Completer held in a field, as the controller is: the value it is completed with reaches the callback of `future.then` when the
+// future is read after the `complete`
+class Waiter {
+  final Completer<String> done = Completer<String>();
+
+  void run(String s) {
+    done.complete(s);
+    done.future.then((v) => sink(v));
+  }
+}
+
+void completerF() {
+  Waiter().run(source());
+}
+
+class WaiterC {
+  final Completer<String> done = Completer<String>();
+
+  void run(String s) {
+    done.complete(s);
+    done.future.then((v) => sink(''));
+  }
+}
+
+void completerC() {
+  WaiterC().run(source());
+}
+
+// KNOWN MISSES: `Completer.future` and `StreamController.sink` are a flow from the receiver to the result, not an alias (as
+// `StreamController.stream` is), so what is written to the controller after the read is not seen through it. They are kept so:
+// a case that ends in C here has no finding today, and gains one the day the alias is added (remove this note then).
+class FutureFirst {
+  final Completer<String> done = Completer<String>();
+
+  FutureFirst() {
+    done.future.then((v) => sink(v));
+  }
+
+  void put(String s) {
+    done.complete(s);
+  }
+}
+
+void futureFirstKnownMissC() {
+  FutureFirst().put(source());
+}
+
+class ViaSink {
+  final StreamController<String> dl = StreamController<String>();
+
+  ViaSink() {
+    dl.stream.listen((v) => sink(v));
+  }
+
+  void put(String s) {
+    dl.sink.add(s);
+  }
+}
+
+void sinkAddKnownMissC() {
+  ViaSink().put(source());
+}

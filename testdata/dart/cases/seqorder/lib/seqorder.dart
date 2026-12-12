@@ -277,3 +277,28 @@ Future<void> readStreamPassedU(Stream<String> s) async {
 Future<void> streamFromListPass() async {
   await readStreamPassedU(Stream<String>.fromIterable(<String>[source()]));
 }
+
+// the stream is made here, read here by an await for, and also given to another function: the other one may read it too
+Future<void> streamPassedAndReadU() async {
+  final s = Stream<String>.fromIterable(<String>[source()]);
+  readStreamPassedU(s);
+  var r = '';
+  await for (final x in s) {
+    r = x;
+  }
+  sink(r);
+}
+
+// a stream of the result of a generator that yields once
+Future<void> streamFromGeneratorOneN() async {
+  Iterable<String> gen(String v) sync* {
+    yield v;
+  }
+
+  final s = Stream<String>.fromIterable(gen(source()));
+  var r = '';
+  await for (final x in s) {
+    r = x;
+  }
+  sink(r);
+}
