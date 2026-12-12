@@ -244,6 +244,17 @@ void onDataC(int x) {
   c.add(x);
 }
 
+// the new handler calls handle: it is what the add runs, and it is not left without a caller
+
+void onDataNewC(int x) {
+  final c = StreamController<int>(sync: true);
+  final sub = c.stream.listen((v) {});
+  sub.onData((v) {
+    handle(v);
+  });
+  c.add(x);
+}
+
 // ---- cancel is not looked at: the add calls the callback (a cancel after the adds is the usual one) ----
 
 void cancelF(int x) {
