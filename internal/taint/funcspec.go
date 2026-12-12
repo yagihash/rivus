@@ -149,9 +149,13 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 	return out
 }
 
-func specKey(fn *sg.Func, seeds []funcSeed) string {
+func specKey(fn *sg.Func, seeds []funcSeed, depth int) string {
 	var b strings.Builder
 	b.WriteString(fn.ID)
+	// the depth is part of the key: an analysis made deeper stops passing the function values on sooner (maxSpecDepth), so its
+	// result is not the one a shallower user is owed, and which of the users made it first (they run together) must not matter
+	b.WriteString("\x02")
+	b.WriteString(itoa(depth))
 	for _, sd := range seeds {
 		b.WriteString("\x00")
 		b.WriteString(itoa(sd.param))
@@ -194,7 +198,7 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 
 // specOf is the analysis of fn with the function values given, made if it is not kept or what it read changed.
 func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, depth int) *specEntry {
-	key := specKey(fn, seeds)
+	key := specKey(fn, seeds, depth)
 	e.specMu.Lock()
 	ent := e.specs[key]
 	e.specMu.Unlock()
