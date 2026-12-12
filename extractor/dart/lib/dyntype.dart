@@ -78,6 +78,19 @@ class _WriteScan extends RecursiveAstVisitor<void> {
     super.visitAssignmentExpression(node);
   }
 
+  // `d++` and `--d` write `d` with what an operator returns
+  @override
+  void visitPostfixExpression(PostfixExpression node) {
+    if (node.writeElement == v) unknown = true;
+    super.visitPostfixExpression(node);
+  }
+
+  @override
+  void visitPrefixExpression(PrefixExpression node) {
+    if (node.writeElement == v) unknown = true;
+    super.visitPrefixExpression(node);
+  }
+
   @override
   void visitAssignedVariablePattern(AssignedVariablePattern node) {
     if (node.element == v) unknown = true;

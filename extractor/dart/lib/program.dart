@@ -184,6 +184,16 @@ class Program {
     _subtypesByKey = null;
   }
 
+  Map<String, List<InterfaceElement>> _subtypes() => _subtypesByKey ??= () {
+        final r = <String, List<InterfaceElement>>{};
+        for (final c in classes) {
+          for (final k in _keysOf(c)) {
+            (r[k] ??= []).add(c);
+          }
+        }
+        return r;
+      }();
+
   Set<String> _keysOf(InterfaceElement c) =>
       _selfAndSupers[c] ??= {classKey(c), for (final s in c.allSupertypes) classKey(s.element)};
 
@@ -211,15 +221,7 @@ class Program {
     // A class that declares no such method and takes it from a mixin or a superclass: it is a subtype of the
     // receiver's type, and the method it runs is the inherited one (the mixin does not have to be a subtype of it).
     if (start is InterfaceElement && impls.isNotEmpty) {
-      final index = _subtypesByKey ??= () {
-        final r = <String, List<InterfaceElement>>{};
-        for (final c in classes) {
-          for (final k in _keysOf(c)) {
-            (r[k] ??= []).add(c);
-          }
-        }
-        return r;
-      }();
+      final index = _subtypes();
       for (final c in index[startKey] ?? const <InterfaceElement>[]) {
         final id = inherited(c, name);
         if (id != null) out.add(id);
@@ -246,7 +248,7 @@ class Program {
       final el = impl.el;
       if (el is! MethodElement || el.isStatic || !bodies.contains(impl.id)) continue;
       if (name.startsWith('_') && from != null && el.library != from) continue;
-      if (receivers != null && !receivers.any((r) => _related(r, impl.cls))) continue;
+      if (receivers != null && !receivers.any((r) => _reaches(r, impl, name))) continue;
       final params = orderedParams(el);
       final pos = params.where((p) => !p.isNamed).toList();
       final nam = params.where((p) => p.isNamed).map((p) => p.name ?? '').toList();
@@ -267,10 +269,18 @@ class Program {
     return out..sort((a, b) => a.id.compareTo(b.id));
   }
 
-  // A method declared in a class that is the receiver's class, a supertype of it (inherited) or a subtype of it (an override
-  // that the value may be an instance of).
-  static bool _related(InterfaceElement a, InterfaceElement b) =>
-      classKey(a) == classKey(b) || a.allSupertypes.any((s) => classKey(s.element) == classKey(b)) || b.allSupertypes.any((s) => classKey(s.element) == classKey(a));
+  // Whether a value of class [r] (or of a subtype of it) may run [impl]: it is declared in r, in a supertype of r (inherited), in a
+  // subtype of r (an override), or in a class that a subtype of r takes it from without declaring it itself (a mixin or a
+  // superclass that is not a subtype of r: the same rule as [_candidates]).
+  bool _reaches(InterfaceElement r, MethodImpl impl, String name) {
+    _candValidate();
+    final rk = classKey(r);
+    if (_keysOf(impl.cls).contains(rk) || _keysOf(r).contains(classKey(impl.cls))) return true;
+    for (final c in _subtypes()[rk] ?? const <InterfaceElement>[]) {
+      if (inherited(c, name) == impl.id) return true;
+    }
+    return false;
+  }
 
   /// The functions that `super.m()` (or `super.x`, `super.x = v`, `super + o`, `super[i]`) written in the mixin [mixin]
   /// may reach: in each class that applies the mixin (`with`, or `class C = A with M;`), the member that comes next in the

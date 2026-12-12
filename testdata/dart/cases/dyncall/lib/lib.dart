@@ -261,3 +261,30 @@ void castNarrowedC() {
   final q = Quiet();
   (q as dynamic).put(source());
 }
+
+// a subtype that takes the method from a mixin, not from a supertype of the receiver's type: the mixin's method is run
+class MixBase {
+  void mix(String s) {
+    sink('constant');
+  }
+}
+
+mixin MixM {
+  void mix(String s) {
+    sink(s);
+  }
+}
+
+class MixD extends MixBase with MixM {}
+
+void mixinSubtypeF(MixBase b) {
+  dynamic d = b;
+  d.mix(source());
+}
+
+// `d++` writes d with what an operator returns: the class is not known, so every method of the name is a candidate
+void incrementedF() {
+  dynamic d = Quiet();
+  d++;
+  d.put(source());
+}
