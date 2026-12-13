@@ -429,7 +429,14 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					}
 				}
 				if to.Cell != "" {
-					here = suffix(here, to.Cell)
+					if pointsToContainerVar(s, v) {
+						// a pointer to a variable that holds the container (a Rust `&mut`, a Go `&m` of a slice or a map): the value of the
+						// variable is what the pointer points to ("/*"), and a move, an assignment or a read of the variable (load, store)
+						// reads only that, so a cell written beside it would be left behind
+						here = append(suffix(here, to.Cell), suffix(suffix(here, "*"), to.Cell)...)
+					} else {
+						here = suffix(here, to.Cell)
+					}
 				}
 				dsts = append(dsts, here...)
 				// a variadic destination: the pointers that were stored in the slice the call was given
@@ -583,4 +590,18 @@ func elemViews(locs []Loc) []Loc {
 	out = append(out, suffix(locs, "1/*")...)
 	// an element that push, insert and extend stored (a cell of any index)
 	return append(out, suffix(locs, "[]")...)
+}
+
+// pointsToContainerVar reports whether v is a pointer to the variable that holds a container, so that the cells of the
+// container are below the pointer's "/*". A Rust reference has no type of its own in the IR (the slot of the variable is
+// typed with the container), so any pointer is taken for one; in Go it is a `*[]T` or a `*map[K]V`.
+func pointsToContainerVar(s *state, v *sg.Value) bool {
+	if !pointerLike(v) {
+		return false
+	}
+	if s.eng.prog.HasEnv {
+		return true
+	}
+	t := string(v.Type)
+	return strings.HasPrefix(t, "*[]") || strings.HasPrefix(t, "*map[")
 }
