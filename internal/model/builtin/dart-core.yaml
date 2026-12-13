@@ -203,7 +203,7 @@ propagators:
   - symbol: dart:core#Iterable.iterator
     flows: [{from: recv, to: result}]
   - symbol: dart:core#Iterable.followedBy
-    flows: [{from: recv, to: result}]
+    flows: [{from: recv, to: result}, {from: args, to: result}]
   - symbol: dart:core#Iterable.cast
     flows: [{from: recv, to: result}]
   - symbol: dart:core#List.last
@@ -323,13 +323,13 @@ propagators:
   - symbol: dart:core#Iterable.map
     calls: [{fn: arg0, with: ["recv[]"], ret: result0}]
   - symbol: dart:core#Iterable.expand
-    flows: [{from: recv, to: result}, {from: args, to: result}]
+    flows: [{from: args, to: result}]
     calls: [{fn: arg0, with: [recv], ret: result0}]
   - symbol: dart:core#Iterable.fold
-    flows: [{from: recv, to: result}, {from: args, to: result}]
+    flows: [{from: args, to: result}]
     calls: [{fn: arg1, with: [arg0, "recv[]"], ret: result0}]
   - symbol: dart:core#Iterable.reduce
-    flows: [{from: recv, to: result}, {from: args, to: result}]
+    flows: [{from: args, to: result}]
     calls: [{fn: arg0, with: [recv, recv], ret: result0}]
   - symbol: dart:core#Iterable.any
     flows: [{from: recv, to: result}]
