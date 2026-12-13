@@ -443,6 +443,10 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		for _, d := range dsts {
 			s.putHeldCaps(d, capSrc, "propagated by "+cc.sym, cc.in, mref, approx, to.Cell != "" && !sameCell)
 			for _, f := range src {
+				d := d
+				if sameCell && from.Cell == "[]" && !strings.Contains(s.fn.ID, "::") {
+					d = copyKeepsKeyCell(d, f.Cell.Path) // a copy of a map keeps the cell of each constant key (mapkeycells.go)
+				}
 				elems := []Elem{s.carried(f)}
 				kind := "propagated by " + cc.sym
 				if o != nil {

@@ -121,8 +121,8 @@ void patternKeyU(int k) {
   sink(m[k]);
 }
 
-// the variable is written over with another literal
-void overwriteU() {
+// the variable is written over with another literal: the second map holds 'c20' under 2
+void overwriteC() {
   var m = {1: 'c10', 2: source()};
   m = {1: source(), 2: 'c20'};
   sink(m[2]);
