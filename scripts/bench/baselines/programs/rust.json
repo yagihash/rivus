@@ -52,12 +52,12 @@
         "false_positive": 0,
         "match": 3,
         "match_caveat": 9,
-        "control_ok": 0
+        "control_ok": 2
       },
       "calls": {
         "silent_miss": 0,
         "implicit_no_edge": 0,
-        "edge": 67,
+        "edge": 72,
         "implicit_edge": 23,
         "extra": 2
       },

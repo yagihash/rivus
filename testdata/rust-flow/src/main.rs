@@ -11,6 +11,7 @@ mod event_bus;
 mod fmt_dyn;
 mod fn_captured;
 mod fn_field;
+mod fn_iter;
 mod fn_list;
 mod fn_vec;
 mod fn_value;
