@@ -795,5 +795,27 @@
     "to": 3,
     "pr": 1237,
     "reason": "scope・spawn・join をモデルにしたので、thread::scope と s.spawn の呼びから閉包への implicit の呼びが、前の assumed_call/unmodeled_library_call の uncertainty(implicit_uncertain)から、辺も uncertainty も無い implicit_no_edge に移った(ライブラリの呼びから calls: の行が走らせる閉包への辺を graph に作る仕組みが無いのは thread::spawn も同じで、thread の 972 と同じ原因)。ユーザーが 2026-12-13 05:0x JST に承認、#1237"
+  },
+  {
+    "file": "std/dart.json",
+    "lang": "dart",
+    "program": "collections",
+    "side": "part",
+    "metric": "match",
+    "from": 1,
+    "to": 0,
+    "pr": 1245,
+    "reason": "rivus-bench v0.38.0 で implicit に再分類された行が、match から implicit_reported に移った(rivus の動きは変わらない)。ユーザーが 2026-12-13 に承認、#1245"
+  },
+  {
+    "file": "std/go.json",
+    "lang": "go",
+    "program": "strings",
+    "side": "part",
+    "metric": "match",
+    "from": 3,
+    "to": 2,
+    "pr": 1245,
+    "reason": "rivus-bench v0.38.0 で implicit に再分類された行が、match から implicit_reported に移った(rivus の動きは変わらない)。ユーザーが 2026-12-13 に承認、#1245"
   }
 ]
