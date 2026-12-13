@@ -1,6 +1,5 @@
 // Package seqstdrange: the iterator of maps.Keys read by a range statement of the project (seqstd has none). The body of
-// the range is the yield that the closure of maps.Keys calls, and a range of the project makes the closure reached, with
-// the capture_unbound note of the closure that the standard library made (seqstd_test.go).
+// the range is the yield that the closure of maps.Keys calls. The flow is found (seqstd_test.go).
 package seqstdrange
 
 import (
