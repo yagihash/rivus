@@ -76,6 +76,44 @@ impl<'tcx> Ctx<'tcx> {
         p
     }
 
+    /// The position of a function: where its span starts, unless the qualifiers (`extern "C"`, `unsafe`) are on lines of their own above
+    /// the `fn` keyword. It is then the line of `fn`, the line the name is on, which is where a caller of the function is told to find it
+    /// (the same line as for a function whose qualifiers are on the line of `fn`).
+    pub fn fn_pos(&mut self, span: &Span) -> Pos {
+        let p = self.pos(span);
+        let li = span.get_lines();
+        let lines = self.lines(&span.get_filename().to_string());
+        match fn_keyword_after_qualifiers(&lines, li.start_line, li.start_col, li.end_line) {
+            Some((line, col)) if line > li.start_line => {
+                let q = Pos { file: p.file, line, col };
+                self.texts.add("snippet", &q, snippet(&lines, line, li.end_line));
+                self.texts.add("cond", &q, cond_of(&lines, line));
+                q
+            }
+            // default-ok: not a syntax kind: the function starts on the line of `fn`, the place of the span stays
+            _ => p,
+        }
+    }
+
+    /// Where the name of the method called last in the text of the span stands (`.name(` or `.name::<T>(` outside any bracket), if the
+    /// text says so.
+    pub fn method_name_pos(&mut self, span: &Span, name: &str) -> Option<Pos> {
+        let file = span.get_filename().to_string();
+        if file.is_empty() || name.is_empty() {
+            return None;
+        }
+        let li = span.get_lines();
+        let lines = self.lines(&file);
+        let (line, col) = last_method_name(&lines, li.start_line, li.start_col, li.end_line, li.end_col, name)?;
+        let mut p = self.pos(span);
+        p.line = line;
+        p.col = col;
+        let q_lines = lines.clone();
+        self.texts.add("snippet", &p, snippet(&q_lines, line, li.end_line));
+        self.texts.add("cond", &p, cond_of(&q_lines, line));
+        Some(p)
+    }
+
     /// Whether the source of an item says it is private to its crate: the text at its span starts with
     /// `fn <its name>` (after `async`, `const`, `unsafe`), with no `pub`. Anything that is not seen to be so
     /// (a macro writes the item, no source) is not private: the case where the callers are all in the crate
@@ -138,6 +176,78 @@ impl<'tcx> Ctx<'tcx> {
         let lines = self.lines(&file);
         span_text(&lines, li.start_line, li.start_col, li.end_line, li.end_col)
     }
+}
+
+/// The place of the `fn` keyword of a function whose span starts at (`sl`, `sc`): nothing but qualifiers (`pub`, `pub(crate)`, `extern`, the
+/// ABI string, `unsafe`, `const`, `async`, `default`) in front of it, within the first lines of the span. `None` for anything else (a
+/// constant, a static, a block with a function in it).
+fn fn_keyword_after_qualifiers(lines: &[String], sl: usize, sc: usize, el: usize) -> Option<(usize, usize)> {
+    if sl == 0 || sl > lines.len() {
+        return None;
+    }
+    let mut in_front = String::new();
+    for l in sl..=el.min(sl + 7).min(lines.len()) {
+        let text: Vec<char> = lines[l - 1].chars().collect();
+        let from = if l == sl { sc.saturating_sub(1).min(text.len()) } else { 0 };
+        let mut i = from;
+        while i < text.len() {
+            let word_start = i == 0 || !(text[i - 1].is_alphanumeric() || text[i - 1] == '_');
+            if word_start && text[i] == 'f' && text.get(i + 1) == Some(&'n') && text.get(i + 2).is_none_or(|c| c.is_whitespace()) {
+                let qualifiers_only = in_front.split_whitespace().all(|w| matches!(w, "pub" | "extern" | "unsafe" | "const" | "async" | "default") || w.starts_with("pub(") || w.starts_with('"'));
+                return if qualifiers_only { Some((l, i + 1)) } else { None };
+            }
+            in_front.push(text[i]);
+            i += 1;
+        }
+        in_front.push(' ');
+    }
+    None
+}
+
+/// The place (line, column) of the name of the method that the text of a span calls last: `.name` followed by `(` or `::<`, at the depth of the
+/// span itself (not inside a bracket or a string). `None` when the text has no such call.
+fn last_method_name(lines: &[String], sl: usize, sc: usize, el: usize, ec: usize, name: &str) -> Option<(usize, usize)> {
+    if sl == 0 || sl > lines.len() || el > lines.len() || el < sl {
+        return None;
+    }
+    let want: Vec<char> = name.chars().collect();
+    let mut depth = 0i32;
+    let mut found = None;
+    let mut in_str = false;
+    for l in sl..=el {
+        let text: Vec<char> = lines[l - 1].chars().collect();
+        let from = if l == sl { sc.saturating_sub(1).min(text.len()) } else { 0 };
+        let to = if l == el { ec.saturating_sub(1).min(text.len()) } else { text.len() };
+        let mut i = from;
+        while i < to {
+            let c = text[i];
+            if in_str {
+                if c == '\\' {
+                    i += 1;
+                } else if c == '"' {
+                    in_str = false;
+                }
+            } else {
+                match c {
+                    '"' => in_str = true,
+                    '/' if text.get(i + 1) == Some(&'/') => break,
+                    '(' | '[' | '{' => depth += 1,
+                    ')' | ']' | '}' => depth -= 1,
+                    '.' if depth == 0 && text[i + 1..to.min(text.len())].starts_with(&want) => {
+                        let after = i + 1 + want.len();
+                        let rest: String = text[after.min(text.len())..to.min(text.len())].iter().collect();
+                        if rest.starts_with('(') || rest.starts_with("::<") {
+                            found = Some((l, i + 2));
+                        }
+                    }
+                    // default-ok: not a syntax kind: any other character does not change the depth or the string state
+                    _ => {}
+                }
+            }
+            i += 1;
+        }
+    }
+    found
 }
 
 fn snippet(lines: &[String], start: usize, end: usize) -> String {
@@ -356,6 +466,42 @@ fn is_smart_pointer(ty: &Ty) -> bool {
     false
 }
 
+/// Whether a write to the place `p` of a local of type `ty` stores into a struct (or tuple) that a field of the local holds by value, with
+/// nothing but fields between them (`o.inner.a = x`, `(t.0).1 = x`): the walk to it must not copy the struct that the field holds.
+fn writes_into_inner_aggregate(p: &Place, ty: Ty) -> bool {
+    let n = p.projection.len();
+    if n < 2 {
+        return false;
+    }
+    let mut ty = ty;
+    let mut fields = 0;
+    for e in &p.projection[..n - 1] {
+        match e {
+            ProjectionElem::Field(_, fty) => {
+                if is_smart_pointer(&ty) || !is_value_aggregate(&ty) {
+                    return false;
+                }
+                ty = *fty;
+                fields += 1;
+            }
+            ProjectionElem::Downcast(_) => {}
+            // default-ok: not a syntax kind: a step that is not a field (a dereference, an index) leaves the value held in the local
+            _ => return false,
+        }
+    }
+    fields > 0 && is_value_aggregate(&ty) && !is_smart_pointer(&ty)
+}
+
+/// A struct, an enum or a tuple (not a union, not a closure): a value that holds its fields.
+fn is_value_aggregate(ty: &Ty) -> bool {
+    match ty.kind() {
+        TyKind::RigidTy(RigidTy::Adt(def, _)) => !matches!(def.kind(), AdtKind::Union),
+        TyKind::RigidTy(RigidTy::Tuple(_)) => true,
+        // default-ok: not a syntax kind: the other types do not hold fields by value
+        _ => false,
+    }
+}
+
 /// How many references a type is: `&&P` is 2.
 fn ref_depth(ty: &Ty) -> usize {
     let (mut t, mut n) = (*ty, 0);
@@ -485,7 +631,7 @@ pub struct Lower<'a, 'tcx> {
 
 impl<'a, 'tcx> Lower<'a, 'tcx> {
     pub fn lower(cx: &'a mut Ctx<'tcx>, id: String, body: &'a Body, item_span: Span) -> Func {
-        let pos = cx.pos(&item_span);
+        let pos = if is_closure_body(body) { cx.pos(&item_span) } else { cx.fn_pos(&item_span) };
         let mut l = Lower {
             cx,
             body,
@@ -616,6 +762,23 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                             self.cells.insert(p.local);
                         }
                     }
+                }
+            }
+        }
+        // a local that is written through a field of a struct that it holds by value (`o.inner.a = x`) lives in a cell too: the IR has no
+        // way to say "the field `a` of what the field `inner` of `o` holds" for a value (the load of `inner` is a copy, and the store
+        // lands in the copy), but it has the address of a field of a cell
+        for bb in &body.blocks {
+            for st in &bb.statements {
+                if let StatementKind::Assign(p, _) = &st.kind {
+                    if writes_into_inner_aggregate(p, body.locals()[p.local].ty) {
+                        self.cells.insert(p.local);
+                    }
+                }
+            }
+            if let TerminatorKind::Call { destination: p, .. } = &bb.terminator.kind {
+                if writes_into_inner_aggregate(p, body.locals()[p.local].ty) {
+                    self.cells.insert(p.local);
                 }
             }
         }
@@ -1366,6 +1529,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             }
             TerminatorKind::Assert { target, .. } => self.jump(*target),
             TerminatorKind::Call { func, args, destination, target, .. } => {
+                let pos = self.method_call_pos(func, pos);
                 self.call(func, args, destination, *target, &pos);
             }
             TerminatorKind::InlineAsm { operands, destination, .. } => {
@@ -1415,6 +1579,21 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 }
                 self.f.blocks[self.cur].term = Some(json!({"kind": "unreachable"}));
             }
+        }
+    }
+
+    /// The place of a call of a method that is written over several lines (`(D { id: 12 })\n    .get(true)`): the line of the method's name, as
+    /// the place of a call of a function is the line of its name. The span of the call starts at the receiver; `pos` is kept when the name is on the
+    /// first line, or is not found in the text.
+    fn method_call_pos(&mut self, func: &Operand, pos: Pos) -> Pos {
+        let Some(TyKind::RigidTy(RigidTy::FnDef(def, _))) = func.ty(self.body.locals()).ok().map(|t| t.kind()) else { return pos };
+        let name = def.name();
+        let name = name.rsplit("::").next().unwrap_or("");
+        let span = self.span.clone();
+        match self.cx.method_name_pos(&span, name) {
+            Some(q) if q.line > pos.line => q,
+            // default-ok: not a syntax kind: no method name found in the text, the place of the call stays
+            _ => pos,
         }
     }
 
@@ -2348,6 +2527,26 @@ mod tests {
         // at most twelve lines
         let long = lines(&(0..30).map(|i| format!("l{}", i)).collect::<Vec<_>>().join("\n"));
         assert_eq!(snippet(&long, 1, 30).lines().count(), 12);
+    }
+
+    #[test]
+    fn fn_keyword_is_found_below_the_qualifiers_that_have_lines_of_their_own() {
+        let l = lines("extern \"C\"\nfn twice(x: i32) -> i32 {\n}\npub fn one() {}\nunsafe extern \"C\"\nfn read() {}\nconst X: u8 = {\n    fn g() {}\n    1\n};");
+        assert_eq!(fn_keyword_after_qualifiers(&l, 1, 1, 3), Some((2, 1)));
+        assert_eq!(fn_keyword_after_qualifiers(&l, 4, 1, 4), Some((4, 5)));
+        assert_eq!(fn_keyword_after_qualifiers(&l, 5, 1, 6), Some((6, 1)));
+        assert_eq!(fn_keyword_after_qualifiers(&l, 7, 1, 10), None);
+    }
+
+    #[test]
+    fn the_method_called_last_is_found_on_the_line_of_its_name() {
+        let l = lines("    let _r = (D { id: 12 })\n        .get(true);\n    let s = (D { id: 13 }).get(false);\n    a.b(x.get(1))\n      .get::<u8>(2);");
+        assert_eq!(last_method_name(&l, 1, 14, 2, 19, "get"), Some((2, 10)));
+        assert_eq!(last_method_name(&l, 3, 13, 3, 38, "get"), Some((3, 28)));
+        // a call of the same name inside the arguments is not the one the span calls last
+        assert_eq!(last_method_name(&l, 4, 5, 5, 20, "get"), Some((5, 8)));
+        assert_eq!(last_method_name(&l, 4, 5, 4, 17, "get"), None);
+        assert_eq!(last_method_name(&l, 1, 14, 2, 19, "put"), None);
     }
 
     #[test]
