@@ -62,6 +62,7 @@ type SinkReach struct {
 }
 
 func (s *state) checkSink(cc *callCtx, site *sites.Site) {
+	s.sinkInside = true
 	var vals []*sg.Value
 	for _, i := range sites.SinkArgs(site.Sink, len(cc.args)) {
 		vals = append(vals, cc.args[i])

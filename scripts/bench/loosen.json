@@ -568,17 +568,6 @@
   {
     "file": "combos/rust-async.json",
     "lang": "rust:async",
-    "program": "scope",
-    "side": "flow_default",
-    "metric": "silent_miss",
-    "from": 0,
-    "to": 7,
-    "pr": 1237,
-    "reason": "scope をモデルにして assumed_call/unmodeled_library_call の注が消え、thread と同じ numeric_stop(key() の per-character read で止まる)が、注の無い行として見えるようになった(thread の同じ 7 行と同じ原因。uncertain_miss 7 → silent_miss 7)。ユーザーが 2026-12-13 04:5x JST に承認、#1237"
-  },
-  {
-    "file": "combos/rust-async.json",
-    "lang": "rust:async",
     "program": "scope:ret",
     "side": "calls",
     "metric": "implicit_no_edge",
