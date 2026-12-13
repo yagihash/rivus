@@ -9,12 +9,16 @@ wf=.github/workflows/ci.yml
 # "<lang>-ret" (baselines/combos: the return direction of a language) is the language, measured by the same job.
 baseline_langs() { ls "$1" | sed -E 's/^([a-z]+)(-[a-z]+)?\.json$/\1/' | sort -u | tr '\n' ' '; }
 
-# matrix_langs <job>: the `lang: [a, b]` of a job of the workflow, sorted, on one line.
+# matrix_langs <job>: the languages of the matrix of a job of the workflow, sorted, on one line. The matrix is made from the output bench_langs of the job `changes` (a push to main:
+# every language, scripts/ci/bench-langs.sh --all); a job whose `lang:` is not that has a matrix of its own, and fails here.
 matrix_langs() {
   awk -v job="$1" '
     /^  [A-Za-z0-9_-]+:/ { cur = $1; sub(/:$/, "", cur) }
-    cur == job && /^ +lang: *\[/ { s = $0; sub(/^ +lang: *\[/, "", s); sub(/\].*$/, "", s); gsub(/ /, "", s); print s; exit }
-  ' "$wf" | tr ',' '\n' | sort | tr '\n' ' '
+    cur == job && /^ +lang: .*fromJSON\(needs\.changes\.outputs\.bench_langs\)/ { f = 1 }
+    cur == job && /include: .*fromJSON\(needs\.changes\.outputs\.bench_combos\)/ { f = 1 }
+    END { exit !f }
+  ' "$wf" || return 0
+  scripts/ci/bench-langs.sh --all | sed -n 's/^bench_langs=//p' | tr -d '[]"' | tr ',' '\n' | sort | tr '\n' ' '
 }
 
 n=0
