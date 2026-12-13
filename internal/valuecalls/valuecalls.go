@@ -507,8 +507,9 @@ const (
 	refParam
 	refFrom
 	refCaptured
-	refCall // the result of a call: what the called function returns
-	refCell // a load of a variable that the closure took from the function that made it, held in a cell
+	refCall  // the result of a call: what the called function returns
+	refCell  // a load of a variable that the closure took from the function that made it, held in a cell
+	refField // a read of a field or a constant element of a variable of the function (fieldstore.go)
 )
 
 func (r *resolver) classify(f *ir.Func, form *irssa.Form, ref irssa.Ref) (refKind, *ir.Instr, []irssa.Ref) {
@@ -531,6 +532,10 @@ func (r *resolver) classify(f *ir.Func, form *irssa.Form, ref irssa.Ref) (refKin
 				return refParam, in, nil
 			}
 			return refCaptured, in, nil
+		case ir.OpFieldLoad, ir.OpIndexLoad:
+			if _, ok := r.fieldReadOf(f, form, ref); ok {
+				return refField, in, nil
+			}
 		case ir.OpLoad:
 			if len(in.Args) == 1 && !form.IsPromotedAccess(*in) {
 				return refCell, in, []irssa.Ref{form.Operand(ref.Block, ref.Index, 0)}
@@ -666,6 +671,9 @@ func (r *resolver) funcsOf(f *ir.Func, ref irssa.Ref, home *ir.Func, out map[ir.
 		r.funcsOfCall(f, ref, in, home, out, seen, depth, via, entered)
 	case refCell:
 		r.funcsOfCell(f, form, ref, from[0], home, out, seen, depth, via)
+	case refField:
+		rd, _ := r.fieldReadOf(f, form, ref)
+		r.funcsOfField(f, form, rd, home, out, seen, depth, via)
 	case refParam:
 		if depth == 0 && f == home {
 			via = in.Index
