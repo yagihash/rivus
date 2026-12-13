@@ -108,8 +108,8 @@ func evalConst(l LocalID, defs map[LocalID]*Instr, counts map[LocalID]int, depth
 	}
 	switch in.Op {
 	case OpConst:
-		if in.Const == nil {
-			return nil, false
+		if in.Const == nil || in.Const.Truncated {
+			return nil, false // a cut string is not the whole value
 		}
 		switch in.Const.Kind {
 		case ConstBool:

@@ -54,10 +54,14 @@ func TestPruneConstBranchesEvaluatesComparisons(t *testing.T) {
 
 func TestPruneConstBranchesKeepsWhatIsNotConstant(t *testing.T) {
 	cases := map[string]*Func{
-		"param":  constBranchFunc("p.F", Instr{Op: OpParam, Dsts: []LocalID{0}}),
-		"twice":  constBranchFunc("p.F", boolC(0, "false"), boolC(0, "true")),
-		"mixed":  constBranchFunc("p.F", intC(0, "1"), boolC(1, "true"), Instr{Op: OpBinop, Operator: "==", Dsts: []LocalID{2}, Args: []LocalID{0, 1}}),
-		"order":  constBranchFunc("p.F", boolC(0, "true"), boolC(1, "false"), Instr{Op: OpBinop, Operator: "<", Dsts: []LocalID{2}, Args: []LocalID{0, 1}}),
+		"param": constBranchFunc("p.F", Instr{Op: OpParam, Dsts: []LocalID{0}}),
+		"twice": constBranchFunc("p.F", boolC(0, "false"), boolC(0, "true")),
+		"mixed": constBranchFunc("p.F", intC(0, "1"), boolC(1, "true"), Instr{Op: OpBinop, Operator: "==", Dsts: []LocalID{2}, Args: []LocalID{0, 1}}),
+		"order": constBranchFunc("p.F", boolC(0, "true"), boolC(1, "false"), Instr{Op: OpBinop, Operator: "<", Dsts: []LocalID{2}, Args: []LocalID{0, 1}}),
+		"truncated": constBranchFunc("p.F",
+			Instr{Op: OpConst, Dsts: []LocalID{0}, Const: &Const{Kind: ConstString, Value: "same", Truncated: true}},
+			Instr{Op: OpConst, Dsts: []LocalID{1}, Const: &Const{Kind: ConstString, Value: "same", Truncated: true}},
+			Instr{Op: OpBinop, Operator: "==", Dsts: []LocalID{2}, Args: []LocalID{0, 1}}),
 		"rust":   constBranchFunc("p::F", boolC(0, "false")),
 		"dart":   constBranchFunc("package:a/a.dart.F", boolC(0, "false")),
 		"nocond": constBranchFunc("p.F", Instr{Op: OpCall, Dsts: []LocalID{0}}),
