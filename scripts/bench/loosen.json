@@ -806,5 +806,69 @@
     "to": 3,
     "pr": 1237,
     "reason": "scope・spawn・join をモデルにしたので、thread::scope と s.spawn の呼びから閉包への implicit の呼びが、前の assumed_call/unmodeled_library_call の uncertainty(implicit_uncertain)から、辺も uncertainty も無い implicit_no_edge に移った(ライブラリの呼びから calls: の行が走らせる閉包への辺を graph に作る仕組みが無いのは thread::spawn も同じで、thread の 972 と同じ原因)。ユーザーが 2026-12-13 05:0x JST に承認、#1237"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "pkg",
+    "side": "flow",
+    "metric": "false_positive",
+    "from": 0,
+    "to": 2,
+    "pr": 1246,
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、file の文脈と同じ誤検出が pkg でも見えるようになった(新しい誤りではない。pkg の silent_miss は 380→0)。ユーザーが 2026-12-13 に承認、#1246"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "pkg",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 429,
+    "to": 405,
+    "pr": 1246,
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、file の文脈と同じ誤検出が pkg でも見えるようになった(新しい誤りではない。pkg の silent_miss は 380→0)。ユーザーが 2026-12-13 に承認、#1246"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "pkg",
+    "side": "flow_default",
+    "metric": "false_positive",
+    "from": 0,
+    "to": 1,
+    "pr": 1246,
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、file の文脈と同じ誤検出が pkg でも見えるようになった(新しい誤りではない。pkg の silent_miss は 380→0)。ユーザーが 2026-12-13 に承認、#1246"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "pkg",
+    "side": "flow_default",
+    "metric": "control_ok",
+    "from": 193,
+    "to": 182,
+    "pr": 1246,
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、file の文脈と同じ誤検出が pkg でも見えるようになった(新しい誤りではない。pkg の silent_miss は 380→0)。ユーザーが 2026-12-13 に承認、#1246"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "side": "calls",
+    "metric": "extra",
+    "from": 9784,
+    "to": 10516,
+    "pr": 1246,
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、ext の関数の呼びの辺が正解に無い辺(extra)として数えられる(同じ変更で pkg の calls の silent_miss は 540→0・226→0)。ユーザーが 2026-12-13 に承認、#1246"
+  },
+  {
+    "file": "combos/rust-ret.json",
+    "lang": "rust:ret",
+    "side": "calls",
+    "metric": "extra",
+    "from": 2914,
+    "to": 3136,
+    "pr": 1246,
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、ext の関数の呼びの辺が正解に無い辺(extra)として数えられる(同じ変更で pkg の calls の silent_miss は 540→0・226→0)。ユーザーが 2026-12-13 に承認、#1246"
   }
 ]
