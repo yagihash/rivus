@@ -41,6 +41,8 @@ impl Quiet {
     }
 }
 
+// the control of `loop_iter_mut`: this list holds a closure that does nothing, and the sink of the other list's closure
+// (the one that a loop over a list of a type of this name would reach if every closure of the type were a callee) stays quiet
 pub fn loop_nothing_clean() {
     let x = source();
     let mut q = Quiet { fs: Vec::new() };
