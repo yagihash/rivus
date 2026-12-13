@@ -1,6 +1,7 @@
 package graphdb
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -44,7 +45,22 @@ func rustDefaultMethod(in *sg.Instr) (ids []ir.FuncID, ok bool) {
 		if f := prog.ByID[to]; f != nil && len(f.Blocks) > 0 {
 			return []ir.FuncID{ir.FuncID(to)}, true
 		}
-		return nil, false
+		// the call names the instance (`<W<i64> as PartialEq>::ne`) and the impl is written for the type with its parameters
+		// (`<W<T> as PartialEq>::eq`): the impls of the same type whose required method has a body
+		head, _, _ := strings.Cut(strings.TrimPrefix(id, "<"), " as ")
+		head, _, _ = strings.Cut(head, "<")
+		want := " as " + req
+		var out []ir.FuncID
+		for k, f := range prog.ByID {
+			if len(f.Blocks) == 0 || !strings.HasSuffix(k, want) || !strings.HasPrefix(k, "<"+head) {
+				continue
+			}
+			if rest := k[1+len(head):]; strings.HasPrefix(rest, "<") || strings.HasPrefix(rest, " as ") {
+				out = append(out, ir.FuncID(k))
+			}
+		}
+		sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+		return out, len(out) > 0
 	}
 	return nil, false
 }
