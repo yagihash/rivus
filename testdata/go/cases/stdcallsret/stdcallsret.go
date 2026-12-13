@@ -89,3 +89,29 @@ func CleanFprintf() {
 	fmt.Fprintf(&b, "%v", clean{})
 	lib.Sink(b.String())
 }
+
+// The method returns a field of the receiver that holds the source: the flow reaches the sink through the method (the flat carry of the
+// call gives the same pair, so this case does not tell the two apart; UnwrapOtherField does).
+type holder struct{ inner error }
+
+func (holder) Error() string   { return "" }
+func (h holder) Unwrap() error { return h.inner }
+
+func UnwrapField() {
+	h := holder{inner: errors.New(lib.Source())} // @source(ret_unwrap_field)
+	lib.Sink(errors.Unwrap(h).Error())           // @sink(ret_unwrap_field)
+}
+
+// The method returns a field that is not tainted: the flat carry of the call would have put the tainted field into the result.
+type holder2 struct {
+	inner error
+	msg   string
+}
+
+func (holder2) Error() string   { return "" }
+func (h holder2) Unwrap() error { return h.inner }
+
+func UnwrapOtherField() {
+	h := holder2{inner: errors.New(""), msg: lib.Source()}
+	lib.Sink(errors.Unwrap(h).Error())
+}
