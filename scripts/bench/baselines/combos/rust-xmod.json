@@ -6,14 +6,14 @@
         "flow": {
           "silent_miss": 0,
           "false_positive": 2,
-          "match": 266,
-          "match_caveat": 114,
-          "control_ok": 371
+          "match": 274,
+          "match_caveat": 106,
+          "control_ok": 379
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 52,
-          "edge": 1230,
+          "edge": 1246,
           "implicit_edge": 168,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -21,9 +21,9 @@
         "flow_default": {
           "silent_miss": 0,
           "false_positive": 1,
-          "match": 107,
-          "match_caveat": 54,
-          "control_ok": 165
+          "match": 111,
+          "match_caveat": 50,
+          "control_ok": 169
         }
       }
     }

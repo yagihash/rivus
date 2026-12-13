@@ -56,6 +56,7 @@ func main() {
 	flag.BoolVar(&defaultFlags, "default-flags", false, "measure without -numeric-taint (the flags of a default run) and only the rows of type string; the int rows are left out and counted in the summary")
 	addLangFlags(flag.CommandLine)
 	flag.Parse()
+	shareCPUs(*workers)
 	var rows []Row
 	var err error
 	switch {

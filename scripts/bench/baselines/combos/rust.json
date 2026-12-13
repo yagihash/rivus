@@ -8,12 +8,12 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 380,
-          "control_ok": 408
+          "control_ok": 416
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 74,
-          "edge": 2280,
+          "edge": 2296,
           "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -23,7 +23,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 161,
-          "control_ok": 183
+          "control_ok": 187
         }
       },
       "bound-dyn": {
@@ -32,12 +32,12 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 380,
-          "control_ok": 408
+          "control_ok": 416
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 74,
-          "edge": 2280,
+          "edge": 2296,
           "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -47,21 +47,21 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 161,
-          "control_ok": 183
+          "control_ok": 187
         }
       },
       "call": {
         "flow": {
           "silent_miss": 0,
           "false_positive": 2,
-          "match": 266,
-          "match_caveat": 114,
-          "control_ok": 408
+          "match": 274,
+          "match_caveat": 106,
+          "control_ok": 416
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 74,
-          "edge": 1398,
+          "edge": 1414,
           "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -69,23 +69,23 @@
         "flow_default": {
           "silent_miss": 0,
           "false_positive": 1,
-          "match": 107,
-          "match_caveat": 54,
-          "control_ok": 183
+          "match": 111,
+          "match_caveat": 50,
+          "control_ok": 187
         }
       },
       "closure": {
         "flow": {
           "silent_miss": 0,
           "false_positive": 2,
-          "match": 258,
-          "match_caveat": 122,
-          "control_ok": 408
+          "match": 266,
+          "match_caveat": 114,
+          "control_ok": 416
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 74,
-          "edge": 1398,
+          "edge": 1414,
           "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -93,23 +93,23 @@
         "flow_default": {
           "silent_miss": 0,
           "false_positive": 1,
-          "match": 107,
-          "match_caveat": 54,
-          "control_ok": 183
+          "match": 111,
+          "match_caveat": 50,
+          "control_ok": 187
         }
       },
       "elem": {
         "flow": {
           "silent_miss": 0,
           "false_positive": 2,
-          "match": 266,
-          "match_caveat": 114,
-          "control_ok": 408
+          "match": 274,
+          "match_caveat": 106,
+          "control_ok": 416
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 74,
-          "edge": 516,
+          "edge": 532,
           "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -117,23 +117,23 @@
         "flow_default": {
           "silent_miss": 7,
           "false_positive": 1,
-          "match": 107,
-          "match_caveat": 54,
-          "control_ok": 183
+          "match": 111,
+          "match_caveat": 50,
+          "control_ok": 187
         }
       },
       "field": {
         "flow": {
           "silent_miss": 0,
           "false_positive": 2,
-          "match": 266,
-          "match_caveat": 114,
-          "control_ok": 408
+          "match": 274,
+          "match_caveat": 106,
+          "control_ok": 416
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 74,
-          "edge": 516,
+          "edge": 532,
           "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -141,23 +141,23 @@
         "flow_default": {
           "silent_miss": 7,
           "false_positive": 1,
-          "match": 107,
-          "match_caveat": 54,
-          "control_ok": 183
+          "match": 111,
+          "match_caveat": 50,
+          "control_ok": 187
         }
       },
       "file": {
         "flow": {
           "silent_miss": 0,
           "false_positive": 2,
-          "match": 266,
-          "match_caveat": 114,
-          "control_ok": 408
+          "match": 274,
+          "match_caveat": 106,
+          "control_ok": 416
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 74,
-          "edge": 1398,
+          "edge": 1414,
           "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -165,23 +165,23 @@
         "flow_default": {
           "silent_miss": 0,
           "false_positive": 1,
-          "match": 107,
-          "match_caveat": 54,
-          "control_ok": 183
+          "match": 111,
+          "match_caveat": 50,
+          "control_ok": 187
         }
       },
       "generic": {
         "flow": {
           "silent_miss": 0,
           "false_positive": 2,
-          "match": 267,
-          "match_caveat": 113,
-          "control_ok": 408
+          "match": 275,
+          "match_caveat": 105,
+          "control_ok": 416
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 74,
-          "edge": 1398,
+          "edge": 1414,
           "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -189,9 +189,9 @@
         "flow_default": {
           "silent_miss": 0,
           "false_positive": 1,
-          "match": 107,
-          "match_caveat": 54,
-          "control_ok": 183
+          "match": 111,
+          "match_caveat": 50,
+          "control_ok": 187
         }
       },
       "iface": {
@@ -200,12 +200,12 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 380,
-          "control_ok": 408
+          "control_ok": 416
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 74,
-          "edge": 1398,
+          "edge": 1414,
           "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -215,7 +215,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 161,
-          "control_ok": 183
+          "control_ok": 187
         }
       },
       "impl-arg": {
@@ -224,12 +224,12 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 380,
-          "control_ok": 408
+          "control_ok": 416
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 74,
-          "edge": 2280,
+          "edge": 2296,
           "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -239,21 +239,21 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 161,
-          "control_ok": 183
+          "control_ok": 187
         }
       },
       "impl-ret": {
         "flow": {
           "silent_miss": 0,
           "false_positive": 2,
-          "match": 266,
-          "match_caveat": 114,
-          "control_ok": 408
+          "match": 274,
+          "match_caveat": 106,
+          "control_ok": 416
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 74,
-          "edge": 2280,
+          "edge": 2296,
           "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -261,9 +261,9 @@
         "flow_default": {
           "silent_miss": 0,
           "false_positive": 1,
-          "match": 107,
-          "match_caveat": 54,
-          "control_ok": 183
+          "match": 111,
+          "match_caveat": 50,
+          "control_ok": 187
         }
       },
       "pkg": {
@@ -294,14 +294,14 @@
         "flow": {
           "silent_miss": 0,
           "false_positive": 2,
-          "match": 266,
-          "match_caveat": 114,
-          "control_ok": 408
+          "match": 274,
+          "match_caveat": 106,
+          "control_ok": 416
         },
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 74,
-          "edge": 1398,
+          "edge": 1414,
           "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -309,9 +309,9 @@
         "flow_default": {
           "silent_miss": 7,
           "false_positive": 1,
-          "match": 107,
-          "match_caveat": 54,
-          "control_ok": 183
+          "match": 111,
+          "match_caveat": 50,
+          "control_ok": 187
         }
       }
     }
