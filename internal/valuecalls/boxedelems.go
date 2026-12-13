@@ -332,10 +332,16 @@ func (t *trace) itemField(f *ir.Func, form *irssa.Form, obj irssa.Ref, field str
 			if !ok {
 				return false
 			}
+			// when the pairs cannot be followed, the field is read as any field of that name (t.field), as it was before
+			snap := t.snapshot()
 			saved, savedSeen := t.proj, t.seenElems
 			t.proj, t.seenElems = field, nil
 			t.elemsOf(f, form, form.Operand(call.Block, call.Index, 0), depth)
 			t.proj, t.seenElems = saved, savedSeen
+			if t.fail != "" {
+				t.restore(snap)
+				return false
+			}
 			return true
 		}
 		return false
@@ -368,4 +374,27 @@ func (n *narrower) givenOnlyToCall(in *ir.Instr, k, depth int) bool {
 		}
 	}
 	return false
+}
+
+// traceState is what a walk has found so far, to be taken back when a way of following a value does not come to an end.
+type traceState struct {
+	found map[ir.FuncID]bool
+	via   map[ir.FuncID]int
+	named []string
+	basis string
+}
+
+func (t *trace) snapshot() traceState {
+	s := traceState{found: map[ir.FuncID]bool{}, via: map[ir.FuncID]int{}, named: append([]string(nil), t.named...), basis: t.basis}
+	for k, v := range t.found {
+		s.found[k] = v
+	}
+	for k, v := range t.via {
+		s.via[k] = v
+	}
+	return s
+}
+
+func (t *trace) restore(s traceState) {
+	t.found, t.via, t.named, t.basis, t.fail = s.found, s.via, s.named, s.basis, ""
 }
