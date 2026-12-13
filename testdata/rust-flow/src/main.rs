@@ -6,6 +6,7 @@ mod elem_field;
 mod elem_other_field;
 mod fmt_dyn;
 mod fn_list;
+mod fn_value;
 mod lazy_bool;
 mod method_overwrite;
 mod mpsc;
