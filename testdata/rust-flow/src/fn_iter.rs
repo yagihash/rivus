@@ -257,9 +257,9 @@ pub fn wrapped_loop_nothing() {
     sink(s.total); // @sink(none)
 }
 
-// One list filled in both ways: `on` builds the pair and pushes it, `add` pushes a pair that it builds from its own arguments, and
-// the element is given to a function that calls it. Each control has a type of its own, so that the closure of one push is the
-// only one that decides whether the flow is found.
+// One list with two places that push to it: `on` and `add` have the same body (each builds the pair from its arguments and pushes
+// it), so that the control checks that a push in either method is followed, and the element is given to a function that calls
+// it. Each control has a type of its own, so that the closure of one push is the only one that decides whether the flow is found.
 fn invoke_mixed_on(h: &mut H, ev: &Ev, s: &mut S) -> i64 {
     h(ev, s)
 }
