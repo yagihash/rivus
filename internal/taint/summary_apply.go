@@ -303,8 +303,10 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				dsts := dsts
 				if x.From != nil {
 					nf = ref{x.From.Cell, x.From.Orig}
-					if hasCapSeg(x.Rel) {
-						dsts = capDsts(dsts, x.Rel) // what a closure captured stays below its step (capcells.go)
+					if hasCapSeg(x.Rel) || (oe.E.Path() == "" && keepsElemKind(x.Rel)) {
+						// what a closure captured stays below its step (capcells.go); the key and the value of a map that a callee
+						// gave on whole stay apart (mapcells.go)
+						dsts = capDsts(dsts, x.Rel)
 					}
 				}
 				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(dsts, x.E, nf, x.From != nil, len(extra) == 0) {
