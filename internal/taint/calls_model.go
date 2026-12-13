@@ -149,7 +149,7 @@ func (s *state) applyModel(cc *callCtx) {
 func (s *state) noteNumericStopOfUncovered(cc *callCtx, flows []model.Flow) {
 	toResult := false
 	for _, fl := range flows {
-		if to, err := model.ParseSelector(fl.To); err == nil && to.Kind == model.SelResult {
+		if to, err := model.ParseDest(fl.To); err == nil && to.Kind == model.SelResult {
 			toResult = true
 		}
 	}
@@ -163,7 +163,7 @@ func (s *state) noteNumericStopOfUncovered(cc *callCtx, flows []model.Flow) {
 		}
 		covered := false
 		for _, fl := range flows {
-			if to, err := model.ParseSelector(fl.To); err == nil && to.Kind == model.SelResult && (to.All || to.Index == i) {
+			if to, err := model.ParseDest(fl.To); err == nil && to.Kind == model.SelResult && (to.All || to.Index == i) {
 				covered = true
 			}
 		}
@@ -399,6 +399,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		if fl.Channel {
 			approx = append(approx, s.channelNote(cc.in.Pos))
 		}
+		// a cell written to the same kind of cell (`arg0[] -> result[]`, `arg0[k] -> result[k]`: a copy of a container) keeps the
+		// elements apart as they were: it adds no container_element_imprecision, which says that they are not told apart
+		sameCell := to.Cell != "" && from.Cell == to.Cell
 		var dsts []Loc
 		if to.Kind == model.SelResult {
 			if to.All {
@@ -407,6 +410,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				}
 			} else if to.Index < len(cc.roots) {
 				dsts = append(dsts, Loc{cc.roots[to.Index], ""})
+			}
+			if to.Cell != "" {
+				dsts = suffix(dsts, to.Cell) // a cell of the result (`result[]`: the values of the map that is returned)
 			}
 		} else {
 			for _, v := range s.selectVals(cc, to) {
@@ -435,7 +441,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			}
 		}
 		for _, d := range dsts {
-			s.putHeldCaps(d, capSrc, "propagated by "+cc.sym, cc.in, mref, approx, to.Cell != "")
+			s.putHeldCaps(d, capSrc, "propagated by "+cc.sym, cc.in, mref, approx, to.Cell != "" && !sameCell)
 			for _, f := range src {
 				elems := []Elem{s.carried(f)}
 				kind := "propagated by " + cc.sym
@@ -456,7 +462,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					if (viaIndex != nil && foundIsElement(f)) || mapMadeOfElements(cc.in, f) {
 						wm = s.withContainerNote(wm, "/[]", "", "") // any element of what the index call handed back
 					}
-					if to.Cell != "" {
+					if to.Cell != "" && !sameCell {
 						wm = s.withContainerNote(wm, "", f.Cell.Path, d.Path) // written to a cell of a map: the elements are not told apart
 					}
 					if approx != nil {

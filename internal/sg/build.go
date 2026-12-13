@@ -128,6 +128,7 @@ type builder struct {
 }
 
 func buildFunc(p *Program, f *ir.Func) (*Func, error) {
+	f = ir.PruneConstBranches(f) // a branch that a constant decides has one side (ir/constbranch.go)
 	form, err := irssa.Build(f)
 	if err != nil {
 		return nil, err

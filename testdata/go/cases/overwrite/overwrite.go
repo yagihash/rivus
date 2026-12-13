@@ -195,3 +195,78 @@ func ClosureLoopF(n int) {
 		x = lib.Source()
 	}
 }
+
+func setStr(p *string, v string) { *p = v }
+
+func readOnly(p *string) string { return *p }
+
+func setPairF(p *pair, v string) { p.f = v }
+
+func setIf(p *string, c bool) {
+	if c {
+		*p = "k"
+	}
+}
+
+func twice(p, q *string) {
+	*p = "k"
+	_ = q
+}
+
+// the callee always overwrites what the address points to
+func CallC() {
+	x := lib.Source()
+	setStr(&x, "k")
+	lib.SinkAny(x)
+}
+
+// the callee only reads
+func CallReadF() {
+	x := lib.Source()
+	_ = readOnly(&x)
+	lib.SinkAny(x)
+}
+
+// the call runs in a goroutine: it may not have run at the read
+func CallGoF() {
+	x := lib.Source()
+	go setStr(&x, "k")
+	lib.SinkAny(x)
+}
+
+// the call runs at the exit: after the read
+func CallDeferF() {
+	x := lib.Source()
+	defer setStr(&x, "k")
+	lib.SinkAny(x)
+}
+
+// the callee overwrites on one branch only
+func CallBranchF(c bool) {
+	x := lib.Source()
+	setIf(&x, c)
+	lib.SinkAny(x)
+}
+
+// the same address is given twice
+func CallTwiceF() {
+	x := lib.Source()
+	twice(&x, &x)
+	lib.SinkAny(x)
+}
+
+// the callee overwrites the field f, the read is of f
+func CallFieldC() {
+	var a pair
+	a.f = lib.Source()
+	setPairF(&a, "k")
+	lib.SinkAny(a.f)
+}
+
+// the read is of the other field
+func CallOtherFieldF() {
+	var a pair
+	a.g = lib.Source()
+	setPairF(&a, "k")
+	lib.SinkAny(a.g)
+}

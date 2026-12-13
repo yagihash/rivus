@@ -143,3 +143,12 @@ func Subscribe(ctx, msg string, f func(ctx, m string)) { f(ctx, msg) }
 
 // Keep returns the function it is given: the model has no row for it, and the body is not read (as Thunk).
 func Keep(f func() string) func() string { return f }
+
+// CopyMap returns a copy of m (maps.Clone): the keys of m are the keys of the copy, and its values the values.
+func CopyMap(m map[string]string) map[string]string { return m }
+
+// ValuesAsKeys returns a map whose keys are the values of m.
+func ValuesAsKeys(m map[string]string) map[string]string { return m }
+
+// WrapInMap returns a map that holds s as a value.
+func WrapInMap(s string) map[string]string { return nil }

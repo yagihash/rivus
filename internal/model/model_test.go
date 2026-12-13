@@ -362,12 +362,12 @@ func TestParseSourceCell(t *testing.T) {
 			t.Errorf("ParseSource(%q) succeeded", in)
 		}
 	}
-	for in, want := range map[string]Selector{"recv[]": {Kind: SelRecv, Cell: "[]"}, "arg0[k]": {Kind: SelArg, Cell: "[k]"}} {
+	for in, want := range map[string]Selector{"recv[]": {Kind: SelRecv, Cell: "[]"}, "arg0[k]": {Kind: SelArg, Cell: "[k]"}, "result[]": {Kind: SelResult, Cell: "[]"}, "result[k]": {Kind: SelResult, Cell: "[k]"}, "result1[]": {Kind: SelResult, Index: 1, Cell: "[]"}} {
 		if got, err := ParseDest(in); err != nil || got != want {
 			t.Errorf("ParseDest(%q) = %+v, %v; want %+v", in, got, err, want)
 		}
 	}
-	for _, in := range []string{"result[]", "args[k]", "recv[x]"} {
+	for _, in := range []string{"results[]", "args[k]", "recv[x]", "result[x]"} {
 		if _, err := ParseDest(in); err == nil {
 			t.Errorf("ParseDest(%q) succeeded", in)
 		}
