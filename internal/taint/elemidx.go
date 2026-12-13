@@ -88,7 +88,7 @@ func isIdxSeg(seg string) bool {
 func hasIdxSeg(p string) bool {
 	for i := 0; i < len(p); {
 		seg, end := segAt(p, i)
-		if isIdxSeg(seg) {
+		if isCellSeg(seg) {
 			return true
 		}
 		i = end
@@ -109,7 +109,7 @@ func idxSeg(k int) string { return "[" + strconv.Itoa(k) + "]" }
 
 // segCompat reports whether two segments may be the same place: the same, or "[]" and a "[k]".
 func segCompat(a, b string) bool {
-	return a == b || (a == "[]" && isIdxSeg(b)) || (b == "[]" && isIdxSeg(a))
+	return a == b || (a == "[]" && isCellSeg(b)) || (b == "[]" && isCellSeg(a))
 }
 
 // normPath takes viewSeg out of a path, and makes "[]" of each "[k]" after it. wild says there was one: what is read
@@ -164,7 +164,7 @@ func collapseIdx(p string) string {
 	for i := 0; i < len(p); {
 		seg, end := segAt(p, i)
 		i = end
-		if isIdxSeg(seg) {
+		if isCellSeg(seg) {
 			seg = "[]"
 		}
 		b.WriteByte('/')
@@ -316,6 +316,11 @@ func (s *state) elemLocs(in *sg.Instr, base []Loc, pointerElem bool) []Loc {
 	k := 0
 	if in.IR != nil {
 		k = in.IR.Elem // a map's key that has a cell of its own has it too (goir/mapelem.go)
+	}
+	if k == 0 && !pointerElem {
+		if cells := s.keyedCellLocs(in, base); cells != nil {
+			return cells // the value of a constant key of a map (mapkeycells.go)
+		}
 	}
 	if k == 0 || pointerElem {
 		return suffix(base, "[]")

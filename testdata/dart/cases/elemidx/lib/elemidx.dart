@@ -86,8 +86,8 @@ void patternRestF() {
   sink(rest);
 }
 
-// a map has no places
-void mapF() {
+// the keys of a map literal have cells of their own (internal/taint/mapkeycells.go)
+void mapC() {
   final m = {'a': source()};
   sink(m['b']);
 }

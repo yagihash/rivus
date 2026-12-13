@@ -20,6 +20,6 @@ void fixed() { // @fixed
 
 void decoy() { // @decoy
   final m = {'a': src('cont-map-key-vs-value-decoy'), 'b': 'constant'}; // @source(cont-map-key-vs-value-decoy)
-  sinkCmd(m['b']!); // @sink(none) @fp @nosink(cont-map-key-vs-value-decoy) @fp @ref(KEYED-MAP)
+  sinkCmd(m['b']!); // @sink(none)
   sinkSql(m['a']!); // @sink(cont-map-key-vs-value-decoy)
 }
