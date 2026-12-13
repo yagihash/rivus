@@ -151,10 +151,14 @@ func addressStaysIn(uses map[*sg.Value][]*sg.Instr, v *sg.Value) bool {
 	return true
 }
 
-// strongCallee (Rust only, like bodilessStaticCall) is the function that a static call of the project reaches with its arguments in step with its parameters, or nil.
+// strongCallee is the function that a plain static call of the project reaches with its arguments in step with its parameters, or nil.
+// A `go` or `defer` call does not run where the instruction is, so it is neither a write nor a read at that point.
 func (s *state) strongCallee(u *sg.Instr) *sg.Func {
 	c := u.Callee
-	if !(s.eng.prog.HasEnv || isDartFunc(s.fn.ID)) || c == nil || c.Kind != ir.CalleeStatic || u.Static == nil || len(u.Bindings) > 0 {
+	if c == nil || c.Kind != ir.CalleeStatic || u.Static == nil || len(u.Bindings) > 0 {
+		return nil
+	}
+	if u.IR != nil && (u.IR.Go || u.IR.Defer) {
 		return nil
 	}
 	f := u.Static
@@ -183,12 +187,20 @@ func (s *state) callKeepsAddress(u *sg.Instr, x *sg.Value) bool {
 	if at < 0 || !pointerLike(f.Params[at]) {
 		return false
 	}
-	if !s.eng.prog.HasEnv && !s.overwritesParam(f, at) {
-		// Dart: a call that only reads or adds to the object (a method that sets up a listener, say) writes the cell at times that
-		// are not seen from here, so the cell is kept only for a callee that overwrites a place of it
+	if !addressStaysIn(useIndexOf(f), f.Params[at]) {
 		return false
 	}
-	return addressStaysIn(useIndexOf(f), f.Params[at])
+	if s.eng.prog.HasEnv {
+		return true
+	}
+	// Outside Rust a callee that keeps the address but overwrites nothing of it (`func keep(p *T) { _ = p }`) is not where the cell is
+	// read or written, so the call would hide a read of it: only a callee that overwrites a place of this parameter stands for the cell.
+	for _, pl := range s.eng.strongPlacesOf(f) {
+		if pl.param == at {
+			return true
+		}
+	}
+	return false
 }
 
 // initStrongCall adds the call as a strong write of each place of a cell that its callee overwrites.
@@ -213,14 +225,4 @@ func (s *state) initStrongCall(in *sg.Instr) {
 		}
 		c.strong = append(c.strong, strongWrite{in, p})
 	}
-}
-
-// overwritesParam reports whether the function overwrites a place of what its parameter i points to (strongPlacesOf).
-func (s *state) overwritesParam(f *sg.Func, i int) bool {
-	for _, pl := range s.eng.strongPlacesOf(f) {
-		if pl.param == i {
-			return true
-		}
-	}
-	return false
 }
