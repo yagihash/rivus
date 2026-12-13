@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -176,8 +177,12 @@ var charReadSymbols = []string{".codeUnitAt"}
 // one character at a time (Summary.CharStopped).
 const charStopDetail = "char_read_in_callee: "
 
+// numStopDetail starts the detail of the note that a call is given when data of a source is passed to a function where it stops at a
+// number or a bool (a comparison, a length) and goes nowhere else, in a function that has a sink (Summary.NumberStopped).
+const numStopDetail = "number_stop_in_callee: "
+
 func isCharStopNote(u *Uncertainty) bool {
-	return u.Kind == KindNumericStop && strings.HasPrefix(u.Detail, charStopDetail)
+	return u.Kind == KindNumericStop && (strings.HasPrefix(u.Detail, charStopDetail) || strings.HasPrefix(u.Detail, numStopDetail))
 }
 
 // posBefore orders places: the file, the line, the column.
@@ -302,6 +307,49 @@ func (s *state) noteCharStopped(p int, f string) {
 		s.charStopped = map[int]string{}
 	}
 	s.charStopped[p] = f
+}
+
+// noteNumStopped records that the data of parameter p stopped at a number or a bool in function f (the smallest id stays).
+func (s *state) noteNumStopped(p int, f string) {
+	if have, ok := s.numStopped[p]; ok && have <= f {
+		return
+	}
+	if s.numStopped == nil {
+		s.numStopped = map[int]string{}
+	}
+	s.numStopped[p] = f
+}
+
+// numberStopped are the parameters that Summary.NumberStopped names: the data stopped at a number or a bool here (or in a function
+// that this one passes the parameter to), and it went nowhere else (no output, no sink: the flow is lost there and nowhere is it
+// kept). Whether a caller is told is for the caller to say: only when this function has a sink (Summary.SinkInside), because then
+// what the number would have carried to it is what -numeric-taint follows; a function that only checks a value loses nothing that
+// the caller would look for. The stop is passed on through the functions in between whether or not they have a sink.
+func (s *state) numberStopped(sum *Summary) []CharStop {
+	if len(s.numStopped) == 0 {
+		return nil
+	}
+	live := map[int]bool{}
+	for _, o := range sum.Outputs {
+		for _, oe := range o.Elems {
+			if oe.E.Kind == Param {
+				live[int(oe.E.Param)] = true
+			}
+		}
+	}
+	for _, sr := range sum.Sinks {
+		if sr.Elem.Kind == Param {
+			live[int(sr.Elem.Param)] = true
+		}
+	}
+	var out []CharStop
+	for p, f := range s.numStopped {
+		if !live[p] {
+			out = append(out, CharStop{p, f})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Param < out[j].Param })
+	return out
 }
 
 // numericRoot reports whether the root is a number or a bool that is not followed (what `add` stops at).

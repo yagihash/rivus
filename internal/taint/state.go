@@ -88,6 +88,11 @@ type state struct {
 	spec       *specCtx
 	// charStopped are the parameters whose data stopped here at a character read, and the function (Summary.CharStopped)
 	charStopped map[int]string
+	// numStopped are the parameters whose data stopped here at a number or a bool that is not a character read (a comparison, a
+	// length), and the function (Summary.NumberStopped); sinkInside says that this function, or one that it calls, has a sink
+	// (Summary.SinkInside)
+	numStopped  map[int]string
+	sinkInside  bool
 	carries     int8 // carriesOut: 1 yes, -1 no, 0 not worked out
 	deletedMaps int8 // hasDeletedMap: 1 yes, -1 no, 0 not worked out
 
@@ -359,6 +364,8 @@ func (s *state) add(l Loc, e Elem, w *why) {
 		} else if e.Kind == Param && (isCharRead(l.Root.V) || constStringByteRead(l.Root.V)) && s.carriesOut() {
 			// only a note for the callers (Summary.CharStopped), no flow: the judgment that counts char_reads may be used
 			s.noteCharStopped(int(e.Param), s.eng.funcID(s.fn))
+		} else if e.Kind == Param {
+			s.noteNumStopped(int(e.Param), s.eng.funcID(s.fn))
 		}
 		return
 	}

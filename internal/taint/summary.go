@@ -87,6 +87,13 @@ type Summary struct {
 	// char_read_in_callee). Internal, like LimitedParams: in signature(), not in the result or the index. Empty with
 	// -numeric-taint (nothing stops).
 	CharStopped []CharStop
+	// NumberStopped are the parameters whose data stopped at a number or a bool that is not a character read (a comparison, a
+	// length) in this function or in one it passes the parameter to, and went nowhere else (no output, no sink). A caller that
+	// passes data of a source there is told (numeric_stop, number_stop_in_callee) when this function has a sink (SinkInside): with
+	// -numeric-taint the number would have gone on to it. Internal, like CharStopped. Empty with -numeric-taint (nothing stops).
+	NumberStopped []CharStop
+	// SinkInside: this function, or one it calls, has a sink (whether or not data reaches it). Internal.
+	SinkInside bool
 	// Aliases are the cells of the result and of the parameters that hold a pointer to a parameter (aliassum.go). Internal, like
 	// LimitedParams: in signature(), not in the result or the index.
 	Aliases []AliasOut
@@ -227,6 +234,8 @@ func (s *state) summarize() *Summary {
 		sum.CharStopped = append(sum.CharStopped, CharStop{p, f})
 	}
 	sort.Slice(sum.CharStopped, func(i, j int) bool { return sum.CharStopped[i].Param < sum.CharStopped[j].Param })
+	sum.NumberStopped = s.numberStopped(sum)
+	sum.SinkInside = s.sinkInside
 	sum.Aliases = s.summaryAliases()
 	sum.Sig = sum.signature()
 	return sum
@@ -366,6 +375,12 @@ func (sum *Summary) signature() string {
 	}
 	for _, c := range sum.CharStopped {
 		parts = append(parts, "charstop", strconv.Itoa(c.Param), c.Func)
+	}
+	for _, c := range sum.NumberStopped {
+		parts = append(parts, "numstop", strconv.Itoa(c.Param), c.Func)
+	}
+	if sum.SinkInside {
+		parts = append(parts, "sinkinside")
 	}
 	for _, a := range sum.Aliases {
 		parts = append(parts, "alias", a.Kind, strconv.Itoa(a.Index), a.Path, strconv.Itoa(a.Param), a.TPath)
