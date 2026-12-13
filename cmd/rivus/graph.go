@@ -140,7 +140,7 @@ func (o *analyzeOpts) graphIndexer(path string, patterns []string, since time.Ti
 		if t := vcs.Detect(dir); t != nil && o.irFile == "" {
 			meta.Revision = t.Revision
 		}
-		c, err := graphdb.Write(path, &graphdb.Input{Graph: g, Sites: st.Sites, BodyHash: bodies, Files: key.Files, Meta: meta})
+		c, err := graphdb.Write(path, &graphdb.Input{Graph: g, Sites: st.Sites, BodyHash: bodies, Files: key.Files, Meta: meta, Rules: rules})
 		if err != nil {
 			return err
 		}
