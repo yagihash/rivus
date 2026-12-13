@@ -339,7 +339,7 @@ func TestZooPkgRust(t *testing.T) {
 			}
 			zooHoldLines(t, lines, cells, obs)
 			cp := zooRustPkgCopy(t, dir)
-			c := checkCuratedIROpts(t, cp, zooRustStream(t, cp), ".rs", annotOpts{extraRules: []string{rules}, ignoreSinkUnder: "skel/"})
+			c := checkCuratedIROpts(t, cp, zooRustStream(t, cp), ".rs", annotOpts{extraRules: []string{rules}, ignoreSinkUnder: "skel/", ignoreSourceUnder: "skel/"})
 			zooHeadline(t, "zoo-rust-pkg/"+filepath.Base(dir), lines, cells, obs, c)
 		})
 	}

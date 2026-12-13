@@ -126,13 +126,14 @@ func checkCurated(t *testing.T, dir string) curatedCounts {
 // loses by its limit: the @miss says so), and the uncertainties of the whole program (no function)
 // counted as the trace of a @miss.
 type annotOpts struct {
-	pattern          string
-	allowUnconverged bool
-	programWide      bool
-	ignoreSinkUnder  string   // a flow whose sink is in a file under this path is not held to the annotations: the sink call of a skeleton that records (zoo_pkg_test.go)
-	depDirs          []string // directories that are read as dependencies (-dep-dir): the skeletons of the zoo stand for libraries
-	extraRules       []string // more rules files (absolute), after the rules.yaml of the directory: a package of the zoo adds the rules of zoo/mark
-	extraArgs        []string // more flags of analyze (checkCuratedIROpts only): -numeric-taint for testdata/dart/numeric
+	pattern           string
+	allowUnconverged  bool
+	programWide       bool
+	ignoreSinkUnder   string   // a flow whose sink is in a file under this path is not held to the annotations: the sink call of a skeleton that records (zoo_pkg_test.go)
+	ignoreSourceUnder string   // as ignoreSinkUnder, for the source: a crate of the zoo that stands for a library (a path dependency under the project is code of the project to the extractor)
+	depDirs           []string // directories that are read as dependencies (-dep-dir): the skeletons of the zoo stand for libraries
+	extraRules        []string // more rules files (absolute), after the rules.yaml of the directory: a package of the zoo adds the rules of zoo/mark
+	extraArgs         []string // more flags of analyze (checkCuratedIROpts only): -numeric-taint for testdata/dart/numeric
 }
 
 // checkAnnotated is checkCurated for a project with its own options.
@@ -397,6 +398,9 @@ func checkCuratedReportOpts(t *testing.T, dir string, out []byte, ext string, o 
 		// a flow into a quiet sink is told below, with the sink
 		k := fmt.Sprintf("%s:%d -> %s:%d", fd.Source.Position.File, fd.Source.Position.Line, fd.Sink.Position.File, fd.Sink.Position.Line)
 		if o.ignoreSinkUnder != "" && strings.HasPrefix(fd.Sink.Position.File, o.ignoreSinkUnder) {
+			continue
+		}
+		if o.ignoreSourceUnder != "" && strings.HasPrefix(fd.Source.Position.File, o.ignoreSourceUnder) {
 			continue
 		}
 		if hitNone[curatedAt{fd.Sink.Position.File, fd.Sink.Position.Line}] {

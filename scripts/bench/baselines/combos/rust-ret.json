@@ -1,6 +1,6 @@
 {
   "rust:ret": {
-    "extra": 2914,
+    "extra": 3136,
     "contexts": {
       "bound": {
         "flow": {
@@ -191,17 +191,17 @@
       },
       "pkg": {
         "flow": {
-          "silent_miss": 1,
-          "false_positive": 3,
+          "silent_miss": 0,
+          "false_positive": 1,
           "match": 150,
-          "match_caveat": 54,
-          "control_ok": 215
+          "match_caveat": 55,
+          "control_ok": 216
         },
         "calls": {
-          "silent_miss": 226,
-          "implicit_no_edge": 173,
-          "edge": 471,
-          "implicit_edge": 0,
+          "silent_miss": 0,
+          "implicit_no_edge": 28,
+          "edge": 693,
+          "implicit_edge": 141,
           "static_silent_miss": 0,
           "static_edge": 0
         }
