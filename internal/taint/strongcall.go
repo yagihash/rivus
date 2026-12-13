@@ -183,6 +183,11 @@ func (s *state) callKeepsAddress(u *sg.Instr, x *sg.Value) bool {
 	if at < 0 || !pointerLike(f.Params[at]) {
 		return false
 	}
+	if !s.eng.prog.HasEnv && !s.overwritesParam(f, at) {
+		// Dart: a call that only reads or adds to the object (a method that sets up a listener, say) writes the cell at times that
+		// are not seen from here, so the cell is kept only for a callee that overwrites a place of it
+		return false
+	}
 	return addressStaysIn(useIndexOf(f), f.Params[at])
 }
 
@@ -208,4 +213,14 @@ func (s *state) initStrongCall(in *sg.Instr) {
 		}
 		c.strong = append(c.strong, strongWrite{in, p})
 	}
+}
+
+// overwritesParam reports whether the function overwrites a place of what its parameter i points to (strongPlacesOf).
+func (s *state) overwritesParam(f *sg.Func, i int) bool {
+	for _, pl := range s.eng.strongPlacesOf(f) {
+		if pl.param == i {
+			return true
+		}
+	}
+	return false
 }
