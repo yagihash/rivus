@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
 )
 
 // withCutNote is the hop with the access_path_truncated note added (a copy: the hop may be shared with the other
@@ -91,3 +92,61 @@ func (s *state) withContainerNote(w *why, read, from, to string) *why {
 		"the elements of the container are not told apart, and writes through other references to it are not followed", w.pos.pos())))
 	return w
 }
+
+// indexModelReadNote is the note of a load through the result of an index call that a model stands for (Rust's
+// std::ops::Index::index and IndexMut::index_mut, which a project's own container type and a map are read through). The model says
+// that the result is the storage of the container it was given, whole: which element the index names is not known, so what is read
+// is any element of it. Where the cells below hold the elements apart ("[k]", elemidx.go), that is a read of any element that finds
+// them: a union of the elements, which has the container_element_imprecision note (withContainerNote has it for a read of "[]").
+func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
+	if indexModelCall(in.Args[0]) == nil {
+		return nil
+	}
+	for _, l := range src {
+		for _, f := range s.collect(l) {
+			if foundIsElement(f) {
+				return s.pathNote(KindContainerImprecision, indexModelDetail, in.Pos)
+			}
+		}
+	}
+	return nil
+}
+
+// mapMadeOfElements reports whether the call makes a map (Rust's `HashMap::from([(k, v), ..])`) of what it found in the cells of
+// the elements of an array: the map holds them in one place, so the elements are not told apart from here on.
+func mapMadeOfElements(in *sg.Instr, f found) bool {
+	return in.Callee != nil && in.Callee.Symbol == "std::convert::From::from" && len(in.Dsts) > 0 && isMapType(in.Dsts[0].Type) && foundIsElement(f)
+}
+
+// isMapType reports whether the type is a map of Rust's std (HashMap, BTreeMap), or a reference to one.
+func isMapType(t ir.TypeID) bool {
+	return strings.HasSuffix(string(t), "collections::HashMap") || strings.HasSuffix(string(t), "collections::BTreeMap")
+}
+
+// foundIsElement reports whether the element was found in the cell of one element of a container ("[k]"), or is one.
+func foundIsElement(f found) bool {
+	return hasIdxSeg(f.Cell.Path) || hasIdxSeg(f.E.Path())
+}
+
+// indexModelCall is the call of an index that a model stands for whose result the value is (through copies), or nil.
+func indexModelCall(v *sg.Value) *sg.Instr {
+	for i := 0; i < 8 && v != nil && v.Instr != nil; i++ {
+		c := v.Instr
+		switch {
+		case c.Op == ir.OpCopy && len(c.Args) == 1:
+			v = c.Args[0]
+		case c.Op == ir.OpCall && c.Callee != nil && (c.Callee.Symbol == symIndexModel || c.Callee.Symbol == symIndexMutModel):
+			return c
+		default:
+			return nil
+		}
+	}
+	return nil
+}
+
+const (
+	symIndexModel    = "std::ops::Index::index"
+	symIndexMutModel = "std::ops::IndexMut::index_mut"
+
+	indexModelDetail = "the elements of the container are not told apart, and writes through other references to it are not followed"
+)

@@ -1,6 +1,7 @@
 mod assign_op;
 mod coroutine;
 mod derive_clone;
+mod elem_const;
 mod elem_field;
 mod elem_other_field;
 mod fmt_dyn;
@@ -124,4 +125,17 @@ fn main() {
     method_overwrite::method_overwrite_conditional(true);
     method_overwrite::method_overwrite_string_clean(String::new());
     method_overwrite::method_overwrite_by_value();
+    elem_const::literal_first();
+    elem_const::literal_other_clean();
+    elem_const::written_second();
+    elem_const::written_other_clean();
+    elem_const::const_param_first();
+    elem_const::const_param_other_clean();
+    elem_const::rest_first();
+    elem_const::rest_last();
+    elem_const::rest_first_other_clean();
+    elem_const::rest_last_other_clean();
+    elem_const::string_second();
+    elem_const::string_first_clean();
+    elem_const::index_mut_written();
 }
