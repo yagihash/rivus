@@ -1,1 +1,13 @@
-[]
+[
+  {
+    "file": "std/rust.json",
+    "lang": "rust",
+    "program": "collections",
+    "side": "whole",
+    "metric": "match",
+    "from": 18,
+    "to": 11,
+    "pr": 1298,
+    "reason": "00531 のキーと値のセルの分割の副作用で、HashMap の clone@val・get@val・insert@val・keys@key・remove@val・values@val・retain@pass の 7 行が match から match_caveat(container_element_imprecision)に変わった(silent_miss ではなく流れは残る)。match は 00373 で戻す。operator が 2026-12-14 に決めた(ユーザーから緩めの判断を任されている)、#1298"
+  }
+]
