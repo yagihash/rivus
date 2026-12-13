@@ -13,6 +13,7 @@ pub mod narrow;
 pub mod narrow_async;
 pub mod nesting;
 pub mod parseable;
+pub mod shared_ctx;
 pub mod pass_closure;
 pub mod spelling;
 pub mod structs;
