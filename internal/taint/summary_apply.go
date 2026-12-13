@@ -356,6 +356,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				if x.From != nil && hasElementSegment(oe.E.Path()) && foundIsElement(*x.From) {
 					// the callee reads any element ("[]") of what it was given, and the caller has the cell of one element ("[k]"): the
 					// element is any of them, a union (withContainerNote); the hop is a copy, because the call shares its own
+					// (fixed case: testdata/rust-flow/src/container_note.rs, any_element_of_one)
 					c := *w
 					c.rare = w.copyRare()
 					w = s.withContainerNote(&c, "/[]", "", "")
