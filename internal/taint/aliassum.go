@@ -56,6 +56,9 @@ func lessAliasOut(a, b AliasOut) bool {
 // values that stand for the object of a parameter (capSummaryAliases).
 func (s *state) summaryAliases() []AliasOut {
 	if !isDartFunc(s.fn.ID) {
+		if s.eng.prog.HasEnv {
+			return s.retSummaryAliases()
+		}
 		return s.capSummaryAliases()
 	}
 	seen := map[AliasOut]bool{}
@@ -109,6 +112,41 @@ func (s *state) summaryAliases() []AliasOut {
 				}
 				f.Param, f.TPath = p, t.Path
 				add(f)
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
+	if len(out) > maxAliasOuts {
+		out = out[:maxAliasOuts]
+	}
+	return out
+}
+
+// retSummaryAliases are the aliasRet entries only, for Rust: a function that hands back a reference into one of its parameters (`&self.0`)
+// says where, so that its caller reads the result as the place of its own argument and keeps the shape of what is there.
+func (s *state) retSummaryAliases() []AliasOut {
+	var out []AliasOut
+	seen := map[AliasOut]bool{}
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op != sg.OpReturn {
+				continue
+			}
+			for i, r := range in.Args {
+				if !pointerLike(r) {
+					continue
+				}
+				for _, l := range s.locs(r) {
+					// not an element of a container (`&self.v[i]`): which element it is is not told here, and a caller that read its place
+					// would find the cells of every element (the old flat result says that with its own note)
+					if p, ok := s.paramRoot[l.Root]; ok && !strings.Contains(l.Path, "[") {
+						a := AliasOut{Kind: aliasRet, Index: i, Param: p, TPath: l.Path}
+						if !seen[a] {
+							seen[a] = true
+							out = append(out, a)
+						}
+					}
+				}
 			}
 		}
 	}
@@ -311,7 +349,7 @@ func (s *state) loadCopies() (changed bool) {
 // retAliasLocs are the places that the pointer a call hands back points to, from the summary of the function it calls: the places
 // of the argument that the result is (aliasRet). Nothing when the call is not of one function, or its summary says none.
 func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
-	if !isDartFunc(s.fn.ID) || in.Callee == nil || !(in.StaticID != "" || len(in.Candidates) == 1) {
+	if !(isDartFunc(s.fn.ID) || s.eng.prog.HasEnv) || in.Callee == nil || !(in.StaticID != "" || len(in.Candidates) == 1) {
 		return nil
 	}
 	fns, bindings := s.callees(in)
@@ -339,6 +377,32 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
 		}
 	}
 	return out
+}
+
+// retAliasOuts are the entries of the summary of the callee of a call that say that its result idx is a reference into a parameter
+// (aliasRet), when retAliasLocs reads them for this call: the result is then those places of the arguments.
+func (s *state) retAliasOuts(in *sg.Instr, sum *Summary, v *sg.Value, idx int) []AliasOut {
+	if !s.eng.prog.HasEnv || isDartFunc(s.fn.ID) || !pointerLike(v) || len(s.retAliasLocs(in, v)) == 0 {
+		return nil
+	}
+	var out []AliasOut
+	for _, a := range sum.Aliases {
+		if a.Kind == aliasRet && a.Index == idx {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// coveredByRetAlias says whether the element is a part of what a result that is a reference into a parameter is: of the parameter, at or
+// below the place that the reference points to.
+func coveredByRetAlias(as []AliasOut, e Elem) bool {
+	for _, a := range as {
+		if int(e.Param) == a.Param && pathHasPrefix(e.Path(), a.TPath) {
+			return true
+		}
+	}
+	return false
 }
 
 // elemPointees are the pointees of the element cells of a list or a map: the objects that were put into it (Dart and Go; Rust does not

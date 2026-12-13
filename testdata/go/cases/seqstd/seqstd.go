@@ -8,7 +8,8 @@
 // binds the map. Only a run that reads the dependencies shows it (seqstd_test.go).
 //
 // CollectValuesPtr is another cause: it stays missed (the write through an element that slices.Collect gives back does
-// not reach the value of the map; the cause is not settled).
+// not reach the value of the map: a returned pointer is not followed back to where it was taken from, for any function
+// that returns one), and the write has a note (elemptrstore.go) so that the miss is not silent.
 package seqstd
 
 import (

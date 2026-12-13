@@ -329,6 +329,13 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 			return append(ownRoot, cells...)
 		}
 		if i, ok := s.eng.aliasArgs[in.Callee.Symbol]; ok && i < len(in.Args) {
+			if s.eng.prog.HasEnv && pointerLike(v) {
+				// a Deref of the project's own: its body says which part of the argument it hands back (`&self.0`), where the model
+				// would say the whole argument
+				if ls := s.retAliasLocs(in, v); len(ls) > 0 {
+					return append(ownRoot, ls...)
+				}
+			}
 			return s.aliasLocs(v, in.Args[i], ownRoot)
 		}
 		if pointerLike(v) {

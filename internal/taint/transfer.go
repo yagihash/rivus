@@ -193,6 +193,7 @@ func (s *state) transfer(in *sg.Instr) {
 		base := s.locs(in.Args[0])
 		field := in.IR.Field
 		s.fieldSources(in, base, field)
+		s.noteElemPtrStore(in)
 		s.storeAlias(in, suffix(base, field), in.Args[1], s.aliasSuffix(in.Args[0], field))
 
 	case ir.OpAddrOf:
