@@ -8,7 +8,8 @@ part of 'lower.dart';
 
 /// The classes that the receiver [target] of a call may be an instance of, or null when they are not known.
 /// Two shapes tell: `(v as dynamic)`, whose operand has a static type, and a local variable that is `dynamic` and
-/// whose every write in the function it is declared in (the initializer and the `=` assignments) has a static type that is a class.
+/// whose every write in the function it is declared in (the initializer, the `=` and `??=` assignments) has a static type that is a class.
+/// Any other write (a compound assignment, `++`, `--`, a pattern, a `for` variable) gives null.
 Set<InterfaceElement>? dynamicReceiverClasses(Expression target) {
   var t = target;
   while (t is ParenthesizedExpression) {
@@ -37,10 +38,14 @@ Set<InterfaceElement>? dynamicReceiverClasses(Expression target) {
 }
 
 /// The classes of [types] (a `Null` is no class: `d = null` leaves the receiver to what the other writes say), or null when one of them is not a class
-/// or when none is.
+/// or when none is. An extension type is no class at run time: the value is of its representation type, so that is what counts
+/// (whatever the extension type implements says nothing of the class of the value).
 Set<InterfaceElement>? _classesOf(List<DartType?> types) {
   final out = <InterfaceElement>{};
-  for (final t in types) {
+  for (var t in types) {
+    while (t is InterfaceType && t.element is ExtensionTypeElement) {
+      t = (t.element as ExtensionTypeElement).representation.type;
+    }
     if (t is! InterfaceType) return null;
     if (t.isDartCoreNull) continue;
     out.add(t.element);
