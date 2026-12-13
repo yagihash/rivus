@@ -156,10 +156,10 @@
     "overwrite--ref": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "recv--call": {
