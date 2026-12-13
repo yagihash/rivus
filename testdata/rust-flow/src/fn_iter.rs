@@ -256,3 +256,114 @@ pub fn wrapped_loop_nothing() {
     t.fire(&Ev { n: source() }, &mut s);
     sink(s.total); // @sink(none)
 }
+
+// One list with two places that push to it: `on` and `add` have the same body (each builds the pair from its arguments and pushes
+// it), so that the control checks that a push in either method is followed, and the element is given to a function that calls
+// it. Each control has a type of its own, so that the closure of one push is the only one that decides whether the flow is found.
+fn invoke_mixed_on(h: &mut H, ev: &Ev, s: &mut S) -> i64 {
+    h(ev, s)
+}
+
+fn invoke_mixed_add(h: &mut H, ev: &Ev, s: &mut S) -> i64 {
+    h(ev, s)
+}
+
+fn invoke_mixed_quiet(h: &mut H, ev: &Ev, s: &mut S) -> i64 {
+    h(ev, s)
+}
+
+pub struct MixedOn {
+    hs: Vec<(&'static str, H)>,
+}
+
+impl MixedOn {
+    fn on(&mut self, name: &'static str, h: H) {
+        self.hs.push((name, h));
+    }
+
+    fn add(&mut self, name: &'static str, h: H) {
+        self.hs.push((name, h));
+    }
+
+    fn fire(&mut self, ev: &Ev, s: &mut S) -> Option<i64> {
+        for (name, h) in self.hs.iter_mut() {
+            if *name == "a" {
+                return Some(invoke_mixed_on(h, ev, s));
+            }
+        }
+        None
+    }
+}
+
+pub fn mixed_on_loop() {
+    let mut s = S { total: 0 };
+    let mut t = MixedOn { hs: Vec::new() };
+    t.on("a", Box::new(click));
+    t.add("b", Box::new(nothing));
+    t.fire(&Ev { n: source() }, &mut s); // @source(fiter-mixed-on)
+    sink(s.total); // @sink(fiter-mixed-on)
+}
+
+pub struct MixedAdd {
+    hs: Vec<(&'static str, H)>,
+}
+
+impl MixedAdd {
+    fn on(&mut self, name: &'static str, h: H) {
+        self.hs.push((name, h));
+    }
+
+    fn add(&mut self, name: &'static str, h: H) {
+        self.hs.push((name, h));
+    }
+
+    fn fire(&mut self, ev: &Ev, s: &mut S) -> Option<i64> {
+        for (name, h) in self.hs.iter_mut() {
+            if *name == "a" {
+                return Some(invoke_mixed_add(h, ev, s));
+            }
+        }
+        None
+    }
+}
+
+pub fn mixed_add_loop() {
+    let mut s = S { total: 0 };
+    let mut t = MixedAdd { hs: Vec::new() };
+    t.on("a", Box::new(nothing));
+    t.add("b", Box::new(click));
+    t.fire(&Ev { n: source() }, &mut s); // @source(fiter-mixed-add)
+    sink(s.total); // @sink(fiter-mixed-add)
+}
+
+pub struct MixedQuiet {
+    hs: Vec<(&'static str, H)>,
+}
+
+impl MixedQuiet {
+    fn on(&mut self, name: &'static str, h: H) {
+        self.hs.push((name, h));
+    }
+
+    fn add(&mut self, name: &'static str, h: H) {
+        self.hs.push((name, h));
+    }
+
+    fn fire(&mut self, ev: &Ev, s: &mut S) -> Option<i64> {
+        for (name, h) in self.hs.iter_mut() {
+            if *name == "a" {
+                return Some(invoke_mixed_quiet(h, ev, s));
+            }
+        }
+        None
+    }
+}
+
+pub fn mixed_loop_nothing() {
+    let mut s = S { total: 0 };
+    let mut t = MixedQuiet { hs: Vec::new() };
+    t.on("a", Box::new(nothing));
+    t.add("b", Box::new(nothing));
+    t.fire(&Ev { n: source() }, &mut s);
+    sink(s.total); // @sink(none)
+}

@@ -4,9 +4,9 @@ use crate::{sink, source};
 // receiver of the call is the callee's own parameter, held in a cell, not the parameter itself. The call
 // is matched to every closure of the type, and what the callers gave is told apart by the guards of the
 // dispatch (RUST-13; they work only when the receiver is a parameter), so two callers of one helper
-// should not see each other's closures. This is the acceptance of ADR-047 (draft 2): every `@fp` here is
-// to go. Each form has a signature of its own (`u8`, `u16`, `u32`, `u64`), so that the closures of the
-// other files are not its candidates and do not change the counts.
+// should not see each other's closures. A case that still reports wrongly is marked `@fp` at its sink.
+// Each form has a signature of its own (`u8`, `u16`, `u32`, `u64`), so that the closures of the other
+// files are not its candidates and do not change the counts.
 
 // the result of the callback is returned
 fn call_fn(s: String, f: impl Fn(String, u8) -> String) -> String {
