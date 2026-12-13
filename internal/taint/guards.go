@@ -537,11 +537,12 @@ type callInfo struct {
 	hasRecv  bool
 	anyConst bool // some argument is a constant: the guards may be decided
 	anyTyped bool // some argument is an interface made right there: so may the dispatch guards
+	assumed  bool // the call is the assumed_call of a closure made here (callCtx.made): its parameters are not given anything
 	consts   *fieldConsts
 }
 
 func (s *state) newCallInfo(cc *callCtx, argv []*sg.Value) *callInfo {
-	ci := &callInfo{fn: s.fn, instr: cc.in, pos: cc.in.Pos, argv: argv, hasRecv: cc.recv != nil, consts: s.eng.fieldConsts()}
+	ci := &callInfo{fn: s.fn, instr: cc.in, pos: cc.in.Pos, argv: argv, hasRecv: cc.recv != nil, consts: s.eng.fieldConsts(), assumed: cc.made}
 	for _, a := range argv {
 		if a.Kind == sg.KConst && a.Const != nil {
 			ci.anyConst = true
@@ -575,6 +576,12 @@ func (ci *callInfo) feasible(gs []Guard) bool {
 				continue
 			}
 			if g.disp.fnID != "" {
+				if ci.assumed && ci.argv[g.Params[0]].Kind == sg.KUndef {
+					// The closure made here is called where it is not seen, with nothing given to its parameters: which
+					// function it calls through one of them is told by the calls that pass it (capcells.go), and the
+					// candidates of the call graph (every function any caller passes) are not all called from here.
+					return false
+				}
 				// the caller passed a function it made right there, and it is another one
 				if cs, ok := sg.ExactClosures(ci.argv[g.Params[0]]); ok {
 					// (a closure of Rust that captured values is its environment: the function is the same)
