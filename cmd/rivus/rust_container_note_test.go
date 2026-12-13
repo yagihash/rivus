@@ -1,0 +1,88 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// The flows of testdata/rust-flow/src/container_note.rs have the container_element_imprecision note at the call that turns an
+// element told apart ("[k]") into any element: the call of a function that reads "[]" (internal/taint/summary_apply.go) and the
+// call that makes a map of the elements of an array (mapMadeOfElements). The fixed-case run only counts flows, so it would not see
+// the note go.
+func TestRustContainerNoteOnFixedCases(t *testing.T) {
+	t.Parallel()
+	bin := os.Getenv("RIVUS_RUST")
+	if bin == "" {
+		skipOrFail(t, "RIVUS_RUST")
+	}
+	bin, err := filepath.Abs(bin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "rust-flow"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := exec.Command(bin, dir).Output()
+	if err != nil {
+		t.Fatalf("the extractor failed: %v", err)
+	}
+	irFile := filepath.Join(t.TempDir(), "ir.jsonl")
+	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := append([]string{"analyze"}, heavyLimits("-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"), "-numeric-taint")...)
+	cmd := exec.Command(binary, args...)
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err = notFailedIf(err, curatedAllowUnconverged); err != nil {
+		t.Fatal(err)
+	}
+	type pos struct {
+		File string `json:"file"`
+		Line int    `json:"line"`
+	}
+	var rep struct {
+		Findings []struct {
+			Sink struct {
+				Func     string `json:"func"`
+				Position pos    `json:"position"`
+			} `json:"sink"`
+			Uncertainties []struct {
+				Kind     string `json:"kind"`
+				Func     string `json:"func"`
+				Position pos    `json:"position"`
+			} `json:"uncertainties"`
+		} `json:"findings"`
+	}
+	if err := json.Unmarshal(out, &rep); err != nil {
+		t.Fatal(err)
+	}
+	// the function of the sink, and the function whose line has the note
+	for _, want := range []struct{ fn, noteFn string }{
+		{"rust_flow::container_note::any_element_of_one", "rust_flow::container_note::any_element_of_one"},
+		{"rust_flow::container_note::map_from_elements", "rust_flow::container_note::map_from_elements"},
+	} {
+		found, noted := false, false
+		for _, f := range rep.Findings {
+			if f.Sink.Func != want.fn || !strings.HasSuffix(f.Sink.Position.File, "container_note.rs") {
+				continue
+			}
+			found = true
+			for _, u := range f.Uncertainties {
+				if u.Kind == "container_element_imprecision" && u.Func == want.noteFn {
+					noted = true
+				}
+			}
+		}
+		if !found {
+			t.Errorf("no finding at the sink of %s", want.fn)
+		} else if !noted {
+			t.Errorf("the finding at the sink of %s has no container_element_imprecision note in the function of the call", want.fn)
+		}
+	}
+}

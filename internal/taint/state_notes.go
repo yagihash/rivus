@@ -113,7 +113,8 @@ func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
 }
 
 // mapMadeOfElements reports whether the call makes a map (Rust's `HashMap::from([(k, v), ..])`) of what it found in the cells of
-// the elements of an array: the map holds them in one place, so the elements are not told apart from here on.
+// the elements of an array: the map holds them in one place, so the elements are not told apart from here on
+// (fixed case: testdata/rust-flow/src/container_note.rs, map_from_elements).
 func mapMadeOfElements(in *sg.Instr, f found) bool {
 	return in.Callee != nil && in.Callee.Symbol == "std::convert::From::from" && len(in.Dsts) > 0 && isMapType(in.Dsts[0].Type) && foundIsElement(f)
 }

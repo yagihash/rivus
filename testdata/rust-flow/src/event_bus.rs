@@ -7,7 +7,8 @@
 // 2. The topic that is compared. `if self.topic == ev.topic` is not decided for Rust (the drop of a branch for an equality of
 //    constants is Dart's only), and when the events are in one list the topics of all of them are the topic of each.
 // 3. The subscriber that is called. A call of a trait method on a `dyn` goes to every impl of the trait, not to the one that the
-//    object is.
+//    object is. The cases of 2 each have a trait with one impl (or none: a method of the type), so that this does not add a report
+//    to their line; `dyn_every_impl` is the case of 3.
 use crate::{sink_str, source_str};
 use std::sync::mpsc;
 
@@ -74,17 +75,18 @@ pub fn function_builds_other_field_clean() {
 
 // 2. and 3. the topic that is compared, the subscriber that is called
 
-pub trait Subscriber {
-    fn handle(&mut self, ev: &Event);
-}
-
-// each case has a subscriber with a sink of its own, so that a change to one cause shows in its own line
+// each case has a subscriber with a sink of its own, and a trait of its own (the field's is a method of the type), so that a change
+// to one cause shows in its own line
 pub struct PrinterField;
 
-impl Subscriber for PrinterField {
+impl PrinterField {
     fn handle(&mut self, ev: &Event) {
         sink_str(ev.text.clone()); // @sink(none) @fp
     }
+}
+
+pub trait Subscriber {
+    fn handle(&mut self, ev: &Event);
 }
 
 pub struct PrinterVec;
@@ -95,9 +97,13 @@ impl Subscriber for PrinterVec {
     }
 }
 
+pub trait ListSubscriber {
+    fn handle(&mut self, ev: &Event);
+}
+
 pub struct PrinterList;
 
-impl Subscriber for PrinterList {
+impl ListSubscriber for PrinterList {
     fn handle(&mut self, ev: &Event) {
         sink_str(ev.text.clone()); // @sink(none) @fp
     }
@@ -151,10 +157,23 @@ pub fn guard_vec() {
     b.dispatch(&Event { topic: String::from("note"), text: source_str() });
 }
 
+pub struct ListBus {
+    subs: Vec<(&'static str, Box<dyn ListSubscriber>)>,
+}
+
+impl ListBus {
+    fn dispatch(&mut self, ev: &Event) {
+        for (topic, sub) in self.subs.iter_mut() {
+            if *topic == ev.topic {
+                sub.handle(ev);
+            }
+        }
+    }
+}
+
 // the events are in one list: the topic of the event with the source is one of two, and "order" is one of them
 pub fn guard_list() {
-    let mut b = Bus::new();
-    b.subscribe("order", Box::new(PrinterList));
+    let mut b = ListBus { subs: vec![("order", Box::new(PrinterList))] };
     let evs = vec![
         Event { topic: String::from("order"), text: String::new() },
         Event { topic: String::from("note"), text: source_str() },

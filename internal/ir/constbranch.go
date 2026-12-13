@@ -3,6 +3,8 @@ package ir
 import (
 	"go/constant"
 	"go/token"
+
+	"github.com/yagihash/rivus/internal/constcmp"
 )
 
 // pruneLangs are the languages whose branches PruneConstBranches cuts. A language is added here after its fixtures have
@@ -97,10 +99,6 @@ func reachable(blocks []Block, roots []BlockID) []bool {
 	return seen
 }
 
-var constComparisons = map[string]token.Token{
-	"==": token.EQL, "!=": token.NEQ, "<": token.LSS, "<=": token.LEQ, ">": token.GTR, ">=": token.GEQ,
-}
-
 func evalConst(l LocalID, defs map[LocalID]*Instr, counts map[LocalID]int, depth int) (constant.Value, bool) {
 	in := defs[l]
 	if depth > 8 || in == nil || counts[l] != 1 || len(in.Dsts) != 1 {
@@ -128,13 +126,13 @@ func evalConst(l LocalID, defs map[LocalID]*Instr, counts map[LocalID]int, depth
 			}
 		}
 	case OpBinop:
-		op, ok := constComparisons[in.Operator]
+		op, ok := constcmp.Operators[in.Operator]
 		if !ok || len(in.Args) != 2 {
 			return nil, false
 		}
 		a, ok1 := evalConst(in.Args[0], defs, counts, depth+1)
 		b, ok2 := evalConst(in.Args[1], defs, counts, depth+1)
-		if ok1 && ok2 && a.Kind() == b.Kind() && (a.Kind() != constant.Bool || op == token.EQL || op == token.NEQ) {
+		if ok1 && ok2 && constcmp.Comparable(a, op, b) {
 			return constant.MakeBool(constant.Compare(a, op, b)), true
 		}
 	}
