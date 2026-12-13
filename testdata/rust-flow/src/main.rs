@@ -1,11 +1,12 @@
 mod assign_op;
+mod container_note;
 mod coroutine;
 mod derive_clone;
 mod drop_scrutinee;
 mod elem_const;
-mod event_bus;
 mod elem_field;
 mod elem_other_field;
+mod event_bus;
 mod fmt_dyn;
 mod fn_field;
 mod fn_list;
