@@ -542,10 +542,11 @@ func onlyContainerNotes(notes []*Uncertainty) bool {
 }
 
 // copiedOnly says that the element got into the cell by copies only: every reason on the way back to the parameter is a
-// plain step (a return, a copy, a phi, a load, a store, a call that was read from a summary), and, in Go only (isGoFuncID), a
+// plain step (a return, a copy, a phi, a load, a store, an `append`, a call that was read from a summary), and, in Go only (isGoFuncID), a
 // closure capture and any conversion (`convert`: the conversions are not told apart by their step, so a conversion to an
-// interface or between a string and a byte slice counts too). None is a model, an unmodeled call or the like, which carry the
-// whole of what they read into one cell.
+// interface or between a string and a byte slice counts too). In Go only, a hop whose notes are all container_element_imprecision
+// is still plain (onlyContainerNotes): the note says the elements are not told apart, not that the fields of one are mixed. None
+// is a model, an unmodeled call or the like, which carry the whole of what they read into one cell.
 func (s *state) copiedOnly(l Loc, e Elem) bool {
 	cur := ref{l, e}
 	for n := 0; n < maxPathSteps; n++ {
