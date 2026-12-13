@@ -50,9 +50,7 @@ func CollectValuesPtr() {
 	lib.Sink(r) // @sink(collectptr)
 }
 
-// The key is read and the value is the source: no flow in truth (the controls maps_ks_b and maps_values_key). The key and the
-// value of a map are mixed where the map goes through a function (a summary), so these are false positives with the notes of
-// the container elements (TestStdSeqControlsAreKnownFalsePositives).
+// The key is read and the value is the source: no flow (the controls maps_ks_b and maps_values_key; TestStdSeqControlsHaveNoFinding).
 func SortedKeysOfValue() {
 	s := lib.Source()
 	m := map[string]string{"k": s}

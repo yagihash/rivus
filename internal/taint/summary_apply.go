@@ -305,6 +305,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					nf = ref{x.From.Cell, x.From.Orig}
 					if hasCapSeg(x.Rel) {
 						dsts = capDsts(dsts, x.Rel) // what a closure captured stays below its step (capcells.go)
+					} else if o.Kind == OutResult && !x.Enclosing && x.Rel != "" {
+						dsts = capDsts(dsts, x.Rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
 					}
 				}
 				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(dsts, x.E, nf, x.From != nil, len(extra) == 0) {

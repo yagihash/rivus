@@ -28,7 +28,7 @@ func TestRustFlowSyntaxes(t *testing.T) {
 		t.Fatalf("the extractor failed: %v", err)
 	}
 	c := checkCuratedIROpts(t, dir, stream, ".rs", annotOpts{extraArgs: []string{"-numeric-taint"}})
-	if c.detect != 85 || c.quiet != 55 || c.missSilent != 1 || c.missTrace != 1 || c.fp != 1 {
-		t.Errorf("want 85 flows to find (the five of fn_value.rs, the seven of elem_const.rs, the three of derive_clone.rs, the two of thread.rs whose callee is not known, the two of its scope cases, a union and an asm in unmodeled.rs, the six of mutex.rs, the four of overwritten_string.rs, the three of method_overwrite.rs, the one of ref_mut.rs and the three of ref_mut_variants.rs, among them), one silent miss (held-ref in elem_field.rs), one miss with an unsupported_construct trace (a struct in a union field in unmodeled.rs), 55 sinks to keep quiet (the five of fn_value.rs, the six of elem_const.rs, three of them in derive_clone.rs) and one sink that is reported wrongly (rec_path.rs), got %+v", c)
+	if c.detect != 85 || c.quiet != 56 || c.missSilent != 1 || c.missTrace != 1 || c.fp != 0 {
+		t.Errorf("want 85 flows to find (the five of fn_value.rs, the seven of elem_const.rs, the three of derive_clone.rs, the two of thread.rs whose callee is not known, the two of its scope cases, a union and an asm in unmodeled.rs, the six of mutex.rs, the four of overwritten_string.rs, the three of method_overwrite.rs, the one of ref_mut.rs and the three of ref_mut_variants.rs, among them), one silent miss (held-ref in elem_field.rs), one miss with an unsupported_construct trace (a struct in a union field in unmodeled.rs), 56 sinks to keep quiet (the five of fn_value.rs, the six of elem_const.rs, three of them in derive_clone.rs, the one of rec_path.rs) and none that is reported wrongly, got %+v", c)
 	}
 }

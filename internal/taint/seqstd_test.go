@@ -58,14 +58,13 @@ func TestStdSeqReadInStdIsFound(t *testing.T) {
 	}
 }
 
-// The key and the value of a map are mixed when the map goes through a function (a summary): the control rows
-// maps_ks_b and maps_values_key (the value is the source and the key is read, and the other way round) are false
-// positives, with the notes of the container elements. A fix of that makes this test fail.
-func TestStdSeqControlsAreKnownFalsePositives(t *testing.T) {
+// The key and the value of a map stay apart when the map goes through a function (a summary): the control rows
+// maps_ks_b and maps_values_key (the value is the source and the key is read, and the other way round) have no finding.
+func TestStdSeqControlsHaveNoFinding(t *testing.T) {
 	got := sinkLines(runCaseDeps(t, "seqstd"))
 	for _, name := range []string{"SortedKeysOfValue", "SortedValuesOfKey"} {
-		if got[name] != 1 {
-			t.Errorf("findings into %s = %d, want 1 (the known false positive)", name, got[name])
+		if got[name] != 0 {
+			t.Errorf("findings into %s = %d, want 0", name, got[name])
 		}
 	}
 }

@@ -1,7 +1,6 @@
 // A record or an object that goes through a function that returns its parameter, and a field of the result is read. A function
 // whose name ends in N has the finding (the field that holds the source is read), one that ends in C has no finding (another
-// field is read). The C functions that are in knownFalse of the test have a finding today: a false positive, because the path of the
-// field is lost where the summary of the function is applied. (cmd/rivus/dart_recpath_test.go)
+// field is read). (cmd/rivus/dart_recpath_test.go)
 import 'lib.dart';
 
 typedef Rec = ({String name, String tag});
