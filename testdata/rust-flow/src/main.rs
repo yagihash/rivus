@@ -1,6 +1,7 @@
 mod assign_op;
 mod coroutine;
 mod derive_clone;
+mod drop_scrutinee;
 mod elem_const;
 mod event_bus;
 mod elem_field;
