@@ -34,7 +34,7 @@ type why struct {
 	fn   *sg.Func
 	pos  cpos
 	desc string
-	// flat: the hop is the application of an output of a summary that did not keep the shape of what it read (OutElem.KeepShape):
+	// flat: the hop is the application of a result or a parameter output of a summary that did not keep the shape of what it read (OutElem.KeepShape):
 	// what the element is at is not where the caller's cells had it (copiedOnly)
 	flat  bool
 	from  *ref

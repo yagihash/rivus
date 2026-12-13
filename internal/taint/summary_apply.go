@@ -324,7 +324,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						dsts = capDsts(dsts, x.Rel) // what a closure captured stays below its step (capcells.go)
 					} else if rel := fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
 						dsts = capDsts(dsts, rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
-					} else if oe.KeepShape && oe.E.Path() == "" && keepsElemKind(x.Rel) && isGoFuncID(s.fn.ID) {
+					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && keepsElemKind(x.Rel) && isGoFuncID(s.fn.ID) {
 						dsts = capDsts(dsts, x.Rel) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
 					}
 				}
@@ -341,7 +341,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					w.markUnguarded()
 				}
 				w.pos, w.steps = packPos(cc.in.Pos), oe.Steps
-				w.flat = o.Kind == OutResult && !oe.KeepShape
+				w.flat = (o.Kind == OutResult || o.Kind == OutParam) && !oe.KeepShape
 				if len(notes) > 0 {
 					if len(extra) == 0 && len(oe.Guards) == 0 && !x.Unguarded {
 						// only the notes of the call: the hops of the call share one value (it is copied by the hop that changes it).
@@ -529,12 +529,14 @@ func fieldPrefix(rel string) string {
 	return rel[:end]
 }
 
-// onlyContainerNotes says that the notes of a hop are all the one of the container elements that are not told apart. A
-// slice of records that a function returns or fills (`append(rows, r)`) has it on the hop that writes an element, and it
-// says nothing of the fields of the element: the record is copied whole, field by field.
+// onlyContainerNotes says that the notes of a hop are all of three kinds: the elements of a container that are not told apart,
+// a call through an interface or a function value, and a write through a pointer that is followed by its alias. A slice of
+// records that a function returns or fills (`append(rows, r)`, `d.Insert(r)` called through a receiver) has them on its hops,
+// and none of them says anything of the fields of the element: each candidate of a dynamic call has its own summary, which
+// keeps the shape or not, and the record is copied whole, field by field.
 func onlyContainerNotes(notes []*Uncertainty) bool {
 	for _, n := range notes {
-		if n.Kind != KindContainerImprecision {
+		if n.Kind != KindContainerImprecision && n.Kind != KindDynamicDispatch && n.Kind != KindPointerAlias {
 			return false
 		}
 	}
