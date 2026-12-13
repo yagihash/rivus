@@ -89,3 +89,14 @@ func CleanFprintf() {
 	fmt.Fprintf(&b, "%v", clean{})
 	lib.Sink(b.String())
 }
+
+// The method returns a field of the receiver: the flow reaches the sink through the method, not through the flat carry of the call.
+type holder struct{ inner error }
+
+func (holder) Error() string   { return "" }
+func (h holder) Unwrap() error { return h.inner }
+
+func UnwrapField() {
+	h := holder{inner: errors.New(lib.Source())} // @source(ret_unwrap_field)
+	lib.Sink(errors.Unwrap(h).Error())           // @sink(ret_unwrap_field)
+}

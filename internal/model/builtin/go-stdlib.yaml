@@ -107,9 +107,6 @@ propagators:
     flows: [{from: args, to: result}]
   - symbol: errors.New
     flows: [{from: args, to: result}]
-  # model-diff: extra errors.Unwrap the body is not read, so the call would be an unmodelled one whose flat result cell stands beside the Unwrap methods that the call reaches (implicitcalls.go) and takes the path of a finding. The error flows to the result; the methods say the shape
-  - symbol: errors.Unwrap
-    flows: [{from: arg0, to: result}]
   # model-diff: extra fmt.Fprintf #153 same as Sprintf: the arguments are `any` and the printer is read through a type switch; what is written is made of them
   - symbol: fmt.Fprintf
     flows: [{from: args, to: arg0.content}]

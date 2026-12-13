@@ -121,3 +121,15 @@ func (s *state) implicitRet(cc *callCtx) []Loc {
 	}
 	return here
 }
+
+// implicitStandsForUnmodeled says that the methods the call reaches (applyImplicit) are all that the call does with its
+// operand, so the flat carry of an unmodelled call is left out. errors.Unwrap returns what the Unwrap method of its
+// operand returns, nothing of the operand itself: with the method known, the flat carry would put the operand into a cell
+// of the result beside the cell that the method's return fills (a path through it takes the place of the method's, and
+// says unmodeled_library_call), and would give a nil from an error that has no Unwrap a value. When no method is known
+// (an error of a library whose body is not read, such as the one of fmt.Errorf), the carry stays.
+func (s *state) implicitStandsForUnmodeled(cc *callCtx) bool {
+	c := cc.in.Callee
+	return cc.sym == "errors.Unwrap" && c != nil && len(c.Implicit) > 0 && cc.recv == nil &&
+		len(s.eng.callRowsOf(cc.sym)) == 0
+}
