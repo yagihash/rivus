@@ -1,0 +1,10 @@
+# Rules of the iterflow fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-iterflow@1
+
+sources:
+  - symbol: package:iterflow/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:iterflow/lib.dart#sink
+    category: test
