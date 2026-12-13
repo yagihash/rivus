@@ -11,9 +11,12 @@ import (
 // `(self.fs[i])(x)`) are the values that were pushed to the list of that field, anywhere in the program. As for a field
 // (narrow.go), the walk is "only when everything was followed": a list is the one of its field only when every place that
 // takes the address of the field does one of the things that are known not to add an element but by push or insert (a
-// read, a loop, a length, a view of it), and every store to the field is an empty list. Anything else (the address given
-// to a function, a list built from other values, `extend`, `append`, a store through a view) stops the walk, and the call
-// keeps what it had.
+// read, a loop, a length, a view of it, a call of what it holds, a call that gives it to a function of the program that
+// only reads it or calls what it takes out: `givenOnlyToCall`), and every store to the field is an empty list. That holds
+// for the address of an element and for the address of the list itself (the argument k of the call is the list): a function
+// that reads the list adds nothing to it. Anything else (the address given to a function that pushes to it, or to one
+// that is not in the program, a list built from other values, `extend`, `append`, a store through a view) stops the walk,
+// and the call keeps what it had.
 
 // elemsOf follows the value at ref, a list or a view of one (a slice, an iterator over it), to the values that are its
 // elements.
