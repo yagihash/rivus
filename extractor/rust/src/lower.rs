@@ -475,6 +475,12 @@ pub struct Lower<'a, 'tcx> {
     block_writes: HashSet<usize>,
     /// For a local that holds the discriminant of a local enum that has a cell (`_3 = discriminant(_1)`): that enum local (see `variant_kills`).
     discr_of: HashMap<usize, usize>,
+    /// The locals that hold a constant `usize` and are assigned once in the body (the index of `a[1]` is `_5 = const 1_usize`): the
+    /// constant (see `const_index_locals`).
+    const_idx: HashMap<usize, u64>,
+    /// Whether the elements of an array have a cell of their own in this body: not when it slices an array (`[a, rest @ ..]`), because the
+    /// slice is read as the array (the projection is not lowered) and its element 0 is not the element 0 of the array.
+    fixed_elems: bool,
 }
 
 impl<'a, 'tcx> Lower<'a, 'tcx> {
@@ -491,6 +497,8 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             guards: HashMap::new(),
             block_writes: HashSet::new(),
             discr_of: HashMap::new(),
+            const_idx: const_index_locals(body),
+            fixed_elems: !slices_an_array(body),
         };
         l.run();
         // a closure takes itself as its first parameter, as a method does: a call through
@@ -830,12 +838,14 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 w.variant = None;
             }
             ProjectionElem::Index(l) => {
+                let elem = self.elem_no(&w.ty, self.const_idx.get(l).copied());
                 let idx = self.read_local(*l, pos);
-                self.index_step(w, idx, last, pos);
+                self.index_step(w, idx, elem, last, pos);
             }
-            ProjectionElem::ConstantIndex { offset, .. } => {
+            ProjectionElem::ConstantIndex { offset, from_end, .. } => {
+                let elem = self.elem_no(&w.ty, constant_index_k(&w.ty, *offset, *from_end));
                 let idx = self.constant_int(*offset as i64, pos);
-                self.index_step(w, idx, last, pos);
+                self.index_step(w, idx, elem, last, pos);
             }
             ProjectionElem::Subslice { .. } => {}
             ProjectionElem::Downcast(v) => {
@@ -844,6 +854,15 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             ProjectionElem::OpaqueCast(t) => {
                 w.ty = *t;
             }
+        }
+    }
+
+    /// `Instr.Index` of an access to the element `k` (see `elem_number`), 0 where the body does not tell the elements apart.
+    fn elem_no(&self, container: &Ty, k: Option<u64>) -> usize {
+        if self.fixed_elems {
+            elem_number(container, k)
+        } else {
+            0
         }
     }
 
@@ -857,7 +876,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         }
     }
 
-    fn index_step(&mut self, w: &mut Walk, idx: usize, last: bool, pos: &Pos) {
+    fn index_step(&mut self, w: &mut Walk, idx: usize, elem_no: usize, last: bool, pos: &Pos) {
         self.into_array(w, pos);
         let elem = match w.ty.kind() {
             TyKind::RigidTy(RigidTy::Array(t, _)) | TyKind::RigidTy(RigidTy::Slice(t)) => t,
@@ -867,19 +886,23 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         match w.cur {
             Cur::Ptr(p) if !last => {
                 let d = self.pointer_local("");
-                self.emit("addr_of", &[d], &[p], pos, json!({"path": [{"kind": "index"}]}));
+                // the address of the element k+1: its own cell ("[k]"), unless the element is a pointer or a container, which are any
+                // element as in Go (goir.addrElem)
+                let one = elem_no > 0 && !matches!(class_of(&elem), "pointer" | "container");
+                let step = if one { json!({"kind": "index", "field": elem_no.to_string()}) } else { json!({"kind": "index"}) };
+                self.emit("addr_of", &[d], &[p], pos, json!({"path": [step]}));
                 w.cur = Cur::Ptr(d);
                 // the slot of an element: an array in it is held by value
                 w.by_value = true;
             }
             Cur::Ptr(p) => {
                 let d = self.new_local("", Some(&elem));
-                self.emit("index_load", &[d], &[p, idx], pos, json!({"folded": true, "addr_pos": pos.to_json()}));
+                self.emit("index_load", &[d], &[p, idx], pos, with_index(json!({"folded": true, "addr_pos": pos.to_json()}), elem_no));
                 w.cur = Cur::Val(d);
             }
             Cur::Val(v) => {
                 let d = self.new_local("", Some(&elem));
-                self.emit("index_load", &[d], &[v, idx], pos, json!({}));
+                self.emit("index_load", &[d], &[v, idx], pos, with_index(json!({}), elem_no));
                 w.cur = Cur::Val(d);
             }
         }
@@ -953,14 +976,16 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 self.emit("field_store", &[], &[base, value], pos, extra);
             }
             ProjectionElem::Index(l) => {
+                let elem = self.elem_no(&w.ty, self.const_idx.get(l).copied());
                 let idx = self.read_local(*l, pos);
                 self.into_array(&mut w, pos);
-                self.index_store(&w, idx, value, pos);
+                self.index_store(&w, idx, elem, value, pos);
             }
-            ProjectionElem::ConstantIndex { offset, .. } => {
+            ProjectionElem::ConstantIndex { offset, from_end, .. } => {
+                let elem = self.elem_no(&w.ty, constant_index_k(&w.ty, *offset, *from_end));
                 let idx = self.constant_int(*offset as i64, pos);
                 self.into_array(&mut w, pos);
-                self.index_store(&w, idx, value, pos);
+                self.index_store(&w, idx, elem, value, pos);
             }
             other => {
                 // a write through a projection that is not lowered (a cast of the type of the place)
@@ -970,12 +995,12 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         }
     }
 
-    fn index_store(&mut self, w: &Walk, idx: usize, value: usize, pos: &Pos) {
+    fn index_store(&mut self, w: &Walk, idx: usize, elem_no: usize, value: usize, pos: &Pos) {
         let (base, folded) = match w.cur {
             Cur::Ptr(c) => (c, true),
             Cur::Val(v) => (v, false),
         };
-        let mut extra = json!({});
+        let mut extra = with_index(json!({}), elem_no);
         if folded {
             extra["folded"] = json!(true);
             extra["addr_pos"] = pos.to_json();
@@ -1155,7 +1180,12 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                     };
                     if matches!(kind, AggregateKind::Array(_)) {
                         let idx = self.constant_int(i as i64, pos);
-                        self.emit("index_store", &[], &[d, idx, *v], pos, json!({}));
+                        // the element i of a literal has a cell of its own (a literal of many elements is one cell)
+                        let elem = match ty.as_ref() {
+                            Some(t) => self.elem_no(t, Some(i as u64)),
+                            None => 0,
+                        };
+                        self.emit("index_store", &[], &[d, idx, *v], pos, with_index(json!({}), elem));
                     } else {
                         self.emit("field_store", &[], &[d, *v], pos, json!({"field": name}));
                     }
@@ -1985,6 +2015,112 @@ pub(crate) fn has_rust_abi(def: FnDef) -> bool {
         def.fn_sig().skip_binder().abi,
         Abi::Rust | Abi::RustCall | Abi::RustCold | Abi::RustPreserveNone | Abi::RustTail | Abi::RustInvalid | Abi::Custom | Abi::LlvmIntrinsic
     )
+}
+
+/// The elements that get a cell of their own: an index below it that is a constant, in an array that is not longer than it (the
+/// bound of Go and Dart, internal/frontend/goir/elem.go). A fixed number, so that the result does not depend on the order of the work.
+const MAX_FIXED_ELEM: u64 = 8;
+
+/// The locals that hold a constant `usize` and are assigned once in the body: the constant of each. `a[1]` indexes by a temporary
+/// that the compiler makes (`_5 = const 1_usize`); a local that is assigned twice (a loop counter) is not a constant.
+fn const_index_locals(body: &Body) -> HashMap<usize, u64> {
+    let mut assigns: HashMap<usize, usize> = HashMap::new();
+    let mut out = HashMap::new();
+    for bb in &body.blocks {
+        for st in &bb.statements {
+            let StatementKind::Assign(dest, rv) = &st.kind else { continue };
+            *assigns.entry(dest.local).or_default() += 1;
+            if let (true, Rvalue::Use(Operand::Constant(c), _)) = (dest.projection.is_empty(), rv) {
+                if let Some(k) = const_usize(&c.const_) {
+                    out.insert(dest.local, k);
+                }
+            }
+        }
+        if let TerminatorKind::Call { destination, .. } = &bb.terminator.kind {
+            *assigns.entry(destination.local).or_default() += 1;
+        }
+    }
+    out.retain(|l, _| assigns.get(l) == Some(&1));
+    out
+}
+
+/// The value of a constant of type `usize`.
+fn const_usize(c: &MirConst) -> Option<u64> {
+    if !matches!(c.ty().kind(), TyKind::RigidTy(RigidTy::Uint(UintTy::Usize))) {
+        return None;
+    }
+    match c.kind() {
+        ConstantKind::Allocated(alloc) => bytes_u64(&alloc.bytes),
+        // default-ok: not a syntax kind: a constant that is not evaluated has no value here
+        _ => None,
+    }
+}
+
+fn bytes_u64(bytes: &[Option<u8>]) -> Option<u64> {
+    let bytes: Vec<u8> = bytes.iter().filter_map(|b| *b).collect();
+    if bytes.is_empty() || bytes.len() > 8 {
+        return None;
+    }
+    let mut v: u64 = 0;
+    for (i, b) in bytes.iter().enumerate() {
+        v |= (*b as u64) << (8 * i);
+    }
+    Some(v)
+}
+
+/// The length of an array type, when it is a number (not a const parameter `N`).
+fn array_len(t: &Ty) -> Option<u64> {
+    let TyKind::RigidTy(RigidTy::Array(_, len)) = t.kind() else { return None };
+    match len.kind() {
+        TyConstKind::Value(_, alloc) => bytes_u64(&alloc.bytes),
+        TyConstKind::ZSTValue(_) => Some(0),
+        // default-ok: not a syntax kind: a length that is a parameter or is not evaluated is not known
+        _ => None,
+    }
+}
+
+/// The element that a `ConstantIndex` names (`[first, .., last]`): `offset`, or `offset` from the end of an array whose length is known;
+/// the end of a slice is not known.
+fn constant_index_k(container: &Ty, offset: u64, from_end: bool) -> Option<u64> {
+    if !from_end {
+        return Some(offset);
+    }
+    array_len(container)?.checked_sub(offset)
+}
+
+/// `Instr.Index` of an access to the element `k` of the array or slice of type `container`: k+1 for a constant below
+/// `MAX_FIXED_ELEM` in an array that is not longer than it, 0 (any element) for the rest.
+fn elem_number(container: &Ty, k: Option<u64>) -> usize {
+    match k {
+        Some(k) if k < MAX_FIXED_ELEM && array_len(container).map_or(true, |n| n <= MAX_FIXED_ELEM) => k as usize + 1,
+        // default-ok: not a syntax kind: an index that is not a constant, or is beyond the bound, is any element
+        _ => 0,
+    }
+}
+
+/// `extra` with the number of the element of an index access (`Instr.Index`), when it names one.
+fn with_index(mut extra: Value, elem: usize) -> Value {
+    if elem > 0 {
+        extra["index"] = json!(elem);
+    }
+    extra
+}
+
+/// Whether a place of the body slices an array or a slice (`let [a, rest @ ..] = arr`).
+fn slices_an_array(body: &Body) -> bool {
+    use rustc_public::mir::visit::{Location, MirVisitor, PlaceContext};
+    struct V(bool);
+    impl MirVisitor for V {
+        fn visit_place(&mut self, place: &Place, ptx: PlaceContext, loc: Location) {
+            if place.projection.iter().any(|e| matches!(e, ProjectionElem::Subslice { .. })) {
+                self.0 = true;
+            }
+            self.super_place(place, ptx, loc);
+        }
+    }
+    let mut v = V(false);
+    v.visit_body(body);
+    v.0
 }
 
 /// The locals that hold `discriminant(_e)` of a local enum `_e` that has a cell, assigned once in the body: the enum local for each.

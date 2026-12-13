@@ -6,9 +6,9 @@
         "flow": {
           "silent_miss": 0,
           "false_positive": 2,
-          "match": 247,
-          "match_caveat": 133,
-          "control_ok": 368
+          "match": 266,
+          "match_caveat": 114,
+          "control_ok": 371
         },
         "calls": {
           "silent_miss": 0,
@@ -21,9 +21,9 @@
         "flow_default": {
           "silent_miss": 0,
           "false_positive": 1,
-          "match": 97,
-          "match_caveat": 64,
-          "control_ok": 164
+          "match": 107,
+          "match_caveat": 54,
+          "control_ok": 165
         }
       }
     }
