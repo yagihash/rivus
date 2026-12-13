@@ -53,7 +53,7 @@ func (s *state) applyImplicit(cc *callCtx) {
 	sort.Strings(ids)
 	for _, id := range ids {
 		fn := s.eng.prog.ByID[id]
-		if fn == nil || len(fn.Params) == 0 {
+		if !hasReadBody(fn) {
 			continue
 		}
 		for _, o := range ops {
@@ -122,6 +122,11 @@ func (s *state) implicitRet(cc *callCtx) []Loc {
 	return here
 }
 
+// hasReadBody says that the method an implicit call reaches has a body that is read (a type of a dependency has none).
+// applyImplicit and implicitStandsForUnmodeled both decide by it: if they differed, the flat carry would be left out for
+// a method that carries nothing, and the value would be lost.
+func hasReadBody(fn *sg.Func) bool { return fn != nil && len(fn.Params) != 0 }
+
 // implicitStandsForUnmodeled says that the methods the call reaches (applyImplicit) are all that the call does with its
 // operand, so the flat carry of an unmodelled call is left out. errors.Unwrap returns what the Unwrap method of its
 // operand returns, nothing of the operand itself: with the method known, the flat carry would put the operand into a cell
@@ -136,7 +141,7 @@ func (s *state) implicitStandsForUnmodeled(cc *callCtx) bool {
 		return false
 	}
 	for _, id := range c.Implicit {
-		if fn := s.eng.prog.ByID[string(id)]; fn == nil || len(fn.Params) == 0 {
+		if !hasReadBody(s.eng.prog.ByID[string(id)]) {
 			return false
 		}
 	}

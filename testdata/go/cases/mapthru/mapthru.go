@@ -76,3 +76,74 @@ func ClosureKeyKey() {
 		lib.Sink(k) // @sink(ck)
 	}
 }
+
+func valuesOf(m map[string]string) func(func(string) bool) {
+	return func(yield func(string) bool) {
+		for _, v := range m {
+			if !yield(v) {
+				return
+			}
+		}
+	}
+}
+
+func ClosureKeyValue() {
+	s := lib.Source()
+	m := map[string]string{s: "v"}
+	for v := range valuesOf(m) {
+		lib.Sink(v) // @sink(none)
+	}
+}
+
+func valuesOf2(m map[string]string) func(func(string) bool) {
+	return func(yield func(string) bool) {
+		for _, v := range m {
+			if !yield(v) {
+				return
+			}
+		}
+	}
+}
+
+func ClosureValueValue() {
+	s := lib.Source() // @source(cv)
+	m := map[string]string{"k": s}
+	for v := range valuesOf2(m) {
+		lib.Sink(v) // @sink(cv)
+	}
+}
+
+type box struct {
+	a string
+	b string
+}
+
+func boxAsAny(b box) any { return b }
+
+func FieldThroughInterface() {
+	s := lib.Source() // @source(fi)
+	b := box{a: s, b: "x"}
+	any := boxAsAny(b)
+	lib.Sink(any.(box).a) // @sink(fi)
+}
+
+func FieldThroughInterfaceOther() {
+	s := lib.Source()
+	b := box{a: s, b: "x"}
+	any := boxAsAny(b)
+	lib.Sink(any.(box).b) // @sink(none)
+}
+
+func boxBytes(b box) []byte { return []byte(b.a) }
+
+func FieldThroughBytes() {
+	s := lib.Source() // @source(fb)
+	b := box{a: s, b: "x"}
+	lib.Sink(string(boxBytes(b))) // @sink(fb)
+}
+
+func FieldThroughBytesOther() {
+	s := lib.Source()
+	b := box{a: s, b: "x"}
+	lib.Sink(string(boxBytes(box{a: b.b}))) // @sink(none)
+}

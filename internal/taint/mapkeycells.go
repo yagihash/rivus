@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -50,6 +51,17 @@ func constKeySeg(v *sg.Value) string {
 	}
 	// the path is split at "/": it is written as %2F ("%" first, so that the two are not mixed)
 	text := strings.ReplaceAll(strings.ReplaceAll(v.Const.Value, "%", "%25"), "/", "%2F")
+	// the key is text of the analysed program and the path may reach output and logs: control characters (but newline and
+	// tab) are written as %XX the same way
+	var sb strings.Builder
+	for _, r := range text {
+		if r < 0x20 && r != '\n' && r != '\t' || r == 0x7f {
+			fmt.Fprintf(&sb, "%%%02X", r)
+			continue
+		}
+		sb.WriteRune(r)
+	}
+	text = sb.String()
 	return keySegPrefix + kind + text + "]"
 }
 
