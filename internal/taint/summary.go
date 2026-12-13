@@ -40,10 +40,11 @@ type OutElem struct {
 	// CutNames: the names of the last field that the cut of a write of this element dropped (capcut.go); "" says a cut that named
 	// none. Empty: the write was not cut. Internal, like Output.Widened; it is in signature().
 	CutNames []string
-	// KeepShape: a result element of a parameter that the function got to the result by copies only (a return, a load, a
-	// store, a call of a function that has a body), with no model and no unmodeled call in between: the result has the
-	// shape of what was read, so a caller puts what it finds below the part it read at the same part of the result
-	// (summary_apply.go). A model or an unmodeled call carries everything into one cell, and then the places are not kept.
+	// KeepShape: a result element of a parameter that the function got to the result by plain steps only (a return, a param, a
+	// copy, a phi, a load, a store, a read of a field, or the application of a summary that kept the shape itself), with no
+	// model, no unmodeled call and no note in between (copiedOnly): the result has the shape of what was read, so a caller puts
+	// what it finds below the part it read at the same part of the result (summary_apply.go). A model or an unmodeled call
+	// carries everything into one cell, and then the places are not kept.
 	KeepShape bool
 }
 
