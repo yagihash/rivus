@@ -292,7 +292,7 @@ void incrementedF() {
 // The receiver may be a value of the SDK: a method of the project that has the name of an SDK method is a candidate, and the call
 // is also a dart:core#dynamic.invoke (the result is made of the receiver and the arguments), so the flow from the receiver is not cut.
 class Padder {
-  String padLeft(int n) => 'constant';
+  String padLeft(dynamic n) => 'constant';
 }
 
 dynamic unknownValue(dynamic x) => x;
@@ -301,10 +301,10 @@ void sdkReceiverRetF() {
   sink(unknownValue(source()).padLeft(3));
 }
 
-// the receiver was a Padder before it became dynamic: it is not a value of the SDK, and the result is what the candidate returns
+// the receiver was a Padder before it became dynamic: it is not a value of the SDK, and the result is what the candidate returns (a constant), not made of the argument by a model
 void knownReceiverRetC() {
   dynamic d = Padder();
-  sink(d.padLeft(3));
+  sink(d.padLeft(source()));
 }
 
 // the named arguments of the call are a subset of the named parameters of the candidate, in whatever place the parameters are
