@@ -288,3 +288,50 @@ void incrementedF() {
   d++;
   d.put(source());
 }
+
+// The receiver may be a value of the SDK: a method of the project that has the name of an SDK method is a candidate, and the call
+// is also a dart:core#dynamic.invoke (the result is made of the receiver and the arguments), so the flow from the receiver is not cut.
+class Padder {
+  String padLeft(dynamic n) => 'constant';
+}
+
+dynamic unknownValue(dynamic x) => x;
+
+void sdkReceiverRetF() {
+  sink(unknownValue(source()).padLeft(3));
+}
+
+// the receiver was a Padder before it became dynamic: it is not a value of the SDK, and the result is what the candidate returns (a constant), not made of the argument by a model
+void knownReceiverRetC() {
+  dynamic d = Padder();
+  sink(d.padLeft(source()));
+}
+
+// the named arguments of the call are a subset of the named parameters of the candidate, in whatever place the parameters are
+class SubsetNamed {
+  void sinkS(String p, {String a = '', String s = ''}) {
+    sink(s);
+  }
+
+  void sinkA(String p, {String a = '', String s = ''}) {
+    sink(a);
+  }
+}
+
+void namedSubsetF() {
+  dynamic d = SubsetNamed();
+  d.sinkS('p', s: source());
+}
+
+void namedSubsetC() {
+  dynamic d = SubsetNamed();
+  d.sinkA('p', s: source());
+}
+
+// the value of an extension type is of its representation type at run time: that class's method is what runs
+extension type const Rep(Loud2 v) {}
+
+void extensionTypeF() {
+  dynamic d = Rep(Loud2());
+  d.put(source());
+}
