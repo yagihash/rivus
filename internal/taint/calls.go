@@ -437,7 +437,9 @@ func (s *state) callBody(cc *callCtx) {
 		if u := s.eng.replacedUnit(ci); u != "" && kind == KindUnmodeledLibraryCall {
 			detail = "the body of the package " + u + " is not read (a rule file declares that its models stand for it) and the model has no row for the function"
 		}
-		s.unmodeled(cc, s.newNote(ci, kind, detail, cc.sym))
+		if !s.implicitStandsForUnmodeled(cc) {
+			s.unmodeled(cc, s.newNote(ci, kind, detail, cc.sym))
+		}
 		// a function value that is given is taken to be called, and its result to reach the result (unmodeledcb.go)
 		s.noModelCallbacks(cc)
 	}

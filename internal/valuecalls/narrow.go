@@ -484,6 +484,11 @@ func (t *trace) origins(f *ir.Func, ref irssa.Ref, depth int) {
 			t.origins(f, form.Operand(ref.Block, ref.Index, 0), depth)
 			return
 		}
+		// what a function of the program returns (`count(guard(500, Box::new(click)))`: the closure that `guard` makes)
+		if callee := t.n.bodyOf(in); callee != nil {
+			t.returned(callee, depth+1)
+			return
+		}
 		t.stop(notUnknown)
 	default:
 		t.stop(notUnknown)
