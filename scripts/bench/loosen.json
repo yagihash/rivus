@@ -8,7 +8,7 @@
     "from": 5,
     "to": 0,
     "pr": 1163,
-    "reason": "流れが届くようになり、もとからある Bus.dispatch の topic の条件を追えない不正確さが表に出た(k-metric の silent_miss −1、uncertain_miss −10)。ユーザーが 2026-12-12 09:3x JST に承認、#1163"
+    "reason": "流れが届くようになり、もとからある Bus.dispatch の topic の条件を追えない不正確さが表に出た(k-metric の silent_miss −1、uncertain_miss −10)。00496-cozy-cuckoo で戻せるか調べ、戻せた対照は 0 行で、直さないと決めた(注を消さずに control_ok へ上げるには、同じ配列の要素を topic ごとに区別する・同じクラスの別インスタンスを区別する・未解決の関数値の呼び出しを絞る、のどれも要り、解析の作りそのものを変える)。ユーザーが 2026-12-12 09:3x JST に承認、#1163"
   },
   {
     "file": "programs/dart.json",
@@ -19,7 +19,7 @@
     "from": 5,
     "to": 0,
     "pr": 1163,
-    "reason": "流れが届くようになり、もとからある Bus.dispatch の topic の条件を追えない不正確さが表に出た(k-metric の silent_miss −1、uncertain_miss −10)。ユーザーが 2026-12-12 09:3x JST に承認、#1163"
+    "reason": "流れが届くようになり、もとからある Bus.dispatch の topic の条件を追えない不正確さが表に出た(k-metric の silent_miss −1、uncertain_miss −10)。00496-cozy-cuckoo で戻せるか調べ、戻せた対照は 0 行で、直さないと決めた(注を消さずに control_ok へ上げるには、同じ配列の要素を topic ごとに区別する・同じクラスの別インスタンスを区別する・未解決の関数値の呼び出しを絞る、のどれも要り、解析の作りそのものを変える)。ユーザーが 2026-12-12 09:3x JST に承認、#1163"
   },
   {
     "file": "programs/rust.json",
