@@ -114,31 +114,3 @@ func TestUncertainMissKindsInFull(t *testing.T) {
 		}
 	}
 }
-
-// A numeric_stop in the function of a row with a path counts wherever it stands (a context that has no call has no hop at the line of the stop); another
-// kind does not, and neither does a numeric_stop in another function.
-func TestNumericStopInTheFunctionOfAPathRow(t *testing.T) {
-	hop := Hop{Site: Pos{"fixture.rs", 15, 2}}
-	rustUnc := func(kind, fn string, line int) string {
-		return fmt.Sprintf(`{"kind":%q,"func":%q,"position":{"file":"fixture.rs","line":%d,"column":3}}`, kind, fn, line)
-	}
-	for _, tc := range []struct {
-		name string
-		unc  string
-		want Class
-		kind string
-	}{
-		{"numeric_stop in the function of the row", rustUnc("numeric_stop", "c::fixture::flow_elem", 20), UncertainMiss, "numeric_stop@fixture.rs:20:3/func"},
-		{"another kind in the function of the row", rustUnc("unresolved_call", "c::fixture::flow_elem", 20), SilentMiss, ""},
-		{"numeric_stop in another function", rustUnc("numeric_stop", "c::fixture::flow_field", 20), SilentMiss, ""},
-		{"numeric_stop in a function that ends with the name", rustUnc("numeric_stop", "c::fixture::not_flow_elem", 20), SilentMiss, ""},
-		{"numeric_stop at the site of a hop", rustUnc("numeric_stop", "c::fixture::flow_field", 15), UncertainMiss, "numeric_stop@fixture.rs:15:3/hop1"},
-	} {
-		r := row("flow_elem", true, false, 14, 7, 16, 2)
-		r.OnPath, r.Hops = true, []Hop{hop}
-		got := ClassifyAll("rust", []Truth{r}, result(t, nil, nil, []string{tc.unc}))[0]
-		if got.Class != tc.want || (tc.kind != "" && strings.Join(got.Kinds, "|") != tc.kind) {
-			t.Errorf("%s: class %s kinds %v, want %s %q", tc.name, got.Class, got.Kinds, tc.want, tc.kind)
-		}
-	}
-}

@@ -27,7 +27,6 @@ type Uncertainty struct {
 	Kind      string
 	Pos       Pos    // the place of the uncertainty (the line is what a path row compares: see uncertainForRow)
 	Func      string // the name of the function without its package, closures cut: "flow_x" for "pkg/path.flow_x.func1", "T.m" for a method
-	Sym       string // the symbol of the function as rivus prints it (Rust: "crate::fixture::flow_x"), for the languages whose symbols Func does not cut
 	InFixture bool
 }
 
@@ -116,12 +115,12 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 			continue
 		}
 		at := Pos{File: fileKey(u.Position.File), Line: u.Position.Line, Col: u.Position.Column}
-		res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: funcName(u.Func), Sym: u.Func, InFixture: src.inside(u.Position.File)})
+		res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: funcName(u.Func), InFixture: src.inside(u.Position.File)})
 		if u.Kind == "numeric_stop" {
 			// rivus makes one numeric_stop for each kind of source (Func is the first function, the place) and lists the other
 			// functions that stop the data of it in candidates: the note is theirs too
 			for _, c := range u.Candidates {
-				res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: funcName(c), Sym: c, InFixture: src.inside(u.Position.File)})
+				res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: funcName(c), InFixture: src.inside(u.Position.File)})
 			}
 		}
 	}
