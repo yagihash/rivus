@@ -552,32 +552,65 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
       }
     }
     final names = named.keys.toList()..sort();
-    final lib = e.root is CompilationUnit ? (e.root as CompilationUnit).declaredFragment?.element : null;
-    final cands = f.prog.dynamicCandidates(e.methodName.name, pos.length, names, lib, dynamicReceiverClasses(target));
+    final lib = f.unit.unit.declaredFragment?.element;
+    final receivers = dynamicReceiverClasses(target);
+    final cands = f.prog.dynamicCandidates(e.methodName.name, pos.length, names, lib, receivers);
     final d = f.tmp(e.staticType);
+    final modelArgs = [base, ...pos, for (final n in names) named[n]!];
+    final model = {
+      'callee': {'kind': 'static', 'symbol': 'dart:core#dynamic.invoke'}
+    };
     if (cands.isEmpty) {
       // what the method is, is not known: what it returns is taken to come from the receiver and the arguments
-      final instr = f.emit('call', dsts: [d], args: [base, ...pos, for (final n in names) named[n]!], at: at, more: {
-        'callee': {'kind': 'static', 'symbol': 'dart:core#dynamic.invoke'}
-      });
-      f._lastCall = instr;
+      f._lastCall = f.emit('call', dsts: [d], args: modelArgs, at: at, more: model);
     } else {
       // the methods of that name that take these arguments, whatever the class: nothing says what the receiver is. The call
       // has no model (what it returns is what they return), where `dynamic.invoke` says it comes from the arguments.
-      final args = [base, ...pos, for (final n in names) named[n]!];
-      final argNames = ['', for (var i = 0; i < pos.length; i++) '', ...names];
-      // what a candidate takes and the call leaves out is nil
+      // The named arguments of the call are laid out for each candidate by the names of its own named parameters, so the
+      // candidates that have the same ones are one call; a parameter that the call does not pass is nil.
       final at0 = f.unit.at(e.argumentList.offset);
-      final most = cands.fold<int>(0, (m, c) => c.el!.formalParameters.length > m ? c.el!.formalParameters.length : m);
-      while (args.length - 1 < most) {
-        args.add(f.nilConst(at0));
-        argNames.add('');
+      final groups = <String, List<MethodImpl>>{};
+      for (final c in cands) {
+        final key = names.isEmpty ? '' : orderedParams(c.el as ExecutableElement).where((p) => p.isNamed).map((p) => p.name).join(',');
+        (groups[key] ??= []).add(c);
       }
-      final instr = f.emit('call', dsts: [d], args: args, at: at, more: {
-        'callee': {'kind': 'dynamic', 'symbol': 'dart:core#dynamic.${e.methodName.name}', 'candidates': [for (final c in cands) c.id]},
-        if (names.isNotEmpty) 'arg_names': argNames
-      });
-      f._lastCall = instr;
+      final results = <int>[];
+      for (final group in groups.values) {
+        final args = [base, ...pos];
+        final argNames = ['', for (var i = 0; i < pos.length; i++) ''];
+        if (names.isEmpty) {
+          // what a candidate takes and the call leaves out is nil
+          final most = group.fold<int>(0, (m, c) => c.el!.formalParameters.length > m ? c.el!.formalParameters.length : m);
+          while (args.length - 1 < most) {
+            args.add(f.nilConst(at0));
+          }
+        } else {
+          final first = orderedParams(group.first.el as ExecutableElement);
+          for (final p in first.where((p) => p.isNamed)) {
+            args.add(named[p.name] ?? f.nilConst(at0));
+            argNames.add(p.name ?? '');
+          }
+        }
+        final r = results.isEmpty && groups.length == 1 && receivers != null ? d : f.tmp(e.staticType);
+        results.add(r);
+        final instr = f.emit('call', dsts: [r], args: args, at: at, more: {
+          'callee': {'kind': 'dynamic', 'symbol': 'dart:core#dynamic.${e.methodName.name}', 'candidates': [for (final c in group) c.id]},
+          if (names.isNotEmpty) 'arg_names': argNames
+        });
+        f._lastCall = instr;
+      }
+      // A receiver whose class is not known may be a value of the SDK (`data['items'].map(f)`), which no candidate is a method
+      // of: what it returns is also taken to come from the receiver and the arguments, as for a name that no method has.
+      if (receivers == null) {
+        final dm = f.tmp(e.staticType);
+        f.emit('call', dsts: [dm], args: modelArgs, at: at, more: model);
+        results.add(dm);
+      }
+      if (!(results.length == 1 && results.first == d)) {
+        for (final r in results) {
+          f.emit('copy', dsts: [d], args: [r], at: at);
+        }
+      }
     }
     f.mayThrow();
     return d;
