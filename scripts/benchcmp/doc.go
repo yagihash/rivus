@@ -35,6 +35,10 @@ The files that start the measurement: `make bench-flow` and `make bench-calls` (
 
 The ratchet (`scripts/bench/baselines/std`, `benchcmp std-ratchet`, `scripts/ci/bench-std.sh`) keeps silent_miss, false_positive, match and match_caveat of every language, kind and carry as the ratchet of the flows does, and a carry is its own entry so that a gain in one cannot hide a loss in another. The job bench-std (scripts/ci/bench-std-measure.sh) runs it for every language in one job; Dart and Rust need their extractors, built in the job as bench-programs does.
 
+# Batches
+
+For Go, the flows (benchcmp, with or without -default-flags) are analysed by a few runs of `rivus analyze -batch` (batch.go) and not by one run of rivus for each fixture: `go list` and the type check of the standard library are most of the time of a run on a small fixture, and a bundle does them once. The fixtures are shared between as many bundles as there are workers; each fixture is analysed in a bundle as it is alone, with its own flags and rules, so the rows are the same (-batch=false runs rivus on each fixture, and gives the rows to compare with).
+
 # Types of the values
 
 Every row of the ground truth has "type", "int" or "string" (the type of the value). "sink_type" is there only when the type of the sink differs from that of the source. A row without "type" (a ground truth older than the one that has it) is a failure: counting it as int would mix the string rows into the int rows. summary.md has a section per type. The ratchet does not split by type: it counts every row of a language.
