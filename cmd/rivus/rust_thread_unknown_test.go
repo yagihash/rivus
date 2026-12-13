@@ -56,7 +56,8 @@ func TestRustThreadSpawnUnknownCallee(t *testing.T) {
 		kind               string
 	}{
 		{"captured by the closure (fn pointer)", 36, 39, 37, taint.KindUnresolvedCallee},
-		{"given as an argument (Box<dyn Fn>)", 50, 45, 43, taint.KindUnmodeledLibraryCall},
+		// the box is followed to the closure that was put in it, so the call is a dispatch with one candidate, not an unmodelled call
+		{"given as an argument (Box<dyn Fn>)", 50, 45, 43, taint.KindDynamicDispatch},
 	} {
 		var found *taint.Finding
 		for _, fd := range rep.Findings {

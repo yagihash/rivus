@@ -552,6 +552,10 @@ type Callee struct {
 	// one value (internal/valuecalls, localstore.go): which of them is read is not told apart (the closures that a loop
 	// made, each with the values of its own iteration, are one). Not in the stream.
 	ValueElems bool `json:"-"`
+	// RecvBox says that the receiver (Args[0]) of a call of closures is the address of the box that holds the closure
+	// (`(self.f)(x)` with `f: Box<dyn FnMut(..)>`), not the address of the closure: the analysis reads what the address
+	// holds before it gives it to a closure as its environment (internal/valuecalls, boxedfn.go). Not in the stream.
+	RecvBox bool `json:"-"`
 	// NarrowedFrom is the number of candidates a call through Fn::call (Rust) had before the
 	// candidates were narrowed to the functions that flow to the receiver (internal/valuecalls); 0 when
 	// they were not. NarrowBasis is the assumption the narrowing rests on ("closed_world_entry", or empty

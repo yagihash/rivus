@@ -72,14 +72,23 @@ type narrower struct {
 	// inCands: the functions that a dynamic call that is not a call of a closure may reach.
 	inCands map[ir.FuncID]bool
 	fields  map[string]*fieldInfo
+	typed   map[typedField]*fieldInfo
+	lists   map[typedField]*listFieldInfo
 	indexed bool
 	cells   map[cellKey]*cellInfo
 	stats   ir.NarrowStats
+	// arity: how many closures take each number of parameters (boxedfn.go)
+	arity map[int]int
 }
 
 type fieldInfo struct {
-	stores  []stored
+	stores []stored
+	// addrs are the places that take the address of the field (`&mut self.f`): whether one of them writes is worked out
+	// when the field is asked for (a form is made for each), not for every field of the program
+	addrs   []stored
 	mutated bool
+	// deep: an address of something inside the field is taken (`&mut self.f.g`), which the stores and the addresses do not say
+	deep bool
 }
 
 type stored struct {
@@ -195,7 +204,7 @@ func narrowCalls(r *resolver) {
 	if n.closed {
 		n.linked = linkedCrates(r.src)
 	}
-	var calls []*callSite
+	var calls, boxed []*callSite
 	ir.Walk(r.src, func(ref ir.Ref, f *ir.Func) {
 		for bi := range f.Blocks {
 			for ii := range f.Blocks[bi].Instrs {
@@ -210,6 +219,9 @@ func narrowCalls(r *resolver) {
 				}
 				if in.Op == ir.OpCall && isFnCall(in.Callee) && len(in.Args) > 0 && len(in.Callee.Candidates) > 1 {
 					calls = append(calls, &callSite{ref, bi, ii})
+				}
+				if in.Op == ir.OpCall && isBoxedFnCall(in.Callee) && len(in.Args) > 0 {
+					boxed = append(boxed, &callSite{ref, bi, ii})
 				}
 			}
 		}
@@ -247,6 +259,7 @@ func narrowCalls(r *resolver) {
 		}
 		ir.Update(r.src, d.site.ref, fn, d.site.b, d.site.i)
 	}
+	n.resolveBoxedCalls(boxed)
 	prog.Narrowing = &n.stats
 }
 
@@ -263,6 +276,8 @@ type trace struct {
 	basis string
 	named []string
 	seen  map[narrowSeen]bool
+	// seenElems: the lists that the walk has been to (boxedelems.go)
+	seenElems map[narrowSeen]bool
 }
 
 // narrowSeen is a value that the walk has been to, and the parameter of the home function it went through: the
@@ -430,11 +445,18 @@ func (t *trace) origins(f *ir.Func, ref irssa.Ref, depth int) {
 		// has the closure's functions)
 		t.origins(f, form.Operand(ref.Block, ref.Index, 0), depth)
 	case ir.OpFieldLoad:
-		t.field(in.Field, depth)
+		// the item that a loop over a list gives (`for f in self.fs.iter_mut()`): an element of the list
+		if in.Field == someField && len(in.Args) == 1 {
+			if call, ok := t.n.r.callOf(f, form, form.Operand(ref.Block, ref.Index, 0), nextSymbol); ok {
+				t.elemsOf(f, form, form.Operand(call.Block, call.Index, 0), depth)
+				return
+			}
+		}
+		t.field(f, form, in.Field, form.Operand(ref.Block, ref.Index, 0), depth)
 	case ir.OpAddrOf:
 		// the address of a field of the environment of a closure (a call through `&self` of a closure kept in one)
 		if len(in.Path) == 1 && in.Path[0].Kind == ir.StepField && in.Global == "" && len(in.Args) == 1 {
-			t.field(in.Path[0].Field, depth)
+			t.field(f, form, in.Path[0].Field, form.Operand(ref.Block, ref.Index, 0), depth)
 			return
 		}
 		t.stop(notUnknown)
@@ -452,10 +474,46 @@ func (t *trace) origins(f *ir.Func, ref irssa.Ref, depth int) {
 			t.origins(f, form.Operand(ref.Block, ref.Index, 0), depth)
 			return
 		}
+		// an element of a list by its index (`self.fs[0]`)
+		if isIndexCall(in) {
+			t.elemsOf(f, form, form.Operand(ref.Block, ref.Index, 0), depth)
+			return
+		}
+		// a box (or a reference count) of a function is the function: `Box::new(|v| ..)` kept as a `Box<dyn FnMut>`
+		if isWrapNew(in) {
+			t.origins(f, form.Operand(ref.Block, ref.Index, 0), depth)
+			return
+		}
 		t.stop(notUnknown)
 	default:
 		t.stop(notUnknown)
 	}
+}
+
+// isWrapNew: `Box::new(x)`, `Rc::new(x)`, `Arc::new(x)`: the value is made of its argument and nothing else.
+func isWrapNew(in *ir.Instr) bool {
+	if in.Op != ir.OpCall || in.Callee == nil || in.Callee.Kind != ir.CalleeStatic || len(in.Args) != 1 {
+		return false
+	}
+	switch in.Callee.Symbol {
+	case "std::boxed::Box::new", "std::rc::Rc::new", "std::sync::Arc::new":
+		return true
+	}
+	return false
+}
+
+// isBoxedFnCall is a call of a function that a `Box<dyn FnMut(..)>`, `&dyn Fn(..)` and the like hold (`(self.f)(x)`): the
+// extractor names the impl of the box, which has no body, so the call is a static one to a function nobody has written.
+// The candidates of such a call are what flows to the receiver (resolveBoxedCalls).
+func isBoxedFnCall(c *ir.Callee) bool {
+	if c == nil || c.Kind != ir.CalleeStatic {
+		return false
+	}
+	switch c.Symbol {
+	case "std::ops::Fn::call", "std::ops::FnMut::call_mut", "std::ops::FnOnce::call_once":
+		return strings.Contains(string(c.Func), " as std::ops::Fn")
+	}
+	return false
 }
 
 func isDynamicClone(in *ir.Instr) bool {
@@ -474,12 +532,20 @@ func isCloneOfCallable(in *ir.Instr) bool {
 func isClosureField(f string) bool { return strings.Contains(f, "{closure#") }
 
 // field follows a field of the environment of a closure: what is stored to the field of that name.
-func (t *trace) field(name string, depth int) {
+//
+// A field of a struct of the program (`self.f` of a `Box<dyn FnMut>`) is the same: the stores to the field of that name of
+// the type of the object (those whose object has a type that is not told are the field's too), and only when the program is
+// closed: a struct that code outside what is read makes has a store that is not here.
+func (t *trace) field(f *ir.Func, form *irssa.Form, name string, obj irssa.Ref, depth int) {
+	typ := ""
 	if !isClosureField(name) {
-		t.stop(notUnknown)
-		return
+		if !t.n.closed {
+			t.stop(notUnknown)
+			return
+		}
+		typ = objType(f, form, obj)
 	}
-	fi := t.n.fieldInfo(name)
+	fi := t.n.fieldInfo(name, typ)
 	if fi.mutated || len(fi.stores) == 0 {
 		t.stop(notUnknown)
 		return
@@ -498,14 +564,100 @@ func (t *trace) field(name string, depth int) {
 	}
 }
 
-// fieldInfo lists, for a field of the environment of a closure, the stores to it, and whether an address of it is
-// used to write (the field is then not only what the stores say).
-func (n *narrower) fieldInfo(name string) *fieldInfo {
+// fieldInfo lists, for a field (of the environment of a closure, or of a struct of the program of the type typ), the stores
+// to it, and whether an address of it is used to write (the field is then not only what the stores say). typ is empty for a
+// field of an environment (its name is its own) and for an object whose type is not known (every field of the name).
+func (n *narrower) fieldInfo(name, typ string) *fieldInfo {
 	n.indexFields()
-	if fi := n.fields[name]; fi != nil {
+	raw := n.fields[name]
+	if raw == nil {
+		return &fieldInfo{}
+	}
+	key := typedField{name, typ}
+	if fi := n.typed[key]; fi != nil {
 		return fi
 	}
-	return &fieldInfo{}
+	fi := &fieldInfo{mutated: raw.deep, deep: raw.deep, addrs: nil}
+	if n.typed == nil {
+		n.typed = map[typedField]*fieldInfo{}
+	}
+	n.typed[key] = fi
+	same := func(a stored, arg int) bool {
+		if typ == "" {
+			return true
+		}
+		f := n.r.fn(a.ref)
+		form := n.r.form(f)
+		if form == nil {
+			return true
+		}
+		t := objType(f, form, form.Operand(a.b, a.i, arg))
+		return t == "" || t == typ
+	}
+	for _, st := range raw.stores {
+		if same(st, 0) {
+			fi.stores = append(fi.stores, st)
+		}
+	}
+	for _, a := range raw.addrs {
+		if fi.deep {
+			break
+		}
+		if !same(a, 0) {
+			continue
+		}
+		fi.addrs = append(fi.addrs, a)
+		f := n.r.fn(a.ref)
+		form := n.r.form(f)
+		if form == nil {
+			fi.mutated = true
+			break
+		}
+		in := &f.Blocks[a.b].Instrs[a.i]
+		ref := irssa.Ref{Kind: irssa.RefInstr, Block: a.b, Index: a.i, Dst: 0}
+		if _, _, ok := n.aliasUses(f, form, ref, false); !ok && !sharedPointer(f, in) {
+			fi.mutated = true
+		}
+	}
+	return fi
+}
+
+type typedField struct{ name, typ string }
+
+// objType is the type of the object that a field is read from or written to, when the function says it: the type of the
+// variable (a reference is the type it refers to), or of the alloc that it is a copy of. Empty when it is not told.
+func objType(f *ir.Func, form *irssa.Form, ref irssa.Ref) string {
+	for n := 0; n < 8; n++ {
+		if ref.Kind != irssa.RefInstr {
+			return ""
+		}
+		in := &f.Blocks[ref.Block].Instrs[ref.Index]
+		if in.Op == ir.OpAlloc {
+			return string(in.Type)
+		}
+		if ref.Dst < len(in.Dsts) {
+			if id := in.Dsts[ref.Dst]; int(id) < len(f.Locals) {
+				if t := strings.TrimPrefix(strings.TrimPrefix(string(f.Locals[id].Type), "&"), "mut "); t != "" {
+					return t
+				}
+			}
+		}
+		if (in.Op == ir.OpCopy || in.Op == ir.OpConvert) && len(in.Args) == 1 {
+			ref = form.Operand(ref.Block, ref.Index, 0)
+			continue
+		}
+		return ""
+	}
+	return ""
+}
+
+func (n *narrower) fieldOf(name string) *fieldInfo {
+	fi := n.fields[name]
+	if fi == nil {
+		fi = &fieldInfo{}
+		n.fields[name] = fi
+	}
+	return fi
 }
 
 func (n *narrower) indexFields() {
@@ -514,40 +666,20 @@ func (n *narrower) indexFields() {
 	}
 	n.indexed = true
 	ir.Walk(n.r.src, func(ref ir.Ref, f *ir.Func) {
-		var form *irssa.Form
 		for bi := range f.Blocks {
 			for ii := range f.Blocks[bi].Instrs {
 				in := &f.Blocks[bi].Instrs[ii]
 				switch {
-				case in.Op == ir.OpFieldStore && isClosureField(in.Field):
-					fi := n.fields[in.Field]
-					if fi == nil {
-						fi = &fieldInfo{}
-						n.fields[in.Field] = fi
-					}
+				case in.Op == ir.OpFieldStore && in.Field != "":
+					fi := n.fieldOf(in.Field)
 					fi.stores = append(fi.stores, stored{ref, bi, ii})
-				case in.Op == ir.OpAddrOf && len(in.Path) >= 1 && in.Path[len(in.Path)-1].Kind == ir.StepField && isClosureField(in.Path[len(in.Path)-1].Field):
-					name := in.Path[len(in.Path)-1].Field
-					fi := n.fields[name]
-					if fi == nil {
-						fi = &fieldInfo{}
-						n.fields[name] = fi
-					}
+				case in.Op == ir.OpAddrOf && len(in.Path) >= 1 && in.Path[len(in.Path)-1].Kind == ir.StepField && in.Path[len(in.Path)-1].Field != "":
+					fi := n.fieldOf(in.Path[len(in.Path)-1].Field)
 					if len(in.Path) != 1 {
-						fi.mutated = true
+						fi.deep = true
 						continue
 					}
-					if form == nil {
-						form = n.r.form(f)
-					}
-					if form == nil {
-						fi.mutated = true
-						continue
-					}
-					ref := irssa.Ref{Kind: irssa.RefInstr, Block: bi, Index: ii, Dst: 0}
-					if _, _, ok := n.aliasUses(f, form, ref, false); !ok && !sharedPointer(f, in) {
-						fi.mutated = true
-					}
+					fi.addrs = append(fi.addrs, stored{ref, bi, ii})
 				}
 			}
 		}
@@ -643,7 +775,7 @@ func (n *narrower) aliasUses(f *ir.Func, form *irssa.Form, start irssa.Ref, allo
 							changed = true
 						}
 					case ir.OpCall:
-						if !(k == 0 && (isFnCall(in.Callee) || isCloneOfCallable(in))) {
+						if !(k == 0 && (isFnCall(in.Callee) || isBoxedFnCall(in.Callee) || isCloneOfCallable(in) || isIterNext(in))) {
 							return nil, nil, false
 						}
 					default:
