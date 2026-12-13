@@ -8,7 +8,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 380,
-          "control_ok": 407
+          "control_ok": 410
         },
         "calls": {
           "silent_miss": 0,
@@ -23,7 +23,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 161,
-          "control_ok": 182
+          "control_ok": 183
         }
       },
       "mpsc:ret": {
@@ -32,7 +32,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 205,
-          "control_ok": 211
+          "control_ok": 213
         },
         "calls": {
           "silent_miss": 0,
@@ -47,9 +47,9 @@
         "flow": {
           "silent_miss": 0,
           "false_positive": 0,
-          "match": 94,
-          "match_caveat": 286,
-          "control_ok": 407
+          "match": 103,
+          "match_caveat": 277,
+          "control_ok": 410
         },
         "calls": {
           "silent_miss": 0,
@@ -62,9 +62,9 @@
         "flow_default": {
           "silent_miss": 0,
           "false_positive": 0,
-          "match": 94,
-          "match_caveat": 67,
-          "control_ok": 182
+          "match": 103,
+          "match_caveat": 58,
+          "control_ok": 183
         }
       },
       "scope:ret": {
@@ -73,7 +73,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 205,
-          "control_ok": 211
+          "control_ok": 213
         },
         "calls": {
           "silent_miss": 0,
@@ -88,9 +88,9 @@
         "flow": {
           "silent_miss": 0,
           "false_positive": 0,
-          "match": 220,
-          "match_caveat": 160,
-          "control_ok": 407
+          "match": 235,
+          "match_caveat": 145,
+          "control_ok": 410
         },
         "calls": {
           "silent_miss": 0,
@@ -103,9 +103,9 @@
         "flow_default": {
           "silent_miss": 0,
           "false_positive": 0,
-          "match": 94,
-          "match_caveat": 67,
-          "control_ok": 182
+          "match": 103,
+          "match_caveat": 58,
+          "control_ok": 183
         }
       },
       "thread:ret": {
@@ -114,7 +114,7 @@
           "false_positive": 0,
           "match": 0,
           "match_caveat": 205,
-          "control_ok": 211
+          "control_ok": 213
         },
         "calls": {
           "silent_miss": 0,

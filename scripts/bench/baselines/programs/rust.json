@@ -50,8 +50,8 @@
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
-        "match_caveat": 12,
+        "match": 3,
+        "match_caveat": 9,
         "control_ok": 0
       },
       "calls": {
@@ -142,8 +142,8 @@
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
-        "match_caveat": 7,
+        "match": 2,
+        "match_caveat": 5,
         "control_ok": 3
       },
       "calls": {
