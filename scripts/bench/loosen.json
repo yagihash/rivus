@@ -455,6 +455,6 @@
     "from": 1,
     "to": 2,
     "pr": 1244,
-    "reason": "配列の要素を区別して `container_element_imprecision` の注が外れ、もとからある fmt::LowerHex の長さの誤検出が注なしの分類になった(同じ要素の区別で LowerHex の whole・derived の 2 行は match_caveat から match に上がった)。これは value_dependent の行で、G21 の計画で直さないと決めた形(長さは値で決まる)。範囲の切り出しだけに絞った注が要り、ほかの match を下げるので入れない。ユーザーが 2026-12-13 に承認、#1244"
+    "reason": "配列の要素を区別して `container_element_imprecision` の注が外れ、もとからある fmt::LowerHex の長さの誤検出が注なしの分類になった(同じ要素の区別で LowerHex の whole・derived の 2 行は match_caveat から match に上がった)。これは value_dependent の行で、G21 の計画で直さないと決めた形(長さは値で決まる)。範囲の切り出しだけに絞った注が要り、ほかの match を下げるので入れない。operator が 2026-12-13 に決めた(ユーザーから緩めの判断を任されている)、#1244"
   }
 ]
