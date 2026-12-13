@@ -98,15 +98,15 @@ check "dashed segment across the boundary" "$(grep -o '<line class="ln cut"' "$t
 check "mark of the boundary in the trend (at the latest point: ends at the point)" "$(grep -o 'class="cutlab end" style="left:100%' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 check "no polyline across the boundary" "$(grep -o '<polyline class="ln"' "$t/site6/index.html" | wc -l | tr -d ' ')" 0
 # The label of the boundary at the latest point must not cover the .lab of the point before it, and must stay inside the .tg (the card has p.sub right above it).
-# There is no browser here, so the boxes are computed from the styles (percent of the plot) for a narrow plot (300 px wide) and the sizes of site.css, which are read from it:
+# There is no browser here, so the boxes are computed from the styles (percent of the plot) for a narrow plot (300 px wide, so the height of .tg of @media (max-width: 760px)) and the sizes of site.css, which are read from it:
 # 14px text, 5 full-width characters (70px), 8.5px a digit, .lab and .cutlab.end lifted by their translateY, the plot starting at the top of .in.
 # .now is not in the plot but in its own column on the right (.lc), so it cannot meet the label in x.
-# The fixture is 13 points (12 intervals, 8.3% of the plot each, the narrowest the label is drawn at), the highest of them at the start, and the latest two both high (5, 5, the top 6):
+# The fixture is 13 points (12 intervals, 8.3% of the plot each, the narrowest the label is drawn at), the highest of them near the start, and the latest two both high (5, 5, the top 6):
 # the label of the boundary at the midpoint of the last interval (before the fix) lands on the .lab of the point before; above the higher point it does not.
 css=scripts/ci/pages/site.css
 inTop=$(sed -n 's/^\.trend \.tg \.in {[^}]*top: \([0-9]*\)px.*/\1/p' "$css")
 inBottom=$(sed -n 's/^\.trend \.tg \.in {[^}]*bottom: \([0-9]*\)px.*/\1/p' "$css")
-tgH=$(sed -n 's/^\.trend \.tg {[^}]*[^-]height: \([0-9]*\)px.*/\1/p' "$css" | head -1)
+tgH=$(sed -n 's/^@media (max-width: 760px) {[^}]*\.trend \.tg { height: \([0-9]*\)px.*/\1/p' "$css")
 labLift=$(sed -n 's/^\.trend \.tg \.lab {.*calc(-100% - \([0-9]*\)px).*/\1/p' "$css")
 endLift=$(sed -n 's/^\.trend \.tg \.cutlab\.end {.*calc(-100% - \([0-9]*\)px).*/\1/p' "$css")
 [ -n "$inTop" ] && [ -n "$inBottom" ] && [ -n "$tgH" ] && [ -n "$labLift" ] && [ -n "$endLift" ] || die "the sizes of the trend are not in site.css (in $inTop/$inBottom, tg $tgH, lab $labLift, end $endLift)"
