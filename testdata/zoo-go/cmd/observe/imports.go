@@ -59,6 +59,7 @@ import (
 	_ "zoo/cells/conv/char_replace"
 	_ "zoo/cells/conv/char_reverse"
 	_ "zoo/cells/conv/char_rune_slice"
+	_ "zoo/cells/conv/errors_unwrap"
 	_ "zoo/cells/conv/exec_output_echo"
 	_ "zoo/cells/conv/struct_field_boxed"
 	_ "zoo/cells/conv/struct_field_deep"
