@@ -517,8 +517,10 @@ func fieldPrefix(rel string) string {
 }
 
 // copiedOnly says that the element got into the cell by copies only: every reason on the way back to the parameter is a
-// plain step (a return, a copy, a phi, a load, a store, a closure capture, a conversion of a value to a type of the same shape
-// (a named map type to its map), a call that was read from a summary), none is a model, an unmodeled call or the like, which carry the whole of what they read into one cell.
+// plain step (a return, a copy, a phi, a load, a store, a call that was read from a summary), and, in Go only (isGoFuncID), a
+// closure capture and any conversion (`convert`: the conversions are not told apart by their step, so a conversion to an
+// interface or between a string and a byte slice counts too). None is a model, an unmodeled call or the like, which carry the
+// whole of what they read into one cell.
 func (s *state) copiedOnly(l Loc, e Elem) bool {
 	cur := ref{l, e}
 	for n := 0; n < maxPathSteps; n++ {
