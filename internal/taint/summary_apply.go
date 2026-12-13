@@ -369,8 +369,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				}
 				if x.From != nil && hasElementSegment(oe.E.Path()) && foundIsElement(*x.From) {
 					// the callee reads any element ("[]") of what it was given, and the caller has the cell of one element ("[k]"): the
-					// element is any of them, a union (withContainerNote); the hop is a copy, because the call shares its own
-					// (fixed case: testdata/rust-flow/src/container_note.rs, any_element_of_one)
+					// element is any of them, a union (withContainerNote); the hop is a copy, because the call shares its own.
+					// fixed case: testdata/rust-flow/src/container_note.rs, any_element_of_one
 					c := *w
 					c.rare = w.copyRare()
 					w = s.withContainerNote(&c, "/[]", "", "")
@@ -544,7 +544,7 @@ func onlyContainerNotes(notes []*Uncertainty) bool {
 }
 
 // copiedOnly says that the element got into the cell by copies only: every reason on the way back to the parameter is a
-// plain step (a return, a copy, a phi, a load, a store, an `append`, a call that was read from a summary), and, in Go only (isGoFuncID), a
+// plain step (a return, a param, a copy, a phi, a load, a read field, a store, an `append`, a call that was read from a summary), and, in Go only (isGoFuncID), a
 // closure capture and any conversion (`convert`: the conversions are not told apart by their step, so a conversion to an
 // interface or between a string and a byte slice counts too). In Go only, a hop whose notes are all container_element_imprecision
 // is still plain (onlyContainerNotes): the note says the elements are not told apart, not that the fields of one are mixed. None
