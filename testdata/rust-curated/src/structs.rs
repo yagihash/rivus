@@ -70,17 +70,18 @@ impl Emitter {
 
 pub fn emitter_flow() {
     let mut e = Emitter::new();
-    e.on(Box::new(|s| sink(s))); // @sink(emit)
-    e.emit(&source()); // @source(emit) @miss(silent)
+    e.on(Box::new(|s| sink(s))); // @sink(emit) @noisy(1)
+    e.emit(&source()); // @source(emit)
 }
 
-// two emitters: the subscriber of one is not called by the other
+// two emitters: the subscriber of one is not called by the other, but the subscribers that are put in a list of that field
+// are the callees of the calls of its elements, whichever object holds them, so each emitter calls the other's subscriber too
 pub fn emitter_two() {
     let mut e1 = Emitter::new();
     let mut e2 = Emitter::new();
-    e1.on(Box::new(|s| sink(s))); // @sink(emit-two)
-    e2.on(Box::new(|s| sink(s))); // @sink(none)
-    e1.emit(&source()); // @source(emit-two) @miss(silent)
+    e1.on(Box::new(|s| sink(s))); // @sink(emit-two) @noisy(1)
+    e2.on(Box::new(|s| sink(s))); // @sink(none) @fp
+    e1.emit(&source()); // @source(emit-two)
     e2.emit("const");
 }
 
