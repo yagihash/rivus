@@ -13,3 +13,8 @@ sinks:
     category: test
   - symbol: rust_flow::sink_str
     category: test
+
+# A library call that writes into a cell of the container it is given (the shape of a std model that keeps keys and values apart): model_cell_move.rs
+propagators:
+  - symbol: rust_flow::model_cell_move::cell_put
+    flows: [{from: arg1, to: "arg0[]"}]
