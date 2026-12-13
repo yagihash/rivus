@@ -151,10 +151,14 @@ func addressStaysIn(uses map[*sg.Value][]*sg.Instr, v *sg.Value) bool {
 	return true
 }
 
-// strongCallee (Rust only, like bodilessStaticCall) is the function that a static call of the project reaches with its arguments in step with its parameters, or nil.
+// strongCallee is the function that a plain static call of the project reaches with its arguments in step with its parameters, or nil.
+// A `go` or `defer` call does not run where the instruction is, so it is neither a write nor a read at that point.
 func (s *state) strongCallee(u *sg.Instr) *sg.Func {
 	c := u.Callee
-	if !s.eng.prog.HasEnv || c == nil || c.Kind != ir.CalleeStatic || u.Static == nil || len(u.Bindings) > 0 {
+	if c == nil || c.Kind != ir.CalleeStatic || u.Static == nil || len(u.Bindings) > 0 {
+		return nil
+	}
+	if u.IR != nil && (u.IR.Go || u.IR.Defer) {
 		return nil
 	}
 	f := u.Static
@@ -183,7 +187,20 @@ func (s *state) callKeepsAddress(u *sg.Instr, x *sg.Value) bool {
 	if at < 0 || !pointerLike(f.Params[at]) {
 		return false
 	}
-	return addressStaysIn(useIndexOf(f), f.Params[at])
+	if !addressStaysIn(useIndexOf(f), f.Params[at]) {
+		return false
+	}
+	if s.eng.prog.HasEnv {
+		return true
+	}
+	// Outside Rust a callee that keeps the address but overwrites nothing of it (`func keep(p *T) { _ = p }`) is not where the cell is
+	// read or written, so the call would hide a read of it: only a callee that overwrites a place of this parameter stands for the cell.
+	for _, pl := range s.eng.strongPlacesOf(f) {
+		if pl.param == at {
+			return true
+		}
+	}
+	return false
 }
 
 // initStrongCall adds the call as a strong write of each place of a cell that its callee overwrites.

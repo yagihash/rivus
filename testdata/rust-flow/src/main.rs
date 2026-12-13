@@ -2,6 +2,7 @@ mod assign_op;
 mod coroutine;
 mod derive_clone;
 mod elem_const;
+mod event_bus;
 mod elem_field;
 mod elem_other_field;
 mod fmt_dyn;
@@ -139,4 +140,16 @@ fn main() {
     elem_const::string_second();
     elem_const::string_first_clean();
     elem_const::index_mut_written();
+    event_bus::vec_push_other_field();
+    event_bus::vec_macro_other_field();
+    event_bus::box_new_other_field();
+    event_bus::channel_other_field();
+    event_bus::vec_push_same_field();
+    event_bus::channel_same_field();
+    event_bus::array_literal_other_field_clean();
+    event_bus::function_builds_other_field_clean();
+    event_bus::guard_field();
+    event_bus::guard_vec();
+    event_bus::guard_list();
+    event_bus::dyn_every_impl();
 }
