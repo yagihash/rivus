@@ -34,8 +34,17 @@ func runCaseDeps(t testing.TB, name string) *Result {
 	return l.engine(l.sites(rules), rules, DefaultOptions()).Run()
 }
 
+<<<<<<< HEAD
 func sinkLines(res *Result) map[string]int {
 	n := map[string]int{}
+=======
+// An iter.Seq that the standard library makes (maps.Keys, maps.Values) and another function of it reads (slices.Sorted,
+// slices.Collect) is called, as seq(yield), in a dependency that the closure's captured map does not reach: the flows
+// from the map to the result are missed and the run says nothing. This pins the state before the fix (the cause is in
+// the comment of testdata/go/cases/seqstd); the fix of the captured values turns SortedKeys and SortedValues into findings, and leaves CollectValuesPtr missed (a different cause: see the comment of the case).
+func TestStdSeqReadInStdIsSilentToday(t *testing.T) {
+	res := runCaseDeps(t, "seqstd")
+>>>>>>> cage/00481-fearless-urchin/1
 	for _, f := range res.Findings {
 		n[f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]]++
 	}

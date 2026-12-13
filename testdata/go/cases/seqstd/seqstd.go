@@ -6,6 +6,9 @@
 // The closure of maps.Keys is made in the standard library, which is read as a dependency. It carries what it captured
 // like a closure of the project (internal/taint/capcells.go: capCellsOn), so the call seq(yield) in slices.AppendSeq
 // binds the map. Only a run that reads the dependencies shows it (seqstd_test.go).
+//
+// CollectValuesPtr is another cause: it stays missed (the write through an element that slices.Collect gives back does
+// not reach the value of the map; the cause is not settled).
 package seqstd
 
 import (
