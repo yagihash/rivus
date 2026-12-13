@@ -191,6 +191,19 @@ func joinSummaries(old, cur *Summary) *Summary {
 		out.CharStopped = append(out.CharStopped, CharStop{p, f})
 	}
 	sort.Slice(out.CharStopped, func(i, j int) bool { return out.CharStopped[i].Param < out.CharStopped[j].Param })
+	numStopped := map[int]string{}
+	for _, sum := range []*Summary{old, cur} {
+		out.SinkInside = out.SinkInside || sum.SinkInside
+		for _, c := range sum.NumberStopped {
+			if f, ok := numStopped[c.Param]; !ok || c.Func < f {
+				numStopped[c.Param] = c.Func
+			}
+		}
+	}
+	for p, f := range numStopped {
+		out.NumberStopped = append(out.NumberStopped, CharStop{p, f})
+	}
+	sort.Slice(out.NumberStopped, func(i, j int) bool { return out.NumberStopped[i].Param < out.NumberStopped[j].Param })
 	out.Sig = out.signature()
 	return out
 }

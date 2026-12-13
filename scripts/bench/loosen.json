@@ -568,17 +568,6 @@
   {
     "file": "combos/rust-async.json",
     "lang": "rust:async",
-    "program": "scope",
-    "side": "flow_default",
-    "metric": "silent_miss",
-    "from": 0,
-    "to": 7,
-    "pr": 1237,
-    "reason": "scope をモデルにして assumed_call/unmodeled_library_call の注が消え、thread と同じ numeric_stop(key() の per-character read で止まる)が、注の無い行として見えるようになった(thread の同じ 7 行と同じ原因。uncertain_miss 7 → silent_miss 7)。ユーザーが 2026-12-13 04:5x JST に承認、#1237"
-  },
-  {
-    "file": "combos/rust-async.json",
-    "lang": "rust:async",
     "program": "scope:ret",
     "side": "calls",
     "metric": "implicit_no_edge",
@@ -870,5 +859,27 @@
     "to": 3136,
     "pr": 1246,
     "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、ext の関数の呼びの辺が正解に無い辺(extra)として数えられる(同じ変更で pkg の calls の silent_miss は 540→0・226→0)。ユーザーが 2026-12-13 に承認、#1246"
+  },
+  {
+    "file": "std/dart.json",
+    "lang": "dart",
+    "program": "collections",
+    "side": "part",
+    "metric": "match",
+    "from": 1,
+    "to": 0,
+    "pr": 1245,
+    "reason": "rivus-bench v0.38.0 で implicit に再分類された行が、match から implicit_reported に移った(rivus の動きは変わらない)。ユーザーが 2026-12-13 に承認、#1245"
+  },
+  {
+    "file": "std/go.json",
+    "lang": "go",
+    "program": "strings",
+    "side": "part",
+    "metric": "match",
+    "from": 3,
+    "to": 2,
+    "pr": 1245,
+    "reason": "rivus-bench v0.38.0 で implicit に再分類された行が、match から implicit_reported に移った(rivus の動きは変わらない)。ユーザーが 2026-12-13 に承認、#1245"
   }
 ]
