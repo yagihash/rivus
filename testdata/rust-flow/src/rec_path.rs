@@ -1,5 +1,5 @@
 // A struct that goes through a function that returns its parameter: the field that holds the source is read (flows), and the other
-// field is read (no flow; the line marked fp is what rivus reports today: the path of the field is lost in the result of the call).
+// field is read (no flow).
 use crate::{sink, source};
 
 pub struct Rec {
@@ -18,5 +18,5 @@ pub fn id_name() {
 
 pub fn id_other() {
     let r = id(Rec { name: source(), tag: 0 });
-    sink(r.tag); // @sink(none) @fp
+    sink(r.tag); // @sink(none)
 }

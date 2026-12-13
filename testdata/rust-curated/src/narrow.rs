@@ -63,7 +63,7 @@ pub fn through_field() {
 pub fn other_closure_of_the_type() {
     let b = Pb(String::from("constant"));
     let g = |x: &Pb| {
-        sink(&x.0); // @sink(none) @fp
+        sink(&x.0); // @sink(none)
     };
     g(&b);
 }

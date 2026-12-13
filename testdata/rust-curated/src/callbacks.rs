@@ -85,7 +85,7 @@ fn fire(h: &Handler) {
 }
 
 pub fn boxed() {
-    let a = source(); // @source(boxed) @miss(silent)
+    let a = source(); // @source(boxed)
     let h = make_handler(a);
     fire(&h);
 }

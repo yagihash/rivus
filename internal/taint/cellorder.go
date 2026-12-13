@@ -73,7 +73,7 @@ type killKey struct {
 // initOrder finds the cells whose reads look at the order. Called once the locations are final.
 func (s *state) initOrder() {
 	s.order = nil
-	if s.eng.prog.HasExceptions || len(s.fn.Blocks) > maxOrderBlocks {
+	if len(s.fn.Blocks) > maxOrderBlocks {
 		return
 	}
 	for _, b := range s.fn.Blocks {
@@ -100,6 +100,16 @@ func (s *state) initOrder() {
 			// the alloc of a map that goir/mapelem.go says is touched only by this function's lookups and updates (Index 1: the
 			// map is held in a variable, so its address is stored, but no other code reads or writes it)
 			if s.addressStays(in.Dsts[0]) || (in.IR != nil && in.IR.Elem == 1 && !isDartFunc(s.fn.ID)) {
+				if cells == nil {
+					cells = map[Root]*cellWrites{}
+				}
+				cells[own(in.Dsts[0])] = &cellWrites{}
+			}
+		}
+	}
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if s.dartObjectCall(in) && s.addressStays(in.Dsts[0]) {
 				if cells == nil {
 					cells = map[Root]*cellWrites{}
 				}

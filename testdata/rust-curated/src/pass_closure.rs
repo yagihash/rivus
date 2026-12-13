@@ -27,12 +27,12 @@ pub fn ret_clean() {
 // the callback is given the value: it reaches the sink inside the closure
 pub fn arg_a() {
     let a = source(); // @source(arg-a)
-    fire_and_forget(a, |x| sink(&x)); // @sink(arg-a) @nosink(arg-b) @noisy(28)
+    fire_and_forget(a, |x| sink(&x)); // @sink(arg-a) @nosink(arg-b) @noisy(25)
 }
 
 pub fn arg_b() {
     let b = source(); // @source(arg-b)
-    fire_and_forget(b, |x| sink(&x)); // @sink(arg-b) @nosink(arg-a) @noisy(28)
+    fire_and_forget(b, |x| sink(&x)); // @sink(arg-b) @nosink(arg-a) @noisy(25)
 }
 
 // the helper calls the callback with a constant; the caller's source stays in the caller

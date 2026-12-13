@@ -96,6 +96,8 @@ type Engine struct {
 	dispatch sync.Map // *sg.Instr -> map[*sg.Func][]Guard
 	// strongPlaces caches strongPlacesOf by function.
 	strongPlaces sync.Map // *sg.Func -> []strongPlace
+	// ctorKept caches ctorKeepsThis by function.
+	ctorKept sync.Map // *sg.Func -> bool
 	// valueGuards is the same for the calls of function values (valueGuards).
 	valueGuards sync.Map // *sg.Instr -> map[string][]Guard
 	// applied is, for each call through an interface, a trait or a function value, the candidates that were applied (noteApplied).

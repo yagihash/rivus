@@ -1,0 +1,109 @@
+package valuecalls
+
+import (
+	"sort"
+	"strings"
+
+	"github.com/yagihash/rivus/internal/ir"
+)
+
+// A function that a struct holds (`f: Box<dyn FnMut(i64)>`, called `(self.f)(x)`) is called through the impl of the box,
+// which the extractor of Rust names and nobody has written: the call is a static one to a function with no body, and
+// the analysis can only say that the library call is not modelled. What flows to the receiver is what the narrowing of
+// Fn::call follows (narrow.go: the fields of the structs of the program, `Box::new` and the parameters whose callers are
+// all known), so the call is given those closures as its candidates, as a call through a type parameter has. When the walk
+// cannot follow the value (an address that is given away, a list, a store that is not a function) the call is left as it
+// was: the unmodelled call, with its uncertainty, which is never quieter than a resolved one.
+
+// resolveBoxedCalls makes the calls that the walk has followed into calls of the closures that it found.
+func (n *narrower) resolveBoxedCalls(sites []*callSite) {
+	type resolved struct {
+		site callSite
+		nr   boxedNarrowing
+	}
+	var done []resolved
+	for _, c := range sites {
+		in := &n.r.fn(c.ref).Blocks[c.b].Instrs[c.i]
+		if f, _ := ir.Get(n.r.src, in.Callee.Func); f != nil {
+			continue // an impl that is written in the program is read, not guessed
+		}
+		if nr := n.decideBoxed(c, in); nr != nil {
+			done = append(done, resolved{*c, *nr})
+		}
+	}
+	for _, d := range done {
+		fn := n.r.fn(d.site.ref)
+		c := fn.Blocks[d.site.b].Instrs[d.site.i].Callee
+		c.Kind = ir.CalleeDynamic
+		c.Func = ""
+		c.Candidates = d.nr.keep
+		c.NarrowedFrom = d.nr.from
+		c.NarrowBasis = d.nr.basis
+		c.NarrowFrom = d.nr.fromText
+		c.CandParam = d.nr.param
+		c.RecvBox = true
+		ir.Update(n.r.src, d.site.ref, fn, d.site.b, d.site.i)
+	}
+}
+
+type boxedNarrowing struct {
+	keep     []ir.FuncID
+	from     int
+	basis    string
+	fromText string
+	param    map[ir.FuncID]int
+}
+
+func (n *narrower) decideBoxed(c *callSite, in *ir.Instr) *boxedNarrowing {
+	cfn := n.r.fn(c.ref)
+	form := n.r.form(cfn)
+	if form == nil {
+		return nil
+	}
+	t := &trace{n: n, found: map[ir.FuncID]bool{}, seen: map[narrowSeen]bool{}, home: cfn, cur: -1, via: map[ir.FuncID]int{}}
+	t.origins(cfn, form.Operand(c.b, c.i, 0), 0)
+
+	if t.fail != "" || len(t.found) == 0 || len(t.found) > ir.NarrowOriginMost {
+		return nil
+	}
+	var keep []ir.FuncID
+	for id := range t.found {
+		f, _ := ir.Get(n.r.src, id)
+		// a closure takes its environment, then the arguments the call passes after the receiver; a function item or a closure
+		// of another shape is a value that is not called this way
+		if f == nil || !ir.IsClosureID(string(id)) || declared(f) != len(in.Args) {
+			return nil
+		}
+		keep = append(keep, id)
+	}
+	sort.Slice(keep, func(i, j int) bool { return keep[i] < keep[j] })
+	from := "the closure is made in the function"
+	if len(t.named) > 0 {
+		sort.Strings(t.named)
+		from = "the function given as " + strings.Join(dedup(t.named), ", ") + ", from the callers that pass it"
+	}
+	var param map[ir.FuncID]int
+	for _, id := range keep {
+		if p, ok := t.via[id]; ok && p >= 0 {
+			if param == nil {
+				param = map[ir.FuncID]int{}
+			}
+			param[id] = p
+		}
+	}
+	return &boxedNarrowing{keep: keep, from: n.closuresOfArity(len(in.Args)), basis: t.basis, fromText: from, param: param}
+}
+
+// closuresOfArity is how many closures of the program take as many parameters (the environment and the arguments): what a
+// call through a box was taken to reach before it was followed.
+func (n *narrower) closuresOfArity(arity int) int {
+	if n.arity == nil {
+		n.arity = map[int]int{}
+		ir.Walk(n.r.src, func(_ ir.Ref, f *ir.Func) {
+			if ir.IsClosureID(string(f.ID)) {
+				n.arity[declared(f)]++
+			}
+		})
+	}
+	return n.arity[arity]
+}
