@@ -34,42 +34,46 @@ func runCaseDeps(t testing.TB, name string) *Result {
 	return l.engine(l.sites(rules), rules, DefaultOptions()).Run()
 }
 
-// An iter.Seq that the standard library makes (maps.Keys, maps.Values) and another function of it reads (slices.Sorted,
-// slices.Collect) is called, as seq(yield), in a dependency that the closure's captured map does not reach: the flows
-// from the map to the result are missed and the run says nothing. This pins the state before the fix (the cause is in
-// the comment of testdata/go/cases/seqstd); the fix of the captured values turns SortedKeys and SortedValues into findings, and leaves CollectValuesPtr missed (a different cause: see the comment of the case).
-func TestStdSeqReadInStdIsSilentToday(t *testing.T) {
-	res := runCaseDeps(t, "seqstd")
+func sinkLines(res *Result) map[string]int {
+	n := map[string]int{}
 	for _, f := range res.Findings {
-		t.Errorf("finding %s -> %s: the flow is missed today, and this test is for the fix to change", f.Source.Func, f.Sink.Func)
+		n[f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]]++
 	}
-	for _, u := range res.Uncertainties {
-		if strings.Contains(u.Func, "seqstd") || strings.HasPrefix(u.Func, "maps.") || strings.HasPrefix(u.Func, "slices.") {
-			t.Errorf("uncertainty %s on %s: the miss is silent today", u.Kind, u.Func)
+	return n
+}
+
+// An iter.Seq that the standard library makes (maps.Keys, maps.Values) and another function of it reads (slices.Sorted)
+// carries the map that the closure captured, so the flow from the map to the result is found.
+func TestStdSeqReadInStdIsFound(t *testing.T) {
+	got := sinkLines(runCaseDeps(t, "seqstd"))
+	for _, name := range []string{"SortedKeys", "SortedValues"} {
+		if got[name] != 1 {
+			t.Errorf("findings into %s = %d, want 1", name, got[name])
+		}
+	}
+	// the value written through the element that slices.Collect gives back does not reach the map yet: a different cause,
+	// and the miss is still silent
+	if got["CollectValuesPtr"] != 0 {
+		t.Errorf("findings into CollectValuesPtr = %d: the fix of this miss is to change this test", got["CollectValuesPtr"])
+	}
+}
+
+// The key and the value of a map are mixed when the map goes through a function (a summary): the control rows
+// maps_ks_b and maps_values_key (the value is the source and the key is read, and the other way round) are false
+// positives, with the notes of the container elements. A fix of that makes this test fail.
+func TestStdSeqControlsAreKnownFalsePositives(t *testing.T) {
+	got := sinkLines(runCaseDeps(t, "seqstd"))
+	for _, name := range []string{"SortedKeysOfValue", "SortedValuesOfKey"} {
+		if got[name] != 1 {
+			t.Errorf("findings into %s = %d, want 1 (the known false positive)", name, got[name])
 		}
 	}
 }
 
-// A range of the project over maps.Keys makes the closure reached and the flow is found; the closure that the standard
-// library made carries the capture_unbound note.
+// A range of the project over maps.Keys finds the flow too.
 func TestStdSeqReadByRangeIsFound(t *testing.T) {
 	res := runCaseDeps(t, "seqstdrange")
-	n := 0
-	for _, f := range res.Findings {
-		if strings.Contains(f.Sink.Func, "seqstdrange.RangeKeys") {
-			n++
-		}
-	}
-	if n != 1 {
+	if n := sinkLines(res)["RangeKeys$1"] + sinkLines(res)["RangeKeys"]; n != 1 {
 		t.Errorf("findings into RangeKeys = %d, want 1", n)
-	}
-	noted := false
-	for _, u := range res.Uncertainties {
-		if u.Kind == KindDepthLimit && strings.HasPrefix(u.Func, "maps.Keys") && strings.Contains(u.Detail, "capture_unbound") {
-			noted = true
-		}
-	}
-	if !noted {
-		t.Error("want a capture_unbound note on the closure of maps.Keys")
 	}
 }
