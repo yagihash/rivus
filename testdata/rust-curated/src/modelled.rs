@@ -70,3 +70,23 @@ pub fn vec_append() {
     xs.append(&mut ys);
     sink(&xs[1]); // @sink(vec-append)
 }
+
+// `Vec::extend` (the row of `Extend::extend`) puts what the iterator yields into the receiver: the element that is
+// read back from the receiver is what the other vector held
+pub fn vec_extend() {
+    let mut xs = vec![String::new()];
+    let ys = vec![source()]; // @source(vec-extend)
+    xs.extend(ys);
+    sink(&xs[1]); // @sink(vec-extend)
+    // a vector that nothing was put into stays quiet
+    let zs = vec![String::new()];
+    sink(&zs[0]); // @sink(none)
+}
+
+// `HashMap::extend`: the pairs put into the receiver carry the tainted value
+pub fn hashmap_extend() {
+    let mut m: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let pairs = vec![(String::from("k"), source())]; // @source(hashmap-extend)
+    m.extend(pairs);
+    sink(&m["k"]); // @sink(hashmap-extend)
+}
