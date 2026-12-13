@@ -2,6 +2,7 @@ pub mod across;
 pub mod callbacks;
 pub mod capture;
 pub mod errors;
+pub mod fnlist;
 pub mod fnself;
 pub mod fnvalues;
 pub mod globalptr;
