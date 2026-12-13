@@ -1,6 +1,7 @@
 mod assign_op;
 mod coroutine;
 mod derive_clone;
+mod deref_field;
 mod drop_scrutinee;
 mod elem_const;
 mod event_bus;
@@ -37,6 +38,10 @@ pub fn sink_str(_v: String) {}
 
 fn main() {
     rec_path::id_name();
+    deref_field::read_same_field();
+    deref_field::read_other_field();
+    deref_field::write_same_field();
+    deref_field::write_other_field();
     rec_path::id_other();
     try_op::try_ok();
     try_op::try_err();

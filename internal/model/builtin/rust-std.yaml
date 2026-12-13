@@ -43,10 +43,14 @@ propagators:
     flows: [{from: args, to: result, alias: true}]
   - symbol: std::rc::Rc::clone
     flows: [{from: args, to: result, alias: true}]
+  # A type of the project that implements Deref says what its deref returns (`&self.0`: one field of it): the body is read, and the
+  # model, which would hand the whole of the argument to the result, is left to the types of std (Box, Rc, String) that have none.
   - symbol: std::ops::Deref::deref
     flows: [{from: args, to: result, alias: true}]
+    flows_unless_body: true
   - symbol: std::ops::DerefMut::deref_mut
     flows: [{from: args, to: result, alias: true}]
+    flows_unless_body: true
   - symbol: std::convert::AsRef::as_ref
     flows: [{from: args, to: result}]
   - symbol: std::convert::AsMut::as_mut

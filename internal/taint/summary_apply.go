@@ -245,7 +245,14 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		}
 		var byNames map[string]dstSet
 		var ptrCut map[Loc]bool
+		var retAlias []AliasOut // the places of the arguments that the result is (aliassum.go: the reference that a function hands back)
+		if o.Kind == OutResult && o.Path == "" && o.Index < len(cc.in.Dsts) {
+			retAlias = s.retAliasOuts(cc.in, sum, cc.in.Dsts[o.Index], o.Index)
+		}
 		for _, oe := range o.Elems {
+			if oe.E.Kind == Param && coveredByRetAlias(retAlias, oe.E) {
+				continue // the result is those very places: it reads their cells with the shape they have (computeLocs), not a copy flat at its root
+			}
 			if len(oe.Guards) > 0 && !info.feasible(oe.Guards) {
 				continue // the call passes constants that rule this flow out
 			}
