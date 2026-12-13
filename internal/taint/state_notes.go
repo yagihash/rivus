@@ -99,13 +99,12 @@ func (s *state) withContainerNote(w *why, read, from, to string) *why {
 // is any element of it. Where the cells below hold the elements apart ("[k]", elemidx.go), that is a read of any element that finds
 // them: a union of the elements, which has the container_element_imprecision note (withContainerNote has it for a read of "[]").
 func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
-	call := indexModelCall(in.Args[0])
-	if call == nil {
+	if indexModelCall(in.Args[0]) == nil {
 		return nil
 	}
 	for _, l := range src {
 		for _, f := range s.collect(l) {
-			if indexNoted(f, call) {
+			if foundIsElement(f) {
 				return s.pathNote(KindContainerImprecision, indexModelDetail, in.Pos)
 			}
 		}
@@ -113,11 +112,10 @@ func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
 	return nil
 }
 
-// indexNoted reports whether what an index call that a model stands for found has the note: it is in the cell of one element of a
-// container ("[k]"), or the container is a map, whose elements are told apart by the key and not by the cells (a map made of a
-// literal holds what the literal held, not apart).
-func indexNoted(f found, call *sg.Instr) bool {
-	return foundIsElement(f) || (len(call.Args) > 0 && call.Args[0] != nil && isMapType(call.Args[0].Type))
+// mapMadeOfElements reports whether the call makes a map (Rust's `HashMap::from([(k, v), ..])`) of what it found in the cells of
+// the elements of an array: the map holds them in one place, so the elements are not told apart from here on.
+func mapMadeOfElements(in *sg.Instr, f found) bool {
+	return in.Callee != nil && in.Callee.Symbol == "std::convert::From::from" && len(in.Dsts) > 0 && isMapType(in.Dsts[0].Type) && foundIsElement(f)
 }
 
 // isMapType reports whether the type is a map of Rust's std (HashMap, BTreeMap), or a reference to one.

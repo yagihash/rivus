@@ -449,7 +449,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 						wm = s.withCutNote(wm, f.Cell.Root, f.E.Path(), -1, "read")
 					}
 					wm.setModel(mref)
-					if viaIndex != nil && indexNoted(f, viaIndex) {
+					if (viaIndex != nil && foundIsElement(f)) || mapMadeOfElements(cc.in, f) {
 						wm = s.withContainerNote(wm, "/[]", "", "") // any element of what the index call handed back
 					}
 					if to.Cell != "" {
