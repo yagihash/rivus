@@ -8,6 +8,7 @@ mod elem_field;
 mod elem_other_field;
 mod event_bus;
 mod fmt_dyn;
+mod fn_captured;
 mod fn_field;
 mod fn_list;
 mod fn_vec;
