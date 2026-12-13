@@ -18,6 +18,8 @@ func TestConstKeySegEscapesControlCharacters(t *testing.T) {
 		"a\x00b":   "[=s:a%00b]",
 		"a\x7fb":   "[=s:a%7Fb]",
 		"a\nb\tc":  "[=s:a\nb\tc]",
+		"\xff":     "[=s:\xff]",
+		"\xfe":     "[=s:\xfe]",
 	} {
 		if got := seg(in); got != want {
 			t.Errorf("constKeySeg(%q) = %q, want %q", in, got, want)

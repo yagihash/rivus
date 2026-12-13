@@ -54,12 +54,13 @@ func constKeySeg(v *sg.Value) string {
 	// the key is text of the analysed program and the path may reach output and logs: control characters (but newline and
 	// tab) are written as %XX the same way
 	var sb strings.Builder
-	for _, r := range text {
-		if r < 0x20 && r != '\n' && r != '\t' || r == 0x7f {
-			fmt.Fprintf(&sb, "%%%02X", r)
+	// by byte, not by rune: a byte that is not UTF-8 must stay itself, not become U+FFFD (two keys would be one cell)
+	for i := 0; i < len(text); i++ {
+		if c := text[i]; c < 0x20 && c != '\n' && c != '\t' || c == 0x7f {
+			fmt.Fprintf(&sb, "%%%02X", c)
 			continue
 		}
-		sb.WriteRune(r)
+		sb.WriteByte(text[i])
 	}
 	text = sb.String()
 	return keySegPrefix + kind + text + "]"
