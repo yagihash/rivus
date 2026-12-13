@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/yagihash/rivus/internal/constcmp"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -694,10 +695,6 @@ func evalCond(v *sg.Value, env map[int]constant.Value) (bool, bool) {
 	return constant.BoolVal(val), true
 }
 
-var comparisons = map[string]token.Token{
-	"==": token.EQL, "!=": token.NEQ, "<": token.LSS, "<=": token.LEQ, ">": token.GTR, ">=": token.GEQ,
-}
-
 func evalValue(v *sg.Value, env map[int]constant.Value, depth int) (constant.Value, bool) {
 	if depth > 8 {
 		return nil, false
@@ -740,32 +737,13 @@ func evalValue(v *sg.Value, env map[int]constant.Value, depth int) (constant.Val
 			}
 		}
 	case ir.OpBinop:
-		if op, ok := comparisons[in.IR.Operator]; ok {
+		if op, ok := constcmp.Operators[in.IR.Operator]; ok {
 			l, ok1 := evalValue(in.Args[0], env, depth+1)
 			r, ok2 := evalValue(in.Args[1], env, depth+1)
-			if ok1 && ok2 && comparable(l, op, r) {
+			if ok1 && ok2 && constcmp.Comparable(l, op, r) {
 				return constant.MakeBool(constant.Compare(l, op, r)), true
 			}
 		}
 	}
 	return nil, false
-}
-
-// comparable reports whether go/constant can compare the two values: it
-// takes no mixed kinds (an int against a string) and no order on bools.
-// Anything else is left undecided.
-func comparable(l constant.Value, op token.Token, r constant.Value) bool {
-	lk, rk := l.Kind(), r.Kind()
-	numeric := func(k constant.Kind) bool { return k == constant.Int || k == constant.Float }
-	switch {
-	case numeric(lk) && numeric(rk):
-		return true
-	case lk != rk:
-		return false
-	case lk == constant.Bool:
-		return op == token.EQL || op == token.NEQ
-	case lk == constant.String:
-		return true
-	}
-	return false
 }
