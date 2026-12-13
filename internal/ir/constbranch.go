@@ -16,7 +16,9 @@ var pruneLangs = map[string]bool{"go": true, "dart": true}
 // when its condition is a local that is written once in the function, by a constant bool, by `!`, or by a comparison of
 // constants of one kind (`==`, `!=`, `<`, `<=`, `>`, `>=` on ints and strings, `==` and `!=` on bools), built from such
 // locals. A parameter, a field, a call result, a local that is written more than once and anything that go/constant
-// cannot compare keeps the branch. The function is returned as it is when nothing is cut, and is never changed in place
+// cannot compare keeps the branch. Which operators appear depends on the language: Dart's String has no `<`, so the string
+// order comparisons come only from Go; a Dart local that a closure captures and assigns is a cell, read by a load, and keeps
+// the branch. The function is returned as it is when nothing is cut, and is never changed in place
 // (other layers read the same one). The numbers of the blocks and of the instructions in a block that stays do not move.
 func PruneConstBranches(f *Func) *Func {
 	if f == nil || !pruneLangs[LangOf(f.ID)] {
