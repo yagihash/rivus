@@ -61,3 +61,12 @@ pub fn write_fmt_string() {
     write!(s, "{}", source()).unwrap(); // @source(write-fmt-string)
     sink(&s); // @sink(write-fmt-string)
 }
+
+// `Vec::append` moves what the other vector holds into this one (the row of the standard library): the element that is
+// read back from the receiver is what the other vector held
+pub fn vec_append() {
+    let mut xs = vec![String::new()];
+    let mut ys = vec![source()]; // @source(vec-append)
+    xs.append(&mut ys);
+    sink(&xs[1]); // @sink(vec-append)
+}
