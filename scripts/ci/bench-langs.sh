@@ -28,7 +28,11 @@ else
       scripts/bench/baselines/*/rust*.json) rust=1 ;;
       scripts/bench/baselines/*/go*.json) go=1 ;;
       extractor/*) ;; # another extractor directory: no bench
-      go.mod | go.sum | Makefile | cmd/* | internal/* | scripts/* | make/* | testdata/* | .github/workflows/ci.yml) go=1 dart=1 rust=1 ;;
+      go.mod | go.sum | Makefile | cmd/* | internal/* | scripts/* | make/* | testdata/* | .github/workflows/ci.yml | .github/workflows/pages.yml) go=1 dart=1 rust=1 ;;
+      # what no bench reads (the other workflows and settings, the documents, the skills)
+      .github/* | README.md | */README.md | CHANGELOG.md | LICENSE | renovate.json | skills/* | docs/*) ;;
+      # a path that is not known (a new top-level directory ...) runs every language
+      *) go=1 dart=1 rust=1 ;;
     esac
   done
   # a list that was empty (a failed `git diff`) is not "nothing changed"

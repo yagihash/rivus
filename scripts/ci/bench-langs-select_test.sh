@@ -21,6 +21,9 @@ want '["go","dart","rust"]' testdata/ir/a.json
 want '["go","dart","rust"]' testdata/zoo/a
 want '["go","dart","rust"]' scripts/bench/loosen.json
 want '["go","dart","rust"]' .github/workflows/ci.yml
+want '["go","dart","rust"]' pkg/a.go
+want '["go","dart","rust"]' .github/workflows/pages.yml
+want '[]' .github/workflows/tagpr.yml renovate.json CHANGELOG.md skills/x/SKILL.md
 want '[]' README.md
 want '[]' README.md extractor/dart/README.md
 # nothing could be read: every language
