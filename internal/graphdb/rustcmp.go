@@ -58,16 +58,10 @@ func rustDefaultMethod(in *sg.Instr) (ids []ir.FuncID, unknown, ok bool) {
 				out = append(out, ir.FuncID(k))
 			}
 		}
-		// The id of a type does not tell two types of one name apart (a type written inside a function, in two functions), so the
-		// impl is the one only when it is the only one with that head; with more, the call says it may reach more (unknown) and
-		// names none, rather than drawing an edge to an impl that may not run
-		switch len(out) {
-		case 0:
-			return nil, false, false
-		case 1:
-			return out, false, true
-		}
-		return nil, true, true
+		// The impl is written for the type with its parameters, so which instance runs is not known here, and an edge to it would
+		// make its body (and the calls that it makes through the parameter) look called: the call says that it may reach more (unknown)
+		// and names none
+		return nil, len(out) > 0, len(out) > 0
 	}
 	return nil, false, false
 }

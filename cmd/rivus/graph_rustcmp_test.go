@@ -53,7 +53,8 @@ fn main() {
 		Callee *struct {
 			Symbol string `json:"symbol"`
 		} `json:"callee"`
-		Implicit bool `json:"implicit"`
+		Implicit   bool   `json:"implicit"`
+		Unresolved string `json:"unresolved"`
 	}
 	got := map[string]bool{}
 	sc := bufio.NewScanner(bytes.NewReader(out))
