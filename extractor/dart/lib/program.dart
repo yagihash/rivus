@@ -234,12 +234,13 @@ class Program {
   /// any class that is read, that takes the arguments of the call ([positional] of them, and the names [named] of the named
   /// ones). Nothing says which class the receiver is, so the name is all there is to go by (a method of another class with the
   /// same name is a candidate too: that is the price of finding the one that is called). A private name is only reached from its own
-  /// library ([from]). When the classes that the receiver was before it became `dynamic` are known ([receivers]: dynamicReceiverClasses),
+  /// library ([from]; when the caller's library is not known, a private name has no candidate). When the classes that the receiver was before it became `dynamic` are known ([receivers]: dynamicReceiverClasses),
   /// only the methods of those classes, of their supertypes and of their subtypes are candidates.
   ///
   /// The arguments of the call are laid out as for a callee (the positional ones, then the named ones by name: [_arguments]), so
-  /// a candidate whose parameters would put them in other places is left out: one that has more positional parameters than the
-  /// call has arguments when it passes a named one, and one whose named parameters do not start with the names that are passed.
+  /// a candidate that could not take them is left out: one that has more positional parameters than the
+  /// call has arguments when it passes a named one, and one that has no named parameter of a name that is passed (the ones it has
+  /// and the call does not pass are nil: the caller lays each candidate's named parameters out by name).
   List<MethodImpl> dynamicCandidates(String name, int positional, List<String> named, LibraryElement? from,
       [Set<InterfaceElement>? receivers]) {
     final sorted = [...named]..sort();
@@ -247,19 +248,14 @@ class Program {
     for (final impl in methods[name] ?? const <MethodImpl>[]) {
       final el = impl.el;
       if (el is! MethodElement || el.isStatic || !bodies.contains(impl.id)) continue;
-      if (name.startsWith('_') && from != null && el.library != from) continue;
+      if (name.startsWith('_') && el.library != from) continue;
       if (receivers != null && !receivers.any((r) => _reaches(r, impl, name))) continue;
       final params = orderedParams(el);
       final pos = params.where((p) => !p.isNamed).toList();
       final nam = params.where((p) => p.isNamed).map((p) => p.name ?? '').toList();
       if (positional > pos.length || positional < pos.where((p) => p.isRequiredPositional).length) continue;
       if (sorted.isNotEmpty) {
-        if (positional != pos.length || sorted.length > nam.length) continue;
-        var same = true;
-        for (var i = 0; i < sorted.length; i++) {
-          if (nam[i] != sorted[i]) same = false;
-        }
-        if (!same) continue;
+        if (positional != pos.length || !sorted.every(nam.contains)) continue;
       }
       // a required named parameter that the call does not pass is a call that cannot be made
       final req = params.where((p) => p.isRequiredNamed).map((p) => p.name ?? '');

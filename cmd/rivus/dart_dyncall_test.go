@@ -166,6 +166,19 @@ func TestDartDynamicCalls(t *testing.T) {
 	if len(inv) != 1 || inv[0].Kind != "builtin" || inv[0].Callee != nil {
 		t.Errorf("dynUnknownRetF: want one builtin dart:core#dynamic.invoke without a callee, got %+v", inv)
 	}
+	// a receiver whose class is not known may be a value of the SDK: the call of the candidates is joined by the model
+	var cand, model int
+	for _, l := range byCaller["sdkReceiverRetF"] {
+		if l.Name == "dart:core#dynamic.invoke" && l.Callee == nil {
+			model++
+		}
+		if l.Callee != nil && strings.HasSuffix(l.Callee.ID, "Padder.padLeft") {
+			cand++
+		}
+	}
+	if cand != 1 || model != 1 {
+		t.Errorf("sdkReceiverRetF: want one call with an edge to Padder.padLeft and one dynamic.invoke, got %d and %d", cand, model)
+	}
 	hasEdge := func(caller, callee string) (edge, implicit bool) {
 		for _, l := range byCaller[caller] {
 			if l.Callee != nil && strings.HasSuffix(l.Callee.ID, "#"+callee) {
