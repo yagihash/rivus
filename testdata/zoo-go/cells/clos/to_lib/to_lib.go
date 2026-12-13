@@ -30,7 +30,7 @@ func vuln() { // @vuln
 
 // vuln2: the result of the closure comes back through the library.
 func vuln2() { // @vuln
-	v := mark.Src("clos-to-lib-vuln2") // @source(clos-to-lib-vuln2) @miss(assumed_call) @ref(CALLBACK-MODEL)
+	v := mark.Src("clos-to-lib-vuln2") // @source(clos-to-lib-vuln2)
 	get := sync.OnceValue(func() string { return v })
 	mark.SinkCmd(get()) // @sink(clos-to-lib-vuln2)
 }
@@ -53,7 +53,7 @@ func fixed() { // @fixed
 }
 
 func decoy() { // @decoy
-	v := mark.Src("clos-to-lib-decoy") // @source(clos-to-lib-decoy) @miss(assumed_call) @ref(CALLBACK-MODEL)
+	v := mark.Src("clos-to-lib-decoy") // @source(clos-to-lib-decoy)
 	k := "constant"
 	var once sync.Once
 	once.Do(func() {
