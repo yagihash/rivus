@@ -2023,6 +2023,12 @@ const MAX_FIXED_ELEM: u64 = 8;
 
 /// The locals that hold a constant `usize` and are assigned once in the body: the constant of each. `a[1]` indexes by a temporary
 /// that the compiler makes (`_5 = const 1_usize`); a local that is assigned twice (a loop counter) is not a constant.
+///
+/// A write is counted only where the MIR names the local as the destination of an Assign statement or of a Call. A write through a
+/// `&mut` to the local (`let r = &mut i; *r = 2;`) is not counted: the Assign there has `*r` as its destination, and to find that it
+/// reaches `i` this function would need the points-to of the body, which the lowering does not have at this point. The local that
+/// `a[1]` indexes by is a temporary of the compiler that nothing borrows, so the case is for a user's variable that is given a
+/// constant, borrowed mutably and then used as an index: there the cell of the element that the constant names may be the wrong one.
 fn const_index_locals(body: &Body) -> HashMap<usize, u64> {
     let mut assigns: HashMap<usize, usize> = HashMap::new();
     let mut out = HashMap::new();

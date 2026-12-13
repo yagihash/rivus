@@ -108,3 +108,60 @@ func TestFunctionValueReadFromALoopOverAnArray(t *testing.T) {
 		t.Errorf("want [A B] that is all of them, got %v (partial %v)", got, partial)
 	}
 }
+
+// The called value is a φ of two blocks: the closure A on one side, a field of an object that escapes (it is given to a call) on the
+// other. The field is not traced, so what B was written there is not a candidate; A is, and the call says it has more.
+func TestFunctionValueOfAPhiWithAFieldThatIsNotTraced(t *testing.T) {
+	// locals: 0 the object, 1 A, 2 B, 3 the called value (written in two blocks: a φ), 4 the result of the call, 5 the condition,
+	// 6 the result of the call that gets the object
+	main := &ir.Func{
+		ID: "main",
+		Locals: []ir.Local{
+			{Class: ir.ClassStruct}, {Class: ir.ClassFunc}, {Class: ir.ClassFunc}, {Class: ir.ClassFunc}, {Class: ir.ClassStruct},
+			{Class: ir.ClassNumber}, {Class: ir.ClassNumber},
+		},
+		Blocks: []ir.Block{
+			{
+				ID: 0,
+				Instrs: []ir.Instr{
+					{Op: ir.OpAlloc, Dsts: []ir.LocalID{0}, Type: "T"},
+					{Op: ir.OpMakeClosure, Dsts: []ir.LocalID{2}, Func: "B"},
+					{Op: ir.OpFieldStore, Args: []ir.LocalID{0, 2}, Field: "f"},
+					{Op: ir.OpCall, Dsts: []ir.LocalID{6}, Args: []ir.LocalID{0}, Callee: &ir.Callee{Kind: ir.CalleeStatic, Func: "A", Symbol: "A"}},
+					{Op: ir.OpConst, Dsts: []ir.LocalID{5}, Const: &ir.Const{Kind: "int", Value: "1"}},
+				},
+				Term:  ir.Term{Kind: ir.TermBranch, Cond: 5},
+				Succs: []ir.Edge{{To: 1, Kind: ir.EdgeTrue}, {To: 2, Kind: ir.EdgeFalse}},
+			},
+			{
+				ID:     1,
+				Instrs: []ir.Instr{{Op: ir.OpMakeClosure, Dsts: []ir.LocalID{3}, Func: "A"}},
+				Term:   ir.Term{Kind: ir.TermJump},
+				Succs:  []ir.Edge{{To: 3, Kind: ir.EdgeNormal}},
+			},
+			{
+				ID:     2,
+				Instrs: []ir.Instr{{Op: ir.OpFieldLoad, Dsts: []ir.LocalID{3}, Args: []ir.LocalID{0}, Field: "f"}},
+				Term:   ir.Term{Kind: ir.TermJump},
+				Succs:  []ir.Edge{{To: 3, Kind: ir.EdgeNormal}},
+			},
+			{
+				ID:     3,
+				Instrs: []ir.Instr{{Op: ir.OpCall, Dsts: []ir.LocalID{4}, Args: []ir.LocalID{3}, Callee: &ir.Callee{Kind: ir.CalleeValue}}},
+				Term:   ir.Term{Kind: ir.TermReturn},
+			},
+		},
+		Roots: []ir.BlockID{0},
+		Entry: true,
+	}
+	prog := &ir.Program{Funcs: []*ir.Func{main, fnLeaf("A"), fnLeaf("B")}}
+	Resolve(ir.MemSource(prog))
+	c := main.Blocks[3].Instrs[0].Callee
+	var ids []string
+	for _, vc := range c.ValueCands {
+		ids = append(ids, string(vc.ID))
+	}
+	if len(ids) != 1 || ids[0] != "A" || c.ValueLimit != ir.ValuePartial {
+		t.Errorf("want [A] and a call that says it has more, got %v (limit %q)", ids, c.ValueLimit)
+	}
+}

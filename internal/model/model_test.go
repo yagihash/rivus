@@ -381,3 +381,17 @@ func TestParseSourceCell(t *testing.T) {
 		}
 	}
 }
+
+// the three refusals of validateFlows and of a calls row that keep a cell away from where it has no meaning
+func TestParseRefusesCellMisuse(t *testing.T) {
+	for name, c := range map[string]struct{ y, want string }{
+		"keep_shape to a cell": {"propagators:\n  - symbol: a.B\n    flows: [{from: arg0, to: \"arg1[]\", keep_shape: true}]\n", "keep_shape goes with the whole destination"},
+		"alias to result[]":    {"propagators:\n  - symbol: a.B\n    flows: [{from: arg0, to: \"result[]\", alias: true}]\n", "alias goes with to: result"},
+		"calls ret result[]":   {"propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, with: [recv], ret: \"result[]\"}]\n", "ret"},
+	} {
+		if _, err := Parse(strings.NewReader(c.y), name); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: want an error with %q, got %v", name, c.want, err)
+		}
+	}
+	// TODO(sameCell): add the fixture of the model `arg1[] -> arg0[]` (maps.Copy) when that model is written
+}

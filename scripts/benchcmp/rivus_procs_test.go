@@ -25,7 +25,8 @@ func TestShareCPUs(t *testing.T) {
 	if rivusProcs != 1 {
 		t.Errorf("rivusProcs = %d, want 1 (never 0)", rivusProcs)
 	}
-	if w := 2; runtime.NumCPU() >= 4 {
+	const w = 2
+	if runtime.NumCPU() >= 4 {
 		shareCPUs(w)
 		if want := "GOMAXPROCS=" + strconv.Itoa(runtime.NumCPU()/w); !slices.Contains(rivusEnv(), want) {
 			t.Errorf("want %s in the environment of the child", want)

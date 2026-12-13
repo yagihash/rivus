@@ -270,3 +270,27 @@ func CallOtherFieldF() {
 	setPairF(&a, "k")
 	lib.SinkAny(a.g)
 }
+
+func readThenSet(p *string, v string) string {
+	old := *p
+	*p = v
+	return old
+}
+
+// the callee reads the old value before it writes over it: the old value is returned
+func CallReadThenSetF() {
+	x := lib.Source()
+	lib.SinkAny(readThenSet(&x, "k"))
+}
+
+func setAndReturnOther(p *pair, v string) string {
+	p.f = v
+	return p.g
+}
+
+// the callee overwrites f and returns g: the source in g flows to the result
+func CallSetAndReturnOtherF() {
+	var a pair
+	a.g = lib.Source()
+	lib.SinkAny(setAndReturnOther(&a, "k"))
+}
