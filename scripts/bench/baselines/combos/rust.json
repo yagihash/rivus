@@ -276,14 +276,14 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 98,
+          "implicit_no_edge": 74,
           "edge": 1398,
-          "implicit_edge": 268,
+          "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
         },
         "flow_default": {
-          "silent_miss": 7,
+          "silent_miss": 0,
           "false_positive": 1,
           "match": 97,
           "match_caveat": 64,
