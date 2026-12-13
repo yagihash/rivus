@@ -38,6 +38,7 @@ func programsMain(args []string, stdout, stderr io.Writer) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	shareCPUs(*workers)
 	if *bench == "" {
 		fmt.Fprintln(stderr, "usage: benchcmp programs -bench DIR [-rivus CMD] [-lang go,dart] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]")
 		return 2
