@@ -130,12 +130,15 @@ void loginToMetricF() {
   run(Event('login', source()));
 }
 
-// the auditor is subscribed to orders and logins, not to notes (dead-branch of the benchmark)
+// the auditor is subscribed to orders and logins, not to notes (dead-branch of the benchmark). It is reported because the topics of
+// the entries are one set ({order, login, note}): a note is never disjoint from it, so the note reaches the auditor
 void noteToAuditX() {
   run(Event('note', source()));
 }
 
-// a note is only sent as a metric with its text hidden: the counter is not subscribed to notes (sanitised of the benchmark)
+// a note is only sent as a metric with its text hidden: the counter is not subscribed to notes (sanitised of the benchmark). It is
+// reported because the closures of the two `Func` are held in the one field `f`: the `Func` that is subscribed to notes calls the
+// closure of the counter too
 void noteToMetricX() {
   run(Event('note', source()));
 }

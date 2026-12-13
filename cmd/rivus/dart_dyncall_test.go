@@ -195,6 +195,59 @@ func TestDartDynamicCalls(t *testing.T) {
 	if e, _ := hasEdge("dynFnF", "sinkFn"); !e {
 		t.Errorf("dynFnF: no edge to sinkFn")
 	}
+	// the value of an extension type is of its representation type: a class narrows to that class's method, a type that is not a class
+	// (a function type) does not narrow, and a class that has no such method leaves no candidate (the call is the model's)
+	if e, _ := hasEdge("extensionTypeF", "Loud2.put"); !e {
+		t.Errorf("extensionTypeF: no edge to Loud2.put")
+	}
+	if e, _ := hasEdge("extensionTypeF", "Quiet.put"); e {
+		t.Errorf("extensionTypeF: an edge to Quiet.put: the representation type is a Loud2")
+	}
+	for _, m := range []string{"Loud2.put", "Quiet.put"} {
+		if e, _ := hasEdge("extensionTypeFnF", m); !e {
+			t.Errorf("extensionTypeFnF: no edge to %s: a representation type that is not a class does not narrow", m)
+		}
+	}
+	for _, l := range byCaller["extensionTypeIntC"] {
+		if l.Callee != nil && strings.HasSuffix(l.Callee.ID, ".put") {
+			t.Errorf("extensionTypeIntC: an edge to %s: int has no put", l.Callee.ID)
+		}
+	}
+	// `await d.m(x)` of a receiver whose class is not known is two calls (the candidates', and the model's) joined by copies: each is awaited
+	var awaited, calls int
+	for _, ln := range strings.Split(strings.TrimSpace(string(stream)), "\n") {
+		var row struct {
+			Func struct {
+				ID     string `json:"id"`
+				Blocks []struct {
+					Instrs []struct {
+						Op     string `json:"op"`
+						Await  bool   `json:"await"`
+						Callee struct {
+							Symbol string `json:"symbol"`
+						} `json:"callee"`
+					} `json:"instrs"`
+				} `json:"blocks"`
+			} `json:"func"`
+		}
+		// the other rows have a string or no "func": they are not what is looked for
+		if json.Unmarshal([]byte(ln), &row) != nil || !strings.HasSuffix(row.Func.ID, "#awaitedUnknownC") {
+			continue
+		}
+		for _, b := range row.Func.Blocks {
+			for _, in := range b.Instrs {
+				if in.Op == "call" && (in.Callee.Symbol == "dart:core#dynamic.put" || in.Callee.Symbol == "dart:core#dynamic.invoke") {
+					calls++
+					if in.Await {
+						awaited++
+					}
+				}
+			}
+		}
+	}
+	if calls != 2 || awaited != 2 {
+		t.Errorf("awaitedUnknownC: want 2 awaited calls, got %d of %d", awaited, calls)
+	}
 	// Function.apply: a static call of a function without a body, with an implicit edge to the function it is given
 	if e, _ := hasEdge("applyF", "Function.apply"); !e {
 		t.Errorf("applyF: no call of Function.apply")

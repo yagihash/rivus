@@ -46,6 +46,10 @@ func dartFixture(t *testing.T, name string) dartFix {
 	}
 	cmd := exec.Command(words[0], append(append([]string{}, words[1:]...), "run", "bin/rivus_dart.dart", dir)...)
 	cmd.Dir = extractor
+	// a built extractor (the one rivus finds itself) where `dart run` cannot write the pub cache
+	if bw := strings.Fields(os.Getenv("RIVUS_DART_EXTRACTOR")); len(bw) > 0 {
+		cmd = exec.Command(bw[0], append(bw[1:], dir)...)
+	}
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	stream, err := cmd.Output()

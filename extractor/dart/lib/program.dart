@@ -234,7 +234,7 @@ class Program {
   /// any class that is read, that takes the arguments of the call ([positional] of them, and the names [named] of the named
   /// ones). Nothing says which class the receiver is, so the name is all there is to go by (a method of another class with the
   /// same name is a candidate too: that is the price of finding the one that is called). A private name is only reached from its own
-  /// library ([from]; when the caller's library is not known, a private name has no candidate). When the classes that the receiver was before it became `dynamic` are known ([receivers]: dynamicReceiverClasses),
+  /// library ([from]; when the caller's library is not known, a private name has no candidate; a resolved unit always has one, so no fixed case reaches that: it is only a guard). When the classes that the receiver was before it became `dynamic` are known ([receivers]: dynamicReceiverClasses),
   /// only the methods of those classes, of their supertypes and of their subtypes are candidates.
   ///
   /// The arguments of the call are laid out as for a callee (the positional ones, then the named ones by name: [_arguments]), so
