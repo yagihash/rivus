@@ -382,10 +382,14 @@ type traceState struct {
 	via   map[ir.FuncID]int
 	named []string
 	basis string
+	seen  map[narrowSeen]bool
 }
 
 func (t *trace) snapshot() traceState {
-	s := traceState{found: map[ir.FuncID]bool{}, via: map[ir.FuncID]int{}, named: append([]string(nil), t.named...), basis: t.basis}
+	s := traceState{found: map[ir.FuncID]bool{}, via: map[ir.FuncID]int{}, named: append([]string(nil), t.named...), basis: t.basis, seen: make(map[narrowSeen]bool, len(t.seen))}
+	for k, v := range t.seen {
+		s.seen[k] = v
+	}
 	for k, v := range t.found {
 		s.found[k] = v
 	}
@@ -396,5 +400,5 @@ func (t *trace) snapshot() traceState {
 }
 
 func (t *trace) restore(s traceState) {
-	t.found, t.via, t.named, t.basis, t.fail = s.found, s.via, s.named, s.basis, ""
+	t.found, t.via, t.named, t.basis, t.seen, t.fail = s.found, s.via, s.named, s.basis, s.seen, ""
 }
