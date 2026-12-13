@@ -61,6 +61,8 @@ jobs:
       rust: ${{ steps.decide.outputs.rust }}
       release: ${{ steps.decide.outputs.release }}
       workflows: ${{ steps.decide.outputs.workflows }}
+      bench_langs: ${{ steps.bench.outputs.bench_langs }}
+      bench_combos: ${{ steps.bench.outputs.bench_combos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -208,6 +210,17 @@ jobs:
             echo "release=$release"
             echo "workflows=$workflows"
           } >> "$GITHUB_OUTPUT"
+      # The languages whose bench a pull request runs (scripts/ci/bench-langs.sh: the files of one language run that language, the files that are not tied to one run all of them).
+      # A push to main and a run by hand run all three. A pull request whose merge commit cannot be read (no two parents) runs all three too.
+      - id: bench
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ] && [ "$(git rev-list --parents -n 1 HEAD | wc -w)" -eq 3 ]; then
+            git diff --name-only HEAD^1 HEAD | scripts/ci/bench-langs.sh >> "$GITHUB_OUTPUT"
+          else
+            scripts/ci/bench-langs.sh --all >> "$GITHUB_OUTPUT"
+          fi
       # TestDogfood (RIVUS_DOGFOOD=1 in the job `test`): a run by hand only. Nothing else runs it.
       - id: dogfood
         env:
@@ -687,7 +700,7 @@ jobs:
   # ratchet for it only (`benchcmp ratchet -langs`). A language is added with one line of the matrix (and its tools). pages.yml measures all of them in one job.
   bench-flow:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.bench_langs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -695,7 +708,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lang: [go, dart, rust]
+        lang: ${{ fromJSON(needs.changes.outputs.bench_langs) }}
     env:
       BENCH_LANGS: ${{ matrix.lang }}
       DART_SDK: 3.14.2 # not the SDK of the job `test`: the Dart fixtures of rivus-bench require Dart SDK ^3.14
@@ -801,38 +814,16 @@ jobs:
   # to it. Each job measures and checks its direction only (BENCH_COMBOS_DIR); together they check what the one job checked. Same condition and same setup as `bench-flow`.
   bench-combos:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.bench_combos != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
     strategy:
       fail-fast: false
+      # the languages and directions that scripts/ci/bench-langs.sh gives (combo_dirs of combo-dirs.sh for each language selected): a language whose files did not change in a pull request is not here
       matrix:
-        lang: [go, dart, rust]
-        dir: [arg, ret, xmod]
-        include:
-          # the async contexts of rivus-bench (Dart v0.19.0, Go v0.20.0, Rust v0.21.0): add a language here and to scripts/ci/combo-dirs.sh
-          - lang: dart
-            dir: async
-          - lang: go
-            dir: async
-          - lang: rust
-            dir: async
-          # the dyn contexts (calls that name no function): Go reflect-*, Dart dynamic-*/fn-apply, Rust any-* (rivus-bench v0.31.0, v0.32.0)
-          - lang: dart
-            dir: dyn
-          - lang: go
-            dir: dyn
-          - lang: rust
-            dir: dyn
-          # the nest contexts (the callee reached through two contexts, one in the other): Go (rivus-bench v0.33.0), Dart and Rust (v0.34.0)
-          - lang: go
-            dir: nest
-          - lang: dart
-            dir: nest
-          - lang: rust
-            dir: nest
+        include: ${{ fromJSON(needs.changes.outputs.bench_combos) }}
     env:
       BENCH_LANGS: ${{ matrix.lang }}
       BENCH_COMBOS_DIR: ${{ matrix.dir }}
@@ -917,7 +908,7 @@ jobs:
   # flow_default of baselines/combos for that direction (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PART). Each part checks its own ratchet, as the one job did; ci-ok needs every cell.
   bench-flow-default:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.bench_langs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -925,7 +916,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lang: [go, dart, rust]
+        lang: ${{ fromJSON(needs.changes.outputs.bench_langs) }}
         # rows, and a direction of the combos each (the ones of the job bench-combos; scripts/ci/combo-dirs.sh)
         part: [rows, arg, ret, xmod, async, dyn, nest]
     env:
@@ -1012,7 +1003,7 @@ jobs:
   # One job per language, as `bench-flow`. Same condition and same setup.
   bench-programs:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.bench_langs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -1020,7 +1011,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lang: [go, dart, rust]
+        lang: ${{ fromJSON(needs.changes.outputs.bench_langs) }}
     env:
       BENCH_LANGS: ${{ matrix.lang }}
       DART_SDK: 3.14.2 # the same as the job `bench-flow`
@@ -1103,7 +1094,7 @@ jobs:
   # Same condition and same setup.
   bench-axes:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.bench_langs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -1111,7 +1102,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lang: [go, dart, rust]
+        lang: ${{ fromJSON(needs.changes.outputs.bench_langs) }}
     env:
       BENCH_LANGS: ${{ matrix.lang }}
       DART_SDK: 3.14.2 # the same as the job `bench-flow`
@@ -1193,7 +1184,7 @@ jobs:
   # of `bench-flow`, and its ratchet against scripts/bench/baselines/std): a job of its own, so that `bench-flow` keeps its time. One job for every language (Go takes seconds; Dart and Rust need their extractors, built or restored here as in `bench-programs`; a language whose fixtures are not in the checkout is reported as having no ground truth).
   bench-std:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.bench_langs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
