@@ -183,3 +183,32 @@ func TestBatchTakesNothingElse(t *testing.T) {
 		t.Errorf("%v %s", err, out)
 	}
 }
+
+// A directory above the patterns of the batch is not served from the load (it holds packages that were not loaded): it is loaded by itself, and its
+// flow in the package at its root is found as it is alone.
+func TestBatchDirectoryAboveThePatterns(t *testing.T) {
+	t.Parallel()
+	dir, _ := batchModule(t)
+	write := func(name, text string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("main.go", "package main\n\nfunc source() string { return \"s\" }\nfunc sink(v string) {}\n\nfunc main() { sink(source()) }\n")
+	write("root.rules.yaml", "ruleset: t@1\nsources:\n  - symbol: example.com/bt.source\n    labels: [t]\nsinks:\n  - symbol: example.com/bt.sink\n    args: [0]\n    category: t\n")
+	args := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-detail", "summary", "-rules", filepath.Join(dir, "root.rules.yaml"), "-C", dir}
+	outFile := filepath.Join(dir, "root.out.json")
+	spec, _ := json.Marshal(map[string]any{"root": dir, "patterns": []string{"./fx/..."}, "jobs": []map[string]any{{"args": args, "output": outFile}}})
+	specFile := filepath.Join(dir, "batch.json")
+	os.WriteFile(specFile, spec, 0o644)
+	if out, err := exec.Command(binary, "analyze", "-batch", specFile).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	got, err := os.ReadFile(outFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(withoutClocks(t, got)["findings"].([]any)); n != 1 {
+		t.Errorf("findings in the batch: %d, want the 1 that the run alone has", n)
+	}
+}

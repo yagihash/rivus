@@ -24,6 +24,9 @@ type Session struct {
 	opts Options
 	pkgs []*packages.Package // what the load of the session asked for, with the directory of each
 	dirs []string
+	// covered are the directories whose `./...` the session holds whole: the patterns of the form <dir>/..., resolved. A directory that is not
+	// under one of them has packages that the session did not load, and is loaded by itself.
+	covered []string
 }
 
 // NewSession loads patterns in dir once. Only the options that decide what is loaded (Tests, Deps) are kept.
@@ -37,11 +40,27 @@ func NewSession(dir string, patterns []string, opts Options) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{opts: Options{Tests: opts.Tests, Deps: opts.Deps}, pkgs: pkgs}
+	s := &Session{covered: coveredDirs(absDir, patterns), opts: Options{Tests: opts.Tests, Deps: opts.Deps}, pkgs: pkgs}
 	for _, p := range pkgs {
 		s.dirs = append(s.dirs, resolved(packageDir(p)))
 	}
 	return s, nil
+}
+
+// coveredDirs are the directories that patterns of the form <dir>/... (or ./...) load whole; any other pattern covers nothing that can be told.
+func coveredDirs(root string, patterns []string) []string {
+	var out []string
+	for _, p := range patterns {
+		d, ok := strings.CutSuffix(p, "/...")
+		if p == "..." {
+			d, ok = ".", true
+		}
+		if !ok || strings.Contains(d, "...") || filepath.IsAbs(d) {
+			return nil
+		}
+		out = append(out, resolved(filepath.Join(root, d)))
+	}
+	return out
 }
 
 // resolved is dir with its symbolic links followed (as it is when they cannot be: the load directory is compared with the directories go list names).
@@ -74,6 +93,15 @@ func (s *Session) under(dir string, patterns []string, opts Options) []*packages
 		return nil
 	}
 	dir = resolved(dir)
+	inside := false
+	for _, c := range s.covered {
+		if dir == c || strings.HasPrefix(dir, c+string(filepath.Separator)) {
+			inside = true
+		}
+	}
+	if !inside {
+		return nil
+	}
 	var out []*packages.Package
 	for i, p := range s.pkgs {
 		d := s.dirs[i]
