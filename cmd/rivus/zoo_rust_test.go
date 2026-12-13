@@ -334,10 +334,14 @@ func zooRustAlone(t *testing.T, root string, lines []zooLine, cells []*zooCell) 
 			one := zooRustCopyCells(t, root, []*zooCell{c})
 			// the cell that tests the pass limit stops by it by itself, as in the whole zoo (see zooSplit)
 			_, rec := zooSplit(lines, []*zooCell{c})
-			checkCuratedIROpts(t, one, zooRustStream(t, one), ".rs", annotOpts{allowUnconverged: len(rec) > 0, programWide: len(rec) > 0})
+			checkCuratedIROpts(t, one, zooRustStream(t, one), ".rs", annotOpts{allowUnconverged: len(rec) > 0, programWide: len(rec) > 0, ignoreSinkUnder: zooRustStandIn})
 		})
 	}
 }
+
+// zooRustStandIn is the crate of the zoo that stands for a library (reqwest, a path dependency of the cells): to the extractor it is code of the project
+// (it lies under it), so a flow into its sink is a finding that the annotations of the cells do not speak of.
+const zooRustStandIn = "reqwest/"
 
 func zooRustModFiles(t *testing.T, dir string) []string {
 	t.Helper()
@@ -361,11 +365,11 @@ func TestZooRust(t *testing.T) {
 	// own (zooSplit), and the others must converge
 	rest, recCells := zooSplit(lines, cells)
 	restDir := zooRustCopyCells(t, root, rest)
-	c := checkCuratedIROpts(t, restDir, zooRustStream(t, restDir), ".rs", annotOpts{})
+	c := checkCuratedIROpts(t, restDir, zooRustStream(t, restDir), ".rs", annotOpts{ignoreSinkUnder: zooRustStandIn})
 	if len(recCells) > 0 {
 		zooCheckRecNames(t, recCells)
 		recDir := zooRustCopyCells(t, root, recCells)
-		c.add(checkCuratedIROpts(t, recDir, zooRustStream(t, recDir), ".rs", annotOpts{allowUnconverged: true, programWide: true}))
+		c.add(checkCuratedIROpts(t, recDir, zooRustStream(t, recDir), ".rs", annotOpts{allowUnconverged: true, programWide: true, ignoreSinkUnder: zooRustStandIn}))
 	}
 	if t.Failed() {
 		t.Log("the zoo failed as a whole: ZOO_ALONE=1 analyses each cell alone (green alone: mixed up with the others; red alone: the cell)")
