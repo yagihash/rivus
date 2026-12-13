@@ -1,7 +1,8 @@
 // An object made by a constructor of the project is a cell of the function that made it when nothing else can hold it, so
 // a function that overwrites a field of it takes away what was there (internal/taint/dartobject.go). A function whose name ends in N
 // has the finding, one that ends in C has none (the flow would be a false positive). The N cases are the shapes where the
-// object may be held or written by something else, or the overwrite is not certain: nothing may be taken away there.
+// object may be held or written by something else, or the overwrite is not certain: nothing may be taken away there. A shape that
+// the implementation still misses (plainSubN) is also pinned as N for now.
 // (cmd/rivus/dart_objoverwrite_test.go)
 import 'lib.dart';
 

@@ -8,5 +8,5 @@
   "reanalyses": 2109,
   "summary_elems": 5166,
   "largest_summary_elems": 6,
-  "note": "the decoder reads another key than the handlers write, so the finding has no other source (other_sources_count 0): the values of a constant key of a map are cells of their own. The registry code has no answer key yet: give it one and take it out of the skip of checkCuratedReport."
+  "note": "the decoder reads another key than the handlers write, so the finding has no other source (other_sources_count 0): the values of a constant key of a map are cells of their own."
 }
