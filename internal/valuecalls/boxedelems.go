@@ -71,12 +71,34 @@ func (t *trace) listField(name, typ string, depth int) {
 		t.stop(notUnknown)
 		return
 	}
+	if t.proj != "" && lf.badField[t.proj] {
+		t.stop(notUnknown)
+		return
+	}
 	for _, v := range lf.pushed {
 		pfn := t.n.r.fn(v.ref)
 		pform := t.n.r.form(pfn)
 		if pform == nil {
 			t.stop(notUnknown)
 			return
+		}
+		if t.proj != "" {
+			// a list of pairs: what is stored to the field of the pair that was pushed
+			vals, ok := elemsWrittenPushed(pfn, pform, pform.Operand(v.b, v.i, v.arg), t.proj, 0, false, true)
+			if !ok || len(vals) == 0 {
+				t.stop(notUnknown)
+				return
+			}
+			proj := t.proj
+			t.proj = ""
+			for _, val := range vals {
+				t.origins(pfn, val, depth)
+			}
+			t.proj = proj
+			if t.fail != "" {
+				return
+			}
+			continue
 		}
 		t.origins(pfn, pform.Operand(v.b, v.i, v.arg), depth)
 		if t.fail != "" {
@@ -94,6 +116,9 @@ type pushed struct {
 type listFieldInfo struct {
 	pushed []pushed
 	bad    bool
+	// badField: the fields of the elements (a list of pairs) whose address is used in a way that is not known to leave the field as
+	// the stores say; the list is read through any other field
+	badField map[string]bool
 }
 
 // listInfo works out, once for a field, the values pushed to the list that it holds, and whether that is all that is done
@@ -103,7 +128,7 @@ func (n *narrower) listInfo(name, typ string) *listFieldInfo {
 	if lf := n.lists[key]; lf != nil {
 		return lf
 	}
-	lf := &listFieldInfo{}
+	lf := &listFieldInfo{badField: map[string]bool{}}
 	if n.lists == nil {
 		n.lists = map[typedField]*listFieldInfo{}
 	}
@@ -128,7 +153,7 @@ func (n *narrower) listInfo(name, typ string) *listFieldInfo {
 			lf.bad = true
 			return lf
 		}
-		vals, ok := listUses(f, form, irssa.Ref{Kind: irssa.RefInstr, Block: a.b, Index: a.i})
+		vals, ok := n.listUses(f, form, irssa.Ref{Kind: irssa.RefInstr, Block: a.b, Index: a.i}, 0, lf.badField)
 		if !ok {
 			lf.bad = true
 			return lf
@@ -167,7 +192,7 @@ func isEmptyList(f *ir.Func, form *irssa.Form, ref irssa.Ref) bool {
 
 // listUses walks what a function does with the address of a list: it gives the places that push a value to it, and false
 // when it does anything that could add an element another way, or that it does not know to be harmless.
-func listUses(f *ir.Func, form *irssa.Form, start irssa.Ref) ([]listPush, bool) {
+func (n *narrower) listUses(f *ir.Func, form *irssa.Form, start irssa.Ref, depth int, badField map[string]bool) ([]listPush, bool) {
 	aliases := map[irssa.Ref]bool{start: true}
 	var out []listPush
 	for changed := true; changed; {
@@ -207,7 +232,16 @@ func listUses(f *ir.Func, form *irssa.Form, start irssa.Ref) ([]listPush, bool) 
 					case in.Op == ir.OpFieldLoad && k == 0 && in.Field == someField && len(in.Args) == 1:
 						// the item that a loop reads is an element: what is written through it is an element
 						add(bi, ii)
+					case in.Op == ir.OpAddrOf && k == 0 && len(in.Path) == 1 && in.Path[0].Kind == ir.StepField && in.Global == "" && len(in.Args) == 1 && badField != nil:
+						// the address of a field of an item (the closure of a pair `(name, h)` that a loop takes out): the field is read
+						// through it, unless the address is used for anything but a call of it
+						sub, ok := n.listUses(f, form, irssa.Ref{Kind: irssa.RefInstr, Block: bi, Index: ii}, depth, nil)
+						if !ok || len(sub) > 0 {
+							badField[in.Path[0].Field] = true
+						}
 					case in.Op == ir.OpCall && k == 0 && isBoxedFnCall(in.Callee):
+					case in.Op == ir.OpCall && n.givenOnlyToCall(in, k, depth):
+						// the address is given to a function of the program that only calls what it points to
 					case in.Op == ir.OpCall && k == 0 && isListView(in):
 						add(bi, ii)
 					case in.Op == ir.OpCall && k == 0 && isIterNext(in):
@@ -278,4 +312,93 @@ func isIndexCall(in *ir.Instr) bool {
 		return false
 	}
 	return in.Callee.Symbol == "std::ops::Index::index" || in.Callee.Symbol == "std::ops::IndexMut::index_mut"
+}
+
+// itemField follows the field of the item that a loop over a list gives (`for (name, h) in self.hs.iter_mut()`, the item is a
+// pair and h is its field "1") to the values that were stored to that field of the pairs that were pushed to the list. It
+// reports whether obj is such an item.
+func (t *trace) itemField(f *ir.Func, form *irssa.Form, obj irssa.Ref, field string, depth int) bool {
+	for n := 0; n < 8; n++ {
+		if obj.Kind != irssa.RefInstr {
+			return false
+		}
+		in := &f.Blocks[obj.Block].Instrs[obj.Index]
+		switch {
+		case in.Op == ir.OpCopy && !in.View && len(in.Args) == 1:
+			obj = form.Operand(obj.Block, obj.Index, 0)
+			continue
+		case in.Op == ir.OpFieldLoad && in.Field == someField && len(in.Args) == 1 && !form.IsPromotedAccess(*in):
+			call, ok := t.n.r.callOf(f, form, form.Operand(obj.Block, obj.Index, 0), nextSymbol)
+			if !ok {
+				return false
+			}
+			// when the pairs cannot be followed, the field is read as any field of that name (t.field), as it was before
+			snap := t.snapshot()
+			saved, savedSeen := t.proj, t.seenElems
+			t.proj, t.seenElems = field, nil
+			t.elemsOf(f, form, form.Operand(call.Block, call.Index, 0), depth)
+			t.proj, t.seenElems = saved, savedSeen
+			if t.fail != "" {
+				t.restore(snap)
+				return false
+			}
+			return true
+		}
+		return false
+	}
+	return false
+}
+
+// givenOnlyToCall says whether the argument k of the static call is a parameter of a function of the program that does nothing with
+// it but call what it points to (or give it on, to a function that does the same): `fn invoke(h: &mut Handler, ..) { h(..) }`.
+func (n *narrower) givenOnlyToCall(in *ir.Instr, k, depth int) bool {
+	if depth > maxDepth || in.Callee == nil || in.Callee.Kind != ir.CalleeStatic {
+		return false
+	}
+	callee := n.bodyOf(in)
+	if callee == nil {
+		return false
+	}
+	cform := n.r.form(callee)
+	if cform == nil {
+		return false
+	}
+	for bi := range callee.Blocks {
+		for ii := range callee.Blocks[bi].Instrs {
+			p := &callee.Blocks[bi].Instrs[ii]
+			if p.Op != ir.OpParam || p.Index != k {
+				continue
+			}
+			pushes, ok := n.listUses(callee, cform, irssa.Ref{Kind: irssa.RefInstr, Block: bi, Index: ii}, depth+1, nil)
+			return ok && len(pushes) == 0
+		}
+	}
+	return false
+}
+
+// traceState is what a walk has found so far, to be taken back when a way of following a value does not come to an end.
+type traceState struct {
+	found map[ir.FuncID]bool
+	via   map[ir.FuncID]int
+	named []string
+	basis string
+	seen  map[narrowSeen]bool
+}
+
+func (t *trace) snapshot() traceState {
+	s := traceState{found: map[ir.FuncID]bool{}, via: map[ir.FuncID]int{}, named: append([]string(nil), t.named...), basis: t.basis, seen: make(map[narrowSeen]bool, len(t.seen))}
+	for k, v := range t.seen {
+		s.seen[k] = v
+	}
+	for k, v := range t.found {
+		s.found[k] = v
+	}
+	for k, v := range t.via {
+		s.via[k] = v
+	}
+	return s
+}
+
+func (t *trace) restore(s traceState) {
+	t.found, t.via, t.named, t.basis, t.seen, t.fail = s.found, s.via, s.named, s.basis, s.seen, ""
 }

@@ -158,6 +158,12 @@ func (r *resolver) writtenTo(f *ir.Func, form *irssa.Form, rd fieldRead) ([]irss
 // variable obj. intoIter lets the array be given to into_iter (a `for` loop over it): the items are read through the
 // iterator, which writtenToIter follows.
 func elemsWritten(f *ir.Func, form *irssa.Form, obj irssa.Ref, field string, elem int, intoIter bool) ([]irssa.Ref, bool) {
+	return elemsWrittenPushed(f, form, obj, field, elem, intoIter, false)
+}
+
+// elemsWrittenPushed is elemsWritten, and with pushed the variable may also be given to the push of a list (a pair that is
+// made and pushed: the list holds it from then on, and what is written to its fields is what was written before).
+func elemsWrittenPushed(f *ir.Func, form *irssa.Form, obj irssa.Ref, field string, elem int, intoIter, pushed bool) ([]irssa.Ref, bool) {
 	root, ok := objRoot(f, form, obj)
 	if !ok {
 		return nil, false
@@ -178,6 +184,8 @@ func elemsWritten(f *ir.Func, form *irssa.Form, obj irssa.Ref, field string, ele
 				case in.Op == ir.OpFieldLoad && k == 0 && len(in.Args) == 1:
 				case in.Op == ir.OpIndexLoad && k == 0 && !in.Keyed && in.Index > 0:
 				case intoIter && in.Op == ir.OpCall && k == 0 && len(in.Args) == 1 && in.Callee != nil && in.Callee.Kind == ir.CalleeStatic && in.Callee.Symbol == intoIterSymbol:
+				case pushed && in.Op == ir.OpCall && k == 1 && len(in.Args) == 2 && in.Callee != nil && in.Callee.Kind == ir.CalleeStatic &&
+					(in.Callee.Symbol == "std::vec::Vec::push" || in.Callee.Symbol == "std::collections::vec_deque::VecDeque::push_back"):
 				case in.Op == ir.OpFieldStore && k == 0 && len(in.Args) == 2:
 					if field != "" && in.Field == field {
 						values = append(values, form.Operand(bi, ii, 1))
