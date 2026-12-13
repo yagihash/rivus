@@ -4,6 +4,7 @@ package sliceparam
 
 import (
 	"archive/zip"
+	"encoding/json"
 
 	"example.com/cases/lib"
 )
@@ -62,5 +63,27 @@ func FillQty(zr *zip.Reader) {
 	}
 	for _, r := range rows {
 		lib.Sink(r.Qty) // @sink(none)
+	}
+}
+
+// mix gives the record back through a round trip of json: the fields are not kept apart (a model carries all into one cell).
+func mix(r Row) Row {
+	var out Row
+	b, _ := json.Marshal(r)
+	_ = json.Unmarshal(b, &out)
+	return out
+}
+
+func h(dst *[]Row, r Row) { *dst = append(*dst, mix(r)) }
+func g(dst *[]Row, r Row) { h(dst, r) }
+
+// A callee that does not keep the shape, wrapped once: the Key reaches the Qty, as it does when h is called directly.
+func WrapQty(zr *zip.Reader) {
+	var rows []Row
+	for _, file := range zr.File {
+		g(&rows, Row{Key: file.Name, Qty: "fixed"}) // @source(wrap)
+	}
+	for _, r := range rows {
+		lib.Sink(r.Qty) // @sink(wrap)
 	}
 }

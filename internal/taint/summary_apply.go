@@ -341,7 +341,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					w.markUnguarded()
 				}
 				w.pos, w.steps = packPos(cc.in.Pos), oe.Steps
-				w.flat = o.Kind == OutResult && !oe.KeepShape
+				w.flat = (o.Kind == OutResult || o.Kind == OutParam) && !oe.KeepShape
 				if len(notes) > 0 {
 					if len(extra) == 0 && len(oe.Guards) == 0 && !x.Unguarded {
 						// only the notes of the call: the hops of the call share one value (it is copied by the hop that changes it).
