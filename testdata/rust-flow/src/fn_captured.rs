@@ -32,9 +32,25 @@ fn wrap_quiet(next: Handler) -> Handler {
     })
 }
 
+// a maker of its own for each case below: the functions that a maker is given are the callees of what it makes, whichever call
+// made it, so a case that shares a maker would find its flow through another case's function
+fn wrap_closure(next: Handler) -> Handler {
+    Box::new(move |ev, s| {
+        s.last = 1;
+        next(ev, s)
+    })
+}
+
+fn wrap_layer(next: Handler) -> Handler {
+    Box::new(move |ev, s| {
+        s.last = 1;
+        next(ev, s)
+    })
+}
+
 // two layers: each closure captures the one below it
 fn wrap_twice(next: Handler) -> Handler {
-    wrap(wrap(next))
+    wrap_layer(wrap_layer(next))
 }
 
 pub fn captured_next() {
@@ -55,7 +71,7 @@ pub fn captured_twice() {
 
 pub fn captured_closure_arg() {
     let x = source(); // @source(fc-closure)
-    let h = wrap(Box::new(|ev, s| s.total = ev));
+    let h = wrap_closure(Box::new(|ev, s| s.total = ev));
     let mut s = St { total: 0, last: 0 };
     h(x, &mut s);
     sink(s.total); // @sink(fc-closure)

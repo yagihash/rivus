@@ -109,7 +109,8 @@ func (n *narrower) closuresOfArity(arity int) int {
 	return n.arity[arity]
 }
 
-// boxedRecvOf is 1 for a closure (it takes the box as its environment) and 0 for a function item.
+// boxedRecvOf is the receiver that the callee does not declare: 0 for a closure (it takes the box as its environment), 1 for a
+// function item.
 func boxedRecvOf(id ir.FuncID) int {
 	if ir.IsClosureID(string(id)) {
 		return 0
