@@ -116,6 +116,7 @@ func TestNamesOfClosureKeepsTheNamesOfThatClosureAndOfNone(t *testing.T) {
 
 // A cut of an element that a callee had cut already keeps the names of that cut, whatever the second cut drops (`*`, `[]` or a
 // field); with no name before it, the cut is named by what it drops itself (a field of its own, or "" for `*` or `[]` alone).
+// The names are recorded only for Dart functions (the cut is of the Dart extractor's closures), so this is checked on that.
 func TestNoteCutKeepsTheNamesOfTheCalleesCut(t *testing.T) {
 	root := Root{V: &sg.Value{}}
 	var e Elem

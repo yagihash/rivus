@@ -40,6 +40,20 @@ func compare(s string) {
 
 func through(s string) { measure(s) }
 
+// reads a character and nothing leaves: carriesOut is false, so CharStopped leaves it out and NumberStopped holds it
+func firstDigit(s string) {
+	exec.Command(strconv.Itoa(int(s[0] - '0'))).Run()
+}
+
+var kept string
+
+// the text goes to a global too: it has an exit, so no note
+func keeps(s string) {
+	kept = s
+	n, _ := strconv.Atoi(s)
+	exec.Command(strconv.Itoa(n)).Run()
+}
+
 func check(s string) bool { return strings.HasPrefix(s, "a") }
 
 func both(s string) {
@@ -53,6 +67,8 @@ func viaCompare(r *http.Request) { compare(r.URL.Query().Get("q")) }
 func viaThrough(r *http.Request) { through(r.URL.Query().Get("q")) }
 func viaCheck(r *http.Request)   { check(r.URL.Query().Get("q")) }
 func viaBoth(r *http.Request)    { both(r.URL.Query().Get("q")) }
+func viaDigit(r *http.Request)   { firstDigit(r.URL.Query().Get("q")) }
+func viaKeeps(r *http.Request)   { keeps(r.URL.Query().Get("q")) }
 
 func main() {
 	http.HandleFunc("/m", func(w http.ResponseWriter, r *http.Request) { viaMeasure(r) })
@@ -60,6 +76,8 @@ func main() {
 	http.HandleFunc("/t", func(w http.ResponseWriter, r *http.Request) { viaThrough(r) })
 	http.HandleFunc("/k", func(w http.ResponseWriter, r *http.Request) { viaCheck(r) })
 	http.HandleFunc("/b", func(w http.ResponseWriter, r *http.Request) { viaBoth(r) })
+	http.HandleFunc("/d", func(w http.ResponseWriter, r *http.Request) { viaDigit(r) })
+	http.HandleFunc("/g", func(w http.ResponseWriter, r *http.Request) { viaKeeps(r) })
 	http.ListenAndServe(":0", nil)
 }
 `)
@@ -83,7 +101,7 @@ func main() {
 		return strings.Join(got, ",")
 	}
 	got := notes(run())
-	want := "viaCompare: example.com/app.compare,viaMeasure: example.com/app.measure,viaThrough: example.com/app.measure"
+	want := "viaCompare: example.com/app.compare,viaDigit: example.com/app.firstDigit,viaMeasure: example.com/app.measure,viaThrough: example.com/app.measure"
 	if got != want {
 		t.Errorf("notes %q, want %q", got, want)
 	}
