@@ -31,9 +31,12 @@ func newWhyFrom(fn *sg.Func, desc string, l Loc, e Elem) *why {
 // why records how an element first got into a cell, so that a path from a
 // source to a sink can be reconstructed.
 type why struct {
-	fn    *sg.Func
-	pos   cpos
-	desc  string
+	fn   *sg.Func
+	pos  cpos
+	desc string
+	// flat: the hop is the application of an output of a summary that did not keep the shape of what it read (OutElem.KeepShape):
+	// what the element is at is not where the caller's cells had it (copiedOnly)
+	flat  bool
 	from  *ref
 	steps *rope // steps taken inside a callee, spliced in from its summary
 	// rare holds what few hops have (the notes, the model, the guards): a hop
