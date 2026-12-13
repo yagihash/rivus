@@ -154,7 +154,7 @@ func addressStaysIn(uses map[*sg.Value][]*sg.Instr, v *sg.Value) bool {
 // strongCallee (Rust only, like bodilessStaticCall) is the function that a static call of the project reaches with its arguments in step with its parameters, or nil.
 func (s *state) strongCallee(u *sg.Instr) *sg.Func {
 	c := u.Callee
-	if !s.eng.prog.HasEnv || c == nil || c.Kind != ir.CalleeStatic || u.Static == nil || len(u.Bindings) > 0 {
+	if !(s.eng.prog.HasEnv || isDartFunc(s.fn.ID)) || c == nil || c.Kind != ir.CalleeStatic || u.Static == nil || len(u.Bindings) > 0 {
 		return nil
 	}
 	f := u.Static

@@ -1,0 +1,107 @@
+// An object made by a constructor of the project is a cell of the function that made it when nothing else can hold it, so
+// a function that overwrites a field of it takes away what was there (internal/taint/dartobject.go). A function whose name ends in N
+// has the finding, one that ends in C has none (the flow would be a false positive). The N cases are the shapes where the
+// object may be held or written by something else, or the overwrite is not certain: nothing may be taken away there.
+// (cmd/rivus/dart_objoverwrite_test.go)
+import 'lib.dart';
+
+class Box {
+  String v = 'c30';
+}
+
+// the constructor lets `this` out
+final registry = <Leaky>[];
+
+class Leaky {
+  String v = 'c30';
+  Leaky() {
+    registry.add(this);
+  }
+}
+
+void clear(Box o) {
+  o.v = 'c20';
+}
+
+void clearLeaky(Leaky o) {
+  o.v = 'c20';
+}
+
+void clearIf(Box o) {
+  if (d()) {
+    o.v = 'c20';
+  }
+}
+
+void fill(Box o) {
+  o.v = source();
+}
+
+void keep(Box o) {
+  registry.length;
+}
+
+void flowBeforeCallN() {
+  final o = Box();
+  o.v = source();
+  final y = o.v;
+  clear(o);
+  sink(y);
+}
+
+void overwrittenC() {
+  final o = Box();
+  o.v = source();
+  clear(o);
+  sink(o.v);
+}
+
+void overwrittenCopyC() {
+  final o = Box();
+  final p = o;
+  o.v = source();
+  clear(p);
+  sink(o.v);
+}
+
+void branchN() {
+  final o = Box();
+  o.v = source();
+  clearIf(o);
+  sink(o.v);
+}
+
+void writtenAfterN() {
+  final o = Box();
+  o.v = 'c10';
+  clear(o);
+  fill(o);
+  sink(o.v);
+}
+
+void leakyCtorN() {
+  final o = Leaky();
+  o.v = source();
+  clearLeaky(o);
+  registry.last.v = source();
+  sink(o.v);
+}
+
+void givenAwayN() {
+  final o = Box();
+  final list = [o];
+  o.v = source();
+  clear(o);
+  list.first.v = source();
+  sink(o.v);
+}
+
+void tryN() {
+  final o = Box();
+  o.v = source();
+  try {
+    clear(o);
+  } catch (e) {
+    sink(o.v);
+  }
+}
