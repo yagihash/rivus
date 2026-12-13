@@ -529,14 +529,17 @@ func fieldPrefix(rel string) string {
 	return rel[:end]
 }
 
-// onlyContainerNotes says that the notes of a hop are all of three kinds: the elements of a container that are not told apart,
-// a call through an interface or a function value, and a write through a pointer that is followed by its alias. A slice of
-// records that a function returns or fills (`append(rows, r)`, `d.Insert(r)` called through a receiver) has them on its hops,
-// and none of them says anything of the fields of the element: each candidate of a dynamic call has its own summary, which
-// keeps the shape or not, and the record is copied whole, field by field.
+// onlyContainerNotes says that the notes of a hop are all of one kind: the elements of a container that are not told apart. A
+// slice of records that a function returns or fills (`append(rows, r)`) has it on its hops, and it says nothing of the fields
+// of the element: the record is copied whole, field by field.
+//
+// A call through an interface (dynamic_dispatch) and a write through a pointer that is followed by its alias (pointer_alias) are
+// left out on purpose, although they say as little of the fields: counting them as plain made KeepShape true for the output of
+// almost every function of a large program (the gRPC and protobuf code that the Google Cloud clients pull in), the cells were
+// kept apart field by field, and the analysis of testdata/gcp took twice the time and 1.7 times the memory with the same findings.
 func onlyContainerNotes(notes []*Uncertainty) bool {
 	for _, n := range notes {
-		if n.Kind != KindContainerImprecision && n.Kind != KindDynamicDispatch && n.Kind != KindPointerAlias {
+		if n.Kind != KindContainerImprecision {
 			return false
 		}
 	}
