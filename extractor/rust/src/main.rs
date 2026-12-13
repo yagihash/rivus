@@ -14,6 +14,7 @@ extern crate rustc_middle;
 #[macro_use]
 extern crate rustc_public;
 
+mod callsite;
 mod irjson;
 mod lower;
 mod traitdef;
@@ -292,6 +293,8 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
     let mut cx = lower::Ctx::new(root.to_string(), bodies);
     // where the trait of a call through a trait is defined (traitdef.rs, the one place that asks the compiler's own API)
     cx.callee_trait = Box::new(move |def| traitdef::trait_path_of_callee(tcx, def));
+    // where a macro of another crate (`assert_eq!`, `dbg!`) was invoked (callsite.rs)
+    cx.callsite = Box::new(move |span| callsite::source_callsite(tcx, span));
     // what the crate holds that is not read, said at the end (a load error that names the function)
     let mut unread: Vec<(String, String)> = Vec::new();
     // the functions whose body could not be converted (a panic of the conversion that was caught): name, why

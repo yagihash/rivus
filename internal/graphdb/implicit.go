@@ -29,6 +29,9 @@ func implicitOf(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	if ids, unknown, ok := dartImplicit(in); ok {
 		return ids, unknown
 	}
+	if ids, ok := rustDefaultMethod(in); ok {
+		return ids, false
+	}
 	if c.Kind == ir.CalleeValue && in.Pos.Line == 0 {
 		return iteratorBody(in)
 	}
