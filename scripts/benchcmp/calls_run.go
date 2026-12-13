@@ -88,6 +88,7 @@ func runRivus(rivus string, args ...string) ([]byte, error) {
 	var stdout, stderr bytes.Buffer
 	cmd := exec.Command(rivus, args...)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.Env = rivusEnv()
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr.String()))
 	}

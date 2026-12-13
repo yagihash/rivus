@@ -5,24 +5,14 @@ out=$(scripts/ci/pages-artifacts.sh dart go)
 for n in bench-flow-dart bench-combos-go-xmod bench-combos-go-async bench-combos-dart-arg bench-combos-dart-async bench-programs-go bench-axes-go bench-axes-dart bench-scale-dart bench-flow-default-go-rows bench-flow-default-go-nest bench-flow-default-dart-async bench-std; do
   grep -qx "$n" <<<"$out" || die "pages-artifacts.sh lacks $n"
 done
-# the languages with an async job in ci.yml (`include` of bench-combos: "lang: X" and the next line "dir: async") are the ones combo_dirs gives async to
 source "$(dirname "$0")/combo-dirs.sh"
-ci_async=$(awk '/^ +- lang: [a-z]+$/ { l = $3 } /^ +dir: async$/ && l != "" { print l; l = "" }' .github/workflows/ci.yml | sort | tr '\n' ' ')
-cd_async=""
-for l in go dart rust; do [[ " $(combo_dirs "$l" | tr '\n' ' ') " == *" async "* ]] && cd_async="$cd_async$l "; done
-[ "$(printf '%s' "$cd_async" | tr ' ' '\n' | sort | tr '\n' ' ')" = "$ci_async" ] || die "combo_dirs gives async to [$cd_async] but the include of bench-combos in ci.yml has [$ci_async]"
-# the whole matrix of bench-combos (lang x dir, plus the include) is what combo_dirs gives, for every direction (not only async): the dir list of the matrix and the
-# include pairs of ci.yml, expanded, against combo_dirs of each language
-ci_pairs=$(awk '
-  /^  bench-combos:/ { j = 1; next }
-  j && /^  [a-z-]+:/ { j = 0 }
-  j && /^ +lang: \[/ { gsub(/^ +lang: \[|\]$/, ""); gsub(/,/, ""); nl = split($0, L, " ") }
-  j && /^ +dir: \[/ { gsub(/^ +dir: \[|\]$/, ""); gsub(/,/, ""); nd = split($0, D, " ") }
-  j && /^ +- lang: / { il = $3 }
-  j && /^ +dir: [a-z]+$/ && il != "" { inc[il " " $2] = 1; il = "" }
-  END { for (i = 1; i <= nl; i++) for (k = 1; k <= nd; k++) print L[i] " " D[k]; for (p in inc) print p }
-' .github/workflows/ci.yml | sort -u)
-cd_pairs=$(for l in $(awk '/^  bench-combos:/ { j = 1 } j && /^ +lang: \[/ { gsub(/^ +lang: \[|\]$/, ""); gsub(/,/, ""); print; exit }' .github/workflows/ci.yml); do for d in $(combo_dirs "$l"); do echo "$l $d"; done; done | sort -u)
+# The matrix of bench-combos is made by scripts/ci/bench-langs.sh from combo_dirs (a pull request: for the languages that changed), so what a push to main runs (--all) is
+# checked here: every language with every direction combo_dirs gives it, and the job takes that matrix as it is.
+all_langs=$(scripts/ci/bench-langs.sh --all | sed -n 's/^bench_langs=//p' | tr -d '[]"' | tr ',' ' ')
+[ "$all_langs" = "go dart rust" ] || die "scripts/ci/bench-langs.sh --all gives [$all_langs]"
+ci_pairs=$(scripts/ci/bench-langs.sh --all | sed -n 's/^bench_combos=//p' | grep -o '"lang":"[a-z]*","dir":"[a-z]*"' | sed -E 's/"lang":"([a-z]*)","dir":"([a-z]*)"/\1 \2/' | sort -u)
+cd_pairs=$(for l in $all_langs; do for d in $(combo_dirs "$l"); do echo "$l $d"; done; done | sort -u)
+awk '/^  bench-combos:/ { j = 1; next } j && /^  [a-z-]+:/ { j = 0 } j && /include: \$\{\{ fromJSON\(needs\.changes\.outputs\.bench_combos\) \}\}/ { f = 1 } END { exit !f }' .github/workflows/ci.yml || die "the matrix of bench-combos is not the bench_combos of the job changes"
 [ -n "$ci_pairs" ] || die "no lang and dir pair of bench-combos was found in ci.yml"
 [ "$ci_pairs" = "$cd_pairs" ] || die "the matrix of bench-combos in ci.yml and combo_dirs differ:
 ci.yml:
@@ -30,16 +20,16 @@ $ci_pairs
 combo_dirs:
 $cd_pairs"
 # the `part` of the matrix of bench-flow-default is `rows` and every direction there is (per language, minus its exclude): the third list of the directions
-fd_pairs=$(awk '
+fd_pairs=$(awk -v ALL="$all_langs" '
   /^  bench-flow-default:/ { j = 1; next }
   j && /^  [a-z-]+:/ { j = 0 }
-  j && /^ +lang: \[/ { gsub(/^ +lang: \[|\]$/, ""); gsub(/,/, ""); nl = split($0, L, " ") }
+  j && /^ +lang: \$\{\{ fromJSON\(needs\.changes\.outputs\.bench_langs\) \}\}$/ { nl = split(ALL, L, " ") }
   j && /^ +part: \[/ { gsub(/^ +part: \[|\]$/, ""); gsub(/,/, ""); np = split($0, P, " ") }
   j && /^ +- lang: / { xl = $3 }
   j && /^ +part: [a-z]+$/ && xl != "" { ex[xl " " $2] = 1; xl = "" }
   END { for (i = 1; i <= nl; i++) for (k = 1; k <= np; k++) if (!((L[i] " " P[k]) in ex)) print L[i] " " P[k] }
 ' .github/workflows/ci.yml | sort -u)
-fd_want=$(for l in $(awk '/^  bench-flow-default:/ { j = 1 } j && /^ +lang: \[/ { gsub(/^ +lang: \[|\]$/, ""); gsub(/,/, ""); print; exit }' .github/workflows/ci.yml); do echo "$l rows"; for d in $(combo_dirs "$l"); do echo "$l $d"; done; done | sort -u)
+fd_want=$(for l in $all_langs; do echo "$l rows"; for d in $(combo_dirs "$l"); do echo "$l $d"; done; done | sort -u)
 [ -n "$fd_pairs" ] || die "no lang and part pair of bench-flow-default was found in ci.yml"
 [ "$fd_pairs" = "$fd_want" ] || die "the matrix of bench-flow-default in ci.yml and combo_dirs differ:
 ci.yml:

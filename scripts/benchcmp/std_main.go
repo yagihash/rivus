@@ -28,6 +28,7 @@ func stdMain(args []string, stdout, stderr io.Writer) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	shareCPUs(*workers)
 	if *bench == "" {
 		fmt.Fprintln(stderr, "usage: benchcmp std -bench DIR [-rivus CMD] [-lang go] [-tsv FILE] [-json FILE] [-summary FILE]")
 		return 2
