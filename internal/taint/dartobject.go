@@ -80,5 +80,15 @@ func computeCtorKeepsThis(fn *sg.Func) bool {
 			return false
 		}
 	}
+	// the object is what every return returns: a subclass's constructor allocates its own object and returns the result of its
+	// super constructor, which may let `this` out
+	for _, b := range fn.Blocks {
+		if n := len(b.Instrs); n > 0 && b.Instrs[n-1].Op == sg.OpReturn {
+			r := b.Instrs[n-1]
+			if len(r.Args) != 1 || !seen[r.Args[0]] {
+				return false
+			}
+		}
+	}
 	return true
 }

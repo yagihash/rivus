@@ -19,6 +19,8 @@ class Leaky {
   }
 }
 
+class LeakySub extends Leaky {}
+
 void clear(Box o) {
   o.v = 'c20';
 }
@@ -104,4 +106,12 @@ void tryN() {
   } catch (e) {
     sink(o.v);
   }
+}
+
+void leakySubN() {
+  final o = LeakySub();
+  o.v = source();
+  clearLeaky(o);
+  registry.last.v = source();
+  sink(o.v);
 }
