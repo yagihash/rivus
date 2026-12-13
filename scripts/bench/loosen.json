@@ -475,9 +475,9 @@
     "side": "flow",
     "metric": "control_ok",
     "from": 429,
-    "to": 408,
+    "to": 416,
     "pr": 1246,
-    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、file の文脈と同じ誤検出が pkg でも見えるようになった(新しい誤りではない。pkg の silent_miss は 380→0)。ユーザーが 2026-12-13 に承認、#1246(main の #1244 を取り込んだ後の実測。承認した 405・182 より悪化は小さい)"
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、file の文脈と同じ誤検出が pkg でも見えるようになった(新しい誤りではない。pkg の silent_miss は 380→0)。ユーザーが 2026-12-13 に承認、#1246(main の取り込み後の実測。承認した 405・182 より悪化は小さい)"
   },
   {
     "file": "combos/rust.json",
@@ -497,9 +497,9 @@
     "side": "flow_default",
     "metric": "control_ok",
     "from": 193,
-    "to": 183,
+    "to": 187,
     "pr": 1246,
-    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、file の文脈と同じ誤検出が pkg でも見えるようになった(新しい誤りではない。pkg の silent_miss は 380→0)。ユーザーが 2026-12-13 に承認、#1246(main の #1244 を取り込んだ後の実測。承認した 405・182 より悪化は小さい)"
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、file の文脈と同じ誤検出が pkg でも見えるようになった(新しい誤りではない。pkg の silent_miss は 380→0)。ユーザーが 2026-12-13 に承認、#1246(main の取り込み後の実測。承認した 405・182 より悪化は小さい)"
   },
   {
     "file": "combos/rust.json",
