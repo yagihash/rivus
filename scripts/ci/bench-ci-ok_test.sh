@@ -10,9 +10,6 @@ bench_jobs="bench-flow bench-combos bench-flow-default bench-programs bench-axes
 # 1. the bench jobs are skipped by bench_langs / bench_combos only; the `code` filter is not a second judge
 for j in $bench_jobs; do
   cond=$(awk -v j="  $j:" '$0 == j {f=1; next} f && /^  [a-z]/ {f=0} f && /^    if:/ {print; exit}' "$wf")
-  case "$j" in
-    bench-std) continue ;; # not in the matrix of languages
-  esac
   case "$cond" in
     *outputs.code*) die "$j: the condition reads the code filter: $cond" ;;
     *outputs.bench_langs*"'[]'"* | *outputs.bench_combos*"'[]'"*) ;;
