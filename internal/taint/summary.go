@@ -40,11 +40,12 @@ type OutElem struct {
 	// CutNames: the names of the last field that the cut of a write of this element dropped (capcut.go); "" says a cut that named
 	// none. Empty: the write was not cut. Internal, like Output.Widened; it is in signature().
 	CutNames []string
-	// KeepShape: a result element of a parameter that the function got to the result by plain steps only (a return, a param, a
-	// copy, a phi, a load, a store, a read of a field, or the application of a summary that kept the shape itself), with no
-	// model, no unmodeled call and no note in between (copiedOnly): the result has the shape of what was read, so a caller puts
-	// what it finds below the part it read at the same part of the result (summary_apply.go). A model or an unmodeled call
-	// carries everything into one cell, and then the places are not kept.
+	// KeepShape: an element of a result, or of what is written back to a parameter (`d.rows = append(d.rows, r)`), that the
+	// function got from a parameter by plain steps only (a return, a param, a copy, a phi, a load, a store, an append, a read of a
+	// field, or the application of a summary that kept the shape itself), with no model and no unmodeled call in between
+	// (copiedOnly; the notes of the container elements, of a dynamic call and of a pointer alias do not count): the output has
+	// the shape of what was read, so a caller puts what it finds below the part it read at the same part of the output
+	// (summary_apply.go). A model or an unmodeled call carries everything into one cell, and then the places are not kept.
 	KeepShape bool
 }
 
@@ -200,7 +201,7 @@ func (s *state) summarize() *Summary {
 				if over {
 					s.guardOverflow = true
 				}
-				elems = append(elems, OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e), KeepShape: kind == OutResult && e.Kind == Param && s.copiedOnly(Loc{r, p}, e)})
+				elems = append(elems, OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e), KeepShape: (kind == OutResult || kind == OutParam) && e.Kind == Param && s.copiedOnly(Loc{r, p}, e)})
 			}
 			if len(elems) > 0 {
 				w, merged := widen(elems)
