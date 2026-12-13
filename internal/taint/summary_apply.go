@@ -529,11 +529,24 @@ func fieldPrefix(rel string) string {
 	return rel[:end]
 }
 
+// onlyContainerNotes says that the notes of a hop are all the one of the container elements that are not told apart. A
+// slice of records that a function returns or fills (`append(rows, r)`) has it on the hop that writes an element, and it
+// says nothing of the fields of the element: the record is copied whole, field by field.
+func onlyContainerNotes(notes []*Uncertainty) bool {
+	for _, n := range notes {
+		if n.Kind != KindContainerImprecision {
+			return false
+		}
+	}
+	return true
+}
+
 // copiedOnly says that the element got into the cell by copies only: every reason on the way back to the parameter is a
-// plain step (a return, a copy, a phi, a load, a store, a call that was read from a summary), and, in Go only (isGoFuncID), a
+// plain step (a return, a copy, a phi, a load, a store, an `append`, a call that was read from a summary), and, in Go only (isGoFuncID), a
 // closure capture and any conversion (`convert`: the conversions are not told apart by their step, so a conversion to an
-// interface or between a string and a byte slice counts too). None is a model, an unmodeled call or the like, which carry the
-// whole of what they read into one cell.
+// interface or between a string and a byte slice counts too). In Go only, a hop whose notes are all container_element_imprecision
+// is still plain (onlyContainerNotes): the note says the elements are not told apart, not that the fields of one are mixed. None
+// is a model, an unmodeled call or the like, which carry the whole of what they read into one cell.
 func (s *state) copiedOnly(l Loc, e Elem) bool {
 	cur := ref{l, e}
 	for n := 0; n < maxPathSteps; n++ {
@@ -541,11 +554,11 @@ func (s *state) copiedOnly(l Loc, e Elem) bool {
 		if w == nil {
 			return false
 		}
-		if w.flat || w.rare != nil && (w.rare.model != nil || len(w.rare.notes) > 0) {
+		if w.flat || w.rare != nil && (w.rare.model != nil || len(w.rare.notes) > 0 && !(isGoFuncID(s.fn.ID) && onlyContainerNotes(w.rare.notes))) {
 			return false
 		}
 		switch d := w.desc; {
-		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field":
+		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field", d == "append":
 		case (d == "closure capture" || d == "convert") && isGoFuncID(s.fn.ID):
 		case strings.HasPrefix(d, "call ") && !strings.Contains(d, "unmodeled"):
 		default:

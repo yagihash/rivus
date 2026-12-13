@@ -41,8 +41,8 @@ type OutElem struct {
 	// none. Empty: the write was not cut. Internal, like Output.Widened; it is in signature().
 	CutNames []string
 	// KeepShape: a result element of a parameter that the function got to the result by plain steps only (a return, a param, a
-	// copy, a phi, a load, a store, a read of a field, or the application of a summary that kept the shape itself), with no
-	// model, no unmodeled call and no note in between (copiedOnly): the result has the shape of what was read, so a caller puts
+	// copy, a phi, a load, a store, an `append`, a read of a field, or the application of a summary that kept the shape itself), with no
+	// model, no unmodeled call and no note in between (copiedOnly; in Go the note of the container elements that are not told apart is let through): the result has the shape of what was read, so a caller puts
 	// what it finds below the part it read at the same part of the result (summary_apply.go). A model or an unmodeled call
 	// carries everything into one cell, and then the places are not kept.
 	KeepShape bool
