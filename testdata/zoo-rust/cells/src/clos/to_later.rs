@@ -25,7 +25,9 @@ fn vuln2() { // @vuln
     thread::scope(|s| {
         s.spawn(|| {
             m::sink_cmd(&v); // @sink(clos-to-later-vuln2)
-        });
+        })
+        .join()
+        .unwrap();
     });
 }
 

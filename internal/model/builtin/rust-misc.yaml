@@ -268,6 +268,15 @@ propagators:
     calls: [{fn: arg0, ret: result, mode: go}]
   - symbol: std::thread::JoinHandle::join
     flows: [{from: args, to: result}]
+  # thread::scope calls its closure and returns what it returns. The closure's parameter is the Scope, which carries no data; `with`
+  # is there for the closure that is not known (the loader wants the flow it stands for), and then the use says assumed_call.
+  # Scope::spawn is thread::spawn on a scope (arg0 is the Scope, arg1 the closure), and join reads what it returned.
+  - symbol: std::thread::scope
+    calls: [{fn: arg0, with: [arg0], ret: result}]
+  - symbol: std::thread::Scope::spawn
+    calls: [{fn: arg1, ret: result, mode: go}]
+  - symbol: std::thread::ScopedJoinHandle::join
+    flows: [{from: args, to: result}]
   - symbol: std::thread::yield_now
     pure: true
   - symbol: log::info

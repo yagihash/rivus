@@ -12,7 +12,7 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 68,
+          "implicit_no_edge": 76,
           "edge": 1230,
           "implicit_edge": 144,
           "static_silent_miss": 0,
