@@ -210,6 +210,8 @@ jobs:
             echo "release=$release"
             echo "workflows=$workflows"
           } >> "$GITHUB_OUTPUT"
+      # Whether a bench runs is decided here only: the `code` filter above does not gate the bench jobs (their `if` reads bench_langs and bench_combos alone), so the list of paths that run all
+      # languages and the list that run none are in scripts/ci/bench-langs.sh and nowhere else.
       # The languages whose bench a pull request runs (scripts/ci/bench-langs.sh: the files of one language run that language, the files that are not tied to one run all of them).
       # A push to main and a run by hand run all three. A pull request whose merge commit cannot be read (no two parents) runs all three too.
       - id: bench
@@ -701,7 +703,7 @@ jobs:
   # ratchet for it only (`benchcmp ratchet -langs`). A language is added with one line of the matrix (and its tools). pages.yml measures all of them in one job.
   bench-flow:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.bench_langs != '[]'
+    if: needs.changes.outputs.bench_langs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -815,7 +817,7 @@ jobs:
   # to it. Each job measures and checks its direction only (BENCH_COMBOS_DIR); together they check what the one job checked. Same condition and same setup as `bench-flow`.
   bench-combos:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.bench_combos != '[]'
+    if: needs.changes.outputs.bench_combos != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -909,7 +911,7 @@ jobs:
   # flow_default of baselines/combos for that direction (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PART). Each part checks its own ratchet, as the one job did; ci-ok needs every cell.
   bench-flow-default:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.bench_langs != '[]'
+    if: needs.changes.outputs.bench_langs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -1004,7 +1006,7 @@ jobs:
   # One job per language, as `bench-flow`. Same condition and same setup.
   bench-programs:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.bench_langs != '[]'
+    if: needs.changes.outputs.bench_langs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -1095,7 +1097,7 @@ jobs:
   # Same condition and same setup.
   bench-axes:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.bench_langs != '[]'
+    if: needs.changes.outputs.bench_langs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -1185,7 +1187,7 @@ jobs:
   # of `bench-flow`, and its ratchet against scripts/bench/baselines/std): a job of its own, so that `bench-flow` keeps its time. One job for every language (Go takes seconds; Dart and Rust need their extractors, built or restored here as in `bench-programs`; a language whose fixtures are not in the checkout is reported as having no ground truth).
   bench-std:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.bench_langs != '[]'
+    if: needs.changes.outputs.bench_langs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
