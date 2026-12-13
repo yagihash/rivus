@@ -575,6 +575,7 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
         (groups[key] ??= []).add(c);
       }
       final results = <int>[];
+      final calls = <Instr>[];
       for (final group in groups.values) {
         final args = [base, ...pos];
         final argNames = ['', for (var i = 0; i < pos.length; i++) ''];
@@ -598,18 +599,20 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
           if (names.isNotEmpty) 'arg_names': argNames
         });
         f._lastCall = instr;
+        calls.add(instr);
       }
       // A receiver whose class is not known may be a value of the SDK (`data['items'].map(f)`), which no candidate is a method
       // of: what it returns is also taken to come from the receiver and the arguments, as for a name that no method has.
       if (receivers == null) {
         final dm = f.tmp(e.staticType);
-        f.emit('call', dsts: [dm], args: modelArgs, at: at, more: model);
+        calls.add(f.emit('call', dsts: [dm], args: modelArgs, at: at, more: model));
         results.add(dm);
       }
       if (!(results.length == 1 && results.first == d)) {
         for (final r in results) {
           f.emit('copy', dsts: [d], args: [r], at: at);
         }
+        f._lastDynCalls = (result: d, calls: calls);
       }
     }
     f.mayThrow();
@@ -995,6 +998,13 @@ int _await(FnLower f, AwaitExpression e) {
   final v = lowerExpr(f, e.expression);
   final last = f._lastCall;
   if (last != null && (last['dsts'] as List?)?.first == v) last['await'] = true;
+  // the calls of a dynamic receiver that were joined into v by copies: v is not the result of the last one
+  final dyn = f._lastDynCalls;
+  if (dyn != null && dyn.result == v) {
+    for (final c in dyn.calls) {
+      c['await'] = true;
+    }
+  }
   final next = f.newBlock();
   f.jump(next);
   f.cur = next;

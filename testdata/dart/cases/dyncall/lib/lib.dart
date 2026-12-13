@@ -335,3 +335,25 @@ void extensionTypeF() {
   dynamic d = Rep(Loud2());
   d.put(source());
 }
+
+// an extension type whose representation type is not a class (a function type) says nothing of the receiver's class: it is not
+// narrowed, and every method of the name is a candidate (Quiet.put as well as Loud2.put)
+extension type const FnRep(void Function() f) {}
+
+void extensionTypeFnF() {
+  dynamic d = FnRep(() {});
+  d.put(source());
+}
+
+// the representation type is a class that has no `put`: it is narrowed to it, and no method of the name is a candidate
+extension type const IntRep(int v) {}
+
+void extensionTypeIntC() {
+  dynamic d = IntRep(1);
+  d.put(source());
+}
+
+// the call of an unknown receiver is more than one call (the candidates', and the model's): each of them is awaited
+Future<void> awaitedUnknownC(dynamic d) async {
+  await d.put('constant');
+}
