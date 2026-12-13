@@ -2,7 +2,7 @@ use crate::{sink, source};
 
 // A trait method that a model describes (`curated::modelled::Render::render`, in rules.yaml: the receiver
 // goes to the result), called through a generic parameter, so that it is dynamic. The model is applied,
-// and the code of the project's own implementations is read as well (ADR-075): what the model gives and
+// and the code of the project's own implementations is read as well: what the model gives and
 // what the bodies do are joined, so that the model does not hide what the implementations do.
 
 pub trait Render {
