@@ -10,7 +10,6 @@ import (
 
 func TestShareCPUs(t *testing.T) {
 	t.Cleanup(func() { rivusProcs = 0 })
-	os.Unsetenv("GOMAXPROCS")
 	t.Setenv("GOMAXPROCS", "") // restored at the end; unset again below for the cases that need none
 	os.Unsetenv("GOMAXPROCS")
 
