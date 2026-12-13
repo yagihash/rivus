@@ -57,7 +57,8 @@ func TestFunctionValueReadFromAField(t *testing.T) {
 	}
 }
 
-// An object that goes to a call may be written there: the functions that were found stay, and the call says they may not be all.
+// An object that goes to a call may be written there: the field of it is not traced. Nothing else gives the call a function, so it
+// has no candidate, as before this walk.
 func TestFunctionValueFieldOfAnObjectThatEscapes(t *testing.T) {
 	writes := []ir.Instr{{Op: ir.OpFieldStore, Args: []ir.LocalID{0, 2}, Field: "drop"}}
 	read := []ir.Instr{{Op: ir.OpFieldLoad, Dsts: []ir.LocalID{3}, Args: []ir.LocalID{0}, Field: "drop"}}
