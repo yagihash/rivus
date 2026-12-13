@@ -165,7 +165,8 @@ func CalleeU() {
 	lib.SinkAny(m[0])
 }
 
-func GivenU() {
+// a map that is given to a call keeps its cells apart: key 1 does not hold what key 0 does
+func GivenC() {
 	m := map[int]string{0: lib.Source(), 1: "a"}
 	use(m)
 	lib.SinkAny(m[1])

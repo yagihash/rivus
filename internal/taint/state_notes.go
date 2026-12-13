@@ -74,7 +74,8 @@ func appendNote(notes []*Uncertainty, u *Uncertainty) []*Uncertainty {
 // hasElementSegment reports whether the path goes through an element that is not told apart: "[]" (any element), a map key cell
 // or a channel. A constant index "[k]" is not one: the cell of the element k is its own (elemidx.go).
 func hasElementSegment(p string) bool {
-	return strings.Contains(p, "/[]") || strings.HasSuffix(p, "/[k]") || strings.Contains(p, "/[k]/")
+	// a cell of a constant key of a map (mapkeycells.go) says which key, not that no other write is over it: it keeps the note
+	return strings.Contains(p, "/[]") || strings.HasSuffix(p, "/[k]") || strings.Contains(p, "/[k]/") || strings.Contains(p, "/"+keySegPrefix)
 }
 
 // withContainerNote marks a hop that moves data in or out of the elements of

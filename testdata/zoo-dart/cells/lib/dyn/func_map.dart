@@ -32,7 +32,7 @@ void decoy() { // @decoy
   final v = src('dyn-func-map-decoy'); // @source(dyn-func-map-decoy)
   final m = <String, void Function(String)>{
     'cmd': (x) {
-      sinkCmd(x); // @sink(none) @fp @nosink(dyn-func-map-decoy) @fp @ref(#210)
+      sinkCmd(x); // @sink(none)
     },
     'sql': (x) {
       sinkSql(x); // @sink(dyn-func-map-decoy)

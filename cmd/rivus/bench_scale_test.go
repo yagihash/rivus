@@ -102,7 +102,16 @@ func TestScaleSynth(t *testing.T) {
 				if err := json.Unmarshal(out, &rep); err != nil {
 					t.Fatal(err)
 				}
-				if pr.name == "registry" || pr.name == "longlived" {
+				if pr.name == "registry" {
+					// the handlers write under their own keys of the map and the decoder reads another one: the values of a constant key
+					// are cells of their own (internal/taint/mapkeycells.go), so no other handler is a source of the finding
+					for _, f := range rep.Findings {
+						if len(f.OtherSources) != 0 {
+							t.Errorf("registry: %d other sources listed, the decoder reads another key", len(f.OtherSources))
+						}
+					}
+				}
+				if pr.name == "longlived" {
 					// each other source went through the package variable too: the mark that says so
 					for _, f := range rep.Findings {
 						if len(f.OtherSources) == 0 {
@@ -136,9 +145,9 @@ func TestScaleSynth(t *testing.T) {
 					outLimit18 = cands
 				}
 				curatedAllowUnconverged = pr.noconv
-				// the registry code has no answer key: its expected file is the check, with other_sources_count 39 (a false
-				// trace). When the second stage of the shared-state work brings it to 0, give the code an answer key and
-				// take this skip out.
+				// the registry and longlived code have no answer key: their expected files are the check (registry holds no other
+				// source now; longlived holds other_sources_count 39, a false trace). Give the code an answer key and take this
+				// skip out.
 				if pr.name != "registry" && pr.name != "longlived" {
 					checkCuratedReport(t, dir, out, ".go")
 				}
@@ -191,8 +200,8 @@ type scaleResult struct {
 	Note string `json:"note,omitempty"`
 }
 
-// registryNote is written into registry-w1.json: the 39 is a false trace that is fixed in place, not a goal.
-const registryNote = "other_sources_count 39 is a false trace that the test pins (it must not grow). The second stage of the shared-state work brings it to 0: then set the profile free of the skip of checkCuratedReport (the registry code has no answer key yet) and write this file again."
+// registryNote is written into registry-w1.json.
+const registryNote = "the decoder reads another key than the handlers write, so the finding has no other source (other_sources_count 0): the values of a constant key of a map are cells of their own. The registry code has no answer key yet: give it one and take it out of the skip of checkCuratedReport."
 
 // longlivedNote is written into longlived-w1.json: the 39 is a false trace that is fixed in place, not a goal.
 const longlivedNote = "other_sources_count 39 is a false trace that the test pins (it must not grow). The acceptance of the fifth stage of the shared-state work (a flow that tells the fields apart, the other field quiet) brings it to 0; registry stays the acceptance of the third stage. Then give the code an answer key and take the skip of checkCuratedReport out."

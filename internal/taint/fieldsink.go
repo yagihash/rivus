@@ -46,7 +46,7 @@ func matchParts(names []string, rel string) (kind partKind, rest []string) {
 			return partBelow, nil
 		}
 		switch {
-		case seg == names[i], names[i] == "[]" && isIdxSeg(seg):
+		case seg == names[i], names[i] == "[]" && isCellSeg(seg):
 			// "[]" names any element, so each "[k]" (elemidx.go)
 			i++
 		case transparentStep(seg):
