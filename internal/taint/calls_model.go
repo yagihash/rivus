@@ -149,7 +149,7 @@ func (s *state) applyModel(cc *callCtx) {
 func (s *state) noteNumericStopOfUncovered(cc *callCtx, flows []model.Flow) {
 	toResult := false
 	for _, fl := range flows {
-		if to, err := model.ParseSelector(fl.To); err == nil && to.Kind == model.SelResult {
+		if to, err := model.ParseDest(fl.To); err == nil && to.Kind == model.SelResult {
 			toResult = true
 		}
 	}
@@ -163,7 +163,7 @@ func (s *state) noteNumericStopOfUncovered(cc *callCtx, flows []model.Flow) {
 		}
 		covered := false
 		for _, fl := range flows {
-			if to, err := model.ParseSelector(fl.To); err == nil && to.Kind == model.SelResult && (to.All || to.Index == i) {
+			if to, err := model.ParseDest(fl.To); err == nil && to.Kind == model.SelResult && (to.All || to.Index == i) {
 				covered = true
 			}
 		}
@@ -407,6 +407,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				}
 			} else if to.Index < len(cc.roots) {
 				dsts = append(dsts, Loc{cc.roots[to.Index], ""})
+			}
+			if to.Cell != "" {
+				dsts = suffix(dsts, to.Cell) // a cell of the result (`result[]`: the values of the map that is returned)
 			}
 		} else {
 			for _, v := range s.selectVals(cc, to) {

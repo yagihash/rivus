@@ -277,3 +277,6 @@ propagators:
   - symbol: example.com/cases/lib.StoreRead
     pure: true
     boundary: stored_data
+  # a copy of a map: each cell of the argument is the same cell of the result (testdata/go/cases/cellresult)
+  - symbol: example.com/cases/lib.CopyMap
+    flows: [{from: "arg0[]", to: "result[]"}, {from: "arg0[k]", to: "result[k]"}]
