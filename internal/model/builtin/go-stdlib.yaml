@@ -286,6 +286,9 @@ propagators:
     flows: [{from: arg0, to: recv}, {from: arg1, to: recv}]
   - symbol: mime.ParseMediaType
     flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+  # a copy of a map: each cell of the argument is the same cell of the result, so a key does not become a value
+  - symbol: maps.Clone
+    flows: [{from: "arg0[]", to: "result[]"}, {from: "arg0[k]", to: "result[k]"}]
 
 sinks:
   # command injection
