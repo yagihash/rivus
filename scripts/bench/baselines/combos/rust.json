@@ -1,6 +1,6 @@
 {
   "rust": {
-    "extra": 9784,
+    "extra": 10516,
     "contexts": {
       "bound": {
         "flow": {
@@ -268,26 +268,26 @@
       },
       "pkg": {
         "flow": {
-          "silent_miss": 380,
-          "false_positive": 0,
-          "match": 0,
-          "match_caveat": 0,
-          "control_ok": 429
+          "silent_miss": 0,
+          "false_positive": 2,
+          "match": 266,
+          "match_caveat": 114,
+          "control_ok": 408
         },
         "calls": {
-          "silent_miss": 540,
-          "implicit_no_edge": 374,
-          "edge": 882,
-          "implicit_edge": 0,
+          "silent_miss": 0,
+          "implicit_no_edge": 74,
+          "edge": 1398,
+          "implicit_edge": 292,
           "static_silent_miss": 0,
           "static_edge": 0
         },
         "flow_default": {
-          "silent_miss": 168,
-          "false_positive": 0,
-          "match": 0,
-          "match_caveat": 0,
-          "control_ok": 193
+          "silent_miss": 0,
+          "false_positive": 1,
+          "match": 107,
+          "match_caveat": 54,
+          "control_ok": 183
         }
       },
       "ref": {
