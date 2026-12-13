@@ -312,6 +312,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						dsts = capDsts(dsts, x.Rel) // what a closure captured stays below its step (capcells.go)
 					} else if rel := fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
 						dsts = capDsts(dsts, rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
+					} else if oe.KeepShape && oe.E.Path() == "" && keepsElemKind(x.Rel) && isGoFuncID(s.fn.ID) {
+						dsts = capDsts(dsts, x.Rel) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
 					}
 				}
 				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(dsts, x.E, nf, x.From != nil, len(extra) == 0) {
@@ -516,8 +518,10 @@ func fieldPrefix(rel string) string {
 }
 
 // copiedOnly says that the element got into the cell by copies only: every reason on the way back to the parameter is a
-// plain step (a return, a copy, a phi, a load, a store, a call that was read from a summary), none is a model, an unmodeled call, a
-// conversion or the like, which carry the whole of what they read into one cell.
+// plain step (a return, a copy, a phi, a load, a store, a call that was read from a summary), and, in Go only (isGoFuncID), a
+// closure capture and any conversion (`convert`: the conversions are not told apart by their step, so a conversion to an
+// interface or between a string and a byte slice counts too). None is a model, an unmodeled call or the like, which carry the
+// whole of what they read into one cell.
 func (s *state) copiedOnly(l Loc, e Elem) bool {
 	cur := ref{l, e}
 	for n := 0; n < maxPathSteps; n++ {
@@ -530,6 +534,7 @@ func (s *state) copiedOnly(l Loc, e Elem) bool {
 		}
 		switch d := w.desc; {
 		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field":
+		case (d == "closure capture" || d == "convert") && isGoFuncID(s.fn.ID):
 		case strings.HasPrefix(d, "call ") && !strings.Contains(d, "unmodeled"):
 		default:
 			return false

@@ -98,7 +98,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 15,
-        "control_ok": 6
+        "control_ok": 8
       },
       "calls": {
         "silent_miss": 0,
@@ -112,7 +112,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 10,
-        "control_ok": 3
+        "control_ok": 5
       }
     },
     "repo": {
