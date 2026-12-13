@@ -69,9 +69,10 @@ func (n *narrower) decideBoxed(c *callSite, in *ir.Instr) *boxedNarrowing {
 	var keep []ir.FuncID
 	for id := range t.found {
 		f, _ := ir.Get(n.r.src, id)
-		// a closure takes its environment, then the arguments the call passes after the receiver; a function item or a closure
-		// of another shape is a value that is not called this way
-		if f == nil || !ir.IsClosureID(string(id)) || declared(f) != len(in.Args) {
+		// a closure takes its environment, then the arguments the call passes after the receiver; a function item takes the
+		// arguments only (the analysis leaves the receiver out for it, summary_apply.go); a value of another shape is not
+		// called this way
+		if f == nil || declared(f) != len(in.Args)-boxedRecvOf(id) {
 			return nil
 		}
 		keep = append(keep, id)
@@ -106,4 +107,13 @@ func (n *narrower) closuresOfArity(arity int) int {
 		})
 	}
 	return n.arity[arity]
+}
+
+// boxedRecvOf is the receiver that the callee does not declare: 0 for a closure (it takes the box as its environment), 1 for a
+// function item.
+func boxedRecvOf(id ir.FuncID) int {
+	if ir.IsClosureID(string(id)) {
+		return 0
+	}
+	return 1
 }
