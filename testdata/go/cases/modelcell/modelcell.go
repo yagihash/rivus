@@ -47,6 +47,15 @@ func ViaMap() {
 	}
 }
 
+func ViaMapPointer() {
+	m := map[string]string{}
+	lib.PutCellMapPtr(&m, lib.Source()) // @source(map-ptr)
+	m2 := m
+	for _, v := range m2 {
+		lib.Sink(v) // @sink(map-ptr)
+	}
+}
+
 // Controls: what is put is not tainted.
 func CleanViaPointer() {
 	m := []string{}
