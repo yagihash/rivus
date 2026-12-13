@@ -8,7 +8,7 @@ import (
 // A Dart object made by a constructor of the project is a cell of its function when nothing else can hold it, so a function that
 // overwrites a field of it takes away what was there (testdata/dart/cases/objoverwrite, internal/taint/dartobject.go): a function
 // that ends in N has the finding, one that ends in C has none. The N cases are the shapes where something else may hold or write the
-// object, or the overwrite is not certain. Both without and with -numeric-taint.
+// object, or the overwrite is not certain; a shape that the implementation still misses (plainSubN) is pinned as N too. Both without and with -numeric-taint.
 func TestDartObjectOverwrite(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "objoverwrite")

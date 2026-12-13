@@ -145,10 +145,9 @@ func TestScaleSynth(t *testing.T) {
 					outLimit18 = cands
 				}
 				curatedAllowUnconverged = pr.noconv
-				// the registry and longlived code have no answer key: their expected files are the check (registry holds no other
-				// source now; longlived holds other_sources_count 39, a false trace). Give the code an answer key and take this
-				// skip out.
-				if pr.name != "registry" && pr.name != "longlived" {
+				// the longlived code has no answer key: its expected file is the check (other_sources_count 39, a false trace).
+				// Give it one and take this skip out.
+				if pr.name != "longlived" {
 					checkCuratedReport(t, dir, out, ".go")
 				}
 				curatedAllowUnconverged = false
@@ -201,7 +200,7 @@ type scaleResult struct {
 }
 
 // registryNote is written into registry-w1.json.
-const registryNote = "the decoder reads another key than the handlers write, so the finding has no other source (other_sources_count 0): the values of a constant key of a map are cells of their own. The registry code has no answer key yet: give it one and take it out of the skip of checkCuratedReport."
+const registryNote = "the decoder reads another key than the handlers write, so the finding has no other source (other_sources_count 0): the values of a constant key of a map are cells of their own."
 
 // longlivedNote is written into longlived-w1.json: the 39 is a false trace that is fixed in place, not a goal.
 const longlivedNote = "other_sources_count 39 is a false trace that the test pins (it must not grow). The acceptance of the fifth stage of the shared-state work (a flow that tells the fields apart, the other field quiet) brings it to 0; registry stays the acceptance of the third stage. Then give the code an answer key and take the skip of checkCuratedReport out."

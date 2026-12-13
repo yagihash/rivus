@@ -713,8 +713,8 @@ func SfQuiet() {
 // the elements of a map do not say which key they came from, so the value that the decoder returns carries
 // the requests of all N handlers: the one real finding (handler 0 to the sink) lists the other N-1
 // handlers' requests as other sources, and none of them was ever in the decoded value. Parameter: -ops (N).
-// The finding lists at most 5 (maxOtherSources) and counts the rest (other_sources_count). The code has no answer key
-// (@source marks): the flow of handler 0 and the number of other sources are in the expected file.
+// The finding lists at most 5 (maxOtherSources) and counts the rest (other_sources_count). The code carries its answer key: the flow of handler 0
+// (@source / @sink of rg_real); that the finding lists no other source is in the expected file.
 func (g *gen) shapeRegistry() {
 	f := g.file("reg/reg.go")
 	f.imports["lib"] = true
@@ -730,7 +730,7 @@ func Decode(s string) string { return s + M["codec"] }
 `)
 	for i := 0; i < g.p.Ops; i++ {
 		if i == 0 {
-			f.body.WriteString("// Handler0 registers its request and sends the decoded body to the sink.\nfunc Handler0(r *Req) {\n\tM[\"h0\"] = r.Body\n\tlib.Sink(Decode(r.Body))\n}\n\n")
+			f.body.WriteString("// Handler0 registers its request and sends the decoded body to the sink.\nfunc Handler0(r *Req) { // @source(rg_real)\n\tM[\"h0\"] = r.Body\n\tlib.Sink(Decode(r.Body)) // @sink(rg_real)\n}\n\n")
 			continue
 		}
 		fmt.Fprintf(&f.body, "// Handler%d registers its request.\nfunc Handler%d(r *Req) {\n\tM[\"h%d\"] = r.Body\n}\n\n", i, i, i)
