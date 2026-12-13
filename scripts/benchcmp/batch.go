@@ -1,0 +1,139 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+)
+
+// useBatch (-batch=false turns it off) analyses the fixtures of a language that can be batched (Lang.Batch) with a few runs of `rivus analyze -batch`
+// instead of one run of rivus for each fixture. The load of the packages (go list, the type check of the standard library) is most of the time of a
+// run on a fixture; in a batch it is done once for all the fixtures of a bundle. Each fixture is analysed as it is alone, with the same flags and rules,
+// and its output is the one it would have: the rows do not depend on it (the measurement is checked by comparing rows.tsv with and without it).
+var useBatch = true
+
+// batchSpec is what `rivus analyze -batch` reads (cmd/rivus/analyze_batch.go).
+type batchSpec struct {
+	Root     string     `json:"root"`
+	Patterns []string   `json:"patterns"`
+	Jobs     []batchJob `json:"jobs"`
+}
+
+type batchJob struct {
+	Args   []string `json:"args"`
+	Output string   `json:"output"`
+}
+
+type batchResult struct {
+	Output string `json:"output"`
+	Exit   int    `json:"exit"`
+	Error  string `json:"error"`
+}
+
+// batchBundles is the number of runs of rivus that the fixtures are shared between (one for each worker: each run is one process, with the CPUs
+// of its share, as the runs of the fixtures one by one are). A bundle holds the packages of all the fixtures in memory at once, which is small
+// (the fixtures are a few small files); the analyses in a bundle go one after the other.
+func batchBundles(workers, fixtures int) int {
+	return max(1, min(workers, fixtures))
+}
+
+// batchedOutputs runs the analysis of every fixture of lang by batches and gives the output of each (what `rivus analyze` prints for it), keyed by fixture.
+// argsOf gives the arguments of the analysis of a fixture (after "analyze"); a fixture with a failed analysis, or an incomplete one, is an error, as it is
+// when rivus is run on it alone.
+func batchedOutputs(lang Lang, rivus, bench, tmp string, fixtures []string, workers int, argsOf func(fixture string) ([]string, error)) (map[string][]byte, error) {
+	root, patterns := lang.Batch(bench)
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return nil, err
+	}
+	n := batchBundles(workers, len(fixtures))
+	bundles := make([][]string, n)
+	for i, f := range fixtures {
+		bundles[i%n] = append(bundles[i%n], f)
+	}
+	outputs := make(map[string][]byte, len(fixtures))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	errs := make([]error, n)
+	for bi, bundle := range bundles {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			got, err := runBundle(rivus, root, patterns, tmp, fmt.Sprintf("batch%d", bi), bundle, argsOf)
+			mu.Lock()
+			defer mu.Unlock()
+			errs[bi] = err
+			for f, o := range got {
+				outputs[f] = o
+			}
+		}()
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return nil, err
+		}
+	}
+	return outputs, nil
+}
+
+// runBundle is one run of rivus analyze -batch for the fixtures of a bundle.
+func runBundle(rivus, root string, patterns []string, tmp, name string, bundle []string, argsOf func(string) ([]string, error)) (map[string][]byte, error) {
+	spec := batchSpec{Root: root, Patterns: patterns}
+	outDir := filepath.Join(tmp, name)
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return nil, err
+	}
+	for _, f := range bundle {
+		args, err := argsOf(f)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		spec.Jobs = append(spec.Jobs, batchJob{Args: args, Output: filepath.Join(outDir, f+".json")})
+	}
+	data, err := json.Marshal(spec)
+	if err != nil {
+		return nil, err
+	}
+	specFile := filepath.Join(tmp, name+".json")
+	if err := os.WriteFile(specFile, data, 0o600); err != nil {
+		return nil, err
+	}
+	var stdout, stderr bytes.Buffer
+	cmd := exec.Command(rivus, "analyze", "-batch", specFile)
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.Env = rivusEnv()
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("rivus analyze -batch: %w: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	var results []batchResult
+	if err := json.Unmarshal(stdout.Bytes(), &results); err != nil || len(results) != len(bundle) {
+		return nil, fmt.Errorf("rivus analyze -batch: the answer is not one entry for each of the %d fixtures: %v", len(bundle), err)
+	}
+	out := make(map[string][]byte, len(bundle))
+	for i, f := range bundle {
+		r := results[i]
+		if r.Output != spec.Jobs[i].Output {
+			return nil, fmt.Errorf("%s: rivus analyze -batch answered for %q, not %q", f, r.Output, spec.Jobs[i].Output)
+		}
+		if r.Exit != 0 {
+			// the exit code that rivus analyze would have had alone: not 0 is an error, an incomplete analysis too
+			msg := r.Error
+			if msg == "" {
+				msg = "the analysis is incomplete"
+			}
+			return nil, fmt.Errorf("%s: rivus analyze: exit status %d: %s", f, r.Exit, msg)
+		}
+		b, err := os.ReadFile(r.Output)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		out[f] = b
+	}
+	return out, nil
+}

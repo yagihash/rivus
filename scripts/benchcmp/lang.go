@@ -32,6 +32,9 @@ type Lang struct {
 	Bodiless func(bench, fixture string) (func(callee Pos, id string) bool, error)
 	// Xmod, when not nil, is how the output of rivus is read for the fixtures of the context xmod and xwork (combos_xmod.go).
 	Xmod *XmodSpec
+	// Batch, when not nil, says what the fixtures of the language share in one load (the root of the checkout's module and the patterns that name all the
+	// fixtures), so that rivus analyze -batch analyses many of them in one process (batch.go). Nil: a run of rivus for each fixture.
+	Batch func(bench string) (root string, patterns []string)
 	// Check says whether this machine can analyse the language at all. An error is a language that was NOT run, not an empty table.
 	Check func(bench string) error
 	// Flags, when not nil, adds the command line flags that are specific to the language.
