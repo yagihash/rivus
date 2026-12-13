@@ -127,9 +127,22 @@ func (s *state) implicitRet(cc *callCtx) []Loc {
 // operand returns, nothing of the operand itself: with the method known, the flat carry would put the operand into a cell
 // of the result beside the cell that the method's return fills (a path through it takes the place of the method's, and
 // says unmodeled_library_call), and would give a value to the result of a known Unwrap that returns nil or a field that holds nothing tainted. When no method is known
-// (an error of a library whose body is not read, such as the one of fmt.Errorf), the carry stays.
+// (an error of a library whose body is not read, such as the one of fmt.Errorf), the carry stays. The same when any one
+// of the methods has no body that is read (a type of a dependency): applyImplicit carries nothing for it, and the carry
+// is all that is left of the value.
 func (s *state) implicitStandsForUnmodeled(cc *callCtx) bool {
 	c := cc.in.Callee
-	return cc.sym == "errors.Unwrap" && c != nil && len(c.Implicit) > 0 && cc.recv == nil &&
-		len(s.eng.callRowsOf(cc.sym)) == 0
+	if !implicitOnlyCall[cc.sym] || c == nil || len(c.Implicit) == 0 || cc.recv != nil || len(s.eng.callRowsOf(cc.sym)) != 0 {
+		return false
+	}
+	for _, id := range c.Implicit {
+		if fn := s.eng.prog.ByID[string(id)]; fn == nil || len(fn.Params) == 0 {
+			return false
+		}
+	}
+	return true
 }
+
+// implicitOnlyCall are the functions whose result is what the method of the operand returns and nothing of the operand
+// itself (implicitStandsForUnmodeled).
+var implicitOnlyCall = map[string]bool{"errors.Unwrap": true}
