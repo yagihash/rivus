@@ -97,20 +97,46 @@ check "boundary in the table" "$(grep -o '<td class="r z">数え方変更</td>' 
 check "dashed segment across the boundary" "$(grep -o '<line class="ln cut"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 check "mark of the boundary in the trend (at the latest point: ends at the point)" "$(grep -o 'class="cutlab end" style="left:100%' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 check "no polyline across the boundary" "$(grep -o '<polyline class="ln"' "$t/site6/index.html" | wc -l | tr -d ' ')" 0
-# The label of the boundary at the latest point must not cover the .lab of the point before it. There is no browser here, so the boxes are computed from the styles
-# (percent of the plot) for a narrow plot (300 x 236 px) and the sizes of site.css: 14px text, 5 full-width characters (70px), 8.5px a digit, .lab lifted 12px, .cutlab.end 30px.
+# The label of the boundary at the latest point must not cover the .lab of the point before it, and must stay inside the .tg (the card has p.sub right above it).
+# There is no browser here, so the boxes are computed from the styles (percent of the plot) for a narrow plot (300 px wide) and the sizes of site.css, which are read from it:
+# 14px text, 5 full-width characters (70px), 8.5px a digit, .lab and .cutlab.end lifted by their translateY, the plot starting at the top of .in.
 # .now is not in the plot but in its own column on the right (.lc), so it cannot meet the label in x.
-sed -n '/id="trend"/,/コミットごとの内訳/p' "$t/site6/index.html" | grep -o '<span class="\(cutlab end\|lab\)" style="[^"]*">[^<]*' > "$t/boxes.txt"
-awk -F'[:;%"<>]+' -v W=300 -v H=236 '
+# The fixture is 13 points (12 intervals, 8.3% of the plot each, the narrowest the label is drawn at), the highest of them at the start, and the latest two both high (5, 5, the top 6):
+# the label of the boundary at the midpoint of the last interval (before the fix) lands on the .lab of the point before; above the higher point it does not.
+css=scripts/ci/pages/site.css
+inTop=$(sed -n 's/^\.trend \.tg \.in {[^}]*top: \([0-9]*\)px.*/\1/p' "$css")
+inBottom=$(sed -n 's/^\.trend \.tg \.in {[^}]*bottom: \([0-9]*\)px.*/\1/p' "$css")
+tgH=$(sed -n 's/^\.trend \.tg {[^}]*[^-]height: \([0-9]*\)px.*/\1/p' "$css" | head -1)
+labLift=$(sed -n 's/^\.trend \.tg \.lab {.*calc(-100% - \([0-9]*\)px).*/\1/p' "$css")
+endLift=$(sed -n 's/^\.trend \.tg \.cutlab\.end {.*calc(-100% - \([0-9]*\)px).*/\1/p' "$css")
+[ -n "$inTop" ] && [ -n "$inBottom" ] && [ -n "$tgH" ] && [ -n "$labLift" ] && [ -n "$endLift" ] || die "the sizes of the trend are not in site.css (in $inTop/$inBottom, tg $tgH, lab $labLift, end $endLift)"
+mk "$t/newM" mmmm
+printf 'go\tsm\tcall\tz%s\tf\tm:1\tm:2\ttrue\tfalse\tsilent_miss\tfalse\tfalse\n' 1 2 3 4 >> "$t/newM/rows.tsv" # the silent_miss rows: 1 + 4 = 5 with the one of mk
+mkdir -p "$t/siteM"
+n=0
+for v in 1 6 2 3 4 2 3 4 2 3 4 5; do
+  n=$((n + 1))
+  echo '{"rivus":"old'$n'","rivus_bench":"31287a9595db55b5cf791989b62f73924f28d43e","total":{"silent_miss":'$v'},"langs":{"go":{"silent_miss":'$v'}}}' >> "$t/siteM/history.jsonl"
+done
+scripts/ci/pages-build.sh "$t/newM" "$t/siteM" >/dev/null 2>&1 || die "a boundary at the latest point of 13 points failed"
+check "silent_miss at the latest point of 13" "$(jq -s '.[-1].total.silent_miss' "$t/siteM/history.jsonl")" 5
+check "mark of the boundary in 13 points" "$(grep -o 'class="cutlab end" style="left:100%' "$t/siteM/index.html" | wc -l | tr -d ' ')" 1
+sed -n '/id="trend"/,/コミットごとの内訳/p' "$t/siteM/index.html" | grep -o '<span class="\(cutlab end\|lab\)" style="[^"]*">[^<]*' > "$t/boxes.txt"
+awk -F'[:;%"<>]+' -v W=300 -v IT="$inTop" -v IB="$inBottom" -v TG="$tgH" -v LL="$labLift" -v EL="$endLift" '
   /cutlab end/ { for (i = 1; i <= NF; i++) { if ($i ~ /left$/) cl = $(i+1); if ($i ~ /top$/) ct = $(i+1) } c = 1 }
-  /class="lab"/ { for (i = 1; i <= NF; i++) { if ($i ~ /left$/) ll = $(i+1); if ($i ~ /top$/) lt = $(i+1) } lv = $(NF); lab = 1 }
+  /class="lab"/ { for (i = 1; i <= NF; i++) { if ($i ~ /left$/) l = $(i+1); if ($i ~ /top$/) t = $(i+1) } lx[++nl] = l * W / 100; lv[nl] = $(NF); ly[nl] = t }
   END {
-    if (!c || !lab) { print "missing cutlab or lab"; exit 2 }
-    cx1 = cl * W / 100; cx0 = cx1 - 70; cb = ct * H / 100 - 30; ctp = cb - 14
-    lx0 = ll * W / 100 - 8.5 * length(lv) / 2; lx1 = ll * W / 100 + 8.5 * length(lv) / 2; lb = lt * H / 100 - 12; ltp = lb - 14
+    if (!c || !nl) { print "missing cutlab or lab"; exit 2 }
+    H = TG - IT - IB
+    cx1 = cl * W / 100; cx0 = cx1 - 70; cb = IT + ct * H / 100 - EL; ctp = cb - 14
+    # the .lab of the point before the latest: the last of them (the one at 8.3% from the right edge)
+    lx0 = lx[nl] - 8.5 * length(lv[nl]) / 2; lx1 = lx[nl] + 8.5 * length(lv[nl]) / 2; lb = IT + ly[nl] * H / 100 - LL; ltp = lb - 14
     printf "cutlab x %.1f..%.1f y %.1f..%.1f; lab x %.1f..%.1f y %.1f..%.1f\n", cx0, cx1, ctp, cb, lx0, lx1, ltp, lb
+    # the worst case: the higher of the two points is the top of the history (top: 0% of the plot)
+    if (IT - EL - 14 < 0) { printf "the label of the boundary at a point at the top of the plot sticks out of .tg by %dpx\n", EL + 14 - IT; exit 3 }
+    if (ctp < 0) { print "the label of the boundary sticks out of the top of .tg"; exit 3 }
     if (cx0 < lx1 && lx0 < cx1 && ctp < lb && ltp < cb) { print "overlap"; exit 1 }
-  }' "$t/boxes.txt" || die "the label of the boundary at the latest point covers the label of the point before it"
+  }' "$t/boxes.txt" || die "the label of the boundary at the latest point covers the label of the point before it, or sticks out of .tg"
 # no boundary, no mark
 check "no mark without a boundary" "$(grep -o 'class="cutlab"' "$t/site/index.html" | wc -l | tr -d ' ')" 0
 # Three lines (old, new, new): the line goes on after the boundary.
@@ -119,6 +145,11 @@ scripts/ci/pages-build.sh "$t/new2" "$t/site6" >/dev/null 2>&1 || die "a boundar
 check "polyline after the boundary" "$(grep -o '<polyline class="ln"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 # The line is a step: from the point before it runs level, then changes at the next point (3 points for 2: no slanted segment).
 check "polyline is a step" "$(grep -o '<polyline class="ln" points="[^"]*"' "$t/site6/index.html" | sed 's/.*points="//; s/"$//' | awk '{ split($1, a, ","); split($2, b, ","); split($3, c, ","); print (NF == 3 && a[2] == b[2] && b[1] == c[1]) ? "step" : "slanted" }')" step
+# ... and for more points: a horizontal and a vertical segment alternate all the way (12 points of the old lines of the 13: 23 vertices).
+check "polyline of many points is a step" "$(grep -o '<polyline class="ln" points="[^"]*"' "$t/siteM/index.html" | sed 's/.*points="//; s/"$//' | awk '{
+  ok = (NF >= 5 && NF % 2 == 1)
+  for (i = 2; i <= NF; i++) { split($(i-1), p, ","); split($i, q, ","); if (i % 2 == 0 ? p[2] != q[2] : p[1] != q[1]) ok = 0 }
+  print ok ? "step " NF : "slanted " NF }')" "step 23"
 check "still one boundary" "$(grep -o 'class="cutlab"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 # A scale gate that fails: the page and the history of the commit are written and published first, and then the build fails.
 scale_fail() { # <artifact dir>: a report whose gate failed, as CI keeps it

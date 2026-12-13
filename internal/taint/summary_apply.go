@@ -139,6 +139,28 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			s.newNote(cc.in, KindNumericStop, charStopDetail+cs.Func+": the data passed as "+paramPhrase(fn, cs.Param)+" of "+s.eng.funcID(fn)+" is read one character at a time there and becomes a number: it is not followed past that (-numeric-taint follows it)", cs.Func)
 		}
 	}
+	if sum.SinkInside {
+		s.sinkInside = true
+	}
+	for _, ns := range sum.NumberStopped {
+		if ns.Param >= len(argv) {
+			continue
+		}
+		// as CharStopped: data of a source makes a note on this call, and the symbolic element of a parameter of this function
+		// passes the stop on to its callers
+		real := false
+		for _, x := range s.expandElem(ParamElem(ns.Param, ""), argv) {
+			switch x.E.Kind {
+			case Real:
+				real = true
+			case Param:
+				s.noteNumStopped(int(x.E.Param), ns.Func)
+			}
+		}
+		if real && sum.SinkInside && !s.inDep() {
+			s.newNote(cc.in, KindNumericStop, numStopDetail+ns.Func+": the data passed as "+paramPhrase(fn, ns.Param)+" of "+s.eng.funcID(fn)+" becomes a number or a bool there and goes nowhere else: it is not followed past that (-numeric-taint follows it)", ns.Func)
+		}
+	}
 	for _, i := range sum.LimitedParams {
 		if i >= len(argv) {
 			continue

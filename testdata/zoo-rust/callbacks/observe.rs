@@ -221,5 +221,19 @@ fn main() {
         let r = rec.lock().unwrap();
         report(&mut out, "std::thread::spawn", &[], &r, got);
     }
+    {
+        // the thread of Scope::spawn is joined, and join hands back what its closure returned (thread::scope is in uncheckedCalls)
+        let rec = Mutex::new(Rec::default());
+        let got = std::thread::scope(|sc| {
+            sc.spawn(|| {
+                rec.lock().unwrap().see(&[]);
+                s("Ж")
+            })
+            .join()
+            .unwrap()
+        });
+        let r = rec.lock().unwrap();
+        report(&mut out, "std::thread::Scope::spawn", &[], &r, got);
+    }
     println!("[{}]", out.join(","));
 }

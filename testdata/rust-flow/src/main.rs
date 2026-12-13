@@ -58,6 +58,10 @@ fn main() {
     thread::spawn_join();
     thread::spawn_join_clean();
     thread::spawn_join_drops_captured();
+    thread::scope_spawn_join();
+    thread::scope_ret();
+    thread::scope_spawn_clean();
+    thread::scope_spawn_drops_captured();
     coroutine::block_argument();
     coroutine::block_variable();
     coroutine::await_in_block();

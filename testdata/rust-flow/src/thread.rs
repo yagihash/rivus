@@ -50,3 +50,45 @@ pub fn spawn_unknown_entry() {
     let y = source(); // @source(spawn-unknown-arg)
     spawn_unknown_arg(Box::new(move || y.clone()));
 }
+
+// `thread::scope` calls its closure and returns what it returns; `Scope::spawn` runs a closure on its own as `thread::spawn` does,
+// and `ScopedJoinHandle::join` hands back what that closure returned. The closures borrow the variables of the caller.
+pub fn scope_spawn_join() {
+    let x = source(); // @source(scope-spawn-join)
+    let v = std::thread::scope(|s| {
+        let h = s.spawn(|| x.clone());
+        h.join().unwrap()
+    });
+    sink(v); // @sink(scope-spawn-join)
+}
+
+// what the scope closure returns is the result of the scope, with no spawn
+pub fn scope_ret() {
+    let x = source(); // @source(scope-ret)
+    let v = std::thread::scope(|_s| x.clone());
+    sink(v); // @sink(scope-ret)
+}
+
+// the control: the thread of the scope takes no source, and returns a constant
+pub fn scope_spawn_clean() {
+    let _k = source();
+    let y: i64 = 20;
+    let v = std::thread::scope(|s| {
+        let h = s.spawn(|| y.clone());
+        h.join().unwrap()
+    });
+    sink(v); // @sink(none)
+}
+
+// the control: the thread captures a source and throws it away, and returns a constant
+pub fn scope_spawn_drops_captured() {
+    let x = source();
+    let v = std::thread::scope(|s| {
+        let h = s.spawn(|| {
+            let _ = x.clone();
+            7_i64
+        });
+        h.join().unwrap()
+    });
+    sink(v); // @sink(none)
+}
