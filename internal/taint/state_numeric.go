@@ -329,6 +329,7 @@ func (s *state) numberStopped(sum *Summary) []CharStop {
 	if len(s.numStopped) == 0 {
 		return nil
 	}
+	// Every kind of output counts here (a result, a parameter written, a global, a throw), for sum.Outputs holds them all.
 	live := map[int]bool{}
 	for _, o := range sum.Outputs {
 		for _, oe := range o.Elems {
