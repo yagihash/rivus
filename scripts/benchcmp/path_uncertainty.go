@@ -46,6 +46,11 @@ func parseHop(callee, site string) (Hop, error) {
 // hid a silent miss as an uncertain_miss, out of the ratchet's reach (a silent_miss is judged, an uncertain_miss is not). The lines are compared, not
 // the columns: rivus and the ground truth take the column of a call differently. Any other row counts the uncertainties in its function and in the
 // functions of the fixture that it calls (uncertainFor).
+//
+// One kind is counted in the function of the row wherever it stands: numeric_stop, which says that the data of a source of that function became a
+// number or a bool and is not followed (the default flags). A row whose context has no call (an element of an array, a field, a reference) has no hop
+// at the line of the call that turns the data into a number, so the lines of its path never name it, and the flow lost there would be a silent miss
+// that rivus did say something about.
 func (r *Result) uncertainForRow(t Truth) bool {
 	if !t.OnPath {
 		return r.uncertainFor(t.Func)
@@ -83,6 +88,28 @@ func (r *Result) pathHits(t Truth) []string {
 			}
 		}
 	}
+	for _, u := range r.Uncertainties {
+		if u.InFixture && u.Kind == "numeric_stop" && inFunc(u, t.Func) && len(roles[Pos{File: u.Pos.File, Line: u.Pos.Line}]) == 0 {
+			h := u.Kind + "@" + u.Pos.String() + "/func"
+			if !seen[h] {
+				seen[h] = true
+				out = append(out, h)
+			}
+		}
+	}
 	sort.Strings(out)
 	return out
+}
+
+// inFunc says whether the uncertainty u is in the function fn of a row: by the name that funcName makes of it, or, for a symbol that funcName does not
+// cut (Rust: "crate::module::fn"), by the last part of the symbol.
+func inFunc(u Uncertainty, fn string) bool {
+	if fn == "" {
+		return false
+	}
+	if u.Func == fn {
+		return true
+	}
+	i := strings.LastIndex(u.Sym, "::")
+	return i >= 0 && u.Sym[i+2:] == fn
 }
