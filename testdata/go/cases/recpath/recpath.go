@@ -1,7 +1,6 @@
 // Package recpath: a struct that goes through a function that returns its parameter, and a field of the result is read.
 // A function whose name ends in F has a flow (the field that is read is the one that holds the source); one that ends in C
-// has none (another field is read). KNOWN FALSE POSITIVE: IdOtherC and IdPtrOtherC have a finding today, because the
-// application of the summary of a function that returns its parameter does not keep the path of the field.
+// has none (another field is read).
 package recpath
 
 import "example.com/cases/lib"

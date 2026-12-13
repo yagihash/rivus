@@ -11,11 +11,10 @@ import (
 
 // TestGoRecordPathThroughCall: a struct that goes through a function that returns its parameter keeps the flow of the
 // field that holds the source (a function ending in F), and has none for another field (C): testdata/go/cases/recpath.
-// The C functions in knownFalse have a finding today (a false positive: the application of a summary does not keep the
-// path of the field in the result); when that is fixed the row fails, and the entry is to be removed.
+// The application of a summary puts what it found below the part of the argument that it read at the same part of the
+// result (summary_apply.go), so a read of another field of the result gets nothing.
 func TestGoRecordPathThroughCall(t *testing.T) {
 	t.Parallel()
-	knownFalse := map[string]bool{"IdOtherC": true, "IdPtrOtherC": true}
 	var rep report.Report
 	if err := json.Unmarshal(rivus(t, "analyze", "-rules", "rules.yaml", "./cases/recpath"), &rep); err != nil {
 		t.Fatal(err)
@@ -30,14 +29,9 @@ func TestGoRecordPathThroughCall(t *testing.T) {
 			t.Errorf("%s: no finding: the case has a flow", n)
 		}
 	}
-	for n := range knownFalse {
-		if !got[n] {
-			t.Errorf("%s: fixed: remove it from knownFalse", n)
-		}
-	}
 	var extra []string
 	for n := range got {
-		if !knownFalse[n] && !strings.HasSuffix(n, "F") {
+		if !strings.HasSuffix(n, "F") {
 			extra = append(extra, n)
 		}
 	}

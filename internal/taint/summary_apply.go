@@ -295,7 +295,12 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				continue
 			}
 			selfCopy := o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index) && oe.E.Path() == o.Path
-			for _, x := range s.expandElem(oe.E, argv) {
+			xs := s.expandElem(oe.E, argv)
+			if oe.KeepShape {
+				// the same element in two cells goes to two places of the result: the cells are not merged
+				xs = s.expandParam(oe.E, argv, true)
+			}
+			for _, x := range xs {
 				// Most of what a summary says is already known here: then adding
 				// it changes nothing, and its reason (the largest thing made) is
 				// not needed.
@@ -305,6 +310,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					nf = ref{x.From.Cell, x.From.Orig}
 					if hasCapSeg(x.Rel) {
 						dsts = capDsts(dsts, x.Rel) // what a closure captured stays below its step (capcells.go)
+					} else if rel := fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
+						dsts = capDsts(dsts, rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
 					}
 				}
 				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(dsts, x.E, nf, x.From != nil, len(extra) == 0) {
@@ -320,6 +327,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					w.markUnguarded()
 				}
 				w.pos, w.steps = packPos(cc.in.Pos), oe.Steps
+				w.flat = o.Kind == OutResult && !oe.KeepShape
 				if len(notes) > 0 {
 					if len(extra) == 0 && len(oe.Guards) == 0 && !x.Unguarded {
 						// only the notes of the call: the hops of the call share one value (it is copied by the hop that changes it).
@@ -480,4 +488,55 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 		}
 	}
+}
+
+// fieldPrefix is the leading steps of rel that are fields (no element of a container, no step that stands for a
+// pointer or a captured value): where the callee returns a part of its parameter below such steps, the caller's cell at
+// those steps goes to the same steps of the result. An element step is left out with what follows it, because a callee
+// may move the elements (a sub-slice, a copy with another index) and the place of "[1]" in the argument is not the
+// place of "[1]" in the result.
+func fieldPrefix(rel string) string {
+	end := 0
+	for i := 0; i < len(rel); {
+		j := strings.IndexByte(rel[i+1:], '/')
+		if j < 0 {
+			j = len(rel)
+		} else {
+			j += i + 1
+		}
+		seg := rel[i+1 : j]
+		if seg == "" || seg[0] == '[' || seg[0] == '*' || strings.ContainsAny(seg, ":.") {
+			break
+		}
+		end = j
+		i = j
+	}
+	return rel[:end]
+}
+
+// copiedOnly says that the element got into the cell by copies only: every reason on the way back to the parameter is a
+// plain step (a return, a copy, a phi, a load, a store, a call that was read from a summary), none is a model, an unmodeled call, a
+// conversion or the like, which carry the whole of what they read into one cell.
+func (s *state) copiedOnly(l Loc, e Elem) bool {
+	cur := ref{l, e}
+	for n := 0; n < maxPathSteps; n++ {
+		w := s.whyOf(cur)
+		if w == nil {
+			return false
+		}
+		if w.flat || w.rare != nil && (w.rare.model != nil || len(w.rare.notes) > 0) {
+			return false
+		}
+		switch d := w.desc; {
+		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field":
+		case strings.HasPrefix(d, "call ") && !strings.Contains(d, "unmodeled"):
+		default:
+			return false
+		}
+		if w.from == nil {
+			return true
+		}
+		cur = *w.from
+	}
+	return false
 }
