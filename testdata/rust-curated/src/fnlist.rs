@@ -2,7 +2,9 @@ use crate::{sink, source};
 
 // Two shapes of a list of functions that `rust-flow/src/fn_iter.rs` could not follow when it was written (it builds the pair
 // from the arguments in the method that pushes, and does not give the list to a callee that calls its elements). Both are
-// found now, so they are flows. The closure has a message type of its own, so that no other caller of a closure reaches its sink.
+// found now, so they are flows. The closure has a message type of its own, so that the closures of the other files do not reach
+// its sink. The controls below push a closure of the same type to another list that is never fired, and it is reported (`@fp`,
+// XTALK): both shapes are found because every `Fn` closure of the type is a callee, not because the contents of the list are followed.
 
 // the pair is taken as an argument and pushed as it is
 pub struct PairMsg(pub String);
