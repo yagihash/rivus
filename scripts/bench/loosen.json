@@ -456,5 +456,69 @@
     "to": 2,
     "pr": 1244,
     "reason": "配列の要素を区別して `container_element_imprecision` の注が外れ、もとからある fmt::LowerHex の長さの誤検出が注なしの分類になった(同じ要素の区別で LowerHex の whole・derived の 2 行は match_caveat から match に上がった)。これは value_dependent の行で、G21 の計画で直さないと決めた形(長さは値で決まる)。範囲の切り出しだけに絞った注が要り、ほかの match を下げるので入れない。operator が 2026-12-13 に決めた(ユーザーから緩めの判断を任されている)、#1244"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "pkg",
+    "side": "flow",
+    "metric": "false_positive",
+    "from": 0,
+    "to": 2,
+    "pr": 1246,
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、file の文脈と同じ誤検出が pkg でも見えるようになった(新しい誤りではない。pkg の silent_miss は 380→0)。ユーザーが 2026-12-13 に承認、#1246"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "pkg",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 429,
+    "to": 416,
+    "pr": 1246,
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、file の文脈と同じ誤検出が pkg でも見えるようになった(新しい誤りではない。pkg の silent_miss は 380→0)。ユーザーが 2026-12-13 に承認、#1246(main の取り込み後の実測。承認した 405・182 より悪化は小さい)"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "pkg",
+    "side": "flow_default",
+    "metric": "false_positive",
+    "from": 0,
+    "to": 1,
+    "pr": 1246,
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、file の文脈と同じ誤検出が pkg でも見えるようになった(新しい誤りではない。pkg の silent_miss は 380→0)。ユーザーが 2026-12-13 に承認、#1246"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "program": "pkg",
+    "side": "flow_default",
+    "metric": "control_ok",
+    "from": 193,
+    "to": 187,
+    "pr": 1246,
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、file の文脈と同じ誤検出が pkg でも見えるようになった(新しい誤りではない。pkg の silent_miss は 380→0)。ユーザーが 2026-12-13 に承認、#1246(main の取り込み後の実測。承認した 405・182 より悪化は小さい)"
+  },
+  {
+    "file": "combos/rust.json",
+    "lang": "rust",
+    "side": "calls",
+    "metric": "extra",
+    "from": 9784,
+    "to": 10516,
+    "pr": 1246,
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、ext の関数の呼びの辺が正解に無い辺(extra)として数えられる(同じ変更で pkg の calls の silent_miss は 540→0・226→0)。ユーザーが 2026-12-13 に承認、#1246"
+  },
+  {
+    "file": "combos/rust-ret.json",
+    "lang": "rust:ret",
+    "side": "calls",
+    "metric": "extra",
+    "from": 2914,
+    "to": 3136,
+    "pr": 1246,
+    "reason": "pkg の文脈が path 依存の crate(ext)の本体を project の code として読むようになり、ext の関数の呼びの辺が正解に無い辺(extra)として数えられる(同じ変更で pkg の calls の silent_miss は 540→0・226→0)。ユーザーが 2026-12-13 に承認、#1246"
   }
 ]

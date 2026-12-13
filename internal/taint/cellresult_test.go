@@ -20,7 +20,7 @@ func TestCellCopyHasNoContainerNote(t *testing.T) {
 		has := false
 		for _, u := range f.Uncertainties {
 			// the note of the call itself: the hops of the map literal and of the range have theirs in any case
-			if u.Kind == KindContainerImprecision && strings.Contains(u.Snippet, ":= lib.") {
+			if u.Kind == KindContainerImprecision && (strings.Contains(u.Snippet, ":= lib.") || strings.Contains(u.Snippet, ":= maps.")) {
 				has = true
 			}
 		}
@@ -29,7 +29,7 @@ func TestCellCopyHasNoContainerNote(t *testing.T) {
 			t.Errorf("%s: container_element_imprecision = %v, want %v", fn, has, want)
 		}
 	}
-	for _, fn := range []string{"CopyValue", "CopyKey", "ValueToKey", "WholeToValue"} {
+	for _, fn := range []string{"CopyValue", "CopyKey", "CloneValue", "CloneKey", "ValueToKey", "WholeToValue"} {
 		if !seen[fn] {
 			t.Errorf("%s: no finding", fn)
 		}

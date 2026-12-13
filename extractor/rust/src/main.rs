@@ -179,11 +179,17 @@ fn driver() -> ExitCode {
     // A crate that is not a member of the workspace is a dependency: cargo
     // says which are members. A proc macro runs in the compiler, not in the
     // program: it is not read.
-    let dep = std::env::var_os("CARGO_PRIMARY_PACKAGE").is_none();
+    let not_member = std::env::var_os("CARGO_PRIMARY_PACKAGE").is_none();
     let proc_macro = args.windows(2).any(|w| w[0] == "--crate-type" && w[1] == "proc-macro");
 
     // a dependency that a model declares (`--body-replaced`, told by the command in RIVUS_BODY_REPLACED): the body is not read
-    let replaced = dep && body_replaced_crate(&std::env::var("RIVUS_BODY_REPLACED").unwrap_or_default(), &crate_name);
+    let replaced = not_member && body_replaced_crate(&std::env::var("RIVUS_BODY_REPLACED").unwrap_or_default(), &crate_name);
+
+    // A crate that a path dependency names and that lies under the project (`ext = { path = "ext" }` of a package that has no
+    // `[workspace]`, so cargo does not make `ext` a member) is code of the project, as a member is: its sources and sinks are
+    // listed, and its text is kept. The command tells which (RIVUS_PATH_DEPS: the directories of their manifests).
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
+    let dep = not_member && !in_path_deps(&std::env::var("RIVUS_PATH_DEPS").unwrap_or_default(), &manifest_dir);
 
     let write_failed = std::sync::atomic::AtomicBool::new(false);
     let result = run_with_tcx!(&args, |tcx| {
@@ -220,6 +226,53 @@ fn driver() -> ExitCode {
 fn body_replaced_crate(declared: &str, crate_name: &str) -> bool {
     let norm = |s: &str| s.replace('-', "_");
     !crate_name.is_empty() && declared.lines().any(|d| !d.is_empty() && norm(d) == norm(crate_name))
+}
+
+/// Whether the manifest directory of the crate being compiled is one of the declared path dependencies (separated by a line break).
+fn in_path_deps(declared: &str, manifest_dir: &str) -> bool {
+    if manifest_dir.is_empty() {
+        return false;
+    }
+    let dir = std::fs::canonicalize(manifest_dir).unwrap_or_else(|_| PathBuf::from(manifest_dir));
+    declared.lines().any(|d| !d.is_empty() && Path::new(d) == dir.as_path())
+}
+
+/// The directories of the manifests of the path dependencies that lie under the project directory and are not members of
+/// the workspace (a package without `[workspace]` has none: its `path = "ext"` crate is a dependency to cargo, and
+/// to the driver a crate of the project). A crate that is read from a registry or from git has a `source` in
+/// `cargo metadata`; a path dependency has none. An empty list when cargo does not say: they are then read as dependencies.
+fn path_dependency_dirs(root: &Path, tmp: &Path, flags: &[String]) -> Vec<String> {
+    let out = Command::new("cargo")
+        .args(plus())
+        .args(["metadata", "--format-version", "1"])
+        .args(flags)
+        .current_dir(root)
+        .env("CARGO_TARGET_DIR", tmp.join("target"))
+        .output();
+    let Ok(out) = out else { return Vec::new() };
+    if !out.status.success() {
+        return Vec::new();
+    }
+    let Ok(meta) = serde_json::from_slice::<Value>(&out.stdout) else { return Vec::new() };
+    path_dependency_dirs_of(&meta, root)
+}
+
+fn path_dependency_dirs_of(meta: &Value, root: &Path) -> Vec<String> {
+    let members: HashSet<&str> = meta["workspace_members"].as_array().into_iter().flatten().filter_map(|m| m.as_str()).collect();
+    let mut dirs = Vec::new();
+    for p in meta["packages"].as_array().into_iter().flatten() {
+        if !p["source"].is_null() || p["id"].as_str().map_or(true, |id| members.contains(id)) {
+            continue;
+        }
+        let Some(dir) = p["manifest_path"].as_str().and_then(|m| Path::new(m).parent()) else { continue };
+        let Ok(dir) = std::fs::canonicalize(dir) else { continue };
+        let Some(text) = dir.to_str() else { continue };
+        if dir.starts_with(root) && !text.contains('\n') {
+            dirs.push(text.to_string());
+        }
+    }
+    dirs.sort();
+    dirs
 }
 
 /// The records of the crate being compiled: its functions, and the texts.
@@ -492,6 +545,8 @@ fn cli() -> ExitCode {
     // With the dependencies, the driver stands in for rustc for every crate (cargo
     // tells the members of the workspace apart); without, for the members only.
     let wrapper = if deps { "RUSTC_WRAPPER" } else { "RUSTC_WORKSPACE_WRAPPER" };
+    // without the dependencies the driver stands in for the members only, so there is no crate to tell apart
+    let path_deps = if deps { path_dependency_dirs(&root, &tmp, &extra_flags) } else { Vec::new() };
     // cargo's own messages go to the standard error as they are; they are also kept, to name the crate that did not compile
     let mut cmd = Command::new("cargo");
     cmd.args(plus())
@@ -503,6 +558,7 @@ fn cli() -> ExitCode {
         .env("RIVUS_IR_DIR", &frags)
         .env("RIVUS_ROOT", &root)
         .env("RIVUS_BODY_REPLACED", body_replaced.join("\n"))
+        .env("RIVUS_PATH_DEPS", path_deps.join("\n"))
         .env("DYLD_FALLBACK_LIBRARY_PATH", with_lib("DYLD_FALLBACK_LIBRARY_PATH"))
         .env("LD_LIBRARY_PATH", with_lib("LD_LIBRARY_PATH"))
         // The standard output of this process is the stream of the IR, and cargo passes on what the code of the project prints while it
@@ -1114,6 +1170,38 @@ mod tests {
     }
 
     const GOOGLE_AUTH: &str = "thread 'rustc' panicked at /rustc-dev/x/ty.rs:484:17:\nnot implemented: FIXME(async_closures): Lower these to SMIR\nerror: could not compile `google-cloud-auth` (lib)\n\nCaused by:\n  process didn't exit successfully: `rivus-rust rustc --crate-name google_cloud_auth` (exit status: 101)\n";
+
+    // `ext = { path = "ext" }` of a package that has no `[workspace]` is not a member: it is told apart by cargo metadata (no `source`), and
+    // only what lies under the project counts (a path outside it, a crate of a registry and a member do not)
+    #[test]
+    fn a_path_dependency_under_the_project_is_told_apart() {
+        let tmp = std::env::temp_dir().join(format!("rivus-pathdep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let root = tmp.join("app");
+        for d in ["app", "app/ext", "app/member", "outside", "app/vendored"] {
+            std::fs::create_dir_all(tmp.join(d)).unwrap();
+        }
+        let root = std::fs::canonicalize(&root).unwrap();
+        let at = |d: &str| std::fs::canonicalize(tmp.join(d)).unwrap().join("Cargo.toml").to_string_lossy().to_string();
+        let meta = json!({
+            "workspace_members": ["path+file:///app#app@0.0.0"],
+            "packages": [
+                {"id": "path+file:///app#app@0.0.0", "source": null, "manifest_path": at("app")},
+                {"id": "path+file:///app/ext#ext@0.0.0", "source": null, "manifest_path": at("app/ext")},
+                {"id": "path+file:///outside#out@0.0.0", "source": null, "manifest_path": at("outside")},
+                {"id": "registry+x#serde@1.0.0", "source": "registry+https://github.com/rust-lang/crates.io-index", "manifest_path": at("app/vendored")},
+            ],
+        });
+        let dirs = path_dependency_dirs_of(&meta, &root);
+        let ext = std::fs::canonicalize(tmp.join("app/ext")).unwrap().to_string_lossy().to_string();
+        assert_eq!(dirs, vec![ext.clone()]);
+        let declared = dirs.join("\n");
+        assert!(in_path_deps(&declared, &ext));
+        assert!(!in_path_deps(&declared, &root.to_string_lossy()));
+        assert!(!in_path_deps("", &ext));
+        assert!(!in_path_deps(&declared, ""));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 
     #[test]
     fn a_declared_crate_is_found_with_either_spelling_of_its_name() {
