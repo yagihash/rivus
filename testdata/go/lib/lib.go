@@ -158,3 +158,8 @@ type Wrapped struct{ Err error }
 
 func (Wrapped) Error() string   { return "" }
 func (w Wrapped) Unwrap() error { return w.Err }
+
+// PutCell, PutCellPtr and PutCellMap write v into a cell of the container they are given (a model with `to: arg0[]`).
+func PutCell(m []string, v string)             {}
+func PutCellPtr(m *[]string, v string)         {}
+func PutCellMap(m map[string]string, v string) {}

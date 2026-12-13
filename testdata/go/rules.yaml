@@ -248,6 +248,13 @@ sanitizers:
 
 
 propagators:
+  # A call that writes into a cell of the container it is given (testdata/go/cases/modelcell).
+  - symbol: example.com/cases/lib.PutCell
+    flows: [{from: arg1, to: "arg0[]"}]
+  - symbol: example.com/cases/lib.PutCellPtr
+    flows: [{from: arg1, to: "arg0[]"}]
+  - symbol: example.com/cases/lib.PutCellMap
+    flows: [{from: arg1, to: "arg0[]"}]
   # a flow that the model says is an approximation (testdata/go/cases/approx)
   - symbol: example.com/cases/lib.External
     flows: [{from: arg0, to: result, approximate: "the output of an external program: whether it carries the arguments depends on the program"}]
