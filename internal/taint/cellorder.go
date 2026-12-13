@@ -13,9 +13,8 @@ import (
 //     not leave the instructions that load, store, and take a field, an index or an address of it: it is not given to a
 //     call, stored, returned, captured by a closure or sent (Rust: a static call of a function that has no body is let
 //     through, for its borrow rules keep the callee from holding the address, and the call reads the cell where it is). What
-//     writes such a cell is one of these instructions, and
-//     runs where it is. A cell whose address leaves is written at times that are not seen from here (a call, a goroutine,
-//     a closure called later), and it is read as before;
+//     writes such a cell is one of these instructions, and runs where it is. A cell whose address leaves is written at times
+//     that are not seen from here (a call, a goroutine, a closure called later), and it is read as before;
 //   - each write to such a cell is recorded with the instruction that makes it (the targets of add, plainExists and
 //     addsNothing: an element that is in the cell already is a write too, for a read may be reached by this one only);
 //   - a load (OpLoad) does not see the elements of such a cell where no instruction that wrote it can run before the load:
