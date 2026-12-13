@@ -88,8 +88,9 @@ type state struct {
 	spec       *specCtx
 	// charStopped are the parameters whose data stopped here at a character read, and the function (Summary.CharStopped)
 	charStopped map[int]string
-	// numStopped are the parameters whose data stopped here at a number or a bool that is not a character read (a comparison, a
-	// length), and the function (Summary.NumberStopped); sinkInside says that this function, or one that it calls, has a sink
+	// numStopped are the parameters whose data stopped here at a number or a bool (a comparison, a parse, a length that a model
+	// gives; a character read too, when the function carries nothing out: carriesOut is false and CharStopped does not tell it),
+	// and the function (Summary.NumberStopped); sinkInside says that this function, or one that it calls, has a sink
 	// (Summary.SinkInside)
 	numStopped  map[int]string
 	sinkInside  bool

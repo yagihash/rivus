@@ -87,8 +87,9 @@ type Summary struct {
 	// char_read_in_callee). Internal, like LimitedParams: in signature(), not in the result or the index. Empty with
 	// -numeric-taint (nothing stops).
 	CharStopped []CharStop
-	// NumberStopped are the parameters whose data stopped at a number or a bool that is not a character read (a comparison, a
-	// length) in this function or in one it passes the parameter to, and went nowhere else (no output, no sink). A caller that
+	// NumberStopped are the parameters whose data stopped at a number or a bool (a comparison, a parse, a length that a model
+	// gives; a character read too, in a function that carries nothing out, which CharStopped leaves out) in this function or in one it passes
+	// the parameter to, and went nowhere else (no output, no sink). A caller that
 	// passes data of a source there is told (numeric_stop, number_stop_in_callee) when this function has a sink (SinkInside): with
 	// -numeric-taint the number would have gone on to it. Internal, like CharStopped. Empty with -numeric-taint (nothing stops).
 	NumberStopped []CharStop
