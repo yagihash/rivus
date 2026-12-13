@@ -63,12 +63,19 @@ func TestPruneConstBranchesKeepsWhatIsNotConstant(t *testing.T) {
 			Instr{Op: OpConst, Dsts: []LocalID{1}, Const: &Const{Kind: ConstString, Value: "same", Truncated: true}},
 			Instr{Op: OpBinop, Operator: "==", Dsts: []LocalID{2}, Args: []LocalID{0, 1}}),
 		"rust":   constBranchFunc("p::F", boolC(0, "false")),
-		"dart":   constBranchFunc("package:a/a.dart.F", boolC(0, "false")),
 		"nocond": constBranchFunc("p.F", Instr{Op: OpCall, Dsts: []LocalID{0}}),
 	}
 	for name, f := range cases {
 		if g := PruneConstBranches(f); g != f {
 			t.Errorf("%s: the branch was cut", name)
 		}
+	}
+}
+
+func TestPruneConstBranchesCutsDart(t *testing.T) {
+	f := constBranchFunc("package:a/a.dart.F", intC(0, "1"), intC(1, "2"), Instr{Op: OpBinop, Operator: "==", Dsts: []LocalID{2}, Args: []LocalID{0, 1}})
+	g := PruneConstBranches(f)
+	if g == f || g.Blocks[0].Succs[0] != (Edge{2, EdgeNormal}) || g.Blocks[1].Term.Kind != TermUnreachable {
+		t.Fatalf("the dart branch was not cut: %+v", g.Blocks)
 	}
 }
