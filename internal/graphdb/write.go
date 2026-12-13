@@ -13,6 +13,7 @@ import (
 	_ "modernc.org/sqlite" // the driver: pure Go, no cgo
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/sites"
 )
@@ -95,6 +96,9 @@ type Input struct {
 	BodyHash map[string]string
 	Files    []FileRec
 	Meta     Meta
+	// Rules are the models of the analysis: the rows of `calls` of a library function say which function it runs
+	// (rowCallbacks). nil: none.
+	Rules *model.Rules
 }
 
 // Counts are the numbers of rows of the tables.
@@ -153,6 +157,7 @@ type writer struct {
 	nFuncs  int64
 	// syncStar moves the edges of the calls of Dart sync* functions to the loops that run their bodies (syncstar.go).
 	syncStar *syncStar
+	rules    *model.Rules
 
 	insFile, insFunc, insCall, insEdge, insSite, insRef *sql.Stmt
 }
@@ -187,7 +192,7 @@ func write(path string, in *Input) (*Counts, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: newSyncStar(in.Graph)}
+	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: newSyncStar(in.Graph), rules: in.Rules}
 	for _, p := range []struct {
 		dst **sql.Stmt
 		q   string
@@ -504,6 +509,15 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 		callee = in.Callee.Symbol
 	}
 	implicit, unknown := implicitOf(in)
+	// Dart has its own (dartImplicit, from the same rows, with the sync controllers moving the edge to the add)
+	if rows, all := rowCallbacks(w.rules, in); len(rows) > 0 && LangOf(string(fn.ID)) != "dart" {
+		implicit = append(append([]ir.FuncID(nil), implicit...), rows...)
+		// the call that the extractor could not tell the callees of is unknown, unless the rows say every function
+		// that is given
+		if all && !in.Callee.ImplicitUnknown && len(in.ListenerIDs) == 0 {
+			unknown = false
+		}
+	}
 	if len(implicit) == 0 && !unknown {
 		implicit, unknown = w.syncStar.iterated(in)
 	}
