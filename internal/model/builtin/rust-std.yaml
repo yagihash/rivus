@@ -335,16 +335,18 @@ propagators:
     flows: [{from: args, to: result}]
   - symbol: std::vec::Vec::clone
     flows: [{from: args, to: result}]
+  # A map keeps its keys in the cell arg0[k] and its values in arg0[] (insert writes them): get, remove and values read the
+  # values, keys reads the keys, iter reads both. The receiver is arg0 here (self_first), so the cell is named on arg0.
   - symbol: std::collections::HashMap::get
-    flows: [{from: args, to: result}]
+    flows: [{from: "arg0[]", to: result}]
   - symbol: std::collections::HashMap::remove
-    flows: [{from: args, to: result}]
+    flows: [{from: "arg0[]", to: result}]
   - symbol: std::collections::HashMap::values
-    flows: [{from: args, to: result}]
+    flows: [{from: "arg0[]", to: result}]
   - symbol: std::collections::HashMap::keys
-    flows: [{from: args, to: result}]
+    flows: [{from: "arg0[k]", to: result}]
   - symbol: std::collections::HashMap::iter
-    flows: [{from: args, to: result}]
+    flows: [{from: "arg0[k]", to: result}, {from: "arg0[]", to: result}]
   - symbol: std::collections::HashMap::entry
     flows: [{from: args, to: result, alias: true}]
   - symbol: std::collections::HashMap::new
@@ -419,10 +421,10 @@ propagators:
     flows: [{from: arg1, to: arg0}]
   - symbol: std::vec::Vec::append
     flows: [{from: arg1, to: arg0}]
-  # Not made exact on purpose (the same for the clone of a map, which std::clone::Clone::clone reads as a whole, and for HashMap::retain, which has no row): the map holds its keys and values as one value, so what is
-  # put under one key is read from every key. rivus-bench's clone_other, insert_other and retain_const rows are false positives and stay so.
+  # The key goes to the cell of the keys and the value to the cell of the values. What is put under one key is still read from
+  # every key (the cells are not per key), so rivus-bench's clone_other, insert_other and retain_const rows stay false positives.
   - symbol: std::collections::HashMap::insert
-    flows: [{from: arg1, to: arg0}, {from: arg2, to: arg0}]
+    flows: [{from: arg1, to: "arg0[k]"}, {from: arg2, to: "arg0[]"}]
   - symbol: std::io::Stdin::read_line
     flows: [{from: arg0, to: arg1}]
   - symbol: std::io::Read::read_to_string

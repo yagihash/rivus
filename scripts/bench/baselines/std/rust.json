@@ -9,7 +9,7 @@
       },
       "none": {
         "silent_miss": 0,
-        "false_positive": 5,
+        "false_positive": 0,
         "match": 0,
         "match_caveat": 0
       },
@@ -26,10 +26,10 @@
         "match_caveat": 0
       },
       "whole": {
-        "silent_miss": 10,
+        "silent_miss": 3,
         "false_positive": 0,
-        "match": 18,
-        "match_caveat": 38
+        "match": 11,
+        "match_caveat": 52
       }
     },
     "encoding": {

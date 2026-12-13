@@ -114,15 +114,17 @@ propagators:
   - symbol: std::collections::HashSet::get
     flows: [{from: args, to: result}]
   - symbol: std::collections::BTreeMap::get
-    flows: [{from: args, to: result}]
+    flows: [{from: "arg0[]", to: result}]
+  - symbol: std::collections::BTreeMap::insert
+    flows: [{from: arg1, to: "arg0[k]"}, {from: arg2, to: "arg0[]"}]
   - symbol: std::collections::BTreeMap::new
     flows: [{from: args, to: result}]
   - symbol: std::collections::BTreeMap::iter
-    flows: [{from: args, to: result}]
+    flows: [{from: "arg0[k]", to: result}, {from: "arg0[]", to: result}]
   - symbol: std::collections::BTreeMap::values
-    flows: [{from: args, to: result}]
+    flows: [{from: "arg0[]", to: result}]
   - symbol: std::collections::BTreeMap::keys
-    flows: [{from: args, to: result}]
+    flows: [{from: "arg0[k]", to: result}]
   - symbol: std::collections::VecDeque::pop_front
     flows: [{from: args, to: result}]
   - symbol: std::collections::VecDeque::pop_back
