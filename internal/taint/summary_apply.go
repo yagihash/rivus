@@ -27,7 +27,12 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		n.CoarsenedSCC = sum.Coarse.info
 		notes = appendNote(notes, n)
 	}
-	argv := append(cc.argv(), bindings...)
+	callArgs := cc.argv()
+	if c := cc.in.Callee; c != nil && c.RecvBox && len(callArgs) > 0 && !ir.IsClosureID(fn.ID) {
+		// a function item that a box holds takes the arguments of the call, not the box (a closure takes it as its environment)
+		callArgs = callArgs[1:]
+	}
+	argv := append(callArgs, bindings...)
 	if want := len(fn.Params) + len(fn.FreeVars); len(argv) < want && len(bindings) == 0 && len(argv)+len(fn.FreeVars) == want {
 		if called := s.capCall(cc, fn); called != nil {
 			// a closure called with no binding of its own: the values it captured are the ones the called value carries
