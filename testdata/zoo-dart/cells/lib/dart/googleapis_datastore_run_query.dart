@@ -25,6 +25,6 @@ Future<void> fixed() async { // @fixed
 Future<void> decoy() async { // @decoy
   final api = ds.DatastoreApi(Object());
   final v = src('dart-googleapis-datastore-run-query-decoy'); // @source(dart-googleapis-datastore-run-query-decoy)
-  await api.projects.runQuery(ds.RunQueryRequest(gqlQuery: ds.GqlQuery(queryString: 'SELECT * FROM T WHERE a = @a', namedBindings: {'a': ds.GqlQueryParameter(value: v)})), 'p'); // @sink(none) @fp @nosink(dart-googleapis-datastore-run-query-decoy) @fp @ref(#141)
+  await api.projects.runQuery(ds.RunQueryRequest(gqlQuery: ds.GqlQuery(queryString: 'SELECT * FROM T WHERE a = @a', namedBindings: {'a': ds.GqlQueryParameter(value: v)})), 'p'); // @sink(none) @nosink(dart-googleapis-datastore-run-query-decoy)
   sinkAny(v); // @sink(dart-googleapis-datastore-run-query-decoy)
 }
