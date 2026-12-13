@@ -78,24 +78,35 @@ pub trait Subscriber {
     fn handle(&mut self, ev: &Event);
 }
 
-pub struct Printer;
+// each case has a subscriber with a sink of its own, so that a change to one cause shows in its own line
+pub struct PrinterField;
 
-impl Subscriber for Printer {
+impl Subscriber for PrinterField {
     fn handle(&mut self, ev: &Event) {
         sink_str(ev.text.clone()); // @sink(none) @fp
     }
 }
 
-pub struct Quiet;
+pub struct PrinterVec;
 
-impl Subscriber for Quiet {
-    fn handle(&mut self, _ev: &Event) {}
+impl Subscriber for PrinterVec {
+    fn handle(&mut self, ev: &Event) {
+        sink_str(ev.text.clone()); // @sink(none) @fp
+    }
+}
+
+pub struct PrinterList;
+
+impl Subscriber for PrinterList {
+    fn handle(&mut self, ev: &Event) {
+        sink_str(ev.text.clone()); // @sink(none) @fp
+    }
 }
 
 // a subscriber of "order" and an event of "note": the two topics are constants that have nothing in common
 pub struct One {
     topic: &'static str,
-    sub: Printer,
+    sub: PrinterField,
 }
 
 impl One {
@@ -107,7 +118,7 @@ impl One {
 }
 
 pub fn guard_field() {
-    let mut one = One { topic: "order", sub: Printer };
+    let mut one = One { topic: "order", sub: PrinterField };
     one.dispatch(&Event { topic: String::from("note"), text: source_str() });
 }
 
@@ -136,14 +147,14 @@ impl Bus {
 // the same, with the subscriber and its topic as an element of a list
 pub fn guard_vec() {
     let mut b = Bus::new();
-    b.subscribe("order", Box::new(Printer));
+    b.subscribe("order", Box::new(PrinterVec));
     b.dispatch(&Event { topic: String::from("note"), text: source_str() });
 }
 
 // the events are in one list: the topic of the event with the source is one of two, and "order" is one of them
 pub fn guard_list() {
     let mut b = Bus::new();
-    b.subscribe("order", Box::new(Printer));
+    b.subscribe("order", Box::new(PrinterList));
     let evs = vec![
         Event { topic: String::from("order"), text: String::new() },
         Event { topic: String::from("note"), text: source_str() },
@@ -153,8 +164,26 @@ pub fn guard_list() {
     }
 }
 
-// the object of the call is a Quiet, and the call is taken to go to Printer too
+// the object of the call is a Silent, and the call is taken to go to Loud too
+pub trait Handler {
+    fn on(&mut self, ev: &Event);
+}
+
+pub struct Loud;
+
+impl Handler for Loud {
+    fn on(&mut self, ev: &Event) {
+        sink_str(ev.text.clone()); // @sink(none) @fp
+    }
+}
+
+pub struct Silent;
+
+impl Handler for Silent {
+    fn on(&mut self, _ev: &Event) {}
+}
+
 pub fn dyn_every_impl() {
-    let mut s: Box<dyn Subscriber> = Box::new(Quiet);
-    s.handle(&Event { topic: String::from("t"), text: source_str() });
+    let mut h: Box<dyn Handler> = Box::new(Silent);
+    h.on(&Event { topic: String::from("t"), text: source_str() });
 }
