@@ -24,6 +24,6 @@ func fixed() { // @fixed
 
 func decoy() { // @decoy
 	m := map[string]string{"a": mark.Src("cont-map-key-vs-value-decoy"), "b": "constant"} // @source(cont-map-key-vs-value-decoy)
-	mark.SinkCmd(m["b"])                                                                  // @sink(none) @fp @nosink(cont-map-key-vs-value-decoy) @fp @ref(KEYED-MAP)
+	mark.SinkCmd(m["b"])                                                                  // @sink(none)
 	mark.SinkSQL(m["a"])                                                                  // @sink(cont-map-key-vs-value-decoy)
 }
