@@ -51,10 +51,24 @@ func TestStdSeqReadInStdIsFound(t *testing.T) {
 			t.Errorf("findings into %s = %d, want 1", name, got[name])
 		}
 	}
-	// the value written through the element that slices.Collect gives back does not reach the map yet: a different cause,
-	// and the miss is still silent
+	// the value written through the element that slices.Collect gives back does not reach the map: the call gives a copy of
+	// the elements, and a returned pointer is not followed back to where it was taken from. The miss is said at the store.
 	if got["CollectValuesPtr"] != 0 {
 		t.Errorf("findings into CollectValuesPtr = %d: the fix of this miss is to change this test", got["CollectValuesPtr"])
+	}
+}
+
+// The miss of CollectValuesPtr is not silent: the write through the element that the call returned has a note.
+func TestStdSeqCollectValuesPtrIsNoted(t *testing.T) {
+	res := runCaseDeps(t, "seqstd")
+	n := 0
+	for _, u := range res.Uncertainties {
+		if u.Detail == elemPtrStoreDetail && strings.HasSuffix(u.Func, ".CollectValuesPtr") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("notes at the write in CollectValuesPtr = %d, want 1", n)
 	}
 }
 
@@ -74,5 +88,17 @@ func TestStdSeqReadByRangeIsFound(t *testing.T) {
 	res := runCaseDeps(t, "seqstdrange")
 	if n := sinkLines(res)["RangeKeys$1"] + sinkLines(res)["RangeKeys"]; n != 1 {
 		t.Errorf("findings into RangeKeys = %d, want 1", n)
+	}
+}
+
+// Two functions range over maps.Keys, which shares one closure body: the flow of the map with the source is told as a
+// finding into its own function only, never into the sink of the function whose map is clean.
+func TestStdSeqSharedClosureKeepsSinkApart(t *testing.T) {
+	got := sinkLines(runCaseDeps(t, "seqstdshared"))
+	if n := got["Tainted"] + got["Tainted$1"]; n != 1 {
+		t.Errorf("findings into Tainted = %d, want 1", n)
+	}
+	if n := got["Clean"] + got["Clean$1"]; n != 0 {
+		t.Errorf("findings into Clean = %d, want 0", n)
 	}
 }
