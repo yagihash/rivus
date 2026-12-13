@@ -278,6 +278,10 @@ type trace struct {
 	seen  map[narrowSeen]bool
 	// seenElems: the lists that the walk has been to (boxedelems.go)
 	seenElems map[narrowSeen]bool
+	// proj is the field of the elements that the walk of a list wants: a list of pairs is read through the field of the pair
+	// that the loop takes out (`for (name, h) in self.hs.iter_mut()`), so the values are those stored to that field of
+	// every pair that was pushed. Empty: the elements themselves.
+	proj string
 }
 
 // narrowSeen is a value that the walk has been to, and the parameter of the home function it went through: the
@@ -452,10 +456,16 @@ func (t *trace) origins(f *ir.Func, ref irssa.Ref, depth int) {
 				return
 			}
 		}
+		if t.itemField(f, form, form.Operand(ref.Block, ref.Index, 0), in.Field, depth) {
+			return
+		}
 		t.field(f, form, in.Field, form.Operand(ref.Block, ref.Index, 0), depth)
 	case ir.OpAddrOf:
 		// the address of a field of the environment of a closure (a call through `&self` of a closure kept in one)
 		if len(in.Path) == 1 && in.Path[0].Kind == ir.StepField && in.Global == "" && len(in.Args) == 1 {
+			if t.itemField(f, form, form.Operand(ref.Block, ref.Index, 0), in.Path[0].Field, depth) {
+				return
+			}
 			t.field(f, form, in.Path[0].Field, form.Operand(ref.Block, ref.Index, 0), depth)
 			return
 		}
