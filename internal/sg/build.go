@@ -403,6 +403,13 @@ func (b *builder) buildInstrs() {
 			for k := range irin.Args {
 				in.Args = append(in.Args, b.valueOf(b.form.Operand(bi, ii, k)))
 			}
+			if irin.Op == ir.OpCall && irin.Callee != nil && irin.Callee.RecvBox && len(in.Args) > 0 {
+				// the receiver is the address of a box, and the closure takes the address of its environment: the box is
+				// what the address holds
+				box := &Value{Kind: KResult, Class: ir.ClassPointer, Func: b.fn, Pos: irin.Pos}
+				add(&Instr{Op: ir.OpLoad, IR: b.prog.infoOf(&ir.Instr{Op: ir.OpLoad}), IRBlock: bi, IRIndex: -1, Pos: irin.Pos, Dsts: []*Value{box}, Args: []*Value{in.Args[0]}})
+				in.Args[0] = box
+			}
 			add(in)
 		}
 		t := blk.Term
