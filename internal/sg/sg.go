@@ -20,9 +20,12 @@ import (
 type Op = ir.Op
 
 const (
-	OpPhi         Op = "phi"
-	OpJump        Op = "jump"
-	OpBranch      Op = "branch"
+	OpPhi    Op = "phi"
+	OpJump   Op = "jump"
+	OpBranch Op = "branch"
+	// OpReturn, OpThrow, OpJump, OpBranch and OpUnreachable are a block's terminator: build.go appends exactly one, as the
+	// last instruction of the block, so a return is always the last instruction of its block (computeCtorKeepsThis in
+	// internal/taint/dartobject.go reads only the last instruction of each block for it).
 	OpReturn      Op = "return"
 	OpThrow       Op = "throw"
 	OpUnreachable Op = "unreachable"
