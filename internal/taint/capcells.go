@@ -23,7 +23,7 @@ package taint
 // the variable as well (mirror). The cell holds a copy besides, which a closure that leaves the function reads.
 //
 // What the cells do not tell apart is over-approximated: the closures that one make_closure makes (the turns of a loop)
-// share the steps, and a container mixes the closures it holds. The closures of a dependency and of the standard library carry
+// share the steps, and a container mixes the closures it holds. The closures of the standard library carry
 // what they captured too (an iterator such as maps.Keys is read by another function of the library, where only the cell of the
 // value tells the closure what it captured). Not where a closure has an environment of its own (Rust, sg.Program.HasEnv).
 
@@ -51,7 +51,22 @@ func capBase(fn string) string {
 
 // capCellsOn says whether the closures made in this function carry what they captured.
 func (s *state) capCellsOn() bool {
-	return !s.eng.prog.HasEnv
+	return !s.eng.prog.HasEnv && (!s.fn.Dep || isGoStdFunc(s.fn.ID))
+}
+
+// isGoStdFunc: the ID is of a function of the Go standard library ("maps.Keys$1", "(*net/http.Client).Do": the package path
+// has no dot in its first element and no colon). A dependency's closures stay without cells: the cells of every closure of a
+// large dependency (github.com/goccy/go-json's vm.Run, 3600 roots) made the analysis of the Google Cloud clients take
+// much longer than the standard library's iterators needed.
+func isGoStdFunc(id string) bool {
+	id = strings.TrimLeft(id, "(*")
+	first := id
+	if i := strings.IndexByte(id, '/'); i >= 0 {
+		first = id[:i]
+	} else if j := strings.IndexByte(id, '.'); j >= 0 {
+		first = id[:j]
+	}
+	return first != "" && !strings.ContainsAny(first, ".:")
 }
 
 // capClosure is the closure that the make_closure makes, when it carries what it captured.
