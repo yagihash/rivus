@@ -33,6 +33,13 @@ func vuln() { // @vuln
 			return false
 		})
 	}
+	{
+		// maps.Clone keeps a value a value and a key a key (the cells of the argument go to the same cells of the copy)
+		t := mark.Src("clos-to-lib-map-vuln-clone") // @source(clos-to-lib-map-vuln-clone)
+		for _, v := range maps.Clone(map[string]string{"k": t}) {
+			mark.SinkCmd(v) // @sink(clos-to-lib-map-vuln-clone)
+		}
+	}
 }
 
 func fixed() { // @fixed

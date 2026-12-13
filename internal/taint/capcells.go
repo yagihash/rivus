@@ -60,6 +60,10 @@ func (s *state) capCellsOn() bool {
 // much longer than the standard library's iterators needed.
 func isGoStdFunc(id string) bool {
 	id = strings.TrimLeft(id, "(*")
+	// the type arguments of an instance ("maps.Keys[map[example.com/app.Key]int, ...]$1") name packages of the project: only the package path before them says where the function is
+	if i := strings.IndexByte(id, '['); i >= 0 {
+		id = id[:i]
+	}
 	first := id
 	if i := strings.IndexByte(id, '/'); i >= 0 {
 		first = id[:i]
