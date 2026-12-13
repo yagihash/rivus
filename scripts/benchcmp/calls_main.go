@@ -26,6 +26,7 @@ func callsMain(args []string, stdout, stderr io.Writer) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	shareCPUs(*workers)
 	if *bench == "" {
 		fmt.Fprintln(stderr, "usage: benchcmp calls -bench DIR [-rivus CMD] [-lang go,dart] [-tsv FILE] [-summary FILE] [-json FILE]")
 		return 2

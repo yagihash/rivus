@@ -31,6 +31,7 @@ func combosMain(args []string, stdout, stderr io.Writer) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	shareCPUs(*workers)
 	if *bench == "" {
 		fmt.Fprintln(stderr, "usage: benchcmp combos -bench DIR [-rivus CMD] [-lang go,dart] [-dir arg|ret|xmod|async|dyn|nest|both] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]")
 		return 2
