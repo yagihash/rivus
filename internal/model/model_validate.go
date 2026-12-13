@@ -448,7 +448,7 @@ func (p *Propagator) validateCalls(what string) error {
 		if c.Ret != "" {
 			// a cell of a collection (`recv[]`: what a map holds as values) is a place that a result is written to
 			if sel, err := ParseDest(c.Ret); err == nil && sel.Cell != "" {
-				if sel.Content {
+				if sel.Content || sel.Kind == SelResult {
 					return fmt.Errorf("%s.ret: %q is not a position", w, c.Ret)
 				}
 				// the collection is a position like any other: the same check as for a ret that is not a cell (recv or argN)
@@ -527,8 +527,11 @@ func validateFlows(flows []Flow, what string) error {
 		if err != nil {
 			return fmt.Errorf("%s.flows[%d].to: %w", what, i, err)
 		}
+		if f.KeepShape && to.Cell != "" {
+			return fmt.Errorf("%s.flows[%d]: keep_shape goes with the whole destination, not a cell of it", what, i)
+		}
 		if f.Alias {
-			if to.Kind != SelResult || to.All {
+			if to.Kind != SelResult || to.All || to.Cell != "" {
 				return fmt.Errorf("%s.flows[%d]: alias goes with to: result", what, i)
 			}
 			from, _ := ParseSelector(f.From)
