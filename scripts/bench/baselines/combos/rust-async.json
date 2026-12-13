@@ -60,7 +60,7 @@
           "static_edge": 0
         },
         "flow_default": {
-          "silent_miss": 7,
+          "silent_miss": 0,
           "false_positive": 0,
           "match": 94,
           "match_caveat": 67,
@@ -101,7 +101,7 @@
           "static_edge": 0
         },
         "flow_default": {
-          "silent_miss": 7,
+          "silent_miss": 0,
           "false_positive": 0,
           "match": 94,
           "match_caveat": 67,

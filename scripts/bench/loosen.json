@@ -392,14 +392,25 @@
     "reason": "Dart の dynamic な受け手へのメソッドの呼び(d.m(x))を、同名メソッドを候補にした dynamic の呼びにした。候補が複数になりうるので dynamic_dispatch の uncertainty がつき、match が同じ数だけ match_caveat に移った(match_caveat 0→201。silent_miss・false_positive・uncertain_miss・control_ok は悪くならない: false_positive 214→0)。ユーザーが 2026-12-12 23:3x JST に承認、#1219"
   },
   {
-    "file": "combos/rust-async.json",
-    "lang": "rust:async",
-    "program": "scope",
-    "side": "flow_default",
-    "metric": "silent_miss",
-    "from": 0,
-    "to": 7,
-    "pr": 1237,
-    "reason": "scope をモデルにして assumed_call/unmodeled_library_call の注が消え、thread と同じ numeric_stop(key() の per-character read で止まる)が、注の無い行として見えるようになった(thread の同じ 7 行と同じ原因。uncertain_miss 7 → silent_miss 7)。ユーザーが 2026-12-13 04:5x JST に承認、#1237"
+    "file": "std/dart.json",
+    "lang": "dart",
+    "program": "collections",
+    "side": "part",
+    "metric": "match",
+    "from": 1,
+    "to": 0,
+    "pr": 1245,
+    "reason": "rivus-bench v0.38.0 で implicit に再分類された行が、match から implicit_reported に移った(rivus の動きは変わらない)。ユーザーが 2026-12-13 に承認、#1245"
+  },
+  {
+    "file": "std/go.json",
+    "lang": "go",
+    "program": "strings",
+    "side": "part",
+    "metric": "match",
+    "from": 3,
+    "to": 2,
+    "pr": 1245,
+    "reason": "rivus-bench v0.38.0 で implicit に再分類された行が、match から implicit_reported に移った(rivus の動きは変わらない)。ユーザーが 2026-12-13 に承認、#1245"
   }
 ]

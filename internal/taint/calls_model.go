@@ -179,6 +179,8 @@ func (s *state) noteNumericStopOfUncovered(cc *callCtx, flows []model.Flow) {
 		s.countNumericStop(numeric, f.E)
 		if f.E.Kind == Real {
 			s.noteNumericStop(f.E, nil, numeric)
+		} else if f.E.Kind == Param && !s.eng.opts.NumericTaint {
+			s.noteNumStopped(int(f.E.Param), s.eng.funcID(s.fn))
 		}
 	}
 }
@@ -200,6 +202,8 @@ func (s *state) noteNumericStopOfPure(cc *callCtx) {
 		s.countNumericStop(numeric, f.E)
 		if f.E.Kind == Real {
 			s.noteNumericStop(f.E, nil, numeric)
+		} else if f.E.Kind == Param && !s.eng.opts.NumericTaint {
+			s.noteNumStopped(int(f.E.Param), s.eng.funcID(s.fn))
 		}
 	}
 }
