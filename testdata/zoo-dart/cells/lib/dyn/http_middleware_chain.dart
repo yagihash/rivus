@@ -32,7 +32,7 @@ class Inner implements Handler {
 
   @override
   void handle(String path) {
-    sinkCmd(v); // @sink(dyn-http-middleware-chain-vuln) @noisy(1) @ref(DYN-IMPLS)
+    sinkCmd(v); // @sink(dyn-http-middleware-chain-vuln) @ref(DYN-IMPLS)
   }
 }
 
@@ -81,8 +81,8 @@ class InnerDecoy implements Handler {
 
   @override
   void handle(String path) {
-    sinkCmd(b); // @sink(none) @fp @nosink(dyn-http-middleware-chain-decoy) @fp @ref(XTALK)
-    sinkSql(a); // @sink(dyn-http-middleware-chain-decoy) @noisy(1) @ref(DYN-IMPLS)
+    sinkCmd(b); // @sink(none) @nosink(dyn-http-middleware-chain-decoy)
+    sinkSql(a); // @sink(dyn-http-middleware-chain-decoy) @ref(DYN-IMPLS)
   }
 }
 
