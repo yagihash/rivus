@@ -115,3 +115,10 @@ func UnwrapOtherField() {
 	h := holder2{inner: errors.New(""), msg: lib.Source()}
 	lib.Sink(errors.Unwrap(h).Error())
 }
+
+// The Unwrap method of the type has no body that is read (lib is not loaded): errors.Unwrap does what an unmodelled call
+// does, and the source in the operand reaches the result.
+func UnwrapUnread() {
+	w := lib.Wrapped{Err: errors.New(lib.Source())} // @source(ret_unwrap_unread)
+	lib.Sink(errors.Unwrap(w).Error())              // @sink(ret_unwrap_unread)
+}

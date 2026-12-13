@@ -152,3 +152,9 @@ func ValuesAsKeys(m map[string]string) map[string]string { return m }
 
 // WrapInMap returns a map that holds s as a value.
 func WrapInMap(s string) map[string]string { return nil }
+
+// Wrapped is an error whose Unwrap method has a body that is never read (lib is not loaded).
+type Wrapped struct{ Err error }
+
+func (Wrapped) Error() string   { return "" }
+func (w Wrapped) Unwrap() error { return w.Err }
