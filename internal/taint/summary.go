@@ -40,6 +40,11 @@ type OutElem struct {
 	// CutNames: the names of the last field that the cut of a write of this element dropped (capcut.go); "" says a cut that named
 	// none. Empty: the write was not cut. Internal, like Output.Widened; it is in signature().
 	CutNames []string
+	// KeepShape: a result element of a parameter that the function got to the result by copies only (a return, a load, a
+	// store, a call of a function that has a body), with no model and no unmodeled call in between: the result has the
+	// shape of what was read, so a caller puts what it finds below the part it read at the same part of the result
+	// (summary_apply.go). A model or an unmodeled call carries everything into one cell, and then the places are not kept.
+	KeepShape bool
 }
 
 // Output says which taint ends up in a result, in (the object behind) a
@@ -194,7 +199,7 @@ func (s *state) summarize() *Summary {
 				if over {
 					s.guardOverflow = true
 				}
-				elems = append(elems, OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e)})
+				elems = append(elems, OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e), KeepShape: kind == OutResult && e.Kind == Param && s.copiedOnly(Loc{r, p}, e)})
 			}
 			if len(elems) > 0 {
 				w, merged := widen(elems)
@@ -353,7 +358,7 @@ func (sum *Summary) signature() string {
 		}
 		parts = append(parts, "out", o.Kind, strconv.Itoa(o.Index), g, o.Path)
 		for _, e := range o.Elems {
-			parts = append(parts, e.E.String(), guardsKey(e.Guards), strings.Join(e.CutNames, ","))
+			parts = append(parts, e.E.String(), guardsKey(e.Guards), strings.Join(e.CutNames, ","), strconv.FormatBool(e.KeepShape))
 		}
 	}
 	for _, k := range sum.Sinks {
