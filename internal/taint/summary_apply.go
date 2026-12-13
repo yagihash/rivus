@@ -312,7 +312,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						dsts = capDsts(dsts, x.Rel) // what a closure captured stays below its step (capcells.go)
 					} else if rel := fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
 						dsts = capDsts(dsts, rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
-					} else if oe.KeepShape && oe.E.Path() == "" && keepsElemKind(x.Rel) {
+					} else if oe.KeepShape && oe.E.Path() == "" && keepsElemKind(x.Rel) && isGoFuncID(s.fn.ID) {
 						dsts = capDsts(dsts, x.Rel) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
 					}
 				}
@@ -530,7 +530,8 @@ func (s *state) copiedOnly(l Loc, e Elem) bool {
 			return false
 		}
 		switch d := w.desc; {
-		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field", d == "closure capture", d == "convert":
+		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field":
+		case (d == "closure capture" || d == "convert") && isGoFuncID(s.fn.ID):
 		case strings.HasPrefix(d, "call ") && !strings.Contains(d, "unmodeled"):
 		default:
 			return false

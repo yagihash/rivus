@@ -9,3 +9,8 @@ import "strings"
 func keepsElemKind(rel string) bool {
 	return strings.HasPrefix(rel, "/[k]") || strings.HasPrefix(rel, "/[]")
 }
+
+// isGoFuncID says whether the function is Go's (not Dart's and not Rust's, whose paths have "::"). The keeping of the cells of a
+// map is made for Go: the other languages' key and value cells are not told apart the same way, and a change there lowered a
+// control of the Dart programs.
+func isGoFuncID(id string) bool { return !isDartFunc(id) && !strings.Contains(id, "::") }
