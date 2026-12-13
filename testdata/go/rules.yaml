@@ -280,3 +280,8 @@ propagators:
   # a copy of a map: each cell of the argument is the same cell of the result (testdata/go/cases/cellresult)
   - symbol: example.com/cases/lib.CopyMap
     flows: [{from: "arg0[]", to: "result[]"}, {from: "arg0[k]", to: "result[k]"}]
+  # a cell written to a cell of another kind, or to a cell from what is not a cell: the elements are not told apart
+  - symbol: example.com/cases/lib.ValuesAsKeys
+    flows: [{from: "arg0[]", to: "result[k]"}]
+  - symbol: example.com/cases/lib.WrapInMap
+    flows: [{from: arg0, to: "result[]"}]
