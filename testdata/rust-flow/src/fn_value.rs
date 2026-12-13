@@ -85,3 +85,17 @@ pub fn loop_variable_clean() {
     }
     sink(last); // @sink(none)
 }
+
+// A field that is written twice: the call is made with the function that was written last, but the callees of a field are the union of
+// what was written to it, whatever the order (internal/valuecalls/fieldstore.go), so the first one is a callee too.
+struct One {
+    f: fn(i64) -> i64,
+}
+
+pub fn field_overwritten() {
+    let x = source();
+    let mut h = One { f: zero };
+    h.f = ident;
+    h.f = zero;
+    sink((h.f)(x)); // @sink(none) @fp
+}
