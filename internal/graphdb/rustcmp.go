@@ -1,7 +1,6 @@
 package graphdb
 
 import (
-	"sort"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -24,18 +23,18 @@ var rustDefaultMethods = map[string]string{
 // impl of a type (`<crate::T as std::cmp::PartialEq>::ne`) whose default body is the one that runs (the impl does not write the method:
 // the function has no body) and whose required method is a function of the program. It says nothing for a call that does not name an
 // impl (through a type parameter: the candidates are the extractor's), and for a type of a crate whose body is not read.
-func rustDefaultMethod(in *sg.Instr) (ids []ir.FuncID, ok bool) {
+func rustDefaultMethod(in *sg.Instr) (ids []ir.FuncID, unknown, ok bool) {
 	c := in.Callee
 	if c == nil || c.Kind != ir.CalleeStatic || in.StaticID == "" || in.Block == nil || in.Block.Func == nil || in.Block.Func.Prog == nil {
-		return nil, false
+		return nil, false, false
 	}
 	id := string(in.StaticID)
 	if LangOf(id) != "rust" || !strings.HasPrefix(id, "<") {
-		return nil, false
+		return nil, false, false
 	}
 	prog := in.Block.Func.Prog
 	if f := prog.ByID[id]; f != nil && len(f.Blocks) > 0 {
-		return nil, false // the impl writes the method itself
+		return nil, false, false // the impl writes the method itself
 	}
 	for def, req := range rustDefaultMethods {
 		if !strings.HasSuffix(id, " as "+def) {
@@ -43,7 +42,7 @@ func rustDefaultMethod(in *sg.Instr) (ids []ir.FuncID, ok bool) {
 		}
 		to := strings.TrimSuffix(id, def) + req
 		if f := prog.ByID[to]; f != nil && len(f.Blocks) > 0 {
-			return []ir.FuncID{ir.FuncID(to)}, true
+			return []ir.FuncID{ir.FuncID(to)}, false, true
 		}
 		// the call names the instance (`<W<i64> as PartialEq>::ne`) and the impl is written for the type with its parameters
 		// (`<W<T> as PartialEq>::eq`): the impls of the same type whose required method has a body
@@ -59,8 +58,16 @@ func rustDefaultMethod(in *sg.Instr) (ids []ir.FuncID, ok bool) {
 				out = append(out, ir.FuncID(k))
 			}
 		}
-		sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
-		return out, len(out) > 0
+		// The id of a type does not tell two types of one name apart (a type written inside a function, in two functions), so the
+		// impl is the one only when it is the only one with that head; with more, the call says it may reach more (unknown) and
+		// names none, rather than drawing an edge to an impl that may not run
+		switch len(out) {
+		case 0:
+			return nil, false, false
+		case 1:
+			return out, false, true
+		}
+		return nil, true, true
 	}
-	return nil, false
+	return nil, false, false
 }
