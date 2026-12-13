@@ -7,6 +7,9 @@
 // dependency do not carry what they captured (internal/taint/capcells.go: capCellsOn). The call seq(yield) in
 // slices.AppendSeq is in a dependency too, so its capture_unbound note is not kept (noteUnbound): the flows below are
 // missed and nothing says so. Only a run that reads the dependencies shows it (seqstd_test.go).
+//
+// CollectValuesPtr is another cause: even when the closure carries what it captured, it stays missed (the write through an
+// element that slices.Collect gives back does not reach the value of the map; the cause is not settled).
 package seqstd
 
 import (
