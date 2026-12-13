@@ -1,6 +1,7 @@
 package main
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -13,20 +14,19 @@ import (
 func TestDartBusSubs(t *testing.T) {
 	t.Parallel()
 	type pair struct{ source, sink string }
-	cases := []struct {
+	type bsCase struct {
 		pair pair
 		kind byte // 'F', 'X' or 'C'
-	}{
-		{pair{"orderToAuditF", "Out.audit"}, 'F'},
-		{pair{"loginToAuditF", "Out.audit"}, 'F'},
-		{pair{"loginToMetricF", "Out.metric"}, 'F'},
-		// the auditor is subscribed to orders and logins: a note reaches it because the topics of the entries are one set
-		{pair{"noteToAuditX", "Out.audit"}, 'X'},
-		// the counter is subscribed to orders and logins and only the closure of the note line hides the text: the closures of the
-		// two Func are one field
-		{pair{"noteToMetricX", "Out.metric"}, 'X'},
 	}
 	fx := dartFixture(t, "bus_subs")
+	// The cases are the functions of bus.dart named <from>To<Sink><F|X|C>; the sink of Audit is Out.audit, of Metric Out.metric.
+	var cases []bsCase
+	for _, m := range regexp.MustCompile(`(?m)^void (\w+To(Audit|Metric)([FCX]))\(`).FindAllStringSubmatch(fx.read(t, "bus.dart"), -1) {
+		cases = append(cases, bsCase{pair{m[1], "Out." + strings.ToLower(m[2])}, m[3][0]})
+	}
+	if len(cases) < 5 {
+		t.Fatalf("only %d cases read from the fixture", len(cases))
+	}
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
 		got := map[pair]bool{}
 		for _, f := range fx.analyze(t, flags).Findings {

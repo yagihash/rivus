@@ -126,7 +126,11 @@ func (s *state) transfer(in *sg.Instr) {
 				defer func() { s.order.readAt = nil }()
 			}
 		}
-		s.copyLocsAlias(src, []Loc{{own(dst), ""}}, al, nil, "load", in, s.globalNote(src, in.Pos))
+		note := s.globalNote(src, in.Pos)
+		if note == nil && in.Op == ir.OpLoad {
+			note = s.indexModelReadNote(in, src)
+		}
+		s.copyLocsAlias(src, []Loc{{own(dst), ""}}, al, nil, "load", in, note)
 
 	case ir.OpBinop:
 		// A comparison makes a bool. Without -numeric-taint a bool is not followed (add stops at it), so nothing is put here; with
