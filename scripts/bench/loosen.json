@@ -52,7 +52,7 @@
     "from": 1,
     "to": 0,
     "pr": 1202,
-    "reason": "method value が渡った先の書き込みを元の変数に結んだので ev-run--e-msg--k-sum が直り(uncertain_miss → match_caveat)、場所が同じで区別できない別シナリオの対照が pointer_alias つきで見えた。ユーザーが 2026-12-12 18:08 JST に承認、#1202"
+    "reason": "method value が渡った先の書き込みを元の変数に結んだので ev-run--e-msg--k-sum が直り(uncertain_miss → match_caveat)、場所が同じで区別できない別シナリオの対照(ev-lim--e-n1--k-count: evRun の e-n1 から k-count への経路)が見えた。経路の中身: Adder.Handle の a.St.Hist への書き込みが、table の要素 H の cap(mw.Chain が包む 2 段の関数値)の St/* の下で access_path_truncated(深さ 3 で切れ、St/Hist が St/* に広がって a.St.Count の読みに届く)になる。pointer_alias は mw.Run の r.H(ev) と entry.go の mw.Run の呼び出しに付く別の注で、経路を作るのは切り詰め。slicelit/[0]/H/cap:../St/*/Hist が深さで St/* に切れる誤検出で、次のゴール(パスの深さで切れることによる誤検出を減らす)で直す。深さの許容(index・cap の段数)を広げるだけの試みは入れ子の cap が深くなるだけで、この対照を消せなかった。ユーザーが 2026-12-12 18:08 JST に承認、#1202"
   },
   {
     "file": "flow/rust.json",
