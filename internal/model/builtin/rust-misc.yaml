@@ -125,6 +125,17 @@ propagators:
     flows: [{from: "arg0[]", to: result}]
   - symbol: std::collections::BTreeMap::keys
     flows: [{from: "arg0[k]", to: result}]
+  # the entry that these return holds a key and a value, so they read both cells; remove returns the value only
+  - symbol: std::collections::BTreeMap::first_key_value
+    flows: [{from: "arg0[k]", to: result}, {from: "arg0[]", to: result}]
+  - symbol: std::collections::BTreeMap::last_key_value
+    flows: [{from: "arg0[k]", to: result}, {from: "arg0[]", to: result}]
+  - symbol: std::collections::BTreeMap::pop_first
+    flows: [{from: "arg0[k]", to: result}, {from: "arg0[]", to: result}]
+  - symbol: std::collections::BTreeMap::pop_last
+    flows: [{from: "arg0[k]", to: result}, {from: "arg0[]", to: result}]
+  - symbol: std::collections::BTreeMap::remove
+    flows: [{from: "arg0[]", to: result}]
   - symbol: std::collections::VecDeque::pop_front
     flows: [{from: args, to: result}]
   - symbol: std::collections::VecDeque::pop_back
