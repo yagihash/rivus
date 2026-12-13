@@ -115,3 +115,15 @@ void leakySubN() {
   registry.last.v = source();
   sink(o.v);
 }
+
+// A subclass whose base does not let `this` out. The overwrite would take away the flow (it would be a C), but ctorKeepsThis
+// refuses every subclass: its constructor returns the result of the super constructor, not its own object. So today the
+// flow is kept (an N): it is missed. When ctorKeepsThis follows a super constructor that keeps `this`, this becomes a C.
+class PlainSub extends Box {}
+
+void plainSubN() {
+  final o = PlainSub();
+  o.v = source();
+  clear(o);
+  sink(o.v);
+}

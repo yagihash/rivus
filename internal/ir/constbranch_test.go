@@ -79,3 +79,18 @@ func TestPruneConstBranchesCutsDart(t *testing.T) {
 		t.Fatalf("the dart branch was not cut: %+v", g.Blocks)
 	}
 }
+
+// A Dart local that a closure captures and assigns lives in a cell: the condition is a load of the cell, not a constant, so
+// the branch stays even when the cell was first set to a constant.
+func TestPruneConstBranchesKeepsDartCapturedVariable(t *testing.T) {
+	f := constBranchFunc("package:a/a.dart.F",
+		Instr{Op: OpAlloc, Dsts: []LocalID{0}},
+		boolC(1, "false"),
+		Instr{Op: OpStore, Args: []LocalID{0, 1}},
+		Instr{Op: OpLoad, Dsts: []LocalID{3}, Args: []LocalID{0}},
+	)
+	g := PruneConstBranches(f)
+	if g != f || g.Blocks[0].Term.Kind != TermBranch || g.Blocks[1].Term.Kind == TermUnreachable || g.Blocks[2].Term.Kind == TermUnreachable {
+		t.Fatalf("a branch on a captured variable was cut: %+v", g.Blocks)
+	}
+}
