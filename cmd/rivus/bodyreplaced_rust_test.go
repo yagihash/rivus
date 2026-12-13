@@ -58,8 +58,10 @@ func TestBodyReplacedOfARustCrateIsTheSameAsTheFilter(t *testing.T) {
 	}
 	proj := filepath.Join(t.TempDir(), "sample")
 	copyTree(t, filepath.Join(src, "sample"), proj)
-	copyTree(t, filepath.Join(src, "dep"), filepath.Join(proj, "dep"))
-	// the dependency is `dep-crate` (rustc: dep_crate), and inside the workspace root of the copy
+	// the dependency is `dep-crate` (rustc: dep_crate), next to the copy and not under it: a path dependency under the project is code of the
+	// project to the extractor, and the filter (-drop-after-read) leaves out dependencies only
+	depDir := filepath.Join(filepath.Dir(proj), "dep")
+	copyTree(t, filepath.Join(src, "dep"), depDir)
 	rewrite := func(path string, pairs ...string) {
 		b, err := os.ReadFile(path)
 		if err != nil {
@@ -69,9 +71,9 @@ func TestBodyReplacedOfARustCrateIsTheSameAsTheFilter(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	rewrite(filepath.Join(proj, "Cargo.toml"), `path = "../dep"`, `path = "dep"`, "depcrate", "dep-crate", "[workspace]", "[workspace]\nexclude = [\"dep\"]")
-	rewrite(filepath.Join(proj, "Cargo.lock"), "depcrate", "dep-crate", `"../dep"`, `"dep"`)
-	rewrite(filepath.Join(proj, "dep", "Cargo.toml"), "depcrate", "dep-crate")
+	rewrite(filepath.Join(proj, "Cargo.toml"), "depcrate", "dep-crate")
+	rewrite(filepath.Join(proj, "Cargo.lock"), "depcrate", "dep-crate")
+	rewrite(filepath.Join(depDir, "Cargo.toml"), "depcrate", "dep-crate")
 	srcFiles, _ := filepath.Glob(filepath.Join(proj, "src", "*.rs"))
 	for _, f := range srcFiles {
 		rewrite(f, "depcrate", "dep_crate")
