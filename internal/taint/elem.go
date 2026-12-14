@@ -208,6 +208,9 @@ func joinMods(a, b string) string {
 }
 
 func capMods(m string) string {
+	if strings.Count(m, ";") < maxOps {
+		return m
+	}
 	parts := strings.Split(m, ";")
 	if len(parts) > maxOps {
 		parts = parts[:maxOps]
@@ -315,11 +318,17 @@ func hasElemStep(p string) bool {
 // steps that do not count is not longer than k+maxCapSegs. Else they count as the other steps do.
 func elemTrunc(p string, k, maxElems int) (string, bool) {
 	rest, free := pathDepth(p), maxElems
-	for _, seg := range strings.Split(p[1:], "/") {
-		if (seg == "*" || seg == "[]") && free > 0 {
+	// No strings.Split: it allocated a slice per call, 20% of the bytes of the analysis of a large input.
+	for i := 0; i < len(p) && free > 0; {
+		end := len(p)
+		if j := strings.IndexByte(p[i+1:], '/'); j >= 0 {
+			end = i + 1 + j
+		}
+		if seg := p[i+1 : end]; seg == "*" || seg == "[]" {
 			free--
 			rest--
 		}
+		i = end
 	}
 	capsFree := rest <= k+maxCapSegs
 	caps, elems, n := 0, 0, 0
