@@ -74,7 +74,7 @@ fn main() {
 		}
 	}
 	for _, want := range []string{
-		"src/main.rs:24:13 <tv::P as std::clone::Clone>::clone",             // vec! at its invocation
+		"src/main.rs:24:13 <tv::P as std::clone::Clone>::clone", // vec! at its invocation
 	} {
 		if !got[want] {
 			t.Errorf("no call %q; the calls: %v", want, got)
