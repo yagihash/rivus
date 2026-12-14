@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -80,6 +81,16 @@ func runAxes(list, rivus, bench string, workers int) ([]axesResult, error) {
 		if err := al.Check(bench); err != nil {
 			return nil, err
 		}
+		if l.Batch != nil {
+			names, _ := axesNames(bench, l.Name)
+			if err := prefetch(rivus, bench, []string{"./axes/go/..."}, tmp, workers, func() {
+				for _, n := range names {
+					_, _ = axesFixture(al, rivus, bench, n, tmp)
+				}
+			}); err != nil {
+				return nil, fmt.Errorf("%s: axes: %w", l.Name, err)
+			}
+		}
 		rows, err := runAxesLang(al, rivus, bench, tmp, workers)
 		if err != nil {
 			return nil, fmt.Errorf("%s: axes: %w", l.Name, err)
@@ -151,6 +162,9 @@ func axesFixture(l Lang, rivus, bench, name, tmp string) ([]AxisRow, error) {
 		}
 	}
 	res, err := analyze(l, rivus, bench, name, tmp, src)
+	if errors.Is(err, errPlanned) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}

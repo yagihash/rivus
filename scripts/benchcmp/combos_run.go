@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -129,6 +130,17 @@ func runCombos(list, rivus, bench string, workers int, calls bool, dirs ...strin
 			cls = append(cls, unit{cl, dir})
 		}
 	}
+	// the Go combos of every direction are analysed by batches: the packages of combos/go are loaded once for each batch (xmod and xwork are modules of their own,
+	// which a batch loads by itself)
+	if err := prefetch(rivus, bench, []string{"./combos/go/..."}, tmp, workers, func() {
+		for _, u := range cls {
+			if u.l.Name == "go" {
+				planComboLang(u.l, rivus, bench, tmp, calls, u.dir)
+			}
+		}
+	}); err != nil {
+		return nil, fmt.Errorf("combos: %w", err)
+	}
 	for _, u := range cls {
 		r, err := runComboLang(u.l, rivus, bench, tmp, workers, calls, u.dir)
 		if err != nil {
@@ -143,6 +155,15 @@ func runCombos(list, rivus, bench string, workers int, calls bool, dirs ...strin
 		return out[i].Dir == dirArg && out[j].Dir != dirArg
 	})
 	return out, nil
+}
+
+// planComboLang goes through the fixtures of a direction with the analyses noted (prefetch).
+func planComboLang(l Lang, rivus, bench, tmp string, calls bool, dir string) {
+	files, _ := filepath.Glob(filepath.Join(comboRoot(bench, l.Name, dir), "truth", "*.flow.jsonl"))
+	sort.Strings(files)
+	for _, f := range files {
+		_, _, _, _, _ = comboFixture(l, rivus, bench, strings.TrimSuffix(filepath.Base(f), ".flow.jsonl"), tmp, calls, dir)
+	}
 }
 
 // runComboLang runs rivus once on every combo fixture of the language (rivus analyze -graph; with calls, rivus graph calls on that graph) and
@@ -318,8 +339,11 @@ func comboAnalyze(l Lang, rivus, bench, unit, tmp string, keep []Truth, keepTags
 		return nil, nil, err
 	}
 	graph := filepath.Join(tmp, l.Name+"-"+dir+"-"+fixture+".graph.db")
-	args := append(append([]string{"analyze"}, flowFlags()...), "-detail", "summary", "-rules", rulesFile, "-graph", graph)
-	analysis, err := runRivus(rivus, append(args, l.Args(bench, fixture)...)...)
+	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile, "-graph", graph)
+	analysis, err := analyzeUnit(rivus, append(args, l.Args(bench, fixture)...))
+	if errors.Is(err, errPlanned) {
+		return nil, nil, nil
+	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("rivus analyze: %w", err)
 	}

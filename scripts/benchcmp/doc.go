@@ -39,6 +39,8 @@ The ratchet (`scripts/bench/baselines/std`, `benchcmp std-ratchet`, `scripts/ci/
 
 For Go, the flows (benchcmp, with or without -default-flags) are analysed by a few runs of `rivus analyze -batch` (batch.go) and not by one run of rivus for each fixture: `go list` and the type check of the standard library are most of the time of a run on a small fixture, and a bundle does them once. The fixtures are shared between as many bundles as there are workers; each fixture is analysed in a bundle as it is alone, with its own flags and rules, so the rows are the same (-batch=false runs rivus on each fixture, and gives the rows to compare with).
 
+The combos (every direction), the programs, the standard library and the axes of Go are run by batches too (prefetch.go). Their code reads the ground truth and classifies the rows around each analysis, so it runs twice: first with the analyses only noted (errPlanned), then the notes are run by the batches, and the second run, the real one, takes the output of each analysis from them. The combos of xmod and xwork are modules of their own, which a batch loads by itself (rivus analyze -batch does not share their load). A job of a batch that did not finish is the error of its analysis, as the run of a rivus alone would give.
+
 # Types of the values
 
 Every row of the ground truth has "type", "int" or "string" (the type of the value). "sink_type" is there only when the type of the sink differs from that of the source. A row without "type" (a ground truth older than the one that has it) is a failure: counting it as int would mix the string rows into the int rows. summary.md has a section per type. The ratchet does not split by type: it counts every row of a language.
