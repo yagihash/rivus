@@ -215,6 +215,7 @@
 - perf: ヒープが小さい間は GC を弱めて小さな解析を速くする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1350
 - perf: Rust の抽出器を opt-level 1 でビルドして CI の待ちを減らす by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1351
 - perf: TestGCPRows の解析をプロファイルし、elemTrunc の確保を減らす by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1352
+- ci: bench のジョブで、コンパイル済みの Dart の抽出器をキャッシュする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1353
 
 ## [v0.1.9](https://github.com/yagihash/rivus/compare/v0.1.8...v0.1.9) - 2026-12-11
 
