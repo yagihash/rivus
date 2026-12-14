@@ -10,7 +10,7 @@ import (
 
 // The GC percent has a floor. A small run (the tests of cmd/rivus, the bench) keeps a heap of tens of MB, where the
 // collector at the percent made for a large analysis (gogcDefault, or gogcFor at a low memory limit) runs very often and
-// takes 30-45% of the CPU. So while the live heap after a collection is below gcFloorLive the percent is gcWeakPercent;
+// spends much of the CPU on it. So while the live heap after a collection is below gcFloorLive the percent is gcWeakPercent;
 // from the first collection that finds the live heap at the floor or above, it is the base percent, and stays so. What is
 // at stake is bounded: below the floor a heap goal is at most (1+gcWeakPercent/100) times the floor.
 // GOGC from the environment turns all of it off.

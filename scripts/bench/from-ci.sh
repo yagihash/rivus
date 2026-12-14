@@ -68,7 +68,7 @@ names=$("$(dirname "$0")/../ci/pages-artifacts.sh" "${langs[@]}") || die "script
 [ -n "$names" ] || die "scripts/ci/pages-artifacts.sh named no artifact"
 while read -r n; do
   case "$n" in bench-scale-*) continue ;; esac
-  [ -d "$dl_dir/$n" ] || die "the artifact $n (named by scripts/ci/pages-artifacts.sh) is not in $dl_dir"
+  [ -d "$dl_dir/$n" ] || die "the artifact $n (named by scripts/ci/pages-artifacts.sh) is not in $dl_dir: the run did not keep it (its upload step may have failed: a pull request's CI does not fail the job for that, and the job's annotation says so; run the failed jobs again with gh run rerun --failed, or the whole run, and use that run)"
 done <<<"$names"
 
 need() { [ -s "$1" ] || die "$1 is missing or empty (the run does not hold every artifact of: ${langs[*]})"; }
