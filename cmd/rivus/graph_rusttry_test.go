@@ -75,11 +75,11 @@ fn main() {
 		}
 	}
 	for _, want := range []string{
-		"src/main.rs:17:13 <tv::High as std::convert::From<tv::Low>>::from", // `?`
-		"src/main.rs:23:13 <tv::P as std::clone::Clone>::clone",             // vec! at its invocation
+		"src/main.rs:18:13 <tv::High as std::convert::From<tv::Low>>::from", // `?`
+		"src/main.rs:24:13 <tv::P as std::clone::Clone>::clone",             // vec! at its invocation
 	} {
 		if !got[want] {
-			t.Errorf("no call %q", want)
+			t.Errorf("no call %q; the calls: %v", want, got)
 		}
 	}
 }
