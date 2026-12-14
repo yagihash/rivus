@@ -31,8 +31,6 @@ pub struct Ctx<'tcx> {
     /// The closures of the crate, with the types of their arguments (the closure
     /// itself is not one of them): what a call through Fn::call may reach.
     pub closures: HashMap<String, Vec<String>>,
-    /// The name of the crate that is read: the merge of the crates (main.rs) adds the closures of the other crates only.
-    pub crate_name: String,
     /// The traits of the crate, by name: whether the source says the trait is private to its crate (no `pub`).
     /// A method of a trait (a default body) is as visible as the trait: it has no `pub` of its own.
     pub traits: HashMap<String, bool>,
@@ -53,7 +51,7 @@ pub struct Ctx<'tcx> {
 
 impl<'tcx> Ctx<'tcx> {
     pub fn new(root: String, bodies: HashSet<String>) -> Ctx<'tcx> {
-        Ctx { callee_trait: Box::new(|_| None), callsite: Box::new(|_| None), collapsed: Box::new(|_, _| None), root, files: HashMap::new(), texts: Texts::default(), bodies, closures: HashMap::new(), crate_name: String::new(), traits: HashMap::new(), promoted: HashMap::new(), fmt_heads: Default::default() }
+        Ctx { callee_trait: Box::new(|_| None), callsite: Box::new(|_| None), collapsed: Box::new(|_, _| None), root, files: HashMap::new(), texts: Texts::default(), bodies, closures: HashMap::new(), traits: HashMap::new(), promoted: HashMap::new(), fmt_heads: Default::default() }
     }
 
     fn lines(&mut self, path: &str) -> Rc<Vec<String>> {
@@ -555,18 +553,6 @@ pub fn type_id(ty: &Ty) -> String {
 /// The type of an argument of a closure, for choosing the closures a call through a function value can
 /// reach: the same text as `type_id`, and empty (any type) when it has a type parameter, an alias or a
 /// placeholder in it (the types the call has are those of the code written once for every `T`).
-/// The mark that a closure (`closure_keys`) or a call of a function value (`by_closure`) carries for the merge of the crates: the
-/// crate it is in, then the types of its arguments.
-pub fn closure_mark(crate_name: &str, keys: &[String]) -> Vec<String> {
-    std::iter::once(crate_name.to_string()).chain(keys.iter().cloned()).collect()
-}
-
-/// Whether a closure whose arguments have the types `mine` can be the callee of a call whose arguments have `tys`: as many,
-/// and each the same or not known (empty).
-pub fn closure_keys_match(mine: &[String], tys: &[String]) -> bool {
-    mine.len() == tys.len() && mine.iter().zip(tys).all(|(a, b)| a.is_empty() || b.is_empty() || a == b)
-}
-
 pub fn closure_key(ty: &Ty) -> String {
     match ty.kind() {
         TyKind::Param(_) | TyKind::Alias(..) | TyKind::Bound(..) => String::new(),
@@ -1689,10 +1675,8 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                     // default-ok: a guarded arm of the call through a trait object: the arms below take the other cases and say what the callee is
                     _ if virtual_call && fn_keys.is_some() => {
                         // `f: &dyn Fn(String)`: the callee is a closure (its body is not an impl of the trait)
-                        let keys = fn_keys.clone().unwrap_or_default();
-                        let cands = self.closure_candidates(&keys);
-                        // by_closure: the merge adds the closures of the other crates that take arguments of these types (and removes the mark)
-                        callee = json!({"kind": "dynamic", "symbol": def_name, "candidates": cands, "by_closure": closure_mark(&self.cx.crate_name, &keys)});
+                        let cands = self.closure_candidates(&fn_keys.clone().unwrap_or_default());
+                        callee = json!({"kind": "dynamic", "symbol": def_name, "candidates": cands});
                     }
                     // default-ok: a guarded arm of the call through a trait object: the arms below take the other cases and say what the callee is
                     _ if virtual_call => {
@@ -1732,24 +1716,18 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                         // call of a function value (`f(v)` with `F: Fn(String)`) the callee is
                         // one of the closures of the crate that takes as many arguments.
                         let is_fn = matches!(def_name.as_str(), "std::ops::Fn::call" | "std::ops::FnMut::call_mut" | "std::ops::FnOnce::call_once");
-                        let mut closure_keys: Option<Vec<String>> = None;
                         let cands = if is_fn {
                             let tys: Vec<String> = match &fn_keys {
                                 Some(k) => k.clone(),
                                 None => vals.iter().skip(1).map(|v| self.f.locals[*v].ty.clone()).collect(),
                             };
-                            let c = self.closure_candidates(&tys);
-                            closure_keys = Some(tys);
-                            c
+                            self.closure_candidates(&tys)
                         } else {
                             self.candidates(&def_name)
                         };
                         let exact = if is_fn { None } else { self.exact_comparison_impls(&def_name, vals.first().copied(), vals.get(1).copied()) };
                         let cands = exact.clone().unwrap_or(cands);
                         callee = json!({"kind": "dynamic", "symbol": def_name, "candidates": cands});
-                        if let Some(k) = closure_keys {
-                            callee["by_closure"] = json!(closure_mark(&self.cx.crate_name, &k));
-                        }
                         // by_trait asks the merge of the crates (main.rs) to add every impl of the trait of the whole program; an exact
                         // answer is the impl of one type of this crate, which no other crate can add to, so it stays as it is
                         if !is_fn && exact.is_none() {
@@ -2114,7 +2092,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             .cx
             .closures
             .iter()
-            .filter(|(_, mine)| closure_keys_match(mine, tys))
+            .filter(|(_, mine)| mine.len() == tys.len() && mine.iter().zip(tys).all(|(a, b)| a.is_empty() || b.is_empty() || a == b))
             .map(|(name, _)| name.clone())
             .collect();
         out.sort();
