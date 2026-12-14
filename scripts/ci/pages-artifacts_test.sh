@@ -44,6 +44,43 @@ for l in $all_langs; do
   want=$(combo_dirs "$l" | grep -vx -e ret -e nest | sort | tr '\n' ' ')
   [ "$got" = "$want" ] || die "default_groups of $l is [$got], want [$want]"
 done
+# Every direction of combo_dirs_all has an upload step in the job bench-combos of ci.yml (the `contains(matrix.dirs, '<dir>')` condition and the name bench-combos-${{ matrix.lang }}-<dir>
+# in one step), so a direction added to the list without its step fails here, not only in pages-merge.sh on main. The condition is a substring match of the space-separated dirs, so no
+# direction may be a substring of another (a "ar" would upload for "arg"). Both take the ci.yml and the list as arguments, so the checks below can be run against copies.
+combo_uploads_check() { # <ci.yml> <direction>...
+  local yml=$1 d
+  shift
+  for d in "$@"; do
+    awk -v cond="contains(matrix.dirs, '$d')" -v name="          name: bench-combos-\${{ matrix.lang }}-$d" '
+      function flush() { if (c && n) f = 1; c = n = 0 }
+      /^  bench-combos:/ { j = 1; next }
+      j && /^  [a-z-]+:/ { flush(); j = 0 }
+      j && /^      - / { flush() }
+      j && index($0, cond) { c = 1 }
+      j && $0 == name { n = 1 }
+      END { flush(); exit !f }' "$yml" ||
+      { echo "the job bench-combos of $yml has no upload step for the direction $d (contains(matrix.dirs, '$d') with the name bench-combos-\${{ matrix.lang }}-$d)" >&2; return 1; }
+  done
+}
+combo_dirs_unambiguous() { # <direction>...
+  local a b
+  for a in "$@"; do for b in "$@"; do
+    [ "$a" = "$b" ] || [[ $b != *"$a"* ]] || { echo "the direction $a is a substring of $b, so contains(matrix.dirs, '$a') also matches $b" >&2; return 1; }
+  done; done
+}
+combo_uploads_check .github/workflows/ci.yml $(combo_dirs_all) || die "an upload step of bench-combos is missing"
+combo_dirs_unambiguous $(combo_dirs_all) || die "combo_dirs_all has a direction that is a substring of another"
+# the checks themselves fail for what they are for: a direction without its upload step, an upload step with a wrong name, and directions that match as substrings
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/pages-artifacts.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+! combo_uploads_check .github/workflows/ci.yml $(combo_dirs_all) newdir 2>/dev/null || die "a direction without an upload step in ci.yml was accepted"
+sed "s/bench-combos-\${{ matrix.lang }}-dyn\$/bench-combos-\${{ matrix.lang }}-dynx/" .github/workflows/ci.yml >"$tmp/name.yml"
+! cmp -s "$tmp/name.yml" .github/workflows/ci.yml || die "the test copy of ci.yml was not changed"
+! combo_uploads_check "$tmp/name.yml" $(combo_dirs_all) 2>/dev/null || die "an upload step with a wrong name was accepted"
+sed "s/contains(matrix.dirs, 'nest')/contains(matrix.dirs, 'nestx')/" .github/workflows/ci.yml >"$tmp/cond.yml"
+! combo_uploads_check "$tmp/cond.yml" $(combo_dirs_all) 2>/dev/null || die "an upload step with a wrong condition was accepted"
+! combo_dirs_unambiguous arg ret argx 2>/dev/null || die "directions that are substrings of each other were accepted"
+combo_dirs_unambiguous $(combo_dirs_all) || die "combo_dirs_all was not accepted"
 # every direction of combo_dirs_all is measured for some language, and combo_dirs gives nothing outside it
 for d in $(combo_dirs_all); do grep -q " $d$" <<<"$ci_pairs" || die "no job of bench-combos measures the direction $d"; done
 for l in go dart rust; do for d in $(combo_dirs "$l"); do [[ " $(combo_dirs_all | tr '\n' ' ') " == *" $d "* ]] || die "combo_dirs gives $d, which combo_dirs_all does not have"; done; done
