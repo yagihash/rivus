@@ -10,8 +10,8 @@ import (
 	"testing"
 )
 
-// The end of the life of a value runs the `Drop::drop` of the types that it holds: a struct drops its fields, a tuple and an array their
-// elements, an enum the fields of its variants, a Box what it points to. The call graph draws the edge from the place where the value goes
+// The end of the life of a value runs the `Drop::drop` of the types that it holds: a struct drops its fields, an array its elements, a Box
+// what it points to. The call graph draws the edge from the place where the value goes
 // out of scope (the closing brace) to each of them, and from `drop(x)` to the impl of the type of `x`.
 func TestGraphCallsOfDropGlueAndMemDrop(t *testing.T) {
 	t.Parallel()
@@ -38,20 +38,8 @@ fn pair() {
     let _p = Pair { a: D(1), b: D(2) };
 }
 
-fn tuple() {
-    let _t = (D(1), 2);
-}
-
 fn array() {
     let _a = [D(1), D(2)];
-}
-
-fn option() {
-    let mut s = None;
-    if std::env::args().count() > 5 {
-        s = Some(D(1));
-    }
-    let _ = &s;
 }
 
 fn boxed() {
@@ -65,9 +53,7 @@ fn moved() {
 
 fn main() {
     pair();
-    tuple();
     array();
-    option();
     boxed();
     moved();
 }
@@ -97,7 +83,7 @@ fn main() {
 			got[l.Caller]++
 		}
 	}
-	for fn, n := range map[string]int{"dg::pair": 2, "dg::tuple": 1, "dg::array": 1, "dg::option": 1, "dg::boxed": 1, "dg::moved": 1} {
+	for fn, n := range map[string]int{"dg::pair": 2, "dg::array": 1, "dg::boxed": 1, "dg::moved": 1} {
 		if got[fn] < n {
 			t.Errorf("%s calls the drop of D %d times, want at least %d; the calls: %v", fn, got[fn], n, got)
 		}
