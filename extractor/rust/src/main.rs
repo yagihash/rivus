@@ -295,6 +295,8 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
     cx.callee_trait = Box::new(move |def| traitdef::trait_path_of_callee(tcx, def));
     // where a macro of another crate (`assert_eq!`, `dbg!`) was invoked (callsite.rs)
     cx.callsite = Box::new(move |span| callsite::source_callsite(tcx, span));
+    // where a macro of the project that collapses its debug information was invoked
+    cx.collapsed = Box::new(move |span, body| callsite::collapsed_callsite(tcx, span, body));
     // what the crate holds that is not read, said at the end (a load error that names the function)
     let mut unread: Vec<(String, String)> = Vec::new();
     // the functions whose body could not be converted (a panic of the conversion that was caught): name, why

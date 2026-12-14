@@ -21,3 +21,18 @@ pub(crate) fn source_callsite(tcx: TyCtxt<'_>, span: &Span) -> Option<Span> {
         Some(stable(call))
     }
 }
+
+/// Where a macro of the project that says `#[collapse_debuginfo(yes)]` was invoked, for the call that it wrote: the outermost such
+/// invocation inside the function whose body is `body` (`walk_chain_collapsed`, which the debug information of the compiler uses, and so
+/// the place where the program says the call was made). `None` when no macro that collapses wrote the span: a macro without the attribute
+/// keeps its calls at the lines of its own body.
+pub(crate) fn collapsed_callsite(tcx: TyCtxt<'_>, span: &Span, body: &Span) -> Option<Span> {
+    let s: rustc_span::Span = internal(tcx, span);
+    let to: rustc_span::Span = internal(tcx, body);
+    let call = rustc_span::hygiene::walk_chain_collapsed(s, to);
+    if call == s {
+        None
+    } else {
+        Some(stable(call))
+    }
+}
