@@ -53,5 +53,32 @@ status=0
 out=$(PATH=/usr/bin:/bin RIVUS_RUST_EXTRACTOR=$t/none SCALE_CONFIG="$t/rust.json" scripts/ci/scale-watch.sh "$t/h" 2>&1) || status=$?
 [ "$status" -ne 0 ] || die "a Rust config with no extractor passed"
 case "$out" in *"no Rust extractor"*) ;; *) die "no line about the Rust extractor: $out" ;; esac
+# a config with Dart shapes on a runner: a cached extractor of another source is not used (it is compiled again), through scripts/bench/dart-extractor.sh
+mkdir -p "$t/fb" "$t/rt/rivus-bench-cache/dart"
+cat > "$t/fb/dart" <<'FAKE'
+#!/usr/bin/env bash
+[ "$1" = pub ] && exit 0
+out=; while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
+echo compiled >> "$FAKE_LOG"; printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=fakehash"\n' > "$out"; chmod +x "$out"
+FAKE
+cat > "$t/fb/go" <<'FAKE'
+#!/usr/bin/env bash
+case " $* " in
+  " build "*) while [ $# -gt 0 ]; do [ "$1" = -o ] && : > "$2"; shift; done ;;
+  *" ./scripts/scalecmp "*) echo "scalecmp $RIVUS_DART_EXTRACTOR" >> "$FAKE_LOG"
+    while [ $# -gt 0 ]; do [ "$1" = -json ] && echo '{"ok":true,"shapes":[{"lang":"dart","runs":[{"index_ms":1}]}]}' > "$2"; shift; done ;;
+  *) echo fakehash ;;
+esac
+FAKE
+chmod +x "$t/fb/dart" "$t/fb/go"
+printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=oldhash"\n' > "$t/rt/rivus-bench-cache/dart/rivus-dart"; chmod +x "$t/rt/rivus-bench-cache/dart/rivus-dart"
+cat > "$t/dart.json" <<'J'
+{"defaults": {"gen": "rivus-bench", "lang": "dart"}, "shapes": [{"name": "dart-closure"}]}
+J
+: > "$t/flog"
+env -u RIVUS_DART_EXTRACTOR -u BENCH_CACHE PATH="$t/fb:/usr/bin:/bin" RUNNER_TEMP="$t/rt" FAKE_LOG="$t/flog" SCALE_CONFIG="$t/dart.json" scripts/ci/scale-watch.sh "$t/i" >/dev/null 2>&1 || die "a Dart config with a stale cached extractor failed"
+grep -qx compiled "$t/flog" || die "the cached extractor of another source was used without a compile"
+grep -qx "scalecmp $t/rt/rivus-bench-cache/dart/rivus-dart" "$t/flog" || die "scalecmp did not get the compiled extractor: $(cat "$t/flog")"
+[ "$("$t/rt/rivus-bench-cache/dart/rivus-dart" --version)" = "rivus_dart rivus.ir/3 source=fakehash" ] || die "the stale extractor is still there"
 grep -q 'shapes-rust.json' scripts/ci/scale-watch.sh || die "the default config does not have the Rust shapes"
 echo "scale-watch_test: ok" >&2

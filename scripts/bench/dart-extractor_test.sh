@@ -32,6 +32,17 @@ printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=oldhash"\n' > "$t/tmp/rivu
 got=$(run RUNNER_TEMP="$t/tmp") && [ "$got" = "$t/tmp/rivus-bench-cache/dart/rivus-dart" ] || die "the stale extractor was not replaced: $got"
 [ "$(wc -l < "$t/log")" -eq 2 ] || die "a stale extractor of the cache was used without a compile"
 [ "$("$t/tmp/rivus-bench-cache/dart/rivus-dart" --version)" = "rivus_dart rivus.ir/3 source=fakehash" ] || die "the stale extractor is still there"
+# the IR version in front of the hash is not compared: the same hash with another version string is used as it is; another hash is compiled again
+printf '#!/bin/sh\necho "rivus_dart rivus.ir/9 source=fakehash"\n' > "$t/tmp/rivus-bench-cache/dart/rivus-dart"
+got=$(run RUNNER_TEMP="$t/tmp") && [ "$got" = "$t/tmp/rivus-bench-cache/dart/rivus-dart" ] || die "the extractor of another IR version was not used: $got"
+[ "$(wc -l < "$t/log")" -eq 2 ] || die "an extractor of the same hash and another IR version was compiled again"
+printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=otherhash"\n' > "$t/tmp/rivus-bench-cache/dart/rivus-dart"
+run RUNNER_TEMP="$t/tmp" >/dev/null || die "the script failed"
+[ "$(wc -l < "$t/log")" -eq 3 ] || die "an extractor of another hash was not compiled again"
+# an extractor that prints no version is compiled again
+printf '#!/bin/sh\nexit 1\n' > "$t/tmp/rivus-bench-cache/dart/rivus-dart"
+run RUNNER_TEMP="$t/tmp" >/dev/null || die "the script failed"
+[ "$(wc -l < "$t/log")" -eq 4 ] || die "an extractor with no version was used"
 # flow.sh, run from a copy of the repository with a fake rivus, rivus-bench and go: the extractor benchcmp gets is the compiled one, not the one on PATH.
 r=$t/repo
 mkdir -p "$r/scripts/bench" "$r/extractor/dart" "$t/bench"
