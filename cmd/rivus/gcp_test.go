@@ -47,7 +47,7 @@ const gcpTimeBudget = 20 * time.Minute
 // RIVUS_REQUIRE_GCP=1 makes their absence a failure.
 func TestGCPRows(t *testing.T) {
 	if testing.Short() {
-		t.Skip("analyses the Google Cloud clients: a few minutes and 6 GB")
+		t.Skip("analyses the Google Cloud clients: seconds, but 750 packages to load")
 	}
 	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "gcp"))
 	if err != nil {
@@ -66,7 +66,11 @@ func TestGCPRows(t *testing.T) {
 	// soft memory limit is close to the live heap of this analysis, so the collector runs all the time. Neither
 	// changes the result when it does not fire, so both are lifted here; an incomplete run is still a failure below,
 	// with its reasons.
-	args := []string{"analyze", "-func-timeout", "30m", "-max-memory", "off", "-rules", "rules-stored.yaml", "./..."}
+	//
+	// -dep-depth 3 leaves the bodies of the dependencies three imports or more from the project to the models: what
+	// this test checks (the rows hit by the vulnerable cases, no finding on the fixed ones) is decided by the clients
+	// that the project calls, and reading the rest of the 750 packages is what took minutes and gigabytes.
+	args := []string{"analyze", "-dep-depth", "3", "-func-timeout", "30m", "-max-memory", "off", "-rules", "rules-stored.yaml", "./..."}
 
 	// The child has two deadlines, and the earlier one kills it: the time budget of the test, and a little before the
 	// one of `go test -timeout` (when that one fires first it panics and neither the reason nor the stderr of the

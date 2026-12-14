@@ -36,6 +36,13 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	mon := startMemMonitor()
 	defer mon.stop()
 	phase := o.phaseTimer()
+	depSet, err := o.depDepthSet(patterns)
+	if err != nil {
+		return nil, err
+	}
+	if depSet != nil {
+		extra = append(extra[:len(extra):len(extra)], depSet)
+	}
 	rules, err := o.loadRules(extra...)
 	if err != nil {
 		return nil, err

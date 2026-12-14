@@ -194,6 +194,9 @@ func (o *analyzeOpts) flagValues(patterns []string) map[string]string {
 	if len(o.bodyReplaced) > 0 {
 		m["body-replaced"] = strings.Join(sortedUnique(o.bodyReplaced), "\n")
 	}
+	if o.depLimit > 0 {
+		m["dep-depth"] = fmt.Sprint(o.depLimit)
+	}
 	if o.readDeclared {
 		m["read-declared-bodies"] = "true"
 	}
