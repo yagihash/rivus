@@ -1,6 +1,7 @@
 // A `static` (global) reached through a function that returns its address (`&SLOT`): a store through the returned pointer
 // is a store into the cell of the caller, not into the `static`, so the other function that reads the variable does not
-// see it. The shape of `targets()` of `parseable.rs` (`OnceLock::get_or_init` returns the reference).
+// see it (`slot_fn`). The shape of `targets()` of `parseable.rs` (`OnceLock::get_or_init` returns the reference) is found: the
+// model makes the result an alias of the cell of the `static` (`slot_once`).
 use crate::{sink, source};
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
