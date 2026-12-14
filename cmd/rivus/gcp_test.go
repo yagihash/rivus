@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -32,6 +33,11 @@ var gcpUncertain = map[string]string{
 	"UOpaque":       "opaque_callee",
 	"UOpaqueAssign": "opaque_callee",
 }
+
+// gcpTimeBudget is how long the analysis of testdata/gcp may take: a slowdown shows up as a failure with its time
+// and the progress of the child, long before the 30 minutes of `go test -timeout` kill the whole package without a
+// reason.
+const gcpTimeBudget = 20 * time.Minute
 
 // TestGCPRows is the gate of the dead rows of the Google Cloud model (internal/model/builtin/go-gcp.yaml) and of
 // its decoys, on the sample testdata/gcp (the official modules of Cloud Spanner and BigQuery; the code builds the
@@ -62,19 +68,22 @@ func TestGCPRows(t *testing.T) {
 	// with its reasons.
 	args := []string{"analyze", "-func-timeout", "30m", "-max-memory", "off", "-rules", "rules-stored.yaml", "./..."}
 
-	// The child gets a deadline a little before the one of `go test -timeout`: when that one fires first it panics
-	// and neither the reason nor the stderr of the child is kept. Without a deadline (t.Deadline is not ok: -timeout 0)
-	// the child runs until it ends.
-	ctx := context.Background()
+	// The child has two deadlines, and the earlier one kills it: the time budget of the test, and a little before the
+	// one of `go test -timeout` (when that one fires first it panics and neither the reason nor the stderr of the
+	// child is kept). Without the second (t.Deadline is not ok: -timeout 0) only the budget applies.
+	budgetCtx, cancel := context.WithTimeout(context.Background(), gcpTimeBudget)
+	defer cancel()
+	ctx := budgetCtx
 	if d, ok := t.Deadline(); ok {
 		margin := time.Until(d) / 20
 		if margin < 5*time.Second {
 			margin = 5 * time.Second
 		}
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithDeadline(ctx, d.Add(-margin))
-		defer cancel()
+		var cancelD context.CancelFunc
+		ctx, cancelD = context.WithDeadline(budgetCtx, d.Add(-margin))
+		defer cancelD()
 	}
+	started := time.Now()
 	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Dir = dir
 	// A grandchild (go list, ...) that keeps the stderr pipe open must not hold Wait after the kill at the deadline.
@@ -85,7 +94,12 @@ func TestGCPRows(t *testing.T) {
 	out := stdout.Bytes()
 	if err != nil {
 		if ctx.Err() != nil {
-			t.Fatalf("analyze did not end before the deadline of the test (%v): killed\n%s", ctx.Err(), tailOf(stderr.String()))
+			why := fmt.Sprintf("the deadline of `go test -timeout` (%v)", ctx.Err())
+			if budgetCtx.Err() != nil {
+				why = fmt.Sprintf("the time budget of the test (%v)", gcpTimeBudget)
+			}
+			t.Fatalf("analyze did not end before %s: killed after %v; the end of its stderr says how far it got:\n%s",
+				why, time.Since(started).Round(time.Second), tailOf(stderr.String()))
 		}
 		var partial report.Report
 		reasons := "unreadable output"

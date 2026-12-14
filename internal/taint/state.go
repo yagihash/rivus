@@ -176,6 +176,7 @@ type state struct {
 	guardMemo    map[ref]guardAnswer
 	guardEpoch   int // changes when an element loses the guards recorded for it
 	expandMemo   map[Elem][]expanded
+	keepMemo     map[Elem][]expanded // expandKeep: the same, for the elements whose cells are not merged
 	// shifted: copyLoc is copying the elements of a slice to places that are not theirs (append puts the elements of its
 	// second argument after the first): the places of the elements are not kept (elemidx.go)
 	shifted bool

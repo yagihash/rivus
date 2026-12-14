@@ -73,6 +73,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	}
 	s.collectMemo = map[Loc][]found{}
 	s.expandMemo = map[Elem][]expanded{}
+	s.keepMemo = map[Elem][]expanded{}
 	s.resBind = cc.roots
 	s.watchResult(cc, sum)
 	// A call through an interface whose method has a pointer receiver: the interface holds
@@ -81,7 +82,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		len(fn.Params) > 0 && pointerLike(fn.Params[0])
 	s.panicBind = s.panicBindOf(cc) // what recover() in the callee returns (recover.go)
 	defer func() {
-		s.collectMemo, s.expandMemo, s.recvBoxed, s.panicBind, s.resBind = nil, nil, false, panicNil, nil
+		s.collectMemo, s.expandMemo, s.keepMemo, s.recvBoxed, s.panicBind, s.resBind = nil, nil, nil, false, panicNil, nil
 		clear(s.expBuf)
 		s.expBuf = s.expBuf[:0]
 	}()
@@ -310,7 +311,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			xs := s.expandElem(oe.E, argv)
 			if oe.KeepShape {
 				// the same element in two cells goes to two places of the result: the cells are not merged
-				xs = s.expandParam(oe.E, argv, true)
+				xs = s.expandKeep(oe.E, argv)
 			}
 			for _, x := range xs {
 				// Most of what a summary says is already known here: then adding
