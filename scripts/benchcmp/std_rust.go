@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 )
 
@@ -28,7 +27,6 @@ func rustStdWorkspace(bench, tmp string) (string, error) {
 			return "", err
 		}
 	}
-	logLockCacheStats(os.Stderr)
 	return ws, nil
 }
 
