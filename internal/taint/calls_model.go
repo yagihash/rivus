@@ -312,8 +312,8 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		var src, capSrc []found
 		wholeMap := false // a map is copied whole into the result: each key keeps its cell (mapkeycells.go)
 		var keep []Loc
-		var keepSkip func(path string) bool // what the copy of the shape leaves out (readCell)
-		var viaIndex *sg.Instr              // the index call that a model stands for, whose result a source is (state_notes.go)
+		var keepSkip func(f found) bool // what the copy of the shape leaves out (readCell)
+		var viaIndex *sg.Instr          // the index call that a model stands for, whose result a source is (state_notes.go)
 		for _, v := range s.selectVals(cc, from) {
 			if c := indexModelCall(v); c != nil {
 				viaIndex = c
@@ -330,7 +330,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				// what the caller holds in the parameter is not known here, so its shape cannot be kept: it goes to the
 				// root of the result, as without keep_shape
 				for _, f := range s.flatten(l) {
-					if f.E.Kind == Param && (skip == nil || !skip(f.Cell.Path)) {
+					if f.E.Kind == Param && (skip == nil || !skip(f)) {
 						src = append(src, f)
 					}
 				}
@@ -346,7 +346,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if skip != nil {
 				kept := fs[:0:0]
 				for _, f := range fs {
-					if !skip(f.Cell.Path) {
+					if !skip(f) {
 						kept = append(kept, f)
 					}
 				}
@@ -497,7 +497,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 						wm = s.withContainerNote(wm, "/[]", "", "") // a key that is not a constant finds the value of any constant key
 					}
 					if to.Cell != "" && !sameCell {
-						wm = s.withContainerNote(wm, "", f.Cell.Path, d.Path) // written to a cell of a map: the elements are not told apart
+						wm = s.withMapCellNote(wm, "", f.Cell.Path, d.Path) // written to a cell of a map: the elements are not told apart
 					}
 					if approx != nil {
 						wm.setNotes(append(append([]*Uncertainty(nil), wm.notes()...), approx...))

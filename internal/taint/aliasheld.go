@@ -56,7 +56,7 @@ func (s *state) isAliasCall(in *sg.Instr) bool {
 		return false
 	}
 	i, ok := s.eng.aliasArgs[in.Callee.Symbol]
-	return ok && i < len(in.Args)
+	return ok && i < len(in.Args) && !indexOfMapByConst(in)
 }
 
 // envCopyParams are the local cells that hold, whole, a parameter that is the environment of a closure taken by value (the function

@@ -520,7 +520,7 @@ func validateFlows(flows []Flow, what string) error {
 		if err != nil {
 			return fmt.Errorf("%s.flows[%d].from: %w", what, i, err)
 		}
-		if f.Alias && src.Cell != "" {
+		if f.Alias && src.Cell != "" && src.KeyArg == 0 {
 			return fmt.Errorf("%s.flows[%d]: alias needs the whole argument, not a cell of it", what, i)
 		}
 		to, err := ParseDest(f.To)
@@ -534,7 +534,7 @@ func validateFlows(flows []Flow, what string) error {
 			if to.Kind != SelResult || to.All || to.Cell != "" {
 				return fmt.Errorf("%s.flows[%d]: alias goes with to: result", what, i)
 			}
-			from, _ := ParseSelector(f.From)
+			from, _ := ParseSource(f.From)
 			if from.Kind == SelResult {
 				return fmt.Errorf("%s.flows[%d]: alias needs an argument to be the same storage as", what, i)
 			}

@@ -328,7 +328,7 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 		if cells := s.clonedSharedCells(in); len(cells) > 0 {
 			return append(ownRoot, cells...)
 		}
-		if i, ok := s.eng.aliasArgs[in.Callee.Symbol]; ok && i < len(in.Args) {
+		if i, ok := s.eng.aliasArgs[in.Callee.Symbol]; ok && i < len(in.Args) && !indexOfMapByConst(in) {
 			if s.eng.prog.HasEnv && pointerLike(v) {
 				// a Deref of the project's own: its body says which part of the argument it hands back (`&self.0`), where the model
 				// would say the whole argument

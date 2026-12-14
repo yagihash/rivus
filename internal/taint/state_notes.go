@@ -78,16 +78,6 @@ func hasElementSegment(p string) bool {
 	return strings.Contains(p, "/[]") || strings.HasSuffix(p, "/[k]") || strings.Contains(p, "/[k]/") || strings.Contains(p, "/"+keySegPrefix)
 }
 
-// elementSegment is hasElementSegment for the code being analysed. In Rust a map's cells are told apart as the model says (mapkeycells.go,
-// modelCell): the cell of a constant key and the cell of the keys hold what one key or all the keys are, so a hop that moves a value in
-// or out of them is exact; only "[]" (any key: a key that is not a constant) is a place where the elements are not told apart.
-func (s *state) elementSegment(p string) bool {
-	if strings.Contains(s.fn.ID, "::") {
-		return strings.Contains(p, "/[]")
-	}
-	return hasElementSegment(p)
-}
-
 // withContainerNote marks a hop that moves data in or out of the elements of
 // a slice, array, map or channel that are not told apart, and writes through
 // aliases of the container are not followed. read is the place the hop reads
@@ -96,7 +86,31 @@ func (s *state) elementSegment(p string) bool {
 // that finds the cell "[k]" (the same element) and a copy of the whole container
 // that keeps its "[k]" have none.
 func (s *state) withContainerNote(w *why, read, from, to string) *why {
-	if w == nil || hasKind(w.notes(), KindContainerImprecision) || !(s.elementSegment(read) || s.elementSegment(from) || s.elementSegment(to)) {
+	if strings.Contains(s.fn.ID, "::") {
+		// the cell of a constant key of a Rust map holds what one key is (mapkeycells.go): a hop that moves a value in or out of it is exact
+		return s.withContainerNoteBy(w, read, from, to, rustElementSegment)
+	}
+	return s.withContainerNoteBy(w, read, from, to, hasElementSegment)
+}
+
+// rustElementSegment is hasElementSegment without the cells of constant keys (mapkeycells.go).
+func rustElementSegment(p string) bool {
+	return strings.Contains(p, "/[]") || strings.HasSuffix(p, "/[k]") || strings.Contains(p, "/[k]/")
+}
+
+// withMapCellNote is withContainerNote for a hop of a model's cell of a map (argN[k], argN[argM], argN[]). In Rust those cells are told
+// apart as the model says (mapkeycells.go, modelCell): the cell of a constant key and the cell of the keys hold what one key or all
+// the keys are, so a hop that moves a value in or out of them is exact; only "[]" (any key: a key that is not a constant) is a place
+// where the elements are not told apart.
+func (s *state) withMapCellNote(w *why, read, from, to string) *why {
+	if strings.Contains(s.fn.ID, "::") {
+		return s.withContainerNoteBy(w, read, from, to, func(p string) bool { return strings.Contains(p, "/[]") })
+	}
+	return s.withContainerNote(w, read, from, to)
+}
+
+func (s *state) withContainerNoteBy(w *why, read, from, to string, isElem func(string) bool) *why {
+	if w == nil || hasKind(w.notes(), KindContainerImprecision) || !(isElem(read) || isElem(from) || isElem(to)) {
 		return w
 	}
 	w.setNotes(appendNote(w.notes(), s.pathNote(KindContainerImprecision,

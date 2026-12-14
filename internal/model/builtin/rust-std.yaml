@@ -256,7 +256,7 @@ propagators:
     flows: [{from: args, to: result}]
   # arg0[arg1] is the cell of the key where arg0 is a map and arg1 a constant, and the whole of arg0 where it is no map
   - symbol: std::ops::Index::index
-    flows: [{from: "arg0[arg1]", to: result, keep_shape: true}, {from: arg1, to: result, alias: true, keep_shape: true}]
+    flows: [{from: "arg0[arg1]", to: result, alias: true, keep_shape: true}, {from: arg1, to: result, keep_shape: true}]
   - symbol: std::ops::IndexMut::index_mut
     flows: [{from: args, to: result, alias: true}]
   - symbol: std::ops::Try::branch
