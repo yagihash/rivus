@@ -42,6 +42,8 @@ pub struct Ctx<'tcx> {
     pub callee_trait: Box<dyn Fn(rustc_public::ty::FnDef) -> Option<String> + 'tcx>,
     /// Where the macro that wrote a span was invoked (`None` when a macro did not write it): see `callsite.rs`.
     pub callsite: Box<dyn Fn(&Span) -> Option<Span> + 'tcx>,
+    /// Where a macro of the project that collapses its debug information was invoked, for a call that it wrote inside the body `.1`: see `callsite.rs`.
+    pub collapsed: Box<dyn Fn(&Span, &Span) -> Option<Span> + 'tcx>,
     /// The impls of the formatting traits of the crate, by the trait and the head of the type (the smallest name when several share
     /// it), made once: `fmt_impl_of_type` is asked for every argument of every formatting macro.
     fmt_heads: std::cell::OnceCell<HashMap<(String, String), String>>,
@@ -49,7 +51,7 @@ pub struct Ctx<'tcx> {
 
 impl<'tcx> Ctx<'tcx> {
     pub fn new(root: String, bodies: HashSet<String>) -> Ctx<'tcx> {
-        Ctx { callee_trait: Box::new(|_| None), callsite: Box::new(|_| None), root, files: HashMap::new(), texts: Texts::default(), bodies, closures: HashMap::new(), traits: HashMap::new(), promoted: HashMap::new(), fmt_heads: Default::default() }
+        Ctx { callee_trait: Box::new(|_| None), callsite: Box::new(|_| None), collapsed: Box::new(|_, _| None), root, files: HashMap::new(), texts: Texts::default(), bodies, closures: HashMap::new(), traits: HashMap::new(), promoted: HashMap::new(), fmt_heads: Default::default() }
     }
 
     fn lines(&mut self, path: &str) -> Rc<Vec<String>> {
@@ -60,14 +62,18 @@ impl<'tcx> Ctx<'tcx> {
         self.files[path].clone()
     }
 
-    /// The position of a call that a macro of another crate makes to the code of the project (`assert_eq!` calls the `eq` and the `fmt` of a
-    /// derive, `dbg!` the `fmt`): the invocation, in the file of the project. The span of the call is in the macro's own body, a file of
-    /// the toolchain (a path outside the root), where the project does not call anything. `pos` when it is in the project already.
-    pub fn callsite_pos(&mut self, pos: &Pos, span: &Span) -> Pos {
-        if pos.is_none() || !std::path::Path::new(&pos.file).is_absolute() {
+    /// The position of a call that a macro makes to the code of the project. A macro of another crate (`assert_eq!` calls the `eq` and the
+    /// `fmt` of a derive, `dbg!` the `fmt`) has the span of its own body, in a file of the toolchain (a path outside the root), where the
+    /// project does not call anything: the call is at the invocation. A macro of the project that says `#[collapse_debuginfo(yes)]` has
+    /// the span in the project, and the program says the call was made at the invocation too (`collapsed_callsite`). `pos` when no macro
+    /// wrote the span. `body` is the span of the function that makes the call.
+    pub fn callsite_pos(&mut self, pos: &Pos, span: &Span, body: &Span) -> Pos {
+        if pos.is_none() {
             return pos.clone();
         }
-        match (self.callsite)(span) {
+        let outside = std::path::Path::new(&pos.file).is_absolute();
+        let at = if outside { (self.callsite)(span) } else { (self.collapsed)(span, body) };
+        match at {
             Some(call) => {
                 let p = self.pos(&call);
                 if p.is_none() || std::path::Path::new(&p.file).is_absolute() { pos.clone() } else { p }
@@ -1313,7 +1319,8 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                             if is_ref_to_dyn(t, tr) {
                                 if let Some(f) = self.fmt_impl_of_type(tr, &from) {
                                     let span = self.span.clone();
-                                    let at = self.cx.callsite_pos(pos, &span);
+                                    let body = self.body.span.clone();
+                                    let at = self.cx.callsite_pos(pos, &span, &body);
                                     self.fmt_impl_call(&f, &format!("std::fmt::{}::fmt", tr), x, ref_depth(&from).saturating_sub(1), &at);
                                 }
                             }
@@ -1743,7 +1750,8 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         }
         // a call to the code of the project that a macro of std makes is at the invocation (`assert_eq!`, `dbg!`)
         let to_project = !fmt_impls.is_empty() || callee.get("func").and_then(Value::as_str).map_or(false, |f| self.cx.bodies.contains(f));
-        let pos = &if to_project { self.cx.callsite_pos(pos, &span) } else { pos.clone() };
+        let body = self.body.span.clone();
+        let pos = &if to_project { self.cx.callsite_pos(pos, &span, &body) } else { pos.clone() };
         // the expression, and the call as written
         let expr = self.cx.expr_text(&span);
         self.cx.texts.add("expr", pos, expr.clone());
