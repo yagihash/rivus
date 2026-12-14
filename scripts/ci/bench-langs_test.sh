@@ -15,7 +15,7 @@ matrix_langs() {
   awk -v job="$1" '
     /^  [A-Za-z0-9_-]+:/ { cur = $1; sub(/:$/, "", cur) }
     cur == job && /^ +lang: .*fromJSON\(needs\.changes\.outputs\.bench_langs\)/ { f = 1 }
-    cur == job && /include: .*fromJSON\(needs\.changes\.outputs\.bench_combos\)/ { f = 1 }
+    cur == job && /include: .*fromJSON\(needs\.changes\.outputs\.bench_(combos|default_groups)\)/ { f = 1 }
     END { exit !f }
   ' "$wf" || return 0
   scripts/ci/bench-langs.sh --all | sed -n 's/^bench_langs=//p' | tr -d '[]"' | tr ',' '\n' | sort | tr '\n' ' '

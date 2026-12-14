@@ -36,3 +36,14 @@ combo_groups() {
     *) combo_dirs "$1" ;;
   esac
 }
+
+# default_groups <lang>: how CI bundles the directions that the job bench-flow-default measures (the ones of the job bench-small, rows, ret and nest, are not here) into jobs, one job per line,
+# the directions of a job separated by spaces. A job measures each of them as a run of its own (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PARTS) and keeps the artifact
+# bench-flow-default-<lang>-<dir> of each, so the ratchets, the baselines and the artifacts are those of one job per direction. Go and Dart cells are 80 to 140 s each, so they are
+# bundled in pairs; Rust cells are 3 to 6 minutes and stay one per job. Every direction of combo_dirs but ret and nest is in exactly one line (pages-artifacts_test.sh checks it).
+default_groups() {
+  case "$1" in
+    go | dart) echo "arg xmod"; echo "async dyn" ;;
+    *) for d in arg xmod async dyn; do combo_dirs "$1" | grep -qx "$d" && echo "$d"; done ;;
+  esac
+}

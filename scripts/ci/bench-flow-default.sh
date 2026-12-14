@@ -15,6 +15,18 @@
 # same make bench-flow with BENCH_COMBOS=without or only and BENCH_COMBOS_DIR, the same ratchets); pages-merge.sh puts them together.
 source "$(dirname "$0")/lib.sh"
 source "$(dirname "$0")/combo-dirs.sh"
+# BENCH_DEFAULT_PARTS (directions separated by spaces; the job bench-flow-default of ci.yml sets it from the matrix, see default_groups): measure each as a run of its own
+# (BENCH_DEFAULT_PART, into <out>-<dir>, so the output and the ratchet of a direction are what a job of that direction alone gave), one after the other. One that fails does not stop
+# the ones after it; the script fails when any failed.
+if [ -n "${BENCH_DEFAULT_PARTS:-}" ]; then
+  out=${1:-bench-out/default}
+  status=0
+  for d in $BENCH_DEFAULT_PARTS; do
+    combo_dir_ok "$d" && [ "$d" != both ] || die "BENCH_DEFAULT_PARTS: $d is not a direction"
+    BENCH_DEFAULT_PARTS= BENCH_DEFAULT_PART=$d "$0" "$out-$d" || { status=1; echo "== bench-flow-default ($d) FAILED" >&2; }
+  done
+  exit "$status"
+fi
 part=${BENCH_DEFAULT_PART:-both}
 case "$part" in
   both) bench_combos=with ;;

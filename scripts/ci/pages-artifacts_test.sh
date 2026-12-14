@@ -19,17 +19,12 @@ ci.yml:
 $ci_pairs
 combo_dirs:
 $cd_pairs"
-# the `part` of the matrix of bench-flow-default and the parts that the job bench-small keeps (rows, ret, nest: the upload steps named bench-flow-default-${{ matrix.lang }}-<part>) are `rows` and every
-# direction there is (per language, minus its exclude): the third list of the directions
-fd_pairs=$(awk -v ALL="$all_langs" '
-  /^  bench-flow-default:/ { j = 1; next }
-  j && /^  [a-z-]+:/ { j = 0 }
-  j && /^ +lang: \$\{\{ fromJSON\(needs\.changes\.outputs\.bench_langs\) \}\}$/ { nl = split(ALL, L, " ") }
-  j && /^ +part: \[/ { gsub(/^ +part: \[|\]$/, ""); gsub(/,/, ""); np = split($0, P, " ") }
-  j && /^ +- lang: / { xl = $3 }
-  j && /^ +part: [a-z]+$/ && xl != "" { ex[xl " " $2] = 1; xl = "" }
-  END { for (i = 1; i <= nl; i++) for (k = 1; k <= np; k++) if (!((L[i] " " P[k]) in ex)) print L[i] " " P[k] }
-' .github/workflows/ci.yml | sort -u)
+# the matrix of bench-flow-default is made by bench-langs.sh from default_groups (what a push to main runs: --all); with `rows`, ret and nest that the job bench-small keeps (the upload steps
+# named bench-flow-default-${{ matrix.lang }}-<part>) the parts are `rows` and every direction there is, per language: the third list of the directions
+awk '/^  bench-flow-default:/ { j = 1; next } j && /^  [a-z-]+:/ { j = 0 } j && /include: \$\{\{ fromJSON\(needs\.changes\.outputs\.bench_default_groups\) \}\}/ { f = 1 } END { exit !f }' .github/workflows/ci.yml || die "the matrix of bench-flow-default is not the bench_default_groups of the job changes"
+fd_pairs=$(scripts/ci/bench-langs.sh --all | sed -n 's/^bench_default_groups=//p' | grep -o '"lang":"[a-z]*","parts":"[a-z ]*"' | sed -E 's/"lang":"([a-z]*)","parts":"([a-z ]*)"/\1 \2/' | while read -r l ds; do for d in $ds; do echo "$l $d"; done; done | sort -u)
+# the job keeps an artifact of each of those directions
+for d in arg xmod async dyn; do grep -qF "          name: bench-flow-default-\${{ matrix.lang }}-$d" .github/workflows/ci.yml || die "the job bench-flow-default does not keep the artifact of $d"; done
 small=$(awk '/^  bench-small:/ { j = 1; next } j && /^  [a-z-]+:/ { j = 0 } j' .github/workflows/ci.yml)
 grep -q 'lang: \${{ fromJSON(needs\.changes\.outputs\.bench_langs) }}' <<<"$small" || die "the matrix lang of bench-small is not the bench_langs of the job changes"
 for l in $all_langs; do for part in $(sed -n 's/^ *name: bench-flow-default-\${{ matrix.lang }}-\([a-z]*\)$/\1/p' <<<"$small"); do fd_pairs="$fd_pairs
@@ -43,6 +38,12 @@ ci.yml:
 $fd_pairs
 combo_dirs (and rows):
 $fd_want"
+# default_groups holds every direction of combo_dirs but ret and nest (those are in bench-small), each once
+for l in $all_langs; do
+  got=$(default_groups "$l" | tr ' ' '\n' | sort | tr '\n' ' ')
+  want=$(combo_dirs "$l" | grep -vx -e ret -e nest | sort | tr '\n' ' ')
+  [ "$got" = "$want" ] || die "default_groups of $l is [$got], want [$want]"
+done
 # every direction of combo_dirs_all is measured for some language, and combo_dirs gives nothing outside it
 for d in $(combo_dirs_all); do grep -q " $d$" <<<"$ci_pairs" || die "no job of bench-combos measures the direction $d"; done
 for l in go dart rust; do for d in $(combo_dirs "$l"); do [[ " $(combo_dirs_all | tr '\n' ' ') " == *" $d "* ]] || die "combo_dirs gives $d, which combo_dirs_all does not have"; done; done
