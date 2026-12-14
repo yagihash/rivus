@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Checks scripts/bench/precheck.sh in a temporary repository with stubs for the scripts it runs (scripts/ci/bench-flow.sh and bench-combos-measure.sh log what
+# they were given): -l, -p and -d, the default language selection (committed and uncommitted changes against a merge base it fetched), the exit status of a
+# failing part, and that a second run gives the same result. Usage: scripts/bench/precheck_test.sh
+source "$(dirname "$0")/../ci/lib.sh"
+t=$(mktemp -d "$TMP_DIR/precheck-test.XXXXXX")
+trap 'rm -rf "$t"' EXIT
+src=$ROOT
+g() { git -C "$t/w" -c user.name=t -c user.email=t@t "$@"; }
+git init -q --bare -b main "$t/origin.git"
+git clone -q "$t/origin.git" "$t/w" 2>/dev/null
+mkdir -p "$t/w/scripts/bench" "$t/w/scripts/ci" "$t/w/extractor/rust"
+cp "$src/scripts/bench/precheck.sh" "$t/w/scripts/bench/"
+cp "$src/scripts/ci/combo-dirs.sh" "$src/scripts/ci/bench-langs.sh" "$t/w/scripts/ci/"
+cat >"$t/w/scripts/ci/bench-flow.sh" <<'EOS'
+#!/usr/bin/env bash
+echo "flow langs=$BENCH_LANGS base=${BASE_SHA:-} out=$1" >>"$PRECHECK_LOG"
+[ -z "${PRECHECK_FAIL_FLOW:-}" ]
+EOS
+cat >"$t/w/scripts/ci/bench-combos-measure.sh" <<'EOS'
+#!/usr/bin/env bash
+echo "combos lang=$BENCH_LANGS dir=$BENCH_COMBOS_DIR out=$1" >>"$PRECHECK_LOG"
+EOS
+chmod +x "$t/w/scripts/ci/"*.sh "$t/w/scripts/bench/precheck.sh"
+echo go >"$t/w/README"
+echo 'channel = "nightly"' >"$t/w/extractor/rust/rust-toolchain.toml"
+g add -A; g commit -q -m base; g push -q origin HEAD:main 2>/dev/null
+g fetch -q origin
+pc() { # pc <args...>: runs precheck with a fresh log; the log is $t/log
+  : >"$t/log"
+  (cd "$t/w" && PRECHECK_LOG="$t/log" scripts/bench/precheck.sh "$@" 2>"$t/err")
+}
+# -l, -p, -d
+pc -l go -p combos -d arg,ret "$t/o" || die "-l go -p combos -d arg,ret failed: $(cat "$t/err")"
+[ "$(cat "$t/log")" = "combos lang=go dir=arg out=$t/o/combos-go-arg
+combos lang=go dir=ret out=$t/o/combos-go-ret" ] || die "-l/-p/-d were not read: $(cat "$t/log")"
+first=$(cat "$t/log")
+pc -l go -p combos -d arg,ret "$t/o" || die "the second run failed"
+[ "$(cat "$t/log")" = "$first" ] || die "a second run gave another result: $(cat "$t/log")"
+pc -l go,rust -p flow "$t/o" || die "-p flow failed"
+[ "$(cat "$t/log")" = "flow langs=go,rust base=$(g rev-parse HEAD) out=$t/o/flow" ] || die "-p flow ran the wrong thing: $(cat "$t/log")"
+pc -l rust -p combos "$t/o" || die "default directions failed"
+[ "$(grep -c '^combos lang=rust' "$t/log")" = 6 ] || die "rust has not the 6 directions of combo-dirs.sh: $(cat "$t/log")"
+# a failing part does not stop the others and gives 1
+PRECHECK_FAIL_FLOW=1 pc -l go -p flow,combos -d arg "$t/o" && die "a failing part gave 0"
+grep -q '^combos lang=go dir=arg' "$t/log" || die "a failing flow stopped the combos"
+grep -q 'FAILED' "$t/err" || die "the failure was not named"
+# a bad option gives 2
+pc -x 2>/dev/null && die "a bad option passed"
+# the default selection: a committed change of the rust extractor picks rust only; an uncommitted one of the dart extractor adds dart
+mkdir -p "$t/w/extractor/dart"
+echo x >"$t/w/extractor/rust/a.rs"; g add -A; g commit -q -m rust
+pc -p flow "$t/o" || die "default selection failed"
+grep -q 'flow langs=rust ' "$t/log" || die "a committed rust change did not select rust only: $(cat "$t/log")"
+echo x >"$t/w/extractor/dart/a.dart"   # untracked
+pc -p flow "$t/o" || die "default selection with an untracked file failed"
+grep -q 'flow langs=dart,rust \|flow langs=rust,dart ' "$t/log" || die "an uncommitted (untracked) dart file was not selected: $(cat "$t/log")"
+rm "$t/w/extractor/dart/a.dart"
+echo y >>"$t/w/extractor/rust/a.rs"; echo z >"$t/w/README"
+# a modified tracked file: README is not tied to a language
+pc -p flow "$t/o" || die "default selection with a modified file failed"
+grep -q 'flow langs=go,dart,rust ' "$t/log" || die "an uncommitted change of a tracked file (README) did not select every language: $(cat "$t/log")"
+# the base is fetched: origin/main moves to a commit that appeared on the remote since the last fetch
+git clone -q "$t/origin.git" "$t/other" 2>/dev/null
+git -C "$t/other" -c user.name=t -c user.email=t@t commit -q --allow-empty -m newer && git -C "$t/other" push -q origin HEAD:main 2>/dev/null
+pc -l go -p flow "$t/o" || die "run after origin moved failed"
+want=$(git -C "$t/origin.git" rev-parse main)
+grep -q "base=" "$t/log" || die "no BASE_SHA"
+[ "$(g rev-parse origin/main)" = "$want" ] || die "origin/main was not fetched"
+echo "precheck_test: ok" >&2

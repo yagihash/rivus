@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The tests of the scripts of scripts/ci (every scripts/ci/*_test.sh, scripts/split-check_test.sh, scripts/scalecmp/functime_test.sh scripts/bench/rust-lockfiles_test.sh and scripts/bench/from-ci_test.sh). Usage: scripts/ci/script-tests.sh
+# The tests of the scripts of scripts/ci (every scripts/ci/*_test.sh, scripts/split-check_test.sh, scripts/scalecmp/functime_test.sh scripts/bench/rust-lockfiles_test.sh scripts/bench/from-ci_test.sh and scripts/bench/precheck_test.sh). Usage: scripts/ci/script-tests.sh
 # Fails when one of them fails, and when none ran.
 # The tests run in parallel (SCRIPT_TESTS_JOBS at a time, the number of CPUs by default). Each makes its own directory with mktemp, so they do not
 # share files. The output of each is kept apart and printed under its name when it ends, so that lines of two tests never mix.
@@ -12,10 +12,16 @@ out=$(mktemp -d "$TMP_DIR/script-tests.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 
 tests=()
-for t in scripts/ci/*_test.sh scripts/split-check_test.sh scripts/scalecmp/functime_test.sh scripts/bench/dart-extractor_test.sh scripts/bench/rust-lockfiles_test.sh scripts/bench/from-ci_test.sh; do
+for t in scripts/ci/*_test.sh scripts/split-check_test.sh scripts/scalecmp/functime_test.sh scripts/bench/dart-extractor_test.sh scripts/bench/rust-lockfiles_test.sh scripts/bench/from-ci_test.sh scripts/bench/precheck_test.sh; do
   [ -e "$t" ] || continue
   tests+=("$t")
 done
+
+# The tests of the bench scripts need the same benchcmp: build it once here and share it (test_benchcmp of lib.sh copies it).
+if [ -z "${BENCHCMP_BIN:-}" ]; then
+  go build -o "$out/benchcmp" ./scripts/benchcmp
+  export BENCHCMP_BIN=$out/benchcmp
+fi
 
 # Each test writes its output to $out/<i>.log and its exit status to $out/<i>.rc.
 run_one() { # run_one <i> <test>

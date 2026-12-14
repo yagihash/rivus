@@ -6,7 +6,7 @@
 source "$(dirname "$0")/lib.sh"
 t=$(mktemp -d "$TMP_DIR/bench-combos-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
-go build -o "$t/benchcmp" ./scripts/benchcmp
+test_benchcmp "$t/benchcmp"
 combos() { # combos <match of go/call>: a combos.json with go measured and rust without a ground truth
   printf '{"rivus_flags":[],"languages":["go"],"no_truth":["rust","rust:ret","go:ret","rust:xmod","go:xmod","rust:async","go:async","rust:dyn","go:dyn","rust:nest","go:nest"],"flow":{"go":{"rows":3,"total":{},"contexts":{"call":{"rows":3,"classes":{"match":%s,"silent_miss":1}}}}},"calls":{"go":{"total":{"lines":2,"edge":2,"extra":1},"contexts":{"call":{"lines":2,"edge":2}}}},"out_of_scope":{"go":0}}\n' "$1"
 }

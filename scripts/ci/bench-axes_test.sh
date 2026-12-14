@@ -5,7 +5,7 @@
 source "$(dirname "$0")/lib.sh"
 t=$(mktemp -d "$TMP_DIR/bench-axes-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
-go build -o "$t/benchcmp" ./scripts/benchcmp
+test_benchcmp "$t/benchcmp"
 axes() { # axes <match>: an axes.json with one fixture of go measured
   printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":[],"flow":{"go":{"programs":{"ctx--local":{"rows":3,"classes":{"match":%s,"silent_miss":1,"control_ok":1}}},"total":{"rows":3,"classes":{}}}},"axes":{"go":{}},"fixtures":{"go":{}}}\n' "$1"
 }

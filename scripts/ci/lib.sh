@@ -37,6 +37,12 @@ go_test_pkgs() {
   need_nonzero "packages that ran tests" "$n"
 }
 
+# test_benchcmp <destination>: puts a built scripts/benchcmp at <destination> for a script test. scripts/ci/script-tests.sh builds it once and shares it
+# ($BENCHCMP_BIN), so that the tests that need it do not each build the same binary; run alone, a test builds its own.
+test_benchcmp() {
+  if [ -n "${BENCHCMP_BIN:-}" ] && [ -x "$BENCHCMP_BIN" ]; then cp "$BENCHCMP_BIN" "$1"; else go build -o "$1" ./scripts/benchcmp; fi
+}
+
 # go_test_verbose <go test args...>: run `go test -v` (for a -run filter) and require at least one top-level test that passed.
 go_test_verbose() {
   local out n
@@ -45,6 +51,15 @@ go_test_verbose() {
   n=$(grep -cE '^--- PASS' "$out" || true)
   rm -f "$out"
   need_nonzero "tests that passed" "$n"
+}
+
+# The log lines of bench-programs-measure.sh. They take the first rows inside awk (n++ < N), not with `| head`: under pipefail a head that closes the pipe early
+# ends the producer with SIGPIPE (141) and fails the pipe. scripts/ci/pipefail-head_test.sh runs these functions themselves.
+first_calls_rows() { # first_calls_rows <class> <calls.tsv>: the first 60 rows of the class (6th column)
+  awk -F'\t' -v c="$1" '$6 == c && n++ < 60' "$2"
+}
+first_missed_flow_rows() { # first_missed_flow_rows <rows.tsv>: the first 80 rows that flow and were not found
+  awk -F'\t' -v OFS='\t' '$11 == "true" && ($13 == "silent_miss" || $13 == "uncertain_miss") && n++ < 80 { print $1, $4, $9, $10, $13, $17 }' "$1"
 }
 
 # bench_base_sha: the commit that a pull request is compared with. The checkout of a pull request is the merge commit (refs/pull/N/merge) of the head and
