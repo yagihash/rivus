@@ -1,7 +1,7 @@
 // A map made of pairs (k, v): `HashMap::from([(k, v)])`, `BTreeMap::from([(k, v)])` and `.collect()` of a sequence of pairs. The
 // key and the value are not told apart, so a tainted pair taints the whole map and a read of a key or of a value finds it, with the
 // container_element_imprecision note.
-use crate::{sink, source};
+use crate::{sink, sink_str, source, source_str};
 use std::collections::{BTreeMap, HashMap};
 use std::iter::FromIterator;
 
@@ -75,4 +75,20 @@ pub fn collect_hash_clean() {
 pub fn from_iter_value() {
     let m: HashMap<i64, i64> = HashMap::from_iter(vec![(1, source())]); // @source(pairs-from-iter)
     sink(*m.values().next().unwrap()); // @sink(pairs-from-iter)
+}
+
+// `HashMap::from(m)` of a map is the identity conversion: it makes no map of pairs, so the keys of the map stay apart (no note)
+pub fn from_map_identity_other_clean() {
+    let mut m = HashMap::new();
+    m.insert("k", source_str());
+    m.insert("j", "v".to_string());
+    let n = HashMap::from(m);
+    sink_str(n["j"].clone()); // @sink(none)
+}
+
+pub fn from_map_identity_same() {
+    let mut m = HashMap::new();
+    m.insert("k", source_str()); // @source(pairs-from-map-identity)
+    let n = HashMap::from(m);
+    sink_str(n["k"].clone()); // @sink(pairs-from-map-identity)
 }

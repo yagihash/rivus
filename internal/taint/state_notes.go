@@ -143,7 +143,13 @@ func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
 // the elements of an array: the map holds them in one place, so the elements are not told apart from here on
 // (fixed case: testdata/rust-flow/src/container_note.rs, map_from_elements).
 func mapMadeOfElements(in *sg.Instr, f found) bool {
-	return in.Callee != nil && in.Callee.Symbol == "std::convert::From::from" && len(in.Dsts) > 0 && isMapType(in.Dsts[0].Type) && foundIsElementOfIndex(nil, f)
+	return in.Callee != nil && in.Callee.Symbol == "std::convert::From::from" && len(in.Dsts) > 0 && isMapType(in.Dsts[0].Type) && isPairArray(in.Args) && foundIsElementOfIndex(nil, f)
+}
+
+// isPairArray says whether the first argument is an array of pairs (`[(K, V); N]`): `HashMap::from(m)` of a map is the identity
+// conversion, which makes no map of pairs.
+func isPairArray(args []*sg.Value) bool {
+	return len(args) > 0 && strings.HasPrefix(string(args[0].Type), "[(")
 }
 
 // mapMadeOfPairs reports whether the flow is the one of a call that makes a map of a sequence of pairs (Rust's `HashMap::from([(k, v)])`,
@@ -155,7 +161,9 @@ func mapMadeOfPairs(in *sg.Instr, from model.Selector, to model.Selector) bool {
 		return false
 	}
 	switch in.Callee.Symbol {
-	case "std::convert::From::from", "std::iter::Iterator::collect", "std::iter::FromIterator::from_iter":
+	case "std::convert::From::from":
+		return isPairArray(in.Args)
+	case "std::iter::Iterator::collect", "std::iter::FromIterator::from_iter":
 		return true
 	}
 	return false

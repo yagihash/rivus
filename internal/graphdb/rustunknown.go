@@ -50,7 +50,7 @@ func rustClosureConsumer(in *sg.Instr) (ids []ir.FuncID, unknown, ok bool) {
 	}
 	if strings.HasPrefix(id, "<") {
 		self, rest, found := strings.Cut(id[1:], " as std::iter::Iterator>::")
-		if found && strings.Contains(self, "{closure@") && !isAdapterBuilder(rest) {
+		if found && strings.Contains(self, "{closure@") && runsHeldClosures(rest) {
 			return nil, true, true
 		}
 		if found && strings.HasPrefix(rest, "fold::<") && strings.Contains(rest, "{closure@") {
@@ -60,12 +60,16 @@ func rustClosureConsumer(in *sg.Instr) (ids []ir.FuncID, unknown, ok bool) {
 	return nil, false, false
 }
 
-// isAdapterBuilder is the method of an iterator that wraps it in an adapter and runs nothing (`map`, `filter`): its receiver may hold
-// closures of the adapters before it, and the call only builds the next adapter.
-func isAdapterBuilder(method string) bool {
+// runsHeldClosures is the method of an iterator that pulls its elements (or runs the closure it is given), so that the closures of the
+// adapters it holds run. The ones that only build the next adapter (`map`, `filter`), and the ones that read no element
+// (`size_hint`), are not in the list: a method that is not listed raises no uncertainty.
+func runsHeldClosures(method string) bool {
 	name, _, _ := strings.Cut(method, "::<")
 	switch name {
-	case "map", "filter", "filter_map", "flat_map", "take_while", "skip_while", "inspect", "map_while", "scan", "peekable", "enumerate", "rev", "skip", "take", "chain", "zip", "cloned", "copied", "fuse", "by_ref", "step_by", "cycle", "flatten":
+	case "next", "nth", "next_back", "nth_back", "advance_by", "count", "last", "collect", "collect_into", "try_collect", "sum", "product",
+		"fold", "rfold", "try_fold", "try_rfold", "for_each", "try_for_each", "reduce", "try_reduce", "any", "all", "find", "rfind", "find_map",
+		"position", "rposition", "max", "min", "max_by", "min_by", "max_by_key", "min_by_key", "partition", "unzip",
+		"cmp", "partial_cmp", "eq", "ne", "lt", "le", "gt", "ge", "is_sorted", "is_sorted_by", "is_sorted_by_key":
 		return true
 	}
 	return false

@@ -99,3 +99,56 @@ pub fn into_iter_other_clean() {
     }
     sink(a.f); // @sink(none)
 }
+
+// a write of the whole value through the reference (`*r = ..`, not a write to a field of it)
+pub fn store_index() {
+    let mut a = 0;
+    {
+        let mut rs = vec![&mut a];
+        *rs[0] = source(); // @source(held-ref-store-index)
+    }
+    sink(a); // @sink(held-ref-store-index)
+}
+
+pub fn store_for() {
+    let mut a = 0;
+    {
+        let rs = vec![&mut a];
+        for r in rs {
+            *r = source(); // @source(held-ref-store-for)
+        }
+    }
+    sink(a); // @sink(held-ref-store-for)
+}
+
+pub fn store_other_clean() {
+    let a = 0;
+    let mut b = 0;
+    {
+        let mut rs = vec![&mut b];
+        *rs[0] = source();
+    }
+    sink(a); // @sink(none)
+}
+
+// a struct that holds a container of references in one field: the pointers do not spread to its other field
+struct Holder<'a> {
+    refs: Vec<&'a mut Slot>,
+    own: Slot,
+}
+
+pub fn two_fields() {
+    let mut a = Slot { f: 0 };
+    {
+        let mut h = Holder { refs: vec![&mut a], own: Slot { f: 0 } };
+        h.refs[0].f = source(); // @source(held-ref-two-fields)
+    }
+    sink(a.f); // @sink(held-ref-two-fields)
+}
+
+pub fn two_fields_other_clean() {
+    let mut a = Slot { f: 0 };
+    let mut h = Holder { refs: vec![&mut a], own: Slot { f: 0 } };
+    h.refs[0].f = source();
+    sink(h.own.f); // @sink(none)
+}

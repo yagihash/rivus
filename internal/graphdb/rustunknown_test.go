@@ -23,6 +23,7 @@ func TestRustClosureConsumer(t *testing.T) {
 		{"count runs the closures of its adapters", rustProg(), adapter + "count", nil, true, true},
 		{"collect too", rustProg(), adapter + "collect::<std::vec::Vec<i32>>", nil, true, true},
 		{"filter only builds an adapter", rustProg(), "<std::iter::Map<std::slice::Iter<'_, i32>, {closure@f.rs:10:25: 10:28}> as std::iter::Iterator>::filter::<{closure@f.rs:15:30: 15:33}>", nil, false, false},
+		{"size_hint reads no element", rustProg(), adapter + "size_hint", nil, false, false},
 		{"fold calls its closure", rustProg(), "<std::slice::Iter<'_, i32> as std::iter::Iterator>::fold::<i32, {closure@f.rs:27:28: 27:36}>", nil, true, true},
 		{"an iterator that holds no closure", rustProg(), "<std::slice::Iter<'_, i32> as std::iter::Iterator>::count", nil, false, false},
 		{"a call of something else", rustProg(), "a::f", nil, false, false},

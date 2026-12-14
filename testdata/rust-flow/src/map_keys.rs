@@ -196,3 +196,20 @@ pub fn alias_values_mut() {
     }
     sink_str(m["k"].clone()); // @sink(map-alias-values-mut)
 }
+
+// the map is moved after the write through get_mut: the same key still finds it
+pub fn alias_moved() {
+    let mut m = HashMap::new();
+    m.insert("k", "v".to_string());
+    *m.get_mut("k").unwrap() = source_str(); // @source(map-alias-moved)
+    let n = m;
+    sink_str(n["k"].clone()); // @sink(map-alias-moved)
+}
+
+// iter_mut with a closure writes to every value
+pub fn alias_iter_mut() {
+    let mut m = HashMap::new();
+    m.insert("k", "v".to_string());
+    m.iter_mut().for_each(|(_, v)| *v = source_str()); // @source(map-alias-iter-mut)
+    sink_str(m["k"].clone()); // @sink(map-alias-iter-mut)
+}

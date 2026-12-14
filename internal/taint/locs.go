@@ -375,6 +375,12 @@ func (s *state) aliasLocs(v, arg *sg.Value, own []Loc) []Loc {
 	if s.eng.prog.HasEnv && !isDartFunc(s.fn.ID) {
 		out = append(out, s.pointees(suffix(base, "[]"))...)
 	}
+	return append(out, s.storedInAllocs(base)...)
+}
+
+// storedInAllocs are the locations of what was stored in the local cells (allocs) that the locations are the address of.
+func (s *state) storedInAllocs(base []Loc) []Loc {
+	var out []Loc
 	for _, l := range base {
 		if l.Path != "" || l.Root.V == nil || l.Root.V.Instr == nil || l.Root.V.Instr.Op != ir.OpAlloc {
 			continue
