@@ -1922,11 +1922,14 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
     }
 
     /// The drop of `place` of the type `ty`: its own `Drop::drop` if it has one, then the drop of what it holds (the compiler's drop glue):
-    /// the fields of a struct, the fields of every variant of an enum (which one is held is not known here, so the call says it may run),
-    /// the elements of a tuple, an array and a slice, and what a `Box` points to. A type of std is looked into only where its own code
-    /// does not hide the value: `Option`, `Result` and `Box`; a `Vec`, an `Rc` and an `Arc` hold theirs behind a pointer, so the place of what
-    /// they drop is the place of the container itself. `path` holds the types that are being looked into, so that a type that contains
-    /// itself (a list: `Option<Box<Node>>`) is looked into once.
+    /// the fields of a struct of the crate, the elements of an array and a slice, and what a `Box` points to; a `Vec`, an `Rc` and an `Arc`
+    /// hold theirs behind a pointer, so the place of what they drop is the place of the container itself. `path` holds the types that are
+    /// being looked into, so that a type that contains itself is looked into once.
+    ///
+    /// Left out, and why: an enum (`Option` too) and a tuple. Which variant is held is not known here, and the drop of a tuple or an enum that
+    /// was moved from or assigned over also stands in the unwind path and at the assignment, so an edge there is drawn at calls that did not
+    /// run (the extra edges of the calls ratchet went up by ten). A type with a type parameter or an alias in it is left out too: asking the
+    /// compiler for the type of its fields stops it with an internal error when the alias cannot be normalized.
     fn drop_glue(&mut self, place: &Place, ty: Ty, pos: &Pos, path: &mut Vec<String>) {
         const DEPTH: usize = 6;
         let key = format!("{}", ty);
@@ -1934,11 +1937,13 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             return;
         }
         self.drop_impl_call(place, &ty, pos);
+        if !is_plain(&ty) {
+            return;
+        }
         path.push(key);
         match ty.kind() {
             TyKind::RigidTy(RigidTy::Adt(def, args)) => {
                 let head = type_head(&type_id(&ty)).to_string();
-                let std_wrapper = matches!(head.as_str(), "std::option::Option" | "std::result::Result");
                 let container = matches!(head.as_str(), "std::vec::Vec" | "std::rc::Rc" | "std::sync::Arc");
                 if def.is_box() {
                     if let Some(GenericArgKind::Type(t)) = args.0.first() {
@@ -1952,26 +1957,15 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                             self.drop_glue(place, *t, pos, path);
                         }
                     }
-                } else if (std_wrapper || def.krate().is_local) && !matches!(def.kind(), AdtKind::Union) {
-                    let many = matches!(def.kind(), AdtKind::Enum);
+                } else if def.krate().is_local && matches!(def.kind(), AdtKind::Struct) {
                     for v in def.variants_iter() {
                         for (i, f) in v.fields().iter().enumerate() {
                             let fty = rustc_public::CrateDefType::ty_with_args(f, &args);
                             let mut p = place.clone();
-                            if many {
-                                p.projection.push(ProjectionElem::Downcast(v.idx()));
-                            }
                             p.projection.push(ProjectionElem::Field(i, fty));
                             self.drop_glue(&p, fty, pos, path);
                         }
                     }
-                }
-            }
-            TyKind::RigidTy(RigidTy::Tuple(tys)) => {
-                for (i, t) in tys.iter().enumerate() {
-                    let mut p = place.clone();
-                    p.projection.push(ProjectionElem::Field(i, *t));
-                    self.drop_glue(&p, *t, pos, path);
                 }
             }
             TyKind::RigidTy(RigidTy::Array(t, _)) | TyKind::RigidTy(RigidTy::Slice(t)) => {
@@ -2854,4 +2848,21 @@ mod drop_impl_tests {
 // is_std_name says whether an item is of the standard library (its path starts with the crate core, std or alloc).
 fn is_std_name(n: &str) -> bool {
     n.starts_with("core::") || n.starts_with("std::") || n.starts_with("alloc::")
+}
+
+/// Whether the type is made of types that name themselves: no type parameter, alias or placeholder in it (looked for through the arguments of an
+/// ADT and the elements of a tuple, an array, a slice and a reference).
+fn is_plain(ty: &Ty) -> bool {
+    match ty.kind() {
+        TyKind::Param(_) | TyKind::Alias(..) | TyKind::Bound(..) => false,
+        TyKind::RigidTy(RigidTy::Adt(_, args)) => args.0.iter().all(|a| match a {
+            GenericArgKind::Type(t) => is_plain(t),
+            // default-ok: not a syntax kind: a lifetime or a const argument names no type
+            _ => true,
+        }),
+        TyKind::RigidTy(RigidTy::Tuple(tys)) => tys.iter().all(is_plain),
+        TyKind::RigidTy(RigidTy::Array(t, _) | RigidTy::Slice(t) | RigidTy::Ref(_, t, _) | RigidTy::RawPtr(t, _)) => is_plain(t),
+        // default-ok: not a syntax kind: a number, a closure, a function: nothing in it to normalize
+        _ => true,
+    }
 }
