@@ -531,7 +531,9 @@ func fieldPrefix(rel string) string {
 
 // onlyContainerNotes says that the notes of a hop are all of one kind: the elements of a container that are not told apart. A
 // slice of records that a function returns or fills (`append(rows, r)`) has it on its hops, and it says nothing of the fields
-// of the element: the record is copied whole, field by field.
+// of the element: the record is copied whole, field by field. It holds for any plain hop, not for `append` only: the notes of a
+// load or a store of an element and of a read of the elements (ValueElems) are the same kind, and fixed cases need them
+// (testdata/go/cases/sliceelem, sliceparam, slicelayers; dynkeepshape for the dynamic call).
 //
 // A call through an interface (dynamic_dispatch) counts too when dynamicOK (the cell is small: maxDynamicKeepCell). A write through a
 // pointer that is followed by its alias (pointer_alias) does not: counting these as plain made KeepShape true for the output of

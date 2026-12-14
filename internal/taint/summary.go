@@ -41,10 +41,11 @@ type OutElem struct {
 	// none. Empty: the write was not cut. Internal, like Output.Widened; it is in signature().
 	CutNames []string
 	// KeepShape: an element of a result, or of what is written back to a parameter (`d.rows = append(d.rows, r)`), that the
-	// function got from a parameter by plain steps only (a return, a param, a copy, a phi, a load, a store, an append, a read of a
-	// field, or the application of a summary that kept the shape itself), with no model and no unmodeled call in between
-	// (copiedOnly; the notes of the container elements do not stop it, nor those of a dynamic call when the cell is small: maxDynamicKeepCell; the note of a pointer alias does): the output has
-	// the shape of what was read, so a caller puts what it finds below the part it read at the same part of the output
+	// function got from a parameter by plain steps only (a return, a param, a copy, a phi, a load, a store, an append, a read
+	// of a field, or the application of a summary that kept the shape itself), with no model and no unmodeled call in between
+	// (copiedOnly; the notes of the container elements do not stop it, nor those of a dynamic call when the cell is small:
+	// maxDynamicKeepCell; the note of a pointer alias does): the output has the shape of what was read, so a caller puts what
+	// it finds below the part it read at the same part of the output
 	// (summary_apply.go). A model or an unmodeled call carries everything into one cell, and then the places are not kept.
 	KeepShape bool
 }
