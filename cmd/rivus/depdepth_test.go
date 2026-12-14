@@ -13,8 +13,10 @@ func TestDepthBeyond(t *testing.T) {
 {"ImportPath":"d","Standard":true}
 {"ImportPath":"fmt","Imports":["d"],"Standard":true}
 {"ImportPath":"app","Imports":["a","fmt"],"Module":{"Main":true}}
+{"ImportPath":"app [app.test]","Imports":["a","c"],"Module":{"Main":true}}
+{"ImportPath":"app.test","Imports":["app [app.test]"]}
 `
-	for depth, want := range map[int]string{1: "a,b,c", 2: "b,c", 3: "c", 4: ""} {
+	for depth, want := range map[int]string{1: "a,b,c", 2: "b", 3: "", 4: ""} {
 		got, err := depthBeyond(strings.NewReader(in), depth)
 		if err != nil {
 			t.Fatal(err)
