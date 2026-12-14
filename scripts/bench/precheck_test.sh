@@ -59,8 +59,8 @@ rm "$t/w/extractor/dart/a.dart"
 echo y >>"$t/w/extractor/rust/a.rs"; echo z >"$t/w/README"
 # a modified tracked file: README is not tied to a language
 pc -p flow "$t/o" || die "default selection with a modified file failed"
-grep -q 'flow langs=' "$t/log" || die "no selection"
-# the base is fetched: a commit that appeared on origin/main since the last fetch is the merge base
+grep -q 'flow langs=go,dart,rust ' "$t/log" || die "an uncommitted change of a tracked file (README) did not select every language: $(cat "$t/log")"
+# the base is fetched: origin/main moves to a commit that appeared on the remote since the last fetch
 git clone -q "$t/origin.git" "$t/other" 2>/dev/null
 git -C "$t/other" -c user.name=t -c user.email=t@t commit -q --allow-empty -m newer && git -C "$t/other" push -q origin HEAD:main 2>/dev/null
 pc -l go -p flow "$t/o" || die "run after origin moved failed"
