@@ -318,7 +318,7 @@ func hasElemStep(p string) bool {
 // steps that do not count is not longer than k+maxCapSegs. Else they count as the other steps do.
 func elemTrunc(p string, k, maxElems int) (string, bool) {
 	rest, free := pathDepth(p), maxElems
-	// No strings.Split: it allocated a slice per call, 20% of the bytes of the analysis of a large input.
+	// No strings.Split: it allocated a slice per call, and this runs for every path that applySummary truncates.
 	for i := 0; i < len(p) && free > 0; {
 		end := len(p)
 		if j := strings.IndexByte(p[i+1:], '/'); j >= 0 {
