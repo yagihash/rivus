@@ -344,6 +344,9 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 					return append(ownRoot, ls...)
 				}
 			}
+			if cell := mapAliasCell(in); cell != "" && i == 0 {
+				return s.aliasCellLocs(in.Args[i], ownRoot, cell)
+			}
 			return s.aliasLocs(v, in.Args[i], ownRoot)
 		}
 		if pointerLike(v) {

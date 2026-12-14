@@ -66,11 +66,8 @@ func TestRustContainerNoteOnFixedCases(t *testing.T) {
 	for _, want := range []struct{ fn, noteFn string }{
 		{"rust_flow::container_note::any_element_of_one", "rust_flow::container_note::any_element_of_one"},
 		{"rust_flow::container_note::map_from_elements", "rust_flow::container_note::map_from_elements"},
-		// a write through get_mut lands in the whole map and a read of a constant key finds it, whichever key get_mut named (mapkeyalias.go)
-		{"rust_flow::map_keys::alias_same_index", "rust_flow::map_keys::alias_same_index"},
-		{"rust_flow::map_keys::alias_other_index", "rust_flow::map_keys::alias_other_index"},
-		{"rust_flow::map_keys::alias_same_get", "rust_flow::map_keys::alias_same_get"},
-		{"rust_flow::map_keys::alias_other_get", "rust_flow::map_keys::alias_other_get"},
+		// a write through get_mut by a key that is not a constant lands in the whole map, and a read of a constant key finds it (mapkeyalias.go)
+		{"rust_flow::map_keys::alias_unknown_key", "rust_flow::map_keys::alias_unknown_key"},
 	} {
 		found, noted := false, false
 		for _, f := range rep.Findings {
@@ -88,6 +85,25 @@ func TestRustContainerNoteOnFixedCases(t *testing.T) {
 			t.Errorf("no finding at the sink of %s", want.fn)
 		} else if !noted {
 			t.Errorf("the finding at the sink of %s has no container_element_imprecision note in the function of the call", want.fn)
+		}
+	}
+	// a write to the cell of the key that get_mut named, and the write of values_mut to every value, reach a read of a constant key as
+	// what they are: no note (mapaliascells.go)
+	for _, fn := range []string{"alias_same_index", "alias_same_get", "alias_values_mut"} {
+		found := false
+		for _, f := range rep.Findings {
+			if f.Sink.Func != "rust_flow::map_keys::"+fn {
+				continue
+			}
+			found = true
+			for _, u := range f.Uncertainties {
+				if u.Kind == "container_element_imprecision" {
+					t.Errorf("the finding at the sink of %s has a container_element_imprecision note", fn)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("no finding at the sink of %s", fn)
 		}
 	}
 }
