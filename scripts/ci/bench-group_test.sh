@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks scripts/ci/bench-group.sh with stubs for the two measuring scripts: what each item is given (the output directory, BENCH_COMBOS_DIR, BENCH_DEFAULT_PART),
-# that a failed item does not stop the ones after it, and that a direction the language has no job for is skipped. Usage: scripts/ci/bench-group_test.sh
+# that a failed item does not stop the ones after it, and that every group runs for every language. Usage: scripts/ci/bench-group_test.sh
 source "$(dirname "$0")/lib.sh"
 source "$(dirname "$0")/bench-groups.sh"
 t=$(mktemp -d "$TMP_DIR/bench-group-test.XXXXXX")
