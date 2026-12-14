@@ -7,7 +7,7 @@ import (
 
 // A global variable reached through a function that returns its address (`&slotG`): a write through the returned pointer
 // is a write to the variable, so the other function that reads the variable sees it (`globalret-fn`). The control writes
-// a value that is not from a source through the same function and reads it back (`globalret-ctl`).
+// a value that is not from a source through the same function and reads it back (`ctlStore`, `ctlUse`: `@sink(none)`).
 
 type slotT struct{ V string }
 
