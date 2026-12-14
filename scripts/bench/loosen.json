@@ -20,5 +20,16 @@
     "to": 0,
     "pr": 1328,
     "reason": "#1289 の onlyContainerNotes の緩めが main の TestGCPRows を 30 分の上限まで遅くしたため戻した(main を緑に戻す。ユーザーの依頼書の決まり)。G25 で同じ行を、遅くならない形で取り戻す。operator が 2026-12-14 に決めた、#1328"
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "docsearch",
+    "side": "calls",
+    "metric": "edge",
+    "from": 345,
+    "to": 344,
+    "pr": 1354,
+    "reason": "rivus-bench v0.42.0 で正解の行 `query.dart:270:12 → Cache.new`(転送の factory `Cache.logTo` の本体の呼び)が消えた。rivus の扱いの変化ではない(operator が 2026-12-15 に main の CI と PR の CI の calls.tsv を行ごとに突き合わせて確かめた)"
   }
 ]
