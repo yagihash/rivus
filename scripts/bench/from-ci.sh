@@ -56,6 +56,12 @@ else
 fi
 [ "${#langs[@]}" -gt 0 ] || die "no bench-flow-<lang> artifact in $dl_dir (the run kept none: it may be older than ci.yml's upload for pull requests)"
 
+# A pull request runs the measurement with the default flags only when it changes that measurement (scripts/ci/bench-langs.sh, bench_flow_default); a run without it cannot give
+# baselines/flow-default and the flow_default side of combos, so say that instead of "the artifact is missing".
+if ! compgen -G "$dl_dir/bench-flow-default-*" >/dev/null; then
+  die "the run has no bench-flow-default-* artifact: a pull request does not measure the default flags unless it changes that measurement. Use a run of main or a run by hand (workflow_dispatch)"
+fi
+
 # every artifact the run keeps for these languages (the list of pages-artifacts.sh; the scale watch is not a baseline) must be there: a name that does not fit fails, it is not skipped
 # (the list is taken first, so that a failure of pages-artifacts.sh itself is seen)
 names=$("$(dirname "$0")/../ci/pages-artifacts.sh" "${langs[@]}") || die "scripts/ci/pages-artifacts.sh failed"
