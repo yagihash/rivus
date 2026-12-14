@@ -90,6 +90,19 @@ pub fn btree_other_clean() {
     sink_str(m.get("j").unwrap().clone()); // @sink(none)
 }
 
+pub fn btree_remove_same() {
+    let mut m = BTreeMap::new();
+    m.insert("k", source_str()); // @source(map-btree-remove)
+    sink_str(m.remove("k").unwrap()); // @sink(map-btree-remove)
+}
+
+pub fn btree_remove_other_clean() {
+    let mut m = BTreeMap::new();
+    m.insert("k", source_str());
+    m.insert("j", "v".to_string());
+    sink_str(m.remove("j").unwrap()); // @sink(none)
+}
+
 pub fn unused_numeric() {
     sink(source()); // @source(map-unused) @sink(map-unused)
 }

@@ -135,7 +135,7 @@ propagators:
   - symbol: std::collections::BTreeMap::pop_last
     flows: [{from: "arg0[k]", to: result}, {from: "arg0[]", to: result, approximate: "the entry that this returns is one of the entries of the map: which one is not known"}]
   - symbol: std::collections::BTreeMap::remove
-    flows: [{from: "arg0[]", to: result}]
+    flows: [{from: "arg0[arg1]", to: result}]
   - symbol: std::collections::VecDeque::pop_front
     flows: [{from: args, to: result}]
   - symbol: std::collections::VecDeque::pop_back
