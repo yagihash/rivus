@@ -17,3 +17,8 @@ serde_json = "1"
 [[bin]]
 name = "rivus-rust"
 path = "src/main.rs"
+
+# The extractor is the cost of a Rust measurement (rustc runs in it for every fixture). opt-level 1 takes most of what a release build takes
+# (the same time per fixture within noise) and keeps what a debug build checks (integer overflow, debug_assert!), and the binary stays in target/debug.
+[profile.dev]
+opt-level = 1
