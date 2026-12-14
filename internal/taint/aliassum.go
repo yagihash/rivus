@@ -107,7 +107,7 @@ func (s *state) summaryAliases() []AliasOut {
 	if !isDartFunc(s.fn.ID) {
 		var out []AliasOut
 		if s.eng.prog.HasEnv {
-			out = s.retSummaryAliases()
+			out = append(s.retSummaryAliases(), s.rustSlotAliases()...)
 		} else {
 			out = s.capSummaryAliases()
 		}
@@ -146,33 +146,7 @@ func (s *state) summaryAliases() []AliasOut {
 			}
 		}
 	}
-	for slot, targets := range s.ptrAlias {
-		var from []AliasOut
-		if p, ok := s.paramRoot[slot.Root]; ok {
-			from = append(from, AliasOut{Kind: OutParam, Index: p, Path: slot.Path})
-		}
-		for i, l := range rets {
-			if l.Root == slot.Root && pathHasPrefix(slot.Path, l.Path) {
-				from = append(from, AliasOut{Kind: OutResult, Index: idx[i], Path: slot.Path[len(l.Path):]})
-			}
-		}
-		if len(from) == 0 {
-			continue
-		}
-		for t := range targets {
-			p, ok := s.paramRoot[t.Root]
-			if !ok {
-				continue
-			}
-			for _, f := range from {
-				if f.Kind == OutParam && f.Index == p && f.Path == t.Path {
-					continue
-				}
-				f.Param, f.TPath = p, t.Path
-				add(f)
-			}
-		}
-	}
+	s.slotAliasOuts(rets, idx, add)
 	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
 	if len(out) > maxAliasOuts {
 		out = out[:maxAliasOuts]
@@ -288,6 +262,7 @@ func (s *state) collectAliasCalls() {
 	s.aliasCalls, s.funcLoads, s.mapLists = s.aliasCalls[:0], s.funcLoads[:0], s.mapLists[:0]
 	dart := isDartFunc(s.fn.ID)
 	if !dart && s.eng.prog.HasEnv {
+		s.collectRustAliasCalls()
 		return
 	}
 	for _, b := range s.fn.Blocks {

@@ -2,11 +2,11 @@
 // the end of the `match`, and its `drop` runs there). A flow is `F`, a control is `C` (the name ends in `_clean`).
 //
 // The Drop and the `match` are not what loses the flow. The MIR of the extractor is right for both: the scrutinee temporary is a local
-// that is `Drop`ped at the end of the `match`, and `drop_call` writes the call of `<Guard as Drop>::drop`. What is lost is a pointer that
-// reaches the value through a function that returns it: `make(&log, v)` hands back a `Guard` whose field `log` holds the `&log` it was
-// given, and what a method writes through `self.log` is written to a copy, not to `log` (the summary of a function says the aliases of
-// its result for Dart only: `summaryAliases`, and `collectAliasCalls` leaves Rust out). So the same code with `Guard { .. }` written in
-// place is found (`literal_*`), and with `make(..)` it is not, with no `Drop` and no `match` at all (`method_*`).
+// that is `Drop`ped at the end of the `match`, and `drop_call` writes the call of `<Guard as Drop>::drop`. A pointer
+// can reach the value through a function that returns it: `make(&log, v)` hands back a `Guard` whose field `log` holds the `&log` it was
+// given, and what a method writes through `self.log` must reach `log`, not a copy: the summary of `make` says that alias
+// (`summaryAliases`), as for `Guard { .. }` written in place (`literal_*`), with `make(..)` (`make_*`), and with no `Drop` and no
+// `match` at all (`method_*`).
 use crate::{sink, source};
 use std::cell::RefCell;
 
@@ -54,10 +54,10 @@ pub fn literal_scrutinee_clean() {
     sink(log.borrow()[0]); // @sink(none)
 }
 
-// F: the guard comes from a function. KNOWN MISS (silent): the `drop` writes through the `log` that `make` put into the guard
+// F: the guard comes from a function: the `drop` writes through the `log` that `make` put into the guard (the summary of `make` says that the cell `log` of its result holds the parameter)
 pub fn make_scrutinee() {
     let log = RefCell::new(Vec::new());
-    match make(&log, source()).kind() { // @source(drop-make) @miss(silent)
+    match make(&log, source()).kind() { // @source(drop-make)
         _ => {}
     }
     sink(log.borrow()[0]); // @sink(drop-make)
@@ -73,10 +73,10 @@ pub fn make_scrutinee_clean() {
     sink(log.borrow()[0]); // @sink(none)
 }
 
-// F: no `Drop` and no `match`, a method of a guard from a function. KNOWN MISS (silent): the same cause
+// F: no `Drop` and no `match`, a method of a guard from a function: the same cause
 pub fn method_make() {
     let log = RefCell::new(Vec::new());
-    make(&log, source()).flush(); // @source(method-make) @miss(silent)
+    make(&log, source()).flush(); // @source(method-make)
     sink(log.borrow()[0]); // @sink(method-make)
 }
 
