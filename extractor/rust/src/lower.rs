@@ -2861,7 +2861,7 @@ fn is_plain(ty: &Ty) -> bool {
             _ => true,
         }),
         TyKind::RigidTy(RigidTy::Tuple(tys)) => tys.iter().all(is_plain),
-        TyKind::RigidTy(RigidTy::Array(t, _) | RigidTy::Slice(t) | RigidTy::Ref(_, t, _) | RigidTy::RawPtr(t, _)) => is_plain(t),
+        TyKind::RigidTy(RigidTy::Array(t, _) | RigidTy::Slice(t) | RigidTy::Ref(_, t, _) | RigidTy::RawPtr(t, _)) => is_plain(&t),
         // default-ok: not a syntax kind: a number, a closure, a function: nothing in it to normalize
         _ => true,
     }
