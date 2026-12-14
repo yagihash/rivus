@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks scripts/ci/scale-watch.sh on Dart shapes: they are measured (rivus-bench gen-scale), every run has the time of rivus index and of rivus graph, and two
-# runs have the same counts of work. It needs the Dart SDK, the Dart extractor ($RIVUS_DART_EXTRACTOR, rivus-dart on PATH, or it is compiled) and rivus-bench (scripts/bench/fetch.sh,
+# runs have the same counts of work. It needs the Dart SDK, the Dart extractor ($RIVUS_DART_EXTRACTOR, or else the one scripts/bench/dart-extractor.sh picks; a rivus-dart on PATH is never used) and rivus-bench (scripts/bench/fetch.sh,
 # or RIVUS_BENCH=<a checkout>). It is not a *_test.sh of scripts/ci/script-tests.sh, because the job of that script has no Dart SDK: run it by hand
 # (the job `pages` runs the same watch on every push to main). Usage: scripts/ci/scale-watch-dart-check.sh
 source "$(dirname "$0")/lib.sh"
