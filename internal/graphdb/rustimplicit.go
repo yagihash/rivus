@@ -116,4 +116,6 @@ func rustFnTypeArg(id, path string) (string, bool) {
 // rustStdImplicit are the kinds of call of std that call code of the program, asked in this order.
 var rustStdImplicit = []func(*sg.Instr) ([]ir.FuncID, bool, bool){
 	rustMemDrop,
+	rustTry,
+	rustVecFromElem,
 }

@@ -1749,7 +1749,9 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             }
         }
         // a call to the code of the project that a macro of std makes is at the invocation (`assert_eq!`, `dbg!`)
-        let to_project = !fmt_impls.is_empty() || callee.get("func").and_then(Value::as_str).map_or(false, |f| self.cx.bodies.contains(f));
+        // (`vec![x; n]` too: its `from_elem` is std's, and clones with the `clone` of the project)
+        let from_elem = matches!(callee.get("symbol").and_then(Value::as_str), Some("std::vec::from_elem" | "std::vec::from_elem_global"));
+        let to_project = from_elem || !fmt_impls.is_empty() || callee.get("func").and_then(Value::as_str).map_or(false, |f| self.cx.bodies.contains(f));
         let body = self.body.span.clone();
         let pos = &if to_project { self.cx.callsite_pos(pos, &span, &body) } else { pos.clone() };
         // the expression, and the call as written
