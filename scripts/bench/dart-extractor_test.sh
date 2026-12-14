@@ -10,7 +10,7 @@ cat > "$t/bin/dart" <<'FAKE'
 #!/usr/bin/env bash
 [ "$1" = pub ] && exit 0
 out=; while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
-echo compiled >> "$FAKE_LOG"; printf '#!/bin/sh\n' > "$out"; chmod +x "$out"
+echo compiled >> "$FAKE_LOG"; printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=fakehash"\n' > "$out"; chmod +x "$out"
 FAKE
 cat > "$t/bin/go" <<'FAKE'
 #!/usr/bin/env bash
@@ -27,6 +27,11 @@ got=$(run RIVUS_DART_EXTRACTOR=/x/named) && [ "$got" = /x/named ] || die "a name
 [ "$(wc -l < "$t/log")" -eq 1 ] || die "a named extractor was compiled"
 got=$(run RUNNER_TEMP="$t/tmp") && [ "$got" = "$t/tmp/rivus-bench-cache/dart/rivus-dart" ] || die "the cached extractor was not used on a runner: $got"
 [ "$(wc -l < "$t/log")" -eq 1 ] || die "the cached extractor was compiled again"
+# a restored extractor of another source (its hash differs) is not used: it is compiled again
+printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=oldhash"\n' > "$t/tmp/rivus-bench-cache/dart/rivus-dart"
+got=$(run RUNNER_TEMP="$t/tmp") && [ "$got" = "$t/tmp/rivus-bench-cache/dart/rivus-dart" ] || die "the stale extractor was not replaced: $got"
+[ "$(wc -l < "$t/log")" -eq 2 ] || die "a stale extractor of the cache was used without a compile"
+[ "$("$t/tmp/rivus-bench-cache/dart/rivus-dart" --version)" = "rivus_dart rivus.ir/3 source=fakehash" ] || die "the stale extractor is still there"
 # flow.sh, run from a copy of the repository with a fake rivus, rivus-bench and go: the extractor benchcmp gets is the compiled one, not the one on PATH.
 r=$t/repo
 mkdir -p "$r/scripts/bench" "$r/extractor/dart" "$t/bench"

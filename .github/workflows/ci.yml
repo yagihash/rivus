@@ -783,6 +783,26 @@ jobs:
         with:
           path: extractor/rust/target/debug/rivus-rust
           key: ${{ steps.rustexe.outputs.cache-primary-key }}
+      # The compiled Dart extractor (`dart pub get` and `dart compile exe`, about 25 s) is kept in a cache, as in the job `test` (`dartexe`) but with the SDK of this job: the key is the
+      # source of the extractor (what scripts/extractor-hash reads) and the SDK. A pull request only restores; a push to main saves it. scripts/bench/dart-extractor.sh uses the
+      # restored one only when the hash of the source it carries (`--version`) is that of this checkout, and compiles it again otherwise, so a stale hit never judges a measurement.
+      - name: Restore the compiled Dart extractor
+        id: dartexe
+        if: matrix.lang == 'dart'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: dartexe-bench-${{ runner.os }}-${{ runner.arch }}-${{ env.DART_SDK }}-${{ hashFiles('extractor/dart/lib/**', 'extractor/dart/bin/**', 'extractor/dart/pubspec.yaml', 'extractor/dart/pubspec.lock') }}
+      - name: Compile the Dart extractor
+        id: dartbuild
+        if: matrix.lang == 'dart' && steps.dartexe.outputs.cache-hit != 'true'
+        run: scripts/bench/dart-extractor.sh
+      - name: Save the compiled Dart extractor
+        if: ${{ !cancelled() && matrix.lang == 'dart' && github.event_name != 'pull_request' && steps.dartexe.outputs.cache-hit != 'true' && steps.dartbuild.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: ${{ steps.dartexe.outputs.cache-primary-key }}
       - name: Measure
         run: scripts/ci/bench-flow.sh bench-out
         env:
@@ -798,7 +818,11 @@ jobs:
           RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
       # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
       # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
+      # In a pull request a failed upload (GitHub's side: a timeout, say) does not fail the job: the ratchet is judged by the measuring step, and the upload only serves from-ci.sh. The next
+      # step says so. A push to main still fails, as Pages needs the artifact.
       - name: Keep the measurement for Pages
+        id: keep
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -806,6 +830,14 @@ jobs:
           path: bench-out
           if-no-files-found: error
           retention-days: 3
+      - name: Say that the measurement was not kept
+        if: ${{ !cancelled() && steps.keep.outcome == 'failure' }}
+        env:
+          ARTIFACT_JOB: ${{ github.job }}
+        run: |
+          msg="the upload of the measurement failed in $ARTIFACT_JOB: scripts/bench/from-ci.sh cannot read this run's numbers; run the failed jobs again (gh run rerun --failed) if you need them"
+          echo "::warning title=Keep the measurement for Pages::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
       # main (push) only: the scale watch of the language (scripts/ci/bench-scale.sh), here because this job has the toolchain and the extractor of the language and pages.yml
       # has none. A gate that fails does not fail the step (the report is kept, and pages.yml fails after it publishes); anything that could not be measured does.
       - name: Scale watch
@@ -913,6 +945,26 @@ jobs:
         with:
           path: extractor/rust/target/debug/rivus-rust
           key: ${{ steps.rustexe.outputs.cache-primary-key }}
+      # The compiled Dart extractor (`dart pub get` and `dart compile exe`, about 25 s) is kept in a cache, as in the job `test` (`dartexe`) but with the SDK of this job: the key is the
+      # source of the extractor (what scripts/extractor-hash reads) and the SDK. A pull request only restores; a push to main saves it. scripts/bench/dart-extractor.sh uses the
+      # restored one only when the hash of the source it carries (`--version`) is that of this checkout, and compiles it again otherwise, so a stale hit never judges a measurement.
+      - name: Restore the compiled Dart extractor
+        id: dartexe
+        if: matrix.lang == 'dart'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: dartexe-bench-${{ runner.os }}-${{ runner.arch }}-${{ env.DART_SDK }}-${{ hashFiles('extractor/dart/lib/**', 'extractor/dart/bin/**', 'extractor/dart/pubspec.yaml', 'extractor/dart/pubspec.lock') }}
+      - name: Compile the Dart extractor
+        id: dartbuild
+        if: matrix.lang == 'dart' && steps.dartexe.outputs.cache-hit != 'true'
+        run: scripts/bench/dart-extractor.sh
+      - name: Save the compiled Dart extractor
+        if: ${{ !cancelled() && matrix.lang == 'dart' && github.event_name != 'pull_request' && steps.dartexe.outputs.cache-hit != 'true' && steps.dartbuild.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: ${{ steps.dartexe.outputs.cache-primary-key }}
       - name: Measure
         run: scripts/ci/bench-combos-measure.sh bench-out/combos # one run per direction of matrix.dirs, into bench-out/combos-<dir>
         env:
@@ -925,7 +977,11 @@ jobs:
           RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
       # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
       # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
+      # In a pull request a failed upload (GitHub's side: a timeout, say) does not fail the job: the ratchet is judged by the measuring step, and the upload only serves from-ci.sh. The last
+      # step says so. A push to main still fails, as Pages needs the artifact. One step per direction of combo_dirs_all (the artifact of a direction a job does not measure is not made).
       - name: Keep the measurement for Pages (arg)
+        id: keep-arg
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         if: ${{ !cancelled() && contains(matrix.dirs, 'arg') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -934,6 +990,8 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Keep the measurement for Pages (ret)
+        id: keep-ret
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         if: ${{ !cancelled() && contains(matrix.dirs, 'ret') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -942,6 +1000,8 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Keep the measurement for Pages (xmod)
+        id: keep-xmod
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         if: ${{ !cancelled() && contains(matrix.dirs, 'xmod') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -950,6 +1010,8 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Keep the measurement for Pages (async)
+        id: keep-async
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         if: ${{ !cancelled() && contains(matrix.dirs, 'async') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -958,6 +1020,8 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Keep the measurement for Pages (dyn)
+        id: keep-dyn
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         if: ${{ !cancelled() && contains(matrix.dirs, 'dyn') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -966,6 +1030,8 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Keep the measurement for Pages (nest)
+        id: keep-nest
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         if: ${{ !cancelled() && contains(matrix.dirs, 'nest') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -973,6 +1039,14 @@ jobs:
           path: bench-out/combos-nest
           if-no-files-found: error
           retention-days: 3
+      - name: Say that the measurement was not kept
+        if: ${{ !cancelled() && (steps.keep-arg.outcome == 'failure' || steps.keep-ret.outcome == 'failure' || steps.keep-xmod.outcome == 'failure' || steps.keep-async.outcome == 'failure' || steps.keep-dyn.outcome == 'failure' || steps.keep-nest.outcome == 'failure') }}
+        env:
+          ARTIFACT_JOB: ${{ github.job }}
+        run: |
+          msg="the upload of the measurement failed in $ARTIFACT_JOB: scripts/bench/from-ci.sh cannot read this run's numbers; run the failed jobs again (gh run rerun --failed) if you need them"
+          echo "::warning title=Keep the measurement for Pages::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
 
   # The measurement of the flow of values with the default flags (without -numeric-taint; scripts/ci/bench-flow-default.sh): a job of its own, so that `bench-flow`
   # keeps its time (it was 9 min with this measurement in it). Same condition and same setup as `bench-flow`.
@@ -1063,6 +1137,26 @@ jobs:
         with:
           path: extractor/rust/target/debug/rivus-rust
           key: ${{ steps.rustexe.outputs.cache-primary-key }}
+      # The compiled Dart extractor (`dart pub get` and `dart compile exe`, about 25 s) is kept in a cache, as in the job `test` (`dartexe`) but with the SDK of this job: the key is the
+      # source of the extractor (what scripts/extractor-hash reads) and the SDK. A pull request only restores; a push to main saves it. scripts/bench/dart-extractor.sh uses the
+      # restored one only when the hash of the source it carries (`--version`) is that of this checkout, and compiles it again otherwise, so a stale hit never judges a measurement.
+      - name: Restore the compiled Dart extractor
+        id: dartexe
+        if: matrix.lang == 'dart'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: dartexe-bench-${{ runner.os }}-${{ runner.arch }}-${{ env.DART_SDK }}-${{ hashFiles('extractor/dart/lib/**', 'extractor/dart/bin/**', 'extractor/dart/pubspec.yaml', 'extractor/dart/pubspec.lock') }}
+      - name: Compile the Dart extractor
+        id: dartbuild
+        if: matrix.lang == 'dart' && steps.dartexe.outputs.cache-hit != 'true'
+        run: scripts/bench/dart-extractor.sh
+      - name: Save the compiled Dart extractor
+        if: ${{ !cancelled() && matrix.lang == 'dart' && github.event_name != 'pull_request' && steps.dartexe.outputs.cache-hit != 'true' && steps.dartbuild.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: ${{ steps.dartexe.outputs.cache-primary-key }}
       - name: Measure
         run: scripts/ci/bench-flow-default.sh bench-out/default
         env:
@@ -1076,7 +1170,11 @@ jobs:
           RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
       # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
       # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
+      # In a pull request a failed upload (GitHub's side: a timeout, say) does not fail the job: the ratchet is judged by the measuring step, and the upload only serves from-ci.sh. The next
+      # step says so. A push to main still fails, as Pages needs the artifact.
       - name: Keep the measurement for Pages
+        id: keep
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1084,6 +1182,14 @@ jobs:
           path: bench-out/default
           if-no-files-found: error
           retention-days: 3
+      - name: Say that the measurement was not kept
+        if: ${{ !cancelled() && steps.keep.outcome == 'failure' }}
+        env:
+          ARTIFACT_JOB: ${{ github.job }}
+        run: |
+          msg="the upload of the measurement failed in $ARTIFACT_JOB: scripts/bench/from-ci.sh cannot read this run's numbers; run the failed jobs again (gh run rerun --failed) if you need them"
+          echo "::warning title=Keep the measurement for Pages::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
 
   # The cells of about a minute (they were jobs of their own, each with 20 to 30 s of checkout, toolchain and extractor on top): the rows, `ret` and `nest` of the flow of values with the
   # default flags (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PART), the programs of rivus-bench (scripts/ci/bench-programs-measure.sh) and the axes (scripts/ci/bench-axes-measure.sh), one
@@ -1173,6 +1279,26 @@ jobs:
         with:
           path: extractor/rust/target/debug/rivus-rust
           key: ${{ steps.rustexe.outputs.cache-primary-key }}
+      # The compiled Dart extractor (`dart pub get` and `dart compile exe`, about 25 s) is kept in a cache, as in the job `test` (`dartexe`) but with the SDK of this job: the key is the
+      # source of the extractor (what scripts/extractor-hash reads) and the SDK. A pull request only restores; a push to main saves it. scripts/bench/dart-extractor.sh uses the
+      # restored one only when the hash of the source it carries (`--version`) is that of this checkout, and compiles it again otherwise, so a stale hit never judges a measurement.
+      - name: Restore the compiled Dart extractor
+        id: dartexe
+        if: matrix.lang == 'dart'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: dartexe-bench-${{ runner.os }}-${{ runner.arch }}-${{ env.DART_SDK }}-${{ hashFiles('extractor/dart/lib/**', 'extractor/dart/bin/**', 'extractor/dart/pubspec.yaml', 'extractor/dart/pubspec.lock') }}
+      - name: Compile the Dart extractor
+        id: dartbuild
+        if: matrix.lang == 'dart' && steps.dartexe.outputs.cache-hit != 'true'
+        run: scripts/bench/dart-extractor.sh
+      - name: Save the compiled Dart extractor
+        if: ${{ !cancelled() && matrix.lang == 'dart' && github.event_name != 'pull_request' && steps.dartexe.outputs.cache-hit != 'true' && steps.dartbuild.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: ${{ steps.dartexe.outputs.cache-primary-key }}
       - name: Measure
         run: scripts/ci/bench-small.sh small-out
         env:
@@ -1299,6 +1425,25 @@ jobs:
         with:
           path: extractor/rust/target/debug/rivus-rust
           key: ${{ steps.rustexe.outputs.cache-primary-key }}
+      # The compiled Dart extractor (`dart pub get` and `dart compile exe`, about 25 s) is kept in a cache, as in the job `test` (`dartexe`) but with the SDK of this job: the key is the
+      # source of the extractor (what scripts/extractor-hash reads) and the SDK. A pull request only restores; a push to main saves it. scripts/bench/dart-extractor.sh uses the
+      # restored one only when the hash of the source it carries (`--version`) is that of this checkout, and compiles it again otherwise, so a stale hit never judges a measurement.
+      - name: Restore the compiled Dart extractor
+        id: dartexe
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: dartexe-bench-${{ runner.os }}-${{ runner.arch }}-${{ env.DART_SDK }}-${{ hashFiles('extractor/dart/lib/**', 'extractor/dart/bin/**', 'extractor/dart/pubspec.yaml', 'extractor/dart/pubspec.lock') }}
+      - name: Compile the Dart extractor
+        id: dartbuild
+        if: steps.dartexe.outputs.cache-hit != 'true'
+        run: scripts/bench/dart-extractor.sh
+      - name: Save the compiled Dart extractor
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.dartexe.outputs.cache-hit != 'true' && steps.dartbuild.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: ${{ steps.dartexe.outputs.cache-primary-key }}
       - name: Measure
         run: scripts/ci/bench-std-measure.sh bench-out/std
         env:
@@ -1317,7 +1462,11 @@ jobs:
           key: ${{ steps.gobuild.outputs.cache-primary-key }}
       # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
       # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
+      # In a pull request a failed upload (GitHub's side: a timeout, say) does not fail the job: the ratchet is judged by the measuring step, and the upload only serves from-ci.sh. The next
+      # step says so. A push to main still fails, as Pages needs the artifact.
       - name: Keep the measurement for Pages
+        id: keep
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -1325,6 +1474,14 @@ jobs:
           path: bench-out/std
           if-no-files-found: error
           retention-days: 3
+      - name: Say that the measurement was not kept
+        if: ${{ !cancelled() && steps.keep.outcome == 'failure' }}
+        env:
+          ARTIFACT_JOB: ${{ github.job }}
+        run: |
+          msg="the upload of the measurement failed in $ARTIFACT_JOB: scripts/bench/from-ci.sh cannot read this run's numbers; run the failed jobs again (gh run rerun --failed) if you need them"
+          echo "::warning title=Keep the measurement for Pages::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
 
   # The tests of the scripts of scripts/ci (release-pr, pages-build, history-check, split-check ...). They were a step of `bench-flow` (2.3 min of its 7.5);
   # a job of their own runs in parallel with it, so the measurement is not held up and a failed measurement (the ratchet) does not hide them.

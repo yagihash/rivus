@@ -4,11 +4,15 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/frontend/gossa"
 )
 
 // batchModule is a module of three directories that share a package with a global (shared): a sets it from its source, b
@@ -263,5 +267,52 @@ func TestBatchMemoryLimitDoesNotLeakToTheNextJob(t *testing.T) {
 	}
 	if v, src := limit(o2); v == 3*1024*1024*1024 || src == "flag" {
 		t.Errorf("job 2 kept the limit of job 1: %v %s", v, src)
+	}
+}
+
+// What one job sets for the GC and the memory limit (-max-memory) is not seen by the next: runBatchJob puts both back.
+func TestBatchJobPutsBackGCAndMemoryLimit(t *testing.T) {
+	resetGC(t)
+	t.Setenv("GOGC", "")
+	t.Setenv("GOMEMLIMIT", "")
+	oldLimit := debug.SetMemoryLimit(-1)
+	t.Cleanup(func() { debug.SetMemoryLimit(oldLimit) })
+	gcRestore(gcState{base: gogcDefault})
+	debug.SetMemoryLimit(math.MaxInt64)
+
+	dir, _ := batchModule(t)
+	session, err := gossa.NewSession(dir, []string{"./fx/..."}, gossa.Options{Deps: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the job's own run lowers both; its output tells that it ran
+	j := batchJob{
+		Args:   []string{"-no-builtin-sources-sinks", "-no-project-rules", "-detail", "summary", "-max-memory", "1GiB", "-C", filepath.Join(dir, "fx", "c")},
+		Output: filepath.Join(dir, "gc.out.json"),
+	}
+	r := runBatchJob(j, session)
+	if r.Exit != 0 || r.Error != "" {
+		t.Fatalf("job: %+v", r)
+	}
+	var rep struct {
+		Summary struct {
+			Limit int64 `json:"memory_limit_bytes"`
+		} `json:"summary"`
+	}
+	data, err := os.ReadFile(j.Output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &rep); err != nil {
+		t.Fatal(err)
+	}
+	if rep.Summary.Limit != 1<<30 {
+		t.Fatalf("the job ran with the limit %d, want %d", rep.Summary.Limit, 1<<30)
+	}
+	if got := currentPercent(); got != gogcDefault {
+		t.Errorf("after the job: GC percent %d, want %d", got, gogcDefault)
+	}
+	if got := debug.SetMemoryLimit(-1); got != math.MaxInt64 {
+		t.Errorf("after the job: memory limit %d, want none", got)
 	}
 }
