@@ -308,10 +308,12 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				continue
 			}
 			selfCopy := o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index) && oe.E.Path() == o.Path
-			xs := s.expandElem(oe.E, argv)
+			var xs []expanded
 			if oe.KeepShape {
 				// the same element in two cells goes to two places of the result: the cells are not merged
 				xs = s.expandKeep(oe.E, argv)
+			} else {
+				xs = s.expandElem(oe.E, argv)
 			}
 			for _, x := range xs {
 				// Most of what a summary says is already known here: then adding
