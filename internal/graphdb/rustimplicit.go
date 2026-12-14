@@ -118,4 +118,5 @@ var rustStdImplicit = []func(*sg.Instr) ([]ir.FuncID, bool, bool){
 	rustMemDrop,
 	rustTry,
 	rustVecFromElem,
+	rustAdapterClosures,
 }
