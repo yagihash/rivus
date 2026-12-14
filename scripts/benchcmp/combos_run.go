@@ -130,16 +130,18 @@ func runCombos(list, rivus, bench string, workers int, calls bool, dirs ...strin
 			cls = append(cls, unit{cl, dir})
 		}
 	}
-	// the Go combos of every direction are analysed by batches: the packages of combos/go are loaded once for each batch (xmod and xwork are modules of their own,
-	// which a batch loads by itself)
-	if err := prefetch(rivus, bench, []string{"./combos/go/..."}, tmp, workers, func() {
-		for _, u := range cls {
-			if u.l.Name == "go" {
-				planComboLang(u.l, rivus, bench, tmp, calls, u.dir)
+	// the combos of every direction of a language that can be batched are analysed by batches: the packages of combos/go are loaded once for each batch (xmod
+	// and xwork are modules of their own, which a batch loads by itself)
+	for _, l := range langs {
+		if err := prefetchLang(l, batchCombos, rivus, bench, tmp, workers, func() {
+			for _, u := range cls {
+				if u.l.Name == l.Name {
+					planComboLang(u.l, rivus, bench, tmp, calls, u.dir)
+				}
 			}
+		}); err != nil {
+			return nil, fmt.Errorf("%s: combos: %w", l.Name, err)
 		}
-	}); err != nil {
-		return nil, fmt.Errorf("combos: %w", err)
 	}
 	for _, u := range cls {
 		r, err := runComboLang(u.l, rivus, bench, tmp, workers, calls, u.dir)
@@ -148,6 +150,7 @@ func runCombos(list, rivus, bench string, workers int, calls bool, dirs ...strin
 		}
 		out = append(out, r)
 	}
+	logUnusedPrefetch("combos")
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Lang != out[j].Lang {
 			return out[i].Lang < out[j].Lang

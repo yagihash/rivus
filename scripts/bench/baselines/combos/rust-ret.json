@@ -12,9 +12,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 18,
+          "implicit_no_edge": 14,
           "edge": 1164,
-          "implicit_edge": 141,
+          "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -29,9 +29,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 18,
+          "implicit_no_edge": 14,
           "edge": 1164,
-          "implicit_edge": 141,
+          "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -46,9 +46,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 18,
+          "implicit_no_edge": 14,
           "edge": 693,
-          "implicit_edge": 141,
+          "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -63,9 +63,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 18,
+          "implicit_no_edge": 14,
           "edge": 693,
-          "implicit_edge": 141,
+          "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -80,9 +80,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 18,
+          "implicit_no_edge": 14,
           "edge": 693,
-          "implicit_edge": 141,
+          "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -97,9 +97,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 18,
+          "implicit_no_edge": 14,
           "edge": 693,
-          "implicit_edge": 141,
+          "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -114,9 +114,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 18,
+          "implicit_no_edge": 14,
           "edge": 693,
-          "implicit_edge": 141,
+          "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -131,9 +131,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 18,
+          "implicit_no_edge": 14,
           "edge": 693,
-          "implicit_edge": 141,
+          "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -148,9 +148,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 18,
+          "implicit_no_edge": 14,
           "edge": 693,
-          "implicit_edge": 141,
+          "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -165,9 +165,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 18,
+          "implicit_no_edge": 14,
           "edge": 1164,
-          "implicit_edge": 141,
+          "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -182,9 +182,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 18,
+          "implicit_no_edge": 14,
           "edge": 1164,
-          "implicit_edge": 141,
+          "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -199,9 +199,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 18,
+          "implicit_no_edge": 14,
           "edge": 693,
-          "implicit_edge": 141,
+          "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -216,9 +216,9 @@
         },
         "calls": {
           "silent_miss": 0,
-          "implicit_no_edge": 18,
+          "implicit_no_edge": 14,
           "edge": 693,
-          "implicit_edge": 141,
+          "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
         }

@@ -32,6 +32,11 @@ func implicitOf(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	if ids, unknown, ok := rustDefaultMethod(in); ok {
 		return ids, unknown
 	}
+	for _, f := range rustStdImplicit {
+		if ids, unknown, ok := f(in); ok {
+			return ids, unknown
+		}
+	}
 	if c.Kind == ir.CalleeValue && in.Pos.Line == 0 {
 		return iteratorBody(in)
 	}
