@@ -10,7 +10,7 @@
       },
       "calls": {
         "silent_miss": 0,
-        "implicit_no_edge": 1,
+        "implicit_no_edge": 0,
         "edge": 48,
         "implicit_edge": 11,
         "extra": 2
@@ -171,7 +171,7 @@
       },
       "calls": {
         "silent_miss": 0,
-        "implicit_no_edge": 1,
+        "implicit_no_edge": 0,
         "edge": 53,
         "implicit_edge": 4,
         "extra": 7
