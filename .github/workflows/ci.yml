@@ -1051,7 +1051,7 @@ jobs:
 
   # The measurement of the flow of values with the default flags (without -numeric-taint; scripts/ci/bench-flow-default.sh): a job of its own, so that `bench-flow`
   # keeps its time (it was 9 min with this measurement in it). Same condition and same setup as `bench-flow`.
-  # One job per language and part, as `bench-flow` and `bench-combos`: `rows` measures the rows and checks baselines/flow-default, a direction (arg, ret, ...) measures its combos and checks the side
+  # One job per language and group of parts (default_groups of combo-dirs.sh, as `bench-combos` has combo_groups; BENCH_DEFAULT_PARTS runs each part of a group on its own): `rows` measures the rows and checks baselines/flow-default, a direction (arg, ret, ...) measures its combos and checks the side
   # flow_default of baselines/combos for that direction (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PART). Each part checks its own ratchet, as the one job did; ci-ok needs every cell.
   # Not in a pull request, except one that changes this measurement (bench_flow_default of scripts/ci/bench-langs.sh): a push to main and a run by hand run it. `ci-ok` passes a skipped job.
   bench-flow-default:

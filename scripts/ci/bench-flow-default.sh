@@ -9,7 +9,7 @@
 # definition of the bench (scripts/ci/bench-base-mode.sh). A measurement that classified no row, or none of a language, fails too.
 # The combos of rivus-bench are measured here with the default flags too (their rows of type string; Go from rivus-bench v0.9.0), and checked against the side
 # flow_default of scripts/bench/baselines/combos (scripts/ci/bench-combos.sh with BENCH_FLOW_FLAGS=default). The tables of the combos are printed to the log.
-# BENCH_DEFAULT_PART (default both) splits the work so that CI runs it in several jobs per language (the matrix `part` of bench-flow-default in ci.yml): rows measures the rows
+# BENCH_DEFAULT_PART (default both) splits the work so that CI runs it in several jobs per language (BENCH_DEFAULT_PARTS of the matrix of bench-flow-default in ci.yml, from default_groups of combo-dirs.sh): rows measures the rows
 # and checks the ratchet of baselines/flow-default (rows.tsv, summary.md); a direction of the combos (arg, ret, xmod, async, dyn or nest, as in the job bench-combos) measures
 # that direction and checks it against the side flow_default of baselines/combos (combos.json, combo-rows.tsv, summary.md). Each part does what both did on its share (the
 # same make bench-flow with BENCH_COMBOS=without or only and BENCH_COMBOS_DIR, the same ratchets); pages-merge.sh puts them together.
