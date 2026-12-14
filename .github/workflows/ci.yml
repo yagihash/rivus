@@ -858,10 +858,10 @@ jobs:
 
   # The combos of rivus-bench (scripts/ci/bench-combos-measure.sh: benchcmp combos with the flags of `bench-flow`, and their ratchet against
   # scripts/bench/baselines/combos): a job of its own, so that `bench-flow` keeps its time (bench-flow (go) was 6 min 38 s with them in it, 2 min 29 s of it
-  # the combos). One job per language that has a ground truth of the combos (Go, Dart, and Rust from rivus-bench v0.8.0) and per direction (`dir`: arg is the
+  # the combos). One job per language that has a ground truth of the combos (Go, Dart, and Rust from rivus-bench v0.8.0) and per group of directions (`dirs`, a line of combo_groups of combo-dirs.sh; the directions: arg is the
   # argument direction, ret the return direction of rivus-bench v0.11.0, xmod the callee in another module of v0.18.0 with the contexts xmod and xwork, async the callee reached through await, then, listen and await for of v0.19.0 for Dart and, of v0.20.0, the contexts go, chan and wg for Go and, of v0.21.0, thread, mpsc and scope for Rust): bench-combos (go)
   # took 6 min 5 s with the first two, and the return direction of Rust (v0.13.0) will add
-  # to it. Each job measures and checks its direction only (BENCH_COMBOS_DIR); together they check what the one job checked. Same condition and same setup as `bench-flow`.
+  # to it. A job measures and checks each direction of its group on its own, one after the other (BENCH_COMBOS_DIRS; a run per direction, as a job of one direction was), and keeps an artifact per direction (the steps `Keep the measurement for Pages`, one per direction: a direction added to combo_dirs_all gets a step here); together they check what the one job checked. Same condition and same setup as `bench-flow`.
   bench-combos:
     needs: changes
     if: needs.changes.outputs.bench_combos != '[]'
@@ -871,12 +871,12 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      # the languages and directions that scripts/ci/bench-langs.sh gives (combo_dirs of combo-dirs.sh for each language selected): a language whose files did not change in a pull request is not here
+      # the languages and groups of directions that scripts/ci/bench-langs.sh gives (combo_groups of combo-dirs.sh for each language selected): a language whose files did not change in a pull request is not here
       matrix:
         include: ${{ fromJSON(needs.changes.outputs.bench_combos) }}
     env:
       BENCH_LANGS: ${{ matrix.lang }}
-      BENCH_COMBOS_DIR: ${{ matrix.dir }}
+      BENCH_COMBOS_DIRS: ${{ matrix.dirs }}
       DART_SDK: 3.14.2 # the same as the job `bench-flow`
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -966,7 +966,7 @@ jobs:
           path: ${{ runner.temp }}/rivus-bench-cache/dart
           key: ${{ steps.dartexe.outputs.cache-primary-key }}
       - name: Measure
-        run: scripts/ci/bench-combos-measure.sh bench-out/combos
+        run: scripts/ci/bench-combos-measure.sh bench-out/combos # one run per direction of matrix.dirs, into bench-out/combos-<dir>
         env:
           # the base commit of a pull request (empty on a push): bench-combos.sh checks that baselines/combos is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -977,20 +977,70 @@ jobs:
           RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
       # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
       # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
-      # In a pull request a failed upload (GitHub's side: a timeout, say) does not fail the job: the ratchet is judged by the measuring step, and the upload only serves from-ci.sh. The next
-      # step says so. A push to main still fails, as Pages needs the artifact.
-      - name: Keep the measurement for Pages
-        id: keep
+      # In a pull request a failed upload (GitHub's side: a timeout, say) does not fail the job: the ratchet is judged by the measuring step, and the upload only serves from-ci.sh. The last
+      # step says so. A push to main still fails, as Pages needs the artifact. One step per direction of combo_dirs_all (the artifact of a direction a job does not measure is not made).
+      - name: Keep the measurement for Pages (arg)
+        id: keep-arg
         continue-on-error: ${{ github.event_name == 'pull_request' }}
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        if: ${{ !cancelled() && contains(matrix.dirs, 'arg') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bench-combos-${{ matrix.lang }}-${{ matrix.dir }}
-          path: bench-out/combos
+          name: bench-combos-${{ matrix.lang }}-arg
+          path: bench-out/combos-arg
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the measurement for Pages (ret)
+        id: keep-ret
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && contains(matrix.dirs, 'ret') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-combos-${{ matrix.lang }}-ret
+          path: bench-out/combos-ret
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the measurement for Pages (xmod)
+        id: keep-xmod
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && contains(matrix.dirs, 'xmod') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-combos-${{ matrix.lang }}-xmod
+          path: bench-out/combos-xmod
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the measurement for Pages (async)
+        id: keep-async
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && contains(matrix.dirs, 'async') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-combos-${{ matrix.lang }}-async
+          path: bench-out/combos-async
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the measurement for Pages (dyn)
+        id: keep-dyn
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && contains(matrix.dirs, 'dyn') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-combos-${{ matrix.lang }}-dyn
+          path: bench-out/combos-dyn
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the measurement for Pages (nest)
+        id: keep-nest
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && contains(matrix.dirs, 'nest') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-combos-${{ matrix.lang }}-nest
+          path: bench-out/combos-nest
           if-no-files-found: error
           retention-days: 3
       - name: Say that the measurement was not kept
-        if: ${{ !cancelled() && steps.keep.outcome == 'failure' }}
+        if: ${{ !cancelled() && (steps.keep-arg.outcome == 'failure' || steps.keep-ret.outcome == 'failure' || steps.keep-xmod.outcome == 'failure' || steps.keep-async.outcome == 'failure' || steps.keep-dyn.outcome == 'failure' || steps.keep-nest.outcome == 'failure') }}
         env:
           ARTIFACT_JOB: ${{ github.job }}
         run: |

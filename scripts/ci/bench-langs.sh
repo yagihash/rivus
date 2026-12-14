@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: git diff --name-only HEAD^1 HEAD | scripts/ci/bench-langs.sh        (a pull request: the languages whose bench has to run)
 #        scripts/ci/bench-langs.sh --all                                       (a push to main, a run by hand: every language)
-# Writes `bench_langs=["go","dart"]` and `bench_combos=[{"lang":"go","dir":"arg"},...]` (the matrix of the job bench-combos: combo_dirs of combo-dirs.sh for each language)
+# Writes `bench_langs=["go","dart"]` and `bench_combos=[{"lang":"go","dirs":"arg ret nest dyn"},...]` (the matrix of the job bench-combos: combo_groups of combo-dirs.sh for each language, the directions of a job in `dirs`)
 # and `bench_flow_default=true|false` (whether the measurement with the default flags runs; see the comment in the loop), in the format of $GITHUB_OUTPUT. The jobs bench-flow, bench-flow-default, bench-small and bench-combos build their matrix from these.
 # A path that is not tied to one language (the tool, the scripts, the workflow, a testdata directory that is not known) runs every language: what is not known is run.
 # A test file (cmd, internal, scripts; not scripts/benchcmp and scripts/scalecmp) and the known directories of testdata run no bench: no bench reads them.
@@ -72,10 +72,10 @@ done
 json+="]"
 combos="[" sep=""
 for l in "${langs[@]}"; do
-  for d in $(combo_dirs "$l"); do
-    combos+="$sep{\"lang\":\"$l\",\"dir\":\"$d\"}"
+  while IFS= read -r g; do
+    combos+="$sep{\"lang\":\"$l\",\"dirs\":\"$g\"}"
     sep=","
-  done
+  done < <(combo_groups "$l")
 done
 combos+="]"
 echo "bench_langs=$json"

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # combo_dirs <lang>: the directions of the combos of rivus-bench that CI measures for the language, one per line (the artifact of each is bench-combos-<lang>-<dir>;
-# see the job bench-combos of ci.yml). Sourced by pages-artifacts.sh and pages-merge.sh. A language that gets async, dyn or nest fixtures (combos/<lang>/async/, combos/<lang>/dyn/, combos/<lang>/nest/) is added to the case here and to
-# the `include` of the job bench-combos in the same commit: the other languages have no job for it and no artifact.
+# see the job bench-combos of ci.yml). Sourced by pages-artifacts.sh and pages-merge.sh. A language that gets async, dyn or nest fixtures (combos/<lang>/async/, combos/<lang>/dyn/, combos/<lang>/nest/) is added to the case here, to combo_groups below (one line of it holds the direction) and to
+# the upload steps of the job bench-combos (one per direction) in the same commit: the other languages have no job for it and no artifact.
 # combo_dirs_all: every direction there is (what -dir of `benchcmp combos` takes, one per line), the same list as comboDirs of scripts/benchcmp/combos_lang.go
-# (combos_dirs_test.go fails when they differ). A direction is added here, there, to the matrix of the job bench-combos and to the `part` of the matrix of the job bench-flow-default in the same commit
+# (combos_dirs_test.go fails when they differ). A direction is added here, there, to combo_groups, to the upload steps of the job bench-combos and to the `part` of the matrix of the job bench-flow-default in the same commit
 # (pages-artifacts_test.sh checks both matrices of ci.yml against this list).
 combo_dirs_all() { printf '%s\n' arg ret xmod async dyn nest; }
 # combo_dir_ok <value>: the value is both or exactly one line of combo_dirs_all (a whole-line match, so "arg ret" is not one).
@@ -20,5 +20,19 @@ combo_dirs() {
   echo xmod
   case "$1" in
     dart | go | rust) echo async; echo dyn; echo nest ;;
+  esac
+}
+
+# combo_groups <lang>: how CI bundles the directions of the language into jobs of bench-combos, one job per line, the directions of a job separated by spaces. A job
+# measures each of its directions on its own (scripts/ci/bench-combos-measure.sh, BENCH_COMBOS_DIRS) and keeps the artifact bench-combos-<lang>-<dir> of each, so the ratchets,
+# the baselines and the artifacts are those of one job per direction; only the checkout and the setup are shared. The small directions are bundled so that the jobs do not
+# wait for a runner one by one, and no job is longer than the longest direction alone (CI of 2026-12-14: Rust async 4 to 6 min; Go arg, ret and nest 45 to 100 s, Dart nest 76 s).
+# Every direction of combo_dirs is in exactly one line (pages-artifacts_test.sh checks it).
+combo_groups() {
+  case "$1" in
+    go) echo "arg ret nest dyn"; echo "xmod async" ;;
+    dart) echo "arg ret nest"; echo "xmod async"; echo "dyn" ;;
+    rust) echo "nest xmod"; echo "arg"; echo "ret"; echo "async"; echo "dyn" ;;
+    *) combo_dirs "$1" ;;
   esac
 }

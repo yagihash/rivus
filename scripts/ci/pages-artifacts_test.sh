@@ -10,8 +10,8 @@ source "$(dirname "$0")/combo-dirs.sh"
 # checked here: every language with every direction combo_dirs gives it, and the job takes that matrix as it is.
 all_langs=$(scripts/ci/bench-langs.sh --all | sed -n 's/^bench_langs=//p' | tr -d '[]"' | tr ',' ' ')
 [ "$all_langs" = "go dart rust" ] || die "scripts/ci/bench-langs.sh --all gives [$all_langs]"
-ci_pairs=$(scripts/ci/bench-langs.sh --all | sed -n 's/^bench_combos=//p' | grep -o '"lang":"[a-z]*","dir":"[a-z]*"' | sed -E 's/"lang":"([a-z]*)","dir":"([a-z]*)"/\1 \2/' | sort -u)
-cd_pairs=$(for l in $all_langs; do for d in $(combo_dirs "$l"); do echo "$l $d"; done; done | sort -u)
+ci_pairs=$(scripts/ci/bench-langs.sh --all | sed -n 's/^bench_combos=//p' | grep -o '"lang":"[a-z]*","dirs":"[a-z ]*"' | sed -E 's/"lang":"([a-z]*)","dirs":"([a-z ]*)"/\1 \2/' | while read -r l ds; do for d in $ds; do echo "$l $d"; done; done | sort)
+cd_pairs=$(for l in $all_langs; do for d in $(combo_dirs "$l"); do echo "$l $d"; done; done | sort)
 awk '/^  bench-combos:/ { j = 1; next } j && /^  [a-z-]+:/ { j = 0 } j && /include: \$\{\{ fromJSON\(needs\.changes\.outputs\.bench_combos\) \}\}/ { f = 1 } END { exit !f }' .github/workflows/ci.yml || die "the matrix of bench-combos is not the bench_combos of the job changes"
 [ -n "$ci_pairs" ] || die "no lang and dir pair of bench-combos was found in ci.yml"
 [ "$ci_pairs" = "$cd_pairs" ] || die "the matrix of bench-combos in ci.yml and combo_dirs differ:
