@@ -31,7 +31,7 @@ func goLang() Lang {
 			}
 			return src.normalizeDecl, nil
 		},
-		Batch: func(bench string) (string, []string) { return bench, []string{"./fixtures/go/..."} },
+		Batch: func(bench, kind string) (string, []string) { return bench, []string{"./" + kind + "/go/..."} },
 		Check: func(string) error { return nil },
 	}
 }

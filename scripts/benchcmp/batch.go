@@ -17,6 +17,15 @@ import (
 // and its output is the one it would have: the rows do not depend on it (the measurement is checked by comparing rows.tsv with and without it).
 var useBatch = true
 
+// The measurements that Lang.Batch answers for: the directory of the checkout that holds the fixtures of each.
+const (
+	batchFixtures = "fixtures"
+	batchAxes     = "axes"
+	batchCombos   = "combos"
+	batchPrograms = "programs"
+	batchStdlib   = "stdlib"
+)
+
 // batchSpec is what `rivus analyze -batch` reads (cmd/rivus/analyze_batch.go).
 type batchSpec struct {
 	Root     string     `json:"root"`
@@ -46,7 +55,7 @@ func batchBundles(workers, fixtures int) int {
 // argsOf gives the arguments of the analysis of a fixture (after "analyze"); a fixture with a failed analysis, or an incomplete one, is an error, as it is
 // when rivus is run on it alone.
 func batchedOutputs(lang Lang, rivus, bench, tmp string, fixtures []string, workers int, argsOf func(fixture string) ([]string, error)) (map[string][]byte, error) {
-	root, patterns := lang.Batch(bench)
+	root, patterns := lang.Batch(bench, batchFixtures)
 	root, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err

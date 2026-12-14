@@ -112,17 +112,16 @@ func runPrograms(list, rivus, bench string, workers int, calls bool) ([]progResu
 		if err := pl.Check(bench); err != nil {
 			return nil, err
 		}
-		if l.Batch != nil {
-			names, _ := progNames(bench, l.Name)
-			if err := prefetch(rivus, bench, []string{"./programs/go/..."}, tmp, workers, func() {
-				for _, n := range names {
-					_, _, _, _, _ = progProgram(pl, rivus, bench, n, tmp, calls)
-				}
-			}); err != nil {
-				return nil, fmt.Errorf("%s: programs: %w", l.Name, err)
+		names, _ := progNames(bench, l.Name)
+		if err := prefetchLang(l, batchPrograms, rivus, bench, tmp, workers, func() {
+			for _, n := range names {
+				_, _, _, _, _ = progProgram(pl, rivus, bench, n, tmp, calls)
 			}
+		}); err != nil {
+			return nil, fmt.Errorf("%s: programs: %w", l.Name, err)
 		}
 		r, err := runProgLang(pl, rivus, bench, tmp, workers, calls)
+		logUnusedPrefetch(l.Name + " programs")
 		if err != nil {
 			return nil, fmt.Errorf("%s: programs: %w", l.Name, err)
 		}
