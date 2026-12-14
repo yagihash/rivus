@@ -488,7 +488,8 @@ check "dividers where rivus-bench changed" "$(grep -o '<line class="ln bench"' "
 check "title of the first divider" "$(grep -o '<title>rivus-bench [^<]*' "$t/sitept/index.html" | sed 's/.*bench //' | head -1)" B2
 grep -q 'class="now"' "$t/sitept/index.html" || die "no latest value at the end of the line"
 grep -q 'viewBox="0 0 1000 100" preserveAspectRatio="none"' "$t/sitept/index.html" || die "the trend is not stretched to the card"
-! sed -n '/preserveAspectRatio="none"/,/<\/svg>/p' "$t/sitept/index.html" | grep -q '<text' || die "text inside the stretched svg"
+stretched=$(sed -n '/preserveAspectRatio="none"/,/<\/svg>/p' "$t/sitept/index.html")
+! grep -q '<text' <<<"$stretched" || die "text inside the stretched svg"
 grep -q '全 7 コミットのうち 3 点' "$t/sitept/index.html" || die "the trend does not say how many points of how many lines"
 # no divider when rivus-bench is the same at every point
 check "no divider with one bench" "$(grep -o '<line class="ln bench"' "$t/site/index.html" | wc -l | tr -d ' ')" 0

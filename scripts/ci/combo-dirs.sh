@@ -44,6 +44,7 @@ combo_groups() {
 default_groups() {
   case "$1" in
     go | dart) echo "arg xmod"; echo "async dyn" ;;
-    *) for d in arg xmod async dyn; do combo_dirs "$1" | grep -qx "$d" && echo "$d"; done ;;
+    # the directions are read into a variable first: a `| grep -q` that closes the pipe at its first match makes the echo of combo_dirs fail with a broken pipe (pipefail)
+    *) have=" $(combo_dirs "$1" | tr '\n' ' ')"; for d in arg xmod async dyn; do [[ $have == *" $d "* ]] && echo "$d"; done ;;
   esac
 }

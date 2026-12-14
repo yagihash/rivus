@@ -81,7 +81,7 @@ import_check() {
     deps=$(go list -deps "$pkg")
     for dep in "${narrow[@]}"; do
       n=$((n + 1))
-      if printf '%s\n' "$deps" | grep -qx "$dep"; then bad+=("$pkg->$dep"); fi
+      if grep -qx "$dep" <<<"$deps"; then bad+=("$pkg->$dep"); fi
     done
   done
   echo "$n ${bad[*]:-}"
@@ -94,7 +94,7 @@ echo "bench-langs-select_test: $checked import checks (narrow package x all-lang
 # the check fails on a list that narrows a package an all-language package imports (made here: the first internal package that internal/taint imports is narrowed to Go)
 mut=$(mktemp -d "$TMP_DIR/bench-langs-mut.XXXXXX")
 cp scripts/ci/bench-langs.sh scripts/ci/combo-dirs.sh "$mut/"
-dep=$(go list -deps ./internal/taint | grep '^github.com/yagihash/rivus/internal/' | grep -v '/internal/taint$' | head -n 1)
+dep=$(go list -deps ./internal/taint | grep '^github.com/yagihash/rivus/internal/' | grep -v '/internal/taint$' | sed -n 1p)
 [ -n "$dep" ] || die "internal/taint imports no internal package to build the broken list with"
 sed -i.bak "s#internal/ssacheck/\*) go=1#internal/ssacheck/*) go=1 ;; ${dep#*/rivus/}/*) go=1#" "$mut/bench-langs.sh"
 r=$(import_check "$mut/bench-langs.sh")

@@ -51,7 +51,7 @@ git -C "$t/origin" -c user.name=t -c user.email=t@t commit -q -am bad
 export BASE_SHA=$(git -C "$t/origin" rev-parse HEAD)
 run scripts/bench/baseline.json fail; want 3 "-base"
 export BASE_SHA=0000000000000000000000000000000000000000
-run scripts/bench/baseline.json fail; want 1 "could not get the base commit"
+run scripts/bench/baseline.json fail 2>/dev/null; want 1 "could not get the base commit"   # the fetch of a commit that does not exist prints "not our ref" to stderr: expected here
 # A pull request made on an old base, after which main took in changes of scripts/ci/ and .github/ and rewrote the baseline: the checkout is the merge commit
 # (depth 1) and $BASE_SHA is still the old base. The change itself is only scripts/benchcmp/, so the mode is warn, and the baseline of the base is main's.
 cd "$t"

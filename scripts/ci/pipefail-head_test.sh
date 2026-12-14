@@ -15,6 +15,9 @@ out=$({ first_calls_rows extra "$t/rows.tsv"; echo "rc=$?"; })
 out=$(first_missed_flow_rows "$t/rows.tsv")
 [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 80 ] || die "the first 80 rows were not given"
 [ "$(printf '%s\n' "$out" | sed -n 1p)" = "$(printf 'g\t4\t9\t10\tsilent_miss\t17')" ] || die "the columns changed"
+# default_groups of combo-dirs.sh used to pipe combo_dirs into `grep -q`, which closed the pipe early: the echo failed with a broken pipe and a direction went missing
+source "$(dirname "$0")/combo-dirs.sh"
+for _ in $(seq 100); do [ "$(default_groups rust | tr '\n' ' ')" = "arg xmod async dyn " ] || die "default_groups rust lost a direction under pipefail"; done
 # a source that has a head behind a pipe
 bad=$(grep -nE '\| *head( |$)' scripts/ci/*.sh scripts/bench/*.sh | grep -v '_test\.sh:' | grep -v '|| true' || true)
 [ -z "$bad" ] || die "a head behind a pipe (SIGPIPE under pipefail): $bad"
