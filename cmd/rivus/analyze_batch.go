@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 )
@@ -29,7 +30,10 @@ import (
 // not under the load, or whose flags make another load (-tests, -no-deps), is loaded by itself: slower, the same answer.
 // What is printed is a JSON list, one entry per job, in order: {"output", "exit", "error"}; exit is the exit code that the
 // run would have had (0 or 4, an analysis that did not finish: its report is written all the same), and error says why a job
-// that has no report (exit 1) failed. A failed job does not stop the others. The exit of the batch is 0 when the list was made.
+// that has no report (exit 1) failed.
+//
+// The process is one, so the values of the summary that are of the process (memory_peak_bytes and the like) are the
+// peak of the whole batch up to that job, not of the job alone. The memory limit is set again for each job. A failed job does not stop the others. The exit of the batch is 0 when the list was made.
 type batchFile struct {
 	Root     string     `json:"root"`
 	Patterns []string   `json:"patterns"`
@@ -58,6 +62,9 @@ func runBatch(path string, out io.Writer) error {
 	if err := dec.Decode(&b); err != nil {
 		return fmt.Errorf("-batch %s: %w", path, err)
 	}
+	if dec.More() {
+		return fmt.Errorf("-batch %s: data after the JSON value", path)
+	}
 	if b.Root == "" || len(b.Patterns) == 0 {
 		return fmt.Errorf("-batch %s: root and patterns are needed", path)
 	}
@@ -85,6 +92,15 @@ func runBatchJob(j batchJob, session *gossa.Session) batchResult {
 		r.Exit, r.Error = 1, err.Error()
 		return r
 	}
+	// the memory limit and the GC percent that one job sets (-max-memory) are not the next job's: each run decides its
+	// own from the process as it started
+	limit := debug.SetMemoryLimit(-1)
+	gc := debug.SetGCPercent(-1)
+	debug.SetGCPercent(gc)
+	defer func() {
+		debug.SetMemoryLimit(limit)
+		debug.SetGCPercent(gc)
+	}()
 	var buf bytes.Buffer
 	err := analyzeArgs(j.Args, &buf, flag.ContinueOnError, session)
 	if err != nil {
