@@ -397,8 +397,9 @@ func (s *state) trunc(p string, k int) (string, bool) { return pathTruncFree(p, 
 // A model that puts what is added to a container (a list, a stream controller) into the container as a whole writes the element p
 // (`/[]/*`: the object that an element of a parameter's list points to) at the cell of the container, so the container's own step
 // `[]` of a read (`/[]/topic`, the elements of a stream; `/[]/*/topic`, the elements of a list, which the `*` follows) is the step that
-// p is already below. Joining the two (`/[]/*/[]/topic`) makes a path that no cell of the caller has, and the depth limit then keeps the
-// part of it that is not the object's. It is for a read that was cut: the path as it is joined stays too, as before. Reports false
+// p is already below. Joining the two (`/[]/*/[]/topic`) makes a path that no cell of the caller has; at depth 3 the limit cuts it to a
+// path that the caller's cell covers, and at a deeper limit it is not cut at all and the read would miss the object's fields. So the
+// held path is added whether or not the join was cut: the path as it is joined stays too, as before. Reports false
 // when p is not the element of a container or the read does not start with the step of one.
 func elemHeld(p, rest string) (string, bool) {
 	if !strings.HasSuffix(p, "/[]") && !strings.HasSuffix(p, "/[]/*") {
