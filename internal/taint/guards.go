@@ -747,7 +747,8 @@ func evalValue(v *sg.Value, env map[int]constant.Value, depth int) (constant.Val
 		if op, ok := constcmp.Operators[in.IR.Operator]; ok {
 			l, ok1 := evalValue(in.Args[0], env, depth+1)
 			r, ok2 := evalValue(in.Args[1], env, depth+1)
-			if ok1 && ok2 {
+			if ok1 && ok2 && in.Block != nil && in.Block.Func != nil && ir.LangOf(ir.FuncID(in.Block.Func.ID)) == "rust" {
+				// Only Rust's switchInt on a bool is written as an int compare; in Dart `flag == 1` is always false.
 				l, r = constcmp.Align(l, r)
 			}
 			if ok1 && ok2 && constcmp.Comparable(l, op, r) {
