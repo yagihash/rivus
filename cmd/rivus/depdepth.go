@@ -10,15 +10,19 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/model"
+	"golang.org/x/tools/go/packages"
 )
 
 // depDepthSet is the rule set of the Go dependencies that are N imports or more away from the project (-dep-depth N):
 // each is declared as -body-replaced declares it, so the report, the extractor and the graph key see one mechanism.
-// The project is the packages of the main module(s); a package that the project imports is at depth 1, the package
+// The project is what gossa takes as the project (gossa.ProjectModule: the main module(s) and the modules a replace
+// points to by a directory, minus the packages under -dep-dir) and the packages asked for; a package that the project imports is at depth 1, the package
 // that one imports is at depth 2, by the shortest chain. The standard library is not counted (it is never read).
 // nil when the flag is not given.
-func (c *common) depDepthSet(patterns []string) (*model.RuleSet, error) {
+func (o *analyzeOpts) depDepthSet(patterns []string) (*model.RuleSet, error) {
+	c := &o.common
 	if c.depLimit == 0 {
 		return nil, nil
 	}
@@ -28,10 +32,14 @@ func (c *common) depDepthSet(patterns []string) (*model.RuleSet, error) {
 	if c.noDeps {
 		return nil, nil // nothing of the dependencies is read: there is nothing to leave out
 	}
-	if len(detectLangs(c.dir)) > 0 && !hasGoLang(detectLangs(c.dir)) {
+	langs, err := o.languages()
+	if err != nil {
+		return nil, err
+	}
+	if len(langs) > 0 && !hasGoLang(langs) {
 		return nil, nil
 	}
-	pkgs, err := goDepsBeyond(c.dir, patterns, c.tests, c.depLimit)
+	pkgs, err := goDepsBeyond(c.dir, patterns, c.tests, c.depLimit, c.depDirs)
 	if err != nil {
 		return nil, fmt.Errorf("-dep-depth: %w", err)
 	}
@@ -63,16 +71,18 @@ type listedPkg struct {
 	Imports    []string
 	ImportMap  map[string]string
 	Standard   bool
-	Module     *struct{ Main bool }
+	Dir        string
+	DepOnly    bool
+	Module     *packages.Module
 }
 
 // goDepsBeyond lists the import paths of the non-standard packages that are at least depth imports from the main
 // module(s), sorted.
-func goDepsBeyond(dir string, patterns []string, tests bool, depth int) ([]string, error) {
+func goDepsBeyond(dir string, patterns []string, tests bool, depth int, depDirs []string) ([]string, error) {
 	if len(patterns) == 0 {
 		patterns = []string{"./..."}
 	}
-	args := []string{"list", "-e", "-deps", "-json=ImportPath,Imports,ImportMap,Standard,Module"}
+	args := []string{"list", "-e", "-deps", "-json=ImportPath,Imports,ImportMap,Standard,Module,Dir,DepOnly"}
 	if tests {
 		args = append(args, "-test")
 	}
@@ -85,11 +95,11 @@ func goDepsBeyond(dir string, patterns []string, tests bool, depth int) ([]strin
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("go list: %v: %s", err, strings.TrimSpace(tailOf(errb.String())))
 	}
-	return depthBeyond(&out, depth)
+	return depthBeyond(&out, depth, gossa.DepDirFilter(dir, depDirs))
 }
 
 // depthBeyond reads the stream of `go list -json` and applies the rule of depDepthSet.
-func depthBeyond(r io.Reader, depth int) ([]string, error) {
+func depthBeyond(r io.Reader, depth int, inDepDir func(string) bool) ([]string, error) {
 	// a test variant is "p [p.test]": it is the package p
 	base := func(id string) string {
 		if i := strings.Index(id, " ["); i >= 0 {
@@ -117,7 +127,7 @@ func depthBeyond(r io.Reader, depth int) ([]string, error) {
 	dist := map[string]int{}
 	var queue []string
 	for id, p := range pkgs {
-		if p.Module != nil && p.Module.Main {
+		if !p.DepOnly || (gossa.ProjectModule(p.Module) && !inDepDir(p.Dir)) {
 			dist[id] = 0
 			queue = append(queue, id)
 		}

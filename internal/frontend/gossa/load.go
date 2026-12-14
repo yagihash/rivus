@@ -192,6 +192,35 @@ func collectInputs(pkgs []*packages.Package) Inputs {
 // packages are read as dependencies all the same (a third-party copy that is put in place by a replace, a skeleton): the
 // packages that were asked for are not left out by them.
 func projectPackages(dir string, pkgs []*packages.Package, depDirs []string) map[string]bool {
+	inDepDir := DepDirFilter(dir, depDirs)
+	out := map[string]bool{}
+	for _, pkg := range pkgs {
+		out[pkg.PkgPath] = true
+	}
+	packages.Visit(pkgs, nil, func(pkg *packages.Package) {
+		if out[pkg.PkgPath] || !ProjectModule(pkg.Module) {
+			return
+		}
+		if len(pkg.GoFiles) > 0 && inDepDir(filepath.Dir(pkg.GoFiles[0])) {
+			return
+		}
+		out[pkg.PkgPath] = true
+	})
+	return out
+}
+
+// ProjectModule is whether the packages of module m belong to the project: m is a main module, or a replace
+// directive points it to a directory. It is the one place that decides this, for the load and for -dep-depth.
+func ProjectModule(m *packages.Module) bool {
+	if m == nil {
+		return false
+	}
+	return m.Main || (m.Replace != nil && m.Replace.Version == "" && m.Replace.Dir != "")
+}
+
+// DepDirFilter returns whether a package directory is under one of depDirs (relative ones are taken from dir): those
+// packages are read as dependencies although they would be the project.
+func DepDirFilter(dir string, depDirs []string) func(pkgDir string) bool {
 	var under []string
 	for _, d := range depDirs {
 		if !filepath.IsAbs(d) {
@@ -202,11 +231,10 @@ func projectPackages(dir string, pkgs []*packages.Package, depDirs []string) map
 		}
 		under = append(under, filepath.Clean(d))
 	}
-	inDepDir := func(pkg *packages.Package) bool {
-		if len(under) == 0 || len(pkg.GoFiles) == 0 {
+	return func(f string) bool {
+		if len(under) == 0 || f == "" {
 			return false
 		}
-		f := filepath.Dir(pkg.GoFiles[0])
 		if r, err := filepath.EvalSymlinks(f); err == nil {
 			f = r
 		}
@@ -217,20 +245,6 @@ func projectPackages(dir string, pkgs []*packages.Package, depDirs []string) map
 		}
 		return false
 	}
-	out := map[string]bool{}
-	for _, pkg := range pkgs {
-		out[pkg.PkgPath] = true
-	}
-	packages.Visit(pkgs, nil, func(pkg *packages.Package) {
-		m := pkg.Module
-		if m == nil || out[pkg.PkgPath] {
-			return
-		}
-		if (m.Main || (m.Replace != nil && m.Replace.Version == "" && m.Replace.Dir != "")) && !inDepDir(pkg) {
-			out[pkg.PkgPath] = true
-		}
-	})
-	return out
 }
 
 // loadConfig is the configuration of the load of packages.
