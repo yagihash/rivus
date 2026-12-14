@@ -1,0 +1,64 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+)
+
+// `vec![x; n]` calls the `clone` of the type of `x`, from code of std. The call is at the invocation of `vec!` in the project.
+func TestGraphCallsOfVecThatStdMakes(t *testing.T) {
+	t.Parallel()
+	bin := os.Getenv("RIVUS_RUST")
+	if bin == "" {
+		skipOrFail(t, "RIVUS_RUST")
+	}
+	bin, _ = filepath.Abs(bin)
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "Cargo.toml"), "[package]\nname = \"tv\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
+	write(t, filepath.Join(dir, "Cargo.lock"), "version = 4\n\n[[package]]\nname = \"tv\"\nversion = \"0.1.0\"\n")
+	write(t, filepath.Join(dir, "src", "main.rs"), `#[derive(Clone)]
+struct P(i32);
+
+fn main() {
+    let v = vec![P(1); 3];
+    let _ = v.len();
+}
+`)
+	stream, err := exec.Command(bin, dir).Output()
+	if err != nil {
+		t.Fatalf("the extractor failed: %v", err)
+	}
+	irFile := filepath.Join(dir, "p.jsonl")
+	write(t, irFile, string(stream))
+	db := filepath.Join(dir, "g.db")
+	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-no-project-rules", "-graph", db)
+	out := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)
+	got := map[string]bool{}
+	sc := bufio.NewScanner(bytes.NewReader(out))
+	for sc.Scan() {
+		var l struct {
+			Site   string `json:"site"`
+			Callee *struct {
+				ID string `json:"id"`
+			} `json:"callee"`
+		}
+		if err := json.Unmarshal(sc.Bytes(), &l); err != nil {
+			t.Fatal(err)
+		}
+		if l.Callee != nil {
+			got[l.Site+" "+l.Callee.ID] = true
+		}
+	}
+	for _, want := range []string{
+		"src/main.rs:5:13 <tv::P as std::clone::Clone>::clone", // vec! at its invocation
+	} {
+		if !got[want] {
+			t.Errorf("no call %q; the calls: %v", want, got)
+		}
+	}
+}
