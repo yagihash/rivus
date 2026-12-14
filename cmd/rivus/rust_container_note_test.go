@@ -71,6 +71,12 @@ func TestRustContainerNoteOnFixedCases(t *testing.T) {
 		{"rust_flow::map_keys::alias_other_index", "rust_flow::map_keys::alias_other_index"},
 		{"rust_flow::map_keys::alias_same_get", "rust_flow::map_keys::alias_same_get"},
 		{"rust_flow::map_keys::alias_other_get", "rust_flow::map_keys::alias_other_get"},
+		// a map made of pairs holds the key and the value in one place (map_from_pairs.rs)
+		{"rust_flow::map_from_pairs::btree_from_value", "rust_flow::map_from_pairs::btree_from_value"},
+		{"rust_flow::map_from_pairs::btree_from_key_value_read", "rust_flow::map_from_pairs::btree_from_key_value_read"},
+		{"rust_flow::map_from_pairs::hash_from_key", "rust_flow::map_from_pairs::hash_from_key"},
+		{"rust_flow::map_from_pairs::collect_hash_value", "rust_flow::map_from_pairs::collect_hash_value"},
+		{"rust_flow::map_from_pairs::collect_btree_key", "rust_flow::map_from_pairs::collect_btree_key"},
 	} {
 		found, noted := false, false
 		for _, f := range rep.Findings {

@@ -151,7 +151,7 @@ func (s *state) modelCell(cc *callCtx, sel model.Selector, v *sg.Value) string {
 func (s *state) readCell(cc *callCtx, sel model.Selector, v *sg.Value, locs []Loc) ([]Loc, func(f found) bool) {
 	if sel.KeyArg == 0 {
 		if sel.Cell != "" {
-			return suffix(locs, sel.Cell), nil
+			return s.mapCellLocs(v, locs, sel.Cell), nil
 		}
 		return locs, nil
 	}
@@ -168,7 +168,7 @@ func (s *state) readCell(cc *callCtx, sel model.Selector, v *sg.Value, locs []Lo
 	}
 	out := append([]Loc(nil), locs...)
 	for _, c := range cells {
-		out = append(out, suffix(locs, c)...)
+		out = append(out, s.mapCellLocs(v, locs, c)...)
 	}
 	return out, func(f found) bool {
 		if f.E.Kind == Param && !hasElementCell(f.E.Path()) {
@@ -183,6 +183,17 @@ func (s *state) readCell(cc *callCtx, sel model.Selector, v *sg.Value, locs []Lo
 		}
 		return false
 	}
+}
+
+// mapCellLocs is the cell of locs that a read names. A map that was made by an assignment (`let m = HashMap::from(..)`,
+// `.collect()`) holds its cells below the "/*" of the variable that a pointer to it points to, as the cells of one that insert
+// filled do too (insert writes both): a read through that pointer reads both.
+func (s *state) mapCellLocs(v *sg.Value, locs []Loc, cell string) []Loc {
+	out := suffix(locs, cell)
+	if isMapType(v.Type) && pointsToContainerVar(s, v) {
+		out = append(out, suffix(suffix(locs, "*"), cell)...)
+	}
+	return out
 }
 
 // hasElementCell reports whether the path goes through "[]" or the cell of a key of a map.
