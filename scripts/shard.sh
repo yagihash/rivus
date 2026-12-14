@@ -6,7 +6,8 @@
 # every shard has the extractors when the change can affect them). `make shard-check` runs it for every index and compares the union with
 # `go test -list`.
 # The heavy tests are placed by hand (PIN, "<name>:<shard>", the shard taken modulo <total>), the rest by their places in the sorted list,
-# over all the shards. The pins were chosen from the times of the shards in CI (the heavy ones of a pull request, which runs with -short,
+# over all the shards but the last (the last one takes only what is pinned to it: TestDeterministicDogfood alone, 434 s in CI, as
+# three runs of 120 s that do not finish on the runner and so are not compared). The pins were chosen from the times of the shards in CI (the heavy ones of a pull request, which runs with -short,
 # and the ones that only a push to main runs: TestDeterministic*, TestGCPRows), so that both the pull request and main
 # have shards of about the same time. Shard 2 also runs the checks of the Dart and Rust extractors (ci.yml), so it has less here.
 # When the times drift, move a name to another shard here: nothing else depends on the place of a test. A name that is no longer a test
@@ -19,10 +20,10 @@ n=${2:?total}
 PIN=${PIN:-"
   TestAcceptSpillCurated:0 TestBodyReplacedCallbacksAreTakenToBeCalled:0 TestBodyReplacedFunctionGivenIsASinkAtTheCall:0
   TestBodyReplacedNamesThePackageAndNoOtherUnlessSaid:0 TestBuiltinRowsAreHitByTheZoo:0 TestDartExeSameIR:0
-  TestDartTestsAreNotReadUnlessAsked:0 TestDeterministicCuratedRust:0 TestDeterministicDogfood:0 TestDeterministicGlobalWriters:0
+  TestDartTestsAreNotReadUnlessAsked:0 TestDeterministicCuratedRust:0 TestDeterministicDogfood:4 TestDeterministicGlobalWriters:0
   TestIRSpillGoBigConstantSameResult:0 TestIRSpillReadFailureRust:0 TestIRSpillReadFailureStopsTheRun:0
   TestIRSpillRoundTripPrograms:0 TestMaxMemoryKeepsResult:0 TestPackagesOfTheSameModuleAreTheProject:0
-  TestPassStatsChangeNothing:0 TestPassStatsSummarySizes:0 TestZooCharReadsRust:0 TestAcceptCurated:1
+  TestPassStatsChangeNothing:0 TestPassStatsSummarySizes:2 TestZooCharReadsRust:0 TestAcceptCurated:1
   TestAcceptSpillFunctionValues:1 TestAcceptSpillLoadOrder:1 TestBodyReplacedOfADartPackage:1 TestCharReadInCalleeNote:1
   TestDeterministicParamshare:1 TestGraphFromTheIROfOtherLanguages:1 TestMajorWildcardRowMeetsEveryMajor:1
   TestMemoryLimitExceededKeepsResult:1 TestNarrowedRunIsTheSameEveryTime:1 TestNoBuiltinSourcesSinksSites:1
@@ -45,6 +46,6 @@ else
 fi
 pin=$(echo $PIN)
 echo "$all" | awk -v i="$i" -v n="$n" -v pin="$pin" '
-  BEGIN { split(pin, p, " "); for (k = 1; k in p; k++) { split(p[k], kv, ":"); pinned[kv[1]] = kv[2] % n } }
+  BEGIN { m = (n > 1) ? n - 1 : 1; split(pin, p, " "); for (k = 1; k in p; k++) { split(p[k], kv, ":"); pinned[kv[1]] = kv[2] % n } }
   $0 in pinned { if (pinned[$0] == i) print; next }
-  { s = r++ % n; if (s == i) print }'
+  { s = r++ % m; if (s == i) print }'

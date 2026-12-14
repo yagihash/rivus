@@ -17,4 +17,4 @@ test-shard: ## run one shard of the tests of cmd/rivus, as CI does: I=<index> N=
 	[ -n "$$names" ] || { echo "shard $(I)/$(N) has no test" >&2; exit 1; }; \
 	echo "shard $(I)/$(N): $$(echo "$$names" | wc -l | tr -d ' ') tests"; \
 	regex="^($$(echo "$$names" | paste -sd'|' -))\$$"; \
-	go test -v $${SHORT:+"$$SHORT"} -timeout 30m -run "$$regex" ./cmd/rivus
+	go test $${SHORT:+"$$SHORT"} -timeout 30m -run "$$regex" ./cmd/rivus
