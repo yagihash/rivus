@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The ratchet of the axes. Usage: scripts/ci/bench-axes.sh [output directory (default: bench-out/axes)] [benchcmp (default: built here)]
-# bench-axes-measure.sh (the job bench-axes of ci.yml) calls it after `benchcmp axes` wrote <dir>/axes.json (with -numeric-taint). The counts per language and fixture
+# bench-axes-measure.sh (the job bench-small of ci.yml) calls it after `benchcmp axes` wrote <dir>/axes.json (with -numeric-taint). The counts per language and fixture
 # (<axis>--<variant>) are checked against scripts/bench/baselines/axes (`benchcmp axes-ratchet -langs $BENCH_LANGS`): the flow rows of a fixture as the rows of baselines/flow (a
 # worse silent_miss, false_positive or match fails, a better one fails until the baseline is updated, a match_caveat that differs fails), and control_ok as the programs' do.
 # A pass must name every language of BENCH_LANGS. When a check fails, the measured counts are printed as the baseline would hold them (the numbers to commit come from the log of CI).

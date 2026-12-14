@@ -146,6 +146,7 @@ func runCombos(list, rivus, bench string, workers int, calls bool, dirs ...strin
 	for _, u := range cls {
 		r, err := runComboLang(u.l, rivus, bench, tmp, workers, calls, u.dir)
 		if err != nil {
+			logUnusedPrefetch("combos")
 			return nil, fmt.Errorf("%s: combos: %w", dirKey(u.l.Name, u.dir), err)
 		}
 		out = append(out, r)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The ratchet of the programs. Usage: scripts/ci/bench-programs.sh [output directory (default: bench-out/programs)] [benchcmp (default: built here)]
-# bench-programs-measure.sh (the job bench-programs of ci.yml) calls it after `benchcmp programs` wrote <dir>/programs.json (with -numeric-taint and the calls) and
+# bench-programs-measure.sh (the job bench-small of ci.yml) calls it after `benchcmp programs` wrote <dir>/programs.json (with -numeric-taint and the calls) and
 # <dir>/default/programs.json (the default flags: the flow rows of type string, no calls). The counts per language and program are checked against
 # scripts/bench/baselines/programs (`benchcmp programs-ratchet -langs $BENCH_LANGS`): the flow rows of a program as the rows of baselines/flow (a worse
 # silent_miss, false_positive or match fails, a better one fails until the baseline is updated, a match_caveat that differs fails), the calls rows as
