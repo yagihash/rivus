@@ -69,7 +69,8 @@ func runsHeldClosures(method string) bool {
 	case "next", "nth", "next_back", "nth_back", "advance_by", "count", "last", "collect", "collect_into", "try_collect", "sum", "product",
 		"fold", "rfold", "try_fold", "try_rfold", "for_each", "try_for_each", "reduce", "try_reduce", "any", "all", "find", "rfind", "find_map",
 		"position", "rposition", "max", "min", "max_by", "min_by", "max_by_key", "min_by_key", "partition", "unzip",
-		"cmp", "partial_cmp", "eq", "ne", "lt", "le", "gt", "ge", "is_sorted", "is_sorted_by", "is_sorted_by_key":
+		"cmp", "partial_cmp", "eq", "ne", "lt", "le", "gt", "ge", "is_sorted", "is_sorted_by", "is_sorted_by_key",
+		"try_find", "is_partitioned", "partition_in_place", "cmp_by", "eq_by", "partial_cmp_by", "next_chunk":
 		return true
 	}
 	return false
