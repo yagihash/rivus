@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -110,6 +111,16 @@ func runPrograms(list, rivus, bench string, workers int, calls bool) ([]progResu
 		}
 		if err := pl.Check(bench); err != nil {
 			return nil, err
+		}
+		if l.Batch != nil {
+			names, _ := progNames(bench, l.Name)
+			if err := prefetch(rivus, bench, []string{"./programs/go/..."}, tmp, workers, func() {
+				for _, n := range names {
+					_, _, _, _, _ = progProgram(pl, rivus, bench, n, tmp, calls)
+				}
+			}); err != nil {
+				return nil, fmt.Errorf("%s: programs: %w", l.Name, err)
+			}
 		}
 		r, err := runProgLang(pl, rivus, bench, tmp, workers, calls)
 		if err != nil {
@@ -222,12 +233,15 @@ func progProgram(l Lang, rivus, bench, name, tmp string, calls bool) (rows []Pro
 	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
 		return nil, nil, 0, 0, err
 	}
-	args := append(append([]string{"analyze"}, flowFlags()...), "-detail", "summary", "-rules", rulesFile)
+	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile)
 	graph := filepath.Join(tmp, l.Name+"-prog-"+name+".graph.db")
 	if calls {
 		args = append(args, "-graph", graph)
 	}
-	analysis, err := runRivus(rivus, append(args, l.Args(bench, name)...)...)
+	analysis, err := analyzeUnit(rivus, append(args, l.Args(bench, name)...))
+	if errors.Is(err, errPlanned) {
+		return nil, nil, 0, 0, nil
+	}
 	if err != nil {
 		return nil, nil, 0, 0, fmt.Errorf("rivus analyze: %w", err)
 	}
