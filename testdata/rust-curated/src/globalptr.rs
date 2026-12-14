@@ -1,6 +1,7 @@
 // A `static` (global) reached through a function that returns its address (`&SLOT`): a store through the returned pointer
 // is a store into the cell of the caller, not into the `static`, so the other function that reads the variable does not
-// see it. The shape of `targets()` of `parseable.rs` (`OnceLock::get_or_init` returns the reference, and has no model).
+// see it (`slot_fn`). The shape of `targets()` of `parseable.rs` (`OnceLock::get_or_init` returns the reference) is found: the
+// model makes the result an alias of the cell of the `static` (`slot_once`).
 use crate::{sink, source};
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
@@ -34,11 +35,11 @@ pub fn slot_use() {
     }
 }
 
-// the same, through `OnceLock::get_or_init` of a static (no model: its result is a new value each time)
+// the same, through `OnceLock::get_or_init` of a static (the model says that the result is the cell of the static)
 static MAP: OnceLock<RwLock<HashMap<String, String>>> = OnceLock::new();
 
 pub fn once_store() {
-    MAP.get_or_init(|| RwLock::new(HashMap::new())).write().unwrap().insert(String::new(), source()); // @source(slot-once) @miss(assumed_call,unmodeled_library_call)
+    MAP.get_or_init(|| RwLock::new(HashMap::new())).write().unwrap().insert(String::new(), source()); // @source(slot-once)
 }
 
 pub fn once_use() {

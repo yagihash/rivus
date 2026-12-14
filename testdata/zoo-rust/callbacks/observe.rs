@@ -5,7 +5,7 @@
 //
 // The receiver (the first argument: Rust names it arg0) has the marker RECV; what the closures return is "Ж".
 use std::cell::RefCell;
-use std::sync::{Arc, Mutex, Once};
+use std::sync::{Arc, Mutex, Once, OnceLock};
 
 #[derive(Default)]
 struct Rec {
@@ -70,6 +70,14 @@ fn main() {
     case!("std::sync::Once::call_once", [], |r| {
         let once = Once::new();
         once.call_once(|| r.borrow_mut().see(&[]));
+    });
+    case!("std::sync::OnceLock::get_or_init", [], |r| {
+        let cell = OnceLock::new();
+        cell.get_or_init(|| {
+            r.borrow_mut().see(&[]);
+            s("Ж")
+        })
+        .clone()
     });
     // a provided method of a trait calls a method of the same trait on its receiver: `write_all` calls `write`
     // (a row with a method: the receiver is arg0 and what it is called with is arg1)
