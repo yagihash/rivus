@@ -24,7 +24,7 @@ env:
   # The release pull request of tagpr (its branch starts with `tagpr-from-`) is a pull request like the others here; when it changes CHANGELOG.md only (the job
   # `release-pr` checks it), nothing in the lists below matches, so the heavy jobs skip, and what it runs is `release-pr` and `release-build`.
   # (The branch name is only compared in an expression, never given to a shell.)
-  SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
+  SHORT: ''
 
 # A pull request is checked per branch: a new push to it cancels the run in progress. Every other run has a group of its own, so that no
 # run replaces another: GitHub keeps one running and one pending run in a group, and a newer run that waits there replaces the pending
