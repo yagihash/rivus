@@ -145,3 +145,35 @@ pub fn retain_const_clean() {
     m.retain(|k, _| *k == "k");
     sink_str(m["k"].clone()); // @sink(none)
 }
+
+// a write through get_mut goes to the storage of the whole map, so a read of a constant key finds it whatever key get_mut named: the
+// flow is kept (for another key it is a false positive, marked @fp), and the finding says that the keys are not told apart (container_element_imprecision, cmd/rivus/rust_container_note_test.go)
+pub fn alias_same_index() {
+    let mut m = HashMap::new();
+    m.insert("k", "v".to_string());
+    *m.get_mut("k").unwrap() = source_str(); // @source(map-alias-same-index)
+    sink_str(m["k"].clone()); // @sink(map-alias-same-index)
+}
+
+pub fn alias_other_index() {
+    let mut m = HashMap::new();
+    m.insert("k", "v".to_string());
+    m.insert("j", "v".to_string());
+    *m.get_mut("j").unwrap() = source_str();
+    sink_str(m["k"].clone()); // @sink(none) @fp
+}
+
+pub fn alias_same_get() {
+    let mut m = HashMap::new();
+    m.insert("k", "v".to_string());
+    *m.get_mut("k").unwrap() = source_str(); // @source(map-alias-same-get)
+    sink_str(m.get("k").unwrap().clone()); // @sink(map-alias-same-get)
+}
+
+pub fn alias_other_get() {
+    let mut m = HashMap::new();
+    m.insert("k", "v".to_string());
+    m.insert("j", "v".to_string());
+    *m.get_mut("j").unwrap() = source_str();
+    sink_str(m.get("k").unwrap().clone()); // @sink(none) @fp
+}

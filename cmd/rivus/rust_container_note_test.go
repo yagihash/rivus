@@ -66,10 +66,15 @@ func TestRustContainerNoteOnFixedCases(t *testing.T) {
 	for _, want := range []struct{ fn, noteFn string }{
 		{"rust_flow::container_note::any_element_of_one", "rust_flow::container_note::any_element_of_one"},
 		{"rust_flow::container_note::map_from_elements", "rust_flow::container_note::map_from_elements"},
+		// a write through get_mut lands in the whole map and a read of a constant key finds it, whichever key get_mut named (mapkeyalias.go)
+		{"rust_flow::map_keys::alias_same_index", "rust_flow::map_keys::alias_same_index"},
+		{"rust_flow::map_keys::alias_other_index", "rust_flow::map_keys::alias_other_index"},
+		{"rust_flow::map_keys::alias_same_get", "rust_flow::map_keys::alias_same_get"},
+		{"rust_flow::map_keys::alias_other_get", "rust_flow::map_keys::alias_other_get"},
 	} {
 		found, noted := false, false
 		for _, f := range rep.Findings {
-			if f.Sink.Func != want.fn || !strings.HasSuffix(f.Sink.Position.File, "container_note.rs") {
+			if f.Sink.Func != want.fn || !strings.HasSuffix(f.Sink.Position.File, ".rs") {
 				continue
 			}
 			found = true
