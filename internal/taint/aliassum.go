@@ -405,11 +405,10 @@ func coveredByRetAlias(as []AliasOut, e Elem) bool {
 	return false
 }
 
-// elemPointees are the pointees of the element cells of a list or a map: the objects that were put into it (Dart and Go; Rust does not
-// record the pointers that a container holds).
+// elemPointees are the pointees of the element cells of a list or a map: the objects that were put into it (Dart, Go and Rust: heldelem.go).
 func (s *state) elemPointees(slots []Loc) []Loc {
-	if s.eng.prog.HasEnv && !isDartFunc(s.fn.ID) {
-		return nil
+	if s.eng.prog.HasEnv && !isDartFunc(s.fn.ID) && len(s.heldCalls) == 0 {
+		return nil // Rust: only a function that puts a `&mut` into a container
 	}
 	return s.pointees(slots)
 }

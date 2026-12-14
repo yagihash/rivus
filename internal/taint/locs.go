@@ -336,6 +336,12 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 		if cells := s.clonedSharedCells(in); len(cells) > 0 {
 			return append(ownRoot, cells...)
 		}
+		if s.heldElemRust() && pointerLike(v) && isHeldElemCall(in) && in.Dsts[0] == v {
+			// a pointer that a call took out of a container: the places the container's pointers point to (heldelem.go)
+			if ls := s.pointees(ownRoot); len(ls) > 0 {
+				ownRoot = append(ownRoot, ls...)
+			}
+		}
 		if i, ok := s.eng.aliasArgs[in.Callee.Symbol]; ok && i < len(in.Args) && !indexOfMapByConst(in) {
 			if s.eng.prog.HasEnv && pointerLike(v) {
 				// a Deref of the project's own: its body says which part of the argument it hands back (`&self.0`), where the model
@@ -366,6 +372,9 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 func (s *state) aliasLocs(v, arg *sg.Value, own []Loc) []Loc {
 	base := s.locs(arg)
 	out := append(append([]Loc(nil), own...), base...)
+	if s.eng.prog.HasEnv && !isDartFunc(s.fn.ID) {
+		out = append(out, s.pointees(suffix(base, "[]"))...)
+	}
 	for _, l := range base {
 		if l.Path != "" || l.Root.V == nil || l.Root.V.Instr == nil || l.Root.V.Instr.Op != ir.OpAlloc {
 			continue

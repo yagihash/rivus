@@ -116,6 +116,7 @@ type state struct {
 	ptrStores []*sg.Instr
 	// appendCalls are the calls of the builtin append whose elements are given as a slice (Go): ptrAlias follows the elements into the result
 	appendCalls []*sg.Instr
+	heldCalls   []*sg.Instr // the calls of Rust's std that carry the pointers a container holds (heldelem.go)
 	valStores   []*sg.Instr
 	ptrAlias    map[Loc]map[Loc]struct{}
 	copyOf      map[Loc][]Loc // a cell that holds a copy of a struct -> the cells it was copied from
