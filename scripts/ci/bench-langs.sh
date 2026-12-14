@@ -27,7 +27,7 @@ else
       # a test file is not in the rivus binary and not in benchcmp: no bench
       cmd/*_test.go | internal/*_test.go | scripts/*_test.go) ;;
       # the fixtures of rivus itself. No bench reads them: the benches run rivus on rivus-bench (scripts/bench/fetch.sh), and the scale watch on what goscalegen and
-      # rivus-bench generate; nothing under scripts/benchcmp, scripts/scalecmp, scripts/ci/bench-*.sh, scripts/ci/scale-watch*.sh or make/ names a testdata directory.
+      # rivus-bench generate; nothing under scripts/benchcmp, scripts/scalecmp, scripts/ci/bench-*.sh, scripts/ci/scale-watch*.sh or make/30-bench.mk names a testdata directory (make/40-testdata.mk serves go test only: no bench job runs it).
       # Only the directories that exist are listed: a new one is not known, and runs every language (the last pattern of testdata/*).
       testdata/dart | testdata/dart/* | testdata/dart-* | testdata/dogfood/* | testdata/examples/* | testdata/gcp/* | testdata/go | testdata/go/* | testdata/go-* | testdata/ir/* | \
         testdata/rust-* | testdata/scc/* | testdata/scccoarse/* | testdata/zoo/* | testdata/zoo-dart | testdata/zoo-dart/* | testdata/zoo-dart-* | testdata/zoo-go | testdata/zoo-go/* | testdata/zoo-go-* | \
