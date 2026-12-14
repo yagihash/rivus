@@ -424,6 +424,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		// a cell written to the same kind of cell (`arg0[] -> result[]`, `arg0[k] -> result[k]`: a copy of a container) keeps the
 		// elements apart as they were: it adds no container_element_imprecision, which says that they are not told apart
 		sameCell := to.Cell != "" && from.Cell == to.Cell && from.KeyArg == to.KeyArg
+		pairsToMap := mapMadeOfPairs(cc.in, from, to)
 		var dsts []Loc
 		if to.Kind == model.SelResult {
 			if to.All {
@@ -438,6 +439,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			}
 			if to.Cell != "" {
 				dsts = suffix(dsts, to.Cell) // a cell of the result (`result[]`: the values of the map that is returned)
+			}
+			if pairsToMap {
+				dsts = append(suffix(dsts, "[]"), suffix(dsts, "[k]")...)
 			}
 		} else {
 			for _, v := range s.selectVals(cc, to) {
@@ -502,6 +506,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					wm.setModel(mref)
 					if (viaIndex != nil && foundIsElementOfIndex(viaIndex, f)) || mapMadeOfElements(cc.in, f) {
 						wm = s.withContainerNote(wm, "/[]", "", "") // any element of what the index call handed back
+					}
+					if pairsToMap {
+						wm = s.withContainerNote(wm, "/[]", "", "") // the key and the value of a pair are not told apart: the pair is in both cells
 					}
 					if from.KeyArg != 0 && s.keyIsUnknown(cc, from) && strings.Contains(f.Cell.Path, "/"+keySegPrefix) {
 						wm = s.withContainerNote(wm, "/[]", "", "") // a key that is not a constant finds the value of any constant key
