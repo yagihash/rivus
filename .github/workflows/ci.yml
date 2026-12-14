@@ -844,7 +844,7 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.bench_combos) }}
     env:
       BENCH_LANGS: ${{ matrix.lang }}
-      BENCH_COMBOS_DIR: ${{ matrix.dir }}
+      BENCH_COMBOS_DIRS: ${{ matrix.dirs }}
       DART_SDK: 3.14.2 # the same as the job `bench-flow`
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -914,7 +914,7 @@ jobs:
           path: extractor/rust/target/debug/rivus-rust
           key: ${{ steps.rustexe.outputs.cache-primary-key }}
       - name: Measure
-        run: scripts/ci/bench-combos-measure.sh bench-out/combos
+        run: scripts/ci/bench-combos-measure.sh bench-out/combos # one run per direction of matrix.dirs, into bench-out/combos-<dir>
         env:
           # the base commit of a pull request (empty on a push): bench-combos.sh checks that baselines/combos is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -925,12 +925,52 @@ jobs:
           RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
       # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
       # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
-      - name: Keep the measurement for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+      - name: Keep the measurement for Pages (arg)
+        if: ${{ !cancelled() && contains(matrix.dirs, 'arg') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bench-combos-${{ matrix.lang }}-${{ matrix.dir }}
-          path: bench-out/combos
+          name: bench-combos-${{ matrix.lang }}-arg
+          path: bench-out/combos-arg
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the measurement for Pages (ret)
+        if: ${{ !cancelled() && contains(matrix.dirs, 'ret') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-combos-${{ matrix.lang }}-ret
+          path: bench-out/combos-ret
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the measurement for Pages (xmod)
+        if: ${{ !cancelled() && contains(matrix.dirs, 'xmod') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-combos-${{ matrix.lang }}-xmod
+          path: bench-out/combos-xmod
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the measurement for Pages (async)
+        if: ${{ !cancelled() && contains(matrix.dirs, 'async') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-combos-${{ matrix.lang }}-async
+          path: bench-out/combos-async
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the measurement for Pages (dyn)
+        if: ${{ !cancelled() && contains(matrix.dirs, 'dyn') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-combos-${{ matrix.lang }}-dyn
+          path: bench-out/combos-dyn
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the measurement for Pages (nest)
+        if: ${{ !cancelled() && contains(matrix.dirs, 'nest') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-combos-${{ matrix.lang }}-nest
+          path: bench-out/combos-nest
           if-no-files-found: error
           retention-days: 3
 

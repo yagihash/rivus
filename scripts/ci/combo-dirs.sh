@@ -22,3 +22,17 @@ combo_dirs() {
     dart | go | rust) echo async; echo dyn; echo nest ;;
   esac
 }
+
+# combo_groups <lang>: how CI bundles the directions of the language into jobs of bench-combos, one job per line, the directions of a job separated by spaces. A job
+# measures each of its directions on its own (scripts/ci/bench-combos-measure.sh, BENCH_COMBOS_DIRS) and keeps the artifact bench-combos-<lang>-<dir> of each, so the ratchets,
+# the baselines and the artifacts are those of one job per direction; only the checkout and the setup are shared. The small directions are bundled so that the jobs do not
+# wait for a runner one by one, and no job is longer than the longest direction alone (CI of 2026-12-14: Rust async 4 to 6 min; Go arg, ret and nest 45 to 100 s, Dart nest 76 s).
+# Every direction of combo_dirs is in exactly one line (pages-artifacts_test.sh checks it).
+combo_groups() {
+  case "$1" in
+    go) echo "arg ret nest dyn"; echo "xmod async" ;;
+    dart) echo "arg ret nest"; echo "xmod async"; echo "dyn" ;;
+    rust) echo "nest xmod"; echo "arg"; echo "ret"; echo "async"; echo "dyn" ;;
+    *) combo_dirs "$1" ;;
+  esac
+}
