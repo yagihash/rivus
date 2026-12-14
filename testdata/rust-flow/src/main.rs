@@ -17,6 +17,7 @@ mod fn_list;
 mod fn_vec;
 mod fn_value;
 mod lazy_bool;
+mod map_from_pairs;
 mod map_keys;
 mod method_overwrite;
 mod model_cell_move;

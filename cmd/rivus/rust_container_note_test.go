@@ -68,6 +68,13 @@ func TestRustContainerNoteOnFixedCases(t *testing.T) {
 		{"rust_flow::container_note::map_from_elements", "rust_flow::container_note::map_from_elements"},
 		// a write through get_mut by a key that is not a constant lands in the whole map, and a read of a constant key finds it (mapkeyalias.go)
 		{"rust_flow::map_keys::alias_unknown_key", "rust_flow::map_keys::alias_unknown_key"},
+		// a map made of pairs holds the key and the value in one place (map_from_pairs.rs)
+		{"rust_flow::map_from_pairs::btree_from_value", "rust_flow::map_from_pairs::btree_from_value"},
+		{"rust_flow::map_from_pairs::btree_from_key_value_read", "rust_flow::map_from_pairs::btree_from_key_value_read"},
+		{"rust_flow::map_from_pairs::hash_from_key", "rust_flow::map_from_pairs::hash_from_key"},
+		{"rust_flow::map_from_pairs::collect_hash_value", "rust_flow::map_from_pairs::collect_hash_value"},
+		{"rust_flow::map_from_pairs::collect_btree_key", "rust_flow::map_from_pairs::collect_btree_key"},
+		{"rust_flow::map_from_pairs::from_iter_value", "rust_flow::map_from_pairs::from_iter_value"},
 	} {
 		found, noted := false, false
 		for _, f := range rep.Findings {

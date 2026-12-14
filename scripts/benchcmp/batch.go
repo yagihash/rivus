@@ -105,7 +105,9 @@ func execBatch(rivus string, spec batchSpec, tmp, name string) ([]batchResult, e
 	cmd := exec.Command(rivus, "analyze", "-batch", specFile)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	cmd.Env = rivusEnv()
-	if err := cmd.Run(); err != nil {
+	err = cmd.Run()
+	logBatchRSS(name, cmd.ProcessState)
+	if err != nil {
 		return nil, fmt.Errorf("rivus analyze -batch: %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	var results []batchResult
@@ -118,6 +120,13 @@ func execBatch(rivus string, spec batchSpec, tmp, name string) ([]batchResult, e
 		}
 	}
 	return results, nil
+}
+
+// logBatchRSS writes the largest resident set of a batch run to the standard error (to see how the memory of a batch grows; nothing is judged by it).
+func logBatchRSS(name string, ps *os.ProcessState) {
+	if kb, ok := maxRSSKB(ps); ok {
+		fmt.Fprintf(os.Stderr, "benchcmp: batch %s: max resident set size %d MB\n", name, kb/1024)
+	}
 }
 
 // jobError is the error of a job that did not finish: the exit code that rivus analyze would have had alone (not 0 is an error, an incomplete analysis too).

@@ -19,8 +19,9 @@ done
 
 # Each test writes its output to $out/<i>.log and its exit status to $out/<i>.rc.
 run_one() { # run_one <i> <test>
-  local rc=0
+  local rc=0 start=$SECONDS
   bash "$2" >"$out/$1.log" 2>&1 || rc=$?
+  echo "$((SECONDS - start))" >"$out/$1.sec"
   echo "$rc" >"$out/$1.rc"
 }
 
@@ -36,7 +37,8 @@ n=0 failed=()
 for i in "${!tests[@]}"; do
   t=${tests[$i]}
   rc=$(cat "$out/$i.rc" 2>/dev/null || echo missing)
-  echo "::group::$t (exit $rc)" >&2
+  sec=$(cat "$out/$i.sec" 2>/dev/null || echo '?')
+  echo "::group::$t (exit $rc, ${sec}s)" >&2
   cat "$out/$i.log" >&2 || true
   echo "::endgroup::" >&2
   if [ "$rc" = 0 ]; then n=$((n + 1)); else failed+=("$t"); log "FAILED: $t (exit $rc)"; fi

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -143,6 +144,21 @@ func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
 // (fixed case: testdata/rust-flow/src/container_note.rs, map_from_elements).
 func mapMadeOfElements(in *sg.Instr, f found) bool {
 	return in.Callee != nil && in.Callee.Symbol == "std::convert::From::from" && len(in.Dsts) > 0 && isMapType(in.Dsts[0].Type) && foundIsElementOfIndex(nil, f)
+}
+
+// mapMadeOfPairs reports whether the flow is the one of a call that makes a map of a sequence of pairs (Rust's `HashMap::from([(k, v)])`,
+// `.collect::<HashMap<_, _>>()`, `HashMap::from_iter`): what the pairs carry goes to the whole map ("[]" and "[k]", whichever of them
+// is read), as the models of the iterators say only that the result is made of the argument and a read of the keys or of the values
+// finds nothing at the root of the map. The key and the value of a pair are not told apart (an over-approximation, with the note).
+func mapMadeOfPairs(in *sg.Instr, from model.Selector, to model.Selector) bool {
+	if in.Callee == nil || len(in.Dsts) == 0 || !isMapType(in.Dsts[0].Type) || to.Kind != model.SelResult || to.Cell != "" || to.Field != "" || from.Cell != "" {
+		return false
+	}
+	switch in.Callee.Symbol {
+	case "std::convert::From::from", "std::iter::Iterator::collect", "std::iter::FromIterator::from_iter":
+		return true
+	}
+	return false
 }
 
 // isMapType reports whether the type is a map of Rust's std (HashMap, BTreeMap), or a reference to one.
