@@ -11,6 +11,7 @@ func rustVecFromElem(in *sg.Instr) (ids []ir.FuncID, unknown, ok bool) {
 	if !ok {
 		return nil, false, false
 	}
+	// The two are tried by their whole path (rustFnTypeArg wants `::<` right after it), so that `from_elem` does not take `from_elem_global`.
 	typ, ok := rustFnTypeArg(id, "std::vec::from_elem_global")
 	if !ok {
 		if typ, ok = rustFnTypeArg(id, "std::vec::from_elem"); !ok {

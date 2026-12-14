@@ -21,29 +21,10 @@ func TestGraphCallsOfVecThatStdMakes(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "Cargo.toml"), "[package]\nname = \"tv\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
 	write(t, filepath.Join(dir, "Cargo.lock"), "version = 4\n\n[[package]]\nname = \"tv\"\nversion = \"0.1.0\"\n")
-	write(t, filepath.Join(dir, "src", "main.rs"), `struct Low;
-struct High;
-
-impl From<Low> for High {
-    fn from(_e: Low) -> High {
-        High
-    }
-}
-
-#[derive(Clone)]
+	write(t, filepath.Join(dir, "src", "main.rs"), `#[derive(Clone)]
 struct P(i32);
 
-fn step() -> Result<u32, Low> {
-    Err(Low)
-}
-
-fn run() -> Result<u32, High> {
-    let v = step()?;
-    Ok(v)
-}
-
 fn main() {
-    let _ = run();
     let v = vec![P(1); 3];
     let _ = v.len();
 }
@@ -74,7 +55,7 @@ fn main() {
 		}
 	}
 	for _, want := range []string{
-		"src/main.rs:24:13 <tv::P as std::clone::Clone>::clone", // vec! at its invocation
+		"src/main.rs:5:13 <tv::P as std::clone::Clone>::clone", // vec! at its invocation
 	} {
 		if !got[want] {
 			t.Errorf("no call %q; the calls: %v", want, got)

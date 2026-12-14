@@ -52,3 +52,15 @@ func TestRustMemDrop(t *testing.T) {
 		{"a call of something else", rustProg("<a::D as std::ops::Drop>::drop"), "a::f", nil, false, false},
 	})
 }
+
+func TestRustVecFromElem(t *testing.T) {
+	t.Parallel()
+	const clone = "<a::P as std::clone::Clone>::clone"
+	checkRustImplicit(t, rustVecFromElem, []rustImplicitCase{
+		{"from_elem clones with the Clone impl", rustProg(clone), "std::vec::from_elem::<a::P>", []ir.FuncID{clone}, false, true},
+		{"from_elem_global is the same", rustProg(clone), "std::vec::from_elem_global::<a::P>", []ir.FuncID{clone}, false, true},
+		{"a type with no Clone impl in the program", rustProg(), "std::vec::from_elem::<a::P>", nil, false, false},
+		{"an impl written for the type's parameters is not sure which instance", rustProg("<a::P<T> as std::clone::Clone>::clone"), "std::vec::from_elem::<a::P<i64>>", nil, true, true},
+		{"a call of something else", rustProg(clone), "a::f", nil, false, false},
+	})
+}
