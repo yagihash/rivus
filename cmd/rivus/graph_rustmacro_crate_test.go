@@ -1,9 +1,6 @@
 package main
 
 import (
-	"bufio"
-	"bytes"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,23 +48,7 @@ macro_rules! plain {
 	db := filepath.Join(dir, "g.db")
 	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-no-project-rules", "-graph", db)
 	out := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)
-	got := map[string]bool{}
-	sc := bufio.NewScanner(bytes.NewReader(out))
-	for sc.Scan() {
-		var l struct {
-			Site   string `json:"site"`
-			Caller string `json:"caller"`
-			Callee *struct {
-				ID string `json:"id"`
-			} `json:"callee"`
-		}
-		if err := json.Unmarshal(sc.Bytes(), &l); err != nil {
-			t.Fatal(err)
-		}
-		if l.Caller == "app::main" && l.Callee != nil && l.Callee.ID == "lib::step" {
-			got[l.Site] = true
-		}
-	}
+	got := callSites(t, out, "app::main", "lib::step")
 	if !got["lib/src/lib.rs:8:9"] {
 		t.Errorf("no call of step at the body of the macro (lib/src/lib.rs:8:9); the calls of step in main: %v", got)
 	}

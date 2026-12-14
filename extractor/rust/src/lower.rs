@@ -62,11 +62,12 @@ impl<'tcx> Ctx<'tcx> {
         self.files[path].clone()
     }
 
-    /// The position of a call that a macro makes to the code of the project. A macro of another crate (`assert_eq!` calls the `eq` and the
-    /// `fmt` of a derive, `dbg!` the `fmt`) has the span of its own body, in a file of the toolchain (a path outside the root), where the
-    /// project does not call anything: the call is at the invocation. A macro of the project that says `#[collapse_debuginfo(yes)]` has
-    /// the span in the project, and the program says the call was made at the invocation too (`collapsed_callsite`). A macro without the attribute keeps
-    /// the line of its own body, in the same crate or in another crate of the workspace. `pos` when no macro wrote the span. `body` is the span of the function that makes the call.
+    /// The position of a call that a macro makes to the code of the project. A macro of another crate (`assert_eq!` calls the `eq` and
+    /// the `fmt` of a derive, `dbg!` the `fmt`) has the span of its own body, in a file of the toolchain (a path outside the root), where
+    /// the project does not call anything: the call is at the invocation. A macro of the project that says
+    /// `#[collapse_debuginfo(yes)]` has the span in the project, and the program says the call was made at the invocation too
+    /// (`collapsed_callsite`). A macro without the attribute keeps the line of its own body, in the same crate or in another crate of
+    /// the workspace. `pos` when no macro wrote the span. `body` is the span of the function that makes the call.
     pub fn callsite_pos(&mut self, pos: &Pos, span: &Span, body: &Span) -> Pos {
         if pos.is_none() {
             return pos.clone();

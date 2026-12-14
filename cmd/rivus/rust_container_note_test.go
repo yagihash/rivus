@@ -96,10 +96,10 @@ func TestRustContainerNoteOnFixedCases(t *testing.T) {
 	}
 	// a write to the cell of the key that get_mut named, and the write of values_mut to every value, reach a read of a constant key as
 	// what they are: no note (mapaliascells.go)
-	for _, fn := range []string{"alias_same_index", "alias_same_get", "alias_values_mut"} {
+	for _, fn := range []string{"alias_same_index", "alias_same_get", "alias_values_mut", "alias_moved", "alias_iter_mut", "from_map_identity_same"} {
 		found := false
 		for _, f := range rep.Findings {
-			if f.Sink.Func != "rust_flow::map_keys::"+fn {
+			if f.Sink.Func != "rust_flow::map_keys::"+fn && f.Sink.Func != "rust_flow::map_from_pairs::"+fn {
 				continue
 			}
 			found = true

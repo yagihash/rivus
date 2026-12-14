@@ -10,6 +10,8 @@ import (
 // the cell of that key, so a read of the same constant key meets it as it meets any write to that cell, and a read of another
 // constant key does not (mapkeycells.go). get_mut("k") hands out the value of the key "k": the cell of "k". A key that is not a
 // constant stays the whole map, and a read of a constant key then carries the note of mapkeyalias.go.
+// BTreeMap's get_mut and values_mut are not modelled as aliases; when they are, they go into the same branches below (mapAliasCell,
+// aliasedMapCells), so that they are told apart by key the same way.
 const (
 	symMapGetMut    = "std::collections::HashMap::get_mut"
 	symMapValuesMut = "std::collections::HashMap::values_mut"
@@ -25,9 +27,11 @@ func mapAliasCell(in *sg.Instr) string {
 }
 
 // aliasCellLocs are the locations of an alias result that hands out one cell of its argument (mapAliasCell): the result's own, and
-// that cell of the argument's.
+// that cell of the argument's. An argument that is the address of a local cell (`&mut m`) stands for what was stored in the cell, as in
+// aliasLocs: the map that was moved there is the one whose cell is written.
 func (s *state) aliasCellLocs(arg *sg.Value, own []Loc, cell string) []Loc {
-	return append(append([]Loc(nil), own...), suffix(s.locs(arg), cell)...)
+	base := s.locs(arg)
+	return append(append([]Loc(nil), own...), suffix(append(append([]Loc(nil), base...), s.storedInAllocs(base)...), cell)...)
 }
 
 // wholeCellAliases tells where the whole cell of a map may hold a write through an alias, in this function: the maps whose

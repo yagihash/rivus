@@ -1,9 +1,6 @@
 package main
 
 import (
-	"bufio"
-	"bytes"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,23 +52,7 @@ fn main() {
 	db := filepath.Join(dir, "g.db")
 	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-no-project-rules", "-graph", db)
 	out := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)
-	got := map[string]bool{}
-	sc := bufio.NewScanner(bytes.NewReader(out))
-	for sc.Scan() {
-		var l struct {
-			Site   string `json:"site"`
-			Caller string `json:"caller"`
-			Callee *struct {
-				ID string `json:"id"`
-			} `json:"callee"`
-		}
-		if err := json.Unmarshal(sc.Bytes(), &l); err != nil {
-			t.Fatal(err)
-		}
-		if l.Caller == "mc::main" && l.Callee != nil && l.Callee.ID == "mc::step" {
-			got[l.Site] = true
-		}
-	}
+	got := callSites(t, out, "mc::main", "mc::step")
 	for _, want := range []string{"src/main.rs:19:13", "src/main.rs:20:13", "src/main.rs:14:9"} {
 		if !got[want] {
 			t.Errorf("no call of step at %s; the calls of step in main: %v", want, got)
