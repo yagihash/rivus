@@ -74,6 +74,7 @@ func TestRustContainerNoteOnFixedCases(t *testing.T) {
 		{"rust_flow::map_from_pairs::hash_from_key", "rust_flow::map_from_pairs::hash_from_key"},
 		{"rust_flow::map_from_pairs::collect_hash_value", "rust_flow::map_from_pairs::collect_hash_value"},
 		{"rust_flow::map_from_pairs::collect_btree_key", "rust_flow::map_from_pairs::collect_btree_key"},
+		{"rust_flow::map_from_pairs::from_iter_value", "rust_flow::map_from_pairs::from_iter_value"},
 	} {
 		found, noted := false, false
 		for _, f := range rep.Findings {

@@ -3,6 +3,7 @@
 // container_element_imprecision note.
 use crate::{sink, source};
 use std::collections::{BTreeMap, HashMap};
+use std::iter::FromIterator;
 
 pub fn btree_from_value() {
     let m = BTreeMap::from([(1, source())]); // @source(pairs-btree-from-value)
@@ -69,4 +70,9 @@ pub fn collect_hash_clean() {
     let v = vec![(1, 2)];
     let m: HashMap<i64, i64> = v.into_iter().collect();
     sink(*m.values().next().unwrap()); // @sink(none)
+}
+
+pub fn from_iter_value() {
+    let m: HashMap<i64, i64> = HashMap::from_iter(vec![(1, source())]); // @source(pairs-from-iter)
+    sink(*m.values().next().unwrap()); // @sink(pairs-from-iter)
 }
