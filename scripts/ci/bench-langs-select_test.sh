@@ -18,6 +18,15 @@ want '[]' internal/taint/a_test.go cmd/rivus/main_test.go scripts/ci/x_test.go
 want '[]' testdata/go-curated/a.go testdata/zoo-go-pkg/x/y.go testdata/go/cases/a.go testdata/rust-flow/src/lib.rs testdata/zoo-rust-app/a.rs testdata/zoo-dart/a.dart
 want '[]' testdata/ir/a.json testdata/zoo/a testdata/scc/a.go testdata/examples/rules/a.yaml testdata/dogfood/rules.yaml testdata/gcp/a.go
 want '["dart"]' testdata/go/a.go extractor/dart/a.dart
+# a package of one language only
+want '["go"]' internal/frontend/gossa/load.go internal/frontend/goir/ops.go internal/frontend/accept/diff.go internal/callgraph/callgraph.go internal/ssacheck/a.go
+want '["go"]' internal/model/builtin/go-stdlib.yaml internal/model/builtin/go-pure.dead-allow
+want '["dart"]' internal/model/builtin/dart-core.yaml internal/model/builtin/dart-dio.dead-allow
+want '["rust"]' internal/model/builtin/rust-core.yaml
+want '["go","dart"]' internal/frontend/gossa/load.go internal/model/builtin/dart-core.yaml
+# a test file in them runs no bench; a package or file that is not named runs every language
+want '[]' internal/frontend/gossa/load_test.go internal/callgraph/a_test.go
+want '["go","dart","rust"]' internal/frontend/newlang/a.go internal/frontend/a.go internal/irssa/a.go internal/ssabuild/a.go internal/model/builtin/builtin.go internal/model/builtin/other.yaml internal/taint/a.go cmd/rivus/main.go
 # the tests of the measuring, a test with a non-test file, and a testdata directory that is not known: every language
 want '["go","dart","rust"]' scripts/benchcmp/a_test.go scripts/scalecmp/a_test.go
 want '["go","dart","rust"]' internal/a_test.go internal/a.go
