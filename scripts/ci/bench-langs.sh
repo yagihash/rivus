@@ -20,7 +20,9 @@ else
     n=$((n + 1))
     # The measurement with the default flags (the job bench-flow-default and the three items of bench-small) does not run in a pull request, but for the paths here: its
     # baselines (flow-default, and the side flow_default of combos) and what measures it. A change that moves its numbers any other way is seen on main.
+    # doc.go and the tests of benchcmp do not change what it measures: they are not an exception (the language selection below is unchanged).
     case "$p" in
+      scripts/benchcmp/doc.go | scripts/benchcmp/*_test.go) ;;
       scripts/bench/baselines/flow-default/* | scripts/bench/baselines/combos/* | scripts/bench/loosen.json | scripts/ci/bench-flow-default.sh | scripts/ci/bench-small.sh | \
         scripts/ci/bench-combos.sh | scripts/ci/bench-base-mode.sh | scripts/ci/lib.sh | scripts/ci/combo-dirs.sh | scripts/bench/flow.sh | scripts/bench/fetch.sh | scripts/bench/dart-extractor.sh | scripts/bench/rust-lockfiles.sh | make/30-bench.mk | scripts/benchcmp/* | scripts/bench/rivus-bench.version) dflt=1 ;;
     esac

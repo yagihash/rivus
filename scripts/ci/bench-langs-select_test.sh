@@ -54,6 +54,11 @@ fd() { printf '%s\n' "$@" | scripts/ci/bench-langs.sh | sed -n 's/^bench_flow_de
 for p in scripts/bench/baselines/flow-default/go.json scripts/bench/baselines/combos/go.json scripts/ci/bench-flow-default.sh scripts/benchcmp/run.go scripts/bench/flow.sh scripts/bench/fetch.sh make/30-bench.mk; do
   [ "$(fd README.md "$p")" = true ] || die "$p did not run the default flags"
 done
+# doc.go and *_test.go of benchcmp are not an exception; they still run every language
+[ "$(fd scripts/benchcmp/doc.go)" = false ] || die "benchcmp/doc.go ran the default flags"
+[ "$(fd scripts/benchcmp/run_test.go scripts/benchcmp/doc.go)" = false ] || die "benchcmp/*_test.go ran the default flags"
+[ "$(fd scripts/benchcmp/doc.go scripts/benchcmp/run.go)" = true ] || die "benchcmp/run.go with doc.go did not run the default flags"
+[ "$(printf 'scripts/benchcmp/doc.go\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_langs=//p')" = '["go","dart","rust"]' ] || die "benchcmp/doc.go did not run every language"
 [ "$(scripts/ci/bench-langs.sh --all </dev/null | sed -n 's/^bench_flow_default=//p')" = true ] || die "--all did not run the default flags"
 [ "$(scripts/ci/bench-langs.sh </dev/null | sed -n 's/^bench_flow_default=//p')" = true ] || die "an empty list did not run the default flags"
 # A package that the list narrows to one language must not be imported (transitively) by a package that runs every language: a change in it would move
