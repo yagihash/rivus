@@ -80,5 +80,12 @@ env -u RIVUS_DART_EXTRACTOR -u BENCH_CACHE PATH="$t/fb:/usr/bin:/bin" RUNNER_TEM
 grep -qx compiled "$t/flog" || die "the cached extractor of another source was used without a compile"
 grep -qx "scalecmp $t/rt/rivus-bench-cache/dart/rivus-dart" "$t/flog" || die "scalecmp did not get the compiled extractor: $(cat "$t/flog")"
 [ "$("$t/rt/rivus-bench-cache/dart/rivus-dart" --version)" = "rivus_dart rivus.ir/3 source=fakehash" ] || die "the stale extractor is still there"
+# a stale rivus-dart on PATH is not used either: the choice is dart-extractor.sh's alone
+mkdir -p "$t/stale"; cp "$t/rt/rivus-bench-cache/dart/rivus-dart" "$t/stale/rivus-dart"
+printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=oldhash"\n' > "$t/stale/rivus-dart"; chmod +x "$t/stale/rivus-dart"
+rm -rf "$t/rt/rivus-bench-cache"; : > "$t/flog"
+env -u RIVUS_DART_EXTRACTOR -u BENCH_CACHE PATH="$t/stale:$t/fb:/usr/bin:/bin" RUNNER_TEMP="$t/rt" FAKE_LOG="$t/flog" SCALE_CONFIG="$t/dart.json" scripts/ci/scale-watch.sh "$t/j" >/dev/null 2>&1 || die "a Dart config with a stale rivus-dart on PATH failed"
+grep -qx compiled "$t/flog" || die "the rivus-dart on PATH was used without a compile"
+grep -qx "scalecmp $t/rt/rivus-bench-cache/dart/rivus-dart" "$t/flog" || die "scalecmp did not get the extractor of dart-extractor.sh: $(cat "$t/flog")"
 grep -q 'shapes-rust.json' scripts/ci/scale-watch.sh || die "the default config does not have the Rust shapes"
 echo "scale-watch_test: ok" >&2
