@@ -5,7 +5,7 @@
 source "$(dirname "$0")/lib.sh"
 command -v jq >/dev/null || die "jq is needed"
 wf=.github/workflows/ci.yml
-bench_jobs="bench-flow bench-combos bench-flow-default bench-programs bench-axes bench-std"
+bench_jobs="bench-flow bench-combos bench-flow-default bench-small bench-std"
 
 # 1. the bench jobs are skipped by bench_langs / bench_combos only; the `code` filter is not a second judge
 for j in $bench_jobs; do

@@ -19,7 +19,8 @@ ci.yml:
 $ci_pairs
 combo_dirs:
 $cd_pairs"
-# the `part` of the matrix of bench-flow-default is `rows` and every direction there is (per language, minus its exclude): the third list of the directions
+# the `part` of the matrix of bench-flow-default and the parts that the job bench-small keeps (rows, ret, nest: the upload steps named bench-flow-default-${{ matrix.lang }}-<part>) are `rows` and every
+# direction there is (per language, minus its exclude): the third list of the directions
 fd_pairs=$(awk -v ALL="$all_langs" '
   /^  bench-flow-default:/ { j = 1; next }
   j && /^  [a-z-]+:/ { j = 0 }
@@ -29,6 +30,12 @@ fd_pairs=$(awk -v ALL="$all_langs" '
   j && /^ +part: [a-z]+$/ && xl != "" { ex[xl " " $2] = 1; xl = "" }
   END { for (i = 1; i <= nl; i++) for (k = 1; k <= np; k++) if (!((L[i] " " P[k]) in ex)) print L[i] " " P[k] }
 ' .github/workflows/ci.yml | sort -u)
+small=$(awk '/^  bench-small:/ { j = 1; next } j && /^  [a-z-]+:/ { j = 0 } j' .github/workflows/ci.yml)
+grep -q 'lang: \${{ fromJSON(needs\.changes\.outputs\.bench_langs) }}' <<<"$small" || die "the matrix lang of bench-small is not the bench_langs of the job changes"
+for l in $all_langs; do for part in $(sed -n 's/^ *name: bench-flow-default-\${{ matrix.lang }}-\([a-z]*\)$/\1/p' <<<"$small"); do fd_pairs="$fd_pairs
+$l $part"; done; done
+fd_pairs=$(sort -u <<<"$fd_pairs" | sed '/^$/d')
+for n in 'bench-programs-${{ matrix.lang }}' 'bench-axes-${{ matrix.lang }}'; do grep -qxF "          name: $n" <<<"$small" || die "the job bench-small does not keep $n"; done
 fd_want=$(for l in $all_langs; do echo "$l rows"; for d in $(combo_dirs "$l"); do echo "$l $d"; done; done | sort -u)
 [ -n "$fd_pairs" ] || die "no lang and part pair of bench-flow-default was found in ci.yml"
 [ "$fd_pairs" = "$fd_want" ] || die "the matrix of bench-flow-default in ci.yml and combo_dirs differ:

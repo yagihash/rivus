@@ -102,3 +102,16 @@ func TestStdSeqSharedClosureKeepsSinkApart(t *testing.T) {
 		t.Errorf("findings into Clean = %d, want 0", n)
 	}
 }
+
+// The key type of a package whose path has a dot in it (seqstddot): slices.Sorted over maps.Keys is found, and the control
+// (the value is the source) is not.
+func TestStdSeqReadWithDottedPackagePath(t *testing.T) {
+	res := runCaseDeps(t, "seqstddot")
+	got := sinkLines(res)
+	if got["SortedKeys"] != 1 {
+		t.Errorf("findings into SortedKeys = %d, want 1", got["SortedKeys"])
+	}
+	if got["SortedKeysOfValue"] != 0 {
+		t.Errorf("findings into SortedKeysOfValue = %d, want 0", got["SortedKeysOfValue"])
+	}
+}
