@@ -2,6 +2,7 @@ package taint
 
 import (
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -36,10 +37,18 @@ func (s *state) collectPtrStores() {
 	s.ptrStores, s.valStores, s.ptrAlias, s.copyOf, s.capAlias = s.ptrStores[:0], s.valStores[:0], nil, nil, nil
 	hasEnv := s.eng.prog.HasEnv
 	s.appendCalls = s.appendCalls[:0]
+	s.heldCalls = s.heldCalls[:0]
+	heldSeed := false
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {
 			if !hasEnv && in.Op == ir.OpCall && in.Callee != nil && len(in.Dsts) > 0 && builtinName(in) == "append" && len(in.CallArgs()) > 1 && pointerLike(in.CallArgs()[1]) {
 				s.appendCalls = append(s.appendCalls, in)
+			}
+			if hasEnv && !isDartFunc(s.fn.ID) {
+				if isHeldElemCall(in) {
+					s.heldCalls = append(s.heldCalls, in)
+				}
+				heldSeed = heldSeed || seedsHeldElem(in)
 			}
 			var val *sg.Value
 			switch in.Op {
@@ -57,7 +66,7 @@ func (s *state) collectPtrStores() {
 				// an object put into a list or a map (Dart): the cell holds a copy of it, and what a callee writes through the
 				// element is written to the object as well
 				val = in.Args[2]
-				if hasEnv || !s.keepsPointer(val) {
+				if hasEnv && (isDartFunc(s.fn.ID) || !pointerLike(val)) || !hasEnv && !s.keepsPointer(val) {
 					continue
 				}
 			default:
@@ -73,6 +82,9 @@ func (s *state) collectPtrStores() {
 				}
 			}
 		}
+	}
+	if !heldSeed {
+		s.heldCalls = s.heldCalls[:0] // no container of the function holds a pointer
 	}
 	s.collectAliasCalls()
 	s.collectCapMakes()
@@ -186,7 +198,7 @@ const aliasCheckEvery = 4096
 // loops count their steps and look at the clock now and then, like the rest of the function's analysis
 // (-timeout, -func-timeout).
 func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
-	if len(s.ptrStores) == 0 && len(s.appendCalls) == 0 && len(s.valStores) == 0 && len(s.capMakes) == 0 && len(s.aliasCalls) == 0 && len(s.funcLoads) == 0 && len(s.mapLists) == 0 {
+	if len(s.ptrStores) == 0 && len(s.appendCalls) == 0 && len(s.valStores) == 0 && len(s.capMakes) == 0 && len(s.aliasCalls) == 0 && len(s.funcLoads) == 0 && len(s.mapLists) == 0 && len(s.heldCalls) == 0 {
 		return false, true
 	}
 	steps := 0
@@ -260,8 +272,8 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 		}
 	}
 	// a struct stored whole into a cell: the slots inside it are inside the copy
-	for len(s.ptrAlias) > 0 {
-		grew := false
+	for len(s.ptrAlias) > 0 || len(s.heldCalls) > 0 {
+		grew := s.heldElemAliases()
 		for _, in := range s.valStores {
 			srcs := s.locs(storedValue(in))
 			if len(srcs) == 0 {
@@ -310,6 +322,16 @@ func (s *state) pointees(slots []Loc) []Loc {
 	for _, sl := range slots {
 		for t := range s.ptrAlias[sl] {
 			out = append(out, t)
+		}
+		if s.heldElemRust() {
+			// the payload of an Option or a Result that a call took out of a container holds what the container holds
+			for _, sfx := range payloadSteps {
+				if strings.HasSuffix(sl.Path, sfx) {
+					for t := range s.ptrAlias[Loc{sl.Root, strings.TrimSuffix(sl.Path, sfx)}] {
+						out = append(out, t)
+					}
+				}
+			}
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return s.lessLoc(out[i], out[j]) })
