@@ -3,8 +3,9 @@
 #        scripts/ci/bench-langs.sh --all                                       (a push to main, a run by hand: every language)
 # Writes `bench_langs=["go","dart"]` and `bench_combos=[{"lang":"go","dir":"arg"},...]` (the matrix of the job bench-combos: combo_dirs of combo-dirs.sh for each language)
 # in the format of $GITHUB_OUTPUT. The jobs bench-flow, bench-flow-default, bench-programs, bench-axes and bench-combos build their matrix from these.
-# A path that is not tied to one language (the tool, the scripts, the workflow, a testdata directory that no language owns) runs every language: what is not known is run.
-# A path of one language (its extractor, its testdata, its baselines under scripts/bench/baselines/<kind>/<lang>*.json) runs that language only.
+# A path that is not tied to one language (the tool, the scripts, the workflow, a testdata directory that is not known) runs every language: what is not known is run.
+# A test file (cmd, internal, scripts; not scripts/benchcmp and scripts/scalecmp) and the known directories of testdata run no bench: no bench reads them.
+# A path of one language (its extractor, its baselines under scripts/bench/baselines/<kind>/<lang>*.json) runs that language only.
 # An empty list (nothing could be read) runs every language too.
 set -euo pipefail
 source "$(dirname "$0")/combo-dirs.sh"
@@ -21,9 +22,16 @@ else
       extractor/*/README.md) ;; # the README right under an extractor runs no bench (the filters of `changes` leave it out too)
       extractor/dart/*) dart=1 ;;
       extractor/rust/*) rust=1 ;;
-      testdata/dart | testdata/dart/* | testdata/dart-* | testdata/zoo-dart | testdata/zoo-dart/* | testdata/zoo-dart-*) dart=1 ;;
-      testdata/rust | testdata/rust/* | testdata/rust-* | testdata/zoo-rust | testdata/zoo-rust/* | testdata/zoo-rust-*) rust=1 ;;
-      testdata/go | testdata/go/* | testdata/go-* | testdata/zoo-go | testdata/zoo-go/* | testdata/zoo-go-*) go=1 ;;
+      # the tests of a bench's measuring (what it counts and how) are the tool: run everything
+      scripts/benchcmp/* | scripts/scalecmp/*) go=1 dart=1 rust=1 ;;
+      # a test file is not in the rivus binary and not in benchcmp: no bench
+      cmd/*_test.go | internal/*_test.go | scripts/*_test.go) ;;
+      # the fixtures of rivus itself. No bench reads them: the benches run rivus on rivus-bench (scripts/bench/fetch.sh), and the scale watch on what goscalegen and
+      # rivus-bench generate; nothing under scripts/benchcmp, scripts/scalecmp, scripts/ci/bench-*.sh, scripts/ci/scale-watch*.sh or make/ names a testdata directory.
+      # Only the directories that exist are listed: a new one is not known, and runs every language (the last pattern of testdata/*).
+      testdata/dart | testdata/dart/* | testdata/dart-* | testdata/dogfood/* | testdata/examples/* | testdata/gcp/* | testdata/go | testdata/go/* | testdata/go-* | testdata/ir/* | \
+        testdata/rust-* | testdata/scc/* | testdata/scccoarse/* | testdata/zoo/* | testdata/zoo-dart | testdata/zoo-dart/* | testdata/zoo-dart-* | testdata/zoo-go | testdata/zoo-go/* | testdata/zoo-go-* | \
+        testdata/zoo-rust | testdata/zoo-rust/* | testdata/zoo-rust-*) ;;
       scripts/bench/baselines/*/dart*.json) dart=1 ;;
       scripts/bench/baselines/*/rust*.json) rust=1 ;;
       scripts/bench/baselines/*/go*.json) go=1 ;;
