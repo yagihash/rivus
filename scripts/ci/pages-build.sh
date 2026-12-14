@@ -62,14 +62,14 @@ site=${2:?usage: pages-build.sh <artifact directory> <site directory>}
 [ -s "$art/summary.md" ] || die "$art/summary.md is missing or empty"
 command -v jq >/dev/null || die "jq is needed"
 
-rivus_sha=$(sed -n 's/^- rivus: //p' "$art/summary.md" | head -1)
-bench_sha=$(sed -n 's/^- rivus-bench: //p' "$art/summary.md" | head -1)
+rivus_sha=$(sed -n '/^- rivus: /{s///p;q;}' "$art/summary.md")
+bench_sha=$(sed -n '/^- rivus-bench: /{s///p;q;}' "$art/summary.md")
 [ -n "$rivus_sha" ] && [ -n "$bench_sha" ] || die "summary.md has no '- rivus:' or '- rivus-bench:' line"
 
 # The calls (bench-calls.sh): the counts, and the two commits of that measurement, which must be those of the flow (one job measured both).
 for f in calls.tsv calls.json calls-summary.md; do [ -s "$art/$f" ] || die "$art/$f is missing or empty"; done
-calls_rivus=$(sed -n 's/^- rivus: //p' "$art/calls-summary.md" | head -1)
-calls_bench=$(sed -n 's/^- rivus-bench: //p' "$art/calls-summary.md" | head -1)
+calls_rivus=$(sed -n '/^- rivus: /{s///p;q;}' "$art/calls-summary.md")
+calls_bench=$(sed -n '/^- rivus-bench: /{s///p;q;}' "$art/calls-summary.md")
 [ -n "$calls_rivus" ] && [ -n "$calls_bench" ] || die "calls-summary.md has no '- rivus:' or '- rivus-bench:' line"
 [ "$calls_rivus" = "$rivus_sha" ] && [ "$calls_bench" = "$bench_sha" ] || die "the calls were measured at another commit (rivus $calls_rivus, rivus-bench $calls_bench) than the flow ($rivus_sha, $bench_sha): a tracked file changed between the measurement of the flow and the one of the calls (the commit has \"(with changes)\" after it), or the two were not measured in one job"
 tmp=$(mktemp -d "$TMP_DIR/pages-build.XXXXXX")
@@ -80,7 +80,7 @@ jq -c --arg rivus "$calls_rivus" --arg bench "$calls_bench" '
      total: (reduce .[] as $l ({}; reduce ($l | to_entries[]) as $e (.; .[$e.key] = ((.[$e.key] // 0) + $e.value))))}' "$art/calls.json" > "$tmp/calls.json" || die "calls.json cannot be read"
 
 # The flags of rivus analyze of the measurement: the one place is `var rivusFlags` of scripts/benchcmp/run.go.
-rivus_flags=$(sed -n 's/^var rivusFlags = \[\]string{\(.*\)}$/[\1]/p' scripts/benchcmp/run.go | head -1)
+rivus_flags=$(sed -n '/^var rivusFlags = \[\]string{.*}$/{s/^var rivusFlags = \[\]string{\(.*\)}$/[\1]/p;q;}' scripts/benchcmp/run.go)
 jq -e 'type == "array" and length > 0 and all(type == "string")' <<<"$rivus_flags" >/dev/null 2>&1 || die "rivusFlags is not in scripts/benchcmp/run.go"
 
 # The scale watch is not run here (it needs the extractors of Dart and Rust): CI measured it per language (scripts/ci/bench-scale.sh), and pages-merge.sh put the reports

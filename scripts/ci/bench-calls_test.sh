@@ -43,6 +43,9 @@ run ok BENCH_CALLS_REPEAT=1 || { cat "$t/log"; die "a good measurement failed wi
 for m in norows nodart badclass badjson; do
   ! run "$m" || die "$m passed"
 done
+# the unclassified row must be the reason (not the counts of calls.json) and be shown
+! run badclass || die "badclass passed"
+grep -q "not classified" "$t/log" && grep -q "weird" "$t/log" || { cat "$t/log"; die "badclass did not fail for the unclassified row"; }
 ! run differ BENCH_CALLS_REPEAT=1 || die "two different runs passed"
 grep -q 'not deterministic' "$t/log" || { cat "$t/log"; die "no message for two different runs"; }
 grep -q 'go: 2 lines' "$t/out/calls-summary.md" && grep -q 'dart: 1 lines' "$t/out/calls-summary.md" || { cat "$t/out/calls-summary.md"; die "calls-summary.md does not say the languages and the lines compared"; }

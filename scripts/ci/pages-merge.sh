@@ -35,7 +35,7 @@ concat() {
   for d in "$@"; do tail -n +2 "$d/$name" >>"$dest"; done
 }
 # header_sha <summary.md> <label>: the commit a summary says it was measured at
-sha_of() { sed -n "s/^- $2: //p" "$1" | head -1; }
+sha_of() { sed -n "/^- $2: /{s///p;q;}" "$1"; }
 # the header of a summary is up to its second blank line (the title and the list of facts); the body is the rest
 summary_body() { awk 'b >= 2 { print; next } /^$/ { b++ }' "$1"; }
 # merged_summary <output> <title kind> <file>...: the header of the first with all languages, then the body of each
@@ -110,7 +110,7 @@ combo_part() { # <part> <summary.md>: part = intro (up to the flags line), notes
 if [ "${#combos[@]}" -gt 0 ]; then
   first=${combos[0]}/summary.md
   # the intro ends with the flags line; the first job's notes come after it, so the intro is cut there
-  combo_part intro "$first" | awk '{ print } /^- フラグ/ { exit }' >>"$out/summary.md"
+  combo_part intro "$first" | awk '!done { print } /^- フラグ/ { done = 1 }' >>"$out/summary.md"
   for d in "${combos[@]}"; do combo_part notes "$d/summary.md"; done | awk '!seen[$0]++' >>"$out/summary.md"
   echo >>"$out/summary.md"
   combo_part flowhead "$first" >>"$out/summary.md"
