@@ -23,7 +23,7 @@ PIN=${PIN:-"
   TestDartTestsAreNotReadUnlessAsked:0 TestDeterministicCuratedRust:0 TestDeterministicDogfood:4 TestDeterministicGlobalWriters:0
   TestIRSpillGoBigConstantSameResult:0 TestIRSpillReadFailureRust:0 TestIRSpillReadFailureStopsTheRun:0
   TestIRSpillRoundTripPrograms:0 TestMaxMemoryKeepsResult:0 TestPackagesOfTheSameModuleAreTheProject:0
-  TestPassStatsChangeNothing:0 TestPassStatsSummarySizes:2 TestZooCharReadsRust:0 TestAcceptCurated:1
+  TestPassStatsChangeNothing:0 TestPassStatsSummarySizes:3 TestZooCharReadsRust:0 TestAcceptCurated:1
   TestAcceptSpillFunctionValues:1 TestAcceptSpillLoadOrder:1 TestBodyReplacedOfADartPackage:1 TestCharReadInCalleeNote:1
   TestDeterministicParamshare:1 TestGraphFromTheIROfOtherLanguages:1 TestMajorWildcardRowMeetsEveryMajor:1
   TestMemoryLimitExceededKeepsResult:1 TestNarrowedRunIsTheSameEveryTime:1 TestNoBuiltinSourcesSinksSites:1
