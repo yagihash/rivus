@@ -166,17 +166,16 @@ func runStd(list, rivus, bench string, workers int) ([]stdResult, error) {
 		if err := sl.Check(bench); err != nil {
 			return nil, err
 		}
-		if l.Batch != nil {
-			kinds, _ := stdKinds(bench, l.Name)
-			if err := prefetch(rivus, bench, []string{"./stdlib/go/..."}, tmp, workers, func() {
-				for _, k := range kinds {
-					_, _ = stdKind(sl, rivus, bench, k, tmp)
-				}
-			}); err != nil {
-				return nil, fmt.Errorf("%s: std: %w", l.Name, err)
+		kinds, _ := stdKinds(bench, l.Name)
+		if err := prefetchLang(l, batchStdlib, rivus, bench, tmp, workers, func() {
+			for _, k := range kinds {
+				_, _ = stdKind(sl, rivus, bench, k, tmp)
 			}
+		}); err != nil {
+			return nil, fmt.Errorf("%s: std: %w", l.Name, err)
 		}
 		r, err := runStdLang(sl, rivus, bench, tmp, workers)
+		logUnusedPrefetch(l.Name + " std")
 		if err != nil {
 			return nil, fmt.Errorf("%s: std: %w", l.Name, err)
 		}

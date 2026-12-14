@@ -81,17 +81,16 @@ func runAxes(list, rivus, bench string, workers int) ([]axesResult, error) {
 		if err := al.Check(bench); err != nil {
 			return nil, err
 		}
-		if l.Batch != nil {
-			names, _ := axesNames(bench, l.Name)
-			if err := prefetch(rivus, bench, []string{"./axes/go/..."}, tmp, workers, func() {
-				for _, n := range names {
-					_, _ = axesFixture(al, rivus, bench, n, tmp)
-				}
-			}); err != nil {
-				return nil, fmt.Errorf("%s: axes: %w", l.Name, err)
+		names, _ := axesNames(bench, l.Name)
+		if err := prefetchLang(l, batchAxes, rivus, bench, tmp, workers, func() {
+			for _, n := range names {
+				_, _ = axesFixture(al, rivus, bench, n, tmp)
 			}
+		}); err != nil {
+			return nil, fmt.Errorf("%s: axes: %w", l.Name, err)
 		}
 		rows, err := runAxesLang(al, rivus, bench, tmp, workers)
+		logUnusedPrefetch(l.Name + " axes")
 		if err != nil {
 			return nil, fmt.Errorf("%s: axes: %w", l.Name, err)
 		}
