@@ -391,7 +391,7 @@ func (sum *Summary) signature() string {
 		parts = append(parts, "sinkinside")
 	}
 	for _, a := range sum.Aliases {
-		parts = append(parts, "alias", a.Kind, strconv.Itoa(a.Index), a.Path, strconv.Itoa(a.Param), a.TPath)
+		parts = append(parts, "alias", a.Kind, strconv.Itoa(a.Index), a.Path, aliasName(a), a.TPath)
 	}
 	return fingerprint.Hash(parts...)
 }

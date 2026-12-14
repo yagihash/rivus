@@ -2,6 +2,7 @@ package taint
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,7 +26,14 @@ type AliasOut struct {
 	Path  string
 	Param int
 	TPath string
+	// Global is the package variable that an aliasRetGlobal entry points to (Param is not used then).
+	Global *sg.Value
 }
+
+// aliasRetGlobal is the Kind of an AliasOut that says that the result itself is the address of a package variable (`return &G`, or a
+// field of it: TPath): a write through what the caller got is a write to the variable, so it reaches the functions that read the
+// variable, as a write in the function that owns it does. The entry has no parameter: Global is the variable.
+const aliasRetGlobal = "retglobal"
 
 // aliasRet is the Kind of an AliasOut that says that the result itself is a pointer into a parameter: the object that the function
 // hands back is the one that it was given (an element of a list that it looked up, a field that it reads), not a new one. Path is
@@ -48,7 +56,48 @@ func lessAliasOut(a, b AliasOut) bool {
 	if a.Param != b.Param {
 		return a.Param < b.Param
 	}
-	return a.TPath < b.TPath
+	if a.TPath != b.TPath {
+		return a.TPath < b.TPath
+	}
+	switch {
+	case a.Global == nil || b.Global == nil:
+		return a.Global == nil && b.Global != nil
+	default:
+		return a.Global.Less(b.Global)
+	}
+}
+
+// aliasName is what the signature of a summary says of the target of an alias: the parameter, or the package variable.
+func aliasName(a AliasOut) string {
+	if a.Global != nil {
+		return a.Global.Name
+	}
+	return strconv.Itoa(a.Param)
+}
+
+// retGlobalAliases are the aliasRetGlobal entries of this function: the results that are the address of a package variable (or of a
+// field of one). Not an element of a container (`&G[i]`): which element it is is not told here.
+func (s *state) retGlobalAliases() []AliasOut {
+	var out []AliasOut
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op != sg.OpReturn {
+				continue
+			}
+			for i, r := range in.Args {
+				if !pointerLike(r) {
+					continue
+				}
+				for _, l := range s.locs(r) {
+					if l.Root.V == nil || l.Root.V.Kind != sg.KGlobal || strings.Contains(l.Path, "[") {
+						continue
+					}
+					out = append(out, AliasOut{Kind: aliasRetGlobal, Index: i, Global: l.Root.V, TPath: l.Path})
+				}
+			}
+		}
+	}
+	return out
 }
 
 // summaryAliases are the aliases of this function that a caller needs: a cell of a parameter or of what is returned that holds a
@@ -56,10 +105,19 @@ func lessAliasOut(a, b AliasOut) bool {
 // values that stand for the object of a parameter (capSummaryAliases).
 func (s *state) summaryAliases() []AliasOut {
 	if !isDartFunc(s.fn.ID) {
+		var out []AliasOut
 		if s.eng.prog.HasEnv {
-			return s.retSummaryAliases()
+			out = s.retSummaryAliases()
+		} else {
+			out = s.capSummaryAliases()
 		}
-		return s.capSummaryAliases()
+		out = append(out, s.retGlobalAliases()...)
+		sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
+		out = dedupAliases(out)
+		if len(out) > maxAliasOuts {
+			out = out[:maxAliasOuts]
+		}
+		return out
 	}
 	seen := map[AliasOut]bool{}
 	var out []AliasOut
@@ -173,7 +231,7 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 		}
 		argv := append(append([]*sg.Value(nil), in.Args...), bindings...)
 		for _, a := range sum.Aliases {
-			if a.Param >= len(argv) || argv[a.Param] == nil || a.Kind == aliasRet {
+			if a.Param >= len(argv) || argv[a.Param] == nil || a.Kind == aliasRet || a.Kind == aliasRetGlobal {
 				continue
 			}
 			if a.Kind == aliasCap {
@@ -349,9 +407,10 @@ func (s *state) loadCopies() (changed bool) {
 // retAliasLocs are the places that the pointer a call hands back points to, from the summary of the function it calls: the places
 // of the argument that the result is (aliasRet). Nothing when the call is not of one function, or its summary says none.
 func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
-	if !(isDartFunc(s.fn.ID) || s.eng.prog.HasEnv) || in.Callee == nil || !(in.StaticID != "" || len(in.Candidates) == 1) {
+	if in.Callee == nil || !(in.StaticID != "" || len(in.Candidates) == 1) {
 		return nil
 	}
+	params := isDartFunc(s.fn.ID) || s.eng.prog.HasEnv // Go says the variable that a function returns the address of, and no parameter
 	fns, bindings := s.callees(in)
 	if len(fns) != 1 || fns[0].fn == nil {
 		return nil
@@ -363,7 +422,14 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
 	var out []Loc
 	var argv []*sg.Value
 	for _, a := range sum.Aliases {
-		if a.Kind != aliasRet || a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
+		if a.Index >= len(in.Dsts) || in.Dsts[a.Index] != v {
+			continue
+		}
+		if a.Kind == aliasRetGlobal {
+			out = append(out, Loc{Root{V: a.Global}, a.TPath})
+			continue
+		}
+		if a.Kind != aliasRet || !params {
 			continue
 		}
 		if argv == nil {
@@ -411,4 +477,15 @@ func (s *state) elemPointees(slots []Loc) []Loc {
 		return nil // Rust: only a function that puts a `&mut` into a container
 	}
 	return s.pointees(slots)
+}
+
+// dedupAliases drops the repeats of a sorted list.
+func dedupAliases(l []AliasOut) []AliasOut {
+	out := l[:0]
+	for i, a := range l {
+		if i == 0 || a != l[i-1] {
+			out = append(out, a)
+		}
+	}
+	return out
 }
