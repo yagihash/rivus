@@ -31,7 +31,7 @@ check_rows() {
   # a row that is not extra (extra, extra_unprobed) and not static (static_*: a line read from the source, counted apart) is a line of the ground truth that ran; the file has a header line
   need_nonzero "call rows classified" "$(awk -F'\t' 'NR > 1 && $6 != "extra" && $6 != "extra_unprobed" && $6 !~ /^static_/ { n++ } END { print n + 0 }' "$tsv")"
   local bad
-  bad=$(awk -F'\t' -v ok="$classes" 'BEGIN { n = split(ok, a, " "); for (i = 1; i <= n; i++) k[a[i]] = 1 } NR > 1 && !($6 in k) && n++ < 5 { print NR ": " $0 }' "$tsv")
+  bad=$(awk -F'\t' -v ok="$classes" 'BEGIN { n = split(ok, a, " "); for (i = 1; i <= n; i++) k[a[i]] = 1 } NR > 1 && !($6 in k) && shown++ < 5 { print NR ": " $0 }' "$tsv")
   [ -z "$bad" ] || die "calls.tsv has rows that are not classified:
 $bad"
   local l
