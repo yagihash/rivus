@@ -201,7 +201,7 @@ func (s *state) summarize() *Summary {
 				if over {
 					s.guardOverflow = true
 				}
-				elems = append(elems, OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e), KeepShape: (kind == OutResult || kind == OutParam) && e.Kind == Param && s.copiedOnly(Loc{r, p}, e)})
+				elems = append(elems, OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e), KeepShape: (kind == OutResult || kind == OutParam) && e.Kind == Param && s.copiedOnly(Loc{r, p}, e, len(cm[p]) <= maxDynamicKeepCell)})
 			}
 			if len(elems) > 0 {
 				w, merged := widen(elems)
