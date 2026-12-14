@@ -32,9 +32,9 @@ pub fn across_capture() {
     sink(&out); // @sink(across-cap)
 }
 
-// The closure's call is in the other crate, and the extractor lists the closures of the crate it reads only: the call
-// `f(key)` of `shared::call_with_key` has no candidate, so the argument never reaches the closure that holds the sink.
+// The closure's call is in the other crate: the call `f(key)` of `shared::call_with_key` takes the closures of every crate
+// as candidates (the merge of the crates), so the argument reaches the closure that holds the sink.
 pub fn across_key() {
-    let k = shared::Key(source()); // @source(across-key) @miss(silent)
+    let k = shared::Key(source()); // @source(across-key)
     shared::call_with_key(k, |k| sink(&k.0)); // @sink(across-key)
 }

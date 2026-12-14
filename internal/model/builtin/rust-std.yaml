@@ -116,6 +116,9 @@ propagators:
     flows: [{from: args, to: result}]
   - symbol: std::sync::RwLock::new
     flows: [{from: args, to: result}]
+  - symbol: std::sync::OnceLock::get_or_init
+    flows: [{from: args, to: result, alias: true}]
+    calls: [{fn: arg1, ret: result0}]
   - symbol: std::sync::RwLock::read
     flows: [{from: args, to: result, alias: true}]
   - symbol: std::sync::RwLock::write
