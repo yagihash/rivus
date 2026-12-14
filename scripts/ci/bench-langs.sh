@@ -2,7 +2,7 @@
 # Usage: git diff --name-only HEAD^1 HEAD | scripts/ci/bench-langs.sh        (a pull request: the languages whose bench has to run)
 #        scripts/ci/bench-langs.sh --all                                       (a push to main, a run by hand: every language)
 # Writes `bench_langs=["go","dart"]` and `bench_combos=[{"lang":"go","dir":"arg"},...]` (the matrix of the job bench-combos: combo_dirs of combo-dirs.sh for each language)
-# in the format of $GITHUB_OUTPUT. The jobs bench-flow, bench-flow-default, bench-programs, bench-axes and bench-combos build their matrix from these.
+# and `bench_flow_default=true|false` (whether the measurement with the default flags runs; see the comment in the loop), in the format of $GITHUB_OUTPUT. The jobs bench-flow, bench-flow-default, bench-programs, bench-axes and bench-combos build their matrix from these.
 # A path that is not tied to one language (the tool, the scripts, the workflow, a testdata directory that is not known) runs every language: what is not known is run.
 # A test file (cmd, internal, scripts; not scripts/benchcmp and scripts/scalecmp) and the known directories of testdata run no bench: no bench reads them.
 # A path of one language (its extractor, its baselines under scripts/bench/baselines/<kind>/<lang>*.json) runs that language only.
@@ -10,14 +10,20 @@
 set -euo pipefail
 source "$(dirname "$0")/combo-dirs.sh"
 langs_all="go dart rust"
-go=0 dart=0 rust=0 n=0
+go=0 dart=0 rust=0 n=0 dflt=0
 
 if [ "${1:-}" = --all ]; then
-  go=1 dart=1 rust=1 n=1
+  go=1 dart=1 rust=1 n=1 dflt=1
 else
   while IFS= read -r p || [ -n "$p" ]; do
     [ -n "$p" ] || continue
     n=$((n + 1))
+    # The measurement with the default flags (the job bench-flow-default and the three items of bench-small) does not run in a pull request, but for the paths here: its
+    # baselines (flow-default, and the side flow_default of combos) and what measures it. A change that moves its numbers any other way is seen on main.
+    case "$p" in
+      scripts/bench/baselines/flow-default/* | scripts/bench/baselines/combos/* | scripts/bench/loosen.json | scripts/ci/bench-flow-default.sh | scripts/ci/bench-small.sh | \
+        scripts/ci/bench-combos.sh | scripts/ci/bench-base-mode.sh | scripts/ci/lib.sh | scripts/ci/combo-dirs.sh | scripts/benchcmp/* | scripts/bench/rivus-bench.version) dflt=1 ;;
+    esac
     case "$p" in
       extractor/*/README.md) ;; # the README right under an extractor runs no bench (the filters of `changes` leave it out too)
       extractor/dart/*) dart=1 ;;
@@ -44,7 +50,7 @@ else
     esac
   done
   # a list that was empty (a failed `git diff`) is not "nothing changed"
-  if [ "$n" -eq 0 ]; then go=1 dart=1 rust=1; fi
+  if [ "$n" -eq 0 ]; then go=1 dart=1 rust=1 dflt=1; fi
 fi
 
 langs=() sep="" json="["
@@ -66,3 +72,5 @@ done
 combos+="]"
 echo "bench_langs=$json"
 echo "bench_combos=$combos"
+# true on a push to main and a run by hand (--all); in a pull request only when one of the paths above changed
+if [ "$dflt" = 1 ]; then echo "bench_flow_default=true"; else echo "bench_flow_default=false"; fi

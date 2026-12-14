@@ -81,6 +81,10 @@ for n in bench-flow-default-go-rows bench-flow-default-go-nest bench-axes-go ben
   run "$t/a4" "$t/empty" && die "a run without $n passed"
   grep -q "$n" "$t/log" || { cat "$t/log"; die "the failure does not name $n"; }
 done
+# a run of a pull request that did not measure the default flags says so
+rm -rf "$t/a5"; cp -r "$t/a1" "$t/a5"; rm -r "$t"/a5/bench-flow-default-*
+run "$t/a5" "$t/empty" && die "a run with no default-flags artifact passed"
+grep -q 'no bench-flow-default' "$t/log" || { cat "$t/log"; die "the failure does not say the default flags were not measured"; }
 # a name with a control character in an artifact does not reach the log
 cp -r "$t/a1" "$t/a3"
 jq '.flow["go"].contexts |= with_entries(.key |= "c\u001b[31mx")' "$t/a3/bench-combos-go-arg/combos.json" >"$t/c.json" && mv "$t/c.json" "$t/a3/bench-combos-go-arg/combos.json"

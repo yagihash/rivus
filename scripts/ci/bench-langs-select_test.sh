@@ -38,4 +38,13 @@ want '[]' README.md extractor/dart/README.md
 c=$(printf 'extractor/dart/a.dart\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_combos=//p')
 [ "$c" = '[{"lang":"dart","dir":"arg"},{"lang":"dart","dir":"ret"},{"lang":"dart","dir":"xmod"},{"lang":"dart","dir":"async"},{"lang":"dart","dir":"dyn"},{"lang":"dart","dir":"nest"}]' ] || die "combos: $c"
 [ "$(printf 'README.md\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_combos=//p')" = '[]' ] || die "combos of no language"
+# bench_flow_default: false in a pull request unless it changes that measurement; always true for --all and for an empty list
+fd() { printf '%s\n' "$@" | scripts/ci/bench-langs.sh | sed -n 's/^bench_flow_default=//p'; }
+[ "$(fd README.md)" = false ] || die "README.md ran the default flags"
+[ "$(fd .github/workflows/ci.yml scripts/ci/bench-langs.sh)" = false ] || die "ci.yml ran the default flags"
+for p in scripts/bench/baselines/flow-default/go.json scripts/bench/baselines/combos/go.json scripts/ci/bench-flow-default.sh scripts/benchcmp/run.go; do
+  [ "$(fd README.md "$p")" = true ] || die "$p did not run the default flags"
+done
+[ "$(scripts/ci/bench-langs.sh --all </dev/null | sed -n 's/^bench_flow_default=//p')" = true ] || die "--all did not run the default flags"
+[ "$(scripts/ci/bench-langs.sh </dev/null | sed -n 's/^bench_flow_default=//p')" = true ] || die "an empty list did not run the default flags"
 echo "bench-langs-select_test: ok" >&2
