@@ -2,7 +2,7 @@
 # The scripts run under pipefail: a "| head" after a producer that writes more than the pipe holds ends the producer with SIGPIPE (141) and fails the pipe,
 # so the log lines of bench-programs-measure.sh made main red at random. Runs the functions of lib.sh that those log lines call (the scripts use them, so a change
 # of the script's idiom is seen here) on thousands of rows under pipefail, and checks that no script of scripts/ci and scripts/bench puts a head behind a pipe
-# again (but where "|| true" wraps it), nor a "| grep -q" (any flags with q) that closes the pipe at its first match, which breaks the producer the same way (a comment line is not
+# again (but where "|| true" wraps it), nor a grep that closes the pipe at its first match (-q, --quiet, --silent, -m), which breaks the producer the same way (a comment is not
 # checked). Usage: scripts/ci/pipefail-head_test.sh
 source "$(dirname "$0")/lib.sh"
 set -o pipefail
@@ -19,13 +19,17 @@ out=$(first_missed_flow_rows "$t/rows.tsv")
 # default_groups of combo-dirs.sh used to pipe combo_dirs into `grep -q`, which closed the pipe early: the echo failed with a broken pipe and a direction went missing
 source "$(dirname "$0")/combo-dirs.sh"
 for _ in $(seq 100); do [ "$(default_groups rust | tr '\n' ' ')" = "arg xmod async dyn " ] || die "default_groups rust lost a direction under pipefail"; done
-# pipe_closers <files>: the lines where a reader closes the pipe before its producer ends: "| head" and "| grep -q" (-q among other flags too), except "|| true" lines, comments and tests
+# pipe_closers <files>: the lines where a reader closes the pipe before its producer ends: "| head" and a grep that stops at its first match or says nothing (-q among other flags, -E -q,
+# --quiet, --silent, -m N, --max-count), except "|| true" lines, comment lines and tests. A trailing comment (whitespace, then #) is cut off before the match; a "#" glued to a word
+# ("$#", "${#x}") is not taken for one, and a " #" inside a quoted string is, so a closer after it is not seen (a limit of the check).
 pipe_closers() {
-  grep -nE '\| *(head( |$)|grep -[a-zA-Z]*q)' /dev/null "$@" | grep -v '_test\.sh:' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | grep -v '|| true' || true
+  grep -n '' /dev/null "$@" | grep -v '_test\.sh:' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | sed -E 's/[[:space:]]+#.*$//' |
+    grep -E '\| *(head( |$)|grep( +-[^ ]+)* +(-[a-zA-Z]*[qm][a-zA-Z0-9]*|--quiet|--silent|--max-count[= ]?[0-9]*)( |$))' | grep -v '|| true' || true
 }
 # the check itself: it must fail on the shapes that broke, and not on the safe ones
-printf '%s\n' 'a | head -1' 'a | grep -q x' 'a | grep -iq x' 'a | grep -qx x' 'a | grep -q x || true' '# a | grep -q x' 'a | grep -c x' >"$t/shapes.sh"
-[ "$(pipe_closers "$t/shapes.sh" | wc -l | tr -d ' ')" = 4 ] || die "the check does not tell the closing shapes apart: $(pipe_closers "$t/shapes.sh")"
+printf '%s\n' 'a | head -1' 'a | grep -q x' 'a | grep -iq x' 'a | grep -qx x' 'a | grep -E -q x' 'a | grep --quiet x' 'a | grep --silent x' 'a | grep -m1 x' 'a | grep -m 1 x' 'a | grep --max-count=1 x' \
+  'a | grep -q x || true' '# a | grep -q x' 'a | grep -c x' 'a | grep -E x' 'a # | grep -q x' >"$t/shapes.sh"
+[ "$(pipe_closers "$t/shapes.sh" | wc -l | tr -d ' ')" = 10 ] || die "the check does not tell the closing shapes apart: $(pipe_closers "$t/shapes.sh")"
 bad=$(pipe_closers scripts/ci/*.sh scripts/bench/*.sh)
 [ -z "$bad" ] || die "a reader that closes the pipe early (head, grep -q; SIGPIPE under pipefail): $bad"
 echo "pipefail-head_test: ok" >&2
