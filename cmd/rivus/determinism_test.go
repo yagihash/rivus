@@ -305,8 +305,13 @@ func sameEveryTimeIR(t *testing.T, dir string, stream []byte) {
 // fingerprints included): the `functions` count of a run is one more or less from one run to the
 // next (6676 to 6678 in rivus itself, same binary, nothing changed: the wrappers go/ssa makes, not
 // an order of the engine; not looked into. The test hides it on purpose, and says so: when
-// it is fixed, compare `stats` too), and a run that the clock stopped (-timeout, on a loaded
-// machine) is a different analysis, so it is not compared.
+// it is fixed, compare `stats` too).
+//
+// The bodies of the dependencies are read one level deep only (-dep-depth 1): with every body the
+// run takes 7 minutes and never finished inside the clock, so nothing was compared. With it the
+// run ends in well under a minute and its findings are the same as the full run's. A run that does
+// not finish fails the test: an unfinished run is a different analysis, and skipping it would
+// leave the test checking nothing again.
 func TestDeterministicDogfood(t *testing.T) {
 	if testing.Short() {
 		t.Skip("rivus analysed by rivus, many runs: main と週 1 回の CI で実行される(PR は -short)")
@@ -314,35 +319,27 @@ func TestDeterministicDogfood(t *testing.T) {
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
 	var first json.RawMessage
-	finished := 0
-	for _, procs := range []string{"1", "4", ""} {
-		for i := 0; i < 1; i++ {
-			out := analyzeMayStop(t, root, procs, "-rules", "testdata/dogfood/rules.yaml", "-timeout", "120s", "./...")
-			var rep struct {
-				Findings json.RawMessage `json:"findings"`
-				Stats    struct {
-					Converged bool `json:"converged"`
-					TimedOut  bool `json:"timed_out"`
-				} `json:"stats"`
-			}
-			if err := json.Unmarshal(out, &rep); err != nil {
-				t.Fatal(err)
-			}
-			if !rep.Stats.Converged || rep.Stats.TimedOut {
-				t.Logf("GOMAXPROCS=%q run %d did not finish (a loaded machine): not compared", procs, i)
-				continue
-			}
-			finished++
-			if first == nil {
-				first = rep.Findings
-			} else if !bytes.Equal(first, rep.Findings) {
-				t.Fatalf("the findings differ (GOMAXPROCS=%q, run %d)", procs, i)
-			}
+	for _, procs := range []string{"2", "4", ""} {
+		out := analyzeMayStop(t, root, procs, "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", "300s", "./...")
+		var rep struct {
+			Findings json.RawMessage `json:"findings"`
+			Stats    struct {
+				Converged bool `json:"converged"`
+				TimedOut  bool `json:"timed_out"`
+			} `json:"stats"`
 		}
-	}
-	// fewer than two finished runs compared nothing: that is not a pass (R-42)
-	if finished < 2 {
-		t.Skipf("only %d of 3 runs finished (a loaded machine): nothing was compared", finished)
+		if err := json.Unmarshal(out, &rep); err != nil {
+			t.Fatal(err)
+		}
+		if !rep.Stats.Converged || rep.Stats.TimedOut {
+			t.Fatalf("GOMAXPROCS=%q: the run did not finish inside the clock, so nothing can be compared", procs)
+		}
+		t.Logf("GOMAXPROCS=%q: finished, findings %d bytes", procs, len(rep.Findings))
+		if first == nil {
+			first = rep.Findings
+		} else if !bytes.Equal(first, rep.Findings) {
+			t.Fatalf("the findings differ (GOMAXPROCS=%q)", procs)
+		}
 	}
 }
 
