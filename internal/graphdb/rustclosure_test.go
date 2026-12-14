@@ -24,6 +24,8 @@ func TestRustAdapterClosures(t *testing.T) {
 		{"an adapter's method calls the closures of its type", closureProg(),
 			"<std::iter::Filter<std::iter::Map<std::slice::Iter<'_, i32>, {closure@fixture.rs:10:25: 10:28}>, {closure@fixture.rs:15:30: 15:33}> as std::iter::Iterator>::count",
 			[]ir.FuncID{"a::f::{closure#0}", "a::f::{closure#1}"}, false, true},
+		{"an adapter's method that only builds another adapter runs nothing", closureProg(),
+			"<std::iter::Map<std::slice::Iter<'_, i32>, {closure@fixture.rs:10:25: 10:28}> as std::iter::Iterator>::filter::<{closure@fixture.rs:15:30: 15:33}>", nil, false, false},
 		{"a closure that the program does not have", closureProg(),
 			"<std::iter::Map<std::slice::Iter<'_, i32>, {closure@fixture.rs:99:1: 99:4}> as std::iter::Iterator>::count", nil, false, false},
 		{"a closure that is only an argument of the method is not the receiver's", closureProg(),

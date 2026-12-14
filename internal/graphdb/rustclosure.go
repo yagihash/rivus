@@ -18,7 +18,7 @@ func rustAdapterClosures(in *sg.Instr) (ids []ir.FuncID, unknown, ok bool) {
 		return nil, false, false
 	}
 	self, _, found := splitImplHead(id[:strings.LastIndex(id, ">::")+1])
-	if !found {
+	if !found || lazyAdapterMethod(id[strings.LastIndex(id, ">::")+3:]) {
 		return nil, false, false
 	}
 	for _, at := range closurePlaces(self) {
@@ -68,4 +68,18 @@ func closureAt(prog *sg.Program, at string) ir.FuncID {
 		m, _ = closureIndex.LoadOrStore(prog, idx)
 	}
 	return m.(map[string]ir.FuncID)[at]
+}
+
+// lazyAdapterMethod says whether the method (written as it ends an id: `filter::<{closure@..}>`) only builds another adapter from its receiver: it
+// runs nothing, so the closures that the receiver holds are not called by it.
+func lazyAdapterMethod(m string) bool {
+	if i := strings.Index(m, "::<"); i >= 0 {
+		m = m[:i]
+	}
+	switch m {
+	case "map", "filter", "filter_map", "flat_map", "flatten", "inspect", "take_while", "skip_while", "map_while", "scan", "enumerate", "zip",
+		"chain", "rev", "take", "skip", "step_by", "peekable", "cloned", "copied", "fuse", "by_ref", "cycle", "into_iter":
+		return true
+	}
+	return false
 }
