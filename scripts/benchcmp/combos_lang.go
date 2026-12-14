@@ -225,7 +225,9 @@ func rustWorkspace(bench, ws, src string) (string, error) {
 
 // rustLockfile makes the Cargo.lock of the crate in dir: `cargo generate-lockfile --offline` (the crates of the combos have path dependencies only). A
 // variable for the tests.
-var rustLockfile = func(dir string) error {
+var rustLockfile = func(dir string) error { return cachedRustLockfile(dir, cargoLockfile) }
+
+func cargoLockfile(dir string) error {
 	cmd := exec.Command("cargo", "generate-lockfile", "--offline")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
