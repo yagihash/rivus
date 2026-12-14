@@ -177,6 +177,11 @@ fn main() {
     case!("std::iter::Iterator::for_each", RECV, |r| vec![s("RECV")].into_iter().for_each(|x| {
         r.borrow_mut().see(&[x.clone()]);
     }));
+    // the closure is called with the accumulator (`arg1`, the first value) and the element that the receiver holds
+    case!("std::iter::Iterator::fold", [("arg0", "RECV"), ("arg1", "INIT")], |r| vec![s("RECV")].into_iter().fold(s("INIT"), |acc, x| {
+        r.borrow_mut().see(&[acc.clone(), x.clone()]);
+        acc
+    }));
     case!("std::iter::Iterator::any", RECV, |r| vec![s("RECV")].into_iter().any(|x| {
         r.borrow_mut().see(&[x.clone()]);
         false
