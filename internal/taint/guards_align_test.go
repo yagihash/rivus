@@ -1,0 +1,37 @@
+package taint
+
+import (
+	"go/constant"
+	"testing"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// A bool against the int 1 is true only for Rust (switchInt on a bool); in Dart `flag == 1` is always false, so a caller's
+// constant true must not decide it.
+func TestEvalValueBoolAgainstIntByLanguage(t *testing.T) {
+	cases := []struct {
+		name string
+		fn   ir.FuncID
+		want bool
+		ok   bool
+	}{
+		{"rust aligns", "crate::f", true, true},
+		{"dart stays undecided", "package:a/a.dart::f", false, false},
+		{"go stays undecided", "main.f", false, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			flag := &sg.Value{Kind: sg.KConst, Const: &ir.Const{Kind: ir.ConstBool, Value: "true"}}
+			one := &sg.Value{Kind: sg.KConst, Const: &ir.Const{Kind: ir.ConstInt, Value: "1"}}
+			cmp := &sg.Value{Kind: sg.KResult}
+			blk := &sg.Block{Func: &sg.Func{ID: string(c.fn)}}
+			cmp.Instr = &sg.Instr{Op: ir.OpBinop, Block: blk, Args: []*sg.Value{flag, one}, IR: &sg.InstrInfo{Operator: "=="}}
+			v, ok := evalValue(cmp, nil, 0)
+			if ok != c.ok || (ok && constant.BoolVal(v) != c.want) {
+				t.Fatalf("got (%v, %v), want (%v, %v)", v, ok, c.want, c.ok)
+			}
+		})
+	}
+}
