@@ -8,17 +8,22 @@ want() { # <json> <paths...>
   got=$(langs "$@")
   [ "$got" = "$w" ] || die "$*: got $got, want $w"
 }
-want '["go"]' testdata/go-curated/a.go
-want '["go"]' testdata/zoo-go-pkg/x/y.go scripts/bench/baselines/flow/go.json
+want '["go"]' scripts/bench/baselines/flow/go.json
 want '["dart"]' extractor/dart/lib/a.dart
 want '["dart"]' testdata/zoo-dart/a.dart scripts/bench/baselines/combos/dart-ret.json
-want '["rust"]' testdata/rust-flow/src/lib.rs
-want '["rust"]' testdata/zoo-rust-app/a.rs extractor/rust/src/main.rs
-want '["go","rust"]' testdata/go/a.go testdata/rust-flow/a.rs
+want '["rust"]' extractor/rust/src/main.rs
+want '["go","rust"]' scripts/bench/baselines/flow/go.json extractor/rust/a.rs
+# tests and the fixtures that no bench reads: no bench
+want '[]' internal/taint/a_test.go cmd/rivus/main_test.go scripts/ci/x_test.go
+want '[]' testdata/go-curated/a.go testdata/zoo-go-pkg/x/y.go testdata/go/cases/a.go testdata/rust-flow/src/lib.rs testdata/zoo-rust-app/a.rs testdata/zoo-dart/a.dart
+want '[]' testdata/ir/a.json testdata/zoo/a testdata/scc/a.go testdata/examples/rules/a.yaml testdata/dogfood/rules.yaml testdata/gcp/a.go
+want '["dart"]' testdata/go/a.go extractor/dart/a.dart
+# the tests of the measuring, a test with a non-test file, and a testdata directory that is not known: every language
+want '["go","dart","rust"]' scripts/benchcmp/a_test.go scripts/scalecmp/a_test.go
+want '["go","dart","rust"]' internal/a_test.go internal/a.go
+want '["go","dart","rust"]' testdata/new-dir/a.go
 want '["go","dart","rust"]' internal/a/b.go
 want '["go","dart","rust"]' extractor/dart/lib/a.dart internal/a/b.go
-want '["go","dart","rust"]' testdata/ir/a.json
-want '["go","dart","rust"]' testdata/zoo/a
 want '["go","dart","rust"]' scripts/bench/loosen.json
 want '["go","dart","rust"]' .github/workflows/ci.yml
 want '["go","dart","rust"]' pkg/a.go

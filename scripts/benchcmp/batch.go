@@ -82,20 +82,8 @@ func batchedOutputs(lang Lang, rivus, bench, tmp string, fixtures []string, work
 	return outputs, nil
 }
 
-// runBundle is one run of rivus analyze -batch for the fixtures of a bundle.
-func runBundle(rivus, root string, patterns []string, tmp, name string, bundle []string, argsOf func(string) ([]string, error)) (map[string][]byte, error) {
-	spec := batchSpec{Root: root, Patterns: patterns}
-	outDir := filepath.Join(tmp, name)
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return nil, err
-	}
-	for _, f := range bundle {
-		args, err := argsOf(f)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", f, err)
-		}
-		spec.Jobs = append(spec.Jobs, batchJob{Args: args, Output: filepath.Join(outDir, f+".json")})
-	}
+// execBatch is one run of `rivus analyze -batch` for the jobs of spec: it gives the answer of each job, in order (the caller reads the output files).
+func execBatch(rivus string, spec batchSpec, tmp, name string) ([]batchResult, error) {
 	data, err := json.Marshal(spec)
 	if err != nil {
 		return nil, err
@@ -112,24 +100,53 @@ func runBundle(rivus, root string, patterns []string, tmp, name string, bundle [
 		return nil, fmt.Errorf("rivus analyze -batch: %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	var results []batchResult
-	if err := json.Unmarshal(stdout.Bytes(), &results); err != nil || len(results) != len(bundle) {
-		return nil, fmt.Errorf("rivus analyze -batch: the answer is not one entry for each of the %d fixtures: %v", len(bundle), err)
+	if err := json.Unmarshal(stdout.Bytes(), &results); err != nil || len(results) != len(spec.Jobs) {
+		return nil, fmt.Errorf("rivus analyze -batch: the answer is not one entry for each of the %d jobs: %v", len(spec.Jobs), err)
+	}
+	for i, r := range results {
+		if r.Output != spec.Jobs[i].Output {
+			return nil, fmt.Errorf("rivus analyze -batch answered for %q, not %q", r.Output, spec.Jobs[i].Output)
+		}
+	}
+	return results, nil
+}
+
+// jobError is the error of a job that did not finish: the exit code that rivus analyze would have had alone (not 0 is an error, an incomplete analysis too).
+func jobError(r batchResult) error {
+	if r.Exit == 0 {
+		return nil
+	}
+	msg := r.Error
+	if msg == "" {
+		msg = "the analysis is incomplete"
+	}
+	return fmt.Errorf("exit status %d: %s", r.Exit, msg)
+}
+
+// runBundle is one run of rivus analyze -batch for the fixtures of a bundle.
+func runBundle(rivus, root string, patterns []string, tmp, name string, bundle []string, argsOf func(string) ([]string, error)) (map[string][]byte, error) {
+	spec := batchSpec{Root: root, Patterns: patterns}
+	outDir := filepath.Join(tmp, name)
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return nil, err
+	}
+	for _, f := range bundle {
+		args, err := argsOf(f)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		spec.Jobs = append(spec.Jobs, batchJob{Args: args, Output: filepath.Join(outDir, f+".json")})
+	}
+	results, err := execBatch(rivus, spec, tmp, name)
+	if err != nil {
+		return nil, err
 	}
 	out := make(map[string][]byte, len(bundle))
 	for i, f := range bundle {
-		r := results[i]
-		if r.Output != spec.Jobs[i].Output {
-			return nil, fmt.Errorf("%s: rivus analyze -batch answered for %q, not %q", f, r.Output, spec.Jobs[i].Output)
+		if err := jobError(results[i]); err != nil {
+			return nil, fmt.Errorf("%s: rivus analyze: %w", f, err)
 		}
-		if r.Exit != 0 {
-			// the exit code that rivus analyze would have had alone: not 0 is an error, an incomplete analysis too
-			msg := r.Error
-			if msg == "" {
-				msg = "the analysis is incomplete"
-			}
-			return nil, fmt.Errorf("%s: rivus analyze: exit status %d: %s", f, r.Exit, msg)
-		}
-		b, err := os.ReadFile(r.Output)
+		b, err := os.ReadFile(results[i].Output)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", f, err)
 		}

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -165,6 +166,16 @@ func runStd(list, rivus, bench string, workers int) ([]stdResult, error) {
 		if err := sl.Check(bench); err != nil {
 			return nil, err
 		}
+		if l.Batch != nil {
+			kinds, _ := stdKinds(bench, l.Name)
+			if err := prefetch(rivus, bench, []string{"./stdlib/go/..."}, tmp, workers, func() {
+				for _, k := range kinds {
+					_, _ = stdKind(sl, rivus, bench, k, tmp)
+				}
+			}); err != nil {
+				return nil, fmt.Errorf("%s: std: %w", l.Name, err)
+			}
+		}
 		r, err := runStdLang(sl, rivus, bench, tmp, workers)
 		if err != nil {
 			return nil, fmt.Errorf("%s: std: %w", l.Name, err)
@@ -239,8 +250,11 @@ func stdKind(l Lang, rivus, bench, kind, tmp string) ([]StdRow, error) {
 	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
 		return nil, err
 	}
-	args := append(append([]string{"analyze"}, flowFlags()...), "-detail", "summary", "-rules", rulesFile)
-	analysis, err := runRivus(rivus, append(args, l.Args(bench, kind)...)...)
+	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile)
+	analysis, err := analyzeUnit(rivus, append(args, l.Args(bench, kind)...))
+	if errors.Is(err, errPlanned) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("rivus analyze: %w", err)
 	}
