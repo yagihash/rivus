@@ -62,6 +62,7 @@ jobs:
       release: ${{ steps.decide.outputs.release }}
       workflows: ${{ steps.decide.outputs.workflows }}
       bench_langs: ${{ steps.bench.outputs.bench_langs }}
+      bench_combos: ${{ steps.bench.outputs.bench_combos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -209,7 +210,7 @@ jobs:
             echo "release=$release"
             echo "workflows=$workflows"
           } >> "$GITHUB_OUTPUT"
-      # Whether a bench runs is decided here only: the `code` filter above does not gate the bench jobs (their `if` reads bench_langs alone), so the list of paths that run all
+      # Whether a bench runs is decided here only: the `code` filter above does not gate the bench jobs (their `if` reads bench_langs and bench_combos alone), so the list of paths that run all
       # languages and the list that run none are in scripts/ci/bench-langs.sh and nowhere else.
       # The languages whose bench a pull request runs (scripts/ci/bench-langs.sh: the files of one language run that language, the files that are not tied to one run all of them).
       # A push to main and a run by hand run all three. A pull request whose merge commit cannot be read (no two parents) runs all three too.
@@ -700,7 +701,6 @@ jobs:
   # site is built by .github/workflows/pages.yml, on a push to main.
   # One job per language (matrix), so that a language added later does not lengthen the others: each job measures its own language (BENCH_LANGS) and checks the
   # ratchet for it only (`benchcmp ratchet -langs`). A language is added with one line of the matrix (and its tools). pages.yml measures all of them in one job.
-  # The programs and the axes of the language are measured here too (the last steps), as they need the same setup; the combos and the flow with the default flags are in `bench-groups`.
   bench-flow:
     needs: changes
     if: needs.changes.outputs.bench_langs != '[]'
@@ -775,7 +775,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          # the combos of every language are measured by the job `bench-groups`
+          # the combos of every language are measured by the job `bench-combos`
           BENCH_COMBOS: without
           # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): under the sandbox of Linux every one
           # of the 342 builds would start its own sandbox, and the job would run long (measured: 3:24 to 4:45). Nothing else of the job runs untrusted code.
@@ -789,48 +789,6 @@ jobs:
         with:
           name: bench-flow-${{ matrix.lang }}
           path: bench-out
-          if-no-files-found: error
-          retention-days: 3
-      # The programs and the axes of rivus-bench (they were the jobs bench-programs and bench-axes, 1 to 1.5 min each with 20 to 30 s of setup): the same setup as the measurement above,
-      # one step each. A step runs even when the one before failed (`!cancelled()`), so a failed ratchet does not hide the others; the job fails when any of them failed. They write
-      # outside bench-out, which is the artifact of the step Measure.
-      # programs: scripts/ci/bench-programs-measure.sh (benchcmp programs with the flags of the step Measure and with the default flags; the ratchet against scripts/bench/baselines/programs)
-      - name: Measure the programs
-        if: ${{ !cancelled() }}
-        run: scripts/ci/bench-programs-measure.sh bench-programs-out
-        env:
-          # the base commit of a pull request (empty on a push): the script checks that baselines/programs is not worse than the base's
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          # Rust: as the step Measure (the fixtures of rivus-bench are trusted code, so the extractor runs them on the host)
-          RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
-          RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
-      - name: Keep the programs for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-programs-${{ matrix.lang }}
-          path: bench-programs-out
-          if-no-files-found: error
-          retention-days: 3
-      # axes: scripts/ci/bench-axes-measure.sh (benchcmp axes with the flags of the step Measure; the ratchet against scripts/bench/baselines/axes)
-      - name: Measure the axes
-        if: ${{ !cancelled() }}
-        run: scripts/ci/bench-axes-measure.sh bench-axes-out
-        env:
-          # the base commit of a pull request (empty on a push): the script checks that baselines/axes is not worse than the base's
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
-          RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
-      - name: Keep the axes for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-axes-${{ matrix.lang }}
-          path: bench-axes-out
           if-no-files-found: error
           retention-days: 3
       # main (push) only: the scale watch of the language (scripts/ci/bench-scale.sh), here because this job has the toolchain and the extractor of the language and pages.yml
@@ -851,14 +809,107 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # The combos of rivus-bench (scripts/ci/bench-combos-measure.sh: benchcmp combos with the flags of `bench-flow`, and their ratchet against
+  # scripts/bench/baselines/combos): a job of its own, so that `bench-flow` keeps its time (bench-flow (go) was 6 min 38 s with them in it, 2 min 29 s of it
+  # the combos). One job per language that has a ground truth of the combos (Go, Dart, and Rust from rivus-bench v0.8.0) and per direction (`dir`: arg is the
+  # argument direction, ret the return direction of rivus-bench v0.11.0, xmod the callee in another module of v0.18.0 with the contexts xmod and xwork, async the callee reached through await, then, listen and await for of v0.19.0 for Dart and, of v0.20.0, the contexts go, chan and wg for Go and, of v0.21.0, thread, mpsc and scope for Rust): bench-combos (go)
+  # took 6 min 5 s with the first two, and the return direction of Rust (v0.13.0) will add
+  # to it. Each job measures and checks its direction only (BENCH_COMBOS_DIR); together they check what the one job checked. Same condition and same setup as `bench-flow`.
+  bench-combos:
+    needs: changes
+    if: needs.changes.outputs.bench_combos != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      # the languages and directions that scripts/ci/bench-langs.sh gives (combo_dirs of combo-dirs.sh for each language selected): a language whose files did not change in a pull request is not here
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.bench_combos) }}
+    env:
+      BENCH_LANGS: ${{ matrix.lang }}
+      BENCH_COMBOS_DIR: ${{ matrix.dir }}
+      DART_SDK: 3.14.2 # the same as the job `bench-flow`
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - if: matrix.lang == 'dart'
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: ${{ env.DART_SDK }}
+      # Rust (matrix.lang == 'rust' only): the same pinned nightly and the same built extractor as the job `test`, with the same cache keys (a pull request only restores,
+      # a push to main saves). The extractor is named by RIVUS_RUST_EXTRACTOR in the step Measure.
+      - name: Cache the pinned nightly
+        id: rustup
+        if: matrix.lang == 'rust'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.rustup/toolchains
+          key: rustup-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}
+      - name: Install the pinned nightly
+        if: matrix.lang == 'rust'
+        run: scripts/ci/test.sh rust-install
+      - name: Save the pinned nightly
+        if: matrix.lang == 'rust' && github.event_name != 'pull_request' && steps.rustup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.rustup/toolchains
+          key: ${{ steps.rustup.outputs.cache-primary-key }}
+      - name: Hash of the source of the Rust extractor
+        id: rusthash
+        if: matrix.lang == 'rust'
+        run: scripts/ci/test.sh rust-hash
+      - name: Restore the built Rust extractor
+        id: rustexe
+        if: matrix.lang == 'rust'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: rustexe-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}-${{ steps.rusthash.outputs.hash }}
+      - name: Build the Rust extractor
+        if: matrix.lang == 'rust' && steps.rustexe.outputs.cache-hit != 'true'
+        run: scripts/ci/test.sh rust-build
+      - name: Check the built Rust extractor before it is cached
+        if: matrix.lang == 'rust' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true'
+        run: scripts/ci/test.sh rust-verify
+      - name: Save the built Rust extractor
+        if: matrix.lang == 'rust' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: ${{ steps.rustexe.outputs.cache-primary-key }}
+      - name: Measure
+        run: scripts/ci/bench-combos-measure.sh bench-out/combos
+        env:
+          # the base commit of a pull request (empty on a push): bench-combos.sh checks that baselines/combos is not worse than the base's
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          # Rust: as the job `bench-flow` (the fixtures of rivus-bench are trusted code, so the extractor runs them on the host)
+          RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
+          RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
+      # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
+      # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
+      - name: Keep the measurement for Pages
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-combos-${{ matrix.lang }}-${{ matrix.dir }}
+          path: bench-out/combos
+          if-no-files-found: error
+          retention-days: 3
 
-  # The combos of rivus-bench (scripts/ci/bench-combos-measure.sh: benchcmp combos with the flags of `bench-flow`, and their ratchet against scripts/bench/baselines/combos) and the
-  # flow of values with the default flags (scripts/ci/bench-flow-default.sh: the rows and the combos without -numeric-taint, and their ratchets against baselines/flow-default and
-  # the side flow_default of baselines/combos). They were 13 jobs per language of 1 to 5 min each, and every job spent 20 to 30 s on the checkout, the toolchain and the extractor; the
-  # runners of the account are limited, so a short job waited as long as it ran. Now a job is one `group` of scripts/ci/bench-groups.sh (about 6 to 8 min): it runs the items of
-  # the group one after the other (scripts/ci/bench-group.sh), each into a directory of its own, and keeps each as the artifact that item had before (the names Pages reads).
-  # An item that fails does not stop the ones after it; the job fails when any failed. Same condition and same setup as `bench-flow`.
-  bench-groups:
+  # The measurement of the flow of values with the default flags (without -numeric-taint; scripts/ci/bench-flow-default.sh): a job of its own, so that `bench-flow`
+  # keeps its time (it was 9 min with this measurement in it). Same condition and same setup as `bench-flow`.
+  # One job per language and part, as `bench-flow` and `bench-combos`: `rows` measures the rows and checks baselines/flow-default, a direction (arg, ret, ...) measures its combos and checks the side
+  # flow_default of baselines/combos for that direction (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PART). Each part checks its own ratchet, as the one job did; ci-ok needs every cell.
+  bench-flow-default:
     needs: changes
     if: needs.changes.outputs.bench_langs != '[]'
     runs-on: ubuntu-latest
@@ -869,8 +920,103 @@ jobs:
       fail-fast: false
       matrix:
         lang: ${{ fromJSON(needs.changes.outputs.bench_langs) }}
-        # the groups of scripts/ci/bench-groups.sh (bench_groups): each measures several directions of the combos and parts of the flow with the default flags, one after the other
-        group: [g1, g2, g3, g4, g5]
+        # a direction of the combos each (the ones of the job bench-combos; scripts/ci/combo-dirs.sh); rows, ret and nest are in the job bench-small
+        part: [arg, xmod, async, dyn]
+    env:
+      BENCH_LANGS: ${{ matrix.lang }}
+      BENCH_DEFAULT_PART: ${{ matrix.part }}
+      DART_SDK: 3.14.2 # the same as the job `bench-flow`
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - if: matrix.lang == 'dart'
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: ${{ env.DART_SDK }}
+      # Rust (matrix.lang == 'rust' only): the same pinned nightly and the same built extractor as the job `test`, with the same cache keys (a pull request only restores,
+      # a push to main saves). The extractor is named by RIVUS_RUST_EXTRACTOR in the step Measure.
+      - name: Cache the pinned nightly
+        id: rustup
+        if: matrix.lang == 'rust'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.rustup/toolchains
+          key: rustup-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}
+      - name: Install the pinned nightly
+        if: matrix.lang == 'rust'
+        run: scripts/ci/test.sh rust-install
+      - name: Save the pinned nightly
+        if: matrix.lang == 'rust' && github.event_name != 'pull_request' && steps.rustup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.rustup/toolchains
+          key: ${{ steps.rustup.outputs.cache-primary-key }}
+      - name: Hash of the source of the Rust extractor
+        id: rusthash
+        if: matrix.lang == 'rust'
+        run: scripts/ci/test.sh rust-hash
+      - name: Restore the built Rust extractor
+        id: rustexe
+        if: matrix.lang == 'rust'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: rustexe-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}-${{ steps.rusthash.outputs.hash }}
+      - name: Build the Rust extractor
+        if: matrix.lang == 'rust' && steps.rustexe.outputs.cache-hit != 'true'
+        run: scripts/ci/test.sh rust-build
+      - name: Check the built Rust extractor before it is cached
+        if: matrix.lang == 'rust' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true'
+        run: scripts/ci/test.sh rust-verify
+      - name: Save the built Rust extractor
+        if: matrix.lang == 'rust' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: extractor/rust/target/debug/rivus-rust
+          key: ${{ steps.rustexe.outputs.cache-primary-key }}
+      - name: Measure
+        run: scripts/ci/bench-flow-default.sh bench-out/default
+        env:
+          # the base commit of a pull request (empty on a push): the script checks that baselines/flow-default is not worse than the base's
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): under the sandbox of Linux every one
+          # of the 342 builds would start its own sandbox, and the job would run long (measured: 3:24 to 4:45). Nothing else of the job runs untrusted code.
+          RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
+          RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
+      # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
+      # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
+      - name: Keep the measurement for Pages
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-flow-default-${{ matrix.lang }}-${{ matrix.part }}
+          path: bench-out/default
+          if-no-files-found: error
+          retention-days: 3
+
+  # The cells of about a minute (they were jobs of their own, each with 20 to 30 s of checkout, toolchain and extractor on top): the rows, `ret` and `nest` of the flow of values with the
+  # default flags (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PART), the programs of rivus-bench (scripts/ci/bench-programs-measure.sh) and the axes (scripts/ci/bench-axes-measure.sh), one
+  # job per language: scripts/ci/bench-small.sh runs them one after the other, each into a directory of its own, and checks the ratchet of each as the job of its own did. An item that fails does not
+  # stop the ones after it; the job fails when any failed, and when an item wrote no output. The cells of 3 to 6 minutes stay jobs of their own (bench-combos, and the other parts of bench-flow-default).
+  # Each item is kept as the artifact it had (the names Pages reads). Same condition and same setup as `bench-flow`.
+  bench-small:
+    needs: changes
+    if: needs.changes.outputs.bench_langs != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: ${{ fromJSON(needs.changes.outputs.bench_langs) }}
     env:
       BENCH_LANGS: ${{ matrix.lang }}
       DART_SDK: 3.14.2 # the same as the job `bench-flow`
@@ -928,126 +1074,60 @@ jobs:
           path: extractor/rust/target/debug/rivus-rust
           key: ${{ steps.rustexe.outputs.cache-primary-key }}
       - name: Measure
-        run: scripts/ci/bench-group.sh "$BENCH_GROUP" group-out
+        run: scripts/ci/bench-small.sh small-out
         env:
-          BENCH_GROUP: ${{ matrix.group }}
           # the base commit of a pull request (empty on a push): the scripts check that the baselines are not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          # Rust: as the job `bench-flow` (the fixtures of rivus-bench are trusted code, so the extractor runs them on the host)
+          # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-flow`. Nothing else of the job runs untrusted code.
           RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
           RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
       # pages.yml builds the site from the artifacts of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps them too, even when the
-      # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh. Each item has a step of its own with a fixed name: only the items of this group have a directory
-      # (hashFiles is empty for the others), and an item that measured nothing is not uploaded, so pages-merge.sh fails for the missing artifact.
-      - name: Keep combos arg for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') && hashFiles('group-out/combos-arg/**') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-combos-${{ matrix.lang }}-arg
-          path: group-out/combos-arg
-          if-no-files-found: error
-          retention-days: 3
-      - name: Keep combos ret for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') && hashFiles('group-out/combos-ret/**') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-combos-${{ matrix.lang }}-ret
-          path: group-out/combos-ret
-          if-no-files-found: error
-          retention-days: 3
-      - name: Keep combos xmod for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') && hashFiles('group-out/combos-xmod/**') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-combos-${{ matrix.lang }}-xmod
-          path: group-out/combos-xmod
-          if-no-files-found: error
-          retention-days: 3
-      - name: Keep combos async for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') && hashFiles('group-out/combos-async/**') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-combos-${{ matrix.lang }}-async
-          path: group-out/combos-async
-          if-no-files-found: error
-          retention-days: 3
-      - name: Keep combos dyn for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') && hashFiles('group-out/combos-dyn/**') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-combos-${{ matrix.lang }}-dyn
-          path: group-out/combos-dyn
-          if-no-files-found: error
-          retention-days: 3
-      - name: Keep combos nest for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') && hashFiles('group-out/combos-nest/**') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-combos-${{ matrix.lang }}-nest
-          path: group-out/combos-nest
-          if-no-files-found: error
-          retention-days: 3
-      - name: Keep default rows for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') && hashFiles('group-out/default-rows/**') != '' }}
+      # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh. An item with no output fails the step above and, here, `if-no-files-found: error`.
+      - name: Keep rows for Pages
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-flow-default-${{ matrix.lang }}-rows
-          path: group-out/default-rows
+          path: small-out/default-rows
           if-no-files-found: error
           retention-days: 3
-      - name: Keep default arg for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') && hashFiles('group-out/default-arg/**') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-flow-default-${{ matrix.lang }}-arg
-          path: group-out/default-arg
-          if-no-files-found: error
-          retention-days: 3
-      - name: Keep default ret for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') && hashFiles('group-out/default-ret/**') != '' }}
+      - name: Keep ret for Pages
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-flow-default-${{ matrix.lang }}-ret
-          path: group-out/default-ret
+          path: small-out/default-ret
           if-no-files-found: error
           retention-days: 3
-      - name: Keep default xmod for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') && hashFiles('group-out/default-xmod/**') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-flow-default-${{ matrix.lang }}-xmod
-          path: group-out/default-xmod
-          if-no-files-found: error
-          retention-days: 3
-      - name: Keep default async for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') && hashFiles('group-out/default-async/**') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-flow-default-${{ matrix.lang }}-async
-          path: group-out/default-async
-          if-no-files-found: error
-          retention-days: 3
-      - name: Keep default dyn for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') && hashFiles('group-out/default-dyn/**') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: bench-flow-default-${{ matrix.lang }}-dyn
-          path: group-out/default-dyn
-          if-no-files-found: error
-          retention-days: 3
-      - name: Keep default nest for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') && hashFiles('group-out/default-nest/**') != '' }}
+      - name: Keep nest for Pages
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-flow-default-${{ matrix.lang }}-nest
-          path: group-out/default-nest
+          path: small-out/default-nest
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep programs for Pages
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-programs-${{ matrix.lang }}
+          path: small-out/programs
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep axes for Pages
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-axes-${{ matrix.lang }}
+          path: small-out/axes
           if-no-files-found: error
           retention-days: 3
 
   # The standard-library functions of rivus-bench (stdlib/<lang>: one call of one std function per fixture, at the version of scripts/bench/rivus-bench.version; scripts/ci/bench-std-measure.sh: benchcmp std with the flags
-  # of `bench-flow`, and its ratchet against scripts/bench/baselines/std): a job of its own, so that `bench-flow` keeps its time. One job for every language (Go takes seconds; Dart and Rust need their extractors, built or restored here as in `bench-flow`; a language whose fixtures are not in the checkout is reported as having no ground truth).
+  # of `bench-flow`, and its ratchet against scripts/bench/baselines/std): a job of its own, so that `bench-flow` keeps its time. One job for every language (Go takes seconds; Dart and Rust need their extractors, built or restored here as in `bench-small`; a language whose fixtures are not in the checkout is reported as having no ground truth).
   bench-std:
     needs: changes
     if: needs.changes.outputs.bench_langs != '[]'
@@ -1057,7 +1137,7 @@ jobs:
       contents: read
     env:
       BENCH_LANGS: go,dart,rust
-      DART_SDK: 3.14.2 # the same as the job `bench-flow`
+      DART_SDK: 3.14.2 # the same as the jobs `bench-flow` and `bench-small`
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1069,7 +1149,7 @@ jobs:
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: ${{ env.DART_SDK }}
-      # Rust: the same pinned nightly and the same built extractor as the jobs `test` and `bench-flow`, with the same cache keys (a pull request only restores, a push to main saves).
+      # Rust: the same pinned nightly and the same built extractor as the jobs `test` and `bench-small`, with the same cache keys (a pull request only restores, a push to main saves).
       - name: Cache the pinned nightly
         id: rustup
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1112,7 +1192,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-flow`. Nothing else of the job runs untrusted code.
+          # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-small`. Nothing else of the job runs untrusted code.
           RIVUS_UNSAFE_HOST_EXEC: '1'
           RIVUS_RUST_EXTRACTOR: ${{ github.workspace }}/extractor/rust/target/debug/rivus-rust
       # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
@@ -1174,7 +1254,7 @@ jobs:
   # when they passed or were skipped (nothing that a test reads changed). A job added above has to be added here.
   ci-ok:
     if: always()
-    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, release-pr, check-actions-security, bench-flow, bench-groups, bench-std, script-tests]
+    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, release-pr, check-actions-security, bench-flow, bench-combos, bench-flow-default, bench-small, bench-std, script-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

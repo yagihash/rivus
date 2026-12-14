@@ -34,4 +34,8 @@ want '[]' README.md extractor/dart/README.md
 # nothing could be read: every language
 [ "$(scripts/ci/bench-langs.sh </dev/null | sed -n 's/^bench_langs=//p')" = '["go","dart","rust"]' ] || die "an empty list did not run every language"
 [ "$(scripts/ci/bench-langs.sh --all </dev/null | sed -n 's/^bench_langs=//p')" = '["go","dart","rust"]' ] || die "--all did not run every language"
+# the combos: the directions of combo-dirs.sh for the selected languages only
+c=$(printf 'extractor/dart/a.dart\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_combos=//p')
+[ "$c" = '[{"lang":"dart","dir":"arg"},{"lang":"dart","dir":"ret"},{"lang":"dart","dir":"xmod"},{"lang":"dart","dir":"async"},{"lang":"dart","dir":"dyn"},{"lang":"dart","dir":"nest"}]' ] || die "combos: $c"
+[ "$(printf 'README.md\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_combos=//p')" = '[]' ] || die "combos of no language"
 echo "bench-langs-select_test: ok" >&2
