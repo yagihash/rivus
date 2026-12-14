@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,6 +57,32 @@ func analyzeUnit(rivus string, args []string) ([]byte, error) {
 		return o.out, o.err
 	}
 	return runRivus(rivus, append([]string{"analyze"}, args...)...)
+}
+
+// prefetchLang is prefetch for the language l and the measurement kind: the one decision of whether l is batched (Lang.Batch) and over what. It does nothing
+// for a language that cannot be batched.
+func prefetchLang(l Lang, kind, rivus, bench, tmp string, workers int, plan func()) error {
+	if l.Batch == nil {
+		return nil
+	}
+	root, patterns := l.Batch(bench, kind)
+	return prefetch(rivus, root, patterns, tmp, workers, plan)
+}
+
+// prefetchLog is where logUnusedPrefetch writes.
+var prefetchLog io.Writer = os.Stderr
+
+// logUnusedPrefetch says how many of the analyses that the batches made were not asked for by the measurement as planned (they were run alone, or are not
+// used): the answer is the same, only slower, so it is not an error. It forgets them, so that the next measurement starts clean.
+func logUnusedPrefetch(what string) {
+	w := prefetchLog
+	units.mu.Lock()
+	n := len(units.done)
+	units.done = map[string]unitOut{}
+	units.mu.Unlock()
+	if n > 0 {
+		fmt.Fprintf(w, "benchcmp: %s: %d analyses of the batches were not used as planned (the measurement asked for others, which ran alone)\n", what, n)
+	}
 }
 
 // prefetch runs the analyses that plan asks for (it is the measurement, run once with the analyses noted) by batches of `rivus analyze -batch` over the

@@ -200,7 +200,9 @@ func TestBatchDirectoryAboveThePatterns(t *testing.T) {
 	outFile := filepath.Join(dir, "root.out.json")
 	spec, _ := json.Marshal(map[string]any{"root": dir, "patterns": []string{"./fx/..."}, "jobs": []map[string]any{{"args": args, "output": outFile}}})
 	specFile := filepath.Join(dir, "batch.json")
-	os.WriteFile(specFile, spec, 0o644)
+	if err := os.WriteFile(specFile, spec, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if out, err := exec.Command(binary, "analyze", "-batch", specFile).CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
@@ -210,5 +212,56 @@ func TestBatchDirectoryAboveThePatterns(t *testing.T) {
 	}
 	if n := len(withoutClocks(t, got)["findings"].([]any)); n != 1 {
 		t.Errorf("findings in the batch: %d, want the 1 that the run alone has", n)
+	}
+}
+
+func TestBatchRejectsDataAfterTheJSON(t *testing.T) {
+	t.Parallel()
+	dir, _ := batchModule(t)
+	for _, tail := range []string{" {}", " ]", " }", " 1"} {
+		specFile := filepath.Join(dir, "batch.json")
+		if err := os.WriteFile(specFile, []byte(`{"root": "`+dir+`", "patterns": ["./..."], "jobs": []}`+tail), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(binary, "analyze", "-batch", specFile).CombinedOutput(); err == nil || !strings.Contains(string(out), "after the JSON") {
+			t.Errorf("tail %q: want an error about data after the JSON, got %v\n%s", tail, err, out)
+		}
+	}
+}
+
+// The -max-memory of one job is not the limit of the next one.
+func TestBatchMemoryLimitDoesNotLeakToTheNextJob(t *testing.T) {
+	t.Parallel()
+	dir, _ := batchModule(t)
+	mk := func(extra ...string) []string {
+		return append([]string{"-no-builtin-sources-sinks", "-no-project-rules", "-detail", "summary", "-rules", filepath.Join(dir, "c.rules.yaml"), "-C", filepath.Join(dir, "fx", "c")}, extra...)
+	}
+	o1, o2 := filepath.Join(dir, "m1.json"), filepath.Join(dir, "m2.json")
+	spec, _ := json.Marshal(map[string]any{"root": dir, "patterns": []string{"./fx/..."}, "jobs": []map[string]any{
+		{"args": mk("-max-memory", "3GiB"), "output": o1}, {"args": mk(), "output": o2}}})
+	specFile := filepath.Join(dir, "batch.json")
+	if err := os.WriteFile(specFile, spec, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(binary, "analyze", "-batch", specFile)
+	cmd.Env = append(os.Environ(), "GOMEMLIMIT=")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	limit := func(f string) (float64, string) {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := withoutClocks(t, b)["summary"].(map[string]any)
+		v, _ := s["memory_limit_bytes"].(float64)
+		src, _ := s["memory_limit_source"].(string)
+		return v, src
+	}
+	if v, src := limit(o1); v != 3*1024*1024*1024 || src != "flag" {
+		t.Errorf("job 1: %v %s", v, src)
+	}
+	if v, src := limit(o2); v == 3*1024*1024*1024 || src == "flag" {
+		t.Errorf("job 2 kept the limit of job 1: %v %s", v, src)
 	}
 }
