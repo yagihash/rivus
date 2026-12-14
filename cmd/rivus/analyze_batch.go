@@ -95,11 +95,10 @@ func runBatchJob(j batchJob, session *gossa.Session) batchResult {
 	// the memory limit and the GC percent that one job sets (-max-memory) are not the next job's: each run decides its
 	// own from the process as it started
 	limit := debug.SetMemoryLimit(-1)
-	gc := debug.SetGCPercent(-1)
-	debug.SetGCPercent(gc)
+	gc := gcSave()
 	defer func() {
 		debug.SetMemoryLimit(limit)
-		debug.SetGCPercent(gc)
+		gcRestore(gc)
 	}()
 	var buf bytes.Buffer
 	err := analyzeArgs(j.Args, &buf, flag.ContinueOnError, session)

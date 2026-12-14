@@ -7,7 +7,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"runtime/debug"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/report"
@@ -165,11 +164,10 @@ func gogcFor(limit int64) int {
 // tuneGC makes the collector keep less garbage than its default. The analysis
 // holds a few GB of live data on a large program, and the default (let the heap
 // double before a collection) doubled the peak; half costs almost no time.
-// GOGC set in the environment wins. applyMemoryLimit makes it stronger for a low memory limit (gogcFor).
+// GOGC set in the environment wins. applyMemoryLimit makes it stronger for a low memory limit (gogcFor). While the live
+// heap is small the collector is weaker (gcfloor.go).
 func tuneGC() {
-	if os.Getenv("GOGC") == "" {
-		debug.SetGCPercent(gogcDefault)
-	}
+	startGC()
 }
 
 // oldIsolationFlags are the flags of the container, which went with the container. They are not kept as other names: a
