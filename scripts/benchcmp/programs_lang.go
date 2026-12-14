@@ -213,6 +213,7 @@ func rustProgWorkspace(bench, tmp string) (string, error) {
 		}
 	}
 	progWS.Store(crates)
+	logLockCacheStats(os.Stderr)
 	return ws, nil
 }
 

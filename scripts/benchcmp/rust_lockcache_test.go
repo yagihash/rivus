@@ -10,7 +10,9 @@ func TestCachedRustLockfile(t *testing.T) {
 	root := t.TempDir()
 	write := func(rel, body string) {
 		p := filepath.Join(root, rel)
-		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -38,5 +40,38 @@ func TestCachedRustLockfile(t *testing.T) {
 	b, _ := os.ReadFile(filepath.Join(root, "b/Cargo.lock"))
 	if string(a) != string(b) {
 		t.Errorf("b's lock %q is not a copy of a's %q", b, a)
+	}
+}
+
+func TestManifestClosureKey(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, body string) {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("rt/Cargo.toml", "[package]\nname = \"rt\"\n")
+	// [[bin]] and [lib] paths are source files, not crates: the key exists and does not depend on them
+	write("bin/Cargo.toml", "[package]\nname = \"p\"\n[[bin]]\nname = \"p\"\npath = \"driver.rs\"\n[lib]\npath = \"src/x.rs\"\n")
+	if manifestClosureKey(filepath.Join(root, "bin")) == "" {
+		t.Error("a crate with [[bin]] path has no key")
+	}
+	// a path dependency is followed: its manifest is part of the key, and a missing one gives ""
+	write("dep/Cargo.toml", "[package]\nname = \"d\"\n[dependencies]\nrt = { path = \"../rt\" }\n[[bin]]\npath = \"driver.rs\"\n")
+	k1 := manifestClosureKey(filepath.Join(root, "dep"))
+	if k1 == "" {
+		t.Fatal("a crate with a path dependency has no key")
+	}
+	write("rt/Cargo.toml", "[package]\nname = \"rt2\"\n")
+	if k2 := manifestClosureKey(filepath.Join(root, "dep")); k2 == k1 {
+		t.Error("the key did not change with the manifest of the dependency")
+	}
+	write("sub/Cargo.toml", "[package]\nname = \"s\"\n[dependencies.rt]\npath = \"../gone\"\n")
+	if k := manifestClosureKey(filepath.Join(root, "sub")); k != "" {
+		t.Error("a missing path dependency should give an empty key")
 	}
 }

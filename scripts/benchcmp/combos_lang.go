@@ -220,6 +220,7 @@ func rustWorkspace(bench, ws, src string) (string, error) {
 			return "", err
 		}
 	}
+	logLockCacheStats(os.Stderr)
 	return ws, nil
 }
 
