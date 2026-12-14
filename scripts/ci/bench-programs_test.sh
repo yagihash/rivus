@@ -6,7 +6,7 @@
 source "$(dirname "$0")/lib.sh"
 t=$(mktemp -d "$TMP_DIR/bench-programs-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
-go build -o "$t/benchcmp" ./scripts/benchcmp
+test_benchcmp "$t/benchcmp"
 programs() { # programs <match>: a programs.json with one program of go measured
   printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":[],"flow":{"go":{"programs":{"p":{"rows":3,"classes":{"match":%s,"silent_miss":1},"reasons":{}}},"total":{"rows":3,"classes":{},"reasons":{}}}},"calls":{"go":{"programs":{"p":{"lines":2,"edge":2}},"total":{"lines":2,"edge":2,"extra":1}}},"out_of_scope":{"go":0}}\n' "$1"
 }

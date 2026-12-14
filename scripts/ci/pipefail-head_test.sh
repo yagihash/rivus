@@ -1,22 +1,21 @@
 #!/usr/bin/env bash
 # The scripts run under pipefail: a "| head" after a producer that writes more than the pipe holds ends the producer with SIGPIPE (141) and fails the pipe,
-# so the log lines of bench-programs-measure.sh made main red at random. Checks that the first-N idioms used instead give 0 for thousands of lines, and that
-# no script of scripts/ci and scripts/bench puts a head behind a pipe again (but where "|| true" wraps it). Usage: scripts/ci/pipefail-head_test.sh
+# so the log lines of bench-programs-measure.sh made main red at random. Runs the functions of lib.sh that those log lines call (the scripts use them, so a change
+# of the script's idiom is seen here) on thousands of rows under pipefail, and checks that no script of scripts/ci and scripts/bench puts a head behind a pipe
+# again (but where "|| true" wraps it). Usage: scripts/ci/pipefail-head_test.sh
 source "$(dirname "$0")/lib.sh"
 set -o pipefail
-big() { awk 'BEGIN { for (i = 1; i <= 20000; i++) printf "g\t%d\t3\t4\t5\textra\t7\t8\t9\t10\ttrue\t12\tsilent_miss\t14\t15\t16\t17\n", i }'; }
 t=$(mktemp -d "$TMP_DIR/pipefail-head-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
-big >"$t/rows.tsv"
-# the two commands of bench-programs-measure.sh's log
-out=$(awk -F'\t' -v c=extra '$6 == c && n++ < 60' "$t/rows.tsv"; echo "rc=$?")
-[ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 61 ] || die "the first 60 rows were not given"
-out=$(awk -F'\t' -v OFS='\t' '$11 == "true" && ($13 == "silent_miss" || $13 == "uncertain_miss") && n++ < 80 { print $1, $4, $9, $10, $13, $17 }' "$t/rows.tsv")
+awk 'BEGIN { for (i = 1; i <= 20000; i++) printf "g\t%d\t3\t4\t5\textra\t7\t8\t9\t10\ttrue\t12\tsilent_miss\t14\t15\t16\t17\n", i }' >"$t/rows.tsv"
+# the way the script uses them: in a group whose output goes on, under pipefail
+out=$({ first_calls_rows extra "$t/rows.tsv"; echo "rc=$?"; })
+[ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 61 ] || die "the first 60 rows were not given: $out"
+[ "$(printf '%s\n' "$out" | tail -1)" = "rc=0" ] || die "first_calls_rows did not end with 0"
+out=$(first_missed_flow_rows "$t/rows.tsv")
 [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 80 ] || die "the first 80 rows were not given"
-[ "$(printf '%s\n' "$out" | head -1)" = "$(printf 'g\t4\t9\t10\tsilent_miss\t17')" ] || die "the columns changed"
-# find -quit and sed q behind a large producer
-find "$t" -type f -size +0 -print -quit | grep -q . || die "find -quit found nothing"
-sed -n '/^g/{s///p;q;}' "$t/rows.tsv" >/dev/null || die "sed q failed under pipefail"
+[ "$(printf '%s\n' "$out" | sed -n 1p)" = "$(printf 'g\t4\t9\t10\tsilent_miss\t17')" ] || die "the columns changed"
 # a source that has a head behind a pipe
 bad=$(grep -nE '\| *head( |$)' scripts/ci/*.sh scripts/bench/*.sh | grep -v '_test\.sh:' | grep -v '|| true' || true)
 [ -z "$bad" ] || die "a head behind a pipe (SIGPIPE under pipefail): $bad"
+echo "pipefail-head_test: ok" >&2

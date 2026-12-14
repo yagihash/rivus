@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Finds a ratchet failure of the bench before the push: it runs the same scripts as the jobs of CI and fails the same way. Usage:
 #   scripts/bench/precheck.sh [-l go,dart,rust] [-p flow,combos] [-d arg,ret,...] [output directory (default: bench-out/precheck)]
-# -l  languages (default: the ones scripts/ci/bench-langs.sh picks from the files this branch changed against origin/main, as the pull request's CI does)
+# -l  languages (default: the ones scripts/ci/bench-langs.sh picks from the files this branch changed against origin/main, as the pull request's CI does; the measurement
+#     runs on the working tree, so the uncommitted changes (and new files that are not ignored) count too)
 # -p  parts (default flow,combos): flow runs scripts/ci/bench-flow.sh (the flow of values and the calls, ratchets baselines/flow and baselines/calls; the job bench-flow),
 #     combos runs scripts/ci/bench-combos-measure.sh once per direction (ratchet baselines/combos; the jobs bench-combos)
 # -d  directions of the combos (default: every one that CI measures for the language, combo-dirs.sh)
-# $BASE_SHA is the merge base with origin/main, so "the baseline must not be worse than the base's" is checked as in a pull request.
+# $BASE_SHA is the merge base with origin/main (fetched first; when the fetch fails it warns and goes on with the origin/main it has), so "the baseline must not be worse than the base's" is checked as in a pull request.
 # A part that fails does not stop the others; the exit status is 1 when any failed. Not covered: bench-std, bench-programs, bench-axes, bench-flow-default (their own scripts in scripts/ci/).
 # A ratchet that says "better than the baseline" is fixed by the command it prints (benchcmp ... -update, or `make bench-baseline`), in the same commit.
-# On macOS it also makes up for what a sandbox or an old Command Line Tools lacks (it changes nothing on Linux, and nothing that is already set):
-# `make` is `gmake`, cargo and rustc come from rustup with the pinned nightly, DEVELOPER_DIR and SDKROOT point to the Command Line Tools' MacOSX.sdk (its newest SDK's
+# On macOS it also makes up for what a sandbox or an old Command Line Tools lacks (it changes nothing on Linux; of the variables it sets only when they are empty):
+# `make` is always `gmake` when gmake exists (the scripts call `make`, and /usr/bin/make may be stopped or too old; a working make is replaced too), cargo and rustc come from rustup with the pinned nightly, DEVELOPER_DIR and SDKROOT point to the Command Line Tools' MacOSX.sdk (its newest SDK's
 # .tbd files are not read by its ld). The Rust extractor (RIVUS_RUST_EXTRACTOR) and RIVUS_UNSAFE_HOST_EXEC=1 are yours to set, as for bench-flow.
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -30,10 +31,12 @@ done
 shift $((OPTIND - 1))
 out=${1:-bench-out/precheck}
 
+git fetch -q origin main 2>/dev/null || echo "precheck: warning: could not fetch origin/main; the base may be older than CI's" >&2
 base=$(git merge-base origin/main HEAD 2>/dev/null || true)
 if [ -z "$langs" ]; then
   if [ -n "$base" ]; then
-    sel=$(git diff --name-only "$base" HEAD | scripts/ci/bench-langs.sh)
+    # the working tree against the base (committed, staged and unstaged changes), and the files git does not track yet
+    sel=$({ git diff --name-only "$base"; git ls-files --others --exclude-standard; } | scripts/ci/bench-langs.sh)
   else
     sel=$(scripts/ci/bench-langs.sh --all)
   fi

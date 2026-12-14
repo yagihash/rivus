@@ -5,7 +5,7 @@
 source "$(dirname "$0")/lib.sh"
 t=$(mktemp -d "$TMP_DIR/bench-std-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
-go build -o "$t/benchcmp" ./scripts/benchcmp
+test_benchcmp "$t/benchcmp"
 stdjson() { # stdjson <match>: a std.json with one kind of go measured, dart with no ground truth
   printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":["dart"],"flow":{"go":{"kinds":{"strings":{"total":{"rows":3,"classes":{}},"carries":{"whole":{"rows":3,"classes":{"match":%s,"silent_miss":1}}}}},"total":{"total":{"rows":3,"classes":{}},"carries":{}}}}}\n' "$1"
 }
