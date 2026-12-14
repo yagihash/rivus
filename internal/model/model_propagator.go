@@ -304,6 +304,11 @@ type Selector struct {
 	// the keys of a map, `to: "recv[]"` to its values, as an index_store of a keyed element does; `to: "result[]"` to the values
 	// of the map that the call returns).
 	Cell string
+	// KeyArg is, for `argN[argM]`, the position of the argument M that names the key: the cell is the one of that key where the
+	// argument is a constant (a string or an integer literal) of a map, and any key ("[]") where it is not. KeyArg is M+1 (0: none),
+	// and Cell is "[]". Where the position holds no map (a Vec that the same generic model is applied to), the whole position is
+	// meant, as with no cell.
+	KeyArg int
 }
 
 // ContentSuffix is how a model names the content step of a destination, and ContentStep is the step it
@@ -319,6 +324,9 @@ const (
 // (`resultN` too), a cell of a collection that the flow writes to (Selector.Cell). A result's cell is what a function that
 // copies a map gives back: the values of its argument as the values of the result, the keys as the keys.
 func ParseDest(s string) (Selector, error) {
+	if sel, ok, err := parseKeyedCell(s); ok {
+		return sel, err
+	}
 	for _, cell := range []string{"[k]", "[]"} {
 		if base, ok := strings.CutSuffix(s, cell); ok {
 			sel, err := ParseSelector(base)
@@ -344,6 +352,9 @@ func ParseDest(s string) (Selector, error) {
 // collection (Selector.Cell). Only the `from` of a flow that is not an alias reads a cell; every other place that names a
 // position (`calls:`, a destination) takes ParseSelector, which refuses one.
 func ParseSource(s string) (Selector, error) {
+	if sel, ok, err := parseKeyedCell(s); ok {
+		return sel, err
+	}
 	for _, cell := range []string{"[k]", "[]"} {
 		if base, ok := strings.CutSuffix(s, cell); ok {
 			sel, err := ParseSelector(base)
@@ -355,6 +366,22 @@ func ParseSource(s string) (Selector, error) {
 		}
 	}
 	return ParseSelector(s)
+}
+
+// parseKeyedCell parses `argN[argM]` (Selector.KeyArg). ok is false where s is not of that form.
+func parseKeyedCell(s string) (sel Selector, ok bool, err error) {
+	i := strings.IndexByte(s, '[')
+	if i < 0 || !strings.HasSuffix(s, "]") || !strings.HasPrefix(s[i+1:], "arg") {
+		return Selector{}, false, nil
+	}
+	base, err1 := ParseSelector(s[:i])
+	key, err2 := ParseSelector(s[i+1 : len(s)-1])
+	if err1 != nil || err2 != nil || base.Kind != SelArg || base.All || key.Kind != SelArg || key.All {
+		return Selector{}, true, fmt.Errorf("invalid cell %q (argN[argM] names the cell of the key that argM is, of the map argN)", s)
+	}
+	base.Cell = "[]"
+	base.KeyArg = key.Index + 1
+	return base, true, nil
 }
 
 // ParseSelector parses "recv", "arg0", "args", "result", "result1", "results".

@@ -254,8 +254,9 @@ propagators:
     calls: [{fn: arg1, with: [arg0], ret: result0}]
   - symbol: std::result::Result::as_ref
     flows: [{from: args, to: result}]
+  # arg0[arg1] is the cell of the key where arg0 is a map and arg1 a constant, and the whole of arg0 where it is no map
   - symbol: std::ops::Index::index
-    flows: [{from: args, to: result, alias: true, keep_shape: true}]
+    flows: [{from: "arg0[arg1]", to: result, keep_shape: true}, {from: arg1, to: result, alias: true, keep_shape: true}]
   - symbol: std::ops::IndexMut::index_mut
     flows: [{from: args, to: result, alias: true}]
   - symbol: std::ops::Try::branch
@@ -335,12 +336,14 @@ propagators:
     flows: [{from: args, to: result}]
   - symbol: std::vec::Vec::clone
     flows: [{from: args, to: result}]
-  # A map keeps its keys in the cell arg0[k] and its values in arg0[] (insert writes them): get, remove and values read the
-  # values, keys reads the keys, iter reads both. The receiver is arg0 here (self_first), so the cell is named on arg0.
+  # A map keeps its keys in the cell arg0[k] and its values in arg0[] (insert writes them): get and remove read the value of the key,
+  # values the values of all, keys the keys, iter both. `arg0[arg1]` is the cell of the key that arg1 is where it is a constant (a
+  # string or an integer literal: the value under another key is not read), and any key where it is not (mapkeycells.go). The
+  # receiver is arg0 here (self_first), so the cell is named on arg0.
   - symbol: std::collections::HashMap::get
-    flows: [{from: "arg0[]", to: result}]
+    flows: [{from: "arg0[arg1]", to: result}]
   - symbol: std::collections::HashMap::remove
-    flows: [{from: "arg0[]", to: result}]
+    flows: [{from: "arg0[arg1]", to: result}]
   - symbol: std::collections::HashMap::values
     flows: [{from: "arg0[]", to: result}]
   - symbol: std::collections::HashMap::keys
@@ -421,10 +424,9 @@ propagators:
     flows: [{from: arg1, to: arg0}]
   - symbol: std::vec::Vec::append
     flows: [{from: arg1, to: arg0}]
-  # The key goes to the cell of the keys and the value to the cell of the values. What is put under one key is still read from
-  # every key (the cells are not per key), so rivus-bench's clone_other, insert_other and retain_const rows stay false positives.
+  # The key goes to the cell of the keys and the value to the cell of its key.
   - symbol: std::collections::HashMap::insert
-    flows: [{from: arg1, to: "arg0[k]"}, {from: arg2, to: "arg0[]"}]
+    flows: [{from: arg1, to: "arg0[k]"}, {from: arg2, to: "arg0[arg1]"}]
   - symbol: std::io::Stdin::read_line
     flows: [{from: arg0, to: arg1}]
   - symbol: std::io::Read::read_to_string

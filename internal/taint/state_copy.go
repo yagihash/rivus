@@ -13,7 +13,15 @@ func (s *state) copyLoc(src, dst Loc, w func(f found) *why) {
 // leaves them out (withParams false): it gives them to the root of the result instead, because the caller's cells below a view of the
 // parameter are not known here.
 func (s *state) copyLocParams(src, dst Loc, w func(f found) *why, withParams bool) {
+	s.copyLocFiltered(src, dst, w, withParams, nil)
+}
+
+// copyLocFiltered is copyLocParams that leaves out what skip says of the path of the cell it was found in (nil: nothing).
+func (s *state) copyLocFiltered(src, dst Loc, w func(f found) *why, withParams bool, skip func(path string) bool) {
 	for _, f := range s.collect(src) {
+		if skip != nil && skip(f.Cell.Path) {
+			continue
+		}
 		if s.order != nil && s.unseenAtRead(f) {
 			continue
 		}

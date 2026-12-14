@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -15,8 +16,9 @@ import (
 // key: a key that is not a constant, a range, a whole copy) to the cells is the one of "[k]" (segCompat): each sees the other, so
 // a write under an unknown key still reaches the read of a constant key. The map's own keys stay in "[k]" (a letter).
 //
-// Go and Dart: the instruction says Keyed, and the key is a constant of the function (sg.KConst). Rust has its own cells for the
-// keys of a HashMap, which this does not touch.
+// Go and Dart: the instruction says Keyed, and the key is a constant of the function (sg.KConst). Rust: a model names the cell
+// (`arg0[arg1]`, model.Selector.KeyArg) and the key is a constant that the argument copies; the cell of the keys of the map stays
+// "[k]" and a key that is not a constant is "[]".
 
 // keySegPrefix starts the segment of a constant key of a map.
 const keySegPrefix = "[="
@@ -101,4 +103,56 @@ func copyKeepsKeyCell(d Loc, from string) Loc {
 		return d
 	}
 	return Loc{d.Root, d.Path[:len(d.Path)-len("[]")] + seg}
+}
+
+// modelCell is the cell that a model's selector names at the value v for a write (a destination), "" for the whole position. `argN[argM]`
+// (Selector.KeyArg) is the cell of the constant key that argM is, or any key ("[]") where it is not constant; where v is no map (the
+// same generic model is applied to a Vec or to a container of the project) it names the whole position, as the model did before the cell.
+func (s *state) modelCell(cc *callCtx, sel model.Selector, v *sg.Value) string {
+	if sel.KeyArg == 0 {
+		return sel.Cell
+	}
+	if !isMapType(v.Type) || sel.KeyArg-1 >= len(cc.args) {
+		return ""
+	}
+	if seg := constKeySeg(throughCopies(cc.args[sel.KeyArg-1])); seg != "" {
+		return seg
+	}
+	return sel.Cell
+}
+
+// readCell is where a flow reads what its source names at the value v (locs are the locations of v), and what of it to leave out
+// (skip, nil: nothing, over the path of the cell it was found in). A source with a key (`argN[argM]`, Selector.KeyArg) of a map reads the whole
+// map but the keys of it and the values under the other constant keys: a write through an alias of the whole map (the value that
+// get_mut, values_mut and iter_mut hand out) lands beside the cells, not in one, and may be a write to this key. The cells of the
+// other sources are suffixed to each location, as before.
+func (s *state) readCell(cc *callCtx, sel model.Selector, v *sg.Value, locs []Loc) ([]Loc, func(rel string) bool) {
+	if sel.KeyArg == 0 {
+		if sel.Cell != "" {
+			return suffix(locs, sel.Cell), nil
+		}
+		return locs, nil
+	}
+	if !isMapType(v.Type) {
+		return locs, nil
+	}
+	own := ""
+	if sel.KeyArg-1 < len(cc.args) {
+		own = constKeySeg(throughCopies(cc.args[sel.KeyArg-1]))
+	}
+	return locs, func(path string) bool {
+		for i := 0; i < len(path); {
+			seg, end := segAt(path, i)
+			if seg == "[k]" || (own != "" && isKeySeg(seg) && seg != own) {
+				return true
+			}
+			i = end
+		}
+		return false
+	}
+}
+
+// keyIsUnknown reports whether the key argument that sel names is not a constant.
+func (s *state) keyIsUnknown(cc *callCtx, sel model.Selector) bool {
+	return sel.KeyArg-1 >= len(cc.args) || constKeySeg(throughCopies(cc.args[sel.KeyArg-1])) == ""
 }

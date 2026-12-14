@@ -310,41 +310,56 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			}
 		}
 		var src, capSrc []found
+		wholeMap := false // a map is copied whole into the result: each key keeps its cell (mapkeycells.go)
 		var keep []Loc
-		var viaIndex *sg.Instr // the index call that a model stands for, whose result a source is (state_notes.go)
+		var keepSkip func(path string) bool // what the copy of the shape leaves out (readCell)
+		var viaIndex *sg.Instr              // the index call that a model stands for, whose result a source is (state_notes.go)
 		for _, v := range s.selectVals(cc, from) {
 			if c := indexModelCall(v); c != nil {
 				viaIndex = c
 			}
 			if fl.KeepShape && o == nil && to.Kind == model.SelResult {
-				l := s.locs(v)
-				if from.Cell != "" {
-					l = suffix(l, from.Cell)
-				}
+				l, skip := s.readCell(cc, from, v, s.locs(v))
 				views := elemViews(l)
+				if skip != nil {
+					// the map is read whole but what readCell leaves out: the view of "[]" of it is no view of an element (it would say
+					// that the elements are not told apart)
+					views = views[:len(views)-len(l)]
+				}
 				keep = append(keep, views...)
 				// what the caller holds in the parameter is not known here, so its shape cannot be kept: it goes to the
 				// root of the result, as without keep_shape
 				for _, f := range s.flatten(l) {
-					if f.E.Kind == Param {
+					if f.E.Kind == Param && (skip == nil || !skip(f.Cell.Path)) {
 						src = append(src, f)
 					}
 				}
+				keepSkip = skip
 				continue
 			}
 			l := s.locs(v)
-			if from.Cell != "" {
-				l = suffix(l, from.Cell)
-			}
+			l, skip := s.readCell(cc, from, v, l)
 			if fl.Channel {
 				l = s.throughHandle(l)
 			}
 			fs := s.flatten(l)
+			if skip != nil {
+				kept := fs[:0:0]
+				for _, f := range fs {
+					if !skip(f.Cell.Path) {
+						kept = append(kept, f)
+					}
+				}
+				fs = kept
+			}
 			if s.order != nil && s.bodilessStaticCall(cc.in) {
 				// the call reads the cells of the function that it is given the address of where it is (cellorder.go: addressStays)
 				fs = s.unseenAtCall(fs, cc.in)
 			}
 			src = append(src, fs...)
+			if from.Cell == "" && to.Kind == model.SelResult && isMapType(v.Type) {
+				wholeMap = true
+			}
 			if o == nil {
 				capSrc = append(capSrc, s.heldCaps(l)...)
 			}
@@ -381,7 +396,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			}
 			for _, d := range rs {
 				for _, sl := range keep {
-					s.copyLocParams(sl, d, hop, false)
+					s.copyLocFiltered(sl, d, hop, false, keepSkip)
 				}
 			}
 		}
@@ -401,7 +416,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		}
 		// a cell written to the same kind of cell (`arg0[] -> result[]`, `arg0[k] -> result[k]`: a copy of a container) keeps the
 		// elements apart as they were: it adds no container_element_imprecision, which says that they are not told apart
-		sameCell := to.Cell != "" && from.Cell == to.Cell
+		sameCell := to.Cell != "" && from.Cell == to.Cell && from.KeyArg == to.KeyArg
 		var dsts []Loc
 		if to.Kind == model.SelResult {
 			if to.All {
@@ -428,14 +443,14 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 						here[i].Path = pathJoin(here[i].Path, model.ContentStep)
 					}
 				}
-				if to.Cell != "" {
+				if toCell := s.modelCell(cc, to, v); toCell != "" {
 					if pointsToContainerVar(s, v) {
 						// a pointer to a variable that holds the container (a Rust `&mut`, a Go `&m` of a slice or a map): the value of the
 						// variable is what the pointer points to ("/*"), and a move, an assignment or a read of the variable (load, store)
 						// reads only that, so a cell written beside it would be left behind
-						here = append(suffix(here, to.Cell), suffix(suffix(here, "*"), to.Cell)...)
+						here = append(suffix(here, toCell), suffix(suffix(here, "*"), toCell)...)
 					} else {
-						here = suffix(here, to.Cell)
+						here = suffix(here, toCell)
 					}
 				}
 				dsts = append(dsts, here...)
@@ -451,8 +466,13 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			s.putHeldCaps(d, capSrc, "propagated by "+cc.sym, cc.in, mref, approx, to.Cell != "" && !sameCell)
 			for _, f := range src {
 				d := d
-				if sameCell && from.Cell == "[]" && !strings.Contains(s.fn.ID, "::") {
+				if sameCell && from.Cell == "[]" {
 					d = copyKeepsKeyCell(d, f.Cell.Path) // a copy of a map keeps the cell of each constant key (mapkeycells.go)
+				}
+				if wholeMap && to.Cell == "" {
+					if seg := valueKeySeg(f.Cell.Path); seg != "" {
+						d = Loc{d.Root, pathJoin(d.Path, seg)}
+					}
 				}
 				elems := []Elem{s.carried(f)}
 				kind := "propagated by " + cc.sym
@@ -470,8 +490,11 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 						wm = s.withCutNote(wm, f.Cell.Root, f.E.Path(), -1, "read")
 					}
 					wm.setModel(mref)
-					if (viaIndex != nil && foundIsElement(f)) || mapMadeOfElements(cc.in, f) {
+					if (viaIndex != nil && foundIsElementOfIndex(viaIndex, f)) || mapMadeOfElements(cc.in, f) {
 						wm = s.withContainerNote(wm, "/[]", "", "") // any element of what the index call handed back
+					}
+					if from.KeyArg != 0 && s.keyIsUnknown(cc, from) && strings.Contains(f.Cell.Path, "/"+keySegPrefix) {
+						wm = s.withContainerNote(wm, "/[]", "", "") // a key that is not a constant finds the value of any constant key
 					}
 					if to.Cell != "" && !sameCell {
 						wm = s.withContainerNote(wm, "", f.Cell.Path, d.Path) // written to a cell of a map: the elements are not told apart
