@@ -1,0 +1,121 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	"github.com/yagihash/rivus/internal/frontend/gossa"
+)
+
+// A batch is many `rivus analyze` runs of directories that are in one Go module, in one process: `go list` and the type
+// check of the standard library, which are most of the time of one run on a small package, are done once for all of them
+// (gossa.Session). Each run is the run it would be alone: its own flags, rules, analysis and report; what the directories
+// share is the loaded packages, and nothing the analysis makes (a flow cannot pass from one directory to another). The
+// report of each is the one that its own run prints, byte for byte but for the times and the memory.
+//
+// rivus analyze -batch FILE, FILE being
+//
+//	{"root": "/path/of/the/module", "patterns": ["./fixtures/go/..."],
+//	 "jobs": [{"args": ["-rules", "r.yaml", "-C", "fixtures/go/a"], "output": "a.json"}, ...]}
+//
+// root and patterns are what is loaded once. args are the arguments of one `rivus analyze` and output is the file that its
+// standard output is written to (replaced in one step, so that a run again leaves the same file). A job whose directory is
+// not under the load, or whose flags make another load (-tests, -no-deps), is loaded by itself: slower, the same answer.
+// What is printed is a JSON list, one entry per job, in order: {"output", "exit", "error"}; exit is the exit code that the
+// run would have had (0 or 4, an analysis that did not finish: its report is written all the same), and error says why a job
+// that has no report (exit 1) failed. A failed job does not stop the others. The exit of the batch is 0 when the list was made.
+type batchFile struct {
+	Root     string     `json:"root"`
+	Patterns []string   `json:"patterns"`
+	Jobs     []batchJob `json:"jobs"`
+}
+
+type batchJob struct {
+	Args   []string `json:"args"`
+	Output string   `json:"output"`
+}
+
+type batchResult struct {
+	Output string `json:"output"`
+	Exit   int    `json:"exit"`
+	Error  string `json:"error,omitempty"`
+}
+
+func runBatch(path string, out io.Writer) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var b batchFile
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&b); err != nil {
+		return fmt.Errorf("-batch %s: %w", path, err)
+	}
+	if b.Root == "" || len(b.Patterns) == 0 {
+		return fmt.Errorf("-batch %s: root and patterns are needed", path)
+	}
+	for i, j := range b.Jobs {
+		if j.Output == "" {
+			return fmt.Errorf("-batch %s: job %d has no output", path, i)
+		}
+	}
+	// the options of the load that every job asks for by default (analyze reads Go with its dependencies, not the tests)
+	session, err := gossa.NewSession(b.Root, b.Patterns, gossa.Options{Deps: true})
+	if err != nil {
+		return fmt.Errorf("-batch %s: load packages: %w", path, err)
+	}
+	results := make([]batchResult, 0, len(b.Jobs))
+	for _, j := range b.Jobs {
+		results = append(results, runBatchJob(j, session))
+	}
+	return writeJSON(out, results)
+}
+
+func runBatchJob(j batchJob, session *gossa.Session) batchResult {
+	r := batchResult{Output: j.Output}
+	// a report of an earlier run is not what a failed one leaves behind
+	if err := os.Remove(j.Output); err != nil && !errors.Is(err, os.ErrNotExist) {
+		r.Exit, r.Error = 1, err.Error()
+		return r
+	}
+	var buf bytes.Buffer
+	err := analyzeArgs(j.Args, &buf, flag.ContinueOnError, session)
+	if err != nil {
+		r.Exit = exitCode(err)
+		var inc *incompleteError
+		if !errors.As(err, &inc) {
+			r.Error = err.Error()
+			return r
+		}
+	}
+	if werr := writeFileAtomic(j.Output, buf.Bytes()); werr != nil {
+		r.Exit, r.Error = 1, werr.Error()
+	}
+	return r
+}
+
+// writeFileAtomic writes the file in one step: the old one or the new one is there, never half of one.
+func writeFileAtomic(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp*")
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		os.Remove(f.Name())
+	}
+	return err
+}

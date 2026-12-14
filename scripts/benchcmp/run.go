@@ -35,6 +35,11 @@ func flowFlags() []string {
 // because the value of a variant is an int. An exit of rivus other than 0 (the analysis is incomplete, for one) is an error: a table over an incomplete
 // analysis would count the lost flows as misses of the syntax.
 func analyze(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*Result, error) {
+	return analyzeWith(lang, rivus, bench, fixture, tmp, src, nil)
+}
+
+// analysisArgs writes the rules of the fixture and gives the arguments of rivus analyze for it (the ones after "analyze").
+func analysisArgs(lang Lang, bench, fixture, tmp string) ([]string, error) {
 	rules, err := lang.Rules(bench, fixture)
 	if err != nil {
 		return nil, err
@@ -43,7 +48,7 @@ func analyze(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*Result
 	if err := os.WriteFile(rulesFile, []byte(rules), 0o600); err != nil {
 		return nil, err
 	}
-	args := append(append([]string{"analyze"}, flowFlags()...), "-detail", "summary", "-rules", rulesFile)
+	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile)
 	if analysisDir != "" {
 		// the same extraction writes the call graph, which the measurement of the calls reads (it does not extract the fixture again)
 		args = append(args, "-graph", graphFile(lang, fixture))
@@ -51,9 +56,20 @@ func analyze(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*Result
 			return nil, err
 		}
 	}
-	out, err := runRivus(rivus, append(args, lang.Args(bench, fixture)...)...)
-	if err != nil {
-		return nil, fmt.Errorf("rivus analyze: %w", err)
+	return append(args, lang.Args(bench, fixture)...), nil
+}
+
+// analyzeWith is analyze with the output of rivus when a batch has run it already (pre; nil: rivus is run on the fixture now).
+func analyzeWith(lang Lang, rivus, bench, fixture, tmp string, src *Source, pre []byte) (*Result, error) {
+	out := pre
+	if out == nil {
+		args, err := analysisArgs(lang, bench, fixture, tmp)
+		if err != nil {
+			return nil, err
+		}
+		if out, err = runRivus(rivus, append([]string{"analyze"}, args...)...); err != nil {
+			return nil, fmt.Errorf("rivus analyze: %w", err)
+		}
 	}
 	if err := saveAnalysis(lang, fixture, out); err != nil {
 		return nil, err
@@ -103,6 +119,20 @@ func runBench(lang Lang, rivus, bench string, workers int) ([]Row, error) {
 	}
 	defer os.RemoveAll(tmp)
 
+	// the analyses that a batch of rivus makes in one process (nil: each fixture has its own run of rivus)
+	var batched map[string][]byte
+	if useBatch && lang.Batch != nil {
+		fixtures := make([]string, len(files))
+		for i, f := range files {
+			fixtures[i] = strings.TrimSuffix(filepath.Base(f), ".flow.jsonl")
+		}
+		if batched, err = batchedOutputs(lang, rivus, bench, tmp, fixtures, workers, func(fixture string) ([]string, error) {
+			return analysisArgs(lang, bench, fixture, tmp)
+		}); err != nil {
+			return nil, err
+		}
+	}
+
 	type out struct {
 		rows []Truth
 		res  *Result
@@ -133,7 +163,7 @@ func runBench(lang Lang, rivus, bench string, workers int) ([]Row, error) {
 				src, err = lang.Source(bench, fixture)
 			}
 			if err == nil {
-				outs[i].res, err = analyze(lang, rivus, bench, fixture, tmp, src)
+				outs[i].res, err = analyzeWith(lang, rivus, bench, fixture, tmp, src, batched[fixture])
 			}
 			if err != nil {
 				outs[i].err = fmt.Errorf("%s: %w", fixture, err)

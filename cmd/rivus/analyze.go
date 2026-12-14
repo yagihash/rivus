@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"runtime"
@@ -397,6 +398,7 @@ type analyzeCmd struct {
 	withSites *bool
 	graph     *string
 	cats      *categoryFlags
+	batch     *string
 }
 
 func analyzeFlags(fs *flag.FlagSet) *analyzeCmd {
@@ -408,18 +410,37 @@ func analyzeFlags(fs *flag.FlagSet) *analyzeCmd {
 	c.cats = &categoryFlags{}
 	fs.StringVar(&c.cats.include, "categories", "", "report only the findings of these categories (names separated by commas, as the `category` of a finding; an unknown name is an error that lists the valid ones). The analysis is the same; summary.categories_excluded counts the findings that were left out")
 	fs.StringVar(&c.cats.skip, "skip-categories", "", "report all the findings except those of these categories (names separated by commas; not with -categories). summary.categories_excluded counts the findings that were left out")
+	c.batch = fs.String("batch", "", "analyse the directories that this JSON file lists, one after the other in this process, so that the load of the packages is shared (see analyze_batch.go); nothing else is given")
 	describe(fs, "sites", flagInfo{Not: "output"})
 	usual(fs, "detail", "sites", "categories", "skip-categories", "graph")
 	kind(fs, "enum:detail", "detail")
-	kind(fs, "file", "graph")
+	diagnostic(fs, "batch")
+	kind(fs, "file", "graph", "batch")
 	return c
 }
 
 func runAnalyze(args []string) error {
-	fs := flag.NewFlagSet("analyze", flag.ExitOnError)
+	return analyzeArgs(args, os.Stdout, flag.ExitOnError, nil)
+}
+
+// analyzeArgs is "rivus analyze args": the report goes to out. A batch (analyze_batch.go) runs it once for each directory,
+// with the Go load that they share.
+func analyzeArgs(args []string, out io.Writer, onError flag.ErrorHandling, session *gossa.Session) error {
+	fs := flag.NewFlagSet("analyze", onError)
 	c := analyzeFlags(fs)
 	prepareFlags(fs, args)
-	fs.Parse(args)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *c.batch != "" {
+		only := true
+		fs.Visit(func(f *flag.Flag) { only = only && f.Name == "batch" })
+		if session != nil || !only || fs.NArg() != 0 {
+			return fmt.Errorf("-batch takes nothing but the file (the flags of each directory are in it)")
+		}
+		return runBatch(*c.batch, out)
+	}
+	c.o.session = session
 	o, detail, withSites := &c.o, c.detail, c.withSites
 	// What can be checked is checked before the analysis, which can take minutes.
 	if err := c.cats.parse(); err != nil {
@@ -455,7 +476,7 @@ func runAnalyze(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := writeJSON(os.Stdout, rep); err != nil {
+	if err := writeJSON(out, rep); err != nil {
 		return err
 	}
 	return incomplete(rep)

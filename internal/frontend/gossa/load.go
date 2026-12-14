@@ -65,6 +65,8 @@ type Options struct {
 	// although they belong to the project by the rules of the project (a module that a replace points to by a directory, a
 	// package of the main module). The packages that the patterns name are not left out.
 	DepDirs []string
+	// Session shares the load of many directories (see Session); nil loads this one alone.
+	Session *Session
 }
 
 // LoadError records something rivus could not see. It maps to the
@@ -231,6 +233,21 @@ func projectPackages(dir string, pkgs []*packages.Package, depDirs []string) map
 	return out
 }
 
+// loadConfig is the configuration of the load of packages.
+func loadConfig(absDir string, opts Options) *packages.Config {
+	cfg := &packages.Config{
+		Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles |
+			packages.NeedImports | packages.NeedTypes | packages.NeedTypesSizes |
+			packages.NeedSyntax | packages.NeedTypesInfo | packages.NeedModule,
+		Dir:   absDir,
+		Tests: opts.Tests,
+	}
+	if opts.Deps {
+		cfg.Mode |= packages.NeedDeps
+	}
+	return cfg
+}
+
 // Rel names a file as the output does: relative to the load directory when it is inside it.
 func (p *Program) Rel(name string) string { return p.rel(name) }
 
@@ -247,19 +264,17 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg := &packages.Config{
-		Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles |
-			packages.NeedImports | packages.NeedTypes | packages.NeedTypesSizes |
-			packages.NeedSyntax | packages.NeedTypesInfo | packages.NeedModule,
-		Dir:   absDir,
-		Tests: opts.Tests,
-	}
-	if opts.Deps {
-		cfg.Mode |= packages.NeedDeps
-	}
-	pkgs, err := packages.Load(cfg, shakeOrder(cfg, patterns)...)
-	if err != nil {
-		return nil, fmt.Errorf("load packages: %w", err)
+	var pkgs []*packages.Package
+	// shared: the packages are the session's, so what Load lets go of after the build (below) stays
+	shared := false
+	if sub := opts.Session.under(absDir, patterns, opts); len(sub) > 0 && !replacesShared(sub, absDir, opts) {
+		pkgs, shared = sub, true
+	} else {
+		cfg := loadConfig(absDir, opts)
+		pkgs, err = packages.Load(cfg, shakeOrder(cfg, patterns)...)
+		if err != nil {
+			return nil, fmt.Errorf("load packages: %w", err)
+		}
 	}
 	shakePackages(pkgs)
 
@@ -388,7 +403,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 		})
 	}
 	buildInOrder(progs, skip, func(path string) {
-		if pkg := deps[path]; pkg != nil {
+		if pkg := deps[path]; pkg != nil && !shared {
 			pkg.Syntax, pkg.TypesInfo = nil, nil
 		}
 	})

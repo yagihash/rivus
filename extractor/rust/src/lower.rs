@@ -40,6 +40,8 @@ pub struct Ctx<'tcx> {
     /// The trait (the crate and the path where it is defined, `traitdef.rs`) that a method called through a trait belongs to: the
     /// mark `by_trait_def` of the call. `None` when it cannot be told (the call then has no mark: the names of the traits are compared).
     pub callee_trait: Box<dyn Fn(rustc_public::ty::FnDef) -> Option<String> + 'tcx>,
+    /// Where the macro that wrote a span was invoked (`None` when a macro did not write it): see `callsite.rs`.
+    pub callsite: Box<dyn Fn(&Span) -> Option<Span> + 'tcx>,
     /// The impls of the formatting traits of the crate, by the trait and the head of the type (the smallest name when several share
     /// it), made once: `fmt_impl_of_type` is asked for every argument of every formatting macro.
     fmt_heads: std::cell::OnceCell<HashMap<(String, String), String>>,
@@ -47,7 +49,7 @@ pub struct Ctx<'tcx> {
 
 impl<'tcx> Ctx<'tcx> {
     pub fn new(root: String, bodies: HashSet<String>) -> Ctx<'tcx> {
-        Ctx { callee_trait: Box::new(|_| None), root, files: HashMap::new(), texts: Texts::default(), bodies, closures: HashMap::new(), traits: HashMap::new(), promoted: HashMap::new(), fmt_heads: Default::default() }
+        Ctx { callee_trait: Box::new(|_| None), callsite: Box::new(|_| None), root, files: HashMap::new(), texts: Texts::default(), bodies, closures: HashMap::new(), traits: HashMap::new(), promoted: HashMap::new(), fmt_heads: Default::default() }
     }
 
     fn lines(&mut self, path: &str) -> Rc<Vec<String>> {
@@ -56,6 +58,23 @@ impl<'tcx> Ctx<'tcx> {
             self.files.insert(path.to_string(), Rc::new(text.lines().map(|l| l.to_string()).collect()));
         }
         self.files[path].clone()
+    }
+
+    /// The position of a call that a macro of another crate makes to the code of the project (`assert_eq!` calls the `eq` and the `fmt` of a
+    /// derive, `dbg!` the `fmt`): the invocation, in the file of the project. The span of the call is in the macro's own body, a file of
+    /// the toolchain (a path outside the root), where the project does not call anything. `pos` when it is in the project already.
+    pub fn callsite_pos(&mut self, pos: &Pos, span: &Span) -> Pos {
+        if pos.is_none() || !std::path::Path::new(&pos.file).is_absolute() {
+            return pos.clone();
+        }
+        match (self.callsite)(span) {
+            Some(call) => {
+                let p = self.pos(&call);
+                if p.is_none() || std::path::Path::new(&p.file).is_absolute() { pos.clone() } else { p }
+            }
+            // default-ok: not a syntax kind: no macro wrote the span, the call is where it is
+            None => pos.clone(),
+        }
     }
 
     /// The position of a span, and the texts the core will ask for.
@@ -1293,7 +1312,9 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                         for tr in ["Debug", "Display"] {
                             if is_ref_to_dyn(t, tr) {
                                 if let Some(f) = self.fmt_impl_of_type(tr, &from) {
-                                    self.fmt_impl_call(&f, &format!("std::fmt::{}::fmt", tr), x, ref_depth(&from).saturating_sub(1), pos);
+                                    let span = self.span.clone();
+                                    let at = self.cx.callsite_pos(pos, &span);
+                                    self.fmt_impl_call(&f, &format!("std::fmt::{}::fmt", tr), x, ref_depth(&from).saturating_sub(1), &at);
                                 }
                             }
                         }
@@ -1720,6 +1741,9 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 vals.insert(0, fv);
             }
         }
+        // a call to the code of the project that a macro of std makes is at the invocation (`assert_eq!`, `dbg!`)
+        let to_project = !fmt_impls.is_empty() || callee.get("func").and_then(Value::as_str).map_or(false, |f| self.cx.bodies.contains(f));
+        let pos = &if to_project { self.cx.callsite_pos(pos, &span) } else { pos.clone() };
         // the expression, and the call as written
         let expr = self.cx.expr_text(&span);
         self.cx.texts.add("expr", pos, expr.clone());
