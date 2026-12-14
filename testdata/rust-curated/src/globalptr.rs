@@ -1,7 +1,8 @@
 // A `static` (global) reached through a function that returns its address (`&SLOT`): a store through the returned pointer
-// is a store into the cell of the caller, not into the `static`, so the other function that reads the variable does not
-// see it (`slot_fn`). The shape of `targets()` of `parseable.rs` (`OnceLock::get_or_init` returns the reference) is found: the
-// model makes the result an alias of the cell of the `static` (`slot_once`).
+// is a store into the `static`, because the summary of the function says that its result is the variable (`slot_fn`), so the
+// other function that reads the variable sees it. A function that stores a constant through the same kind of address is the
+// control (`ctl`). `OnceLock::get_or_init` of a `static` (the shape of `targets()` of `parseable.rs`) is found through the
+// model, which makes the result an alias of the cell of the `static` (`slot_once`).
 use crate::{sink, source};
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
@@ -26,12 +27,29 @@ fn slot() -> &'static RwLock<Option<String>> {
 }
 
 pub fn slot_store() {
-    *slot().write().unwrap() = Some(source()); // @source(slot-fn) @miss(silent)
+    *slot().write().unwrap() = Some(source()); // @source(slot-fn)
 }
 
 pub fn slot_use() {
     if let Some(s) = slot().read().unwrap().clone() {
         sink(&s); // @sink(slot-fn)
+    }
+}
+
+// the control: a value that is not from a source goes in through the same kind of function
+static CTL: RwLock<Option<String>> = RwLock::new(None);
+
+fn ctl() -> &'static RwLock<Option<String>> {
+    &CTL
+}
+
+pub fn ctl_store() {
+    *ctl().write().unwrap() = Some(String::from("fixed"));
+}
+
+pub fn ctl_use() {
+    if let Some(s) = ctl().read().unwrap().clone() {
+        sink(&s); // @sink(none)
     }
 }
 
