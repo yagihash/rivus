@@ -56,16 +56,16 @@ func isHeldElemCall(in *sg.Instr) bool {
 func seedsHeldElem(in *sg.Instr) bool {
 	switch in.Op {
 	case ir.OpIndexStore:
-		return len(in.Args) >= 3 && pointerLike(in.Args[2])
+		return len(in.Args) >= 3 && isMutRef(in.Args[2])
 	case ir.OpCall:
 		if in.Callee == nil {
 			return false
 		}
 		switch in.Callee.Symbol {
 		case "std::vec::Vec::push":
-			return len(in.Args) >= 2 && pointerLike(in.Args[1])
+			return len(in.Args) >= 2 && isMutRef(in.Args[1])
 		case "std::boxed::Box::new":
-			return len(in.Args) >= 1 && pointerLike(in.Args[0])
+			return len(in.Args) >= 1 && isMutRef(in.Args[0])
 		}
 	}
 	return false
@@ -99,7 +99,7 @@ func (s *state) heldElemAliases() bool {
 	for _, in := range s.heldCalls {
 		if in.Callee.Symbol == "std::vec::Vec::push" {
 			// the container holds the pointer that it is given
-			if len(in.Args) >= 2 && pointerLike(in.Args[1]) {
+			if len(in.Args) >= 2 && isMutRef(in.Args[1]) {
 				for _, d := range s.locs(in.Args[0]) {
 					for _, t := range s.locs(in.Args[1]) {
 						adds = append(adds, pair{d, t}, pair{Loc{d.Root, pathJoin(d.Path, "*")}, t})
@@ -114,7 +114,7 @@ func (s *state) heldElemAliases() bool {
 		dsts := s.locs(in.Dsts[0])
 		if in.Callee.Symbol == "std::boxed::Box::new" {
 			// a box that is made of a pointer holds it
-			if pointerLike(in.Args[0]) {
+			if isMutRef(in.Args[0]) {
 				for _, d := range dsts {
 					for _, t := range s.locs(in.Args[0]) {
 						adds = append(adds, pair{d, t})
@@ -141,3 +141,9 @@ func (s *state) heldElemAliases() bool {
 
 // payloadSteps are the steps into the payload of an Option or a Result.
 var payloadSteps = []string{"/Some.0", "/Ok.0"}
+
+// isMutRef says whether the value is a `&mut` (Rust): the reference that a write through it lands at the place it was taken from. Only
+// these are followed in a container; a `&str` or a `Box` in a Vec is no variable that a write reaches.
+func isMutRef(v *sg.Value) bool {
+	return pointerLike(v) && strings.HasPrefix(string(v.Type), "&mut ")
+}
