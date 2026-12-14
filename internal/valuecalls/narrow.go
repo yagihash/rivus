@@ -406,6 +406,11 @@ func (n *narrower) extendCalls(calls []*callSite) {
 // (when every way to it goes through one).
 func (n *narrower) givenFromOtherCrates(c *callSite, in *ir.Instr) ([]ir.FuncID, map[ir.FuncID]int) {
 	cfn := n.r.fn(c.ref)
+	// the call is in a closure: the function that returned it made many of them, one function for all, and what each was given is
+	// not told apart (a candidate of the function would reach the call of every closure it made)
+	if ir.IsClosureID(string(cfn.ID)) {
+		return nil, nil
+	}
 	form := n.r.form(cfn)
 	if form == nil {
 		return nil, nil
