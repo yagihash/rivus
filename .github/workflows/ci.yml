@@ -63,6 +63,7 @@ jobs:
       workflows: ${{ steps.decide.outputs.workflows }}
       bench_langs: ${{ steps.bench.outputs.bench_langs }}
       bench_combos: ${{ steps.bench.outputs.bench_combos }}
+      bench_default_groups: ${{ steps.bench.outputs.bench_default_groups }}
       bench_flow_default: ${{ steps.bench.outputs.bench_flow_default }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1050,7 +1051,7 @@ jobs:
 
   # The measurement of the flow of values with the default flags (without -numeric-taint; scripts/ci/bench-flow-default.sh): a job of its own, so that `bench-flow`
   # keeps its time (it was 9 min with this measurement in it). Same condition and same setup as `bench-flow`.
-  # One job per language and part, as `bench-flow` and `bench-combos`: `rows` measures the rows and checks baselines/flow-default, a direction (arg, ret, ...) measures its combos and checks the side
+  # One job per language and group of parts (default_groups of combo-dirs.sh, as `bench-combos` has combo_groups; BENCH_DEFAULT_PARTS runs each part of a group on its own): `rows` measures the rows and checks baselines/flow-default, a direction (arg, ret, ...) measures its combos and checks the side
   # flow_default of baselines/combos for that direction (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PART). Each part checks its own ratchet, as the one job did; ci-ok needs every cell.
   # Not in a pull request, except one that changes this measurement (bench_flow_default of scripts/ci/bench-langs.sh): a push to main and a run by hand run it. `ci-ok` passes a skipped job.
   bench-flow-default:
@@ -1063,12 +1064,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lang: ${{ fromJSON(needs.changes.outputs.bench_langs) }}
-        # a direction of the combos each (the ones of the job bench-combos; scripts/ci/combo-dirs.sh); rows, ret and nest are in the job bench-small
-        part: [arg, xmod, async, dyn]
+        # the languages and groups of directions that scripts/ci/bench-langs.sh gives (default_groups of combo-dirs.sh for each language selected): the directions arg, xmod, async and dyn
+        # of the combos (the ones of the job bench-combos), a few to a job; rows, ret and nest are in the job bench-small
+        include: ${{ fromJSON(needs.changes.outputs.bench_default_groups) }}
     env:
       BENCH_LANGS: ${{ matrix.lang }}
-      BENCH_DEFAULT_PART: ${{ matrix.part }}
+      BENCH_DEFAULT_PARTS: ${{ matrix.parts }}
       DART_SDK: 3.14.2 # the same as the job `bench-flow`
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1158,7 +1159,7 @@ jobs:
           path: ${{ runner.temp }}/rivus-bench-cache/dart
           key: ${{ steps.dartexe.outputs.cache-primary-key }}
       - name: Measure
-        run: scripts/ci/bench-flow-default.sh bench-out/default
+        run: scripts/ci/bench-flow-default.sh bench-out/default # one run per direction of matrix.parts, into bench-out/default-<part>
         env:
           # the base commit of a pull request (empty on a push): the script checks that baselines/flow-default is not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -1172,18 +1173,48 @@ jobs:
       # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
       # In a pull request a failed upload (GitHub's side: a timeout, say) does not fail the job: the ratchet is judged by the measuring step, and the upload only serves from-ci.sh. The next
       # step says so. A push to main still fails, as Pages needs the artifact.
-      - name: Keep the measurement for Pages
-        id: keep
+      - name: Keep the measurement for Pages (arg)
+        id: keep-arg
         continue-on-error: ${{ github.event_name == 'pull_request' }}
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        if: ${{ !cancelled() && contains(matrix.parts, 'arg') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bench-flow-default-${{ matrix.lang }}-${{ matrix.part }}
-          path: bench-out/default
+          name: bench-flow-default-${{ matrix.lang }}-arg
+          path: bench-out/default-arg
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the measurement for Pages (xmod)
+        id: keep-xmod
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && contains(matrix.parts, 'xmod') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-flow-default-${{ matrix.lang }}-xmod
+          path: bench-out/default-xmod
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the measurement for Pages (async)
+        id: keep-async
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && contains(matrix.parts, 'async') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-flow-default-${{ matrix.lang }}-async
+          path: bench-out/default-async
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep the measurement for Pages (dyn)
+        id: keep-dyn
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && contains(matrix.parts, 'dyn') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-flow-default-${{ matrix.lang }}-dyn
+          path: bench-out/default-dyn
           if-no-files-found: error
           retention-days: 3
       - name: Say that the measurement was not kept
-        if: ${{ !cancelled() && steps.keep.outcome == 'failure' }}
+        if: ${{ !cancelled() && (steps.keep-arg.outcome == 'failure' || steps.keep-xmod.outcome == 'failure' || steps.keep-async.outcome == 'failure' || steps.keep-dyn.outcome == 'failure') }}
         env:
           ARTIFACT_JOB: ${{ github.job }}
         run: |

@@ -80,5 +80,15 @@ done
 combos+="]"
 echo "bench_langs=$json"
 echo "bench_combos=$combos"
+# the matrix of the job bench-flow-default (default_groups of combo-dirs.sh for each language, the directions of a job in `parts`)
+dg="[" sep=""
+for l in "${langs[@]}"; do
+  while IFS= read -r g; do
+    dg+="$sep{\"lang\":\"$l\",\"parts\":\"$g\"}"
+    sep=","
+  done < <(default_groups "$l")
+done
+dg+="]"
+echo "bench_default_groups=$dg"
 # true on a push to main and a run by hand (--all); in a pull request only when one of the paths above changed
 if [ "$dflt" = 1 ]; then echo "bench_flow_default=true"; else echo "bench_flow_default=false"; fi
