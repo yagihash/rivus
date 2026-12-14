@@ -1928,7 +1928,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
     ///
     /// Left out, and why: an enum (`Option` too) and a tuple. Which variant is held is not known here, and the drop of a tuple or an enum that
     /// was moved from or assigned over also stands in the unwind path and at the assignment, so an edge there is drawn at calls that did not
-    /// run (the extra edges of the calls ratchet went up by ten). A type with a type parameter or an alias in it is left out too: asking the
+    /// run. A type with a type parameter or an alias in it is left out too: asking the
     /// compiler for the type of its fields stops it with an internal error when the alias cannot be normalized.
     fn drop_glue(&mut self, place: &Place, ty: Ty, pos: &Pos, path: &mut Vec<String>) {
         const DEPTH: usize = 6;

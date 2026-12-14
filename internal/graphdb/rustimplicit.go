@@ -45,28 +45,6 @@ func rustImplMethod(prog *sg.Program, typ, trait, method string) (ids []ir.FuncI
 	return nil, false, false
 }
 
-// splitImplHead splits `<Self as Trait>` (the id of an impl's method without its last `::method`) at the " as " that is not inside generic arguments.
-func splitImplHead(s string) (self, trait string, ok bool) {
-	if !strings.HasPrefix(s, "<") || !strings.HasSuffix(s, ">") {
-		return "", "", false
-	}
-	s = s[1 : len(s)-1]
-	depth := 0
-	for i := 0; i < len(s); i++ {
-		switch s[i] {
-		case '<', '(', '[':
-			depth++
-		case '>', ')', ']':
-			depth--
-		case ' ':
-			if depth == 0 && strings.HasPrefix(s[i:], " as ") {
-				return s[:i], s[i+4:], true
-			}
-		}
-	}
-	return "", "", false
-}
-
 // typeHead is the path of a type without its generic arguments (`a::W<T>` is `a::W`).
 func typeHead(t string) string {
 	if i := strings.IndexByte(t, '<'); i >= 0 {
