@@ -316,7 +316,7 @@ func (s *state) callRowDests(cc *callCtx, t string) []Loc {
 	}
 	if sel.Kind == model.SelResult {
 		if sel.Index < len(cc.roots) {
-			return []Loc{{cc.roots[sel.Index], ""}}
+			return suffixField([]Loc{{cc.roots[sel.Index], ""}}, sel.Field)
 		}
 		return nil
 	}

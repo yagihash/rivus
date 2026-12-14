@@ -20,6 +20,14 @@ func suffix(locs []Loc, seg string) []Loc {
 	return out
 }
 
+// suffixField is suffix for a field of a result that a model names (Selector.Field): the locations themselves where it is empty.
+func suffixField(locs []Loc, field string) []Loc {
+	if field == "" {
+		return locs
+	}
+	return suffix(locs, field)
+}
+
 // prepareLocs numbers the values of the function and computes, to a fixed
 // point, the locations every value refers to.
 //

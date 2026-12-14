@@ -125,15 +125,16 @@ propagators:
     flows: [{from: "arg0[]", to: result}]
   - symbol: std::collections::BTreeMap::keys
     flows: [{from: "arg0[k]", to: result}]
-  # the entry that these return holds a key and a value, so they read both cells; remove returns the value only
+  # the entry that these return is an Option of a tuple (key, value): the key goes to its first field and the value to its second,
+  # so that a read of the other one finds nothing (the field of a result: model_field.go)
   - symbol: std::collections::BTreeMap::first_key_value
-    flows: [{from: "arg0[k]", to: result}, {from: "arg0[]", to: result, approximate: "the entry that this returns is one of the entries of the map: which one is not known"}]
+    flows: [{from: "arg0[k]", to: result.Some.0.0}, {from: "arg0[]", to: result.Some.0.1, approximate: "the entry that this returns is one of the entries of the map: which one is not known"}]
   - symbol: std::collections::BTreeMap::last_key_value
-    flows: [{from: "arg0[k]", to: result}, {from: "arg0[]", to: result, approximate: "the entry that this returns is one of the entries of the map: which one is not known"}]
+    flows: [{from: "arg0[k]", to: result.Some.0.0}, {from: "arg0[]", to: result.Some.0.1, approximate: "the entry that this returns is one of the entries of the map: which one is not known"}]
   - symbol: std::collections::BTreeMap::pop_first
-    flows: [{from: "arg0[k]", to: result}, {from: "arg0[]", to: result, approximate: "the entry that this returns is one of the entries of the map: which one is not known"}]
+    flows: [{from: "arg0[k]", to: result.Some.0.0}, {from: "arg0[]", to: result.Some.0.1, approximate: "the entry that this returns is one of the entries of the map: which one is not known"}]
   - symbol: std::collections::BTreeMap::pop_last
-    flows: [{from: "arg0[k]", to: result}, {from: "arg0[]", to: result, approximate: "the entry that this returns is one of the entries of the map: which one is not known"}]
+    flows: [{from: "arg0[k]", to: result.Some.0.0}, {from: "arg0[]", to: result.Some.0.1, approximate: "the entry that this returns is one of the entries of the map: which one is not known"}]
   - symbol: std::collections::BTreeMap::remove
     flows: [{from: "arg0[arg1]", to: result}]
   - symbol: std::collections::VecDeque::pop_front

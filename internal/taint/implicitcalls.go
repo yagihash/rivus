@@ -105,7 +105,7 @@ func (s *state) implicitRet(cc *callCtx) []Loc {
 	}
 	if to.Kind == model.SelResult {
 		if to.Index < len(cc.roots) {
-			return []Loc{{cc.roots[to.Index], ""}}
+			return suffixField([]Loc{{cc.roots[to.Index], ""}}, to.Field)
 		}
 		return nil
 	}
