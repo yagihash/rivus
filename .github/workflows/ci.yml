@@ -439,7 +439,7 @@ jobs:
       - name: Build the Rust extractor
         if: needs.changes.outputs.rust == 'true' && steps.rustexe.outputs.cache-hit != 'true'
         run: scripts/ci/test.sh rust-build
-      # The checks that are not tests of cmd/rivus run once, in one shard (shard 2: the lightest of a pull request, after the first).
+      # The checks that are not tests of cmd/rivus run once, in one shard (shard 2, which is given fewer of the Go tests in scripts/shard.sh for this).
       - name: Analyze the Dart extractor
         if: needs.changes.outputs.dart == 'true' && matrix.shard == 2
         run: scripts/ci/test.sh dart-analyze
