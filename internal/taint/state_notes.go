@@ -86,7 +86,31 @@ func hasElementSegment(p string) bool {
 // that finds the cell "[k]" (the same element) and a copy of the whole container
 // that keeps its "[k]" have none.
 func (s *state) withContainerNote(w *why, read, from, to string) *why {
-	if w == nil || hasKind(w.notes(), KindContainerImprecision) || !(hasElementSegment(read) || hasElementSegment(from) || hasElementSegment(to)) {
+	if strings.Contains(s.fn.ID, "::") {
+		// the cell of a constant key of a Rust map holds what one key is (mapkeycells.go): a hop that moves a value in or out of it is exact
+		return s.withContainerNoteBy(w, read, from, to, rustElementSegment)
+	}
+	return s.withContainerNoteBy(w, read, from, to, hasElementSegment)
+}
+
+// rustElementSegment is hasElementSegment without the cells of constant keys (mapkeycells.go).
+func rustElementSegment(p string) bool {
+	return strings.Contains(p, "/[]") || strings.HasSuffix(p, "/[k]") || strings.Contains(p, "/[k]/")
+}
+
+// withMapCellNote is withContainerNote for a hop of a model's cell of a map (argN[k], argN[argM], argN[]). In Rust those cells are told
+// apart as the model says (mapkeycells.go, modelCell): the cell of a constant key and the cell of the keys hold what one key or all
+// the keys are, so a hop that moves a value in or out of them is exact; only "[]" (any key: a key that is not a constant) is a place
+// where the elements are not told apart.
+func (s *state) withMapCellNote(w *why, read, from, to string) *why {
+	if strings.Contains(s.fn.ID, "::") {
+		return s.withContainerNoteBy(w, read, from, to, func(p string) bool { return strings.Contains(p, "/[]") })
+	}
+	return s.withContainerNote(w, read, from, to)
+}
+
+func (s *state) withContainerNoteBy(w *why, read, from, to string, isElem func(string) bool) *why {
+	if w == nil || hasKind(w.notes(), KindContainerImprecision) || !(isElem(read) || isElem(from) || isElem(to)) {
 		return w
 	}
 	w.setNotes(appendNote(w.notes(), s.pathNote(KindContainerImprecision,
@@ -100,12 +124,13 @@ func (s *state) withContainerNote(w *why, read, from, to string) *why {
 // is any element of it. Where the cells below hold the elements apart ("[k]", elemidx.go), that is a read of any element that finds
 // them: a union of the elements, which has the container_element_imprecision note (withContainerNote has it for a read of "[]").
 func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
-	if indexModelCall(in.Args[0]) == nil {
+	call := indexModelCall(in.Args[0])
+	if call == nil {
 		return nil
 	}
 	for _, l := range src {
 		for _, f := range s.collect(l) {
-			if foundIsElement(f) {
+			if foundIsElementOfIndex(call, f) {
 				return s.pathNote(KindContainerImprecision, indexModelDetail, in.Pos)
 			}
 		}
@@ -117,7 +142,7 @@ func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
 // the elements of an array: the map holds them in one place, so the elements are not told apart from here on
 // (fixed case: testdata/rust-flow/src/container_note.rs, map_from_elements).
 func mapMadeOfElements(in *sg.Instr, f found) bool {
-	return in.Callee != nil && in.Callee.Symbol == "std::convert::From::from" && len(in.Dsts) > 0 && isMapType(in.Dsts[0].Type) && foundIsElement(f)
+	return in.Callee != nil && in.Callee.Symbol == "std::convert::From::from" && len(in.Dsts) > 0 && isMapType(in.Dsts[0].Type) && foundIsElementOfIndex(nil, f)
 }
 
 // isMapType reports whether the type is a map of Rust's std (HashMap, BTreeMap), or a reference to one.
@@ -128,6 +153,28 @@ func isMapType(t ir.TypeID) bool {
 // foundIsElement reports whether the element was found in the cell of one element of a container ("[k]"), or is one.
 func foundIsElement(f found) bool {
 	return hasIdxSeg(f.Cell.Path) || hasIdxSeg(f.E.Path())
+}
+
+// foundIsElementOfIndex is foundIsElement for what an index call (nil: none) handed back. The cell of a constant key of a map is the one
+// element that a lookup by that same constant names, so it is not a union of the elements (mapkeycells.go): only the cells of an
+// array's elements ("[k]") are, and the cells of a map's keys where the lookup is by a key that is not a constant.
+func foundIsElementOfIndex(call *sg.Instr, f found) bool {
+	if call != nil && len(call.Args) > 1 && constKeySeg(throughCopies(call.Args[1])) != "" && len(call.Args[0].Type) > 0 && isMapType(call.Args[0].Type) {
+		return hasNumericIdxSeg(f.Cell.Path) || hasNumericIdxSeg(f.E.Path())
+	}
+	return foundIsElement(f)
+}
+
+// hasNumericIdxSeg reports whether the path has the "[k]" of an array's element (not a cell of a key of a map).
+func hasNumericIdxSeg(p string) bool {
+	for i := 0; i < len(p); {
+		seg, end := segAt(p, i)
+		if isIdxSeg(seg) {
+			return true
+		}
+		i = end
+	}
+	return false
 }
 
 // indexModelCall is the call of an index that a model stands for whose result the value is (through copies), or nil.

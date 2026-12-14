@@ -27,7 +27,7 @@ func (r *Rules) AliasArgs() (map[string]int, error) {
 				if !f.Alias {
 					continue
 				}
-				sel, err := ParseSelector(f.From)
+				sel, err := ParseSource(f.From) // `arg0[arg1]` is the storage of arg0 too
 				if err != nil {
 					continue
 				}

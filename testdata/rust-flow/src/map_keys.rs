@@ -1,0 +1,147 @@
+// The value of a HashMap or a BTreeMap under a constant key (a string or an integer literal) has a cell of its own: what is put
+// under one key is not read from another. A key that is not a constant is any key (the cells of all of them). A function whose name
+// ends in `_clean` is the control.
+use crate::{sink, sink_str, source, source_str};
+use std::collections::{BTreeMap, HashMap};
+
+pub fn get_same() {
+    let mut m = HashMap::new();
+    m.insert("k", source_str()); // @source(map-get-same)
+    sink_str(m.get("k").unwrap().clone()); // @sink(map-get-same)
+}
+
+pub fn get_other_clean() {
+    let mut m = HashMap::new();
+    m.insert("k", source_str());
+    m.insert("j", "v".to_string());
+    sink_str(m.get("j").unwrap().clone()); // @sink(none)
+}
+
+pub fn index_same() {
+    let mut m = HashMap::new();
+    m.insert("k", source_str()); // @source(map-index-same)
+    sink_str(m["k"].clone()); // @sink(map-index-same)
+}
+
+pub fn index_other_clean() {
+    let mut m = HashMap::new();
+    m.insert("k", source_str());
+    m.insert("j", "v".to_string());
+    sink_str(m["j"].clone()); // @sink(none)
+}
+
+pub fn clone_same() {
+    let mut m = HashMap::new();
+    m.insert("k", source_str()); // @source(map-clone-same)
+    let c = m.clone();
+    sink_str(c["k"].clone()); // @sink(map-clone-same)
+}
+
+pub fn clone_other_clean() {
+    let mut m = HashMap::new();
+    m.insert("k", source_str());
+    m.insert("j", "v".to_string());
+    let c = m.clone();
+    sink_str(c["j"].clone()); // @sink(none)
+}
+
+pub fn remove_same() {
+    let mut m = HashMap::new();
+    m.insert("k", source_str()); // @source(map-remove-same)
+    sink_str(m.remove("k").unwrap()); // @sink(map-remove-same)
+}
+
+pub fn values_all() {
+    let mut m = HashMap::new();
+    m.insert("k", source_str()); // @source(map-values)
+    sink_str(m.values().next().unwrap().clone()); // @sink(map-values)
+}
+
+// the key of a lookup by `&3` is a reference to a temporary, which is not seen as a constant: the lookup reads any key
+pub fn int_key_same() {
+    let mut m = HashMap::new();
+    m.insert(3, source_str()); // @source(map-int-key)
+    sink_str(m[&3].clone()); // @sink(map-int-key)
+}
+
+// a key that is not a constant may be any key: what it writes is read from "k", and a read by it finds every value
+pub fn unknown_key_write(k: &'static str) {
+    let mut m = HashMap::new();
+    m.insert(k, source_str()); // @source(map-unknown-write)
+    sink_str(m["k"].clone()); // @sink(map-unknown-write)
+}
+
+pub fn unknown_key_read(k: &'static str) {
+    let mut m = HashMap::new();
+    m.insert("j", source_str()); // @source(map-unknown-read)
+    sink_str(m[k].clone()); // @sink(map-unknown-read)
+}
+
+pub fn btree_same() {
+    let mut m = BTreeMap::new();
+    m.insert("k", source_str()); // @source(map-btree-same)
+    sink_str(m.get("k").unwrap().clone()); // @sink(map-btree-same)
+}
+
+pub fn btree_other_clean() {
+    let mut m = BTreeMap::new();
+    m.insert("k", source_str());
+    m.insert("j", "v".to_string());
+    sink_str(m.get("j").unwrap().clone()); // @sink(none)
+}
+
+pub fn btree_remove_same() {
+    let mut m = BTreeMap::new();
+    m.insert("k", source_str()); // @source(map-btree-remove)
+    sink_str(m.remove("k").unwrap()); // @sink(map-btree-remove)
+}
+
+pub fn btree_remove_other_clean() {
+    let mut m = BTreeMap::new();
+    m.insert("k", source_str());
+    m.insert("j", "v".to_string());
+    sink_str(m.remove("j").unwrap()); // @sink(none)
+}
+
+pub fn unused_numeric() {
+    sink(source()); // @source(map-unused) @sink(map-unused)
+}
+
+struct T {
+    f: i64,
+    g: i64,
+}
+
+pub fn get_mut_field() {
+    let mut m = HashMap::new();
+    m.insert("k", T { f: 0, g: 0 });
+    let o = m.get_mut("k");
+    let v = o.unwrap();
+    v.f = source(); // @source(map-get-mut-f)
+    sink(m["k"].f); // @sink(map-get-mut-f)
+}
+
+pub fn get_mut_other_field_clean() {
+    let mut m = HashMap::new();
+    m.insert("k", T { f: 0, g: 0 });
+    let o = m.get_mut("k");
+    let v = o.unwrap();
+    v.f = source();
+    sink(m["k"].g); // @sink(none)
+}
+
+pub fn retain_pass() {
+    let mut m = HashMap::new();
+    m.insert("k", source_str()); // @source(map-retain-pass)
+    m.insert("j", "v".to_string());
+    m.retain(|k, _| *k == "k");
+    sink_str(m["k"].clone()); // @sink(map-retain-pass)
+}
+
+pub fn retain_const_clean() {
+    let mut m = HashMap::new();
+    m.insert("k", "v".to_string());
+    m.insert("j", source_str());
+    m.retain(|k, _| *k == "k");
+    sink_str(m["k"].clone()); // @sink(none)
+}

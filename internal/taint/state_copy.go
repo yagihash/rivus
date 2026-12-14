@@ -13,7 +13,15 @@ func (s *state) copyLoc(src, dst Loc, w func(f found) *why) {
 // leaves them out (withParams false): it gives them to the root of the result instead, because the caller's cells below a view of the
 // parameter are not known here.
 func (s *state) copyLocParams(src, dst Loc, w func(f found) *why, withParams bool) {
+	s.copyLocFiltered(src, dst, w, withParams, nil)
+}
+
+// copyLocFiltered is copyLocParams that leaves out what skip says of the path of the cell it was found in (nil: nothing).
+func (s *state) copyLocFiltered(src, dst Loc, w func(f found) *why, withParams bool, skip func(f found) bool) {
 	for _, f := range s.collect(src) {
+		if skip != nil && skip(f) {
+			continue
+		}
 		if s.order != nil && s.unseenAtRead(f) {
 			continue
 		}
@@ -32,7 +40,11 @@ func (s *state) copyLocParams(src, dst Loc, w func(f found) *why, withParams boo
 		if s.plainExists(dl, f.E, ref{f.Cell, f.Orig}, true) {
 			continue
 		}
-		s.add(dl, f.E, s.markSeq(s.withContainerNote(w(f), src.Path, f.Cell.Path, dl.Path), src.Root, dl.Root))
+		note := s.withContainerNote
+		if skip != nil {
+			note = s.withMapCellNote // a map read by a key (readCell): the cell of that key is not the union of the elements
+		}
+		s.add(dl, f.E, s.markSeq(note(w(f), src.Path, f.Cell.Path, dl.Path), src.Root, dl.Root))
 	}
 }
 

@@ -27,6 +27,6 @@ fn decoy() { // @decoy
     let mut h = HashMap::new();
     h.insert("a", m::src("cont-map-key-vs-value-decoy")); // @source(cont-map-key-vs-value-decoy)
     h.insert("b", "constant".to_string());
-    m::sink_cmd(&h["b"]); // @sink(none) @fp @nosink(cont-map-key-vs-value-decoy) @fp @ref(KEYED-MAP,PARITY)
+    m::sink_cmd(&h["b"]); // @sink(none) @nosink(cont-map-key-vs-value-decoy)
     m::sink_sql(&h["a"]); // @sink(cont-map-key-vs-value-decoy)
 }
