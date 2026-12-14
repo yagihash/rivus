@@ -6,38 +6,34 @@ for n in bench-flow-dart bench-combos-go-xmod bench-combos-go-async bench-combos
   grep -qx "$n" <<<"$out" || die "pages-artifacts.sh lacks $n"
 done
 source "$(dirname "$0")/combo-dirs.sh"
-# The matrix of bench-combos is made by scripts/ci/bench-langs.sh from combo_dirs (a pull request: for the languages that changed), so what a push to main runs (--all) is
-# checked here: every language with every direction combo_dirs gives it, and the job takes that matrix as it is.
+# bench-langs.sh --all is every language; the job bench-groups takes its matrix `lang` from bench_langs and its `group` from bench_groups of bench-groups.sh
 all_langs=$(scripts/ci/bench-langs.sh --all | sed -n 's/^bench_langs=//p' | tr -d '[]"' | tr ',' ' ')
 [ "$all_langs" = "go dart rust" ] || die "scripts/ci/bench-langs.sh --all gives [$all_langs]"
-ci_pairs=$(scripts/ci/bench-langs.sh --all | sed -n 's/^bench_combos=//p' | grep -o '"lang":"[a-z]*","dir":"[a-z]*"' | sed -E 's/"lang":"([a-z]*)","dir":"([a-z]*)"/\1 \2/' | sort -u)
-cd_pairs=$(for l in $all_langs; do for d in $(combo_dirs "$l"); do echo "$l $d"; done; done | sort -u)
-awk '/^  bench-combos:/ { j = 1; next } j && /^  [a-z-]+:/ { j = 0 } j && /include: \$\{\{ fromJSON\(needs\.changes\.outputs\.bench_combos\) \}\}/ { f = 1 } END { exit !f }' .github/workflows/ci.yml || die "the matrix of bench-combos is not the bench_combos of the job changes"
-[ -n "$ci_pairs" ] || die "no lang and dir pair of bench-combos was found in ci.yml"
-[ "$ci_pairs" = "$cd_pairs" ] || die "the matrix of bench-combos in ci.yml and combo_dirs differ:
-ci.yml:
-$ci_pairs
-combo_dirs:
-$cd_pairs"
-# the `part` of the matrix of bench-flow-default is `rows` and every direction there is (per language, minus its exclude): the third list of the directions
-fd_pairs=$(awk -v ALL="$all_langs" '
-  /^  bench-flow-default:/ { j = 1; next }
-  j && /^  [a-z-]+:/ { j = 0 }
-  j && /^ +lang: \$\{\{ fromJSON\(needs\.changes\.outputs\.bench_langs\) \}\}$/ { nl = split(ALL, L, " ") }
-  j && /^ +part: \[/ { gsub(/^ +part: \[|\]$/, ""); gsub(/,/, ""); np = split($0, P, " ") }
-  j && /^ +- lang: / { xl = $3 }
-  j && /^ +part: [a-z]+$/ && xl != "" { ex[xl " " $2] = 1; xl = "" }
-  END { for (i = 1; i <= nl; i++) for (k = 1; k <= np; k++) if (!((L[i] " " P[k]) in ex)) print L[i] " " P[k] }
-' .github/workflows/ci.yml | sort -u)
-fd_want=$(for l in $all_langs; do echo "$l rows"; for d in $(combo_dirs "$l"); do echo "$l $d"; done; done | sort -u)
-[ -n "$fd_pairs" ] || die "no lang and part pair of bench-flow-default was found in ci.yml"
-[ "$fd_pairs" = "$fd_want" ] || die "the matrix of bench-flow-default in ci.yml and combo_dirs differ:
-ci.yml:
-$fd_pairs
-combo_dirs (and rows):
-$fd_want"
-# every direction of combo_dirs_all is measured for some language, and combo_dirs gives nothing outside it
-for d in $(combo_dirs_all); do grep -q " $d$" <<<"$ci_pairs" || die "no job of bench-combos measures the direction $d"; done
+source "$(dirname "$0")/bench-groups.sh"
+job=$(awk '/^  bench-groups:/ { j = 1; print; next } j && /^  [a-z-]+:/ { j = 0 } j' .github/workflows/ci.yml)
+[ -n "$job" ] || die "no job bench-groups in ci.yml"
+grep -q 'lang: \${{ fromJSON(needs\.changes\.outputs\.bench_langs) }}' <<<"$job" || die "the matrix lang of bench-groups is not the bench_langs of the job changes"
+ci_groups=$(sed -n 's/^ *group: \[\(.*\)\]$/\1/p' <<<"$job" | tr -d ',' )
+[ "$ci_groups" = "$(bench_groups | tr '\n' ' ' | sed 's/ $//')" ] || die "the matrix group of bench-groups in ci.yml [$ci_groups] and bench_groups of bench-groups.sh differ"
+# every item (combos:<dir> for every direction there is, default:rows and default:<dir>) is in exactly one group, and a group has nothing else
+want=$( { for d in $(combo_dirs_all); do echo "combos:$d"; echo "default:$d"; done; echo default:rows; } | sort)
+have=$(for g in $(bench_groups); do bench_group_items "$g"; done | sort)
+[ "$have" = "$want" ] || die "the items of the groups of bench-groups.sh and the directions of combo_dirs_all differ:
+groups:
+$have
+want:
+$want"
+# every item of a language that the job runs is kept as an artifact that pages-artifacts.sh lists (the step of each item is in the job)
+for l in $all_langs; do
+  for d in $(combo_dirs "$l"); do
+    for n in "bench-combos-$l-$d" "bench-flow-default-$l-$d"; do grep -qx "$n" <<<"$(scripts/ci/pages-artifacts.sh "$l")" || die "no artifact $n in the list of pages-artifacts.sh"; done
+  done
+  grep -qx "bench-flow-default-$l-rows" <<<"$(scripts/ci/pages-artifacts.sh "$l")" || die "no artifact bench-flow-default-$l-rows in the list"
+done
+for d in $(combo_dirs_all); do
+  for n in "bench-combos-\${{ matrix.lang }}-$d" "bench-flow-default-\${{ matrix.lang }}-$d"; do grep -qxF "          name: $n" <<<"$job" || die "the job bench-groups does not keep the artifact $n"; done
+done
+grep -qxF '          name: bench-flow-default-${{ matrix.lang }}-rows' <<<"$job" || die "the job bench-groups does not keep the artifact of the rows"
 for l in go dart rust; do for d in $(combo_dirs "$l"); do [[ " $(combo_dirs_all | tr '\n' ' ') " == *" $d "* ]] || die "combo_dirs gives $d, which combo_dirs_all does not have"; done; done
 [ "$(grep -c bench-std <<<"$out")" -eq 1 ] || die "bench-std is not listed once"
 ! scripts/ci/pages-artifacts.sh 2>/dev/null || die "no language was accepted"

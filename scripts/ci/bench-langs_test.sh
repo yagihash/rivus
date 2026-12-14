@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that the languages of the baselines (the files of scripts/bench/baselines/flow, flow-default and calls) are the languages of the matrix of the
-# jobs bench-flow and bench-flow-default in .github/workflows/ci.yml, that the languages of baselines/combos are the matrix of the job bench-combos, and so are those of baselines/programs and baselines/axes (bench-programs, bench-axes). A language that is in a baseline but not in the matrix is never measured by the CI of a
+# jobs bench-flow (with the programs and the axes) and bench-groups (the flow with the default flags and the combos) in .github/workflows/ci.yml. A language that is in a baseline but not in the matrix is never measured by the CI of a
 # pull request, so its ratchet is not seen there (and a language in the matrix with no baseline fails the job). Usage: scripts/ci/bench-langs_test.sh
 source "$(dirname "$0")/lib.sh"
 wf=.github/workflows/ci.yml
@@ -15,7 +15,6 @@ matrix_langs() {
   awk -v job="$1" '
     /^  [A-Za-z0-9_-]+:/ { cur = $1; sub(/:$/, "", cur) }
     cur == job && /^ +lang: .*fromJSON\(needs\.changes\.outputs\.bench_langs\)/ { f = 1 }
-    cur == job && /include: .*fromJSON\(needs\.changes\.outputs\.bench_combos\)/ { f = 1 }
     END { exit !f }
   ' "$wf" || return 0
   scripts/ci/bench-langs.sh --all | sed -n 's/^bench_langs=//p' | tr -d '[]"' | tr ',' '\n' | sort | tr '\n' ' '
@@ -34,9 +33,6 @@ check() { # <job> <baseline files...>
     n=$((n + 1))
   done
 }
-check bench-flow scripts/bench/baselines/flow scripts/bench/baselines/calls
-check bench-flow-default scripts/bench/baselines/flow-default
-check bench-combos scripts/bench/baselines/combos
-check bench-programs scripts/bench/baselines/programs
-check bench-axes scripts/bench/baselines/axes
+check bench-flow scripts/bench/baselines/flow scripts/bench/baselines/calls scripts/bench/baselines/programs scripts/bench/baselines/axes
+check bench-groups scripts/bench/baselines/flow-default scripts/bench/baselines/combos
 need_nonzero "baselines compared with a matrix" "$n"
