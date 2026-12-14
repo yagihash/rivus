@@ -1911,10 +1911,81 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         self.emit("call", &[d], &[recv, f], pos, json!({"callee": {"kind": "static", "func": func, "symbol": sym}}));
     }
 
-    /// The call of `<T as Drop>::drop(&mut place)` for a type of the crate that has one.
+    /// The calls that the end of the life of a value makes: the `Drop::drop` of its type, and the ones of the values inside it that its drop
+    /// glue drops after (see `drop_glue`).
     fn drop_call(&mut self, place: &Place, pos: &Pos) {
         let Ok(ty) = place.ty(self.body.locals()) else { return };
-        let want = type_id(&ty);
+        let mut path = Vec::new();
+        self.drop_glue(place, ty, pos, &mut path);
+    }
+
+    /// The drop of `place` of the type `ty`: its own `Drop::drop` if it has one, then the drop of what it holds (the compiler's drop glue):
+    /// the fields of a struct, the fields of every variant of an enum (which one is held is not known here, so the call says it may run),
+    /// the elements of a tuple, an array and a slice, and what a `Box` points to. A type of std is looked into only where its own code
+    /// does not hide the value: `Option`, `Result` and `Box`; a `Vec`, an `Rc` and an `Arc` hold theirs behind a pointer, so the place of what
+    /// they drop is the place of the container itself. `path` holds the types that are being looked into, so that a type that contains
+    /// itself (a list: `Option<Box<Node>>`) is looked into once.
+    fn drop_glue(&mut self, place: &Place, ty: Ty, pos: &Pos, path: &mut Vec<String>) {
+        const DEPTH: usize = 6;
+        let key = format!("{}", ty);
+        if path.len() >= DEPTH || path.contains(&key) {
+            return;
+        }
+        self.drop_impl_call(place, &ty, pos);
+        path.push(key);
+        match ty.kind() {
+            TyKind::RigidTy(RigidTy::Adt(def, args)) => {
+                let head = type_head(&type_id(&ty)).to_string();
+                let std_wrapper = matches!(head.as_str(), "std::option::Option" | "std::result::Result");
+                let container = matches!(head.as_str(), "std::vec::Vec" | "std::rc::Rc" | "std::sync::Arc");
+                if def.is_box() {
+                    if let Some(GenericArgKind::Type(t)) = args.0.first() {
+                        let mut p = place.clone();
+                        p.projection.push(ProjectionElem::Deref);
+                        self.drop_glue(&p, *t, pos, path);
+                    }
+                } else if container {
+                    for a in &args.0 {
+                        if let GenericArgKind::Type(t) = a {
+                            self.drop_glue(place, *t, pos, path);
+                        }
+                    }
+                } else if (std_wrapper || def.krate().is_local) && !matches!(def.kind(), AdtKind::Union) {
+                    let many = matches!(def.kind(), AdtKind::Enum);
+                    for v in def.variants_iter() {
+                        for (i, f) in v.fields().iter().enumerate() {
+                            let fty = rustc_public::CrateDefType::ty_with_args(f, &args);
+                            let mut p = place.clone();
+                            if many {
+                                p.projection.push(ProjectionElem::Downcast(v.idx()));
+                            }
+                            p.projection.push(ProjectionElem::Field(i, fty));
+                            self.drop_glue(&p, fty, pos, path);
+                        }
+                    }
+                }
+            }
+            TyKind::RigidTy(RigidTy::Tuple(tys)) => {
+                for (i, t) in tys.iter().enumerate() {
+                    let mut p = place.clone();
+                    p.projection.push(ProjectionElem::Field(i, *t));
+                    self.drop_glue(&p, *t, pos, path);
+                }
+            }
+            TyKind::RigidTy(RigidTy::Array(t, _)) | TyKind::RigidTy(RigidTy::Slice(t)) => {
+                let mut p = place.clone();
+                p.projection.push(ProjectionElem::ConstantIndex { offset: 0, min_length: 1, from_end: false });
+                self.drop_glue(&p, t, pos, path);
+            }
+            // default-ok: not a syntax kind: a type that holds nothing to drop (a pointer, a number, a closure, a function)
+            _ => {}
+        }
+        path.pop();
+    }
+
+    /// The call of `<T as Drop>::drop(&mut place)` for a type of the crate that has one.
+    fn drop_impl_call(&mut self, place: &Place, ty: &Ty, pos: &Pos) {
+        let want = type_id(ty);
         let want = type_head(&want).to_string();
         let found = drop_impl_of(&self.cx.bodies, &want);
         let Some(name) = found else {
