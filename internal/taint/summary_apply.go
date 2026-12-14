@@ -529,14 +529,19 @@ func fieldPrefix(rel string) string {
 	return rel[:end]
 }
 
-// onlyContainerNotes says that the notes of a hop are all of three kinds: the elements of a container that are not told apart,
-// a call through an interface or a function value, and a write through a pointer that is followed by its alias. A slice of
-// records that a function returns or fills (`append(rows, r)`, `d.Insert(r)` called through a receiver) has them on its hops,
-// and none of them says anything of the fields of the element: each candidate of a dynamic call has its own summary, which
-// keeps the shape or not, and the record is copied whole, field by field.
-func onlyContainerNotes(notes []*Uncertainty) bool {
+// onlyContainerNotes says that the notes of a hop are all of one kind: the elements of a container that are not told apart. A
+// slice of records that a function returns or fills (`append(rows, r)`) has it on its hops, and it says nothing of the fields
+// of the element: the record is copied whole, field by field. It holds for any plain hop, not for `append` only: the notes of a
+// load or a store of an element and of a read of the elements (ValueElems) are the same kind, and fixed cases need them
+// (testdata/go/cases/sliceelem, sliceparam, slicelayers; dynkeepshape for the dynamic call).
+//
+// A call through an interface (dynamic_dispatch) counts too when dynamicOK (the cell is small: maxDynamicKeepCell). A write through a
+// pointer that is followed by its alias (pointer_alias) does not: counting these as plain made KeepShape true for the output of
+// almost every function of a large program (the gRPC and protobuf code that the Google Cloud clients pull in), the cells were kept
+// apart field by field, and the analysis of testdata/gcp took twice the time and 1.7 times the memory with the same findings.
+func onlyContainerNotes(notes []*Uncertainty, dynamicOK bool) bool {
 	for _, n := range notes {
-		if n.Kind != KindContainerImprecision && n.Kind != KindDynamicDispatch && n.Kind != KindPointerAlias {
+		if n.Kind != KindContainerImprecision && !(dynamicOK && n.Kind == KindDynamicDispatch) {
 			return false
 		}
 	}
@@ -549,14 +554,14 @@ func onlyContainerNotes(notes []*Uncertainty) bool {
 // interface or between a string and a byte slice counts too). In Go only, a hop whose notes are all container_element_imprecision
 // is still plain (onlyContainerNotes): the note says the elements are not told apart, not that the fields of one are mixed. None
 // is a model, an unmodeled call or the like, which carry the whole of what they read into one cell.
-func (s *state) copiedOnly(l Loc, e Elem) bool {
+func (s *state) copiedOnly(l Loc, e Elem, dynamicOK bool) bool {
 	cur := ref{l, e}
 	for n := 0; n < maxPathSteps; n++ {
 		w := s.whyOf(cur)
 		if w == nil {
 			return false
 		}
-		if w.flat || w.rare != nil && (w.rare.model != nil || len(w.rare.notes) > 0 && !(isGoFuncID(s.fn.ID) && onlyContainerNotes(w.rare.notes))) {
+		if w.flat || w.rare != nil && (w.rare.model != nil || len(w.rare.notes) > 0 && !(isGoFuncID(s.fn.ID) && onlyContainerNotes(w.rare.notes, dynamicOK))) {
 			return false
 		}
 		switch d := w.desc; {
@@ -573,3 +578,10 @@ func (s *state) copiedOnly(l Loc, e Elem) bool {
 	}
 	return false
 }
+
+// maxDynamicKeepCell is how many elements a cell of a summary may hold for a hop with a dynamic_dispatch note to still count as
+// plain in copiedOnly (the number of elements of the cell of the output, not of the whole function). A cell of a few elements is a
+// record that is passed through an interface call (`Receiver.Receive(rec)`), and its fields have to stay apart; a cell of many is
+// a large configuration or message that goes through the functions of a client library, where keeping the fields apart makes a
+// cell for each of them and the analysis of the Google Cloud clients (testdata/gcp) took twice the time and 1.7 times the memory.
+const maxDynamicKeepCell = 16
