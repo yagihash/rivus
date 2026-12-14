@@ -23,6 +23,29 @@
         "control_ok": 1
       }
     },
+    "docsearch": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 32,
+        "control_ok": 25
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 317,
+        "implicit_edge": 9,
+        "extra": 57
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 16,
+        "control_ok": 23
+      }
+    },
     "eventbus": {
       "flow": {
         "silent_miss": 0,
