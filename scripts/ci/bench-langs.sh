@@ -2,7 +2,7 @@
 # Usage: git diff --name-only HEAD^1 HEAD | scripts/ci/bench-langs.sh        (a pull request: the languages whose bench has to run)
 #        scripts/ci/bench-langs.sh --all                                       (a push to main, a run by hand: every language)
 # Writes `bench_langs=["go","dart"]` and `bench_combos=[{"lang":"go","dir":"arg"},...]` (the matrix of the job bench-combos: combo_dirs of combo-dirs.sh for each language)
-# and `bench_flow_default=true|false` (whether the measurement with the default flags runs; see the comment in the loop), in the format of $GITHUB_OUTPUT. The jobs bench-flow, bench-flow-default, bench-programs, bench-axes and bench-combos build their matrix from these.
+# and `bench_flow_default=true|false` (whether the measurement with the default flags runs; see the comment in the loop), in the format of $GITHUB_OUTPUT. The jobs bench-flow, bench-flow-default, bench-small and bench-combos build their matrix from these.
 # A path that is not tied to one language (the tool, the scripts, the workflow, a testdata directory that is not known) runs every language: what is not known is run.
 # A test file (cmd, internal, scripts; not scripts/benchcmp and scripts/scalecmp) and the known directories of testdata run no bench: no bench reads them.
 # A path of one language (its extractor, a Go-only frontend package, a builtin model file of one language, its baselines under scripts/bench/baselines/<kind>/<lang>*.json) runs that language only.

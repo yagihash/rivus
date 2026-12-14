@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The job bench-flow-default. Usage: scripts/ci/bench-flow-default.sh [output directory (default: bench-out/default)]
+# The measurement of the jobs bench-flow-default and bench-small (each runs the parts it is given by BENCH_DEFAULT_PART). Usage: scripts/ci/bench-flow-default.sh [output directory (default: bench-out/default)]
 # It measures the flow of values with the default flags (`BENCH_FLOW_FLAGS=default make bench-flow`: without -numeric-taint, and only the rows of type string; the
 # int rows are out of scope, see `go doc ./scripts/benchcmp`) and writes rows.tsv and summary.md into the output directory. It is a job of its own so that
 # scripts/ci/bench-flow.sh keeps its time (ci.yml keeps its output as an artifact on a push to main, and pages.yml builds the site from it).
