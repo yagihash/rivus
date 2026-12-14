@@ -124,3 +124,9 @@ var rustStdImplicit = []func(*sg.Instr) ([]ir.FuncID, bool, bool){
 // kept: a `?` whose error path the measured run did not take then has an edge that the ground truth has no line of, and the extra edges of the
 // programs ratchet went up by one for it (reqhandler); a ratchet is not loosened for it. `<E as From<E0>>::from` stays without an edge from
 // the `?`, and the call graph does not say it.
+
+// Also left out: the closures that an adapter holds in its type (`<Filter<Map<Iter, {closure@f.rs:3:5: 3:8}>, ..> as Iterator>::count` runs
+// them; `map` and `filter` only build the adapter), and the row of `Iterator::fold` that calls its closure with the accumulator and the
+// element. Both draw an edge that was tried: at the consumer, where the measured run puts no line of the closure, so the extra edges of the
+// combos ratchet went up by 20 (rust) and 16 (rust:dyn); a ratchet is not loosened for it. The closure of such a call stays without an edge
+// from the consumer, and the call graph does not say it.
