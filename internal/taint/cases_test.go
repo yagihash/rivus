@@ -828,3 +828,6 @@ func TestFindingListsTheCategoriesOfRowsWithTheSamePositions(t *testing.T) {
 		t.Errorf("%d findings, want 1 (the rows read the same positions)", n)
 	}
 }
+
+// A callee that picks where a value goes by a tag the call gives as a constant (testdata/go/cases/constargs).
+func TestConstArgs(t *testing.T) { checkCase(t, "constargs") }

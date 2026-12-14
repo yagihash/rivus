@@ -59,6 +59,8 @@ type specCtx struct {
 	// deps are the summaries that the analysis read (the function and the signature it had), with those that the
 	// analyses it made read
 	deps map[*sg.Func]string
+	// cut is the branches that the constants of the call decide (constspec.go); nil for an analysis of function values
+	cut *constCut
 }
 
 type specEntry struct {
@@ -185,7 +187,7 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 	if len(seeds) == 0 || len(seeds) > maxSpecSeeds {
 		return sum
 	}
-	got := s.eng.specOf(s.fn, fn, seeds, depth)
+	got := s.eng.specOf(s.fn, fn, seeds, depth, nil)
 	if got == nil {
 		return sum
 	}
@@ -204,8 +206,11 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 // the level (the same for both), so both make the same summary, and both join it with the same entry they found (joinSummaries
 // of that entry and the same new one gives the same result for both). Were one to have read an older summary, its entry names that
 // signature in deps, specFresh fails for it, and the next user makes the analysis again and joins.
-func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, depth int) *specEntry {
+func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, depth int, cut *constCut) *specEntry {
 	key := specKey(fn, seeds, depth)
+	if cut != nil {
+		key += "\x03" + cut.key // the branches the constants of the call cut (constspec.go)
+	}
 	e.specMu.Lock()
 	ent := e.specs[key]
 	e.specMu.Unlock()
@@ -214,7 +219,7 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, depth int) *specEnt
 		return ent
 	}
 	e.specRuns.Add(1)
-	sp := &specCtx{seeds: seeds, depth: depth + 1, deps: map[*sg.Func]string{}}
+	sp := &specCtx{seeds: seeds, depth: depth + 1, deps: map[*sg.Func]string{}, cut: cut}
 	s := e.newState(fn)
 	s.spec = sp
 	s.analyze()

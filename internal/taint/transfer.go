@@ -27,6 +27,9 @@ func (s *state) analyze() {
 	for iter := 0; iter < 50; iter++ {
 		s.changed = false
 		for _, b := range s.fn.Blocks {
+			if !s.blockRuns(b) {
+				continue
+			}
 			for _, in := range b.Instrs {
 				steps++
 				if s.adds > s.eng.opts.Budget {
@@ -105,6 +108,9 @@ func (s *state) transfer(in *sg.Instr) {
 		}
 		preds := in.Block.Preds
 		for i, e := range in.Args {
+			if i < len(preds) && s.cutEdge(preds[i], in.Block) {
+				continue // the edge is not taken for the constants of this analysis (constspec.go)
+			}
 			var gs []Guard
 			if i < len(preds) {
 				gs = s.edgeGuards(preds[i], in.Block)
