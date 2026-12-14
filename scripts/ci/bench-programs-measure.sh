@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The job bench-programs. Usage: scripts/ci/bench-programs-measure.sh [output directory (default: bench-out/programs)]
+# The job bench-small (the part for the programs). Usage: scripts/ci/bench-programs-measure.sh [output directory (default: bench-out/programs)]
 # It measures the programs of rivus-bench (programs/<lang>: layers stacked, several sources and sinks in one program, v0.14.0) with `benchcmp programs`
 # and checks their ratchet (scripts/ci/bench-programs.sh against scripts/bench/baselines/programs; in a pull request against the base's too). The
 # output directory gets programs.json, rows.tsv, calls.tsv and summary.md (with -numeric-taint and the calls, the flags of bench-flow) and default/ with

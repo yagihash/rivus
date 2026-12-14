@@ -60,7 +60,7 @@ done
 # the bench of the other languages too, which the narrowing skips. The two sets are read from the script itself by probing each package of internal/.
 # $1 is the script to probe; prints "<checked> <violations...>" where checked is the number of (narrow package, wide package) pairs checked.
 import_check() {
-  local script=$1 pkg out narrow=() wide=() n=0 bad=() d dep
+  local script=$1 pkg out narrow=() wide=() n=0 bad=() d deps dep
   while IFS= read -r pkg; do
     d=${pkg#*/rivus/}
     out=$(printf '%s\n' "$d/x.go" | "$script" | sed -n 's/^bench_langs=//p')
@@ -69,7 +69,7 @@ import_check() {
       '[]') ;;
       *) narrow+=("$pkg") ;;
     esac
-  done < <(go list -deps ./cmd/rivus | grep '^github.com/yagihash/rivus/internal/') # what the rivus binary holds; internal/testutil (tools of the scale watch) is not in it
+  done < <(go list -deps ./cmd/rivus | grep '^github.com/yagihash/rivus/internal/') # what the rivus binary holds (cmd/rivus itself is not in the all-language side: it imports the Go front end and every language, and sorts them out by language); internal/testutil (tools of the scale watch) is not in it
   [ "${#narrow[@]}" -gt 0 ] || die "import check: no package is narrowed to one language"
   [ "${#wide[@]}" -gt 0 ] || die "import check: no package runs every language"
   for pkg in "${wide[@]}"; do

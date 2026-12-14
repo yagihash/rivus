@@ -59,6 +59,8 @@ func Kind(fixture string) string {
 	return k
 }
 
+// truthLine is a row of <fixture>.flow.jsonl. The newer fields of rivus-bench (data_dependent, data_reason, also_axes) are not read: they take no part in
+// the classification, and encoding/json skips them. Whether to use them is decided later.
 type truthLine struct {
 	Fixture  string `json:"fixture"`
 	Flow     bool   `json:"flow"`

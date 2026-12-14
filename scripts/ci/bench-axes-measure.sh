@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The job bench-axes. Usage: scripts/ci/bench-axes-measure.sh [output directory (default: bench-out/axes)]
+# The job bench-small (the part for the axes). Usage: scripts/ci/bench-axes-measure.sh [output directory (default: bench-out/axes)]
 # It measures the axes of rivus-bench (axes/<lang>: for each of eight axes of the value flow, a few variants, and in each a flow and its control that differs from it in one
 # thing, v0.36.0) with `benchcmp axes` and checks their ratchet (scripts/ci/bench-axes.sh against scripts/bench/baselines/axes; in a pull request against the base's too). The
 # output directory gets axes.json, rows.tsv and summary.md (with -numeric-taint, the flags of bench-flow). It is a job of its own so that `bench-flow` keeps its time.
