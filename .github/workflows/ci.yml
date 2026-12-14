@@ -720,9 +720,23 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
         with:
           go-version-file: go.mod
           cache: false
+      # The build cache of Go (rivus and benchcmp are built in this job, about 26 s on a cold cache): a pull request only restores; `bench-std` saves it on a push to main.
+      # The key is shared by the jobs of the bench family (they build the same packages) and is rotated by the day (see `go-packages`).
+      - name: Date of the build cache
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build cache
+        id: gobuild
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ steps.day.outputs.day }}
+          restore-keys: |
+            gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - if: matrix.lang == 'dart'
         uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
@@ -836,9 +850,23 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
         with:
           go-version-file: go.mod
           cache: false
+      # The build cache of Go (rivus and benchcmp are built in this job, about 26 s on a cold cache): a pull request only restores; `bench-std` saves it on a push to main.
+      # The key is shared by the jobs of the bench family (they build the same packages) and is rotated by the day (see `go-packages`).
+      - name: Date of the build cache
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build cache
+        id: gobuild
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ steps.day.outputs.day }}
+          restore-keys: |
+            gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - if: matrix.lang == 'dart'
         uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
@@ -920,8 +948,8 @@ jobs:
       fail-fast: false
       matrix:
         lang: ${{ fromJSON(needs.changes.outputs.bench_langs) }}
-        # rows, and a direction of the combos each (the ones of the job bench-combos; scripts/ci/combo-dirs.sh)
-        part: [rows, arg, ret, xmod, async, dyn, nest]
+        # a direction of the combos each (the ones of the job bench-combos; scripts/ci/combo-dirs.sh); rows, ret and nest are in the job bench-small
+        part: [arg, xmod, async, dyn]
     env:
       BENCH_LANGS: ${{ matrix.lang }}
       BENCH_DEFAULT_PART: ${{ matrix.part }}
@@ -931,9 +959,23 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
         with:
           go-version-file: go.mod
           cache: false
+      # The build cache of Go (rivus and benchcmp are built in this job, about 26 s on a cold cache): a pull request only restores; `bench-std` saves it on a push to main.
+      # The key is shared by the jobs of the bench family (they build the same packages) and is rotated by the day (see `go-packages`).
+      - name: Date of the build cache
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build cache
+        id: gobuild
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ steps.day.outputs.day }}
+          restore-keys: |
+            gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - if: matrix.lang == 'dart'
         uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
@@ -1001,10 +1043,12 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # The programs of rivus-bench (programs/<lang>: layers stacked, several sources and sinks in one program, v0.14.0; scripts/ci/bench-programs-measure.sh: benchcmp programs with
-  # the flags of `bench-flow` and with the default flags, and their ratchet against scripts/bench/baselines/programs): a job of its own, so that `bench-flow` keeps its time.
-  # One job per language, as `bench-flow`. Same condition and same setup.
-  bench-programs:
+  # The cells of about a minute (they were jobs of their own, each with 20 to 30 s of checkout, toolchain and extractor on top): the rows, `ret` and `nest` of the flow of values with the
+  # default flags (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PART), the programs of rivus-bench (scripts/ci/bench-programs-measure.sh) and the axes (scripts/ci/bench-axes-measure.sh), one
+  # job per language: scripts/ci/bench-small.sh runs them one after the other, each into a directory of its own, and checks the ratchet of each as the job of its own did. An item that fails does not
+  # stop the ones after it; the job fails when any failed, and when an item wrote no output. The cells of 3 to 6 minutes stay jobs of their own (bench-combos, and the other parts of bench-flow-default).
+  # Each item is kept as the artifact it had (the names Pages reads). Same condition and same setup as `bench-flow`.
+  bench-small:
     needs: changes
     if: needs.changes.outputs.bench_langs != '[]'
     runs-on: ubuntu-latest
@@ -1023,9 +1067,23 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
         with:
           go-version-file: go.mod
           cache: false
+      # The build cache of Go (rivus and benchcmp are built in this job, about 26 s on a cold cache): a pull request only restores; `bench-std` saves it on a push to main.
+      # The key is shared by the jobs of the bench family (they build the same packages) and is rotated by the day (see `go-packages`).
+      - name: Date of the build cache
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build cache
+        id: gobuild
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ steps.day.outputs.day }}
+          restore-keys: |
+            gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - if: matrix.lang == 'dart'
         uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
@@ -1072,119 +1130,60 @@ jobs:
           path: extractor/rust/target/debug/rivus-rust
           key: ${{ steps.rustexe.outputs.cache-primary-key }}
       - name: Measure
-        run: scripts/ci/bench-programs-measure.sh bench-out/programs
+        run: scripts/ci/bench-small.sh small-out
         env:
-          # the base commit of a pull request (empty on a push): the script checks that baselines/programs is not worse than the base's
+          # the base commit of a pull request (empty on a push): the scripts check that the baselines are not worse than the base's
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-flow-default`. Nothing else of the job runs untrusted code.
+          # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-flow`. Nothing else of the job runs untrusted code.
           RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
           RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
-      # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
-      # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
-      - name: Keep the measurement for Pages
+      # pages.yml builds the site from the artifacts of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps them too, even when the
+      # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh. An item with no output fails the step above and, here, `if-no-files-found: error`.
+      - name: Keep rows for Pages
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-flow-default-${{ matrix.lang }}-rows
+          path: small-out/default-rows
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep ret for Pages
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-flow-default-${{ matrix.lang }}-ret
+          path: small-out/default-ret
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep nest for Pages
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-flow-default-${{ matrix.lang }}-nest
+          path: small-out/default-nest
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep programs for Pages
         if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-programs-${{ matrix.lang }}
-          path: bench-out/programs
+          path: small-out/programs
           if-no-files-found: error
           retention-days: 3
-
-  # The axes of rivus-bench (axes/<lang>: eight axes of the value flow, a flow and its control that differ in one thing, v0.36.0; scripts/ci/bench-axes-measure.sh: benchcmp axes with the
-  # flags of `bench-flow`, and its ratchet against scripts/bench/baselines/axes): a job of its own, so that `bench-flow` keeps its time. One job per language, as `bench-programs`.
-  # Same condition and same setup.
-  bench-axes:
-    needs: changes
-    if: needs.changes.outputs.bench_langs != '[]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        lang: ${{ fromJSON(needs.changes.outputs.bench_langs) }}
-    env:
-      BENCH_LANGS: ${{ matrix.lang }}
-      DART_SDK: 3.14.2 # the same as the job `bench-flow`
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - if: matrix.lang == 'dart'
-        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
-        with:
-          sdk: ${{ env.DART_SDK }}
-      # Rust (matrix.lang == 'rust' only): the same pinned nightly and the same built extractor as the job `test`, with the same cache keys (a pull request only restores,
-      # a push to main saves). The extractor is named by RIVUS_RUST_EXTRACTOR in the step Measure.
-      - name: Cache the pinned nightly
-        id: rustup
-        if: matrix.lang == 'rust'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.rustup/toolchains
-          key: rustup-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}
-      - name: Install the pinned nightly
-        if: matrix.lang == 'rust'
-        run: scripts/ci/test.sh rust-install
-      - name: Save the pinned nightly
-        if: matrix.lang == 'rust' && github.event_name != 'pull_request' && steps.rustup.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.rustup/toolchains
-          key: ${{ steps.rustup.outputs.cache-primary-key }}
-      - name: Hash of the source of the Rust extractor
-        id: rusthash
-        if: matrix.lang == 'rust'
-        run: scripts/ci/test.sh rust-hash
-      - name: Restore the built Rust extractor
-        id: rustexe
-        if: matrix.lang == 'rust'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: extractor/rust/target/debug/rivus-rust
-          key: rustexe-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('extractor/rust/rust-toolchain.toml') }}-${{ steps.rusthash.outputs.hash }}
-      - name: Build the Rust extractor
-        if: matrix.lang == 'rust' && steps.rustexe.outputs.cache-hit != 'true'
-        run: scripts/ci/test.sh rust-build
-      - name: Check the built Rust extractor before it is cached
-        if: matrix.lang == 'rust' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true'
-        run: scripts/ci/test.sh rust-verify
-      - name: Save the built Rust extractor
-        if: matrix.lang == 'rust' && github.event_name != 'pull_request' && steps.rustexe.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: extractor/rust/target/debug/rivus-rust
-          key: ${{ steps.rustexe.outputs.cache-primary-key }}
-      - name: Measure
-        run: scripts/ci/bench-axes-measure.sh bench-out/axes
-        env:
-          # the base commit of a pull request (empty on a push): the script checks that baselines/axes is not worse than the base's
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-programs`. Nothing else of the job runs untrusted code.
-          RIVUS_UNSAFE_HOST_EXEC: ${{ matrix.lang == 'rust' && '1' || '' }}
-          RIVUS_RUST_EXTRACTOR: ${{ matrix.lang == 'rust' && format('{0}/extractor/rust/target/debug/rivus-rust', github.workspace) || '' }}
-      # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
-      # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
-      - name: Keep the measurement for Pages
+      - name: Keep axes for Pages
         if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-axes-${{ matrix.lang }}
-          path: bench-out/axes
+          path: small-out/axes
           if-no-files-found: error
           retention-days: 3
 
   # The standard-library functions of rivus-bench (stdlib/<lang>: one call of one std function per fixture, at the version of scripts/bench/rivus-bench.version; scripts/ci/bench-std-measure.sh: benchcmp std with the flags
-  # of `bench-flow`, and its ratchet against scripts/bench/baselines/std): a job of its own, so that `bench-flow` keeps its time. One job for every language (Go takes seconds; Dart and Rust need their extractors, built or restored here as in `bench-programs`; a language whose fixtures are not in the checkout is reported as having no ground truth).
+  # of `bench-flow`, and its ratchet against scripts/bench/baselines/std): a job of its own, so that `bench-flow` keeps its time. One job for every language (Go takes seconds; Dart and Rust need their extractors, built or restored here as in `bench-small`; a language whose fixtures are not in the checkout is reported as having no ground truth).
   bench-std:
     needs: changes
     if: needs.changes.outputs.bench_langs != '[]'
@@ -1194,19 +1193,33 @@ jobs:
       contents: read
     env:
       BENCH_LANGS: go,dart,rust
-      DART_SDK: 3.14.2 # the same as the jobs `bench-flow` and `bench-programs`
+      DART_SDK: 3.14.2 # the same as the jobs `bench-flow` and `bench-small`
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
         with:
           go-version-file: go.mod
           cache: false
+      # The build cache of Go (rivus and benchcmp are built in this job, about 26 s on a cold cache): a pull request only restores; `bench-std` saves it on a push to main.
+      # The key is shared by the jobs of the bench family (they build the same packages) and is rotated by the day (see `go-packages`).
+      - name: Date of the build cache
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build cache
+        id: gobuild
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ steps.day.outputs.day }}
+          restore-keys: |
+            gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: ${{ env.DART_SDK }}
-      # Rust: the same pinned nightly and the same built extractor as the jobs `test` and `bench-programs`, with the same cache keys (a pull request only restores, a push to main saves).
+      # Rust: the same pinned nightly and the same built extractor as the jobs `test` and `bench-small`, with the same cache keys (a pull request only restores, a push to main saves).
       - name: Cache the pinned nightly
         id: rustup
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1249,9 +1262,15 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-programs`. Nothing else of the job runs untrusted code.
+          # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-small`. Nothing else of the job runs untrusted code.
           RIVUS_UNSAFE_HOST_EXEC: '1'
           RIVUS_RUST_EXTRACTOR: ${{ github.workspace }}/extractor/rust/target/debug/rivus-rust
+      - name: Save the build cache
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gobuild.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: ${{ steps.gobuild.outputs.cache-primary-key }}
       # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
       # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
       - name: Keep the measurement for Pages
@@ -1311,7 +1330,7 @@ jobs:
   # when they passed or were skipped (nothing that a test reads changed). A job added above has to be added here.
   ci-ok:
     if: always()
-    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, release-pr, check-actions-security, bench-flow, bench-combos, bench-flow-default, bench-programs, bench-axes, bench-std, script-tests]
+    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, release-pr, check-actions-security, bench-flow, bench-combos, bench-flow-default, bench-small, bench-std, script-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

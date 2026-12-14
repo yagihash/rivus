@@ -1,12 +1,45 @@
 #!/usr/bin/env bash
 # The tests of the scripts of scripts/ci (every scripts/ci/*_test.sh, scripts/split-check_test.sh, scripts/scalecmp/functime_test.sh and scripts/bench/rust-lockfiles_test.sh). Usage: scripts/ci/script-tests.sh
 # Fails when one of them fails, and when none ran.
+# The tests run in parallel (SCRIPT_TESTS_JOBS at a time, the number of CPUs by default). Each makes its own directory with mktemp, so they do not
+# share files. The output of each is kept apart and printed under its name when it ends, so that lines of two tests never mix.
 source "$(dirname "$0")/lib.sh"
-n=0
+
+jobs_max=${SCRIPT_TESTS_JOBS:-$( (nproc || sysctl -n hw.ncpu) 2>/dev/null || echo 2)}
+case "$jobs_max" in '' | *[!0-9]* | 0) die "SCRIPT_TESTS_JOBS: '$jobs_max' is not a positive number" ;; esac
+
+out=$(mktemp -d "$TMP_DIR/script-tests.XXXXXX")
+trap 'rm -rf "$out"' EXIT
+
+tests=()
 for t in scripts/ci/*_test.sh scripts/split-check_test.sh scripts/scalecmp/functime_test.sh scripts/bench/dart-extractor_test.sh scripts/bench/rust-lockfiles_test.sh; do
   [ -e "$t" ] || continue
-  log "$t"
-  bash "$t"
-  n=$((n + 1))
+  tests+=("$t")
 done
+
+# Each test writes its output to $out/<i>.log and its exit status to $out/<i>.rc.
+run_one() { # run_one <i> <test>
+  local rc=0
+  bash "$2" >"$out/$1.log" 2>&1 || rc=$?
+  echo "$rc" >"$out/$1.rc"
+}
+
+i=0
+for t in "${tests[@]}"; do
+  while [ "$(jobs -rp | wc -l)" -ge "$jobs_max" ]; do wait -n || true; done
+  run_one "$i" "$t" &
+  i=$((i + 1))
+done
+wait
+
+n=0 failed=()
+for i in "${!tests[@]}"; do
+  t=${tests[$i]}
+  rc=$(cat "$out/$i.rc" 2>/dev/null || echo missing)
+  echo "::group::$t (exit $rc)" >&2
+  cat "$out/$i.log" >&2 || true
+  echo "::endgroup::" >&2
+  if [ "$rc" = 0 ]; then n=$((n + 1)); else failed+=("$t"); log "FAILED: $t (exit $rc)"; fi
+done
+[ "${#failed[@]}" -eq 0 ] || die "${#failed[@]} script tests failed: ${failed[*]}"
 need_nonzero "script tests run" "$n"
