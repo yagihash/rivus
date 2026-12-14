@@ -720,9 +720,23 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
         with:
           go-version-file: go.mod
           cache: false
+      # The build cache of Go (rivus and benchcmp are built in this job, about 26 s on a cold cache): a pull request only restores; `bench-std` saves it on a push to main.
+      # The key is shared by the jobs of the bench family (they build the same packages) and is rotated by the day (see `go-packages`).
+      - name: Date of the build cache
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build cache
+        id: gobuild
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ steps.day.outputs.day }}
+          restore-keys: |
+            gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - if: matrix.lang == 'dart'
         uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
@@ -836,9 +850,23 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
         with:
           go-version-file: go.mod
           cache: false
+      # The build cache of Go (rivus and benchcmp are built in this job, about 26 s on a cold cache): a pull request only restores; `bench-std` saves it on a push to main.
+      # The key is shared by the jobs of the bench family (they build the same packages) and is rotated by the day (see `go-packages`).
+      - name: Date of the build cache
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build cache
+        id: gobuild
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ steps.day.outputs.day }}
+          restore-keys: |
+            gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - if: matrix.lang == 'dart'
         uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
@@ -931,9 +959,23 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
         with:
           go-version-file: go.mod
           cache: false
+      # The build cache of Go (rivus and benchcmp are built in this job, about 26 s on a cold cache): a pull request only restores; `bench-std` saves it on a push to main.
+      # The key is shared by the jobs of the bench family (they build the same packages) and is rotated by the day (see `go-packages`).
+      - name: Date of the build cache
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build cache
+        id: gobuild
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ steps.day.outputs.day }}
+          restore-keys: |
+            gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - if: matrix.lang == 'dart'
         uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
@@ -1025,9 +1067,23 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
         with:
           go-version-file: go.mod
           cache: false
+      # The build cache of Go (rivus and benchcmp are built in this job, about 26 s on a cold cache): a pull request only restores; `bench-std` saves it on a push to main.
+      # The key is shared by the jobs of the bench family (they build the same packages) and is rotated by the day (see `go-packages`).
+      - name: Date of the build cache
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build cache
+        id: gobuild
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ steps.day.outputs.day }}
+          restore-keys: |
+            gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - if: matrix.lang == 'dart'
         uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
@@ -1143,9 +1199,23 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: go
         with:
           go-version-file: go.mod
           cache: false
+      # The build cache of Go (rivus and benchcmp are built in this job, about 26 s on a cold cache): a pull request only restores; `bench-std` saves it on a push to main.
+      # The key is shared by the jobs of the bench family (they build the same packages) and is rotated by the day (see `go-packages`).
+      - name: Date of the build cache
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build cache
+        id: gobuild
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ steps.day.outputs.day }}
+          restore-keys: |
+            gobuild-bench-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: ${{ env.DART_SDK }}
@@ -1195,6 +1265,12 @@ jobs:
           # Rust: the fixtures of rivus-bench are trusted code (ground truth), so the extractor runs them on the host (-unsafe-host-exec): as in `bench-small`. Nothing else of the job runs untrusted code.
           RIVUS_UNSAFE_HOST_EXEC: '1'
           RIVUS_RUST_EXTRACTOR: ${{ github.workspace }}/extractor/rust/target/debug/rivus-rust
+      - name: Save the build cache
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gobuild.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: ${{ steps.gobuild.outputs.cache-primary-key }}
       # pages.yml builds the site from the artifact of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps it too, even when the
       # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh: it writes the baselines from the numbers of the run. pages.yml reads only a push to main.
       - name: Keep the measurement for Pages
