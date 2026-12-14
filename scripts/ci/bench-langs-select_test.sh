@@ -42,7 +42,7 @@ c=$(printf 'extractor/dart/a.dart\n' | scripts/ci/bench-langs.sh | sed -n 's/^be
 fd() { printf '%s\n' "$@" | scripts/ci/bench-langs.sh | sed -n 's/^bench_flow_default=//p'; }
 [ "$(fd README.md)" = false ] || die "README.md ran the default flags"
 [ "$(fd .github/workflows/ci.yml scripts/ci/bench-langs.sh)" = false ] || die "ci.yml ran the default flags"
-for p in scripts/bench/baselines/flow-default/go.json scripts/bench/baselines/combos/go.json scripts/ci/bench-flow-default.sh scripts/benchcmp/run.go; do
+for p in scripts/bench/baselines/flow-default/go.json scripts/bench/baselines/combos/go.json scripts/ci/bench-flow-default.sh scripts/benchcmp/run.go scripts/bench/flow.sh scripts/bench/fetch.sh make/30-bench.mk; do
   [ "$(fd README.md "$p")" = true ] || die "$p did not run the default flags"
 done
 [ "$(scripts/ci/bench-langs.sh --all </dev/null | sed -n 's/^bench_flow_default=//p')" = true ] || die "--all did not run the default flags"

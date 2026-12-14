@@ -22,7 +22,7 @@ else
     # baselines (flow-default, and the side flow_default of combos) and what measures it. A change that moves its numbers any other way is seen on main.
     case "$p" in
       scripts/bench/baselines/flow-default/* | scripts/bench/baselines/combos/* | scripts/bench/loosen.json | scripts/ci/bench-flow-default.sh | scripts/ci/bench-small.sh | \
-        scripts/ci/bench-combos.sh | scripts/ci/bench-base-mode.sh | scripts/ci/lib.sh | scripts/ci/combo-dirs.sh | scripts/benchcmp/* | scripts/bench/rivus-bench.version) dflt=1 ;;
+        scripts/ci/bench-combos.sh | scripts/ci/bench-base-mode.sh | scripts/ci/lib.sh | scripts/ci/combo-dirs.sh | scripts/bench/flow.sh | scripts/bench/fetch.sh | scripts/bench/dart-extractor.sh | scripts/bench/rust-lockfiles.sh | make/30-bench.mk | scripts/benchcmp/* | scripts/bench/rivus-bench.version) dflt=1 ;;
     esac
     case "$p" in
       extractor/*/README.md) ;; # the README right under an extractor runs no bench (the filters of `changes` leave it out too)
