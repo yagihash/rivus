@@ -26,3 +26,28 @@ func TestComparable(t *testing.T) {
 		}
 	}
 }
+
+func TestAlign(t *testing.T) {
+	f, tr := constant.MakeBool(false), constant.MakeBool(true)
+	zero, one, two := constant.MakeInt64(0), constant.MakeInt64(1), constant.MakeInt64(2)
+	for name, c := range map[string]struct {
+		l, r constant.Value
+		eq   bool // whether the pair is comparable and equal after Align
+		ok   bool // whether the pair is comparable after Align
+	}{
+		"false is 0":     {f, zero, true, true},
+		"0 is false":     {zero, f, true, true},
+		"true is 1":      {tr, one, true, true},
+		"true is not 0":  {tr, zero, false, true},
+		"bool against 2": {tr, two, false, false},
+		"bool, bool":     {tr, tr, true, true},
+		"int, int":       {one, two, false, true},
+	} {
+		l, r := Align(c.l, c.r)
+		if got := Comparable(l, token.EQL, r); got != c.ok {
+			t.Errorf("%s: comparable %v", name, got)
+		} else if got && constant.Compare(l, token.EQL, r) != c.eq {
+			t.Errorf("%s: equal %v", name, !c.eq)
+		}
+	}
+}

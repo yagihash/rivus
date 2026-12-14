@@ -29,3 +29,29 @@ func Comparable(l constant.Value, op token.Token, r constant.Value) bool {
 	}
 	return false
 }
+
+// Align turns a bool and an int that is 0 or 1 into two ints (false is 0, true is 1), so that they can be compared. Rust's MIR
+// switches on a bool as `switchInt(c)` with the value 0 for `false`, which the extractor writes as `c == 0` with an int constant;
+// a bool constant that a caller passes then meets an int 0. Only the guards of taint use it: the pruning of constant branches (ir) is not on for Rust, and
+// for Go and Dart a bool against an int stays undecided. A bool against another int, or any other pair, is returned as it is.
+func Align(l, r constant.Value) (constant.Value, constant.Value) {
+	toInt := func(b, i constant.Value) (constant.Value, bool) {
+		if b.Kind() != constant.Bool || i.Kind() != constant.Int {
+			return nil, false
+		}
+		if v, ok := constant.Int64Val(i); !ok || (v != 0 && v != 1) {
+			return nil, false
+		}
+		if constant.BoolVal(b) {
+			return constant.MakeInt64(1), true
+		}
+		return constant.MakeInt64(0), true
+	}
+	if n, ok := toInt(l, r); ok {
+		return n, r
+	}
+	if n, ok := toInt(r, l); ok {
+		return l, n
+	}
+	return l, r
+}

@@ -1,0 +1,14 @@
+# Rules of testdata/ir/rust_bool_branch.jsonl: the source and the sinks are plain functions.
+ruleset: rivus/rust-bool-branch@1
+
+sources:
+  - symbol: rust_numeric::source
+    labels: [user_input]
+  - symbol: rust_numeric::source_string
+    labels: [user_input]
+
+sinks:
+  - symbol: rust_numeric::sink
+    category: test
+  - symbol: rust_numeric::sink_string
+    category: test
