@@ -70,3 +70,16 @@ func TestGCFloorKeepsGOGCOfTheEnvironment(t *testing.T) {
 		t.Errorf("GOGC in the environment: percent %d, want 77", got)
 	}
 }
+
+// below the floor a change of the base percent (-max-memory) does not weaken the weak percent; it is the one that comes back above
+func TestGCFloorBaseBelowTheFloor(t *testing.T) {
+	resetGC(t)
+	gcRestore(gcState{base: gogcDefault, weak: true})
+	setGCBase(gogcLow)
+	if got := currentPercent(); got != gcWeakPercent {
+		t.Fatalf("below the floor, base changed: percent %d, want %d", got, gcWeakPercent)
+	}
+	if s := gcSave(); s.base != gogcLow || !s.weak {
+		t.Errorf("saved state %+v, want base %d weak", s, gogcLow)
+	}
+}
