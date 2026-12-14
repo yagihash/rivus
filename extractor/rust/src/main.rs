@@ -291,6 +291,7 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
     }
     let bodies: HashSet<String> = items.iter().map(|i| i.name()).collect();
     let mut cx = lower::Ctx::new(root.to_string(), bodies);
+    cx.crate_name = crate_name.to_string();
     // where the trait of a call through a trait is defined (traitdef.rs, the one place that asks the compiler's own API)
     cx.callee_trait = Box::new(move |def| traitdef::trait_path_of_callee(tcx, def));
     // where a macro of another crate (`assert_eq!`, `dbg!`) was invoked (callsite.rs)
@@ -391,7 +392,7 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
         }
         // a closure says the types of its arguments, which link_across_crates matches with the calls of a function value
         if let Some(tys) = cx.closures.get(&name) {
-            j[CLOSURE_KEYS_MARK] = json!(tys);
+            j[CLOSURE_KEYS_MARK] = json!(lower::closure_mark(crate_name, tys));
         }
         // what can be called from outside the program as it is read (a symbol that another program links:
         // `#[no_mangle]`, `#[export_name]`, `extern "C"`, anything of a crate built as a library of C), and
@@ -1020,14 +1021,16 @@ fn link_across_crates(funcs: &mut std::collections::BTreeMap<String, String>, un
         }
     }
     // the closures of the whole program with the types of their arguments (a type that is not known matches any)
-    let mut closures: Vec<(String, Vec<String>)> = Vec::new();
+    let mut closures: Vec<(String, String, Vec<String>)> = Vec::new();
     for (id, line) in funcs.iter_mut() {
         if !line.contains(CLOSURE_KEYS_MARK) {
             continue;
         }
         if let Some((a, b, key)) = find_array_mark(line, CLOSURE_KEYS_MARK) {
             line.replace_range(a..b, "");
-            closures.push((id.clone(), key));
+            if let Some((krate, tys)) = key.split_first() {
+                closures.push((id.clone(), krate.clone(), tys.to_vec()));
+            }
         }
     }
     let mut all: Vec<&String> = funcs.keys().chain(unread.iter()).collect();
@@ -1064,9 +1067,14 @@ fn link_across_crates(funcs: &mut std::collections::BTreeMap<String, String>, un
                 let Some(callee) = in_.get_mut("callee").and_then(|c| c.as_object_mut()) else { continue };
                 let called_def = callee.remove(CALL_TRAIT_MARK).and_then(|d| d.as_str().map(String::from));
                 if let Some(keys) = callee.remove(CALL_CLOSURE_MARK) {
-                    let tys: Vec<String> = keys.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+                    let all: Vec<String> = keys.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+                    let (krate, tys) = all.split_first().map(|(c, t)| (c.clone(), t.to_vec())).unwrap_or_default();
                     let mut cands: Vec<String> = callee.get("candidates").and_then(|c| c.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
-                    cands.extend(closures.iter().filter(|(_, mine)| lower::closure_keys_match(mine, &tys)).map(|(n, _)| n.clone()));
+                    // a call whose argument types are all unknown matches every closure of its arity: it is given none, and the closures
+                    // that are given are those of the other crates (the ones of its own are listed by the crate itself)
+                    if tys.iter().any(|t| !t.is_empty()) {
+                        cands.extend(closures.iter().filter(|(_, c, mine)| *c != krate && lower::closure_keys_match(mine, &tys)).map(|(n, _, _)| n.clone()));
+                    }
                     cands.sort();
                     cands.dedup();
                     callee.insert("candidates".into(), json!(cands));
@@ -1387,19 +1395,25 @@ mod tests {
     // type matches any), and neither mark is left
     #[test]
     fn a_call_of_a_function_value_gets_the_closures_of_other_crates() {
-        let call = json!({"func": {"id": "caller", "blocks": [{"instrs": [{"op": "call", "callee": {"kind": "dynamic", "symbol": "std::ops::Fn::call", "candidates": ["own::{closure#0}"], "by_closure": ["shared::Key"]}}]}]}});
+        let call = json!({"func": {"id": "caller", "blocks": [{"instrs": [{"op": "call", "callee": {"kind": "dynamic", "symbol": "std::ops::Fn::call", "candidates": ["own::{closure#0}"], "by_closure": ["own", "shared::Key"]}}]}]}});
         let clo = |id: &str, keys: &[&str]| json!({"func": {"id": id, "closure_keys": keys, "blocks": []}}).to_string();
+        // [the crate, the types of the arguments]
         let mut funcs = std::collections::BTreeMap::new();
         funcs.insert("caller".to_string(), call.to_string());
-        funcs.insert("a::{closure#0}".to_string(), clo("a::{closure#0}", &["shared::Key"]));
-        funcs.insert("b::{closure#0}".to_string(), clo("b::{closure#0}", &[""]));
-        funcs.insert("c::{closure#0}".to_string(), clo("c::{closure#0}", &["String"]));
-        funcs.insert("d::{closure#0}".to_string(), clo("d::{closure#0}", &["shared::Key", "u8"]));
+        funcs.insert("a::{closure#0}".to_string(), clo("a::{closure#0}", &["a", "shared::Key"]));
+        funcs.insert("b::{closure#0}".to_string(), clo("b::{closure#0}", &["b", ""]));
+        funcs.insert("c::{closure#0}".to_string(), clo("c::{closure#0}", &["c", "String"]));
+        funcs.insert("d::{closure#0}".to_string(), clo("d::{closure#0}", &["d", "shared::Key", "u8"]));
+        // the crate of the call: its closures are not added again; a call of unknown types is given none
+        funcs.insert("own::{closure#1}".to_string(), clo("own::{closure#1}", &["own", "shared::Key"]));
+        funcs.insert("anon".to_string(), json!({"func": {"id": "anon", "blocks": [{"instrs": [{"op": "call", "callee": {"kind": "dynamic", "symbol": "std::ops::Fn::call", "candidates": [], "by_closure": ["own", ""]}}]}]}}).to_string());
         assert!(link_across_crates(&mut funcs, vec![]).is_empty());
         for (id, line) in &funcs {
             assert!(!line.contains("closure_keys") && !line.contains("by_closure"), "{id}: {line}");
         }
         let v: Value = serde_json::from_str(&funcs["caller"]).unwrap();
         assert_eq!(v["func"]["blocks"][0]["instrs"][0]["callee"]["candidates"], json!(["a::{closure#0}", "b::{closure#0}", "own::{closure#0}"]));
+        let v: Value = serde_json::from_str(&funcs["anon"]).unwrap();
+        assert_eq!(v["func"]["blocks"][0]["instrs"][0]["callee"]["candidates"], json!([]));
     }
 }
