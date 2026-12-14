@@ -117,7 +117,6 @@ func rustFnTypeArg(id, path string) (string, bool) {
 var rustStdImplicit = []func(*sg.Instr) ([]ir.FuncID, bool, bool){
 	rustMemDrop,
 	rustVecFromElem,
-	rustAdapterClosures,
 }
 
 // What is left out, and why: `?` on a Result calls std's `from_residual`, whose body calls `<E as From<E0>>::from` of the error type that the
@@ -125,3 +124,8 @@ var rustStdImplicit = []func(*sg.Instr) ([]ir.FuncID, bool, bool){
 // kept: a `?` whose error path the measured run did not take then has an edge that the ground truth has no line of, and the extra edges of the
 // programs ratchet went up by one for it (reqhandler); a ratchet is not loosened for it. `<E as From<E0>>::from` stays without an edge from
 // the `?`, and the call graph does not say it.
+
+// Also left out: the closures that an adapter holds in its type (`<Filter<Map<Iter, {closure@f.rs:3:5: 3:8}>, ..> as Iterator>::count` runs
+// them; `map` and `filter` only build the adapter). The edge can be drawn from the names of the closure types, and was. It is not kept: the
+// consumer is not where the measured run puts the line, and the extra edges of the combos ratchet went up by 20 (rust) and 16 (rust:dyn);
+// a ratchet is not loosened for it.
