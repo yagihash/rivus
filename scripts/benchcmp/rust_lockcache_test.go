@@ -75,3 +75,32 @@ func TestManifestClosureKey(t *testing.T) {
 		t.Error("a missing path dependency should give an empty key")
 	}
 }
+
+// the lock of a workspace holds its members: two roots that look the same but name different members must not share a key
+func TestManifestClosureKeyFollowsWorkspaceMembers(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, body string) {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ws := "[workspace]\nmembers = [\n    \"app\",\n    \"lib\",\n]\nresolver = \"2\"\n"
+	for _, f := range []string{"f1", "f2"} {
+		write(f+"/Cargo.toml", ws)
+		write(f+"/lib/Cargo.toml", "[package]\nname = \"lib\"\n")
+	}
+	write("f1/app/Cargo.toml", "[package]\nname = \"app1\"\n")
+	write("f2/app/Cargo.toml", "[package]\nname = \"app2\"\n")
+	k1, k2 := manifestClosureKey(filepath.Join(root, "f1")), manifestClosureKey(filepath.Join(root, "f2"))
+	if k1 == "" || k2 == "" || k1 == k2 {
+		t.Errorf("keys %q and %q: want two different non-empty keys", k1, k2)
+	}
+	write("g/Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n")
+	if k := manifestClosureKey(filepath.Join(root, "g")); k != "" {
+		t.Error("a glob member should give an empty key")
+	}
+}

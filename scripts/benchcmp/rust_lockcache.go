@@ -23,18 +23,21 @@ var (
 
 var manifestPathDep = regexp.MustCompile(`path\s*=\s*"([^"]+)"`)
 
-// manifestDepPaths returns the `path = "..."` of the dependency tables of a manifest ([dependencies], [dev-dependencies], [build-dependencies], their
-// [target.*.] and [workspace.] forms and the [dependencies.<name>] table of one dependency). The `path` of [[bin]] and [lib] is a source file of the crate,
-// not another crate, so it is left out.
-func manifestDepPaths(manifest []byte) []string {
-	var out []string
-	inDeps := false
+// manifestDepPaths returns the crates that the manifest reaches by a path: the `path = "..."` of the dependency tables ([dependencies], [dev-dependencies],
+// [build-dependencies], their [target.*.] and [workspace.] forms and the [dependencies.<name>] table of one dependency) and the `members` of [workspace]
+// (a workspace's lock holds its members, so a manifest that names them is not the same as another that names other ones). The `path` of [[bin]] and [lib] is a
+// source file of the crate, not another crate, so it is left out. ok is false when a member is a glob: the key cannot say which crates it takes in.
+func manifestDepPaths(manifest []byte) (paths []string, ok bool) {
+	ok = true
+	inDeps, inWorkspace, inMembers := false, false, false
+	quoted := regexp.MustCompile(`"([^"]+)"`)
 	for _, line := range strings.Split(string(manifest), "\n") {
 		t := strings.TrimSpace(line)
-		if strings.HasPrefix(t, "[") {
-			inDeps = false
+		if strings.HasPrefix(t, "[") && !inMembers {
+			inDeps, inWorkspace = false, false
 			if !strings.HasPrefix(t, "[[") {
 				name := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(t, "["), "]"))
+				inWorkspace = name == "workspace"
 				for _, part := range strings.Split(name, ".") {
 					switch strings.Trim(strings.TrimSpace(part), `"`) {
 					case "dependencies", "dev-dependencies", "build-dependencies":
@@ -44,13 +47,26 @@ func manifestDepPaths(manifest []byte) []string {
 			}
 			continue
 		}
+		if inWorkspace && (inMembers || strings.HasPrefix(t, "members")) {
+			inMembers = !strings.Contains(t, "]")
+			if i := strings.Index(t, "="); i >= 0 && !strings.HasPrefix(t, "\"") {
+				t = t[i+1:]
+			}
+			for _, m := range quoted.FindAllStringSubmatch(t, -1) {
+				if strings.ContainsAny(m[1], "*?[") {
+					ok = false
+				}
+				paths = append(paths, m[1])
+			}
+			continue
+		}
 		if inDeps {
 			for _, m := range manifestPathDep.FindAllStringSubmatch(t, -1) {
-				out = append(out, m[1])
+				paths = append(paths, m[1])
 			}
 		}
 	}
-	return out
+	return paths, ok
 }
 
 // logLockCacheStats says how often the cache gave a lock and how often cargo had to run (nothing when no lock was asked for).
@@ -81,7 +97,11 @@ func manifestClosureKey(dir string) string {
 		}
 		h.Write([]byte{0})
 		h.Write(b)
-		for _, p := range manifestDepPaths(b) {
+		paths, ok := manifestDepPaths(b)
+		if !ok {
+			return false
+		}
+		for _, p := range paths {
 			if !walk(filepath.Join(d, p)) {
 				return false
 			}
