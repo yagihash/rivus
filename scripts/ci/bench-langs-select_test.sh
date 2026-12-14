@@ -56,4 +56,44 @@ for p in scripts/bench/baselines/flow-default/go.json scripts/bench/baselines/co
 done
 [ "$(scripts/ci/bench-langs.sh --all </dev/null | sed -n 's/^bench_flow_default=//p')" = true ] || die "--all did not run the default flags"
 [ "$(scripts/ci/bench-langs.sh </dev/null | sed -n 's/^bench_flow_default=//p')" = true ] || die "an empty list did not run the default flags"
+# A package that the list narrows to one language must not be imported (transitively) by a package that runs every language: a change in it would move
+# the bench of the other languages too, which the narrowing skips. The two sets are read from the script itself by probing each package of internal/.
+# $1 is the script to probe; prints "<checked> <violations...>" where checked is the number of (narrow package, wide package) pairs checked.
+import_check() {
+  local script=$1 pkg out narrow=() wide=() n=0 bad=() d dep
+  while IFS= read -r pkg; do
+    d=${pkg#*/rivus/}
+    out=$(printf '%s\n' "$d/x.go" | "$script" | sed -n 's/^bench_langs=//p')
+    case "$out" in
+      '["go","dart","rust"]') wide+=("$pkg") ;;
+      '[]') ;;
+      *) narrow+=("$pkg") ;;
+    esac
+  done < <(go list -deps ./cmd/rivus | grep '^github.com/yagihash/rivus/internal/') # what the rivus binary holds; internal/testutil (tools of the scale watch) is not in it
+  [ "${#narrow[@]}" -gt 0 ] || die "import check: no package is narrowed to one language"
+  [ "${#wide[@]}" -gt 0 ] || die "import check: no package runs every language"
+  for pkg in "${wide[@]}"; do
+    deps=$(go list -deps "$pkg")
+    for dep in "${narrow[@]}"; do
+      n=$((n + 1))
+      if printf '%s\n' "$deps" | grep -qx "$dep"; then bad+=("$pkg->$dep"); fi
+    done
+  done
+  echo "$n ${bad[*]:-}"
+}
+r=$(import_check scripts/ci/bench-langs.sh)
+checked=${r%% *}
+[ "$checked" -gt 0 ] || die "import check ran no check"
+[ "$r" = "$checked " ] || [ "$r" = "$checked" ] || die "a package narrowed to one language is imported by a package of every language: ${r#* }"
+echo "bench-langs-select_test: $checked import checks (narrow package x all-language package)" >&2
+# the check fails on a list that narrows a package an all-language package imports (made here: the first internal package that internal/taint imports is narrowed to Go)
+mut=$(mktemp -d "$TMP_DIR/bench-langs-mut.XXXXXX")
+cp scripts/ci/bench-langs.sh scripts/ci/combo-dirs.sh "$mut/"
+dep=$(go list -deps ./internal/taint | grep '^github.com/yagihash/rivus/internal/' | grep -v '/internal/taint$' | head -n 1)
+[ -n "$dep" ] || die "internal/taint imports no internal package to build the broken list with"
+sed -i.bak "s#internal/ssacheck/\*) go=1#internal/ssacheck/*) go=1 ;; ${dep#*/rivus/}/*) go=1#" "$mut/bench-langs.sh"
+r=$(import_check "$mut/bench-langs.sh")
+rm -rf "$mut"
+case "${r#* }" in *"->"*) ;; *) die "the import check did not fail on a broken list: $r" ;; esac
+echo "bench-langs-select_test: broken list caught: ${r#* }" >&2
 echo "bench-langs-select_test: ok" >&2

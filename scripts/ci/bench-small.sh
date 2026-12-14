@@ -23,7 +23,7 @@ run_item() {
   # the third and fourth arguments of the call: the command, and the part for bench-flow-default (empty for the others)
   if [ -n "${2:-}" ]; then BENCH_DEFAULT_PART=$2 "$1" "$dir" || status=$?; else "$1" "$dir" || status=$?; fi
   echo "::endgroup::" >&2
-  if [ "$status" -eq 0 ] && [ -z "$(find "$dir" -type f -size +0 2>/dev/null | head -1)" ]; then
+  if [ "$status" -eq 0 ] && [ -z "$(find "$dir" -type f -size +0 -print -quit 2>/dev/null)" ]; then
     log "$name: exit 0 but no output in $dir"
     status=1
   fi

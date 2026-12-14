@@ -314,7 +314,11 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		var keep []Loc
 		var keepSkip func(f found) bool // what the copy of the shape leaves out (readCell)
 		var viaIndex *sg.Instr          // the index call that a model stands for, whose result a source is (state_notes.go)
+		mapRead := false                // a value that is read is a map (mapkeyalias.go)
 		for _, v := range s.selectVals(cc, from) {
+			if isMapType(v.Type) {
+				mapRead = true
+			}
 			if c := indexModelCall(v); c != nil {
 				viaIndex = c
 			}
@@ -386,6 +390,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			hop := func(f found) *why {
 				w := base(f)
 				w.setModel(mref)
+				if s.readsAliasWrite(cc, from, mapRead, f) {
+					w = s.withContainerNote(w, "/[]", "", "") // a write through an alias of the whole map may be to this key
+				}
 				if approx != nil {
 					w.setNotes(append(append([]*Uncertainty(nil), w.notes()...), approx...))
 				}
@@ -498,6 +505,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					}
 					if from.KeyArg != 0 && s.keyIsUnknown(cc, from) && strings.Contains(f.Cell.Path, "/"+keySegPrefix) {
 						wm = s.withContainerNote(wm, "/[]", "", "") // a key that is not a constant finds the value of any constant key
+					}
+					if s.readsAliasWrite(cc, from, mapRead, f) {
+						wm = s.withContainerNote(wm, "/[]", "", "") // a write through an alias of the whole map may be to this key
 					}
 					if to.Cell != "" && !sameCell {
 						wm = s.withMapCellNote(wm, "", f.Cell.Path, d.Path) // written to a cell of a map: the elements are not told apart
