@@ -6,10 +6,11 @@
 # every shard has the extractors when the change can affect them). `make shard-check` runs it for every index and compares the union with
 # `go test -list`.
 # The heavy tests are placed by hand (PIN, "<name>:<shard>", the shard taken modulo <total>), the rest by their places in the sorted list,
-# over all the shards but the last (the last one takes only what is pinned to it: TestDeterministicDogfood alone, 434 s in CI, as
-# three runs of 120 s that do not finish on the runner and so are not compared). The pins were chosen from the times of the shards in CI (the heavy ones of a pull request, which runs with -short,
-# and the ones that only a push to main runs: TestDeterministic*, TestGCPRows), so that both the pull request and main
-# have shards of about the same time. Shard 2 also runs the checks of the Dart and Rust extractors (ci.yml), so it has less here.
+# over all the shards but the last (the last one takes only what is pinned to it: TestDeterministicDogfood alone, which runs rivus over
+# rivus three times and compares the findings, so it is by far the longest test). The pins were chosen from the times of the shards in CI
+# (the heavy ones of a pull request, which runs with -short, and the ones that only a push to main runs: TestDeterministic*, TestGCPRows),
+# so that both the pull request and main have shards of about the same time. Shard 2 also runs the checks of the Dart and Rust extractors
+# (ci.yml), so it has less here.
 # When the times drift, move a name to another shard here: nothing else depends on the place of a test. A name that is no longer a test
 # is ignored.
 # TestRustExtractorSaysItsSourceHash is never in shard 2: that shard runs `cargo test` of the extractor (ci.yml), which builds the extractor again without the hash.
