@@ -7,7 +7,7 @@
 # bench-flow of ci.yml runs for each language on a push to main (pages.yml reads the report, it does not measure).
 # The ratio of a doubling of the counts of work is gated: a gate that fails fails this script (exit 1) after the files are written. A watch that measured
 # no shape fails too. SCALE_CONFIG is the file of the shapes (default: shapes.json, shapes-dart.json and shapes-rust.json, comma separated).
-# A config with Dart shapes needs the Dart SDK and the Dart extractor: $RIVUS_DART_EXTRACTOR, or rivus-dart on PATH, or else it is compiled here (as bench/flow.sh does).
+# A config with Dart shapes needs the Dart SDK and the Dart extractor: $RIVUS_DART_EXTRACTOR (used as it is), or else the one scripts/bench/dart-extractor.sh picks (as bench/flow.sh does: a cached one of this source, or compiled here); a rivus-dart on PATH is never used.
 # A watch with Dart shapes that measured none (or no time of index and graph) fails too.
 # A config with Rust shapes needs the Rust extractor ($RIVUS_RUST_EXTRACTOR, or rivus-rust on PATH: the job bench-flow (rust) builds it) and a cargo (Cargo.lock of each input is made
 # with it), and $RIVUS_UNSAFE_HOST_EXEC=1 (the inputs are the trusted code of gen-scale; the job bench-flow sets it). It does not build the extractor. Same check on the result as Dart.
@@ -37,7 +37,7 @@ work=$(mktemp -d "$TMP_DIR/scale-watch.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 start=$SECONDS
 go build -o "$work/rivus" ./cmd/rivus
-if [ "$want_dart" -eq 1 ] && [ -z "${RIVUS_DART_EXTRACTOR:-}" ] && ! command -v rivus-dart >/dev/null 2>&1; then
+if [ "$want_dart" -eq 1 ] && [ -z "${RIVUS_DART_EXTRACTOR:-}" ]; then
   # the same check as bench/flow.sh: a cached extractor of another source is compiled again (scripts/bench/dart-extractor.sh)
   command -v dart >/dev/null || die "the config has Dart shapes and there is no dart (and no extractor: RIVUS_DART_EXTRACTOR)"
   RIVUS_DART_EXTRACTOR=$("$ROOT/scripts/bench/dart-extractor.sh")
