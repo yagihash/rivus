@@ -33,6 +33,11 @@ var gcpUncertain = map[string]string{
 	"UOpaqueAssign": "opaque_callee",
 }
 
+// gcpTimeBudget is how long the analysis of testdata/gcp may take: a slowdown shows up as a failure with its time
+// and the progress of the child, long before the 30 minutes of `go test -timeout` kill the whole package without a
+// reason. It was 10 minutes on a laptop and about 13 on CI.
+const gcpTimeBudget = 20 * time.Minute
+
 // TestGCPRows is the gate of the dead rows of the Google Cloud model (internal/model/builtin/go-gcp.yaml) and of
 // its decoys, on the sample testdata/gcp (the official modules of Cloud Spanner and BigQuery; the code builds the
 // calls and does not send them). Every sink of the rule set must be hit by a finding of a vulnerable case (V*);
@@ -65,16 +70,18 @@ func TestGCPRows(t *testing.T) {
 	// The child gets a deadline a little before the one of `go test -timeout`: when that one fires first it panics
 	// and neither the reason nor the stderr of the child is kept. Without a deadline (t.Deadline is not ok: -timeout 0)
 	// the child runs until it ends.
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), gcpTimeBudget)
+	defer cancel()
 	if d, ok := t.Deadline(); ok {
 		margin := time.Until(d) / 20
 		if margin < 5*time.Second {
 			margin = 5 * time.Second
 		}
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithDeadline(ctx, d.Add(-margin))
-		defer cancel()
+		var cancelD context.CancelFunc
+		ctx, cancelD = context.WithDeadline(ctx, d.Add(-margin))
+		defer cancelD()
 	}
+	started := time.Now()
 	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Dir = dir
 	// A grandchild (go list, ...) that keeps the stderr pipe open must not hold Wait after the kill at the deadline.
@@ -85,7 +92,8 @@ func TestGCPRows(t *testing.T) {
 	out := stdout.Bytes()
 	if err != nil {
 		if ctx.Err() != nil {
-			t.Fatalf("analyze did not end before the deadline of the test (%v): killed\n%s", ctx.Err(), tailOf(stderr.String()))
+			t.Fatalf("analyze did not end within %v (the time budget of the test is %v, the deadline of `go test -timeout` is later): killed after %v (%v); the end of its stderr says how far it got:\n%s",
+				time.Since(started).Round(time.Second), gcpTimeBudget, time.Since(started).Round(time.Second), ctx.Err(), tailOf(stderr.String()))
 		}
 		var partial report.Report
 		reasons := "unreadable output"
