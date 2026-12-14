@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Finds a ratchet failure of the bench before the push: it runs the same scripts as the jobs of CI and fails the same way. Usage:
+#   scripts/bench/precheck.sh [-l go,dart,rust] [-p flow,combos] [-d arg,ret,...] [output directory (default: bench-out/precheck)]
+# -l  languages (default: the ones scripts/ci/bench-langs.sh picks from the files this branch changed against origin/main, as the pull request's CI does)
+# -p  parts (default flow,combos): flow runs scripts/ci/bench-flow.sh (the flow of values and the calls, ratchets baselines/flow and baselines/calls; the job bench-flow),
+#     combos runs scripts/ci/bench-combos-measure.sh once per direction (ratchet baselines/combos; the jobs bench-combos)
+# -d  directions of the combos (default: every one that CI measures for the language, combo-dirs.sh)
+# $BASE_SHA is the merge base with origin/main, so "the baseline must not be worse than the base's" is checked as in a pull request.
+# A part that fails does not stop the others; the exit status is 1 when any failed. Not covered: bench-std, bench-programs, bench-axes, bench-flow-default (their own scripts in scripts/ci/).
+# A ratchet that says "better than the baseline" is fixed by the command it prints (benchcmp ... -update, or `make bench-baseline`), in the same commit.
+# On macOS it also makes up for what a sandbox or an old Command Line Tools lacks (it changes nothing on Linux, and nothing that is already set):
+# `make` is `gmake`, cargo and rustc come from rustup with the pinned nightly, DEVELOPER_DIR and SDKROOT point to the Command Line Tools' MacOSX.sdk (its newest SDK's
+# .tbd files are not read by its ld). The Rust extractor (RIVUS_RUST_EXTRACTOR) and RIVUS_UNSAFE_HOST_EXEC=1 are yours to set, as for bench-flow.
+set -euo pipefail
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$ROOT"
+source scripts/ci/combo-dirs.sh
+
+langs=
+parts=flow,combos
+dirs=
+while getopts l:p:d: opt; do
+  case $opt in
+    l) langs=$OPTARG ;;
+    p) parts=$OPTARG ;;
+    d) dirs=$OPTARG ;;
+    *) echo "usage: scripts/bench/precheck.sh [-l langs] [-p flow,combos] [-d directions] [output directory]" >&2; exit 2 ;;
+  esac
+done
+shift $((OPTIND - 1))
+out=${1:-bench-out/precheck}
+
+base=$(git merge-base origin/main HEAD 2>/dev/null || true)
+if [ -z "$langs" ]; then
+  if [ -n "$base" ]; then
+    sel=$(git diff --name-only "$base" HEAD | scripts/ci/bench-langs.sh)
+  else
+    sel=$(scripts/ci/bench-langs.sh --all)
+  fi
+  langs=$(printf '%s\n' "$sel" | sed -n 's/^bench_langs=//p' | tr -d '[]"')
+fi
+[ -n "$langs" ] || { echo "precheck: no language to measure" >&2; exit 2; }
+export BENCH_LANGS=$langs
+[ -z "$base" ] || export BASE_SHA=$base
+
+shim=$(mktemp -d "${TMPDIR:-/tmp}/precheck.XXXXXX")
+trap 'rm -rf "$shim"' EXIT
+if [ "$(uname -s)" = Darwin ]; then
+  # the sandbox stops /usr/bin/make; CI's scripts call `make`
+  if command -v gmake >/dev/null 2>&1; then ln -s "$(command -v gmake)" "$shim/make"; fi
+  if ! command -v cargo >/dev/null 2>&1 && command -v rustup >/dev/null 2>&1; then
+    tc=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' extractor/rust/rust-toolchain.toml)
+    for t in cargo rustc; do
+      printf '#!/bin/sh\ntc=%s\ncase "$1" in +*) tc=${1#+}; shift;; esac\nexec %s run "$tc" %s "$@"\n' "$tc" "$(command -v rustup)" "$t" >"$shim/$t"
+      chmod +x "$shim/$t"
+    done
+  fi
+  clt=/Library/Developer/CommandLineTools
+  if [ -z "${DEVELOPER_DIR:-}" ] && [ -d "$clt" ]; then export DEVELOPER_DIR=$clt; fi
+  if [ -z "${SDKROOT:-}" ] && [ -d "$clt/SDKs/MacOSX.sdk" ]; then export SDKROOT=$clt/SDKs/MacOSX.sdk; fi
+fi
+export PATH="$shim:$PATH"
+
+status=0
+run() {
+  echo "== precheck: $*" >&2
+  "$@" || { status=1; echo "== precheck: FAILED: $*" >&2; }
+}
+case ",$parts," in
+  *,flow,*) BENCH_COMBOS=without run scripts/ci/bench-flow.sh "$out/flow" ;;
+esac
+case ",$parts," in
+  *,combos,*)
+    for l in ${langs//,/ }; do
+      for d in ${dirs:+${dirs//,/ }} $([ -n "$dirs" ] || combo_dirs "$l"); do
+        BENCH_LANGS=$l BENCH_COMBOS_DIR=$d run scripts/ci/bench-combos-measure.sh "$out/combos-$l-$d"
+      done
+    done
+    ;;
+esac
+[ "$status" -eq 0 ] && echo "== precheck: ok" >&2 || echo "== precheck: a ratchet or a measurement failed (see above)" >&2
+exit "$status"
