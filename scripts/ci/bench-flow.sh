@@ -28,6 +28,11 @@ trap 'rm -rf "$work"' EXIT
 # the output and the call graph (analyze -graph) of rivus analyze are kept for the calls (same flags and rules): one extraction of a fixture, not two
 export BENCH_ANALYSIS_DIR=$work/analysis
 mkdir -p "$BENCH_ANALYSIS_DIR"
+# Dart: the extractor is chosen once, by scripts/bench/dart-extractor.sh alone ($RIVUS_DART_EXTRACTOR as it is; else one made from this source, never a rivus-dart on PATH),
+# and kept in the environment, so that make bench-flow and the calls below measure with the same one, not a second compile
+case ",$BENCH_LANGS," in
+  *,dart,*) RIVUS_DART_EXTRACTOR=$(scripts/bench/dart-extractor.sh); export RIVUS_DART_EXTRACTOR ;;
+esac
 make bench-flow BENCH_OUT="$out"
 # rows.tsv has a header line
 need_nonzero "rows classified" "$(awk 'END { print (NR > 1 ? NR - 1 : 0) }' "$out/rows.tsv")"
@@ -37,11 +42,8 @@ for l in "${langs[@]}"; do
   need_nonzero "rows classified ($l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l { n++ } END { print n + 0 }' "$out/rows.tsv")"
 done
 [ -s "$out/summary.md" ] || die "$out/summary.md is empty"
-# the calls: the Dart extractor that make bench-flow compiled just now (same job, same sources) is used again, not compiled a second time
+# the calls (the Dart extractor is the one chosen above)
 calls_status=0
-if [ -z "${RIVUS_DART_EXTRACTOR:-}" ] && [ -x "${BENCH_CACHE:-$TMP_DIR/rivus-bench-cache}/dart/rivus-dart" ] && ! command -v rivus-dart >/dev/null 2>&1; then
-  export RIVUS_DART_EXTRACTOR=${BENCH_CACHE:-$TMP_DIR/rivus-bench-cache}/dart/rivus-dart
-fi
 scripts/ci/bench-calls.sh "$out" || calls_status=$?
 # the ratchet: the counts of the rows against the baseline (a language that is not in the baseline, or not measured, fails)
 # its output (the reason of a FAIL too) goes into summary.md, which is built into the site (Pages) and printed to the log; the exit status is the ratchet's
