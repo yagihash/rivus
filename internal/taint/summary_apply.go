@@ -533,7 +533,9 @@ func fieldPrefix(rel string) string {
 // a call through an interface or a function value, and a write through a pointer that is followed by its alias. A slice of
 // records that a function returns or fills (`append(rows, r)`, `d.Insert(r)` called through a receiver) has them on its hops,
 // and none of them says anything of the fields of the element: each candidate of a dynamic call has its own summary, which
-// keeps the shape or not, and the record is copied whole, field by field.
+// keeps the shape or not, and the record is copied whole, field by field. It holds for any plain hop, not for `append` only: the
+// notes of a load or a store of an element and of a read of the elements (ValueElems) are the same kind, and a fixed case
+// needs them (testdata/go/cases/sliceelem, sliceparam, slicelayers; dynkeepshape for the dynamic call).
 func onlyContainerNotes(notes []*Uncertainty) bool {
 	for _, n := range notes {
 		if n.Kind != KindContainerImprecision && n.Kind != KindDynamicDispatch && n.Kind != KindPointerAlias {

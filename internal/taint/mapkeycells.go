@@ -3,6 +3,7 @@ package taint
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
@@ -32,6 +33,12 @@ func isKeySeg(seg string) bool {
 // isCellSeg reports whether the segment is a "[k]" of an array or the cell of a constant key of a map.
 func isCellSeg(seg string) bool { return isIdxSeg(seg) || isKeySeg(seg) }
 
+// bidiControl says that r is a character that sets the direction of the text around it (the marks, the embeddings and
+// overrides, the isolates): shown in a terminal, it can make a key read as another text.
+func bidiControl(r rune) bool {
+	return r == 0x061c || r == 0x200e || r == 0x200f || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069
+}
+
 // constKeySeg is the segment of the cell of the constant key v, and "" when v is not a string or an integer constant.
 func constKeySeg(v *sg.Value) string {
 	if v == nil || v.Kind != sg.KConst || v.Const == nil {
@@ -52,15 +59,28 @@ func constKeySeg(v *sg.Value) string {
 	// the path is split at "/": it is written as %2F ("%" first, so that the two are not mixed)
 	text := strings.ReplaceAll(strings.ReplaceAll(v.Const.Value, "%", "%25"), "/", "%2F")
 	// the key is text of the analysed program and the path may reach output and logs: control characters (but newline and
-	// tab) are written as %XX the same way
+	// tab) are written as %XX the same way: C0 and DEL, and, as the bytes of their UTF-8, C1 (U+0080..U+009F) and the
+	// characters that turn the direction of the text (bidiControl)
 	var sb strings.Builder
 	// by byte, not by rune: a byte that is not UTF-8 must stay itself, not become U+FFFD (two keys would be one cell)
-	for i := 0; i < len(text); i++ {
-		if c := text[i]; c < 0x20 && c != '\n' && c != '\t' || c == 0x7f {
+	for i := 0; i < len(text); {
+		c := text[i]
+		if c < 0x20 && c != '\n' && c != '\t' || c == 0x7f {
 			fmt.Fprintf(&sb, "%%%02X", c)
+			i++
 			continue
 		}
-		sb.WriteByte(text[i])
+		if c >= 0x80 {
+			if r, n := utf8.DecodeRuneInString(text[i:]); r != utf8.RuneError && (r >= 0x80 && r <= 0x9f || bidiControl(r)) {
+				for _, b := range []byte(text[i : i+n]) {
+					fmt.Fprintf(&sb, "%%%02X", b)
+				}
+				i += n
+				continue
+			}
+		}
+		sb.WriteByte(c)
+		i++
 	}
 	text = sb.String()
 	return keySegPrefix + kind + text + "]"
