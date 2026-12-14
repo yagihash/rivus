@@ -103,12 +103,13 @@ type state struct {
 	numericStops map[string]numericStop
 	// numericCount is how many times an element (a real one or a symbolic one of a parameter) was dropped here because
 	// its place is a number or a bool (summary.numeric_stops). A visit counts what it sees; the last complete one stays.
-	numericCount int         // other causes: a length, a counter, a conversion, a comparison (real elements only)
-	charCount    int         // a value read as an element of a string, bytes or runes (any element: a parameter's too)
-	stores       []*sg.Instr // the stores of the function (aliasLocs looks for what a cell holds)
-	aliasCalls   []*sg.Instr // the calls whose summary may say an alias (aliassum.go)
-	mapLists     []*sg.Instr // the calls that make a list of the objects of `m.values` (mapvalues.go)
-	funcLoads    []*sg.Instr // the loads of a function value out of a field or an element (loadCopies)
+	numericCount int               // other causes: a length, a counter, a conversion, a comparison (real elements only)
+	charCount    int               // a value read as an element of a string, bytes or runes (any element: a parameter's too)
+	stores       []*sg.Instr       // the stores of the function (aliasLocs looks for what a cell holds)
+	wholeAliases *wholeCellAliases // the aliases of the whole cell of a map (mapaliascells.go), made when first asked
+	aliasCalls   []*sg.Instr       // the calls whose summary may say an alias (aliassum.go)
+	mapLists     []*sg.Instr       // the calls that make a list of the objects of `m.values` (mapvalues.go)
+	funcLoads    []*sg.Instr       // the loads of a function value out of a field or an element (loadCopies)
 	// ptrStores are the stores (store, field_store) of a pointer into a cell, and valStores the stores of
 	// a value that is not a pointer (a closure's environment copied into the variable that holds it):
 	// the two make ptrAlias (ptrcells.go). Only in a program of a language that has closure environments.
