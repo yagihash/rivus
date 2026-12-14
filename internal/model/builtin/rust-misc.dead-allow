@@ -28,12 +28,6 @@ serde_json::from_reader | dependency | not the standard library: the zoo has no 
 serde_json::to_string_pretty | dependency | not the standard library: the zoo has no such dependency
 serde_json::to_value | dependency | not the standard library: the zoo has no such dependency
 serde_json::to_writer | dependency | not the standard library: the zoo has no such dependency
-std::collections::BTreeMap::get | debt | the standard library: no cell of the zoo calls it yet
-std::collections::BTreeMap::insert | debt | the standard library: no cell of the zoo calls it yet
-std::collections::BTreeMap::iter | debt | the standard library: no cell of the zoo calls it yet
-std::collections::BTreeMap::keys | debt | the standard library: no cell of the zoo calls it yet
-std::collections::BTreeMap::new | debt | the standard library: no cell of the zoo calls it yet
-std::collections::BTreeMap::values | debt | the standard library: no cell of the zoo calls it yet
 std::collections::HashSet::get | debt | the standard library: no cell of the zoo calls it yet
 std::collections::HashSet::iter | debt | the standard library: no cell of the zoo calls it yet
 std::collections::HashSet::new | debt | the standard library: no cell of the zoo calls it yet
@@ -112,8 +106,3 @@ tokio::time::interval | dependency | not the standard library: the zoo has no su
 tokio::time::sleep | dependency | not the standard library: the zoo has no such dependency
 tokio::time::timeout | dependency | not the standard library: the zoo has no such dependency
 tracing::event | dependency | not the standard library: the zoo has no such dependency
-std::collections::BTreeMap::first_key_value | debt | the standard library: no cell of the zoo calls it yet
-std::collections::BTreeMap::last_key_value | debt | the standard library: no cell of the zoo calls it yet
-std::collections::BTreeMap::pop_first | debt | the standard library: no cell of the zoo calls it yet
-std::collections::BTreeMap::pop_last | debt | the standard library: no cell of the zoo calls it yet
-std::collections::BTreeMap::remove | debt | the standard library: no cell of the zoo calls it yet

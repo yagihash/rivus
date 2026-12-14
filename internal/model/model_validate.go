@@ -527,6 +527,9 @@ func validateFlows(flows []Flow, what string) error {
 		if err != nil {
 			return fmt.Errorf("%s.flows[%d].to: %w", what, i, err)
 		}
+		if (f.KeepShape || f.Alias) && to.Field != "" {
+			return fmt.Errorf("%s.flows[%d]: keep_shape and alias go with the whole result, not a field of it", what, i)
+		}
 		if f.KeepShape && to.Cell != "" {
 			return fmt.Errorf("%s.flows[%d]: keep_shape goes with the whole destination, not a cell of it", what, i)
 		}

@@ -309,6 +309,9 @@ type Selector struct {
 	// and Cell is "[]". Where the position holds no map (a Vec that the same generic model is applied to), the whole position is
 	// meant, as with no cell.
 	KeyArg int
+	// Field is a field of the result that a destination writes to (`result.0`, `result.Some.0.1`: model_field.go): the steps below the
+	// result joined with "/". Empty: the whole result.
+	Field string
 }
 
 // ContentSuffix is how a model names the content step of a destination, and ContentStep is the step it
@@ -324,6 +327,9 @@ const (
 // (`resultN` too), a cell of a collection that the flow writes to (Selector.Cell). A result's cell is what a function that
 // copies a map gives back: the values of its argument as the values of the result, the keys as the keys.
 func ParseDest(s string) (Selector, error) {
+	if sel, ok, err := parseResultField(s); ok {
+		return sel, err
+	}
 	if sel, ok, err := parseKeyedCell(s); ok {
 		return sel, err
 	}
