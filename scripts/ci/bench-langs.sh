@@ -5,7 +5,7 @@
 # and `bench_flow_default=true|false` (whether the measurement with the default flags runs; see the comment in the loop), in the format of $GITHUB_OUTPUT. The jobs bench-flow, bench-flow-default, bench-programs, bench-axes and bench-combos build their matrix from these.
 # A path that is not tied to one language (the tool, the scripts, the workflow, a testdata directory that is not known) runs every language: what is not known is run.
 # A test file (cmd, internal, scripts; not scripts/benchcmp and scripts/scalecmp) and the known directories of testdata run no bench: no bench reads them.
-# A path of one language (its extractor, its baselines under scripts/bench/baselines/<kind>/<lang>*.json) runs that language only.
+# A path of one language (its extractor, a Go-only frontend package, a builtin model file of one language, its baselines under scripts/bench/baselines/<kind>/<lang>*.json) runs that language only.
 # An empty list (nothing could be read) runs every language too.
 set -euo pipefail
 source "$(dirname "$0")/combo-dirs.sh"
@@ -42,6 +42,12 @@ else
       scripts/bench/baselines/*/rust*.json) rust=1 ;;
       scripts/bench/baselines/*/go*.json) go=1 ;;
       extractor/*) ;; # another extractor directory: no bench
+      # a package or a file of one language only (found with `go list` imports): that language's bench only. The frontends are named one by one, so a new package under
+      # internal/frontend is not known and runs every language. A malformed builtin model fails `go test`, which a pull request always runs; a mistake that reaches across languages is seen on main.
+      internal/frontend/gossa/* | internal/frontend/goir/* | internal/frontend/accept/* | internal/callgraph/* | internal/ssabuild/* | internal/ssacheck/*) go=1 ;;
+      internal/model/builtin/go-*.yaml | internal/model/builtin/go-*.dead-allow) go=1 ;;
+      internal/model/builtin/dart-*.yaml | internal/model/builtin/dart-*.dead-allow) dart=1 ;;
+      internal/model/builtin/rust-*.yaml | internal/model/builtin/rust-*.dead-allow) rust=1 ;;
       go.mod | go.sum | Makefile | cmd/* | internal/* | scripts/* | make/* | testdata/* | .github/workflows/ci.yml | .github/workflows/pages.yml) go=1 dart=1 rust=1 ;;
       # what no bench reads (the other workflows and settings, the documents, the skills)
       .github/* | README.md | */README.md | CHANGELOG.md | LICENSE | renovate.json | skills/* | docs/*) ;;
