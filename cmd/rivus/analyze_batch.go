@@ -30,10 +30,10 @@ import (
 // not under the load, or whose flags make another load (-tests, -no-deps), is loaded by itself: slower, the same answer.
 // What is printed is a JSON list, one entry per job, in order: {"output", "exit", "error"}; exit is the exit code that the
 // run would have had (0 or 4, an analysis that did not finish: its report is written all the same), and error says why a job
-// that has no report (exit 1) failed.
+// that has no report (exit 1) failed. A failed job does not stop the others. The exit of the batch is 0 when the list was made.
 //
-// The process is one, so the values of the summary that are of the process (memory_peak_bytes and the like) are the
-// peak of the whole batch up to that job, not of the job alone. The memory limit is set again for each job. A failed job does not stop the others. The exit of the batch is 0 when the list was made.
+// The process is one, so the summary values that are of the process (memory_peak_bytes and the like) are those of the process during the job, including
+// what earlier jobs left in memory, not of the job alone. The memory limit is set again for each job.
 type batchFile struct {
 	Root     string     `json:"root"`
 	Patterns []string   `json:"patterns"`
@@ -62,7 +62,7 @@ func runBatch(path string, out io.Writer) error {
 	if err := dec.Decode(&b); err != nil {
 		return fmt.Errorf("-batch %s: %w", path, err)
 	}
-	if dec.More() {
+	if _, err := dec.Token(); err != io.EOF {
 		return fmt.Errorf("-batch %s: data after the JSON value", path)
 	}
 	if b.Root == "" || len(b.Patterns) == 0 {

@@ -218,12 +218,14 @@ func TestBatchDirectoryAboveThePatterns(t *testing.T) {
 func TestBatchRejectsDataAfterTheJSON(t *testing.T) {
 	t.Parallel()
 	dir, _ := batchModule(t)
-	specFile := filepath.Join(dir, "batch.json")
-	if err := os.WriteFile(specFile, []byte(`{"root": "`+dir+`", "patterns": ["./..."], "jobs": []} {}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := exec.Command(binary, "analyze", "-batch", specFile).CombinedOutput(); err == nil || !strings.Contains(string(out), "after the JSON") {
-		t.Fatalf("want an error about data after the JSON, got %v\n%s", err, out)
+	for _, tail := range []string{" {}", " ]", " }", " 1"} {
+		specFile := filepath.Join(dir, "batch.json")
+		if err := os.WriteFile(specFile, []byte(`{"root": "`+dir+`", "patterns": ["./..."], "jobs": []}`+tail), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(binary, "analyze", "-batch", specFile).CombinedOutput(); err == nil || !strings.Contains(string(out), "after the JSON") {
+			t.Errorf("tail %q: want an error about data after the JSON, got %v\n%s", tail, err, out)
+		}
 	}
 }
 
