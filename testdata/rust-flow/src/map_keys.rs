@@ -146,8 +146,8 @@ pub fn retain_const_clean() {
     sink_str(m["k"].clone()); // @sink(none)
 }
 
-// a write through get_mut goes to the storage of the whole map, so a read of a constant key finds it whatever key get_mut named: the
-// flow is kept (for another key it is a false positive, marked @fp), and the finding says that the keys are not told apart (container_element_imprecision, cmd/rivus/rust_container_note_test.go)
+// a write through get_mut by a constant key goes to the cell of that key: a read of the same key finds it, with no note, and a read of
+// another key does not
 pub fn alias_same_index() {
     let mut m = HashMap::new();
     m.insert("k", "v".to_string());
@@ -160,7 +160,7 @@ pub fn alias_other_index() {
     m.insert("k", "v".to_string());
     m.insert("j", "v".to_string());
     *m.get_mut("j").unwrap() = source_str();
-    sink_str(m["k"].clone()); // @sink(none) @fp
+    sink_str(m["k"].clone()); // @sink(none)
 }
 
 pub fn alias_same_get() {
@@ -175,5 +175,24 @@ pub fn alias_other_get() {
     m.insert("k", "v".to_string());
     m.insert("j", "v".to_string());
     *m.get_mut("j").unwrap() = source_str();
-    sink_str(m.get("k").unwrap().clone()); // @sink(none) @fp
+    sink_str(m.get("k").unwrap().clone()); // @sink(none)
+}
+
+// get_mut by a key that is not a constant: which key it writes is not known, so the write is the whole map's, and a read of a constant
+// key finds it with the note (container_element_imprecision, cmd/rivus/rust_container_note_test.go)
+pub fn alias_unknown_key(j: &str) {
+    let mut m = HashMap::new();
+    m.insert("k", "v".to_string());
+    *m.get_mut(j).unwrap() = source_str(); // @source(map-alias-unknown-key)
+    sink_str(m["k"].clone()); // @sink(map-alias-unknown-key)
+}
+
+// values_mut and iter_mut write to every value, so a read of a constant key finds the write itself, with no note
+pub fn alias_values_mut() {
+    let mut m = HashMap::new();
+    m.insert("k", "v".to_string());
+    for v in m.values_mut() {
+        *v = source_str(); // @source(map-alias-values-mut)
+    }
+    sink_str(m["k"].clone()); // @sink(map-alias-values-mut)
 }

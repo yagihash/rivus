@@ -18,5 +18,6 @@ func (s *state) readsAliasWrite(cc *callCtx, from model.Selector, mapRead bool, 
 		}
 		i = end
 	}
-	return true
+	// values_mut and iter_mut write to every value: the read of a key finds what was written to it, not an over-approximation
+	return !s.writtenToEveryKey(f.Cell)
 }
