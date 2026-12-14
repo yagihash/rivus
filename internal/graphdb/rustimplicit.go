@@ -95,16 +95,12 @@ func rustFnTypeArg(id, path string) (string, bool) {
 var rustStdImplicit = []func(*sg.Instr) ([]ir.FuncID, bool, bool){
 	rustMemDrop,
 	rustVecFromElem,
+	rustTryFrom,
+	rustClosureConsumer,
 }
 
-// What is left out, and why: `?` on a Result calls std's `from_residual`, whose body calls `<E as From<E0>>::from` of the error type that the
-// function returns; the edge can be drawn from the names (`<Result<T, E> as FromResidual<Result<!, E0>>>::from_residual`), and was. It is not
-// kept: a `?` whose error path the measured run did not take then has an edge that the ground truth has no line of, which raises the extra
-// edges of the programs ratchet, and a ratchet is not loosened for it. `<E as From<E0>>::from` stays without an edge from the `?`, and the
-// call graph does not say it.
-
-// Also left out: the closures that an adapter holds in its type (`<Filter<Map<Iter, {closure@f.rs:3:5: 3:8}>, ..> as Iterator>::count` runs
-// them; `map` and `filter` only build the adapter), and the row of `Iterator::fold` that calls its closure with the accumulator and the
-// element. Both draw an edge that was tried: at the consumer, where the measured run puts no line of the closure, so the extra edges of the
-// combos ratchet go up; a ratchet is not loosened for it. The closure of such a call stays without an edge
-// from the consumer, and the call graph does not say it.
+// What is left out, and why: the edges of `?` and of the closures that an adapter holds. `?` on a Result calls std's `from_residual`, whose
+// body calls `<E as From<E0>>::from`, and an adapter's consumer (`count`) or `fold` runs the closures of the adapters. Both edges were
+// drawn and tried (rustunknown.go says what is said instead): a `?` whose error path the measured run did not take has an edge that
+// the ground truth has no line of, and the edge at the consumer is where the measured run puts no line of the closure, so the extra
+// edges of the programs and of the combos ratchets go up, and a ratchet is not loosened for it. The call says unknown instead.

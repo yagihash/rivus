@@ -1750,6 +1750,8 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         }
         // a call to the code of the project that a macro of std makes is at the invocation (`assert_eq!`, `dbg!`)
         // (`vec![x; n]` too: its `from_elem` is std's, and clones with the `clone` of the project)
+        // `bodies` are the functions of the crate being read (a crate of the workspace and a dependency are each read with their own), so a call
+        // of a function of another crate through such a macro keeps its place in the macro's body: the extractor of that crate does not know it
         let from_elem = matches!(callee.get("symbol").and_then(Value::as_str), Some("std::vec::from_elem" | "std::vec::from_elem_global"));
         let to_project = from_elem || !fmt_impls.is_empty() || callee.get("func").and_then(Value::as_str).map_or(false, |f| self.cx.bodies.contains(f));
         let body = self.body.span.clone();
