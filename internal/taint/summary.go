@@ -43,7 +43,8 @@ type OutElem struct {
 	// KeepShape: an element of a result, or of what is written back to a parameter (`d.rows = append(d.rows, r)`), that the
 	// function got from a parameter by plain steps only (a return, a param, a copy, a phi, a load, a store, an append, a read
 	// of a field, or the application of a summary that kept the shape itself), with no model and no unmodeled call in between
-	// (copiedOnly; a note on a hop stops it): the output has the shape of what was read, so a caller puts what
+	// (copiedOnly; the notes of the container elements do not stop it, nor those of a dynamic call when the cell is small:
+	// maxDynamicKeepCell; the note of a pointer alias does): the output has the shape of what was read, so a caller puts what
 	// it finds below the part it read at the same part of the output
 	// (summary_apply.go). A model or an unmodeled call carries everything into one cell, and then the places are not kept.
 	KeepShape bool
@@ -201,7 +202,7 @@ func (s *state) summarize() *Summary {
 				if over {
 					s.guardOverflow = true
 				}
-				elems = append(elems, OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e), KeepShape: (kind == OutResult || kind == OutParam) && e.Kind == Param && s.copiedOnly(Loc{r, p}, e)})
+				elems = append(elems, OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e), KeepShape: (kind == OutResult || kind == OutParam) && e.Kind == Param && s.copiedOnly(Loc{r, p}, e, len(cm[p]) <= maxDynamicKeepCell)})
 			}
 			if len(elems) > 0 {
 				w, merged := widen(elems)
