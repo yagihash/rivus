@@ -40,6 +40,11 @@ FAIL=default:ret run && die "a failed item did not fail the job"
 for k in default:nest programs axes; do
   EMPTY=$k run && die "an item with no output ($k) passed"
 done
+# the default flags left out: the other two still run
+: >"$LOG"; BENCH_SMALL_FLOW_DEFAULT=false scripts/ci/bench-small.sh "$t/out" 2>/dev/null || die "the run without the default flags failed"
+[ "$(cat "$LOG")" = "programs $t/out/programs part=
+axes $t/out/axes part=" ] || die "without the default flags ran:
+$(cat "$LOG")"
 # the refusals
 BENCH_LANGS=go,dart scripts/ci/bench-small.sh "$t/out" 2>/dev/null && die "two languages were accepted"
 BENCH_LANGS= scripts/ci/bench-small.sh "$t/out" 2>/dev/null && die "no language was accepted"

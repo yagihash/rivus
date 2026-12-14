@@ -32,9 +32,12 @@ run_item() {
     failed+=("$name")
   fi
 }
-run_item default:rows default-rows "$default_cmd" rows
-run_item default:ret default-ret "$default_cmd" ret
-run_item default:nest default-nest "$default_cmd" nest
+# BENCH_SMALL_FLOW_DEFAULT=false leaves the three items of the default flags out (a pull request that changes nothing of that measurement: ci.yml, bench-langs.sh)
+if [ "${BENCH_SMALL_FLOW_DEFAULT:-true}" = true ]; then
+  run_item default:rows default-rows "$default_cmd" rows
+  run_item default:ret default-ret "$default_cmd" ret
+  run_item default:nest default-nest "$default_cmd" nest
+fi
 run_item programs programs "$programs_cmd"
 run_item axes axes "$axes_cmd"
 [ "${#failed[@]}" -eq 0 ] || die "failed: ${failed[*]}"

@@ -63,6 +63,7 @@ jobs:
       workflows: ${{ steps.decide.outputs.workflows }}
       bench_langs: ${{ steps.bench.outputs.bench_langs }}
       bench_combos: ${{ steps.bench.outputs.bench_combos }}
+      bench_flow_default: ${{ steps.bench.outputs.bench_flow_default }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -937,9 +938,10 @@ jobs:
   # keeps its time (it was 9 min with this measurement in it). Same condition and same setup as `bench-flow`.
   # One job per language and part, as `bench-flow` and `bench-combos`: `rows` measures the rows and checks baselines/flow-default, a direction (arg, ret, ...) measures its combos and checks the side
   # flow_default of baselines/combos for that direction (scripts/ci/bench-flow-default.sh, BENCH_DEFAULT_PART). Each part checks its own ratchet, as the one job did; ci-ok needs every cell.
+  # Not in a pull request, except one that changes this measurement (bench_flow_default of scripts/ci/bench-langs.sh): a push to main and a run by hand run it. `ci-ok` passes a skipped job.
   bench-flow-default:
     needs: changes
-    if: needs.changes.outputs.bench_langs != '[]'
+    if: needs.changes.outputs.bench_langs != '[]' && needs.changes.outputs.bench_flow_default == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -1061,6 +1063,8 @@ jobs:
         lang: ${{ fromJSON(needs.changes.outputs.bench_langs) }}
     env:
       BENCH_LANGS: ${{ matrix.lang }}
+      # the rows, ret and nest of the default flags: not in a pull request that does not change that measurement (see bench-flow-default)
+      BENCH_SMALL_FLOW_DEFAULT: ${{ needs.changes.outputs.bench_flow_default }}
       DART_SDK: 3.14.2 # the same as the job `bench-flow`
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1142,7 +1146,7 @@ jobs:
       # pages.yml builds the site from the artifacts of a push to main (workflow_run), so the measurement is not made a second time. A pull request keeps them too, even when the
       # ratchet failed (`if: !cancelled()`), for scripts/bench/from-ci.sh. An item with no output fails the step above and, here, `if-no-files-found: error`.
       - name: Keep rows for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        if: ${{ !cancelled() && needs.changes.outputs.bench_flow_default == 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-flow-default-${{ matrix.lang }}-rows
@@ -1150,7 +1154,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Keep ret for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        if: ${{ !cancelled() && needs.changes.outputs.bench_flow_default == 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-flow-default-${{ matrix.lang }}-ret
@@ -1158,7 +1162,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Keep nest for Pages
-        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        if: ${{ !cancelled() && needs.changes.outputs.bench_flow_default == 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench-flow-default-${{ matrix.lang }}-nest
