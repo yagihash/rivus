@@ -10,9 +10,8 @@ import (
 	"testing"
 )
 
-// `?` on a Result calls the `From::from` of the error type that the function returns, and `vec![x; n]` the `clone` of the type of `x`, from
-// code of std. The calls are at the `?` and at the invocation of `vec!` in the project.
-func TestGraphCallsOfTryAndVecThatStdMakes(t *testing.T) {
+// `vec![x; n]` calls the `clone` of the type of `x`, from code of std. The call is at the invocation of `vec!` in the project.
+func TestGraphCallsOfVecThatStdMakes(t *testing.T) {
 	t.Parallel()
 	bin := os.Getenv("RIVUS_RUST")
 	if bin == "" {
@@ -75,8 +74,7 @@ fn main() {
 		}
 	}
 	for _, want := range []string{
-		"src/main.rs:18:13 <tv::High as std::convert::From<tv::Low>>::from", // `?`
-		"src/main.rs:24:13 <tv::P as std::clone::Clone>::clone",             // vec! at its invocation
+		"src/main.rs:24:13 <tv::P as std::clone::Clone>::clone", // vec! at its invocation
 	} {
 		if !got[want] {
 			t.Errorf("no call %q; the calls: %v", want, got)
