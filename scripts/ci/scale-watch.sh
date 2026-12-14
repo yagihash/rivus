@@ -38,16 +38,10 @@ trap 'rm -rf "$work"' EXIT
 start=$SECONDS
 go build -o "$work/rivus" ./cmd/rivus
 if [ "$want_dart" -eq 1 ] && [ -z "${RIVUS_DART_EXTRACTOR:-}" ] && ! command -v rivus-dart >/dev/null 2>&1; then
-  # on a runner, scripts/bench/flow.sh of the same job has compiled it already (the same source: one job is one commit)
-  built=${BENCH_CACHE:-${RUNNER_TEMP:-}/rivus-bench-cache}/dart/rivus-dart
-  if [ -n "${RUNNER_TEMP:-}" ] && [ -x "$built" ]; then
-    export RIVUS_DART_EXTRACTOR=$built
-  else
+  # the same check as bench/flow.sh: a cached extractor of another source is compiled again (scripts/bench/dart-extractor.sh)
   command -v dart >/dev/null || die "the config has Dart shapes and there is no dart (and no extractor: RIVUS_DART_EXTRACTOR)"
-  (cd extractor/dart && dart pub get --enforce-lockfile >&2 \
-    && dart compile exe "-DRIVUS_SRC_HASH=$(cd "$ROOT" && go run ./scripts/extractor-hash dart)" bin/rivus_dart.dart -o "$work/rivus-dart" >&2)
-  export RIVUS_DART_EXTRACTOR=$work/rivus-dart
-  fi
+  RIVUS_DART_EXTRACTOR=$("$ROOT/scripts/bench/dart-extractor.sh")
+  export RIVUS_DART_EXTRACTOR
 fi
 status=0
 go run ./scripts/scalecmp -rivus "$work/rivus" -config "$config" -json "$work/scale.json" >"$out/scale.md" || status=$?

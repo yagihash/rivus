@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The tests of the scripts of scripts/ci (every scripts/ci/*_test.sh, scripts/split-check_test.sh, scripts/scalecmp/functime_test.sh scripts/bench/rust-lockfiles_test.sh scripts/bench/from-ci_test.sh and scripts/bench/precheck_test.sh). Usage: scripts/ci/script-tests.sh
+# The tests of the scripts of scripts/ci (every scripts/ci/*_test.sh, scripts/split-check_test.sh, scripts/scalecmp/functime_test.sh, scripts/bench/dart-extractor_test.sh, scripts/bench/rust-lockfiles_test.sh, scripts/bench/from-ci_test.sh and scripts/bench/precheck_test.sh). Usage: scripts/ci/script-tests.sh
 # Fails when one of them fails, and when none ran.
 # The tests run in parallel (SCRIPT_TESTS_JOBS at a time, the number of CPUs by default). Each makes its own directory with mktemp, so they do not
 # share files. The output of each is kept apart and printed under its name when it ends, so that lines of two tests never mix.
