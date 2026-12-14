@@ -783,6 +783,26 @@ jobs:
         with:
           path: extractor/rust/target/debug/rivus-rust
           key: ${{ steps.rustexe.outputs.cache-primary-key }}
+      # The compiled Dart extractor (`dart pub get` and `dart compile exe`, about 25 s) is kept in a cache, as in the job `test` (`dartexe`) but with the SDK of this job: the key is the
+      # source of the extractor (what scripts/extractor-hash reads) and the SDK. A pull request only restores; a push to main saves it. scripts/bench/dart-extractor.sh uses the
+      # restored one only when the hash of the source it carries (`--version`) is that of this checkout, and compiles it again otherwise, so a stale hit never judges a measurement.
+      - name: Restore the compiled Dart extractor
+        id: dartexe
+        if: matrix.lang == 'dart'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: dartexe-bench-${{ runner.os }}-${{ runner.arch }}-${{ env.DART_SDK }}-${{ hashFiles('extractor/dart/lib/**', 'extractor/dart/bin/**', 'extractor/dart/pubspec.yaml', 'extractor/dart/pubspec.lock') }}
+      - name: Compile the Dart extractor
+        id: dartbuild
+        if: matrix.lang == 'dart' && steps.dartexe.outputs.cache-hit != 'true'
+        run: scripts/bench/dart-extractor.sh
+      - name: Save the compiled Dart extractor
+        if: ${{ !cancelled() && matrix.lang == 'dart' && github.event_name != 'pull_request' && steps.dartexe.outputs.cache-hit != 'true' && steps.dartbuild.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: ${{ steps.dartexe.outputs.cache-primary-key }}
       - name: Measure
         run: scripts/ci/bench-flow.sh bench-out
         env:
@@ -913,6 +933,26 @@ jobs:
         with:
           path: extractor/rust/target/debug/rivus-rust
           key: ${{ steps.rustexe.outputs.cache-primary-key }}
+      # The compiled Dart extractor (`dart pub get` and `dart compile exe`, about 25 s) is kept in a cache, as in the job `test` (`dartexe`) but with the SDK of this job: the key is the
+      # source of the extractor (what scripts/extractor-hash reads) and the SDK. A pull request only restores; a push to main saves it. scripts/bench/dart-extractor.sh uses the
+      # restored one only when the hash of the source it carries (`--version`) is that of this checkout, and compiles it again otherwise, so a stale hit never judges a measurement.
+      - name: Restore the compiled Dart extractor
+        id: dartexe
+        if: matrix.lang == 'dart'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: dartexe-bench-${{ runner.os }}-${{ runner.arch }}-${{ env.DART_SDK }}-${{ hashFiles('extractor/dart/lib/**', 'extractor/dart/bin/**', 'extractor/dart/pubspec.yaml', 'extractor/dart/pubspec.lock') }}
+      - name: Compile the Dart extractor
+        id: dartbuild
+        if: matrix.lang == 'dart' && steps.dartexe.outputs.cache-hit != 'true'
+        run: scripts/bench/dart-extractor.sh
+      - name: Save the compiled Dart extractor
+        if: ${{ !cancelled() && matrix.lang == 'dart' && github.event_name != 'pull_request' && steps.dartexe.outputs.cache-hit != 'true' && steps.dartbuild.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: ${{ steps.dartexe.outputs.cache-primary-key }}
       - name: Measure
         run: scripts/ci/bench-combos-measure.sh bench-out/combos
         env:
@@ -1023,6 +1063,26 @@ jobs:
         with:
           path: extractor/rust/target/debug/rivus-rust
           key: ${{ steps.rustexe.outputs.cache-primary-key }}
+      # The compiled Dart extractor (`dart pub get` and `dart compile exe`, about 25 s) is kept in a cache, as in the job `test` (`dartexe`) but with the SDK of this job: the key is the
+      # source of the extractor (what scripts/extractor-hash reads) and the SDK. A pull request only restores; a push to main saves it. scripts/bench/dart-extractor.sh uses the
+      # restored one only when the hash of the source it carries (`--version`) is that of this checkout, and compiles it again otherwise, so a stale hit never judges a measurement.
+      - name: Restore the compiled Dart extractor
+        id: dartexe
+        if: matrix.lang == 'dart'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: dartexe-bench-${{ runner.os }}-${{ runner.arch }}-${{ env.DART_SDK }}-${{ hashFiles('extractor/dart/lib/**', 'extractor/dart/bin/**', 'extractor/dart/pubspec.yaml', 'extractor/dart/pubspec.lock') }}
+      - name: Compile the Dart extractor
+        id: dartbuild
+        if: matrix.lang == 'dart' && steps.dartexe.outputs.cache-hit != 'true'
+        run: scripts/bench/dart-extractor.sh
+      - name: Save the compiled Dart extractor
+        if: ${{ !cancelled() && matrix.lang == 'dart' && github.event_name != 'pull_request' && steps.dartexe.outputs.cache-hit != 'true' && steps.dartbuild.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: ${{ steps.dartexe.outputs.cache-primary-key }}
       - name: Measure
         run: scripts/ci/bench-flow-default.sh bench-out/default
         env:
@@ -1133,6 +1193,26 @@ jobs:
         with:
           path: extractor/rust/target/debug/rivus-rust
           key: ${{ steps.rustexe.outputs.cache-primary-key }}
+      # The compiled Dart extractor (`dart pub get` and `dart compile exe`, about 25 s) is kept in a cache, as in the job `test` (`dartexe`) but with the SDK of this job: the key is the
+      # source of the extractor (what scripts/extractor-hash reads) and the SDK. A pull request only restores; a push to main saves it. scripts/bench/dart-extractor.sh uses the
+      # restored one only when the hash of the source it carries (`--version`) is that of this checkout, and compiles it again otherwise, so a stale hit never judges a measurement.
+      - name: Restore the compiled Dart extractor
+        id: dartexe
+        if: matrix.lang == 'dart'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: dartexe-bench-${{ runner.os }}-${{ runner.arch }}-${{ env.DART_SDK }}-${{ hashFiles('extractor/dart/lib/**', 'extractor/dart/bin/**', 'extractor/dart/pubspec.yaml', 'extractor/dart/pubspec.lock') }}
+      - name: Compile the Dart extractor
+        id: dartbuild
+        if: matrix.lang == 'dart' && steps.dartexe.outputs.cache-hit != 'true'
+        run: scripts/bench/dart-extractor.sh
+      - name: Save the compiled Dart extractor
+        if: ${{ !cancelled() && matrix.lang == 'dart' && github.event_name != 'pull_request' && steps.dartexe.outputs.cache-hit != 'true' && steps.dartbuild.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: ${{ steps.dartexe.outputs.cache-primary-key }}
       - name: Measure
         run: scripts/ci/bench-small.sh small-out
         env:
@@ -1259,6 +1339,25 @@ jobs:
         with:
           path: extractor/rust/target/debug/rivus-rust
           key: ${{ steps.rustexe.outputs.cache-primary-key }}
+      # The compiled Dart extractor (`dart pub get` and `dart compile exe`, about 25 s) is kept in a cache, as in the job `test` (`dartexe`) but with the SDK of this job: the key is the
+      # source of the extractor (what scripts/extractor-hash reads) and the SDK. A pull request only restores; a push to main saves it. scripts/bench/dart-extractor.sh uses the
+      # restored one only when the hash of the source it carries (`--version`) is that of this checkout, and compiles it again otherwise, so a stale hit never judges a measurement.
+      - name: Restore the compiled Dart extractor
+        id: dartexe
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: dartexe-bench-${{ runner.os }}-${{ runner.arch }}-${{ env.DART_SDK }}-${{ hashFiles('extractor/dart/lib/**', 'extractor/dart/bin/**', 'extractor/dart/pubspec.yaml', 'extractor/dart/pubspec.lock') }}
+      - name: Compile the Dart extractor
+        id: dartbuild
+        if: steps.dartexe.outputs.cache-hit != 'true'
+        run: scripts/bench/dart-extractor.sh
+      - name: Save the compiled Dart extractor
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.dartexe.outputs.cache-hit != 'true' && steps.dartbuild.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-bench-cache/dart
+          key: ${{ steps.dartexe.outputs.cache-primary-key }}
       - name: Measure
         run: scripts/ci/bench-std-measure.sh bench-out/std
         env:
