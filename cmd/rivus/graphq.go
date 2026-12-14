@@ -33,7 +33,7 @@ func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 var storedFlagNames = map[string]bool{
 	"lang": true, "tests": true, "no-deps": true, "k": true, "dep-k": true, "scc-coarsen": true, "numeric-taint": true,
 	"max-implementations": true, "no-builtin-rules": true, "no-project-rules": true, "deterministic-only": true,
-	"no-builtin-sources-sinks": true, "char-taint": true, "body-replaced": true, "read-declared-bodies": true, "rules": true,
+	"no-builtin-sources-sinks": true, "char-taint": true, "body-replaced": true, "dep-depth": true, "read-declared-bodies": true, "rules": true,
 }
 
 // adoptStoredFlags sets the analysis flags the person did not give to what the

@@ -59,6 +59,8 @@ type common struct {
 	depDirs multiFlag
 	// bodyReplaced are packages whose body the analysis does not read, besides the ones the rule files declare.
 	bodyReplaced multiFlag
+	// depLimit leaves out the body of the Go dependencies this many imports or more from the project (0: none).
+	depLimit int
 	// readDeclared reads the bodies of the packages that are declared (the declarations of the rule files and of
 	// -body-replaced are left out): the run that a declaration is checked against.
 	readDeclared bool
@@ -93,9 +95,10 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.Var(&c.depDirs, "dep-dir", "Go: a directory (relative to -C, or absolute) whose packages are read as dependencies (repeatable): their sources and sinks are not listed. Without it, the packages of the main module, of go.work and of a module that a replace points to by a directory are the project (a third-party copy that is put in place by a replace is the case for it). It is in summary.dep_dirs")
 	fs.BoolVar(&c.deterministic, "deterministic-only", false, "ignore the rules decided by an LLM (origin: llm)")
 	fs.Var(&c.bodyReplaced, "body-replaced", "PACKAGE: do not read the body of this package of the dependencies; the models stand for it (a call of its functions is the model's row, or unmodeled_library_call when there is none). The import path of a Go package, package:name of a Dart package, a Rust crate; the package named and no other, `PATH/...` for it and what is under it. For a try: the rule files declare it with body_replaced_packages, with the reason (repeatable)")
+	fs.IntVar(&c.depLimit, "dep-depth", 0, "Go: do not read the body of a dependency that is N imports or more away from the project (the packages of the main module are at 0, what they import at 1); the models stand for them, as with -body-replaced, and a call into them is the model's row or unmodeled_library_call. A big dependency tree is read in seconds, with less memory, and the paths that go deeper than N are not followed. 0 (the default) reads every body. The standard library is never read. It is in summary.body_replaced_packages")
 	fs.BoolVar(&c.dropAfterRead, "drop-after-read", false, "read the packages that are declared as the extractors do without the declaration, and leave their functions out of the program afterwards (the result is the same as when the extractor does not read them; it takes more time and memory; to compare the two) (development)")
 	fs.BoolVar(&c.readDeclared, "read-declared-bodies", false, "read the body of the packages that the rule files and -body-replaced declare, as if there were no declaration: to compare the result with the one that leaves them out (summary.body_replaced_ignored says how many were left out)")
-	usual(fs, "C", "rules", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "allow-deps-under", "dep-dir", "deterministic-only", "body-replaced", "read-declared-bodies")
+	usual(fs, "C", "rules", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "allow-deps-under", "dep-dir", "deterministic-only", "body-replaced", "dep-depth", "read-declared-bodies")
 	diagnostic(fs, "drop-after-read")
 	stop := "stops a function that is on by default"
 	for _, n := range []string{"no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "no-deps", "deterministic-only"} {
@@ -103,6 +106,7 @@ func (c *common) register(fs *flag.FlagSet) {
 	}
 	describe(fs, "tests", flagInfo{Not: "the range of the analysis"})
 	describe(fs, "body-replaced", flagInfo{Not: "a way to try: the declaration is decided by package in the rule files"})
+	describe(fs, "dep-depth", flagInfo{Not: "the range of the analysis: how deep into the dependencies the bodies are read"})
 	describe(fs, "read-declared-bodies", flagInfo{Not: "a way to try: reads what the declaration leaves out, to compare"})
 	kind(fs, "dir", "C", "allow-deps-under", "dep-dir")
 	kind(fs, "file", "rules")

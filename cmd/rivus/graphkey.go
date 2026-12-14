@@ -151,6 +151,9 @@ func (k *keyCtx) compute() (*keyResult, error) {
 		// with the files, and those of the built-in rules with their hash.)
 		cfg["flags.body-replaced"] = strings.Join(sortedUnique(o.bodyReplaced), "\n")
 	}
+	if o.depLimit > 0 {
+		cfg["flags.dep-depth"] = fmt.Sprint(o.depLimit)
+	}
 	if o.readDeclared {
 		cfg["flags.read-declared-bodies"] = "true"
 	}
