@@ -76,8 +76,8 @@ type listedPkg struct {
 	Module     *packages.Module
 }
 
-// goDepsBeyond lists the import paths of the non-standard packages that are at least depth imports from the main
-// module(s), sorted.
+// goDepsBeyond lists the import paths of the non-standard packages that are at least depth imports from the
+// project (as depDepthSet says), sorted.
 func goDepsBeyond(dir string, patterns []string, tests bool, depth int, depDirs []string) ([]string, error) {
 	if len(patterns) == 0 {
 		patterns = []string{"./..."}
