@@ -1,1 +1,24 @@
-[]
+[
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "docsearch",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 30,
+    "to": 28,
+    "pr": 1328,
+    "reason": "#1289 の onlyContainerNotes の緩めが main の TestGCPRows を 30 分の上限まで遅くしたため戻した(main を緑に戻す。ユーザーの依頼書の決まり)。G25 で同じ行を、遅くならない形で取り戻す。operator が 2026-12-14 に決めた、#1328"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "pipeline",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 1,
+    "to": 0,
+    "pr": 1328,
+    "reason": "#1289 の onlyContainerNotes の緩めが main の TestGCPRows を 30 分の上限まで遅くしたため戻した(main を緑に戻す。ユーザーの依頼書の決まり)。G25 で同じ行を、遅くならない形で取り戻す。operator が 2026-12-14 に決めた、#1328"
+  }
+]
