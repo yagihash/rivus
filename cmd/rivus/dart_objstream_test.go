@@ -50,7 +50,9 @@ func TestDartObjectsThroughAContainerKeepTheirFields(t *testing.T) {
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
+	// a deeper limit keeps the joined path of the stream's element whole, where the default cuts it: the read finds the element's
+	// fields at either
+	for _, flags := range [][]string{nil, {"-numeric-taint"}, {"-k", "4"}, {"-k", "6", "-numeric-taint"}, {"-k", "8"}} {
 		args := append([]string{"analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml")}, flags...)
 		c := exec.Command(binary, args...)
 		c.Dir = dir
