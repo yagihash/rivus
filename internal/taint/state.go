@@ -398,7 +398,11 @@ func (s *state) add(l Loc, e Elem, w *why) {
 				differ = oo || no || !sameGuards(og, ng)
 			}
 			if differ {
-				old.markUnguarded()
+				if gs, ok := orHop(old, w); ok {
+					old.mk().guards = gs
+				} else {
+					old.markUnguarded()
+				}
 				s.guardEpoch++
 			}
 		}

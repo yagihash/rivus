@@ -311,9 +311,7 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 			cur.Steps = oe.Steps
 		}
 		cur.CutNames = unionNames(cur.CutNames, oe.CutNames)
-		if !sameGuards(cur.Guards, oe.Guards) {
-			cur.Guards = nil // merged: no single condition describes them
-		}
+		cur.Guards, _ = orGuards(cur.Guards, oe.Guards) // not told as one condition: none describes them (nil)
 		merged[k] = cur
 	}
 	for _, k := range order {
