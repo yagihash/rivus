@@ -101,9 +101,12 @@ case "${1:?usage: test.sh <step>}" in
   shard)
     : "${SHARD_INDEX:?SHARD_INDEX}" "${SHARD_TOTAL:?SHARD_TOTAL}"
     # make test-shard stops when the shard has no test; here the packages that ran are counted too
-    make test-shard I="$SHARD_INDEX" N="$SHARD_TOTAL" 2>&1 | tee "$out"
+    # -v for the time of each test: the slowest are printed below, which is what the pins of scripts/shard.sh are moved by
+    GOFLAGS="${GOFLAGS:+$GOFLAGS }-v" make test-shard I="$SHARD_INDEX" N="$SHARD_TOTAL" 2>&1 | tee "$out"
     grep -qE '^ok[[:space:]].*cmd/rivus[[:space:]]' "$out" || die "cmd/rivus did not report ok"
     grep -q 'no tests to run' "$out" && die "cmd/rivus ran no test"
+    echo "the slowest tests of shard $SHARD_INDEX/$SHARD_TOTAL (seconds, name):"
+    { grep -E '^--- (PASS|FAIL): ' "$out" | sed -E 's/^--- (PASS|FAIL): ([^ ]+) \(([0-9.]+)s\).*/\3 \2/' | sort -rn | awk 'NR <= 25'; } || true
     echo "shard $SHARD_INDEX/$SHARD_TOTAL passed" ;;
   *) die "unknown step '$1'" ;;
 esac
