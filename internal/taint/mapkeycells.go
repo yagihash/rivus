@@ -94,8 +94,9 @@ func (s *state) keyedCellLocs(in *sg.Instr, base []Loc) []Loc {
 	if in.IR == nil || strings.Contains(s.fn.ID, "::") || !in.IR.Keyed || in.IR.CharRead || in.IR.Elem != 0 || len(in.Args) < 2 {
 		return nil
 	}
-	seg := constKeySeg(in.Args[1])
+	seg := s.keySegOf(in.Args[1])
 	if seg == "" {
+		s.noteKeyParam(in.Args[1])
 		return nil
 	}
 	out := make([]Loc, len(base))

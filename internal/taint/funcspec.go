@@ -34,6 +34,7 @@ package taint
 import (
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -52,10 +53,20 @@ type funcSeed struct {
 	id    string
 }
 
-// specCtx is what the analysis of a function with function values given has.
+// constSeed is a constant key (the cell segment of a string or an integer literal, constKeySeg) that a call gives to a parameter
+// the callee uses as the key of a map (Summary.KeyParams).
+type constSeed struct {
+	param int
+	seg   string
+}
+
+// specCtx is what the analysis of a function with function values or constant keys given has.
 type specCtx struct {
 	seeds []funcSeed
-	depth int
+	// consts are the constant keys given to the parameters (constSeeds): the key of a map that is read from such a parameter
+	// has the cell of that key (keySegOf), as a literal there would
+	consts map[int]string
+	depth  int
 	// deps are the summaries that the analysis read (the function and the signature it had), with those that the
 	// analyses it made read
 	deps map[*sg.Func]string
@@ -150,7 +161,7 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 	return out
 }
 
-func specKey(fn *sg.Func, seeds []funcSeed, depth int) string {
+func specKey(fn *sg.Func, seeds []funcSeed, consts []constSeed, depth int) string {
 	var b strings.Builder
 	b.WriteString(fn.ID)
 	// the depth is part of the key: an analysis made deeper stops passing the function values on sooner (maxSpecDepth), so its
@@ -165,15 +176,18 @@ func specKey(fn *sg.Func, seeds []funcSeed, depth int) string {
 		b.WriteString("\x01")
 		b.WriteString(sd.id)
 	}
+	for _, c := range consts {
+		b.WriteString("\x03")
+		b.WriteString(itoa(c.param))
+		b.WriteString("\x01")
+		b.WriteString(c.seg)
+	}
 	return b.String()
 }
 
-// specSummary is the summary to apply for a call of fn: the one that the analysis of fn with the function values that
-// the arguments hold has, or sum itself when the arguments hold none or a limit is met.
+// specSummary is the summary to apply for a call of fn: the one that the analysis of fn with the function values and the
+// constant keys that the arguments hold has, or sum itself when the arguments hold none or a limit is met.
 func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summary {
-	if len(sum.FuncCallParams) == 0 || !s.funcCellsOn() || fn.Dep || !isDartFunc(fn.ID) {
-		return sum
-	}
 	depth := 0
 	if s.spec != nil {
 		depth = s.spec.depth
@@ -181,11 +195,18 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 	if depth >= maxSpecDepth {
 		return sum
 	}
-	seeds := s.funcSeedsOf(argv, sum.FuncCallParams)
-	if len(seeds) == 0 || len(seeds) > maxSpecSeeds {
+	var seeds []funcSeed
+	if len(sum.FuncCallParams) > 0 && s.funcCellsOn() && !fn.Dep && isDartFunc(fn.ID) {
+		seeds = s.funcSeedsOf(argv, sum.FuncCallParams)
+		if len(seeds) > maxSpecSeeds {
+			return sum
+		}
+	}
+	consts := s.constSeedsOf(fn, sum, argv)
+	if len(seeds) == 0 && len(consts) == 0 {
 		return sum
 	}
-	got := s.eng.specOf(s.fn, fn, seeds, depth)
+	got := s.eng.specOf(s.fn, fn, seeds, consts, depth)
 	if got == nil {
 		return sum
 	}
@@ -204,8 +225,14 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 // the level (the same for both), so both make the same summary, and both join it with the same entry they found (joinSummaries
 // of that entry and the same new one gives the same result for both). Were one to have read an older summary, its entry names that
 // signature in deps, specFresh fails for it, and the next user makes the analysis again and joins.
-func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, depth int) *specEntry {
-	key := specKey(fn, seeds, depth)
+func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed, depth int) *specEntry {
+	key := specKey(fn, seeds, consts, depth)
+	// One analysis of a key at a time, so that two users of the key that run together make it once (the second finds the first's
+	// entry fresh) and the number of analyses (Stats.Reanalyses) does not depend on which came first. A chain of analyses has the
+	// depth in its keys, which grows along it, so no two of them wait for each other.
+	km, _ := e.specKeyMu.LoadOrStore(key, &sync.Mutex{})
+	km.(*sync.Mutex).Lock()
+	defer km.(*sync.Mutex).Unlock()
 	e.specMu.Lock()
 	ent := e.specs[key]
 	e.specMu.Unlock()
@@ -215,6 +242,12 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, depth int) *specEnt
 	}
 	e.specRuns.Add(1)
 	sp := &specCtx{seeds: seeds, depth: depth + 1, deps: map[*sg.Func]string{}}
+	if len(consts) > 0 {
+		sp.consts = make(map[int]string, len(consts))
+		for _, c := range consts {
+			sp.consts[c.param] = c.seg
+		}
+	}
 	s := e.newState(fn)
 	s.spec = sp
 	s.analyze()

@@ -1,0 +1,75 @@
+package taint
+
+import "github.com/yagihash/rivus/internal/sg"
+
+// A function that uses a parameter as the key of a map, analysed with the constant a caller gives it.
+//
+// `func (c *Ctx) Set(k, v string) { c.m[k] = v }` writes "any key" of the map when it is summarised: the summary does not know
+// which key the caller means, and a read of `c.Get("user")` after `c.Set("tok", t)` finds the write (container_element_imprecision).
+// A literal there would have a cell of its own (mapkeycells.go). The summary says which parameters the function uses as a key
+// it does not know (Summary.KeyParams: the key of a keyed access that is such a parameter, or one that is passed on to a
+// function that does), and a caller whose argument at one is a constant has the callee analysed again with the constant: the
+// key read from the parameter has the cell of that constant. Everything else of the analysis is as for a function value
+// (funcspec.go): the same key, the same depth limit, the findings dropped, and the summary applied at the call in place of the
+// general one. The functions of Go only (a key of Dart and Rust is named by their own models).
+
+import "strings"
+
+// keySegOf is the cell segment of the constant key v (constKeySeg), or of the constant that a caller gave to the parameter v
+// is a copy of. "" is any key.
+func (s *state) keySegOf(v *sg.Value) string {
+	if seg := constKeySeg(v); seg != "" {
+		return seg
+	}
+	if s.spec == nil || v == nil {
+		return ""
+	}
+	v = throughCopies(v)
+	if v.Kind == sg.KParam && v.Func == s.fn {
+		return s.spec.consts[v.Param]
+	}
+	return ""
+}
+
+// noteKeyParam records that the key v is a parameter of this function that no constant was given for (Summary.KeyParams).
+func (s *state) noteKeyParam(v *sg.Value) {
+	if !s.isGo || v == nil {
+		return
+	}
+	v = throughCopies(v)
+	if v.Kind != sg.KParam || v.Func != s.fn {
+		return
+	}
+	if _, given := s.spec.constOf(v.Param); given {
+		return
+	}
+	if s.keyParams == nil {
+		s.keyParams = map[int]bool{}
+	}
+	s.keyParams[v.Param] = true
+}
+
+func (sp *specCtx) constOf(param int) (string, bool) {
+	if sp == nil {
+		return "", false
+	}
+	seg, ok := sp.consts[param]
+	return seg, ok
+}
+
+// constSeedsOf are the constant keys that the arguments at the key parameters of fn are, sorted by parameter.
+func (s *state) constSeedsOf(fn *sg.Func, sum *Summary, argv []*sg.Value) []constSeed {
+	if len(sum.KeyParams) == 0 || !s.isGo || strings.Contains(fn.ID, "::") {
+		return nil
+	}
+	var out []constSeed
+	for _, i := range sum.KeyParams { // sorted
+		if i >= len(argv) || argv[i] == nil {
+			continue
+		}
+		if seg := s.keySegOf(argv[i]); seg != "" {
+			out = append(out, constSeed{i, seg})
+		}
+	}
+	return out
+}
