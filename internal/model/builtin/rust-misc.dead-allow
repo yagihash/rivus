@@ -28,6 +28,7 @@ serde_json::from_reader | dependency | not the standard library: the zoo has no 
 serde_json::to_string_pretty | dependency | not the standard library: the zoo has no such dependency
 serde_json::to_value | dependency | not the standard library: the zoo has no such dependency
 serde_json::to_writer | dependency | not the standard library: the zoo has no such dependency
+std::collections::BTreeMap::append | debt | the standard library: no cell of the zoo calls it yet (rivus-bench's collections fixture does)
 std::collections::HashSet::get | debt | the standard library: no cell of the zoo calls it yet
 std::collections::HashSet::iter | debt | the standard library: no cell of the zoo calls it yet
 std::collections::HashSet::new | debt | the standard library: no cell of the zoo calls it yet

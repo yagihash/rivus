@@ -26,9 +26,9 @@
         "match_caveat": 0
       },
       "whole": {
-        "silent_miss": 3,
+        "silent_miss": 2,
         "false_positive": 0,
-        "match": 23,
+        "match": 24,
         "match_caveat": 40
       }
     },
