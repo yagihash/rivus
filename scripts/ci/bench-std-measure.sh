@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The job bench-std. Usage: scripts/ci/bench-std-measure.sh [output directory (default: bench-out/std)]
+# A step of the job bench. Usage: scripts/ci/bench-std-measure.sh [output directory (default: bench-out/std)]
 # It measures the standard-library functions of rivus-bench (stdlib/<lang>: one call of one std function per fixture) with `benchcmp std` and checks their ratchet
 # (scripts/ci/bench-std.sh against scripts/bench/baselines/std; in a pull request against the base's too). The output directory gets std.json, rows.tsv and
 # summary.md, measured with the flags of bench-flow (with -numeric-taint: a derived row is an int). BENCH_LANGS lists the languages; one that the checkout has no

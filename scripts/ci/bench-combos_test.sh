@@ -75,7 +75,7 @@ run go "$t/benchcmp" && die "a worse match of go:ret passed"
 grep -q 'go:ret/call flow: match 3 -> 2 (worse)' "$t/log" || die "the worse count of go:ret is not named: $(cat "$t/log")"
 combos 2 >"$t/out/combos.json"
 run go "$t/benchcmp" && die "a measurement without go:ret passed while the baseline has it"
-# a job of one direction (BENCH_COMBOS_DIR=arg|ret, as the matrix of bench-combos in ci.yml): it checks that direction only, with the baseline of both
+# a job of one direction (BENCH_COMBOS_DIR=arg|ret, as the matrix of bench in ci.yml): it checks that direction only, with the baseline of both
 rundir() { # rundir <dir>: the script on $t/out for the direction, with a fresh summary.md
   echo "# summary" >"$t/out/summary.md"
   env -u BASE_SHA BENCH_LANGS=go BENCH_COMBOS_DIR="$1" BENCH_COMBOS_BASELINE="$t/baseline.json" scripts/ci/bench-combos.sh "$t/out" "$t/benchcmp" >"$t/log" 2>&1

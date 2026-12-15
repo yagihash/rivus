@@ -11,7 +11,7 @@
 #   bench-flow-default-<lang>-<dir>   combos.json combo-rows.tsv summary.md                       -> <out>/default/ (a job per direction of combo_dirs; all are needed, merged into the one combos.json)
 #   bench-programs-<lang>      rows.tsv calls.tsv programs.json summary.md, default/{rows.tsv programs.json summary.md} (scripts/ci/bench-programs-measure.sh) -> <out>/programs/
 #   bench-axes-<lang>          rows.tsv axes.json summary.md (scripts/ci/bench-axes-measure.sh: the axes of rivus-bench) -> <out>/axes/
-#   bench-std                  rows.tsv std.json summary.md (scripts/ci/bench-std-measure.sh: the std functions, every language in one artifact) -> <out>/std/
+#   bench-std-<lang>           rows.tsv std.json summary.md (scripts/ci/bench-std-measure.sh: the std functions of the language) -> <out>/std/ (every language in one report)
 #   bench-scale-<lang>         scale.json scale.md (scripts/ci/bench-scale.sh: the scale watch of the language) -> <out>/scale/ (the shapes of every language in one report)
 # The files are data (TSV, JSON, Markdown): nothing in the artifacts is run. A language with a missing artifact or file, a file that is empty, or a commit
 # that differs between the artifacts (the "- rivus:" and "- rivus-bench:" lines of summary.md) fails: a site must not mix two commits.
@@ -54,9 +54,9 @@ check_sha() {
 
 rm -rf "$out"
 mkdir -p "$out/default"
-flow=() combos=() dflt=() dflt_rows=() dflt_combos=() scale=() progs=() axes=()
+flow=() combos=() dflt=() dflt_rows=() dflt_combos=() scale=() progs=() axes=() std=()
 for l in "${langs[@]}"; do
-  flow+=("$in/bench-flow-$l") dflt_rows+=("$in/bench-flow-default-$l-rows") scale+=("$in/bench-scale-$l") progs+=("$in/bench-programs-$l") axes+=("$in/bench-axes-$l")
+  flow+=("$in/bench-flow-$l") dflt_rows+=("$in/bench-flow-default-$l-rows") scale+=("$in/bench-scale-$l") progs+=("$in/bench-programs-$l") axes+=("$in/bench-axes-$l") std+=("$in/bench-std-$l")
   for d in $(combo_dirs "$l"); do combos+=("$in/bench-combos-$l-$d"); dflt_combos+=("$in/bench-flow-default-$l-$d"); done
 done
 
@@ -65,8 +65,7 @@ for d in "${flow[@]}"; do need "$d/summary.md"; done
 rivus=$(sha_of "${flow[0]}/summary.md" rivus)
 bench=$(sha_of "${flow[0]}/summary.md" rivus-bench)
 [ -n "$rivus" ] && [ -n "$bench" ] || die "${flow[0]}/summary.md has no '- rivus:' or '- rivus-bench:' line"
-std=$in/bench-std
-for d in "${flow[@]}" "${combos[@]}" "${dflt[@]}" "${progs[@]}" "${axes[@]}" "$std"; do
+for d in "${flow[@]}" "${combos[@]}" "${dflt[@]}" "${progs[@]}" "${axes[@]}" "${std[@]}"; do
   need "$d/summary.md"
   check_sha "$d/summary.md" rivus "$rivus"
   check_sha "$d/summary.md" rivus-bench "$bench"
@@ -146,10 +145,12 @@ concat "$out/axes/rows.tsv" rows.tsv "${axes[@]}"
 for d in "${axes[@]}"; do need "$d/axes.json"; done
 merge_json "${axes[@]/%//axes.json}" >"$out/axes/axes.json"
 merged_summary "$out/axes/summary.md" "${axes[@]/%//summary.md}"
-# the std functions (benchcmp std, one job for every language): as they are
+# the std functions (benchcmp std, one measurement a language): the rows and the counts of every language
 mkdir -p "$out/std"
-need "$std/rows.tsv"; need "$std/std.json"
-cp "$std/rows.tsv" "$std/std.json" "$std/summary.md" "$out/std/"
+concat "$out/std/rows.tsv" rows.tsv "${std[@]}"
+for d in "${std[@]}"; do need "$d/std.json"; done
+merge_json "${std[@]/%//std.json}" >"$out/std/std.json"
+merged_summary "$out/std/summary.md" "${std[@]/%//summary.md}"
 # the scale watch: one report with the shapes of every language (ok only when every one is; "time" is the first language's (the field the page and history.jsonl read), "times" is the time of each language ({go, dart, rust}: the jobs measure at their own moment); the seconds are the sum of the jobs)
 mkdir -p "$out/scale"
 for d in "${scale[@]}"; do need "$d/scale.json"; need "$d/scale.md"; done

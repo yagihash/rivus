@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The job bench-combos. Usage: scripts/ci/bench-combos-measure.sh [output directory (default: bench-out/combos)]
+# A step of the job bench. Usage: scripts/ci/bench-combos-measure.sh [output directory (default: bench-out/combos)]
 # It measures the combos of rivus-bench (`BENCH_COMBOS=only make bench-flow`: benchcmp combos, with the flags of bench-flow, -numeric-taint and the calls) into
 # the output directory (combo-rows.tsv, combo-calls.tsv, combos.json, summary.md) and checks their ratchet (scripts/ci/bench-combos.sh against
 # scripts/bench/baselines/combos; in a pull request against the base's too). It is a job of its own so that the job bench-flow keeps its time: with the
@@ -14,7 +14,7 @@
 source "$(dirname "$0")/lib.sh"
 source "$(dirname "$0")/combo-dirs.sh"
 out=${1:-bench-out/combos}
-# BENCH_COMBOS_DIRS (directions separated by spaces; the job of ci.yml sets it from the matrix, see combo_groups): measure each direction as a run of its own (BENCH_COMBOS_DIR, into
+# BENCH_COMBOS_DIRS (directions separated by spaces; the job of ci.yml sets it from the matrix, see bench_groups): measure each direction as a run of its own (BENCH_COMBOS_DIR, into
 # <out>-<dir>, so the output and the ratchet of a direction are what a job of that direction alone gave), one after the other. One that fails does not stop the ones after it; the
 # script fails when any failed.
 if [ -n "${BENCH_COMBOS_DIRS:-}" ]; then

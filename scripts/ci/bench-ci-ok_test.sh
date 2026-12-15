@@ -5,15 +5,15 @@
 source "$(dirname "$0")/lib.sh"
 command -v jq >/dev/null || die "jq is needed"
 wf=.github/workflows/ci.yml
-bench_jobs="bench-flow bench-combos bench-flow-default bench-small bench-std"
+bench_jobs="bench bench-flow-default"
 
-# 1. the bench jobs are skipped by bench_langs / bench_combos only; the `code` filter is not a second judge
+# 1. the bench jobs are skipped by bench_langs only; the `code` filter is not a second judge
 for j in $bench_jobs; do
   cond=$(awk -v j="  $j:" '$0 == j {f=1; next} f && /^  [a-z]/ {f=0} f && /^    if:/ {print; exit}' "$wf")
   case "$cond" in
     *outputs.code*) die "$j: the condition reads the code filter: $cond" ;;
-    *outputs.bench_langs*"'[]'"* | *outputs.bench_combos*"'[]'"*) ;;
-    *) die "$j: the condition does not read bench_langs/bench_combos: '$cond'" ;;
+    *outputs.bench_langs*"'[]'"*) ;;
+    *) die "$j: the condition does not read bench_langs: '$cond'" ;;
   esac
 done
 
@@ -25,7 +25,7 @@ filter_outputs=$(awk '/^  ci-ok:/ {f=1} f && /filter-outputs: \|/ {g=1; next} g 
 case " $filter_outputs " in *" bench_"*) die "filter-outputs of ci-ok has a bench output, which is '[]' (not true or false) when no bench runs" ;; esac
 bl=$(printf 'README.md\n' | scripts/ci/bench-langs.sh)
 langs=$(sed -n 's/^bench_langs=//p' <<<"$bl")
-combos=$(sed -n 's/^bench_combos=//p' <<<"$bl")
+combos=$(sed -n 's/^bench_groups=//p' <<<"$bl")
 [ "$langs" = '[]' ] && [ "$combos" = '[]' ] || die "README.md should run no bench: $bl"
 needs='{}'
 for n in $needs_list; do
@@ -33,7 +33,7 @@ for n in $needs_list; do
   for b in $bench_jobs; do [ "$n" = "$b" ] && r=skipped; done
   needs=$(jq -c --arg n "$n" --arg r "$r" '. + {($n): {result: $r, outputs: {}}}' <<<"$needs")
 done
-needs=$(jq -c --arg l "$langs" --arg c "$combos" '.changes.outputs = {bench_langs: $l, bench_combos: $c}' <<<"$needs")
+needs=$(jq -c --arg l "$langs" --arg c "$combos" '.changes.outputs = {bench_langs: $l, bench_groups: $c}' <<<"$needs")
 for o in $filter_outputs; do needs=$(jq -c --arg o "$o" '.changes.outputs[$o] = "false"' <<<"$needs"); done
 
 # the rules of check.sh of ci-ok
@@ -45,6 +45,6 @@ for o in $filter_outputs; do
   [ "$v" = true ] || [ "$v" = false ] || die "output $o is '$v'"
 done
 # and a bench job that failed still fails it
-bad=$(jq -r '.["bench-flow"].result = "failure" | to_entries[] | select(.value.result == "failure") | .key' <<<"$needs")
-[ "$bad" = bench-flow ] || die "a failed bench job was not seen"
+bad=$(jq -r '.["bench"].result = "failure" | to_entries[] | select(.value.result == "failure") | .key' <<<"$needs")
+[ "$bad" = bench ] || die "a failed bench job was not seen"
 echo "bench-ci-ok_test: ok" >&2
