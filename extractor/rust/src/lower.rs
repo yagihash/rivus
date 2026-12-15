@@ -655,6 +655,10 @@ pub struct Lower<'a, 'tcx> {
     /// Whether the elements of an array have a cell of their own in this body: not when it slices an array (`[a, rest @ ..]`), because the
     /// slice is read as the array (the projection is not lowered) and its element 0 is not the element 0 of the array.
     fixed_elems: bool,
+    /// The blocks of the normal path (see `dropvariant`).
+    normal: HashSet<usize>,
+    /// For a block that ends in the `Drop` of a whole enum local: the variants it may hold there (see `dropvariant::drop_variants`).
+    drop_variants: HashMap<usize, crate::dropvariant::Mask>,
 }
 
 impl<'a, 'tcx> Lower<'a, 'tcx> {
@@ -673,6 +677,8 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             discr_of: HashMap::new(),
             const_idx: const_index_locals(body),
             fixed_elems: !slices_an_array(body),
+            normal: HashSet::new(),
+            drop_variants: HashMap::new(),
         };
         l.run();
         // a closure takes itself as its first parameter, as a method does: a call through
@@ -772,6 +778,8 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
 
     fn run(&mut self) {
         let body = self.body;
+        self.normal = crate::dropvariant::normal_blocks(body);
+        self.drop_variants = crate::dropvariant::drop_variants(body, &self.normal);
         for _ in 0..body.blocks.len() {
             self.f.blocks.push(Block::default());
         }
@@ -1929,8 +1937,9 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
     /// glue drops after (see `drop_glue`).
     fn drop_call(&mut self, place: &Place, pos: &Pos) {
         let Ok(ty) = place.ty(self.body.locals()) else { return };
+        let only = if place.projection.is_empty() { self.drop_variants.get(&self.cur).copied() } else { None };
         let mut path = Vec::new();
-        self.drop_glue(place, ty, pos, &mut path);
+        self.drop_glue(place, ty, pos, &mut path, only);
     }
 
     /// The drop of `place` of the type `ty`: its own `Drop::drop` if it has one, then the drop of what it holds (the compiler's drop glue):
@@ -1938,11 +1947,13 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
     /// hold theirs behind a pointer, so the place of what they drop is the place of the container itself. `path` holds the types that are
     /// being looked into, so that a type that contains itself is looked into once.
     ///
-    /// Left out, and why: an enum (`Option` too) and a tuple. Which variant is held is not known here, and the drop of a tuple or an enum that
-    /// was moved from or assigned over also stands in the unwind path and at the assignment, so an edge there is drawn at calls that did not
-    /// run. A type with a type parameter or an alias in it is left out too: asking the
-    /// compiler for the type of its fields stops it with an internal error when the alias cannot be normalized.
-    fn drop_glue(&mut self, place: &Place, ty: Ty, pos: &Pos, path: &mut Vec<String>) {
+    /// An enum of the crate (and `Option` and `Result`) and a tuple are looked into too, with two limits that keep the edges to calls that
+    /// can run: the variants are the ones the value may hold where it is dropped (`dropvariant::drop_variants`: what the last write made, a match
+    /// on the discriminant, a move out), and neither is looked into in a cleanup block (the drop of a temporary over a call that panics). A
+    /// type that holds such a value behind a generic function of std (`mem::drop::<E>`) is not looked into: its body is not here. A type
+    /// with a type parameter or an alias in it is left out: asking the compiler for the type of its fields stops it with an internal error
+    /// when the alias cannot be normalized.
+    fn drop_glue(&mut self, place: &Place, ty: Ty, pos: &Pos, path: &mut Vec<String>, only: Option<crate::dropvariant::Mask>) {
         const DEPTH: usize = 6;
         let key = format!("{}", ty);
         if path.len() >= DEPTH || path.contains(&key) {
@@ -1961,29 +1972,50 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                     if let Some(GenericArgKind::Type(t)) = args.0.first() {
                         let mut p = place.clone();
                         p.projection.push(ProjectionElem::Deref);
-                        self.drop_glue(&p, *t, pos, path);
+                        self.drop_glue(&p, *t, pos, path, None);
                     }
                 } else if container {
                     for a in &args.0 {
                         if let GenericArgKind::Type(t) = a {
-                            self.drop_glue(place, *t, pos, path);
+                            self.drop_glue(place, *t, pos, path, None);
                         }
                     }
-                } else if def.krate().is_local && matches!(def.kind(), AdtKind::Struct) {
-                    for v in def.variants_iter() {
+                } else if (def.krate().is_local && matches!(def.kind(), AdtKind::Struct | AdtKind::Enum))
+                    || matches!(head.as_str(), "std::option::Option" | "std::result::Result")
+                {
+                    let is_enum = matches!(def.kind(), AdtKind::Enum);
+                    if is_enum && !self.normal.contains(&self.cur) {
+                        path.pop();
+                        return;
+                    }
+                    for (vpos, v) in def.variants_iter().enumerate() {
+                        if only.is_some_and(|m| !crate::dropvariant::has(m, vpos)) {
+                            continue;
+                        }
                         for (i, f) in v.fields().iter().enumerate() {
                             let fty = rustc_public::CrateDefType::ty_with_args(f, &args);
                             let mut p = place.clone();
+                            if is_enum {
+                                p.projection.push(ProjectionElem::Downcast(v.idx()));
+                            }
                             p.projection.push(ProjectionElem::Field(i, fty));
-                            self.drop_glue(&p, fty, pos, path);
+                            self.drop_glue(&p, fty, pos, path, None);
                         }
                     }
+                }
+            }
+            // a tuple's drop in a cleanup block is also the one of a temporary that a call may panic over: no edge
+            TyKind::RigidTy(RigidTy::Tuple(tys)) if self.normal.contains(&self.cur) => {
+                for (i, t) in tys.iter().enumerate() {
+                    let mut p = place.clone();
+                    p.projection.push(ProjectionElem::Field(i, *t));
+                    self.drop_glue(&p, *t, pos, path, None);
                 }
             }
             TyKind::RigidTy(RigidTy::Array(t, _)) | TyKind::RigidTy(RigidTy::Slice(t)) => {
                 let mut p = place.clone();
                 p.projection.push(ProjectionElem::ConstantIndex { offset: 0, min_length: 1, from_end: false });
-                self.drop_glue(&p, t, pos, path);
+                self.drop_glue(&p, t, pos, path, None);
             }
             // default-ok: not a syntax kind: a type that holds nothing to drop (a pointer, a number, a closure, a function)
             _ => {}

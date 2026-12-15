@@ -15,6 +15,7 @@ extern crate rustc_middle;
 extern crate rustc_public;
 
 mod callsite;
+mod dropvariant;
 mod irjson;
 mod lower;
 mod traitdef;
