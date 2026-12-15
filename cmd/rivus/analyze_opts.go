@@ -20,6 +20,7 @@ type analyzeOpts struct {
 	k          int
 	depK       int
 	depKSet    bool // -dep-k was given
+	kSet       bool // -k was given
 	sccCoarsen int  // -scc-coarsen
 	verbose    bool
 	cpuProf    string
@@ -163,6 +164,25 @@ func (v *charTaintValue) Set(s string) error {
 
 func (v *charTaintValue) IsBoolFlag() bool { return true }
 
+// kValue is the flag -k: it remembers that it was given, so that the Dart default depth is not added to it.
+type kValue analyzeOpts
+
+func (v *kValue) String() string {
+	if v == nil {
+		return ""
+	}
+	return strconv.Itoa(v.k)
+}
+
+func (v *kValue) Set(s string) error {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return err
+	}
+	v.k, v.kSet = n, true
+	return nil
+}
+
 // depKValue is the flag -dep-k: it remembers that it was given, so that the default does not go deeper than -k.
 type depKValue analyzeOpts
 
@@ -194,7 +214,8 @@ func (o *analyzeOpts) depDepth() int {
 func (o *analyzeOpts) register(fs *flag.FlagSet) {
 	o.common.register(fs)
 	o.registerLanguages(fs)
-	fs.IntVar(&o.k, "k", taint.DefaultOptions().K, "maximum access path depth")
+	o.k = taint.DefaultOptions().K
+	fs.Var((*kValue)(o), "k", "`int` maximum access path depth (default 3; a Dart function of the project cuts the paths without closure-captured steps at 4 and does not count the pointer steps, unless -k is given)")
 	o.depK = taint.DefaultOptions().DepK
 	fs.Var((*depKValue)(o), "dep-k", "`n` maximum access path depth in the functions of the dependencies (default 2, but not deeper than -k when -dep-k is not given; 0: the same as -k; -dep-k 3 is the depth before the default was 2). A smaller depth makes the analysis of heavy dependencies cheaper and adds flows (a path that is cut stands for everything below it: access_path_truncated)")
 	fs.IntVar(&o.sccCoarsen, "scc-coarsen", taint.DefaultSCCCoarsen, "`n` functions of the dependencies in one group of functions that call each other (a strongly connected component of the call graph) from which they are solved with access paths cut at depth 0, from the start (default 5500; 0: never). It keeps a very large group of dependencies from not finishing, and adds flows in it (scc_coarsened, depth_limit). It decides by the call graph only: the same on any machine")
