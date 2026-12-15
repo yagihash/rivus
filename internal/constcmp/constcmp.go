@@ -15,9 +15,10 @@ var Operators = map[string]token.Token{
 	"==": token.EQL, "!=": token.NEQ, "<": token.LSS, "<=": token.LEQ, ">": token.GTR, ">=": token.GEQ,
 }
 
-// Fold decides the comparison l op r of two constants in a function of the language lg. The second result is
-// false when it stays undecided. A bool against an int is the only pair that depends on the language: Rust's switchInt on a bool is written as `c == 0` with an int, so the bool is aligned to 0/1; in Dart a bool never
-// equals an int (`==` is always false, `!=` always true); in Go it does not compile, so it stays undecided.
+// Fold decides the comparison l op r of two constants in a function of the language lg. The second result is false when
+// it stays undecided. A bool against an int is the only pair that depends on the language: Rust's switchInt on a bool
+// is written as `c == 0` with an int, so the bool is aligned to 0/1; in Dart a bool never equals an int (`==` is always
+// false, `!=` always true); in Go it does not compile, so it stays undecided.
 func Fold(lg lang.Lang, l constant.Value, op token.Token, r constant.Value) (bool, bool) {
 	switch lg {
 	case lang.Rust:
