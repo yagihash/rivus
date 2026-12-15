@@ -13,6 +13,7 @@ pub mod modelled;
 pub mod narrow;
 pub mod narrow_async;
 pub mod nesting;
+pub mod pairarray;
 pub mod parseable;
 pub mod pass_closure;
 pub mod shared_ctx;
