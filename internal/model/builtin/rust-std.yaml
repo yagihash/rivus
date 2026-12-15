@@ -578,7 +578,9 @@ propagators:
   - symbol: std::iter::Iterator::skip_while
     flows: [{from: args, to: result, alias: true}]
   - symbol: std::iter::Iterator::by_ref
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, alias: true}]
+  - symbol: std::iter::Iterator::step_by
+    flows: [{from: args, to: result, alias: true}]
   - symbol: std::iter::repeat
     flows: [{from: args, to: result}]
   - symbol: std::iter::once
