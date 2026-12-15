@@ -177,8 +177,13 @@ func (s *state) readCell(cc *callCtx, sel model.Selector, v *sg.Value, locs []Lo
 		}
 		for i := 0; i < len(f.Cell.Path); {
 			seg, end := segAt(f.Cell.Path, i)
-			if seg == "[k]" || (own != "" && isKeySeg(seg) && seg != own) {
+			if seg == "[k]" {
 				return true
+			}
+			if isKeySeg(seg) {
+				// the first key of the path is this map's; the ones after it are the keys of the maps held in the value (a nested
+				// map written through get_mut, `m.get_mut("k").unwrap().get_mut("a")`), which the read of this key does not decide
+				return own != "" && seg != own
 			}
 			i = end
 		}

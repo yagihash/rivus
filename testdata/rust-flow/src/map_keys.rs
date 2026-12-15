@@ -206,6 +206,35 @@ pub fn alias_moved() {
     sink_str(n["k"].clone()); // @sink(map-alias-moved)
 }
 
+// get_mut of the value that get_mut handed out (a map in a map): the write lands in the cell of the inner key under the outer key, and a
+// read of both keys finds it. The keys of the inner map are not the outer map's, so they do not hide it from the read of the outer key.
+pub fn alias_nested_same_keys() {
+    let mut m: HashMap<&str, HashMap<&str, String>> = HashMap::new();
+    m.insert("k", HashMap::new());
+    m.get_mut("k").unwrap().insert("a", "v".to_string());
+    *m.get_mut("k").unwrap().get_mut("a").unwrap() = source_str(); // @source(map-alias-nested)
+    sink_str(m["k"]["a"].clone()); // @sink(map-alias-nested)
+}
+
+pub fn alias_nested_other_outer_clean() {
+    let mut m: HashMap<&str, HashMap<&str, String>> = HashMap::new();
+    m.insert("k", HashMap::new());
+    m.insert("j", HashMap::new());
+    m.get_mut("k").unwrap().insert("a", "v".to_string());
+    m.get_mut("j").unwrap().insert("a", "v".to_string());
+    *m.get_mut("j").unwrap().get_mut("a").unwrap() = source_str();
+    sink_str(m["k"]["a"].clone()); // @sink(none)
+}
+
+pub fn alias_nested_other_inner_clean() {
+    let mut m: HashMap<&str, HashMap<&str, String>> = HashMap::new();
+    m.insert("k", HashMap::new());
+    m.get_mut("k").unwrap().insert("a", "v".to_string());
+    m.get_mut("k").unwrap().insert("b", "v".to_string());
+    *m.get_mut("k").unwrap().get_mut("b").unwrap() = source_str();
+    sink_str(m["k"]["a"].clone()); // @sink(none)
+}
+
 // iter_mut with a closure writes to every value
 pub fn alias_iter_mut() {
     let mut m = HashMap::new();
