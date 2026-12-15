@@ -1,6 +1,6 @@
 {
   "rust:xmod": {
-    "extra": 122,
+    "extra": 138,
     "contexts": {
       "xmod": {
         "flow": {
@@ -13,7 +13,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 0,
-          "edge": 1246,
+          "edge": 1276,
           "implicit_edge": 184,
           "static_silent_miss": 0,
           "static_edge": 0

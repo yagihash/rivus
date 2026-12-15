@@ -1,6 +1,6 @@
 {
   "rust:dyn": {
-    "extra": 572,
+    "extra": 604,
     "contexts": {
       "any-downcast": {
         "flow": {
@@ -13,7 +13,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 532,
+          "edge": 562,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -37,7 +37,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 2,
-          "edge": 222,
+          "edge": 250,
           "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -54,7 +54,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 1414,
+          "edge": 1444,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -78,7 +78,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 2,
-          "edge": 693,
+          "edge": 721,
           "implicit_edge": 143,
           "static_silent_miss": 0,
           "static_edge": 0

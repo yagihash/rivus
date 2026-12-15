@@ -1,6 +1,6 @@
 {
   "rust:async": {
-    "extra": 1062,
+    "extra": 1110,
     "contexts": {
       "mpsc": {
         "flow": {
@@ -13,7 +13,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 1414,
+          "edge": 1444,
           "implicit_edge": 1198,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -37,7 +37,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 2,
-          "edge": 693,
+          "edge": 721,
           "implicit_edge": 614,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -54,7 +54,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 1414,
+          "edge": 1444,
           "implicit_edge": 2080,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -78,7 +78,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 2,
-          "edge": 693,
+          "edge": 721,
           "implicit_edge": 1085,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -95,7 +95,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 1414,
+          "edge": 1444,
           "implicit_edge": 1198,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -119,7 +119,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 2,
-          "edge": 693,
+          "edge": 721,
           "implicit_edge": 614,
           "static_silent_miss": 0,
           "static_edge": 0
