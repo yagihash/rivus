@@ -8,20 +8,8 @@ import (
 )
 
 // pruneLangs are the languages whose branches PruneConstBranches cuts. A language is added here after its fixtures have
-// been checked (Rust is not in it).
-//
-// Rust is left out on purpose, and what it costs is known: a `match` of a string literal against string literals
-// (`match "beta" { "alpha" => alpha_int(c), "beta" => beta_int(c), .. }`, what the dispatch fixtures of rivus-bench's
-// codegen set write inside a macro) is lowered by the Rust extractor to `str::eq(scrutinee, pattern)` and a branch on its
-// result. The scrutinee is a string constant, but the pattern operand is written as a const of kind nil (lower.rs `constant`
-// does not read it), and the condition is a call result, not a comparison of constants. So no arm is cut: the arm that cannot
-// run is analysed, the control of each dispatch row (`get!(c, "beta")` that reads `c.alpha` in the arm of "alpha") is a
-// false_positive, and the call of the arm that cannot run is an `extra` calls row where `#[collapse_debuginfo(yes)]` puts both
-// calls at the site of the macro call. Cutting them needs the extractor to write the pattern constant, a fold of `str::eq` of
-// two constants here, and Rust in this list with its fixtures checked: a change of the extractor and of the number of findings
-// of every Rust program, not a small one. Go's and Dart's dispatch have no such row: their dispatch is a function that gets the
-// constant as an argument (funcspec_const.go).
-var pruneLangs = map[Lang]bool{LangGo: true, LangDart: true}
+// been checked.
+var pruneLangs = map[Lang]bool{LangGo: true, LangDart: true, LangRust: true}
 
 // PruneConstBranches returns the function with each branch whose condition is a constant turned into a jump to the side
 // that runs, and the code that only the other side reached emptied (`if false { x = source() }` has no flow). A branch
@@ -31,7 +19,10 @@ var pruneLangs = map[Lang]bool{LangGo: true, LangDart: true}
 // bool against an int is never equal, so `==` and `!=` between them are cut too. A parameter, a field, a call result, a
 // local that is written more than once and anything that go/constant cannot compare keeps the branch. Which operators
 // appear depends on the language: Dart's String has no `<`, so the string order comparisons come only from Go; a Dart
-// local that a closure captures and assigns is a cell, read by a load, and keeps the branch. The function is returned
+// local that a closure captures and assigns is a cell, read by a load, and keeps the branch. In Rust a `match` of a string
+// literal against string literals is `str::eq(scrutinee, pattern)` (a call of PartialEq::eq on two constants) and a branch
+// on `result == 0`, and the constants go through copies of a temporary; both are folded. What the Rust extractor does not
+// model (a discriminant, a length) is a constant of no kind, so it never decides a branch. The function is returned
 // as it is when nothing is cut, and is never changed in place (other layers read the same one). The numbers of the
 // blocks and of the instructions in a block that stays do not move.
 func PruneConstBranches(f *Func) *Func {
@@ -133,6 +124,23 @@ func evalConst(l LocalID, lang Lang, defs map[LocalID]*Instr, counts map[LocalID
 		case ConstInt:
 			if v := constant.MakeFromLiteral(in.Const.Value, token.INT, 0); v.Kind() == constant.Int {
 				return v, true
+			}
+		}
+	case OpCopy:
+		// Rust's MIR moves a constant through a temporary (`_5 = const "beta"`); Go and Dart read a constant where it is used
+		if lang == LangRust && len(in.Args) == 1 {
+			return evalConst(in.Args[0], lang, defs, counts, depth+1)
+		}
+	case OpCall:
+		// a `match` on a string is `<str as PartialEq>::eq(scrutinee, pattern)` and a branch on its result: two constants of
+		// one kind (a string, an int or a bool: no user type is a constant here) are equal or not
+		if lang == LangRust && in.Callee != nil && in.Callee.Kind == CalleeStatic && in.Callee.Symbol == "std::cmp::PartialEq::eq" && len(in.Args) == 2 {
+			a, ok1 := evalConst(in.Args[0], lang, defs, counts, depth+1)
+			b, ok2 := evalConst(in.Args[1], lang, defs, counts, depth+1)
+			if ok1 && ok2 && a.Kind() == b.Kind() {
+				if res, ok := constcmp.Fold(lang, a, token.EQL, b); ok {
+					return constant.MakeBool(res), true
+				}
 			}
 		}
 	case OpUnop:

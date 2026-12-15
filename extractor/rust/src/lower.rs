@@ -812,6 +812,15 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         b.succs.push(json!({"to": f, "kind": "false"}));
     }
 
+    /// The value of something the IR does not model (a discriminant, a length, a runtime check): a constant of no kind. It must not be an
+    /// int 0: ir.PruneConstBranches reads a comparison of two constants as decided, and `discr == 0` of a placeholder would cut every arm
+    /// of an enum but the first.
+    fn unknown_value(&mut self, pos: &Pos) -> usize {
+        let d = self.new_local("", None);
+        self.emit("const", &[d], &[], pos, json!({"const": {"kind": "nil"}}));
+        d
+    }
+
     fn constant_int(&mut self, v: i64, pos: &Pos) -> usize {
         let d = self.new_local("", None);
         self.emit("const", &[d], &[], pos, json!({"const": {"kind": "int", "value": v.to_string()}}));
@@ -1260,7 +1269,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         match o {
             Operand::Copy(p) | Operand::Move(p) => self.read_place(p, pos),
             Operand::Constant(c) => self.constant(&c.const_, pos),
-            Operand::RuntimeChecks(_) => self.constant_int(0, pos),
+            Operand::RuntimeChecks(_) => self.unknown_value(pos),
         }
     }
 
@@ -1299,6 +1308,13 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         }
         let k = match c.kind() {
             ConstantKind::Allocated(alloc) => const_of(&ty, alloc),
+            // the pattern of a `match` on a string or an integer (`"alpha" =>`) is a constant of the type system (a value that
+            // rustc has already evaluated), not an allocation of the body: the same bytes, read the same way
+            ConstantKind::Ty(tc) => match tc.kind() {
+                TyConstKind::Value(t, alloc) => const_of(t, alloc),
+                // default-ok: a parameter, a bound or an unevaluated constant of the type system has no value here
+                _ => json!({"kind": "nil"}),
+            },
             _ => json!({"kind": "nil"}),
         };
         self.emit("const", &[d], &[], pos, json!({"const": k}));
@@ -1507,7 +1523,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             // lengths, discriminants, sizes: values that carry no data of the program
             Rvalue::Discriminant(_) | Rvalue::Len(_) => {
                 let d = out(self);
-                self.emit("const", &[d], &[], pos, json!({"const": {"kind": "int", "value": "0"}}));
+                self.emit("const", &[d], &[], pos, json!({"const": {"kind": "nil"}}));
                 d
             }
             // what is not known here is said, not taken for a value without data
@@ -1516,7 +1532,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 let name = format!("{:?}", other);
                 let name = name.split(|c: char| c == '(' || c == ' ' || c == '{').next().unwrap_or("").to_string();
                 self.unsupported(&format!("rvalue {}", name), pos);
-                self.emit("const", &[d], &[], pos, json!({"const": {"kind": "int", "value": "0"}}));
+                self.emit("const", &[d], &[], pos, json!({"const": {"kind": "nil"}}));
                 d
             }
         }
