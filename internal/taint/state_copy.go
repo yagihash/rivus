@@ -33,7 +33,11 @@ func (s *state) copyLocFiltered(src, dst Loc, w func(f found) *why, withParams b
 		}
 		rel := f.Rel
 		if s.shifted {
-			rel = shiftIdx(rel, s.shiftAt)
+			if s.shiftKey != "" {
+				rel = withKeyCell(rel, s.shiftKey)
+			} else {
+				rel = shiftIdx(rel, s.shiftAt)
+			}
 		}
 		dl := Loc{dst.Root, dst.Path + rel}
 		f.E = s.carried(f)

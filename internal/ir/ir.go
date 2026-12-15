@@ -429,7 +429,8 @@ const (
 	StepDeref StepKind = "deref"
 )
 
-// Step is one step of the path of an addr_of: x.f[i] is field f, then index.
+// Step is one step of the path of an addr_of: x.f[i] is field f, then index. Go gives an addr_of whose only step is an index the
+// index as a second argument when it is not a constant.
 // The index value is not recorded but for a constant one below a small bound: an index step then has the number k+1 of the
 // element k in Field, as a decimal (the same as Instr.Index of an index_load of it: Go, where the element is not a pointer or a
 // container); an empty Field is any element. The engine does not otherwise distinguish elements. A field step has the name.

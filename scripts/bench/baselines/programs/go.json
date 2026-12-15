@@ -98,7 +98,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 14,
-        "control_ok": 1
+        "control_ok": 2
       },
       "calls": {
         "silent_miss": 0,
@@ -112,7 +112,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 7,
-        "control_ok": 2
+        "control_ok": 3
       }
     },
     "plugins": {
@@ -190,7 +190,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 12,
-        "control_ok": 0
+        "control_ok": 2
       },
       "calls": {
         "silent_miss": 0,
@@ -204,7 +204,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 8,
-        "control_ok": 0
+        "control_ok": 3
       }
     }
   }

@@ -321,6 +321,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				xs = s.expandElem(oe.E, argv)
 			}
 			for _, x := range xs {
+				if selfCopy && oe.E.Mods() == "" && !x.Enclosing && x.From != nil && hasKeySeg(x.Rel) {
+					// the cell gets what it held: the cells of the constant keys below it are where they were, and lifting them to the
+					// cell would make every key read them (`s.files = append(s.files, f)` is such an output: keyindex.go)
+					continue
+				}
 				// Most of what a summary says is already known here: then adding
 				// it changes nothing, and its reason (the largest thing made) is
 				// not needed.

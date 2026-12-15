@@ -136,6 +136,10 @@ type Engine struct {
 	// paramCalls: for a parameter of a function, the calls of function values that what is passed there reaches (capcovered.go)
 	paramCalls sync.Map
 
+	// keyIdx are the searches that find an element of a slice by a key (keyindex.go), found once
+	keyIdxOnce sync.Once
+	keyIdx     *keyIndexes
+
 	// consts is what the program says of the constants its fields hold (fieldconsts.go)
 	constsOnce sync.Once
 	consts     *fieldConsts
