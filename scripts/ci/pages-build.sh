@@ -172,7 +172,7 @@ fi
 # The codegen set (benchcmp codegen: $art/codegen/codegen.json): the counts per language, shape and fixture, as they are. null without it.
 echo null > "$tmp/codegen.json"
 if [ -s "$art/codegen/codegen.json" ]; then
-  jq -c 'if (type == "object" and (.shapes | type) == "object" and (.fixtures | type) == "object") | not then error("codegen/codegen.json has no shapes") else {rivus_flags, languages, no_truth, flow, calls, shapes, fixtures} end' "$art/codegen/codegen.json" > "$tmp/codegen.json" || die "codegen/codegen.json cannot be read"
+  jq -c 'if (type == "object" and (.shapes | type) == "object" and (.fixtures | type) == "object" and (.calls | type) == "object" and (.flow | type) == "object") | not then error("codegen/codegen.json has no shapes, fixtures, calls or flow") else {rivus_flags, languages, no_truth, flow, calls, shapes, fixtures} end' "$art/codegen/codegen.json" > "$tmp/codegen.json" || die "codegen/codegen.json cannot be read"
 fi
 jq --slurpfile codegen "$tmp/codegen.json" --slurpfile axes "$tmp/axes.json" --slurpfile std "$tmp/std.json" --slurpfile scale "$tmp/scale.json" --slurpfile calls "$tmp/calls.json" --slurpfile default_flags "$tmp/default_flags.json" --slurpfile combos "$tmp/combos.json" --slurpfile combos_default "$tmp/combos_default.json" --slurpfile programs "$tmp/programs.json" --slurpfile programs_default "$tmp/programs_default.json" '. + {scale: $scale[0], calls: $calls[0], default_flags: $default_flags[0], combos: $combos[0], combos_default: $combos_default[0], programs: $programs[0], programs_default: $programs_default[0], axes: $axes[0], codegen: $codegen[0], std: $std[0]}' "$tmp/cov0.json" > "$tmp/cov.json"
 jq -S . "$tmp/cov.json" > "$site/coverage.json"

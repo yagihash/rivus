@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# The tests of the scripts of scripts/ci (every scripts/ci/*_test.sh, scripts/split-check_test.sh, scripts/scalecmp/functime_test.sh, scripts/bench/dart-extractor_test.sh, scripts/bench/rust-lockfiles_test.sh, scripts/bench/from-ci_test.sh and scripts/bench/precheck_test.sh). Usage: scripts/ci/script-tests.sh
+# The tests of the scripts of scripts/ci (every scripts/ci/*_test.sh, scripts/split-check_test.sh, scripts/scalecmp/functime_test.sh, scripts/bench/dart-extractor_test.sh, scripts/bench/rust-lockfiles_test.sh, scripts/bench/from-ci_test.sh and scripts/bench/precheck_test.sh). Usage: scripts/ci/script-tests.sh [guards]
+# `guards` runs only the two tests that read the code of rivus itself (split-check_test.sh: the output of rivus is deterministic; bench-langs-select_test.sh: the narrowed packages are not imported by a wider one).
+# A pull request that does not touch the scripts runs them alone (script_tests of bench-langs.sh), so a change of cmd, internal or testdata still meets them.
 # Fails when one of them fails, and when none ran.
 # The tests run in parallel (SCRIPT_TESTS_JOBS at a time, the number of CPUs by default). Each makes its own directory with mktemp, so they do not
 # share files. The output of each is kept apart and printed under its name when it ends, so that lines of two tests never mix.
@@ -12,10 +14,16 @@ out=$(mktemp -d "$TMP_DIR/script-tests.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 
 tests=()
+guards=(scripts/split-check_test.sh scripts/ci/bench-langs-select_test.sh)
 for t in scripts/ci/*_test.sh scripts/split-check_test.sh scripts/scalecmp/functime_test.sh scripts/bench/dart-extractor_test.sh scripts/bench/rust-lockfiles_test.sh scripts/bench/from-ci_test.sh scripts/bench/precheck_test.sh; do
   [ -e "$t" ] || continue
   tests+=("$t")
 done
+case "${1:-}" in
+  '') ;;
+  guards) tests=("${guards[@]}") ;;
+  *) die "usage: scripts/ci/script-tests.sh [guards]" ;;
+esac
 
 # The tests of the bench scripts need the same benchcmp: build it once here and share it (test_benchcmp of lib.sh copies it).
 if [ -z "${BENCHCMP_BIN:-}" ]; then

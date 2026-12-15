@@ -1,0 +1,71 @@
+// @cell(F/cont/ptr-iter-enumerate)
+// @shape: a `&mut` taken from `iter_mut().enumerate()` (a pair of an index and the `&mut`, or of an index and a key-value pair), and a field written through it, is read from the container again
+use std::collections::HashMap;
+use zoo_mark as m;
+
+pub fn register() {
+    m::case("F/cont/ptr-iter-enumerate/vuln", vuln);
+    m::case("F/cont/ptr-iter-enumerate/vuln2", vuln2);
+    m::case("F/cont/ptr-iter-enumerate/decoy", decoy);
+    m::case("F/cont/ptr-iter-enumerate/fixed", fixed);
+}
+
+struct Boxed {
+    v: String,
+}
+
+fn list() -> Vec<Boxed> {
+    vec![Boxed { v: String::new() }]
+}
+
+fn table() -> HashMap<String, Boxed> {
+    let mut t = HashMap::new();
+    t.insert("a".to_string(), Boxed { v: String::new() });
+    t
+}
+
+fn vuln() { // @vuln
+    let mut l = list();
+    for (_, p) in l.iter_mut().enumerate() {
+        p.v = m::src("cont-ptr-iter-enumerate-vuln"); // @source(cont-ptr-iter-enumerate-vuln) @miss(unmodeled_library_call) @ref(ITER-MUT-ENUMERATE)
+    }
+    m::sink_cmd(&l[0].v); // @sink(cont-ptr-iter-enumerate-vuln)
+}
+
+fn vuln2() { // @vuln
+    let mut t = table();
+    for (_, (_, p)) in t.iter_mut().enumerate() {
+        p.v = m::src("cont-ptr-iter-enumerate-vuln2"); // @source(cont-ptr-iter-enumerate-vuln2) @miss(unmodeled_library_call) @ref(ITER-MUT-ENUMERATE)
+    }
+    m::sink_cmd(&t["a"].v); // @sink(cont-ptr-iter-enumerate-vuln2)
+}
+
+fn fixed() { // @fixed
+    let mut l = list();
+    for (_, p) in l.iter_mut().enumerate() {
+        p.v = m::clean_cmd(&m::src("cont-ptr-iter-enumerate-fixed"));
+    }
+    let mut t = table();
+    for (_, (_, p)) in t.iter_mut().enumerate() {
+        p.v = m::clean_cmd(&m::src("cont-ptr-iter-enumerate-fixed2"));
+    }
+    m::sink_cmd(&l[0].v); // @sink(none)
+    m::sink_cmd(&t["a"].v); // @sink(none)
+}
+
+fn decoy() { // @decoy
+    let mut l = list();
+    let u = list();
+    for (_, p) in l.iter_mut().enumerate() {
+        p.v = m::src("cont-ptr-iter-enumerate-decoy"); // @source(cont-ptr-iter-enumerate-decoy) @miss(unmodeled_library_call) @ref(ITER-MUT-ENUMERATE)
+    }
+    m::sink_cmd(&u[0].v); // @sink(none)
+    m::sink_sql(&l[0].v); // @sink(cont-ptr-iter-enumerate-decoy)
+    let mut t = table();
+    let u2 = table();
+    for (_, (_, p)) in t.iter_mut().enumerate() {
+        p.v = m::src("cont-ptr-iter-enumerate-decoy2"); // @source(cont-ptr-iter-enumerate-decoy2) @miss(unmodeled_library_call) @ref(ITER-MUT-ENUMERATE)
+    }
+    m::sink_cmd(&u2["a"].v); // @sink(none)
+    m::sink_sql(&t["a"].v); // @sink(cont-ptr-iter-enumerate-decoy2)
+}

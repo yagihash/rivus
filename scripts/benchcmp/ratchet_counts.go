@@ -108,7 +108,11 @@ func checkCountsAgainstBase(base, pr countSet) []string {
 			if strings.Contains(l, "/") && loosened(l, goneMetric, 1, 0) {
 				continue
 			}
-			bad = append(bad, fmt.Sprintf("%s: it is in the baseline of the base, but it is gone from the baseline of this change", l))
+			msg := fmt.Sprintf("%s: it is in the baseline of the base, but it is gone from the baseline of this change", l)
+			if strings.Contains(l, "/") {
+				msg += `; if the ground truth took it away on purpose, approve it with an entry of loosen.json (metric "gone", from 1, to 0)`
+			}
+			bad = append(bad, msg)
 			continue
 		}
 		for i, m := range base[l] {
