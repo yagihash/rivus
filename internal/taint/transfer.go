@@ -121,6 +121,7 @@ func (s *state) transfer(in *sg.Instr) {
 		var al map[Loc]bool
 		if in.Op == ir.OpLoad {
 			al = s.ptrAliasLocs(in.Args[0])
+			defer s.dropIncoming(in, src, al)() // a parameter's place that a store overwrote before this read (strongparam.go)
 			if s.order != nil {
 				s.order.readAt = in // the load does not see what is written to a cell of the function only after it (cellorder.go)
 				defer func() { s.order.readAt = nil }()
@@ -179,6 +180,7 @@ func (s *state) transfer(in *sg.Instr) {
 		}
 		src := suffix(base, field)
 		al := s.aliasSuffix(in.Args[0], field)
+		defer s.dropIncoming(in, src, al)() // as for a load (strongparam.go)
 		if s.order != nil {
 			s.order.readAt = in // as for a load (cellorder.go)
 			defer func() { s.order.readAt = nil }()
