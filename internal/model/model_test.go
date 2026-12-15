@@ -393,5 +393,31 @@ func TestParseRefusesCellMisuse(t *testing.T) {
 			t.Errorf("%s: want an error with %q, got %v", name, c.want, err)
 		}
 	}
-	// TODO(sameCell): add the fixture of the model `arg1[] -> arg0[]` (maps.Copy) when that model is written
+}
+
+// a flow from a cell of one argument to the same cell of another (BTreeMap::append: `arg1[] -> arg0[]`) parses, keeps both cells
+// and both argument indices, and is not a flow of the cell to itself. The flow that it makes is held to the zoo cell F/cont/map-append
+// (testdata/zoo-rust/cells/src/cont/map_append.rs: the value reaches the read of the receiver, not the read of a third map).
+func TestParseCellFlowBetweenArguments(t *testing.T) {
+	rs, err := Parse(strings.NewReader("propagators:\n  - symbol: a.Append\n    flows: [{from: \"arg1[k]\", to: \"arg0[k]\"}, {from: \"arg1[]\", to: \"arg0[]\"}]\n"), "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fl := rs.Propagators[0].Flows
+	if len(fl) != 2 {
+		t.Fatalf("want 2 flows, got %d", len(fl))
+	}
+	for i, cell := range []string{"[k]", "[]"} {
+		from, err := ParseSource(fl[i].From)
+		if err != nil {
+			t.Fatal(err)
+		}
+		to, err := ParseDest(fl[i].To)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if from != (Selector{Kind: SelArg, Index: 1, Cell: cell}) || to != (Selector{Kind: SelArg, Index: 0, Cell: cell}) {
+			t.Errorf("flow %d: from %+v to %+v", i, from, to)
+		}
+	}
 }
