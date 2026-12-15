@@ -37,6 +37,7 @@ pub fn register_all() {
     c::cont::ptr_commaok_map::register();
     c::cont::ptr_get_mut::register();
     c::cont::ptr_range_deque::register();
+    c::cont::map_append::register();
     c::cont::ptr_range_map::register();
     c::cont::ptr_index_slice::register();
     c::cont::ptr_range_array::register();
