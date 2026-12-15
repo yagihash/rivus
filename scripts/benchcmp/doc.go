@@ -9,6 +9,7 @@ benchcmp compares the output of `rivus analyze` and `rivus graph calls` with the
 	benchcmp combos -bench <rivus-bench> [-rivus rivus] [-lang go,dart] [-dir arg|ret|xmod|async|dyn|nest|both] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]
 	benchcmp programs -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]
 	benchcmp axes -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-tsv FILE] [-json FILE] [-summary FILE]
+	benchcmp codegen -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]
 	benchcmp std -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-tsv FILE] [-json FILE] [-summary FILE]
 	benchcmp ratchet -rows rows.tsv [-baseline scripts/bench/baselines/flow] [-langs L] [-update]
 	benchcmp ratchet -base <baselines/flow of the base> [-baseline ...] [-warn [-rows rows.tsv]]
@@ -20,6 +21,8 @@ benchcmp compares the output of `rivus analyze` and `rivus graph calls` with the
 	benchcmp programs-ratchet -base <baselines/programs of the base> [-baseline ...] [-warn]
 	benchcmp axes-ratchet -counts axes.json [-baseline scripts/bench/baselines/axes] [-langs L] [-update]
 	benchcmp axes-ratchet -base <baselines/axes of the base> [-baseline ...] [-warn]
+	benchcmp codegen-ratchet -counts codegen.json [-baseline scripts/bench/baselines/codegen] [-langs L] [-update]
+	benchcmp codegen-ratchet -base <baselines/codegen of the base> [-baseline ...] [-warn]
 	benchcmp std-ratchet -counts std.json [-baseline scripts/bench/baselines/std] [-langs L] [-update]
 	benchcmp std-ratchet -base <baselines/std of the base> [-baseline ...] [-warn]
 
@@ -114,7 +117,7 @@ scripts/bench/baselines/flow holds, per language (go, dart, rust), these counts 
 
 # Where the baselines are
 
-A baseline is a directory of scripts/bench/baselines/<measure>, with one file per language: <lang>.json, and for the combos <lang>-<dir>.json (go-ret.json, dart-xmod.json). The measures are flow, flow-default, calls, combos, programs, axes and std. A file holds exactly one key of the form of the old single file, the key its name says ("go" for go.json, "go:ret" for go-ret.json) and nothing else, so a change of one language or of one direction touches one file and does not meet the change of another (baseline_store.go: a file that holds another key than its name, or a name that is no key, is an error).
+A baseline is a directory of scripts/bench/baselines/<measure>, with one file per language: <lang>.json, and for the combos <lang>-<dir>.json (go-ret.json, dart-xmod.json). The measures are flow, flow-default, calls, combos, programs, axes, codegen and std. A file holds exactly one key of the form of the old single file, the key its name says ("go" for go.json, "go:ret" for go-ret.json) and nothing else, so a change of one language or of one direction touches one file and does not meet the change of another (baseline_store.go: a file that holds another key than its name, or a name that is no key, is an error).
 
 The judgement does not depend on the split. -baseline and -base take the directory (or one file in the old form, which the tests use) and read it by putting its files together into that one form; every ratchet judges that form as it always did, and `-update` writes it back split, one file per key, keeping the languages it does not hold and removing a file whose key is gone. Writing the same counts twice gives the same files. scripts/bench/loosen.json names a file of a directory as `<measure>/<file>` (`programs/go.json`, `combos/go-ret.json`) in `file`; an entry loosens a count that is in that file only.
 
@@ -307,6 +310,19 @@ rivus-bench has the axes of the value flow in axes/<lang>/ (v0.36.0): eight axes
 ## Ratchet of the axes
 
 scripts/bench/baselines/axes holds, per language and per fixture (`go/ctx--local`), `flow` of the programs' ratchet (silent_miss, false_positive, match, match_caveat and control_ok of its flow rows); it is the same code as the ratchet of the programs (progRatchetMain), with the fixture as the key and without the calls and the default flags. A failing line says `go/ctx--local flow`. The rules for the baseline files above hold. scripts/ci/bench-axes-measure.sh (run by the job bench-small of ci.yml, a language each) measures with `benchcmp axes` and runs scripts/ci/bench-axes.sh; the files it writes (axes.json, rows.tsv, summary.md) are kept as the artifact bench-axes-<lang> (for a pull request too), for Pages.
+
+# Codegen (benchcmp codegen)
+
+rivus-bench has a set of fixtures in which the value goes through code that a tool wrote, in codegen/<lang>/ (v0.44.0): `fixtures/<shape>--<mechanism>/` (the shapes accessor, call, copy, decode, dispatch, encode, format, nested, passthru and table; the mechanisms generate-func and generate-method for Go, part-fn and part-mixin for Dart, macro-rules, macro-collapse and macro-item for Rust), and `truth/<fixture>.{flow,calls}.jsonl`. `benchcmp codegen` measures both files with one analysis of the fixture (`rivus analyze -graph`, then `rivus graph calls`) and counts them per language, shape and fixture. A flow row says where the generated code is (`gen`); the source and the sink of a row are always hand-written code.
+
+  - Running. A fixture is laid out as a fixture of the axes is, with the generated file (fixture_gen.go, fixture.g.dart) beside the hand-written one, so the Lang of the axes gives the rules, and the Lang of the combos gives the places of declarations and the constructors without a body that the calls rows need (codegenLang). Go is batched (batchCodegen); Dart and Rust are run from a copy in a workspace, as the axes are.
+  - Flow rows. They are classified as the rows of truth/<lang> are, and the pairs are counted as the axes' are (`distinguished`: the flow is match or match_caveat and its control control_ok; encode and decode have a pair for each key too).
+  - Calls rows. They are classified as the calls of truth/<lang> are. A call inside the generated file has that file as its `site`, so it is compared with what rivus says of the generated file: Go's fixture_gen.go and Dart's part file are files of the package that rivus reads like any other, and a call inside a Rust macro is put by rivus at the place of the macro call, or at the line of the body for a project macro that has no `#[collapse_debuginfo(yes)]`. The calls that a Rust derive generates have no row in the ground truth, so none is measured.
+  - `gen` is not compared with anything of the output of rivus. A finding names the source and the sink, which are hand-written code in every row, and the match of a flow row is by those two places; the path of a finding that goes through the generated code names the calls (`gen` is the place where that code is declared or called, which is where the calls rows say it is) and the calls rows are where the generated places are judged. Comparing `gen` with a hop of a path would make a row a miss for naming another hop of the right path, and would hold the rows to one form of path. It is written to the TSV (rows.tsv, the column `gen`) for people who read the rows that missed.
+
+## Ratchet of the codegen set
+
+scripts/bench/baselines/codegen holds, per language and per fixture (`go/accessor--generate-func`), `flow` and `calls` of the programs' ratchet (silent_miss, false_positive, match, match_caveat and control_ok of the flow rows, judged as the programs' are; silent_miss, implicit_no_edge, edge, implicit_edge and extra of the calls rows, judged as baselines/calls are). `benchcmp codegen-ratchet` is the ratchet of the programs with the fixture in the place of the program and no default flags (a failing line says `go/accessor--generate-func flow`). The codegen set is measured with -numeric-taint only. scripts/ci/bench-codegen-measure.sh (a step of scripts/ci/bench-small.sh, in the job bench of each language) measures and runs scripts/ci/bench-codegen.sh; the files it writes (codegen.json, rows.tsv, calls.tsv, summary.md) are kept as the artifact bench-codegen-<lang> for a pull request and for a push to main, which scripts/bench/from-ci.sh reads. Pages does not read it.
 
 # Rust
 

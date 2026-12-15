@@ -845,7 +845,7 @@ jobs:
       - name: Measure the small cells
         id: small
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.small }}
-        run: scripts/ci/bench-small.sh small-out # the default-flag rows, ret and nest, the programs and the axes, one after the other
+        run: scripts/ci/bench-small.sh small-out # the default-flag rows, ret and nest, the programs, the axes and the codegen set, one after the other
       - name: Measure the std functions
         id: std
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.std }}
@@ -980,6 +980,17 @@ jobs:
           path: small-out/axes
           if-no-files-found: error
           retention-days: 3
+      # the codegen set is not read by Pages: its artifact is for scripts/bench/from-ci.sh (the numbers of the baselines of baselines/codegen)
+      - name: Keep codegen for from-ci.sh
+        id: keep-small-codegen
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.small && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-codegen-${{ matrix.lang }}
+          path: small-out/codegen
+          if-no-files-found: error
+          retention-days: 3
       - name: Keep the std functions for Pages
         id: keep-std
         continue-on-error: ${{ github.event_name == 'pull_request' }}
@@ -991,7 +1002,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Say that the measurement was not kept
-        if: ${{ !cancelled() && (steps.keep-flow.outcome == 'failure' || steps.keep-arg.outcome == 'failure' || steps.keep-ret.outcome == 'failure' || steps.keep-xmod.outcome == 'failure' || steps.keep-async.outcome == 'failure' || steps.keep-dyn.outcome == 'failure' || steps.keep-nest.outcome == 'failure' || steps.keep-small-rows.outcome == 'failure' || steps.keep-small-ret.outcome == 'failure' || steps.keep-small-nest.outcome == 'failure' || steps.keep-small-programs.outcome == 'failure' || steps.keep-small-axes.outcome == 'failure' || steps.keep-std.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.keep-flow.outcome == 'failure' || steps.keep-arg.outcome == 'failure' || steps.keep-ret.outcome == 'failure' || steps.keep-xmod.outcome == 'failure' || steps.keep-async.outcome == 'failure' || steps.keep-dyn.outcome == 'failure' || steps.keep-nest.outcome == 'failure' || steps.keep-small-rows.outcome == 'failure' || steps.keep-small-ret.outcome == 'failure' || steps.keep-small-nest.outcome == 'failure' || steps.keep-small-programs.outcome == 'failure' || steps.keep-small-axes.outcome == 'failure' || steps.keep-small-codegen.outcome == 'failure' || steps.keep-std.outcome == 'failure') }}
         env:
           ARTIFACT_JOB: ${{ github.job }}
         run: |

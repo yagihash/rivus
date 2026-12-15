@@ -10,7 +10,7 @@ echo "default $1 part=$BENCH_DEFAULT_PART" >>"$LOG"
 mkdir -p "$1"; [ "${EMPTY:-}" = "default:$BENCH_DEFAULT_PART" ] || echo x >"$1/f"
 [ "${FAIL:-}" != "default:$BENCH_DEFAULT_PART" ]
 STUB
-for k in programs axes; do
+for k in programs axes codegen; do
   cat >"$t/$k" <<STUB
 #!/usr/bin/env bash
 echo "$k \$1 part=\${BENCH_DEFAULT_PART:-}" >>"\$LOG"
@@ -18,8 +18,8 @@ mkdir -p "\$1"; [ "\${EMPTY:-}" = $k ] || echo x >"\$1/f"
 [ "\${FAIL:-}" != $k ]
 STUB
 done
-chmod +x "$t/default" "$t/programs" "$t/axes"
-export LOG=$t/log BENCH_SMALL_DEFAULT=$t/default BENCH_SMALL_PROGRAMS=$t/programs BENCH_SMALL_AXES=$t/axes BENCH_LANGS=go
+chmod +x "$t/default" "$t/programs" "$t/axes" "$t/codegen"
+export LOG=$t/log BENCH_SMALL_DEFAULT=$t/default BENCH_SMALL_PROGRAMS=$t/programs BENCH_SMALL_AXES=$t/axes BENCH_SMALL_CODEGEN=$t/codegen BENCH_LANGS=go
 run() { : >"$LOG"; scripts/ci/bench-small.sh "$t/out" 2>/dev/null; }
 
 run || die "the run failed"
@@ -27,7 +27,8 @@ want='default '$t'/out/default-rows part=rows
 default '$t'/out/default-ret part=ret
 default '$t'/out/default-nest part=nest
 programs '$t'/out/programs part=
-axes '$t'/out/axes part='
+axes '$t'/out/axes part=
+codegen '$t'/out/codegen part='
 [ "$(cat "$LOG")" = "$want" ] || die "ran:
 $(cat "$LOG")"
 # the same again gives the same
@@ -35,15 +36,16 @@ run || die "the second run failed"
 [ "$(cat "$LOG")" = "$want" ] || die "the second run differs"
 # a failed item fails the job but the ones after it run
 FAIL=default:ret run && die "a failed item did not fail the job"
-[ "$(wc -l <"$LOG" | tr -d ' ')" = 5 ] || die "an item after the failed one did not run"
+[ "$(wc -l <"$LOG" | tr -d ' ')" = 6 ] || die "an item after the failed one did not run"
 # an item that exits 0 and writes nothing fails
-for k in default:nest programs axes; do
+for k in default:nest programs axes codegen; do
   EMPTY=$k run && die "an item with no output ($k) passed"
 done
-# the default flags left out: the other two still run
+# the default flags left out: the other three still run
 : >"$LOG"; BENCH_SMALL_FLOW_DEFAULT=false scripts/ci/bench-small.sh "$t/out" 2>/dev/null || die "the run without the default flags failed"
 [ "$(cat "$LOG")" = "programs $t/out/programs part=
-axes $t/out/axes part=" ] || die "without the default flags ran:
+axes $t/out/axes part=
+codegen $t/out/codegen part=" ] || die "without the default flags ran:
 $(cat "$LOG")"
 # the refusals
 BENCH_LANGS=go,dart scripts/ci/bench-small.sh "$t/out" 2>/dev/null && die "two languages were accepted"

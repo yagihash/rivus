@@ -1,0 +1,298 @@
+{
+  "rust": {
+    "accessor--macro-item": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 4,
+        "implicit_edge": 0,
+        "extra": 0
+      }
+    },
+    "accessor--macro-rules": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "call--macro-collapse": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 0,
+        "implicit_edge": 4,
+        "extra": 0
+      }
+    },
+    "call--macro-item": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 6,
+        "implicit_edge": 0,
+        "extra": 0
+      }
+    },
+    "call--macro-rules": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 2,
+        "implicit_edge": 0,
+        "extra": 0
+      }
+    },
+    "copy--macro-item": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 4,
+        "implicit_edge": 0,
+        "extra": 0
+      }
+    },
+    "copy--macro-rules": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "decode--macro-item": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 4,
+        "control_ok": 0
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 8,
+        "implicit_edge": 0,
+        "extra": 0
+      }
+    },
+    "decode--macro-rules": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 4,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "dispatch--macro-collapse": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 0,
+        "implicit_edge": 4,
+        "extra": 4
+      }
+    },
+    "dispatch--macro-item": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 8,
+        "implicit_edge": 0,
+        "extra": 0
+      }
+    },
+    "dispatch--macro-rules": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 4,
+        "implicit_edge": 0,
+        "extra": 0
+      }
+    },
+    "encode--macro-item": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 4,
+        "match_caveat": 0,
+        "control_ok": 4
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 8,
+        "implicit_edge": 0,
+        "extra": 0
+      }
+    },
+    "encode--macro-rules": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 4,
+        "match_caveat": 0,
+        "control_ok": 4
+      }
+    },
+    "format--macro-item": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 0,
+        "implicit_edge": 4,
+        "extra": 0
+      }
+    },
+    "format--macro-rules": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "nested--macro-collapse": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 0,
+        "implicit_edge": 4,
+        "extra": 0
+      }
+    },
+    "nested--macro-rules": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 2,
+        "implicit_edge": 0,
+        "extra": 0
+      }
+    },
+    "passthru--macro-item": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 4,
+        "implicit_edge": 0,
+        "extra": 0
+      }
+    },
+    "passthru--macro-rules": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "table--macro-item": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 8,
+        "implicit_edge": 0,
+        "extra": 0
+      }
+    }
+  }
+}

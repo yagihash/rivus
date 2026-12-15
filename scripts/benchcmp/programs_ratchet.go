@@ -51,15 +51,16 @@ type ProgramsRatchetFile map[string]map[string]ProgBaseline
 
 // progRatchetSet is what differs between the ratchets that have the form of the programs': the programs themselves and the axes (axes_ratchet.go), which
 // are counted per fixture in the same way. cmd is the subcommand of benchcmp, baseline the default path of the baseline, counts the name of the file that
-// -json writes, noun what a key of a language is (programs, fixtures), read reads that file, and defaultFlags says whether the set has the side of the
-// default flags and the calls (the programs have; the axes have only the flow rows with -numeric-taint).
+// -json writes, noun what a key of a language is (programs, fixtures), read reads that file, defaultFlags says whether the set has the side of the
+// default flags (the programs have; the axes and the codegen have only the flow rows with -numeric-taint), and calls whether the counts hold the calls rows
+// (the programs and the codegen have).
 type progRatchetSet struct {
 	cmd, baseline, counts, noun string
 	read                        func(io.Reader, bool) (progMeasured, error)
-	defaultFlags                bool
+	defaultFlags, calls         bool
 }
 
-var programsSet = progRatchetSet{cmd: "programs-ratchet", baseline: "scripts/bench/baselines/programs", counts: "programs.json", noun: "programs", read: ReadProgCounts, defaultFlags: true}
+var programsSet = progRatchetSet{cmd: "programs-ratchet", baseline: "scripts/bench/baselines/programs", counts: "programs.json", noun: "programs", read: ReadProgCounts, defaultFlags: true, calls: true}
 
 func (s progRatchetSet) updateHint(def bool) string {
 	flags := ""
@@ -408,7 +409,7 @@ func progRatchetMain(set progRatchetSet, args []string, stdout, stderr io.Writer
 		if now.Default {
 			parts = append(parts, fmt.Sprintf("%s: %d %s, %d flow rows of type string", l, len(now.File[l]), set.noun, now.Rows[l]))
 		} else {
-			if set.defaultFlags {
+			if set.calls {
 				parts = append(parts, fmt.Sprintf("%s: %d %s, %d flow rows, %d calls lines", l, len(now.File[l]), set.noun, now.Rows[l], now.Lines[l]))
 			} else {
 				parts = append(parts, fmt.Sprintf("%s: %d %s, %d flow rows", l, len(now.File[l]), set.noun, now.Rows[l]))
