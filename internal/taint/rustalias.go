@@ -2,7 +2,6 @@ package taint
 
 import (
 	"github.com/yagihash/rivus/internal/ir"
-	"github.com/yagihash/rivus/internal/sg"
 )
 
 // Pointers held in the cells of other values (Rust).
@@ -46,29 +45,9 @@ func (s *state) slotAliasOuts(rets []Loc, idx []int, add func(AliasOut)) {
 
 // rustSlotAliases are the OutResult and OutParam entries of a Rust function (the aliasRet entries are retSummaryAliases').
 func (s *state) rustSlotAliases() []AliasOut {
-	var rets []Loc
-	var idx []int
-	for _, b := range s.fn.Blocks {
-		for _, in := range b.Instrs {
-			if in.Op != sg.OpReturn {
-				continue
-			}
-			for i, r := range in.Args {
-				for _, l := range s.locs(r) {
-					rets = append(rets, l)
-					idx = append(idx, i)
-				}
-			}
-		}
-	}
-	seen := map[AliasOut]bool{}
+	rets, idx := s.resultLocs(nil)
 	var out []AliasOut
-	s.slotAliasOuts(rets, idx, func(a AliasOut) {
-		if !seen[a] {
-			seen[a] = true
-			out = append(out, a)
-		}
-	})
+	s.slotAliasOuts(rets, idx, func(a AliasOut) { out = append(out, a) })
 	return out
 }
 
