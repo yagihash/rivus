@@ -40,7 +40,7 @@ fn vuln2() { // @vuln
 fn vuln3() { // @vuln
     let mut t = table();
     for (_, p) in t.iter_mut() {
-        p.v = m::src("cont-ptr-btree-mut-vuln3"); // @source(cont-ptr-btree-mut-vuln3) @miss(unmodeled_library_call) @ref(#1403)
+        p.v = m::src("cont-ptr-btree-mut-vuln3"); // @source(cont-ptr-btree-mut-vuln3)
     }
     m::sink_cmd(&t["a"].v); // @sink(cont-ptr-btree-mut-vuln3)
 }
@@ -48,7 +48,7 @@ fn vuln3() { // @vuln
 fn vuln4() { // @vuln
     let mut t = table();
     for (_, p) in &mut t {
-        p.v = m::src("cont-ptr-btree-mut-vuln4"); // @source(cont-ptr-btree-mut-vuln4) @miss(unmodeled_library_call) @ref(#1403)
+        p.v = m::src("cont-ptr-btree-mut-vuln4"); // @source(cont-ptr-btree-mut-vuln4)
     }
     m::sink_cmd(&t["a"].v); // @sink(cont-ptr-btree-mut-vuln4)
 }

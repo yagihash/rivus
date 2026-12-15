@@ -625,6 +625,8 @@ func (s *state) calleeHasBody(cc *callCtx) bool {
 // Every model with keep_shape gets them (unwrap, expect, borrow, lock, ...), not one model. Each is
 // copied to the root of the result, so that a field of the element is a field of the result.
 //
+// "Some.0/1/*" is that value reached through the item of a loop (the Option's payload is the pair).
+//
 // "1/*" is the value of the pair (key, value) that std::collections::HashMap::iter_mut hands out: the pair's field 1, then the
 // "/*" step of the reference it holds. A container of tuples (Vec<(A, B)>) keeps its tuple below the element step, so its field is
 // "*/1": the container's own path is not followed by "1/*", and the views of such a Vec do not reach it (elem_views_test.go).
@@ -636,6 +638,8 @@ func elemViews(locs []Loc) []Loc {
 	out = append(out, suffix(locs, "Ok.0")...)
 	// the value of an entry that a map's iterator hands out as a pair (`for_each(|e| e.1.g = ..)` on iter_mut)
 	out = append(out, suffix(locs, "1/*")...)
+	// the same value, when the loop takes the pair out of the Option that `next` returns (`for (_, v) in m.iter_mut()`)
+	out = append(out, suffix(locs, "Some.0/1/*")...)
 	// an element that push, insert and extend stored (a cell of any index)
 	return append(out, suffix(locs, "[]")...)
 }
