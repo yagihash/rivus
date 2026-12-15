@@ -374,7 +374,7 @@ func TestParseSourceCell(t *testing.T) {
 	}
 	for name, y := range map[string]string{
 		"calls fn":   "propagators:\n  - symbol: a.B\n    calls: [{fn: \"arg0[]\"}]\n    pure: true\n",
-		"alias cell": "propagators:\n  - symbol: a.B\n    flows: [{from: \"recv[]\", to: result, alias: true}]\n",
+		"alias cell": "propagators:\n  - symbol: a.B\n    flows: [{from: \"recv[k]\", to: result, alias: true}]\n",
 	} {
 		if _, err := Parse(strings.NewReader(y), name); err == nil {
 			t.Errorf("%s: a cell was accepted", name)
