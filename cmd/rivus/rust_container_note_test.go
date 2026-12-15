@@ -66,6 +66,8 @@ func TestRustContainerNoteOnFixedCases(t *testing.T) {
 	for _, want := range []struct{ fn, noteFn string }{
 		{"rust_flow::container_note::any_element_of_one", "rust_flow::container_note::any_element_of_one"},
 		{"rust_flow::container_note::map_from_elements", "rust_flow::container_note::map_from_elements"},
+		// a Vec written whole by push and read by an index
+		{"rust_flow::container_note::vec_push_read", "rust_flow::container_note::vec_push_read"},
 		// a write through get_mut by a key that is not a constant lands in the whole map, and a read of a constant key finds it (mapkeyalias.go)
 		{"rust_flow::map_keys::alias_unknown_key", "rust_flow::map_keys::alias_unknown_key"},
 		// a map made of pairs holds the key and the value in one place (map_from_pairs.rs)

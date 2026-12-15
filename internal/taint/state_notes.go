@@ -129,9 +129,13 @@ func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
 	if call == nil {
 		return nil
 	}
+	notMap := len(call.Args) > 0 && isVecType(call.Args[0].Type)
 	for _, l := range src {
 		for _, f := range s.collect(l) {
-			if foundIsElementOfIndex(call, f) {
+			// A Vec is written whole (`push`, `vec![..]`) as well as by element, and the index names one element of it: whatever
+			// the read finds is of any element, so it has the note. (A project's own container over an array keeps the rule of
+			// elements: its writes are by element, and an exact read of the one it wrote is not a union.)
+			if notMap || foundIsElementOfIndex(call, f) {
 				return s.pathNote(KindContainerImprecision, indexModelDetail, in.Pos)
 			}
 		}
@@ -167,6 +171,11 @@ func mapMadeOfPairs(in *sg.Instr, from model.Selector, to model.Selector) bool {
 		return true
 	}
 	return false
+}
+
+// isVecType reports whether the type is Rust's Vec, or a reference to one.
+func isVecType(t ir.TypeID) bool {
+	return strings.Contains(string(t), "vec::Vec")
 }
 
 // isMapType reports whether the type is a map of Rust's std (HashMap, BTreeMap), or a reference to one.
