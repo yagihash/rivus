@@ -5,7 +5,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// What get_mut, values_mut and iter_mut of a map hand out is an alias of the map's storage (a model flow with alias), and a write
+// What get_mut, values, values_mut and iter_mut of a map hand out is an alias of the map's storage (a model flow with alias), and a write
 // through it lands in the cells of the call's result and of the map. Where the call says which key it hands out, the write lands in
 // the cell of that key, so a read of the same constant key meets it as it meets any write to that cell, and a read of another
 // constant key does not (mapkeycells.go). get_mut("k") hands out the value of the key "k": the cell of "k". A key that is not a
@@ -19,7 +19,12 @@ const (
 )
 
 // mapAliasCell is the cell of the map that the alias result of the call hands out, and "" when the call hands out the whole map.
-func mapAliasCell(in *sg.Instr) string {
+// a model whose alias flow is from `arg0[]` (`values`) hands out the cell of the values ("[]"), not the keys: the objects in it are shared with the map (a `RefCell` among them is
+// written through the shared view), and the keys must stay out of what a read of the result finds.
+func (s *state) mapAliasCell(in *sg.Instr) string {
+	if in.Callee != nil && s.eng.aliasValueCells[in.Callee.Symbol] && len(in.Args) >= 1 {
+		return "[]"
+	}
 	if in.Callee == nil || in.Callee.Symbol != symMapGetMut || len(in.Args) < 2 || !isMapType(in.Args[0].Type) {
 		return ""
 	}
@@ -63,9 +68,9 @@ func (s *state) aliasedMapCells() *wholeCellAliases {
 			}
 			base := s.locs(in.Args[i])
 			switch {
-			case (in.Callee.Symbol == symMapValuesMut || in.Callee.Symbol == symMapIterMut) && i == 0 && isMapType(in.Args[0].Type):
+			case (s.eng.aliasValueCells[in.Callee.Symbol] || in.Callee.Symbol == symMapValuesMut || in.Callee.Symbol == symMapIterMut) && i == 0 && isMapType(in.Args[0].Type):
 				w.allKeys = append(w.allKeys, base...)
-			case mapAliasCell(in) == "":
+			case s.mapAliasCell(in) == "":
 				w.unknownKey = append(w.unknownKey, base...)
 			}
 		}

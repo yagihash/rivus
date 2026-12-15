@@ -27,6 +27,7 @@ mod overwritten_field;
 mod overwritten_string;
 mod ref_mut;
 mod ref_mut_variants;
+mod refcell_elem;
 mod rec_path;
 mod slice;
 mod thread;
