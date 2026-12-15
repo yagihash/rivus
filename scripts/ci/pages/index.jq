@@ -3,6 +3,7 @@ include "calls";
 include "combos";
 include "programs";
 include "axes";
+include "codegen";
 include "std";
 # The page (index.html) of the site. Arguments: $cov_a (--slurpfile: an array holding coverage.json; $cov is its first element), $rows (--slurpfile: an array holding the array of rows), $classes (the order of coverage.json), $hist (history.jsonl as text).
 def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
@@ -12,7 +13,7 @@ def hex: "0123456789abcdef" as $d | if . < 16 then $d[.:. + 1] else ((. / 16 | f
 def cssstr: "\"" + (tostring | gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("<"; "\\3c ") | gsub("(?<c>[\u0000-\u001f\u007f])"; "\\" + (.c | explode[0] | hex) + " ")) + "\"";
 def sha: sub(" .*$"; "");
 # The words of the page (all of scripts/ci/pages/*.jq). A word of a developer is not translated: flow, control, fixture, baseline, ratchet, gate, edge, call graph,
-# callee, caller, context, shape, flag, kind, carry, program, layer, axis, variant, combos/programs/axes/std (the names of the sections, as in rivus-bench). The name of a class is
+# callee, caller, context, shape, flag, kind, carry, program, layer, axis, variant, combos/programs/axes/codegen/std (the names of the sections, as in rivus-bench). The name of a class is
 # the English one of rows.tsv and coverage.json, and the same everywhere on the page (legend, filter, aria-label, title, table). Other fixed words: 数え方変更 (the point where
 # silent miss was counted another way), 仕事量(stats) (the numbers of rivus's stats), N を倍にしたときの増え方 (the ratio of two runs of scale), LineOnly (a row that matches by line only).
 def names: {match: "match", match_caveat: "match(caveat つき)", silent_miss: "silent miss", uncertain_miss: "uncertain miss",
@@ -118,6 +119,7 @@ calls_section($cov; $h),
 combos_section($cov; $h; sev; names; ([sev[] | {key: ., value: shape}] | from_entries)),
 programs_section($cov; sev; names; ([sev[] | {key: ., value: shape}] | from_entries)),
 axes_section($cov; sev; names; ([sev[] | {key: ., value: shape}] | from_entries)),
+codegen_section($cov; sev; names; ([sev[] | {key: ., value: shape}] | from_entries)),
 std_section($cov; sev; names; ([sev[] | {key: ., value: shape}] | from_entries)),
 "<h2 id=\"notes\">計測の注意</h2><div class=\"trend\"><p><b>callee の近似。</b>rivus の出力に call graph はないので、行が呼ぶ関数は、fixture のソースコードから読んでいます。<code>x.m</code> は、<code>x</code> の型を解かず、fixture の中の <code>m</code> という名前の全部のメソッドとして扱います。関係のないメソッドの uncertainty も、その行の uncertainty に数えるので、silent miss は少なめに出て、uncertain miss に寄ります(Dart は callee を解かないので、対象外)。上の「callee を近似したために uncertainty が付いた行」は、<code>x.m</code> の推測を外すと uncertainty がなくなる行の数です(正確に解いても、なくなるかもしれない行。分類は変えず、内数です)。</p><p><b>LineOnly。</b>列が合わず、行だけ合う行です(位置の取り方が、正解と rivus で違う所)。分類(silent miss、uncertain miss、control OK)には含めて数えているので、本当の miss と、位置の取り方が違うだけの行は、この欄で分けて見てください。古い測定にはこの欄がなく、「不明」と出します(0 ではありません)。</p><p><b>flag。</b>値の流れは、<code>rivus analyze \($cov.rivus_flags | join(" ") | esc)</code> を付けて測っています(source と sink は、rivus-bench の fixture のものだけにするため。<code>-numeric-taint</code> は、rivus-bench の値の流れが、整数の値で確かめる作りのためです)。既定の flag では、結果が違うことがあります。測ったときの flag は、<a href=\"coverage.json\">coverage.json</a> の <code>rivus_flags</code> にあります。</p></div>",
 "<h2 id=\"rows\">行ごとの表</h2><p class=\"lead\">\($N) 行。各行の id は、rivus-bench の該当の行(固定したコミット)へのリンクです。</p>",

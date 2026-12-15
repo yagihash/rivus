@@ -53,7 +53,11 @@
 #   "axes" (coverage.json, a field added with schema still 1): the axes of rivus-bench (axes/<lang>/<axis>--<variant>: a flow and its control that differ in one thing), from axes/axes.json
 #                  of the artifact (benchcmp axes; scripts/ci/bench-axes-measure.sh): {"rivus_flags", "languages", "no_truth", "axes":{"<lang>":{"<axis>":{"pairs","distinguished","classes"}}},
 #                  "fixtures":{"<lang>":{"<axis>--<variant>":{...}}}} (`go doc ./scripts/benchcmp`). null for an artifact without it. Not in history.jsonl. The page has a section of it (scripts/ci/pages/axes.jq).
-#   latest/        the files of the artifact (rows.tsv, summary.md) as they are.
+#   "codegen" (coverage.json, a field added with schema still 1): the codegen set of rivus-bench (codegen/<lang>/<shape>--<mechanism>: a value through generated code or a macro, a flow and its
+#                  control that differ in one thing), from codegen/codegen.json of the artifact (benchcmp codegen; scripts/ci/bench-codegen-measure.sh): {"rivus_flags", "languages", "no_truth",
+#                  "flow", "calls":{"<lang>":{"programs","total"}}, "shapes":{"<lang>":{"<shape>":{"pairs","distinguished","classes"}}}, "fixtures":{"<lang>":{"<shape>--<mechanism>":{...}}}}
+#                  (`go doc ./scripts/benchcmp`). null for an artifact without it. Not in history.jsonl. The page has a section of it (scripts/ci/pages/codegen.jq).
+#   latest/        the files of the artifact (rows.tsv, summary.md, calls.tsv, and the directories scale, programs, axes, codegen, std) as they are; the page links to them (calls.tsv is only linked, not read).
 source "$(dirname "$0")/lib.sh"
 art=${1:?usage: pages-build.sh <artifact directory> <site directory>}
 site=${2:?usage: pages-build.sh <artifact directory> <site directory>}
@@ -165,7 +169,12 @@ echo null > "$tmp/axes.json"
 if [ -s "$art/axes/axes.json" ]; then
   jq -c 'if (type == "object" and (.axes | type) == "object" and (.fixtures | type) == "object") | not then error("axes/axes.json has no axes") else {rivus_flags, languages, no_truth, axes, fixtures} end' "$art/axes/axes.json" > "$tmp/axes.json" || die "axes/axes.json cannot be read"
 fi
-jq --slurpfile axes "$tmp/axes.json" --slurpfile std "$tmp/std.json" --slurpfile scale "$tmp/scale.json" --slurpfile calls "$tmp/calls.json" --slurpfile default_flags "$tmp/default_flags.json" --slurpfile combos "$tmp/combos.json" --slurpfile combos_default "$tmp/combos_default.json" --slurpfile programs "$tmp/programs.json" --slurpfile programs_default "$tmp/programs_default.json" '. + {scale: $scale[0], calls: $calls[0], default_flags: $default_flags[0], combos: $combos[0], combos_default: $combos_default[0], programs: $programs[0], programs_default: $programs_default[0], axes: $axes[0], std: $std[0]}' "$tmp/cov0.json" > "$tmp/cov.json"
+# The codegen set (benchcmp codegen: $art/codegen/codegen.json): the counts per language, shape and fixture, as they are. null without it.
+echo null > "$tmp/codegen.json"
+if [ -s "$art/codegen/codegen.json" ]; then
+  jq -c 'if (type == "object" and (.shapes | type) == "object" and (.fixtures | type) == "object") | not then error("codegen/codegen.json has no shapes") else {rivus_flags, languages, no_truth, flow, calls, shapes, fixtures} end' "$art/codegen/codegen.json" > "$tmp/codegen.json" || die "codegen/codegen.json cannot be read"
+fi
+jq --slurpfile codegen "$tmp/codegen.json" --slurpfile axes "$tmp/axes.json" --slurpfile std "$tmp/std.json" --slurpfile scale "$tmp/scale.json" --slurpfile calls "$tmp/calls.json" --slurpfile default_flags "$tmp/default_flags.json" --slurpfile combos "$tmp/combos.json" --slurpfile combos_default "$tmp/combos_default.json" --slurpfile programs "$tmp/programs.json" --slurpfile programs_default "$tmp/programs_default.json" '. + {scale: $scale[0], calls: $calls[0], default_flags: $default_flags[0], combos: $combos[0], combos_default: $combos_default[0], programs: $programs[0], programs_default: $programs_default[0], axes: $axes[0], codegen: $codegen[0], std: $std[0]}' "$tmp/cov0.json" > "$tmp/cov.json"
 jq -S . "$tmp/cov.json" > "$site/coverage.json"
 
 # History: append this commit unless it is there already. No history is an empty start.
