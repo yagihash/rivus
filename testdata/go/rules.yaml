@@ -257,6 +257,9 @@ propagators:
     flows: [{from: arg1, to: "arg0[]"}]
   - symbol: example.com/cases/lib.PutCellMapPtr
     flows: [{from: arg1, to: "arg0[]"}]
+  # an alias of the cells of a container that is not a map (testdata/go/cases/aliascellslice)
+  - symbol: example.com/cases/lib.CellView
+    flows: [{from: "arg0[]", to: result, alias: true}]
   # a flow that the model says is an approximation (testdata/go/cases/approx)
   - symbol: example.com/cases/lib.External
     flows: [{from: arg0, to: result, approximate: "the output of an external program: whether it carries the arguments depends on the program"}]

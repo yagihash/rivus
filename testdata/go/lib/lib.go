@@ -164,3 +164,7 @@ func PutCell(m []string, v string)                 {}
 func PutCellPtr(m *[]string, v string)             {}
 func PutCellMap(m map[string]string, v string)     {}
 func PutCellMapPtr(m *map[string]string, v string) {}
+
+// CellView is a view of the cells of the slice it is given (a model with `alias` from `arg0[]`): the result is the same storage as
+// the cells, not as the slice (testdata/go/cases/aliascellslice).
+func CellView(s []string) []string { return s }
