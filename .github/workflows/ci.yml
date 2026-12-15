@@ -988,7 +988,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       # the codegen set is read by Pages (codegen/codegen.json, scripts/ci/pages/codegen.jq) and by scripts/bench/from-ci.sh (the numbers of the baselines of baselines/codegen)
-      - name: Keep codegen for from-ci.sh
+      - name: Keep codegen for Pages and from-ci.sh
         id: keep-small-codegen
         continue-on-error: ${{ github.event_name == 'pull_request' }}
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.small && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
