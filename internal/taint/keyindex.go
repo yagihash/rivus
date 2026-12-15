@@ -31,7 +31,8 @@ import (
 // writing of a key that is not known stay "[]", which is every cell of the keys (segCompat).
 //
 // What it relies on, as the keys of a map do: the key field of an element is not written after the element is made (a write
-// would move the element to another key; a store `X[i].k = ..` found anywhere in the program gives the cells up: dropKeyWrites), and
+// would move the element to another key; a store `X[i].k = ..` or a call that gives the address of an element to a callee that may write k, found anywhere in the program,
+// gives the cells up: dropKeyWrites), and
 // one key is one cell, so two elements with the same key are in one cell (more than the truth, never less). Go only; a search that
 // has another shape (a range with an index that is changed, a search by a function value, the element itself as the key) is not one.
 //
@@ -112,7 +113,8 @@ func findKeyIndexes(fns []*sg.Func) *keyIndexes {
 
 // dropKeyWrites gives up the cells of the keys of an element type whose key field is written after the element is made
 // (`X[i].k = ..`: the element moves to another key, which the cell of its old key does not know). A literal `T{k: ..}` is the
-// making of an element and is no such write; only a store through the address of an element of a slice is.
+// making of an element and is no such write; only a store through the address of an element of a slice is, or a call that hands that address to a callee that may write the
+// key field (keyindex_methodwrite.go).
 func dropKeyWrites(out *keyIndexes, fns []*sg.Func) {
 	for _, fn := range fns {
 		if len(out.fields) == 0 {
@@ -121,6 +123,15 @@ func dropKeyWrites(out *keyIndexes, fns []*sg.Func) {
 		var uses map[*sg.Value][]*sg.Instr
 		for _, b := range fn.Blocks {
 			for _, in := range b.Instrs {
+				if in.Op == ir.OpCall && len(out.fields) > 0 {
+					if uses == nil {
+						uses = usesOf(fn)
+					}
+					if typ, ok := callWritesKey(out, in, uses); ok {
+						dropKeyType(out, typ)
+					}
+					continue
+				}
 				if in.Op != ir.OpFieldStore || in.IR == nil || len(in.Args) != 2 || in.Args[0] == nil {
 					continue
 				}
@@ -138,17 +149,22 @@ func dropKeyWrites(out *keyIndexes, fns []*sg.Func) {
 					if f != in.IR.Field {
 						continue
 					}
-					for sfn, ki := range out.funcs {
-						if ki.key.typ == typ {
-							delete(out.funcs, sfn)
-						}
-					}
-					delete(out.fields, typ)
+					dropKeyType(out, typ)
 					break
 				}
 			}
 		}
 	}
+}
+
+// dropKeyType gives up the cells of the keys of an element type.
+func dropKeyType(out *keyIndexes, typ ir.TypeID) {
+	for sfn, ki := range out.funcs {
+		if ki.key.typ == typ {
+			delete(out.funcs, sfn)
+		}
+	}
+	delete(out.fields, typ)
 }
 
 // usesOf lists, for each value of the function, the instructions that take it as an operand.
