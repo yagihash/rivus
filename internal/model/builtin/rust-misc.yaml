@@ -117,6 +117,10 @@ propagators:
     flows: [{from: "arg0[arg1]", to: result}]
   - symbol: std::collections::BTreeMap::insert
     flows: [{from: arg1, to: "arg0[k]"}, {from: arg2, to: "arg0[arg1]"}]
+  # append moves every entry of the other map into this one: its keys to the cells of the keys and its values to the cells of the values
+  # (a key of the other map is not known here, so the value goes to the cell of any key, as for a non-constant key).
+  - symbol: std::collections::BTreeMap::append
+    flows: [{from: "arg1[k]", to: "arg0[k]"}, {from: "arg1[]", to: "arg0[]"}]
   - symbol: std::collections::BTreeMap::new
     flows: [{from: args, to: result}]
   - symbol: std::collections::BTreeMap::iter
