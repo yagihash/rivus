@@ -42,8 +42,11 @@ PIN=${PIN:-"
   TestScaleSynth:3 TestWorkspaceAndReplacedModulesAreTheProject:3 TestZooExecDart:3 TestZooGo:3 TestZooMarkIndependentRust:3
   TestRustExtractorSaysItsSourceHash:0"}
 # PIN3 is the same for 3 shards, which is what a pull request runs (a run with -short never gets to the tests that only main runs, so the last shard is
-# not kept for them): every test that takes 2 s or more with -short is placed by hand (longest first, to the shard with the least time so far, with
-# shard 2 starting 49 s behind for the extractor checks), and the rest goes over shards 0 and 1 as above. Another count uses PIN.
+# not kept for them). The first lines (down to TestZooPkgGo) are the slow tests of a run with -short, placed by hand (longest first, to the shard
+# with the least time so far, with shard 2 starting behind for the extractor checks); the tests of a package run in parallel (t.Parallel), so the
+# times of the tests in a shard do not add up to the time of the shard, and a place that was measured wins over the order. The lines after
+# them are tests moved to shard 0 later because the measured times of the shards asked for it, each on a line of its own. The rest goes over
+# shards 0 and 1 as above. Another count uses PIN.
 PIN3=${PIN3:-"
   TestAcceptCurated:2 TestAcceptSeesAMissingFinding:1 TestAcceptSpillCurated:2 TestAcceptSpillFunctionValues:0
   TestAcceptSpillLoadOrder:0 TestAcceptSpillZoo:0 TestAcceptZoo:2 TestAnalyzeCategoryFilter:0
