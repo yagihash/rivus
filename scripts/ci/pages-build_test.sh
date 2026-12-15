@@ -319,6 +319,18 @@ printf '{"rivus_flags":[],"languages":["a<b"],"no_truth":[],"flow":{"a<b":{"prog
 scripts/ci/pages-build.sh "$t/pgx" "$t/sitepgx" >/dev/null 2>&1 || die "a special name in programs.json failed"
 grep -q '<td>a&lt;b</td><td>p&lt;q</td>' "$t/sitepgx/index.html" || die "the names of the programs are not escaped"
 ! grep -q '<td>p<q</td>' "$t/sitepgx/index.html" || die "a name of a program is in the page as it is"
+# implicit calls in the programs calls table: the values are in the row and in the total, and the ground-truth row is the sum of the other columns
+mk "$t/pgi" iiii; mkdir -p "$t/pgi/programs"
+printf '{"rivus_flags":[],"languages":["go"],"no_truth":[],"flow":{"go":{"programs":{},"total":{"rows":0}}},"calls":{"go":{"programs":{"reqhandler":{"lines":28,"edge":10,"uncertain":3,"silent_miss":1,"implicit_edge":7,"implicit_uncertain":2,"implicit_no_edge":5,"extra":4}},"total":{"lines":28,"edge":10,"uncertain":3,"silent_miss":1,"implicit_edge":7,"implicit_uncertain":2,"implicit_no_edge":5,"extra":4}}},"out_of_scope":{"go":0}}\n' > "$t/pgi/programs/programs.json"
+scripts/ci/pages-build.sh "$t/pgi" "$t/sitepgi" >/dev/null 2>&1 || die "programs.json with implicit calls failed"
+pgc=$(grep -o 'id="programs-calls".*' "$t/sitepgi/index.html" | sed 's/<\/table>.*//')
+check "programs: rows of the calls table (a program and the total)" "$(printf '%s' "$pgc" | grep -o '<tr class="[a-z]*"><td>go</td>' | wc -l | tr -d ' ')" 2
+printf '%s' "$pgc" | grep -q '<td class="r">7</td><td class="r">2</td><td class="r">5</td>' || die "implicit counts not in the programs calls table"
+for row in reqhandler '<b>合計</b>'; do
+  sum=$(printf '%s' "$pgc" | grep -o "<td>$row</td>.*" | sed 's/<\/tr>.*//' | grep -o '<td class="r[^"]*">[0-9]*</td>' | sed 's/.*>\([0-9]*\)<.*/\1/' | tr '\n' ' ')
+  set -- $sum
+  [ "$1" = $(($2 + $3 + $4 + $5 + $6 + $7)) ] || die "programs calls ($row): the ground-truth row is not edge + uncertain + silent_miss + implicit (3 columns): $sum"
+done
 # An artifact from before the fields (rows.tsv with 10 columns) and an old history line without them: unknown, not 0, and the page is built.
 mkdir -p "$t/old"
 printf 'lang\tfixture\tkind\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\ngo\tcall\tcall\tc1\th\tmain.go:1\tmain.go:2\ttrue\tfalse\tsilent_miss\n' > "$t/old/rows.tsv"
