@@ -701,9 +701,9 @@ jobs:
 
   # The measurements of rivus-bench (flow: scripts/ci/bench-flow.sh, small: scripts/ci/bench-small.sh, std: scripts/ci/bench-std-measure.sh, combos: scripts/ci/bench-combos-measure.sh; each checks
   # its ratchet against its baseline under scripts/bench/baselines). One job per group of bench_groups of scripts/ci/combo-dirs.sh (the only place where the groups are defined), so that the body of a job
-  # is about 5 minutes at most and a pull request that runs the three languages has 8 jobs (they were 17, each with 30 s of checkout, tools and cache on top). Every measurement of a job is
+  # is about 5 minutes at most and a pull request that runs the three languages has 8 jobs. Every measurement of a job is
   # a step of its own with `if: !cancelled()`: one whose ratchet fails does not stop the ones after it (the job fails, and `ci-ok` with it), and each keeps the artifact it kept as a job of its
-  # own (the names Pages and scripts/bench/from-ci.sh read; bench-std is bench-std-<lang> now). A measurement step runs only when the setup ended well (`ready`). Not in a pull request
+  # own (the names Pages and scripts/bench/from-ci.sh read). A measurement step runs only when the setup ended well (`ready`). Not in a pull request
   # that changes nothing a bench reads (bench_langs of scripts/ci/bench-langs.sh); `ci-ok` passes a skipped job. The measurement with the default flags is the job `bench-flow-default` (a push to main).
   bench:
     needs: changes

@@ -14,7 +14,7 @@
 source "$(dirname "$0")/lib.sh"
 source "$(dirname "$0")/combo-dirs.sh"
 out=${1:-bench-out/combos}
-# BENCH_COMBOS_DIRS (directions separated by spaces; the job of ci.yml sets it from the matrix, see combo_groups): measure each direction as a run of its own (BENCH_COMBOS_DIR, into
+# BENCH_COMBOS_DIRS (directions separated by spaces; the job of ci.yml sets it from the matrix, see bench_groups): measure each direction as a run of its own (BENCH_COMBOS_DIR, into
 # <out>-<dir>, so the output and the ratchet of a direction are what a job of that direction alone gave), one after the other. One that fails does not stop the ones after it; the
 # script fails when any failed.
 if [ -n "${BENCH_COMBOS_DIRS:-}" ]; then

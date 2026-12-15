@@ -2,7 +2,7 @@
 # A step of the job bench (the part for the axes). Usage: scripts/ci/bench-axes-measure.sh [output directory (default: bench-out/axes)]
 # It measures the axes of rivus-bench (axes/<lang>: for each of eight axes of the value flow, a few variants, and in each a flow and its control that differs from it in one
 # thing, v0.36.0) with `benchcmp axes` and checks their ratchet (scripts/ci/bench-axes.sh against scripts/bench/baselines/axes; in a pull request against the base's too). The
-# output directory gets axes.json, rows.tsv and summary.md (with -numeric-taint, the flags of bench-flow). It is a job of its own so that `bench-flow` keeps its time.
+# output directory gets axes.json, rows.tsv and summary.md (with -numeric-taint, the flags of bench-flow). It is a part of the step of bench-small.sh in the job bench.
 # On a push to main ci.yml keeps the directory as an artifact and pages.yml builds the site from it (scripts/ci/pages-merge.sh): Pages measures nothing.
 # A measurement that classified no flow row of a language fails.
 source "$(dirname "$0")/lib.sh"

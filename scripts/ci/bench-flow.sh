@@ -11,7 +11,7 @@
 # The calls (scripts/ci/bench-calls.sh: calls.tsv, calls.json, calls-summary.md) are measured into the same directory, after the flow of values. They have a ratchet of their own (scripts/bench/baselines/calls); a row that
 # is not classified, a language with no row, or a worse count fails (the failure is kept to the end, so that the ratchet below is still printed).
 # The combos (combos.json, measured by `make bench-flow`) have a ratchet of their own too (scripts/bench/baselines/combos, scripts/ci/bench-combos.sh), run last.
-# BENCH_COMBOS=without (the job bench-flow of ci.yml) leaves the combos out, measure and ratchet: the steps of the job bench measure them (scripts/ci/bench-combos-measure.sh),
+# BENCH_COMBOS=without (the step `Measure the flow of values` of the job bench of ci.yml) leaves the combos out, measure and ratchet: the steps of the job bench measure them (scripts/ci/bench-combos-measure.sh),
 # so that bench-flow keeps its time. (the combos are only for a run by hand here.) BENCH_COMBOS=only is not for this script (bench-combos-measure.sh).
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
