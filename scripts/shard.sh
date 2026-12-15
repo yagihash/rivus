@@ -40,6 +40,27 @@ PIN=${PIN:-"
   TestNoBuiltinSourcesSinks:3 TestNoBuiltinSourcesSinksCategories:3 TestReadDeclaredBodiesIsTheRunWithoutTheDeclaration:3
   TestScaleSynth:3 TestWorkspaceAndReplacedModulesAreTheProject:3 TestZooExecDart:3 TestZooGo:3 TestZooMarkIndependentRust:3
   TestRustExtractorSaysItsSourceHash:0"}
+# PIN3 is the same for 3 shards, which is what a pull request runs (a run with -short never gets to the tests that only main runs, so the last shard is
+# not kept for them): every test that takes 2 s or more with -short is placed by hand (longest first, to the shard with the least time so far, with
+# shard 2 starting 49 s behind for the extractor checks), and the rest goes over shards 0 and 1 as above. Another count uses PIN.
+PIN3=${PIN3:-"
+  TestAcceptCurated:1 TestAcceptSeesAMissingFinding:1 TestAcceptSpillCurated:1 TestAcceptSpillFunctionValues:0
+  TestAcceptSpillLoadOrder:1 TestAcceptSpillZoo:0 TestAcceptZoo:2 TestAnalyzeCategoryFilter:0
+  TestBodyReplacedCallbacksAreTakenToBeCalled:0 TestBodyReplacedCallsAreTheRowOrUnmodeled:2
+  TestBodyReplacedFunctionGivenIsASinkAtTheCall:2 TestBodyReplacedGenericsInTheExtractor:2
+  TestBodyReplacedInTheExtractorIsTheSameAsTheFilter:2 TestBodyReplacedIsDeterministic:1 TestBodyReplacedIsInTheIndexKey:0
+  TestBodyReplacedNamesThePackageAndNoOtherUnlessSaid:2 TestBodyReplacedOfAProjectRuleFile:2 TestBuiltinRowsAreHitByTheZoo:2
+  TestCharReadHandedToCallInCalleeNote:1 TestCharReadInCalleeNote:2 TestCharTaint:0 TestDepthBoundaryGo:2 TestDepthSummaryValues:1
+  TestDeterministicGlobalWriters:2 TestDeterministicLargeSCC:1 TestGoGraphKeepsFindingPaths:2 TestGraphIgnoresWhatWasNotRead:1
+  TestGraphIsStaleForAnotherRivus:1 TestGraphSitesAreTheSitesOfTheSitesCommand:1 TestIRInputHasNoTargetUnlessDirIsGiven:1
+  TestIRSpillReadFailureStopsTheRun:0 TestIRSpillRoundTripPrograms:0 TestMajorWildcardRowMeetsEveryMajor:0
+  TestMaxMemoryKeepsResult:0 TestMemoryLimitExceededKeepsResult:2 TestMemoryLimitExceededReport:2
+  TestModelsCoverageStubsLoseNoFinding:0 TestNarrowedRunIsTheSameEveryTime:1 TestNoBuiltinSourcesSinks:2
+  TestNoBuiltinSourcesSinksSites:1 TestPassStatsChangeNothing:2 TestPassStatsSummarySizes:0 TestScaleSynth:1
+  TestSitesCommandAgreesWithAnalyze:0 TestSkillExamples:1 TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers:2
+  TestWidenedOutputStepNoteOrder:0 TestZooExecGo:2 TestZooGo:0 TestZooMarkIndependent:1 TestZooPkgGo:1
+  TestRustExtractorSaysItsSourceHash:0"}
+if [ "$n" = 3 ]; then PIN=$PIN3; fi
 if [ -n "${ALL:-}" ]; then
   all=$ALL
 else
