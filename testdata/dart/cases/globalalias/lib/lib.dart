@@ -70,3 +70,21 @@ void popAtF() {
   xs.removeAt(0).v = source();
   sink(o.v);
 }
+
+// removeAt(1) of [a, b] hands out b, so a is not written
+void popAtC() {
+  final a = Obj();
+  final b = Obj();
+  final xs = <Obj>[a, b];
+  xs.removeAt(1).v = source();
+  sink(a.v);
+}
+
+// removeAt(1) of [a, b] hands out b
+void popAtIdxF() {
+  final a = Obj();
+  final b = Obj();
+  final xs = <Obj>[a, b];
+  xs.removeAt(1).v = source();
+  sink(b.v);
+}

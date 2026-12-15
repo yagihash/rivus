@@ -532,7 +532,13 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   // of the container are not told apart to a result that was exact (bench-std: List.removeLast).
   if ((sym == 'dart:core#List.removeLast' || sym == 'dart:core#List.removeAt') && recv != null && typeClass(resultType) == 'pointer') {
     final e = f.tmp(resultType);
-    f.emit('index_load', dsts: [e], args: [recv, f.constant('int', '0', null, pos)], at: pos);
+    // `removeAt(k)` of a constant k reads the cell of that element (as `xs[k]` does), so `[a, b].removeAt(1)` is not `a`; any other
+    // index, and removeLast, read any element
+    var k1 = 0;
+    if (sym == 'dart:core#List.removeAt' && n is MethodInvocation && n.argumentList.arguments.length == 1) {
+      k1 = _fixedElem(n.realTarget?.staticType, n.argumentList.arguments[0].argumentExpression);
+    }
+    f.emit('index_load', dsts: [e], args: [recv, f.constant('int', '0', null, pos)], at: pos, more: _elemMore(k1));
     f.emit('copy', dsts: [d], args: [e], at: pos);
   }
   f.mayThrow();
