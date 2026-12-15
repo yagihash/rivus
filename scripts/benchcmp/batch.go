@@ -21,6 +21,7 @@ var useBatch = true
 const (
 	batchFixtures = "fixtures"
 	batchAxes     = "axes"
+	batchCodegen  = "codegen"
 	batchCombos   = "combos"
 	batchPrograms = "programs"
 	batchStdlib   = "stdlib"

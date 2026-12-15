@@ -25,9 +25,12 @@ programs() { # programs <calls>: the counts of one program of go; the default fl
 axes() { # axes: the counts of one fixture of go (the key of a fixture is <axis>--<variant>)
   printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":[],"flow":{"go":{"programs":{"ctx--local":{"rows":3,"classes":{"match":2,"silent_miss":1},"reasons":{}}},"total":{"rows":3,"classes":{},"reasons":{}}}},"axes":{"go":{}},"fixtures":{"go":{}}}\n'
 }
+codegen() { # codegen: the counts of one fixture of go (the key of a fixture is <shape>--<mechanism>)
+  printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":[],"flow":{"go":{"programs":{"accessor--generate-func":{"rows":3,"classes":{"match":2,"silent_miss":1},"reasons":{}}},"total":{"rows":3,"classes":{},"reasons":{}}}},"calls":{"go":{"programs":{"accessor--generate-func":{"lines":2,"edge":2}},"total":{"lines":2,"edge":2}}},"shapes":{"go":{}},"fixtures":{"go":{}}}\n'
+}
 artifacts() { # artifacts <dir> <class of the third flow row>
   local a=$1 d
-  mkdir -p "$a/bench-flow-go" "$a/bench-flow-default-go-rows" "$a/bench-programs-go/default" "$a/bench-axes-go" "$a/bench-std-go"
+  mkdir -p "$a/bench-flow-go" "$a/bench-flow-default-go-rows" "$a/bench-programs-go/default" "$a/bench-axes-go" "$a/bench-codegen-go" "$a/bench-std-go"
   rows "$2" >"$a/bench-flow-go/rows.tsv"
   rows match >"$a/bench-flow-default-go-rows/rows.tsv"
   echo '{"go":{"lines":2,"edge":2,"silent_miss":0,"implicit_edge":0,"implicit_no_edge":0,"uncertain":0,"implicit_uncertain":0,"extra":0,"extra_unprobed":0,"static_edge":0,"static_uncertain":0,"static_silent_miss":0}}' >"$a/bench-flow-go/calls.json"
@@ -40,9 +43,10 @@ artifacts() { # artifacts <dir> <class of the third flow row>
   programs '{"go":{"programs":{"p":{"lines":2,"edge":2}},"total":{"lines":2,"edge":2,"extra":1}}}' >"$a/bench-programs-go/programs.json"
   programs null >"$a/bench-programs-go/default/programs.json"
   axes >"$a/bench-axes-go/axes.json"
+  codegen >"$a/bench-codegen-go/codegen.json"
   printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":[],"flow":{"go":{"kinds":{"strings":{"total":{"rows":3,"classes":{}},"carries":{"whole":{"rows":3,"classes":{"match":2,"silent_miss":1}}}}},"total":{"total":{"rows":3,"classes":{}},"carries":{}}}}}\n' >"$a/bench-std-go/std.json"
 }
-files="flow flow-default calls combos programs axes std"
+files="flow flow-default calls combos programs axes codegen std"
 mkdir -p "$t/bl" "$t/empty" "$t/loosen"
 for f in $files; do mkdir "$t/bl/$f"; done
 run() { # run <artifacts> [base dir]
