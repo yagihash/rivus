@@ -47,7 +47,7 @@ fn is_std_macro(tcx: TyCtxt<'_>, def: Option<rustc_hir::def_id::DefId>) -> bool 
     }
 }
 
-/// Where a `#[derive(..)]` was written, for a span that the derive wrote (`None` when the span is not from a derive). The code of a derive
+/// Where a `#[derive(..)]` was written, for a span that the derive wrote (`None` when the span is not from a derive of the standard library: a span that no derive wrote, or one that a proc-macro derive wrote). The code of a derive
 /// has the spans of the fields it formats, but the call that it makes to the field's own `fmt` is made by the derive: it is at the derive.
 /// Only the derives of the standard library count: the code that a proc-macro derive (`thiserror`'s `Error`) writes is the macro author's,
 /// and a call in it keeps the place it has, so it is not moved to the derive.
@@ -56,7 +56,7 @@ pub(crate) fn derive_callsite(tcx: TyCtxt<'_>, span: &Span) -> Option<Span> {
     let data = s.ctxt().outer_expn_data();
     match data.kind {
         rustc_span::hygiene::ExpnKind::Macro(rustc_span::hygiene::MacroKind::Derive, _) if is_std_macro(tcx, data.macro_def_id) => Some(stable(data.call_site)),
-        // default-ok: not a syntax kind: the span was not written by a derive
+        // default-ok: not a std derive: no derive wrote the span, or a proc-macro derive (its definition is not in core, alloc or std) did
         _ => None,
     }
 }
