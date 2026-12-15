@@ -106,10 +106,10 @@ echo "bench-langs-select_test: broken list caught: ${r#* }" >&2
 echo "bench-langs-select_test: ok" >&2
 # bench_combos and script_tests: a pull request runs the combos only for their baselines and what measures them, the shell tests only for scripts/**, Makefile, make/**, workflows
 ky() { local k=$1; shift; printf '%s\n' "$@" | scripts/ci/bench-langs.sh | sed -n "s/^$k=//p"; }
-for p in scripts/bench/baselines/combos/go.json scripts/benchcmp/run.go scripts/ci/bench-combos.sh scripts/ci/bench-combos-measure.sh scripts/ci/combo-dirs.sh; do
+for p in scripts/bench/baselines/combos/go.json scripts/benchcmp/run.go scripts/ci/bench-combos.sh scripts/ci/bench-combos-measure.sh scripts/ci/combo-dirs.sh scripts/bench/loosen.json scripts/ci/lib.sh scripts/ci/bench-base-mode.sh scripts/bench/rivus-bench.version scripts/bench/fetch.sh scripts/bench/flow.sh scripts/bench/dart-extractor.sh scripts/bench/rust-lockfiles.sh make/30-bench.mk; do
   [ "$(ky bench_combos README.md "$p")" = true ] || die "$p did not run the combos"
 done
-for p in README.md internal/taint/x.go extractor/dart/a.dart scripts/bench/baselines/flow-default/go.json scripts/ci/bench-flow-default.sh scripts/benchcmp/doc.go .github/workflows/ci.yml; do
+for p in README.md internal/taint/x.go internal/taint/x_test.go extractor/dart/a.dart scripts/bench/baselines/flow-default/go.json scripts/ci/bench-flow-default.sh scripts/benchcmp/doc.go .github/workflows/ci.yml; do
   [ "$(ky bench_combos "$p")" = false ] || die "$p ran the combos"
 done
 # without the combos a job of the groups keeps flow, small and std, and a job of combos only is dropped
