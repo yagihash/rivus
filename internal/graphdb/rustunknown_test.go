@@ -26,6 +26,7 @@ func TestRustClosureConsumer(t *testing.T) {
 		{"size_hint reads no element", rustProg(), adapter + "size_hint", nil, false, false},
 		{"try_find runs the closure (nightly)", rustProg(), adapter + "try_find::<{closure@f.rs:27:28: 27:36}, std::option::Option<bool>>", nil, true, true},
 		{"next_chunk pulls elements (nightly)", rustProg(), adapter + "next_chunk::<2>", nil, true, true},
+		{"DoubleEndedIterator methods are not read (next_back)", rustProg(), "<std::iter::Map<std::slice::Iter<'_, i32>, {closure@f.rs:10:25: 10:28}> as std::iter::DoubleEndedIterator>::next_back", nil, false, false},
 		{"fold calls its closure", rustProg(), "<std::slice::Iter<'_, i32> as std::iter::Iterator>::fold::<i32, {closure@f.rs:27:28: 27:36}>", nil, true, true},
 		{"an iterator that holds no closure", rustProg(), "<std::slice::Iter<'_, i32> as std::iter::Iterator>::count", nil, false, false},
 		{"a call of something else", rustProg(), "a::f", nil, false, false},

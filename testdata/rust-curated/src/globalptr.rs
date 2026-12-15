@@ -1,8 +1,8 @@
 // A `static` (global) reached through a function that returns its address (`&SLOT`): a store through the returned pointer
-// is a store into the `static`, because the summary of the function says that its result is the variable (`slot_fn`), so the
+// is a store into the `static`, because the summary of the function says that its result is the variable (`slot-fn`), so the
 // other function that reads the variable sees it. A function that stores a constant through the same kind of address is the
 // control (`ctl`). `OnceLock::get_or_init` of a `static` (the shape of `targets()` of `parseable.rs`) is found through the
-// model, which makes the result an alias of the cell of the `static` (`slot_once`).
+// model, which makes the result an alias of the cell of the `static` (`slot-once`).
 use crate::{sink, source};
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};

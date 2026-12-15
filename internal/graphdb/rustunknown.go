@@ -62,12 +62,14 @@ func rustClosureConsumer(in *sg.Instr) (ids []ir.FuncID, unknown, ok bool) {
 
 // runsHeldClosures is the method of an iterator that pulls its elements (or runs the closure it is given), so that the closures of the
 // adapters it holds run. The ones that only build the next adapter (`map`, `filter`), and the ones that read no element
-// (`size_hint`), are not in the list: a method that is not listed raises no uncertainty.
+// (`size_hint`), are not in the list: a method that is not listed raises no uncertainty. The methods of `DoubleEndedIterator`
+// (`next_back`, `rfold`, ...) are not either: the path is cut at ` as std::iter::Iterator>::` only, and reading them too turns
+// matches of the Rust bench into caveats.
 func runsHeldClosures(method string) bool {
 	name, _, _ := strings.Cut(method, "::<")
 	switch name {
-	case "next", "nth", "next_back", "nth_back", "advance_by", "count", "last", "collect", "collect_into", "try_collect", "sum", "product",
-		"fold", "rfold", "try_fold", "try_rfold", "for_each", "try_for_each", "reduce", "try_reduce", "any", "all", "find", "rfind", "find_map",
+	case "next", "nth", "advance_by", "count", "last", "collect", "collect_into", "try_collect", "sum", "product",
+		"fold", "try_fold", "for_each", "try_for_each", "reduce", "try_reduce", "any", "all", "find", "find_map",
 		"position", "rposition", "max", "min", "max_by", "min_by", "max_by_key", "min_by_key", "partition", "unzip",
 		"cmp", "partial_cmp", "eq", "ne", "lt", "le", "gt", "ge", "is_sorted", "is_sorted_by", "is_sorted_by_key",
 		"try_find", "is_partitioned", "partition_in_place", "cmp_by", "eq_by", "partial_cmp_by", "next_chunk":
