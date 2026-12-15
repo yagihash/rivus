@@ -44,8 +44,8 @@ PIN=${PIN:-"
 # not kept for them): every test that takes 2 s or more with -short is placed by hand (longest first, to the shard with the least time so far, with
 # shard 2 starting 49 s behind for the extractor checks), and the rest goes over shards 0 and 1 as above. Another count uses PIN.
 PIN3=${PIN3:-"
-  TestAcceptCurated:1 TestAcceptSeesAMissingFinding:1 TestAcceptSpillCurated:2 TestAcceptSpillFunctionValues:0
-  TestAcceptSpillLoadOrder:1 TestAcceptSpillZoo:0 TestAcceptZoo:2 TestAnalyzeCategoryFilter:0
+  TestAcceptCurated:2 TestAcceptSeesAMissingFinding:1 TestAcceptSpillCurated:2 TestAcceptSpillFunctionValues:0
+  TestAcceptSpillLoadOrder:0 TestAcceptSpillZoo:0 TestAcceptZoo:2 TestAnalyzeCategoryFilter:0
   TestBodyReplacedCallbacksAreTakenToBeCalled:0 TestBodyReplacedCallsAreTheRowOrUnmodeled:2
   TestBodyReplacedFunctionGivenIsASinkAtTheCall:2 TestBodyReplacedGenericsInTheExtractor:2
   TestBodyReplacedInTheExtractorIsTheSameAsTheFilter:2 TestBodyReplacedIsDeterministic:1 TestBodyReplacedIsInTheIndexKey:0
@@ -58,7 +58,7 @@ PIN3=${PIN3:-"
   TestModelsCoverageStubsLoseNoFinding:0 TestNarrowedRunIsTheSameEveryTime:0 TestNoBuiltinSourcesSinks:2
   TestNoBuiltinSourcesSinksSites:2 TestPassStatsChangeNothing:2 TestPassStatsSummarySizes:1 TestScaleSynth:2
   TestSitesCommandAgreesWithAnalyze:0 TestSkillExamples:1 TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers:2
-  TestWidenedOutputStepNoteOrder:0 TestZooExecGo:2 TestZooGo:0 TestZooMarkIndependent:1 TestZooPkgGo:1
+  TestWidenedOutputStepNoteOrder:0 TestZooExecGo:2 TestZooGo:0 TestZooMarkIndependent:1 TestZooPkgGo:2
   TestRustExtractorSaysItsSourceHash:0"}
 if [ "$n" = 3 ]; then PIN=$PIN3; fi
 if [ -n "${ALL:-}" ]; then
