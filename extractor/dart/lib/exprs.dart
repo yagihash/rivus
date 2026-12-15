@@ -528,7 +528,9 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   f._lastCall = instr;
   // `l.removeLast()` and `l.removeAt(i)` hand out the element itself, so `xs.removeLast().f = v` writes to the object that was added.
   // The model's flow (the list as a whole to the result) stays; the element read is added to it, as `xs[0]` reads it (any element).
-  if ((sym == 'dart:core#List.removeLast' || sym == 'dart:core#List.removeAt') && recv != null) {
+  // Only for an object: a value (a number, a string) has no storage to share, and the read would only add the note that the elements
+  // of the container are not told apart to a result that was exact (bench-std: List.removeLast).
+  if ((sym == 'dart:core#List.removeLast' || sym == 'dart:core#List.removeAt') && recv != null && typeClass(resultType) == 'pointer') {
     final e = f.tmp(resultType);
     f.emit('index_load', dsts: [e], args: [recv, f.constant('int', '0', null, pos)], at: pos);
     f.emit('copy', dsts: [d], args: [e], at: pos);
