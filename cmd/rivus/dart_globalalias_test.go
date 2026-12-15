@@ -16,8 +16,10 @@ func TestDartObjectAddedToACollectionIsTheSameObject(t *testing.T) {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
 			}
 		}
-		if seen["globalAliasC"] || seen["popC"] || seen["popAtC"] {
-			t.Errorf("%v: globalAliasC, popC or popAtC: a finding where nothing flows", flags)
+		for _, n := range []string{"globalAliasC", "popC", "popAtC"} {
+			if seen[n] {
+				t.Errorf("%v: %s: a finding where nothing flows", flags, n)
+			}
 		}
 	}
 }
