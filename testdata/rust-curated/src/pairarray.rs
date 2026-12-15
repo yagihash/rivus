@@ -1,8 +1,9 @@
 use crate::{sink, source};
 use std::collections::HashMap;
 
-// `HashMap::from` of an array of pairs reached through a type alias or a type parameter: the type of the argument in the IR may
-// not begin with `[(` (isPairArray of internal/taint/state_notes.go), so the pairs are not read as the entries of the map.
+// `HashMap::from` of an array of pairs, given directly, through a type alias (`Pairs`) or through a type parameter (`build`): in
+// each of them the pairs are read as the entries of the map, although isPairArray of internal/taint/state_notes.go relies on the type
+// of the argument. The control makes the map of a constant.
 
 type Pairs = [(&'static str, String); 1];
 
