@@ -524,7 +524,14 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   if (sym == 'dart:core#List.add' && recv != null && args.length == 1 && const {'func', 'pointer'}.contains(f.out.locals[args[0]].cls)) {
     f.emit('index_store', args: [recv, f.constant('int', '0', null, pos), args[0]], at: pos);
   }
-  final instr = f.emit('call', dsts: [d], args: all, at: pos, more: {'callee': callee_, if (names != null) 'arg_names': names});
+  // `removeAt(k)` of a constant k on an object list: the result is the element k alone (read below), so the call's own result is not
+  // used: the model's flow (the list as a whole to the result) would hand out every element, and `[a, b].removeAt(1)` would be `a` too.
+  // The call stays for the effects of the model (the list is reordered).
+  var k1 = 0;
+  if (sym == 'dart:core#List.removeAt' && recv != null && typeClass(resultType) == 'pointer' && n is MethodInvocation && n.argumentList.arguments.length == 1) {
+    k1 = _fixedElem(n.realTarget?.staticType, n.argumentList.arguments[0].argumentExpression);
+  }
+  final instr = f.emit('call', dsts: [k1 > 0 ? f.tmp(resultType) : d], args: all, at: pos, more: {'callee': callee_, if (names != null) 'arg_names': names});
   f._lastCall = instr;
   // `l.removeLast()` and `l.removeAt(i)` hand out the element itself, so `xs.removeLast().f = v` writes to the object that was added.
   // The model's flow (the list as a whole to the result) stays; the element read is added to it, as `xs[0]` reads it (any element).
@@ -532,12 +539,7 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   // of the container are not told apart to a result that was exact (bench-std: List.removeLast).
   if ((sym == 'dart:core#List.removeLast' || sym == 'dart:core#List.removeAt') && recv != null && typeClass(resultType) == 'pointer') {
     final e = f.tmp(resultType);
-    // `removeAt(k)` of a constant k reads the cell of that element (as `xs[k]` does), so `[a, b].removeAt(1)` is not `a`; any other
-    // index, and removeLast, read any element
-    var k1 = 0;
-    if (sym == 'dart:core#List.removeAt' && n is MethodInvocation && n.argumentList.arguments.length == 1) {
-      k1 = _fixedElem(n.realTarget?.staticType, n.argumentList.arguments[0].argumentExpression);
-    }
+    // a constant k reads the cell of that element (as `xs[k]` does); any other index, and removeLast, read any element
     f.emit('index_load', dsts: [e], args: [recv, f.constant('int', '0', null, pos)], at: pos, more: _elemMore(k1));
     f.emit('copy', dsts: [d], args: [e], at: pos);
   }
