@@ -520,8 +520,8 @@ func validateFlows(flows []Flow, what string) error {
 		if err != nil {
 			return fmt.Errorf("%s.flows[%d].from: %w", what, i, err)
 		}
-		// `arg0[]` is the cell of the values of a map (HashMap::values: a shared view of the values, not of the keys); the other cells
-		// have no alias of their own
+		// `arg0[]` is the cell of the values of a map: a model whose alias flow starts from it hands out a shared view of the
+		// values, not of the keys; the other cells have no alias of their own
 		if f.Alias && src.Cell != "" && src.Cell != "[]" && src.KeyArg == 0 {
 			return fmt.Errorf("%s.flows[%d]: alias needs the whole argument, not a cell of it", what, i)
 		}
