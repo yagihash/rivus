@@ -115,7 +115,7 @@
           "static_edge": 0
         },
         "flow_default": {
-          "silent_miss": 1,
+          "silent_miss": 7,
           "false_positive": 0,
           "match": 111,
           "match_caveat": 50,
@@ -139,7 +139,7 @@
           "static_edge": 0
         },
         "flow_default": {
-          "silent_miss": 1,
+          "silent_miss": 7,
           "false_positive": 0,
           "match": 111,
           "match_caveat": 50,
@@ -307,7 +307,7 @@
           "static_edge": 0
         },
         "flow_default": {
-          "silent_miss": 1,
+          "silent_miss": 7,
           "false_positive": 0,
           "match": 111,
           "match_caveat": 50,

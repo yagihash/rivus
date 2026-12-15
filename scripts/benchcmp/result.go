@@ -30,9 +30,6 @@ type Uncertainty struct {
 	Pos       Pos    // the place of the uncertainty (the line is what a path row compares: see uncertainForRow)
 	Func      string // the name of the function without its package, closures cut: "flow_x" for "pkg/path.flow_x.func1", "T.m" for a method
 	InFixture bool
-	// RustStop: a numeric_stop of Rust, whose function is the last element of a "::" path (uncertaintyFunc). It says where the flow of its
-	// function stops at a number, wherever on the path the line is, so a row with a path counts it for the function (pathHits).
-	RustStop bool
 }
 
 // Result is the output of one `rivus analyze` of a fixture.
@@ -132,12 +129,12 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 			continue
 		}
 		at := Pos{File: fileKey(u.Position.File), Line: u.Position.Line, Col: u.Position.Column}
-		res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: uncertaintyFunc(u.Kind, u.Func), InFixture: src.inside(u.Position.File), RustStop: isRustStop(u.Kind, u.Func)})
+		res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: uncertaintyFunc(u.Kind, u.Func), InFixture: src.inside(u.Position.File)})
 		if u.Kind == "numeric_stop" {
 			// rivus makes one numeric_stop for each kind of source (Func is the first function, the place) and lists the other
 			// functions that stop the data of it in candidates: the note is theirs too
 			for _, c := range u.Candidates {
-				res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: uncertaintyFunc(u.Kind, c), InFixture: src.inside(u.Position.File), RustStop: isRustStop(u.Kind, c)})
+				res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: uncertaintyFunc(u.Kind, c), InFixture: src.inside(u.Position.File)})
 			}
 		}
 	}

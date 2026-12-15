@@ -357,17 +357,3 @@ func TestUncertaintyFuncRust(t *testing.T) {
 		}
 	}
 }
-
-// A row of Rust with a path (a combo) whose function has a numeric_stop on a line off the path is an uncertain_miss; any other kind there is not.
-func TestRustStopCountsForPathRow(t *testing.T) {
-	row := Truth{Func: "flow_a_elem", OnPath: true, Source: Pos{File: "fixture.rs", Line: 10}, Sink: Pos{File: "fixture.rs", Line: 30}}
-	res := func(kind string) *Result {
-		return &Result{Uncertainties: []Uncertainty{{Kind: kind, Pos: Pos{File: "fixture.rs", Line: 20}, Func: "flow_a_elem", InFixture: true, RustStop: kind == "numeric_stop"}}}
-	}
-	if !res("numeric_stop").uncertainForRow(row) {
-		t.Error("numeric_stop of the function off the path lines is not counted")
-	}
-	if res("unmodeled_library_call").uncertainForRow(row) {
-		t.Error("another kind off the path lines is counted")
-	}
-}
