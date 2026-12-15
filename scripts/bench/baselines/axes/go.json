@@ -1,5 +1,41 @@
 {
   "go": {
+    "alias--call": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "alias--field": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "alias--held": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
+    "alias--local": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
     "alloc--call": {
       "flow": {
         "silent_miss": 0,
@@ -81,15 +117,6 @@
         "control_ok": 2
       }
     },
-    "combo--alias-elem-into-iter": {
-      "flow": {
-        "silent_miss": 0,
-        "false_positive": 0,
-        "match": 0,
-        "match_caveat": 2,
-        "control_ok": 2
-      }
-    },
     "combo--alias-elem-pop": {
       "flow": {
         "silent_miss": 0,
@@ -106,15 +133,6 @@
         "match": 0,
         "match_caveat": 2,
         "control_ok": 0
-      }
-    },
-    "combo--alias-key-iter": {
-      "flow": {
-        "silent_miss": 0,
-        "false_positive": 0,
-        "match": 0,
-        "match_caveat": 2,
-        "control_ok": 2
       }
     },
     "combo--alias-key-ref": {
@@ -258,7 +276,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 2
+        "control_ok": 0
       }
     },
     "depth--elfld-1": {

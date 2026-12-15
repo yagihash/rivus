@@ -1,68 +1,101 @@
 [
   {
-    "file": "axes/rust.json",
-    "lang": "rust",
-    "program": "depth--mix-6",
+    "file": "axes/dart.json",
+    "lang": "dart",
+    "program": "depth--cap-3",
+    "side": "flow",
+    "metric": "match",
+    "from": 2,
+    "to": 0,
+    "pr": 1415,
+    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で正解の行が変わり(n を引数で渡す形になった)、rivus は印つきの結果(match_caveat・unresolved_callee)を返す。黙った誤りではない、#1415"
+  },
+  {
+    "file": "axes/dart.json",
+    "lang": "dart",
+    "program": "depth--elel-3",
     "side": "flow",
     "metric": "control_ok",
     "from": 2,
     "to": 0,
-    "pr": 1405,
-    "reason": "operator が 2026-12-15 に受け入れると決めた: silent_miss 4 行が match_caveat になり、同じ深さで access_path_truncated のため control が uncertain_false_positive(印つき)に移った。黙った false_positive ではない(#1403 の mapfld と同じ扱い)、#1405"
+    "pr": 1415,
+    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で正解の行が変わり(elel-3 が実際に 3 段になった)、rivus は印つきの結果(control が uncertain_false_positive・access_path_truncated)を返す。黙った誤りではない、#1415"
+  },
+  {
+    "file": "axes/dart.json",
+    "lang": "dart",
+    "program": "depth--elel-4",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1415,
+    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で正解の行が変わり(elel-4 が実際に 4 段になった)、rivus は印つきの結果(control が uncertain_false_positive・access_path_truncated)を返す。黙った誤りではない、#1415"
+  },
+  {
+    "file": "axes/go.json",
+    "lang": "go",
+    "program": "depth--elel-4",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1415,
+    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で正解の行が変わり(elel-4 が実際に 4 段になった)、rivus は印つきの結果(control が uncertain_false_positive・access_path_truncated)を返す。黙った誤りではない、#1415"
   },
   {
     "file": "axes/rust.json",
     "lang": "rust",
-    "program": "depth--mix-7",
+    "program": "depth--elel-3",
     "side": "flow",
-    "metric": "control_ok",
-    "from": 2,
+    "metric": "match",
+    "from": 1,
     "to": 0,
-    "pr": 1405,
-    "reason": "operator が 2026-12-15 に受け入れると決めた: silent_miss 4 行が match_caveat になり、同じ深さで access_path_truncated のため control が uncertain_false_positive(印つき)に移った。黙った false_positive ではない(#1403 の mapfld と同じ扱い)、#1405"
+    "pr": 1415,
+    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で正解の行が変わり(elel-3 が実際に 3 段になった)、rivus は印つきの結果(match_caveat・container_element_imprecision)を返す。黙った誤りではない、#1415"
   },
   {
     "file": "axes/rust.json",
     "lang": "rust",
-    "program": "depth--mapfld-2",
+    "program": "depth--elel-4",
     "side": "flow",
-    "metric": "control_ok",
-    "from": 2,
+    "metric": "match",
+    "from": 1,
     "to": 0,
-    "pr": 1403,
-    "reason": "Rust の BTreeMap の get_mut・values_mut・iter_mut を別名にしたため、mapfld の control 2 行が control_ok から uncertain_false_positive に動く(不確かさの印が付くだけで悪化ではない)。operator が 2026-12-15 に受け入れると決めた、#1403"
+    "pr": 1415,
+    "reason": "v0.44.0 で 4 段になった fixture で rivus が黙って見逃す(match が silent_miss に動く)。rivus の扱いの弱さで、直しは 00666-witty-weasel(G19)。operator が 2026-12-15 に承認、#1415"
   },
   {
     "file": "axes/rust.json",
     "lang": "rust",
-    "program": "depth--mapfld-3",
+    "program": "depth--elel-4",
     "side": "flow",
-    "metric": "control_ok",
-    "from": 2,
-    "to": 0,
-    "pr": 1403,
-    "reason": "Rust の BTreeMap の get_mut・values_mut・iter_mut を別名にしたため、mapfld の control 2 行が control_ok から uncertain_false_positive に動く(不確かさの印が付くだけで悪化ではない)。operator が 2026-12-15 に受け入れると決めた、#1403"
+    "metric": "silent_miss",
+    "from": 0,
+    "to": 2,
+    "pr": 1415,
+    "reason": "v0.44.0 で 4 段になった fixture で rivus が黙って見逃す。rivus の扱いの弱さで、直しは 00666-witty-weasel(G19)。operator が 2026-12-15 に承認、#1415"
   },
   {
-    "file": "axes/rust.json",
-    "lang": "rust",
-    "program": "depth--mapfld-4",
+    "file": "axes/go.json",
+    "lang": "go",
+    "program": "combo--alias-elem-into-iter",
     "side": "flow",
-    "metric": "control_ok",
-    "from": 2,
+    "metric": "gone",
+    "from": 1,
     "to": 0,
-    "pr": 1403,
-    "reason": "Rust の BTreeMap の get_mut・values_mut・iter_mut を別名にしたため、mapfld の control 2 行が control_ok から uncertain_false_positive に動く(不確かさの印が付くだけで悪化ではない)。operator が 2026-12-15 に受け入れると決めた、#1403"
+    "pr": 1415,
+    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で rivus-bench が Go のセルを n/a にし、行が消える。rivus の扱いではない、#1415"
   },
   {
-    "file": "axes/rust.json",
-    "lang": "rust",
-    "program": "depth--mapfld-5",
+    "file": "axes/go.json",
+    "lang": "go",
+    "program": "combo--alias-key-iter",
     "side": "flow",
-    "metric": "control_ok",
-    "from": 2,
+    "metric": "gone",
+    "from": 1,
     "to": 0,
-    "pr": 1403,
-    "reason": "Rust の BTreeMap の get_mut・values_mut・iter_mut を別名にしたため、mapfld の control 2 行が control_ok から uncertain_false_positive に動く(不確かさの印が付くだけで悪化ではない)。operator が 2026-12-15 に受け入れると決めた、#1403"
+    "pr": 1415,
+    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で rivus-bench が Go のセルを n/a にし、行が消える。rivus の扱いではない、#1415"
   }
 ]

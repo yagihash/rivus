@@ -1,5 +1,41 @@
 {
   "rust": {
+    "alias--call": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "alias--field": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "alias--held": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
+    "alias--local": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
     "alloc--call": {
       "flow": {
         "silent_miss": 0,
@@ -265,18 +301,18 @@
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
-        "match": 1,
-        "match_caveat": 1,
+        "match": 0,
+        "match_caveat": 2,
         "control_ok": 0
       }
     },
     "depth--elel-4": {
       "flow": {
-        "silent_miss": 0,
-        "false_positive": 1,
-        "match": 1,
-        "match_caveat": 1,
-        "control_ok": 0
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
       }
     },
     "depth--elfld-1": {
