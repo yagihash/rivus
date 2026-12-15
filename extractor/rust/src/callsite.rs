@@ -45,6 +45,7 @@ pub(crate) fn derive_callsite(tcx: TyCtxt<'_>, span: &Span) -> Option<Span> {
     let data = s.ctxt().outer_expn_data();
     match data.kind {
         rustc_span::hygiene::ExpnKind::Macro(rustc_span::hygiene::MacroKind::Derive, _) => Some(stable(data.call_site)),
+        // default-ok: not a syntax kind: the span was not written by a derive
         _ => None,
     }
 }
