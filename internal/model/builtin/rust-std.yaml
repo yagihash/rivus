@@ -390,6 +390,11 @@ propagators:
     flows: [{from: args, to: result}]
   - symbol: std::fmt::rt::Argument::new_debug
     flows: [{from: args, to: result}]
+  # Not fixed, on purpose (rivus-bench row `fmt::LowerHex@prefixlen`, a false_positive of value_dependent): the fixture hex-encodes the first
+  # three bytes of the input and takes the length of the text. That length is 6 when the input has 3 bytes or more and the slice panics
+  # below that, so the value does not depend on the input beyond "0 or at least 1"; whether the input reaches the length is decided by the
+  # length of the input at run time, which a static flow cannot tell. Cutting the flow would lose the flow of every `{:x}` text (a hex of a
+  # secret that is logged), so the model keeps `args -> result`, as Go's `hex.EncodeToString` and Dart's `toRadixString` rows do.
   - symbol: std::fmt::rt::Argument::new_lower_hex
     flows: [{from: args, to: result}]
   - symbol: std::fmt::rt::Argument::from_usize
