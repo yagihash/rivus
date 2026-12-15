@@ -239,3 +239,35 @@ func TwoFields() {
 		lib.Sink(d.rs[j].v) // @sink(two)
 	}
 }
+
+// A key field that is written after the element is made moves the element to another key, so the cells of its keys are not used.
+type tagged struct{ tag, v string }
+
+type Tags struct{ ts []tagged }
+
+func (d *Tags) byTag(tag string) int {
+	for i := 0; i < len(d.ts); i++ {
+		if d.ts[i].tag == tag {
+			return i
+		}
+	}
+	return -1
+}
+
+func (d *Tags) rename(from, to string) {
+	if i := d.byTag(from); i >= 0 {
+		d.ts[i].tag = to
+	}
+}
+
+func Renamed() {
+	d := &Tags{}
+	d.ts = append(d.ts, tagged{tag: "a"})
+	if i := d.byTag("a"); i >= 0 {
+		d.ts[i].v = lib.Source() // @source(renamed)
+	}
+	d.rename("a", "b")
+	if j := d.byTag("b"); j >= 0 {
+		lib.Sink(d.ts[j].v) // @sink(renamed)
+	}
+}
