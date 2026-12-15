@@ -200,6 +200,12 @@ pub fn drop_variants(body: &Body, normal: &HashSet<usize>) -> HashMap<usize, Mas
 
 /// A block that ends in a `switchInt` on `discriminant(_e)` of a tracked enum local `_e`, read in the same block: the enum local, and for
 /// each target the variants whose discriminant leads to it (a match on an enum is this).
+///
+/// There is no refinement (`None`: the value may hold any variant, which over-approximates) when a mask cannot say it right:
+/// - the enum has more variants than `Mask` has bits: a variant past the last bit would make its target's mask every bit, so `named` would
+///   fill and the `otherwise` target would be left with the empty set, and the drop of a variant before the last bit would lose its edge;
+/// - a branch value of the `switchInt` is none of the discriminants (a negative discriminant of `#[repr(i8)]` may be written in a width that
+///   differs from `discriminant_for_variant`): every mask would be empty for it, and the edge would be dropped without a sound.
 fn switch_masks(body: &Body, b: usize, tracked: &State) -> Option<(usize, HashMap<usize, Mask>)> {
     let TerminatorKind::SwitchInt { discr: Operand::Copy(q) | Operand::Move(q), targets } = &body.blocks[b].terminator.kind else { return None };
     if !q.projection.is_empty() {
@@ -220,10 +226,16 @@ fn switch_masks(body: &Body, b: usize, tracked: &State) -> Option<(usize, HashMa
     let local = src?;
     let TyKind::RigidTy(RigidTy::Adt(def, _)) = body.locals()[local].ty.kind() else { return None };
     let discrs: Vec<u128> = def.variants_iter().map(|v| def.discriminant_for_variant(v.idx()).val).collect();
+    if discrs.len() > Mask::BITS as usize {
+        return None;
+    }
     let mut masks: HashMap<usize, Mask> = HashMap::new();
     let mut named: Mask = 0;
     for (val, t) in targets.branches() {
-        let m = discrs.iter().enumerate().filter(|(_, d)| **d == val).fold(0, |m, (i, _)| m | 1u64.checked_shl(i as u32).unwrap_or(UNKNOWN));
+        let m = discrs.iter().enumerate().filter(|(_, d)| **d == val).fold(0, |m, (i, _)| m | (1 << i));
+        if m == 0 {
+            return None;
+        }
         *masks.entry(t).or_default() |= m;
         named |= m;
     }
