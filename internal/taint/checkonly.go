@@ -104,6 +104,16 @@ func checkOnlyCall(in *sg.Instr, depth int, onPath map[*sg.Func]bool) bool {
 // writingBuiltins are the builtins that write into what they are given or what they close.
 var writingBuiltins = map[string]bool{"copy": true, "append": true, "delete": true, "clear": true, "close": true}
 
+// mayWrite reports whether an instruction of this op can write something that outlives it, by its kind alone. An op that rivus
+// does not model (OpUnsupported) counts as one that writes. A call is not decided here: it has a callee to look at.
+func mayWrite(op ir.Op) bool {
+	switch op {
+	case ir.OpStore, ir.OpFieldStore, ir.OpIndexStore, ir.OpGlobalStore, ir.OpMakeClosure, ir.OpUnsupported:
+		return true
+	}
+	return false
+}
+
 // depWritesNothing reports whether the body of a dependency's function writes nothing that outlives the call: no store to a
 // field, an element, a global or through a pointer, no closure or unsupported instruction, no builtin that writes, and every call in it is of a function that writes nothing
 // either (a static call, to a body that is read in the same way, or to none) or a builtin. Its signature alone (numbers in,
@@ -117,9 +127,10 @@ func depWritesNothing(fn *sg.Func, depth int, onPath map[*sg.Func]bool) bool {
 	defer delete(onPath, fn)
 	for _, b := range fn.Blocks {
 		for _, in := range b.Instrs {
-			switch in.Op {
-			case ir.OpStore, ir.OpFieldStore, ir.OpIndexStore, ir.OpGlobalStore, ir.OpMakeClosure, ir.OpUnsupported:
+			if mayWrite(in.Op) {
 				return false
+			}
+			switch in.Op {
 			case ir.OpCall:
 				if in.Callee == nil || in.Callee.Kind != ir.CalleeStatic {
 					return false
