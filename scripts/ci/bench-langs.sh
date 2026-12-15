@@ -2,7 +2,7 @@
 # Usage: git diff --name-only HEAD^1 HEAD | scripts/ci/bench-langs.sh        (a pull request: the languages whose bench has to run)
 #        scripts/ci/bench-langs.sh --all                                       (a push to main, a run by hand: every language)
 # Writes `bench_langs=["go","dart"]` and `bench_groups=[{"lang":"go","flow":true,"small":true,"std":true,"dirs":"arg ret nest dyn"},...]` (the matrix of the job bench: bench_groups of combo-dirs.sh for each language, the measurements of a job)
-# `bench_flow_default=true|false` (whether the measurement with the default flags runs; see the comment in the loop), `bench_combos=true|false` (whether the combos run: the directions of bench_groups; a pull request runs them only when it changes their baselines or what measures them, main always) and `script_tests=true|false` (whether the tests of scripts/ci run: a pull request runs them only for scripts/**, Makefile, make/** and .github/workflows/**, main always), in the format of $GITHUB_OUTPUT. The jobs bench and bench-flow-default build their matrix from these.
+# `bench_flow_default=true|false` (whether the measurement with the default flags runs; see the comment in the loop), `bench_combos=true|false` (whether the combos run: the directions of bench_groups; a pull request runs them only when it changes their baselines or what measures them, main always) and `script_tests=true|false` (whether all the tests of scripts/ci run, not only the two guards: a pull request runs them only for scripts/**, Makefile, make/** and .github/workflows/**, main always), in the format of $GITHUB_OUTPUT. The jobs bench and bench-flow-default build their matrix from these.
 # A path that is not tied to one language (the tool, the scripts, the workflow, a testdata directory that is not known) runs every language: what is not known is run.
 # A test file (cmd, internal, scripts; not scripts/benchcmp and scripts/scalecmp) and the known directories of testdata run no bench: no bench reads them.
 # A path of one language (its extractor, a Go-only frontend package, a builtin model file of one language, its baselines under scripts/bench/baselines/<kind>/<lang>*.json) runs that language only.
@@ -23,7 +23,7 @@ else
       scripts/benchcmp/doc.go | scripts/benchcmp/*_test.go) ;;
       scripts/bench/baselines/combos/* | scripts/benchcmp/* | scripts/ci/bench-combos*.sh | scripts/ci/combo-dirs.sh) cmb=1 ;;
     esac
-    # The tests of scripts/ci run in a pull request only for what they read: the scripts, the Makefile and its parts, the workflows.
+    # All the tests of scripts/ci run in a pull request only for the scripts, the Makefile and its parts, the workflows; the two that read the code (`script-tests.sh guards`) always run.
     case "$p" in
       scripts/* | Makefile | make/* | .github/workflows/*) st=1 ;;
     esac

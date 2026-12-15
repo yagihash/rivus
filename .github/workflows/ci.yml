@@ -320,6 +320,10 @@ jobs:
       - name: Test the scripts of scripts/ci (release-pr, pages-build, history-check, split-check)
         if: ${{ !cancelled() && needs.changes.outputs.script_tests == 'true' }}
         run: scripts/ci/script-tests.sh
+      # The two tests that read cmd, internal and testdata (split-check_test.sh, bench-langs-select_test.sh) still run in a pull request that skips the step above.
+      - name: Test the guards that read the code (split-check, bench-langs-select)
+        if: ${{ !cancelled() && needs.changes.outputs.script_tests != 'true' }}
+        run: scripts/ci/script-tests.sh guards
       - name: Save the build cache
         if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gobuild.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
