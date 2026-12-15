@@ -411,6 +411,8 @@ func (s *state) trunc(p string, k int) (string, bool) {
 // holds the item as `Some.0` (the Option that next returns), and below it the pair's value, the pointer and a field of the
 // value: `for (_, (_, b)) in m.iter_mut()` writes "/Some.0/1/*/1". Counted, that is one step more than the default k allows, and
 // the cut keeps the write at "/Some.0/1/*": the whole value, so a read of the other field of the pair finds it too.
+// The test is only the prefix, not the iter_mut shape: it holds for every path of a Rust function that opens with "Some.0",
+// that is, for the payload of any Option, and the iter_mut pair above is one example of it.
 // An explicit -k is taken as it is.
 func (s *state) optionPayloadFree(p string) bool {
 	return strings.HasPrefix(p, "/Some.0/") && s.fn != nil && s.eng.prog.HasEnv && !s.eng.opts.KGiven && !isDartFunc(s.fn.ID)
