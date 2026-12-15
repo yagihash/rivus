@@ -567,6 +567,13 @@ type Callee struct {
 	// function that holds the call, that parameter: the callers know which function they passed.
 	CandParam  map[FuncID]int `json:"-"`
 	NarrowFrom string         `json:"-"`
+	// CandEnv is, for the candidates that came to the receiver of a call inside a closure that a function returned
+	// (`wrap_fn`'s `move |s| f(s)`), the field of the environment of that closure that holds them: one closure serves every
+	// call of the function that made it, so which candidate is called is told by the call that made the environment.
+	// EnvGiven is on the call of such a closure (the caller), and says, for each of those fields, the functions that the call
+	// that made the environment gave; absent when that is not known (internal/valuecalls, envfield.go). Not in the stream.
+	CandEnv  map[FuncID]string   `json:"-"`
+	EnvGiven map[string][]FuncID `json:"-"`
 	// FFI marks a call of a foreign function (an extern "C" function of Rust): the
 	// call leaves the language, and what happens in it is not code that can be read.
 	FFI bool `json:"ffi,omitempty"`

@@ -49,7 +49,7 @@ func (s *state) valueGuards(ci *sg.Instr) map[string][]Guard {
 // implementations of other types (the call graph does not tell the callers
 // apart: the implementations of every caller are candidates of the call).
 func (s *state) dispatchGuards(cc *callCtx, fns []*sg.Func) map[*sg.Func][]Guard {
-	if cc.in.Callee != nil && cc.in.Callee.CandParam != nil && len(fns) > 1 {
+	if cc.in.Callee != nil && (cc.in.Callee.CandParam != nil || cc.in.Callee.CandEnv != nil) && len(fns) > 1 {
 		return s.paramGuards(cc, fns)
 	}
 	recv := cc.recv
@@ -100,6 +100,22 @@ func (s *state) paramGuards(cc *callCtx, fns []*sg.Func) map[*sg.Func][]Guard {
 	}
 	var out map[*sg.Func][]Guard
 	for _, fn := range fns {
+		if field, ok := cc.in.Callee.CandEnv[ir.FuncID(fn.ID)]; ok && len(s.fn.Params) > 0 {
+			if out == nil {
+				out = map[*sg.Func][]Guard{}
+			}
+			out[fn] = []Guard{{
+				Func:     s.eng.funcID(s.fn),
+				Params:   []int{0},
+				Cond:     "the function held in the environment of this closure as " + field + " is " + fn.ID,
+				Polarity: true,
+				disp:     &dispatchSpec{env: field, ids: []string{fn.ID}},
+				fn:       s.fn,
+				pos:      cc.in.Pos,
+			}}
+			out[fn][0].k = out[fn][0].computeKey()
+			continue
+		}
 		p, ok := cc.in.Callee.CandParam[ir.FuncID(fn.ID)]
 		if !ok || p < 0 || p >= len(s.fn.Params) {
 			continue

@@ -54,6 +54,12 @@ type dispatchSpec struct {
 	// fnID is set instead of recv for a call of a function value: the flow went
 	// through the function with this ID.
 	fnID string
+	// env is set instead of fnID when the function is held by a field of the environment of the closure that is called, not
+	// given as a parameter: it is the name of the field, and ids are the functions that the flow went through (one of them, when
+	// flows that went through each were joined: orGuards). The caller of the closure says which functions the environment held
+	// (ir.Callee.EnvGiven).
+	env string
+	ids []string
 }
 
 // sameBase reports whether two types are one type, a pointer to it or not: the
@@ -171,7 +177,7 @@ func (g Guard) key() string {
 func (g Guard) computeKey() string {
 	k := g.condKey() + "|" + strconv.FormatBool(g.Polarity)
 	if g.disp != nil {
-		k += "|dispatch|" + g.disp.recv + g.disp.fnID
+		k += "|dispatch|" + g.disp.recv + g.disp.fnID + g.disp.env + strings.Join(g.disp.ids, ",")
 	}
 	if g.Call != nil {
 		k += "|" + posKey(g.Call.pos)
@@ -575,6 +581,15 @@ func (ci *callInfo) feasible(gs []Guard) bool {
 			if len(g.Params) != 1 || g.Params[0] >= len(ci.argv) {
 				continue
 			}
+			if g.disp.env != "" {
+				// the call that made the environment gave these functions, and the one this flow went through is not one
+				if ci.instr.Callee != nil {
+					if given, ok := ci.instr.Callee.EnvGiven[g.disp.env]; ok && !anyFunc(given, g.disp.ids) {
+						return false
+					}
+				}
+				continue
+			}
 			if g.disp.fnID != "" {
 				if ci.assumed && ci.argv[g.Params[0]].Kind == sg.KUndef {
 					// The closure made here is called where it is not seen, with nothing given to its parameters: which
@@ -611,7 +626,7 @@ func (ci *callInfo) feasible(gs []Guard) bool {
 // (a call of a function value): the caller may know.
 func hasFuncGuard(gs []Guard) bool {
 	for _, g := range gs {
-		if g.disp != nil && g.disp.fnID != "" {
+		if g.disp != nil && (g.disp.fnID != "" || g.disp.env != "") {
 			return true
 		}
 	}
@@ -757,4 +772,60 @@ func evalValue(v *sg.Value, env map[int]constant.Value, depth int) (constant.Val
 		}
 	}
 	return nil, false
+}
+
+func anyFunc(given []ir.FuncID, ids []string) bool {
+	for _, f := range given {
+		for _, id := range ids {
+			if string(f) == id {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// orGuards are the guards of an element that is seen under a and under b: the same, or (when each is the one guard that says
+// which function the environment of a closure held, for the same call) that guard for either function. Other guards cannot be
+// told as one condition: nothing is, and the caller drops them.
+func orGuards(a, b []Guard) ([]Guard, bool) {
+	if sameGuards(a, b) {
+		return a, true
+	}
+	if len(a) != 1 || len(b) != 1 {
+		return nil, false
+	}
+	x, y := a[0], b[0]
+	if x.disp == nil || y.disp == nil || x.disp.env == "" || x.disp.env != y.disp.env || x.Call != nil || y.Call != nil ||
+		x.condKey() != y.condKey() || len(x.Params) != 1 || len(y.Params) != 1 || x.Params[0] != y.Params[0] {
+		return nil, false
+	}
+	have := map[string]bool{}
+	var ids []string
+	for _, id := range append(append([]string(nil), x.disp.ids...), y.disp.ids...) {
+		if !have[id] {
+			have[id] = true
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	m := x
+	m.disp = &dispatchSpec{env: x.disp.env, ids: ids}
+	m.Cond = "the function held in the environment of this closure as " + x.disp.env + " is one of " + strings.Join(ids, ", ")
+	m.k = m.computeKey()
+	return []Guard{m}, true
+}
+
+// orHop is the guards of a hop that the same element came to under the guards of another hop (the same call, two candidates of
+// it): they are told as one when the hops differ in nothing but the function that the environment of a closure held. Hops that
+// came from different places differ in the guards of their chains too, which one guard does not tell: those are not joined.
+func orHop(old, w *why) ([]Guard, bool) {
+	if !sameFrom(old.from, w.from) || old.unguarded() || w.unguarded() || !sameGuards(old.calleeGuards(), w.calleeGuards()) || old.call() != w.call() {
+		return nil, false
+	}
+	og, ng := old.guards(), w.guards()
+	if len(og) != 1 || og[0].disp == nil || og[0].disp.env == "" || sameGuards(og, ng) {
+		return nil, false
+	}
+	return orGuards(og, ng)
 }

@@ -53,7 +53,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 					if oe.Steps.len() < have.Steps.len() {
 						have.Steps = oe.Steps
 					}
-					have.Guards = nil
+					have.Guards, _ = orGuards(have.Guards, oe.Guards)
 					m[oe.E] = have
 				case oe.Steps.len() < have.Steps.len():
 					m[oe.E] = oe

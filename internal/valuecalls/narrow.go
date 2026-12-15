@@ -79,6 +79,12 @@ type narrower struct {
 	stats   ir.NarrowStats
 	// arity: how many closures take each number of parameters (boxedfn.go)
 	arity map[int]int
+	// envs: for a closure that a function returned, the fields of its environment through which candidates were added to a
+	// call in it, and where each gets its value (envfield.go)
+	envs map[ir.FuncID]map[string]envSource
+	// staticFnCall: aliasUses takes a call that the extractor made static (the closure that a generic function returned is
+	// named) for a call of a closure too (envfield.go)
+	staticFnCall bool
 }
 
 type fieldInfo struct {
@@ -264,6 +270,7 @@ func narrowCalls(r *resolver) {
 	}
 	// the narrowing above needs all the callers; the closures that were given to a function of another crate need only those that are read
 	n.extendCalls(fnCalls)
+	n.fillEnvGiven()
 	n.resolveBoxedCalls(boxed)
 	prog.Narrowing = &n.stats
 }
@@ -384,9 +391,12 @@ func (n *narrower) extendCalls(calls []*callSite) {
 	for _, c := range calls {
 		fn := n.r.fn(c.ref)
 		in := &fn.Blocks[c.b].Instrs[c.i]
-		add, via := n.givenFromOtherCrates(c, in)
+		add, via, env := n.givenFromOtherCrates(c, in)
 		if len(add) == 0 {
 			continue
+		}
+		if env.field != "" {
+			in.Callee.Candidates = nil
 		}
 		in.Callee.Candidates = append(in.Callee.Candidates, add...)
 		sort.Slice(in.Callee.Candidates, func(i, j int) bool { return in.Callee.Candidates[i] < in.Callee.Candidates[j] })
@@ -396,29 +406,75 @@ func (n *narrower) extendCalls(calls []*callSite) {
 			}
 			in.Callee.CandParam[id] = p
 		}
+		if env.field != "" {
+			in.Callee.CandEnv = map[ir.FuncID]string{}
+			for _, id := range add {
+				in.Callee.CandEnv[id] = env.field
+			}
+			if n.envs == nil {
+				n.envs = map[ir.FuncID]map[string]envSource{}
+			}
+			if n.envs[fn.ID] == nil {
+				n.envs[fn.ID] = map[string]envSource{}
+			}
+			n.envs[fn.ID][env.field] = env.src
+		}
 		n.stats.Extended++
 		ir.Update(n.r.src, c.ref, fn, c.b, c.i)
 	}
 }
 
+// envOf is the field of the environment of the closure that holds a call, that the candidates added to it came through.
+type envOf struct {
+	field string
+	src   envSource
+}
+
 // givenFromOtherCrates are the closures that the callers that are read pass to the receiver of the call, that its candidates do not
 // list and that are of another crate than the function that holds it, with the parameter of the home function that each is given as
 // (when every way to it goes through one).
-func (n *narrower) givenFromOtherCrates(c *callSite, in *ir.Instr) ([]ir.FuncID, map[ir.FuncID]int) {
+//
+// A call in a closure that a function returned (`wrap_fn`'s `f(s)`) gets them too when its receiver is a field of the environment of
+// the closure that only that function stores to, from a parameter of it (envfield.go): each is then told by the field it came
+// through (the third result), and the caller of the closure says which of them its environment held.
+func (n *narrower) givenFromOtherCrates(c *callSite, in *ir.Instr) ([]ir.FuncID, map[ir.FuncID]int, envOf) {
 	cfn := n.r.fn(c.ref)
-	// the call is in a closure: the function that returned it made many of them, one function for all, and what each was given is
-	// not told apart (a candidate of the function would reach the call of every closure it made)
-	if ir.IsClosureID(string(cfn.ID)) {
-		return nil, nil
-	}
 	form := n.r.form(cfn)
 	if form == nil {
-		return nil, nil
+		return nil, nil, envOf{}
+	}
+	var env envOf
+	if ir.IsClosureID(string(cfn.ID)) {
+		// the call is in a closure: the function that returned it made many of them, one function for all, and what each was given
+		// is not told apart unless the caller does it
+		field, ok := receiverEnvField(cfn, form, c.b, c.i)
+		if !ok {
+			return nil, nil, envOf{}
+		}
+		src, ok := n.envSourceOf(field)
+		if !ok {
+			return nil, nil, envOf{}
+		}
+		env = envOf{field, src}
 	}
 	t := &trace{n: n, found: map[ir.FuncID]bool{}, seen: map[narrowSeen]bool{}, home: cfn, cur: -1, via: map[ir.FuncID]int{}, lenient: true}
 	t.origins(cfn, form.Operand(c.b, c.i, 0), 0)
 	if t.fail != "" || len(t.found) > ir.NarrowOriginMost {
-		return nil, nil
+		return nil, nil, envOf{}
+	}
+	if env.field != "" {
+		// the closures that were given are the candidates, and only they: the extractor's list is every closure that has the types
+		// (the closure itself, among them), and which of them the environment holds is what the caller says. The walk is lenient
+		// (the callers that are read), so a closure that only a caller that is not read gives is left out: the function is
+		// reached from the program only through the callers that are read, and what they do not give is not in this program
+		var all []ir.FuncID
+		for id := range t.found {
+			if _, ok := n.r.src.Lookup(id); !ok || !ir.IsClosureID(string(id)) {
+				return nil, nil, envOf{}
+			}
+			all = append(all, id)
+		}
+		return all, nil, env
 	}
 	listed := make(map[ir.FuncID]bool, len(in.Callee.Candidates))
 	for _, id := range in.Callee.Candidates {
@@ -439,7 +495,7 @@ func (n *narrower) givenFromOtherCrates(c *callSite, in *ir.Instr) ([]ir.FuncID,
 			via[id] = p
 		}
 	}
-	return add, via
+	return add, via, env
 }
 
 func dedup(s []string) []string {
@@ -870,7 +926,7 @@ func (n *narrower) aliasUses(f *ir.Func, form *irssa.Form, start irssa.Ref, allo
 							changed = true
 						}
 					case ir.OpCall:
-						if !(k == 0 && (isFnCall(in.Callee) || isBoxedFnCall(in.Callee) || isCloneOfCallable(in) || isIterNext(in))) {
+						if !(k == 0 && (isFnCall(in.Callee) || (n.staticFnCall && isStaticFnCall(in.Callee)) || isBoxedFnCall(in.Callee) || isCloneOfCallable(in) || isIterNext(in))) {
 							return nil, nil, false
 						}
 					default:
