@@ -342,3 +342,18 @@ func TestSummaryByType(t *testing.T) {
 		t.Errorf("string section:\n%s", out[j:])
 	}
 }
+
+// A numeric_stop of Rust names its function as a path of "::"; the other kinds are not attributed (they stay as they were).
+func TestUncertaintyFuncRust(t *testing.T) {
+	for _, c := range []struct{ kind, sym, want string }{
+		{"numeric_stop", "cmp_lt::fixture::flow_left_string", "flow_left_string"},
+		{"numeric_stop", "cmp_lt::fixture::P::eq", "eq"},
+		{"numeric_stop", "github.com/x/y.flow_a.func1", "flow_a"},
+		{"numeric_stop", "file:///x/fixture.dart#flow_a", "flow_a"},
+		{"unmodeled_library_call", "cmp_lt::fixture::flow_left_string", ""},
+	} {
+		if got := uncertaintyFunc(c.kind, c.sym); got != c.want {
+			t.Errorf("uncertaintyFunc(%q, %q) = %q, want %q", c.kind, c.sym, got, c.want)
+		}
+	}
+}

@@ -640,6 +640,8 @@ func elemViews(locs []Loc) []Loc {
 	out = append(out, suffix(locs, "1/*")...)
 	// the same value, when the loop takes the pair out of the Option that `next` returns (`for (_, v) in m.iter_mut()`)
 	out = append(out, suffix(locs, "Some.0/1/*")...)
+	// and the same, one pair deeper, when `enumerate` wrapped the pair (`for (_, (_, v)) in m.iter_mut().enumerate()`)
+	out = append(out, suffix(locs, "Some.0/1/1/*")...)
 	// an element that push, insert and extend stored (a cell of any index)
 	return append(out, suffix(locs, "[]")...)
 }
