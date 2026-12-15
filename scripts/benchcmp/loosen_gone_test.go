@@ -31,6 +31,8 @@ func TestLoosenGoneProgram(t *testing.T) {
 	}
 	if bad := checkCountsAgainstBase(base, pr); len(bad) != 1 || !strings.Contains(bad[0], "go/p flow: it is in the baseline of the base") {
 		t.Fatalf("without an entry a gone program must fail: %v", bad)
+	} else if !strings.Contains(bad[0], `metric "gone", from 1, to 0`) {
+		t.Fatalf("the message must say how to approve it: %v", bad)
 	}
 	if err := useLoosen(write(entry("go", "p", "flow")), "programs-baseline.json"); err != nil {
 		t.Fatal(err)
@@ -38,7 +40,7 @@ func TestLoosenGoneProgram(t *testing.T) {
 	if bad := checkCountsAgainstBase(base, pr); len(bad) != 0 {
 		t.Fatalf("an approved entry must let it pass: %v", bad)
 	}
-	if bad := checkCountsAgainstBase(countSet{"go": m, "dart": m}, countSet{"go": m}); len(bad) != 1 {
-		t.Fatalf("a gone language must fail even with an entry: %v", bad)
+	if bad := checkCountsAgainstBase(countSet{"go": m, "dart": m}, countSet{"go": m}); len(bad) != 1 || strings.Contains(bad[0], "loosen.json") {
+		t.Fatalf("a gone language must fail even with an entry, and must not point to one: %v", bad)
 	}
 }
