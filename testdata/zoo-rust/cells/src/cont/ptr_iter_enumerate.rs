@@ -1,5 +1,5 @@
 // @cell(F/cont/ptr-iter-enumerate)
-// @shape: a `&mut` taken from `iter_mut().enumerate()` (a pair of an index and the `&mut`, or of an index and a key-value pair), and a field written through it, is read from the container again; a `skip` or `filter` after `enumerate` is not modeled as an alias, so vuln3 stays a miss
+// @shape: a `&mut` taken from `iter_mut().enumerate()` (a pair of an index and the `&mut`, or of an index and a key-value pair), and a field written through it, is read from the container again; an adapter that passes elements on unchanged (`skip`, `filter`, ...) after `enumerate` carries the alias on
 use std::collections::HashMap;
 use zoo_mark as m;
 
@@ -7,6 +7,7 @@ pub fn register() {
     m::case("F/cont/ptr-iter-enumerate/vuln", vuln);
     m::case("F/cont/ptr-iter-enumerate/vuln2", vuln2);
     m::case("F/cont/ptr-iter-enumerate/vuln3", vuln3);
+    m::case("F/cont/ptr-iter-enumerate/vuln4", vuln4);
     m::case("F/cont/ptr-iter-enumerate/decoy", decoy);
     m::case("F/cont/ptr-iter-enumerate/fixed", fixed);
 }
@@ -44,9 +45,17 @@ fn vuln2() { // @vuln
 fn vuln3() { // @vuln
     let mut l = list();
     for (_, p) in l.iter_mut().enumerate().skip(0) {
-        p.v = m::src("cont-ptr-iter-enumerate-vuln3"); // @source(cont-ptr-iter-enumerate-vuln3) @miss(unmodeled_library_call) @ref(ITER-MUT-ENUMERATE)
+        p.v = m::src("cont-ptr-iter-enumerate-vuln3"); // @source(cont-ptr-iter-enumerate-vuln3)
     }
     m::sink_cmd(&l[0].v); // @sink(cont-ptr-iter-enumerate-vuln3)
+}
+
+fn vuln4() { // @vuln
+    let mut l = list();
+    for (_, p) in l.iter_mut().enumerate().filter(|(i, _)| *i == 0) {
+        p.v = m::src("cont-ptr-iter-enumerate-vuln4"); // @source(cont-ptr-iter-enumerate-vuln4)
+    }
+    m::sink_cmd(&l[0].v); // @sink(cont-ptr-iter-enumerate-vuln4)
 }
 
 fn fixed() { // @fixed
@@ -77,4 +86,11 @@ fn decoy() { // @decoy
     }
     m::sink_cmd(&u2["a"].v); // @sink(none)
     m::sink_sql(&t["a"].v); // @sink(cont-ptr-iter-enumerate-decoy2)
+    let mut l3 = list();
+    let u3 = list();
+    for (_, p) in l3.iter_mut().enumerate().filter(|(i, _)| *i == 0) {
+        p.v = m::src("cont-ptr-iter-enumerate-decoy3"); // @source(cont-ptr-iter-enumerate-decoy3)
+    }
+    m::sink_cmd(&u3[0].v); // @sink(none)
+    m::sink_sql(&l3[0].v); // @sink(cont-ptr-iter-enumerate-decoy3)
 }
