@@ -45,7 +45,7 @@ want '[]' README.md extractor/dart/README.md
 [ "$(scripts/ci/bench-langs.sh --all </dev/null | sed -n 's/^bench_langs=//p')" = '["go","dart","rust"]' ] || die "--all did not run every language"
 # the combos: the groups of directions of combo-dirs.sh for the selected languages only
 c=$(printf 'extractor/dart/a.dart\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')
-[ "$c" = '[{"lang":"dart","flow":true,"small":true,"std":true,"dirs":"dyn"},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"arg ret nest xmod async"}]' ] || die "groups: $c"
+[ "$c" = '[{"lang":"dart","flow":true,"small":true,"std":true,"dirs":"arg"},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"dyn ret nest"},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"xmod async"}]' ] || die "groups: $c"
 [ "$(printf 'README.md\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')" = '[]' ] || die "groups of no language"
 # bench_flow_default: false in a pull request unless it changes that measurement; always true for --all and for an empty list
 fd() { printf '%s\n' "$@" | scripts/ci/bench-langs.sh | sed -n 's/^bench_flow_default=//p'; }
