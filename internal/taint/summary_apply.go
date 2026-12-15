@@ -541,7 +541,7 @@ func fieldPrefix(rel string) string {
 // A call through an interface (dynamic_dispatch) counts too when dynamicOK (the cell is small: maxDynamicKeepCell). A write through a
 // pointer that is followed by its alias (pointer_alias) does not: counting these as plain made KeepShape true for the output of
 // almost every function of a large program (the gRPC and protobuf code that the Google Cloud clients pull in), the cells were kept
-// apart field by field, and the analysis of testdata/gcp took twice the time and 1.7 times the memory with the same findings.
+// apart field by field, and the analysis of testdata/gcp became visibly slower and used more memory, with the same findings.
 func onlyContainerNotes(notes []*Uncertainty, dynamicOK bool) bool {
 	for _, n := range notes {
 		if n.Kind != KindContainerImprecision && !(dynamicOK && n.Kind == KindDynamicDispatch) {
@@ -586,5 +586,5 @@ func (s *state) copiedOnly(l Loc, e Elem, dynamicOK bool) bool {
 // plain in copiedOnly (the number of elements of the cell of the output, not of the whole function). A cell of a few elements is a
 // record that is passed through an interface call (`Receiver.Receive(rec)`), and its fields have to stay apart; a cell of many is
 // a large configuration or message that goes through the functions of a client library, where keeping the fields apart makes a
-// cell for each of them and the analysis of the Google Cloud clients (testdata/gcp) took twice the time and 1.7 times the memory.
+// cell for each of them and the analysis of the Google Cloud clients (testdata/gcp) became visibly slower and used more memory, with the same findings.
 const maxDynamicKeepCell = 16
