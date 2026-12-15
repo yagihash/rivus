@@ -1,6 +1,6 @@
 {
   "rust": {
-    "extra": 10516,
+    "extra": 10724,
     "contexts": {
       "bound": {
         "flow": {
@@ -13,7 +13,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 2296,
+          "edge": 2326,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -37,7 +37,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 2296,
+          "edge": 2326,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -61,7 +61,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 1414,
+          "edge": 1444,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -85,7 +85,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 1414,
+          "edge": 1444,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -109,7 +109,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 532,
+          "edge": 562,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -133,7 +133,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 532,
+          "edge": 562,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -157,7 +157,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 1414,
+          "edge": 1444,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -181,7 +181,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 1414,
+          "edge": 1444,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -205,7 +205,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 1414,
+          "edge": 1444,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -229,7 +229,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 2296,
+          "edge": 2326,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -253,7 +253,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 2296,
+          "edge": 2326,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -277,7 +277,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 1414,
+          "edge": 1444,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
@@ -301,7 +301,7 @@
         "calls": {
           "silent_miss": 0,
           "implicit_no_edge": 6,
-          "edge": 1414,
+          "edge": 1444,
           "implicit_edge": 316,
           "static_silent_miss": 0,
           "static_edge": 0
