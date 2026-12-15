@@ -40,9 +40,21 @@ func TestStrongUpdateNeedsCompleteLocs(t *testing.T) {
 		}
 		undo()
 	}
-	s := &state{locsFinal: true}
-	s.initStrong()
-	if s.order != nil {
-		t.Error("initStrong must do nothing where the locations are not complete")
+}
+
+// initStrong records a store of one place of a cell as a strong write only where the locations are complete.
+func TestInitStrongNeedsCompleteLocs(t *testing.T) {
+	param := &sg.Value{Kind: sg.KParam, Name: "p"}
+	val := &sg.Value{Kind: sg.KParam, Name: "v"}
+	b := &sg.Block{}
+	b.Instrs = []*sg.Instr{{Op: ir.OpFieldStore, Block: b, Args: []*sg.Value{param, val}, IR: &sg.InstrInfo{Field: "f"}}}
+	root := own(param)
+	for _, complete := range []bool{true, false} {
+		s := &state{eng: &Engine{opts: DefaultOptions()}, fn: &sg.Func{Blocks: []*sg.Block{b}}, locsFinal: true, locsComplete: complete}
+		s.order = &cellOrder{cells: map[Root]*cellWrites{root: {}}}
+		s.initStrong()
+		if got := len(s.order.cells[root].strong) > 0; got != complete {
+			t.Errorf("locsComplete=%v: strong write recorded = %v", complete, got)
+		}
 	}
 }
