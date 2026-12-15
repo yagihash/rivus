@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the job `bench` of ci.yml and bench_groups of combo-dirs.sh: the groups hold each measurement of a language once, a pull request that runs the three languages has 11 bench jobs
+# Checks the job `bench` of ci.yml and bench_groups of combo-dirs.sh: the groups hold each measurement of a language once, a pull request that runs the three languages has 14 bench jobs
 # at most, every measurement of the job is a step of its own that runs after a failed one (`if: !cancelled()`, so that the others still run and report) and is not allowed to fail
 # without failing the job (no continue-on-error), a measurement runs only after a setup that ended well, and `ci-ok` needs the job (a failed measurement fails it).
 # Usage: scripts/ci/bench-job_test.sh
@@ -13,9 +13,9 @@ for l in go dart rust; do
   want=$( { echo flow small std; combo_dirs "$l"; } | tr ' ' '\n' | sed '/^$/d' | sort | tr '\n' ' ')
   [ "$all" = "$want" ] || die "bench_groups of $l holds [$all], want [$want]"
 done
-# 2. a pull request that runs the three languages has 11 bench jobs at most
+# 2. a pull request that runs the three languages has 14 bench jobs at most
 n=$(scripts/ci/bench-langs.sh --all | sed -n 's/^bench_groups=//p' | grep -o '"lang"' | wc -l | tr -d ' ')
-[ "$n" -le 11 ] || die "$n bench jobs for the three languages (11 at most)"
+[ "$n" -le 14 ] || die "$n bench jobs for the three languages (14 at most)"
 
 # 3. the steps of the job bench
 job=$(awk '/^  bench:/ { j = 1; next } j && /^  [a-z-]+:/ { j = 0 } j' "$wf")

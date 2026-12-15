@@ -18,7 +18,7 @@ out=$(first_missed_flow_rows "$t/rows.tsv")
 [ "$(printf '%s\n' "$out" | sed -n 1p)" = "$(printf 'g\t4\t9\t10\tsilent_miss\t17')" ] || die "the columns changed"
 # default_groups of combo-dirs.sh used to pipe combo_dirs into `grep -q`, which closed the pipe early: the echo failed with a broken pipe and a direction went missing
 source "$(dirname "$0")/combo-dirs.sh"
-for _ in $(seq 100); do [ "$(default_groups rust | tr '\n' ' ')" = "arg xmod async dyn " ] || die "default_groups rust lost a direction under pipefail"; done
+for _ in $(seq 100); do [ "$(default_groups other | tr '\n' ' ')" = "arg xmod " ] || die "default_groups lost a direction under pipefail"; done
 # pipe_closers <files>: the lines where a reader closes the pipe before its producer ends: "| head" and a grep that stops at its first match or says nothing (-q among other flags, -E -q,
 # --quiet, --silent, -m N, --max-count), except "|| true" lines, comment lines and tests. A trailing comment (whitespace, then #) is cut off before the match; a "#" glued to a word
 # ("$#", "${#x}") is not taken for one, and a " #" inside a quoted string is, so a closer after it is not seen (a limit of the check). egrep and fgrep count as grep. The word after -e, -f,
