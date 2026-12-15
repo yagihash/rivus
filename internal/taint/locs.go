@@ -254,6 +254,12 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 				out = elemSegLocs(out, k)
 				continue
 			}
+			if st.Kind == ir.StepIndex && len(in.Args) == 2 {
+				if seg := s.indexKeySeg(in); seg != "" {
+					out = suffix(out, seg) // the element of a key that a search finds (keyindex.go)
+					continue
+				}
+			}
 			for _, seg := range pathSegs([]ir.Step{st}) {
 				out = suffix(out, seg)
 			}

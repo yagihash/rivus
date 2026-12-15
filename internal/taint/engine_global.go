@@ -51,7 +51,7 @@ func globalRoot(v *sg.Value) *sg.Value {
 		if v.Kind == sg.KGlobal {
 			return v
 		}
-		if v.Instr != nil && v.Instr.Op == ir.OpAddrOf && len(v.Instr.Args) == 1 {
+		if v.Instr != nil && v.Instr.Op == ir.OpAddrOf && len(v.Instr.Args) >= 1 {
 			v = v.Instr.Args[0]
 			continue
 		}

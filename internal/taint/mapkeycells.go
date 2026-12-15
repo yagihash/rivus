@@ -197,6 +197,18 @@ func (s *state) mapCellLocs(v *sg.Value, locs []Loc, cell string) []Loc {
 	return out
 }
 
+// hasKeySeg reports whether the path goes through the cell of a constant key of a map.
+func hasKeySeg(p string) bool {
+	for i := 0; i < len(p); {
+		seg, end := segAt(p, i)
+		if isKeySeg(seg) {
+			return true
+		}
+		i = end
+	}
+	return false
+}
+
 // hasElementCell reports whether the path goes through "[]" or the cell of a key of a map.
 func hasElementCell(p string) bool {
 	for i := 0; i < len(p); {

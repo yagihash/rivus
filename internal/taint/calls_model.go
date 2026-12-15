@@ -27,8 +27,9 @@ func (s *state) builtin(cc *callCtx, name string) {
 				if cc.in.IR != nil {
 					s.shiftAt = cc.in.IR.Elem // the length of the first argument + 1, when known (goir/slicelen.go)
 				}
+				s.shiftKey = s.appendKeySeg(cc.in) // the element has the key of a search: its cell (keyindex.go)
 				s.copyLocs(s.locs(args[1]), res, "append", cc.in)
-				s.shifted, s.shiftAt = false, 0
+				s.shifted, s.shiftAt, s.shiftKey = false, 0, ""
 			} else {
 				s.put(Loc{cc.roots[0], "/[]"}, s.flatten(s.locs(args[1])), s.whyFn(cc.in, "append"))
 			}

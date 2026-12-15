@@ -187,7 +187,7 @@ func validateInstr(in Instr, nparams int, w string, local func(LocalID, string) 
 			if err := need(len(in.Args) == 0, "the address of a global has no argument"); err != nil {
 				return err
 			}
-		} else if err := need(len(in.Args) == 1, "the address of a local needs a base"); err != nil {
+		} else if err := need(len(in.Args) == 1 || len(in.Args) == 2 && len(in.Path) == 1 && in.Path[0].Kind == StepIndex, "the address of a local needs a base (and the index operand of an index step)"); err != nil {
 			return err
 		}
 		for _, s := range in.Path {

@@ -548,7 +548,7 @@ func (t *tracer) walkAddr(addr, read *sg.Value, fn *sg.Func, chain []string, sit
 	switch {
 	case addr.Kind == sg.KGlobal:
 		t.stopGlobal(addr, chain)
-	case addr.Instr != nil && addr.Instr.Op == ir.OpAddrOf && len(addr.Instr.Args) == 1 && len(addr.Instr.IR.Path) > 0:
+	case addr.Instr != nil && addr.Instr.Op == ir.OpAddrOf && len(addr.Instr.Args) >= 1 && len(addr.Instr.IR.Path) > 0:
 		a := addr.Instr
 		switch a.IR.Path[0].Kind {
 		case ir.StepField:
