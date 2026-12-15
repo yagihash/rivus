@@ -44,6 +44,8 @@ pub struct Ctx<'tcx> {
     pub callsite: Box<dyn Fn(&Span) -> Option<Span> + 'tcx>,
     /// Where a macro of the project that collapses its debug information was invoked, for a call that it wrote inside the body `.1`: see `callsite.rs`.
     pub collapsed: Box<dyn Fn(&Span, &Span) -> Option<Span> + 'tcx>,
+    /// Where the derive that wrote a span was written (`None` when no derive wrote it): see `callsite.rs`.
+    pub derive_site: Box<dyn Fn(&Span) -> Option<Span> + 'tcx>,
     /// The impls of the formatting traits of the crate, by the trait and the head of the type (the smallest name when several share
     /// it), made once: `fmt_impl_of_type` is asked for every argument of every formatting macro.
     fmt_heads: std::cell::OnceCell<HashMap<(String, String), String>>,
@@ -51,7 +53,7 @@ pub struct Ctx<'tcx> {
 
 impl<'tcx> Ctx<'tcx> {
     pub fn new(root: String, bodies: HashSet<String>) -> Ctx<'tcx> {
-        Ctx { callee_trait: Box::new(|_| None), callsite: Box::new(|_| None), collapsed: Box::new(|_, _| None), root, files: HashMap::new(), texts: Texts::default(), bodies, closures: HashMap::new(), traits: HashMap::new(), promoted: HashMap::new(), fmt_heads: Default::default() }
+        Ctx { callee_trait: Box::new(|_| None), callsite: Box::new(|_| None), collapsed: Box::new(|_, _| None), derive_site: Box::new(|_| None), root, files: HashMap::new(), texts: Texts::default(), bodies, closures: HashMap::new(), traits: HashMap::new(), promoted: HashMap::new(), fmt_heads: Default::default() }
     }
 
     fn lines(&mut self, path: &str) -> Rc<Vec<String>> {
@@ -1321,7 +1323,14 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                                 if let Some(f) = self.fmt_impl_of_type(tr, &from) {
                                     let span = self.span.clone();
                                     let body = self.body.span.clone();
-                                    let at = self.cx.callsite_pos(pos, &span, &body);
+                                    let mut at = self.cx.callsite_pos(pos, &span, &body);
+                                    // the `fmt` of a field that `#[derive(Debug)]` calls is the derive's call, not the field's: the derive is where the project says it
+                                    if let Some(d) = (self.cx.derive_site)(&span) {
+                                        let p = self.cx.pos(&d);
+                                        if !p.is_none() && !std::path::Path::new(&p.file).is_absolute() {
+                                            at = p;
+                                        }
+                                    }
                                     self.fmt_impl_call(&f, &format!("std::fmt::{}::fmt", tr), x, ref_depth(&from).saturating_sub(1), &at);
                                 }
                             }

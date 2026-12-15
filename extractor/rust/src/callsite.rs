@@ -37,3 +37,15 @@ pub(crate) fn collapsed_callsite(tcx: TyCtxt<'_>, span: &Span, body: &Span) -> O
         Some(stable(call))
     }
 }
+
+/// Where a `#[derive(..)]` was written, for a span that the derive wrote (`None` when the span is not from a derive). The code of a derive
+/// has the spans of the fields it formats, but the call that it makes to the field's own `fmt` is made by the derive: it is at the derive.
+pub(crate) fn derive_callsite(tcx: TyCtxt<'_>, span: &Span) -> Option<Span> {
+    let s: rustc_span::Span = internal(tcx, span);
+    let data = s.ctxt().outer_expn_data();
+    match data.kind {
+        rustc_span::hygiene::ExpnKind::Macro(rustc_span::hygiene::MacroKind::Derive, _) => Some(stable(data.call_site)),
+        // default-ok: not a syntax kind: the span was not written by a derive
+        _ => None,
+    }
+}
