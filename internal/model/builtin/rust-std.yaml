@@ -295,7 +295,7 @@ propagators:
   - symbol: std::iter::Iterator::rev
     flows: [{from: args, to: result}]
   - symbol: std::iter::Iterator::enumerate
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, alias: true}]
   - symbol: std::iter::Iterator::zip
     flows: [{from: args, to: result}]
   - symbol: std::iter::Iterator::fold
