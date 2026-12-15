@@ -139,3 +139,34 @@ func TestPruneConstBranchesCutsRustStringMatch(t *testing.T) {
 		t.Fatal("a truncated string was compared")
 	}
 }
+
+// `if false { .. }` and `if true { .. }` in Rust: only the side that does not run is emptied, and the function stays valid.
+func TestPruneConstBranchesCutsRustBoolConstant(t *testing.T) {
+	g := PruneConstBranches(constBranchFunc("p::F", boolC(0, "false")))
+	if b := g.Blocks[0]; b.Term.Kind != TermJump || len(b.Succs) != 1 || b.Succs[0] != (Edge{2, EdgeNormal}) {
+		t.Fatalf("if false: block 0 = %+v", b)
+	}
+	if len(g.Blocks[1].Instrs) != 0 || g.Blocks[1].Term.Kind != TermUnreachable {
+		t.Fatalf("if false: the true side is kept: %+v", g.Blocks[1])
+	}
+	if g.Blocks[2].Term.Kind == TermUnreachable {
+		t.Fatalf("if false: the side that runs was cut: %+v", g.Blocks[2])
+	}
+	if err := g.Validate(); err != nil {
+		t.Fatal(err)
+	}
+
+	g = PruneConstBranches(constBranchFunc("p::F", boolC(0, "true")))
+	if b := g.Blocks[0]; b.Term.Kind != TermJump || len(b.Succs) != 1 || b.Succs[0] != (Edge{1, EdgeNormal}) {
+		t.Fatalf("if true: block 0 = %+v", b)
+	}
+	if len(g.Blocks[1].Instrs) == 0 || g.Blocks[1].Term.Kind == TermUnreachable {
+		t.Fatalf("if true: the side that runs was cut: %+v", g.Blocks[1])
+	}
+	if g.Blocks[2].Term.Kind != TermUnreachable {
+		t.Fatalf("if true: the false side is kept: %+v", g.Blocks[2])
+	}
+	if err := g.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
