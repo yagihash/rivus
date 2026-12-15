@@ -63,7 +63,7 @@
     "from": 1,
     "to": 0,
     "pr": 1415,
-    "reason": "v0.44.0 で 4 段になった fixture で rivus が黙って見逃す(match が silent_miss に動く)。rivus の扱いの弱さで、直しは 00666-witty-weasel(G19)。operator が 2026-12-15 に承認、#1415"
+    "reason": "v0.44.0 で 4 段になった fixture で rivus が黙って見逃す(match が silent_miss に動く)。rivus の扱いの弱さで、rivus 側で直す。operator が 2026-12-15 に承認、#1415"
   },
   {
     "file": "axes/rust.json",
@@ -74,7 +74,7 @@
     "from": 0,
     "to": 2,
     "pr": 1415,
-    "reason": "v0.44.0 で 4 段になった fixture で rivus が黙って見逃す。rivus の扱いの弱さで、直しは 00666-witty-weasel(G19)。operator が 2026-12-15 に承認、#1415"
+    "reason": "v0.44.0 で 4 段になった fixture で rivus が黙って見逃す。rivus の扱いの弱さで、rivus 側で直す。operator が 2026-12-15 に承認、#1415"
   },
   {
     "file": "axes/go.json",
