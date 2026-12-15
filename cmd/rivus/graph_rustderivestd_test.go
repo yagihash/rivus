@@ -22,7 +22,8 @@ func TestGraphCallsOfStdDeriveAmongOthersAreAtTheDerive(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "Cargo.toml"), "[package]\nname = \"dd\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
 	write(t, filepath.Join(dir, "Cargo.lock"), "version = 4\n\n[[package]]\nname = \"dd\"\nversion = \"0.1.0\"\n")
-	write(t, filepath.Join(dir, "src", "main.rs"), `struct Id(i32);
+	write(t, filepath.Join(dir, "src", "main.rs"), `#[derive(Clone)]
+struct Id(i32);
 impl std::fmt::Debug for Id {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         f.write_str("Id")
