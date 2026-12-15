@@ -401,7 +401,19 @@ func (s *state) trunc(p string, k int) (string, bool) {
 	if s.dartDeep() && !strings.Contains(p, "/cap:") {
 		return dartTrunc(p, k+1, maxElemSegs)
 	}
+	if s.optionPayloadFree(p) {
+		k++
+	}
 	return pathTruncFree(p, k, s.freeElemSegs())
+}
+
+// optionPayloadFree says whether the "Some.0" step that opens p does not count in its depth. A Rust loop over a map's iter_mut
+// holds the item as `Some.0` (the Option that next returns), and below it the pair's value, the pointer and a field of the
+// value: `for (_, (_, b)) in m.iter_mut()` writes "/Some.0/1/*/1". Counted, that is one step more than the default k allows, and
+// the cut keeps the write at "/Some.0/1/*": the whole value, so a read of the other field of the pair finds it too.
+// An explicit -k is taken as it is.
+func (s *state) optionPayloadFree(p string) bool {
+	return strings.HasPrefix(p, "/Some.0/") && s.fn != nil && s.eng.prog.HasEnv && !s.eng.opts.KGiven && !isDartFunc(s.fn.ID)
 }
 
 // dartDeep says whether the paths of this function get the depth of dartTrunc: it is a function of the project in
