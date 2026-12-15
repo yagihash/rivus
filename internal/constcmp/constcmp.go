@@ -26,15 +26,15 @@ func Fold(lang string, l constant.Value, op token.Token, r constant.Value) (bool
 			return op == token.NEQ, true
 		}
 	}
-	if comparable(l, op, r) {
+	if canCompare(l, op, r) {
 		return constant.Compare(l, op, r), true
 	}
 	return false, false
 }
 
-// comparable reports whether go/constant can compare the two values: it takes no mixed kinds (an int against a string)
+// canCompare reports whether go/constant can compare the two values: it takes no mixed kinds (an int against a string)
 // and no order on bools. Anything else is left undecided.
-func comparable(l constant.Value, op token.Token, r constant.Value) bool {
+func canCompare(l constant.Value, op token.Token, r constant.Value) bool {
 	lk, rk := l.Kind(), r.Kind()
 	numeric := func(k constant.Kind) bool { return k == constant.Int || k == constant.Float }
 	switch {

@@ -21,7 +21,7 @@ func TestComparable(t *testing.T) {
 		"int, string":  {i, token.EQL, s, false},
 		"bool, string": {b, token.EQL, s, false},
 	} {
-		if got := comparable(c.l, c.op, c.r); got != c.ok {
+		if got := canCompare(c.l, c.op, c.r); got != c.ok {
 			t.Errorf("%s: got %v", name, got)
 		}
 	}
@@ -44,7 +44,7 @@ func TestAlign(t *testing.T) {
 		"int, int":       {one, two, false, true},
 	} {
 		l, r := align(c.l, c.r)
-		if got := comparable(l, token.EQL, r); got != c.ok {
+		if got := canCompare(l, token.EQL, r); got != c.ok {
 			t.Errorf("%s: comparable %v", name, got)
 		} else if got && constant.Compare(l, token.EQL, r) != c.eq {
 			t.Errorf("%s: equal %v", name, !c.eq)

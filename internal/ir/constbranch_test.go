@@ -80,6 +80,16 @@ func TestPruneConstBranchesCutsDart(t *testing.T) {
 	}
 }
 
+// A Dart bool never equals an int: `1 == true` is decided false (constcmp.Fold), so the true side is cut. The same comparison in Go
+// stays undecided (the "mixed" case above).
+func TestPruneConstBranchesCutsDartBoolAgainstInt(t *testing.T) {
+	f := constBranchFunc("package:a/a.dart.F", intC(0, "1"), boolC(1, "true"), Instr{Op: OpBinop, Operator: "==", Dsts: []LocalID{2}, Args: []LocalID{0, 1}})
+	g := PruneConstBranches(f)
+	if g == f || g.Blocks[0].Succs[0] != (Edge{2, EdgeNormal}) || g.Blocks[1].Term.Kind != TermUnreachable {
+		t.Fatalf("the dart bool == int branch was not cut: %+v", g.Blocks)
+	}
+}
+
 // A Dart local that a closure captures and assigns lives in a cell: the condition is a load of the cell, not a constant, so
 // the branch stays even when the cell was first set to a constant.
 func TestPruneConstBranchesKeepsDartCapturedVariable(t *testing.T) {
