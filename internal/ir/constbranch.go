@@ -15,7 +15,8 @@ var pruneLangs = map[Lang]bool{LangGo: true, LangDart: true}
 // runs, and the code that only the other side reached emptied (`if false { x = source() }` has no flow). A branch is cut only
 // when its condition is a local that is written once in the function, by a constant bool, by `!`, or by a comparison of
 // constants of one kind (`==`, `!=`, `<`, `<=`, `>`, `>=` on ints and strings, `==` and `!=` on bools), built from such
-// locals. A parameter, a field, a call result, a local that is written more than once and anything that go/constant
+// locals. Which pairs of different kinds are decided depends on the language (constcmp.Fold): in Dart a bool against an int
+// is never equal, so `==` and `!=` between them are cut too. A parameter, a field, a call result, a local that is written more than once and anything that go/constant
 // cannot compare keeps the branch. Which operators appear depends on the language: Dart's String has no `<`, so the string
 // order comparisons come only from Go; a Dart local that a closure captures and assigns is a cell, read by a load, and keeps
 // the branch. The function is returned as it is when nothing is cut, and is never changed in place
@@ -43,7 +44,7 @@ func PruneConstBranches(f *Func) *Func {
 				}
 			}
 		}
-		v, ok := evalConst(f.Blocks[bi].Term.Cond, defs, counts, 0)
+		v, ok := evalConst(f.Blocks[bi].Term.Cond, LangOf(f.ID), defs, counts, 0)
 		if !ok || v.Kind() != constant.Bool {
 			continue
 		}
@@ -101,7 +102,7 @@ func reachable(blocks []Block, roots []BlockID) []bool {
 	return seen
 }
 
-func evalConst(l LocalID, defs map[LocalID]*Instr, counts map[LocalID]int, depth int) (constant.Value, bool) {
+func evalConst(l LocalID, lang Lang, defs map[LocalID]*Instr, counts map[LocalID]int, depth int) (constant.Value, bool) {
 	in := defs[l]
 	if depth > 8 || in == nil || counts[l] != 1 || len(in.Dsts) != 1 {
 		return nil, false
@@ -123,7 +124,7 @@ func evalConst(l LocalID, defs map[LocalID]*Instr, counts map[LocalID]int, depth
 		}
 	case OpUnop:
 		if in.Operator == "!" && len(in.Args) == 1 {
-			if b, ok := evalConst(in.Args[0], defs, counts, depth+1); ok && b.Kind() == constant.Bool {
+			if b, ok := evalConst(in.Args[0], lang, defs, counts, depth+1); ok && b.Kind() == constant.Bool {
 				return constant.MakeBool(!constant.BoolVal(b)), true
 			}
 		}
@@ -132,10 +133,12 @@ func evalConst(l LocalID, defs map[LocalID]*Instr, counts map[LocalID]int, depth
 		if !ok || len(in.Args) != 2 {
 			return nil, false
 		}
-		a, ok1 := evalConst(in.Args[0], defs, counts, depth+1)
-		b, ok2 := evalConst(in.Args[1], defs, counts, depth+1)
-		if ok1 && ok2 && constcmp.Comparable(a, op, b) {
-			return constant.MakeBool(constant.Compare(a, op, b)), true
+		a, ok1 := evalConst(in.Args[0], lang, defs, counts, depth+1)
+		b, ok2 := evalConst(in.Args[1], lang, defs, counts, depth+1)
+		if ok1 && ok2 {
+			if res, ok := constcmp.Fold(string(lang), a, op, b); ok {
+				return constant.MakeBool(res), true
+			}
 		}
 	}
 	return nil, false
