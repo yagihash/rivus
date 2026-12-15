@@ -40,6 +40,7 @@ pub mod clos {
     pub mod wrapped_by_dependency;
 }
 pub mod cont {
+    pub mod map_append;
     pub mod map_key_vs_value;
     pub mod ptr_btree_mut;
     pub mod ptr_commaok_assert;

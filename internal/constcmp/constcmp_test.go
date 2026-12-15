@@ -21,7 +21,7 @@ func TestComparable(t *testing.T) {
 		"int, string":  {i, token.EQL, s, false},
 		"bool, string": {b, token.EQL, s, false},
 	} {
-		if got := Comparable(c.l, c.op, c.r); got != c.ok {
+		if got := canCompare(c.l, c.op, c.r); got != c.ok {
 			t.Errorf("%s: got %v", name, got)
 		}
 	}
@@ -43,11 +43,31 @@ func TestAlign(t *testing.T) {
 		"bool, bool":     {tr, tr, true, true},
 		"int, int":       {one, two, false, true},
 	} {
-		l, r := Align(c.l, c.r)
-		if got := Comparable(l, token.EQL, r); got != c.ok {
+		l, r := align(c.l, c.r)
+		if got := canCompare(l, token.EQL, r); got != c.ok {
 			t.Errorf("%s: comparable %v", name, got)
 		} else if got && constant.Compare(l, token.EQL, r) != c.eq {
 			t.Errorf("%s: equal %v", name, !c.eq)
+		}
+	}
+}
+
+func TestFoldBoolInt(t *testing.T) {
+	tr, one := constant.MakeBool(true), constant.MakeInt64(1)
+	for _, c := range []struct {
+		lang      string
+		op        token.Token
+		res, done bool
+	}{
+		{"go", token.EQL, false, false},
+		{"dart", token.EQL, false, true},
+		{"dart", token.NEQ, true, true},
+		{"dart", token.LSS, false, false},
+		{"rust", token.EQL, true, true},
+	} {
+		res, done := Fold(c.lang, tr, c.op, one)
+		if res != c.res || done != c.done {
+			t.Errorf("%s %v: got %v, %v", c.lang, c.op, res, done)
 		}
 	}
 }
