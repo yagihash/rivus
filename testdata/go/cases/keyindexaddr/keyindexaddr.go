@@ -164,3 +164,53 @@ func ControlMethod() {
 	d.note("a")
 	lib.Sink(d.get("b")) // @sink(none)
 }
+
+// The key is written below a cycle of calls: the walk meets walkA again through walkB (taken as no write inside the walk) and
+// still finds the write that walkA makes after the call.
+type cyc struct{ tag, v string }
+
+type Cyc struct{ ts []cyc }
+
+func walkA(e *cyc, n int) {
+	if n > 0 {
+		walkB(e, n-1)
+	}
+	e.tag = "moved"
+}
+
+func walkB(e *cyc, n int) { walkA(e, n) }
+
+func (d *Cyc) byTag(tag string) int {
+	for i := 0; i < len(d.ts); i++ {
+		if d.ts[i].tag == tag {
+			return i
+		}
+	}
+	return -1
+}
+
+func (d *Cyc) put(tag, v string) {
+	if i := d.byTag(tag); i >= 0 {
+		d.ts[i].v = v
+	}
+}
+
+func (d *Cyc) get(tag string) string {
+	if i := d.byTag(tag); i >= 0 {
+		return d.ts[i].v
+	}
+	return ""
+}
+
+func (d *Cyc) rename(from string) {
+	if i := d.byTag(from); i >= 0 {
+		walkB(&d.ts[i], 1)
+	}
+}
+
+func ViaCycle() {
+	d := &Cyc{ts: []cyc{{tag: "a"}}}
+	d.put("a", lib.Source()) // @source(cycle)
+	d.rename("a")
+	lib.Sink(d.get("moved")) // @sink(cycle)
+}

@@ -39,9 +39,10 @@ func callWritesKey(out *keyIndexes, in *sg.Instr, uses map[*sg.Value][]*sg.Instr
 
 // The memo (keyIndexes.mayWrite) keeps what mayWriteKey found for a function and an element type, for one analysis (it lives in keyIndexes). The key
 // fields of a type do not change while the type has cells (a type that loses them is not asked about again), so the pair is
-// enough. Only an exact answer is kept: a true is exact, and a false is exact when the walk below the function met no function
-// that was still being walked (a cycle), whose answer it would have waited for; with the others the answer depends on where the
-// walk began, and the order of the program must not decide it.
+// enough. A true is kept for every function whose walk found a write (it is true wherever the walk began). A false is kept only
+// when the whole walk of a question ended false: then every function it met is false, even one that was met again while it was
+// still being walked (a cycle, taken as false inside the walk). When the walk ends true, the functions it met without a write of
+// their own are not kept, because a cycle may have made their false depend on where the walk began.
 type mayWriteKeyOf struct {
 	fn  *sg.Func
 	typ ir.TypeID
@@ -49,68 +50,61 @@ type mayWriteKeyOf struct {
 
 type mayWriteWalk struct {
 	memo  map[mayWriteKeyOf]bool
-	stack map[*sg.Func]int // functions being walked, with their depth
-	done  map[*sg.Func]int // functions that were walked to a false that waits for a function of the stack: that function's depth
-	walks int              // how many functions were walked (not found in the memo)
+	seen  map[*sg.Func]bool // functions met in this walk (being walked or walked to a false so far)
+	walks int               // how many functions were walked (not found in the memo)
 }
-
-const exactDepth = int(^uint(0) >> 1)
 
 func (k *keyIndexes) calleesMayWrite(in *sg.Instr, typ ir.TypeID, fields []string) bool {
 	if k.mayWrite == nil {
 		k.mayWrite = map[mayWriteKeyOf]bool{}
 	}
-	w := &mayWriteWalk{memo: k.mayWrite, stack: map[*sg.Func]int{}, done: map[*sg.Func]int{}}
-	res, _ := w.callMayWrite(in, typ, fields, 0)
+	w := &mayWriteWalk{memo: k.mayWrite, seen: map[*sg.Func]bool{}}
+	res := w.callMayWrite(in, typ, fields)
+	if !res {
+		for fn := range w.seen {
+			w.memo[mayWriteKeyOf{fn, typ}] = false
+		}
+	}
 	k.mayWriteWalks += w.walks
 	return res
 }
 
-// callMayWrite gives whether the callee may write, and the least depth of the stack that the answer waits for (exactDepth when
-// it waits for none).
-func (w *mayWriteWalk) callMayWrite(in *sg.Instr, typ ir.TypeID, fields []string, depth int) (bool, int) {
+func (w *mayWriteWalk) callMayWrite(in *sg.Instr, typ ir.TypeID, fields []string) bool {
 	switch {
 	case in.Callee.Kind == ir.CalleeStatic && (strings.HasPrefix(in.Callee.Symbol, "builtin.") || strings.HasPrefix(in.Callee.Symbol, "rt.")):
-		return false, exactDepth // the builtins and the runtime (len, append, the defer stack) do not write a field of an element
+		return false // the builtins and the runtime (len, append, the defer stack) do not write a field of an element
 	case in.Static != nil:
-		return w.mayWriteKey(in.Static, typ, fields, depth)
+		return w.mayWriteKey(in.Static, typ, fields)
 	case in.StaticID != "":
-		return true, exactDepth // a static callee without a body
+		return true // a static callee without a body
 	case len(in.Candidates) == 0 || len(in.CandidateFns) != len(in.Candidates) || in.Callee.ImplicitUnknown:
-		return true, exactDepth
+		return true
 	}
-	low := exactDepth
 	for _, f := range in.CandidateFns {
-		r, l := w.mayWriteKey(f, typ, fields, depth)
-		if r {
-			return true, exactDepth
+		if w.mayWriteKey(f, typ, fields) {
+			return true
 		}
-		low = min(low, l)
 	}
-	return false, low
+	return false
 }
 
 // mayWriteKey is true when fn, or a function it calls, stores one of the fields (of any value: the address is not followed
-// through the callee) or overwrites a whole value of the element type.
-func (w *mayWriteWalk) mayWriteKey(fn *sg.Func, typ ir.TypeID, fields []string, depth int) (bool, int) {
+// through the callee) or overwrites a whole value of the element type. A function met again in the walk is false: if a write
+// lay below it, the walk that met it first reports it.
+func (w *mayWriteWalk) mayWriteKey(fn *sg.Func, typ ir.TypeID, fields []string) bool {
 	key := mayWriteKeyOf{fn, typ}
 	if r, ok := w.memo[key]; ok {
-		return r, exactDepth
+		return r
 	}
-	if d, ok := w.stack[fn]; ok {
-		return false, d // a cycle: what is below it is told by the function that began it
+	if w.seen[fn] {
+		return false
 	}
-	if low, ok := w.done[fn]; ok {
-		return false, low
-	}
+	w.seen[fn] = true
 	w.walks++
 	if len(fn.Blocks) == 0 {
 		w.memo[key] = true
-		return true, exactDepth
+		return true
 	}
-	w.stack[fn] = depth
-	defer delete(w.stack, fn)
-	low := exactDepth
 	for _, b := range fn.Blocks {
 		for _, in := range b.Instrs {
 			found := false
@@ -127,21 +121,14 @@ func (w *mayWriteWalk) mayWriteKey(fn *sg.Func, typ ir.TypeID, fields []string, 
 				found = len(in.Args) == 2 && in.Args[1] != nil && elemType(in.Args[1].Type) == typ
 			case ir.OpCall:
 				if in.Callee != nil {
-					r, l := w.callMayWrite(in, typ, fields, depth+1)
-					found = r
-					low = min(low, l)
+					found = w.callMayWrite(in, typ, fields)
 				}
 			}
 			if found {
 				w.memo[key] = true
-				return true, exactDepth
+				return true
 			}
 		}
 	}
-	if low >= depth {
-		w.memo[key] = false
-		return false, exactDepth
-	}
-	w.done[fn] = low
-	return false, low
+	return false
 }
