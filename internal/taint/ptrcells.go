@@ -315,11 +315,12 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 
 // pointees are the locations that the pointers held in these cells point to.
 func (s *state) pointees(slots []Loc) []Loc {
-	if len(s.ptrAlias) == 0 {
+	if len(s.ptrAlias) == 0 && len(s.copyOf) == 0 {
 		return nil
 	}
 	var out []Loc
 	for _, sl := range slots {
+		out = append(out, s.pairValueAliases(sl)...)
 		for t := range s.ptrAlias[sl] {
 			out = append(out, t)
 		}
@@ -570,4 +571,24 @@ func (s *state) withAliasNote(w *why, pos ir.Pos) *why {
 	c.rare = w.copyRare()
 	c.setNotes(appendNote(c.notes(), s.aliasNote(pos)))
 	return &c
+}
+
+// pairStep is the path of the value of a pair that an iterator over a map hands out inside the Option that `next` returns
+// (`for (_, v) in m.iter_mut()`).
+const pairStep = "/Some.0/1"
+
+// pairValueAliases are the places that the pointer in the slot of such a value points to, when the Option was stored whole into
+// its variable: `next` hands out an alias of the container (its iterator's storage), and the Option is a copy of it (copyOf), so the
+// pair's value is the "Some.0/1/*" of that storage, and a write through it is a write to the container's values (what a read of
+// a key finds: elemViews).
+// The Option of values_mut holds one pointer and gets this from ptrAlias; a pair is a struct, so the copy is what says it.
+func (s *state) pairValueAliases(slot Loc) []Loc {
+	if !strings.HasSuffix(slot.Path, pairStep) {
+		return nil
+	}
+	var out []Loc
+	for _, src := range s.copyOf[Loc{slot.Root, strings.TrimSuffix(slot.Path, pairStep)}] {
+		out = append(out, Loc{src.Root, pathJoin(src.Path, "Some.0/1/*")})
+	}
+	return out
 }

@@ -5,6 +5,8 @@ use zoo_mark as m;
 
 pub fn register() {
     m::case("F/cont/ptr-range-map/vuln", vuln);
+    m::case("F/cont/ptr-range-map/vuln2", vuln2);
+    m::case("F/cont/ptr-range-map/vuln3", vuln3);
     m::case("F/cont/ptr-range-map/fixed", fixed);
     m::case("F/cont/ptr-range-map/decoy", decoy);
 }
@@ -25,6 +27,22 @@ fn vuln() { // @vuln
         p.v = m::src("cont-ptr-range-map-vuln"); // @source(cont-ptr-range-map-vuln)
     }
     m::sink_cmd(&t["a"].v); // @sink(cont-ptr-range-map-vuln)
+}
+
+fn vuln2() { // @vuln
+    let mut t = table();
+    for (_, p) in t.iter_mut() {
+        p.v = m::src("cont-ptr-range-map-vuln2"); // @source(cont-ptr-range-map-vuln2)
+    }
+    m::sink_cmd(&t["a"].v); // @sink(cont-ptr-range-map-vuln2)
+}
+
+fn vuln3() { // @vuln
+    let mut t = table();
+    for (_, p) in &mut t {
+        p.v = m::src("cont-ptr-range-map-vuln3"); // @source(cont-ptr-range-map-vuln3)
+    }
+    m::sink_cmd(&t["a"].v); // @sink(cont-ptr-range-map-vuln3)
 }
 
 fn fixed() { // @fixed
