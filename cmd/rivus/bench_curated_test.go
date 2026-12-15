@@ -366,6 +366,8 @@ func checkCuratedReportOpts(t *testing.T, dir string, out []byte, ext string, o 
 		case miss[tag]:
 			c.miss++
 			problems = append(problems, checkMissTrace(t, rep, k, tag, missKinds[tag], ends[k], &c, o.programWide)...)
+		// a flow that is lost without an @miss is a problem that fails the test, not a count: missSilent counts
+		// only the @miss(silent) annotations (flows known to be lost with no trace), so it stays 0 here
 		case !got[k]:
 			problems = append(problems, fmt.Sprintf("missing flow: %s [%s]", k, tag))
 		default:
