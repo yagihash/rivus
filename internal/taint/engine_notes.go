@@ -51,6 +51,8 @@ func (e *Engine) recoveredFiles() map[string]string {
 // numericStopRecords turns what the analyses of the functions saw into one record for each
 // source site. A stop that happens inside a callee, on the symbolic data of its parameter, is
 // not seen: it is seen only when the callee is given the data itself.
+// The record keeps the place of the first function only (a.first); the other functions of the same kind of source are listed in Candidates
+// without a place of their own, so a reader that wants the place of a given function's stop cannot get it from here.
 func (e *Engine) numericStopRecords() []*Uncertainty {
 	type agg struct {
 		symbol, label string
