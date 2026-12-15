@@ -238,7 +238,7 @@ jobs:
           if [ "$EVENT_NAME" = workflow_dispatch ]; then run=true; fi
           echo "dogfood=$run" >> "$GITHUB_OUTPUT"
 
-  # `go vet`, the tests of the packages other than cmd/rivus, and the small checks that have no build of their own (each is a step that runs
+  # `go vet`, the tests of the packages other than cmd/rivus, the tests of the scripts, and the small checks that have no build of their own (each is a step that runs
   # even when one before it failed, so a red step does not hide the others: the name of the step says which one it was).
   go-packages:
     needs: changes
@@ -312,6 +312,11 @@ jobs:
       - name: Check that the shards run every test once
         if: ${{ !cancelled() }}
         run: scripts/ci/go-packages.sh shard-check
+      # The tests of the scripts of scripts/ci (release-pr, pages-build, history-check, split-check ...). They were a job of their own (script-tests);
+      # here the setup runs once. fetch-depth: 0 above gives the merge base with origin/main for the checks that compare with the base.
+      - name: Test the scripts of scripts/ci (release-pr, pages-build, history-check, split-check)
+        if: ${{ !cancelled() }}
+        run: scripts/ci/script-tests.sh
       - name: Save the build cache
         if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gobuild.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1182,28 +1187,6 @@ jobs:
           echo "::warning title=Keep the measurement for Pages::$msg"
           echo "$msg" >> "$GITHUB_STEP_SUMMARY"
 
-  # The tests of the scripts of scripts/ci (release-pr, pages-build, history-check, split-check ...). They were a step of the bench job (2.3 min of its 7.5);
-  # a job of their own runs in parallel with it, so the measurement is not held up and a failed measurement (the ratchet) does not hide them.
-  # Same condition as `bench` (the change of any script is `code`), so they run for the same changes as before.
-  script-tests:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0 # the merge base with origin/main, for the checks that compare with the base
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: Test the scripts of scripts/ci (release-pr, pages-build, history-check, split-check)
-        run: scripts/ci/script-tests.sh
-
   # The release pull request of tagpr (its branch starts with `tagpr-from-`): the files that changed are CHANGELOG.md only, and the CI of the base
   # commit (a push to main) passed (waits up to 40 minutes for it). The code is the one of that commit, so what ran there is not run again. If another
   # file changed, this job fails (and the jobs above run as in any pull request). The branch name is only compared here; it is never given to the script.
@@ -1230,7 +1213,7 @@ jobs:
   # when they passed or were skipped (nothing that a test reads changed). A job added above has to be added here.
   ci-ok:
     if: always()
-    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, release-pr, check-actions-security, bench, bench-flow-default, script-tests]
+    needs: [changes, go-packages, test, gcp-exec, sandbox, sandbox-linux, sandbox-e2e-linux, sandbox-e2e-darwin, release-build, release-pr, check-actions-security, bench, bench-flow-default]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
