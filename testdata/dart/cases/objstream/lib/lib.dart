@@ -99,3 +99,63 @@ void listListTopicF() {
 void listListTopicC() {
   runList([Ev('', source())], Out());
 }
+
+// the element is a container itself (a list of lists): the held path of the outer list's element is a whole list, not an object, and
+// the read goes through the inner list's `[]` step too
+void drainNested(List<List<Ev>> s, Out o) {
+  for (final inner in s) {
+    for (final ev in inner) {
+      o.dead(ev);
+    }
+  }
+}
+
+void runNested(List<List<Ev>> lists, Out o) {
+  final l = <List<Ev>>[];
+  for (final inner in lists) {
+    l.add(inner);
+  }
+  drainNested(l, o);
+}
+
+void nestedListTopicF() {
+  runNested([
+    [Ev(source(), '')]
+  ], Out());
+}
+
+void nestedListTopicC() {
+  runNested([
+    [Ev('', source())]
+  ], Out());
+}
+
+// the same through a stream of lists
+Future<void> drainNestedStream(Stream<List<Ev>> s, Out o) async {
+  await for (final inner in s) {
+    for (final ev in inner) {
+      o.dead(ev);
+    }
+  }
+}
+
+Future<void> runNestedStream(List<List<Ev>> lists, Out o) async {
+  final ctl = StreamController<List<Ev>>();
+  for (final inner in lists) {
+    ctl.add(inner);
+  }
+  ctl.close();
+  await drainNestedStream(ctl.stream, o);
+}
+
+Future<void> nestedStreamTopicF() async {
+  await runNestedStream([
+    [Ev(source(), '')]
+  ], Out());
+}
+
+Future<void> nestedStreamTopicC() async {
+  await runNestedStream([
+    [Ev('', source())]
+  ], Out());
+}
