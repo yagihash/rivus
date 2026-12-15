@@ -45,7 +45,7 @@ impl Drop for G3 {
 }
 
 fn vuln3() { // @vuln
-    let _o = Some(G3(m::src("rust-drop-vuln3"))); // @source(rust-drop-vuln3) @miss(unmodeled_library_call) @ref(R-17)
+    let _o = Some(G3(m::src("rust-drop-vuln3"))); // @source(rust-drop-vuln3) @ref(R-17)
 }
 
 struct G4(String);
