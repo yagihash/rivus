@@ -2,7 +2,7 @@
 # Usage: git diff --name-only HEAD^1 HEAD | scripts/ci/bench-langs.sh        (a pull request: the languages whose bench has to run)
 #        scripts/ci/bench-langs.sh --all                                       (a push to main, a run by hand: every language)
 # Writes `bench_langs=["go","dart"]` and `bench_groups=[{"lang":"go","flow":true,"small":true,"std":true,"dirs":"arg ret nest dyn"},...]` (the matrix of the job bench: bench_groups of combo-dirs.sh for each language, the measurements of a job)
-# `bench_flow_default=true|false` (whether the measurement with the default flags runs; see the comment in the loop), `bench_combos=true|false` (whether the combos run: the directions of bench_groups; a pull request runs them only when it changes their baselines or what measures them, main always) and `script_tests=true|false` (whether all the tests of scripts/ci run, not only the two guards: a pull request runs them only for scripts/**, Makefile, make/** and .github/workflows/**, main always), in the format of $GITHUB_OUTPUT. The jobs bench and bench-flow-default build their matrix from these.
+# `bench_flow_default=true|false` (whether the measurement with the default flags runs; see the comment in the loop), `bench_combos=true|false` (whether the combos run: the directions of bench_groups; a pull request runs them only when it changes their baselines or what measures them (the files reads_both lists: loosen.json, lib.sh, rivus-bench.version, the bench scripts ...), main always) and `script_tests=true|false` (whether all the tests of scripts/ci run, not only the two guards: a pull request runs them only for scripts/**, Makefile, make/** and .github/workflows/**, main always), in the format of $GITHUB_OUTPUT. The jobs bench and bench-flow-default build their matrix from these.
 # A path that is not tied to one language (the tool, the scripts, the workflow, a testdata directory that is not known) runs every language: what is not known is run.
 # A test file (cmd, internal, scripts; not scripts/benchcmp and scripts/scalecmp) and the known directories of testdata run no bench: no bench reads them.
 # A path of one language (its extractor, a Go-only frontend package, a builtin model file of one language, its baselines under scripts/bench/baselines/<kind>/<lang>*.json) runs that language only.
@@ -10,6 +10,14 @@
 set -euo pipefail
 source "$(dirname "$0")/combo-dirs.sh"
 langs_all="go dart rust"
+# The files that both measurements read (the flow of values with the default flags, and the combos): the scripts that build and fetch what they measure, the shared ratchet and its loosened entries, the pinned rivus-bench. One place, so the two conditions do not drift apart.
+reads_both() {
+  case "$1" in
+    scripts/bench/loosen.json | scripts/ci/bench-combos.sh | scripts/ci/bench-base-mode.sh | scripts/ci/lib.sh | scripts/ci/combo-dirs.sh | scripts/bench/flow.sh | scripts/bench/fetch.sh | \
+      scripts/bench/dart-extractor.sh | scripts/bench/rust-lockfiles.sh | make/30-bench.mk | scripts/benchcmp/* | scripts/bench/rivus-bench.version) return 0 ;;
+  esac
+  return 1
+}
 go=0 dart=0 rust=0 n=0 dflt=0 cmb=0 st=0
 
 if [ "${1:-}" = --all ]; then
@@ -18,10 +26,11 @@ else
   while IFS= read -r p || [ -n "$p" ]; do
     [ -n "$p" ] || continue
     n=$((n + 1))
-    # The combos (the directions of bench_groups) do not run in a pull request, but for the paths here: their baselines and what measures them (doc.go and the tests of benchcmp are no exception, as below).
+    # The combos (the directions of bench_groups) do not run in a pull request, but for the paths here: their baselines and what measures them, which includes what both measurements read (reads_both; doc.go and the tests of benchcmp are no exception, as below).
     case "$p" in
       scripts/benchcmp/doc.go | scripts/benchcmp/*_test.go) ;;
-      scripts/bench/baselines/combos/* | scripts/benchcmp/* | scripts/ci/bench-combos*.sh | scripts/ci/combo-dirs.sh) cmb=1 ;;
+      scripts/bench/baselines/combos/* | scripts/ci/bench-combos*.sh) cmb=1 ;;
+      *) if reads_both "$p"; then cmb=1; fi ;;
     esac
     # All the tests of scripts/ci run in a pull request only for the scripts, the Makefile and its parts, the workflows; the two that read the code (`script-tests.sh guards`) always run.
     case "$p" in
@@ -32,8 +41,8 @@ else
     # doc.go and the tests of benchcmp do not change what it measures: they are not an exception (the language selection below is unchanged).
     case "$p" in
       scripts/benchcmp/doc.go | scripts/benchcmp/*_test.go) ;;
-      scripts/bench/baselines/flow-default/* | scripts/bench/baselines/combos/* | scripts/bench/loosen.json | scripts/ci/bench-flow-default.sh | scripts/ci/bench-small.sh | \
-        scripts/ci/bench-combos.sh | scripts/ci/bench-base-mode.sh | scripts/ci/lib.sh | scripts/ci/combo-dirs.sh | scripts/bench/flow.sh | scripts/bench/fetch.sh | scripts/bench/dart-extractor.sh | scripts/bench/rust-lockfiles.sh | make/30-bench.mk | scripts/benchcmp/* | scripts/bench/rivus-bench.version) dflt=1 ;;
+      scripts/bench/baselines/flow-default/* | scripts/bench/baselines/combos/* | scripts/ci/bench-flow-default.sh | scripts/ci/bench-small.sh) dflt=1 ;;
+      *) if reads_both "$p"; then dflt=1; fi ;;
     esac
     case "$p" in
       extractor/*/README.md) ;; # the README right under an extractor runs no bench (the filters of `changes` leave it out too)
