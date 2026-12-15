@@ -62,8 +62,8 @@ func TestPruneConstBranchesKeepsWhatIsNotConstant(t *testing.T) {
 			Instr{Op: OpConst, Dsts: []LocalID{0}, Const: &Const{Kind: ConstString, Value: "same", Truncated: true}},
 			Instr{Op: OpConst, Dsts: []LocalID{1}, Const: &Const{Kind: ConstString, Value: "same", Truncated: true}},
 			Instr{Op: OpBinop, Operator: "==", Dsts: []LocalID{2}, Args: []LocalID{0, 1}}),
-		"rust":   constBranchFunc("p::F", boolC(0, "false")),
-		"nocond": constBranchFunc("p.F", Instr{Op: OpCall, Dsts: []LocalID{0}}),
+		"rust call that is not an equality": constBranchFunc("p::F", strC(0, "a"), strC(1, "b"), Instr{Op: OpCall, Dsts: []LocalID{2}, Args: []LocalID{0, 1}, Callee: &Callee{Kind: CalleeStatic, Symbol: "std::cmp::PartialOrd::lt"}}),
+		"nocond":                            constBranchFunc("p.F", Instr{Op: OpCall, Dsts: []LocalID{0}}),
 	}
 	for name, f := range cases {
 		if g := PruneConstBranches(f); g != f {
@@ -102,5 +102,40 @@ func TestPruneConstBranchesKeepsDartCapturedVariable(t *testing.T) {
 	g := PruneConstBranches(f)
 	if g != f || g.Blocks[0].Term.Kind != TermBranch || g.Blocks[1].Term.Kind == TermUnreachable || g.Blocks[2].Term.Kind == TermUnreachable {
 		t.Fatalf("a branch on a captured variable was cut: %+v", g.Blocks)
+	}
+}
+
+func strC(l LocalID, v string) Instr {
+	return Instr{Op: OpConst, Dsts: []LocalID{l}, Const: &Const{Kind: ConstString, Value: v}}
+}
+
+func rustStrEq(dst LocalID, a, b LocalID) Instr {
+	return Instr{Op: OpCall, Dsts: []LocalID{dst}, Args: []LocalID{a, b}, Callee: &Callee{Kind: CalleeStatic, Symbol: "std::cmp::PartialEq::eq"}}
+}
+
+// `match "beta" { "alpha" => .., _ => .. }` is str::eq("beta", "alpha") compared with 0: the arm of "alpha" is cut, and a
+// scrutinee that is not a constant keeps both.
+func TestPruneConstBranchesCutsRustStringMatch(t *testing.T) {
+	cmp := func(scrut Instr) *Func {
+		return constBranchFunc("p::F", scrut, Instr{Op: OpCopy, Dsts: []LocalID{1}, Args: []LocalID{0}}, strC(2, "alpha"), rustStrEq(3, 1, 2), intC(4, "0"),
+			Instr{Op: OpBinop, Operator: "==", Dsts: []LocalID{5}, Args: []LocalID{3, 4}})
+	}
+	g := PruneConstBranches(cmp(strC(0, "beta")))
+	// eq is false, so `eq == 0` is true: the true side runs
+	if g.Blocks[0].Succs[0] != (Edge{1, EdgeNormal}) || g.Blocks[2].Term.Kind != TermUnreachable {
+		t.Fatalf("the string match was not cut: %+v", g.Blocks)
+	}
+	g = PruneConstBranches(cmp(strC(0, "alpha")))
+	if g.Blocks[0].Succs[0] != (Edge{2, EdgeNormal}) || g.Blocks[1].Term.Kind != TermUnreachable {
+		t.Fatalf("the equal string was cut the wrong way: %+v", g.Blocks)
+	}
+	f := cmp(Instr{Op: OpParam, Dsts: []LocalID{0}})
+	if PruneConstBranches(f) != f {
+		t.Fatal("a match on a parameter was cut")
+	}
+	// a cut string is not the whole value
+	cut := cmp(Instr{Op: OpConst, Dsts: []LocalID{0}, Const: &Const{Kind: ConstString, Value: "be", Truncated: true}})
+	if PruneConstBranches(cut) != cut {
+		t.Fatal("a truncated string was compared")
 	}
 }
