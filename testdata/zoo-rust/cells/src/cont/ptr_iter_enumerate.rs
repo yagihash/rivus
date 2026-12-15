@@ -1,11 +1,12 @@
 // @cell(F/cont/ptr-iter-enumerate)
-// @shape: a `&mut` taken from `iter_mut().enumerate()` (a pair of an index and the `&mut`, or of an index and a key-value pair), and a field written through it, is read from the container again
+// @shape: a `&mut` taken from `iter_mut().enumerate()` (a pair of an index and the `&mut`, or of an index and a key-value pair), and a field written through it, is read from the container again; a `skip` or `filter` after `enumerate` is not modeled as an alias, so vuln3 stays a miss
 use std::collections::HashMap;
 use zoo_mark as m;
 
 pub fn register() {
     m::case("F/cont/ptr-iter-enumerate/vuln", vuln);
     m::case("F/cont/ptr-iter-enumerate/vuln2", vuln2);
+    m::case("F/cont/ptr-iter-enumerate/vuln3", vuln3);
     m::case("F/cont/ptr-iter-enumerate/decoy", decoy);
     m::case("F/cont/ptr-iter-enumerate/fixed", fixed);
 }
@@ -27,7 +28,7 @@ fn table() -> HashMap<String, Boxed> {
 fn vuln() { // @vuln
     let mut l = list();
     for (_, p) in l.iter_mut().enumerate() {
-        p.v = m::src("cont-ptr-iter-enumerate-vuln"); // @source(cont-ptr-iter-enumerate-vuln) @miss(unmodeled_library_call) @ref(ITER-MUT-ENUMERATE)
+        p.v = m::src("cont-ptr-iter-enumerate-vuln"); // @source(cont-ptr-iter-enumerate-vuln)
     }
     m::sink_cmd(&l[0].v); // @sink(cont-ptr-iter-enumerate-vuln)
 }
@@ -35,9 +36,17 @@ fn vuln() { // @vuln
 fn vuln2() { // @vuln
     let mut t = table();
     for (_, (_, p)) in t.iter_mut().enumerate() {
-        p.v = m::src("cont-ptr-iter-enumerate-vuln2"); // @source(cont-ptr-iter-enumerate-vuln2) @miss(unmodeled_library_call) @ref(ITER-MUT-ENUMERATE)
+        p.v = m::src("cont-ptr-iter-enumerate-vuln2"); // @source(cont-ptr-iter-enumerate-vuln2)
     }
     m::sink_cmd(&t["a"].v); // @sink(cont-ptr-iter-enumerate-vuln2)
+}
+
+fn vuln3() { // @vuln
+    let mut l = list();
+    for (_, p) in l.iter_mut().enumerate().skip(0) {
+        p.v = m::src("cont-ptr-iter-enumerate-vuln3"); // @source(cont-ptr-iter-enumerate-vuln3) @miss(unmodeled_library_call) @ref(ITER-MUT-ENUMERATE)
+    }
+    m::sink_cmd(&l[0].v); // @sink(cont-ptr-iter-enumerate-vuln3)
 }
 
 fn fixed() { // @fixed
@@ -57,14 +66,14 @@ fn decoy() { // @decoy
     let mut l = list();
     let u = list();
     for (_, p) in l.iter_mut().enumerate() {
-        p.v = m::src("cont-ptr-iter-enumerate-decoy"); // @source(cont-ptr-iter-enumerate-decoy) @miss(unmodeled_library_call) @ref(ITER-MUT-ENUMERATE)
+        p.v = m::src("cont-ptr-iter-enumerate-decoy"); // @source(cont-ptr-iter-enumerate-decoy)
     }
     m::sink_cmd(&u[0].v); // @sink(none)
     m::sink_sql(&l[0].v); // @sink(cont-ptr-iter-enumerate-decoy)
     let mut t = table();
     let u2 = table();
     for (_, (_, p)) in t.iter_mut().enumerate() {
-        p.v = m::src("cont-ptr-iter-enumerate-decoy2"); // @source(cont-ptr-iter-enumerate-decoy2) @miss(unmodeled_library_call) @ref(ITER-MUT-ENUMERATE)
+        p.v = m::src("cont-ptr-iter-enumerate-decoy2"); // @source(cont-ptr-iter-enumerate-decoy2)
     }
     m::sink_cmd(&u2["a"].v); // @sink(none)
     m::sink_sql(&t["a"].v); // @sink(cont-ptr-iter-enumerate-decoy2)

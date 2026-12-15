@@ -573,22 +573,25 @@ func (s *state) withAliasNote(w *why, pos ir.Pos) *why {
 	return &c
 }
 
-// pairStep is the path of the value of a pair that an iterator over a map hands out inside the Option that `next` returns
-// (`for (_, v) in m.iter_mut()`).
-const pairStep = "/Some.0/1"
+// pairSteps are the paths of the value of a pair that an iterator over a map hands out inside the Option that `next` returns
+// (`for (_, v) in m.iter_mut()`), and of the same pair one pair deeper, when `enumerate` wrapped it as (index, (key, value))
+// (`for (_, (_, v)) in m.iter_mut().enumerate()`). Each is the step of the Option's payload, then the pair's fields down to the value.
+var pairSteps = []string{"/Some.0/1", "/Some.0/1/1"}
 
 // pairValueAliases are the places that the pointer in the slot of such a value points to, when the Option was stored whole into
 // its variable: `next` hands out an alias of the container (its iterator's storage), and the Option is a copy of it (copyOf), so the
-// pair's value is the "Some.0/1/*" of that storage, and a write through it is a write to the container's values (what a read of
+// pair's value is the "<step>/*" of that storage, and a write through it is a write to the container's values (what a read of
 // a key finds: elemViews).
 // The Option of values_mut holds one pointer and gets this from ptrAlias; a pair is a struct, so the copy is what says it.
 func (s *state) pairValueAliases(slot Loc) []Loc {
-	if !strings.HasSuffix(slot.Path, pairStep) {
-		return nil
-	}
 	var out []Loc
-	for _, src := range s.copyOf[Loc{slot.Root, strings.TrimSuffix(slot.Path, pairStep)}] {
-		out = append(out, Loc{src.Root, pathJoin(src.Path, "Some.0/1/*")})
+	for _, step := range pairSteps {
+		if !strings.HasSuffix(slot.Path, step) {
+			continue
+		}
+		for _, src := range s.copyOf[Loc{slot.Root, strings.TrimSuffix(slot.Path, step)}] {
+			out = append(out, Loc{src.Root, pathJoin(src.Path, strings.TrimPrefix(step, "/")+"/*")})
+		}
 	}
 	return out
 }
