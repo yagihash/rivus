@@ -41,6 +41,7 @@ pub fn register_all() {
     c::cont::map_append::register();
     c::cont::ptr_range_map::register();
     c::cont::ptr_index_slice::register();
+    c::cont::ptr_iter_enumerate::register();
     c::cont::ptr_range_array::register();
     c::cont::ptr_range_slice::register();
     c::cont::ptr_type_switch::register();
