@@ -1,8 +1,6 @@
-// An object that is put into a list that a top-level variable holds, and written through the list's element
-// (`registry[0].v = source()`), is the same object as the one that was put in. rivus does not follow this write: the
-// finding is missed (a known miss; an object in the literal of a local list is found, one that add() put in is missed there too). A function whose name ends in F has a flow
-// that is found, one that ends in C has none, one that ends in M has a flow that is missed today
-// (cmd/rivus/dart_globalalias_test.go: fixing the miss is to change that test).
+// An object that is put into a list (a local one, or one that a top-level variable holds) by add(), and written through the list's
+// element (`registry[0].v = source()`), is the same object as the one that was put in. A function whose name ends in F has a flow
+// that is found, one that ends in C has none (cmd/rivus/dart_globalalias_test.go).
 
 String source() => 'tainted';
 void sink(String s) {}
@@ -21,8 +19,8 @@ void localLiteralF() {
   sink(o.v);
 }
 
-// put in by add() into a local list: missed as well, so the miss is of an object that add() put in, not only of a top-level list
-void localAddM() {
+// put in by add() into a local list: found as well as the one in a literal
+void localAddF() {
   final reg = <Obj>[];
   final o = Obj();
   reg.add(o);
@@ -30,8 +28,8 @@ void localAddM() {
   sink(o.v);
 }
 
-// the list is a top-level variable: missed
-void globalAliasM() {
+// the list is a top-level variable: found
+void globalAliasF() {
   final o = Obj();
   registry.add(o);
   registry[0].v = source();
@@ -43,5 +41,32 @@ void globalAliasC() {
   final o = Obj();
   registry.add(Obj());
   registry[0].v = source();
+  sink(o.v);
+}
+
+// the element that removeLast() hands out is the object that add() put in
+void popF() {
+  final o = Obj();
+  final xs = <Obj>[];
+  xs.add(o);
+  xs.removeLast().v = source();
+  sink(o.v);
+}
+
+// the element that removeLast() hands out is another object than the one that is read
+void popC() {
+  final o = Obj();
+  final xs = <Obj>[];
+  xs.add(Obj());
+  xs.removeLast().v = source();
+  sink(o.v);
+}
+
+// removeAt() hands out the element as well
+void popAtF() {
+  final o = Obj();
+  final xs = <Obj>[];
+  xs.add(o);
+  xs.removeAt(0).v = source();
   sink(o.v);
 }

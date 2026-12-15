@@ -516,17 +516,25 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
     if (isMethod || isExt) callee_['recv'] = true;
   }
   final names = _argNames(el, args.length, recv: recv != null);
-  if (sym == 'dart:core#List.add' && recv != null && args.length == 1 && f.out.locals[args[0]].cls == 'func') {
+  // `l.add(x)` of a function or of an object puts it in the list as an element, as `[x]` does. The model of List.add writes what is added
+  // to the list as a whole, where the loop, the callbacks and the `[i]` that read the elements (`[]`) find neither a function value nor
+  // the object that a write through the element must reach (`xs.add(a); xs[0].f = v` is a write to a.f). A value of another kind
+  // (a string, a number) stays as the model has it: a write of every added value to the element cell would make the elements of the
+  // lists of such values imprecise (`names.add(m)` of a list that an element of a list holds).
+  if (sym == 'dart:core#List.add' && recv != null && args.length == 1 && const {'func', 'pointer'}.contains(f.out.locals[args[0]].cls)) {
     f.emit('index_store', args: [recv, f.constant('int', '0', null, pos), args[0]], at: pos);
   }
   final instr = f.emit('call', dsts: [d], args: all, at: pos, more: {'callee': callee_, if (names != null) 'arg_names': names});
   f._lastCall = instr;
-  // `l.add(fn)` puts a function in the list: the model of List.add writes what is added to the list as a whole, where the loop and
-  // the callbacks that read the elements (`[]`) do not find a function value. A store of the function as an element says it for
-  // function values only: a write of every added value to the element cell would make the elements of the lists of objects
-  // imprecise (the aliases of what a list holds, `names.add(m)` of a list that an element of a list holds).
-  // The same holds for the spread (`[...s]`, below): a type-independent form was not tried, because what it moves in the findings
-  // of other projects is only known by measuring them.
+  // `l.removeLast()` and `l.removeAt(i)` hand out the element itself, so `xs.removeLast().f = v` writes to the object that was added.
+  // The model's flow (the list as a whole to the result) stays; the element read is added to it, as `xs[0]` reads it (any element).
+  // Only for an object: a value (a number, a string) has no storage to share, and the read would only add the note that the elements
+  // of the container are not told apart to a result that was exact (bench-std: List.removeLast).
+  if ((sym == 'dart:core#List.removeLast' || sym == 'dart:core#List.removeAt') && recv != null && typeClass(resultType) == 'pointer') {
+    final e = f.tmp(resultType);
+    f.emit('index_load', dsts: [e], args: [recv, f.constant('int', '0', null, pos)], at: pos);
+    f.emit('copy', dsts: [d], args: [e], at: pos);
+  }
   f.mayThrow();
   return d;
 }
