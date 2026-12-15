@@ -355,6 +355,11 @@ func (s *state) mixElems(cc *callCtx) {
 	}
 }
 
+// The mix is kept whole on purpose, also for Dart's `removeAt(k)`: only the elements from k on move, so the elements before k could stay
+// in their cells, but the result of `[a, b].removeAt(1)` then also reaches `a` (a write through it is seen by a read of `a`), because the
+// copy to "[]" is seen by every "[k]". Narrowing the mix to the elements from k on needs a proof that the ones before k do not move
+// and that no read is missed (silent_miss); until then the over-approximation stays.
+
 // mixElemsOf is mixElems for one value. A value that is a parameter of this function has no "[k]" cell here (they are the
 // caller's): it is said in the summary (Summary.ReorderedParams) and the callers do it.
 func (s *state) mixElemsOf(v *sg.Value, sym string, in *sg.Instr) {
