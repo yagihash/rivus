@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The job bench-combos. Usage: scripts/ci/bench-combos-measure.sh [output directory (default: bench-out/combos)]
+# A step of the job bench. Usage: scripts/ci/bench-combos-measure.sh [output directory (default: bench-out/combos)]
 # It measures the combos of rivus-bench (`BENCH_COMBOS=only make bench-flow`: benchcmp combos, with the flags of bench-flow, -numeric-taint and the calls) into
 # the output directory (combo-rows.tsv, combo-calls.tsv, combos.json, summary.md) and checks their ratchet (scripts/ci/bench-combos.sh against
 # scripts/bench/baselines/combos; in a pull request against the base's too). It is a job of its own so that the job bench-flow keeps its time: with the
