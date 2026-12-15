@@ -528,6 +528,12 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 // the way it may move the elements of a container: the steps go on through it (`/message/*/httpRequest/*`), where the rest was
 // dropped after the first field, and the whole of an object that was handed through two constructors (`CreateTask(task:
 // Task(message: ...))`) was lifted to its first field.
+//
+// The element step `[0]` goes on the same way in Dart: the elements of a list that a constructor was given stay where they are in
+// the field it keeps them in (`FsInt([FileInt(v, 20)])` holds the list at `/files` and the object at `/files/[0]/*`), the callee
+// that returns or stores them does not move them, and breaking the prefix at `[` lifted a field of an element (`/[0]/*/id`) to the
+// whole element, so that `.other` of the same object was tainted with `.id`. Where a callee does move elements (a sub-list, a copy
+// with another index) the cell is a container with a note of its own (container_element_imprecision), which this prefix does not carry.
 func (s *state) fieldPrefix(rel string) string {
 	if s.fn == nil || !isDartFunc(s.fn.ID) {
 		return fieldPrefix(rel)
@@ -541,7 +547,7 @@ func (s *state) fieldPrefix(rel string) string {
 			j += i + 1
 		}
 		seg := rel[i+1 : j]
-		if seg == "" || seg[0] == '[' || strings.ContainsAny(seg, ":.") {
+		if seg == "" || strings.ContainsAny(seg, ":.") {
 			break
 		}
 		end = j
