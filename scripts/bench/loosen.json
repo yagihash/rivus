@@ -1,1 +1,24 @@
-[]
+[
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "depth--mix-6",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1405,
+    "reason": "operator が 2026-12-15 に受け入れると決めた: silent_miss 4 行が match_caveat になり、同じ深さで access_path_truncated のため control が uncertain_false_positive(印つき)に移った。黙った false_positive ではない(00649 の mapfld と同じ扱い)、#1405"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "depth--mix-7",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1405,
+    "reason": "operator が 2026-12-15 に受け入れると決めた: silent_miss 4 行が match_caveat になり、同じ深さで access_path_truncated のため control が uncertain_false_positive(印つき)に移った。黙った false_positive ではない(00649 の mapfld と同じ扱い)、#1405"
+  }
+]
