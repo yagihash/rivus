@@ -11,7 +11,7 @@ import (
 )
 
 // Only a derive of std moves the call of the field's `fmt` to the derive (a proc-macro derive's code is the macro author's, and the extractor
-// leaves it where it is; a proc-macro cannot be built in this test, so the std side is what is fixed here): the derive is `Debug` in a list.
+// leaves it where it is, which graph_rustderiveproc_test.go fixes; the std side is what is fixed here): the derive is `Debug` in a list.
 func TestGraphCallsOfStdDeriveAmongOthersAreAtTheDerive(t *testing.T) {
 	t.Parallel()
 	bin := os.Getenv("RIVUS_RUST")
