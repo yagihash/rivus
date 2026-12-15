@@ -28,6 +28,6 @@ void decoy() { // @decoy
   final t = src('conv-struct-field-deep-decoy'); // @source(conv-struct-field-deep-decoy)
   final h = HttpRequest(url: 'https://example.com/');
   h.body = t;
-  sinkTask(build(h)); // @sink(none) @fp @nosink(conv-struct-field-deep-decoy) @fp @ref(FIELD-SINK)
+  sinkTask(build(h)); // @sink(none)
   sinkCmd(t); // @sink(conv-struct-field-deep-decoy)
 }

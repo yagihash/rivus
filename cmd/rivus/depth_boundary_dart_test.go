@@ -134,7 +134,7 @@ void decoyLevel2(HttpRequest r) {
 		{[]string{"-dep-k", "3"}, true, true, false}, // the old default
 		{nil, true, true, true},                      // the default (2): X is reported, and says that the path was cut
 		{[]string{"-dep-k", "1"}, true, true, true},
-		{[]string{"-dep-k", "6"}, true, true, false},
+		{[]string{"-dep-k", "6"}, true, false, false}, // the project's paths are one step deeper too (dartTrunc): the level-3 neighbour is told apart
 	} {
 		got := run(c.args...)
 		for name, want := range map[string]bool{"vuln": c.vuln, "decoyLevel3": c.decoyLevel3, "decoyLevel2": c.decoyLevel2} {

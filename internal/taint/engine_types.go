@@ -15,6 +15,9 @@ import (
 type Options struct {
 	// K is the maximum access path depth.
 	K int
+	// KGiven: K was chosen by the user (-k). Without it a Dart function of the project cuts its paths one step deeper than
+	// K where they have no /cap: step, and its "*" steps do not count (dartTrunc).
+	KGiven bool
 	// DepK is the access path depth of the functions of the dependencies (-dep-k): the paths are cut at DepK steps there,
 	// and at K in the functions of the project. Zero is the same as K (-dep-k 3 with the default K is the depth before
 	// the default was changed to 2). A cut path stands for everything below it, so a smaller DepK only adds flows.

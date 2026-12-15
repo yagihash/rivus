@@ -381,8 +381,7 @@ func pathHasPrefix(p, prefix string) bool {
 //   - Rust: the copies of a container's elements (`iter().cloned().collect()`) are not told apart from the elements they were
 //     copied from, and a write that is kept whole at its deep cell reaches a read of the original (false positives of
 //     elem-write and of the collections of the standard library).
-//   - Dart: a flow through a stage that holds closures that capture closures (the pipeline of the programs of rivus-bench) is
-//     found only through the cut cell, and is lost when the path is kept (match_caveat falls to uncertain_miss).
+//   - Dart: see dartTrunc; the allowance there is only for the paths without /cap: steps.
 func (s *state) freeElemSegs() int {
 	if s.isGo {
 		return maxElemSegs
@@ -391,7 +390,43 @@ func (s *state) freeElemSegs() int {
 }
 
 // trunc is pathTruncFree at the depth k of this function.
-func (s *state) trunc(p string, k int) (string, bool) { return pathTruncFree(p, k, s.freeElemSegs()) }
+//
+// In a Dart function of the project, when -k was not given, a path without /cap: steps is cut one step deeper than k
+// and its "*" steps (maxElemSegs of them) do not count (dartTrunc): the objects of Dart are pointers, so each field
+// that is read from a field has a "*" before it (`o.x.x.a` is `/x/*/x/*/a`), and at depth 3 it was cut at the second
+// field. A path with a /cap: step is cut as before: a flow through a stage that holds closures that capture closures
+// (the pipeline of the programs of rivus-bench) is found only through the cut cell, and is lost when the path is kept
+// (match_caveat falls to uncertain_miss).
+func (s *state) trunc(p string, k int) (string, bool) {
+	if s.dartDeep() && !strings.Contains(p, "/cap:") {
+		return dartTrunc(p, k+1, maxElemSegs)
+	}
+	return pathTruncFree(p, k, s.freeElemSegs())
+}
+
+// dartDeep says whether the paths of this function get the depth of dartTrunc: it is a function of the project in
+// Dart, and the depth is the default one (an explicit -k is taken as it is).
+func (s *state) dartDeep() bool {
+	return s.fn != nil && !s.fn.Dep && !s.eng.opts.KGiven && isDartFunc(s.fn.ID)
+}
+
+// dartTrunc cuts p to its first k steps, the first maxStars "*" steps not counting. "[]" counts.
+func dartTrunc(p string, k, maxStars int) (string, bool) {
+	stars, n := 0, 0
+	for i := 0; i < len(p); {
+		end := len(p)
+		if j := strings.IndexByte(p[i+1:], '/'); j >= 0 {
+			end = i + 1 + j
+		}
+		if p[i+1:end] == "*" && stars < maxStars {
+			stars++
+		} else if n++; n > k {
+			return p[:i], true
+		}
+		i = end
+	}
+	return p, false
+}
 
 // elemHeld is the path that a read below a whole cell has when the cell holds the elements of a container, not a copy of it.
 // A model that puts what is added to a container (a list, a stream controller) into the container as a whole writes the element p

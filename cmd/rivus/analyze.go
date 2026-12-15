@@ -90,6 +90,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	}
 	opts := taint.DefaultOptions()
 	opts.K = o.k
+	opts.KGiven = o.kSet
 	opts.DepK = o.depDepth()
 	opts.Timeout = o.timeout
 	opts.FuncTimeout = o.funcTimeout

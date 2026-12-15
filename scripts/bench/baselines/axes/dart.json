@@ -267,7 +267,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "depth--elel-4": {
@@ -276,7 +276,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "depth--elfld-1": {
@@ -294,7 +294,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "depth--elfld-3": {
@@ -303,7 +303,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "depth--elfld-4": {
@@ -346,18 +346,18 @@
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
-        "match_caveat": 2,
-        "control_ok": 0
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
       }
     },
     "depth--fld-4": {
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
-        "match_caveat": 2,
-        "control_ok": 0
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
       }
     },
     "depth--fld-5": {
@@ -384,7 +384,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "depth--mapfld-3": {
@@ -393,7 +393,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "depth--mapfld-4": {
