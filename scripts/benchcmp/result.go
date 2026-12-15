@@ -286,7 +286,7 @@ func (r *Result) foundKinds(t Truth) (reported bool, kinds []string) {
 }
 
 // same says whether the place p that rivus reported is the place t of the ground truth. With the Source of the fixture p is already turned into the
-// place of the truth, and the columns are compared (when the truth has one). Without it (Dart) the column of rivus is not the one of the truth, so the
+// place of the truth, and the columns are compared (when the truth has one). Without it (Dart, Rust) the column of rivus is not the one of the truth, so the
 // expected column (colOf) is compared when the place has one, and the line alone when it has not: a row with two sources on a line is not mixed up
 // with the finding of the other, and a row that has no column to go by is compared as before.
 func (r *Result) same(p, t Pos) bool {
