@@ -349,16 +349,17 @@ func elemSegLocs(base []Loc, k int) []Loc {
 // arrays, the slices and the lists it was given (a sort, a list's insert or removeAt): what a constant index names in them (a
 // "[k]") may now be at any index. The taint of each is put to "[]" as well, where a read of any element, and of any "[k]",
 // finds it.
+//
+// The mix is kept whole on purpose, also for Dart's `removeAt(k)`: only the elements from k on move, so the elements before k could
+// stay in their cells. But then the result of `[a, b].removeAt(1)` also reaches `a` ("then also reaches `a`" here means the whole mix:
+// a write through the result is seen by a read of `a`), because the copy to "[]" is seen by every "[k]". Narrowing the mix to the
+// elements from k on needs a proof that the ones before k do not move and that no read is missed (silent_miss); until then the
+// over-approximation stays.
 func (s *state) mixElems(cc *callCtx) {
 	for _, v := range cc.argv() {
 		s.mixElemsOf(v, cc.sym, cc.in)
 	}
 }
-
-// The mix is kept whole on purpose, also for Dart's `removeAt(k)`: only the elements from k on move, so the elements before k could stay
-// in their cells, but the result of `[a, b].removeAt(1)` then also reaches `a` (a write through it is seen by a read of `a`), because the
-// copy to "[]" is seen by every "[k]". Narrowing the mix to the elements from k on needs a proof that the ones before k do not move
-// and that no read is missed (silent_miss); until then the over-approximation stays.
 
 // mixElemsOf is mixElems for one value. A value that is a parameter of this function has no "[k]" cell here (they are the
 // caller's): it is said in the summary (Summary.ReorderedParams) and the callers do it.

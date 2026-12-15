@@ -118,7 +118,9 @@ func (s *state) dropIncoming(in *sg.Instr, src []Loc, alias map[Loc]bool) func()
 	}
 }
 
-// quietBetween reports whether k is before r in one block, with no call and no store between them.
+// quietBetween reports whether k is before r in one block, with no call and no write between them. A write is what mayWrite says: a
+// store of any kind, and also an instruction that makes a closure (it may write what it closes over later) or one that rivus does not
+// model (OpUnsupported).
 func quietBetween(k, r *sg.Instr) bool {
 	if k.Block != r.Block || k.Index >= r.Index {
 		return false

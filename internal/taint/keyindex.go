@@ -31,9 +31,9 @@ import (
 // writing of a key that is not known stay "[]", which is every cell of the keys (segCompat).
 //
 // What it relies on, as the keys of a map do: the key field of an element is not written after the element is made (a write
-// would move the element to another key; a store `X[i].k = ..` found anywhere in the program gives the cells up: dropKeyWrites), and one key is one cell, so two elements with the same key are in one cell (more than
-// the truth, never less). Go only; a search that has another shape (a range with an index that is changed, a search by a
-// function value, the element itself as the key) is not one.
+// would move the element to another key; a store `X[i].k = ..` found anywhere in the program gives the cells up: dropKeyWrites), and
+// one key is one cell, so two elements with the same key are in one cell (more than the truth, never less). Go only; a search that
+// has another shape (a range with an index that is changed, a search by a function value, the element itself as the key) is not one.
 //
 // Rust has no such search on purpose: the rivus-bench row `lookup--constkey` (a `get` and a `set` over a Vec of slots, a
 // comparison `slots[i].k == k` and the value returned in one shape) stays as it is. The cells of the elements that this file makes

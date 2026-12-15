@@ -620,7 +620,9 @@ func (s *state) calleeHasBody(cc *callCtx) bool {
 // elemViews are the places that a container's elements are found at, for a flow that keeps the shape of what it
 // moves (Flow.KeepShape): below the "*" step, below the step of an item that an iterator over it handed out
 // ("Some.0/*", where a write through `for p in v.iter_mut()` is kept), below the value of a pair ("1/*"), and the container itself (a write through
-// the result of IndexMut::index_mut is the same storage as the container, with no step of its own). Each is
+// the result of IndexMut::index_mut is the same storage as the container, with no step of its own), below the payload of an Option or a
+// Result ("Some.0", "Ok.0": its fields are the fields of the result, with no step of the wrapper), and below a stored element ("[]").
+// Every model with keep_shape gets them (unwrap, expect, borrow, lock, ...), not one model. Each is
 // copied to the root of the result, so that a field of the element is a field of the result.
 //
 // "1/*" is the value of the pair (key, value) that std::collections::HashMap::iter_mut hands out: the pair's field 1, then the
@@ -630,7 +632,6 @@ func elemViews(locs []Loc) []Loc {
 	out := append([]Loc(nil), locs...)
 	out = append(out, suffix(locs, "*")...)
 	out = append(out, suffix(locs, "Some.0/*")...)
-	// the payload of an Option or a Result that `unwrap` and `expect` open: its fields are the fields of the result, with no step of the wrapper
 	out = append(out, suffix(locs, "Some.0")...)
 	out = append(out, suffix(locs, "Ok.0")...)
 	// the value of an entry that a map's iterator hands out as a pair (`for_each(|e| e.1.g = ..)` on iter_mut)
