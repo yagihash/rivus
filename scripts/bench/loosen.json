@@ -53,5 +53,16 @@
     "to": 0,
     "pr": 1429,
     "reason": "operator が 2026-12-15 に承認した(#1417 と同じ扱い): string の添字の読み(String::clone)にも container_element_imprecision の印が付き、string の 1 行が match から match_caveat に動いた(同じ行の false_positive も 1 から 0 に減った)、#1429"
+  },
+  {
+    "file": "std/rust.json",
+    "lang": "rust",
+    "program": "collections",
+    "side": "whole",
+    "metric": "match",
+    "from": 25,
+    "to": 23,
+    "pr": 1429,
+    "reason": "string の添字の読みに container_element_imprecision の印が付き、2 行が match から match_caveat に動いた。同じ印で encoding の false_positive 2 行が uncertain_false_positive に動いた。silent_miss は増えない。operator が 2026-12-15 に承認した、#1429"
   }
 ]
