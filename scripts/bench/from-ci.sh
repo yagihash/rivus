@@ -2,7 +2,7 @@
 # Rewrite the baselines of scripts/bench/ with the numbers a run of CI measured, so that a difference between this machine and CI is fixed in one round.
 # Usage: scripts/bench/from-ci.sh <run-id> [lang,lang,...]      (downloads the artifacts of the run with `gh run download`)
 #        scripts/bench/from-ci.sh -d <directory of artifacts> [lang,...]   (a directory that already holds them, one directory per artifact)
-# The artifacts are those of scripts/ci/pages-merge.sh (bench-flow-<lang>, bench-flow-default-<lang>-rows and bench-flow-default-<lang>-<dir>, bench-combos-<lang>-<dir>, bench-programs-<lang>, bench-axes-<lang>, bench-std-<lang>, and bench-codegen-<lang>, which Pages downloads with the others but does not read;
+# The artifacts are those of scripts/ci/pages-merge.sh (bench-flow-<lang>, bench-flow-default-<lang>-rows and bench-flow-default-<lang>-<dir>, bench-combos-<lang>-<dir>, bench-programs-<lang>, bench-axes-<lang>, bench-std-<lang> and bench-codegen-<lang>;
 # the list of their names is scripts/ci/pages-artifacts.sh's, and an artifact of it that the download lacks fails the run, never skipped);
 # ci.yml keeps them for a pull request too. The languages are those that have a bench-flow-<lang> artifact (go, dart, rust) unless they are given.
 #
