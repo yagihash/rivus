@@ -9,6 +9,18 @@ import (
 
 // pruneLangs are the languages whose branches PruneConstBranches cuts. A language is added here after its fixtures have
 // been checked (Rust is not in it).
+//
+// Rust is left out on purpose, and what it costs is known: a `match` of a string literal against string literals
+// (`match "beta" { "alpha" => alpha_int(c), "beta" => beta_int(c), .. }`, what the dispatch fixtures of rivus-bench's
+// codegen set write inside a macro) is lowered by the Rust extractor to `str::eq(scrutinee, pattern)` and a branch on its
+// result. The scrutinee is a string constant, but the pattern operand is written as a const of kind nil (lower.rs `constant`
+// does not read it), and the condition is a call result, not a comparison of constants. So no arm is cut: the arm that cannot
+// run is analysed, the control of each dispatch row (`get!(c, "beta")` that reads `c.alpha` in the arm of "alpha") is a
+// false_positive, and the call of the arm that cannot run is an `extra` calls row where `#[collapse_debuginfo(yes)]` puts both
+// calls at the site of the macro call. Cutting them needs the extractor to write the pattern constant, a fold of `str::eq` of
+// two constants here, and Rust in this list with its fixtures checked: a change of the extractor and of the number of findings
+// of every Rust program, not a small one. Go's and Dart's dispatch have no such row: their dispatch is a function that gets the
+// constant as an argument (funcspec_const.go).
 var pruneLangs = map[Lang]bool{LangGo: true, LangDart: true}
 
 // PruneConstBranches returns the function with each branch whose condition is a constant turned into a jump to the side
