@@ -75,4 +75,11 @@ fn decoy() { // @decoy
     }
     m::sink_cmd(&u["a"].v); // @sink(none)
     m::sink_sql(&t["a"].v); // @sink(cont-ptr-btree-mut-decoy)
+    let mut t2 = table();
+    let u2 = table();
+    for (_, p) in t2.iter_mut() {
+        p.v = m::src("cont-ptr-btree-mut-decoy2"); // @source(cont-ptr-btree-mut-decoy2)
+    }
+    m::sink_cmd(&u2["a"].v); // @sink(none)
+    m::sink_sql(&t2["a"].v); // @sink(cont-ptr-btree-mut-decoy2)
 }
