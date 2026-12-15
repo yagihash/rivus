@@ -52,7 +52,7 @@ func TestDartObjectsThroughAContainerKeepTheirFields(t *testing.T) {
 	}
 	// a deeper limit keeps the joined path of the stream's element whole, where the default cuts it: the read finds the element's
 	// fields at either
-	for _, flags := range [][]string{nil, {"-numeric-taint"}, {"-k", "4"}, {"-k", "6", "-numeric-taint"}, {"-k", "8"}} {
+	for _, flags := range [][]string{nil, {"-numeric-taint"}, {"-k", "4"}, {"-k", "5"}, {"-k", "6", "-numeric-taint"}, {"-k", "8"}} {
 		args := append([]string{"analyze", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml")}, flags...)
 		c := exec.Command(binary, args...)
 		c.Dir = dir
@@ -68,12 +68,18 @@ func TestDartObjectsThroughAContainerKeepTheirFields(t *testing.T) {
 		for _, f := range rep.Findings {
 			seen[f.Source.Func[strings.LastIndex(f.Source.Func, "#")+1:]] = true
 		}
-		for _, n := range []string{"listStreamTopicF", "listStreamOtherF", "listListTopicF", "localStreamTopicF"} {
+		for _, n := range []string{"listStreamTopicF", "listStreamOtherF", "listListTopicF", "localStreamTopicF", "nestedListTopicF", "nestedStreamTopicF"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
 			}
 		}
-		for _, n := range []string{"listStreamTopicC", "listStreamOtherC", "listListTopicC"} {
+		// the elements are containers (a list of lists): from depth 5 the read's path is not cut, so the held path of elemHeld
+		// adds no path that the other field matches; below it the limit itself joins the two fields (also without elemHeld)
+		controls := []string{"listStreamTopicC", "listStreamOtherC", "listListTopicC"}
+		if len(flags) >= 2 && flags[0] == "-k" && flags[1] != "4" {
+			controls = append(controls, "nestedListTopicC", "nestedStreamTopicC")
+		}
+		for _, n := range controls {
 			if seen[n] {
 				t.Errorf("%v: %s: a finding where nothing flows", flags, n)
 			}

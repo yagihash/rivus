@@ -90,6 +90,10 @@ func TestElemHeld(t *testing.T) {
 		{"/f", "/[]/topic", ""},                 // the held path is not an element
 		{"", "/[]/topic", ""},                   // the whole parameter
 		{"/[]/*/f", "/[]/topic", ""},            // an element's field
+		// the element is a container too (a list of lists): the inner list's own `[]` and `*` steps stay, once each
+		{"/[]/*", "/[]/*/[]/*/topic", "/[]/*/[]/*/topic"},
+		{"/[]/*", "/[]/*/[]/topic", "/[]/*/[]/topic"},
+		{"/[]/*/[]/*", "/[]/*/[]/topic", "/[]/*/[]/*/[]/topic"}, // the inner list held in a list of lists: its own `[]` stays
 	} {
 		got, ok := elemHeld(tc.p, tc.rest)
 		if (tc.want != "") != ok || got != tc.want {
