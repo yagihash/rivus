@@ -54,9 +54,9 @@ PIN3=${PIN3:-"
   TestDeterministicGlobalWriters:2 TestDeterministicLargeSCC:1 TestGoGraphKeepsFindingPaths:2 TestGraphIgnoresWhatWasNotRead:1
   TestGraphIsStaleForAnotherRivus:1 TestGraphSitesAreTheSitesOfTheSitesCommand:1 TestIRInputHasNoTargetUnlessDirIsGiven:1
   TestIRSpillReadFailureStopsTheRun:0 TestIRSpillRoundTripPrograms:0 TestMajorWildcardRowMeetsEveryMajor:0
-  TestMaxMemoryKeepsResult:0 TestMemoryLimitExceededKeepsResult:2 TestMemoryLimitExceededReport:2
+  TestMaxMemoryKeepsResult:2 TestMemoryLimitExceededKeepsResult:2 TestMemoryLimitExceededReport:2
   TestModelsCoverageStubsLoseNoFinding:0 TestNarrowedRunIsTheSameEveryTime:1 TestNoBuiltinSourcesSinks:2
-  TestNoBuiltinSourcesSinksSites:1 TestPassStatsChangeNothing:2 TestPassStatsSummarySizes:0 TestScaleSynth:1
+  TestNoBuiltinSourcesSinksSites:1 TestPassStatsChangeNothing:2 TestPassStatsSummarySizes:1 TestScaleSynth:1
   TestSitesCommandAgreesWithAnalyze:0 TestSkillExamples:1 TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers:2
   TestWidenedOutputStepNoteOrder:0 TestZooExecGo:2 TestZooGo:0 TestZooMarkIndependent:1 TestZooPkgGo:1
   TestRustExtractorSaysItsSourceHash:0"}
