@@ -52,6 +52,26 @@ func (r *Rules) AliasArgs() (map[string]int, error) {
 	return out, err0
 }
 
+// AliasValueCells gives the symbols whose alias flow names the cell of the values of a map (`arg0[]`): the result is the same storage as
+// that cell of the argument, not as the whole argument (the keys stay out of it). The analysis reads it from here, so that no symbol is
+// decided by its name; an alias flow of any other cell is refused by validation.
+func (r *Rules) AliasValueCells() map[string]bool {
+	out := map[string]bool{}
+	for sym, ps := range r.Propagators {
+		for _, p := range ps {
+			for _, f := range p.Flows {
+				if !f.Alias {
+					continue
+				}
+				if sel, err := ParseSource(f.From); err == nil && sel.Kind == SelArg && sel.Cell == "[]" && sel.KeyArg == 0 {
+					out[sym] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
 // SharedFields gives, for the functions whose model has shared_fields, the names of the result's fields that are the
 // same memory (Propagator.SharedFields), by symbol.
 func (r *Rules) SharedFields() map[string]map[string]bool {

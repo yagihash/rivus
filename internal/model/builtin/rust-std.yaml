@@ -45,11 +45,13 @@ propagators:
     flows: [{from: args, to: result, alias: true}]
   # A type of the project that implements Deref says what its deref returns (`&self.0`: one field of it): the body is read, and the
   # model, which would hand the whole of the argument to the result, is left to the types of std (Box, Rc, String) that have none.
+  # keep_shape for Deref, DerefMut, RefCell::borrow and borrow_mut: an `Rc<RefCell<T>>` is read through all of them, and a field that was written
+  # must not be read back as another field of the same object (what a container of `Rc<RefCell<T>>` holds, written through `borrow_mut`)
   - symbol: std::ops::Deref::deref
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
     flows_unless_body: true
   - symbol: std::ops::DerefMut::deref_mut
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
     flows_unless_body: true
   - symbol: std::convert::AsRef::as_ref
     flows: [{from: args, to: result}]
@@ -105,9 +107,9 @@ propagators:
   - symbol: std::sync::Mutex::new
     flows: [{from: args, to: result}]
   - symbol: std::cell::RefCell::borrow
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::cell::RefCell::borrow_mut
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::sync::Mutex::lock
     flows: [{from: args, to: result, alias: true}]
   - symbol: std::sync::Mutex::try_lock
@@ -303,8 +305,10 @@ propagators:
     calls: [{fn: arg1, with: [arg0], ret: result0}]
   - symbol: std::iter::Iterator::peekable
     flows: [{from: args, to: result}]
+  # an iterator over a shared reference (`iter`, a loop over `&v`) hands out references to objects that may be cells (`Rc<RefCell<T>>`), written
+  # through `borrow_mut`: the element is the object of the container, so the result is the same storage as the argument
   - symbol: std::iter::IntoIterator::into_iter
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, alias: true}]
   - symbol: '<&mut std::vec::Vec as std::iter::IntoIterator>::into_iter'
     flows: [{from: args, to: result, alias: true}]
   - symbol: '<&mut [_] as std::iter::IntoIterator>::into_iter'
@@ -353,8 +357,9 @@ propagators:
     flows: [{from: "arg0[arg1]", to: result}]
   - symbol: std::collections::HashMap::remove
     flows: [{from: "arg0[arg1]", to: result}]
+  # the values are shared with the map (a `RefCell` among them is written through the view), the keys are not part of it
   - symbol: std::collections::HashMap::values
-    flows: [{from: "arg0[]", to: result}]
+    flows: [{from: "arg0[]", to: result, alias: true}]
   - symbol: std::collections::HashMap::keys
     flows: [{from: "arg0[k]", to: result}]
   - symbol: std::collections::HashMap::iter
@@ -364,7 +369,7 @@ propagators:
   - symbol: std::collections::HashMap::new
     flows: [{from: args, to: result}]
   - symbol: std::slice::iter
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, alias: true}]
   - symbol: std::slice::first
     flows: [{from: args, to: result}]
   - symbol: std::slice::last
