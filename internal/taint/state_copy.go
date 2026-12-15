@@ -25,6 +25,9 @@ func (s *state) copyLocFiltered(src, dst Loc, w func(f found) *why, withParams b
 		if s.order != nil && s.unseenAtRead(f) {
 			continue
 		}
+		if s.isDroppedSeed(src, f) {
+			continue
+		}
 		if !withParams && f.E.Kind == Param {
 			continue
 		}
