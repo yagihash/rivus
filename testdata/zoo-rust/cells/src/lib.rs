@@ -50,6 +50,7 @@ pub mod cont {
     pub mod ptr_range_map;
     pub mod ptr_index_slice;
     pub mod ptr_iter_enumerate;
+    pub mod ptr_iter_pairmap;
     pub mod ptr_range_array;
     pub mod ptr_range_slice;
     pub mod ptr_type_switch;
