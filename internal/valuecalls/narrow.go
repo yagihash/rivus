@@ -204,7 +204,7 @@ func narrowCalls(r *resolver) {
 	if n.closed {
 		n.linked = linkedCrates(r.src)
 	}
-	var calls, boxed []*callSite
+	var calls, fnCalls, boxed []*callSite
 	ir.Walk(r.src, func(ref ir.Ref, f *ir.Func) {
 		for bi := range f.Blocks {
 			for ii := range f.Blocks[bi].Instrs {
@@ -217,8 +217,11 @@ func narrowCalls(r *resolver) {
 						n.inCands[c] = true
 					}
 				}
-				if in.Op == ir.OpCall && isFnCall(in.Callee) && len(in.Args) > 0 && len(in.Callee.Candidates) > 1 {
-					calls = append(calls, &callSite{ref, bi, ii})
+				if in.Op == ir.OpCall && isFnCall(in.Callee) && len(in.Args) > 0 {
+					fnCalls = append(fnCalls, &callSite{ref, bi, ii})
+					if len(in.Callee.Candidates) > 1 {
+						calls = append(calls, &callSite{ref, bi, ii})
+					}
 				}
 				if in.Op == ir.OpCall && isBoxedFnCall(in.Callee) && len(in.Args) > 0 {
 					boxed = append(boxed, &callSite{ref, bi, ii})
@@ -259,6 +262,8 @@ func narrowCalls(r *resolver) {
 		}
 		ir.Update(r.src, d.site.ref, fn, d.site.b, d.site.i)
 	}
+	// the narrowing above needs all the callers; the closures that were given to a function of another crate need only those that are read
+	n.extendCalls(fnCalls)
 	n.resolveBoxedCalls(boxed)
 	prog.Narrowing = &n.stats
 }
@@ -282,6 +287,10 @@ type trace struct {
 	// that the loop takes out (`for (name, h) in self.hs.iter_mut()`), so the values are those stored to that field of
 	// every pair that was pushed. Empty: the elements themselves.
 	proj string
+	// lenient: a function whose callers are not all known is walked through the callers that are read. What is found is then a
+	// part of what can flow here (the callers that are not read may pass others), which is enough to name the closures that
+	// were given, and not to narrow the candidates.
+	lenient bool
 }
 
 // narrowSeen is a value that the walk has been to, and the parameter of the home function it went through: the
@@ -360,6 +369,77 @@ func (n *narrower) decide(c *callSite, in *ir.Instr) (*narrowing, string) {
 		}
 	}
 	return &narrowing{site: *c, keep: keep, basis: t.basis, from: from, param: param, same: len(keep) == len(in.Callee.Candidates)}, ""
+}
+
+// extendCalls adds to the candidates of a call of a closure the closures of another crate that were given to the function that
+// holds it (`zoo_dep::wrap_fn(|s| s)`, whose `f(s)` is in the crate of `wrap_fn`, and so is the call). The extractor lists the
+// closures of the crate that it reads, one crate at a time, so the closure of the project is not among them and the call has no
+// way to reach it. The closures that the callers that are read pass there are the ones that can be the callee: only these are added
+// (a type that matches would add the closures of the project that were never given to the function).
+//
+// Nothing is added when the walk cannot follow the receiver to the end, or when more than ir.NarrowOriginMost closures reach it: a
+// closure that is not named is not guessed at. A closure of the crate of the call is not added either: the extractor lists those (the
+// ones it left out are the ones whose types it could not tell, which stay out as they did).
+func (n *narrower) extendCalls(calls []*callSite) {
+	for _, c := range calls {
+		fn := n.r.fn(c.ref)
+		in := &fn.Blocks[c.b].Instrs[c.i]
+		add, via := n.givenFromOtherCrates(c, in)
+		if len(add) == 0 {
+			continue
+		}
+		in.Callee.Candidates = append(in.Callee.Candidates, add...)
+		sort.Slice(in.Callee.Candidates, func(i, j int) bool { return in.Callee.Candidates[i] < in.Callee.Candidates[j] })
+		for id, p := range via {
+			if in.Callee.CandParam == nil {
+				in.Callee.CandParam = map[ir.FuncID]int{}
+			}
+			in.Callee.CandParam[id] = p
+		}
+		n.stats.Extended++
+		ir.Update(n.r.src, c.ref, fn, c.b, c.i)
+	}
+}
+
+// givenFromOtherCrates are the closures that the callers that are read pass to the receiver of the call, that its candidates do not
+// list and that are of another crate than the function that holds it, with the parameter of the home function that each is given as
+// (when every way to it goes through one).
+func (n *narrower) givenFromOtherCrates(c *callSite, in *ir.Instr) ([]ir.FuncID, map[ir.FuncID]int) {
+	cfn := n.r.fn(c.ref)
+	// the call is in a closure: the function that returned it made many of them, one function for all, and what each was given is
+	// not told apart (a candidate of the function would reach the call of every closure it made)
+	if ir.IsClosureID(string(cfn.ID)) {
+		return nil, nil
+	}
+	form := n.r.form(cfn)
+	if form == nil {
+		return nil, nil
+	}
+	t := &trace{n: n, found: map[ir.FuncID]bool{}, seen: map[narrowSeen]bool{}, home: cfn, cur: -1, via: map[ir.FuncID]int{}, lenient: true}
+	t.origins(cfn, form.Operand(c.b, c.i, 0), 0)
+	if t.fail != "" || len(t.found) > ir.NarrowOriginMost {
+		return nil, nil
+	}
+	listed := make(map[ir.FuncID]bool, len(in.Callee.Candidates))
+	for _, id := range in.Callee.Candidates {
+		listed[id] = true
+	}
+	home := crateOf(string(cfn.ID))
+	var add []ir.FuncID
+	via := map[ir.FuncID]int{}
+	for id := range t.found {
+		if listed[id] || !ir.IsClosureID(string(id)) || crateOf(string(id)) == home {
+			continue
+		}
+		if _, ok := n.r.src.Lookup(id); !ok {
+			continue
+		}
+		add = append(add, id)
+		if p, ok := t.via[id]; ok && p >= 0 {
+			via[id] = p
+		}
+	}
+	return add, via
 }
 
 func dedup(s []string) []string {
@@ -855,6 +935,8 @@ func (t *trace) param(f *ir.Func, idx, depth int) {
 	case f.Private:
 	case n.closed && n.linked[crateOf(string(f.ID))]:
 		t.basis = ir.BasisClosedWorldEntry
+	case t.lenient:
+		// the callers that are read, though others may exist (see lenient)
 	default:
 		t.stop(notOpen)
 		return
