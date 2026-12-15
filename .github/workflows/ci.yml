@@ -66,6 +66,8 @@ jobs:
       bench_groups: ${{ steps.bench.outputs.bench_groups }}
       bench_default_groups: ${{ steps.bench.outputs.bench_default_groups }}
       bench_flow_default: ${{ steps.bench.outputs.bench_flow_default }}
+      bench_combos: ${{ steps.bench.outputs.bench_combos }}
+      script_tests: ${{ steps.bench.outputs.script_tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -314,9 +316,14 @@ jobs:
         run: scripts/ci/go-packages.sh shard-check
       # The tests of the scripts of scripts/ci (release-pr, pages-build, history-check, split-check ...). They were a job of their own (script-tests);
       # here the setup runs once. fetch-depth: 0 above gives the merge base with origin/main for the checks that compare with the base.
+      # In a pull request only when it changes scripts/**, Makefile, make/** or .github/workflows/** (script_tests of scripts/ci/bench-langs.sh); a push to main always.
       - name: Test the scripts of scripts/ci (release-pr, pages-build, history-check, split-check)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.script_tests == 'true' }}
         run: scripts/ci/script-tests.sh
+      # The two tests that read cmd, internal and testdata (split-check_test.sh, bench-langs-select_test.sh) still run in a pull request that skips the step above.
+      - name: Test the guards that read the code (split-check, bench-langs-select)
+        if: ${{ !cancelled() && needs.changes.outputs.script_tests != 'true' }}
+        run: scripts/ci/script-tests.sh guards
       - name: Save the build cache
         if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gobuild.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

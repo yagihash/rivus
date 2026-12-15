@@ -4,7 +4,7 @@
 #        scripts/bench/from-ci.sh -d <directory of artifacts> [lang,...]   (a directory that already holds them, one directory per artifact)
 # The artifacts are those of scripts/ci/pages-merge.sh (bench-flow-<lang>, bench-flow-default-<lang>-rows and bench-flow-default-<lang>-<dir>, bench-combos-<lang>-<dir>, bench-programs-<lang>, bench-axes-<lang>, bench-std-<lang> and bench-codegen-<lang>;
 # the list of their names is scripts/ci/pages-artifacts.sh's, and an artifact of it that the download lacks fails the run, never skipped);
-# ci.yml keeps them for a pull request too. The languages are those that have a bench-flow-<lang> artifact (go, dart, rust) unless they are given.
+# ci.yml keeps them for a pull request too, except the combos and the default flags, which a pull request measures only when it changes them (the run of main has all). The languages are those that have a bench-flow-<lang> artifact (go, dart, rust) unless they are given.
 #
 # It writes with the same `-update` of benchcmp that `make bench-baseline` and the like use (every field is rewritten from the measured counts; a language that is not
 # measured is kept), into a copy first. The ratchet is not changed: the copy is checked against the baseline of the base of the pull request (the merge base with
@@ -60,6 +60,13 @@ fi
 # baselines/flow-default and the flow_default side of combos, so say that instead of "the artifact is missing".
 if ! compgen -G "$dl_dir/bench-flow-default-*" >/dev/null; then
   die "the run has no bench-flow-default-* artifact: a pull request does not measure the default flags unless it changes that measurement. Use a run of main or a run by hand (workflow_dispatch)"
+fi
+
+# The combos (bench-combos-<lang>-<dir>) run in a pull request only when it changes their baselines or what measures them (bench_combos of scripts/ci/bench-langs.sh); a push to main
+# always measures them. So a pull request that writes baselines/combos has them; a pull request that writes only flow-default does not, and takes the combos from a run of main (or
+# a run by hand), which holds both. Say that instead of "the artifact is missing".
+if ! compgen -G "$dl_dir/bench-combos-*" >/dev/null; then
+  die "the run has no bench-combos-* artifact: a pull request does not measure the combos unless it changes scripts/bench/baselines/combos, scripts/benchcmp, scripts/ci/bench-combos*.sh or scripts/ci/combo-dirs.sh. Use a run of main or a run by hand (workflow_dispatch)"
 fi
 
 # every artifact the run keeps for these languages (the list of pages-artifacts.sh; the scale watch is not a baseline) must be there: a name that does not fit fails, it is not skipped

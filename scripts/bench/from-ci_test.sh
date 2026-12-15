@@ -4,9 +4,13 @@
 source "$(dirname "$0")/../ci/lib.sh"
 t=$(mktemp -d "$TMP_DIR/from-ci-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
-mkdir -p "$t/a/bench-flow-go" "$t/a/bench-flow-default-go-rows" "$t/b"
+mkdir -p "$t/a/bench-flow-go" "$t/a/bench-flow-default-go-rows" "$t/a/bench-combos-go-arg" "$t/b"
+# a run without combos (a pull request that does not change them) is told so
+mkdir -p "$t/c/bench-flow-go" "$t/c/bench-flow-default-go-rows"
 mkdir -p "$t/base/flow"
 echo '{}' >"$t/base/flow/go.json"
+if FROM_CI_BASELINES="$t/base" scripts/bench/from-ci.sh -d "$t/c" go >"$t/out" 2>&1; then die "from-ci.sh passed for a run without combos"; fi
+grep -q 'bench-combos-\* artifact' "$t/out" || die "no word on the combos: $(cat "$t/out")"
 # the run kept a language's first artifact only: the others are missing
 if FROM_CI_BASELINES="$t/base" scripts/bench/from-ci.sh -d "$t/a" go >"$t/out" 2>&1; then die "from-ci.sh passed for a run with missing artifacts"; fi
 grep -q 'is not in' "$t/out" || die "the failure does not name the missing artifact: $(cat "$t/out")"

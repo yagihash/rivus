@@ -45,7 +45,9 @@ want '[]' README.md extractor/dart/README.md
 [ "$(scripts/ci/bench-langs.sh --all </dev/null | sed -n 's/^bench_langs=//p')" = '["go","dart","rust"]' ] || die "--all did not run every language"
 # the combos: the groups of directions of combo-dirs.sh for the selected languages only
 c=$(printf 'extractor/dart/a.dart\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')
-[ "$c" = '[{"lang":"dart","flow":true,"small":true,"std":true,"dirs":"arg"},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"dyn ret nest"},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"xmod async"}]' ] || die "groups: $c"
+[ "$c" = '[{"lang":"dart","flow":true,"small":true,"std":true,"dirs":""}]' ] || die "groups: $c"
+c=$(printf 'extractor/dart/a.dart\nscripts/ci/combo-dirs.sh\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')
+case "$c" in *'"dirs":"arg"},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"dyn ret nest"},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"xmod async"}'*) ;; *) die "groups with combos: $c" ;; esac
 [ "$(printf 'README.md\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')" = '[]' ] || die "groups of no language"
 # bench_flow_default: false in a pull request unless it changes that measurement; always true for --all and for an empty list
 fd() { printf '%s\n' "$@" | scripts/ci/bench-langs.sh | sed -n 's/^bench_flow_default=//p'; }
@@ -102,3 +104,25 @@ rm -rf "$mut"
 case "${r#* }" in *"->"*) ;; *) die "the import check did not fail on a broken list: $r" ;; esac
 echo "bench-langs-select_test: broken list caught: ${r#* }" >&2
 echo "bench-langs-select_test: ok" >&2
+# bench_combos and script_tests: a pull request runs the combos only for their baselines and what measures them, the shell tests only for scripts/**, Makefile, make/**, workflows
+ky() { local k=$1; shift; printf '%s\n' "$@" | scripts/ci/bench-langs.sh | sed -n "s/^$k=//p"; }
+for p in scripts/bench/baselines/combos/go.json scripts/benchcmp/run.go scripts/ci/bench-combos.sh scripts/ci/bench-combos-measure.sh scripts/ci/combo-dirs.sh; do
+  [ "$(ky bench_combos README.md "$p")" = true ] || die "$p did not run the combos"
+done
+for p in README.md internal/taint/x.go extractor/dart/a.dart scripts/bench/baselines/flow-default/go.json scripts/ci/bench-flow-default.sh scripts/benchcmp/doc.go .github/workflows/ci.yml; do
+  [ "$(ky bench_combos "$p")" = false ] || die "$p ran the combos"
+done
+# without the combos a job of the groups keeps flow, small and std, and a job of combos only is dropped
+c=$(printf 'internal/taint/x.go\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')
+case "$c" in *'"dirs":"a'* | *'"dirs":"d'* | *'"dirs":"r'* | *'"dirs":"x'* | *'"dirs":"n'*) die "a pull request without combos has directions: $c" ;; esac
+[ "$(grep -o '"lang"' <<<"$c" | wc -l | tr -d ' ')" = 4 ] || die "jobs without the combos: $c"
+for p in scripts/ci/x.sh Makefile make/30-bench.mk .github/workflows/ci.yml; do
+  [ "$(ky script_tests "$p")" = true ] || die "$p did not run the script tests"
+done
+for p in README.md internal/taint/x.go cmd/rivus/main.go extractor/dart/a.dart testdata/go/x.go skills/x/SKILL.md; do
+  [ "$(ky script_tests "$p")" = false ] || die "$p ran the script tests"
+done
+for k in bench_combos script_tests; do
+  [ "$(scripts/ci/bench-langs.sh --all </dev/null | sed -n "s/^$k=//p")" = true ] || die "--all did not run $k"
+  [ "$(scripts/ci/bench-langs.sh </dev/null | sed -n "s/^$k=//p")" = true ] || die "an empty list did not run $k"
+done
