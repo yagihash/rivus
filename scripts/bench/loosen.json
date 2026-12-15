@@ -31,5 +31,27 @@
     "to": 0,
     "pr": 1421,
     "reason": "elel-4 の flow の黙った silent_miss を直した結果、control も印つき(uncertain_false_positive・container_element_imprecision)になる。Go・Dart が #1415 で operator に受け入れられた形と同じ。黙った誤りではない、#1421"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "depth--elel-2",
+    "side": "flow",
+    "metric": "match",
+    "from": 1,
+    "to": 0,
+    "pr": 1429,
+    "reason": "operator が 2026-12-15 に承認した(#1417 と同じ扱い): string の添字の読み(String::clone)にも container_element_imprecision の印が付き、string の 1 行が match から match_caveat に動いた(同じ行の false_positive も 1 から 0 に減った)、#1429"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "lookup--fifo",
+    "side": "flow",
+    "metric": "match",
+    "from": 1,
+    "to": 0,
+    "pr": 1429,
+    "reason": "operator が 2026-12-15 に承認した(#1417 と同じ扱い): string の添字の読み(String::clone)にも container_element_imprecision の印が付き、string の 1 行が match から match_caveat に動いた(同じ行の false_positive も 1 から 0 に減った)、#1429"
   }
 ]
