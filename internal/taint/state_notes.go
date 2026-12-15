@@ -124,18 +124,20 @@ func (s *state) withContainerNoteBy(w *why, read, from, to string, isElem func(s
 // that the result is the storage of the container it was given, whole: which element the index names is not known, so what is read
 // is any element of it. Where the cells below hold the elements apart ("[k]", elemidx.go), that is a read of any element that finds
 // them: a union of the elements, which has the container_element_imprecision note (withContainerNote has it for a read of "[]").
+// A Vec is read through the model too, and is written whole (`push`, `vec![..]`) as well as by element, so whatever is found for it
+// has the note.
 func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
 	call := indexModelCall(in.Args[0])
 	if call == nil {
 		return nil
 	}
-	notMap := len(call.Args) > 0 && isVecType(call.Args[0].Type)
+	isVec := len(call.Args) > 0 && isVecType(call.Args[0].Type)
 	for _, l := range src {
 		for _, f := range s.collect(l) {
 			// A Vec is written whole (`push`, `vec![..]`) as well as by element, and the index names one element of it: whatever
 			// the read finds is of any element, so it has the note. (A project's own container over an array keeps the rule of
 			// elements: its writes are by element, and an exact read of the one it wrote is not a union.)
-			if notMap || foundIsElementOfIndex(call, f) {
+			if isVec || foundIsElementOfIndex(call, f) {
 				return s.pathNote(KindContainerImprecision, indexModelDetail, in.Pos)
 			}
 		}
@@ -175,7 +177,7 @@ func mapMadeOfPairs(in *sg.Instr, from model.Selector, to model.Selector) bool {
 
 // isVecType reports whether the type is Rust's Vec, or a reference to one.
 func isVecType(t ir.TypeID) bool {
-	return strings.Contains(string(t), "vec::Vec")
+	return strings.HasSuffix(string(t), "vec::Vec")
 }
 
 // isMapType reports whether the type is a map of Rust's std (HashMap, BTreeMap), or a reference to one.
