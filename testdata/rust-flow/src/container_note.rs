@@ -19,3 +19,10 @@ pub fn map_from_elements() {
     let m = HashMap::from([(0, source()), (1, 20)]); // @source(note-map-from)
     sink(m[&0]); // @sink(note-map-from)
 }
+
+// a Vec is written whole by `push` and read by an index: which element the index names is not told apart, so the read has the note
+pub fn vec_push_read() {
+    let mut v = Vec::new();
+    v.push(source()); // @source(note-vec-push)
+    sink(v[0]); // @sink(note-vec-push)
+}

@@ -1,101 +1,24 @@
 [
   {
-    "file": "axes/dart.json",
-    "lang": "dart",
-    "program": "depth--cap-3",
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "depth--elel-2",
     "side": "flow",
     "metric": "match",
     "from": 2,
-    "to": 0,
-    "pr": 1415,
-    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で正解の行が変わり(n を引数で渡す形になった)、rivus は印つきの結果(match_caveat・unresolved_callee)を返す。黙った誤りではない、#1415"
-  },
-  {
-    "file": "axes/dart.json",
-    "lang": "dart",
-    "program": "depth--elel-3",
-    "side": "flow",
-    "metric": "control_ok",
-    "from": 2,
-    "to": 0,
-    "pr": 1415,
-    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で正解の行が変わり(elel-3 が実際に 3 段になった)、rivus は印つきの結果(control が uncertain_false_positive・access_path_truncated)を返す。黙った誤りではない、#1415"
-  },
-  {
-    "file": "axes/dart.json",
-    "lang": "dart",
-    "program": "depth--elel-4",
-    "side": "flow",
-    "metric": "control_ok",
-    "from": 2,
-    "to": 0,
-    "pr": 1415,
-    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で正解の行が変わり(elel-4 が実際に 4 段になった)、rivus は印つきの結果(control が uncertain_false_positive・access_path_truncated)を返す。黙った誤りではない、#1415"
-  },
-  {
-    "file": "axes/go.json",
-    "lang": "go",
-    "program": "depth--elel-4",
-    "side": "flow",
-    "metric": "control_ok",
-    "from": 2,
-    "to": 0,
-    "pr": 1415,
-    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で正解の行が変わり(elel-4 が実際に 4 段になった)、rivus は印つきの結果(control が uncertain_false_positive・access_path_truncated)を返す。黙った誤りではない、#1415"
+    "to": 1,
+    "pr": 1417,
+    "reason": "operator が 2026-12-15 に承認した: Vec の添字の読みに container_element_imprecision の印が付き、int の 1 行が match から match_caveat に動いた(同じ行の false_positive も 2 から 1 に減った)、#1417"
   },
   {
     "file": "axes/rust.json",
     "lang": "rust",
-    "program": "depth--elel-3",
+    "program": "lookup--fifo",
     "side": "flow",
     "metric": "match",
-    "from": 1,
-    "to": 0,
-    "pr": 1415,
-    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で正解の行が変わり(elel-3 が実際に 3 段になった)、rivus は印つきの結果(match_caveat・container_element_imprecision)を返す。黙った誤りではない、#1415"
-  },
-  {
-    "file": "axes/rust.json",
-    "lang": "rust",
-    "program": "depth--elel-4",
-    "side": "flow",
-    "metric": "match",
-    "from": 1,
-    "to": 0,
-    "pr": 1415,
-    "reason": "v0.44.0 で 4 段になった fixture で rivus が黙って見逃す(match が silent_miss に動く)。rivus の扱いの弱さで、rivus 側で直す。operator が 2026-12-15 に承認、#1415"
-  },
-  {
-    "file": "axes/rust.json",
-    "lang": "rust",
-    "program": "depth--elel-4",
-    "side": "flow",
-    "metric": "silent_miss",
-    "from": 0,
-    "to": 2,
-    "pr": 1415,
-    "reason": "v0.44.0 で 4 段になった fixture で rivus が黙って見逃す。rivus の扱いの弱さで、rivus 側で直す。operator が 2026-12-15 に承認、#1415"
-  },
-  {
-    "file": "axes/go.json",
-    "lang": "go",
-    "program": "combo--alias-elem-into-iter",
-    "side": "flow",
-    "metric": "gone",
-    "from": 1,
-    "to": 0,
-    "pr": 1415,
-    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で rivus-bench が Go のセルを n/a にし、行が消える。rivus の扱いではない、#1415"
-  },
-  {
-    "file": "axes/go.json",
-    "lang": "go",
-    "program": "combo--alias-key-iter",
-    "side": "flow",
-    "metric": "gone",
-    "from": 1,
-    "to": 0,
-    "pr": 1415,
-    "reason": "operator が 2026-12-15 に受け入れると決めた: v0.44.0 で rivus-bench が Go のセルを n/a にし、行が消える。rivus の扱いではない、#1415"
+    "from": 2,
+    "to": 1,
+    "pr": 1417,
+    "reason": "operator が 2026-12-15 に承認した: Vec の添字の読みに container_element_imprecision の印が付き、int の 1 行が match から match_caveat に動いた(同じ行の false_positive も 2 から 1 に減った)、#1417"
   }
 ]
