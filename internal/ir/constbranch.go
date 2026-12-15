@@ -2,9 +2,6 @@ package ir
 
 import (
 	"go/constant"
-	"go/token"
-
-	"github.com/yagihash/rivus/internal/constcmp"
 )
 
 // pruneLangs are the languages whose branches PruneConstBranches cuts. A language is added here after its fixtures have
@@ -107,60 +104,9 @@ func reachable(blocks []Block, roots []BlockID) []bool {
 }
 
 func evalConst(l LocalID, lang Lang, defs map[LocalID]*Instr, counts map[LocalID]int, depth int) (constant.Value, bool) {
-	in := defs[l]
-	if depth > 8 || in == nil || counts[l] != 1 || len(in.Dsts) != 1 {
+	e, ok := buildCond(l, lang, defs, counts, depth)
+	if !ok {
 		return nil, false
 	}
-	switch in.Op {
-	case OpConst:
-		if in.Const == nil || in.Const.Truncated {
-			return nil, false // a cut string is not the whole value
-		}
-		switch in.Const.Kind {
-		case ConstBool:
-			return constant.MakeBool(in.Const.Value == "true"), true
-		case ConstString:
-			return constant.MakeString(in.Const.Value), true
-		case ConstInt:
-			if v := constant.MakeFromLiteral(in.Const.Value, token.INT, 0); v.Kind() == constant.Int {
-				return v, true
-			}
-		}
-	case OpCopy:
-		// Rust's MIR moves a constant through a temporary (`_5 = const "beta"`); Go and Dart read a constant where it is used
-		if lang == LangRust && len(in.Args) == 1 {
-			return evalConst(in.Args[0], lang, defs, counts, depth+1)
-		}
-	case OpCall:
-		// a `match` on a string is `<str as PartialEq>::eq(scrutinee, pattern)` and a branch on its result: two constants of
-		// one kind (a string, an int or a bool: no user type is a constant here) are equal or not
-		if lang == LangRust && in.Callee != nil && in.Callee.Kind == CalleeStatic && in.Callee.Symbol == "std::cmp::PartialEq::eq" && len(in.Args) == 2 {
-			a, ok1 := evalConst(in.Args[0], lang, defs, counts, depth+1)
-			b, ok2 := evalConst(in.Args[1], lang, defs, counts, depth+1)
-			if ok1 && ok2 && a.Kind() == b.Kind() {
-				if res, ok := constcmp.Fold(lang, a, token.EQL, b); ok {
-					return constant.MakeBool(res), true
-				}
-			}
-		}
-	case OpUnop:
-		if in.Operator == "!" && len(in.Args) == 1 {
-			if b, ok := evalConst(in.Args[0], lang, defs, counts, depth+1); ok && b.Kind() == constant.Bool {
-				return constant.MakeBool(!constant.BoolVal(b)), true
-			}
-		}
-	case OpBinop:
-		op, ok := constcmp.Operators[in.Operator]
-		if !ok || len(in.Args) != 2 {
-			return nil, false
-		}
-		a, ok1 := evalConst(in.Args[0], lang, defs, counts, depth+1)
-		b, ok2 := evalConst(in.Args[1], lang, defs, counts, depth+1)
-		if ok1 && ok2 {
-			if res, ok := constcmp.Fold(lang, a, op, b); ok {
-				return constant.MakeBool(res), true
-			}
-		}
-	}
-	return nil, false
+	return e.eval(nil)
 }

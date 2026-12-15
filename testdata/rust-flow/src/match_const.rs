@@ -58,3 +58,41 @@ pub fn scrutinee_is_a_parameter() {
     let r = pick("alpha", v);
     sink(r); // @sink(match-const-param)
 }
+
+// a constant that a caller gives for the name a function matches on: the function is analysed with it, so the arm of the other name is not
+struct Cell {
+    alpha: i64,
+    beta: i64,
+}
+
+#[inline(never)]
+fn get(c: Cell, name: &str) -> i64 {
+    match name {
+        "alpha" => c.alpha,
+        "beta" => c.beta,
+        _ => 0,
+    }
+}
+
+pub fn arg_names_the_arm() {
+    let c = Cell { alpha: source(), beta: 20 }; // @source(match-const-arg)
+    sink(get(c, "alpha")); // @sink(match-const-arg)
+}
+
+// the control: the name is the other arm
+pub fn arg_names_the_other_arm() {
+    let c = Cell { alpha: source(), beta: 20 };
+    sink(get(c, "beta")); // @sink(none)
+}
+
+// a name that is not a constant keeps every arm
+pub fn arg_is_not_a_constant(name: &str) {
+    let c = Cell { alpha: source(), beta: 20 }; // @source(match-const-arg-dyn)
+    sink(get(c, name)); // @sink(match-const-arg-dyn)
+}
+
+// a name that no arm has runs the default
+pub fn arg_names_no_arm() {
+    let c = Cell { alpha: source(), beta: 20 };
+    sink(get(c, "gamma")); // @sink(none)
+}

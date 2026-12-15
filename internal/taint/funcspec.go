@@ -14,6 +14,7 @@ package taint
 // capcells.go) stays symbolic, and the caller's cells fill it in, as for any summary: only the function values are given.
 //
 // A constant that a caller gives for a parameter used as a map key (funcspec_const.go) goes the same way: the key of the analysis holds it.
+// A constant that decides a branch of a Rust function (funcspec_branch.go) leaves the arms that cannot run out of the analysis.
 //
 // The analysis is made once for a function, the function values given and the depth it is made at (specKey: the depth is in the
 // key, as an analysis made deeper stops passing the function values on sooner) and is kept while the summaries it
@@ -34,6 +35,7 @@ package taint
 // stay silent for it are the rows that name such a holder.
 
 import (
+	"go/constant"
 	"sort"
 	"strings"
 	"sync"
@@ -68,6 +70,10 @@ type specCtx struct {
 	// consts are the constant keys given to the parameters (constSeeds): the key of a map that is read from such a parameter
 	// has the cell of that key (keySegOf), as a literal there would
 	consts map[int]string
+	// branch are the constants given to the parameters that decide a branch of the function (branchSeedsOf): the arms that cannot
+	// run are not analysed (live)
+	branch map[int]constant.Value
+	live   []bool
 	depth  int
 	// deps are the summaries that the analysis read (the function and the signature it had), with those that the
 	// analyses it made read
@@ -163,7 +169,7 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 	return out
 }
 
-func specKey(fn *sg.Func, seeds []funcSeed, consts []constSeed, depth int) string {
+func specKey(fn *sg.Func, seeds []funcSeed, consts []constSeed, branches []branchSeed, depth int) string {
 	var b strings.Builder
 	b.WriteString(fn.ID)
 	// the depth is part of the key: an analysis made deeper stops passing the function values on sooner (maxSpecDepth), so its
@@ -183,6 +189,14 @@ func specKey(fn *sg.Func, seeds []funcSeed, consts []constSeed, depth int) strin
 		b.WriteString(itoa(c.param))
 		b.WriteString("\x01")
 		b.WriteString(c.seg)
+	}
+	for _, c := range branches {
+		b.WriteString("\x04")
+		b.WriteString(itoa(c.param))
+		b.WriteString("\x01")
+		b.WriteString(string(c.kind))
+		b.WriteString("\x01")
+		b.WriteString(c.value)
 	}
 	return b.String()
 }
@@ -205,10 +219,11 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 		}
 	}
 	consts := s.constSeedsOf(fn, sum, argv)
-	if len(seeds) == 0 && len(consts) == 0 {
+	branches := s.branchSeedsOf(fn, argv)
+	if len(seeds) == 0 && len(consts) == 0 && len(branches) == 0 {
 		return sum
 	}
-	got := s.eng.specOf(s.fn, fn, seeds, consts, depth)
+	got := s.eng.specOf(s.fn, fn, seeds, consts, branches, depth)
 	if got == nil {
 		return sum
 	}
@@ -228,8 +243,8 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 // were one to have read an older summary, its entry names that signature in deps, specFresh fails for it, and the next user makes
 // the analysis again and joins it with the entry (joinSummaries). A chain of analyses has the depth in its keys, which grows
 // along it, so no two of them wait for each other.
-func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed, depth int) *specEntry {
-	key := specKey(fn, seeds, consts, depth)
+func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed, branches []branchSeed, depth int) *specEntry {
+	key := specKey(fn, seeds, consts, branches, depth)
 	km, _ := e.specKeyMu.LoadOrStore(key, &sync.Mutex{})
 	km.(*sync.Mutex).Lock()
 	defer km.(*sync.Mutex).Unlock()
@@ -247,6 +262,15 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 		for _, c := range consts {
 			sp.consts[c.param] = c.seg
 		}
+	}
+	if len(branches) > 0 {
+		sp.branch = make(map[int]constant.Value, len(branches))
+		for _, c := range branches {
+			if v, ok := c.constant(); ok {
+				sp.branch[c.param] = v
+			}
+		}
+		sp.live = fn.LiveBlocks(sp.branch)
 	}
 	s := e.newState(fn)
 	s.spec = sp

@@ -12,10 +12,10 @@ import (
 func TestSpecKeyTellsTheDepthApart(t *testing.T) {
 	fn := &sg.Func{ID: "package:p/a.dart#f"}
 	seeds := []funcSeed{{param: 0, path: "", id: "package:p/a.dart#g"}}
-	if specKey(fn, seeds, nil, 0) == specKey(fn, seeds, nil, 1) {
+	if specKey(fn, seeds, nil, nil, 0) == specKey(fn, seeds, nil, nil, 1) {
 		t.Fatal("the same key for two depths")
 	}
-	if specKey(fn, seeds, nil, 1) != specKey(fn, seeds, nil, 1) {
+	if specKey(fn, seeds, nil, nil, 1) != specKey(fn, seeds, nil, nil, 1) {
 		t.Fatal("the key is not stable")
 	}
 }

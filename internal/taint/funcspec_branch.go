@@ -1,0 +1,51 @@
+package taint
+
+import (
+	"go/constant"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
+
+// A Rust function that matches on a parameter, analysed with the constant a caller gives it.
+//
+// `fn get(c: Cell, name: &str) -> i64 { match name { "alpha" => c.alpha, "beta" => c.beta, _ => 0 } }` has one summary, and the
+// summary of its body reads c.alpha and c.beta both: `get(c, "beta")` reaches c.alpha through the arm of "alpha". The function
+// says which parameters decide a branch (sg.Func.BranchParams: the condition has nothing but constants and those parameters in
+// it, ir.ParamBranches), and a caller whose argument at one is a constant has the callee analysed again with it: the arms that the
+// constants rule out are not analysed (sg.Func.LiveBlocks), and the summary of that analysis is applied at the call in place of the
+// general one, as for a function value (funcspec.go). A parameter that a callee only passes on to another function that matches on
+// it is not followed, and neither is an argument that is not a literal in the caller (a constant in a variable that is written once
+// is: its copies are looked through).
+
+// branchSeed is a constant (a bool, an int or a string literal) given to a parameter that decides a branch of the callee.
+type branchSeed struct {
+	param int
+	kind  ir.ConstKind
+	value string
+}
+
+func (b branchSeed) constant() (constant.Value, bool) {
+	return ir.ConstValue(&ir.Const{Kind: b.kind, Value: b.value})
+}
+
+// branchSeedsOf are the constants that the arguments at the parameters of fn that decide a branch are, sorted by parameter.
+func (s *state) branchSeedsOf(fn *sg.Func, argv []*sg.Value) []branchSeed {
+	if len(fn.ParamBranches) == 0 {
+		return nil
+	}
+	var out []branchSeed
+	for _, i := range fn.BranchParams() { // sorted
+		if i >= len(argv) || argv[i] == nil {
+			continue
+		}
+		v := throughCopies(argv[i])
+		if v.Kind != sg.KConst || v.Const == nil {
+			continue
+		}
+		if _, ok := ir.ConstValue(v.Const); ok {
+			out = append(out, branchSeed{i, v.Const.Kind, v.Const.Value})
+		}
+	}
+	return out
+}

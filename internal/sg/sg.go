@@ -251,6 +251,9 @@ type Func struct {
 	Params   []*Value
 	FreeVars []*Value
 	Blocks   []*Block
+	// ParamBranches are the branches that constants and parameters decide (Rust): the arms that cannot run when a caller gives
+	// constants for those parameters are left out of the analysis made with them (LiveBlocks).
+	ParamBranches []ir.ParamBranch
 }
 
 // Program is the set of functions.
