@@ -112,6 +112,7 @@ fn main() {
     overwritten_string::overwritten_param_clean(source_str());
     ptr_chain::box_second_level();
     ptr_chain::box_second_level_other_field();
+    ptr_chain::other_field_of_the_chain();
     ref_mut::ref_mut_int_overwritten();
     ref_mut::ref_mut_string_overwritten();
     ref_mut::ref_mut_overwritten_on_one_branch(true);

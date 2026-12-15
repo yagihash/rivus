@@ -8,6 +8,7 @@ pub struct Db {
 
 pub struct Repo {
     pub db: Box<Db>,
+    pub n: i64,
 }
 
 pub struct St {
@@ -15,13 +16,20 @@ pub struct St {
 }
 
 pub fn box_second_level() {
-    let mut s = St { repo: Repo { db: Box::new(Db { v: 0, w: 0 }) } };
+    let mut s = St { repo: Repo { db: Box::new(Db { v: 0, w: 0 }), n: 0 } };
     s.repo.db.v = source(); // @source(ptr-chain-v)
     sink(s.repo.db.v); // @sink(ptr-chain-v)
 }
 
+// The Box holds the fields of its target as one: the other field of the target is reported (imprecision that the Box already has at the first level).
 pub fn box_second_level_other_field() {
-    let mut s = St { repo: Repo { db: Box::new(Db { v: 0, w: 0 }) } };
+    let mut s = St { repo: Repo { db: Box::new(Db { v: 0, w: 0 }), n: 0 } };
     s.repo.db.v = source();
-    sink(s.repo.db.w); // @sink(none)
+    sink(s.repo.db.w); // @sink(none) @fp
+}
+
+pub fn other_field_of_the_chain() {
+    let mut s = St { repo: Repo { db: Box::new(Db { v: 0, w: 0 }), n: 0 } };
+    s.repo.db.v = source();
+    sink(s.repo.n); // @sink(none)
 }
