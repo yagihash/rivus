@@ -42,6 +42,7 @@ pub mod clos {
 pub mod cont {
     pub mod map_append;
     pub mod map_key_vs_value;
+    pub mod ptr_btree_mut;
     pub mod ptr_commaok_assert;
     pub mod ptr_commaok_map;
     pub mod ptr_get_mut;

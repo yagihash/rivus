@@ -10,13 +10,18 @@ import (
 // the cell of that key, so a read of the same constant key meets it as it meets any write to that cell, and a read of another
 // constant key does not (mapkeycells.go). get_mut("k") hands out the value of the key "k": the cell of "k". A key that is not a
 // constant stays the whole map, and a read of a constant key then carries the note of mapkeyalias.go.
-// BTreeMap's get_mut and values_mut are not modelled as aliases; when they are, they go into the same branches below (mapAliasCell,
-// aliasedMapCells), so that they are told apart by key the same way.
-const (
-	symMapGetMut    = "std::collections::HashMap::get_mut"
-	symMapValuesMut = "std::collections::HashMap::values_mut"
-	symMapIterMut   = "std::collections::HashMap::iter_mut"
-)
+// BTreeMap's three are modelled the same way and go through the same branches below (mapAliasCell, aliasedMapCells).
+func isMapGetMut(sym string) bool {
+	return sym == "std::collections::HashMap::get_mut" || sym == "std::collections::BTreeMap::get_mut"
+}
+
+func isMapValuesMut(sym string) bool {
+	return sym == "std::collections::HashMap::values_mut" || sym == "std::collections::BTreeMap::values_mut"
+}
+
+func isMapIterMut(sym string) bool {
+	return sym == "std::collections::HashMap::iter_mut" || sym == "std::collections::BTreeMap::iter_mut"
+}
 
 // mapAliasCell is the cell of the map that the alias result of the call hands out, and "" when the call hands out the whole map.
 // a model whose alias flow is from `arg0[]` (`values`) hands out the cell of the values ("[]"), not the keys: the objects in it are shared with the map (a `RefCell` among them is
@@ -25,7 +30,7 @@ func (s *state) mapAliasCell(in *sg.Instr) string {
 	if in.Callee != nil && s.eng.aliasValueCells[in.Callee.Symbol] && len(in.Args) >= 1 {
 		return "[]"
 	}
-	if in.Callee == nil || in.Callee.Symbol != symMapGetMut || len(in.Args) < 2 || !isMapType(in.Args[0].Type) {
+	if in.Callee == nil || !isMapGetMut(in.Callee.Symbol) || len(in.Args) < 2 || !isMapType(in.Args[0].Type) {
 		return ""
 	}
 	return constKeySeg(throughCopies(in.Args[1]))
@@ -68,7 +73,7 @@ func (s *state) aliasedMapCells() *wholeCellAliases {
 			}
 			base := s.locs(in.Args[i])
 			switch {
-			case (s.eng.aliasValueCells[in.Callee.Symbol] || in.Callee.Symbol == symMapValuesMut || in.Callee.Symbol == symMapIterMut) && i == 0 && isMapType(in.Args[0].Type):
+			case (s.eng.aliasValueCells[in.Callee.Symbol] || isMapValuesMut(in.Callee.Symbol) || isMapIterMut(in.Callee.Symbol)) && i == 0 && isMapType(in.Args[0].Type):
 				w.allKeys = append(w.allKeys, base...)
 			case s.mapAliasCell(in) == "":
 				w.unknownKey = append(w.unknownKey, base...)

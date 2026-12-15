@@ -119,9 +119,9 @@
     },
     "combo--alias-key-direct": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
+        "match": 2,
         "match_caveat": 0,
         "control_ok": 2
       }
@@ -137,18 +137,18 @@
     },
     "combo--alias-key-ref": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
+        "match": 2,
         "match_caveat": 0,
         "control_ok": 2
       }
     },
     "combo--alias-key-values": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
+        "match": 2,
         "match_caveat": 0,
         "control_ok": 2
       }
@@ -371,47 +371,47 @@
     },
     "depth--mapfld-1": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
+        "match": 2,
         "match_caveat": 0,
         "control_ok": 2
       }
     },
     "depth--mapfld-2": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
-        "match": 0,
+        "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 0
       }
     },
     "depth--mapfld-3": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "control_ok": 2
+        "match_caveat": 2,
+        "control_ok": 0
       }
     },
     "depth--mapfld-4": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "control_ok": 2
+        "match_caveat": 2,
+        "control_ok": 0
       }
     },
     "depth--mapfld-5": {
       "flow": {
-        "silent_miss": 2,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "control_ok": 2
+        "match_caveat": 2,
+        "control_ok": 0
       }
     },
     "depth--mix-5": {

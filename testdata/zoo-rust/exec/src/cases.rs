@@ -35,6 +35,7 @@ pub fn register_all() {
     c::cont::map_key_vs_value::register();
     c::cont::ptr_commaok_assert::register();
     c::cont::ptr_commaok_map::register();
+    c::cont::ptr_btree_mut::register();
     c::cont::ptr_get_mut::register();
     c::cont::ptr_range_deque::register();
     c::cont::map_append::register();
