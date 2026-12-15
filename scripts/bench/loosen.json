@@ -20,5 +20,16 @@
     "to": 1,
     "pr": 1417,
     "reason": "operator が 2026-12-15 に承認した: Vec の添字の読みに container_element_imprecision の印が付き、int の 1 行が match から match_caveat に動いた(同じ行の false_positive も 2 から 1 に減った)、#1417"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "depth--elel-4",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1421,
+    "reason": "elel-4 の flow の黙った silent_miss を直した結果、control も印つき(uncertain_false_positive・container_element_imprecision)になる。Go・Dart が #1415 で operator に受け入れられた形と同じ。黙った誤りではない、#1421"
   }
 ]
