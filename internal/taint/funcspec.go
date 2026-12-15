@@ -218,18 +218,16 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 	return got.sum
 }
 
-// specOf is the analysis of fn with the function values given, made if it is not kept or what it read changed.
+// specOf is the analysis of fn with the function values or constant keys given, made if it is not kept or what it read changed.
 //
-// Two users may make the analysis of one key at the same time (the components of a level run together), and the later write is
-// the one that stays. The result does not depend on which is later: the analysis reads only the summaries of the functions below
-// the level (the same for both), so both make the same summary, and both join it with the same entry they found (joinSummaries
-// of that entry and the same new one gives the same result for both). Were one to have read an older summary, its entry names that
-// signature in deps, specFresh fails for it, and the next user makes the analysis again and joins.
+// One analysis of a key is made at a time (a lock for each key): two users of the key that run together (the components of a
+// level run together) make it once, and the second finds the entry of the first fresh, so the number of analyses
+// (Stats.Reanalyses) does not depend on which came first. The analysis reads only the summaries of the functions below the level;
+// were one to have read an older summary, its entry names that signature in deps, specFresh fails for it, and the next user makes
+// the analysis again and joins it with the entry (joinSummaries). A chain of analyses has the depth in its keys, which grows
+// along it, so no two of them wait for each other.
 func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed, depth int) *specEntry {
 	key := specKey(fn, seeds, consts, depth)
-	// One analysis of a key at a time, so that two users of the key that run together make it once (the second finds the first's
-	// entry fresh) and the number of analyses (Stats.Reanalyses) does not depend on which came first. A chain of analyses has the
-	// depth in its keys, which grows along it, so no two of them wait for each other.
 	km, _ := e.specKeyMu.LoadOrStore(key, &sync.Mutex{})
 	km.(*sync.Mutex).Lock()
 	defer km.(*sync.Mutex).Unlock()
