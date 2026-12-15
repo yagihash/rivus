@@ -317,9 +317,15 @@ propagators:
     flows: [{from: args, to: result, alias: true}]
   - symbol: '<std::collections::hash_map::IterMut as std::iter::IntoIterator>::into_iter'
     flows: [{from: args, to: result, alias: true}]
+  - symbol: '<std::collections::btree_map::ValuesMut as std::iter::IntoIterator>::into_iter'
+    flows: [{from: args, to: result, alias: true}]
+  - symbol: '<std::collections::btree_map::IterMut as std::iter::IntoIterator>::into_iter'
+    flows: [{from: args, to: result, alias: true}]
   - symbol: '<std::collections::vec_deque::IterMut as std::iter::IntoIterator>::into_iter'
     flows: [{from: args, to: result, alias: true}]
   - symbol: '<&mut std::collections::HashMap as std::iter::IntoIterator>::into_iter'
+    flows: [{from: args, to: result, alias: true}]
+  - symbol: '<&mut std::collections::BTreeMap as std::iter::IntoIterator>::into_iter'
     flows: [{from: args, to: result, alias: true}]
   - symbol: '<&mut std::collections::VecDeque as std::iter::IntoIterator>::into_iter'
     flows: [{from: args, to: result, alias: true}]
@@ -481,6 +487,12 @@ propagators:
   - symbol: std::slice::last_mut
     flows: [{from: args, to: result, alias: true}]
   - symbol: std::collections::HashMap::get_mut
+    flows: [{from: args, to: result, alias: true}]
+  - symbol: std::collections::BTreeMap::values_mut
+    flows: [{from: args, to: result, alias: true}]
+  - symbol: std::collections::BTreeMap::iter_mut
+    flows: [{from: args, to: result, alias: true}]
+  - symbol: std::collections::BTreeMap::get_mut
     flows: [{from: args, to: result, alias: true}]
   - symbol: "<(dyn std::any::Any + 'static)>::downcast_mut"
     flows: [{from: args, to: result, alias: true}]
