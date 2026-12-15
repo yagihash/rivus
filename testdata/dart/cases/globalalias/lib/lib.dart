@@ -61,3 +61,12 @@ void popC() {
   xs.removeLast().v = source();
   sink(o.v);
 }
+
+// removeAt() hands out the element as well
+void popAtF() {
+  final o = Obj();
+  final xs = <Obj>[];
+  xs.add(o);
+  xs.removeAt(0).v = source();
+  sink(o.v);
+}

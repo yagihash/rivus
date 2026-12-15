@@ -11,7 +11,7 @@ func TestDartObjectAddedToACollectionIsTheSameObject(t *testing.T) {
 	fx := dartFixture(t, "globalalias")
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
 		seen := sinkFuncs(fx.analyze(t, flags))
-		for _, n := range []string{"localLiteralF", "localAddF", "globalAliasF", "popF"} {
+		for _, n := range []string{"localLiteralF", "localAddF", "globalAliasF", "popF", "popAtF"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the case has a flow", flags, n)
 			}
