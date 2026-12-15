@@ -43,7 +43,7 @@ func PruneConstBranches(f *Func) *Func {
 				}
 			}
 		}
-		v, ok := evalConst(f.Blocks[bi].Term.Cond, defs, counts, 0)
+		v, ok := evalConst(f.Blocks[bi].Term.Cond, LangOf(f.ID), defs, counts, 0)
 		if !ok || v.Kind() != constant.Bool {
 			continue
 		}
@@ -101,7 +101,7 @@ func reachable(blocks []Block, roots []BlockID) []bool {
 	return seen
 }
 
-func evalConst(l LocalID, defs map[LocalID]*Instr, counts map[LocalID]int, depth int) (constant.Value, bool) {
+func evalConst(l LocalID, lang Lang, defs map[LocalID]*Instr, counts map[LocalID]int, depth int) (constant.Value, bool) {
 	in := defs[l]
 	if depth > 8 || in == nil || counts[l] != 1 || len(in.Dsts) != 1 {
 		return nil, false
@@ -123,7 +123,7 @@ func evalConst(l LocalID, defs map[LocalID]*Instr, counts map[LocalID]int, depth
 		}
 	case OpUnop:
 		if in.Operator == "!" && len(in.Args) == 1 {
-			if b, ok := evalConst(in.Args[0], defs, counts, depth+1); ok && b.Kind() == constant.Bool {
+			if b, ok := evalConst(in.Args[0], lang, defs, counts, depth+1); ok && b.Kind() == constant.Bool {
 				return constant.MakeBool(!constant.BoolVal(b)), true
 			}
 		}
@@ -132,10 +132,12 @@ func evalConst(l LocalID, defs map[LocalID]*Instr, counts map[LocalID]int, depth
 		if !ok || len(in.Args) != 2 {
 			return nil, false
 		}
-		a, ok1 := evalConst(in.Args[0], defs, counts, depth+1)
-		b, ok2 := evalConst(in.Args[1], defs, counts, depth+1)
-		if ok1 && ok2 && constcmp.Comparable(a, op, b) {
-			return constant.MakeBool(constant.Compare(a, op, b)), true
+		a, ok1 := evalConst(in.Args[0], lang, defs, counts, depth+1)
+		b, ok2 := evalConst(in.Args[1], lang, defs, counts, depth+1)
+		if ok1 && ok2 {
+			if res, ok := constcmp.Fold(string(lang), a, op, b); ok {
+				return constant.MakeBool(res), true
+			}
 		}
 	}
 	return nil, false
