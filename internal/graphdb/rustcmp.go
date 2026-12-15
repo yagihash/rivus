@@ -29,7 +29,7 @@ func rustDefaultMethod(in *sg.Instr) (ids []ir.FuncID, unknown, ok bool) {
 		return nil, false, false
 	}
 	id := string(in.StaticID)
-	if LangOf(id) != "rust" || !strings.HasPrefix(id, "<") {
+	if LangOf(id) != ir.LangRust || !strings.HasPrefix(id, "<") {
 		return nil, false, false
 	}
 	prog := in.Block.Func.Prog

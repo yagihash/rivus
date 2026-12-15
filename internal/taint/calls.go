@@ -292,7 +292,7 @@ func (s *state) callBody(cc *callCtx) {
 		// that says `pure` leaves the body alone to say what happens.
 		fns, _ := s.callees(ci)
 		s.noteDepBodies(ci, cc, fns)
-		if ci.Callee.Kind == ir.CalleeDynamic && len(fns) == 0 && ir.LangOf(s.fn.IR.ID) == "go" {
+		if ci.Callee.Kind == ir.CalleeDynamic && len(fns) == 0 && ir.LangOf(s.fn.IR.ID) == ir.LangGo {
 			// The call has no candidate (the value came out of a library whose body is not read: errors.Unwrap): the model is
 			// all that says what happens, and the place says that the callee is not known, as for a call that has no model.
 			// Only for the method of an interface of Go (the language of the function that holds the call): the Dart curated cases hold that the model of a method of a class of

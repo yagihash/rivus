@@ -113,7 +113,7 @@ type Counts struct {
 }
 
 // LangOf tells the language of a function by its ID.
-func LangOf(fid string) string { return ir.LangOf(ir.FuncID(fid)) }
+func LangOf(fid string) ir.Lang { return ir.LangOf(ir.FuncID(fid)) }
 
 // Write makes the file at path (a file already there is replaced): the data is
 // written to a file beside it, which is moved into place when it is complete,
@@ -510,7 +510,7 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 	}
 	implicit, unknown := implicitOf(in)
 	// Dart has its own (dartImplicit, from the same rows, with the sync controllers moving the edge to the add)
-	if rows, all := rowCallbacks(w.rules, in); len(rows) > 0 && LangOf(string(fn.ID)) != "dart" {
+	if rows, all := rowCallbacks(w.rules, in); len(rows) > 0 && LangOf(string(fn.ID)) != ir.LangDart {
 		implicit = append(append([]ir.FuncID(nil), implicit...), rows...)
 		// the call that the extractor could not tell the callees of is unknown, unless the rows say every function
 		// that is given
