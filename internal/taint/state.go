@@ -85,7 +85,9 @@ type state struct {
 	// funcParams are the parameters whose cell holds a function value that this function calls (Summary.FuncCallParams),
 	// and spec is what the analysis of this function with function values given (funcspec.go) has
 	funcParams map[int]bool
-	spec       *specCtx
+	// keyParams are the parameters that this function uses as the key of a map without knowing the key (Summary.KeyParams)
+	keyParams map[int]bool
+	spec      *specCtx
 	// charStopped are the parameters whose data stopped here at a character read, and the function (Summary.CharStopped)
 	charStopped map[int]string
 	// numStopped are the parameters whose data stopped here at a number or a bool (a comparison, a parse, a length that a model

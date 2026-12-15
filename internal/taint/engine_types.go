@@ -127,6 +127,8 @@ type Engine struct {
 	specRuns  atomic.Int64
 	specs     map[string]*specEntry
 	specUsers map[*sg.Func]map[*sg.Func]bool
+	// specKeyMu: one analysis of a key at a time (a key is a lock; see specOf)
+	specKeyMu sync.Map
 
 	// boundOnce, boundCalls: for each closure, how its calls are bound (callscovered.go)
 	boundOnce  sync.Once
