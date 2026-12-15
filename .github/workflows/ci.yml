@@ -61,6 +61,7 @@ jobs:
       rust: ${{ steps.decide.outputs.rust }}
       release: ${{ steps.decide.outputs.release }}
       workflows: ${{ steps.decide.outputs.workflows }}
+      shards: ${{ steps.decide.outputs.shards }}
       bench_langs: ${{ steps.bench.outputs.bench_langs }}
       bench_groups: ${{ steps.bench.outputs.bench_groups }}
       bench_default_groups: ${{ steps.bench.outputs.bench_default_groups }}
@@ -198,10 +199,11 @@ jobs:
               isolation_darwin=false isolation_linux=false
               if [ "$FILTER_ISO_COMMON" = true ] || [ "$FILTER_ISO_DARWIN" = true ]; then isolation_darwin=true; fi
               if [ "$FILTER_ISO_COMMON" = true ] || [ "$FILTER_ISO_LINUX" = true ]; then isolation_linux=true; fi
+              shards='[0,1,2]' # a pull request skips the tests that only main runs, so 3 shards are about even (scripts/shard.sh)
               code=$FILTER_CODE dart=$FILTER_DART rust=$FILTER_RUST  release=$FILTER_RELEASE workflows=$FILTER_WORKFLOWS
               # the release PR always builds the release (the one job it runs besides `release-pr`)
               if [ "$RELEASE_PR" = true ]; then release=true; fi ;;
-            *) code=true isolation_darwin=true isolation_linux=true dart=true rust=true  release=true workflows=true ;; # push, workflow_dispatch
+            *) shards='[0,1,2,3,4]' code=true isolation_darwin=true isolation_linux=true dart=true rust=true  release=true workflows=true ;; # push, workflow_dispatch
           esac
           {
             echo "code=$code"
@@ -211,6 +213,7 @@ jobs:
             echo "rust=$rust"
             echo "release=$release"
             echo "workflows=$workflows"
+            echo "shards=$shards"
           } >> "$GITHUB_OUTPUT"
       # Whether a bench runs is decided here only: the `code` filter above does not gate the bench jobs (their `if` reads bench_langs alone), so the list of paths that run all
       # languages and the list that run none are in scripts/ci/bench-langs.sh and nowhere else.
@@ -305,7 +308,7 @@ jobs:
       - name: Test the packages other than cmd/rivus
         if: ${{ !cancelled() }}
         run: scripts/ci/go-packages.sh test
-      # every test of cmd/rivus is in exactly one shard of the job `test` (the matrix there has this many shards)
+      # every test of cmd/rivus is in exactly one shard of the job `test`, with each of the two shard counts it uses (3 and 5)
       - name: Check that the shards run every test once
         if: ${{ !cancelled() }}
         run: scripts/ci/go-packages.sh shard-check
@@ -323,7 +326,7 @@ jobs:
   # choice would drop a new test without a word. What the extractors need is set up in every shard when `changes` says that the change
   # can affect the extractor (`dart` / `rust`), and then a missing setup FAILS the tests (RIVUS_REQUIRE_DART / RIVUS_REQUIRE_RUST=1), it does
   # not skip them. When `changes` says no, nothing is set up and the tests that need the extractor skip, as they do on a developer's machine.
-  # The number of shards is the length of the matrix (SHARD_TOTAL comes from it); `make shard-check` in `go-packages` checks the assignment.
+  # The number of shards is the length of the matrix (SHARD_TOTAL comes from it): 3 on a pull request, 5 otherwise; `make shard-check` in `go-packages` checks the assignment for both.
   test:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -340,7 +343,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.changes.outputs.shards) }} # 3 on a pull request, 5 on a push to main and a run by hand (step `decide` of `changes`)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -439,7 +442,7 @@ jobs:
       - name: Build the Rust extractor
         if: needs.changes.outputs.rust == 'true' && steps.rustexe.outputs.cache-hit != 'true'
         run: scripts/ci/test.sh rust-build
-      # The checks that are not tests of cmd/rivus run once, in one shard (shard 2, which is given fewer of the Go tests in scripts/shard.sh for this).
+      # The checks that are not tests of cmd/rivus run once, in one shard (shard 2, which exists with 3 shards and with 5, and is given fewer of the Go tests in scripts/shard.sh for this).
       - name: Analyze the Dart extractor
         if: needs.changes.outputs.dart == 'true' && matrix.shard == 2
         run: scripts/ci/test.sh dart-analyze

@@ -26,6 +26,6 @@ case "${1:?usage: go-packages.sh <warm|vet|vet-darwin|vet-archs|test|shard-check
     mapfile -t pkgs < <(go list ./... | grep -v '/cmd/rivus$')
     need_nonzero "packages to test" "${#pkgs[@]}"
     go_test_pkgs ${SHORT:+"$SHORT"} -timeout 30m "${pkgs[@]}" ;;
-  shard-check) make shard-check N=5 ;;
+  shard-check) make shard-check N=3 && make shard-check N=5 ;; # the two shard counts of the job `test`
   *) die "unknown step '$1'" ;;
 esac
