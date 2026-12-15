@@ -13,6 +13,8 @@ package taint
 // instead of the general one. What the called function reads of its parameters (and of what a closure captured,
 // capcells.go) stays symbolic, and the caller's cells fill it in, as for any summary: only the function values are given.
 //
+// A constant that a caller gives for a parameter used as a map key (funcspec_const.go) goes the same way: the key of the analysis holds it.
+//
 // The analysis is made once for a function, the function values given and the depth it is made at (specKey: the depth is in the
 // key, as an analysis made deeper stops passing the function values on sooner) and is kept while the summaries it
 // read are the same (specEntry); the functions that used it are analysed again when one of them changes

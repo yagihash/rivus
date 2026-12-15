@@ -11,6 +11,7 @@
 # (the heavy ones of a pull request, which runs with -short, and the ones that only a push to main runs: TestDeterministic*, TestGCPRows),
 # so that both the pull request and main have shards of about the same time. Shard 2 also runs the checks of the Dart and Rust extractors
 # (ci.yml), so it has less here.
+# A pull request runs 3 shards and uses PIN3 (below) in place of PIN; change that one for it.
 # When the times drift, move a name to another shard here: nothing else depends on the place of a test. A name that is no longer a test
 # is ignored.
 # TestRustExtractorSaysItsSourceHash is never in shard 2: that shard runs `cargo test` of the extractor (ci.yml), which builds the extractor again without the hash.

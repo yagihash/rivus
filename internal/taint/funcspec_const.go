@@ -1,7 +1,5 @@
 package taint
 
-import "github.com/yagihash/rivus/internal/sg"
-
 // A function that uses a parameter as the key of a map, analysed with the constant a caller gives it.
 //
 // `func (c *Ctx) Set(k, v string) { c.m[k] = v }` writes "any key" of the map when it is summarised: the summary does not know
@@ -13,7 +11,11 @@ import "github.com/yagihash/rivus/internal/sg"
 // (funcspec.go): the same key, the same depth limit, the findings dropped, and the summary applied at the call in place of the
 // general one. The functions of Go only (a key of Dart and Rust is named by their own models).
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/yagihash/rivus/internal/sg"
+)
 
 // keySegOf is the cell segment of the constant key v (constKeySeg), or of the constant that a caller gave to the parameter v
 // is a copy of. "" is any key.
