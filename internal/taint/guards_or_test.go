@@ -1,6 +1,11 @@
 package taint
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/sg"
+)
 
 func envGuard(id string) Guard {
 	g := Guard{Func: "lib::wrap::{closure#0}", Params: []int{0}, Polarity: true, disp: &dispatchSpec{env: "f", ids: []string{id}}}
@@ -53,5 +58,33 @@ func TestOrHopJoinsOnlyHopsFromTheSamePlace(t *testing.T) {
 	}
 	if gs, ok := orHop(mk("a", &from), mk("a", &from)); ok || gs != nil {
 		t.Errorf("the same guards are not a join: %v %v", gs, ok)
+	}
+}
+
+// Seen from state.add: one element that two candidates of a call put into a cell through the same place keeps one guard for
+// either; through different places it is left unguarded.
+func TestAddJoinsTheGuardsOfTwoCandidatesOnlyFromOnePlace(t *testing.T) {
+	str := &sg.Value{Class: ir.ClassString}
+	e := RealElem("user_input", "site-1")
+	run := func(second *ref) *why {
+		s := &state{eng: &Engine{opts: DefaultOptions()}, cells: map[Root]map[string]Set{}}
+		l := Loc{Root{str, -1}, "/x"}
+		first := &ref{}
+		mk := func(id string, f *ref) *why {
+			w := &why{from: f}
+			w.setGuards([]Guard{envGuard(id)})
+			return w
+		}
+		s.add(l, e, mk("a", first))
+		s.add(l, e, mk("b", second))
+		return s.cells[l.Root]["/x"][e]
+	}
+	if w := run(&ref{}); w.unguarded() || len(w.guards()) != 1 || len(w.guards()[0].disp.ids) != 2 {
+		t.Errorf("from the same place the guards join: unguarded=%v %v", w.unguarded(), w.guards())
+	}
+	other := &ref{}
+	other.Loc.Path = "x"
+	if w := run(other); !w.unguarded() {
+		t.Errorf("from different places the element is unguarded: %v", w.guards())
 	}
 }

@@ -419,7 +419,6 @@ func (n *narrower) extendCalls(calls []*callSite) {
 			}
 			n.envs[fn.ID][env.field] = env.src
 		}
-		n.stats.Extended++
 		ir.Update(n.r.src, c.ref, fn, c.b, c.i)
 	}
 }

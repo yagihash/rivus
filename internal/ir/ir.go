@@ -919,8 +919,6 @@ type NarrowStats struct {
 	OpenCallers   int `json:"open_callers,omitempty"`
 	UnknownOrigin int `json:"unknown_origin,omitempty"`
 	Limit         int `json:"limit,omitempty"`
-	// Extended is the calls of a closure that were given the closures of another crate (see valuecalls).
-	Extended int `json:"extended,omitempty"`
 }
 
 // BasisClosedWorldEntry is the assumption of a narrowing by the callers of a function: the program has a

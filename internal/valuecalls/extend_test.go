@@ -17,9 +17,6 @@ func TestExtendGivesTheClosureOfAnotherCrate(t *testing.T) {
 	if len(got) != 1 || got[0] != "app::demo::{closure#0}" {
 		t.Errorf("want the closure that app gave, got %v", got)
 	}
-	if prog.Narrowing == nil || prog.Narrowing.Extended != 1 {
-		t.Errorf("want one call extended, got %+v", prog.Narrowing)
-	}
 }
 
 // The call is in a closure that a function returns (`wrap::{closure#0}`): one function for every closure that `wrap` made. The
