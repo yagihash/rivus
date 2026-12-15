@@ -9,7 +9,7 @@ import (
 
 // pruneLangs are the languages whose branches PruneConstBranches cuts. A language is added here after its fixtures have
 // been checked (Rust is not in it).
-var pruneLangs = map[string]bool{"go": true, "dart": true}
+var pruneLangs = map[Lang]bool{LangGo: true, LangDart: true}
 
 // PruneConstBranches returns the function with each branch whose condition is a constant turned into a jump to the side that
 // runs, and the code that only the other side reached emptied (`if false { x = source() }` has no flow). A branch is cut only

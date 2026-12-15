@@ -40,7 +40,7 @@ func implicitOf(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	if c.Kind == ir.CalleeValue && in.Pos.Line == 0 {
 		return iteratorBody(in)
 	}
-	if c.Kind != ir.CalleeStatic || c.FFI || in.StaticID == "" || in.Static != nil || LangOf(string(in.StaticID)) != "go" {
+	if c.Kind != ir.CalleeStatic || c.FFI || in.StaticID == "" || in.Static != nil || LangOf(string(in.StaticID)) != ir.LangGo {
 		return nil, false
 	}
 	for _, a := range in.Args {

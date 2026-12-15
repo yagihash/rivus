@@ -135,7 +135,7 @@ func (s *syncStar) syncStarCall(in *sg.Instr) bool {
 	}
 	s.build()
 	for _, f := range calleesOf(in) {
-		if !s.gen[f] || LangOf(f.ID) != "dart" {
+		if !s.gen[f] || LangOf(f.ID) != ir.LangDart {
 			return false
 		}
 	}

@@ -156,7 +156,7 @@ func graphLangs(g *sg.Program) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, f := range g.Funcs {
-		if l := graphdb.LangOf(f.ID); !seen[l] {
+		if l := string(graphdb.LangOf(f.ID)); !seen[l] {
 			seen[l] = true
 			out = append(out, l)
 		}

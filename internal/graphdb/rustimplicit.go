@@ -19,7 +19,7 @@ func rustCallOf(in *sg.Instr) (id string, prog *sg.Program, ok bool) {
 		return "", nil, false
 	}
 	id = string(in.StaticID)
-	if LangOf(id) != "rust" {
+	if LangOf(id) != ir.LangRust {
 		return "", nil, false
 	}
 	return id, in.Block.Func.Prog, true

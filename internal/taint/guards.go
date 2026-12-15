@@ -747,14 +747,34 @@ func evalValue(v *sg.Value, env map[int]constant.Value, depth int) (constant.Val
 		if op, ok := constcmp.Operators[in.IR.Operator]; ok {
 			l, ok1 := evalValue(in.Args[0], env, depth+1)
 			r, ok2 := evalValue(in.Args[1], env, depth+1)
-			if ok1 && ok2 && in.Block != nil && in.Block.Func != nil && ir.LangOf(ir.FuncID(in.Block.Func.ID)) == "rust" {
-				// Only Rust's switchInt on a bool is written as an int compare; in Dart `flag == 1` is always false.
-				l, r = constcmp.Align(l, r)
-			}
-			if ok1 && ok2 && constcmp.Comparable(l, op, r) {
-				return constant.MakeBool(constant.Compare(l, op, r)), true
+			if ok1 && ok2 {
+				lang := ir.LangGo
+				if in.Block != nil && in.Block.Func != nil {
+					lang = ir.LangOf(ir.FuncID(in.Block.Func.ID))
+				}
+				if res, ok := foldCompare(lang, l, op, r); ok {
+					return constant.MakeBool(res), true
+				}
 			}
 		}
 	}
 	return nil, false
+}
+
+// foldCompare decides a comparison of two constants for the language of the function. A bool against an int is the only pair
+// that depends on it: Rust's switchInt on a bool is written as `c == 0` with an int, so the bool is aligned to 0/1; in Dart
+// a bool never equals an int (`==` is always false, `!=` always true); in Go it does not compile, so it stays undecided.
+func foldCompare(lang ir.Lang, l constant.Value, op token.Token, r constant.Value) (bool, bool) {
+	switch lang {
+	case ir.LangRust:
+		l, r = constcmp.Align(l, r)
+	case ir.LangDart:
+		if (op == token.EQL || op == token.NEQ) && (l.Kind() == constant.Bool && r.Kind() == constant.Int || l.Kind() == constant.Int && r.Kind() == constant.Bool) {
+			return op == token.NEQ, true
+		}
+	}
+	if constcmp.Comparable(l, op, r) {
+		return constant.Compare(l, op, r), true
+	}
+	return false, false
 }
