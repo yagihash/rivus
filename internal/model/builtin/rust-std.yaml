@@ -111,9 +111,9 @@ propagators:
   - symbol: std::cell::RefCell::borrow_mut
     flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::sync::Mutex::lock
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::sync::Mutex::try_lock
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::sync::Mutex::into_inner
     flows: [{from: args, to: result}]
   - symbol: std::sync::RwLock::new
@@ -122,13 +122,13 @@ propagators:
     flows: [{from: args, to: result, alias: true}]
     calls: [{fn: arg1, ret: result0}]
   - symbol: std::sync::RwLock::read
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::sync::RwLock::write
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::sync::RwLock::try_read
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::sync::RwLock::try_write
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::sync::RwLock::into_inner
     flows: [{from: args, to: result}]
   - symbol: std::string::String::new
@@ -193,7 +193,7 @@ propagators:
   - symbol: std::path::PathBuf::push
     flows: [{from: args, to: result}]
   - symbol: std::option::Option::unwrap
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::option::Option::expect
     flows: [{from: args, to: result}]
   - symbol: std::option::Option::unwrap_or
@@ -234,9 +234,9 @@ propagators:
     flows: [{from: args, to: result}]
     calls: [{fn: arg1, with: [arg0]}]
   - symbol: std::result::Result::unwrap
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::result::Result::expect
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::result::Result::unwrap_or
     flows: [{from: args, to: result}]
   - symbol: std::result::Result::unwrap_or_default

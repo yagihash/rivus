@@ -39,7 +39,7 @@ fn fixed() { // @fixed
 static G_DECOY: Mutex<Conf> = Mutex::new(Conf { a: String::new(), b: String::new() });
 
 fn read_decoy_b() {
-    m::sink_cmd(&G_DECOY.lock().unwrap().b); // @sink(none) @fp @nosink(state-global-field-decoy) @fp @ref(PARITY)
+    m::sink_cmd(&G_DECOY.lock().unwrap().b); // @sink(none) @nosink(state-global-field-decoy) @ref(PARITY)
 }
 
 fn read_decoy_a() {
