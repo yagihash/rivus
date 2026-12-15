@@ -297,6 +297,8 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
     cx.callsite = Box::new(move |span| callsite::source_callsite(tcx, span));
     // where a macro of the project that collapses its debug information was invoked
     cx.collapsed = Box::new(move |span, body| callsite::collapsed_callsite(tcx, span, body));
+    // where a derive was written, for the calls that it makes to the `fmt` of its fields
+    cx.derive_site = Box::new(move |span| callsite::derive_callsite(tcx, span));
     // what the crate holds that is not read, said at the end (a load error that names the function)
     let mut unread: Vec<(String, String)> = Vec::new();
     // the functions whose body could not be converted (a panic of the conversion that was caught): name, why
