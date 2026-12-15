@@ -88,7 +88,7 @@ func (s *state) paramStrongs() []paramStrong {
 // dropIncoming is called before the read at in of the locations src: it marks the places whose incoming symbolic element the read
 // leaves out (copyLocFiltered), and gives back the function that clears the marks.
 func (s *state) dropIncoming(in *sg.Instr, src []Loc, alias map[Loc]bool) func() {
-	if len(alias) > 0 || !s.locsFinal {
+	if len(alias) > 0 || !s.locsComplete {
 		return func() {}
 	}
 	ks := s.paramStrongs()
@@ -124,8 +124,7 @@ func quietBetween(k, r *sg.Instr) bool {
 		return false
 	}
 	for _, x := range k.Block.Instrs[k.Index+1 : r.Index] {
-		switch x.Op {
-		case ir.OpCall, ir.OpStore, ir.OpFieldStore, ir.OpIndexStore, ir.OpGlobalStore, ir.OpMakeClosure:
+		if x.Op == ir.OpCall || mayWrite(x.Op) {
 			return false
 		}
 	}

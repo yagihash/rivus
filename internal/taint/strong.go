@@ -35,6 +35,9 @@ type strongWrite struct {
 
 // initStrong finds the strong writes of the cells. Called by initOrder once the cells are known.
 func (s *state) initStrong() {
+	if !s.locsComplete {
+		return // a cut fixed point may hold one location of several: no write is the only one
+	}
 	o := s.order
 	for _, b := range s.fn.Blocks {
 		for _, in := range b.Instrs {

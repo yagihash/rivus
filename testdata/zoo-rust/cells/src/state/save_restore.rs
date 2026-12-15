@@ -43,7 +43,7 @@ fn fixed() { // @fixed
 static S_DECOY: Mutex<State> = Mutex::new(State { a: String::new(), b: String::new() });
 
 fn read_decoy_b() {
-    m::sink_cmd(&S_DECOY.lock().unwrap().b); // @sink(none) @fp @nosink(state-save-restore-decoy) @fp @ref(PARITY)
+    m::sink_cmd(&S_DECOY.lock().unwrap().b); // @sink(none) @nosink(state-save-restore-decoy) @ref(PARITY)
 }
 
 fn read_decoy_a() {

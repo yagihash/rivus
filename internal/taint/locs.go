@@ -72,7 +72,7 @@ func (s *state) prepareLocs(limit time.Time) bool {
 		}
 	}
 	s.collectPtrStores()
-	s.locsFinal = false
+	s.locsFinal, s.locsComplete = false, false
 	total := 0
 	ok := true
 	for ok {
@@ -112,6 +112,7 @@ func (s *state) prepareLocs(limit time.Time) bool {
 		}
 	}
 	s.locsFinal = true
+	s.locsComplete = ok
 	return ok
 }
 
