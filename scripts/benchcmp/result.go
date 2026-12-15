@@ -129,12 +129,12 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 			continue
 		}
 		at := Pos{File: fileKey(u.Position.File), Line: u.Position.Line, Col: u.Position.Column}
-		res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: funcName(u.Func), InFixture: src.inside(u.Position.File)})
+		res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: uncertaintyFunc(u.Kind, u.Func), InFixture: src.inside(u.Position.File)})
 		if u.Kind == "numeric_stop" {
 			// rivus makes one numeric_stop for each kind of source (Func is the first function, the place) and lists the other
 			// functions that stop the data of it in candidates: the note is theirs too
 			for _, c := range u.Candidates {
-				res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: funcName(c), InFixture: src.inside(u.Position.File)})
+				res.Uncertainties = append(res.Uncertainties, Uncertainty{Kind: u.Kind, Pos: at, Func: uncertaintyFunc(u.Kind, c), InFixture: src.inside(u.Position.File)})
 			}
 		}
 	}
@@ -153,6 +153,22 @@ func isHarnessSymbol(sym string) bool {
 // uncertainties in the bodies of rt (p, t, runSeq, ...) would be counted for the function of a row that has the same name. None has today; this keeps it so.
 func isHarnessFile(file string) bool {
 	return strings.Contains(filepath.ToSlash(file), "/harness/rt/dart/")
+}
+
+// uncertaintyFunc is funcName for the function of an uncertainty. A Rust symbol is a path of "::" ("crate::fixture::flow_a"), which funcName
+// gives nothing for (it has no "."), so a note in the function of a row never reached the row: a row whose flow stops at a number
+// (numeric_stop) was a silent_miss in Rust, where Go and Dart count it as an uncertain_miss. The last element is the function. It is done for
+// numeric_stop only: the other kinds of Rust are still not attributed to a row's function, and giving them a function would move rows of every
+// measure that reads Uncertainty.Func (calls, combos, programs) and is a decision of its own.
+func uncertaintyFunc(kind, sym string) string {
+	if isRustStop(kind, sym) {
+		return sym[strings.LastIndex(sym, "::")+2:]
+	}
+	return funcName(sym)
+}
+
+func isRustStop(kind, sym string) bool {
+	return kind == "numeric_stop" && strings.Contains(sym, "::") && !strings.ContainsAny(sym, "#(")
 }
 
 // funcName turns "github.com/x/y.flow_a.func1" into "flow_a" and "github.com/x/y.(*T).m.func1" into "T.m": the part after the last "/", without
