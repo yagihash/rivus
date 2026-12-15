@@ -583,8 +583,10 @@ func (ci *callInfo) feasible(gs []Guard) bool {
 			}
 			if g.disp.env != "" {
 				// the call that made the environment gave these functions, and the one this flow went through is not one
-				if given, ok := ci.instr.Callee.EnvGiven[g.disp.env]; ok && !anyFunc(given, g.disp.ids) {
-					return false
+				if ci.instr.Callee != nil {
+					if given, ok := ci.instr.Callee.EnvGiven[g.disp.env]; ok && !anyFunc(given, g.disp.ids) {
+						return false
+					}
 				}
 				continue
 			}
@@ -815,13 +817,14 @@ func orGuards(a, b []Guard) ([]Guard, bool) {
 }
 
 // orHop is the guards of a hop that the same element came to under the guards of another hop (the same call, two candidates of
-// it): they are told as one when the hops differ in nothing but the function that the environment of a closure held.
+// it): they are told as one when the hops differ in nothing but the function that the environment of a closure held. Hops that
+// came from different places differ in the guards of their chains too, which one guard does not tell: those are not joined.
 func orHop(old, w *why) ([]Guard, bool) {
-	if old.unguarded() || w.unguarded() || !sameGuards(old.calleeGuards(), w.calleeGuards()) || old.call() != w.call() {
+	if !sameFrom(old.from, w.from) || old.unguarded() || w.unguarded() || !sameGuards(old.calleeGuards(), w.calleeGuards()) || old.call() != w.call() {
 		return nil, false
 	}
 	og, ng := old.guards(), w.guards()
-	if len(og) != 1 || og[0].disp == nil || og[0].disp.env == "" {
+	if len(og) != 1 || og[0].disp == nil || og[0].disp.env == "" || sameGuards(og, ng) {
 		return nil, false
 	}
 	return orGuards(og, ng)

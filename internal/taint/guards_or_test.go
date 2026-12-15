@@ -32,3 +32,26 @@ func TestOrGuardsLeavesOtherGuards(t *testing.T) {
 		t.Errorf("guards on two fields must not be joined: %v", got)
 	}
 }
+
+// Two candidates of one call put the same element into a cell: the hops differ only in the function the environment held, and are
+// one hop for either. When they came from different places, the guards of their chains differ too, and one guard does not tell
+// them: they are not joined (the element is left unguarded).
+func TestOrHopJoinsOnlyHopsFromTheSamePlace(t *testing.T) {
+	from := ref{}
+	other := ref{}
+	other.Loc.Path = "x"
+	mk := func(id string, f *ref) *why {
+		w := &why{from: f}
+		w.setGuards([]Guard{envGuard(id)})
+		return w
+	}
+	if gs, ok := orHop(mk("a", &from), mk("b", &from)); !ok || len(gs) != 1 || len(gs[0].disp.ids) != 2 {
+		t.Errorf("hops from the same place must join: %v %v", gs, ok)
+	}
+	if gs, ok := orHop(mk("a", &from), mk("b", &other)); ok || gs != nil {
+		t.Errorf("hops from different places must not join: %v %v", gs, ok)
+	}
+	if gs, ok := orHop(mk("a", &from), mk("a", &from)); ok || gs != nil {
+		t.Errorf("the same guards are not a join: %v %v", gs, ok)
+	}
+}

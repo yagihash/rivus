@@ -464,7 +464,9 @@ func (n *narrower) givenFromOtherCrates(c *callSite, in *ir.Instr) ([]ir.FuncID,
 	}
 	if env.field != "" {
 		// the closures that were given are the candidates, and only they: the extractor's list is every closure that has the types
-		// (the closure itself, among them), and which of them the environment holds is what the caller says
+		// (the closure itself, among them), and which of them the environment holds is what the caller says. The walk is lenient
+		// (the callers that are read), so a closure that only a caller that is not read gives is left out: the function is
+		// reached from the program only through the callers that are read, and what they do not give is not in this program
 		var all []ir.FuncID
 		for id := range t.found {
 			if _, ok := n.r.src.Lookup(id); !ok || !ir.IsClosureID(string(id)) {
