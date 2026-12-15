@@ -291,9 +291,9 @@
     "depth--elel-2": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 1,
-        "match": 1,
-        "match_caveat": 1,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
         "control_ok": 0
       }
     },
@@ -606,9 +606,9 @@
     "lookup--fifo": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 1,
-        "match": 1,
-        "match_caveat": 1,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
         "control_ok": 0
       }
     },

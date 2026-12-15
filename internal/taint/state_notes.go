@@ -131,7 +131,7 @@ func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
 	if call == nil {
 		return nil
 	}
-	isVec := len(call.Args) > 0 && isVecType(call.Args[0].Type)
+	isVec := indexOfVec(call)
 	for _, l := range src {
 		for _, f := range s.collect(l) {
 			// A Vec is written whole (`push`, `vec![..]`) as well as by element, and the index names one element of it: whatever
@@ -143,6 +143,12 @@ func (s *state) indexModelReadNote(in *sg.Instr, src []Loc) *Uncertainty {
 		}
 	}
 	return nil
+}
+
+// indexOfVec reports whether the index call is on a Vec. A Vec is written whole as well as by element, so a model that reads the
+// result of the index call (`xs[i].clone()`: String::clone of the reference) reads any element of it, with the note, as the load does.
+func indexOfVec(call *sg.Instr) bool {
+	return len(call.Args) > 0 && isVecType(call.Args[0].Type)
 }
 
 // mapMadeOfElements reports whether the call makes a map (Rust's `HashMap::from([(k, v), ..])`) of what it found in the cells of
