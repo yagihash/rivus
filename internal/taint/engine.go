@@ -37,16 +37,17 @@ func New(p *sg.Program, texts ir.Texts, st *sites.Result, rules *model.Rules, op
 	aliasArgs, _ := rules.AliasArgs()
 	return &Engine{
 		prog: p, texts: texts, sites: st, rules: rules, opts: opts,
-		summaries:  map[*sg.Func]*Summary{},
-		states:     map[*sg.Func]*state{},
-		degraded:   map[*sg.Func]uint8{},
-		spent:      map[*sg.Func]time.Duration{},
-		addsTotal:  map[*sg.Func]int64{},
-		guardLimit: map[*sg.Func]bool{},
-		coarsened:  map[*sg.Func]string{},
-		coarse:     map[*sg.Func]*coarseSCC{},
-		globals:    newGlobalStore(),
-		aliasArgs:  aliasArgs,
+		summaries:       map[*sg.Func]*Summary{},
+		states:          map[*sg.Func]*state{},
+		degraded:        map[*sg.Func]uint8{},
+		spent:           map[*sg.Func]time.Duration{},
+		addsTotal:       map[*sg.Func]int64{},
+		guardLimit:      map[*sg.Func]bool{},
+		coarsened:       map[*sg.Func]string{},
+		coarse:          map[*sg.Func]*coarseSCC{},
+		globals:         newGlobalStore(),
+		aliasArgs:       aliasArgs,
+		aliasValueCells: rules.AliasValueCells(),
 
 		sharedFields: rules.SharedFields(),
 	}

@@ -16,3 +16,16 @@ func TestAliasOfTheValuesCell(t *testing.T) {
 		t.Errorf("alias of arg0[k]: %v", err)
 	}
 }
+
+// The analysis reads from the rules which symbols hand out the cell of the values: only an alias flow from `argN[]` is one, an alias of a
+// whole argument is not (so that no symbol is decided by its name, and a `[]` alias is never taken for a whole one).
+func TestAliasValueCells(t *testing.T) {
+	a, err := parseSet(t, "ruleset: a@1\npropagators:\n  - symbol: vals\n    flows: [{from: \"arg0[]\", to: result, alias: true}]\n  - symbol: whole\n    flows: [{from: arg0, to: result, alias: true}]\n  - symbol: plain\n    flows: [{from: \"arg0[]\", to: result}]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := Merge(a).AliasValueCells()
+	if len(got) != 1 || !got["vals"] {
+		t.Errorf("AliasValueCells = %v, want only vals", got)
+	}
+}

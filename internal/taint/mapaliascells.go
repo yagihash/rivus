@@ -14,16 +14,15 @@ import (
 // aliasedMapCells), so that they are told apart by key the same way.
 const (
 	symMapGetMut    = "std::collections::HashMap::get_mut"
-	symMapValues    = "std::collections::HashMap::values"
 	symMapValuesMut = "std::collections::HashMap::values_mut"
 	symMapIterMut   = "std::collections::HashMap::iter_mut"
 )
 
 // mapAliasCell is the cell of the map that the alias result of the call hands out, and "" when the call hands out the whole map.
-// `values` hands out the cell of the values ("[]"), not the keys: the objects in it are shared with the map (a `RefCell` among them is
+// a model whose alias flow is from `arg0[]` (`values`) hands out the cell of the values ("[]"), not the keys: the objects in it are shared with the map (a `RefCell` among them is
 // written through the shared view), and the keys must stay out of what a read of the result finds.
-func mapAliasCell(in *sg.Instr) string {
-	if in.Callee != nil && in.Callee.Symbol == symMapValues && len(in.Args) >= 1 && isMapType(in.Args[0].Type) {
+func (s *state) mapAliasCell(in *sg.Instr) string {
+	if in.Callee != nil && s.eng.aliasValueCells[in.Callee.Symbol] && len(in.Args) >= 1 {
 		return "[]"
 	}
 	if in.Callee == nil || in.Callee.Symbol != symMapGetMut || len(in.Args) < 2 || !isMapType(in.Args[0].Type) {
@@ -69,9 +68,9 @@ func (s *state) aliasedMapCells() *wholeCellAliases {
 			}
 			base := s.locs(in.Args[i])
 			switch {
-			case (in.Callee.Symbol == symMapValues || in.Callee.Symbol == symMapValuesMut || in.Callee.Symbol == symMapIterMut) && i == 0 && isMapType(in.Args[0].Type):
+			case (s.eng.aliasValueCells[in.Callee.Symbol] || in.Callee.Symbol == symMapValuesMut || in.Callee.Symbol == symMapIterMut) && i == 0 && isMapType(in.Args[0].Type):
 				w.allKeys = append(w.allKeys, base...)
-			case mapAliasCell(in) == "":
+			case s.mapAliasCell(in) == "":
 				w.unknownKey = append(w.unknownKey, base...)
 			}
 		}
