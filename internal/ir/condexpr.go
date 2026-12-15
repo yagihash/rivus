@@ -12,7 +12,7 @@ import (
 // A branch that only constants decide is cut when the function is read (PruneConstBranches); one that constants and
 // parameters decide (Rust's `match name { "alpha" => .., "beta" => .. }` of a function that is given the name) is kept
 // as a tree (ParamBranches), and a caller that gives constants for those parameters has the callee analysed with the arms
-// that cannot run left out (sg.Func.LiveBlocks, taint's funcspec_const.go).
+// that cannot run left out (sg.Func.LiveBlocks, taint's funcspec_branch.go).
 type CondExpr struct {
 	kind  condKind
 	konst constant.Value
