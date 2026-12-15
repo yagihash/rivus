@@ -172,7 +172,8 @@ class Server {
   }
 
   void close() {
-    st.count = st.count;
+    // a self-copy four steps deep: the callee keeps it (dartTrunc), the caller above cuts it
+    st.count.count.count = st.count.count.count;
   }
 }
 

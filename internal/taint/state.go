@@ -341,6 +341,10 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 	t.loc.Path, t.trunc = s.trunc(l.Path, s.k())
 	if t.trunc && create {
 		s.noteCut(l.Path, t.loc.Path, l.Root, t.e)
+	} else if create && len(s.inCutNames) > 0 && s.dartDeep() {
+		// the callee cut the write and this function keeps it (its depth is deeper: dartTrunc): the cell carries the names
+		// that the callee's cut dropped, as when this function cuts it too (capCutMirror narrows by them)
+		s.noteCut(t.loc.Path, t.loc.Path, l.Root, t.e)
 	} else if create {
 		s.noteUncut(t.loc, t.e)
 	}
