@@ -11,6 +11,7 @@
 #   bench-flow-default-<lang>-<dir>   combos.json combo-rows.tsv summary.md                       -> <out>/default/ (a job per direction of combo_dirs; all are needed, merged into the one combos.json)
 #   bench-programs-<lang>      rows.tsv calls.tsv programs.json summary.md, default/{rows.tsv programs.json summary.md} (scripts/ci/bench-programs-measure.sh) -> <out>/programs/
 #   bench-axes-<lang>          rows.tsv axes.json summary.md (scripts/ci/bench-axes-measure.sh: the axes of rivus-bench) -> <out>/axes/
+#   bench-codegen-<lang>       rows.tsv calls.tsv codegen.json summary.md (scripts/ci/bench-codegen-measure.sh: the codegen set of rivus-bench) -> <out>/codegen/
 #   bench-std-<lang>           rows.tsv std.json summary.md (scripts/ci/bench-std-measure.sh: the std functions of the language) -> <out>/std/ (every language in one report)
 #   bench-scale-<lang>         scale.json scale.md (scripts/ci/bench-scale.sh: the scale watch of the language) -> <out>/scale/ (the shapes of every language in one report)
 # The files are data (TSV, JSON, Markdown): nothing in the artifacts is run. A language with a missing artifact or file, a file that is empty, or a commit
@@ -54,9 +55,9 @@ check_sha() {
 
 rm -rf "$out"
 mkdir -p "$out/default"
-flow=() combos=() dflt=() dflt_rows=() dflt_combos=() scale=() progs=() axes=() std=()
+flow=() combos=() dflt=() dflt_rows=() dflt_combos=() scale=() progs=() axes=() codegen=() std=()
 for l in "${langs[@]}"; do
-  flow+=("$in/bench-flow-$l") dflt_rows+=("$in/bench-flow-default-$l-rows") scale+=("$in/bench-scale-$l") progs+=("$in/bench-programs-$l") axes+=("$in/bench-axes-$l") std+=("$in/bench-std-$l")
+  flow+=("$in/bench-flow-$l") dflt_rows+=("$in/bench-flow-default-$l-rows") scale+=("$in/bench-scale-$l") progs+=("$in/bench-programs-$l") axes+=("$in/bench-axes-$l") codegen+=("$in/bench-codegen-$l") std+=("$in/bench-std-$l")
   for d in $(combo_dirs "$l"); do combos+=("$in/bench-combos-$l-$d"); dflt_combos+=("$in/bench-flow-default-$l-$d"); done
 done
 
@@ -65,7 +66,7 @@ for d in "${flow[@]}"; do need "$d/summary.md"; done
 rivus=$(sha_of "${flow[0]}/summary.md" rivus)
 bench=$(sha_of "${flow[0]}/summary.md" rivus-bench)
 [ -n "$rivus" ] && [ -n "$bench" ] || die "${flow[0]}/summary.md has no '- rivus:' or '- rivus-bench:' line"
-for d in "${flow[@]}" "${combos[@]}" "${dflt[@]}" "${progs[@]}" "${axes[@]}" "${std[@]}"; do
+for d in "${flow[@]}" "${combos[@]}" "${dflt[@]}" "${progs[@]}" "${axes[@]}" "${codegen[@]}" "${std[@]}"; do
   need "$d/summary.md"
   check_sha "$d/summary.md" rivus "$rivus"
   check_sha "$d/summary.md" rivus-bench "$bench"
@@ -145,6 +146,13 @@ concat "$out/axes/rows.tsv" rows.tsv "${axes[@]}"
 for d in "${axes[@]}"; do need "$d/axes.json"; done
 merge_json "${axes[@]/%//axes.json}" >"$out/axes/axes.json"
 merged_summary "$out/axes/summary.md" "${axes[@]/%//summary.md}"
+# the codegen set (benchcmp codegen, one job a language): the flow rows, the calls rows and the counts of every language
+mkdir -p "$out/codegen"
+concat "$out/codegen/rows.tsv" rows.tsv "${codegen[@]}"
+concat "$out/codegen/calls.tsv" calls.tsv "${codegen[@]}"
+for d in "${codegen[@]}"; do need "$d/codegen.json"; done
+merge_json "${codegen[@]/%//codegen.json}" >"$out/codegen/codegen.json"
+merged_summary "$out/codegen/summary.md" "${codegen[@]/%//summary.md}"
 # the std functions (benchcmp std, one measurement a language): the rows and the counts of every language
 mkdir -p "$out/std"
 concat "$out/std/rows.tsv" rows.tsv "${std[@]}"

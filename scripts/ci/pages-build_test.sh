@@ -472,6 +472,26 @@ grep -q 'まだ正解のない言語: dart' "$axi" || die "the language with no 
 printf '[]\n' > "$t/ax/axes/axes.json"
 ! scripts/ci/pages-build.sh "$t/ax" "$t/siteax2" >/dev/null 2>&1 || die "an axes.json without axes passed"
 
+# The codegen set (benchcmp codegen, bench-codegen-measure.sh: codegen/codegen.json): coverage.json has the counts as they are, the page has the tables per shape and per fixture and the calls,
+# and an artifact without them has null (and no section).
+check "codegen without the file" "$(jq -c '.codegen' "$t/site/coverage.json")" null
+! grep -q 'id="codegen"' "$t/site/index.html" || die "a section of the codegen set without codegen.json"
+mk "$t/cg" aaaa; mkdir -p "$t/cg/codegen"
+printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":["rust"],"flow":{"go":{"programs":{},"total":{"rows":6}}},"calls":{"go":{"programs":{},"total":{"lines":4,"edge":3,"silent_miss":1}}},"shapes":{"go":{"generate":{"pairs":2,"distinguished":1,"classes":{"match":2,"control_ok":1,"false_positive":1}},"part":{"pairs":1,"distinguished":1,"classes":{"match":1,"control_ok":1}}}},"fixtures":{"go":{"generate--stringer":{"pairs":2,"distinguished":1,"classes":{"match":2,"control_ok":1,"false_positive":1}},"part--file":{"pairs":1,"distinguished":1,"classes":{"match":1,"control_ok":1}}}}}\n' > "$t/cg/codegen/codegen.json"
+scripts/ci/pages-build.sh "$t/cg" "$t/sitecg" >/dev/null 2>&1 || die "an artifact with codegen/codegen.json failed"
+check "codegen: distinguished of a shape" "$(jq '.codegen.shapes.go.generate.distinguished' "$t/sitecg/coverage.json")" 1
+check "codegen: not in the history" "$(jq -c 'has("codegen")' "$t/sitecg/history.jsonl" | sort -u)" false
+cgi=$t/sitecg/index.html
+for id in codegen codegen-shapes codegen-fixtures codegen-calls; do grep -q "id=\"$id\"" "$cgi" || die "no $id in the page"; done
+cgtbl=$(grep -o 'id="codegen-shapes".*' "$cgi" | sed 's/id="codegen-fixtures".*//')
+check "codegen: rows of the shapes table (a shape each and the total)" "$(printf '%s' "$cgtbl" | grep -o '<tr class="[a-z]*"><td>go</td>' | wc -l | tr -d ' ')" 3
+grep -q 'id="codegen-shapes"><thead><tr><th>言語</th><th>shape</th>.*k-silent_miss.*k-false_positive.*k-uncertain_miss.*k-uncertain_false_positive.*k-match_caveat.*k-match.*k-control_ok' "$cgi" || die "the classes of the codegen set are not led by the silent miss"
+grep -q '<td class="r">3</td><td class="r ngr">2</td>' "$cgi" || die "the total of the codegen set is not summed (3 pairs, 2 distinguished)"
+grep -q 'href="latest/codegen/rows.tsv"' "$cgi" || die "no link to codegen/rows.tsv"
+grep -q 'まだ正解のない言語: rust' "$cgi" || die "the language with no ground truth is not said"
+printf '[]\n' > "$t/cg/codegen/codegen.json"
+! scripts/ci/pages-build.sh "$t/cg" "$t/sitecg2" >/dev/null 2>&1 || die "a codegen.json without shapes passed"
+
 # The trend draws only the points where the number changed (and the first and the latest), and a vertical divider where rivus-bench changed; history.jsonl keeps every line.
 # Lines: r1..r3 (3, bench B1), r4 (3, bench B2: a divider, no point), r5 and r6 (5), then the artifact (1, another bench). Points: r1, r5, the artifact.
 mk "$t/pt" r7

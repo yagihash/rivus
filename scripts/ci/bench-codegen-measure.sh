@@ -4,7 +4,7 @@
 # flow and its control that differ in one thing, v0.44.0) with `benchcmp codegen`, flow rows and calls rows, and checks its ratchet (scripts/ci/bench-codegen.sh against
 # scripts/bench/baselines/codegen; in a pull request against the base's too). The output directory gets codegen.json, rows.tsv, calls.tsv and summary.md (with -numeric-taint,
 # the flags of bench-flow). It is a part of the step of bench-small.sh in the job bench. ci.yml keeps the directory as the artifact bench-codegen-<lang> for a pull request
-# and for a push to main, for scripts/bench/from-ci.sh; Pages does not read it. A measurement that classified no flow row or no calls row of a language fails.
+# and for a push to main, for scripts/bench/from-ci.sh and for Pages (pages-merge.sh puts it into codegen/). A measurement that classified no flow row or no calls row of a language fails.
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out/codegen}
 rm -rf "$out"

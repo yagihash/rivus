@@ -35,6 +35,10 @@ mkart() { # <artifacts dir> <lang> <rivus sha>
   printf 'lang\tx\n%s\t1\n%s\t2\n' "$l" "$l" > "$d/rows.tsv"
   printf '{"rivus_flags":["-numeric-taint"],"languages":["%s"],"no_truth":[],"flow":{"%s":{"programs":{"a--b":{"rows":1}},"total":{"rows":1}}},"axes":{"%s":{"a":{"pairs":1}}},"fixtures":{"%s":{"a--b":{"pairs":1}}}}\n' "$l" "$l" "$l" "$l" > "$d/axes.json"
   printf '# rivus: the axes\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## axes %s\n' "$sha" "$l" "$l" > "$d/summary.md"
+  d=$a/bench-codegen-$l; mkdir -p "$d"
+  printf 'lang\tx\n%s\t1\n' "$l" > "$d/rows.tsv"; printf 'lang\tc\n%s\ta\n%s\tb\n' "$l" "$l" > "$d/calls.tsv"
+  printf '{"rivus_flags":["-numeric-taint"],"languages":["%s"],"no_truth":[],"flow":{"%s":{"programs":{},"total":{"rows":1}}},"calls":{"%s":{"programs":{},"total":{"lines":2}}},"shapes":{"%s":{"a":{"pairs":1}}},"fixtures":{"%s":{"a--b":{"pairs":1}}}}\n' "$l" "$l" "$l" "$l" "$l" > "$d/codegen.json"
+  printf '# rivus: the codegen set\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## codegen %s\n' "$sha" "$l" "$l" > "$d/summary.md"
   d=$a/bench-flow-default-$l-rows; mkdir -p "$d"
   printf 'lang\tx\n%s\t9\n' "$l" > "$d/rows.tsv"
   printf '# rivus: the flow of values\n\n- rivus: %s\n- rivus-bench: bbbb\n- languages: %s\n\n## default %s\n' "$sha" "$l" "$l" > "$d/summary.md"
@@ -72,6 +76,10 @@ check "combo-calls rows" "$(wc -l < "$t/out/combo-calls.tsv" | tr -d ' ')" 19
 check "axes rows" "$(tr '\n' ' ' < "$t/out/axes/rows.tsv")" 'lang	x dart	1 dart	2 go	1 go	2 rust	1 rust	2 '
 check "axes.json" "$(jq -c '[.languages, (.axes | keys), (.fixtures | keys), (.flow | keys), .calls]' "$t/out/axes/axes.json")" '[["dart","go","rust"],["dart","go","rust"],["dart","go","rust"],["dart","go","rust"],null]'
 check "axes summary" "$(grep -c '^## axes ' "$t/out/axes/summary.md")" 3
+check "codegen rows" "$(tr '\n' ' ' < "$t/out/codegen/rows.tsv")" 'lang	x dart	1 go	1 rust	1 '
+check "codegen calls rows" "$(wc -l < "$t/out/codegen/calls.tsv" | tr -d ' ')" 7
+check "codegen.json" "$(jq -c '[.languages, (.shapes | keys), (.fixtures | keys), .calls.go.total.lines]' "$t/out/codegen/codegen.json")" '[["dart","go","rust"],["dart","go","rust"],["dart","go","rust"],2]'
+check "codegen summary" "$(grep -c '^## codegen ' "$t/out/codegen/summary.md")" 3
 check "programs rows" "$(tr '\n' ' ' < "$t/out/programs/rows.tsv")" 'lang	x dart	1 go	1 rust	1 '
 check "programs calls rows" "$(wc -l < "$t/out/programs/calls.tsv" | tr -d ' ')" 7
 check "programs default rows" "$(wc -l < "$t/out/programs/default/rows.tsv" | tr -d ' ')" 4
@@ -95,6 +103,8 @@ rm -rf "$t/in2"; cp -R "$t/in" "$t/in2"; rm -rf "$t/in2/bench-combos-rust-arg"
 ! scripts/ci/pages-merge.sh "$t/in2" "$t/o2" go dart rust >/dev/null 2>&1 || die "a missing artifact passed"
 rm -rf "$t/in9"; cp -R "$t/in" "$t/in9"; rm -rf "$t/in9/bench-axes-dart"
 ! scripts/ci/pages-merge.sh "$t/in9" "$t/o9" go dart rust >/dev/null 2>&1 || die "a missing artifact of the axes passed"
+rm -rf "$t/in9"; cp -R "$t/in" "$t/in9"; rm -rf "$t/in9/bench-codegen-dart"
+! scripts/ci/pages-merge.sh "$t/in9" "$t/o9" go dart rust >/dev/null 2>&1 || die "a missing artifact of the codegen set passed"
 rm -rf "$t/in7"; cp -R "$t/in" "$t/in7"; rm -rf "$t/in7/bench-programs-dart"
 ! scripts/ci/pages-merge.sh "$t/in7" "$t/o7" go dart rust >/dev/null 2>&1 || die "a missing artifact of the programs passed"
 rm -rf "$t/in9"; cp -R "$t/in" "$t/in9"; rm -rf "$t/in9/bench-std-dart"
