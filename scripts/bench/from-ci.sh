@@ -2,7 +2,7 @@
 # Rewrite the baselines of scripts/bench/ with the numbers a run of CI measured, so that a difference between this machine and CI is fixed in one round.
 # Usage: scripts/bench/from-ci.sh <run-id> [lang,lang,...]      (downloads the artifacts of the run with `gh run download`)
 #        scripts/bench/from-ci.sh -d <directory of artifacts> [lang,...]   (a directory that already holds them, one directory per artifact)
-# The artifacts are those of scripts/ci/pages-merge.sh (bench-flow-<lang>, bench-flow-default-<lang>-rows and bench-flow-default-<lang>-<dir>, bench-combos-<lang>-<dir>, bench-programs-<lang>, bench-axes-<lang>, bench-std-<lang>;
+# The artifacts are those of scripts/ci/pages-merge.sh (bench-flow-<lang>, bench-flow-default-<lang>-rows and bench-flow-default-<lang>-<dir>, bench-combos-<lang>-<dir>, bench-programs-<lang>, bench-axes-<lang>, bench-std-<lang>, and bench-codegen-<lang>, which Pages downloads with the others but does not read;
 # the list of their names is scripts/ci/pages-artifacts.sh's, and an artifact of it that the download lacks fails the run, never skipped);
 # ci.yml keeps them for a pull request too. The languages are those that have a bench-flow-<lang> artifact (go, dart, rust) unless they are given.
 #
@@ -81,11 +81,11 @@ go build -o "$benchcmp" ./scripts/benchcmp
 new=$work/new
 mkdir -p "$new"
 # a baseline is a directory with one file per language (and direction): scripts/bench/baselines/<measure>/<lang>[-<dir>].json
-files=(flow flow-default calls combos programs axes std)
+files=(flow flow-default calls combos programs axes codegen std)
 for f in "${files[@]}"; do if [ -d "$baselines/$f" ]; then cp -R "$baselines/$f" "$new/$f"; else mkdir "$new/$f"; fi; done
 
 # what the languages of the run measured
-combos=() combos_dflt=() progs=() progs_dflt=() axes=() std=()
+combos=() combos_dflt=() progs=() progs_dflt=() axes=() codegen=() std=()
 for l in "${langs[@]}"; do
   need "$dl_dir/bench-flow-$l/rows.tsv"
   need "$dl_dir/bench-flow-$l/calls.json"
@@ -93,6 +93,7 @@ for l in "${langs[@]}"; do
   need "$dl_dir/bench-programs-$l/programs.json"
   need "$dl_dir/bench-programs-$l/default/programs.json"
   need "$dl_dir/bench-axes-$l/axes.json"
+  need "$dl_dir/bench-codegen-$l/codegen.json"
   "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-$l/rows.tsv" -baseline "$new/flow" >/dev/null
   "$benchcmp" ratchet -update -rows "$dl_dir/bench-flow-default-$l-rows/rows.tsv" -baseline "$new/flow-default" >/dev/null
   "$benchcmp" calls-ratchet -update -counts "$dl_dir/bench-flow-$l/calls.json" -baseline "$new/calls" >/dev/null
@@ -105,6 +106,7 @@ for l in "${langs[@]}"; do
   progs+=("$dl_dir/bench-programs-$l/programs.json")
   progs_dflt+=("$dl_dir/bench-programs-$l/default/programs.json")
   axes+=("$dl_dir/bench-axes-$l/axes.json")
+  codegen+=("$dl_dir/bench-codegen-$l/codegen.json")
   need "$dl_dir/bench-std-$l/std.json"
   std+=("$dl_dir/bench-std-$l/std.json")
 done
@@ -113,11 +115,13 @@ merge_json "${combos_dflt[@]}" >"$work/combos-default.json"
 merge_json "${progs[@]}" >"$work/programs.json"
 merge_json "${progs_dflt[@]}" >"$work/programs-default.json"
 merge_json "${axes[@]}" >"$work/axes.json"
+merge_json "${codegen[@]}" >"$work/codegen.json"
 "$benchcmp" combos-ratchet -update -counts "$work/combos.json" -baseline "$new/combos" >/dev/null
 "$benchcmp" combos-ratchet -update -default-flags -counts "$work/combos-default.json" -baseline "$new/combos" >/dev/null
 "$benchcmp" programs-ratchet -update -counts "$work/programs.json" -baseline "$new/programs" >/dev/null
 "$benchcmp" programs-ratchet -update -default-flags -counts "$work/programs-default.json" -baseline "$new/programs" >/dev/null
 "$benchcmp" axes-ratchet -update -counts "$work/axes.json" -baseline "$new/axes" >/dev/null
+"$benchcmp" codegen-ratchet -update -counts "$work/codegen.json" -baseline "$new/codegen" >/dev/null
 merge_json "${std[@]}" >"$work/std.json"
 "$benchcmp" std-ratchet -update -counts "$work/std.json" -baseline "$new/std" >/dev/null
 
@@ -153,6 +157,7 @@ check calls-ratchet calls
 check combos-ratchet combos
 check programs-ratchet programs
 check axes-ratchet axes
+check codegen-ratchet codegen
 check std-ratchet std
 if [ "$bad" -ne 0 ]; then
   echo "from-ci: nothing was written; loosen.json was not touched" >&2

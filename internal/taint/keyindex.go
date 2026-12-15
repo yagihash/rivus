@@ -34,6 +34,11 @@ import (
 // would move the element to another key; a store `X[i].k = ..` found anywhere in the program gives the cells up: dropKeyWrites), and one key is one cell, so two elements with the same key are in one cell (more than
 // the truth, never less). Go only; a search that has another shape (a range with an index that is changed, a search by a
 // function value, the element itself as the key) is not one.
+//
+// Rust has no such search on purpose: the rivus-bench row `lookup--constkey` (a `get` and a `set` over a Vec of slots, a
+// comparison `slots[i].k == k` and the value returned in one shape) stays as it is. The cells of the elements that this file makes
+// need the search to be recognised in Rust's MIR (the comparison is a call of `PartialEq::eq` on a reference, the loop is an
+// iterator), which is a new analysis and not a model, and the operator decided not to build it for one row.
 
 // keyField is a field of the element type of a slice that a search compares with its key.
 type keyField struct {
