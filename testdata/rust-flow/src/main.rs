@@ -17,6 +17,7 @@ mod fn_vec;
 mod fn_value;
 mod held_ref;
 mod lazy_bool;
+mod lock_shape;
 mod map_from_pairs;
 mod map_keys;
 mod method_overwrite;
