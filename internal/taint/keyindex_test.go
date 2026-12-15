@@ -77,7 +77,7 @@ func (d *Tags) get(tag string) string {
 	if ki == nil || len(ki.fields) == 0 {
 		t.Fatalf("the searched type lost its cells (or none was found): %+v", ki)
 	}
-	// each link is walked once, and the touch methods are not walked (they are the callers); without the memo it is callers*(chain+1).
+	// each link is walked once, and the touch methods are not walked (they are the callers); without the memo it is callers*chain.
 	if ki.mayWriteWalks > chain+callers {
 		t.Fatalf("walked %d functions for %d calls over a chain of %d: the memo does not hold", ki.mayWriteWalks, callers, chain)
 	}
