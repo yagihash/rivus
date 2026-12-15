@@ -124,7 +124,11 @@ func (k *keyCtx) compute() (*keyResult, error) {
 	cfg["flags.lang"] = strings.Join(langs, ",")
 	cfg["flags.tests"] = strconv.FormatBool(o.tests)
 	cfg["flags.no-deps"] = strconv.FormatBool(o.noDeps)
-	cfg["flags.k"] = strconv.Itoa(o.k)
+	if o.kSet {
+		// set only when given: without it a Dart function of the project is read one step deeper (taint.Options.KGiven), so
+		// an index made with -k 3 is not the one made by default
+		cfg["flags.k"] = strconv.Itoa(o.k)
+	}
 	cfg["flags.numeric-taint"] = strconv.FormatBool(o.numeric)
 	cfg["flags.max-implementations"] = strconv.Itoa(o.maxImpl)
 	cfg["flags.no-builtin-rules"] = strconv.FormatBool(o.noBuiltin)

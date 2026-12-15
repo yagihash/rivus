@@ -177,7 +177,6 @@ func (o *analyzeOpts) flagValues(patterns []string) map[string]string {
 		"lang":                lang,
 		"tests":               fmt.Sprint(o.tests),
 		"no-deps":             fmt.Sprint(o.noDeps),
-		"k":                   fmt.Sprint(o.k),
 		"dep-k":               fmt.Sprint(o.depDepth()),
 		"scc-coarsen":         fmt.Sprint(o.sccCoarsen),
 		"numeric-taint":       fmt.Sprint(o.numeric),
@@ -185,6 +184,11 @@ func (o *analyzeOpts) flagValues(patterns []string) map[string]string {
 		"no-builtin-rules":    fmt.Sprint(o.noBuiltin),
 		"no-project-rules":    fmt.Sprint(o.noProject),
 		"deterministic-only":  fmt.Sprint(o.deterministic),
+	}
+	if o.kSet {
+		// only when given: the default depth of a Dart function of the project is not the value of -k (taint.Options.KGiven), and a
+		// record of the default value would be taken back as a -k that was given
+		m["k"] = fmt.Sprint(o.k)
 	}
 	if o.noBuiltinSS {
 		m["no-builtin-sources-sinks"] = "true"
