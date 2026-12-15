@@ -52,10 +52,10 @@ def programs_section($cov; $sev; $names; $shapes):
     end)
   + (if (($p.calls // {}) | length) == 0 then "" else
       "<h3>call graph</h3><p class=\"sub\">分類は上の「call graph」と同じです。同じ call は、通るシナリオが違っても 1 行に数えます。行ごとの分類: <a href=\"latest/programs/calls.tsv\">latest/programs/calls.tsv</a></p>"
-      + "<table id=\"programs-calls\"><thead><tr><th>言語</th><th>program</th><th class=\"r\">正解の行</th><th class=\"r\">edge</th><th class=\"r\">uncertain</th><th class=\"r\">silent_miss</th><th class=\"r\">implicit: edge</th><th class=\"r\">implicit: edge なし</th><th class=\"r\">extra</th></tr></thead><tbody>"
+      + "<table id=\"programs-calls\"><thead><tr><th>言語</th><th>program</th><th class=\"r\">正解の行</th><th class=\"r\">edge</th><th class=\"r\">uncertain</th><th class=\"r\">silent_miss</th><th class=\"r\">implicit: edge</th><th class=\"r\">implicit: uncertain</th><th class=\"r\">implicit: edge なし</th><th class=\"r\">extra</th></tr></thead><tbody>"
       + ([$p.calls | keys[] as $l | $p.calls[$l] as $k | ($k.programs // {}) as $kp | ($l | pg_esc) as $le
-          | ([$kp | keys[] as $n | "<tr class=\"" + (if $n == ($kp | keys | first) then "first" else "" end) + "\"><td>" + $le + "</td><td>" + ($n | pg_esc) + "</td>" + ([["lines", "edge", "uncertain", "silent_miss", "implicit_edge", "implicit_no_edge", "extra"][] as $c | pg_cell($kp[$n]; $c)] | join("")) + "</tr>"] | join(""))
-            + "<tr class=\"sum\"><td>" + $le + "</td><td><b>合計</b></td>" + ([["lines", "edge", "uncertain", "silent_miss", "implicit_edge", "implicit_no_edge", "extra"][] as $c | pg_cell($k.total; $c)] | join("")) + "</tr>"] | join(""))
+          | ([$kp | keys[] as $n | "<tr class=\"" + (if $n == ($kp | keys | first) then "first" else "" end) + "\"><td>" + $le + "</td><td>" + ($n | pg_esc) + "</td>" + ([["lines", "edge", "uncertain", "silent_miss", "implicit_edge", "implicit_uncertain", "implicit_no_edge", "extra"][] as $c | pg_cell($kp[$n]; $c)] | join("")) + "</tr>"] | join(""))
+            + "<tr class=\"sum\"><td>" + $le + "</td><td><b>合計</b></td>" + ([["lines", "edge", "uncertain", "silent_miss", "implicit_edge", "implicit_uncertain", "implicit_no_edge", "extra"][] as $c | pg_cell($k.total; $c)] | join("")) + "</tr>"] | join(""))
       + "</tbody></table>"
     end)
   + "</div>"
