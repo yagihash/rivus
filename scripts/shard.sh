@@ -49,17 +49,22 @@ PIN3=${PIN3:-"
   TestAcceptSpillLoadOrder:0 TestAcceptSpillZoo:0 TestAcceptZoo:2 TestAnalyzeCategoryFilter:0
   TestBodyReplacedCallbacksAreTakenToBeCalled:0 TestBodyReplacedCallsAreTheRowOrUnmodeled:2
   TestBodyReplacedFunctionGivenIsASinkAtTheCall:2 TestBodyReplacedGenericsInTheExtractor:2
-  TestBodyReplacedInTheExtractorIsTheSameAsTheFilter:2 TestBodyReplacedIsDeterministic:1 TestBodyReplacedIsInTheIndexKey:0
+  TestBodyReplacedInTheExtractorIsTheSameAsTheFilter:2 TestBodyReplacedIsDeterministic:0 TestBodyReplacedIsInTheIndexKey:0
   TestBodyReplacedNamesThePackageAndNoOtherUnlessSaid:2 TestBodyReplacedOfAProjectRuleFile:2 TestBuiltinRowsAreHitByTheZoo:2
   TestCharReadHandedToCallInCalleeNote:1 TestCharReadInCalleeNote:2 TestCharTaint:0 TestDepthBoundaryGo:2 TestDepthSummaryValues:0
   TestDeterministicGlobalWriters:0 TestDeterministicLargeSCC:0 TestGoGraphKeepsFindingPaths:2 TestGraphIgnoresWhatWasNotRead:1
-  TestGraphIsStaleForAnotherRivus:1 TestGraphSitesAreTheSitesOfTheSitesCommand:1 TestIRInputHasNoTargetUnlessDirIsGiven:1
+  TestGraphIsStaleForAnotherRivus:1 TestGraphSitesAreTheSitesOfTheSitesCommand:0 TestIRInputHasNoTargetUnlessDirIsGiven:1
   TestIRSpillReadFailureStopsTheRun:0 TestIRSpillRoundTripPrograms:0 TestMajorWildcardRowMeetsEveryMajor:0
   TestMaxMemoryKeepsResult:2 TestMemoryLimitExceededKeepsResult:2 TestMemoryLimitExceededReport:2
   TestModelsCoverageStubsLoseNoFinding:0 TestNarrowedRunIsTheSameEveryTime:0 TestNoBuiltinSourcesSinks:2
   TestNoBuiltinSourcesSinksSites:2 TestPassStatsChangeNothing:2 TestPassStatsSummarySizes:1 TestScaleSynth:0
   TestSitesCommandAgreesWithAnalyze:0 TestSkillExamples:0 TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers:2
   TestWidenedOutputStepNoteOrder:0 TestZooExecGo:2 TestZooGo:0 TestZooMarkIndependent:1 TestZooPkgGo:2
+  TestDeterministicCuratedRust:0
+  TestLongPathSaysWhatItOmitted:0
+  TestDartClosedWorldIsSaid:0
+  TestGraphIndexIsFreshUntilSomethingChanges:0
+  TestPassStatsTopAndSort:0
   TestRustExtractorSaysItsSourceHash:0"}
 if [ "$n" = 3 ]; then PIN=$PIN3; fi
 if [ -n "${ALL:-}" ]; then
