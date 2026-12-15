@@ -1,14 +1,18 @@
 package ir
 
-import "strings"
+import (
+	"strings"
 
-// Lang is the language a function is written in. It is a type so that a misspelt name cannot be compared.
-type Lang string
+	"github.com/yagihash/rivus/internal/lang"
+)
+
+// Lang is the language a function is written in (see package lang).
+type Lang = lang.Lang
 
 const (
-	LangGo   Lang = "go"
-	LangDart Lang = "dart"
-	LangRust Lang = "rust"
+	LangGo   = lang.Go
+	LangDart = lang.Dart
+	LangRust = lang.Rust
 )
 
 // LangOf tells the language of a function by its ID.

@@ -6,6 +6,8 @@ package constcmp
 import (
 	"go/constant"
 	"go/token"
+
+	"github.com/yagihash/rivus/internal/lang"
 )
 
 // Operators maps the comparison operators of the IR to their tokens.
@@ -13,18 +15,21 @@ var Operators = map[string]token.Token{
 	"==": token.EQL, "!=": token.NEQ, "<": token.LSS, "<=": token.LEQ, ">": token.GTR, ">=": token.GEQ,
 }
 
-// Fold decides the comparison l op r of two constants in a function of the language lang ("go", "dart" or "rust"; the value of
-// ir.Lang). The second result is false when it stays undecided. A bool against an int is the only pair that depends on the
-// language: Rust's switchInt on a bool is written as `c == 0` with an int, so the bool is aligned to 0/1; in Dart a bool never
-// equals an int (`==` is always false, `!=` always true); in Go it does not compile, so it stays undecided.
-func Fold(lang string, l constant.Value, op token.Token, r constant.Value) (bool, bool) {
-	switch lang {
-	case "rust":
+// Fold decides the comparison l op r of two constants in a function of the language lg. The second result is false when
+// it stays undecided. A bool against an int is the only pair that depends on the language: Rust's switchInt on a bool
+// is written as `c == 0` with an int, so the bool is aligned to 0/1; in Dart a bool never equals an int (`==` is always
+// false, `!=` always true); in Go it does not compile, so it stays undecided.
+func Fold(lg lang.Lang, l constant.Value, op token.Token, r constant.Value) (bool, bool) {
+	switch lg {
+	case lang.Rust:
 		l, r = align(l, r)
-	case "dart":
+	case lang.Dart:
 		if (op == token.EQL || op == token.NEQ) && (l.Kind() == constant.Bool && r.Kind() == constant.Int || l.Kind() == constant.Int && r.Kind() == constant.Bool) {
 			return op == token.NEQ, true
 		}
+	case lang.Go:
+	default:
+		panic("constcmp: unknown language " + string(lg))
 	}
 	if canCompare(l, op, r) {
 		return constant.Compare(l, op, r), true

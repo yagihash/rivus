@@ -767,7 +767,7 @@ func evalValue(v *sg.Value, env map[int]constant.Value, depth int) (constant.Val
 				if in.Block != nil && in.Block.Func != nil {
 					lang = ir.LangOf(ir.FuncID(in.Block.Func.ID))
 				}
-				if res, ok := constcmp.Fold(string(lang), l, op, r); ok {
+				if res, ok := constcmp.Fold(lang, l, op, r); ok {
 					return constant.MakeBool(res), true
 				}
 			}

@@ -4,9 +4,11 @@ import (
 	"go/constant"
 	"go/token"
 	"testing"
+
+	"github.com/yagihash/rivus/internal/lang"
 )
 
-func TestComparable(t *testing.T) {
+func TestCanCompare(t *testing.T) {
 	i, s, b := constant.MakeInt64(1), constant.MakeString("a"), constant.MakeBool(true)
 	for name, c := range map[string]struct {
 		l  constant.Value
@@ -45,7 +47,7 @@ func TestAlign(t *testing.T) {
 	} {
 		l, r := align(c.l, c.r)
 		if got := canCompare(l, token.EQL, r); got != c.ok {
-			t.Errorf("%s: comparable %v", name, got)
+			t.Errorf("%s: canCompare %v", name, got)
 		} else if got && constant.Compare(l, token.EQL, r) != c.eq {
 			t.Errorf("%s: equal %v", name, !c.eq)
 		}
@@ -55,19 +57,28 @@ func TestAlign(t *testing.T) {
 func TestFoldBoolInt(t *testing.T) {
 	tr, one := constant.MakeBool(true), constant.MakeInt64(1)
 	for _, c := range []struct {
-		lang      string
+		lg        lang.Lang
 		op        token.Token
 		res, done bool
 	}{
-		{"go", token.EQL, false, false},
-		{"dart", token.EQL, false, true},
-		{"dart", token.NEQ, true, true},
-		{"dart", token.LSS, false, false},
-		{"rust", token.EQL, true, true},
+		{lang.Go, token.EQL, false, false},
+		{lang.Dart, token.EQL, false, true},
+		{lang.Dart, token.NEQ, true, true},
+		{lang.Dart, token.LSS, false, false},
+		{lang.Rust, token.EQL, true, true},
 	} {
-		res, done := Fold(c.lang, tr, c.op, one)
+		res, done := Fold(c.lg, tr, c.op, one)
 		if res != c.res || done != c.done {
-			t.Errorf("%s %v: got %v, %v", c.lang, c.op, res, done)
+			t.Errorf("%s %v: got %v, %v", c.lg, c.op, res, done)
 		}
 	}
+}
+
+func TestFoldUnknownLang(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("an unknown language was folded as Go")
+		}
+	}()
+	Fold(lang.Lang("perl"), constant.MakeInt64(1), token.EQL, constant.MakeInt64(1))
 }
