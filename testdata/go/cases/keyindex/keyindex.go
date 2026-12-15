@@ -182,3 +182,60 @@ func NotASearch() {
 	fs.PutFirst("a", lib.Source()) // @source(nots)
 	lib.Sink(fs.GetFirst("b"))     // @sink(nots)
 }
+
+// A search of one object does not name the cell of an element of another object.
+type item struct{ id, v string }
+
+type Dir struct{ rs []item }
+
+func (d *Dir) byID(id string) int {
+	for i := 0; i < len(d.rs); i++ {
+		if d.rs[i].id == id {
+			return i
+		}
+	}
+	return -1
+}
+
+func OtherSlice() {
+	d, e := &Dir{}, &Dir{}
+	d.rs = append(d.rs, item{id: "1"})
+	e.rs = append(e.rs, item{id: "2", v: lib.Source()}) // @source(other)
+	if i := d.byID("1"); i >= 0 {
+		lib.Sink(e.rs[i].v) // @sink(other)
+	}
+}
+
+// An element that is searched by two fields is two keys of one cell: neither is a cell of its own.
+type rec struct{ id, name, v string }
+
+type Pair struct{ rs []rec }
+
+func (d *Pair) byName(n string) int {
+	for i := 0; i < len(d.rs); i++ {
+		if d.rs[i].name == n {
+			return i
+		}
+	}
+	return -1
+}
+
+func (d *Pair) byID(id string) int {
+	for i := 0; i < len(d.rs); i++ {
+		if d.rs[i].id == id {
+			return i
+		}
+	}
+	return -1
+}
+
+func TwoFields() {
+	d := &Pair{}
+	d.rs = append(d.rs, rec{id: "1", name: "alice"})
+	if i := d.byID("1"); i >= 0 {
+		d.rs[i].v = lib.Source() // @source(two)
+	}
+	if j := d.byName("alice"); j >= 0 {
+		lib.Sink(d.rs[j].v) // @sink(two)
+	}
+}

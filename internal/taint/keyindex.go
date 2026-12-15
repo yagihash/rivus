@@ -45,6 +45,13 @@ type keyField struct {
 type keyIndex struct {
 	param int
 	key   keyField
+	// the slice the search reads: the field of a parameter (field "": the parameter itself)
+	slice sliceRef
+}
+
+type sliceRef struct {
+	param int
+	field string
 }
 
 // keyIndexes are the searches of a program and the key fields of their elements.
@@ -77,8 +84,21 @@ func findKeyIndexes(fns []*sg.Func) *keyIndexes {
 		}
 	}
 	if out != nil {
-		for _, fs := range out.fields {
+		for t, fs := range out.fields {
+			if len(fs) > 1 {
+				// the same element searched by two fields has two names for one cell: the cells of its keys are not used
+				for fn, ki := range out.funcs {
+					if ki.key.typ == t {
+						delete(out.funcs, fn)
+					}
+				}
+				delete(out.fields, t)
+				continue
+			}
 			sort.Strings(fs)
+		}
+		if len(out.funcs) == 0 {
+			return nil
 		}
 	}
 	return out
@@ -191,6 +211,17 @@ func keyIndexOf(fn *sg.Func) *keyIndex {
 	}
 	if compared != 1 {
 		return nil
+	}
+	{
+		x := throughCopies(xv)
+		switch {
+		case isParamOf(x, fn):
+			found.slice = sliceRef{x.Param, ""}
+		case x.Instr != nil && x.Instr.Op == ir.OpFieldLoad && x.Instr.IR != nil && isParamOf(throughCopies(x.Instr.Args[0]), fn):
+			found.slice = sliceRef{throughCopies(x.Instr.Args[0]).Param, x.Instr.IR.Field}
+		default:
+			return nil
+		}
 	}
 	nFound := 0
 	for _, b := range fn.Blocks {
@@ -309,6 +340,19 @@ func (s *state) indexKeySeg(in *sg.Instr) string {
 	call := idx.Instr
 	info := ki.funcs[call.Static]
 	if info == nil || info.param >= len(call.Args) || call.Args[info.param] == nil || elemType(in.Dsts[0].Type) != info.key.typ {
+		return ""
+	}
+	// the slice that is indexed is the one the search read: the same field of the same argument
+	x := throughCopies(in.Args[0])
+	if info.slice.param >= len(call.Args) || call.Args[info.slice.param] == nil {
+		return ""
+	}
+	base := throughCopies(call.Args[info.slice.param])
+	if info.slice.field == "" {
+		if x != base {
+			return ""
+		}
+	} else if x.Instr == nil || x.Instr.Op != ir.OpFieldLoad || x.Instr.IR == nil || x.Instr.IR.Field != info.slice.field || throughCopies(x.Instr.Args[0]) != base {
 		return ""
 	}
 	key := call.Args[info.param]
