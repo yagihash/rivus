@@ -69,8 +69,8 @@ fn main() {
 		t.Fatal("no call from the derived fmt to the fmt of the field")
 	}
 	for _, s := range sites {
-		if s != "src/main.rs:8:17" {
-			t.Errorf("the call is at %s, not at the derive (src/main.rs:8:17)", s)
+		if s != "src/main.rs:9:17" {
+			t.Errorf("the call is at %s, not at the derive (src/main.rs:9:17)", s)
 		}
 	}
 }
