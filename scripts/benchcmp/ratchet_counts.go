@@ -3,7 +3,11 @@ package main
 import (
 	"fmt"
 	"sort"
+	"strings"
 )
+
+// goneMetric is the metric of a loosen.json entry that lets a program (or a context) of the base be gone from the baseline of the change.
+const goneMetric = "gone"
 
 // The part of the ratchet that the flows (baselines/flow) and the calls (baselines/calls) share: a language has a list of guarded counts, and the
 // two checks (the counts against the baseline, the baseline against the one of the base) read only that list.
@@ -99,6 +103,11 @@ func checkCountsAgainstBase(base, pr countSet) []string {
 	for _, l := range base.langs() {
 		p, ok := pr[l]
 		if !ok {
+			// A program or a context whose row the ground truth took away (n/a) is a gone key that the user can approve with metric "gone" (from 1, to 0).
+			// A whole language that is gone is never loosened.
+			if strings.Contains(l, "/") && loosened(l, goneMetric, 1, 0) {
+				continue
+			}
 			bad = append(bad, fmt.Sprintf("%s: it is in the baseline of the base, but it is gone from the baseline of this change", l))
 			continue
 		}
