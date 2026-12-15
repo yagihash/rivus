@@ -335,7 +335,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					nf = ref{x.From.Cell, x.From.Orig}
 					if hasCapSeg(x.Rel) {
 						dsts = capDsts(dsts, x.Rel) // what a closure captured stays below its step (capcells.go)
-					} else if rel := fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
+					} else if rel := s.fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
 						dsts = capDsts(dsts, rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
 					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && keepsElemKind(x.Rel) && isGoFuncID(s.fn.ID) {
 						dsts = capDsts(dsts, x.Rel) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
@@ -523,6 +523,33 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 // those steps goes to the same steps of the result. An element step is left out with what follows it, because a callee
 // may move the elements (a sub-slice, a copy with another index) and the place of "[1]" in the argument is not the
 // place of "[1]" in the result.
+//
+// In Dart the "*" after a field is the object that the field holds (every object is a pointer), and the callee does not move it
+// the way it may move the elements of a container: the steps go on through it (`/message/*/httpRequest/*`), where the rest was
+// dropped after the first field, and the whole of an object that was handed through two constructors (`CreateTask(task:
+// Task(message: ...))`) was lifted to its first field.
+func (s *state) fieldPrefix(rel string) string {
+	if s.fn == nil || !isDartFunc(s.fn.ID) {
+		return fieldPrefix(rel)
+	}
+	end := 0
+	for i := 0; i < len(rel); {
+		j := strings.IndexByte(rel[i+1:], '/')
+		if j < 0 {
+			j = len(rel)
+		} else {
+			j += i + 1
+		}
+		seg := rel[i+1 : j]
+		if seg == "" || seg[0] == '[' || strings.ContainsAny(seg, ":.") {
+			break
+		}
+		end = j
+		i = j
+	}
+	return rel[:end]
+}
+
 func fieldPrefix(rel string) string {
 	end := 0
 	for i := 0; i < len(rel); {
