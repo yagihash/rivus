@@ -75,6 +75,15 @@ func (r *Result) pathHits(t Truth) []string {
 		if !u.InFixture {
 			continue
 		}
+		if u.RustStop && u.Func == t.Func {
+			// where the value stops at a number is in the body of the function (the comparison), not on a line of the path: the stop is
+			// the reason the flow is lost, whichever line it is on
+			h := u.Kind + "@" + u.Pos.String() + "/stop"
+			if !seen[h] {
+				seen[h] = true
+				out = append(out, h)
+			}
+		}
 		for _, role := range roles[Pos{File: u.Pos.File, Line: u.Pos.Line}] {
 			h := u.Kind + "@" + u.Pos.String() + "/" + role
 			if !seen[h] {
