@@ -40,8 +40,43 @@ const aliasRetGlobal = "retglobal"
 // empty; Param and TPath are where the pointer points.
 const aliasRet = "ret"
 
-// maxAliasOuts bounds the aliases a summary says; a function that makes more is not told apart from one that says these.
+// maxAliasOuts bounds the aliases a summary says, for every language (boundAliases is the one place that cuts): a function that makes
+// more is not told apart from one that says the first of them in the order of lessAliasOut. The entries cut are the last ones, so a
+// function over the bound loses the writes through them in its callers (a missed flow, not an extra one): aliasRetGlobal sorts last
+// and is cut first.
 const maxAliasOuts = 32
+
+// boundAliases sorts the aliases, drops the repeats and cuts them to maxAliasOuts.
+func boundAliases(out []AliasOut) []AliasOut {
+	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
+	out = dedupAliases(out)
+	if len(out) > maxAliasOuts {
+		out = out[:maxAliasOuts]
+	}
+	return out
+}
+
+// resultLocs are the places that each result of the function is made of (idx: which result), and calls f (when not nil) for each,
+// with the value returned.
+func (s *state) resultLocs(f func(i int, r *sg.Value, l Loc)) (rets []Loc, idx []int) {
+	for _, b := range s.fn.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op != sg.OpReturn {
+				continue
+			}
+			for i, r := range in.Args {
+				for _, l := range s.locs(r) {
+					rets = append(rets, l)
+					idx = append(idx, i)
+					if f != nil {
+						f(i, r, l)
+					}
+				}
+			}
+		}
+	}
+	return rets, idx
+}
 
 func lessAliasOut(a, b AliasOut) bool {
 	if a.Kind != b.Kind {
@@ -102,7 +137,8 @@ func (s *state) retGlobalAliases() []AliasOut {
 
 // summaryAliases are the aliases of this function that a caller needs: a cell of a parameter or of what is returned that holds a
 // pointer to (a part of) a parameter. Dart, where every object is held by pointer, gets them here; Go gets the steps of the closure
-// values that stand for the object of a parameter (capSummaryAliases).
+// values that stand for the object of a parameter (capSummaryAliases); Rust gets the references it hands back (retSummaryAliases) and
+// the cells of a result or a parameter that hold a pointer to a parameter (rustSlotAliases).
 func (s *state) summaryAliases() []AliasOut {
 	if !isDartFunc(s.fn.ID) {
 		var out []AliasOut
@@ -112,80 +148,31 @@ func (s *state) summaryAliases() []AliasOut {
 			out = s.capSummaryAliases()
 		}
 		out = append(out, s.retGlobalAliases()...)
-		sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
-		out = dedupAliases(out)
-		if len(out) > maxAliasOuts {
-			out = out[:maxAliasOuts]
-		}
-		return out
+		return boundAliases(out)
 	}
-	seen := map[AliasOut]bool{}
 	var out []AliasOut
-	add := func(a AliasOut) {
-		if !seen[a] {
-			seen[a] = true
-			out = append(out, a)
-		}
-	}
+	add := func(a AliasOut) { out = append(out, a) }
 	// the locations that each result is made of: a cell below one of them is a cell of the result
-	var rets []Loc
-	var idx []int
-	for _, b := range s.fn.Blocks {
-		for _, in := range b.Instrs {
-			if in.Op != sg.OpReturn {
-				continue
-			}
-			for i, r := range in.Args {
-				for _, l := range s.locs(r) {
-					rets = append(rets, l)
-					idx = append(idx, i)
-					if p, ok := s.paramRoot[l.Root]; ok && pointerLike(r) {
-						add(AliasOut{Kind: aliasRet, Index: i, Param: p, TPath: l.Path})
-					}
-				}
-			}
+	rets, idx := s.resultLocs(func(i int, r *sg.Value, l Loc) {
+		if p, ok := s.paramRoot[l.Root]; ok && pointerLike(r) {
+			add(AliasOut{Kind: aliasRet, Index: i, Param: p, TPath: l.Path})
 		}
-	}
+	})
 	s.slotAliasOuts(rets, idx, add)
-	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
-	if len(out) > maxAliasOuts {
-		out = out[:maxAliasOuts]
-	}
-	return out
+	return boundAliases(out)
 }
 
 // retSummaryAliases are the aliasRet entries only, for Rust: a function that hands back a reference into one of its parameters (`&self.0`)
 // says where, so that its caller reads the result as the place of its own argument and keeps the shape of what is there.
 func (s *state) retSummaryAliases() []AliasOut {
 	var out []AliasOut
-	seen := map[AliasOut]bool{}
-	for _, b := range s.fn.Blocks {
-		for _, in := range b.Instrs {
-			if in.Op != sg.OpReturn {
-				continue
-			}
-			for i, r := range in.Args {
-				if !pointerLike(r) {
-					continue
-				}
-				for _, l := range s.locs(r) {
-					// not an element of a container (`&self.v[i]`): which element it is is not told here, and a caller that read its place
-					// would find the cells of every element (the old flat result says that with its own note)
-					if p, ok := s.paramRoot[l.Root]; ok && !strings.Contains(l.Path, "[") {
-						a := AliasOut{Kind: aliasRet, Index: i, Param: p, TPath: l.Path}
-						if !seen[a] {
-							seen[a] = true
-							out = append(out, a)
-						}
-					}
-				}
-			}
+	s.resultLocs(func(i int, r *sg.Value, l Loc) {
+		// not an element of a container (`&self.v[i]`): which element it is is not told here, and a caller that read its place
+		// would find the cells of every element (the old flat result says that with its own note)
+		if p, ok := s.paramRoot[l.Root]; ok && pointerLike(r) && !strings.Contains(l.Path, "[") {
+			out = append(out, AliasOut{Kind: aliasRet, Index: i, Param: p, TPath: l.Path})
 		}
-	}
-	sort.Slice(out, func(i, j int) bool { return lessAliasOut(out[i], out[j]) })
-	if len(out) > maxAliasOuts {
-		out = out[:maxAliasOuts]
-	}
+	})
 	return out
 }
 
