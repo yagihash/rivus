@@ -48,7 +48,7 @@ static G_DECOY: Mutex<Conf> = Mutex::new(Conf { a: String::new(), b: String::new
 
 fn read_decoy() {
     let c = G_DECOY.lock().unwrap().copy();
-    m::sink_cmd(&c.b); // @sink(none) @fp @nosink(state-global-struct-copy-decoy) @fp @ref(PARITY)
+    m::sink_cmd(&c.b); // @sink(none) @nosink(state-global-struct-copy-decoy) @ref(PARITY)
     m::sink_sql(&c.a); // @sink(state-global-struct-copy-decoy)
 }
 
