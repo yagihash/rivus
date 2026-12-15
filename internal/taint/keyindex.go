@@ -64,6 +64,9 @@ type sliceRef struct {
 type keyIndexes struct {
 	funcs  map[*sg.Func]*keyIndex
 	fields map[ir.TypeID][]string // sorted
+
+	mayWrite      map[mayWriteKeyOf]bool // keyindex_methodwrite.go
+	mayWriteWalks int
 }
 
 // elemType is the type of an element without the "*" of a pointer to it.
