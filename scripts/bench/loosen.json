@@ -69,5 +69,49 @@
     "to": 4,
     "pr": 1391,
     "reason": "rivus-bench v0.43.0(#798)で正解の行 go `strconv.Quote@enc` が消えた。残りの encoding の行は前の基準と同じで、rivus の扱いの変化ではない(operator が 2026-12-15 に確かめた)"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "depth--mapfld-2",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1403,
+    "reason": "Rust の BTreeMap の get_mut・values_mut・iter_mut を別名にしたため、mapfld の control 2 行が control_ok から uncertain_false_positive に動く(不確かさの印が付くだけで悪化ではない)。operator が 2026-12-15 に受け入れると決めた、#1403"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "depth--mapfld-3",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1403,
+    "reason": "Rust の BTreeMap の get_mut・values_mut・iter_mut を別名にしたため、mapfld の control 2 行が control_ok から uncertain_false_positive に動く(不確かさの印が付くだけで悪化ではない)。operator が 2026-12-15 に受け入れると決めた、#1403"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "depth--mapfld-4",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1403,
+    "reason": "Rust の BTreeMap の get_mut・values_mut・iter_mut を別名にしたため、mapfld の control 2 行が control_ok から uncertain_false_positive に動く(不確かさの印が付くだけで悪化ではない)。operator が 2026-12-15 に受け入れると決めた、#1403"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "depth--mapfld-5",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1403,
+    "reason": "Rust の BTreeMap の get_mut・values_mut・iter_mut を別名にしたため、mapfld の control 2 行が control_ok から uncertain_false_positive に動く(不確かさの印が付くだけで悪化ではない)。operator が 2026-12-15 に受け入れると決めた、#1403"
   }
 ]
