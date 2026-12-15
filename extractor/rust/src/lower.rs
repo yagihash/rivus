@@ -520,6 +520,50 @@ fn writes_into_inner_aggregate(p: &Place, ty: Ty) -> bool {
     fields > 0 && is_value_aggregate(&ty) && !is_smart_pointer(&ty)
 }
 
+/// The locals that a place of the body reaches through two or more fields of values and then a pointer: the walk ends at a pointer-like
+/// field (a `Box`, a reference, a raw pointer) or goes on through a dereference. `writes_into_inner_aggregate` does not see these: it
+/// looks at the place that is written only, and stops at a `Box`.
+fn field_chains_to_pointer(body: &Body) -> HashSet<usize> {
+    use rustc_public::mir::visit::{Location, MirVisitor, PlaceContext};
+    struct V<'a> {
+        body: &'a Body,
+        found: HashSet<usize>,
+    }
+    impl MirVisitor for V<'_> {
+        fn visit_place(&mut self, place: &Place, ptx: PlaceContext, loc: Location) {
+            let mut ty = self.body.locals()[place.local].ty;
+            let mut fields = 0;
+            let mut hit = false;
+            for e in &place.projection {
+                match e {
+                    ProjectionElem::Field(_, fty) => {
+                        if is_smart_pointer(&ty) || !is_value_aggregate(&ty) {
+                            break;
+                        }
+                        ty = *fty;
+                        fields += 1;
+                    }
+                    ProjectionElem::Downcast(_) => {}
+                    ProjectionElem::Deref => {
+                        hit = fields >= 2;
+                        break;
+                    }
+                    // default-ok: not a syntax kind: an index or a subslice leaves the value held in the local
+                    _ => break,
+                }
+                hit = fields >= 2 && (is_smart_pointer(&ty) || matches!(ty.kind(), TyKind::RigidTy(RigidTy::Ref(..)) | TyKind::RigidTy(RigidTy::RawPtr(..))));
+            }
+            if hit {
+                self.found.insert(place.local);
+            }
+            self.super_place(place, ptx, loc);
+        }
+    }
+    let mut v = V { body, found: HashSet::new() };
+    v.visit_body(body);
+    v.found
+}
+
 /// A struct, an enum or a tuple (not a union, not a closure): a value that holds its fields.
 fn is_value_aggregate(ty: &Ty) -> bool {
     match ty.kind() {
@@ -818,6 +862,9 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                 }
             }
         }
+        // the same for a chain of two or more fields of values that ends at a pointer (`s.repo.db.v`, `let b = s.repo.db`), in a read as
+        // well as in a write: each load of a field of a value is a copy, and the copies the write and the read make are not the same
+        self.cells.extend(field_chains_to_pointer(body));
         self.discr_of = discr_of_cells(body, &self.cells);
         let mut names: HashMap<usize, String> = HashMap::new();
         for d in &body.var_debug_info {
