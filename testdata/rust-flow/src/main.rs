@@ -25,6 +25,7 @@ mod mpsc;
 mod mutex;
 mod overwritten_field;
 mod overwritten_string;
+mod ptr_chain;
 mod ref_mut;
 mod ref_mut_variants;
 mod refcell_elem;
@@ -109,6 +110,8 @@ fn main() {
     overwritten_string::overwritten_clone_clean();
     overwritten_string::overwritten_len_clean();
     overwritten_string::overwritten_param_clean(source_str());
+    ptr_chain::box_second_level();
+    ptr_chain::box_second_level_other_field();
     ref_mut::ref_mut_int_overwritten();
     ref_mut::ref_mut_string_overwritten();
     ref_mut::ref_mut_overwritten_on_one_branch(true);
