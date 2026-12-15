@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The job bench-flow. Usage: scripts/ci/bench-flow.sh [output directory (default: bench-out)]
+# A step of the job bench. Usage: scripts/ci/bench-flow.sh [output directory (default: bench-out)]
 # It measures the flow of values (`make bench-flow`) and writes the result into the output directory (ci.yml uploads it as an artifact on a push to main;
 # pages.yml builds the site from the artifacts: scripts/ci/pages-merge.sh).
 # The numbers of the classes are a ratchet (scripts/bench/baselines/flow, `benchcmp ratchet`): a worse silent_miss, false_positive or match
@@ -11,7 +11,7 @@
 # The calls (scripts/ci/bench-calls.sh: calls.tsv, calls.json, calls-summary.md) are measured into the same directory, after the flow of values. They have a ratchet of their own (scripts/bench/baselines/calls); a row that
 # is not classified, a language with no row, or a worse count fails (the failure is kept to the end, so that the ratchet below is still printed).
 # The combos (combos.json, measured by `make bench-flow`) have a ratchet of their own too (scripts/bench/baselines/combos, scripts/ci/bench-combos.sh), run last.
-# BENCH_COMBOS=without (the job bench-flow of ci.yml) leaves the combos out, measure and ratchet: the job bench-combos measures them (scripts/ci/bench-combos-measure.sh),
+# BENCH_COMBOS=without (the step `Measure the flow of values` of the job bench of ci.yml) leaves the combos out, measure and ratchet: the steps of the job bench measure them (scripts/ci/bench-combos-measure.sh),
 # so that bench-flow keeps its time. (the combos are only for a run by hand here.) BENCH_COMBOS=only is not for this script (bench-combos-measure.sh).
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out}
@@ -64,7 +64,7 @@ combos_status=0
 if [ "$BENCH_COMBOS" = with ]; then
   scripts/ci/bench-combos.sh "$out" "$benchcmp" || combos_status=$?
 else
-  log "the combos are not measured here (BENCH_COMBOS=without): the job bench-combos measures them"
+  log "the combos are not measured here (BENCH_COMBOS=without): the steps of the job bench measure them"
 fi
 [ "$ratchet_status" -eq 0 ] && [ "$base_status" -ne 0 ] && exit "$base_status"
 [ "$ratchet_status" -ne 0 ] && exit "$ratchet_status"

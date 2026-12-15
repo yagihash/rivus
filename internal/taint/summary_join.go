@@ -53,7 +53,7 @@ func joinSummaries(old, cur *Summary) *Summary {
 					if oe.Steps.len() < have.Steps.len() {
 						have.Steps = oe.Steps
 					}
-					have.Guards = nil
+					have.Guards, _ = orGuards(have.Guards, oe.Guards)
 					m[oe.E] = have
 				case oe.Steps.len() < have.Steps.len():
 					m[oe.E] = oe
@@ -166,6 +166,16 @@ func joinSummaries(old, cur *Summary) *Summary {
 		}
 	}
 	sort.Ints(out.FuncCallParams)
+	keyParams := map[int]bool{}
+	for _, sum := range []*Summary{old, cur} {
+		for _, i := range sum.KeyParams {
+			if !keyParams[i] {
+				keyParams[i] = true
+				out.KeyParams = append(out.KeyParams, i)
+			}
+		}
+	}
+	sort.Ints(out.KeyParams)
 	aliases := map[AliasOut]bool{}
 	for _, sum := range []*Summary{old, cur} {
 		for _, a := range sum.Aliases {

@@ -12,18 +12,18 @@ import (
 
 // ctxRedirect redirects to what a middleware kept.
 func (h *Handlers) ctxRedirect(c *web.Context) {
-	c.Redirect(c.GetString("next")) // @sink(ctxkey) @nosink(mw_user) @fp
+	c.Redirect(c.GetString("next")) // @sink(ctxkey) @nosink(mw_user)
 }
 
 // ctxSafeRedirect redirects to what a middleware kept after cleaning it.
 func (h *Handlers) ctxSafeRedirect(c *web.Context) {
-	c.Redirect(c.GetString("safe_next")) // @sink(none) @fp
+	c.Redirect(c.GetString("safe_next")) // @sink(none)
 }
 
 // Whoami uses the name that the Auth middleware set.
 func (h *Handlers) Whoami(c *web.Context) {
 	name := c.GetString("user")
-	h.DB.Exec("SELECT * FROM users WHERE name = '" + name + "'") // @sink(mw_user) @nosink(ctxkey) @fp
+	h.DB.Exec("SELECT * FROM users WHERE name = '" + name + "'") // @sink(mw_user) @nosink(ctxkey)
 }
 
 // Command picks a function by a name from the request and runs it.

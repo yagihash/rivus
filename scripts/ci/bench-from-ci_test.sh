@@ -27,7 +27,7 @@ axes() { # axes: the counts of one fixture of go (the key of a fixture is <axis>
 }
 artifacts() { # artifacts <dir> <class of the third flow row>
   local a=$1 d
-  mkdir -p "$a/bench-flow-go" "$a/bench-flow-default-go-rows" "$a/bench-programs-go/default" "$a/bench-axes-go" "$a/bench-std"
+  mkdir -p "$a/bench-flow-go" "$a/bench-flow-default-go-rows" "$a/bench-programs-go/default" "$a/bench-axes-go" "$a/bench-std-go"
   rows "$2" >"$a/bench-flow-go/rows.tsv"
   rows match >"$a/bench-flow-default-go-rows/rows.tsv"
   echo '{"go":{"lines":2,"edge":2,"silent_miss":0,"implicit_edge":0,"implicit_no_edge":0,"uncertain":0,"implicit_uncertain":0,"extra":0,"extra_unprobed":0,"static_edge":0,"static_uncertain":0,"static_silent_miss":0}}' >"$a/bench-flow-go/calls.json"
@@ -40,7 +40,7 @@ artifacts() { # artifacts <dir> <class of the third flow row>
   programs '{"go":{"programs":{"p":{"lines":2,"edge":2}},"total":{"lines":2,"edge":2,"extra":1}}}' >"$a/bench-programs-go/programs.json"
   programs null >"$a/bench-programs-go/default/programs.json"
   axes >"$a/bench-axes-go/axes.json"
-  printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":[],"flow":{"go":{"kinds":{"strings":{"total":{"rows":3,"classes":{}},"carries":{"whole":{"rows":3,"classes":{"match":2,"silent_miss":1}}}}},"total":{"total":{"rows":3,"classes":{}},"carries":{}}}}}\n' >"$a/bench-std/std.json"
+  printf '{"rivus_flags":["-numeric-taint"],"languages":["go"],"no_truth":[],"flow":{"go":{"kinds":{"strings":{"total":{"rows":3,"classes":{}},"carries":{"whole":{"rows":3,"classes":{"match":2,"silent_miss":1}}}}},"total":{"total":{"rows":3,"classes":{}},"carries":{}}}}}\n' >"$a/bench-std-go/std.json"
 }
 files="flow flow-default calls combos programs axes std"
 mkdir -p "$t/bl" "$t/empty" "$t/loosen"
@@ -73,8 +73,8 @@ grep -q 'loosen.json' "$t/log" || die "the log does not say loosen.json is neede
 diff -r "$t/before" "$t/bl" >/dev/null || die "a worse run wrote a baseline"
 [ "$(cat scripts/bench/loosen.json)" = "$loosen_before" ] || die "loosen.json was touched"
 # a run that lacks an artifact fails
-rm -r "$t/a2/bench-std"
-run "$t/a2" "$t/base2" && die "a run without bench-std passed"
+rm -r "$t/a2/bench-std-go"
+run "$t/a2" "$t/base2" && die "a run without bench-std-go passed"
 # an artifact the list of pages-artifacts.sh names but the download lacks (a name that does not fit) fails, whichever it is
 for n in bench-flow-default-go-rows bench-flow-default-go-nest bench-axes-go bench-combos-go-dyn; do
   rm -rf "$t/a4"; cp -r "$t/a1" "$t/a4"; rm -r "$t/a4/$n"

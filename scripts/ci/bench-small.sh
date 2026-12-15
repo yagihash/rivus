@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The job bench-small. Usage: BENCH_LANGS=<lang> scripts/ci/bench-small.sh [output directory (default: small-out)]
+# A step of the job bench. Usage: BENCH_LANGS=<lang> scripts/ci/bench-small.sh [output directory (default: small-out)]
 # The cells of about a minute, one language per job, one after the other, each as the job of its own did before: the rows, `ret` and `nest` of the flow of values with the default
 # flags (bench-flow-default.sh with BENCH_DEFAULT_PART into <dir>/default-<part>), the programs (bench-programs-measure.sh into <dir>/programs) and the axes (bench-axes-measure.sh into
 # <dir>/axes). ci.yml keeps each directory as the artifact it kept before. Each item checks its own ratchet (the script of the item does); one that fails does not stop the ones after it,

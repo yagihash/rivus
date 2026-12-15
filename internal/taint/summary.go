@@ -89,6 +89,9 @@ type Summary struct {
 	// FuncCallParams are the parameters whose cell holds a function value that this function (or a function it passes the
 	// parameter to) calls (funcspec.go): a caller whose argument holds functions has the function analysed again with them.
 	FuncCallParams []int
+	// KeyParams are the parameters that this function (or a function it passes the parameter to) uses as the key of a map, with
+	// no constant given for it (funcspec_const.go): a caller whose argument there is a constant has the function analysed again with it.
+	KeyParams []int
 	// CharStopped are the parameters whose data stopped at a character read (s[i], range s: the IR attribute char_read) in
 	// this function or in one it passes the parameter to, with the function where it stopped (the smallest id, so that the
 	// order of the work does not matter). A caller that passes data of a source there is told (numeric_stop,
@@ -239,6 +242,10 @@ func (s *state) summarize() *Summary {
 		sum.FuncCallParams = append(sum.FuncCallParams, p)
 	}
 	sort.Ints(sum.FuncCallParams)
+	for p := range s.keyParams {
+		sum.KeyParams = append(sum.KeyParams, p)
+	}
+	sort.Ints(sum.KeyParams)
 	for p, f := range s.charStopped {
 		sum.CharStopped = append(sum.CharStopped, CharStop{p, f})
 	}
@@ -311,9 +318,7 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 			cur.Steps = oe.Steps
 		}
 		cur.CutNames = unionNames(cur.CutNames, oe.CutNames)
-		if !sameGuards(cur.Guards, oe.Guards) {
-			cur.Guards = nil // merged: no single condition describes them
-		}
+		cur.Guards, _ = orGuards(cur.Guards, oe.Guards) // not told as one condition: none describes them (nil)
 		merged[k] = cur
 	}
 	for _, k := range order {
@@ -381,6 +386,9 @@ func (sum *Summary) signature() string {
 	}
 	for _, i := range sum.FuncCallParams {
 		parts = append(parts, "funccall", strconv.Itoa(i))
+	}
+	for _, i := range sum.KeyParams {
+		parts = append(parts, "keyparam", strconv.Itoa(i))
 	}
 	for _, c := range sum.CharStopped {
 		parts = append(parts, "charstop", strconv.Itoa(c.Param), c.Func)

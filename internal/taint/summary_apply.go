@@ -111,6 +111,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			s.unresolved[a.Param] = true
 		}
 	}
+	for _, i := range sum.KeyParams {
+		if i < len(argv) {
+			s.noteKeyParam(argv[i]) // the key of the callee is a parameter of this function, or a constant: then it is not one
+		}
+	}
 	for _, i := range sum.FuncCallParams {
 		if i < len(argv) && argv[i] != nil && s.funcCellsOn() {
 			// the function that is called there is read from what this call is given: a function that passes its own

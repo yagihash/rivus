@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The ratchet of the std functions. Usage: scripts/ci/bench-std.sh [output directory (default: bench-out/std)] [benchcmp (default: built here)]
-# bench-std-measure.sh (the job bench-std of ci.yml) calls it after `benchcmp std` wrote <dir>/std.json. The counts per language, kind and carry are checked against
+# bench-std-measure.sh (the step of the std functions in the job bench of ci.yml) calls it after `benchcmp std` wrote <dir>/std.json. The counts per language, kind and carry are checked against
 # scripts/bench/baselines/std (`benchcmp std-ratchet -langs $BENCH_LANGS`): a worse silent_miss, false_positive or match fails, a better one fails until the
 # baseline is updated, a match_caveat that differs fails. A pass must name every language of BENCH_LANGS (a language with no ground truth says so).
 # When the check fails, the measured counts are printed as the baseline would hold them. In a pull request ($BASE_SHA is set) the baseline must not be worse than the
