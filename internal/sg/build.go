@@ -164,6 +164,7 @@ func buildFunc(p *Program, f *ir.Func) (*Func, error) {
 	b.defineValues()
 	b.buildInstrs()
 	markEscapes(b.fn)
+	b.fn.ParamBranches = ir.ParamBranches(f)
 	return b.fn, nil
 }
 
