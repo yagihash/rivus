@@ -630,6 +630,9 @@ func elemViews(locs []Loc) []Loc {
 	out := append([]Loc(nil), locs...)
 	out = append(out, suffix(locs, "*")...)
 	out = append(out, suffix(locs, "Some.0/*")...)
+	// the payload of an Option or a Result that `unwrap` and `expect` open: its fields are the fields of the result, with no step of the wrapper
+	out = append(out, suffix(locs, "Some.0")...)
+	out = append(out, suffix(locs, "Ok.0")...)
 	// the value of an entry that a map's iterator hands out as a pair (`for_each(|e| e.1.g = ..)` on iter_mut)
 	out = append(out, suffix(locs, "1/*")...)
 	// an element that push, insert and extend stored (a cell of any index)

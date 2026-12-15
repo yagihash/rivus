@@ -14,7 +14,7 @@ func TestElemViewsAreFixed(t *testing.T) {
 	for _, l := range got {
 		paths = append(paths, l.Path)
 	}
-	want := []string{"", "/*", "/Some.0/*", "/1/*", "/[]"}
+	want := []string{"", "/*", "/Some.0/*", "/Some.0", "/Ok.0", "/1/*", "/[]"}
 	if !reflect.DeepEqual(paths, want) {
 		t.Errorf("views: got %q, want %q", paths, want)
 	}

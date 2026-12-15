@@ -44,3 +44,47 @@ pub fn rwlock_deep_other() {
     s.write().unwrap().x.a = source();
     sink(s.read().unwrap().x.b); // @sink(none)
 }
+
+// `unwrap` and `expect` open the payload of an Option or a Result that keeps its shape: the fields of the payload are the fields of the result
+pub struct P {
+    pub a: i64,
+    pub b: i64,
+}
+
+fn mk() -> Result<P, String> {
+    Ok(P { a: source(), b: 0 }) // @source(unwrap-fn)
+}
+
+pub fn result_unwrap_call() {
+    sink(mk().unwrap().a); // @sink(unwrap-fn)
+}
+
+pub fn result_unwrap_local() {
+    let r: Result<P, String> = Ok(P { a: source(), b: 0 }); // @source(unwrap-local)
+    sink(r.unwrap().a); // @sink(unwrap-local)
+}
+
+pub fn result_expect_local() {
+    let r: Result<P, String> = Ok(P { a: source(), b: 0 }); // @source(expect-local)
+    sink(r.expect("x").a); // @sink(expect-local)
+}
+
+pub fn result_unwrap_scalar() {
+    let r: Result<i64, String> = Ok(source()); // @source(unwrap-scalar)
+    sink(r.unwrap()); // @sink(unwrap-scalar)
+}
+
+pub fn result_unwrap_other_field() {
+    let r: Result<P, String> = Ok(P { a: source(), b: 0 });
+    sink(r.unwrap().b); // @sink(none)
+}
+
+pub fn option_unwrap_local() {
+    let o: Option<P> = Some(P { a: source(), b: 0 }); // @source(unwrap-option)
+    sink(o.unwrap().a); // @sink(unwrap-option)
+}
+
+pub fn option_unwrap_other_field() {
+    let o: Option<P> = Some(P { a: source(), b: 0 });
+    sink(o.unwrap().b); // @sink(none)
+}

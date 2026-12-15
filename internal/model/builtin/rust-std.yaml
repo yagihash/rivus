@@ -193,7 +193,7 @@ propagators:
   - symbol: std::path::PathBuf::push
     flows: [{from: args, to: result}]
   - symbol: std::option::Option::unwrap
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::option::Option::expect
     flows: [{from: args, to: result}]
   - symbol: std::option::Option::unwrap_or
