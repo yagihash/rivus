@@ -60,9 +60,18 @@ fn neg(n: N) {
     }
 }
 
+// `+"`Neg`"+` is named in the arm, so the branch of the `+"`switchInt`"+` holds its negative value and must match the discriminant
+fn neg_named(n: N) {
+    match n {
+        N::Neg(_) => {}
+        _ => std::mem::forget(n),
+    }
+}
+
 fn main() {
     wide(W::First(D(1)));
     neg(N::Neg(D(2)));
+    neg_named(N::Neg(D(3)));
 }
 `)
 	stream, err := exec.Command(bin, dir).Output()
@@ -90,7 +99,7 @@ fn main() {
 			got[l.Caller]++
 		}
 	}
-	for _, fn := range []string{"dg::wide", "dg::neg"} {
+	for _, fn := range []string{"dg::wide", "dg::neg", "dg::neg_named"} {
 		if got[fn] != 1 {
 			t.Errorf("%s calls the drop of D %d times, want 1; the calls: %v", fn, got[fn], got)
 		}
