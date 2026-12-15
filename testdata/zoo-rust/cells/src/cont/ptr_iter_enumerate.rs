@@ -120,13 +120,13 @@ fn decoy() { // @decoy
     }
     m::sink_cmd(&u3[0].v); // @sink(none)
     m::sink_sql(&l3[0].v); // @sink(cont-ptr-iter-enumerate-decoy3)
-    let mut l = list();
-    let u = list();
-    for (_, p) in l.iter_mut().by_ref().enumerate() {
+    let mut l4 = list();
+    let u4 = list();
+    for (_, p) in l4.iter_mut().by_ref().enumerate() {
         p.v = m::src("cont-ptr-iter-enumerate-decoy4"); // @source(cont-ptr-iter-enumerate-decoy4)
     }
-    m::sink_cmd(&u[0].v); // @sink(none)
-    m::sink_sql(&l[0].v); // @sink(cont-ptr-iter-enumerate-decoy4)
+    m::sink_cmd(&u4[0].v); // @sink(none)
+    m::sink_sql(&l4[0].v); // @sink(cont-ptr-iter-enumerate-decoy4)
     let mut l2 = list();
     let u2 = list();
     for (_, p) in l2.iter_mut().enumerate().step_by(2) {
@@ -134,4 +134,11 @@ fn decoy() { // @decoy
     }
     m::sink_cmd(&u2[0].v); // @sink(none)
     m::sink_sql(&l2[0].v); // @sink(cont-ptr-iter-enumerate-decoy5)
+    let mut l6 = list();
+    let u6 = list();
+    for p in l6.iter_mut().step_by(2) {
+        p.v = m::src("cont-ptr-iter-enumerate-decoy6"); // @source(cont-ptr-iter-enumerate-decoy6)
+    }
+    m::sink_cmd(&u6[0].v); // @sink(none)
+    m::sink_sql(&l6[0].v); // @sink(cont-ptr-iter-enumerate-decoy6)
 }
