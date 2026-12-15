@@ -51,6 +51,9 @@ type Truth struct {
 	// (see pathFuncs); the runners of programs and combos set it, a row of truth/<lang> and of stdlib/ has neither.
 	Hops   []Hop
 	OnPath bool
+	// Axis and AlsoAxes are the axes of the value flow that the row tells apart (rows of programs/ and axes/); empty for a row that has none.
+	Axis     string
+	AlsoAxes []string
 }
 
 // Kind is the kind of syntax of a fixture: what stands before "--" in <kind>--<variant> (the whole id when there is no "--").
@@ -59,18 +62,20 @@ func Kind(fixture string) string {
 	return k
 }
 
-// truthLine is a row of <fixture>.flow.jsonl. The newer fields of rivus-bench (data_dependent, data_reason, also_axes) are not read: they take no part in
+// truthLine is a row of <fixture>.flow.jsonl. The newer fields of rivus-bench (data_dependent, data_reason) are not read: they take no part in
 // the classification, and encoding/json skips them. Whether to use them is decided later.
 type truthLine struct {
-	Fixture  string `json:"fixture"`
-	Flow     bool   `json:"flow"`
-	Func     string `json:"func"`
-	ID       string `json:"id"`
-	Implicit bool   `json:"implicit"`
-	Sink     string `json:"sink"`
-	SinkType string `json:"sink_type"`
-	Source   string `json:"source"`
-	Type     string `json:"type"`
+	Fixture  string   `json:"fixture"`
+	Flow     bool     `json:"flow"`
+	Func     string   `json:"func"`
+	ID       string   `json:"id"`
+	Implicit bool     `json:"implicit"`
+	Sink     string   `json:"sink"`
+	SinkType string   `json:"sink_type"`
+	Source   string   `json:"source"`
+	Type     string   `json:"type"`
+	Axis     string   `json:"axis"`
+	AlsoAxes []string `json:"also_axes"`
 	Hops     []struct {
 		Callee string `json:"callee"`
 		Site   string `json:"site"`
@@ -106,7 +111,7 @@ func ParseTruth(r io.Reader) ([]Truth, error) {
 		if l.Type == "" {
 			return nil, fmt.Errorf("line %d: no type (rivus-bench v0.3.0 or newer puts `type` on every row): is this a ground truth of an older version?", n)
 		}
-		t := Truth{Fixture: l.Fixture, ID: l.ID, Func: l.Func, Flow: l.Flow, Implicit: l.Implicit, Source: src, Sink: snk, Type: l.Type, SinkType: l.SinkType}
+		t := Truth{Fixture: l.Fixture, ID: l.ID, Func: l.Func, Flow: l.Flow, Implicit: l.Implicit, Source: src, Sink: snk, Type: l.Type, SinkType: l.SinkType, Axis: l.Axis, AlsoAxes: l.AlsoAxes}
 		for _, h := range l.Hops {
 			hop, err := parseHop(h.Callee, h.Site)
 			if err != nil {

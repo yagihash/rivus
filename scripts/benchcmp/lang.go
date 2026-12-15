@@ -27,6 +27,9 @@ type Lang struct {
 	// Decl, when not nil, gives the function that turns the place where rivus declares a function into the place where the ground truth declares it (they differ
 	// for some forms of declaration: a range-over-func body in Go, a method with an annotation in Dart). Nil: the places are compared as they are.
 	Decl func(bench, fixture string) (func(Pos) Pos, error)
+	// ExpectCol, when not nil, gives the function that turns a place of the ground truth of a program into the column where rivus reports the same place
+	// (0: not known, the row is compared by its line). Only for a language without Source: with it the places of rivus are turned into the ones of the truth instead.
+	ExpectCol func(bench, name string) (func(Pos) int, error)
 	// Bodiless, when not nil, gives the function that says whether the function with an id (as rivus names it), declared at a place, is a constructor that
 	// rivus-bench lists as one without a body (the ground truth has no calls to it). Nil: none is.
 	Bodiless func(bench, fixture string) (func(callee Pos, id string) bool, error)
