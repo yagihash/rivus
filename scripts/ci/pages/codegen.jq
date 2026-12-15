@@ -28,7 +28,7 @@ def codegen_section($cov; $sev; $names; $shapes):
         | ([$c | (if $id == "codegen-fixtures" then cg_fixtures else cg_shapes end) as $keys | $keys[] as $n | row($le; $n | cg_esc; $c[$n]; (if $n == $keys[0] then "first" else "" end))] | join(""))
           + row($le; "<b>合計</b>"; total($c); "sum")] | join(""))
     + "</tbody></table>";
-  def callrow($l; $t): "<tr><td>" + ($l | cg_esc) + "</td>" + ([("lines", "edge", "uncertain", "silent_miss", "extra") as $k | "<td class=\"r" + (if cg_n($t; $k) == 0 then " z" elif $k == "silent_miss" or $k == "extra" then " ngr" else "" end) + "\">" + (cg_n($t; $k) | tostring) + "</td>"] | join("")) + "</tr>";
+  def callrow($l; $t): "<tr><td>" + ($l | cg_esc) + "</td>" + ([("lines", "edge", "uncertain", "silent_miss", "implicit_edge", "implicit_no_edge", "extra") as $k | "<td class=\"r" + (if cg_n($t; $k) == 0 then " z" elif $k == "silent_miss" or $k == "extra" then " ngr" else "" end) + "\">" + (cg_n($t; $k) | tostring) + "</td>"] | join("")) + "</tr>";
   if $cov.codegen == null then "" else
   $cov.codegen as $a
   | (($a.shapes // {}) | keys) as $fl
@@ -39,7 +39,7 @@ def codegen_section($cov; $sev; $names; $shapes):
   + "<h3>fixture ごと</h3>"
   + table("codegen-fixtures"; "shape--mechanism"; $a.fixtures; $fl)
   + "<h3>call</h3>"
-  + "<table id=\"codegen-calls\"><thead><tr><th>言語</th><th class=\"r\">正解の行</th><th class=\"r\">edge</th><th class=\"r\">uncertain</th><th class=\"r\">silent_miss</th><th class=\"r\">extra</th></tr></thead><tbody>"
+  + "<table id=\"codegen-calls\"><thead><tr><th>言語</th><th class=\"r\">正解の行</th><th class=\"r\">edge</th><th class=\"r\">uncertain</th><th class=\"r\">silent_miss</th><th class=\"r\">implicit: edge</th><th class=\"r\">implicit: edge なし</th><th class=\"r\">extra</th></tr></thead><tbody>"
   + ([($a.calls // {}) | to_entries[] | callrow(.key; .value.total // {})] | join(""))
   + "</tbody></table>"
   + ($a.no_truth // [] | if length > 0 then "<p class=\"sub\">まだ正解のない言語: " + (join(", ") | cg_esc) + "。</p>" else "" end)

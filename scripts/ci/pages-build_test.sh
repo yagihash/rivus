@@ -491,6 +491,18 @@ grep -q 'href="latest/codegen/rows.tsv"' "$cgi" || die "no link to codegen/rows.
 grep -q 'まだ正解のない言語: rust' "$cgi" || die "the language with no ground truth is not said"
 printf '[]\n' > "$t/cg/codegen/codegen.json"
 ! scripts/ci/pages-build.sh "$t/cg" "$t/sitecg2" >/dev/null 2>&1 || die "a codegen.json without shapes passed"
+# implicit calls: the columns of the calls table are those of the programs table
+mk "$t/cg3" aaaa; mkdir -p "$t/cg3/codegen"
+jq '.calls.go.total += {implicit_edge:7,implicit_no_edge:5}' <<'J' > "$t/cg3/codegen/codegen.json"
+{"rivus_flags":[],"languages":["go"],"no_truth":[],"flow":{},"calls":{"go":{"total":{"lines":4,"edge":3}}},"shapes":{"go":{}},"fixtures":{"go":{}}}
+J
+scripts/ci/pages-build.sh "$t/cg3" "$t/sitecg3" >/dev/null 2>&1 || die "codegen.json with implicit calls failed"
+cgc=$(grep -o 'id="codegen-calls".*' "$t/sitecg3/index.html" | sed 's/<\/table>.*//')
+printf '%s' "$cgc" | grep -q 'implicit: edge</th><th class="r">implicit: edge なし</th>' || die "no implicit columns in the codegen calls table"
+printf '%s' "$cgc" | grep -q '<td class="r">7</td><td class="r">5</td>' || die "implicit counts not in the codegen calls table"
+# calls that is not an object
+jq '.calls = []' "$t/cg3/codegen/codegen.json" > "$t/cg3/c.json" && mv "$t/cg3/c.json" "$t/cg3/codegen/codegen.json"
+! scripts/ci/pages-build.sh "$t/cg3" "$t/sitecg4" >/dev/null 2>&1 || die "a codegen.json whose calls is not an object passed"
 
 # The trend draws only the points where the number changed (and the first and the latest), and a vertical divider where rivus-bench changed; history.jsonl keeps every line.
 # Lines: r1..r3 (3, bench B1), r4 (3, bench B2: a divider, no point), r5 and r6 (5), then the artifact (1, another bench). Points: r1, r5, the artifact.
