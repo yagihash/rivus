@@ -81,6 +81,9 @@ type Row struct {
 	// Kinds: for a row that is reported, the kinds of the uncertainties of its findings (see Result.foundKinds); it is the reason of MatchCaveat and UncertainFalsePositive.
 	// For an UncertainMiss row with a path, the uncertainties that made it so, with their places and roles (see Result.pathHits).
 	Kinds []string
+	// Mixed: for a control that is reported, where the uncertainties of its findings stand ("<kind>@<place>", see Result.foundNotes): the place where rivus
+	// took the values for one. Empty for any other row.
+	Mixed []string
 }
 
 // Kind is the kind of syntax of the fixture of the row.
@@ -96,7 +99,7 @@ func ClassifyAll(lang string, rows []Truth, res *Result) []Row {
 			kinds = res.pathHits(t)
 		}
 		out = append(out, Row{Lang: lang, Truth: t, Class: c, LineOnly: (c == SilentMiss || c == UncertainMiss || c == ControlOK || c == ImplicitNotReported) && res.foundOnLines(t),
-			Approx: c == UncertainMiss && !t.OnPath && res.approxFor(t.Func), Kinds: kinds})
+			Approx: c == UncertainMiss && !t.OnPath && res.approxFor(t.Func), Kinds: kinds, Mixed: mixed(t, c, res)})
 	}
 	return out
 }
@@ -160,4 +163,11 @@ func NewTally(rows []Row) Tally {
 		ty[r.Lang][k].add(r)
 	}
 	return ty
+}
+
+func mixed(t Truth, c Class, res *Result) []string {
+	if c == FalsePositive || c == UncertainFalsePositive {
+		return res.foundNotes(t)
+	}
+	return nil
 }

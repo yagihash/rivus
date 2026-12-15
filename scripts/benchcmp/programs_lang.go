@@ -151,7 +151,10 @@ func dartProgLang(ws string) Lang {
 			}
 			return args
 		},
-		Decl:  func(_, name string) (func(Pos) Pos, error) { return dartProgDeclPlace(filepath.Join(ws, name)), nil },
+		Decl: func(_, name string) (func(Pos) Pos, error) { return dartProgDeclPlace(filepath.Join(ws, name)), nil },
+		ExpectCol: func(bench, name string) (func(Pos) int, error) {
+			return dartCallCol(filepath.Join(progRoot(bench, "dart"), name)), nil
+		},
 		Check: func(bench string) error { return checkDart(bench, dartExtractor) },
 	}
 }
@@ -232,6 +235,8 @@ func rustProgLang(ws string) Lang {
 			return args
 		},
 		Check: func(bench string) error { return checkRust(bench, rustExtractor) },
+		// rivus reports a place of a Rust program at the column of the truth (the start of the call or of the macro), so the column is compared as it is
+		ExpectCol: func(string, string) (func(Pos) int, error) { return func(p Pos) int { return p.Col }, nil },
 	}
 }
 

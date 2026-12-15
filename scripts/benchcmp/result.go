@@ -18,6 +18,8 @@ import (
 type Finding struct {
 	Source, Sink Pos
 	Kinds        []string
+	// Notes are the same uncertainties as "<kind>@<place>": where rivus could not tell (for a control that is reported, where the values were mixed).
+	Notes []string
 }
 
 // Uncertainty is what it reads of an uncertainty: the function it was found in (empty for one that belongs to no function body) and whether it
@@ -35,6 +37,8 @@ type Result struct {
 	Findings      []Finding
 	Uncertainties []Uncertainty
 	src           *Source // the source of the fixture; nil when it is not known
+	// colOf, when not nil, gives the column where rivus reports a place of the ground truth (Lang.ExpectCol); 0 is a place with no column to compare.
+	colOf func(Pos) int
 }
 
 type resultJSON struct {
@@ -42,7 +46,8 @@ type resultJSON struct {
 		Source        posJSON `json:"source"`
 		Sink          posJSON `json:"sink"`
 		Uncertainties []struct {
-			Kind string `json:"kind"`
+			Kind     string   `json:"kind"`
+			Position posPlace `json:"position"`
 		} `json:"uncertainties"`
 	} `json:"findings"`
 	Summary struct {
@@ -71,6 +76,12 @@ type resultJSON struct {
 			Column int    `json:"column"`
 		} `json:"position"`
 	} `json:"uncertainties"`
+}
+
+type posPlace struct {
+	File   string `json:"file"`
+	Line   int    `json:"line"`
+	Column int    `json:"column"`
 }
 
 type posJSON struct {
@@ -107,6 +118,9 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 		fd := Finding{Source: src.normalize(f.Source.pos()), Sink: src.normalize(f.Sink.pos())}
 		for _, u := range f.Uncertainties {
 			fd.Kinds = append(fd.Kinds, u.Kind)
+			if u.Position.Line > 0 {
+				fd.Notes = append(fd.Notes, u.Kind+"@"+Pos{File: fileKey(u.Position.File), Line: u.Position.Line, Col: u.Position.Column}.String())
+			}
 		}
 		res.Findings = append(res.Findings, fd)
 	}
@@ -257,7 +271,7 @@ func (r *Result) found(t Truth) bool {
 func (r *Result) foundKinds(t Truth) (reported bool, kinds []string) {
 	seen := map[string]bool{}
 	for _, f := range r.Findings {
-		if f.Source.at(t.Source, r.src != nil) && f.Sink.at(t.Sink, r.src != nil) {
+		if r.same(f.Source, t.Source) && r.same(f.Sink, t.Sink) {
 			reported = true
 			for _, k := range f.Kinds {
 				if !seen[k] {
@@ -269,6 +283,37 @@ func (r *Result) foundKinds(t Truth) (reported bool, kinds []string) {
 	}
 	sort.Strings(kinds)
 	return reported, kinds
+}
+
+// same says whether the place p that rivus reported is the place t of the ground truth. With the Source of the fixture p is already turned into the
+// place of the truth, and the columns are compared (when the truth has one). Without it (Dart) the column of rivus is not the one of the truth, so the
+// expected column (colOf) is compared when the place has one, and the line alone when it has not: a row with two sources on a line is not mixed up
+// with the finding of the other, and a row that has no column to go by is compared as before.
+func (r *Result) same(p, t Pos) bool {
+	if r.src == nil && r.colOf != nil {
+		if c := r.colOf(t); c > 0 {
+			return p.File == t.File && p.Line == t.Line && p.Col == c
+		}
+	}
+	return p.at(t, r.src != nil)
+}
+
+// foundNotes gives the uncertainties, as "<kind>@<place>" (sorted, each once), of the findings that report the pair of places of the row.
+func (r *Result) foundNotes(t Truth) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, f := range r.Findings {
+		if r.same(f.Source, t.Source) && r.same(f.Sink, t.Sink) {
+			for _, n := range f.Notes {
+				if !seen[n] {
+					seen[n] = true
+					out = append(out, n)
+				}
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // foundOnLines is found without the columns: a row that is found on its lines and not at its columns is a place that the two sides read differently.

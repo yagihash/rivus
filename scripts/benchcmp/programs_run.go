@@ -248,6 +248,11 @@ func progProgram(l Lang, rivus, bench, name, tmp string, calls bool) (rows []Pro
 	if err != nil {
 		return nil, nil, 0, 0, fmt.Errorf("%w%s", err, summaryOf(analysis))
 	}
+	if l.ExpectCol != nil {
+		if res.colOf, err = l.ExpectCol(bench, name); err != nil {
+			return nil, nil, 0, 0, err
+		}
+	}
 	for i, r := range ClassifyAll(l.Name, keep, res) {
 		t := keepTags[i]
 		rows = append(rows, ProgRow{Row: r, Prog: t.Prog, Name: name, Scenario: scenarioOf(r.ID, t.SourceID, t.SinkID), SourceID: t.SourceID, SinkID: t.SinkID, Reason: t.Reason, Hops: len(t.Hops)})
