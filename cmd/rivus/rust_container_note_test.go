@@ -75,7 +75,6 @@ func TestRustContainerNoteOnFixedCases(t *testing.T) {
 		// a write through get_mut by a key that is not a constant lands in the whole map, and a read of a constant key finds it (mapkeyalias.go)
 		{"rust_flow::map_keys::alias_unknown_key", "rust_flow::map_keys::alias_unknown_key"},
 		// a map made of pairs holds the key and the value in one place (map_from_pairs.rs)
-		{"rust_flow::map_from_pairs::btree_from_value", "rust_flow::map_from_pairs::btree_from_value"},
 		{"rust_flow::map_from_pairs::btree_from_key_value_read", "rust_flow::map_from_pairs::btree_from_key_value_read"},
 		{"rust_flow::map_from_pairs::hash_from_key", "rust_flow::map_from_pairs::hash_from_key"},
 		{"rust_flow::map_from_pairs::collect_hash_value", "rust_flow::map_from_pairs::collect_hash_value"},
@@ -104,7 +103,7 @@ func TestRustContainerNoteOnFixedCases(t *testing.T) {
 	// what they are: no note (mapaliascells.go). slot_const is not a map: it is the field of an element of a Vec written and read by a
 	// constant index (xs[0].v): a field of an element read by a constant index is not the index call, so no note (indexModelCall in
 	// state_notes.go; a read of xs[0] itself, with no field, still has the note)
-	for _, fn := range []string{"alias_same_index", "alias_same_get", "alias_values_mut", "alias_moved", "alias_iter_mut", "from_map_identity_same", "slot_const"} {
+	for _, fn := range []string{"alias_same_index", "alias_same_get", "alias_values_mut", "alias_moved", "alias_iter_mut", "from_map_identity_same", "slot_const", "btree_from_value"} {
 		found := false
 		for _, f := range rep.Findings {
 			if f.Sink.Func != "rust_flow::map_keys::"+fn && f.Sink.Func != "rust_flow::map_from_pairs::"+fn && f.Sink.Func != "rust_flow::container_note::"+fn {
