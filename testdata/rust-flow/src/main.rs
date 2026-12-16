@@ -31,6 +31,7 @@ mod overwritten_string;
 mod ptr_chain;
 mod ref_mut;
 mod ref_mut_variants;
+mod rc_field_alias;
 mod refcell_elem;
 mod rec_path;
 mod slice;
@@ -51,6 +52,18 @@ pub fn source_str() -> String {
 pub fn sink_str(_v: String) {}
 
 fn main() {
+    rc_field_alias::rc_move_in();
+    rc_field_alias::rc_local_then_field();
+    rc_field_alias::rc_same_fn_before();
+    rc_field_alias::rc_fn_orig_writes();
+    rc_field_alias::rc_local_clone();
+    rc_field_alias::orig_writes_field_reads();
+    rc_field_alias::orig_writes_other_field();
+    rc_field_alias::orig_writes_rc_clone_fn();
+    rc_field_alias::written_before_field();
+    rc_field_alias::drop_reads();
+    rc_field_alias::field_writes_orig_reads();
+    rc_field_alias::other_rc_not_aliased();
     rec_path::id_name();
     deref_field::read_same_field();
     deref_field::read_other_field();
