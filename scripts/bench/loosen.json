@@ -64,5 +64,16 @@
     "to": 23,
     "pr": 1429,
     "reason": "string の添字の読みに container_element_imprecision の印が付き、2 行が match から match_caveat に動いた。同じ印で encoding の false_positive 2 行が uncertain_false_positive に動いた。silent_miss は増えない。operator が 2026-12-15 に承認した、#1429"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "lookup--constkey",
+    "side": "flow",
+    "metric": "match",
+    "from": 2,
+    "to": 0,
+    "pr": 1464,
+    "reason": "operator が 2026-12-16 に承認した: flow 2 行が match から match_caveat に動くだけで流れは見つかったまま(silent_miss・uncertain_miss にはならない)、対の ctrl が注の無い false_positive から uncertain_false_positive になる、G28 の終わりの条件「Rust の注の無い false_positive 0」のための動き(#1417 の lookup--fifo・depth--elel-2 と同じ)。G28 で取り戻す見込みは Rust の spike 00724 次第(キー付き要素セルが Rust に入れば match に戻る)、#1464"
   }
 ]
