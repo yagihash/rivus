@@ -242,7 +242,12 @@ func pathMatch(l, p string) (r pathRel, lOff, pOff int) {
 // touchesPath is touches for a state that has "[k]" cells: whether adding an element at the path p changes what
 // collect says of l.
 func (s *state) touchesPath(l, p string) bool {
-	if !s.anyIdx && !hasIdxSeg(l) {
+	return touchesPathIdx(s.anyIdx || hasIdxSeg(l), l, p)
+}
+
+// touchesPathIdx is touchesPath with the answer of "s.anyIdx || hasIdxSeg(l)" given, for a caller that asks about many p.
+func touchesPathIdx(idx bool, l, p string) bool {
+	if !idx {
 		return touches(l, p)
 	}
 	r, _, _ := pathMatch(l, p)

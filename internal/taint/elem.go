@@ -417,7 +417,11 @@ func capTrunc(p string, k int) (string, bool) {
 
 // pathHasPrefix reports whether prefix is a (non-strict) path prefix of p.
 func pathHasPrefix(p, prefix string) bool {
-	return prefix == "" || p == prefix || strings.HasPrefix(p, prefix+"/")
+	if prefix == "" || p == prefix {
+		return true
+	}
+	// no concatenation: this runs in the staleness check of collect, once for each entry of the add log
+	return len(p) > len(prefix) && p[len(prefix)] == '/' && strings.HasPrefix(p, prefix)
 }
 
 // freeElemSegs is how many "*" and "[]" steps of a path of the function do not count in its depth. Only Go has the allowance:

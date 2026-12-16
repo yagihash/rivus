@@ -488,8 +488,9 @@ func (s *state) collect(l Loc) []found {
 		// Something was added to the root, but not necessarily to what this
 		// location reads: if not, the answer stands.
 		stale := false
+		idx := s.anyIdx || hasIdxSeg(lp) // the same for every entry of the log
 		for _, p := range s.addLog[l.Root][c.ver:ver] {
-			if s.touchesPath(lp, p) {
+			if touchesPathIdx(idx, lp, p) {
 				stale = true
 				break
 			}
