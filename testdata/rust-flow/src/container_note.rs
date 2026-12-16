@@ -68,3 +68,10 @@ pub fn slot_search() {
     s.set("a", source_str()); // @source(note-slot-search)
     sink_str(s.get("a")); // @sink(note-slot-search)
 }
+
+// a constant index names the element that the write by the same constant made, and its field is read exactly: no note
+pub fn slot_const() {
+    let mut xs = vec![Slot { k: "a", v: String::new() }];
+    xs[0].v = source_str(); // @source(note-slot-const)
+    sink_str(xs[0].v.clone()); // @sink(note-slot-const)
+}

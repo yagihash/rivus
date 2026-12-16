@@ -218,7 +218,8 @@ func hasNumericIdxSeg(p string) bool {
 	return false
 }
 
-// indexModelCall is the call of an index that a model stands for whose result the value is (through copies), or nil.
+// indexModelCall is the call of an index that a model stands for whose result the value is (through copies, and through the fields of
+// the element it refers to: `xs[i].f`), or nil. A field of an element read by a constant index is not that call: it is exact.
 func indexModelCall(v *sg.Value) *sg.Instr {
 	viaField := false
 	for i := 0; i < 8 && v != nil && v.Instr != nil; i++ {
