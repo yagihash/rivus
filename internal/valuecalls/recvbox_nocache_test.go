@@ -1,9 +1,10 @@
 package valuecalls
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
-	"reflect"
 	"runtime"
 	"testing"
 
@@ -27,6 +28,17 @@ func recvBoxCall(t *testing.T, src ir.Source, holder string) *ir.Callee {
 	}
 	t.Fatalf("no call through Fn::call in %s", holder)
 	return nil
+}
+
+// snapshot is the function as a value (a copy of the struct would share its blocks with the one the source gives).
+func snapshot(t *testing.T, src ir.Source, id string) []byte {
+	t.Helper()
+	f, _ := ir.Get(src, ir.FuncID(id))
+	b, err := json.Marshal(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 func readRecvBoxProgram(t *testing.T) *ir.Program {
@@ -72,15 +84,13 @@ func TestRecvBoxStaysOnAGenericBoxCallWithoutACache(t *testing.T) {
 			}
 			mustKeep(t, c, "lib::zz::mk::{closure#0}", "lib::zz::mk::{closure#1}")
 			// a second run changes nothing
-			before, _ := ir.Get(src, holder)
-			want := *before
+			want := snapshot(t, src, holder)
 			Resolve(src)
-			after, _ := ir.Get(src, holder)
 			if !recvBoxCall(t, src, holder).RecvBox {
 				t.Error("RecvBox is lost by the second resolution")
 			}
-			if !reflect.DeepEqual(&want, after) {
-				t.Error("the second resolution changed the function")
+			if got := snapshot(t, src, holder); !bytes.Equal(want, got) {
+				t.Errorf("the second resolution changed the function:\nbefore %s\nafter  %s", want, got)
 			}
 		})
 	}
