@@ -57,16 +57,16 @@ func isHeldElemCall(in *sg.Instr) bool {
 func seedsHeldElem(in *sg.Instr) bool {
 	switch in.Op {
 	case ir.OpIndexStore:
-		return len(in.Args) >= 3 && (isMutRef(in.Args[2]) || isHeldStruct(in.Args[2]))
+		return len(in.Args) >= 3 && (isMutRef(in.Args[2]) || isHeldStruct(in.Args[2]) || isBox(in.Args[2]))
 	case ir.OpCall:
 		if in.Callee == nil {
 			return false
 		}
 		switch in.Callee.Symbol {
 		case "std::vec::Vec::push":
-			return len(in.Args) >= 2 && (isMutRef(in.Args[1]) || isHeldStruct(in.Args[1]))
+			return len(in.Args) >= 2 && (isMutRef(in.Args[1]) || isHeldStruct(in.Args[1]) || isBox(in.Args[1]))
 		case "std::boxed::Box::new":
-			return len(in.Args) >= 1 && isMutRef(in.Args[0])
+			return len(in.Args) >= 1 && (isMutRef(in.Args[0]) || isHeldStruct(in.Args[0]))
 		}
 	}
 	return false
@@ -104,7 +104,7 @@ func (s *state) heldElemAliases() bool {
 		}
 	}
 	for _, in := range s.heldCalls {
-		if in.Callee.Symbol == "std::vec::Vec::push" && len(in.Args) >= 2 && isHeldStruct(in.Args[1]) {
+		if in.Callee.Symbol == "std::vec::Vec::push" && len(in.Args) >= 2 && (isHeldStruct(in.Args[1]) || isBox(in.Args[1])) {
 			// the pointers that the fields of a struct hold are held by the field of an element of the container
 			for _, d := range s.containerCells(in.Args[0]) {
 				for _, src := range s.locs(in.Args[1]) {
@@ -188,6 +188,12 @@ func isMutRef(v *sg.Value) bool {
 // a write through the field of an element is a write to the variable that the reference was taken from.
 func isHeldStruct(v *sg.Value) bool {
 	return v != nil && v.Kind != sg.KConst && v.Kind != sg.KUndef && v.Class == ir.ClassStruct && !strings.HasPrefix(string(v.Type), "(") && holdsPointers(v)
+}
+
+// isBox says whether the value is a `Box` (Rust): the box that is made of a struct shares the cell of the struct, so the pointers
+// that the struct holds are held by the box as well, and a container that the box is put into holds them in its element.
+func isBox(v *sg.Value) bool {
+	return pointerLike(v) && v.Kind != sg.KConst && v.Kind != sg.KUndef && strings.HasPrefix(string(v.Type), "std::boxed::Box")
 }
 
 // containerCells are the cells of the containers that the value is, or points to.
