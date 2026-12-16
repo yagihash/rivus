@@ -214,10 +214,12 @@ func (o *analyzeOpts) depDepth() int {
 func (o *analyzeOpts) register(fs *flag.FlagSet) {
 	o.common.register(fs)
 	o.registerLanguages(fs)
-	o.k = taint.DefaultOptions().K
+	// The usage text states the defaults itself. flag adds "(default N)" unless the value at registration prints as the zero
+	// value, so the defaults are set after fs.Var (DefValue "0"); nothing reads DefValue for these two (the graph key
+	// and record use o.k and o.depK).
 	fs.Var((*kValue)(o), "k", "`int` maximum access path depth (default 3; a Dart function of the project cuts the paths without closure-captured steps at 4 and does not count the pointer steps, unless -k is given)")
-	o.depK = taint.DefaultOptions().DepK
 	fs.Var((*depKValue)(o), "dep-k", "`n` maximum access path depth in the functions of the dependencies (default 2, but not deeper than -k when -dep-k is not given; 0: the same as -k; -dep-k 3 is the depth before the default was 2). A smaller depth makes the analysis of heavy dependencies cheaper and adds flows (a path that is cut stands for everything below it: access_path_truncated)")
+	o.k, o.depK = taint.DefaultOptions().K, taint.DefaultOptions().DepK
 	fs.IntVar(&o.sccCoarsen, "scc-coarsen", taint.DefaultSCCCoarsen, "`n` functions of the dependencies in one group of functions that call each other (a strongly connected component of the call graph) from which they are solved with access paths cut at depth 0, from the start (default 5500; 0: never). It keeps a very large group of dependencies from not finishing, and adds flows in it (scc_coarsened, depth_limit). It decides by the call graph only: the same on any machine")
 	fs.IntVar(&o.workers, "workers", 0, "functions analysed at the same time (0: one per CPU; 1: one at a time). The result does not depend on it")
 	fs.BoolVar(&o.numeric, "numeric-taint", false, "follow taint through numbers and bools (by default it stops there: they cannot carry an injection)")
