@@ -94,7 +94,7 @@
     },
     "memfs": {
       "flow": {
-        "silent_miss": 10,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
@@ -108,7 +108,7 @@
         "extra": 143
       },
       "flow_default": {
-        "silent_miss": 9,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
