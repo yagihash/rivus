@@ -65,7 +65,7 @@ func (t *trace) paramElems(f *ir.Func, form *irssa.Form, ref irssa.Ref, in *ir.I
 		t.stop(notUnknown)
 		return
 	}
-	t.paramWith(f, in.Index, depth, func(cfn *ir.Func, cf *irssa.Form, arg irssa.Ref, d int) { t.elemsOf(cfn, cf, arg, d) })
+	t.paramWith(f, in.Index, depth, true)
 }
 
 // literalElems gives the elements of `vec![a, b]`. The macro makes a box of an array that is not filled yet
