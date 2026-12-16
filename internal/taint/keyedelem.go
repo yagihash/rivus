@@ -27,7 +27,9 @@ import (
 // What it relies on, as keyindex.go does: the key field is not written after the element is made (dropKeyWrites), and a key that is
 // not known is "[]". And that nothing reads a constant index of such an element, whose "[k]" cell the cells of the keys do not
 // show: a type whose elements are read or addressed by a constant index is given up. A search of the type by another field, or a
-// type that two fields tell apart, is given up too. Go only. A key that is a parameter (`find(es, k)`) is the cell of the constant that a caller gives it (Summary.KeyParams, as keyindex.go).
+// type that two fields tell apart, is given up too. Go, and Dart for the records of a list that a `for` reads (iter.next: the key is a
+// positional field `$1`, which a record never has written; the types of Dart's values do not tell a record from another, so they are one type
+// here, and a read of an element at a constant index of a value that is not a class instance gives it up for the whole program). A key that is a parameter (`find(es, k)`) is the cell of the constant that a caller gives it (Summary.KeyParams, as keyindex.go).
 
 // keyedRead is a read of a field of an element where a branch has decided its key: the slice is the one the element came from.
 type keyedRead struct {
@@ -36,6 +38,8 @@ type keyedRead struct {
 	seg   string
 	// key is the parameter that the key is compared with, where seg is "" (a caller's constant gives the cell: funcspec_const.go)
 	key *sg.Value
+	// ptr: the elements are objects (Dart's records), so the fields are below the "*" of the cell of the key
+	ptr bool
 }
 
 type keyedStore struct {
@@ -58,9 +62,65 @@ type keyedCand struct {
 	slice *sg.Value
 	to    *sg.Block // where the key is equal
 	fn    *sg.Func
+	ptr   bool // the element is read through a pointer: a store of it goes to "<cell>/*" (Dart's record is not pointer-like in the IR we have)
 }
 
 func isGoFunc(fn *sg.Func) bool { return ir.LangOf(ir.FuncID(fn.ID)) == "go" }
+
+// hasKeyedElems says whether the function has the cells of keyed elements: Go's, and Dart's for the elements that are records.
+func hasKeyedElems(fn *sg.Func) bool { return isGoFunc(fn) || isDartFunc(fn.ID) }
+
+// isRecordField says whether the field is a positional field of a Dart record (`$1`): a record cannot be written after it is made,
+// so the key field of an element that is one is never written (dropKeyWrites has nothing to look for in Dart).
+func isRecordField(f string) bool {
+	if len(f) < 2 || f[0] != '$' {
+		return false
+	}
+	for _, c := range f[1:] {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// dartRecordType is the one type that the elements of Dart's lists have here: the values of Dart have no type that tells a record
+// from another (an alloc is "dynamic", what a loop reads has none). That is sound: a read narrows only where its branch holds the
+// same field equal to the constant, and a write that is not a literal with a constant key goes to "[]", which every read sees. What
+// is not sound for one record type is given up for all of them (a read of an element at a constant index, a second key field).
+const dartRecordType ir.TypeID = "dart:record"
+
+// elemTypeOf is the type of an element that is stored, or read at a constant index, in the function fn, and "" for an element that
+// has none of the keyed types: a Dart value that is an instance of a class (its type is the ID of the class, which has a '#'; a
+// record's alloc is "dynamic" and the elements of a loop have none).
+func elemTypeOf(fn *sg.Func, v *sg.Value) ir.TypeID {
+	if isDartFunc(fn.ID) {
+		if strings.Contains(string(v.Type), "#") && !mayHoldRecord(v.Type) {
+			return ""
+		}
+		return dartRecordType
+	}
+	return v.Type
+}
+
+// mayHoldRecord says whether a Dart static type that is a class can still be a record at run time: Object, Record (and their nullable
+// forms) are the supertypes of every record, so `(es[0] as (String, String))` of a `List<Object>` reads a record.
+func mayHoldRecord(t ir.TypeID) bool {
+	switch strings.TrimSuffix(string(t), "?") {
+	case "dart:core#Object", "dart:core#Record":
+		return true
+	}
+	return false
+}
+
+// dartIterElem is the slice that the value is an element of, when the value is what `for (final e in X)` reads (the third result of
+// iter.next of the iterator that iter.start made of X).
+func dartIterElem(v *sg.Value) (*sg.Value, bool) {
+	if v.Instr == nil || v.Index != 2 || v.Instr.Op != ir.OpCall || v.Instr.Callee == nil || v.Instr.Callee.Symbol != symRangeNext || len(v.Instr.Args) != 1 || v.Instr.Args[0] == nil {
+		return nil, false
+	}
+	return v.Instr.Args[0], true
+}
 
 // findKeyedCands finds the branches of fn that compare a field of the element of a slice with a constant.
 func findKeyedCands(fn *sg.Func) []keyedCand {
@@ -89,16 +149,30 @@ func findKeyedCands(fn *sg.Func) []keyedCand {
 				continue
 			}
 			e := throughCopies(f.Instr.Args[0])
-			if e.Instr == nil || (e.Instr.Op != ir.OpAlloc && e.Instr.Op != ir.OpIndexLoad) {
-				continue
-			}
-			if uses == nil {
-				uses = usesOf(fn)
-			}
-			x, _, typ, ok := elemAt(e, uses)
-			// the element is a value: an element that is a pointer is read through "[]/*"
-			if !ok || typ == "" || strings.HasPrefix(string(typ), "*") || (e.Instr.Op == ir.OpIndexLoad && strings.HasPrefix(string(e.Type), "*")) {
-				continue
+			var (
+				x   *sg.Value
+				typ ir.TypeID
+				ptr bool
+			)
+			if dx, isDart := dartIterElem(e); isDart {
+				// Dart: the element is the record that the loop reads; the key is a positional field, which is never written.
+				if !isDartFunc(fn.ID) || !isRecordField(f.Instr.IR.Field) {
+					continue
+				}
+				x, typ, ptr = dx, dartRecordType, pointerLike(e)
+			} else {
+				if e.Instr == nil || (e.Instr.Op != ir.OpAlloc && e.Instr.Op != ir.OpIndexLoad) {
+					continue
+				}
+				if uses == nil {
+					uses = usesOf(fn)
+				}
+				var ok bool
+				x, _, typ, ok = elemAt(e, uses)
+				// the element is a value: an element that is a pointer is read through "[]/*"
+				if !ok || typ == "" || strings.HasPrefix(string(typ), "*") || (e.Instr.Op == ir.OpIndexLoad && strings.HasPrefix(string(e.Type), "*")) {
+					continue
+				}
 			}
 			var to *sg.Block
 			for k, ed := range b.Edges {
@@ -109,7 +183,7 @@ func findKeyedCands(fn *sg.Func) []keyedCand {
 			if to == nil || len(to.Preds) != 1 {
 				continue
 			}
-			out = append(out, keyedCand{typ, f.Instr.IR.Field, seg, k, e, x, to, fn})
+			out = append(out, keyedCand{typ, f.Instr.IR.Field, seg, k, e, x, to, fn, ptr})
 		}
 	}
 	return out
@@ -134,7 +208,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 	byType := map[ir.TypeID][]string{}
 	reads := map[*sg.Instr]keyedRead{}
 	for _, fn := range fns {
-		if !isGoFunc(fn) || len(fn.Blocks) == 0 {
+		if !hasKeyedElems(fn) || len(fn.Blocks) == 0 {
 			continue
 		}
 		for _, c := range findKeyedCands(fn) {
@@ -147,7 +221,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 					if in.Op != ir.OpFieldLoad || in.IR == nil || in.IR.Field == c.field || len(in.Args) != 1 || in.Args[0] == nil || throughCopies(in.Args[0]) != c.elem {
 						continue
 					}
-					reads[in] = keyedRead{c.typ, c.slice, c.seg, c.key}
+					reads[in] = keyedRead{c.typ, c.slice, c.seg, c.key, c.ptr}
 					n++
 				}
 			}
@@ -181,7 +255,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 		if len(out.fields) == 0 {
 			break
 		}
-		if !isGoFunc(fn) {
+		if !hasKeyedElems(fn) {
 			continue
 		}
 		var uses map[*sg.Value][]*sg.Instr
@@ -192,16 +266,20 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 				}
 				switch in.Op {
 				case ir.OpIndexStore:
-					if in.IR.Elem == 0 || len(in.Args) != 3 || in.Args[2] == nil || len(out.fields[in.Args[2].Type]) == 0 {
+					if in.IR.Elem == 0 || len(in.Args) != 3 || in.Args[2] == nil {
+						continue
+					}
+					typ := elemTypeOf(fn, in.Args[2])
+					if typ == "" || len(out.fields[typ]) == 0 {
 						continue
 					}
 					if uses == nil {
 						uses = usesOf(fn)
 					}
-					out.stores[in] = keyedStore{in.Args[2].Type, literalKeySeg(in, out.fields[in.Args[2].Type][0], uses)}
+					out.stores[in] = keyedStore{typ, literalKeySeg(in, out.fields[typ][0], uses)}
 				case ir.OpIndexLoad:
 					if in.IR.Elem > 0 && len(in.Dsts) == 1 {
-						delete(out.fields, in.Dsts[0].Type)
+						delete(out.fields, elemTypeOf(fn, in.Dsts[0]))
 					}
 				case ir.OpAddrOf:
 					if len(in.Args) > 0 && in.Args[0] != nil && len(in.IR.Path) > 0 {
@@ -233,20 +311,21 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 // (a variable that only had its key field stored, once, and was copied here), and "[]" (any key) for any other element.
 func literalKeySeg(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) string {
 	v := st.Args[2]
-	if v.Instr == nil || v.Instr.Op != ir.OpLoad || len(v.Instr.Args) != 1 || v.Instr.Args[0] == nil {
-		return "[]"
+	// the element made where it is stored: Go copies it from a variable (a load of the alloc), Dart's record is the alloc itself
+	lit, at := v, st
+	if v.Instr != nil && v.Instr.Op == ir.OpLoad && len(v.Instr.Args) == 1 && v.Instr.Args[0] != nil {
+		lit, at = v.Instr.Args[0], v.Instr
 	}
-	lit := v.Instr.Args[0]
 	if lit.Instr == nil || lit.Instr.Op != ir.OpAlloc {
 		return "[]"
 	}
 	var key *sg.Value
 	for _, u := range uses[lit] {
 		switch {
-		case u == v.Instr:
+		case u == at:
 		case u.Op == ir.OpFieldStore && len(u.Args) == 2 && u.Args[0] == lit && u.IR != nil:
 			if u.IR.Field == field {
-				if key != nil || u.Block != v.Instr.Block || u.Index > v.Instr.Index {
+				if key != nil || u.Block != at.Block || u.Index > at.Index {
 					return "[]"
 				}
 				key = u.Args[1]
@@ -271,7 +350,7 @@ func (e *Engine) keyedElemsOf() *keyedElems {
 
 // keyedStoreLocs are the cells that a store at a constant index of an element of such a type writes (nil for the other stores).
 func (s *state) keyedStoreLocs(in *sg.Instr, base []Loc) []Loc {
-	if !s.isGo {
+	if !s.hasKeyedElems() {
 		return nil
 	}
 	ke := s.eng.keyedElemsOf()
@@ -287,7 +366,7 @@ func (s *state) keyedStoreLocs(in *sg.Instr, base []Loc) []Loc {
 
 // keyedReadLocs are the cells that a read of a field of an element reads where a branch decided its key (nil for the other reads).
 func (s *state) keyedReadLocs(in *sg.Instr) []Loc {
-	if !s.isGo {
+	if !s.hasKeyedElems() {
 		return nil
 	}
 	ke := s.eng.keyedElemsOf()
@@ -306,5 +385,12 @@ func (s *state) keyedReadLocs(in *sg.Instr) []Loc {
 			return nil
 		}
 	}
-	return suffix(suffix(s.locs(r.slice), seg), in.IR.Field)
+	cells := suffix(s.locs(r.slice), seg)
+	if r.ptr {
+		cells = suffix(cells, "*")
+	}
+	return suffix(cells, in.IR.Field)
 }
+
+// hasKeyedElems says whether the cells of keyed elements apply to this function (Go's, and Dart's records).
+func (s *state) hasKeyedElems() bool { return s.isGo || isDartFunc(s.fn.ID) }
