@@ -97,7 +97,7 @@ propagators:
   - symbol: std::hint::must_use
     flows: [{from: args, to: result}]
   - symbol: std::boxed::Box::new
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::rc::Rc::new
     flows: [{from: args, to: result}]
   - symbol: std::sync::Arc::new
