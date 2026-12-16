@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -56,14 +57,14 @@ func isHeldElemCall(in *sg.Instr) bool {
 func seedsHeldElem(in *sg.Instr) bool {
 	switch in.Op {
 	case ir.OpIndexStore:
-		return len(in.Args) >= 3 && isMutRef(in.Args[2])
+		return len(in.Args) >= 3 && (isMutRef(in.Args[2]) || isHeldStruct(in.Args[2]))
 	case ir.OpCall:
 		if in.Callee == nil {
 			return false
 		}
 		switch in.Callee.Symbol {
 		case "std::vec::Vec::push":
-			return len(in.Args) >= 2 && isMutRef(in.Args[1])
+			return len(in.Args) >= 2 && (isMutRef(in.Args[1]) || isHeldStruct(in.Args[1]))
 		case "std::boxed::Box::new":
 			return len(in.Args) >= 1 && isMutRef(in.Args[0])
 		}
@@ -87,6 +88,12 @@ func (s *state) heldElemAliases() bool {
 				adds = append(adds, pair{Loc{slot.Root, strings.TrimSuffix(slot.Path, "/[]")}, t})
 			}
 		}
+		if i := strings.Index(slot.Path, "/[]/"); i >= 0 && isElemContainer(Loc{slot.Root, ""}) {
+			// a field of the struct that an element holds is a field of the container's own cell as well
+			for t := range ts {
+				adds = append(adds, pair{Loc{slot.Root, slot.Path[:i] + slot.Path[i+3:]}, t})
+			}
+		}
 		for r := range ts {
 			if !isElemContainer(r) {
 				continue
@@ -97,6 +104,22 @@ func (s *state) heldElemAliases() bool {
 		}
 	}
 	for _, in := range s.heldCalls {
+		if in.Callee.Symbol == "std::vec::Vec::push" && len(in.Args) >= 2 && isHeldStruct(in.Args[1]) {
+			// the pointers that the fields of a struct hold are held by the field of an element of the container
+			for _, d := range s.containerCells(in.Args[0]) {
+				for _, src := range s.locs(in.Args[1]) {
+					for slot, ts := range s.ptrAlias {
+						if slot.Root != src.Root || !pathHasPrefix(slot.Path, src.Path) {
+							continue
+						}
+						for t := range ts {
+							adds = append(adds, pair{Loc{d.Root, d.Path + "/[]" + slot.Path[len(src.Path):]}, t})
+						}
+					}
+				}
+			}
+			continue
+		}
 		if in.Callee.Symbol == "std::vec::Vec::push" {
 			// the container holds the pointer that it is given
 			if len(in.Args) >= 2 && isMutRef(in.Args[1]) {
@@ -129,6 +152,19 @@ func (s *state) heldElemAliases() bool {
 					adds = append(adds, pair{d, t})
 				}
 			}
+			// the pointers that the fields of the structs in the container hold are held by the same fields of what is made of it
+			for _, c := range s.reachContainers(src) {
+				for slot, ts := range s.ptrAlias {
+					if slot.Root != c.Root || slot.Path == "" {
+						continue
+					}
+					for _, d := range dsts {
+						for t := range ts {
+							adds = append(adds, pair{Loc{d.Root, d.Path + slot.Path}, t})
+						}
+					}
+				}
+			}
 		}
 	}
 	for _, a := range adds {
@@ -146,4 +182,77 @@ var payloadSteps = []string{"/Some.0", "/Ok.0"}
 // these are followed in a container; a `&str` or a `Box` in a Vec is no variable that a write reaches.
 func isMutRef(v *sg.Value) bool {
 	return pointerLike(v) && strings.HasPrefix(string(v.Type), "&mut ")
+}
+
+// isHeldStruct says whether the value is a struct (Rust) that is put into a container whole: it may hold a `&mut` in a field, and
+// a write through the field of an element is a write to the variable that the reference was taken from.
+func isHeldStruct(v *sg.Value) bool {
+	return v != nil && v.Kind != sg.KConst && v.Kind != sg.KUndef && v.Class == ir.ClassStruct && !strings.HasPrefix(string(v.Type), "(") && holdsPointers(v)
+}
+
+// containerCells are the cells of the containers that the value is, or points to.
+func (s *state) containerCells(v *sg.Value) []Loc {
+	var out []Loc
+	for _, d := range s.locs(v) {
+		if isElemContainer(d) {
+			out = append(out, d)
+		}
+		for t := range s.ptrAlias[d] {
+			if isElemContainer(t) {
+				out = append(out, t)
+			}
+		}
+	}
+	return out
+}
+
+// wildIdx makes "[]" of each "[k]" in the path.
+func wildIdx(p string) string {
+	if !hasIdxSeg(p) {
+		return p
+	}
+	var b strings.Builder
+	for i := 0; i < len(p); {
+		seg, end := segAt(p, i)
+		if isIdxSeg(seg) {
+			b.WriteString("/[]")
+		} else {
+			b.WriteString(p[i:end])
+		}
+		i = end
+	}
+	return b.String()
+}
+
+// reachContainers are the cells of the containers that the cell is, or reaches through the pointers that it holds (a box that holds an
+// array, a pointer to a Vec), up to a few steps.
+func (s *state) reachContainers(l Loc) []Loc {
+	var out []Loc
+	seen := map[Loc]bool{l: true}
+	work := []Loc{l}
+	for depth := 0; depth < 4 && len(work) > 0; depth++ {
+		var next []Loc
+		for _, c := range work {
+			if isElemContainer(c) && c != l {
+				out = append(out, c)
+			}
+			for slot, ts := range s.ptrAlias {
+				if slot.Root != c.Root || !pathHasPrefix(slot.Path, c.Path) {
+					continue
+				}
+				for t := range ts {
+					if !seen[t] {
+						seen[t] = true
+						next = append(next, t)
+					}
+				}
+			}
+		}
+		work = next
+	}
+	if isElemContainer(l) {
+		out = append(out, l)
+	}
+	sort.Slice(out, func(i, j int) bool { return s.lessLoc(out[i], out[j]) })
+	return out
 }

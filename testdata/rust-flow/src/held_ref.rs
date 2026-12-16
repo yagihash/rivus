@@ -152,3 +152,80 @@ pub fn two_fields_other_clean() {
     h.refs[0].f = source();
     sink(h.own.f); // @sink(none)
 }
+
+// a struct that holds a `&mut` in a field and is put into a container: a write through the field of an element goes to the
+// variable the reference was taken from
+pub struct Store2<'a> {
+    q: &'a mut i64,
+}
+
+impl Store2<'_> {
+    fn put(&mut self, v: i64) {
+        *self.q = v;
+    }
+}
+
+pub fn struct_push() {
+    let mut q = 0;
+    {
+        let mut v = Vec::new();
+        v.push(Store2 { q: &mut q });
+        v[0].put(source()); // @source(held-struct-push)
+    }
+    sink(q); // @sink(held-struct-push)
+}
+
+pub fn struct_array() {
+    let mut q = 0;
+    {
+        let mut v = [Store2 { q: &mut q }];
+        v[0].put(source()); // @source(held-struct-array)
+    }
+    sink(q); // @sink(held-struct-array)
+}
+
+pub fn struct_vec_macro() {
+    let mut q = 0;
+    {
+        let mut v = vec![Store2 { q: &mut q }];
+        v[0].put(source()); // @source(held-struct-vec)
+    }
+    sink(q); // @sink(held-struct-vec)
+}
+
+pub fn struct_iter_mut() {
+    let mut q = 0;
+    {
+        let mut v = vec![Store2 { q: &mut q }];
+        for s in v.iter_mut() {
+            s.put(source()); // @source(held-struct-iter-mut)
+        }
+    }
+    sink(q); // @sink(held-struct-iter-mut)
+}
+
+struct Stores<'a> {
+    items: Vec<Store2<'a>>,
+}
+
+pub fn struct_in_field() {
+    let mut q = 0;
+    {
+        let mut h = Stores { items: vec![Store2 { q: &mut q }] };
+        h.items[0].put(source()); // @source(held-struct-field)
+    }
+    sink(q); // @sink(held-struct-field)
+}
+
+pub fn struct_other_var_clean() {
+    let mut q = 0;
+    let mut w = 0;
+    {
+        let mut v = vec![Store2 { q: &mut w }];
+        v[0].put(source());
+    }
+    sink(q); // @sink(none)
+}
+
+// the elements of a container are not told apart: a write through any element of a container that holds a struct reaches what every
+// element's field points to (as for a `&mut` that a container holds), so only a container of another variable is a control here.
