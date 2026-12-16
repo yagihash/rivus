@@ -897,6 +897,10 @@ func sharedPointer(f *ir.Func, addr *ir.Instr) bool {
 // from, converted, or the receiver of a call of a closure; it is stored to (the values are returned, when
 // stores are allowed); anything else (given to another function, stored as a value, returned, a field of it
 // taken, written through) lets it escape, and ok is false.
+//
+// Passing the address to another function stops here (unknown origin) on purpose, even to one that only reads or
+// calls through it: the router shape (`chain(&h)` returning a closure that calls `h`) would then need a deeper walk
+// than maxDepth, and that walk cannot tell contexts that differ only in the key or the path of their slots (see maxDepth).
 func (n *narrower) aliasUses(f *ir.Func, form *irssa.Form, start irssa.Ref, allowStore bool) (values []irssa.Ref, aliases map[irssa.Ref]bool, ok bool) {
 	aliases = map[irssa.Ref]bool{start: true}
 	for changed := true; changed; {
