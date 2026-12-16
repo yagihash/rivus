@@ -85,6 +85,8 @@ type narrower struct {
 	// staticFnCall: aliasUses takes a call that the extractor made static (the closure that a generic function returned is
 	// named) for a call of a closure too (envfield.go)
 	staticFnCall bool
+	// boxedMade: for each function that is made as a value, the calls through a box that are all it is used by (boxedcallers.go)
+	boxedMade map[ir.FuncID]*boxedUse
 }
 
 type fieldInfo struct {
@@ -594,6 +596,9 @@ func (t *trace) origins(f *ir.Func, ref irssa.Ref, depth int) {
 		if t.itemField(f, form, form.Operand(ref.Block, ref.Index, 0), in.Field, depth) {
 			return
 		}
+		if t.localField(f, form, form.Operand(ref.Block, ref.Index, 0), in.Field, depth) {
+			return
+		}
 		t.field(f, form, in.Field, form.Operand(ref.Block, ref.Index, 0), depth)
 	case ir.OpAddrOf:
 		// the address of a field of the environment of a closure (a call through `&self` of a closure kept in one)
@@ -627,6 +632,11 @@ func (t *trace) origins(f *ir.Func, ref irssa.Ref, depth int) {
 		// a box (or a reference count) of a function is the function: `Box::new(|v| ..)` kept as a `Box<dyn FnMut>`
 		if isWrapNew(in) {
 			t.origins(f, form.Operand(ref.Block, ref.Index, 0), depth)
+			return
+		}
+		// what a function that a box holds returns (`m(h)` with `m: Box<dyn Fn(Handler) -> Handler>`)
+		if isBoxedFnCall(in.Callee) {
+			t.boxedResult(f, form, ref, in, depth)
 			return
 		}
 		// what a function of the program returns (`count(guard(500, Box::new(click)))`: the closure that `guard` makes)
@@ -983,7 +993,10 @@ func (t *trace) cell(f *ir.Func, form *irssa.Form, ref irssa.Ref, depth int) {
 // param follows a parameter to the arguments of its callers, when the callers are all known.
 func (t *trace) param(f *ir.Func, idx, depth int) {
 	n := t.n
+	var boxed []callSite
 	switch {
+	case !strings.HasPrefix(string(f.ID), "<") && !n.inCands[f.ID] && !f.ExternalEntry && n.closed && n.linked[crateOf(string(f.ID))] && n.boxedFound(f.ID, &boxed):
+		t.basis = ir.BasisClosedWorldEntry
 	case ir.IsClosureID(string(f.ID)), strings.HasPrefix(string(f.ID), "<"), n.inCands[f.ID], n.valueRef[f.ID], f.ExternalEntry:
 		t.stop(notOpen)
 		return
@@ -997,6 +1010,11 @@ func (t *trace) param(f *ir.Func, idx, depth int) {
 		return
 	}
 	cs := n.r.callersOf(f.ID)
+	viaBox := map[callSite]bool{}
+	for _, c := range boxed {
+		viaBox[c] = true
+		cs = append(cs, c)
+	}
 	if len(cs) == 0 {
 		t.stop(notUnknown)
 		return
@@ -1020,6 +1038,10 @@ func (t *trace) param(f *ir.Func, idx, depth int) {
 		off := 0
 		if cin.Callee.Kind == ir.CalleeValue {
 			off = 1
+		}
+		if viaBox[c] {
+			// the box is the receiver: a closure takes it as its environment, a function item does not take it
+			off = boxedRecvOf(f.ID)
 		}
 		k := idx + off
 		if k >= len(cin.Args) {
