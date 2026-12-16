@@ -271,7 +271,12 @@ func copyProgram(src, dst, ext, prefix string) error {
 		// the generator leaves the line of the entry probe ({{probe}}) of a shared fake as it is, and the take of rivus-bench writes the probe on it: here
 		// it is a blank line (no line moves), as in a function of the program
 		b = bytes.ReplaceAll(b, []byte("{{probe}}"), nil)
-		return os.WriteFile(to, append([]byte(prefix), b...), 0o644)
+		pre := prefix
+		if ext == ".dart" && dartIsPart(b) {
+			// a part has no directive but its `part of`: the import of the runtime is the library's, and the part reads the names through it
+			pre = ""
+		}
+		return os.WriteFile(to, append([]byte(pre), b...), 0o644)
 	})
 }
 
