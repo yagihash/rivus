@@ -28,3 +28,18 @@ func TestDartKeyedElements(t *testing.T) {
 		}
 	}
 }
+
+// A constant index through Object (or Record) reads a record: the cells of the keys are given up, so that the read finds what a keyed
+// store wrote (testdata/dart/cases/keyedelem_object; main finds objectIndexF).
+func TestDartKeyedElementsObjectIndex(t *testing.T) {
+	t.Parallel()
+	fx := dartFixture(t, "keyedelem_object")
+	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
+		seen := sinkFuncs(fx.analyze(t, flags))
+		for _, name := range []string{"objectIndexF", "scanF"} {
+			if !seen[name] {
+				t.Errorf("%v: %s: no finding", flags, name)
+			}
+		}
+	}
+}

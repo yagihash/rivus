@@ -1,0 +1,10 @@
+# Rules of the keyedelem_object fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-keyedelem_object@1
+
+sources:
+  - symbol: package:keyedelem_object/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:keyedelem_object/lib.dart#sink
+    category: test

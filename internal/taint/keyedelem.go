@@ -95,12 +95,22 @@ const dartRecordType ir.TypeID = "dart:record"
 // record's alloc is "dynamic" and the elements of a loop have none).
 func elemTypeOf(fn *sg.Func, v *sg.Value) ir.TypeID {
 	if isDartFunc(fn.ID) {
-		if strings.Contains(string(v.Type), "#") {
+		if strings.Contains(string(v.Type), "#") && !mayHoldRecord(v.Type) {
 			return ""
 		}
 		return dartRecordType
 	}
 	return v.Type
+}
+
+// mayHoldRecord says whether a Dart static type that is a class can still be a record at run time: Object, Record (and their nullable
+// forms) are the supertypes of every record, so `(es[0] as (String, String))` of a `List<Object>` reads a record.
+func mayHoldRecord(t ir.TypeID) bool {
+	switch strings.TrimSuffix(string(t), "?") {
+	case "dart:core#Object", "dart:core#Record":
+		return true
+	}
+	return false
 }
 
 // dartIterElem is the slice that the value is an element of, when the value is what `for (final e in X)` reads (the third result of
