@@ -62,3 +62,76 @@ pub fn generic_passthrough() {
     let c = Through { f: Box::new(|r, _a, _b| r) };
     sink_str(c.run(source_str())); // @source(bfg-through) @sink(bfg-through)
 }
+
+// The same with `FnMut` (the receiver of the call is a `&mut Box`) and `FnOnce` (a box by value).
+pub struct MutStage<T> {
+    f: Box<dyn FnMut() -> T>,
+}
+
+impl<T> MutStage<T> {
+    pub fn run(&mut self) -> T {
+        (self.f)()
+    }
+    pub fn new<F: FnMut() -> T + 'static>(f: F) -> Self {
+        MutStage { f: Box::new(f) }
+    }
+}
+
+pub struct OnceStage<T> {
+    f: Box<dyn FnOnce() -> T>,
+}
+
+impl<T> OnceStage<T> {
+    pub fn run(self) -> T {
+        (self.f)()
+    }
+    pub fn new<F: FnOnce() -> T + 'static>(f: F) -> Self {
+        OnceStage { f: Box::new(f) }
+    }
+}
+
+pub fn mut_new() {
+    let s = source_str(); // @source(bfg-mut-new)
+    let mut c = MutStage::new(move || s.clone());
+    sink_str(c.run()); // @sink(bfg-mut-new)
+}
+
+pub fn mut_changed() {
+    let s = source_str(); // @source(bfg-mut-changed)
+    let mut acc = s;
+    let mut c = MutStage::new(move || {
+        acc.push('x');
+        acc.clone()
+    });
+    sink_str(c.run()); // @sink(bfg-mut-changed)
+}
+
+pub fn mut_clean() {
+    let mut d = MutStage::new(|| String::from("x"));
+    sink_str(d.run()); // @sink(none)
+}
+
+pub fn mut_other_box() {
+    let s = source_str(); // @source(bfg-mut-other)
+    let mut tagged = MutStage::new(move || s.clone());
+    let mut d = MutStage::new(|| String::from("x"));
+    sink_str(d.run()); // @sink(none)
+    sink_str(tagged.run()); // @sink(bfg-mut-other)
+}
+
+pub fn once_new() {
+    let s = source_str(); // @source(bfg-once-new)
+    let c = OnceStage::new(move || s.clone());
+    sink_str(c.run()); // @sink(bfg-once-new)
+}
+
+pub fn once_move() {
+    let s = source_str(); // @source(bfg-once-move)
+    let c = OnceStage::new(move || s);
+    sink_str(c.run()); // @sink(bfg-once-move)
+}
+
+pub fn once_clean() {
+    let d = OnceStage::new(|| String::from("x"));
+    sink_str(d.run()); // @sink(none)
+}

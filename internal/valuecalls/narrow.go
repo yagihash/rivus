@@ -227,9 +227,9 @@ func narrowCalls(r *resolver) {
 				}
 				if in.Op == ir.OpCall && isFnCall(in.Callee) && len(in.Args) > 0 {
 					fnCalls = append(fnCalls, &callSite{ref, bi, ii})
-					// a generic box (`(self.f)()` with `f: Box<dyn Fn() -> T>`) is not resolved to a box call by the
+					// a generic box (`(self.f)()` with `f: Box<dyn Fn() -> T>`, or `FnMut` through `&mut self`) is not resolved to a box call by the
 					// extractor, but its receiver is still the address of the box, not of the closure's environment
-					if a := int(in.Args[0]); a >= 0 && a < len(f.Locals) && strings.HasPrefix(string(f.Locals[a].Type), "&std::boxed::Box") && !in.Callee.RecvBox {
+					if a := int(in.Args[0]); a >= 0 && a < len(f.Locals) && isBoxRefType(string(f.Locals[a].Type)) && !in.Callee.RecvBox {
 						recvBox = append(recvBox, &callSite{ref, bi, ii})
 					}
 					if len(in.Callee.Candidates) > 1 {
@@ -1069,4 +1069,10 @@ func (t *trace) param(f *ir.Func, idx, depth int) {
 			return
 		}
 	}
+}
+
+// isBoxRefType tells the address of a box (`&Box<dyn Fn>` of `Fn`, `&mut Box<dyn FnMut>` of `FnMut`). A box held by value
+// (`FnOnce`) is not one: it is read through the closure's environment as it is.
+func isBoxRefType(t string) bool {
+	return strings.HasPrefix(t, "&std::boxed::Box") || strings.HasPrefix(t, "&mut std::boxed::Box")
 }
