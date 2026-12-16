@@ -20,6 +20,9 @@ type Finding struct {
 	Kinds        []string
 	// Notes are the same uncertainties as "<kind>@<place>": where rivus could not tell (for a control that is reported, where the values were mixed).
 	Notes []string
+	// Places are the same uncertainties as "<kind>@<function>@<place>" (the function is empty when unknown); Dispatch are the ones of kind dynamic_dispatch as
+	// "<function>@<place>=<candidate>|<candidate>...": what a reader of rows.tsv counts the candidates of a dispatch from.
+	Places, Dispatch []string
 }
 
 // Uncertainty is what it reads of an uncertainty: the function it was found in (empty for one that belongs to no function body) and whether it
@@ -46,8 +49,10 @@ type resultJSON struct {
 		Source        posJSON `json:"source"`
 		Sink          posJSON `json:"sink"`
 		Uncertainties []struct {
-			Kind     string   `json:"kind"`
-			Position posPlace `json:"position"`
+			Kind       string   `json:"kind"`
+			Func       string   `json:"func"`
+			Candidates []string `json:"candidates"`
+			Position   posPlace `json:"position"`
 		} `json:"uncertainties"`
 	} `json:"findings"`
 	Summary struct {
@@ -119,7 +124,12 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 		for _, u := range f.Uncertainties {
 			fd.Kinds = append(fd.Kinds, u.Kind)
 			if u.Position.Line > 0 {
-				fd.Notes = append(fd.Notes, u.Kind+"@"+Pos{File: fileKey(u.Position.File), Line: u.Position.Line, Col: u.Position.Column}.String())
+				at := Pos{File: fileKey(u.Position.File), Line: u.Position.Line, Col: u.Position.Column}.String()
+				fd.Notes = append(fd.Notes, u.Kind+"@"+at)
+				fd.Places = append(fd.Places, u.Kind+"@"+u.Func+"@"+at)
+				if u.Kind == "dynamic_dispatch" {
+					fd.Dispatch = append(fd.Dispatch, u.Func+"@"+at+"="+strings.Join(u.Candidates, "|"))
+				}
 			}
 		}
 		res.Findings = append(res.Findings, fd)
@@ -340,4 +350,29 @@ func (r *Result) foundOnLines(t Truth) bool {
 		}
 	}
 	return false
+}
+
+// foundPlaces gives the places of the uncertainties of the findings that report the pair of places of the row (Finding.Places) and the candidates of its
+// dynamic dispatches (Finding.Dispatch), each sorted and once.
+func (r *Result) foundPlaces(t Truth) (places, dispatch []string) {
+	p, d := map[string]bool{}, map[string]bool{}
+	for _, f := range r.Findings {
+		if r.same(f.Source, t.Source) && r.same(f.Sink, t.Sink) {
+			for _, n := range f.Places {
+				p[n] = true
+			}
+			for _, n := range f.Dispatch {
+				d[n] = true
+			}
+		}
+	}
+	for n := range p {
+		places = append(places, n)
+	}
+	for n := range d {
+		dispatch = append(dispatch, n)
+	}
+	sort.Strings(places)
+	sort.Strings(dispatch)
+	return places, dispatch
 }
