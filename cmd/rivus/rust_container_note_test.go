@@ -101,7 +101,9 @@ func TestRustContainerNoteOnFixedCases(t *testing.T) {
 		}
 	}
 	// a write to the cell of the key that get_mut named, and the write of values_mut to every value, reach a read of a constant key as
-	// what they are: no note (mapaliascells.go)
+	// what they are: no note (mapaliascells.go). slot_const is not a map: it is the field of an element of a Vec written and read by a
+	// constant index (xs[0].v): a field of an element read by a constant index is not the index call, so no note (indexModelCall in
+	// state_notes.go; a read of xs[0] itself, with no field, still has the note)
 	for _, fn := range []string{"alias_same_index", "alias_same_get", "alias_values_mut", "alias_moved", "alias_iter_mut", "from_map_identity_same", "slot_const"} {
 		found := false
 		for _, f := range rep.Findings {
