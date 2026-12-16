@@ -17,6 +17,12 @@ func TestDartIsPart(t *testing.T) {
 		"// c\npart 'meta.g.dart';\nclass A {}\n":    false,
 		"// c\nimport 'a.dart';\nclass PartOf {}\n":  false,
 		"// c\nclass A {} // part of 'x.dart';\n":    false,
+		"/* a /* b */ c */ part of 'x.dart';\n":      true,
+		"// c\n/* /* */ */\n/* x */ part of 'x';":    true,
+		"/* a /* b */ c */ import 'a.dart';\n":       false,
+		"/* a /* b */ part of 'x.dart';\n":           false,
+		"/* part of 'x.dart'; */\nclass A {}\n":      false,
+		"part ofx;\n":                                false,
 	} {
 		if got := dartIsPart([]byte(src)); got != want {
 			t.Errorf("dartIsPart(%q) = %v, want %v", src, got, want)
