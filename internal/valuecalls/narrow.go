@@ -230,7 +230,6 @@ func narrowCalls(r *resolver) {
 					// a generic box (`(self.f)()` with `f: Box<dyn Fn() -> T>`) is not resolved to a box call by the
 					// extractor, but its receiver is still the address of the box, not of the closure's environment
 					if a := int(in.Args[0]); a >= 0 && a < len(f.Locals) && strings.HasPrefix(string(f.Locals[a].Type), "&std::boxed::Box") && !in.Callee.RecvBox {
-						in.Callee.RecvBox = true
 						recvBox = append(recvBox, &callSite{ref, bi, ii})
 					}
 					if len(in.Callee.Candidates) > 1 {
@@ -244,7 +243,9 @@ func narrowCalls(r *resolver) {
 		}
 	})
 	for _, c := range recvBox {
+		// written on the function as it is read again: the one that Walk hands out may be a copy that is not kept
 		fn := r.fn(c.ref)
+		fn.Blocks[c.b].Instrs[c.i].Callee.RecvBox = true
 		ir.Update(r.src, c.ref, fn, c.b, c.i)
 	}
 	var done []narrowing
