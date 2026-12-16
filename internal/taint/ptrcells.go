@@ -66,7 +66,7 @@ func (s *state) collectPtrStores() {
 				// an object put into a list or a map (Dart): the cell holds a copy of it, and what a callee writes through the
 				// element is written to the object as well
 				val = in.Args[2]
-				if hasEnv && (isDartFunc(s.fn.ID) || !isMutRef(val) && !isHeldStruct(val)) || !hasEnv && !s.keepsPointer(val) {
+				if hasEnv && (isDartFunc(s.fn.ID) || !isMutRef(val) && !isHeldStruct(val) && !isBox(val)) || !hasEnv && !s.keepsPointer(val) {
 					continue
 				}
 			default:
