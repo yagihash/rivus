@@ -467,6 +467,8 @@ func (s *state) storeNoted(in *sg.Instr, addr []Loc, val *sg.Value, seg string, 
 			p = pathJoin(p, "*")
 		}
 		dst = append(dst, Loc{l.Root, p})
+		// a cell that holds the clone of an `Rc` is the same storage as the original: the write is a write to it as well
+		dst = append(dst, s.aliasHeld(Loc{l.Root, p})...)
 		if alias[l] {
 			if dstAlias == nil {
 				dstAlias = map[Loc]bool{}

@@ -122,15 +122,24 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 		}
 		locs = append(append([]Loc(nil), locs...), boxed...)
 	}
-	founds := make([][]found, len(locs))
-	read := make([]int, len(locs)) // the depth of the path that was read
+	// the cells that are read: the parameter's own, and the storage that a cell below it shares with a variable of the caller (the clone
+	// of an `Rc` that a struct holds in a field: what the caller wrote through the original is read through the field)
+	reads := make([]Loc, 0, len(locs))
+	for _, l := range locs {
+		reads = append(reads, Loc{l.Root, l.Path + ep})
+	}
+	for _, l := range locs {
+		reads = append(reads, s.aliasHeld(Loc{l.Root, l.Path + ep})...)
+	}
+	founds := make([][]found, len(reads))
+	read := make([]int, len(reads)) // the depth of the path that was read
 	total := 0
-	for i, l := range locs {
-		founds[i] = s.collect(Loc{l.Root, l.Path + ep})
+	for i, l := range reads {
+		founds[i] = s.collect(l)
 		if s.order != nil && s.order.callAt != nil {
 			founds[i] = s.unseenAtCall(founds[i], s.order.callAt) // a cell the closure captured (cellclosure.go)
 		}
-		rp, _ := normPath(l.Path + ep)
+		rp, _ := normPath(l.Path)
 		read[i] = pathDepth(rp)
 		total += len(founds[i])
 	}
