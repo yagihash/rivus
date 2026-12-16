@@ -34,6 +34,10 @@ func WriteTSV(w io.Writer, rows []Row) error {
 	return nil
 }
 
+// entrySep separates the entries of the columns caveat_places and dispatch_candidates (the unit separator, U+001F). A "," cannot: a candidate's name holds
+// one (a Go generic with two type arguments, "(*g.P[string, int]).Run"), and a "|" separates the candidates inside an entry.
+const entrySep = "\x1f"
+
 // tsv keeps a tab or a newline of a value from breaking the line.
 func tsv(s string) string {
 	b := []byte(s)

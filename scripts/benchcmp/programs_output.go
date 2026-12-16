@@ -120,7 +120,7 @@ func WriteProgTSV(w io.Writer, results []progResult) error {
 		for _, x := range rows {
 			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Prog), tsv(x.Name), tsv(x.ID), tsv(x.Scenario),
 				tsv(x.SourceID), tsv(x.SinkID), tsv(x.Func), x.Source, x.Sink, strconv.FormatBool(x.Flow), strconv.FormatBool(x.Implicit), x.Class, tsv(x.Reason),
-				strconv.FormatBool(x.Shared), x.Hops, tsv(x.Cut), tsv(strings.Join(x.Kinds, ",")), tsv(x.Type), tsv(x.Axis), tsv(strings.Join(x.AlsoAxes, ",")), tsv(strings.Join(x.Mixed, ",")), tsv(strings.Join(x.Places, ",")), tsv(strings.Join(x.Dispatch, ","))); err != nil {
+				strconv.FormatBool(x.Shared), x.Hops, tsv(x.Cut), tsv(strings.Join(x.Kinds, ",")), tsv(x.Type), tsv(x.Axis), tsv(strings.Join(x.AlsoAxes, ",")), tsv(strings.Join(x.Mixed, ",")), tsv(strings.Join(x.Places, entrySep)), tsv(strings.Join(x.Dispatch, entrySep))); err != nil {
 				return err
 			}
 		}

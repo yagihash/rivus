@@ -140,7 +140,7 @@ func WriteAxesTSV(w io.Writer, results []axesResult) error {
 		})
 		for _, x := range rows {
 			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Fixture), tsv(x.Axis), tsv(x.Variant), tsv(x.Pair),
-				tsv(x.ID), tsv(x.Func), tsv(x.Type), strconv.FormatBool(x.Flow), x.Source, x.Sink, x.Class, tsv(strings.Join(x.Kinds, ",")), tsv(strings.Join(x.Places, ",")), tsv(strings.Join(x.Dispatch, ","))); err != nil {
+				tsv(x.ID), tsv(x.Func), tsv(x.Type), strconv.FormatBool(x.Flow), x.Source, x.Sink, x.Class, tsv(strings.Join(x.Kinds, ",")), tsv(strings.Join(x.Places, entrySep)), tsv(strings.Join(x.Dispatch, entrySep))); err != nil {
 				return err
 			}
 		}
