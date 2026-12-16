@@ -426,6 +426,10 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		// elements apart as they were: it adds no container_element_imprecision, which says that they are not told apart
 		sameCell := to.Cell != "" && from.Cell == to.Cell && from.KeyArg == to.KeyArg
 		pairsToMap := mapMadeOfPairs(cc.in, from, to)
+		var pairKeys *pairKeyCells
+		if pairsToMap && len(cc.in.Args) > 0 {
+			pairKeys = literalPairKeys(cc.in.Args[0], s.fn.Blocks)
+		}
 		var dsts []Loc
 		if to.Kind == model.SelResult {
 			if to.All {
@@ -481,6 +485,23 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			s.putHeldCaps(d, capSrc, "propagated by "+cc.sym, cc.in, mref, approx, to.Cell != "" && !sameCell)
 			for _, f := range src {
 				d := d
+				exactPair := false
+				if pairKeys != nil {
+					if pairKeys.atIteratorRoot(f.Cell.Path) {
+						continue
+					}
+					// a pair of a literal array with a constant key: the value is in the cell of its key, the key in the cell of the keys
+					// (map_pairs_keys.rs), as `insert` writes them
+					if seg, isKey, ok := pairKeys.cellOf(f.Cell.Path); ok {
+						if isKey != strings.HasSuffix(d.Path, "[k]") {
+							continue
+						}
+						if !isKey {
+							d = Loc{d.Root, d.Path[:len(d.Path)-len("[]")] + seg}
+						}
+						exactPair = true
+					}
+				}
 				if sameCell && from.Cell == "[]" {
 					d = copyKeepsKeyCell(d, f.Cell.Path) // a copy of a map keeps the cell of each constant key (mapkeycells.go)
 				}
@@ -505,11 +526,14 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 						wm = s.withCutNote(wm, f.Cell.Root, f.E.Path(), -1, "read")
 					}
 					wm.setModel(mref)
-					if (viaIndex != nil && (indexOfVec(viaIndex) || foundIsElementOfIndex(viaIndex, f))) || mapMadeOfElements(cc.in, f) {
+					if (viaIndex != nil && (indexOfVec(viaIndex) || foundIsElementOfIndex(viaIndex, f))) || (mapMadeOfElements(cc.in, f) && !exactPair) {
 						wm = s.withContainerNote(wm, "/[]", "", "") // any element of what the index call handed back
 					}
-					if pairsToMap {
+					if pairsToMap && !exactPair {
 						wm = s.withContainerNote(wm, "/[]", "", "") // the key and the value of a pair are not told apart: the pair is in both cells
+					}
+					if from.Cell == "[]" && isMapIter(cc.sym) && strings.Contains(f.Cell.Path, "/"+keySegPrefix) {
+						wm = s.withContainerNote(wm, "/[]", "", "") // an item of iter is the key and the value in one value: the value of a key is read as the key too
 					}
 					if from.KeyArg != 0 && s.keyIsUnknown(cc, from) && strings.Contains(f.Cell.Path, "/"+keySegPrefix) {
 						wm = s.withContainerNote(wm, "/[]", "", "") // a key that is not a constant finds the value of any constant key

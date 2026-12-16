@@ -1,6 +1,7 @@
-// A map made of pairs (k, v): `HashMap::from([(k, v)])`, `BTreeMap::from([(k, v)])` and `.collect()` of a sequence of pairs. The
-// key and the value are not told apart, so a tainted pair taints the whole map and a read of a key or of a value finds it, with the
-// container_element_imprecision note.
+// A map made of pairs (k, v): `HashMap::from([(k, v)])`, `BTreeMap::from([(k, v)])` and `.collect()` of a sequence of pairs. Where
+// the key is not a constant (or the sequence is not an array literal) the key and the value are not told apart, so a tainted pair
+// taints the whole map and a read of a key or of a value finds it, with the container_element_imprecision note. A pair of an array
+// literal whose key is a constant has its value in the cell of the key, as `insert` puts it (map_pairs_keys.rs).
 use crate::{sink, sink_str, source, source_str};
 use std::collections::{BTreeMap, HashMap};
 use std::iter::FromIterator;
@@ -20,9 +21,10 @@ pub fn btree_from_key_value_read() {
     sink(*m.values().next().unwrap()); // @sink(pairs-btree-from-key-v)
 }
 
-pub fn hash_from_value_keys() {
-    let m = HashMap::from([(1, source())]); // @source(pairs-hash-from-value-k)
-    sink(*m.keys().next().unwrap()); // @sink(pairs-hash-from-value-k)
+// the key of a pair is a constant (map_pairs_keys.rs): the value is in the cell of the key, as `insert` puts it, and not in the keys
+pub fn hash_from_value_keys_clean() {
+    let m = HashMap::from([(1, source())]);
+    sink(*m.keys().next().unwrap()); // @sink(none)
 }
 
 pub fn hash_from_key() {

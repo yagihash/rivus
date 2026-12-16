@@ -21,6 +21,7 @@ mod lock_shape;
 mod match_const;
 mod map_from_pairs;
 mod map_keys;
+mod map_pairs_keys;
 mod method_overwrite;
 mod model_cell_move;
 mod mpsc;
