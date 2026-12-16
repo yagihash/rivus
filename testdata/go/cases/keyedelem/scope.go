@@ -3,7 +3,7 @@ package keyedelem
 import "example.com/cases/lib"
 
 // A type that the cells of keys do not cover keeps the cells of its indexes: a read under another constant still finds the value
-// (it is imprecise, as before the cells), where the types above give none.
+// (it is imprecise, as before the cells), where the types of keyedelem.go give none.
 
 // The elements are pointers: they are read through "[]/*".
 type pnt struct{ key, v string }
@@ -52,6 +52,7 @@ func findNamed(es []named, k string) string {
 
 func OtherField() {
 	es := []named{{"x", "a", lib.Source()}, {"y", "b", "x"}} // @source(of)
+	// The call and its result are dropped: the search by "k" is what makes "k" the key field of the type.
 	out := findNamed(es, "y")
 	_ = out
 	out = "none"
