@@ -23,10 +23,17 @@ func (s *state) keySegOf(v *sg.Value) string {
 	if seg := constKeySeg(v); seg != "" {
 		return seg
 	}
-	if s.spec == nil || v == nil {
+	if v == nil {
 		return ""
 	}
+	// A key held in a variable (`want := "b"; m[want]`) reaches here as a copy of the constant.
 	v = throughCopies(v)
+	if seg := constKeySeg(v); seg != "" {
+		return seg
+	}
+	if s.spec == nil {
+		return ""
+	}
 	if v.Kind == sg.KParam && v.Func == s.fn {
 		return s.spec.consts[v.Param]
 	}
