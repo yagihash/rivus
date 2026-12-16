@@ -28,7 +28,7 @@ struct Inner {
 
 impl Handler for Inner {
     fn serve(&self) {
-        m::sink_cmd(&self.v); // @sink(dyn-http-middleware-chain-vuln) @noisy(1) @ref(DYN-IMPLS)
+        m::sink_cmd(&self.v); // @sink(dyn-http-middleware-chain-vuln) @ref(DYN-IMPLS)
     }
 }
 
@@ -79,8 +79,8 @@ struct InnerDecoy {
 
 impl Handler for InnerDecoy {
     fn serve(&self) {
-        m::sink_cmd(&self.b); // @sink(none) @fp @nosink(dyn-http-middleware-chain-decoy) @fp @ref(DYN-IMPLS,PARITY)
-        m::sink_sql(&self.a); // @sink(dyn-http-middleware-chain-decoy) @noisy(1) @ref(DYN-IMPLS)
+        m::sink_cmd(&self.b); // @sink(none) @nosink(dyn-http-middleware-chain-decoy) @ref(DYN-IMPLS,PARITY)
+        m::sink_sql(&self.a); // @sink(dyn-http-middleware-chain-decoy) @ref(DYN-IMPLS)
     }
 }
 
