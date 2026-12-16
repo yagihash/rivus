@@ -92,6 +92,29 @@
         "control_ok": 3
       }
     },
+    "memfs": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 50,
+        "control_ok": 0
+      },
+      "calls": {
+        "silent_miss": 0,
+        "implicit_no_edge": 0,
+        "edge": 406,
+        "implicit_edge": 0,
+        "extra": 52
+      },
+      "flow_default": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 49,
+        "control_ok": 0
+      }
+    },
     "pipeline": {
       "flow": {
         "silent_miss": 0,
