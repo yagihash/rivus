@@ -27,13 +27,15 @@ import (
 // What it relies on, as keyindex.go does: the key field is not written after the element is made (dropKeyWrites), and a key that is
 // not known is "[]". And that nothing reads a constant index of such an element, whose "[k]" cell the cells of the keys do not
 // show: a type whose elements are read or addressed by a constant index is given up. A search of the type by another field, or a
-// type that two fields tell apart, is given up too. Go only; the keys that are parameters (`find(k)`) are not covered.
+// type that two fields tell apart, is given up too. Go only. A key that is a parameter (`find(es, k)`) is the cell of the constant that a caller gives it (Summary.KeyParams, as keyindex.go).
 
 // keyedRead is a read of a field of an element where a branch has decided its key: the slice is the one the element came from.
 type keyedRead struct {
 	typ   ir.TypeID
 	slice *sg.Value
 	seg   string
+	// key is the parameter that the key is compared with, where seg is "" (a caller's constant gives the cell: funcspec_const.go)
+	key *sg.Value
 }
 
 type keyedStore struct {
@@ -51,6 +53,7 @@ type keyedCand struct {
 	typ   ir.TypeID
 	field string
 	seg   string
+	key   *sg.Value // the parameter that the field is compared with, where seg is ""
 	elem  *sg.Value // the variable that holds the element
 	slice *sg.Value
 	to    *sg.Block // where the key is equal
@@ -73,9 +76,16 @@ func findKeyedCands(fn *sg.Func) []keyedCand {
 			continue
 		}
 		for side := 0; side < 2; side++ {
-			seg := constKeySeg(throughCopies(c.Args[side]))
+			k := throughCopies(c.Args[side])
+			seg := constKeySeg(k)
 			f := throughCopies(c.Args[1-side])
-			if seg == "" || f.Instr == nil || f.Instr.Op != ir.OpFieldLoad || f.Instr.IR == nil || len(f.Instr.Args) != 1 {
+			if seg == "" && (k.Kind != sg.KParam || k.Func != fn) {
+				continue
+			}
+			if seg != "" {
+				k = nil
+			}
+			if f.Instr == nil || f.Instr.Op != ir.OpFieldLoad || f.Instr.IR == nil || len(f.Instr.Args) != 1 {
 				continue
 			}
 			e := throughCopies(f.Instr.Args[0])
@@ -99,7 +109,7 @@ func findKeyedCands(fn *sg.Func) []keyedCand {
 			if to == nil || len(to.Preds) != 1 {
 				continue
 			}
-			out = append(out, keyedCand{typ, f.Instr.IR.Field, seg, e, x, to, fn})
+			out = append(out, keyedCand{typ, f.Instr.IR.Field, seg, k, e, x, to, fn})
 		}
 	}
 	return out
@@ -137,7 +147,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 					if in.Op != ir.OpFieldLoad || in.IR == nil || in.IR.Field == c.field || len(in.Args) != 1 || in.Args[0] == nil || throughCopies(in.Args[0]) != c.elem {
 						continue
 					}
-					reads[in] = keyedRead{c.typ, c.slice, c.seg}
+					reads[in] = keyedRead{c.typ, c.slice, c.seg, c.key}
 					n++
 				}
 			}
@@ -288,5 +298,13 @@ func (s *state) keyedReadLocs(in *sg.Instr) []Loc {
 	if !ok {
 		return nil
 	}
-	return suffix(suffix(s.locs(r.slice), r.seg), in.IR.Field)
+	seg := r.seg
+	if r.key != nil {
+		// the key is a parameter: the constant a caller gave it, or any key (the read of every cell) when there is none
+		if seg = s.keySegOf(r.key); seg == "" {
+			s.noteKeyParam(r.key)
+			return nil
+		}
+	}
+	return suffix(suffix(s.locs(r.slice), seg), in.IR.Field)
 }
