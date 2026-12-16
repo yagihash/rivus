@@ -327,6 +327,18 @@ propagators:
     flows: [{from: args, to: result, alias: true}]
   - symbol: '<std::collections::vec_deque::IterMut as std::iter::IntoIterator>::into_iter'
     flows: [{from: args, to: result, alias: true}]
+  - symbol: '<&mut std::slice::IterMut as std::iter::IntoIterator>::into_iter'
+    flows: [{from: args, to: result, alias: true}]
+  - symbol: '<&mut std::collections::hash_map::ValuesMut as std::iter::IntoIterator>::into_iter'
+    flows: [{from: args, to: result, alias: true}]
+  - symbol: '<&mut std::collections::hash_map::IterMut as std::iter::IntoIterator>::into_iter'
+    flows: [{from: args, to: result, alias: true}]
+  - symbol: '<&mut std::collections::btree_map::ValuesMut as std::iter::IntoIterator>::into_iter'
+    flows: [{from: args, to: result, alias: true}]
+  - symbol: '<&mut std::collections::btree_map::IterMut as std::iter::IntoIterator>::into_iter'
+    flows: [{from: args, to: result, alias: true}]
+  - symbol: '<&mut std::collections::vec_deque::IterMut as std::iter::IntoIterator>::into_iter'
+    flows: [{from: args, to: result, alias: true}]
   - symbol: '<&mut std::collections::HashMap as std::iter::IntoIterator>::into_iter'
     flows: [{from: args, to: result, alias: true}]
   - symbol: '<&mut std::collections::BTreeMap as std::iter::IntoIterator>::into_iter'
