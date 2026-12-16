@@ -212,7 +212,7 @@ func narrowCalls(r *resolver) {
 	if n.closed {
 		n.linked = linkedCrates(r.src)
 	}
-	var calls, fnCalls, boxed []*callSite
+	var calls, fnCalls, boxed, recvBox []*callSite
 	ir.Walk(r.src, func(ref ir.Ref, f *ir.Func) {
 		for bi := range f.Blocks {
 			for ii := range f.Blocks[bi].Instrs {
@@ -227,6 +227,12 @@ func narrowCalls(r *resolver) {
 				}
 				if in.Op == ir.OpCall && isFnCall(in.Callee) && len(in.Args) > 0 {
 					fnCalls = append(fnCalls, &callSite{ref, bi, ii})
+					// a generic box (`(self.f)()` with `f: Box<dyn Fn() -> T>`) is not resolved to a box call by the
+					// extractor, but its receiver is still the address of the box, not of the closure's environment
+					if a := int(in.Args[0]); a >= 0 && a < len(f.Locals) && strings.HasPrefix(string(f.Locals[a].Type), "&std::boxed::Box") && !in.Callee.RecvBox {
+						in.Callee.RecvBox = true
+						recvBox = append(recvBox, &callSite{ref, bi, ii})
+					}
 					if len(in.Callee.Candidates) > 1 {
 						calls = append(calls, &callSite{ref, bi, ii})
 					}
@@ -237,6 +243,10 @@ func narrowCalls(r *resolver) {
 			}
 		}
 	})
+	for _, c := range recvBox {
+		fn := r.fn(c.ref)
+		ir.Update(r.src, c.ref, fn, c.b, c.i)
+	}
 	var done []narrowing
 	for _, c := range calls {
 		in := &r.fn(c.ref).Blocks[c.b].Instrs[c.i]
