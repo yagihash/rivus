@@ -47,6 +47,17 @@ pub fn local_pushed() {
     sink(r); // @sink(flv-pushed)
 }
 
+pub fn local_pushed_clean() {
+    let x = source();
+    let mut fs: Vec<F> = Vec::new();
+    fs.push(Box::new(zero));
+    let mut r = 0;
+    for f in fs.iter() {
+        r = f(x);
+    }
+    sink(r); // @sink(none)
+}
+
 // a list that a function is given
 fn run_all(fs: &Vec<F>, x: i64) -> i64 {
     let mut r = 0;
