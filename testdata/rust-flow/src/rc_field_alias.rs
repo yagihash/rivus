@@ -101,13 +101,13 @@ impl Uow {
 pub fn rc_fn_orig_writes() {
     let tx = new_tx();
     let u = Uow { tx: Rc::clone(&tx) };
-    tx.borrow_mut().n = source(); // @source(rc-field-fn)
+    tx.borrow_mut().n = source(); // @source(rc-field-fn-method)
     u.go_fn();
 }
 
 impl Uow {
     fn go_fn(&self) {
-        sink(self.tx.borrow().n); // @sink(rc-field-fn)
+        sink(self.tx.borrow().n); // @sink(rc-field-fn-method)
     }
 }
 
