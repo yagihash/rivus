@@ -29,6 +29,9 @@ func TestAnalyzeKDefaultShownOnce(t *testing.T) {
 	lines := strings.Split(buf.String(), "\n")
 	for i, line := range lines {
 		if strings.HasPrefix(line, "  -k ") || strings.HasPrefix(line, "  -dep-k ") {
+			if i+1 >= len(lines) {
+				t.Fatalf("%q has no usage line after it", strings.TrimSpace(line))
+			}
 			if n := strings.Count(lines[i+1], "(default "); n != 1 {
 				t.Errorf("%q: %d times \"(default \":\n%s", strings.TrimSpace(line), n, lines[i+1])
 			}
