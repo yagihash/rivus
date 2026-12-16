@@ -138,3 +138,25 @@ func TestComboLangDirRet(t *testing.T) {
 		t.Errorf("comboRoot(dart, ret) = %s", got)
 	}
 }
+
+// TestComboTSVCaveatColumns: caveat_places and dispatch_candidates are the last columns of the combos rows; entries are told apart by U+001F, so a candidate
+// whose name holds a "," (a Go generic) stays one.
+func TestComboTSVCaveatColumns(t *testing.T) {
+	cand := "f@m.go:1:2=(*g.P[string, int]).Run|(g.Q).Run"
+	r := ComboRow{Row: Row{Lang: "go", Truth: Truth{ID: "i", Type: "string"}, Class: MatchCaveat, Places: []string{"dynamic_dispatch@f@m.go:1:2", "x@f@m.go:3:4"}, Dispatch: []string{cand, "h@m.go:5:6=a"}}, Ctx: "iface", Combo: "c"}
+	var b bytes.Buffer
+	if err := WriteComboTSV(&b, []comboResult{{Lang: "go", Rows: []ComboRow{r}}}); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n")
+	head, row := strings.Split(lines[0], "\t"), strings.Split(lines[1], "\t")
+	if len(head) != len(row) || strings.Join(head[len(head)-3:], ",") != "type,caveat_places,dispatch_candidates" {
+		t.Fatalf("header %v row %v", head, row)
+	}
+	if got := strings.Split(row[len(row)-1], entrySep); len(got) != 2 || got[0] != cand {
+		t.Errorf("dispatch_candidates %q", row[len(row)-1])
+	}
+	if got := strings.Split(row[len(row)-2], entrySep); len(got) != 2 {
+		t.Errorf("caveat_places %q", row[len(row)-2])
+	}
+}

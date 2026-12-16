@@ -138,7 +138,7 @@ func orZero(c *CallCounts) *CallCounts {
 
 // WriteComboTSV prints a line per flow row of the combos, with a header, in the order of language, fixture, id.
 func WriteComboTSV(w io.Writer, results []comboResult) error {
-	if _, err := fmt.Fprintln(w, "lang\tdir\tcombo\tctx\tfixture\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tuncertainty_kinds\ttype"); err != nil {
+	if _, err := fmt.Fprintln(w, "lang\tdir\tcombo\tctx\tfixture\tid\tfunc\tsource\tsink\tflow\timplicit\tclass\tuncertainty_kinds\ttype\tcaveat_places\tdispatch_candidates"); err != nil {
 		return err
 	}
 	for _, r := range results {
@@ -150,8 +150,8 @@ func WriteComboTSV(w io.Writer, results []comboResult) error {
 			return rows[i].ID < rows[j].ID
 		})
 		for _, x := range rows {
-			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(rowDir(x.Dir)), tsv(x.Combo), tsv(x.Ctx), tsv(x.Fixture), tsv(x.ID), tsv(x.Func),
-				x.Source, x.Sink, strconv.FormatBool(x.Flow), strconv.FormatBool(x.Implicit), x.Class, tsv(strings.Join(x.Kinds, ",")), tsv(x.Type)); err != nil {
+			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(rowDir(x.Dir)), tsv(x.Combo), tsv(x.Ctx), tsv(x.Fixture), tsv(x.ID), tsv(x.Func),
+				x.Source, x.Sink, strconv.FormatBool(x.Flow), strconv.FormatBool(x.Implicit), x.Class, tsv(strings.Join(x.Kinds, ",")), tsv(x.Type), tsv(strings.Join(x.Places, entrySep)), tsv(strings.Join(x.Dispatch, entrySep))); err != nil {
 				return err
 			}
 		}
