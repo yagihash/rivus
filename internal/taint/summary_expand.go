@@ -144,6 +144,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 		total += len(founds[i])
 	}
 	if total == 0 {
+		s.notePayloadEmpty(e, ep, locs)
 		return nil
 	}
 	// What is made lives for the length of one call of a summary: it is made at

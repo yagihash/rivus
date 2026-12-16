@@ -85,6 +85,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		s.collectMemo, s.expandMemo, s.keepMemo, s.recvBoxed, s.panicBind, s.resBind = nil, nil, nil, false, panicNil, nil
 		clear(s.expBuf)
 		s.expBuf = s.expBuf[:0]
+		s.payloadEmptyNote(cc, fn)
 	}()
 	for _, i := range sum.Opaque {
 		if i < len(argv) {

@@ -1,4 +1,5 @@
 mod assign_op;
+mod borrowed_slice_option;
 mod box_mut_field;
 mod container_note;
 mod coroutine;
@@ -200,6 +201,12 @@ fn main() {
     elem_other_field::for_mut_ref_other_field();
     elem_other_field::iter_mut_same_field();
     elem_other_field::iter_mut_other_field();
+    borrowed_slice_option::array_literal_for();
+    borrowed_slice_option::vec_macro_for();
+    borrowed_slice_option::array_literal_first();
+    borrowed_slice_option::array_literal_get();
+    borrowed_slice_option::array_literal_next();
+    borrowed_slice_option::other_field_control();
     elem_other_field::values_mut_same_field();
     elem_other_field::values_mut_other_field();
     fmt_dyn::dyn_ref();
