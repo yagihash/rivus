@@ -130,5 +130,16 @@
     "to": 18,
     "pr": 1471,
     "reason": "operator が 2026-12-16 に承認した: Vec の要素の読みに常に印を付け、field 越しの定数添字の例外(印の無い false_positive を作っていた)を外したため、match が match_caveat に動くだけで流れは残る(silent_miss・uncertain_miss・false_positive は増えない)。取り戻すのは Rust の Vec が定数添字の \"[k]\" のセルを持ったとき(G28 の spike 00724 次第)、#1471"
+  },
+  {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "reqhandler",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 3,
+    "to": 2,
+    "pr": 1481,
+    "reason": "operator が 2026-12-16 に承認した: Box::new が箱に入れた構造体の &mut のフィールドの先を引き継ぐようにし、F(req-ok--r-line--k-push)が見つかった。同じ source・sink の組の control 2 行(req-bad・req-upd の k-push)は実行時のデータだけが違うので、経路を区別しない解析では F と一緒に注つきで出る(以前の control_ok は F の見逃しで成り立っていた)。req-ok--r-line--k-body は Vec<Row> の要素のフィールドが混ざる(container_element_imprecision)ため注つきで出る。どれも uncertain_false_positive で、false_positive は増えない。k-body を取り戻すのは Rust の Vec の要素のセルの区別(G28 の spike 00724)次第、#1481"
   }
 ]

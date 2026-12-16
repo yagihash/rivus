@@ -18,7 +18,7 @@ struct Runner {
 
 impl Execer for Runner {
     fn exec(&self) {
-        m::sink_cmd(&self.cmd); // @sink(dyn-sink-in-method-iface-vuln) @noisy(1) @ref(DYN-IMPLS)
+        m::sink_cmd(&self.cmd); // @sink(dyn-sink-in-method-iface-vuln) @ref(DYN-IMPLS)
     }
 }
 
@@ -49,8 +49,8 @@ struct RunnerDecoy {
 
 impl Execer for RunnerDecoy {
     fn exec(&self) {
-        m::sink_cmd(&self.b); // @sink(none) @fp @nosink(dyn-sink-in-method-iface-decoy) @fp @ref(DYN-IMPLS,PARITY)
-        m::sink_sql(&self.a); // @sink(dyn-sink-in-method-iface-decoy) @noisy(1) @ref(DYN-IMPLS)
+        m::sink_cmd(&self.b); // @sink(none) @nosink(dyn-sink-in-method-iface-decoy) @ref(DYN-IMPLS,PARITY)
+        m::sink_sql(&self.a); // @sink(dyn-sink-in-method-iface-decoy) @ref(DYN-IMPLS)
     }
 }
 
