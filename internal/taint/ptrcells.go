@@ -66,7 +66,7 @@ func (s *state) collectPtrStores() {
 				// an object put into a list or a map (Dart): the cell holds a copy of it, and what a callee writes through the
 				// element is written to the object as well
 				val = in.Args[2]
-				if hasEnv && (isDartFunc(s.fn.ID) || !isMutRef(val)) || !hasEnv && !s.keepsPointer(val) {
+				if hasEnv && (isDartFunc(s.fn.ID) || !isMutRef(val) && !isHeldStruct(val)) || !hasEnv && !s.keepsPointer(val) {
 					continue
 				}
 			default:
@@ -382,12 +382,19 @@ func (s *state) mirror(l Loc, cutNames []string, ptrCut bool) []Loc {
 			if p[i] != '/' || p[i+1] != '*' || (i+2 < len(p) && p[i+2] != '/') {
 				continue
 			}
-			for t := range s.ptrAlias[Loc{c.Root, p[:i]}] {
-				nl := Loc{t.Root, t.Path + p[i+2:]}
-				if !seen[nl] {
-					seen[nl] = true
-					out = append(out, nl)
-					work = append(work, nl)
+			slots := []Loc{{c.Root, p[:i]}}
+			if w := wildIdx(p[:i]); w != p[:i] && s.heldElemRust() {
+				// a pointer that a field of a constant element holds is the one that the field of any element holds (heldelem.go)
+				slots = append(slots, Loc{c.Root, w})
+			}
+			for _, sl := range slots {
+				for t := range s.ptrAlias[sl] {
+					nl := Loc{t.Root, t.Path + p[i+2:]}
+					if !seen[nl] {
+						seen[nl] = true
+						out = append(out, nl)
+						work = append(work, nl)
+					}
 				}
 			}
 		}
