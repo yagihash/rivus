@@ -546,7 +546,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "lookup--map": {
@@ -564,7 +564,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "lookup--scan": {
@@ -573,7 +573,7 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "overwrite--call": {
