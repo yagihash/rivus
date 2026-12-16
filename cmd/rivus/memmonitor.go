@@ -134,6 +134,19 @@ func (m *memMonitor) stop() memReport {
 	return r
 }
 
+// snapshot gives the report so far, without ending the monitor (the share is of the CPU time since the start).
+func (m *memMonitor) snapshot() memReport {
+	m.sample()
+	_, gc, cpu := m.read()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r := memReport{PeakBytes: m.peak, LiveHeapMaxBytes: m.live}
+	if c := cpu - m.cpu0; c > 0 {
+		r.GCCPUFraction = math.Round(math.Min(math.Max((gc-m.gc0)/c, 0), 1)*1000) / 1000
+	}
+	return r
+}
+
 // exceedTolerance is how far above the limit the peak has to be before the limit counts as exceeded: 5%. The limit is soft, and when
 // what the analysis holds live is lower than the limit, the peak stays close to the limit, a little under or over it (0.5% under, in a
 // run of a large target with the default limit); only a limit that is lower than the live memory gives a clearly higher peak (1.47
