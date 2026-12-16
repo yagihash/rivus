@@ -51,3 +51,25 @@ pub fn mw_ignore_clean() {
     h(x, &mut s);
     sink(s.total); // @sink(none)
 }
+
+// the maker is boxed and called by name too: the callers that the name gives are callers as well, so the function that the call by
+// name passes (`write_total`) is not left out of what `next` may be
+fn wrap_both(next: Handler) -> Handler {
+    Box::new(move |ev, s| next(ev, s))
+}
+
+fn write_total(ev: i64, s: &mut St) {
+    s.total = ev;
+}
+
+pub fn mw_boxed_and_direct() {
+    let x = source(); // @source(fmb-both)
+    let m: Mw = Box::new(wrap_both);
+    let h = m(Box::new(ignore));
+    let mut s = St { total: 0 };
+    h(0, &mut s);
+    let h2 = wrap_both(Box::new(write_total));
+    let mut s2 = St { total: 0 };
+    h2(x, &mut s2);
+    sink(s2.total); // @sink(fmb-both)
+}

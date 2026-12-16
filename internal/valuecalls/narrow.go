@@ -1009,9 +1009,11 @@ func (t *trace) param(f *ir.Func, idx, depth int) {
 		t.stop(notOpen)
 		return
 	}
-	cs := boxed
-	if cs == nil {
-		cs = n.r.callersOf(f.ID)
+	cs := n.r.callersOf(f.ID)
+	viaBox := map[callSite]bool{}
+	for _, c := range boxed {
+		viaBox[c] = true
+		cs = append(cs, c)
 	}
 	if len(cs) == 0 {
 		t.stop(notUnknown)
@@ -1037,7 +1039,7 @@ func (t *trace) param(f *ir.Func, idx, depth int) {
 		if cin.Callee.Kind == ir.CalleeValue {
 			off = 1
 		}
-		if boxed != nil {
+		if viaBox[c] {
 			// the box is the receiver: a closure takes it as its environment, a function item does not take it
 			off = boxedRecvOf(f.ID)
 		}

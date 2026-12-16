@@ -12,8 +12,9 @@ import (
 //
 // It is given the callers that it has when all that the program does with it is box it and keep the box in a variable that
 // is only called: every make of the function is followed forward to the calls of the variables that hold it, and the callers
-// are those calls. A value that goes anywhere else (a list, a field, an argument, a return) is a use that the walk does not
-// see, so the function has no callers then, as before.
+// are those calls, with the calls by name that the function has. A value that goes anywhere else (a list, a field, an argument, a
+// return) is a use that the walk does not see, so the function has no such callers then, as before; the box that is given to
+// another function or returned from the one that made it is such a use too.
 
 // boxedCallers are the calls through a box that the closure or function item id may be called by, when every use of it is
 // that (ok), and the closed world is known.
