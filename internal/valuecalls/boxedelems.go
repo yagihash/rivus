@@ -48,6 +48,12 @@ func (t *trace) elemsOf(f *ir.Func, form *irssa.Form, ref irssa.Ref, depth int) 
 		t.elemsOf(f, form, form.Operand(ref.Block, ref.Index, 0), depth)
 	case in.Op == ir.OpAddrOf && len(in.Path) == 1 && in.Path[0].Kind == ir.StepField && in.Global == "" && len(in.Args) == 1:
 		t.listField(in.Path[0].Field, objType(f, form, form.Operand(ref.Block, ref.Index, 0)), depth)
+	case in.Op == ir.OpAlloc && isVecType(string(in.Type)):
+		t.localVec(f, form, ref, depth)
+	case in.Op == ir.OpParam:
+		t.paramElems(f, form, ref, in, depth)
+	case in.Op == ir.OpCall && isVecLiteral(in):
+		t.literalElems(f, form, ref, depth)
 	case in.Op == ir.OpAlloc && !ir.IsEnvType(string(in.Type)):
 		// the variable that holds the iterator of a loop: what it is given is the list, or a view of it
 		vals, _, ok := t.n.aliasUses(f, form, ref, true)
@@ -196,11 +202,20 @@ func isEmptyList(f *ir.Func, form *irssa.Form, ref irssa.Ref) bool {
 // listUses walks what a function does with the address of a list: it gives the places that push a value to it, and false
 // when it does anything that could add an element another way, or that it does not know to be harmless.
 func (n *narrower) listUses(f *ir.Func, form *irssa.Form, start irssa.Ref, depth int, badField map[string]bool) ([]listPush, bool) {
+	return n.listUsesOpt(f, form, start, depth, badField, nil)
+}
+
+// listUsesOpt is listUses that can also be told to take the stores to the variable that holds the list (`let mut fs = Vec::new()`,
+// `fs = vec![..]`): they are not an addition to the list but a list of their own, and are given in stores (arg 1 is the value).
+func (n *narrower) listUsesOpt(f *ir.Func, form *irssa.Form, start irssa.Ref, depth int, badField map[string]bool, stores *[]listPush) ([]listPush, bool) {
 	aliases := map[irssa.Ref]bool{start: true}
 	var out []listPush
 	for changed := true; changed; {
 		changed = false
 		out = out[:0]
+		if stores != nil {
+			*stores = (*stores)[:0]
+		}
 		add := func(bi, ii int) {
 			d := irssa.Ref{Kind: irssa.RefInstr, Block: bi, Index: ii, Dst: 0}
 			if !aliases[d] {
@@ -230,6 +245,8 @@ func (n *narrower) listUses(f *ir.Func, form *irssa.Form, start irssa.Ref, depth
 							aliases[d] = true
 							changed = true
 						}
+					case in.Op == ir.OpStore && k == 0 && len(in.Args) == 2 && stores != nil:
+						*stores = append(*stores, listPush{bi, ii, 1})
 					case (in.Op == ir.OpCopy && !in.View || in.Op == ir.OpConvert) && len(in.Args) == 1:
 						add(bi, ii)
 					case in.Op == ir.OpFieldLoad && k == 0 && in.Field == someField && len(in.Args) == 1:
@@ -298,7 +315,7 @@ func isListView(in *ir.Instr) bool {
 		return false
 	}
 	switch in.Callee.Symbol {
-	case "std::ops::Deref::deref", "std::ops::DerefMut::deref_mut", "std::slice::iter", "std::slice::iter_mut":
+	case "std::ops::Deref::deref", "std::ops::DerefMut::deref_mut", "std::slice::iter", "std::slice::iter_mut", "std::iter::Iterator::rev":
 		return len(in.Args) == 1
 	case "std::ops::Index::index", "std::ops::IndexMut::index_mut":
 		return len(in.Args) == 2

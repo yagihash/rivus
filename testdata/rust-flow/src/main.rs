@@ -13,6 +13,7 @@ mod fmt_dyn;
 mod fn_captured;
 mod fn_field;
 mod fn_iter;
+mod fn_local_vec;
 mod fn_list;
 mod fn_mw_box;
 mod fn_vec;
