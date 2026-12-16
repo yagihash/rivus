@@ -395,3 +395,29 @@ func TestNarrowedRunIsTheSameEveryTime(t *testing.T) {
 	t.Parallel()
 	sameEveryTime(t, writeProjectModule(t), 2, "./cmd/...")
 }
+
+// TestDeterministicWideLevel: the whole of testdata/go (about 2,000 functions) is analysed twice with the
+// default -workers, and the whole output is compared. The other inputs of these tests have few functions in the
+// same level (testdata/scc 2, go-curated 26); here the widest level has about a thousand, so the components
+// of a level that run at the same time are many, and an order of finishing that reaches the output shows here.
+// It runs on pull requests too (no -short): one run is about 3 seconds.
+func TestDeterministicWideLevel(t *testing.T) {
+	args := []string{"-pass-stats", "-rules", "rules.yaml", "./..."}
+	first := analyzeWith(t, testutil.Testdata(), "", args...)
+	var rep struct {
+		Stats struct {
+			WidestLevel int `json:"widest_level"`
+		} `json:"stats"`
+	}
+	if err := json.Unmarshal(first, &rep); err != nil {
+		t.Fatal(err)
+	}
+	// the point of the input: if it stops being wide, this test no longer tests what it says
+	if rep.Stats.WidestLevel < 300 {
+		t.Fatalf("widest_level is %d: testdata/go is no longer a wide input (the test needs 300 or more)", rep.Stats.WidestLevel)
+	}
+	second := analyzeWith(t, testutil.Testdata(), "", args...)
+	if !bytes.Equal(first, second) {
+		t.Fatalf("two runs differ\n%s", firstDifference(first, second))
+	}
+}
