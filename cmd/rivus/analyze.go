@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yagihash/rivus/internal/frontend/goir"
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/ir"
@@ -20,6 +21,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/sites"
 	"github.com/yagihash/rivus/internal/taint"
+	"github.com/yagihash/rivus/internal/valuecalls"
 )
 
 // analyze runs the whole pipeline. extra rule sets are added to the ones
@@ -35,7 +37,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	o.memLimit = ml
 	mon := startMemMonitor()
 	defer mon.stop()
-	phase := o.phaseTimer()
+	phase := o.phaseTimer(mon)
 	depSet, err := o.depDepthSet(patterns)
 	if err != nil {
 		return nil, err
@@ -55,6 +57,11 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	if err != nil {
 		return nil, err
 	}
+	if o.verbose {
+		if d := goir.CallgraphTime(); d > 0 {
+			fmt.Fprintf(os.Stderr, "rivus: ir: callgraph %v (included in the ir phase above)\n", d.Round(time.Millisecond))
+		}
+	}
 	// what the rule files declare is not read: the functions go before the sites and the graph see them, and the
 	// packages that are listed as analysed
 	src := l.source()
@@ -71,6 +78,10 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	noteNotBuiltin(os.Stderr, src, rules)
 	// The sites read the IR, and the graph drops it as it is built.
 	expandSubtypes(rules, src)
+	phase("prep")
+	// Enumerate resolves the calls of function values first; done here, it is its own phase (the second call does nothing)
+	valuecalls.Resolve(src)
+	phase("valuecalls")
 	st := sites.Enumerate(src, l.texts, rules)
 	phase("sites")
 	var bodies map[string]string
@@ -118,6 +129,10 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 			return nil, err
 		}
 		phase("graphdb")
+		if o.verbose {
+			mr := mon.stop()
+			fmt.Fprintf(os.Stderr, "rivus: peak %d MB, live heap max %d MB, gc cpu %.3f\n", mr.PeakBytes>>20, mr.LiveHeapMaxBytes>>20, mr.GCCPUFraction)
+		}
 		return nil, nil
 	}
 	var res *taint.Result
@@ -384,16 +399,24 @@ func (o *analyzeOpts) read(patterns []string, rules *model.Rules, phase func(str
 	return l, nil
 }
 
-// phaseTimer returns a function that prints the time since the previous call.
-func (o *analyzeOpts) phaseTimer() func(string) {
+// phaseTimer returns a function that prints the time since the previous call (-verbose). The time is taken before the
+// collection that measures the heap, so that the forced collection is not in it. mon, when given, adds the peak, the largest
+// live heap and the share of the collector so far.
+func (o *analyzeOpts) phaseTimer(mon *memMonitor) func(string) {
 	last := time.Now()
 	return func(name string) {
 		if o.verbose {
+			d := time.Since(last)
+			var extra string
+			if mon != nil {
+				r := mon.snapshot()
+				extra = fmt.Sprintf(", peak %d MB, live max %d MB, gc %.3f", r.PeakBytes>>20, r.LiveHeapMaxBytes>>20, r.GCCPUFraction)
+			}
 			// The live heap after a collection: what each phase leaves behind.
 			var m runtime.MemStats
 			runtime.GC()
 			runtime.ReadMemStats(&m)
-			fmt.Fprintf(os.Stderr, "rivus: %-10s %v  (heap %d MB)\n", name, time.Since(last).Round(time.Millisecond), m.HeapAlloc>>20)
+			fmt.Fprintf(os.Stderr, "rivus: %-10s %v  (heap %d MB%s)\n", name, d.Round(time.Millisecond), m.HeapAlloc>>20, extra)
 		}
 		last = time.Now()
 	}

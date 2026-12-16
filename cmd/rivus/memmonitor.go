@@ -24,6 +24,8 @@ const (
 
 // memMonitor reads runtime/metrics (not runtime.ReadMemStats, which stops the world) while the analysis runs.
 type memMonitor struct {
+	// rmu guards samples: the goroutine of the monitor, snapshot (the phase lines) and start/stop all read through it
+	rmu     sync.Mutex
 	samples []metrics.Sample
 	gc0     float64
 	cpu0    float64
@@ -59,7 +61,7 @@ func startMemMonitor() *memMonitor {
 		quit:    make(chan struct{}),
 		done:    make(chan struct{}),
 	}
-	_, m.gc0, m.cpu0 = m.read()
+	_, m.gc0, m.cpu0, _ = m.read()
 	m.sample()
 	go func() {
 		defer close(m.done)
@@ -77,9 +79,11 @@ func startMemMonitor() *memMonitor {
 	return m
 }
 
-// read gives the memory in use and the CPU seconds of the collector and in all. Only the goroutine of the monitor and
-// start/stop (never at the same time) use the samples.
-func (m *memMonitor) read() (inUse int64, gcCPU, totalCPU float64) {
+// read gives the memory in use, the CPU seconds of the collector and in all, and the live heap of the last collection. It may be
+// called from several goroutines: the samples are read and used under rmu.
+func (m *memMonitor) read() (inUse int64, gcCPU, totalCPU float64, live int64) {
+	m.rmu.Lock()
+	defer m.rmu.Unlock()
 	metrics.Read(m.samples)
 	u := func(s metrics.Sample) uint64 {
 		if s.Value.Kind() == metrics.KindUint64 {
@@ -97,15 +101,11 @@ func (m *memMonitor) read() (inUse int64, gcCPU, totalCPU float64) {
 	if released > total {
 		released = total
 	}
-	return int64(total - released), f(m.samples[2]), f(m.samples[3])
+	return int64(total - released), f(m.samples[2]), f(m.samples[3]), int64(u(m.samples[4]))
 }
 
 func (m *memMonitor) sample() {
-	n, _, _ := m.read()
-	var live int64
-	if s := m.samples[4]; s.Value.Kind() == metrics.KindUint64 {
-		live = int64(s.Value.Uint64())
-	}
+	n, _, _, live := m.read()
 	m.mu.Lock()
 	if live > m.live {
 		m.live = live
@@ -122,7 +122,7 @@ func (m *memMonitor) stop() memReport {
 		close(m.quit)
 		<-m.done
 		m.sample()
-		_, gc, cpu := m.read()
+		_, gc, cpu, _ := m.read()
 		m.gc, m.cpu = gc-m.gc0, cpu-m.cpu0
 	})
 	m.mu.Lock()
@@ -130,6 +130,19 @@ func (m *memMonitor) stop() memReport {
 	r := memReport{PeakBytes: m.peak, LiveHeapMaxBytes: m.live}
 	if m.cpu > 0 {
 		r.GCCPUFraction = math.Round(math.Min(math.Max(m.gc/m.cpu, 0), 1)*1000) / 1000
+	}
+	return r
+}
+
+// snapshot gives the report so far, without ending the monitor (the share is of the CPU time since the start).
+func (m *memMonitor) snapshot() memReport {
+	m.sample()
+	_, gc, cpu, _ := m.read()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r := memReport{PeakBytes: m.peak, LiveHeapMaxBytes: m.live}
+	if c := cpu - m.cpu0; c > 0 {
+		r.GCCPUFraction = math.Round(math.Min(math.Max((gc-m.gc0)/c, 0), 1)*1000) / 1000
 	}
 	return r
 }
