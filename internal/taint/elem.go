@@ -280,6 +280,10 @@ func pathDepth(p string) int { return strings.Count(p, "/") }
 // elems is how many "*" and "[]" steps do not count (0: they count, as the other steps do). At depth 0 (a coarsened
 // function, -dep-k 0) none does: everything below the object is cut.
 func pathTruncFree(p string, k, elems int) (string, bool) {
+	if cut, ok := capRepeatCut(p); ok {
+		q, _ := pathTruncFree(cut, k, elems)
+		return q, true
+	}
 	d := pathDepth(p)
 	if d <= k {
 		return p, false
@@ -302,6 +306,45 @@ func pathTruncFree(p string, k, elems int) (string, bool) {
 		idx += j + 1
 	}
 	return p[:idx], true
+}
+
+// capRepeatCut cuts p before the second step of a captured value of the same closure (capSeg, "cap:<closure>:<i>"; the step of
+// the closure itself, capBase, goes before its values and is not one) when p holds two: a closure that captures the
+// closure it wraps, built by a fold over a list of decorators, is reached through any sequence of the closures of the list, and
+// every sequence is a path of its own (b^5 for b closures at the depth the limit allows). The repeat of a closure is the loop of
+// that fold, not a structure of its own, so the path stops where it comes back, as a recursive structure stops at the depth.
+func capRepeatCut(p string) (string, bool) {
+	first := strings.Index(p, "/cap:")
+	if first < 0 || !strings.Contains(p[first+1:], "/cap:") {
+		return p, false
+	}
+	var seen [maxCapSegs + 4]string
+	n := 0
+	for i := 0; i < len(p); {
+		end := len(p)
+		if j := strings.IndexByte(p[i+1:], '/'); j >= 0 {
+			end = i + 1 + j
+		}
+		if seg := p[i+1 : end]; strings.HasPrefix(seg, "cap:") {
+			c := strings.LastIndexByte(seg, ':')
+			if c <= len("cap:") {
+				i = end
+				continue
+			}
+			base := seg[:c]
+			for _, b := range seen[:n] {
+				if b == base {
+					return p[:i], true
+				}
+			}
+			if n < len(seen) {
+				seen[n] = base
+				n++
+			}
+		}
+		i = end
+	}
+	return p, false
 }
 
 // maxElemSegs is how many "*" and "[]" steps of a path do not count in its depth (pathTruncFree).
