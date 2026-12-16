@@ -75,5 +75,60 @@
     "to": 0,
     "pr": 1464,
     "reason": "operator が 2026-12-16 に承認した: flow 2 行が match から match_caveat に動くだけで流れは見つかったまま(silent_miss・uncertain_miss にはならない)、対の ctrl が注の無い false_positive から uncertain_false_positive になる、G28 の終わりの条件「Rust の注の無い false_positive 0」のための動き(#1417 の lookup--fifo・depth--elel-2 と同じ)。G28 で取り戻す見込みは Rust の spike 00724 次第(キー付き要素セルが Rust に入れば match に戻る)、#1464"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "depth--elfld-1",
+    "side": "flow",
+    "metric": "match",
+    "from": 2,
+    "to": 0,
+    "pr": 1471,
+    "reason": "operator が 2026-12-16 に承認した: Vec の要素の読みに常に印を付け、field 越しの定数添字の例外(印の無い false_positive を作っていた)を外したため、match が match_caveat に動くだけで流れは残る(silent_miss・uncertain_miss・false_positive は増えない)。取り戻すのは Rust の Vec が定数添字の \"[k]\" のセルを持ったとき(G28 の spike 00724 次第)、#1471"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "depth--elfld-2",
+    "side": "flow",
+    "metric": "match",
+    "from": 2,
+    "to": 0,
+    "pr": 1471,
+    "reason": "operator が 2026-12-16 に承認した: Vec の要素の読みに常に印を付け、field 越しの定数添字の例外(印の無い false_positive を作っていた)を外したため、match が match_caveat に動くだけで流れは残る(silent_miss・uncertain_miss・false_positive は増えない)。取り戻すのは Rust の Vec が定数添字の \"[k]\" のセルを持ったとき(G28 の spike 00724 次第)、#1471"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "depth--elfld-3",
+    "side": "flow",
+    "metric": "match",
+    "from": 2,
+    "to": 0,
+    "pr": 1471,
+    "reason": "operator が 2026-12-16 に承認した: Vec の要素の読みに常に印を付け、field 越しの定数添字の例外(印の無い false_positive を作っていた)を外したため、match が match_caveat に動くだけで流れは残る(silent_miss・uncertain_miss・false_positive は増えない)。取り戻すのは Rust の Vec が定数添字の \"[k]\" のセルを持ったとき(G28 の spike 00724 次第)、#1471"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "depth--mix-5",
+    "side": "flow",
+    "metric": "match",
+    "from": 2,
+    "to": 0,
+    "pr": 1471,
+    "reason": "operator が 2026-12-16 に承認した: Vec の要素の読みに常に印を付け、field 越しの定数添字の例外(印の無い false_positive を作っていた)を外したため、match が match_caveat に動くだけで流れは残る(silent_miss・uncertain_miss・false_positive は増えない)。取り戻すのは Rust の Vec が定数添字の \"[k]\" のセルを持ったとき(G28 の spike 00724 次第)、#1471"
+  },
+  {
+    "file": "std/rust.json",
+    "lang": "rust",
+    "program": "collections",
+    "side": "whole",
+    "metric": "match",
+    "from": 23,
+    "to": 18,
+    "pr": 1471,
+    "reason": "operator が 2026-12-16 に承認した: Vec の要素の読みに常に印を付け、field 越しの定数添字の例外(印の無い false_positive を作っていた)を外したため、match が match_caveat に動くだけで流れは残る(silent_miss・uncertain_miss・false_positive は増えない)。取り戻すのは Rust の Vec が定数添字の \"[k]\" のセルを持ったとき(G28 の spike 00724 次第)、#1471"
   }
 ]
