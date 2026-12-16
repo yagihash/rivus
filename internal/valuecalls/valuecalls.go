@@ -33,6 +33,12 @@ import (
 const most = ir.ValueEnumerateMost
 
 // maxDepth is how many calls up the arguments are followed.
+//
+// The stop at this depth is intended, and it is not raised for the router shape of Rust: a local function value is
+// passed as `&h` to a function, and the closure that `chain(..)` returns is called (`h(..)`). Resolving that callee
+// takes more calls up than this depth. Raised far enough to resolve it, the rows that differ only in the key or the
+// path of a context's slots can no longer be told apart from the ones that should be found, so a control row becomes a
+// false positive with a caveat. Finding the shape needs a way to tell paths and keys apart; until then the depth stays.
 const maxDepth = 3
 
 // FormCacheBytes is the most that the forms of the functions read lately may take in memory (an estimate: FormBytesPerInstr
