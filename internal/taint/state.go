@@ -121,9 +121,11 @@ type state struct {
 	heldCalls   []*sg.Instr // the calls of Rust's std that carry the pointers a container holds (heldelem.go)
 	valStores   []*sg.Instr
 	ptrAlias    map[Loc]map[Loc]struct{}
-	copyOf      map[Loc][]Loc // a cell that holds a copy of a struct -> the cells it was copied from
-	locSet      map[*sg.Value]map[Loc]bool
-	locCache    map[*sg.Value][]Loc
+	// sibCells: the cells of a returned struct that hold clones of one Rc (aliasSibling), each with the cells that hold the same storage
+	sibCells map[Loc]map[Loc]struct{}
+	copyOf   map[Loc][]Loc // a cell that holds a copy of a struct -> the cells it was copied from
+	locSet   map[*sg.Value]map[Loc]bool
+	locCache map[*sg.Value][]Loc
 	// the function values seeded in this function (funccells.go)
 	funcSeeded map[*sg.Value]bool
 	// the closures made in this function, by the function they are (funccells.go)

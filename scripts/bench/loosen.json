@@ -141,5 +141,27 @@
     "to": 2,
     "pr": 1481,
     "reason": "operator が 2026-12-16 に承認した: Box::new が箱に入れた構造体の &mut のフィールドの先を引き継ぐようにし、F(req-ok--r-line--k-push)が見つかった。同じ source・sink の組の control 2 行(req-bad・req-upd の k-push)は実行時のデータだけが違うので、経路を区別しない解析では F と一緒に注つきで出る(以前の control_ok は F の見逃しで成り立っていた)。req-ok--r-line--k-body は Vec<Row> の要素のフィールドが混ざる(container_element_imprecision)ため注つきで出る。どれも uncertain_false_positive で、false_positive は増えない。k-body を取り戻すのは Rust の Vec の要素のセルの区別(G28 の spike 00724)次第、#1481"
+  },
+  {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "repo",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 7,
+    "to": 5,
+    "pr": 1487,
+    "reason": "operator が 2026-12-16 に承認した: 関数をまたいで返った struct の中の兄弟の Rc の clone の別名を返すようにし、repo の 5 行(uncertain_miss)が match_caveat で見つかった。control が uncertain_false_positive になる 3 行の原因: repo-users--s-email--k-pub は Tx.log の要素の上書き(self.log[i] = ..)で前の要素を消さないため(overwritten)。repo-users--s-tenant--k-pub は body(&mut w) 越しのアクセスパスの切れ(access_path_truncated、other-field。同じ行の k-row は前から同じ注)。repo-miss--s-key--k-pub は dead-branch を判断できないため(同じ行の k-row は前から同じ注)。注の無い false_positive は増えない。(-numeric-taint での repo-users--s-email--k-pub はもとから control_shared で、judged の control_ok から抜けるのは 2 行)、#1487"
+  },
+  {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "repo",
+    "side": "flow_default",
+    "metric": "control_ok",
+    "from": 6,
+    "to": 4,
+    "pr": 1487,
+    "reason": "operator が 2026-12-16 に承認した: 関数をまたいで返った struct の中の兄弟の Rc の clone の別名を返すようにし、repo の 5 行(uncertain_miss)が match_caveat で見つかった。control が uncertain_false_positive になる 3 行の原因: repo-users--s-email--k-pub は Tx.log の要素の上書き(self.log[i] = ..)で前の要素を消さないため(overwritten)。repo-users--s-tenant--k-pub は body(&mut w) 越しのアクセスパスの切れ(access_path_truncated、other-field。同じ行の k-row は前から同じ注)。repo-miss--s-key--k-pub は dead-branch を判断できないため(同じ行の k-row は前から同じ注)。注の無い false_positive は増えない。(既定のフラグ、型が string の行。match_caveat に入るのは repo-orders--s-email・s-item・s-name--k-pub と repo-users--s-name--k-pub の 4 行(s-qty は int なので入らない)。control_ok から抜けるのは repo-miss--s-key--k-pub と repo-users--s-tenant--k-pub の 2 行で、repo-users--s-email--k-pub はもとから control_shared)、#1487"
   }
 ]

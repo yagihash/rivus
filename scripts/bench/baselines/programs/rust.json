@@ -166,8 +166,8 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 11,
-        "control_ok": 7
+        "match_caveat": 16,
+        "control_ok": 5
       },
       "calls": {
         "silent_miss": 0,
@@ -180,8 +180,8 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 10,
-        "control_ok": 6
+        "match_caveat": 14,
+        "control_ok": 4
       }
     },
     "reqhandler": {

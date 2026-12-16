@@ -17,10 +17,18 @@ import (
 // a read through s2 and not by a read through `shared`. Only a cell that holds such a result stands for what it holds: any other
 // pointer in a cell is a pointer that the write may replace.
 func (s *state) aliasHeld(d Loc) []Loc {
-	if len(s.eng.aliasArgs) == 0 || len(s.ptrAlias) == 0 {
+	if len(s.eng.aliasArgs) == 0 || len(s.ptrAlias) == 0 && len(s.sibCells) == 0 {
 		return nil
 	}
 	var out []Loc
+	for slot, targets := range s.sibCells {
+		if slot.Root != d.Root || !pathHasPrefix(d.Path, slot.Path) {
+			continue
+		}
+		for t := range targets {
+			out = append(out, Loc{t.Root, t.Path + d.Path[len(slot.Path):]})
+		}
+	}
 	for slot, targets := range s.ptrAlias {
 		if slot.Root != d.Root || !pathHasPrefix(d.Path, slot.Path) || !holdsAliasCall(s, targets) {
 			continue

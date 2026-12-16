@@ -34,7 +34,7 @@ import (
 // collectPtrStores lists the stores that make ptrAlias. Nothing for a program that has no closure
 // environment.
 func (s *state) collectPtrStores() {
-	s.ptrStores, s.valStores, s.ptrAlias, s.copyOf, s.capAlias = s.ptrStores[:0], s.valStores[:0], nil, nil, nil
+	s.ptrStores, s.valStores, s.ptrAlias, s.copyOf, s.capAlias, s.sibCells = s.ptrStores[:0], s.valStores[:0], nil, nil, nil, nil
 	hasEnv := s.eng.prog.HasEnv
 	s.appendCalls = s.appendCalls[:0]
 	s.heldCalls = s.heldCalls[:0]
@@ -272,10 +272,10 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 		}
 	}
 	// a struct stored whole into a cell: the slots inside it are inside the copy
-	for len(s.ptrAlias) > 0 || len(s.heldCalls) > 0 {
+	for len(s.ptrAlias) > 0 || len(s.heldCalls) > 0 || len(s.sibCells) > 0 {
 		grew := s.heldElemAliases()
 		for _, in := range s.valStores {
-			srcs := s.locs(storedValue(in))
+			srcs := s.copySources(in)
 			if len(srcs) == 0 {
 				continue
 			}
@@ -302,6 +302,9 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 							}
 						}
 					}
+				}
+				if s.copySiblings(src, &dsts, in) {
+					grew = true
 				}
 			}
 		}

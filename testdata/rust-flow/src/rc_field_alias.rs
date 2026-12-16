@@ -145,3 +145,184 @@ pub fn rc_same_fn_before() {
     let u = Uow { tx: tx.clone() };
     sink(u.tx.borrow().n); // @sink(rc-field-sfb)
 }
+
+// Two clones of one Rc that a function made and returned in a struct: the cell of `repo.tx` and the cell of `w.tx` are siblings, and
+// the caller learns that from the summary of `open_world` (AliasOut), not from a clone it made itself.
+pub struct Repo {
+    tx: Rc<RefCell<Tx>>,
+}
+
+impl Repo {
+    fn new(tx: &Rc<RefCell<Tx>>) -> Repo {
+        Repo { tx: tx.clone() }
+    }
+    fn put(&mut self) {
+        self.tx.borrow_mut().n = source(); // @source(rc-sibling-ret)
+    }
+    fn put_other(&mut self) {
+        self.tx.borrow_mut().n = source();
+    }
+    fn put_n(&mut self) {
+        self.tx.borrow_mut().n = source(); // @source(rc-sibling-body)
+    }
+}
+
+pub struct World {
+    tx: Rc<RefCell<Tx>>,
+    repo: Repo,
+}
+
+fn open_world() -> World {
+    let tx = new_tx();
+    let repo = Repo::new(&tx);
+    World { tx, repo }
+}
+
+fn open_world_split() -> (World, Rc<RefCell<Tx>>) {
+    let tx = new_tx();
+    let repo = Repo::new(&tx);
+    let other = new_tx();
+    (World { tx: other.clone(), repo }, other)
+}
+
+pub struct Unit {
+    tx: Rc<RefCell<Tx>>,
+}
+
+impl Unit {
+    fn new(tx: &Rc<RefCell<Tx>>) -> Unit {
+        Unit { tx: tx.clone() }
+    }
+}
+
+impl Drop for Unit {
+    fn drop(&mut self) {
+        sink(self.tx.borrow().n); // @sink(rc-sibling-ret)
+    }
+}
+
+pub fn sibling_in_returned_struct() {
+    let mut w = open_world();
+    let _u = Unit::new(&w.tx);
+    w.repo.put();
+}
+
+pub struct UnitM {
+    tx: Rc<RefCell<Tx>>,
+}
+
+impl UnitM {
+    fn new(tx: &Rc<RefCell<Tx>>) -> UnitM {
+        UnitM { tx: tx.clone() }
+    }
+}
+
+impl Drop for UnitM {
+    fn drop(&mut self) {
+        sink(self.tx.borrow().m); // @sink(none)
+    }
+}
+
+pub fn sibling_returned_other_field() {
+    let mut w = open_world();
+    let _u = UnitM::new(&w.tx);
+    w.repo.put();
+}
+
+pub struct UnitO {
+    tx: Rc<RefCell<Tx>>,
+}
+
+impl Drop for UnitO {
+    fn drop(&mut self) {
+        sink(self.tx.borrow().n); // @sink(none)
+    }
+}
+
+// the returned world's tx is another Rc than the repo's: a write through the repo's does not reach it (the same field is written and read)
+pub fn sibling_returned_not_shared() {
+    let (mut w, _o) = open_world_split();
+    let _u = UnitO { tx: w.tx.clone() };
+    w.repo.put_other();
+}
+
+// the same with a struct that has a field more (another handle held in an `Rc`), a unit of work made in a function that runs a closure
+// on the world, and the sink in the Drop of that unit
+pub struct Shop {
+    tx: Rc<RefCell<Tx>>,
+    users: Repo,
+    orders: Rc<RefCell<Repo>>,
+}
+
+fn open_shop() -> Shop {
+    let tx = new_tx();
+    let users = Repo::new(&tx);
+    let orders = Rc::new(RefCell::new(Repo::new(&tx)));
+    Shop { tx, users, orders }
+}
+
+pub struct UnitB {
+    tx: Rc<RefCell<Tx>>,
+}
+
+impl Drop for UnitB {
+    fn drop(&mut self) {
+        sink(self.tx.borrow().n); // @sink(rc-sibling-body)
+    }
+}
+
+fn in_unit(body: impl FnOnce(&mut Shop)) {
+    let mut w = open_shop();
+    let _u = UnitB { tx: w.tx.clone() };
+    body(&mut w);
+}
+
+pub fn sibling_closure_body() {
+    in_unit(|w: &mut Shop| {
+        w.users.put_n();
+    });
+}
+
+// the repository is made in a variable that is set up and returned (`let mut r = Repo { .. }; r.name = ..; r`)
+pub struct Named {
+    tx: Rc<RefCell<Tx>>,
+    name: i64,
+}
+
+impl Named {
+    fn new(tx: &Rc<RefCell<Tx>>) -> Named {
+        let mut r = Named { tx: tx.clone(), name: 0 };
+        r.name = 1;
+        r
+    }
+    fn put(&mut self) {
+        self.tx.borrow_mut().n = source(); // @source(rc-sibling-named)
+    }
+}
+
+pub struct Home {
+    tx: Rc<RefCell<Tx>>,
+    repo: Named,
+}
+
+fn open_home() -> Home {
+    let tx = new_tx();
+    let repo = Named::new(&tx);
+    Home { tx, repo }
+}
+
+pub struct UnitN {
+    tx: Rc<RefCell<Tx>>,
+}
+
+impl Drop for UnitN {
+    fn drop(&mut self) {
+        sink(self.tx.borrow().n); // @sink(rc-sibling-named)
+    }
+}
+
+pub fn sibling_named_repo() {
+    let mut h = open_home();
+    let _u = UnitN { tx: h.tx.clone() };
+    h.repo.put();
+}
