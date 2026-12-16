@@ -87,6 +87,8 @@ type narrower struct {
 	staticFnCall bool
 	// boxedMade: for each function that is made as a value, the calls through a box that are all it is used by (boxedcallers.go)
 	boxedMade map[ir.FuncID]*boxedUse
+	// readerDepth: how deep readOnlyArg is (a pointer handed on to a function that hands it on)
+	readerDepth int
 }
 
 type fieldInfo struct {
@@ -946,7 +948,8 @@ func (n *narrower) aliasUses(f *ir.Func, form *irssa.Form, start irssa.Ref, allo
 							changed = true
 						}
 					case ir.OpCall:
-						if !(k == 0 && (isFnCall(in.Callee) || (n.staticFnCall && isStaticFnCall(in.Callee)) || isBoxedFnCall(in.Callee) || isCloneOfCallable(in) || isIterNext(in))) {
+						if !(k == 0 && (isFnCall(in.Callee) || (n.staticFnCall && isStaticFnCall(in.Callee)) || isBoxedFnCall(in.Callee) || isCloneOfCallable(in) || isIterNext(in))) &&
+							!n.readOnlyArg(in, k) {
 							return nil, nil, false
 						}
 					default:
@@ -973,6 +976,38 @@ func (n *narrower) aliasUses(f *ir.Func, form *irssa.Form, start irssa.Ref, allo
 		}
 	}
 	return values, aliases, true
+}
+
+// maxReaderDepth bounds how many calls deep readOnlyArg follows a pointer that is handed on.
+const maxReaderDepth = 3
+
+// readOnlyArg says whether the call gives the pointer as its argument k to a function of the program that only reads
+// through it (loads it, calls it, hands it to another such function): the pointer does not escape and nothing is
+// written through it, so the cell it points to holds what its own stores put there (`handle(&h, r)` with
+// `fn handle(h: &Handler, ..) { h(..) }`).
+func (n *narrower) readOnlyArg(in *ir.Instr, k int) bool {
+	if n == nil || n.readerDepth >= maxReaderDepth {
+		return false
+	}
+	g := n.bodyOf(in)
+	if g == nil || k >= declared(g) {
+		return false
+	}
+	gform := n.r.form(g)
+	if gform == nil {
+		return false
+	}
+	n.readerDepth++
+	defer func() { n.readerDepth-- }()
+	for bi := range g.Blocks {
+		for ii := range g.Blocks[bi].Instrs {
+			if p := &g.Blocks[bi].Instrs[ii]; p.Op == ir.OpParam && p.Index == k {
+				_, _, ok := n.aliasUses(g, gform, irssa.Ref{Kind: irssa.RefInstr, Block: bi, Index: ii}, false)
+				return ok
+			}
+		}
+	}
+	return false
 }
 
 // cell follows a pointer to a variable that the function takes the address of: what is stored to it.

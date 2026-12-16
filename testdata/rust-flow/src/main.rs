@@ -16,6 +16,7 @@ mod fn_iter;
 mod fn_local_vec;
 mod fn_list;
 mod fn_mw_box;
+mod fn_ref_local;
 mod fn_vec;
 mod fn_value;
 mod boxed_fn_generic;
