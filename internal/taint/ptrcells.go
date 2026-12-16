@@ -275,7 +275,7 @@ func (s *state) buildPtrAlias(limit time.Time) (changed, inTime bool) {
 	for len(s.ptrAlias) > 0 || len(s.heldCalls) > 0 || len(s.sibCells) > 0 {
 		grew := s.heldElemAliases()
 		for _, in := range s.valStores {
-			srcs := s.locs(storedValue(in))
+			srcs := s.copySources(in)
 			if len(srcs) == 0 {
 				continue
 			}
