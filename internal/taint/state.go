@@ -183,6 +183,9 @@ type state struct {
 	guardMemo    map[ref]guardAnswer
 	guardEpoch   int // changes when an element loses the guards recorded for it
 	expandMemo   map[Elem][]expanded
+	// payloadEmpty is set while a summary is applied (payloadnote.go): the parameter (+1; 0 is none) whose taint, passed by the call, found
+	// nothing at the path the callee reads below an Option's content.
+	payloadEmpty int
 	keepMemo     map[Elem][]expanded // expandKeep: the same, for the elements whose cells are not merged
 	// shifted: copyLoc is copying the elements of a slice to places that are not theirs (append puts the elements of its
 	// second argument after the first): the places of the elements are not kept (elemidx.go)
