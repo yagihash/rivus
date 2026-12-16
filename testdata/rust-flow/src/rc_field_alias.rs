@@ -160,7 +160,7 @@ impl Repo {
         self.tx.borrow_mut().n = source(); // @source(rc-sibling-ret)
     }
     fn put_other(&mut self) {
-        self.tx.borrow_mut().m = source();
+        self.tx.borrow_mut().n = source();
     }
     fn put_n(&mut self) {
         self.tx.borrow_mut().n = source(); // @source(rc-sibling-body)
@@ -229,10 +229,20 @@ pub fn sibling_returned_other_field() {
     w.repo.put();
 }
 
-// the returned world's tx is another Rc than the repo's: the write does not reach it
+pub struct UnitO {
+    tx: Rc<RefCell<Tx>>,
+}
+
+impl Drop for UnitO {
+    fn drop(&mut self) {
+        sink(self.tx.borrow().n); // @sink(none)
+    }
+}
+
+// the returned world's tx is another Rc than the repo's: a write through the repo's does not reach it (the same field is written and read)
 pub fn sibling_returned_not_shared() {
     let (mut w, _o) = open_world_split();
-    let _u = Unit::new(&w.tx);
+    let _u = UnitO { tx: w.tx.clone() };
     w.repo.put_other();
 }
 
