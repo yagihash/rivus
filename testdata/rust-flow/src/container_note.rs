@@ -33,3 +33,45 @@ pub fn vec_push_clone() {
     v.push(source_str()); // @source(note-vec-clone)
     sink_str(v[0].clone()); // @sink(note-vec-clone)
 }
+
+struct Slot {
+    k: &'static str,
+    v: String,
+}
+
+struct Store {
+    slots: Vec<Slot>,
+}
+
+impl Store {
+    fn set(&mut self, k: &str, v: String) {
+        for i in 0..self.slots.len() {
+            if self.slots[i].k == k {
+                self.slots[i].v = v.clone();
+            }
+        }
+    }
+
+    fn get(&self, k: &str) -> String {
+        for i in 0..self.slots.len() {
+            if self.slots[i].k == k {
+                return self.slots[i].v.clone();
+            }
+        }
+        String::new()
+    }
+}
+
+// a Vec of slots written by an index inside a search and read by an index inside the same search: the cell of the write and the cell of the read are the same, and which slot the comparison picks is not told apart, so the read has the note
+pub fn slot_search() {
+    let mut s = Store { slots: vec![Slot { k: "a", v: String::new() }, Slot { k: "b", v: String::new() }] };
+    s.set("a", source_str()); // @source(note-slot-search)
+    sink_str(s.get("a")); // @sink(note-slot-search)
+}
+
+// a constant index names the element that the write by the same constant made, and its field is read exactly: no note
+pub fn slot_const() {
+    let mut xs = vec![Slot { k: "a", v: String::new() }];
+    xs[0].v = source_str(); // @source(note-slot-const)
+    sink_str(xs[0].v.clone()); // @sink(note-slot-const)
+}
