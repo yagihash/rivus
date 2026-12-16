@@ -47,5 +47,28 @@ func (s *state) branchSeedsOf(fn *sg.Func, argv []*sg.Value) []branchSeed {
 			out = append(out, branchSeed{i, v.Const.Kind, v.Const.Value})
 		}
 	}
+	if !prunes(fn, out) {
+		return nil
+	}
 	return out
+}
+
+// prunes says whether the constants rule out any block of fn. When they do not (the condition is of another kind, or the side that
+// does not run holds no block of its own), the analysis with them would be the general one again, so no spec is made for them.
+func prunes(fn *sg.Func, seeds []branchSeed) bool {
+	if len(seeds) == 0 {
+		return false
+	}
+	consts := make(map[int]constant.Value, len(seeds))
+	for _, c := range seeds {
+		if v, ok := c.constant(); ok {
+			consts[c.param] = v
+		}
+	}
+	for _, live := range fn.LiveBlocks(consts) {
+		if !live {
+			return true
+		}
+	}
+	return false
 }

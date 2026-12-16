@@ -1,0 +1,59 @@
+package taint
+
+import (
+	"testing"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/sg"
+	"github.com/yagihash/rivus/internal/sites"
+)
+
+// branchSpecReanalyses runs a Rust `fn get(name) { match name { "alpha" => .., _ => .. } }` called with the constant given, and
+// says how many analyses (Stats.Reanalyses) the run made.
+func branchSpecReanalyses(t *testing.T, arg ir.Instr) int {
+	t.Helper()
+	eq := ir.Instr{Op: ir.OpCall, Dsts: []ir.LocalID{2}, Args: []ir.LocalID{0, 1}, Callee: &ir.Callee{Kind: ir.CalleeStatic, Symbol: "std::cmp::PartialEq::eq"}}
+	get := &ir.Func{
+		ID: "m::get", Symbol: "m::get",
+		Locals: make([]ir.Local, 3), Params: []ir.Param{{Name: "name"}},
+		Blocks: []ir.Block{
+			{ID: 0, Instrs: []ir.Instr{{Op: ir.OpParam, Index: 0, Dsts: []ir.LocalID{0}},
+				{Op: ir.OpConst, Dsts: []ir.LocalID{1}, Const: &ir.Const{Kind: ir.ConstString, Value: "alpha"}}, eq},
+				Term: ir.Term{Kind: ir.TermBranch, Cond: 2}, Succs: []ir.Edge{{To: 1, Kind: ir.EdgeTrue}, {To: 2, Kind: ir.EdgeFalse}}},
+			{ID: 1, Term: ir.Term{Kind: ir.TermReturn}},
+			{ID: 2, Term: ir.Term{Kind: ir.TermReturn}},
+		},
+		Roots: []ir.BlockID{0},
+	}
+	caller := &ir.Func{
+		ID: "m::main", Symbol: "m::main", Entry: true,
+		Locals: make([]ir.Local, 1),
+		Blocks: []ir.Block{{ID: 0, Instrs: []ir.Instr{arg,
+			{Op: ir.OpCall, Args: []ir.LocalID{0}, Callee: &ir.Callee{Kind: ir.CalleeStatic, Func: "m::get", Symbol: "m::get"}}},
+			Term: ir.Term{Kind: ir.TermReturn}}},
+		Roots: []ir.BlockID{0},
+	}
+	prog := &ir.Program{Funcs: []*ir.Func{get, caller}}
+	if err := prog.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	g, err := sg.Build(ir.MemSource(prog))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := &model.Rules{Sinks: map[string][]model.Sink{}}
+	st := sites.Enumerate(ir.MemSource(prog), ir.NewStreamTexts(prog), rules)
+	return New(g, ir.NewStreamTexts(prog), st, rules, DefaultOptions()).Run().Stats.Reanalyses
+}
+
+// A constant that rules out an arm of the callee has it analysed again with the constant; one that decides nothing (an int
+// against the string the callee compares) leaves the general summary, with no analysis of its own.
+func TestBranchSpecOnlyWhenAConstantPrunes(t *testing.T) {
+	str := ir.Instr{Op: ir.OpConst, Dsts: []ir.LocalID{0}, Const: &ir.Const{Kind: ir.ConstString, Value: "beta"}}
+	num := ir.Instr{Op: ir.OpConst, Dsts: []ir.LocalID{0}, Const: &ir.Const{Kind: ir.ConstInt, Value: "3"}}
+	pruned, kept := branchSpecReanalyses(t, str), branchSpecReanalyses(t, num)
+	if pruned != kept+1 {
+		t.Errorf("reanalyses: a constant that prunes %d, one that decides nothing %d; want one more for the first", pruned, kept)
+	}
+}
