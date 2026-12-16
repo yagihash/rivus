@@ -10,7 +10,7 @@ import (
 
 // aliasHeld walks a map of cells; its result must be in a fixed order, or the reason that a read keeps (and so the path steps and the
 // notes of a finding) changes from run to run (testdata/rust-flow: mutex::clone_alias, rc_field_alias).
-// With the sort of aliasHeld removed, this test failed in 6 of 6 runs (each within the first 4 analyses of 12), so the count stays.
+// Without the sort of aliasHeld the output differs within the first few runs, so 12 runs are enough to catch a lost sort.
 func TestRustAliasHeldOutputIsStable(t *testing.T) {
 	t.Parallel()
 	bin := os.Getenv("RIVUS_RUST")
