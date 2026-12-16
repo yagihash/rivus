@@ -72,7 +72,7 @@ func analyzeWith(t *testing.T, dir, procs string, args ...string) []byte {
 }
 
 // analyzeMayStop is analyzeWith for a run that may stop before it is complete: the clock (-timeout on a loaded machine,
-// TestDeterministicDogfood, which checks stats.converged itself) or a pass limit that is the point of the input.
+// TestSelfAnalysisConverges, which checks stats.converged itself) or a pass limit that is the point of the input.
 func analyzeMayStop(t *testing.T, dir, procs string, args ...string) []byte {
 	t.Helper()
 	return analyzeRun(t, dir, procs, true, args...)
@@ -301,45 +301,39 @@ func sameEveryTimeIR(t *testing.T, dir string, stream []byte) {
 	sameEveryTime(t, dir, 2, "-pass-stats", "-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))
 }
 
-// TestDeterministicDogfood: rivus analysed by rivus. Only the findings are compared (paths and
-// fingerprints included): the `functions` count of a run is one more or less from one run to the
-// next (6676 to 6678 in rivus itself, same binary, nothing changed: the wrappers go/ssa makes, not
-// an order of the engine; not looked into. The test hides it on purpose, and says so: when
-// it is fixed, compare `stats` too).
+// TestSelfAnalysisConverges: rivus analysed by rivus finishes inside the clock (-timeout 300s) and converges.
+// A run that goes wrong does not go a little over: it does not finish at all, so one run catches it. The
+// determinism of the engine is seen on small inputs (testdata/scc through TestDeterministicLargeSCC, which compares
+// the whole output under -workers 1, 2, 16 and the default); this test used to run rivus three times under
+// other GOMAXPROCS and compare the findings only.
 //
 // The bodies of the dependencies are read one level deep only (-dep-depth 1): with every body the
-// run never finished inside the clock, so nothing was compared. A run that does not finish fails
-// the test: an unfinished run is a different analysis, and skipping it would leave the test
-// checking nothing again.
-func TestDeterministicDogfood(t *testing.T) {
+// run never finished inside the clock. When the run does not finish, the stats that tell how big the
+// summaries grew are logged.
+func TestSelfAnalysisConverges(t *testing.T) {
 	if testing.Short() {
-		t.Skip("rivus analysed by rivus, many runs: main と週 1 回の CI で実行される(PR は -short)")
+		t.Skip("rivus analysed by rivus: main と週 1 回の CI で実行される(PR は -short)")
 	}
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
-	var first json.RawMessage
-	for _, procs := range []string{"2", "4", ""} {
-		out := analyzeMayStop(t, root, procs, "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", "300s", "./...")
-		var rep struct {
-			Findings json.RawMessage `json:"findings"`
-			Stats    struct {
-				Converged bool `json:"converged"`
-				TimedOut  bool `json:"timed_out"`
-			} `json:"stats"`
-		}
-		if err := json.Unmarshal(out, &rep); err != nil {
-			t.Fatal(err)
-		}
-		if !rep.Stats.Converged || rep.Stats.TimedOut {
-			t.Fatalf("GOMAXPROCS=%q: the run did not finish inside the clock, so nothing can be compared", procs)
-		}
-		t.Logf("GOMAXPROCS=%q: finished, findings %d bytes", procs, len(rep.Findings))
-		if first == nil {
-			first = rep.Findings
-		} else if !bytes.Equal(first, rep.Findings) {
-			t.Fatalf("the findings differ (GOMAXPROCS=%q)", procs)
-		}
+	out := analyzeMayStop(t, root, "", "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", "300s", "./...")
+	var rep struct {
+		Stats map[string]any `json:"stats"`
 	}
+	if err := json.Unmarshal(out, &rep); err != nil {
+		t.Fatal(err)
+	}
+	converged, _ := rep.Stats["converged"].(bool)
+	timedOut, _ := rep.Stats["timed_out"].(bool)
+	if !converged || timedOut {
+		var shown []string
+		for _, k := range []string{"passes", "summary_elems", "largest_summary", "largest_summary_elems", "summary_steps", "out_widened_outputs", "budget_exhausted"} {
+			shown = append(shown, fmt.Sprintf("%s=%v", k, rep.Stats[k]))
+		}
+		t.Errorf("the run did not finish inside the clock (converged=%v timed_out=%v)\n%s", converged, timedOut, strings.Join(shown, "\n"))
+		return
+	}
+	t.Logf("finished: passes=%v summary_elems=%v", rep.Stats["passes"], rep.Stats["summary_elems"])
 }
 
 // TestDeterministicPassStats: the diagnostics of -pass-stats (pass_changes, unmodeled_top) are

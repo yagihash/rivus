@@ -6,8 +6,8 @@
 # every shard has the extractors when the change can affect them). `make shard-check` runs it for every index and compares the union with
 # `go test -list`.
 # The heavy tests are placed by hand (PIN, "<name>:<shard>", the shard taken modulo <total>), the rest by their places in the sorted list,
-# over all the shards but the last (the last one takes only what is pinned to it: TestDeterministicDogfood alone, which runs rivus over
-# rivus three times and compares the findings, so it is by far the longest test). The pins were chosen from the times of the shards in CI
+# over all the shards but the last (the last one takes only what is pinned to it: TestSelfAnalysisConverges alone, which runs rivus over
+# rivus once, so it is by far the longest test). The pins were chosen from the times of the shards in CI
 # (the heavy ones of a pull request, which runs with -short, and the ones that only a push to main runs: TestDeterministic*, TestGCPRows),
 # so that both the pull request and main have shards of about the same time. Shard 2 also runs the checks of the Dart and Rust extractors
 # (ci.yml), so it has less here.
@@ -22,7 +22,7 @@ n=${2:?total}
 PIN=${PIN:-"
   TestAcceptSpillCurated:0 TestBodyReplacedCallbacksAreTakenToBeCalled:0 TestBodyReplacedFunctionGivenIsASinkAtTheCall:0
   TestBodyReplacedNamesThePackageAndNoOtherUnlessSaid:0 TestBuiltinRowsAreHitByTheZoo:0 TestDartExeSameIR:0
-  TestDartTestsAreNotReadUnlessAsked:0 TestDeterministicCuratedRust:0 TestDeterministicDogfood:4 TestDeterministicGlobalWriters:0
+  TestDartTestsAreNotReadUnlessAsked:0 TestDeterministicCuratedRust:0 TestSelfAnalysisConverges:4 TestDeterministicGlobalWriters:0
   TestIRSpillGoBigConstantSameResult:0 TestIRSpillReadFailureRust:0 TestIRSpillReadFailureStopsTheRun:0
   TestIRSpillRoundTripPrograms:0 TestMaxMemoryKeepsResult:0 TestPackagesOfTheSameModuleAreTheProject:0
   TestPassStatsChangeNothing:0 TestPassStatsSummarySizes:3 TestZooCharReadsRust:0 TestAcceptCurated:1
