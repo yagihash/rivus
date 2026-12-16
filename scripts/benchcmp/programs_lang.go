@@ -241,7 +241,8 @@ func rustProgLang(ws string) Lang {
 }
 
 // copyProgram copies the programs of src (<name>/...) into dst, the files that end in ext with prefix put in front of their first line. The directories of
-// the ground truth (truth/) are left out.
+// the ground truth (truth/) are left out. A Dart part (a file whose first directive is `part of`) gets no prefix: a part cannot hold a directive other than
+// `part of`, so an import put in front of it would break the input.
 func copyProgram(src, dst, ext, prefix string) error {
 	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
