@@ -127,7 +127,7 @@ func countAxes(results []axesResult) (axesJSON, error) {
 
 // WriteAxesTSV prints a line per flow row of the axes, with a header, in the order of language, fixture, id.
 func WriteAxesTSV(w io.Writer, results []axesResult) error {
-	if _, err := fmt.Fprintln(w, "lang\tfixture\taxis\tvariant\tpair\tid\tfunc\ttype\tflow\tsource\tsink\tclass\tuncertainty_kinds"); err != nil {
+	if _, err := fmt.Fprintln(w, "lang\tfixture\taxis\tvariant\tpair\tid\tfunc\ttype\tflow\tsource\tsink\tclass\tuncertainty_kinds\tcaveat_places\tdispatch_candidates"); err != nil {
 		return err
 	}
 	for _, r := range results {
@@ -139,8 +139,8 @@ func WriteAxesTSV(w io.Writer, results []axesResult) error {
 			return rows[i].ID < rows[j].ID
 		})
 		for _, x := range rows {
-			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Fixture), tsv(x.Axis), tsv(x.Variant), tsv(x.Pair),
-				tsv(x.ID), tsv(x.Func), tsv(x.Type), strconv.FormatBool(x.Flow), x.Source, x.Sink, x.Class, tsv(strings.Join(x.Kinds, ","))); err != nil {
+			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Fixture), tsv(x.Axis), tsv(x.Variant), tsv(x.Pair),
+				tsv(x.ID), tsv(x.Func), tsv(x.Type), strconv.FormatBool(x.Flow), x.Source, x.Sink, x.Class, tsv(strings.Join(x.Kinds, ",")), tsv(strings.Join(x.Places, ",")), tsv(strings.Join(x.Dispatch, ","))); err != nil {
 				return err
 			}
 		}

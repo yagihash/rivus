@@ -75,9 +75,9 @@ func TestSameByExpectedColumn(t *testing.T) {
 	}
 }
 
-// TestProgTSVAxisColumns: axis, also_axes and mixed_at are the last columns, so that the readers of the columns before them do not move.
+// TestProgTSVAxisColumns: axis, also_axes, mixed_at, caveat_places and dispatch_candidates are the last columns, so that the readers of the columns before them do not move.
 func TestProgTSVAxisColumns(t *testing.T) {
-	r := ProgRow{Row: Row{Lang: "dart", Truth: Truth{ID: "a--b--c", Func: "f", Type: "string", Axis: "field", AlsoAxes: []string{"lookup", "ctx"}, Source: Pos{"m.dart", 1, 2}, Sink: Pos{"e.dart", 3, 4}}, Class: UncertainFalsePositive, Mixed: []string{"k@m.dart:1:2"}}, Name: "p"}
+	r := ProgRow{Row: Row{Lang: "dart", Truth: Truth{ID: "a--b--c", Func: "f", Type: "string", Axis: "field", AlsoAxes: []string{"lookup", "ctx"}, Source: Pos{"m.dart", 1, 2}, Sink: Pos{"e.dart", 3, 4}}, Class: UncertainFalsePositive, Mixed: []string{"k@m.dart:1:2"}, Places: []string{"dynamic_dispatch@f@m.dart:1:2"}, Dispatch: []string{"f@m.dart:1:2=a|b"}}, Name: "p"}
 	var b bytes.Buffer
 	if err := WriteProgTSV(&b, []progResult{{Lang: "dart", Rows: []ProgRow{r}}}); err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestProgTSVAxisColumns(t *testing.T) {
 		t.Fatalf("%d columns in the header, %d in the row", len(head), len(row))
 	}
 	n := len(head)
-	if strings.Join(head[n-4:], ",") != "type,axis,also_axes,mixed_at" || strings.Join(row[n-3:], "|") != "field|lookup,ctx|k@m.dart:1:2" {
+	if strings.Join(head[n-6:], ",") != "type,axis,also_axes,mixed_at,caveat_places,dispatch_candidates" || strings.Join(row[n-5:], "|") != "field|lookup,ctx|k@m.dart:1:2|dynamic_dispatch@f@m.dart:1:2|f@m.dart:1:2=a|b" {
 		t.Errorf("header %v row %v", head, row)
 	}
 }

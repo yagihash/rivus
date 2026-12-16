@@ -84,6 +84,9 @@ type Row struct {
 	// Mixed: for a control that is reported, where the uncertainties of its findings stand ("<kind>@<place>", see Result.foundNotes): the place where rivus
 	// took the values for one. Empty for any other row.
 	Mixed []string
+	// Places and Dispatch: for a row that is reported, where the uncertainties of its findings stand ("<kind>@<function>@<place>") and the candidates of
+	// its dynamic dispatches ("<function>@<place>=<candidate>|..."), see Result.foundPlaces. They only describe the row: the class does not read them.
+	Places, Dispatch []string
 }
 
 // Kind is the kind of syntax of the fixture of the row.
@@ -98,7 +101,8 @@ func ClassifyAll(lang string, rows []Truth, res *Result) []Row {
 		if c == UncertainMiss && t.OnPath {
 			kinds = res.pathHits(t)
 		}
-		out = append(out, Row{Lang: lang, Truth: t, Class: c, LineOnly: (c == SilentMiss || c == UncertainMiss || c == ControlOK || c == ImplicitNotReported) && res.foundOnLines(t),
+		places, dispatch := res.foundPlaces(t)
+		out = append(out, Row{Places: places, Dispatch: dispatch, Lang: lang, Truth: t, Class: c, LineOnly: (c == SilentMiss || c == UncertainMiss || c == ControlOK || c == ImplicitNotReported) && res.foundOnLines(t),
 			Approx: c == UncertainMiss && !t.OnPath && res.approxFor(t.Func), Kinds: kinds, Mixed: mixed(t, c, res)})
 	}
 	return out
