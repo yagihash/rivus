@@ -69,9 +69,24 @@ pub fn slot_search() {
     sink_str(s.get("a")); // @sink(note-slot-search)
 }
 
-// a constant index names the element that the write by the same constant made, and its field is read exactly: no note
+// a Vec has no cell per constant index, so a field read by a constant index is any element's field too: the read has the note
 pub fn slot_const() {
     let mut xs = vec![Slot { k: "a", v: String::new() }];
     xs[0].v = source_str(); // @source(note-slot-const)
     sink_str(xs[0].v.clone()); // @sink(note-slot-const)
+}
+
+// the push writes the root cell, and the read of the element 1 finds it: which element it was is not told apart, so the note
+pub fn slot_push_two() {
+    let mut xs: Vec<Slot> = Vec::new();
+    xs.push(Slot { k: "a", v: source_str() }); // @source(note-slot-push-two)
+    xs.push(Slot { k: "b", v: String::new() });
+    sink_str(xs[1].v.clone()); // @sink(note-slot-push-two)
+}
+
+// the write by the index 0 and the read by the index 1 meet in the same cell: the note
+pub fn slot_const_other() {
+    let mut xs = vec![Slot { k: "a", v: String::new() }, Slot { k: "b", v: String::new() }];
+    xs[0].v = source_str(); // @source(note-slot-const-other)
+    sink_str(xs[1].v.clone()); // @sink(note-slot-const-other)
 }

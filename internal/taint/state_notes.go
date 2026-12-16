@@ -219,9 +219,9 @@ func hasNumericIdxSeg(p string) bool {
 }
 
 // indexModelCall is the call of an index that a model stands for whose result the value is (through copies, and through the fields of
-// the element it refers to: `xs[i].f`), or nil. A field of an element read by a constant index is not that call: it is exact.
+// the element it refers to: `xs[i].f`), or nil. A constant index is not an exception: a Vec has no cell per "[k]", so the cell a field
+// read finds cannot be told to belong to the element the index names.
 func indexModelCall(v *sg.Value) *sg.Instr {
-	viaField := false
 	for i := 0; i < 8 && v != nil && v.Instr != nil; i++ {
 		c := v.Instr
 		switch {
@@ -229,13 +229,8 @@ func indexModelCall(v *sg.Value) *sg.Instr {
 			v = c.Args[0]
 		case c.Op == ir.OpAddrOf && len(c.Args) == 1 && onlyFieldSteps(c.IR.Path):
 			// `xs[i].v`: the field of the element that the index call hands back a reference to
-			viaField = true
 			v = c.Args[0]
 		case c.Op == ir.OpCall && c.Callee != nil && (c.Callee.Symbol == symIndexModel || c.Callee.Symbol == symIndexMutModel):
-			if viaField && len(c.Args) > 1 && constKeySeg(throughCopies(c.Args[1])) != "" {
-				// `xs[0].f`: a constant index names the element that a write by the same constant made, and its field is exact
-				return nil
-			}
 			return c
 		default:
 			return nil
