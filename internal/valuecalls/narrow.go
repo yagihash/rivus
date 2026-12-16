@@ -1003,12 +1003,13 @@ func (t *trace) cell(f *ir.Func, form *irssa.Form, ref irssa.Ref, depth int) {
 
 // param follows a parameter to the arguments of its callers, when the callers are all known.
 func (t *trace) param(f *ir.Func, idx, depth int) {
-	t.paramWith(f, idx, depth, func(cfn *ir.Func, cf *irssa.Form, arg irssa.Ref, d int) { t.origins(cfn, arg, d) })
+	t.paramWith(f, idx, depth, false)
 }
 
-// paramWith is param with what is done to the argument of each caller: the function that the argument is (origins), or the
-// elements of the list that it is (elemsOf).
-func (t *trace) paramWith(f *ir.Func, idx, depth int, follow func(cfn *ir.Func, cf *irssa.Form, arg irssa.Ref, depth int)) {
+// paramWith is param with what is done to the argument of each caller: the function that the argument is (origins), or, with
+// elems, the elements of the list that it is (elemsOf). It is a flag and not a function value on purpose: a function value
+// passed here made the analysis of rivus by rivus (TestDeterministicDogfood) explode, since its callee set is every closure.
+func (t *trace) paramWith(f *ir.Func, idx, depth int, elems bool) {
 	n := t.n
 	var boxed []callSite
 	switch {
@@ -1070,7 +1071,11 @@ func (t *trace) paramWith(f *ir.Func, idx, depth int, follow func(cfn *ir.Func, 
 			t.stop(notUnknown)
 			return
 		}
-		follow(cfn, cf, cf.Operand(c.b, c.i, k), depth+1)
+		if elems {
+			t.elemsOf(cfn, cf, cf.Operand(c.b, c.i, k), depth+1)
+		} else {
+			t.origins(cfn, cf.Operand(c.b, c.i, k), depth+1)
+		}
 		if t.fail != "" {
 			return
 		}
