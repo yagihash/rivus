@@ -55,7 +55,7 @@ fn run_all(fs: &[Box<dyn Fn()>]) {
 }
 
 fn vuln3() { // @vuln
-    let v = m::src("clos-stored-vuln3"); // @source(clos-stored-vuln3) @miss(unmodeled_library_call) @ref(CLOSURE-IN-MEMORY,PARITY)
+    let v = m::src("clos-stored-vuln3"); // @source(clos-stored-vuln3) @ref(CLOSURE-IN-MEMORY,PARITY)
     let fs: Vec<Box<dyn Fn()>> = vec![Box::new(move || {
         m::sink_cmd(&v); // @sink(clos-stored-vuln3)
     })];

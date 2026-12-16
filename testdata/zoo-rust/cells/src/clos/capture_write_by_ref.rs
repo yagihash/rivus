@@ -43,7 +43,7 @@ fn vuln2() { // @vuln
 // vuln3: the variable of a loop is moved into each closure; the closures are called later.
 fn vuln3() { // @vuln
     let mut fs: Vec<Box<dyn Fn()>> = Vec::new();
-    for s in vec![m::src("clos-capture-write-by-ref-vuln3")] { // @source(clos-capture-write-by-ref-vuln3) @miss(unmodeled_library_call) @ref(FUNC-VALUE-MEMORY,PARITY)
+    for s in vec![m::src("clos-capture-write-by-ref-vuln3")] { // @source(clos-capture-write-by-ref-vuln3) @ref(FUNC-VALUE-MEMORY,PARITY)
         fs.push(Box::new(move || {
             m::sink_cmd(&s); // @sink(clos-capture-write-by-ref-vuln3)
         }));
