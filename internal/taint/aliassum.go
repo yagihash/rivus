@@ -26,6 +26,9 @@ type AliasOut struct {
 	Path  string
 	Param int
 	TPath string
+	// Held says that the cell holds a clone of the storage that the target is (`Rc::clone`): a write through either is a write through the
+	// other, which a caller records as siblings (sibCells) and not only as a pointer.
+	Held bool
 	// Global is the package variable that an aliasRetGlobal entry points to (Param is not used then).
 	Global *sg.Value
 }
@@ -94,6 +97,9 @@ func lessAliasOut(a, b AliasOut) bool {
 	if a.TPath != b.TPath {
 		return a.TPath < b.TPath
 	}
+	if a.Held != b.Held {
+		return !a.Held
+	}
 	switch {
 	case a.Global == nil || b.Global == nil:
 		return a.Global == nil && b.Global != nil
@@ -143,7 +149,7 @@ func (s *state) summaryAliases() []AliasOut {
 	if !isDartFunc(s.fn.ID) {
 		var out []AliasOut
 		if s.eng.prog.HasEnv {
-			out = append(s.retSummaryAliases(), s.rustSlotAliases()...)
+			out = append(append(s.retSummaryAliases(), s.rustSlotAliases()...), s.rustSiblingAliases()...)
 		} else {
 			out = s.capSummaryAliases()
 		}
@@ -192,6 +198,12 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 		}
 		argv := append(append([]*sg.Value(nil), in.Args...), bindings...)
 		for _, a := range sum.Aliases {
+			if a.Kind == aliasSibling {
+				if a.Index < len(in.Dsts) && s.addSiblings(Loc{own(in.Dsts[a.Index]), a.Path}, Loc{own(in.Dsts[a.Index]), a.TPath}) {
+					changed = true
+				}
+				continue
+			}
 			if a.Param >= len(argv) || argv[a.Param] == nil || a.Kind == aliasRet || a.Kind == aliasRetGlobal {
 				continue
 			}
@@ -234,6 +246,9 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 						return changed, false
 					}
 					if s.addAlias(sl, Loc{t.Root, t.Path + a.TPath}) {
+						changed = true
+					}
+					if a.Held && s.addSiblings(sl, Loc{t.Root, t.Path + a.TPath}) {
 						changed = true
 					}
 				}

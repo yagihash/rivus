@@ -145,3 +145,90 @@ pub fn rc_same_fn_before() {
     let u = Uow { tx: tx.clone() };
     sink(u.tx.borrow().n); // @sink(rc-field-sfb)
 }
+
+// Two clones of one Rc that a function made and returned in a struct: the cell of `repo.tx` and the cell of `w.tx` are siblings, and
+// the caller learns that from the summary of `open_world` (AliasOut), not from a clone it made itself.
+pub struct Repo {
+    tx: Rc<RefCell<Tx>>,
+}
+
+impl Repo {
+    fn new(tx: &Rc<RefCell<Tx>>) -> Repo {
+        Repo { tx: tx.clone() }
+    }
+    fn put(&mut self) {
+        self.tx.borrow_mut().n = source(); // @source(rc-sibling-ret)
+    }
+    fn put_other(&mut self) {
+        self.tx.borrow_mut().m = source();
+    }
+}
+
+pub struct World {
+    tx: Rc<RefCell<Tx>>,
+    repo: Repo,
+}
+
+fn open_world() -> World {
+    let tx = new_tx();
+    let repo = Repo::new(&tx);
+    World { tx, repo }
+}
+
+fn open_world_split() -> (World, Rc<RefCell<Tx>>) {
+    let tx = new_tx();
+    let repo = Repo::new(&tx);
+    let other = new_tx();
+    (World { tx: other.clone(), repo }, other)
+}
+
+pub struct Unit {
+    tx: Rc<RefCell<Tx>>,
+}
+
+impl Unit {
+    fn new(tx: &Rc<RefCell<Tx>>) -> Unit {
+        Unit { tx: tx.clone() }
+    }
+}
+
+impl Drop for Unit {
+    fn drop(&mut self) {
+        sink(self.tx.borrow().n); // @sink(rc-sibling-ret)
+    }
+}
+
+pub fn sibling_in_returned_struct() {
+    let mut w = open_world();
+    let _u = Unit::new(&w.tx);
+    w.repo.put();
+}
+
+pub struct UnitM {
+    tx: Rc<RefCell<Tx>>,
+}
+
+impl UnitM {
+    fn new(tx: &Rc<RefCell<Tx>>) -> UnitM {
+        UnitM { tx: tx.clone() }
+    }
+}
+
+impl Drop for UnitM {
+    fn drop(&mut self) {
+        sink(self.tx.borrow().m); // @sink(none)
+    }
+}
+
+pub fn sibling_returned_other_field() {
+    let mut w = open_world();
+    let _u = UnitM::new(&w.tx);
+    w.repo.put();
+}
+
+// the returned world's tx is another Rc than the repo's: the write does not reach it
+pub fn sibling_returned_not_shared() {
+    let (mut w, _o) = open_world_split();
+    let _u = Unit::new(&w.tx);
+    w.repo.put_other();
+}
