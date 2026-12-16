@@ -1,4 +1,5 @@
 mod assign_op;
+mod box_mut_field;
 mod container_note;
 mod coroutine;
 mod derive_clone;
@@ -163,6 +164,17 @@ fn main() {
     held_ref::push();
     held_ref::array_for();
     held_ref::boxed();
+    box_mut_field::boxed_struct();
+    box_mut_field::boxed_dyn();
+    box_mut_field::struct_in_variable();
+    box_mut_field::box_moved();
+    box_mut_field::boxed_other_variable_clean();
+    box_mut_field::boxed_other_field_clean();
+    box_mut_field::boxed_service_push();
+    box_mut_field::boxed_service_body_clean();
+    box_mut_field::boxed_service_log();
+    box_mut_field::class_of_note_clean();
+    box_mut_field::boxed_service_class_clean();
     held_ref::index_other_clean();
     held_ref::into_iter_other_clean();
     held_ref::store_index();

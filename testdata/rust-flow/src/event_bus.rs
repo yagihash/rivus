@@ -38,7 +38,7 @@ pub fn vec_macro_other_field() {
 
 pub fn box_new_other_field() {
     let b = Box::new(Event { topic: String::from("t"), text: source_str() });
-    sink_str(b.topic.clone()); // @sink(none) @fp
+    sink_str(b.topic.clone()); // @sink(none)
 }
 
 pub fn channel_other_field() {
