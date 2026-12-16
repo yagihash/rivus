@@ -1,6 +1,9 @@
 package taint
 
 import (
+	"cmp"
+	"slices"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -29,7 +32,30 @@ func (s *state) aliasHeld(d Loc) []Loc {
 			out = append(out, Loc{t.Root, t.Path + d.Path[len(slot.Path):]})
 		}
 	}
+	// ptrAlias is a map: the order of the cells decides which reason a read keeps when several alias cells hold the same element
+	// (the first found stays), so it is fixed here and the output does not change from run to run.
+	slices.SortFunc(out, cmpLoc)
 	return out
+}
+
+// cmpLoc orders cells by where their root was made, then by name, so that the order does not depend on the run.
+func cmpLoc(a, b Loc) int {
+	if c := cmpRootValue(a.Root.V, b.Root.V); c != 0 {
+		return c
+	}
+	return cmp.Or(cmp.Compare(a.Root.Idx, b.Root.Idx), cmp.Compare(a.Path, b.Path))
+}
+
+func cmpRootValue(a, b *sg.Value) int {
+	switch {
+	case a == b:
+		return 0
+	case a == nil:
+		return -1
+	case b == nil:
+		return 1
+	}
+	return cmp.Or(cmp.Compare(a.Pos.File, b.Pos.File), cmp.Compare(a.Pos.Offset, b.Pos.Offset), cmp.Compare(a.Name, b.Name), cmp.Compare(a.Index, b.Index))
 }
 
 func holdsAliasCall(s *state, targets map[Loc]struct{}) bool {
