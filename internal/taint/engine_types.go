@@ -142,6 +142,8 @@ type Engine struct {
 	// keyIdx are the searches that find an element of a slice by a key (keyindex.go), found once
 	keyIdxOnce sync.Once
 	keyIdx     *keyIndexes
+	keyedOnce  sync.Once
+	keyedEl    *keyedElems
 
 	// consts is what the program says of the constants its fields hold (fieldconsts.go)
 	constsOnce sync.Once

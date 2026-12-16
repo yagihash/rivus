@@ -431,8 +431,8 @@ func (s *state) indexKeySeg(in *sg.Instr) string {
 
 // appendKeySeg is the cell of the key of the element that an append adds (see appendKey), "" for any element.
 func (s *state) appendKeySeg(in *sg.Instr) string {
-	ki := s.eng.keyIndexes()
-	if ki == nil || !s.isGo || len(in.Args) != 2 || in.Args[1] == nil {
+	ki, ke := s.eng.keyIndexes(), s.eng.keyedElemsOf()
+	if (ki == nil && ke == nil) || !s.isGo || len(in.Args) != 2 || in.Args[1] == nil {
 		return ""
 	}
 	va := throughCopies(in.Args[1])
@@ -441,7 +441,13 @@ func (s *state) appendKeySeg(in *sg.Instr) string {
 	}
 	// the element type is the one of the literal: only the types that have a key field cost the scan of the function
 	typ := elemType(ir.TypeID(strings.TrimPrefix(string(elemType(va.Type)), "[1]")))
-	fields := ki.fields[typ]
+	var fields []string
+	if ki != nil {
+		fields = ki.fields[typ]
+	}
+	if ke != nil && len(fields) == 0 {
+		fields = ke.fields[typ] // the fields that a branch decides by a constant (keyedelem.go)
+	}
 	if len(fields) == 0 {
 		return ""
 	}

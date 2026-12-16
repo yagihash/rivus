@@ -183,6 +183,9 @@ func (s *state) transfer(in *sg.Instr) {
 		}
 		src := suffix(base, field)
 		al := s.aliasSuffix(in.Args[0], field)
+		if cells := s.keyedReadLocs(in); cells != nil {
+			src, al = cells, nil // the element of the key that a branch decided (keyedelem.go)
+		}
 		defer s.dropIncoming(in, src, al)() // as for a load (strongparam.go)
 		if s.order != nil {
 			s.order.readAt = in // as for a load (cellorder.go)
@@ -253,7 +256,11 @@ func (s *state) transfer(in *sg.Instr) {
 			}
 			// the value: a constant key that has a cell of its own (goir/mapelem.go) is written there, any other key to "[]"
 		}
-		s.store(in, s.elemLocs(in, base, pointerLike(in.Args[2])), in.Args[2], "", nil)
+		dst := s.keyedStoreLocs(in, base) // a literal element that has a constant key (keyedelem.go)
+		if dst == nil {
+			dst = s.elemLocs(in, base, pointerLike(in.Args[2]))
+		}
+		s.store(in, dst, in.Args[2], "", nil)
 
 	case ir.OpStore:
 		s.storeAlias(in, s.locs(in.Args[0]), in.Args[1], s.ptrAliasLocs(in.Args[0]))
