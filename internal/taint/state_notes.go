@@ -220,18 +220,37 @@ func hasNumericIdxSeg(p string) bool {
 
 // indexModelCall is the call of an index that a model stands for whose result the value is (through copies), or nil.
 func indexModelCall(v *sg.Value) *sg.Instr {
+	viaField := false
 	for i := 0; i < 8 && v != nil && v.Instr != nil; i++ {
 		c := v.Instr
 		switch {
 		case c.Op == ir.OpCopy && len(c.Args) == 1:
 			v = c.Args[0]
+		case c.Op == ir.OpAddrOf && len(c.Args) == 1 && onlyFieldSteps(c.IR.Path):
+			// `xs[i].v`: the field of the element that the index call hands back a reference to
+			viaField = true
+			v = c.Args[0]
 		case c.Op == ir.OpCall && c.Callee != nil && (c.Callee.Symbol == symIndexModel || c.Callee.Symbol == symIndexMutModel):
+			if viaField && len(c.Args) > 1 && constKeySeg(throughCopies(c.Args[1])) != "" {
+				// `xs[0].f`: a constant index names the element that a write by the same constant made, and its field is exact
+				return nil
+			}
 			return c
 		default:
 			return nil
 		}
 	}
 	return nil
+}
+
+// onlyFieldSteps reports whether a path names fields only (it has no index step, which would name another element).
+func onlyFieldSteps(path []ir.Step) bool {
+	for _, st := range path {
+		if st.Kind != ir.StepField {
+			return false
+		}
+	}
+	return len(path) > 0
 }
 
 const (
