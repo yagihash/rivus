@@ -30,6 +30,45 @@
 - `models`: 経路で何かを決めたモデル(source、sink、sanitizer、propagator)と、その `origin`(`human`、`llm` など)。`llm_influenced` は、LLM が決めたルールが 1 つでも入っているとき。
 - `fingerprint`、`id`: 同じ finding を、コードが動いても追うためのもの(`rivus resolve`、`references/graph.md`)。
 
+## 形を保たなかった要約(`-pass-stats` のときだけ)
+
+関数の要約を呼び出し側に当てるとき、要約の出力が、読んだものの形(どのフィールドか)を保たないことがある。そのとき見つけたものは、呼び出し側のセルの、フィールドを分けない全体に入る(flat な手)。形を保つ出力は、同じフィールドに入る。これは診断で、何を見つけるかには効かない。`-pass-stats` を付けたときだけ、次の 3 つが出る(付けないと出ない)。
+
+- `stats.flat_outputs`: 形を保たなかった、要約の結果と引数の出力の数を、原因ごとに数えた表(原因 → 数)。
+- finding の `flat_causes`: 経路の手のうち、形を保たなかった要約を当てた手の原因。重複は 1 つにまとめ、並べ替えてある。
+- 手(`paths[].steps[]`)の `flat`: その手が、形を保たなかった要約を当てたものであるときの、その原因。
+
+原因の値(コードの表 `internal/taint/flatcause.go` と同じ並び):
+
+| 値 | 言うこと |
+|---|---|
+| `not_param` | 要素が引数の一部でない(source が作ったものや、グローバル)。保つ呼び出し側の形がない |
+| `no_why` | 要素に、理由の記録がない |
+| `model` | モデルが決めた手を通った |
+| `unmodeled_call` | モデルのない呼び出しを通った |
+| `dynamic_call` | 動的な呼び出しを通った |
+| `pointer_alias` | ポインタの別名の近似を通った |
+| `closure` | クロージャを通った |
+| `go_only_condition` | Go だけで成り立つ条件(型の変換、コンテナ要素の注)が、この言語では成り立たなかった |
+| `other_note` | 上のどれでもない注が、手を単純な写しでなくした |
+| `operation` | 値への演算(連結、算術、比較)が要素を作った。保つフィールドがない |
+| `other_step` | 上のどれでもない手が、単純な写しでなくした |
+| `path_long` | 経路が長い |
+
+原因は、引数まで戻る道の最初の、単純な写しでない手のもの。flat な手は、読んだ手の原因を引き継ぐ。
+
+```sh example
+rivus analyze -rules rules.yaml -pass-stats ./cases/callbacks
+```
+
+出力の抜粋(finding の `flat_causes` と、手の `flat`):
+
+```json
+"stats": { "flat_outputs": { "model": 1, "operation": 2, "other_step": 1 } }
+"flat_causes": ["operation"]
+{ "desc": "call example.com/cases/cases/callbacks.Through$1", "flat": "operation" }
+```
+
 ## uncertainty
 
 どれも `kind`、`attributable_to`、`detail`、場所(`func`、`position`、`symbol`)を持つ。`attributable_to` は、解けなかった理由がだれのものか:
