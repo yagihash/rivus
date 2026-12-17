@@ -71,7 +71,7 @@ pub fn push_tuple_other_rc() {
     sink(seen.borrow().n); // @sink(none)
 }
 
-// The Vec is a field of a struct, filled by a method (`subscribe`). This is not found yet (investigation 00829-gentle-oriole): the write
+// The Vec is a field of a struct, filled by a method (`subscribe`). This is not found yet: the write
 // through the element is cut before the field of the pair, and taking a cut write for a write to the clone reports the other field of what
 // the original holds too (a false_positive in rivus-bench's eventbus). The sink is annotated none as a record of today's answer: when the
 // shape is found, it is a flow (written through the element, read through the original) and this annotation changes with it.
