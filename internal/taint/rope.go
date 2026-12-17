@@ -23,6 +23,8 @@ type stepRec struct {
 
 type stepRare struct {
 	notes []*Uncertainty
+	// flat is why the hop did not keep the shape of what it read (flatcause.go); only with -pass-stats.
+	flat flatCause
 }
 
 // newRec makes a record; notes may be nil or empty.
@@ -43,7 +45,11 @@ func (rec *stepRec) notes() []*Uncertainty {
 
 // step is the Step that the record stands for.
 func (rec *stepRec) step() Step {
-	return Step{Func: rec.Func, Desc: rec.Desc, pos: rec.pos.pos(), Model: rec.Model, Notes: rec.notes()}
+	st := Step{Func: rec.Func, Desc: rec.Desc, pos: rec.pos.pos(), Model: rec.Model, Notes: rec.notes()}
+	if rec.rare != nil {
+		st.Flat = rec.rare.flat.String()
+	}
+	return st
 }
 
 // leafNode is a leaf and its record in one allocation.

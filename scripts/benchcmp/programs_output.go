@@ -127,7 +127,7 @@ func countPrograms(results []progResult, calls bool) progJSON {
 // WriteProgTSV prints a line per flow row of the programs, with a header, in the order of language, program, id. shared is true for a row that does not
 // flow and whose places are those of a row that flows; cut is the first hop without an edge of a row that flows and was not detected.
 func WriteProgTSV(w io.Writer, results []progResult) error {
-	if _, err := fmt.Fprintln(w, "lang\tprog\tname\tid\tscenario\tsource_id\tsink_id\tfunc\tsource\tsink\tflow\timplicit\tclass\treason\tshared\thops\tcut\tuncertainty_kinds\ttype\taxis\talso_axes\tmixed_at\tcaveat_places\tdispatch_candidates\tdata_dependent"); err != nil {
+	if _, err := fmt.Fprintln(w, "lang\tprog\tname\tid\tscenario\tsource_id\tsink_id\tfunc\tsource\tsink\tflow\timplicit\tclass\treason\tshared\thops\tcut\tuncertainty_kinds\ttype\taxis\talso_axes\tmixed_at\tcaveat_places\tdispatch_candidates\tdata_dependent\tflat_causes"); err != nil {
 		return err
 	}
 	for _, r := range results {
@@ -139,9 +139,9 @@ func WriteProgTSV(w io.Writer, results []progResult) error {
 			return rows[i].ID < rows[j].ID
 		})
 		for _, x := range rows {
-			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Prog), tsv(x.Name), tsv(x.ID), tsv(x.Scenario),
+			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Prog), tsv(x.Name), tsv(x.ID), tsv(x.Scenario),
 				tsv(x.SourceID), tsv(x.SinkID), tsv(x.Func), x.Source, x.Sink, strconv.FormatBool(x.Flow), strconv.FormatBool(x.Implicit), x.Class, tsv(x.Reason),
-				strconv.FormatBool(x.Shared), x.Hops, tsv(x.Cut), tsv(strings.Join(x.Kinds, ",")), tsv(x.Type), tsv(x.Axis), tsv(strings.Join(x.AlsoAxes, ",")), tsv(strings.Join(x.Mixed, ",")), tsv(strings.Join(x.Places, entrySep)), tsv(strings.Join(x.Dispatch, entrySep)), strconv.FormatBool(x.DataDependent)); err != nil {
+				strconv.FormatBool(x.Shared), x.Hops, tsv(x.Cut), tsv(strings.Join(x.Kinds, ",")), tsv(x.Type), tsv(x.Axis), tsv(strings.Join(x.AlsoAxes, ",")), tsv(strings.Join(x.Mixed, ",")), tsv(strings.Join(x.Places, entrySep)), tsv(strings.Join(x.Dispatch, entrySep)), strconv.FormatBool(x.DataDependent), tsv(strings.Join(x.Flat, ","))); err != nil {
 				return err
 			}
 		}

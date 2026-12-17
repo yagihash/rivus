@@ -283,6 +283,12 @@ func (e *Engine) Run() *Result {
 			n += len(o.Elems)
 			for _, oe := range o.Elems {
 				steps += oe.Steps.len()
+				if e.opts.PassStats && (o.Kind == OutResult || o.Kind == OutParam) && !oe.KeepShape {
+					if st.FlatOutputs == nil {
+						st.FlatOutputs = map[string]int{}
+					}
+					st.FlatOutputs[oe.Flat.String()]++
+				}
 			}
 		}
 		st.SummaryElems += n

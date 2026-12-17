@@ -36,7 +36,7 @@ type why struct {
 	desc string
 	// flat: the hop is the application of a result or a parameter output of a summary that did not keep the shape of what it read (OutElem.KeepShape):
 	// what the element is at is not where the caller's cells had it (copiedOnly)
-	flat  bool
+	flat  flatCause
 	from  *ref
 	steps *rope // steps taken inside a callee, spliced in from its summary
 	// rare holds what few hops have (the notes, the model, the guards): a hop
@@ -220,6 +220,12 @@ func (s *state) stepsOf(w *why) *rope {
 		out = leaf(newRec(s.eng.funcID(w.fn), w.desc, w.pos, w.model(), w.notes()))
 	} else if len(w.notes()) > 0 {
 		out = leaf(newRec(s.eng.funcID(w.fn), w.desc, w.pos, nil, w.notes()))
+	}
+	if out != nil && w.flat != flatNone && s.eng.opts.PassStats {
+		if out.s.rare == nil {
+			out.s.rare = &stepRare{}
+		}
+		out.s.rare.flat = w.flat
 	}
 	return cat(out, w.steps)
 }

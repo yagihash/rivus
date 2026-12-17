@@ -23,6 +23,9 @@ type Finding struct {
 	// Places are the same uncertainties as "<kind>@<function>@<place>" (the function is empty when unknown); Dispatch are the ones of kind dynamic_dispatch as
 	// "<function>@<place>=<candidate>|<candidate>...": what a reader of rows.tsv counts the candidates of a dispatch from.
 	Places, Dispatch []string
+	// Flat are the causes of the hops of the path that apply a summary that did not keep the shape of what it read (finding.flat_causes of
+	// `rivus analyze -pass-stats`; internal/taint/flatcause.go). Empty: none, or the run did not ask.
+	Flat []string
 }
 
 // Uncertainty is what it reads of an uncertainty: the function it was found in (empty for one that belongs to no function body) and whether it
@@ -46,8 +49,9 @@ type Result struct {
 
 type resultJSON struct {
 	Findings []struct {
-		Source        posJSON `json:"source"`
-		Sink          posJSON `json:"sink"`
+		Source        posJSON  `json:"source"`
+		Sink          posJSON  `json:"sink"`
+		FlatCauses    []string `json:"flat_causes"`
 		Uncertainties []struct {
 			Kind       string   `json:"kind"`
 			Func       string   `json:"func"`
@@ -120,7 +124,7 @@ func ParseResult(r io.Reader, src *Source) (*Result, error) {
 	}
 	res := &Result{src: src}
 	for _, f := range j.Findings {
-		fd := Finding{Source: src.normalize(f.Source.pos()), Sink: src.normalize(f.Sink.pos())}
+		fd := Finding{Source: src.normalize(f.Source.pos()), Sink: src.normalize(f.Sink.pos()), Flat: f.FlatCauses}
 		for _, u := range f.Uncertainties {
 			fd.Kinds = append(fd.Kinds, u.Kind)
 			if u.Position.Line > 0 {
@@ -331,6 +335,24 @@ func (r *Result) foundNotes(t Truth) []string {
 	for _, f := range r.Findings {
 		if r.same(f.Source, t.Source) && r.same(f.Sink, t.Sink) {
 			for _, n := range f.Notes {
+				if !seen[n] {
+					seen[n] = true
+					out = append(out, n)
+				}
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// foundFlat gives the flat causes (Finding.Flat, sorted, each once) of the findings that report the pair of places of the row.
+func (r *Result) foundFlat(t Truth) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, f := range r.Findings {
+		if r.same(f.Source, t.Source) && r.same(f.Sink, t.Sink) {
+			for _, n := range f.Flat {
 				if !seen[n] {
 					seen[n] = true
 					out = append(out, n)

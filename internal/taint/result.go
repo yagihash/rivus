@@ -192,6 +192,9 @@ type Step struct {
 	ReferenceNotes []*Uncertainty `json:"reference_notes,omitempty"`
 	// Model is set when a model decided this hop.
 	Model *ModelRef `json:"model,omitempty"`
+	// Flat names why the hop is the application of a summary that did not keep the shape of what it read (flatcause.go). Only
+	// with -pass-stats; the findings are the same.
+	Flat string `json:"flat,omitempty"`
 
 	pos ir.Pos
 }
@@ -255,6 +258,9 @@ type Finding struct {
 	// ReferenceNotes are the notes on the path that say something but do not decide whether the flow is there (the order of
 	// the execution: referenceNote). Confidence is decided by Uncertainties alone.
 	ReferenceNotes []*Uncertainty `json:"reference_notes,omitempty"`
+	// FlatCauses are the causes (flatcause.go) of the hops of the path that apply a summary that did not keep the shape of what it
+	// read, each once. Only with -pass-stats; the findings are the same.
+	FlatCauses []string `json:"flat_causes,omitempty"`
 	// PathSteps is the number of steps of the (shortest) path shown. The
 	// longer a path, the more of its hops can be a guess; this is a fact for
 	// ranking, not a verdict.
