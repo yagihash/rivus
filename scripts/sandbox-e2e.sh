@@ -15,7 +15,7 @@ set -euo pipefail
 
 RIVUS=${1:?usage: sandbox-e2e.sh <path of rivus>}
 : "${RIVUS_RUST_DATA_DIR:?RIVUS_RUST_DATA_DIR must name the directory that rivus setup rust prepared}"
-RIVUS=$(cd "$(dirname "$RIVUS")" && pwd)/$(basename "$RIVUS")
+RIVUS=$(CDPATH= cd -- "$(dirname "$RIVUS")" >/dev/null && pwd)/$(basename "$RIVUS")
 
 ROOT=$(mktemp -d)
 LISTENER_PID=""
