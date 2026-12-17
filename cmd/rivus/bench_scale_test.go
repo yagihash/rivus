@@ -29,7 +29,7 @@ import (
 // what a commit shows). -workers is fixed: R-43 makes summary_elems depend on it, and the ring
 // profile keeps both numbers, so that the day it is fixed the two files become one.
 func TestScaleSynth(t *testing.T) {
-	// It runs under -short too (about 13 seconds): a change to the engine that blows up a summary has to be seen
+	// It runs under -short too (tens of seconds, and every row added to the table adds to it): a change to the engine that blows up a summary has to be seen
 	// in the pull request, not on main after the merge.
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
