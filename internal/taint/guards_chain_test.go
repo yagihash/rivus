@@ -34,7 +34,7 @@ func chainOf(s *state, e Elem, guards []*Guard, marked []bool) []Loc {
 func guardAt(block int, pol bool) *Guard { return &Guard{Func: "f", block: block, Polarity: pol} }
 
 func newChainState() *state {
-	return &state{eng: &Engine{opts: DefaultOptions()}, cells: map[Root]map[string]Set{}}
+	return &state{eng: &Engine{opts: DefaultOptions()}, cells: map[Root]map[string]Set{}, guarded: true}
 }
 
 func guardKeys(gs []Guard) map[string]bool {

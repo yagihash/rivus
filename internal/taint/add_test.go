@@ -61,7 +61,7 @@ func TestAddAndItsLookAheadsAgree(t *testing.T) {
 			l := Loc{sc.root, sc.path}
 			from := ref{Loc{Root{str, -1}, "/src"}, sc.e}
 			fresh := func() *state {
-				s := &state{eng: &Engine{opts: DefaultOptions()}, cells: map[Root]map[string]Set{}}
+				s := &state{eng: &Engine{opts: DefaultOptions()}, cells: map[Root]map[string]Set{}, guarded: true}
 				sc.setup(s, l)
 				return s
 			}

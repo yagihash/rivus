@@ -370,9 +370,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				}
 				if len(extra) > 0 {
 					w.setGuards(extra)
+					s.guarded = true
 				}
 				if len(oe.Guards) > 0 {
 					w.setCallee(oe.Guards, info)
+					s.guarded = true
 				}
 				if o.standsForMerged(oe) {
 					if widenedNotes == nil {

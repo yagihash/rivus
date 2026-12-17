@@ -195,6 +195,7 @@ func (s *state) whyGuarded(in *sg.Instr, kind string, gs []Guard) func(f found) 
 	return func(f found) *why {
 		w := base(f)
 		w.setGuards(gs)
+		s.guarded = s.guarded || len(gs) > 0
 		return w
 	}
 }
