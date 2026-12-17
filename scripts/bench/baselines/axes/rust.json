@@ -594,6 +594,87 @@
         "control_ok": 2
       }
     },
+    "index--param-first-elem": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--param-first-fld": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 2,
+        "control_ok": 0
+      }
+    },
+    "index--param-for-elem": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--param-for-fld-lit": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--param-for-fld-vec": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--param-get-elem": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--param-get-fld": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--param-next-elem": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "index--param-next-fld": {
+      "flow": {
+        "silent_miss": 2,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
     "lookup--constkey": {
       "flow": {
         "silent_miss": 0,
