@@ -172,8 +172,8 @@
     "metric": "control_ok",
     "from": 3,
     "to": 2,
-    "pr": 1507,
-    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+    "pr": 1508,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1508"
   },
   {
     "file": "programs/go.json",
@@ -183,8 +183,8 @@
     "metric": "control_ok",
     "from": 3,
     "to": 2,
-    "pr": 1507,
-    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+    "pr": 1508,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1508"
   },
   {
     "file": "programs/go.json",
@@ -194,8 +194,8 @@
     "metric": "control_ok",
     "from": 11,
     "to": 10,
-    "pr": 1507,
-    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+    "pr": 1508,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1508"
   },
   {
     "file": "programs/go.json",
@@ -205,8 +205,8 @@
     "metric": "control_ok",
     "from": 10,
     "to": 9,
-    "pr": 1507,
-    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+    "pr": 1508,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1508"
   },
   {
     "file": "programs/go.json",
@@ -216,8 +216,8 @@
     "metric": "control_ok",
     "from": 2,
     "to": 0,
-    "pr": 1507,
-    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+    "pr": 1508,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1508"
   },
   {
     "file": "programs/dart.json",
@@ -227,8 +227,8 @@
     "metric": "control_ok",
     "from": 11,
     "to": 10,
-    "pr": 1507,
-    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+    "pr": 1508,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1508"
   },
   {
     "file": "programs/dart.json",
@@ -238,8 +238,8 @@
     "metric": "control_ok",
     "from": 10,
     "to": 9,
-    "pr": 1507,
-    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+    "pr": 1508,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1508"
   },
   {
     "file": "programs/dart.json",
@@ -249,8 +249,8 @@
     "metric": "control_ok",
     "from": 2,
     "to": 0,
-    "pr": 1507,
-    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+    "pr": 1508,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1508"
   },
   {
     "file": "programs/rust.json",
@@ -260,8 +260,8 @@
     "metric": "control_ok",
     "from": 50,
     "to": 42,
-    "pr": 1507,
-    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+    "pr": 1508,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1508"
   },
   {
     "file": "programs/rust.json",
@@ -271,8 +271,8 @@
     "metric": "control_ok",
     "from": 48,
     "to": 42,
-    "pr": 1507,
-    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+    "pr": 1508,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1508"
   },
   {
     "file": "programs/rust.json",
@@ -282,7 +282,7 @@
     "metric": "control_ok",
     "from": 2,
     "to": 0,
-    "pr": 1507,
-    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+    "pr": 1508,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1508"
   }
 ]
