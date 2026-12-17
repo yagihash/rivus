@@ -21,6 +21,7 @@ func fakeToolchain(t *testing.T, targets ...string) string {
 		if err := os.MkdirAll(filepath.Join(tc, "lib", "rustlib", tg, "lib"), 0o755); err != nil {
 			t.Fatal(err)
 		}
+		os.WriteFile(filepath.Join(tc, "lib", "rustlib", tg, "lib", "libcore.rlib"), nil, 0o644)
 	}
 	if err := os.MkdirAll(filepath.Join(tc, "lib"), 0o755); err != nil {
 		t.Fatal(err)
@@ -103,19 +104,89 @@ func TestToolchainErrorIsNotAMismatchOfSource(t *testing.T) {
 
 func TestRustFailureHint(t *testing.T) {
 	cc := "error occurred in cc-rs: failed to find tool \"x86_64-linux-gnu-gcc\": No such file or directory (os error 2)\nrivus-rust: cargo check failed (exit status: 101): the code has to compile"
-	h := rustFailureHint(cc)
+	h := rustFailureHint("extract", defaultRustTarget, cc)
 	for _, want := range []string{"x86_64-linux-gnu-gcc", "RIVUS_RUST_TARGET=", "-isolation-env", "not an error of the code"} {
 		if !strings.Contains(h, want) {
 			t.Errorf("hint lacks %q: %s", want, h)
 		}
 	}
-	if h := rustFailureHint("ToolNotFound: cc"); h == "" {
+	if h := rustFailureHint("extract", defaultRustTarget, "ToolNotFound: cc"); h == "" {
 		t.Error("ToolNotFound has a hint")
 	}
-	if h := rustFailureHint("error[E0308]: mismatched types"); h != "" {
+	if h := rustFailureHint("extract", defaultRustTarget, "error[E0308]: mismatched types"); h != "" {
 		t.Errorf("an error of the code has no hint: %s", h)
 	}
-	if h := rustFailureHint("failed to find tool \"x\x1b[31m\""); strings.Contains(h, "\x1b") {
+	if h := rustFailureHint("extract", defaultRustTarget, "failed to find tool \"x\x1b[31m\""); strings.Contains(h, "\x1b") {
 		t.Errorf("a control character got into the hint: %q", h)
+	}
+}
+
+// The words of the hint depend on the stage that failed and the target that was chosen; the words about the toolchain depend on the name of its directory.
+func TestRustFailureHintByStageAndTarget(t *testing.T) {
+	cc := "failed to find tool \"cc\""
+	host := hostRustTarget()
+	if host == "" {
+		t.Skip("no target for this machine")
+	}
+	tests := []struct {
+		name, stage, target string
+		has, lacks          []string
+	}{
+		{"fetch has no hint", "fetch", defaultRustTarget, nil, []string{"rivus:"}},
+		{"default target", "extract", defaultRustTarget, []string{"(" + defaultRustTarget + ")", "RIVUS_RUST_TARGET=" + host}, nil},
+		{"another target", "extract", "aarch64-pc-windows-msvc", []string{"(aarch64-pc-windows-msvc)"}, []string{"by default"}},
+		{"host target already", "extract", host, []string{"(" + host + ")", "already the one of this machine"}, []string{"set RIVUS_RUST_TARGET="}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := rustFailureHint(tt.stage, tt.target, cc)
+			for _, w := range tt.has {
+				if !strings.Contains(h, w) {
+					t.Errorf("lacks %q: %s", w, h)
+				}
+			}
+			for _, w := range tt.lacks {
+				if strings.Contains(h, w) {
+					t.Errorf("has %q: %s", w, h)
+				}
+			}
+		})
+	}
+}
+
+// A toolchain directory that is not named like the pinned toolchain is not sent to `rustup target add --toolchain <pinned>`; and a rust-std
+// directory with nothing in it is not a rust-std.
+func TestToolchainMessageByDirectoryName(t *testing.T) {
+	pinned := fakeToolchain(t)
+	linked := filepath.Join(t.TempDir(), "rustup", "toolchains", "mylink")
+	os.MkdirAll(filepath.Join(linked, "lib", "rustlib", defaultRustTarget, "lib"), 0o755) // empty
+	tests := []struct {
+		name, tc string
+		has      []string
+		lacks    []string
+	}{
+		{"pinned name", pinned, []string{"rustup target add " + defaultRustTarget + " --toolchain " + pinnedToolchain}, []string{"is not named like"}},
+		{"another name", linked, []string{"is not named like the pinned toolchain", "with the tool that made it"}, []string{"rustup target add " + defaultRustTarget + " --toolchain"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := checkToolchainTarget(tt.tc, defaultRustTarget)
+			if err == nil {
+				t.Fatal("no rust-std there: must be an error")
+			}
+			for _, w := range tt.has {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("lacks %q: %v", w, err)
+				}
+			}
+			for _, w := range tt.lacks {
+				if strings.Contains(err.Error(), w) {
+					t.Errorf("has %q: %v", w, err)
+				}
+			}
+		})
+	}
+	if rustupTargetAddCmd("rustup", linked, defaultRustTarget) != nil {
+		t.Error("no command for a toolchain that is not the pinned one")
 	}
 }
