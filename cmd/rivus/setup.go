@@ -74,6 +74,9 @@ func runSetupRust(argv []string) error {
 			return fmt.Errorf("the toolchain %s has no rust-std of %s, which the extraction needs, and rustup is not there to add it (%v): %s", tc, defaultRustTarget, lerr, rustupTargetAdd(tc, defaultRustTarget))
 		}
 		fmt.Fprintf(os.Stderr, "rivus: the toolchain %s has no rust-std of %s, which the extraction needs: %s\n", tc, defaultRustTarget, rustupTargetAdd(tc, defaultRustTarget))
+		if !isPinnedToolchainDir(tc) {
+			return fmt.Errorf("not added: rustup cannot add it to this toolchain")
+		}
 		if !*yes && !confirm("add it now? [y/N] ") {
 			return fmt.Errorf("not added: run rivus setup rust again with -y when you want it")
 		}

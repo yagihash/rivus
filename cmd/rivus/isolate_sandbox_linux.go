@@ -318,7 +318,7 @@ func (o *isolationOpts) sandboxResult(stage string, res *sandbox.Result, err err
 			tail = tail[len(tail)-4096:]
 		}
 		tail = sanitizeForTerminal([]byte(tail)) // SBX-4
-		return fmt.Errorf("the %s stage under the sandbox failed (exit %d)\n%s%s", stage, res.ExitCode, tail, rustFailureHint(string(res.Stderr)))
+		return fmt.Errorf("the %s stage under the sandbox failed (exit %d)\n%s%s", stage, res.ExitCode, tail, rustFailureHint(stage, rustTargetOf(o.env), string(res.Stderr)))
 	}
 	return nil
 }
