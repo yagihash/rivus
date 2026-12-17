@@ -42,4 +42,9 @@ want "  maxC  internal/valuecalls/v.go:3"
 want "   252  Huge  internal/taint/a.go"
 rm -rf "$t/internal"
 scripts/taint-debt.sh >/dev/null 2>&1 || die "taint-debt.sh fails on the repository: the list of special parts does not match the files"
+# CDPATH with a directory "scripts" in it: `cd scripts/..` would search it, print where it went and pick that directory as the root.
+mkdir -p "$t/cdp/scripts/sub"
+plain=$(scripts/taint-debt.sh 2>/dev/null)
+cd_out=$(CDPATH=$t/cdp scripts/taint-debt.sh 2>/dev/null) || die "taint-debt.sh failed with CDPATH set"
+[ "$plain" = "$cd_out" ] || die "with CDPATH set the output differs: $cd_out"
 echo "taint-debt_test.sh: ok"

@@ -34,7 +34,7 @@ esac
   exit 2
 }
 
-root=$(cd "${RIVUS_SPLIT_CHECK_ROOT:-$(dirname "$0")/..}" && pwd -P)
+root=$(CDPATH= cd -- "${RIVUS_SPLIT_CHECK_ROOT:-$(dirname "$0")/..}" >/dev/null && pwd -P)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/split-check.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 
