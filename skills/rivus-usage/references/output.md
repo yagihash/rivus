@@ -53,7 +53,7 @@
 | `dynamic_dispatch` | mixed | 呼び出し先が実行時に決まる(候補が 0 件のときは rivus)。候補が 1 件で決まっているものは、finding と経路には出さない |
 | `assumed_call` | mixed | 呼ばれる所の見えないクロージャを、作った所で呼ばれたものとして扱った |
 | `unresolved_callee` | mixed | 関数値の呼び出し先が実行時に決まり、候補を絞れなかった |
-| `concurrency` | mixed | 実行順序に依存する所(goroutine、channel、コールバック)で、順序は扱っていない(`uncertainties` でなく `reference_notes` に出る) |
+| `concurrency` | mixed | 実行順序に依存する所(goroutine、channel、コールバック)で、順序は扱っていない。経路の手では `reference_notes` に出る。全体の `uncertainties` には、「この関数が作ったオブジェクトのセルを sink が読むが、そこにまだ何も入っておらず、後の呼び出し側が入れるものへ summary が sink を運べない」読みが出る(`detail` に `holds nothing yet`) |
 | `unmodeled_library_call` | rivus | ライブラリの呼び出しにモデルがなく、汚染がどう通るか知らない |
 | `dependency_body_unread` | rivus | モデルのある interface の候補に、本体を読んでいない依存の関数がある |
 | `project_body_unread` | rivus | プロジェクトの関数の本体を extractor が読めなかった |
@@ -70,7 +70,7 @@
 | `field_imprecision`、`field_unresolved`、`named_unresolved` | rivus | フィールドや名前つきの引数で指した sink の、指し方が合わなかった |
 | `global_holds_nothing` | rivus | 何も保持しないとルールが宣言した変数に、汚染を書いた関数がある |
 
-`access_path_truncated`、`container_element_imprecision`、`pointer_alias`、`global_var`、`char_transform` は、経路の手にだけ付き、全体の `uncertainties` には出ない(`concurrency` は経路の手の `reference_notes` にだけ出る)。
+`access_path_truncated`、`container_element_imprecision`、`pointer_alias`、`global_var`、`char_transform` は、経路の手にだけ付き、全体の `uncertainties` には出ない。`concurrency` は、経路の手では `reference_notes` に出て、全体の `uncertainties` には、未充填の読み(上の表)の分だけ出る。
 
 ## 参考の情報(`reference_notes`)
 
