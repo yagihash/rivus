@@ -334,16 +334,18 @@ func TestSelfAnalysisConverges(t *testing.T) {
 }
 
 // statsShown lists the stats fields shown when the self-analysis does not converge, with what an
-// absent one means. The omitempty fields are absent when zero (a number) or empty (a string);
-// largest_summary is the name of a function, so absent is "" and not 0.
+// absent one means. Two kinds: the omitempty fields (largest_summary, largest_summary_elems,
+// out_widened_outputs) are absent when zero (a number) or empty (a string; largest_summary is the
+// name of a function, so absent is "" and not 0); the others (passes, summary_elems,
+// summary_steps, budget_exhausted) are not omitempty, so absent is not expected and says so.
 var statsShown = []struct{ key, absent string }{
-	{"passes", "0 (no output: omitted when zero)"},
-	{"summary_elems", "0 (no output: omitted when zero)"},
+	{"passes", "(absent: not omitempty, the output lacks it)"},
+	{"summary_elems", "(absent: not omitempty, the output lacks it)"},
 	{"largest_summary", `"" (no output: omitted when empty)`},
 	{"largest_summary_elems", "0 (no output: omitted when zero)"},
-	{"summary_steps", "0 (no output: omitted when zero)"},
+	{"summary_steps", "(absent: not omitempty, the output lacks it)"},
 	{"out_widened_outputs", "0 (no output: omitted when zero)"},
-	{"budget_exhausted", "0 (no output: omitted when zero)"},
+	{"budget_exhausted", "(absent: not omitempty, the output lacks it)"},
 }
 
 func showStats(stats map[string]any) string {
@@ -362,18 +364,21 @@ func TestShowStats(t *testing.T) {
 	got := showStats(map[string]any{"passes": 3.0, "largest_summary": "pkg.F"})
 	want := strings.Join([]string{
 		"passes=3",
-		"summary_elems=0 (no output: omitted when zero)",
+		"summary_elems=(absent: not omitempty, the output lacks it)",
 		"largest_summary=pkg.F",
 		"largest_summary_elems=0 (no output: omitted when zero)",
-		"summary_steps=0 (no output: omitted when zero)",
+		"summary_steps=(absent: not omitempty, the output lacks it)",
 		"out_widened_outputs=0 (no output: omitted when zero)",
-		"budget_exhausted=0 (no output: omitted when zero)",
+		"budget_exhausted=(absent: not omitempty, the output lacks it)",
 	}, "\n")
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 	if got := showStats(map[string]any{}); !strings.Contains(got, `largest_summary="" (no output: omitted when empty)`) {
 		t.Errorf("absent largest_summary must show as empty:\n%s", got)
+	}
+	if got := showStats(map[string]any{}); !strings.Contains(got, "passes="+"(absent: not omitempty, the output lacks it)") {
+		t.Errorf("absent passes (not omitempty) must say the output lacks it:\n%s", got)
 	}
 }
 
