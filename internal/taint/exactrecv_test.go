@@ -6,7 +6,8 @@ import (
 )
 
 // A call through an interface whose receiver the function made from a value of one concrete type goes to that type's
-// method for certain: the flow has no dynamic_dispatch. Where the shape of the function does not say so, the note stays
+// method for certain: the flow has no dynamic_dispatch. Where the shape of the function does not say so, the note stays (when the call has
+// more than one candidate: with one, the note is not told at all)
 // (testdata/go/cases/exactrecv).
 func TestExactReceiverHasNoDispatch(t *testing.T) {
 	checkCase(t, "exactrecv")
@@ -14,7 +15,9 @@ func TestExactReceiverHasNoDispatch(t *testing.T) {
 	tag := regexp.MustCompile(`@source\(([a-z_]+)\)`)
 	want := map[string]bool{ // tag -> the flow carries dynamic_dispatch
 		"exact_lit": false, "exact_ptr": false, "exact_conv": false, "exact_phi": false, "exact_assert": false,
-		"kept_param": true, "kept_phi": true, "kept_field": true, "kept_closure": true, "kept_pointer": true, "kept_assert": true,
+		"kept_phi": true, "kept_closure": true, "kept_pointer": true,
+		// the shape does not say the type, but the program has one implementation: the call has one candidate, which the output does not tell
+		"kept_param": false, "kept_field": false, "kept_assert": false,
 	}
 	seen := map[string]bool{}
 	for _, f := range res.Findings {

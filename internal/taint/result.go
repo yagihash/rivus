@@ -187,6 +187,9 @@ type Step struct {
 	Snippet  string         `json:"snippet,omitempty"`
 	Desc     string         `json:"desc"`
 	Notes    []*Uncertainty `json:"notes,omitempty"`
+	// ReferenceNotes are the notes of the hop that do not decide whether the flow is there (referenceNote): told apart from
+	// Notes so that a reader weighs only Notes.
+	ReferenceNotes []*Uncertainty `json:"reference_notes,omitempty"`
 	// Model is set when a model decided this hop.
 	Model *ModelRef `json:"model,omitempty"`
 
@@ -249,6 +252,9 @@ type Finding struct {
 	// Uncertainties lists everything on the path that rivus could not
 	// resolve; it is the part a reviewer should look at first.
 	Uncertainties []*Uncertainty `json:"uncertainties,omitempty"`
+	// ReferenceNotes are the notes on the path that say something but do not decide whether the flow is there (the order of
+	// the execution: referenceNote). Confidence is decided by Uncertainties alone.
+	ReferenceNotes []*Uncertainty `json:"reference_notes,omitempty"`
 	// PathSteps is the number of steps of the (shortest) path shown. The
 	// longer a path, the more of its hops can be a guess; this is a fact for
 	// ranking, not a verdict.

@@ -37,7 +37,7 @@ type seqKeeper struct {
 }
 
 // keepSeqNotes returns the steps with the notes of the order that cannot matter taken off (a copy of the notes: they are
-// shared with the other paths).
+// shared with the other paths), and with the notes told apart that do not decide the flow (splitNotes).
 func (e *Engine) keepSeqNotes(steps []Step) []Step {
 	k := seqKeeper{eng: e}
 	for i := range steps {
@@ -57,6 +57,7 @@ func (e *Engine) keepSeqNotes(steps []Step) []Step {
 		if out != nil {
 			steps[i].Notes = out
 		}
+		steps[i].Notes, steps[i].ReferenceNotes = splitNotes(steps[i].Notes)
 	}
 	return steps
 }

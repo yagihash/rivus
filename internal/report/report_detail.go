@@ -49,6 +49,12 @@ func (r *Report) WithDetail(level string) (*Report, error) {
 				cu.Snippet = ""
 				c.Uncertainties = append(c.Uncertainties, &cu)
 			}
+			c.ReferenceNotes = nil
+			for _, u := range f.ReferenceNotes {
+				cu := *u
+				cu.Snippet = ""
+				c.ReferenceNotes = append(c.ReferenceNotes, &cu)
+			}
 			out.Findings[i] = &c
 		}
 		return &out, nil

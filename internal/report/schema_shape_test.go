@@ -24,14 +24,15 @@ import (
 // Not in the hash: the keys of the maps whose keys are free (the names are data, not a shape), and the wording of detail and of the other
 // texts (the content, not the shape).
 var resultShapes = map[string]string{
-	"rivus.result/2": "615e46909f944ce9521908ce6a6a6bdcd1befbee027e28ca59ef759d23cdfc9c",
-	"rivus.result/3": "cca52e17fe7a7fe820adabfeb4a99059f67f0553f940d16dec0e14c514c218da",
-	"rivus.result/4": "9036c751e7b5aa8d9449e893f3927134a8340b5888728f2e61ad8c82e23d6fa2",
-	"rivus.result/5": "b23fca971b5847edc3c837f563887d8b33a1a9771c9699f94c6b7295c071f069",
-	"rivus.result/6": "7832a643ed1850ed5981b5a3f9d08493a8668f0da23665235010e51a15e4bb10",
-	"rivus.result/7": "7cc41b369105ce2082fab465c33048c131c6ec428fe1c821085c926443946ecc",
-	"rivus.result/8": "715550d28ad6bb397af4b22797a828b233e90d7e69e452e2ba4a9875972f21d9",
-	"rivus.result/9": "9134c510981bfa75867fdf60c0e9409161ef198a527be08f9007abcba459d4e0",
+	"rivus.result/2":  "615e46909f944ce9521908ce6a6a6bdcd1befbee027e28ca59ef759d23cdfc9c",
+	"rivus.result/3":  "cca52e17fe7a7fe820adabfeb4a99059f67f0553f940d16dec0e14c514c218da",
+	"rivus.result/4":  "9036c751e7b5aa8d9449e893f3927134a8340b5888728f2e61ad8c82e23d6fa2",
+	"rivus.result/5":  "b23fca971b5847edc3c837f563887d8b33a1a9771c9699f94c6b7295c071f069",
+	"rivus.result/6":  "7832a643ed1850ed5981b5a3f9d08493a8668f0da23665235010e51a15e4bb10",
+	"rivus.result/7":  "7cc41b369105ce2082fab465c33048c131c6ec428fe1c821085c926443946ecc",
+	"rivus.result/8":  "715550d28ad6bb397af4b22797a828b233e90d7e69e452e2ba4a9875972f21d9",
+	"rivus.result/9":  "9134c510981bfa75867fdf60c0e9409161ef198a527be08f9007abcba459d4e0",
+	"rivus.result/10": "09495247cf69ebaa077eee0e968d2e604e0e82f47606090c3703148d18c8ba1f",
 }
 
 // resultShape describes, for every type that the result reaches from a Report, the keys that are written to the JSON and their types, and the

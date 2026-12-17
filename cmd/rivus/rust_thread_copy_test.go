@@ -53,7 +53,7 @@ func TestRustThreadCopyNote(t *testing.T) {
 		if i := strings.Index(name, "::"); i >= 0 {
 			name = name[:i]
 		}
-		for _, u := range f.Uncertainties {
+		for _, u := range f.ReferenceNotes { // concurrency is a reference note
 			if u.Kind == "concurrency" {
 				note[name] = true
 			}

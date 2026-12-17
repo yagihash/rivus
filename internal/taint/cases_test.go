@@ -171,23 +171,34 @@ func TestUnmodeledCallIsRecordedOnThePath(t *testing.T) {
 	t.Fatal("finding not found")
 }
 
-func TestDispatchIsRecordedWithCandidates(t *testing.T) {
+// A call through an interface that has one candidate is settled: the finding and its path carry no dynamic_dispatch for it.
+func TestDispatchWithOneCandidateIsNotTold(t *testing.T) {
 	res, _ := runCase(t, "inter")
+	found := false
 	for _, f := range res.Findings {
 		if f.Sink.Snippet != "lib.Sink(s) // @sink(disp)" {
 			continue
 		}
-		for _, u := range f.Uncertainties {
+		found = true
+		for _, u := range append(append([]*Uncertainty(nil), f.Uncertainties...), f.ReferenceNotes...) {
 			if u.Kind == KindDynamicDispatch {
-				if len(u.Candidates) != 1 || u.AttributableTo != AttributableMixed {
-					t.Errorf("unexpected uncertainty: %+v", u)
-				}
-				return
+				t.Errorf("a call with one candidate is told: %+v", u)
 			}
 		}
-		t.Fatalf("no dynamic_dispatch uncertainty: %+v", f.Uncertainties)
+		for _, st := range f.Paths[0].StepList() {
+			for _, u := range append(append([]*Uncertainty(nil), st.Notes...), st.ReferenceNotes...) {
+				if u.Kind == KindDynamicDispatch {
+					t.Errorf("a hop with one candidate is told: %+v", u)
+				}
+			}
+		}
+		if f.Confidence != ConfidenceClear {
+			t.Errorf("confidence = %s, want %s (%+v)", f.Confidence, ConfidenceClear, f.Uncertainties)
+		}
 	}
-	t.Fatal("dispatch finding not found")
+	if !found {
+		t.Fatal("dispatch finding not found")
+	}
 }
 
 func TestBudgetCutsAFunctionShortAndRecordsIt(t *testing.T) {
@@ -248,7 +259,7 @@ func kindsOn(t *testing.T, res *Result, marker string) map[string]string {
 	for _, f := range res.Findings {
 		if strings.Contains(f.Sink.Snippet, marker) {
 			out := map[string]string{}
-			for _, u := range f.Uncertainties {
+			for _, u := range append(append([]*Uncertainty(nil), f.Uncertainties...), f.ReferenceNotes...) {
 				out[u.Kind] = u.AttributableTo
 			}
 			return out
@@ -256,6 +267,33 @@ func kindsOn(t *testing.T, res *Result, marker string) map[string]string {
 	}
 	t.Fatalf("no finding for %q", marker)
 	return nil
+}
+
+// concurrency is a reference note: told apart, and not counted in the confidence.
+func TestConcurrencyIsAReferenceNote(t *testing.T) {
+	res, _ := runCase(t, "uncertain")
+	for _, f := range res.Findings {
+		if !strings.Contains(f.Sink.Snippet, "@sink(goroutine)") {
+			continue
+		}
+		for _, u := range f.Uncertainties {
+			if u.Kind == KindConcurrency {
+				t.Errorf("concurrency in uncertainties: %+v", u)
+			}
+		}
+		ref := false
+		for _, u := range f.ReferenceNotes {
+			ref = ref || u.Kind == KindConcurrency
+		}
+		if !ref {
+			t.Errorf("no concurrency in reference_notes: %+v", f.ReferenceNotes)
+		}
+		if len(f.Uncertainties) == 0 && f.Confidence != ConfidenceClear {
+			t.Errorf("confidence = %s with only reference notes", f.Confidence)
+		}
+		return
+	}
+	t.Fatal("finding not found")
 }
 
 func TestPathUncertaintyKinds(t *testing.T) {
@@ -370,21 +408,6 @@ func TestDispatchWithoutImplementationIsRivusToImprove(t *testing.T) {
 		t.Fatalf("no dynamic_dispatch on the path: %+v", f.Uncertainties)
 	}
 	t.Fatal("finding not found")
-}
-
-func TestDispatchWithOneCandidateStaysMixed(t *testing.T) {
-	res, _ := runCase(t, "inter")
-	for _, f := range res.Findings {
-		if f.Sink.Snippet != "lib.Sink(s) // @sink(disp)" {
-			continue
-		}
-		for _, u := range f.Uncertainties {
-			if u.Kind == KindDynamicDispatch && u.AttributableTo == AttributableMixed && len(u.Candidates) == 1 {
-				return
-			}
-		}
-	}
-	t.Fatal("a call with one candidate should stay mixed")
 }
 
 func TestEntryPoints(t *testing.T) { checkCase(t, "entry") }

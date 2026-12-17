@@ -21,7 +21,7 @@ func TestSeqNotesAreMarked(t *testing.T) {
 			continue
 		}
 		name := f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]
-		for _, u := range f.Uncertainties {
+		for _, u := range append(append([]*Uncertainty(nil), f.Uncertainties...), f.ReferenceNotes...) {
 			if u.Kind != KindContainerImprecision && u.Kind != KindConcurrency {
 				continue
 			}

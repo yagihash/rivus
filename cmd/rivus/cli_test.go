@@ -222,7 +222,7 @@ func TestSummaryCountsUncertainties(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
 	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "./cases/uncertain")
-	if rep.Summary.Findings != len(rep.Findings) || rep.Summary.OnFindings["concurrency"] == 0 {
+	if rep.Summary.Findings != len(rep.Findings) || rep.Summary.OnFindings["reflection"] == 0 || rep.Summary.OnFindings["concurrency"] != 0 {
 		t.Errorf("summary = %+v", rep.Summary)
 	}
 	if rep.Summary.Program.Total != len(rep.Uncertainties) {

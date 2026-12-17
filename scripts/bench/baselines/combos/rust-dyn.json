@@ -47,8 +47,8 @@
         "flow": {
           "silent_miss": 0,
           "false_positive": 0,
-          "match": 273,
-          "match_caveat": 107,
+          "match": 277,
+          "match_caveat": 103,
           "control_ok": 420
         },
         "calls": {
@@ -62,8 +62,8 @@
         "flow_default": {
           "silent_miss": 0,
           "false_positive": 0,
-          "match": 111,
-          "match_caveat": 50,
+          "match": 113,
+          "match_caveat": 48,
           "control_ok": 188
         }
       },
@@ -71,8 +71,8 @@
         "flow": {
           "silent_miss": 0,
           "false_positive": 0,
-          "match": 149,
-          "match_caveat": 56,
+          "match": 151,
+          "match_caveat": 54,
           "control_ok": 218
         },
         "calls": {
