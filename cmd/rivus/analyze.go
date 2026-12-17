@@ -53,6 +53,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	if err := o.categories.check(rules); err != nil {
 		return nil, err
 	}
+	goir.ResetCallgraphTime()
 	l, err := o.read(patterns, rules, phase)
 	if err != nil {
 		return nil, err

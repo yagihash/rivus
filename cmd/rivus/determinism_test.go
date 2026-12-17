@@ -328,7 +328,12 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	if !converged || timedOut {
 		var shown []string
 		for _, k := range []string{"passes", "summary_elems", "largest_summary", "largest_summary_elems", "summary_steps", "out_widened_outputs", "budget_exhausted"} {
-			shown = append(shown, fmt.Sprintf("%s=%v", k, rep.Stats[k]))
+			// out_widened_outputs and largest_summary* are omitempty: absent means 0
+			v, ok := rep.Stats[k]
+			if !ok {
+				v = "0 (no output: omitted when zero)"
+			}
+			shown = append(shown, fmt.Sprintf("%s=%v", k, v))
 		}
 		t.Errorf("the run did not finish inside the clock (converged=%v timed_out=%v)\n%s", converged, timedOut, strings.Join(shown, "\n"))
 		return
