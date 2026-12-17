@@ -58,8 +58,8 @@ int? _constIntRaw(Expression e, int depth) {
   }
 }
 
-/// What [what] says about the value of the local variable [v]: the initializer's value when `v` is declared in a statement of a
-/// function body with an initializer, and nothing in that function (a closure included) writes it.
+/// The memo of _localConstInt, by the local variable: its folded value, or null when it is not fixed (the initializer is not folded, or
+/// something in the function, a closure included, writes it). It holds null while the variable is being decided.
 final _localConst = Expando<_LocalConst>('localConst');
 
 class _LocalConst {
