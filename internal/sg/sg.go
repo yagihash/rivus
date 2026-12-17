@@ -183,8 +183,6 @@ type Block struct {
 	// Edges are the edges out of the block with their kinds (in step with
 	// Succs).
 	Edges []ir.Edge
-
-	dom map[*Block]bool
 }
 
 // Dominates reports whether every path from a root to o passes through b

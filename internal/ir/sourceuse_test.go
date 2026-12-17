@@ -94,6 +94,7 @@ func TestWorkersDoNotReadTheSource(t *testing.T) {
 	reads := map[string]bool{"Must": true, "Get": true, "Walk": true, "WalkProject": true, "Source": true, "MemSource": true, "ConcatSource": true, "HeadOf": true}
 	for _, dir := range []string{"internal/taint", "internal/sg"} {
 		fset := token.NewFileSet()
+		//lint:ignore SA1019 the files are chosen by name (no _test.go), and build tags do not matter for the packages read here
 		pkgs, err := parser.ParseDir(fset, filepath.Join(root, dir), func(fi fs.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
 		if err != nil {
 			t.Fatal(err)

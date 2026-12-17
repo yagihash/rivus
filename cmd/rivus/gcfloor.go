@@ -35,6 +35,7 @@ type gcState struct {
 // pad keeps the object out of the tiny allocator, which batches objects and may never run a finalizer of one.
 type gcSentinel struct {
 	gen int
+	//lint:ignore U1000 only its size is used: it keeps the object out of the tiny allocator
 	pad [32]byte
 }
 

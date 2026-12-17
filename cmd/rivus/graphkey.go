@@ -189,9 +189,7 @@ func (k *keyCtx) compute() (*keyResult, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, f := range found {
-			ruleFiles = append(ruleFiles, f)
-		}
+		ruleFiles = append(ruleFiles, found...)
 	}
 	for _, f := range o.rules {
 		ruleFiles = append(ruleFiles, f)

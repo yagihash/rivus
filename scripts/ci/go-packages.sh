@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The job go-packages. Usage: scripts/ci/go-packages.sh <step>
-#   warm | vet | vet-darwin | vet-archs | test | shard-check
+#   warm | vet | staticcheck | vet-darwin | vet-archs | test | shard-check
 # Environment: SHORT ("-short" or empty).
 source "$(dirname "$0")/lib.sh"
 
@@ -10,9 +10,16 @@ vet_pkgs() {
   go vet "$@"
 }
 
-case "${1:?usage: go-packages.sh <warm|vet|vet-darwin|vet-archs|test|shard-check>}" in
+case "${1:?usage: go-packages.sh <warm|vet|staticcheck|vet-darwin|vet-archs|test|shard-check>}" in
   warm) make go-warm ;;
   vet) vet_pkgs ./... ;;
+  staticcheck)
+    # The version is pinned (a new one adds checks, which would fail a pull request that did not change anything). Exceptions are `//lint:ignore <check> <reason>`
+    # next to the code. internal/taint and internal/valuecalls are left out as a whole: they are being reworked, and a finding there is fixed when the code is touched.
+    go install honnef.co/go/tools/cmd/staticcheck@2026.2.2
+    mapfile -t pkgs < <(go list ./... | grep -v -e '/internal/taint$' -e '/internal/valuecalls$')
+    need_nonzero "packages to check" "${#pkgs[@]}"
+    "$(go env GOPATH)/bin/staticcheck" "${pkgs[@]}" ;;
   vet-darwin) GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 vet_pkgs ./cmd/rivus ./internal/sandbox ;;
   vet-archs)
     # the sandbox for the architectures that have no filter

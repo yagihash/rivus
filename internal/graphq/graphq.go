@@ -8,7 +8,6 @@ package graphq
 
 import (
 	"fmt"
-	"sort"
 
 	"github.com/yagihash/rivus/internal/graphdb"
 )
@@ -419,10 +418,9 @@ type PathResult struct {
 
 // Engine answers questions from a graph file.
 type Engine struct {
-	db      *graphdb.DB
-	funcs   map[int64]*graphdb.Func
-	sites   map[int64][]string
-	pending []string
+	db    *graphdb.DB
+	funcs map[int64]*graphdb.Func
+	sites map[int64][]string
 }
 
 // New makes an engine over an open file.
@@ -582,15 +580,6 @@ func (e *Engine) anyIn(id int64, o *Options) (bool, error) {
 		}
 	}
 	return false, nil
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // FuncID is the ID of the function of a row (for a filter of the edges).

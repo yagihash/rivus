@@ -145,7 +145,6 @@ func randomFunc(rng *rand.Rand) *Func {
 		// to it, and it leads into the function.
 		f.Blocks = append(f.Blocks, Block{Succs: []int{1 + rng.Intn(n-1)}})
 		f.Roots = append(f.Roots, n)
-		n++
 	}
 	for i := range f.Blocks {
 		for k := rng.Intn(5); k > 0; k-- {

@@ -57,6 +57,7 @@ func CheckPackage(pkg string) error {
 	case strings.ContainsAny(pkg, " \t\r\n*"):
 		return fmt.Errorf("%q is not the name of a package (no spaces, and no pattern other than a /... ending)", pkg)
 	case strings.Contains(root, "..."):
+		//lint:ignore ST1005 the text ends with the pattern `/...` that the message is about
 		return fmt.Errorf("%q: ... is allowed only at the end, as /...", pkg)
 	case root == "file:":
 		return fmt.Errorf("%q is the code of the project itself: its body is what is analysed", pkg)

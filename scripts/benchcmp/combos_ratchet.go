@@ -259,13 +259,11 @@ func checkCombosRatchetDir(base CombosRatchetFile, now comboMeasured, langs []st
 	case dir != dirArg:
 		langs = withRet(langs, base, now)
 	}
-	if langs != nil {
-		for _, l := range langs {
-			inBase := base[l].has(now.Default)
-			_, inNow := now.File[l]
-			if !inBase && !inNow && !slices.Contains(now.NoTruth, l) && !slices.Contains(now.NoRows, l) {
-				bad = append(bad, fmt.Sprintf("%s: it is in -langs, but it is neither in the baseline nor measured", l))
-			}
+	for _, l := range langs {
+		inBase := base[l].has(now.Default)
+		_, inNow := now.File[l]
+		if !inBase && !inNow && !slices.Contains(now.NoTruth, l) && !slices.Contains(now.NoRows, l) {
+			bad = append(bad, fmt.Sprintf("%s: it is in -langs, but it is neither in the baseline nor measured", l))
 		}
 	}
 	hint := combosUpdateHint

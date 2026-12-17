@@ -59,6 +59,7 @@ func cargoLockVersions(dir string) (map[string][]string, error) {
 		} `toml:"package"`
 	}
 	if err := toml.Unmarshal(b, &lock); err != nil {
+		//lint:ignore ST1005 Cargo.lock is the name of a file
 		return nil, fmt.Errorf("Cargo.lock: %w", err)
 	}
 	out := map[string][]string{}

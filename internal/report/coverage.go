@@ -130,7 +130,6 @@ type shape struct {
 
 type operandShape struct {
 	writable bool // a pointer, a slice, a map, an interface: something a function can write into
-	context  bool // every call gave a context.Context here
 	seen     int
 	ctxSeen  int
 	class    string

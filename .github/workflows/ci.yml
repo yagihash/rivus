@@ -298,6 +298,9 @@ jobs:
         run: sh scripts/ci/gofmt-check.sh
       - name: Vet
         run: scripts/ci/go-packages.sh vet
+      - name: Staticcheck
+        if: ${{ !cancelled() }}
+        run: scripts/ci/go-packages.sh staticcheck
       # The files for macOS of cmd/rivus (`*_darwin*.go`: the isolation) are built by no job on Linux: vet them for macOS (no cgo needed)
       - name: Vet the code for macOS
         if: ${{ !cancelled() }}

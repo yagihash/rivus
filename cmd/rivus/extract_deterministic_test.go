@@ -18,6 +18,7 @@ func TestExtractIsTheSameEachTime(t *testing.T) {
 	if testing.Short() {
 		t.Skip("reads go/types")
 	}
+	//lint:ignore SA1019 runtime.GOROOT is the toolchain this program was built with, which is the one whose source is read here; it is only deprecated for a binary moved to another machine
 	dir := filepath.Join(runtime.GOROOT(), "src")
 	extract := func() *ir.Program {
 		p, err := gossa.Load(dir, []string{"go/types"}, extractLoadOptions(false))
