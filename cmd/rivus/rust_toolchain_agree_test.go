@@ -53,21 +53,32 @@ func TestRustStdJudgmentAgreesWithTheExtractor(t *testing.T) {
 	}
 }
 
-// The extractor's own words for a toolchain it stopped at: the sysroot stage ("the toolchain") and the rust-std stage ("the standard library").
-// Looking only for the second would read a run that failed at the first as a pass.
+// Whether the extractor got past the toolchain and rust-std stages. It is told by the next stage's own words: the run of cargo, which in a
+// directory with no project ends as "rivus-rust: cargo check failed". Not seeing the toolchain words is not enough: a failure before them
+// (the scratch directory, the RIVUS_RUST_TARGET check) says other words and would be read as a pass. The refusals stay as a second guard.
 func extractorAcceptsToolchain(stderr string) bool {
-	return !strings.Contains(stderr, "rivus-rust: the toolchain") && !strings.Contains(stderr, "the standard library of the target")
+	if strings.Contains(stderr, "rivus-rust: the toolchain") || strings.Contains(stderr, "the standard library of the target") {
+		return false
+	}
+	return strings.Contains(stderr, "rivus-rust: cargo check failed")
 }
 
 func TestExtractorAcceptsToolchainReadsAFailureBeforeTheRustStdStage(t *testing.T) {
-	if extractorAcceptsToolchain("rivus-rust: the toolchain nightly-x is needed (boom); install it:\n") {
-		t.Error("a failure at the sysroot stage was read as ok")
-	}
-	if extractorAcceptsToolchain("rivus-rust: the standard library of the target t is needed\n") {
-		t.Error("a missing rust-std was read as ok")
-	}
-	if !extractorAcceptsToolchain("rivus-rust: no project\n") {
-		t.Error("a failure past the toolchain checks was read as not ok")
+	for _, tt := range []struct {
+		name, stderr string
+		want         bool
+	}{
+		{"sysroot stage", "rivus-rust: the toolchain nightly-x is needed (boom); install it:\n", false},
+		{"rust-std stage", "rivus-rust: the standard library of the target t is needed\n", false},
+		{"scratch directory", "rivus-rust: cannot make a directory to work in: boom\n", false},
+		{"scratch fragments", "rivus-rust: cannot make /x/fragments: boom\n", false},
+		{"target check", "rivus-rust: RIVUS_RUST_TARGET=\"-x\" is not a target triple (letters, digits only)\n", false},
+		{"no output", "", false},
+		{"past the checks", "error: could not find `Cargo.toml` in `/x` or any parent directory\nrivus-rust: cargo check failed (exit status: 101): the code has to compile\n", true},
+	} {
+		if got := extractorAcceptsToolchain(tt.stderr); got != tt.want {
+			t.Errorf("%s: extractorAcceptsToolchain = %v, want %v", tt.name, got, tt.want)
+		}
 	}
 }
 
