@@ -67,4 +67,22 @@ pc -l go -p flow "$t/o" || die "run after origin moved failed"
 want=$(git -C "$t/origin.git" rev-parse main)
 grep -q "base=" "$t/log" || die "no BASE_SHA"
 [ "$(g rev-parse origin/main)" = "$want" ] || die "origin/main was not fetched"
+# a pub cache that cannot be written is copied (the file mode stands for a sandbox: dart pub would fail on active_roots); one that can be written is used as it is
+mkdir -p "$t/ro/hosted"; echo pkg >"$t/ro/hosted/p"; chmod -R a-w "$t/ro"
+cat >"$t/w/scripts/ci/bench-flow.sh" <<'EOS'
+#!/usr/bin/env bash
+echo "pub=${PUB_CACHE:-}" >>"$PRECHECK_LOG"
+if [ -n "${PUB_CACHE:-}" ]; then : >"$PUB_CACHE/active_roots" && cat "$PUB_CACHE/hosted/p" >>"$PRECHECK_LOG"; fi
+EOS
+pc_pub() { PUB_CACHE=$1 pc -l dart -p flow "$t/o"; }
+pc_pub "$t/ro" || die "a read-only pub cache stopped precheck: $(cat "$t/err")"
+grep -q "^pub=$t/ro\$" "$t/log" && die "the read-only pub cache was used as it is"
+grep -q '^pkg$' "$t/log" || die "the copy of the pub cache lacks its content: $(cat "$t/log")"
+grep -q 'pub cache .* is read-only' "$t/err" || die "the copy was not said"
+pc_pub "$t/ro" || die "the second run with a read-only pub cache failed"
+[ "$(cat "$t/ro/hosted/p")" = pkg ] && [ ! -e "$t/ro/active_roots" ] || die "the original pub cache was changed"
+mkdir -p "$t/rw/hosted"; echo pkg >"$t/rw/hosted/p"
+pc_pub "$t/rw" || die "a writable pub cache failed"
+grep -q "^pub=$t/rw\$" "$t/log" || die "a writable pub cache was not used as it is: $(cat "$t/log")"
+chmod -R u+w "$t/ro"
 echo "precheck_test: ok" >&2

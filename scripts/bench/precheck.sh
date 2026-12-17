@@ -63,6 +63,24 @@ if [ "$(uname -s)" = Darwin ]; then
   if [ -z "${SDKROOT:-}" ] && [ -d "$clt/SDKs/MacOSX.sdk" ]; then export SDKROOT=$clt/SDKs/MacOSX.sdk; fi
 fi
 export PATH="$shim:$PATH"
+# dart pub writes into its cache (active_roots): a cache that cannot be written (read-only, as the operator's in a sandbox) is copied under
+# $TMPDIR and used from there. A cache that can be written is used as it is.
+case ",$langs," in
+  *,dart,*)
+    pc=${PUB_CACHE:-${HOME:-/nonexistent}/.pub-cache}
+    if [ -d "$pc" ] && ! { : >"$pc/.precheck-w.$$"; } 2>/dev/null; then
+      if cp -R "$pc" "$shim/pub-cache" 2>/dev/null; then
+        chmod -R u+w "$shim/pub-cache"
+        export PUB_CACHE=$shim/pub-cache
+        echo "precheck: the pub cache $pc is read-only: using a copy ($PUB_CACHE)" >&2
+      else
+        echo "precheck: warning: the pub cache $pc is read-only and could not be copied; dart pub may fail" >&2
+      fi
+    else
+      rm -f "$pc/.precheck-w.$$" 2>/dev/null || true
+    fi
+    ;;
+esac
 
 status=0
 run() {
