@@ -15,7 +15,7 @@ import (
 func TestDartLiteralCells(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "litcells")
-	src := fx.read(t, "litcells.dart", "mapcells.dart", "mapkv.dart")
+	src := fx.read(t, "litcells.dart", "mapcells.dart", "mapkv.dart", "constfold.dart")
 	cases := regexp.MustCompile(`(?m)^(?:void|Future<void>) (\w+[NUC])\(`).FindAllStringSubmatch(src, -1)
 	if len(cases) < 10 {
 		t.Fatalf("only %d cases read from the fixture", len(cases))
