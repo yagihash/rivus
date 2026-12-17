@@ -214,6 +214,10 @@ var callgraphNanos atomic.Int64
 // CallgraphTime is the time the call graph of the lifted program took, over the run so far (it is inside the load).
 func CallgraphTime() time.Duration { return time.Duration(callgraphNanos.Load()) }
 
+// ResetCallgraphTime starts the count again: callgraphNanos is a total of the process, and a process that analyses
+// more than once (tests, a batch) must not show the time of the runs before.
+func ResetCallgraphTime() { callgraphNanos.Store(0) }
+
 // liftedTable asks the call graph of the lifted SSA what each of its calls
 // through an interface or a function value may reach, and keeps the answer
 // (in the order of the calls) by function. The lifted build is not read after
