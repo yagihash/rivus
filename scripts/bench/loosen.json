@@ -306,5 +306,27 @@
     "to": 2,
     "pr": 1518,
     "reason": "ユーザーが 2026-12-17 に受け入れた(戻す直しは 00822-novel-urchin): callee が受けた &mut Vec<要素> を iter_mut で辿る形を見つけ、pipeline の見つからない 14 行(uncertain_miss)が match_caveat で見つかった。pipeline の control が control_ok から uncertain_false_positive(pointer_alias・dynamic_dispatch の印つき。fanout の dyn 呼びで要素の欄が区別されず、別の欄・別の request の sink まで届く)になる。黙った false_positive は増えない(既定のフラグ: 7 行が match_caveat、3 行が control_ok から抜ける)、#1518"
+  },
+  {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "eventbus",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 3,
+    "to": 1,
+    "pr": 1525,
+    "reason": "ユーザーが 2026-12-17 に受け入れた。静的に区別できない(00829)ので戻す直しは無い: struct のフィールドの Vec の要素(タプル)が持つ Rc の clone を元の Rc の別名にし、eventbus の 3 行(bus-run s-note→k-last、bus-cap s-note→k-last、bus-run s-topic→k-dead)が uncertain_miss から match_caveat で見つかった。同じ型の要素を実行時の topic で選ぶ対照 6 行(rows.tsv の class が control_ok から uncertain_false_positive(注つき)に動く)のうち、control_ok の数に入る 2 行(bus-note s-user→k-last、bus-run s-user→k-last)がここで減り、残る 4 行(bus-cap s-topic→k-dead、bus-note s-note→k-last、bus-note s-topic→k-dead、bus-run s-amt→k-dead)は正解に data_dependent の印があり control_data_dependent の列にあるので control_ok の数には元から入っていない。黙った false_positive は増えない、#1525"
+  },
+  {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "eventbus",
+    "side": "flow_default",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1525,
+    "reason": "ユーザーが 2026-12-17 に受け入れた。静的に区別できない(00829)ので戻す直しは無い: struct のフィールドの Vec の要素(タプル)が持つ Rc の clone を元の Rc の別名にし、eventbus の 3 行(bus-run s-note→k-last、bus-cap s-note→k-last、bus-run s-topic→k-dead)が uncertain_miss から match_caveat で見つかった。同じ型の要素を実行時の topic で選ぶ対照 5 行(rows.tsv の class が control_ok から uncertain_false_positive(注つき)に動く)のうち、control_ok の数に入る 2 行(bus-note s-user→k-last、bus-run s-user→k-last)がここで減り、残る 3 行(bus-cap s-topic→k-dead、bus-note s-note→k-last、bus-note s-topic→k-dead)は data_dependent の印があり control_ok の数には元から入っていない。黙った false_positive は増えない、#1525"
   }
 ]
