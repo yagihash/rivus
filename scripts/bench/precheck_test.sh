@@ -86,5 +86,11 @@ pc_pub "$t/ro" || die "the second run with a read-only pub cache failed"
 mkdir -p "$t/rw/hosted"; echo pkg >"$t/rw/hosted/p"
 pc_pub "$t/rw" || die "a writable pub cache failed"
 grep -q "^pub=$t/rw\$" "$t/log" || die "a writable pub cache was not used as it is: $(cat "$t/log")"
+# a relative PUB_CACHE (relative to the repository, where precheck runs): the links of the copy must resolve, and a second run gives the same
+pc_pub "../ro" || die "a relative read-only pub cache stopped precheck (broken link?): $(cat "$t/err")"
+grep -q '^pkg$' "$t/log" && grep -q '^linked$' "$t/log" || die "the copy of a relative pub cache lacks its content or link: $(cat "$t/log")"
+first=$(grep -v "^pub=" "$t/log")
+pc_pub "../ro" || die "the second run with a relative pub cache failed"
+[ "$(grep -v "^pub=" "$t/log")" = "$first" ] || die "a second run with a relative pub cache gave another result: $(cat "$t/log")"
 chmod -R u+w "$t/ro"
 echo "precheck_test: ok" >&2

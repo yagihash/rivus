@@ -78,6 +78,8 @@ pub_cache_copy() { # pub_cache_copy <from> <to>
 case ",$langs," in
   *,dart,*)
     pc=${PUB_CACHE:-${HOME:-/nonexistent}/.pub-cache}
+    # the links of the copy point at $pc from another directory: a relative path would break them
+    if [ -d "$pc" ]; then pc=$(cd "$pc" && pwd -P); fi
     if [ -d "$pc" ] && ! { : >"$pc/.precheck-w.$$"; } 2>/dev/null; then
       if pub_cache_copy "$pc" "$shim/pub-cache" 2>/dev/null; then
         chmod -R u+w "$shim/pub-cache"/* 2>/dev/null || true
