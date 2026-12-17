@@ -67,7 +67,7 @@ type keyedCand struct {
 
 func isGoFunc(fn *sg.Func) bool { return ir.LangOf(ir.FuncID(fn.ID)) == "go" }
 
-// hasKeyedElems says whether the function has the cells of keyed elements: Go's, and Dart's for the elements that are records.
+// hasKeyedElems says whether the function has the cells of keyed elements: Go's, Dart's for the elements that are records, and Rust's (keyedelem_rust.go).
 func hasKeyedElems(fn *sg.Func) bool { return isGoFunc(fn) || isDartFunc(fn.ID) || isRustFuncID(fn.ID) }
 
 // isRecordField says whether the field is a positional field of a Dart record (`$1`): a record cannot be written after it is made,
@@ -410,7 +410,7 @@ func (s *state) keyedReadLocs(in *sg.Instr) []Loc {
 	return suffix(cells, in.IR.Field)
 }
 
-// hasKeyedElems says whether the cells of keyed elements apply to this function (Go's, and Dart's records).
+// hasKeyedElems says whether the cells of keyed elements apply to this function (Go's, Dart's records, and Rust's: keyedelem_rust.go).
 func (s *state) hasKeyedElems() bool { return s.isGo || isDartFunc(s.fn.ID) || isRustFuncID(s.fn.ID) }
 
 // keyStoreBefore says whether the store u of the key field is made before the element is stored at `at`: in the same block, before it (Go,
