@@ -22,6 +22,7 @@ import (
 func (w *workspace) runCode(args ...string) ([]byte, int) {
 	w.t.Helper()
 	cmd := exec.Command(binary, args...)
+	cmd.Stdin = noInput()
 	cmd.Dir = w.dir
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb

@@ -19,9 +19,7 @@ var stdPatterns = []string{"bytes", "strings", "sort", "sync", "net/http", "enco
 
 func repoRoot() string { return filepath.Dir(filepath.Dir(testutil.Testdata())) }
 
-// baseIR is the IR of an input in the load order by default, made once for the package and shared by the tests
-// that compare against it (the same code read again, the load order changed). Nobody may change what it returns:
-// a test that changes an IR reads its own.
+// baseEntry is one input of baseIR: its IR is made once (or the error of making it).
 type baseEntry struct {
 	once sync.Once
 	prog *ir.Program
@@ -33,6 +31,9 @@ var (
 	bases  = map[string]*baseEntry{}
 )
 
+// baseIR is the IR of an input in the load order by default, made once for the package and shared by the tests
+// that compare against it (the same code read again, the load order changed). Nobody may change what it returns:
+// a test that changes an IR reads its own.
 func baseIR(t *testing.T, dir string, patterns ...string) *ir.Program {
 	t.Helper()
 	key := dir + "\x00" + strings.Join(patterns, "\x00")

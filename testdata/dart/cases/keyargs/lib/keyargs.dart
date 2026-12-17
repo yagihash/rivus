@@ -1,7 +1,7 @@
 // A key that is a parameter of a Dart function (the key of a map or an index) is not analysed again for each constant that a caller gives
 // it: the value goes to any element, so a chain of calls that passes the key on costs as many analyses as it has functions, not as the
 // square of that. mapN and idxN are chains of 12 functions; each gives the next one its own key and a constant of its own, and the
-// entry calls each chain with two constants. A function that ends in F has a finding.
+// entry calls each chain with two constants. The sink is in map11 and idx11 (the last function of each chain), and the test looks for the findings there.
 // (cmd/rivus/dart_keyargs_test.go; the scale watch of main catches the same on a large chain)
 import 'lib.dart';
 
