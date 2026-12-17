@@ -163,5 +163,27 @@
     "to": 4,
     "pr": 1487,
     "reason": "operator が 2026-12-16 に承認した: 関数をまたいで返った struct の中の兄弟の Rc の clone の別名を返すようにし、repo の 5 行(uncertain_miss)が match_caveat で見つかった。control が uncertain_false_positive になる 3 行の原因: repo-users--s-email--k-pub は Tx.log の要素の上書き(self.log[i] = ..)で前の要素を消さないため(overwritten)。repo-users--s-tenant--k-pub は body(&mut w) 越しのアクセスパスの切れ(access_path_truncated、other-field。同じ行の k-row は前から同じ注)。repo-miss--s-key--k-pub は dead-branch を判断できないため(同じ行の k-row は前から同じ注)。注の無い false_positive は増えない。(既定のフラグ、型が string の行。match_caveat に入るのは repo-orders--s-email・s-item・s-name--k-pub と repo-users--s-name--k-pub の 4 行(s-qty は int なので入らない)。control_ok から抜けるのは repo-miss--s-key--k-pub と repo-users--s-tenant--k-pub の 2 行で、repo-users--s-email--k-pub はもとから control_shared)、#1487"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "repo",
+    "side": "flow",
+    "metric": "false_positive",
+    "from": 0,
+    "to": 1,
+    "pr": 1502,
+    "reason": "operator が 2026-12-17 に承認した(案 A): 候補 1 件の dynamic_dispatch の注を外したため、repo-miss--s-key--k-row(reason dead-branch)の対照が uncertain_false_positive から false_positive になる。その注が、通らない枝を刈らないことによる誤検出をたまたま覆っていた。戻す直しは別のタスク(00796-wavy-hyena)、#1502"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "repo",
+    "side": "flow_default",
+    "metric": "false_positive",
+    "from": 0,
+    "to": 1,
+    "pr": 1502,
+    "reason": "operator が 2026-12-17 に承認した(案 A): 候補 1 件の dynamic_dispatch の注を外したため、repo-miss--s-key--k-row(reason dead-branch)の対照が uncertain_false_positive から false_positive になる。その注が、通らない枝を刈らないことによる誤検出をたまたま覆っていた。戻す直しは別のタスク(00796-wavy-hyena)、#1502"
   }
 ]
