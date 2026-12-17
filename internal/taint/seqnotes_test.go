@@ -24,7 +24,7 @@ func TestSequenceUncertainties(t *testing.T) {
 		}
 		name := f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]
 		hasFinding[name] = true
-		for _, u := range f.Uncertainties {
+		for _, u := range slices.Concat(f.Uncertainties, f.ReferenceNotes) { // concurrency is a reference note
 			if u.Kind == KindContainerImprecision || u.Kind == KindConcurrency {
 				got[name] = append(got[name], u.Kind)
 			}
@@ -110,6 +110,11 @@ func TestGlobalWrittenByGoCalleeHasGlobalNote(t *testing.T) {
 				t.Errorf("GlobalGoU: a concurrency note is there now: update this test and the doc")
 			}
 		}
+		for _, u := range f.ReferenceNotes {
+			if u.Kind == KindConcurrency {
+				t.Errorf("GlobalGoU: a concurrency note is there now: update this test and the doc")
+			}
+		}
 		if !slices.Contains(kinds, KindGlobalVar) {
 			t.Errorf("GlobalGoU: no global_var note (got: %v)", kinds)
 		}
@@ -134,7 +139,7 @@ func TestGoNoteOffForCopies(t *testing.T) {
 		}
 		name := f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]
 		found[name] = true
-		for _, u := range f.Uncertainties {
+		for _, u := range f.ReferenceNotes {
 			if u.Kind == KindConcurrency {
 				concurrency[name] = true
 			}

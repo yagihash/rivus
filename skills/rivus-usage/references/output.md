@@ -16,14 +16,15 @@
 主な欄:
 
 - `source`、`sink`: `symbol`、`func`(置かれた関数)、`position`(`file`、`line`、`column`)、`snippet`。`id` は場所の ID で、`rivus sites` と `query -site` の `id` と同じ。
-- `paths[].steps[]`: 経路の 1 手ずつ。`func`、`position`、`snippet`、`desc`(「source: ...」「propagated by ...」「sink: ...」)、そして、その手で解けなかったことの `notes`。
+- `paths[].steps[]`: 経路の 1 手ずつ。`func`、`position`、`snippet`、`desc`(「source: ...」「propagated by ...」「sink: ...」)、そして、その手で解けなかったことの `notes` と、判定に効かない `reference_notes`(下の「参考の情報」)。
 - `path_steps`: 見せた経路(最短でなく、最初に見るのによいもの)の手の数。長いほど、その手のどれかが推測である見込みが上がる。事実であって、判定ではない。
 - `labels`: source のラベル(`user_input` など)。sink の `accepts` が、届くラベルを絞る。
 - `category`: sink の種類(ルールが付ける)。
 - `other_sources`、`other_sources_count`: 同じ sink に同じラベルで届く、同じ種類の source(リクエストの型を受ける別の関数など)。finding は 1 件にまとめてある。
 - `reachability`: `from_entry`(プログラムの入口から届く)、`from_framework_callback`(フレームワークが呼ぶメソッドから届く)、`not_from_entry`(入口から届かない)。`not_from_entry` は、コードが死んでいることではない。フレームワークに値として渡した関数(ルーターに登録したハンドラなど)は入口と数えないから。`reachability_note` が理由を言う。
-- `confidence`: `no_uncertainty_on_path`(経路に解けなかったことがない)か `requires_review`(ある)。**安全の判定ではない**: 経路に何も注がないというだけで、経路の外で何を見落としたかは言わない。
+- `confidence`: `no_uncertainty_on_path`(経路に解けなかったことがない)か `requires_review`(ある)。`uncertainties` だけで決まり、`reference_notes` は数えない。**安全の判定ではない**: 経路に何も注がないというだけで、経路の外で何を見落としたかは言わない。
 - `uncertainties`: その経路で解けなかったことの一覧。まず読むのはここ。
+- `reference_notes`: 参考の情報(下の「参考の情報」)。`confidence` には効かない。
 - `dispatch_widened`、`dispatch_candidates`: interface や関数値の呼び出しで、複数の候補の全部に届くとして進んだ数と、最大の候補数。この数が 0 の finding から読み始めるとよい。
 - `shared_state`: パッケージの変数を通る流れの根拠(その変数に書く関数の数)。
 - `models`: 経路で何かを決めたモデル(source、sink、sanitizer、propagator)と、その `origin`(`human`、`llm` など)。`llm_influenced` は、LLM が決めたルールが 1 つでも入っているとき。
@@ -49,10 +50,10 @@
 | `stored_data_boundary` | target | データストアへの出し入れで、読み戻した値の元は追わない |
 | `missing_source` | target | 対象のコードの一部がない(生成コードが未生成、パッケージが読み込めない) |
 | `closed_world_assumed` | target | クラスのメンバの呼び出しを直接の呼び出しにしたが、読めなかったコードがそれを継承しうる証拠がある(Dart) |
-| `dynamic_dispatch` | mixed | 呼び出し先が実行時に決まる(候補が 0 件のときは rivus) |
+| `dynamic_dispatch` | mixed | 呼び出し先が実行時に決まる(候補が 0 件のときは rivus)。候補が 1 件で決まっているものは、finding と経路には出さない |
 | `assumed_call` | mixed | 呼ばれる所の見えないクロージャを、作った所で呼ばれたものとして扱った |
 | `unresolved_callee` | mixed | 関数値の呼び出し先が実行時に決まり、候補を絞れなかった |
-| `concurrency` | mixed | 実行順序に依存する所(goroutine、channel、コールバック)で、順序は扱っていない |
+| `concurrency` | mixed | 実行順序に依存する所(goroutine、channel、コールバック)で、順序は扱っていない(`uncertainties` でなく `reference_notes` に出る) |
 | `unmodeled_library_call` | rivus | ライブラリの呼び出しにモデルがなく、汚染がどう通るか知らない |
 | `dependency_body_unread` | rivus | モデルのある interface の候補に、本体を読んでいない依存の関数がある |
 | `project_body_unread` | rivus | プロジェクトの関数の本体を extractor が読めなかった |
@@ -69,7 +70,13 @@
 | `field_imprecision`、`field_unresolved`、`named_unresolved` | rivus | フィールドや名前つきの引数で指した sink の、指し方が合わなかった |
 | `global_holds_nothing` | rivus | 何も保持しないとルールが宣言した変数に、汚染を書いた関数がある |
 
-`access_path_truncated`、`container_element_imprecision`、`pointer_alias`、`concurrency`、`global_var`、`char_transform` は、経路の手にだけ付き、全体の `uncertainties` には出ない。
+`access_path_truncated`、`container_element_imprecision`、`pointer_alias`、`global_var`、`char_transform` は、経路の手にだけ付き、全体の `uncertainties` には出ない(`concurrency` は経路の手の `reference_notes` にだけ出る)。
+
+## 参考の情報(`reference_notes`)
+
+判定に効く注(`uncertainties`、手の `notes`)とは別に、finding と経路の手に `reference_notes` が付くことがある。流れがあるかどうかを決めない注で、`confidence` には数えない。今は `concurrency`(実行順序で結果が変わりうる)だけが入る。流れの有無は変えないが、順序で変わりうるという情報は、読むときの助けになることがある。`reference_notes` だけがある finding は `no_uncertainty_on_path` で、`uncertainties` は空。`summary` の数(`on_findings` など)にも入らない。
+
+候補が 1 件の `dynamic_dispatch`(呼び先が 1 つに決まっている)は、finding にも経路にも出ない。候補を絞った(`narrowed_from`)ものと、`closed_world_assumed`(読めなかったコードに別の候補がありうる)は、これまでどおり出る。
 
 ## uncertainty つきの finding と、finding のないことの扱い
 

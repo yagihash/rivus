@@ -47,7 +47,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 		full, _ := rf.steps.flattenOmitted(rf.steps.len())
 		full = e.keepSeqNotes(full)
 		for _, st := range full {
-			if !st.pos.IsZero() || len(st.Notes) > 0 {
+			if !st.pos.IsZero() || len(st.Notes) > 0 || len(st.ReferenceNotes) > 0 {
 				agg = append(agg, st)
 			}
 		}
@@ -102,6 +102,14 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	for i := range agg {
 		st := &agg[i]
 		allFuncs = append(allFuncs, st.Func)
+		for _, n := range st.ReferenceNotes {
+			e.fill(n)
+			k := n.Kind + "|" + n.Symbol + "|" + posKey(n.pos)
+			if !seen[k] {
+				seen[k] = true
+				f.ReferenceNotes = append(f.ReferenceNotes, n)
+			}
+		}
 		for _, n := range st.Notes {
 			e.fill(n)
 			if n.CoarsenedSCC != nil && !throughSeen[n.CoarsenedSCC.ID] {
@@ -345,7 +353,7 @@ func (e *Engine) shownSteps(r *rope) (steps []Step, omitted int) {
 	flat = e.keepSeqNotes(flat)
 	steps = flat[:0]
 	for _, st := range flat {
-		if !st.pos.IsZero() || len(st.Notes) > 0 {
+		if !st.pos.IsZero() || len(st.Notes) > 0 || len(st.ReferenceNotes) > 0 {
 			steps = append(steps, st)
 		}
 	}
