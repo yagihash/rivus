@@ -40,6 +40,7 @@ mod ref_mut;
 mod ref_mut_variants;
 mod rc_field_alias;
 mod rc_vec_alias;
+mod rc_closure_alias;
 mod refcell_elem;
 mod rec_path;
 mod slice;
@@ -60,6 +61,14 @@ pub fn source_str() -> String {
 pub fn sink_str(_v: String) {}
 
 fn main() {
+    rc_closure_alias::ref_closure_direct();
+    rc_closure_alias::ref_closure_other_field();
+    rc_closure_alias::ref_closure_other_rc();
+    rc_closure_alias::ref_closure_dyn_arg();
+    rc_closure_alias::ref_closure_dyn_arg_other_rc();
+    rc_closure_alias::move_closure();
+    rc_closure_alias::move_closure_other_rc();
+    rc_closure_alias::move_closure_other_field();
     rc_vec_alias::push_iter();
     rc_vec_alias::push_other_rc();
     rc_vec_alias::vec_macro_index();

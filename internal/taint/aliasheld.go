@@ -18,6 +18,13 @@ import (
 // a read through s2 and not by a read through `shared`. Only a cell that holds such a result stands for what it holds: any other
 // pointer in a cell is a pointer that the write may replace.
 func (s *state) aliasHeld(d Loc) []Loc {
+	return s.aliasHeldVia(d, 1)
+}
+
+// aliasHeldVia is aliasHeld that follows up to hops pointers: a closure that is not `move` captures the clone by reference (`&ed`), so
+// the cell of its environment holds a pointer to the variable `ed`, and that variable holds the clone. A write below the pointer
+// (the step "/*") is a write below the variable, which aliasHeld takes to the original. One hop is all that a capture by reference makes.
+func (s *state) aliasHeldVia(d Loc, hops int) []Loc {
 	if len(s.eng.aliasArgs) == 0 || len(s.ptrAlias) == 0 && len(s.sibCells) == 0 {
 		return nil
 	}
@@ -53,6 +60,20 @@ func (s *state) aliasHeld(d Loc) []Loc {
 				if !fromAliasCall(s, t.Root.V) {
 					out = append(out, t)
 				}
+			}
+		}
+	}
+	if hops > 0 {
+		for slot, targets := range s.ptrAlias {
+			if slot.Root != d.Root || !pathHasPrefix(d.Path, slot.Path+"/*") || holdsAliasCall(s, targets) {
+				continue
+			}
+			rest := d.Path[len(slot.Path)+len("/*"):]
+			if rest == "" {
+				continue // the whole of what the pointer points to is not a write through the clone to one of its fields
+			}
+			for t := range targets {
+				out = append(out, s.aliasHeldVia(Loc{t.Root, t.Path + "/*" + rest}, hops-1)...)
 			}
 		}
 	}
