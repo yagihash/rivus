@@ -45,10 +45,52 @@ func TestRustStdJudgmentAgreesWithTheExtractor(t *testing.T) {
 			var stderr bytes.Buffer
 			cmd.Stderr = &stderr
 			_ = cmd.Run() // past the check the run fails for lack of a project, which is not what is asked here
-			extractorOK := !strings.Contains(stderr.String(), "the standard library of the target")
+			extractorOK := extractorAcceptsToolchain(stderr.String())
 			if goOK != tt.ok || extractorOK != tt.ok {
 				t.Errorf("target %s: want ok=%v, checkToolchainTarget ok=%v, extractor ok=%v\nextractor stderr:\n%s", tt.target, tt.ok, goOK, extractorOK, stderr.String())
 			}
 		})
+	}
+}
+
+// The extractor's own words for a toolchain it stopped at: the sysroot stage ("the toolchain") and the rust-std stage ("the standard library").
+// Looking only for the second would read a run that failed at the first as a pass.
+func extractorAcceptsToolchain(stderr string) bool {
+	return !strings.Contains(stderr, "rivus-rust: the toolchain") && !strings.Contains(stderr, "the standard library of the target")
+}
+
+func TestExtractorAcceptsToolchainReadsAFailureBeforeTheRustStdStage(t *testing.T) {
+	if extractorAcceptsToolchain("rivus-rust: the toolchain nightly-x is needed (boom); install it:\n") {
+		t.Error("a failure at the sysroot stage was read as ok")
+	}
+	if extractorAcceptsToolchain("rivus-rust: the standard library of the target t is needed\n") {
+		t.Error("a missing rust-std was read as ok")
+	}
+	if !extractorAcceptsToolchain("rivus-rust: no project\n") {
+		t.Error("a failure past the toolchain checks was read as not ok")
+	}
+}
+
+// A rustc that cannot even say its sysroot: the extractor stops before the rust-std stage, so it did not accept the toolchain, though it never
+// said anything about the standard library.
+func TestExtractorRejectsABrokenToolchain(t *testing.T) {
+	bin := os.Getenv("RIVUS_RUST")
+	if bin == "" {
+		skipOrFail(t, "RIVUS_RUST")
+	}
+	fake := t.TempDir()
+	if err := os.WriteFile(filepath.Join(fake, "rustc"), []byte("#!/bin/sh\necho broken >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(bin, t.TempDir())
+	cmd.Env = append(os.Environ(), "PATH="+fake+string(os.PathListSeparator)+os.Getenv("PATH"), "RIVUS_RUST_TARGET=aarch64-apple-darwin", "RIVUS_RUST_DIRECT=1")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	_ = cmd.Run()
+	if strings.Contains(stderr.String(), "the standard library of the target") {
+		t.Fatalf("the extractor reached the rust-std stage; the case does not test the earlier stage:\n%s", stderr.String())
+	}
+	if extractorAcceptsToolchain(stderr.String()) {
+		t.Errorf("a broken toolchain was read as ok\nextractor stderr:\n%s", stderr.String())
 	}
 }
