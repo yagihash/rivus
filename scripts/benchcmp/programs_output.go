@@ -22,15 +22,25 @@ type progFlowCounts struct {
 	Reasons map[string]map[string]int `json:"reasons"`
 }
 
+// classControlDataDependent is the class of a control that the ground truth marks data_dependent (ProgRow.DataDependent): the path to the sink is taken or not
+// by data or state at run time (a table that may be empty), which a static analysis cannot decide, so reporting it is not an error of rivus. It is counted apart
+// like control_shared (and like the value_dependent rows of std), and is none of false_positive, uncertain_false_positive and control_ok. It wins over
+// control_shared: the mark is the ground truth's, the sharing is only a matter of places. The ratchet does not judge it.
+const classControlDataDependent = "control_data_dependent"
+
 func newProgFlowCounts() *progFlowCounts {
 	c := &progFlowCounts{Classes: newClassMap(), Reasons: map[string]map[string]int{}}
 	c.Classes[classControlShared] = 0
+	c.Classes[classControlDataDependent] = 0
 	return c
 }
 
 func (c *progFlowCounts) add(r ProgRow) {
 	class := r.Class.String()
-	if r.Shared {
+	switch {
+	case r.DataDependent:
+		class = classControlDataDependent
+	case r.Shared:
 		class = classControlShared
 	}
 	c.Rows++
@@ -106,7 +116,7 @@ func countPrograms(results []progResult, calls bool) progJSON {
 // WriteProgTSV prints a line per flow row of the programs, with a header, in the order of language, program, id. shared is true for a row that does not
 // flow and whose places are those of a row that flows; cut is the first hop without an edge of a row that flows and was not detected.
 func WriteProgTSV(w io.Writer, results []progResult) error {
-	if _, err := fmt.Fprintln(w, "lang\tprog\tname\tid\tscenario\tsource_id\tsink_id\tfunc\tsource\tsink\tflow\timplicit\tclass\treason\tshared\thops\tcut\tuncertainty_kinds\ttype\taxis\talso_axes\tmixed_at\tcaveat_places\tdispatch_candidates"); err != nil {
+	if _, err := fmt.Fprintln(w, "lang\tprog\tname\tid\tscenario\tsource_id\tsink_id\tfunc\tsource\tsink\tflow\timplicit\tclass\treason\tshared\thops\tcut\tuncertainty_kinds\ttype\taxis\talso_axes\tmixed_at\tcaveat_places\tdispatch_candidates\tdata_dependent"); err != nil {
 		return err
 	}
 	for _, r := range results {
@@ -118,9 +128,9 @@ func WriteProgTSV(w io.Writer, results []progResult) error {
 			return rows[i].ID < rows[j].ID
 		})
 		for _, x := range rows {
-			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Prog), tsv(x.Name), tsv(x.ID), tsv(x.Scenario),
+			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Prog), tsv(x.Name), tsv(x.ID), tsv(x.Scenario),
 				tsv(x.SourceID), tsv(x.SinkID), tsv(x.Func), x.Source, x.Sink, strconv.FormatBool(x.Flow), strconv.FormatBool(x.Implicit), x.Class, tsv(x.Reason),
-				strconv.FormatBool(x.Shared), x.Hops, tsv(x.Cut), tsv(strings.Join(x.Kinds, ",")), tsv(x.Type), tsv(x.Axis), tsv(strings.Join(x.AlsoAxes, ",")), tsv(strings.Join(x.Mixed, ",")), tsv(strings.Join(x.Places, entrySep)), tsv(strings.Join(x.Dispatch, entrySep))); err != nil {
+				strconv.FormatBool(x.Shared), x.Hops, tsv(x.Cut), tsv(strings.Join(x.Kinds, ",")), tsv(x.Type), tsv(x.Axis), tsv(strings.Join(x.AlsoAxes, ",")), tsv(strings.Join(x.Mixed, ",")), tsv(strings.Join(x.Places, entrySep)), tsv(strings.Join(x.Dispatch, entrySep)), strconv.FormatBool(x.DataDependent)); err != nil {
 				return err
 			}
 		}
@@ -194,7 +204,7 @@ func WriteProgSummary(w io.Writer, j progJSON) error {
 			}
 			p("| %s | %d | %d | %d | %d | %d | %d | %d |\n", n, reached, c.Classes["match"], c.Classes["match_caveat"], c.Classes["silent_miss"], c.Classes["uncertain_miss"], c.Classes["implicit_reported"], c.Classes["implicit_not_reported"])
 		}
-		p("\n対照(flow: false)をプログラムと reason ごとに。control_shared は、届く組と source・sink の位置が同じ対照(別のシナリオで届く)で、位置では見分けられないので別に数える。\n\n| プログラム | reason | false_positive | uncertain_false_positive | control_ok | control_shared |\n| --- | --- | ---: | ---: | ---: | ---: |\n")
+		p("\n対照(flow: false)をプログラムと reason ごとに。control_shared は、届く組と source・sink の位置が同じ対照(別のシナリオで届く)で、位置では見分けられないので別に数える。control_data_dependent は、正解に data_dependent の印が付いた対照(通るかは実行時のデータや状態で決まり、静的には決められない)で、false_positive にも control_ok にも入れない。\n\n| プログラム | reason | false_positive | uncertain_false_positive | control_ok | control_shared | control_data_dependent |\n| --- | --- | ---: | ---: | ---: | ---: | ---: |\n")
 		for _, n := range append(sortedKeys(fc.Programs), "合計") {
 			c := fc.Total
 			if n != "合計" {
@@ -202,7 +212,7 @@ func WriteProgSummary(w io.Writer, j progJSON) error {
 			}
 			for _, r := range sortedReasons(c.Reasons) {
 				rc := c.Reasons[r]
-				p("| %s | %s | %d | %d | %d | %d |\n", n, r, rc["false_positive"], rc["uncertain_false_positive"], rc["control_ok"], rc[classControlShared])
+				p("| %s | %s | %d | %d | %d | %d | %d |\n", n, r, rc["false_positive"], rc["uncertain_false_positive"], rc["control_ok"], rc[classControlShared], rc[classControlDataDependent])
 			}
 		}
 	}

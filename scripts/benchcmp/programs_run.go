@@ -26,6 +26,7 @@ type ProgRow struct {
 	Reason           string // of a row that does not flow (sanitised, overwritten, other-field, wrong-instance, before-write, dead-branch, other-request)
 	Hops             int    // the layers of a row that flows
 	Cut              string // of a row that flows and was not detected: the first hop whose call edge rivus has not (see cutHop); empty when every hop has its edge
+	DataDependent    bool   // a control marked data_dependent by the ground truth: whether the path is taken is decided by data or state at run time (see classControlDataDependent)
 	Shared           bool   // a row that does not flow whose source and sink are also those of a row that flows in another scenario (see markShared)
 }
 
@@ -53,6 +54,8 @@ type progTag struct {
 	SinkID   string    `json:"sink_id"`
 	Reason   string    `json:"reason"`
 	Hops     []progHop `json:"hops"`
+	// DataDependent is omitted by a row with no mark (rivus-bench v0.48.0: only controls of programs have it).
+	DataDependent bool `json:"data_dependent"`
 }
 
 // progHop is a layer that a flow crosses: the call site and the callee (the form of the ground truth of the calls).
@@ -255,7 +258,7 @@ func progProgram(l Lang, rivus, bench, name, tmp string, calls bool) (rows []Pro
 	}
 	for i, r := range ClassifyAll(l.Name, keep, res) {
 		t := keepTags[i]
-		rows = append(rows, ProgRow{Row: r, Prog: t.Prog, Name: name, Scenario: scenarioOf(r.ID, t.SourceID, t.SinkID), SourceID: t.SourceID, SinkID: t.SinkID, Reason: t.Reason, Hops: len(t.Hops)})
+		rows = append(rows, ProgRow{Row: r, Prog: t.Prog, Name: name, Scenario: scenarioOf(r.ID, t.SourceID, t.SinkID), SourceID: t.SourceID, SinkID: t.SinkID, Reason: t.Reason, Hops: len(t.Hops), DataDependent: t.DataDependent && !r.Flow})
 	}
 	markShared(rows)
 	if calls {
