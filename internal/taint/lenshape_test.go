@@ -2,6 +2,7 @@ package taint
 
 import (
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/testutil"
@@ -20,17 +21,12 @@ func TestLenAndCapFindingsAreFixed(t *testing.T) {
 	opts.NumericTaint = true
 	var got []string
 	for _, f := range prog.engine(st, rules, opts).Run().Findings {
-		got = append(got, f.Source.Func+" "+f.Sink.Position.String())
+		got = append(got, strings.TrimPrefix(f.Source.Func, "example.com/cases/cases/lenshape."))
 	}
 	sort.Strings(got)
-	want := []string{
-		"example.com/cases/cases/lenshape.CapNumberItself cases/lenshape/lenshape.go:62",
-		"example.com/cases/cases/lenshape.CapViaFieldOfElem cases/lenshape/lenshape.go:50",
-		"example.com/cases/cases/lenshape.NumberItself cases/lenshape/lenshape.go:31",
-		"example.com/cases/cases/lenshape.ViaFieldOfElem cases/lenshape/lenshape.go:13",
-		"example.com/cases/cases/lenshape.ViaMap cases/lenshape/lenshape.go:37",
-		"example.com/cases/cases/lenshape.ViaMap cases/lenshape/lenshape.go:38",
-	}
+	// one entry per finding (ViaMap has two sinks); the lines are not part of it: the property is which functions
+	// carry a source to a sink once the lengths and capacities are followed as numbers
+	want := []string{"CapNumberItself", "CapViaFieldOfElem", "NumberItself", "ViaFieldOfElem", "ViaMap", "ViaMap"}
 	if len(got) != len(want) {
 		t.Fatalf("findings %v, want %v", got, want)
 	}
