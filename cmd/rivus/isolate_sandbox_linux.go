@@ -125,6 +125,9 @@ func (o *isolationOpts) extractRustSandboxedTo(ctx context.Context, dir string, 
 	if err != nil {
 		return nil, err
 	}
+	if err := checkRustToolchain(extractor, tc, o.env); err != nil {
+		return nil, err
+	}
 	data, err := rustDataDir()
 	if err != nil {
 		return nil, err
@@ -233,6 +236,9 @@ func (o *isolationOpts) rustExtractorVersionSandboxed(ctx context.Context) (stri
 	if err != nil {
 		return "", err
 	}
+	if err := checkExtractorFitsToolchain(extractor, tc); err != nil {
+		return "", err // (said by the extraction that follows; judgeExtractor does not call this a build from another source)
+	}
 	work, err := os.MkdirTemp("", "rivus-version-")
 	if err != nil {
 		return "", err
@@ -310,7 +316,7 @@ func (o *isolationOpts) sandboxResult(stage string, res *sandbox.Result, err err
 			tail = tail[len(tail)-4096:]
 		}
 		tail = sanitizeForTerminal([]byte(tail)) // SBX-4
-		return fmt.Errorf("the %s stage under the sandbox failed (exit %d)\n%s", stage, res.ExitCode, tail)
+		return fmt.Errorf("the %s stage under the sandbox failed (exit %d)\n%s%s", stage, res.ExitCode, tail, rustFailureHint(string(res.Stderr)))
 	}
 	return nil
 }

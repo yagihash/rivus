@@ -1,0 +1,121 @@
+//go:build darwin || linux
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// fakeToolchain is a toolchain directory that has the rust-std of the targets named (and nothing else).
+func fakeToolchain(t *testing.T, targets ...string) string {
+	t.Helper()
+	tc := filepath.Join(t.TempDir(), "rustup", "toolchains", pinnedToolchain+"-fake")
+	for _, tg := range targets {
+		if err := os.MkdirAll(filepath.Join(tc, "lib", "rustlib", tg, "lib"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(tc, "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return tc
+}
+
+// A toolchain that RIVUS_RUST_TOOLCHAIN_DIR names and that has no rust-std of the target stops the run before the fetch and the sandbox, and the
+// words name that directory, the missing target, and how to add it to that toolchain.
+func TestMissingRustStdIsSaidBeforeTheFetch(t *testing.T) {
+	tc := fakeToolchain(t, "aarch64-apple-darwin")
+	t.Setenv("RIVUS_RUST_TOOLCHAIN_DIR", tc)
+	t.Setenv("RIVUS_RUST_DATA_DIR", t.TempDir())
+	old := sandboxAvailable
+	sandboxAvailable = func() error { return nil }
+	t.Cleanup(func() { sandboxAvailable = old })
+
+	proj := t.TempDir()
+	os.MkdirAll(filepath.Join(proj, "src"), 0o755)
+	os.WriteFile(filepath.Join(proj, "Cargo.toml"), []byte("[package]\nname = \"p\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[workspace]\n"), 0o644)
+	os.WriteFile(filepath.Join(proj, "src", "lib.rs"), []byte("pub fn f() {}\n"), 0o644)
+	os.WriteFile(filepath.Join(proj, "Cargo.lock"), []byte("version = 4\n\n[[package]]\nname = \"p\"\nversion = \"0.0.0\"\n"), 0o644)
+	script := filepath.Join(t.TempDir(), "rivus-rust")
+	os.WriteFile(script, []byte("#!/bin/sh\nexit 0\n"), 0o755)
+
+	var errbuf bytes.Buffer
+	iso := &isolationOpts{extractor: []string{script}, timeout: time.Minute, stderr: &errbuf}
+	_, err := iso.extractRustSandboxed(context.Background(), proj, []string{"--no-deps", proj})
+	if err == nil {
+		t.Fatal("a toolchain without the rust-std of the target must stop the run")
+	}
+	var tcErr *toolchainError
+	if !errors.As(err, &tcErr) {
+		t.Fatalf("not the error of the toolchain: %v", err)
+	}
+	for _, want := range []string{tc, "RIVUS_RUST_TOOLCHAIN_DIR", defaultRustTarget, "RUSTUP_HOME=" + rustupHomeOf(tc) + " rustup target add " + defaultRustTarget, "aarch64-apple-darwin"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the message lacks %q:\n%v", want, err)
+		}
+	}
+	if strings.Contains(errbuf.String(), "fetching") || strings.Contains(errbuf.String(), "extracting rust") {
+		t.Errorf("something was started before the toolchain was checked:\n%s", errbuf.String())
+	}
+}
+
+func TestToolchainWithTheTargetPasses(t *testing.T) {
+	tc := fakeToolchain(t, defaultRustTarget, "aarch64-apple-darwin")
+	if err := checkToolchainTarget(tc, defaultRustTarget); err != nil {
+		t.Error(err)
+	}
+	// -isolation-env chooses the target; the last one wins, and an empty one is the default
+	if got := rustTargetOf([]string{"A=1", "RIVUS_RUST_TARGET=aarch64-apple-darwin"}); got != "aarch64-apple-darwin" {
+		t.Errorf("target %q", got)
+	}
+	if got := rustTargetOf([]string{"RIVUS_RUST_TARGET=x", "RIVUS_RUST_TARGET="}); got != defaultRustTarget {
+		t.Errorf("target %q, want the default", got)
+	}
+	tc2 := fakeToolchain(t, "aarch64-apple-darwin")
+	if err := checkRustToolchain("/bin/sh", tc2, []string{"RIVUS_RUST_TARGET=aarch64-apple-darwin"}); err != nil {
+		t.Errorf("a toolchain that has the chosen target: %v", err)
+	}
+}
+
+// An extractor that is not a binary linked to a librustc_driver (a script) is not judged by its toolchain.
+func TestExtractorWithoutDriverFitsAnyToolchain(t *testing.T) {
+	script := filepath.Join(t.TempDir(), "x")
+	os.WriteFile(script, []byte("#!/bin/sh\n"), 0o755)
+	if err := checkExtractorFitsToolchain(script, fakeToolchain(t)); err != nil {
+		t.Error(err)
+	}
+}
+
+// The error of the toolchain is not "built from another source": the version call leaves it to the extraction, which says it.
+func TestToolchainErrorIsNotAMismatchOfSource(t *testing.T) {
+	c := judgeExtractor(langRust, "/x/rivus-rust", "", &toolchainError{"the extractor cannot start"}, "abc")
+	if c.Match != matchUnchecked || extractorWarning(c) != "" {
+		t.Errorf("%+v: no warning that says to build it again", c)
+	}
+}
+
+func TestRustFailureHint(t *testing.T) {
+	cc := "error occurred in cc-rs: failed to find tool \"x86_64-linux-gnu-gcc\": No such file or directory (os error 2)\nrivus-rust: cargo check failed (exit status: 101): the code has to compile"
+	h := rustFailureHint(cc)
+	for _, want := range []string{"x86_64-linux-gnu-gcc", "RIVUS_RUST_TARGET=", "-isolation-env", "not an error of the code"} {
+		if !strings.Contains(h, want) {
+			t.Errorf("hint lacks %q: %s", want, h)
+		}
+	}
+	if h := rustFailureHint("ToolNotFound: cc"); h == "" {
+		t.Error("ToolNotFound has a hint")
+	}
+	if h := rustFailureHint("error[E0308]: mismatched types"); h != "" {
+		t.Errorf("an error of the code has no hint: %s", h)
+	}
+	if h := rustFailureHint("failed to find tool \"x\x1b[31m\""); strings.Contains(h, "\x1b") {
+		t.Errorf("a control character got into the hint: %q", h)
+	}
+}

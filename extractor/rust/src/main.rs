@@ -47,6 +47,17 @@ const TOOLCHAIN: &str = env!("RIVUS_TOOLCHAIN");
 /// `RIVUS_RUST_TARGET` chooses another one (to read code of `cfg(target_os = "macos")`, say).
 const DEFAULT_TARGET: &str = "x86_64-unknown-linux-gnu";
 
+/// The command that adds the `rust-std` of `target` to the toolchain in `sysroot`: for a toolchain that rustup made in another RUSTUP_HOME than the
+/// default (the one a packaged rivus uses), that home has to be named, or the command adds it to a toolchain of the same name in ~/.rustup.
+fn target_add_hint(sysroot: &str, target: &str) -> String {
+    let p = std::path::Path::new(sysroot);
+    let home = p.parent().filter(|d| d.file_name().map_or(false, |n| n == "toolchains")).and_then(|d| d.parent());
+    match home {
+        Some(h) => format!("RUSTUP_HOME={} rustup target add {} --toolchain {}", h.display(), target, TOOLCHAIN),
+        None => format!("rustup target add {} --toolchain {}", target, TOOLCHAIN),
+    }
+}
+
 /// The target the workspace is checked for: the one place that decides it. The value of `RIVUS_RUST_TARGET` when it is not empty, else
 /// the default. It is checked here, where it comes in, and what is returned is trusted by the pre-check, `cargo check` and the install hint.
 fn target_from(value: Option<&std::ffi::OsStr>) -> Result<String, String> {
@@ -530,8 +541,8 @@ fn cli() -> ExitCode {
         _ => false,
     };
     if !target_ok {
-        eprintln!("rivus-rust: the standard library of the target {} is needed (rust-std of the toolchain {}); install it:", target, TOOLCHAIN);
-        eprintln!("  rustup target add {} --toolchain {}", target, TOOLCHAIN);
+        eprintln!("rivus-rust: the standard library of the target {} is needed (rust-std of the toolchain {}, which is {}); install it:", target, TOOLCHAIN, sysroot);
+        eprintln!("  {}", target_add_hint(&sysroot, target));
         return ExitCode::from(1);
     }
     // the library path of the compiler goes in front of what the environment has, which stays
@@ -1079,6 +1090,14 @@ mod tests {
         for bad in ["a b", "x86_64\n", "-C", "a;b", "a\u{1b}[0m", "../x", &"a".repeat(101)] {
             assert!(target_from(Some(OsStr::new(bad))).is_err(), "{:?}", bad);
         }
+    }
+
+    #[test]
+    fn the_install_hint_names_the_rustup_home_of_the_toolchain() {
+        let h = target_add_hint("/opt/homebrew/var/rivus/rustup/toolchains/nightly-x-aarch64-apple-darwin", "x86_64-unknown-linux-gnu");
+        assert!(h.starts_with("RUSTUP_HOME=/opt/homebrew/var/rivus/rustup rustup target add x86_64-unknown-linux-gnu --toolchain "), "{}", h);
+        let h = target_add_hint("/somewhere/else", "x86_64-unknown-linux-gnu");
+        assert!(h.starts_with("rustup target add x86_64-unknown-linux-gnu --toolchain "), "{}", h);
     }
 
     // the library and its test build are one crate, told apart by the name of the fragment
