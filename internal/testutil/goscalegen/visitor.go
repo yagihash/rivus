@@ -6,11 +6,7 @@ import "fmt"
 // #1489 (a closure that calls t.origins and a closure that calls t.elemsOf, handed to one helper that calls what it is
 // given, while origins, param, cell and elemsOf call each other). The size parameter is the number of members of each
 // of the four kinds, so the group has 4N functions, 2N of them (Param and Elems) hand a closure of their own to one helper (With).
-func init() {
-	scaleShapes = append(scaleShapes, scaleShape{"visitor", "vis", (*gen).shapeVisitor, func(p *Params) *int { return &p.Walkers }, "walkers", "members of each kind in the group that passes closures to one helper (visitor)"})
-	namedShapes = append(namedShapes, "visitor")
-}
-
+// It is registered in scaleShapes (scalewatch.go), the one place that lists the shapes.
 func (g *gen) shapeVisitor() {
 	f := g.file("vis/vis.go")
 	f.imports["lib"] = true

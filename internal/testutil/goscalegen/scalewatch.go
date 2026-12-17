@@ -19,6 +19,7 @@ import (
 //	many closures to one helper         closures   -closures
 //	interface with many implementations dyn        -impls     (an existing shape)
 //	deeply nested struct                deepstruct -depth
+//	closures that call one another      visitor    -walkers
 //	input made to grow by the square    quadratic  -quad      (to check that the gate fires)
 type scaleShape struct {
 	name string
@@ -34,6 +35,7 @@ var scaleShapes = []scaleShape{
 	{"deepstruct", "deep", (*gen).shapeDeepStruct, func(p *Params) *int { return &p.Depth }, "depth", "levels of the nested struct (deepstruct)"},
 	{"callchain", "cchain", (*gen).shapeCallChain, func(p *Params) *int { return &p.Calls }, "calls", "functions in the chain of calls (callchain)"},
 	{"quadratic", "quad", (*gen).shapeQuadratic, func(p *Params) *int { return &p.Quad }, "quad", "callers, each calling all N leaves: N*N call edges (quadratic)"},
+	{"visitor", "vis", (*gen).shapeVisitor, func(p *Params) *int { return &p.Walkers }, "walkers", "members of each kind in the group that passes closures to one helper (visitor)"},
 }
 
 func init() {

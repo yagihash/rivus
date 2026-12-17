@@ -102,3 +102,38 @@ func TestScaleShapesGrow(t *testing.T) {
 		}
 	}
 }
+
+// Every shape is listed once: scaleShapes has no repeat, namedShapes is the shapes that "all" does not turn on plus
+// those of scaleShapes, and the visitor shape is chosen by name like the others.
+func TestShapeRegistrationOnce(t *testing.T) {
+	seen := map[string]bool{}
+	for _, s := range append(append([]string{}, allShapes...), namedShapes...) {
+		if seen[s] {
+			t.Errorf("shape %q is listed twice", s)
+		}
+		seen[s] = true
+	}
+	names := map[string]bool{}
+	for _, s := range scaleShapes {
+		if names[s.name] {
+			t.Errorf("scale shape %q is registered twice", s.name)
+		}
+		names[s.name] = true
+		if !seen[s.name] {
+			t.Errorf("scale shape %q is not in the shape names", s.name)
+		}
+	}
+	if !names["visitor"] {
+		t.Fatal("visitor is not a scale shape")
+	}
+	p := Default()
+	p.Funcs, p.Pkgs = 20, 2
+	p.Shapes["visitor"] = true
+	files, err := Generate(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := files["vis/vis.go"]; !ok {
+		t.Error("-shapes visitor wrote no vis/vis.go")
+	}
+}
