@@ -6,7 +6,9 @@
         "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -22,7 +24,9 @@
         "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -38,7 +42,9 @@
         "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -54,7 +60,9 @@
         "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -70,7 +78,9 @@
         "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -86,7 +96,9 @@
         "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -102,7 +114,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 4,
-        "control_ok": 4
+        "control_ok": 4,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -118,7 +132,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 4,
-        "control_ok": 4
+        "control_ok": 4,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -134,7 +150,9 @@
         "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -150,7 +168,9 @@
         "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -166,7 +186,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 4,
-        "control_ok": 4
+        "control_ok": 4,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -182,7 +204,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 4,
-        "control_ok": 4
+        "control_ok": 4,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -198,7 +222,9 @@
         "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -214,7 +240,9 @@
         "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -230,7 +258,9 @@
         "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -246,7 +276,9 @@
         "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -262,7 +294,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 0,
+        "uncertain_false_positive": 2,
+        "uncertain_miss": 0
       }
     },
     "table--part-mixin": {
@@ -271,7 +305,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 2,
-        "control_ok": 0
+        "control_ok": 0,
+        "uncertain_false_positive": 2,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
