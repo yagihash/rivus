@@ -92,5 +92,18 @@ grep -q '^pkg$' "$t/log" && grep -q '^linked$' "$t/log" || die "the copy of a re
 first=$(grep -v "^pub=" "$t/log")
 pc_pub "../ro" || die "the second run with a relative pub cache failed"
 [ "$(grep -v "^pub=" "$t/log")" = "$first" ] || die "a second run with a relative pub cache gave another result: $(cat "$t/log")"
+# CDPATH exported, with a directory of the same name in it: cd would search it and print where it went, which must neither change which cache is
+# meant (the one relative to the repository) nor put a second line into the path the links of the copy point at
+mkdir -p "$t/cdp/rel-ro/hosted" "$t/w/rel-ro/hosted" "$t/w/rel-ro/hosted-hashes"; echo wrong >"$t/cdp/rel-ro/hosted/p"
+echo pkg >"$t/w/rel-ro/hosted/p"; echo hashes >"$t/w/rel-ro/hosted-hashes/h"; chmod -R a-w "$t/w/rel-ro"
+export CDPATH=$t/cdp
+pc_pub "rel-ro" || die "a relative pub cache with CDPATH set stopped precheck: $(cat "$t/err")"
+grep -q '^pkg$' "$t/log" && grep -q '^linked$' "$t/log" || die "with CDPATH set the copy lacks its content or link: $(cat "$t/log")"
+grep -q '^wrong$' "$t/log" && die "with CDPATH set the cache of CDPATH was used: $(cat "$t/log")"
+first=$(grep -v "^pub=" "$t/log")
+pc_pub "rel-ro" || die "the second run with CDPATH set failed"
+[ "$(grep -v "^pub=" "$t/log")" = "$first" ] || die "a second run with CDPATH set gave another result: $(cat "$t/log")"
+unset CDPATH
+chmod -R u+w "$t/w/rel-ro"
 chmod -R u+w "$t/ro"
 echo "precheck_test: ok" >&2

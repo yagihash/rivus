@@ -13,7 +13,7 @@
 # `make` is always `gmake` when gmake exists (the scripts call `make`, and /usr/bin/make may be stopped or too old; a working make is replaced too), cargo and rustc come from rustup with the pinned nightly, DEVELOPER_DIR and SDKROOT point to the Command Line Tools' MacOSX.sdk (its newest SDK's
 # .tbd files are not read by its ld). The Rust extractor (RIVUS_RUST_EXTRACTOR) and RIVUS_UNSAFE_HOST_EXEC=1 are yours to set, as for bench-flow.
 set -euo pipefail
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." >/dev/null && pwd)
 cd "$ROOT"
 source scripts/ci/combo-dirs.sh
 
@@ -79,7 +79,7 @@ case ",$langs," in
   *,dart,*)
     pc=${PUB_CACHE:-${HOME:-/nonexistent}/.pub-cache}
     # the links of the copy point at $pc from another directory: a relative path would break them
-    if [ -d "$pc" ]; then pc=$(cd "$pc" && pwd -P); fi
+    if [ -d "$pc" ]; then pc=$(CDPATH= cd -- "$pc" >/dev/null && pwd -P); fi
     if [ -d "$pc" ] && ! { : >"$pc/.precheck-w.$$"; } 2>/dev/null; then
       if pub_cache_copy "$pc" "$shim/pub-cache" 2>/dev/null; then
         chmod -R u+w "$shim/pub-cache"/* 2>/dev/null || true
