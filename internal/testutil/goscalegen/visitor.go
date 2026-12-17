@@ -12,7 +12,7 @@ import (
 // It is registered in scaleShapes (scalewatch.go), the one place that lists the shapes.
 func (g *gen) shapeVisitor() { g.visitorGroup("vis", g.p.Walkers, false) }
 
-// shapeVisitorSrc is the visitor with what 00817 found to swell the summaries of the real group: the group reads its
+// shapeVisitorSrc is the visitor with what swelled the summaries of a real group: the group reads its
 // functions through the interface Src, and one implementation (diskSrc) writes the value it hands out into a package
 // variable that nothing reads (sinkG: the shape of internal/abi.escapeSink, which weak.Make writes). An analysis that
 // does not see that nobody reads the variable gathers the closures' copies in that one cell and does not settle.
