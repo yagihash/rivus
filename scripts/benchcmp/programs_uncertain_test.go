@@ -17,14 +17,15 @@ func uncertainNow(ufp, um int) progMeasured {
 func TestProgramsRatchetUncertain(t *testing.T) {
 	base := uncertainNow(3, 2).File
 	for _, tc := range []struct {
-		name         string
-		ufp, um      int
-		want, notice string
+		name    string
+		ufp, um int
+		want    string
 	}{
-		{"same", 3, 2, "", ""},
-		{"ufp up", 4, 2, "uncertain_false_positive 3 -> 4 (worse)", ""},
-		{"miss up", 3, 3, "uncertain_miss 2 -> 3 (worse)", ""},
-		{"ufp down", 2, 2, "uncertain_false_positive 3 -> 2 (better)", ""},
+		{"same", 3, 2, ""},
+		{"ufp up", 4, 2, "uncertain_false_positive 3 -> 4 (worse)"},
+		{"miss up", 3, 3, "uncertain_miss 2 -> 3 (worse)"},
+		{"ufp down", 2, 2, "uncertain_false_positive 3 -> 2 (better)"},
+		{"miss down", 3, 1, "uncertain_miss 2 -> 1 (better)"},
 	} {
 		bad := strings.Join(CheckProgramsRatchet(base, uncertainNow(tc.ufp, tc.um), []string{"go"}), "\n")
 		if tc.want == "" && bad != "" || !strings.Contains(bad, tc.want) {

@@ -27,6 +27,9 @@ out=$(TAINT_DEBT_ROOT=$t scripts/taint-debt.sh 2>/dev/null) || die "taint-debt.s
 again=$(TAINT_DEBT_ROOT=$t scripts/taint-debt.sh 2>/dev/null)
 [ "$out" = "$again" ] || die "two runs differ: the output is not deterministic"
 want() { printf '%s\n' "$out" | grep -qxF -- "$1" || die "missing line: '$1' in: $out"; }
+want "files (non-test): 21"
+want "lines (non-test): 442"
+want "special parts: 19"
 want "files (test): 1"
 want "lines (test): 3"
 want "functions: 4"

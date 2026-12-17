@@ -1,7 +1,7 @@
 # The section "programs" of the page (included by index.jq): the programs of rivus-bench (programs/<lang>/<name>: layers stacked, several sources and sinks in one program),
-# counted per language and program by benchcmp programs. $cov.programs is {rivus_flags, languages, no_truth, flow: {<lang>: {programs: {<name>: {rows, classes, reasons}}, total: {rows, classes, reasons}}},
+# counted per language and program by benchcmp programs. $cov.programs is {rivus_flags, languages, no_truth, flow: {<lang>: {programs: {<name>: {rows, classes, reasons, mixed_at}}, total: {rows, classes, reasons, mixed_at}}},
 # calls: {<lang>: {programs: {<name>: {<count>:n}}, total: {<count>:n}}}, out_of_scope} (see pages-build.sh; classes has control_shared, a control that shares its places with a row that flows,
-# and reasons is {<reason>: {<class>: n}}), or null for an artifact without it (then there is no section). $cov.programs_default is the same measured with the default flags
+# and reasons is {<reason>: {<class>: n}}, mixed_at is {<kind>: rows} for the controls that were reported), or null for an artifact without it (then there is no section). $cov.programs_default is the same measured with the default flags
 # (the rows of type string, no calls), or null. The programs are not in history.jsonl: the page shows the latest commit only.
 # $sev, $names and $shapes come from index.jq (the order of the classes, their names, and their marks: "part", "ring" or "").
 def pg_esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("\""; "&quot;");
