@@ -81,6 +81,13 @@ func judgeExtractor(lang, path, out string, askErr error, expected string) repor
 		c.Detail = "not checked: " + askErr.Error() + " (-unsafe-host-exec runs it on this machine, for an extractor and a project you trust)"
 		return c
 	}
+	var tcErr *toolchainError
+	if errors.As(askErr, &tcErr) {
+		// not a source that differs: the extractor cannot start with this toolchain, which the extraction says before it reads
+		c.Match = matchUnchecked
+		c.Detail = "not checked: " + tcErr.Error()
+		return c
+	}
 	var why string
 	if askErr != nil {
 		why = askErr.Error()

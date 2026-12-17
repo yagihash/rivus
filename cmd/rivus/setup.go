@@ -67,6 +67,22 @@ func runSetupRust(argv []string) error {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "rivus: the toolchain is there: %s\n", tc)
+	// a toolchain that is already there (one that a package made, say) may lack the rust-std of the target that is read
+	if checkToolchainTarget(tc, defaultRustTarget) != nil {
+		rustup, lerr := exec.LookPath("rustup")
+		if lerr != nil {
+			return fmt.Errorf("the toolchain %s has no rust-std of %s, which the extraction needs, and rustup is not there to add it (%v): %s", tc, defaultRustTarget, lerr, rustupTargetAdd(tc, defaultRustTarget))
+		}
+		fmt.Fprintf(os.Stderr, "rivus: the toolchain %s has no rust-std of %s, which the extraction needs: %s\n", tc, defaultRustTarget, rustupTargetAdd(tc, defaultRustTarget))
+		if !*yes && !confirm("add it now? [y/N] ") {
+			return fmt.Errorf("not added: run rivus setup rust again with -y when you want it")
+		}
+		add := rustupTargetAddCmd(rustup, tc, defaultRustTarget)
+		add.Stdout, add.Stderr = os.Stderr, os.Stderr
+		if err := add.Run(); err != nil {
+			return fmt.Errorf("rustup target add %s: %v", defaultRustTarget, err)
+		}
+	}
 	// 2. the extractor, built from the source of rivus (trusted), into the directory of rivus
 	src := *source
 	if src == "" {
