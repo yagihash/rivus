@@ -36,10 +36,10 @@ import (
 // one key is one cell, so two elements with the same key are in one cell (more than the truth, never less). Go only; a search that
 // has another shape (a range with an index that is changed, a search by a function value, the element itself as the key) is not one.
 //
-// Rust has no such search on purpose: the rivus-bench row `lookup--constkey` (a `get` and a `set` over a Vec of slots, a
-// comparison `slots[i].k == k` and the value returned in one shape) stays as it is. The cells of the elements that this file makes
-// need the search to be recognised in Rust's MIR (the comparison is a call of `PartialEq::eq` on a reference, the loop is an
-// iterator), which is a new analysis and not a model, and the operator decided not to build it for one row.
+// Rust has no such search (the rivus-bench row `lookup--constkey`, a `get` and a `set` over a Vec of slots with a comparison
+// `slots[i].k == k`, stays as it is): the comparison is a call of `PartialEq::eq` on a reference and the loop is an iterator, which is a
+// new analysis and not a model. The loop that reads each element (`for e in es { if e.0 == k { .. } }`) has the cells of keyedelem.go
+// (keyedelem_rust.go).
 
 // keyField is a field of the element type of a slice that a search compares with its key.
 type keyField struct {
