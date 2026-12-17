@@ -1,5 +1,7 @@
 package taint
 
+import "slices"
+
 // A write that a callee makes deep below a parameter (`rxs[0].st.last = m`: a list, an element, a field that holds an object, a field
 // of that object) is cut at depth K. The location of a pointer that was loaded from a field is cut too, so the write lands on the
 // cell that holds the pointer (`/[]/*/st`), and the `/*` step that mirror follows from there to the object is gone: what was written
@@ -25,10 +27,7 @@ func (s *state) ptrCutMirror(c Loc, cutNames []string, add func(Loc)) {
 			return
 		}
 	}
-	frontier := make([]Loc, 0, len(s.ptrAlias[c]))
-	for t := range s.ptrAlias[c] {
-		frontier = append(frontier, t)
-	}
+	frontier := sortedLocs(s.ptrAlias[c])
 	seen := map[Loc]bool{}
 	for hop := 0; hop < maxPtrCutHops && len(frontier) > 0; hop++ {
 		var next []Loc
@@ -48,6 +47,8 @@ func (s *state) ptrCutMirror(c Loc, cutNames []string, add func(Loc)) {
 				}
 			}
 		}
+		// sorted: the order of the frontier is the order the cells are added in, and the map order must not decide it
+		slices.SortFunc(next, cmpLoc)
 		frontier = next
 	}
 }
