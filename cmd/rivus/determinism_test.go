@@ -405,7 +405,9 @@ func TestNarrowedRunIsTheSameEveryTime(t *testing.T) {
 // default -workers, and the whole output is compared. The other inputs of these tests have few functions in the
 // same level (testdata/scc 2, go-curated 26); here the widest level has about a thousand, so the components
 // of a level that run at the same time are many, and an order of finishing that reaches the output shows here.
-// It runs on pull requests too (no -short): one run is about 3 seconds.
+// The two runs above run on pull requests too (no -short): one run is about 3 seconds. Without -short, the
+// output with -workers 1 and with -workers 16 is also compared with the first one: a different degree of
+// parallelism changes the order of work, and an order that reaches the output shows here.
 func TestDeterministicWideLevel(t *testing.T) {
 	args := []string{"-pass-stats", "-rules", "rules.yaml", "./..."}
 	first := analyzeWith(t, testutil.Testdata(), "", args...)
@@ -424,5 +426,14 @@ func TestDeterministicWideLevel(t *testing.T) {
 	second := analyzeWith(t, testutil.Testdata(), "", args...)
 	if !bytes.Equal(first, second) {
 		t.Fatalf("two runs differ\n%s", firstDifference(first, second))
+	}
+	if testing.Short() {
+		return
+	}
+	for _, w := range []string{"1", "16"} {
+		got := analyzeWith(t, testutil.Testdata(), "", append([]string{"-workers", w}, args...)...)
+		if !bytes.Equal(first, got) {
+			t.Fatalf("-workers %s differs from the default workers\n%s", w, firstDifference(first, got))
+		}
 	}
 }
