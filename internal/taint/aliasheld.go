@@ -83,6 +83,16 @@ func (s *state) aliasHeldVia(d Loc, hops int) []Loc {
 	return out
 }
 
+// sortedLocs lists a set of cells in the order of cmpLoc, for a loop that is cut short and so must not depend on the map order.
+func sortedLocs(m map[Loc]struct{}) []Loc {
+	out := make([]Loc, 0, len(m))
+	for l := range m {
+		out = append(out, l)
+	}
+	slices.SortFunc(out, cmpLoc)
+	return out
+}
+
 // cmpLoc orders cells by where their root was made, then by name, so that the order does not depend on the run.
 func cmpLoc(a, b Loc) int {
 	if c := cmpRootValue(a.Root.V, b.Root.V); c != 0 {

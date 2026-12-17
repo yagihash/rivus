@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -324,13 +325,19 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 			if !applies {
 				continue
 			}
-			for key, ts := range s.capAlias {
+			// sorted: the expansion below stops after 64 objects, so which ones it reaches must not depend on the map order
+			var ts []Loc
+			for key, set := range s.capAlias {
 				// the step of the i-th value that the closure captured
 				if strings.HasPrefix(key, base+":") {
-					for t := range ts {
-						whole = append(whole, captured{t, names})
+					for t := range set {
+						ts = append(ts, t)
 					}
 				}
+			}
+			slices.SortFunc(ts, cmpLoc)
+			for _, t := range ts {
+				whole = append(whole, captured{t, names})
 			}
 		}
 	}
@@ -343,12 +350,17 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 			break
 		}
 		t := whole[k]
+		var us []Loc
 		for slot, ts := range s.ptrAlias {
 			if slot.Root == t.loc.Root && len(slot.Path) > len(t.loc.Path) && pathHasPrefix(slot.Path, t.loc.Path) {
 				for u := range ts {
-					whole = append(whole, captured{u, t.names})
+					us = append(us, u)
 				}
 			}
+		}
+		slices.SortFunc(us, cmpLoc)
+		for _, u := range us {
+			whole = append(whole, captured{u, t.names})
 		}
 	}
 	for _, w := range whole {
