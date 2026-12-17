@@ -4,6 +4,7 @@
 paths:
   - test/args_test.dart
   - test/closed_world_test.dart
+  - test/constint_test.dart
   - test/dart_test_yaml_test.dart
   - test/field_override_test.dart
   - test/for_pattern_test.dart

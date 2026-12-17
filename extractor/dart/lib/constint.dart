@@ -6,12 +6,22 @@ part of 'lower.dart';
 // assigned again) is not a constant: its element is any element, as before, and the note stays.
 
 /// Intermediate values at or beyond this are not followed: the VM's 64-bit integers and the web's would no longer agree.
+///
+/// `~` is folded only when its result is in [0, 2^31): the web computes it on 32 bits unsigned, so a negative result (`~1` is -2 on the VM)
+/// is another number there, and `-~1` would put the element in another cell. A non-negative result is the same on both (`~(-2)` is 1).
 const _foldLimit = 1 << 31;
+
+/// How many times _constInt stopped at the depth limit. A null that comes from the limit is not a decision about the expression: it
+/// depends on where the expression was reached from (see _localConstInt).
+int _depthCuts = 0;
 
 /// The int value of [e] when it is an integer literal, a `const` variable of int, a local variable that is given one such value
 /// where it is declared and is never assigned again, or `-`, `~`, `+ - * ~/ % & | ^ << >>` of such values; null otherwise.
 int? _constInt(Expression e, [int depth = 0]) {
-  if (depth > 8) return null;
+  if (depth > 8) {
+    _depthCuts++;
+    return null;
+  }
   final v = _constIntRaw(e, depth);
   return v != null && v.abs() < _foldLimit ? v : null;
 }
@@ -33,7 +43,7 @@ int? _constIntRaw(Expression e, int depth) {
     case PrefixExpression():
       final x = _constInt(e.operand, depth + 1);
       if (x == null) return null;
-      return switch (e.operator.lexeme) { '-' => -x, '~' => ~x, _ => null };
+      return switch (e.operator.lexeme) { '-' => -x, '~' => x < 0 ? ~x : null, _ => null };
     case BinaryExpression():
       if (!(e.staticType?.isDartCoreInt ?? false)) return null;
       final a = _constInt(e.leftOperand, depth + 1);
@@ -59,7 +69,8 @@ int? _constIntRaw(Expression e, int depth) {
 }
 
 /// The memo of _localConstInt, by the local variable: its folded value, or null when it is not fixed (the initializer is not folded, or
-/// something in the function, a closure included, writes it). It holds null while the variable is being decided.
+/// something in the function, a closure included, writes it). It holds null while the variable is being decided. A null that the depth
+/// limit caused is not kept: the variable may be folded from a shallower place, whatever the order of the calls.
 final _localConst = Expando<_LocalConst>('localConst');
 
 class _LocalConst {
@@ -76,6 +87,7 @@ int? _localConstInt(VariableElement v, Expression use, int depth) {
   for (AstNode? n = use; n != null; n = n.parent) {
     if (n is FunctionBody) body = n;
   }
+  final cuts = _depthCuts;
   int? value;
   if (body != null) {
     final finder = _DeclFinder(v);
@@ -86,6 +98,10 @@ int? _localConstInt(VariableElement v, Expression use, int depth) {
       body.accept(w);
       if (!w.written) value = _constInt(init, depth + 1);
     }
+  }
+  if (value == null && _depthCuts != cuts) {
+    _localConst[v] = null;
+    return null;
   }
   _localConst[v] = _LocalConst(value);
   return value;
