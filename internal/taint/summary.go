@@ -210,7 +210,7 @@ func (s *state) summarize() *Summary {
 				oe := OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e)}
 				if kind == OutResult || kind == OutParam {
 					if e.Kind != Param {
-						oe.Flat = flatNoWhy
+						oe.Flat = flatNotParam
 					} else {
 						oe.Flat = s.flatCauseOf(Loc{r, p}, e, len(cm[p]) <= maxDynamicKeepCell)
 					}

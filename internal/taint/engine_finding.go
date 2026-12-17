@@ -102,9 +102,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	for i := range agg {
 		st := &agg[i]
 		allFuncs = append(allFuncs, st.Func)
-		if st.Flat != "" && !slices.Contains(f.FlatCauses, st.Flat) {
-			f.FlatCauses = append(f.FlatCauses, st.Flat)
-		}
+		f.FlatCauses = addFlatCause(f.FlatCauses, st.Flat)
 		for _, n := range st.ReferenceNotes {
 			e.fill(n)
 			k := n.Kind + "|" + n.Symbol + "|" + posKey(n.pos)

@@ -633,6 +633,8 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 		case strings.HasPrefix(d, "call ") && !strings.Contains(d, "unmodeled"):
 		case strings.Contains(d, "unmodeled"):
 			return flatUnmodeled
+		case d == "operation":
+			return flatOperation
 		default:
 			return flatOtherStep
 		}
