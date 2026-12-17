@@ -249,6 +249,9 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 		if in.IR.Global != "" || len(in.Args) == 0 {
 			return ownRoot
 		}
+		if cells := s.keyedAddrLocs(in); cells != nil {
+			return cells // a field of the element of the key that a branch decided (keyedelem_rust.go)
+		}
 		out := s.locs(in.Args[0])
 		for _, st := range in.IR.Path {
 			if k, ok := st.ElemNumber(); ok {

@@ -66,7 +66,7 @@ func (sp *specCtx) constOf(param int) (string, bool) {
 
 // constSeedsOf are the constant keys that the arguments at the key parameters of fn are, sorted by parameter.
 func (s *state) constSeedsOf(fn *sg.Func, sum *Summary, argv []*sg.Value) []constSeed {
-	if len(sum.KeyParams) == 0 || !s.hasKeyedElems() || !isGoFuncID(fn.ID) && !isDartFunc(fn.ID) {
+	if len(sum.KeyParams) == 0 || !s.hasKeyedElems() || !isGoFuncID(fn.ID) && !isDartFunc(fn.ID) && !isRustFuncID(fn.ID) {
 		return nil
 	}
 	var out []constSeed

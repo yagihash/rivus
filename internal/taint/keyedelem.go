@@ -27,7 +27,7 @@ import (
 // What it relies on, as keyindex.go does: the key field is not written after the element is made (dropKeyWrites), and a key that is
 // not known is "[]". And that nothing reads a constant index of such an element, whose "[k]" cell the cells of the keys do not
 // show: a type whose elements are read or addressed by a constant index is given up. A search of the type by another field, or a
-// type that two fields tell apart, is given up too. Go, and Dart for the records of a list that a `for` reads (iter.next: the key is a
+// type that two fields tell apart, is given up too. Go, Rust (keyedelem_rust.go: a Vec of tuples that a `for` reads) and Dart for the records of a list that a `for` reads (iter.next: the key is a
 // positional field `$1`, which a record never has written; the types of Dart's values do not tell a record from another, so they are one type
 // here, and a read of an element at a constant index of a value that is not a class instance gives it up for the whole program). A key that is a parameter (`find(es, k)`) is the cell of the constant that a caller gives it (Summary.KeyParams, as keyindex.go).
 
@@ -68,7 +68,7 @@ type keyedCand struct {
 func isGoFunc(fn *sg.Func) bool { return ir.LangOf(ir.FuncID(fn.ID)) == "go" }
 
 // hasKeyedElems says whether the function has the cells of keyed elements: Go's, and Dart's for the elements that are records.
-func hasKeyedElems(fn *sg.Func) bool { return isGoFunc(fn) || isDartFunc(fn.ID) }
+func hasKeyedElems(fn *sg.Func) bool { return isGoFunc(fn) || isDartFunc(fn.ID) || isRustFuncID(fn.ID) }
 
 // isRecordField says whether the field is a positional field of a Dart record (`$1`): a record cannot be written after it is made,
 // so the key field of an element that is one is never written (dropKeyWrites has nothing to look for in Dart).
@@ -211,13 +211,24 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 		if !hasKeyedElems(fn) || len(fn.Blocks) == 0 {
 			continue
 		}
-		for _, c := range findKeyedCands(fn) {
+		cands := findKeyedCands
+		if isRustFuncID(fn.ID) {
+			cands = findRustKeyedCands
+		}
+		for _, c := range cands(fn) {
 			n := 0
 			for _, b := range fn.Blocks {
 				if !c.to.Dominates(b) {
 					continue
 				}
 				for _, in := range b.Instrs {
+					if isRustFuncID(fn.ID) {
+						if rustFieldRead(in, c.elem, c.field) {
+							reads[in] = keyedRead{c.typ, c.slice, c.seg, c.key, c.ptr}
+							n++
+						}
+						continue
+					}
 					if in.Op != ir.OpFieldLoad || in.IR == nil || in.IR.Field == c.field || len(in.Args) != 1 || in.Args[0] == nil || throughCopies(in.Args[0]) != c.elem {
 						continue
 					}
@@ -251,6 +262,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 	// the writes of the key field are found by the keyindex's check (a keyIndexes holds only the fields here)
 	chk := &keyIndexes{funcs: map[*sg.Func]*keyIndex{}, fields: out.fields}
 	dropKeyWrites(chk, fns)
+	dropRustKeyWrites(chk, fns)
 	for _, fn := range fns {
 		if len(out.fields) == 0 {
 			break
@@ -275,6 +287,12 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 					}
 					if uses == nil {
 						uses = usesOf(fn)
+					}
+					if isRustFuncID(fn.ID) && !isVecMacroArray(in.Args[0], uses) {
+						// an array of Rust that is read by its constant indexes (`HashMap::from([..])`, an array that is passed on) has
+						// the cells of its indexes, not of its keys: the type is given up, as when a constant index is read
+						delete(out.fields, typ)
+						continue
 					}
 					out.stores[in] = keyedStore{typ, literalKeySeg(in, out.fields[typ][0], uses)}
 				case ir.OpIndexLoad:
@@ -325,7 +343,7 @@ func literalKeySeg(st *sg.Instr, field string, uses map[*sg.Value][]*sg.Instr) s
 		case u == at:
 		case u.Op == ir.OpFieldStore && len(u.Args) == 2 && u.Args[0] == lit && u.IR != nil:
 			if u.IR.Field == field {
-				if key != nil || u.Block != at.Block || u.Index > at.Index {
+				if key != nil || !keyStoreBefore(u, at) {
 					return "[]"
 				}
 				key = u.Args[1]
@@ -393,4 +411,14 @@ func (s *state) keyedReadLocs(in *sg.Instr) []Loc {
 }
 
 // hasKeyedElems says whether the cells of keyed elements apply to this function (Go's, and Dart's records).
-func (s *state) hasKeyedElems() bool { return s.isGo || isDartFunc(s.fn.ID) }
+func (s *state) hasKeyedElems() bool { return s.isGo || isDartFunc(s.fn.ID) || isRustFuncID(s.fn.ID) }
+
+// keyStoreBefore says whether the store u of the key field is made before the element is stored at `at`: in the same block, before it (Go,
+// Dart), or, in Rust, in a block that dominates it (the key of a `vec![("a", x), ..]` is stored where the element is made, and the
+// element is stored after the allocation of the box in another block).
+func keyStoreBefore(u, at *sg.Instr) bool {
+	if u.Block == at.Block {
+		return u.Index < at.Index
+	}
+	return isRustFuncID(at.Block.Func.ID) && u.Block.Dominates(at.Block)
+}

@@ -115,6 +115,9 @@ func (s *state) applyModel(cc *callCtx) {
 			s.newNote(cc.in, KindStoredDataBoundary, "data moves between the code and a data store here; what is read back is not followed unless a source rule says what comes from it", cc.sym)
 		}
 		s.suppressedByCut(cc, &p, modelRef(cc.sym, model.RolePropagator, p.Provenance))
+		if s.vecOfKeyedElems(cc, modelRef(cc.sym, model.RolePropagator, p.Provenance)) {
+			continue
+		}
 		if p.Reorders {
 			s.mixElems(cc)
 		}
