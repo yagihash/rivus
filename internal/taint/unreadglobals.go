@@ -1,6 +1,10 @@
 package taint
 
 import (
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -12,8 +16,14 @@ import (
 // summary, and the groups that call one another through an interface that writes such a variable (internal/abi.escapeSink,
 // which weak.Make writes) gather them in one cell and swell.
 //
-// "Read" is any use but being the address of a store: a load, the address passed on or stored, a call's operand.
-// One reader keeps the variable as it is.
+// "Read" is decided on the safe side: the variable stays as it is when
+//   - some function loads it, or uses its address (or the address of a field or an element of it) for anything but the
+//     target of a store: the address passed on, stored or converted (unsafe.Pointer) is a read;
+//   - its name is exported: a package that is not in the program (a user of the analysed library) can read it.
+//
+// What is not seen: a //go:linkname that hands the variable to another package under that package's own symbol reads it
+// under another name, and the IR does not keep the directive. The standard library does it for a few runtime variables;
+// a program that depends on such a variable needs a rule that names it.
 
 // unreadGlobals returns the names of the package variables that some function writes and none reads.
 func unreadGlobals(p *sg.Program) map[string]bool {
@@ -57,11 +67,20 @@ func unreadGlobals(p *sg.Program) map[string]bool {
 	}
 	out := map[string]bool{}
 	for name := range written {
-		if !read[name] {
+		if !read[name] && !exportedGlobal(name) {
 			out[name] = true
 		}
 	}
 	return out
+}
+
+// exportedGlobal reports whether the variable's own name (after the package path, whose elements may hold dots) is exported.
+func exportedGlobal(name string) bool {
+	if i := strings.LastIndexByte(name, '.'); i >= 0 {
+		name = name[i+1:]
+	}
+	r, _ := utf8.DecodeRuneInString(name)
+	return unicode.IsUpper(r)
 }
 
 // unreadGlobal reports whether the program writes the package variable and reads it nowhere.

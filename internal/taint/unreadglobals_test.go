@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"sort"
 	"strings"
 	"testing"
 
@@ -34,8 +35,10 @@ func TestUnreadGlobalIsNotInTheSummary(t *testing.T) {
 	for n := range got {
 		names = append(names, n)
 	}
-	if len(got) != 1 || !strings.HasSuffix(names[0], "unreadglobal.shared") {
-		t.Errorf("globals in the summary of Write = %v, want only .../unreadglobal.shared", names)
+	sort.Strings(names)
+	// kept: read by a function (shared), exported (Public), its address handed out (taken); dropped: unread
+	if len(names) != 3 || !strings.HasSuffix(names[0], "unreadglobal.Public") || !strings.HasSuffix(names[1], "unreadglobal.shared") || !strings.HasSuffix(names[2], "unreadglobal.taken") {
+		t.Errorf("globals in the summary of Write = %v, want Public, shared and taken (not unread)", names)
 	}
 	for _, u := range res.Uncertainties {
 		if u.Kind == KindGlobalHoldsNothing {

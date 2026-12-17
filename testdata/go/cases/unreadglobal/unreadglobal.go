@@ -7,11 +7,22 @@ import "example.com/cases/lib"
 var unread string // written by Write, read by nobody
 var shared string // written by Write, read by Read
 
+// Public is exported: a package outside the analysed code may read it, so it is kept.
+var Public string
+
+// taken is read through its address, which Take hands out.
+var taken string
+
+// Take hands the address of taken to whoever calls it.
+func Take() *string { return &taken }
+
 // Write puts tainted data into both variables.
 func Write() {
 	x := lib.Source() // @source(shared)
 	unread = x
 	shared = x
+	Public = x
+	taken = x
 }
 
 // Read reads the variable that is read: the flow through it stays.

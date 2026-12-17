@@ -1,6 +1,6 @@
 {
   "findings": [
-    "vsrc/vsrc.go:385 -\u003e vsrc/vsrc.go:393"
+    "vsrc/vsrc.go:553 -\u003e vsrc/vsrc.go:561"
   ],
   "uncertainty_kinds": {
     "depth_limit": 1,
@@ -9,7 +9,7 @@
   },
   "converged": true,
   "passes": 2,
-  "reanalyses": 2645,
-  "summary_elems": 17732,
-  "largest_summary_elems": 2112
+  "reanalyses": 2986,
+  "summary_elems": 25004,
+  "largest_summary_elems": 3337
 }
