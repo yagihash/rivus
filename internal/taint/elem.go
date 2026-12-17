@@ -450,6 +450,12 @@ func (s *state) trunc(p string, k int) (string, bool) {
 	}
 	if s.optionPayloadFree(p) {
 		k++
+		// the element that `iter_mut` hands out: the pointer in the payload is followed to the element (and the box around it), which is
+		// no deeper than the element of `v[0]`
+		for rest, n := p[len("/Some.0"):], 0; n < 2 && strings.HasPrefix(rest, "/*"); n++ {
+			k++
+			rest = rest[len("/*"):]
+		}
 	}
 	return pathTruncFree(p, k, s.freeElemSegs())
 }
