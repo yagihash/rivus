@@ -526,6 +526,8 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
   }
   final instr = f.emit('call', dsts: [d], args: all, at: pos, more: {'callee': callee_, if (names != null) 'arg_names': names});
   f._lastCall = instr;
+  // the call ends its block inside a try: what follows it (the copies below) is in the next block
+  f.mayThrow();
   // `l.removeLast()` and `l.removeAt(i)` hand out the element itself, so `xs.removeLast().f = v` writes to the object that was added.
   // The model's flow (the list as a whole to the result) stays; the element read is added to it, as `xs[0]` reads it (any element).
   // Only for an object: a value (a number, a string) has no storage to share, and the read would only add the note that the elements
@@ -535,7 +537,6 @@ int _call(FnLower f, ExecutableElement callee, int? base, List<int> args, DartTy
     f.emit('index_load', dsts: [e], args: [recv, f.constant('int', '0', null, pos)], at: pos);
     f.emit('copy', dsts: [d], args: [e], at: pos);
   }
-  f.mayThrow();
   return d;
 }
 
@@ -571,6 +572,7 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
     if (cands.isEmpty) {
       // what the method is, is not known: what it returns is taken to come from the receiver and the arguments
       f._lastCall = f.emit('call', dsts: [d], args: modelArgs, at: at, more: model);
+      f.mayThrow();
     } else {
       // the methods of that name that take these arguments, whatever the class: nothing says what the receiver is. The call
       // has no model (what it returns is what they return), where `dynamic.invoke` says it comes from the arguments.
@@ -608,12 +610,14 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
         });
         f._lastCall = instr;
         calls.add(instr);
+        f.mayThrow();
       }
       // A receiver whose class is not known may be a value of the SDK (`data['items'].map(f)`), which no candidate is a method
       // of: what it returns is also taken to come from the receiver and the arguments, as for a name that no method has.
       if (receivers == null) {
         final dm = f.tmp(e.staticType);
         calls.add(f.emit('call', dsts: [dm], args: modelArgs, at: at, more: model));
+        f.mayThrow();
         results.add(dm);
       }
       if (!(results.length == 1 && results.first == d)) {
@@ -623,7 +627,6 @@ int _methodInvocation(FnLower f, MethodInvocation e) {
         f._lastDynCalls = (result: d, calls: calls);
       }
     }
-    f.mayThrow();
     return d;
   }
   // a function held in a variable
