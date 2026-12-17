@@ -1,5 +1,7 @@
 //go:build linux
 
+//lint:file-ignore ST1005 Landlock is the name of the kernel feature, so the messages start with or carry it capitalised
+
 // The sandbox of Linux: Landlock (the files, and the TCP ports) and seccomp (the sockets, and the system calls that go round Landlock),
 // with no new privileges. The types and the supervision are in sandbox.go.
 //
@@ -546,6 +548,8 @@ func (e *pathError) Error() string { return e.msg }
 
 // abiPolicy says what a Landlock ABI is not enough for. Less than 3 (Linux 6.2) cannot stop `truncate` of the files of the same user, and the run is
 // refused. Less than 6 (Linux 6.12) cannot stop signals to other processes of the same user: the run goes on and the caller says so.
+//
+//lint:ignore ST1008 the error comes first in the callers' reading of this function: it is the refusal, and the list is what is given up
 func abiPolicy(abi int) (error, []string) {
 	if abi >= 1 && abi < 3 {
 		return fmt.Errorf("Landlock ABI %d is too old (Linux 6.2 has ABI 3): without it a program under the sandbox can empty the files of the same user (truncate)", abi), nil

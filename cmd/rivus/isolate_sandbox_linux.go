@@ -86,6 +86,8 @@ var sandboxReadDirs = []string{"/usr/include", "/usr/local/include", "/usr/share
 func sdkRoot() string { return "" }
 
 // extractRustSandboxed reads the project under the sandbox and returns the IR. It runs nothing on this machine outside the sandbox.
+//
+//lint:ignore U1000 only the tests for macOS call it, and the file for macOS has the same method
 func (o *isolationOpts) extractRustSandboxed(ctx context.Context, dir string, extractorArgs []string) ([]byte, error) {
 	return o.extractRustSandboxedTo(ctx, dir, extractorArgs, nil)
 }
