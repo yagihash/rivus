@@ -83,10 +83,9 @@ func TestScaleSynth(t *testing.T) {
 		// (passes, reanalyses and the largest summary follow the number of closures, not the one a call gives)
 		{"visitor", "visitor", []string{"-walkers", "16"}, []int{1}, false},
 		// the same group reading through an interface whose implementation writes a package variable that nothing reads (the shape
-		// that swelled valuecalls' summaries to 75k elements: 00817). From 11 members of each kind the summaries swell to 60k+
-		// elements and the run does not settle; at 10 it still settles, so this row keeps the form in the guard until the engine
-		// drops the writes nobody reads, and then moves up in size
-		{"visitorsrc", "visitorsrc", []string{"-srcwalkers", "10"}, []int{1}, false},
+		// that swelled valuecalls' summaries to 75k elements). Before the engine dropped the writes to a variable that no function
+		// reads (unreadglobals.go) it did not settle from 11 members of each kind (60k+ elements in one summary, 183k at 16)
+		{"visitorsrc", "visitorsrc", []string{"-srcwalkers", "16"}, []int{1}, false},
 		// all the shapes in one module (2,500 functions): what Gitea is, small. The causes that are alone above add up here:
 		// without the three fixes of 2026-11-21 it swells 5.5 times and does not converge (the overlap row)
 		{"all", "all", nil, []int{1}, false},

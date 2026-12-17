@@ -402,6 +402,9 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 		if e.rules.HoldsNothing(g.Name) {
 			continue // what is written to it is read back by nobody: not stored, not read
 		}
+		if e.unreadGlobal(g.Name) {
+			continue // the program reads it nowhere
+		}
 		r.reads = append(r.reads, globalReader{g, fn})
 		for path, set := range cm {
 			for el := range set {
