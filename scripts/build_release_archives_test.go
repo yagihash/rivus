@@ -146,6 +146,28 @@ func TestRewriteFormula(t *testing.T) {
 	}
 }
 
+// A bump drops the formula's own `revision` line, and leaves the one of a resource alone.
+func TestRewriteFormulaDropsRevision(t *testing.T) {
+	url := "https://example.com/a.tar.gz"
+	sha := strings.Repeat("cd", 32)
+	withRev := strings.Replace(formulaSample, "  license", "  revision 1\n  license", 1)
+	withRev = strings.Replace(withRev, "    system", "    revision 2\n    system", 1)
+	got, err := rewriteFormula(t, withRev, url, sha)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "\n  revision 1\n") {
+		t.Errorf("the revision line stayed:\n%s", got)
+	}
+	if !strings.Contains(got, "\n    revision 2\n") {
+		t.Errorf("an indented revision line was touched:\n%s", got)
+	}
+	plain, err := rewriteFormula(t, formulaSample, url, sha)
+	if err != nil || strings.Contains(plain, "revision") {
+		t.Errorf("a formula without revision: %v\n%s", err, plain)
+	}
+}
+
 func TestRewriteFormulaFailures(t *testing.T) {
 	url := "https://example.com/a.tar.gz"
 	sha := strings.Repeat("0", 64)
