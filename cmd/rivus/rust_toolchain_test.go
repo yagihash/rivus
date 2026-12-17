@@ -21,7 +21,9 @@ func fakeToolchain(t *testing.T, targets ...string) string {
 		if err := os.MkdirAll(filepath.Join(tc, "lib", "rustlib", tg, "lib"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		os.WriteFile(filepath.Join(tc, "lib", "rustlib", tg, "lib", "libcore.rlib"), nil, 0o644)
+		if err := os.WriteFile(filepath.Join(tc, "lib", "rustlib", tg, "lib", "libcore.rlib"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := os.MkdirAll(filepath.Join(tc, "lib"), 0o755); err != nil {
 		t.Fatal(err)
@@ -134,7 +136,7 @@ func TestRustFailureHintByStageAndTarget(t *testing.T) {
 	}{
 		{"fetch has no hint", "fetch", defaultRustTarget, nil, []string{"rivus:"}},
 		{"default target", "extract", defaultRustTarget, []string{"(" + defaultRustTarget + ")", "RIVUS_RUST_TARGET=" + host}, nil},
-		{"another target", "extract", "aarch64-pc-windows-msvc", []string{"(aarch64-pc-windows-msvc)"}, []string{"by default"}},
+		{"another target", "extract", "aarch64-pc-windows-msvc", []string{"(aarch64-pc-windows-msvc)", "set RIVUS_RUST_TARGET=" + host}, nil},
 		{"host target already", "extract", host, []string{"(" + host + ")", "already the one of this machine"}, []string{"set RIVUS_RUST_TARGET="}},
 	}
 	for _, tt := range tests {
@@ -159,7 +161,9 @@ func TestRustFailureHintByStageAndTarget(t *testing.T) {
 func TestToolchainMessageByDirectoryName(t *testing.T) {
 	pinned := fakeToolchain(t)
 	linked := filepath.Join(t.TempDir(), "rustup", "toolchains", "mylink")
-	os.MkdirAll(filepath.Join(linked, "lib", "rustlib", defaultRustTarget, "lib"), 0o755) // empty
+	if err := os.MkdirAll(filepath.Join(linked, "lib", "rustlib", defaultRustTarget, "lib"), 0o755); err != nil { // empty
+		t.Fatal(err)
+	}
 	tests := []struct {
 		name, tc string
 		has      []string
