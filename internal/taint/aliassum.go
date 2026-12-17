@@ -145,13 +145,13 @@ func (s *state) retGlobalAliases() []AliasOut {
 // pointer to (a part of) a parameter. Dart, where every object is held by pointer, gets them here; Go gets the steps of the closure
 // values that stand for the object of a parameter (capSummaryAliases); Rust gets the references it hands back (retSummaryAliases) and
 // the cells of a result or a parameter that hold a pointer to a parameter (rustSlotAliases).
-func (s *state) summaryAliases() []AliasOut {
+func (s *state) summaryAliases(sum *Summary) []AliasOut {
 	if !isDartFunc(s.fn.ID) {
 		var out []AliasOut
 		if s.eng.prog.HasEnv {
 			out = append(append(s.retSummaryAliases(), s.rustSlotAliases()...), s.rustSiblingAliases()...)
 		} else {
-			out = s.capSummaryAliases()
+			out = s.capSummaryAliases(sum)
 		}
 		out = append(out, s.retGlobalAliases()...)
 		return boundAliases(out)
