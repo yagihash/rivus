@@ -574,7 +574,7 @@ func (s *state) collectUncached(l Loc, lp string, wild bool) []found {
 			if e.Kind == Param {
 				// Without the bound a recursive structure would extend
 				// the path in every pass, forever.
-				tp, cut := s.trunc(e.Path()+rest, s.k())
+				tp, cut := s.trunc(e.Path()+extendBy(e, rest), s.k())
 				ext = ext.WithPath(tp)
 				isCut = cut
 				if isDartFunc(s.fn.ID) {

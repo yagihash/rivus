@@ -513,7 +513,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 						d = Loc{d.Root, pathJoin(d.Path, seg)}
 					}
 				}
-				elems := []Elem{s.carried(f)}
+				elems := []Elem{s.carried(f).WithWhole()}
 				kind := "propagated by " + cc.sym
 				if o != nil {
 					elems = sanitize(elems, *o, s.eng.rules)
