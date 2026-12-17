@@ -71,10 +71,8 @@ pub fn push_tuple_other_rc() {
     sink(seen.borrow().n); // @sink(none)
 }
 
-// The Vec is a field of a struct, filled by a method (`subscribe`). This is not found yet: the write
-// through the element is cut before the field of the pair, and taking a cut write for a write to the clone reports the other field of what
-// the original holds too (a false_positive in rivus-bench's eventbus). The sink is annotated none as a record of today's answer: when the
-// shape is found, it is a flow (written through the element, read through the original) and this annotation changes with it.
+// The Vec is a field of a struct, filled by a method (`subscribe`) and walked by another (`publish`): the write through the element is
+// cut at the step into the Option that `next` returns, and it is taken for a write to the clone that the pair holds (aliasHeld).
 pub struct Bus {
     subs: Vec<(&'static str, Rc<RefCell<Tx>>)>,
 }
@@ -85,7 +83,7 @@ impl Bus {
     }
     fn publish(&self) {
         for (_, s) in self.subs.iter() {
-            s.borrow_mut().n = source();
+            s.borrow_mut().n = source(); // @source(rcv-bus)
         }
     }
 }
@@ -95,7 +93,7 @@ pub fn bus_subscribe() {
     let mut bus = Bus { subs: Vec::new() };
     bus.subscribe("t", seen.clone());
     bus.publish();
-    sink(seen.borrow().n); // @sink(none)
+    sink(seen.borrow().n); // @sink(rcv-bus)
 }
 
 pub fn bus_subscribe_other_rc() {
