@@ -18,6 +18,7 @@ func (g *gen) shapeVisitor() {
 	f.body.WriteString(`// Fn is what the group walks: the callers of a function, its parameters and the places it reads from.
 type Fn struct {
 	Name    string
+	F0, F1, F2, F3, F4, F5, F6, F7 string
 	Callers []*Fn
 	Blocks  []*Fn
 	Extra   *Fn
@@ -37,6 +38,7 @@ type Trace struct {
 	cur   int
 	out   []string
 	home  *Fn
+	O0, O1, O2, O3, O4, O5, O6, O7 []string
 }
 
 // With calls what it is given for each caller of f: the one helper that every closure of the group goes to.
@@ -45,7 +47,7 @@ func (t *Trace) With(f *Fn, idx, depth int, follow func(c *Fn, depth int)) {
 		t.fail = "open"
 		return
 	}
-	t.named = append(t.named, f.Name)
+	t.named = append(t.named, f.Name, f.F0, f.F1, f.F2, f.F3)
 	if depth == 0 && f == t.home {
 		old := t.cur
 		t.cur = idx
@@ -67,6 +69,8 @@ func (t *Trace) With(f *Fn, idx, depth int, follow func(c *Fn, depth int)) {
 		return
 	}
 	t.out = append(t.out, f.Name)
+	t.O0, t.O1, t.O2, t.O3 = append(t.O0, f.F0), append(t.O1, f.F1), append(t.O2, f.F2), append(t.O3, f.F3)
+	t.O4, t.O5, t.O6, t.O7 = append(t.O4, f.F4), append(t.O5, f.F5), append(t.O6, f.F6), append(t.O7, f.F7)
 	t.Param%[1]d(f, %[1]d, d)
 	t.Cell%[1]d(f, d)
 	t.Org%[2]d(f.Extra, d+1)
@@ -90,5 +94,5 @@ func (t *Trace) Cell%[1]d(f *Fn, d int) {
 
 `, i, next, far)
 	}
-	f.body.WriteString("// Run gives the source to the head of the group and sends what it collected to a sink.\nfunc Run() {\n\tx := lib.Source() // @source(vis_real)\n\tt := &Trace{n: &Net{callers: map[string][]*Fn{}, closed: true}}\n\tt.Org0(&Fn{Name: x}, 0)\n\tlib.Sink(t.out[0]) // @sink(vis_real)\n}\n")
+	f.body.WriteString("// Run gives the source to the head of the group and sends what it collected to a sink.\nfunc Run() {\n\tx := lib.Source() // @source(vis_real)\n\tt := &Trace{n: &Net{callers: map[string][]*Fn{}, closed: true}}\n\tt.Org0(&Fn{Name: x, F0: x}, 0)\n\tlib.Sink(t.out[0]) // @sink(vis_real)\n}\n")
 }

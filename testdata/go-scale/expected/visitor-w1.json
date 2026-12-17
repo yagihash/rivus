@@ -1,13 +1,14 @@
 {
   "findings": [
-    "vis/vis.go:885 -\u003e vis/vis.go:888"
+    "vis/vis.go:503 -\u003e vis/vis.go:506"
   ],
   "uncertainty_kinds": {
+    "depth_limit": 1,
     "dynamic_dispatch": 1
   },
   "converged": true,
-  "passes": 4,
-  "reanalyses": 6709,
-  "summary_elems": 13696,
-  "largest_summary_elems": 1219
+  "passes": 2,
+  "reanalyses": 3486,
+  "summary_elems": 24980,
+  "largest_summary_elems": 3335
 }
