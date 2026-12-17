@@ -53,7 +53,7 @@ func scaleShapeByName(name string) (scaleShape, bool) {
 
 // defaultScaleSizes sets the sizes of the shapes of the watch (a size for a quick run).
 func defaultScaleSizes(p *Params) {
-	p.Closures, p.Depth, p.Calls, p.Quad = 50, 20, 100, 20
+	p.Closures, p.Depth, p.Calls, p.Quad, p.Walkers = 50, 20, 100, 20, 16
 }
 
 func registerScaleFlags(p *Params) {

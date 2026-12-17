@@ -38,6 +38,7 @@ type Params struct {
 	Stages    int             // stages of the chain (shapes middleware, stagefield)
 	OutFields int             // fields of the output type of each operation (shape stagefield)
 	Closures  int             // closures passed to one helper (shape closures)
+	Walkers   int             // members of each kind in the group that passes closures to one helper (shape visitor)
 	Depth     int             // levels of the nested struct (shape deepstruct)
 	Calls     int             // functions in the chain of calls (shape callchain)
 	Quad      int             // callers and leaves, N*N call edges (shape quadratic)
