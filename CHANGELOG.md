@@ -129,6 +129,7 @@
 - fix(scripts): lib.sh の ROOT を求める cd が CDPATH の影響を受けないようにする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1560
 - fix(scripts): 素の $(cd ... && pwd) を CDPATH の影響を受けない形にする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1564
 - test: cargo を起動できなかった場合を toolchain 判定の表に足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1565
+- refactor(taint): isHeldStruct の常に真になる holdsPointers の判定を消す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1563
 
 ## [v0.1.11](https://github.com/yagihash/rivus/compare/v0.1.10...v0.1.11) - 2026-12-15
 
