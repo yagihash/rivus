@@ -424,7 +424,7 @@ func (s *state) indexKeySeg(in *sg.Instr) string {
 	key := call.Args[info.param]
 	seg := s.keySegOf(key)
 	if seg == "" {
-		s.noteKeyParam(key)
+		s.noteMapKeyParam(key)
 	}
 	return seg
 }
@@ -460,7 +460,7 @@ func (s *state) appendKeySeg(in *sg.Instr) string {
 	}
 	seg := s.keySegOf(key)
 	if seg == "" {
-		s.noteKeyParam(key)
+		s.noteMapKeyParam(key)
 	}
 	return seg
 }
