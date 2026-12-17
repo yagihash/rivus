@@ -27,7 +27,7 @@ propagators:
   - symbol: std::convert::From::from
     flows: [{from: args, to: result}]
   - symbol: std::convert::Into::into
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::convert::TryFrom::try_from
     flows: [{from: args, to: result}]
   - symbol: std::convert::TryInto::try_into
@@ -99,13 +99,13 @@ propagators:
   - symbol: std::boxed::Box::new
     flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::rc::Rc::new
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::sync::Arc::new
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::cell::RefCell::new
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::sync::Mutex::new
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::cell::RefCell::borrow
     flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::cell::RefCell::borrow_mut
@@ -115,9 +115,9 @@ propagators:
   - symbol: std::sync::Mutex::try_lock
     flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::sync::Mutex::into_inner
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::sync::RwLock::new
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::sync::OnceLock::get_or_init
     flows: [{from: args, to: result, alias: true}]
     calls: [{fn: arg1, ret: result0}]
@@ -130,7 +130,7 @@ propagators:
   - symbol: std::sync::RwLock::try_write
     flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::sync::RwLock::into_inner
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::string::String::new
     flows: [{from: args, to: result}]
   - symbol: std::string::String::with_capacity
@@ -225,7 +225,7 @@ propagators:
   - symbol: std::option::Option::copied
     flows: [{from: args, to: result}]
   - symbol: std::option::Option::take
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::option::Option::or
     flows: [{from: args, to: result}]
   - symbol: std::option::Option::or_else
@@ -389,7 +389,7 @@ propagators:
   - symbol: std::slice::get
     flows: [{from: args, to: result}]
   - symbol: std::slice::to_vec
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::fmt::format
     flows: [{from: args, to: result}]
   - symbol: std::fmt::Arguments::new
@@ -450,7 +450,7 @@ propagators:
   - symbol: std::string::String::insert
     flows: [{from: arg2, to: arg0}]
   - symbol: std::vec::Vec::push
-    flows: [{from: arg1, to: arg0, same_shape: true}]
+    flows: [{from: arg1, to: arg0}]
   - symbol: std::vec::Vec::insert
     flows: [{from: arg2, to: arg0}]
   - symbol: std::vec::Vec::extend_from_slice
@@ -493,7 +493,7 @@ propagators:
   - symbol: std::boxed::Box::assume_init
     flows: [{from: args, to: result}]
   - symbol: std::slice::into_vec
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::vec::from_elem
     flows: [{from: args, to: result}]
   - symbol: std::slice::iter_mut
@@ -600,11 +600,11 @@ propagators:
   - symbol: std::iter::empty
     flows: [{from: args, to: result}]
   - symbol: std::future::IntoFuture::into_future
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::pin::Pin::new_unchecked
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::pin::Pin::new
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::pin::Pin::as_mut
     flows: [{from: args, to: result}]
   - symbol: std::pin::Pin::get_mut

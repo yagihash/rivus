@@ -615,20 +615,15 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 		if w.flat != flatNone {
 			return w.flat
 		}
-		keptByModel := false
 		if w.rare != nil {
 			if w.rare.model != nil {
-				if !w.rare.keepsShape {
-					return flatModel
-				}
-				keptByModel = true
+				return flatModel
 			}
 			if c := flatCauseOfNotes(w.rare.notes, goFn, dynamicOK); c != flatNone {
 				return c
 			}
 		}
 		switch d := w.desc; {
-		case keptByModel:
 		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field", d == "append":
 		case d == "closure capture" || d == "convert":
 			if !goFn {
