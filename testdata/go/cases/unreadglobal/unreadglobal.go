@@ -16,7 +16,7 @@ var taken string
 // Take hands the address of taken to whoever calls it.
 func Take() *string { return &taken }
 
-// Write puts tainted data into both variables.
+// Write puts tainted data into all four variables.
 func Write() {
 	x := lib.Source() // @source(shared)
 	unread = x
