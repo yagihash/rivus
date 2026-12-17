@@ -378,22 +378,3 @@ func TestZooMarkIndependentDart(t *testing.T) {
 	}
 	t.Logf("zoo-dart: %d findings, the same with the implementation of zoo_mark and the registration of the cases", len(plain))
 }
-
-// zooVulnMisses counts the @miss of the vulnerable cases of a cell (and the @ref of them).
-func zooVulnMisses(lines []zooLine, c *zooCell) (miss int, refs [][]string) {
-	for _, l := range lines {
-		if !(l.file == c.dir || strings.HasPrefix(l.file, c.dir+"/")) {
-			continue
-		}
-		for _, tag := range l.sourceTags {
-			if m := zooTagRole.FindStringSubmatch(tag); m == nil || m[1] != "vuln" {
-				continue
-			}
-			if l.hasMiss {
-				miss++
-				refs = append(refs, l.refs)
-			}
-		}
-	}
-	return
-}

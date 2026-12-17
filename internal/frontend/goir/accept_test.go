@@ -65,6 +65,7 @@ func TestAcceptOrderStd(t *testing.T) {
 	if testing.Short() {
 		t.Skip("reads the standard library")
 	}
+	//lint:ignore SA1019 runtime.GOROOT is the toolchain this program was built with, which is the one whose source is read here; it is only deprecated for a binary moved to another machine
 	acceptOrder(t, filepath.Join(runtime.GOROOT(), "src"), stdPatterns...)
 }
 
@@ -98,6 +99,7 @@ func TestAcceptStd(t *testing.T) {
 	if testing.Short() {
 		t.Skip("reads the standard library")
 	}
+	//lint:ignore SA1019 runtime.GOROOT is the toolchain this program was built with, which is the one whose source is read here; it is only deprecated for a binary moved to another machine
 	acceptSame(t, filepath.Join(runtime.GOROOT(), "src"), stdPatterns...)
 }
 

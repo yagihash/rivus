@@ -706,6 +706,7 @@ func goRoot(dir string) string {
 			return filepath.Join(r, "src") + string(filepath.Separator)
 		}
 	}
+	//lint:ignore SA1019 runtime.GOROOT is the toolchain this program was built with, which is the one whose source is read here; it is only deprecated for a binary moved to another machine
 	return filepath.Join(runtime.GOROOT(), "src") + string(filepath.Separator)
 }
 

@@ -43,6 +43,7 @@ func hash(t *testing.T, dir string) string {
 }
 
 func TestSameTreeSameHash(t *testing.T) {
+	//lint:ignore SA4000 the test is that the same call twice gives the same answer
 	if hash(t, tree(t, nil)) != hash(t, tree(t, nil)) {
 		t.Error("the hash of two equal trees differs")
 	}

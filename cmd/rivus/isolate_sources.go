@@ -39,6 +39,7 @@ func lockPackages(lock string) ([]lockPackage, error) {
 		} `toml:"package"`
 	}
 	if _, err := toml.Decode(lock, &doc); err != nil {
+		//lint:ignore ST1005 Cargo.lock is the name of a file
 		return nil, fmt.Errorf("Cargo.lock cannot be read as TOML, so where the dependencies come from is not known: %v", err)
 	}
 	var out []lockPackage
@@ -114,6 +115,7 @@ func checkFetchSources(lock string, allow []string) error {
 	if len(refused) == 0 {
 		return nil
 	}
+	//lint:ignore ST1005 Cargo.lock is the name of a file
 	return fmt.Errorf("Cargo.lock has dependencies that do not come from crates.io. The fetch stage has a network and where it goes is chosen by the project, "+
 		"so by default it gets from crates.io only (git dependencies on any host, github.com included, are not fetched). Not allowed:\n  %s\n"+
 		"To fetch them, after you have looked at them: %s (or fetch the dependencies yourself and use -no-fetch).\n"+

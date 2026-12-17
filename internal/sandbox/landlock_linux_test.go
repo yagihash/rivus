@@ -296,8 +296,7 @@ func TestSandboxEnvironment(t *testing.T) {
 // that the probe tries. The crate is made here; cargo and a toolchain have to be on this machine (the test is left out when they are not).
 func TestSandboxBuildScriptIsContained(t *testing.T) {
 	skipWithoutSandbox(t)
-	cargo, err := exec.LookPath("cargo")
-	if err != nil {
+	if _, err := exec.LookPath("cargo"); err != nil {
 		t.Skip("no cargo")
 	}
 	rustc, err := exec.LookPath("rustc")
@@ -309,7 +308,7 @@ func TestSandboxBuildScriptIsContained(t *testing.T) {
 		t.Skipf("no sysroot: %v", err)
 	}
 	tc := strings.TrimSpace(string(b))
-	cargo = filepath.Join(tc, "bin", "cargo")
+	cargo := filepath.Join(tc, "bin", "cargo")
 	if _, err := os.Stat(cargo); err != nil {
 		t.Skip("the toolchain has no cargo in it")
 	}

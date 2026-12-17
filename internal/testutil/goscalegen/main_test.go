@@ -39,6 +39,7 @@ func TestDeterministic(t *testing.T) {
 			}
 			return files
 		}
+		//lint:ignore SA4000 the test is that the same call twice gives the same answer
 		if digest(mk()) != digest(mk()) {
 			t.Errorf("shapes %v: two runs wrote different code", set)
 		}

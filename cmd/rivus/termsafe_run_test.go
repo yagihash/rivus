@@ -7,13 +7,13 @@ import (
 	"testing"
 )
 
-const hostile = "\x1b]0;owned\x07\x1b[2J name‮"
+const hostile = "\x1b]0;owned\x07\x1b[2J name\u202e"
 
 // The text that the project decides (a file name that a build script touched, a name in Cargo.lock, a path, the message of a package that
 // does not load) must not reach the terminal as it is (SBX-4): an escape sequence there can change the title, clear the screen or hide a line.
 func TestErrorLineHasNoControlCharacter(t *testing.T) {
 	got := errorLine(fmt.Errorf("Cargo.lock has dependencies that do not come from crates.io. Not allowed:\n  %s 1.0: git+https://x/y#abc", hostile))
-	for _, bad := range []string{"\x1b", "\x07", "‮"} {
+	for _, bad := range []string{"\x1b", "\x07", "\u202e"} {
 		if strings.Contains(got, bad) {
 			t.Errorf("%q is in the line: %q", bad, got)
 		}
@@ -34,7 +34,7 @@ func TestSayAttributeChangesHasNoControlCharacter(t *testing.T) {
 	var sb strings.Builder
 	sayAttributeChanges(&sb, []string{"chmod /work/" + hostile, "chown /p/ok"})
 	got := sb.String()
-	if strings.ContainsAny(got, "\x1b\x07") || strings.Contains(got, "‮") {
+	if strings.ContainsAny(got, "\x1b\x07") || strings.Contains(got, "\u202e") {
 		t.Errorf("a control character reaches the terminal: %q", got)
 	}
 	if !strings.Contains(got, "chown /p/ok") || !strings.Contains(got, "the sandbox refused") {
@@ -46,7 +46,7 @@ func TestSayWarningsHasNoControlCharacter(t *testing.T) {
 	var sb strings.Builder
 	sayWarnings(&sb, []string{"ok", "a " + hostile})
 	got := sb.String()
-	if strings.ContainsAny(got, "\x1b\x07") || strings.Contains(got, "‮") {
+	if strings.ContainsAny(got, "\x1b\x07") || strings.Contains(got, "\u202e") {
 		t.Errorf("a control character reaches the terminal: %q", got)
 	}
 	if strings.Count(got, "rivus: warning: ") != 2 {

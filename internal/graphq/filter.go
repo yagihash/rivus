@@ -47,15 +47,14 @@ func (e *Engine) filterFuncs(flag, spec string) ([]int64, string, error) {
 // what a Stringer is). It counts the call sites it met, and says them in the
 // filter text of the answer.
 type implFilter struct {
-	e         *Engine
-	types     []string
-	c         *Common
-	idx       int
-	method    map[int64]bool
-	site      map[int64]bool
-	narrow    int
-	left      int
-	described string
+	e      *Engine
+	types  []string
+	c      *Common
+	idx    int
+	method map[int64]bool
+	site   map[int64]bool
+	narrow int
+	left   int
 	// failed is set when a read of the database failed: the answer of that call is not remembered, and the answer of the query says so (once)
 	failed bool
 	nfail  int

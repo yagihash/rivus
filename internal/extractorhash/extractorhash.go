@@ -70,10 +70,7 @@ func Compute(lang, dir string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("extractorhash: no extractor for %q (rust or dart)", lang)
 	}
-	var files []string
-	for _, f := range t.Files {
-		files = append(files, f)
-	}
+	files := append([]string(nil), t.Files...)
 	for _, d := range t.Dirs {
 		err := filepath.WalkDir(filepath.Join(dir, d), func(p string, e fs.DirEntry, err error) error {
 			if err != nil {

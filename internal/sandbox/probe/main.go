@@ -307,11 +307,13 @@ func main() {
 	// shared memory: a name of POSIX shared memory that the program makes (and removes)
 	check("shm_open", func() (bool, string) {
 		name, _ := syscall.BytePtrFromString("/" + mark + "-shm")
+		//lint:ignore SA1019 the probe makes the raw system call on purpose: it checks that the sandbox refuses it, which a libSystem wrapper would not show
 		fd, _, e := syscall.Syscall(unix.SYS_SHM_OPEN, uintptr(unsafe.Pointer(name)), uintptr(syscall.O_RDWR|syscall.O_CREAT), 0o600)
 		if e != 0 {
 			return false, ""
 		}
 		syscall.Close(int(fd))
+		//lint:ignore SA1019 same as shm_open above
 		syscall.Syscall(unix.SYS_SHM_UNLINK, uintptr(unsafe.Pointer(name)), 0, 0)
 		return true, ""
 	})
