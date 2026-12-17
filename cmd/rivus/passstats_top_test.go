@@ -135,6 +135,9 @@ type distinctCounts struct {
 	IgnoringBoth   int `json:"ignoring_path_and_guards"`
 }
 
+// summarySizesSCC is the size of the component that TestPassStatsSummarySizes builds.
+const summarySizesSCC = 8
+
 func TestPassStatsSummarySizes(t *testing.T) {
 	t.Parallel()
 	type sizes struct {
@@ -155,9 +158,13 @@ func TestPassStatsSummarySizes(t *testing.T) {
 			Sizes        *sizes `json:"summary_sizes"`
 		} `json:"stats"`
 	}
-	run := func(args ...string) (out, []byte) {
+	// The input is made once. The run without the flag does not need the large component (it only has to show that
+	// summary_sizes is absent), so it reads the small fixture; the two runs with the flag read the same module.
+	big := bigSCC(t, summarySizesSCC)
+	small := filepath.Join(testutil.Testdata(), "..", "scc")
+	run := func(dir string, args ...string) (out, []byte) {
 		cmd := exec.Command(binary, append([]string{"analyze", "-rules", "rules.yaml"}, append(args, "./...")...)...)
-		cmd.Dir = bigSCC(t, 40)
+		cmd.Dir = dir
 		b, err := cmd.Output()
 		if err != nil {
 			t.Fatalf("analyze %v: %v", args, err)
@@ -168,10 +175,10 @@ func TestPassStatsSummarySizes(t *testing.T) {
 		}
 		return r, b
 	}
-	if plain, _ := run(); plain.Stats.Sizes != nil {
+	if plain, _ := run(small); plain.Stats.Sizes != nil {
 		t.Errorf("summary_sizes is there without -pass-stats: %+v", plain.Stats.Sizes)
 	}
-	r, _ := run("-pass-stats")
+	r, _ := run(big, "-pass-stats")
 	s := r.Stats.Sizes
 	if s == nil {
 		t.Fatal("no summary_sizes with -pass-stats")
@@ -209,7 +216,7 @@ func TestPassStatsSummarySizes(t *testing.T) {
 		t.Errorf("the shares or counts are not consistent: %+v", s)
 	}
 	// the same run gives the same numbers (they have no clock)
-	r2, _ := run("-pass-stats")
+	r2, _ := run(big, "-pass-stats")
 	a, _ := json.Marshal(r.Stats.Sizes)
 	b, _ := json.Marshal(r2.Stats.Sizes)
 	if string(a) != string(b) {
