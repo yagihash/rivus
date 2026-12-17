@@ -252,7 +252,7 @@ func (s *state) summarize() *Summary {
 	sort.Slice(sum.CharStopped, func(i, j int) bool { return sum.CharStopped[i].Param < sum.CharStopped[j].Param })
 	sum.NumberStopped = s.numberStopped(sum)
 	sum.SinkInside = s.sinkInside
-	sum.Aliases = s.summaryAliases()
+	sum.Aliases = s.summaryAliases(sum)
 	sum.Sig = sum.signature()
 	return sum
 }
