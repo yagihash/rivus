@@ -72,6 +72,18 @@ func seedsHeldElem(in *sg.Instr) bool {
 	return false
 }
 
+// seedsRcElem says whether the instruction puts the result of a call that hands back the storage of its argument (the clone of an `Rc`) into a
+// container (`v.push(seen.clone())`): the container holds the clone, which is the same storage as the original.
+func (s *state) seedsRcElem(in *sg.Instr) bool {
+	switch in.Op {
+	case ir.OpIndexStore:
+		return len(in.Args) >= 3 && fromAliasCall(s, in.Args[2])
+	case ir.OpCall:
+		return in.Callee != nil && in.Callee.Symbol == "std::vec::Vec::push" && len(in.Args) >= 2 && (fromAliasCall(s, in.Args[1]) || isTuple(in.Args[1]))
+	}
+	return false
+}
+
 // heldElemAliases adds to ptrAlias the pointers that containers hold, from what is known now, and reports whether something was added:
 //   - the element slot "<container>/[]" of a container stands for the container's own cell;
 //   - a cell that points to such a container (the box that `vec!` makes holds the array in its value) holds the pointers of its elements.
@@ -119,6 +131,25 @@ func (s *state) heldElemAliases() bool {
 		}
 	}
 	for _, in := range s.heldCalls {
+		if in.Callee.Symbol == "std::vec::Vec::push" && len(in.Args) >= 2 && isTuple(in.Args[1]) {
+			// a pair that holds the clone of an `Rc` (`v.push((topic, seen.clone()))`): the element of the container holds the clone in the same field
+			for _, d := range s.containerCells(in.Args[0]) {
+				for _, src := range append(s.locs(in.Args[1])[:len(s.locs(in.Args[1])):len(s.locs(in.Args[1]))], s.copyOrigins(in.Args[1])...) {
+					for slot, ts := range s.ptrAlias {
+						if slot.Root != src.Root || slot.Path == src.Path || !pathHasPrefix(slot.Path, src.Path) {
+							continue
+						}
+						if !holdsAliasCall(s, ts) {
+							continue
+						}
+						for t := range ts {
+							adds = append(adds, pair{Loc{d.Root, d.Path + "/[]" + slot.Path[len(src.Path):]}, t})
+						}
+					}
+				}
+			}
+			continue
+		}
 		if in.Callee.Symbol == "std::vec::Vec::push" && len(in.Args) >= 2 && (isHeldStruct(in.Args[1]) || isBox(in.Args[1])) {
 			// the pointers that the fields of a struct hold are held by the field of an element of the container
 			for _, d := range s.containerCells(in.Args[0]) {
@@ -131,6 +162,15 @@ func (s *state) heldElemAliases() bool {
 							adds = append(adds, pair{Loc{d.Root, d.Path + "/[]" + slot.Path[len(src.Path):]}, t})
 						}
 					}
+				}
+			}
+			continue
+		}
+		if in.Callee.Symbol == "std::vec::Vec::push" && len(in.Args) >= 2 && fromAliasCall(s, in.Args[1]) {
+			// the element is the clone of an `Rc`: the container's cell holds the clone, which is the same storage as the original (aliasHeld)
+			for _, d := range s.containerCells(in.Args[0]) {
+				for _, t := range s.locs(in.Args[1]) {
+					adds = append(adds, pair{Loc{d.Root, d.Path + "/[]"}, t})
 				}
 			}
 			continue
@@ -203,6 +243,11 @@ func isMutRef(v *sg.Value) bool {
 // a write through the field of an element is a write to the variable that the reference was taken from.
 func isHeldStruct(v *sg.Value) bool {
 	return v != nil && v.Kind != sg.KConst && v.Kind != sg.KUndef && v.Class == ir.ClassStruct && !strings.HasPrefix(string(v.Type), "(") && holdsPointers(v)
+}
+
+// isTuple says whether the value is a tuple (Rust) that is not a constant.
+func isTuple(v *sg.Value) bool {
+	return v != nil && v.Kind != sg.KConst && v.Kind != sg.KUndef && v.Class == ir.ClassStruct && strings.HasPrefix(string(v.Type), "(")
 }
 
 // isBox says whether the value is a `Box` (Rust): the box that is made of a struct shares the cell of the struct, so the pointers

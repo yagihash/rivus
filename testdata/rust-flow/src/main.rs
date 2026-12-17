@@ -39,6 +39,7 @@ mod ptr_chain;
 mod ref_mut;
 mod ref_mut_variants;
 mod rc_field_alias;
+mod rc_vec_alias;
 mod refcell_elem;
 mod rec_path;
 mod slice;
@@ -59,6 +60,14 @@ pub fn source_str() -> String {
 pub fn sink_str(_v: String) {}
 
 fn main() {
+    rc_vec_alias::push_iter();
+    rc_vec_alias::push_other_rc();
+    rc_vec_alias::vec_macro_index();
+    rc_vec_alias::vec_macro_other_rc();
+    rc_vec_alias::push_tuple();
+    rc_vec_alias::push_tuple_other_rc();
+    rc_vec_alias::bus_subscribe();
+    rc_vec_alias::bus_subscribe_other_rc();
     rc_field_alias::rc_move_in();
     rc_field_alias::rc_local_then_field();
     rc_field_alias::rc_same_fn_before();
