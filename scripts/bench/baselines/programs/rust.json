@@ -6,7 +6,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 12,
-        "control_ok": 0
+        "control_ok": 0,
+        "uncertain_false_positive": 8,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -20,7 +22,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 7,
-        "control_ok": 1
+        "control_ok": 1,
+        "uncertain_false_positive": 4,
+        "uncertain_miss": 0
       }
     },
     "docsearch": {
@@ -29,7 +33,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 32,
-        "control_ok": 25
+        "control_ok": 25,
+        "uncertain_false_positive": 25,
+        "uncertain_miss": 14
       },
       "calls": {
         "silent_miss": 0,
@@ -43,7 +49,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 16,
-        "control_ok": 23
+        "control_ok": 23,
+        "uncertain_false_positive": 19,
+        "uncertain_miss": 24
       }
     },
     "eventbus": {
@@ -52,7 +60,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 12,
-        "control_ok": 1
+        "control_ok": 1,
+        "uncertain_false_positive": 4,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -66,7 +76,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 8,
-        "control_ok": 0
+        "control_ok": 0,
+        "uncertain_false_positive": 4,
+        "uncertain_miss": 0
       }
     },
     "eventloop": {
@@ -75,7 +87,9 @@
         "false_positive": 0,
         "match": 3,
         "match_caveat": 9,
-        "control_ok": 3
+        "control_ok": 3,
+        "uncertain_false_positive": 6,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -89,7 +103,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 5,
-        "control_ok": 4
+        "control_ok": 4,
+        "uncertain_false_positive": 2,
+        "uncertain_miss": 0
       }
     },
     "memfs": {
@@ -98,7 +114,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
-        "control_ok": 42
+        "control_ok": 42,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 50
       },
       "calls": {
         "silent_miss": 0,
@@ -112,7 +130,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 0,
-        "control_ok": 42
+        "control_ok": 42,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 49
       }
     },
     "pipeline": {
@@ -121,7 +141,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 14,
-        "control_ok": 0
+        "control_ok": 0,
+        "uncertain_false_positive": 10,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -135,7 +157,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 7,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 3,
+        "uncertain_miss": 0
       }
     },
     "plugins": {
@@ -144,7 +168,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 15,
-        "control_ok": 3
+        "control_ok": 3,
+        "uncertain_false_positive": 5,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -158,7 +184,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 10,
-        "control_ok": 3
+        "control_ok": 3,
+        "uncertain_false_positive": 2,
+        "uncertain_miss": 0
       }
     },
     "repo": {
@@ -167,7 +195,9 @@
         "false_positive": 0,
         "match": 1,
         "match_caveat": 15,
-        "control_ok": 5
+        "control_ok": 5,
+        "uncertain_false_positive": 7,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -181,7 +211,9 @@
         "false_positive": 0,
         "match": 1,
         "match_caveat": 13,
-        "control_ok": 4
+        "control_ok": 4,
+        "uncertain_false_positive": 7,
+        "uncertain_miss": 0
       }
     },
     "reqhandler": {
@@ -190,7 +222,9 @@
         "false_positive": 0,
         "match": 2,
         "match_caveat": 6,
-        "control_ok": 0
+        "control_ok": 0,
+        "uncertain_false_positive": 5,
+        "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
@@ -204,7 +238,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 3,
-        "control_ok": 2
+        "control_ok": 2,
+        "uncertain_false_positive": 0,
+        "uncertain_miss": 0
       }
     },
     "router": {
@@ -213,7 +249,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 4,
-        "control_ok": 4
+        "control_ok": 4,
+        "uncertain_false_positive": 1,
+        "uncertain_miss": 8
       },
       "calls": {
         "silent_miss": 0,
@@ -227,7 +265,9 @@
         "false_positive": 0,
         "match": 0,
         "match_caveat": 3,
-        "control_ok": 4
+        "control_ok": 4,
+        "uncertain_false_positive": 1,
+        "uncertain_miss": 8
       }
     }
   }
