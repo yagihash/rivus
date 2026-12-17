@@ -37,7 +37,7 @@ PIN=${PIN:-"
   TestIRSpillReadFailureDart:2 TestLongPathSaysWhatItOmitted:2 TestMemoryLimitExceededReport:2 TestSitesCommandAgreesWithAnalyze:2
   TestZooPkgGo:2 TestZooRust:2 TestAcceptZoo:3 TestBodyReplacedCallsAreTheRowOrUnmodeled:3 TestBodyReplacedIsDeterministic:3
   TestBodyReplacedOfAProjectRuleFile:3 TestCharTaint:3 TestDepthBoundaryGo:3 TestDeterministicCuratedGo:3
-  TestDeterministicPassStats:3 TestGraphSitesAreTheSitesOfTheSitesCommand:3 TestIRSpillDartSameResult:3
+  TestGraphSitesAreTheSitesOfTheSitesCommand:3 TestIRSpillDartSameResult:3
   TestNoBuiltinSourcesSinks:3 TestNoBuiltinSourcesSinksCategories:3 TestReadDeclaredBodiesIsTheRunWithoutTheDeclaration:3
   TestScaleSynth:3 TestWorkspaceAndReplacedModulesAreTheProject:3 TestZooExecDart:3 TestZooGo:3 TestZooMarkIndependentRust:3
   TestRustExtractorSaysItsSourceHash:0"}

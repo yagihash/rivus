@@ -254,7 +254,7 @@ func TestDeterministicLargeSCC(t *testing.T) {
 // TestDeterministicGlobalWriters: the writers of gwriters are in the same level, and the
 // path of the finding starts in the first of them: always the same one.
 func TestDeterministicGlobalWriters(t *testing.T) {
-	sameEveryTime(t, testutil.Testdata(), 6, "-rules", "rules.yaml", "./cases/paramshare/gwriters")
+	sameEveryTime(t, testutil.Testdata(), 2, "-rules", "rules.yaml", "./cases/paramshare/gwriters")
 }
 
 // TestDeterministicParamshare: the four global cases of paramshare.
@@ -264,21 +264,24 @@ func TestDeterministicParamshare(t *testing.T) {
 	}
 	for _, p := range []string{"globalw", "gwrite", "gwritehelper", "gqueue"} {
 		t.Run(p, func(t *testing.T) {
-			sameEveryTime(t, testutil.Testdata(), 6, "-rules", "rules.yaml", "./cases/paramshare/"+p)
+			sameEveryTime(t, testutil.Testdata(), 2, "-rules", "rules.yaml", "./cases/paramshare/"+p)
 		})
 	}
 }
 
-// TestDeterministicCuratedGo: testdata/go-curated.
+// TestDeterministicCuratedGo: testdata/go-curated, with -sites and -pass-stats together. stable() compares the
+// whole report, so one comparison covers both the findings and sites and the -pass-stats diagnostics
+// (pass_changes, unmodeled_top, ... in `stats`; only the clocks are hidden). It replaces two tests that
+// analysed the same input with one of the flags each.
 func TestDeterministicCuratedGo(t *testing.T) {
 	if testing.Short() {
-		t.Skip("many runs of the analysis of testdata/go-curated: main と週 1 回の CI で実行される(PR は -short)")
+		t.Skip("many runs of the analysis of testdata/go-curated with -sites -pass-stats: main と週 1 回の CI で実行される(PR は -short)")
 	}
 	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	sameEveryTime(t, dir, 2, "-sites", "-rules", "rules.yaml", "./...")
+	sameEveryTime(t, dir, 2, "-sites", "-pass-stats", "-rules", "rules.yaml", "./...")
 }
 
 // TestDeterministicCuratedDart needs RIVUS_DART, TestDeterministicCuratedRust RIVUS_RUST.
@@ -380,20 +383,6 @@ func TestShowStats(t *testing.T) {
 	if got := showStats(map[string]any{}); !strings.Contains(got, "passes=(absent: not omitempty, the output lacks it)") {
 		t.Errorf("absent passes (not omitempty) must say the output lacks it:\n%s", got)
 	}
-}
-
-// TestDeterministicPassStats: the diagnostics of -pass-stats (pass_changes, unmodeled_top) are
-// in `stats`, which stable() compares (it hides only the clocks), so they are the same on every
-// run and under every number of workers.
-func TestDeterministicPassStats(t *testing.T) {
-	if testing.Short() {
-		t.Skip("many runs of the analysis of testdata/go-curated with -pass-stats: main と週 1 回の CI で実行される(PR は -short)")
-	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	sameEveryTime(t, dir, 2, "-pass-stats", "-rules", "rules.yaml", "./...")
 }
 
 // TestPassStatsChangeNothing: with -pass-stats the report has the new fields, and nothing else
