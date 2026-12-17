@@ -74,7 +74,12 @@ func TestProgTSVPlacesFromResult(t *testing.T) {
 	if err := WriteProgTSV(&b, []progResult{{Lang: "go", Rows: []ProgRow{{Row: placesRow(t), Name: "p"}}}}); err != nil {
 		t.Fatal(err)
 	}
-	checkPlacesColumns(t, b.String())
+	// data_dependent comes after the two columns (the columns are only added at the end)
+	var cut []string
+	for _, l := range strings.Split(strings.TrimRight(b.String(), "\n"), "\n") {
+		cut = append(cut, l[:strings.LastIndex(l, "\t")])
+	}
+	checkPlacesColumns(t, strings.Join(cut, "\n")+"\n")
 }
 
 func TestAxesTSVPlacesFromResult(t *testing.T) {

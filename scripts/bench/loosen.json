@@ -167,23 +167,122 @@
   {
     "file": "programs/go.json",
     "lang": "go",
+    "program": "eventloop",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 3,
+    "to": 2,
+    "pr": 1507,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "eventloop",
+    "side": "flow_default",
+    "metric": "control_ok",
+    "from": 3,
+    "to": 2,
+    "pr": 1507,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
     "program": "repo",
     "side": "flow",
-    "metric": "false_positive",
-    "from": 0,
-    "to": 1,
-    "pr": 1502,
-    "reason": "operator が 2026-12-17 に承認した(案 A): 候補 1 件の dynamic_dispatch の注を外したため、repo-miss--s-key--k-row(reason dead-branch)の対照が uncertain_false_positive から false_positive になる。その注が、通らない枝を刈らないことによる誤検出をたまたま覆っていた。戻す直しは別のタスク(00796-wavy-hyena)、#1502"
+    "metric": "control_ok",
+    "from": 11,
+    "to": 10,
+    "pr": 1507,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
   },
   {
     "file": "programs/go.json",
     "lang": "go",
     "program": "repo",
     "side": "flow_default",
-    "metric": "false_positive",
-    "from": 0,
-    "to": 1,
-    "pr": 1502,
-    "reason": "operator が 2026-12-17 に承認した(案 A): 候補 1 件の dynamic_dispatch の注を外したため、repo-miss--s-key--k-row(reason dead-branch)の対照が uncertain_false_positive から false_positive になる。その注が、通らない枝を刈らないことによる誤検出をたまたま覆っていた。戻す直しは別のタスク(00796-wavy-hyena)、#1502"
+    "metric": "control_ok",
+    "from": 10,
+    "to": 9,
+    "pr": 1507,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "reqhandler",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1507,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "repo",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 11,
+    "to": 10,
+    "pr": 1507,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "repo",
+    "side": "flow_default",
+    "metric": "control_ok",
+    "from": 10,
+    "to": 9,
+    "pr": 1507,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "reqhandler",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1507,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+  },
+  {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "memfs",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 50,
+    "to": 42,
+    "pr": 1507,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+  },
+  {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "memfs",
+    "side": "flow_default",
+    "metric": "control_ok",
+    "from": 48,
+    "to": 42,
+    "pr": 1507,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
+  },
+  {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "reqhandler",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 2,
+    "to": 0,
+    "pr": 1507,
+    "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1507"
   }
 ]

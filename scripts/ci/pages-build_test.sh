@@ -300,7 +300,8 @@ grep -o 'id="programs-calls".*' "$pgi" | grep -q 'implicit: edge</th><th class="
 check "programs: rows of the flow table (a program and the total)" "$(grep -o '<tr class="[a-z]*"><td>go</td><td>[^<]*</td><td class="r">' "$pgi" | wc -l | tr -d ' ')" 3
 grep -q 'programs-flow.*<th class="r k k-silent_miss" title="silent miss">' "$pgi" || die "the classes of the programs are not led by the silent miss"
 grep -q 'control_shared</th>' "$pgi" || die "control_shared is not said in the page"
-grep -q '<td>other-request</td><td class="r z">0</td><td class="r z">0</td><td class="r z">0</td><td class="r">1</td>' "$pgi" || die "control_shared of other-request is not 1 in the controls table"
+grep -q 'control_data_dependent</th>' "$pgi" || die "control_data_dependent is not said in the page"
+grep -q '<td>other-request</td><td class="r z">0</td><td class="r z">0</td><td class="r z">0</td><td class="r">1</td><td class="r z">0</td>' "$pgi" || die "control_shared of other-request is not 1 in the controls table"
 grep -q 'href="latest/programs/rows.tsv"' "$pgi" || die "no link to programs/rows.tsv"
 grep -q '<code>rivus analyze -numeric-taint</code>' "$pgi" || die "the flags of the programs are not said"
 # the order of the columns is the one of the classes above (implicit_reported before implicit_not_reported)

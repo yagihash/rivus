@@ -87,8 +87,8 @@ func TestProgTSVAxisColumns(t *testing.T) {
 	if len(head) != len(row) {
 		t.Fatalf("%d columns in the header, %d in the row", len(head), len(row))
 	}
-	n := len(head)
-	if strings.Join(head[n-6:], ",") != "type,axis,also_axes,mixed_at,caveat_places,dispatch_candidates" || strings.Join(row[n-5:], "|") != "field|lookup,ctx|k@m.dart:1:2|dynamic_dispatch@f@m.dart:1:2|f@m.dart:1:2=a|b" {
+	n := len(head) - 1 // data_dependent is the last column
+	if strings.Join(head[n-6:n], ",") != "type,axis,also_axes,mixed_at,caveat_places,dispatch_candidates" || strings.Join(row[n-5:n], "|") != "field|lookup,ctx|k@m.dart:1:2|dynamic_dispatch@f@m.dart:1:2|f@m.dart:1:2=a|b" {
 		t.Errorf("header %v row %v", head, row)
 	}
 }

@@ -9,7 +9,7 @@ def pg_n($t; $k): $t[$k] // 0;
 def pg_cell($t; $k): "<td class=\"r" + (if pg_n($t; $k) == 0 then " z" elif $k == "silent_miss" or $k == "false_positive" then " ngr" else "" end) + "\">" + (pg_n($t; $k) | tostring) + "</td>";
 # The classes of a row that flows, and of a control, from the heaviest failure to the lightest.
 def pg_reached: ["silent_miss", "uncertain_miss", "match_caveat", "match", "implicit_reported", "implicit_not_reported"];
-def pg_control: ["false_positive", "uncertain_false_positive", "control_ok", "control_shared"];
+def pg_control: ["false_positive", "uncertain_false_positive", "control_ok", "control_shared", "control_data_dependent"];
 def pg_reached_rows($t): [pg_reached[] as $k | pg_n($t; $k)] | add;
 def pg_reasons: ["sanitised", "overwritten", "other-field", "wrong-instance", "before-write", "dead-branch", "other-request"] as $o | keys_unsorted as $k | ([$o[] | select(. as $r | $k | index($r))] + ([$k[] | select(. as $r | $o | index($r) | not)] | sort));
 def programs_section($cov; $sev; $names; $shapes):
@@ -27,7 +27,7 @@ def programs_section($cov; $sev; $names; $shapes):
     + "</tbody></table>";
   def controlrow($lang; $name; $reason; $t; $cls): "<tr class=\"" + $cls + "\"><td>" + $lang + "</td><td>" + $name + "</td><td>" + ($reason | pg_esc) + "</td>" + ([pg_control[] as $k | pg_cell($t; $k)] | join("")) + "</tr>";
   def controltable($id; $flow; $langs):
-    "<table id=\"" + $id + "\"><thead><tr><th>言語</th><th>program</th><th>reason</th>" + ([pg_control[] | if . == "control_shared" then "<th class=\"r\" title=\"流れる組と source・sink の位置が同じ control(別のシナリオでは流れる)。位置では見分けられないので、false positive にも control OK にも数えない\">control_shared</th>" else head(.) end] | join("")) + "</tr></thead><tbody>"
+    "<table id=\"" + $id + "\"><thead><tr><th>言語</th><th>program</th><th>reason</th>" + ([pg_control[] | if . == "control_shared" then "<th class=\"r\" title=\"流れる組と source・sink の位置が同じ control(別のシナリオでは流れる)。位置では見分けられないので、false positive にも control OK にも数えない\">control_shared</th>" elif . == "control_data_dependent" then "<th class=\"r\" title=\"正解に data_dependent の印が付いた control(通るかは実行時のデータや状態で決まり、静的には決められない)。false positive にも control OK にも数えない\">control_data_dependent</th>" else head(.) end] | join("")) + "</tr></thead><tbody>"
     + ([$langs[] as $l | $flow[$l] as $f | ($l | pg_esc) as $le
         | ([($f.programs // {}) as $fp | $fp | keys[] as $n | ($fp[$n].reasons // {}) as $r | $r | pg_reasons[] as $x | controlrow($le; $n | pg_esc; $x; $r[$x]; "")] | join(""))
           + ([($f.total.reasons // {}) as $r | $r | pg_reasons[] as $x | controlrow($le; "<b>合計</b>"; $x; $r[$x]; "sum")] | join(""))] | join(""))
@@ -41,7 +41,7 @@ def programs_section($cov; $sev; $names; $shapes):
   + "<p class=\"sub\">列の印は上の「言語ごとの集計」と同じ分類で、失敗の重い順(左ほど重い)です。赤い数字は silent miss です。</p>"
   + "<h3>値の流れ: 流れない組(control)を reason ごとに</h3>"
   + controltable("programs-control"; $p.flow; $fl)
-  + "<p class=\"sub\">control は、流れないように作った組です(<code>sanitised</code>: sanitiser を通した値が sink に届く、<code>overwritten</code>: 上書き、<code>other-field</code>: 別の field、<code>wrong-instance</code>: 別の instance、<code>before-write</code>: 書く前に読む、<code>dead-branch</code>: 通らない branch、<code>other-request</code>: 別の request の値)。rivus は program 全体を読み、finding は source と sink の位置で名指すので、別のシナリオで流れる組と位置が同じ control(多くは <code>other-request</code>)は、位置では見分けられません。それは <code>control_shared</code>(同じ位置の組が別のシナリオでは流れる control)に分けて数え、false positive にも control OK にも入れません。</p>"
+  + "<p class=\"sub\">control は、流れないように作った組です(<code>sanitised</code>: sanitiser を通した値が sink に届く、<code>overwritten</code>: 上書き、<code>other-field</code>: 別の field、<code>wrong-instance</code>: 別の instance、<code>before-write</code>: 書く前に読む、<code>dead-branch</code>: 通らない branch、<code>other-request</code>: 別の request の値)。rivus は program 全体を読み、finding は source と sink の位置で名指すので、別のシナリオで流れる組と位置が同じ control(多くは <code>other-request</code>)は、位置では見分けられません。それは <code>control_shared</code>(同じ位置の組が別のシナリオでは流れる control)に分けて数え、false positive にも control OK にも入れません。同じく、正解に <code>data_dependent</code> の印が付いた control(通るかが実行時のデータや状態で決まり、静的には決められない)は <code>control_data_dependent</code> に分けて数えます(両方に当たる行はこちら)。</p>"
   + ($p.out_of_scope // {} | [to_entries[] | select(.value > 0) | .key + " " + (.value | tostring) + " 行"] | if length > 0 then "<p class=\"sub\">対象外で数えていない行: " + (join(", ") | pg_esc) + "。</p>" else "" end)
   + ($cov.programs_default as $d
     | (if $d == null then [] else [($d.flow // {}) | to_entries[] | select((.value.total.rows // 0) > 0) | .key] end) as $dl
