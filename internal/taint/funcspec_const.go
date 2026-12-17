@@ -15,8 +15,9 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// keySegOf is the cell segment of the constant key v (constKeySeg), or of the constant that a caller gave to the parameter v
-// is a copy of. "" is any key.
+// keySegOf is the cell segment of the constant key v (constKeySeg), of the constant v is a copy of (`final want = "b"; m[want]`),
+// or of the constant that a caller gave to the parameter v is a copy of. A variable assigned more than one constant is a φ, not
+// a copy: it is any key (""), so that the cell of either constant is read.
 func (s *state) keySegOf(v *sg.Value) string {
 	if seg := constKeySeg(v); seg != "" {
 		return seg
