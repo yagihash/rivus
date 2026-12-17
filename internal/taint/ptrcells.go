@@ -381,6 +381,17 @@ func (s *state) mirror(l Loc, cutNames []string, ptrCut bool) []Loc {
 				}
 			})
 		}
+		if s.heldElemRust() {
+			// an element that `iter_mut` hands out (the payload of the Option that `next` returns, followed) is the element of the container
+			// whose own cell stands for its elements (heldelem.go): the write is to the cell of the container, where its pointers are held
+			for _, nl := range s.elemOfIter(c) {
+				if !seen[nl] {
+					seen[nl] = true
+					out = append(out, nl)
+					work = append(work, nl)
+				}
+			}
+		}
 		for i := 0; i+2 <= len(p); i++ {
 			if p[i] != '/' || p[i+1] != '*' || (i+2 < len(p) && p[i+2] != '/') {
 				continue

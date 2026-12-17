@@ -102,6 +102,21 @@ func (s *state) heldElemAliases() bool {
 				adds = append(adds, pair{Loc{slot.Root, ""}, t})
 			}
 		}
+		for r := range ts {
+			if slot.Path != "" || !isElemContainer(r) || r.Root == slot.Root {
+				continue
+			}
+			// the pointers that the fields of the elements hold are held by the same fields of the cell that points to the container (the cell itself: a path that grew on every turn between two
+			// cells that point to each other would not end)
+			for slot2, ts2 := range s.ptrAlias {
+				if slot2.Root != r.Root || slot2.Path == "" {
+					continue
+				}
+				for t := range ts2 {
+					adds = append(adds, pair{Loc{slot.Root, slot.Path + slot2.Path}, t})
+				}
+			}
+		}
 	}
 	for _, in := range s.heldCalls {
 		if in.Callee.Symbol == "std::vec::Vec::push" && len(in.Args) >= 2 && (isHeldStruct(in.Args[1]) || isBox(in.Args[1])) {
@@ -261,4 +276,42 @@ func (s *state) reachContainers(l Loc) []Loc {
 	}
 	sort.Slice(out, func(i, j int) bool { return s.lessLoc(out[i], out[j]) })
 	return out
+}
+
+// iterElemStep is the step that a walk over a container's elements (`iter_mut`, then `next`) leaves in a path: the payload of the Option
+// that `next` returns, and the pointer in it followed.
+const iterElemStep = "/Some.0/*"
+
+// elemOfIter are the places that a path through the element of an iterator over a container is also a path of: the cell is a container, or
+// holds a pointer to one, and the step into the element is dropped (the container's own cell stands for its elements).
+func (s *state) elemOfIter(c Loc) []Loc {
+	var out []Loc
+	for from := 0; ; {
+		i := strings.Index(c.Path[from:], iterElemStep)
+		if i < 0 {
+			return out
+		}
+		i += from
+		from = i + len(iterElemStep)
+		if from < len(c.Path) && c.Path[from] != '/' {
+			continue
+		}
+		if !s.holdsContainer(Loc{c.Root, c.Path[:i]}) {
+			continue
+		}
+		out = append(out, Loc{c.Root, c.Path[:i] + c.Path[from:]})
+	}
+}
+
+// holdsContainer says whether the cell is a container, or points to one.
+func (s *state) holdsContainer(l Loc) bool {
+	if isElemContainer(l) {
+		return true
+	}
+	for t := range s.ptrAlias[l] {
+		if isElemContainer(t) {
+			return true
+		}
+	}
+	return false
 }
