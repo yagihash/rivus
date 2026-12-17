@@ -284,5 +284,27 @@
     "to": 0,
     "pr": 1508,
     "reason": "ユーザーが 2026-12-17 に決めた数え方の変更で、検出は変わらない: 正解に data_dependent の印が付いた対照を control_data_dependent の列に移したので、control_ok の数から外れて減る(rows.tsv の class は同じ)、#1508"
+  },
+  {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "pipeline",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 10,
+    "to": 0,
+    "pr": 1518,
+    "reason": "ユーザーが 2026-12-17 に受け入れた(戻す直しは 00822-novel-urchin): callee が受けた &mut Vec<要素> を iter_mut で辿る形を見つけ、pipeline の見つからない 14 行(uncertain_miss)が match_caveat で見つかった。pipeline の control が control_ok から uncertain_false_positive(pointer_alias・dynamic_dispatch の印つき。fanout の dyn 呼びで要素の欄が区別されず、別の欄・別の request の sink まで届く)になる。黙った false_positive は増えない(-numeric-taint: 15 行が control_ok から抜け、うち 10 行が judged の control_ok)、#1518"
+  },
+  {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "pipeline",
+    "side": "flow_default",
+    "metric": "control_ok",
+    "from": 5,
+    "to": 2,
+    "pr": 1518,
+    "reason": "ユーザーが 2026-12-17 に受け入れた(戻す直しは 00822-novel-urchin): callee が受けた &mut Vec<要素> を iter_mut で辿る形を見つけ、pipeline の見つからない 14 行(uncertain_miss)が match_caveat で見つかった。pipeline の control が control_ok から uncertain_false_positive(pointer_alias・dynamic_dispatch の印つき。fanout の dyn 呼びで要素の欄が区別されず、別の欄・別の request の sink まで届く)になる。黙った false_positive は増えない(既定のフラグ: 7 行が match_caveat、3 行が control_ok から抜ける)、#1518"
   }
 ]
