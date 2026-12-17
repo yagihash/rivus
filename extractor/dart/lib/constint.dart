@@ -16,6 +16,12 @@ const _foldLimit = 1 << 31;
 /// depends on where the expression was reached from (see _localConstInt).
 int _depthCuts = 0;
 
+/// A `const` variable is folded to the value `computeConstantValue` gives, which is the VM's: the analyzer does not hand over its
+/// initializer as an AST that _constInt can read, so the rule above (nothing at or beyond 2^31, the bit operations only in range) is
+/// applied to the variable's final value and not to what its initializer passes through. A const whose initializer goes past 2^31 on the
+/// way and comes back (`(1 << 40) >> 38` is 4 on the VM and 0 on the web) may therefore be folded to a cell that the web does not agree
+/// with. No row of the bench has such a const; fold the initializer here when one turns up.
+///
 /// The int value of [e] when it is an integer literal, a `const` variable of int, a local variable that is given one such value
 /// where it is declared and is never assigned again, or `-`, `~`, `+ - * ~/ % & | ^ << >>` of such values; null otherwise.
 int? _constInt(Expression e, [int depth = 0]) {
