@@ -27,7 +27,9 @@ func checkSampleFlows(t *testing.T, stream []byte, rules, root string, files []s
 	}
 	// The built-in models are in force; the rules of the sample only name its
 	// own source, sink and sanitizer.
-	out, err := exec.Command(binary, "analyze", "-ir", irFile, "-rules", rules).Output()
+	cmd := exec.Command(binary, "analyze", "-ir", irFile, "-rules", rules)
+	cmd.Stdin = noInput()
+	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("analyze: %v", err)
 	}

@@ -154,6 +154,7 @@ func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 func runFail(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command(binary, args...)
+	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err == nil {

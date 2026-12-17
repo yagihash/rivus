@@ -82,6 +82,7 @@ func (f dartFix) analyze(t *testing.T, flags []string, extra ...string) report.R
 	t.Helper()
 	args := append([]string{"analyze", "-ir", f.ir, "-rules", filepath.Join(f.dir, "rules.yaml")}, extra...)
 	c := exec.Command(binary, append(args, flags...)...)
+	c.Stdin = noInput()
 	c.Dir = f.dir
 	out, err := c.Output()
 	if err = notFailedIf(err, false); err != nil {

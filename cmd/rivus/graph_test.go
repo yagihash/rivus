@@ -20,6 +20,7 @@ import (
 func runIn(t *testing.T, bin, dir string, env []string, args ...string) []byte {
 	t.Helper()
 	cmd := exec.Command(bin, args...)
+	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
 	var stderr bytes.Buffer

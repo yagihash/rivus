@@ -109,6 +109,7 @@ func zooAlone(t *testing.T, dir string, cells []*zooCell) {
 func zooFindings(t *testing.T, dir string, env ...string) []string {
 	t.Helper()
 	cmd := exec.Command(binary, "analyze", "-sites", "-dep-dir", "dep", "-rules", "rules.yaml", "./cells/...")
+	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
 	out, err := cmd.Output()

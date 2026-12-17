@@ -4,7 +4,7 @@
 # failing part, and that a second run gives the same result. Usage: scripts/bench/precheck_test.sh
 source "$(dirname "$0")/../ci/lib.sh"
 t=$(mktemp -d "$TMP_DIR/precheck-test.XXXXXX")
-trap 'rm -rf "$t"' EXIT
+trap 'chmod -R u+w "$t" 2>/dev/null; rm -rf "$t"' EXIT
 src=$ROOT
 g() { git -C "$t/w" -c user.name=t -c user.email=t@t "$@"; }
 git init -q --bare -b main "$t/origin.git"
@@ -68,16 +68,18 @@ want=$(git -C "$t/origin.git" rev-parse main)
 grep -q "base=" "$t/log" || die "no BASE_SHA"
 [ "$(g rev-parse origin/main)" = "$want" ] || die "origin/main was not fetched"
 # a pub cache that cannot be written is copied (the file mode stands for a sandbox: dart pub would fail on active_roots); one that can be written is used as it is
-mkdir -p "$t/ro/hosted"; echo pkg >"$t/ro/hosted/p"; chmod -R a-w "$t/ro"
+mkdir -p "$t/ro/hosted" "$t/ro/hosted-hashes"; echo pkg >"$t/ro/hosted/p"; echo hashes >"$t/ro/hosted-hashes/h"; chmod -R a-w "$t/ro"
 cat >"$t/w/scripts/ci/bench-flow.sh" <<'EOS'
 #!/usr/bin/env bash
 echo "pub=${PUB_CACHE:-}" >>"$PRECHECK_LOG"
-if [ -n "${PUB_CACHE:-}" ]; then : >"$PUB_CACHE/active_roots" && cat "$PUB_CACHE/hosted/p" >>"$PRECHECK_LOG"; fi
+if [ -n "${PUB_CACHE:-}" ]; then : >"$PUB_CACHE/active_roots" && : >"$PUB_CACHE/hosted-hashes/new" && cat "$PUB_CACHE/hosted/p" "$PUB_CACHE/hosted-hashes/h" >>"$PRECHECK_LOG"; [ ! -L "$PUB_CACHE/hosted" ] || echo linked >>"$PRECHECK_LOG"; fi
 EOS
 pc_pub() { PUB_CACHE=$1 pc -l dart -p flow "$t/o"; }
 pc_pub "$t/ro" || die "a read-only pub cache stopped precheck: $(cat "$t/err")"
 grep -q "^pub=$t/ro\$" "$t/log" && die "the read-only pub cache was used as it is"
 grep -q '^pkg$' "$t/log" || die "the copy of the pub cache lacks its content: $(cat "$t/log")"
+grep -q '^hashes$' "$t/log" || die "what pub may write (hosted-hashes) was not copied: $(cat "$t/log")"
+grep -q '^linked$' "$t/log" || die "hosted was copied, not linked: $(cat "$t/log")"
 grep -q 'pub cache .* is read-only' "$t/err" || die "the copy was not said"
 pc_pub "$t/ro" || die "the second run with a read-only pub cache failed"
 [ "$(cat "$t/ro/hosted/p")" = pkg ] && [ ! -e "$t/ro/active_roots" ] || die "the original pub cache was changed"

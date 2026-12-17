@@ -15,7 +15,9 @@ import (
 // zshScript is the script that the binary writes.
 func zshScript(t *testing.T) string {
 	t.Helper()
-	out, err := exec.Command(binary, "completion", "zsh").Output()
+	cmd := exec.Command(binary, "completion", "zsh")
+	cmd.Stdin = noInput()
+	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("rivus completion zsh: %v", err)
 	}

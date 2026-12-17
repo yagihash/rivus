@@ -13,6 +13,7 @@ import (
 func addsRun(t *testing.T, workers string) ([]byte, map[string]any) {
 	t.Helper()
 	cmd := exec.Command(binary, "analyze", "-workers", workers, "-rules", "rules.yaml", "-detail", "summary", "./...")
+	cmd.Stdin = noInput()
 	cmd.Dir = filepath.Join(testutil.Testdata(), "..", "scc")
 	out, err := cmd.Output()
 	if err != nil {

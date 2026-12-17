@@ -36,6 +36,7 @@ func notFailedIf(err error, allowed bool) error {
 func analyzeExit(t *testing.T, args ...string) (int, report.Summary) {
 	t.Helper()
 	cmd := exec.Command(binary, append([]string{"analyze", "-rules", "rules.yaml", "-detail", "summary"}, append(args, "./...")...)...)
+	cmd.Stdin = noInput()
 	cmd.Dir = filepath.Join(testutil.Testdata(), "..", "scc")
 	var out bytes.Buffer
 	cmd.Stdout = &out
