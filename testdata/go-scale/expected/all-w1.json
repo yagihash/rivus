@@ -57,7 +57,7 @@
   ],
   "uncertainty_kinds": {
     "assumed_call": 9,
-    "depth_limit": 2,
+    "depth_limit": 54,
     "dynamic_dispatch": 103,
     "global_holds_nothing": 1,
     "reflection": 3,
@@ -65,7 +65,7 @@
   },
   "converged": true,
   "passes": 11,
-  "reanalyses": 4408,
-  "summary_elems": 15438,
+  "reanalyses": 4834,
+  "summary_elems": 20840,
   "largest_summary_elems": 220
 }

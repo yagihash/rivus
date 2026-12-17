@@ -47,9 +47,6 @@ func firstDigit(s string) {
 
 var kept string
 
-// a reader of kept: a variable that nothing reads is not an exit (the engine drops what is written to it)
-func readKept() string { return kept }
-
 // the text goes to a global too: it has an exit, so no note
 func keeps(s string) {
 	kept = s
@@ -80,7 +77,7 @@ func main() {
 	http.HandleFunc("/k", func(w http.ResponseWriter, r *http.Request) { viaCheck(r) })
 	http.HandleFunc("/b", func(w http.ResponseWriter, r *http.Request) { viaBoth(r) })
 	http.HandleFunc("/d", func(w http.ResponseWriter, r *http.Request) { viaDigit(r) })
-	http.HandleFunc("/g", func(w http.ResponseWriter, r *http.Request) { viaKeeps(r); _ = readKept() })
+	http.HandleFunc("/g", func(w http.ResponseWriter, r *http.Request) { viaKeeps(r) })
 	http.ListenAndServe(":0", nil)
 }
 `)

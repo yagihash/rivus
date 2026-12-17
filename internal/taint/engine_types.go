@@ -257,7 +257,4 @@ type Engine struct {
 	// heldNothing: for each package variable that holds nothing, the functions that wrote to it.
 	heldMu      sync.Mutex
 	heldNothing map[string]map[*sg.Func]bool
-	// unread: the package variables that the program writes and reads nowhere (unreadglobals.go), made on the first ask.
-	unreadOnce sync.Once
-	unread     map[string]bool
 }
