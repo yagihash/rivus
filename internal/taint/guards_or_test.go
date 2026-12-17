@@ -67,7 +67,7 @@ func TestAddJoinsTheGuardsOfTwoCandidatesOnlyFromOnePlace(t *testing.T) {
 	str := &sg.Value{Class: ir.ClassString}
 	e := RealElem("user_input", "site-1")
 	run := func(second *ref) *why {
-		s := &state{eng: &Engine{opts: DefaultOptions()}, cells: map[Root]map[string]Set{}}
+		s := &state{eng: &Engine{opts: DefaultOptions()}, cells: map[Root]map[string]Set{}, guarded: true}
 		l := Loc{Root{str, -1}, "/x"}
 		first := &ref{}
 		mk := func(id string, f *ref) *why {

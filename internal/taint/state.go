@@ -181,8 +181,11 @@ type state struct {
 	collectCache map[Loc]cachedCollect
 	traceMemo    map[ref]*rope
 	guardMemo    map[ref]guardAnswer
-	guardEpoch   int // changes when an element loses the guards recorded for it
-	expandMemo   map[Elem][]expanded
+	// guarded is set once any hop of this analysis has been given guards: until then no chain has any, and guardsOfChain
+	// need not walk one
+	guarded    bool
+	guardEpoch int // changes when an element loses the guards recorded for it
+	expandMemo map[Elem][]expanded
 	// payloadEmpty is set while a summary is applied (payloadnote.go): the parameter (+1; 0 is none) whose taint, passed by the call, found
 	// nothing at the path the callee reads below an Option's content.
 	payloadEmpty int
@@ -423,6 +426,7 @@ func (s *state) add(l Loc, e Elem, w *why) {
 			if differ {
 				if gs, ok := orHop(old, w); ok {
 					old.mk().guards = gs
+					s.guarded = s.guarded || len(gs) > 0
 				} else {
 					old.markUnguarded()
 				}

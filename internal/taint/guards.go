@@ -3,6 +3,7 @@ package taint
 import (
 	"go/constant"
 	"go/token"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -498,7 +499,13 @@ func (s *state) guardsOfChainUncached(l Loc, e Elem) (gs []Guard, overflow bool)
 // guardsOfChainFrom is guardsOfChain for the reason w, which is that of the
 // element at start (or of one that is about to be put there).
 func (s *state) guardsOfChainFrom(w *why, start ref) (gs []Guard, overflow bool) {
-	seen := map[ref]bool{start: true}
+	if !s.guarded {
+		// no hop of this analysis has guards (and an unguarded one only stops the walk): the chain has none to collect
+		return nil, false
+	}
+	// the chain is at most maxPathSteps long: a list is cheaper than a map to look in, and costs no allocation
+	var seenBuf [16]ref
+	seen := append(seenBuf[:0], start)
 	var lists [][]Guard
 	for i := 0; i < maxPathSteps; i++ {
 		if w == nil {
@@ -520,10 +527,10 @@ func (s *state) guardsOfChainFrom(w *why, start ref) (gs []Guard, overflow bool)
 			break
 		}
 		cur := *w.from
-		if seen[cur] {
+		if slices.Contains(seen, cur) {
 			break
 		}
-		seen[cur] = true
+		seen = append(seen, cur)
 		w = s.whyOf(cur)
 	}
 	all := unionGuards(lists...)
