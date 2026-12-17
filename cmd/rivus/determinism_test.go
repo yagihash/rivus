@@ -82,6 +82,7 @@ func analyzeRun(t *testing.T, dir, procs string, mayStop bool, args ...string) [
 	t.Helper()
 	cmd := exec.Command(binary, append([]string{"analyze"}, heavyLimits(args...)...)...)
 	cmd.Dir = dir
+	cmd.Stdin = noInput()
 	cmd.Env = os.Environ()
 	if procs != "" {
 		cmd.Env = append(cmd.Env, "GOMAXPROCS="+procs)

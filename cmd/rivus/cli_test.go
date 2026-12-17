@@ -51,6 +51,7 @@ func rivus(t *testing.T, args ...string) []byte {
 	t.Helper()
 	cmd := exec.Command(binary, args...)
 	cmd.Dir = testutil.Testdata()
+	cmd.Stdin = noInput()
 	out, err := cmd.Output()
 	if err != nil {
 		var stderr []byte
