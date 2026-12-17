@@ -326,19 +326,55 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	converged, _ := rep.Stats["converged"].(bool)
 	timedOut, _ := rep.Stats["timed_out"].(bool)
 	if !converged || timedOut {
-		var shown []string
-		for _, k := range []string{"passes", "summary_elems", "largest_summary", "largest_summary_elems", "summary_steps", "out_widened_outputs", "budget_exhausted"} {
-			// out_widened_outputs and largest_summary* are omitempty: absent means 0
-			v, ok := rep.Stats[k]
-			if !ok {
-				v = "0 (no output: omitted when zero)"
-			}
-			shown = append(shown, fmt.Sprintf("%s=%v", k, v))
-		}
-		t.Errorf("the run did not finish inside the clock (converged=%v timed_out=%v)\n%s", converged, timedOut, strings.Join(shown, "\n"))
+		shown := showStats(rep.Stats)
+		t.Errorf("the run did not finish inside the clock (converged=%v timed_out=%v)\n%s", converged, timedOut, shown)
 		return
 	}
 	t.Logf("finished: passes=%v summary_elems=%v", rep.Stats["passes"], rep.Stats["summary_elems"])
+}
+
+// statsShown lists the stats fields shown when the self-analysis does not converge, with what an
+// absent one means. The omitempty fields are absent when zero (a number) or empty (a string);
+// largest_summary is the name of a function, so absent is "" and not 0.
+var statsShown = []struct{ key, absent string }{
+	{"passes", "0 (no output: omitted when zero)"},
+	{"summary_elems", "0 (no output: omitted when zero)"},
+	{"largest_summary", `"" (no output: omitted when empty)`},
+	{"largest_summary_elems", "0 (no output: omitted when zero)"},
+	{"summary_steps", "0 (no output: omitted when zero)"},
+	{"out_widened_outputs", "0 (no output: omitted when zero)"},
+	{"budget_exhausted", "0 (no output: omitted when zero)"},
+}
+
+func showStats(stats map[string]any) string {
+	var lines []string
+	for _, f := range statsShown {
+		v, ok := stats[f.key]
+		if !ok {
+			v = f.absent
+		}
+		lines = append(lines, fmt.Sprintf("%s=%v", f.key, v))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func TestShowStats(t *testing.T) {
+	got := showStats(map[string]any{"passes": 3.0, "largest_summary": "pkg.F"})
+	want := strings.Join([]string{
+		"passes=3",
+		"summary_elems=0 (no output: omitted when zero)",
+		"largest_summary=pkg.F",
+		"largest_summary_elems=0 (no output: omitted when zero)",
+		"summary_steps=0 (no output: omitted when zero)",
+		"out_widened_outputs=0 (no output: omitted when zero)",
+		"budget_exhausted=0 (no output: omitted when zero)",
+	}, "\n")
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	if got := showStats(map[string]any{}); !strings.Contains(got, `largest_summary="" (no output: omitted when empty)`) {
+		t.Errorf("absent largest_summary must show as empty:\n%s", got)
+	}
 }
 
 // TestDeterministicPassStats: the diagnostics of -pass-stats (pass_changes, unmodeled_top) are
