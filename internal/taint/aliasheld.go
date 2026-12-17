@@ -3,6 +3,7 @@ package taint
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
@@ -45,6 +46,21 @@ func (s *state) aliasHeldVia(d Loc, hops int) []Loc {
 				continue // the cell that the call made: nothing else reads it
 			}
 			out = append(out, Loc{t.Root, t.Path + d.Path[len(slot.Path):]})
+		}
+	}
+	// the write through the element of a walk over a container is cut at the step into the Option that `next` returns
+	// (`<c>/Some.0/*`), and the field of the pair that holds the clone of an `Rc` is lost with it: it lands at what the clone is
+	// the same storage as. Only the cells that hold such a clone, so that a pair that holds another pointer is not written.
+	if c, ok := strings.CutSuffix(d.Path, iterElemStep); ok {
+		for slot, targets := range s.ptrAlias {
+			if slot.Root != d.Root || !pathHasPrefix(slot.Path, c+"/[]") || !holdsAliasCall(s, targets) {
+				continue
+			}
+			for t := range targets {
+				if !fromAliasCall(s, t.Root.V) {
+					out = append(out, t)
+				}
+			}
 		}
 	}
 	if hops > 0 {

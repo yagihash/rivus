@@ -175,6 +175,9 @@ func (s *state) summarize() *Summary {
 				}
 				continue
 			}
+			if s.eng.unreadGlobal(r.V.Name) {
+				continue // the program reads it nowhere: nothing to tell a caller
+			}
 			kind, glob = OutGlobal, r.V
 		}
 		cm := s.cells[r]

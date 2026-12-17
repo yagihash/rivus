@@ -133,13 +133,13 @@ func (s *state) heldElemAliases() bool {
 	for _, in := range s.heldCalls {
 		if in.Callee.Symbol == "std::vec::Vec::push" && len(in.Args) >= 2 && isTuple(in.Args[1]) {
 			// a pair that holds the clone of an `Rc` (`v.push((topic, seen.clone()))`): the element of the container holds the clone in the same field
-			for _, d := range s.containerCells(in.Args[0]) {
+			for _, d := range s.pushedCells(in.Args[0]) {
 				for _, src := range append(s.locs(in.Args[1])[:len(s.locs(in.Args[1])):len(s.locs(in.Args[1]))], s.copyOrigins(in.Args[1])...) {
 					for slot, ts := range s.ptrAlias {
 						if slot.Root != src.Root || slot.Path == src.Path || !pathHasPrefix(slot.Path, src.Path) {
 							continue
 						}
-						if !holdsAliasCall(s, ts) {
+						if !holdsAliasCall(s, ts) && !holdsRc(ts) {
 							continue
 						}
 						for t := range ts {
@@ -245,6 +245,22 @@ func isHeldStruct(v *sg.Value) bool {
 	return v != nil && v.Kind != sg.KConst && v.Kind != sg.KUndef && v.Class == ir.ClassStruct && !strings.HasPrefix(string(v.Type), "(") && holdsPointers(v)
 }
 
+// isRc says whether the value is an `Rc` or an `Arc` (Rust): a pointer to storage that its clones share.
+func isRc(v *sg.Value) bool {
+	return pointerLike(v) && v.Kind != sg.KConst && v.Kind != sg.KUndef && (strings.HasPrefix(string(v.Type), "std::rc::Rc") || strings.HasPrefix(string(v.Type), "std::sync::Arc"))
+}
+
+// holdsRc says whether one of the cells is the whole of an `Rc` or an `Arc`: in a function that is given one (`subscribe(&mut self, h: Rc<_>)`)
+// it is not known whether it is a clone, and a caller that knows says it (aliasHeld).
+func holdsRc(targets map[Loc]struct{}) bool {
+	for t := range targets {
+		if t.Path == "" && isRc(t.Root.V) {
+			return true
+		}
+	}
+	return false
+}
+
 // isTuple says whether the value is a tuple (Rust) that is not a constant.
 func isTuple(v *sg.Value) bool {
 	return v != nil && v.Kind != sg.KConst && v.Kind != sg.KUndef && v.Class == ir.ClassStruct && strings.HasPrefix(string(v.Type), "(")
@@ -254,6 +270,16 @@ func isTuple(v *sg.Value) bool {
 // that the struct holds are held by the box as well, and a container that the box is put into holds them in its element.
 func isBox(v *sg.Value) bool {
 	return pointerLike(v) && v.Kind != sg.KConst && v.Kind != sg.KUndef && strings.HasPrefix(string(v.Type), "std::boxed::Box")
+}
+
+// pushedCells are the cells that a `push` puts an element into: the containers that the value is, or points to, and the cells that it
+// is, for a function that pushes into the Vec field of the struct it is given (`self.subs.push(..)`, where no container is known).
+func (s *state) pushedCells(v *sg.Value) []Loc {
+	out := s.containerCells(v)
+	if len(out) > 0 {
+		return out
+	}
+	return s.locs(v)
 }
 
 // containerCells are the cells of the containers that the value is, or points to.
