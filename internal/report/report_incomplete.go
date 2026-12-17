@@ -1,7 +1,9 @@
 package report
 
 import (
+	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/yagihash/rivus/internal/taint"
 )
@@ -46,4 +48,32 @@ func (r *Report) IncompleteState() (bool, []string) {
 	}
 	reasons := IncompleteReasons(&r.Stats)
 	return len(reasons) > 0, reasons
+}
+
+// UnreadReasons are the incomplete_reasons of the packages (units) that were read and not built: what they hold is not in
+// the analysis, so "no flow" is not an answer that looked there. One reason for each of the first listed (the most functions
+// first), "unread_package:N-more" for the rest; the kind is "type_error" (the unit does not type-check),
+// "dependency_error" (it imports one that does not) or "not_read" (any other way of not being read).
+func UnreadReasons(u *Unread) []string {
+	if u == nil {
+		return nil
+	}
+	reasons := make([]string, 0, len(u.Top)+1)
+	for _, p := range u.Top {
+		reasons = append(reasons, fmt.Sprintf("%s:%s:%s", ReasonUnreadPackage, p.Package, unreadKind(p.Why)))
+	}
+	if more := u.Packages - len(u.Top); more > 0 {
+		reasons = append(reasons, fmt.Sprintf("%s:%d-more", ReasonUnreadPackage, more))
+	}
+	return reasons
+}
+
+func unreadKind(why string) string {
+	switch {
+	case strings.Contains(why, "depends on"):
+		return "dependency_error"
+	case strings.Contains(why, "does not type-check"):
+		return "type_error"
+	}
+	return "not_read"
 }

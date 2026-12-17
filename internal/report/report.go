@@ -17,7 +17,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/11"
+const SchemaVersion = "rivus.result/12"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -109,7 +109,7 @@ type Summary struct {
 	Findings int `json:"findings"`
 	// Incomplete is true when the analysis did not finish: the whole-run time limit was reached, or the
 	// summaries did not converge. The findings are then a part of what a complete run would give, and rivus ends with
-	// the exit code of an incomplete analysis. IncompleteReasons says which ("timeout", "not_converged", "func_timeout", "budget"; the stop of
+	// the exit code of an incomplete analysis. IncompleteReasons says which ("timeout", "not_converged", "func_timeout", "budget", "unread_package:<package>:<kind>"; the stop of
 	// -max-memory will add one). Both are always in the output.
 	Incomplete        bool     `json:"incomplete"`
 	IncompleteReasons []string `json:"incomplete_reasons"`
@@ -366,7 +366,7 @@ func Build(packages []string, loadErrors []ir.LoadError, st *sites.Result, res *
 		r.Rules = []string{}
 	}
 	r.Summary = summarize(r)
-	r.Summary.IncompleteReasons = IncompleteReasons(&r.Stats)
+	r.Summary.IncompleteReasons = append(IncompleteReasons(&r.Stats), UnreadReasons(r.Summary.Unread)...)
 	r.Summary.Incomplete = len(r.Summary.IncompleteReasons) > 0
 	r.Summary.CallbackParamUnresolved = callbackParamUnresolved(r.Uncertainties)
 	r.Summary.NumericStops = numericStopsOf(res.NumericStops)
@@ -383,11 +383,12 @@ func Build(packages []string, loadErrors []ir.LoadError, st *sites.Result, res *
 
 // The reasons of summary.incomplete_reasons.
 const (
-	ReasonTimeout      = "timeout"       // the time limit of the whole run (-timeout) was reached
-	ReasonNotConverged = "not_converged" // the summaries still changed after the last pass (-max-passes)
-	ReasonFuncTimeout  = "func_timeout"  // a function was stopped by its own time limit (-func-timeout): its summary may miss flows
-	ReasonBudget       = "budget"        // a function was stopped by the work limit (the budget): its summary may miss flows
-	ReasonUnknown      = "unknown"       // an index of an older form that holds neither summary.incomplete nor stats: not known
+	ReasonTimeout       = "timeout"        // the time limit of the whole run (-timeout) was reached
+	ReasonNotConverged  = "not_converged"  // the summaries still changed after the last pass (-max-passes)
+	ReasonFuncTimeout   = "func_timeout"   // a function was stopped by its own time limit (-func-timeout): its summary may miss flows
+	ReasonBudget        = "budget"         // a function was stopped by the work limit (the budget): its summary may miss flows
+	ReasonUnreadPackage = "unread_package" // a package (unit) was read and not built (a type error, a failed read): what it holds is not in the result
+	ReasonUnknown       = "unknown"        // an index of an older form that holds neither summary.incomplete nor stats: not known
 )
 
 // The values of GoVersion.Match.
