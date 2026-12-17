@@ -242,7 +242,7 @@ func isMutRef(v *sg.Value) bool {
 // isHeldStruct says whether the value is a struct (Rust) that is put into a container whole: it may hold a `&mut` in a field, and
 // a write through the field of an element is a write to the variable that the reference was taken from.
 func isHeldStruct(v *sg.Value) bool {
-	return v != nil && v.Kind != sg.KConst && v.Kind != sg.KUndef && v.Class == ir.ClassStruct && !strings.HasPrefix(string(v.Type), "(") && holdsPointers(v)
+	return v != nil && v.Kind != sg.KConst && v.Kind != sg.KUndef && v.Class == ir.ClassStruct && !strings.HasPrefix(string(v.Type), "(")
 }
 
 // isRc says whether the value is an `Rc` or an `Arc` (Rust): a pointer to storage that its clones share.
