@@ -44,6 +44,22 @@ func (s *state) noteKeyParam(v *sg.Value) {
 	if !s.hasKeyedElems() || v == nil {
 		return
 	}
+	s.recordKeyParam(v)
+}
+
+// noteMapKeyParam is noteKeyParam for the key of a map, of an index or of an append, where a Dart function does not note it: a function
+// that passes a parameter to `m[k]` would have each caller with a constant analysed again, and the analyses of a chain of calls
+// grow as the square (as the cube in a cycle) of its length. Dart's key parameters are those of the records of a list
+// (keyedelem.go) and the parameters that are passed on to a function that has one.
+func (s *state) noteMapKeyParam(v *sg.Value) {
+	if isDartFunc(s.fn.ID) {
+		return
+	}
+	s.noteKeyParam(v)
+}
+
+// recordKeyParam notes v if it is a parameter of this function that no constant was given for.
+func (s *state) recordKeyParam(v *sg.Value) {
 	v = throughCopies(v)
 	if v.Kind != sg.KParam || v.Func != s.fn {
 		return

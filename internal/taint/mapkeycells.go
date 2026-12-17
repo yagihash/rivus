@@ -96,7 +96,7 @@ func (s *state) keyedCellLocs(in *sg.Instr, base []Loc) []Loc {
 	}
 	seg := s.keySegOf(in.Args[1])
 	if seg == "" {
-		s.noteKeyParam(in.Args[1])
+		s.noteMapKeyParam(in.Args[1])
 		return nil
 	}
 	out := make([]Loc, len(base))
