@@ -9,7 +9,7 @@ import (
 
 // Cells whose roots agree in position, name and index and differ only in kind, parameter or function come out in one order
 // whatever order they went in.
-func TestCmpLocIsTotalOverRootsThatDifferOnlyInKind(t *testing.T) {
+func TestCmpLocIsTotalOverRootsThatDifferOnlyInKindParamOrFunc(t *testing.T) {
 	fa, fb := &sg.Func{ID: "a"}, &sg.Func{ID: "b"}
 	vals := []*sg.Value{
 		{Kind: sg.KParam, Param: 1, Func: fa},
