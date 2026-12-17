@@ -36,7 +36,7 @@ type Elem struct {
 	// char: the data was read as one character of a text (a byte, a rune, a code unit: -char-taint). Only an element
 	// that has it enters a number (numericRoot); a length, an index, a comparison and a conversion to another number
 	// do not give it. Always false without the flag.
-	char   bool  // placed beside Kind: it takes the padding, and the size of an Elem stays what it was
+	char bool // placed beside Kind: it takes the padding, and the size of an Elem stays what it was
 	// whole: Param, put into a cell by a step that collects (a model that carries everything into one cell, a summary that did not keep
 	// the shape): the cell holds all of what the parameter has below path, wherever the reader looks below the cell, so a read of a part
 	// of the cell does not make the path longer. Beside char for the same reason.
