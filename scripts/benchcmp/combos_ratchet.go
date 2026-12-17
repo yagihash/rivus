@@ -201,6 +201,14 @@ func ReadCombosBaseline(r io.Reader) (CombosRatchetFile, error) {
 		if len(b.Contexts) == 0 {
 			return nil, fmt.Errorf("%s has no context", l)
 		}
+		// ProgFlowBaseline is shared with the programs, which alone guard the two uncertain counts.
+		for c, x := range b.Contexts {
+			for _, fl := range []*ProgFlowBaseline{x.Flow, x.FlowDefault} {
+				if fl != nil && (fl.UncertainFalsePositive != nil || fl.UncertainMiss != nil) {
+					return nil, fmt.Errorf("%s %s: the combos do not guard uncertain_false_positive and uncertain_miss", l, c)
+				}
+			}
+		}
 	}
 	return f, nil
 }

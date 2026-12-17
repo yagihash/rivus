@@ -36,6 +36,10 @@ type ProgCallsBaseline struct {
 type ProgFlowBaseline struct {
 	Baseline
 	ControlOK int `json:"control_ok"`
+	// UncertainFalsePositive and UncertainMiss are guarded only where the pointer is set (the programs' baseline): a control reported with a caveat and a
+	// flow that is reported only with a caveat of lost certainty. Fewer is better. The combos and the axes, which share this type, leave them out.
+	UncertainFalsePositive *int `json:"uncertain_false_positive,omitempty"`
+	UncertainMiss          *int `json:"uncertain_miss,omitempty"`
 }
 
 // ProgBaseline is a program of a language: the counts of its flow rows and calls rows (measured with -numeric-taint) and those of its flow rows of type
@@ -145,7 +149,22 @@ type progMeasured struct {
 
 // counts are the guarded counts of the combos' ratchet, then control_ok.
 func (b ProgFlowBaseline) counts() metrics {
-	return append(RatchetFile{"": b.Baseline}.counts()[""], countMetric{"control_ok", b.ControlOK, true})
+	m := append(RatchetFile{"": b.Baseline}.counts()[""], countMetric{"control_ok", b.ControlOK, true})
+	if b.UncertainFalsePositive != nil {
+		m = append(m, countMetric{"uncertain_false_positive", *b.UncertainFalsePositive, false})
+	}
+	if b.UncertainMiss != nil {
+		m = append(m, countMetric{"uncertain_miss", *b.UncertainMiss, false})
+	}
+	return m
+}
+
+// programFlowBaseline is flowBaseline with the two uncertain counts, which only the programs guard.
+func programFlowBaseline(c *progFlowCounts) *ProgFlowBaseline {
+	b := flowBaseline(c)
+	ufp, um := c.Classes[UncertainFalsePositive.String()], c.Classes[UncertainMiss.String()]
+	b.UncertainFalsePositive, b.UncertainMiss = &ufp, &um
+	return b
 }
 
 func flowBaseline(c *progFlowCounts) *ProgFlowBaseline {
@@ -177,9 +196,9 @@ func ReadProgCounts(r io.Reader, def bool) (progMeasured, error) {
 		progs := map[string]ProgBaseline{}
 		for n, c := range fc.Programs {
 			if def {
-				progs[n] = ProgBaseline{FlowDefault: flowBaseline(c)}
+				progs[n] = ProgBaseline{FlowDefault: programFlowBaseline(c)}
 			} else {
-				progs[n] = ProgBaseline{Flow: flowBaseline(c)}
+				progs[n] = ProgBaseline{Flow: programFlowBaseline(c)}
 			}
 		}
 		out.Rows[l] = fc.Total.Rows
