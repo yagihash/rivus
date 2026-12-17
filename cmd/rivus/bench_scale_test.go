@@ -83,7 +83,7 @@ func TestScaleSynth(t *testing.T) {
 		// (passes, reanalyses and the largest summary follow the number of closures, not the one a call gives)
 		{"visitor", "visitor", []string{"-walkers", "16"}, []int{1}, false},
 		// the same group reading through an interface whose implementation writes a package variable that nothing reads (the shape
-		// that swelled valuecalls' summaries to 75k elements: 00817). From 11 members of each kind the summaries swell to 60k+
+		// that swelled valuecalls' summaries to 75k elements). From 11 members of each kind the summaries swell to 60k+
 		// elements and the run does not settle; at 10 it still settles, so this row keeps the form in the guard until the engine
 		// drops the writes nobody reads, and then moves up in size
 		{"visitorsrc", "visitorsrc", []string{"-srcwalkers", "10"}, []int{1}, false},
