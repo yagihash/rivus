@@ -17,14 +17,10 @@ bool _isList(DartType? t) {
   return t.element.name == 'List' || t.allSupertypes.any((s) => s.element.name == 'List');
 }
 
-/// k+1 for `target[idx]` when target is a list and idx is an integer literal below [maxFixedElem]; 0 otherwise.
+/// k+1 for `target[idx]` when target is a list and idx is an integer that the code fixes (_constInt) below [maxFixedElem]; 0 otherwise.
 int _fixedElem(DartType? target, Expression idx) {
-  var e = idx;
-  while (e is ParenthesizedExpression) {
-    e = e.expression;
-  }
-  if (e is! IntegerLiteral || !_isList(target)) return 0;
-  final k = e.value;
+  if (!_isList(target)) return 0;
+  final k = _constInt(idx);
   if (k == null || k < 0 || k >= maxFixedElem) return 0;
   return k + 1;
 }
@@ -205,13 +201,9 @@ Expression? _caseValue(DartPattern p) {
   };
 }
 
-/// The key of an entry of a map: the k+1 of the cell when it is an integer literal (of type int) in [0, maxFixedElem), 0 otherwise.
+/// The key of an entry of a map: the k+1 of the cell when it is an integer that the code fixes (_constInt) in [0, maxFixedElem), 0 otherwise.
 int _constKey(Expression idx) {
-  var e = idx;
-  while (e is ParenthesizedExpression) {
-    e = e.expression;
-  }
-  final k = e is IntegerLiteral && (e.staticType?.isDartCoreInt ?? false) ? e.value : null;
+  final k = _constInt(idx);
   return k == null || k < 0 || k >= maxFixedElem ? 0 : k + 1;
 }
 

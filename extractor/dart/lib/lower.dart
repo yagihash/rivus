@@ -23,6 +23,7 @@ import 'irjson.dart';
 import 'names.dart';
 import 'program.dart';
 
+part 'constint.dart';
 part 'dyntype.dart';
 part 'elemidx.dart';
 part 'exprs.dart';
