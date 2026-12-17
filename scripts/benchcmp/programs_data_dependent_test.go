@@ -36,7 +36,7 @@ func TestDataDependentControlCountedApart(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(w.String()), "\n")
-	if !strings.HasSuffix(lines[0], "\tdispatch_candidates\tdata_dependent") || !strings.HasSuffix(lines[1], "\ttrue") || !strings.HasSuffix(lines[3], "\tfalse") {
+	if !strings.HasSuffix(lines[0], "\tdispatch_candidates\tdata_dependent\tflat_causes") || !strings.HasSuffix(lines[1], "\ttrue\t") || !strings.HasSuffix(lines[3], "\tfalse") {
 		t.Fatalf("tsv:\n%s", w.String())
 	}
 }

@@ -87,6 +87,9 @@ type Row struct {
 	// Places and Dispatch: for a row that is reported, where the uncertainties of its findings stand ("<kind>@<function>@<place>") and the candidates of
 	// its dynamic dispatches ("<function>@<place>=<candidate>|..."), see Result.foundPlaces. They only describe the row: the class does not read them.
 	Places, Dispatch []string
+	// Flat: for a control that is reported, the causes of the hops of its findings' paths that apply a summary that did not keep the shape of
+	// what it read (see Result.foundFlat). It only describes the row.
+	Flat []string
 }
 
 // Kind is the kind of syntax of the fixture of the row.
@@ -103,7 +106,7 @@ func ClassifyAll(lang string, rows []Truth, res *Result) []Row {
 		}
 		places, dispatch := res.foundPlaces(t)
 		out = append(out, Row{Places: places, Dispatch: dispatch, Lang: lang, Truth: t, Class: c, LineOnly: (c == SilentMiss || c == UncertainMiss || c == ControlOK || c == ImplicitNotReported) && res.foundOnLines(t),
-			Approx: c == UncertainMiss && !t.OnPath && res.approxFor(t.Func), Kinds: kinds, Mixed: mixed(t, c, res)})
+			Approx: c == UncertainMiss && !t.OnPath && res.approxFor(t.Func), Kinds: kinds, Mixed: mixed(t, c, res), Flat: flatOf(t, c, res)})
 	}
 	return out
 }
@@ -167,6 +170,13 @@ func NewTally(rows []Row) Tally {
 		ty[r.Lang][k].add(r)
 	}
 	return ty
+}
+
+func flatOf(t Truth, c Class, res *Result) []string {
+	if c == FalsePositive || c == UncertainFalsePositive {
+		return res.foundFlat(t)
+	}
+	return nil
 }
 
 func mixed(t Truth, c Class, res *Result) []string {

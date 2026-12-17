@@ -102,6 +102,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	for i := range agg {
 		st := &agg[i]
 		allFuncs = append(allFuncs, st.Func)
+		f.FlatCauses = addFlatCause(f.FlatCauses, st.Flat)
 		for _, n := range st.ReferenceNotes {
 			e.fill(n)
 			k := n.Kind + "|" + n.Symbol + "|" + posKey(n.pos)
@@ -146,6 +147,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 			" more cuts on the path are not listed (the first "+itoa(maxCutNotes)+" are)", ""))
 	}
 	sort.Strings(f.ThroughCoarsenedSCC)
+	sort.Strings(f.FlatCauses)
 	// the path keeps the rope, not its own copy of the steps: the findings of one sink share the parts of it, and a copy
 	// for each is what made the memory grow with the cube of the size (the steps are made again where they are read)
 	f.Paths = []Path{{OmittedSteps: omitted, steps: &pathRef{eng: e, rope: rf.steps, n: len(steps)}}}

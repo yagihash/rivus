@@ -48,6 +48,8 @@ type OutElem struct {
 	// it finds below the part it read at the same part of the output
 	// (summary_apply.go). A model or an unmodeled call carries everything into one cell, and then the places are not kept.
 	KeepShape bool
+	// Flat is why KeepShape is false (flatcause.go): a diagnostic, not in signature().
+	Flat flatCause
 }
 
 // Output says which taint ends up in a result, in (the object behind) a
@@ -205,7 +207,16 @@ func (s *state) summarize() *Summary {
 				if over {
 					s.guardOverflow = true
 				}
-				elems = append(elems, OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e), KeepShape: (kind == OutResult || kind == OutParam) && e.Kind == Param && s.copiedOnly(Loc{r, p}, e, len(cm[p]) <= maxDynamicKeepCell)})
+				oe := OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e)}
+				if kind == OutResult || kind == OutParam {
+					if e.Kind != Param {
+						oe.Flat = flatNotParam
+					} else {
+						oe.Flat = s.flatCauseOf(Loc{r, p}, e, len(cm[p]) <= maxDynamicKeepCell)
+					}
+					oe.KeepShape = oe.Flat == flatNone
+				}
+				elems = append(elems, oe)
 			}
 			if len(elems) > 0 {
 				w, merged := widen(elems)

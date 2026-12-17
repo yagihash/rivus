@@ -283,6 +283,7 @@ func (e *Engine) Run() *Result {
 			n += len(o.Elems)
 			for _, oe := range o.Elems {
 				steps += oe.Steps.len()
+				countFlatOutput(&st, e.opts.PassStats, o.Kind, oe)
 			}
 		}
 		st.SummaryElems += n

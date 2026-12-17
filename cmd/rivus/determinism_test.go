@@ -412,6 +412,20 @@ func TestPassStatsChangeNothing(t *testing.T) {
 	delete(st, "largest_scc_packages")
 	delete(st, "summary_sizes")
 	delete(st, "dispatch_candidates")
+	delete(st, "flat_outputs")
+	// the hops of a path that did not keep the shape of a record are marked, with -pass-stats only
+	fs, _ := with["findings"].([]any)
+	for _, f := range fs {
+		fm := f.(map[string]any)
+		delete(fm, "flat_causes")
+		ps, _ := fm["paths"].([]any)
+		for _, p := range ps {
+			steps, _ := p.(map[string]any)["steps"].([]any)
+			for _, s := range steps {
+				delete(s.(map[string]any), "flat")
+			}
+		}
+	}
 	// the notes of the findings by symbol are in the summary, with -pass-stats only
 	if sm, ok := with["summary"].(map[string]any); ok {
 		delete(sm, "on_findings_top")

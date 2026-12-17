@@ -30,6 +30,10 @@ type Stats struct {
 	// IdentityGlobalStores is the number of closures given away whose write of a global was left out: it writes back
 	// the value read from the same global, whole, which adds nothing.
 	IdentityGlobalStores int `json:"identity_global_stores,omitempty"`
+	// FlatOutputs counts the elements of the results and of the parameter outputs of the summaries that did not keep the shape of
+	// what they read (OutElem.KeepShape), by why (flatcause.go): the application of one puts what it finds into the whole cell
+	// of the caller. A diagnostic of -pass-stats: it changes nothing in what is found.
+	FlatOutputs map[string]int `json:"flat_outputs,omitempty"`
 	// PassChanges and UnmodeledTop are the diagnostics of -pass-stats: what changed in the summaries in each
 	// pass, and the functions without a model that tainted values reached the most.
 	PassChanges  []PassChange      `json:"pass_changes,omitempty"`

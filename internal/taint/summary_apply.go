@@ -355,7 +355,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					w.markUnguarded()
 				}
 				w.pos, w.steps = packPos(cc.in.Pos), oe.Steps
-				w.flat = (o.Kind == OutResult || o.Kind == OutParam) && !oe.KeepShape
+				if (o.Kind == OutResult || o.Kind == OutParam) && !oe.KeepShape {
+					w.flat = oe.Flat
+				}
 				if len(notes) > 0 {
 					if len(extra) == 0 && len(oe.Guards) == 0 && !x.Unguarded {
 						// only the notes of the call: the hops of the call share one value (it is copied by the hop that changes it).
@@ -598,28 +600,52 @@ func onlyContainerNotes(notes []*Uncertainty, dynamicOK bool) bool {
 // is still plain (onlyContainerNotes): the note says the elements are not told apart, not that the fields of one are mixed. None
 // is a model, an unmodeled call or the like, which carry the whole of what they read into one cell.
 func (s *state) copiedOnly(l Loc, e Elem, dynamicOK bool) bool {
+	return s.flatCauseOf(l, e, dynamicOK) == flatNone
+}
+
+// flatCauseOf is copiedOnly with the reason it fails: flatNone when the element got into the cell by copies only.
+func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 	cur := ref{l, e}
+	goFn := isGoFuncID(s.fn.ID)
 	for n := 0; n < maxPathSteps; n++ {
 		w := s.whyOf(cur)
 		if w == nil {
-			return false
+			return flatNoWhy
 		}
-		if w.flat || w.rare != nil && (w.rare.model != nil || len(w.rare.notes) > 0 && !(isGoFuncID(s.fn.ID) && onlyContainerNotes(w.rare.notes, dynamicOK))) {
-			return false
+		if w.flat != flatNone {
+			return w.flat
+		}
+		if w.rare != nil {
+			if w.rare.model != nil {
+				return flatModel
+			}
+			if c := flatCauseOfNotes(w.rare.notes, goFn, dynamicOK); c != flatNone {
+				return c
+			}
 		}
 		switch d := w.desc; {
 		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field", d == "append":
-		case (d == "closure capture" || d == "convert") && isGoFuncID(s.fn.ID):
+		case d == "closure capture" || d == "convert":
+			if !goFn {
+				if d == "convert" {
+					return flatGoOnly
+				}
+				return flatClosure
+			}
 		case strings.HasPrefix(d, "call ") && !strings.Contains(d, "unmodeled"):
+		case strings.Contains(d, "unmodeled"):
+			return flatUnmodeled
+		case d == "operation":
+			return flatOperation
 		default:
-			return false
+			return flatOtherStep
 		}
 		if w.from == nil {
-			return true
+			return flatNone
 		}
 		cur = *w.from
 	}
-	return false
+	return flatPathLong
 }
 
 // maxDynamicKeepCell is how many elements a cell of a summary may hold for a hop with a dynamic_dispatch note to still count as
