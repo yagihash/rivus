@@ -74,6 +74,8 @@ func TestExtractorAcceptsToolchainReadsAFailureBeforeTheRustStdStage(t *testing.
 		{"scratch fragments", "rivus-rust: cannot make /x/fragments: boom\n", false},
 		{"target check", "rivus-rust: RIVUS_RUST_TARGET=\"-x\" is not a target triple (letters, digits only)\n", false},
 		{"no output", "", false},
+		// The cargo stage was entered but cargo itself did not start. Only a cargo that ran and failed ("cargo check failed") is past the checks.
+		{"cargo cannot start", "rivus-rust: cannot run cargo: No such file or directory (os error 2)\n", false},
 		{"past the checks", "error: could not find `Cargo.toml` in `/x` or any parent directory\nrivus-rust: cargo check failed (exit status: 101): the code has to compile\n", true},
 	} {
 		if got := extractorAcceptsToolchain(tt.stderr); got != tt.want {
