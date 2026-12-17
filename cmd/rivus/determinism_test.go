@@ -377,7 +377,7 @@ func TestShowStats(t *testing.T) {
 	if got := showStats(map[string]any{}); !strings.Contains(got, `largest_summary="" (no output: omitted when empty)`) {
 		t.Errorf("absent largest_summary must show as empty:\n%s", got)
 	}
-	if got := showStats(map[string]any{}); !strings.Contains(got, "passes="+"(absent: not omitempty, the output lacks it)") {
+	if got := showStats(map[string]any{}); !strings.Contains(got, "passes=(absent: not omitempty, the output lacks it)") {
 		t.Errorf("absent passes (not omitempty) must say the output lacks it:\n%s", got)
 	}
 }
