@@ -1,8 +1,8 @@
 // Package flatshape: a slice of records whose field A is tainted and whose field B is not. Read through a copy that a
-// function made (append of a spread, copy), B is tainted too: the summary of the function does not keep the shape of
-// what it copied (OutElem.KeepShape), and the field B of the copy gets what the element held as a whole. A sink line
-// marked @fp(tag) is such a report that is wrong today: when it is fixed the line stops being reported, and the mark
-// is to be removed (internal/taint/flatshape_test.go).
+// function made with the append of a spread (copyList), B is tainted too: the builtin append model puts the elements it
+// copies into the whole of the slice (calls_model.go), not a summary that lost the shape. copy(c, es) is quiet today
+// (builtinCopyC). A sink line marked @fp(tag) is a report that is wrong today: when it is fixed the line stops being
+// reported, and the mark is to be removed (internal/taint/flatshape_test.go).
 package flatshape
 
 import "example.com/cases/lib"
