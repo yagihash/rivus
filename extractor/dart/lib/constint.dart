@@ -7,8 +7,9 @@ part of 'lower.dart';
 
 /// Intermediate values at or beyond this are not followed: the VM's 64-bit integers and the web's would no longer agree.
 ///
-/// `~` is folded only when its result is in [0, 2^31): the web computes it on 32 bits unsigned, so a negative result (`~1` is -2 on the VM)
-/// is another number there, and `-~1` would put the element in another cell. A non-negative result is the same on both (`~(-2)` is 1).
+/// `~` and the bit operations `& | ^ << >>` are folded only where the VM and the web agree. The web computes them on 32 bits, so a negative
+/// operand or result (`~1` is -2 on the VM) or one past 2^31 is another number there, and it would put the element in another cell. `~` is
+/// folded when its result is in [0, 2^31) (`~(-2)` is 1), the others (see _bitFold) when both operands and the result are.
 const _foldLimit = 1 << 31;
 
 /// How many times _constInt stopped at the depth limit. A null that comes from the limit is not a decision about the expression: it
@@ -24,6 +25,22 @@ int? _constInt(Expression e, [int depth = 0]) {
   }
   final v = _constIntRaw(e, depth);
   return v != null && v.abs() < _foldLimit ? v : null;
+}
+
+bool _webSafe(int v) => v >= 0 && v < _foldLimit;
+
+/// `a op b` for `& | ^ << >>`, or null when the operands or the result are outside [0, 2^31) or the shift count is outside 0..31.
+int? _bitFold(String op, int a, int b) {
+  if (!_webSafe(a) || !_webSafe(b)) return null;
+  final r = switch (op) {
+    '&' => a & b,
+    '|' => a | b,
+    '^' => a ^ b,
+    '<<' => b > 31 ? null : a << b,
+    '>>' => b > 31 ? null : a >> b,
+    _ => null,
+  };
+  return r != null && _webSafe(r) ? r : null;
 }
 
 int? _constIntRaw(Expression e, int depth) {
@@ -55,11 +72,7 @@ int? _constIntRaw(Expression e, int depth) {
         '*' => a * b,
         '~/' => b == 0 ? null : a ~/ b,
         '%' => b == 0 ? null : a % b,
-        '&' => a & b,
-        '|' => a | b,
-        '^' => a ^ b,
-        '<<' => b < 0 || b > 31 ? null : a << b,
-        '>>' => b < 0 || b > 63 ? null : a >> b,
+        '&' || '|' || '^' || '<<' || '>>' => _bitFold(e.operator.lexeme, a, b),
         _ => null,
       };
     default:

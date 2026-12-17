@@ -50,6 +50,33 @@ void main() {
     expect(idxs(fs['f']), [2, 0, 0, 1]);
   });
 
+  // each row: the expression, and the cell it gets (0 = any element: not folded; a folded value v is cell v+1)
+  const bitRows = <(String, int)>[
+    ('5 & 3', 2), // 1: both operands and the result are in range
+    ('5 | 2', 8), // 7 (the last cell: maxFixedElem is 8)
+    ('5 ^ 1', 5), // 4
+    ('1 << 2', 5), // 4
+    ('48 >> 4', 4), // 3 (a shift right of a large operand, in range)
+    ('-1 & 3', 0), // a negative operand: another number on the web
+    ('3 & -1', 0),
+    ('-1 | 0', 0),
+    ('-4 >> 1', 0),
+    ('-1 ^ -1', 0),
+    ('1 << 31', 0), // 2^31: out of range
+    ('3 << 30', 0), // past 2^31
+    ('1 << 32', 0), // a shift count past 31
+    ('1 << -1', 0), // a negative shift count
+    ('0 << 31', 1), // 0: the largest count, result in range
+    ('8 >> 32', 0),
+    ('8 >> -1', 0),
+  ];
+  for (final (expr, cell) in bitRows) {
+    test('bit operation `$expr` gives cell $cell', () async {
+      final fs = await funcs('int f(List<int> l) { return l[$expr]; }\nvoid main() { f([1]); }\n');
+      expect(idxs(fs['f']), [cell]);
+    });
+  }
+
   test('a local variable folds from a shallow place even when a deep place asked first', () async {
     final fs = await funcs(
       'int f(List<int> l) { final x = (((2))); return l[((((((((x))))))))] + l[x]; }\n'
