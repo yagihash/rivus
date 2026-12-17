@@ -58,7 +58,7 @@ func TestCapturedWriteThroughEscapedClosure(t *testing.T) {
 		// the closure is in a package variable and called in the same function
 		{name: "global-same", reached: true},
 		// control: the closure stays in its function and writes a clean value
-		{name: "local", reached: false},
+		{name: "none", reached: false},
 	}
 	var lines []int
 	for _, r := range rows {

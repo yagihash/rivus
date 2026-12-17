@@ -57,5 +57,5 @@ func Local() {
 	set := func(s string) { v = s }
 	set("clean")
 	_ = lib.Source()
-	lib.Sink(v) // @sink(local)
+	lib.Sink(v) // @sink(none)
 }
