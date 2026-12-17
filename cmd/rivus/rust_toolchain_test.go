@@ -48,7 +48,7 @@ func TestMissingRustStdIsSaidBeforeTheFetch(t *testing.T) {
 
 	var errbuf bytes.Buffer
 	iso := &isolationOpts{extractor: []string{script}, timeout: time.Minute, stderr: &errbuf}
-	_, err := iso.extractRustSandboxed(context.Background(), proj, []string{"--no-deps", proj})
+	_, err := iso.extractRustSandboxedTo(context.Background(), proj, []string{"--no-deps", proj}, nil)
 	if err == nil {
 		t.Fatal("a toolchain without the rust-std of the target must stop the run")
 	}
