@@ -53,7 +53,9 @@ func TestProgMetricsSummary(t *testing.T) {
 		}
 	}
 	var b2 bytes.Buffer
-	WriteProgSummary(&b2, j)
+	if err := WriteProgSummary(&b2, j); err != nil {
+		t.Fatal(err)
+	}
 	if b2.String() != out {
 		t.Error("the summary is not the same twice")
 	}
