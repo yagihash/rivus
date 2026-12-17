@@ -1,0 +1,15 @@
+{
+  "findings": [
+    "vsrc/vsrc.go:385 -\u003e vsrc/vsrc.go:393"
+  ],
+  "uncertainty_kinds": {
+    "depth_limit": 1,
+    "dynamic_dispatch": 3,
+    "unmodeled_library_call": 1
+  },
+  "converged": true,
+  "passes": 2,
+  "reanalyses": 2645,
+  "summary_elems": 17732,
+  "largest_summary_elems": 2112
+}
