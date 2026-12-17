@@ -78,6 +78,10 @@ func TestScaleSynth(t *testing.T) {
 		// acceptance of the fifth stage of the shared-state work, a path that tells the fields apart; not part of "all")
 		{"longlived", "longlived", []string{"-ops", "40"}, []int{1}, false},
 		{"stagefield", "stagefield", []string{"-ops", "40", "-stages", "4", "-fields", "8"}, []int{1}, false},
+		// a recursive group (origins, param, cell, elemsOf of valuecalls at #1489) that hands closures to one helper which calls
+		// them: the helper's call has every closure for a candidate, so each user of the helper gets the effect of all of them
+		// (passes, reanalyses and the largest summary follow the number of closures, not the one a call gives)
+		{"visitor", "visitor", []string{"-walkers", "32"}, []int{1}, false},
 		// all the shapes in one module (2,500 functions): what Gitea is, small. The causes that are alone above add up here:
 		// without the three fixes of 2026-11-21 it swells 5.5 times and does not converge (the overlap row)
 		{"all", "all", nil, []int{1}, false},
