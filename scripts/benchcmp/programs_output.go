@@ -20,6 +20,8 @@ type progFlowCounts struct {
 	Rows    int                       `json:"rows"`
 	Classes map[string]int            `json:"classes"`
 	Reasons map[string]map[string]int `json:"reasons"`
+	// Mixed is, for the rows counted as false_positive or uncertain_false_positive, the rows per kind of the places where rivus said it mixed values (mixed_at).
+	Mixed map[string]int `json:"mixed_at"`
 }
 
 // classControlDataDependent is the class of a control that the ground truth marks data_dependent (ProgRow.DataDependent): the path to the sink is taken or not
@@ -29,7 +31,7 @@ type progFlowCounts struct {
 const classControlDataDependent = "control_data_dependent"
 
 func newProgFlowCounts() *progFlowCounts {
-	c := &progFlowCounts{Classes: newClassMap(), Reasons: map[string]map[string]int{}}
+	c := &progFlowCounts{Classes: newClassMap(), Reasons: map[string]map[string]int{}, Mixed: map[string]int{}}
 	c.Classes[classControlShared] = 0
 	c.Classes[classControlDataDependent] = 0
 	return c
@@ -45,6 +47,15 @@ func (c *progFlowCounts) add(r ProgRow) {
 	}
 	c.Rows++
 	c.Classes[class]++
+	if class == "false_positive" || class == "uncertain_false_positive" {
+		kinds := mixedKinds(r.Mixed)
+		if len(kinds) == 0 {
+			kinds = []string{mixedNone}
+		}
+		for _, k := range kinds {
+			c.Mixed[k]++
+		}
+	}
 	if !r.Flow {
 		if c.Reasons[r.Reason] == nil {
 			c.Reasons[r.Reason] = map[string]int{}
@@ -189,6 +200,7 @@ func WriteProgSummary(w io.Writer, j progJSON) error {
 	if len(j.NoTruth) > 0 {
 		p("- 正解なし: %s\n", strings.Join(j.NoTruth, ", "))
 	}
+	writeProgMetrics(w, j)
 	for _, l := range j.Languages {
 		fc := j.Flow[l]
 		p("\n### %s\n\n届く組(flow: true)。\n\n| プログラム | 行 | match | match_caveat | silent_miss | uncertain_miss | 暗黙: 検出 | 暗黙: 検出なし |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n", l)
