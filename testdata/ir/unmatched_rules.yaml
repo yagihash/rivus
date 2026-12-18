@@ -16,6 +16,15 @@ sinks:
     category: test
   - symbol: lib::missing_sink
     category: test
+  # `/v*` stands for a major of the module or none: this one is met (lib::inner::sink), the other is not
+  - symbol: lib::inner::sink/v*
+    category: test
+  - symbol: lib::nothing/v*
+    category: test
+  # an implementations row names an interface method: the functions it stands for are not the name, so it is not judged
+  - symbol: lib::missing_interface_method
+    match: implementations
+    category: test
 
 sanitizers:
   - symbol: lib::missing_sanitizer
