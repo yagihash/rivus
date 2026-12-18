@@ -32,7 +32,7 @@ case "${1:?usage: go-packages.sh <warm|vet|staticcheck|vet-darwin|vet-archs|test
     # cmd/rivus is tested in the shards of the job `test`
     mapfile -t pkgs < <(go list ./... | grep -v '/cmd/rivus$')
     need_nonzero "packages to test" "${#pkgs[@]}"
-    go_test_pkgs ${SHORT:+"$SHORT"} -timeout 30m "${pkgs[@]}" ;;
+    go_test_timed ${SHORT:+"$SHORT"} -timeout 30m "${pkgs[@]}" ;;
   shard-check) make shard-check N=3 && make shard-check N=5 ;; # the two shard counts of the job `test`
   *) die "unknown step '$1'" ;;
 esac

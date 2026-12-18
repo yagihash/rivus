@@ -38,6 +38,32 @@ go_test_pkgs() {
   need_nonzero "packages that ran tests" "$n"
 }
 
+# go_test_timed <go test args...>: like go_test_pkgs, but with `go test -json`, so that the log says how long each test took. The log keeps what a
+# plain `go test` prints (the lines of a package, and the whole output of a test that failed), then the 30 slowest tests and the time of each package
+# (the order a change that makes tests shorter starts from).
+go_test_timed() {
+  local json rc=0 n
+  json=$(mktemp "$TMP_DIR/gotest.XXXXXX")
+  go test -json "$@" >"$json" 2>&1 || rc=$?
+  # a line that is not JSON (the build failing before a test runs) is shown as it is
+  jq -Rrj 'fromjson? // (. + "\n") | if type == "string" then . else
+      select(.Action == "output" and (.Test == null)) | .Output end' "$json"
+  jq -Rr 'fromjson? | select(.Action == "fail" and .Test != null) | .Package + " " + .Test' "$json" | sort -u |
+    while read -r pkg t; do
+      echo "--- output of the failed test $pkg $t"
+      jq -Rrj --arg p "$pkg" --arg t "$t" 'fromjson? | select(.Action == "output" and .Package == $p and .Test == $t) | .Output' "$json"
+    done
+  echo "== the 30 slowest tests (seconds, package, test)"
+  jq -Rr 'fromjson? | select((.Action == "pass" or .Action == "fail") and .Test != null and (.Test | contains("/") | not)) |
+      "\(.Elapsed) \(.Package) \(.Test)"' "$json" | sort -rn | head -30 || true
+  echo "== the time of each package (seconds)"
+  jq -Rr 'fromjson? | select((.Action == "pass" or .Action == "fail") and .Test == null) | "\(.Elapsed) \(.Package)"' "$json" | sort -rn || true
+  n=$(jq -Rr 'fromjson? | select(.Action == "pass" and .Test == null) | .Package' "$json" | wc -l | tr -d ' ')
+  rm -f "$json"
+  [ "$rc" -eq 0 ] || return "$rc"
+  need_nonzero "packages that ran tests" "$n"
+}
+
 # test_benchcmp <destination>: puts a built scripts/benchcmp at <destination> for a script test. scripts/ci/script-tests.sh builds it once and shares it
 # ($BENCHCMP_BIN), so that the tests that need it do not each build the same binary; run alone, a test builds its own.
 test_benchcmp() {
