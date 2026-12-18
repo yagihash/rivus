@@ -1,0 +1,10 @@
+# Rules of the finalsetter fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-finalsetter@1
+
+sources:
+  - symbol: package:finalsetter/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:finalsetter/lib.dart#sink
+    category: test
