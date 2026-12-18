@@ -1,0 +1,195 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"sort"
+	"strings"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/sites"
+)
+
+// unmatchedShown is how many unmatched rules the stderr line spells out; summary.unmatched_rules has all of them.
+const unmatchedShown = 10
+
+const roleSanitizer = "sanitizer"
+
+// unmatchedRules lists the source, sink and sanitizer rules of the rule files that the user gave (-rules, the project's own) that the
+// program does not meet: no function of it, call in it or type of a parameter or a local has the name the rule writes. Such a rule
+// finds nothing, and nothing else says so: a name that is spelled as a library shows it (the public path of a Dart library that
+// exports it, say) and the program names it where it is defined. The built-in rules are not asked: most of them have nothing to meet.
+// A rule that does not name a function or a type (a field, a marker, extends, an implementations rule without a symbol) is not judged.
+// The names are read through the aliases of the program, as the rules are (canonicalizeRules).
+func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool) []report.UnmatchedRule {
+	type row struct {
+		role, kind, symbol, typ, file string
+	}
+	var rows []row
+	for _, rs := range sets {
+		if !user(rs) {
+			continue
+		}
+		for _, s := range rs.Sources {
+			switch s.Kind {
+			case model.KindParamType:
+				if s.Type != "" {
+					rows = append(rows, row{sites.RoleSource, s.Kind, "", s.Type, rs.Origin})
+				}
+			case model.KindCallResult, model.KindParam, model.KindCallbackParam:
+				if s.Symbol != "" {
+					rows = append(rows, row{sites.RoleSource, s.Kind, s.Symbol, "", rs.Origin})
+				}
+			}
+		}
+		for _, s := range rs.Sinks {
+			if s.Symbol != "" {
+				rows = append(rows, row{sites.RoleSink, "", s.Symbol, "", rs.Origin})
+			}
+		}
+		for _, s := range rs.Sanitizers {
+			if s.Symbol != "" {
+				rows = append(rows, row{roleSanitizer, "", s.Symbol, "", rs.Origin})
+			}
+		}
+	}
+	if len(rows) == 0 || src == nil {
+		return nil
+	}
+	names := programNames(src)
+	canon := src.Header().CanonType()
+	var out []report.UnmatchedRule
+	seen := map[row]bool{}
+	for _, r := range rows {
+		if seen[r] {
+			continue
+		}
+		seen[r] = true
+		if r.typ != "" {
+			if names.hasType(r.typ) || names.hasType(canon.Canon(r.typ)) {
+				continue
+			}
+		} else if names.syms[r.symbol] || names.syms[canon.CanonPath(r.symbol)] {
+			continue
+		}
+		out = append(out, report.UnmatchedRule{Role: r.role, Kind: r.kind, Symbol: r.symbol, Type: r.typ, File: r.file})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.File != b.File {
+			return a.File < b.File
+		}
+		if a.Role != b.Role {
+			return a.Role < b.Role
+		}
+		return a.Symbol+a.Type < b.Symbol+b.Type
+	})
+	return out
+}
+
+// progNames are what a program calls, defines and holds in the types of its parameters and locals.
+type progNames struct {
+	syms  map[string]bool
+	types map[string]bool
+}
+
+func programNames(src ir.Source) progNames {
+	n := progNames{syms: map[string]bool{}, types: map[string]bool{}}
+	addType := func(t ir.TypeID) {
+		for _, tok := range typeTokens(string(t)) {
+			n.types[tok] = true
+		}
+	}
+	for i, l := 0, src.Len(); i < l; i++ {
+		h := src.Head(i)
+		if h.Gone {
+			continue
+		}
+		ref := ir.Ref{ID: h.ID, Seq: i}
+		f := ir.Must(src, ref)
+		if f.Symbol != "" {
+			n.syms[f.Symbol] = true
+		}
+		n.syms[string(f.ID)] = true
+		for _, p := range f.Params {
+			addType(p.Type)
+		}
+		for _, lo := range f.Locals {
+			addType(lo.Type)
+		}
+		for bi := range f.Blocks {
+			for ii := range f.Blocks[bi].Instrs {
+				in := &f.Blocks[bi].Instrs[ii]
+				if in.Op == ir.OpCall && in.Callee != nil {
+					if in.Callee.Symbol != "" {
+						n.syms[in.Callee.Symbol] = true
+					}
+					if in.Callee.Func != "" {
+						n.syms[string(in.Callee.Func)] = true
+					}
+				}
+			}
+		}
+	}
+	for _, t := range src.Header().Types {
+		addType(t.ID)
+	}
+	return n
+}
+
+// hasType: the type, without the pointers, slices and type arguments around it, is one that the program has.
+func (n progNames) hasType(t string) bool {
+	for _, tok := range typeTokens(t) {
+		if n.types[tok] {
+			return true
+		}
+	}
+	return false
+}
+
+// typeTokens are the names in a type written as a string (`*net/http.Request`, `Map<String, pkg#Req>`).
+func typeTokens(t string) []string {
+	return strings.FieldsFunc(t, func(r rune) bool {
+		switch r {
+		case '*', '&', '[', ']', '(', ')', ',', ' ', '{', '}', ';', '<', '>', '?':
+			return true
+		}
+		return false
+	})
+}
+
+// noteUnmatchedRules says on stderr that rules of the user's files met nothing in the program. The result is not changed.
+func noteUnmatchedRules(w io.Writer, un []report.UnmatchedRule) {
+	if len(un) == 0 {
+		return
+	}
+	var parts []string
+	for i, u := range un {
+		if i == unmatchedShown {
+			parts = append(parts, fmt.Sprintf("... %d more", len(un)-unmatchedShown))
+			break
+		}
+		name := u.Symbol
+		if name == "" {
+			name = "type " + u.Type
+		}
+		parts = append(parts, fmt.Sprintf("%s %s (%s)", u.Role, name, u.File))
+	}
+	fmt.Fprintf(w, "rivus: %d rule(s) of your rule files met nothing in the program (no function, call or type has that name; a library's public path is not the name the program uses when the extractor does not say it): %s. They are in summary.unmatched_rules\n", len(un), strings.Join(parts, "; "))
+}
+
+// userRuleSet: the rule set is a file that the user gave with -rules, or one that the project brings. The built-in sets and the
+// sets that rivus makes from flags are not.
+func (c *common) userRuleSet(rs *model.RuleSet) bool {
+	if rs.Project {
+		return true
+	}
+	for _, p := range c.rules {
+		if rs.Origin == p {
+			return true
+		}
+	}
+	return false
+}

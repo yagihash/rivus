@@ -1,0 +1,22 @@
+# Rules of testdata/ir/rust_reexport.jsonl, with rows that name nothing of the program: a function that no code calls or defines, and a
+# type that no parameter has. The first two rows of each kind are met (by the alias of the program, or by the name as it is).
+ruleset: rivus/unmatched-rules@1
+
+sources:
+  - symbol: lib::source
+    labels: [user_input]
+  - symbol: lib::inner::missing_source
+    labels: [user_input]
+  - kind: param_type
+    type: lib::MissingRequest
+    labels: [user_input]
+
+sinks:
+  - symbol: lib::sink
+    category: test
+  - symbol: lib::missing_sink
+    category: test
+
+sanitizers:
+  - symbol: lib::missing_sanitizer
+    drops: [user_input]

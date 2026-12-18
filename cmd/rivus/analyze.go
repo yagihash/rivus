@@ -86,6 +86,8 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	phase("valuecalls")
 	st := sites.Enumerate(src, l.texts, rules)
 	phase("sites")
+	unmatched := unmatchedRules(src, rules.Sets, o.userRuleSet)
+	noteUnmatchedRules(os.Stderr, unmatched)
 	var bodies map[string]string
 	if o.afterRead != nil {
 		bodies = bodyHashes(l, src)
@@ -240,6 +242,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	res.Findings, excluded = o.categories.filter().Apply(res.Findings)
 	rep := report.Build(packages, l.loadErrors(), st, res, rules)
 	rep.Summary.CategoriesExcluded = excluded
+	rep.Summary.UnmatchedRules = unmatched
 	rep.Summary.Isolation = o.rustIsolation
 	rep.Summary.Extractor = o.extractorSummary()
 	rep.Summary.MemoryLimitBytes = o.memLimit.Bytes

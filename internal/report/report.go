@@ -17,7 +17,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/13"
+const SchemaVersion = "rivus.result/14"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -254,6 +254,20 @@ type Summary struct {
 	// uncertainty, so this is where it shows. By language, category and condition (header_set, arg_value, arg_entry).
 	// Absent when none.
 	SinksSuppressedByCondition []sites.Suppressed `json:"sinks_suppressed_by_condition,omitempty"`
+	// UnmatchedRules are the source, sink and sanitizer rules of the rule files that the user gave (-rules, the rules of the project) that
+	// met nothing in the program: no function, call or type of it has the name they write. The rule finds nothing, and the result does not
+	// otherwise say so (the built-in rules are not listed). Sorted by file, role and name. Absent when none.
+	UnmatchedRules []UnmatchedRule `json:"unmatched_rules,omitempty"`
+}
+
+// UnmatchedRule is a rule that met nothing in the program (Summary.UnmatchedRules): the role (source, sink, sanitizer), the kind of a
+// source, the symbol or (a param_type source) the type it names, and the rule file.
+type UnmatchedRule struct {
+	Role   string `json:"role"`
+	Kind   string `json:"kind,omitempty"`
+	Symbol string `json:"symbol,omitempty"`
+	Type   string `json:"type,omitempty"`
+	File   string `json:"file"`
 }
 
 // BodyReplacedPackage is a package whose body was not read, and why.
