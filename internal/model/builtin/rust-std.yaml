@@ -190,8 +190,15 @@ propagators:
     flows: [{from: args, to: result}]
   - symbol: std::path::Path::extension
     flows: [{from: args, to: result}]
+  # These write through `&mut self` and answer `()` or a bool: what they are given goes to the receiver, not to the answer.
   - symbol: std::path::PathBuf::push
-    flows: [{from: args, to: result}]
+    flows: [{from: arg1, to: arg0}]
+  - symbol: std::path::PathBuf::set_file_name
+    flows: [{from: arg1, to: arg0}]
+  - symbol: std::path::PathBuf::set_extension
+    flows: [{from: arg1, to: arg0}]
+  - symbol: std::ffi::OsString::push
+    flows: [{from: arg1, to: arg0}]
   - symbol: std::option::Option::unwrap
     flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::option::Option::expect
@@ -539,7 +546,7 @@ propagators:
   - symbol: std::ptr::read
     flows: [{from: args, to: result}]
   - symbol: std::ptr::write
-    flows: [{from: args, to: result}]
+    flows: [{from: arg1, to: arg0}]
   # the bytes src points to are written where dst points to
   - symbol: std::ptr::copy
     flows: [{from: arg0, to: arg1}]
@@ -549,11 +556,11 @@ propagators:
   - symbol: std::arch::asm
     flows: [{from: args, to: result}]
   - symbol: std::mem::replace
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result}, {from: arg1, to: arg0}]
   - symbol: std::mem::take
     flows: [{from: args, to: result}]
   - symbol: std::mem::swap
-    flows: [{from: args, to: result}]
+    flows: [{from: arg0, to: arg1}, {from: arg1, to: arg0}]
   - symbol: std::mem::transmute
     flows: [{from: args, to: result}]
   - symbol: std::iter::Iterator::sum
