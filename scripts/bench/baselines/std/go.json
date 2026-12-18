@@ -60,7 +60,7 @@
       "whole": {
         "silent_miss": 0,
         "false_positive": 0,
-        "match": 4,
+        "match": 6,
         "match_caveat": 10
       }
     },
@@ -118,7 +118,7 @@
       "whole": {
         "silent_miss": 0,
         "false_positive": 0,
-        "match": 8,
+        "match": 9,
         "match_caveat": 0
       }
     },
@@ -151,7 +151,7 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 9,
-        "match_caveat": 0
+        "match_caveat": 2
       }
     }
   }

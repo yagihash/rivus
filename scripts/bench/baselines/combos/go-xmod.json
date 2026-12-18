@@ -26,6 +26,54 @@
           "control_ok": 136
         }
       },
+      "xmod-deep": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 4,
+          "match_caveat": 0,
+          "control_ok": 4
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 24,
+          "implicit_edge": 0,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 2,
+          "match_caveat": 0,
+          "control_ok": 2
+        }
+      },
+      "xmod-method": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 4,
+          "match_caveat": 0,
+          "control_ok": 4
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 16,
+          "implicit_edge": 0,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 2,
+          "match_caveat": 0,
+          "control_ok": 2
+        }
+      },
       "xwork": {
         "flow": {
           "silent_miss": 0,
