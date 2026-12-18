@@ -50,6 +50,9 @@ func (s *Source) checkFields(what string) error {
 		has("from", s.From != nil)
 		has("to", s.To != nil)
 	}
+	if s.Kind != KindParamType {
+		has("siblings", s.Siblings)
+	}
 	switch s.Kind {
 	case KindCallbackParam:
 		has("type", s.Type != "")
