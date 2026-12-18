@@ -224,7 +224,7 @@ func TestSinkOfFunctionGivenIsCountedApart(t *testing.T) {
 		t.Fatalf("Mixed has the sink of the call and the sink of the call that gives it, with ids of their own: %+v %+v", direct, given)
 	}
 	// the call of the sink is the first of its kind in the function, as it was before the call that gives it was a site
-	if want := "s1:" + fingerprint.Hash(direct.Func, RoleSink, sink, "1")[:20]; direct.ID != want {
+	if want := "s2:" + fingerprint.Hash(direct.Func, RoleSink, sink, direct.Category, "", strings.Join(direct.Labels, ","), direct.Fingerprint[fingerprint.Expr], "1", "0")[:20]; direct.ID != want {
 		t.Errorf("the id of the call of the sink moved: %s, want %s", direct.ID, want)
 	}
 }

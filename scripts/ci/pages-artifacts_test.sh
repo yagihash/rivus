@@ -37,10 +37,10 @@ ci.yml:
 $fd_pairs
 combo_dirs (and rows):
 $fd_want"
-# default_groups holds every direction of combo_dirs but ret and nest (those are in the small cells of the job bench), each once
+# default_groups holds every direction of combo_dirs but ret, nest and try (those are in the small cells of the job bench), each once
 for l in $all_langs; do
   got=$(default_groups "$l" | tr ' ' '\n' | sort | tr '\n' ' ')
-  want=$(combo_dirs "$l" | grep -vx -e ret -e nest | sort | tr '\n' ' ')
+  want=$(combo_dirs "$l" | grep -vx -e ret -e nest -e try | sort | tr '\n' ' ')
   [ "$got" = "$want" ] || die "default_groups of $l is [$got], want [$want]"
 done
 # Every direction of combo_dirs_all has an upload step in the job bench of ci.yml (the `contains(matrix.dirs, '<dir>')` condition and the name bench-combos-${{ matrix.lang }}-<dir>

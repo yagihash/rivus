@@ -303,9 +303,17 @@ func (res *Result) finishIR(fn *ir.Func, texts ir.Texts, raw []*Site) {
 		}
 		return raw[i].order < raw[j].order
 	})
+	raw = mergeSameSources(raw)
 	body := fingerprint.Hash(texts.Body(fn.ID))
+	// A site is told from the others by what it is and where it stands among the same things, and by nothing that
+	// another rule may add: the sites of one call that two categories read are two sites, and a count that took both
+	// would move the numbers of every site after them. The count is therefore taken for each category (and callee) apart,
+	// and counts a place once.
 	ordinals := map[string]int{}
 	identical := map[string]int{}
+	lastAt := map[string]ir.Pos{}
+	lastIdAt := map[string]ir.Pos{}
+	tied := map[string]int{}
 	var form *irssa.Form
 	for _, s := range raw {
 		s.Position = s.irpos.Position()
@@ -319,21 +327,33 @@ func (res *Result) finishIR(fn *ir.Func, texts ir.Texts, raw []*Site) {
 		if s.Given != nil {
 			sym += "|given"
 		}
-		okey := s.Role + "|" + sym
-		ordinals[okey]++
+		okey := s.Role + "|" + s.Kind + "|" + sym + "|" + s.Category + "|" + s.Callee + "|" + strings.Join(s.Labels, ",")
+		if p, ok := lastAt[okey]; !ok || p != s.irpos {
+			ordinals[okey]++
+			lastAt[okey] = s.irpos
+		}
 		ord := ordinals[okey]
 		ikey := okey + "|" + exprHash
-		identical[ikey]++
+		if p, ok := lastIdAt[ikey]; !ok || p != s.irpos {
+			identical[ikey]++
+			lastIdAt[ikey] = s.irpos
+		}
 		iord := identical[ikey]
+		// sites of one kind at one place (the parameters that a source reads from one position, say) are told apart by
+		// their order there
+		tkey := ikey + "@" + itoa(s.irpos.Offset) + s.irpos.File
+		tie := tied[tkey]
+		tied[tkey]++
 
-		structural := fingerprint.Hash(s.Func, s.Role, sym, itoa(ord))
+		structural := fingerprint.Hash(s.Func, s.Role, sym, s.Category, s.Callee, strings.Join(s.Labels, ","), itoa(ord), itoa(tie))
+		content := fingerprint.Hash(s.Func, s.Role, sym, s.Category, s.Callee, strings.Join(s.Labels, ","), exprHash, itoa(iord), itoa(tie))
 		s.Fingerprint = map[string]string{
 			fingerprint.Structural: structural,
-			fingerprint.Content:    fingerprint.Hash(s.Func, s.Role, sym, exprHash, itoa(iord)),
+			fingerprint.Content:    content,
 			fingerprint.Expr:       exprHash,
 			fingerprint.Body:       body,
 		}
-		s.ID = fingerprint.IDPrefix + structural
+		s.ID = fingerprint.IDPrefix + content
 
 		if s.Role == RoleSink && s.IR != nil && s.IR.Param < 0 {
 			if form == nil {
@@ -977,4 +997,22 @@ func noModelCall(irsrc ir.Source, in ir.Instr, sym string, rules *model.Rules) b
 		}
 	}
 	return !rules.ReplacedBody(model.UnitOf(id))
+}
+
+// mergeSameSources makes one site of the source sites that two rows of rules made at one place with one kind, symbol and
+// labels (two rules that name one type under two spellings): they cannot be told apart, so an ID would be given to
+// either by the order they were made in, which a finding does not keep. The site has the rows of both. raw is in order.
+func mergeSameSources(raw []*Site) []*Site {
+	out := raw[:0:0]
+	for _, s := range raw {
+		if s.Role == RoleSource && s.Kind == model.KindParamType && len(out) > 0 {
+			if p := out[len(out)-1]; p.Role == s.Role && p.Kind == s.Kind && p.irpos == s.irpos && p.Symbol == s.Symbol &&
+				strings.Join(p.Labels, ",") == strings.Join(s.Labels, ",") && *p.IR == *s.IR {
+				p.Src = append(p.Src[:len(p.Src):len(p.Src)], s.Src...)
+				continue
+			}
+		}
+		out = append(out, s)
+	}
+	return out
 }

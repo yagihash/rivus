@@ -95,8 +95,11 @@ func TestEditedArgumentKeepsStructuralChangesContent(t *testing.T) {
 	edited := strings.Replace(base, "lib.Sink(a)", "lib.Sink(a + \"!\")", 1)
 	after := sinks(sitesOf(t, edited))
 	b, a := before[0], after[0]
-	if b.ID != a.ID {
-		t.Errorf("structural ID should survive an edited argument: %s -> %s", b.ID, a.ID)
+	if b.Fingerprint[fingerprint.Structural] != a.Fingerprint[fingerprint.Structural] {
+		t.Errorf("the structural key should survive an edited argument")
+	}
+	if b.ID == a.ID {
+		t.Errorf("the ID is made of the content: it should follow an edited argument")
 	}
 	if b.Fingerprint[fingerprint.Content] == a.Fingerprint[fingerprint.Content] {
 		t.Error("content key should change when the expression changes")

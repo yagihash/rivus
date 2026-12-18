@@ -352,7 +352,7 @@ func TestResolveFromAnIRIndexTellsGoneFromNotAnalysed(t *testing.T) {
 	rivus(t, "index", "-ir", irFile, "-o", idx)
 	bm := func(fn string) string {
 		p := filepath.Join(dir, "bm.json")
-		doc := `[{"id":"s1:0000","func":"` + fn + `","symbol":"x","fingerprint":{"content@1":"00","structural@1":"00"}}]`
+		doc := `[{"id":"s2:0000","func":"` + fn + `","symbol":"x","fingerprint":{"content@2":"00","structural@2":"00"}}]`
 		if err := os.WriteFile(p, []byte(doc), 0o644); err != nil {
 			t.Fatal(err)
 		}

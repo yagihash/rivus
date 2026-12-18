@@ -47,7 +47,7 @@ want '[]' README.md extractor/dart/README.md
 c=$(printf 'extractor/dart/a.dart\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')
 [ "$c" = '[{"lang":"dart","flow":true,"small":true,"std":true,"dirs":""}]' ] || die "groups: $c"
 c=$(printf 'extractor/dart/a.dart\nscripts/ci/combo-dirs.sh\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')
-case "$c" in *'"dirs":"arg"},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"dyn ret nest"},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"xmod async"}'*) ;; *) die "groups with combos: $c" ;; esac
+case "$c" in *'"dirs":"arg"},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"dyn ret nest"},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"xmod async try"}'*) ;; *) die "groups with combos: $c" ;; esac
 [ "$(printf 'README.md\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')" = '[]' ] || die "groups of no language"
 # bench_flow_default: false in a pull request unless it changes that measurement; always true for --all and for an empty list
 fd() { printf '%s\n' "$@" | scripts/ci/bench-langs.sh | sed -n 's/^bench_flow_default=//p'; }

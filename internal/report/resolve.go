@@ -61,14 +61,23 @@ func ReadBookmarks(path string) ([]*Bookmark, error) {
 		// from; it is the revision of every bookmark that has none of its own.
 		Target    *vcs.Target `json:"target"`
 		Bookmarks []*Bookmark `json:"bookmarks"`
+		// the output of analyze (findings) and of sites (sites) as it is
+		Findings []*Bookmark `json:"findings"`
+		Sites    []*Bookmark `json:"sites"`
 	}
-	if err := json.Unmarshal(data, &wrapped); err == nil && wrapped.Bookmarks != nil {
-		for _, b := range wrapped.Bookmarks {
-			if b != nil && b.Revision == nil {
-				b.Revision = wrapped.Target
-			}
+	if err := json.Unmarshal(data, &wrapped); err == nil {
+		list := wrapped.Bookmarks
+		if list == nil {
+			list = append(append([]*Bookmark(nil), wrapped.Findings...), wrapped.Sites...)
 		}
-		return wrapped.Bookmarks, validate(wrapped.Bookmarks)
+		if list != nil {
+			for _, b := range list {
+				if b != nil && b.Revision == nil {
+					b.Revision = wrapped.Target
+				}
+			}
+			return list, validate(list)
+		}
 	}
 	var one Bookmark
 	if err := json.Unmarshal(data, &one); err != nil {
@@ -112,7 +121,9 @@ func revisionChange(from, to *vcs.Target) string {
 	return "different"
 }
 
-// Statuses of a resolved bookmark.
+// Statuses of a resolved bookmark: unchanged is the same call (the lines it stands on may have moved: the position is in
+// "current"), changed is the call of the same place whose expression is not what it was, rematched is the same call that
+// is another of several identical ones.
 const (
 	StatusUnchanged  = "unchanged"
 	StatusChanged    = "changed"
@@ -205,6 +216,7 @@ type ResolveResult struct {
 // structural key alone, both snippets are returned so that a reader can see.
 func (r *Report) Resolve(bms []*Bookmark) *ResolveResult {
 	idx := newSiteIndex(r)
+	idx.claimByContent(bms)
 	inc, reasons := r.IncompleteState()
 	out := &ResolveResult{SchemaVersion: ResolveSchemaVersion, Target: r.Target, Stats: r.Stats, Incomplete: inc, IncompleteReasons: reasons, Results: []*Resolution{}}
 	for _, b := range bms {
@@ -219,10 +231,32 @@ func (r *Report) Resolve(bms []*Bookmark) *ResolveResult {
 type siteIndex struct {
 	byContent    map[string][]*sites.Site
 	byStructural map[string][]*sites.Site
+	// taken are the sites that a bookmark has: the ones found by content before any is looked for by position, and the ones that
+	// a bookmark was given by position since. A place that one bookmark has is not another's (a call that is gone must
+	// not be given the place of the call that is left, because the one that is left took its number).
+	// taken is by what the place was taken: a bookmark of the same place (the sink of a finding and the site) may have it too.
+	taken map[*sites.Site]string
+}
+
+// claimByContent marks the sites that a bookmark finds by its content, whichever bookmark comes first.
+func (idx *siteIndex) claimByContent(bms []*Bookmark) {
+	one := func(b *Bookmark) {
+		if c := b.Fingerprint[fingerprint.Content]; c != "" && len(idx.byContent[c]) == 1 {
+			idx.taken[idx.byContent[c][0]] = "content:" + c
+		}
+	}
+	for _, b := range bms {
+		if b.IsFinding() {
+			one(b.Source)
+			one(b.Sink)
+		} else {
+			one(b)
+		}
+	}
 }
 
 func newSiteIndex(r *Report) *siteIndex {
-	idx := &siteIndex{byContent: map[string][]*sites.Site{}, byStructural: map[string][]*sites.Site{}}
+	idx := &siteIndex{byContent: map[string][]*sites.Site{}, byStructural: map[string][]*sites.Site{}, taken: map[*sites.Site]string{}}
 	for _, s := range r.Sites {
 		if c := s.Fingerprint[fingerprint.Content]; c != "" {
 			idx.byContent[c] = append(idx.byContent[c], s)
@@ -275,6 +309,15 @@ func (r *Report) resolveSite(idx *siteIndex, b *Bookmark) *SiteResult {
 	if b.Fingerprint[fingerprint.Structural] == "" {
 		structural = nil
 	}
+	if len(content) == 0 {
+		var free []*sites.Site
+		for _, c := range structural {
+			if by, ok := idx.taken[c]; !ok || by == "structural:"+b.Fingerprint[fingerprint.Structural] {
+				free = append(free, c)
+			}
+		}
+		structural = free
+	}
 
 	var found *sites.Site
 	switch {
@@ -287,6 +330,7 @@ func (r *Report) resolveSite(idx *siteIndex, b *Bookmark) *SiteResult {
 		return res
 	case len(structural) == 1:
 		found, res.MatchBasis = structural[0], fingerprint.Structural
+		idx.taken[found] = "structural:" + b.Fingerprint[fingerprint.Structural]
 	case len(structural) > 1:
 		res.Status = StatusAmbiguous
 		res.MatchBasis = fingerprint.Structural
@@ -307,16 +351,16 @@ func (r *Report) resolveSite(idx *siteIndex, b *Bookmark) *SiteResult {
 		// The expression is not what it was (or a similar call came
 		// before it): the position among the calls to the symbol is all
 		// that connects the two.
-		res.Status = StatusRematched
+		res.Status = StatusChanged
 		res.Evidence = append(res.Evidence,
-			"the content fingerprint did not match: the call expression changed, or a similar call was added or removed before it; compare the snippets")
+			"the content fingerprint did not match: the call expression changed, or a similar call before it was added or removed; compare the snippets")
 	case !sameID:
 		res.Status = StatusRematched
 		res.Evidence = append(res.Evidence,
-			"the same call expression is now at another position among the calls to "+b.Symbol+" in the function; the ID changed")
-	case len(res.ChangedKeys) > 0:
-		res.Status = StatusChanged
+			"the same call expression is now at another position among the identical calls to "+b.Symbol+" in the function; the ID changed")
 	default:
+		// the call is the same one: a change of the function body elsewhere is in changed_keys, and does not make
+		// the call another
 		res.Status = StatusUnchanged
 	}
 	return res
