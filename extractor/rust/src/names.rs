@@ -50,6 +50,7 @@ fn unrename(path: String) -> String {
     let Some(map) = RENAMED.get() else { return path };
     match path.split_once("::") {
         Some((root, rest)) if map.contains_key(root) => format!("{}::{}", map[root], rest),
+        // default-ok: not a syntax kind: a path whose root is not a renamed dependency (or has no `::`) is the name already
         _ => path,
     }
 }
