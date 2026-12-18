@@ -111,4 +111,13 @@ export BASE_SHA=$split
 mkdir "$t/badbin" "$t/tmp3"
 printf '#!/bin/sh\nexit 1\n' >"$t/badbin/tar"; chmod +x "$t/badbin/tar"
 PATH="$t/badbin:$PATH" bench_ratchet_base "label" scripts/bench/baselines/calls "" "$t/benchcmp" "$t/tmp3" skip; want 1 "FAIL (could not get scripts/bench/baselines/calls"
+# the words of tar are kept in the FAIL line
+printf '#!/bin/sh\necho boom-from-tar >&2\nexit 1\n' >"$t/badbin/tar"
+mkdir "$t/tmp4"
+PATH="$t/badbin:$PATH" bench_ratchet_base "label" scripts/bench/baselines/calls "" "$t/benchcmp" "$t/tmp4" skip; want 1 "boom-from-tar"
+# a tar that fails once: the second try takes the baseline out and the comparison runs
+real_tar=$(command -v tar)
+mkdir "$t/flaky" "$t/tmp5"
+printf '#!/bin/sh\nif [ ! -e "%s" ]; then : >"%s"; exit 1; fi\nexec "%s" "$@"\n' "$t/flaky/once" "$t/flaky/once" "$real_tar" >"$t/flaky/tar"; chmod +x "$t/flaky/tar"
+PATH="$t/flaky:$PATH" bench_ratchet_base "label" scripts/bench/baselines/calls "" "$t/benchcmp" "$t/tmp5" skip; want 3 "-base $t/tmp5/base-calls"
 echo "bench-ratchet-base_test: ok" >&2
