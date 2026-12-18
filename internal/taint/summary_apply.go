@@ -252,11 +252,13 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		baseDsts := dsts
 		type dstSet struct {
 			dsts     []Loc
+			counts   map[Loc]int // how many times each destination is in dsts (plainDst)
 			mirrored map[Loc]int
 			ptrCut   map[Loc]bool // the destinations that only ptrCutMirror adds
 		}
 		var byNames map[string]dstSet
 		var ptrCut map[Loc]bool
+		var counts map[Loc]int
 		var retAlias []AliasOut // the places of the arguments that the result is (aliassum.go: the reference that a function hands back)
 		if o.Kind == OutResult && o.Path == "" && o.Index < len(cc.in.Dsts) {
 			retAlias = s.retAliasOuts(cc.in, sum, cc.in.Dsts[o.Index], o.Index)
@@ -268,7 +270,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			if len(oe.Guards) > 0 && !info.feasible(oe.Guards) {
 				continue // the call passes constants that rule this flow out
 			}
-			dsts, mirrored, ptrCut = baseDsts, nil, nil
+			dsts, mirrored, ptrCut, counts = baseDsts, nil, nil, nil
 			if len(seeds) > 0 {
 				key := ""
 				if len(oe.CutNames) > 0 {
@@ -299,9 +301,15 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					if byNames == nil {
 						byNames = map[string]dstSet{}
 					}
+					if ds.mirrored != nil {
+						ds.counts = make(map[Loc]int, len(ds.dsts))
+						for _, x := range ds.dsts {
+							ds.counts[x]++
+						}
+					}
 					byNames[key] = ds
 				}
-				dsts, mirrored, ptrCut = ds.dsts, ds.mirrored, ds.ptrCut
+				dsts, mirrored, ptrCut, counts = ds.dsts, ds.mirrored, ds.ptrCut, ds.counts
 			}
 			if cc.made && o.Kind == OutGlobal && o.Path == "" && oe.E.Kind == Param && oe.E.Mods() == "" &&
 				oe.E.Param >= 0 && int(oe.E.Param) < len(argv) && identityOfGlobal(s.fn, argv[oe.E.Param], oe.E.Path(), o.Global) {
@@ -396,13 +404,16 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				var wa *why
 				// a write that the callee cut already carries what it dropped: a cut here drops what is above it (noteCut)
 				s.inCutNames = oe.CutNames
-				for _, d := range dsts {
+				for i, d := range dsts {
+					if i&255 == 255 && s.stopped() {
+						break
+					}
 					if ptrCut[d] && (isFuncElem(x.E) || selfCopy) {
 						// a function value in a cut cell is a closure stored there, and a cell copied into itself (`st.count = st.count`,
 						// cut: the whole of the cell) adds nothing to what the pointer points to: neither is held by that object
 						continue
 					}
-					if mirrored[d] > 0 && !plainDst(dsts, mirrored, d) {
+					if mirrored[d] > 0 && !plainDst(counts, mirrored, d) {
 						if wa == nil {
 							wa = s.withAliasNote(w, cc.in.Pos)
 						}
