@@ -14,7 +14,7 @@
 extern crate rustc_hir;
 
 use rustc_hir::def::{DefKind, Res};
-use rustc_hir::def_id::{DefId, CRATE_DEF_ID, LOCAL_CRATE};
+use rustc_hir::def_id::{LocalDefId, CRATE_DEF_ID, LOCAL_CRATE};
 use rustc_middle::ty::TyCtxt;
 use std::collections::HashSet;
 
@@ -22,17 +22,17 @@ use std::collections::HashSet;
 pub(crate) fn reexports(tcx: TyCtxt<'_>) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
-    walk(tcx, CRATE_DEF_ID.to_def_id(), tcx.crate_name(LOCAL_CRATE).to_string(), &mut seen, &mut out);
+    walk(tcx, CRATE_DEF_ID, tcx.crate_name(LOCAL_CRATE).to_string(), &mut seen, &mut out);
     out.sort();
     out.dedup();
     out
 }
 
-fn walk(tcx: TyCtxt<'_>, module: DefId, path: String, seen: &mut HashSet<DefId>, out: &mut Vec<(String, String)>) {
+fn walk(tcx: TyCtxt<'_>, module: LocalDefId, path: String, seen: &mut HashSet<LocalDefId>, out: &mut Vec<(String, String)>) {
     if !seen.insert(module) {
         return;
     }
-    for child in tcx.module_children(module) {
+    for child in tcx.module_children_local(module) {
         if !child.vis.is_public() {
             continue;
         }
@@ -48,8 +48,8 @@ fn walk(tcx: TyCtxt<'_>, module: DefId, path: String, seen: &mut HashSet<DefId>,
                 out.push((public.clone(), defined));
             }
         }
-        if kind == DefKind::Mod && did.krate == module.krate {
-            walk(tcx, did, public, seen, out);
+        if let (DefKind::Mod, Some(local)) = (kind, did.as_local()) {
+            walk(tcx, local, public, seen, out);
         }
     }
 }
