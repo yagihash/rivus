@@ -5,25 +5,25 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 12,
+        "match_caveat": 14,
         "control_ok": 0,
-        "uncertain_false_positive": 8,
+        "uncertain_false_positive": 11,
         "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
         "implicit_no_edge": 0,
-        "edge": 48,
+        "edge": 57,
         "implicit_edge": 11,
-        "extra": 2
+        "extra": 3
       },
       "flow_default": {
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 7,
+        "match_caveat": 9,
         "control_ok": 1,
-        "uncertain_false_positive": 4,
+        "uncertain_false_positive": 7,
         "uncertain_miss": 0
       }
     },
@@ -138,8 +138,8 @@
     "pipeline": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 0,
-        "match": 0,
+        "false_positive": 1,
+        "match": 1,
         "match_caveat": 14,
         "control_ok": 0,
         "uncertain_false_positive": 10,
@@ -148,14 +148,14 @@
       "calls": {
         "silent_miss": 0,
         "implicit_no_edge": 0,
-        "edge": 51,
+        "edge": 52,
         "implicit_edge": 3,
-        "extra": 6
+        "extra": 9
       },
       "flow_default": {
         "silent_miss": 0,
-        "false_positive": 0,
-        "match": 0,
+        "false_positive": 1,
+        "match": 1,
         "match_caveat": 7,
         "control_ok": 2,
         "uncertain_false_positive": 3,
@@ -194,25 +194,25 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 1,
-        "match_caveat": 15,
-        "control_ok": 5,
-        "uncertain_false_positive": 7,
+        "match_caveat": 18,
+        "control_ok": 6,
+        "uncertain_false_positive": 9,
         "uncertain_miss": 0
       },
       "calls": {
         "silent_miss": 0,
         "implicit_no_edge": 0,
-        "edge": 66,
+        "edge": 73,
         "implicit_edge": 1,
-        "extra": 17
+        "extra": 19
       },
       "flow_default": {
         "silent_miss": 0,
         "false_positive": 0,
         "match": 1,
-        "match_caveat": 13,
-        "control_ok": 4,
-        "uncertain_false_positive": 7,
+        "match_caveat": 16,
+        "control_ok": 5,
+        "uncertain_false_positive": 9,
         "uncertain_miss": 0
       }
     },
@@ -248,25 +248,25 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 4,
+        "match_caveat": 5,
         "control_ok": 4,
-        "uncertain_false_positive": 1,
+        "uncertain_false_positive": 2,
         "uncertain_miss": 8
       },
       "calls": {
         "silent_miss": 0,
         "implicit_no_edge": 0,
-        "edge": 48,
+        "edge": 54,
         "implicit_edge": 1,
-        "extra": 0
+        "extra": 2
       },
       "flow_default": {
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 3,
+        "match_caveat": 4,
         "control_ok": 4,
-        "uncertain_false_positive": 1,
+        "uncertain_false_positive": 2,
         "uncertain_miss": 8
       }
     }

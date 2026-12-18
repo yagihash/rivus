@@ -119,7 +119,7 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 7,
-        "match_caveat": 0
+        "match_caveat": 3
       }
     },
     "strings": {
@@ -151,7 +151,7 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 6,
-        "match_caveat": 2
+        "match_caveat": 3
       }
     }
   }

@@ -287,34 +287,35 @@ func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool, dir str
 		return rows, crows, lines, outOfScope, nil
 	}
 	if dir == dirXmod {
-		// one analysis per context: the xwork fixture is a directory of its own (<fixture>@xwork), and a row is measured in the one of its context.
+		// one analysis per directory (xmodUnits): the xwork fixture is a directory of its own (<fixture>@xwork); the other contexts (xmod, xmod-deep, xmod-method) share the
+		// fixture directory and are analysed once. A row is measured in the directory of its context.
 		// A row of another context would be skipped by the loop below, and neither measured nor counted: it is an error.
 		for _, tag := range append(append([]comboTag(nil), keepTags...), ctags...) {
 			if !slices.Contains(xmodCtxs, tag.Ctx) {
 				return nil, nil, 0, 0, fmt.Errorf("%s: a row of the context %q (xmod fixtures know %v)", fixture, tag.Ctx, xmodCtxs)
 			}
 		}
-		for _, ctx := range xmodCtxs {
+		for _, unit := range xmodUnits(fixture) {
 			var k []Truth
 			var kt []comboTag
 			for i, t := range keep {
-				if keepTags[i].Ctx == ctx {
+				if xmodUnit(fixture, keepTags[i].Ctx) == unit {
 					k, kt = append(k, t), append(kt, keepTags[i])
 				}
 			}
 			var ct []CallTruth
 			var ctt []comboTag
 			for i, t := range ctruths {
-				if ctags[i].Ctx == ctx {
+				if xmodUnit(fixture, ctags[i].Ctx) == unit {
 					ct, ctt = append(ct, t), append(ctt, ctags[i])
 				}
 			}
 			if len(k) == 0 && len(ct) == 0 {
 				continue
 			}
-			r, c, err := comboAnalyze(l, rivus, bench, xmodUnit(fixture, ctx), tmp, k, kt, ct, ctt, calls, dir)
+			r, c, err := comboAnalyze(l, rivus, bench, unit, tmp, k, kt, ct, ctt, calls, dir)
 			if err != nil {
-				return nil, nil, 0, 0, fmt.Errorf("%s: %w", ctx, err)
+				return nil, nil, 0, 0, fmt.Errorf("%s: %w", unit, err)
 			}
 			rows, crows, lines = append(rows, r...), append(crows, c...), lines+len(ct)
 		}
