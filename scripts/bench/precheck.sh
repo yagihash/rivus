@@ -45,7 +45,7 @@ if [ -z "$langs" ]; then
   langs=$(printf '%s\n' "$sel" | sed -n 's/^bench_langs=//p' | tr -d '[]"')
 fi
 if [ "$parts" = flow,combos ] && [ -n "$base" ]; then
-  if { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | grep -Eq '^internal/(taint|valuecalls|sg)/'; then parts=flow,combos,self; fi
+  if [ -n "$({ git diff --name-only "$base"; git ls-files --others --exclude-standard; } | grep -E '^internal/(taint|valuecalls|sg)/' || true)" ]; then parts=flow,combos,self; fi
 fi
 [ -n "$langs" ] || { echo "precheck: no language to measure" >&2; exit 2; }
 export BENCH_LANGS=$langs
