@@ -13,3 +13,14 @@ func TestNarrowIsNotMadeWhenAFunctionItemFlowsToTheReceiver(t *testing.T) {
 		t.Errorf("the call was narrowed from %d candidates", c.NarrowedFrom)
 	}
 }
+
+// `let g = Rc::new(|| ..); let h = g.clone(); h()`: the clone of an Rc and the deref of it are the closure that the Rc was made of, as
+// Rc::new is, so the call has the one closure and not every closure that takes the same arguments.
+func TestNarrowFollowsTheCloneAndTheDerefOfAnRc(t *testing.T) {
+	prog := resolved(t, "narrow_rc_clone_deref.jsonl")
+	c := fnCall(t, prog, "lib::zz::home")
+	mustKeep(t, c, "lib::zz::demo::{closure#0}")
+	if got := ids(c); len(got) != 1 {
+		t.Errorf("the candidates are %v, want the closure that the Rc was made of alone", got)
+	}
+}

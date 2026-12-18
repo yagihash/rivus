@@ -641,7 +641,7 @@ func (t *trace) origins(f *ir.Func, ref irssa.Ref, depth int) {
 			return
 		}
 		// a box (or a reference count) of a function is the function: `Box::new(|v| ..)` kept as a `Box<dyn FnMut>`
-		if isWrapNew(in) {
+		if isWrapNew(in) || isWrapPass(in) {
 			t.origins(f, form.Operand(ref.Block, ref.Index, 0), depth)
 			return
 		}
@@ -683,6 +683,25 @@ func isBoxedFnCall(c *ir.Callee) bool {
 	switch c.Symbol {
 	case "std::ops::Fn::call", "std::ops::FnMut::call_mut", "std::ops::FnOnce::call_once":
 		return strings.Contains(string(c.Func), " as std::ops::Fn")
+	}
+	return false
+}
+
+// isWrapPass: `rc.clone()` of an `Rc`/`Arc` and `*b` (`Deref::deref`) of a `Box`/`Rc`/`Arc`: the value is what the wrapper holds, the
+// pointee that isWrapNew put in it. The call is read as the argument, as a load of a pointer is (the pointer and what it points to are
+// not told apart here).
+func isWrapPass(in *ir.Instr) bool {
+	if in.Op != ir.OpCall || in.Callee == nil || in.Callee.Kind != ir.CalleeStatic || len(in.Args) != 1 {
+		return false
+	}
+	fn := string(in.Callee.Func)
+	switch in.Callee.Symbol {
+	case "std::clone::Clone::clone":
+		return strings.HasSuffix(fn, " as std::clone::Clone>::clone") &&
+			(strings.HasPrefix(fn, "<std::rc::Rc<") || strings.HasPrefix(fn, "<std::sync::Arc<"))
+	case "std::ops::Deref::deref":
+		return strings.HasSuffix(fn, " as std::ops::Deref>::deref") &&
+			(strings.HasPrefix(fn, "<std::rc::Rc<") || strings.HasPrefix(fn, "<std::sync::Arc<") || strings.HasPrefix(fn, "<std::boxed::Box<"))
 	}
 	return false
 }
@@ -950,7 +969,7 @@ func (n *narrower) aliasUses(f *ir.Func, form *irssa.Form, start irssa.Ref, allo
 							changed = true
 						}
 					case ir.OpCall:
-						if !(k == 0 && (isFnCall(in.Callee) || (n.staticFnCall && isStaticFnCall(in.Callee)) || isBoxedFnCall(in.Callee) || isCloneOfCallable(in) || isIterNext(in))) {
+						if !(k == 0 && (isFnCall(in.Callee) || (n.staticFnCall && isStaticFnCall(in.Callee)) || isBoxedFnCall(in.Callee) || isCloneOfCallable(in) || isWrapPass(in) || isIterNext(in))) {
 							return nil, nil, false
 						}
 					default:
