@@ -89,13 +89,15 @@ pub use inner::Req2;
 func TestRustBodyReplacedCrateStillSaysItsReexports(t *testing.T) {
 	t.Parallel()
 	bin := rustBinary(t)
-	dir := t.TempDir()
+	root := t.TempDir()
+	// lib1 is next to the workspace and not under it: a path dependency under the workspace is code of the project, and is never replaced
+	dir := filepath.Join(root, "ws")
+	lib := filepath.Join(root, "lib1")
 	write(t, filepath.Join(dir, "Cargo.toml"), "[workspace]\nmembers = [\"app\"]\nresolver = \"2\"\n")
-	write(t, filepath.Join(dir, "lib1", "Cargo.toml"), "[package]\nname = \"lib1\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
-	write(t, filepath.Join(dir, "lib1", "src", "lib.rs"), "pub mod inner {\n    pub struct Req2;\n}\n\npub use inner::Req2;\n")
-	write(t, filepath.Join(dir, "app", "Cargo.toml"), "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nlib1 = { path = \"../lib1\" }\n")
+	write(t, filepath.Join(lib, "Cargo.toml"), "[package]\nname = \"lib1\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
+	write(t, filepath.Join(lib, "src", "lib.rs"), "pub mod inner {\n    pub struct Req2;\n}\n\npub use inner::Req2;\n")
+	write(t, filepath.Join(dir, "app", "Cargo.toml"), "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nlib1 = { path = \"../../lib1\" }\n")
 	write(t, filepath.Join(dir, "app", "src", "main.rs"), "fn main() { let _ = lib1::Req2; }\n")
-	// lib1 is a dependency, not a member of the workspace (a member is code of the project, and is never replaced)
 	stream, err := exec.Command(bin, "--body-replaced", "lib1", dir).Output()
 	if err != nil {
 		t.Fatalf("the extractor failed: %v", err)
