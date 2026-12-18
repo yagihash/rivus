@@ -3,8 +3,9 @@ package report
 import (
 	"fmt"
 	"reflect"
-	"strings"
+	"sort"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/taint"
 )
 
@@ -50,30 +51,31 @@ func (r *Report) IncompleteState() (bool, []string) {
 	return len(reasons) > 0, reasons
 }
 
-// UnreadReasons are the incomplete_reasons of the packages (units) that were read and not built: what they hold is not in
-// the analysis, so "no flow" is not an answer that looked there. One reason for each of the first listed (the most functions
-// first), "unread_package:N-more" for the rest; the kind is "type_error" (the unit does not type-check),
-// "dependency_error" (it imports one that does not) or "not_read" (any other way of not being read).
-func UnreadReasons(u *Unread) []string {
-	if u == nil {
-		return nil
+// UnreadReasons are the incomplete_reasons of the packages that were read and not built where that means the project's code
+// is missing from the result (ir.LoadError.UnreadKind: Go): "unread_package:<package>:<kind>" for the first ten (the most
+// functions first), "unread_package:<N>-more" for the rest. kind is "type_error" (the package does not type-check),
+// "dependency_error" (it imports one that does not) or "not_read".
+func UnreadReasons(errs []ir.LoadError) []string {
+	var told []ir.LoadError
+	for _, e := range errs {
+		if e.Unread && e.UnreadKind != "" {
+			told = append(told, e)
+		}
 	}
-	reasons := make([]string, 0, len(u.Top)+1)
-	for _, p := range u.Top {
-		reasons = append(reasons, fmt.Sprintf("%s:%s:%s", ReasonUnreadPackage, p.Package, unreadKind(p.Why)))
-	}
-	if more := u.Packages - len(u.Top); more > 0 {
-		reasons = append(reasons, fmt.Sprintf("%s:%d-more", ReasonUnreadPackage, more))
+	sort.SliceStable(told, func(i, j int) bool {
+		a, b := told[i], told[j]
+		if a.Functions != b.Functions {
+			return a.Functions > b.Functions
+		}
+		return a.Package < b.Package
+	})
+	var reasons []string
+	for i, e := range told {
+		if i == 10 {
+			reasons = append(reasons, fmt.Sprintf("%s:%d-more", ReasonUnreadPackage, len(told)-10))
+			break
+		}
+		reasons = append(reasons, fmt.Sprintf("%s:%s:%s", ReasonUnreadPackage, e.Package, e.UnreadKind))
 	}
 	return reasons
-}
-
-func unreadKind(why string) string {
-	switch {
-	case strings.Contains(why, "depends on"):
-		return "dependency_error"
-	case strings.Contains(why, "does not type-check"):
-		return "type_error"
-	}
-	return "not_read"
 }

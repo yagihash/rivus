@@ -366,7 +366,7 @@ func Build(packages []string, loadErrors []ir.LoadError, st *sites.Result, res *
 		r.Rules = []string{}
 	}
 	r.Summary = summarize(r)
-	r.Summary.IncompleteReasons = append(IncompleteReasons(&r.Stats), UnreadReasons(r.Summary.Unread)...)
+	r.Summary.IncompleteReasons = append(IncompleteReasons(&r.Stats), UnreadReasons(r.LoadErrors)...)
 	r.Summary.Incomplete = len(r.Summary.IncompleteReasons) > 0
 	r.Summary.CallbackParamUnresolved = callbackParamUnresolved(r.Uncertainties)
 	r.Summary.NumericStops = numericStopsOf(res.NumericStops)
