@@ -503,6 +503,10 @@ type ValueCand struct {
 // Binding is the place of an instruction in a function.
 type Binding struct{ Block, Instr int }
 
+// UnresolvedGlobal is the number in UnresolvedParams (and in Callee.ValueUnresolvedParams) that stands for a global variable that
+// holds the function that is called, where the parameters are 0 and above.
+const UnresolvedGlobal = -1
+
 // Callee is the target of a call.
 type Callee struct {
 	Kind CalleeKind `json:"kind"`

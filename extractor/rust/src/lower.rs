@@ -1864,6 +1864,13 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         if !plain {
             self.write_place(dest, d, pos);
         }
+        // `drop(x)` ends the life of `x` in std's `mem::drop`, whose body is not here: the `Drop::drop` of the type and of what it holds
+        // run at this call, as they run where a scope ends
+        if callee.get("symbol").and_then(Value::as_str) == Some("std::mem::drop") && args.len() == 1 {
+            if let Operand::Move(place) = &args[0] {
+                self.drop_call(place, pos);
+            }
+        }
         match target {
             Some(t) => self.jump(t),
             None => self.f.blocks[self.cur].term = Some(json!({"kind": "unreachable"})),

@@ -398,6 +398,12 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
                 continue;
             }
         };
+        let mut f = f;
+        // a static is initialised by the function that its body is: what it returns is the variable's value, which every function that
+        // names the variable reads (the address of it, `addr_of`)
+        if item.kind() == rustc_public::ItemKind::Static {
+            store_static(&mut f, &item.name());
+        }
         let mut j = f.to_json();
         if count.get(&name).copied().unwrap_or(0) > 1 {
             let text = j.to_string();
@@ -450,6 +456,21 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
 
 /// Whether the function is one that another program can call by its symbol: its symbol is not the one that
 /// rustc makes up (`#[no_mangle]`, `#[export_name]`), or it is not a function of Rust (`extern "C"`).
+/// Writes what the initialiser of the static `global` returns to the variable (a `global_store` before each return).
+fn store_static(f: &mut irjson::Func, global: &str) {
+    let pos = f.pos.clone();
+    for b in &mut f.blocks {
+        let ret = b.term.as_ref().filter(|t| t.get("kind").and_then(Value::as_str) == Some("return")).and_then(|t| t.get("values")).and_then(|v| v.get(0)).cloned();
+        if let Some(r) = ret {
+            let mut ins = json!({"op": "global_store", "args": [r], "global": global});
+            if !pos.is_none() {
+                ins["pos"] = pos.to_json();
+            }
+            b.instrs.push(ins);
+        }
+    }
+}
+
 fn is_external_entry(item: &rustc_public::CrateItem) -> bool {
     use rustc_public::mir::mono::Instance;
     use rustc_public::ty::{RigidTy, TyKind};

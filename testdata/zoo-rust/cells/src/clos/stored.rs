@@ -40,7 +40,7 @@ fn call_g() {
 }
 
 fn vuln2() { // @vuln
-    let v = m::src("clos-stored-vuln2"); // @source(clos-stored-vuln2) @miss(silent) @ref(CLOSURE-IN-MEMORY,PARITY)
+    let v = m::src("clos-stored-vuln2"); // @source(clos-stored-vuln2) @miss(unresolved_callee) @ref(CLOSURE-IN-MEMORY,PARITY)
     *G_FN.lock().unwrap() = Some(Box::new(move || {
         m::sink_cmd(&v); // @sink(clos-stored-vuln2)
     }));
