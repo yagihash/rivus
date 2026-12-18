@@ -10,7 +10,7 @@ type PathCanonicalizer interface {
 }
 
 // Canonicalize renames what the rules name to the names of the program, through its aliases: the symbols that key the rules, the
-// symbols they hold, and the types of the param_type sources. A rule that names the public path and one that names the definition then
+// symbols they hold, the package variables that hold nothing, and the types of the param_type sources. A rule that names the public path and one that names the definition then
 // meet the same name. A name with no alias stays as it is, so a program without aliases is not changed.
 func (r *Rules) Canonicalize(c PathCanonicalizer) {
 	sym := c.CanonPath
@@ -24,6 +24,7 @@ func (r *Rules) Canonicalize(c PathCanonicalizer) {
 	r.ReadImpls = canonSet(r.ReadImpls, sym)
 	r.SelfFirst = canonSet(r.SelfFirst, sym)
 	r.ConfigReads = canonSet(r.ConfigReads, sym)
+	r.GlobalsHoldNothing = canonSet(r.GlobalsHoldNothing, sym)
 	for i := range r.ParamTypes {
 		r.ParamTypes[i].Type = c.Canon(r.ParamTypes[i].Type)
 	}

@@ -965,17 +965,25 @@ func (m TypeCanon) Canon(s string) string {
 	return m.canon(s, 0)
 }
 
-// CanonPath is the name behind the aliases of a path of `::`: the longest prefix that is an alias is replaced, so a method or a field
-// that is named through an alias (`pkg::Alias::method`) is named through its target. A name that has no alias is returned as it is.
+// CanonPath is the name behind the aliases of a path: the longest prefix that is an alias is replaced, so a method or a field
+// that is named through an alias (`pkg::Alias::method`, Dart's `package:lib/lib.dart#Alias.member`) is named through its target. The
+// prefixes end before a `::`, and, in a name that has a `#` (Dart: `<library>#<Type>.<member>`), before a `.` after it: the `.` of
+// Go's `pkg.Type.method` and of a library's `lib.dart` are not where a path is cut. A name that has no alias is returned as it is.
 func (m TypeCanon) CanonPath(s string) string {
 	if len(m) == 0 {
 		return s
 	}
+	hash := strings.IndexByte(s, '#')
 	for end := len(s); end > 0; {
 		if t, ok := m[s[:end]]; ok && t != s[:end] {
 			return m.Canon(t) + s[end:]
 		}
 		i := strings.LastIndex(s[:end], "::")
+		if hash >= 0 {
+			if j := strings.LastIndexByte(s[:end], '.'); j > hash && j > i {
+				i = j
+			}
+		}
 		if i < 0 {
 			break
 		}

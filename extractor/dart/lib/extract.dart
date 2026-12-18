@@ -13,6 +13,7 @@ import 'package:analyzer/dart/element/type.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'exports.dart';
 import 'irjson.dart';
 import 'lower.dart';
 import 'names.dart';
@@ -269,6 +270,12 @@ Future<void> extract(String root, StringSink sink,
   for (final id in prog.types.keys.toList()..sort()) {
     out.type(id, prog.types[id]!.toList()..sort());
   }
+  // the libraries that were read: their files, and the ones of the packages that are not read (--body-replaced)
+  writeExportAliases(out, [
+    for (final u in units)
+      if (u.unit.declaredFragment?.element case final lib?) lib,
+    ...replacedLibs,
+  ]);
   prog.funcTypes.write(out);
   prog.texts.write(out);
 }

@@ -1,0 +1,12 @@
+# the names of the library that people import (lib1.dart exports them), as the user of lib1 writes them
+ruleset: rivus/testdata-exportalias-public@1
+sources:
+  - symbol: package:lib1/lib1.dart#Req.url
+    labels: [user_input]
+  - kind: param_type
+    type: package:lib1/lib1.dart#Open
+    labels: [user_input]
+sinks:
+  - symbol: package:lib1/lib1.dart#run
+    args: [0]
+    category: cmd

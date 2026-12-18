@@ -1,0 +1,2 @@
+# no rule of its own: the tests give the rules (rules-src.yaml names the declared places, rules-public.yaml the library that lib1 shows)
+ruleset: rivus/testdata-exportalias@1
