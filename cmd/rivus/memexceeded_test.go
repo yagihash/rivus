@@ -60,9 +60,12 @@ func TestMemoryLimitExceededReport(t *testing.T) {
 	t.Parallel()
 	dir := genTarget(t)
 
+	// every limit is analysed once, and the checks of each read that one summary (an analysis of the generated target takes seconds)
+	sums := map[string]memSummary{}
 	// (a) gc_cpu_fraction is always there, in [0, 1]: also with no limit
 	for _, lim := range []string{"off", "64GiB", "16MiB"} {
 		s := analyzeSummary(t, dir, "-max-memory", lim)
+		sums[lim] = s
 		if s.GCCPU == nil || *s.GCCPU < 0 || *s.GCCPU > 1 {
 			t.Errorf("-max-memory %s: gc_cpu_fraction = %v", lim, s.GCCPU)
 		}
@@ -75,18 +78,15 @@ func TestMemoryLimitExceededReport(t *testing.T) {
 		}
 	}
 	// (b) a small limit is passed
-	s := analyzeSummary(t, dir, "-max-memory", "16MiB")
-	if s.Exceeded == nil || !*s.Exceeded || !memoryExceeded(s.Peak, s.Limit) {
+	if s := sums["16MiB"]; s.Exceeded == nil || !*s.Exceeded || !memoryExceeded(s.Peak, s.Limit) {
 		t.Errorf("16MiB: exceeded %v, peak %d, limit %d", s.Exceeded, s.Peak, s.Limit)
 	}
 	// (c) a large one is not
-	s = analyzeSummary(t, dir, "-max-memory", "64GiB")
-	if s.Exceeded == nil || *s.Exceeded || memoryExceeded(s.Peak, s.Limit) {
+	if s := sums["64GiB"]; s.Exceeded == nil || *s.Exceeded || memoryExceeded(s.Peak, s.Limit) {
 		t.Errorf("64GiB: exceeded %v, peak %d, limit %d", s.Exceeded, s.Peak, s.Limit)
 	}
 	// (d) no limit: the item is not there
-	s = analyzeSummary(t, dir, "-max-memory", "off")
-	if s.Exceeded != nil {
+	if s := sums["off"]; s.Exceeded != nil {
 		t.Errorf("off: memory_limit_exceeded = %v, want none", *s.Exceeded)
 	}
 }
