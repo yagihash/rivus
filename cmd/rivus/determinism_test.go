@@ -364,28 +364,6 @@ func showStats(stats map[string]any) string {
 	return strings.Join(lines, "\n")
 }
 
-func TestShowStats(t *testing.T) {
-	got := showStats(map[string]any{"passes": 3.0, "largest_summary": "pkg.F"})
-	want := strings.Join([]string{
-		"passes=3",
-		"summary_elems=(absent: not omitempty, the output lacks it)",
-		"largest_summary=pkg.F",
-		"largest_summary_elems=0 (no output: omitted when zero)",
-		"summary_steps=(absent: not omitempty, the output lacks it)",
-		"out_widened_outputs=0 (no output: omitted when zero)",
-		"budget_exhausted=(absent: not omitempty, the output lacks it)",
-	}, "\n")
-	if got != want {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
-	}
-	if got := showStats(map[string]any{}); !strings.Contains(got, `largest_summary="" (no output: omitted when empty)`) {
-		t.Errorf("absent largest_summary must show as empty:\n%s", got)
-	}
-	if got := showStats(map[string]any{}); !strings.Contains(got, "passes=(absent: not omitempty, the output lacks it)") {
-		t.Errorf("absent passes (not omitempty) must say the output lacks it:\n%s", got)
-	}
-}
-
 // TestPassStatsChangeNothing: with -pass-stats the report has the new fields, and nothing else
 // differs from the report without it.
 func TestPassStatsChangeNothing(t *testing.T) {

@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/frontend/accept"
@@ -84,6 +85,44 @@ func acceptRunIn(t *testing.T, ex *accept.Extractor, spill bool, dir string, arg
 	}
 	m["edges"] = edges
 	return acceptItemsOf(t, m)
+}
+
+// acceptMemoryRuns holds the analyses that acceptMemory has made, by directory, flags and patterns.
+var acceptMemoryRuns struct {
+	mu   sync.Mutex
+	runs map[string]*acceptMemoryRun
+}
+
+type acceptMemoryRun struct {
+	once sync.Once
+	r    *acceptResult
+}
+
+// acceptMemory is the analysis by itself with the IR in memory (acceptRunIn with no extractor put in and spill false): what
+// the other runs of a test are compared with. Several tests compare against the same one (the same directory, flags and
+// patterns), so it is made once for the run of the tests and the result (it is only read) is
+// handed to each. A test that wants the run repeated, to see that it gives the same again, calls acceptRunIn.
+func acceptMemory(t *testing.T, dir string, args []string, patterns ...string) acceptResult {
+	t.Helper()
+	key := dir + "\x00" + strings.Join(args, "\x00") + "\x00\x00" + strings.Join(patterns, "\x00")
+	acceptMemoryRuns.mu.Lock()
+	if acceptMemoryRuns.runs == nil {
+		acceptMemoryRuns.runs = map[string]*acceptMemoryRun{}
+	}
+	run := acceptMemoryRuns.runs[key]
+	if run == nil {
+		run = &acceptMemoryRun{}
+		acceptMemoryRuns.runs[key] = run
+	}
+	acceptMemoryRuns.mu.Unlock()
+	run.once.Do(func() {
+		r := acceptRunIn(t, nil, false, dir, args, patterns...)
+		run.r = &r
+	})
+	if run.r == nil { // the first caller failed its test (t.Fatal in its goroutine)
+		t.Fatalf("the shared analysis of %s with %v failed in another test", dir, args)
+	}
+	return *run.r
 }
 
 // acceptItemsOf cuts the items out of a report (as a map), without the fields that the machine decides.
@@ -225,7 +264,7 @@ func clip(s string) string {
 // when anything differs. The run without an extractor tells that the way the extractor is put in does not change the result.
 func acceptBoth(t *testing.T, dir string, args []string, patterns ...string) {
 	t.Helper()
-	by := acceptRun(t, nil, dir, args, patterns...)
+	by := acceptMemory(t, dir, args, patterns...)
 	// an empty result is the same as another empty one: the comparison has to be on something
 	for _, k := range []string{"findings", "edges"} {
 		if by.items[k] == "[]" || by.items[k] == "null" {
@@ -300,7 +339,7 @@ func TestAcceptSeesAMissingFinding(t *testing.T) {
 // IR that an extractor made in memory is put into the file (an extractor put in). There is no list of allowed differences.
 func acceptSpillBoth(t *testing.T, dir string, args []string, patterns ...string) {
 	t.Helper()
-	mem := acceptRunIn(t, nil, false, dir, args, patterns...)
+	mem := acceptMemory(t, dir, args, patterns...)
 	for _, k := range []string{"findings", "edges"} {
 		if mem.items[k] == "[]" || mem.items[k] == "null" {
 			t.Fatalf("the analysis in memory gave no %s: nothing is compared", k)
@@ -347,7 +386,7 @@ func TestAcceptSpillLoadOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	args := []string{"-rules", filepath.Join(dir, "rules.yaml")}
-	base := acceptRunIn(t, nil, false, dir, args, "./...")
+	base := acceptMemory(t, dir, args, "./...")
 	for _, seed := range []string{"a", "b"} {
 		t.Setenv("RIVUS_INTERNAL_LOAD_ORDER", seed)
 		for _, spill := range []bool{false, true} {
