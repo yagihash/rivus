@@ -194,3 +194,28 @@ func TestToolchainMessageByDirectoryName(t *testing.T) {
 		t.Error("no command for a toolchain that is not the pinned one")
 	}
 }
+
+func TestRustFailureHintCauses(t *testing.T) {
+	tests := []struct {
+		name, stage, stderr string
+		has, lacks          string
+	}{
+		{"old proc-macro2", "extract", "error[E0635]: unknown feature `proc_macro_span_shrink`\n  --> proc-macro2-1.0.50/src/lib.rs", "cargo update -p proc-macro2", ""},
+		{"old proc-macro2 by name only", "extract", "error: could not compile `proc-macro2`\nerror[E0635]: unknown feature", "cargo update -p proc-macro2", ""},
+		{"E0635 of another crate", "extract", "error[E0635]: unknown feature `x` in foo", "", "proc-macro2"},
+		{"lock does not fit", "fetch", "error: the lock file /p/Cargo.lock needs to be updated but --locked was passed\ncannot update the lock file /p/Cargo.lock because --locked was passed", "cargo update --workspace", ""},
+		{"other fetch failure", "fetch", "error: failed to download", "", "rivus:"},
+		{"lock sentence at extract", "extract", "cannot update the lock file because --locked was passed", "", "cargo update"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := rustFailureHint(tt.stage, defaultRustTarget, tt.stderr)
+			if tt.has != "" && !strings.Contains(h, tt.has) {
+				t.Errorf("lacks %q: %q", tt.has, h)
+			}
+			if tt.lacks != "" && strings.Contains(h, tt.lacks) {
+				t.Errorf("has %q: %q", tt.lacks, h)
+			}
+		})
+	}
+}
