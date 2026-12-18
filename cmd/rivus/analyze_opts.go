@@ -17,6 +17,9 @@ import (
 // analyzeOpts are the flags common to the commands that run the analysis.
 type analyzeOpts struct {
 	common
+	// onRules, when set, is called with the rules once loaded, before the code is read (query -sink uses it to keep
+	// its own sink off a call that a rule already names).
+	onRules    func(*model.Rules)
 	k          int
 	depK       int
 	depKSet    bool // -dep-k was given

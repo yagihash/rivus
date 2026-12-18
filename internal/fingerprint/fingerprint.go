@@ -11,15 +11,17 @@ import (
 
 // Keys. The suffix after @ is the version of the algorithm.
 const (
-	Structural = "structural@1" // identity: function + symbol + ordinal
-	Content    = "content@1"    // identity: function + symbol + expression hash
+	Structural = "structural@2" // identity: function + symbol + category + ordinal among those
+	Content    = "content@2"    // identity: function + symbol + category + expression hash + ordinal among the same
 	Expr       = "expr@1"       // change detection: normalized expression
 	Body       = "body@1"       // change detection: normalized function body
 	Path       = "path@1"       // change detection (findings): the call chain
 )
 
-// IDPrefix is prepended to the structural fingerprint to form a site ID.
-const IDPrefix = "s1:"
+// IDPrefix is prepended to the content fingerprint to form a site ID. The ID says what the site is (its function, symbol,
+// category and expression), not where it stands in the function or the file, so a line that is added, a call that is
+// removed or a rule that adds a site elsewhere does not give it another ID.
+const IDPrefix = "s2:"
 
 // Hash returns a short stable hash of the parts. The parts are separated
 // unambiguously, so ("a","bc") and ("ab","c") hash differently.
