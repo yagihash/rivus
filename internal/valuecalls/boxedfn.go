@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/irssa"
 )
 
 // A function that a struct holds (`f: Box<dyn FnMut(i64)>`, called `(self.f)(x)`) is called through the impl of the box,
@@ -29,6 +30,11 @@ func (n *narrower) resolveBoxedCalls(sites []*callSite) {
 		}
 		if nr := n.decideBoxed(c, in); nr != nil {
 			done = append(done, resolved{*c, *nr})
+		} else if p := n.boxedParam(c); p >= 0 {
+			// the box is what a parameter holds (through its fields) and the walk found no function: a caller that passes
+			// something there is told (taint, UnresolvedParams), as for a call of a function value that no function reaches
+			in.Callee.ValueUnresolvedParams = []int{p}
+			ir.Update(n.r.src, c.ref, n.r.fn(c.ref), c.b, c.i)
 		}
 	}
 	for _, d := range done {
@@ -44,6 +50,71 @@ func (n *narrower) resolveBoxedCalls(sites []*callSite) {
 		c.RecvBox = true
 		ir.Update(n.r.src, d.site.ref, fn, d.site.b, d.site.i)
 	}
+}
+
+// boxedParam is the parameter whose fields hold the box that the call at c calls, or -1: the box is the address of a field of
+// the parameter (`h.a`), possibly taken out of an Option (`as_ref`, `unwrap`). A value that is anything else is not told.
+func (n *narrower) boxedParam(c *callSite) int {
+	cfn := n.r.fn(c.ref)
+	form := n.r.form(cfn)
+	if form == nil {
+		return -1
+	}
+	w := &boxWalk{cfn: cfn, form: form, param: -1, ok: true, seen: map[irssa.Ref]bool{}}
+	w.walk(form.Operand(c.b, c.i, 0))
+	if !w.ok {
+		return -1
+	}
+	return w.param
+}
+
+// boxWalk is the walk of boxedParam.
+type boxWalk struct {
+	cfn   *ir.Func
+	form  *irssa.Form
+	param int
+	ok    bool
+	seen  map[irssa.Ref]bool
+}
+
+func (w *boxWalk) walk(ref irssa.Ref) {
+	if w.seen[ref] || !w.ok {
+		return
+	}
+	w.seen[ref] = true
+	if ref.Kind != irssa.RefInstr {
+		w.ok = false
+		return
+	}
+	in := &w.cfn.Blocks[ref.Block].Instrs[ref.Index]
+	switch {
+	case in.Op == ir.OpParam && in.Index < declared(w.cfn):
+		if w.param >= 0 && w.param != in.Index {
+			w.ok = false
+		}
+		w.param = in.Index
+	case in.Op == ir.OpCopy && !in.View, in.Op == ir.OpConvert, in.Op == ir.OpLoad, in.Op == ir.OpFieldLoad, isOptionPeel(in),
+		in.Op == ir.OpAddrOf && len(in.Path) > 0 && in.Global == "":
+		if len(in.Args) == 0 {
+			w.ok = false
+			return
+		}
+		w.walk(w.form.Operand(ref.Block, ref.Index, 0))
+	default:
+		w.ok = false
+	}
+}
+
+// isOptionPeel: `x.as_ref()`, `x.as_mut()`, `x.unwrap()` and `x.expect(..)` of an Option give what the Option holds.
+func isOptionPeel(in *ir.Instr) bool {
+	if in.Op != ir.OpCall || in.Callee == nil || in.Callee.Kind != ir.CalleeStatic {
+		return false
+	}
+	switch in.Callee.Symbol {
+	case "std::option::Option::as_ref", "std::option::Option::as_mut", "std::option::Option::unwrap", "std::option::Option::expect":
+		return true
+	}
+	return false
 }
 
 type boxedNarrowing struct {
