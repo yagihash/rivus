@@ -55,6 +55,14 @@ marked `@sink(none)` is reached.
 The sample needs `dart pub get` first. `dart_test.yaml` lists the files, because the other packages under `test/` are inputs, not tests,
 and `test/dart_test_yaml_test.dart` fails when a `test/*_test.dart` is left out of the list.
 
+## Exported names
+
+A package shows its API by a library of its own (`package:lib1/lib1.dart` with `export 'src/req.dart';`), and the code is named where it is
+declared (`package:lib1/src/req.dart#Req`). For each name that a library exports from another one (`show`, `hide` and exports of exports
+applied, the SDK left out), the stream has a `type_alias` record, public name to declared name (the record that the Rust extractor writes
+for `pub use`). `rivus` reads the rules through them, so a rule written for the library people import finds what one written for the
+declaration does; the rules of `rivus/dart/*` are not changed.
+
 ## Symbols
 
 The rules name Dart things as `<library uri>#<Type>.<member>`:

@@ -1,0 +1,9 @@
+# names that lib1.dart does not show (`hide Secret`, `show run` without notShown): no library people import has them
+ruleset: rivus/testdata-exportalias-hidden@1
+sources:
+  - symbol: package:lib1/lib1.dart#Secret.url
+    labels: [user_input]
+sinks:
+  - symbol: package:lib1/lib1.dart#notShown
+    args: [0]
+    category: cmd

@@ -47,3 +47,12 @@ func TestRulesCanonicalizeRenamesWhatTheRulesName(t *testing.T) {
 		t.Errorf("a name with no alias is renamed")
 	}
 }
+
+// A package variable that a rule says holds nothing, named by the public path, is the variable of the program.
+func TestRulesCanonicalizeRenamesGlobals(t *testing.T) {
+	r := Merge(&RuleSet{Globals: []GlobalRule{{Symbol: "web::Query::LIMIT", Holds: HoldsNothing}}})
+	r.Canonicalize(canonStub{"web::Query": "web::query::Query"})
+	if !r.HoldsNothing("web::query::Query::LIMIT") || r.HoldsNothing("web::Query::LIMIT") {
+		t.Errorf("globals = %v", r.GlobalsHoldNothing)
+	}
+}

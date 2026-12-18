@@ -1,0 +1,7 @@
+name: exportalias
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dependencies:
+  lib1:
+    path: packages/lib1
