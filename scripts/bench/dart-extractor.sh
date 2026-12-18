@@ -6,7 +6,7 @@
 # Only the hash is compared, not the IR version in front of it: the hash is of the extractor's source, which holds that version, so a changed version has a changed hash.
 # Usage: scripts/bench/dart-extractor.sh   (the path on stdout, the compiler's output on stderr)
 set -euo pipefail
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." >/dev/null && pwd)
 cd "$ROOT"
 if [ -n "${RIVUS_DART_EXTRACTOR:-}" ]; then echo "$RIVUS_DART_EXTRACTOR"; exit 0; fi
 exe=${BENCH_CACHE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/rivus-bench-cache}/dart/rivus-dart

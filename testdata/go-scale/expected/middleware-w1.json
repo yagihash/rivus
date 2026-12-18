@@ -10,7 +10,7 @@
   },
   "converged": true,
   "passes": 1,
-  "reanalyses": 2215,
-  "summary_elems": 14676,
-  "largest_summary_elems": 220
+  "reanalyses": 2226,
+  "summary_elems": 13876,
+  "largest_summary_elems": 322
 }

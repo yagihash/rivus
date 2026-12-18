@@ -11,7 +11,7 @@
 # BENCH_FLOW_FLAGS=default measures without -numeric-taint and only the rows of type string (benchcmp -default-flags); the default (numeric) measures all rows with -numeric-taint.
 # BENCH_LANGS (default go,dart; go,dart,rust measures Rust too, which needs the pinned nightly and the Rust extractor, see rust-lockfiles.sh) is the list of languages: a language that cannot be run here fails the run, it is never skipped. RIVUS_BENCH: see fetch.sh.
 set -euo pipefail
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." >/dev/null && pwd)
 cd "$ROOT"
 out=${1:-bench-out}
 langs=${BENCH_LANGS:-go,dart}

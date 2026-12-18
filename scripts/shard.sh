@@ -11,6 +11,8 @@
 # (the heavy ones of a pull request, which runs with -short, and the ones that only a push to main runs: TestDeterministic*, TestGCPRows),
 # so that both the pull request and main have shards of about the same time. Shard 2 also runs the checks of the Dart and Rust extractors
 # (ci.yml), so it has less here.
+# The tests that compare against the same analysis in memory (acceptMemory in cmd/rivus/accept_test.go: the Accept tests of go-curated, and the two of the zoo)
+# are pinned to one shard each, since the analysis is shared only inside one process.
 # A pull request runs 3 shards and uses PIN3 (below) in place of PIN; change that one for it.
 # When the times drift, move a name to another shard here: nothing else depends on the place of a test. A name that is no longer a test
 # is ignored.
@@ -20,7 +22,7 @@ set -euo pipefail
 i=${1:?index}
 n=${2:?total}
 PIN=${PIN:-"
-  TestAcceptSpillCurated:0 TestBodyReplacedCallbacksAreTakenToBeCalled:0 TestBodyReplacedFunctionGivenIsASinkAtTheCall:0
+  TestAcceptSpillCurated:1 TestBodyReplacedCallbacksAreTakenToBeCalled:0 TestBodyReplacedFunctionGivenIsASinkAtTheCall:0
   TestBodyReplacedNamesThePackageAndNoOtherUnlessSaid:0 TestBuiltinRowsAreHitByTheZoo:0 TestDartExeSameIR:0
   TestDartTestsAreNotReadUnlessAsked:0 TestDeterministicCuratedRust:0 TestSelfAnalysisConverges:4 TestDeterministicGlobalWriters:0
   TestIRSpillGoBigConstantSameResult:0 TestIRSpillReadFailureRust:0 TestIRSpillReadFailureStopsTheRun:0
@@ -31,7 +33,7 @@ PIN=${PIN:-"
   TestMemoryLimitExceededKeepsResult:1 TestNarrowedRunIsTheSameEveryTime:1 TestNoBuiltinSourcesSinksSites:1
   TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers:1 TestWidenedOutputStepNoteOrder:1 TestZooCharReadsDart:1 TestZooDart:1
   TestZooExecGo:1 TestZooExecRust:1 TestZooMarkIndependent:1 TestZooMarkIndependentDart:1 TestZooPkgRust:1
-  TestAcceptSeesAMissingFinding:2 TestAcceptSpillZoo:2 TestAnalyzeCategoryFilter:2 TestAnalyzeCategoryFilterIsExactSubset:2
+  TestAcceptSeesAMissingFinding:2 TestAcceptSpillZoo:3 TestAnalyzeCategoryFilter:2 TestAnalyzeCategoryFilterIsExactSubset:2
   TestBodyReplacedInTheExtractorIsTheSameAsTheFilter:2 TestBodyReplacedIsInTheIndexKey:2 TestDepthSummaryValues:2
   TestDeterministicCuratedDart:2 TestDeterministicLargeSCC:2 TestGCPRows:2 TestGraphIndexIsFreshUntilSomethingChanges:2
   TestIRSpillReadFailureDart:2 TestLongPathSaysWhatItOmitted:2 TestMemoryLimitExceededReport:2 TestSitesCommandAgreesWithAnalyze:2
@@ -49,7 +51,7 @@ PIN=${PIN:-"
 # shards 0 and 1 as above. Another count uses PIN.
 PIN3=${PIN3:-"
   TestAcceptCurated:2 TestAcceptSeesAMissingFinding:1 TestAcceptSpillCurated:2 TestAcceptSpillFunctionValues:0
-  TestAcceptSpillLoadOrder:0 TestAcceptSpillZoo:0 TestAcceptZoo:2 TestAnalyzeCategoryFilter:0
+  TestAcceptSpillLoadOrder:2 TestAcceptSpillZoo:2 TestAcceptZoo:2 TestAnalyzeCategoryFilter:0
   TestBodyReplacedCallbacksAreTakenToBeCalled:0 TestBodyReplacedCallsAreTheRowOrUnmodeled:2
   TestBodyReplacedFunctionGivenIsASinkAtTheCall:2 TestBodyReplacedGenericsInTheExtractor:2
   TestBodyReplacedInTheExtractorIsTheSameAsTheFilter:2 TestBodyReplacedIsDeterministic:0 TestBodyReplacedIsInTheIndexKey:0

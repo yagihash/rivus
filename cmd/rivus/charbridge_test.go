@@ -187,6 +187,7 @@ func TestCharReadInCalleeNote(t *testing.T) {
 		}
 		return r
 	}
+	// each of these says one note, and only one (entryTwice calls Range in three places: one note for the pair)
 	want := []string{
 		"entryField: example.com/third.Range", // through two functions of the project, from a field
 		"entryLocal: example.com/third.Range", // from a local that holds a value made of the parameter
@@ -196,15 +197,42 @@ func TestCharReadInCalleeNote(t *testing.T) {
 		"viaPass: example.com/third.Range", // passed on by Pass
 		"viaRange: example.com/third.Range",
 	}
+	// these hand the dependency a constant, a value it cannot lose anything of, or nothing read by character: no note
+	silent := []string{"plain", "constant", "entryValid"}
+	var first []string
 	for _, w := range []string{"1", "4"} {
 		r := run("-char-taint=false", "-workers", w) // the stops are what is off
 		got := r.notes()
-		if strings.Join(got, "\n") != strings.Join(want, "\n") {
-			t.Errorf("-workers %s: notes %q, want %q", w, got, want)
+		for _, n := range want {
+			if c := countOf(got, n); c != 1 {
+				t.Errorf("-workers %s: the note %q is said %d times, want once; notes %q", w, n, c, got)
+			}
+		}
+		for _, fn := range silent {
+			for _, n := range got {
+				if strings.HasPrefix(n, fn+": ") {
+					t.Errorf("-workers %s: %s has a note where nothing is lost: %q", w, fn, n)
+				}
+			}
+		}
+		if first == nil {
+			first = got
+		} else if strings.Join(first, "\n") != strings.Join(got, "\n") {
+			t.Errorf("the notes depend on -workers: %q with 1, %q with %s", first, got, w)
 		}
 	}
 	// -numeric-taint follows the numbers: nothing stops, nothing is said
 	if got := run("-numeric-taint").notes(); len(got) != 0 {
 		t.Errorf("-numeric-taint: notes %q, want none", got)
 	}
+}
+
+func countOf(list []string, s string) int {
+	n := 0
+	for _, x := range list {
+		if x == s {
+			n++
+		}
+	}
+	return n
 }

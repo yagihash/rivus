@@ -17,7 +17,7 @@ special_parts=(
   dartobject rustalias rustcopied gocopied
 )
 
-root=${TAINT_DEBT_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
+root=${TAINT_DEBT_ROOT:-$(CDPATH= cd -- "$(dirname "$0")/.." >/dev/null && pwd)}
 list=$(IFS=,; echo "${special_parts[*]}")
-cd "$(dirname "$0")/.."
+CDPATH= cd -- "$(dirname "$0")/.." >/dev/null
 exec go run ./scripts/taintdebt -root "$root" -special "$list"

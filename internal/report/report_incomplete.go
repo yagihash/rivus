@@ -1,8 +1,11 @@
 package report
 
 import (
+	"fmt"
 	"reflect"
+	"sort"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/taint"
 )
 
@@ -46,4 +49,33 @@ func (r *Report) IncompleteState() (bool, []string) {
 	}
 	reasons := IncompleteReasons(&r.Stats)
 	return len(reasons) > 0, reasons
+}
+
+// UnreadReasons are the incomplete_reasons of the packages that were read and not built where that means the project's code
+// is missing from the result (ir.LoadError.UnreadKind: Go): "unread_package:<package>:<kind>" for the first ten (the most
+// functions first), "unread_package:<N>-more" for the rest. kind is "type_error" (the package does not type-check),
+// "dependency_error" (it imports one that does not) or "not_read".
+func UnreadReasons(errs []ir.LoadError) []string {
+	var told []ir.LoadError
+	for _, e := range errs {
+		if e.Unread && e.UnreadKind != "" {
+			told = append(told, e)
+		}
+	}
+	sort.SliceStable(told, func(i, j int) bool {
+		a, b := told[i], told[j]
+		if a.Functions != b.Functions {
+			return a.Functions > b.Functions
+		}
+		return a.Package < b.Package
+	})
+	var reasons []string
+	for i, e := range told {
+		if i == 10 {
+			reasons = append(reasons, fmt.Sprintf("%s:%d-more", ReasonUnreadPackage, len(told)-10))
+			break
+		}
+		reasons = append(reasons, fmt.Sprintf("%s:%s:%s", ReasonUnreadPackage, e.Package, e.UnreadKind))
+	}
+	return reasons
 }

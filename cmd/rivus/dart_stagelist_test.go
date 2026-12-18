@@ -1,7 +1,6 @@
 package main
 
 import (
-	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -16,24 +15,23 @@ func TestDartStageListPipe(t *testing.T) {
 	fx := dartFixture(t, "stagelist")
 	src := fx.read(t, "lib.dart")
 	names := regexp.MustCompile(`(?m)^void (\w+)\(`).FindAllStringSubmatch(src, -1)
-	// A case that does not follow the naming (a name that ends in none of F, C, MissF) is not counted by the switch below, and
-	// would pass without being looked at: the number of each kind is pinned, so that it is added here by whoever adds a case.
-	kinds := map[string]int{}
+	// A case that does not follow the naming (a name that ends in none of F, C, MissF) is not looked at by the switch below, and
+	// would pass unchecked: it is a failure here, so that whoever adds a case names it by what it is. sink and applyAll are the
+	// helpers that are not cases.
+	var flows, quiet int
 	for _, m := range names {
 		switch n := m[1]; {
-		case strings.HasSuffix(n, "MissF"):
-			kinds["MissF"]++
-		case strings.HasSuffix(n, "F"):
-			kinds["F"]++
+		case n == "sink" || n == "applyAll":
+		case strings.HasSuffix(n, "F"): // F and MissF
+			flows++
 		case strings.HasSuffix(n, "C"):
-			kinds["C"]++
+			quiet++
 		default:
-			kinds[n]++ // sink, applyAll: the helpers that are not cases
+			t.Errorf("%s: the name ends in none of F, C, MissF: the case would not be checked", n)
 		}
 	}
-	want := map[string]int{"F": 39, "C": 6, "sink": 1, "applyAll": 1}
-	if !reflect.DeepEqual(kinds, want) {
-		t.Fatalf("the case functions are not as pinned: %v, want %v", kinds, want)
+	if flows == 0 || quiet == 0 {
+		t.Fatalf("the fixture has %d cases with a flow and %d without: the names were not read", flows, quiet)
 	}
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
 		seen := sinkFuncs(fx.analyze(t, flags))

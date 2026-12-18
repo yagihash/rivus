@@ -1,20 +1,35 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/testutil"
 )
 
 // A type error in one line of a package takes the packages that import it out of the analysis (go/ssa
 // builds nothing for them), and they stay in `packages`. The output says which packages were read and
 // not built and how many functions that is, in summary.unread and as a missing_source uncertainty for
-// each; the findings and the exit status do not change (testdata/go/cases/illtyped).
+// each; the findings do not change and the exit status is that of an incomplete run (testdata/go/cases/illtyped).
 func TestUnreadPackagesAreTold(t *testing.T) {
 	t.Parallel()
 	var rep report.Report
-	rivusJSON(t, &rep, "analyze", "-C", "cases/illtyped", "-rules", "cases/illtyped/rules.yaml", "./...")
+	cmd := exec.Command(binary, "analyze", "-C", "cases/illtyped", "-rules", "cases/illtyped/rules.yaml", "./...")
+	cmd.Dir = testutil.Testdata()
+	cmd.Stdin = noInput()
+	out, err := cmd.Output()
+	if err := notFailed(err); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(out, &rep); err != nil {
+		t.Fatal(err)
+	}
 
 	u := rep.Summary.Unread
 	if u == nil {
@@ -75,5 +90,56 @@ func TestUnreadIsAbsentWhenEverythingBuilt(t *testing.T) {
 	rivusJSON(t, &rep, "analyze", "-rules", "rules.yaml", "./cases/hello")
 	if rep.Summary.Unread != nil {
 		t.Errorf("summary.unread = %+v for a program that built", rep.Summary.Unread)
+	}
+}
+
+// A package that does not compile (two main functions in one package, in two files) is not in the result, and the result then
+// says it is a part: summary.incomplete, the package and the kind in incomplete_reasons, and the exit code of an incomplete
+// analysis (4), as for a limit that was reached. The file with the flow, given alone, has its findings (testdata/go/cases/dupmain).
+func TestUnreadPackageMakesTheRunIncomplete(t *testing.T) {
+	t.Parallel()
+	run := func(args ...string) (int, report.Report) {
+		cmd := exec.Command(binary, append([]string{"analyze", "-rules", "rules.yaml"}, args...)...)
+		cmd.Dir = filepath.Join(testutil.Testdata(), "cases", "dupmain")
+		cmd.Stdin = noInput()
+		var out bytes.Buffer
+		cmd.Stdout = &out
+		code := 0
+		if err := cmd.Run(); err != nil {
+			var ee *exec.ExitError
+			if !errors.As(err, &ee) {
+				t.Fatal(err)
+			}
+			code = ee.ExitCode()
+		}
+		var rep report.Report
+		if err := json.Unmarshal(out.Bytes(), &rep); err != nil {
+			t.Fatalf("exit code %d: %v", code, err)
+		}
+		return code, rep
+	}
+
+	code, rep := run("./...")
+	if code != exitIncomplete {
+		t.Errorf("exit code = %d, want %d", code, exitIncomplete)
+	}
+	if !rep.Summary.Incomplete {
+		t.Error("summary.incomplete is false for a package that was not read")
+	}
+	want := "unread_package:example.com/dupmain:type_error"
+	if len(rep.Summary.IncompleteReasons) != 1 || rep.Summary.IncompleteReasons[0] != want {
+		t.Errorf("incomplete_reasons = %v, want [%s]", rep.Summary.IncompleteReasons, want)
+	}
+	if len(rep.Findings) != 0 {
+		t.Errorf("findings = %d: the package was not built, nothing is found in it", len(rep.Findings))
+	}
+
+	// the file with the flow alone is a complete run with its findings
+	code, rep = run("b.go")
+	if code != 0 || rep.Summary.Incomplete || len(rep.Summary.IncompleteReasons) != 0 {
+		t.Errorf("b.go alone: exit %d, incomplete %v %v; want 0, false", code, rep.Summary.Incomplete, rep.Summary.IncompleteReasons)
+	}
+	if len(rep.Findings) == 0 {
+		t.Error("b.go alone has no finding")
 	}
 }

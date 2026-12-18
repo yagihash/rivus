@@ -1,5 +1,135 @@
 # Changelog
 
+## [v0.1.12](https://github.com/yagihash/rivus/compare/v0.1.11...v0.1.12) - 2026-12-17
+
+### Features
+- feat: Rust でも定数の引数で呼び先を解析し直し、通らない腕を刈る(検出が変わる: dispatch--macro-item と dispatch--derive の対照の誤検出が消える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1446
+- feat: Rust の Index::index が返す要素の field の読みにも container_element_imprecision の印を付ける(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1464
+- feat: Rust の map を定数キーの組の配列から作るとき、値をキーごとのセルに入れる(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1469
+- feat: Rust の Box::new で箱の構造体の &mut のフィールドの先を引き継ぐ(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1481
+- feat: Rust で &mut を持つ構造体を Vec・配列・push の要素にしたとき、そのフィールドの先への書きを追う(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1482
+- feat: Rust で関数をまたいで返った struct の兄弟の Rc の clone の別名を返し、repo の 5 行を見つける(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1487
+- feat: Dart の for が読むレコードの要素にキーごとのセルを使う(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1488
+- feat: Rust で局所・引数の Vec の要素の関数値も呼び先にたどる(検出が変わる、G29 組 B(a)) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1489
+- feat(bench): programs と axes の rows.tsv に注の場所と dynamic_dispatch の候補の列を足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1495
+- feat: Dart の添字・キーを定数に畳める式にまで広げ、要素のセルを付ける(検出の注が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1501
+- feat!: 候補が 1 件の dynamic_dispatch の注を外し、concurrency の注を reference_notes に分ける(検出の注が変わる・go/repo の false_positive が 1 行増える・minor) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1502
+- feat: 読まれないパッケージ変数への書き込みを要約から落とす(uncertainties が減る: scc 52→0、all 54→2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1524
+- feat: Rust で struct のフィールドの Vec の要素が持つ Rc の clone を元の別名にする(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1525
+- feat: Rust で move でない閉包が参照で捕えた Rc の clone への書き込みを元の Rc に届ける(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1526
+- feat: Rust の lookup(find・miss)の要素をキー付き要素セルで区別する(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1528
+### Bug Fixes
+- feat: Rust でも定数の分岐を刈る(match の文字列 pattern、検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1442
+- fix: Rust の iter_mut().enumerate() の組の 2 番目に元の反復子の別名を渡す(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1441
+- fix: Rust の numeric_stop を行に結び付け、silent_miss を uncertain_miss に移す(検出は不変) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1444
+- fix: Rust: 組を値に持つ map の iter_mut で 1 欄を書くと他の欄の読みに出る誤検出を直す(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1453
+- fix: Dart の map の定数キーを copy ごしに読み、lookup の ctrl を区別する(検出が減る) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1462
+- fix: decorator の fold で budget に当たり incomplete になるのを直す(捕えた閉包の path の繰り返しを切る) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1466
+- fix: benchcmp が Dart の部品(part of)に import を付けて unread にするのを直す(programs の測り) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1468
+- fix: Rust で struct のフィールドに入れた Rc の clone を元と同じ cell として書き・読みする(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1475
+- fix: Rust の Box<dyn Fn> ミドルウェア(閉包を返す閉包)の呼び先の流れを追う(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1474
+- feat: Go の定数キーで分岐するキー欄のある要素にキーごとのセルを使う(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1476
+- fix: aliasHeld の結果を整列し、Rust の出力が実行ごとに変わるのを直す(出力を決まった形にする) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1478
+- fix: Rust: ジェネリックな箱の関数値の Fn 呼びに RecvBox を付ける(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1480
+- fix: Rust の &mut Box の FnMut の箱の呼びにも RecvBox を付け、new<F> の閉包の捕えた値の見逃しを直す(検出が増える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1486
+- feat: Rust で Option の中身の読みで空になる引数の taint に注を出し、黙った見逃しを注つきの見逃しにする(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1494
+- fix(dart): `~` の畳みを VM と web が一致する範囲に限り、深さで切れた null を memo しない by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1510
+- fix(dart): constint の & | ^ << >> の畳みを VM と web が一致する範囲に限る by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1513
+- revert: #1524(読まれないパッケージ変数への書き込みを要約から落とす)を戻す(main の TestSelfAnalysisConverges の時間切れ) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1527
+- fix: Dart の map・添字・append のキー引数の再解析をやめ、規模の見張りを線形に戻す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1534
+- perf(taint): guardsOfChain の近道と seen の配列化で rust-nest を n² に戻す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1536
+- fix(rust): 抽出に要る rust-std が無いときの案内を、使っている toolchain に合わせる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1540
+- fix: Rust の toolchain の案内に選んだ target を出し、rust-std の基準をそろえる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1551
+- fix(scripts): precheck.sh で相対の PUB_CACHE を絶対パスにする cd が CDPATH の出力を混ぜないようにする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1559
+- fix: aliasHeld の整列の鍵 cmpRootValue を全順序にする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1555
+### Dependencies
+- chore: rivus-bench を v0.45.0 に上げる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1443
+- chore: rivus-bench を v0.49.0 に上げる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1532
+### Other changes
+- docs: rustdrop.go のコメントの段落の順と番号をそろえる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1438
+- refactor: mayWriteKey のメモを辿り全体が false で終わったときだけにまとめる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1439
+- docs: rust-std.yaml の new_lower_hex のコメントを書式ごとの長さに合わせる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1445
+- test: Rust の bool 定数の if false / if true が刈られることを確かめる単体テストを足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1449
+- docs: Rust の numeric_stop を経路の行に付けない理由をコメントに書く(出力は変えない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1447
+- docs: benchcmp の doc.go から時点の行数を外す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1450
+- feat: Dart の既定の深さを /cap: のないパスだけ 4・* を数えない形にする(検出が変わる: axes depth 16→32/54) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1448
+- fix: Rust: iter_mut().enumerate() に skip・filter などを重ねても別名を渡し、zoo の vuln3 の見逃しを直す(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1454
+- test: Dart の fieldPrefix が -k を明示しても * を越えて続くことをテストで固定する by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1455
+- fix: Rust: Iterator::by_ref と step_by に元の反復子の別名を付ける(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1456
+- docs: optionPayloadFree のコメントに効く範囲(Some.0 で始まる Rust の経路全般)を書く by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1457
+- test: Rust の zoo に iter_mut().step_by の decoy を足し、decoy4 の変数名を分ける by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1458
+- fix: analyze の -help-all で -k・-dep-k の既定値が二重に出るのを直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1451
+- refactor: 定数がどの分岐も刈らない呼びでは spec を作らず一般の要約を使う(出力は変えない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1460
+- fix: Rust: for が &mut IterMut を回す形の見逃しを rust-std.yaml のモデル 6 行で直す(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1459
+- chore: rivus-bench を v0.46.0 に上げる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1461
+- docs: 印が無いことを見るループのコメントに slot_const の理由を書き足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1465
+- chore: rivus-bench を v0.47.0 に上げる(Go の memfs holdout) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1463
+- chore: rivus-bench を v0.48.0 に上げる(Dart・Rust の memfs) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1467
+- docs: benchcmp の copyProgram の doc に Dart の部品(part of)の例外を書く by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1470
+- feat: Rust の Vec の要素の読みの印から field 越しの定数添字の例外を外す(検出が変わる: axes 8 行・std 5 行が match→match_caveat) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1471
+- fix: benchcmp の dartIsPart を入れ子のブロックコメントを数える走査にする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1472
+- perf: 要約の適用のキャッシュの古さの確かめを軽くする(出力は変わらない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1473
+- feat: Go でキーが引数の検索関数の要素読みに、呼び側の定数のセルを使う(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1477
+- test: Go のキー付き要素セルの除外と同じキーが 2 要素あるリテラルの固定ケースを足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1479
+- docs: keyedelem/scope.go のコメント 2 か所を直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1484
+- test: キャッシュなしの DiskSource でもジェネリックな箱の Fn 呼びに RecvBox が残ることを確かめる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1483
+- test: aliasHeld の整列なしで安定性テストが落ちることを確かめる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1485
+- feat: Rust の Box::new が &mut を持つ struct の先を持つようにする(検出が変わる。pipeline の 14 行はこの PR では動かない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1490
+- feat: analyze -v の段の時間を強制 GC 抜きにし、valuecalls・callgraph を分け、ピーク等を出す(出力を足すだけ、patch) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1493
+- fix: valuecalls の paramWith の最後の引数をクロージャから elems bool にし、#1489 で膨らんだ rivus 自身の解析を元に戻す(動きは変えない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1496
+- docs: router の形を深さ 3 で解かない理由を valuecalls のコメントに書く(出力は変えない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1497
+- test: TestDeterministicDogfood を 1 回の実行にし、「rivus 自身が時間内に収束する」に変える by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1498
+- test: testdata/go 全体を 2 回解析して出力全体を比べる決定性テストを足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1499
+- feat(bench): combos の行にも caveat_places と dispatch_candidates の列を足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1500
+- test(benchcmp): rows.tsv の caveat_places・dispatch_candidates を結果 JSON から見るテストを足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1504
+- test: 再帰のまとまりが閉包を補助関数に渡して呼ぶ形を TestScaleSynth に足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1503
+- docs: concurrency の注が全体の uncertainties にも出ることを output.md に反映する by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1506
+- chore(bench): Dart の combos の dyn/dynamic-call のベースラインを良くなった数に更新する by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1507
+- fix: analyze -v の段の時間の小さな直し by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1505
+- feat(bench): data_dependent の対照を別の列で数える(検出は変わらない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1508
+- test: TestDeterministicWideLevel で -workers 1 と 16 の出力も比べる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1509
+- test: TestSelfAnalysisConverges の失敗時の表示で、欠けた largest_summary を空として出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1511
+- refactor(goscalegen): visitor の形の登録を scaleShapes の 1 か所にまとめる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1512
+- test: statsShown の omitempty でない欄が欠けたときの文言を直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1515
+- test: determinism_test.go の文字列連結を 1 つのリテラルにまとめる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1516
+- perf: 外に出ない閉包の alias を言わず visitor の環の解き直しを減らす(検出は不変、-v の summary_elems は動く) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1514
+- docs: TestScaleSynth のコメントの所要時間を実測に合わせる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1517
+- docs: const 変数の畳みが VM の値であることを constint.dart のコメントに残す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1519
+- feat: Rust の callee が受けた &mut Vec<要素> を iter_mut で辿る(検出が変わる: pipeline の 14 行が見つかり、対照 15 行が不確かになる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1518
+- test: 外に出る閉包が捕まえた値に書く流れを固定ケースで押さえる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1520
+- test: TestScaleSynth の古くなった期待値を今の main に合わせ、長いコメント行を折り返す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1521
+- feat: Rust で Vec に入れた Rc の clone を元の Rc と同じ cell として書き・読みする(検出が変わる、G29 組 C1) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1523
+- test: goscalegen に「実装が書く未読のグローバル」の形(visitorsrc)を足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1522
+- bench: programs の基準に uncertain_false_positive と uncertain_miss を載せ、増えたら落とす by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1529
+- bench: programs の summary に精度・検出率・注なし・誤検出の理由別・mixed_at 別を出し、holdout を別の行で並べる(検出は変えない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1530
+- test: 定数の copy を鍵にした Dart の lookup と、再代入された変数の鍵が任意キーのままであることを固定する(出力は変わらない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1531
+- feat: internal/taint の借金の数を出す scripts/taint-debt.sh を足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1533
+- fix(dart): try の中の dynamic なメソッド呼びで IR の検査に落ちる(exit 1)のを直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1535
+- test: capRepeatCut の切る・切らないの境目の表テストを足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1537
+- chore: staticcheck を CI に足す(版を固定、小さい指摘は直す) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1538
+- chore: rivus-bench を v0.50.0 に上げる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1539
+- test: TestPassStatsSummarySizes の入力を軽くする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1542
+- fix: rewrite-formula.sh で版を上げるとき formula の revision の行も外す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1543
+- test: 決定性のテストの重なりを減らす(CuratedGo と PassStats を 1 つに、繰り返しを 2 回に) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1545
+- feat: flat 出力の原因別の診断と別の欄が汚れる再現の記録 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1541
+- test: scripts のテストと注釈の小さな直し(レビューの follow-up 5 件) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1546
+- test: テストが対話の問いで止まらないようにし、precheck の pub cache を写し、Dart のキー引数の固定ケースを足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1547
+- test: Rust の定数でないキーの組の流れが残ることを固定し、literalPairKeys の上書きを扱う by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1544
+- test: goir の accept 系で基準の IR を共有する by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1548
+- docs: rust_flow_test.go の rc_field_alias.rs の説明に rc_local_clone と rc_move_in を書き足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1550
+- test: テストと道具の follow-up(precheck の後始末・pub cache の写し・noInput・コメント) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1552
+- docs: skills の output.md に -pass-stats の flat_outputs、flat_causes、flat を書く by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1554
+- refactor: internal/taint の未使用の touchesPath を消し、touchesPathIdx に一本化する(出力は変えない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1549
+- chore: staticcheck の file-ignore を行ごとに絞り、Linux の extractRustSandboxed を消す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1553
+- test: rust_toolchain_test.go のアサーションと捨てた誤りを直し、rust-std の判定の一致を確かめる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1556
+- fix(scripts): precheck.sh の pub_cache_copy で相対パスの PUB_CACHE のリンクが壊れるのを直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1557
+- test: rust_toolchain_agree_test.go で toolchain の段より前の失敗を ok と読まないようにする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1558
+- test: extractorAcceptsToolchain を、toolchain の検査を越えた出力を肯定的に確かめる形にする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1561
+- fix(taint): 上限で打ち切る mirror と capCutMirror の前に Loc を整列する by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1562
+- fix(scripts): lib.sh の ROOT を求める cd が CDPATH の影響を受けないようにする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1560
+- fix(scripts): 素の $(cd ... && pwd) を CDPATH の影響を受けない形にする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1564
+- test: cargo を起動できなかった場合を toolchain 判定の表に足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1565
+
 ## [v0.1.11](https://github.com/yagihash/rivus/compare/v0.1.10...v0.1.11) - 2026-12-15
 
 ### Features
