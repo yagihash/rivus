@@ -675,7 +675,8 @@ func TestCuratedRustOpen(t *testing.T) {
 // that is gone ("absent_now"). The uncertainties of the whole run (no function) do not count; nor
 // do a dynamic_dispatch with exactly one candidate (it is told at every method call, and says
 // nothing of the callback that was lost: advisor's rule) and numeric_stop
-// (numbers do not carry an injection: it is no explanation of a miss).
+// (numbers do not carry an injection: it is no explanation of a miss), except the one that says a
+// character read in a callee stopped the data (char_read_in_callee): it names where the flow is lost.
 func missTraces(rep *report.Report, from, to curatedAt, programWide bool) []string {
 	funcs := map[string]bool{}
 	for _, s := range rep.Sites {
@@ -693,7 +694,7 @@ func missTraces(rep *report.Report, from, to curatedAt, programWide bool) []stri
 		} else if u.Func == "" || !funcs[u.Func] {
 			continue
 		}
-		if u.Kind == taint.KindNumericStop || (u.Kind == taint.KindDynamicDispatch && len(u.Candidates) == 1) {
+		if (u.Kind == taint.KindNumericStop && !strings.HasPrefix(u.Detail, "char_read_in_callee: ")) || (u.Kind == taint.KindDynamicDispatch && len(u.Candidates) == 1) {
 			continue
 		}
 		if !seen[u.Kind] {

@@ -118,6 +118,10 @@ propagators:
     flows: [{from: args, to: result, same_shape: true}]
   - symbol: std::sync::RwLock::new
     flows: [{from: args, to: result, same_shape: true}]
+  # the closure runs when the value is first read, and what it returns is the value (a `static` is initialised by it)
+  - symbol: std::sync::LazyLock::new
+    flows: [{from: args, to: result}]
+    calls: [{fn: arg0, ret: result0}]
   - symbol: std::sync::OnceLock::get_or_init
     flows: [{from: args, to: result, alias: true}]
     calls: [{fn: arg1, ret: result0}]

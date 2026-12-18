@@ -1864,6 +1864,24 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         if !plain {
             self.write_place(dest, d, pos);
         }
+        // `drop(x)` ends the life of `x` in std's `mem::drop`, whose body is not here: the `Drop::drop` of the type and of what it holds
+        // run at this call, as they run where a scope ends
+        let drops = |c: &Value| ["symbol", "func"].iter().any(|k| c.get(*k).and_then(Value::as_str).is_some_and(|s| s == "std::mem::drop" || s.starts_with("std::mem::drop::<")));
+        if drops(&callee) && args.len() == 1 && vals.len() == 1 {
+            let before = self.f.blocks[self.cur].instrs.len();
+            if let Operand::Move(place) | Operand::Copy(place) = &args[0] {
+                self.drop_call(place, pos);
+            }
+            // the place gave no call (the drop glue looks at the type the compiler gives for the place): the type of the value that is
+            // handed over says whose `Drop::drop` runs
+            if self.f.blocks[self.cur].instrs.len() == before {
+                let ty = self.f.locals[vals[0]].ty.clone();
+                if let Some(name) = drop_impl_of(&self.cx.bodies, type_head(&ty)) {
+                    let d = self.new_local("", None);
+                    self.emit("call", &[d], &[vals[0]], pos, json!({"callee": {"kind": "static", "func": name, "symbol": "std::ops::Drop::drop"}}));
+                }
+            }
+        }
         match target {
             Some(t) => self.jump(t),
             None => self.f.blocks[self.cur].term = Some(json!({"kind": "unreachable"})),

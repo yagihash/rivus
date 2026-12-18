@@ -43,7 +43,8 @@ const cbRet = "Ж"
 // uncheckedCalls are the rows that no harness calls, with the reason. A row of the model that is neither
 // called nor here fails the test: it is a claim nobody holds to the run.
 var uncheckedCalls = map[string]string{
-	"std::thread::scope": "the row has `with: [arg0]` only for the loader (a closure that is not known needs the flow it stands for); the closure of the real call takes the Scope, which carries no marker a harness can read. The result is held by the cell and testdata/rust-flow (scope_ret)",
+	"std::sync::LazyLock::new": "the closure is called by the static's first read, in the initializer the loader synthesises; no harness reads a static through a marker. The flow is held by the zoo cell static_lazylock (TestZooRust)",
+	"std::thread::scope":       "the row has `with: [arg0]` only for the loader (a closure that is not known needs the flow it stands for); the closure of the real call takes the Scope, which carries no marker a harness can read. The result is held by the cell and testdata/rust-flow (scope_ret)",
 }
 
 // checkCallbackRows holds the rows of calls of the rule sets (of one language: pick) to the observations.

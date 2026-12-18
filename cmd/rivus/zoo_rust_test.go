@@ -32,6 +32,8 @@ var (
 	zooRustOnce sync.Once
 	zooRustObs  zooObserved
 	zooRustErr  error
+	// zooRustMoved: the cases whose hits were moved to the body of a macro (zoo_rust_macro_test.go)
+	zooRustMoved []string
 )
 
 func zooRustRoot(t testing.TB) string {
@@ -88,9 +90,17 @@ func zooRustObserve(t *testing.T) zooObserved {
 		skipOrFail(t, "RIVUS_RUST")
 	}
 	root := zooRustRoot(t)
-	zooRustOnce.Do(func() { zooRustObs, zooRustErr = zooRustObserveOnce(t, root) })
+	zooRustOnce.Do(func() {
+		zooRustObs, zooRustErr = zooRustObserveOnce(t, root)
+		if zooRustErr == nil {
+			zooRustMoved = zooMoveMacroHits(root, &zooRustObs)
+		}
+	})
 	if zooRustErr != nil {
 		t.Fatal(zooRustErr)
+	}
+	for _, m := range zooRustMoved {
+		t.Logf("zoo-rust: the hit of %s is moved from the line that invokes a macro to the sink of its body", m)
 	}
 	return zooRustObs
 }

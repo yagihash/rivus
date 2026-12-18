@@ -56,7 +56,7 @@ String decode(String s) {
 String f(String s) => decode(encode(s));
 
 void vuln() { // @vuln
-  final v = src('conv-char-base64-vuln'); // @source(conv-char-base64-vuln) @miss(silent) @ref(#185)
+  final v = src('conv-char-base64-vuln'); // @source(conv-char-base64-vuln) @miss(numeric_stop) @ref(#185)
   sinkCmd(f(v)); // @sink(conv-char-base64-vuln)
 }
 
@@ -65,7 +65,7 @@ void fixed() { // @fixed
 }
 
 void decoy() { // @decoy
-  final a = src('conv-char-base64-decoy'); // @source(conv-char-base64-decoy) @miss(silent) @ref(#185)
+  final a = src('conv-char-base64-decoy'); // @source(conv-char-base64-decoy) @miss(numeric_stop) @ref(#185)
   sinkCmd(f('constant')); // @sink(none) @nosink(conv-char-base64-decoy)
   sinkSql(f(a)); // @sink(conv-char-base64-decoy)
 }

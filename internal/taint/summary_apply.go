@@ -98,6 +98,14 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		}
 	}
 	for _, i := range sum.UnresolvedParams {
+		if i == ir.UnresolvedGlobal {
+			// the function holds a function in a global variable that it calls, and which one is not known: whoever calls it is told
+			if !s.inDep() {
+				s.newNote(cc.in, KindUnresolvedCallee, "the function that "+s.eng.funcID(fn)+" calls is held in a global variable, and which function it is is not known: none is followed", s.eng.funcID(fn))
+			}
+			s.markUnresolvedParams([]int{ir.UnresolvedGlobal})
+			continue
+		}
 		if i >= len(argv) {
 			continue
 		}
