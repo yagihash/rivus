@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -91,16 +90,19 @@ func TestRustBodyReplacedCrateStillSaysItsReexports(t *testing.T) {
 	t.Parallel()
 	bin := rustBinary(t)
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "Cargo.toml"), "[workspace]\nmembers = [\"lib1\", \"app\"]\nresolver = \"2\"\n")
+	write(t, filepath.Join(dir, "Cargo.toml"), "[workspace]\nmembers = [\"app\"]\nresolver = \"2\"\n")
 	write(t, filepath.Join(dir, "lib1", "Cargo.toml"), "[package]\nname = \"lib1\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
 	write(t, filepath.Join(dir, "lib1", "src", "lib.rs"), "pub mod inner {\n    pub struct Req2;\n}\n\npub use inner::Req2;\n")
 	write(t, filepath.Join(dir, "app", "Cargo.toml"), "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nlib1 = { path = \"../lib1\" }\n")
 	write(t, filepath.Join(dir, "app", "src", "main.rs"), "fn main() { let _ = lib1::Req2; }\n")
-	cmd := exec.Command(bin, dir)
-	cmd.Env = append(os.Environ(), "RIVUS_BODY_REPLACED=lib1")
-	stream, err := cmd.Output()
+	// lib1 is a dependency, not a member of the workspace (a member is code of the project, and is never replaced)
+	stream, err := exec.Command(bin, "--body-replaced", "lib1", dir).Output()
 	if err != nil {
 		t.Fatalf("the extractor failed: %v", err)
+	}
+	// the crate was not read: the branch of the replaced crates is the one that ran
+	if !strings.Contains(string(stream), `"body_not_read":{"functions":`) || !strings.Contains(string(stream), `"unit":"lib1"`) {
+		t.Fatalf("no body_not_read record of lib1 in the stream: the crate was read")
 	}
 	want := `"type_alias":{"name":"lib1::Req2","target":"lib1::inner::Req2"}`
 	if !strings.Contains(string(stream), want) {
