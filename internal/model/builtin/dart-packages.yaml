@@ -6,8 +6,11 @@
 # the caller's), and the `location` of the three redirect constructors (`open_redirect`). `Response.change(body:)` is the same body.
 # Content type (shelf 1.4.3, message.dart): a `String` body gets no `content-type` of its own (only a body whose encoding differs from the
 # header's gets `application/octet-stream; charset=...` when the caller gave none); the caller sets it with `headers:`. The row does not
-# look at the headers: it is the same as `(net/http.ResponseWriter).Write` in go-net-http.yaml (category `xss`, `accepts: [user_input]`,
-# no distinction by content type), so a body that the caller sends as text/plain or JSON is a sink as well (a known noise of the row).
+# look at the headers, except for one thing (`unless_arg_entry`): a response that says a Content-Type of a kind that a browser does not
+# run as HTML (JSON, text/plain, text/csv, octet-stream, a raster image) in the `headers:` of the same call, or in a top-level
+# const/final map literal that it is given, is not a place for xss (shelf does not say a Content-Type of its own for a `String` body, so
+# a response without one is still a sink). The Content-Type that is HTML, SVG, XML, unknown, or not a constant, is a sink as before. The
+# change of a response (`Response.change`) adds to the headers it already has, so it has no such condition.
 # `Handler` and `Middleware` (`Pipeline`, `Cascade`, `createMiddleware`) have no row on purpose: a handler is a function value that
 # the project's own code builds, and the few lines of `Pipeline.addHandler` and `Cascade.handler` are read as a dependency (a row
 # would cut the call from a middleware to the handler it wraps: ADR-092). `calls:` rows: none (the request reaches a handler
@@ -63,10 +66,18 @@ sinks:
     named: [body]
     category: xss
     accepts: [user_input]
+    # a response that says in this call (or in a constant map that it is given) a Content-Type that is not HTML is not a place for xss
+    unless_arg_entry: &non_html_response
+      named: headers
+      key: content-type
+      ignore_case: true
+      media_type: true
+      values: [application/json, "*+json", text/plain, text/csv, application/octet-stream, image/png, image/jpeg, image/gif, image/webp, image/avif, image/bmp, image/x-icon, image/vnd.microsoft.icon]
   - symbol: package:shelf/src/response.dart#Response.ok
     args: [0]
     category: xss
     accepts: [user_input]
+    unless_arg_entry: *non_html_response
   - symbol: package:shelf/src/response.dart#Response.change
     named: [body]
     category: xss
@@ -79,6 +90,7 @@ sinks:
     named: [body]
     category: xss
     accepts: [user_input]
+    unless_arg_entry: *non_html_response
   - symbol: package:shelf/src/response.dart#Response.found
     args: [0]
     category: open_redirect
@@ -87,6 +99,7 @@ sinks:
     named: [body]
     category: xss
     accepts: [user_input]
+    unless_arg_entry: *non_html_response
   - symbol: package:shelf/src/response.dart#Response.seeOther
     args: [0]
     category: open_redirect
@@ -95,26 +108,32 @@ sinks:
     named: [body]
     category: xss
     accepts: [user_input]
+    unless_arg_entry: *non_html_response
   - symbol: package:shelf/src/response.dart#Response.badRequest
     named: [body]
     category: xss
     accepts: [user_input]
+    unless_arg_entry: *non_html_response
   - symbol: package:shelf/src/response.dart#Response.unauthorized
     args: [0]
     category: xss
     accepts: [user_input]
+    unless_arg_entry: *non_html_response
   - symbol: package:shelf/src/response.dart#Response.forbidden
     args: [0]
     category: xss
     accepts: [user_input]
+    unless_arg_entry: *non_html_response
   - symbol: package:shelf/src/response.dart#Response.notFound
     args: [0]
     category: xss
     accepts: [user_input]
+    unless_arg_entry: *non_html_response
   - symbol: package:shelf/src/response.dart#Response.internalServerError
     named: [body]
     category: xss
     accepts: [user_input]
+    unless_arg_entry: *non_html_response
   # SQL injection: only the query text is dangerous, not the bound arguments
   - symbol: package:sqflite_common/src/database_mixin.dart#SqfliteDatabaseMixin.rawQuery
     args: [0]

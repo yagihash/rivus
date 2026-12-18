@@ -27,6 +27,9 @@ type Sink struct {
 	// writes to a response only when its first argument is a
 	// net/http.ResponseWriter, not when it is os.Stderr.
 	WhenArgType *ArgTypeCond `yaml:"when_arg_type"`
+	// UnlessArgEntry takes the sink away from a call whose map argument has the entry that the condition
+	// names, written as constants (see ArgEntryCond).
+	UnlessArgEntry *ArgEntryCond `yaml:"unless_arg_entry"`
 	// MaxImplementations bounds the expansion of match: implementations.
 	MaxImplementations int `yaml:"max_implementations"`
 	// Parts say, for a position, which part of the value is dangerous: the field (a list of names) below

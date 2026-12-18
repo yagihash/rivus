@@ -50,6 +50,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 	}
 	canon := prog.CanonType()
 	known := namedKnown(irsrc, rules)
+	entries := newEntryEnv(irsrc, rules)
 	// the field rules by the type behind its aliases
 	fields := rules.Fields
 	if len(prog.TypeAliases) > 0 {
@@ -153,7 +154,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 							if srcs := rules.CallSources[sym]; len(srcs) > 0 {
 								add(&Site{Role: RoleSource, Kind: model.KindCallResult, Symbol: sym, Labels: labelsOf(srcs), IR: at, Src: srcs, irpos: in.Pos, Callee: string(c.ID)})
 							}
-							for _, sinks := range byCategory(sinksAt(fn, vin, c.Recv, rules.Sinks[sym], canon, known, sym)) {
+							for _, sinks := range byCategory(sinksAt(fn, vin, c.Recv, rules.Sinks[sym], canon, known, entries, sym)) {
 								add(&Site{Role: RoleSink, Kind: "call", Symbol: sym, Category: sinks[0].Category, Categories: categoriesOf(sinks), Labels: acceptsOf(sinks), IR: at, Sink: sinks, irpos: in.Pos, Callee: string(c.ID)})
 							}
 						}
@@ -169,7 +170,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 					if (len(rules.Sinks) > 0 || len(rules.CallSources) > 0) && hasFuncOperand(fn, in) {
 						rowCalls = append(rowCalls, rowCall{at: at, in: in, sym: sym})
 					}
-					ownSinks := sinksAt(fn, in, in.Callee.Kind == ir.CalleeDynamic || (in.Callee.Kind == ir.CalleeStatic && in.Callee.Recv), rules.Sinks[sym], canon, known, sym)
+					ownSinks := sinksAt(fn, in, in.Callee.Kind == ir.CalleeDynamic || (in.Callee.Kind == ir.CalleeStatic && in.Callee.Recv), rules.Sinks[sym], canon, known, entries, sym)
 					for _, sinks := range byCategory(ownSinks) {
 						add(&Site{Role: RoleSink, Kind: "call", Symbol: sym, Category: sinks[0].Category, Categories: categoriesOf(sinks), Labels: acceptsOf(sinks), IR: at, Sink: sinks, irpos: in.Pos})
 					}
@@ -189,7 +190,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 							// a sink of the implementation that says what the sink of the interface method says (the same
 							// positions, category and labels) adds no site: the call has one finding, not one for each
 							// name it is written under
-							for _, sinks := range byCategory(uncovered(sinksAt(fn, in, true, rules.Sinks[csym], canon, known, csym, sym), ownSinks)) {
+							for _, sinks := range byCategory(uncovered(sinksAt(fn, in, true, rules.Sinks[csym], canon, known, entries, csym, sym), ownSinks)) {
 								add(&Site{Role: RoleSink, Kind: "call", Symbol: csym, Category: sinks[0].Category, Categories: categoriesOf(sinks), Labels: acceptsOf(sinks), IR: at, Sink: sinks, irpos: in.Pos, Callee: string(id)})
 							}
 						}
@@ -226,7 +227,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 		}
 		// the sinks of the functions that the calls are given (after the other sites, to see which the call has)
 		for _, rc := range rowCalls {
-			for _, st := range givenSinks(irsrc, fn, rc, rules, canon, known, raw) {
+			for _, st := range givenSinks(irsrc, fn, rc, rules, canon, known, entries, raw) {
 				add(st)
 			}
 		}
@@ -472,7 +473,7 @@ func isConstantRef(form *irssa.Form, r irssa.Ref, depth int) bool {
 // sinksAt keeps the sinks whose condition on the type of an argument holds at
 // this call. hasRecv says that the first of in.Args is the receiver: when_arg_type counts the arguments
 // without it, as args does, and recv: true is the condition on it.
-func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon ir.TypeCanon, known namedNames, syms ...string) []model.Sink {
+func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon ir.TypeCanon, known namedNames, entries *entryEnv, syms ...string) []model.Sink {
 	var out []model.Sink
 	for _, s := range sinks {
 		if c := s.WhenArgType; c != nil {
@@ -489,6 +490,9 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 			if at < 0 || at >= len(in.Args) || !argTypeHolds(fn, in.Args[at], c, canon) {
 				continue
 			}
+		}
+		if c := s.UnlessArgEntry; c != nil && entries.holds(fn, in, hasRecv, c) {
+			continue
 		}
 		s, ok := resolveNamed(s, in, hasRecv, known, syms)
 		if !ok {
@@ -516,7 +520,7 @@ next:
 		for i := range out {
 			for _, o := range out[i] {
 				if o.Recv == s.Recv && o.Field == s.Field && reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Named, s.Named) &&
-					reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) {
+					reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) && reflect.DeepEqual(o.UnlessArgEntry, s.UnlessArgEntry) {
 					out[i] = append(out[i], s)
 					continue next
 				}
@@ -748,7 +752,7 @@ type givenCall struct {
 // an extractor writes) has no second one. The rows are the ones that taint/callrows.go applies (model.Rules.CallRowsOf,
 // CallRow.FnOperand, CallRow.WithOperands); for a function without a row, replaced and noModel say what
 // taint/bodyreplaced.go and taint/unmodeledcb.go say.
-func givenSinks(irsrc ir.Source, fn *ir.Func, rc rowCall, rules *model.Rules, canon ir.TypeCanon, known namedNames, have []*Site) []*Site {
+func givenSinks(irsrc ir.Source, fn *ir.Func, rc rowCall, rules *model.Rules, canon ir.TypeCanon, known namedNames, entries *entryEnv, have []*Site) []*Site {
 	in := rc.in
 	hasRecv := in.Callee.Kind == ir.CalleeDynamic || (in.Callee.Kind == ir.CalleeStatic && in.Callee.Recv)
 	off := 0
@@ -843,7 +847,7 @@ func givenSinks(irsrc ir.Source, fn *ir.Func, rc rowCall, rules *model.Rules, ca
 				vin.Args[k] = in.Args[o]
 			}
 		}
-		for _, sinks := range byCategory(sinksAt(fn, vin, false, rules.Sinks[csym], canon, known, csym)) {
+		for _, sinks := range byCategory(sinksAt(fn, vin, false, rules.Sinks[csym], canon, known, entries, csym)) {
 			dup := false
 			for _, h := range append(append([]*Site(nil), have...), out...) {
 				dup = dup || (h.Role == RoleSink && h.Symbol == csym && h.irpos == in.Pos && h.Category == sinks[0].Category)

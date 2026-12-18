@@ -62,6 +62,21 @@ propagators:
 - `symbol` の形は、Go は `import/path.Func`、`(*import/path.T).Method`。Dart と Rust の名前も同じ欄に書く(出力の `symbol` や `rivus sites` の出力をそのまま写す)。
 - `match: implementations` で、interface のメソッドを、実装の全部に広げる(上限は `max_implementations`。展開した数は出力の `expansions`)。
 - sink が値の一部だけを指すとき: `field: A.B`(`[]` は要素)か `parts`。名前つきの引数(Dart)は `named`。
+- sink を、引数の定数の値で外すとき(Dart): `unless_arg_entry`。map の引数(`named: headers` か `arg: N`)に、`key` の項目があり、その値が定数で `values` のどれかなら、その呼びは sink にならない。`ignore_case: true` でキーの大文字小文字を、`media_type: true` で値の `; charset=...` と大文字小文字を見ない(`values` は小文字で書く。`*+json` は後ろが同じ値)。読むのは、呼びの引数に書いた map リテラルと、代入し直さないトップレベルの map リテラルだけ。引数や関数の戻り値から来る map、キーや値が定数でないものは、sink のまま。例(組み込みの shelf の `Response` の xss):
+
+```yaml example
+ruleset: example/shelf-xss@1
+sinks:
+  - symbol: package:shelf/src/response.dart#Response.ok
+    args: [0]
+    category: xss
+    unless_arg_entry:
+      named: headers
+      key: content-type
+      ignore_case: true
+      media_type: true
+      values: [application/json, "*+json", text/plain]
+```
 - ルールは `origin`(`human` など)と `rationale` を持てる。出力の `models[].origin` に出る。
 
 例は、リポジトリの `testdata/examples/rules/`(データベースから読んだ値を source にする `go-database-sql.yaml` など)と、`testdata/go/rules.yaml`(テスト用の小さなルール)。

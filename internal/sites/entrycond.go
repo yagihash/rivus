@@ -1,0 +1,273 @@
+package sites
+
+import (
+	"strings"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
+)
+
+// The condition unless_arg_entry (model.ArgEntryCond) reads a map that a call is given, from the constants that write
+// it. Two places are read, and nothing else:
+//
+//   - a literal in the call's own argument (an alloc that only index_stores of its entries and this call use);
+//   - a top-level variable that is assigned once, by its own initializer, to such a literal, and that no
+//     function of the project writes into (`h[k] = v`, `h.addAll(..)`): a const or a final that is never assigned again.
+//
+// A map from a parameter, from a call's result, from a local variable or from a mutated global is not read: the
+// condition does not hold, and the sink stays.
+
+// entryEnv is what the condition needs of the whole program: the globals, which are read on first use.
+type entryEnv struct {
+	irsrc ir.Source
+	// byPkg are the facts of the globals, by the package prefix of the functions scanned for them.
+	byPkg map[string]map[string]*globalFact
+}
+
+// globalFact is what the functions say of a top-level variable.
+type globalFact struct {
+	stores  int        // global_store instructions of the variable, in any function
+	initFn  ir.FuncID  // the function of the only store, when it is the variable's initializer
+	mutated bool       // an entry of the map is written, or the map is changed by a method
+	entries []mapEntry // the literal that the initializer builds
+	litOK   bool       // entries is the whole of the map
+}
+
+type mapEntry struct {
+	key   string
+	keyOK bool // the key is a constant string
+	value string
+	valOK bool // the value is a constant string
+}
+
+func newEntryEnv(irsrc ir.Source, rules *model.Rules) *entryEnv {
+	for _, sinks := range rules.Sinks {
+		for _, s := range sinks {
+			if s.UnlessArgEntry != nil {
+				return &entryEnv{irsrc: irsrc, byPkg: map[string]map[string]*globalFact{}}
+			}
+		}
+	}
+	return nil
+}
+
+// holds reports whether the call has the map argument that the condition names, with the entry that makes the
+// sink not apply.
+func (e *entryEnv) holds(fn *ir.Func, in ir.Instr, hasRecv bool, c *model.ArgEntryCond) bool {
+	off := 0
+	if hasRecv {
+		off = 1
+	}
+	at := -1
+	if c.Named != "" {
+		for i, n := range in.ArgNames {
+			if n == c.Named && i >= off {
+				at = i
+			}
+		}
+	} else if c.Arg != nil {
+		at = *c.Arg + off
+	}
+	if at < 0 || at >= len(in.Args) {
+		return false
+	}
+	l := in.Args[at]
+	def, ok := soleDef(fn, l)
+	if !ok {
+		return false
+	}
+	var entries []mapEntry
+	switch def.Op {
+	case ir.OpAlloc:
+		entries, ok = literalEntries(fn, def.Dsts[0], func(u ir.Instr) bool { return u.Op == ir.OpCall && u.Pos == in.Pos })
+	case ir.OpGlobalLoad:
+		if e == nil {
+			return false
+		}
+		entries, ok = e.globalEntries(def.Global)
+	default:
+		return false
+	}
+	return ok && entriesSatisfy(entries, c)
+}
+
+// entriesSatisfy: some entry names the key, and every entry that may name it (the key is unknown, or the same up to
+// case) has a value that is a constant of the list. A later entry of the same key can win, so none may be another.
+func entriesSatisfy(entries []mapEntry, c *model.ArgEntryCond) bool {
+	found := false
+	for _, en := range entries {
+		if !en.keyOK {
+			return false
+		}
+		if !c.KeyMatches(en.key) {
+			continue
+		}
+		if !en.valOK || !c.ValueMatches(en.value) {
+			return false
+		}
+		found = true
+	}
+	return found
+}
+
+// soleDef is the one instruction that writes the local.
+func soleDef(fn *ir.Func, l ir.LocalID) (ir.Instr, bool) {
+	var def ir.Instr
+	n := 0
+	for _, b := range fn.Blocks {
+		for _, in := range b.Instrs {
+			for _, d := range in.Dsts {
+				if d == l {
+					def = in
+					n++
+				}
+			}
+		}
+	}
+	return def, n == 1
+}
+
+// constString is the string that the local holds, when its one definition is a constant.
+func constString(fn *ir.Func, l ir.LocalID) (string, bool) {
+	def, ok := soleDef(fn, l)
+	if !ok || def.Op != ir.OpConst || def.Const == nil || def.Const.Kind != ir.ConstString || def.Const.Truncated {
+		return "", false
+	}
+	return def.Const.Value, true
+}
+
+// literalEntries reads the entries of the map that the alloc makes. The map must be only a literal: every use of
+// it is a keyed index_store into it, or the use that isUse accepts (the call, or the store into the global).
+func literalEntries(fn *ir.Func, alloc ir.LocalID, isUse func(ir.Instr) bool) ([]mapEntry, bool) {
+	var out []mapEntry
+	used := false
+	for _, b := range fn.Blocks {
+		for _, u := range b.Instrs {
+			for k, a := range u.Args {
+				if a != alloc {
+					continue
+				}
+				switch {
+				case u.Op == ir.OpIndexStore && k == 0 && len(u.Args) == 3 && u.Args[1] != alloc && u.Args[2] != alloc:
+					key, keyOK := constString(fn, u.Args[1])
+					val, valOK := constString(fn, u.Args[2])
+					out = append(out, mapEntry{key: key, keyOK: keyOK, value: val, valOK: valOK})
+				case isUse(u):
+					used = true
+				default:
+					return nil, false
+				}
+			}
+		}
+		for _, v := range b.Term.Values {
+			if v == alloc {
+				return nil, false
+			}
+		}
+	}
+	return out, used
+}
+
+// globalEntries are the entries of the literal that the top-level variable is initialised with, when the variable
+// is never assigned again and no map method or element store changes it.
+func (e *entryEnv) globalEntries(name string) ([]mapEntry, bool) {
+	pkg := pkgPrefix(name)
+	facts, ok := e.byPkg[pkg]
+	if !ok {
+		facts = e.scan(pkg)
+		e.byPkg[pkg] = facts
+	}
+	g := facts[name]
+	if g == nil || g.stores != 1 || g.initFn == "" || g.mutated || !g.litOK {
+		return nil, false
+	}
+	return g.entries, true
+}
+
+// pkgPrefix is `package:name/` of a symbol (a global, a function), or the whole text when it has no such prefix.
+func pkgPrefix(sym string) string {
+	if !strings.HasPrefix(sym, "package:") {
+		return sym
+	}
+	if i := strings.IndexByte(sym, '/'); i > 0 {
+		return sym[:i+1]
+	}
+	return sym
+}
+
+// mapMutators are the members of a Dart map that change it.
+var mapMutators = map[string]bool{
+	"[]=": true, "addAll": true, "addEntries": true, "putIfAbsent": true, "remove": true, "removeWhere": true,
+	"clear": true, "update": true, "updateAll": true,
+}
+
+// scan reads the functions of the project and of the package pkg once, and notes what they do to the top-level
+// variables they name.
+func (e *entryEnv) scan(pkg string) map[string]*globalFact {
+	facts := map[string]*globalFact{}
+	get := func(name string) *globalFact {
+		g := facts[name]
+		if g == nil {
+			g = &globalFact{}
+			facts[name] = g
+		}
+		return g
+	}
+	for seq, n := 0, e.irsrc.Len(); seq < n; seq++ {
+		h := e.irsrc.Head(seq)
+		if h.Gone || (h.Dep && !strings.HasPrefix(string(h.ID), pkg)) {
+			continue
+		}
+		fn := ir.Must(e.irsrc, ir.Ref{ID: h.ID, Seq: seq})
+		loads := map[ir.LocalID]string{}
+		for _, b := range fn.Blocks {
+			for _, in := range b.Instrs {
+				switch in.Op {
+				case ir.OpGlobalStore:
+					g := get(in.Global)
+					g.stores++
+					if string(fn.ID) == in.Global+"$init" && len(in.Args) == 1 {
+						g.initFn = fn.ID
+						if def, ok := soleDef(fn, in.Args[0]); ok && def.Op == ir.OpAlloc {
+							g.entries, g.litOK = literalEntries(fn, def.Dsts[0], func(u ir.Instr) bool {
+								return u.Op == ir.OpGlobalStore && u.Global == in.Global
+							})
+						}
+					}
+				case ir.OpGlobalLoad:
+					if len(in.Dsts) == 1 {
+						loads[in.Dsts[0]] = in.Global
+					}
+				}
+			}
+		}
+		if len(loads) == 0 {
+			continue
+		}
+		for _, b := range fn.Blocks {
+			for _, in := range b.Instrs {
+				for k, a := range in.Args {
+					name, ok := loads[a]
+					if !ok {
+						continue
+					}
+					switch {
+					case in.Op == ir.OpIndexStore && k == 0:
+						get(name).mutated = true
+					case in.Op == ir.OpCall && k == 0 && in.Callee != nil && mapMutators[memberName(in.Callee.Symbol)]:
+						get(name).mutated = true
+					}
+				}
+			}
+		}
+	}
+	return facts
+}
+
+// memberName is the last name of a symbol: `dart:core#Map.addAll` is addAll.
+func memberName(sym string) string {
+	if i := strings.LastIndexAny(sym, ".#"); i >= 0 {
+		return sym[i+1:]
+	}
+	return sym
+}
