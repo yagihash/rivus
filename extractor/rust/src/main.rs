@@ -14,10 +14,12 @@ extern crate rustc_middle;
 #[macro_use]
 extern crate rustc_public;
 
+mod aliases;
 mod callsite;
 mod dropvariant;
 mod irjson;
 mod lower;
+mod names;
 mod traitdef;
 
 use rustc_public::CrateDef;
@@ -205,6 +207,7 @@ fn driver() -> ExitCode {
     let dep = not_member && !in_path_deps(&std::env::var("RIVUS_PATH_DEPS").unwrap_or_default(), &manifest_dir);
 
     let write_failed = std::sync::atomic::AtomicBool::new(false);
+    names::read_externs(&args);
     let result = run_with_tcx!(&args, |tcx| {
         if !probing && !skipped && !proc_macro && !out_dir.is_empty() {
             // a crate that is built to be loaded or linked by another program is called from outside
@@ -298,10 +301,16 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
         // The names go with it (`names`, which merge reads and removes): a call through a trait and a drop of a value in another
         // crate are linked to the impls of the whole program (link_across_crates), and the impls of this crate are among them
         // as they are when it is read (the analysis then finds no body for them, as when the filter leaves them out).
-        let names: Vec<String> = items.iter().map(|i| i.name()).collect();
-        return vec![json!({"kind": "body_not_read", "body_not_read": {"unit": crate_name, "functions": items.len(), "names": names}})];
+        let names: Vec<String> = items.iter().map(|i| names::def_name(i)).collect();
+        let mut out = vec![json!({"kind": "body_not_read", "body_not_read": {"unit": crate_name, "functions": items.len(), "names": names}})];
+        // the paths that the crate shows for what it defines (aliases.rs): a rule or a model that names the crate's items by the
+        // public path meets the calls, which name them where they are defined, whether or not the bodies are read
+        for (public, defined) in aliases::reexports(tcx) {
+            out.push(json!({"kind": "type_alias", "type_alias": {"name": public, "target": defined}}));
+        }
+        return out;
     }
-    let bodies: HashSet<String> = items.iter().map(|i| i.name()).collect();
+    let bodies: HashSet<String> = items.iter().map(|i| names::def_name(i)).collect();
     let mut cx = lower::Ctx::new(root.to_string(), bodies);
     // where the trait of a call through a trait is defined (traitdef.rs, the one place that asks the compiler's own API)
     cx.callee_trait = Box::new(move |def| traitdef::trait_path_of_callee(tcx, def));
@@ -347,7 +356,7 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
         cx.traits.insert(t.name(), private);
     }
     for item in &items {
-        let name = item.name();
+        let name = names::def_name(item);
         if name.contains("{closure#") {
             // a body that cannot be converted is skipped here without a word: the loop below meets the same function and says it
             if let Ok(Some(tys)) = guarded(|| {
@@ -365,23 +374,23 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
     }
     let mut out = Vec::new();
     // main of a binary crate: where the program starts
-    let entry = rustc_public::entry_fn().map(|e| e.name());
+    let entry = rustc_public::entry_fn().map(|e| names::def_name(&e));
     // a test build has two items of the same name for each `#[test]` function: the function and the constant that
     // the test harness makes of it (and the closure in that constant, named after it). What the harness makes is
     // not code of the program: the function is
     let mut count: HashMap<String, usize> = HashMap::new();
     for item in &items {
-        *count.entry(item.name()).or_default() += 1;
+        *count.entry(names::def_name(item)).or_default() += 1;
     }
     for item in &items {
-        let name = item.name();
+        let name = names::def_name(item);
         // The conversion of a body to stable MIR can panic (`unimplemented!` of rustc_public: async closures are not lowered
         // yet): that function is skipped, and said (fn_skipped), and the others are read
         let f = match guarded(|| item.body().map(|body| lower::Lower::lower(&mut cx, name.clone(), &body, item.span()))) {
             Ok(Some(f)) => f,
             Ok(None) => {
                 // an item that has a body and gives none: left out (what input does this: not known; no fixture)
-                unread.push((item.name(), "the body of this function could not be read: it is left out".to_string()));
+                unread.push((names::def_name(item), "the body of this function could not be read: it is left out".to_string()));
                 continue;
             }
             Err(why) => {
@@ -421,6 +430,10 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
             cx.texts.func(name.clone(), source.clone(), source);
         }
         out.push(json!({"kind": "func", "func": j}));
+    }
+    // the other names that the crate shows for what it defines (aliases.rs)
+    for (public, defined) in aliases::reexports(tcx) {
+        out.push(json!({"kind": "type_alias", "type_alias": {"name": public, "target": defined}}));
     }
     if !dep {
         cx.texts.write(&mut out);

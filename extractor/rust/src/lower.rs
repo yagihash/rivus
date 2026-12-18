@@ -589,7 +589,7 @@ fn ref_depth(ty: &Ty) -> usize {
 /// `axum::extract::Query`, the type a rule names.
 pub fn type_id(ty: &Ty) -> String {
     match ty.kind() {
-        TyKind::RigidTy(RigidTy::Adt(def, _)) => clean_symbol(&def.name()),
+        TyKind::RigidTy(RigidTy::Adt(def, _)) => clean_symbol(&crate::names::def_name(&def)),
         TyKind::RigidTy(RigidTy::Ref(_, t, m)) => format!("&{}{}", if matches!(m, Mutability::Mut) { "mut " } else { "" }, type_id(&t)),
         TyKind::RigidTy(RigidTy::RawPtr(t, _)) => format!("*{}", type_id(&t)),
         // default-ok: not a syntax kind: the name of a type: a type that is not listed is written as the compiler prints it
@@ -1278,7 +1278,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         let d = self.new_local("", Some(&ty));
         // a function used as a value
         if let TyKind::RigidTy(RigidTy::FnDef(def, args)) = ty.kind() {
-            let name = resolve(def, &args).map(|i| definition_name(&i).unwrap_or_else(|| i.name())).unwrap_or_else(|| def.name());
+            let name = resolve(def, &args).map(|i| definition_name(&i).unwrap_or_else(|| i.name())).unwrap_or_else(|| crate::names::def_name(&def));
             self.emit("make_closure", &[d], &[], pos, json!({"func": name}));
             return d;
         }
@@ -1718,7 +1718,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         let mut fmt_impls: Vec<(usize, String, String, usize)> = Vec::new();
         match fty.as_ref().map(|t| t.kind()) {
             Some(TyKind::RigidTy(RigidTy::FnDef(def, gargs))) => {
-                let def_name = clean_symbol(&def.name());
+                let def_name = clean_symbol(&crate::names::def_name(&def));
                 let resolved = resolve(def, &gargs);
                 if let Some(i) = resolved.as_ref() {
                     fmt_impls = self.fmt_impls_of(&def_name, i, &gargs);
@@ -1744,7 +1744,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
                         }
                     }
                 }
-                let raw_def = def.name();
+                let raw_def = crate::names::def_name(&def);
                 // the name of an instance has the type arguments in it (`<W<u8> as Tr>::m`); the function that
                 // the crate writes out has not (`<W<T> as Tr>::m`)
                 let inst = match (&defined, inst) {
@@ -2672,7 +2672,7 @@ pub fn definition_name(i: &Instance) -> Option<String> {
     if matches!(krate.name.as_str(), "std" | "core" | "alloc" | "proc_macro" | "test") {
         return None;
     }
-    Some(i.def.name())
+    Some(crate::names::def_name(&i.def))
 }
 
 pub fn resolve(def: FnDef, args: &GenericArgs) -> Option<Instance> {
@@ -2809,7 +2809,7 @@ pub fn fns_named_by(body: &Body) -> Vec<String> {
     impl MirVisitor for V {
         fn visit_mir_const(&mut self, c: &MirConst, loc: Location) {
             if let TyKind::RigidTy(RigidTy::FnDef(def, args)) = c.ty().kind() {
-                let name = resolve(def, &args).map(|i| definition_name(&i).unwrap_or_else(|| i.name())).unwrap_or_else(|| def.name());
+                let name = resolve(def, &args).map(|i| definition_name(&i).unwrap_or_else(|| i.name())).unwrap_or_else(|| crate::names::def_name(&def));
                 if !self.0.contains(&name) {
                     self.0.push(name);
                 }

@@ -186,7 +186,22 @@ func dartZooIR(t *testing.T, visit func(dir string, p *ir.Program)) {
 
 func rustZooSymbols(t *testing.T, set map[string]bool) {
 	t.Helper()
-	rustZooIR(t, func(_ string, p *ir.Program) { irSymbols(set, p) })
+	rustZooIR(t, func(_ string, p *ir.Program) {
+		own := map[string]bool{}
+		irSymbols(own, p)
+		for sym := range own {
+			set[sym] = true
+		}
+		// the extractor names an item by where it is defined and a row by the path the crate shows: the row is hit through the alias
+		for _, a := range p.TypeAliases {
+			target := string(a.Target)
+			for sym := range own {
+				if sym == target || strings.HasPrefix(sym, target+"::") {
+					set[string(a.Name)+strings.TrimPrefix(sym, target)] = true
+				}
+			}
+		}
+	})
 }
 
 // rustZooIR is goZooIR for the Rust trees.
