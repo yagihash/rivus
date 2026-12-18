@@ -135,7 +135,7 @@ func (g *Graph) states() map[string]*siteState {
 	return out
 }
 
-// shapeOf names the shape of a call: its kind, and what the analysis graph does about its callees.
+// shapeOf names the shape of a call: its kind (from the index, or from analyze when the index has no such site).
 func shapeOf(a, b *siteState) string {
 	s := a
 	if s == nil {
