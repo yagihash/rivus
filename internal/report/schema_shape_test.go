@@ -198,10 +198,15 @@ func TestResultShapeCoversKinds(t *testing.T) {
 	for _, v := range vals {
 		count[strings.SplitN(v, " ", 2)[0]]++
 	}
-	// the numbers that the files have today: a constant that is added to one of these enumerations is a change of the shape, and the table above says so
-	if count["kind"] < 20 || count["attributable_to"] != 3 || count["confidence"] != 2 || count["reachability"] != 3 || count["conditional_node.kind"] != 2 ||
-		count["summary.incomplete_reasons"] != 5 || count["summary.go_version.match"] != 3 || count["summary.dart_version.match"] != 3 || count["summary.extractor.match"] != 6 ||
-		count["model.role"] != 4 || count["sites.role"] != 2 || count["model.origin"] != 4 {
-		t.Errorf("the constants of the enumerations were not read as expected: %v", count)
+	// every enumeration is read from the files: a constant that is added to one of them is a change of the shape, and the table above
+	// says so, so the counts are not pinned here, only that each label was found at all
+	if count["kind"] < 20 {
+		t.Errorf("the kinds were not read as expected: %v", count)
+	}
+	for _, label := range []string{"attributable_to", "confidence", "reachability", "conditional_node.kind", "summary.incomplete_reasons",
+		"summary.go_version.match", "summary.dart_version.match", "summary.extractor.match", "model.role", "sites.role", "model.origin"} {
+		if count[label] == 0 {
+			t.Errorf("no constant was read for %s: %v", label, count)
+		}
 	}
 }

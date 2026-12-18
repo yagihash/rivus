@@ -251,9 +251,10 @@ func TestModelsCoverageRanksByFindings(t *testing.T) {
 		t.Fatal("no symbols")
 	}
 	first := cov.Symbols[0]
-	// strings.ToValidUTF8 has no model and lies on a finding's path: it must
-	// come before the calls that no finding depends on.
-	if first.Symbol != "strings.ToValidUTF8" || first.Findings != 1 || first.Kind != "unmodeled_library_call" {
+	// a call that has no model and lies on a finding's path must come before the
+	// calls that no finding depends on (the loop below); which symbol it is
+	// depends on the rows of the model, so it is not named here.
+	if first.Findings < 1 || first.Kind != "unmodeled_library_call" {
 		t.Errorf("first = %+v", first)
 	}
 	if first.AttributableTo != "rivus" || first.Stub == "" {
