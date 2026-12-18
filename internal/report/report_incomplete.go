@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/taint"
@@ -51,15 +52,21 @@ func (r *Report) IncompleteState() (bool, []string) {
 	return len(reasons) > 0, reasons
 }
 
-// UnreadReasons are the incomplete_reasons of the packages that were read and not built where that means the project's code
-// is missing from the result (ir.LoadError.UnreadKind: Go): "unread_package:<package>:<kind>" for the first ten (the most
-// functions first), "unread_package:<N>-more" for the rest. kind is "type_error" (the package does not type-check),
-// "dependency_error" (it imports one that does not) or "not_read".
+// UnreadReasons are the incomplete_reasons of the units that were not read where that means the project's code is missing
+// from the result: "unread_package:<package>:<kind>" for the first ten (the most functions first), "unread_package:<N>-more"
+// for the rest. kind is "type_error" (the package does not type-check), "dependency_error" (it imports one that does not),
+// "not_read" (all Go: ir.LoadError.UnreadKind) or "package_config_missing" (a Dart project that `dart pub get` was not run
+// in: its imports do not resolve and its rules do not match). The other Dart and Rust unread units are left unread on purpose
+// and are not told here.
 func UnreadReasons(errs []ir.LoadError) []string {
-	var told []ir.LoadError
+	type unit struct {
+		ir.LoadError
+		kind string
+	}
+	var told []unit
 	for _, e := range errs {
-		if e.Unread && e.UnreadKind != "" {
-			told = append(told, e)
+		if k := unreadKindOf(e); k != "" {
+			told = append(told, unit{e, k})
 		}
 	}
 	sort.SliceStable(told, func(i, j int) bool {
@@ -75,7 +82,24 @@ func UnreadReasons(errs []ir.LoadError) []string {
 			reasons = append(reasons, fmt.Sprintf("%s:%d-more", ReasonUnreadPackage, len(told)-10))
 			break
 		}
-		reasons = append(reasons, fmt.Sprintf("%s:%s:%s", ReasonUnreadPackage, e.Package, e.UnreadKind))
+		reasons = append(reasons, fmt.Sprintf("%s:%s:%s", ReasonUnreadPackage, e.Package, e.kind))
 	}
 	return reasons
 }
+
+// unreadKindOf is the kind of the reason that e makes, or "" when e does not make the run incomplete.
+func unreadKindOf(e ir.LoadError) string {
+	if !e.Unread {
+		return ""
+	}
+	if e.UnreadKind != "" {
+		return e.UnreadKind
+	}
+	if strings.HasPrefix(e.Message, ir.PackageConfigMissingPrefix) {
+		return KindPackageConfigMissing
+	}
+	return ""
+}
+
+// KindPackageConfigMissing is the kind of the unread_package reason of a Dart project with no .dart_tool/package_config.json.
+const KindPackageConfigMissing = "package_config_missing"

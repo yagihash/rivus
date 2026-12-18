@@ -316,6 +316,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		var src, capSrc []found
 		wholeMap := false // a map is copied whole into the result: each key keeps its cell (mapkeycells.go)
 		var keep []Loc
+		sameShape := false
 		var keepSkip func(f found) bool // what the copy of the shape leaves out (readCell)
 		var viaIndex *sg.Instr          // the index call that a model stands for, whose result a source is (state_notes.go)
 		mapRead := false                // a value that is read is a map (mapkeyalias.go)
@@ -343,6 +344,15 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					}
 				}
 				keepSkip = skip
+				continue
+			}
+			if fl.SameShape && o == nil {
+				// moved as it is: the cells of the argument are copied to the same places of the destination, with what a parameter
+				// holds there (copyLocFiltered), so nothing is collected into the root
+				l, skip := s.readCell(cc, from, v, s.locs(v))
+				keep = append(keep, l...)
+				keepSkip = skip
+				sameShape = true
 				continue
 			}
 			l := s.locs(v)
@@ -374,11 +384,23 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		}
 		if len(keep) > 0 {
 			var rs []Loc
-			for _, r := range cc.roots {
-				rs = append(rs, Loc{r, ""})
-			}
-			if !to.All && to.Index < len(rs) {
-				rs = rs[to.Index : to.Index+1]
+			if to.Kind == model.SelResult {
+				for _, r := range cc.roots {
+					rs = append(rs, Loc{r, ""})
+				}
+				if !to.All && to.Index < len(rs) {
+					rs = rs[to.Index : to.Index+1]
+				}
+			} else {
+				// moved into an argument (Vec::push): the places of the argument itself, which a read of it reads
+				for _, v := range s.selectVals(cc, to) {
+					here := append(append([]Loc(nil), s.locs(v)...), s.pointeeOfInterface(v)...)
+					if pointsToContainerVar(s, v) {
+						// a reference to the value that holds the container: its cells are below the "/*" of the reference
+						here = append(here, suffix(here, "*")...)
+					}
+					rs = append(rs, here...)
+				}
 			}
 			var approx []*Uncertainty
 			if fl.Approximate != "" {
@@ -394,6 +416,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			hop := func(f found) *why {
 				w := base(f)
 				w.setModel(mref)
+				if sameShape {
+					w.setKeepsShape()
+				}
 				if s.readsAliasWrite(cc, from, mapRead, f) {
 					w = s.withContainerNote(w, "/[]", "", "") // a write through an alias of the whole map may be to this key
 				}
@@ -407,7 +432,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			}
 			for _, d := range rs {
 				for _, sl := range keep {
-					s.copyLocFiltered(sl, d, hop, false, keepSkip)
+					s.copyLocFiltered(sl, d, hop, sameShape, keepSkip)
 				}
 			}
 		}
@@ -513,7 +538,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 						d = Loc{d.Root, pathJoin(d.Path, seg)}
 					}
 				}
-				elems := []Elem{s.carried(f)}
+				elems := []Elem{s.carried(f).WithWhole()}
 				kind := "propagated by " + cc.sym
 				if o != nil {
 					elems = sanitize(elems, *o, s.eng.rules)

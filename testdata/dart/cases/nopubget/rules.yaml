@@ -1,0 +1,8 @@
+ruleset: rivus/testdata-nopubget@1
+sources:
+  - symbol: package:nopubget/main.dart#source
+    labels: [user_input]
+sinks:
+  - symbol: package:nopubget/main.dart#sink
+    args: [0]
+    category: cmd

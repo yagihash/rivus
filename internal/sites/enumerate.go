@@ -132,6 +132,13 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 			for _, src := range rules.ParamTypes {
 				if src.Type == t || canon.Canon(src.Type) == canon.Canon(t) {
 					add(&Site{Role: RoleSource, Kind: model.KindParamType, Symbol: t, Labels: src.Labels, Src: []model.Source{src}, irpos: paramPos(i), IR: &IRRef{Func: fnRef, Param: i}})
+					if src.Siblings {
+						for j, other := range fn.Params {
+							if j != i && !other.Captured && other.Class == ir.ClassString {
+								add(&Site{Role: RoleSource, Kind: model.KindParamType, Symbol: t, Labels: src.Labels, Src: []model.Source{src}, irpos: paramPos(j), IR: &IRRef{Func: fnRef, Param: j}})
+							}
+						}
+					}
 				}
 			}
 		}
@@ -246,6 +253,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 		}
 		return a.ID < b.ID
 	})
+	res.SuppressedByCondition = entries.suppressedCounts()
 	return res
 }
 
@@ -492,6 +500,15 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 			}
 		}
 		if c := s.UnlessArgEntry; c != nil && entries.holds(fn, in, hasRecv, c) {
+			entries.suppress(fn, in, s, "arg_entry")
+			continue
+		}
+		if c := s.UnlessArgValue; c != nil && entries.argValueHolds(fn, in, hasRecv, c) {
+			entries.suppress(fn, in, s, "arg_value")
+			continue
+		}
+		if c := s.UnlessHeaderSet; c != nil && entries.headerSetHolds(fn, in, hasRecv, c) {
+			entries.suppress(fn, in, s, "header_set")
 			continue
 		}
 		s, ok := resolveNamed(s, in, hasRecv, known, syms)
@@ -520,7 +537,7 @@ next:
 		for i := range out {
 			for _, o := range out[i] {
 				if o.Recv == s.Recv && o.Field == s.Field && reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Named, s.Named) &&
-					reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) && reflect.DeepEqual(o.UnlessArgEntry, s.UnlessArgEntry) {
+					reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) && sameConditions(o, s) {
 					out[i] = append(out[i], s)
 					continue next
 				}
@@ -707,6 +724,7 @@ next:
 	for _, s := range sinks {
 		for _, o := range own {
 			if o.Category == s.Category && o.Recv == s.Recv && o.Field == s.Field && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) &&
+				sameConditions(o, s) &&
 				reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Accepts, s.Accepts) && reflect.DeepEqual(o.Parts, s.Parts) {
 				continue next
 			}

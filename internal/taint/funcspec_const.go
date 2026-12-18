@@ -12,6 +12,7 @@ package taint
 // general one. The functions of Go and Dart only (a key of Rust is named by its own models).
 
 import (
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -52,7 +53,7 @@ func (s *state) noteKeyParam(v *sg.Value) {
 // grow as the square (as the cube in a cycle) of its length. Dart's key parameters are those of the records of a list
 // (keyedelem.go) and the parameters that are passed on to a function that has one.
 func (s *state) noteMapKeyParam(v *sg.Value) {
-	if isDartFunc(s.fn.ID) {
+	if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
 		return
 	}
 	s.noteKeyParam(v)
@@ -83,7 +84,7 @@ func (sp *specCtx) constOf(param int) (string, bool) {
 
 // constSeedsOf are the constant keys that the arguments at the key parameters of fn are, sorted by parameter.
 func (s *state) constSeedsOf(fn *sg.Func, sum *Summary, argv []*sg.Value) []constSeed {
-	if len(sum.KeyParams) == 0 || !s.hasKeyedElems() || !isGoFuncID(fn.ID) && !isDartFunc(fn.ID) && !isRustFuncID(fn.ID) {
+	if len(sum.KeyParams) == 0 || !s.hasKeyedElems() || ir.LangOf(ir.FuncID(fn.ID)) != ir.LangGo && ir.LangOf(ir.FuncID(fn.ID)) != ir.LangDart && ir.LangOf(ir.FuncID(fn.ID)) != ir.LangRust {
 		return nil
 	}
 	var out []constSeed

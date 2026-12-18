@@ -14,7 +14,7 @@ import (
 // dartObjectCall reports whether the instruction is a static call of a constructor of the project, in a Dart function,
 // whose result is an object that no other code holds.
 func (s *state) dartObjectCall(in *sg.Instr) bool {
-	if in.Op != ir.OpCall || len(in.Dsts) != 1 || !isDartFunc(s.fn.ID) || !pointerLike(in.Dsts[0]) {
+	if in.Op != ir.OpCall || len(in.Dsts) != 1 || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart || !pointerLike(in.Dsts[0]) {
 		return false
 	}
 	c := in.Callee

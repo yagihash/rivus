@@ -435,6 +435,13 @@ func (s *state) add(l Loc, e Elem, w *why) {
 		}
 		return
 	}
+	if e.Kind == Param && !e.whole {
+		// the cell holds all of what the parameter has below the path already: the same element with its own shape adds nothing, and
+		// its reason (a call through the candidates of a dispatch, say) must not replace the one that put the whole element there
+		if _, ok := set[e.WithWhole()]; ok {
+			return
+		}
+	}
 	// The notes of the hop are made only when it is kept: an element that is there already (most of the
 	// additions, in a long run) needs none, and they do not change what is compared above (guards, where it
 	// came from).
@@ -574,10 +581,10 @@ func (s *state) collectUncached(l Loc, lp string, wild bool) []found {
 			if e.Kind == Param {
 				// Without the bound a recursive structure would extend
 				// the path in every pass, forever.
-				tp, cut := s.trunc(e.Path()+rest, s.k())
+				tp, cut := s.trunc(e.Path()+extendBy(e, rest), s.k())
 				ext = ext.WithPath(tp)
 				isCut = cut
-				if isDartFunc(s.fn.ID) {
+				if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
 					// the joined path has steps that are not the object's (see elemHeld)
 					if alt, ok := elemHeld(e.Path(), rest); ok {
 						tp2, cut2 := s.trunc(alt, s.k())

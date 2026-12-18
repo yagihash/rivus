@@ -20,6 +20,21 @@ sanitizers:
     adds: [js_escaped]
     neutralises: [xss]
 
+  # encoding/json.Marshal and MarshalIndent escape `<`, `>` and `&` (as \u003c ...) and U+2028/2029 in every string they write, so the bytes
+  # they return cannot open a tag or a script in HTML. Only the default of those two functions: `(*Encoder).SetEscapeHTML(false)` has no
+  # row here, and an Encoder writes to its writer, which no row of this file takes as a sink. The value is still tainted for every other
+  # sink (the label `json_escaped`). A key of a map is escaped the same way.
+  - symbol: encoding/json.Marshal
+    drops: [user_input]
+    adds: [json_escaped]
+    neutralises: [xss]
+    flows: [{from: arg0, to: result0}]
+  - symbol: encoding/json.MarshalIndent
+    drops: [user_input]
+    adds: [json_escaped]
+    neutralises: [xss]
+    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}, {from: arg2, to: result0}]
+
 propagators:
   # strings
   # The separator (arg1) is in the result only when there are two elements or more, which the model does not count: a guess, said as one.
@@ -232,11 +247,7 @@ propagators:
   # model-diff: miss-reviewed (*encoding/json.Decoder).Decode@arg0 type-only the same: only the type of `v` goes into the error
   - symbol: (*encoding/json.Decoder).Decode
     flows: [{from: recv, to: arg0}, {from: recv, to: result0}]
-  - symbol: encoding/json.Marshal
-    flows: [{from: arg0, to: result0}]
-  # model-diff: extra encoding/json.MarshalIndent #151 the reading of the body copies the bytes of the encoding one by one (numbers), which the analysis stops; the result is the value indented
-  - symbol: encoding/json.MarshalIndent
-    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}, {from: arg2, to: result0}]
+  # encoding/json.Marshal and MarshalIndent are sanitizers (neutralising xss), at the top of this file
 
   # encoding/base64, encoding/hex
   # model-diff: extra (*encoding/base64.Encoding).DecodeString #151 the reading of the body works on bytes one by one (numbers), which the analysis stops; the result is the input recoded

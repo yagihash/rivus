@@ -10,11 +10,6 @@ func keepsElemKind(rel string) bool {
 	return strings.HasPrefix(rel, "/[k]") || strings.HasPrefix(rel, "/[]") || strings.HasPrefix(rel, "/"+keySegPrefix)
 }
 
-// isGoFuncID says whether the function is Go's (not Dart's and not Rust's, whose paths have "::"). The keeping of the cells of a
-// map is made for Go: the other languages' key and value cells are not told apart the same way, and a change there lowered a
-// control of the Dart programs.
-func isGoFuncID(id string) bool { return !isDartFunc(id) && !strings.Contains(id, "::") }
-
 // fieldsAndDerefsOnly says that the path is made of fields and pointer steps ("*") only, or is empty: the cell that a summary read is
 // the value itself, or a part of it below fields and pointers, so what was found below it ("/[k]", "/[]/Key") has the same place below
 // the destination. A step that names an element (or a key) is left out: a callee may move the elements.

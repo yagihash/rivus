@@ -137,7 +137,7 @@ func isFieldSeg(seg string) bool {
 // noteCut records the name that the cut of the write at full to kept dropped (Dart only: the captured objects of the closures that
 // capCutMirror writes to are the ones of its function values).
 func (s *state) noteCut(full, kept string, root Root, e Elem) {
-	if s.fn == nil || !isDartFunc(s.fn.ID) {
+	if s.fn == nil || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return
 	}
 	if s.cutNames == nil {
@@ -165,7 +165,7 @@ func (s *state) noteCut(full, kept string, root Root, e Elem) {
 // noteUncut records that e was written to l whole (not cut), when l is as deep as a cut path: a cut write of the same element to the
 // same cell must not narrow this one, so the names of the cell carry "" (cutNamesOf).
 func (s *state) noteUncut(l Loc, e Elem) {
-	if s.fn == nil || !isDartFunc(s.fn.ID) || pathDepth(l.Path) < s.k() {
+	if s.fn == nil || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart || pathDepth(l.Path) < s.k() {
 		return
 	}
 	if s.uncutKeys == nil {

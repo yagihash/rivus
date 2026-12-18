@@ -92,10 +92,24 @@ sinks:
     category: open_redirect
 
   # XSS: only data that has not been HTML-escaped.
+  # A response whose Content-Type was set to a constant that a browser does not run as HTML (`unless_header_set`) is not a place for
+  # xss: JSON, text/plain, text/csv, octet-stream, a raster image. It is read only when `w.Header().Set("Content-Type", <constant>)` is
+  # in the same function, on every path before the write, with no call that is given `w` (WriteHeader, another function) between the two
+  # or before the Set. net/http does not give a Content-Type of its own to a body that has none (it guesses from the bytes: `<html>`
+  # becomes text/html), so a write without such a Set is a sink as before, and so are text/html, image/svg+xml, xml, an unknown type, a
+  # value that is not a constant, a Set under a condition or in another function. The other writers below carry the same condition.
   - symbol: (net/http.ResponseWriter).Write
     args: [0]
     accepts: [user_input]
     category: xss
+    unless_header_set: &non_html_header
+      recv: true
+      via: (net/http.ResponseWriter).Header
+      set: (net/http.Header).Set
+      key: content-type
+      ignore_case: true
+      media_type: true
+      values: [application/json, "*+json", text/plain, text/csv, application/octet-stream, image/png, image/jpeg, image/gif, image/webp, image/avif, image/bmp, image/x-icon, image/vnd.microsoft.icon]
   # The same, written with fmt or io: only when the writer is a response (not
   # os.Stderr or a buffer).
   - symbol: fmt.Fprint
@@ -103,18 +117,22 @@ sinks:
     accepts: [user_input]
     category: xss
     when_arg_type: {arg: 0, types: [net/http.ResponseWriter]}
+    unless_header_set: {<<: *non_html_header, recv: false, arg: 0}
   - symbol: fmt.Fprintln
     args: [1]
     accepts: [user_input]
     category: xss
     when_arg_type: {arg: 0, types: [net/http.ResponseWriter]}
+    unless_header_set: {<<: *non_html_header, recv: false, arg: 0}
   - symbol: fmt.Fprintf
     args: [1, 2]
     accepts: [user_input]
     category: xss
     when_arg_type: {arg: 0, types: [net/http.ResponseWriter]}
+    unless_header_set: {<<: *non_html_header, recv: false, arg: 0}
   - symbol: io.WriteString
     args: [1]
     accepts: [user_input]
     category: xss
     when_arg_type: {arg: 0, types: [net/http.ResponseWriter]}
+    unless_header_set: {<<: *non_html_header, recv: false, arg: 0}

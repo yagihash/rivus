@@ -22,6 +22,7 @@ std::convert::TryInto::try_into | debt | the standard library: no cell of the zo
 std::env::args | debt | the standard library: no cell of the zoo calls it yet
 std::ffi::OsStr::new | debt | the standard library: no cell of the zoo calls it yet
 std::ffi::OsString::from | debt | the standard library: no cell of the zoo calls it yet
+std::ffi::OsString::push | debt | the standard library: no cell of the zoo calls it yet
 std::fmt::Arguments::as_str | debt | the standard library: no cell of the zoo calls it yet
 std::fmt::Arguments::new_v1 | debt | the standard library: no cell of the zoo calls it yet
 std::fmt::Arguments::new_v1_formatted | debt | the standard library: no cell of the zoo calls it yet
@@ -93,6 +94,8 @@ std::path::Path::to_path_buf | debt | the standard library: no cell of the zoo c
 std::path::Path::to_str | debt | the standard library: no cell of the zoo calls it yet
 std::path::PathBuf::from | debt | the standard library: no cell of the zoo calls it yet
 std::path::PathBuf::push | debt | the standard library: no cell of the zoo calls it yet
+std::path::PathBuf::set_extension | debt | the standard library: no cell of the zoo calls it yet
+std::path::PathBuf::set_file_name | debt | the standard library: no cell of the zoo calls it yet
 std::pin::Pin::get_mut | debt | the standard library: no cell of the zoo calls it yet
 std::pin::Pin::get_unchecked_mut | debt | the standard library: no cell of the zoo calls it yet
 std::pin::Pin::into_inner | debt | the standard library: no cell of the zoo calls it yet

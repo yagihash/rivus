@@ -26,9 +26,6 @@ import (
 // symPartialEqEq is the comparison of two values that MIR makes of `a == b` where the type is not a number.
 const symPartialEqEq = "std::cmp::PartialEq::eq"
 
-// isRustFuncID says whether the ID is of a Rust function (a path with "::"; the IDs of Go have none and Dart's have a library prefix).
-func isRustFuncID(id string) bool { return strings.Contains(id, "::") && !isDartFunc(id) }
-
 func isIntConst(v *sg.Value, text string) bool {
 	return v != nil && v.Kind == sg.KConst && v.Const != nil && v.Const.Kind == ir.ConstInt && v.Const.Value == text
 }
@@ -150,7 +147,7 @@ func rustFieldRead(in *sg.Instr, elem *sg.Value, keyField string) bool {
 // keyedAddrLocs are the cells that the address of a field of an element names, where a branch decided the key of the element (nil
 // for the other addresses): the field of the cell of the key.
 func (s *state) keyedAddrLocs(in *sg.Instr) []Loc {
-	if !s.hasKeyedElems() || !isRustFuncID(s.fn.ID) {
+	if !s.hasKeyedElems() || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangRust {
 		return nil
 	}
 	ke := s.eng.keyedElemsOf()
@@ -299,7 +296,7 @@ func dropRustKeyWrites(out *keyIndexes, fns []*sg.Func) {
 		if len(out.fields) == 0 {
 			return
 		}
-		if !isRustFuncID(fn.ID) {
+		if ir.LangOf(ir.FuncID(fn.ID)) != ir.LangRust {
 			continue
 		}
 		var uses map[*sg.Value][]*sg.Instr

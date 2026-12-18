@@ -16,7 +16,7 @@ propagators:
   - symbol: serde_json::to_string_pretty
     flows: [{from: args, to: result}]
   - symbol: serde_json::to_writer
-    flows: [{from: args, to: result}]
+    flows: [{from: arg1, to: arg0}]
   - symbol: serde_json::from_reader
     flows: [{from: args, to: result}]
   - symbol: serde_json::Map::new

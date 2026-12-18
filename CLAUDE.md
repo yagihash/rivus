@@ -13,3 +13,7 @@ rivus is before 1.0, so a minor raise stands for a major one. The skills of `ski
 ## Documents
 
 The repository keeps only what its users use (`skills/`, the README files), short explanations for whoever fixes the tools as code comments (a package's `doc.go`, a function's comment), and these rules. A plan, a check at the end of a goal, an investigation or a table of numbers at a point in time goes in the body of a pull request, not in the repository. A comment says why, not which goal.
+
+## precheck
+
+A change under `internal/taint/`, `internal/valuecalls/` or `internal/sg/` can change the amount of summary, and the pull request's CI (`-short`) does not run `TestSelfAnalysisConverges`. `scripts/bench/precheck.sh` therefore runs it once for such a diff (the part `self`) and prints its time and `summary_elems`; write both in `## precheck`. Above 150200 `summary_elems` (the reference of 2026-12-17: 124.90 s and 100133), or when `TestSelfAnalysisConverges` fails (its own 300 s clock), the script fails: do not mark the pull request ready, stop and ask. The time moves with the load of the Mac, so it never fails the script: above 187 s the script only warns that the mark to measure memos is passed. No CI job or shard is added for it.

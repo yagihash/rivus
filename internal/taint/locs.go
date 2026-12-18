@@ -382,7 +382,7 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 func (s *state) aliasLocs(v, arg *sg.Value, own []Loc) []Loc {
 	base := s.locs(arg)
 	out := append(append([]Loc(nil), own...), base...)
-	if s.eng.prog.HasEnv && !isDartFunc(s.fn.ID) {
+	if s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		out = append(out, s.pointees(suffix(base, "[]"))...)
 	}
 	return append(out, s.storedInAllocs(base)...)

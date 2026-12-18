@@ -106,4 +106,18 @@ pc_pub "rel-ro" || die "the second run with CDPATH set failed"
 unset CDPATH
 chmod -R u+w "$t/w/rel-ro"
 chmod -R u+w "$t/ro"
+# the self-analysis part: a time over 187 s only warns; summary_elems over the limit fails
+mkdir -p "$t/stub"
+cat >"$t/stub/go" <<'EOS'
+#!/usr/bin/env bash
+echo "    summary_elems=${STUB_ELEMS}"
+echo "--- PASS: TestSelfAnalysisConverges (${STUB_SECS}s)"
+EOS
+chmod +x "$t/stub/go"
+self() { PATH="$t/stub:$PATH" STUB_SECS=$1 STUB_ELEMS=$2 pc -l go -p self "$t/o"; }
+self 124.90 100133 || die "a self-analysis within the limits failed: $(cat "$t/err")"
+self 467.00 100133 || die "a slow self-analysis failed (the time must only warn): $(cat "$t/err")"
+grep -q 'warning: 467.00 s is above 187 s' "$t/err" || die "the slow time was not warned about: $(cat "$t/err")"
+self 124.90 150201 && die "summary_elems over the limit passed"
+grep -q 'summary_elems is over the limit' "$t/err" || die "the elems failure was not named: $(cat "$t/err")"
 echo "precheck_test: ok" >&2

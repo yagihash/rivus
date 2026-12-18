@@ -27,7 +27,7 @@ propagators:
   - symbol: std::convert::From::from
     flows: [{from: args, to: result}]
   - symbol: std::convert::Into::into
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, same_shape: true}]
   - symbol: std::convert::TryFrom::try_from
     flows: [{from: args, to: result}]
   - symbol: std::convert::TryInto::try_into
@@ -99,13 +99,13 @@ propagators:
   - symbol: std::boxed::Box::new
     flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::rc::Rc::new
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, same_shape: true}]
   - symbol: std::sync::Arc::new
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, same_shape: true}]
   - symbol: std::cell::RefCell::new
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, same_shape: true}]
   - symbol: std::sync::Mutex::new
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, same_shape: true}]
   - symbol: std::cell::RefCell::borrow
     flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::cell::RefCell::borrow_mut
@@ -115,9 +115,9 @@ propagators:
   - symbol: std::sync::Mutex::try_lock
     flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::sync::Mutex::into_inner
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, same_shape: true}]
   - symbol: std::sync::RwLock::new
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, same_shape: true}]
   # the closure runs when the value is first read, and what it returns is the value (a `static` is initialised by it)
   - symbol: std::sync::LazyLock::new
     flows: [{from: args, to: result}]
@@ -134,7 +134,7 @@ propagators:
   - symbol: std::sync::RwLock::try_write
     flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::sync::RwLock::into_inner
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, same_shape: true}]
   - symbol: std::string::String::new
     flows: [{from: args, to: result}]
   - symbol: std::string::String::with_capacity
@@ -194,8 +194,15 @@ propagators:
     flows: [{from: args, to: result}]
   - symbol: std::path::Path::extension
     flows: [{from: args, to: result}]
+  # These write through `&mut self` and answer `()` or a bool: what they are given goes to the receiver, not to the answer.
   - symbol: std::path::PathBuf::push
-    flows: [{from: args, to: result}]
+    flows: [{from: arg1, to: arg0}]
+  - symbol: std::path::PathBuf::set_file_name
+    flows: [{from: arg1, to: arg0}]
+  - symbol: std::path::PathBuf::set_extension
+    flows: [{from: arg1, to: arg0}]
+  - symbol: std::ffi::OsString::push
+    flows: [{from: arg1, to: arg0}]
   - symbol: std::option::Option::unwrap
     flows: [{from: args, to: result, alias: true, keep_shape: true}]
   - symbol: std::option::Option::expect
@@ -229,7 +236,7 @@ propagators:
   - symbol: std::option::Option::copied
     flows: [{from: args, to: result}]
   - symbol: std::option::Option::take
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, same_shape: true}]
   - symbol: std::option::Option::or
     flows: [{from: args, to: result}]
   - symbol: std::option::Option::or_else
@@ -543,7 +550,7 @@ propagators:
   - symbol: std::ptr::read
     flows: [{from: args, to: result}]
   - symbol: std::ptr::write
-    flows: [{from: args, to: result}]
+    flows: [{from: arg1, to: arg0}]
   # the bytes src points to are written where dst points to
   - symbol: std::ptr::copy
     flows: [{from: arg0, to: arg1}]
@@ -553,11 +560,11 @@ propagators:
   - symbol: std::arch::asm
     flows: [{from: args, to: result}]
   - symbol: std::mem::replace
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result}, {from: arg1, to: arg0}]
   - symbol: std::mem::take
     flows: [{from: args, to: result}]
   - symbol: std::mem::swap
-    flows: [{from: args, to: result}]
+    flows: [{from: arg0, to: arg1}, {from: arg1, to: arg0}]
   - symbol: std::mem::transmute
     flows: [{from: args, to: result}]
   - symbol: std::iter::Iterator::sum
@@ -604,11 +611,11 @@ propagators:
   - symbol: std::iter::empty
     flows: [{from: args, to: result}]
   - symbol: std::future::IntoFuture::into_future
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, same_shape: true}]
   - symbol: std::pin::Pin::new_unchecked
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, same_shape: true}]
   - symbol: std::pin::Pin::new
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, same_shape: true}]
   - symbol: std::pin::Pin::as_mut
     flows: [{from: args, to: result}]
   - symbol: std::pin::Pin::get_mut

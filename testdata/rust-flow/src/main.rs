@@ -12,6 +12,7 @@ mod elem_key;
 mod elem_other_field;
 mod event_bus;
 mod fmt_dyn;
+mod flat_shape;
 mod fn_captured;
 mod fn_field;
 mod fn_iter;
@@ -35,7 +36,9 @@ mod model_cell_move;
 mod mpsc;
 mod mutex;
 mod overwritten_field;
+mod mem_write;
 mod overwritten_string;
+mod path_push;
 mod ptr_chain;
 mod ref_mut;
 mod ref_mut_variants;
@@ -60,6 +63,10 @@ pub fn source_str() -> String {
 }
 
 pub fn sink_str(_v: String) {}
+
+pub fn sink_path(_v: std::path::PathBuf) {}
+
+pub fn sink_os(_v: std::ffi::OsString) {}
 
 fn main() {
     rc_closure_alias::ref_closure_direct();
@@ -141,6 +148,8 @@ fn main() {
     coroutine::block_variable();
     coroutine::await_in_block();
     coroutine::async_fn_future();
+    flat_shape::two_args_other();
+    flat_shape::two_args_same();
     coroutine::block_drops_captured();
     lazy_bool::and_left();
     lazy_bool::or_left();

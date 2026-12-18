@@ -3,7 +3,9 @@
 #   scripts/bench/precheck.sh [-l go,dart,rust] [-p flow,combos] [-d arg,ret,...] [output directory (default: bench-out/precheck)]
 # -l  languages (default: the ones scripts/ci/bench-langs.sh picks from the files this branch changed against origin/main, as the pull request's CI does; the measurement
 #     runs on the working tree, so the uncommitted changes (and new files that are not ignored) count too)
-# -p  parts (default flow,combos): flow runs scripts/ci/bench-flow.sh (the flow of values and the calls, ratchets baselines/flow and baselines/calls; the job bench-flow),
+# -p  parts (default flow,combos, and self when the diff touches internal/taint, internal/valuecalls or internal/sg): self runs TestSelfAnalysisConverges once
+#     (the pull request's CI runs with -short and skips it), prints its time and summary_elems for `## precheck`, and fails only when summary_elems is above SELF_MAX_ELEMS=150200 or the test fails (its own 300 s clock);
+#     the reference of 2026-12-17 is 124.90 s and 100133. Over that the pull request is not marked ready: stop and ask. The time moves with the load of the machine, so above SELF_NOTE_SECONDS=187 it only warns (a mark to measure memos). flow runs scripts/ci/bench-flow.sh (the flow of values and the calls, ratchets baselines/flow and baselines/calls; the job bench-flow),
 #     combos runs scripts/ci/bench-combos-measure.sh once per direction (ratchet baselines/combos; the jobs bench-combos)
 # -d  directions of the combos (default: every one that CI measures for the language, combo-dirs.sh)
 # $BASE_SHA is the merge base with origin/main (fetched first; when the fetch fails it warns and goes on with the origin/main it has), so "the baseline must not be worse than the base's" is checked as in a pull request.
@@ -19,11 +21,12 @@ source scripts/ci/combo-dirs.sh
 
 langs=
 parts=flow,combos
+parts_given=
 dirs=
 while getopts l:p:d: opt; do
   case $opt in
     l) langs=$OPTARG ;;
-    p) parts=$OPTARG ;;
+    p) parts=$OPTARG; parts_given=1 ;;
     d) dirs=$OPTARG ;;
     *) echo "usage: scripts/bench/precheck.sh [-l langs] [-p flow,combos] [-d directions] [output directory]" >&2; exit 2 ;;
   esac
@@ -41,6 +44,9 @@ if [ -z "$langs" ]; then
     sel=$(scripts/ci/bench-langs.sh --all)
   fi
   langs=$(printf '%s\n' "$sel" | sed -n 's/^bench_langs=//p' | tr -d '[]"')
+fi
+if [ -z "$parts_given" ] && [ -n "$base" ]; then
+  if [ -n "$({ git diff --name-only "$base"; git ls-files --others --exclude-standard; } | grep -E '^internal/(taint|valuecalls|sg)/' || true)" ]; then parts=flow,combos,self; fi
 fi
 [ -n "$langs" ] || { echo "precheck: no language to measure" >&2; exit 2; }
 export BENCH_LANGS=$langs
@@ -94,6 +100,22 @@ case ",$langs," in
     ;;
 esac
 
+# self_analysis: the time and summary_elems of TestSelfAnalysisConverges; only summary_elems (and the test itself) can fail
+self_analysis() {
+  local log=$out/self-analysis.log secs elems
+  mkdir -p "$out"
+  go test ./cmd/rivus -run '^TestSelfAnalysisConverges$' -count=1 -v -timeout 600s >"$log" 2>&1 || { cat "$log" >&2; echo "precheck: the self-analysis did not finish or converge" >&2; return 1; }
+  secs=$(sed -n 's/^--- PASS: TestSelfAnalysisConverges (\([0-9.]*\)s)$/\1/p' "$log")
+  elems=$(sed -n 's/.*summary_elems=\([0-9][0-9.e+]*\).*/\1/p' "$log" | tail -1)
+  if [ -z "$secs" ] || [ -z "$elems" ]; then cat "$log" >&2; echo "precheck: could not read the time or summary_elems of the self-analysis (the test skipped?)" >&2; return 1; fi
+  echo "precheck: self-analysis: ${secs} s, summary_elems=${elems} (limit ${SELF_MAX_ELEMS:-150200} summary_elems; reference 124.90 s, 100133)" >&2
+  if awk -v s="$secs" -v n="${SELF_NOTE_SECONDS:-187}" 'BEGIN { exit !(s+0 > n+0) }'; then
+    echo "precheck: warning: ${secs} s is above ${SELF_NOTE_SECONDS:-187} s, the mark to measure memos (the time moves with the load of the machine, so this does not fail)" >&2
+  fi
+  awk -v e="$elems" -v me="${SELF_MAX_ELEMS:-150200}" 'BEGIN { exit !(e+0 <= me+0) }' ||
+    { echo "precheck: summary_elems is over the limit: do not mark the pull request ready; stop and ask" >&2; return 1; }
+}
+
 status=0
 run() {
   echo "== precheck: $*" >&2
@@ -110,6 +132,9 @@ case ",$parts," in
       done
     done
     ;;
+esac
+case ",$parts," in
+  *,self,*) run self_analysis ;;
 esac
 [ "$status" -eq 0 ] && echo "== precheck: ok" >&2 || echo "== precheck: a ratchet or a measurement failed (see above)" >&2
 exit "$status"

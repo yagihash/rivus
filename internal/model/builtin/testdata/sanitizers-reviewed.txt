@@ -15,3 +15,5 @@ html/template.JSEscapeString function sha256:ac62a93ced380006 # xss: a known ove
 dart:core#Uri.encodeComponent static sha256:9897afd4b6236737 # neutralises nothing: it keeps ' .. and $(), and where the value lands (host, path, query) decides, so no category is claimed
 dart:core#Uri.encodeQueryComponent static sha256:98e1acaaed0f487d # neutralises nothing: same as encodeComponent
 dart:convert#HtmlEscape.convert class-method sha256:2d365b8340697c06 # xss; a subclass of HtmlEscape may override convert
+encoding/json.Marshal function sha256:89b47eebad58aba4 # xss: the default escapes < > & and U+2028/2029
+encoding/json.MarshalIndent function sha256:a2963f6b1fb85dc9 # xss: the same escaping as Marshal

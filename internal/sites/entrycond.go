@@ -1,6 +1,8 @@
 package sites
 
 import (
+	"reflect"
+	"sort"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -12,7 +14,8 @@ import (
 //
 //   - a literal in the call's own argument (an alloc that only index_stores of its entries and this call use);
 //   - a top-level variable that is assigned once, by its own initializer, to such a literal, and that no
-//     function of the project writes into (`h[k] = v`, `h.addAll(..)`): a const or a final that is never assigned again.
+//     function of the project writes into, through the variable itself or through a local that holds it (`h[k] = v`,
+//     `h.addAll(..)`): a const, a final, or a var that nothing assigns again.
 //
 // A map from a parameter, from a call's result, from a local variable or from a mutated global is not read: the
 // condition does not hold, and the sink stays.
@@ -22,6 +25,58 @@ type entryEnv struct {
 	irsrc ir.Source
 	// byPkg are the facts of the globals, by the package prefix of the functions scanned for them.
 	byPkg map[string]map[string]*globalFact
+	// writers are the symbols of the sinks that carry unless_header_set: calls that only write the body.
+	writers map[string]bool
+	// lastHeader is the reading of the function that the last unless_header_set was asked about.
+	lastHeader *headerFn
+	// suppressed are the calls whose sink a condition took away, once for each call, category and condition.
+	suppressed map[suppressedAt]struct{}
+}
+
+type suppressedAt struct {
+	fn       ir.FuncID
+	pos      ir.Pos
+	category string
+	reason   string
+}
+
+// suppress records that the condition took the sink of the call away (e is nil when no rule has a condition, and then
+// nothing is taken away).
+func (e *entryEnv) suppress(fn *ir.Func, in ir.Instr, s model.Sink, reason string) {
+	if e == nil {
+		return
+	}
+	if e.suppressed == nil {
+		e.suppressed = map[suppressedAt]struct{}{}
+	}
+	e.suppressed[suppressedAt{fn.ID, in.Pos, s.Category, reason}] = struct{}{}
+}
+
+// suppressedCounts are the recorded sinks by language, category and condition.
+func (e *entryEnv) suppressedCounts() []Suppressed {
+	if e == nil || len(e.suppressed) == 0 {
+		return nil
+	}
+	type key struct{ lang, category, reason string }
+	n := map[key]int{}
+	for a := range e.suppressed {
+		n[key{string(ir.LangOf(a.fn)), a.category, a.reason}]++
+	}
+	out := make([]Suppressed, 0, len(n))
+	for k, c := range n {
+		out = append(out, Suppressed{k.lang, k.category, k.reason, c})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Lang != b.Lang {
+			return a.Lang < b.Lang
+		}
+		if a.Category != b.Category {
+			return a.Category < b.Category
+		}
+		return a.Reason < b.Reason
+	})
+	return out
 }
 
 // globalFact is what the functions say of a top-level variable.
@@ -41,14 +96,21 @@ type mapEntry struct {
 }
 
 func newEntryEnv(irsrc ir.Source, rules *model.Rules) *entryEnv {
-	for _, sinks := range rules.Sinks {
+	var e *entryEnv
+	for sym, sinks := range rules.Sinks {
 		for _, s := range sinks {
-			if s.UnlessArgEntry != nil {
-				return &entryEnv{irsrc: irsrc, byPkg: map[string]map[string]*globalFact{}}
+			if s.UnlessArgEntry == nil && s.UnlessArgValue == nil && s.UnlessHeaderSet == nil {
+				continue
+			}
+			if e == nil {
+				e = &entryEnv{irsrc: irsrc, byPkg: map[string]map[string]*globalFact{}, writers: map[string]bool{}}
+			}
+			if s.UnlessHeaderSet != nil {
+				e.writers[sym] = true
 			}
 		}
 	}
-	return nil
+	return e
 }
 
 // holds reports whether the call has the map argument that the condition names, with the entry that makes the
@@ -244,6 +306,37 @@ func (e *entryEnv) scan(pkg string) map[string]*globalFact {
 		if len(loads) == 0 {
 			continue
 		}
+		// the map seen through a local variable that holds it is the same map: `final h = g; h['k'] = v` writes g
+		for changed := true; changed; {
+			changed = false
+			give := func(l ir.LocalID, name string) {
+				if old, ok := loads[l]; !ok {
+					loads[l] = name
+					changed = true
+				} else if old != name {
+					// a local that may hold two globals: both may be written through it
+					get(old).mutated, get(name).mutated = true, true
+				}
+			}
+			for _, b := range fn.Blocks {
+				for _, in := range b.Instrs {
+					switch {
+					case in.Op == ir.OpCopy && len(in.Args) == 1 && len(in.Dsts) == 1:
+						if name, ok := loads[in.Args[0]]; ok {
+							give(in.Dsts[0], name)
+						}
+					case in.Op == ir.OpStore && len(in.Args) == 2:
+						if name, ok := loads[in.Args[1]]; ok {
+							give(in.Args[0], name)
+						}
+					case in.Op == ir.OpLoad && len(in.Args) == 1 && len(in.Dsts) == 1:
+						if name, ok := loads[in.Args[0]]; ok {
+							give(in.Dsts[0], name)
+						}
+					}
+				}
+			}
+		}
 		for _, b := range fn.Blocks {
 			for _, in := range b.Instrs {
 				for k, a := range in.Args {
@@ -270,4 +363,11 @@ func memberName(sym string) string {
 		return sym[i+1:]
 	}
 	return sym
+}
+
+// sameConditions: two sinks of a symbol say the same of when they apply, as far as the conditions that read values go.
+func sameConditions(a, b model.Sink) bool {
+	return reflect.DeepEqual(a.UnlessArgEntry, b.UnlessArgEntry) &&
+		reflect.DeepEqual(a.UnlessArgValue, b.UnlessArgValue) &&
+		reflect.DeepEqual(a.UnlessHeaderSet, b.UnlessHeaderSet)
 }

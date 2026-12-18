@@ -147,7 +147,7 @@ func (s *state) retGlobalAliases() []AliasOut {
 // values that stand for the object of a parameter (capSummaryAliases); Rust gets the references it hands back (retSummaryAliases) and
 // the cells of a result or a parameter that hold a pointer to a parameter (rustSlotAliases).
 func (s *state) summaryAliases(sum *Summary) []AliasOut {
-	if !isDartFunc(s.fn.ID) {
+	if ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		var out []AliasOut
 		if s.eng.prog.HasEnv {
 			out = append(append(s.retSummaryAliases(), s.rustSlotAliases()...), s.rustSiblingAliases()...)
@@ -263,7 +263,7 @@ func (s *state) callAliases(limit time.Time) (changed, inTime bool) {
 // element (loadCopies).
 func (s *state) collectAliasCalls() {
 	s.aliasCalls, s.funcLoads, s.mapLists = s.aliasCalls[:0], s.funcLoads[:0], s.mapLists[:0]
-	dart := isDartFunc(s.fn.ID)
+	dart := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart
 	if !dart && s.eng.prog.HasEnv {
 		s.collectRustAliasCalls()
 		return
@@ -293,7 +293,7 @@ func (s *state) collectAliasCalls() {
 // callee makes through a closure, deep in a field of a field, is cut before the step of the captured object that tells where it goes
 // (capMirror finds none), and the object never sees it.
 func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
-	if len(s.capAlias) == 0 || !isDartFunc(s.fn.ID) {
+	if len(s.capAlias) == 0 || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return
 	}
 	cm := s.cells[c.Root]
@@ -400,7 +400,7 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
 	if in.Callee == nil || !(in.StaticID != "" || len(in.Candidates) == 1) {
 		return nil
 	}
-	params := isDartFunc(s.fn.ID) || s.eng.prog.HasEnv // Go says the variable that a function returns the address of, and no parameter
+	params := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || s.eng.prog.HasEnv // Go says the variable that a function returns the address of, and no parameter
 	fns, bindings := s.callees(in)
 	if len(fns) != 1 || fns[0].fn == nil {
 		return nil
@@ -438,7 +438,7 @@ func (s *state) retAliasLocs(in *sg.Instr, v *sg.Value) []Loc {
 // retAliasOuts are the entries of the summary of the callee of a call that say that its result idx is a reference into a parameter
 // (aliasRet), when retAliasLocs reads them for this call: the result is then those places of the arguments.
 func (s *state) retAliasOuts(in *sg.Instr, sum *Summary, v *sg.Value, idx int) []AliasOut {
-	if !s.eng.prog.HasEnv || isDartFunc(s.fn.ID) || !pointerLike(v) || len(s.retAliasLocs(in, v)) == 0 {
+	if !s.eng.prog.HasEnv || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || !pointerLike(v) || len(s.retAliasLocs(in, v)) == 0 {
 		return nil
 	}
 	var out []AliasOut
@@ -463,7 +463,7 @@ func coveredByRetAlias(as []AliasOut, e Elem) bool {
 
 // elemPointees are the pointees of the element cells of a list or a map: the objects that were put into it (Dart, Go and Rust: heldelem.go).
 func (s *state) elemPointees(slots []Loc) []Loc {
-	if s.eng.prog.HasEnv && !isDartFunc(s.fn.ID) && len(s.heldCalls) == 0 {
+	if s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart && len(s.heldCalls) == 0 {
 		return nil // Rust: only a function that puts a `&mut` into a container
 	}
 	return s.pointees(slots)

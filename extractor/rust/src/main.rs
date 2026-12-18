@@ -626,7 +626,7 @@ fn cli() -> ExitCode {
             let msg = match failed_crate(&errs) {
                 Some(name) => {
                     let known = crate_versions(&root, &tmp, &name, &extra_flags);
-                    compile_failure_message(&s.to_string(), &name, &known, deps)
+                    compile_failure_message(&s.to_string(), &name, &known, deps && !nightly_feature_error(&errs))
                 }
                 None => format!("rivus-rust: cargo check failed ({}): the code has to compile", s),
             };
@@ -779,6 +779,12 @@ fn crate_versions(root: &Path, tmp: &Path, name: &str, flags: &[String]) -> Vec<
         }
     }
     found
+}
+
+/// A dependency that uses a feature the nightly of the extractor no longer has (E0635, as an old proc-macro2 does): reading
+/// without the dependencies does not help, because a proc macro is compiled all the same.
+fn nightly_feature_error(stderr: &str) -> bool {
+    stderr.contains("E0635")
 }
 
 /// The last message when cargo check fails and the crate that did not compile is known: a crate of the workspace is the
@@ -1290,6 +1296,8 @@ mod tests {
         assert!(!m.contains("the code has to compile"), "{m}");
         // already without the dependencies: no advice to leave them out
         assert!(!compile_failure_message("exit status: 101", "x", &[("1.0.0".into(), false)], false).contains("-no-deps"));
+        assert!(nightly_feature_error("error[E0635]: unknown feature `proc_macro_span_shrink`"));
+        assert!(!nightly_feature_error("error[E0308]: mismatched types"));
     }
 
     #[test]

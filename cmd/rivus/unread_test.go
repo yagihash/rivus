@@ -6,6 +6,8 @@ import (
 	"errors"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -141,5 +143,43 @@ func TestUnreadPackageMakesTheRunIncomplete(t *testing.T) {
 	}
 	if len(rep.Findings) == 0 {
 		t.Error("b.go alone has no finding")
+	}
+}
+
+// Every package of the module is unread (one does not type-check, the other imports it): no function was analysed, and the
+// run is incomplete all the same, with a reason for each package (testdata/go/cases/allunread).
+func TestAllPackagesUnreadMakesTheRunIncomplete(t *testing.T) {
+	t.Parallel()
+	cmd := exec.Command(binary, "analyze", "-rules", "rules.yaml", "./...")
+	cmd.Dir = filepath.Join(testutil.Testdata(), "cases", "allunread")
+	cmd.Stdin = noInput()
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	code := 0
+	if err := cmd.Run(); err != nil {
+		var ee *exec.ExitError
+		if !errors.As(err, &ee) {
+			t.Fatal(err)
+		}
+		code = ee.ExitCode()
+	}
+	var rep report.Report
+	if err := json.Unmarshal(out.Bytes(), &rep); err != nil {
+		t.Fatalf("exit code %d: %v", code, err)
+	}
+	if code != exitIncomplete || !rep.Summary.Incomplete {
+		t.Errorf("exit code = %d, incomplete = %v; want %d, true", code, rep.Summary.Incomplete, exitIncomplete)
+	}
+	want := []string{
+		"unread_package:example.com/allunread/app:dependency_error",
+		"unread_package:example.com/allunread/lib:type_error",
+	}
+	got := append([]string(nil), rep.Summary.IncompleteReasons...)
+	sort.Strings(got)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("incomplete_reasons = %v, want %v", got, want)
+	}
+	if len(rep.Findings) != 0 {
+		t.Errorf("findings = %d, want 0", len(rep.Findings))
 	}
 }

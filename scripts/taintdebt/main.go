@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"go/ast"
@@ -141,6 +142,9 @@ func run(root, special string) error {
 	for _, c := range consts {
 		fmt.Printf("  %s  %s\n", c.name, c.where)
 	}
+	if err := printLoosen(root); err != nil {
+		return err
+	}
 	fmt.Printf("special parts: %d\n", len(parts))
 	for _, p := range parts {
 		if !have[p] {
@@ -169,4 +173,43 @@ func recvName(e ast.Expr) string {
 		return t.Name
 	}
 	return "?"
+}
+
+// printLoosen counts the entries of scripts/bench/loosen.json: each one is a debt to pay back, so the count is part of the debt.
+// It is printed by baseline kind (the directory of "file": programs, axes, combos, std ...), by file and by language.
+func printLoosen(root string) error {
+	data, err := os.ReadFile(filepath.Join(root, "scripts", "bench", "loosen.json"))
+	if err != nil {
+		return err
+	}
+	var entries []struct {
+		File string `json:"file"`
+		Lang string `json:"lang"`
+	}
+	if err := json.Unmarshal(data, &entries); err != nil {
+		return fmt.Errorf("scripts/bench/loosen.json: %w", err)
+	}
+	kinds, files, langs := map[string]int{}, map[string]int{}, map[string]int{}
+	for _, e := range entries {
+		kind, _, _ := strings.Cut(e.File, "/")
+		kinds[kind]++
+		files[e.File]++
+		langs[e.Lang]++
+	}
+	fmt.Printf("loosen.json entries (debt to pay back): %d\n", len(entries))
+	for _, g := range []struct {
+		title string
+		m     map[string]int
+	}{{"by baseline kind", kinds}, {"by baseline file", files}, {"by language", langs}} {
+		fmt.Printf("  %s:\n", g.title)
+		keys := make([]string, 0, len(g.m))
+		for k := range g.m {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			fmt.Printf("    %s  %d\n", k, g.m[k])
+		}
+	}
+	return nil
 }

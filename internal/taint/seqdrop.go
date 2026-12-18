@@ -91,7 +91,7 @@ type seqDecisions struct {
 // keep reports whether the note of the mark stays.
 func (k *seqKeeper) keep(m *seqMark) bool {
 	in := m.in
-	if in != nil && in.Block != nil && in.Block.Func != nil && m.goChans == nil && isDartFunc(in.Block.Func.ID) {
+	if in != nil && in.Block != nil && in.Block.Func != nil && m.goChans == nil && ir.LangOf(ir.FuncID(in.Block.Func.ID)) == ir.LangDart {
 		return k.keepDart(m) // Dart: the exception edges are what it has, so the shapes of Go are not used (seqdart.go)
 	}
 	if in == nil || in.Block == nil || in.Block.Func == nil || hasExceptionEdge(in.Block.Func) {

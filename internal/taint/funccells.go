@@ -31,11 +31,6 @@ const (
 
 var funcLabelID = intern(funcLabel)
 
-// isDartFunc says whether the ID is of a Dart function (the extractor of Dart names them by package, file or dart: library).
-func isDartFunc(id string) bool {
-	return strings.HasPrefix(id, "package:") || strings.HasPrefix(id, "file:") || strings.HasPrefix(id, "dart:")
-}
-
 // isFuncElem says whether the element is a function value (funcLabel), not taint.
 func isFuncElem(e Elem) bool {
 	return e.Kind == Real && e.label == funcLabelID
@@ -43,7 +38,7 @@ func isFuncElem(e Elem) bool {
 
 // funcCellsOn says whether the function values made in this function are carried.
 func (s *state) funcCellsOn() bool {
-	return !s.fn.Dep && isDartFunc(s.fn.ID)
+	return !s.fn.Dep && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart
 }
 
 // seedFunc puts the function the value stands for in the cell.
@@ -157,7 +152,7 @@ func (s *state) applyFuncCells(cc *callCtx) {
 func funcRefs(fns []*sg.Func) map[*sg.Instr][]*sg.Func {
 	out := map[*sg.Instr][]*sg.Func{}
 	for _, fn := range fns {
-		if fn.Dep || !isDartFunc(fn.ID) {
+		if fn.Dep || ir.LangOf(ir.FuncID(fn.ID)) != ir.LangDart {
 			continue
 		}
 		for _, b := range fn.Blocks {
@@ -168,7 +163,7 @@ func funcRefs(fns []*sg.Func) map[*sg.Instr][]*sg.Func {
 					}
 				}
 				for _, a := range in.Args {
-					if a != nil && a.Kind == sg.KFunc && a.Fn != nil && a.Fn != fn && isDartFunc(a.Fn.ID) {
+					if a != nil && a.Kind == sg.KFunc && a.Fn != nil && a.Fn != fn && ir.LangOf(ir.FuncID(a.Fn.ID)) == ir.LangDart {
 						out[in] = append(out[in], a.Fn)
 					}
 				}

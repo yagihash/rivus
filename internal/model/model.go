@@ -132,6 +132,10 @@ type Source struct {
 	// an entry point of a framework: what the framework hands to the code.
 	Params []int `yaml:"params"`
 	Recv   bool  `yaml:"recv"`
+	// Siblings, with kind: param_type, adds the other parameters of the function that takes the type, when their type is a
+	// string, as sources with the same labels: what a framework hands to a handler besides the request that it hands in
+	// (dart_frog's `onRequest(RequestContext context, String id)`: the segments of the route's path come as strings after the context).
+	Siblings bool `yaml:"siblings"`
 	// Out are the argument positions (receiver excluded) that a call_result
 	// source fills with the data, by writing through the pointer: the way a
 	// database read hands rows back (rows.Scan(&x), db.Find(&users)). The

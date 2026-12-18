@@ -84,7 +84,7 @@ func (s *state) flatten(locs []Loc) []found {
 // put adds the found elements to the destination, collapsed.
 func (s *state) put(dst Loc, fs []found, w func(f found) *why) {
 	for _, f := range fs {
-		f.E = s.carried(f)
+		f.E = s.carried(f).WithWhole()
 		if s.plainExists(dst, f.E, ref{f.Cell, f.Orig}, true) {
 			continue
 		}

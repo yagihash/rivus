@@ -1,0 +1,15 @@
+name: dartsql
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dependencies:
+  sqlite3:
+    path: packages/sqlite3
+  postgres:
+    path: packages/postgres
+  mysql1:
+    path: packages/mysql1
+  mysql_client:
+    path: packages/mysql_client
+  drift:
+    path: packages/drift
