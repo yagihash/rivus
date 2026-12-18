@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -16,14 +15,7 @@ import (
 // it next to `#[derive(Debug)]` of std. The proc-macro crate is built by the extractor's own cargo, with no dependency to fetch.
 func TestGraphCallsOfProcMacroDeriveStayAndStdDeriveMoveToTheDerive(t *testing.T) {
 	t.Parallel()
-	bin := os.Getenv("RIVUS_RUST")
-	if bin == "" {
-		skipOrFail(t, "RIVUS_RUST")
-	}
-	bin, err := filepath.Abs(bin)
-	if err != nil {
-		t.Fatal(err)
-	}
+	bin := rustBinary(t)
 	src, err := filepath.Abs(filepath.Join("..", "..", "testdata", "rust-derive-proc"))
 	if err != nil {
 		t.Fatal(err)
@@ -37,15 +29,7 @@ func TestGraphCallsOfProcMacroDeriveStayAndStdDeriveMoveToTheDerive(t *testing.T
 		}
 		write(t, filepath.Join(dir, f), string(b))
 	}
-	stream, err := exec.Command(bin, dir).Output()
-	if err != nil {
-		t.Fatalf("the extractor failed: %v", err)
-	}
-	irFile := filepath.Join(dir, "p.jsonl")
-	write(t, irFile, string(stream))
-	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-no-project-rules", "-graph", db)
-	out := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)
+	out := rustGraphCalls(t, bin, dir)
 	sites := map[string][]string{} // the symbol of the callee -> the sites of the calls from `describe` / the derived `fmt`
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	sc.Buffer(nil, 64<<20)

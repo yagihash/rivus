@@ -5,8 +5,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,11 +14,7 @@ import (
 // whose discriminants are negative, must still leave the edge of the drop of a payload that the `_` arm reaches: losing it is a silent miss.
 func TestGraphCallsOfDropGlueOfWideAndNegativeEnum(t *testing.T) {
 	t.Parallel()
-	bin := os.Getenv("RIVUS_RUST")
-	if bin == "" {
-		skipOrFail(t, "RIVUS_RUST")
-	}
-	bin, _ = filepath.Abs(bin)
+	bin := rustBinary(t)
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "Cargo.toml"), "[package]\nname = \"dg\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
 	write(t, filepath.Join(dir, "Cargo.lock"), "version = 4\n\n[[package]]\nname = \"dg\"\nversion = \"0.1.0\"\n")
@@ -74,15 +68,7 @@ fn main() {
     neg_named(N::Neg(D(3)));
 }
 `)
-	stream, err := exec.Command(bin, dir).Output()
-	if err != nil {
-		t.Fatalf("the extractor failed: %v", err)
-	}
-	irFile := filepath.Join(dir, "p.jsonl")
-	write(t, irFile, string(stream))
-	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-no-project-rules", "-graph", db)
-	out := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)
+	out := rustGraphCalls(t, bin, dir)
 	got := map[string]int{}
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	for sc.Scan() {

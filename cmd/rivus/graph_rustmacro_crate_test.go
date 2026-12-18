@@ -1,8 +1,6 @@
 package main
 
 import (
-	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 )
@@ -13,11 +11,7 @@ import (
 // -Zcollapse-macro-debuginfo can change it, and then this test says so.
 func TestGraphCallsOfMacroRulesWithoutAttributeOfAnotherCrateStayAtTheMacroBody(t *testing.T) {
 	t.Parallel()
-	bin := os.Getenv("RIVUS_RUST")
-	if bin == "" {
-		skipOrFail(t, "RIVUS_RUST")
-	}
-	bin, _ = filepath.Abs(bin)
+	bin := rustBinary(t)
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "Cargo.toml"), "[workspace]\nmembers = [\"lib\", \"app\"]\nresolver = \"2\"\n")
 	write(t, filepath.Join(dir, "Cargo.lock"), "version = 4\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\ndependencies = [\n \"lib\",\n]\n\n[[package]]\nname = \"lib\"\nversion = \"0.1.0\"\n")
@@ -39,15 +33,7 @@ macro_rules! plain {
     let _ = lib::plain!(2);
 }
 `)
-	stream, err := exec.Command(bin, dir).Output()
-	if err != nil {
-		t.Fatalf("the extractor failed: %v", err)
-	}
-	irFile := filepath.Join(dir, "p.jsonl")
-	write(t, irFile, string(stream))
-	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-no-project-rules", "-graph", db)
-	out := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)
+	out := rustGraphCalls(t, bin, dir)
 	got := callSites(t, out, "app::main", "lib::step")
 	if !got["lib/src/lib.rs:8:9"] {
 		t.Errorf("no call of step at the body of the macro (lib/src/lib.rs:8:9); the calls of step in main: %v", got)

@@ -81,16 +81,7 @@ func TestBuiltinStdlibSymbolsExist(t *testing.T) {
 	for p := range pkgs {
 		paths = append(paths, p)
 	}
-	loaded, err := packages.Load(&packages.Config{Mode: packages.NeedTypes | packages.NeedName | packages.NeedImports | packages.NeedDeps}, paths...)
-	if err != nil {
-		t.Skipf("cannot load the standard library: %v", err)
-	}
-	byPath := map[string]*types.Package{}
-	for _, p := range loaded {
-		if p.Types != nil {
-			byPath[p.PkgPath] = p.Types
-		}
-	}
+	byPath := loadTypes(t, packages.NeedTypes|packages.NeedName|packages.NeedImports|packages.NeedDeps, paths)
 	for _, w := range wants {
 		pkg := byPath[w.pkg]
 		if pkg == nil {
