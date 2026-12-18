@@ -107,6 +107,7 @@ sinks:
       media_type: true
       values: [application/json, text/plain]
 ```
+- Content-Type で xss の sink を外す条件(`unless_header_set`、`unless_arg_value`、`unless_arg_entry`)の前提: `text/plain`、`text/csv`、`application/octet-stream`、`application/json`(と `*+json`)などは、今のブラウザが HTML として解釈しない型とみなす。古いブラウザの sniffing は見ていない。`X-Content-Type-Options: nosniff` が付いているかも見ていない(付いていなくても外す)。外した呼びの数は `summary.sinks_suppressed_by_condition`(`references/output.md`)に出るので、この前提を伝えたうえで、その数を読む。
 - ルールは `origin`(`human` など)と `rationale` を持てる。出力の `models[].origin` に出る。
 
 例は、リポジトリの `testdata/examples/rules/`(データベースから読んだ値を source にする `go-database-sql.yaml` など)と、`testdata/go/rules.yaml`(テスト用の小さなルール)。

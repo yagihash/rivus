@@ -253,6 +253,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 		}
 		return a.ID < b.ID
 	})
+	res.SuppressedByCondition = entries.suppressedCounts()
 	return res
 }
 
@@ -499,12 +500,15 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 			}
 		}
 		if c := s.UnlessArgEntry; c != nil && entries.holds(fn, in, hasRecv, c) {
+			entries.suppress(fn, in, s, "arg_entry")
 			continue
 		}
 		if c := s.UnlessArgValue; c != nil && entries.argValueHolds(fn, in, hasRecv, c) {
+			entries.suppress(fn, in, s, "arg_value")
 			continue
 		}
 		if c := s.UnlessHeaderSet; c != nil && entries.headerSetHolds(fn, in, hasRecv, c) {
+			entries.suppress(fn, in, s, "header_set")
 			continue
 		}
 		s, ok := resolveNamed(s, in, hasRecv, known, syms)
