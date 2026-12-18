@@ -122,7 +122,7 @@ type Flow struct {
 	// the element would be read back from every other field. A flow of a sanitizer collects, as without it.
 	KeepShape bool `yaml:"keep_shape"`
 	// SameShape says that the call only moves its argument, as it is: what the argument holds at a place is at the same place of
-	// the destination (Box::new, Clone::clone, Vec::push: a container holds its element at its own root). The caller's cells are
+	// the destination (Rc::new, Mutex::new, Mutex::into_inner, Pin::new: a wrapper holds its value at its own root). The caller's cells are
 	// copied, field by field, and so are the parts of a parameter that the function reads, so that a summary says which part of
 	// the argument goes to which part of the destination. A call that wraps or opens what it moves (Option::unwrap, Vec::get) is
 	// not the same shape: it says keep_shape, where what the argument holds is looked for at the places a wrapper has.
