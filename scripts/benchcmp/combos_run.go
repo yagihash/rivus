@@ -294,27 +294,27 @@ func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool, dir str
 				return nil, nil, 0, 0, fmt.Errorf("%s: a row of the context %q (xmod fixtures know %v)", fixture, tag.Ctx, xmodCtxs)
 			}
 		}
-		for _, ctx := range xmodCtxs {
+		for _, unit := range xmodUnits(fixture) {
 			var k []Truth
 			var kt []comboTag
 			for i, t := range keep {
-				if keepTags[i].Ctx == ctx {
+				if xmodUnit(fixture, keepTags[i].Ctx) == unit {
 					k, kt = append(k, t), append(kt, keepTags[i])
 				}
 			}
 			var ct []CallTruth
 			var ctt []comboTag
 			for i, t := range ctruths {
-				if ctags[i].Ctx == ctx {
+				if xmodUnit(fixture, ctags[i].Ctx) == unit {
 					ct, ctt = append(ct, t), append(ctt, ctags[i])
 				}
 			}
 			if len(k) == 0 && len(ct) == 0 {
 				continue
 			}
-			r, c, err := comboAnalyze(l, rivus, bench, xmodUnit(fixture, ctx), tmp, k, kt, ct, ctt, calls, dir)
+			r, c, err := comboAnalyze(l, rivus, bench, unit, tmp, k, kt, ct, ctt, calls, dir)
 			if err != nil {
-				return nil, nil, 0, 0, fmt.Errorf("%s: %w", ctx, err)
+				return nil, nil, 0, 0, fmt.Errorf("%s: %w", unit, err)
 			}
 			rows, crows, lines = append(rows, r...), append(crows, c...), lines+len(ct)
 		}

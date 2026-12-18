@@ -29,12 +29,14 @@ var goXmodRules string
 // key "<lang>:xmod", with the contexts xmod and xwork.
 const dirXmod = "xmod"
 
-// xmodCtxs are the contexts of dirXmod; the fixture of xwork is the directory <fixture>@xwork.
-var xmodCtxs = []string{"xmod", "xwork"}
+// xmodCtxs are the contexts of dirXmod; the fixture of xwork is the directory <fixture>@xwork. xmod-deep and xmod-method (rivus-bench v0.51.0, ER-X) are
+// rows of the same fixture directory as xmod: the callee passes its argument on to a second function of the lib, or is a method of a type of the lib.
+var xmodCtxs = []string{"xmod", "xmod-deep", "xmod-method", "xwork"}
 
 const xmodWorkSuffix = "@xwork"
 
-// xmodUnit is the name of the directory that a context of a fixture is analysed in.
+// xmodUnit is the name of the directory that a context of a fixture is analysed in (every context but xwork shares the directory of the fixture, so
+// rivus runs once for them).
 func xmodUnit(fixture, ctx string) string {
 	if ctx == "xwork" {
 		return fixture + xmodWorkSuffix
@@ -290,4 +292,9 @@ func rustXmodLang(ws string) Lang {
 	l.Bodiless = func(bench, unit string) (func(Pos, string) bool, error) { return probedPlaces(dir(bench, unit), false) }
 	l.Xmod = &XmodSpec{Dir: dir}
 	return l
+}
+
+// xmodUnits are the directories of a fixture that a run analyses: the fixture itself, and the one of xwork.
+func xmodUnits(fixture string) []string {
+	return []string{fixture, fixture + xmodWorkSuffix}
 }
