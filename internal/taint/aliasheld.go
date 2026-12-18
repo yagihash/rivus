@@ -105,6 +105,8 @@ func cmpLoc(a, b Loc) int {
 // the same place apart (the kind, the function it lives in, the parameter position, the instruction and its result, the function of a
 // KFunc, the type). Never a pointer's address. Two values equal in all of these are the same value for every use the engine makes of
 // a root (the engine reads only these fields to tell values), so the order between them cannot change the output.
+// Const is not among them on purpose: a KConst (and a KUndef) never has a cell (locs returns none for it), so it is never a root;
+// guards.go and the like read Const of a value that is an argument, not of a root.
 func cmpRootValue(a, b *sg.Value) int {
 	switch {
 	case a == b:

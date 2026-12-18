@@ -328,7 +328,8 @@ func (s *state) capMirror(c Loc, add func(Loc)) {
 		for j < len(p) && p[j] != '/' {
 			j++
 		}
-		for t := range s.capAlias[p[i+1:j]] {
+		// In an order fixed by the cells (not the map's): add may stop early (mirror stops at 64), and where it stops must not change between runs.
+		for _, t := range sortedLocs(s.capAlias[p[i+1:j]]) {
 			add(Loc{t.Root, t.Path + p[j:]})
 		}
 	}
