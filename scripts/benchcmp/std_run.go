@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -26,6 +27,30 @@ type StdRow struct {
 	// ValueDependent is the mark of a row of carry none whose verdict is decided by the values the take used (int.tryParse(s) ?? 0 is always 0 for the four
 	// non-numeric sources, and a numeric one would flow): a static tool cannot tell it from a real none, so it is counted apart (see CarryKey).
 	ValueDependent bool
+	// Xss is what the second pass of the kind (see xssRows) says of the row; nil for a row that pass does not look at.
+	Xss *StdXss
+}
+
+// StdXss is the comparison of a row of a string value with rivus's xss judgement, which differs from the bench rules' sink: the sink here is of category xss,
+// the one that the sanitizers of the built-in models neutralise.
+type StdXss struct {
+	// Neutralised: the row says that no xss is left in the value of the sink (`neutralised: ["xss"]` of rivus-bench), so a finding is a false positive.
+	// Otherwise the row flows and a missing finding is a miss: rivus-bench does not say the value is harmless (json.Marshal keeps a double quote as a backslash and a quote).
+	Neutralised bool
+	Class       Class
+}
+
+// The carry keys of the xss counts: the rows that the bench says are harmless, and the rows that flow with no such word.
+const (
+	xssCarryNeutralised    = "neutralised"
+	xssCarryNotNeutralised = "not_neutralised"
+)
+
+func (x StdXss) CarryKey() string {
+	if x.Neutralised {
+		return xssCarryNeutralised
+	}
+	return xssCarryNotNeutralised
 }
 
 // stdCarryValueDependent is the carry key under which the rows marked value_dependent are counted: their own entry, next to the none of the rows with no mark.
@@ -250,9 +275,11 @@ func stdKind(l Lang, rivus, bench, kind, tmp string) ([]StdRow, error) {
 		return nil, err
 	}
 	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile)
-	analysis, err := analyzeUnit(rivus, append(args, l.Args(bench, kind)...))
+	full := append(args, l.Args(bench, kind)...)
+	analysis, err := analyzeUnit(rivus, full)
 	if errors.Is(err, errPlanned) {
-		return nil, nil
+		// the second pass is planned too, so that it is run in the same batch (rows is not read: the plan has no result)
+		return nil, xssRows(l, rivus, bench, kind, tmp, rules, full, truths, src, nil)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("rivus analyze: %w", err)
@@ -266,5 +293,64 @@ func stdKind(l Lang, rivus, bench, kind, tmp string) ([]StdRow, error) {
 		t := tags[i]
 		rows = append(rows, StdRow{Row: r, Kind: t.Kind, Carry: t.Carry, StdFunc: t.StdFunc, StdPkg: t.StdPkg, ValueDependent: t.ValueDependent})
 	}
+	if err := xssRows(l, rivus, bench, kind, tmp, rules, full, truths, src, rows); err != nil {
+		return nil, fmt.Errorf("xss: %w", err)
+	}
 	return rows, nil
+}
+
+// xssRows is the second pass of a kind that has a row with `neutralised: ["xss"]`: rivus runs again with the rules in which the sink is of category xss and the
+// source has the label user_input (a sanitizer of the built-in models drops that label and neutralises xss, which a sink of category bench does not
+// accept: the site must be only of categories that are neutralised). Its findings are compared with the rows of type string that flow: a marked row is a
+// control (a finding is a false positive), another row stays a flow (no finding is a miss). The class of the first pass is not touched. rows are in the
+// order of truths.
+func xssRows(l Lang, rivus, bench, kind, tmp, rules string, args []string, truths []Truth, src *Source, rows []StdRow) error {
+	marked := false
+	for _, t := range truths {
+		marked = marked || slices.Contains(t.Neutralised, "xss")
+	}
+	if !marked {
+		return nil
+	}
+	xr := strings.ReplaceAll(strings.ReplaceAll(rules, "category: bench", "category: xss"), "labels: [bench]", "labels: [user_input]")
+	if xr == rules {
+		return fmt.Errorf("the rules of %s have no sink of category bench", l.Name)
+	}
+	xrFile := filepath.Join(tmp, l.Name+"-std-"+kind+".xss.rules.yaml")
+	if err := os.WriteFile(xrFile, []byte(xr), 0o600); err != nil {
+		return err
+	}
+	xargs := append([]string{}, args...)
+	for i, a := range xargs {
+		if a == "-rules" && i+1 < len(xargs) {
+			xargs[i+1] = xrFile
+		}
+	}
+	analysis, err := analyzeUnit(rivus, xargs)
+	if errors.Is(err, errPlanned) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("rivus analyze: %w", err)
+	}
+	res, err := ParseResult(bytes.NewReader(analysis), src)
+	if err != nil {
+		return fmt.Errorf("%w%s", err, summaryOf(analysis))
+	}
+	var sel []Truth
+	var idx []int
+	for i, t := range truths {
+		if t.Type != "string" || !t.Flow {
+			continue
+		}
+		if slices.Contains(t.Neutralised, "xss") {
+			t.Flow = false
+		}
+		sel = append(sel, t)
+		idx = append(idx, i)
+	}
+	for j, r := range ClassifyAll(l.Name, sel, res) {
+		rows[idx[j]].Xss = &StdXss{Neutralised: !sel[j].Flow, Class: r.Class}
+	}
+	return nil
 }

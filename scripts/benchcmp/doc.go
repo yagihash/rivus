@@ -6,7 +6,7 @@ benchcmp compares the output of `rivus analyze` and `rivus graph calls` with the
 	benchcmp -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-tsv rows.tsv] [-summary summary.md]   run rivus on the fixtures (RIVUS_BENCH is the default of -bench)
 	benchcmp -truth <rivus-bench>/truth/go -results <dir> -bench <rivus-bench> [-tsv ...]                   compare outputs of rivus that were saved
 	benchcmp calls -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-tsv FILE] [-summary FILE] [-json FILE]   the calls
-	benchcmp combos -bench <rivus-bench> [-rivus rivus] [-lang go,dart] [-dir arg|ret|xmod|async|dyn|nest|both] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]
+	benchcmp combos -bench <rivus-bench> [-rivus rivus] [-lang go,dart] [-dir arg|ret|xmod|async|dyn|nest|try|both] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]
 	benchcmp programs -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-calls=false] [-default-flags] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]
 	benchcmp axes -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-tsv FILE] [-json FILE] [-summary FILE]
 	benchcmp codegen -bench <rivus-bench> [-rivus rivus] [-lang go,dart,rust] [-tsv FILE] [-calls-tsv FILE] [-json FILE] [-summary FILE]
@@ -15,7 +15,7 @@ benchcmp compares the output of `rivus analyze` and `rivus graph calls` with the
 	benchcmp ratchet -base <baselines/flow of the base> [-baseline ...] [-warn [-rows rows.tsv]]
 	benchcmp calls-ratchet -counts calls.json [-baseline scripts/bench/baselines/calls] [-langs L] [-update]
 	benchcmp calls-ratchet -base <baselines/calls of the base> [-baseline ...] [-warn]
-	benchcmp combos-ratchet -counts combos.json [-baseline scripts/bench/baselines/combos] [-langs L] [-dir arg|ret|xmod|async|dyn|nest] [-default-flags] [-update]
+	benchcmp combos-ratchet -counts combos.json [-baseline scripts/bench/baselines/combos] [-langs L] [-dir arg|ret|xmod|async|dyn|nest|try] [-default-flags] [-update]
 	benchcmp combos-ratchet -base <baselines/combos of the base> [-baseline ...] [-warn]
 	benchcmp programs-ratchet -counts programs.json [-baseline scripts/bench/baselines/programs] [-langs L] [-default-flags] [-update]
 	benchcmp programs-ratchet -base <baselines/programs of the base> [-baseline ...] [-warn]

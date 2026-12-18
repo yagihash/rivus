@@ -32,7 +32,7 @@ const (
 
 // comboDirs is every direction of the combos: the one list that the rest of benchcmp (-dir, runCombos, the keys of the ratchet) takes them from. scripts/ci/combo-dirs.sh
 // (combo_dirs_all) keeps the same list for the shell scripts of CI; combos_dirs_test.go fails when the two differ.
-var comboDirs = []string{dirArg, dirRet, dirXmod, dirAsync, dirDyn, dirNest}
+var comboDirs = []string{dirArg, dirRet, dirXmod, dirAsync, dirDyn, dirNest, dirTry}
 
 // keyedDirs are the directions that a key names ("<lang>:<dir>", see dirKey): every one but dirArg, whose key is the language itself.
 func keyedDirs() []string { return comboDirs[1:] }
@@ -47,6 +47,9 @@ func comboRoot(bench, lang, dir string) string {
 	}
 	if dir == dirNest {
 		return filepath.Join(comboDir(bench, lang), "nest")
+	}
+	if dir == dirTry {
+		return filepath.Join(comboDir(bench, lang), "try")
 	}
 	if dir == dirXmod {
 		return filepath.Join(comboDir(bench, lang), "xmod")
@@ -117,6 +120,8 @@ func goComboLang(direction string) Lang {
 				root = "combos/go/dyn/fixtures"
 			case dirNest:
 				root = "combos/go/nest/fixtures"
+			case dirTry:
+				root = "combos/go/try/fixtures"
 			}
 			return render("rules", goComboRulesTmpl, struct{ Package string }{path.Join(modulePath, root, fixture)})
 		},
@@ -241,7 +246,7 @@ func cargoLockfile(dir string) error {
 // fixtures/dart with the path of the runtime made absolute, and `dart pub get --offline` is run there once. The checkout itself is not written.
 func dartComboWorkspace(bench, tmp, dir string) (string, error) {
 	ws := filepath.Join(tmp, "dart-combos")
-	if dir == dirRet || hasPairedDirs(dir) {
+	if dir == dirRet || dir == dirTry || hasPairedDirs(dir) {
 		// the return direction (rivus-bench v0.12.0) and the async and dyn combos (v0.19.0, v0.31.0) have fixtures of their own, with the same layout: a workspace of its own
 		ws += "-" + dir
 	}

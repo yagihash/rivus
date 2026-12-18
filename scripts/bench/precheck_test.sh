@@ -40,7 +40,7 @@ pc -l go -p combos -d arg,ret "$t/o" || die "the second run failed"
 pc -l go,rust -p flow "$t/o" || die "-p flow failed"
 [ "$(cat "$t/log")" = "flow langs=go,rust base=$(g rev-parse HEAD) out=$t/o/flow" ] || die "-p flow ran the wrong thing: $(cat "$t/log")"
 pc -l rust -p combos "$t/o" || die "default directions failed"
-[ "$(grep -c '^combos lang=rust' "$t/log")" = 6 ] || die "rust has not the 6 directions of combo-dirs.sh: $(cat "$t/log")"
+[ "$(grep -c '^combos lang=rust' "$t/log")" = 7 ] || die "rust has not the 7 directions of combo-dirs.sh: $(cat "$t/log")"
 # a failing part does not stop the others and gives 1
 PRECHECK_FAIL_FLOW=1 pc -l go -p flow,combos -d arg "$t/o" && die "a failing part gave 0"
 grep -q '^combos lang=go dir=arg' "$t/log" || die "a failing flow stopped the combos"

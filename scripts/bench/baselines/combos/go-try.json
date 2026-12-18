@@ -1,0 +1,103 @@
+{
+  "go:try": {
+    "extra": 0,
+    "contexts": {
+      "try-finally": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 20,
+          "match_caveat": 2,
+          "control_ok": 22
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 76,
+          "implicit_edge": 44,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 10,
+          "match_caveat": 1,
+          "control_ok": 11
+        }
+      },
+      "try-rethrow": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 20,
+          "match_caveat": 2,
+          "control_ok": 22
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 76,
+          "implicit_edge": 88,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 10,
+          "match_caveat": 1,
+          "control_ok": 11
+        }
+      },
+      "try-return": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 20,
+          "match_caveat": 2,
+          "control_ok": 22
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 76,
+          "implicit_edge": 44,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 10,
+          "match_caveat": 1,
+          "control_ok": 11
+        }
+      },
+      "try-swallow": {
+        "flow": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 20,
+          "match_caveat": 2,
+          "control_ok": 22
+        },
+        "calls": {
+          "silent_miss": 0,
+          "implicit_no_edge": 0,
+          "edge": 76,
+          "implicit_edge": 44,
+          "static_silent_miss": 0,
+          "static_edge": 0
+        },
+        "flow_default": {
+          "silent_miss": 0,
+          "false_positive": 0,
+          "match": 10,
+          "match_caveat": 1,
+          "control_ok": 11
+        }
+      }
+    }
+  }
+}
