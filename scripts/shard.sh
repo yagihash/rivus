@@ -47,7 +47,10 @@ PIN=${PIN:-"
 # not kept for them). The first lines (down to TestZooPkgGo) are the slow tests of a run with -short, placed by hand (longest first, to the shard
 # with the least time so far, with shard 2 starting behind for the extractor checks); the tests of a package run in parallel (t.Parallel), so the
 # times of the tests in a shard do not add up to the time of the shard, and a place that was measured wins over the order. The lines after
-# them are tests moved to shard 0 later because the measured times of the shards asked for it, each on a line of its own. The rest goes over
+# them are tests moved to shard 0 later because the measured times of the shards asked for it, each on a line of its own. Some were moved in place instead
+# (they keep their old line): TestNarrowedRunIsTheSameEveryTime and TestScaleSynth from shard 0 to 1, since shard 0 ran 204 s of tests against 72 s on each of
+# the other two; then TestMemoryLimitExceededReport and TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers from shard 2 to 0, and
+# TestMemoryLimitExceededKeepsResult from shard 2 to 1, because shard 2 also runs the extractor checks. The rest goes over
 # shards 0 and 1 as above. Another count uses PIN.
 PIN3=${PIN3:-"
   TestAcceptCurated:2 TestAcceptSeesAMissingFinding:1 TestAcceptSpillCurated:2 TestAcceptSpillFunctionValues:0
@@ -60,10 +63,10 @@ PIN3=${PIN3:-"
   TestDeterministicGlobalWriters:0 TestDeterministicLargeSCC:0 TestGoGraphKeepsFindingPaths:2 TestGraphIgnoresWhatWasNotRead:1
   TestGraphIsStaleForAnotherRivus:1 TestGraphSitesAreTheSitesOfTheSitesCommand:0 TestIRInputHasNoTargetUnlessDirIsGiven:1
   TestIRSpillReadFailureStopsTheRun:0 TestIRSpillRoundTripPrograms:0 TestMajorWildcardRowMeetsEveryMajor:0
-  TestMaxMemoryKeepsResult:2 TestMemoryLimitExceededKeepsResult:2 TestMemoryLimitExceededReport:2
-  TestModelsCoverageStubsLoseNoFinding:0 TestNarrowedRunIsTheSameEveryTime:0 TestNoBuiltinSourcesSinks:2
-  TestNoBuiltinSourcesSinksSites:2 TestPassStatsChangeNothing:2 TestPassStatsSummarySizes:1 TestScaleSynth:0
-  TestSitesCommandAgreesWithAnalyze:0 TestSkillExamples:0 TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers:2
+  TestMaxMemoryKeepsResult:2 TestMemoryLimitExceededKeepsResult:1 TestMemoryLimitExceededReport:0
+  TestModelsCoverageStubsLoseNoFinding:0 TestNarrowedRunIsTheSameEveryTime:1 TestNoBuiltinSourcesSinks:2
+  TestNoBuiltinSourcesSinksSites:2 TestPassStatsChangeNothing:2 TestPassStatsSummarySizes:1 TestScaleSynth:1
+  TestSitesCommandAgreesWithAnalyze:0 TestSkillExamples:0 TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers:0
   TestWidenedOutputStepNoteOrder:0 TestZooExecGo:2 TestZooGo:0 TestZooMarkIndependent:1 TestZooPkgGo:2
   TestDeterministicCuratedRust:0
   TestLongPathSaysWhatItOmitted:0
