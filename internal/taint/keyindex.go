@@ -393,7 +393,7 @@ func appendKey(call *sg.Instr, typ ir.TypeID, fields []string, uses map[*sg.Valu
 }
 
 // indexKeySeg is the cell of the key that the address of an element names, when its index is what a search gives for a key: the
-// cell of the constant key, and "" (any element) when the key is not a constant (a parameter of this function is noted: noteKeyParam).
+// cell of the constant key, and "" (any element) when the key is not a constant (a parameter of this function is noted in Go, not in Dart: noteMapKeyParam).
 func (s *state) indexKeySeg(in *sg.Instr) string {
 	ki := s.eng.keyIndexes()
 	if ki == nil || !s.isGo || len(in.Args) != 2 || len(in.Dsts) != 1 || in.Args[1] == nil {

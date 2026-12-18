@@ -1,8 +1,6 @@
 package valuecalls
 
 import (
-	"strings"
-
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/irssa"
 )
@@ -20,13 +18,6 @@ import (
 // closure, a return, a φ, a store of the whole object, the object being the value that is written), an element read by an
 // index that is not a constant, and an object that is not an alloc of the function (a parameter, the result of a call, a
 // load from memory).
-
-// isDartFunc says whether the ID is of a Dart function. The functions that a Dart object holds are found in the cells of the
-// analysis (taint, funccells.go), which a call that has candidates does not use: Dart is left to them.
-func isDartFunc(id ir.FuncID) bool {
-	s := string(id)
-	return strings.HasPrefix(s, "package:") || strings.HasPrefix(s, "file:") || strings.HasPrefix(s, "dart:")
-}
 
 // fieldRead is the object and the place a field_load or an index_load reads, when it is one this walk can follow.
 type fieldRead struct {
@@ -46,7 +37,7 @@ const (
 
 // fieldReadOf says what the instruction at ref reads, when it is a field or an element of a variable of the function.
 func (r *resolver) fieldReadOf(f *ir.Func, form *irssa.Form, ref irssa.Ref) (fieldRead, bool) {
-	if ref.Kind != irssa.RefInstr || isDartFunc(f.ID) {
+	if ref.Kind != irssa.RefInstr || ir.LangOf(f.ID) == ir.LangDart {
 		return fieldRead{}, false
 	}
 	in := &f.Blocks[ref.Block].Instrs[ref.Index]

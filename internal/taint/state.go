@@ -584,7 +584,7 @@ func (s *state) collectUncached(l Loc, lp string, wild bool) []found {
 				tp, cut := s.trunc(e.Path()+extendBy(e, rest), s.k())
 				ext = ext.WithPath(tp)
 				isCut = cut
-				if isDartFunc(s.fn.ID) {
+				if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
 					// the joined path has steps that are not the object's (see elemHeld)
 					if alt, ok := elemHeld(e.Path(), rest); ok {
 						tp2, cut2 := s.trunc(alt, s.k())

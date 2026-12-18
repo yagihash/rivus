@@ -219,7 +219,7 @@ func (s *state) transfer(in *sg.Instr) {
 		if s.order == nil && in.IR.Keyed && in.IR.Elem > 0 && s.hasDeletedMap() && mayBeDeletedMap(in.Args[0], map[*sg.Value]bool{}) {
 			src = suffix(s.locs(in.Args[0]), "[]") // no order here: a deleted key is not taken out of its cell (nodelete.go)
 		}
-		if s.order != nil && in.IR.Keyed && in.IR.Elem > 0 && !isDartFunc(s.fn.ID) {
+		if s.order != nil && in.IR.Keyed && in.IR.Elem > 0 && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 			s.order.readAt = in // the lookup of a key that has a cell of its own does not see what was written over (strong.go)
 			defer func() { s.order.readAt = nil }()
 		}
@@ -246,7 +246,7 @@ func (s *state) transfer(in *sg.Instr) {
 		}
 
 	case ir.OpIndexStore:
-		if isDartFunc(s.fn.ID) {
+		if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
 			defer s.seqFor(in, true)() // a Dart collection that is written to, and a `yield` (seqmark.go)
 		}
 		base := s.locs(in.Args[0])

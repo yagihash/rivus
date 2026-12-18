@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -36,7 +37,7 @@ const aliasCapCell = "capcell"
 // with the paths that a pointer can reach. The cut drops the entries at the end of the sort order, and the closure values of
 // those steps lose their writes in the callers: a missed flow, not an extra one.
 func (s *state) capSummaryAliases(sum *Summary) []AliasOut {
-	if len(s.capAlias) == 0 || isDartFunc(s.fn.ID) || s.eng.prog.HasEnv {
+	if len(s.capAlias) == 0 || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || s.eng.prog.HasEnv {
 		return nil
 	}
 	var out []AliasOut

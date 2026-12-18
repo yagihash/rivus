@@ -40,6 +40,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -212,7 +213,7 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 		return sum
 	}
 	var seeds []funcSeed
-	if len(sum.FuncCallParams) > 0 && s.funcCellsOn() && !fn.Dep && isDartFunc(fn.ID) {
+	if len(sum.FuncCallParams) > 0 && s.funcCellsOn() && !fn.Dep && ir.LangOf(ir.FuncID(fn.ID)) == ir.LangDart {
 		seeds = s.funcSeedsOf(argv, sum.FuncCallParams)
 		if len(seeds) > maxSpecSeeds {
 			return sum

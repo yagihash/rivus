@@ -1,10 +1,12 @@
 package taint
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
+	"github.com/yagihash/rivus/internal/testutil"
 )
 
 // chainOf makes a chain of hops, the nearest to the element first: hop i came from hop i+1 (the last has no reason before it).
@@ -121,4 +123,32 @@ func TestAddKeepsTheGuardWhenTheNearGuardsAreTheSame(t *testing.T) {
 // locAndWhy makes the chain and gives the nearest hop of it.
 func locAndWhy(s *state, e Elem, guards []*Guard, marked []bool) Loc {
 	return chainOf(s, e, guards, marked)[0]
+}
+
+// The shortcut of guardsOfChainFrom (a state with no guarded hop has no guards to collect) must not lose the guards of an
+// analysis that has them: the other tests set state.guarded by hand, so this one lets the analysis set it, on a function that
+// returns a source only behind a condition.
+func TestAnalysisKeepsTheGuardOfAConditionalReturn(t *testing.T) {
+	prog := loadIR(t, testutil.Testdata(), "./cases/guardkeep/...")
+	rules := testutil.Rules(t)
+	rules.Expand(prog.gossa, 0)
+	eng := prog.engine(prog.sites(rules), rules, DefaultOptions())
+	eng.Run()
+	var sum *Summary
+	for _, fn := range eng.prog.Funcs {
+		if strings.HasSuffix(fn.ID, "guardkeep.pick") {
+			sum = eng.summaryOf(fn)
+		}
+	}
+	if sum == nil {
+		t.Fatal("no summary of guardkeep.pick")
+	}
+	for _, o := range sum.Outputs {
+		for _, oe := range o.Elems {
+			if len(oe.Guards) > 0 {
+				return
+			}
+		}
+	}
+	t.Errorf("the summary of pick has no guard on what it returns:\n%s", canon(sum))
 }

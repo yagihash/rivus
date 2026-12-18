@@ -65,10 +65,10 @@ type keyedCand struct {
 	ptr   bool // the element is read through a pointer: a store of it goes to "<cell>/*" (Dart's record is not pointer-like in the IR we have)
 }
 
-func isGoFunc(fn *sg.Func) bool { return ir.LangOf(ir.FuncID(fn.ID)) == "go" }
-
 // hasKeyedElems says whether the function has the cells of keyed elements: Go's, Dart's for the elements that are records, and Rust's (keyedelem_rust.go).
-func hasKeyedElems(fn *sg.Func) bool { return isGoFunc(fn) || isDartFunc(fn.ID) || isRustFuncID(fn.ID) }
+func hasKeyedElems(fn *sg.Func) bool {
+	return ir.LangOf(ir.FuncID(fn.ID)) == ir.LangGo || ir.LangOf(ir.FuncID(fn.ID)) == ir.LangDart || ir.LangOf(ir.FuncID(fn.ID)) == ir.LangRust
+}
 
 // isRecordField says whether the field is a positional field of a Dart record (`$1`): a record cannot be written after it is made,
 // so the key field of an element that is one is never written (dropKeyWrites has nothing to look for in Dart).
@@ -94,7 +94,7 @@ const dartRecordType ir.TypeID = "dart:record"
 // has none of the keyed types: a Dart value that is an instance of a class (its type is the ID of the class, which has a '#'; a
 // record's alloc is "dynamic" and the elements of a loop have none).
 func elemTypeOf(fn *sg.Func, v *sg.Value) ir.TypeID {
-	if isDartFunc(fn.ID) {
+	if ir.LangOf(ir.FuncID(fn.ID)) == ir.LangDart {
 		if strings.Contains(string(v.Type), "#") && !mayHoldRecord(v.Type) {
 			return ""
 		}
@@ -156,7 +156,7 @@ func findKeyedCands(fn *sg.Func) []keyedCand {
 			)
 			if dx, isDart := dartIterElem(e); isDart {
 				// Dart: the element is the record that the loop reads; the key is a positional field, which is never written.
-				if !isDartFunc(fn.ID) || !isRecordField(f.Instr.IR.Field) {
+				if ir.LangOf(ir.FuncID(fn.ID)) != ir.LangDart || !isRecordField(f.Instr.IR.Field) {
 					continue
 				}
 				x, typ, ptr = dx, dartRecordType, pointerLike(e)
@@ -212,7 +212,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 			continue
 		}
 		cands := findKeyedCands
-		if isRustFuncID(fn.ID) {
+		if ir.LangOf(ir.FuncID(fn.ID)) == ir.LangRust {
 			cands = findRustKeyedCands
 		}
 		for _, c := range cands(fn) {
@@ -222,7 +222,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 					continue
 				}
 				for _, in := range b.Instrs {
-					if isRustFuncID(fn.ID) {
+					if ir.LangOf(ir.FuncID(fn.ID)) == ir.LangRust {
 						if rustFieldRead(in, c.elem, c.field) {
 							reads[in] = keyedRead{c.typ, c.slice, c.seg, c.key, c.ptr}
 							n++
@@ -288,7 +288,7 @@ func findKeyedElems(fns []*sg.Func, ki *keyIndexes) *keyedElems {
 					if uses == nil {
 						uses = usesOf(fn)
 					}
-					if isRustFuncID(fn.ID) && !isVecMacroArray(in.Args[0], uses) {
+					if ir.LangOf(ir.FuncID(fn.ID)) == ir.LangRust && !isVecMacroArray(in.Args[0], uses) {
 						// an array of Rust that is read by its constant indexes (`HashMap::from([..])`, an array that is passed on) has
 						// the cells of its indexes, not of its keys: the type is given up, as when a constant index is read
 						delete(out.fields, typ)
@@ -411,7 +411,9 @@ func (s *state) keyedReadLocs(in *sg.Instr) []Loc {
 }
 
 // hasKeyedElems says whether the cells of keyed elements apply to this function (Go's, Dart's records, and Rust's: keyedelem_rust.go).
-func (s *state) hasKeyedElems() bool { return s.isGo || isDartFunc(s.fn.ID) || isRustFuncID(s.fn.ID) }
+func (s *state) hasKeyedElems() bool {
+	return s.isGo || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangRust
+}
 
 // keyStoreBefore says whether the store u of the key field is made before the element is stored at `at`: in the same block, before it (Go,
 // Dart), or, in Rust, in a block that dominates it (the key of a `vec![("a", x), ..]` is stored where the element is made, and the
@@ -420,5 +422,5 @@ func keyStoreBefore(u, at *sg.Instr) bool {
 	if u.Block == at.Block {
 		return u.Index < at.Index
 	}
-	return isRustFuncID(at.Block.Func.ID) && u.Block.Dominates(at.Block)
+	return ir.LangOf(ir.FuncID(at.Block.Func.ID)) == ir.LangRust && u.Block.Dominates(at.Block)
 }

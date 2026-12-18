@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 )
 
@@ -486,13 +487,13 @@ func (s *state) trunc(p string, k int) (string, bool) {
 // that is, for the payload of any Option, and the iter_mut pair above is one example of it.
 // An explicit -k is taken as it is.
 func (s *state) optionPayloadFree(p string) bool {
-	return strings.HasPrefix(p, "/Some.0/") && s.fn != nil && s.eng.prog.HasEnv && !s.eng.opts.KGiven && !isDartFunc(s.fn.ID)
+	return strings.HasPrefix(p, "/Some.0/") && s.fn != nil && s.eng.prog.HasEnv && !s.eng.opts.KGiven && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart
 }
 
 // dartDeep says whether the paths of this function get the depth of dartTrunc: it is a function of the project in
 // Dart, and the depth is the default one (an explicit -k is taken as it is).
 func (s *state) dartDeep() bool {
-	return s.fn != nil && !s.fn.Dep && !s.eng.opts.KGiven && isDartFunc(s.fn.ID)
+	return s.fn != nil && !s.fn.Dep && !s.eng.opts.KGiven && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart
 }
 
 // dartTrunc cuts p to its first k steps, the first maxStars "*" steps not counting. "[]" counts.

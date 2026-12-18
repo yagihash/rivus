@@ -18,7 +18,7 @@ import (
 
 // heldElemRust says whether the function is Rust's (a closure environment is the sign of it, as everywhere in ptrcells.go).
 func (s *state) heldElemRust() bool {
-	return s.fn != nil && s.eng.prog.HasEnv && !isDartFunc(s.fn.ID)
+	return s.fn != nil && s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart
 }
 
 // isElemContainer says whether the root is a container that holds elements (an array or a Vec).
