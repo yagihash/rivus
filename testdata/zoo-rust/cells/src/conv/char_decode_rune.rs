@@ -36,7 +36,7 @@ fn f(s: &str) -> String {
 }
 
 fn vuln() { // @vuln
-    let v = m::src("conv-char-decode-rune-vuln"); // @source(conv-char-decode-rune-vuln) @miss(unmodeled_library_call) @ref(#185)
+    let v = m::src("conv-char-decode-rune-vuln"); // @source(conv-char-decode-rune-vuln) @miss(silent) @ref(#185)
     m::sink_sql(&f(&v)); // @sink(conv-char-decode-rune-vuln)
 }
 
@@ -45,7 +45,7 @@ fn fixed() { // @fixed
 }
 
 fn decoy() { // @decoy
-    let a = m::src("conv-char-decode-rune-decoy"); // @source(conv-char-decode-rune-decoy) @miss(unmodeled_library_call) @ref(#185)
+    let a = m::src("conv-char-decode-rune-decoy"); // @source(conv-char-decode-rune-decoy) @miss(silent) @ref(#185)
     m::sink_sql(&f("constant")); // @sink(none) @nosink(conv-char-decode-rune-decoy)
     m::sink_cmd(&f(&a)); // @sink(conv-char-decode-rune-decoy)
 }

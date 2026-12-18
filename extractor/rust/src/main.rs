@@ -207,6 +207,7 @@ fn driver() -> ExitCode {
     let dep = not_member && !in_path_deps(&std::env::var("RIVUS_PATH_DEPS").unwrap_or_default(), &manifest_dir);
 
     let write_failed = std::sync::atomic::AtomicBool::new(false);
+    names::read_externs(&args);
     let result = run_with_tcx!(&args, |tcx| {
         if !probing && !skipped && !proc_macro && !out_dir.is_empty() {
             // a crate that is built to be loaded or linked by another program is called from outside

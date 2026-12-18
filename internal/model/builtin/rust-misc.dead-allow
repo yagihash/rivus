@@ -33,10 +33,8 @@ std::collections::HashSet::iter | debt | the standard library: no cell of the zo
 std::collections::HashSet::new | debt | the standard library: no cell of the zoo calls it yet
 std::collections::VecDeque::back | debt | the standard library: no cell of the zoo calls it yet
 std::collections::VecDeque::front | debt | the standard library: no cell of the zoo calls it yet
-std::collections::VecDeque::new | debt | the standard library: no cell of the zoo calls it yet
 std::collections::VecDeque::pop_back | debt | the standard library: no cell of the zoo calls it yet
 std::collections::VecDeque::pop_front | debt | the standard library: no cell of the zoo calls it yet
-std::default::Default::default | debt | the standard library: no cell of the zoo calls it yet
 std::fmt::Formatter::debug_list | debt | the standard library: no cell of the zoo calls it yet
 std::fmt::Formatter::debug_struct | debt | the standard library: no cell of the zoo calls it yet
 std::fmt::Formatter::debug_struct_field3_finish | debt | the standard library: no cell of the zoo calls it yet
@@ -47,13 +45,11 @@ std::fmt::Formatter::debug_tuple | debt | the standard library: no cell of the z
 std::fmt::Formatter::debug_tuple_field1_finish | debt | the standard library: no cell of the zoo calls it yet
 std::fmt::Formatter::debug_tuple_field2_finish | debt | the standard library: no cell of the zoo calls it yet
 std::fmt::Formatter::pad | debt | the standard library: no cell of the zoo calls it yet
-std::fmt::Formatter::write_str | debt | the standard library: no cell of the zoo calls it yet
 std::iter::Iterator::last | debt | the standard library: no cell of the zoo calls it yet
 std::iter::Iterator::max_by_key | debt | the standard library: no cell of the zoo calls it yet
 std::iter::Iterator::min_by_key | debt | the standard library: no cell of the zoo calls it yet
 std::iter::Iterator::product | debt | the standard library: no cell of the zoo calls it yet
 std::iter::Iterator::rposition | debt | the standard library: no cell of the zoo calls it yet
-std::iter::Iterator::step_by | debt | the standard library: no cell of the zoo calls it yet
 std::iter::Iterator::sum | debt | the standard library: no cell of the zoo calls it yet
 std::iter::Iterator::unzip | debt | the standard library: no cell of the zoo calls it yet
 std::option::Option::get_or_insert_with | debt | the standard library: no cell of the zoo calls it yet

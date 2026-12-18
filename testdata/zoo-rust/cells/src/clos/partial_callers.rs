@@ -28,7 +28,7 @@ fn apply_vuln(f: fn(&Tv), s: &Tv) {
 }
 
 fn vuln() { // @vuln
-    let v = Tv(m::src("clos-partial-callers-vuln")); // @source(clos-partial-callers-vuln) @miss(unmodeled_library_call) @ref(PARTIAL-CALLERS,PARITY)
+    let v = Tv(m::src("clos-partial-callers-vuln")); // @source(clos-partial-callers-vuln) @miss(unresolved_callee) @ref(PARTIAL-CALLERS,PARITY)
     apply_vuln(|_x| {}, &Tv("constant".to_string()));
     let h = Hv {
         cb: |x| {
@@ -58,7 +58,7 @@ fn apply_decoy(f: fn(&Td), s: &Td) {
 }
 
 fn decoy() { // @decoy
-    let v = Td(m::src("clos-partial-callers-decoy")); // @source(clos-partial-callers-decoy) @miss(unmodeled_library_call) @ref(PARTIAL-CALLERS,PARITY)
+    let v = Td(m::src("clos-partial-callers-decoy")); // @source(clos-partial-callers-decoy) @miss(unresolved_callee) @ref(PARTIAL-CALLERS,PARITY)
     let h = Hd {
         cb: |x| {
             m::sink_cmd(&x.0); // @sink(none)

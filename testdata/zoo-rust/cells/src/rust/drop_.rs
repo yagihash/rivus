@@ -67,7 +67,7 @@ impl Drop for G5 {
 }
 
 fn vuln5() { // @vuln
-    let g = G5(m::src("rust-drop-vuln5")); // @source(rust-drop-vuln5) @miss(unmodeled_library_call) @ref(R-17)
+    let g = G5(m::src("rust-drop-vuln5")); // @source(rust-drop-vuln5) @miss(silent) @ref(R-17)
     drop(g);
 }
 
