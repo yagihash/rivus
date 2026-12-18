@@ -107,8 +107,8 @@ type AccessPathDepth struct {
 // share of depth_limit is the number that should go down.
 type Summary struct {
 	Findings int `json:"findings"`
-	// Incomplete is true when the analysis did not finish: the whole-run time limit was reached, or the
-	// summaries did not converge. The findings are then a part of what a complete run would give, and rivus ends with
+	// Incomplete is true when the analysis did not finish: the whole-run time limit was reached, the
+	// summaries did not converge, a package was read and not built (a type error), or a Dart project has no package_config.json. The findings are then a part of what a complete run would give, and rivus ends with
 	// the exit code of an incomplete analysis. IncompleteReasons says which ("timeout", "not_converged", "func_timeout", "budget", "unread_package:<package>:<kind>"; the stop of
 	// -max-memory will add one). Both are always in the output.
 	Incomplete        bool     `json:"incomplete"`
