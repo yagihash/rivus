@@ -123,6 +123,11 @@ type LoadError struct {
 	// Func is the function that holds what the message says (a compile error of Dart: the declaration around it; a
 	// closure of it counts as it): the findings that go through the function carry the message (missing_source).
 	Func string `json:"func,omitempty"`
+	// UnreadKind is why a package that was read was not built, for the languages whose unread package means that the
+	// result lacks code of the project (Go): "type_error" (it does not type-check), "dependency_error" (it imports one that
+	// does not) or "not_read". It makes the run incomplete (summary.incomplete_reasons). It is not written out (the summary carries the reasons). Empty for the other load errors:
+	// Dart and Rust leave code unread on purpose (a dependency outside the trusted places), which is not an incomplete run.
+	UnreadKind string `json:"-"`
 }
 
 // BodyNotRead is a unit (a Go package, `package:name` of Dart) whose functions the extractor left without a body.

@@ -77,7 +77,7 @@ rivus graph callers -C . lib.Sink
 | 1 | エラー |
 | 2 | 使い方の間違い(フラグ、引数) |
 | 3 | Rust のプロジェクトしかないディレクトリで、読むかの確かめに no と答えた(何も読んでいない) |
-| 4 | 解析が終わらなかった(`-timeout` か上限に届いた)。結果は書かれていて、`summary.incomplete` と `summary.incomplete_reasons` が理由を言う。部分の結果として読む |
+| 4 | 解析が終わらなかった(`-timeout` か上限に届いた)、または読めなかったパッケージがある(型エラーなど。`incomplete_reasons` の `unread_package:<パッケージ>:<種類>`)。結果は書かれていて、`summary.incomplete` と `summary.incomplete_reasons` が理由を言う。部分の結果として読む |
 | 10 | skill と rivus の版が合わない(`skill check`) |
 | 11 | 確かめられない(`skill check`) |
 | 130 | 中断された |
