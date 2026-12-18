@@ -26,6 +26,7 @@ run || die "the run failed"
 want='default '$t'/out/default-rows part=rows
 default '$t'/out/default-ret part=ret
 default '$t'/out/default-nest part=nest
+default '$t'/out/default-try part=try
 programs '$t'/out/programs part=
 axes '$t'/out/axes part=
 codegen '$t'/out/codegen part='
@@ -36,9 +37,9 @@ run || die "the second run failed"
 [ "$(cat "$LOG")" = "$want" ] || die "the second run differs"
 # a failed item fails the job but the ones after it run
 FAIL=default:ret run && die "a failed item did not fail the job"
-[ "$(wc -l <"$LOG" | tr -d ' ')" = 6 ] || die "an item after the failed one did not run"
+[ "$(wc -l <"$LOG" | tr -d ' ')" = 7 ] || die "an item after the failed one did not run"
 # an item that exits 0 and writes nothing fails
-for k in default:nest programs axes codegen; do
+for k in default:nest default:try programs axes codegen; do
   EMPTY=$k run && die "an item with no output ($k) passed"
 done
 # the default flags left out: the other three still run

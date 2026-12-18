@@ -940,6 +940,16 @@ jobs:
           path: bench-out/combos-nest
           if-no-files-found: error
           retention-days: 3
+      - name: Keep the measurement for Pages (try)
+        id: keep-try
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.dirs, 'try') && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-combos-${{ matrix.lang }}-try
+          path: bench-out/combos-try
+          if-no-files-found: error
+          retention-days: 3
       - name: Keep rows for Pages
         id: keep-small-rows
         continue-on-error: ${{ github.event_name == 'pull_request' }}
@@ -968,6 +978,16 @@ jobs:
         with:
           name: bench-flow-default-${{ matrix.lang }}-nest
           path: small-out/default-nest
+          if-no-files-found: error
+          retention-days: 3
+      - name: Keep try for Pages
+        id: keep-small-try
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.small && needs.changes.outputs.bench_flow_default == 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-flow-default-${{ matrix.lang }}-try
+          path: small-out/default-try
           if-no-files-found: error
           retention-days: 3
       - name: Keep programs for Pages
@@ -1012,7 +1032,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Say that the measurement was not kept
-        if: ${{ !cancelled() && (steps.keep-flow.outcome == 'failure' || steps.keep-arg.outcome == 'failure' || steps.keep-ret.outcome == 'failure' || steps.keep-xmod.outcome == 'failure' || steps.keep-async.outcome == 'failure' || steps.keep-dyn.outcome == 'failure' || steps.keep-nest.outcome == 'failure' || steps.keep-small-rows.outcome == 'failure' || steps.keep-small-ret.outcome == 'failure' || steps.keep-small-nest.outcome == 'failure' || steps.keep-small-programs.outcome == 'failure' || steps.keep-small-axes.outcome == 'failure' || steps.keep-small-codegen.outcome == 'failure' || steps.keep-std.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.keep-flow.outcome == 'failure' || steps.keep-arg.outcome == 'failure' || steps.keep-ret.outcome == 'failure' || steps.keep-xmod.outcome == 'failure' || steps.keep-async.outcome == 'failure' || steps.keep-dyn.outcome == 'failure' || steps.keep-nest.outcome == 'failure' || steps.keep-try.outcome == 'failure' || steps.keep-small-rows.outcome == 'failure' || steps.keep-small-ret.outcome == 'failure' || steps.keep-small-nest.outcome == 'failure' || steps.keep-small-try.outcome == 'failure' || steps.keep-small-programs.outcome == 'failure' || steps.keep-small-axes.outcome == 'failure' || steps.keep-small-codegen.outcome == 'failure' || steps.keep-std.outcome == 'failure') }}
         env:
           ARTIFACT_JOB: ${{ github.job }}
         run: |
