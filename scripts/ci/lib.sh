@@ -58,7 +58,8 @@ go_test_timed() {
       "\(.Elapsed) \(.Package) \(.Test)"' "$json" | sort -rn | head -30 || true
   echo "== the time of each package (seconds)"
   jq -Rr 'fromjson? | select((.Action == "pass" or .Action == "fail") and .Test == null) | "\(.Elapsed) \(.Package)"' "$json" | sort -rn || true
-  n=$(jq -Rr 'fromjson? | select(.Action == "pass" and .Test == null) | .Package' "$json" | wc -l | tr -d ' ')
+  # the packages that ran a test (a package of "[no tests to run]" passes as a package, but has no test that passed: go_test_pkgs does not count it either)
+  n=$(jq -Rr 'fromjson? | select(.Action == "pass" and .Test != null) | .Package' "$json" | sort -u | wc -l | tr -d ' ')
   rm -f "$json"
   [ "$rc" -eq 0 ] || return "$rc"
   need_nonzero "packages that ran tests" "$n"
