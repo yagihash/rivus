@@ -36,7 +36,11 @@ type Elem struct {
 	// char: the data was read as one character of a text (a byte, a rune, a code unit: -char-taint). Only an element
 	// that has it enters a number (numericRoot); a length, an index, a comparison and a conversion to another number
 	// do not give it. Always false without the flag.
-	char   bool  // placed beside Kind: it takes the padding, and the size of an Elem stays what it was
+	char bool // placed beside Kind: it takes the padding, and the size of an Elem stays what it was
+	// whole: Param, put into a cell by a step that collects (a model's flow, applyFlows, and state.put): the cell holds all of what the
+	// parameter has below path, so the steps that only wrap the value (wrapperStep, the ControlFlow of `?`) do not make the path longer
+	// when the cell is read (extendBy); the other steps (a field, `[]`, `*`, `Some.0`) still do. Beside char for the same reason.
+	whole  bool
 	Param  int32 // Param: parameter index (receiver first, then free variables)
 	label  strID // Real: the label name
 	origin strID // Real: ID of the source site that introduced it
@@ -64,6 +68,14 @@ func (e Elem) Char() bool { return e.char }
 
 // WithChar is the element with the character mark set or cleared.
 func (e Elem) WithChar(c bool) Elem { e.char = c; return e }
+
+// WithWhole is the element made whole: only a parameter's element is.
+func (e Elem) WithWhole() Elem {
+	if e.Kind == Param {
+		e.whole = true
+	}
+	return e
+}
 
 // WithMods is the element with other sanitizer operations.
 func (e Elem) WithMods(m string) Elem { e.mods = intern(m); return e }
@@ -119,7 +131,10 @@ func lessElem(a, b Elem) bool {
 			return x < y
 		}
 	}
-	return !a.char && b.char
+	if a.char != b.char {
+		return !a.char && b.char
+	}
+	return !a.whole && b.whole
 }
 
 func (e Elem) String() string {
@@ -129,6 +144,9 @@ func (e Elem) String() string {
 	}
 	if e.Kind == Real {
 		return "real(" + e.Label() + "@" + e.Origin() + ")" + c
+	}
+	if e.whole {
+		c += "#w"
 	}
 	return "param" + strconv.Itoa(int(e.Param)) + e.Path() + "[" + e.Mods() + "]" + c
 }
@@ -515,4 +533,29 @@ func elemHeld(p, rest string) (string, bool) {
 		rest = rest[len("/*"):]
 	}
 	return p + rest, true
+}
+
+// extendBy is the part of a read path (below the cell the element is in) that a Param element's path is made longer by. A whole element
+// (Elem.whole) holds all of what the parameter has below its path, in whatever shape: the steps that the `?` operator adds when it wraps
+// the value in a ControlFlow (wrapperStep) are not the parameter's, so they are left out, and a field that is read below them still makes
+// the path longer. Other steps (a pointer, an element, the payload of an Option) stay: what a model that does not keep the shape took out of
+// them is still found at the path that the caller's cells have.
+func extendBy(e Elem, rest string) string {
+	if !e.whole || rest == "" {
+		return rest
+	}
+	out := ""
+	for i := 0; i < len(rest); {
+		seg, end := segAt(rest, i)
+		if !wrapperStep(seg) {
+			out += rest[i:end]
+		}
+		i = end
+	}
+	return out
+}
+
+// wrapperStep says that a step of a path only wraps a value: the payload of the ControlFlow that `?` makes of an Option or a Result.
+func wrapperStep(seg string) bool {
+	return seg == "Continue.0" || seg == "Break.0"
 }

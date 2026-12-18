@@ -1,0 +1,10 @@
+# The module is its own: every package in it fails to compile, and would break every test that loads the other cases.
+ruleset: rivus/testdata-allunread@1
+
+sources:
+  - symbol: net/http.Request.FormValue
+    labels: [user_input]
+
+sinks:
+  - symbol: net/http.Redirect
+    category: open_redirect
