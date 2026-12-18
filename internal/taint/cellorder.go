@@ -99,7 +99,7 @@ func (s *state) initOrder() {
 			}
 			// the alloc of a map that goir/mapelem.go says is touched only by this function's lookups and updates (Index 1: the
 			// map is held in a variable, so its address is stored, but no other code reads or writes it)
-			if s.addressStays(in.Dsts[0]) || (in.IR != nil && in.IR.Elem == 1 && !isDartFunc(s.fn.ID)) {
+			if s.addressStays(in.Dsts[0]) || (in.IR != nil && in.IR.Elem == 1 && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart) {
 				if cells == nil {
 					cells = map[Root]*cellWrites{}
 				}

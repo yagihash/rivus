@@ -338,7 +338,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						dsts = capDsts(dsts, x.Rel) // what a closure captured stays below its step (capcells.go)
 					} else if rel := s.fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
 						dsts = capDsts(dsts, rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
-					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && keepsElemKind(x.Rel) && isGoFuncID(s.fn.ID) {
+					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && keepsElemKind(x.Rel) && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo {
 						dsts = capDsts(dsts, x.Rel) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
 					}
 				}
@@ -534,7 +534,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 // dropped after the first field, and the whole of an object that was handed through two constructors (`CreateTask(task:
 // Task(message: ...))`) was lifted to its first field.
 func (s *state) fieldPrefix(rel string) string {
-	if s.fn == nil || !isDartFunc(s.fn.ID) {
+	if s.fn == nil || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return fieldPrefix(rel)
 	}
 	end := 0
@@ -594,7 +594,7 @@ func onlyContainerNotes(notes []*Uncertainty, dynamicOK bool) bool {
 }
 
 // copiedOnly says that the element got into the cell by copies only: every reason on the way back to the parameter is a
-// plain step (a return, a param, a copy, a phi, a load, a read field, a store, an `append`, a call that was read from a summary), and, in Go only (isGoFuncID), a
+// plain step (a return, a param, a copy, a phi, a load, a read field, a store, an `append`, a call that was read from a summary), and, in Go only, a
 // closure capture and any conversion (`convert`: the conversions are not told apart by their step, so a conversion to an
 // interface or between a string and a byte slice counts too). In Go only, a hop whose notes are all container_element_imprecision
 // is still plain (onlyContainerNotes): the note says the elements are not told apart, not that the fields of one are mixed. None
@@ -606,7 +606,7 @@ func (s *state) copiedOnly(l Loc, e Elem, dynamicOK bool) bool {
 // flatCauseOf is copiedOnly with the reason it fails: flatNone when the element got into the cell by copies only.
 func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 	cur := ref{l, e}
-	goFn := isGoFuncID(s.fn.ID)
+	goFn := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo
 	for n := 0; n < maxPathSteps; n++ {
 		w := s.whyOf(cur)
 		if w == nil {

@@ -44,7 +44,7 @@ func (s *state) collectPtrStores() {
 			if !hasEnv && in.Op == ir.OpCall && in.Callee != nil && len(in.Dsts) > 0 && builtinName(in) == "append" && len(in.CallArgs()) > 1 && pointerLike(in.CallArgs()[1]) {
 				s.appendCalls = append(s.appendCalls, in)
 			}
-			if hasEnv && !isDartFunc(s.fn.ID) {
+			if hasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 				if isHeldElemCall(in) {
 					s.heldCalls = append(s.heldCalls, in)
 				}
@@ -66,7 +66,7 @@ func (s *state) collectPtrStores() {
 				// an object put into a list or a map (Dart): the cell holds a copy of it, and what a callee writes through the
 				// element is written to the object as well
 				val = in.Args[2]
-				if hasEnv && (isDartFunc(s.fn.ID) || !isMutRef(val) && !isHeldStruct(val) && !isBox(val) && !fromAliasCall(s, val)) || !hasEnv && !s.keepsPointer(val) {
+				if hasEnv && (ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart || !isMutRef(val) && !isHeldStruct(val) && !isBox(val) && !fromAliasCall(s, val)) || !hasEnv && !s.keepsPointer(val) {
 					continue
 				}
 			default:
@@ -93,7 +93,7 @@ func (s *state) collectPtrStores() {
 // keepsPointer reports whether a store of the value (Go) is one that the cell may hold a pointer through: a pointer, an interface
 // value made of one, or a struct that may hold one (the cell holds a copy of it).
 func (s *state) keepsPointer(v *sg.Value) bool {
-	if isDartFunc(s.fn.ID) {
+	if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
 		return pointerLike(v)
 	}
 	return pointerLike(v) || v != nil && (v.Class == ir.ClassStruct && s.mayHoldPointer(v) || len(ifacePointers(v)) > 0)

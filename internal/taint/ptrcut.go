@@ -1,6 +1,10 @@
 package taint
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/yagihash/rivus/internal/ir"
+)
 
 // A write that a callee makes deep below a parameter (`rxs[0].st.last = m`: a list, an element, a field that holds an object, a field
 // of that object) is cut at depth K. The location of a pointer that was loaded from a field is cut too, so the write lands on the
@@ -18,7 +22,7 @@ const maxPtrCutHops = 3
 
 // ptrCutMirror adds the objects that the pointer in the cell c points to, and the ones those hold by pointer in their fields.
 func (s *state) ptrCutMirror(c Loc, cutNames []string, add func(Loc)) {
-	if len(s.ptrAlias) == 0 || s.eng.prog.HasEnv && !isDartFunc(s.fn.ID) { // (not Rust)
+	if len(s.ptrAlias) == 0 || s.eng.prog.HasEnv && ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart { // (not Rust)
 		return
 	}
 	cutNames = fieldNames(cutNames)

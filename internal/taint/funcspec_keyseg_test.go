@@ -28,7 +28,7 @@ func TestKeySegOfCopiesAndAnyKey(t *testing.T) {
 	if got := s.keySegOf(copyOf(copyOf(b))); got != want {
 		t.Errorf("copy of a constant: %q, want %q", got, want)
 	}
-	// (b) a φ of 'a' and 'b' is any key, and so is a copy of it
+	// (b) a φ is any key, and so is a copy of it
 	phi := &sg.Value{Kind: sg.KPhi, Func: fn}
 	if got := s.keySegOf(phi); got != "" {
 		t.Errorf("phi: %q, want any key", got)

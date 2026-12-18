@@ -21,7 +21,7 @@ func (s *state) hasDeletedMap() bool {
 		return s.deletedMaps > 0
 	}
 	s.deletedMaps = -1
-	if isDartFunc(s.fn.ID) {
+	if ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangDart {
 		return false
 	}
 	for _, b := range s.fn.Blocks {

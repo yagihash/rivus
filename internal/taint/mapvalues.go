@@ -97,7 +97,7 @@ func mapEntryOwner(v *sg.Value) *sg.Value {
 // put into them.
 func (s *state) mapEntryValueLocs(base *sg.Value) []Loc {
 	m := mapEntryOwner(base)
-	if m == nil || !isDartFunc(s.fn.ID) {
+	if m == nil || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return nil
 	}
 	return s.mapValueCells(m)
@@ -115,7 +115,7 @@ func (s *state) mapValueCells(m *sg.Value) []Loc {
 // none.
 func (s *state) mapCallbackDsts(cc *callCtx, o Output) []Loc {
 	if cc.rd == nil || o.Index != 0 || (cc.sym != symIterableForEach && cc.sym != symIterableMap) || cc.in == nil ||
-		len(cc.in.Args) < 1 || !isDartFunc(s.fn.ID) {
+		len(cc.in.Args) < 1 || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return nil
 	}
 	recv := cc.in.Args[0]
@@ -140,7 +140,7 @@ func (s *state) mapCallbackDsts(cc *callCtx, o Output) []Loc {
 // (or a list made of it): the elements are the objects that the map holds, and the map keeps its values in the cell `[]`, as a list
 // does its elements, so the path of the write is the same below the map.
 func (s *state) mapValuesArgDsts(arg *sg.Value, o Output) []Loc {
-	if arg == nil || !strings.HasPrefix(o.Path, "/[]") || !isDartFunc(s.fn.ID) {
+	if arg == nil || !strings.HasPrefix(o.Path, "/[]") || ir.LangOf(ir.FuncID(s.fn.ID)) != ir.LangDart {
 		return nil
 	}
 	m := mapValuesOwner(arg)

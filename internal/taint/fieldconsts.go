@@ -153,7 +153,7 @@ func newFieldConsts(p *sg.Program) *fieldConsts {
 		fields: map[fieldKey]memo{}, params: map[constParamKey]memo{},
 	}
 	for _, f := range p.Funcs {
-		if isDartFunc(f.ID) {
+		if ir.LangOf(ir.FuncID(f.ID)) == ir.LangDart {
 			c.on = true
 			break
 		}
@@ -574,7 +574,7 @@ func (c *fieldConsts) condVerdictUncached(cond *sg.Value, depth int, env *callEn
 
 // never reports whether the guard is on a side of its condition that the constants of the fields say is not taken.
 func (c *fieldConsts) never(g Guard, argv []*sg.Value) bool {
-	if g.cond == nil || g.fn == nil || !isDartFunc(g.fn.ID) {
+	if g.cond == nil || g.fn == nil || ir.LangOf(ir.FuncID(g.fn.ID)) != ir.LangDart {
 		return false
 	}
 	var env *callEnv
