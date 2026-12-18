@@ -113,6 +113,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	if o.charTaint && o.charTaintSet && o.numeric {
 		fmt.Fprintln(os.Stderr, "rivus: -char-taint does nothing with -numeric-taint (which follows every number)")
 	}
+	opts.FlatMixOnly = flatMixOnlyEnv()
 	opts.Workers = o.workers
 	opts.PassStats = o.passStats
 	opts.PassStatsTop = o.passStatsTop

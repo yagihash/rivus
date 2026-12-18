@@ -56,6 +56,10 @@ type Options struct {
 	// the extractor marks CharRead), the arithmetic of it with a constant, and back into a text. A length, an index, a
 	// comparison and a number made of it still stop. It does nothing with NumericTaint (that follows all numbers).
 	CharTaint bool
+	// FlatMixOnly: an element of a summary goes flat (copiedOnly) only for a hop that mixes the fields of what it reads, in
+	// every language: a conversion, a closure capture and the notes of the container elements or of a dynamic call stop being
+	// flat for Dart and Rust as they are for Go. An experiment (env RIVUS_FLAT_MIX_ONLY=1); off by default.
+	FlatMixOnly bool
 	// PassStats adds to the stats what changed in the summaries in each pass, and the functions without a
 	// model that tainted values reached the most. TraceElement is a site ID: where its
 	// elements first leave their function is printed to stderr. Neither changes the findings.

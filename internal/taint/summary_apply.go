@@ -338,7 +338,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						dsts = capDsts(dsts, x.Rel) // what a closure captured stays below its step (capcells.go)
 					} else if rel := s.fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
 						dsts = capDsts(dsts, rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
-					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && keepsElemKind(x.Rel) && ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo {
+					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && keepsElemKind(x.Rel) && (s.eng.opts.FlatMixOnly || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo) {
 						dsts = capDsts(dsts, x.Rel) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
 					}
 				}
@@ -606,7 +606,8 @@ func (s *state) copiedOnly(l Loc, e Elem, dynamicOK bool) bool {
 // flatCauseOf is copiedOnly with the reason it fails: flatNone when the element got into the cell by copies only.
 func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 	cur := ref{l, e}
-	goFn := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo
+	// Go takes these conditions as plain; with FlatMixOnly every language does (the condition is the hop, not the language).
+	goFn := s.eng.opts.FlatMixOnly || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo
 	for n := 0; n < maxPathSteps; n++ {
 		w := s.whyOf(cur)
 		if w == nil {
