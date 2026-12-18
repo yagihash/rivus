@@ -559,6 +559,9 @@ func validateFlows(flows []Flow, what string) error {
 		if (f.KeepShape || f.Alias) && to.Field != "" {
 			return fmt.Errorf("%s.flows[%d]: keep_shape and alias go with the whole result, not a field of it", what, i)
 		}
+		if f.SameShape && (f.KeepShape || f.Alias || f.Channel || to.Field != "" || to.Cell != "" || to.Content || (to.Kind != SelResult && to.Kind != SelArg && to.Kind != SelRecv)) {
+			return fmt.Errorf("%s.flows[%d]: same_shape goes with the whole result or the whole of an argument, and not with keep_shape, alias or channel", what, i)
+		}
 		if f.KeepShape && to.Cell != "" {
 			return fmt.Errorf("%s.flows[%d]: keep_shape goes with the whole destination, not a cell of it", what, i)
 		}

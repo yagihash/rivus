@@ -12,6 +12,7 @@ mod elem_key;
 mod elem_other_field;
 mod event_bus;
 mod fmt_dyn;
+mod flat_shape;
 mod fn_captured;
 mod fn_field;
 mod fn_iter;
@@ -141,6 +142,8 @@ fn main() {
     coroutine::block_variable();
     coroutine::await_in_block();
     coroutine::async_fn_future();
+    flat_shape::two_args_other();
+    flat_shape::two_args_same();
     coroutine::block_drops_captured();
     lazy_bool::and_left();
     lazy_bool::or_left();

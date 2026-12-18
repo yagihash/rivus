@@ -121,6 +121,12 @@ type Flow struct {
 	// hands back an element of a container (Index::index) has to say it: collected, the write to one field of
 	// the element would be read back from every other field. A flow of a sanitizer collects, as without it.
 	KeepShape bool `yaml:"keep_shape"`
+	// SameShape says that the call only moves its argument, as it is: what the argument holds at a place is at the same place of
+	// the destination (Rc::new, Mutex::new, Mutex::into_inner, Pin::new: a wrapper holds its value at its own root). The caller's cells are
+	// copied, field by field, and so are the parts of a parameter that the function reads, so that a summary says which part of
+	// the argument goes to which part of the destination. A call that wraps or opens what it moves (Option::unwrap, Vec::get) is
+	// not the same shape: it says keep_shape, where what the argument holds is looked for at the places a wrapper has.
+	SameShape bool `yaml:"same_shape"`
 	// Approximate says that the flow is a guess that the model makes (the output of an external program:
 	// whether it carries the arguments depends on the program): the text is the reason. A finding whose
 	// path goes through the flow has one uncertainty of kind model_approximation, with the reason as its
