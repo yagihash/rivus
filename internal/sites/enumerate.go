@@ -494,6 +494,12 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 		if c := s.UnlessArgEntry; c != nil && entries.holds(fn, in, hasRecv, c) {
 			continue
 		}
+		if c := s.UnlessArgValue; c != nil && entries.argValueHolds(fn, in, hasRecv, c) {
+			continue
+		}
+		if c := s.UnlessHeaderSet; c != nil && entries.headerSetHolds(fn, in, hasRecv, c) {
+			continue
+		}
 		s, ok := resolveNamed(s, in, hasRecv, known, syms)
 		if !ok {
 			continue
@@ -520,7 +526,7 @@ next:
 		for i := range out {
 			for _, o := range out[i] {
 				if o.Recv == s.Recv && o.Field == s.Field && reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Named, s.Named) &&
-					reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) && reflect.DeepEqual(o.UnlessArgEntry, s.UnlessArgEntry) {
+					reflect.DeepEqual(o.Parts, s.Parts) && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) && sameConditions(o, s) {
 					out[i] = append(out[i], s)
 					continue next
 				}
@@ -707,6 +713,7 @@ next:
 	for _, s := range sinks {
 		for _, o := range own {
 			if o.Category == s.Category && o.Recv == s.Recv && o.Field == s.Field && reflect.DeepEqual(o.WhenArgType, s.WhenArgType) &&
+				sameConditions(o, s) &&
 				reflect.DeepEqual(o.Args, s.Args) && reflect.DeepEqual(o.Accepts, s.Accepts) && reflect.DeepEqual(o.Parts, s.Parts) {
 				continue next
 			}

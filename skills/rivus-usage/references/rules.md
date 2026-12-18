@@ -62,7 +62,7 @@ propagators:
 - `symbol` の形は、Go は `import/path.Func`、`(*import/path.T).Method`。Dart と Rust の名前も同じ欄に書く(出力の `symbol` や `rivus sites` の出力をそのまま写す)。
 - `match: implementations` で、interface のメソッドを、実装の全部に広げる(上限は `max_implementations`。展開した数は出力の `expansions`)。
 - sink が値の一部だけを指すとき: `field: A.B`(`[]` は要素)か `parts`。名前つきの引数(Dart)は `named`。
-- sink を、引数の定数の値で外すとき(Dart): `unless_arg_entry`。map の引数(`named: headers` か `arg: N`)に、`key` の項目があり、その値が定数で `values` のどれかなら、その呼びは sink にならない。`ignore_case: true` でキーの大文字小文字を、`media_type: true` で値の `; charset=...` と大文字小文字を見ない(`values` は小文字で書く。`*+json` は後ろが同じ値)。読むのは、呼びの引数に書いた map リテラルと、代入し直さないトップレベルの map リテラルだけ。引数や関数の戻り値から来る map、キーや値が定数でないものは、sink のまま。例(組み込みの shelf の `Response` の xss):
+- sink を、引数の map の定数の項目で外すとき(Dart): `unless_arg_entry`。map の引数(`named: headers` か `arg: N`)に、`key` の項目があり、その値が定数で `values` のどれかなら、その呼びは sink にならない。`ignore_case: true` でキーの大文字小文字を、`media_type: true` で値の `; charset=...` と大文字小文字を見ない(`values` は小文字で書く。`*+json` は後ろが同じ値)。読むのは、呼びの引数に書いた map リテラルと、代入し直さないトップレベルの map リテラルだけ。引数や関数の戻り値から来る map、キーや値が定数でないものは、sink のまま。例(組み込みの shelf の `Response` の xss):
 
 ```yaml example
 ruleset: example/shelf-xss@1
@@ -76,6 +76,36 @@ sinks:
       ignore_case: true
       media_type: true
       values: [application/json, "*+json", text/plain]
+```
+- sink を、同じ関数で先に Set した定数のヘッダで外すとき(Go): `unless_header_set`。`recv: true`(か `arg: N`)が応答のオブジェクトで、`via` がそのオブジェクトから header の map を取るメソッド、`set` がその map に `(key, value)` を書くメソッド、`key` と `values`(`ignore_case`、`media_type` は `unless_arg_entry` と同じ)が外す値。`key` を定数の `values` のどれかに Set する呼びが、sink の呼びより前に必ず通り(支配する)、その間とその前に、オブジェクトか header を渡す別の呼び(`WriteHeader`、別の関数)が無いときだけ、その呼びは sink にならない。別の関数での Set、条件つきの Set、定数でない値、sink と同じ条件を持つ書き込み以外の呼びが間に入る形は、sink のまま。例(組み込みの `net/http` の `Write` の xss):
+
+```yaml example
+ruleset: example/net-http-xss@1
+sinks:
+  - symbol: (net/http.ResponseWriter).Write
+    args: [0]
+    category: xss
+    unless_header_set:
+      recv: true
+      via: (net/http.ResponseWriter).Header
+      set: (net/http.Header).Set
+      key: content-type
+      ignore_case: true
+      media_type: true
+      values: [application/json, "*+json", text/plain]
+```
+- sink を、Content-Type を引数で渡す API の定数で外すとき(Go): `unless_arg_value`。`arg: N` の引数が定数で `values` のどれかなら sink にしない(`media_type` は同じ)。定数でない値は sink のまま。例(組み込みの gin の `Context.Data`):
+
+```yaml example
+ruleset: example/gin-data@1
+sinks:
+  - symbol: (*github.com/gin-gonic/gin.Context).Data
+    args: [2]
+    category: xss
+    unless_arg_value:
+      arg: 1
+      media_type: true
+      values: [application/json, text/plain]
 ```
 - ルールは `origin`(`human` など)と `rationale` を持てる。出力の `models[].origin` に出る。
 
