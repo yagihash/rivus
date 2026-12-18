@@ -63,3 +63,33 @@ func TestCallbackParamsKnown(t *testing.T) {
 		t.Error("no row of the model says params: the callbacks were not read")
 	}
 }
+
+// Dropping `params` from a row switches its warning off without failing anything else (the rows are held to what
+// they do by the zoo and curated tests, which never read `params`), so each row of the Go standard library that says
+// which arguments the callback gets (`with`) must also say how many parameters the callback has.
+func TestGoCallbackRowsWithWithSayParams(t *testing.T) {
+	sets, err := builtin.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := 0
+	for _, rs := range sets {
+		for _, p := range rs.Propagators {
+			if strings.ContainsAny(p.Symbol, ":#") {
+				continue // Dart
+			}
+			for i, c := range p.Calls {
+				if c.Fn == "" || len(c.With) == 0 {
+					continue
+				}
+				rows++
+				if c.Params == nil {
+					t.Errorf("%s calls[%d]: says with but not params", p.Symbol, i)
+				}
+			}
+		}
+	}
+	if rows == 0 {
+		t.Error("no Go row says with: the rows were not read")
+	}
+}

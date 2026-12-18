@@ -32,7 +32,12 @@ func TestDartFrog(t *testing.T) {
 		sqlRoutes := map[string]bool{}
 		for _, f := range rep.Findings {
 			if f.Category == "sql_injection" {
-				sqlRoutes[f.Sink.Func[strings.Index(f.Sink.Func, "/routes/"):strings.LastIndex(f.Sink.Func, "#")]] = true
+				i := strings.Index(f.Sink.Func, "/routes/")
+				if i < 0 {
+					t.Errorf("%v: sql_injection finding whose sink %q is not under /routes/", flags, f.Sink.Func)
+					continue
+				}
+				sqlRoutes[f.Sink.Func[i:strings.LastIndex(f.Sink.Func, "#")]] = true
 				continue
 			}
 			if strings.Contains(f.Sink.Func, "/routes/") {

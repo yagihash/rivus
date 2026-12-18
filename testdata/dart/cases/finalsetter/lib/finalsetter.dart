@@ -24,6 +24,47 @@ mixin M {
 
 class UsesM with M {}
 
+// A mixin that implements (or is `on`) a type that has a setter of the same name: the supertype's setter is what the field
+// and the explicit setter of the mixin override.
+abstract class BT {
+  set tag(String v);
+}
+
+mixin MI implements BT {
+  final String tag = 't';
+  @override
+  set tag(String v) {
+    sink(v);
+  }
+}
+
+class UsesMI with MI {}
+
+class BaseO implements BT {
+  @override
+  set tag(String v) {}
+}
+
+mixin MO on BaseO {
+  final String tag = 't';
+  @override
+  set tag(String v) {
+    sink(v);
+  }
+}
+
+class UsesMO extends BaseO with MO {}
+
+void viaMixinImplementsF() {
+  final BT b = UsesMI();
+  b.tag = source();
+}
+
+void viaMixinOnF() {
+  final BaseO b = UsesMO();
+  b.tag = source();
+}
+
 void viaSuperF() {
   final B b = A();
   b.name = source();
@@ -36,5 +77,7 @@ void viaMixinF() {
 void main() {
   viaSuperF();
   viaMixinF();
+  viaMixinImplementsF();
+  viaMixinOnF();
   print(A());
 }

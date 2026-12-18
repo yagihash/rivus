@@ -187,7 +187,7 @@ func TestCharReadInCalleeNote(t *testing.T) {
 		}
 		return r
 	}
-	// each of these says one note, and only one (entryTwice calls Range in three places: one note for the pair)
+	// each of these says one note, and only one (entryTwice calls Range in three places: three calls, one note)
 	want := []string{
 		"entryField: example.com/third.Range", // through two functions of the project, from a field
 		"entryLocal: example.com/third.Range", // from a local that holds a value made of the parameter

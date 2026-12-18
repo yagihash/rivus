@@ -10,7 +10,7 @@ func TestDartFinalFieldSetter(t *testing.T) {
 	fx := dartFixture(t, "finalsetter")
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
 		seen := sourceFuncs(fx.analyze(t, flags))
-		for _, n := range []string{"viaSuperF", "viaMixinF"} {
+		for _, n := range []string{"viaSuperF", "viaMixinF", "viaMixinImplementsF", "viaMixinOnF"} {
 			if !seen[n] {
 				t.Errorf("%v: %s: no finding: the value reaches the body of the setter", flags, n)
 			}
