@@ -64,12 +64,13 @@ pub fn collect_get_other_clean() {
 }
 
 // A pair whose key was written twice (a constant and then another value, or the reverse) is told apart by no key: the value stays in
-// the whole map, so it is read by the key it was first made with and by the one it was rewritten to.
+// the whole map, so it is read by the key it was rewritten to, and by the key it was first made with, which the map no longer has (a
+// read of it reports a flow that cannot happen: `@fp`; telling the stores apart by their order would make it quiet).
 pub fn overwritten_const_read_first() {
-    let mut p = ("a", source()); // @source(pk-over-cc-first)
+    let mut p = ("a", source());
     p.0 = "b";
     let m = BTreeMap::from([p, ("c", 20)]);
-    sink(m["a"]); // @sink(pk-over-cc-first)
+    sink(m["a"]); // @sink(none) @fp
 }
 
 pub fn overwritten_const_read_last() {
