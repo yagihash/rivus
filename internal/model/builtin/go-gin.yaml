@@ -148,7 +148,13 @@ sinks:
     args: [1, 2]
     accepts: [user_input]
     category: xss
+  # Data is given the Content-Type as its argument: a constant that a browser does not run as HTML (`unless_arg_value`) is not a place
+  # for xss (JSON, text/plain, ... as in go-net-http.yaml). `JSON`, `XML`, `HTML` and the like encode or render, and have no row.
   - symbol: (*github.com/gin-gonic/gin.Context).Data
     args: [2]
     accepts: [user_input]
     category: xss
+    unless_arg_value:
+      arg: 1
+      media_type: true
+      values: [application/json, "*+json", text/plain, text/csv, application/octet-stream, image/png, image/jpeg, image/gif, image/webp, image/avif, image/bmp, image/x-icon, image/vnd.microsoft.icon]

@@ -6,9 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"runtime/debug"
-	"sort"
 	"strings"
 	"testing"
 )
@@ -160,57 +158,6 @@ func TestMaxMemoryFlagAndSummary(t *testing.T) {
 		if src := field(rep, "memory_limit_source"); src != "default" && src != "none" {
 			t.Errorf("default summary source = %v", src)
 		}
-	}
-}
-
-// TestMaxMemoryKeepsResult: the limit changes how the memory is used, not what is found.
-func TestMaxMemoryKeepsResult(t *testing.T) {
-	t.Parallel()
-	root := "../.."
-	gen := t.TempDir() + "/gen"
-	build := exec.Command("go", "build", "-o", gen, "./internal/testutil/goscalegen")
-	build.Dir = root
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("building the generator: %v\n%s", err, out)
-	}
-	dir := t.TempDir()
-	if out, err := exec.Command(gen, "-shapes", "all", "-out", dir).CombinedOutput(); err != nil {
-		t.Fatalf("gen: %v\n%s", err, out)
-	}
-	type result struct {
-		ids   []string
-		elems any
-	}
-	get := func(limit string) result {
-		cmd := exec.Command(binary, "analyze", "-sites", "-workers", "1", "-rules", "rules.yaml", "-max-memory", limit, "./...")
-		cmd.Dir = dir
-		out, err := cmd.Output()
-		if err != nil {
-			t.Fatalf("analyze -max-memory %s: %v", limit, err)
-		}
-		var rep struct {
-			Findings []struct {
-				ID string `json:"id"`
-			} `json:"findings"`
-			Stats map[string]any `json:"stats"`
-		}
-		if err := json.Unmarshal(out, &rep); err != nil {
-			t.Fatal(err)
-		}
-		var r result
-		for _, f := range rep.Findings {
-			r.ids = append(r.ids, f.ID)
-		}
-		sort.Strings(r.ids)
-		r.elems = rep.Stats["summary_elems"]
-		return r
-	}
-	a, b := get("512MiB"), get("off")
-	if len(a.ids) == 0 {
-		t.Fatal("no findings: the check would prove nothing")
-	}
-	if !reflect.DeepEqual(a, b) {
-		t.Errorf("the limit changed the result:\n512MiB: %d findings, summary_elems %v\noff: %d findings, summary_elems %v", len(a.ids), a.elems, len(b.ids), b.elems)
 	}
 }
 

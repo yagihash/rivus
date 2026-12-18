@@ -146,7 +146,7 @@ func usageText() string {
 		list(other)
 	}
 	b.WriteString("\nRun \"rivus <command> -h\" for the flags of a command (the flags for diagnosis and tuning: -help-all).\n")
-	b.WriteString("\nExit codes: 0 ok (a finding is not an error), 1 error, 2 usage, 3 Rust declined, 4 analysis incomplete (the time limit -timeout or the pass limit was reached, or a package was read and not built (a type error): the result is written, and summary.incomplete says why), 10 skill and rivus do not go together and 11 that cannot be told (rivus skill check), 130 interrupted.\n")
+	b.WriteString("\nExit codes: 0 ok (a finding is not an error), 1 error, 2 usage, 3 Rust declined, 4 analysis incomplete (the time limit -timeout or the pass limit was reached, or a package was read and not built (a type error), or a Dart project has no package_config.json: the result is written, and summary.incomplete says why), 10 skill and rivus do not go together and 11 that cannot be told (rivus skill check), 130 interrupted.\n")
 	return b.String()
 }
 

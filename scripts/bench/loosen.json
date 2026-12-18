@@ -330,6 +330,50 @@
     "reason": "ユーザーが 2026-12-17 に受け入れた。静的に区別できない(00829)ので戻す直しは無い: struct のフィールドの Vec の要素(タプル)が持つ Rc の clone を元の Rc の別名にし、eventbus の 3 行(bus-run s-note→k-last、bus-cap s-note→k-last、bus-run s-topic→k-dead)が uncertain_miss から match_caveat で見つかった。同じ型の要素を実行時の topic で選ぶ対照 5 行(rows.tsv の class が control_ok から uncertain_false_positive(注つき)に動く)のうち、control_ok の数に入る 2 行(bus-note s-user→k-last、bus-run s-user→k-last)がここで減り、残る 3 行(bus-cap s-topic→k-dead、bus-note s-note→k-last、bus-note s-topic→k-dead)は data_dependent の印があり control_ok の数には元から入っていない。黙った false_positive は増えない、#1525"
   },
   {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "memfs",
+    "side": "flow",
+    "metric": "control_ok",
+    "from": 42,
+    "to": 1,
+    "pr": 1572,
+    "reason": "00864 PR 1/2、ユーザーが 12-17 と 12-18 に受け入れた memfs の変化(uncertain_miss 50→1、match_caveat 0→49 と引き換え)。flat のモデルが置いた引数の taint の読みの意味を直し、見逃していた memfs の行が注つきで見つかる。今までの control_ok は何も見つけないから成り立っていた数で、どれも注つきの uncertain_false_positive になり、黙った false_positive は増えない、#1572"
+  },
+  {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "memfs",
+    "side": "flow",
+    "metric": "uncertain_false_positive",
+    "from": 0,
+    "to": 41,
+    "pr": 1572,
+    "reason": "00864 PR 1/2、ユーザーが 12-17 と 12-18 に受け入れた memfs の変化(uncertain_miss 50→1、match_caveat 0→49 と引き換え)。flat のモデルが置いた引数の taint の読みの意味を直し、見逃していた memfs の行が注つきで見つかる。今までの control_ok は何も見つけないから成り立っていた数で、どれも注つきの uncertain_false_positive になり、黙った false_positive は増えない、#1572"
+  },
+  {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "memfs",
+    "side": "flow_default",
+    "metric": "control_ok",
+    "from": 42,
+    "to": 1,
+    "pr": 1572,
+    "reason": "00864 PR 1/2、ユーザーが 12-17 と 12-18 に受け入れた memfs の変化(uncertain_miss 50→1、match_caveat 0→49 と引き換え)。flat のモデルが置いた引数の taint の読みの意味を直し、見逃していた memfs の行が注つきで見つかる。今までの control_ok は何も見つけないから成り立っていた数で、どれも注つきの uncertain_false_positive になり、黙った false_positive は増えない、#1572"
+  },
+  {
+    "file": "programs/rust.json",
+    "lang": "rust",
+    "program": "memfs",
+    "side": "flow_default",
+    "metric": "uncertain_false_positive",
+    "from": 0,
+    "to": 41,
+    "pr": 1572,
+    "reason": "00864 PR 1/2、ユーザーが 12-17 と 12-18 に受け入れた memfs の変化(uncertain_miss 50→1、match_caveat 0→49 と引き換え)。flat のモデルが置いた引数の taint の読みの意味を直し、見逃していた memfs の行が注つきで見つかる。今までの control_ok は何も見つけないから成り立っていた数で、どれも注つきの uncertain_false_positive になり、黙った false_positive は増えない、#1572"
+  },
+  {
     "file": "programs/dart.json",
     "lang": "dart",
     "program": "cfgreader",

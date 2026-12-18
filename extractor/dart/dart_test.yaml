@@ -7,6 +7,7 @@ paths:
   - test/constint_test.dart
   - test/dart_test_yaml_test.dart
   - test/field_override_test.dart
+  - test/final_field_setter_test.dart
   - test/for_pattern_test.dart
   - test/g12_followups_test.dart
   - test/implicit_accessor_test.dart

@@ -199,8 +199,14 @@ func TestAgainstGoSSAOnTheTestCases(t *testing.T) {
 	}
 }
 
+// The packages of rivus that the check reads: cmd/... has the code with recover (the roots of the IR that are not
+// reached from the entry), internal/taint has the most functions and φ functions. Reading the whole module costs
+// several times as much, and the defects of irssa that it found were found by these two as well; internal/ssacheck
+// reads the whole module for ssabuild.
+var rivusItselfPatterns = []string{"./cmd/...", "./internal/taint"}
+
 func TestAgainstGoSSAOnRivusItself(t *testing.T) {
-	st := checkModule(t, repoRoot(), []string{"./..."})
+	st := checkModule(t, repoRoot(), rivusItselfPatterns)
 	t.Logf("%+v", st)
 	if st.functions < 300 || st.phis < 100 {
 		t.Errorf("too little was checked: %+v", st)

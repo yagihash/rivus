@@ -41,8 +41,10 @@ List<ExecutableElement> implicitAccessors(FieldElement fe) {
     final ss = e.getSetter(name);
     if (ss != null && !ss.isOriginVariable) setter = true;
   }
-  if (g != null && getter) out.add(g);
-  if (s != null && setter) out.add(s);
+  // `fe.setter` is the explicit `set name` when a final field and a setter share a name: that one has a body of its own
+  // and is lowered as a method, so only an accessor that the field itself makes (isOriginVariable) is made here.
+  if (g != null && getter && g.isOriginVariable) out.add(g);
+  if (s != null && setter && s.isOriginVariable) out.add(s);
   return out;
 }
 
@@ -386,7 +388,7 @@ extension FieldOverrides on Program {
         }
       }
       for (final (a, over) in [(fe.getter, getter), (fe.setter, setter)]) {
-        if (a == null || !over) continue;
+        if (a == null || !over || !a.isOriginVariable) continue;
         final id = funcId(a);
         overriddenAccessors.add(id);
         if (bodies.add(id)) (methods[memberKey(a)] ??= []).add(MethodImpl(cls, id, a));

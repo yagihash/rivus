@@ -204,11 +204,35 @@ func checkRustToolchain(extractor, tc string, userEnv []string) error {
 	return checkToolchainTarget(tc, rustTargetOf(userEnv))
 }
 
+// lockfileHint: `cargo fetch --locked` stops when Cargo.lock does not fit Cargo.toml, which is by design (rivus never writes the lock).
+func lockfileHint(stderr string) string {
+	if strings.Contains(stderr, "cannot update the lock file") && strings.Contains(stderr, "--locked") {
+		return "\nrivus: Cargo.lock does not fit the project (Cargo.toml). Fix it with `cargo update --workspace` or the like; rivus does not rewrite the lock file"
+	}
+	return ""
+}
+
+// oldProcMacro2Hint: proc-macro2 before 1.0.60 uses features that the nightly of the extractor no longer has (E0635). -no-deps does not help
+// (a proc macro is compiled all the same), so it is not advised.
+func oldProcMacro2Hint(stderr string) string {
+	if strings.Contains(stderr, "E0635") && (strings.Contains(stderr, "proc-macro2") || strings.Contains(stderr, "proc_macro_span_shrink")) {
+		return "\nrivus: the dependency proc-macro2 is too old to compile with the nightly of rivus (" + pinnedToolchain + "). Raise it to 1.0.60 or later with `cargo update -p proc-macro2` (-no-deps does not help: a proc macro is compiled all the same)"
+	}
+	return ""
+}
+
 // rustFailureHint is what is added to the end of a failed stage when its standard error says a known cause that is not the project's code: "" when
 // it does not. Only the extract stage compiles the build scripts for the target (target is the one it read for, rustTargetOf), so a failure of
 // another stage (the fetch) has no such hint.
 func rustFailureHint(stage, target, stderr string) string {
-	if stage != "extract" {
+	switch stage {
+	case "fetch":
+		return lockfileHint(stderr)
+	case "extract":
+		if h := oldProcMacro2Hint(stderr); h != "" {
+			return h
+		}
+	default:
 		return ""
 	}
 	const marker = "failed to find tool "

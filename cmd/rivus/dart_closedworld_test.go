@@ -96,7 +96,7 @@ func TestDartClosedWorldIsSaid(t *testing.T) {
 		cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
 		out, err := cmd.Output()
 		var exit *exec.ExitError
-		if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) { // 1: there are findings
+		if err != nil && !(errors.As(err, &exit) && (exit.ExitCode() == 1 || exit.ExitCode() == exitIncomplete)) { // 4: no package_config.json is an incomplete run
 			t.Fatalf("analyze: %v\n%s", err, stderr.String())
 		}
 		var r result

@@ -1,0 +1,11 @@
+# Rules of testdata/ir/rust_reexport.jsonl: they name the functions by the path that the crate `lib` shows (`pub use inner::*`), and the
+# program names them by where they are defined (lib::inner::...), with an alias for each.
+ruleset: rivus/rust-reexport@1
+
+sources:
+  - symbol: lib::source
+    labels: [user_input]
+
+sinks:
+  - symbol: lib::sink
+    category: test

@@ -130,7 +130,7 @@ rivus analyze -rules rules.yaml -pass-stats ./cases/callbacks
 - finding がないとき、「ない」と言う前に、`summary.incomplete`、`summary.unread`、`summary.program` と `by_kind`、source と sink の周りの `uncertainties` を読む。流れを失わせる種類(`unmodeled_library_call`、`unresolved_callee`、`dynamic_dispatch` で候補が 0、`depth_limit`、`project_body_unread`、`dependency_body_unread`、`unsupported_construct`、`numeric_stop`、`missing_source`)が source と sink の間にあれば、「見つからなかった。ここが解けていない」と言う。
 - `requires_review` の finding は、捨てず、確かめもせずに伝える。`uncertainties` と、経路の手の `notes` を読み、種類で扱いを分ける。流れを**足しすぎる**種類(`pointer_alias`、`container_element_imprecision`、`access_path_truncated`、`char_transform`、`dispatch_widened` が 1 以上)は、実際にはない流れかもしれない。流れを**失う**種類は、その finding とは別に、ほかの見逃しがありうる。
 - `no_uncertainty_on_path` の finding でも、sanitizer を通っているか、値が実際に危険か、は rivus が判定していない。経路を読んで言う。
-- `summary.incomplete` が `true`(終了コード 4)のときは、finding の一覧は部分。`incomplete_reasons` を伝える。読めなかったパッケージ(型エラーなど)があるときも `true` で、理由は `unread_package:<パッケージ>:<type_error|dependency_error|not_read>`(11 個目以降は `unread_package:<N>-more`)。
+- `summary.incomplete` が `true`(終了コード 4)のときは、finding の一覧は部分。`incomplete_reasons` を伝える。読めなかったパッケージ(型エラーなど)や、`dart pub get` をしていない Dart のプロジェクト(`.dart_tool/package_config.json` が無い)があるときも `true` で、理由は `unread_package:<パッケージ>:<type_error|dependency_error|not_read|package_config_missing>`(11 個目以降は `unread_package:<N>-more`)。
 
 ## summary
 
