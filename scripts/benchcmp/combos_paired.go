@@ -16,6 +16,8 @@ const (
 	// "<outer>+<inner>" (call+generic, iface+field, closure+closure, ...: 23 pairs of the contexts that are synchronous; Dart has no ref pair, so 19), and a return row's context is "<outer>+<inner>:ret". The
 	// "+" is part of the name: a context is never split, and it is counted as one.
 	dirNest = "nest"
+	// dirTry (rivus-bench v0.51.0, TRY-a) is the callee reached through a try (try-rethrow, try-swallow, try-return, try-finally; Go's are a closure run under defer/recover). It has the plain layout (combos/<lang>/try/fixtures/<fixture>, one direction, no --ret fixtures), so it is not a paired direction.
+	dirTry = "try"
 
 	// pairedRetSuffix is what the directory of the return fixture has after the name of the fixture, and what a context of the return direction has after
 	// the context.

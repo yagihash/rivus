@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # combo_dirs <lang>: the directions of the combos of rivus-bench that CI measures for the language, one per line (the artifact of each is bench-combos-<lang>-<dir>;
-# see the job bench of ci.yml). Sourced by pages-artifacts.sh and pages-merge.sh. A language that gets async, dyn or nest fixtures (combos/<lang>/async/, combos/<lang>/dyn/, combos/<lang>/nest/) is added to the case here, to bench_groups below (one line of it holds the direction) and to
+# see the job bench of ci.yml). Sourced by pages-artifacts.sh and pages-merge.sh. A language that gets async, dyn, nest or try fixtures (combos/<lang>/async/, combos/<lang>/dyn/, combos/<lang>/nest/, combos/<lang>/try/) is added to the case here, to bench_groups below (one line of it holds the direction) and to
 # the upload steps of the job bench (one per direction) in the same commit: the other languages have no job for it and no artifact.
 # combo_dirs_all: every direction there is (what -dir of `benchcmp combos` takes, one per line), the same list as comboDirs of scripts/benchcmp/combos_lang.go
 # (combos_dirs_test.go fails when they differ). A direction is added here, there, to bench_groups, to the upload steps of the job bench, to default_groups below, and to the upload steps of the job bench-flow-default (one per direction) in the same commit
 # (pages-artifacts_test.sh checks both matrices of ci.yml against this list).
-combo_dirs_all() { printf '%s\n' arg ret xmod async dyn nest; }
+combo_dirs_all() { printf '%s\n' arg ret xmod async dyn nest try; }
 # combo_dir_ok <value>: the value is both or exactly one line of combo_dirs_all (a whole-line match, so "arg ret" is not one).
 combo_dir_ok() {
   local d
@@ -19,7 +19,7 @@ combo_dirs() {
   echo ret
   echo xmod
   case "$1" in
-    dart | go | rust) echo async; echo dyn; echo nest ;;
+    dart | go | rust) echo async; echo dyn; echo nest; echo try ;;
   esac
 }
 
@@ -32,9 +32,9 @@ combo_dirs() {
 # and every measurement of a language, flow, small and std with them, is in exactly one line (bench-job_test.sh checks it).
 bench_groups() {
   case "$1" in
-    go) echo "flow small std"; echo "arg ret nest"; echo "dyn async"; echo "xmod" ;;
-    dart) echo "flow small std arg"; echo "dyn ret nest"; echo "xmod async" ;;
-    rust) echo "dyn"; echo "flow std"; echo "small"; echo "arg nest"; echo "ret"; echo "xmod"; echo "async" ;;
+    go) echo "flow small std"; echo "arg ret nest"; echo "dyn async"; echo "xmod try" ;;
+    dart) echo "flow small std arg"; echo "dyn ret nest"; echo "xmod async try" ;;
+    rust) echo "dyn"; echo "flow std"; echo "small"; echo "arg nest"; echo "ret try"; echo "xmod"; echo "async" ;;
     *) echo "flow small std $(combo_dirs "$1" | tr '\n' ' ')" ;;
   esac
 }

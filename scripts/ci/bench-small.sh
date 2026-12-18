@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A step of the job bench. Usage: BENCH_LANGS=<lang> scripts/ci/bench-small.sh [output directory (default: small-out)]
-# The cells of about a minute, one language per job, one after the other, each as the job of its own did before: the rows, `ret` and `nest` of the flow of values with the default
+# The cells of about a minute, one language per job, one after the other, each as the job of its own did before: the rows, `ret`, `nest` and `try` of the flow of values with the default
 # flags (bench-flow-default.sh with BENCH_DEFAULT_PART into <dir>/default-<part>), the programs (bench-programs-measure.sh into <dir>/programs) and the axes (bench-axes-measure.sh into
 # <dir>/axes) and the codegen set (bench-codegen-measure.sh into <dir>/codegen). ci.yml keeps each directory as the artifact it kept before. Each item checks its own ratchet (the script of the item does); one that fails does not stop the ones after it,
 # and the script fails at the end when any failed. An item that exits 0 and wrote no file fails too: ci.yml's upload of the item has `if-no-files-found: error` as the job of its own had,
@@ -33,11 +33,12 @@ run_item() {
     failed+=("$name")
   fi
 }
-# BENCH_SMALL_FLOW_DEFAULT=false leaves the three items of the default flags out (a pull request that changes nothing of that measurement: ci.yml, bench-langs.sh)
+# BENCH_SMALL_FLOW_DEFAULT=false leaves the four items of the default flags out (a pull request that changes nothing of that measurement: ci.yml, bench-langs.sh)
 if [ "${BENCH_SMALL_FLOW_DEFAULT:-true}" = true ]; then
   run_item default:rows default-rows "$default_cmd" rows
   run_item default:ret default-ret "$default_cmd" ret
   run_item default:nest default-nest "$default_cmd" nest
+  run_item default:try default-try "$default_cmd" try
 fi
 run_item programs programs "$programs_cmd"
 run_item axes axes "$axes_cmd"
