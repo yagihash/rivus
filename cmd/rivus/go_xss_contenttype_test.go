@@ -1,0 +1,123 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/yagihash/rivus/internal/report"
+)
+
+// A write to a response whose Content-Type was set to a constant that a browser does not run as HTML (`unless_header_set` of
+// go-net-http.yaml), on every path before it and with nothing in the way, is not an xss sink; the bytes of json.Marshal are not
+// xss (a sanitizer); everything else is a sink as before (testdata/go/cases/xsscontenttype). A function whose name ends in Q has an
+// xss finding at its write, one that does not has none.
+func TestGoXSSContentType(t *testing.T) {
+	t.Parallel()
+	src, err := os.ReadFile("../../testdata/go/cases/xsscontenttype/app.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(?m)^func (\w+)\(w http\.ResponseWriter`).FindAllStringSubmatch(string(src), -1) {
+		want[m[1]] = strings.HasSuffix(m[1], "Q") && m[1] != "marshalExecQ"
+	}
+	if len(want) < 50 {
+		t.Fatalf("read %d functions of the fixture", len(want))
+	}
+	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
+		var rep report.Report
+		rivusJSON(t, &rep, append(append([]string{"analyze"}, flags...), "./cases/xsscontenttype")...)
+		got := map[string]bool{}
+		other := map[string]bool{}
+		for _, f := range rep.Findings {
+			name := f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]
+			if f.Category == "xss" {
+				got[name] = true
+			} else {
+				other[name] = true
+			}
+		}
+		for name, q := range want {
+			if got[name] != q {
+				t.Errorf("%v: %s: xss finding = %v, want %v", flags, name, got[name], q)
+			}
+		}
+		if !other["marshalExecQ"] {
+			t.Errorf("%v: the bytes of json.Marshal are still tainted for a command: no finding of marshalExecQ", flags)
+		}
+	}
+}
+
+const ginStub = `package gin
+
+type Context struct{}
+
+func (c *Context) Query(key string) string                        { return "" }
+func (c *Context) Data(code int, contentType string, data []byte) {}
+func (c *Context) String(code int, format string, values ...any)  {}
+func (c *Context) JSON(code int, obj any)                         {}
+`
+
+const ginApp = `package main
+
+import "github.com/gin-gonic/gin"
+
+const jsonType = "application/json"
+
+func main() {}
+
+func dataJSON(c *gin.Context)  { c.Data(200, "application/json; charset=utf-8", []byte(c.Query("q"))) }
+func dataConst(c *gin.Context) { c.Data(200, jsonType, []byte(c.Query("q"))) }
+func dataPlain(c *gin.Context) { c.Data(200, "text/plain", []byte(c.Query("q"))) }
+func dataHTMLQ(c *gin.Context) { c.Data(200, "text/html", []byte(c.Query("q"))) }
+func dataSVGQ(c *gin.Context)  { c.Data(200, "image/svg+xml", []byte(c.Query("q"))) }
+func dataVarQ(c *gin.Context, t string) {
+	c.Data(200, t, []byte(c.Query("q")))
+}
+func jsonBody(c *gin.Context) { c.JSON(200, map[string]string{"q": c.Query("q")}) }
+func stringQ(c *gin.Context)  { c.String(200, "%s", c.Query("q")) }
+`
+
+// gin's Context.Data is given its Content-Type: a constant of the list is not an xss sink (unless_arg_value), and JSON has no row.
+func TestGoGinDataContentType(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write := func(name, text string) {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module example.com/ginapp\n\ngo 1.23\n\nrequire github.com/gin-gonic/gin v0.0.0\n\nreplace github.com/gin-gonic/gin => ./stubs/gin\n")
+	write("main.go", ginApp)
+	write("stubs/gin/go.mod", "module github.com/gin-gonic/gin\n\ngo 1.23\n")
+	write("stubs/gin/gin.go", ginStub)
+	cmd := exec.Command(binary, "analyze", "./...")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("analyze: %v", err)
+	}
+	var rep report.Report
+	if err := json.Unmarshal(out, &rep); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, f := range rep.Findings {
+		if f.Category == "xss" {
+			got[f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]] = true
+		}
+	}
+	for _, name := range []string{"dataJSON", "dataConst", "dataPlain", "jsonBody", "dataHTMLQ", "dataSVGQ", "dataVarQ", "stringQ"} {
+		if q := strings.HasSuffix(name, "Q"); got[name] != q {
+			t.Errorf("%s: xss finding = %v, want %v", name, got[name], q)
+		}
+	}
+}

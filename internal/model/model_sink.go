@@ -30,6 +30,11 @@ type Sink struct {
 	// UnlessArgEntry takes the sink away from a call whose map argument has the entry that the condition
 	// names, written as constants (see ArgEntryCond).
 	UnlessArgEntry *ArgEntryCond `yaml:"unless_arg_entry"`
+	// UnlessArgValue takes the sink away from a call whose argument is a constant of the list (see ArgValueCond).
+	UnlessArgValue *ArgValueCond `yaml:"unless_arg_value"`
+	// UnlessHeaderSet takes the sink away from a call on a response object when a constant header was set on it
+	// before, on every path (see HeaderSetCond).
+	UnlessHeaderSet *HeaderSetCond `yaml:"unless_header_set"`
 	// MaxImplementations bounds the expansion of match: implementations.
 	MaxImplementations int `yaml:"max_implementations"`
 	// Parts say, for a position, which part of the value is dangerous: the field (a list of names) below

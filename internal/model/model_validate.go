@@ -291,6 +291,28 @@ func (rs *RuleSet) validate() error {
 				}
 			}
 		}
+		if c := s.UnlessArgValue; c != nil {
+			if c.Arg < 0 {
+				return fmt.Errorf("%s: unless_arg_value: arg %d is not an argument position", what, c.Arg)
+			}
+			if err := checkValueList(c.Values, c.MediaType, what+": unless_arg_value"); err != nil {
+				return err
+			}
+		}
+		if c := s.UnlessHeaderSet; c != nil {
+			if c.Recv == (c.Arg != nil) {
+				return fmt.Errorf("%s: unless_header_set: say the object by recv: true or by arg (a position), one of the two", what)
+			}
+			if c.Arg != nil && *c.Arg < 0 {
+				return fmt.Errorf("%s: unless_header_set: arg %d is not an argument position", what, *c.Arg)
+			}
+			if c.Via == "" || c.Set == "" || c.Key == "" {
+				return fmt.Errorf("%s: unless_header_set needs via, set and key", what)
+			}
+			if err := checkValueList(c.Values, c.MediaType, what+": unless_header_set"); err != nil {
+				return err
+			}
+		}
 	}
 	for i, s := range rs.Sanitizers {
 		what := fmt.Sprintf("sanitizers[%d]", i)

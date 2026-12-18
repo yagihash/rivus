@@ -7,6 +7,9 @@ const jsonHeaders = {'Content-Type': 'application/json'};
 final finalJson = {'content-type': 'application/json; charset=utf-8'};
 final htmlHeaders = {'Content-Type': 'text/html'};
 final reassigned = {'Content-Type': 'application/json'};
+final viaAlias = {'Content-Type': 'application/json'};
+final viaAliasInline = {'Content-Type': 'application/json'};
+final viaMethodAlias = {'Content-Type': 'application/json'};
 Map<String, Object> mutated = {'Content-Type': 'application/json'};
 
 Map<String, Object> makeHeaders() => {'Content-Type': 'application/json'};
@@ -44,9 +47,19 @@ Response viaMutatedQ(Request r) => Response.ok(q(r), headers: mutated);
 Response viaMutatedElemQ(Request r) => Response.ok(q(r), headers: reassigned);
 Response badRequestHtmlQ(Request r) => Response.badRequest(body: q(r), headers: {'Content-Type': 'text/html'});
 Response badRequestPlainQ(Request r) => Response.badRequest(body: q(r));
+Response viaAliasMutatedQ(Request r) => Response.ok(q(r), headers: viaAlias);
+Response viaAliasInlineMutatedQ(Request r) => Response.ok(q(r), headers: viaAliasInline);
+Response viaMethodAliasMutatedQ(Request r) => Response.ok(q(r), headers: viaMethodAlias);
 Response ctypeMixedQ(Request r) => Response.ok(q(r), headers: {'Content-Type': 'application/json', 'content-type': 'text/html'});
 
 void touch() {
+  final h = viaAlias;
+  h['Content-Type'] = 'text/html';
+  Map<String, Object> g = viaAliasInline;
+  g = g;
+  g['Content-Type'] = 'text/html';
+  final m = viaMethodAlias;
+  m.addAll({'Content-Type': 'text/html'});
   mutated = {'Content-Type': 'text/html'};
   reassigned['x'] = 'y';
 }
