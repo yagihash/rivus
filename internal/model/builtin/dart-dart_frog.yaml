@@ -1,0 +1,93 @@
+# package:dart_frog: the server framework that generates the entry point of a server from the files of `routes/`.
+#
+# Checked against dart_frog 1.2.8 (range >=1.2.0 <2.0.0), 2026-12-18, by reading the published source (`verified_versions` below).
+# Hand written rows (origin: human), written as the shelf rows of dart-packages.yaml are.
+#
+# The handler of a route is `Response onRequest(RequestContext context)` in `routes/<path>.dart`; a dynamic segment of the path
+# (`routes/items/[id].dart`) is a `String` parameter after the context (`onRequest(RequestContext context, String id)`). The generated
+# code that calls it is not in the project, and the shelf `Request` is made inside the framework: there is no call to hang a source on,
+# so the `RequestContext` is the source (`param_type`), `siblings` adds the `String` parameters that come with it, and the getters and
+# methods that read the request out of the context are flows. The library is `package:dart_frog/src/_internal.dart` (request.dart,
+# context.dart and response.dart are its parts), which is the name the extractor gives.
+#
+# Sinks: the body of a `Response` (`Response(body:)`, `Response.bytes(body:)`) and the body and the `location` of
+# `Response.movedPermanently`, as the shelf `Response` has them, with the same Content-Type condition (`unless_arg_entry`).
+# `Response.json` has no row: it says `application/json` itself and encodes its body (the type is decided by the API: a browser does not
+# run it as HTML), and `Response.stream` takes a stream of bytes, which shelf has no row for either.
+ruleset: rivus/dart/dart_frog@1
+
+verified_versions:
+  - package: dart_frog
+    versions: ">=1.2.0 <2.0.0"
+    checked_with: 1.2.8
+    checked: 2026-12-18
+
+sources:
+  - kind: param_type
+    type: "package:dart_frog/src/_internal.dart#RequestContext"
+    siblings: true
+    labels: [user_input]
+
+propagators:
+  - symbol: package:dart_frog/src/_internal.dart#RequestContext.request
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/_internal.dart#RequestContext.mountedParams
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/_internal.dart#Request.uri
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/_internal.dart#Request.url
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/_internal.dart#Request.headers
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/_internal.dart#Request.params
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/_internal.dart#Request.method
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/_internal.dart#Request.bytes
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/_internal.dart#Request.body
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/_internal.dart#Request.json
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/_internal.dart#Request.formData
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/_internal.dart#Request.copyWith
+    flows: [{from: recv, to: result}, {from: args, to: result}]
+  - symbol: package:dart_frog/src/body_parsers/form_data.dart#FormData.fields
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/body_parsers/form_data.dart#FormData.files
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/body_parsers/form_data.dart#UploadedFile.name
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/body_parsers/form_data.dart#UploadedFile.contentType
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/body_parsers/form_data.dart#UploadedFile.openRead
+    flows: [{from: recv, to: result}]
+  - symbol: package:dart_frog/src/body_parsers/form_data.dart#UploadedFile.readAsBytes
+    flows: [{from: recv, to: result}]
+
+sinks:
+  - symbol: package:dart_frog/src/_internal.dart#Response.new
+    named: [body]
+    category: xss
+    accepts: [user_input]
+    # a response that says in this call a Content-Type that is not HTML is not a place for xss (as the shelf `Response`)
+    unless_arg_entry: &non_html_response
+      named: headers
+      key: content-type
+      ignore_case: true
+      media_type: true
+      values: [application/json, "*+json", text/plain, text/csv, application/octet-stream, image/png, image/jpeg, image/gif, image/webp, image/avif, image/bmp, image/x-icon, image/vnd.microsoft.icon]
+  - symbol: package:dart_frog/src/_internal.dart#Response.bytes
+    named: [body]
+    category: xss
+    accepts: [user_input]
+    unless_arg_entry: *non_html_response
+  - symbol: package:dart_frog/src/_internal.dart#Response.movedPermanently
+    named: [location]
+    category: open_redirect
+    accepts: [user_input]
+  - symbol: package:dart_frog/src/_internal.dart#Response.movedPermanently
+    named: [body]
+    category: xss
+    accepts: [user_input]

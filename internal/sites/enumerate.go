@@ -132,6 +132,13 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 			for _, src := range rules.ParamTypes {
 				if src.Type == t || canon.Canon(src.Type) == canon.Canon(t) {
 					add(&Site{Role: RoleSource, Kind: model.KindParamType, Symbol: t, Labels: src.Labels, Src: []model.Source{src}, irpos: paramPos(i), IR: &IRRef{Func: fnRef, Param: i}})
+					if src.Siblings {
+						for j, other := range fn.Params {
+							if j != i && !other.Captured && other.Class == ir.ClassString {
+								add(&Site{Role: RoleSource, Kind: model.KindParamType, Symbol: t, Labels: src.Labels, Src: []model.Source{src}, irpos: paramPos(j), IR: &IRRef{Func: fnRef, Param: j}})
+							}
+						}
+					}
 				}
 			}
 		}

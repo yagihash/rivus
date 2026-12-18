@@ -1,0 +1,22 @@
+# The rows of dart-dart_frog.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+package:dart_frog/src/_internal.dart#Request.body | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#Request.bytes | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#Request.copyWith | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#Request.formData | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#Request.headers | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#Request.json | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#Request.method | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#Request.params | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#Request.uri | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#Request.url | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#RequestContext.mountedParams | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#RequestContext.request | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#Response.bytes | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#Response.movedPermanently | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/_internal.dart#Response.new | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/body_parsers/form_data.dart#FormData.fields | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/body_parsers/form_data.dart#FormData.files | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/body_parsers/form_data.dart#UploadedFile.contentType | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/body_parsers/form_data.dart#UploadedFile.name | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/body_parsers/form_data.dart#UploadedFile.openRead | dependency | not the standard library: the zoo has no such dependency
+package:dart_frog/src/body_parsers/form_data.dart#UploadedFile.readAsBytes | dependency | not the standard library: the zoo has no such dependency
