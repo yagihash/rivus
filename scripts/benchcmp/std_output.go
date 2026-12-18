@@ -42,10 +42,18 @@ func (k *stdKindCounts) add(r StdRow) {
 	k.Carries[key].add(r)
 }
 
-// stdLangCounts is the counts of a language: per kind, and in total.
+// stdLangCounts is the counts of a language: per kind, and in total. Xss is the comparison with rivus's xss judgement (StdXss) per kind, carry neutralised
+// (a control: false_positive is a finding of xss where the bench says the value is harmless) and not_neutralised (a flow: silent_miss is no finding where the
+// bench does not say harmless); it is never added to Kinds or Total.
 type stdLangCounts struct {
 	Kinds map[string]*stdKindCounts `json:"kinds"`
 	Total *stdKindCounts            `json:"total"`
+	Xss   map[string]*stdKindCounts `json:"xss,omitempty"`
+}
+
+func (c *stdCounts) addClass(cl Class) {
+	c.Rows++
+	c.Classes[cl.String()]++
 }
 
 // stdJSON is what -json writes.
@@ -71,6 +79,20 @@ func countStd(results []stdResult) stdJSON {
 			}
 			lc.Kinds[row.Kind].add(row)
 			lc.Total.add(row)
+			if row.Xss != nil {
+				if lc.Xss == nil {
+					lc.Xss = map[string]*stdKindCounts{}
+				}
+				if lc.Xss[row.Kind] == nil {
+					lc.Xss[row.Kind] = newStdKindCounts()
+				}
+				k, key := lc.Xss[row.Kind], row.Xss.CarryKey()
+				k.Total.addClass(row.Xss.Class)
+				if k.Carries[key] == nil {
+					k.Carries[key] = newStdCounts()
+				}
+				k.Carries[key].addClass(row.Xss.Class)
+			}
 		}
 		j.Flow[r.Lang] = lc
 	}
@@ -91,8 +113,12 @@ func WriteStdTSV(w io.Writer, results []stdResult) error {
 			return rows[i].ID < rows[j].ID
 		})
 		for _, x := range rows {
-			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Kind), tsv(x.Carry), tsv(x.ID), tsv(x.StdPkg), tsv(x.StdFunc),
-				tsv(x.Func), x.Source, x.Sink, strconv.FormatBool(x.Flow), x.Class, tsv(strings.Join(x.Kinds, ",")), tsv(x.Type), strconv.FormatBool(x.ValueDependent)); err != nil {
+			xss, xssClass := "", ""
+			if x.Xss != nil {
+				xss, xssClass = x.Xss.CarryKey(), x.Xss.Class.String()
+			}
+			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", tsv(x.Lang), tsv(x.Kind), tsv(x.Carry), tsv(x.ID), tsv(x.StdPkg), tsv(x.StdFunc),
+				tsv(x.Func), x.Source, x.Sink, strconv.FormatBool(x.Flow), x.Class, tsv(strings.Join(x.Kinds, ",")), tsv(x.Type), strconv.FormatBool(x.ValueDependent), xss, xssClass); err != nil {
 				return err
 			}
 		}
@@ -147,6 +173,16 @@ func WriteStdSummary(w io.Writer, j stdJSON) error {
 		}
 		for _, c := range sortedCarries(lc.Total.Carries) {
 			line("合計", c, lc.Total.Carries[c])
+		}
+		if len(lc.Xss) > 0 {
+			p("\n#### %s: xss(rivus の xss の判定との比べ)\n\nsink を category xss にした 2 回目の解析。neutralised は bench が xss に無害と確かめた行(finding は false_positive)、not_neutralised は flow の行(finding が無いと silent_miss)。\n\n| kind | 行の種類 | 行 | match | match_caveat | silent_miss | uncertain_miss | false_positive | uncertain_false_positive | control_ok |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n", l)
+			for _, k := range sortedKeys(lc.Xss) {
+				for _, c := range sortedKeys(lc.Xss[k].Carries) {
+					cc := lc.Xss[k].Carries[c]
+					p("| %s | %s | %d | %d | %d | %d | %d | %d | %d | %d |\n", k, c, cc.Rows, cc.Classes["match"], cc.Classes["match_caveat"], cc.Classes["silent_miss"],
+						cc.Classes["uncertain_miss"], cc.Classes["false_positive"], cc.Classes["uncertain_false_positive"], cc.Classes["control_ok"])
+				}
+			}
 		}
 	}
 	return nil

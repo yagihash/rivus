@@ -147,6 +147,20 @@
         "match": 8,
         "match_caveat": 2
       }
+    },
+    "xss-encoding": {
+      "neutralised": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 0,
+        "match_caveat": 0
+      },
+      "not_neutralised": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 8,
+        "match_caveat": 13
+      }
     }
   }
 }
