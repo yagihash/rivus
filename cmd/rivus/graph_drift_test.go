@@ -1,0 +1,217 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/yagihash/rivus/internal/graphcheck"
+)
+
+// The drift between "rivus index" and "rivus analyze -graph": the three invariants of internal/graphcheck, counted on the
+// fixtures of testdata. The counts are recorded in scripts/bench/drift/testdata.json and may not grow (the goal is
+// that every one of them is 0: write the lower count there when a change makes it fall). The same check over rivus-bench is
+// `benchcmp drift`.
+
+const driftBaseline = "../../scripts/bench/drift/testdata.json"
+
+func driftRecorded(t *testing.T) map[string]graphcheck.Counts {
+	t.Helper()
+	b, err := os.ReadFile(driftBaseline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]graphcheck.Counts
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func driftAbs(t *testing.T, parts ...string) string {
+	t.Helper()
+	p, err := filepath.Abs(filepath.Join(append([]string{"..", ".."}, parts...)...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// driftGo checks a Go module of testdata.
+func driftGo(t *testing.T, dir string, args ...string) *graphcheck.Result {
+	t.Helper()
+	res, err := graphcheck.Run(binary, dir, append([]string{"-lang", "go"}, args...), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+var driftDartPub sync.Map // case dir -> *sync.Once
+
+// driftDart checks a Dart case of testdata/dart/cases (its rules.yaml, when it has one).
+func driftDart(t *testing.T, name string) *graphcheck.Result {
+	t.Helper()
+	dart := os.Getenv("RIVUS_DART")
+	if dart == "" {
+		skipOrFail(t, "RIVUS_DART")
+	}
+	dir := driftAbs(t, "testdata", "dart", "cases", name)
+	extractor := driftAbs(t, "extractor", "dart")
+	words := strings.Fields(dart)
+	once, _ := driftDartPub.LoadOrStore(dir, new(sync.Once))
+	var pubErr error
+	once.(*sync.Once).Do(func() {
+		if _, err := os.Stat(filepath.Join(dir, ".dart_tool", "package_config.json")); err != nil {
+			get := exec.Command(words[0], append(append([]string{}, words[1:]...), "pub", "get", "--offline")...)
+			get.Dir = dir
+			if out, err := get.CombinedOutput(); err != nil {
+				pubErr = fmt.Errorf("pub get: %v\n%s", err, out)
+			}
+		}
+	})
+	if pubErr != nil {
+		t.Fatal(pubErr)
+	}
+	args := []string{"-lang", "dart"}
+	if _, err := os.Stat(filepath.Join(dir, "rules.yaml")); err == nil {
+		args = append(args, "-rules", "rules.yaml")
+	}
+	env := []string{"RIVUS_DART_EXTRACTOR=" + dart + " run " + filepath.Join(extractor, "bin", "rivus_dart.dart")}
+	res, err := graphcheck.Run(binary, dir, append(args, "./..."), env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+// driftWant checks the counts of one fixed case: exactly these, per invariant (0 where it is not named).
+func driftWant(t *testing.T, res *graphcheck.Result, want map[string]int) {
+	t.Helper()
+	got := graphcheck.Count(res.Violations)
+	for _, inv := range []string{graphcheck.SameCalls, graphcheck.HopIsEdge, graphcheck.TracedInCalls} {
+		if got[inv] != want[inv] {
+			t.Errorf("%s: %d violations, want %d", inv, got[inv], want[inv])
+		}
+	}
+	if t.Failed() {
+		for _, v := range res.Violations {
+			t.Logf("%s/%s: %s", v.Invariant, v.Shape, v.Detail)
+		}
+	}
+}
+
+// Function values held in fields, a top-level variable and lists: the index leaves their calls unresolved and the analysis
+// resolves them, so the two graphs differ at each (same_calls), and the calls that the analysis followed in a closure are
+// only "found" (traced_in_calls).
+func TestDriftDartFields(t *testing.T) {
+	t.Parallel()
+	driftWant(t, driftDart(t, "drift_fields"), map[string]int{graphcheck.SameCalls: 9, graphcheck.TracedInCalls: 1})
+}
+
+// A closure called with a function value that the caller gives it: the path of the finding goes through a hop that the
+// graph has no edge for.
+func TestDriftDartClosures(t *testing.T) {
+	t.Parallel()
+	driftWant(t, driftDart(t, "drift_closures"), map[string]int{graphcheck.SameCalls: 2, graphcheck.HopIsEdge: 1, graphcheck.TracedInCalls: 1})
+}
+
+// http.HandlerFunc(h9) called through http.Handler: the graph reaches (net/http.HandlerFunc).ServeHTTP and stops (h9 is only
+// a reference), and the analysis does not carry a value from case9 into h9 through it, while the same flow through a direct
+// call is found. The first is recorded here as it is (a miss that the graph shows as a stop, not a violation of the
+// invariants: no hop of a path is missing an edge, because no path goes through ServeHTTP).
+func TestDriftGoHandlerFunc(t *testing.T) {
+	t.Parallel()
+	dir := driftAbs(t, "testdata", "go-drift")
+	driftWant(t, driftGo(t, dir, "-rules", "rules.yaml", "./handlerfunc"), nil)
+	var doc struct {
+		Findings []struct {
+			Source struct{ Symbol string }
+			Paths  []struct{ Steps []struct{ Func string } }
+		}
+	}
+	if err := json.Unmarshal(runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-rules", "rules.yaml", "./handlerfunc"), &doc); err != nil {
+		t.Fatal(err)
+	}
+	var viaDirect, viaServeHTTP int
+	for _, f := range doc.Findings {
+		if f.Source.Symbol != "os.Getenv" {
+			continue
+		}
+		for _, p := range f.Paths {
+			switch first := p.Steps[0].Func; {
+			case strings.HasSuffix(first, ".caseDirect"):
+				viaDirect++
+			case strings.HasSuffix(first, ".case9"):
+				viaServeHTTP++
+			}
+		}
+	}
+	if viaDirect != 1 {
+		t.Errorf("%d findings from caseDirect, want 1", viaDirect)
+	}
+	// 0 today: the flow stops at (net/http.HandlerFunc).ServeHTTP. When it is followed this is 1: change it, and lower the counts.
+	if viaServeHTTP != 0 {
+		t.Errorf("%d findings from case9: the flow through HandlerFunc.ServeHTTP is followed now, so record that here", viaServeHTTP)
+	}
+}
+
+// The ratchet: the counts over the fixtures of testdata may not be above the recorded ones.
+func TestDriftRatchetGo(t *testing.T) {
+	t.Parallel()
+	total := graphcheck.Counts{}
+	for _, c := range []struct {
+		dir  string
+		args []string
+	}{
+		{driftAbs(t, "testdata", "go"), []string{"-rules", "rules.yaml", "./cases/..."}},
+		{driftAbs(t, "testdata", "go-drift"), []string{"-rules", "rules.yaml", "./..."}},
+	} {
+		total.Add(graphcheck.Count(driftGo(t, c.dir, c.args...).Violations))
+	}
+	driftRatchet(t, "go", total)
+}
+
+func TestDriftRatchetDart(t *testing.T) {
+	t.Parallel()
+	if os.Getenv("RIVUS_DART") == "" {
+		skipOrFail(t, "RIVUS_DART")
+	}
+	cases, err := filepath.Glob(driftAbs(t, "testdata", "dart", "cases", "*", "pubspec.yaml"))
+	if err != nil || len(cases) == 0 {
+		t.Fatalf("no Dart case: %v", err)
+	}
+	sort.Strings(cases)
+	var mu sync.Mutex
+	total := graphcheck.Counts{}
+	t.Run("cases", func(t *testing.T) {
+		for _, p := range cases {
+			name := filepath.Base(filepath.Dir(p))
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				c := graphcheck.Count(driftDart(t, name).Violations)
+				mu.Lock()
+				total.Add(c)
+				mu.Unlock()
+			})
+		}
+	})
+	driftRatchet(t, "dart", total)
+}
+
+func driftRatchet(t *testing.T, lang string, got graphcheck.Counts) {
+	t.Helper()
+	up, down := got.Exceeds(driftRecorded(t)[lang])
+	for _, s := range up {
+		t.Errorf("drift %s %s: more violations than recorded. The index and analyze -graph must not drift further apart", lang, s)
+	}
+	for _, s := range down {
+		t.Logf("drift %s %s: fewer than recorded: lower it in %s", lang, s, driftBaseline)
+	}
+}

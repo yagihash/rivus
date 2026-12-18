@@ -1,0 +1,3 @@
+# The rules of the drift_closures fixture: none of its own; the source (the `Request` of package:shelf) and the sinks
+# (`File.writeAsStringSync`) are built-in rows.
+ruleset: rivus/dart-drift-closures@1

@@ -1,0 +1,19 @@
+{
+  "dart": {
+    "hop_is_edge": 50,
+    "hop_is_edge/call": 49,
+    "hop_is_edge/return": 1,
+    "same_calls": 62,
+    "same_calls/interface": 31,
+    "same_calls/value": 31,
+    "traced_in_calls": 61,
+    "traced_in_calls/found_only": 61
+  },
+  "go": {
+    "hop_is_edge": 36,
+    "hop_is_edge/call": 34,
+    "hop_is_edge/return": 2,
+    "same_calls": 0,
+    "traced_in_calls": 0
+  }
+}

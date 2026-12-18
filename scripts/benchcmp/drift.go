@@ -1,0 +1,184 @@
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/yagihash/rivus/internal/graphcheck"
+)
+
+// driftMain is `benchcmp drift`: for every fixture that has a ground truth of the flows it indexes and analyzes the fixture the way the table of the flows
+// does (rivusFlags, the rules and the arguments of the language) and counts the violations of the three invariants of internal/graphcheck: the index and
+// analyze -graph have the same calls, every hop of a path is an edge, and every function the analysis followed at a call is an edge. It never changes the
+// other tables. With -baseline the counts may not be above the recorded ones (exit 1).
+func driftMain(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("benchcmp drift", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	bench := fs.String("bench", os.Getenv("RIVUS_BENCH"), "checkout of rivus-bench (default $RIVUS_BENCH)")
+	rivus := fs.String("rivus", "rivus", "the rivus command")
+	langs := fs.String("lang", "go,dart", "languages: a comma separated list of "+strings.Join(langNames(), ", "))
+	workers := fs.Int("workers", 3, "fixtures analysed at once")
+	jsonFile := fs.String("json", "-", "write the counts per language as JSON to this file (- is the standard output)")
+	baseline := fs.String("baseline", "", "a JSON file of recorded counts per language: a count above it fails")
+	verbose := fs.Bool("v", false, "list the violations in the JSON")
+	addLangFlags(fs)
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	shareCPUs(*workers)
+	if *bench == "" {
+		fmt.Fprintln(stderr, "usage: benchcmp drift -bench DIR [-rivus CMD] [-lang go,dart] [-json FILE] [-baseline FILE] [-v]")
+		return 2
+	}
+	start := time.Now()
+	rep, err := runDrift(*langs, *rivus, *bench, *workers, *verbose)
+	if err == nil {
+		err = writeTo(*jsonFile, func(w io.Writer) error {
+			if *jsonFile == "-" {
+				w = stdout
+			}
+			enc := json.NewEncoder(w)
+			enc.SetIndent("", "  ")
+			return enc.Encode(rep)
+		})
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "benchcmp drift:", err)
+		return 1
+	}
+	fmt.Fprintf(stderr, "benchcmp drift: %s\n", time.Since(start).Round(time.Second))
+	if *baseline == "" {
+		return 0
+	}
+	b, err := os.ReadFile(*baseline)
+	if err != nil {
+		fmt.Fprintln(stderr, "benchcmp drift:", err)
+		return 1
+	}
+	var recorded map[string]graphcheck.Counts
+	if err := json.Unmarshal(b, &recorded); err != nil {
+		fmt.Fprintln(stderr, "benchcmp drift:", *baseline, err)
+		return 1
+	}
+	status := 0
+	for _, name := range sortedKeys(rep.Langs) {
+		up, down := rep.Langs[name].Counts.Exceeds(recorded[name])
+		for _, s := range up {
+			fmt.Fprintf(stderr, "FAIL drift %s %s\n", name, s)
+			status = 1
+		}
+		for _, s := range down {
+			fmt.Fprintf(stderr, "drift %s %s: fewer than recorded, lower the baseline\n", name, s)
+		}
+	}
+	return status
+}
+
+type driftLang struct {
+	Fixtures   int                 `json:"fixtures"`
+	Counts     graphcheck.Counts   `json:"counts"`
+	Hops       graphcheck.HopStats `json:"hops"`
+	Violations []driftViolation    `json:"violations,omitempty"`
+}
+
+type driftViolation struct {
+	Fixture string `json:"fixture"`
+	graphcheck.Violation
+}
+
+type driftReport struct {
+	Langs map[string]*driftLang `json:"langs"`
+}
+
+func runDrift(list, rivus, bench string, workers int, verbose bool) (*driftReport, error) {
+	langs, err := parseLangs(list)
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range langs {
+		if err := l.Check(bench); err != nil {
+			return nil, err
+		}
+	}
+	rep := &driftReport{Langs: map[string]*driftLang{}}
+	for _, l := range langs {
+		dl, err := runDriftLang(l, rivus, bench, workers, verbose)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", l.Name, err)
+		}
+		rep.Langs[l.Name] = dl
+	}
+	return rep, nil
+}
+
+func runDriftLang(lang Lang, rivus, bench string, workers int, verbose bool) (*driftLang, error) {
+	files, err := filepath.Glob(filepath.Join(bench, "truth", lang.Name, "*.flow.jsonl"))
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(files)
+	if len(files) == 0 {
+		return nil, fmt.Errorf("no truth/%s/*.flow.jsonl in %s", lang.Name, bench)
+	}
+	tmp, err := os.MkdirTemp("", "benchcmp-drift")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(tmp)
+	type out struct {
+		res *graphcheck.Result
+		err error
+	}
+	outs := make([]out, len(files))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, max(workers, 1))
+	for i, f := range files {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			fixture := strings.TrimSuffix(filepath.Base(f), ".flow.jsonl")
+			rules, err := lang.Rules(bench, fixture)
+			if err == nil {
+				rulesFile := filepath.Join(tmp, fixture+".rules.yaml")
+				if err = os.WriteFile(rulesFile, []byte(rules), 0o600); err == nil {
+					args := append(append([]string{}, rivusFlags...), "-rules", rulesFile)
+					var res *graphcheck.Result
+					if res, err = graphcheck.Run(rivus, "", append(args, lang.Args(bench, fixture)...), nil); err == nil {
+						outs[i] = out{res: res}
+						return
+					}
+				}
+			}
+			outs[i] = out{err: fmt.Errorf("%s: %w", fixture, err)}
+		}()
+	}
+	wg.Wait()
+	dl := &driftLang{Fixtures: len(files), Counts: graphcheck.Counts{}}
+	for i, o := range outs {
+		if o.err != nil {
+			return nil, o.err
+		}
+		dl.Counts.Add(graphcheck.Count(o.res.Violations))
+		dl.Hops.Findings += o.res.Hops.Findings
+		dl.Hops.Paths += o.res.Hops.Paths
+		dl.Hops.Hops += o.res.Hops.Hops
+		dl.Hops.Checked += o.res.Hops.Checked
+		if verbose {
+			fixture := strings.TrimSuffix(filepath.Base(files[i]), ".flow.jsonl")
+			for _, v := range o.res.Violations {
+				dl.Violations = append(dl.Violations, driftViolation{fixture, v})
+			}
+		}
+	}
+	return dl, nil
+}
