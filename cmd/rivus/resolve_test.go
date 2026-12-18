@@ -73,6 +73,7 @@ func (w *workspace) write(name, content string) {
 func (w *workspace) run(args ...string) []byte {
 	w.t.Helper()
 	cmd := exec.Command(binary, args...)
+	cmd.Stdin = noInput()
 	cmd.Dir = w.dir
 	out, err := cmd.Output()
 	if err != nil {

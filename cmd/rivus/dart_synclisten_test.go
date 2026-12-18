@@ -118,6 +118,7 @@ func syncListenCalls(t *testing.T, name string) *syncListenGraph {
 		db := filepath.Join(tmp, "g"+strconv.Itoa(len(outs))+".db")
 		args := append([]string{"analyze", "-ir", irFile, "-rules", rules, "-no-project-rules", "-graph", db}, flags...)
 		c := exec.Command(binary, args...)
+		c.Stdin = noInput()
 		c.Dir = tmp
 		out, err := c.Output()
 		if err = notFailedIf(err, false); err != nil {

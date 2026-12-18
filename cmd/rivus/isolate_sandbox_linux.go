@@ -85,15 +85,8 @@ var sandboxReadDirs = []string{"/usr/include", "/usr/local/include", "/usr/share
 // sdkRoot: there is no SDK on Linux.
 func sdkRoot() string { return "" }
 
-// extractRustSandboxed reads the project under the sandbox and returns the IR. It runs nothing on this machine outside the sandbox.
-//
-//lint:ignore U1000 only the tests for macOS call it, and the file for macOS has the same method
-func (o *isolationOpts) extractRustSandboxed(ctx context.Context, dir string, extractorArgs []string) ([]byte, error) {
-	return o.extractRustSandboxedTo(ctx, dir, extractorArgs, nil)
-}
-
-// extractRustSandboxedTo is extractRustSandboxed with the standard output of the extractor going to w as it is
-// written (nil: it is returned).
+// extractRustSandboxedTo reads the project under the sandbox and returns the IR, with the standard output of the extractor going to w as it is
+// written (nil: it is returned). It runs nothing on this machine outside the sandbox.
 func (o *isolationOpts) extractRustSandboxedTo(ctx context.Context, dir string, extractorArgs []string, w io.Writer) ([]byte, error) {
 	// whether the sandbox can be made is found out here, before any code of the project runs, by rivus itself (a program that does nothing, under the
 	// profile): never from what the project's own programs write to their standard error
@@ -318,7 +311,7 @@ func (o *isolationOpts) sandboxResult(stage string, res *sandbox.Result, err err
 			tail = tail[len(tail)-4096:]
 		}
 		tail = sanitizeForTerminal([]byte(tail)) // SBX-4
-		return fmt.Errorf("the %s stage under the sandbox failed (exit %d)\n%s%s", stage, res.ExitCode, tail, rustFailureHint(string(res.Stderr)))
+		return fmt.Errorf("the %s stage under the sandbox failed (exit %d)\n%s%s", stage, res.ExitCode, tail, rustFailureHint(stage, rustTargetOf(o.env), string(res.Stderr)))
 	}
 	return nil
 }

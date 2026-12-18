@@ -19,6 +19,7 @@ func charReadsOf(t *testing.T, dir string, stream []byte) (int, []report.Numeric
 		t.Fatal(err)
 	}
 	cmd := exec.Command(binary, "analyze", "-sites", "-ir", irFile, "-rules", filepath.Join(dir, "rules.yaml"))
+	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	err = notFailed(err) // exit code 4: the zoo has cells that stop by the pass limit on purpose (F/state/global-chain); TestZoo* hold that the others converge

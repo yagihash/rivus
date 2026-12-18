@@ -13,7 +13,7 @@
 # `make` is always `gmake` when gmake exists (the scripts call `make`, and /usr/bin/make may be stopped or too old; a working make is replaced too), cargo and rustc come from rustup with the pinned nightly, DEVELOPER_DIR and SDKROOT point to the Command Line Tools' MacOSX.sdk (its newest SDK's
 # .tbd files are not read by its ld). The Rust extractor (RIVUS_RUST_EXTRACTOR) and RIVUS_UNSAFE_HOST_EXEC=1 are yours to set, as for bench-flow.
 set -euo pipefail
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." >/dev/null && pwd)
 cd "$ROOT"
 source scripts/ci/combo-dirs.sh
 
@@ -63,6 +63,36 @@ if [ "$(uname -s)" = Darwin ]; then
   if [ -z "${SDKROOT:-}" ] && [ -d "$clt/SDKs/MacOSX.sdk" ]; then export SDKROOT=$clt/SDKs/MacOSX.sdk; fi
 fi
 export PATH="$shim:$PATH"
+# dart pub writes into its cache (active_roots): a cache that cannot be written (read-only, as the operator's in a sandbox) is copied under
+# $TMPDIR and used from there. A cache that can be written is used as it is. Only what dart pub may write is copied (active_roots, hosted-hashes, ...);
+# hosted, the bulk of it (tens of MB), is linked to the original: pub only reads the packages in it (offline, everything is cached), and the link is
+# made again on every run, so it cannot be out of date.
+pub_cache_copy() { # pub_cache_copy <from> <to>
+  local e
+  mkdir "$2" || return 1
+  for e in "$1"/* "$1"/.[!.]*; do
+    [ -e "$e" ] || continue
+    if [ "${e##*/}" = hosted ]; then ln -s "$e" "$2/hosted"; else cp -R "$e" "$2/" || return 1; fi
+  done
+}
+case ",$langs," in
+  *,dart,*)
+    pc=${PUB_CACHE:-${HOME:-/nonexistent}/.pub-cache}
+    # the links of the copy point at $pc from another directory: a relative path would break them
+    if [ -d "$pc" ]; then pc=$(CDPATH= cd -- "$pc" >/dev/null && pwd -P); fi
+    if [ -d "$pc" ] && ! { : >"$pc/.precheck-w.$$"; } 2>/dev/null; then
+      if pub_cache_copy "$pc" "$shim/pub-cache" 2>/dev/null; then
+        chmod -R u+w "$shim/pub-cache"/* 2>/dev/null || true
+        export PUB_CACHE=$shim/pub-cache
+        echo "precheck: the pub cache $pc is read-only: using a copy ($PUB_CACHE)" >&2
+      else
+        echo "precheck: warning: the pub cache $pc is read-only and could not be copied; dart pub may fail" >&2
+      fi
+    else
+      rm -f "$pc/.precheck-w.$$" 2>/dev/null || true
+    fi
+    ;;
+esac
 
 status=0
 run() {

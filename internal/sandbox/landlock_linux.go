@@ -1,7 +1,5 @@
 //go:build linux
 
-//lint:file-ignore ST1005 Landlock is the name of the kernel feature, so the messages start with or carry it capitalised
-
 // The sandbox of Linux: Landlock (the files, and the TCP ports) and seccomp (the sockets, and the system calls that go round Landlock),
 // with no new privileges. The types and the supervision are in sandbox.go.
 //
@@ -452,6 +450,7 @@ func handledFS(abi int) uint64 {
 func landlock(cfg *helperConfig) error {
 	abi := ABI()
 	if abi < 1 {
+		//lint:ignore ST1005 Landlock is the name of the kernel feature
 		return fmt.Errorf("Landlock is not there: the kernel has none, or it is turned off (it is in the kernel since 5.13; `cat /sys/kernel/security/lsm` should list it)")
 	}
 	if err, _ := abiPolicy(abi); err != nil {
@@ -471,6 +470,7 @@ func landlock(cfg *helperConfig) error {
 	}
 	rfd, _, errno := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, uintptr(unsafe.Pointer(&at)), unsafe.Sizeof(at), 0)
 	if errno != 0 {
+		//lint:ignore ST1005 Landlock is the name of the kernel feature
 		return fmt.Errorf("Landlock: creating the rules: %v", errno)
 	}
 	defer unix.Close(int(rfd))
@@ -502,10 +502,12 @@ func landlock(cfg *helperConfig) error {
 	if cfg.Net == netProxy {
 		np := netPort{allowed: unix.LANDLOCK_ACCESS_NET_CONNECT_TCP, port: uint64(cfg.ProxyPort)}
 		if _, _, errno := unix.Syscall6(unix.SYS_LANDLOCK_ADD_RULE, rfd, ruleTypeNet, uintptr(unsafe.Pointer(&np)), 0, 0, 0); errno != 0 {
+			//lint:ignore ST1005 Landlock is the name of the kernel feature
 			return fmt.Errorf("Landlock: the port %d: %v", cfg.ProxyPort, errno)
 		}
 	}
 	if _, _, errno := unix.Syscall(unix.SYS_LANDLOCK_RESTRICT_SELF, rfd, 0, 0); errno != 0 {
+		//lint:ignore ST1005 Landlock is the name of the kernel feature
 		return fmt.Errorf("Landlock: closing in: %v", errno)
 	}
 	return nil
@@ -536,6 +538,7 @@ func addPath(rfd int, p string, access uint64, soft bool) error {
 	}
 	pb := pathBeneath{allowed: access, fd: int32(fd)}
 	if _, _, errno := unix.Syscall6(unix.SYS_LANDLOCK_ADD_RULE, uintptr(rfd), ruleTypePath, uintptr(unsafe.Pointer(&pb)), 0, 0, 0); errno != 0 {
+		//lint:ignore ST1005 Landlock is the name of the kernel feature
 		return fmt.Errorf("Landlock: %s: %v", p, errno)
 	}
 	return nil
@@ -552,6 +555,7 @@ func (e *pathError) Error() string { return e.msg }
 //lint:ignore ST1008 the error comes first in the callers' reading of this function: it is the refusal, and the list is what is given up
 func abiPolicy(abi int) (error, []string) {
 	if abi >= 1 && abi < 3 {
+		//lint:ignore ST1005 Landlock is the name of the kernel feature
 		return fmt.Errorf("Landlock ABI %d is too old (Linux 6.2 has ABI 3): without it a program under the sandbox can empty the files of the same user (truncate)", abi), nil
 	}
 	if abi >= 3 && abi < 6 {

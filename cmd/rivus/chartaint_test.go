@@ -186,6 +186,7 @@ type charTaintOut struct {
 func charTaintRun(t *testing.T, dir string, args ...string) (map[string][]string, string) {
 	t.Helper()
 	cmd := exec.Command(binary, append([]string{"analyze"}, append(args, "./...")...)...)
+	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

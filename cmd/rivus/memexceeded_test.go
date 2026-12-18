@@ -41,6 +41,7 @@ func genTarget(t *testing.T) string {
 func analyzeSummary(t *testing.T, dir string, args ...string) memSummary {
 	t.Helper()
 	cmd := exec.Command(binary, append([]string{"analyze", "-workers", "1", "-rules", "rules.yaml"}, append(args, "./...")...)...)
+	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err != nil {

@@ -94,3 +94,15 @@ pub fn from_map_identity_same() {
     let n = HashMap::from(m);
     sink_str(n["k"].clone()); // @sink(pairs-from-map-identity)
 }
+
+// the key of the pair is not a constant, so there is no cell of a constant key to hold the value: the flow of the iterator's root must
+// stay (it is dropped only where the element's cell carries it), and the value is found in the whole map with the note
+pub fn collect_nonconst_key_value(k: i64) {
+    let m: HashMap<i64, i64> = [(k, source())].into_iter().collect(); // @source(pairs-collect-nonconst)
+    sink(*m.values().next().unwrap()); // @sink(pairs-collect-nonconst)
+}
+
+pub fn from_nonconst_key_value(k: i64) {
+    let m = HashMap::from([(k, source())]); // @source(pairs-from-nonconst)
+    sink(*m.values().next().unwrap()); // @sink(pairs-from-nonconst)
+}

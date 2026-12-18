@@ -33,6 +33,7 @@ type passStatsOut struct {
 func runPassStats(t *testing.T, dir string, args ...string) passStatsOut {
 	t.Helper()
 	cmd := exec.Command(binary, append([]string{"analyze", "-rules", "rules.yaml", "-pass-stats"}, append(args, "./...")...)...)
+	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	if err = notFailed(err); err != nil {

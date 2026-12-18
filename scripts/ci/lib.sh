@@ -7,7 +7,8 @@
 set -euo pipefail
 
 # Every script runs from the root of the repository, whatever the directory it was called from.
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+# CDPATH= : a CDPATH from outside must neither print its target nor pick another directory.
+ROOT=$(CDPATH= cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." >/dev/null && pwd)
 cd "$ROOT"
 
 # The temporary directory of the runner (RUNNER_TEMP), or one that this machine gives.

@@ -147,6 +147,7 @@ func checkAnnotated(t *testing.T, dir string, o annotOpts) curatedCounts {
 		args = append(args, "-dep-dir", d)
 	}
 	cmd := exec.Command(binary, append(args, o.pattern)...)
+	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	// exit code 4 (the analysis is not complete) is accepted only for a run that may stop by the pass limit (allowUnconverged); any
@@ -181,6 +182,7 @@ func checkCuratedIROpts(t *testing.T, dir string, stream []byte, ext string, o a
 		args = append(args, "-rules", r)
 	}
 	cmd := exec.Command(binary, args...)
+	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	out, err := cmd.Output()
 	// exit code 4 (the analysis is not complete) is accepted only for a run that may stop by the pass limit (allowUnconverged); any

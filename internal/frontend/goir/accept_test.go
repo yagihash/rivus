@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/frontend/accept"
@@ -18,27 +19,45 @@ var stdPatterns = []string{"bytes", "strings", "sort", "sync", "net/http", "enco
 
 func repoRoot() string { return filepath.Dir(filepath.Dir(testutil.Testdata())) }
 
-func runBoth(t *testing.T, a, b accept.Extractor, dir string, patterns ...string) (*ir.Program, *ir.Program) {
+// baseEntry is one input of baseIR: its IR is made once (or the error of making it).
+type baseEntry struct {
+	once sync.Once
+	prog *ir.Program
+	err  error
+}
+
+var (
+	baseMu sync.Mutex
+	bases  = map[string]*baseEntry{}
+)
+
+// baseIR is the IR of an input in the load order by default, made once for the package and shared by the tests
+// that compare against it (the same code read again, the load order changed). Nobody may change what it returns:
+// a test that changes an IR reads its own.
+func baseIR(t *testing.T, dir string, patterns ...string) *ir.Program {
 	t.Helper()
-	pa, err := a.Run(dir, patterns, accept.Options{})
-	if err != nil {
-		t.Fatalf("%s: %v", a.Name, err)
+	key := dir + "\x00" + strings.Join(patterns, "\x00")
+	baseMu.Lock()
+	e := bases[key]
+	if e == nil {
+		e = &baseEntry{}
+		bases[key] = e
 	}
-	pb, err := b.Run(dir, patterns, accept.Options{})
-	if err != nil {
-		t.Fatalf("%s: %v", b.Name, err)
+	baseMu.Unlock()
+	e.once.Do(func() {
+		e.prog, e.err = accept.Current.Run(dir, patterns, accept.Options{})
+	})
+	if e.err != nil {
+		t.Fatal(e.err)
 	}
-	return pa, pb
+	return e.prog
 }
 
 // acceptOrder reads the code in the order it is by itself, and again in other orders of the load (the packages in the
 // reverse order, the files into the file set in other orders: see gossa.loadOrderEnv). The results must be the same.
 func acceptOrder(t *testing.T, dir string, patterns ...string) {
 	t.Helper()
-	base, err := accept.Current.Run(dir, patterns, accept.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	base := baseIR(t, dir, patterns...)
 	for _, seed := range []string{"a", "b", "c"} {
 		t.Setenv("RIVUS_INTERNAL_LOAD_ORDER", seed)
 		q, err := accept.Current.Run(dir, patterns, accept.Options{})
@@ -71,7 +90,11 @@ func TestAcceptOrderStd(t *testing.T) {
 
 func acceptSame(t *testing.T, dir string, patterns ...string) {
 	t.Helper()
-	pa, pb := runBoth(t, accept.Current, accept.Current, dir, patterns...)
+	pa := baseIR(t, dir, patterns...)
+	pb, err := accept.Current.Run(dir, patterns, accept.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if r := accept.Compare(pa, pb); !r.Empty() {
 		limit := 20
 		if testing.Verbose() || os.Getenv("RIVUS_ACCEPT_ALL") != "" {
@@ -105,10 +128,7 @@ func TestAcceptStd(t *testing.T) {
 
 // The test must see a difference: a check that finds none when one is put in sees nothing.
 func TestAcceptSeesWhatIsMissing(t *testing.T) {
-	p, err := accept.Current.Run(testutil.Testdata(), []string{"./..."}, accept.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := baseIR(t, testutil.Testdata(), "./...")
 	same, err := accept.Current.Run(testutil.Testdata(), []string{"./..."}, accept.Options{})
 	if err != nil {
 		t.Fatal(err)

@@ -83,6 +83,16 @@ func (s *state) aliasHeldVia(d Loc, hops int) []Loc {
 	return out
 }
 
+// sortedLocs lists a set of cells in the order of cmpLoc, for a loop that is cut short and so must not depend on the map order.
+func sortedLocs(m map[Loc]struct{}) []Loc {
+	out := make([]Loc, 0, len(m))
+	for l := range m {
+		out = append(out, l)
+	}
+	slices.SortFunc(out, cmpLoc)
+	return out
+}
+
 // cmpLoc orders cells by where their root was made, then by name, so that the order does not depend on the run.
 func cmpLoc(a, b Loc) int {
 	if c := cmpRootValue(a.Root.V, b.Root.V); c != 0 {
@@ -91,6 +101,10 @@ func cmpLoc(a, b Loc) int {
 	return cmp.Or(cmp.Compare(a.Root.Idx, b.Root.Idx), cmp.Compare(a.Path, b.Path))
 }
 
+// cmpRootValue is a total order on the values that can be a root: the place the value was made, then what tells two values made at
+// the same place apart (the kind, the function it lives in, the parameter position, the instruction and its result, the function of a
+// KFunc, the type). Never a pointer's address. Two values equal in all of these are the same value for every use the engine makes of
+// a root (the engine reads only these fields to tell values), so the order between them cannot change the output.
 func cmpRootValue(a, b *sg.Value) int {
 	switch {
 	case a == b:
@@ -100,7 +114,38 @@ func cmpRootValue(a, b *sg.Value) int {
 	case b == nil:
 		return 1
 	}
-	return cmp.Or(cmp.Compare(a.Pos.File, b.Pos.File), cmp.Compare(a.Pos.Offset, b.Pos.Offset), cmp.Compare(a.Name, b.Name), cmp.Compare(a.Index, b.Index))
+	return cmp.Or(
+		cmp.Compare(a.Pos.File, b.Pos.File), cmp.Compare(a.Pos.Offset, b.Pos.Offset), cmp.Compare(a.Name, b.Name), cmp.Compare(a.Index, b.Index),
+		cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Param, b.Param), cmp.Compare(funcIDOf(a.Func), funcIDOf(b.Func)),
+		cmp.Compare(a.FuncID, b.FuncID), cmp.Compare(a.Type, b.Type), cmp.Compare(a.Class, b.Class),
+		cmpInstrPlace(a.Instr, b.Instr),
+	)
+}
+
+func funcIDOf(f *sg.Func) string {
+	if f == nil {
+		return ""
+	}
+	return f.ID
+}
+
+// cmpInstrPlace orders instructions by the block and the index in it.
+func cmpInstrPlace(a, b *sg.Instr) int {
+	switch {
+	case a == b:
+		return 0
+	case a == nil:
+		return -1
+	case b == nil:
+		return 1
+	}
+	blk := func(i *sg.Instr) int {
+		if i.Block == nil {
+			return -1
+		}
+		return i.Block.Index
+	}
+	return cmp.Or(cmp.Compare(blk(a), blk(b)), cmp.Compare(a.Index, b.Index))
 }
 
 func holdsAliasCall(s *state, targets map[Loc]struct{}) bool {

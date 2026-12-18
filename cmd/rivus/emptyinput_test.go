@@ -30,6 +30,7 @@ func writeEmptyFiles(t *testing.T, dir string, files map[string]string) {
 func runEmptyIn(t *testing.T, dir string, env []string, args ...string) (int, string, string) {
 	t.Helper()
 	cmd := exec.Command(binary, args...)
+	cmd.Stdin = noInput()
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
 	var so, se bytes.Buffer

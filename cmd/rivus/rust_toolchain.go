@@ -56,8 +56,19 @@ func rustupHomeOf(tc string) string {
 	return ""
 }
 
-// rustupTargetAdd is the command that adds the rust-std of target to the toolchain in tc.
+// isPinnedToolchainDir says whether the directory tc is a toolchain that rustup knows by the name pinnedToolchain (rustup names the directory
+// <name>-<host>). Only to such a toolchain does `rustup target add --toolchain <pinned>` add a target; any other (a linked one, say) is left to
+// the tool that made it.
+func isPinnedToolchainDir(tc string) bool {
+	return strings.HasPrefix(filepath.Base(tc), pinnedToolchain)
+}
+
+// rustupTargetAdd says how the rust-std of target is added to the toolchain in tc: a rustup command for the pinned toolchain, and for any other
+// directory the sentence that says it has to be added to that one (never a command that would add it to, or install, another toolchain).
 func rustupTargetAdd(tc, target string) string {
+	if !isPinnedToolchainDir(tc) {
+		return fmt.Sprintf("the directory %s is not named like the pinned toolchain %s, so `rustup target add --toolchain %s` would not reach it: install the rust-std of %s into that toolchain with the tool that made it", tc, pinnedToolchain, pinnedToolchain, target)
+	}
 	cmd := fmt.Sprintf("rustup target add %s --toolchain %s", target, pinnedToolchain)
 	if home := rustupHomeOf(tc); home != "" {
 		return "RUSTUP_HOME=" + home + " " + cmd
@@ -65,8 +76,12 @@ func rustupTargetAdd(tc, target string) string {
 	return cmd
 }
 
-// rustupTargetAddCmd is rustupTargetAdd as a command, run with the RUSTUP_HOME of the toolchain.
+// rustupTargetAddCmd is rustupTargetAdd as a command, run with the RUSTUP_HOME of the toolchain; nil when tc is not the pinned toolchain
+// (rustupTargetAdd then says what to do instead).
 func rustupTargetAddCmd(rustup, tc, target string) *exec.Cmd {
+	if !isPinnedToolchainDir(tc) {
+		return nil
+	}
 	cmd := exec.Command(rustup, "target", "add", target, "--toolchain", pinnedToolchain)
 	cmd.Env = os.Environ()
 	if home := rustupHomeOf(tc); home != "" {
@@ -80,7 +95,7 @@ func targetsOf(tc string) []string {
 	ents, _ := os.ReadDir(filepath.Join(tc, "lib", "rustlib"))
 	var out []string
 	for _, e := range ents {
-		if st, err := os.Stat(filepath.Join(tc, "lib", "rustlib", e.Name(), "lib")); err == nil && st.IsDir() {
+		if ents, err := os.ReadDir(filepath.Join(tc, "lib", "rustlib", e.Name(), "lib")); err == nil && len(ents) > 0 {
 			out = append(out, e.Name())
 		}
 	}
@@ -104,7 +119,8 @@ func hostRustTarget() string {
 
 // checkToolchainTarget says whether the toolchain in tc has the rust-std that the extraction for target needs.
 func checkToolchainTarget(tc, target string) error {
-	if st, err := os.Stat(filepath.Join(tc, "lib", "rustlib", target, "lib")); err == nil && st.IsDir() {
+	// the same test as the extractor's (target_ok of extractor/rust/src/main.rs): the directory of the target's libraries is there and not empty
+	if ents, err := os.ReadDir(filepath.Join(tc, "lib", "rustlib", target, "lib")); err == nil && len(ents) > 0 {
 		return nil
 	}
 	var b strings.Builder
@@ -188,9 +204,13 @@ func checkRustToolchain(extractor, tc string, userEnv []string) error {
 	return checkToolchainTarget(tc, rustTargetOf(userEnv))
 }
 
-// rustFailureHint is what is added to the end of a failed extraction when its standard error says a known cause that is not the project's code: "" when
-// it does not.
-func rustFailureHint(stderr string) string {
+// rustFailureHint is what is added to the end of a failed stage when its standard error says a known cause that is not the project's code: "" when
+// it does not. Only the extract stage compiles the build scripts for the target (target is the one it read for, rustTargetOf), so a failure of
+// another stage (the fetch) has no such hint.
+func rustFailureHint(stage, target, stderr string) string {
+	if stage != "extract" {
+		return ""
+	}
 	const marker = "failed to find tool "
 	tool := ""
 	if i := strings.Index(stderr, marker); i >= 0 {
@@ -216,5 +236,9 @@ func rustFailureHint(stderr string) string {
 	if tool != "" {
 		what = tool
 	}
-	return fmt.Sprintf("\nrivus: this is not an error of the code of the project: a build script of a dependency compiles C (cc-rs) for the target that is read (%s by default, whatever this machine is) and cannot find %s, which this machine does not have. Read for the target of this machine instead (the cfg of that target is read, so the findings can differ): set RIVUS_RUST_TARGET=%s and pass it with -isolation-env RIVUS_RUST_TARGET=%s (its rust-std has to be in the toolchain)", defaultRustTarget, what, host, host)
+	head := fmt.Sprintf("\nrivus: this is not an error of the code of the project: a build script of a dependency compiles C (cc-rs) for the target that is read (%s) and cannot find %s", target, what)
+	if target == host {
+		return head + ", which this machine does not have: the target that is read is already the one of this machine, so install that tool on this machine"
+	}
+	return head + fmt.Sprintf(", which this machine does not have. Read for the target of this machine instead (the cfg of that target is read, so the findings can differ): set RIVUS_RUST_TARGET=%s and pass it with -isolation-env RIVUS_RUST_TARGET=%s (its rust-std has to be in the toolchain)", host, host)
 }

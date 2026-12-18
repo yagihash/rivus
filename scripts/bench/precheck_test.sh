@@ -4,7 +4,7 @@
 # failing part, and that a second run gives the same result. Usage: scripts/bench/precheck_test.sh
 source "$(dirname "$0")/../ci/lib.sh"
 t=$(mktemp -d "$TMP_DIR/precheck-test.XXXXXX")
-trap 'rm -rf "$t"' EXIT
+trap 'chmod -R u+w "$t" 2>/dev/null; rm -rf "$t"' EXIT
 src=$ROOT
 g() { git -C "$t/w" -c user.name=t -c user.email=t@t "$@"; }
 git init -q --bare -b main "$t/origin.git"
@@ -67,4 +67,43 @@ pc -l go -p flow "$t/o" || die "run after origin moved failed"
 want=$(git -C "$t/origin.git" rev-parse main)
 grep -q "base=" "$t/log" || die "no BASE_SHA"
 [ "$(g rev-parse origin/main)" = "$want" ] || die "origin/main was not fetched"
+# a pub cache that cannot be written is copied (the file mode stands for a sandbox: dart pub would fail on active_roots); one that can be written is used as it is
+mkdir -p "$t/ro/hosted" "$t/ro/hosted-hashes"; echo pkg >"$t/ro/hosted/p"; echo hashes >"$t/ro/hosted-hashes/h"; chmod -R a-w "$t/ro"
+cat >"$t/w/scripts/ci/bench-flow.sh" <<'EOS'
+#!/usr/bin/env bash
+echo "pub=${PUB_CACHE:-}" >>"$PRECHECK_LOG"
+if [ -n "${PUB_CACHE:-}" ]; then : >"$PUB_CACHE/active_roots" && : >"$PUB_CACHE/hosted-hashes/new" && cat "$PUB_CACHE/hosted/p" "$PUB_CACHE/hosted-hashes/h" >>"$PRECHECK_LOG"; [ ! -L "$PUB_CACHE/hosted" ] || echo linked >>"$PRECHECK_LOG"; fi
+EOS
+pc_pub() { PUB_CACHE=$1 pc -l dart -p flow "$t/o"; }
+pc_pub "$t/ro" || die "a read-only pub cache stopped precheck: $(cat "$t/err")"
+grep -q "^pub=$t/ro\$" "$t/log" && die "the read-only pub cache was used as it is"
+grep -q '^pkg$' "$t/log" || die "the copy of the pub cache lacks its content: $(cat "$t/log")"
+grep -q '^hashes$' "$t/log" || die "what pub may write (hosted-hashes) was not copied: $(cat "$t/log")"
+grep -q '^linked$' "$t/log" || die "hosted was copied, not linked: $(cat "$t/log")"
+grep -q 'pub cache .* is read-only' "$t/err" || die "the copy was not said"
+pc_pub "$t/ro" || die "the second run with a read-only pub cache failed"
+[ "$(cat "$t/ro/hosted/p")" = pkg ] && [ ! -e "$t/ro/active_roots" ] || die "the original pub cache was changed"
+mkdir -p "$t/rw/hosted"; echo pkg >"$t/rw/hosted/p"
+pc_pub "$t/rw" || die "a writable pub cache failed"
+grep -q "^pub=$t/rw\$" "$t/log" || die "a writable pub cache was not used as it is: $(cat "$t/log")"
+# a relative PUB_CACHE (relative to the repository, where precheck runs): the links of the copy must resolve, and a second run gives the same
+pc_pub "../ro" || die "a relative read-only pub cache stopped precheck (broken link?): $(cat "$t/err")"
+grep -q '^pkg$' "$t/log" && grep -q '^linked$' "$t/log" || die "the copy of a relative pub cache lacks its content or link: $(cat "$t/log")"
+first=$(grep -v "^pub=" "$t/log")
+pc_pub "../ro" || die "the second run with a relative pub cache failed"
+[ "$(grep -v "^pub=" "$t/log")" = "$first" ] || die "a second run with a relative pub cache gave another result: $(cat "$t/log")"
+# CDPATH exported, with a directory of the same name in it: cd would search it and print where it went, which must neither change which cache is
+# meant (the one relative to the repository) nor put a second line into the path the links of the copy point at
+mkdir -p "$t/cdp/rel-ro/hosted" "$t/w/rel-ro/hosted" "$t/w/rel-ro/hosted-hashes"; echo wrong >"$t/cdp/rel-ro/hosted/p"
+echo pkg >"$t/w/rel-ro/hosted/p"; echo hashes >"$t/w/rel-ro/hosted-hashes/h"; chmod -R a-w "$t/w/rel-ro"
+export CDPATH=$t/cdp
+pc_pub "rel-ro" || die "a relative pub cache with CDPATH set stopped precheck: $(cat "$t/err")"
+grep -q '^pkg$' "$t/log" && grep -q '^linked$' "$t/log" || die "with CDPATH set the copy lacks its content or link: $(cat "$t/log")"
+grep -q '^wrong$' "$t/log" && die "with CDPATH set the cache of CDPATH was used: $(cat "$t/log")"
+first=$(grep -v "^pub=" "$t/log")
+pc_pub "rel-ro" || die "the second run with CDPATH set failed"
+[ "$(grep -v "^pub=" "$t/log")" = "$first" ] || die "a second run with CDPATH set gave another result: $(cat "$t/log")"
+unset CDPATH
+chmod -R u+w "$t/w/rel-ro"
+chmod -R u+w "$t/ro"
 echo "precheck_test: ok" >&2

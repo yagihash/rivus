@@ -402,7 +402,8 @@ func (s *state) mirror(l Loc, cutNames []string, ptrCut bool) []Loc {
 				slots = append(slots, Loc{c.Root, w})
 			}
 			for _, sl := range slots {
-				for t := range s.ptrAlias[sl] {
+				// sorted: the loop stops at 64 cells, so which cells it reaches must not depend on the map order
+				for _, t := range sortedLocs(s.ptrAlias[sl]) {
 					nl := Loc{t.Root, t.Path + p[i+2:]}
 					if !seen[nl] {
 						seen[nl] = true

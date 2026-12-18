@@ -50,13 +50,14 @@ func literalPairKeys(arg *sg.Value, blocks []*sg.Block) *pairKeyCells {
 				}
 				pairs[seg] = throughCopies(in.Args[2])
 			case in.Op == ir.OpFieldStore && len(in.Args) == 2 && in.IR != nil && in.IR.Field == "0" && in.Args[0] != nil && in.Args[1] != nil:
-				if seg := constKeySeg(throughCopies(in.Args[1])); seg != "" {
-					pair := throughCopies(in.Args[0])
-					if _, dup := keys[pair]; dup {
-						keys[pair] = "" // written twice: not told apart
-					} else {
-						keys[pair] = seg
-					}
+				// a store that is not a constant counts too: a pair whose key was written twice (a constant and then another value, or
+				// the reverse) is not told apart, so the value stays in the whole map
+				seg := constKeySeg(throughCopies(in.Args[1]))
+				pair := throughCopies(in.Args[0])
+				if _, dup := keys[pair]; dup {
+					keys[pair] = ""
+				} else {
+					keys[pair] = seg
 				}
 			}
 		}
