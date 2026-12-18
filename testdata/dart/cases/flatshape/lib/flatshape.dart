@@ -16,6 +16,25 @@ void add(List<Entry> l, Entry e) {
   l.add(e);
 }
 
+class Fin {
+  final String a;
+  final String b;
+  Fin(this.a, this.b);
+}
+
+List<Fin> copyFin(List<Fin> es) => [...es];
+
+// final fields, and the list built in the argument
+void copyFinalF() {
+  final es = copyFin([Fin(source(), 'x')]);
+  sink(es[0].a);
+}
+
+void copyFinalIndexFpC() {
+  final es = copyFin([Fin(source(), 'x')]);
+  sink(es[0].b);
+}
+
 // no function between the list and the read
 void directC() {
   final es = [Entry(source(), 'x')];

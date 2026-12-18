@@ -339,7 +339,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					} else if rel := s.fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
 						dsts = capDsts(dsts, rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
 					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && keepsElemKind(x.Rel) && (s.eng.opts.FlatMixOnly || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo) {
-						dsts = capDsts(dsts, x.Rel) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
+						dsts = capDsts(dsts, s.relBelowOutput(x.Rel, o.Path)) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
 					}
 				}
 				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(dsts, x.E, nf, x.From != nil, len(extra) == 0) {
@@ -591,6 +591,16 @@ func onlyContainerNotes(notes []*Uncertainty, dynamicOK bool) bool {
 		}
 	}
 	return true
+}
+
+// relBelowOutput is where a cell that a summary read below the argument (rel, from the argument's root) goes below an output at
+// path out: when the output is at the element that rel starts with (a spread `[...es]` has its output at "/[]/*" and reads
+// "/[]/*/a"), the destination is already at that element, and only what is below it is added; otherwise rel as it is.
+func (s *state) relBelowOutput(rel, out string) string {
+	if s.eng.opts.FlatMixOnly && out != "" && strings.HasPrefix(rel, out+"/") {
+		return rel[len(out):]
+	}
+	return rel
 }
 
 // copiedOnly says that the element got into the cell by copies only: every reason on the way back to the parameter is a

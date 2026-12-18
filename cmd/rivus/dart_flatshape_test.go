@@ -22,8 +22,8 @@ func TestDartFlatShape(t *testing.T) {
 			t.Errorf("%s: finding = %v, want %v", m[1], seen[m[1]], want)
 		}
 	}
-	if cases != 5 {
-		t.Errorf("%d cases read from the fixture, want 5", cases)
+	if cases != 7 {
+		t.Errorf("%d cases read from the fixture, want 7", cases)
 	}
 }
 

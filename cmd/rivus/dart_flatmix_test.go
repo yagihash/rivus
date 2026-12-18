@@ -9,7 +9,7 @@ func TestDartFlatShapeMixOnly(t *testing.T) {
 	t.Setenv("RIVUS_FLAT_MIX_ONLY", "1")
 	fx := dartFixture(t, "flatshape")
 	seen := sinkFuncs(fx.analyze(t, nil))
-	want := map[string]bool{"copyListF": true, "copyListIndexFpC": false, "copyListForFpC": false, "addForFpC": true, "directC": false}
+	want := map[string]bool{"copyListF": true, "copyListIndexFpC": false, "copyListForFpC": false, "copyFinalF": true, "copyFinalIndexFpC": false, "addForFpC": true, "directC": false}
 	for name, w := range want {
 		if seen[name] != w {
 			t.Errorf("%s: finding = %v, want %v", name, seen[name], w)
