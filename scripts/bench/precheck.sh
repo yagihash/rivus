@@ -21,11 +21,12 @@ source scripts/ci/combo-dirs.sh
 
 langs=
 parts=flow,combos
+parts_given=
 dirs=
 while getopts l:p:d: opt; do
   case $opt in
     l) langs=$OPTARG ;;
-    p) parts=$OPTARG ;;
+    p) parts=$OPTARG; parts_given=1 ;;
     d) dirs=$OPTARG ;;
     *) echo "usage: scripts/bench/precheck.sh [-l langs] [-p flow,combos] [-d directions] [output directory]" >&2; exit 2 ;;
   esac
@@ -44,7 +45,7 @@ if [ -z "$langs" ]; then
   fi
   langs=$(printf '%s\n' "$sel" | sed -n 's/^bench_langs=//p' | tr -d '[]"')
 fi
-if [ "$parts" = flow,combos ] && [ -n "$base" ]; then
+if [ -z "$parts_given" ] && [ -n "$base" ]; then
   if [ -n "$({ git diff --name-only "$base"; git ls-files --others --exclude-standard; } | grep -E '^internal/(taint|valuecalls|sg)/' || true)" ]; then parts=flow,combos,self; fi
 fi
 [ -n "$langs" ] || { echo "precheck: no language to measure" >&2; exit 2; }
@@ -105,7 +106,7 @@ self_analysis() {
   mkdir -p "$out"
   go test ./cmd/rivus -run '^TestSelfAnalysisConverges$' -count=1 -v -timeout 600s >"$log" 2>&1 || { cat "$log" >&2; echo "precheck: the self-analysis did not finish or converge" >&2; return 1; }
   secs=$(sed -n 's/^--- PASS: TestSelfAnalysisConverges (\([0-9.]*\)s)$/\1/p' "$log")
-  elems=$(sed -n 's/.*summary_elems=\([0-9]*\).*/\1/p' "$log" | tail -1)
+  elems=$(sed -n 's/.*summary_elems=\([0-9][0-9.e+]*\).*/\1/p' "$log" | tail -1)
   if [ -z "$secs" ] || [ -z "$elems" ]; then cat "$log" >&2; echo "precheck: could not read the time or summary_elems of the self-analysis (the test skipped?)" >&2; return 1; fi
   echo "precheck: self-analysis: ${secs} s, summary_elems=${elems} (limits ${SELF_MAX_SECONDS:-187} s, ${SELF_MAX_ELEMS:-150200}; reference 124.90 s, 100133)" >&2
   awk -v s="$secs" -v e="$elems" -v ms="${SELF_MAX_SECONDS:-187}" -v me="${SELF_MAX_ELEMS:-150200}" 'BEGIN { exit !(s+0 <= ms+0 && e+0 <= me+0) }' ||
