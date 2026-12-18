@@ -36,6 +36,7 @@ mod model_cell_move;
 mod mpsc;
 mod mutex;
 mod overwritten_field;
+mod mem_write;
 mod overwritten_string;
 mod path_push;
 mod ptr_chain;
