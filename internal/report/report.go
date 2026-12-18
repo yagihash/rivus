@@ -17,7 +17,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/14"
+const SchemaVersion = "rivus.result/15"
 
 // Report is the result of an analysis.
 type Report struct {

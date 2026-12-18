@@ -37,7 +37,7 @@ var resultShapes = map[string]string{
 	"rivus.result/12": "a616b3c50a15705e8428c7441286dd606438249884fbc222ef0fbcea4b75ce7e",
 	"rivus.result/14": "d58b39cc27f947d96a0f986831e283d4e155d78e6afdbf8f1cbad7da38a70ba9",
 	"rivus.result/13": "d58b39cc27f947d96a0f986831e283d4e155d78e6afdbf8f1cbad7da38a70ba9",
-	"rivus.result/14": "40a6e63ffcf141f658e550a69b26130ecaaa066e984f4afbf4faab7708aec8af",
+	"rivus.result/15": "40a6e63ffcf141f658e550a69b26130ecaaa066e984f4afbf4faab7708aec8af",
 }
 
 // resultShape describes, for every type that the result reaches from a Report, the keys that are written to the JSON and their types, and the
