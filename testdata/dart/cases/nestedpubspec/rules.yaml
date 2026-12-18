@@ -1,0 +1,8 @@
+ruleset: rivus/testdata-nestedpubspec@1
+sources:
+  - symbol: package:nestedpubspec/main.dart#source
+    labels: [user_input]
+sinks:
+  - symbol: package:nestedpubspec/main.dart#sink
+    args: [0]
+    category: cmd
