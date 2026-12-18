@@ -161,7 +161,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 							if srcs := rules.CallSources[sym]; len(srcs) > 0 {
 								add(&Site{Role: RoleSource, Kind: model.KindCallResult, Symbol: sym, Labels: labelsOf(srcs), IR: at, Src: srcs, irpos: in.Pos, Callee: string(c.ID)})
 							}
-							for _, sinks := range byCategory(sinksAt(fn, vin, c.Recv, rules.Sinks[sym], canon, known, entries, sym)) {
+							for _, sinks := range byCategory(sinksAt(fn, vin, c.Recv, rules.Sinks[sym], canon, known, entries, at, sym)) {
 								add(&Site{Role: RoleSink, Kind: "call", Symbol: sym, Category: sinks[0].Category, Categories: categoriesOf(sinks), Labels: acceptsOf(sinks), IR: at, Sink: sinks, irpos: in.Pos, Callee: string(c.ID)})
 							}
 						}
@@ -177,7 +177,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 					if (len(rules.Sinks) > 0 || len(rules.CallSources) > 0) && hasFuncOperand(fn, in) {
 						rowCalls = append(rowCalls, rowCall{at: at, in: in, sym: sym})
 					}
-					ownSinks := sinksAt(fn, in, in.Callee.Kind == ir.CalleeDynamic || (in.Callee.Kind == ir.CalleeStatic && in.Callee.Recv), rules.Sinks[sym], canon, known, entries, sym)
+					ownSinks := sinksAt(fn, in, in.Callee.Kind == ir.CalleeDynamic || (in.Callee.Kind == ir.CalleeStatic && in.Callee.Recv), rules.Sinks[sym], canon, known, entries, at, sym)
 					for _, sinks := range byCategory(ownSinks) {
 						add(&Site{Role: RoleSink, Kind: "call", Symbol: sym, Category: sinks[0].Category, Categories: categoriesOf(sinks), Labels: acceptsOf(sinks), IR: at, Sink: sinks, irpos: in.Pos})
 					}
@@ -197,7 +197,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 							// a sink of the implementation that says what the sink of the interface method says (the same
 							// positions, category and labels) adds no site: the call has one finding, not one for each
 							// name it is written under
-							for _, sinks := range byCategory(uncovered(sinksAt(fn, in, true, rules.Sinks[csym], canon, known, entries, csym, sym), ownSinks)) {
+							for _, sinks := range byCategory(uncovered(sinksAt(fn, in, true, rules.Sinks[csym], canon, known, entries, at, csym, sym), ownSinks)) {
 								add(&Site{Role: RoleSink, Kind: "call", Symbol: csym, Category: sinks[0].Category, Categories: categoriesOf(sinks), Labels: acceptsOf(sinks), IR: at, Sink: sinks, irpos: in.Pos, Callee: string(id)})
 							}
 						}
@@ -501,9 +501,14 @@ func isConstantRef(form *irssa.Form, r irssa.Ref, depth int) bool {
 // sinksAt keeps the sinks whose condition on the type of an argument holds at
 // this call. hasRecv says that the first of in.Args is the receiver: when_arg_type counts the arguments
 // without it, as args does, and recv: true is the condition on it.
-func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon ir.TypeCanon, known namedNames, entries *entryEnv, syms ...string) []model.Sink {
+func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon ir.TypeCanon, known namedNames, entries *entryEnv, at *IRRef, syms ...string) []model.Sink {
 	var out []model.Sink
 	for _, s := range sinks {
+		// A sink whose names the call does not pass is none, so a condition has nothing to take away from it.
+		rs, ok := resolveNamed(s, in, hasRecv, known, syms)
+		if !ok {
+			continue
+		}
 		if c := s.WhenArgType; c != nil {
 			at := c.Arg
 			switch {
@@ -520,22 +525,18 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 			}
 		}
 		if c := s.UnlessArgEntry; c != nil && entries.holds(fn, in, hasRecv, c) {
-			entries.suppress(fn, in, s, "arg_entry")
+			entries.suppress(fn, at, in, s, "arg_entry")
 			continue
 		}
 		if c := s.UnlessArgValue; c != nil && entries.argValueHolds(fn, in, hasRecv, c) {
-			entries.suppress(fn, in, s, "arg_value")
+			entries.suppress(fn, at, in, s, "arg_value")
 			continue
 		}
 		if c := s.UnlessHeaderSet; c != nil && entries.headerSetHolds(fn, in, hasRecv, c) {
-			entries.suppress(fn, in, s, "header_set")
+			entries.suppress(fn, at, in, s, "header_set")
 			continue
 		}
-		s, ok := resolveNamed(s, in, hasRecv, known, syms)
-		if !ok {
-			continue
-		}
-		out = append(out, s)
+		out = append(out, rs)
 	}
 	return out
 }
@@ -885,7 +886,7 @@ func givenSinks(irsrc ir.Source, fn *ir.Func, rc rowCall, rules *model.Rules, ca
 				vin.Args[k] = in.Args[o]
 			}
 		}
-		for _, sinks := range byCategory(sinksAt(fn, vin, false, rules.Sinks[csym], canon, known, entries, csym)) {
+		for _, sinks := range byCategory(sinksAt(fn, vin, false, rules.Sinks[csym], canon, known, entries, rc.at, csym)) {
 			dup := false
 			for _, h := range append(append([]*Site(nil), have...), out...) {
 				dup = dup || (h.Role == RoleSink && h.Symbol == csym && h.irpos == in.Pos && h.Category == sinks[0].Category)
