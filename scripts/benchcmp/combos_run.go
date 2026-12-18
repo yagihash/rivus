@@ -287,7 +287,8 @@ func comboFixture(l Lang, rivus, bench, fixture, tmp string, calls bool, dir str
 		return rows, crows, lines, outOfScope, nil
 	}
 	if dir == dirXmod {
-		// one analysis per context: the xwork fixture is a directory of its own (<fixture>@xwork), and a row is measured in the one of its context.
+		// one analysis per directory (xmodUnits): the xwork fixture is a directory of its own (<fixture>@xwork); the other contexts (xmod, xmod-deep, xmod-method) share the
+		// fixture directory and are analysed once. A row is measured in the directory of its context.
 		// A row of another context would be skipped by the loop below, and neither measured nor counted: it is an error.
 		for _, tag := range append(append([]comboTag(nil), keepTags...), ctags...) {
 			if !slices.Contains(xmodCtxs, tag.Ctx) {

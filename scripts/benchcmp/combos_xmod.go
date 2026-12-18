@@ -26,7 +26,7 @@ import (
 var goXmodRules string
 
 // dirXmod is the third direction of the combos: its files are in combos/<lang>/xmod/ (the same layout as combos/<lang>/) and it is counted apart under the
-// key "<lang>:xmod", with the contexts xmod and xwork.
+// key "<lang>:xmod", with the contexts xmod, xmod-deep, xmod-method and xwork.
 const dirXmod = "xmod"
 
 // xmodCtxs are the contexts of dirXmod; the fixture of xwork is the directory <fixture>@xwork. xmod-deep and xmod-method (rivus-bench v0.51.0, ER-X) are
