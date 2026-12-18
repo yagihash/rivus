@@ -36,7 +36,9 @@ mod model_cell_move;
 mod mpsc;
 mod mutex;
 mod overwritten_field;
+mod mem_write;
 mod overwritten_string;
+mod path_push;
 mod ptr_chain;
 mod ref_mut;
 mod ref_mut_variants;
@@ -61,6 +63,10 @@ pub fn source_str() -> String {
 }
 
 pub fn sink_str(_v: String) {}
+
+pub fn sink_path(_v: std::path::PathBuf) {}
+
+pub fn sink_os(_v: std::ffi::OsString) {}
 
 fn main() {
     rc_closure_alias::ref_closure_direct();
