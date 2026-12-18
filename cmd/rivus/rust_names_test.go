@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/report"
@@ -80,5 +82,28 @@ pub use inner::Req2;
 				t.Errorf("want one path_traversal finding, got %d: %s", len(rep.Findings), out)
 			}
 		})
+	}
+}
+
+// A crate whose bodies a model replaces (--body-replaced) is not read, and still says the other paths of its items: the calls name them where they
+// are defined, and a rule that names the public path has to meet them.
+func TestRustBodyReplacedCrateStillSaysItsReexports(t *testing.T) {
+	t.Parallel()
+	bin := rustBinary(t)
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "Cargo.toml"), "[workspace]\nmembers = [\"lib1\", \"app\"]\nresolver = \"2\"\n")
+	write(t, filepath.Join(dir, "lib1", "Cargo.toml"), "[package]\nname = \"lib1\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
+	write(t, filepath.Join(dir, "lib1", "src", "lib.rs"), "pub mod inner {\n    pub struct Req2;\n}\n\npub use inner::Req2;\n")
+	write(t, filepath.Join(dir, "app", "Cargo.toml"), "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nlib1 = { path = \"../lib1\" }\n")
+	write(t, filepath.Join(dir, "app", "src", "main.rs"), "fn main() { let _ = lib1::Req2; }\n")
+	cmd := exec.Command(bin, dir)
+	cmd.Env = append(os.Environ(), "RIVUS_BODY_REPLACED=lib1")
+	stream, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("the extractor failed: %v", err)
+	}
+	want := `"type_alias":{"name":"lib1::Req2","target":"lib1::inner::Req2"}`
+	if !strings.Contains(string(stream), want) {
+		t.Errorf("the stream has no alias %s", want)
 	}
 }

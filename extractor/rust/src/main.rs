@@ -302,7 +302,13 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
         // crate are linked to the impls of the whole program (link_across_crates), and the impls of this crate are among them
         // as they are when it is read (the analysis then finds no body for them, as when the filter leaves them out).
         let names: Vec<String> = items.iter().map(|i| names::def_name(i)).collect();
-        return vec![json!({"kind": "body_not_read", "body_not_read": {"unit": crate_name, "functions": items.len(), "names": names}})];
+        let mut out = vec![json!({"kind": "body_not_read", "body_not_read": {"unit": crate_name, "functions": items.len(), "names": names}})];
+        // the paths that the crate shows for what it defines (aliases.rs): a rule or a model that names the crate's items by the
+        // public path meets the calls, which name them where they are defined, whether or not the bodies are read
+        for (public, defined) in aliases::reexports(tcx) {
+            out.push(json!({"kind": "type_alias", "type_alias": {"name": public, "target": defined}}));
+        }
+        return out;
     }
     let bodies: HashSet<String> = items.iter().map(|i| names::def_name(i)).collect();
     let mut cx = lower::Ctx::new(root.to_string(), bodies);
