@@ -1,0 +1,7 @@
+name: xsscontenttype
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dependencies:
+  shelf:
+    path: packages/shelf

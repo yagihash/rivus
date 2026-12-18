@@ -264,6 +264,33 @@ func (rs *RuleSet) validate() error {
 				return fmt.Errorf("%s: when_arg_type needs types: without them the condition never holds and the sink never applies", what)
 			}
 		}
+		if c := s.UnlessArgEntry; c != nil {
+			if (c.Arg == nil) == (c.Named == "") {
+				return fmt.Errorf("%s: unless_arg_entry: say the argument by arg (a position) or by named, one of the two", what)
+			}
+			if c.Arg != nil && *c.Arg < 0 {
+				return fmt.Errorf("%s: unless_arg_entry: arg %d is not an argument position", what, *c.Arg)
+			}
+			if c.Named != "" {
+				if err := checkParamName(c.Named, what+": unless_arg_entry: named"); err != nil {
+					return err
+				}
+			}
+			if c.Key == "" {
+				return fmt.Errorf("%s: unless_arg_entry needs key", what)
+			}
+			if len(c.Values) == 0 {
+				return fmt.Errorf("%s: unless_arg_entry needs values: without them the condition never holds", what)
+			}
+			for _, v := range c.Values {
+				if v == "" || v == "*" {
+					return fmt.Errorf("%s: unless_arg_entry: values: %q matches nothing useful (a suffix is *text)", what, v)
+				}
+				if c.MediaType && v != strings.ToLower(v) {
+					return fmt.Errorf("%s: unless_arg_entry: values: %q is compared in lower case (media_type), write it so", what, v)
+				}
+			}
+		}
 	}
 	for i, s := range rs.Sanitizers {
 		what := fmt.Sprintf("sanitizers[%d]", i)
