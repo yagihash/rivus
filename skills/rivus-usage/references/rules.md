@@ -34,6 +34,13 @@ sources:
   - kind: param_type
     type: "*net/http.Request"
     labels: [user_input]
+  # siblings: true は、その型を取る関数の String 引数も source にする(dart_frog の onRequest(RequestContext, String id) の path 引数)。
+  # siblings_func で、足す関数をシンボルの pattern(* は任意の文字列)で絞る。kind: param_type だけが取る
+  - kind: param_type
+    type: "package:dart_frog/src/_internal.dart#RequestContext"
+    siblings: true
+    siblings_func: "*/routes/*#onRequest"
+    labels: [user_input]
   # この型のフィールドは、どれも source
   - kind: field
     field: example.com/app/models.Comment.*
