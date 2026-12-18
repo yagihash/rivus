@@ -275,10 +275,11 @@ func stdKind(l Lang, rivus, bench, kind, tmp string) ([]StdRow, error) {
 		return nil, err
 	}
 	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile)
-	analysis, err := analyzeUnit(rivus, append(args, l.Args(bench, kind)...))
+	full := append(args, l.Args(bench, kind)...)
+	analysis, err := analyzeUnit(rivus, full)
 	if errors.Is(err, errPlanned) {
 		// the second pass is planned too, so that it is run in the same batch (rows is not read: the plan has no result)
-		return nil, xssRows(l, rivus, bench, kind, tmp, rules, args, truths, src, nil)
+		return nil, xssRows(l, rivus, bench, kind, tmp, rules, full, truths, src, nil)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("rivus analyze: %w", err)
@@ -292,7 +293,7 @@ func stdKind(l Lang, rivus, bench, kind, tmp string) ([]StdRow, error) {
 		t := tags[i]
 		rows = append(rows, StdRow{Row: r, Kind: t.Kind, Carry: t.Carry, StdFunc: t.StdFunc, StdPkg: t.StdPkg, ValueDependent: t.ValueDependent})
 	}
-	if err := xssRows(l, rivus, bench, kind, tmp, rules, args, truths, src, rows); err != nil {
+	if err := xssRows(l, rivus, bench, kind, tmp, rules, full, truths, src, rows); err != nil {
 		return nil, fmt.Errorf("xss: %w", err)
 	}
 	return rows, nil
