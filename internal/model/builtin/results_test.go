@@ -70,16 +70,7 @@ func TestGoRowsThatSayResultAreForOneResult(t *testing.T) {
 	sort.Strings(paths)
 	// The types of the packages themselves, from the export data the go command keeps in its cache: no
 	// dependency is type-checked from source.
-	loaded, err := packages.Load(&packages.Config{Mode: packages.NeedTypes | packages.NeedName | packages.NeedExportFile}, paths...)
-	if err != nil {
-		t.Skipf("cannot load the packages: %v", err)
-	}
-	byPath := map[string]*types.Package{}
-	for _, p := range loaded {
-		if p.Types != nil {
-			byPath[p.PkgPath] = p.Types
-		}
-	}
+	byPath := loadTypes(t, packages.NeedTypes|packages.NeedName|packages.NeedExportFile, paths)
 	multi := map[string]int{}
 	for _, w := range wants {
 		pkg := byPath[w.pkg]

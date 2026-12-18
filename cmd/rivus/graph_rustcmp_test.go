@@ -4,8 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,11 +15,7 @@ import (
 // is put at the invocation in the project.
 func TestGraphCallsOfDerivedFunctionsThatOperatorsAndMacrosCall(t *testing.T) {
 	t.Parallel()
-	bin := os.Getenv("RIVUS_RUST")
-	if bin == "" {
-		skipOrFail(t, "RIVUS_RUST")
-	}
-	bin, _ = filepath.Abs(bin)
+	bin := rustBinary(t)
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "Cargo.toml"), "[package]\nname = \"dc\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
 	write(t, filepath.Join(dir, "Cargo.lock"), "version = 4\n\n[[package]]\nname = \"dc\"\nversion = \"0.1.0\"\n")
@@ -38,15 +32,7 @@ fn main() {
     let _ = c;
 }
 `)
-	stream, err := exec.Command(bin, dir).Output()
-	if err != nil {
-		t.Fatalf("the extractor failed: %v", err)
-	}
-	irFile := filepath.Join(dir, "p.jsonl")
-	write(t, irFile, string(stream))
-	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-no-project-rules", "-graph", db)
-	out := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)
+	out := rustGraphCalls(t, bin, dir)
 	type line struct {
 		Site   string `json:"site"`
 		Caller string `json:"caller"`
