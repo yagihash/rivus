@@ -62,3 +62,33 @@ pub fn collect_get_other_clean() {
     let m: HashMap<&str, i64> = [("a", source()), ("b", 20)].into_iter().collect();
     sink(m["b"]); // @sink(none)
 }
+
+// A pair whose key was written twice (a constant and then another value, or the reverse) is told apart by no key: the value stays in
+// the whole map, so it is read by the key it was first made with and by the one it was rewritten to.
+pub fn overwritten_const_read_first() {
+    let mut p = ("a", source()); // @source(pk-over-cc-first)
+    p.0 = "b";
+    let m = BTreeMap::from([p, ("c", 20)]);
+    sink(m["a"]); // @sink(pk-over-cc-first)
+}
+
+pub fn overwritten_const_read_last() {
+    let mut p = ("a", source()); // @source(pk-over-cc-last)
+    p.0 = "b";
+    let m = BTreeMap::from([p, ("c", 20)]);
+    sink(m["b"]); // @sink(pk-over-cc-last)
+}
+
+pub fn overwritten_by_const_read_last(k: &'static str) {
+    let mut p = (k, source()); // @source(pk-over-nc-last)
+    p.0 = "b";
+    let m = BTreeMap::from([p, ("c", 20)]);
+    sink(m["b"]); // @sink(pk-over-nc-last)
+}
+
+pub fn overwritten_by_nonconst_read_first(k: &'static str) {
+    let mut p = ("a", source()); // @source(pk-over-cn-first)
+    p.0 = k;
+    let m = BTreeMap::from([p, ("c", 20)]);
+    sink(m["a"]); // @sink(pk-over-cn-first)
+}
