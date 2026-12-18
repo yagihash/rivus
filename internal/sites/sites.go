@@ -84,6 +84,19 @@ type Result struct {
 	// DependencyFunctions is the number of functions of dependencies in the program. Sites are listed only in the
 	// functions of the project, so none is searched for in these.
 	DependencyFunctions int
+	// SuppressedByCondition counts the sinks that a condition of a rule (unless_header_set, unless_arg_value,
+	// unless_arg_entry) took away from a call: they are in no finding and no uncertainty, so this is where they show.
+	// A call and a category are counted once per condition, however many symbols name the same call. Sorted.
+	SuppressedByCondition []Suppressed
+}
+
+// Suppressed is how many sinks of one category a kind of condition took away, in the code of one language.
+type Suppressed struct {
+	Lang     string `json:"lang"`
+	Category string `json:"category"`
+	// Reason is the condition: header_set, arg_value or arg_entry.
+	Reason string `json:"reason"`
+	Count  int    `json:"count"`
 }
 
 // SinkArgs returns the dangerous argument positions of a call with n

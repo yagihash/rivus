@@ -442,6 +442,21 @@ func (s *state) callBody(cc *callCtx) {
 		}
 		// a function value that is given is taken to be called, and its result to reach the result (unmodeledcb.go)
 		s.noModelCallbacks(cc)
+		if ci.Callee != nil {
+			// the function that a parameter holds is called here and no function is known (a box in a field): the callers are told
+			s.markUnresolvedParams(ci.Callee.ValueUnresolvedParams)
+		}
+	}
+}
+
+// markUnresolvedParams records that the functions held in what is passed at these parameters are called in this function and are not known
+// (the callers are told in applySummary).
+func (s *state) markUnresolvedParams(params []int) {
+	for _, p := range params {
+		if s.unresolved == nil {
+			s.unresolved = map[int]bool{}
+		}
+		s.unresolved[p] = true
 	}
 }
 

@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// The graph tests of the Dart sample (extractor/dart/test/sample) and of testdata/dart/cases read the same extraction, so each
-// is made once for the run of the tests. The streams and the graphs are only read.
+// The graph tests of the Dart sample (extractor/dart/test/sample) read the same extraction, so it is made once for the run of
+// the tests. The stream is only read.
 var dartSampleShared struct {
 	once   sync.Once
 	stream []byte

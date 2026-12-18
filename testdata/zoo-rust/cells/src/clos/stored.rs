@@ -22,7 +22,7 @@ fn call_a(h: &Holder) {
 
 // a field
 fn vuln() { // @vuln
-    let v = m::src("clos-stored-vuln"); // @source(clos-stored-vuln) @miss(unmodeled_library_call) @ref(CLOSURE-IN-MEMORY,PARITY)
+    let v = m::src("clos-stored-vuln"); // @source(clos-stored-vuln) @miss(unresolved_callee) @ref(CLOSURE-IN-MEMORY,PARITY)
     let h = Holder {
         a: Some(Box::new(move || {
             m::sink_cmd(&v); // @sink(clos-stored-vuln)
@@ -40,7 +40,7 @@ fn call_g() {
 }
 
 fn vuln2() { // @vuln
-    let v = m::src("clos-stored-vuln2"); // @source(clos-stored-vuln2) @miss(unmodeled_library_call) @ref(CLOSURE-IN-MEMORY,PARITY)
+    let v = m::src("clos-stored-vuln2"); // @source(clos-stored-vuln2) @miss(unresolved_callee) @ref(CLOSURE-IN-MEMORY,PARITY)
     *G_FN.lock().unwrap() = Some(Box::new(move || {
         m::sink_cmd(&v); // @sink(clos-stored-vuln2)
     }));
@@ -79,7 +79,7 @@ fn call_both(h: &Holder) {
 }
 
 fn decoy() { // @decoy
-    let v = m::src("clos-stored-decoy"); // @source(clos-stored-decoy) @miss(unmodeled_library_call) @ref(CLOSURE-IN-MEMORY,PARITY)
+    let v = m::src("clos-stored-decoy"); // @source(clos-stored-decoy) @miss(unresolved_callee) @ref(CLOSURE-IN-MEMORY,PARITY)
     let k = "constant";
     let h = Holder {
         a: Some(Box::new(move || {

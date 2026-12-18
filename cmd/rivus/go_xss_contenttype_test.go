@@ -5,11 +5,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/sites"
 )
 
 // A write to a response whose Content-Type was set to a constant that a browser does not run as HTML (`unless_header_set` of
@@ -46,6 +48,17 @@ func TestGoXSSContentType(t *testing.T) {
 			if got[name] != q {
 				t.Errorf("%v: %s: xss finding = %v, want %v", flags, name, got[name], q)
 			}
+		}
+		// every write that has no xss finding because of the header is counted, once; the sinks that stay are not
+		var n int
+		for _, c := range rep.Summary.SinksSuppressedByCondition {
+			if c.Lang != "go" || c.Category != "xss" || c.Reason != "header_set" {
+				t.Errorf("%v: unexpected row of sinks_suppressed_by_condition: %+v", flags, c)
+			}
+			n += c.Count
+		}
+		if n != 20 {
+			t.Errorf("%v: %d sinks counted as taken away by the header, want 20", flags, n)
 		}
 		if !other["marshalExecQ"] {
 			t.Errorf("%v: the bytes of json.Marshal are still tainted for a command: no finding of marshalExecQ", flags)
@@ -119,5 +132,10 @@ func TestGoGinDataContentType(t *testing.T) {
 		if q := strings.HasSuffix(name, "Q"); got[name] != q {
 			t.Errorf("%s: xss finding = %v, want %v", name, got[name], q)
 		}
+	}
+	// the three calls that the constant took away are counted; text/html, image/svg+xml and the variable are not
+	want := []sites.Suppressed{{Lang: "go", Category: "xss", Reason: "arg_value", Count: 3}}
+	if !reflect.DeepEqual(rep.Summary.SinksSuppressedByCondition, want) {
+		t.Errorf("summary.sinks_suppressed_by_condition = %+v, want %+v", rep.Summary.SinksSuppressedByCondition, want)
 	}
 }

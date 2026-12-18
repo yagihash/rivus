@@ -22,13 +22,13 @@ fn vuln() { // @vuln
 
 macro_rules! emit {
     ($e:expr) => {
-        m::sink_cmd(&$e) // @noisy(1) @ref(R-35)
+        m::sink_cmd(&$e) // @sink(rust-macro-rules-vuln2) @ref(R-35)
     };
 }
 
 fn vuln2() { // @vuln
-    let v = m::src("rust-macro-rules-vuln2"); // @source(rust-macro-rules-vuln2) @miss(unmodeled_library_call) @ref(R-35)
-    emit!(v); // @sink(rust-macro-rules-vuln2)
+    let v = m::src("rust-macro-rules-vuln2"); // @source(rust-macro-rules-vuln2) @ref(R-35)
+    emit!(v);
 }
 
 fn fixed() { // @fixed

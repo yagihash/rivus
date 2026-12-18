@@ -18,7 +18,7 @@ fn f(s: &str) -> String {
 }
 
 fn vuln() { // @vuln
-    let v = m::src("conv-char-range-write-vuln"); // @source(conv-char-range-write-vuln) @miss(unmodeled_library_call) @ref(#185)
+    let v = m::src("conv-char-range-write-vuln"); // @source(conv-char-range-write-vuln) @miss(numeric_stop) @ref(#185)
     m::sink_cmd(&f(&v)); // @sink(conv-char-range-write-vuln)
 }
 
@@ -27,7 +27,7 @@ fn fixed() { // @fixed
 }
 
 fn decoy() { // @decoy
-    let a = m::src("conv-char-range-write-decoy"); // @source(conv-char-range-write-decoy) @miss(unmodeled_library_call) @ref(#185)
+    let a = m::src("conv-char-range-write-decoy"); // @source(conv-char-range-write-decoy) @miss(numeric_stop) @ref(#185)
     m::sink_cmd(&f("constant")); // @sink(none) @nosink(conv-char-range-write-decoy)
     m::sink_sql(&f(&a)); // @sink(conv-char-range-write-decoy)
 }

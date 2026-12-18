@@ -146,6 +146,7 @@ rivus analyze -rules rules.yaml -pass-stats ./cases/callbacks
 | `categories_excluded` | `-categories` などで除いた finding の数 |
 | `dispatch_candidates`、`value_candidates`、`dispatch_candidates_applied` | interface や関数値の呼び出しの候補の数の分布 |
 | `go_version`、`dart_version` | 対象の言語の版と、rivus が確かめた版(`match`) |
+| `sinks_suppressed_by_condition` | ルールの条件(`unless_header_set`、`unless_arg_value`、`unless_arg_entry`)で sink から外した呼びの数。`{lang, category, reason, count}` の一覧で、`reason` は `header_set`(同じ関数で先に Set した定数のヘッダ)、`arg_value`(定数の引数)、`arg_entry`(定数の map の項目)。外した呼びは finding にも uncertainty にも残らないので、「xss の finding がない」と言う前に、この数が 0 でないかを見て、外した前提(`references/rules.md`)を伝える。呼びの一覧(ファイルと行)は出さない。外した呼びがないときは出ない |
 | `memory_*`、`gc_cpu_fraction` | メモリの使われ方。`memory_limit_exceeded` が `true` なら、上限を超えた |
 
 ここにない欄(`closed_world`、`extractor`、`body_replaced_ignored` など)は、言うことがあるときだけ出る。欄は版で増える(`schema_version` が変わる)ので、全部は出力そのものを見る。`unread`、`categories_excluded`、`dart_version` も、言うことがないときは出ない。

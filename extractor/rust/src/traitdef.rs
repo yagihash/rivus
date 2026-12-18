@@ -26,7 +26,7 @@ use rustc_public::ty::FnDef;
 use rustc_public::{CrateDef, CrateItem};
 
 /// The path of a definition: `zoo_web::service::HttpServiceFactory`.
-fn def_path(tcx: TyCtxt<'_>, did: rustc_hir::def_id::DefId) -> String {
+pub(crate) fn def_path(tcx: TyCtxt<'_>, did: rustc_hir::def_id::DefId) -> String {
     format!("{}::{}", tcx.crate_name(did.krate), tcx.def_path(did).to_string_no_crate_verbose().trim_start_matches("::"))
 }
 

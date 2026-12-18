@@ -66,7 +66,7 @@ fn f(s: &str) -> String {
 }
 
 fn vuln() { // @vuln
-    let v = m::src("conv-char-base64-vuln"); // @source(conv-char-base64-vuln) @miss(unmodeled_library_call) @ref(#185)
+    let v = m::src("conv-char-base64-vuln"); // @source(conv-char-base64-vuln) @miss(numeric_stop) @ref(#185)
     m::sink_cmd(&f(&v)); // @sink(conv-char-base64-vuln)
 }
 
@@ -75,7 +75,7 @@ fn fixed() { // @fixed
 }
 
 fn decoy() { // @decoy
-    let a = m::src("conv-char-base64-decoy"); // @source(conv-char-base64-decoy) @miss(unmodeled_library_call) @ref(#185)
+    let a = m::src("conv-char-base64-decoy"); // @source(conv-char-base64-decoy) @miss(numeric_stop) @ref(#185)
     m::sink_cmd(&f("constant")); // @sink(none) @nosink(conv-char-base64-decoy)
     m::sink_sql(&f(&a)); // @sink(conv-char-base64-decoy)
 }
