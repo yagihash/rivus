@@ -181,6 +181,7 @@ type state struct {
 	collectCache map[Loc]cachedCollect
 	traceMemo    map[ref]*rope
 	guardMemo    map[ref]guardAnswer
+	cutCache     map[string]cutPath
 	// guarded is set once any hop of this analysis has been given guards: until then no chain has any, and guardsOfChain
 	// need not walk one
 	guarded    bool
@@ -334,7 +335,8 @@ type target struct {
 // add needs; without, they are only looked up.
 func (s *state) targetOf(l Loc, e Elem, create bool) target {
 	// a place below a slice that may start later than its array is any element (elemidx.go)
-	l.Path, _ = normPath(l.Path)
+	var cut cutPath
+	cut, l.Path = s.cutOf(l.Path)
 	t := target{loc: l, e: e}
 	if s.numericLoc(l) {
 		if !s.charEnters(e) {
@@ -346,7 +348,7 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 		t.charNote = true
 		e = t.e
 	}
-	t.loc.Path, t.trunc = s.trunc(l.Path, s.k())
+	t.loc.Path, t.trunc = cut.path, cut.trunc
 	if t.trunc && create {
 		s.noteCut(l.Path, t.loc.Path, l.Root, t.e)
 	} else if create && len(s.inCutNames) > 0 && s.dartDeep() {
@@ -386,6 +388,11 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 
 // add puts an element into a cell. It records w as the reason the first time.
 func (s *state) add(l Loc, e Elem, w *why) {
+	s.addShared(nil, l, e, w)
+}
+
+// addShared is add that keeps the walk of the chain of w in c (see guardsOfChainShared); c may be nil.
+func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 	t := s.targetOf(l, e, true)
 	if t.numeric {
 		s.countNumericStop(l.Root.V, e)
@@ -420,7 +427,7 @@ func (s *state) add(l Loc, e Elem, w *why) {
 			if !differ && !old.unguarded() && !sameFrom(old.from, w.from) {
 				k := ref{l, e}
 				og, oo := s.guardsOfChain(l, e)
-				ng, no := s.guardsOfChainFrom(w, k)
+				ng, no := s.guardsOfChainShared(c, w, k)
 				differ = oo || no || !sameGuards(og, ng)
 			}
 			if differ {
@@ -616,4 +623,29 @@ func (s *state) collectUncached(l Loc, lp string, wild bool) []found {
 		}
 	}
 	return out
+}
+
+// cutPath is what a path comes to when it is put into a cell: the path cut to the depth of the function.
+type cutPath struct {
+	norm  string // the path with the views of slices worked out (normPath)
+	path  string // norm cut to the depth k
+	trunc bool
+	k     int // the depth the cut was made at
+}
+
+// cutOf gives the cut of p and its normalised form. A summary written to hundreds of cells puts the same few paths into
+// them again and again; the result depends on the path and the depth only, so it is kept.
+func (s *state) cutOf(p string) (cutPath, string) {
+	k := s.k()
+	if c, ok := s.cutCache[p]; ok && c.k == k {
+		return c, c.norm
+	}
+	norm, _ := normPath(p)
+	c := cutPath{norm: norm, k: k}
+	c.path, c.trunc = s.trunc(norm, k)
+	if s.cutCache == nil {
+		s.cutCache = map[string]cutPath{}
+	}
+	s.cutCache[p] = c
+	return c, norm
 }
