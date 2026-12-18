@@ -1,0 +1,140 @@
+# SQL drivers of Dart: the text of a statement is `sql_injection` (the bound parameters are not).
+#
+# Checked against the published source (2026-12-18), hand written rows (origin: human): sqlite3 3.9.3, postgres 3.7.2, mysql1 0.23.0,
+# mysql_client 0.0.27 and drift 2.36.0 (`verified_versions` below). package:sqflite is in dart-packages.yaml.
+# * sqlite3: `CommonDatabase.execute/select/prepare/prepareMultiple` take the SQL as the first argument; `Database` (the ffi one that
+#   programs use) overrides `prepare` and `prepareMultiple`, so those two have a row there too. The parameters (`[...]`) and the
+#   prepared statement's `select`/`execute` are not sinks.
+# * postgres: `Session.execute` and `Session.prepare` (`Connection`, `Pool` and `TxSession` are Sessions) take a `String` or a `Sql`
+#   as the first argument; the constructors `Sql(...)`, `Sql.named` and `Sql.indexed` take the text, so a text that goes through
+#   `Sql.named(text)` is found. `parameters:` is named and is not a sink.
+# * mysql1: `MySqlConnection.query/queryMulti` and the same two on `TransactionContext`; the values list is not a sink.
+# * mysql_client: `MySQLConnection.execute/prepare` and `MySQLConnectionPool.execute/prepare`; the `params` map and the list that
+#   `PreparedStmt.execute` takes are not sinks.
+# * drift: only the APIs that take raw SQL: `DatabaseConnectionUser.customSelect/customUpdate/customInsert/customWriteReturning/
+#   customStatement` and `Batch.customStatement`. The query builders (`select(table)`, ...) take no text. `variables` and `args` are not sinks.
+ruleset: rivus/dart/sql@1
+
+verified_versions:
+  - package: sqlite3
+    versions: ">=3.9.0 <4.0.0"
+    checked_with: 3.9.3
+    checked: 2026-12-18
+  - package: postgres
+    versions: ">=3.7.0 <4.0.0"
+    checked_with: 3.7.2
+    checked: 2026-12-18
+  - package: mysql1
+    versions: ">=0.23.0 <0.24.0"
+    checked_with: 0.23.0
+    checked: 2026-12-18
+  - package: mysql_client
+    versions: ">=0.0.27 <0.1.0"
+    checked_with: 0.0.27
+    checked: 2026-12-18
+  - package: drift
+    versions: ">=2.36.0 <3.0.0"
+    checked_with: 2.36.0
+    checked: 2026-12-18
+
+sinks:
+  - symbol: package:sqlite3/src/database.dart#CommonDatabase.execute
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:sqlite3/src/database.dart#CommonDatabase.select
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:sqlite3/src/database.dart#CommonDatabase.prepare
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:sqlite3/src/database.dart#CommonDatabase.prepareMultiple
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:sqlite3/src/ffi/api.dart#Database.prepare
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:sqlite3/src/ffi/api.dart#Database.prepareMultiple
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:postgres/postgres.dart#Session.execute
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:postgres/postgres.dart#Session.prepare
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:postgres/postgres.dart#Sql.new
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:postgres/postgres.dart#Sql.named
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:postgres/postgres.dart#Sql.indexed
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:mysql1/src/single_connection.dart#MySqlConnection.query
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:mysql1/src/single_connection.dart#MySqlConnection.queryMulti
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:mysql1/src/single_connection.dart#TransactionContext.query
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:mysql1/src/single_connection.dart#TransactionContext.queryMulti
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:mysql_client/src/mysql_client/connection.dart#MySQLConnection.execute
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:mysql_client/src/mysql_client/connection.dart#MySQLConnection.prepare
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:mysql_client/src/mysql_client/pool.dart#MySQLConnectionPool.execute
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:mysql_client/src/mysql_client/pool.dart#MySQLConnectionPool.prepare
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:drift/src/runtime/api/connection_user.dart#DatabaseConnectionUser.customSelect
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:drift/src/runtime/api/connection_user.dart#DatabaseConnectionUser.customUpdate
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:drift/src/runtime/api/connection_user.dart#DatabaseConnectionUser.customInsert
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:drift/src/runtime/api/connection_user.dart#DatabaseConnectionUser.customWriteReturning
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:drift/src/runtime/api/connection_user.dart#DatabaseConnectionUser.customStatement
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]
+  - symbol: package:drift/src/runtime/api/batch.dart#Batch.customStatement
+    args: [0]
+    category: sql_injection
+    accepts: [user_input]

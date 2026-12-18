@@ -1,0 +1,2 @@
+# The rules of the dartsql fixture: none of its own. The sinks are the built-in rows of dart-sql.yaml, and the source is stdin.
+ruleset: rivus/dart-dartsql@1

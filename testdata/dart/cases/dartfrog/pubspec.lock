@@ -8,5 +8,12 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  sqlite3:
+    dependency: "direct main"
+    description:
+      path: "packages/sqlite3"
+      relative: true
+    source: path
+    version: "0.0.0"
 sdks:
   dart: ">=3.10.0 <4.0.0"

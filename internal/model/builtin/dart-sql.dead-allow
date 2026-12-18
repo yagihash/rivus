@@ -1,0 +1,26 @@
+# The rows of dart-sql.yaml that no call in the zoo or the curated targets hits (TestBuiltinRowsAreHitByTheZoo). "symbol | reason"; see bench/parity/README.md.
+package:drift/src/runtime/api/batch.dart#Batch.customStatement | dependency | not the standard library: the zoo has no such dependency
+package:drift/src/runtime/api/connection_user.dart#DatabaseConnectionUser.customInsert | dependency | not the standard library: the zoo has no such dependency
+package:drift/src/runtime/api/connection_user.dart#DatabaseConnectionUser.customSelect | dependency | not the standard library: the zoo has no such dependency
+package:drift/src/runtime/api/connection_user.dart#DatabaseConnectionUser.customStatement | dependency | not the standard library: the zoo has no such dependency
+package:drift/src/runtime/api/connection_user.dart#DatabaseConnectionUser.customUpdate | dependency | not the standard library: the zoo has no such dependency
+package:drift/src/runtime/api/connection_user.dart#DatabaseConnectionUser.customWriteReturning | dependency | not the standard library: the zoo has no such dependency
+package:mysql1/src/single_connection.dart#MySqlConnection.query | dependency | not the standard library: the zoo has no such dependency
+package:mysql1/src/single_connection.dart#MySqlConnection.queryMulti | dependency | not the standard library: the zoo has no such dependency
+package:mysql1/src/single_connection.dart#TransactionContext.query | dependency | not the standard library: the zoo has no such dependency
+package:mysql1/src/single_connection.dart#TransactionContext.queryMulti | dependency | not the standard library: the zoo has no such dependency
+package:mysql_client/src/mysql_client/connection.dart#MySQLConnection.execute | dependency | not the standard library: the zoo has no such dependency
+package:mysql_client/src/mysql_client/connection.dart#MySQLConnection.prepare | dependency | not the standard library: the zoo has no such dependency
+package:mysql_client/src/mysql_client/pool.dart#MySQLConnectionPool.execute | dependency | not the standard library: the zoo has no such dependency
+package:mysql_client/src/mysql_client/pool.dart#MySQLConnectionPool.prepare | dependency | not the standard library: the zoo has no such dependency
+package:postgres/postgres.dart#Session.execute | dependency | not the standard library: the zoo has no such dependency
+package:postgres/postgres.dart#Session.prepare | dependency | not the standard library: the zoo has no such dependency
+package:postgres/postgres.dart#Sql.indexed | dependency | not the standard library: the zoo has no such dependency
+package:postgres/postgres.dart#Sql.named | dependency | not the standard library: the zoo has no such dependency
+package:postgres/postgres.dart#Sql.new | dependency | not the standard library: the zoo has no such dependency
+package:sqlite3/src/database.dart#CommonDatabase.execute | dependency | not the standard library: the zoo has no such dependency
+package:sqlite3/src/database.dart#CommonDatabase.prepare | dependency | not the standard library: the zoo has no such dependency
+package:sqlite3/src/database.dart#CommonDatabase.prepareMultiple | dependency | not the standard library: the zoo has no such dependency
+package:sqlite3/src/database.dart#CommonDatabase.select | dependency | not the standard library: the zoo has no such dependency
+package:sqlite3/src/ffi/api.dart#Database.prepare | dependency | not the standard library: the zoo has no such dependency
+package:sqlite3/src/ffi/api.dart#Database.prepareMultiple | dependency | not the standard library: the zoo has no such dependency

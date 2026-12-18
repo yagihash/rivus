@@ -5,3 +5,5 @@ environment:
 dependencies:
   dart_frog:
     path: packages/dart_frog
+  sqlite3:
+    path: packages/sqlite3
