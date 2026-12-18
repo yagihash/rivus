@@ -113,10 +113,10 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "control_ok": 42,
-        "uncertain_false_positive": 0,
-        "uncertain_miss": 50
+        "match_caveat": 49,
+        "control_ok": 1,
+        "uncertain_false_positive": 41,
+        "uncertain_miss": 1
       },
       "calls": {
         "silent_miss": 0,
@@ -129,10 +129,10 @@
         "silent_miss": 0,
         "false_positive": 0,
         "match": 0,
-        "match_caveat": 0,
-        "control_ok": 42,
-        "uncertain_false_positive": 0,
-        "uncertain_miss": 49
+        "match_caveat": 48,
+        "control_ok": 1,
+        "uncertain_false_positive": 41,
+        "uncertain_miss": 1
       }
     },
     "pipeline": {
