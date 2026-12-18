@@ -454,8 +454,6 @@ fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate:
     out
 }
 
-/// Whether the function is one that another program can call by its symbol: its symbol is not the one that
-/// rustc makes up (`#[no_mangle]`, `#[export_name]`), or it is not a function of Rust (`extern "C"`).
 /// Writes what the initialiser of the static `global` returns to the variable (a `global_store` before each return).
 fn store_static(f: &mut irjson::Func, global: &str) {
     let pos = f.pos.clone();
@@ -471,6 +469,8 @@ fn store_static(f: &mut irjson::Func, global: &str) {
     }
 }
 
+/// Whether the function is one that another program can call by its symbol: its symbol is not the one that
+/// rustc makes up (`#[no_mangle]`, `#[export_name]`), or it is not a function of Rust (`extern "C"`).
 fn is_external_entry(item: &rustc_public::CrateItem) -> bool {
     use rustc_public::mir::mono::Instance;
     use rustc_public::ty::{RigidTy, TyKind};
