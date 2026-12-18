@@ -6,8 +6,10 @@
 #   programs use) overrides `prepare` and `prepareMultiple`, so those two have a row there too. The parameters (`[...]`) and the
 #   prepared statement's `select`/`execute` are not sinks.
 # * postgres: `Session.execute` and `Session.prepare` (`Connection`, `Pool` and `TxSession` are Sessions) take a `String` or a `Sql`
-#   as the first argument; the constructors `Sql(...)`, `Sql.named` and `Sql.indexed` take the text, so a text that goes through
-#   `Sql.named(text)` is found. `parameters:` is named and is not a sink.
+#   as the first argument. `Sql(...)`, `Sql.named` and `Sql.indexed` have no row: they are redirecting factories
+#   (`factory Sql.named(...) = SqlImpl.named`), so the extractor resolves the call to `SqlImpl.named` and a row on `Sql.named` is never
+#   hit. A text wrapped in one of them reaches `Session.execute/prepare` through the `SqlImpl` field and is found there. `parameters:`
+#   is named and is not a sink.
 # * mysql1: `MySqlConnection.query/queryMulti` and the same two on `TransactionContext`; the values list is not a sink.
 # * mysql_client: `MySQLConnection.execute/prepare` and `MySQLConnectionPool.execute/prepare`; the `params` map and the list that
 #   `PreparedStmt.execute` takes are not sinks.
@@ -67,18 +69,6 @@ sinks:
     category: sql_injection
     accepts: [user_input]
   - symbol: package:postgres/postgres.dart#Session.prepare
-    args: [0]
-    category: sql_injection
-    accepts: [user_input]
-  - symbol: package:postgres/postgres.dart#Sql.new
-    args: [0]
-    category: sql_injection
-    accepts: [user_input]
-  - symbol: package:postgres/postgres.dart#Sql.named
-    args: [0]
-    category: sql_injection
-    accepts: [user_input]
-  - symbol: package:postgres/postgres.dart#Sql.indexed
     args: [0]
     category: sql_injection
     accepts: [user_input]

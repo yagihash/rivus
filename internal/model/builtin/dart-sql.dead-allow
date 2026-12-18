@@ -15,9 +15,6 @@ package:mysql_client/src/mysql_client/pool.dart#MySQLConnectionPool.execute | de
 package:mysql_client/src/mysql_client/pool.dart#MySQLConnectionPool.prepare | dependency | not the standard library: the zoo has no such dependency
 package:postgres/postgres.dart#Session.execute | dependency | not the standard library: the zoo has no such dependency
 package:postgres/postgres.dart#Session.prepare | dependency | not the standard library: the zoo has no such dependency
-package:postgres/postgres.dart#Sql.indexed | dependency | not the standard library: the zoo has no such dependency
-package:postgres/postgres.dart#Sql.named | dependency | not the standard library: the zoo has no such dependency
-package:postgres/postgres.dart#Sql.new | dependency | not the standard library: the zoo has no such dependency
 package:sqlite3/src/database.dart#CommonDatabase.execute | dependency | not the standard library: the zoo has no such dependency
 package:sqlite3/src/database.dart#CommonDatabase.prepare | dependency | not the standard library: the zoo has no such dependency
 package:sqlite3/src/database.dart#CommonDatabase.prepareMultiple | dependency | not the standard library: the zoo has no such dependency
