@@ -149,10 +149,6 @@ func (k *keyCtx) compute() (*keyResult, error) {
 		// something), so that the key of an index made without it is what it was.
 		cfg["flags.char-taint"] = "true"
 	}
-	if flatMixOnlyEnv() {
-		// the summaries of an index made with it keep more shapes: set only when on, so that the other keys stay as they were
-		cfg["flags.flat-mix-only"] = "true"
-	}
 	if len(o.bodyReplaced) > 0 {
 		// the packages whose body is not read are not in the file: another list is another file. Set only when named, so
 		// that the key of an index made without it is what it was. (The declarations of the rule files are in the key

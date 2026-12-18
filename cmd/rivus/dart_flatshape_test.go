@@ -28,8 +28,7 @@ func TestDartFlatShape(t *testing.T) {
 }
 
 // With -pass-stats a step of a path says when it is the application of a summary that did not keep the shape of what it read (Step.Flat),
-// and stats.flat_outputs counts such elements of the summaries by why. The false positives of the fixture go through such a step: the
-// spread of copyList (the note of the container elements stops the shape in a language other than Go) and `add` (a model).
+// and stats.flat_outputs counts such elements of the summaries by why. The false positive of the fixture goes through such a step: `add` (a model).
 func TestDartFlatShapeCauses(t *testing.T) {
 	t.Parallel()
 	fx := dartFixture(t, "flatshape")
@@ -38,9 +37,7 @@ func TestDartFlatShapeCauses(t *testing.T) {
 		t.Errorf("stats.flat_outputs is empty")
 	}
 	want := map[string]string{
-		"copyListIndexFpC": "go_only_condition",
-		"copyListForFpC":   "go_only_condition",
-		"addForFpC":        "model",
+		"addForFpC": "model",
 	}
 	got := map[string]string{}
 	for _, f := range rep.Findings {

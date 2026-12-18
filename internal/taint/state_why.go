@@ -35,7 +35,7 @@ type why struct {
 	pos  cpos
 	desc string
 	// flat: the hop is the application of a result or a parameter output of a summary that did not keep the shape of what it read (OutElem.KeepShape):
-	// what the element is at is not where the caller's cells had it (copiedOnly)
+	// what the element is at is not where the caller's cells had it (flatCauseOf)
 	flat  flatCause
 	from  *ref
 	steps *rope // steps taken inside a callee, spliced in from its summary
@@ -51,7 +51,7 @@ type whyRare struct {
 	notes []*Uncertainty
 	model *ModelRef
 	// keepsShape: the model of this hop moved what it read to the same places below its destination (a flow with same_shape):
-	// the hop is a plain copy for copiedOnly, not the collection into one cell that a model is
+	// the hop is a plain copy for flatCauseOf, not the collection into one cell that a model is
 	keepsShape bool
 	// guards are the parameter dependent conditions under which this hop
 	// happens. They are recorded where flows meet or leave: at a phi, a

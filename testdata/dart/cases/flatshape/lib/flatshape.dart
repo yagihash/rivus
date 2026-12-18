@@ -30,7 +30,7 @@ void copyFinalF() {
   sink(es[0].a);
 }
 
-void copyFinalIndexFpC() {
+void copyFinalIndexC() {
   final es = copyFin([Fin(source(), 'x')]);
   sink(es[0].b);
 }
@@ -47,13 +47,13 @@ void copyListF() {
   sink(c[0].a);
 }
 
-void copyListIndexFpC() {
+void copyListIndexC() {
   final es = [Entry(source(), 'x')];
   final c = copyList(es);
   sink(c[0].b);
 }
 
-void copyListForFpC() {
+void copyListForC() {
   final es = [Entry(source(), 'x')];
   for (final e in copyList(es)) {
     sink(e.b);

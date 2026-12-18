@@ -338,8 +338,8 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						dsts = capDsts(dsts, x.Rel) // what a closure captured stays below its step (capcells.go)
 					} else if rel := s.fieldPrefix(x.Rel); oe.KeepShape && !x.Enclosing && rel != "" {
 						dsts = capDsts(dsts, rel) // what was found below the part of the argument that the summary read goes to the same part below the result, not to the result as a whole: a function that returns what it was given keeps the fields apart (a read of another field of the result gets nothing)
-					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && keepsElemKind(x.Rel) && (s.eng.opts.FlatMixOnly || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo) {
-						dsts = capDsts(dsts, s.relBelowOutput(x.Rel, o.Path)) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
+					} else if oe.KeepShape && (fieldsAndDerefsOnly(oe.E.Path()) || sameCellModuloDeref(o.Kind == OutParam && oe.E.Kind == Param && oe.E.Param == int32(o.Index), oe.E.Path(), o.Path)) && keepsElemKind(x.Rel) {
+						dsts = capDsts(dsts, relBelowOutput(x.Rel, o.Path)) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
 					}
 				}
 				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(dsts, x.E, nf, x.From != nil, len(extra) == 0) {
@@ -596,28 +596,20 @@ func onlyContainerNotes(notes []*Uncertainty, dynamicOK bool) bool {
 // relBelowOutput is where a cell that a summary read below the argument (rel, from the argument's root) goes below an output at
 // path out: when the output is at the element that rel starts with (a spread `[...es]` has its output at "/[]/*" and reads
 // "/[]/*/a"), the destination is already at that element, and only what is below it is added; otherwise rel as it is.
-func (s *state) relBelowOutput(rel, out string) string {
-	if s.eng.opts.FlatMixOnly && out != "" && strings.HasPrefix(rel, out+"/") {
+func relBelowOutput(rel, out string) string {
+	if out != "" && strings.HasPrefix(rel, out+"/") {
 		return rel[len(out):]
 	}
 	return rel
 }
 
-// copiedOnly says that the element got into the cell by copies only: every reason on the way back to the parameter is a
-// plain step (a return, a param, a copy, a phi, a load, a read field, a store, an `append`, a call that was read from a summary), and, in Go only, a
-// closure capture and any conversion (`convert`: the conversions are not told apart by their step, so a conversion to an
-// interface or between a string and a byte slice counts too). In Go only, a hop whose notes are all container_element_imprecision
-// is still plain (onlyContainerNotes): the note says the elements are not told apart, not that the fields of one are mixed. None
-// is a model, an unmodeled call or the like, which carry the whole of what they read into one cell.
-func (s *state) copiedOnly(l Loc, e Elem, dynamicOK bool) bool {
-	return s.flatCauseOf(l, e, dynamicOK) == flatNone
-}
-
-// flatCauseOf is copiedOnly with the reason it fails: flatNone when the element got into the cell by copies only.
+// flatCauseOf says why the element did not keep the shape of what it read: flatNone when it got into the cell by copies only.
+// Every reason on the way back to the parameter is a plain step (a return, a param, a copy, a phi, a load, a read field, a store,
+// an `append`, a closure capture, a conversion, a call that was read from a summary). A hop whose notes are all
+// container_element_imprecision is still plain (onlyContainerNotes): the note says the elements are not told apart, not that
+// the fields of one are mixed. None is a model, an unmodeled call or the like, which carry the whole of what they read into one cell.
 func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 	cur := ref{l, e}
-	// Go takes these conditions as plain; with FlatMixOnly every language does (the condition is the hop, not the language).
-	goFn := s.eng.opts.FlatMixOnly || ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo
 	for n := 0; n < maxPathSteps; n++ {
 		w := s.whyOf(cur)
 		if w == nil {
@@ -634,7 +626,7 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 				}
 				keptByModel = true
 			}
-			if c := flatCauseOfNotes(w.rare.notes, goFn, dynamicOK); c != flatNone {
+			if c := flatCauseOfNotes(w.rare.notes, dynamicOK); c != flatNone {
 				return c
 			}
 		}
@@ -642,12 +634,6 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 		case keptByModel:
 		case d == "return", d == "param", d == "load", d == "store", d == "copy", d == "phi", d == "read field", d == "append":
 		case d == "closure capture" || d == "convert":
-			if !goFn {
-				if d == "convert" {
-					return flatGoOnly
-				}
-				return flatClosure
-			}
 		case strings.HasPrefix(d, "call ") && !strings.Contains(d, "unmodeled"):
 		case strings.Contains(d, "unmodeled"):
 			return flatUnmodeled
@@ -665,7 +651,7 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 }
 
 // maxDynamicKeepCell is how many elements a cell of a summary may hold for a hop with a dynamic_dispatch note to still count as
-// plain in copiedOnly (the number of elements of the cell of the output, not of the whole function). A cell of a few elements is a
+// plain in flatCauseOf (the number of elements of the cell of the output, not of the whole function). A cell of a few elements is a
 // record that is passed through an interface call (`Receiver.Receive(rec)`), and its fields have to stay apart; a cell of many is
 // a large configuration or message that goes through the functions of a client library, where keeping the fields apart makes a
 // cell for each of them and the analysis of the Google Cloud clients (testdata/gcp) became visibly slower and used more memory, with the same findings.
