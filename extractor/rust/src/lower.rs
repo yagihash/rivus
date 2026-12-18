@@ -1866,7 +1866,8 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
         }
         // `drop(x)` ends the life of `x` in std's `mem::drop`, whose body is not here: the `Drop::drop` of the type and of what it holds
         // run at this call, as they run where a scope ends
-        if callee.get("symbol").and_then(Value::as_str) == Some("std::mem::drop") && args.len() == 1 {
+        let drops = |c: &Value| ["symbol", "func"].iter().any(|k| c.get(*k).and_then(Value::as_str).is_some_and(|s| s == "std::mem::drop" || s.starts_with("std::mem::drop::<")));
+        if drops(&callee) && args.len() == 1 {
             if let Operand::Move(place) = &args[0] {
                 self.drop_call(place, pos);
             }
