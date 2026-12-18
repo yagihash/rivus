@@ -36,7 +36,7 @@ PIN=${PIN:-"
   TestAcceptSeesAMissingFinding:2 TestAcceptSpillZoo:3 TestAnalyzeCategoryFilter:2 TestAnalyzeCategoryFilterIsExactSubset:2
   TestBodyReplacedInTheExtractorIsTheSameAsTheFilter:2 TestBodyReplacedIsInTheIndexKey:2 TestDepthSummaryValues:2
   TestDeterministicCuratedDart:2 TestDeterministicLargeSCC:2 TestGCPRows:2 TestGraphIndexIsFreshUntilSomethingChanges:2
-  TestIRSpillReadFailureDart:2 TestLongPathSaysWhatItOmitted:2 TestMemoryLimitExceededReport:0 TestSitesCommandAgreesWithAnalyze:2
+  TestIRSpillReadFailureDart:2 TestLongPathSaysWhatItOmitted:2 TestMemoryLimitExceededReport:2 TestSitesCommandAgreesWithAnalyze:2
   TestZooPkgGo:2 TestZooRust:2 TestAcceptZoo:3 TestBodyReplacedCallsAreTheRowOrUnmodeled:3 TestBodyReplacedIsDeterministic:3
   TestBodyReplacedOfAProjectRuleFile:3 TestCharTaint:3 TestDepthBoundaryGo:3 TestDeterministicCuratedGo:3
   TestGraphSitesAreTheSitesOfTheSitesCommand:3 TestIRSpillDartSameResult:3
@@ -47,8 +47,10 @@ PIN=${PIN:-"
 # not kept for them). The first lines (down to TestZooPkgGo) are the slow tests of a run with -short, placed by hand (longest first, to the shard
 # with the least time so far, with shard 2 starting behind for the extractor checks); the tests of a package run in parallel (t.Parallel), so the
 # times of the tests in a shard do not add up to the time of the shard, and a place that was measured wins over the order. The lines after
-# them are tests moved to shard 0 later because the measured times of the shards asked for it, each on a line of its own (TestNarrowedRunIsTheSameEveryTime and
-# TestScaleSynth went to shard 1 in the same way: shard 0 ran 204 s of tests against 72 s in each of the other two; then the three 17-20 s tests of the memory limit and the stats moved off shard 2, which also runs the extractor checks, so that it ends with the others). The rest goes over
+# them are tests moved to shard 0 later because the measured times of the shards asked for it, each on a line of its own. Some were moved in place instead
+# (they keep their old line): TestNarrowedRunIsTheSameEveryTime and TestScaleSynth from shard 0 to 1, since shard 0 ran 204 s of tests against 72 s on each of
+# the other two; then TestMemoryLimitExceededReport and TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers from shard 2 to 0, and
+# TestMemoryLimitExceededKeepsResult from shard 2 to 1, because shard 2 also runs the extractor checks. The rest goes over
 # shards 0 and 1 as above. Another count uses PIN.
 PIN3=${PIN3:-"
   TestAcceptCurated:2 TestAcceptSeesAMissingFinding:1 TestAcceptSpillCurated:2 TestAcceptSpillFunctionValues:0
