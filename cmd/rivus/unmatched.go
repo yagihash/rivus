@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -21,7 +22,9 @@ const roleSanitizer = "sanitizer"
 // program does not meet: no function of it, call in it or type of a parameter or a local has the name the rule writes. Such a rule
 // finds nothing, and nothing else says so: a name that is spelled as a library shows it (the public path of a Dart library that
 // exports it, say) and the program names it where it is defined. The built-in rules are not asked: most of them have nothing to meet.
-// A rule that does not name a function or a type (a field, a marker, extends, an implementations rule without a symbol) is not judged.
+// A rule that does not name a function or a type (a field, a marker, extends) is not judged, and neither is one with `match:`
+// (implementations): the functions it stands for are the ones that the rules expand it to, not the name it writes. A `/v*` in a name
+// stands for any major of a Go module (or none).
 // The names are read through the aliases of the program, as the rules are (canonicalizeRules).
 func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool) []report.UnmatchedRule {
 	type row struct {
@@ -39,18 +42,18 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 					rows = append(rows, row{sites.RoleSource, s.Kind, "", s.Type, rs.Origin})
 				}
 			case model.KindCallResult, model.KindParam, model.KindCallbackParam:
-				if s.Symbol != "" {
+				if s.Symbol != "" && s.Match == "" {
 					rows = append(rows, row{sites.RoleSource, s.Kind, s.Symbol, "", rs.Origin})
 				}
 			}
 		}
 		for _, s := range rs.Sinks {
-			if s.Symbol != "" {
+			if s.Symbol != "" && s.Match == "" {
 				rows = append(rows, row{sites.RoleSink, "", s.Symbol, "", rs.Origin})
 			}
 		}
 		for _, s := range rs.Sanitizers {
-			if s.Symbol != "" {
+			if s.Symbol != "" && s.Match == "" {
 				rows = append(rows, row{roleSanitizer, "", s.Symbol, "", rs.Origin})
 			}
 		}
@@ -71,7 +74,7 @@ func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleS
 			if names.hasType(r.typ) || names.hasType(canon.Canon(r.typ)) {
 				continue
 			}
-		} else if names.syms[r.symbol] || names.syms[canon.CanonPath(r.symbol)] {
+		} else if names.hasSymbol(r.symbol) || names.hasSymbol(canon.CanonPath(r.symbol)) {
 			continue
 		}
 		out = append(out, report.UnmatchedRule{Role: r.role, Kind: r.kind, Symbol: r.symbol, Type: r.typ, File: r.file})
@@ -139,10 +142,40 @@ func programNames(src ir.Source) progNames {
 	return n
 }
 
+// hasSymbol: the program has a function or a call of this name; a `/v*` of the name is any major of the module.
+func (n progNames) hasSymbol(sym string) bool {
+	if !strings.Contains(sym, model.MajorWildcard) {
+		return n.syms[sym]
+	}
+	return anyMatches(sym, n.syms)
+}
+
 // hasType: the type, without the pointers, slices and type arguments around it, is one that the program has.
 func (n progNames) hasType(t string) bool {
 	for _, tok := range typeTokens(t) {
-		if n.types[tok] {
+		if strings.Contains(tok, model.MajorWildcard) {
+			if anyMatches(tok, n.types) {
+				return true
+			}
+		} else if n.types[tok] {
+			return true
+		}
+	}
+	return false
+}
+
+// anyMatches: a name of the set is the pattern, with each `/v*` for a major (`/v2`) or none.
+func anyMatches(pattern string, set map[string]bool) bool {
+	parts := strings.Split(pattern, model.MajorWildcard)
+	for i := range parts {
+		parts[i] = regexp.QuoteMeta(parts[i])
+	}
+	re, err := regexp.Compile("^" + strings.Join(parts, `(?:/v[0-9]+)?`) + "$")
+	if err != nil {
+		return true // not judged
+	}
+	for name := range set {
+		if re.MatchString(name) {
 			return true
 		}
 	}
