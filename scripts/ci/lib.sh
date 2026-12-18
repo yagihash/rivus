@@ -47,7 +47,7 @@ go_test_timed() {
   go test -json "$@" >"$json" 2>&1 || rc=$?
   # a line that is not JSON (the build failing before a test runs) is shown as it is
   jq -Rrj 'fromjson? // (. + "\n") | if type == "string" then . else
-      select(.Action == "output" and (.Test == null)) | .Output end' "$json"
+      select((.Action == "output" and .Test == null) or .Action == "build-output") | .Output end' "$json"
   jq -Rr 'fromjson? | select(.Action == "fail" and .Test != null) | .Package + " " + .Test' "$json" | sort -u |
     while read -r pkg t; do
       echo "--- output of the failed test $pkg $t"
