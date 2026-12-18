@@ -505,13 +505,7 @@ func (s *state) guardsOfChainFrom(w *why, start ref) (gs []Guard, overflow bool)
 	}
 	// the chain is at most maxPathSteps long: a list is cheaper than a map to look in, and costs no allocation
 	var seenBuf [16]ref
-	gs, overflow, _ = s.walkChain(w, append(seenBuf[:0], start))
-	return gs, overflow
-}
-
-// walkChain walks the chain of reasons from w. seen holds the places that end the walk when it comes to them again; the
-// ones the walk passed are added to it, and it is given back.
-func (s *state) walkChain(w *why, seen []ref) (gs []Guard, overflow bool, visited []ref) {
+	seen := append(seenBuf[:0], start)
 	var lists [][]Guard
 	for i := 0; i < maxPathSteps; i++ {
 		if w == nil {
@@ -541,38 +535,9 @@ func (s *state) walkChain(w *why, seen []ref) (gs []Guard, overflow bool, visite
 	}
 	all := unionGuards(lists...)
 	if len(all) > maxGuards {
-		return nil, true, seen
+		return nil, true
 	}
-	return all, false, seen
-}
-
-// chainAnswer is the walk of the chain of one reason, kept for the next question about the same reason: a summary that
-// is applied to hundreds of cells puts one reason in all of them, and each of them asks for the guards of its chain.
-type chainAnswer struct {
-	w        *why
-	epoch    int // guardEpoch and adds when the walk was made: the chain it read is the one that is there now
-	adds     int
-	gs       []Guard
-	overflow bool
-	visited  []ref // the places the walk passed (not the one it started from)
-}
-
-// guardsOfChainShared is guardsOfChainFrom with the walk of w shared between the places it is asked for. The walk does not
-// depend on where the element is put, except that it ends at that place if the chain comes back to it: a place that the
-// walk passed is left to guardsOfChainFrom.
-func (s *state) guardsOfChainShared(w *why, start ref) ([]Guard, bool) {
-	if !s.guarded || w == nil {
-		return nil, false
-	}
-	c := &s.chainCache
-	if c.w != w || c.epoch != s.guardEpoch || c.adds != s.adds {
-		gs, over, visited := s.walkChain(w, nil)
-		*c = chainAnswer{w: w, epoch: s.guardEpoch, adds: s.adds, gs: gs, overflow: over, visited: visited}
-	}
-	if slices.Contains(c.visited, start) {
-		return s.guardsOfChainFrom(w, start)
-	}
-	return c.gs, c.overflow
+	return all, false
 }
 
 // callInfo is what a call site contributes to the guards that come from the

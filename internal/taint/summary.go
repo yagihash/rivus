@@ -558,8 +558,14 @@ func paramPhrase(fn *sg.Func, i int) string {
 
 // plainDst reports whether d is also a destination that does not come from ptrAlias: then the write to it
 // is sure, whatever the alias says.
-func plainDst(counts, mirrored map[Loc]int, d Loc) bool {
-	return counts[d] > mirrored[d]
+func plainDst(dsts []Loc, mirrored map[Loc]int, d Loc) bool {
+	n := 0
+	for _, x := range dsts {
+		if x == d {
+			n++
+		}
+	}
+	return n > mirrored[d]
 }
 
 func hasRoot(m map[Root]int, r Root) bool {
