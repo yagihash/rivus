@@ -18,7 +18,7 @@ String f(String s) {
 }
 
 void vuln() { // @vuln
-  final v = src('conv-char-append-vuln'); // @source(conv-char-append-vuln) @miss(silent) @ref(#185)
+  final v = src('conv-char-append-vuln'); // @source(conv-char-append-vuln) @miss(numeric_stop) @ref(#185)
   sinkCmd(f(v)); // @sink(conv-char-append-vuln)
 }
 
@@ -27,7 +27,7 @@ void fixed() { // @fixed
 }
 
 void decoy() { // @decoy
-  final a = src('conv-char-append-decoy'); // @source(conv-char-append-decoy) @miss(silent) @ref(#185)
+  final a = src('conv-char-append-decoy'); // @source(conv-char-append-decoy) @miss(numeric_stop) @ref(#185)
   sinkCmd(f('constant')); // @sink(none) @nosink(conv-char-append-decoy)
   sinkSql(f(a)); // @sink(conv-char-append-decoy)
 }

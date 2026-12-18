@@ -34,7 +34,7 @@ String decode(String h) {
 String f(String s) => decode(encode(s));
 
 void vuln() { // @vuln
-  final v = src('conv-char-hex-vuln'); // @source(conv-char-hex-vuln) @miss(silent) @ref(#185)
+  final v = src('conv-char-hex-vuln'); // @source(conv-char-hex-vuln) @miss(numeric_stop) @ref(#185)
   sinkCmd(f(v)); // @sink(conv-char-hex-vuln)
 }
 
@@ -43,7 +43,7 @@ void fixed() { // @fixed
 }
 
 void decoy() { // @decoy
-  final a = src('conv-char-hex-decoy'); // @source(conv-char-hex-decoy) @miss(silent) @ref(#185)
+  final a = src('conv-char-hex-decoy'); // @source(conv-char-hex-decoy) @miss(numeric_stop) @ref(#185)
   sinkCmd(f('constant')); // @sink(none) @nosink(conv-char-hex-decoy)
   sinkSql(f(a)); // @sink(conv-char-hex-decoy)
 }
