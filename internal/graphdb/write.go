@@ -350,6 +350,22 @@ func (w *writer) refs(fn *sg.Func, owner int64) (int, error) {
 			}
 		}
 	}
+	// a reference that has no place in the source (the conversion that the builder makes of a function to a named function type)
+	// is the same reference as the one with a place, of the same function, how and through the same call: it is listed once
+	placed := map[ref]bool{}
+	for _, r := range rows {
+		if r.pos.Line != 0 {
+			placed[ref{target: r.target, via: r.via, kind: r.kind}] = true
+		}
+	}
+	kept := rows[:0]
+	for _, r := range rows {
+		if r.pos.Line == 0 && placed[ref{target: r.target, via: r.via, kind: r.kind}] {
+			continue
+		}
+		kept = append(kept, r)
+	}
+	rows = kept
 	for _, r := range rows {
 		file, err := w.file(r.pos.File, "", 0, "position")
 		if err != nil {
@@ -469,6 +485,9 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 		kind = KindInterface
 	case ir.CalleeValue:
 		kind = KindValue
+		if calledClosure(in) {
+			kind = KindStatic
+		}
 	case ir.CalleeStatic:
 		// The Dart extractor writes a call of an instance member whose class has one candidate as a static call
 		// (Callee.ClosedWorld). The kind is how the call is written, as for Go: a call through a receiver is "interface"
@@ -520,6 +539,10 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 	}
 	if len(implicit) == 0 && !unknown {
 		implicit, unknown = w.syncStar.iterated(in)
+	}
+	if len(targets) == 0 && len(implicit) == 0 && !unknown && kind == KindValue {
+		// no function is known for the value that is called: rivus did not follow it, which is not "there is none"
+		unknown = true
 	}
 	res, err := w.insCall.Exec(from, nullInt(file), pos.Line, pos.Col, pos.Offset, kind, callee, len(targets), b2i(in.IR != nil && in.IR.Go), b2i(unknown), foundText(in.FoundCallees, unknown))
 	if err != nil {
@@ -615,4 +638,15 @@ func writeMeta(tx *sql.Tx, in *Input, c *Counts, w *writer) error {
 		}
 	}
 	return nil
+}
+
+// calledClosure is a call of a closure that the call itself makes (`go func() {...}()`, `defer func() {...}()`, `(() {...})()`): the
+// one function it calls is told by the code, so the call is as certain as a call by name.
+func calledClosure(in *sg.Instr) bool {
+	if in.Callee == nil || in.Callee.Kind != ir.CalleeValue || len(in.Args) == 0 {
+		return false
+	}
+	v := in.Args[0]
+	return v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpMakeClosure && v.Instr.IR != nil && v.Instr.IR.Func != "" &&
+		len(in.Candidates) == 1 && in.Candidates[0] == v.Instr.IR.Func
 }

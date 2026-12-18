@@ -244,6 +244,8 @@ type CallRow struct {
 	File   string
 	Line   int
 	Col    int
+	// Unknown: the call may reach functions that the file does not name (implicit_unknown): with no candidate, rivus did not follow it.
+	Unknown bool
 }
 
 func (d *DB) callRows(q string, args ...any) ([]CallRow, error) {
@@ -256,16 +258,18 @@ func (d *DB) callRows(q string, args ...any) ([]CallRow, error) {
 	for rows.Next() {
 		var c CallRow
 		var callee sql.NullString
-		if err := rows.Scan(&c.ID, &c.Func, &c.Kind, &c.NCand, &callee, &c.File, &c.Line, &c.Col); err != nil {
+		var unknown int
+		if err := rows.Scan(&c.ID, &c.Func, &c.Kind, &c.NCand, &callee, &c.File, &c.Line, &c.Col, &unknown); err != nil {
 			return nil, err
 		}
+		c.Unknown = unknown != 0
 		c.Callee = callee.String
 		out = append(out, c)
 	}
 	return out, rows.Err()
 }
 
-const callCols = `c.id, c.func_id, c.kind, c.ncand, c.callee, coalesce(fl.path,''), c.line, c.col`
+const callCols = `c.id, c.func_id, c.kind, c.ncand, c.callee, coalesce(fl.path,''), c.line, c.col, c.implicit_unknown`
 const callJoin = `FROM callsites c LEFT JOIN files fl ON fl.id = c.file_id`
 
 // UnexpandedCalls are the dynamic calls of a function that have more than
@@ -896,4 +900,12 @@ func (d *DB) NamedAsValue(ids []int64) (map[int64]bool, error) {
 		rows.Close()
 	}
 	return out, nil
+}
+
+// NotFollowedCalls counts the calls that rivus did not follow: through an interface or a function value, with no candidate, that may
+// reach a function (a caller through one of them is not an edge of the file).
+func (d *DB) NotFollowedCalls() (int, error) {
+	var n int
+	err := d.db.QueryRow(`SELECT count(*) FROM callsites WHERE kind IN ('interface','value') AND ncand = 0 AND implicit_unknown = 1`).Scan(&n)
+	return n, err
 }

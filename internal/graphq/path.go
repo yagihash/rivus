@@ -1306,7 +1306,7 @@ func (e *Engine) notExhaustive(starts, goals []int64, refs bool) (*NotExhaustive
 		return nil, err
 	}
 	ne := &NotExhaustive{Cut: cutF || cutB}
-	ne.UnresolvedCalls.Why = "a call through an interface or a function value in what the start reaches has no candidate: the file does not say where it goes"
+	ne.UnresolvedCalls.Why = "a call through an interface or a function value in what the start reaches has no candidate: the file does not say where it goes (an example marked not followed is a call that rivus did not follow: it may reach a function)"
 	total, rows, err := e.db.UnresolvedCallsIn(fwd, 5)
 	if err != nil {
 		return nil, err
@@ -1318,6 +1318,9 @@ func (e *Engine) notExhaustive(starts, goals []int64, refs bool) (*NotExhaustive
 			return nil, err
 		}
 		kind := r.Kind
+		if r.Unknown {
+			kind += ", not followed"
+		}
 		ne.UnresolvedCalls.Examples = append(ne.UnresolvedCalls.Examples, fmt.Sprintf("%s:%d:%d in %s (%s)", r.File, r.Line, r.Col, f.FID, kind))
 	}
 	ne.OpenFunctions.Why = "a function that reaches the goal may be called by code that was not read: a method (a dependency or the language may call it), or a function named as a value that the search did not reach"
