@@ -25,4 +25,7 @@ mkdir -p "$t/c1/rivus-bench"; echo keep > "$t/c1/rivus-bench/marker"
 mkdir -p "$t/c2/rivus-bench/.git"; echo keep > "$t/c2/rivus-bench/marker"
 [ "$(BENCH_CACHE="$t/c2" scripts/bench/fetch.sh 2>/dev/null)" = "$t/c2/rivus-bench" ] || die "a checkout at the wanted commit was not used"
 [ -e "$t/c2/rivus-bench/marker" ] || die "a checkout at the wanted commit was rebuilt"
+# CDPATH with a directory "scripts" in it: the root found from the path of the script must stay the repository (the version file is read from it)
+mkdir -p "$t/cdp/scripts/bench"
+[ "$(CDPATH="$t/cdp" BENCH_CACHE="$t/c2" scripts/bench/fetch.sh 2>/dev/null)" = "$t/c2/rivus-bench" ] || die "with CDPATH set fetch.sh did not print the checkout alone"
 echo "fetch_test: ok" >&2

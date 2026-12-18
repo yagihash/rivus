@@ -23,7 +23,7 @@ GO_SHA256_arm64=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
 DART_SHA256_x64=f80780c01ade17b789cf4dc2425d662f63bdd40eceda53b36c0d46af650de41b
 DART_SHA256_arm64=73753a2e009505a2ba0d0c0bd449e248001a01984c805a3fcc19671dbb9616b1
 
-root=$(cd "$(dirname "$0")/.." && pwd)
+root=$(CDPATH= cd -- "$(dirname "$0")/.." >/dev/null && pwd)
 tools=${RIVUS_DEV_TOOLS:-$HOME/.local/rivus-dev}
 cd "$root"
 

@@ -3,11 +3,11 @@
 # commit checked after the fetch; BENCH_CACHE is outside the work tree, by default under RUNNER_TEMP or TMPDIR). Usage: scripts/bench/fetch.sh
 # RIVUS_BENCH=<a checkout> uses that checkout as it is (for a machine that cannot reach GitHub); its commit is not forced, flow.sh writes the one it is at.
 set -euo pipefail
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." >/dev/null && pwd)
 
 if [ -n "${RIVUS_BENCH:-}" ]; then
   [ -d "$RIVUS_BENCH" ] || { echo "error: RIVUS_BENCH=$RIVUS_BENCH is not a directory" >&2; exit 1; }
-  (cd "$RIVUS_BENCH" && pwd)
+  (CDPATH= cd -- "$RIVUS_BENCH" >/dev/null && pwd)
   exit 0
 fi
 

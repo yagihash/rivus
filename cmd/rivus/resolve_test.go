@@ -72,10 +72,20 @@ func (w *workspace) write(name, content string) {
 
 func (w *workspace) run(args ...string) []byte {
 	w.t.Helper()
+	return w.runAllowing(false, args...)
+}
+
+// runAllowing is run, and with incomplete set it takes the exit code of an analysis that is not complete (a package that
+// does not compile is one) as a success: the output is written in full then.
+func (w *workspace) runAllowing(incomplete bool, args ...string) []byte {
+	w.t.Helper()
 	cmd := exec.Command(binary, args...)
 	cmd.Stdin = noInput()
 	cmd.Dir = w.dir
 	out, err := cmd.Output()
+	if incomplete {
+		err = notFailed(err)
+	}
 	if err != nil {
 		var stderr []byte
 		if ee, ok := err.(*exec.ExitError); ok {
@@ -115,7 +125,7 @@ func (w *workspace) resolve(bookmarks string, patterns ...string) map[string]*re
 	w.t.Helper()
 	args := append([]string{"resolve", "-rules", "rules.yaml", "-bookmarks", bookmarks}, patterns...)
 	var res report.ResolveResult
-	if err := json.Unmarshal(w.run(args...), &res); err != nil {
+	if err := json.Unmarshal(w.runAllowing(true, args...), &res); err != nil {
 		w.t.Fatal(err)
 	}
 	out := map[string]*report.Resolution{}

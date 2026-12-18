@@ -23,18 +23,22 @@ func (p *Program) addUnread(pkgs []*packages.Package, built []*ssa.Package) {
 		}
 		n := declaredFuncs(pkg)
 		cause := "the package does not type-check: " + firstError(pkg)
+		kind := "type_error"
 		if len(pkg.Errors) == 0 {
 			if root := rootCause(pkg, map[*packages.Package]bool{}); root != nil {
+				kind = "dependency_error"
 				cause = fmt.Sprintf("it depends on %s, which does not type-check: %s", root.PkgPath, firstError(root))
 			} else {
+				kind = "not_read"
 				cause = "go/packages marked it as not type-checked"
 			}
 		}
 		out = append(out, LoadError{
-			Package:   pkg.PkgPath,
-			Message:   fmt.Sprintf("not analysed: %s; its %d function(s) are not in the result", cause, n),
-			Unread:    true,
-			Functions: n,
+			Package:    pkg.PkgPath,
+			Message:    fmt.Sprintf("not analysed: %s; its %d function(s) are not in the result", cause, n),
+			Unread:     true,
+			UnreadKind: kind,
+			Functions:  n,
 		})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Package < out[j].Package })

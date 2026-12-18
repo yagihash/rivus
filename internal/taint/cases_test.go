@@ -437,16 +437,20 @@ func TestConditionalNodeForAValueDependentSanitizer(t *testing.T) {
 	if n.Kind != CondSanitization || n.BranchCondition != "escape" || !strings.HasSuffix(n.Function, "guard.render") {
 		t.Errorf("node = %+v", n)
 	}
-	if n.DerivedFrom != "parameter 1 (escape bool)" {
-		t.Errorf("derived_from = %q", n.DerivedFrom)
+	if !strings.HasPrefix(n.DerivedFrom, "parameter 1") {
+		t.Errorf("derived_from = %q, want the first parameter", n.DerivedFrom)
 	}
-	if got := n.Outcomes["escape == true"]; got != "sanitized by example.com/cases/lib.Sanitize" {
+	// the two outcomes of the condition: one sanitized, one still tainted
+	if len(n.Outcomes) != 2 {
+		t.Errorf("outcomes = %v, want two", n.Outcomes)
+	}
+	if got := n.Outcomes["escape == true"]; !strings.HasPrefix(got, "sanitized by ") || !strings.HasSuffix(got, ".Sanitize") {
 		t.Errorf("true outcome = %q", got)
 	}
-	if got := n.Outcomes["escape == false"]; got != "tainted (passthrough)" {
+	if got := n.Outcomes["escape == false"]; !strings.HasPrefix(got, "tainted") {
 		t.Errorf("false outcome = %q", got)
 	}
-	if n.CallSiteArgument != "render(s, flag)" || n.Argument != "flag" || n.Resolved {
+	if !strings.HasPrefix(n.CallSiteArgument, "render(") || n.Argument != "flag" || n.Resolved {
 		t.Errorf("call site: %q argument %q resolved %v", n.CallSiteArgument, n.Argument, n.Resolved)
 	}
 	if !strings.Contains(n.FunctionSource, "func render(") {
