@@ -961,6 +961,25 @@ func (m TypeCanon) Canon(s string) string {
 	return m.canon(s, 0)
 }
 
+// CanonPath is the name behind the aliases of a path of `::`: the longest prefix that is an alias is replaced, so a method or a field
+// that is named through an alias (`pkg::Alias::method`) is named through its target. A name that has no alias is returned as it is.
+func (m TypeCanon) CanonPath(s string) string {
+	if len(m) == 0 {
+		return s
+	}
+	for end := len(s); end > 0; {
+		if t, ok := m[s[:end]]; ok && t != s[:end] {
+			return m.Canon(t) + s[end:]
+		}
+		i := strings.LastIndex(s[:end], "::")
+		if i < 0 {
+			break
+		}
+		end = i
+	}
+	return s
+}
+
 // canon resolves the aliases in the names of s: the names are what the delimiters of a type leave.
 func (m TypeCanon) canon(s string, depth int) string {
 	var b strings.Builder
@@ -994,7 +1013,7 @@ func (m TypeCanon) canon(s string, depth int) string {
 // brackets of a map, an array and the type arguments, and the parentheses and commas of a function type.
 func typeDelim(c byte) bool {
 	switch c {
-	case '*', '[', ']', '(', ')', ',', ' ', '{', '}', ';':
+	case '*', '&', '[', ']', '(', ')', ',', ' ', '{', '}', ';':
 		return true
 	}
 	return false

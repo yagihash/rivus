@@ -78,6 +78,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	packages := l.packages(src)
 	noteNotBuiltin(os.Stderr, src, rules)
 	// The sites read the IR, and the graph drops it as it is built.
+	canonicalizeRules(rules, src)
 	expandSubtypes(rules, src)
 	phase("prep")
 	// Enumerate resolves the calls of function values first; done here, it is its own phase (the second call does nothing)
