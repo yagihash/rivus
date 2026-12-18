@@ -15,6 +15,7 @@ func (s *state) analyze() {
 		limit = d
 		timeLimit = degRunTimeout
 	}
+	s.limit, s.limitBy = limit, timeLimit
 	if !s.prepareLocs(limit) {
 		s.exceeded, s.exceededBy = true, timeLimit
 		return
@@ -46,6 +47,9 @@ func (s *state) analyze() {
 				s.transfer(in)
 				if s.order != nil {
 					s.order.cur = nil
+				}
+				if s.exceeded {
+					return // a call stopped inside (stopped)
 				}
 			}
 		}
@@ -555,4 +559,22 @@ func (s *state) tableLookup(in *sg.Instr) {
 		// the step says so (char_transform), whatever the type of what was looked up (a byte, or a text from a map)
 		s.put(Loc{own(in.Dsts[0]), ""}, fs, func(f found) *why { return s.withCharNote(base(f)) })
 	}
+}
+
+// stopped reports whether the budget or the time is used up, and says so in s.exceeded. analyze asks it between
+// instructions; a call that writes to hundreds of cells, again and again in the fixed point, asks it from inside, or
+// the limit would be passed by the time of many instructions.
+func (s *state) stopped() bool {
+	if s.exceeded {
+		return true
+	}
+	if s.adds > s.eng.opts.Budget {
+		s.exceeded, s.exceededBy = true, degBudget
+		return true
+	}
+	if !s.limit.IsZero() && time.Now().After(s.limit) {
+		s.exceeded, s.exceededBy = true, s.limitBy
+		return true
+	}
+	return false
 }
