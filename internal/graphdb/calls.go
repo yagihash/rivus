@@ -128,6 +128,9 @@ func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 			u.ToFID, u.ToSymbol, u.ToFile, u.ToLine, u.ToCol, u.ToHasBody, u.Implicit, u.ImplicitUnknown = "", "", "", 0, 0, false, false, true
 			pending = &u
 		}
+		if unknown != 0 && e.ToFID == "" {
+			continue // a call with no edge that is not followed says so in the one row of its unknown callees (pending), not twice
+		}
 		if err := fn(e); err != nil {
 			return err
 		}

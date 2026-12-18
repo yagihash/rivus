@@ -9,9 +9,9 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// A call of a function value with no candidate that the analysis found a function for (implicit_unknown) has two rows: the
-// call with no callee (no_candidates in `rivus graph calls`) and the row of the unknown callees (implicit_callee_unknown). Both
-// say true things (nothing in the graph, and there may be more), and a reader that counts calls by rows sees two lines.
+// A call with no candidate that may reach functions (implicit_unknown: one that rivus did not follow, or one that the analysis found
+// a function for) has one row: the row of the unknown callees (implicit_callee_unknown). It is not also a call with no callee
+// (no_candidates in `rivus graph calls`): that says there is none, and a reader that counts calls by rows must see it once.
 func TestWalkCallsNoCandidatesAndUnknown(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "g.db")
 	if _, err := graphdb.Write(path, &graphdb.Input{Graph: &sg.Program{}}); err != nil {
@@ -49,8 +49,8 @@ func TestWalkCallsNoCandidatesAndUnknown(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0] || !got[1] {
-		t.Errorf("rows (ImplicitUnknown) = %v, want [false true]: no_candidates, then implicit_callee_unknown", got)
+	if len(got) != 1 || !got[0] {
+		t.Errorf("rows (ImplicitUnknown) = %v, want [true]: implicit_callee_unknown only", got)
 	}
 	// the symbol of a function the graph has, and the ID for one it has not
 	want := []graphdb.FoundCallee{{ID: "caller", Symbol: "caller"}, {ID: "gone", Symbol: "gone"}}

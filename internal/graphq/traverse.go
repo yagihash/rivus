@@ -260,6 +260,11 @@ func (e *Engine) Callers(target string, o Options) (*CallersResult, error) {
 	if dynamicSeen {
 		g.Hints = append(g.Hints, "an edge of kind interface, value or implicit is one of \"candidates\" the call may reach: the caller may call this function, not certainly")
 	}
+	if n, err := e.db.NotFollowedCalls(); err != nil {
+		return nil, err
+	} else if n > 0 {
+		g.Hints = append(g.Hints, fmt.Sprintf("%d calls through an interface or a function value were not followed (graph calls lists them: \"unresolved\": \"implicit_callee_unknown\" with no callee): a caller through one of them is not in this answer", n))
+	}
 	e.refHints(g, &o, refsSeen, true)
 	if tg.Builtin > 0 {
 		g.Hints = append(g.Hints, "calls of builtins on the line were left out: --include-builtin keeps them")
@@ -459,7 +464,7 @@ func (e *Engine) Callees(target string, o Options) (*CalleesResult, error) {
 		}
 	}
 	if stopped {
-		g.Hints = append(g.Hints, fmt.Sprintf("stopped at %d dynamic calls (more than %d candidates, or none): the frontier lists them; callees <at> shows the candidates of one", res.FrontierTotal, ExpandCandidates))
+		g.Hints = append(g.Hints, fmt.Sprintf("stopped at %d dynamic calls (more than %d candidates, not followed, or no callee known): the frontier gives the reason of each; callees <at> shows the candidates of one", res.FrontierTotal, ExpandCandidates))
 	}
 	if g.Omitted["builtin"] > 0 {
 		g.Hints = append(g.Hints, "builtin calls (len, append...) are left out: --include-builtin keeps them")
@@ -529,7 +534,7 @@ func (e *Engine) frontier(c *graphdb.CallRow) (Frontier, error) {
 	if err != nil {
 		return Frontier{}, err
 	}
-	return Frontier{From: f.FID, At: pos(c.File, c.Line, c.Col), Kind: c.Kind, Candidates: c.NCand, Callee: c.Callee, Sites: sites}, nil
+	return Frontier{From: f.FID, At: pos(c.File, c.Line, c.Col), Kind: c.Kind, Candidates: c.NCand, Callee: c.Callee, Reason: stopReason(c), Sites: sites}, nil
 }
 
 // builtins counts the builtin calls of an expanded function, or with

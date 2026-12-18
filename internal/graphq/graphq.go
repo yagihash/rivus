@@ -161,12 +161,34 @@ type EdgeOut struct {
 
 // Frontier is a dynamic call where a forward search stopped.
 type Frontier struct {
-	From       string   `json:"from"`
-	At         string   `json:"at"`
-	Kind       string   `json:"kind"`
-	Candidates int      `json:"candidates"`
-	Callee     string   `json:"callee,omitempty"`
-	Sites      []string `json:"sites,omitempty"`
+	From       string `json:"from"`
+	At         string `json:"at"`
+	Kind       string `json:"kind"`
+	Candidates int    `json:"candidates"`
+	Callee     string `json:"callee,omitempty"`
+	// Reason is why the search stopped at the call: ReasonTooMany (more candidates than are followed), ReasonNotFollowed (rivus
+	// did not follow the call: no function is known for it, and there may be one), or ReasonNoCallee (it was followed, and no
+	// function is known to be called).
+	Reason string   `json:"reason"`
+	Sites  []string `json:"sites,omitempty"`
+}
+
+// The reasons a search stops at a call (Frontier.Reason).
+const (
+	ReasonTooMany     = "too_many_candidates"
+	ReasonNotFollowed = "not_followed"
+	ReasonNoCallee    = "no_callee"
+)
+
+// stopReason says why a search does not go on from a dynamic call that is not expanded.
+func stopReason(c *graphdb.CallRow) string {
+	switch {
+	case c.NCand > ExpandCandidates:
+		return ReasonTooMany
+	case c.Unknown:
+		return ReasonNotFollowed
+	}
+	return ReasonNoCallee
 }
 
 // CallSiteOut is a call site, when it is what the target names.

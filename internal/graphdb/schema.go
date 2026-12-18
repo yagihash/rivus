@@ -26,7 +26,7 @@ const LayerStructure = "structure"
 
 // LayerVersions are the versions of the layers this code writes. A layer whose
 // version differs from what the reader knows is not trusted.
-var LayerVersions = map[string]int{LayerStructure: 3}
+var LayerVersions = map[string]int{LayerStructure: 4}
 
 // Kinds of a call site, and of the edges from it. The kind is how the call is written in the source, not how far rivus
 // resolved it: how many functions it may reach is the number of candidates (and the callee of each edge). A call through a

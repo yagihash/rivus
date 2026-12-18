@@ -13,12 +13,14 @@ const CallsSchema = "rivus.calls/1"
 
 // The reasons a call has no callee ("unresolved" of a line).
 const (
-	// UnresolvedNoCandidates: a call through an interface or a function value, or a call by name, that has no function to
-	// reach (no implementation was seen, or the function has no body and no model).
+	// UnresolvedNoCandidates: a call through an interface, or a call by name, that has no function to reach (no implementation was
+	// seen, or the function has no body and no model). Not a call of a function value that rivus did not follow: that is
+	// UnresolvedImplicitCallee.
 	UnresolvedNoCandidates = "no_candidates"
 	// UnresolvedImplicitCallee: the function without a body that the call names (of the standard library) calls code in its own
-	// body, on what it is given (a method of an operand, a function value), and the call graph does not know which. A line of
-	// the call that has an edge says the ones that are known (Implicit); this line says that there may be more.
+	// body, on what it is given (a method of an operand, a function value), and the call graph does not know which; or a call of a
+	// function value that no function is known for (it was not followed). A line of the call that has an edge says the ones that are
+	// known (Implicit); this line says that there may be more.
 	UnresolvedImplicitCallee = "implicit_callee_unknown"
 )
 
