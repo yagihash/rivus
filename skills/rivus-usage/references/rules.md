@@ -60,6 +60,7 @@ propagators:
 
 - 節: `sources`、`sinks`、`sanitizers`、`propagators`(関数が値をどう運ぶか。`flows` の `from` / `to` は `recv`、`arg0`、`args`、`result`、`results`)。そのほか、`globals`(`holds: nothing` など)、`config_reads`、`body_replaced_packages`(依存の本体を読まず、モデルで置き換える)、`verified_versions`(モデルを確かめた版)。
 - `symbol` の形は、Go は `import/path.Func`、`(*import/path.T).Method`。Dart と Rust の名前も同じ欄に書く(出力の `symbol` や `rivus sites` の出力をそのまま写す)。
+- Rust の rule は、crate が見せる公開のパス(`pub use` の別名を含む。`axum::extract::Query`)で書いてよい。出力の名前(finding の経路の関数と型)は定義の場所の名前(`axum::extract::query::Query`)で、抽出器が公開のパスとの別名を出し、rivus が rule の名前を読み替える。`extern crate`、`extern crate as`、Cargo の `package =` による名前の変更は、どれも crate 本来の名前(`lib1::Req`)になる。出力の名前を写して rule に書くときも、そのまま使える。
 - `match: implementations` で、interface のメソッドを、実装の全部に広げる(上限は `max_implementations`。展開した数は出力の `expansions`)。
 - sink が値の一部だけを指すとき: `field: A.B`(`[]` は要素)か `parts`。名前つきの引数(Dart)は `named`。
 - sink を、引数の定数の値で外すとき(Dart): `unless_arg_entry`。map の引数(`named: headers` か `arg: N`)に、`key` の項目があり、その値が定数で `values` のどれかなら、その呼びは sink にならない。`ignore_case: true` でキーの大文字小文字を、`media_type: true` で値の `; charset=...` と大文字小文字を見ない(`values` は小文字で書く。`*+json` は後ろが同じ値)。読むのは、呼びの引数に書いた map リテラルと、代入し直さないトップレベルの map リテラルだけ。引数や関数の戻り値から来る map、キーや値が定数でないものは、sink のまま。例(組み込みの shelf の `Response` の xss):
