@@ -29,7 +29,12 @@ func TestDartFrog(t *testing.T) {
 		rep := fx.analyze(t, flags)
 		got := map[string]bool{}
 		routes := map[string]bool{}
+		sqlRoutes := map[string]bool{}
 		for _, f := range rep.Findings {
+			if f.Category == "sql_injection" {
+				sqlRoutes[f.Sink.Func[strings.Index(f.Sink.Func, "/routes/"):strings.LastIndex(f.Sink.Func, "#")]] = true
+				continue
+			}
 			if strings.Contains(f.Sink.Func, "/routes/") {
 				routes[f.Sink.Func[strings.Index(f.Sink.Func, "/routes/"):strings.LastIndex(f.Sink.Func, "#")]] = true
 			}
@@ -47,6 +52,11 @@ func TestDartFrog(t *testing.T) {
 			if !routes[r] {
 				t.Errorf("%v: the route %s has no finding: %v", flags, r, routes)
 			}
+		}
+		// the statement of routes/search.dart is built from the query; routes/users/[id].dart binds a parameter and has a number
+		// (under -numeric-taint the number is a finding too, as for the functions of lib/cases.dart)
+		if !sqlRoutes["/routes/search.dart"] || (flags == nil && len(sqlRoutes) != 1) {
+			t.Errorf("%v: sql_injection in the routes = %v, want /routes/search.dart (and, by default, only it)", flags, sqlRoutes)
 		}
 	}
 }
