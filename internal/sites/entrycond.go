@@ -34,22 +34,24 @@ type entryEnv struct {
 }
 
 type suppressedAt struct {
-	fn       ir.FuncID
-	pos      ir.Pos
-	category string
-	reason   string
+	fn ir.FuncID
+	// block and instr tell apart the calls that have no position (synthesized instructions).
+	block, instr int
+	pos          ir.Pos
+	category     string
+	reason       string
 }
 
 // suppress records that the condition took the sink of the call away (e is nil when no rule has a condition, and then
 // nothing is taken away).
-func (e *entryEnv) suppress(fn *ir.Func, in ir.Instr, s model.Sink, reason string) {
+func (e *entryEnv) suppress(fn *ir.Func, at *IRRef, in ir.Instr, s model.Sink, reason string) {
 	if e == nil {
 		return
 	}
 	if e.suppressed == nil {
 		e.suppressed = map[suppressedAt]struct{}{}
 	}
-	e.suppressed[suppressedAt{fn.ID, in.Pos, s.Category, reason}] = struct{}{}
+	e.suppressed[suppressedAt{fn.ID, at.Block, at.Instr, in.Pos, s.Category, reason}] = struct{}{}
 }
 
 // suppressedCounts are the recorded sinks by language, category and condition.
