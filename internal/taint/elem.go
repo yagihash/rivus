@@ -37,9 +37,9 @@ type Elem struct {
 	// that has it enters a number (numericRoot); a length, an index, a comparison and a conversion to another number
 	// do not give it. Always false without the flag.
 	char bool // placed beside Kind: it takes the padding, and the size of an Elem stays what it was
-	// whole: Param, put into a cell by a step that collects (a model that carries everything into one cell, a summary that did not keep
-	// the shape): the cell holds all of what the parameter has below path, wherever the reader looks below the cell, so a read of a part
-	// of the cell does not make the path longer. Beside char for the same reason.
+	// whole: Param, put into a cell by a step that collects (a model's flow, applyFlows, and state.put): the cell holds all of what the
+	// parameter has below path, so the steps that only wrap the value (wrapperStep, the ControlFlow of `?`) do not make the path longer
+	// when the cell is read (extendBy); the other steps (a field, `[]`, `*`, `Some.0`) still do. Beside char for the same reason.
 	whole  bool
 	Param  int32 // Param: parameter index (receiver first, then free variables)
 	label  strID // Real: the label name
@@ -68,9 +68,6 @@ func (e Elem) Char() bool { return e.char }
 
 // WithChar is the element with the character mark set or cleared.
 func (e Elem) WithChar(c bool) Elem { e.char = c; return e }
-
-// Whole says whether the element stands for everything below its path (see Elem.whole).
-func (e Elem) Whole() bool { return e.whole }
 
 // WithWhole is the element made whole: only a parameter's element is.
 func (e Elem) WithWhole() Elem {
