@@ -345,7 +345,7 @@ func (res *Result) finishIR(fn *ir.Func, texts ir.Texts, raw []*Site) {
 		tie := tied[tkey]
 		tied[tkey]++
 
-		structural := fingerprint.Hash(s.Func, s.Role, sym, s.Category, s.Callee, strings.Join(s.Labels, ","), itoa(ord))
+		structural := fingerprint.Hash(s.Func, s.Role, sym, s.Category, s.Callee, strings.Join(s.Labels, ","), itoa(ord), itoa(tie))
 		content := fingerprint.Hash(s.Func, s.Role, sym, s.Category, s.Callee, strings.Join(s.Labels, ","), exprHash, itoa(iord), itoa(tie))
 		s.Fingerprint = map[string]string{
 			fingerprint.Structural: structural,
