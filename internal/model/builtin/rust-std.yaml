@@ -389,7 +389,7 @@ propagators:
   - symbol: std::slice::get
     flows: [{from: args, to: result}]
   - symbol: std::slice::to_vec
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::fmt::format
     flows: [{from: args, to: result}]
   - symbol: std::fmt::Arguments::new
@@ -493,7 +493,7 @@ propagators:
   - symbol: std::boxed::Box::assume_init
     flows: [{from: args, to: result}]
   - symbol: std::slice::into_vec
-    flows: [{from: args, to: result, same_shape: true}]
+    flows: [{from: args, to: result}]
   - symbol: std::vec::from_elem
     flows: [{from: args, to: result}]
   - symbol: std::slice::iter_mut
