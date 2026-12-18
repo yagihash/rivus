@@ -450,7 +450,7 @@ propagators:
   - symbol: std::string::String::insert
     flows: [{from: arg2, to: arg0}]
   - symbol: std::vec::Vec::push
-    flows: [{from: arg1, to: arg0, same_shape: true}]
+    flows: [{from: arg1, to: arg0}]
   - symbol: std::vec::Vec::insert
     flows: [{from: arg2, to: arg0}]
   - symbol: std::vec::Vec::extend_from_slice

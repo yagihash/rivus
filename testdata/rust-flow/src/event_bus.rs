@@ -26,7 +26,7 @@ fn event_with_source() -> Event {
 pub fn vec_push_other_field() {
     let mut evs = Vec::new();
     evs.push(Event { topic: String::from("t"), text: source_str() });
-    sink_str(evs[0].topic.clone()); // @sink(none)
+    sink_str(evs[0].topic.clone()); // @sink(none) @fp
 }
 
 pub fn vec_macro_other_field() {
