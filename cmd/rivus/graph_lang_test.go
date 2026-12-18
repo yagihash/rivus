@@ -22,22 +22,7 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 		stream     func(t *testing.T) []byte
 		rules      string
 	}
-	extractorDart := func(t *testing.T) []byte {
-		dart := os.Getenv("RIVUS_DART")
-		if dart == "" {
-			skipOrFail(t, "RIVUS_DART")
-		}
-		ensureDartSamplePub(t, dart)
-		extractor, _ := filepath.Abs("../../extractor/dart")
-		words := strings.Fields(dart)
-		cmd := exec.Command(words[0], append(words[1:], "run", "bin/rivus_dart.dart", "test/sample")...)
-		cmd.Dir = extractor
-		out, err := cmd.Output()
-		if err != nil {
-			t.Fatalf("the extractor failed: %v", err)
-		}
-		return out
-	}
+	extractorDart := dartSampleStream
 	extractorRust := func(t *testing.T) []byte {
 		bin := os.Getenv("RIVUS_RUST")
 		if bin == "" {
