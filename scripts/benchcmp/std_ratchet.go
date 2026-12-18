@@ -20,6 +20,9 @@ import (
 // StdRatchetFile is the content of baselines/std: language, kind, carry.
 type StdRatchetFile map[string]map[string]map[string]Baseline
 
+// stdXssKindPrefix is put before the kind in the baseline for the counts of stdLangCounts.Xss.
+const stdXssKindPrefix = "xss-"
+
 const stdUpdateHint = "to take the new numbers as the baseline: benchcmp std-ratchet -counts std.json -update (then commit scripts/bench/baselines/std)"
 
 func (f StdRatchetFile) each(langs []string, fn func(key string, b Baseline)) {
@@ -72,6 +75,14 @@ func ReadStdCounts(r io.Reader) (stdMeasured, error) {
 			kinds[k] = map[string]Baseline{}
 			for c, cc := range kc.Carries {
 				kinds[k][c] = Baseline{SilentMiss: cc.Classes[SilentMiss.String()], FalsePositive: cc.Classes[FalsePositive.String()],
+					Match: cc.Classes[Match.String()], MatchCaveat: cc.Classes[MatchCaveat.String()]}
+			}
+		}
+		// the comparison with the xss judgement is guarded as kinds of their own (xss-<kind>), so that the entries of the other kinds do not change
+		for k, kc := range lc.Xss {
+			kinds[stdXssKindPrefix+k] = map[string]Baseline{}
+			for c, cc := range kc.Carries {
+				kinds[stdXssKindPrefix+k][c] = Baseline{SilentMiss: cc.Classes[SilentMiss.String()], FalsePositive: cc.Classes[FalsePositive.String()],
 					Match: cc.Classes[Match.String()], MatchCaveat: cc.Classes[MatchCaveat.String()]}
 			}
 		}

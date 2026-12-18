@@ -130,3 +130,30 @@ func TestStdValueDependentCountedApart(t *testing.T) {
 		t.Fatalf("same counts: %v", bad)
 	}
 }
+
+func TestStdXssCountsAndRatchetKeys(t *testing.T) {
+	r1 := stdRow("encoding", "whole", "a", true, Match)
+	r1.Xss = &StdXss{Neutralised: true, Class: FalsePositive}
+	r2 := stdRow("encoding", "whole", "b", true, Match)
+	r2.Xss = &StdXss{Class: SilentMiss}
+	r3 := stdRow("encoding", "whole", "c", true, Match)
+	j := countStd([]stdResult{{Lang: "go", Rows: []StdRow{r1, r2, r3}}})
+	x := j.Flow["go"].Xss["encoding"]
+	if x == nil || x.Total.Rows != 2 || x.Carries[xssCarryNeutralised].Classes["false_positive"] != 1 || x.Carries[xssCarryNotNeutralised].Classes["silent_miss"] != 1 {
+		t.Fatalf("xss counts %+v", x)
+	}
+	if j.Flow["go"].Total.Total.Rows != 3 {
+		t.Fatalf("the xss rows must not change the total: %+v", j.Flow["go"].Total.Total)
+	}
+	var b bytes.Buffer
+	if err := WriteStdJSON(&b, j); err != nil {
+		t.Fatal(err)
+	}
+	now, err := ReadStdCounts(&b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := now.File["go"]["xss-encoding"][xssCarryNeutralised].FalsePositive; got != 1 {
+		t.Fatalf("baseline key: %+v", now.File["go"])
+	}
+}

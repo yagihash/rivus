@@ -54,6 +54,8 @@ type Truth struct {
 	// Axis and AlsoAxes are the axes of the value flow that the row tells apart (rows of programs/ and axes/); empty for a row that has none.
 	Axis     string
 	AlsoAxes []string
+	// Neutralised: see truthLine. Only the std measurement reads it.
+	Neutralised []string
 }
 
 // Kind is the kind of syntax of a fixture: what stands before "--" in <kind>--<variant> (the whole id when there is no "--").
@@ -76,7 +78,9 @@ type truthLine struct {
 	Type     string   `json:"type"`
 	Axis     string   `json:"axis"`
 	AlsoAxes []string `json:"also_axes"`
-	Hops     []struct {
+	// Neutralised are the categories that the row's sink value is verified harmless for ("xss": rivus-bench v0.52.0, only a row of stdlib/ has it).
+	Neutralised []string `json:"neutralised"`
+	Hops        []struct {
 		Callee string `json:"callee"`
 		Site   string `json:"site"`
 	} `json:"hops"`
@@ -111,7 +115,7 @@ func ParseTruth(r io.Reader) ([]Truth, error) {
 		if l.Type == "" {
 			return nil, fmt.Errorf("line %d: no type (rivus-bench v0.3.0 or newer puts `type` on every row): is this a ground truth of an older version?", n)
 		}
-		t := Truth{Fixture: l.Fixture, ID: l.ID, Func: l.Func, Flow: l.Flow, Implicit: l.Implicit, Source: src, Sink: snk, Type: l.Type, SinkType: l.SinkType, Axis: l.Axis, AlsoAxes: l.AlsoAxes}
+		t := Truth{Fixture: l.Fixture, ID: l.ID, Func: l.Func, Flow: l.Flow, Implicit: l.Implicit, Source: src, Sink: snk, Type: l.Type, SinkType: l.SinkType, Axis: l.Axis, AlsoAxes: l.AlsoAxes, Neutralised: l.Neutralised}
 		for _, h := range l.Hops {
 			hop, err := parseHop(h.Callee, h.Site)
 			if err != nil {
