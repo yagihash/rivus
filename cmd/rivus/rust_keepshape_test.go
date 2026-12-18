@@ -14,22 +14,7 @@ import (
 // through it says which model, as it does for a flow that collects (the elements of the fixtures that come through the copy).
 func TestRustKeepShapeKeepsModelOnFinding(t *testing.T) {
 	t.Parallel()
-	bin := os.Getenv("RIVUS_RUST")
-	if bin == "" {
-		skipOrFail(t, "RIVUS_RUST")
-	}
-	bin, err := filepath.Abs(bin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "rust-flow"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, err := exec.Command(bin, dir).Output()
-	if err != nil {
-		t.Fatalf("the extractor failed: %v", err)
-	}
+	dir, stream := rustFlowIR(t)
 	irFile := filepath.Join(t.TempDir(), "ir.jsonl")
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
 		t.Fatal(err)
