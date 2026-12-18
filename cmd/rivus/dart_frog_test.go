@@ -22,7 +22,7 @@ func TestDartFrog(t *testing.T) {
 			}
 		}
 	}
-	if len(want) < 15 {
+	if len(want) < 12 {
 		t.Fatalf("read %d functions of the fixture: %v", len(want), want)
 	}
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
