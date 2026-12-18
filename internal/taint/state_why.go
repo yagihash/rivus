@@ -50,6 +50,9 @@ type why struct {
 type whyRare struct {
 	notes []*Uncertainty
 	model *ModelRef
+	// keepsShape: the model of this hop moved what it read to the same places below its destination (a flow with keep_shape):
+	// the hop is a plain copy for copiedOnly, not the collection into one cell that a model is
+	keepsShape bool
 	// guards are the parameter dependent conditions under which this hop
 	// happens. They are recorded where flows meet or leave: at a phi, a
 	// return and a sink. unguarded is set when the same element also gets
@@ -144,6 +147,9 @@ func (w *why) setModel(m *ModelRef) {
 		w.mk().model = m
 	}
 }
+
+// setKeepsShape marks the hop of a model flow that kept the shape of what it moved (Flow.KeepShape).
+func (w *why) setKeepsShape() { w.mk().keepsShape = true }
 
 func (w *why) setGuards(g []Guard) {
 	if g == nil && w.rare == nil {
