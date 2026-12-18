@@ -1,5 +1,20 @@
 # Changelog
 
+## [v0.1.14](https://github.com/yagihash/rivus/compare/v0.1.13...v0.1.14) - 2026-12-18
+
+### Features
+- feat(output): 条件で外した sink の数を summary に言語・カテゴリ・条件ごとに出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1604
+### Bug Fixes
+- perf(valuecalls): Rc/Arc の clone・deref を辿り、Fn::call の候補の膨らみ(chain-local-3 の func_timeout)を止める by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1601
+- fix(rust): extern crate・名前の変更・pub use で見逃していた流れが出る(finding の経路の名前が定義の場所の名前になる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1585
+- fix(rust): #1585 で増えた zoo-rust の silent_miss を 3/34 に戻す(drop・LazyLock の static・箱の関数値の呼び・macro の hit) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1596
+### Other changes
+- fix(taint): capMirror の前に Loc を整列し、cmpRootValue に Const を入れない理由を書く by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1597
+- fix(model): 受け手を書き換える Rust std 関数のモデルを「引数→受け手」に直す(PathBuf::push などの見逃し・検出結果が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1599
+- chore: taint-debt.sh に loosen.json の件数(返す予定の借り)を足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1602
+- ci: precheck の自己解析の段は summary_elems とテストの失敗だけで止め、時間は警告にする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1603
+- test: レビューの follow-up(callbackparams、zerocand の vet、finalsetter の mixin、irssa の昇格、案内の固定ケース) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1606
+
 ## [v0.1.13](https://github.com/yagihash/rivus/compare/v0.1.12...v0.1.13) - 2026-12-18
 
 ### Features
