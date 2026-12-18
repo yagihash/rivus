@@ -194,7 +194,7 @@ func TestResolveNoticesAChangedFunctionBody(t *testing.T) {
 	}
 }
 
-func TestResolveEditedArgumentIsRematchedByStructure(t *testing.T) {
+func TestResolveEditedArgumentIsChangedByStructure(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	bm, rep := w.bookmarks()
