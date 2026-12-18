@@ -1314,6 +1314,33 @@
         "control_ok": 2
       }
     },
+    "lookup--pred-filter": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      }
+    },
+    "lookup--pred-find": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      }
+    },
+    "lookup--pred-named": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      }
+    },
     "lookup--scan": {
       "flow": {
         "silent_miss": 0,
@@ -1332,7 +1359,52 @@
         "control_ok": 2
       }
     },
+    "overwrite--fmt-cond": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      }
+    },
+    "overwrite--fmt-copy": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      }
+    },
+    "overwrite--fn-cond": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      }
+    },
+    "overwrite--len-cond": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 2,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 0
+      }
+    },
     "overwrite--local": {
+      "flow": {
+        "silent_miss": 0,
+        "false_positive": 0,
+        "match": 2,
+        "match_caveat": 0,
+        "control_ok": 2
+      }
+    },
+    "overwrite--noref-cond": {
       "flow": {
         "silent_miss": 0,
         "false_positive": 0,
