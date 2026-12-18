@@ -1,5 +1,38 @@
 # Changelog
 
+## [v0.1.13](https://github.com/yagihash/rivus/compare/v0.1.12...v0.1.13) - 2026-12-18
+
+### Features
+- feat: rule の公開のパスの名前を、IR の別名で定義の場所の名前に読み替える(検出結果は変わらない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1583
+- feat(taint): 見え方が 1 通りの std のモデルで形を保つ same_shape を足す(Rust の宣言。検出は変わらない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1582
+- feat(rules): Go で Content-Type を定数で Set した応答と json.Marshal の出力を xss にしない(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1589
+- feat(rules): dart_frog の source と応答の sink を足す(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1590
+- feat(rules): Dart の SQL ドライバの sql_injection の sink を足す(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1592
+### Bug Fixes
+- feat(rules): Dart で Content-Type が HTML にならない定数の応答は xss の sink にしない(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1576
+- revert: #1578 を戻す(main の TestSelfAnalysisConverges が時間切れになったため、main を緑に戻す) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1586
+- fix(taint): flat のモデルが置いた引数の taint の読みの意味を直す(Rust の holdout の memfs で検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1572
+- test: 上書きされた組のキーが定数キーにならないことを固定ケースで確かめる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1591
+### Other changes
+- test: 守りの重なる2つのテストを消し、何も確かめない計測を go test から外す (PR 1/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1567
+- test: 出力を固定していたテストを、守る性質だけを確かめる形に書き換える (PR 2/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1568
+- test: accept の基準の解析を同じ入力のテストで1回にする (PR 3/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1569
+- fix(cli): 読めなかったパッケージがあるのに exit 0・incomplete false になるのを直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1570
+- test: rust-flow の抽出を、5つのテストで1回にする(1/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1573
+- test: Dart のサンプルと synclisten の抽出・解析を1回にする(2/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1574
+- test: graph_rust* と builtin の準備を共通の関数にする(3/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1575
+- fix(dart): final のフィールドと同名の setter で A.name= が二重に定義されて落ちるのを直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1577
+- perf(taint): summary の適用で鎖の比べと走査を安くし、call の中で期限を確かめる(KI-27) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1578
+- fix(cli): package_config.json の無い Dart で incomplete にする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1587
+- test: CI にテストごとの時間の上位を出す(G32-5 手順 1) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1580
+- test: irssa の RivusItself が読む先を絞る(G32-5 候補 2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1581
+- test: メモリ限度のテストの解析を減らす(G32-5 候補 5) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1584
+- fix(rust): 古い proc-macro2 と合わない Cargo.lock で落ちたときの案内を正しくする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1588
+- refactor: taint と valuecalls の言語の判定を ir.LangOf に 1 本化する by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1593
+- chore: rivus-bench を v0.51.0 に上げる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1579
+- ci: summary の量を変えうる変更の precheck に自己解析の時間と summary_elems を足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1594
+- test: TestRustFlowSyntaxes のメッセージの数を判定と内訳に合わせる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1595
+
 ## [v0.1.12](https://github.com/yagihash/rivus/compare/v0.1.11...v0.1.12) - 2026-12-17
 
 ### Features
