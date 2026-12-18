@@ -198,7 +198,7 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 			}
 			// the sites are the sites of "rivus sites"
 			sites := runIn(t, binary, dir, nil, "sites", "-ir", irFile, "-rules", s.rules, "-no-project-rules")
-			if n := strings.Count(string(sites), `"id": "s1:`); n != c.Sites {
+			if n := strings.Count(string(sites), `"id": "s2:`); n != c.Sites {
 				t.Errorf("the file has %d sites, rivus sites lists %d", c.Sites, n)
 			}
 			// the key is the IR stream: -C says it is to be held against it

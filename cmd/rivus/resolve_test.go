@@ -155,7 +155,7 @@ func TestResolveUnchanged(t *testing.T) {
 	if r := got[finding]; r.Status != report.StatusUnchanged || r.Flow.Status != report.FlowPresent {
 		t.Errorf("finding: %+v flow %+v", r, r.Flow)
 	}
-	if r := got[sink]; r.Status != report.StatusUnchanged || r.MatchBasis != "content@1" || r.Current.ID != sink {
+	if r := got[sink]; r.Status != report.StatusUnchanged || r.MatchBasis != "content@2" || r.Current.ID != sink {
 		t.Errorf("sink: %+v", r)
 	}
 }
@@ -186,10 +186,10 @@ func TestResolveNoticesAChangedFunctionBody(t *testing.T) {
 	w.write("main/main.go", strings.Replace(wsBase, "\tlib.Sink(a)\n", "\tprintln(\"x\")\n\tlib.Sink(a)\n", 1))
 	got := w.resolve(bm, "./main")
 	r := got[sink]
-	if r.Status != report.StatusChanged || len(r.ChangedKeys) != 1 || r.ChangedKeys[0] != "body@1" {
-		t.Errorf("the call is the same but the function is not: %+v", r)
+	if r.Status != report.StatusUnchanged || len(r.ChangedKeys) != 1 || r.ChangedKeys[0] != "body@1" {
+		t.Errorf("the call is the same, and the function that is not says so in changed_keys: %+v", r)
 	}
-	if got[finding].Status != report.StatusChanged || got[finding].Flow.Status != report.FlowPresent {
+	if got[finding].Status != report.StatusUnchanged || got[finding].Flow.Status != report.FlowPresent {
 		t.Errorf("finding: %+v", got[finding])
 	}
 }
@@ -203,7 +203,7 @@ func TestResolveEditedArgumentIsRematchedByStructure(t *testing.T) {
 	w.write("main/main.go", strings.Replace(wsBase, "lib.Sink(a)", "lib.Sink(a + \"!\")", 1))
 	got := w.resolve(bm, "./main")
 	r := got[sink]
-	if r.Status != report.StatusRematched || r.MatchBasis != "structural@1" {
+	if r.Status != report.StatusChanged || r.MatchBasis != "structural@2" {
 		t.Fatalf("sink: %+v", r)
 	}
 	if !strings.Contains(r.PreviousSnippet, "lib.Sink(a)") || !strings.Contains(r.Current.Snippet, `a + "!"`) {
@@ -212,7 +212,7 @@ func TestResolveEditedArgumentIsRematchedByStructure(t *testing.T) {
 	if len(r.Evidence) == 0 {
 		t.Error("a match on the structural key alone needs its evidence")
 	}
-	if got[finding].Status != report.StatusRematched || got[finding].Flow.Status != report.FlowPresent {
+	if got[finding].Status != report.StatusChanged || got[finding].Flow.Status != report.FlowPresent {
 		t.Errorf("finding: %+v flow %+v", got[finding], got[finding].Flow)
 	}
 }
@@ -229,11 +229,11 @@ func TestResolveInsertedCallIsFollowedByContent(t *testing.T) {
 	w.write("main/main.go", strings.Replace(wsBase, "\ta := lib.Source()\n", "\tlib.Sink(\"first\")\n\ta := lib.Source()\n", 1))
 	got := w.resolve(bm, "./main")
 	r := got[sink]
-	if r.Status != report.StatusRematched || r.MatchBasis != "content@1" {
+	if r.Status != report.StatusUnchanged || r.MatchBasis != "content@2" {
 		t.Fatalf("sink: %+v", r)
 	}
-	if r.Current.ID == sink {
-		t.Error("the ID should have changed with the position")
+	if r.Current.ID != sink {
+		t.Error("the ID is the call's own, and does not change with the calls before it")
 	}
 	if !strings.Contains(r.Current.Snippet, "lib.Sink(a)") {
 		t.Errorf("matched the wrong call: %q", r.Current.Snippet)

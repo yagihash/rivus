@@ -4,6 +4,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
+	"sort"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -46,6 +48,7 @@ func runQuery(args []string) error {
 	}
 	var rep *report.Report
 	var err error
+	var queryNotes []string
 	if *index != "" {
 		// The index is the answer's source: nothing is analysed, so the flags
 		// that steer an analysis, and the packages, have no effect. They are
@@ -62,7 +65,15 @@ func runQuery(args []string) error {
 		}
 		rep, err = report.Load(*index)
 	} else {
+		var reused []string
+		if q.Sink != "" {
+			o.onRules = func(r *model.Rules) { reused = dropShadowedQuerySink(r) }
+		}
 		rep, err = o.analyze(fs.Args(), adHocRules(q)...)
+		if err == nil && len(reused) > 0 {
+			queryNotes = append(queryNotes, "the symbol already has a sink rule ("+strings.Join(reused, ", ")+"): the query used that rule's sites, "+
+				"arguments and labels instead of adding a site of its own, so a source whose label the rule does not accept is not in the answer")
+		}
 	}
 	if err != nil {
 		return err
@@ -71,6 +82,7 @@ func runQuery(args []string) error {
 	if err != nil {
 		return err
 	}
+	res.Notes = append(res.Notes, queryNotes...)
 	if *index != "" && len(res.Matched) == 0 && (q.Sink != "" || q.Source != "") {
 		res.Notes = append(res.Notes, "the index holds no site of this symbol: an index answers only for the symbols that its rules name, "+
 			"so this is not \"nothing reaches it\". Query the source (without -index), or index again with a rule for the symbol")
@@ -91,13 +103,16 @@ func runQuery(args []string) error {
 	return incomplete(rep)
 }
 
+// queryCategory is the category of the sink that a sink query adds.
+const queryCategory = "query"
+
 // adHocRules lets a one-sided query name a symbol that no rule mentions: a
 // sink query makes the symbol a sink for any label, a source query makes
 // its result a source.
 func adHocRules(q report.Query) []*model.RuleSet {
 	rs := &model.RuleSet{Name: "query", Origin: "query"}
 	if q.Sink != "" {
-		rs.Sinks = append(rs.Sinks, model.Sink{Symbol: q.Sink, Category: "query"})
+		rs.Sinks = append(rs.Sinks, model.Sink{Symbol: q.Sink, Category: queryCategory})
 	}
 	if q.Source != "" {
 		rs.Sources = append(rs.Sources, model.Source{Kind: model.KindCallResult, Symbol: q.Source, Labels: []string{"queried"}})
@@ -153,4 +168,35 @@ func runResolve(args []string) error {
 		return nil
 	}
 	return incomplete(rep)
+}
+
+// dropShadowedQuerySink removes the sink that "query -sink" added for a symbol that a rule already makes a sink: the
+// call has the site of that rule, and a second one would make a second site and a second finding for the one call. It
+// returns the categories of the rules that are used instead.
+func dropShadowedQuerySink(rules *model.Rules) []string {
+	var used []string
+	for sym, sinks := range rules.Sinks {
+		var keep []model.Sink
+		var cats []string
+		for _, s := range sinks {
+			if s.Category == queryCategory {
+				continue
+			}
+			keep = append(keep, s)
+			if !slices.Contains(cats, s.Category) {
+				cats = append(cats, s.Category)
+			}
+		}
+		if len(keep) == 0 || len(keep) == len(sinks) {
+			continue
+		}
+		rules.Sinks[sym] = keep
+		for _, c := range cats {
+			if !slices.Contains(used, c) {
+				used = append(used, c)
+			}
+		}
+	}
+	sort.Strings(used)
+	return used
 }
