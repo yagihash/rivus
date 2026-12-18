@@ -2,6 +2,7 @@ package sites
 
 import (
 	"reflect"
+	"sort"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -28,6 +29,54 @@ type entryEnv struct {
 	writers map[string]bool
 	// lastHeader is the reading of the function that the last unless_header_set was asked about.
 	lastHeader *headerFn
+	// suppressed are the calls whose sink a condition took away, once for each call, category and condition.
+	suppressed map[suppressedAt]struct{}
+}
+
+type suppressedAt struct {
+	fn       ir.FuncID
+	pos      ir.Pos
+	category string
+	reason   string
+}
+
+// suppress records that the condition took the sink of the call away (e is nil when no rule has a condition, and then
+// nothing is taken away).
+func (e *entryEnv) suppress(fn *ir.Func, in ir.Instr, s model.Sink, reason string) {
+	if e == nil {
+		return
+	}
+	if e.suppressed == nil {
+		e.suppressed = map[suppressedAt]struct{}{}
+	}
+	e.suppressed[suppressedAt{fn.ID, in.Pos, s.Category, reason}] = struct{}{}
+}
+
+// suppressedCounts are the recorded sinks by language, category and condition.
+func (e *entryEnv) suppressedCounts() []Suppressed {
+	if e == nil || len(e.suppressed) == 0 {
+		return nil
+	}
+	type key struct{ lang, category, reason string }
+	n := map[key]int{}
+	for a := range e.suppressed {
+		n[key{string(ir.LangOf(a.fn)), a.category, a.reason}]++
+	}
+	out := make([]Suppressed, 0, len(n))
+	for k, c := range n {
+		out = append(out, Suppressed{k.lang, k.category, k.reason, c})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Lang != b.Lang {
+			return a.Lang < b.Lang
+		}
+		if a.Category != b.Category {
+			return a.Category < b.Category
+		}
+		return a.Reason < b.Reason
+	})
+	return out
 }
 
 // globalFact is what the functions say of a top-level variable.
