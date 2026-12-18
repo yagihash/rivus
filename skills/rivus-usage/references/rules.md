@@ -6,6 +6,7 @@ rivus は、標準ライブラリと一部のライブラリのルールを組�
 
 - `<解析するディレクトリ>/.rivus/rules/*.yaml`: フラグなしで読まれる(名前順。読んだ名前は標準エラーに出る。シンボリックリンクと通常でないファイルは断られる)。
 - `-rules file.yaml`: 足す(繰り返せる)。
+- `-rules builtin:名前`: rivus が同梱する pack(1 つのライブラリのモデル)を、依存になくても入れる(`builtin:go/gin` のように言語をつけると 1 つに絞れる)。依存にあるときは自動で入るので、普通は要らない。`-rules-exclude builtin:名前`: 自動で入る pack を外す。入った pack と、その版が pack の確かめた範囲の外かは、出力の `summary.packs`(`references/output.md`)。
 - `-no-project-rules`: `.rivus/rules/` を読まない。`-no-builtin-rules`: 組み込みを読まない。`-no-builtin-sources-sinks`: 組み込みの source と sink だけを外す(自分の source と sink だけで試すとき。ほかの節は読まれる)。
 - `-deterministic-only`: LLM が決めたルール(`origin: llm`)を使わない。
 - 読んだルールの一覧は、出力の `rules`。1 ファイルは 1 つの YAML 文書で、知らない欄はエラーになる。

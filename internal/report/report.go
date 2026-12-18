@@ -11,13 +11,14 @@ import (
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/packs"
 	"github.com/yagihash/rivus/internal/sites"
 	"github.com/yagihash/rivus/internal/taint"
 	"github.com/yagihash/rivus/internal/vcs"
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/15"
+const SchemaVersion = "rivus.result/16"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -258,6 +259,10 @@ type Summary struct {
 	// met nothing in the program: no function, call or type of it has the name they write. The rule finds nothing, and the result does not
 	// otherwise say so (the built-in rules are not listed). Sorted by file, role and name. Absent when none.
 	UnmatchedRules []UnmatchedRule `json:"unmatched_rules,omitempty"`
+	// Packs says which packs of rivus (the models of single libraries, loaded when the project depends on the library) the run loaded, at
+	// which versions of their libraries, whether a version is outside the range the rows were checked against, which ones were left out
+	// (-rules-exclude), and which manifests could not be read. Absent when there is nothing to say.
+	Packs *packs.Summary `json:"packs,omitempty"`
 }
 
 // UnmatchedRule is a rule that met nothing in the program (Summary.UnmatchedRules): the role (source, sink, sanitizer), the kind of a

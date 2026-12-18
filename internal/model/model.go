@@ -76,6 +76,8 @@ type RuleSet struct {
 	// dynamic call), whose receiver is not one of its arguments for the engine, is then given the positions
 	// the rule means: `from: args` is the receiver and the arguments.
 	SelfFirst bool `yaml:"self_first"`
+	// Pack, when set, says that this file is the model of one library, loaded when the project depends on it (pack.go).
+	Pack *Pack `yaml:"pack"`
 	// DefaultOrigin is the origin of the rules that do not say their own.
 	DefaultOrigin string `yaml:"origin"`
 	// The rules.

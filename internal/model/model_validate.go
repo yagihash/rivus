@@ -110,6 +110,9 @@ func (rs *RuleSet) validate() error {
 	if err := rs.validateVerified(); err != nil {
 		return err
 	}
+	if err := rs.validatePack(); err != nil {
+		return err
+	}
 	if err := rs.validateRejected(); err != nil {
 		return err
 	}
