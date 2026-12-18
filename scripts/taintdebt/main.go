@@ -189,6 +189,12 @@ func printLoosen(root string) error {
 	if err := json.Unmarshal(data, &entries); err != nil {
 		return fmt.Errorf("scripts/bench/loosen.json: %w", err)
 	}
+	// An entry with no file or lang would be counted under an empty key and hide a malformed entry: refuse it where it enters.
+	for i, e := range entries {
+		if e.File == "" || e.Lang == "" {
+			return fmt.Errorf("scripts/bench/loosen.json: entry %d has an empty file or lang", i)
+		}
+	}
 	kinds, files, langs := map[string]int{}, map[string]int{}, map[string]int{}
 	for _, e := range entries {
 		kind, _, _ := strings.Cut(e.File, "/")
