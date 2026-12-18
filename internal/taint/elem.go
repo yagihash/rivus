@@ -539,9 +539,10 @@ func elemHeld(p, rest string) (string, bool) {
 }
 
 // extendBy is the part of a read path (below the cell the element is in) that a Param element's path is made longer by. A whole element
-// (Elem.whole) holds all of what the parameter has below its path, in whatever shape: the steps that only say how a value is wrapped
-// (a pointer, an element, the payload of an enum: "*", "[]", "Some.0") are not the parameter's, so they are left out and a field that is
-// read below them still makes the path longer.
+// (Elem.whole) holds all of what the parameter has below its path, in whatever shape: the steps that the `?` operator adds when it wraps
+// the value in a ControlFlow (wrapperStep) are not the parameter's, so they are left out, and a field that is read below them still makes
+// the path longer. Other steps (a pointer, an element, the payload of an Option) stay: what a model that does not keep the shape took out of
+// them is still found at the path that the caller's cells have.
 func extendBy(e Elem, rest string) string {
 	if !e.whole || rest == "" {
 		return rest
@@ -557,19 +558,7 @@ func extendBy(e Elem, rest string) string {
 	return out
 }
 
-// wrapperStep says that a step of a path only wraps a value: a pointer ("*"), an element ("[]") or the payload of an enum (`Some.0`, `Ok.0`).
+// wrapperStep says that a step of a path only wraps a value: the payload of the ControlFlow that `?` makes of an Option or a Result.
 func wrapperStep(seg string) bool {
-	if seg == "*" || seg == "[]" {
-		return true
-	}
-	v, n, ok := strings.Cut(seg, ".")
-	if !ok || v == "" || v[0] < 'A' || v[0] > 'Z' || n == "" {
-		return false
-	}
-	for _, c := range n {
-		if c < '0' || c > '9' {
-			return false
-		}
-	}
-	return true
+	return seg == "Continue.0" || seg == "Break.0"
 }

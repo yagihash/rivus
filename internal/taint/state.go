@@ -435,6 +435,13 @@ func (s *state) add(l Loc, e Elem, w *why) {
 		}
 		return
 	}
+	if e.Kind == Param && !e.whole {
+		// the cell holds all of what the parameter has below the path already: the same element with its own shape adds nothing, and
+		// its reason (a call through the candidates of a dispatch, say) must not replace the one that put the whole element there
+		if _, ok := set[e.WithWhole()]; ok {
+			return
+		}
+	}
 	// The notes of the hop are made only when it is kept: an element that is there already (most of the
 	// additions, in a long run) needs none, and they do not change what is compared above (guards, where it
 	// came from).

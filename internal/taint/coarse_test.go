@@ -86,6 +86,7 @@ func elemSet(sum *Summary, cut bool) map[string]bool {
 		}
 		for _, oe := range o.Elems {
 			p, e := o.Path, oe.E
+			e.whole = false // a whole element covers the same element with its own shape (state.add): they are one here
 			if cut && o.Kind == OutParam && e.Kind == Param && int(e.Param) == o.Index && e.Mods() == "" {
 				continue // the parameter's own taint in itself: no flow
 			}
