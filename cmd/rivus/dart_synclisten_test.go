@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -74,11 +75,51 @@ func (g *syncListenGraph) edgesAt(line int, name string) int {
 	return len(ids)
 }
 
+// Several tests read the graph of the same case, so each case is extracted and analysed once for the run of the tests; the
+// graph (out, calls, lines) is only read. A run that failed is told to every test that wanted it.
+var syncListenShared struct {
+	mu   sync.Mutex
+	runs map[string]*syncListenRun
+}
+
+type syncListenRun struct {
+	once     sync.Once
+	g        *syncListenGraph
+	mismatch bool
+}
+
 func syncListenCalls(t *testing.T, name string) *syncListenGraph {
-	dart := os.Getenv("RIVUS_DART")
-	if dart == "" {
+	t.Helper()
+	if os.Getenv("RIVUS_DART") == "" {
 		skipOrFail(t, "RIVUS_DART")
 	}
+	syncListenShared.mu.Lock()
+	if syncListenShared.runs == nil {
+		syncListenShared.runs = map[string]*syncListenRun{}
+	}
+	r := syncListenShared.runs[name]
+	if r == nil {
+		r = &syncListenRun{}
+		syncListenShared.runs[name] = r
+	}
+	syncListenShared.mu.Unlock()
+	// a Fatal inside Do ends the first test's goroutine, and Do counts it as done, so g is set only when the run finished
+	r.once.Do(func() {
+		g, mismatch := syncListenExtract(t, name)
+		r.g, r.mismatch = g, mismatch
+	})
+	if r.g == nil {
+		t.Fatalf("the run of %s failed in the test that made it first", name)
+	}
+	if r.mismatch {
+		t.Errorf("the call graph depends on -numeric-taint")
+	}
+	return &syncListenGraph{t: t, out: r.g.out, calls: r.g.calls, lines: r.g.lines}
+}
+
+func syncListenExtract(t *testing.T, name string) (*syncListenGraph, bool) {
+	t.Helper()
+	dart := os.Getenv("RIVUS_DART")
 	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "dart", "cases", name))
 	if err != nil {
 		t.Fatal(err)
@@ -126,9 +167,7 @@ func syncListenCalls(t *testing.T, name string) *syncListenGraph {
 		}
 		outs = append(outs, runIn(t, binary, tmp, nil, "graph", "calls", "-graph", db))
 	}
-	if string(outs[0]) != string(outs[1]) {
-		t.Errorf("the call graph depends on -numeric-taint")
-	}
+	mismatch := string(outs[0]) != string(outs[1])
 	out := outs[0]
 	calls := parseCalls(t, out)
 
@@ -137,7 +176,7 @@ func syncListenCalls(t *testing.T, name string) *syncListenGraph {
 		t.Fatal(err)
 	}
 	lines := strings.Split(string(src), "\n")
-	return &syncListenGraph{t: t, out: out, calls: calls, lines: lines}
+	return &syncListenGraph{t: t, out: out, calls: calls, lines: lines}, mismatch
 }
 
 func TestDartGraphCallsSyncListen(t *testing.T) {

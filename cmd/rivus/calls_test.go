@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -130,19 +129,7 @@ func size(s []int) int { return len(s) }
 // and two runs give the same lines.
 func TestGraphCallsDart(t *testing.T) {
 	t.Parallel()
-	dart := os.Getenv("RIVUS_DART")
-	if dart == "" {
-		skipOrFail(t, "RIVUS_DART")
-	}
-	ensureDartSamplePub(t, dart)
-	extractor, _ := filepath.Abs("../../extractor/dart")
-	words := strings.Fields(dart)
-	cmd := exec.Command(words[0], append(words[1:], "run", "bin/rivus_dart.dart", "test/sample")...)
-	cmd.Dir = extractor
-	stream, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("the extractor failed: %v", err)
-	}
+	stream := dartSampleStream(t)
 	dir := t.TempDir()
 	irFile := filepath.Join(dir, "p.jsonl")
 	os.WriteFile(irFile, stream, 0o644)
