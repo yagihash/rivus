@@ -75,7 +75,8 @@ func checkSubcommand(command string, args []string, usage string, known ...strin
 }
 
 // exitIncomplete is the exit code of an analysis that did not finish (summary.incomplete): the whole-run time limit
-// (-timeout) was reached, or the summaries did not converge. The output is written in full before it: findings,
+// (-timeout) was reached, or the summaries did not converge, or a package was read and not built (a type error: the code in it
+// is not in the result), or a Dart project has no package_config.json (`dart pub get` was not run). The output is written in full before it: findings,
 // summary and stats are there, and they are a part of what a complete run would give. The other codes in use: 0 ok, 1 error,
 // 2 usage or a bad flag, 3 declined (exitDeclined), 130 interrupted. A new stop of the whole run (-max-memory) is another reason of
 // the same code (report.IncompleteReasons), not another code.

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -74,7 +75,8 @@ func TestDartPackageWithoutPackageConfigIsSaid(t *testing.T) {
 		cmd.Stderr = &se
 		out, err := cmd.Output()
 		lastStderr = se.String()
-		if err != nil {
+		var ee *exec.ExitError
+		if err != nil && !(errors.As(err, &ee) && ee.ExitCode() == exitIncomplete) { // a package that was not pub-got is an incomplete run
 			t.Fatalf("analyze: %v", err)
 		}
 		var r result
