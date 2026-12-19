@@ -6,6 +6,8 @@
     "hop_is_edge/return": 1,
     "same_calls": 31,
     "same_calls/interface": 31,
+    "structure_in_flow": 16,
+    "structure_in_flow/interface": 16,
     "traced_in_calls": 0
   },
   "go": {
@@ -14,6 +16,7 @@
     "hop_is_edge/call": 34,
     "hop_is_edge/return": 2,
     "same_calls": 0,
+    "structure_in_flow": 0,
     "traced_in_calls": 0
   }
 }
