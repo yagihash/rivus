@@ -266,6 +266,7 @@ func (e *Engine) Run() *Result {
 		}
 	}
 	st.Reanalyses = int(reanalyses.Load() + e.specRuns.Load())
+	st.SpecValueApplies = int(e.specValueApplies.Load())
 	st.DroppedGlobals = e.droppedGlobals()
 	e.identityStores.Range(func(_, _ any) bool { st.IdentityGlobalStores++; return true })
 	// the functions that changed in the last pass say what is not settled, and only a run that did not

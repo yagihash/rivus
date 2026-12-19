@@ -127,9 +127,12 @@ type Engine struct {
 	specMu sync.Mutex
 	// specRuns is how many times a function was analysed with the function values it was given (funcspec.go): counted in
 	// Stats.Reanalyses, so that the scale watch sees the work that grows with the number of callers.
-	specRuns  atomic.Int64
-	specs     map[string]*specEntry
-	specUsers map[*sg.Func]map[*sg.Func]bool
+	specRuns atomic.Int64
+	// specValueApplies is how many summaries a call of a function value applied inside an analysis with function values given
+	// (specCandidates): it grows with the number of callers, not with their square.
+	specValueApplies atomic.Int64
+	specs            map[string]*specEntry
+	specUsers        map[*sg.Func]map[*sg.Func]bool
 	// specKeyMu: one analysis of a key at a time (a key is a lock; see specOf)
 	specKeyMu sync.Map
 

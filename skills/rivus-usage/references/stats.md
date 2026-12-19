@@ -18,6 +18,7 @@ rivus analyze -rules rules.yaml -pass-stats -detail summary ./cases/hello
 | `load_dependent` | `true` なら、時計で止まった関数があり、結果がマシンの負荷に依る |
 | `timed_out` | `-timeout` で止まった |
 | `summary_elems`、`summary_steps`、`largest_summary`、`largest_summary_elems` | 関数の要約の大きさ(時間とメモリがどこに行くか) |
+| `spec_value_applies` | 関数値を渡して解き直した解析の中で、関数値の呼びが要約を適用した回数(呼び元の数に線形。仕事の量) |
 | `adds_total`、`adds_max_single_run`、`adds_max_function_total`、`adds_per_function` | 集合に入れた要素の数(仕事の量。マシンによらない) |
 | `findings_built`、`path_steps_total` | 組み立てた finding の数(`-categories` で絞る前)と、finding が保持した path の step の合計(マシンによらない) |
 | `ir_bytes`、`extractor_ms`、`read_ms` | Dart と Rust だけ。抽出器が書いた IR のバイト数、抽出器の時間、rivus が IR を decode した時間(抽出器の書き終わりを待った時間は含まない。時計。IR をディスクに置くと両者は重なり得る) |
