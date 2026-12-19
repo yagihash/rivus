@@ -263,7 +263,7 @@ func (e *Engine) Callers(target string, o Options) (*CallersResult, error) {
 	if n, err := e.db.NotFollowedCalls(); err != nil {
 		return nil, err
 	} else if n > 0 {
-		g.Hints = append(g.Hints, fmt.Sprintf("%d calls through an interface or a function value were not followed (graph calls lists them: \"unresolved\": \"implicit_callee_unknown\" with no callee): a caller through one of them is not in this answer"+e.flowAdvice(), n))
+		g.Hints = append(g.Hints, fmt.Sprintf("%d calls of the project through an interface or a function value were not followed (graph calls lists them: \"unresolved\": \"implicit_callee_unknown\" with no callee): a caller through one of them is not in this answer"+e.flowAdvice(), n))
 	}
 	e.refHints(g, &o, refsSeen, true)
 	if tg.Builtin > 0 {

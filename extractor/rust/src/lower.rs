@@ -2115,7 +2115,7 @@ impl<'a, 'tcx> Lower<'a, 'tcx> {
             // leaves the call out when there is none (`drop_of` is the mark, and it is removed there).
             if let TyKind::RigidTy(RigidTy::Adt(def, _)) = ty.kind() {
                 let krate = def.krate();
-                if !krate.is_local && !matches!(krate.name.as_str(), "std" | "core" | "alloc" | "proc_macro" | "test") {
+                if !krate.is_local && !crate::names::is_std_crate(&krate.name) {
                     let ptr = self.ref_place(place, pos);
                     let d = self.new_local("", None);
                     self.emit("call", &[d], &[ptr], pos, json!({"callee": {"kind": "dynamic", "symbol": "std::ops::Drop::drop", "drop_of": want}}));
@@ -2687,7 +2687,7 @@ pub fn definition_name(i: &Instance) -> Option<String> {
         return None;
     }
     let krate = i.def.krate();
-    if matches!(krate.name.as_str(), "std" | "core" | "alloc" | "proc_macro" | "test") {
+    if crate::names::is_std_crate(&krate.name) {
         return None;
     }
     Some(crate::names::def_name(&i.def))

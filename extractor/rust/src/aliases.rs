@@ -42,7 +42,7 @@ fn walk(tcx: TyCtxt<'_>, module: LocalDefId, path: String, seen: &mut HashSet<Lo
             continue;
         }
         let public = format!("{}::{}", path, child.ident);
-        if !matches!(tcx.crate_name(did.krate).as_str(), "std" | "core" | "alloc") {
+        if !crate::names::is_std_crate(tcx.crate_name(did.krate).as_str()) {
             let defined = crate::traitdef::def_path(tcx, did);
             if public != defined {
                 out.push((public.clone(), defined));

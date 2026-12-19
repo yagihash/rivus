@@ -31,7 +31,7 @@ rivus graph path -C . --from cases/hello.Direct --to lib.Sink
 
 target の書き方: 関数(`os/exec.Command`、`(*pkg.T).Method`。前を省ける: ほかに同じ終わりがなければ。複数あれば、答えが候補を並べる)、`file:line:col`(その位置の呼び出し)、`file:line`、`site:<id>`(`rivus sites` の場所)。
 
-動的な呼び出し(interface、関数値)と implicit の辺は `kind` と `candidates`(届きうる関数の数)を持つ。`kind: "implicit"` の辺(path の step や callers/callees に出る)を通る path の `certainty` は `certain` ではなく `uncertain`(候補が多ければ `hub`): 呼び出しが書いていない呼び先だから。path は、道が見つからないとき `not_exhaustive_because.unresolved_calls` に、追っていない呼び出しを(`not followed` つきで)挙げる。`callees` の `frontier` は止まった呼び出しごとに `reason` を持つ: `too_many_candidates`(候補が 3 個より多い)、`not_followed`(追っていない。ほかにも呼びうる)、`no_callee`(追ったが、呼び先が分からない)。`callers` は、追っていない呼び出しがあれば、それ経由の呼び元は答えにないと hint で言う。
+動的な呼び出し(interface、関数値)と implicit の辺は `kind` と `candidates`(届きうる関数の数)を持つ。`kind: "implicit"` の辺(path の step や callers/callees に出る)を通る path の `certainty` は `certain` ではなく `uncertain`(候補が多ければ `hub`): 呼び出しが書いていない呼び先だから。path は、道が見つからないとき `not_exhaustive_because.unresolved_calls` に、追っていない呼び出しを(`not followed` つきで)挙げる。`callees` の `frontier` は止まった呼び出しごとに `reason` を持つ: `too_many_candidates`(候補が 3 個より多い)、`not_followed`(追っていない。ほかにも呼びうる)、`no_callee`(追ったが、呼び先が分からない。候補 0 の `kind: interface` もここに出る: 「呼び先が無い」と「あるが分からない」は、この `reason` では分けられない)。`callers` は、追っていない呼び出しがあれば、それ経由の呼び元は答えにないと hint で言う。
 
 ## resolve: 前に見た場所を、今のコードで探す
 

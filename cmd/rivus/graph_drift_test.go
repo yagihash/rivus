@@ -53,7 +53,13 @@ func driftGo(t *testing.T, dir string, args ...string) *graphcheck.Result {
 	return res
 }
 
-var driftDartPub sync.Map // case dir -> *sync.Once
+// driftDartPub: case dir -> *driftPub. The result of `pub get` is kept with its Once, so a call that did not run it sees the failure of the one that did.
+var driftDartPub sync.Map
+
+type driftPub struct {
+	once sync.Once
+	err  error
+}
 
 // driftDart checks a Dart case of testdata/dart/cases (its rules.yaml, when it has one).
 func driftDart(t *testing.T, name string) *graphcheck.Result {
@@ -65,19 +71,19 @@ func driftDart(t *testing.T, name string) *graphcheck.Result {
 	dir := driftAbs(t, "testdata", "dart", "cases", name)
 	extractor := driftAbs(t, "extractor", "dart")
 	words := strings.Fields(dart)
-	once, _ := driftDartPub.LoadOrStore(dir, new(sync.Once))
-	var pubErr error
-	once.(*sync.Once).Do(func() {
+	pub, _ := driftDartPub.LoadOrStore(dir, new(driftPub))
+	p := pub.(*driftPub)
+	p.once.Do(func() {
 		if _, err := os.Stat(filepath.Join(dir, ".dart_tool", "package_config.json")); err != nil {
 			get := exec.Command(words[0], append(append([]string{}, words[1:]...), "pub", "get", "--offline")...)
 			get.Dir = dir
 			if out, err := get.CombinedOutput(); err != nil {
-				pubErr = fmt.Errorf("pub get: %v\n%s", err, out)
+				p.err = fmt.Errorf("pub get: %v\n%s", err, out)
 			}
 		}
 	})
-	if pubErr != nil {
-		t.Fatal(pubErr)
+	if p.err != nil {
+		t.Fatal(p.err)
 	}
 	args := []string{"-lang", "dart"}
 	if _, err := os.Stat(filepath.Join(dir, "rules.yaml")); err == nil {
