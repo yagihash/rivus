@@ -53,6 +53,9 @@ func (s *Source) checkFields(what string) error {
 	if s.Kind != KindParamType {
 		has("siblings", s.Siblings)
 	}
+	if s.Kind != KindParamType || !s.Siblings {
+		has("siblings_func", s.SiblingsFunc != "")
+	}
 	switch s.Kind {
 	case KindCallbackParam:
 		has("type", s.Type != "")
