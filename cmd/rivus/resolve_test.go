@@ -541,8 +541,9 @@ propagators:
 const wsRender = `package main
 
 import (
-	"html"
 	"net/http"
+
+	"example.com/tmp/esc"
 )
 
 type config struct{ AllowHTML bool }
@@ -551,7 +552,7 @@ var cfg config
 
 func render(s string, escape bool) string {
 	if escape {
-		return html.EscapeString(s)
+		return esc.HTML(s)
 	}
 	return s
 }
@@ -567,7 +568,10 @@ func TestConditionalNodeInTheBriefsExample(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	w.write("main/main.go", wsRender)
-	w.write("rules.yaml", "ruleset: empty\n")
+	// the built-in html.EscapeString claims no category (it is safe in some places of the HTML only): the sanitizer here is the
+	// project's own, which says that it neutralises xss, and that is what makes the branch a conditional node
+	w.write("esc/esc.go", "package esc\n\nfunc HTML(s string) string { return s }\n")
+	w.write("rules.yaml", "ruleset: mine\nsanitizers:\n  - symbol: example.com/tmp/esc.HTML\n    drops: [user_input]\n    adds: [escaped_for_html]\n    neutralises: [xss]\n")
 
 	var rep report.Report
 	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
@@ -587,7 +591,7 @@ func TestConditionalNodeInTheBriefsExample(t *testing.T) {
 			n.DerivedFrom != "parameter 1 (escape bool)" {
 			t.Errorf("node = %+v", n)
 		}
-		if n.Outcomes["escape == true"] != "sanitized by html.EscapeString" || n.Outcomes["escape == false"] != "tainted (passthrough)" {
+		if n.Outcomes["escape == true"] != "sanitized by example.com/tmp/esc.HTML" || n.Outcomes["escape == false"] != "tainted (passthrough)" {
 			t.Errorf("outcomes = %+v", n.Outcomes)
 		}
 		if n.CallSiteArgument != "render(bio, cfg.AllowHTML)" || n.Argument != "cfg.AllowHTML" || n.Resolved {
@@ -598,7 +602,7 @@ func TestConditionalNodeInTheBriefsExample(t *testing.T) {
 			p.Unresolved[0].AttributableTo != "target" {
 			t.Errorf("provenance = %+v", p)
 		}
-		if !strings.Contains(n.FunctionSource, "html.EscapeString") {
+		if !strings.Contains(n.FunctionSource, "esc.HTML") {
 			t.Errorf("the function source is part of the facts: %q", n.FunctionSource)
 		}
 	}

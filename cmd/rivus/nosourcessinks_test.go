@@ -52,7 +52,7 @@ func Command() {
 	exec.Command(a)
 }
 
-// html.EscapeString (a built-in sanitizers row) neutralises xss
+// html.EscapeString (a built-in sanitizers row) is safe in some places of the HTML only: it reaches the xss sink, with a note
 func Escaped() {
 	a := lib.Source()
 	lib.XSS(html.EscapeString(a))
@@ -104,18 +104,33 @@ func TestNoBuiltinSourcesSinks(t *testing.T) {
 
 	rep := ssAnalyze(t, w, "-no-builtin-sources-sinks")
 	got := ssSinks(rep)
-	if len(rep.Findings) != 1 || got["example.com/tmp/lib.Sink"] != 1 {
-		t.Fatalf("want one finding, at the sink of the user (through filepath.Join): %v", got)
+	if len(rep.Findings) != 2 || got["example.com/tmp/lib.Sink"] != 1 || got["example.com/tmp/lib.XSS"] != 1 {
+		t.Fatalf("want two findings, at the sink of the user (through filepath.Join) and at the xss sink (through html.EscapeString): %v", got)
 	}
-	if f := rep.Findings[0]; f.Source.Symbol != "example.com/tmp/lib.Source" {
-		t.Errorf("source %q", f.Source.Symbol)
+	for _, f := range rep.Findings {
+		if f.Source.Symbol != "example.com/tmp/lib.Source" {
+			t.Errorf("source %q", f.Source.Symbol)
+		}
 	}
 	if got["os/exec.Command"] != 0 {
 		t.Errorf("a built-in sink is still found: %v", got)
 	}
-	// the sanitizers row of the built-in models works on the sink of the user: none at lib.XSS
-	if got["example.com/tmp/lib.XSS"] != 0 {
-		t.Errorf("html.EscapeString does not neutralise xss: %v", got)
+	// the sanitizers row of the built-in models works on the sink of the user: the finding at lib.XSS has its note
+	for _, f := range rep.Findings {
+		if f.Sink.Symbol != "example.com/tmp/lib.XSS" {
+			continue
+		}
+		var noted bool
+		for _, p := range f.Paths {
+			for _, st := range p.StepList() {
+				for _, n := range st.Notes {
+					noted = noted || n.Kind == "context_dependent_sanitizer"
+				}
+			}
+		}
+		if !noted {
+			t.Errorf("the finding at lib.XSS (through html.EscapeString) has no context_dependent_sanitizer note")
+		}
 	}
 	// the built-in rule sets are named as read without sources and sinks
 	var marked int
