@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// fakeRivus writes a `rivus` that prints out whatever it is asked to, and records the -rules file it was given.
+// fakeRivus writes a `rivus` that prints out the given text, whatever it is asked to.
 func fakeRivus(t *testing.T, out string) string {
 	t.Helper()
 	dir := t.TempDir()
