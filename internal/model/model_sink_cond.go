@@ -32,8 +32,9 @@ func (c *ArgValueCond) ValueMatches(v string) bool {
 // something else that may write the headers (a call that is given the object) is not read: the sink stays.
 //
 // Seal (optional) is the method that sends the headers as they are now and fixes them (`WriteHeader`). A call of it
-// after the Set changes nothing in the headers (a later change of the header map no longer reaches the response, and
-// the Set is already in what was sent), so it does not stand in the way, as long as the Set runs before it on every
+// after the Set changes nothing in the headers: the Set is already in what was sent, and a later change of the header
+// map no longer reaches the response (a 1xx status does not fix them, but a later Set is read as a touch of its own, so
+// that case stays right), so it does not stand in the way, as long as the Set runs before it on every
 // path to the sink (the Set dominates the sink and no Seal is before the Set). A call of it before the Set, or on a path
 // that the Set does not come before, makes the Set useless: it stands in the way like any other call.
 type HeaderSetCond struct {

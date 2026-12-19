@@ -256,6 +256,8 @@ func writeErrHelper(w http.ResponseWriter, desc string) {
 	w.Write(b)
 }
 
+func writeErrCaller(w http.ResponseWriter, r *http.Request) { writeErrHelper(w, q(r)) }
+
 func writeHeaderBetweenCond(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if r.URL.Path == "/x" {

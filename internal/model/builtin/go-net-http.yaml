@@ -94,10 +94,9 @@ sinks:
   # XSS: only data that has not been HTML-escaped.
   # A response whose Content-Type was set to a constant that a browser does not run as HTML (`unless_header_set`) is not a place for
   # xss: JSON, text/plain, text/csv, octet-stream, a raster image. It is read only when `w.Header().Set("Content-Type", <constant>)` is
-  # in the same function, on every path before the write, with no call that is given `w` (another function) between the two,
-  # and no WriteHeader before the Set (`seal`: a WriteHeader after the Set sends the headers as set, so it does not change the type; one
-  # before it makes the Set useless)
-  # or before the Set. net/http does not give a Content-Type of its own to a body that has none (it guesses from the bytes: `<html>`
+  # in the same function, on every path before the write, with no call that is given `w` (another function) between the two or
+  # before the Set, and no WriteHeader before the Set (`seal`: a WriteHeader after the Set sends the headers as set, so it does not
+  # change the type; one before it makes the Set useless). net/http does not give a Content-Type of its own to a body that has none (it guesses from the bytes: `<html>`
   # becomes text/html), so a write without such a Set is a sink as before, and so are text/html, image/svg+xml, xml, an unknown type, a
   # value that is not a constant, a Set under a condition or in another function. The other writers below carry the same condition.
   - symbol: (net/http.ResponseWriter).Write
