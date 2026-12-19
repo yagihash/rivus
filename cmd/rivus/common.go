@@ -22,6 +22,7 @@ import (
 	"github.com/yagihash/rivus/internal/irspill"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/packs"
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/taint"
 	"github.com/yagihash/rivus/internal/vcs"
@@ -40,9 +41,12 @@ type common struct {
 	session *gossa.Session
 	// dirSet is whether -C was given. The IR of -ir does not come from the
 	// current directory, so the directory names no revision unless it is asked.
-	dirSet    bool
-	rules     multiFlag
-	noBuiltin bool
+	dirSet bool
+	// rules are the -rules values: rule files, and `builtin:NAME` for a pack (ruleFiles and packRefs split them).
+	rules multiFlag
+	// rulesExclude are the packs that are not loaded (`builtin:NAME`).
+	rulesExclude multiFlag
+	noBuiltin    bool
 	// noBuiltinSS leaves out the sources and the sinks of the built-in rules; the other sections (propagators, sanitizers and
 	// so on) are read. -no-builtin-rules, which leaves out all of them, wins.
 	noBuiltinSS bool
@@ -69,6 +73,10 @@ type common struct {
 	dropAfterRead bool
 	// extractorBodyReplaced are the packages the extractors of Dart and Rust are told not to read (loadLangs sets it).
 	extractorBodyReplaced []string
+	// allPacks loads every pack, whatever the dependencies say (`models versions` lists the records of all of them).
+	allPacks bool
+	// packSummary is what loadRules decided about the packs (nil: nothing to say); summary.packs of the result.
+	packSummary *packs.Summary
 	// declIgnored is how many declarations readDeclared left out (loadRules sets it).
 	declIgnored int
 	// extractor, if set, makes the IR of the Go code in place of goir.Extract (a test sets it: extractor.go). No flag.
@@ -86,6 +94,7 @@ func (c *common) register(fs *flag.FlagSet) {
 		return nil
 	})
 	fs.Var(&c.rules, "rules", "additional rule file (repeatable)")
+	fs.Var(&c.rulesExclude, "rules-exclude", "builtin:NAME: do not load this pack, which rivus loads when the project depends on its library (repeatable). `-rules builtin:NAME` loads a pack even when the project does not")
 	fs.BoolVar(&c.noBuiltin, "no-builtin-rules", false, "do not load the built-in rules")
 	fs.BoolVar(&c.noBuiltinSS, "no-builtin-sources-sinks", false, "do not load the sources and the sinks of the built-in rules, so that only the ones of your own rule files are checked; the other sections of the built-in rules (propagators, sanitizers and so on) are still read. Without the sinks, -categories knows only the categories of your sinks; the built-in sanitizers drop the labels of the built-in sources (user_input and so on), so a source of yours with another label needs a sanitizer of yours. -no-builtin-rules, if given too, wins")
 	fs.BoolVar(&c.noProject, "no-project-rules", false, "do not load the rules found in <dir>/.rivus/rules/*.yaml")
@@ -98,7 +107,7 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.IntVar(&c.depLimit, "dep-depth", 0, "Go: do not read the body of a dependency that is N imports or more away from the project (the packages of the main module are at 0, what they import at 1); the models stand for them, as with -body-replaced, and a call into them is the model's row or unmodeled_library_call. A big dependency tree is read in seconds, with less memory, and the paths that go deeper than N are not followed. 0 (the default) reads every body. The standard library is never read. It is in summary.body_replaced_packages")
 	fs.BoolVar(&c.dropAfterRead, "drop-after-read", false, "read the packages that are declared as the extractors do without the declaration, and leave their functions out of the program afterwards (the result is the same as when the extractor does not read them; it takes more time and memory; to compare the two) (development)")
 	fs.BoolVar(&c.readDeclared, "read-declared-bodies", false, "read the body of the packages that the rule files and -body-replaced declare, as if there were no declaration: to compare the result with the one that leaves them out (summary.body_replaced_ignored says how many were left out)")
-	usual(fs, "C", "rules", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "allow-deps-under", "dep-dir", "deterministic-only", "body-replaced", "dep-depth", "read-declared-bodies")
+	usual(fs, "C", "rules", "rules-exclude", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "allow-deps-under", "dep-dir", "deterministic-only", "body-replaced", "dep-depth", "read-declared-bodies")
 	diagnostic(fs, "drop-after-read")
 	stop := "stops a function that is on by default"
 	for _, n := range []string{"no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "no-deps", "deterministic-only"} {
@@ -110,6 +119,60 @@ func (c *common) register(fs *flag.FlagSet) {
 	describe(fs, "read-declared-bodies", flagInfo{Not: "a way to try: reads what the declaration leaves out, to compare"})
 	kind(fs, "dir", "C", "allow-deps-under", "dep-dir")
 	kind(fs, "file", "rules")
+}
+
+// ruleFiles are the -rules values that are files; packRefs are the ones that name a pack (`builtin:gin`).
+func (c *common) ruleFiles() []string {
+	var out []string
+	for _, r := range c.rules {
+		if !packs.IsRef(r) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func (c *common) packRefs() []string {
+	var out []string
+	for _, r := range c.rules {
+		if packs.IsRef(r) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// selectPacks decides which packs this run loads, from the flags and the manifests of -C.
+func (c *common) selectPacks() (*packs.Selection, error) {
+	all, err := packs.Load()
+	if err != nil {
+		return nil, err
+	}
+	include := c.packRefs()
+	if c.allPacks {
+		for _, p := range all {
+			include = append(include, packs.Prefix+p.Pack.Ref())
+		}
+	}
+	return packs.Select(all, packs.Request{Auto: !c.noBuiltin, Include: include, Exclude: c.rulesExclude, Dir: c.dir, Dev: c.tests})
+}
+
+// loadPacks sets packSummary and returns the packs' rule sets, which come after the engine's built-in ones, as the models that come
+// from outside do.
+func (c *common) loadPacks() ([]*model.RuleSet, error) {
+	c.packSummary = nil
+	sel, err := c.selectPacks()
+	if err != nil {
+		return nil, err
+	}
+	c.packSummary = sel.Summary
+	sets := sel.Sets
+	if c.noBuiltinSS {
+		for i, rs := range sets {
+			sets[i] = rs.WithoutSourcesSinks()
+		}
+	}
+	return sets, nil
 }
 
 // projectRuleFiles lists the rule files the analysed directory brings: <dir>/.rivus/rules/*.yaml, in name order.
@@ -148,10 +211,15 @@ func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
 		}
 		sets = append(sets, b...)
 	}
+	packSets, err := c.loadPacks()
+	if err != nil {
+		return nil, err
+	}
+	sets = append(sets, packSets...)
 	// The rules of the project: the sources, sinks and sanitizers of its own
 	// code, and the models of the libraries it uses that the built-in ones do
 	// not cover. They live with the code and are read without a flag.
-	paths := append([]string(nil), c.rules...)
+	paths := c.ruleFiles()
 	project := map[string]bool{}
 	if !c.noProject {
 		found, err := c.projectRuleFiles()

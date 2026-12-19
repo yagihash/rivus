@@ -20,6 +20,7 @@ import (
 
 	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/packs"
 )
 
 // The source hash of a graph file (4). It is made of what
@@ -191,9 +192,28 @@ func (k *keyCtx) compute() (*keyResult, error) {
 		}
 		ruleFiles = append(ruleFiles, found...)
 	}
-	for _, f := range o.rules {
-		ruleFiles = append(ruleFiles, f)
+	ruleFiles = append(ruleFiles, o.ruleFiles()...)
+	// the packs ship in the binary: what is in them, and which of them the flags name
+	ph, err := packs.Hash()
+	if err != nil {
+		return nil, err
 	}
+	cfg["rules.packs"] = ph
+	// the packs this run loads (the dependencies decide: a change of go.mod can change them)
+	sel, err := o.selectPacks()
+	if err != nil {
+		return nil, err
+	}
+	var loaded []string
+	if sel.Summary != nil {
+		for _, l := range sel.Summary.Loaded {
+			loaded = append(loaded, l.Pack+" "+l.How)
+		}
+		for _, e := range sel.Summary.Excluded {
+			loaded = append(loaded, e+" excluded")
+		}
+	}
+	cfg["rules.packs.loaded"] = strings.Join(loaded, "\n")
 	var names []string
 	for _, f := range ruleFiles {
 		abs, err := realAbs(f)

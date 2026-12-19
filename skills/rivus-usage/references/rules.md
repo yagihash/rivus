@@ -6,6 +6,7 @@ rivus は、標準ライブラリと一部のライブラリのルールを組�
 
 - `<解析するディレクトリ>/.rivus/rules/*.yaml`: フラグなしで読まれる(名前順。読んだ名前は標準エラーに出る。シンボリックリンクと通常でないファイルは断られる)。
 - `-rules file.yaml`: 足す(繰り返せる)。
+- `-rules builtin:名前`: rivus が同梱する pack(1 つのライブラリのモデル)を、依存になくても入れる(`builtin:go/gin` のように言語をつけると 1 つに絞れる)。依存にあるときは自動で入るので、普通は要らない。`-rules-exclude builtin:名前`: 自動で入る pack を外す。入った pack と、その版が pack の確かめた範囲の外かは、出力の `summary.packs`(`references/output.md`)。
 - `-no-project-rules`: `.rivus/rules/` を読まない。`-no-builtin-rules`: 組み込みを読まない。`-no-builtin-sources-sinks`: 組み込みの source と sink だけを外す(自分の source と sink だけで試すとき。ほかの節は読まれる)。
 - `-deterministic-only`: LLM が決めたルール(`origin: llm`)を使わない。
 - 読んだルールの一覧は、出力の `rules`。1 ファイルは 1 つの YAML 文書で、知らない欄はエラーになる。
@@ -33,6 +34,13 @@ sources:
   # この型の値を受け取る関数の引数は、どれも source
   - kind: param_type
     type: "*net/http.Request"
+    labels: [user_input]
+  # siblings: true は、その型を取る関数の String 引数も source にする(dart_frog の onRequest(RequestContext, String id) の path 引数)。
+  # siblings_func で、足す関数をシンボルの pattern(* は任意の文字列)で絞る。kind: param_type だけが取る
+  - kind: param_type
+    type: "package:dart_frog/src/_internal.dart#RequestContext"
+    siblings: true
+    siblings_func: "*/routes/*#onRequest"
     labels: [user_input]
   # この型のフィールドは、どれも source
   - kind: field

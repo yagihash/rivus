@@ -22,7 +22,7 @@ func TestDartFrog(t *testing.T) {
 			}
 		}
 	}
-	if len(want) < 15 {
+	if len(want) < 12 {
 		t.Fatalf("read %d functions of the fixture: %v", len(want), want)
 	}
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
@@ -30,6 +30,7 @@ func TestDartFrog(t *testing.T) {
 		got := map[string]bool{}
 		routes := map[string]bool{}
 		sqlRoutes := map[string]bool{}
+		twice := 0
 		for _, f := range rep.Findings {
 			if f.Category == "sql_injection" {
 				i := strings.Index(f.Sink.Func, "/routes/")
@@ -43,6 +44,9 @@ func TestDartFrog(t *testing.T) {
 			if strings.Contains(f.Sink.Func, "/routes/") {
 				routes[f.Sink.Func[strings.Index(f.Sink.Func, "/routes/"):strings.LastIndex(f.Sink.Func, "#")]] = true
 			}
+			if strings.Contains(f.Sink.Func, "/routes/twice.dart#") {
+				twice++
+			}
 			got[f.Sink.Func[strings.LastIndex(f.Sink.Func, "#")+1:]] = true
 		}
 		for name, q := range want {
@@ -53,10 +57,13 @@ func TestDartFrog(t *testing.T) {
 				t.Errorf("%v: %s: finding = %v, want %v", flags, name, got[name], q)
 			}
 		}
-		for _, r := range []string{"/routes/index.dart", "/routes/items/%5Bid%5D.dart"} {
+		for _, r := range []string{"/routes/index.dart", "/routes/items/%5Bid%5D.dart", "/routes/pair/%5Ba%5D/%5Bb%5D.dart", "/routes/twice.dart"} {
 			if !routes[r] {
 				t.Errorf("%v: the route %s has no finding: %v", flags, r, routes)
 			}
+		}
+		if twice != 1 {
+			t.Errorf("%v: routes/twice.dart (two parameters of the context type) has %d findings, want 1", flags, twice)
 		}
 		// the statement of routes/search.dart is built from the query; routes/users/[id].dart binds a parameter and has a number
 		// (under -numeric-taint the number is a finding too, as for the functions of lib/cases.dart)

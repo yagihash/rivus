@@ -20,8 +20,6 @@ Future<Response> formQ(RequestContext context) async {
 
 Response bytesQ(RequestContext context) => Response.bytes(body: utf8.encode(context.request.uri.queryParameters['q']!));
 Response redirectQ(RequestContext context) => Response.movedPermanently(location: context.request.uri.queryParameters['next']!);
-Response pathQ(RequestContext context, String id) => Response(body: '<p>$id</p>');
-Response pathTwoQ(RequestContext context, String a, String b) => Response(body: a + b);
 
 // no finding: Response.json says its own Content-Type, and a body that says a Content-Type that is not HTML
 Response jsonResponse(RequestContext context) => Response.json(body: {'q': context.request.uri.queryParameters['q']});
@@ -30,6 +28,7 @@ Response jsonHeader(RequestContext context) =>
 // no finding: nothing from the request reaches the body, and a number (-numeric-taint) is not text that a browser runs
 Response constant(RequestContext context) => Response(body: '<p>hello</p>');
 Response number(RequestContext context) => Response(body: '${int.parse(context.request.uri.queryParameters['n']!)}');
-Response numberPath(RequestContext context, String id) => Response(body: '${int.parse(id)}');
+// the String parameters that come with the context are the path of a route (routes/), not those of a helper that is given the context
+Response helperPath(RequestContext context, String id) => Response(body: '<p>$id</p>');
 // a function that does not take the context does not get a source from its String parameter
 Response notAHandler(String id) => Response(body: id);
