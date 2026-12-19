@@ -29,13 +29,19 @@ func (c *ArgValueCond) ValueMatches(v string) bool {
 // on the object and returns the header map (`(net/http.ResponseWriter).Header`); Set is the symbol of the method
 // that is called on that map with the key at position 0 and the value at position 1 (`(net/http.Header).Set`).
 // A header that is set in another function, under a condition, from a value that is not a constant, or after
-// something else that may write the headers (a call that is given the object, `WriteHeader`) is not read: the sink
-// stays.
+// something else that may write the headers (a call that is given the object) is not read: the sink stays.
+//
+// Seal (optional) is the method that sends the headers as they are now and fixes them (`WriteHeader`). A call of it
+// after the Set changes nothing in the headers (a later change of the header map no longer reaches the response, and
+// the Set is already in what was sent), so it does not stand in the way, as long as the Set runs before it on every
+// path to the sink (the Set dominates the sink and no Seal is before the Set). A call of it before the Set, or on a path
+// that the Set does not come before, makes the Set useless: it stands in the way like any other call.
 type HeaderSetCond struct {
 	Recv       bool     `yaml:"recv"`
 	Arg        *int     `yaml:"arg"`
 	Via        string   `yaml:"via"`
 	Set        string   `yaml:"set"`
+	Seal       string   `yaml:"seal"`
 	Key        string   `yaml:"key"`
 	IgnoreCase bool     `yaml:"ignore_case"`
 	MediaType  bool     `yaml:"media_type"`

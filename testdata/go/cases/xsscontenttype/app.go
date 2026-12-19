@@ -240,9 +240,43 @@ func htmlInBranchAfterJSONQ(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(q(r)))
 }
 
-func writeHeaderBetweenQ(w http.ResponseWriter, r *http.Request) {
+// WriteHeader after the Set sends the headers as they are: the Content-Type stays
+func writeHeaderBetween(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
+	w.Write([]byte(q(r)))
+}
+
+func writeErrHelper(w http.ResponseWriter, desc string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	b, _ := json.Marshal(struct {
+		D string `json:"d"`
+	}{desc})
+	w.Write(b)
+}
+
+func writeHeaderBetweenCond(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.URL.Path == "/x" {
+		w.WriteHeader(http.StatusTeapot)
+	}
+	w.Write([]byte(q(r)))
+}
+
+// a Set after WriteHeader does not take effect, and a second Set may change the type: the sink stays
+func writeHeaderThenResetQ(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	w.Header().Set("Content-Type", "text/html")
+	w.Write([]byte(q(r)))
+}
+
+func writeHeaderOnOnePathBeforeQ(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/x" {
+		w.WriteHeader(http.StatusOK)
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.Write([]byte(q(r)))
 }
 
