@@ -30,3 +30,33 @@ func TestModelsVersionsListsTheRecords(t *testing.T) {
 		t.Fatalf("the record of the gin pack is not listed: %+v", got)
 	}
 }
+
+// `-rules builtin:NAME` names a pack that `models versions` lists anyway (it loads every pack): naming it is not refused, and its
+// records are not listed twice.
+func TestModelsVersionsBuiltinRefOverlapIsAccepted(t *testing.T) {
+	t.Parallel()
+	type list struct {
+		V []struct{ Package, Source string } `json:"verified_versions"`
+	}
+	count := func(l list) int {
+		n := 0
+		for _, v := range l.V {
+			if v.Package == "github.com/gin-gonic/gin" {
+				n++
+			}
+		}
+		return n
+	}
+	var plain, named list
+	rivusJSON(t, &plain, "models", "versions")
+	rivusJSON(t, &named, "models", "versions", "-rules", "builtin:gin")
+	if count(plain) == 0 || count(named) != count(plain) || len(named.V) != len(plain.V) {
+		t.Fatalf("plain %d records (gin %d), with builtin:gin %d (gin %d)", len(plain.V), count(plain), len(named.V), count(named))
+	}
+	// without the built-in rules a named pack is still loaded, and only it
+	var only list
+	rivusJSON(t, &only, "models", "versions", "-no-builtin-rules", "-rules", "builtin:gin")
+	if count(only) != 1 || len(only.V) != count(only) {
+		t.Fatalf("-no-builtin-rules -rules builtin:gin: %+v", only)
+	}
+}
