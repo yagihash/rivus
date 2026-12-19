@@ -17,6 +17,10 @@ const (
 	// FlowSameCalls: the graph of "rivus index -taint" (the flow layer) and the one of "rivus analyze -graph" have the same calls. Both are
 	// written from what the analysis followed, so any difference is a second answer to the same question.
 	FlowSameCalls = "flow_same_calls"
+	// StructureInFlow: a callee that the structure-only graph names at a call is a callee of that call in the graph with the flow layer. The
+	// structure layer may say less (it did not follow the call), never a function that the flow layer does not reach there: that would be
+	// two answers to the same question (in Go the structure layer resolves function values by itself, in valuecalls).
+	StructureInFlow = "structure_in_flow"
 )
 
 // Call is one line of "rivus graph calls".
@@ -193,6 +197,29 @@ func sameCalls(invariant string, notFollowedOK bool, index, analyze *Graph) []Vi
 	return out
 }
 
+// StructureInFlowViolations lists the call sites where the structure-only graph names a callee that the graph with the flow layer does not
+// have at the same call. The shape is the kind of the call.
+func StructureInFlowViolations(index, analyze *Graph) []Violation {
+	ix, an := index.states(), analyze.states()
+	var out []Violation
+	for k, i := range ix {
+		a := an[k]
+		have := map[string]bool{}
+		if a != nil {
+			for _, c := range a.callees {
+				have[c] = true
+			}
+		}
+		for _, c := range i.callees {
+			if !have[c] {
+				out = append(out, Violation{StructureInFlow, i.kind, k + ": only the structure layer has " + c})
+			}
+		}
+	}
+	sortViolations(out)
+	return out
+}
+
 // Step is a step of the path of a finding.
 type Step struct {
 	Func string `json:"func"`
@@ -311,7 +338,7 @@ type Counts map[string]int
 
 // Count tallies violations: the key "invariant" holds the total, "invariant/shape" the shape's.
 func Count(vs []Violation) Counts {
-	c := Counts{SameCalls: 0, HopIsEdge: 0, TracedInCalls: 0, FlowSameCalls: 0}
+	c := Counts{SameCalls: 0, HopIsEdge: 0, TracedInCalls: 0, FlowSameCalls: 0, StructureInFlow: 0}
 	for _, v := range vs {
 		c[v.Invariant]++
 		c[v.Invariant+"/"+v.Shape]++

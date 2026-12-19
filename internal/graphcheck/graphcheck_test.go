@@ -41,6 +41,19 @@ func TestSameCalls(t *testing.T) {
 	}
 }
 
+func TestStructureInFlow(t *testing.T) {
+	if vs := StructureInFlowViolations(graph(t, static, unres), graph(t, static, valued)); len(vs) != 0 {
+		t.Errorf("the structure layer says less: %v", vs)
+	}
+	if vs := StructureInFlowViolations(graph(t, static, valued), graph(t, static, valued)); len(vs) != 0 {
+		t.Errorf("equal: %v", vs)
+	}
+	vs := StructureInFlowViolations(graph(t, static, valued), graph(t, static, unres))
+	if len(vs) != 1 || vs[0].Invariant != StructureInFlow || vs[0].Shape != "value" {
+		t.Errorf("a callee that only the structure layer names: %v", vs)
+	}
+}
+
 func TestHopViolations(t *testing.T) {
 	doc := `{"findings":[{"paths":[{"steps":[
 		{"func":"p.A","desc":"source: x"},
