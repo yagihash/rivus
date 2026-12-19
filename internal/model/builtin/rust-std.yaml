@@ -563,6 +563,8 @@ propagators:
     flows: [{from: args, to: result}, {from: arg1, to: arg0}]
   - symbol: std::mem::take
     flows: [{from: args, to: result}]
+  # swap exchanges the two places: each one gets what the other held. The model says it as the sum of both directions (each place
+  # holds what both held), which is more than the exchange: it keeps no track of which value ends up where.
   - symbol: std::mem::swap
     flows: [{from: arg0, to: arg1}, {from: arg1, to: arg0}]
   - symbol: std::mem::transmute

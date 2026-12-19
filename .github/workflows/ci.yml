@@ -67,6 +67,7 @@ jobs:
       bench_default_groups: ${{ steps.bench.outputs.bench_default_groups }}
       bench_flow_default: ${{ steps.bench.outputs.bench_flow_default }}
       bench_combos: ${{ steps.bench.outputs.bench_combos }}
+      bench_drift: ${{ steps.bench.outputs.bench_drift }}
       script_tests: ${{ steps.bench.outputs.script_tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -852,6 +853,12 @@ jobs:
         run: scripts/ci/bench-combos-measure.sh bench-out/combos # one run per direction of matrix.dirs, into bench-out/combos-<dir>
         env:
           BENCH_COMBOS_DIRS: ${{ matrix.dirs }}
+      # The drift of `rivus index` and `rivus analyze -graph` over the whole of rivus-bench against scripts/bench/drift/bench.json (one job of each language: the one with `flow`). In a pull request
+      # only when it changes the core, the graph, the extractors or this check (bench_drift of scripts/ci/bench-langs.sh); a push to main always. A count above the record fails.
+      - name: Check the drift of index and analyze
+        id: drift
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.flow && needs.changes.outputs.bench_drift == 'true' }}
+        run: scripts/ci/bench-drift.sh
       - name: Measure the small cells
         id: small
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.small }}
