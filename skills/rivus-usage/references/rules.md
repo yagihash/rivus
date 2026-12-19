@@ -27,8 +27,8 @@ pack は、1 つのライブラリのモデル(source・sink・propagator など
 
 - 自動: 読んだプログラムがライブラリを使っていれば、その pack が入る。使うとは、プロジェクトのコードか、本体を読んだ依存のコードが、そのライブラリの関数を呼ぶ・型を持つ・(空白 import のドライバなら)関数がプログラムにあること。間接の依存(フレームワーク経由のテンプレートエンジンや SQL ドライバ)も、フレームワークの本体を読んでいれば入る。go.work や下の階層の go.mod も同じ。manifest(go.mod、pubspec.yaml、Cargo.toml)は見ない。宣言だけで使っていないライブラリの pack は入らない(入れても何にも当たらない)。依存の本体を読まない設定(`-no-deps`、`-dep-depth`、`-body-replaced`)では、読まなかった本体の中の呼び出しは見えないので、その先のライブラリの pack は入らない。版は go のビルド、pubspec.lock、Cargo.lock から(ネットワークには出ない)。フラグは要らない。
 - 外す: `-rules-exclude builtin:名前`(繰り返せる)。全部の自動を止めるのは `-no-builtin-rules`。
-- 明示で入れる: `-rules builtin:名前`。依存になくても入る。`-no-builtin-rules` と一緒でも入る。
-- 読む場所: 出力の `summary.packs`(`references/output.md`)。`loaded` の `how` は `auto` か `explicit`。`outside_verified_versions` が `true` なら、使っている版が pack の確かめた範囲の外で、入ってはいるが rows が合うかは確かめられていない。`excluded` は外した pack。`deps_unread` は読めなかった manifest・lock ファイルで、その言語の pack が入らなかったり、版が分からなかったりする。`deps_unread` があるときは、必要な pack を `-rules builtin:名前` で入れる。
+- 明示で入れる: `-rules builtin:名前`。プログラムが使っていなくても入る。`-no-builtin-rules` と一緒でも入る。
+- 読む場所: 出力の `summary.packs`(`references/output.md`)。`loaded` の `how` は `auto` か `explicit`。`outside_verified_versions` が `true` なら、使っている版が pack の確かめた範囲の外で、入ってはいるが rows が合うかは確かめられていない。`excluded` は外した pack。`deps_unread` は読めなかった、または無かった lock ファイルで、その言語のライブラリの版が分からない(pack は使用で入り、`range` が `unknown_version` になる)。
 
 ## 形
 
