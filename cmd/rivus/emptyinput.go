@@ -65,6 +65,8 @@ func (o *analyzeOpts) withProjectHint(err error) error {
 // checkInputPaths says that a directory (-C) or a path argument that does not exist is not there, before any language reads it. A
 // path argument of Go is a package pattern; it is checked only when it is written as a path (./x, ../x, /x, with or without /...).
 // The Dart and Rust extractors take no patterns: with only them, an argument is a path and has to exist (under -C).
+// An argument that starts with "-" is a flag written after the patterns (the flag package stops at the first pattern), so it is a usage
+// error, unless it is written after "--": what follows "--" is only a name, and a directory called -dir is read as one.
 func (o *analyzeOpts) checkInputPaths(langs []string, patterns []string) error {
 	fi, err := os.Stat(o.dir)
 	if err != nil {
@@ -74,8 +76,11 @@ func (o *analyzeOpts) checkInputPaths(langs []string, patterns []string) error {
 		return fmt.Errorf("%s: that is not a directory (-C takes the directory of the project)", o.dir)
 	}
 	for _, p := range patterns {
-		if strings.HasPrefix(p, "-") && p != "-" {
-			return &argsError{fmt.Sprintf("%s: a flag after the package patterns is read as a package, not as a flag (the flags are written before the patterns, as in `rivus analyze -rules x.yaml ./...`)", p)}
+		if p == "--" {
+			continue
+		}
+		if strings.HasPrefix(p, "-") && p != "-" && !afterDoubleDash(os.Args, p) {
+			return &argsError{fmt.Sprintf("%s: a flag after the package patterns is read as a package, not as a flag (the flags are written before the patterns, as in `rivus <command> -rules x.yaml ./...`; a name that starts with - is written after --)", p)}
 		}
 		pathLike := p == "." || p == ".." || strings.HasPrefix(p, "./") || strings.HasPrefix(p, "../") || filepath.IsAbs(p)
 		if !pathLike && containsGo(langs) {
@@ -93,6 +98,22 @@ func (o *analyzeOpts) checkInputPaths(langs []string, patterns []string) error {
 		}
 	}
 	return nil
+}
+
+// afterDoubleDash says whether p is written after the first "--" of args (the flag package takes the "--" that comes first for itself
+// and does not hand it on, so the arguments it leaves do not show it).
+func afterDoubleDash(args []string, p string) bool {
+	for i, a := range args {
+		if a == "--" {
+			for _, b := range args[i+1:] {
+				if b == p {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	return false
 }
 
 func containsGo(langs []string) bool {
