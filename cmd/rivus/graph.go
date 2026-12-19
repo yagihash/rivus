@@ -105,6 +105,7 @@ func (o *analyzeOpts) graphIndexer(path string, patterns []string, since time.Ti
 			KeyConfig:    key.Config,
 			Manifest:     key.Manifest,
 			Roots:        key.Roots,
+			Flow:         !o.structureOnly,
 		}
 		meta.Unread = &graphdb.Unread{}
 		for _, lang := range meta.Languages {

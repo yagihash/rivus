@@ -95,7 +95,7 @@ func driftDart(t *testing.T, name string) *graphcheck.Result {
 func driftWant(t *testing.T, res *graphcheck.Result, want map[string]int) {
 	t.Helper()
 	got := graphcheck.Count(res.Violations)
-	for _, inv := range []string{graphcheck.SameCalls, graphcheck.HopIsEdge, graphcheck.TracedInCalls} {
+	for _, inv := range []string{graphcheck.SameCalls, graphcheck.HopIsEdge, graphcheck.TracedInCalls, graphcheck.FlowSameCalls} {
 		if got[inv] != want[inv] {
 			t.Errorf("%s: %d violations, want %d", inv, got[inv], want[inv])
 		}

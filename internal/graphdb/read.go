@@ -341,3 +341,18 @@ func (d *DB) QueryForTest(q string) (Position, error) {
 	err := d.db.QueryRow(q).Scan(&p.File, &p.Line, &p.Col)
 	return p, err
 }
+
+// HasFlowLayer says whether the graph was written with the result of the taint analysis (LayerFlow). A graph that was not has
+// calls of function values that were not followed, and says so.
+func (d *DB) HasFlowLayer() bool {
+	var layers []Layer
+	if json.Unmarshal([]byte(d.meta["layers"]), &layers) != nil {
+		return false
+	}
+	for _, l := range layers {
+		if l.Name == LayerFlow {
+			return true
+		}
+	}
+	return false
+}

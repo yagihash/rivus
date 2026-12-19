@@ -14,6 +14,9 @@ const (
 	SameCalls     = "same_calls"
 	HopIsEdge     = "hop_is_edge"
 	TracedInCalls = "traced_in_calls"
+	// FlowSameCalls: the graph of "rivus index -taint" (the flow layer) and the one of "rivus analyze -graph" have the same calls. Both are
+	// written from what the analysis followed, so any difference is a second answer to the same question.
+	FlowSameCalls = "flow_same_calls"
 )
 
 // Call is one line of "rivus graph calls".
@@ -147,6 +150,15 @@ func shapeOf(a, b *siteState) string {
 // SameCallsViolations compares the calls of the index (structure only) with those of analyze -graph: a call site whose
 // callees or whose "unresolved" differ is one violation.
 func SameCallsViolations(index, analyze *Graph) []Violation {
+	return sameCalls(SameCalls, index, analyze)
+}
+
+// FlowSameCallsViolations compares the calls of "rivus index -taint" with those of analyze -graph.
+func FlowSameCallsViolations(index, analyze *Graph) []Violation {
+	return sameCalls(FlowSameCalls, index, analyze)
+}
+
+func sameCalls(invariant string, index, analyze *Graph) []Violation {
 	ix, an := index.states(), analyze.states()
 	keys := map[string]bool{}
 	for k := range ix {
@@ -171,7 +183,7 @@ func SameCallsViolations(index, analyze *Graph) []Violation {
 		default:
 			continue
 		}
-		out = append(out, Violation{SameCalls, shapeOf(i, a), k + ": " + what})
+		out = append(out, Violation{invariant, shapeOf(i, a), k + ": " + what})
 	}
 	sortViolations(out)
 	return out
@@ -303,7 +315,7 @@ type Counts map[string]int
 
 // Count tallies violations: the key "invariant" holds the total, "invariant/shape" the shape's.
 func Count(vs []Violation) Counts {
-	c := Counts{SameCalls: 0, HopIsEdge: 0, TracedInCalls: 0}
+	c := Counts{SameCalls: 0, HopIsEdge: 0, TracedInCalls: 0, FlowSameCalls: 0}
 	for _, v := range vs {
 		c[v.Invariant]++
 		c[v.Invariant+"/"+v.Shape]++
