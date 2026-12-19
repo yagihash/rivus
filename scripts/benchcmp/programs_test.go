@@ -227,3 +227,27 @@ func TestDartDeclMoversAgree(t *testing.T) {
 		}
 	}
 }
+
+// extra_context (the extra edges that only the flow layer's context edges give) is guarded for a program that has it, apart from extra: one more of either
+// fails, and a baseline from before it (no pointer) guards nothing of it.
+func TestProgramsRatchetExtraContext(t *testing.T) {
+	two := 2
+	mk := func(extra int, ctx *int) progMeasured {
+		return progMeasured{File: ProgramsRatchetFile{"dart": {"p": {Calls: &ProgCallsBaseline{Edge: 5, Extra: extra, ExtraContext: ctx}}}}, Rows: map[string]int{"dart": 1}, Lines: map[string]int{"dart": 6}}
+	}
+	base := mk(5, &two).File
+	if bad := CheckProgramsRatchet(base, mk(5, &two), []string{"dart"}); len(bad) != 0 {
+		t.Fatalf("the same counts: %v", bad)
+	}
+	three := 3
+	if bad := CheckProgramsRatchet(base, mk(5, &three), []string{"dart"}); len(bad) == 0 || !strings.Contains(strings.Join(bad, "\n"), "dart/p calls: extra_context 2 -> 3 (worse)") {
+		t.Fatalf("one more context edge: %v", bad)
+	}
+	if bad := CheckProgramsRatchet(base, mk(6, &two), []string{"dart"}); len(bad) == 0 || !strings.Contains(strings.Join(bad, "\n"), "dart/p calls: extra 5 -> 6 (worse)") {
+		t.Fatalf("one more extra edge of the structure layer: %v", bad)
+	}
+	old := mk(5, nil).File
+	if bad := CheckProgramsRatchet(old, mk(5, &three), []string{"dart"}); len(bad) != 0 {
+		t.Fatalf("a baseline without extra_context must not guard it: %v", bad)
+	}
+}

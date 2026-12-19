@@ -440,3 +440,46 @@ func TestClassifyCallsStmtConvention(t *testing.T) {
 		})
 	}
 }
+
+// An extra edge that only the flow layer's context edges give is counted apart (CallRow.Context, CallCounts.ExtraContext): when a call has the callee as
+// a context edge and as an edge of its own, the edge of its own decides (the extra is of the structure layer); a context edge to the callee of a line is
+// that line's edge, not an extra.
+func TestClassifyCallsExtraContext(t *testing.T) {
+	site, first, second, third := p("fixture.dart", 26, 2), p("fixture.dart", 5, 6), p("fixture.dart", 9, 6), p("fixture.dart", 12, 6)
+	tr := []CallTruth{truth(site, first, "first", false)}
+	ctx := func(e CallEdge) CallEdge { e.Context = true; return e }
+	res := &CallResult{Edges: []CallEdge{
+		ctx(edge(site, first, "p.fixture", "p.first", "value")),   // the line's edge, found by the context
+		ctx(edge(site, second, "p.fixture", "p.second", "value")), // extra, of the flow layer only
+		ctx(edge(site, second, "p.fixture", "p.second", "value")), // counted once
+		ctx(edge(site, third, "p.fixture", "p.third", "value")),   // extra: a context edge and an edge of the call's own
+		edge(site, third, "p.fixture", "p.third", "value"),
+	}}
+	rows := ClassifyCalls("dart", "fx", tr, res)
+	if got := classes(rows); !reflect.DeepEqual(got, []string{"edge", "extra", "extra"}) {
+		t.Fatalf("classes = %v (%+v)", got, rows)
+	}
+	if rows[1].Context != true || !reflect.DeepEqual(rows[1].Detail, []string{"context", "value"}) {
+		t.Errorf("a context edge only: %+v", rows[1])
+	}
+	if rows[2].Context || !reflect.DeepEqual(rows[2].Detail, []string{"value"}) {
+		t.Errorf("an edge of the call's own as well: %+v", rows[2])
+	}
+	c := CountCalls(rows)["dart"]
+	if c.Extra != 2 || c.ExtraContext != 1 || c.Lines != 1 {
+		t.Errorf("counts = %+v, want extra 2 of which 1 context", c)
+	}
+}
+
+func TestParseCallEdgesContext(t *testing.T) {
+	in := `{"schema":"rivus.calls/1","site":"a.dart:3:4","caller":"c","kind":"value","candidates":0,"callee":{"id":"u#f","symbol":"u#f","decl":"a.dart:1:1","has_body":true},"context":true}
+{"schema":"rivus.calls/1","site":"a.dart:3:4","caller":"c","kind":"value","candidates":1,"callee":{"id":"u#g","symbol":"u#g","decl":"a.dart:2:1","has_body":true}}
+`
+	edges, err := ParseCallEdges(strings.NewReader(in), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(edges) != 2 || !edges[0].Context || edges[1].Context {
+		t.Errorf("edges = %+v", edges)
+	}
+}

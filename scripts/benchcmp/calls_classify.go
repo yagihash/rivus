@@ -64,6 +64,9 @@ type CallRow struct {
 	// Detail is what rivus says of the row: for an edge the kinds of the edges (static, interface, value), for an uncertain row (or an implicit call
 	// without an edge) the kinds of the uncertainties at the site, none for a silent miss.
 	Detail []string
+	// Context is set on an extra edge that is an edge of the flow layer only (CallEdge.Context): every edge of the call to that callee is one. The extra edges
+	// of the structure layer, and those that the call's own candidates give, have it unset.
+	Context bool
 }
 
 // ClassifyCalls classifies the lines of the ground truth of a fixture, and adds a row for every extra edge. The places are compared with their
@@ -168,6 +171,13 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 			rows[ri].Class, rows[ri].Detail = CallImplicitEdge, kinds
 		}
 	}
+	// an extra edge is of the flow layer when every edge of the call to that callee is
+	structural := map[[2]Pos]bool{}
+	for i, e := range res.Edges {
+		if !used[i] && !e.Context {
+			structural[[2]Pos{e.Site, e.Callee}] = true
+		}
+	}
 	seen := map[[2]Pos]bool{}
 	for i, e := range res.Edges {
 		if used[i] || !ran[e.Caller] || !files[e.Site.File] || !files[e.Callee.File] || seen[[2]Pos{e.Site, e.Callee}] {
@@ -178,7 +188,12 @@ func ClassifyCalls(lang, fixture string, truths []CallTruth, res *CallResult) []
 		if res.unprobed(e) {
 			class = CallExtraUnprobed
 		}
-		rows = append(rows, CallRow{Lang: lang, Fixture: fixture, Site: e.Site, Callee: e.Callee.String() + " " + shortSymbol(e.Symbol), Class: class, Detail: []string{e.Kind}})
+		row := CallRow{Lang: lang, Fixture: fixture, Site: e.Site, Callee: e.Callee.String() + " " + shortSymbol(e.Symbol), Class: class, Detail: []string{e.Kind}}
+		if e.Context && !structural[[2]Pos{e.Site, e.Callee}] {
+			row.Context = true
+			row.Detail = appendOnce(row.Detail, "context")
+		}
+		rows = append(rows, row)
 	}
 	return rows
 }

@@ -229,7 +229,7 @@ func WriteProgSummary(w io.Writer, j progJSON) error {
 		}
 	}
 	if j.Calls != nil {
-		p("\n### calls\n\n| 言語 | プログラム | 呼び出し | edge | uncertain | silent_miss | 暗黙: edge なし | extra |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n")
+		p("\n### calls\n\n| 言語 | プログラム | 呼び出し | edge | uncertain | silent_miss | 暗黙: edge なし | extra | うち context |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 		for _, l := range j.Languages {
 			cc := j.Calls[l]
 			for _, n := range append(sortedKeys(cc.Programs), "合計") {
@@ -237,7 +237,7 @@ func WriteProgSummary(w io.Writer, j progJSON) error {
 				if n != "合計" {
 					c = cc.Programs[n]
 				}
-				p("| %s | %s | %d | %d | %d | %d | %d | %d |\n", l, n, c.Lines, c.Edge, c.Uncertain, c.SilentMiss, c.ImplicitNoEdge, c.Extra)
+				p("| %s | %s | %d | %d | %d | %d | %d | %d | %d |\n", l, n, c.Lines, c.Edge, c.Uncertain, c.SilentMiss, c.ImplicitNoEdge, c.Extra, c.ExtraContext)
 			}
 		}
 	}

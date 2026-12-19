@@ -26,6 +26,58 @@ func cble(silent, implNo, edge, implEdge, staticEdge, staticSilent, extra int) C
 	return b
 }
 
+// cblc is cble with extra_context.
+func cblc(b CallsBaseline, extraContext int) CallsBaseline {
+	b.ExtraContext, b.hasExtraContext = extraContext, true
+	return b
+}
+
+// extra_context is judged as extra is, apart from it: the extra edges of the structure layer can not rise while those of the context edges fall (and the
+// other way round) without a failure that names the one that moved. A baseline without it does not guard it, and a change must not drop it.
+func TestCheckCallsRatchetExtraContext(t *testing.T) {
+	base := CallsRatchetFile{"dart": cblc(cble(9, 1, 50, 3, 20, 4, 30), 20)}
+	moved := func(extra, ctx int) CallsRatchetFile {
+		b := base["dart"]
+		b.Extra, b.ExtraContext = extra, ctx
+		return CallsRatchetFile{"dart": b}
+	}
+	if got := CheckCallsRatchet(base, moved(30, 20)); len(got) != 0 {
+		t.Errorf("the same: %v", got)
+	}
+	// 10 extra edges of the structure layer become 11, and one of the context edges goes: extra is the same, extra_context is better
+	got := strings.Join(CheckCallsRatchet(base, moved(30, 19)), "\n")
+	if !strings.Contains(got, "dart: extra_context") || !strings.Contains(got, "better") {
+		t.Errorf("extra_context one less: %q", got)
+	}
+	got = strings.Join(CheckCallsRatchet(base, moved(31, 21)), "\n")
+	if !strings.Contains(got, "dart: extra_context") || !strings.Contains(got, "worse") || !strings.Contains(got, "dart: extra ") {
+		t.Errorf("both more: %q", got)
+	}
+	// a baseline from before extra_context does not guard it
+	old := CallsRatchetFile{"dart": cble(9, 1, 50, 3, 20, 4, 30)}
+	if got := CheckCallsRatchet(old, moved(30, 99)); len(got) != 0 {
+		t.Errorf("a baseline without extra_context guards it: %v", got)
+	}
+	// a change must not drop the field the base has
+	if got := CheckCallsBaselineAgainstBase(base, old); len(got) != 1 || !strings.Contains(got[0], "extra_context is in the baseline of the base") {
+		t.Errorf("the field dropped: %v", got)
+	}
+	// the file round trip keeps it, and extra_context needs extra
+	var buf bytes.Buffer
+	if err := WriteCallsBaseline(&buf, base); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), `"extra_context": 20`) {
+		t.Errorf("written: %s", buf.String())
+	}
+	if again, err := ReadCallsBaseline(&buf); err != nil || again["dart"] != base["dart"] {
+		t.Errorf("read again: %v %v", again, err)
+	}
+	if _, err := ReadCallsBaseline(strings.NewReader(`{"dart":{"silent_miss":0,"implicit_no_edge":0,"edge":1,"implicit_edge":0,"extra_context":1}}`)); err == nil {
+		t.Error("extra_context without extra must fail")
+	}
+}
+
 func TestCheckCallsRatchet(t *testing.T) {
 	base := CallsRatchetFile{"go": cble(5, 2, 100, 7, 0, 0, 3), "dart": cble(9, 1, 50, 3, 20, 4, 4)}
 	metrics := []struct {
@@ -95,7 +147,7 @@ func TestReadCallCounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if now["go"] != cble(5, 2, 100, 7, 0, 0, 40) || now["dart"] != cble(9, 1, 50, 3, 20, 4, 0) || lines["go"] != 130 || lines["dart"] != 70 {
+	if now["go"] != cblc(cble(5, 2, 100, 7, 0, 0, 40), 0) || now["dart"] != cblc(cble(9, 1, 50, 3, 20, 4, 0), 0) || lines["go"] != 130 || lines["dart"] != 70 {
 		t.Errorf("got %v %v", now, lines)
 	}
 	for _, in := range []string{``, `{}`, `{"go":{"lines":0,"edge":0}}`, `{"go":`} {
