@@ -57,7 +57,12 @@ func (e *Engine) keepSeqNotes(steps []Step) []Step {
 		if out != nil {
 			steps[i].Notes = out
 		}
-		steps[i].Notes, steps[i].ReferenceNotes = splitNotes(steps[i].Notes)
+		// steps already told apart (a second call) keep the reference notes they have: splitNotes finds none left in Notes
+		keep, ref := splitNotes(steps[i].Notes)
+		steps[i].Notes = keep
+		if len(ref) > 0 {
+			steps[i].ReferenceNotes = append(append([]*Uncertainty(nil), steps[i].ReferenceNotes...), ref...)
+		}
 	}
 	return steps
 }
