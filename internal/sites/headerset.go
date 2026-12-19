@@ -255,6 +255,7 @@ const (
 	touchGoodSet                   // Set of the key to a value of the list
 	touchSet                       // another Set on the header map (it may change the key)
 	touchWriter                    // a call of a sink that carries this condition
+	touchSeal                      // the call that sends the headers (Seal): harmless after the Set, it voids a Set that comes after it
 	touchOther                     // a call that is given the object or the header map, and may do anything to them
 )
 
@@ -357,6 +358,10 @@ func (h *headerFn) classify(in ir.Instr, objArg bool, objKey ir.LocalID, hdrKeys
 		return touchSet
 	case writers[sym] && objArg:
 		return touchWriter
+	case c.Seal != "" && sym == c.Seal && objArg && len(in.Args) > 0:
+		if k, ok := h.key(in.Args[0]); ok && k == objKey {
+			return touchSeal
+		}
 	}
 	return touchOther
 }
@@ -375,7 +380,7 @@ func (h *headerFn) clear(s touch, z instrLoc, touches []touch) bool {
 			if between {
 				return false
 			}
-		case touchWriter:
+		case touchWriter, touchSeal:
 			if before {
 				return false
 			}

@@ -63,8 +63,8 @@ func TestGoXSSContentType(t *testing.T) {
 			}
 			n += c.Count
 		}
-		if n != 21 {
-			t.Errorf("%v: %d sinks counted as taken away by the header, want 21", flags, n)
+		if n != 24 {
+			t.Errorf("%v: %d sinks counted as taken away by the header, want 24", flags, n)
 		}
 		for name := range got {
 			if strings.HasPrefix(name, "marshal") && name != "marshalExecQ" && !noted[name] {

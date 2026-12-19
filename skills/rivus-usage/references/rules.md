@@ -100,7 +100,7 @@ sinks:
       media_type: true
       values: [application/json, "*+json", text/plain]
 ```
-- sink を、同じ関数で先に Set した定数のヘッダで外すとき(Go): `unless_header_set`。`recv: true`(か `arg: N`)が応答のオブジェクトで、`via` がそのオブジェクトから header の map を取るメソッド、`set` がその map に `(key, value)` を書くメソッド、`key` と `values`(`ignore_case`、`media_type` は `unless_arg_entry` と同じ)が外す値。`key` を定数の `values` のどれかに Set する呼びが、sink の呼びより前に必ず通り(支配する)、その間とその前に、オブジェクトか header を渡す別の呼び(`WriteHeader`、別の関数)が無いときだけ、その呼びは sink にならない。別の関数での Set、条件つきの Set、定数でない値、sink と同じ条件を持つ書き込み以外の呼びが間に入る形は、sink のまま。例(組み込みの `net/http` の `Write` の xss):
+- sink を、同じ関数で先に Set した定数のヘッダで外すとき(Go): `unless_header_set`。`recv: true`(か `arg: N`)が応答のオブジェクトで、`via` がそのオブジェクトから header の map を取るメソッド、`set` がその map に `(key, value)` を書くメソッド、`key` と `values`(`ignore_case`、`media_type` は `unless_arg_entry` と同じ)が外す値。`key` を定数の `values` のどれかに Set する呼びが、sink の呼びより前に必ず通り(支配する)、その間とその前に、オブジェクトか header を渡す別の呼び(別の関数)が無いときだけ、その呼びは sink にならない。`seal`(任意。組み込みでは `WriteHeader`)を書くと、その呼びが Set の後(Set が先に必ず通る経路)にあるときは間に入る呼びに数えない(その時点のヘッダが送られて固まり、Content-Type は変わらない)。Set より前、または Set が先でない経路の `seal` の呼びは、今までどおり sink を残す。別の関数での Set、条件つきの Set、定数でない値、sink と同じ条件を持つ書き込み以外の呼びが間に入る形は、sink のまま。例(組み込みの `net/http` の `Write` の xss):
 
 ```yaml example
 ruleset: example/net-http-xss@1
