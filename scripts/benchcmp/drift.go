@@ -173,6 +173,7 @@ func runDriftLang(lang Lang, rivus, bench string, workers int, verbose bool) (*d
 		dl.Hops.Paths += o.res.Hops.Paths
 		dl.Hops.Hops += o.res.Hops.Hops
 		dl.Hops.Checked += o.res.Hops.Checked
+		dl.Hops.Unmodeled += o.res.Hops.Unmodeled
 		if verbose {
 			fixture := strings.TrimSuffix(filepath.Base(files[i]), ".flow.jsonl")
 			for _, v := range o.res.Violations {

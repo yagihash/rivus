@@ -6,8 +6,11 @@
 //
 //   - same_calls: for the same input the calls of the index and of analyze -graph are the same (per call site: the
 //     functions it may call, and whether it is left unresolved);
-//   - hop_is_edge: every hop of the path of a finding from one function into another is an edge of the graph (a call hop
-//     goes caller -> callee, a return hop goes from the callee back, so the edge is caller -> callee);
+//   - hop_is_edge: every hop of the path of a finding from one function into another is an edge of the graph. A call step names
+//     the function it calls ("call X"): the caller has an edge to X, and X reaches the function of the next step by edges (X is
+//     a wrapper such as a bound method when it is not that function). A "call F (unmodeled)" step has no edge to ask for; the
+//     hops left out so are counted (HopStats.Unmodeled). A return hop is an edge when the caller reaches the callee, directly or
+//     through the call hops that came down from the caller earlier in the same path;
 //   - traced_in_calls: every function the analysis followed at a call of a function value is a candidate of that call in the
 //     graph (a function that the call only lists as "found" is not an edge);
 //   - flow_same_calls: the graph of "rivus index -taint" (the flow layer) and the one of "analyze -graph" have the same calls.

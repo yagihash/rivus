@@ -75,6 +75,42 @@ func TestHopViolations(t *testing.T) {
 	}
 }
 
+// A step says which function it calls: a wrapper (a bound method) between it and the next step is fine when the graph
+// goes caller -> wrapper -> next; a wrapper whose way on is cut is not.
+func TestHopViolationsWrapper(t *testing.T) {
+	const caller = `{"site":"a.go:1:1","caller":"p.A","kind":"static","callee":{"id":"p.W"}}`
+	const wrap = `{"site":"a.go:2:2","caller":"p.W","kind":"static","callee":{"id":"p.B"}}`
+	doc := func(steps string) []byte {
+		return []byte(`{"findings":[{"paths":[{"steps":[` + steps + `]}]}]}`)
+	}
+	via := doc(`{"func":"p.A","desc":"call p.W"},{"func":"p.B","desc":"store"}`)
+	if vs, _, _ := HopViolations(via, graph(t, caller, wrap)); len(vs) != 0 {
+		t.Errorf("wrapper with its edges: %v", vs)
+	}
+	vs, _, _ := HopViolations(via, graph(t, caller))
+	if len(vs) != 1 || !strings.Contains(vs[0].Detail, "no path p.W -> p.B") {
+		t.Errorf("wrapper cut off from the next step: %v", vs)
+	}
+	vs, _, _ = HopViolations(via, graph(t, wrap))
+	if len(vs) != 1 || !strings.Contains(vs[0].Detail, "no edge p.A -> p.W") {
+		t.Errorf("no edge into the wrapper: %v", vs)
+	}
+	// a return that comes back down the chain of call hops of the same path
+	ret := doc(`{"func":"p.A","desc":"call p.W"},{"func":"p.B","desc":"return"},{"func":"p.A","desc":"sink"}`)
+	if vs, _, _ := HopViolations(ret, graph(t, caller, wrap)); len(vs) != 0 {
+		t.Errorf("return through the wrapper: %v", vs)
+	}
+	if vs, _, _ := HopViolations(ret, graph(t, caller)); len(vs) == 0 {
+		t.Errorf("return with a cut chain passed")
+	}
+	// an unmodeled call needs no edge, and is counted
+	un := doc(`{"func":"p.A","desc":"call lib.F (unmodeled)"},{"func":"p.B","desc":"store"}`)
+	vs, st, _ := HopViolations(un, graph(t))
+	if len(vs) != 0 || st.Unmodeled != 1 {
+		t.Errorf("unmodeled: %v %+v", vs, st)
+	}
+}
+
 func TestTracedViolations(t *testing.T) {
 	traced := []byte("p.A\t5:6\tp.C\n")
 	if vs := TracedViolations(traced, graph(t, valued)); len(vs) != 0 {
