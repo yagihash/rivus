@@ -32,8 +32,16 @@ const syncStarMaxDepth = 8
 // iterableType is the type the Dart extractor gives the result of a call that makes an Iterable.
 const iterableType = "dart:core#Iterable"
 
-// iteratorSymbol is the call that the Dart extractor writes where a for-in loops over an Iterable.
-const iteratorSymbol = "dart:core#Iterable.iterator"
+// streamType is the type the Dart extractor gives the result of a call that makes a Stream (an async* function).
+const streamType = "dart:async#Stream"
+
+// iteratorSymbol is the call that the Dart extractor writes where a for-in loops over an Iterable, and awaitForSymbol the one
+// where an `await for` loops over a Stream or an async* generator `yield*`s one: the places the body of a generator is run
+// from (an async* body runs at the `await`, or at the `yield*` of another async* generator).
+const (
+	iteratorSymbol = "dart:core#Iterable.iterator"
+	awaitForSymbol = "dart:async#Stream.await-for"
+)
 
 type syncStar struct {
 	prog *sg.Program
@@ -130,7 +138,7 @@ func argsOf(in *sg.Instr) []*sg.Value {
 // syncStarCall says whether the instruction is a call of a sync* function: it makes an Iterable, and every function it may
 // reach is a Dart generator with a body.
 func (s *syncStar) syncStarCall(in *sg.Instr) bool {
-	if in.Op != ir.OpCall || in.Callee == nil || len(in.Dsts) != 1 || in.Dsts[0] == nil || in.Dsts[0].Type != iterableType || !allKnown(in) {
+	if in.Op != ir.OpCall || in.Callee == nil || len(in.Dsts) != 1 || in.Dsts[0] == nil || (in.Dsts[0].Type != iterableType && in.Dsts[0].Type != streamType) || !allKnown(in) {
 		return false
 	}
 	s.build()
@@ -146,7 +154,7 @@ func (s *syncStar) syncStarCall(in *sg.Instr) bool {
 // loop goes over: the argument of the iter.start that follows it.
 func loopIterable(in *sg.Instr) *sg.Value {
 	c := in.Callee
-	if in.Op != ir.OpCall || c == nil || c.Kind != ir.CalleeDynamic || c.Symbol != iteratorSymbol || len(in.Candidates) > 0 || in.Block == nil {
+	if in.Op != ir.OpCall || c == nil || c.Kind != ir.CalleeDynamic || (c.Symbol != iteratorSymbol && c.Symbol != awaitForSymbol) || len(in.Candidates) > 0 || in.Block == nil {
 		return nil
 	}
 	for _, next := range in.Block.Instrs[in.Index+1:] {
@@ -291,7 +299,8 @@ func (s *syncStar) origins(v *sg.Value, depth int, seen map[*sg.Value]bool, gens
 			if s.syncStarCall(in) {
 				for _, f := range calleesOf(in) {
 					out[ir.FuncID(f.ID)] = true
-					if s.handedOn(f, depth+1, seen, gens, out) {
+					// an async* generator that `yield*`s another one has the edge to it at its own yield* (a loop of its own)
+					if in.Dsts[0].Type == iterableType && s.handedOn(f, depth+1, seen, gens, out) {
 						unknown = true
 					}
 				}
