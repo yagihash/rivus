@@ -127,7 +127,7 @@ func (s *state) applyFuncCells(cc *callCtx) {
 		// The call graph keeps what the general analysis of the function found: the analysis with function values given (funcspec.go)
 		// reads cells that do not tell the instances apart more widely, and its candidates would be edges that no call has.
 		// They are kept apart, and the call says that it has more.
-		s.eng.noteSpecCands(ci, s.specPassed(ids))
+		s.eng.noteSpecCands(ci, ids)
 	}
 	n := s.newNote(ci, KindUnresolvedCallee, "func_cells: the functions that were put in the cell this value is read from are followed ("+itoa(len(ids))+
 		"); the cell does not tell apart the instances that one allocation makes or the keys of a container, so a function that this call does not call may be among them, and the value may be a function that was not put in the cell", "")
@@ -304,27 +304,4 @@ type fvNote struct {
 	note  *Uncertainty
 	funcs map[string]bool
 	sites map[string]bool
-}
-
-// specPassed are the functions of ids that the analysis was given as function values and that are not part of what a
-// seed carries along: a function that a seed's closure captured (a step "cap:" below the argument) is the environment of
-// the function that was passed, not a function passed to this call, so a call that reads it from a cell of the analysis is not
-// shown as having it for the graph's context edges (the edges are the functions passed in that context).
-func (s *state) specPassed(ids []string) []string {
-	if s.spec == nil {
-		return ids
-	}
-	passed := map[string]bool{}
-	for _, sd := range s.spec.seeds {
-		if !strings.Contains(sd.path, "/cap:") {
-			passed[sd.id] = true
-		}
-	}
-	var out []string
-	for _, id := range ids {
-		if passed[id] {
-			out = append(out, id)
-		}
-	}
-	return out
 }
