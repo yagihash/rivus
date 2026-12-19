@@ -79,7 +79,7 @@ jobs:
   # workflow_dispatch で実行し直すのは、draft のうちだけ。公開した後は、tagpr が既存の Release（draft=false）と
   # 設定（release = draft）の違いでエラーにするので、tagpr ジョブで止まり、このジョブまで来ない。
   # 検証できるものは 2 つ:
-  #   - ビルド来歴（actions/attest-build-provenance）: このリポジトリのこのワークフローが、このコミットからビルドした
+  #   - ビルド来歴（actions/attest）: このリポジトリのこのワークフローが、このコミットからビルドした
   #       gh attestation verify rivus_X.Y.Z_linux_amd64.tar.gz --repo yagihash/rivus --signer-workflow yagihash/rivus/.github/workflows/tagpr.yml
   #   - release attestation（immutable releases が公開時に自動で作る）: このファイルが、そのタグの Release のアセットと同じ
   #       gh release verify-asset vX.Y.Z rivus_X.Y.Z_linux_amd64.tar.gz --repo yagihash/rivus
