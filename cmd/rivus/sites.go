@@ -49,6 +49,7 @@ func runSites(args []string) error {
 	c := sitesFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)
+	pats := c.o.takeArgs(fs, args)
 	o, role, irFile := &c.o, c.role, c.irFile
 	o.irFile, o.maxImpl = *irFile, *c.maxImpl
 	if err := enumFlags["role"].check(*role); err != nil {
@@ -60,7 +61,7 @@ func runSites(args []string) error {
 		return err
 	}
 	// the languages are chosen as analyze chooses them (-lang, auto: what the directory holds)
-	l, err := o.read(fs.Args(), rules, func(string) {})
+	l, err := o.read(pats, rules, func(string) {})
 	if err != nil {
 		return err
 	}
