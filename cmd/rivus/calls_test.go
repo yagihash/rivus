@@ -20,9 +20,9 @@ type callLine struct {
 	Callee     *struct {
 		ID, Symbol, Decl string
 	} `json:"callee"`
-	Unresolved string                        `json:"unresolved"`
-	Implicit   bool                          `json:"implicit"`
-	Found      []struct{ ID, Symbol string } `json:"found"`
+	Unresolved string `json:"unresolved"`
+	Implicit   bool   `json:"implicit"`
+	Context    bool   `json:"context"`
 }
 
 func parseCalls(t *testing.T, out []byte) []callLine {

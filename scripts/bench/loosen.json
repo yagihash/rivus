@@ -1,1 +1,46 @@
-[]
+[
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "eventloop",
+    "side": "calls",
+    "metric": "extra",
+    "from": 3,
+    "to": 19,
+    "pr": 1629,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前からたどっていた呼び先(文脈ごとの呼び先、事例 3)がグラフに辺として出るようになった。ユーザーが 2026-12-19 に B で受け入れた。cell の作りの直しは 00971-ruby-trout で取り戻す、#1629"
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "memfs",
+    "side": "calls",
+    "metric": "extra",
+    "from": 105,
+    "to": 119,
+    "pr": 1629,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前からたどっていた呼び先(文脈ごとの呼び先、事例 3)がグラフに辺として出るようになった。ユーザーが 2026-12-19 に B で受け入れた。cell の作りの直しは 00971-ruby-trout で取り戻す、#1629"
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "plugins",
+    "side": "calls",
+    "metric": "extra",
+    "from": 13,
+    "to": 14,
+    "pr": 1629,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前からたどっていた呼び先(文脈ごとの呼び先、事例 3)がグラフに辺として出るようになった。ユーザーが 2026-12-19 に B で受け入れた。cell の作りの直しは 00971-ruby-trout で取り戻す、#1629"
+  },
+  {
+    "file": "programs/dart.json",
+    "lang": "dart",
+    "program": "router",
+    "side": "calls",
+    "metric": "extra",
+    "from": 7,
+    "to": 28,
+    "pr": 1629,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前からたどっていた呼び先(文脈ごとの呼び先、事例 3)がグラフに辺として出るようになった。ユーザーが 2026-12-19 に B で受け入れた。cell の作りの直しは 00971-ruby-trout で取り戻す、#1629"
+  }
+]
