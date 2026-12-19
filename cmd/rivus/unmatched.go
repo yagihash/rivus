@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"io"
-	"regexp"
 	"sort"
 	"strings"
 
@@ -24,7 +23,7 @@ const roleSanitizer = "sanitizer"
 // exports it, say) and the program names it where it is defined. The built-in rules are not asked: most of them have nothing to meet.
 // A rule that does not name a function or a type (a field, a marker, extends) is not judged, and neither is one with `match:`
 // (implementations): the functions it stands for are the ones that the rules expand it to, not the name it writes. A `/v*` in a name
-// stands for any major of a Go module (or none).
+// stands for a major of a Go module (`/v2` and up; none is not one).
 // The names are read through the aliases of the program, as the rules are (canonicalizeRules).
 func unmatchedRules(src ir.Source, sets []*model.RuleSet, user func(*model.RuleSet) bool) []report.UnmatchedRule {
 	type row struct {
@@ -142,7 +141,7 @@ func programNames(src ir.Source) progNames {
 	return n
 }
 
-// hasSymbol: the program has a function or a call of this name; a `/v*` of the name is any major of the module.
+// hasSymbol: the program has a function or a call of this name; a `/v*` of the name is a major of the module.
 func (n progNames) hasSymbol(sym string) bool {
 	if !strings.Contains(sym, model.MajorWildcard) {
 		return n.syms[sym]
@@ -164,18 +163,12 @@ func (n progNames) hasType(t string) bool {
 	return false
 }
 
-// anyMatches: a name of the set is the pattern, with each `/v*` for a major (`/v2`) or none.
+// anyMatches: a name of the set is what the pattern names. `/v*` is the major of a Go module as the analysis reads it
+// (model.MatchMajor: `/v` and the digits of a major of 2 or more), so a row that the analysis would not apply to a name is not
+// counted as met by it: a module without a major in its path (or of v0, v1) does not meet `/v*`.
 func anyMatches(pattern string, set map[string]bool) bool {
-	parts := strings.Split(pattern, model.MajorWildcard)
-	for i := range parts {
-		parts[i] = regexp.QuoteMeta(parts[i])
-	}
-	re, err := regexp.Compile("^" + strings.Join(parts, `(?:/v[0-9]+)?`) + "$")
-	if err != nil {
-		return true // not judged
-	}
 	for name := range set {
-		if re.MatchString(name) {
+		if model.MatchMajor(pattern, name) {
 			return true
 		}
 	}
@@ -183,14 +176,20 @@ func anyMatches(pattern string, set map[string]bool) bool {
 }
 
 // typeTokens are the names in a type written as a string (`*net/http.Request`, `Map<String, pkg#Req>`).
+// The `*` of a `/v*` is part of the name, not a pointer.
 func typeTokens(t string) []string {
-	return strings.FieldsFunc(t, func(r rune) bool {
+	const hold = "\x00"
+	toks := strings.FieldsFunc(strings.ReplaceAll(t, model.MajorWildcard, "/v"+hold), func(r rune) bool {
 		switch r {
 		case '*', '&', '[', ']', '(', ')', ',', ' ', '{', '}', ';', '<', '>', '?':
 			return true
 		}
 		return false
 	})
+	for i := range toks {
+		toks[i] = strings.ReplaceAll(toks[i], "/v"+hold, model.MajorWildcard)
+	}
+	return toks
 }
 
 // noteUnmatchedRules says on stderr that rules of the user's files met nothing in the program. The result is not changed.
