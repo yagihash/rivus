@@ -246,6 +246,11 @@ func TestProgramsRatchetExtraContext(t *testing.T) {
 	if bad := CheckProgramsRatchet(base, mk(6, &two), []string{"dart"}); len(bad) == 0 || !strings.Contains(strings.Join(bad, "\n"), "dart/p calls: extra 5 -> 6 (worse)") {
 		t.Fatalf("one more extra edge of the structure layer: %v", bad)
 	}
+	// a context edge less and a structure edge more: extra is the same, the structure layer is worse
+	one := 1
+	if bad := CheckProgramsRatchet(base, mk(5, &one), []string{"dart"}); !strings.Contains(strings.Join(bad, "\n"), "dart/p calls: extra_structure 3 -> 4 (worse)") {
+		t.Fatalf("structure one more, context one less: %v", bad)
+	}
 	old := mk(5, nil).File
 	if bad := CheckProgramsRatchet(old, mk(5, &three), []string{"dart"}); len(bad) != 0 {
 		t.Fatalf("a baseline without extra_context must not guard it: %v", bad)

@@ -29,8 +29,8 @@ type ProgCallsBaseline struct {
 	ImplicitEdge   int `json:"implicit_edge"`
 	Extra          int `json:"extra"`
 	// ExtraContext is the part of Extra that only the flow layer's context edges give (CallCounts.ExtraContext); Extra - ExtraContext is the extra edges of
-	// the structure layer. It is guarded where the pointer is set, as Extra is, so that a rise of one layer is not hidden by a fall of the other; a baseline
-	// from before it was added does not guard it.
+	// the structure layer. It is guarded where the pointer is set, as Extra is, and so is Extra - ExtraContext (extra_structure), so that a rise of one layer is not hidden by a fall of the other;
+	// a baseline from before it was added does not guard them.
 	ExtraContext *int `json:"extra_context,omitempty"`
 }
 
@@ -107,7 +107,8 @@ func (f ProgramsRatchetFile) counts(langs []string, def bool) countSet {
 				out[name+" calls"] = metrics{{"silent_miss", k.SilentMiss, false}, {"implicit_no_edge", k.ImplicitNoEdge, false}, {"edge", k.Edge, true},
 					{"implicit_edge", k.ImplicitEdge, true}, {"extra", k.Extra, false}}
 				if k.ExtraContext != nil {
-					out[name+" calls"] = append(out[name+" calls"], countMetric{"extra_context", *k.ExtraContext, false})
+					// extra_structure is derived: see CallsBaseline.counts.
+					out[name+" calls"] = append(out[name+" calls"], countMetric{"extra_context", *k.ExtraContext, false}, countMetric{"extra_structure", k.Extra - *k.ExtraContext, false})
 				}
 			}
 		}

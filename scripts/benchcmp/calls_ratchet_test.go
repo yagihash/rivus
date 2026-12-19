@@ -44,10 +44,15 @@ func TestCheckCallsRatchetExtraContext(t *testing.T) {
 	if got := CheckCallsRatchet(base, moved(30, 20)); len(got) != 0 {
 		t.Errorf("the same: %v", got)
 	}
-	// 10 extra edges of the structure layer become 11, and one of the context edges goes: extra is the same, extra_context is better
+	// 10 extra edges of the structure layer become 11, and one of the context edges goes: extra is the same, but the structure layer is worse
 	got := strings.Join(CheckCallsRatchet(base, moved(30, 19)), "\n")
-	if !strings.Contains(got, "dart: extra_context") || !strings.Contains(got, "better") {
-		t.Errorf("extra_context one less: %q", got)
+	if !strings.Contains(got, "dart: extra_structure 10 -> 11 (worse)") || !strings.Contains(got, "dart: extra_context") || strings.Contains(got, "dart: extra ") {
+		t.Errorf("structure one more, context one less: %q", got)
+	}
+	// the other way round: a context edge more, a structure edge less
+	got = strings.Join(CheckCallsRatchet(base, moved(30, 21)), "\n")
+	if !strings.Contains(got, "dart: extra_context") || !strings.Contains(got, "worse") || !strings.Contains(got, "extra_structure 10 -> 9 (better)") {
+		t.Errorf("context one more, structure one less: %q", got)
 	}
 	got = strings.Join(CheckCallsRatchet(base, moved(31, 21)), "\n")
 	if !strings.Contains(got, "dart: extra_context") || !strings.Contains(got, "worse") || !strings.Contains(got, "dart: extra ") {

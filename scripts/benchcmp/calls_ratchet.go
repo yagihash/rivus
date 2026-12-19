@@ -45,8 +45,8 @@ type CallsBaseline struct {
 	hasExtra bool
 
 	// ExtraContext is the part of Extra that only the flow layer's context edges give (see CallCounts.ExtraContext): Extra - ExtraContext is the extra edges
-	// of the structure layer. It is guarded like Extra, when hasExtraContext is true, so that a rise of one layer is not hidden by a fall of the other, and a
-	// baseline from before it was added does not guard it.
+	// of the structure layer. It is guarded like Extra, when hasExtraContext is true, and so is Extra - ExtraContext (extra_structure, which counts() derives), so that a
+	// rise of one layer is not hidden by a fall of the other; a baseline from before it was added does not guard them.
 	ExtraContext    int
 	hasExtraContext bool
 }
@@ -141,7 +141,9 @@ func (f CallsRatchetFile) counts() countSet {
 			m = append(m, countMetric{"extra", b.Extra, false})
 		}
 		if b.hasExtraContext {
-			m = append(m, countMetric{"extra_context", b.ExtraContext, false})
+			// extra_structure is derived (the file does not have it): without it a rise of the structure layer that a fall of extra_context
+			// pays for would leave extra the same and be read as an extra_context that got better.
+			m = append(m, countMetric{"extra_context", b.ExtraContext, false}, countMetric{"extra_structure", b.Extra - b.ExtraContext, false})
 		}
 		if !b.hasStatic {
 			m = m[:4]
