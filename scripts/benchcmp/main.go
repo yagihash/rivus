@@ -14,6 +14,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "ratchet" {
 		os.Exit(ratchetMain(os.Args[2:], os.Stdout, os.Stderr))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "drift" {
+		os.Exit(driftMain(os.Args[2:], os.Stdout, os.Stderr))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "calls-ratchet" {
 		os.Exit(callsRatchetMain(os.Args[2:], os.Stdout, os.Stderr))
 	}

@@ -1,0 +1,345 @@
+package graphcheck
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+)
+
+// The invariants, as the names of the violations.
+const (
+	SameCalls     = "same_calls"
+	HopIsEdge     = "hop_is_edge"
+	TracedInCalls = "traced_in_calls"
+)
+
+// Call is one line of "rivus graph calls".
+type Call struct {
+	Site       string `json:"site"`
+	Caller     string `json:"caller"`
+	Kind       string `json:"kind"`
+	Candidates int    `json:"candidates"`
+	Name       string `json:"name"`
+	Callee     *struct {
+		ID string `json:"id"`
+	} `json:"callee"`
+	Unresolved string `json:"unresolved"`
+	Implicit   bool   `json:"implicit"`
+	Found      []struct {
+		ID string `json:"id"`
+	} `json:"found"`
+}
+
+// Graph is the calls of a graph file.
+type Graph struct {
+	Calls []Call
+	// edges: caller -> callee, for every line that names a callee
+	edges map[string]map[string]bool
+	// bySite: caller + "\x00" + line:col of the site -> the lines
+	bySite map[string][]*Call
+}
+
+// ParseCalls reads the output of "rivus graph calls" (JSON Lines).
+func ParseCalls(out []byte) (*Graph, error) {
+	g := &Graph{edges: map[string]map[string]bool{}, bySite: map[string][]*Call{}}
+	sc := bufio.NewScanner(bytes.NewReader(out))
+	sc.Buffer(make([]byte, 1<<20), 1<<26)
+	for sc.Scan() {
+		ln := bytes.TrimSpace(sc.Bytes())
+		if len(ln) == 0 {
+			continue
+		}
+		var c Call
+		if err := json.Unmarshal(ln, &c); err != nil {
+			return nil, fmt.Errorf("graph calls: %v: %s", err, ln)
+		}
+		g.Calls = append(g.Calls, c)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	for i := range g.Calls {
+		c := &g.Calls[i]
+		if c.Callee != nil && c.Callee.ID != "" {
+			m := g.edges[c.Caller]
+			if m == nil {
+				m = map[string]bool{}
+				g.edges[c.Caller] = m
+			}
+			m[c.Callee.ID] = true
+		}
+		if c.Site != "" {
+			k := c.Caller + "\x00" + lineCol(c.Site)
+			g.bySite[k] = append(g.bySite[k], c)
+		}
+	}
+	return g, nil
+}
+
+// lineCol is "line:col" of a site "file:line:col".
+func lineCol(site string) string {
+	i := strings.LastIndex(site, ":")
+	if i < 0 {
+		return site
+	}
+	j := strings.LastIndex(site[:i], ":")
+	if j < 0 {
+		return site
+	}
+	return site[j+1:]
+}
+
+// HasEdge says that the graph has a call from caller to callee.
+func (g *Graph) HasEdge(caller, callee string) bool { return g.edges[caller][callee] }
+
+// Violation is one violation, with the shape of the call it is on.
+type Violation struct {
+	Invariant string `json:"invariant"`
+	Shape     string `json:"shape"`
+	Detail    string `json:"detail"`
+}
+
+// siteState is what a graph says of one call site.
+type siteState struct {
+	kind       string
+	callees    []string
+	unresolved string
+}
+
+func (g *Graph) states() map[string]*siteState {
+	out := map[string]*siteState{}
+	for i := range g.Calls {
+		c := &g.Calls[i]
+		if c.Site == "" {
+			continue
+		}
+		k := c.Caller + " " + c.Site
+		s := out[k]
+		if s == nil {
+			s = &siteState{kind: c.Kind}
+			out[k] = s
+		}
+		if c.Callee != nil && c.Callee.ID != "" {
+			s.callees = append(s.callees, c.Callee.ID)
+		}
+		if c.Unresolved != "" {
+			s.unresolved = c.Unresolved
+		}
+	}
+	for _, s := range out {
+		sort.Strings(s.callees)
+	}
+	return out
+}
+
+// shapeOf names the shape of a call: its kind (from the index, or from analyze when the index has no such site).
+func shapeOf(a, b *siteState) string {
+	s := a
+	if s == nil {
+		s = b
+	}
+	return s.kind
+}
+
+// SameCallsViolations compares the calls of the index (structure only) with those of analyze -graph: a call site whose
+// callees or whose "unresolved" differ is one violation.
+func SameCallsViolations(index, analyze *Graph) []Violation {
+	ix, an := index.states(), analyze.states()
+	keys := map[string]bool{}
+	for k := range ix {
+		keys[k] = true
+	}
+	for k := range an {
+		keys[k] = true
+	}
+	var out []Violation
+	for k := range keys {
+		i, a := ix[k], an[k]
+		var what string
+		switch {
+		case i == nil:
+			what = "only in analyze"
+		case a == nil:
+			what = "only in index"
+		case strings.Join(i.callees, ",") != strings.Join(a.callees, ","):
+			what = fmt.Sprintf("callees differ: index %v, analyze %v", i.callees, a.callees)
+		case i.unresolved != a.unresolved:
+			what = fmt.Sprintf("unresolved differs: index %q, analyze %q", i.unresolved, a.unresolved)
+		default:
+			continue
+		}
+		out = append(out, Violation{SameCalls, shapeOf(i, a), k + ": " + what})
+	}
+	sortViolations(out)
+	return out
+}
+
+// Step is a step of the path of a finding.
+type Step struct {
+	Func string `json:"func"`
+	Desc string `json:"desc"`
+}
+
+type findingsDoc struct {
+	Findings []struct {
+		Paths []struct {
+			Steps []Step `json:"steps"`
+		} `json:"paths"`
+	} `json:"findings"`
+}
+
+// HopStats counts the hops of the paths.
+type HopStats struct {
+	Findings int `json:"findings"`
+	Paths    int `json:"paths"`
+	// Hops are the steps that go from one function into another; Checked are those of them that are a call or a return
+	// (the others, a store read by another function and the like, are not calls)
+	Hops    int `json:"hops"`
+	Checked int `json:"checked"`
+}
+
+// HopViolations checks that every call hop and return hop of the paths of the findings (the JSON of "rivus analyze")
+// is an edge of the graph of analyze -graph.
+func HopViolations(findings []byte, analyze *Graph) ([]Violation, HopStats, error) {
+	var d findingsDoc
+	if err := json.Unmarshal(findings, &d); err != nil {
+		return nil, HopStats{}, fmt.Errorf("findings: %v", err)
+	}
+	st := HopStats{Findings: len(d.Findings)}
+	seen := map[string]bool{}
+	var out []Violation
+	for _, f := range d.Findings {
+		for _, p := range f.Paths {
+			st.Paths++
+			for i := 0; i+1 < len(p.Steps); i++ {
+				a, b := p.Steps[i], p.Steps[i+1]
+				if a.Func == b.Func {
+					continue
+				}
+				st.Hops++
+				var caller, callee, shape string
+				switch {
+				case strings.HasPrefix(a.Desc, "call "):
+					caller, callee, shape = a.Func, b.Func, "call"
+				case a.Desc == "return":
+					caller, callee, shape = b.Func, a.Func, "return"
+				default:
+					continue
+				}
+				st.Checked++
+				if analyze.HasEdge(caller, callee) {
+					continue
+				}
+				key := caller + " -> " + callee
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				out = append(out, Violation{HopIsEdge, shape, "no edge " + key})
+			}
+		}
+	}
+	sortViolations(out)
+	return out, st, nil
+}
+
+// TracedViolations checks that every function that the analysis followed at a call (the file of
+// RIVUS_INTERNAL_TRACED_CALLS: caller, line:col, function; tab separated) is a candidate of that call in the graph. A
+// function the call lists only as "found" is not an edge, so it is a violation of the shape found_only.
+func TracedViolations(traced []byte, analyze *Graph) []Violation {
+	var out []Violation
+	for _, ln := range strings.Split(strings.TrimSpace(string(traced)), "\n") {
+		if ln == "" {
+			continue
+		}
+		f := strings.Split(ln, "\t")
+		if len(f) != 3 {
+			out = append(out, Violation{TracedInCalls, "malformed", ln})
+			continue
+		}
+		caller, pos, callee := f[0], f[1], f[2]
+		lines := analyze.bySite[caller+"\x00"+pos]
+		shape, edge, found := "no_call", false, false
+		for _, c := range lines {
+			shape = "no_edge"
+			if c.Callee != nil && c.Callee.ID == callee {
+				edge = true
+			}
+			for _, fc := range c.Found {
+				if fc.ID == callee {
+					found = true
+				}
+			}
+		}
+		if edge {
+			continue
+		}
+		if found {
+			shape = "found_only"
+		}
+		out = append(out, Violation{TracedInCalls, shape, fmt.Sprintf("%s %s -> %s", caller, pos, callee)})
+	}
+	sortViolations(out)
+	return out
+}
+
+func sortViolations(vs []Violation) {
+	sort.Slice(vs, func(i, j int) bool {
+		if vs[i].Invariant != vs[j].Invariant {
+			return vs[i].Invariant < vs[j].Invariant
+		}
+		if vs[i].Shape != vs[j].Shape {
+			return vs[i].Shape < vs[j].Shape
+		}
+		return vs[i].Detail < vs[j].Detail
+	})
+}
+
+// Counts is the number of violations of each invariant, and of each shape of it ("invariant/shape").
+type Counts map[string]int
+
+// Count tallies violations: the key "invariant" holds the total, "invariant/shape" the shape's.
+func Count(vs []Violation) Counts {
+	c := Counts{SameCalls: 0, HopIsEdge: 0, TracedInCalls: 0}
+	for _, v := range vs {
+		c[v.Invariant]++
+		c[v.Invariant+"/"+v.Shape]++
+	}
+	return c
+}
+
+// Add adds the counts of o.
+func (c Counts) Add(o Counts) {
+	for k, n := range o {
+		c[k] += n
+	}
+}
+
+// Exceeds lists the counts of c that are above the recorded values (a count with no recorded value is recorded as 0,
+// unless it is a shape of an invariant: those are recorded too, so a new shape is an increase), and the ones that fell.
+func (c Counts) Exceeds(recorded Counts) (up, down []string) {
+	keys := map[string]bool{}
+	for k := range c {
+		keys[k] = true
+	}
+	for k := range recorded {
+		keys[k] = true
+	}
+	var ks []string
+	for k := range keys {
+		ks = append(ks, k)
+	}
+	sort.Strings(ks)
+	for _, k := range ks {
+		switch {
+		case c[k] > recorded[k]:
+			up = append(up, fmt.Sprintf("%s: %d, recorded %d", k, c[k], recorded[k]))
+		case c[k] < recorded[k]:
+			down = append(down, fmt.Sprintf("%s: %d, recorded %d", k, c[k], recorded[k]))
+		}
+	}
+	return up, down
+}
