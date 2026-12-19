@@ -95,7 +95,7 @@ func (c *common) register(fs *flag.FlagSet) {
 	})
 	fs.Var(&c.rules, "rules", "additional rule file (repeatable)")
 	fs.Var(&c.rulesExclude, "rules-exclude", "builtin:NAME: do not load this pack, which rivus loads when the project depends on its library (repeatable). `-rules builtin:NAME` loads a pack even when the project does not")
-	fs.BoolVar(&c.noBuiltin, "no-builtin-rules", false, "do not load the built-in rules")
+	fs.BoolVar(&c.noBuiltin, "no-builtin-rules", false, "do not load the built-in rules, nor the packs that are loaded because the project depends on their library; a pack named with `-rules builtin:NAME` is still loaded")
 	fs.BoolVar(&c.noBuiltinSS, "no-builtin-sources-sinks", false, "do not load the sources and the sinks of the built-in rules, so that only the ones of your own rule files are checked; the other sections of the built-in rules (propagators, sanitizers and so on) are still read. Without the sinks, -categories knows only the categories of your sinks; the built-in sanitizers drop the labels of the built-in sources (user_input and so on), so a source of yours with another label needs a sanitizer of yours. -no-builtin-rules, if given too, wins")
 	fs.BoolVar(&c.noProject, "no-project-rules", false, "do not load the rules found in <dir>/.rivus/rules/*.yaml")
 	fs.BoolVar(&c.tests, "tests", false, "also read what the build does not ship: tests (Go: _test.go files; Dart: test/ and the dependencies declared for development only; Rust: tests, examples, benches and [dev-dependencies])")
