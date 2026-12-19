@@ -51,10 +51,10 @@ func TestCapturedWriteThroughEscapedClosure(t *testing.T) {
 	}{
 		// the closure is in the field of an argument and another function calls it
 		{name: "field", reached: true},
-		// the closure is in a package variable and another function calls it. Not
-		// reported, before the summary of closures was narrowed too: a miss that
-		// was there already, to be fixed in 00827-dynamic-goose
-		{name: "global", reached: false, wrong: "flow through a closure in a package variable called by another function is not reported"},
+		// the closure is in a package variable and another function calls it: the call
+		// reads the variable, and what it writes to the captured variable is written to
+		// the package variable's cell too (capBindings), which the caller mirrors
+		{name: "global", reached: true},
 		// the closure is in a package variable and called in the same function
 		{name: "global-same", reached: true},
 		// control: the closure stays in its function and writes a clean value
