@@ -17,7 +17,7 @@ type Result struct {
 	Calls int
 }
 
-// Run indexes and analyzes the same input with the rivus binary and checks the three invariants. args are the flags and
+// Run indexes and analyzes the same input with the rivus binary and checks the invariants. args are the flags and
 // the packages that both commands take (-lang, -rules, ./...), the commands run in dir (-C alone is not enough: the Go loader
 // reads the module of the working directory), and env is added to their environment.
 func Run(rivus, dir string, args, env []string) (*Result, error) {
@@ -26,8 +26,11 @@ func Run(rivus, dir string, args, env []string) (*Result, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(tmp)
-	idx, an, traced := filepath.Join(tmp, "i.db"), filepath.Join(tmp, "a.db"), filepath.Join(tmp, "traced.tsv")
+	idx, fidx, an, traced := filepath.Join(tmp, "i.db"), filepath.Join(tmp, "f.db"), filepath.Join(tmp, "a.db"), filepath.Join(tmp, "traced.tsv")
 	if _, err := run(rivus, dir, env, append([]string{"index", "-graph", idx}, args...)); err != nil {
+		return nil, err
+	}
+	if _, err := run(rivus, dir, env, append([]string{"index", "-o", filepath.Join(tmp, "f.json"), "-graph", fidx}, args...)); err != nil {
 		return nil, err
 	}
 	findings, err := run(rivus, dir, append(append([]string{}, env...), "RIVUS_INTERNAL_TRACED_CALLS="+traced), append([]string{"analyze", "-graph", an}, args...))
@@ -42,6 +45,14 @@ func Run(rivus, dir string, args, env []string) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	fc, err := run(rivus, dir, env, []string{"graph", "calls", "-graph", fidx})
+	if err != nil {
+		return nil, err
+	}
+	fg, err := ParseCalls(fc)
+	if err != nil {
+		return nil, err
+	}
 	ig, err := ParseCalls(ic)
 	if err != nil {
 		return nil, err
@@ -52,6 +63,7 @@ func Run(rivus, dir string, args, env []string) (*Result, error) {
 	}
 	res := &Result{Calls: len(ag.Calls)}
 	res.Violations = SameCallsViolations(ig, ag)
+	res.Violations = append(res.Violations, FlowSameCallsViolations(fg, ag)...)
 	hops, st, err := HopViolations(findings, ag)
 	if err != nil {
 		return nil, err
