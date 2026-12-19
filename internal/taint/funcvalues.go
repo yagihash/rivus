@@ -12,17 +12,18 @@ type FuncValues struct {
 	// SpecOnly are, for a call, the functions that only an analysis with function values given found, that the call does not
 	// have as candidates (sorted; FuncSpecOnlyCalls).
 	SpecOnly map[*sg.Instr][]string
-	// Adds are the calls of add of a sync controller with the functions they call (sorted), Moved the calls of listen whose
-	// edges are at those adds, and Unordered the adds whose listen is in another method (SyncListenEdges).
-	Adds             map[*sg.Instr][]string
-	Moved, Unordered map[*sg.Instr]bool
+	// Adds are the calls of add of a sync controller with the functions they call (sorted), and Unordered the adds whose listen
+	// is in another method (SyncListenEdges). The listen keeps its edge (the registration); the add gets these as edges of the
+	// flow layer.
+	Adds      map[*sg.Instr][]string
+	Unordered map[*sg.Instr]bool
 }
 
 // FuncValues reads what the run followed.
 func (e *Engine) FuncValues() *FuncValues {
 	fv := &FuncValues{Cells: e.FuncCellCandidates()}
 	fv.SpecOnly = e.FuncSpecOnlyCalls(fv.Cells)
-	fv.Adds, fv.Moved, fv.Unordered = e.SyncListenEdges()
+	fv.Adds, fv.Unordered = e.SyncListenEdges()
 	return fv
 }
 
@@ -36,8 +37,5 @@ func (fv *FuncValues) Apply(p *sg.Program) {
 	}
 	for in, ids := range fv.Adds {
 		p.SetAddListeners(in, ids, fv.Unordered[in])
-	}
-	for in := range fv.Moved {
-		p.SetListenMoved(in)
 	}
 }

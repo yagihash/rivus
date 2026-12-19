@@ -12,15 +12,16 @@ import (
 )
 
 // The callback of Stream.listen of a controller that is made with `sync: true` is called by its add
-// (testdata/dart/cases/synclisten): the edge of the call graph is at the add, and the listen has none. This holds for a local
+// (testdata/dart/cases/synclisten): the add has an edge of the flow layer (context) to it, and the listen keeps its own edge, which
+// is the registration (implicit: it is not called there). This holds for a local
 // controller, a copy of it, a broadcast controller, more than one listener (the add calls all of them) and a listen and an add
 // in a loop. In every other shape (the default controller, `sync: false` or a variable, a controller that a parameter holds, a
 // callback of onCancel, an add before the listen, a pause or onData on the subscription, a listen on a map of the stream, an
-// add through the sink) the edge stays at the listen and the add has none. A cancel is not looked at (the add keeps the
-// edge). A pause that goes through a phi, a field or another function is not tied to its listen, and the edge stays at the add
+// add through the sink) the add has no edge. A cancel is not looked at (the add keeps the
+// edge). A pause that goes through a phi, a field or another function is not tied to its listen, and the add has the edge
 // (the over side). A controller held in a field is read the same way when every store of the field makes a sync controller,
 // with the listen and the add in other methods (the add then says that it may call more); one constructor that makes it not
-// sync, or a controller that is given from outside, keeps the edge at the listen. Both runs (with and without -numeric-taint)
+// sync, or a controller that is given from outside, gives the add no edge. Both runs (with and without -numeric-taint)
 // must give the same graph, which also shows that analysing a function again does not change what is recorded.
 // syncListenGraph is the call graph of a case and the lines of its source, with the lookups the tests share.
 type syncListenGraph struct {
@@ -193,9 +194,10 @@ func TestDartGraphCallsSyncListen(t *testing.T) {
 		if ids, found := g.calleesAt(g.lineIn(c.fn, ".add("), "StreamController.add"); !found || len(ids) != 1 || ids[0] != c.callee {
 			t.Errorf("%s: the add calls %v (found %v), want %s\n%s", c.fn, ids, found, c.callee, out)
 		}
-		if ids, found := g.calleesAt(g.lineIn(c.fn, ".listen("), "Stream.listen"); !found || len(ids) != 0 {
-			t.Errorf("%s: the listen keeps the edge: %v (found %v)\n%s", c.fn, ids, found, out)
+		if ids, found := g.calleesAt(g.lineIn(c.fn, ".listen("), "Stream.listen"); !found || len(ids) != 1 {
+			t.Errorf("%s: the listen lost its edge: %v (found %v)\n%s", c.fn, ids, found, out)
 		}
+		g.checkAddEdges(c.fn)
 	}
 	// two listeners: the add calls both
 	for _, c := range []struct {
@@ -210,9 +212,10 @@ func TestDartGraphCallsSyncListen(t *testing.T) {
 		if !found || strings.Join(ids, ",") != strings.Join(c.callees, ",") {
 			t.Errorf("%s: the add calls %v (found %v), want %v\n%s", c.fn, ids, found, c.callees, out)
 		}
-		if ids, found := g.calleesAt(g.lineIn(c.fn, ".listen("), "Stream.listen"); !found || len(ids) != 0 {
-			t.Errorf("%s: the listen keeps the edge: %v (found %v)\n%s", c.fn, ids, found, out)
+		if ids, found := g.calleesAt(g.lineIn(c.fn, ".listen("), "Stream.listen"); !found || len(ids) != 1 {
+			t.Errorf("%s: the listen lost its edge: %v (found %v)\n%s", c.fn, ids, found, out)
 		}
+		g.checkAddEdges(c.fn)
 	}
 	// a controller held in a field: the listen and the add are in other methods; the add calls the callback, and the call
 	// says that it may call more (the order of the methods is not known)
@@ -221,8 +224,8 @@ func TestDartGraphCallsSyncListen(t *testing.T) {
 		if !found || len(ids) != 1 || ids[0] != c.cls+"."+c.callee {
 			t.Errorf("%s: the add calls %v (found %v), want %s\n%s", c.cls, ids, found, c.callee, out)
 		}
-		if ids, found := g.calleesAt(g.lineInClass(c.cls, ".listen("), "Stream.listen"); !found || len(ids) != 0 {
-			t.Errorf("%s: the listen keeps the edge: %v (found %v)\n%s", c.cls, ids, found, out)
+		if ids, found := g.calleesAt(g.lineInClass(c.cls, ".listen("), "Stream.listen"); !found || len(ids) != 1 {
+			t.Errorf("%s: the listen lost its edge: %v (found %v)\n%s", c.cls, ids, found, out)
 		}
 	}
 	for _, cls := range []string{"Mixed", "SlowHolder", "GivenHolder"} {
@@ -252,6 +255,25 @@ func TestDartGraphCallsSyncListen(t *testing.T) {
 	}
 }
 
+// checkAddEdges: every edge of the add in the function is of the flow layer (context), and the listen's is not (a registration).
+func (g *syncListenGraph) checkAddEdges(fn string) {
+	g.t.Helper()
+	for _, what := range []string{".add("} {
+		line := g.lineIn(fn, what)
+		for _, l := range g.calls {
+			if strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") && strings.HasSuffix(l.Name, "StreamController.add") && l.Callee != nil && !l.Context {
+				g.t.Errorf("%s: the edge of the add is not of the flow layer: %+v", fn, l)
+			}
+		}
+	}
+	line := g.lineIn(fn, ".listen(")
+	for _, l := range g.calls {
+		if strings.HasPrefix(l.Site, "lib/main.dart:"+strconv.Itoa(line)+":") && strings.HasSuffix(l.Name, "Stream.listen") && l.Context {
+			g.t.Errorf("%s: the edge of the listen is of the flow layer: %+v", fn, l)
+		}
+	}
+}
+
 // A pause on a subscription that goes through a phi, a field or another function is not tied to its listen (and turns off every
 // controller held in a field, so these are in a package of their own): the edge stays moved to the add. That is more than what
 // runs, and the case fixes it as it is (testdata/dart/cases/synclisten_pause).
@@ -262,8 +284,8 @@ func TestDartGraphCallsSyncListenUnboundPause(t *testing.T) {
 		if ids, _ := g.calleesAt(g.lineIn(fn, ".add("), "StreamController.add"); len(ids) != 1 || ids[0] != fn+"$1" {
 			t.Errorf("%s: the add calls %v, want %s$1\n%s", fn, ids, fn, g.out)
 		}
-		if n := g.edgesAt(g.lineIn(fn, "c.stream.listen("), "Stream.listen"); n != 0 {
-			t.Errorf("%s: the listen keeps the edge: %d", fn, n)
+		if n := g.edgesAt(g.lineIn(fn, "c.stream.listen("), "Stream.listen"); n != 1 {
+			t.Errorf("%s: the listen lost its edge: %d", fn, n)
 		}
 	}
 }
@@ -285,7 +307,7 @@ func TestDartGraphCallsSyncListenInherited(t *testing.T) {
 	} {
 		add := g.edgesAt(g.lineInClass(c.addIn, ".add("), "StreamController.add")
 		listen := g.edgesAt(g.lineInClass(c.listenIn, ".listen("), "Stream.listen")
-		if c.moved && (add != 1 || listen != 0) || !c.moved && (add != 0 || listen != 1) {
+		if c.moved && (add != 1 || listen != 1) || !c.moved && (add != 0 || listen != 1) {
 			t.Errorf("%s/%s: the add has %d edges and the listen %d, moved=%v\n%s", c.listenIn, c.addIn, add, listen, c.moved, g.out)
 		}
 	}
