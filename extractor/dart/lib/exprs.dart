@@ -191,6 +191,31 @@ MethodElement? lookUpMethod(DartType? t, String name) {
   return null;
 }
 
+/// A for-in over a value whose static type has an `iterator` getter that code of the project may run (a class of the project, or a
+/// type that one of them is a subclass of) asks that getter for the iterator, as `xs.iterator` does. Returns the iterator, and the
+/// type of it, after emitting that call; null for a loop that no such code is behind (a list, a map's keys: `iter.start` is the model).
+(int, DartType)? _customIterator(FnLower f, Expression over, int iterable, Pos at) {
+  final t = over.staticType;
+  final found = _spreadGetter(f, t, 'iterator');
+  if (found == null) return null;
+  final (g, cls) = found;
+  final it = _call(f, g, iterable, const [], g.returnType, over, at, isGetter: true, recvClass: cls);
+  return (it, g.returnType);
+}
+
+/// The step of a loop that [_customIterator] asked: `moveNext` of the iterator is called, and `current` is read; returns what it gives.
+int? _customStep(FnLower f, (int, DartType) iterator, Expression over, Pos at) {
+  final (it, t) = iterator;
+  if (t is! InterfaceType) return null;
+  final m = lookUpMethod(t, 'moveNext');
+  if (m != null) _call(f, m, it, const [], m.returnType, over, at, recvClass: t.element);
+  for (final c in <InterfaceElement>[t.element, for (final s in t.element.allSupertypes) s.element]) {
+    final g = c.getGetter('current');
+    if (g != null && !g.isStatic) return _call(f, g, it, const [], g.returnType, over, at, isGetter: true, recvClass: t.element);
+  }
+  return null;
+}
+
 /// `'$x'` calls `x.toString()` when the string is built: a call at the string, made on what the type of `x` says (the
 /// `toString` it declares or inherits, and the ones that a subclass overrides it with). Said only for a class of the code, and when some code of the
 /// program is behind it: `'$n'` of an `int` is no call that anything follows. The call gives back its result (the caller
