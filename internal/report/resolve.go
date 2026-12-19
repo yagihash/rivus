@@ -71,7 +71,7 @@ func ReadBookmarks(path string) ([]*Bookmark, error) {
 		if list == nil {
 			list = append(append([]*Bookmark(nil), wrapped.Findings...), wrapped.Sites...)
 		}
-		if list == nil && strings.HasPrefix(wrapped.SchemaVersion, "rivus.result/") || strings.HasPrefix(wrapped.SchemaVersion, "rivus.sites/") {
+		if list == nil && (strings.HasPrefix(wrapped.SchemaVersion, "rivus.result/") || strings.HasPrefix(wrapped.SchemaVersion, "rivus.sites/")) {
 			// an output of rivus with no finding and no site (the lists are left out when empty); any other output of rivus is no list of bookmarks and stays an error: nothing to find again, not a bookmark
 			list = []*Bookmark{}
 		}
