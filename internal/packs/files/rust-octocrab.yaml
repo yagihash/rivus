@@ -35,6 +35,10 @@
 # * `calls:`: none. The covered API takes no callback and no trait that the user implements (the middleware of the client is
 #   `tower::Layer` in the builder, which is not covered).
 ruleset: rivus/rust/octocrab@1
+pack:
+  name: octocrab
+  lang: rust
+  dependencies: [octocrab]
 
 # the positions count the receiver (arg0), also for a call through a trait (as rust-std.yaml)
 self_first: true

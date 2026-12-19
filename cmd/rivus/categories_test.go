@@ -154,7 +154,7 @@ func TestAnalyzeCategoryErrors(t *testing.T) {
 		want string
 	}{
 		{[]string{"-categories", "nope"}, `unknown category "nope"`},
-		{[]string{"-skip-categories", "alpha,nope"}, "resource_name"},
+		{[]string{"-skip-categories", "alpha,nope"}, "command_injection"},
 		{[]string{"-categories", "alpha", "-skip-categories", "beta"}, "cannot be combined"},
 		{[]string{"-categories", "alpha,,beta"}, "empty category name"},
 	} {
