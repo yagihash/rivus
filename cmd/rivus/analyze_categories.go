@@ -83,7 +83,7 @@ func (c *categoryFlags) check(rules *model.Rules) error {
 	sort.Strings(valid)
 	for _, n := range append(append([]string(nil), c.inc...), c.exc...) {
 		if !known[n] {
-			return fmt.Errorf("unknown category %q: the rules that were loaded have sinks of %s", n, strings.Join(valid, ", "))
+			return fmt.Errorf("unknown category %q: the known categories (of the rules that were loaded and of the packs rivus ships) are %s", n, strings.Join(valid, ", "))
 		}
 	}
 	return nil
