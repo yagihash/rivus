@@ -7,7 +7,6 @@ import (
 	"sort"
 	"strings"
 	"testing"
-
 )
 
 // The pure rows of the built-in model, called (R-03, testdata/zoo-go/pure).
