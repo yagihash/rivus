@@ -87,7 +87,7 @@ void direct() { final g = (String x) { sink(x); }; g(source()); }
 		if l.Unresolved == "implicit_callee_unknown" {
 			marked++
 		}
-		if l.Context && l.Callee != nil && l.Callee.ID != "" && l.Callee.Symbol != "" {
+		if l.Context && l.Callee != nil && l.Callee.ID != "" {
 			contexts++
 		}
 	}
