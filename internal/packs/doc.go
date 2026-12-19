@@ -2,7 +2,7 @@
 // project depends on the library, and decides which of them a run loads.
 //
 // A pack is a rule file in the format of -rules, with a `pack:` block that names the pack, its language and the libraries
-// (dependencies) whose presence loads it, and a `verified_versions:` record for each of those libraries. The engine's built-in
+// (dependencies) whose presence loads it, and, for the libraries it has one, a `verified_versions:` record (the range its rows were checked against; a library with no record is one whose range nobody wrote down, and the summary says the version in use is outside the verified ones). The engine's built-in
 // rules (internal/model/builtin) are the standard library and the models that carry a value as it is; what is specific to a
 // library is a pack, and is loaded by the same mechanism as a model that comes from outside: a shipped pack is not given a place
 // of its own in the engine.

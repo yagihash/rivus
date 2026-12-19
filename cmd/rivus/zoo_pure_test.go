@@ -7,8 +7,6 @@ import (
 	"sort"
 	"strings"
 	"testing"
-
-	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
 // The pure rows of the built-in model, called (R-03, testdata/zoo-go/pure).
@@ -50,10 +48,7 @@ func TestZooPureGo(t *testing.T) {
 	if len(v0) != len(v1) || len(v0) != len(v0b) {
 		t.Fatalf("the runs have a different number of parts: %d %d", len(v0), len(v1))
 	}
-	sets, err := builtin.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+	sets := shippedSets(t)
 	pure := map[string]bool{}
 	for _, rs := range sets {
 		for _, p := range rs.Propagators {

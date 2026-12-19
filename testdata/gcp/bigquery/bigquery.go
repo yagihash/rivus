@@ -1,4 +1,4 @@
-// Package bigquery holds the cases of the BigQuery model (internal/model/builtin/go-gcp.yaml).
+// Package bigquery holds the cases of the BigQuery model (internal/packs/files/go-gcp.yaml).
 // Nothing here connects to Google Cloud.
 package bigquery
 

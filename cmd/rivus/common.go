@@ -149,7 +149,7 @@ func (c *common) selectPacks() (*packs.Selection, error) {
 		return nil, err
 	}
 	include := c.packRefs()
-	if c.allPacks {
+	if c.allPacks && !c.noBuiltin {
 		for _, p := range all {
 			include = append(include, packs.Prefix+p.Pack.Ref())
 		}
