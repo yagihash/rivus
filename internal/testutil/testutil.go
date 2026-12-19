@@ -10,6 +10,7 @@ import (
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/model/builtin"
+	"github.com/yagihash/rivus/internal/packs"
 )
 
 // Testdata returns the absolute path of testdata/go.
@@ -39,6 +40,12 @@ func Rules(t testing.TB) *model.Rules {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// every shipped pack: the cases of testdata/go use the libraries of the packs (the stub of grpc), with no go.mod to read here
+	packSets, err := packs.AllSets()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sets = append(sets, packSets...)
 	f, err := os.Open(filepath.Join(Testdata(), "rules.yaml"))
 	if err != nil {
 		t.Fatal(err)

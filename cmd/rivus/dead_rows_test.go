@@ -15,7 +15,6 @@ import (
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
-	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
 // A row of the built-in model that no code ever calls is a silent miss: the spelling of its key is not the one the
@@ -28,17 +27,15 @@ import (
 // A new row is a test that fails until a cell of the zoo calls it.
 // RIVUS_DEAD_ROWS_PRINT=1 prints the rows that are not hit, in the form of the allow file.
 
-const deadAllowDir = "../../internal/model/builtin"
+// the .dead-allow of a row sits next to the file of the row: in the engine's built-in rules or in the packs
+var deadAllowDirs = []string{"../../internal/model/builtin", "../../internal/packs/files"}
 
 type deadRow struct{ lang, symbol, file string }
 
 // builtinCallRows are the rows whose key is the name of a function that a call or a definition shows.
 func builtinCallRows(t *testing.T) []deadRow {
 	t.Helper()
-	sets, err := builtin.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+	sets := shippedSets(t)
 	var rows []deadRow
 	seen := map[string]bool{}
 	for _, rs := range sets {
@@ -229,15 +226,19 @@ func rustZooIR(t *testing.T, visit func(dir string, p *ir.Program)) {
 // row (the .yaml name) and the reason.
 func readDeadAllow(t *testing.T) (reasons, files map[string]string) {
 	t.Helper()
-	names, err := filepath.Glob(filepath.Join(deadAllowDir, "*.dead-allow"))
-	if err != nil {
-		t.Fatal(err)
+	var names []string
+	for _, dir := range deadAllowDirs {
+		ns, err := filepath.Glob(filepath.Join(dir, "*.dead-allow"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, ns...)
 	}
 	reasons, files = map[string]string{}, map[string]string{}
 	for _, path := range names {
 		base := filepath.Base(path)
 		yaml := strings.TrimSuffix(base, ".dead-allow") + ".yaml"
-		if _, err := os.Stat(filepath.Join(deadAllowDir, yaml)); err != nil {
+		if _, err := os.Stat(filepath.Join(filepath.Dir(path), yaml)); err != nil {
 			t.Fatalf("%s: there is no %s next to it", base, yaml)
 		}
 		lang, _, _ := strings.Cut(base, "-")
@@ -301,7 +302,7 @@ func TestBuiltinRowsAreHitByTheZoo(t *testing.T) {
 					// A row that the zoo hits now and that is still allowed is not a failure of a model PR: what hits it can be the code of a
 					// dependency of a cell (a package of pub that a cell uses), and a PR that adds a package must not have to edit the
 					// .dead-allow of five models. The clean-up is a run of its own: RIVUS_DEAD_ALLOW_STRICT=1 fails on it.
-					msg := fmt.Sprintf("%s is hit by the zoo now: take it out of internal/model/builtin/%s", key, strings.TrimSuffix(r.file, ".yaml")+".dead-allow")
+					msg := fmt.Sprintf("%s is hit by the zoo now: take it out of the .dead-allow next to the file of the row: %s", key, strings.TrimSuffix(r.file, ".yaml")+".dead-allow")
 					if os.Getenv("RIVUS_DEAD_ALLOW_STRICT") == "1" {
 						t.Error(msg)
 					} else {
@@ -310,7 +311,7 @@ func TestBuiltinRowsAreHitByTheZoo(t *testing.T) {
 				case !hit && !allowed:
 					t.Errorf("%s (%s): no call in the zoo or the curated targets hits this row. Either the key is not the name the extractor writes "+
 						"(read the IR: `rivus debug extract` / the extractor of the language), or a cell of testdata/zoo-%s has to call it. "+
-						"Only an API that a run cannot check (it needs a server, a device) goes in internal/model/builtin/%s, with the reason", key, r.file, lang, strings.TrimSuffix(r.file, ".yaml")+".dead-allow")
+						"Only an API that a run cannot check (it needs a server, a device) goes in the .dead-allow next to it (%s), with the reason", key, r.file, lang, strings.TrimSuffix(r.file, ".yaml")+".dead-allow")
 				}
 			}
 			for key := range allow {

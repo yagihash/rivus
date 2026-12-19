@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/yagihash/rivus/internal/ir"
-	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
 // A row of calls of a package says `checked_by: cell` (section 3): no harness runs the package (it is the
@@ -107,10 +106,7 @@ func irCallers(callers map[string][]string, dir string, p *ir.Program) {
 
 func TestCallsRowsAreHeldByCells(t *testing.T) {
 	t.Parallel()
-	sets, err := builtin.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+	sets := shippedSets(t)
 	declared := map[string]map[string]string{}
 	for _, rs := range sets {
 		file := strings.TrimPrefix(rs.Origin, "builtin:")
