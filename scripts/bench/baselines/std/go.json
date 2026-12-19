@@ -162,10 +162,10 @@
         "match_caveat": 0
       },
       "not_neutralised": {
-        "silent_miss": 10,
+        "silent_miss": 0,
         "false_positive": 0,
         "match": 2,
-        "match_caveat": 7
+        "match_caveat": 17
       }
     }
   }
