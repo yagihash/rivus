@@ -26,9 +26,11 @@ type analyzeOpts struct {
 	kSet       bool // -k was given
 	sccCoarsen int  // -scc-coarsen
 	verbose    bool
-	cpuProf    string
-	lockProf   string
-	memProf    string
+	// namesFrom is where the arguments written after "--" begin among the patterns, counted from 1 (0: there is no "--"); see takeArgs
+	namesFrom int
+	cpuProf   string
+	lockProf  string
+	memProf   string
 	// the diagnostics
 	passStats     bool
 	passStatsTop  int

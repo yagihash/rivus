@@ -465,6 +465,7 @@ func analyzeArgs(args []string, out io.Writer, onError flag.ErrorHandling, sessi
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	pats := c.o.takeArgs(fs, args)
 	if *c.batch != "" {
 		only := true
 		fs.Visit(func(f *flag.Flag) { only = only && f.Name == "batch" })
@@ -493,12 +494,12 @@ func analyzeArgs(args []string, out io.Writer, onError flag.ErrorHandling, sessi
 			return err
 		}
 		started := time.Now()
-		o.afterRead = o.graphIndexer(path, fs.Args(), started, func(g *graphdb.Counts) {
+		o.afterRead = o.graphIndexer(path, pats, started, func(g *graphdb.Counts) {
 			fmt.Fprintf(os.Stderr, "rivus: wrote %s (%d functions, %d call sites, %d edges, %d sites, %d files read, %d ms)\n",
 				path, g.Funcs, g.CallSites, g.Edges, g.Sites, g.Files, time.Since(started).Milliseconds())
 		})
 	}
-	rep, err := o.analyze(fs.Args())
+	rep, err := o.analyze(pats)
 	if err != nil {
 		return err
 	}

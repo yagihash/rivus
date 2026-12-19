@@ -33,6 +33,7 @@ func runIndex(args []string) error {
 	c := indexFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)
+	pats := c.o.takeArgs(fs, args)
 	o, out, graph, taintFlag := &c.o, c.out, c.graph, c.taintFlag
 	// -o has always meant the JSON index: it is not left out silently
 	taint := taintFlag
@@ -46,10 +47,10 @@ func runIndex(args []string) error {
 	}
 	started := time.Now()
 	var counts *graphdb.Counts
-	o.afterRead = o.graphIndexer(path, fs.Args(), started, func(c *graphdb.Counts) { counts = c })
+	o.afterRead = o.graphIndexer(path, pats, started, func(c *graphdb.Counts) { counts = c })
 	o.structureOnly = !*taint
 
-	rep, err := o.analyze(fs.Args())
+	rep, err := o.analyze(pats)
 	if err != nil {
 		return err
 	}

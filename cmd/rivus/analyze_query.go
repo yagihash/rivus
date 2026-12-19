@@ -37,6 +37,7 @@ func runQuery(args []string) error {
 	c := queryFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)
+	pats := c.o.takeArgs(fs, args)
 	o, sink, source, site, index, detail := &c.o, c.sink, c.source, c.site, c.index, c.detail
 
 	q := report.Query{Sink: *sink, Source: *source, Site: *site}
@@ -69,7 +70,7 @@ func runQuery(args []string) error {
 		if q.Sink != "" {
 			o.onRules = func(r *model.Rules) { reused = dropShadowedQuerySink(r) }
 		}
-		rep, err = o.analyze(fs.Args(), adHocRules(q)...)
+		rep, err = o.analyze(pats, adHocRules(q)...)
 		if err == nil && len(reused) > 0 {
 			queryNotes = append(queryNotes, "the symbol already has a sink rule ("+strings.Join(reused, ", ")+"): the query used that rule's sites, "+
 				"arguments and labels instead of adding a site of its own, so a source whose label the rule does not accept is not in the answer")
@@ -144,6 +145,7 @@ func runResolve(args []string) error {
 	c := resolveFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)
+	pats := c.o.takeArgs(fs, args)
 	o, bookmarks, index := &c.o, c.bookmarks, c.index
 	if *bookmarks == "" {
 		return fmt.Errorf("resolve needs -bookmarks")
@@ -156,7 +158,7 @@ func runResolve(args []string) error {
 	if *index != "" {
 		rep, err = report.Load(*index)
 	} else {
-		rep, err = o.analyze(fs.Args())
+		rep, err = o.analyze(pats)
 	}
 	if err != nil {
 		return err

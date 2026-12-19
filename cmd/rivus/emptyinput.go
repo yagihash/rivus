@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"io/fs"
 	"os"
@@ -65,6 +66,9 @@ func (o *analyzeOpts) withProjectHint(err error) error {
 // checkInputPaths says that a directory (-C) or a path argument that does not exist is not there, before any language reads it. A
 // path argument of Go is a package pattern; it is checked only when it is written as a path (./x, ../x, /x, with or without /...).
 // The Dart and Rust extractors take no patterns: with only them, an argument is a path and has to exist (under -C).
+// An argument that starts with "-" is a flag written after the patterns (the flag package stops at the first pattern), so it is a usage
+// error, unless it is written after "--" (o.namesFrom): what follows is only a name, and with Dart or Rust alone a directory called -dir is
+// read as one. Go reads a name as an import path, which does not start with -, so there it is refused with the advice to write ./-dir.
 func (o *analyzeOpts) checkInputPaths(langs []string, patterns []string) error {
 	fi, err := os.Stat(o.dir)
 	if err != nil {
@@ -73,9 +77,13 @@ func (o *analyzeOpts) checkInputPaths(langs []string, patterns []string) error {
 	if !fi.IsDir() {
 		return fmt.Errorf("%s: that is not a directory (-C takes the directory of the project)", o.dir)
 	}
-	for _, p := range patterns {
-		if strings.HasPrefix(p, "-") && p != "-" {
-			return &argsError{fmt.Sprintf("%s: a flag after the package patterns is read as a package, not as a flag (the flags are written before the patterns, as in `rivus analyze -rules x.yaml ./...`)", p)}
+	for i, p := range patterns {
+		isName := o.namesFrom > 0 && i+1 >= o.namesFrom
+		if strings.HasPrefix(p, "-") && p != "-" && isName && containsGo(langs) {
+			return &argsError{fmt.Sprintf("%s: Go reads it as a package pattern, and an import path does not start with - (write ./%s for the directory)", p, p)}
+		}
+		if strings.HasPrefix(p, "-") && p != "-" && !isName {
+			return &argsError{fmt.Sprintf("%s: a flag after the package patterns is read as a package, not as a flag (the flags are written before the patterns, as in `rivus <command> -rules x.yaml ./...`; a directory whose name starts with - is written after --, or as ./-dir)", p)}
 		}
 		pathLike := p == "." || p == ".." || strings.HasPrefix(p, "./") || strings.HasPrefix(p, "../") || filepath.IsAbs(p)
 		if !pathLike && containsGo(langs) {
@@ -93,6 +101,25 @@ func (o *analyzeOpts) checkInputPaths(langs []string, patterns []string) error {
 		}
 	}
 	return nil
+}
+
+// takeArgs gives the arguments that the flags left (the patterns), without the "--": the flag package takes for itself a "--" that comes
+// first, and hands on one that comes after a pattern. Where it was, the arguments from there on are names, not flags (o.namesFrom, counted from 1; 0 is none).
+// (A value of a flag that is itself "--" would be taken for the "--" that ended the flags; nobody writes that.)
+func (o *analyzeOpts) takeArgs(fs *flag.FlagSet, args []string) []string {
+	rest := fs.Args()
+	o.namesFrom = 0
+	if n := len(args) - len(rest); n > 0 && args[n-1] == "--" {
+		o.namesFrom = 1
+		return rest
+	}
+	for i, a := range rest {
+		if a == "--" {
+			o.namesFrom = i + 1
+			return append(append([]string(nil), rest[:i]...), rest[i+1:]...)
+		}
+	}
+	return rest
 }
 
 func containsGo(langs []string) bool {

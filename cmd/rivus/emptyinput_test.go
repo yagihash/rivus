@@ -184,3 +184,47 @@ func TestMissingPatternNextToGoodOne(t *testing.T) {
 	code, so, se := runEmptyIn(t, dir, nil, "analyze", "-lang", "go", "./...", "./nosuchdir")
 	wantEmptyError(t, "missing next to good", code, so, se, "./nosuchdir", "does not exist")
 }
+
+// The advice fits every command, and a name after -- is a name, not a flag. The position decides: a flag before the -- is still refused.
+func TestFlagAfterPatternAdviceAndDoubleDash(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeEmptyFiles(t, dir, map[string]string{"go.mod": goMod, "a.go": "package x\n\nfunc F() {}\n", "-dir/a.dart": "void f() {}\n", "-dir/b.go": "package y\n\nfunc G() {}\n"})
+	for _, cmd := range []string{"analyze", "sites"} {
+		code, _, se := runEmptyIn(t, dir, nil, cmd, "-lang", "go", "./...", "-x")
+		if code != 2 || !strings.Contains(se, "rivus <command> -rules") || strings.Contains(se, "rivus analyze -rules") {
+			t.Errorf("%s: exit code %d, want 2 with the advice that fits every command\n%s", cmd, code, se)
+		}
+	}
+	// a flag before the -- is a flag, also when the same text comes after it
+	code, _, se := runEmptyIn(t, dir, nil, "sites", "-lang", "go", "./...", "-x", "--", "-x")
+	if code != 2 || !strings.Contains(se, "flag after the package patterns") {
+		t.Errorf("-x before --: exit code %d, want 2\n%s", code, se)
+	}
+	// Go reads a name as an import path: -dir is refused with the way to write it, and ./-dir is read
+	code, _, se = runEmptyIn(t, dir, nil, "sites", "-lang", "go", "./...", "--", "-dir")
+	if code != 2 || !strings.Contains(se, "./-dir") {
+		t.Errorf("Go -dir after --: exit code %d, want 2 with ./-dir\n%s", code, se)
+	}
+	code, so, se := runEmptyIn(t, dir, nil, "sites", "-lang", "go", "--", "./-dir")
+	if code != 0 || strings.Contains(se, "malformed") || strings.Contains(so, `"--"`) {
+		t.Errorf("Go ./-dir after --: exit code %d\n%s", code, se)
+	}
+	// Dart alone: the arguments are paths, and the -dir that is there is read (the `--` is not a package)
+	for _, args := range [][]string{
+		{"sites", "-lang", "dart", "--", "-dir"},
+		{"sites", "-lang", "dart", ".", "--", "-dir"},
+	} {
+		code, so, se := runEmptyIn(t, dir, nil, args...)
+		if code == 2 || strings.Contains(se, "flag after the package patterns") || !strings.Contains(so, "-dir/a.dart") && !strings.Contains(se, "dart") {
+			t.Errorf("%v: exit code %d\nstdout: %.300s\nstderr: %s", args, code, so, se)
+		}
+	}
+	// a name after -- is checked as a path like any other: one that is not there is said so
+	code, so, se = runEmptyIn(t, dir, nil, "sites", "-lang", "dart", "--", "-nosuch")
+	wantEmptyError(t, "-nosuch after --", code, so, se, "-nosuch", "does not exist")
+	code, _, se = runEmptyIn(t, dir, nil, "sites", "-lang", "dart", ".", "-dir")
+	if code != 2 || !strings.Contains(se, "flag after the package patterns") {
+		t.Errorf("-dir without --: exit code %d, want 2\n%s", code, se)
+	}
+}
