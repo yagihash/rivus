@@ -104,7 +104,8 @@ type GlobalRule struct {
 
 // ConfigRead names a function that reads configuration.
 type ConfigRead struct {
-	Symbol string `yaml:"symbol"`
+	Provenance `yaml:",inline"`
+	Symbol     string `yaml:"symbol"`
 }
 
 // Flow moves taint between two positions of a call.
