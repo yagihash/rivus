@@ -119,11 +119,16 @@ func (d *Deps) readGo(dir string) {
 			d.unread(model.LangGo, "go.work", reasonInvalid)
 		}
 		for _, u := range uses {
-			rel := filepath.Join(filepath.Clean(u), "go.mod")
-			if !insideDir(dir, filepath.Join(dir, rel)) {
-				d.unread(model.LangGo, rel, reasonOutside)
+			// a `use` may be an absolute path: it is read when it is under dir, and noted when it is not
+			abs := filepath.Clean(u)
+			if !filepath.IsAbs(abs) {
+				abs = filepath.Join(dir, abs)
+			}
+			if !insideDir(dir, abs) {
+				d.unread(model.LangGo, filepath.Join(u, "go.mod"), reasonOutside)
 				continue
 			}
+			rel := mustRel(dir, filepath.Join(abs, "go.mod"))
 			if rel == "go.mod" {
 				continue
 			}

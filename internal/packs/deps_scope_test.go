@@ -4,12 +4,15 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"testing"
 )
 
 func TestSelectGoWorkReadsTheUsedModules(t *testing.T) {
 	dir := t.TempDir()
-	write(t, dir, "go.work", "go 1.27\n\nuse (\n\t./app // main\n)\nuse ./lib\nuse ../elsewhere\n")
+	abs := filepath.Join(t.TempDir(), "abs")
+	write(t, abs, "go.mod", "module x\n\nrequire github.com/gin-gonic/gin v1.9.1\n")
+	write(t, dir, "go.work", "go 1.27\n\nuse (\n\t./app // main\n)\nuse ./lib\nuse ../elsewhere\nuse "+abs+"\n")
 	write(t, dir, "app/go.mod", "module a\n\nrequire github.com/gin-gonic/gin v1.9.1\n")
 	write(t, dir, "lib/go.mod", "module l\n\nrequire example.com/other v0.1.0\n")
 	sel, err := Select(testPacks(t), Request{Auto: true, Dir: dir})
@@ -19,7 +22,11 @@ func TestSelectGoWorkReadsTheUsedModules(t *testing.T) {
 	if got, want := loadedRefs(sel), []string{"go/gin:auto"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("loaded %v, want %v", got, want)
 	}
-	want := []Unread{{Lang: "go", File: filepath.Join("..", "elsewhere", "go.mod"), Reason: reasonOutside}}
+	want := []Unread{
+		{Lang: "go", File: filepath.Join(abs, "go.mod"), Reason: reasonOutside},
+		{Lang: "go", File: filepath.Join("..", "elsewhere", "go.mod"), Reason: reasonOutside},
+	}
+	sort.Slice(want, func(i, j int) bool { return want[i].File < want[j].File })
 	if !reflect.DeepEqual(sel.Summary.DepsUnread, want) {
 		t.Fatalf("unread %+v, want %+v", sel.Summary.DepsUnread, want)
 	}
