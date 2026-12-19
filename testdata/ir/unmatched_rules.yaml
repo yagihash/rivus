@@ -16,7 +16,7 @@ sinks:
     category: test
   - symbol: lib::missing_sink
     category: test
-  # `/v*` stands for a major of the module or none: this one is met (lib::inner::sink), the other is not
+  # `/v*` stands for a major of the module (`/v2` and up), not for none: lib::inner::sink has no major, so neither row is met
   - symbol: lib::inner::sink/v*
     category: test
   - symbol: lib::nothing/v*

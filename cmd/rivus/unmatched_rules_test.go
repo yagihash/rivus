@@ -40,6 +40,7 @@ func TestUnmatchedRulesAreSaid(t *testing.T) {
 	rep, stderr, code := run(t, args)
 	want := []report.UnmatchedRule{
 		{Role: "sanitizer", Symbol: "lib::missing_sanitizer"},
+		{Role: "sink", Symbol: "lib::inner::sink/v*"},
 		{Role: "sink", Symbol: "lib::missing_sink"},
 		{Role: "sink", Symbol: "lib::nothing/v*"},
 		{Role: "source", Kind: "param_type", Type: "lib::MissingRequest"},
@@ -57,7 +58,7 @@ func TestUnmatchedRulesAreSaid(t *testing.T) {
 			t.Errorf("unmatched_rules[%d] = %+v, want %+v", i, got[i], want[i])
 		}
 	}
-	if !strings.Contains(stderr, "5 rule(s) of your rule files met nothing") || !strings.Contains(stderr, "lib::missing_sink") {
+	if !strings.Contains(stderr, "6 rule(s) of your rule files met nothing") || !strings.Contains(stderr, "lib::missing_sink") {
 		t.Errorf("stderr does not say it:\n%s", stderr)
 	}
 	// the same findings and exit code as with the rows that meet the program only
@@ -81,8 +82,8 @@ func TestUnmatchedRulesAreSaid(t *testing.T) {
 	}
 	write(t, noAlias, strings.Join(kept, "\n")+"\n")
 	rep, _, _ = run(t, []string{"analyze", "-ir", noAlias, "-rules", "../../testdata/ir/unmatched_rules.yaml"})
-	if n := len(rep.Summary.UnmatchedRules); n != 7 || len(rep.Findings) != 0 {
-		t.Errorf("without aliases: unmatched = %d, findings = %d, want 7, 0", n, len(rep.Findings))
+	if n := len(rep.Summary.UnmatchedRules); n != 8 || len(rep.Findings) != 0 {
+		t.Errorf("without aliases: unmatched = %d, findings = %d, want 8, 0", n, len(rep.Findings))
 	}
 }
 

@@ -143,6 +143,8 @@ jobs:
             workflows:
               - '.github/workflows/**'
               - '.github/actions/**'
+              - '.github/arbitre.yaml'
+              - '.github/arbitre-baseline.json'
             # What the isolation is made of. The jobs of each system run for the files of that system and for the files that both use (a pull request that only
             # touches the Linux files does not start the runner of macOS, and the other way round); a push to main and a run by hand run both.
             isolation_common:
@@ -700,7 +702,7 @@ jobs:
       - run: scripts/ci/release-build.sh
 
   # The lint of the workflows and the local actions (ghalint and arbitre, in `yagihash/actions/check-actions-security`). It runs when a
-  # workflow or a local action changed (the filter `workflows`); a skipped job passes in `ci-ok`.
+  # workflow, a local action or arbitre's configuration changed (the filter `workflows`); a skipped job passes in `ci-ok`.
   check-actions-security:
     needs: changes
     if: needs.changes.outputs.workflows == 'true'

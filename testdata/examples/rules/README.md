@@ -13,7 +13,7 @@ These files are examples to copy and edit, not part of rivus:
 - `go-macaron.yaml`: macaron (used by Gogs). A wrapper that embeds `*macaron.Context` has to be
   named as a source in the project's own rules (see `bench/gogs/rules.yaml`).
 
-- `rust-actix-web.yaml`: actix-web is built in now (`internal/model/builtin/rust-actix-web.yaml`); this file has no rules.
+- `rust-actix-web.yaml`: actix-web is built in now (`internal/packs/files/rust-actix-web.yaml`); this file has no rules.
 
 What is built in: the standard library, the packages that have no replacement (`serde`, `tonic`, `tokio`, `futures`, `bytes`, `libc`, `http`, `url`...) and the SQL drivers (`sqlx`, `rusqlite`, `sqflite`). A specific framework is not: its model is here.
 

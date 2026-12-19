@@ -107,24 +107,31 @@ func bothBranches(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(q(r)))
 }
 
-// json.Marshal and MarshalIndent escape < > &, whatever the Content-Type is
-func marshal(w http.ResponseWriter, r *http.Request) {
+// json.Marshal and MarshalIndent escape < > & only: no sanitizer for xss, a finding with a context_dependent_sanitizer note where the
+// response is HTML (or says nothing); a constant JSON Content-Type takes the write away (marshalJSONType)
+func marshalQ(w http.ResponseWriter, r *http.Request) {
 	b, _ := json.Marshal(map[string]string{"q": q(r)})
 	w.Write(b)
 }
 
-func marshalIndent(w http.ResponseWriter, r *http.Request) {
+func marshalJSONType(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	b, _ := json.Marshal(map[string]string{"q": q(r)})
+	w.Write(b)
+}
+
+func marshalIndentQ(w http.ResponseWriter, r *http.Request) {
 	b, _ := json.MarshalIndent(map[string]string{"q": q(r)}, "", " ")
 	w.Write(b)
 }
 
-func marshalHTMLType(w http.ResponseWriter, r *http.Request) {
+func marshalHTMLTypeQ(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html")
 	b, _ := json.Marshal(struct{ Q string }{q(r)})
 	w.Write(b)
 }
 
-func marshalFprint(w http.ResponseWriter, r *http.Request) {
+func marshalFprintQ(w http.ResponseWriter, r *http.Request) {
 	b, _ := json.Marshal([]string{q(r)})
 	fmt.Fprintf(w, "%s", b)
 }

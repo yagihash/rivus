@@ -301,6 +301,21 @@ func TestSelectSaysWhatItCouldNotRead(t *testing.T) {
 	}
 }
 
+// A manifest without its lock file is noted only when a pack of that language was loaded: otherwise the note is noise (a Dart
+// application or a Rust crate that does not commit its lock file, and no pack of it applies).
+func TestSelectNoLockIsNotNotedWhenNoPackOfTheLanguageLoads(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "pubspec.yaml", "dependencies:\n  path: ^1.9.0\n")
+	write(t, dir, "Cargo.toml", "[dependencies]\nserde = \"1\"\n")
+	sel, err := Select(testPacks(t), Request{Auto: true, Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sel.Summary != nil {
+		t.Fatalf("summary: %+v", sel.Summary)
+	}
+}
+
 func TestPackFileIsChecked(t *testing.T) {
 	for name, body := range map[string]string{
 		"no pack block":         "ruleset: x@1\n",

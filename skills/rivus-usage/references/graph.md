@@ -37,6 +37,7 @@ target の書き方: 関数(`os/exec.Command`、`(*pkg.T).Method`。前を省け
 
 `rivus resolve -bookmarks <file>`(標準入力は `-`)は、前に rivus が出した site や finding(そのまま写したもの)が、今のコードのどこにあるかを探す。コードが動いた後で、前の結果を引き継ぐときに使う。bookmark は、`fingerprint` を持つので、出力のまま渡す(`analyze` の出力そのもの、`sites` の出力そのもの、またはその配列。`id` と `fingerprint` を欠くとエラー)。site の ID(`s2:`)は、関数・symbol・category・式の内容から決まり、行の位置や、ほかの site の数には依らない。関数の名前を変えると、関数が別になるので `unresolved`(`not_found`)になる。
 
+- 出力の `schema_version` は `rivus.resolve/2`(status の意味が `/1` から変わった: 構造が同じで式が変わった呼びは `rematched` でなく `changed`、body だけの変化は `changed` でなく `unchanged`)。`findings` も `sites` も空の `analyze` の出力は、bookmark 0 件として読む。
 - 各 bookmark の `status`: `unchanged`(同じ呼び。行が動いても `current` の position が新しい行を言う)、`changed`(同じ場所の呼びで、式が変わった。2 つの snippet を比べる)、`rematched`(同じ式の呼びが複数あり、別の 1 つになった)、`ambiguous`(候補が複数)、`unresolved`(理由は `not_found` か `not_analyzed`)。
 - finding の bookmark は、流れが今もあるかも言う: `present`、`absent_now`、`not_evaluated`。
 - `-index <file>`: 保存した index に対して答える。

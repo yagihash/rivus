@@ -414,8 +414,10 @@ sanitizers:
     drops: [user_input]
     adds: [url_encoded]
     neutralises: []
-  # HTML escaping: HTML text and a quoted attribute (the default HtmlEscape escapes ' " < > & /)
+  # HTML escaping: the default HtmlEscape escapes ' " < > & / : safe in HTML text and in a quoted attribute, not in an unquoted attribute,
+  # in a URL (`javascript:`) or inside a script: a context_dependent_sanitizer note, and the value goes to the xss sinks.
   - symbol: dart:convert#HtmlEscape.convert
     drops: [user_input]
     adds: [html_escaped]
-    neutralises: [xss]
+    neutralises: []
+    flows: [{from: recv, to: result}, {from: args, to: result, context_dependent: "HtmlEscape escapes < > & ' \" and /: safe in HTML text and in a quoted attribute value; not in an unquoted attribute, in a URL (javascript:) or inside a script"}]

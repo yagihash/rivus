@@ -1,5 +1,5 @@
 //! Stands for the crate octocrab 0.54 in the zoo (docs/DESIGN-package-models.md, 6.8): the public signatures that the built-in
-//! rows (internal/model/builtin/rust-octocrab.yaml) name, with bodies that only record what they were given (zoo-mark). The
+//! rows (internal/packs/files/rust-octocrab.yaml) name, with bodies that only record what they were given (zoo-mark). The
 //! requests (`send`, which is async in the crate) are not here: the cells stop at the builders. It is not a package of anyone.
 
 pub mod models {

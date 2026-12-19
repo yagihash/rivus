@@ -33,6 +33,7 @@ var Kinds = []KindInfo{
 	{KindDependencyBodyUnread, AttributableRivus, "モデルのあるインターフェースの呼び出しの候補に、本体を読んでいない依存の関数があった。"},
 	{KindProjectBodyUnread, AttributableRivus, "プロジェクトの関数の本体を、extractor が読めなかった。"},
 	{KindModelApproximation, AttributableRivus, "流れのモデルが、自分で近似だと宣言している。"},
+	{KindContextDependentSanitizer, AttributableTarget, "エスケープの関数を通った値で、無害かどうかは出力先の文脈(本文、属性の値、URL、script)で決まる。この文脈では危ないかもしれない。"},
 	{KindNumericStop, AttributableRivus, "source のデータが数値や bool になり、そこから先は追わない(既定)。"},
 	{KindUnsupported, AttributableRivus, "extractor が下げられなかった構文で、そこで起きることは解析に入っていない。"},
 	{KindContainerImprecision, AttributableRivus, "コンテナの要素を区別していない(結論に影響した所だけ記録する)。"},

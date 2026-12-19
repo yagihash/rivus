@@ -35,11 +35,12 @@ var resultShapes = map[string]string{
 	"rivus.result/10": "09495247cf69ebaa077eee0e968d2e604e0e82f47606090c3703148d18c8ba1f",
 	"rivus.result/11": "7569e681e0f2145f03a9e28e98028672b2f4728576dfd81cf027fbdf0b7944d0",
 	"rivus.result/12": "a616b3c50a15705e8428c7441286dd606438249884fbc222ef0fbcea4b75ce7e",
-	"rivus.result/14": "d58b39cc27f947d96a0f986831e283d4e155d78e6afdbf8f1cbad7da38a70ba9",
 	"rivus.result/13": "d58b39cc27f947d96a0f986831e283d4e155d78e6afdbf8f1cbad7da38a70ba9",
+	"rivus.result/14": "d58b39cc27f947d96a0f986831e283d4e155d78e6afdbf8f1cbad7da38a70ba9",
 	"rivus.result/15": "40a6e63ffcf141f658e550a69b26130ecaaa066e984f4afbf4faab7708aec8af",
 	"rivus.result/16": "dada363d6dc84217896ea7fbfec1638d51d6449692ed33aa7cbc8db2ef8b74f9",
 	"rivus.result/17": "9e789dac77619c9d27f28a7584aab005334959d75cfa14f9c3f657e0223ff1f7",
+	"rivus.result/18": "c5ca01c10c75bcd4bd52678c866f438903f601b5e17903bdd2d371b5bcd47842",
 }
 
 // resultShape describes, for every type that the result reaches from a Report, the keys that are written to the JSON and their types, and the

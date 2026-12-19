@@ -17,6 +17,10 @@
 #   implementation too, so that one flow is one finding.
 # docs/GCP-MODELS.md (the tables of Dart) says which API has a row, and which has not and why.
 ruleset: rivus/dart/gcp@1
+pack:
+  name: gcp
+  lang: dart
+  dependencies: [gcloud, googleapis, google_cloud_storage]
 
 sinks:
   # package:gcloud, Cloud Storage (storage.dart): the names of a bucket, and of an object in a bucket. The rows are on the interface

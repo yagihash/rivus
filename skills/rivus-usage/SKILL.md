@@ -44,6 +44,8 @@ rivus skill check ../../skills/rivus-usage/SKILL.md
 | `setup` | 言語を読むのに要るものを用意する(`setup rust`、`setup dart`) |
 | `cache` | rivus が取ってきた Rust の依存の置き場を、一覧して消す |
 
+フラグはパターン(パッケージ)より前に書く。パターンの後ろの `-rules` などはパッケージとして読まれるので、使い方の誤り(exit 2)になる。
+
 例(rivus のテスト用のコードに対して。自分のプロジェクトでは `-rules` を外し、`./...` や `-C <dir>` を使う):
 
 ```sh example

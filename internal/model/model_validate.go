@@ -370,6 +370,9 @@ func (rs *RuleSet) validate() error {
 		}
 	}
 	for i, c := range rs.ConfigReads {
+		if err := c.Provenance.validate(fmt.Sprintf("config_reads[%d]", i)); err != nil {
+			return err
+		}
 		if c.Symbol == "" {
 			return fmt.Errorf("config_reads[%d]: symbol is required", i)
 		}

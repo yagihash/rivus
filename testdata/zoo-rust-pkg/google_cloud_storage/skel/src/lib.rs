@@ -1,7 +1,7 @@
 //! A skeleton of the crate google-cloud-storage (1.22.0) for the zoo: the public paths and signatures of the part that the cells
 //! use, with bodies that only record (zoo-mark; `track_caller` hands the place of the call in the cell to it). It is not the crate.
 //! The re-exports are the ones of the crate (`client`, `builder::storage`, `builder::storage_control`): the extractor writes the
-//! path that the code of the user writes, and the rows of internal/model/builtin/rust-google-cloud-storage.yaml are on those.
+//! path that the code of the user writes, and the rows of internal/packs/files/rust-google-cloud-storage.yaml are on those.
 
 mod control;
 mod signed_url;

@@ -1,7 +1,7 @@
 # SQL drivers of Dart: the text of a statement is `sql_injection` (the bound parameters are not).
 #
 # Checked against the published source (2026-12-18), hand written rows (origin: human): sqlite3 3.9.3, postgres 3.7.2, mysql1 0.23.0,
-# mysql_client 0.0.27 and drift 2.36.0 (`verified_versions` below). package:sqflite is in dart-packages.yaml.
+# mysql_client 0.0.27 and drift 2.36.0 (`verified_versions` below). package:sqflite is in dart-sqflite.yaml.
 # * sqlite3: `CommonDatabase.execute/select/prepare/prepareMultiple` take the SQL as the first argument; `Database` (the ffi one that
 #   programs use) overrides `prepare` and `prepareMultiple`, so those two have a row there too. The parameters (`[...]`) and the
 #   prepared statement's `select`/`execute` are not sinks.
@@ -16,6 +16,10 @@
 # * drift: only the APIs that take raw SQL: `DatabaseConnectionUser.customSelect/customUpdate/customInsert/customWriteReturning/
 #   customStatement` and `Batch.customStatement`. The query builders (`select(table)`, ...) take no text. `variables` and `args` are not sinks.
 ruleset: rivus/dart/sql@1
+pack:
+  name: sql
+  lang: dart
+  dependencies: [sqlite3, postgres, mysql1, mysql_client, drift]
 
 verified_versions:
   - package: sqlite3

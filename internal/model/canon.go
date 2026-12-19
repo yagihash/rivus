@@ -2,8 +2,10 @@ package model
 
 // PathCanonicalizer gives the name that a program uses for a name that a rule writes. The rules of a Rust crate name an item by the
 // path that the crate shows (`axum::extract::Query`), and the extractor names it by where it is defined (`axum::extract::query::Query`),
-// and says so in its aliases (ir.TypeCanon). CanonPath resolves the longest prefix of a `::` path that is an alias, so the method of a
-// type (`axum::extract::Query::m`) follows the type; Canon resolves the names inside a type (`&axum::extract::Query<T>`).
+// and says so in its aliases (ir.TypeCanon). The same holds for a Dart library that shows a name by `export`
+// (`package:lib/lib.dart#Req` for `package:lib/src/req.dart#Req`). CanonPath resolves the longest prefix of a `::` path (in a Dart name
+// with a `#`, also of the `.` after it) that is an alias, so the method of a type (`axum::extract::Query::m`,
+// `package:lib/lib.dart#Req.m`) follows the type; Canon resolves the names inside a type (`&axum::extract::Query<T>`).
 type PathCanonicalizer interface {
 	Canon(string) string
 	CanonPath(string) string

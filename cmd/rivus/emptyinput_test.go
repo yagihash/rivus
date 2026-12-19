@@ -156,3 +156,31 @@ func TestEmptyInputRust(t *testing.T) {
 	code, so, se = runEmptyIn(t, dir, nil, "analyze", "-lang", "rust", "-C", filepath.Join(dir, "nope"))
 	wantEmptyError(t, "-C", code, so, se, "does not exist")
 }
+
+// A flag written after the package patterns used to be taken as a package (and the rules file as another): the run went on and said
+// "unread package". It is a usage error (exit code 2) that says the flags come first, for every command that takes patterns.
+func TestFlagAfterPatternIsUsageError(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeEmptyFiles(t, dir, map[string]string{"go.mod": goMod, "a.go": "package x\n\nfunc F() {}\n", "x.yaml": "rules: []\n"})
+	for _, args := range [][]string{
+		{"analyze", "-lang", "go", "./...", "-rules", "x.yaml"},
+		{"sites", "-lang", "go", "./...", "-rules", "x.yaml"},
+		{"index", "-lang", "go", "./...", "-graph", "g.db"},
+		{"query", "-lang", "go", "-sink", "x", "./...", "-rules", "x.yaml"},
+	} {
+		code, so, se := runEmptyIn(t, dir, nil, args...)
+		if code != 2 || strings.TrimSpace(so) != "" || !strings.Contains(se, "flags are written before the patterns") {
+			t.Errorf("%v: exit code %d, want 2 with the advice\nstdout: %.200s\nstderr: %s", args, code, so, se)
+		}
+	}
+}
+
+// A pattern written as a path that is not there is said so (not listed among the broken packages), also next to a pattern that is there.
+func TestMissingPatternNextToGoodOne(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeEmptyFiles(t, dir, map[string]string{"go.mod": goMod, "a.go": "package x\n\nfunc F() {}\n"})
+	code, so, se := runEmptyIn(t, dir, nil, "analyze", "-lang", "go", "./...", "./nosuchdir")
+	wantEmptyError(t, "missing next to good", code, so, se, "./nosuchdir", "does not exist")
+}

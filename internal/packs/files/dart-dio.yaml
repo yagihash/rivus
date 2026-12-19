@@ -25,6 +25,10 @@
 # is a path traversal sink (a file that the program can read goes out in the request).
 # `BaseOptions(baseUrl: ...)` is not a sink: the base of a client is a configuration, rarely user input.
 ruleset: rivus/dart/dio@1
+pack:
+  name: dio
+  lang: dart
+  dependencies: [dio]
 verified_versions:
   - package: dio
     versions: ">=5.11.0 <6.0.0"
