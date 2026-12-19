@@ -142,8 +142,6 @@ func (c *common) packRefs() []string {
 	return out
 }
 
-// loadPacks decides which packs this run loads and sets packSummary. The sets come after the engine's built-in ones, as the models
-// that come from outside do.
 // selectPacks decides which packs this run loads, from the flags and the manifests of -C.
 func (c *common) selectPacks() (*packs.Selection, error) {
 	all, err := packs.Load()
