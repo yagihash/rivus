@@ -4,7 +4,7 @@
 # Hand written rows (origin: human); the generator and the differential test do not exist yet.
 #
 # The source is the `Request` that the handler takes: `package:shelf/src/request.dart#Request` is a `param_type` source in
-# dart-packages.yaml, so a handler registered with `Router.get` already has it. What this file adds is how the value
+# dart-shelf.yaml, so a handler registered with `Router.get` already has it. What this file adds is how the value
 # gets out of the request (`Request.params`, an extension getter that reads `context['shelf_router/params']`: the segments
 # that the route `/item/<id>` captured) and that the router calls the handler it was given.
 #
@@ -14,6 +14,10 @@
 # `put`, `delete`, `options`, `patch` and `all` take the handler as the second argument (the route is the first), `add` as the
 # third (the verb is the first). `mount` takes a `Handler` (the request only): no row.
 ruleset: rivus/dart/shelf_router@1
+pack:
+  name: shelf_router
+  lang: dart
+  dependencies: [shelf_router]
 
 verified_versions:
   - package: shelf_router
