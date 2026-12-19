@@ -19,7 +19,7 @@ void method_tearoff_keep() {
 void method_tearoff_drop() {
   final c = Cleaner();
   final a = source(); // @source(tear-drop)
-  sink(transform(a, c.drop)); // @sink(none) @fp
+  sink(transform(a, c.drop)); // @sink(none)
   sink(a); // @sink(tear-drop)
 }
 

@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
-	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
 // TestZooPathDart holds the rows of package:path (internal/model/builtin/dart-path.yaml) to a run: the package of
@@ -44,10 +43,7 @@ func TestZooPathDart(t *testing.T) {
 	if len(a) != len(b) || len(a) != len(a2) || len(a) == 0 {
 		t.Fatalf("the runs have a different number of parts: %d %d %d", len(a), len(a2), len(b))
 	}
-	sets, err := builtin.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+	sets := shippedSets(t)
 	rows := map[string]model.Propagator{}
 	for _, rs := range sets {
 		for _, p := range rs.Propagators {
