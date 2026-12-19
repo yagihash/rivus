@@ -16,8 +16,9 @@ type Pack struct {
 	// Lang is the language of the dependencies: go, dart or rust.
 	Lang string `yaml:"lang" json:"lang"`
 	// Dependencies are the libraries whose presence loads the pack, named as the language's manifest names them (the module path of
-	// go.mod, a package of pubspec.lock, a crate of Cargo.lock). Each has a record in verified_versions of the file, which says the
-	// range of versions the rows were checked against. One of them is enough.
+	// go.mod, a package of pubspec.lock, a crate of Cargo.lock). The record in verified_versions of the file says the range of
+	// versions the rows were checked against; a library with no record is one whose range nobody wrote down, and the summary says
+	// that the version in use is outside the verified ones. One of them is enough to load the pack.
 	Dependencies []string `yaml:"dependencies" json:"dependencies"`
 }
 
@@ -60,27 +61,20 @@ func (rs *RuleSet) validatePack() error {
 	if len(p.Dependencies) == 0 {
 		return fmt.Errorf("pack.dependencies is required: the library whose presence loads the pack")
 	}
-	match := DependencyMatcher(p.Lang)
 	seen := map[string]bool{}
 	for i, d := range p.Dependencies {
 		what := fmt.Sprintf("pack.dependencies[%d]", i)
-		if strings.TrimSpace(d) == "" || strings.ContainsAny(d, " \t\r\n*") || strings.Contains(d, "...") {
+		// a Go module whose path has the major in it is written with /v* (MajorWildcard), as in verified_versions
+		if err := CheckMajorWildcard(d, what); err != nil {
+			return err
+		}
+		if strings.TrimSpace(d) == "" || strings.ContainsAny(strings.ReplaceAll(d, MajorWildcard, ""), " \t\r\n*") || strings.Contains(d, "...") {
 			return fmt.Errorf("%s: %q is not the name of one library", what, d)
 		}
 		if seen[d] {
 			return fmt.Errorf("%s: %s is written twice", what, d)
 		}
 		seen[d] = true
-		found := false
-		for _, v := range rs.VerifiedVersions {
-			if match(v.Package, d) || match(d, v.Package) {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return fmt.Errorf("%s: %s has no record in verified_versions (the range its rows were checked against)", what, d)
-		}
 	}
 	return nil
 }

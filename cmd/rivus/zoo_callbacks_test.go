@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/yagihash/rivus/internal/model"
-	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
 // The rows of calls of the built-in model, called. A row says that a library function calls a function it is
@@ -50,10 +49,7 @@ var uncheckedCalls = map[string]string{
 // checkCallbackRows holds the rows of calls of the rule sets (of one language: pick) to the observations.
 func checkCallbackRows(t *testing.T, pick func(*model.RuleSet) bool, obs []cbObserved) {
 	t.Helper()
-	sets, err := builtin.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+	sets := shippedSets(t)
 	bySym := map[string][]cbObserved{}
 	for _, o := range obs {
 		bySym[o.Symbol] = append(bySym[o.Symbol], o)

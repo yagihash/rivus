@@ -10,6 +10,10 @@
 # service generated with require_unimplemented_servers=false has no such method:
 # declare its handlers in the rules of the project.
 ruleset: rivus/go/grpc@1
+pack:
+  name: grpc
+  lang: go
+  dependencies: [google.golang.org/grpc]
 
 sources:
   - kind: param

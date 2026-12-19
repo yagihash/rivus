@@ -13,6 +13,10 @@
 # the concrete method when the type is known), and the sources: sqlx has no source (the values of a row come from the stored
 # data, which is a boundary the user sets, as for database/sql).
 ruleset: rivus/go/sqlx@1
+pack:
+  name: sqlx
+  lang: go
+  dependencies: [github.com/jmoiron/sqlx]
 
 verified_versions:
   - package: github.com/jmoiron/sqlx
