@@ -16,7 +16,8 @@ package graphdb
 // Version 2 added the refs table (where a function is named as a value).
 // Version 3 added callsites.implicit_unknown, and the edge kind "implicit".
 // Version 4 added callsites.found_callees.
-const SchemaVersion = 4
+// Version 5 took it out: what the analysis followed a call to in the context of a caller is an edge of the kind "context".
+const SchemaVersion = 5
 
 // SchemaName is the name of the JSON that the graph commands print.
 const SchemaName = "rivus.graph/1"
@@ -30,7 +31,7 @@ const LayerFlow = "flow"
 
 // LayerVersions are the versions of the layers this code writes. A layer whose
 // version differs from what the reader knows is not trusted.
-var LayerVersions = map[string]int{LayerStructure: 4, LayerFlow: 1}
+var LayerVersions = map[string]int{LayerStructure: 5, LayerFlow: 1}
 
 // Kinds of a call site, and of the edges from it. The kind is how the call is written in the source, not how far rivus
 // resolved it: how many functions it may reach is the number of candidates (and the callee of each edge). A call through a
@@ -46,6 +47,11 @@ const (
 // standard library) calls it in its own code, on what it is given (fmt calls String, sort.Search calls the function it is
 // given). The call site keeps the kind of the call as it is written.
 const KindImplicit = "implicit"
+
+// KindContext is the kind of an edge that only some callers' arguments give: the taint analysis followed a call of a function value to
+// the target when a caller passed it (analysis with function values given), and the call's own candidates do not have it. It says the
+// target may be called there, in that context, not that every caller reaches it.
+const KindContext = "context"
 
 // Kinds of a reference (a function named as a value, not called there), and of
 // the edge that stands for it in a search.
@@ -107,9 +113,7 @@ CREATE TABLE callsites (
 	ncand   INTEGER NOT NULL,
 	is_go   INTEGER NOT NULL,
 	-- 1: the function without a body that the call names may call functions that the edges do not name (implicit_unknown of the callee)
-	implicit_unknown INTEGER NOT NULL DEFAULT 0,
-	-- the functions that the analysis found a call of a function value to, that the edges do not name: IDs, one on each line
-	found_callees TEXT
+	implicit_unknown INTEGER NOT NULL DEFAULT 0
 );
 
 -- a call site and a function it may reach; ncand is the number of candidates of the call site

@@ -31,9 +31,7 @@ type Call struct {
 	} `json:"callee"`
 	Unresolved string `json:"unresolved"`
 	Implicit   bool   `json:"implicit"`
-	Found      []struct {
-		ID string `json:"id"`
-	} `json:"found"`
+	Context    bool   `json:"context"`
 }
 
 // Graph is the calls of a graph file.
@@ -148,17 +146,21 @@ func shapeOf(a, b *siteState) string {
 }
 
 // SameCallsViolations compares the calls of the index (structure only) with those of analyze -graph: a call site whose
-// callees or whose "unresolved" differ is one violation.
+// callees or whose "unresolved" differ is one violation, except a call that the index says it did not follow.
 func SameCallsViolations(index, analyze *Graph) []Violation {
-	return sameCalls(SameCalls, index, analyze)
+	return sameCalls(SameCalls, true, index, analyze)
 }
 
 // FlowSameCallsViolations compares the calls of "rivus index -taint" with those of analyze -graph.
 func FlowSameCallsViolations(index, analyze *Graph) []Violation {
-	return sameCalls(FlowSameCalls, index, analyze)
+	return sameCalls(FlowSameCalls, false, index, analyze)
 }
 
-func sameCalls(invariant string, index, analyze *Graph) []Violation {
+// sameCalls compares the calls of two graphs. With notFollowedOK, a call that the first graph leaves with no callee and the mark
+// "not followed" (implicit_callee_unknown) is not a violation whatever the second says: a graph written without the analysis
+// of the flow says it did not follow the call, and that is a true answer that the graph with the flow layer may refine. What it
+// must not do is name a callee that the other graph does not have, or call it "no_candidates".
+func sameCalls(invariant string, notFollowedOK bool, index, analyze *Graph) []Violation {
 	ix, an := index.states(), analyze.states()
 	keys := map[string]bool{}
 	for k := range ix {
@@ -172,6 +174,8 @@ func sameCalls(invariant string, index, analyze *Graph) []Violation {
 		i, a := ix[k], an[k]
 		var what string
 		switch {
+		case notFollowedOK && i != nil && a != nil && len(i.callees) == 0 && i.unresolved == "implicit_callee_unknown":
+			continue
 		case i == nil:
 			what = "only in analyze"
 		case a == nil:
@@ -260,7 +264,7 @@ func HopViolations(findings []byte, analyze *Graph) ([]Violation, HopStats, erro
 
 // TracedViolations checks that every function that the analysis followed at a call (the file of
 // RIVUS_INTERNAL_TRACED_CALLS: caller, line:col, function; tab separated) is a candidate of that call in the graph. A
-// function the call lists only as "found" is not an edge, so it is a violation of the shape found_only.
+// function the call does not have as a line (a candidate, an implicit or a context callee) is a violation.
 func TracedViolations(traced []byte, analyze *Graph) []Violation {
 	var out []Violation
 	for _, ln := range strings.Split(strings.TrimSpace(string(traced)), "\n") {
@@ -274,23 +278,15 @@ func TracedViolations(traced []byte, analyze *Graph) []Violation {
 		}
 		caller, pos, callee := f[0], f[1], f[2]
 		lines := analyze.bySite[caller+"\x00"+pos]
-		shape, edge, found := "no_call", false, false
+		shape, edge := "no_call", false
 		for _, c := range lines {
 			shape = "no_edge"
 			if c.Callee != nil && c.Callee.ID == callee {
 				edge = true
 			}
-			for _, fc := range c.Found {
-				if fc.ID == callee {
-					found = true
-				}
-			}
 		}
 		if edge {
 			continue
-		}
-		if found {
-			shape = "found_only"
 		}
 		out = append(out, Violation{TracedInCalls, shape, fmt.Sprintf("%s %s -> %s", caller, pos, callee)})
 	}
