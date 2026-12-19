@@ -13,6 +13,9 @@ import (
 // The advice for a Cargo.lock that does not fit is tied to the words that cargo really says: testdata/rust-lock-mismatch has a path
 // dependency that its Cargo.lock does not list, `cargo fetch --locked` (the command of the fetch stage) fails on it, and the
 // standard error of that run (not a sentence written by hand) gets the advice.
+//
+// It runs without RIVUS_RUST too: it only needs a cargo, which it takes from the PATH (or from RIVUS_RUST_TOOLCHAIN_DIR), and it
+// skips (or fails under RIVUS_REQUIRE_RUST) only when there is none.
 func TestLockMismatchOfAFixtureGetsTheAdvice(t *testing.T) {
 	cargo, err := exec.LookPath("cargo")
 	if err != nil {
