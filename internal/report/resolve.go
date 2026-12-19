@@ -61,7 +61,7 @@ func ReadBookmarks(path string) ([]*Bookmark, error) {
 		// from; it is the revision of every bookmark that has none of its own.
 		Target        *vcs.Target `json:"target"`
 		SchemaVersion string      `json:"schema_version"`
-		Bookmarks []*Bookmark `json:"bookmarks"`
+		Bookmarks     []*Bookmark `json:"bookmarks"`
 		// the output of analyze (findings) and of sites (sites) as it is
 		Findings []*Bookmark `json:"findings"`
 		Sites    []*Bookmark `json:"sites"`
