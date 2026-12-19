@@ -69,7 +69,9 @@ if [ -n "$only" ]; then
       *:*)
         cl=${c%%:*}; cd_=${c#*:}
         case $cl in go | dart | rust) ;; *) echo "precheck: -only: unknown language in '$c'" >&2; usage ;; esac
-        if [ "$cd_" != flow ] && ! combo_dirs "$cl" | grep -qx -- "$cd_"; then echo "precheck: -only: '$c' is not a cell that CI measures (a direction of combo-dirs.sh, or flow)" >&2; usage; fi
+        # read into a variable first: a `| grep -q` that closes the pipe early fails under pipefail
+        known=" flow $(combo_dirs "$cl" | tr '\n' ' ')"
+        if [[ $known != *" $cd_ "* ]]; then echo "precheck: -only: '$c' is not a cell that CI measures (a direction of combo-dirs.sh, or flow)" >&2; usage; fi
         case ",$langs," in *,"$cl",*) ;; *) langs=${langs:+$langs,}$cl ;; esac ;;
       *) echo "precheck: -only: '$c' is not <lang>:<direction|flow> or self" >&2; usage ;;
     esac

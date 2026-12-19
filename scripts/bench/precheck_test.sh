@@ -132,9 +132,9 @@ flow langs=rust base=$(g merge-base origin/main HEAD) out=$t/o/flow-rust" ] || d
 pc -only go:async,rust:flow "$t/o" >/dev/null 2>&1; first=$(cat "$t/log")
 pc -only go:async,rust:flow "$t/o" || die "second -only failed"; [ "$(cat "$t/log")" = "$first" ] || die "a second -only run gave another result"
 for bad in "-only go:nope" "-only python:arg" "-only go" "-only go:arg -l go" "-only go:arg -p flow" "-only go:arg -d arg" "-only"; do
-  pc $bad "$t/o" 2>/dev/null; [ $? -eq 2 ] || die "'$bad' did not give 2"
+  rc=0; pc $bad "$t/o" 2>/dev/null || rc=$?; [ $rc -eq 2 ] || die "'$bad' did not give 2"
 done
-pc -only go:arg -t abc "$t/o" 2>/dev/null; [ $? -eq 2 ] || die "a bad -t did not give 2"
+rc=0; pc -only go:arg -t abc "$t/o" 2>/dev/null || rc=$?; [ $rc -eq 2 ] || die "a bad -t did not give 2"
 # the union of the cells is a full run
 pc -l go -p combos "$t/o" || die "full combos failed"; full=$(sort "$t/log" | sed 's/ out=.*//')
 pc -only go:arg,go:ret,go:xmod,go:async,go:dyn,go:nest,go:try "$t/o" || die "-only all cells failed"
@@ -149,6 +149,6 @@ pc -only go:async,go:arg -t 1 "$t/o" && die "a cell over -t gave 0"
 grep -q 'did not finish within 1 s' "$t/err" || die "the timeout was not named: $(cat "$t/err")"
 grep -q 'dir=arg' "$t/log" || die "a timed out cell stopped the next one"
 # a signal before the end is not a pass (exit 124)
-(cd "$t/w" && PRECHECK_LOG="$t/log" scripts/bench/precheck.sh -only go:async "$t/o" 2>"$t/err") & pp=$!
-sleep 1; kill -TERM "$pp"; wait "$pp"; [ $? -eq 124 ] || die "a signal did not give 124"
+(cd "$t/w" && PRECHECK_LOG="$t/log" exec scripts/bench/precheck.sh -only go:async "$t/o" 2>"$t/err") & pp=$!
+sleep 1; kill -TERM "$pp"; rc=0; wait "$pp" || rc=$?; [ $rc -eq 124 ] || die "a signal did not give 124"
 grep -q 'did not finish' "$t/err" || die "the signal was not named"
