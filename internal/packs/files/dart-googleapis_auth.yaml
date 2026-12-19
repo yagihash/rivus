@@ -22,6 +22,10 @@
 # model-diff: value ServiceAccountCredentials ServiceAccountCredentials('e', ClientId('i'), 'k')
 # model-diff: value ClientId ClientId('i')
 ruleset: rivus/dart/googleapis_auth@1
+pack:
+  name: googleapis_auth
+  lang: dart
+  dependencies: [googleapis_auth]
 
 verified_versions:
   - package: googleapis_auth

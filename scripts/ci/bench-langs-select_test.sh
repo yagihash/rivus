@@ -130,7 +130,7 @@ done
 for p in internal/taint/x.go internal/valuecalls/x.go internal/graphdb/x.go internal/graphcheck/x.go internal/sg/x.go internal/ir/x.go extractor/dart/lib/a.dart extractor/rust/src/a.rs cmd/rivus/index.go cmd/rivus/analyze_index.go cmd/rivus/graph.go scripts/benchcmp/drift.go scripts/bench/drift/bench.json scripts/ci/bench-drift.sh; do
   [ "$(ky bench_drift README.md "$p")" = true ] || die "$p did not run the drift"
 done
-for p in README.md internal/taint/x_test.go cmd/rivus/index_test.go cmd/rivus/main.go internal/report/x.go extractor/dart/README.md scripts/benchcmp/doc.go skills/x/SKILL.md; do
+for p in README.md internal/taint/x_test.go cmd/rivus/index_test.go cmd/rivus/main.go internal/report/x.go extractor/dart/README.md extractor/rust/tests/a.rs extractor/dart/test/a_test.dart extractor/rust/src/a_test.rs scripts/benchcmp/doc.go skills/x/SKILL.md; do
   [ "$(ky bench_drift "$p")" = false ] || die "$p ran the drift"
 done
 [ "$(scripts/ci/bench-langs.sh --all </dev/null | sed -n 's/^bench_drift=//p')" = true ] || die "--all did not run the drift"

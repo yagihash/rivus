@@ -33,9 +33,9 @@ else
       *) if reads_both "$p"; then cmb=1; fi ;;
     esac
     # The drift between `rivus index` and `rivus analyze -graph` over the whole of rivus-bench (scripts/ci/bench-drift.sh) runs in a pull request only for the core and the graph
-    # (what makes the calls, the paths and the graph), what measures it and its recorded counts; main always. A test file is not in the rivus binary.
+    # (what makes the calls, the paths and the graph), what measures it and its recorded counts; main always. A test file is not in the rivus binary (nor is a test of an extractor: Rust `tests/` and `*_test`, Dart `test/`).
     case "$p" in
-      cmd/*_test.go | internal/*_test.go | extractor/*/README.md) ;;
+      cmd/*_test.go | internal/*_test.go | extractor/*/README.md | extractor/rust/tests/* | extractor/dart/test/* | extractor/*/*_test.*) ;;
       internal/taint/* | internal/valuecalls/* | internal/graphdb/* | internal/graphcheck/* | internal/sg/* | internal/ir/* | extractor/* | \
         cmd/rivus/index*.go | cmd/rivus/analyze*.go | cmd/rivus/graph*.go | scripts/benchcmp/drift.go | scripts/bench/drift/* | scripts/ci/bench-drift.sh | \
         scripts/bench/rivus-bench.version | scripts/bench/fetch.sh | scripts/bench/dart-extractor.sh | scripts/bench/rust-lockfiles.sh) drf=1 ;;

@@ -25,6 +25,10 @@
 # * No `flows` row: the bodies of the builders are read as before. No `calls:` row: the crate has no API that calls back the code
 #   of the user for a value (the callbacks are policies: retry, backoff, read resume, which get no user data).
 ruleset: rivus/rust/google-cloud-storage@1
+pack:
+  name: google-cloud-storage
+  lang: rust
+  dependencies: [google-cloud-storage]
 self_first: true     # the positions count the receiver (arg0), also for a call through a trait
 
 verified_versions:

@@ -104,7 +104,8 @@ type GlobalRule struct {
 
 // ConfigRead names a function that reads configuration.
 type ConfigRead struct {
-	Symbol string `yaml:"symbol"`
+	Provenance `yaml:",inline"`
+	Symbol     string `yaml:"symbol"`
 }
 
 // Flow moves taint between two positions of a call.
@@ -132,6 +133,11 @@ type Flow struct {
 	// path goes through the flow has one uncertainty of kind model_approximation, with the reason as its
 	// detail, so that it is not reported as a path without any uncertainty (C-8).
 	Approximate string `yaml:"approximate"`
+	// ContextDependent is set on the flow of an escaping function that is safe in some places of HTML and not in others (the
+	// text says which): the value is not hidden from the sinks. An xss finding whose path goes through the flow has one
+	// uncertainty of kind context_dependent_sanitizer, with the text as its detail; a finding of another category keeps the
+	// note only in the notes of the path's steps.
+	ContextDependent string `yaml:"context_dependent"`
 	// Channel says that the flow goes through a channel (the Rust `Sender::send`, `Receiver::recv`): the hop has
 	// the concurrency note that a hop of a Go channel has, because the order in which the values arrive is not modelled.
 	Channel bool `yaml:"channel"`

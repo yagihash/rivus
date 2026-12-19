@@ -1,4 +1,4 @@
-# package:shelf and package:sqflite: the common server side libraries (package:http is in dart-http.yaml).
+# package:shelf: the common server side library (package:http is in dart-http.yaml; package:sqflite is in dart-sqflite.yaml).
 #
 # shelf: the `Request` is the source (`param_type`) and its getters are flows. The sinks are on `Response` (checked against shelf 1.4.3,
 # range >=1.4.0 <2.0.0, 2026-11-23, by reading the published source; hand written rows, origin: human; the generator does not exist yet):
@@ -17,7 +17,11 @@
 # through `param_type`, not through a call of the package).
 # model-diff: value Request Request('GET', Uri.parse('http://localhost/'))
 # model-diff: value Response Response(200)
-ruleset: rivus/dart/packages@1
+ruleset: rivus/dart/shelf@1
+pack:
+  name: shelf
+  lang: dart
+  dependencies: [shelf]
 
 verified_versions:
   - package: shelf
@@ -134,44 +138,3 @@ sinks:
     category: xss
     accepts: [user_input]
     unless_arg_entry: *non_html_response
-  # SQL injection: only the query text is dangerous, not the bound arguments
-  - symbol: package:sqflite_common/src/database_mixin.dart#SqfliteDatabaseMixin.rawQuery
-    args: [0]
-    category: sql_injection
-    accepts: [user_input]
-  - symbol: package:sqflite_common/src/database_mixin.dart#SqfliteDatabaseMixin.rawInsert
-    args: [0]
-    category: sql_injection
-    accepts: [user_input]
-  - symbol: package:sqflite_common/src/database_mixin.dart#SqfliteDatabaseMixin.rawUpdate
-    args: [0]
-    category: sql_injection
-    accepts: [user_input]
-  - symbol: package:sqflite_common/src/database_mixin.dart#SqfliteDatabaseMixin.rawDelete
-    args: [0]
-    category: sql_injection
-    accepts: [user_input]
-  - symbol: package:sqflite_common/src/database_mixin.dart#SqfliteDatabaseMixin.execute
-    args: [0]
-    category: sql_injection
-    accepts: [user_input]
-  - symbol: package:sqflite_common/sqlite_api.dart#DatabaseExecutor.rawQuery
-    args: [0]
-    category: sql_injection
-    accepts: [user_input]
-  - symbol: package:sqflite_common/sqlite_api.dart#DatabaseExecutor.rawInsert
-    args: [0]
-    category: sql_injection
-    accepts: [user_input]
-  - symbol: package:sqflite_common/sqlite_api.dart#DatabaseExecutor.rawUpdate
-    args: [0]
-    category: sql_injection
-    accepts: [user_input]
-  - symbol: package:sqflite_common/sqlite_api.dart#DatabaseExecutor.rawDelete
-    args: [0]
-    category: sql_injection
-    accepts: [user_input]
-  - symbol: package:sqflite_common/sqlite_api.dart#DatabaseExecutor.execute
-    args: [0]
-    category: sql_injection
-    accepts: [user_input]

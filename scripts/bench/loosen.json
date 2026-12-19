@@ -1,5 +1,6 @@
 [
   {
+<<<<<<< HEAD
     "file": "axes/rust.json",
     "lang": "rust",
     "program": "depth--elel-2",
@@ -693,6 +694,8 @@
     "reason": "rivus-bench v0.51.0 の CE-P の新しい行(古い行の判定は不変)、ユーザーが operator に任せた(12-18)"
   },
   {
+=======
+>>>>>>> cage/00927-zesty-emu/2
     "file": "programs/dart.json",
     "lang": "dart",
     "program": "eventloop",

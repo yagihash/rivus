@@ -15,8 +15,8 @@ import (
 )
 
 // A write to a response whose Content-Type was set to a constant that a browser does not run as HTML (`unless_header_set` of
-// go-net-http.yaml), on every path before it and with nothing in the way, is not an xss sink; the bytes of json.Marshal are not
-// xss (a sanitizer); everything else is a sink as before (testdata/go/cases/xsscontenttype). A function whose name ends in Q has an
+// go-net-http.yaml), on every path before it and with nothing in the way, is not an xss sink; the bytes of json.Marshal are
+// an xss sink with a context_dependent_sanitizer note (they escape < > & only); everything else is a sink as before (testdata/go/cases/xsscontenttype). A function whose name ends in Q has an
 // xss finding at its write, one that does not has none.
 func TestGoXSSContentType(t *testing.T) {
 	t.Parallel()
@@ -35,11 +35,17 @@ func TestGoXSSContentType(t *testing.T) {
 		var rep report.Report
 		rivusJSON(t, &rep, append(append([]string{"analyze"}, flags...), "./cases/xsscontenttype")...)
 		got := map[string]bool{}
+		noted := map[string]bool{}
 		other := map[string]bool{}
 		for _, f := range rep.Findings {
 			name := f.Sink.Func[strings.LastIndex(f.Sink.Func, ".")+1:]
 			if f.Category == "xss" {
 				got[name] = true
+				for _, u := range f.Uncertainties {
+					if u.Kind == "context_dependent_sanitizer" {
+						noted[name] = true
+					}
+				}
 			} else {
 				other[name] = true
 			}
@@ -57,8 +63,16 @@ func TestGoXSSContentType(t *testing.T) {
 			}
 			n += c.Count
 		}
-		if n != 20 {
-			t.Errorf("%v: %d sinks counted as taken away by the header, want 20", flags, n)
+		if n != 21 {
+			t.Errorf("%v: %d sinks counted as taken away by the header, want 21", flags, n)
+		}
+		for name := range got {
+			if strings.HasPrefix(name, "marshal") && name != "marshalExecQ" && !noted[name] {
+				t.Errorf("%v: %s: an xss finding of a Marshal'd value without a context_dependent_sanitizer note", flags, name)
+			}
+		}
+		if !noted["marshalQ"] {
+			t.Errorf("%v: marshalQ has no context_dependent_sanitizer note", flags)
 		}
 		if !other["marshalExecQ"] {
 			t.Errorf("%v: the bytes of json.Marshal are still tainted for a command: no finding of marshalExecQ", flags)

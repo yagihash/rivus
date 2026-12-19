@@ -81,7 +81,7 @@ rivus analyze -rules rules.yaml -pass-stats ./cases/callbacks
 
 | kind | attributable_to | 言うこと |
 |---|---|---|
-| `config_read` | target | 値が設定から読まれていて、その元は読んだコードの外にある |
+| `config_read` | target | 値が設定から読まれていて、その元は読んだコードの外にある(条件分岐の判断に使われる値の由来を辿るときだけ出る注。sink の引数の由来には出ない) |
 | `exported_api_param` | target | ライブラリの公開関数の引数で、値の元は呼び出し側にある |
 | `global_var` | target | 値がパッケージの変数から来ていて、書き込み箇所を列挙してある |
 | `reflection` | target | リフレクションで、実行時に何が起きるかが決まる |
@@ -96,6 +96,7 @@ rivus analyze -rules rules.yaml -pass-stats ./cases/callbacks
 | `unmodeled_library_call` | rivus | ライブラリの呼び出しにモデルがなく、汚染がどう通るか知らない |
 | `dependency_body_unread` | rivus | モデルのある interface の候補に、本体を読んでいない依存の関数がある |
 | `project_body_unread` | rivus | プロジェクトの関数の本体を extractor が読めなかった |
+| `context_dependent_sanitizer` | target | エスケープの関数(`json.Marshal`、`html.EscapeString` など)を通った値。無害かどうかは出力先の文脈で決まる: HTML の本文では無害でも、属性の値や URL(`javascript:`)、script の中では危ないことがある。どの文脈で足りないかは `detail` に書く。finding の `uncertainties` に出るのは category が xss の finding だけ(ほかの category では、経路の step の `notes` にだけ残る) |
 | `model_approximation` | rivus | 流れのモデルが、自分で近似だと宣言している |
 | `numeric_stop` | rivus | source のデータが数値や bool になり、そこから先は追わない(既定) |
 | `unsupported_construct` | rivus | extractor が下げられなかった構文 |

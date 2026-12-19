@@ -406,6 +406,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if fl.Approximate != "" {
 				approx = append(approx, s.newNote(cc.in, KindModelApproximation, fl.Approximate, cc.sym))
 			}
+			if fl.ContextDependent != "" {
+				approx = append(approx, s.newNote(cc.in, KindContextDependentSanitizer, fl.ContextDependent, cc.sym))
+			}
 			if fl.Assumed != "" {
 				approx = append(approx, s.newNote(cc.in, KindAssumedCall, fl.Assumed, cc.sym))
 			}
@@ -443,6 +446,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		var approx []*Uncertainty
 		if fl.Approximate != "" {
 			approx = []*Uncertainty{s.newNote(cc.in, KindModelApproximation, fl.Approximate, cc.sym)}
+		}
+		if fl.ContextDependent != "" {
+			approx = append(approx, s.newNote(cc.in, KindContextDependentSanitizer, fl.ContextDependent, cc.sym))
 		}
 		if fl.Assumed != "" {
 			approx = append(approx, s.newNote(cc.in, KindAssumedCall, fl.Assumed, cc.sym))

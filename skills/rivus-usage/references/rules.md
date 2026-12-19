@@ -6,8 +6,8 @@ rivus は、標準ライブラリと一部のライブラリのルールを組�
 
 - `<解析するディレクトリ>/.rivus/rules/*.yaml`: フラグなしで読まれる(名前順。読んだ名前は標準エラーに出る。シンボリックリンクと通常でないファイルは断られる)。
 - `-rules file.yaml`: 足す(繰り返せる)。
-- `-rules builtin:名前`: rivus が同梱する pack(1 つのライブラリのモデル)を、依存になくても入れる(`builtin:go/gin` のように言語をつけると 1 つに絞れる)。依存にあるときは自動で入るので、普通は要らない。`-rules-exclude builtin:名前`: 自動で入る pack を外す。入った pack と、その版が pack の確かめた範囲の外かは、出力の `summary.packs`(`references/output.md`)。
-- `-no-project-rules`: `.rivus/rules/` を読まない。`-no-builtin-rules`: 組み込みを読まない。`-no-builtin-sources-sinks`: 組み込みの source と sink だけを外す(自分の source と sink だけで試すとき。ほかの節は読まれる)。
+- `-rules builtin:名前`: rivus が同梱する pack(1 つのライブラリのモデル)を、依存になくても入れる(`builtin:go/gin` のように言語をつけると 1 つに絞れる)。`-rules-exclude builtin:名前`: 自動で入る pack を外す。
+- `-no-project-rules`: `.rivus/rules/` を読まない。`-no-builtin-rules`: 組み込みを読まない(pack の自動も止まる。ただし `-rules builtin:名前` で明示した pack は入る)。`-no-builtin-sources-sinks`: 組み込みの source と sink だけを外す(自分の source と sink だけで試すとき。ほかの節は読まれる)。
 - `-deterministic-only`: LLM が決めたルール(`origin: llm`)を使わない。
 - 読んだルールの一覧は、出力の `rules`。1 ファイルは 1 つの YAML 文書で、知らない欄はエラーになる。
 
@@ -16,6 +16,19 @@ rivus は、標準ライブラリと一部のライブラリのルールを組�
 ```sh example
 rivus sites -rules rules.yaml ./cases/hello
 ```
+
+## 同梱の pack
+
+pack は、1 つのライブラリのモデル(source・sink・propagator など)を rules と同じ形で持つ。標準ライブラリと値をそのまま運ぶモデルは組み込みで、ライブラリ固有のものは pack になる。
+
+足す基準: よく使われる汎用の Web フレームワークと DB のドライバなど、多くのプロジェクトが依存するライブラリ。実コードで試すたびに pack を増やさない。そのプロジェクトだけのライブラリや入口は、`.rivus/rules/` に書く。
+
+使い方:
+
+- 自動: 直接の依存にあるライブラリの pack が入る(go.mod の `// indirect` でないもの、pubspec.yaml、Cargo.toml。版は lock ファイルか go.mod から。ネットワークには出ない)。フラグは要らない。
+- 外す: `-rules-exclude builtin:名前`(繰り返せる)。全部の自動を止めるのは `-no-builtin-rules`。
+- 明示で入れる: `-rules builtin:名前`。依存になくても入る。`-no-builtin-rules` と一緒でも入る。
+- 読む場所: 出力の `summary.packs`(`references/output.md`)。`loaded` の `how` は `auto` か `explicit`。`outside_verified_versions` が `true` なら、使っている版が pack の確かめた範囲の外で、入ってはいるが rows が合うかは確かめられていない。`excluded` は外した pack。`deps_unread` は読めなかった manifest・lock ファイルで、その言語の pack が入らなかったり、版が分からなかったりする。`deps_unread` があるときは、必要な pack を `-rules builtin:名前` で入れる。
 
 ## 形
 
@@ -66,9 +79,10 @@ propagators:
     flows: [{from: arg0, to: result}]
 ```
 
-- 節: `sources`、`sinks`、`sanitizers`、`propagators`(関数が値をどう運ぶか。`flows` の `from` / `to` は `recv`、`arg0`、`args`、`result`、`results`)。そのほか、`globals`(`holds: nothing` など)、`config_reads`、`body_replaced_packages`(依存の本体を読まず、モデルで置き換える)、`verified_versions`(モデルを確かめた版)。
+- 節: `sources`、`sinks`、`sanitizers`、`propagators`(関数が値をどう運ぶか。`flows` の `from` / `to` は `recv`、`arg0`、`args`、`result`、`results`)。そのほか、`globals`(`holds: nothing` など)、`config_reads`(設定を読む関数。条件分岐の判断に使われる値の由来を辿るとき、その呼び出しで止まって `config_read` の注を出す。呼び出しのモデルにはならないので、`unmodeled_library_call` は消えず、sink の引数の由来にも `config_read` は出ない。`origin` と `rationale` は他の節と同じに書ける)、`body_replaced_packages`(依存の本体を読まず、モデルで置き換える)、`verified_versions`(モデルを確かめた版)。
 - `symbol` の形は、Go は `import/path.Func`、`(*import/path.T).Method`。Dart と Rust の名前も同じ欄に書く(出力の `symbol` や `rivus sites` の出力をそのまま写す)。
 - Rust の rule は、crate が見せる公開のパス(`pub use` の別名を含む。`axum::extract::Query`)で書いてよい。出力の名前(finding の経路の関数と型)は定義の場所の名前(`axum::extract::query::Query`)で、抽出器が公開のパスとの別名を出し、rivus が rule の名前を読み替える。`extern crate`、`extern crate as`、Cargo の `package =` による名前の変更は、どれも crate 本来の名前(`lib1::Req`)になる。出力の名前を写して rule に書くときも、そのまま使える。
+- Dart の rule も、library が `export` で見せる名前(`package:lib1/lib1.dart#Req`)で書いてよい。`hide`・`show` で出ない名前は公開の名前にならず、その rule は `summary.unmatched_rules` に出る。出力の名前(定義の library の名前)で書いてもよい。
 - `match: implementations` で、interface のメソッドを、実装の全部に広げる(上限は `max_implementations`。展開した数は出力の `expansions`)。
 - sink が値の一部だけを指すとき: `field: A.B`(`[]` は要素)か `parts`。名前つきの引数(Dart)は `named`。
 - sink を、引数の map の定数の項目で外すとき(Dart): `unless_arg_entry`。map の引数(`named: headers` か `arg: N`)に、`key` の項目があり、その値が定数で `values` のどれかなら、その呼びは sink にならない。`ignore_case: true` でキーの大文字小文字を、`media_type: true` で値の `; charset=...` と大文字小文字を見ない(`values` は小文字で書く。`*+json` は後ろが同じ値)。読むのは、呼びの引数に書いた map リテラルと、代入し直さないトップレベルの map リテラルだけ。引数や関数の戻り値から来る map、キーや値が定数でないものは、sink のまま。例(組み込みの shelf の `Response` の xss):

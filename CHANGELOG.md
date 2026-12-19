@@ -1,5 +1,47 @@
 # Changelog
 
+## [v0.2.0](https://github.com/yagihash/rivus/compare/v0.1.14...v0.2.0) - 2026-12-19
+
+### Features
+- bench: combos の try の向き(TRY-a)を benchcmp で測る by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1614
+- feat(rules): 何にも当たらなかった -rules の rule を出力で言う(summary.unmatched_rules) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1615
+- refactor(rules): 依存にあるときだけ入る同梱の pack の仕組みを足す(1/3、pack は 0 個・検出は変えない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1624
+### Bug Fixes
+- fix(callgraph): 追っていない呼び出しを「候補なし」と言わない(minor: unresolved の値と frontier.reason) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1609
+- fix(dart): export で公開した名前で書いた rule も当てる(定義の場所の名前に読み替える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1618
+- fix(sites): 条件で外した sink の数え方の follow-up(resolveNamed の後、位置ゼロの呼び) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1623
+- fix(callgraph): 未解決の呼びの hint を project の呼びだけで数える、Rust の即時閉包の固定ケース、no_callee の説明(#1609 follow-up) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1625
+- fix(taint): spec の解析で関数値の候補を seed に合うものだけにし、N² 回の要約の適用を N にする(意味の変更: finding が減る向き、KI-51) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1640
+- fix(model): json.Marshal などを xss の sanitizer から外し文脈で決まる注つきで出す(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1627
+### Dependencies
+- chore: rivus-bench を v0.52.0 に上げる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1608
+- chore(deps): replace actions/attest-build-provenance action with actions/attest v4.2.2 by @renovate[bot] in https://github.com/yagihash/rivus/pull/1631
+- chore(deps): update dependency test to ^1.34.0 by @renovate[bot] in https://github.com/yagihash/rivus/pull/1635
+- fix(deps): update golang.org/x packages by @renovate[bot] in https://github.com/yagihash/rivus/pull/1637
+- fix(deps): update module modernc.org/sqlite to v1.64.0 by @renovate[bot] in https://github.com/yagihash/rivus/pull/1639
+- chore(deps): update github actions by @renovate[bot] in https://github.com/yagihash/rivus/pull/1633
+### Other changes
+- ci: PR 用 shard で重い5テストの割り当てを CI の時間で見直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1612
+- perf(taint): summary の適用で鎖の比べを安くする(#1578 の出し直し、検出と仕事量は同じ) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1607
+- fix(sites): site の ID を内容から作り、query -sink の二重と resolve の誤った付け替えを直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1610
+- bench: std の xss の判定を rivus と比べる数を出す(00895 の続き) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1613
+- test(dart): 本体が pub get 済みで入れ子の pubspec だけ未のときの固定ケース(#1587 の続き) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1616
+- chore(taint-debt): コメントの並びを出力に合わせ、loosen の空のキーを弾く by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1619
+- test(callgraph): index と analyze のずれを測る不変条件の検査と記録値(検出と出力は変えない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1622
+- fix(precheck): base の baselines の取り出し失敗を一度やり直し、理由を残す(#1599 の follow-up) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1620
+- fix(rules): dart_frog の siblings の source を routes/ の onRequest に絞り、重複を除く(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1621
+- ci: index と analyze のずれの bench 全体の記録値を、中核やグラフを触る PR と main で回す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1626
+- chore(rust): レビューの follow-up(extern crate の別名の固定ケース、is_std_crate を 1 つに、mem::swap のコメント、serde_json::to_writer の確かめ) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1617
+- ci: actions/attest-build-provenance を actions/attest に置き換える by @yagihash in https://github.com/yagihash/rivus/pull/1638
+- refactor(rules): Go の framework の yaml を同梱の pack に移す(00910 の PR 2、依存に無いと入らない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1630
+- ci: check-actions-security を v0.4.0（arbitre）に上げる by @yagihash in https://github.com/yagihash/rivus/pull/1642
+- refactor(rules): Dart の framework の yaml を同梱の pack に移す(検出は変えない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1644
+- chore(bench): 使われていない loosen.json の entry を消す(#1607 の follow-up) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1643
+- fix(rules): -rules の照合の /v* を major だけに揃え、Go のケースと Dart の公開名の説明を足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1647
+- refactor(rules): Rust の framework の yaml を同梱の pack に移す(00910 の PR 2、検出は変えない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1648
+- chore(bench): benchcmp と ci のスクリプトの follow-up(xssRows のテスト、try-rethrow-q の並び、blob の終了コード、drift の対象) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1646
+- fix(resolve): ResolveSchemaVersion を /2 に上げ、空の analyze の出力を bookmark 0 件として読む(出力の schema_version が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1645
+
 ## [v0.1.14](https://github.com/yagihash/rivus/compare/v0.1.13...v0.1.14) - 2026-12-18
 
 ### Features

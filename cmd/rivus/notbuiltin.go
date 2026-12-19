@@ -18,7 +18,7 @@ type notBuiltin struct {
 	what   string // what the model tells rivus
 }
 
-// None now: actix-web, the one that was here, is built in (internal/model/builtin/rust-actix-web.yaml). A framework whose
+// None now: actix-web, the one that was here, is built in (internal/packs/files/rust-actix-web.yaml). A framework whose
 // model is only an example (examples/rules) goes here, and the mechanism below tells the project about it.
 var notBuiltinFrameworks = []notBuiltin{}
 

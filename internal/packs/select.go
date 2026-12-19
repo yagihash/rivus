@@ -140,6 +140,21 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 		sum.Loaded = append(sum.Loaded, l)
 		sel.Sets = append(sel.Sets, p.RuleSet)
 	}
+	// A lock file that is not there changes what a run says only when a pack of the language was loaded (its version is then not known).
+	// With no pack loaded from that language the note says nothing about the result: many projects do not commit pubspec.lock or Cargo.lock.
+	loadedLang := map[string]bool{}
+	for _, l := range sum.Loaded {
+		lang, _, _ := strings.Cut(l.Pack, "/")
+		loadedLang[lang] = true
+	}
+	var unread []Unread
+	for _, u := range sum.DepsUnread {
+		if u.Reason == reasonNoLock && !loadedLang[u.Lang] {
+			continue
+		}
+		unread = append(unread, u)
+	}
+	sum.DepsUnread = unread
 	if len(sum.Loaded) > 0 || len(sum.Excluded) > 0 || len(sum.DepsUnread) > 0 {
 		sel.Summary = sum
 	}

@@ -27,6 +27,10 @@
 # model-diff: value RepositoriesService RepositoriesService(GitHub())
 # model-diff: value GitHub GitHub()
 ruleset: rivus/dart/github@1
+pack:
+  name: github
+  lang: dart
+  dependencies: [github]
 
 verified_versions:
   - package: github
