@@ -15,7 +15,7 @@ import (
 )
 
 // ResolveSchemaVersion identifies the format of ResolveResult.
-const ResolveSchemaVersion = "rivus.resolve/1"
+const ResolveSchemaVersion = "rivus.resolve/2"
 
 // Bookmark is what an agent keeps of a place it has looked at: a site, or a
 // finding, exactly as rivus printed it. Nothing else is needed: the
@@ -59,7 +59,8 @@ func ReadBookmarks(path string) ([]*Bookmark, error) {
 	var wrapped struct {
 		// Target is the "target" of the output the bookmarks were copied
 		// from; it is the revision of every bookmark that has none of its own.
-		Target    *vcs.Target `json:"target"`
+		Target        *vcs.Target `json:"target"`
+		SchemaVersion string      `json:"schema_version"`
 		Bookmarks []*Bookmark `json:"bookmarks"`
 		// the output of analyze (findings) and of sites (sites) as it is
 		Findings []*Bookmark `json:"findings"`
@@ -69,6 +70,10 @@ func ReadBookmarks(path string) ([]*Bookmark, error) {
 		list := wrapped.Bookmarks
 		if list == nil {
 			list = append(append([]*Bookmark(nil), wrapped.Findings...), wrapped.Sites...)
+		}
+		if list == nil && wrapped.SchemaVersion != "" {
+			// an output of rivus with no finding and no site (the lists are left out when empty): nothing to find again, not a bookmark
+			list = []*Bookmark{}
 		}
 		if list != nil {
 			for _, b := range list {
