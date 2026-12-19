@@ -1,0 +1,86 @@
+package model
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+// Pack marks a rule file as a pack: the model of one library (a web framework, a database driver) that is loaded when the project
+// depends on the library, and not for every project. The file is an ordinary rule file in every other respect; the marker says
+// which library it is for, so that rivus can tell when to load it and whether the version in use is one that its rows were
+// checked against (the verified_versions of the same file).
+type Pack struct {
+	// Name is the name of the pack (`gin`), what -rules builtin:NAME and -rules-exclude builtin:NAME call it. Unique within a language.
+	Name string `yaml:"name" json:"name"`
+	// Lang is the language of the dependencies: go, dart or rust.
+	Lang string `yaml:"lang" json:"lang"`
+	// Dependencies are the libraries whose presence loads the pack, named as the language's manifest names them (the module path of
+	// go.mod, a package of pubspec.lock, a crate of Cargo.lock). Each has a record in verified_versions of the file, which says the
+	// range of versions the rows were checked against. One of them is enough.
+	Dependencies []string `yaml:"dependencies" json:"dependencies"`
+}
+
+// Languages of the dependencies of a pack.
+const (
+	LangGo   = "go"
+	LangDart = "dart"
+	LangRust = "rust"
+)
+
+var packNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
+
+// Ref is how a pack is named in a flag after `builtin:`: lang/name.
+func (p *Pack) Ref() string { return p.Lang + "/" + p.Name }
+
+// DependencyMatcher says whether the name that a pack writes is the one a manifest has, for the language.
+func DependencyMatcher(lang string) func(pattern, name string) bool {
+	switch lang {
+	case LangDart:
+		return SamePackage
+	case LangRust:
+		return SameCrate
+	}
+	return MatchMajor
+}
+
+func (rs *RuleSet) validatePack() error {
+	p := rs.Pack
+	if p == nil {
+		return nil
+	}
+	if !packNameRe.MatchString(p.Name) {
+		return fmt.Errorf("pack.name: %q is not a name (lower case letters, digits, - and _)", p.Name)
+	}
+	switch p.Lang {
+	case LangGo, LangDart, LangRust:
+	default:
+		return fmt.Errorf("pack.lang: %q is not go, dart or rust", p.Lang)
+	}
+	if len(p.Dependencies) == 0 {
+		return fmt.Errorf("pack.dependencies is required: the library whose presence loads the pack")
+	}
+	match := DependencyMatcher(p.Lang)
+	seen := map[string]bool{}
+	for i, d := range p.Dependencies {
+		what := fmt.Sprintf("pack.dependencies[%d]", i)
+		if strings.TrimSpace(d) == "" || strings.ContainsAny(d, " \t\r\n*") || strings.Contains(d, "...") {
+			return fmt.Errorf("%s: %q is not the name of one library", what, d)
+		}
+		if seen[d] {
+			return fmt.Errorf("%s: %s is written twice", what, d)
+		}
+		seen[d] = true
+		found := false
+		for _, v := range rs.VerifiedVersions {
+			if match(v.Package, d) || match(d, v.Package) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return fmt.Errorf("%s: %s has no record in verified_versions (the range its rows were checked against)", what, d)
+		}
+	}
+	return nil
+}

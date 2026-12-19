@@ -62,6 +62,11 @@ func TestParseErrors(t *testing.T) {
 		"callback_param implementations":  "sources:\n  - kind: callback_param\n    symbol: a.B\n    operand: 0\n    match: implementations\n    labels: [x]\n",
 		"operand on param":                "sources:\n  - kind: param\n    symbol: a.B\n    params: [0]\n    operand: 0\n    labels: [x]\n",
 		"from on call_result":             "sources:\n  - symbol: a.B\n    from: 1\n    labels: [x]\n",
+		"siblings on call_result":         "sources:\n  - symbol: a.B\n    siblings: true\n    labels: [x]\n",
+		"siblings on field":               "sources:\n  - kind: field\n    field: a.T.f\n    siblings: true\n    labels: [x]\n",
+		"siblings on param":               "sources:\n  - kind: param\n    symbol: a.B\n    params: [0]\n    siblings: true\n    labels: [x]\n",
+		"siblings on callback_param":      "sources:\n  - kind: callback_param\n    symbol: a.B\n    operand: 0\n    siblings: true\n    labels: [x]\n",
+		"siblings_func without siblings":  "sources:\n  - kind: param_type\n    type: a.T\n    siblings_func: \"*#h\"\n    labels: [x]\n",
 		"second document":                 "ruleset: t\nsources:\n  - symbol: a.B\n    labels: [x]\n---\nruleset: t2\nsinks:\n  - symbol: a.C\n    category: x\n  - this_is: garbage\n",
 	}
 	for name, src := range cases {
@@ -418,6 +423,26 @@ func TestParseCellFlowBetweenArguments(t *testing.T) {
 		}
 		if from != (Selector{Kind: SelArg, Index: 1, Cell: cell}) || to != (Selector{Kind: SelArg, Index: 0, Cell: cell}) {
 			t.Errorf("flow %d: from %+v to %+v", i, from, to)
+		}
+	}
+}
+
+func TestMatchSymbolPattern(t *testing.T) {
+	for _, c := range []struct {
+		pattern, sym string
+		want         bool
+	}{
+		{"*/routes/*#onRequest", "package:app/routes/index.dart#onRequest", true},
+		{"*/routes/*#onRequest", "package:app/routes/a/%5Bid%5D.dart#onRequest", true},
+		{"*/routes/*#onRequest", "package:app/lib/cases.dart#onRequest", false},
+		{"*/routes/*#onRequest", "package:app/routes/index.dart#helper", false},
+		{"*/routes/*#onRequest", "package:app/routes/index.dart#onRequestX", false},
+		{"a.B", "a.B", true},
+		{"a.B", "a.BC", false},
+		{"*", "anything", true},
+	} {
+		if got := MatchSymbolPattern(c.pattern, c.sym); got != c.want {
+			t.Errorf("MatchSymbolPattern(%q, %q) = %v, want %v", c.pattern, c.sym, got, c.want)
 		}
 	}
 }

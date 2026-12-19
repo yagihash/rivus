@@ -6,7 +6,8 @@
 # The handler of a route is `Response onRequest(RequestContext context)` in `routes/<path>.dart`; a dynamic segment of the path
 # (`routes/items/[id].dart`) is a `String` parameter after the context (`onRequest(RequestContext context, String id)`). The generated
 # code that calls it is not in the project, and the shelf `Request` is made inside the framework: there is no call to hang a source on,
-# so the `RequestContext` is the source (`param_type`), `siblings` adds the `String` parameters that come with it, and the getters and
+# so the `RequestContext` is the source (`param_type`), `siblings` adds the `String` parameters that come with it (only in the `onRequest` of a file under `routes/`: a helper
+# that is given the context and a constant has no source in the constant), and the getters and
 # methods that read the request out of the context are flows. The library is `package:dart_frog/src/_internal.dart` (request.dart,
 # context.dart and response.dart are its parts), which is the name the extractor gives.
 #
@@ -14,6 +15,9 @@
 # `Response.movedPermanently`, as the shelf `Response` has them, with the same Content-Type condition (`unless_arg_entry`).
 # `Response.json` has no row: it says `application/json` itself and encodes its body (the type is decided by the API: a browser does not
 # run it as HTML), and `Response.stream` takes a stream of bytes, which shelf has no row for either.
+# A Dart redirecting factory (`factory X() = Impl.y`) is resolved by the extractor to a call of Impl.y, so a row written for the factory
+# of the public API does not hit: write the row for the class it redirects to. Request.params, Request.method, Request.copyWith and
+# RequestContext.mountedParams are in 1.2.8 (`method` is an HttpMethod, an enum, so it carries little).
 ruleset: rivus/dart/dart_frog@1
 
 verified_versions:
@@ -26,6 +30,7 @@ sources:
   - kind: param_type
     type: "package:dart_frog/src/_internal.dart#RequestContext"
     siblings: true
+    siblings_func: "*/routes/*#onRequest"
     labels: [user_input]
 
 propagators:

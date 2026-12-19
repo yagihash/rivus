@@ -239,6 +239,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	rep := report.Build(packages, l.loadErrors(), st, res, rules)
 	rep.Summary.CategoriesExcluded = excluded
 	rep.Summary.UnmatchedRules = unmatched
+	rep.Summary.Packs = o.packSummary
 	rep.Summary.Isolation = o.rustIsolation
 	rep.Summary.Extractor = o.extractorSummary()
 	rep.Summary.MemoryLimitBytes = o.memLimit.Bytes

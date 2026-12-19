@@ -9,7 +9,7 @@ import (
 )
 
 // The fixed cases of the calls whose callee the structure-only graph (`rivus index`, no analysis of the flow) did not follow, or
-// that it listed twice: testdata/dart/cases/callgraph_values and testdata/go/cases/callgraph_values.
+// that it listed twice: testdata/{dart,go,rust}/cases/callgraph_values.
 
 // A call of a function value that the structure-only index has no function for is not "no_candidates" (there is none): rivus did not
 // follow it, and it says so with "implicit_callee_unknown" (once: not also as a call with no callee).
@@ -119,5 +119,31 @@ func TestGoGraphCalleesFrontierReason(t *testing.T) {
 	}
 	if len(r.Frontier) != 1 || r.Frontier[0].Reason != "not_followed" {
 		t.Errorf("frontier = %+v, want one call with reason not_followed", r.Frontier)
+	}
+}
+
+// A closure that the call itself makes ((|| t9())()) is called by a static call, as in Go: the call is not a call of a function value.
+func TestRustGraphCallsClosureOnTheSpot(t *testing.T) {
+	t.Parallel()
+	bin := rustBinary(t)
+	dir := t.TempDir()
+	for _, f := range []string{"Cargo.toml", "Cargo.lock", "src/main.rs"} {
+		src, err := os.ReadFile(filepath.Join("../../testdata/rust/cases/callgraph_values", f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(dir, f), string(src))
+	}
+	n := 0
+	for _, l := range parseCalls(t, rustGraphCalls(t, bin, dir)) {
+		if strings.Contains(l.Caller, "on_the_spot") && l.Callee != nil && strings.Contains(l.Callee.ID, "closure") {
+			n++
+			if l.Kind != "static" || l.Candidates != 1 {
+				t.Errorf("%s: kind %q candidates %d, want a static call with one candidate", l.Site, l.Kind, l.Candidates)
+			}
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d calls of the closure of on_the_spot, want 1", n)
 	}
 }

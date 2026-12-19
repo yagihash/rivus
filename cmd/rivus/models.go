@@ -84,6 +84,7 @@ func runModelsVersions(args []string) error {
 	prepareFlags(fs, args)
 	fs.Parse(args)
 	v.c.noProject = true
+	v.c.allPacks = true
 	rules, err := v.c.loadRules()
 	if err != nil {
 		return err
