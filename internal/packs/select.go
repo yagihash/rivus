@@ -18,13 +18,13 @@ func IsRef(v string) bool { return strings.HasPrefix(v, Prefix) }
 type Request struct {
 	// Auto loads the packs whose dependency the project has (off with -no-builtin-rules).
 	Auto bool
-	// Include are the packs named by `-rules builtin:NAME`, loaded whether or not the project depends on the library.
+	// Include are the packs named by `-rules builtin:NAME`, loaded whether or not the program uses the library.
 	Include []string
-	// Exclude are the packs named by `-rules-exclude builtin:NAME`: not loaded, even when the project depends on the library.
+	// Exclude are the packs named by `-rules-exclude builtin:NAME`: not loaded, even when the program uses the library.
 	Exclude []string
-	// Dir is the directory whose manifests are read; Dev says that what only tests need counts (-tests).
-	Dir string
-	Dev bool
+	// Libraries are the libraries the program that was read uses (Libraries). nil: there is no program (the packs that Auto
+	// would load are none).
+	Libraries *Deps
 }
 
 // Selection is the packs a run loads, and what the result says about them.
@@ -48,10 +48,10 @@ type Summary struct {
 type Loaded struct {
 	// Pack is `lang/name`.
 	Pack string `json:"pack"`
-	// How is "auto" (a dependency of the project) or "explicit" (-rules builtin:...).
+	// How is "auto" (a library the program uses) or "explicit" (-rules builtin:...).
 	How string `json:"how"`
-	// Dependencies are the libraries of the pack that the project depends on, with the version in use. Empty for an explicit pack when
-	// the project does not depend on any of them.
+	// Dependencies are the libraries of the pack that the program uses, with the version in use. Empty for an explicit pack when
+	// the program uses none of them.
 	Dependencies []Use `json:"dependencies,omitempty"`
 	// VerifiedVersions are the ranges the rows were checked against, `library range`.
 	VerifiedVersions []string `json:"verified_versions"`
@@ -92,22 +92,8 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 			return nil, fmt.Errorf("the pack %s is both loaded (-rules) and left out (-rules-exclude)", ref)
 		}
 	}
-	// the manifests of the languages that have a pack worth looking for
-	langSet := map[string]bool{}
-	for _, p := range all {
-		if req.Auto || include[p.Pack.Ref()] {
-			langSet[p.Pack.Lang] = true
-		}
-	}
-	var langs []string
-	for l := range langSet {
-		langs = append(langs, l)
-	}
-	sort.Strings(langs)
-	var deps *Deps
-	if len(langs) > 0 {
-		deps = ReadDeps(req.Dir, langs, req.Dev)
-	} else {
+	deps := req.Libraries
+	if deps == nil {
 		deps = &Deps{}
 	}
 
@@ -189,7 +175,7 @@ func resolve(all []*Pack, names []string, flag string) (map[string]bool, error) 
 	return out, nil
 }
 
-// usesOf lists the libraries of the pack that the project depends on, sorted by name and version.
+// usesOf lists the libraries of the pack that the program uses, sorted by name and version.
 func usesOf(p *Pack, deps *Deps) []Use {
 	match := model.DependencyMatcher(p.Pack.Lang)
 	have := deps.ByLang[p.Pack.Lang]

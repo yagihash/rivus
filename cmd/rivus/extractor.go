@@ -29,6 +29,5 @@ func (c *common) extractGo(l *loaded, patterns []string, rules *model.Rules) err
 		l.disk = spillProgram(prog)
 		l.src = l.disk
 	}
-	l.gossa.ReleaseSSA()
 	return nil
 }

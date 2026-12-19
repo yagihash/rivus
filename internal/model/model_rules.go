@@ -135,6 +135,8 @@ type Rules struct {
 	// Verified are the records of verified_versions of all the sets, by package.
 	Verified []Verified
 	declared *declaredSet
+	// everything are the package variables that a rule of some set says hold everything (AddSets keeps them for the sets that come later).
+	everything map[string]bool
 	// majorsDone: ExpandMajors has been run (a second run would add the rows again).
 	majorsDone bool
 }
@@ -160,7 +162,6 @@ func WithoutOrigin(origin string, sets ...*RuleSet) *Rules {
 // symbol accumulate.
 func Merge(sets ...*RuleSet) *Rules {
 	r := &Rules{
-		Sets:           sets,
 		CallSources:    map[string][]Source{},
 		Fields:         map[string][]Source{},
 		ParamFuncs:     map[string][]Source{},
@@ -175,8 +176,17 @@ func Merge(sets ...*RuleSet) *Rules {
 		ConfigReads:    map[string]bool{},
 
 		GlobalsHoldNothing: map[string]bool{},
+		everything:         map[string]bool{},
 	}
-	everything := map[string]bool{}
+	r.AddSets(sets...)
+	return r
+}
+
+// AddSets indexes more rule sets into r, as if they had been given to Merge with the others. It is for the sets that are known only
+// after the code is read (the packs): call it before Expand, ExpandMajors and Canonicalize, which work on what is indexed.
+func (r *Rules) AddSets(sets ...*RuleSet) {
+	r.Sets = append(r.Sets, sets...)
+	everything := r.everything
 	for _, rs := range sets {
 		for _, g := range rs.Globals {
 			if g.Holds == HoldsNothing {
@@ -228,10 +238,9 @@ func Merge(sets ...*RuleSet) *Rules {
 	for sym := range everything {
 		delete(r.GlobalsHoldNothing, sym)
 	}
-	r.Verified = mergeVerified(sets)
-	r.Declared = mergeDeclarations(sets)
+	r.Verified = mergeVerified(r.Sets)
+	r.Declared = mergeDeclarations(r.Sets)
 	r.declared = indexDeclared(r.Declared)
-	return r
 }
 
 // HoldsNothing reports whether the package variable holds nothing for the code that reads it.

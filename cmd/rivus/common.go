@@ -94,8 +94,8 @@ func (c *common) register(fs *flag.FlagSet) {
 		return nil
 	})
 	fs.Var(&c.rules, "rules", "additional rule file (repeatable)")
-	fs.Var(&c.rulesExclude, "rules-exclude", "builtin:NAME: do not load this pack, which rivus loads when the project depends on its library (repeatable). `-rules builtin:NAME` loads a pack even when the project does not")
-	fs.BoolVar(&c.noBuiltin, "no-builtin-rules", false, "do not load the built-in rules, nor the packs that are loaded because the project depends on their library; a pack named with `-rules builtin:NAME` is still loaded")
+	fs.Var(&c.rulesExclude, "rules-exclude", "builtin:NAME: do not load this pack, which rivus loads when the program that it reads uses its library, the code of the dependencies that were read included (repeatable). `-rules builtin:NAME` loads a pack even when the program does not")
+	fs.BoolVar(&c.noBuiltin, "no-builtin-rules", false, "do not load the built-in rules, nor the packs that are loaded because the program uses their library; a pack named with `-rules builtin:NAME` is still loaded")
 	fs.BoolVar(&c.noBuiltinSS, "no-builtin-sources-sinks", false, "do not load the sources and the sinks of the built-in rules, so that only the ones of your own rule files are checked; the other sections of the built-in rules (propagators, sanitizers and so on) are still read. Without the sinks, -categories knows only the categories of your sinks; the built-in sanitizers drop the labels of the built-in sources (user_input and so on), so a source of yours with another label needs a sanitizer of yours. -no-builtin-rules, if given too, wins")
 	fs.BoolVar(&c.noProject, "no-project-rules", false, "do not load the rules found in <dir>/.rivus/rules/*.yaml")
 	fs.BoolVar(&c.tests, "tests", false, "also read what the build does not ship: tests (Go: _test.go files; Dart: test/ and the dependencies declared for development only; Rust: tests, examples, benches and [dev-dependencies])")
@@ -142,8 +142,9 @@ func (c *common) packRefs() []string {
 	return out
 }
 
-// selectPacks decides which packs this run loads, from the flags and the manifests of -C.
-func (c *common) selectPacks() (*packs.Selection, error) {
+// selectPacks decides which packs this run loads, from the flags and the libraries the program that was read uses (nil: there is no
+// program yet, and only the packs the flags name are loaded).
+func (c *common) selectPacks(libs *packs.Deps) (*packs.Selection, error) {
 	all, err := packs.Load()
 	if err != nil {
 		return nil, err
@@ -154,14 +155,14 @@ func (c *common) selectPacks() (*packs.Selection, error) {
 			include = append(include, packs.Prefix+p.Pack.Ref())
 		}
 	}
-	return packs.Select(all, packs.Request{Auto: !c.noBuiltin, Include: include, Exclude: c.rulesExclude, Dir: c.dir, Dev: c.tests})
+	return packs.Select(all, packs.Request{Auto: !c.noBuiltin, Include: include, Exclude: c.rulesExclude, Libraries: libs})
 }
 
 // loadPacks sets packSummary and returns the packs' rule sets, which come after the engine's built-in ones, as the models that come
 // from outside do.
-func (c *common) loadPacks() ([]*model.RuleSet, error) {
+func (c *common) loadPacks(libs *packs.Deps) ([]*model.RuleSet, error) {
 	c.packSummary = nil
-	sel, err := c.selectPacks()
+	sel, err := c.selectPacks(libs)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +197,25 @@ func (c *common) projectRuleFiles() ([]string, error) {
 	return found, nil
 }
 
+// loadRules loads the rules of a command that reads no program: the packs are the ones the flags name (-rules builtin:NAME, and
+// every pack for allPacks). A command that reads code calls loadRulesBeforeRead, and the packs come after the code is read
+// (finishRules).
 func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
+	return c.buildRules(true, extra)
+}
+
+// loadRulesBeforeRead loads the rules without any pack: which of them a run needs is decided by what the program uses, and the
+// program is not read yet.
+func (c *common) loadRulesBeforeRead(extra ...*model.RuleSet) (*model.Rules, error) {
+	c.packSummary = nil
+	// a name of a pack that does not exist is refused now, not after the code is read
+	if _, err := c.selectPacks(nil); err != nil {
+		return nil, err
+	}
+	return c.buildRules(false, extra)
+}
+
+func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rules, error) {
 	var sets []*model.RuleSet
 	if !c.noBuiltin {
 		b, err := builtin.Load()
@@ -211,11 +230,13 @@ func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
 		}
 		sets = append(sets, b...)
 	}
-	packSets, err := c.loadPacks()
-	if err != nil {
-		return nil, err
+	if withPacks {
+		packSets, err := c.loadPacks(nil)
+		if err != nil {
+			return nil, err
+		}
+		sets = append(sets, packSets...)
 	}
-	sets = append(sets, packSets...)
 	// The rules of the project: the sources, sinks and sanitizers of its own
 	// code, and the models of the libraries it uses that the built-in ones do
 	// not cover. They live with the code and are read without a flag.
@@ -321,23 +342,12 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 }
 
 // loadGo reads the Go packages the way every command that lists sites or
-// analyses does: the rules that name an interface method (match:
-// implementations) are expanded against the program, then the IR is made.
+// analyses does: the IR is made, and the go/ssa program is kept until the packs are decided and the rules that name an interface
+// method (match: implementations) are expanded against it (finishRules).
 // "sites" and "analyze -sites" list the same sites because both come here.
-func (c *common) loadGo(patterns []string, rules *model.Rules, maxImpl int) (*loaded, error) {
+func (c *common) loadGo(patterns []string, rules *model.Rules) (*loaded, error) {
 	l, err := c.load(patterns, true, rules)
 	if err != nil {
-		return nil, err
-	}
-	// the rows of a module that name it by /v* (any major) are made for the majors the program has
-	rules.ExpandMajors(l.gossa.PackagePaths())
-	for _, e := range rules.Expand(l.gossa, maxImpl) {
-		if e.Limited || e.Note != "" {
-			fmt.Fprintf(os.Stderr, "rivus: %s\n", e)
-		}
-	}
-	// the expansion copies the rules to the methods: what is wrong in the merged rules shows only now
-	if err := rules.Validate(); err != nil {
 		return nil, err
 	}
 	if err := c.extractGo(l, patterns, rules); err != nil {
@@ -528,9 +538,7 @@ func (l *loaded) extract(withGraph, spill bool) error {
 		l.src = l.disk
 	}
 	l.texts = goir.NewTexts(l.gossa)
-	// The go/ssa programs are the largest thing in memory, and nothing needs
-	// them from here on.
-	l.gossa.ReleaseSSA()
+	// The go/ssa programs are the largest thing in memory: the caller lets go of them (finishRules) once the rules are expanded.
 	return nil
 }
 
