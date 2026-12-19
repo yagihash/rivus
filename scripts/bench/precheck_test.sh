@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks scripts/bench/precheck.sh in a temporary repository with stubs for the scripts it runs (scripts/ci/bench-flow.sh and bench-combos-measure.sh log what
 # they were given): -l, -p and -d, the default language selection (committed and uncommitted changes against a merge base it fetched), the exit status of a
-# failing part, and that a second run gives the same result. Usage: scripts/bench/precheck_test.sh
+# failing part, and that a second run gives the same result; -only (the cells, and its bad arguments), -t (a cell over it is failed and stopped with its children
+# and grandchildren) and a signal before the end (exit 124, nothing left running). Usage: scripts/bench/precheck_test.sh
 source "$(dirname "$0")/../ci/lib.sh"
 t=$(mktemp -d "$TMP_DIR/precheck-test.XXXXXX")
 trap 'chmod -R u+w "$t" 2>/dev/null; rm -rf "$t"' EXIT
@@ -120,7 +121,6 @@ self 467.00 100133 || die "a slow self-analysis failed (the time must only warn)
 grep -q 'warning: 467.00 s is above 187 s' "$t/err" || die "the slow time was not warned about: $(cat "$t/err")"
 self 124.90 150201 && die "summary_elems over the limit passed"
 grep -q 'summary_elems is over the limit' "$t/err" || die "the elems failure was not named: $(cat "$t/err")"
-echo "precheck_test: ok" >&2
 cat >"$t/w/scripts/ci/bench-flow.sh" <<'EOS'
 #!/usr/bin/env bash
 echo "flow langs=$BENCH_LANGS base=${BASE_SHA:-} out=$1" >>"$PRECHECK_LOG"
@@ -152,3 +152,23 @@ grep -q 'dir=arg' "$t/log" || die "a timed out cell stopped the next one"
 (cd "$t/w" && PRECHECK_LOG="$t/log" exec scripts/bench/precheck.sh -only go:async "$t/o" 2>"$t/err") & pp=$!
 sleep 1; kill -TERM "$pp"; rc=0; wait "$pp" || rc=$?; [ $rc -eq 124 ] || die "a signal did not give 124"
 grep -q 'did not finish' "$t/err" || die "the signal was not named"
+# -only without its argument (and with no output directory after it) is a usage error
+rc=0; (cd "$t/w" && scripts/bench/precheck.sh -only 2>/dev/null) || rc=$?; [ $rc -eq 2 ] || die "-only with no argument did not give 2"
+# a timed out cell leaves no child and no grandchild (the fake cell starts both and records their pids)
+cat >"$t/w/scripts/ci/bench-combos-measure.sh" <<'EOS'
+#!/usr/bin/env bash
+( sleep 60 & echo $! >>"$PRECHECK_PIDS"; wait ) &
+echo $! >>"$PRECHECK_PIDS"
+wait
+EOS
+alive() { local p; for p in $(cat "$t/pids"); do kill -0 "$p" 2>/dev/null && echo "$p"; done; return 0; }
+: >"$t/pids"
+(cd "$t/w" && PRECHECK_PIDS="$t/pids" PRECHECK_LOG="$t/log" scripts/bench/precheck.sh -only go:arg -t 1 "$t/o" 2>"$t/err") && die "a cell over -t gave 0"
+[ "$(wc -l <"$t/pids" | tr -d ' ')" = 2 ] || die "the fake cell did not start a child and a grandchild: $(cat "$t/pids")"
+[ -z "$(alive)" ] || die "processes of a timed out cell are still alive: $(alive)"
+# the same for a signal
+: >"$t/pids"
+(cd "$t/w" && PRECHECK_PIDS="$t/pids" PRECHECK_LOG="$t/log" exec scripts/bench/precheck.sh -only go:arg "$t/o" 2>"$t/err") & pp=$!
+sleep 2; kill -TERM "$pp"; rc=0; wait "$pp" || rc=$?; [ $rc -eq 124 ] || die "a signal during a cell did not give 124 (got $rc)"
+[ -z "$(alive)" ] || die "processes of a cell stopped by a signal are still alive: $(alive)"
+echo "precheck_test: ok" >&2

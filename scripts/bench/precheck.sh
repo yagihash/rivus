@@ -161,24 +161,42 @@ self_analysis() {
 }
 
 status=0
-# the script ended before its cells did (a signal): that is not a pass
-on_signal() { trap - TERM INT HUP; echo "== precheck: did not finish (stopped by a signal): the cells above are not all of them" >&2; exit 124; }
+# Every cell runs in the background, in a process group of its own (set -m), for two reasons: a cell is stopped with its whole group (the test binary under
+# `go test`, the children of a script), not only its direct children, so that no measurement is left behind to fight the next run for the output directory;
+# and bash runs the trap of a signal only when the foreground command ends, so a foreground cell would delay the exit 124 of a sandbox's time limit until the cell is over.
+set -m
+cell_pid= cell_dog=
+stop_cell() { # stop_cell: the running cell's whole group and its watchdog (both may be gone already)
+  [ -z "$cell_dog" ] || kill -TERM -- "-$cell_dog" 2>/dev/null || true
+  if [ -n "$cell_pid" ]; then
+    kill -TERM -- "-$cell_pid" 2>/dev/null || true
+    sleep 1
+    kill -KILL -- "-$cell_pid" 2>/dev/null || true
+  fi
+  cell_pid= cell_dog=
+}
+# the script ended before its cells did (a signal): that is not a pass, and nothing is left running
+on_signal() { trap - TERM INT HUP; stop_cell; echo "== precheck: did not finish (stopped by a signal): the cells above are not all of them" >&2; exit 124; }
 trap on_signal TERM INT HUP
 run() {
   echo "== precheck: $*" >&2
-  if [ -z "$limit" ]; then
-    "$@" || { status=1; echo "== precheck: FAILED: $*" >&2; }
-    return 0
+  local rc=0 mark=$shim/timeout.$$.$RANDOM
+  "$@" </dev/null & cell_pid=$!
+  if [ -n "$limit" ]; then
+    # a watchdog stops the cell's group when it is over the limit; the cell is then failed, not passed
+    ( sleep "$limit"; : >"$mark"; kill -TERM -- "-$cell_pid" 2>/dev/null ) & cell_dog=$!
   fi
-  # a watchdog stops the cell (and its children) when it is over the limit; the cell is then failed, not passed
-  local pid dog rc=0 mark=$shim/timeout.$$.$RANDOM
-  "$@" & pid=$!
-  ( sleep "$limit"; : >"$mark"; pkill -TERM -P "$pid" 2>/dev/null; kill -TERM "$pid" 2>/dev/null ) & dog=$!
-  wait "$pid" || rc=$?
-  kill "$dog" 2>/dev/null || true; pkill -P "$dog" 2>/dev/null || true
-  wait "$dog" 2>/dev/null || true
-  if [ -e "$mark" ]; then status=1; echo "== precheck: FAILED: did not finish within ${limit} s: $*" >&2
+  wait "$cell_pid" || rc=$?
+  if [ -n "$cell_dog" ]; then
+    kill -TERM -- "-$cell_dog" 2>/dev/null || true
+    wait "$cell_dog" 2>/dev/null || true
+  fi
+  if [ -e "$mark" ]; then
+    # what ignored TERM does not outlive the cell
+    sleep 1; kill -KILL -- "-$cell_pid" 2>/dev/null || true
+    status=1; echo "== precheck: FAILED: did not finish within ${limit} s: $*" >&2
   elif [ "$rc" -ne 0 ]; then status=1; echo "== precheck: FAILED: $*" >&2; fi
+  cell_pid= cell_dog=
   return 0
 }
 run_flow() { BENCH_LANGS=$1 BENCH_COMBOS=without run scripts/ci/bench-flow.sh "$out/flow${2:-}"; }
