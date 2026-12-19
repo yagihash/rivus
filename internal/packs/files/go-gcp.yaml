@@ -11,6 +11,22 @@
 # embed) is named by that type. bench/gcp holds a case for every row that must hit it
 # (TestGCPRows in cmd/rivus), and `Params`, `Parameters` and the labels stay safe.
 ruleset: rivus/go/gcp@1
+pack:
+  name: gcp
+  lang: go
+  dependencies: [cloud.google.com/go/spanner, cloud.google.com/go/bigquery]
+
+# The rows were not checked against a range of versions. The one version of each that is known is the one that the fixture of the
+# rows (testdata/gcp/go.mod) is built with; it is written as that one version, not as a range.
+verified_versions:
+  - package: cloud.google.com/go/spanner
+    versions: "1.96.1"
+    checked_with: v1.96.1
+    checked: 2026-12-05
+  - package: cloud.google.com/go/bigquery
+    versions: "1.86.3"
+    checked_with: v1.86.3
+    checked: 2026-12-05
 
 propagators:
   # Cloud Spanner: the rows that a query returns are read into the arguments (the data that comes back is a

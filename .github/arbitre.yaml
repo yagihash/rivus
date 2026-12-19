@@ -1,0 +1,2 @@
+# 既存の指摘は .github/arbitre-baseline.json に記録している（arbitre --baseline-write で出力）。
+baseline: auto

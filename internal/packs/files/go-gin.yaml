@@ -11,6 +11,10 @@
 # `Context.Next`, `Abort*`, `Copy`, `Handler*` (the handler chain is the project's own code). A `calls:` row for
 # `Context.Stream(step)` would say nothing that reaches a sink (the step gets the response writer), so there is none.
 ruleset: rivus/go/gin@1
+pack:
+  name: gin
+  lang: go
+  dependencies: [github.com/gin-gonic/gin]
 
 verified_versions:
   - package: github.com/gin-gonic/gin

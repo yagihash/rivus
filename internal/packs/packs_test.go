@@ -304,7 +304,7 @@ func TestSelectSaysWhatItCouldNotRead(t *testing.T) {
 func TestPackFileIsChecked(t *testing.T) {
 	for name, body := range map[string]string{
 		"no pack block":         "ruleset: x@1\n",
-		"no record":             strings.Replace(ginPack, "verified_versions:\n  - package: github.com/gin-gonic/gin", "verified_versions:\n  - package: github.com/other/lib", 1),
+		"a pattern":             strings.Replace(ginPack, "dependencies: [github.com/gin-gonic/gin]", "dependencies: [github.com/gin-gonic/*]", 1),
 		"bad lang":              strings.Replace(ginPack, "lang: go", "lang: java", 1),
 		"bad name":              strings.Replace(ginPack, "name: gin", "name: Gin!", 1),
 		"no dependencies":       strings.Replace(ginPack, "dependencies: [github.com/gin-gonic/gin]", "dependencies: []", 1),
@@ -316,5 +316,35 @@ func TestPackFileIsChecked(t *testing.T) {
 	}
 	if _, err := LoadFS(fstest.MapFS{"go-a.yaml": {Data: []byte(ginPack)}, "go-b.yaml": {Data: []byte(ginPack)}}); err == nil {
 		t.Error("two packs of the same name: no error")
+	}
+}
+
+// A library whose range nobody wrote down (no record) loads the pack, and the version in use is outside the verified ones; a Go
+// module with the major in its path is written with /v*.
+func TestPackWithNoRecordAndMajorWildcard(t *testing.T) {
+	body := `ruleset: rivus/go/x@1
+pack:
+  name: x
+  lang: go
+  dependencies: [example.com/x/v*]
+`
+	all, err := LoadFS(fstest.MapFS{"go-x.yaml": {Data: []byte(body)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module m\n\ngo 1.27\n\nrequire example.com/x/v3 v3.1.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sel, err := Select(all, Request{Auto: true, Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sel.Summary == nil || len(sel.Summary.Loaded) != 1 {
+		t.Fatalf("summary: %+v", sel.Summary)
+	}
+	l := sel.Summary.Loaded[0]
+	if !l.OutsideVerifiedVersions || len(l.Dependencies) != 1 || l.Dependencies[0].Range != OutsideRange || l.Dependencies[0].Name != "example.com/x/v3" {
+		t.Fatalf("loaded: %+v", l)
 	}
 }

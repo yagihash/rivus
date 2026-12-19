@@ -495,7 +495,15 @@ func (s *state) valueCandidates(cc *callCtx) {
 	}
 	guards := s.valueGuards(ci)
 	var external []string
+	keep := s.specCandidates(ci.Callee)
+	s.noteCandidateParams(ci.Callee)
 	for i, c := range cands {
+		if keep != nil && !keep(c) {
+			continue
+		}
+		if s.spec != nil {
+			s.eng.specValueApplies.Add(1)
+		}
 		cx := s.valueCtx(cc, c)
 		if cx.sym != "" && rules.HasModel(cx.sym) {
 			s.eng.noteApplied(ci, i, len(cands))

@@ -43,6 +43,10 @@
 #   `Client.Do`, which reaches `net/http`, whose rows stand for the clients). `NewRequest` calls the `RequestOption`s that it is
 #   given; the package is not declared (`body_replaced_packages`), so the body is read and the callback with it.
 ruleset: rivus/go/go-github@1
+pack:
+  name: go-github
+  lang: go
+  dependencies: [github.com/google/go-github/v*]
 
 verified_versions:
   - package: github.com/google/go-github/v*

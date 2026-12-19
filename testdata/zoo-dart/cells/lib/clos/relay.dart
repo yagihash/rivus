@@ -33,7 +33,7 @@ void wrapperDecoy(void Function(String) g, String s) => runDecoy(g, s);
 
 void decoyA(String s) {
   wrapperDecoy((x) {
-    sinkCmd(x); // @sink(none) @fp @nosink(clos-relay-decoy) @fp @ref(XTALK)
+    sinkCmd(x); // @sink(none) @nosink(clos-relay-decoy) @ref(XTALK)
   }, s);
 }
 
