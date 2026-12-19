@@ -103,6 +103,11 @@ func TestHopViolationsWrapper(t *testing.T) {
 	if vs, _, _ := HopViolations(ret, graph(t, caller)); len(vs) == 0 {
 		t.Errorf("return with a cut chain passed")
 	}
+	// a step moved to a loop carries a note after the function it calls
+	moved := doc(`{"func":"p.A","desc":"call p.W (the body runs in this loop; yield* at a.dart:1:2)"},{"func":"p.B","desc":"store"}`)
+	if vs, _, _ := HopViolations(moved, graph(t, caller, wrap)); len(vs) != 0 {
+		t.Errorf("a moved step: %v", vs)
+	}
 	// an unmodeled call needs no edge, and is counted
 	un := doc(`{"func":"p.A","desc":"call lib.F (unmodeled)"},{"func":"p.B","desc":"store"}`)
 	vs, st, _ := HopViolations(un, graph(t))

@@ -273,6 +273,19 @@ type HopStats struct {
 
 const unmodeledSuffix = " (unmodeled)"
 
+// movedNote starts the note that "rivus analyze" appends to a call step it moved to the loop that runs a sync* generator
+// (cmd/rivus/analyze_handedon.go); what is before it is the function that is called.
+const movedNote = " (the body runs in this loop;"
+
+// calledFunc is the function a "call X" step names, without a note that the step carries.
+func calledFunc(desc string) string {
+	x := strings.TrimPrefix(desc, "call ")
+	if i := strings.Index(x, movedNote); i >= 0 {
+		x = x[:i]
+	}
+	return x
+}
+
 // HopViolations checks that every call hop and return hop of the paths of the findings (the JSON of "rivus analyze")
 // is an edge of the graph of analyze -graph. A call step names the function it calls ("call X"): the caller must have an edge
 // to X, and X must reach the function of the next step by edges (X is a wrapper, a bound method or a closure, when it is not that
@@ -308,7 +321,7 @@ func HopViolations(findings []byte, analyze *Graph) ([]Violation, HopStats, erro
 						st.Unmodeled++
 						continue
 					}
-					x := strings.TrimPrefix(a.Desc, "call ")
+					x := calledFunc(a.Desc)
 					switch {
 					case !analyze.HasEdge(a.Func, x):
 						report("call", "no edge "+a.Func+" -> "+x)
@@ -335,7 +348,7 @@ func returnReached(before []Step, caller, callee string, g *Graph) bool {
 	for j := len(before) - 1; j >= 0; j-- {
 		s := before[j]
 		if s.Func == caller && strings.HasPrefix(s.Desc, "call ") && !strings.HasSuffix(s.Desc, unmodeledSuffix) {
-			return g.Reaches(strings.TrimPrefix(s.Desc, "call "), callee)
+			return g.Reaches(calledFunc(s.Desc), callee)
 		}
 	}
 	return false

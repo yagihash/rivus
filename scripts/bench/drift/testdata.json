@@ -1,8 +1,8 @@
 {
   "dart": {
     "flow_same_calls": 0,
-    "hop_is_edge": 4,
-    "hop_is_edge/call": 4,
+    "hop_is_edge": 1,
+    "hop_is_edge/call": 1,
     "same_calls": 31,
     "same_calls/interface": 31,
     "structure_in_flow": 16,
