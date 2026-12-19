@@ -67,7 +67,7 @@ func runQuery(args []string) error {
 	} else {
 		var reused []string
 		if q.Sink != "" {
-			o.onRules = func(r *model.Rules) { reused = dropShadowedQuerySink(r) }
+			o.onRules = func(r *model.Rules) { reused = mergeSorted(reused, dropShadowedQuerySink(r)) }
 		}
 		rep, err = o.analyze(fs.Args(), adHocRules(q)...)
 		if err == nil && len(reused) > 0 {
@@ -199,4 +199,16 @@ func dropShadowedQuerySink(rules *model.Rules) []string {
 	}
 	sort.Strings(used)
 	return used
+}
+
+// mergeSorted is the sorted union of two lists of names (the query's sink is dropped from the rules once before the packs are
+// added and once after: the categories of both are told).
+func mergeSorted(a, b []string) []string {
+	for _, s := range b {
+		if !slices.Contains(a, s) {
+			a = append(a, s)
+		}
+	}
+	sort.Strings(a)
+	return a
 }

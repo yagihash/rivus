@@ -114,25 +114,32 @@ func TestEmbeddedPacksAreValid(t *testing.T) {
 	}
 }
 
-func TestSelectGoDirectDependencyOnly(t *testing.T) {
-	dir := t.TempDir()
-	write(t, dir, "go.mod", `module example.com/app
+func goLibs(modules map[string]string, versions map[string]string, pkgs ...string) *Deps {
+	var units []Unit
+	for _, p := range pkgs {
+		units = append(units, Unit{"go", p})
+	}
+	return Libraries("", units, &GoBuild{PackageModules: modules, ModuleVersions: versions})
+}
 
-go 1.27
-
-require github.com/gin-gonic/gin v1.9.1
-
-require (
-	google.golang.org/grpc v1.50.0 // indirect
-	example.com/other v0.1.0
-)
-`)
-	sel, err := Select(testPacks(t), Request{Auto: true, Dir: dir})
+// A Go library is used when a package of its module is in the program, whether the project or a dependency reaches it: the
+// requirement may be indirect, and a library that is required and not used loads nothing.
+func TestSelectGoByUse(t *testing.T) {
+	libs := goLibs(
+		map[string]string{
+			"github.com/gin-gonic/gin":        "github.com/gin-gonic/gin",
+			"github.com/gin-gonic/gin/render": "github.com/gin-gonic/gin",
+			"google.golang.org/grpc/codes":    "google.golang.org/grpc",
+			"example.com/other":               "example.com/other",
+		},
+		map[string]string{"github.com/gin-gonic/gin": "v1.9.1", "google.golang.org/grpc": "v1.50.0", "example.com/other": "v0.1.0"},
+		"github.com/gin-gonic/gin", "github.com/gin-gonic/gin/render", "example.com/other", "net/http")
+	sel, err := Select(testPacks(t), Request{Auto: true, Libraries: libs})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, want := loadedRefs(sel), []string{"go/gin:auto"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("loaded %v, want %v (grpc is only indirect)", got, want)
+		t.Fatalf("loaded %v, want %v (grpc is required and not used)", got, want)
 	}
 	l := sel.Summary.Loaded[0]
 	if l.OutsideVerifiedVersions || len(l.Dependencies) != 1 || l.Dependencies[0] != (Use{Name: "github.com/gin-gonic/gin", Version: "v1.9.1", Range: InRange}) {
@@ -143,10 +150,16 @@ require (
 	}
 }
 
+func TestSelectNoProgramLoadsNothingAutomatically(t *testing.T) {
+	sel, err := Select(testPacks(t), Request{Auto: true})
+	if err != nil || sel.Summary != nil || len(sel.Sets) != 0 {
+		t.Fatalf("%v %+v", err, sel)
+	}
+}
+
 func TestSelectOutsideRangeIsLoadedAndSaid(t *testing.T) {
-	dir := t.TempDir()
-	write(t, dir, "go.mod", "module m\n\nrequire github.com/gin-gonic/gin v1.7.0\n")
-	sel, err := Select(testPacks(t), Request{Auto: true, Dir: dir})
+	libs := goLibs(map[string]string{"github.com/gin-gonic/gin": "github.com/gin-gonic/gin"}, map[string]string{"github.com/gin-gonic/gin": "v1.7.0"}, "github.com/gin-gonic/gin")
+	sel, err := Select(testPacks(t), Request{Auto: true, Libraries: libs})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,11 +173,10 @@ func TestSelectOutsideRangeIsLoadedAndSaid(t *testing.T) {
 }
 
 func TestSelectExcludeAndExplicit(t *testing.T) {
-	dir := t.TempDir()
-	write(t, dir, "go.mod", "module m\n\nrequire github.com/gin-gonic/gin v1.9.1\n")
+	libs := goLibs(map[string]string{"github.com/gin-gonic/gin": "github.com/gin-gonic/gin"}, map[string]string{"github.com/gin-gonic/gin": "v1.9.1"}, "github.com/gin-gonic/gin")
 	all := testPacks(t)
 
-	sel, err := Select(all, Request{Auto: true, Dir: dir, Exclude: []string{"builtin:gin"}})
+	sel, err := Select(all, Request{Auto: true, Libraries: libs, Exclude: []string{"builtin:gin"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,8 +184,8 @@ func TestSelectExcludeAndExplicit(t *testing.T) {
 		t.Fatalf("exclude: sets %d, summary %+v", len(sel.Sets), sel.Summary)
 	}
 
-	// a pack the project does not depend on is not named as left out
-	sel, err = Select(all, Request{Auto: true, Dir: dir, Exclude: []string{"builtin:dio"}})
+	// a pack the program does not use is not named as left out
+	sel, err = Select(all, Request{Auto: true, Libraries: libs, Exclude: []string{"builtin:dio"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,8 +193,8 @@ func TestSelectExcludeAndExplicit(t *testing.T) {
 		t.Fatalf("excluded: %v", sel.Summary.Excluded)
 	}
 
-	// explicit: loaded without the dependency, and with no use listed
-	sel, err = Select(all, Request{Dir: dir, Include: []string{"builtin:dart/dio"}})
+	// explicit: loaded without the library, and with no use listed
+	sel, err = Select(all, Request{Libraries: libs, Include: []string{"builtin:dart/dio"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,11 +202,11 @@ func TestSelectExcludeAndExplicit(t *testing.T) {
 		t.Fatalf("loaded %v, want %v", got, want)
 	}
 	if len(sel.Summary.Loaded[0].Dependencies) != 0 {
-		t.Fatalf("an explicit pack of a library the project does not use lists no dependency: %+v", sel.Summary.Loaded[0])
+		t.Fatalf("an explicit pack of a library the program does not use lists no dependency: %+v", sel.Summary.Loaded[0])
 	}
 
 	// the name without the language names the packs of every language
-	sel, err = Select(all, Request{Dir: dir, Include: []string{"builtin:grpc"}})
+	sel, err = Select(all, Request{Include: []string{"builtin:grpc"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,61 +222,49 @@ func TestSelectRefusesWhatItCannotMeet(t *testing.T) {
 		"unknown exclude": {Exclude: []string{"builtin:nope"}},
 		"both":            {Include: []string{"builtin:gin"}, Exclude: []string{"builtin:go/gin"}},
 	} {
-		req.Dir = t.TempDir()
 		if _, err := Select(all, req); err == nil {
 			t.Errorf("%s: no error", name)
 		}
 	}
-	_, err := Select(all, Request{Dir: t.TempDir(), Include: []string{"builtin:nope"}})
+	_, err := Select(all, Request{Include: []string{"builtin:nope"}})
 	if err == nil || !strings.Contains(err.Error(), "builtin:go/gin") {
 		t.Errorf("the error lists the packs there are: %v", err)
 	}
 }
 
 func TestSelectNothingToSayIsNoSummary(t *testing.T) {
-	dir := t.TempDir()
-	write(t, dir, "go.mod", "module m\n")
-	sel, err := Select(testPacks(t), Request{Auto: true, Dir: dir})
+	libs := goLibs(map[string]string{"example.com/other": "example.com/other"}, nil, "example.com/other")
+	sel, err := Select(testPacks(t), Request{Auto: true, Libraries: libs})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if sel.Summary != nil || len(sel.Sets) != 0 {
 		t.Fatalf("%+v", sel)
 	}
-	// no pack at all: no manifest is looked at, so a broken one is not a note
-	write(t, dir, "go.mod", "module m\n\nrequire (\n")
-	sel, err = Select(nil, Request{Auto: true, Dir: dir})
-	if err != nil || sel.Summary != nil {
-		t.Fatalf("%v %+v", err, sel)
-	}
 }
 
-func TestSelectDartDirectDependenciesAndLock(t *testing.T) {
+// Dart: the packages the program uses, the indirect ones too (pubspec.lock lists them), with the versions of the lock.
+func TestSelectDartByUseAndLock(t *testing.T) {
 	dir := t.TempDir()
-	write(t, dir, "pubspec.yaml", "name: app\ndependencies:\n  dio: ^5.0.0\ndev_dependencies:\n  grpc: ^3.0.0\n")
-	write(t, dir, "pubspec.lock", "packages:\n  dio:\n    dependency: \"direct main\"\n    source: hosted\n    version: \"5.4.0\"\n  grpc:\n    dependency: \"direct dev\"\n    source: hosted\n    version: \"3.2.0\"\n")
-	sel, err := Select(testPacks(t), Request{Auto: true, Dir: dir})
+	write(t, dir, "pubspec.lock", "packages:\n  dio:\n    dependency: transitive\n    source: hosted\n    version: \"5.4.0\"\n  grpc:\n    dependency: \"direct dev\"\n    source: hosted\n    version: \"3.2.0\"\n")
+	libs := Libraries(dir, []Unit{{"dart", "dio"}}, nil)
+	sel, err := Select(testPacks(t), Request{Auto: true, Libraries: libs})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, want := loadedRefs(sel), []string{"dart/dio:auto"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("without -tests: %v, want %v", got, want)
+		t.Fatalf("loaded %v, want %v", got, want)
 	}
-	sel, err = Select(testPacks(t), Request{Auto: true, Dir: dir, Dev: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := loadedRefs(sel), []string{"dart/dio:auto", "dart/grpc:auto"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("with -tests: %v, want %v", got, want)
+	if u := sel.Summary.Loaded[0].Dependencies; len(u) != 1 || u[0] != (Use{Name: "dio", Version: "5.4.0", Range: InRange}) {
+		t.Fatalf("dependencies: %+v", u)
 	}
 }
 
-func TestSelectRustWorkspaceAndRenamedCrate(t *testing.T) {
+// Rust: the versions of a crate come from Cargo.lock, all of them when it has several.
+func TestSelectRustVersionsFromLock(t *testing.T) {
 	dir := t.TempDir()
-	write(t, dir, "Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n")
-	write(t, dir, "crates/web/Cargo.toml", "[package]\nname = \"web\"\n[dependencies]\nweb-framework = { package = \"axum\", version = \"0.7\" }\n")
 	write(t, dir, "Cargo.lock", "[[package]]\nname = \"axum\"\nversion = \"0.7.5\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n[[package]]\nname = \"axum\"\nversion = \"0.6.20\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n")
-	sel, err := Select(testPacks(t), Request{Auto: true, Dir: dir})
+	sel, err := Select(testPacks(t), Request{Auto: true, Libraries: Libraries(dir, []Unit{{"rust", "axum"}}, nil)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,34 +280,32 @@ func TestSelectRustWorkspaceAndRenamedCrate(t *testing.T) {
 
 func TestSelectSaysWhatItCouldNotRead(t *testing.T) {
 	dir := t.TempDir()
-	// Cargo.lock is missing: the crate is known, its version is not
-	write(t, dir, "Cargo.toml", "[dependencies]\naxum = \"0.7\"\n")
-	// pubspec.yaml is broken
-	write(t, dir, "pubspec.yaml", "dependencies: [\n")
-	sel, err := Select(testPacks(t), Request{Auto: true, Dir: dir})
+	// Cargo.lock is missing: the crate is used, its version is not known
+	// pubspec.lock is broken
+	write(t, dir, "pubspec.lock", "packages: [\n")
+	sel, err := Select(testPacks(t), Request{Auto: true, Libraries: Libraries(dir, []Unit{{"rust", "axum"}, {"dart", "dio"}}, nil)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []Unread{
-		{Lang: "dart", File: "pubspec.yaml", Reason: reasonInvalid},
+		{Lang: "dart", File: "pubspec.lock", Reason: reasonInvalid},
 		{Lang: "rust", File: "Cargo.lock", Reason: reasonNoLock},
 	}
 	if !reflect.DeepEqual(sel.Summary.DepsUnread, want) {
 		t.Fatalf("unread: %+v", sel.Summary.DepsUnread)
 	}
-	l := sel.Summary.Loaded[0]
-	if l.Pack != "rust/axum" || l.Dependencies[0].Range != UnknownVersion || l.OutsideVerifiedVersions {
-		t.Fatalf("loaded: %+v", l)
+	for _, l := range sel.Summary.Loaded {
+		if l.Dependencies[0].Range != UnknownVersion || l.OutsideVerifiedVersions {
+			t.Fatalf("loaded: %+v", l)
+		}
 	}
 }
 
-// A manifest without its lock file is noted only when a pack of that language was loaded: otherwise the note is noise (a Dart
+// A lock file that is not there is noted only when a pack of that language was loaded: otherwise the note is noise (a Dart
 // application or a Rust crate that does not commit its lock file, and no pack of it applies).
 func TestSelectNoLockIsNotNotedWhenNoPackOfTheLanguageLoads(t *testing.T) {
 	dir := t.TempDir()
-	write(t, dir, "pubspec.yaml", "dependencies:\n  path: ^1.9.0\n")
-	write(t, dir, "Cargo.toml", "[dependencies]\nserde = \"1\"\n")
-	sel, err := Select(testPacks(t), Request{Auto: true, Dir: dir})
+	sel, err := Select(testPacks(t), Request{Auto: true, Libraries: Libraries(dir, []Unit{{"dart", "path"}, {"rust", "serde"}}, nil)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,11 +345,8 @@ pack:
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module m\n\ngo 1.27\n\nrequire example.com/x/v3 v3.1.0\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	sel, err := Select(all, Request{Auto: true, Dir: dir})
+	libs := goLibs(map[string]string{"example.com/x/v3/sub": "example.com/x/v3"}, map[string]string{"example.com/x/v3": "v3.1.0"}, "example.com/x/v3/sub")
+	sel, err := Select(all, Request{Auto: true, Libraries: libs})
 	if err != nil {
 		t.Fatal(err)
 	}

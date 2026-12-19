@@ -45,7 +45,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	if depSet != nil {
 		extra = append(extra[:len(extra):len(extra)], depSet)
 	}
-	rules, err := o.loadRules(extra...)
+	rules, err := o.loadRulesBeforeRead(extra...)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		o.onRules(rules)
 	}
 	noteUnscopedSanitizers(os.Stderr, rules)
-	if err := o.categories.check(rules); err != nil {
+	if err := o.categories.check(rules, o.packSetsPossible()); err != nil {
 		return nil, err
 	}
 	goir.ResetCallgraphTime()
@@ -374,8 +374,20 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	return rep, nil
 }
 
-// read loads the code (the Go packages, the IR of an extractor, or a stream of IR) and makes the IR of it.
+// read loads the code (the Go packages, the IR of an extractor, or a stream of IR) and makes the IR of it, then adds the packs that
+// the program uses to rules (finishRules).
 func (o *analyzeOpts) read(patterns []string, rules *model.Rules, phase func(string)) (*loaded, error) {
+	l, err := o.readCode(patterns, rules, phase)
+	if err != nil {
+		return nil, err
+	}
+	if err := o.finishRules(l, rules); err != nil {
+		return nil, err
+	}
+	return l, nil
+}
+
+func (o *analyzeOpts) readCode(patterns []string, rules *model.Rules, phase func(string)) (*loaded, error) {
 	if o.irFile != "" {
 		read := readIR
 		if o.irSpill {
@@ -403,7 +415,7 @@ func (o *analyzeOpts) read(patterns []string, rules *model.Rules, phase func(str
 		phase("load")
 		return l, nil
 	}
-	l, err := o.loadGo(patterns, rules, o.maxImpl)
+	l, err := o.loadGo(patterns, rules)
 	if err != nil {
 		return nil, o.withProjectHint(err)
 	}

@@ -259,7 +259,7 @@ type Summary struct {
 	// met nothing in the program: no function, call or type of it has the name they write. The rule finds nothing, and the result does not
 	// otherwise say so (the built-in rules are not listed). Sorted by file, role and name. Absent when none.
 	UnmatchedRules []UnmatchedRule `json:"unmatched_rules,omitempty"`
-	// Packs says which packs of rivus (the models of single libraries, loaded when the project depends on the library) the run loaded, at
+	// Packs says which packs of rivus (the models of single libraries, loaded when the program uses the library) the run loaded, at
 	// which versions of their libraries, whether a version is outside the range the rows were checked against, which ones were left out
 	// (-rules-exclude), and which manifests could not be read. Absent when there is nothing to say.
 	Packs *packs.Summary `json:"packs,omitempty"`

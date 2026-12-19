@@ -199,21 +199,20 @@ func (k *keyCtx) compute() (*keyResult, error) {
 		return nil, err
 	}
 	cfg["rules.packs"] = ph
-	// the packs this run loads (the dependencies decide: a change of go.mod can change them)
-	sel, err := o.selectPacks()
-	if err != nil {
-		return nil, err
+	// which packs a run loads is decided by what the program uses, and the program is in the key (its files): the key has what
+	// the flags say of them
+	var named []string
+	for _, r := range o.packRefs() {
+		named = append(named, r+" explicit")
 	}
-	var loaded []string
-	if sel.Summary != nil {
-		for _, l := range sel.Summary.Loaded {
-			loaded = append(loaded, l.Pack+" "+l.How)
-		}
-		for _, e := range sel.Summary.Excluded {
-			loaded = append(loaded, e+" excluded")
-		}
+	for _, r := range o.rulesExclude {
+		named = append(named, r+" excluded")
 	}
-	cfg["rules.packs.loaded"] = strings.Join(loaded, "\n")
+	if o.allPacks && !o.noBuiltin {
+		named = append(named, "all")
+	}
+	sort.Strings(named)
+	cfg["rules.packs.named"] = strings.Join(named, "\n")
 	var names []string
 	for _, f := range ruleFiles {
 		abs, err := realAbs(f)

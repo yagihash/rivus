@@ -112,6 +112,11 @@ type Program struct {
 	// directory, a replacement by another module.
 	ModuleVersions map[string]string
 
+	// PackageModules is the module path of every package that the program has from a module that is not the main one (the
+	// modules that go.work lists are main ones), by import path. The module path is the
+	// one the package was required as, also when a replace puts other code in its place. Which library a package is of.
+	PackageModules map[string]string
+
 	// MainModule is the module path of the main module ("" when there is no go.mod), and GoVersions the go line of every loaded module that has
 	// one, by module path (the dependencies too): the Go language that the code was written for.
 	MainModule string
@@ -309,6 +314,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	}
 	p.Inputs = collectInputs(pkgs)
 	p.ModuleVersions = moduleVersions(pkgs)
+	p.PackageModules = packageModules(pkgs)
 	p.MainModule, p.GoVersions = goVersions(pkgs)
 	if !opts.Tests {
 		p.TestFilesSkipped = countTestFiles(pkgs)
@@ -745,6 +751,17 @@ func countTestFiles(pkgs []*packages.Package) int {
 		}
 	}
 	return n
+}
+
+// packageModules is the module of each package that the packages import, the main module's own left out.
+func packageModules(pkgs []*packages.Package) map[string]string {
+	out := map[string]string{}
+	packages.Visit(pkgs, nil, func(pkg *packages.Package) {
+		if m := pkg.Module; m != nil && !m.Main {
+			out[pkg.PkgPath] = m.Path
+		}
+	})
+	return out
 }
 
 // moduleVersions are the versions of the modules of the packages and of what they import.

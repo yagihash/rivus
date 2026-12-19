@@ -72,7 +72,7 @@ type versionsCmd struct{ c common }
 func versionsFlags(fs *flag.FlagSet) *versionsCmd {
 	v := &versionsCmd{}
 	fs.Var(&v.c.rules, "rules", "additional rule file (repeatable)")
-	fs.BoolVar(&v.c.noBuiltin, "no-builtin-rules", false, "do not load the built-in rules, nor the packs that are loaded because the project depends on their library; a pack named with `-rules builtin:NAME` is still loaded")
+	fs.BoolVar(&v.c.noBuiltin, "no-builtin-rules", false, "do not load the built-in rules, nor the packs that are loaded because the program uses their library; a pack named with `-rules builtin:NAME` is still loaded")
 	usual(fs, "rules", "no-builtin-rules")
 	kind(fs, "file", "rules")
 	return v

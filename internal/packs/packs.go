@@ -101,7 +101,7 @@ func Hash() (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// AllSets is the rule sets of every pack that rivus ships, whether or not a project depends on its library. For the tests and the
+// AllSets is the rule sets of every pack that rivus ships, whether or not a program uses its library. For the tests and the
 // tools that look at every row of the shipped models (the rows that no case reaches); a run of `rivus analyze` loads packs with Select.
 func AllSets() ([]*model.RuleSet, error) {
 	all, err := Load()

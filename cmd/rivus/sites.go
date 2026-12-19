@@ -55,7 +55,7 @@ func runSites(args []string) error {
 		return err
 	}
 
-	rules, err := o.loadRules()
+	rules, err := o.loadRulesBeforeRead()
 	if err != nil {
 		return err
 	}

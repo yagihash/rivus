@@ -51,13 +51,21 @@ func (c *categoryFlags) parse() error {
 
 // check says an unknown name, with the valid ones: the categories of the sinks of the rules that were loaded. It is called after the
 // rules are loaded, before the code is read.
-func (c *categoryFlags) check(rules *model.Rules) error {
+//
+// The packs that a run loads are decided after the code is read, so the sinks of every pack that this run could load count as known: a
+// category of a pack that the program does not use filters nothing.
+func (c *categoryFlags) check(rules *model.Rules, packSets []*model.RuleSet) error {
 	if c == nil {
 		return nil
 	}
 	known := map[string]bool{}
 	for _, sinks := range rules.Sinks {
 		for _, s := range sinks {
+			known[s.Category] = true
+		}
+	}
+	for _, rs := range packSets {
+		for _, s := range rs.Sinks {
 			known[s.Category] = true
 		}
 	}

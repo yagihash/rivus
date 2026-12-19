@@ -617,7 +617,7 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 			return nil, err
 		}
 		if lang == langGo {
-			l, err := o.loadGo(patterns, rules, o.maxImpl)
+			l, err := o.loadGo(patterns, rules)
 			if err != nil {
 				return nil, o.withProjectHint(err)
 			}

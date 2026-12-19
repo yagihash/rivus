@@ -1,7 +1,6 @@
 package packs
 
 import (
-	"bufio"
 	"errors"
 	"io/fs"
 	"os"
@@ -15,15 +14,15 @@ import (
 	"github.com/yagihash/rivus/internal/model"
 )
 
-// Deps are the direct dependencies of a project, by language: name -> versions. A version is "" when the lock file that says it is not
-// there. Only manifests and lock files are read: nothing leaves the machine.
+// Deps are the libraries that the program uses, by language: name -> versions. A version is "" when the build or the lock file that
+// says it does not. Only lock files are read, and only for the versions: nothing leaves the machine.
 type Deps struct {
 	ByLang map[string]map[string][]string
 	Unread []Unread
 }
 
-// Unread is a manifest or a lock file that was there and could not be read, or that does not say what is needed (so the packs of that
-// language may be missing, or their versions are not known). The reason is one of a few fixed words: the text of a decoder's error quotes the file.
+// Unread is a lock file that was there and could not be read, or that is not there (so the versions of the libraries of that
+// language are not known). The reason is one of a few fixed words: the text of a decoder's error quotes the file.
 type Unread struct {
 	Lang   string `json:"lang"`
 	File   string `json:"file"`
@@ -55,20 +54,87 @@ func (d *Deps) unread(lang, file, reason string) {
 	d.Unread = append(d.Unread, Unread{Lang: lang, File: file, Reason: reason})
 }
 
-// ReadDeps reads the direct dependencies of the languages named, from dir. dev says that the dependencies that only tests need (Dart
-// `dev_dependencies`, Rust `[dev-dependencies]`) count too (-tests). A language whose manifest is not in dir has no dependencies and
-// no note: a directory is not obliged to hold every language.
-func ReadDeps(dir string, langs []string, dev bool) *Deps {
+// GoBuild is what the Go build says of the modules of the program: the module of each package that is not the project's, and the
+// version of each module (go.mod and go.sum, go.work and replace included, the indirect requirements too).
+type GoBuild struct {
+	PackageModules map[string]string
+	ModuleVersions map[string]string
+	// ByPrefix says that PackageModules is not there and a package is of the module whose path is the longest prefix of its own
+	// (GoModBuild).
+	ByPrefix bool
+}
+
+// GoModBuild is the build as dir/go.mod says it, for a program whose Go packages were not loaded (a stream of IR): every
+// requirement, the indirect ones too. A go.mod that is not there or cannot be read says nothing, and no Go library is used.
+func GoModBuild(dir string) *GoBuild {
+	b := &GoBuild{ModuleVersions: map[string]string{}, ByPrefix: true}
 	d := &Deps{}
-	for _, lang := range langs {
-		switch lang {
-		case model.LangGo:
-			d.readGo(dir)
-		case model.LangDart:
-			d.readDart(dir, dev)
-		case model.LangRust:
-			d.readRust(dir, dev)
+	raw, found := d.readFile(model.LangGo, dir, "go.mod")
+	if !found || raw == nil {
+		return b
+	}
+	inBlock := false
+	for _, line := range strings.Split(string(raw), "\n") {
+		code, _, _ := strings.Cut(line, "//")
+		code = strings.TrimSpace(code)
+		switch {
+		case inBlock && code == ")":
+			inBlock = false
+			continue
+		case !inBlock && code == "require (":
+			inBlock = true
+			continue
+		case !inBlock && strings.HasPrefix(code, "require "):
+			code = strings.TrimSpace(strings.TrimPrefix(code, "require"))
+		case !inBlock:
+			continue
 		}
+		if f := strings.Fields(code); len(f) == 2 {
+			b.ModuleVersions[strings.Trim(f[0], `"`)] = f[1]
+		}
+	}
+	return b
+}
+
+func (b *GoBuild) moduleOf(pkg string) string {
+	if !b.ByPrefix {
+		return b.PackageModules[pkg]
+	}
+	best := ""
+	for mod := range b.ModuleVersions {
+		if (pkg == mod || strings.HasPrefix(pkg, mod+"/")) && len(mod) > len(best) {
+			best = mod
+		}
+	}
+	return best
+}
+
+// Libraries says which libraries the units are of, and at which versions. The versions of Go come from the build, the ones of
+// Dart from pubspec.lock and the ones of Rust from Cargo.lock, both read in dir. A lock file is read only when a unit of its
+// language is there; one that is not there says so (the version is then not known), and the packs do not need the manifest.
+func Libraries(dir string, units []Unit, build *GoBuild) *Deps {
+	d := &Deps{}
+	var dart, rust []string
+	for _, u := range units {
+		switch u.Lang {
+		case model.LangGo:
+			if build == nil {
+				continue
+			}
+			if mod := build.moduleOf(u.Name); mod != "" {
+				d.add(model.LangGo, mod, build.ModuleVersions[mod])
+			}
+		case model.LangDart:
+			dart = append(dart, u.Name)
+		case model.LangRust:
+			rust = append(rust, u.Name)
+		}
+	}
+	if len(dart) > 0 {
+		d.dartVersions(dir, dart)
+	}
+	if len(rust) > 0 {
+		d.rustVersions(dir, rust)
 	}
 	sort.Slice(d.Unread, func(i, j int) bool {
 		a, b := d.Unread[i], d.Unread[j]
@@ -103,65 +169,9 @@ func (d *Deps) readFile(lang, dir, rel string) (b []byte, found bool) {
 	return b, true
 }
 
-// readGo: the `require` lines of go.mod that are not marked `// indirect`.
-func (d *Deps) readGo(dir string) {
-	b, found := d.readFile(model.LangGo, dir, "go.mod")
-	if !found || b == nil {
-		return
-	}
-	sc := bufio.NewScanner(strings.NewReader(string(b)))
-	sc.Buffer(nil, 1<<20)
-	inBlock := false
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		code, comment, _ := strings.Cut(line, "//")
-		code = strings.TrimSpace(code)
-		indirect := strings.HasPrefix(strings.TrimSpace(comment), "indirect")
-		switch {
-		case inBlock && code == ")":
-			inBlock = false
-			continue
-		case !inBlock && code == "require (":
-			inBlock = true
-			continue
-		case !inBlock && strings.HasPrefix(code, "require "):
-			code = strings.TrimSpace(strings.TrimPrefix(code, "require"))
-		case !inBlock:
-			continue
-		}
-		f := strings.Fields(code)
-		if len(f) == 2 && !indirect {
-			d.add(model.LangGo, strings.Trim(f[0], `"`), f[1])
-		}
-	}
-	if sc.Err() != nil {
-		d.unread(model.LangGo, "go.mod", reasonInvalid)
-	}
-}
-
-// readDart: the names in pubspec.yaml (`dependencies`, and `dev_dependencies` with dev), the versions of the hosted ones from pubspec.lock.
-func (d *Deps) readDart(dir string, dev bool) {
-	b, found := d.readFile(model.LangDart, dir, "pubspec.yaml")
-	if !found || b == nil {
-		return
-	}
-	var spec struct {
-		Dependencies    map[string]yaml.Node `yaml:"dependencies"`
-		DevDependencies map[string]yaml.Node `yaml:"dev_dependencies"`
-	}
-	if err := yaml.Unmarshal(b, &spec); err != nil {
-		d.unread(model.LangDart, "pubspec.yaml", reasonInvalid)
-		return
-	}
-	names := map[string]bool{}
-	for n := range spec.Dependencies {
-		names[n] = true
-	}
-	if dev {
-		for n := range spec.DevDependencies {
-			names[n] = true
-		}
-	}
+// dartVersions adds the Dart packages (names) with the versions of the hosted ones from pubspec.lock, which lists the indirect
+// packages too.
+func (d *Deps) dartVersions(dir string, names []string) {
 	versions := map[string]string{}
 	if lb, ok := d.readFile(model.LangDart, dir, "pubspec.lock"); !ok {
 		d.unread(model.LangDart, "pubspec.lock", reasonNoLock)
@@ -181,27 +191,13 @@ func (d *Deps) readDart(dir string, dev bool) {
 			}
 		}
 	}
-	for n := range names {
+	for _, n := range names {
 		d.add(model.LangDart, n, versions[n])
 	}
 }
 
-// readRust: the names in Cargo.toml (and of the members of its workspace), the versions from Cargo.lock (a crate can be there at several).
-func (d *Deps) readRust(dir string, dev bool) {
-	names := map[string]bool{}
-	var members []string
-	if !d.cargoNames(dir, "Cargo.toml", dev, names, &members) {
-		return
-	}
-	for _, m := range members {
-		for _, md := range memberDirs(dir, m) {
-			rel, err := filepath.Rel(dir, md)
-			if err != nil {
-				continue
-			}
-			d.cargoNames(dir, filepath.Join(rel, "Cargo.toml"), dev, names, nil)
-		}
-	}
+// rustVersions adds the crates (names as the code writes them) with the versions from Cargo.lock (a crate can be there at several).
+func (d *Deps) rustVersions(dir string, names []string) {
 	versions := map[string][]string{}
 	if lb, ok := d.readFile(model.LangRust, dir, "Cargo.lock"); !ok {
 		d.unread(model.LangRust, "Cargo.lock", reasonNoLock)
@@ -222,7 +218,7 @@ func (d *Deps) readRust(dir string, dev bool) {
 			}
 		}
 	}
-	for n := range names {
+	for _, n := range names {
 		vs := versions[n]
 		if len(vs) == 0 {
 			// Cargo reads - and _ as the same
@@ -239,76 +235,4 @@ func (d *Deps) readRust(dir string, dev bool) {
 			d.add(model.LangRust, n, v)
 		}
 	}
-}
-
-// cargoNames adds the crates one Cargo.toml depends on to names, and the members of its workspace to members (when not nil). It says
-// whether the file was there and valid.
-func (d *Deps) cargoNames(dir, rel string, dev bool, names map[string]bool, members *[]string) bool {
-	b, found := d.readFile(model.LangRust, dir, rel)
-	if !found || b == nil {
-		return false
-	}
-	type tables struct {
-		Dependencies    map[string]any `toml:"dependencies"`
-		DevDependencies map[string]any `toml:"dev-dependencies"`
-	}
-	var m struct {
-		tables
-		Target    map[string]tables `toml:"target"`
-		Workspace struct {
-			Members []string `toml:"members"`
-		} `toml:"workspace"`
-	}
-	if _, err := toml.Decode(string(b), &m); err != nil {
-		d.unread(model.LangRust, rel, reasonInvalid)
-		return false
-	}
-	take := func(tbl map[string]any) {
-		for n, v := range tbl {
-			// a crate under another name: `foo = { package = "bar" }`
-			if t, ok := v.(map[string]any); ok {
-				if p, ok := t["package"].(string); ok && p != "" {
-					n = p
-				}
-			}
-			names[n] = true
-		}
-	}
-	take(m.Dependencies)
-	if dev {
-		take(m.DevDependencies)
-	}
-	for _, t := range m.Target {
-		take(t.Dependencies)
-		if dev {
-			take(t.DevDependencies)
-		}
-	}
-	if members != nil {
-		*members = append(*members, m.Workspace.Members...)
-	}
-	return true
-}
-
-// memberDirs lists the directories a `members` entry of a workspace names: a path, or a path ending in /* (every directory under it).
-func memberDirs(root, pattern string) []string {
-	pattern = filepath.Clean(pattern)
-	if filepath.IsAbs(pattern) || strings.HasPrefix(pattern, "..") {
-		return nil
-	}
-	if filepath.Base(pattern) == "*" {
-		parent := filepath.Join(root, filepath.Dir(pattern))
-		entries, err := os.ReadDir(parent)
-		if err != nil {
-			return nil
-		}
-		var out []string
-		for _, e := range entries {
-			if e.IsDir() {
-				out = append(out, filepath.Join(parent, e.Name()))
-			}
-		}
-		return out
-	}
-	return []string{filepath.Join(root, pattern)}
 }
