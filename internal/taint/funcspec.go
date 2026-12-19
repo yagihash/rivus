@@ -136,8 +136,13 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 			for _, p := range s.pathsOf(l.Root, cm) {
 				// "[]" (any element, what a callback of forEach and map is given) is each "[k]" too (elemidx.go)
 				// and a function that the cell holds above the place (the list, not its element) may be any of its elements
-				r, _, po := pathMatch(l.Path, p)
+				r, lo, po := pathMatch(l.Path, p)
 				if r == relNone {
+					continue
+				}
+				if r == relAbove && hasCapSeg(l.Path[lo:]) {
+					// the place is a value that a closure captured, and the cell holds the closures (the value that is
+					// called) whole: what the closure captured is not any of them, so they are not given as its seeds
 					continue
 				}
 				rel := ""
