@@ -64,6 +64,7 @@ func Run(rivus, dir string, args, env []string) (*Result, error) {
 	res := &Result{Calls: len(ag.Calls)}
 	res.Violations = SameCallsViolations(ig, ag)
 	res.Violations = append(res.Violations, FlowSameCallsViolations(fg, ag)...)
+	res.Violations = append(res.Violations, StructureInFlowViolations(ig, ag)...)
 	hops, st, err := HopViolations(findings, ag)
 	if err != nil {
 		return nil, err
