@@ -903,9 +903,10 @@ func (d *DB) NamedAsValue(ids []int64) (map[int64]bool, error) {
 }
 
 // NotFollowedCalls counts the calls that rivus did not follow: through an interface or a function value, with no candidate, that may
-// reach a function (a caller through one of them is not an edge of the file).
+// reach a function (a caller through one of them is not an edge of the file). Only the calls written in the project (dep = 0) count:
+// a call inside a dependency is not one that the question is about.
 func (d *DB) NotFollowedCalls() (int, error) {
 	var n int
-	err := d.db.QueryRow(`SELECT count(*) FROM callsites WHERE kind IN ('interface','value') AND ncand = 0 AND implicit_unknown = 1`).Scan(&n)
+	err := d.db.QueryRow(`SELECT count(*) FROM callsites c JOIN funcs f ON f.id = c.func_id WHERE f.dep = 0 AND c.kind IN ('interface','value') AND c.ncand = 0 AND c.implicit_unknown = 1`).Scan(&n)
 	return n, err
 }
