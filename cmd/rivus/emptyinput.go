@@ -74,6 +74,9 @@ func (o *analyzeOpts) checkInputPaths(langs []string, patterns []string) error {
 		return fmt.Errorf("%s: that is not a directory (-C takes the directory of the project)", o.dir)
 	}
 	for _, p := range patterns {
+		if strings.HasPrefix(p, "-") && p != "-" {
+			return &argsError{fmt.Sprintf("%s: a flag after the package patterns is read as a package, not as a flag (the flags are written before the patterns, as in `rivus analyze -rules x.yaml ./...`)", p)}
+		}
 		pathLike := p == "." || p == ".." || strings.HasPrefix(p, "./") || strings.HasPrefix(p, "../") || filepath.IsAbs(p)
 		if !pathLike && containsGo(langs) {
 			continue
