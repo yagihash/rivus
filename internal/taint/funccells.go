@@ -63,7 +63,13 @@ func (s *state) funcCellCands(ci *sg.Instr) []string {
 	set := map[string]bool{}
 	for _, f := range s.flatten(s.locs(ci.Args[0])) {
 		if f.E.Kind == Real && f.E.label == funcLabelID {
-			set[strings.TrimPrefix(f.E.Origin(), funcOrigin)] = true
+			id := strings.TrimPrefix(f.E.Origin(), funcOrigin)
+			if fn := s.eng.prog.ByID[id]; fn != nil && len(fn.Params) < len(ci.Args)-1 {
+				// a function cannot be called with more arguments than it has parameters (optional and named ones count): a
+				// function of another type that the cell holds, because it does not tell the values that flow through it apart
+				continue
+			}
+			set[id] = true
 		}
 	}
 	if len(set) == 0 {
