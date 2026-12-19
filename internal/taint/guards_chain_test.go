@@ -152,3 +152,24 @@ func TestAnalysisKeepsTheGuardOfAConditionalReturn(t *testing.T) {
 	}
 	t.Errorf("the summary of pick has no guard on what it returns:\n%s", canon(sum))
 }
+
+// A place that the shared walk passed is left to guardsOfChainFrom: the walk from there ends at that place, so it has the guards
+// of the hops before it only, not the ones of the memo (which went on to the end of the chain).
+func TestGuardsOfChainSharedLeavesAVisitedStartToTheWalkFrom(t *testing.T) {
+	s := newChainState()
+	e := RealElem("user_input", "site-1")
+	g1, g2, g3 := guardAt(1, true), guardAt(2, true), guardAt(3, true)
+	locs := chainOf(s, e, []*Guard{g1, g2, g3}, []bool{false, false, false})
+	w := s.whyOf(ref{locs[0], e})
+
+	var memo chainAnswer
+	all, _ := s.guardsOfChainShared(&memo, w, ref{Loc{Root{&sg.Value{Class: ir.ClassString}, -1}, ""}, e})
+	if len(all) != 3 {
+		t.Fatalf("a start the walk did not pass: %d guards, want 3", len(all))
+	}
+	got, _ := s.guardsOfChainShared(&memo, w, ref{locs[1], e})
+	want, _ := s.guardsOfChainFrom(w, ref{locs[1], e})
+	if len(want) != 1 || len(got) != len(want) || !guardKeys(got)[g1.key()] {
+		t.Errorf("a start the walk passed: guards %v, want %v (the hops before it only)", guardKeys(got), guardKeys(want))
+	}
+}

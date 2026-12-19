@@ -19,9 +19,12 @@ func (s *state) notePayloadEmpty(e Elem, ep string, locs []Loc) {
 	if s.expandMemo == nil || s.payloadEmpty != 0 || !strings.Contains(ep, payloadStep) || s.inDep() {
 		return
 	}
+	// the data that the read can be about is below the same Option's holder as the read (`/a` of `/a/Some.0`): data of a source in
+	// a field that the callee does not read (`/b`) is not what the read missed
+	holder := ep[:strings.Index(ep, payloadStep)]
 	for _, l := range locs {
 		for _, f := range s.collect(l) {
-			if f.E.Kind == Real {
+			if f.E.Kind == Real && underPath(f.Rel, holder) {
 				s.payloadEmpty = int(e.Param) + 1
 				return
 			}
@@ -39,4 +42,9 @@ func (s *state) payloadEmptyNote(cc *callCtx, fn *sg.Func) {
 	i := s.payloadEmpty - 1
 	s.payloadEmpty = 0
 	s.newNote(cc.in, KindModelApproximation, "payload_read_empty: the data passed as "+paramPhrase(fn, i)+" of "+s.eng.funcID(fn)+" is read through the content of an Option (`for`, `first`, `get`, `next`) there, where the models of those calls hold nothing: the flow past that read is not followed", s.eng.funcID(fn))
+}
+
+// underPath says whether the path p is the path base or below it (at a step boundary).
+func underPath(p, base string) bool {
+	return base == "" || p == base || strings.HasPrefix(p, base+"/")
 }

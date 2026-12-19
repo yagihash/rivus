@@ -147,6 +147,9 @@ func TestRealBaselinesHoldOnlyJudgedFields(t *testing.T) {
 			}
 			judged := map[string]bool{}
 			for _, n := range names {
+				if n == "extra_structure" {
+					continue // judged, but derived (extra - extra_context): the file does not have it
+				}
 				judged[n] = true
 				if _, ok := counts[n]; !ok {
 					t.Errorf("%s: %s has no %s, which the ratchet judges", f.name, lang, n)

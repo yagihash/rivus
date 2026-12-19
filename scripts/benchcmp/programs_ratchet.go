@@ -28,6 +28,10 @@ type ProgCallsBaseline struct {
 	Edge           int `json:"edge"`
 	ImplicitEdge   int `json:"implicit_edge"`
 	Extra          int `json:"extra"`
+	// ExtraContext is the part of Extra that only the flow layer's context edges give (CallCounts.ExtraContext); Extra - ExtraContext is the extra edges of
+	// the structure layer. It is guarded where the pointer is set, as Extra is, and so is Extra - ExtraContext (extra_structure), so that a rise of one layer is not hidden by a fall of the other;
+	// a baseline from before it was added does not guard them.
+	ExtraContext *int `json:"extra_context,omitempty"`
 }
 
 // ProgFlowBaseline is the guarded counts of the flow rows of a program: those of a combo, and control_ok (a control that rivus does not report). A
@@ -102,6 +106,10 @@ func (f ProgramsRatchetFile) counts(langs []string, def bool) countSet {
 			if k := b.Calls; k != nil {
 				out[name+" calls"] = metrics{{"silent_miss", k.SilentMiss, false}, {"implicit_no_edge", k.ImplicitNoEdge, false}, {"edge", k.Edge, true},
 					{"implicit_edge", k.ImplicitEdge, true}, {"extra", k.Extra, false}}
+				if k.ExtraContext != nil {
+					// extra_structure is derived: see CallsBaseline.counts.
+					out[name+" calls"] = append(out[name+" calls"], countMetric{"extra_context", *k.ExtraContext, false}, countMetric{"extra_structure", k.Extra - *k.ExtraContext, false})
+				}
 			}
 		}
 	})
@@ -209,7 +217,7 @@ func ReadProgCounts(r io.Reader, def bool) (progMeasured, error) {
 			}
 			for n, k := range cc.Programs {
 				b := progs[n]
-				b.Calls = &ProgCallsBaseline{SilentMiss: k.SilentMiss, ImplicitNoEdge: k.ImplicitNoEdge, Edge: k.Edge, ImplicitEdge: k.ImplicitEdge, Extra: k.Extra}
+				b.Calls = &ProgCallsBaseline{SilentMiss: k.SilentMiss, ImplicitNoEdge: k.ImplicitNoEdge, Edge: k.Edge, ImplicitEdge: k.ImplicitEdge, Extra: k.Extra, ExtraContext: &k.ExtraContext}
 				progs[n] = b
 			}
 			out.Lines[l] = cc.Total.Lines

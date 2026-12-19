@@ -664,6 +664,7 @@ class FnLower {
   /// [over] is the expression that is looped over, when it is known (for the call that the loop makes on it, see [_iterationCall]).
   void forEachLoop(Set<String> labels, int iterable, void Function() body, bool isAwait, void Function(int) bind, {Pos at = Pos.none, Expression? over}) {
     if (over != null && !isAwait) _iterationCall(over);
+    final custom = over == null || isAwait ? null : _customIterator(this, over, iterable, at);
     final it = tmp(null);
     emit('call', dsts: [it], args: [iterable], at: at, more: {
       'callee': {'kind': 'static', 'symbol': 'iter.start'},
@@ -688,7 +689,17 @@ class FnLower {
     branch(ok, bodyB, after, Pos.none);
     cur = bodyB;
     _jumps.add(_Jump(labels, after, head, _handlers.length));
-    bind(v);
+    if (custom != null) {
+      // the loop is also what the class's own iterator says it is: `moveNext` runs and `current` is the element (the value that the
+      // models of `iter.next` give stays, for a value that is a list at run time though the static type is `Iterable`)
+      final cv = _customStep(this, custom, over!, at);
+      final w = local('', ec == 'pointer' || ec == 'container' ? et : null);
+      emit('copy', dsts: [w], args: [v], at: at);
+      if (cv != null) emit('copy', dsts: [w], args: [cv], at: at);
+      bind(w);
+    } else {
+      bind(v);
+    }
     body();
     _jumps.removeLast();
     jump(head, kind: 'back');

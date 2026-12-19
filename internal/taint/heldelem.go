@@ -266,8 +266,9 @@ func isTuple(v *sg.Value) bool {
 	return v != nil && v.Kind != sg.KConst && v.Kind != sg.KUndef && v.Class == ir.ClassStruct && strings.HasPrefix(string(v.Type), "(")
 }
 
-// isBox says whether the value is a `Box` (Rust): the box that is made of a struct shares the cell of the struct, so the pointers
-// that the struct holds are held by the box as well, and a container that the box is put into holds them in its element.
+// isBox says whether the value is a `Box` (Rust), whatever it holds: a box shares the cell of what it was made of, so the pointers
+// that a struct inside it holds are held by the box as well, and a container that the box is put into holds them in its element.
+// The type of the value does not say what is inside, and a box of a number holds no pointer to share, so nothing is lost by it.
 func isBox(v *sg.Value) bool {
 	return pointerLike(v) && v.Kind != sg.KConst && v.Kind != sg.KUndef && strings.HasPrefix(string(v.Type), "std::boxed::Box")
 }

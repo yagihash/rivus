@@ -15,7 +15,10 @@ import (
 // of a range-over-func loop to its iterator, of the package init to an init function) has no site: it is kept with NoSite, and it stands for an implicit
 // line of the ground truth only (see ClassifyCalls).
 type CallEdge struct {
-	NoSite           bool
+	NoSite bool
+	// Context is set on an edge of the flow layer that only some callers' arguments give (`rivus graph calls` "context": true): the analysis with the
+	// function values of a caller followed the call there. The other edges are those of the call itself (the structure layer, and the candidates of the cells).
+	Context          bool
 	Site, Callee     Pos
 	Caller, CalleeID string // the ids of the two functions, as rivus names them
 	Symbol, Kind     string
@@ -53,6 +56,7 @@ type callLineJSON struct {
 	Caller string `json:"caller"`
 	// Unresolved is set on a call that has no function to reach ("no_candidates").
 	Unresolved string `json:"unresolved"`
+	Context    bool   `json:"context"`
 	Callee     *struct {
 		ID     string `json:"id"`
 		Symbol string `json:"symbol"`
@@ -95,7 +99,7 @@ func ParseCallEdges(r io.Reader, src *Source) ([]CallEdge, error) {
 		if err != nil {
 			return nil, fmt.Errorf("line %d: callee: %w", n, err)
 		}
-		out = append(out, CallEdge{NoSite: l.Site == "", Site: src.normalize(site), Callee: decl, Caller: l.Caller, CalleeID: l.Callee.ID, Symbol: l.Callee.Symbol, Kind: l.Kind})
+		out = append(out, CallEdge{NoSite: l.Site == "", Site: src.normalize(site), Callee: decl, Caller: l.Caller, CalleeID: l.Callee.ID, Symbol: l.Callee.Symbol, Kind: l.Kind, Context: l.Context})
 	}
 	return out, sc.Err()
 }

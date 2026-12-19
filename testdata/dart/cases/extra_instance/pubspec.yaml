@@ -1,0 +1,4 @@
+name: extra_instance
+publish_to: none
+environment:
+  sdk: ^3.10.0
