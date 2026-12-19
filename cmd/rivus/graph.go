@@ -14,6 +14,7 @@ import (
 	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/packs"
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/sites"
 	"github.com/yagihash/rivus/internal/vcs"
@@ -208,13 +209,18 @@ func (o *analyzeOpts) flagValues(patterns []string) map[string]string {
 		// the explicit rule files, by absolute path, one per line: a question with -C reads them again from the record
 		var abs []string
 		for _, f := range o.rules {
-			a, err := realAbs(f)
-			if err != nil {
-				a = f
+			a := f
+			if !packs.IsRef(f) {
+				if r, err := realAbs(f); err == nil {
+					a = r
+				}
 			}
 			abs = append(abs, a)
 		}
 		m["rules"] = strings.Join(abs, "\n")
+	}
+	if len(o.rulesExclude) > 0 {
+		m["rules-exclude"] = strings.Join(sortedUnique(o.rulesExclude), "\n")
 	}
 	if len(patterns) > 0 {
 		m["patterns"] = fmt.Sprint(patterns)
