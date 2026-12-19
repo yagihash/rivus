@@ -173,22 +173,9 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	res = eng.Run()
 	o.extractMetrics.fill(&res.Stats)
 	if o.afterRead != nil {
-		// With the taint layer the graph is written after the analysis: the functions that the analysis found in the cells that a
-		// call of a function value reads are candidates of the call, and edges of the graph
-		general := eng.FuncCellCandidates()
-		for in, ids := range general {
-			graph.SetCellCandidates(in, ids)
-		}
-		for in, ids := range eng.FuncSpecOnlyCalls(general) {
-			graph.SetCallMoreCallees(in, ids)
-		}
-		adds, moved, unordered := eng.SyncListenEdges()
-		for in, ids := range adds {
-			graph.SetAddListeners(in, ids, unordered[in])
-		}
-		for in := range moved {
-			graph.SetListenMoved(in)
-		}
+		// With the flow layer the graph is written after the analysis: what it followed at the calls of function values is
+		// put in the graph in one place (FuncValues), and nowhere else
+		eng.FuncValues().Apply(graph)
 		if err := o.afterRead(l, rules, st, graph, bodies); err != nil {
 			return nil, err
 		}
