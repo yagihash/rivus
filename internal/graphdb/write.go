@@ -56,6 +56,8 @@ type Meta struct {
 	// Unread is what was in the run of this build and was not read (nil: not recorded). Not in the key: it is
 	// made of what the load said, and the key already holds the sources and the flags.
 	Unread *Unread
+	// Flow says that the graph is written after the taint analysis, with what it followed at the calls of function values.
+	Flow bool
 }
 
 // Unread is what the code of the project holds that the structure layer does not: the packages, crates and files
@@ -614,6 +616,9 @@ func writeMeta(tx *sql.Tx, in *Input, c *Counts, w *writer) error {
 	m := in.Meta
 	created := m.CreatedAt.UTC().Format(time.RFC3339)
 	layers := []Layer{{Name: LayerStructure, Version: LayerVersions[LayerStructure], CreatedAt: created}}
+	if m.Flow {
+		layers = append(layers, Layer{Name: LayerFlow, Version: LayerVersions[LayerFlow], CreatedAt: created})
+	}
 	js := func(v any) string { b, _ := json.Marshal(v); return string(b) }
 	rows := [][2]string{
 		{"schema_version", fmt.Sprint(SchemaVersion)},
