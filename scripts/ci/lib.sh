@@ -159,13 +159,21 @@ bench_ratchet_base() {
     base_status=1
     return 0
   fi
-  local ext=0
-  bench_extract_baseline "$sha" "$baseline" "$base_file" || ext=$?
+  local ext=0 ext_err=$work/base-extract.err
+  # a half-written directory of an earlier try is not reused; one retry of an extraction that failed
+  rm -rf "$base_file"
+  bench_extract_baseline "$sha" "$baseline" "$base_file" 2>"$ext_err" || ext=$?
+  if [ "$ext" -eq 1 ]; then
+    rm -rf "$base_file"
+    ext=0
+    bench_extract_baseline "$sha" "$baseline" "$base_file" 2>"$ext_err" || ext=$?
+  fi
   if [ "$ext" -ne 0 ]; then
     if [ "$ext" -eq 2 ] && [ "$missing" = skip ]; then
       base_out="$label: skipped (the base commit has no $baseline)"
     else
-      base_out="$label: FAIL (could not get $baseline of the base commit $sha)"
+      # git's own words are kept, so that a failure that shows in one environment only can be told apart
+      base_out="$label: FAIL (could not get $baseline of the base commit $sha: $(head -c 400 "$ext_err" | tr -c '[:print:]' ' '))"
       base_status=1
     fi
     return 0
