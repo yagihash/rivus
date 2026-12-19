@@ -92,6 +92,12 @@ type usageError struct{ err error }
 func (e *usageError) Error() string { return e.err.Error() }
 func (e *usageError) Unwrap() error { return e.err }
 
+// argsError is an argument that the command cannot take, found by rivus itself (not by the flag package): unlike a usageError
+// it is not said yet, so main prints it; the exit code is exitUsage.
+type argsError struct{ msg string }
+
+func (e *argsError) Error() string { return e.msg }
+
 // parseFlags is fs.Parse for a command that parses its own flags (ContinueOnError): a flag that is not taken is a usageError. -h
 // (flag.ErrHelp) is not one: it is not an error.
 func parseFlags(fs *flag.FlagSet, args []string) error {
@@ -122,6 +128,10 @@ func incomplete(rep *report.Report) error {
 func exitCode(err error) int {
 	var ue *usageError
 	if errors.As(err, &ue) {
+		return exitUsage
+	}
+	var ae *argsError
+	if errors.As(err, &ae) {
 		return exitUsage
 	}
 	var sr *skillResult
