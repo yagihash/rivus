@@ -9,11 +9,11 @@
 # A sanitizer says only that its result is clean. The implementations of the project that a call
 # through such a symbol may reach are read, with their result dropped (ADR-086): a `class-method` or an
 # `interface` row is therefore safe, and listed because it is where that rule is used.
-html.EscapeString function sha256:f182ff4ae56e1fc4 # xss
-html/template.HTMLEscapeString function sha256:9b041875f10ad776 # xss
-html/template.JSEscapeString function sha256:ac62a93ced380006 # xss: a known over-claim, it is for a JavaScript string only (an attribute or a URL needs more)
+html.EscapeString function sha256:69b15fd0e1e9e2e8 # xss: not claimed; a context_dependent_sanitizer note (text and a quoted attribute are safe, an unquoted attribute and a URL are not)
+html/template.HTMLEscapeString function sha256:73bfb23cc9d1cb25 # xss: the same as html.EscapeString
+html/template.JSEscapeString function sha256:e121cf2edd10112e # xss: not claimed; a note: it is for the inside of a JavaScript string only
 dart:core#Uri.encodeComponent static sha256:9897afd4b6236737 # neutralises nothing: it keeps ' .. and $(), and where the value lands (host, path, query) decides, so no category is claimed
 dart:core#Uri.encodeQueryComponent static sha256:98e1acaaed0f487d # neutralises nothing: same as encodeComponent
-dart:convert#HtmlEscape.convert class-method sha256:2d365b8340697c06 # xss; a subclass of HtmlEscape may override convert
-encoding/json.Marshal function sha256:89b47eebad58aba4 # xss: the default escapes < > & and U+2028/2029
-encoding/json.MarshalIndent function sha256:a2963f6b1fb85dc9 # xss: the same escaping as Marshal
+dart:convert#HtmlEscape.convert class-method sha256:bd5ef14136d8ac8b # xss: not claimed; a note (text and a quoted attribute are safe, a URL is not); a subclass of HtmlEscape may override convert
+encoding/json.Marshal function sha256:33c87c90b9a7198f # xss: not claimed; a note: < > & are escaped (text and a script are safe, an attribute value and a URL are not)
+encoding/json.MarshalIndent function sha256:3b6846e998331707 # xss: the same as Marshal

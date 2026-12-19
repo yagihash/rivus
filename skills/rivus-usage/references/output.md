@@ -96,6 +96,7 @@ rivus analyze -rules rules.yaml -pass-stats ./cases/callbacks
 | `unmodeled_library_call` | rivus | ライブラリの呼び出しにモデルがなく、汚染がどう通るか知らない |
 | `dependency_body_unread` | rivus | モデルのある interface の候補に、本体を読んでいない依存の関数がある |
 | `project_body_unread` | rivus | プロジェクトの関数の本体を extractor が読めなかった |
+| `context_dependent_sanitizer` | target | エスケープの関数(`json.Marshal`、`html.EscapeString` など)を通った値。無害かどうかは出力先の文脈で決まる: HTML の本文では無害でも、属性の値や URL(`javascript:`)、script の中では危ないことがある。どの文脈で足りないかは `detail` に書く |
 | `model_approximation` | rivus | 流れのモデルが、自分で近似だと宣言している |
 | `numeric_stop` | rivus | source のデータが数値や bool になり、そこから先は追わない(既定) |
 | `unsupported_construct` | rivus | extractor が下げられなかった構文 |

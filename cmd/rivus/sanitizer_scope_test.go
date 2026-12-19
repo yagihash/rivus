@@ -39,7 +39,7 @@ sinks:
 sanitizers:
   - symbol: example.com/tmp/lib.Escape
     drops: [user_input]
-    adds: [html_escaped]
+    adds: [lib_html_escaped]
     neutralises: [xss]
   - symbol: example.com/tmp/lib.Encode
     drops: [user_input]
@@ -97,7 +97,7 @@ func TestSanitizerHidesTheValueFromItsOwnCategoryOnly(t *testing.T) {
 		}
 	}
 	want := map[string]string{
-		"EscapeToCmd":  "html_escaped",
+		"EscapeToCmd":  "lib_html_escaped",
 		"EncodeToHTML": "url_encoded",
 		"MethodKeeps":  "user_input",
 	}
@@ -155,7 +155,8 @@ func JSToCmd()       { lib.SinkCmd(template.JSEscapeString(lib.Source())) }
 		fn := f.Sink.Func
 		got[fn[strings.LastIndex(fn, ".")+1:]] = strings.Join(f.Labels, ",")
 	}
-	want := map[string]string{"EscapeToCmd": "html_escaped", "HTMLToCmd": "html_escaped", "JSToCmd": "js_escaped"}
+	// these claim no category (they are safe in some places of the HTML only): the value reaches the xss sink too, with a note
+	want := map[string]string{"EscapeToHTML": "html_escaped", "EscapeToCmd": "html_escaped", "HTMLToHTML": "html_escaped", "HTMLToCmd": "html_escaped", "JSToHTML": "js_escaped", "JSToCmd": "js_escaped"}
 	if len(got) != len(want) {
 		t.Errorf("findings %v, want %v", got, want)
 	}
@@ -226,7 +227,7 @@ void fullToCmd() { sinkCmd(Uri.encodeFull(source())); }
 	for _, f := range rep.Findings {
 		got[f.Source.Func[strings.LastIndex(f.Source.Func, "#")+1:]] = strings.Join(f.Labels, ",")
 	}
-	want := map[string]string{"escapeToCmd": "html_escaped", "componentToHtml": "url_encoded", "queryToCmd": "url_encoded", "fullToCmd": "user_input"}
+	want := map[string]string{"escapeToHtml": "html_escaped", "escapeToCmd": "html_escaped", "componentToHtml": "url_encoded", "queryToCmd": "url_encoded", "fullToCmd": "user_input"}
 	if len(got) != len(want) {
 		t.Errorf("findings %v, want %v", got, want)
 	}
@@ -266,7 +267,7 @@ sinks:
 sanitizers:
   - symbol: example.com/tmp/lib.Escape
     drops: [user_input]
-    adds: [html_escaped]
+    adds: [lib_html_escaped]
     neutralises: [xss]
   - symbol: example.com/tmp/lib.CleanCmd
     drops: [user_input]
@@ -303,7 +304,7 @@ func OnlyOneToHTML()      { lib.SinkHTML(onlyCmd(lib.Source())) }
 		fn := f.Sink.Func
 		got[fn[strings.LastIndex(fn, ".")+1:]] = strings.Join(f.Labels, ",")
 	}
-	const both = "cleaned_cmd&html_escaped"
+	const both = "cleaned_cmd&lib_html_escaped"
 	want := map[string]string{
 		"CmdFirstToSQL": both, "HTMLFirstToSQL": both, "InFunctionsToSQL1": both, "InFunctionsToSQL2": both, "SplitToSQL": both,
 		"OnlyOneToHTML": "cleaned_cmd", // one sanitizer: it is not safe for xss

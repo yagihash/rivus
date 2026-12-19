@@ -47,6 +47,9 @@ const (
 	KindStoredDataBoundary = "stored_data_boundary"
 	// KindModelApproximation: a flow that a model says is an approximation (the flow's `approximate` text).
 	KindModelApproximation = "model_approximation"
+	// KindContextDependentSanitizer: a flow of an escaping function that makes the value safe in some contexts of the sink
+	// (HTML text) and not in others (an attribute, a URL): the flow's `context_dependent` text says which.
+	KindContextDependentSanitizer = "context_dependent_sanitizer"
 	// KindNumericStop marks the data of a source that became a number or a bool: they are
 	// not followed (attributable to rivus: -numeric-taint follows them).
 	KindNumericStop = "numeric_stop"
