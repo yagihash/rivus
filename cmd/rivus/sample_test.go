@@ -19,7 +19,7 @@ import (
 // reaches the sink; "@sink(none)" says that nothing reaches it. The files are
 // named relative to the root of the sample, as the positions of the stream
 // are. min is the least number of flows the sample has.
-func checkSampleFlows(t *testing.T, stream []byte, rules, root string, files []string, min int) {
+func checkSampleFlows(t *testing.T, stream []byte, rules, root string, files []string, min int, packs ...string) {
 	t.Helper()
 	irFile := filepath.Join(t.TempDir(), "sample.jsonl")
 	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
@@ -27,7 +27,12 @@ func checkSampleFlows(t *testing.T, stream []byte, rules, root string, files []s
 	}
 	// The built-in models are in force; the rules of the sample only name its
 	// own source, sink and sanitizer.
-	cmd := exec.Command(binary, "analyze", "-ir", irFile, "-rules", rules)
+	// The packs the sample uses are named: it has no manifest for rivus to read the libraries from.
+	args := []string{"analyze", "-ir", irFile, "-rules", rules}
+	for _, p := range packs {
+		args = append(args, "-rules", "builtin:"+p)
+	}
+	cmd := exec.Command(binary, args...)
 	cmd.Stdin = noInput()
 	out, err := cmd.Output()
 	if err != nil {

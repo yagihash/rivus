@@ -1,3 +1,3 @@
 # The rules of the xsscontenttype fixture: none of its own. The source (the `Request` of package:shelf) and the sinks (the
-# `Response` constructors) are the built-in rows of dart-packages.yaml, and the fixture's lib/app.dart is written against them.
+# `Response` constructors) are the built-in rows of dart-shelf.yaml, and the fixture's lib/app.dart is written against them.
 ruleset: rivus/dart-xsscontenttype@1

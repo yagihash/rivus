@@ -1,7 +1,7 @@
 # package:dart_frog: the server framework that generates the entry point of a server from the files of `routes/`.
 #
 # Checked against dart_frog 1.2.8 (range >=1.2.0 <2.0.0), 2026-12-18, by reading the published source (`verified_versions` below).
-# Hand written rows (origin: human), written as the shelf rows of dart-packages.yaml are.
+# Hand written rows (origin: human), written as the shelf rows of dart-shelf.yaml are.
 #
 # The handler of a route is `Response onRequest(RequestContext context)` in `routes/<path>.dart`; a dynamic segment of the path
 # (`routes/items/[id].dart`) is a `String` parameter after the context (`onRequest(RequestContext context, String id)`). The generated
@@ -19,6 +19,10 @@
 # of the public API does not hit: write the row for the class it redirects to. Request.params, Request.method, Request.copyWith and
 # RequestContext.mountedParams are in 1.2.8 (`method` is an HttpMethod, an enum, so it carries little).
 ruleset: rivus/dart/dart_frog@1
+pack:
+  name: dart_frog
+  lang: dart
+  dependencies: [dart_frog]
 
 verified_versions:
   - package: dart_frog

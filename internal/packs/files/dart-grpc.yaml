@@ -11,6 +11,10 @@
 # way that has no such method is declared in the rules of the project, with
 # `kind: param_type` and the generated type.
 ruleset: rivus/dart/grpc@1
+pack:
+  name: grpc
+  lang: dart
+  dependencies: [grpc]
 
 sources:
   - kind: param
