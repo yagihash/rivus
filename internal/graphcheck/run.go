@@ -45,6 +45,12 @@ func Run(rivus, dir string, args, env []string) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	// hop_is_edge and traced_in_calls read the calls inside the dependencies too: a path goes through a generic of std (maps.Keys,
+	// slices.Collect) and the closure given to it, and the graph has those edges although "graph calls" does not list them by default.
+	acd, err := run(rivus, dir, env, []string{"graph", "calls", "-graph", an, "--include-deps"})
+	if err != nil {
+		return nil, err
+	}
 	fc, err := run(rivus, dir, env, []string{"graph", "calls", "-graph", fidx})
 	if err != nil {
 		return nil, err
@@ -61,11 +67,15 @@ func Run(rivus, dir string, args, env []string) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	agd, err := ParseCalls(acd)
+	if err != nil {
+		return nil, err
+	}
 	res := &Result{Calls: len(ag.Calls)}
 	res.Violations = SameCallsViolations(ig, ag)
 	res.Violations = append(res.Violations, FlowSameCallsViolations(fg, ag)...)
 	res.Violations = append(res.Violations, StructureInFlowViolations(ig, ag)...)
-	hops, st, err := HopViolations(findings, ag)
+	hops, st, err := HopViolations(findings, agd)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +85,7 @@ func Run(rivus, dir string, args, env []string) (*Result, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	res.Violations = append(res.Violations, TracedViolations(tr, ag)...)
+	res.Violations = append(res.Violations, TracedViolations(tr, agd)...)
 	return res, nil
 }
 

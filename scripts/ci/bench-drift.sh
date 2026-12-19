@@ -5,6 +5,9 @@
 # ("lower the baseline"): lower the record in the same change. The counts of the fixtures of testdata are a test of cmd/rivus (graph_drift_test.go), not this.
 source "$(dirname "$0")/lib.sh"
 export BENCH_LANGS=${BENCH_LANGS:-go,dart,rust}
+# The list of violations (-v) is kept in $1/drift.json (default: bench-out/flow, which the job uploads as the artifact bench-flow-<lang>: the drift runs in the job with `flow`).
+out=${1:-bench-out/flow}
+mkdir -p "$out"
 work=$(mktemp -d "$TMP_DIR/bench-drift.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 make build
@@ -15,4 +18,4 @@ case ",$BENCH_LANGS," in
 esac
 benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
-"$benchcmp" drift -bench "$bench" -rivus "$ROOT/rivus" -lang "$BENCH_LANGS" -json "$work/drift.json" -baseline scripts/bench/drift/bench.json
+"$benchcmp" drift -bench "$bench" -rivus "$ROOT/rivus" -lang "$BENCH_LANGS" -v -json "$out/drift.json" -baseline scripts/bench/drift/bench.json
