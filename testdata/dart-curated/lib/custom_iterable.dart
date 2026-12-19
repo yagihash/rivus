@@ -102,3 +102,20 @@ void control_manual_list() {
     sink(it.current); // @sink(ci-manual-list)
   }
 }
+
+// The class of the project makes a for-in over a static `Iterable` take the path of its own `iterator`; a list behind that type
+// must still come out of the loop (the model of `iter.next` stays beside the calls).
+void forin_static_iterable_list() {
+  final t = source(); // @source(ci-static-list)
+  Iterable<String> xs = [t];
+  for (final p in xs) {
+    sink(p); // @sink(ci-static-list)
+  }
+}
+
+void forin_static_iterable_where() {
+  final t = source(); // @source(ci-static-where)
+  for (final p in [t].where((s) => s.isNotEmpty)) {
+    sink(p); // @sink(ci-static-where)
+  }
+}
