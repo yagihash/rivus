@@ -12,8 +12,8 @@
   },
   "go": {
     "flow_same_calls": 0,
-    "hop_is_edge": 36,
-    "hop_is_edge/call": 34,
+    "hop_is_edge": 22,
+    "hop_is_edge/call": 20,
     "hop_is_edge/return": 2,
     "same_calls": 0,
     "structure_in_flow": 0,
