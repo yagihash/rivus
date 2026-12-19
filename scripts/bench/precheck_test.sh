@@ -121,3 +121,34 @@ grep -q 'warning: 467.00 s is above 187 s' "$t/err" || die "the slow time was no
 self 124.90 150201 && die "summary_elems over the limit passed"
 grep -q 'summary_elems is over the limit' "$t/err" || die "the elems failure was not named: $(cat "$t/err")"
 echo "precheck_test: ok" >&2
+cat >"$t/w/scripts/ci/bench-flow.sh" <<'EOS'
+#!/usr/bin/env bash
+echo "flow langs=$BENCH_LANGS base=${BASE_SHA:-} out=$1" >>"$PRECHECK_LOG"
+EOS
+# -only: the cells and nothing else; flow per language; a cell CI does not measure, a mix with -l/-p/-d and a bad -t give 2
+pc -only go:async,rust:flow "$t/o" || die "-only failed: $(cat "$t/err")"
+[ "$(cat "$t/log")" = "combos lang=go dir=async out=$t/o/combos-go-async
+flow langs=rust base=$(g merge-base origin/main HEAD) out=$t/o/flow-rust" ] || die "-only ran the wrong cells: $(cat "$t/log")"
+pc -only go:async,rust:flow "$t/o" >/dev/null 2>&1; first=$(cat "$t/log")
+pc -only go:async,rust:flow "$t/o" || die "second -only failed"; [ "$(cat "$t/log")" = "$first" ] || die "a second -only run gave another result"
+for bad in "-only go:nope" "-only python:arg" "-only go" "-only go:arg -l go" "-only go:arg -p flow" "-only go:arg -d arg" "-only"; do
+  pc $bad "$t/o" 2>/dev/null; [ $? -eq 2 ] || die "'$bad' did not give 2"
+done
+pc -only go:arg -t abc "$t/o" 2>/dev/null; [ $? -eq 2 ] || die "a bad -t did not give 2"
+# the union of the cells is a full run
+pc -l go -p combos "$t/o" || die "full combos failed"; full=$(sort "$t/log" | sed 's/ out=.*//')
+pc -only go:arg,go:ret,go:xmod,go:async,go:dyn,go:nest,go:try "$t/o" || die "-only all cells failed"
+[ "$(sort "$t/log" | sed 's/ out=.*//')" = "$full" ] || die "the cells are not the full run"
+# a cell over -t is failed ("did not finish"), not passed, and the others still run
+cat >"$t/w/scripts/ci/bench-combos-measure.sh" <<'EOS'
+#!/usr/bin/env bash
+echo "combos lang=$BENCH_LANGS dir=$BENCH_COMBOS_DIR" >>"$PRECHECK_LOG"
+[ "$BENCH_COMBOS_DIR" != async ] || sleep 30
+EOS
+pc -only go:async,go:arg -t 1 "$t/o" && die "a cell over -t gave 0"
+grep -q 'did not finish within 1 s' "$t/err" || die "the timeout was not named: $(cat "$t/err")"
+grep -q 'dir=arg' "$t/log" || die "a timed out cell stopped the next one"
+# a signal before the end is not a pass (exit 124)
+(cd "$t/w" && PRECHECK_LOG="$t/log" scripts/bench/precheck.sh -only go:async "$t/o" 2>"$t/err") & pp=$!
+sleep 1; kill -TERM "$pp"; wait "$pp"; [ $? -eq 124 ] || die "a signal did not give 124"
+grep -q 'did not finish' "$t/err" || die "the signal was not named"

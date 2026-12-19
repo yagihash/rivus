@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # Finds a ratchet failure of the bench before the push: it runs the same scripts as the jobs of CI and fails the same way. Usage:
-#   scripts/bench/precheck.sh [-l go,dart,rust] [-p flow,combos] [-d arg,ret,...] [output directory (default: bench-out/precheck)]
+#   scripts/bench/precheck.sh [-l go,dart,rust] [-p flow,combos] [-d arg,ret,...] [-t seconds] [output directory (default: bench-out/precheck)]
+#   scripts/bench/precheck.sh -only go:async,rust:flow,self [-t seconds] [output directory]
+# -only  runs exactly these cells, one command each, so that a measurement too long for one call (a sandbox's background command ends at 10 minutes) is run in pieces:
+#     <lang>:<direction> (one combos cell, as -l <lang> -p combos -d <direction>), <lang>:flow (bench-flow.sh for the language) and self (TestSelfAnalysisConverges).
+#     Every cell is the same measurement and ratchet as in a full run (a full run is the union of its cells); only the choice differs. It cannot be mixed with -l, -p and -d.
+#     The cells of a full run: for each language `<lang>:flow` and `<lang>:<d>` for every d of combo-dirs.sh (go: arg ret xmod async dyn nest try), and `self` when the diff touches internal/taint, internal/valuecalls or internal/sg.
+# -t  seconds one cell may take (default: none). A cell over it is stopped and counted as failed ("did not finish": exit 1), never as passed. Whatever ends the script
+#     before its cells are done (a signal, such as the end of a sandbox's time) also ends it with exit 124 and "did not finish", never with 0.
 # -l  languages (default: the ones scripts/ci/bench-langs.sh picks from the files this branch changed against origin/main, as the pull request's CI does; the measurement
 #     runs on the working tree, so the uncommitted changes (and new files that are not ignored) count too)
 # -p  parts (default flow,combos, and self when the diff touches internal/taint, internal/valuecalls or internal/sg): self runs TestSelfAnalysisConverges once
@@ -23,19 +30,54 @@ langs=
 parts=flow,combos
 parts_given=
 dirs=
-while getopts l:p:d: opt; do
+only=
+limit=
+usage() { echo "usage: scripts/bench/precheck.sh [-l langs] [-p flow,combos] [-d directions] [-t seconds] [output directory]  |  -only <lang>:<direction|flow>,...,self [-t seconds] [output directory]" >&2; exit 2; }
+# -only is a long option: take it out before getopts
+args=()
+while [ $# -gt 0 ]; do
+  case $1 in
+    -only) [ $# -ge 2 ] || usage; only=$2; shift 2 ;;
+    -only=*) only=${1#-only=}; shift ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+set -- ${args[@]+"${args[@]}"}
+while getopts l:p:d:t: opt; do
   case $opt in
     l) langs=$OPTARG ;;
     p) parts=$OPTARG; parts_given=1 ;;
     d) dirs=$OPTARG ;;
-    *) echo "usage: scripts/bench/precheck.sh [-l langs] [-p flow,combos] [-d directions] [output directory]" >&2; exit 2 ;;
+    t) limit=$OPTARG ;;
+    *) usage ;;
   esac
 done
 shift $((OPTIND - 1))
+case $limit in '' | *[!0-9]* ) [ -z "$limit" ] || usage ;; esac
+[ "${limit:-1}" -gt 0 ] || usage
+if [ -n "$only" ] && { [ -n "$langs" ] || [ -n "$parts_given" ] || [ -n "$dirs" ]; }; then echo "precheck: -only cannot be mixed with -l, -p and -d" >&2; usage; fi
 out=${1:-bench-out/precheck}
 
 git fetch -q origin main 2>/dev/null || echo "precheck: warning: could not fetch origin/main; the base may be older than CI's" >&2
 base=$(git merge-base origin/main HEAD 2>/dev/null || true)
+# the cells of -only: checked here, once (a cell CI does not measure is a mistake, not a pass)
+cells=()
+if [ -n "$only" ]; then
+  for c in ${only//,/ }; do
+    case $c in
+      self) ;;
+      *:*)
+        cl=${c%%:*}; cd_=${c#*:}
+        case $cl in go | dart | rust) ;; *) echo "precheck: -only: unknown language in '$c'" >&2; usage ;; esac
+        if [ "$cd_" != flow ] && ! combo_dirs "$cl" | grep -qx -- "$cd_"; then echo "precheck: -only: '$c' is not a cell that CI measures (a direction of combo-dirs.sh, or flow)" >&2; usage; fi
+        case ",$langs," in *,"$cl",*) ;; *) langs=${langs:+$langs,}$cl ;; esac ;;
+      *) echo "precheck: -only: '$c' is not <lang>:<direction|flow> or self" >&2; usage ;;
+    esac
+    cells+=("$c")
+  done
+  [ ${#cells[@]} -gt 0 ] || usage
+  [ -n "$langs" ] || langs=go # only self: no language to measure, the variable is read by the scripts it does not run
+fi
 if [ -z "$langs" ]; then
   if [ -n "$base" ]; then
     # the working tree against the base (committed, staged and unstaged changes), and the files git does not track yet
@@ -117,24 +159,52 @@ self_analysis() {
 }
 
 status=0
+# the script ended before its cells did (a signal): that is not a pass
+on_signal() { trap - TERM INT HUP; echo "== precheck: did not finish (stopped by a signal): the cells above are not all of them" >&2; exit 124; }
+trap on_signal TERM INT HUP
 run() {
   echo "== precheck: $*" >&2
-  "$@" || { status=1; echo "== precheck: FAILED: $*" >&2; }
+  if [ -z "$limit" ]; then
+    "$@" || { status=1; echo "== precheck: FAILED: $*" >&2; }
+    return 0
+  fi
+  # a watchdog stops the cell (and its children) when it is over the limit; the cell is then failed, not passed
+  local pid dog rc=0 mark=$shim/timeout.$$.$RANDOM
+  "$@" & pid=$!
+  ( sleep "$limit"; : >"$mark"; pkill -TERM -P "$pid" 2>/dev/null; kill -TERM "$pid" 2>/dev/null ) & dog=$!
+  wait "$pid" || rc=$?
+  kill "$dog" 2>/dev/null || true; pkill -P "$dog" 2>/dev/null || true
+  wait "$dog" 2>/dev/null || true
+  if [ -e "$mark" ]; then status=1; echo "== precheck: FAILED: did not finish within ${limit} s: $*" >&2
+  elif [ "$rc" -ne 0 ]; then status=1; echo "== precheck: FAILED: $*" >&2; fi
+  return 0
 }
-case ",$parts," in
-  *,flow,*) BENCH_COMBOS=without run scripts/ci/bench-flow.sh "$out/flow" ;;
-esac
-case ",$parts," in
-  *,combos,*)
-    for l in ${langs//,/ }; do
-      for d in ${dirs:+${dirs//,/ }} $([ -n "$dirs" ] || combo_dirs "$l"); do
-        BENCH_LANGS=$l BENCH_COMBOS_DIR=$d run scripts/ci/bench-combos-measure.sh "$out/combos-$l-$d"
+run_flow() { BENCH_LANGS=$1 BENCH_COMBOS=without run scripts/ci/bench-flow.sh "$out/flow${2:-}"; }
+run_combos() { BENCH_LANGS=$1 BENCH_COMBOS_DIR=$2 run scripts/ci/bench-combos-measure.sh "$out/combos-$1-$2"; }
+if [ -n "$only" ]; then
+  for c in "${cells[@]}"; do
+    case $c in
+      self) run self_analysis ;;
+      *:flow) run_flow "${c%%:*}" "-${c%%:*}" ;;
+      *) run_combos "${c%%:*}" "${c#*:}" ;;
+    esac
+  done
+else
+  case ",$parts," in
+    *,flow,*) run_flow "$langs" ;;
+  esac
+  case ",$parts," in
+    *,combos,*)
+      for l in ${langs//,/ }; do
+        for d in ${dirs:+${dirs//,/ }} $([ -n "$dirs" ] || combo_dirs "$l"); do
+          run_combos "$l" "$d"
+        done
       done
-    done
-    ;;
-esac
-case ",$parts," in
-  *,self,*) run self_analysis ;;
-esac
+      ;;
+  esac
+  case ",$parts," in
+    *,self,*) run self_analysis ;;
+  esac
+fi
 [ "$status" -eq 0 ] && echo "== precheck: ok" >&2 || echo "== precheck: a ratchet or a measurement failed (see above)" >&2
 exit "$status"
