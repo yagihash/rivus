@@ -34,6 +34,8 @@ const (
 	reasonInvalid    = "cannot be read (not valid)"
 	reasonNoLock     = "not found: the versions of the dependencies are not known"
 	reasonNotRegular = "is not a regular file"
+	reasonBelow      = "found below -C and not read: -C has no go.mod and no go.work, so its dependencies are not known"
+	reasonOutside    = "is outside -C and not read"
 )
 
 func (d *Deps) add(lang, name, version string) {
@@ -103,12 +105,106 @@ func (d *Deps) readFile(lang, dir, rel string) (b []byte, found bool) {
 	return b, true
 }
 
-// readGo: the `require` lines of go.mod that are not marked `// indirect`.
+// readGo: the `require` lines of the go.mod in dir, and of the go.mod of every `use` directory of go.work. With neither in dir, a go.mod
+// one level below is only noted: the packs that its dependencies would bring are not loaded.
 func (d *Deps) readGo(dir string) {
 	b, found := d.readFile(model.LangGo, dir, "go.mod")
-	if !found || b == nil {
+	if found {
+		d.goMod(b, "go.mod")
+	}
+	wb, wfound := d.readFile(model.LangGo, dir, "go.work")
+	if wb != nil {
+		uses, err := goWorkUses(string(wb))
+		if err != nil {
+			d.unread(model.LangGo, "go.work", reasonInvalid)
+		}
+		for _, u := range uses {
+			rel := filepath.Join(filepath.Clean(u), "go.mod")
+			if !insideDir(dir, filepath.Join(dir, rel)) {
+				d.unread(model.LangGo, rel, reasonOutside)
+				continue
+			}
+			if rel == "go.mod" {
+				continue
+			}
+			if mb, ok := d.readFile(model.LangGo, dir, rel); ok {
+				d.goMod(mb, rel)
+			}
+		}
+	}
+	if found || wfound {
 		return
 	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		rel := filepath.Join(e.Name(), "go.mod")
+		if fi, err := os.Stat(filepath.Join(dir, rel)); err == nil && fi.Mode().IsRegular() {
+			d.unread(model.LangGo, rel, reasonBelow)
+		}
+	}
+}
+
+// goWorkUses lists the directories of the `use` lines of a go.work (`use ./a`, or a `use ( ... )` block).
+func goWorkUses(src string) ([]string, error) {
+	sc := bufio.NewScanner(strings.NewReader(src))
+	sc.Buffer(nil, 1<<20)
+	var out []string
+	inBlock := false
+	for sc.Scan() {
+		code, _, _ := strings.Cut(sc.Text(), "//")
+		code = strings.TrimSpace(code)
+		switch {
+		case inBlock && code == ")":
+			inBlock = false
+			continue
+		case !inBlock && code == "use (":
+			inBlock = true
+			continue
+		case !inBlock && strings.HasPrefix(code, "use "):
+			code = strings.TrimSpace(strings.TrimPrefix(code, "use"))
+		case !inBlock:
+			continue
+		}
+		if code != "" {
+			out = append(out, strings.Trim(code, "`\""))
+		}
+	}
+	return out, sc.Err()
+}
+
+// insideDir says whether path is dir or under it, after symlinks are followed (a path that is not there is judged as it is written).
+func insideDir(dir, path string) bool {
+	root, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return false
+	}
+	p, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			return false
+		}
+		p = filepath.Join(root, mustRel(dir, path))
+	}
+	rel, err := filepath.Rel(root, p)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+func mustRel(base, path string) string {
+	rel, err := filepath.Rel(base, path)
+	if err != nil {
+		return ".."
+	}
+	return rel
+}
+
+// goMod adds the `require` lines of a go.mod that are not marked `// indirect`.
+func (d *Deps) goMod(b []byte, rel string) {
 	sc := bufio.NewScanner(strings.NewReader(string(b)))
 	sc.Buffer(nil, 1<<20)
 	inBlock := false
@@ -135,7 +231,7 @@ func (d *Deps) readGo(dir string) {
 		}
 	}
 	if sc.Err() != nil {
-		d.unread(model.LangGo, "go.mod", reasonInvalid)
+		d.unread(model.LangGo, rel, reasonInvalid)
 	}
 }
 
@@ -195,6 +291,10 @@ func (d *Deps) readRust(dir string, dev bool) {
 	}
 	for _, m := range members {
 		for _, md := range memberDirs(dir, m) {
+			if !insideDir(dir, md) {
+				d.unread(model.LangRust, filepath.Join(mustRel(dir, md), "Cargo.toml"), reasonOutside)
+				continue
+			}
 			rel, err := filepath.Rel(dir, md)
 			if err != nil {
 				continue
