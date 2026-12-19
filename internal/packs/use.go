@@ -23,29 +23,31 @@ type Unit struct {
 //   - a type of it is the type of a parameter, a result, a local, an allocation or a global of a function that was read (a
 //     param_type source needs no call).
 //
-// The units of the functions that are not a dependency's are the project's own and are left out (Dart and Rust; a Go package is
-// of the project when its module is the main one, which Libraries sees: a module that a replace points to by a directory is read as
-// the project's code and is a library all the same). The decision does not look
+// A function that names its own unit does not make it used: the project's own package is not a library of it. A package that
+// the project holds in its directory (a path dependency, a member of a workspace, a module that a replace points to by a
+// directory) is read as the project's code, but it is a library to the code that calls it, and counts. A Go package of the main
+// module is no library of any module: Libraries sees that. The decision does not look
 // at the manifests: they say what a project asks for, and this is what the program that rivus reads has.
 func UsedUnits(src ir.Source) []Unit {
 	canon := src.Header().CanonType()
-	own := map[Unit]bool{}
 	used := map[Unit]bool{}
-	add := func(set map[Unit]bool, name string) {
+	var self Unit // the unit of the function that is being read
+	add := func(name string) {
 		if name == "" {
 			return
 		}
-		if u, ok := unitOfName(canon.CanonPath(name)); ok {
-			set[u] = true
+		if u, ok := unitOfName(canon.CanonPath(name)); ok && u != self {
+			used[u] = true
 		}
 	}
-	types := map[string]bool{}
+	types := map[[2]string]bool{} // (the unit that names it, the type): a type is a use for the other units
 	addType := func(t string) {
-		if t == "" || types[t] {
+		key := [2]string{self.Name, t}
+		if t == "" || types[key] {
 			return
 		}
-		types[t] = true
-		forTypeNames(t, func(n string) { add(used, n) })
+		types[key] = true
+		forTypeNames(t, add)
 	}
 	n := src.Len()
 	for i := 0; i < n; i++ {
@@ -54,13 +56,11 @@ func UsedUnits(src ir.Source) []Unit {
 			continue
 		}
 		if h.Dep {
-			add(used, string(h.ID))
-		} else {
-			add(own, string(h.ID))
+			add(string(h.ID))
 		}
 	}
 	for _, g := range src.Header().Globals {
-		add(used, g.Name)
+		add(g.Name)
 		addType(string(g.Type))
 	}
 	for i := 0; i < n; i++ {
@@ -72,6 +72,7 @@ func UsedUnits(src ir.Source) []Unit {
 		if err != nil || f == nil {
 			continue
 		}
+		self, _ = unitOfName(canon.CanonPath(string(h.ID)))
 		for _, p := range f.Params {
 			addType(string(p.Type))
 		}
@@ -86,23 +87,21 @@ func UsedUnits(src ir.Source) []Unit {
 			for k := range ins {
 				in := &ins[k]
 				if c := in.Callee; c != nil {
-					add(used, string(c.Func))
-					add(used, c.Symbol)
+					add(string(c.Func))
+					add(c.Symbol)
 				}
 				if in.Type != "" {
 					addType(string(in.Type))
 				}
 				if in.Global != "" {
-					add(used, in.Global)
+					add(in.Global)
 				}
 			}
 		}
 	}
 	var out []Unit
 	for u := range used {
-		if !own[u] || u.Lang == model.LangGo {
-			out = append(out, u)
-		}
+		out = append(out, u)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Lang != out[j].Lang {

@@ -61,7 +61,8 @@ func TestUsedUnitsDartAndRust(t *testing.T) {
 			fn("file:lib/main.dart#main", false, []ir.Param{{Type: "package:shelf/src/request.dart#Request"}},
 				ir.Callee{Kind: ir.CalleeStatic, Func: "package:dart_frog/dart_frog.dart#Route.run"}),
 			fn("package:app/src/x.dart#X.go", false, nil),
-			fn("package:dart_frog/dart_frog.dart#Route.run", true, nil,
+			// a package that the project holds in its directory (a path dependency) is not marked as a dependency's
+			fn("package:dart_frog/dart_frog.dart#Route.run", false, nil,
 				ir.Callee{Kind: ir.CalleeStatic, Symbol: "package:sqlite3/sqlite3.dart#Database.execute"}),
 			fn("web::handler", false, []ir.Param{{Type: "&axum::extract::Query<hyper::Body>"}},
 				ir.Callee{Kind: ir.CalleeStatic, Func: "<tera::Tera as core::default::Default>::default"}),
