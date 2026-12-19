@@ -76,7 +76,7 @@ void direct() { final g = (String x) { sink(x); }; g(source()); }
 		return 0
 	}
 	fieldCall := line("field-call")
-	marked, other := 0, 0
+	marked, other, contexts := 0, 0, 0
 	for _, l := range parseCalls(t, out) {
 		if !strings.HasPrefix(l.Site, "lib/lib.dart:"+strconv.Itoa(fieldCall)+":") {
 			if l.Unresolved == "implicit_callee_unknown" {
@@ -86,10 +86,13 @@ void direct() { final g = (String x) { sink(x); }; g(source()); }
 		}
 		if l.Unresolved == "implicit_callee_unknown" {
 			marked++
-			if len(l.Found) == 0 || l.Found[0].ID == "" || l.Found[0].Symbol == "" {
-				t.Errorf("the line of implicit_callee_unknown names %v, want the closure that analyze followed the call to\n%s", l.Found, out)
-			}
 		}
+		if l.Context && l.Callee != nil && l.Callee.ID != "" && l.Callee.Symbol != "" {
+			contexts++
+		}
+	}
+	if contexts == 0 {
+		t.Errorf("the call of the field at line %d has no callee line with \"context\": true, want the closure that analyze followed the call to\n%s", fieldCall, out)
 	}
 	if marked != 1 {
 		t.Errorf("the call of the field at line %d has %d lines of implicit_callee_unknown, want 1\n%s", fieldCall, marked, out)

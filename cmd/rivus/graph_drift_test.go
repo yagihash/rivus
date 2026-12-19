@@ -107,19 +107,19 @@ func driftWant(t *testing.T, res *graphcheck.Result, want map[string]int) {
 	}
 }
 
-// Function values held in fields, a top-level variable and lists: the index leaves their calls unresolved and the analysis
-// resolves them, so the two graphs differ at each (same_calls), and the calls that the analysis followed in a closure are
-// only "found" (traced_in_calls).
+// Function values held in fields, a top-level variable and lists: the index says it did not follow their calls (that is not a
+// violation) and the analysis resolves them; the calls that the analysis followed in a closure are edges of the graph (kind
+// context).
 func TestDriftDartFields(t *testing.T) {
 	t.Parallel()
-	driftWant(t, driftDart(t, "drift_fields"), map[string]int{graphcheck.SameCalls: 9, graphcheck.TracedInCalls: 1})
+	driftWant(t, driftDart(t, "drift_fields"), nil)
 }
 
-// A closure called with a function value that the caller gives it: the path of the finding goes through a hop that the
-// graph has no edge for.
+// A closure called with a function value that the caller gives it: the path of the finding goes through that call, and the
+// graph has the edge (kind context).
 func TestDriftDartClosures(t *testing.T) {
 	t.Parallel()
-	driftWant(t, driftDart(t, "drift_closures"), map[string]int{graphcheck.SameCalls: 2, graphcheck.HopIsEdge: 1, graphcheck.TracedInCalls: 1})
+	driftWant(t, driftDart(t, "drift_closures"), nil)
 }
 
 // http.HandlerFunc(h9) called through http.Handler: the graph reaches (net/http.HandlerFunc).ServeHTTP and stops (h9 is only

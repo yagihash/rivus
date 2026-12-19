@@ -486,7 +486,7 @@ func pos(file string, line, col int) string {
 // implicit edge (the callee is not written in the call: the function without a body that the call names calls it in its own code,
 // as a callback it was given). A path through such an edge is not certain.
 func dynamic(kind string) bool {
-	return kind == graphdb.KindInterface || kind == graphdb.KindValue || kind == graphdb.KindImplicit
+	return kind == graphdb.KindInterface || kind == graphdb.KindValue || kind == graphdb.KindImplicit || kind == graphdb.KindContext
 }
 
 func (e *Engine) node(id int64, depth int) (Node, error) {

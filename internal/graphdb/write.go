@@ -201,7 +201,7 @@ func write(path string, in *Input) (*Counts, error) {
 	}{
 		{&w.insFile, `INSERT INTO files(id,path,sha256,size,kind) VALUES(?,?,?,?,?)`},
 		{&w.insFunc, `INSERT INTO funcs(id,fid,symbol,file_id,line,col,offset,entry,init,dep,exported,has_body,lang,body_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`},
-		{&w.insCall, `INSERT INTO callsites(func_id,file_id,line,col,offset,kind,callee,ncand,is_go,implicit_unknown,found_callees) VALUES(?,?,?,?,?,?,?,?,?,?,?)`},
+		{&w.insCall, `INSERT INTO callsites(func_id,file_id,line,col,offset,kind,callee,ncand,is_go,implicit_unknown) VALUES(?,?,?,?,?,?,?,?,?,?)`},
 		{&w.insEdge, `INSERT INTO edges(callsite_id,from_func,to_func,kind,ncand) VALUES(?,?,?,?,?)`},
 		{&w.insRef, `INSERT INTO refs(owner_func,file_id,line,col,offset,target_func,via_callee,kind) VALUES(?,?,?,?,?,?,?,?)`},
 		{&w.insSite, `INSERT INTO sites(id,role,kind,func_id,symbol,category,labels,file_id,line,col,offset,callsite_id,callee) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`},
@@ -459,18 +459,6 @@ func (w *writer) funcRow(fid, symbol string, pos ir.Pos, body bool, fn *sg.Func,
 	return id, nil
 }
 
-// foundText is the found_callees column: the IDs, one on each line (an ID has no newline), and NULL for none.
-func foundText(ids []ir.FuncID, unknown bool) any {
-	if len(ids) == 0 || !unknown {
-		return nil
-	}
-	s := make([]string, len(ids))
-	for i, id := range ids {
-		s[i] = string(id)
-	}
-	return strings.Join(s, "\n")
-}
-
 // callSite adds a call and the edges from it, and returns its row and the number of edges.
 func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, error) {
 	pos := in.Pos
@@ -546,7 +534,7 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 		// no function is known for the value that is called: rivus did not follow it, which is not "there is none"
 		unknown = true
 	}
-	res, err := w.insCall.Exec(from, nullInt(file), pos.Line, pos.Col, pos.Offset, kind, callee, len(targets), b2i(in.IR != nil && in.IR.Go), b2i(unknown), foundText(in.FoundCallees, unknown))
+	res, err := w.insCall.Exec(from, nullInt(file), pos.Line, pos.Col, pos.Offset, kind, callee, len(targets), b2i(in.IR != nil && in.IR.Go), b2i(unknown))
 	if err != nil {
 		return 0, 0, err
 	}
@@ -582,6 +570,26 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 			return 0, 0, err
 		}
 		n++
+	}
+	// what the analysis followed the call to in the context of a caller that passed a function: an edge of its own kind, that says so
+	if unknown {
+		var ctx []ir.FuncID
+		for _, id := range in.FoundCallees {
+			if !seen[string(id)] {
+				seen[string(id)] = true
+				ctx = append(ctx, id)
+			}
+		}
+		for _, id := range ctx {
+			to, err := w.funcRow(string(id), string(id), ir.Pos{}, false, nil, "")
+			if err != nil {
+				return 0, 0, err
+			}
+			if _, err := w.insEdge.Exec(cs, from, to, KindContext, len(ctx)); err != nil {
+				return 0, 0, err
+			}
+			n++
+		}
 	}
 	return cs, n, nil
 }

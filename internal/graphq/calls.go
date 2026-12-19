@@ -20,7 +20,7 @@ const (
 	// UnresolvedImplicitCallee: the function without a body that the call names (of the standard library) calls code in its own
 	// body, on what it is given (a method of an operand, a function value), and the call graph does not know which; or a call of a
 	// function value that no function is known for (it was not followed). A line of the call that has an edge says the ones that are
-	// known (Implicit); this line says that there may be more.
+	// known (Implicit, Context); this line says that there may be more.
 	UnresolvedImplicitCallee = "implicit_callee_unknown"
 )
 
@@ -45,15 +45,10 @@ type CallLine struct {
 	// Implicit is set on the line of a callee that the call does not write: the function without a body that the call names calls it in its
 	// own code (fmt calls String). The call has the line of that function too.
 	Implicit bool `json:"implicit,omitempty"`
-	// Found is set on the line of "implicit_callee_unknown": the functions that "rivus analyze" followed the call to, that the lines of
-	// the call do not name (empty when it found none). It does not change what the other fields say.
-	Found []FoundCallee `json:"found,omitempty"`
-}
-
-// FoundCallee is a function that "rivus analyze" followed a call to (the "found" of an "implicit_callee_unknown" line).
-type FoundCallee struct {
-	ID     string `json:"id"`
-	Symbol string `json:"symbol"`
+	// Context is set on the line of a callee that only some callers' arguments give: "rivus analyze" followed the call of a function value
+	// to it when a caller passed it (a function handed to a helper that calls it). The call's own candidates do not have it; the call
+	// may reach it, in that context.
+	Context bool `json:"context,omitempty"`
 }
 
 // Callee is a function that a call may reach.
@@ -78,12 +73,9 @@ func Calls(db *graphdb.DB, w io.Writer, deps bool) (int, error) {
 	enc.SetEscapeHTML(false)
 	n := 0
 	err := db.WalkCalls(deps, func(e graphdb.CallEdge) error {
-		l := CallLine{Schema: CallsSchema, Site: posOf(e.File, e.Line, e.Col), Caller: e.Caller, Kind: e.Kind, Candidates: e.NCand, Name: e.Callee, Implicit: e.Implicit}
+		l := CallLine{Schema: CallsSchema, Site: posOf(e.File, e.Line, e.Col), Caller: e.Caller, Kind: e.Kind, Candidates: e.NCand, Name: e.Callee, Implicit: e.Implicit, Context: e.Context}
 		if e.ImplicitUnknown {
 			l.Unresolved = UnresolvedImplicitCallee
-			for _, f := range e.Found {
-				l.Found = append(l.Found, FoundCallee(f))
-			}
 		} else if e.ToFID != "" {
 			l.Callee = &Callee{ID: e.ToFID, Symbol: e.ToSymbol, Decl: posOf(e.ToFile, e.ToLine, e.ToCol), HasBody: e.ToHasBody}
 		} else if e.Kind != graphdb.KindBuiltin {
