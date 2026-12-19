@@ -225,7 +225,16 @@ void fullToCmd() { sinkCmd(Uri.encodeFull(source())); }
 	}
 	got := map[string]string{}
 	for _, f := range rep.Findings {
-		got[f.Source.Func[strings.LastIndex(f.Source.Func, "#")+1:]] = strings.Join(f.Labels, ",")
+		name := f.Source.Func[strings.LastIndex(f.Source.Func, "#")+1:]
+		got[name] = strings.Join(f.Labels, ",")
+		// the note is a caveat of the xss findings only
+		var noted bool
+		for _, u := range f.Uncertainties {
+			noted = noted || u.Kind == "context_dependent_sanitizer"
+		}
+		if noted != (name == "escapeToHtml") {
+			t.Errorf("%s: context_dependent_sanitizer note = %v", name, noted)
+		}
 	}
 	want := map[string]string{"escapeToHtml": "html_escaped", "escapeToCmd": "html_escaped", "componentToHtml": "url_encoded", "queryToCmd": "url_encoded", "fullToCmd": "user_input"}
 	if len(got) != len(want) {
