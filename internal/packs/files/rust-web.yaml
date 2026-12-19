@@ -2,6 +2,10 @@
 # controlled. The types are the paths of the structs (without type arguments), `&` kept.
 # actix-web and axum have their own files: rust-actix-web.yaml, rust-axum.yaml.
 ruleset: rivus/rust/web@1
+pack:
+  name: web
+  lang: rust
+  dependencies: [hyper, rocket, tide, rouille, warp]
 
 sources:
   - kind: param_type

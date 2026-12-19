@@ -7,6 +7,10 @@
 # (the re-export), and the symbols of the methods the same way; the definition
 # path (`tonic::request::Request`) is given too, for the other readers.
 ruleset: rivus/rust/grpc@1
+pack:
+  name: grpc
+  lang: rust
+  dependencies: [tonic]
 
 sources:
   - kind: param_type

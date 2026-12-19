@@ -7,6 +7,10 @@
 # function (no receiver). `Html(..)` is the constructor of a tuple struct and is no call: it has no row.
 # It was a part of rust-web.yaml; the other web frameworks are still there.
 ruleset: rivus/rust/axum@1
+pack:
+  name: axum
+  lang: rust
+  dependencies: [axum]
 
 verified_versions:
   - package: axum
