@@ -20,7 +20,7 @@ void ret_b() {
 void ret_clean() {
   final c = source(); // @source(ret-clean)
   final r = transform(c, (x) => 'fixed');
-  sink(r); // @sink(none) @fp
+  sink(r); // @sink(none)
   sink(c); // @sink(ret-clean)
 }
 

@@ -4,11 +4,14 @@ import "github.com/yagihash/rivus/internal/ir"
 
 // Stats describes a run.
 type Stats struct {
-	Functions     int   `json:"functions"`
-	Passes        int   `json:"passes"`
-	Converged     bool  `json:"converged"`
-	Reanalyses    int   `json:"reanalyses"`
-	DurationMilli int64 `json:"duration_ms"`
+	Functions  int  `json:"functions"`
+	Passes     int  `json:"passes"`
+	Converged  bool `json:"converged"`
+	Reanalyses int  `json:"reanalyses"`
+	// SpecValueApplies is how many summaries the calls of function values applied inside the analyses with function values
+	// given (funcspec.go); a work counter that does not depend on the machine.
+	SpecValueApplies int   `json:"spec_value_applies,omitempty"`
+	DurationMilli    int64 `json:"duration_ms"`
 	// DepSpentMilli and OwnSpentMilli are the time spent analysing the functions of the dependencies and of the code itself (the sum over all workers).
 	// The shape of the call graph: the levels of components, the size of the
 	// largest component (functions that call each other, analysed one after the
