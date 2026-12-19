@@ -40,13 +40,9 @@ void toNothing(String s) {}
 // One allocation site makes every Guard.
 Handler guarded(Handler h, Effects out) => Guard(h, out).call;
 
-void run(Handler h, String s) {
-  h(s);
-}
-
 void main() {
   final e = Effects();
   final live = guarded(toSink, e);
   guarded(toNothing, e); // made, never called
-  run(live, source());
+  live('x');
 }
