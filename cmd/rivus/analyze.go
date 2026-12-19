@@ -53,7 +53,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		o.onRules(rules)
 	}
 	noteUnscopedSanitizers(os.Stderr, rules)
-	if err := o.categories.check(rules, o.packSetsPossible()); err != nil {
+	if err := o.categories.check(rules); err != nil {
 		return nil, err
 	}
 	goir.ResetCallgraphTime()

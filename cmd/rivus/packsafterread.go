@@ -95,25 +95,3 @@ func (o *analyzeOpts) addPackSets(rules *model.Rules, sets []*model.RuleSet) err
 	}
 	return nil
 }
-
-// packSetsPossible are the packs that this run could load, whatever the program uses (the categories of their sinks are known to
-// -categories before the code is read): none without the built-in sources and sinks, the ones named when the built-in rules
-// are off, every pack otherwise.
-func (o *analyzeOpts) packSetsPossible() []*model.RuleSet {
-	if o.noBuiltinSS {
-		return nil
-	}
-	if o.noBuiltin {
-		all, err := packs.Load()
-		if err != nil {
-			return nil
-		}
-		sel, err := packs.Select(all, packs.Request{Include: o.packRefs()})
-		if err != nil {
-			return nil
-		}
-		return sel.Sets
-	}
-	sets, _ := packs.AllSets()
-	return sets
-}
