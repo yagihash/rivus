@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/packs"
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/taint"
 )
@@ -49,12 +50,9 @@ func (c *categoryFlags) parse() error {
 	return nil
 }
 
-// check says an unknown name, with the valid ones: the categories of the sinks of the rules that were loaded. It is called after the
+// check says an unknown name, with the valid ones: the categories of the sinks of the rules that were loaded and of every pack that rivus ships. It is called after the
 // rules are loaded, before the code is read.
-//
-// The packs that a run loads are decided after the code is read, so the sinks of every pack that this run could load count as known: a
-// category of a pack that the program does not use filters nothing.
-func (c *categoryFlags) check(rules *model.Rules, packSets []*model.RuleSet) error {
+func (c *categoryFlags) check(rules *model.Rules) error {
 	if c == nil {
 		return nil
 	}
@@ -64,9 +62,18 @@ func (c *categoryFlags) check(rules *model.Rules, packSets []*model.RuleSet) err
 			known[s.Category] = true
 		}
 	}
-	for _, rs := range packSets {
-		for _, s := range rs.Sinks {
-			known[s.Category] = true
+	// A pack that is not loaded (its library is not a dependency) has sinks that nothing here reaches, but its categories are
+	// still names rivus knows: naming one is not a mistake, it only matches nothing.
+	// With -no-builtin-sources-sinks the shipped sinks are not part of the run, so their categories are not known either.
+	leftOut := false
+	for _, rs := range rules.Sets {
+		leftOut = leftOut || rs.SourcesSinksLeftOut
+	}
+	if all, err := packs.AllSets(); err == nil && !leftOut {
+		for _, rs := range all {
+			for _, s := range rs.Sinks {
+				known[s.Category] = true
+			}
 		}
 	}
 	valid := make([]string, 0, len(known))
@@ -76,7 +83,7 @@ func (c *categoryFlags) check(rules *model.Rules, packSets []*model.RuleSet) err
 	sort.Strings(valid)
 	for _, n := range append(append([]string(nil), c.inc...), c.exc...) {
 		if !known[n] {
-			return fmt.Errorf("unknown category %q: the rules that were loaded have sinks of %s", n, strings.Join(valid, ", "))
+			return fmt.Errorf("unknown category %q: the known categories (of the rules that were loaded and of the packs rivus ships) are %s", n, strings.Join(valid, ", "))
 		}
 	}
 	return nil

@@ -244,3 +244,16 @@ func TestAnalyzeCategoryFilterIsExactSubset(t *testing.T) {
 		}
 	}
 }
+
+// A category that only a pack has is known even when the project does not depend on that pack's library: nothing matches, and
+// that is not a mistake in the flag.
+func TestAnalyzeCategoryOfPackNotLoaded(t *testing.T) {
+	t.Parallel()
+	for _, flag := range []string{"-categories", "-skip-categories"} {
+		cmd := exec.Command(binary, "analyze", flag, "resource_name", "./cases/hello")
+		cmd.Dir = testutil.Testdata()
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Errorf("%s resource_name: %v\n%s", flag, err, out)
+		}
+	}
+}
