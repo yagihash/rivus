@@ -129,7 +129,7 @@ bench_extract_baseline() {
       local st=("${PIPESTATUS[@]}")
       [ "${st[0]}" -eq 0 ] && [ "${st[1]}" -eq 0 ] ;;
     blob)
-      git show "$sha:$path" >"$dest" ;;
+      git show "$sha:$path" >"$dest" || return 1 ;;
     *) return 2 ;;
   esac
 }
