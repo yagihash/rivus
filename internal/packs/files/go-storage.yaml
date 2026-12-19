@@ -30,6 +30,10 @@
 # * No `calls:` row: the library calls no function of the user's code. `Writer.ProgressFunc` is a field that the user sets, and
 #   a function that is stored in a field is not a call that a `calls:` row can name.
 ruleset: rivus/go/storage@1
+pack:
+  name: storage
+  lang: go
+  dependencies: [cloud.google.com/go/storage]
 
 verified_versions:
   - package: cloud.google.com/go/storage

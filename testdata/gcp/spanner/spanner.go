@@ -1,4 +1,4 @@
-// Package spanner holds the cases of the Cloud Spanner model (internal/model/builtin/go-gcp.yaml).
+// Package spanner holds the cases of the Cloud Spanner model (internal/packs/files/go-gcp.yaml).
 // Nothing here connects to Google Cloud: the code only builds the calls, and cmd/run sends them
 // to the fake of the library (spanner/spannertest) where it can.
 //
