@@ -1,5 +1,16 @@
 # Changelog
 
+## [v0.2.1](https://github.com/yagihash/rivus/compare/v0.2.0...v0.2.1) - 2026-12-19
+
+### Other changes
+- test(sites): named が合わない呼びを条件で外した数に入れないテストと、変数の覆い隠しの直し by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1650
+- docs(rules): 同梱の pack を足す基準とフラグの使い方を rules.md に書く by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1649
+- fix(cli): パターンの後ろのフラグを使い方の誤りにする(KI-60) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1653
+- fix(rules): config_reads が origin・rationale を受けるようにし、config_read の説明を動きに合わせる(KI-59) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1654
+- fix(packs): 依存の読み取りの follow-up(go.work だけの project で自動の pack が入り finding が増えうる、下の階層の go.mod、Cargo の symlink、models versions の builtin:) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1652
+- ci: paths filter の workflows に arbitre の設定ファイルを足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1655
+- chore(precheck): precheck を cell ごとに分けて回せるようにする(-only / -t) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1656
+
 ## [v0.2.0](https://github.com/yagihash/rivus/compare/v0.1.14...v0.2.0) - 2026-12-19
 
 ### Features
