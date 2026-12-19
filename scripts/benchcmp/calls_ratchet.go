@@ -43,6 +43,12 @@ type CallsBaseline struct {
 	// does not guard it, and a change that adds it must not fail on it.
 	Extra    int
 	hasExtra bool
+
+	// ExtraContext is the part of Extra that only the flow layer's context edges give (see CallCounts.ExtraContext): Extra - ExtraContext is the extra edges
+	// of the structure layer. It is guarded like Extra, when hasExtraContext is true, and so is Extra - ExtraContext (extra_structure, which counts() derives), so that a
+	// rise of one layer is not hidden by a fall of the other; a baseline from before it was added does not guard them.
+	ExtraContext    int
+	hasExtraContext bool
 }
 
 // UnmarshalJSON reads a language of the file, strictly (an unknown key is an error), and remembers whether it had the static counts.
@@ -55,6 +61,7 @@ func (b *CallsBaseline) UnmarshalJSON(data []byte) error {
 		StaticEdge       *int `json:"static_edge"`
 		StaticSilentMiss *int `json:"static_silent_miss"`
 		Extra            *int `json:"extra"`
+		ExtraContext     *int `json:"extra_context"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
@@ -67,12 +74,18 @@ func (b *CallsBaseline) UnmarshalJSON(data []byte) error {
 	if raw.Extra != nil && raw.StaticEdge == nil {
 		return errors.New("extra needs static_edge and static_silent_miss")
 	}
+	if raw.ExtraContext != nil && raw.Extra == nil {
+		return errors.New("extra_context needs extra")
+	}
 	*b = CallsBaseline{SilentMiss: raw.SilentMiss, ImplicitNoEdge: raw.ImplicitNoEdge, Edge: raw.Edge, ImplicitEdge: raw.ImplicitEdge}
 	if raw.StaticEdge != nil {
 		b.StaticEdge, b.StaticSilentMiss, b.hasStatic = *raw.StaticEdge, *raw.StaticSilentMiss, true
 	}
 	if raw.Extra != nil {
 		b.Extra, b.hasExtra = *raw.Extra, true
+	}
+	if raw.ExtraContext != nil {
+		b.ExtraContext, b.hasExtraContext = *raw.ExtraContext, true
 	}
 	return nil
 }
@@ -88,6 +101,14 @@ func (b CallsBaseline) MarshalJSON() ([]byte, error) {
 	}
 	h := head{b.SilentMiss, b.ImplicitNoEdge, b.Edge, b.ImplicitEdge}
 	switch {
+	case b.hasStatic && b.hasExtra && b.hasExtraContext:
+		return json.Marshal(struct {
+			head
+			StaticEdge       int `json:"static_edge"`
+			StaticSilentMiss int `json:"static_silent_miss"`
+			Extra            int `json:"extra"`
+			ExtraContext     int `json:"extra_context"`
+		}{h, b.StaticEdge, b.StaticSilentMiss, b.Extra, b.ExtraContext})
 	case b.hasStatic && b.hasExtra:
 		return json.Marshal(struct {
 			head
@@ -119,6 +140,11 @@ func (f CallsRatchetFile) counts() countSet {
 		if b.hasExtra {
 			m = append(m, countMetric{"extra", b.Extra, false})
 		}
+		if b.hasExtraContext {
+			// extra_structure is derived (the file does not have it): without it a rise of the structure layer that a fall of extra_context
+			// pays for would leave extra the same and be read as an extra_context that got better.
+			m = append(m, countMetric{"extra_context", b.ExtraContext, false}, countMetric{"extra_structure", b.Extra - b.ExtraContext, false})
+		}
 		if !b.hasStatic {
 			m = m[:4]
 		}
@@ -144,7 +170,7 @@ func ReadCallCounts(r io.Reader) (CallsRatchetFile, map[string]int, error) {
 			return nil, nil, fmt.Errorf("calls.json: %s has no line of the ground truth", l)
 		}
 		out[l] = CallsBaseline{SilentMiss: c.SilentMiss, ImplicitNoEdge: c.ImplicitNoEdge, Edge: c.Edge, ImplicitEdge: c.ImplicitEdge,
-			StaticEdge: c.StaticEdge, StaticSilentMiss: c.StaticSilentMiss, hasStatic: true, Extra: c.Extra, hasExtra: true}
+			StaticEdge: c.StaticEdge, StaticSilentMiss: c.StaticSilentMiss, hasStatic: true, Extra: c.Extra, hasExtra: true, ExtraContext: c.ExtraContext, hasExtraContext: true}
 		lines[l] = c.Lines
 	}
 	return out, lines, nil
@@ -197,6 +223,9 @@ func CheckCallsBaselineAgainstBase(base, pr CallsRatchetFile) []string {
 	for _, l := range base.counts().langs() {
 		if p, ok := pr[l]; ok && base[l].hasExtra && !p.hasExtra {
 			bad = append(bad, fmt.Sprintf("%s: extra is in the baseline of the base, but gone from the baseline of this change", l))
+		}
+		if p, ok := pr[l]; ok && base[l].hasExtraContext && !p.hasExtraContext {
+			bad = append(bad, fmt.Sprintf("%s: extra_context is in the baseline of the base, but gone from the baseline of this change", l))
 		}
 	}
 	return bad

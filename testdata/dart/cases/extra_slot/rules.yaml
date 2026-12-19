@@ -1,0 +1,8 @@
+ruleset: t/extra_slot@1
+sources:
+  - symbol: package:extra_slot/lib.dart#source
+    labels: [user_input]
+sinks:
+  - symbol: package:extra_slot/lib.dart#sink
+    args: [0]
+    category: cmd
