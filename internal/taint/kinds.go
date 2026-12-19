@@ -28,7 +28,7 @@ var Kinds = []KindInfo{
 	{KindPointerAlias, AttributableRivus, "ポインタ越しの書き込みや読み出しを、別名で近似した所を経路が通る。"},
 	{KindFuncValueIntoDependency, AttributableRivus, "自分のコードの関数値が、モデルのない依存の関数に渡され、依存の中でそれが呼ばれる流れは追わない。"},
 	{KindUnresolvedCallee, AttributableMixed, "関数値の呼び出し先が実行時に決まり、候補を絞り込めなかった。"},
-	{KindConcurrency, AttributableMixed, "実行順序に依存する所(goroutine、channel、コールバック)で、順序は扱っていない(判定に効かない参考の情報として、`reference_notes` に出す)。"},
+	{KindConcurrency, AttributableMixed, "実行順序に依存する所(goroutine、channel、コールバック)で、順序は扱っていない(判定に効かない参考の情報として、経路の手の `reference_notes` に出す。ただし、sink が読むセルがまだ空で後の呼び出し側が入れるものへ summary が sink を運べない読みは、全体の `uncertainties` にも出る)。"},
 	{KindUnmodeledLibraryCall, AttributableRivus, "ライブラリの呼び出しにモデルがなく、汚染がどう通るかを知らない。"},
 	{KindDependencyBodyUnread, AttributableRivus, "モデルのあるインターフェースの呼び出しの候補に、本体を読んでいない依存の関数があった。"},
 	{KindProjectBodyUnread, AttributableRivus, "プロジェクトの関数の本体を、extractor が読めなかった。"},
