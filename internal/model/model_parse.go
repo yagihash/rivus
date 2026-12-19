@@ -90,6 +90,11 @@ func (rs *RuleSet) rejectBuiltinOrigin() error {
 			return err
 		}
 	}
+	for i, s := range rs.ConfigReads {
+		if err := check("config_reads", i, s.Provenance); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -136,6 +141,9 @@ func (rs *RuleSet) fillOrigins() {
 	for i := range rs.Globals {
 		fill(&rs.Globals[i].Provenance)
 	}
+	for i := range rs.ConfigReads {
+		fill(&rs.ConfigReads[i].Provenance)
+	}
 }
 
 // WithoutSourcesSinks returns a copy of the rule set without its sources and its sinks: the sections that decide what is
@@ -151,7 +159,7 @@ func (rs *RuleSet) WithoutSourcesSinks() *RuleSet {
 // given origin, and the number of rules left out.
 func (rs *RuleSet) WithoutOrigin(origin string) (*RuleSet, int) {
 	out := *rs
-	out.Sources, out.Sinks, out.Sanitizers, out.Propagators, out.Globals = nil, nil, nil, nil, nil
+	out.Sources, out.Sinks, out.Sanitizers, out.Propagators, out.Globals, out.ConfigReads = nil, nil, nil, nil, nil, nil
 	n := 0
 	for _, r := range rs.Sources {
 		if r.Origin == origin {
@@ -186,6 +194,13 @@ func (rs *RuleSet) WithoutOrigin(origin string) (*RuleSet, int) {
 			n++
 		} else {
 			out.Globals = append(out.Globals, r)
+		}
+	}
+	for _, r := range rs.ConfigReads {
+		if r.Origin == origin {
+			n++
+		} else {
+			out.ConfigReads = append(out.ConfigReads, r)
 		}
 	}
 	return &out, n

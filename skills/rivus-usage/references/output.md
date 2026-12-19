@@ -81,7 +81,7 @@ rivus analyze -rules rules.yaml -pass-stats ./cases/callbacks
 
 | kind | attributable_to | 言うこと |
 |---|---|---|
-| `config_read` | target | 値が設定から読まれていて、その元は読んだコードの外にある |
+| `config_read` | target | 値が設定から読まれていて、その元は読んだコードの外にある(条件分岐の判断に使われる値の由来を辿るときだけ出る注。sink の引数の由来には出ない) |
 | `exported_api_param` | target | ライブラリの公開関数の引数で、値の元は呼び出し側にある |
 | `global_var` | target | 値がパッケージの変数から来ていて、書き込み箇所を列挙してある |
 | `reflection` | target | リフレクションで、実行時に何が起きるかが決まる |
