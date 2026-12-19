@@ -517,17 +517,17 @@ func sinksAt(fn *ir.Func, in ir.Instr, hasRecv bool, sinks []model.Sink, canon i
 			continue
 		}
 		if c := s.WhenArgType; c != nil {
-			at := c.Arg
+			pos := c.Arg
 			switch {
 			case c.Recv:
-				at = 0
+				pos = 0
 				if !hasRecv {
 					continue
 				}
 			case hasRecv:
-				at++
+				pos++
 			}
-			if at < 0 || at >= len(in.Args) || !argTypeHolds(fn, in.Args[at], c, canon) {
+			if pos < 0 || pos >= len(in.Args) || !argTypeHolds(fn, in.Args[pos], c, canon) {
 				continue
 			}
 		}
