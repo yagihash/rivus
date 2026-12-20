@@ -11,17 +11,6 @@
   ],
   "packageRules": [
     {
-      "description": "Group golang.org/x/* updates together",
-      "groupName": "golang.org/x packages",
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "matchPackageNames": [
-        "golang.org/x{/,}**"
-      ]
-    },
-    {
       "description": "The go directive of go.mod is the floor of the toolchain: never automerge",
       "matchManagers": [
         "gomod"
@@ -79,16 +68,6 @@
     }
   ],
   "customManagers": [
-    {
-      "customType": "regex",
-      "description": "Tool versions in scripts/build-release-archives.sh, marked with a `# renovate: datasource=... depName=...` comment above `name=vX.Y.Z` (go-licenses). The same in ci.yml is covered by the shared preset",
-      "managerFilePatterns": [
-        "/^scripts\\/build-release-archives\\.sh$/"
-      ],
-      "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*\\w+=(?<currentValue>\\S+)"
-      ]
-    },
     {
       "customType": "regex",
       "description": "The release of rivus-bench that the measurement of the flow of values uses (scripts/bench/rivus-bench.version): a `# renovate: datasource=git-tags depName=<url> versioning=<scheme>` comment, the release tag (vX.Y.Z) on the next line, and the 40-digit commit of that tag on the line after it. Renovate follows the release tags, not the head of main, and moves the tag and the commit together",
