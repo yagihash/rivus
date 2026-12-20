@@ -15,6 +15,7 @@ rivus analyze -rules rules.yaml -pass-stats -detail summary ./cases/hello
 | `duration_ms`、`own_spent_ms`、`dep_spent_ms` | 時間(全体、自分のコード、依存。後ろの 2 つは全 worker の合計) |
 | `levels`、`largest_scc`、`largest_scc_deps`、`widest_level` | call graph の形。最大の再帰の塊の大きさが、時間の主な要因になる |
 | `budget_exhausted`、`func_timeouts`、`run_timeouts` | 仕事の上限、関数ごとの時間、全体の時間で止められた関数の数 |
+| `func_timeout_overshoot_ms`、`timeout_overshoot_ms` | 止まるまでに `-func-timeout`(1 回の解析)と `-timeout`(全体)を超えた時間。上限が守られたときは出ない。時計は仕事の途中で見るので、止まりは正確ではない |
 | `load_dependent` | `true` なら、時計で止まった関数があり、結果がマシンの負荷に依る |
 | `timed_out` | `-timeout` で止まった |
 | `summary_elems`、`summary_steps`、`largest_summary`、`largest_summary_elems` | 関数の要約の大きさ(時間とメモリがどこに行くか) |

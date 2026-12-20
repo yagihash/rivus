@@ -244,10 +244,12 @@ type Engine struct {
 	// function. Both are set before the run and not changed during it.
 	iterDumpDir string
 	iterDumps   map[*sg.Func]*iterDump
-	// writers lists, for each package variable, the functions that store to it.
+	// funcOvershoot is the longest time an analysis that -func-timeout stopped ran past the limit (stats.func_timeout_overshoot_ms).
+	funcOvershoot time.Duration
 	// deadline is when the whole run has to stop (zero: no limit).
 	deadline time.Time
-	writers  map[*sg.Value][]string
+	// writers lists, for each package variable, the functions that store to it.
+	writers map[*sg.Value][]string
 	// loadErrors are the problems the loading of the code had.
 	loadErrors  []ir.LoadError
 	skippedOnce sync.Once                // skippedBody indexes ir.FnSkipped once

@@ -3,6 +3,7 @@ package taint
 import (
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
@@ -232,6 +233,12 @@ type state struct {
 	exceeded  bool
 	// exceededBy says which limit stopped the analysis (degBudget, degFuncTimeout, degRunTimeout)
 	exceededBy uint8
+	// limit is when the clock stops this analysis (timeLimit says which one), looked at by outOfTime from inside one
+	// instruction; timeUp is set once it passed
+	limit     time.Time
+	timeLimit uint8
+	timeUp    bool
+	clock     uint32
 
 	// pstrong are the strong stores through a parameter's pointee, and dropSeed the places of the read being made that leave out
 	// the incoming symbolic element (strongparam.go)
