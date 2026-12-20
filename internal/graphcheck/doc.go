@@ -14,7 +14,7 @@
 //     through the call hops that came down from the caller earlier in the same path;
 //   - traced_in_calls: every function the analysis followed at a call of a function value is a candidate of that call in the
 //     graph (a function that the call only lists as "found" is not an edge);
-//   - flow_same_calls: the graph of "rivus index -taint" (the flow layer) and the one of "analyze -graph" have the same calls.
+//   - flow_same_calls: the graph of "rivus index -flow -db" (the flow layer) and the one of "analyze -graph" have the same calls.
 //     The structure-only index is allowed to differ from them (it says "not followed", not "no candidates"); two graphs with
 //     the flow layer are not;
 //   - structure_in_flow: a callee that the structure-only graph names at a call is a callee of the same call in the graph with the flow
