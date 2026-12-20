@@ -527,6 +527,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RIVUS_SELF_STATS_OUT: ${{ runner.temp }}/self-analysis/self-analysis.json
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: scripts/ci/test.sh self-check
       # main keeps the numbers: the pull requests read their base's from here (an artifact of the run of the commit)
       - name: Keep the self-analysis numbers
