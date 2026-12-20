@@ -729,7 +729,7 @@ jobs:
   # release stops the pull request first: a linked dependency with a copyleft or forbidden license (`go-licenses check`: restricted, reciprocal,
   # forbidden), or a module without a license file. A pull request runs it when the dependencies (go.mod, go.sum) or the build itself (the script, the
   # two workflows) changed (the filter `release`, a push to main too); a run by hand always runs it. The one change that this misses in
-  # a pull request: code that starts to import a package of a module that go.mod already has. The run on main finds it.
+  # a pull request or a push to main: code that starts to import a package of a module that go.mod already has. The release pull request of tagpr (where `release` is always true) finds it before the tag.
   release-build:
     needs: changes
     if: needs.changes.outputs.release == 'true'
