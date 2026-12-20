@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:rivus_dart/extract.dart';
 import 'package:test/test.dart';
 
-// Follow-ups of the review of the operators (#974): which operator is a call of a body of the program, and which stays an
+// Which operator is a call of a body of the program, and which stays an
 // instruction of its own (`binop`, `unop`).
 void main() {
   late Directory dir;

@@ -1,7 +1,7 @@
 import 'lib.dart';
 import '.generated/gen_hidden.dart';
 
-// The repro code of the issues that the daily review made (yagihash/rivus #27-#36).
+// Repro code of cases found by reading the extractor's output.
 
 // --- #27: a case that is not empty does not fall into the next one (Dart 3) -
 

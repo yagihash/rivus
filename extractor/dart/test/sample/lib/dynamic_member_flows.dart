@@ -1,6 +1,6 @@
 import 'lib.dart';
 
-// What a review of the extractor asked for (REVIEW-2026-11-19): the rest.
+// Cases that lost a flow without a trace: the rest.
 
 // --- DART-5: a member of a dynamic value ------------------------------------
 

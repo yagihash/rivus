@@ -5,10 +5,10 @@ import 'package:path/path.dart' as p;
 import 'package:rivus_dart/extract.dart';
 import 'package:test/test.dart';
 
-// The follow-ups of #884 and #896: a factory of a dependency that redirects, the `!=` pattern, and a mixin's `super` that no application resolves.
+// A factory of a dependency that redirects, the `!=` pattern, and a mixin's `super` that no application resolves.
 void main() {
   late Directory dir;
-  setUp(() => dir = Directory.systemTemp.createTempSync('rivus-dart-g12'));
+  setUp(() => dir = Directory.systemTemp.createTempSync('rivus-dart-factory-neq'));
   tearDown(() => dir.deleteSync(recursive: true));
 
   void write(String path, String text) {

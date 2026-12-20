@@ -15,7 +15,7 @@ sources:
     labels: [user_input]
 
   - kind: param
-    symbol: sample::review_flows::Api::handle
+    symbol: sample::drop_and_ffi_flows::Api::handle
     params: [1]
     labels: [user_input]
 

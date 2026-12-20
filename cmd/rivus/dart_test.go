@@ -66,11 +66,11 @@ func TestDartExtractor(t *testing.T) {
 	}
 	checkSampleFlows(t, stream, filepath.Join(extractor, "test", "sample", "rules.yaml"),
 		filepath.Join(extractor, "test", "sample"),
-		[]string{"lib/app.dart", "lib/web.dart", "lib/server.dart", "lib/patterns.dart", "lib/callbacks.dart", "lib/syntax.dart", "lib/grpc_flows.dart", "lib/review_try.dart", "lib/review_ctor.dart", "lib/review_misc.dart", "lib/gen_model.dart", "lib/gen_model.g.dart", "lib/review_issues.dart", "lib/cfg_flows.dart", "lib/.generated/gen_hidden.dart", "lib/src/build/command.dart"}, 97,
+		[]string{"lib/app.dart", "lib/web.dart", "lib/server.dart", "lib/patterns.dart", "lib/callbacks.dart", "lib/syntax.dart", "lib/grpc_flows.dart", "lib/exception_flows.dart", "lib/constructor_flows.dart", "lib/dynamic_member_flows.dart", "lib/gen_model.dart", "lib/gen_model.g.dart", "lib/switch_and_hidden_dir_cases.dart", "lib/cfg_flows.dart", "lib/.generated/gen_hidden.dart", "lib/src/build/command.dart"}, 97,
 		"dart/shelf", "dart/shelf_router", "dart/dart_frog", "dart/dio", "dart/gcp", "dart/github", "dart/googleapis_auth", "dart/grpc", "dart/sql", "dart/sqflite")
 
 	// What the extractor could not express is said in the IR, and the sample has nothing of the kind
-	// (REVIEW-2026-11-19: nothing is left out without a trace).
+	// (nothing is left out without a trace).
 	prog, err := ir.Read(bytes.NewReader(stream))
 	if err != nil {
 		t.Fatal(err)
@@ -288,7 +288,7 @@ func TestDartExtractorLeavesOutAFunctionThatFails(t *testing.T) {
 	words := strings.Fields(dart)
 	cmd := exec.Command(words[0], append(words[1:], "run", "bin/rivus_dart.dart", "test/sample")...)
 	cmd.Dir = extractor
-	cmd.Env = append(os.Environ(), "RIVUS_DART_FAIL_IN=review_issues.dart#hiddenDirectory")
+	cmd.Env = append(os.Environ(), "RIVUS_DART_FAIL_IN=switch_and_hidden_dir_cases.dart#hiddenDirectory")
 	stream, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("the extractor failed as a whole: %v", err)
@@ -299,13 +299,13 @@ func TestDartExtractorLeavesOutAFunctionThatFails(t *testing.T) {
 	}
 	var failed, others int
 	for _, f := range prog.Funcs {
-		if strings.HasSuffix(string(f.ID), "review_issues.dart#hiddenDirectory") {
+		if strings.HasSuffix(string(f.ID), "switch_and_hidden_dir_cases.dart#hiddenDirectory") {
 			t.Errorf("%s is in the stream", f.ID)
 		}
 		others++
 	}
 	for _, e := range prog.FnSkipped {
-		if strings.HasSuffix(e.Func, "review_issues.dart#hiddenDirectory") && strings.Contains(e.Why, "left out") {
+		if strings.HasSuffix(e.Func, "switch_and_hidden_dir_cases.dart#hiddenDirectory") && strings.Contains(e.Why, "left out") {
 			failed++
 			// one line, and no stack trace (it holds the paths of this machine)
 			if strings.ContainsAny(e.Why, "\n|") || strings.Contains(e.Why, "#0") {
@@ -317,7 +317,7 @@ func TestDartExtractorLeavesOutAFunctionThatFails(t *testing.T) {
 		t.Errorf("%d fn_skipped for the function that failed, want 1: %+v", failed, prog.FnSkipped)
 	}
 	for _, e := range prog.LoadErrors {
-		if strings.HasSuffix(e.Package, "review_issues.dart#hiddenDirectory") {
+		if strings.HasSuffix(e.Package, "switch_and_hidden_dir_cases.dart#hiddenDirectory") {
 			t.Errorf("the function is said as a load_error too: %+v", e)
 		}
 	}

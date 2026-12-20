@@ -13,7 +13,7 @@ import (
 
 // A construct that an extractor could not express leaves a trace in the
 // result: without it the analysis answers "not tainted" about code it did not
-// read (REVIEW-2026-11-19 CORE-1).
+// read.
 func TestUnsupportedInstructionIsRecorded(t *testing.T) {
 	f := &ir.Func{
 		ID:     "m#f",
@@ -56,8 +56,7 @@ func TestUnsupportedInstructionIsRecorded(t *testing.T) {
 	t.Errorf("no %s in %+v", KindUnsupported, res.Uncertainties)
 }
 
-// An access path that is cut at the depth k leaves a record (REVIEW-2026-11-19
-// CORE-4): the flag was set and never read.
+// An access path that is cut at the depth k leaves a record: the flag was set and never read.
 func TestCutAccessPathsAreRecorded(t *testing.T) {
 	prog := loadIR(t, testutil.Testdata(), "./cases/heap/...")
 	rules := testutil.Rules(t)

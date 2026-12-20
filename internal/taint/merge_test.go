@@ -9,7 +9,7 @@ import (
 )
 
 // The finding that stands for the sources of one flow is the best one to look
-// at first, not the shortest (REVIEW-2026-11-19 CORE-3): the shortest path is
+// at first, not the shortest: the shortest path is
 // often the one through a function value taken to reach every candidate.
 func TestMergedSourcesShowTheCleanestPath(t *testing.T) {
 	e := &Engine{sites: &sites.Result{ByID: map[string]*sites.Site{
