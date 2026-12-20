@@ -107,24 +107,54 @@ pc_pub "rel-ro" || die "the second run with CDPATH set failed"
 unset CDPATH
 chmod -R u+w "$t/w/rel-ro"
 chmod -R u+w "$t/ro"
-# the self-analysis part: a time over 187 s only warns; summary_elems over the limit fails
+# the self-analysis part: a time over 187 s only warns; summary_elems over the limit fails; against the base (a stub `go` that answers by the directory it runs in:
+# the base is extracted under self-base), more than 5% warns, more than 15% fails, unless summary_elems per function did not grow
 mkdir -p "$t/stub"
 cat >"$t/stub/go" <<'EOS'
 #!/usr/bin/env bash
-echo "    summary_elems=${STUB_ELEMS}"
+case $PWD in
+  *self-base*) elems=$STUB_BASE_ELEMS funcs=$STUB_BASE_FUNCS ;;
+  *) elems=$STUB_ELEMS funcs=$STUB_FUNCS ;;
+esac
+echo "    determinism_test.go:1: finished: passes=4 summary_elems=${elems}${funcs:+ functions=${funcs}}"
 echo "--- PASS: TestSelfAnalysisConverges (${STUB_SECS}s)"
 EOS
 chmod +x "$t/stub/go"
-self() { PATH="$t/stub:$PATH" STUB_SECS=$1 STUB_ELEMS=$2 pc -l go -p self "$t/o"; }
-self 124.90 100133 || die "a self-analysis within the limits failed: $(cat "$t/err")"
-self 467.00 100133 || die "a slow self-analysis failed (the time must only warn): $(cat "$t/err")"
+# self <secs> <elems> <funcs> <base elems> <base funcs>
+self() { PATH="$t/stub:$PATH" STUB_SECS=$1 STUB_ELEMS=$2 STUB_FUNCS=$3 STUB_BASE_ELEMS=$4 STUB_BASE_FUNCS=$5 pc -l go -p self "$t/o"; }
+self 124.90 100133 4000 100133 4000 || die "a self-analysis within the limits failed: $(cat "$t/err")"
+self 467.00 100133 4000 100133 4000 || die "a slow self-analysis failed (the time must only warn): $(cat "$t/err")"
 grep -q 'warning: 467.00 s is above 187 s' "$t/err" || die "the slow time was not warned about: $(cat "$t/err")"
-self 124.90 150201 && die "summary_elems over the limit passed"
+self 124.90 193001 4000 193001 4000 && die "summary_elems over the limit passed"
 grep -q 'summary_elems is over the limit' "$t/err" || die "the elems failure was not named: $(cat "$t/err")"
+self 80 154500 4074 154000 4070 || die "the same size failed: $(cat "$t/err")"
+grep -q 'per function' "$t/err" || die "the per function value was not printed: $(cat "$t/err")"
+grep -q 'warning: summary_elems grew' "$t/err" && die "a growth under 5% was warned about"
+self 80 107000 4000 100000 4000 || die "+7% failed (it must only warn): $(cat "$t/err")"
+grep -q 'warning: summary_elems grew 7.0%' "$t/err" || die "+7% was not warned about: $(cat "$t/err")"
+self 80 116000 4000 100000 4000 && die "+16% with the same functions passed"
+grep -q "user's approval is needed" "$t/err" || die "the +16% failure was not named: $(cat "$t/err")"
+self 80 115000 4000 100000 4000 || die "+15% failed (the failure is above 15%): $(cat "$t/err")"
+# the code grew, not the work for each function: +29% in summary_elems, +29% in functions
+self 80 129000 5160 100000 4000 || die "growth with the code failed: $(cat "$t/err")"
+grep -q 'not per function' "$t/err" || die "growth with the code was not told: $(cat "$t/err")"
+# more functions, and more for each one
+self 80 129000 4400 100000 4000 && die "+29% with a heavier function passed"
+# the base cannot say its functions: the ratio alone judges
+self 80 129000 4400 100000 "" && die "+29% with no base functions passed"
+# the base's numbers given by the caller are used as they are (no second test run)
+SELF_BASE_ELEMS=100000 SELF_BASE_FUNCS=4000 self 80 129000 5160 999999 1 || die "the given base was not used: $(cat "$t/err")"
 cat >"$t/w/scripts/ci/bench-flow.sh" <<'EOS'
 #!/usr/bin/env bash
 echo "flow langs=$BENCH_LANGS base=${BASE_SHA:-} out=$1" >>"$PRECHECK_LOG"
 EOS
+# the default parts: self runs for a diff under cmd/rivus, internal/packs, internal/model/builtin (and the ones it had), and not for another
+for f in cmd/rivus/x.go internal/packs/files/x.yaml internal/model/builtin/x.yaml internal/taint/x.go docs/x.go; do
+  mkdir -p "$t/w/$(dirname "$f")"; echo x >"$t/w/$f"
+  PATH="$t/stub:$PATH" STUB_SECS=1 STUB_ELEMS=1000 STUB_FUNCS=10 STUB_BASE_ELEMS=1000 STUB_BASE_FUNCS=10 pc -l go "$t/o" || die "the default parts failed for $f: $(cat "$t/err")"
+  case $f in docs/*) grep -q 'self-analysis:' "$t/err" && die "self ran for $f" ;; *) grep -q 'self-analysis:' "$t/err" || die "self did not run for $f" ;; esac
+  rm -f "$t/w/$f"
+done
 # -only: the cells and nothing else; flow per language; a cell CI does not measure, a mix with -l/-p/-d and a bad -t give 2
 pc -only go:async,rust:flow "$t/o" || die "-only failed: $(cat "$t/err")"
 [ "$(cat "$t/log")" = "combos lang=go dir=async out=$t/o/combos-go-async
