@@ -253,6 +253,8 @@ type snapshot struct {
 	// Verified is true when the key was made again from the current source (-C) and held against the file's.
 	Verified bool  `json:"verified"`
 	Fresh    *bool `json:"fresh,omitempty"`
+	// Stale is true when the answer was asked for with -stale of a file that is old: Reasons are the differences.
+	Stale bool `json:"stale,omitempty"`
 	// Reasons are the differences, when the file is stale.
 	Reasons []string `json:"stale_reasons,omitempty"`
 	Note    string   `json:"note,omitempty"`

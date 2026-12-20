@@ -21,7 +21,8 @@ rivus graph callees -C . --depth 2 cases/hello.Direct
 rivus graph path -C . --from cases/hello.Direct --to lib.Sink
 ```
 
-- ファイルは `-graph <file>` か、`-C` のキャッシュから読む(解析するディレクトリの中のファイルは読まない)。`-C` を付けると、保存した後にソースが変わったかを `snapshot.fresh` が言い、変わっていれば標準エラーに警告が出る(答えは古いソースのもの)。
+- ファイルは `-graph <file>` か、`-C` のキャッシュから読む(解析するディレクトリの中のファイルは読まない)。読むたびに、ファイルを作った入力(ソース、フラグ、ルール、rivus と IR と層の版)を今のものと比べる。比べる先は `-C`、無ければファイルが記録した dir(`-ir` で作ったファイルは記録した IR)。違えば答えず、差の一覧を標準エラーに出して終了コード 6 で終わる。古い答えでよければ `-stale` を付ける: 答えの `snapshot` に `stale: true` と `stale_reasons` が付く(答えは古い入力のもの)。疑わしいとき(dir が読めない、など)も古いとして扱う。`info` は断らず、`-C` を付けると `snapshot.fresh` で報告する。
+- `query -db`・`resolve -db` も同じ確かめをする。断るのは終了コード 6、`-stale` を付けると、結果に `stale: true` と `stale_reasons` が付く。
 - `info`: ファイルの中身、いつ、何から作ったか。
 - `callers <target>`、`callees <target>`: 呼ぶ側、呼ばれる側。`--depth N`、`--limit K`。`--refs` は、関数を値として持つ・渡す関係(`ref` の辺)も足す。組み込み(`len`、`append`)の呼び出しは省かれ、数が `omitted` に出る(`--include-builtin` で入れる)。
 - `path --from <target> | --from-entry --to <target>`: 最短から K 本。静的な呼び出しだけ、なければ動的、それもなければ候補が 20 を超える呼び出し(hub)、それもなければ参照を通る。参照を通る経路は `"relation": "calls+refs"`、`"certainty": "reference"` で、呼び出しではない。`searched` が、どこまで探したかを言う。

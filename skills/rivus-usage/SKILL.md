@@ -81,6 +81,7 @@ rivus graph callers -C . lib.Sink
 | 3 | Rust のプロジェクトしかないディレクトリで、読むかの確かめに no と答えた(何も読んでいない) |
 | 4 | 解析が終わらなかった(`-timeout` か上限に届いた)、または読めなかったパッケージがある(型エラーなど。`incomplete_reasons` の `unread_package:<パッケージ>:<種類>`)。結果は書かれていて、`summary.incomplete` と `summary.incomplete_reasons` が理由を言う。部分の結果として読む |
 | 5 | `query -db`・`resolve -db` を、流れの層が無い DB(`rivus index -db` だけで作ったもの)にした。「finding が無い」ではなく、答えられない。標準エラーの案内のとおり `rivus index -flow -db` で作り直す |
+| 6 | `graph`・`query -db`・`resolve -db` を、今の入力と違う入力から作った DB にした(古い DB)。答えない。標準エラーの差の一覧を見て、`rivus index -db`(`-flow` つきなら同じ)で作り直す。古い答えでよければ `-stale` を付けると、`stale: true` と `stale_reasons` を付けて答える |
 | 10 | skill と rivus の版が合わない(`skill check`) |
 | 11 | 確かめられない(`skill check`) |
 | 130 | 中断された |

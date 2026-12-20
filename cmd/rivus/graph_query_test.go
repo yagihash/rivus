@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,8 +17,10 @@ type queryOut struct {
 	Schema   string `json:"schema"`
 	Relation string `json:"relation"`
 	Snapshot struct {
-		Verified bool  `json:"verified"`
-		Fresh    *bool `json:"fresh"`
+		Verified bool     `json:"verified"`
+		Fresh    *bool    `json:"fresh"`
+		Stale    bool     `json:"stale"`
+		Reasons  []string `json:"stale_reasons"`
 	} `json:"snapshot"`
 	Query struct {
 		Op    string `json:"op"`
@@ -89,8 +92,8 @@ func TestGraphCallersCalleesPathOfGoCode(t *testing.T) {
 	if !strings.Contains(strings.Join(from, " "), "example.com/app.main:static") || !strings.Contains(strings.Join(from, " "), "example.com/app.apply:value") {
 		t.Errorf("%v", from)
 	}
-	if q.Snapshot.Verified || q.Snapshot.Fresh != nil {
-		t.Errorf("without -C the match is not checked: %+v", q.Snapshot)
+	if !q.Snapshot.Verified || q.Snapshot.Fresh == nil || !*q.Snapshot.Fresh || q.Snapshot.Stale {
+		t.Errorf("without -C the match is checked against the directory the file recorded: %+v", q.Snapshot)
 	}
 	for _, e := range q.Edges {
 		if e.Kind == "value" && e.Candidates == 0 {
@@ -163,8 +166,8 @@ func runFail(t *testing.T, dir string, args ...string) string {
 	return string(out)
 }
 
-// With -C the file is held against the source, and a stale one is said so in the answer.
-func TestGraphQueryWarnsWhenTheFileIsStale(t *testing.T) {
+// The file is held against the source at every read: an old one is refused, and answered only with -stale, marked.
+func TestGraphQueryRefusesWhenTheFileIsStale(t *testing.T) {
 	t.Parallel()
 	app, _ := graphProject(t)
 	run := func(args ...string) []byte { return runIn(t, binary, app, nil, args...) }
@@ -173,19 +176,27 @@ func TestGraphQueryWarnsWhenTheFileIsStale(t *testing.T) {
 	if err := json.Unmarshal(run("graph", "callers", "-C", app, "example.com/dep.Double"), &q); err != nil {
 		t.Fatal(err)
 	}
-	if !q.Snapshot.Verified || q.Snapshot.Fresh == nil || !*q.Snapshot.Fresh || len(q.Warnings) != 0 {
+	if !q.Snapshot.Verified || q.Snapshot.Fresh == nil || !*q.Snapshot.Fresh || q.Snapshot.Stale || len(q.Warnings) != 0 {
 		t.Fatalf("an unchanged tree: %+v %v", q.Snapshot, q.Warnings)
 	}
 	edit(t, filepath.Join(app, "main.go"), func(s string) string { return s + "\nfunc extra() {}\n" })()
+	cmd := exec.Command(binary, "graph", "callers", "-C", app, "example.com/dep.Double")
+	cmd.Stdin = noInput()
+	cmd.Dir = app
+	out, err := cmd.CombinedOutput()
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) || ee.ExitCode() != exitStale || !strings.Contains(string(out), "file changed: main.go") || !strings.Contains(string(out), "-stale") {
+		t.Fatalf("a changed tree is refused with the differences and the way out: %v\n%s", err, out)
+	}
 	q = queryOut{}
-	if err := json.Unmarshal(run("graph", "callers", "-C", app, "example.com/dep.Double"), &q); err != nil {
+	if err := json.Unmarshal(run("graph", "callers", "-stale", "-C", app, "example.com/dep.Double"), &q); err != nil {
 		t.Fatal(err)
 	}
-	if !q.Snapshot.Verified || q.Snapshot.Fresh == nil || *q.Snapshot.Fresh || len(q.Warnings) == 0 || !strings.Contains(q.Warnings[0], "stale") {
-		t.Errorf("a changed tree is said to be stale: %+v %v", q.Snapshot, q.Warnings)
+	if !q.Snapshot.Stale || q.Snapshot.Fresh == nil || *q.Snapshot.Fresh || len(q.Snapshot.Reasons) == 0 || len(q.Warnings) == 0 || !strings.Contains(q.Warnings[0], "stale") {
+		t.Errorf("-stale answers, marked: %+v %v", q.Snapshot, q.Warnings)
 	}
 	if len(q.Edges) == 0 {
-		t.Errorf("the answer is still given")
+		t.Errorf("the answer is given")
 	}
 }
 

@@ -16,6 +16,7 @@ import (
 type queryCmd struct {
 	o                                     analyzeOpts
 	sink, source, site, index, db, detail *string
+	stale                                 *bool
 }
 
 func queryFlags(fs *flag.FlagSet) *queryCmd {
@@ -27,6 +28,7 @@ func queryFlags(fs *flag.FlagSet) *queryCmd {
 	c.index = fs.String("index", "", "answer from a saved index instead of analysing the source")
 	c.db = fs.String("db", "", "answer from a graph file with the flow layer (written by `index -flow` or `analyze -db`) instead of analysing the source")
 	c.detail = fs.String("detail", report.DetailSnippet, "level of detail: "+orList(report.DetailLevels, false))
+	c.stale = registerStale(fs)
 	usual(fs, "sink", "source", "site", "index", "db", "detail")
 	kind(fs, "file", "index", "db")
 	kind(fs, "enum:detail", "detail")
@@ -50,7 +52,7 @@ func runQuery(args []string) error {
 	}
 	var rep *report.Report
 	var err error
-	var queryNotes []string
+	var queryNotes, staleReasons []string
 	saved, via := *index != "" || *db != "", "-index"
 	if *db != "" {
 		via = "-db"
@@ -62,7 +64,10 @@ func runQuery(args []string) error {
 		// The saved result is the answer's source: nothing is analysed, so the flags
 		// that steer an analysis, and the packages, have no effect. They are
 		// refused rather than ignored.
-		own := map[string]bool{"sink": true, "source": true, "site": true, "index": true, "db": true, "detail": true}
+		own := map[string]bool{"sink": true, "source": true, "site": true, "index": true, "db": true, "detail": true, "stale": true}
+		if *db != "" {
+			own["C"] = true // where the source is, to hold the file against
+		}
 		var ignored []string
 		fs.Visit(func(f *flag.Flag) {
 			if !own[f.Name] {
@@ -74,10 +79,19 @@ func runQuery(args []string) error {
 		}
 		if *db != "" {
 			rep, err = reportFromDB(*db)
+			if err == nil {
+				staleReasons, err = checkDBFresh(fs, o, *db, *c.stale)
+			}
 		} else {
+			if *c.stale {
+				return fmt.Errorf("query -stale is for -db: an index (-index) is not held against the source")
+			}
 			rep, err = report.Load(*index)
 		}
 	} else {
+		if *c.stale {
+			return fmt.Errorf("query -stale is for -db")
+		}
 		var reused []string
 		if q.Sink != "" {
 			o.onRules = func(r *model.Rules) { reused = mergeSorted(reused, dropShadowedQuerySink(r)) }
@@ -96,6 +110,9 @@ func runQuery(args []string) error {
 		return err
 	}
 	res.Notes = append(res.Notes, queryNotes...)
+	if len(staleReasons) > 0 {
+		res.Stale, res.StaleReasons = true, staleReasons
+	}
 	if saved && len(res.Matched) == 0 && (q.Sink != "" || q.Source != "") {
 		res.Notes = append(res.Notes, "the index holds no site of this symbol: an index answers only for the symbols that its rules name, "+
 			"so this is not \"nothing reaches it\". Query the source (without "+via+"), or index again with a rule for the symbol")
@@ -140,6 +157,7 @@ func adHocRules(q report.Query) []*model.RuleSet {
 type resolveCmd struct {
 	o                    analyzeOpts
 	bookmarks, index, db *string
+	stale                *bool
 }
 
 func resolveFlags(fs *flag.FlagSet) *resolveCmd {
@@ -148,6 +166,7 @@ func resolveFlags(fs *flag.FlagSet) *resolveCmd {
 	c.bookmarks = fs.String("bookmarks", "", "file with the bookmarks: sites or findings as rivus printed them (- for stdin)")
 	c.index = fs.String("index", "", "resolve against a saved index of the current code instead of analysing the source")
 	c.db = fs.String("db", "", "resolve against a graph file with the flow layer (written by `index -flow` or `analyze -db`) of the current code instead of analysing the source")
+	c.stale = registerStale(fs)
 	usual(fs, "bookmarks", "index", "db")
 	kind(fs, "file", "bookmarks", "index", "db")
 	return c
@@ -172,8 +191,15 @@ func runResolve(args []string) error {
 	}
 	var rep *report.Report
 	saved := *index != "" || *db != ""
+	var staleReasons []string
+	if *c.stale && *db == "" {
+		return fmt.Errorf("resolve -stale is for -db")
+	}
 	if *db != "" {
 		rep, err = reportFromDB(*db)
+		if err == nil {
+			staleReasons, err = checkDBFresh(fs, o, *db, *c.stale)
+		}
 	} else if *index != "" {
 		rep, err = report.Load(*index)
 	} else {
@@ -182,7 +208,11 @@ func runResolve(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := writeJSON(os.Stdout, rep.Resolve(bms)); err != nil {
+	res := rep.Resolve(bms)
+	if len(staleReasons) > 0 {
+		res.Stale, res.StaleReasons = true, staleReasons
+	}
+	if err := writeJSON(os.Stdout, res); err != nil {
 		return err
 	}
 	if saved {

@@ -93,7 +93,7 @@ type graphQueryCmd struct {
 	o                               analyzeOpts
 	graph, site, from, to           *string
 	depth, limit                    *int
-	builtin, pretty, refs           *bool
+	builtin, pretty, refs, stale    *bool
 	hubs, fromEntry, noRefs         *bool
 	avoid, avoidCall, via, onlyImpl listFlag
 }
@@ -102,6 +102,7 @@ func graphQueryFlags(fs *flag.FlagSet, op string) *graphQueryCmd {
 	c := &graphQueryCmd{}
 	c.o.register(fs)
 	c.graph = fs.String("graph", "", "the graph file (default: the cache of -C)")
+	c.stale = registerStale(fs)
 	c.depth = fs.Int("depth", 0, fmt.Sprintf("callers, callees: how many calls deep (default %d, at most %d)", graphq.DefaultDepth, graphq.MaxDepth))
 	c.limit = fs.Int("limit", 0, fmt.Sprintf("callers, callees, impls, dispatchers: the most edges, implementations or call sites listed (default %d); path: the most paths (default %d)", graphq.DefaultLimit, graphq.DefaultPaths))
 	c.builtin = fs.Bool("include-builtin", false, "keep the calls of builtins (len, append...), which are left out")
@@ -182,20 +183,15 @@ func runGraphQuery(op string, args []string) error {
 	}
 	snap := snapshot{SourceHash: info.SourceHash, CreatedAt: info.CreatedAt, RivusVersion: info.RivusVersion}
 	var warnings []string
-	if !o.dirSet {
-		snap.Note = "not checked against the current source: pass -C <dir> to make the key again from it"
-	} else {
-		adoptStoredFlags(fs, info.Flags)
-		if err := verifySnapshot(db, path, o, storedPatterns(info.Flags), &snap); err != nil {
-			return err
+	if err := checkGraphFresh(fs, db, path, o, info, *c.stale, &snap); err != nil {
+		return err
+	}
+	if snap.Stale {
+		w := "the graph file is stale: it was made from other source or settings, and the answer describes that"
+		if len(snap.Reasons) > 0 {
+			w += " (" + snap.Reasons[0] + ")"
 		}
-		if snap.Fresh != nil && !*snap.Fresh {
-			w := "the graph file is stale: it was made from other source or settings, and the answer describes that"
-			if len(snap.Reasons) > 0 {
-				w += " (" + snap.Reasons[0] + ")"
-			}
-			warnings = append(warnings, w+"; make it again with \"rivus index\"")
-		}
+		warnings = append(warnings, w+"; make it again with \"rivus index\"")
 	}
 
 	eng := graphq.New(db)

@@ -52,6 +52,10 @@ type QueryResult struct {
 	// Notes say what the answer does not tell, when it could be mistaken for
 	// more.
 	Notes []string `json:"notes,omitempty"`
+	// Stale and StaleReasons are set when the answer comes from a graph file that was made from other input than there is now
+	// (it was asked for with -stale): the answer describes the old input.
+	Stale        bool     `json:"stale,omitempty"`
+	StaleReasons []string `json:"stale_reasons,omitempty"`
 }
 
 // Validate checks that the query asks exactly one question.
