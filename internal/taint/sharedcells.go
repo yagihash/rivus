@@ -1,6 +1,8 @@
 package taint
 
 import (
+	"strconv"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
@@ -25,6 +27,26 @@ func (s *state) sharedCellOf(in *sg.Instr) (Loc, bool) {
 		return Loc{}, false
 	}
 	return Loc{own(src.Instr.Dsts[0]), sharedCellPath}, true
+}
+
+// sharedResultCell is the common cell of a result of a call that gives several results (Go: `io.Pipe()` gives
+// `(*PipeReader, *PipeWriter)`, the two ends of one pipe). A model's shared_fields numbers the results the way it numbers the
+// fields of a tuple, so the results it names hold the one cell that the first result owns: what is written through one is
+// read through the others, and a second call has a cell of its own.
+func (s *state) sharedResultCell(in *sg.Instr, v *sg.Value) (Loc, bool) {
+	if len(s.eng.sharedFields) == 0 || in.Op != ir.OpCall || len(in.Dsts) < 2 || in.Callee == nil {
+		return Loc{}, false
+	}
+	shared := s.eng.sharedFields[in.Callee.Symbol]
+	if len(shared) == 0 {
+		return Loc{}, false
+	}
+	for i, d := range in.Dsts {
+		if d == v && shared[strconv.Itoa(i)] {
+			return Loc{own(in.Dsts[0]), sharedCellPath}, true
+		}
+	}
+	return Loc{}, false
 }
 
 // sharedCellsStoredIn are the common cells of what is stored in the variable v (an alloc): the end of a channel that

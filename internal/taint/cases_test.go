@@ -867,3 +867,5 @@ func TestConfigReadsAreModels(t *testing.T) {
 		}
 	}
 }
+
+func TestIOPipeWriterReachesReader(t *testing.T) { checkCase(t, "iopipe") }

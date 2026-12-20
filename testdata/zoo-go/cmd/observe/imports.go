@@ -110,6 +110,7 @@ import (
 	_ "zoo/cells/state/global_field"
 	_ "zoo/cells/state/global_struct_copy"
 	_ "zoo/cells/state/handler_then_reader"
+	_ "zoo/cells/state/io_pipe"
 	_ "zoo/cells/state/receiver_field_across_entries"
 	_ "zoo/cells/state/save_restore"
 )

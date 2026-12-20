@@ -71,6 +71,7 @@ type Propagator struct {
 	// through one is read through the others. The two ends of a channel are the case (`std::sync::mpsc::channel()`
 	// gives `(Sender, Receiver)`: what a Sender sends, the Receiver receives). Said by position and not by type, so
 	// that every channel made by the call is one queue of its own and two calls are never mixed.
+	// A call with several results (Go: `io.Pipe()` gives `(*PipeReader, *PipeWriter)`) numbers them the same way.
 	SharedFields []int `yaml:"shared_fields"`
 	// Boundary marks a call that moves data between the code and a store that
 	// rivus does not follow (a database, a cache): "stored_data". The call is
