@@ -70,11 +70,21 @@ func (s *state) analyze() {
 				}
 			}
 		}
+		if s.timeUp {
+			// the clock stopped the work inside the last instruction (outOfTime): the summaries it applied are partial, so this is not a
+			// result that reached its fixed point
+			s.exceeded, s.exceededBy = true, timeLimit
+			return
+		}
 		if !s.changed {
 			s.unboundCaptures()
 			s.unfilledReads()
 			return
 		}
+	}
+	if s.timeUp {
+		s.exceeded, s.exceededBy = true, timeLimit
+		return
 	}
 	s.eng.noteNotConverged(s.fn)
 	s.unboundCaptures()

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
@@ -51,5 +52,32 @@ func TestTimeoutOvershootIsSaid(t *testing.T) {
 	o = DefaultOptions()
 	if s := prog.engine(st, rules, o).Run().Stats; s.TimeoutOvershootMilli != 0 || s.FuncTimeoutOvershootMilli != 0 {
 		t.Errorf("a run with no limit reached says an overshoot: %+v", s)
+	}
+}
+
+// A clock that stopped the work inside the last instruction of a pass is a stop, not a function that reached its fixed point: analyze
+// says exceeded (func_timeouts, the notes), and funcspec and resultseed do not take the partial result as a whole one.
+func TestAnalyzeSaysExceededWhenTheClockStoppedTheLastInstruction(t *testing.T) {
+	prog := loadIR(t, testutil.Testdata(), "./cases/inter/...")
+	rules := testutil.Rules(t)
+	e := prog.engine(prog.sites(rules), rules, DefaultOptions())
+	e.Run()
+	var fn *sg.Func
+	for _, f := range prog.sg.Funcs {
+		if len(f.Blocks) > 0 {
+			fn = f
+			break
+		}
+	}
+	if fn == nil {
+		t.Fatal("no function with a body")
+	}
+	empty := *fn
+	empty.Blocks = nil // nothing to transfer: the pass ends at once with the clock already up, as if the last instruction had set it
+	s := e.newState(&empty)
+	s.timeUp = true
+	s.analyze()
+	if !s.exceeded || s.exceededBy != degFuncTimeout {
+		t.Errorf("exceeded = %v, by %d: a pass that ended on the clock was taken as a finished one", s.exceeded, s.exceededBy)
 	}
 }
