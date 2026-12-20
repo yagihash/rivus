@@ -72,7 +72,9 @@ type state struct {
 
 	cells map[Root]map[string]Set
 	// expBuf is the room that expandBuf cuts the results of one application of a summary from
-	expBuf  []expanded
+	expBuf []expanded
+	// seenMap is the map of the set that expandParam uses for a large expansion, kept to be emptied and used again
+	seenMap map[Elem]int
 	changed bool
 
 	// limited are the parameters whose value this function calls through a call that is over the candidate limit

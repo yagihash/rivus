@@ -60,11 +60,29 @@ type elemSeen struct {
 
 const elemSeenList = 16
 
-func newElemSeen(total int) *elemSeen {
-	if total > elemSeenList {
-		return &elemSeen{m: make(map[Elem]int, total)}
+// elemSeenKeep is the largest map that is kept for the next expansion: clearing a map costs what it grew to, so one that
+// a large expansion made is let go.
+const elemSeenKeep = 4096
+
+// newElemSeen makes the set for total elements. The map of a large one is the state's own, emptied here and used again by
+// the next expansion (release gives it back); an expansion does not start another before it is done.
+func (s *state) newElemSeen(total int) *elemSeen {
+	if total <= elemSeenList {
+		return &elemSeen{}
 	}
-	return &elemSeen{}
+	if s.seenMap == nil {
+		s.seenMap = make(map[Elem]int, total)
+	} else {
+		clear(s.seenMap)
+	}
+	return &elemSeen{m: s.seenMap}
+}
+
+// release lets go of the map that newElemSeen lent when it grew too large to keep.
+func (s *state) releaseElemSeen(q *elemSeen) {
+	if q.m != nil && len(q.m) > elemSeenKeep {
+		s.seenMap = nil
+	}
 }
 
 // at is the place of the element in the expansion, or -1.
@@ -152,7 +170,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 	out := s.expandBuf(total)
 	// The same element found in several cells is one element: the first
 	// reason stays (a cell keeps the first reason an element got into it).
-	seen := newElemSeen(total)
+	seen := s.newElemSeen(total)
 	for fi, found := range founds {
 		for i := range found {
 			f := &found[i]
@@ -179,6 +197,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 			}
 		}
 	}
+	s.releaseElemSeen(seen)
 	return out
 }
 
