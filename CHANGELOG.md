@@ -1,5 +1,96 @@
 # Changelog
 
+## [v0.3.0](https://github.com/yagihash/rivus/compare/v0.2.1...v0.3.0) - 2026-12-20
+
+### Features
+- feat(callgraph): 文脈ごとに解いた呼び先を辺にする(calls の記録値は、見えるようになった分だけ動く。G33 手順 3、PR 2/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1629
+- test(graphcheck): 構造の層の呼び先は流れの層にもある(structure_in_flow)を不変条件に足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1641
+- feat(packs): pack を manifest でなく読んだプログラムの使用から選ぶ(検出が増える側) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1658
+- feat(packs): summary.packs に使われた場所・入らなかった pack と理由・読み方を足す(欄の追加のみ) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1679
+- feat(dart): rivus-bench v0.54.0 に上げ、field に持った generator・Stream を回す側に辺を出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1684
+- feat(graphdb): schema 6: 辺の層と根拠(layer・basis・basis_ref)と meta の追加キー(G33 手順 6 A1) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1705
+- feat(graphdb): 流れの層に finding の値・パス・fingerprint・run の状態を持たせる(schema 7)(PR 1/6) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1726
+- feat(graphdb): 流れの層に site の snippet・fingerprint と other_sources を持たせる(PR 2/6) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1727
+- feat(graphdb): 流れの層に step の snippet と全ての note を持たせる(PR 3/6) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1728
+- feat(graphdb): 流れの層に model と shared_state を持たせる(PR 4/6) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1729
+- feat(graphdb): 流れの層に conditional_nodes を持たせる(PR 5/6) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1730
+- feat(query): query -db で DB から finding を引く(PR 6/6) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1731
+- feat(model): Go 標準パッケージの流れと pure の行を取り込む(1/3 文字列系) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1722
+- feat(model): Go 標準パッケージの流れと pure の行を取り込む(2/3 ネットワーク系) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1723
+- feat(model): Go 標準パッケージの流れと pure の行を取り込む(3/3 os・time・crypto ほか) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1724
+- feat(model): Go の標準パッケージの sink の行をそろえる(ファイル・接続・ReverseProxy、finding の数が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1738
+- feat(graph): DB の古さを確かめ、既定は断り -stale で印つきに答える(既定の振る舞いが変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1737
+### Bug Fixes
+- fix(graphcheck): 依存先の中の呼びも読み、bench-drift が違反の一覧を残す(出力は変えない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1663
+- fix(taint): payload_read_empty の注を読んだ Option の持ち主の下の汚れに絞る(注が減る、検出は不変) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1666
+- fix(dart): 自作 Iterable・Iterator の for-in で流れが消えるのを直す(検出が増える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1667
+- fix(go): Set 後の WriteHeader で xss の sink の条件を外さない(検出を変える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1671
+- fix(graphcheck): 経路の hop を step の言う callee で見て、その先が次の step までつながることも確かめる(出力は変えない) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1670
+- fix(dart): async* の辺を await for の await と yield* の位置にそろえる(1/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1674
+- fix(dart): generator を回す consumer の呼びに辺を付ける(2/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1675
+- fix(dart): 構造だけの index で未知の loop に「追っていない」を付ける(3/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1676
+- fix(taint): 要約の適用の途中でも時計を見て、-func-timeout と -timeout の超過を出力で言う(KI-52) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1680
+- fix(taint): 本体を置き換えたライブラリの関数を値で渡したとき、その関数の行を当てる(検出結果が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1677
+- fix(go): atomic.Pointer の Store/Load で流れが注なしで消えるのを直し、atomic.Value・sync.Pool のモデルを足す(検出が増える) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1685
+- fix(graph): 経路の steps を実際の呼びの順にし、testdata の Go の hop_is_edge を 0 にする(経路の steps が変わる・検出は同じ) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1699
+- fix(taint): 2回目の解析が時計で止まったことを stats に数える by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1698
+- fix(model): config_reads の行を呼び出しのモデルとして数える(unmodeled_library_call が減り、env・フラグの結果の finding が減りうる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1706
+### Other changes
+- fix(cli): パターンの後ろのフラグの誤りの文言をコマンドに合わせ、-- の後ろの扱いをそろえる(#1653 の follow-up) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1660
+- Remove cicd-sensor/cicd-sensor-action by @yagihash in https://github.com/yagihash/rivus/pull/1665
+- ci: ゲートジョブ（changes、ci-ok）の runner を PUMI_SMALL_RUNNER で切り替えられるようにする by @yagihash in https://github.com/yagihash/rivus/pull/1669
+- test(bench): calls の extra を構造層と流れの層に分けて数え、原因別の固定ケースを置く by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1668
+- fix(dart): yield* で渡す sync* の呼びの経路 hop を、本体を回すループの位置に付け替える(G33 手順 4 の PR 5) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1664
+- chore(precheck): 自己解析を base との比で見張り、対象に packs・モデル・cmd/rivus を足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1678
+- fix(taint): パッケージ変数の閉包を別の関数から呼び、捕まえた変数に書く流れが出る(検出が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1673
+- ci: 自己解析を PR の CI で測り、base との比で見張る by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1681
+- ci: 解析を変える PR の CI でも combos を測る(precheck を必須から外す) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1682
+- chore(precheck): 手元の bench はマシン全体で 1 本ずつ、コア数に上限 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1683
+- feat(callgraph): Stream.listen の登録を ref の辺で出し、sync な StreamController の add に流れの層の辺を足す(G33 手順 4 PR 3、minor) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1672
+- chore(debt): 特例の台帳の範囲に internal/graphdb と cmd/rivus を足し、consumers と analyze_handedon を特例の部品にする by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1687
+- fix(cli): alignHandedOn は outer の return で終わる範囲だけ省き、hop は呼びごとのループに付ける by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1686
+- ci: 自己解析の見張りが base なしで黙って外れるのと、言語が空でも combos を走らせるのを直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1690
+- ci: 自己解析の承認を PR ごとのファイルに移す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1691
+- test(bench): programs の extra_context 消失と counts() の切り捨てを直し、drift に structure_in_flow を明示 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1692
+- fix(taint): 本体の無い関数値の写しで、calls の行ごとに結果を分け、書き込みを写す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1689
+- chore: CLAUDE.md を CI の事実だけにし、precheck を rivus から消す (PR 1/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1694
+- chore: コメントのゴール・PR の番号と決めた日付を、なぜの説明に書き換える (PR 2/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1695
+- chore: 進め方の言葉で付けたテスト・サンプルの名前を、中身の名前にする (PR 3/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1696
+- ci: コメントのゴール・タスクの番号と決めた日付を見つける検査を足す (PR 4/4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1697
+- fix(packs): manifest と member の symlink を -C の内側で確かめ、外へ出る members を deps_unread に出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1693
+- feat(callgraph): Go でも、エンジンが解いた closure の callee を流れの層の辺として足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1688
+- chore(renovate): drop the rules now in the shared preset by @yagihash in https://github.com/yagihash/rivus/pull/1701
+- test: Rust の extern crate の別名の固定ケースと、graph の hint が依存の呼びを数えないことのテスト by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1703
+- fix(rules): dart_frog の siblings の follow-up(int.parse のケース、ラベル順に依らない重複判定、pattern の読み込み時の型) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1702
+- fix(rust): catch_unwind の model と AssertUnwindSafe の読みを足し、combos の try の uncertain_miss 66 行を match にする(検出結果が変わる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1700
+- perf(taint): walkChain の seen をスタックに置く(検出と仕事量は同じ) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1704
+- fix(cli): -no-deps が読む範囲はパターンだと、ヘルプと skill に書く(KI-56) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1707
+- feat(graphdb): findings・finding_steps・uncertainties のテーブルと書き出し(G33 手順 6 A2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1708
+- fix(graphcheck): registeredBy が graph callees --refs の失敗を捨てないようにし、流れの層のない graph の implicit_callee_unknown を確かめる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1710
+- fix(graphdb): field の getter・setter の呼びによる見逃しと reached の nil の確かめ(Dart の calls が増えうる) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1709
+- fix(taint): 本体の無い関数値の写しで、呼ぶ前から operand にあった流れまで宛先に写さない by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1711
+- feat(graphdb): DB の作り直しを一時ファイル+rename にし、中身を決まった順に(G33 手順 6 A3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1712
+- fix(packs): deps_unread の名前を印字できる形に、go.work の replace を deps_unread に by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1713
+- refactor(taint): call かどうかを step の種類で決め、trace が lead も返す形にまとめる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1715
+- fix(taint): 2 回目の解析が時計で止まった関数にも uncertainty を出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1714
+- feat(index): index -flow -db が findings も書く(JSON の index は残す)(G33 手順 6 A4) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1717
+- perf(taint): collectIdx の割り当てを減らす by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1718
+- refactor(benchcmp): calls の baseline の has* の組を 1 つの型にし、作れない状態を無くす by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1716
+- docs+ci: self-check の注記に base の後の main の変更を書き、CLAUDE.md を今の形に合わせる by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1719
+- test(bench): TestScaleSynth の量をログと job summary に出す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1721
+- chore: 進め方の番号の見出しとファイル名を直す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1720
+- test(rust): extern crate の別名のもとで、型引数つきの impl メソッド名が見逃されないことを固定する by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1725
+- feat(taint): io.Pipe の書き手から読み手への流れを追う by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1732
+- perf(taint): newElemSeen の map を再利用する by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1733
+- feat(resolve): resolve -db で DB から引く(G33 手順 6 B2) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1734
+- feat(query): 流れの層が無い DB に流れの問いをしたら、案内つきで断る by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1736
+- chore(lint): internal/taint と internal/valuecalls を staticcheck の対象に戻す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1735
+- feat(model): flag.Args・flag.Float64・flag.Uint を config_reads に足す by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1739
+- fix(model): Go の標準パッケージのエスケープ関数の sanitizer を、効く文脈と効かない文脈で書き直す(JSEscapeString ほか、注が付く) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1740
+- refactor(graphcheck): ずれの検査の流れの層を index -flow -db で作る(G33 手順 6 E1) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1742
+- docs(skill): DB の作り方・引き方(index -flow -db、analyze -db、query -db、resolve -db)を skill に書く by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1743
+- refactor(ci): scripts と CI を JSON の index から DB に移す(G33 手順 6 E1) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1741
+
 ## [v0.2.1](https://github.com/yagihash/rivus/compare/v0.2.0...v0.2.1) - 2026-12-19
 
 ### Features
