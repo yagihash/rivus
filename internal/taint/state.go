@@ -180,8 +180,7 @@ type state struct {
 	sortedPaths  map[Root]cachedPaths
 	collectMemo  map[Loc][]found // active during one summary application
 	collectCache map[Loc]cachedCollect
-	traceMemo    map[ref]*rope
-	leadMemo     map[ref]*rope // traceLead
+	traceMemo    map[ref]traced
 	guardMemo    map[ref]guardAnswer
 	cutCache     map[string]cutPath
 	// guarded is set once any hop of this analysis has been given guards: until then no chain has any, and guardsOfChain

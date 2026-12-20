@@ -201,7 +201,8 @@ type Step struct {
 	// with -pass-stats; the findings are the same.
 	Flat string `json:"flat,omitempty"`
 
-	pos ir.Pos
+	pos  ir.Pos
+	kind stepKind
 }
 
 // SiteRef identifies a site in a finding.

@@ -37,6 +37,7 @@ type why struct {
 	// flat: the hop is the application of a result or a parameter output of a summary that did not keep the shape of what it read (OutElem.KeepShape):
 	// what the element is at is not where the caller's cells had it (copiedOnly)
 	flat  flatCause
+	kind  stepKind // what the step of this hop is (stepsOf)
 	from  *ref
 	steps *rope // steps taken inside a callee, spliced in from its summary
 	// rare holds what few hops have (the notes, the model, the guards): a hop
@@ -96,6 +97,13 @@ func (w *why) guards() []Guard {
 // into the cell of the parameter by seedParam), not something the function did.
 func (w *why) isParamSeed() bool {
 	return w != nil && w.from == nil && strings.HasPrefix(w.desc, "source: parameter ")
+}
+
+// setLead puts the steps of the writer of a global variable before the call of the hop (nil: none).
+func (w *why) setLead(lead *rope) {
+	if lead != nil {
+		w.mk().lead = lead
+	}
 }
 
 func (w *why) unguarded() bool { return w.rare != nil && w.rare.unguarded }
@@ -198,6 +206,17 @@ func (s *state) whyFn(in *sg.Instr, kind string) func(f found) *why {
 	}
 }
 
+// whyCall is whyFn for the hop of a call of sym that the program does not read the body of (a model, or a function value that
+// stands for one): it is a call, as the hops of applySummary are.
+func (s *state) whyCall(in *sg.Instr, sym string) func(f found) *why {
+	base := s.whyFn(in, "call "+sym)
+	return func(f found) *why {
+		w := base(f)
+		w.kind = stepCall
+		return w
+	}
+}
+
 // whyGuarded is whyFn with guards.
 func (s *state) whyGuarded(in *sg.Instr, kind string, gs []Guard) func(f found) *why {
 	base := s.whyFn(in, kind)
@@ -227,7 +246,9 @@ func (s *state) origin(pos ir.Pos, kind string) *why {
 func (s *state) stepsOf(w *why) *rope {
 	var out *rope
 	if w.desc != "" && !skipStep(w.desc) {
-		out = leaf(newRec(s.eng.funcID(w.fn), w.desc, w.pos, w.model(), w.notes()))
+		rec := newRec(s.eng.funcID(w.fn), w.desc, w.pos, w.model(), w.notes())
+		rec.kind = w.kind
+		out = leaf(rec)
 	} else if len(w.notes()) > 0 {
 		out = leaf(newRec(s.eng.funcID(w.fn), w.desc, w.pos, nil, w.notes()))
 	}

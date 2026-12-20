@@ -97,7 +97,7 @@ func TestStepRecRoundTrip(t *testing.T) {
 	if leaf(newRec("", "", cpos{}, nil, nil)).flatten(1)[0].pos.File != "" {
 		t.Error("an empty position changed")
 	}
-	if got := unsafe.Sizeof(stepRec{}); got != 72 {
-		t.Errorf("stepRec is %d bytes, want 72", got)
+	if got := unsafe.Sizeof(stepRec{}); got != 80 {
+		t.Errorf("stepRec is %d bytes, want 80", got)
 	}
 }

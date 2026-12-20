@@ -5,36 +5,36 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
+// traced is what trace gives for an element: its steps, and the part of them that comes first and is not the work of the
+// function (lead).
+type traced struct {
+	steps, lead *rope
+}
+
 // trace reconstructs the steps that led to the element in the cell.
 func (s *state) trace(l Loc, e Elem) *rope {
+	return s.traceWithLead(l, e).steps
+}
+
+// traceWithLead is trace that also gives the lead: the steps of the function that wrote a global variable the element was read
+// from. It is a part of the rope of the steps (nil when the element was not read from a global variable). A caller that applies
+// the summary puts it before its call: the writer ran before the call and not in it.
+func (s *state) traceWithLead(l Loc, e Elem) traced {
 	key := ref{l, e}
-	if r, ok := s.traceMemo[key]; ok {
-		return r
+	if t, ok := s.traceMemo[key]; ok {
+		return t
 	}
 	r, lead := s.traceUncached(l, e)
+	t := traced{r, lead}
 	// The reason an element got into a cell never changes, so the steps do
 	// not; but an element that is not there yet has none to give.
 	if s.whyOf(key) != nil {
 		if s.traceMemo == nil {
-			s.traceMemo = map[ref]*rope{}
+			s.traceMemo = map[ref]traced{}
 		}
-		s.traceMemo[key] = r
-		if lead != nil {
-			if s.leadMemo == nil {
-				s.leadMemo = map[ref]*rope{}
-			}
-			s.leadMemo[key] = lead
-		}
+		s.traceMemo[key] = t
 	}
-	return r
-}
-
-// traceLead is the part of what trace gives that comes first and is not the work of the function: the steps of the function that
-// wrote a global variable the element was read from. It is a part of the rope of trace (nil when the element was not read from
-// a global variable). A caller that applies the summary puts it before its call: the writer ran before the call and not in it.
-func (s *state) traceLead(l Loc, e Elem) *rope {
-	s.trace(l, e)
-	return s.leadMemo[ref{l, e}]
+	return t
 }
 
 func (s *state) traceUncached(l Loc, e Elem) (out, lead *rope) {

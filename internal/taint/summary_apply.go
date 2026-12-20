@@ -378,14 +378,13 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				} else {
 					w = &why{fn: s.fn, desc: desc}
 				}
+				w.kind = stepCall
 				if x.Unguarded {
 					w.markUnguarded()
 				}
+				w.pos = packPos(cc.in.Pos)
 				var lead *rope
-				w.pos, w.steps, lead = packPos(cc.in.Pos), oe.Steps, nil
-				if oe.Lead != nil {
-					w.steps, lead = oe.stepsAfterLead()
-				}
+				w.steps, lead = oe.stepsAfterLead()
 				if (o.Kind == OutResult || o.Kind == OutParam) && !oe.KeepShape {
 					w.flat = oe.Flat
 				}
@@ -401,9 +400,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						w.setNotes(notes)
 					}
 				}
-				if lead != nil {
-					w.mk().lead = lead
-				}
+				w.setLead(lead)
 				if len(extra) > 0 {
 					w.setGuards(extra)
 					s.guarded = true
@@ -534,6 +531,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				hopNotes = withoutBackgroundNote(notes)
 			}
 			call := newRec(s.eng.funcID(s.fn), desc, packPos(cc.in.Pos), nil, appendNote(hopNotes, fnote))
+			call.kind = stepCall
 			steps = cat(cat(steps, leaf(call)), sr.Steps)
 			var chain []Guard
 			var over bool
