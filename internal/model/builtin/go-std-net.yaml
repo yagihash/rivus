@@ -109,7 +109,7 @@ propagators:
     flows: [{from: arg0, to: result}]
     origin: human
     rationale: "the user name"
-  # go1.27.5 src/net/url/url.go Has: _, ok := v[key]; a bool. As (net/url.Values).Del of go-pure.yaml.
+  # go1.27.5 src/net/url/url.go Has: _, ok := v[key]; a bool. As (net/url.Values).Del of go-stdlib-more.yaml.
   - symbol: (net/url.Values).Has
     pure: true
     origin: human
@@ -186,7 +186,7 @@ propagators:
     pure: true
     origin: human
     rationale: "a bool"
-  # netip.go Prefix.Contains: whether ip is in p (a bool). As (*net.IPNet).Contains of net.yaml.
+  # netip.go Prefix.Contains: whether ip is in p (a bool). As (*net.IPNet).Contains above.
   - symbol: (net/netip.Prefix).Contains
     pure: true
     origin: human
@@ -307,7 +307,7 @@ propagators:
     flows: [{from: recv, to: result0}, {from: recv, to: result1}]
     origin: human
     rationale: "the Location header as a URL; the error quotes it"
-  # go1.27.5 src/net/http/header.go Del: textproto.MIMEHeader(h).Del(key); removes, stores nothing. As (net/url.Values).Del of go-pure.yaml.
+  # go1.27.5 src/net/http/header.go Del: textproto.MIMEHeader(h).Del(key); removes, stores nothing. As (net/url.Values).Del of go-stdlib-more.yaml.
   - symbol: (net/http.Header).Del
     pure: true
     origin: human
@@ -423,7 +423,7 @@ propagators:
 
   # --- net-textproto ---
   # go1.27.5 src/net/textproto/reader.go CanonicalMIMEHeaderKey: s itself, or s with the case of each letter changed.
-  # As net/http.CanonicalHeaderKey (which calls this) in net-http.yaml.
+  # As net/http.CanonicalHeaderKey (which calls this) above.
   - symbol: net/textproto.CanonicalMIMEHeaderKey
     flows: [{from: arg0, to: result}]
     origin: human
@@ -444,7 +444,7 @@ propagators:
     flows: [{from: recv, to: result}]
     origin: human
     rationale: "a value of h"
-  # header.go Del: delete(h, CanonicalMIMEHeaderKey(key)). As (net/http.Header).Del of net-http.yaml.
+  # header.go Del: delete(h, CanonicalMIMEHeaderKey(key)). As (net/http.Header).Del above.
   - symbol: (net/textproto.MIMEHeader).Del
     pure: true
     origin: human
