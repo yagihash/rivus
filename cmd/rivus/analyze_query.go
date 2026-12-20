@@ -14,8 +14,8 @@ import (
 
 // queryCmd is "rivus query".
 type queryCmd struct {
-	o                                 analyzeOpts
-	sink, source, site, index, detail *string
+	o                                     analyzeOpts
+	sink, source, site, index, db, detail *string
 }
 
 func queryFlags(fs *flag.FlagSet) *queryCmd {
@@ -25,9 +25,10 @@ func queryFlags(fs *flag.FlagSet) *queryCmd {
 	c.source = fs.String("source", "", "which sinks can be reached from this source symbol")
 	c.site = fs.String("site", "", "ID of a site (see \"rivus sites\")")
 	c.index = fs.String("index", "", "answer from a saved index instead of analysing the source")
+	c.db = fs.String("db", "", "answer from a graph file with the flow layer (written by `index -flow` or `analyze -db`) instead of analysing the source")
 	c.detail = fs.String("detail", report.DetailSnippet, "level of detail: "+orList(report.DetailLevels, false))
-	usual(fs, "sink", "source", "site", "index", "detail")
-	kind(fs, "file", "index")
+	usual(fs, "sink", "source", "site", "index", "db", "detail")
+	kind(fs, "file", "index", "db")
 	kind(fs, "enum:detail", "detail")
 	return c
 }
@@ -38,7 +39,7 @@ func runQuery(args []string) error {
 	prepareFlags(fs, args)
 	fs.Parse(args)
 	pats := c.o.takeArgs(fs, args)
-	o, sink, source, site, index, detail := &c.o, c.sink, c.source, c.site, c.index, c.detail
+	o, sink, source, site, index, db, detail := &c.o, c.sink, c.source, c.site, c.index, c.db, c.detail
 
 	q := report.Query{Sink: *sink, Source: *source, Site: *site}
 	if err := q.Validate(); err != nil {
@@ -50,11 +51,18 @@ func runQuery(args []string) error {
 	var rep *report.Report
 	var err error
 	var queryNotes []string
-	if *index != "" {
-		// The index is the answer's source: nothing is analysed, so the flags
+	saved, via := *index != "" || *db != "", "-index"
+	if *db != "" {
+		via = "-db"
+	}
+	if *index != "" && *db != "" {
+		return fmt.Errorf("query answers from one saved result: -index and -db cannot be combined")
+	}
+	if saved {
+		// The saved result is the answer's source: nothing is analysed, so the flags
 		// that steer an analysis, and the packages, have no effect. They are
 		// refused rather than ignored.
-		own := map[string]bool{"sink": true, "source": true, "site": true, "index": true, "detail": true}
+		own := map[string]bool{"sink": true, "source": true, "site": true, "index": true, "db": true, "detail": true}
 		var ignored []string
 		fs.Visit(func(f *flag.Flag) {
 			if !own[f.Name] {
@@ -62,9 +70,13 @@ func runQuery(args []string) error {
 			}
 		})
 		if len(ignored) > 0 || fs.NArg() > 0 {
-			return fmt.Errorf("query -index answers from the saved index and analyses nothing: %s cannot be combined with it", strings.Join(append(ignored, fs.Args()...), " "))
+			return fmt.Errorf("query %s answers from the saved %s and analyses nothing: %s cannot be combined with it", via, strings.TrimPrefix(via, "-"), strings.Join(append(ignored, fs.Args()...), " "))
 		}
-		rep, err = report.Load(*index)
+		if *db != "" {
+			rep, err = reportFromDB(*db)
+		} else {
+			rep, err = report.Load(*index)
+		}
 	} else {
 		var reused []string
 		if q.Sink != "" {
@@ -84,9 +96,9 @@ func runQuery(args []string) error {
 		return err
 	}
 	res.Notes = append(res.Notes, queryNotes...)
-	if *index != "" && len(res.Matched) == 0 && (q.Sink != "" || q.Source != "") {
+	if saved && len(res.Matched) == 0 && (q.Sink != "" || q.Source != "") {
 		res.Notes = append(res.Notes, "the index holds no site of this symbol: an index answers only for the symbols that its rules name, "+
-			"so this is not \"nothing reaches it\". Query the source (without -index), or index again with a rule for the symbol")
+			"so this is not \"nothing reaches it\". Query the source (without "+via+"), or index again with a rule for the symbol")
 	}
 	if *detail != "" && *detail != report.DetailSnippet {
 		d, err := (&report.Report{SchemaVersion: report.SchemaVersion, Findings: res.Findings}).WithDetail(*detail)
@@ -98,8 +110,8 @@ func runQuery(args []string) error {
 	if err := writeJSON(os.Stdout, res); err != nil {
 		return err
 	}
-	if *index != "" {
-		return nil // a saved index was not analysed now
+	if saved {
+		return nil // a saved result was not analysed now
 	}
 	return incomplete(rep)
 }

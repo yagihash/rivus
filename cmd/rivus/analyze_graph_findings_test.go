@@ -16,7 +16,7 @@ import (
 func checkFindingsInGraph(t *testing.T, dir string, args ...string) *report.Report {
 	t.Helper()
 	db := filepath.Join(t.TempDir(), "g.db")
-	out := runIn(t, binary, dir, nil, append([]string{"analyze", "-graph", db}, args...)...)
+	out := runIn(t, binary, dir, nil, append([]string{"analyze", "-sites", "-graph", db}, args...)...)
 	var rep report.Report
 	if err := json.Unmarshal(out, &rep); err != nil {
 		t.Fatalf("the report is not JSON: %v", err)
@@ -37,6 +37,7 @@ func checkFindingsInGraph(t *testing.T, dir string, args ...string) *report.Repo
 		t.Fatal(err)
 	}
 	sameAsReport(t, &rep, got)
+	sameAnswers(t, dir, &rep, out, db)
 
 	// writing them again leaves the same rows
 	if err := graphdb.WriteFindings(db, got); err != nil {
