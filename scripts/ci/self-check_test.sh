@@ -55,7 +55,7 @@ case "$1 $2" in
     while [ $# -gt 0 ]; do [ "$1" = --dir ] && dir=$2; shift; done
     [ "$id" = 4 ] || exit 1
     mkdir -p "$dir"; cp "$FAKE_BASE" "$dir/self-analysis.json" ;;
-  "api repos/x/compare/"*) echo 3 ;;
+  "api repos/x/compare/"*) if [ -n "$FAKE_COMPARE" ]; then echo "$FAKE_COMPARE"; else echo 3; fi ;;
   "api repos/x/commits/"*) echo 2026-01-01T00:00:00Z ;;
 esac
 GH
@@ -72,5 +72,11 @@ out=$(env PATH="$d/bin:$PATH" GH_REPO=x BASE_SHA=eventbase FAKE_BASE="$d/base.js
 case "$out" in *"base mismatch: base.sha of the event is eventbase, the first parent of the merge commit is parentparent"*) ;; *) die "no mismatch in the log: $out" ;; esac
 case "$out" in *"previous successful main run 4 (bbb)"*) ;; *) die "no fallback run in the log: $out" ;; esac
 case "$out" in *"| summary_elems | 102000 | 100000 |"*"その直前の成功した main の run 4 (commit bbb)"*) ;; *) die "no ratio against the previous run in the report: $out" ;; esac
-n=$((n + 3))
+# the compare count reaches the note of a warning; an error body from gh is not a count and gives no note
+out=$(env PATH="$d/bin:$PATH" GH_REPO=x BASE_SHA=eventbase FAKE_BASE="$d/base.json" RIVUS_SELF_STATS_OUT="$d/warn.json" SELF_APPROVED_DIR="$d/approved" scripts/ci/test.sh self-check 2>&1) || die "test.sh self-check warn: $out"
+case "$out" in *"WARN"*"その後 main に入った 3 commit"*) ;; *) die "no commit count in the warning: $out" ;; esac
+out=$(env PATH="$d/bin:$PATH" GH_REPO=x BASE_SHA=eventbase FAKE_BASE="$d/base.json" FAKE_COMPARE='{"message":"Not Found"}' RIVUS_SELF_STATS_OUT="$d/warn.json" SELF_APPROVED_DIR="$d/approved" scripts/ci/test.sh self-check 2>&1) || die "test.sh self-check warn: $out"
+case "$out" in *WARN*) ;; *) die "no warning: $out" ;; esac
+case "$out" in *"Not Found"*|*"その後 main に入った"*) die "an error body in the note: $out" ;; esac
+n=$((n + 5))
 echo "self-check_test: $n cases passed"
