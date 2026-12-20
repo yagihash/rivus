@@ -72,6 +72,5 @@ out=$(env PATH="$d/bin:$PATH" GH_REPO=x BASE_SHA=eventbase FAKE_BASE="$d/base.js
 case "$out" in *"base mismatch: base.sha of the event is eventbase, the first parent of the merge commit is parentparent"*) ;; *) die "no mismatch in the log: $out" ;; esac
 case "$out" in *"previous successful main run 4 (bbb)"*) ;; *) die "no fallback run in the log: $out" ;; esac
 case "$out" in *"| summary_elems | 102000 | 100000 |"*"その直前の成功した main の run 4 (commit bbb)"*) ;; *) die "no ratio against the previous run in the report: $out" ;; esac
-case "$out" in *"その後 main に入った 3 commit"*) ;; *) ;; esac
 n=$((n + 3))
 echo "self-check_test: $n cases passed"
