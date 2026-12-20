@@ -1,0 +1,4 @@
+# target	(*net/mail.Address).String
+# model	net-mail
+# variant	nomodel	model
+flow	1	1

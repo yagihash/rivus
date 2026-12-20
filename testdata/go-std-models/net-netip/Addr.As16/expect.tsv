@@ -1,0 +1,4 @@
+# target	(net/netip.Addr).As16
+# model	net-netip
+# variant	nomodel	model
+flow	1	1

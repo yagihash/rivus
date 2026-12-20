@@ -1,0 +1,6 @@
+# target	(*crypto/x509.Certificate).Verify
+# model	crypto-x509
+# variant	nomodel	model
+flow-err-recv	1	1
+flow-err-opts	1	1
+flow-chains	1	1

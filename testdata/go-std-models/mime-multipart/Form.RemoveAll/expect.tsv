@@ -1,0 +1,4 @@
+# target	(*mime/multipart.Form).RemoveAll
+# model	mime-multipart
+# variant	nomodel	model
+ctrl-err	1	0

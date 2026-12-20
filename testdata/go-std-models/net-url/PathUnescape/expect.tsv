@@ -1,0 +1,5 @@
+# target	net/url.PathUnescape
+# model	net-url
+# variant	nomodel	model
+flow	1	1
+flow-err	1	1

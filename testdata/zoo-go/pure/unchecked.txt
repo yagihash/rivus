@@ -1,5 +1,5 @@
 # The pure rows of Go in the built-in model that TestZooPureGo does not call (R-03), each with the reason.
-# 310 pure rows of Go: 22 are called (bench/zoo-go/pure, with the marker of two variants, in an argument or in a value of the receiver's type), 288 are listed here.
+# 350 pure rows of Go: 22 are called (bench/zoo-go/pure, with the marker of two variants, in an argument or in a value of the receiver's type), 328 are listed here.
 # Not called is not checked: a result that comes from the receiver (Err(), Name(), String()) is not covered by a call
 # with a marker in the arguments. A row is read by the criterion in docs/MODELING.md ("When a function may be pure").
 # The list is a ratchet: a pure row of Go that is neither called nor listed fails the test, and a row listed that is
@@ -16,6 +16,7 @@
 (*bytes.Buffer).Reset  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*bytes.Reader).Seek  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*crypto/x509.CertPool).AppendCertsFromPEM  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
+(*crypto/x509.CertificateRequest).CheckSignature  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*database/sql.Conn).BeginTx  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.Conn).Close  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.Conn).PingContext  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -60,13 +61,23 @@
 (*log/slog.Record).AddAttrs  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*math/big.Int).BitLen  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*math/big.Int).Int64  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*mime/multipart.Form).RemoveAll  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*mime/multipart.Writer).Close  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*mime/multipart.Writer).FormDataContentType  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*net.IPNet).Contains  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*net/http.Client).CloseIdleConnections  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*net/http.Request).ParseMultipartForm  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*net/http.Request).ProtoAtLeast  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*net/http.Request).SetBasicAuth  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
+(*net/http.ResponseController).Flush  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*net/http.ResponseController).SetReadDeadline  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*net/http.ResponseController).SetWriteDeadline  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*net/http.ServeMux).Handle  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
+(*net/http.Server).Serve  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*net/http.Server).Shutdown  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*net/http.Transport).Clone  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*net/rpc.Client).Close  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*net/rpc.Server).ServeConn  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*net/smtp.Client).Auth  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*net/smtp.Client).Close  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*net/smtp.Client).Extension  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
@@ -74,6 +85,10 @@
 (*net/smtp.Client).Quit  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*net/smtp.Client).Rcpt  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 (*net/smtp.Client).StartTLS  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*net/textproto.Conn).Close  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*net/textproto.Pipeline).EndResponse  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*net/textproto.Pipeline).StartResponse  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*net/url.URL).IsAbs  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*regexp.Regexp).FindStringIndex  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*strings.Builder).Grow  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*strings.Builder).Len  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
@@ -117,11 +132,30 @@
 (log/slog.Record).Attrs  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (log/slog.Record).NumAttrs  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (log/slog.Value).Kind  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(net.IP).Equal  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net.IP).IsLoopback  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net.IPMask).Size  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (net/http.File).Readdir  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (net/http.Handler).ServeHTTP  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(net/http.Header).Del  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (net/http.ResponseWriter).WriteHeader  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(net/netip.Addr).BitLen  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net/netip.Addr).Is4  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net/netip.Addr).Is4In6  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net/netip.Addr).Is6  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net/netip.Addr).IsInterfaceLocalMulticast  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net/netip.Addr).IsLinkLocalMulticast  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net/netip.Addr).IsLinkLocalUnicast  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (net/netip.Addr).IsLoopback  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(net/netip.Addr).IsMulticast  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net/netip.Addr).IsPrivate  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net/netip.Addr).IsUnspecified  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net/netip.AddrPort).Port  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net/netip.Prefix).Bits  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net/netip.Prefix).Contains  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(net/textproto.MIMEHeader).Del  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (net/url.Values).Del  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
+(net/url.Values).Has  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (reflect.Type).Elem  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (reflect.Type).Kind  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (reflect.Type).Name  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -224,13 +258,19 @@ math/rand.Intn  # no string or bytes argument (a number, a bool, a handle, a loc
 math/rand.Seed  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 mime.TypeByExtension  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 mime/multipart.NewWriter  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+net.InterfaceAddrs  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 net/http.Error  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
+net/http.NotFound  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 net/http.NotFoundHandler  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 net/http.ParseHTTPVersion  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 net/http.Serve  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 net/http.SetCookie  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+net/http.StatusText  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 net/http/cookiejar.New  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 net/http/fcgi.Serve  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+net/netip.IPv6Loopback  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+net/netip.IPv6Unspecified  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+net/rpc.NewServer  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 os.Environ  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
 os.Exit  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 os.Getenv  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them

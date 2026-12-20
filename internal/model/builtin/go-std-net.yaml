@@ -1,0 +1,603 @@
+# Flows and pure rows of the Go standard library (net, net/url, net/netip, net/http and the packages around them: addresses, requests, mail, TLS and certificates).
+# Every row was read against the source of the standard library (go1.27.5; the place is in the comment above it) and has a fixed case
+# in testdata/go-std-models (cmd/rivus: TestStdModelFixtures), one for each kind of row.
+ruleset: rivus/go/std-net@1
+
+propagators:
+  # --- net ---
+  # go1.27.5 src/net/ip.go (*IPNet).Contains: a bool.
+  - symbol: (*net.IPNet).Contains
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # go1.27.5 src/net/ip.go String: the dotted or the colon form of ip, "?" + hex for other lengths. Made only of ip.
+  - symbol: (net.IP).String
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "ip written as text"
+  # go1.27.5 src/net/dial.go Dial: var d Dialer; d.Dial(network, address). The errors are *OpError holding Net (network)
+  # and Err: AddrError{Addr: address} ("missing port in address" and the like) or DNSError{Name: host}; so both arguments
+  # go to the error. The Conn is connected to the address (RemoteAddr). As crypto/tls.Dial of go-stdlib-more.yaml (flows).
+  - symbol: net.Dial
+    flows: [{from: arg1, to: result0}, {from: arg0, to: result1}, {from: arg1, to: result1}]
+    origin: human
+    rationale: "the connection is to address (arg1); the error quotes the network and the address"
+  # go1.27.5 src/net/ip.go IP.Equal: a bool.
+  - symbol: (net.IP).Equal
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # ip.go IPMask.Size: numbers.
+  - symbol: (net.IPMask).Size
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # ip.go IPv4: the 16-byte form of a.b.c.d.
+  - symbol: net.IPv4
+    flows: [{from: args, to: result}]
+    origin: human
+    rationale: "the address is made of the 4 bytes (args)"
+  # interface.go InterfaceAddrs: the addresses of this host. As os.Hostname (pure).
+  - symbol: net.InterfaceAddrs
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+  # go1.27.5 src/net/ip.go IP.IsLoopback: a bool.
+  - symbol: (net.IP).IsLoopback
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/net/tcpsock.go ResolveTCPAddr: internetAddrList(ctx, net, address); the errors (*AddrError, *DNSError) hold address. Not a dial: no connection is made.
+  - symbol: net.ResolveTCPAddr
+    flows: [{from: arg1, to: result0}, {from: arg1, to: result1}]
+    origin: human
+    rationale: "the address is resolved from address (arg1); the error quotes it"
+
+  # --- net-url ---
+  # go1.27.5 src/net/url/url.go PathUnescape = unescape(s, encodePathSegment); the error is EscapeError, which quotes the bad part of s. As QueryUnescape of go-stdlib.yaml.
+  - symbol: net/url.PathUnescape
+    flows: [{from: arg0, to: results}]
+    origin: human
+    rationale: "s unescaped; the error quotes a part of s"
+  # JoinPath(base, elem...): Parse(base) (its *Error quotes base), then joinPath (setPath can fail with EscapeError of the path).
+  - symbol: net/url.JoinPath
+    flows: [{from: arg0, to: results}, {from: arg1, to: results}]
+    origin: human
+    rationale: "the URL joined; the error quotes base or a part of the path"
+  # (*URL).Parse(ref): Parse(ref) (its *Error quotes ref), then u.ResolveReference. The error does not quote u.
+  - symbol: (*net/url.URL).Parse
+    flows: [{from: recv, to: result0}, {from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "the reference resolved against u; the error quotes ref"
+  # (*URL).ResolveReference(ref): a new URL made of the fields of u and of ref.
+  - symbol: (*net/url.URL).ResolveReference
+    flows: [{from: recv, to: result}, {from: arg0, to: result}]
+    origin: human
+    rationale: "made of u and ref"
+  # (*URL).EscapedPath: a text made of the fields of u.
+  - symbol: (*net/url.URL).EscapedPath
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a part of the URL"
+  # (*URL).EscapedFragment: a text made of the fields of u.
+  - symbol: (*net/url.URL).EscapedFragment
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a part of the URL"
+  # (*URL).Redacted: a text made of the fields of u.
+  - symbol: (*net/url.URL).Redacted
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a part of the URL"
+  # (*Userinfo).Username: u.username.
+  - symbol: (*net/url.Userinfo).Username
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the user name"
+  # (*Userinfo).Password: u.password, u.passwordSet (a bool).
+  - symbol: (*net/url.Userinfo).Password
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the password"
+  # (*Userinfo).String: the user name and the password escaped.
+  - symbol: (*net/url.Userinfo).String
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "user:password"
+  # User(username): &Userinfo{username, "", false}.
+  - symbol: net/url.User
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the user name"
+  # go1.27.5 src/net/url/url.go Has: _, ok := v[key]; a bool. As (net/url.Values).Del of go-stdlib-more.yaml.
+  - symbol: (net/url.Values).Has
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # IsAbs: u.Scheme != ""; a bool.
+  - symbol: (*net/url.URL).IsAbs
+    pure: true
+    origin: human
+    rationale: "a bool"
+
+  # --- net-netip ---
+  # go1.27.5 src/net/netip/netip.go ParsePrefix: the address and the bits parsed from s; the errors are
+  # parsePrefixError{in: s, ...}, whose Error() quotes s. As net/netip.ParseAddr of go-stdlib-more.yaml.
+  - symbol: net/netip.ParsePrefix
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "the prefix is parsed from s (arg0); the error quotes s"
+  # netip.go ParseAddrPort: the address and the port parsed from s; the errors quote s ("invalid ip:port " + strconv.Quote(s)).
+  - symbol: net/netip.ParseAddrPort
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "the address and port are parsed from s (arg0); the error quotes s"
+  # netip.go AddrFromSlice: AddrFrom4 / AddrFrom16 of the bytes of slice; ok is a bool.
+  - symbol: net/netip.AddrFromSlice
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the address is the bytes of slice (arg0)"
+  # netip.go: func (p Prefix) Addr() Addr { return p.ip }.
+  - symbol: (net/netip.Prefix).Addr
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the address of p"
+  # netip.go: func (p AddrPort) Addr() Addr { return p.ip }.
+  - symbol: (net/netip.AddrPort).Addr
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the address of p"
+  # go1.27.5 src/net/netip/netip.go Is4 / Is6 / Is4In6 / IsPrivate / IsUnspecified: bools about the address.
+  # As (net/netip.Addr).IsLoopback of go-stdlib-more.yaml (pure).
+  - symbol: (net/netip.Addr).Is4
+    pure: true
+    origin: human
+    rationale: "a bool"
+  - symbol: (net/netip.Addr).Is6
+    pure: true
+    origin: human
+    rationale: "a bool"
+  - symbol: (net/netip.Addr).Is4In6
+    pure: true
+    origin: human
+    rationale: "a bool"
+  - symbol: (net/netip.Addr).IsPrivate
+    pure: true
+    origin: human
+    rationale: "a bool"
+  - symbol: (net/netip.Addr).IsUnspecified
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # netip.go IsMulticast / IsLinkLocalUnicast / IsLinkLocalMulticast / IsInterfaceLocalMulticast: bools about the address.
+  - symbol: (net/netip.Addr).IsMulticast
+    pure: true
+    origin: human
+    rationale: "a bool"
+  - symbol: (net/netip.Addr).IsLinkLocalUnicast
+    pure: true
+    origin: human
+    rationale: "a bool"
+  - symbol: (net/netip.Addr).IsLinkLocalMulticast
+    pure: true
+    origin: human
+    rationale: "a bool"
+  - symbol: (net/netip.Addr).IsInterfaceLocalMulticast
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # netip.go Prefix.Contains: whether ip is in p (a bool). As (*net.IPNet).Contains above.
+  - symbol: (net/netip.Prefix).Contains
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # netip.go As16 / AsSlice: the bytes of the address (BEPutUint64 / BEPutUint32 of its fields).
+  - symbol: (net/netip.Addr).As16
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the address as 16 bytes"
+  - symbol: (net/netip.Addr).AsSlice
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the address as 4 or 16 bytes"
+  # netip.go Unmap: ip with z set to z4 when it is IPv4-mapped. The same address.
+  - symbol: (net/netip.Addr).Unmap
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the same address, unmapped"
+  # netip.go WithZone: ip with z = unique.Make(addrDetail{zoneV6: zone}) for IPv6; Zone() and String() give the zone back.
+  - symbol: (net/netip.Addr).WithZone
+    flows: [{from: recv, to: result}, {from: arg0, to: result}]
+    origin: human
+    rationale: "ip (recv) with the zone (arg0)"
+  # netip.go Masked: p.ip.Prefix(p.Bits()), the address of p with the host bits cleared.
+  - symbol: (net/netip.Prefix).Masked
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "p with the host bits cleared"
+  # netip.go Prefix.Bits / AddrPort.Port / Addr.BitLen: numbers (the prefix length, the port, 32 or 128).
+  - symbol: (net/netip.Prefix).Bits
+    pure: true
+    origin: human
+    rationale: "a number"
+  - symbol: (net/netip.AddrPort).Port
+    pure: true
+    origin: human
+    rationale: "a number"
+  - symbol: (net/netip.Addr).BitLen
+    pure: true
+    origin: human
+    rationale: "a number"
+  # netip.go IPv6Loopback / IPv6Unspecified: constant addresses (::1, ::).
+  - symbol: net/netip.IPv6Loopback
+    pure: true
+    origin: human
+    rationale: "a constant"
+  - symbol: net/netip.IPv6Unspecified
+    pure: true
+    origin: human
+    rationale: "a constant"
+  # netip.go PrefixFrom: Prefix{ip: ip.withoutZone(), bitsPlusOne: ...}; bits (arg1) is a number.
+  - symbol: net/netip.PrefixFrom
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the prefix holds ip (arg0)"
+  # netip.go: func AddrPortFrom(ip Addr, port uint16) AddrPort { return AddrPort{ip: ip, port: port} }; port is a number.
+  - symbol: net/netip.AddrPortFrom
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "holds ip (arg0)"
+  # netip.go AddrFrom4: the 4 bytes of addr packed into the address.
+  - symbol: net/netip.AddrFrom4
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the address is the bytes of addr (arg0)"
+  # netip.go MustParsePrefix: ParsePrefix(s), panics on an error. As net/netip.ParsePrefix (result0).
+  - symbol: net/netip.MustParsePrefix
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the prefix is parsed from s (arg0)"
+
+  # --- net-http ---
+  # go1.27.5 src/net/http/status.go StatusText: a switch on the code that returns constant texts.
+  - symbol: net/http.StatusText
+    pure: true
+    origin: human
+    rationale: "returns a constant text for the code"
+  # go1.27.5 src/net/http/request.go: func (r *Request) Referer() string { return r.Header.Get("Referer") }.
+  # As (*Request).UserAgent of go-stdlib-more.yaml, the request is taken as one value.
+  - symbol: (*net/http.Request).Referer
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a header of the request"
+  # go1.27.5 src/net/http/request.go CookiesNamed: readCookies(r.Header, name); the name only selects (the Name of what is
+  # returned is read from the header). As (*Request).Cookies of go-net-http.yaml.
+  - symbol: (*net/http.Request).CookiesNamed
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the cookies of the request with that name; the name is compared"
+  # go1.27.5 src/net/http/request.go MultipartReader / multipartReader: a reader of the body; the errors are constant texts
+  # (ErrNotMultipart, "missing form body", "called twice").
+  - symbol: (*net/http.Request).MultipartReader
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "reads the body of the request; the errors are constant"
+  # go1.27.5 src/net/http/header.go CanonicalHeaderKey: the key with the case changed.
+  - symbol: net/http.CanonicalHeaderKey
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the key with its case changed"
+  # go1.27.5 src/net/http/cookie.go ParseCookie / ParseSetCookie: the cookies read from the line; the errors are constant
+  # (errBlankCookie, errEqualNotFoundInCookie, errInvalidCookieName, errInvalidCookieValue, errCookieNumLimitExceeded).
+  - symbol: net/http.ParseCookie
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the cookies of the line; the errors are constant"
+  - symbol: net/http.ParseSetCookie
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the cookie of the line; the errors are constant"
+  # go1.27.5 src/net/http/response.go Cookies: readSetCookies(r.Header).
+  - symbol: (*net/http.Response).Cookies
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the Set-Cookie headers of the response"
+  # Location: the Location header parsed (url.Parse or r.Request.URL.Parse); the *url.Error quotes it. ErrNoLocation is constant.
+  - symbol: (*net/http.Response).Location
+    flows: [{from: recv, to: result0}, {from: recv, to: result1}]
+    origin: human
+    rationale: "the Location header as a URL; the error quotes it"
+  # go1.27.5 src/net/http/header.go Del: textproto.MIMEHeader(h).Del(key); removes, stores nothing. As (net/url.Values).Del of go-stdlib-more.yaml.
+  - symbol: (net/http.Header).Del
+    pure: true
+    origin: human
+    rationale: "removes a key"
+  # responsecontroller.go Flush: FlushError() or Flush() of the writer, or errNotSupported (constant).
+  - symbol: (*net/http.ResponseController).Flush
+    pure: true
+    origin: human
+    rationale: "flushes the writer; the error is constant or the writer's"
+  # server.go: func NotFound(w, r) { Error(w, "404 page not found", StatusNotFound) }; writes a constant text, r is not read.
+  - symbol: net/http.NotFound
+    pure: true
+    origin: human
+    rationale: "writes a constant text"
+  # go1.27.5 src/net/http/request.go Clone: *r2 = *r, then deep copies of URL, Header, Trailer, Form, PostForm,
+  # MultipartForm; r2.ctx = ctx. As (*net/http.Request).WithContext of go-stdlib-more.yaml (recv and arg0 to result).
+  - symbol: (*net/http.Request).Clone
+    flows: [{from: recv, to: result}, {from: arg0, to: result}]
+    origin: human
+    rationale: "a deep copy of r with the context ctx (arg0)"
+  # go1.27.5 src/net/http/roundtrip.go / transport.go RoundTrip: sends req (arg0) and returns the response read for it
+  # (Response.Request is req). The errors quote parts of req: badStringError("unsupported protocol scheme", scheme),
+  # "invalid method %q". As (*net/http.Client).Do of go-net-http.yaml (arg0 to result0, no sink: the ssrf sink is at
+  # NewRequest), plus the error.
+  - symbol: (*net/http.Transport).RoundTrip
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "the response is for req (arg0) and holds it; the error quotes parts of req"
+  # request.go ReadRequest: readRequest(b) parses the request line, the header and the body reader from b (arg0).
+  # The errors quote what was read: badStringError("malformed HTTP request", line) and the like ("%s %q").
+  - symbol: net/http.ReadRequest
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "the request is parsed from b (arg0); the error quotes the line read"
+  # response.go ReadResponse: the response is parsed from r (arg0); resp.Request = req (arg1). The errors quote what was
+  # read from r (badStringError("malformed HTTP response", line)), not req.
+  - symbol: net/http.ReadResponse
+    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "the response is parsed from r (arg0) and holds req (arg1); the error quotes the line read"
+  # go1.27.5 src/net/http/server.go Server.Serve: an error about the listener.
+  - symbol: (*net/http.Server).Serve
+    pure: true
+    origin: human
+    rationale: "an error that holds nothing of the value"
+  # server.go Server.Shutdown: ctx.Err() or an error of the listeners.
+  - symbol: (*net/http.Server).Shutdown
+    pure: true
+    origin: human
+    rationale: "an error that holds nothing of the value"
+  # header.go ParseTime: time.Parse(layout, text) for each layout. As time.Parse (go-stdlib-more.yaml: the result1 only, the time does not carry the text).
+  - symbol: net/http.ParseTime
+    flows: [{from: arg0, to: result1}]
+    origin: human
+    rationale: "the error is time.Parse's, which quotes text (arg0)"
+  # go1.27.5 src/net/http/request.go Request.ProtoAtLeast: a bool.
+  - symbol: (*net/http.Request).ProtoAtLeast
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/net/http/responsecontroller.go ResponseController.SetReadDeadline: ErrNotSupported or the error of the connection.
+  - symbol: (*net/http.ResponseController).SetReadDeadline
+    pure: true
+    origin: human
+    rationale: "an error that holds nothing of the value"
+  # go1.27.5 src/net/http/responsecontroller.go ResponseController.SetWriteDeadline: ErrNotSupported or the error of the connection.
+  - symbol: (*net/http.ResponseController).SetWriteDeadline
+    pure: true
+    origin: human
+    rationale: "an error that holds nothing of the value"
+  # fs.go FileServer: &fileHandler{root}. Not a sink: the request path is cleaned (path.Clean) and root is the program's choice.
+  - symbol: net/http.FileServer
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the handler serves root (arg0)"
+  # server.go StripPrefix: a HandlerFunc that holds prefix and h.
+  - symbol: net/http.StripPrefix
+    flows: [{from: args, to: result}]
+    origin: human
+    rationale: "the handler holds prefix and h (args)"
+
+  # --- net-http-httptrace ---
+  # go1.27.5 src/net/http/httptrace/trace.go WithClientTrace: context.WithValue(ctx, clientEventContextKey{}, trace). As context.WithValue.
+  - symbol: net/http/httptrace.WithClientTrace
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "ctx (arg0) with the trace (arg1) as a value"
+
+  # --- net-mail ---
+  # go1.27.5 src/net/mail/message.go (*Address).String: "<local@domain>" from a.Address (quoted when needed), with a.Name
+  # before it, as is or as a RFC 2047 word (mime.QEncoding). Made of the fields of a.
+  - symbol: (*net/mail.Address).String
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the name and the address of a, formatted"
+
+  # --- net-rpc ---
+  # go1.27.5 src/net/rpc/client.go Client.Close: ErrShutdown or the codec's error.
+  - symbol: (*net/rpc.Client).Close
+    pure: true
+    origin: human
+    rationale: "an error about closing"
+  # server.go NewServer: an empty server.
+  - symbol: net/rpc.NewServer
+    pure: true
+    origin: human
+    rationale: "an empty server"
+  # server.go Server.ServeConn: serves conn; returns nothing.
+  - symbol: (*net/rpc.Server).ServeConn
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+
+  # --- net-textproto ---
+  # go1.27.5 src/net/textproto/reader.go CanonicalMIMEHeaderKey: s itself, or s with the case of each letter changed.
+  # As net/http.CanonicalHeaderKey (which calls this) above.
+  - symbol: net/textproto.CanonicalMIMEHeaderKey
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "s with the case changed"
+  # go1.27.5 src/net/textproto/header.go Set: h[CanonicalMIMEHeaderKey(key)] = []string{value}; Add appends value.
+  # As (net/http.Header).Set / Add of go-net-http.yaml (http.Header is this type): the value (arg1) goes into h; the key
+  # only names the entry.
+  - symbol: (net/textproto.MIMEHeader).Set
+    flows: [{from: arg1, to: recv}]
+    origin: human
+    rationale: "the value (arg1) is stored in h"
+  - symbol: (net/textproto.MIMEHeader).Add
+    flows: [{from: arg1, to: recv}]
+    origin: human
+    rationale: "the value (arg1) is appended in h"
+  # header.go Get: the first value of h[CanonicalMIMEHeaderKey(key)]. As (net/http.Header).Get.
+  - symbol: (net/textproto.MIMEHeader).Get
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a value of h"
+  # header.go Del: delete(h, CanonicalMIMEHeaderKey(key)). As (net/http.Header).Del above.
+  - symbol: (net/textproto.MIMEHeader).Del
+    pure: true
+    origin: human
+    rationale: "removes an entry; stores nothing"
+  # go1.27.5 src/net/textproto/reader.go ReadResponse: the message is made of the lines read from r (the peer's response);
+  # the errors quote them: &Error{code, message} ("%03d %q") and ProtocolError("short response: %q", line).
+  - symbol: (*net/textproto.Reader).ReadResponse
+    flows: [{from: recv, to: result1}, {from: recv, to: result2}]
+    origin: human
+    rationale: "the message is read from r; the error quotes it; the code (result0) is a number"
+  # go1.27.5 src/net/textproto/reader.go ReadLine: string(readLineSlice(-1)), a line read from r without "\r\n".
+  # The errors are those of the bufio.Reader (io.EOF and the like).
+  - symbol: (*net/textproto.Reader).ReadLine
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a line read from r"
+  # go1.27.5 src/net/textproto/textproto.go NewConn: Reader and Writer of conn.
+  - symbol: net/textproto.NewConn
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "reads and writes conn (arg0)"
+  # textproto.go Conn.Close: the conn's error.
+  - symbol: (*net/textproto.Conn).Close
+    pure: true
+    origin: human
+    rationale: "an error about closing"
+  # pipeline.go Pipeline.StartResponse: returns nothing.
+  - symbol: (*net/textproto.Pipeline).StartResponse
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # pipeline.go Pipeline.EndResponse: returns nothing.
+  - symbol: (*net/textproto.Pipeline).EndResponse
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # reader.go Reader.ReadContinuedLine: lines read from r. As Reader.ReadLine.
+  - symbol: (*net/textproto.Reader).ReadContinuedLine
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the line read from r"
+
+  # --- mime-multipart ---
+  # go1.27.5 src/mime/multipart/multipart.go NewReader(r, boundary): reads r; the boundary is only searched for in what is read.
+  - symbol: mime/multipart.NewReader
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a reader of r; the boundary is compared"
+  # nextPart: the part is read from the reader; the errors quote the line read
+  # (fmt.Errorf("multipart: expecting a new Part; got line %q", ...), "unexpected line in Next(): %q").
+  - symbol: (*mime/multipart.Reader).NextPart
+    flows: [{from: recv, to: result0}, {from: recv, to: result1}]
+    origin: human
+    rationale: "the next part; the error can quote a line of the input"
+  - symbol: (*mime/multipart.Reader).NextRawPart
+    flows: [{from: recv, to: result0}, {from: recv, to: result1}]
+    origin: human
+    rationale: "as NextPart"
+  # formdata.go readForm: the values and the files of every part (through NextPart, whose errors it returns).
+  # The Form is taken as one value (which field, which key: later).
+  - symbol: (*mime/multipart.Reader).ReadForm
+    flows: [{from: recv, to: result0}, {from: recv, to: result1}]
+    origin: human
+    rationale: "the form read from the parts; the error is the one of NextPart"
+  # FileName / FormName: parameters of the Content-Disposition header of the part, as sent (FileName after filepath.Base).
+  - symbol: (*mime/multipart.Part).FileName
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the file name the client sent"
+  - symbol: (*mime/multipart.Part).FormName
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the form name the client sent"
+  # Part.Read(d): reads the body of the part into d; the errors are io errors with no data.
+  - symbol: (*mime/multipart.Part).Read
+    flows: [{from: recv, to: arg0}]
+    origin: human
+    rationale: "the body of the part, into the slice given; the error has no data"
+  # go1.27.5 src/mime/multipart/formdata.go RemoveAll: os.Remove of the temporary files; the error is a *PathError of a temporary name rivus did not get from the input.
+  - symbol: (*mime/multipart.Form).RemoveAll
+    pure: true
+    origin: human
+    rationale: "removes temporary files; the error names them"
+  # go1.27.5 src/mime/multipart/writer.go: func (w *Writer) Boundary() string { return w.boundary }; random, or the value
+  # given to SetBoundary.
+  - symbol: (*mime/multipart.Writer).Boundary
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the boundary held by w"
+
+  # --- crypto-tls ---
+  # go1.27.5 src/crypto/tls/conn.go Conn.Handshake: an error about the handshake; the verify errors quote names from the peer's certificate (x509.HostnameError).
+  - symbol: (*crypto/tls.Conn).Handshake
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the error can hold what the peer (recv) sent"
+  # tls.go Server: &Conn{conn: conn, config: config}. As crypto/tls.Client.
+  - symbol: crypto/tls.Server
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the connection wraps conn (arg0)"
+  # go1.27.5 src/crypto/tls/common.go Config.Clone: a shallow copy of c.
+  - symbol: (*crypto/tls.Config).Clone
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a copy of c"
+  # go1.27.5 src/crypto/tls/conn.go Conn.ConnectionState: c.connectionStateLocked().
+  - symbol: (*crypto/tls.Conn).ConnectionState
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the state of c, with what the peer sent (certificates, server name)"
+  # conn.go Conn.HandshakeContext: as Handshake.
+  - symbol: (*crypto/tls.Conn).HandshakeContext
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the error can hold what the peer (recv) sent"
+  # conn.go Conn.VerifyHostname: c.peerCertificates[0].VerifyHostname(host); x509.HostnameError's Error() quotes the host and the certificate's names.
+  - symbol: (*crypto/tls.Conn).VerifyHostname
+    flows: [{from: recv, to: result}, {from: arg0, to: result}]
+    origin: human
+    rationale: "the error quotes host (arg0) and the names of the peer's certificate (recv)"
+
+  # --- crypto-x509 ---
+  # go1.27.5 src/crypto/x509/x509.go ParseCertificateRequest: asn1.Unmarshal(asn1Data, &csr), then parseCertificateRequest:
+  # the fields (Subject, DNSNames, EmailAddresses, URIs, Raw...) come from the data. The errors can hold it:
+  # parseSANExtension (parser.go) has fmt.Errorf("x509: cannot parse URI %q: %s", uriStr, err).
+  - symbol: crypto/x509.ParseCertificateRequest
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "the request is parsed from the data (arg0); an error can quote a URI of it"
+  # go1.27.5 src/crypto/x509/verify.go Verify: the chains start with c (recv) and hold certificates of opts (arg0:
+  # Intermediates, Roots). The errors hold both: HostnameError quotes h.Host (opts.DNSName) and the names of c
+  # (DNSNames, IPAddresses); CertificateInvalidError.Detail and UnknownAuthorityError hold names and the subject of c.
+  - symbol: (*crypto/x509.Certificate).Verify
+    flows: [{from: recv, to: result0}, {from: arg0, to: result0}, {from: recv, to: result1}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "the chains are made of c and of the certificates of opts; the errors quote names of both"
+  # x509.go CheckSignature: checkSignature(algorithm, RawTBSCertificateRequest, Signature, PublicKey, true). The errors are
+  # constants, the name of the algorithm or the type of the key (%T), not the content of the request.
+  - symbol: (*crypto/x509.CertificateRequest).CheckSignature
+    pure: true
+    origin: human
+    rationale: "checks the signature; the error holds nothing of the request"
+  # go1.27.5 src/crypto/x509/sec1.go MarshalECPrivateKey: marshalECPrivateKeyWithOID(key, oid); the errors are constants.
+  - symbol: crypto/x509.MarshalECPrivateKey
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the DER of key (arg0)"
+
+  # --- crypto-x509-pkix ---
+  # go1.27.5 src/crypto/x509/pkix/pkix.go ToRDNSequence: appendRDNs of each field of n (Country ... SerialNumber, ExtraNames)
+  # with constant OIDs. The values are the strings of n.
+  - symbol: (crypto/x509/pkix.Name).ToRDNSequence
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the fields of n as a sequence"
