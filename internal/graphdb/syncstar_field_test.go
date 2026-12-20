@@ -96,8 +96,9 @@ func ssViaInterface(name string, set bool, line int) *ir.Func {
 	instrs := []ir.Instr{{Op: ir.OpParam, Dsts: []ir.LocalID{0}, Index: 0, Pos: ssPos(line)}}
 	if set {
 		f.Params = append(f.Params, ir.Param{Name: "it", Type: "dart:core#Iterable", Class: ir.ClassContainer})
+		f.Locals = append(f.Locals, ir.Local{Class: ir.ClassOther})
 		instrs = append(instrs, ir.Instr{Op: ir.OpParam, Dsts: []ir.LocalID{1}, Index: 1, Pos: ssPos(line)},
-			ssCall(nil, []ir.LocalID{0, 1}, line+1, callee))
+			ssCall([]ir.LocalID{2}, []ir.LocalID{0, 1}, line+1, callee)) // the extractor gives the setter's call a result local too
 	} else {
 		instrs = append(instrs, ssCall([]ir.LocalID{1}, []ir.LocalID{0}, line+1, callee))
 	}

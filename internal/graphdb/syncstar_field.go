@@ -18,7 +18,7 @@ import (
 type fieldAccesses struct {
 	loads, stores []*sg.Instr
 	// getterCalls and setterCalls count the calls of a member of that name that read (receiver only, a result) or write (receiver
-	// and a value, no result) a field through a getter or a setter, which is how an object is reached through an interface:
+	// and a value) a field through a getter or a setter, which is how an object is reached through an interface:
 	// the field_load or field_store of that call is in a function this walk does not follow from it.
 	getterCalls, setterCalls int
 }
@@ -43,7 +43,7 @@ func accessorCallKey(in *sg.Instr) (name string, get bool) {
 	switch {
 	case len(in.Args) == 1 && len(in.Dsts) == 1:
 		return sym, true
-	case len(in.Args) == 2 && len(in.Dsts) == 0:
+	case len(in.Args) == 2: // the extractor gives a setter's call a result local as any call's
 		return sym, false
 	}
 	return "", false
