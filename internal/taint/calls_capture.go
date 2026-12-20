@@ -118,6 +118,7 @@ func (s *state) applyMade(in *sg.Instr, fn *sg.Func) {
 	if capturedDepends(sum, declared, OutResult) {
 		detail += "; what it returns is not applied"
 	}
+	s.noteAssumedCall(in, fn)
 	u := s.newNote(in, KindAssumedCall, detail, s.eng.funcID(fn))
 	args := make([]*sg.Value, declared)
 	for i := range args {

@@ -16,6 +16,9 @@ type FuncValues struct {
 	// is in another method (SyncListenEdges). The add gets these as edges of the flow layer.
 	Adds      map[*sg.Instr][]string
 	Unordered map[*sg.Instr]bool
+	// Assumed are the closures that were applied where they are made (AssumedCalls): the make_closure instruction and the closure.
+	// The graph has the make site as a call of a function value that reaches the closure, an edge of the flow layer.
+	Assumed map[*sg.Instr]string
 }
 
 // FuncValues reads what the run followed.
@@ -23,6 +26,7 @@ func (e *Engine) FuncValues() *FuncValues {
 	fv := &FuncValues{Cells: e.FuncCellCandidates()}
 	fv.SpecOnly = e.FuncSpecOnlyCalls(fv.Cells)
 	fv.Adds, fv.Unordered = e.SyncListenEdges()
+	fv.Assumed = e.AssumedCalls()
 	return fv
 }
 
@@ -36,5 +40,8 @@ func (fv *FuncValues) Apply(p *sg.Program) {
 	}
 	for in, ids := range fv.Adds {
 		p.SetAddListeners(in, ids, fv.Unordered[in])
+	}
+	for in, id := range fv.Assumed {
+		p.SetAssumedCall(in, id)
 	}
 }

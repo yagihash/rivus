@@ -137,6 +137,8 @@ type Instr struct {
 	// any way but being called, here, in this function (given as an argument, stored, returned,
 	// captured by another closure: the places that call it are not seen from here). C-7.
 	Escapes bool
+	// AssumedCallee is the closure that the analysis applied where it is made (SetAssumedCall); empty when it did not.
+	AssumedCallee ir.FuncID
 }
 
 // Recv is the receiver of a call, or nil.

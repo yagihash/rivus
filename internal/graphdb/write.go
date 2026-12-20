@@ -236,6 +236,15 @@ func write(path string, in *Input) (*Counts, error) {
 		counts.Refs += n
 		for _, b := range fn.Blocks {
 			for _, ins := range b.Instrs {
+				if ins.Op == ir.OpMakeClosure && ins.AssumedCallee != "" {
+					ne, err := w.assumedSite(fn, fid, ins)
+					if err != nil {
+						return nil, err
+					}
+					counts.CallSites++
+					counts.Edges += ne
+					continue
+				}
 				if ins.Op != ir.OpCall || ins.Callee == nil || w.syncStar.deferred(ins) {
 					continue
 				}
@@ -459,6 +468,35 @@ func (w *writer) funcRow(fid, symbol string, pos ir.Pos, body bool, fn *sg.Func,
 	}
 	w.funcIDs[fid] = id
 	return id, nil
+}
+
+// assumedSite adds the make site of a closure that the analysis applied where it is made (assumed_call) as a call of a function
+// value, with the one edge of the flow layer to the closure. It has no site row of its own (no rule matches a make_closure).
+func (w *writer) assumedSite(fn *sg.Func, from int64, in *sg.Instr) (int, error) {
+	pos := in.Pos
+	if pos.File == "" {
+		pos.File = fn.Pos.File
+	}
+	file, err := w.file(pos.File, "", 0, "position")
+	if err != nil {
+		return 0, err
+	}
+	res, err := w.insCall.Exec(from, nullInt(file), pos.Line, pos.Col, pos.Offset, KindValue, nil, 0, 0, 0)
+	if err != nil {
+		return 0, err
+	}
+	cs, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	to, err := w.funcRow(string(in.AssumedCallee), string(in.AssumedCallee), ir.Pos{}, false, nil, "")
+	if err != nil {
+		return 0, err
+	}
+	if _, err := w.insEdge.Exec(cs, from, to, KindContext, 1); err != nil {
+		return 0, err
+	}
+	return 1, nil
 }
 
 // callSite adds a call and the edges from it, and returns its row and the number of edges.

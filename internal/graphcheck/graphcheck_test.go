@@ -41,6 +41,21 @@ func TestSameCalls(t *testing.T) {
 	}
 }
 
+// A site that only the flow layer has, all of whose edges are context edges (a closure applied where it is made), is not a drift
+// of the structure layer; a site of the flow layer with an edge of its own that the index lacks is.
+func TestSameCallsFlowOnlySite(t *testing.T) {
+	if vs := SameCallsViolations(graph(t, static), graph(t, static, ctxed)); len(vs) != 0 {
+		t.Errorf("a site of context edges only: %v", vs)
+	}
+	if vs := SameCallsViolations(graph(t, static), graph(t, static, valued)); len(vs) != 1 {
+		t.Errorf("a site with an edge of its own: %v", vs)
+	}
+	// the two graphs with the flow layer still have to agree
+	if vs := FlowSameCallsViolations(graph(t, static), graph(t, static, ctxed)); len(vs) != 1 {
+		t.Errorf("flow graphs that differ: %v", vs)
+	}
+}
+
 func TestStructureInFlow(t *testing.T) {
 	if vs := StructureInFlowViolations(graph(t, static, unres), graph(t, static, valued)); len(vs) != 0 {
 		t.Errorf("the structure layer says less: %v", vs)

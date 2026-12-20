@@ -148,6 +148,8 @@ type siteState struct {
 	kind       string
 	callees    []string
 	unresolved string
+	// contextOnly: every callee of the site is an edge of the flow layer (Context), and there is at least one
+	contextOnly bool
 }
 
 func (g *Graph) states() map[string]*siteState {
@@ -165,6 +167,11 @@ func (g *Graph) states() map[string]*siteState {
 		}
 		if c.Callee != nil && c.Callee.ID != "" {
 			s.callees = append(s.callees, c.Callee.ID)
+			if len(s.callees) == 1 {
+				s.contextOnly = c.Context
+			} else {
+				s.contextOnly = s.contextOnly && c.Context
+			}
 		}
 		if c.Unresolved != "" {
 			s.unresolved = c.Unresolved
@@ -215,6 +222,10 @@ func sameCalls(invariant string, notFollowedOK bool, index, analyze *Graph) []Vi
 		var what string
 		switch {
 		case notFollowedOK && i != nil && a != nil && len(i.callees) == 0 && i.unresolved == "implicit_callee_unknown":
+			continue
+		case notFollowedOK && i == nil && a.contextOnly:
+			// a site that only the flow layer has: a closure applied where it is made (assumed_call) is a call of a function value
+			// there, and the structure does not know it
 			continue
 		case i == nil:
 			what = "only in analyze"
