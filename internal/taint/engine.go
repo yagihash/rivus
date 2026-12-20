@@ -322,6 +322,10 @@ func (e *Engine) Run() *Result {
 	// one may find more.
 	st.LoadDependent = st.FuncTimeouts > 0 || st.RunTimeouts > 0 || st.TimedOut
 	st.DurationMilli = time.Since(start).Milliseconds()
+	st.FuncTimeoutOvershootMilli = e.funcOvershoot.Milliseconds()
+	if over := st.DurationMilli - e.opts.Timeout.Milliseconds(); e.opts.Timeout > 0 && over > 0 {
+		st.TimeoutOvershootMilli = over
+	}
 	return e.collect(st)
 }
 
@@ -458,6 +462,9 @@ func (e *Engine) commit(fn *sg.Func, r *fnResult, callers map[*sg.Func][]*sg.Fun
 	e.noteFuncTime(fn, r.took, int64(s.adds))
 	if s.exceeded {
 		e.degraded[fn] |= s.exceededBy
+		if over := r.took - e.opts.FuncTimeout; s.exceededBy == degFuncTimeout && over > e.funcOvershoot {
+			e.funcOvershoot = over
+		}
 	}
 	// A function that keeps costing time (its callees' summaries change and
 	// it is visited again) is not visited again once it has used what one

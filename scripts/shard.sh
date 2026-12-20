@@ -43,6 +43,7 @@ PIN=${PIN:-"
   TestNoBuiltinSourcesSinks:3 TestNoBuiltinSourcesSinksCategories:3 TestReadDeclaredBodiesIsTheRunWithoutTheDeclaration:3
   TestScaleSynth:3 TestWorkspaceAndReplacedModulesAreTheProject:3 TestZooExecDart:3 TestZooGo:3 TestZooMarkIndependentRust:3
   TestRustExtractorSaysItsSourceHash:0"}
+# TestSelfAnalysisConverges is skipped by -short unless RIVUS_SELF_ANALYSIS is set (a pull request that touches what moves the summary: filter `self` of ci.yml); then it is the longest test, pinned to shard 1 in PIN3.
 # PIN3 is the same for 3 shards, which is what a pull request runs (a run with -short never gets to the tests that only main runs, so the last shard is
 # not kept for them). The first lines (down to TestZooPkgGo) are the slow tests of a run with -short, placed by hand (longest first, to the shard
 # with the least time so far, with shard 2 starting behind for the extractor checks); the tests of a package run in parallel (t.Parallel), so the
@@ -68,6 +69,7 @@ PIN3=${PIN3:-"
   TestNoBuiltinSourcesSinksSites:2 TestPassStatsChangeNothing:2 TestPassStatsSummarySizes:1 TestScaleSynth:1
   TestSitesCommandAgreesWithAnalyze:0 TestSkillExamples:0 TestStatsHaveTheAddsAndTheyDoNotDependOnWorkers:0
   TestWidenedOutputStepNoteOrder:0 TestZooExecGo:2 TestZooGo:0 TestZooMarkIndependent:1 TestZooPkgGo:2
+  TestSelfAnalysisConverges:1
   TestDeterministicCuratedRust:0
   TestLongPathSaysWhatItOmitted:0
   TestDartClosedWorldIsSaid:0

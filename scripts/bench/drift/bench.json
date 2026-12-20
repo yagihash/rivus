@@ -1,7 +1,7 @@
 {
   "dart": {
-    "hop_is_edge": 2,
-    "hop_is_edge/call": 2,
+    "hop_is_edge": 0,
+    "hop_is_edge/call": 0,
     "same_calls": 0,
     "traced_in_calls": 0
   },

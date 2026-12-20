@@ -112,4 +112,17 @@ void main() {
     expect(c['f'], isNot(contains('?plain\$init')));
     expect(c['f'], contains('?Iterable.iterator'));
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('an await for over a Stream, and a yield* of one in an async* generator, say where the body of a generator runs from', () async {
+    final c = await calls('Stream<int> gen() async* { yield 1; }\n'
+        'Iterable<int> syn() sync* { yield 1; }\n'
+        'Future<int> f() async { var t = 0; await for (final x in gen()) { t += x; } return t; }\n'
+        'Stream<int> g() async* { yield* gen(); }\n'
+        'Iterable<int> h() sync* { yield* syn(); }\n'
+        'void main() { f(); g(); h(); }\n');
+    expect(c['f'], contains('?Stream.await-for'));
+    expect(c['g'], contains('?Stream.await-for'));
+    expect(c['h'], isNot(contains('?Stream.await-for')));
+    expect(c['h'], isNot(contains('?Iterable.iterator')));
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }

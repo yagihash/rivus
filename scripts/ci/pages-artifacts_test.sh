@@ -107,6 +107,8 @@ while read -r n; do
           grep -qx "$want" <<<"$out" || die "$want (uploaded by ci.yml) is not in the list of pages-artifacts.sh"
         fi
       done ;;
+    # not an input of the site: the pull requests read it as the base of their self-analysis (scripts/ci/test.sh self-check)
+    self-analysis) ;;
     *'${{'*) die "pages-artifacts_test.sh does not know the name $n of ci.yml" ;;
     *) grep -qx "$n" <<<"$out" || die "$n (uploaded by ci.yml) is not in the list of pages-artifacts.sh" ;;
   esac

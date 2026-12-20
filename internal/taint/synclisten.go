@@ -9,14 +9,14 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// A StreamController made with `sync: true` calls its listeners in the call of add, not later, so the call graph puts the edge to
-// the callback of listen at the add (SyncListenEdges). It is made only where the code says it: the controller is made in the
+// A StreamController made with `sync: true` calls its listeners in the call of add, not later, so the call graph gives the add
+// an edge of the flow layer to the callback of listen (SyncListenEdges). The listen has no call edge: it registers the callback (a ref), it does not call it. It is made only where the code says it: the controller is made in the
 // same function as the listen and the add (the value of its constructor is what the receivers of both refer to), `sync` is the
 // literal true and no onListen, onCancel, onPause or onResume is given (their callbacks change the order), the callback of listen
 // is one to four known functions, no pause is called and no onData is set on the subscription that listen gives (add does not
 // call a paused listener, and onData replaces the callback), and the listen can be followed by the add in the function (an add
-// before the listen is run later, or not at all). Anything else keeps the edge at the listen, and the add says it has no
-// callee, as before.
+// before the listen is run later, or not at all). Anything else gives the add no edge (a graph without the flow layer says the add was not
+// followed; one with it, that it has no callee).
 //
 // cancel is not looked at: it is nearly always called after the adds, and the edge says that the callee may be called, so an
 // edge that a cancel before the add would make false is the over side, like the edge at the listen was.
@@ -25,8 +25,8 @@ import (
 // through a phi, a field or another function is not tied to its controller, so the edge stays at the add (the over side); a
 // pause on such a subscription also turns every controller held in a field off.
 //
-// The edges are made by the taint analysis, so `rivus index` without -taint keeps every edge at the listen, and `analyze -graph`
-// puts them at the add: the two differ where this applies, as planned.
+// The edges are made by the taint analysis, so `rivus index` without -taint has no edge of the callback (the add says it was not
+// followed), and `analyze -graph` has the add's edge, of kind context.
 
 const (
 	streamControllerNew       = "dart:async#StreamController.new"
@@ -150,13 +150,11 @@ func syncController(in *sg.Instr) bool {
 	return sync
 }
 
-// SyncListenEdges are, after Run, the calls of add of a sync controller with the functions that they call (sorted), and the calls
-// of listen whose edges are at those calls of add. unordered are the adds of a controller held in a field, whose listen is in
+// SyncListenEdges are, after Run, the calls of add of a sync controller with the functions that they call (sorted). unordered are the adds of a controller held in a field, whose listen is in
 // another method: whether the listen comes before the add is not known, so the edge says that it may not be called.
-func (e *Engine) SyncListenEdges() (adds map[*sg.Instr][]string, moved, unordered map[*sg.Instr]bool) {
+func (e *Engine) SyncListenEdges() (adds map[*sg.Instr][]string, unordered map[*sg.Instr]bool) {
 	unordered = map[*sg.Instr]bool{}
 	adds = map[*sg.Instr][]string{}
-	moved = map[*sg.Instr]bool{}
 	e.streamCtl.Range(func(k, v any) bool {
 		rec := v.(*streamCtl)
 		rec.mu.Lock()
@@ -177,13 +175,11 @@ func (e *Engine) SyncListenEdges() (adds map[*sg.Instr][]string, moved, unordere
 		}
 		for add := range rec.adds {
 			set := map[string]bool{}
-			var from []*sg.Instr
 			for l, ids := range rec.listens {
 				// the order of the listen and the add in different methods is not known: the edge is made, and says so
 				if !fieldCtl && !reaches(l, add) {
 					continue
 				}
-				from = append(from, l)
 				for _, id := range ids {
 					set[id] = true
 				}
@@ -200,13 +196,10 @@ func (e *Engine) SyncListenEdges() (adds map[*sg.Instr][]string, moved, unordere
 			if fieldCtl {
 				unordered[add] = true
 			}
-			for _, l := range from {
-				moved[l] = true
-			}
 		}
 		return true
 	})
-	return adds, moved, unordered
+	return adds, unordered
 }
 
 // reaches says that the control flow can go from the call a to the call b in their function (b after a in the block, or in a
