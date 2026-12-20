@@ -45,6 +45,18 @@ type Graph struct {
 	edges map[string]map[string]bool
 	// bySite: caller + "\x00" + line:col of the site -> the lines
 	bySite map[string][]*Call
+	// registered says which functions a function registers as callbacks (see Registers); nil: none are known
+	registered func(caller string) map[string]bool
+}
+
+// SetRegistered gives the graph the callbacks that a function registers (Stream.listen: it keeps the function and calls it later, so
+// the graph holds it as a reference, not as a call edge).
+func (g *Graph) SetRegistered(f func(caller string) map[string]bool) { g.registered = f }
+
+// Registers says that caller gives callee to a registration (a reference of the graph). A path of a finding goes through it as a
+// "call callee" hop, though the graph has no call edge there: the call is made where the callback is run, not where it is registered.
+func (g *Graph) Registers(caller, callee string) bool {
+	return g.registered != nil && g.registered(caller)[callee]
 }
 
 // ParseCalls reads the output of "rivus graph calls" (JSON Lines).
@@ -323,7 +335,7 @@ func HopViolations(findings []byte, analyze *Graph) ([]Violation, HopStats, erro
 					}
 					x := calledFunc(a.Desc)
 					switch {
-					case !analyze.HasEdge(a.Func, x):
+					case !analyze.HasEdge(a.Func, x) && !analyze.Registers(a.Func, x):
 						report("call", "no edge "+a.Func+" -> "+x)
 					case !analyze.Reaches(x, b.Func):
 						report("call", "no path "+x+" -> "+b.Func)

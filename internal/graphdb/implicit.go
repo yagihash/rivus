@@ -14,13 +14,11 @@ func implicitOf(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	if c == nil {
 		return nil, false
 	}
-	if len(in.ListenerIDs) > 0 {
-		// the call of add of a sync controller that calls its listeners; when the listen is in another method, that it was made before
-		// the add is not known: the call says that it may call more (unknown)
-		return in.ListenerIDs, in.ListenerUnordered
-	}
-	if in.ListenMoved {
-		return nil, false // a listen whose callback is called at the add (the taint analysis moved the edge)
+	if isStreamListen(in) {
+		// listen registers the callback and does not call it: where it is called is the add of a sync controller (the flow layer gives
+		// that call to the add), or the stream's own events, which no call of the project is. The registration is the reference that the
+		// function value has (a ref: how it is given to listen), not an edge of a call.
+		return nil, false
 	}
 	ids, unknown = c.Implicit, c.ImplicitUnknown
 	if len(ids) > 0 || unknown {
@@ -71,4 +69,9 @@ func iteratorBody(in *sg.Instr) (out []ir.FuncID, unknown bool) {
 		}
 	}
 	return out, false
+}
+
+// isStreamListen says that the call is Stream.listen of dart:async.
+func isStreamListen(in *sg.Instr) bool {
+	return in.Callee != nil && in.Callee.Symbol == "dart:async#Stream.listen"
 }

@@ -160,6 +160,8 @@ type writer struct {
 	// syncStar moves the edges of the calls of Dart sync* functions to the loops that run their bodies (syncstar.go).
 	syncStar *syncStar
 	rules    *model.Rules
+	// flow is whether the graph is written after the taint analysis (LayerFlow).
+	flow bool
 
 	insFile, insFunc, insCall, insEdge, insSite, insRef *sql.Stmt
 }
@@ -194,7 +196,7 @@ func write(path string, in *Input) (*Counts, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: newSyncStar(in.Graph), rules: in.Rules}
+	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: newSyncStar(in.Graph), rules: in.Rules, flow: in.Meta.Flow}
 	for _, p := range []struct {
 		dst **sql.Stmt
 		q   string
@@ -530,6 +532,15 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 	if len(implicit) == 0 && !unknown {
 		implicit, unknown = w.syncStar.iterated(in)
 	}
+	if in.ListenerUnordered {
+		// the listen is in another method: that it came before the add is not known, so the add may call more
+		unknown = true
+	}
+	if !w.flow && isStreamControllerAdd(in) {
+		// the listeners of a sync controller are called by its add, and which controller a receiver is, is only known by following
+		// the values: a graph without the flow layer did not follow them, which is not "add calls nothing"
+		unknown = true
+	}
 	if len(targets) == 0 && len(implicit) == 0 && !unknown && kind == KindValue {
 		// no function is known for the value that is called: rivus did not follow it, which is not "there is none"
 		unknown = true
@@ -571,25 +582,33 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 		}
 		n++
 	}
-	// what the analysis followed the call to in the context of a caller that passed a function: an edge of its own kind, that says so
+	// the listeners that a sync controller calls at its add (the taint analysis: SyncListenEdges): the listen has no call edge (it
+	// registers the callback: a ref edge), and the add has the call, as an edge of the flow layer. After them, what the analysis
+	// followed the call to in the context of a caller that passed a function: an edge of its own kind, that says so
+	var ctx []ir.FuncID
+	for _, id := range in.ListenerIDs {
+		if !seen[string(id)] {
+			seen[string(id)] = true
+			ctx = append(ctx, id)
+		}
+	}
 	if unknown {
-		var ctx []ir.FuncID
 		for _, id := range in.FoundCallees {
 			if !seen[string(id)] {
 				seen[string(id)] = true
 				ctx = append(ctx, id)
 			}
 		}
-		for _, id := range ctx {
-			to, err := w.funcRow(string(id), string(id), ir.Pos{}, false, nil, "")
-			if err != nil {
-				return 0, 0, err
-			}
-			if _, err := w.insEdge.Exec(cs, from, to, KindContext, len(ctx)); err != nil {
-				return 0, 0, err
-			}
-			n++
+	}
+	for _, id := range ctx {
+		to, err := w.funcRow(string(id), string(id), ir.Pos{}, false, nil, "")
+		if err != nil {
+			return 0, 0, err
 		}
+		if _, err := w.insEdge.Exec(cs, from, to, KindContext, len(ctx)); err != nil {
+			return 0, 0, err
+		}
+		n++
 	}
 	return cs, n, nil
 }
@@ -662,4 +681,9 @@ func calledClosure(in *sg.Instr) bool {
 	v := in.Args[0]
 	return v != nil && v.Kind == sg.KResult && v.Instr != nil && v.Instr.Op == ir.OpMakeClosure && v.Instr.IR != nil && v.Instr.IR.Func != "" &&
 		len(in.Candidates) == 1 && in.Candidates[0] == v.Instr.IR.Func
+}
+
+// isStreamControllerAdd says that the call is the add of a StreamController of dart:async.
+func isStreamControllerAdd(in *sg.Instr) bool {
+	return in.Callee != nil && in.Callee.Symbol == "dart:async#StreamController.add"
 }
