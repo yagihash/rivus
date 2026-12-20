@@ -13,6 +13,11 @@ import (
 // says how many analyses (Stats.Reanalyses) the run made.
 func branchSpecReanalyses(t *testing.T, arg ir.Instr) int {
 	t.Helper()
+	return branchSpecRun(t, arg).Stats.Reanalyses
+}
+
+func branchSpecRun(t *testing.T, arg ir.Instr) *Result {
+	t.Helper()
 	eq := ir.Instr{Op: ir.OpCall, Dsts: []ir.LocalID{2}, Args: []ir.LocalID{0, 1}, Callee: &ir.Callee{Kind: ir.CalleeStatic, Symbol: "std::cmp::PartialEq::eq"}}
 	get := &ir.Func{
 		ID: "m::get", Symbol: "m::get",
@@ -44,7 +49,7 @@ func branchSpecReanalyses(t *testing.T, arg ir.Instr) int {
 	}
 	rules := &model.Rules{Sinks: map[string][]model.Sink{}}
 	st := sites.Enumerate(ir.MemSource(prog), ir.NewStreamTexts(prog), rules)
-	return New(g, ir.NewStreamTexts(prog), st, rules, DefaultOptions()).Run().Stats.Reanalyses
+	return New(g, ir.NewStreamTexts(prog), st, rules, DefaultOptions()).Run()
 }
 
 // A constant that rules out an arm of the callee has it analysed again with the constant; one that decides nothing (an int

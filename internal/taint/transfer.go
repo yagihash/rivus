@@ -4,6 +4,7 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/sites"
+	"sync/atomic"
 	"time"
 )
 
@@ -29,7 +30,7 @@ func (s *state) outOfTime() bool {
 
 // analyze runs the function-local analysis to a fixed point.
 func (s *state) analyze() {
-	limit := time.Now().Add(s.eng.opts.FuncTimeout)
+	limit := time.Now().Add(s.funcTimeout())
 	timeLimit := degFuncTimeout
 	if d := s.eng.deadline; !d.IsZero() && d.Before(limit) {
 		limit = d
@@ -586,4 +587,15 @@ func (s *state) tableLookup(in *sg.Instr) {
 		// the step says so (char_transform), whatever the type of what was looked up (a byte, or a text from a map)
 		s.put(Loc{own(in.Dsts[0]), ""}, fs, func(f found) *why { return s.withCharNote(base(f)) })
 	}
+}
+
+// secondAnalysisTimeout is, when not zero, the time one second analysis (funcspec, resultseed) may use, in place of
+// -func-timeout: a test sets it to stop only those analyses on the clock. It is zero in every real run.
+var secondAnalysisTimeout atomic.Int64
+
+func (s *state) funcTimeout() time.Duration {
+	if d := secondAnalysisTimeout.Load(); d != 0 && (s.spec != nil || s.resultSeeds != nil) {
+		return time.Duration(d)
+	}
+	return s.eng.opts.FuncTimeout
 }

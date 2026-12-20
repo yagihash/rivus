@@ -177,13 +177,24 @@ func (e *Engine) collect(st Stats) *Result {
 	}
 	// the package variables that a rule says hold nothing, and that functions wrote to: one record for each variable
 	res.Uncertainties = append(res.Uncertainties, e.heldNothingRecords()...)
-	var degraded []*sg.Func
-	for fn := range e.degraded {
+	// The functions a limit stopped: the first analysis's stop, or else the clock stop of a second analysis (clockSkips), the
+	// same set that the stats count (func_timeouts, run_timeouts, budget_exhausted).
+	why := make(map[*sg.Func]uint8, len(e.degraded)+len(e.clockSkips))
+	for fn, d := range e.degraded {
+		why[fn] = d
+	}
+	for fn, by := range e.clockSkips {
+		if e.degraded[fn]&(degFuncTimeout|degRunTimeout) == 0 {
+			why[fn] = by
+		}
+	}
+	degraded := make([]*sg.Func, 0, len(why))
+	for fn := range why {
 		degraded = append(degraded, fn)
 	}
 	sort.Slice(degraded, func(i, j int) bool { return degraded[i].ID < degraded[j].ID })
 	for _, fn := range degraded {
-		u := newUncertainty(KindDepthLimit, degradedDetail(e.degraded[fn], e.opts), "")
+		u := newUncertainty(KindDepthLimit, degradedDetail(why[fn], e.opts), "")
 		u.Func = e.funcID(fn)
 		u.pos = fn.Pos
 		e.fill(u)

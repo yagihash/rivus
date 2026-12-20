@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/rand"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -116,7 +117,17 @@ func TestClockStopOfASecondAnalysisIsCounted(t *testing.T) {
 	e.noteClockSkip(fns[0], degBudget)
 	e.noteClockSkip(fns[1], degFuncTimeout)
 	e.noteClockSkip(fns[2], degRunTimeout)
-	st := e.Run().Stats
+	res := e.Run()
+	st := res.Stats
+	nDeg := 0
+	for _, u := range res.Uncertainties {
+		if u.Kind == KindDepthLimit && (strings.HasPrefix(u.Detail, "func_timeout:") || strings.HasPrefix(u.Detail, "run_timeout:")) {
+			nDeg++
+		}
+	}
+	if nDeg < st.FuncTimeouts+st.RunTimeouts {
+		t.Errorf("%d clock-stop uncertainties, stats count %d", nDeg, st.FuncTimeouts+st.RunTimeouts)
+	}
 	if st.FuncTimeouts != 1 || st.RunTimeouts != 1 || !st.LoadDependent {
 		t.Errorf("func_timeouts=%d run_timeouts=%d load_dependent=%v, want 1, 1, true", st.FuncTimeouts, st.RunTimeouts, st.LoadDependent)
 	}
