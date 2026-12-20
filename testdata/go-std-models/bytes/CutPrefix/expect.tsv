@@ -1,0 +1,5 @@
+# target	bytes.CutPrefix
+# model	bytes
+# variant	nomodel	model
+flow-s	1	1
+ctrl-prefix	1	0

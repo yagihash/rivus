@@ -1,0 +1,7 @@
+# target	unicode/utf8.EncodeRune
+# model	unicode-utf8
+# variant	nomodel	model
+flow	0	1
+ctrl-n	1	0
+# flow: 0.1.12 without the model the guess does not write into p (a slice argument) (rivus-issues.md).
+# ctrl-n: the rune is a character (-char-taint), not stopped as a number, so the guess reaches the int; expected 0 at first.

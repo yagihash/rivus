@@ -1,0 +1,5 @@
+# target	html/template.JSEscaper
+# model	html-template
+# variant	nomodel	model
+ctrl-xss	1	1
+flow-other	1	1

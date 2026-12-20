@@ -1,0 +1,4 @@
+# target	(*bufio.Reader).ReadRune
+# model	bufio
+# variant	nomodel	model
+ctrl	0	0

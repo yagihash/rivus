@@ -1,0 +1,5 @@
+# target	sort.Float64s
+# model	sort
+# variant	nomodel	model
+keep	0	0
+# keep: sorting moves no value in; the int source stops as a number (numeric_stop) before the call.

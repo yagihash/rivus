@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"example.com/cases/lib"
 )
@@ -160,8 +161,8 @@ func Builder() {
 }
 
 func UnmodeledStdlib() {
-	s := lib.Source()                     // @source(unmodeled)
-	lib.Sink(strings.ToValidUTF8(s, "?")) // @sink(unmodeled)
+	s := lib.Source()                                        // @source(unmodeled)
+	lib.Sink(strings.ToUpperSpecial(unicode.TurkishCase, s)) // @sink(unmodeled)
 }
 
 func Variadic(parts ...string) string { return strings.Join(parts, ",") }

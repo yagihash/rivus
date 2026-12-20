@@ -1,0 +1,5 @@
+# target	regexp/syntax.Parse
+# model	regexp-syntax
+# variant	nomodel	model
+flow	1	1
+flow-err	1	1

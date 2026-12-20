@@ -1,0 +1,4 @@
+# target	html/template.URLQueryEscaper
+# model	html-template
+# variant	nomodel	model
+flow-xss	1	1

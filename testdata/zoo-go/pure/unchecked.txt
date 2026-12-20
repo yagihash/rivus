@@ -1,12 +1,20 @@
 # The pure rows of Go in the built-in model that TestZooPureGo does not call (R-03), each with the reason.
-# 293 pure rows of Go: 22 are called (bench/zoo-go/pure, with the marker of two variants, in an argument or in a value of the receiver's type), 271 are listed here.
+# 310 pure rows of Go: 22 are called (bench/zoo-go/pure, with the marker of two variants, in an argument or in a value of the receiver's type), 288 are listed here.
 # Not called is not checked: a result that comes from the receiver (Err(), Name(), String()) is not covered by a call
 # with a marker in the arguments. A row is read by the criterion in docs/MODELING.md ("When a function may be pure").
 # The list is a ratchet: a pure row of Go that is neither called nor listed fails the test, and a row listed that is
 # called, or is not pure any more, fails it.
 
 (*archive/zip.Writer).Close  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*bufio.Reader).Buffered  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*bufio.Reader).ReadByte  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*bufio.Reader).ReadRune  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*bufio.Scanner).Buffer  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*bufio.Scanner).Err  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*bufio.Scanner).Scan  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*bytes.Buffer).Len  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*bytes.Buffer).Reset  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*bytes.Reader).Seek  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*crypto/x509.CertPool).AppendCertsFromPEM  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 (*database/sql.Conn).BeginTx  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.Conn).Close  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -31,6 +39,11 @@
 (*database/sql.Rows).Scan  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.Tx).Commit  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.Tx).Rollback  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*encoding/base64.Encoding).DecodedLen  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*encoding/base64.Encoding).EncodedLen  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*encoding/json.Decoder).DisallowUnknownFields  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*encoding/json.Decoder).More  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*encoding/json.Decoder).UseNumber  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*go/ast.CallExpr).End  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*go/ast.CallExpr).Pos  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*go/ast.CommentGroup).Pos  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -61,6 +74,9 @@
 (*net/smtp.Client).Quit  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*net/smtp.Client).Rcpt  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 (*net/smtp.Client).StartTLS  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*regexp.Regexp).FindStringIndex  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*strings.Builder).Grow  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*strings.Builder).Len  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*sync.Mutex).Lock  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*sync.Mutex).TryLock  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*sync.Mutex).Unlock  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -77,6 +93,7 @@
 (*sync/atomic.Int64).Add  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*sync/atomic.Int64).Load  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*sync/atomic.Int64).Store  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*text/template.Template).Option  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (context.Context).Done  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (context.Context).Err  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (crypto/cipher.AEAD).NonceSize  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -93,6 +110,7 @@
 (io/fs.FileInfo).ModTime  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (io/fs.FileInfo).Mode  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (io/fs.FileInfo).Size  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(io/fs.FileMode).IsRegular  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (io/fs.FileMode).Perm  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (io/fs.FileMode).String  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (log/slog.Leveler).Level  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -130,8 +148,12 @@
 (time.Time).Unix  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (time.Time).UnixNano  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (time.Time).Year  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+bytes.Contains  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 bytes.ContainsFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+bytes.IndexByte  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 bytes.IndexFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+bytes.LastIndexAny  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+bytes.LastIndexByte  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 bytes.LastIndexFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 context.Background  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 context.TODO  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -200,6 +222,7 @@ math/rand.Int  # no string or bytes argument (a number, a bool, a handle, a lock
 math/rand.Int63n  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 math/rand.Intn  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 math/rand.Seed  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+mime.TypeByExtension  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 mime/multipart.NewWriter  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 net/http.Error  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 net/http.NotFoundHandler  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -232,6 +255,7 @@ slices.IsSortedFunc  # a function that takes a function: it is called with a clo
 slices.SortFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 slices.SortStableFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 sort.Find  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+sort.Float64s  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 sort.Ints  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 sort.Search  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 sort.SearchStrings  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
@@ -244,9 +268,14 @@ strconv.FormatBool  # no string or bytes argument (a number, a bool, a handle, a
 strconv.FormatFloat  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 strconv.FormatInt  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 strconv.FormatUint  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+strconv.IsPrint  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 strconv.Itoa  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 strings.ContainsFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+strings.ContainsRune  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+strings.IndexAny  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 strings.IndexFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+strings.IndexRune  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+strings.LastIndexByte  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 strings.LastIndexFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 time.Date  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 time.NewTimer  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -255,3 +284,12 @@ time.Since  # no string or bytes argument (a number, a bool, a handle, a lock, n
 time.Sleep  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 time.Unix  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 time.Until  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+unicode.Is  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+unicode.IsControl  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+unicode.IsDigit  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+unicode.IsLetter  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+unicode.IsNumber  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+unicode.IsOneOf  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+unicode.IsPrint  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+unicode.IsSpace  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+unicode/utf8.RuneStart  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker

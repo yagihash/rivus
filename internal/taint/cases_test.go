@@ -152,7 +152,7 @@ func TestUnmodeledCallIsRecordedOnThePath(t *testing.T) {
 		if f.Source.Snippet == "" || f.Source.Position.Line == 0 {
 			continue
 		}
-		if f.Sink.Snippet != "lib.Sink(strings.ToValidUTF8(s, \"?\")) // @sink(unmodeled)" {
+		if f.Sink.Snippet != "lib.Sink(strings.ToUpperSpecial(unicode.TurkishCase, s)) // @sink(unmodeled)" {
 			continue
 		}
 		for _, u := range f.Uncertainties {
@@ -160,7 +160,7 @@ func TestUnmodeledCallIsRecordedOnThePath(t *testing.T) {
 				if u.AttributableTo != AttributableRivus {
 					t.Errorf("unmodeled_library_call must be attributable to rivus, got %q", u.AttributableTo)
 				}
-				if u.Symbol != "strings.ToValidUTF8" {
+				if u.Symbol != "strings.ToUpperSpecial" {
 					t.Errorf("symbol = %q", u.Symbol)
 				}
 				return
