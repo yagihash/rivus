@@ -173,8 +173,7 @@ func TestSyncStarEdgeAtTheLoop(t *testing.T) {
 		"consume:31 gen+",   // the loop over the parameter, which passed gives the Iterable of gen
 		"direct:11 gen+",    // the loop over the call: the call has no edge of its own
 		"field:71 ?",        // not known: the loop says it has no callee, as before
-		"listed:61 ?",       // toList has no body
-		"listed:61 gen",     // toList runs the body: the call keeps its edge
+		"listed:61 gen+",    // toList runs the body: the edge is at that call, and the call of gen has none
 		"local:21 gen+",     // the loop over the local
 		"passed:41 consume", // the call of gen that passed makes has no edge
 	}

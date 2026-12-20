@@ -13,7 +13,7 @@ import (
 // (testdata/dart/cases/asyncstariter, the output of the real Dart extractor): the `await` of the loop has the edge to the
 // function, whether it goes over the call itself, a typed local, or a parameter that a caller passes the Stream to, and the
 // `yield*` of an async* generator has the edge to the one it hands on; the calls have none. A Stream that is given to a
-// function without a body (toList) keeps the edge at the call, and a loop over a Stream that is not known keeps its call with
+// consumer of the SDK (toList) has the edge at that call, and one given to another function without a body (map) keeps the edge at the call, and a loop over a Stream that is not known keeps its call with
 // no callee.
 func TestDartGraphCallsAsyncStar(t *testing.T) {
 	t.Parallel()
@@ -132,8 +132,16 @@ func TestDartGraphCallsAsyncStar(t *testing.T) {
 			}
 		}
 	}
-	if n, implicit := edges(lineOf("gen(a).toList()"), "#gen"); n == 0 || implicit {
-		t.Errorf("the call whose Stream toList listens to lost its edge (%d edges, implicit %v)\n%s", n, implicit, out)
+	if n, implicit := edges(lineOf("gen(a).toList()"), "#gen"); n == 0 || !implicit {
+		t.Errorf("toList does not run the body: no implicit edge (%d edges, implicit %v)\n%s", n, implicit, out)
+	}
+	for _, l := range calls {
+		if at(l, lineOf("gen(a).toList()")) && l.Callee != nil && !l.Implicit && strings.HasSuffix(l.Callee.ID, "#gen") {
+			t.Errorf("the call that made the Stream has an edge to #gen, want none (toList runs it)\n%s", out)
+		}
+	}
+	if n, implicit := edges(lineOf("gen(a).map("), "#gen"); n == 0 || implicit {
+		t.Errorf("the call whose Stream map makes lazy lost its edge (%d edges, implicit %v)\n%s", n, implicit, out)
 	}
 	unresolved := false
 	for _, l := range calls {

@@ -59,7 +59,8 @@ Future<int> nested(int a) async {
   return r;
 }
 
-// the Stream goes to a function without a body: its edge stays at the call
+// the Stream goes to a consumer of the SDK: toList runs the body, so the edge is at that call
+
 Future<List<int>> listed(int a) => gen(a).toList();
 
 // a Stream that is not known
@@ -70,3 +71,6 @@ Future<int> unknown(Stream<int> s) async {
   }
   return r;
 }
+
+// a lazy method of the SDK is not a consumer: the call keeps its edge
+Stream<int> mapped(int a) => gen(a).map((x) => x + 1);
