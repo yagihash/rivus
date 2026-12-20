@@ -3,6 +3,7 @@ package taint
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // A reader that a constructor starts on a cell of the object it builds (testdata/go/cases/ctorreader): the sink is in the reader,
@@ -65,5 +66,32 @@ func TestUnfilledReadIsSaidWhereTheObjectIsHandedOut(t *testing.T) {
 	}
 	if said[pkg+"kept).run"] {
 		t.Error("a note on the reader of an object that nobody else reaches")
+	}
+}
+
+// The second analysis of a constructor with its results seeded (resultseed.go) that the clock stops leaves out its result for
+// the first one's, and the stop is said, as the stop of the first analysis is: func_timeouts in the stats, load_dependent, and an
+// uncertainty for the function. A quiet clock says none.
+func TestClockStopOfAResultSeedAnalysisIsCounted(t *testing.T) {
+	count := func(r *Result) (n int) {
+		for _, u := range r.Uncertainties {
+			if u.Kind == KindDepthLimit && strings.HasPrefix(u.Detail, "func_timeout:") {
+				n++
+			}
+		}
+		return n
+	}
+	quiet, _ := runCase(t, "ctorreader")
+	if quiet.Stats.FuncTimeouts != 0 || quiet.Stats.LoadDependent || count(quiet) != 0 {
+		t.Fatalf("a quiet run says a clock stop: %+v", quiet.Stats)
+	}
+	secondAnalysisTimeout.Store(int64(time.Nanosecond))
+	defer secondAnalysisTimeout.Store(0)
+	r, _ := runCase(t, "ctorreader")
+	if r.Stats.FuncTimeouts == 0 || !r.Stats.LoadDependent {
+		t.Fatalf("func_timeouts=%d load_dependent=%v: the result-seed analysis did not stop on the clock", r.Stats.FuncTimeouts, r.Stats.LoadDependent)
+	}
+	if n := count(r); n != r.Stats.FuncTimeouts {
+		t.Errorf("%d func_timeout uncertainties, stats count %d", n, r.Stats.FuncTimeouts)
 	}
 }

@@ -214,8 +214,19 @@ const (
 
 // computeLocs derives the locations of an instruction's result from the
 // current locations of its operands. It is monotone, so iterating it reaches
-// a fixed point even through loops.
+// a fixed point even through loops. A result that a model's shared_fields names has the common cell besides whatever else
+// the model says of it (an alias of an operand, say).
 func (s *state) computeLocs(v *sg.Value) []Loc {
+	out := s.computeLocsOwn(v)
+	if in := v.Instr; in != nil {
+		if cell, ok := s.sharedResultCell(in, v); ok {
+			return append(out, cell)
+		}
+	}
+	return out
+}
+
+func (s *state) computeLocsOwn(v *sg.Value) []Loc {
 	ownRoot := []Loc{{own(v), ""}}
 	in := v.Instr
 	if in == nil {
@@ -233,9 +244,6 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 	}
 	if len(in.Dsts) == 0 {
 		return ownRoot
-	}
-	if cell, ok := s.sharedResultCell(in, v); ok {
-		return append([]Loc{{own(v), ""}}, cell)
 	}
 	if in.Dsts[0] != v {
 		// A result after the first is its own root, except the value of a range
