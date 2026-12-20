@@ -1,6 +1,6 @@
 {
   "go:dyn": {
-    "extra": 36,
+    "extra": 0,
     "extra_context": 36,
     "contexts": {
       "reflect-call": {

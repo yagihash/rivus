@@ -1,6 +1,6 @@
 {
   "go": {
-    "extra": 72,
+    "extra": 0,
     "extra_context": 72,
     "contexts": {
       "call": {

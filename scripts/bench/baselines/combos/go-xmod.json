@@ -1,6 +1,6 @@
 {
   "go:xmod": {
-    "extra": 12,
+    "extra": 0,
     "extra_context": 12,
     "contexts": {
       "xmod": {
