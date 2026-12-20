@@ -22,6 +22,8 @@ type Manifest struct {
 	// import graph of the build, and, for Dart and Rust, every name in pubspec.lock and Cargo.lock too (they are only named: nothing
 	// says the program reaches them).
 	Wide map[string]map[string]bool
+	// Unread are the manifest files, `use` paths and workspace members that could not be read or that leave the directory.
+	Unread []Unread
 }
 
 func (m *Manifest) add(set *map[string]map[string]bool, lang, name string) {
@@ -38,10 +40,11 @@ func (m *Manifest) add(set *map[string]map[string]bool, lang, name string) {
 // lock files that could not be read). build is the Go build (nil: none).
 func ReadManifest(dir string, build *GoBuild) *Manifest {
 	m := &Manifest{}
-	scratch := &Deps{} // readFile notes what it cannot read: here that is not reported again
+	scratch := &Deps{} // readFile notes what it cannot read: Select adds the notes that Libraries did not make
 	m.readGo(scratch, dir, build)
 	m.readDart(scratch, dir)
 	m.readRust(scratch, dir)
+	m.Unread = scratch.Unread
 	return m
 }
 
@@ -58,7 +61,7 @@ func (m *Manifest) readGo(d *Deps, dir string, build *GoBuild) {
 	}
 }
 
-// workModules lists the directories that dir/go.work `use`s (a path inside dir).
+// workModules lists the directories that dir/go.work `use`s, relative to dir. One that is outside dir is noted, not listed.
 func workModules(d *Deps, dir string) []string {
 	b, found := d.readFile(model.LangGo, dir, "go.work")
 	if !found || b == nil {
@@ -81,10 +84,23 @@ func workModules(d *Deps, dir string) []string {
 		case !inBlock:
 			continue
 		}
-		p := filepath.Clean(strings.Trim(code, `"`))
-		if code != "" && !filepath.IsAbs(p) && !strings.HasPrefix(p, "..") {
-			out = append(out, p)
+		if code == "" {
+			continue
 		}
+		written := strings.Trim(code, `"`)
+		p := filepath.Clean(written)
+		if filepath.IsAbs(p) {
+			rel, ok := relInside(dir, p)
+			if !ok {
+				d.unread(model.LangGo, printable(written), reasonOutside)
+				continue
+			}
+			p = rel
+		} else if _, ok := relInside(dir, filepath.Join(dir, p)); !ok {
+			d.unread(model.LangGo, printable(written), reasonOutside)
+			continue
+		}
+		out = append(out, p)
 	}
 	return out
 }
@@ -149,10 +165,8 @@ func (m *Manifest) readRust(d *Deps, dir string) {
 	var members []string
 	if m.cargoNames(d, dir, "Cargo.toml", names, &members) {
 		for _, mem := range members {
-			for _, md := range memberDirs(dir, mem) {
-				if rel, err := filepath.Rel(dir, md); err == nil {
-					m.cargoNames(d, dir, filepath.Join(rel, "Cargo.toml"), names, nil)
-				}
+			for _, rel := range memberDirs(d, dir, mem) {
+				m.cargoNames(d, dir, filepath.Join(rel, "Cargo.toml"), names, nil)
 			}
 		}
 	}
@@ -214,25 +228,49 @@ func (m *Manifest) cargoNames(d *Deps, dir, rel string, names map[string]bool, m
 	return true
 }
 
-// memberDirs lists the directories a `members` entry of a workspace names: a path, or a path ending in /* (every directory under it).
-func memberDirs(root, pattern string) []string {
+// memberDirs lists, relative to root, the directories a `members` entry of a workspace names: a path, or a path ending in /* (every
+// directory under it). A directory outside root (or one that is a symlink out of it) is noted, not listed.
+func memberDirs(d *Deps, root, pattern string) []string {
+	written := pattern
 	pattern = filepath.Clean(pattern)
-	if filepath.IsAbs(pattern) || strings.HasPrefix(pattern, "..") {
-		return nil
+	inside := func(p string) (string, bool) {
+		if filepath.IsAbs(p) {
+			return relInside(root, p)
+		}
+		return relInside(root, filepath.Join(root, p))
 	}
 	if filepath.Base(pattern) == "*" {
-		parent := filepath.Join(root, filepath.Dir(pattern))
-		entries, err := os.ReadDir(parent)
+		parent := filepath.Dir(pattern)
+		prel, ok := inside(parent)
+		if !ok {
+			d.unread(model.LangRust, printable(written), reasonOutside)
+			return nil
+		}
+		entries, err := os.ReadDir(filepath.Join(root, prel))
 		if err != nil {
 			return nil
 		}
 		var out []string
 		for _, e := range entries {
-			if e.IsDir() {
-				out = append(out, filepath.Join(parent, e.Name()))
+			child := filepath.Join(root, prel, e.Name())
+			if !e.IsDir() {
+				// a symlink to a directory is not IsDir: look through it, and note one that leaves root
+				if fi, err := os.Stat(child); err != nil || !fi.IsDir() {
+					continue
+				}
+			}
+			if rel, ok := relInside(root, child); ok {
+				out = append(out, rel)
+			} else {
+				d.unread(model.LangRust, printable(filepath.Join(prel, e.Name())), reasonOutside)
 			}
 		}
 		return out
 	}
-	return []string{filepath.Join(root, pattern)}
+	rel, ok := inside(pattern)
+	if !ok {
+		d.unread(model.LangRust, printable(written), reasonOutside)
+		return nil
+	}
+	return []string{rel}
 }

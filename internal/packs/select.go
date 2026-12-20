@@ -146,7 +146,26 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 	}
 
 	sel := &Selection{}
-	sum := &Summary{DepsUnread: deps.Unread}
+	sum := &Summary{DepsUnread: append([]Unread(nil), deps.Unread...)}
+	if req.Manifest != nil {
+		seen := map[Unread]bool{}
+		for _, u := range sum.DepsUnread {
+			seen[u] = true
+		}
+		for _, u := range req.Manifest.Unread {
+			if !seen[u] {
+				seen[u] = true
+				sum.DepsUnread = append(sum.DepsUnread, u)
+			}
+		}
+		sort.Slice(sum.DepsUnread, func(i, j int) bool {
+			a, b := sum.DepsUnread[i], sum.DepsUnread[j]
+			if a.Lang != b.Lang {
+				return a.Lang < b.Lang
+			}
+			return a.File < b.File
+		})
+	}
 	for _, p := range all {
 		ref := p.Pack.Ref()
 		uses := usesOf(p, deps)
