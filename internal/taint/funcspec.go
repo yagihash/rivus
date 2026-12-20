@@ -277,6 +277,7 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 	s.spec = sp
 	s.analyze()
 	if s.exceeded {
+		e.noteClockSkip(fn, s.exceededBy)
 		return nil
 	}
 	sum := s.summarize()
