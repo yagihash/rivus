@@ -2,7 +2,7 @@
 # Usage: git diff --name-only HEAD^1 HEAD | scripts/ci/bench-langs.sh        (a pull request: the languages whose bench has to run)
 #        scripts/ci/bench-langs.sh --all                                       (a push to main, a run by hand: every language)
 # Writes `bench_langs=["go","dart"]` and `bench_groups=[{"lang":"go","flow":true,"small":true,"std":true,"dirs":"arg ret nest dyn"},...]` (the matrix of the job bench: bench_groups of combo-dirs.sh for each language, the measurements of a job)
-# `bench_flow_default=true|false` (whether the measurement with the default flags runs; see the comment in the loop), `bench_combos=true|false` (whether the combos run: the directions of bench_groups; a pull request runs them only when it changes their baselines or what measures them (the files reads_both lists: loosen.json, lib.sh, rivus-bench.version, the bench scripts ...), main always) and `bench_drift=true|false` (whether the drift of index and analyze over rivus-bench runs: a pull request runs it only for the core, the graph, the extractors and what measures it; main always) and `script_tests=true|false` (whether all the tests of scripts/ci run, not only the two guards: a pull request runs them only for scripts/**, Makefile, make/** and .github/workflows/**, main always), in the format of $GITHUB_OUTPUT. The jobs bench and bench-flow-default build their matrix from these.
+# `bench_flow_default=true|false` (whether the measurement with the default flags runs; see the comment in the loop), `bench_combos=true|false` (whether the combos run: the directions of bench_groups; a pull request runs them when it changes their baselines, what measures them (the files reads_both lists: loosen.json, lib.sh, rivus-bench.version, the bench scripts ...) or the code of the analysis (cmd, internal, extractor; not tests, doc.go, README), main always) and `bench_drift=true|false` (whether the drift of index and analyze over rivus-bench runs: a pull request runs it only for the core, the graph, the extractors and what measures it; main always) and `script_tests=true|false` (whether all the tests of scripts/ci run, not only the two guards: a pull request runs them only for scripts/**, Makefile, make/** and .github/workflows/**, main always), in the format of $GITHUB_OUTPUT. The jobs bench and bench-flow-default build their matrix from these.
 # A path that is not tied to one language (the tool, the scripts, the workflow, a testdata directory that is not known) runs every language: what is not known is run.
 # A test file (cmd, internal, scripts; not scripts/benchcmp and scripts/scalecmp) and the known directories of testdata run no bench: no bench reads them.
 # A path of one language (its extractor, a Go-only frontend package, a builtin model file of one language, its baselines under scripts/bench/baselines/<kind>/<lang>*.json) runs that language only.
@@ -31,6 +31,12 @@ else
       scripts/benchcmp/doc.go | scripts/benchcmp/*_test.go) ;;
       scripts/bench/baselines/combos/* | scripts/ci/bench-combos*.sh) cmb=1 ;;
       *) if reads_both "$p"; then cmb=1; fi ;;
+    esac
+    # The combos also run for what changes the analysis: the code of cmd, internal and extractor (not a test file, a doc.go, a README, a test input, an extractor's own tests). Whether a
+    # change that is only a comment counts cannot be read from the path: it runs. The languages are the ones this script picks below, so a Go-only package runs the Go combos only.
+    case "$p" in
+      cmd/*_test.go | internal/*_test.go | */doc.go | */README.md | */testdata/* | extractor/rust/tests/* | extractor/dart/test/* | extractor/*/*_test.*) ;;
+      cmd/* | internal/* | extractor/*) cmb=1 ;;
     esac
     # The drift between `rivus index` and `rivus analyze -graph` over the whole of rivus-bench (scripts/ci/bench-drift.sh) runs in a pull request only for the core and the graph
     # (what makes the calls, the paths and the graph), what measures it and its recorded counts; main always. A test file is not in the rivus binary (nor is a test of an extractor: Rust `tests/` and `*_test`, Dart `test/`).
