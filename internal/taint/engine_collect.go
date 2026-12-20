@@ -174,8 +174,9 @@ func (e *Engine) collect(st Stats) *Result {
 	}
 	// the package variables that a rule says hold nothing, and that functions wrote to: one record for each variable
 	res.Uncertainties = append(res.Uncertainties, e.heldNothingRecords()...)
-	// The functions a limit stopped: the first analysis's stop, or else the clock stop of a second analysis (clockSkips), the
-	// same set that the stats count (func_timeouts, run_timeouts, budget_exhausted).
+	// The functions a limit stopped: the first analysis's stop, or else the clock stop of a second analysis (clockSkips). One
+	// record for each function: the stats count by the kind of stop, so a function whose first analysis hit the work limit and whose
+	// second one hit a clock is in budget_exhausted and in func_timeouts / run_timeouts (two) but has one record here.
 	why := make(map[*sg.Func]uint8, len(e.degraded)+len(e.clockSkips))
 	for fn, d := range e.degraded {
 		why[fn] = d
