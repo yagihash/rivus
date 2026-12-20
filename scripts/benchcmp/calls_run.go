@@ -37,11 +37,11 @@ func callsOf(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*CallRe
 	}
 	var err2 error
 	if analysis == nil {
-		if analysis, err2 = runRivus(rivus, append([]string{"analyze", "-detail", "summary", "-graph", graph}, common...)...); err2 != nil {
+		if analysis, err2 = runRivus(rivus, append([]string{"analyze", "-detail", "summary", "-db", graph}, common...)...); err2 != nil {
 			return nil, fmt.Errorf("rivus analyze: %w", err2)
 		}
 	}
-	edges, err := runRivus(rivus, "graph", "calls", "-graph", graph)
+	edges, err := runRivus(rivus, "graph", "calls", "-db", graph)
 	if err != nil {
 		return nil, fmt.Errorf("rivus graph calls: %w", err)
 	}

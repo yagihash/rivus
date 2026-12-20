@@ -14,7 +14,7 @@ const (
 	SameCalls     = "same_calls"
 	HopIsEdge     = "hop_is_edge"
 	TracedInCalls = "traced_in_calls"
-	// FlowSameCalls: the graph of "rivus index -taint" (the flow layer) and the one of "rivus analyze -graph" have the same calls. Both are
+	// FlowSameCalls: the graph of "rivus index -flow" (the flow layer) and the one of "rivus analyze -graph" have the same calls. Both are
 	// written from what the analysis followed, so any difference is a second answer to the same question.
 	FlowSameCalls = "flow_same_calls"
 	// StructureInFlow: a callee that the structure-only graph names at a call is a callee of that call in the graph with the flow layer. The
@@ -198,7 +198,7 @@ func SameCallsViolations(index, analyze *Graph) []Violation {
 	return sameCalls(SameCalls, true, index, analyze)
 }
 
-// FlowSameCallsViolations compares the calls of "rivus index -taint" with those of analyze -graph.
+// FlowSameCallsViolations compares the calls of "rivus index -flow" with those of analyze -graph.
 func FlowSameCallsViolations(index, analyze *Graph) []Violation {
 	return sameCalls(FlowSameCalls, false, index, analyze)
 }

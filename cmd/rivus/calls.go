@@ -20,11 +20,11 @@ type graphCallsCmd struct {
 func graphCallsFlags(fs *flag.FlagSet) *graphCallsCmd {
 	c := &graphCallsCmd{}
 	c.o.register(fs)
-	c.graph = fs.String("graph", "", "the graph file (default: the cache of -C)")
+	c.graph = registerGraphFile(fs)
 	c.deps = fs.Bool("include-deps", false, "also list the calls inside the functions of the dependencies")
 	sidesOf(fs).header = "usage: rivus graph calls [-graph <file> | -C <dir>] [--include-deps]\n\n" + callsUsage + "\nflags:\n"
-	usual(fs, "graph", "include-deps")
-	kind(fs, "file", "graph")
+	usual(fs, "graph", "db", "include-deps")
+	kind(fs, "file", "graph", "db")
 	return c
 }
 

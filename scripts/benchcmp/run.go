@@ -51,7 +51,7 @@ func analysisArgs(lang Lang, bench, fixture, tmp string) ([]string, error) {
 	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile)
 	if analysisDir != "" {
 		// the same extraction writes the call graph, which the measurement of the calls reads (it does not extract the fixture again)
-		args = append(args, "-graph", graphFile(lang, fixture))
+		args = append(args, "-db", graphFile(lang, fixture))
 		if err := os.MkdirAll(filepath.Dir(graphFile(lang, fixture)), 0o755); err != nil {
 			return nil, err
 		}

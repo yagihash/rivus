@@ -341,9 +341,9 @@ type graphInfoCmd struct {
 func graphInfoFlags(fs *flag.FlagSet) *graphInfoCmd {
 	c := &graphInfoCmd{}
 	c.o.register(fs)
-	c.graph = fs.String("graph", "", "the graph file (default: the cache of -C)")
-	usual(fs, "graph")
-	kind(fs, "file", "graph")
+	c.graph = registerGraphFile(fs)
+	usual(fs, "graph", "db")
+	kind(fs, "file", "graph", "db")
 	return c
 }
 

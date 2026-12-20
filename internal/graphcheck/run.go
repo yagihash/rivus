@@ -31,31 +31,31 @@ func Run(rivus, dir string, args, env []string) (*Result, error) {
 	}
 	defer os.RemoveAll(tmp)
 	idx, fidx, an, traced := filepath.Join(tmp, "i.db"), filepath.Join(tmp, "f.db"), filepath.Join(tmp, "a.db"), filepath.Join(tmp, "traced.tsv")
-	if _, err := run(rivus, dir, env, append([]string{"index", "-graph", idx}, args...)); err != nil {
+	if _, err := run(rivus, dir, env, append([]string{"index", "-db", idx}, args...)); err != nil {
 		return nil, err
 	}
-	if _, err := run(rivus, dir, env, append([]string{"index", "-o", filepath.Join(tmp, "f.json"), "-graph", fidx}, args...)); err != nil {
+	if _, err := run(rivus, dir, env, append([]string{"index", "-flow", "-db", fidx}, args...)); err != nil {
 		return nil, err
 	}
-	findings, err := run(rivus, dir, append(append([]string{}, env...), "RIVUS_INTERNAL_TRACED_CALLS="+traced), append([]string{"analyze", "-graph", an}, args...))
+	findings, err := run(rivus, dir, append(append([]string{}, env...), "RIVUS_INTERNAL_TRACED_CALLS="+traced), append([]string{"analyze", "-db", an}, args...))
 	if err != nil {
 		return nil, err
 	}
-	ic, err := run(rivus, dir, env, []string{"graph", "calls", "-graph", idx})
+	ic, err := run(rivus, dir, env, []string{"graph", "calls", "-db", idx})
 	if err != nil {
 		return nil, err
 	}
-	ac, err := run(rivus, dir, env, []string{"graph", "calls", "-graph", an})
+	ac, err := run(rivus, dir, env, []string{"graph", "calls", "-db", an})
 	if err != nil {
 		return nil, err
 	}
 	// hop_is_edge and traced_in_calls read the calls inside the dependencies too: a path goes through a generic of std (maps.Keys,
 	// slices.Collect) and the closure given to it, and the graph has those edges although "graph calls" does not list them by default.
-	acd, err := run(rivus, dir, env, []string{"graph", "calls", "-graph", an, "--include-deps"})
+	acd, err := run(rivus, dir, env, []string{"graph", "calls", "-db", an, "--include-deps"})
 	if err != nil {
 		return nil, err
 	}
-	fc, err := run(rivus, dir, env, []string{"graph", "calls", "-graph", fidx})
+	fc, err := run(rivus, dir, env, []string{"graph", "calls", "-db", fidx})
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func registeredBy(rivus, dir string, env []string, graph string, notes *[]string
 		}
 		m := map[string]bool{}
 		memo[caller] = m
-		out, err := run(rivus, dir, env, []string{"graph", "callees", "--refs", "--depth", "1", "--limit", "10000", "-graph", graph, caller})
+		out, err := run(rivus, dir, env, []string{"graph", "callees", "--refs", "--depth", "1", "--limit", "10000", "-db", graph, caller})
 		if err != nil {
 			*notes = append(*notes, fmt.Sprintf("graph callees --refs %s: %v", caller, err))
 			return m

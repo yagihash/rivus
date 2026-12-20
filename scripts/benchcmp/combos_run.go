@@ -344,7 +344,7 @@ func comboAnalyze(l Lang, rivus, bench, unit, tmp string, keep []Truth, keepTags
 		return nil, nil, err
 	}
 	graph := filepath.Join(tmp, l.Name+"-"+dir+"-"+fixture+".graph.db")
-	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile, "-graph", graph)
+	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile, "-db", graph)
 	analysis, err := analyzeUnit(rivus, append(args, l.Args(bench, fixture)...))
 	if errors.Is(err, errPlanned) {
 		return nil, nil, nil
@@ -363,7 +363,7 @@ func comboAnalyze(l Lang, rivus, bench, unit, tmp string, keep []Truth, keepTags
 		rows = append(rows, ComboRow{Row: r, Ctx: keepTags[i].Ctx, Combo: keepTags[i].Combo, Dir: dir})
 	}
 	if calls {
-		edges, err := runRivus(rivus, "graph", "calls", "-graph", graph)
+		edges, err := runRivus(rivus, "graph", "calls", "-db", graph)
 		if err != nil {
 			return nil, nil, fmt.Errorf("rivus graph calls: %w", err)
 		}

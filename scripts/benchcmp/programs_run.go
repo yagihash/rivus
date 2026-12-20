@@ -239,7 +239,7 @@ func progProgram(l Lang, rivus, bench, name, tmp string, calls bool) (rows []Pro
 	args := append(append([]string{}, flowFlags()...), "-pass-stats", "-detail", "summary", "-rules", rulesFile)
 	graph := filepath.Join(tmp, l.Name+"-prog-"+name+".graph.db")
 	if calls {
-		args = append(args, "-graph", graph)
+		args = append(args, "-db", graph)
 	}
 	analysis, err := analyzeUnit(rivus, append(args, l.Args(bench, name)...))
 	if errors.Is(err, errPlanned) {
@@ -263,7 +263,7 @@ func progProgram(l Lang, rivus, bench, name, tmp string, calls bool) (rows []Pro
 	}
 	markShared(rows)
 	if calls {
-		edges, err := runRivus(rivus, "graph", "calls", "-graph", graph)
+		edges, err := runRivus(rivus, "graph", "calls", "-db", graph)
 		if err != nil {
 			return nil, nil, 0, 0, fmt.Errorf("rivus graph calls: %w", err)
 		}

@@ -199,7 +199,7 @@ func codegenFixture(l Lang, rivus, bench, name, tmp string) (rows []CodegenRow, 
 		return nil, nil, 0, err
 	}
 	graph := filepath.Join(tmp, l.Name+"-codegen-"+name+".graph.db")
-	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile, "-graph", graph)
+	args := append(append([]string{}, flowFlags()...), "-detail", "summary", "-rules", rulesFile, "-db", graph)
 	analysis, err := analyzeUnit(rivus, append(args, l.Args(bench, name)...))
 	if errors.Is(err, errPlanned) {
 		return nil, nil, 0, nil
@@ -215,7 +215,7 @@ func codegenFixture(l Lang, rivus, bench, name, tmp string) (rows []CodegenRow, 
 		t := tags[i]
 		rows = append(rows, CodegenRow{Row: r, Shape: t.Shape, Mechanism: t.Mechanism, Pair: t.Pair, Key: t.Key, Gen: t.Gen})
 	}
-	edges, err := runRivus(rivus, "graph", "calls", "-graph", graph)
+	edges, err := runRivus(rivus, "graph", "calls", "-db", graph)
 	if err != nil {
 		return nil, nil, 0, fmt.Errorf("rivus graph calls: %w", err)
 	}

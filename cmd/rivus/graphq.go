@@ -101,7 +101,7 @@ type graphQueryCmd struct {
 func graphQueryFlags(fs *flag.FlagSet, op string) *graphQueryCmd {
 	c := &graphQueryCmd{}
 	c.o.register(fs)
-	c.graph = fs.String("graph", "", "the graph file (default: the cache of -C)")
+	c.graph = registerGraphFile(fs)
 	c.stale = registerStale(fs)
 	c.depth = fs.Int("depth", 0, fmt.Sprintf("callers, callees: how many calls deep (default %d, at most %d)", graphq.DefaultDepth, graphq.MaxDepth))
 	c.limit = fs.Int("limit", 0, fmt.Sprintf("callers, callees, impls, dispatchers: the most edges, implementations or call sites listed (default %d); path: the most paths (default %d)", graphq.DefaultLimit, graphq.DefaultPaths))
@@ -122,11 +122,11 @@ func graphQueryFlags(fs *flag.FlagSet, op string) *graphQueryCmd {
 	}
 	sidesOf(fs).header = fmt.Sprintf("usage: rivus graph %s [flags] %s\n\n", op, map[bool]string{true: "--from <target> --to <target>", false: "<target>"}[op == "path"]) +
 		strings.SplitN(graphUsage, "\nCommands:", 2)[0][len("rivus graph - search the call graph saved by \"rivus index\"\n"):] + pathCertaintyHelp(op) + "\nflags:\n"
-	usual(fs, "graph", "depth", "limit", "include-builtin", "pretty", "site", "avoid", "avoid-call", "via", "only-impl", "refs")
+	usual(fs, "graph", "db", "depth", "limit", "include-builtin", "pretty", "site", "avoid", "avoid-call", "via", "only-impl", "refs")
 	if op == "path" {
 		usual(fs, "from", "to", "from-entry", "no-refs", "hubs")
 	}
-	kind(fs, "file", "graph")
+	kind(fs, "file", "graph", "db")
 	return c
 }
 
