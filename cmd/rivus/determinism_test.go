@@ -334,7 +334,8 @@ func TestSelfAnalysisConverges(t *testing.T) {
 		t.Errorf("the run did not finish inside the clock (converged=%v timed_out=%v)\n%s", converged, timedOut, shown)
 		return
 	}
-	t.Logf("finished: passes=%v summary_elems=%v", rep.Stats["passes"], rep.Stats["summary_elems"])
+	// functions is read by scripts/bench/precheck.sh: it compares summary_elems per function
+	t.Logf("finished: passes=%v summary_elems=%v functions=%v", rep.Stats["passes"], rep.Stats["summary_elems"], rep.Stats["functions"])
 }
 
 // statsShown lists the stats fields shown when the self-analysis does not converge, with what an
