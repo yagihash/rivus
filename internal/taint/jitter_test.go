@@ -73,7 +73,7 @@ func TestWorkerOrderDoesNotReachTheResult(t *testing.T) {
 		{"go-curated", filepath.Join(testutil.Testdata(), "..", "go-curated"), "./..."},
 	} {
 		if c.name == "go-curated" && testing.Short() {
-			continue // the larger input: main と週 1 回の CI で実行される(PR は -short)
+			continue // the larger input: -short (a pull request) skips it; a push to main runs it
 		}
 		t.Run(c.name, func(t *testing.T) {
 			want := jitterRun(t, c.dir, c.pattern, 1, 0)
