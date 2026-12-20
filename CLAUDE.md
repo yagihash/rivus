@@ -12,7 +12,7 @@ rivus is before 1.0, so a minor raise stands for a major one. The skills of `ski
 
 ## Documents
 
-The repository keeps only what its users use (`skills/`, the README files), short explanations for whoever fixes the tools as code comments (a package's `doc.go`, a function's comment), and these rules. A plan, a check at the end of a goal, an investigation or a table of numbers at a point in time goes in the body of a pull request, not in the repository. A comment or a test's name says why or what it checks, never which goal, task, pull request, review, person or date of decision (`scripts/ci/comment-leak.sh` finds the goal and task numbers and the date of a decision in comments).
+The repository keeps only what its users use (`skills/`, the README files), short explanations for whoever fixes the tools as code comments (a package's `doc.go`, a function's comment), and these rules. A plan, a check at the end of a goal, an investigation or a table of numbers at a point in time goes in the body of a pull request, not in the repository. A comment or a test's name says why or what it checks, never which goal, task, pull request, review, person or date of decision.
 
 ## Self-analysis (CI)
 
