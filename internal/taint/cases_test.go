@@ -855,3 +855,15 @@ func TestFindingListsTheCategoriesOfRowsWithTheSamePositions(t *testing.T) {
 		t.Errorf("%d findings, want 1 (the rows read the same positions)", n)
 	}
 }
+
+// The rows of config_reads that read the environment or a flag are models: the call is not an unmodelled library call,
+// and no taint comes out of it; the rows that read a file keep the flow of the path to the content.
+func TestConfigReadsAreModels(t *testing.T) {
+	checkCase(t, "configreads")
+	res, _ := runCase(t, "configreads")
+	for _, u := range res.Uncertainties {
+		if u.Kind == KindUnmodeledLibraryCall && (u.Symbol == "os.Getenv" || u.Symbol == "flag.String" || u.Symbol == "os.ReadFile") {
+			t.Errorf("unmodeled_library_call for %s", u.Symbol)
+		}
+	}
+}

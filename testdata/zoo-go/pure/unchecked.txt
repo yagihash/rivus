@@ -1,5 +1,5 @@
 # The pure rows of Go in the built-in model that TestZooPureGo does not call (R-03), each with the reason.
-# 286 pure rows of Go: 22 are called (bench/zoo-go/pure, with the marker of two variants, in an argument or in a value of the receiver's type), 264 are listed here.
+# 293 pure rows of Go: 22 are called (bench/zoo-go/pure, with the marker of two variants, in an argument or in a value of the receiver's type), 271 are listed here.
 # Not called is not checked: a result that comes from the receiver (Err(), Name(), String()) is not covered by a call
 # with a marker in the arguments. A row is read by the criterion in docs/MODELING.md ("When a function may be pure").
 # The list is a ratchet: a pure row of Go that is neither called nor listed fails the test, and a row listed that is
@@ -156,7 +156,11 @@ database/sql/driver.IsValue  # no string or bytes argument (a number, a bool, a 
 encoding/hex.DecodedLen  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 encoding/hex.EncodedLen  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 errors.Is  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+flag.Bool  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
+flag.Duration  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
+flag.Int  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
 flag.Parse  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+flag.String  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
 fmt.Print  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 fmt.Printf  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 fmt.Println  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -204,10 +208,13 @@ net/http.Serve  # no string or bytes argument (a number, a bool, a handle, a loc
 net/http.SetCookie  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 net/http/cookiejar.New  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 net/http/fcgi.Serve  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+os.Environ  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
 os.Exit  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+os.Getenv  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
 os.Hostname  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 os.IsExist  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 os.IsNotExist  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+os.LookupEnv  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
 os.TempDir  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 path/filepath.Walk  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 reflect.TypeFor  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed

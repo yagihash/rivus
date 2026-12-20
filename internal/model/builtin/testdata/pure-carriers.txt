@@ -42,6 +42,10 @@ crypto/sha256.New  # a key, a cipher or a hash state: its contents are not read 
 crypto/sha512.New  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
 crypto/x509.NewCertPool  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
 database/sql.Open  # a handle of a database: what it returns is the stored data (the sources of the rules), not the arguments
+flag.Bool  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
+flag.Duration  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
+flag.Int  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
+flag.String  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
 go/token.NewFileSet  # a file set: empty
 hash/fnv.New128  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
 hash/fnv.New32  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
@@ -56,7 +60,10 @@ mime/multipart.NewWriter  # a boundary (random), or a writer whose writes go to 
 net/http.DetectContentType  # a handle or a value of the runtime or the network: not the text of an argument
 net/http.NotFoundHandler  # a handle or a value of the runtime or the network: not the text of an argument
 net/http/cookiejar.New  # a handle or a value of the runtime or the network: not the text of an argument
+os.Environ  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
+os.Getenv  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
 os.Hostname  # a value of the environment or the runtime (a process pipe: the output of a command is not the text of its arguments, a known limit)
+os.LookupEnv  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
 os.TempDir  # a value of the environment or the runtime (a process pipe: the output of a command is not the text of its arguments, a known limit)
 reflect.TypeFor  # a type, not a value (ADR-055)
 reflect.TypeOf  # a type, not a value (ADR-055)

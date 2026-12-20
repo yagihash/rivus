@@ -79,7 +79,7 @@ propagators:
     flows: [{from: arg0, to: result}]
 ```
 
-- 節: `sources`、`sinks`、`sanitizers`、`propagators`(関数が値をどう運ぶか。`flows` の `from` / `to` は `recv`、`arg0`、`args`、`result`、`results`)。そのほか、`globals`(`holds: nothing` など)、`config_reads`(設定を読む関数。条件分岐の判断に使われる値の由来を辿るとき、その呼び出しで止まって `config_read` の注を出す。呼び出しのモデルにはならないので、`unmodeled_library_call` は消えず、sink の引数の由来にも `config_read` は出ない。`origin` と `rationale` は他の節と同じに書ける)、`body_replaced_packages`(依存の本体を読まず、モデルで置き換える)、`verified_versions`(モデルを確かめた版)。
+- 節: `sources`、`sinks`、`sanitizers`、`propagators`(関数が値をどう運ぶか。`flows` の `from` / `to` は `recv`、`arg0`、`args`、`result`、`results`)。そのほか、`globals`(`holds: nothing` など)、`config_reads`(設定を読む関数。条件分岐の判断に使われる値の由来を辿るとき、その呼び出しで止まって `config_read` の注を出す。`config_reads` の行だけでは呼び出しのモデルにならない(結果の流れは `propagators` の行で書く。組み込みは、環境変数とフラグは `pure: true`、ファイルを読むパス引数の行は `flows` で引数から結果へ流す)。sink の引数の由来には `config_read` は出ない。`origin` と `rationale` は他の節と同じに書ける)、`body_replaced_packages`(依存の本体を読まず、モデルで置き換える)、`verified_versions`(モデルを確かめた版)。
 - `symbol` の形は、Go は `import/path.Func`、`(*import/path.T).Method`。Dart と Rust の名前も同じ欄に書く(出力の `symbol` や `rivus sites` の出力をそのまま写す)。
 - Rust の rule は、crate が見せる公開のパス(`pub use` の別名を含む。`axum::extract::Query`)で書いてよい。出力の名前(finding の経路の関数と型)は定義の場所の名前(`axum::extract::query::Query`)で、抽出器が公開のパスとの別名を出し、rivus が rule の名前を読み替える。`extern crate`、`extern crate as`、Cargo の `package =` による名前の変更は、どれも crate 本来の名前(`lib1::Req`)になる。出力の名前を写して rule に書くときも、そのまま使える。
 - Dart の rule も、library が `export` で見せる名前(`package:lib1/lib1.dart#Req`)で書いてよい。`hide`・`show` で出ない名前は公開の名前にならず、その rule は `summary.unmatched_rules` に出る。出力の名前(定義の library の名前)で書いてもよい。
