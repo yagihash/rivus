@@ -115,16 +115,44 @@ case "${1:?usage: test.sh <step>}" in
     [ -f "$stats" ] || { echo "no self-analysis numbers in this shard: it ran in another one"; exit 0; }
     bdir=$TMP_DIR/self-analysis-base
     rm -rf "$bdir"
-    # BASE_SHA is the base branch's commit the pull request is checked against (the event's base.sha): the checkout is one commit deep, so HEAD^1 does not exist
-    sha=${BASE_SHA:-$(git rev-parse HEAD^1 2>/dev/null || true)}
+    # BASE_SHA is the base branch's commit the pull request is checked against (the event's base.sha). It can differ from what the merge commit that was checked out is made on
+    # (its first parent): main moved after the event. The checkout is one commit deep, so the first parent is fetched (a public repository: no credentials needed); the one the CI really
+    # used wins, and both are in the log when they differ.
+    sha=${BASE_SHA:-}
+    git fetch --quiet --depth=2 origin "$(git rev-parse HEAD)" >/dev/null 2>&1 || true
+    parent=$(git rev-parse --verify --quiet HEAD^1 2>/dev/null || true)
+    if [ -n "$parent" ] && [ -n "$sha" ] && [ "$parent" != "$sha" ]; then
+      echo "base mismatch: base.sha of the event is $sha, the first parent of the merge commit is $parent (the first parent is used)"
+    fi
+    sha=${parent:-$sha}
     echo "base commit: ${sha:-unknown}"
+    # The main run of the base commit may be still running or failed: its artifact is not there. The base is then the latest successful main run before the base commit
+    # (never waited for), and the log and the report say whose numbers they are.
+    note=
+    got=
+    try_run() { [ -n "$1" ] && rm -rf "$bdir" && gh run download "$1" --name self-analysis --dir "$bdir" >/dev/null 2>&1; }
     run=
     [ -z "$sha" ] || run=$(gh run list --workflow ci.yml --branch main --commit "$sha" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)
-    if [ -n "$run" ] && gh run download "$run" --name self-analysis --dir "$bdir" >/dev/null 2>&1; then
+    if try_run "$run"; then
+      got=1
       echo "base: run $run of main ($sha)"
-    else
-      echo "base: none (no main run with the artifact for ${sha:-?})"
+    elif [ -n "$sha" ]; then
+      date=$(gh api "repos/${GH_REPO:-}/commits/$sha" --jq '.commit.committer.date' 2>/dev/null || true)
+      cands=
+      [ -z "$date" ] || cands=$(gh run list --workflow ci.yml --branch main --event push --status success --created "<=$date" --limit 10 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"' 2>/dev/null || true)
+      while read -r rid rsha; do
+        [ -n "$rid" ] || continue
+        [ "$rsha" != "$sha" ] || continue
+        if try_run "$rid"; then
+          got=1
+          note="base commit $sha の main の run には成果物がない(走っている途中か失敗): その直前の成功した main の run $rid (commit $rsha) の値と比べた。"
+          echo "base: no usable run for $sha; the numbers of the previous successful main run $rid ($rsha)"
+          break
+        fi
+      done <<<"$cands"
     fi
+    [ -n "$got" ] || echo "base: none (no main run with the artifact for ${sha:-?}, nor before it)"
+    export SELF_BASE_NOTE=$note
     scripts/ci/self-check.sh "$stats" "$bdir/self-analysis.json" ;;
   *) die "unknown step '$1'" ;;
 esac
