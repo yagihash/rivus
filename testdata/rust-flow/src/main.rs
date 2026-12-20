@@ -1,6 +1,7 @@
 mod assign_op;
 mod borrowed_slice_option;
 mod box_mut_field;
+mod catch_unwind;
 mod container_note;
 mod coroutine;
 mod derive_clone;
@@ -69,6 +70,9 @@ pub fn sink_path(_v: std::path::PathBuf) {}
 pub fn sink_os(_v: std::ffi::OsString) {}
 
 fn main() {
+    catch_unwind::inside();
+    catch_unwind::answer();
+    catch_unwind::clean();
     rc_closure_alias::ref_closure_direct();
     rc_closure_alias::ref_closure_other_field();
     rc_closure_alias::ref_closure_other_rc();

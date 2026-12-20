@@ -71,6 +71,14 @@ fn main() {
         let once = Once::new();
         once.call_once(|| r.borrow_mut().see(&[]));
     });
+    // the function is wrapped in `AssertUnwindSafe` as a closure that captures a `&mut` must be: the wrapper is the argument
+    case!("std::panic::catch_unwind", [], |r| {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            r.borrow_mut().see(&[]);
+            s("Ж")
+        }))
+        .ok()
+    });
     case!("std::sync::OnceLock::get_or_init", [], |r| {
         let cell = OnceLock::new();
         cell.get_or_init(|| {
