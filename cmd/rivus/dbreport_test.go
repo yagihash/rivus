@@ -89,12 +89,23 @@ func sameAnswers(t *testing.T, dir string, rep *report.Report, reportJSON []byte
 	for q := range questions {
 		flag, value, _ := strings.Cut(q, "\x00")
 		want := runIn(t, binary, dir, nil, "query", "-index", js, flag, value)
-		// the one sentence that names the flag
-		got := bytes.Replace(runIn(t, binary, dir, nil, "query", "-db", db, flag, value), []byte("(without -db)"), []byte("(without -index)"), 1)
+		// the sentences that name the flag or the file
+		got := runIn(t, binary, dir, nil, "query", "-db", db, flag, value)
+		for _, r := range [][2]string{
+			{"(without -db)", "(without -index)"},
+			{"the db holds no site of this symbol: a db answers", "the index holds no site of this symbol: an index answers"},
+			{"write the db again (rivus index -flow -db)", "index again"},
+		} {
+			got = bytes.Replace(got, []byte(r[0]), []byte(r[1]), 1)
+		}
 		want, got = fixClocks(want), fixClocks(got)
 		if !bytes.Equal(want, got) {
 			w, g := strings.Split(string(want), "\n"), strings.Split(string(got), "\n")
-			for i := 0; i < len(w) && i < len(g); i++ {
+			if len(w) != len(g) {
+				t.Errorf("query %s %s: the file answers with %d lines, the JSON with %d\njson: %s\nfile: %s", flag, value, len(g), len(w), want, got)
+				continue
+			}
+			for i := range w {
 				if w[i] != g[i] {
 					t.Errorf("query %s %s: the file answers differently from the JSON at line %d\njson: %s\nfile: %s", flag, value, i+1, w[i], g[i])
 					break

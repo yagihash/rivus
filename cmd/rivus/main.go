@@ -78,7 +78,8 @@ func checkSubcommand(command string, args []string, usage string, known ...strin
 // (-timeout) was reached, or the summaries did not converge, or a package was read and not built (a type error: the code in it
 // is not in the result), or a Dart project has no package_config.json (`dart pub get` was not run). The output is written in full before it: findings,
 // summary and stats are there, and they are a part of what a complete run would give. The other codes in use: 0 ok, 1 error,
-// 2 usage or a bad flag, 3 declined (exitDeclined), 130 interrupted. A new stop of the whole run (-max-memory) is another reason of
+// 2 usage or a bad flag, 3 declined (exitDeclined), 5 a graph file without the flow layer (exitNoFlowLayer), 6 a graph file made from
+// other input (exitStale), 10 and 11 the answers of "skill check" that are not an error, 130 interrupted. A new stop of the whole run (-max-memory) is another reason of
 // the same code (report.IncompleteReasons), not another code.
 const exitIncomplete = 4
 
@@ -124,7 +125,8 @@ func incomplete(rep *report.Report) error {
 }
 
 // exitCode is the exit code of a run that ended with err: exitIncomplete for an analysis that did not finish, exitDeclined for a Rust
-// project that was declined and was all there was, and 1 otherwise.
+// project that was declined and was all there was, exitNoFlowLayer for a graph file without the flow layer, exitStale for an old graph
+// file, exitUsage for a usage error, and 1 otherwise. A "skill check" answer (10, 11) comes with its own code.
 func exitCode(err error) int {
 	var ue *usageError
 	if errors.As(err, &ue) {

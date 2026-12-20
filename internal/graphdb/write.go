@@ -159,11 +159,19 @@ func removeStaleTemps(path string) {
 	left, _ := filepath.Glob(globEscape(prefix) + "*")
 	for _, f := range left {
 		pid, err := strconv.Atoi(strings.TrimPrefix(f, prefix))
-		if err == nil && pid != os.Getpid() && pidAlive(pid) {
+		if err == nil && pid != os.Getpid() && pidAlive(pid) && !oldTemp(f) {
 			continue
 		}
 		os.Remove(f)
 	}
+}
+
+// staleTempAge is how old a temporary file is when it is taken for a leftover whoever the pid is now (a pid is used again).
+const staleTempAge = 24 * time.Hour
+
+func oldTemp(f string) bool {
+	st, err := os.Stat(f)
+	return err == nil && time.Since(st.ModTime()) > staleTempAge
 }
 
 // pidAlive tells whether a process of the pid exists (a process of another user does: EPERM).

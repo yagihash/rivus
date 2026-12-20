@@ -123,6 +123,9 @@ func (d *DB) readConditionals(byID map[string]*taint.Finding) error {
 		return err
 	}
 	for _, k := range order {
+		if byID[k.id] == nil {
+			return fmt.Errorf("%s: a conditional node is kept for the finding %s, which the file does not hold", d.Path, k.id)
+		}
 		byID[k.id].ConditionalNodes = append(byID[k.id].ConditionalNodes, *nodes[k])
 	}
 	return nil
@@ -141,7 +144,12 @@ func (d *DB) readConditionalParts(at func(id string, seq int) *taint.Conditional
 			out.Close()
 			return err
 		}
-		at(id, seq).Outcomes[k] = v
+		n := at(id, seq)
+		if n == nil {
+			out.Close()
+			return orphan(d.Path, id, seq)
+		}
+		n.Outcomes[k] = v
 	}
 	out.Close()
 	if err := out.Err(); err != nil {
@@ -160,8 +168,12 @@ func (d *DB) readConditionalParts(at func(id string, seq int) *taint.Conditional
 			res.Close()
 			return err
 		}
-		p := at(id, seq).Provenance
-		p.Resolved = append(p.Resolved, r)
+		n := at(id, seq)
+		if n == nil || n.Provenance == nil {
+			res.Close()
+			return orphan(d.Path, id, seq)
+		}
+		n.Provenance.Resolved = append(n.Provenance.Resolved, r)
 	}
 	res.Close()
 	if err := res.Err(); err != nil {
@@ -180,8 +192,12 @@ func (d *DB) readConditionalParts(at func(id string, seq int) *taint.Conditional
 			un.Close()
 			return err
 		}
-		p := at(id, seq).Provenance
-		p.Unresolved = append(p.Unresolved, u)
+		node := at(id, seq)
+		if node == nil || node.Provenance == nil {
+			un.Close()
+			return orphan(d.Path, id, seq)
+		}
+		node.Provenance.Unresolved = append(node.Provenance.Unresolved, u)
 	}
 	un.Close()
 	if err := un.Err(); err != nil {
@@ -198,7 +214,12 @@ func (d *DB) readConditionalParts(at func(id string, seq int) *taint.Conditional
 		if err := ls.Scan(&id, &seq, &n, &list, &v); err != nil {
 			return err
 		}
-		u := &at(id, seq).Provenance.Unresolved[n]
+		node := at(id, seq)
+		if node == nil || node.Provenance == nil || n < 0 || n >= len(node.Provenance.Unresolved) {
+			ls.Close()
+			return orphan(d.Path, id, seq)
+		}
+		u := &node.Provenance.Unresolved[n]
 		switch list {
 		case "chain":
 			u.Chain = append(u.Chain, v)
@@ -209,4 +230,9 @@ func (d *DB) readConditionalParts(at func(id string, seq int) *taint.Conditional
 		}
 	}
 	return ls.Err()
+}
+
+// orphan is the error of a row of a conditional node whose parent row is not in the file.
+func orphan(path, id string, seq int) error {
+	return fmt.Errorf("%s: a row is kept for the conditional node %d of the finding %s, which the file does not hold", path, seq, id)
 }

@@ -129,7 +129,8 @@ func (d *DB) readNotes(byID map[string]*taint.Finding) (own []*taint.Uncertainty
 			u.Recv = &taint.Operand{Type: ir.TypeID(recvType.String), Class: ir.TypeClass(recvClass.String)}
 		}
 		if sccID.Valid {
-			u.CoarsenedSCC = &taint.CoarsenedSCC{ID: sccID.String, Packages: []string{}, PackagesCount: int(sccPkgs.Int64),
+			// Packages stays nil until a row fills it: the engine's is nil too when it lists none, so both give the same JSON.
+			u.CoarsenedSCC = &taint.CoarsenedSCC{ID: sccID.String, PackagesCount: int(sccPkgs.Int64),
 				Functions: taint.CoarsenedFunctions{Group: int(sccGroup.Int64), Dependencies: int(sccDeps.Int64)}}
 		}
 		byRow[id] = u
@@ -188,7 +189,7 @@ func (d *DB) readNoteLists(byRow map[int64]*taint.Uncertainty) error {
 				u.Operands = append(u.Operands, taint.Operand{Type: ir.TypeID(t), Class: ir.TypeClass(c)})
 			}, err
 		}},
-		{`SELECT uncertainty_id, package FROM uncertainty_scc_packages ORDER BY uncertainty_id, seq`, func(rows *sql.Rows) (id int64, apply func(*taint.Uncertainty), err error) {
+		{sccQuery, func(rows *sql.Rows) (id int64, apply func(*taint.Uncertainty), err error) {
 			var p string
 			err = rows.Scan(&id, &p)
 			return id, func(u *taint.Uncertainty) { u.CoarsenedSCC.Packages = append(u.CoarsenedSCC.Packages, p) }, err
@@ -204,7 +205,12 @@ func (d *DB) readNoteLists(byRow map[int64]*taint.Uncertainty) error {
 				rows.Close()
 				return err
 			}
-			apply(byRow[id])
+			u := byRow[id]
+			if u == nil || (u.CoarsenedSCC == nil && q.query == sccQuery) {
+				rows.Close()
+				return fmt.Errorf("%s: a list is kept for the note %d, which the file does not hold", d.Path, id)
+			}
+			apply(u)
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
@@ -213,3 +219,5 @@ func (d *DB) readNoteLists(byRow map[int64]*taint.Uncertainty) error {
 	}
 	return nil
 }
+
+const sccQuery = `SELECT uncertainty_id, package FROM uncertainty_scc_packages ORDER BY uncertainty_id, seq`

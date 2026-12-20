@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/yagihash/rivus/internal/graphdb"
@@ -94,11 +95,22 @@ func runIndex(args []string) error {
 
 // dbAlias is the graph file that -graph and its alias -db name: both may be given when they are the same.
 func dbAlias(graph, db string) (string, error) {
-	if graph != "" && db != "" && graph != db {
+	if graph != "" && db != "" && !samePath(graph, db) {
 		return "", fmt.Errorf("-graph and -db are the same flag and name different files (%s, %s)", graph, db)
 	}
 	if db != "" {
 		return db, nil
 	}
 	return graph, nil
+}
+
+// samePath says that two spellings name the same file (x.db and ./x.db), by their absolute, cleaned paths.
+func samePath(a, b string) bool {
+	if pa, err := filepath.Abs(a); err == nil {
+		a = pa
+	}
+	if pb, err := filepath.Abs(b); err == nil {
+		b = pb
+	}
+	return filepath.Clean(a) == filepath.Clean(b)
 }

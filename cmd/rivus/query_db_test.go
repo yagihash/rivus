@@ -60,8 +60,19 @@ func TestQueryDBNoFlowLayer(t *testing.T) {
 		}
 	}
 
-	if out := runIn(t, binary, app, nil, "query", "-db", flow, "-sink", "x.Y"); strings.Contains(string(out), "流れの層がありません") {
+	out := runIn(t, binary, app, nil, "query", "-db", flow, "-sink", "x.Y")
+	if strings.Contains(string(out), "流れの層がありません") {
 		t.Errorf("a file with the flow layer was refused: %s", out)
+	}
+	var res struct {
+		Matched  []json.RawMessage `json:"matched"`
+		Findings []json.RawMessage `json:"findings"`
+	}
+	if err := json.Unmarshal(out, &res); err != nil {
+		t.Fatalf("the answer is not JSON: %v\n%s", err, out)
+	}
+	if len(res.Findings) != 0 {
+		t.Errorf("a file with the flow layer and no finding answered with findings: %s", out)
 	}
 }
 

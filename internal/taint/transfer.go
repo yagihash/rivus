@@ -1,11 +1,12 @@
 package taint
 
 import (
+	"sync/atomic"
+	"time"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/sites"
-	"sync/atomic"
-	"time"
 )
 
 // clockEvery is how many steps of one instruction's work pass between two looks at the clock.
