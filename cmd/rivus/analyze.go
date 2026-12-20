@@ -238,11 +238,6 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	var excluded []report.CategoryExcluded
 	res.Findings, excluded = o.categories.filter().Apply(res.Findings)
 	rep := report.Build(packages, l.loadErrors(), st, res, rules)
-	if o.afterRead != nil && o.graphPath != "" {
-		if err := graphdb.WriteFindings(o.graphPath, &graphdb.Findings{Findings: rep.Findings, Uncertainties: rep.Uncertainties}); err != nil {
-			return nil, err
-		}
-	}
 	rep.Summary.CategoriesExcluded = excluded
 	rep.Summary.UnmatchedRules = unmatched
 	rep.Summary.Packs = o.packSummary
@@ -360,6 +355,12 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		}
 	}
 	rep.Target = o.target(o.irFile != "")
+	if o.afterRead != nil && o.graphPath != "" {
+		run := graphdb.Run{Incomplete: rep.Summary.Incomplete, IncompleteReasons: rep.Summary.IncompleteReasons, Target: rep.Target, Stats: rep.Stats}
+		if err := graphdb.WriteFindings(o.graphPath, &graphdb.Findings{Findings: rep.Findings, Uncertainties: rep.Uncertainties, Run: run}); err != nil {
+			return nil, err
+		}
+	}
 	if fs := rep.Summary.FunctionsSkipped; fs != nil && fs.Project > 0 {
 		// the last line of the run: the code of the project is not all in the analysis, and a flow through these functions is not seen
 		fmt.Fprintf(os.Stderr, "rivus: WARNING: %d function(s) of the project were skipped (the extractor could not read them): flows through them are not seen; see summary.functions_skipped\n", fs.Project)

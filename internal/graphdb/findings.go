@@ -2,6 +2,7 @@ package graphdb
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/taint"
+	"github.com/yagihash/rivus/internal/vcs"
 )
 
 // KindTaint is the kind of a finding: a flow from a source site to a sink site.
@@ -18,11 +20,23 @@ const KindTaint = "taint"
 // tables empty and no key does not take that for "the code has no findings".
 const MetaFindings = "findings"
 
-// Findings is what WriteFindings stores: the findings and the uncertainties of one report.
+// Findings is what WriteFindings stores and ReadFindings gives back: the findings and the uncertainties of one report, and the
+// run they come from.
 type Findings struct {
 	Findings []*taint.Finding
 	// Uncertainties are the ones the report lists on its own (not the ones on a finding's path, which the findings carry).
 	Uncertainties []*taint.Uncertainty
+	Run           Run
+}
+
+// Run is what the report says of the run as a whole.
+type Run struct {
+	// Incomplete and IncompleteReasons are summary.incomplete and summary.incomplete_reasons.
+	Incomplete        bool
+	IncompleteReasons []string
+	// Target is the revision of the code (nil outside a git working tree).
+	Target *vcs.Target
+	Stats  taint.Stats
 }
 
 // WriteFindings adds the findings, their steps and the uncertainties to the graph file at path, which Write made. It replaces what
@@ -56,7 +70,7 @@ func WriteFindings(path string, f *Findings) error {
 		return err
 	}
 	defer tx.Rollback()
-	for _, t := range []string{"finding_steps", "uncertainties", "findings"} {
+	for _, t := range []string{"finding_steps", "finding_paths", "finding_lists", "finding_fingerprints", "uncertainties", "findings", "run_incomplete_reasons", "runs"} {
 		if _, err := tx.Exec("DELETE FROM " + t); err != nil {
 			return err
 		}
@@ -65,8 +79,8 @@ func WriteFindings(path string, f *Findings) error {
 	if err := fw.load(); err != nil {
 		return err
 	}
-	for _, fd := range f.Findings {
-		if err := fw.finding(fd); err != nil {
+	for i, fd := range f.Findings {
+		if err := fw.finding(i, fd); err != nil {
 			return err
 		}
 		for _, u := range fd.Uncertainties {
@@ -79,6 +93,9 @@ func WriteFindings(path string, f *Findings) error {
 		if err := fw.uncertainty(u, ""); err != nil {
 			return err
 		}
+	}
+	if err := fw.run(&f.Run); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(`INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)`, MetaFindings, fmt.Sprint(len(f.Findings))); err != nil {
 		return err
@@ -128,12 +145,29 @@ func (w *findingWriter) file(p string) (any, error) {
 	return w.nextID, nil
 }
 
-func (w *findingWriter) finding(fd *taint.Finding) error {
-	if _, err := w.tx.Exec(`INSERT INTO findings(id,rule,source_site,sink_site,kind,severity) VALUES(?,?,?,?,?,NULL)`,
-		fd.ID, fd.Category, fd.Source.ID, fd.Sink.ID, KindTaint); err != nil {
+func (w *findingWriter) finding(seq int, fd *taint.Finding) error {
+	if _, err := w.tx.Exec(`INSERT INTO findings(id,seq,rule,source_site,sink_site,kind,severity,confidence,path_steps,reachability,reachability_note,
+		dispatch_widened,dispatch_candidates,other_sources_count,llm_influenced) VALUES(?,?,?,?,?,?,NULL,?,?,?,?,?,?,?,?)`,
+		fd.ID, seq, fd.Category, fd.Source.ID, fd.Sink.ID, KindTaint, fd.Confidence, fd.PathSteps, fd.Reachability, fd.ReachabilityNote,
+		fd.DispatchWidened, fd.DispatchCandidates, fd.OtherSourcesCount, fd.LLMInfluenced); err != nil {
 		return err
 	}
+	for list, vs := range map[string][]string{listLabels: fd.Labels, listCategories: fd.Categories, listFlatCauses: fd.FlatCauses, listThroughSCC: fd.ThroughCoarsenedSCC} {
+		for i, v := range vs {
+			if _, err := w.tx.Exec(`INSERT INTO finding_lists(finding_id,list,seq,value) VALUES(?,?,?,?)`, fd.ID, list, i, v); err != nil {
+				return err
+			}
+		}
+	}
+	for name, hash := range fd.Fingerprint {
+		if _, err := w.tx.Exec(`INSERT INTO finding_fingerprints(finding_id,name,hash) VALUES(?,?,?)`, fd.ID, name, hash); err != nil {
+			return err
+		}
+	}
 	for pi := range fd.Paths {
+		if _, err := w.tx.Exec(`INSERT INTO finding_paths(finding_id,path,omitted_steps) VALUES(?,?,?)`, fd.ID, pi, fd.Paths[pi].OmittedSteps); err != nil {
+			return err
+		}
 		for seq, s := range fd.Paths[pi].StepList() {
 			file, err := w.file(s.Position.File)
 			if err != nil {
@@ -147,6 +181,35 @@ func (w *findingWriter) finding(fd *taint.Finding) error {
 	}
 	return nil
 }
+
+// run writes the one row of the run, and the reasons it did not finish.
+func (w *findingWriter) run(r *Run) error {
+	stats, err := json.Marshal(r.Stats)
+	if err != nil {
+		return err
+	}
+	var rev any
+	if r.Target != nil {
+		rev = r.Target.Revision
+	}
+	if _, err := w.tx.Exec(`INSERT INTO runs(id,incomplete,target_revision,stats) VALUES(1,?,?,?)`, r.Incomplete, rev, string(stats)); err != nil {
+		return err
+	}
+	for i, reason := range r.IncompleteReasons {
+		if _, err := w.tx.Exec(`INSERT INTO run_incomplete_reasons(seq,reason) VALUES(?,?)`, i, reason); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// The names of the lists of a finding (finding_lists.list).
+const (
+	listLabels     = "labels"
+	listCategories = "categories"
+	listFlatCauses = "flat_causes"
+	listThroughSCC = "through_coarsened_scc"
+)
 
 // stepKind is the first word of the description of a step ("call", "assign", "return", ...): the engine writes it so.
 func stepKind(desc string) string {
@@ -173,90 +236,189 @@ func (w *findingWriter) uncertainty(u *taint.Uncertainty, finding string) error 
 	return err
 }
 
-// FindingRec is a finding as the file holds it.
-type FindingRec struct {
-	ID, Rule, SourceSite, SinkSite, Kind string
-	Severity                             string
-	Steps                                []StepRec
-}
-
-// StepRec is a step of a finding's path.
-type StepRec struct {
-	Path, Seq int
-	Kind      string
-	Func      string
-	Pos       ir.Position
-	Desc      string
-}
-
-// UncertaintyRec is an uncertainty as the file holds it. Finding is empty when the report listed it alone.
-type UncertaintyRec struct {
-	Kind, Func, Desc, Finding string
-	Pos                       ir.Position
-}
-
 // HasFindings says that the taint layer was written to the file (a file without it says nothing of whether the code has findings).
 func (d *DB) HasFindings() bool {
 	_, ok := d.meta[MetaFindings]
 	return ok
 }
 
-// Findings reads the findings with their steps, ordered by id.
-func (d *DB) Findings() ([]FindingRec, error) {
-	rows, err := d.db.Query(`SELECT id, rule, source_site, sink_site, kind, coalesce(severity,'') FROM findings ORDER BY id`)
+// ReadFindings makes the findings, the uncertainties and the run back from the rows, in the order of the report.
+func (d *DB) ReadFindings() (*Findings, error) {
+	out := &Findings{}
+	byID := map[string]*taint.Finding{}
+	rows, err := d.db.Query(`SELECT id, rule, confidence, path_steps, reachability, reachability_note, dispatch_widened, dispatch_candidates,
+		other_sources_count, llm_influenced, source_site, sink_site FROM findings ORDER BY seq`)
 	if err != nil {
 		return nil, err
 	}
-	var out []FindingRec
 	for rows.Next() {
-		var f FindingRec
-		if err := rows.Scan(&f.ID, &f.Rule, &f.SourceSite, &f.SinkSite, &f.Kind, &f.Severity); err != nil {
+		f := &taint.Finding{}
+		if err := rows.Scan(&f.ID, &f.Category, &f.Confidence, &f.PathSteps, &f.Reachability, &f.ReachabilityNote, &f.DispatchWidened,
+			&f.DispatchCandidates, &f.OtherSourcesCount, &f.LLMInfluenced, &f.Source.ID, &f.Sink.ID); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		out = append(out, f)
+		f.Labels = []string{}
+		f.Fingerprint = map[string]string{}
+		out.Findings = append(out.Findings, f)
+		byID[f.ID] = f
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	for i := range out {
-		sr, err := d.db.Query(`SELECT s.path, s.seq, s.kind, s.func, coalesce(f.path,''), s.line, s.col, s.descr
-			FROM finding_steps s LEFT JOIN files f ON f.id = s.file_id WHERE s.finding_id = ? ORDER BY s.path, s.seq`, out[i].ID)
-		if err != nil {
-			return nil, err
-		}
-		for sr.Next() {
-			var s StepRec
-			if err := sr.Scan(&s.Path, &s.Seq, &s.Kind, &s.Func, &s.Pos.File, &s.Pos.Line, &s.Pos.Column, &s.Desc); err != nil {
-				sr.Close()
-				return nil, err
-			}
-			out[i].Steps = append(out[i].Steps, s)
-		}
-		sr.Close()
-		if err := sr.Err(); err != nil {
-			return nil, err
-		}
+	if err := d.readLists(byID); err != nil {
+		return nil, err
+	}
+	if err := d.readPaths(byID); err != nil {
+		return nil, err
+	}
+	if out.Uncertainties, err = d.readUncertainties(byID); err != nil {
+		return nil, err
+	}
+	if out.Run, err = d.readRun(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
 
-// Uncertainties reads the uncertainties, in the order they were written.
-func (d *DB) Uncertainties() ([]UncertaintyRec, error) {
+func (d *DB) readLists(byID map[string]*taint.Finding) error {
+	rows, err := d.db.Query(`SELECT finding_id, list, value FROM finding_lists ORDER BY finding_id, list, seq`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, list, v string
+		if err := rows.Scan(&id, &list, &v); err != nil {
+			return err
+		}
+		f := byID[id]
+		switch list {
+		case listLabels:
+			f.Labels = append(f.Labels, v)
+		case listCategories:
+			f.Categories = append(f.Categories, v)
+		case listFlatCauses:
+			f.FlatCauses = append(f.FlatCauses, v)
+		case listThroughSCC:
+			f.ThroughCoarsenedSCC = append(f.ThroughCoarsenedSCC, v)
+		default:
+			return fmt.Errorf("%s: the finding %s has a list %q that this rivus does not know", d.Path, id, list)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	fp, err := d.db.Query(`SELECT finding_id, name, hash FROM finding_fingerprints`)
+	if err != nil {
+		return err
+	}
+	defer fp.Close()
+	for fp.Next() {
+		var id, name, hash string
+		if err := fp.Scan(&id, &name, &hash); err != nil {
+			return err
+		}
+		byID[id].Fingerprint[name] = hash
+	}
+	return fp.Err()
+}
+
+func (d *DB) readPaths(byID map[string]*taint.Finding) error {
+	rows, err := d.db.Query(`SELECT p.finding_id, p.path, p.omitted_steps, s.seq, s.func, coalesce(f.path,''), s.line, s.col, s.descr
+		FROM finding_paths p
+		LEFT JOIN finding_steps s ON s.finding_id = p.finding_id AND s.path = p.path
+		LEFT JOIN files f ON f.id = s.file_id ORDER BY p.finding_id, p.path, s.seq`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	type pathKey struct {
+		id   string
+		path int
+	}
+	steps := map[pathKey][]taint.Step{}
+	omitted := map[pathKey]int{}
+	var order []pathKey
+	for rows.Next() {
+		var k pathKey
+		var om int
+		var seq sql.NullInt64
+		var fn, file sql.NullString
+		var line, col sql.NullInt64
+		var desc sql.NullString
+		if err := rows.Scan(&k.id, &k.path, &om, &seq, &fn, &file, &line, &col, &desc); err != nil {
+			return err
+		}
+		if _, ok := omitted[k]; !ok {
+			omitted[k] = om
+			order = append(order, k)
+		}
+		if seq.Valid {
+			steps[k] = append(steps[k], taint.Step{Func: fn.String, Desc: desc.String,
+				Position: ir.Position{File: file.String, Line: int(line.Int64), Column: int(col.Int64)}})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, k := range order {
+		f := byID[k.id]
+		f.Paths = append(f.Paths, taint.NewPath(steps[k], omitted[k]))
+	}
+	return nil
+}
+
+// readUncertainties gives the ones the report listed on its own, and puts the others on their findings.
+func (d *DB) readUncertainties(byID map[string]*taint.Finding) ([]*taint.Uncertainty, error) {
 	rows, err := d.db.Query(`SELECT u.kind, coalesce(u.func,''), coalesce(f.path,''), u.line, u.col, u.descr, coalesce(u.finding_id,'')
 		FROM uncertainties u LEFT JOIN files f ON f.id = u.file_id ORDER BY u.id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []UncertaintyRec
+	var own []*taint.Uncertainty
 	for rows.Next() {
-		var u UncertaintyRec
-		if err := rows.Scan(&u.Kind, &u.Func, &u.Pos.File, &u.Pos.Line, &u.Pos.Column, &u.Desc, &u.Finding); err != nil {
+		u := &taint.Uncertainty{}
+		var finding string
+		if err := rows.Scan(&u.Kind, &u.Func, &u.Position.File, &u.Position.Line, &u.Position.Column, &u.Detail, &finding); err != nil {
 			return nil, err
 		}
-		out = append(out, u)
+		if finding == "" {
+			own = append(own, u)
+		} else {
+			byID[finding].Uncertainties = append(byID[finding].Uncertainties, u)
+		}
 	}
-	return out, rows.Err()
+	return own, rows.Err()
+}
+
+func (d *DB) readRun() (Run, error) {
+	var r Run
+	var rev sql.NullString
+	var stats string
+	if err := d.db.QueryRow(`SELECT incomplete, target_revision, stats FROM runs WHERE id = 1`).Scan(&r.Incomplete, &rev, &stats); err != nil {
+		return r, fmt.Errorf("%s: the run of the taint layer: %w", d.Path, err)
+	}
+	if rev.Valid {
+		r.Target = &vcs.Target{Revision: rev.String}
+	}
+	if err := json.Unmarshal([]byte(stats), &r.Stats); err != nil {
+		return r, fmt.Errorf("%s: the stats of the run: %w", d.Path, err)
+	}
+	r.IncompleteReasons = []string{}
+	rows, err := d.db.Query(`SELECT reason FROM run_incomplete_reasons ORDER BY seq`)
+	if err != nil {
+		return r, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			return r, err
+		}
+		r.IncompleteReasons = append(r.IncompleteReasons, s)
+	}
+	return r, rows.Err()
 }

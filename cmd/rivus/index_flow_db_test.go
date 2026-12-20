@@ -54,13 +54,13 @@ func main() { http.HandleFunc("/", h); http.ListenAndServe(":0", nil) }
 	if !d.HasFindings() {
 		t.Fatal("the file does not say that the findings were written")
 	}
-	got, err := d.Findings()
+	got, err := d.ReadFindings()
 	if err != nil {
 		t.Fatal(err)
 	}
 	var have []string
-	for _, f := range got {
-		have = append(have, f.ID+" "+f.Rule+" "+f.SourceSite+" "+f.SinkSite)
+	for _, f := range got.Findings {
+		have = append(have, f.ID+" "+f.Category+" "+f.Source.ID+" "+f.Sink.ID)
 	}
 	sort.Strings(want)
 	sort.Strings(have)
