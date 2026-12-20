@@ -54,6 +54,8 @@ type handedOnLookup interface {
 func alignHandedOn(h handedOnLookup, steps []taint.Step) ([]taint.Step, bool) {
 	var out []taint.Step
 	changed := false
+	// madeAt: the place of a call as the graph has it, for a hop that was moved to its loop (its Position is then the loop's)
+	madeAt := map[int]ir.Position{}
 	for i := 0; i < len(steps); i++ {
 		s := steps[i]
 		callee, isCall := strings.CutPrefix(s.Desc, "call ")
@@ -67,22 +69,26 @@ func alignHandedOn(h handedOnLookup, steps []taint.Step) ([]taint.Step, bool) {
 			moved := s
 			moved.Position = loop
 			moved.Snippet = ""
+			madeAt[len(out)] = s.Position
 			out = append(out, moved)
 			changed = true
 			continue
 		}
 		// the generator that holds the yield* was called (and its body run) by a loop of the consumer: the step before that
 		consumer := ""
-		var madeAt ir.Position
+		var consumerCall ir.Position
 		for p := len(out) - 1; p >= 0; p-- {
 			if out[p].Desc == "call "+s.Func && out[p].Func != s.Func {
-				consumer, madeAt = out[p].Func, out[p].Position
+				consumer, consumerCall = out[p].Func, out[p].Position
+				if at, ok := madeAt[p]; ok {
+					consumerCall = at
+				}
 				break
 			}
 		}
 		// the loop is the one over the Iterable of the consumer's call of the generator (the yield* is one place, shared by every
 		// loop over the generator)
-		loop, ok := h.Loop(consumer, consumer, madeAt, s.Func)
+		loop, ok := h.Loop(consumer, consumer, consumerCall, s.Func)
 		if consumer == "" || !ok {
 			out = append(out, s)
 			continue
