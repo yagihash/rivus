@@ -125,7 +125,7 @@ func (d *DB) Info() (*Info, error) {
 		return nil, err
 	}
 	in := &Info{Path: d.Path, SchemaVersion: SchemaVersion, RivusVersion: d.meta["rivus_version"], CreatedAt: d.meta["created_at"],
-		SourceHash: d.meta["source_hash"], Dir: d.meta["dir"], Revision: d.meta["revision"], SizeBytes: fi.Size()}
+		SourceHash: d.meta["input_hash"], Dir: d.meta["dir"], Revision: d.meta["revision"], SizeBytes: fi.Size()}
 	for k, dst := range map[string]any{"languages": &in.Languages, "layers": &in.Layers, "flags": &in.Flags} {
 		if err := json.Unmarshal([]byte(d.meta[k]), dst); err != nil {
 			return nil, fmt.Errorf("%s: the meta %q is not valid: %w", d.Path, k, err)
@@ -169,7 +169,7 @@ type KeyParts struct {
 
 // KeyParts reads the parts of the source hash.
 func (d *DB) KeyParts() (*KeyParts, error) {
-	k := &KeyParts{Manifest: d.meta["manifest"], Hash: d.meta["source_hash"], Dir: d.meta["dir"]}
+	k := &KeyParts{Manifest: d.meta["manifest"], Hash: d.meta["input_hash"], Dir: d.meta["dir"]}
 	if err := json.Unmarshal([]byte(d.meta["key_config"]), &k.Config); err != nil {
 		return nil, err
 	}

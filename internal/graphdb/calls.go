@@ -42,7 +42,7 @@ type CallEdge struct {
 // each function that the call may reach, in an order that does not depend on how the file was written: by the file,
 // line and column of the call, then the caller, then the callee. It stops at the first error of fn.
 func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
-	q := `SELECT c.id, cf.fid, coalesce(fl.path,''), c.line, c.col, c.kind, coalesce(c.callee,''), c.ncand, c.implicit_unknown, coalesce(e.kind,''),
+	q := `SELECT c.id, cf.fid, coalesce(fl.path,''), c.line, c.col, c.kind, coalesce(c.callee,''), c.ncand, c.implicit_unknown, coalesce(e.layer,''), coalesce(e.basis,''),
 		coalesce(tf.fid,''), coalesce(tf.symbol,''), coalesce(tfl.path,''), coalesce(tf.line,0), coalesce(tf.col,0), coalesce(tf.has_body,0)
 	FROM callsites c
 	JOIN funcs cf ON cf.id = c.func_id
@@ -72,14 +72,14 @@ func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 		var e CallEdge
 		var body sql.NullInt64
 		var unknown int
-		var edgeKind string
-		if err := rows.Scan(&e.CallSite, &e.Caller, &e.File, &e.Line, &e.Col, &e.Kind, &e.Callee, &e.NCand, &unknown, &edgeKind,
+		var edgeLayer, edgeBasis string
+		if err := rows.Scan(&e.CallSite, &e.Caller, &e.File, &e.Line, &e.Col, &e.Kind, &e.Callee, &e.NCand, &unknown, &edgeLayer, &edgeBasis,
 			&e.ToFID, &e.ToSymbol, &e.ToFile, &e.ToLine, &e.ToCol, &body); err != nil {
 			return fmt.Errorf("read calls: %w", err)
 		}
 		e.ToHasBody = body.Int64 != 0
-		e.Implicit = edgeKind == KindImplicit
-		e.Context = edgeKind == KindContext
+		e.Implicit = edgeBasis == BasisModel
+		e.Context = edgeLayer == LayerFlow
 		if pending != nil && pending.CallSite != e.CallSite {
 			if err := flush(); err != nil {
 				return err

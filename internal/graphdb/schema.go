@@ -17,7 +17,8 @@ package graphdb
 // Version 3 added callsites.implicit_unknown, and the edge kind "implicit".
 // Version 4 added callsites.found_callees.
 // Version 5 took it out: what the analysis followed a call to in the context of a caller is an edge of the kind "context".
-const SchemaVersion = 5
+// Version 6 gave each edge its layer, basis and basis_ref, and the meta ir_version, rules_hash and input_hash (the old source_hash).
+const SchemaVersion = 6
 
 // SchemaName is the name of the JSON that the graph commands print.
 const SchemaName = "rivus.graph/1"
@@ -31,7 +32,7 @@ const LayerFlow = "flow"
 
 // LayerVersions are the versions of the layers this code writes. A layer whose
 // version differs from what the reader knows is not trusted.
-var LayerVersions = map[string]int{LayerStructure: 5, LayerFlow: 1}
+var LayerVersions = map[string]int{LayerStructure: 6, LayerFlow: 1}
 
 // Kinds of a call site, and of the edges from it. The kind is how the call is written in the source, not how far rivus
 // resolved it: how many functions it may reach is the number of candidates (and the callee of each edge). A call through a
@@ -52,6 +53,44 @@ const KindImplicit = "implicit"
 // the target when a caller passed it (analysis with function values given), and the call's own candidates do not have it. It says the
 // target may be called there, in that context, not that every caller reaches it.
 const KindContext = "context"
+
+// What an edge stands on: the basis says which part of rivus drew it, and the layer which part of the file it belongs to. The kind
+// is how the call is written; the basis is how the callee was found, so it is not a function of the kind alone (a call of a
+// function value is "value" in Go, whose values are followed, and "type" in Dart, whose candidates come from the types).
+const (
+	// BasisSyntax: the code names the callee (static, builtin, a closure called where it is made).
+	BasisSyntax = "syntax"
+	// BasisType: the candidates are the implementations of a type (an interface or a virtual method, a Dart function value).
+	BasisType = "type"
+	// BasisValue: the value that is called was followed to the functions it holds (the function values of Go).
+	BasisValue = "value"
+	// BasisModel: a row of the models says the function the call names runs the target (the edges of kind "implicit": fmt calls
+	// String, sort.Search calls the function it is given). It is a basis of its own, not a part of "syntax": the call does not
+	// write the target, and the model that says so can be wrong or changed without the code changing. basis_ref is meant to hold
+	// the row's ID; the rows have none yet, so it is NULL.
+	BasisModel = "model"
+	// BasisFlow: the taint analysis followed the call to the target in the context of a caller (kind "context").
+	BasisFlow = "flow"
+)
+
+// edgeLayerBasis tells the layer and the basis of an edge from its kind (and, for a call of a function value, the language of the
+// caller). It is the one place that does, at the write: the readers read the columns.
+func edgeLayerBasis(kind string, lang string) (layer, basis string) {
+	switch kind {
+	case KindContext:
+		return LayerFlow, BasisFlow
+	case KindImplicit:
+		return LayerStructure, BasisModel
+	case KindInterface:
+		return LayerStructure, BasisType
+	case KindValue:
+		if lang == "dart" {
+			return LayerStructure, BasisType
+		}
+		return LayerStructure, BasisValue
+	}
+	return LayerStructure, BasisSyntax // static, builtin
+}
 
 // Kinds of a reference (a function named as a value, not called there), and of
 // the edge that stands for it in a search.
@@ -122,7 +161,11 @@ CREATE TABLE edges (
 	from_func   INTEGER NOT NULL REFERENCES funcs(id),
 	to_func     INTEGER NOT NULL REFERENCES funcs(id),
 	kind        TEXT NOT NULL,
-	ncand       INTEGER NOT NULL
+	ncand       INTEGER NOT NULL,
+	-- layer: structure or flow. basis: syntax, type, value, model or flow. basis_ref: the ID of the model row that is the basis (NULL: none)
+	layer       TEXT NOT NULL,
+	basis       TEXT NOT NULL,
+	basis_ref   TEXT
 );
 
 -- a function named as a value (an argument, a stored function, a closure made there): the owner holds
