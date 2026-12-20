@@ -197,6 +197,28 @@ propagators:
     pure: true
   - symbol: (*sync/atomic.Int64).Add
     pure: true
+  # A box of the standard library holds what was put into it: the content of the receiver, which the load reads back.
+  # The symbol of a method of a generic type keeps the type parameter (`Pointer[T]`).
+  - symbol: (*sync/atomic.Pointer[T]).Store
+    flows: [{from: arg0, to: recv.content}]
+  - symbol: (*sync/atomic.Pointer[T]).Load
+    flows: [{from: recv, to: result, keep_shape: true}]
+  - symbol: (*sync/atomic.Pointer[T]).Swap
+    flows: [{from: arg0, to: recv.content}, {from: recv, to: result, keep_shape: true}]
+  - symbol: (*sync/atomic.Pointer[T]).CompareAndSwap
+    flows: [{from: arg1, to: recv.content}]
+  - symbol: (*sync/atomic.Value).Store
+    flows: [{from: arg0, to: recv.content}]
+  - symbol: (*sync/atomic.Value).Load
+    flows: [{from: recv, to: result}]
+  - symbol: (*sync/atomic.Value).Swap
+    flows: [{from: arg0, to: recv.content}, {from: recv, to: result}]
+  - symbol: (*sync/atomic.Value).CompareAndSwap
+    flows: [{from: arg1, to: recv.content}]
+  - symbol: (*sync.Pool).Put
+    flows: [{from: arg0, to: recv.content}]
+  - symbol: (*sync.Pool).Get
+    flows: [{from: recv, to: result}]
   - symbol: time.NewTimer
     pure: true
   # The input goes to the error (ParseError has the value and the layout), not to the Time (docs/MODELING.md, "Stopping at a number, and a value of a narrow shape").
