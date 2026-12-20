@@ -1,0 +1,4 @@
+# target	net/textproto.CanonicalMIMEHeaderKey
+# model	net-textproto
+# variant	nomodel	model
+flow	1	1

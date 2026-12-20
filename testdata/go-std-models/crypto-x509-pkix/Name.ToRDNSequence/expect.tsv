@@ -1,0 +1,4 @@
+# target	(crypto/x509/pkix.Name).ToRDNSequence
+# model	crypto-x509-pkix
+# variant	nomodel	model
+flow	1	1

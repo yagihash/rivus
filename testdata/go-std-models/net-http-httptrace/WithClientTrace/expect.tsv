@@ -1,0 +1,4 @@
+# target	net/http/httptrace.WithClientTrace
+# model	net-http-httptrace
+# variant	nomodel	model
+flow	1	1

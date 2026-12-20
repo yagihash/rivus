@@ -1,0 +1,4 @@
+# target	(*crypto/tls.Config).Clone
+# model	crypto-tls
+# variant	nomodel	model
+flow	1	1

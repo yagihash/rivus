@@ -60,9 +60,14 @@ log/slog.NewTextHandler  # a logger or an attribute: goes to a log, not read bac
 math/big.NewInt  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
 mime.TypeByExtension  # a value of the table of types; ext is only the key
 mime/multipart.NewWriter  # a boundary (random), or a writer whose writes go to its argument (a known limit: the flow into the writer does not reach the destination)
+net.InterfaceAddrs  # no argument: nothing can flow
 net/http.DetectContentType  # a handle or a value of the runtime or the network: not the text of an argument
 net/http.NotFoundHandler  # a handle or a value of the runtime or the network: not the text of an argument
+net/http.StatusText  # returns a constant text for the code
 net/http/cookiejar.New  # a handle or a value of the runtime or the network: not the text of an argument
+net/netip.IPv6Loopback  # a constant
+net/netip.IPv6Unspecified  # a constant
+net/rpc.NewServer  # an empty server
 os.Environ  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
 os.Getenv  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
 os.Hostname  # a value of the environment or the runtime (a process pipe: the output of a command is not the text of its arguments, a known limit)

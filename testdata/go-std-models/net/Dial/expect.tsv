@@ -1,0 +1,5 @@
+# target	net.Dial
+# model	net
+# variant	nomodel	model
+flow-err	1	1
+# the error of Dial carries the address (the ssrf sink at Dial itself is not a flow row).

@@ -1,0 +1,6 @@
+# target	net/url.JoinPath
+# model	net-url
+# variant	nomodel	model
+flow-base	1	1
+flow-elem	1	1
+flow-err	1	1

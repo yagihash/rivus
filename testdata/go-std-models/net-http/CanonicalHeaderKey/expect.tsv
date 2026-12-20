@@ -1,0 +1,4 @@
+# target	net/http.CanonicalHeaderKey
+# model	net-http
+# variant	nomodel	model
+flow	1	1
