@@ -26,6 +26,7 @@ func vuln() { // @vuln
 	var v, w atomic.Value
 	v.Store(*r.Load())
 	w.Swap(v.Load())
+	w.CompareAndSwap(nil, w.Load())
 	var pool sync.Pool
 	pool.Put(w.Load())
 	mark.SinkCmd(pool.Get().(string)) // @sink(state-atomic-box-vuln)
