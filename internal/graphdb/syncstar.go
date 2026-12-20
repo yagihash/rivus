@@ -2,6 +2,7 @@ package graphdb
 
 import (
 	"sort"
+	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
@@ -18,10 +19,13 @@ import (
 //     loop). When none is found, the loop keeps its call with no candidate: an uncertainty, as before. When some are found
 //     and the Iterable may also come from somewhere that is not followed, the loop says that it may call more
 //     (implicit_unknown).
-//   - the call of a sync* function has no edge, and no line, when its Iterable goes only to such loops (or nowhere: the
-//     body never runs). An Iterable that goes anywhere else (a function without a body such as toList, a field, a
-//     comparison, the `yield*` of a generator that is itself iterated there) keeps the edge at the call, as before: the body
-//     may run in code that is not followed, and no loop of the project has its edge.
+//   - the call of a consumer method of the SDK (consumers: toList, forEach, ...) has the same implicit edges, found from its
+//     receiver: it runs the body, as a loop does. An async* function has the same at the `await` of an `await for` and at
+//     the `yield*` of another async* generator (the call of Stream.await-for the extractor writes there).
+//   - the call of a sync* or async* function has no edge, and no line, when its Iterable or Stream goes only to such loops
+//     and consumers (or nowhere: the body never runs). A value that goes anywhere else (another function without a body, a
+//     field, a comparison, the `yield*` of a sync* generator that is itself iterated elsewhere) keeps the edge at the call,
+//     as before: the body may run in code that is not followed, and no loop of the project has its edge.
 //
 // The extractor (extractor/dart/lib/lower.dart, forEachLoop) writes the call of Iterable.iterator right before the
 // iter.start of the loop, with no value (nil): the Iterable is the argument of that iter.start.
@@ -42,6 +46,15 @@ const (
 	iteratorSymbol = "dart:core#Iterable.iterator"
 	awaitForSymbol = "dart:async#Stream.await-for"
 )
+
+// consumers are the methods of the SDK (no body in the project) that run a generator whole: they ask an Iterable for its
+// elements, or listen to a Stream until it ends. The edge to the generator is the call of the method (std-callback for a
+// sync* one, await-std for an async* one), and the call that made the Iterable or the Stream has none. A method that gives
+// a lazy Iterable (map, where) or takes the callback of a subscription (listen) is not one: the body may run elsewhere.
+var consumers = map[string]bool{
+	"toList": true, "toSet": true, "forEach": true, "fold": true, "reduce": true, "join": true, "any": true, "every": true,
+	"contains": true, "elementAt": true, "firstWhere": true, "lastWhere": true, "singleWhere": true, "drain": true,
+}
 
 type syncStar struct {
 	prog *sg.Program
@@ -169,6 +182,20 @@ func loopIterable(in *sg.Instr) *sg.Value {
 	return nil
 }
 
+// consumedIterable gives, for the call of a consumer method (consumers) on an Iterable or a Stream, the value that it runs.
+func consumedIterable(in *sg.Instr) *sg.Value {
+	c := in.Callee
+	if in.Op != ir.OpCall || c == nil || c.Kind != ir.CalleeDynamic || len(in.Candidates) > 0 {
+		return nil
+	}
+	for _, pre := range []string{"dart:core#Iterable.", "dart:async#Stream."} {
+		if m, ok := strings.CutPrefix(c.Symbol, pre); ok && consumers[m] {
+			return in.Recv()
+		}
+	}
+	return nil
+}
+
 // loopStart says whether the iter.start is the one of a for-in that loopIterable reads (the call before it is the call of
 // Iterable.iterator).
 func loopStart(st *sg.Instr) bool {
@@ -208,6 +235,9 @@ func isIterStart(in *sg.Instr) bool {
 // found: the call stays one with no candidate.
 func (s *syncStar) iterated(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	v := loopIterable(in)
+	if v == nil {
+		v = consumedIterable(in)
+	}
 	if v == nil {
 		return nil, false
 	}
@@ -461,6 +491,9 @@ func (s *syncStar) usedForIteration(u *sg.Instr, v *sg.Value, depth int, seen ma
 				return true
 			}
 			return yieldStar(u) && s.handedOnOnlyToLoops(u, depth, seen)
+		}
+		if consumedIterable(u) == v {
+			return true
 		}
 		// given to a function: what the function does with the parameter
 		if u.Callee == nil || !allKnown(u) {
