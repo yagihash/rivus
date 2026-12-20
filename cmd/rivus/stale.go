@@ -42,12 +42,22 @@ func registerStale(fs *flag.FlagSet) *bool {
 // be made) is old: a false "old" costs the time of an index, a false "fresh" is a wrong answer.
 func checkGraphFresh(fs *flag.FlagSet, db *graphdb.DB, path string, o *analyzeOpts, info *graphdb.Info, allow bool, snap *snapshot) error {
 	reasons := info.VersionDifferences()
+	// A file made from an IR stream (-ir) has the stream as its input, not a directory: the path is in the key it recorded, and
+	// it is only hashed.
+	fromIR := false
+	if o.irFile == "" {
+		if kp, err := db.KeyParts(); err == nil {
+			if p := kp.Config["flags.ir"]; p != "" {
+				o.irFile, fromIR = p, true
+			}
+		}
+	}
 	if !o.dirSet {
 		o.dir = info.Dir
 	}
-	if o.dir == "" {
+	if o.dir == "" && !fromIR {
 		reasons = append(reasons, "the directory the file was made from is not recorded: pass -C <dir>")
-	} else if fi, err := os.Stat(o.dir); err != nil || !fi.IsDir() {
+	} else if fi, err := os.Stat(o.dir); (err != nil || !fi.IsDir()) && !fromIR {
 		reasons = append(reasons, fmt.Sprintf("the directory %s cannot be read: pass -C <dir>", o.dir))
 	} else {
 		adoptStoredFlags(fs, info.Flags)
