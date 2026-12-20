@@ -87,6 +87,8 @@ type driftLang struct {
 	Counts     graphcheck.Counts   `json:"counts"`
 	Hops       graphcheck.HopStats `json:"hops"`
 	Violations []driftViolation    `json:"violations,omitempty"`
+	// Notes are what graphcheck could not read, per fixture: a count over them is not complete
+	Notes []string `json:"notes,omitempty"`
 }
 
 type driftViolation struct {
@@ -174,8 +176,11 @@ func runDriftLang(lang Lang, rivus, bench string, workers int, verbose bool) (*d
 		dl.Hops.Hops += o.res.Hops.Hops
 		dl.Hops.Checked += o.res.Hops.Checked
 		dl.Hops.Unmodeled += o.res.Hops.Unmodeled
+		fixture := strings.TrimSuffix(filepath.Base(files[i]), ".flow.jsonl")
+		for _, n := range o.res.Notes {
+			dl.Notes = append(dl.Notes, fixture+": "+n)
+		}
 		if verbose {
-			fixture := strings.TrimSuffix(filepath.Base(files[i]), ".flow.jsonl")
 			for _, v := range o.res.Violations {
 				dl.Violations = append(dl.Violations, driftViolation{fixture, v})
 			}
