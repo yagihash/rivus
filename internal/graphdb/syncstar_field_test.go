@@ -82,3 +82,48 @@ func TestSyncStarEdgeThroughAField(t *testing.T) {
 		t.Errorf("with no read of the field:\n got %q\nwant %q", got, want)
 	}
 }
+
+// ssViaInterface is `f(Holder h[, Iterable it]) { h.items; }` (a getter call) or `{ h.items = it; }` (a setter call) of an interface
+// that Holder implements: the field is reached by a call, not by a field_load or a field_store.
+func ssViaInterface(name string, set bool, line int) *ir.Func {
+	f := &ir.Func{
+		ID: ir.FuncID(ssPkg + name), Symbol: ssPkg + name, Pos: ssPos(line),
+		Params: []ir.Param{{Name: "h", Type: holderType, Class: ir.ClassPointer}},
+		Locals: []ir.Local{{Type: holderType, Class: ir.ClassPointer}, {Type: "dart:core#Iterable", Class: ir.ClassContainer}},
+		Roots:  []ir.BlockID{0},
+	}
+	callee := ir.Callee{Kind: ir.CalleeDynamic, Symbol: "package:s/main.dart#Reader.items", Candidates: []ir.FuncID{}}
+	instrs := []ir.Instr{{Op: ir.OpParam, Dsts: []ir.LocalID{0}, Index: 0, Pos: ssPos(line)}}
+	if set {
+		f.Params = append(f.Params, ir.Param{Name: "it", Type: "dart:core#Iterable", Class: ir.ClassContainer})
+		instrs = append(instrs, ir.Instr{Op: ir.OpParam, Dsts: []ir.LocalID{1}, Index: 1, Pos: ssPos(line)},
+			ssCall(nil, []ir.LocalID{0, 1}, line+1, callee))
+	} else {
+		instrs = append(instrs, ssCall([]ir.LocalID{1}, []ir.LocalID{0}, line+1, callee))
+	}
+	f.Blocks = []ir.Block{{Instrs: instrs, Term: ir.Term{Kind: ir.TermReturn}}}
+	return f
+}
+
+// A field that is also read by a getter call (through an interface) is read where the loops of the project do not show: the call that
+// made the Iterable keeps its edge.
+func TestSyncStarFieldReadByGetterCallKeepsEdge(t *testing.T) {
+	got := ssCalls(t, ssGen("gen", 1), ssHolder(holderType, 10), ssMake("make", holderType, 20), ssHeldLoop("loop", holderType, 30), ssViaInterface("peek", false, 40))
+	for _, c := range got {
+		if c == "make:21 gen" {
+			return
+		}
+	}
+	t.Errorf("the call of gen has no edge though the field is read through a getter call: %q", got)
+}
+
+// A value stored through a setter call is not followed: the read of the field says it may come from elsewhere.
+func TestSyncStarFieldStoredBySetterCallIsUnknown(t *testing.T) {
+	got := ssCalls(t, ssGen("gen", 1), ssHolder(holderType, 10), ssMake("make", holderType, 20), ssHeldLoop("loop", holderType, 30), ssViaInterface("poke", true, 40))
+	for _, c := range got {
+		if c == "loop:31 !" {
+			return
+		}
+	}
+	t.Errorf("the loop does not say it may call more though the field is also set through a setter call: %q", got)
+}

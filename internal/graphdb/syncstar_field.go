@@ -1,6 +1,8 @@
 package graphdb
 
 import (
+	"strings"
+
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
@@ -15,6 +17,10 @@ import (
 // fieldAccesses are the field_load and field_store instructions of a field name, read when the program was indexed.
 type fieldAccesses struct {
 	loads, stores []*sg.Instr
+	// getterCalls and setterCalls count the calls of a member of that name that read (receiver only, a result) or write (receiver
+	// and a value, no result) a field through a getter or a setter, which is how an object is reached through an interface:
+	// the field_load or field_store of that call is in a function this walk does not follow from it.
+	getterCalls, setterCalls int
 }
 
 // fieldKey gives the field a field_load or a field_store reads or writes ("" when it is not one).
@@ -25,9 +31,39 @@ func fieldKey(in *sg.Instr) string {
 	return in.IR.Field
 }
 
+// accessorCallKey gives the member name that a call may read or write a field by, as a getter (get) or a setter ("" otherwise).
+func accessorCallKey(in *sg.Instr) (name string, get bool) {
+	if in.Op != ir.OpCall || in.Callee == nil || in.Callee.Symbol == "" || len(in.Args) == 0 || in.Args[0] == nil {
+		return "", false
+	}
+	sym := strings.TrimSuffix(in.Callee.Symbol, "=")
+	if i := strings.LastIndex(sym, "."); i >= 0 {
+		sym = sym[i+1:]
+	}
+	switch {
+	case len(in.Args) == 1 && len(in.Dsts) == 1:
+		return sym, true
+	case len(in.Args) == 2 && len(in.Dsts) == 0:
+		return sym, false
+	}
+	return "", false
+}
+
 func (s *syncStar) indexField(in *sg.Instr) {
 	k := fieldKey(in)
 	if k == "" {
+		if name, get := accessorCallKey(in); name != "" {
+			a := s.fields[name]
+			if a == nil {
+				a = &fieldAccesses{}
+				s.fields[name] = a
+			}
+			if get {
+				a.getterCalls++
+			} else {
+				a.setterCalls++
+			}
+		}
 		return
 	}
 	a := s.fields[k]
@@ -69,6 +105,9 @@ func (s *syncStar) fieldOrigins(in *sg.Instr, depth int, seen map[*sg.Value]bool
 	if a == nil || len(a.stores) == 0 {
 		return true // stored nowhere in the project: a parameter nobody passes, or a value set by code that was not read
 	}
+	if a.setterCalls > 0 {
+		unknown = true // a value may also be stored through a setter (an interface): that store is not followed
+	}
 	if !a.sameObjects(in) {
 		unknown = true
 	}
@@ -85,7 +124,7 @@ func (s *syncStar) fieldOnlyIterated(u *sg.Instr, v *sg.Value, depth int, seen m
 	a := s.fields[fieldKey(u)]
 	// a field that nothing reads in the project may still be read where it is not followed (a getter of an interface, code outside
 	// the project): the object is alive, so the call keeps its edge
-	if a == nil || len(a.loads) == 0 || len(u.Args) != 2 || u.Args[1] != v || u.Args[0] == v || !a.sameObjects(u) {
+	if a == nil || len(a.loads) == 0 || a.getterCalls > 0 || len(u.Args) != 2 || u.Args[1] != v || u.Args[0] == v || !a.sameObjects(u) {
 		return false
 	}
 	for _, l := range a.loads {

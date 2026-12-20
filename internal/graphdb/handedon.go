@@ -59,6 +59,9 @@ func NewHandedOn(p *sg.Program) *HandedOn {
 					h.deferred[handedKey{fn.ID, pos.File, pos.Offset}] = true
 				}
 				s.reached = func(call *sg.Instr, gen *sg.Func) {
+					if call.Block == nil || call.Block.Func == nil {
+						return
+					}
 					cf := call.Block.Func
 					cp := call.Pos
 					if cp.File == "" {
