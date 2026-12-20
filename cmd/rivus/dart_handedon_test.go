@@ -60,6 +60,7 @@ func TestDartAwaitForHopIsAtTheAwait(t *testing.T) {
 	if os.Getenv("RIVUS_DART") == "" {
 		skipOrFail(t, "RIVUS_DART")
 	}
+	driftDart(t, "seqorder") // gets the packages of the case first
 	dir := driftAbs(t, "testdata", "dart", "cases", "seqorder")
 	var doc struct {
 		Findings []struct {
