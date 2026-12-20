@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yagihash/rivus/internal/report"
 	"github.com/yagihash/rivus/internal/taint"
@@ -315,9 +316,11 @@ func sameEveryTimeIR(t *testing.T, dir string, stream []byte) {
 // run never finished inside the clock. When the run does not finish, the stats that tell how big the
 // summaries grew are logged.
 func TestSelfAnalysisConverges(t *testing.T) {
-	if testing.Short() {
-		t.Skip("rivus analysed by rivus: main と週 1 回の CI で実行される(PR は -short)")
+	// A pull request runs with -short and skips this, unless its CI asks for it (RIVUS_SELF_ANALYSIS=1: the change touches what moves the amount of summary).
+	if testing.Short() && os.Getenv("RIVUS_SELF_ANALYSIS") == "" {
+		t.Skip("rivus analysed by rivus: main と週 1 回の CI と、要約の量を動かす PR の CI で実行される(RIVUS_SELF_ANALYSIS=1)")
 	}
+	start := time.Now()
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
 	out := analyzeMayStop(t, root, "", "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", "300s", "./...")
@@ -334,7 +337,24 @@ func TestSelfAnalysisConverges(t *testing.T) {
 		t.Errorf("the run did not finish inside the clock (converged=%v timed_out=%v)\n%s", converged, timedOut, shown)
 		return
 	}
-	t.Logf("finished: passes=%v summary_elems=%v", rep.Stats["passes"], rep.Stats["summary_elems"])
+	// functions is read by scripts/bench/precheck.sh: it compares summary_elems per function
+	t.Logf("finished: passes=%v summary_elems=%v functions=%v", rep.Stats["passes"], rep.Stats["summary_elems"], rep.Stats["functions"])
+	// RIVUS_SELF_STATS_OUT: where CI takes the numbers from (scripts/ci/self-check.sh reads this file; main keeps it as an artifact for the pull requests' base)
+	if path := os.Getenv("RIVUS_SELF_STATS_OUT"); path != "" {
+		b, err := json.Marshal(map[string]any{
+			"summary_elems": rep.Stats["summary_elems"], "functions": rep.Stats["functions"],
+			"passes": rep.Stats["passes"], "seconds": time.Since(start).Seconds(),
+		})
+		if err == nil {
+			err = os.MkdirAll(filepath.Dir(path), 0o755)
+		}
+		if err == nil {
+			err = os.WriteFile(path, append(b, '\n'), 0o644)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // statsShown lists the stats fields shown when the self-analysis does not converge, with what an

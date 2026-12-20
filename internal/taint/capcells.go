@@ -189,6 +189,12 @@ func (s *state) capBindings(cc *callCtx, fn *sg.Func, called *sg.Value) []*sg.Va
 		return b
 	}
 	base := s.locs(called)
+	if called.Instr != nil && called.Instr.Op == ir.OpGlobalLoad && called.Instr.IR != nil {
+		// The value was read from a package variable: what the closure writes to a variable it captured is written to the
+		// package variable's cell as well, so that the summary says it (a caller that holds the variable's alias of the
+		// closure, which this function does not, mirrors it: capMirror).
+		base = append(base[:len(base):len(base)], s.locs(s.eng.prog.Global(called.Instr.IR.Global))...)
+	}
 	out := make([]*sg.Value, len(fn.FreeVars))
 	for i := range fn.FreeVars {
 		ls := make([]Loc, 0, len(base))

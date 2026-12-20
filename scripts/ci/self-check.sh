@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Judges the self-analysis (TestSelfAnalysisConverges: rivus analysing rivus) of a pull request against its base. Usage:
+#   scripts/ci/self-check.sh <this run's stats.json> [<the base's stats.json>]
+# A stats file is what the test writes (RIVUS_SELF_STATS_OUT): {"summary_elems": N, "functions": N, "passes": N, "seconds": S}.
+# The base's file is the artifact `self-analysis` of the main run of the base commit; without it ("no base") only the limit is judged and nothing fails for the ratio.
+# What it says and when it fails:
+#   - summary_elems over SELF_MAX_ELEMS (193000, the last stop before the 300 s clock of the test): fails. Only the user raises it (the number is here).
+#   - against the base: more than SELF_WARN_PERCENT (5) % more summary_elems is a warning: the body of the pull request says which function's summary grew and why;
+#     more than SELF_FAIL_PERCENT (15) % fails, unless summary_elems per function (summary_elems / functions) did not grow (the code of rivus grew, not the work for each function),
+#     or the user approved it: an entry {"pr": <number>, "max_elems": <N>, "reason": "..."} in scripts/bench/self-approved.json (PR_NUMBER is the pull request; only the user writes an entry,
+#     as for scripts/bench/loosen.json). An approval covers up to its max_elems.
+#   - the time is written and never judged.
+# The report goes to stdout (and to $GITHUB_STEP_SUMMARY when it is set), for the `## CI の測り` of the pull request body.
+source "$(dirname "$0")/lib.sh"
+
+cur=${1:?usage: self-check.sh <stats.json> [<base stats.json>]}
+base=${2:-}
+approved=${SELF_APPROVED_FILE:-scripts/bench/self-approved.json}
+max=${SELF_MAX_ELEMS:-193000} warn=${SELF_WARN_PERCENT:-5} fail=${SELF_FAIL_PERCENT:-15}
+
+num() { # num <file> <key>: a number of a stats file, or empty
+  jq -r --arg k "$2" '.[$k] | select(type == "number")' "$1" 2>/dev/null || true
+}
+e=$(num "$cur" summary_elems) f=$(num "$cur" functions) s=$(num "$cur" seconds)
+[ -n "$e" ] || die "$cur has no summary_elems"
+be= bf= bs=
+if [ -n "$base" ] && [ -f "$base" ]; then be=$(num "$base" summary_elems) bf=$(num "$base" functions) bs=$(num "$base" seconds); fi
+
+# per <elems> <functions>: summary_elems per function, empty when the functions are unknown
+per() { if [ -n "$2" ] && [ "$2" != 0 ]; then awk -v e="$1" -v f="$2" 'BEGIN { printf "%.2f", e / f }'; fi; }
+pct() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.1f", (a - b) * 100 / b }'; }
+gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 > b + 0) }'; }
+
+pe=$(per "$e" "$f") bpe=
+status=0 notes=()
+rep=("## 自己解析 (TestSelfAnalysisConverges)" "" "| | この PR | base | 比 |" "|---|---|---|---|")
+if [ -n "$be" ] && [ "$be" != 0 ]; then
+  bpe=$(per "$be" "$bf")
+  r=$(pct "$e" "$be") rf=
+  [ -n "$pe" ] && [ -n "$bpe" ] && rf=$(awk -v a="$pe" -v b="$bpe" 'BEGIN { printf "%.1f", (a / b - 1) * 100 }')
+  rep+=("| summary_elems | $e | $be | ${r}% |" "| 関数の数 | ${f:-?} | ${bf:-?} | |" "| 関数あたり | ${pe:-?} | ${bpe:-?} | ${rf:+${rf}%} |" "| 時間(記録のみ) | ${s:-?} s | ${bs:-?} s | |")
+  if gt "$r" "$warn"; then
+    if [ -n "$rf" ] && ! gt "$rf" 0; then
+      notes+=("summary_elems は ${r}% 増えたが関数あたりは増えていない(${rf}%): rivus のコードが増えた分で、1 関数あたりの仕事は増えていない。")
+    else
+      ok=
+      if gt "$r" "$fail"; then
+        ok=$(jq -r --argjson pr "${PR_NUMBER:-0}" --argjson e "$e" '[.[] | select(.pr == $pr and .max_elems >= $e)] | length' "$approved" 2>/dev/null || echo 0)
+        if [ "${ok:-0}" -gt 0 ]; then
+          notes+=("summary_elems は ${r}% 増えた(${fail}% 超)が、$approved の承認がある。")
+        else
+          notes+=("FAIL: summary_elems は ${r}% 増え(${fail}% 超)、関数あたりも減っていない。ユーザーの承認が要る: 承認は $approved の entry(ユーザーだけが書く)。止まって聞くこと。")
+          status=1
+        fi
+      else
+        notes+=("WARN: summary_elems は ${r}% 増えた(${warn}% 超)。PR 本文に、どの関数の summary が、なぜ増えたかを書くこと。")
+      fi
+    fi
+  fi
+else
+  rep+=("| summary_elems | $e | base なし | |" "| 関数の数 | ${f:-?} | | |" "| 関数あたり | ${pe:-?} | | |" "| 時間(記録のみ) | ${s:-?} s | | |")
+  notes+=("base の値が読めなかった(base の commit の main の CI の成果物 self-analysis がない): 比は見ず、上限だけ見る。")
+fi
+if gt "$e" "$max"; then
+  notes+=("FAIL: summary_elems $e が上限 $max を超えた(テストの 300 s の時計の手前の歯止め)。上限はユーザーが上げる。")
+  status=1
+fi
+rep+=("")
+[ ${#notes[@]} -eq 0 ] || rep+=("${notes[@]/#/- }")
+printf '%s\n' "${rep[@]}"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '%s\n' "${rep[@]}" >>"$GITHUB_STEP_SUMMARY"; fi
+exit "$status"

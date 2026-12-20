@@ -25,6 +25,44 @@ type Request struct {
 	// Libraries are the libraries the program that was read uses (Libraries). nil: there is no program (the packs that Auto
 	// would load are none).
 	Libraries *Deps
+	// Manifest is what the project names (ReadManifest). nil: the packs that were not loaded are not listed.
+	Manifest *Manifest
+	// Reading is how the program was read.
+	Reading Reading
+}
+
+// Reading is how the uses were counted: what of the dependencies the program has depends on it (Summary.Reading).
+type Reading struct {
+	// NoDeps is -no-deps: no body of a dependency was read.
+	NoDeps bool `json:"no_deps,omitempty"`
+	// DepDepth is -dep-depth N (Go): the bodies N imports or more away were not read. 0: every body.
+	DepDepth int `json:"dep_depth,omitempty"`
+	// BodyReplacedDeclarations is the number of packages declared as replaced by their models (-body-replaced, a rule file, -dep-depth).
+	BodyReplacedDeclarations int `json:"body_replaced_declarations,omitempty"`
+}
+
+// Limited says that a body of a dependency may be missing from the program.
+func (r Reading) Limited() bool { return r.NoDeps || r.DepDepth > 0 || r.BodyReplacedDeclarations > 0 }
+
+// Reasons that a pack was not loaded (NotLoaded.Reason).
+const (
+	// NoUseInProgram: the project names the library and nothing of the program that was read uses it.
+	NoUseInProgram = "no_use_in_program"
+	// BeyondReadDepth: the library may be used by a body that was not read.
+	BeyondReadDepth = "beyond_read_depth"
+	// Excluded: -rules-exclude.
+	Excluded = "excluded"
+)
+
+// NotLoaded is a pack that was not loaded although the project names its library: the manifest alone would have loaded it.
+type NotLoaded struct {
+	// Pack is `lang/name`, Library the one of its dependencies the project names.
+	Pack    string `json:"pack"`
+	Library string `json:"library"`
+	Reason  string `json:"reason"`
+	// Candidate is true for a beyond_read_depth that only a manifest or a lock file names (Dart, Rust): nothing says that the body
+	// that was not read reaches it. Go's comes from the import graph of the build.
+	Candidate bool `json:"candidate,omitempty"`
 }
 
 // Selection is the packs a run loads, and what the result says about them.
@@ -42,6 +80,11 @@ type Summary struct {
 	// DepsUnread are the manifests and lock files that were there and could not be read, or that cannot say the versions. The packs of
 	// that language may be missing, or loaded without knowing whether the version is one that was checked.
 	DepsUnread []Unread `json:"deps_unread,omitempty"`
+	// NotLoaded are the packs that were not loaded although the project names their library (the manifest selection of before would
+	// have loaded them), and why. Not every pack: a pack of a library the project does not name is not listed.
+	NotLoaded []NotLoaded `json:"not_loaded,omitempty"`
+	// Reading is how the uses were counted. Present with NotLoaded, or with a loaded pack.
+	Reading *Reading `json:"reading,omitempty"`
 }
 
 // Loaded is a pack that the run loaded.
@@ -55,6 +98,11 @@ type Loaded struct {
 	Dependencies []Use `json:"dependencies,omitempty"`
 	// VerifiedVersions are the ranges the rows were checked against, `library range`.
 	VerifiedVersions []string `json:"verified_versions"`
+	// UsedIn is "project" when the project's own code uses a library of the pack, "dependency" when only a dependency's code does.
+	// Empty for an explicit pack that nothing uses.
+	UsedIn string `json:"used_in,omitempty"`
+	// ExampleCaller is the unit of one function that uses the library (the project's first, else a dependency's).
+	ExampleCaller string `json:"example_caller,omitempty"`
 	// OutsideVerifiedVersions is true when a version in use is outside every range: the pack is loaded all the same.
 	OutsideVerifiedVersions bool `json:"outside_verified_versions,omitempty"`
 }
@@ -112,9 +160,15 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 			how = "auto"
 		}
 		if how == "" {
+			if req.Auto && req.Manifest != nil {
+				if n := notLoadedOf(p, req, exclude[ref], uses); n != nil {
+					sum.NotLoaded = append(sum.NotLoaded, *n)
+				}
+			}
 			continue
 		}
 		l := Loaded{Pack: ref, How: how, Dependencies: uses, VerifiedVersions: []string{}}
+		l.UsedIn, l.ExampleCaller = usedIn(p, deps, uses)
 		for _, v := range p.VerifiedVersions {
 			l.VerifiedVersions = append(l.VerifiedVersions, v.Package+" "+v.Versions)
 		}
@@ -141,7 +195,11 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 		unread = append(unread, u)
 	}
 	sum.DepsUnread = unread
-	if len(sum.Loaded) > 0 || len(sum.Excluded) > 0 || len(sum.DepsUnread) > 0 {
+	if len(sum.Loaded) > 0 || len(sum.Excluded) > 0 || len(sum.DepsUnread) > 0 || len(sum.NotLoaded) > 0 {
+		if len(sum.Loaded) > 0 || len(sum.NotLoaded) > 0 {
+			r := req.Reading
+			sum.Reading = &r
+		}
 		sel.Summary = sum
 	}
 	return sel, nil
@@ -210,4 +268,66 @@ func rangeOf(p *Pack, match func(pattern, name string) bool, name, version strin
 		}
 	}
 	return OutsideRange
+}
+
+// usedIn says where the program uses the libraries of the pack from, with one caller as an example.
+func usedIn(p *Pack, deps *Deps, uses []Use) (in, caller string) {
+	if len(uses) == 0 {
+		return "", ""
+	}
+	var best Via
+	found := false
+	for _, u := range uses {
+		v, ok := deps.Via[p.Pack.Lang][u.Name]
+		if !ok {
+			continue
+		}
+		switch {
+		case !found, v.FromProject && !best.FromProject:
+			best, found = v, true
+		case v.FromProject == best.FromProject && v.Caller != "" && (best.Caller == "" || v.Caller < best.Caller):
+			best = v
+		}
+	}
+	if !found {
+		return "", ""
+	}
+	if best.FromProject {
+		return "project", best.Caller
+	}
+	return "dependency", best.Caller
+}
+
+// notLoadedOf says why a pack that the run did not load is one that the project names: nil when the project does not name its library.
+func notLoadedOf(p *Pack, req Request, excluded bool, uses []Use) *NotLoaded {
+	lang := p.Pack.Lang
+	match := model.DependencyMatcher(lang)
+	named := func(set map[string]bool) []string {
+		var out []string
+		for name := range set {
+			for _, want := range p.Pack.Dependencies {
+				if match(want, name) {
+					out = append(out, name)
+					break
+				}
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
+	direct, wide := named(req.Manifest.Direct[lang]), named(req.Manifest.Wide[lang])
+	n := &NotLoaded{Pack: p.Pack.Ref()}
+	switch {
+	case excluded && len(uses) > 0:
+		n.Library, n.Reason = uses[0].Name, Excluded
+	case excluded && len(direct)+len(wide) > 0:
+		n.Library, n.Reason = append(direct, wide...)[0], Excluded
+	case req.Reading.Limited() && len(wide) > 0:
+		n.Library, n.Reason, n.Candidate = wide[0], BeyondReadDepth, lang != model.LangGo
+	case len(direct) > 0:
+		n.Library, n.Reason = direct[0], NoUseInProgram
+	default:
+		return nil
+	}
+	return n
 }

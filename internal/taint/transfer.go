@@ -7,6 +7,26 @@ import (
 	"time"
 )
 
+// clockEvery is how many steps of one instruction's work pass between two looks at the clock.
+const clockEvery = 16
+
+// outOfTime says whether the clock of this analysis (-func-timeout, -timeout) has passed. One call instruction can
+// apply a summary of hundreds of thousands of elements, so the clock is looked at inside that work too, not only
+// between instructions; the work then stops and analyze ends the function the way it does at the clock between
+// instructions (a result that is missing flows, said by func_timeouts / run_timeouts).
+func (s *state) outOfTime() bool {
+	if s.timeUp {
+		return true
+	}
+	if s.limit.IsZero() {
+		return false
+	}
+	if s.clock++; s.clock%clockEvery == 0 && time.Now().After(s.limit) {
+		s.timeUp = true
+	}
+	return s.timeUp
+}
+
 // analyze runs the function-local analysis to a fixed point.
 func (s *state) analyze() {
 	limit := time.Now().Add(s.eng.opts.FuncTimeout)
@@ -15,6 +35,7 @@ func (s *state) analyze() {
 		limit = d
 		timeLimit = degRunTimeout
 	}
+	s.limit, s.timeLimit = limit, timeLimit
 	if !s.prepareLocs(limit) {
 		s.exceeded, s.exceededBy = true, timeLimit
 		return
@@ -36,7 +57,7 @@ func (s *state) analyze() {
 					s.exceeded, s.exceededBy = true, degBudget
 					return
 				}
-				if steps%64 == 0 && time.Now().After(limit) {
+				if steps%64 == 0 && time.Now().After(limit) || s.timeUp {
 					s.exceeded, s.exceededBy = true, timeLimit
 					return
 				}
@@ -49,11 +70,21 @@ func (s *state) analyze() {
 				}
 			}
 		}
+		if s.timeUp {
+			// the clock stopped the work inside the last instruction (outOfTime): the summaries it applied are partial, so this is not a
+			// result that reached its fixed point
+			s.exceeded, s.exceededBy = true, timeLimit
+			return
+		}
 		if !s.changed {
 			s.unboundCaptures()
 			s.unfilledReads()
 			return
 		}
+	}
+	if s.timeUp {
+		s.exceeded, s.exceededBy = true, timeLimit
+		return
 	}
 	s.eng.noteNotConverged(s.fn)
 	s.unboundCaptures()

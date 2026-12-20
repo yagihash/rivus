@@ -358,3 +358,83 @@ pack:
 		t.Fatalf("loaded: %+v", l)
 	}
 }
+
+func readDirs(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for n, b := range files {
+		write(t, dir, n, b)
+	}
+	return dir
+}
+
+// shelf_router asks for shelf only as a library below it: with the bodies of the dependencies not read nothing uses shelf, and the
+// pack of shelf (its Request is a source) is not loaded. The result says so: pubspec.lock names shelf, and nothing says that the body that
+// was not read reaches it (a candidate).
+func TestNotLoadedBeyondReadDepthDart(t *testing.T) {
+	dir := readDirs(t, map[string]string{
+		"pubspec.yaml": "name: app\ndependencies:\n  shelf_router: ^1.1.0\n",
+		"pubspec.lock": "packages:\n  shelf:\n    dependency: transitive\n    source: hosted\n    version: \"1.4.1\"\n  shelf_router:\n    dependency: \"direct main\"\n    source: hosted\n    version: \"1.1.4\"\n",
+	})
+	uses := []UnitUse{{Unit: Unit{"dart", "shelf_router"}, FromProject: true, Caller: "app"}}
+	run := func(r Reading) *Summary {
+		all, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		sel, err := Select(all, Request{Auto: true, Libraries: LibrariesFrom(dir, uses, nil), Manifest: ReadManifest(dir, nil), Reading: r})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sel.Summary
+	}
+	sum := run(Reading{NoDeps: true})
+	if len(sum.Loaded) != 1 || sum.Loaded[0].Pack != "dart/shelf_router" || sum.Loaded[0].UsedIn != "project" || sum.Loaded[0].ExampleCaller != "app" {
+		t.Fatalf("loaded: %+v", sum.Loaded)
+	}
+	want := []NotLoaded{{Pack: "dart/shelf", Library: "shelf", Reason: BeyondReadDepth, Candidate: true}}
+	if !reflect.DeepEqual(sum.NotLoaded, want) || sum.Reading == nil || !sum.Reading.NoDeps {
+		t.Fatalf("not loaded: %+v reading %+v", sum.NotLoaded, sum.Reading)
+	}
+	// with every body read, shelf is only a name in the lock: nothing of it is listed (it is not a direct dependency)
+	if sum := run(Reading{}); len(sum.NotLoaded) != 0 {
+		t.Fatalf("not loaded: %+v", sum.NotLoaded)
+	}
+}
+
+// A direct dependency that nothing uses, with every body read: no_use_in_program. A manifest that cannot be read names nothing (no
+// row, no failure: deps_unread says the lock file), and -rules-exclude says excluded whether or not the program uses the library.
+func TestNotLoadedNoUseUnreadableAndExcluded(t *testing.T) {
+	dir := readDirs(t, map[string]string{
+		"pubspec.yaml": "name: app\ndependencies:\n  dio: ^5.0.0\n",
+		"Cargo.toml":   "[package\n",
+		"pubspec.lock": "packages: [\n",
+	})
+	libs := LibrariesFrom(dir, []UnitUse{{Unit: Unit{"dart", "grpc"}}}, nil)
+	sel, err := Select(testPacks(t), Request{Auto: true, Libraries: libs, Manifest: ReadManifest(dir, nil), Exclude: []string{"builtin:dart/grpc"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []NotLoaded{
+		{Pack: "dart/dio", Library: "dio", Reason: NoUseInProgram},
+		{Pack: "dart/grpc", Library: "grpc", Reason: Excluded},
+	}
+	if !reflect.DeepEqual(sel.Summary.NotLoaded, want) {
+		t.Fatalf("not loaded: %+v", sel.Summary.NotLoaded)
+	}
+	if len(sel.Summary.DepsUnread) != 1 || sel.Summary.DepsUnread[0].File != "pubspec.lock" {
+		t.Fatalf("unread: %+v", sel.Summary.DepsUnread)
+	}
+}
+
+// go.work: the requirements of the modules it uses are the project's, though dir has no go.mod.
+func TestManifestOfAGoWorkspace(t *testing.T) {
+	dir := readDirs(t, map[string]string{
+		"go.work":    "go 1.21\n\nuse (\n\t./app\n)\n",
+		"app/go.mod": "module example.com/app\n\ngo 1.21\n\nrequire github.com/gin-gonic/gin v1.9.1\nrequire example.com/x v1 // indirect\n",
+	})
+	m := ReadManifest(dir, nil)
+	if !m.Direct["go"]["github.com/gin-gonic/gin"] || m.Direct["go"]["example.com/x"] {
+		t.Fatalf("direct: %v", m.Direct)
+	}
+}

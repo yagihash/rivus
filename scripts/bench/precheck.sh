@@ -5,14 +5,16 @@
 # -only  runs exactly these cells, one command each, so that a measurement too long for one call (a sandbox's background command ends at 10 minutes) is run in pieces:
 #     <lang>:<direction> (one combos cell, as -l <lang> -p combos -d <direction>), <lang>:flow (bench-flow.sh for the language) and self (TestSelfAnalysisConverges).
 #     Every cell is the same measurement and ratchet as in a full run (a full run is the union of its cells); only the choice differs. It cannot be mixed with -l, -p and -d.
-#     The cells of a full run: for each language `<lang>:flow` and `<lang>:<d>` for every d of combo-dirs.sh (go: arg ret xmod async dyn nest try), and `self` when the diff touches internal/taint, internal/valuecalls or internal/sg.
+#     The cells of a full run: for each language `<lang>:flow` and `<lang>:<d>` for every d of combo-dirs.sh (go: arg ret xmod async dyn nest try), and `self` when the diff touches internal/taint, internal/valuecalls, internal/sg, internal/packs (and its files/), internal/model/builtin or cmd/rivus.
 # -t  seconds one cell may take (default: none). A cell over it is stopped and counted as failed ("did not finish": exit 1), never as passed. Whatever ends the script
 #     before its cells are done (a signal, such as the end of a sandbox's time) also ends it with exit 124 and "did not finish", never with 0.
 # -l  languages (default: the ones scripts/ci/bench-langs.sh picks from the files this branch changed against origin/main, as the pull request's CI does; the measurement
 #     runs on the working tree, so the uncommitted changes (and new files that are not ignored) count too)
-# -p  parts (default flow,combos, and self when the diff touches internal/taint, internal/valuecalls or internal/sg): self runs TestSelfAnalysisConverges once
-#     (the pull request's CI runs with -short and skips it), prints its time and summary_elems for `## precheck`, and fails only when summary_elems is above SELF_MAX_ELEMS=150200 or the test fails (its own 300 s clock);
-#     the reference of 2026-12-17 is 124.90 s and 100133. Over that the pull request is not marked ready: stop and ask. The time moves with the load of the machine, so above SELF_NOTE_SECONDS=187 it only warns (a mark to measure memos). flow runs scripts/ci/bench-flow.sh (the flow of values and the calls, ratchets baselines/flow and baselines/calls; the job bench-flow),
+# -p  parts (default flow,combos, and self when the diff touches internal/taint, internal/valuecalls, internal/sg, internal/packs, internal/model/builtin or cmd/rivus): self runs TestSelfAnalysisConverges on the base (the merge base) and on this tree,
+#     one after the other (the pull request's CI runs with -short and skips it), prints the time, summary_elems, functions and summary_elems per function of both for `## precheck`, and judges the ratio:
+#     more than 5% more summary_elems than the base is a warning (the body says which function's summary grew and why), more than 15% fails (the user's approval is needed: stop and ask), unless summary_elems per function did not grow
+#     (the code of rivus grew, not the work for each function). It also fails when summary_elems is above SELF_MAX_ELEMS=193000 (the last stop before the 300 s clock of the test) or the test fails;
+#     the reference of 2026-12-20 is 81 s, 154500 and 4074 functions (37.93 per function). SELF_BASE_ELEMS and SELF_BASE_FUNCS give the base's numbers when you have them already. The time moves with the load of the machine, so above SELF_NOTE_SECONDS=187 it only warns (a mark to measure memos). flow runs scripts/ci/bench-flow.sh (the flow of values and the calls, ratchets baselines/flow and baselines/calls; the job bench-flow),
 #     combos runs scripts/ci/bench-combos-measure.sh once per direction (ratchet baselines/combos; the jobs bench-combos)
 # -d  directions of the combos (default: every one that CI measures for the language, combo-dirs.sh)
 # $BASE_SHA is the merge base with origin/main (fetched first; when the fetch fails it warns and goes on with the origin/main it has), so "the baseline must not be worse than the base's" is checked as in a pull request.
@@ -90,7 +92,7 @@ if [ -z "$langs" ]; then
   langs=$(printf '%s\n' "$sel" | sed -n 's/^bench_langs=//p' | tr -d '[]"')
 fi
 if [ -z "$parts_given" ] && [ -n "$base" ]; then
-  if [ -n "$({ git diff --name-only "$base"; git ls-files --others --exclude-standard; } | grep -E '^internal/(taint|valuecalls|sg)/' || true)" ]; then parts=flow,combos,self; fi
+  if [ -n "$({ git diff --name-only "$base"; git ls-files --others --exclude-standard; } | grep -E '^(internal/(taint|valuecalls|sg|packs)/|internal/model/builtin/|cmd/rivus/)' || true)" ]; then parts=flow,combos,self; fi
 fi
 [ -n "$langs" ] || { echo "precheck: no language to measure" >&2; exit 2; }
 export BENCH_LANGS=$langs
@@ -144,20 +146,66 @@ case ",$langs," in
     ;;
 esac
 
-# self_analysis: the time and summary_elems of TestSelfAnalysisConverges; only summary_elems (and the test itself) can fail
+# self_measure <directory> <log>: runs TestSelfAnalysisConverges in the directory and sets self_secs, self_elems and self_funcs (self_funcs is empty
+# when the test of that tree does not print the number of functions)
+self_measure() {
+  local dir=$1 log=$2
+  mkdir -p "$(dirname "$log")"
+  (cd "$dir" && go test ./cmd/rivus -run '^TestSelfAnalysisConverges$' -count=1 -v -timeout 600s) >"$log" 2>&1 || { cat "$log" >&2; echo "precheck: the self-analysis did not finish or converge" >&2; return 1; }
+  self_secs=$(sed -n 's/^--- PASS: TestSelfAnalysisConverges (\([0-9.]*\)s)$/\1/p' "$log")
+  self_elems=$(sed -n 's/.*summary_elems=\([0-9][0-9.e+]*\).*/\1/p' "$log" | tail -1)
+  self_funcs=$(sed -n 's/.* functions=\([0-9][0-9.e+]*\).*/\1/p' "$log" | tail -1)
+  if [ -z "$self_secs" ] || [ -z "$self_elems" ]; then cat "$log" >&2; echo "precheck: could not read the time or summary_elems of the self-analysis (the test skipped?)" >&2; return 1; fi
+}
+
+# self_verdict <elems> <functions> <base elems> <base functions>: the judgement of the self-analysis, from numbers only (the functions may be empty).
+#   - over SELF_MAX_ELEMS (the last stop before the 300 s clock of the test): fails.
+#   - against the base: more than SELF_WARN_PERCENT (5) % more summary_elems needs the pull request body to say which function's summary grew and why (a warning);
+#     more than SELF_FAIL_PERCENT (15) % fails: the user approves it, so stop and ask.
+#   - a change that only adds rivus's own code is let through when summary_elems per function (summary_elems / functions) did not grow.
+self_verdict() {
+  local e=$1 f=$2 be=$3 bf=$4 pct pf
+  awk -v e="$e" -v me="${SELF_MAX_ELEMS:-193000}" 'BEGIN { exit !(e+0 <= me+0) }' ||
+    { echo "precheck: summary_elems is over the limit (${SELF_MAX_ELEMS:-193000}): do not mark the pull request ready; stop and ask" >&2; return 1; }
+  [ -n "$be" ] || return 0
+  pct=$(awk -v e="$e" -v b="$be" 'BEGIN { printf "%.1f", (e - b) * 100 / b }')
+  pf=
+  if [ -n "$f" ] && [ -n "$bf" ]; then pf=$(awk -v e="$e" -v f="$f" -v b="$be" -v bf="$bf" 'BEGIN { printf "%.1f", ((e / f) / (b / bf) - 1) * 100 }'); fi
+  echo "precheck: self-analysis against the base: summary_elems ${be} -> ${e} (${pct}%)${pf:+, per function $(awk -v e="$e" -v f="$f" 'BEGIN { printf "%.2f", e / f }') vs $(awk -v b="$be" -v bf="$bf" 'BEGIN { printf "%.2f", b / bf }') (${pf}%)}" >&2
+  if awk -v p="$pct" -v w="${SELF_WARN_PERCENT:-5}" 'BEGIN { exit !(p+0 <= w+0) }'; then return 0; fi
+  if [ -n "$pf" ] && awk -v p="$pf" 'BEGIN { exit !(p+0 <= 0) }'; then
+    echo "precheck: summary_elems grew ${pct}% but not per function (${pf}%): the code grew, not the work for each function; write both in ## precheck" >&2
+    return 0
+  fi
+  if awk -v p="$pct" -v w="${SELF_FAIL_PERCENT:-15}" 'BEGIN { exit !(p+0 > w+0) }'; then
+    echo "precheck: summary_elems grew ${pct}% (over ${SELF_FAIL_PERCENT:-15}%) and per function did not fall: the user's approval is needed; do not mark the pull request ready, stop and ask" >&2
+    return 1
+  fi
+  echo "precheck: warning: summary_elems grew ${pct}% (over ${SELF_WARN_PERCENT:-5}%): write in the pull request body which function's summary grew, and why" >&2
+}
+
+# self_analysis: the time and summary_elems of TestSelfAnalysisConverges on this tree and on the base (the merge base, run one after the other so that the load is
+# the same), and their ratio. The time never fails.
 self_analysis() {
-  local log=$out/self-analysis.log secs elems
-  mkdir -p "$out"
-  go test ./cmd/rivus -run '^TestSelfAnalysisConverges$' -count=1 -v -timeout 600s >"$log" 2>&1 || { cat "$log" >&2; echo "precheck: the self-analysis did not finish or converge" >&2; return 1; }
-  secs=$(sed -n 's/^--- PASS: TestSelfAnalysisConverges (\([0-9.]*\)s)$/\1/p' "$log")
-  elems=$(sed -n 's/.*summary_elems=\([0-9][0-9.e+]*\).*/\1/p' "$log" | tail -1)
-  if [ -z "$secs" ] || [ -z "$elems" ]; then cat "$log" >&2; echo "precheck: could not read the time or summary_elems of the self-analysis (the test skipped?)" >&2; return 1; fi
-  echo "precheck: self-analysis: ${secs} s, summary_elems=${elems} (limit ${SELF_MAX_ELEMS:-150200} summary_elems; reference 124.90 s, 100133)" >&2
+  local bdir
+  self_measure "$ROOT" "$out/self-analysis.log" || return 1
+  local secs=$self_secs elems=$self_elems funcs=$self_funcs
+  local be=${SELF_BASE_ELEMS:-} bf=${SELF_BASE_FUNCS:-} bsecs=
+  if [ -z "$be" ] && [ -n "$base" ]; then
+    bdir=$shim/self-base
+    mkdir -p "$bdir"
+    if git archive "$base" | tar -x -C "$bdir" && self_measure "$bdir" "$out/self-analysis-base.log"; then
+      be=$self_elems; bf=$self_funcs; bsecs=$self_secs
+    else
+      echo "precheck: warning: the base could not be measured: only the limit is checked" >&2
+    fi
+    rm -rf "$bdir"
+  fi
+  echo "precheck: self-analysis: ${secs} s, summary_elems=${elems}${funcs:+, functions=${funcs}, per function $(awk -v e="$elems" -v f="$funcs" 'BEGIN { printf "%.2f", e / f }')}${bsecs:+ (base ${bsecs} s)} (limit ${SELF_MAX_ELEMS:-193000} summary_elems; reference of 2026-12-20: 81 s, 154500, 4074 functions, 37.93 per function)" >&2
   if awk -v s="$secs" -v n="${SELF_NOTE_SECONDS:-187}" 'BEGIN { exit !(s+0 > n+0) }'; then
     echo "precheck: warning: ${secs} s is above ${SELF_NOTE_SECONDS:-187} s, the mark to measure memos (the time moves with the load of the machine, so this does not fail)" >&2
   fi
-  awk -v e="$elems" -v me="${SELF_MAX_ELEMS:-150200}" 'BEGIN { exit !(e+0 <= me+0) }' ||
-    { echo "precheck: summary_elems is over the limit: do not mark the pull request ready; stop and ask" >&2; return 1; }
+  self_verdict "$elems" "$funcs" "$be" "$bf"
 }
 
 status=0
