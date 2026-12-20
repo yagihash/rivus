@@ -202,9 +202,9 @@ propagators:
   - symbol: (*sync/atomic.Pointer[T]).Store
     flows: [{from: arg0, to: recv.content}]
   - symbol: (*sync/atomic.Pointer[T]).Load
-    flows: [{from: recv, to: result}]
+    flows: [{from: recv, to: result, keep_shape: true}]
   - symbol: (*sync/atomic.Pointer[T]).Swap
-    flows: [{from: arg0, to: recv.content}, {from: recv, to: result}]
+    flows: [{from: arg0, to: recv.content}, {from: recv, to: result, keep_shape: true}]
   - symbol: (*sync/atomic.Pointer[T]).CompareAndSwap
     flows: [{from: arg1, to: recv.content}]
   - symbol: (*sync/atomic.Value).Store

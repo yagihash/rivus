@@ -93,7 +93,8 @@ func TestBuiltinStdlibSymbolsExist(t *testing.T) {
 			}
 			continue
 		}
-		obj := pkg.Scope().Lookup(w.typ)
+		// the symbol of a method of a generic type keeps the type parameters (`Pointer[T]`); the scope names the type without them
+		obj := pkg.Scope().Lookup(strings.SplitN(w.typ, "[", 2)[0])
 		tn, ok := obj.(*types.TypeName)
 		if !ok {
 			t.Errorf("%s: %s is not a type of %s", w.sym, w.typ, w.pkg)
