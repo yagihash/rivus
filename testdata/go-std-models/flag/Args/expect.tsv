@@ -1,0 +1,6 @@
+# target	flag.Args
+# model	flag
+# note	stays
+# variant	nomodel	model
+const	0	0
+# const: a config_reads row; 0.1.12 keeps the note and adds no config_read note (as for the builtin flag.String).

@@ -14,6 +14,12 @@ config_reads:
   - symbol: flag.String
   - symbol: flag.Int
   - symbol: flag.Duration
+  # go1.27.5 src/flag/flag.go: Args is CommandLine.Args(), the arguments left after the flags; Float64 and Uint are
+  # CommandLine.Float64 / Uint, the value Parse reads from the command line. As flag.Int / flag.String (origin human).
+  # flag.Var and the *Var functions write into their argument and have no row.
+  - symbol: flag.Args
+  - symbol: flag.Float64
+  - symbol: flag.Uint
   - symbol: (*flag.FlagSet).Bool
   - symbol: (*flag.FlagSet).String
   - symbol: (*flag.FlagSet).Int
@@ -37,6 +43,12 @@ propagators:
   - symbol: flag.Int
     pure: true
   - symbol: flag.Duration
+    pure: true
+  - symbol: flag.Args
+    pure: true
+  - symbol: flag.Float64
+    pure: true
+  - symbol: flag.Uint
     pure: true
   - symbol: os.ReadFile
     flows: [{from: arg0, to: results}]
