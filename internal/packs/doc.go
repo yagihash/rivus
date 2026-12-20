@@ -21,6 +21,10 @@
 // What the program has depends on how it was read: with -no-deps, -dep-depth or a package declared as replaced by its models, the
 // bodies of the dependencies are not read, and a library that only they call is not seen. Nothing is fetched.
 //
+// A pack whose library the project names (go.mod's requirements and the modules of the import graph, pubspec.yaml, Cargo.toml) and
+// that was not loaded is in Summary.NotLoaded with why: nothing of what was read uses it, it may be used by a body that was not read, or
+// -rules-exclude. Packs of libraries that the project does not name are not listed.
+//
 // A pack is loaded outside the range of its verified_versions too: the result says so (Summary.Packs), it is not silent. What
 // could not be read of the dependencies is in the summary as well.
 package packs

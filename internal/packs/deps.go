@@ -18,7 +18,36 @@ import (
 // says it does not. Only lock files are read, and only for the versions: nothing leaves the machine.
 type Deps struct {
 	ByLang map[string]map[string][]string
+	// Via says, for each of those libraries, where the program uses it from.
+	Via    map[string]map[string]Via
 	Unread []Unread
+}
+
+// Via is where a library is used from: the project's own code, or only a dependency's.
+type Via struct {
+	FromProject bool
+	Caller      string
+}
+
+func (d *Deps) addVia(lang, name string, u UnitUse) {
+	if d.Via == nil {
+		d.Via = map[string]map[string]Via{}
+	}
+	if d.Via[lang] == nil {
+		d.Via[lang] = map[string]Via{}
+	}
+	e, ok := d.Via[lang][name]
+	switch {
+	case !ok:
+		e = Via{FromProject: u.FromProject, Caller: u.Caller}
+	case u.FromProject != e.FromProject:
+		if u.FromProject {
+			e = Via{FromProject: true, Caller: u.Caller}
+		}
+	case u.Caller != "" && (e.Caller == "" || u.Caller < e.Caller):
+		e.Caller = u.Caller
+	}
+	d.Via[lang][name] = e
 }
 
 // Unread is a lock file that was there and could not be read, or that is not there (so the versions of the libraries of that
@@ -113,6 +142,15 @@ func (b *GoBuild) moduleOf(pkg string) string {
 // Dart from pubspec.lock and the ones of Rust from Cargo.lock, both read in dir. A lock file is read only when a unit of its
 // language is there; one that is not there says so (the version is then not known), and the packs do not need the manifest.
 func Libraries(dir string, units []Unit, build *GoBuild) *Deps {
+	uses := make([]UnitUse, len(units))
+	for i, u := range units {
+		uses[i] = UnitUse{Unit: u}
+	}
+	return LibrariesFrom(dir, uses, build)
+}
+
+// LibrariesFrom is Libraries for units that say where they are used from (Uses): the result says it for each library (Deps.Via).
+func LibrariesFrom(dir string, units []UnitUse, build *GoBuild) *Deps {
 	d := &Deps{}
 	var dart, rust []string
 	for _, u := range units {
@@ -123,11 +161,14 @@ func Libraries(dir string, units []Unit, build *GoBuild) *Deps {
 			}
 			if mod := build.moduleOf(u.Name); mod != "" {
 				d.add(model.LangGo, mod, build.ModuleVersions[mod])
+				d.addVia(model.LangGo, mod, u)
 			}
 		case model.LangDart:
 			dart = append(dart, u.Name)
+			d.addVia(model.LangDart, u.Name, u)
 		case model.LangRust:
 			rust = append(rust, u.Name)
+			d.addVia(model.LangRust, u.Name, u)
 		}
 	}
 	if len(dart) > 0 {

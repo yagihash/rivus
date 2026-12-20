@@ -93,3 +93,26 @@ func TestForTypeNames(t *testing.T) {
 		t.Fatalf("got %v want %v", got, want)
 	}
 }
+
+// A use says whether the project's own code makes it, and one caller: the project's when there is one.
+func TestUsesSaysFromWhere(t *testing.T) {
+	prog := &ir.Program{
+		Funcs: []*ir.Func{
+			fn("example.com/app.Handler", false, nil, ir.Callee{Kind: ir.CalleeStatic, Func: "github.com/gin-gonic/gin.New"}),
+			// only a dependency's body calls sqlx; gin is called by it too, and the project's caller stays the example
+			fn("github.com/gin-gonic/gin.New", true, nil,
+				ir.Callee{Kind: ir.CalleeStatic, Func: "github.com/jmoiron/sqlx.Open"},
+				ir.Callee{Kind: ir.CalleeStatic, Func: "github.com/gin-gonic/gin/render.HTML"}),
+		},
+	}
+	got := map[string]UnitUse{}
+	for _, u := range Uses(ir.MemSource(prog)) {
+		got[u.Name] = u
+	}
+	if u := got["github.com/gin-gonic/gin"]; !u.FromProject || u.Caller != "example.com/app" {
+		t.Errorf("gin: %+v", u)
+	}
+	if u := got["github.com/jmoiron/sqlx"]; u.FromProject || u.Caller != "github.com/gin-gonic/gin" {
+		t.Errorf("sqlx: %+v", u)
+	}
+}
