@@ -18,6 +18,7 @@ func TestResolveDBSameAsIndex(t *testing.T) {
 
 	want := w.run("resolve", "-bookmarks", bm, "-index", "idx.json")
 	got := w.run("resolve", "-bookmarks", bm, "-db", db)
+	want, got = fixClocks(want), fixClocks(got)
 	if !bytes.Equal(want, got) {
 		t.Errorf("resolve -db differs from resolve -index\nindex: %s\ndb:    %s", want, got)
 	}

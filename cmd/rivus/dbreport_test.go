@@ -91,6 +91,7 @@ func sameAnswers(t *testing.T, dir string, rep *report.Report, reportJSON []byte
 		want := runIn(t, binary, dir, nil, "query", "-index", js, flag, value)
 		// the one sentence that names the flag
 		got := bytes.Replace(runIn(t, binary, dir, nil, "query", "-db", db, flag, value), []byte("(without -db)"), []byte("(without -index)"), 1)
+		want, got = fixClocks(want), fixClocks(got)
 		if !bytes.Equal(want, got) {
 			w, g := strings.Split(string(want), "\n"), strings.Split(string(got), "\n")
 			for i := 0; i < len(w) && i < len(g); i++ {
