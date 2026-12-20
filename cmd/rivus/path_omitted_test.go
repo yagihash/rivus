@@ -99,7 +99,7 @@ func TestLongPathSaysWhatItOmitted(t *testing.T) {
 		}
 	}
 
-	// CORE-1: a step that is left out of the view still tells what it has. Step 150 of 300 is a call through an
+	// a step that is left out of the view still tells what it has. Step 150 of 300 is a call through an
 	// interface with two implementations: the finding has the dynamic_dispatch note.
 	{
 		dir := t.TempDir()

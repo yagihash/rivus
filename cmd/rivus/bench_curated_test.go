@@ -466,8 +466,8 @@ func checkCuratedReportOpts(t *testing.T, dir string, out []byte, ext string, o 
 
 // logSilentMisses logs the share of the @miss that left no trace: "silent misses: S / M (P%)".
 // It is the measure of how much of what the engine loses it also says nothing about (the
-// numbers are in the log of this test); the work that adds traces (DART-15,
-// CORE-D, C-7) is to bring it down. It is a log, not a ceiling: the per-@miss check is above.
+// numbers are in the log of this test); the work that adds traces
+// is to bring it down. It is a log, not a ceiling: the per-@miss check is above.
 func logSilentMisses(t *testing.T, name string, c curatedCounts) {
 	t.Helper()
 	pct := 0.0

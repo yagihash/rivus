@@ -2,7 +2,7 @@ import 'lib.dart';
 
 // Cases that lost a flow without a trace: constructors.
 
-// --- DART-2: a factory constructor makes what its body returns --------------
+// --- a factory constructor makes what its body returns --------------
 
 class Person {
   Person._(this.name);
@@ -31,7 +31,7 @@ void redirectingFactory() {
   sink(Shape(s).n); // @sink(rv-redirect)
 }
 
-// --- DART-3: super(...) and a redirecting constructor -----------------------
+// --- super(...) and a redirecting constructor -----------------------
 
 class Base {
   Base(this.v);

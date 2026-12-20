@@ -3,7 +3,7 @@ import '.generated/gen_hidden.dart';
 
 // Repro code of cases found by reading the extractor's output.
 
-// --- #27: a case that is not empty does not fall into the next one (Dart 3) -
+// --- a case that is not empty does not fall into the next one (Dart 3) -
 
 void switchNoFallthrough(int k) {
   var q = 'safe';
@@ -16,7 +16,7 @@ void switchNoFallthrough(int k) {
   sink(q); // @sink(is-27)
 }
 
-// --- #28: a super parameter reaches the field of the base class ------------
+// --- a super parameter reaches the field of the base class ------------
 
 class BaseP {
   BaseP(this.v);
@@ -32,7 +32,7 @@ void superParameter() {
   sink(DerivedP(s).v); // @sink(is-28)
 }
 
-// --- #29: the initializer of a field of a class that has no constructor ----
+// --- the initializer of a field of a class that has no constructor ----
 
 class Holder {
   final String v = source(); // @source(is-29)
@@ -42,7 +42,7 @@ void holderField() {
   sink(Holder().v); // @sink(is-29)
 }
 
-// --- #31: ??= assigns only when the variable is null -----------------------
+// --- ??= assigns only when the variable is null -----------------------
 
 void nullAwareAssign() {
   String? s = source(); // @source(is-31)
@@ -50,7 +50,7 @@ void nullAwareAssign() {
   sink(s); // @sink(is-31)
 }
 
-// --- #33: a call in a cascade that has no target is a call of this ---------
+// --- a call in a cascade that has no target is a call of this ---------
 
 class Page {
   Page(this.title);
@@ -64,7 +64,7 @@ void cascadeImplicitThis() {
   sink(Page(s).render()); // @sink(is-33)
 }
 
-// --- #34: the initializer list reads a this.x parameter --------------------
+// --- the initializer list reads a this.x parameter --------------------
 
 class Req {
   Req(this.raw) : path = raw.trim();
@@ -77,7 +77,7 @@ void initializerListReadsParameter() {
   sink(Req(s).path); // @sink(is-34)
 }
 
-// --- #35: an operator that is used with an assignment ----------------------
+// --- an operator that is used with an assignment ----------------------
 
 class Acc {
   Acc(this.s);
@@ -98,7 +98,7 @@ void plainOperator() {
   sink(b.s); // @sink(is-35b)
 }
 
-// --- #28 (rest): the implicit super() runs the field initializers of the base class
+// --- the implicit super() runs the field initializers of the base class
 
 class BaseImp {
   final String v = source(); // @source(is-28a)
@@ -133,7 +133,7 @@ void implicitSuperBody() {
   sink(DerivedBody(2).v); // @sink(is-28b)
 }
 
-// --- #28 (rest): a super parameter together with an explicit super.named() -
+// --- a super parameter together with an explicit super.named() -
 
 class BaseNamed {
   BaseNamed.named(this.v);
@@ -149,7 +149,7 @@ void superParamWithNamed() {
   sink(DerivedNamed(s).v); // @sink(is-28c)
 }
 
-// --- #29 (rest): the field initializers of a mixin run in the constructor of the class that uses it
+// --- the field initializers of a mixin run in the constructor of the class that uses it
 
 mixin Tagged {
   final String tag = source(); // @source(is-29m)
@@ -176,7 +176,7 @@ void mixinFieldNoCtor() {
   sink(DocNoCtor2().tag2); // @sink(is-29n)
 }
 
-// --- #29 (rest): an enum field with an initializer ---------------------------
+// --- an enum field with an initializer ---------------------------
 
 enum Level {
   low(1),
@@ -189,7 +189,7 @@ enum Level {
 
 String levelLabel() => Level.low.label;
 
-// --- #62: an assert in the initializer list of a constructor runs like one in a body
+// --- an assert in the initializer list of a constructor runs like one in a body
 
 bool _auditInit(String p) {
   sink(p); // @sink(is-62)
@@ -205,7 +205,7 @@ void assertInitializer() {
   AssertInit(source()); // @source(is-62)
 }
 
-// --- #63: a file in a hidden directory that the code imports is read as a dependency
+// --- a file in a hidden directory that the code imports is read as a dependency
 
 void hiddenDirectory() {
   final v = source(); // @source(is-63)

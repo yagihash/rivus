@@ -36,7 +36,7 @@ func TestRustExtractor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the extractor failed: %v", err)
 	}
-	checkSampleFlows(t, stream, filepath.Join(root, "rules.yaml"), root, []string{"src/lib.rs", "src/std_flows.rs", "src/traits.rs", "src/async_flows.rs", "src/unsafe_flows.rs", "src/global_flows.rs", "src/drop_and_ffi_flows.rs"}, 53)
+	checkSampleFlows(t, stream, filepath.Join(root, "rules.yaml"), root, []string{"src/lib.rs", "src/std_flows.rs", "src/traits.rs", "src/async_flows.rs", "src/unsafe_flows.rs", "src/global_flows.rs", "src/scope_dispatch_and_closure_flows.rs"}, 53)
 
 	// What the extractor could not express is said in the IR (nothing is left out without a trace): the sample has nothing of the kind but those two, and a
 	// call of a foreign function says that it leaves the language.
@@ -49,14 +49,14 @@ func TestRustExtractor(t *testing.T) {
 	for _, f := range prog.Funcs {
 		for _, b := range f.Blocks {
 			for _, in := range b.Instrs {
-				if in.Op == ir.OpMakeClosure && f.ID == "sample::drop_and_ffi_flows::promoted_fn_values" {
+				if in.Op == ir.OpMakeClosure && f.ID == "sample::scope_dispatch_and_closure_flows::promoted_fn_values" {
 					valued[string(in.Func)] = true
 				}
 				// the two that the sample holds on purpose: an inline assembly and a read of a field of a union say that they are not followed
-				if in.Op == ir.OpUnsupported && f.ID != "sample::unsafe_flows::assembled" && f.ID != "sample::drop_and_ffi_flows::union_flow" {
+				if in.Op == ir.OpUnsupported && f.ID != "sample::unsafe_flows::assembled" && f.ID != "sample::scope_dispatch_and_closure_flows::union_flow" {
 					t.Errorf("%s: unsupported: %s", f.ID, in.Reason)
 				}
-				if in.Op == ir.OpCall && in.Callee != nil && in.Callee.FFI && f.ID == "sample::drop_and_ffi_flows::foreign_call" {
+				if in.Op == ir.OpCall && in.Callee != nil && in.Callee.FFI && f.ID == "sample::scope_dispatch_and_closure_flows::foreign_call" {
 					foreign = true
 				}
 			}
@@ -66,7 +66,7 @@ func TestRustExtractor(t *testing.T) {
 		t.Error("the call of a foreign function is not marked ffi")
 	}
 	// a function in a promoted constant is used as a value (the narrowing of the callers of a function reads it)
-	for _, name := range []string{"sample::drop_and_ffi_flows::promoted_helper", "sample::drop_and_ffi_flows::promoted_helper2"} {
+	for _, name := range []string{"sample::scope_dispatch_and_closure_flows::promoted_helper", "sample::scope_dispatch_and_closure_flows::promoted_helper2"} {
 		if !valued[name] {
 			t.Errorf("%s is named in a promoted constant of promoted_fn_values, and is not used as a value there", name)
 		}

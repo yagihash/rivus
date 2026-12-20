@@ -2,14 +2,14 @@ import 'lib.dart';
 
 // Cases that lost a flow without a trace: the rest.
 
-// --- DART-5: a member of a dynamic value ------------------------------------
+// --- a member of a dynamic value ------------------------------------
 
 void dynamicMember() {
   final dynamic j = source(); // @source(rv-dynamic)
   sink(j.name); // @sink(rv-dynamic)
 }
 
-// --- DART-6: the initializer of a top level variable ------------------------
+// --- the initializer of a top level variable ------------------------
 
 final String topLevel = source(); // @source(rv-top)
 
@@ -17,7 +17,7 @@ void readTopLevel() {
   sink(topLevel); // @sink(rv-top)
 }
 
-// --- DART-7: continue to a label of a switch case ---------------------------
+// --- continue to a label of a switch case ---------------------------
 
 void continueToCase(int k) {
   var x = 'safe';
@@ -33,7 +33,7 @@ void continueToCase(int k) {
   }
 }
 
-// --- DART-8: an assignment by pattern is a change of the variable -----------
+// --- an assignment by pattern is a change of the variable -----------
 
 (String, int) parsed() => (source(), 1); // @source(rv-pattern)
 
@@ -44,7 +44,7 @@ void patternAssignAfterClosure() {
   cb();
 }
 
-// --- DART-9: the value of a future reaches the callback of then -------------
+// --- the value of a future reaches the callback of then -------------
 
 void futureThen() {
   final s = source(); // @source(rv-then)
@@ -53,7 +53,7 @@ void futureThen() {
   });
 }
 
-// --- DART-10: an operator that the project defines is a call ---------------
+// --- an operator that the project defines is a call ---------------
 
 class Bag {
   Bag(this.items);
@@ -77,7 +77,7 @@ void userIndexOperator() {
   sink(b[0]); // @sink(rv-index-operator)
 }
 
-// --- DART-10: the message of an assert, and yield* -------------------------
+// --- the message of an assert, and yield* -------------------------
 
 void assertRuns() {
   final s = source(); // @source(rv-assert)
@@ -158,7 +158,7 @@ void recordField() {
   sink(p.first()); // @sink(rv-record)
 }
 
-// --- #59: an unlabeled break in a labeled block leaves the loop around it, not the block
+// --- an unlabeled break in a labeled block leaves the loop around it, not the block
 
 String breakInLabeledBlockWhile(bool b) {
   var buf = '';

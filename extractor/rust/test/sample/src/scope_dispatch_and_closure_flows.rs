@@ -2,7 +2,7 @@ use crate::{sink, source};
 
 // Flows that were lost without a trace. Each case is a form that the other samples do not have.
 
-// --- RUST-1: the end of a scope calls Drop::drop ----------------------------
+// --- the end of a scope calls Drop::drop ----------------------------
 
 pub struct Logger {
     buf: String,
@@ -20,7 +20,7 @@ pub fn drop_flow() {
     l.buf.push_str(&s);
 }
 
-// --- RUST-2: a closure that is given to a generic function ------------------
+// --- a closure that is given to a generic function ------------------
 
 fn apply<F: FnOnce(String)>(f: F, v: String) {
     f(v)
@@ -36,7 +36,7 @@ pub fn closure_in_std_for_each() {
     vec![s].iter().for_each(|x| sink(x)); // @sink(rv-for-each)
 }
 
-// --- RUST-3: a call through dyn finds the implementations in the crate ------
+// --- a call through dyn finds the implementations in the crate ------
 
 pub struct Feed;
 
@@ -81,7 +81,7 @@ pub fn run_default_method() {
     through_default_method(&Impl2);
 }
 
-// --- RUST-7: a union holds the field that was written, not the first one ----
+// --- a union holds the field that was written, not the first one ----
 
 pub union Either {
     n: u64,
@@ -96,7 +96,7 @@ pub fn union_flow() {
     }
 }
 
-// --- RUST-8: a foreign function is a call that leaves the language ----------
+// --- a foreign function is a call that leaves the language ----------
 
 extern "C" {
     fn atoi(s: *const u8) -> i32;
@@ -107,7 +107,7 @@ pub fn foreign_call() -> i32 {
     unsafe { atoi(s.as_ptr()) }
 }
 
-// --- RUST-9: a call with a const generic argument that is still open --------
+// --- a call with a const generic argument that is still open --------
 
 pub struct W<const N: usize> {
     v: String,
@@ -142,7 +142,7 @@ pub fn array_passed() {
     sink(&first_of([s])); // @sink(rv-array-passed)
 }
 
-// --- #40: a call of generic code is linked to the function that holds the code
+// --- a call of generic code is linked to the function that holds the code
 
 // (a) a generic function and the method of a generic type, in a dependency
 pub fn dep_generic() {
@@ -184,7 +184,7 @@ pub fn generic_as_value() {
     sink(&f(s)); // @sink(rv-generic-value)
 }
 
-// --- #41: the impls of a trait that another crate defines and calls through, and the destructor of its type
+// --- the impls of a trait that another crate defines and calls through, and the destructor of its type
 
 struct Printer;
 
@@ -221,8 +221,8 @@ pub fn dep_drop() {
     sink(&depcrate::seen()[0]); // @sink(rv-dep-drop)
 }
 
-// --- #48: the definition's symbol is cleaned like the call's: a kind: param rule that names
-// `sample::drop_and_ffi_flows::Api::handle` matches a method of `impl<T> Api<T>`
+// --- the definition's symbol is cleaned like the call's: a kind: param rule that names
+// `sample::scope_dispatch_and_closure_flows::Api::handle` matches a method of `impl<T> Api<T>`
 
 pub struct Api<T>(pub T);
 
@@ -232,7 +232,7 @@ impl<T> Api<T> {
     }
 }
 
-// --- #64: an array in a field read through a reference, and an array of arrays
+// --- an array in a field read through a reference, and an array of arrays
 
 pub struct Bufs {
     buf: [String; 1],
@@ -263,7 +263,7 @@ pub fn array_nested(i: usize, j: usize) {
     sink(&a[i][j]); // @sink(rv-array-nested)
 }
 
-// --- #65: what the closure of a std API returns is what the result holds
+// --- what the closure of a std API returns is what the result holds
 
 pub fn closure_option_map() {
     let v = Some(1).map(|_| source()); // @source(rv-closure-opt-map)
@@ -287,7 +287,7 @@ pub fn closure_unwrap_or_else() {
     sink(&s); // @sink(rv-closure-or-else)
 }
 
-// --- #66: the closures a call through a function value can reach, when the type is a parameter or a dyn
+// --- the closures a call through a function value can reach, when the type is a parameter or a dyn
 // (a call whose argument types are not known is matched by the number of arguments: each case has its own)
 
 fn apply_t<T, F: FnOnce(T, u8)>(f: F, v: T) {
@@ -317,7 +317,7 @@ pub fn closure_dyn() {
     apply_dyn(&|x: String, _a: u8, _b: u8, _c: u8| sink(&x), s); // @sink(rv-closure-dyn)
 }
 
-// --- #67: two traits of the same name are two traits
+// --- two traits of the same name are two traits
 
 mod http_side {
     pub trait Handler {
