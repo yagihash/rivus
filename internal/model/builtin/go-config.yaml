@@ -18,3 +18,27 @@ config_reads:
   - symbol: (*flag.FlagSet).String
   - symbol: (*flag.FlagSet).Int
   - symbol: (*flag.FlagSet).Duration
+
+# What a call of these rows returns. An environment variable or a flag is the deployment's, not an attacker's, and what is
+# given to the call (the name, the default) does not come back out of it: the result carries no taint (pure).
+# A file's content is not that of the path's text, but a path that is tainted makes the file the attacker's choice, so the
+# flow from the path to the result stays (a finding of what is read is not lost). (*flag.FlagSet).* has its rows in go-stdlib.yaml.
+propagators:
+  - symbol: os.Getenv
+    pure: true
+  - symbol: os.LookupEnv
+    pure: true
+  - symbol: os.Environ
+    pure: true
+  - symbol: flag.Bool
+    pure: true
+  - symbol: flag.String
+    pure: true
+  - symbol: flag.Int
+    pure: true
+  - symbol: flag.Duration
+    pure: true
+  - symbol: os.ReadFile
+    flows: [{from: arg0, to: results}]
+  - symbol: os.Open
+    flows: [{from: arg0, to: results}]

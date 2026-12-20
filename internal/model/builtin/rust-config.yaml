@@ -7,3 +7,16 @@ config_reads:
   - symbol: std::env::vars
   - symbol: std::env::current_dir
   - symbol: std::env::current_exe
+
+# What a call of these rows returns: the deployment's value, which no argument carries (pure).
+propagators:
+  - symbol: std::env::var
+    pure: true
+  - symbol: std::env::var_os
+    pure: true
+  - symbol: std::env::vars
+    pure: true
+  - symbol: std::env::current_dir
+    pure: true
+  - symbol: std::env::current_exe
+    pure: true

@@ -11,3 +11,21 @@ config_reads:
   - symbol: dart:io#Directory.current
   - symbol: dart:io#Platform.executable
   - symbol: dart:io#Platform.script
+
+# What a call of these rows returns: the deployment's value, which no argument carries (pure). File.readAsString* has its
+# row in dart-io.yaml (a source).
+propagators:
+  - symbol: dart:io#Platform.environment
+    pure: true
+  - symbol: dart:core#String.fromEnvironment
+    pure: true
+  - symbol: dart:core#bool.fromEnvironment
+    pure: true
+  - symbol: dart:core#int.fromEnvironment
+    pure: true
+  - symbol: dart:io#Directory.current
+    pure: true
+  - symbol: dart:io#Platform.executable
+    pure: true
+  - symbol: dart:io#Platform.script
+    pure: true
