@@ -430,6 +430,7 @@ class FnLower {
         final v = expr(s.expression);
         if (s.star != null) {
           // `yield* xs;` yields every element of xs, one by one
+          _iterationCall(s.expression, at: pos(s));
           final it = tmp(null);
           emit('call', dsts: [it], args: [v], at: pos(s), more: {
             'callee': {'kind': 'static', 'symbol': 'iter.start'},
@@ -641,12 +642,22 @@ class FnLower {
 
   /// A loop over a value whose type is `Iterable` asks it for its iterator, and the value may be what a `sync*` function made: its body runs
   /// as the loop goes on, and which one is not known here. A call at the expression says so (no code is chosen for it; it takes no value, so
-  /// that a value in the iterable is not said to reach an unresolved call).
-  void _iterationCall(Expression over) {
+  /// that a value in the iterable is not said to reach an unresolved call). An `await for` over a `Stream` (and a `yield*` of one, in an
+  /// `async*` generator) is the same for an `async*` function: the call is at [at], the place the body is run from (the `await`, the `yield*`).
+  void _iterationCall(Expression over, {Pos? at}) {
     final t = over.staticType;
-    if (t is! InterfaceType || t.element.name != 'Iterable' || t.element.library.uri.toString() != 'dart:core') return;
-    emit('call', args: [nilConst(pos(over))], at: pos(over), more: {
-      'callee': {'kind': 'dynamic', 'symbol': 'dart:core#Iterable.iterator', 'candidates': <String>[]}
+    if (t is! InterfaceType) return;
+    final lib = t.element.library.uri.toString();
+    final String symbol;
+    if (at != null && t.element.name == 'Stream' && lib == 'dart:async') {
+      symbol = 'dart:async#Stream.await-for';
+    } else if (at == null && t.element.name == 'Iterable' && lib == 'dart:core') {
+      symbol = 'dart:core#Iterable.iterator';
+    } else {
+      return;
+    }
+    emit('call', args: [nilConst(at ?? pos(over))], at: at ?? pos(over), more: {
+      'callee': {'kind': 'dynamic', 'symbol': symbol, 'candidates': <String>[]}
     });
   }
 
@@ -663,7 +674,8 @@ class FnLower {
 
   /// [over] is the expression that is looped over, when it is known (for the call that the loop makes on it, see [_iterationCall]).
   void forEachLoop(Set<String> labels, int iterable, void Function() body, bool isAwait, void Function(int) bind, {Pos at = Pos.none, Expression? over}) {
-    if (over != null && !isAwait) _iterationCall(over);
+    if (over != null) _iterationCall(over, at: isAwait ? at : null);
+    final custom = over == null || isAwait ? null : _customIterator(this, over, iterable, at);
     final it = tmp(null);
     emit('call', dsts: [it], args: [iterable], at: at, more: {
       'callee': {'kind': 'static', 'symbol': 'iter.start'},
@@ -688,7 +700,17 @@ class FnLower {
     branch(ok, bodyB, after, Pos.none);
     cur = bodyB;
     _jumps.add(_Jump(labels, after, head, _handlers.length));
-    bind(v);
+    if (custom != null) {
+      // the loop is also what the class's own iterator says it is: `moveNext` runs and `current` is the element (the value that the
+      // models of `iter.next` give stays, for a value that is a list at run time though the static type is `Iterable`)
+      final cv = _customStep(this, custom, over!, at);
+      final w = local('', ec == 'pointer' || ec == 'container' ? et : null);
+      emit('copy', dsts: [w], args: [v], at: at);
+      if (cv != null) emit('copy', dsts: [w], args: [cv], at: at);
+      bind(w);
+    } else {
+      bind(v);
+    }
     body();
     _jumps.removeLast();
     jump(head, kind: 'back');

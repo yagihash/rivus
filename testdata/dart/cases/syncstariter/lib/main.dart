@@ -87,3 +87,6 @@ Iterable<int> handedOuter(int v) sync* {
 }
 
 List<int> handedListed(int a) => handedOuter(a).toList();
+
+// a lazy method of the SDK is not a consumer: the call keeps its edge
+Iterable<int> mapped(int a) => gen(a).map((x) => x + 1);
