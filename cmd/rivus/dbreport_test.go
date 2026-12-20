@@ -15,7 +15,7 @@ var notInTheFile = struct {
 	finding []string // keys of a finding
 	step    []string // keys of a step
 }{
-	finding: []string{"source", "sink", "other_sources", "uncertainties", "reference_notes", "models", "conditional_nodes", "shared_state"},
+	finding: []string{"uncertainties", "reference_notes", "models", "conditional_nodes", "shared_state"},
 	step:    []string{"snippet", "notes", "reference_notes", "model", "flat"},
 }
 

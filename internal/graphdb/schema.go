@@ -198,7 +198,17 @@ CREATE TABLE sites (
 	col         INTEGER NOT NULL,
 	offset      INTEGER NOT NULL,
 	callsite_id INTEGER REFERENCES callsites(id),
-	callee      TEXT
+	callee      TEXT,
+	func_name   TEXT NOT NULL,
+	snippet     TEXT NOT NULL
+) WITHOUT ROWID;
+
+-- the fingerprint of a site: the hashes by the name of the kind of hash
+CREATE TABLE site_fingerprints (
+	site_id TEXT NOT NULL REFERENCES sites(id),
+	name    TEXT NOT NULL,
+	hash    TEXT NOT NULL,
+	PRIMARY KEY (site_id, name)
 ) WITHOUT ROWID;
 
 -- the taint layer (findings.go): written after the analysis by WriteFindings, empty before. meta.findings says it was written.
@@ -252,6 +262,28 @@ CREATE TABLE run_incomplete_reasons (
 	seq    INTEGER PRIMARY KEY,
 	reason TEXT NOT NULL
 );
+
+-- the sources that reach the sink of a finding with the same labels as the one the finding shows (the site is sites.id; the
+-- finding lists the site without its snippet), and the names of the package variables that the source reached the sink through
+CREATE TABLE finding_other_sources (
+	finding_id          TEXT NOT NULL REFERENCES findings(id),
+	seq                 INTEGER NOT NULL,
+	site_id             TEXT NOT NULL REFERENCES sites(id),
+	path_steps          INTEGER NOT NULL,
+	uncertainties       INTEGER NOT NULL,
+	dispatch_widened    INTEGER NOT NULL,
+	dispatch_candidates INTEGER NOT NULL,
+	reachability        TEXT NOT NULL,
+	PRIMARY KEY (finding_id, seq)
+) WITHOUT ROWID;
+
+CREATE TABLE finding_other_source_vars (
+	finding_id TEXT NOT NULL REFERENCES findings(id),
+	seq        INTEGER NOT NULL,
+	n          INTEGER NOT NULL,
+	name       TEXT NOT NULL,
+	PRIMARY KEY (finding_id, seq, n)
+) WITHOUT ROWID;
 
 -- a path of a finding (the paths of a finding are numbered from 0): how many steps were left out of its middle
 CREATE TABLE finding_paths (
