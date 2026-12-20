@@ -112,8 +112,9 @@ func run(rivus, dir string, env, args []string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// registeredBy reads, for a function, the functions it gives to Stream.listen (the references of "rivus graph callees --refs"), once
-// for each function. A failure of the command or output that is not JSON is added to notes (the function then registers nothing).
+// registeredBy reads, for a function, the functions it gives to Stream.listen and the closures it makes (the references of "rivus graph
+// callees --refs"), once for each function. A closure that the analysis applied where it is made is a hop of a path with no call
+// edge: the make site is a reference of the kind closure, and the call is where the closure is run. A failure of the command or output that is not JSON is added to notes (the function then registers nothing).
 func registeredBy(rivus, dir string, env []string, graph string, notes *[]string) func(caller string) map[string]bool {
 	memo := map[string]map[string]bool{}
 	return func(caller string) map[string]bool {
@@ -131,6 +132,7 @@ func registeredBy(rivus, dir string, env []string, graph string, notes *[]string
 			Edges []struct {
 				To, Kind  string
 				ViaCallee string `json:"via_callee"`
+				RefKind   string `json:"ref_kind"`
 			}
 		}
 		if err := json.Unmarshal(out, &doc); err != nil {
@@ -138,7 +140,7 @@ func registeredBy(rivus, dir string, env []string, graph string, notes *[]string
 			return m
 		}
 		for _, e := range doc.Edges {
-			if e.Kind == "ref" && e.ViaCallee == "dart:async#Stream.listen" {
+			if e.Kind == "ref" && (e.ViaCallee == "dart:async#Stream.listen" || e.RefKind == "closure") {
 				m[e.To] = true
 			}
 		}

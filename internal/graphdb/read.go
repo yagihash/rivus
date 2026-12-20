@@ -358,3 +358,37 @@ func (d *DB) HasFlowLayer() bool {
 	}
 	return false
 }
+
+// ContextRef is a closure made somewhere (a refs row of the kind RefClosure) that a call was followed with.
+type ContextRef struct {
+	Ref   int64
+	Owner string // the ID of the function that made the closure
+	File  string
+	Line  int
+	Col   int
+	Via   string // the callee of the call that takes the closure as an argument, when there is one
+}
+
+// EdgeContexts lists the closures that the flow layer joins to the edge from a call site to a function (edge_contexts): where
+// the analysis followed the call with a closure that was made there. The edge is a call of the structure layer; none: the
+// graph has no flow layer, or the edge was not followed with a closure.
+func (d *DB) EdgeContexts(callsite int64, to string) ([]ContextRef, error) {
+	rows, err := d.db.Query(`SELECT r.id, o.fid, coalesce(fl.path,''), r.line, r.col, coalesce(r.via_callee,'')
+		FROM edges e JOIN funcs t ON t.id = e.to_func
+		JOIN edge_contexts x ON x.edge_id = e.rowid JOIN refs r ON r.id = x.ref_id JOIN funcs o ON o.id = r.owner_func
+		LEFT JOIN files fl ON fl.id = r.file_id
+		WHERE e.callsite_id = ? AND t.fid = ? ORDER BY fl.path, r.line, r.col, r.id`, callsite, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ContextRef
+	for rows.Next() {
+		var c ContextRef
+		if err := rows.Scan(&c.Ref, &c.Owner, &c.File, &c.Line, &c.Col, &c.Via); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
