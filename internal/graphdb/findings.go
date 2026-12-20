@@ -70,7 +70,7 @@ func WriteFindings(path string, f *Findings) error {
 		return err
 	}
 	defer tx.Rollback()
-	for _, t := range []string{"uncertainty_candidates", "uncertainty_operands", "uncertainty_scc_packages", "uncertainties", "finding_models", "finding_shared_state", "finding_other_source_vars", "finding_other_sources", "finding_steps", "finding_paths", "finding_lists", "finding_fingerprints", "findings", "run_incomplete_reasons", "runs"} {
+	for _, t := range []string{"uncertainty_candidates", "uncertainty_operands", "uncertainty_scc_packages", "uncertainties", "finding_conditional_unresolved_lists", "finding_conditional_unresolved", "finding_conditional_resolved", "finding_conditional_outcomes", "finding_conditionals", "finding_models", "finding_shared_state", "finding_other_source_vars", "finding_other_sources", "finding_steps", "finding_paths", "finding_lists", "finding_fingerprints", "findings", "run_incomplete_reasons", "runs"} {
 		if _, err := tx.Exec("DELETE FROM " + t); err != nil {
 			return err
 		}
@@ -164,6 +164,9 @@ func (w *findingWriter) finding(seq int, fd *taint.Finding) error {
 		}
 	}
 	if err := w.models(fd); err != nil {
+		return err
+	}
+	if err := w.conditionals(fd); err != nil {
 		return err
 	}
 	for i, o := range fd.OtherSources {
@@ -286,6 +289,9 @@ func (d *DB) ReadFindings() (*Findings, error) {
 	}
 	out.Uncertainties = own
 	if err := d.readModels(byID, stepNotes); err != nil {
+		return nil, err
+	}
+	if err := d.readConditionals(byID); err != nil {
 		return nil, err
 	}
 	if err := d.readPaths(byID, stepNotes); err != nil {
