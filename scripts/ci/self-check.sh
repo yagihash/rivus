@@ -60,7 +60,10 @@ if [ -n "$be" ] && [ "$be" != 0 ]; then
 else
   rep+=("| summary_elems | $e | base なし | |" "| 関数の数 | ${f:-?} | | |" "| 関数あたり | ${pe:-?} | | |" "| 時間(記録のみ) | ${s:-?} s | | |")
   notes+=("base の値が読めなかった(base の commit の main の CI の成果物 self-analysis がない): 比は見ず、上限だけ見る。")
+  # not a failure, but not to be missed: the ratio was not watched
+  rep=("> **⚠ base なし: 比(+5% / +15%)は見ていない。上限だけ判定した。**" "" "${rep[@]}")
 fi
+if [ -n "${SELF_BASE_NOTE:-}" ]; then notes+=("$SELF_BASE_NOTE"); fi
 if gt "$e" "$max"; then
   notes+=("FAIL: summary_elems $e が上限 $max を超えた(テストの 300 s の時計の手前の歯止め)。上限はユーザーが上げる。")
   status=1
