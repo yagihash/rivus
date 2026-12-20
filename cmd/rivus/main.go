@@ -142,6 +142,10 @@ func exitCode(err error) int {
 	if errors.As(err, &d) {
 		return exitDeclined
 	}
+	var nf *noFlowLayerError
+	if errors.As(err, &nf) {
+		return exitNoFlowLayer
+	}
 	var inc *incompleteError
 	if errors.As(err, &inc) {
 		return exitIncomplete

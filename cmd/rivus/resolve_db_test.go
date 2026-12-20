@@ -33,7 +33,7 @@ func TestResolveDBRefuses(t *testing.T) {
 	plain := filepath.Join(w.dir, "plain.db")
 	w.run("index", "-db", plain, "./main")
 
-	if out := runFail(t, w.dir, "resolve", "-bookmarks", bm, "-db", plain); !bytes.Contains([]byte(out), []byte("holds no findings")) {
+	if out := runFail(t, w.dir, "resolve", "-bookmarks", bm, "-db", plain); !bytes.Contains([]byte(out), []byte("流れの層がありません")) {
 		t.Errorf("a file without findings: %s", out)
 	}
 	if out := runFail(t, w.dir, "resolve", "-bookmarks", bm, "-db", plain, "-index", plain); !bytes.Contains([]byte(out), []byte("cannot be combined")) {
