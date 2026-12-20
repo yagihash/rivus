@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -125,12 +126,8 @@ func Write(path string, in *Input) (*Counts, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".tmp-*")
-	if err != nil {
-		return nil, err
-	}
-	tmpName := tmp.Name()
-	tmp.Close()
+	removeStaleTemps(path)
+	tmpName := fmt.Sprintf("%s.tmp-%d", path, os.Getpid())
 	done := false
 	defer func() {
 		if !done {
@@ -149,6 +146,41 @@ func Write(path string, in *Input) (*Counts, error) {
 	}
 	done = true
 	return c, nil
+}
+
+// removeStaleTemps removes what an earlier run that was stopped left beside the file (FILE.tmp-<pid>). The file itself is not
+// touched: it is the old data, which stays until a complete one replaces it.
+func removeStaleTemps(path string) {
+	left, _ := filepath.Glob(globEscape(path) + ".tmp-*")
+	for _, f := range left {
+		os.Remove(f)
+	}
+}
+
+func globEscape(s string) string {
+	return strings.NewReplacer(`\`, `\\`, "*", `\*`, "?", `\?`, "[", `\[`).Replace(s)
+}
+
+// writeStage, when set (tests only), is called between the steps of a write and may fail it, to stop one halfway.
+var writeStage func(stage string) error
+
+func stage(name string) error {
+	if writeStage == nil {
+		return nil
+	}
+	return writeStage(name)
+}
+
+// ordered returns the input in the order the rows are written: by the ID (path for files), so that the same input gives the same
+// file whatever order the extractors and the maps gave it.
+func ordered(in *Input) (files []FileRec, funcs []*sg.Func, st []*sites.Site) {
+	files = append(files, in.Files...)
+	sort.SliceStable(files, func(i, j int) bool { return files[i].Path < files[j].Path })
+	funcs = append(funcs, in.Graph.Funcs...)
+	sort.SliceStable(funcs, func(i, j int) bool { return funcs[i].ID < funcs[j].ID })
+	st = append(st, in.Sites...)
+	sort.SliceStable(st, func(i, j int) bool { return st[i].ID < st[j].ID })
+	return
 }
 
 type writer struct {
@@ -213,13 +245,14 @@ func write(path string, in *Input) (*Counts, error) {
 		}
 	}
 
-	for _, f := range in.Files {
+	files, funcs, siteList := ordered(in)
+	for _, f := range files {
 		if _, err := w.file(f.Path, f.SHA256, f.Size, f.Kind); err != nil {
 			return nil, err
 		}
 	}
 	// the functions that have a body, in a fixed order
-	for _, fn := range in.Graph.Funcs {
+	for _, fn := range funcs {
 		if _, err := w.funcRow(fn.ID, fn.Symbol, fn.Pos, true, fn, in.BodyHash[fn.ID]); err != nil {
 			return nil, err
 		}
@@ -227,7 +260,10 @@ func write(path string, in *Input) (*Counts, error) {
 	// the call sites, and the edges
 	callAt := map[callKey]int64{}
 	var counts Counts
-	for _, fn := range in.Graph.Funcs {
+	if err := stage("funcs"); err != nil {
+		return nil, err
+	}
+	for _, fn := range funcs {
 		fid := w.funcIDs[fn.ID]
 		n, err := w.refs(fn, fid)
 		if err != nil {
@@ -262,7 +298,7 @@ func write(path string, in *Input) (*Counts, error) {
 			}
 		}
 	}
-	for _, s := range in.Sites {
+	for _, s := range siteList {
 		if err := w.site(s, callAt); err != nil {
 			return nil, err
 		}
