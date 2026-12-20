@@ -180,7 +180,6 @@ func (d *DB) readConditionalParts(at func(id string, seq int) *taint.Conditional
 			un.Close()
 			return err
 		}
-		u.Chain = []string{}
 		p := at(id, seq).Provenance
 		p.Unresolved = append(p.Unresolved, u)
 	}
