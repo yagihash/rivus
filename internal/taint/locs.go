@@ -234,6 +234,9 @@ func (s *state) computeLocs(v *sg.Value) []Loc {
 	if len(in.Dsts) == 0 {
 		return ownRoot
 	}
+	if cell, ok := s.sharedResultCell(in, v); ok {
+		return append([]Loc{{own(v), ""}}, cell)
+	}
 	if in.Dsts[0] != v {
 		// A result after the first is its own root, except the value of a range
 		// step: a pointer taken from it is the pointer stored in the element.

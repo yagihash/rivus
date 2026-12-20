@@ -217,6 +217,14 @@ propagators:
   # model-diff: miss-reviewed io.Copy@arg1 body-default #150 the error is the reader's or the writer's (an unresolved `ReaderFrom` / `WriterTo` call that the reading takes as "arguments to results"); the data is not in it
   - symbol: io.Copy
     flows: [{from: arg1, to: arg0.content}]
+  # The two ends of a pipe are one pipe: what the writer is given is what the reader reads (shared_fields numbers the results).
+  - symbol: io.Pipe
+    shared_fields: [0, 1]
+    flows: [{from: args, to: results}]
+  - symbol: (*io.PipeWriter).Write
+    flows: [{from: arg0, to: recv.content}]
+  - symbol: (*io.PipeReader).Read
+    flows: [{from: recv, to: arg0}]
   - symbol: (io.Reader).Read
     flows: [{from: recv, to: arg0}]
   - symbol: (io.Writer).Write
