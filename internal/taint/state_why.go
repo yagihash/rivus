@@ -66,6 +66,9 @@ type whyRare struct {
 	// shared: the hops of one call hold this one value (the notes of the call are
 	// all they have). A hop that changes it makes its own first (mk).
 	shared bool
+	// lead: the steps of the function that wrote the global variable that the callee of this hop read; they come before the call
+	// (OutElem.Lead), which stepsOf puts in front
+	lead *rope
 }
 
 func (w *why) notes() []*Uncertainty {
@@ -234,7 +237,11 @@ func (s *state) stepsOf(w *why) *rope {
 		}
 		out.s.rare.flat = w.flat
 	}
-	return cat(out, w.steps)
+	out = cat(out, w.steps)
+	if w.rare != nil && w.rare.lead != nil {
+		out = cat(w.rare.lead, out)
+	}
+	return out
 }
 
 // skipStep hides bookkeeping hops that carry no information for a reader.

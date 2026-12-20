@@ -82,6 +82,7 @@ func (e *Engine) withResultSeeds(fn *sg.Func, s *state) *state {
 	s2.resultSeeds = seeds
 	s2.analyze()
 	if s2.exceeded {
+		e.noteClockSkip(fn, s2.exceededBy)
 		return s
 	}
 	return s2
