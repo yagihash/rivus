@@ -7,6 +7,8 @@ source "$(dirname "$0")/../ci/lib.sh"
 t=$(mktemp -d "$TMP_DIR/precheck-test.XXXXXX")
 trap 'chmod -R u+w "$t" 2>/dev/null; rm -rf "$t"' EXIT
 src=$ROOT
+# the lock of the machine is a directory of this test, never the real one
+export PRECHECK_LOCK_DIR=$t/lock PRECHECK_LOCK_BEAT=1
 g() { git -C "$t/w" -c user.name=t -c user.email=t@t "$@"; }
 git init -q --bare -b main "$t/origin.git"
 git clone -q "$t/origin.git" "$t/w" 2>/dev/null
@@ -201,4 +203,55 @@ alive() { local p; for p in $(cat "$t/pids"); do kill -0 "$p" 2>/dev/null && ech
 (cd "$t/w" && PRECHECK_PIDS="$t/pids" PRECHECK_LOG="$t/log" exec scripts/bench/precheck.sh -only go:arg "$t/o" 2>"$t/err") & pp=$!
 sleep 2; kill -TERM "$pp"; rc=0; wait "$pp" || rc=$?; [ $rc -eq 124 ] || die "a signal during a cell did not give 124 (got $rc)"
 [ -z "$(alive)" ] || die "processes of a cell stopped by a signal are still alive: $(alive)"
+# the cores: GOMAXPROCS is PRECHECK_CORES (4 by default), and a bad number is a usage error
+cat >"$t/w/scripts/ci/bench-combos-measure.sh" <<'EOS'
+#!/usr/bin/env bash
+echo "$GOMAXPROCS $CARGO_BUILD_JOBS $RAYON_NUM_THREADS" >>"$PRECHECK_LOG"
+EOS
+pc -only go:arg "$t/o" || die "the cores: a run failed"
+[ "$(cat "$t/log")" = "4 4 4" ] || die "the default cores are not 4: $(cat "$t/log")"
+PRECHECK_CORES=2 pc -only go:arg "$t/o" || die "PRECHECK_CORES=2 failed"
+[ "$(cat "$t/log")" = "2 2 2" ] || die "PRECHECK_CORES=2 was not used: $(cat "$t/log")"
+rc=0; PRECHECK_CORES=0 pc -only go:arg "$t/o" 2>/dev/null || rc=$?; [ $rc -eq 2 ] || die "PRECHECK_CORES=0 did not give 2 (got $rc)"
+# the lock: it is released at the end, and a second run waits for a first
+[ ! -e "$t/lock" ] || die "the lock was left after a run"
+cat >"$t/w/scripts/ci/bench-combos-measure.sh" <<'EOS'
+#!/usr/bin/env bash
+echo "start $BENCH_COMBOS_DIR" >>"$PRECHECK_LOG"; sleep 3; echo "end $BENCH_COMBOS_DIR" >>"$PRECHECK_LOG"
+EOS
+: >"$t/log"
+(cd "$t/w" && PRECHECK_LOG="$t/log" scripts/bench/precheck.sh -only go:arg "$t/o1" 2>"$t/err1") & p1=$!
+sleep 1
+(cd "$t/w" && PRECHECK_LOG="$t/log" PRECHECK_LOCK_REPORT=1 scripts/bench/precheck.sh -only go:ret "$t/o2" 2>"$t/err2") & p2=$!
+wait "$p1" || die "the first run failed"; wait "$p2" || die "the second run failed"
+[ "$(tr '\n' ' ' <"$t/log")" = "start arg end arg start ret end ret " ] || die "two runs overlapped: $(tr '\n' ' ' <"$t/log")"
+grep -q 'another precheck runs on this machine' "$t/err2" || die "the waiting run did not say it waits: $(cat "$t/err2")"
+grep -q 'got the lock' "$t/err2" || die "the waiting run did not say it got the lock"
+[ ! -e "$t/lock" ] || die "the lock was left after two runs"
+# a lock that is renewed is waited for, up to PRECHECK_LOCK_WAIT (2); one that was not renewed for PRECHECK_LOCK_STALE is a dead run's and is taken over
+mkdir "$t/lock"; echo "other pid 1" >"$t/lock/owner"; date +%s >"$t/lock/heartbeat"
+rc=0; PRECHECK_LOCK_WAIT=2 pc -only go:arg "$t/o" || rc=$?; [ $rc -eq 2 ] || die "a held lock was not waited for (got $rc)"
+grep -q 'gave up waiting' "$t/err" || die "the give-up was not said"
+[ -d "$t/lock" ] || die "a lock of a live run was removed"
+echo 1 >"$t/lock/heartbeat"
+pc -only go:arg "$t/o" || die "a stale lock was not taken over: $(cat "$t/err")"
+grep -q 'taken over' "$t/err" || die "the take-over was not said"
+[ ! -e "$t/lock" ] || die "the lock was left after the take-over"
+# a run killed without its trap (SIGKILL) leaves no writer behind: its heartbeat stops, and a second run takes the lock over once it is stale
+cat >"$t/w/scripts/ci/bench-combos-measure.sh" <<'EOS'
+#!/usr/bin/env bash
+sleep 20
+EOS
+(cd "$t/w" && PRECHECK_LOG="$t/log" exec scripts/bench/precheck.sh -only go:arg "$t/o" 2>"$t/err") & pp=$!
+sleep 1; [ -d "$t/lock" ] || die "the run did not take the lock"
+kill -KILL "$pp"; wait "$pp" 2>/dev/null || true
+sleep 2
+b1=$(cat "$t/lock/heartbeat"); sleep 3; b2=$(cat "$t/lock/heartbeat")
+[ "$b1" = "$b2" ] || die "the heartbeat of a killed run was still written ($b1 -> $b2)"
+cat >"$t/w/scripts/ci/bench-combos-measure.sh" <<'EOS'
+#!/usr/bin/env bash
+echo "combos dir=$BENCH_COMBOS_DIR" >>"$PRECHECK_LOG"
+EOS
+PRECHECK_LOCK_STALE=2 PRECHECK_LOCK_WAIT=20 pc -only go:ret "$t/o" || die "the lock of a killed run was not taken over: $(cat "$t/err")"
+grep -q 'taken over' "$t/err" || die "the take-over was not said"
 echo "precheck_test: ok" >&2
