@@ -68,6 +68,12 @@ type Stats struct {
 	BudgetExhausted int `json:"budget_exhausted"`
 	FuncTimeouts    int `json:"func_timeouts"`
 	RunTimeouts     int `json:"run_timeouts,omitempty"`
+	// FuncTimeoutOvershootMilli is the longest time that the analysis of one function ran past -func-timeout before it stopped, and
+	// TimeoutOvershootMilli the time that the run ran past -timeout (duration_ms minus the limit): the clock is looked at between the
+	// steps of the work, so a stop is never exact, and a limit that is passed by much is said here and not left to be found in duration_ms.
+	// Absent when the limit was not reached or was kept.
+	FuncTimeoutOvershootMilli int64 `json:"func_timeout_overshoot_ms,omitempty"`
+	TimeoutOvershootMilli     int64 `json:"timeout_overshoot_ms,omitempty"`
 	// LoadDependent is true when the result depends on the load of the machine: a function was
 	// stopped by a clock, or the run was.
 	LoadDependent bool `json:"load_dependent,omitempty"`

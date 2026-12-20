@@ -277,6 +277,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			retAlias = s.retAliasOuts(cc.in, sum, cc.in.Dsts[o.Index], o.Index)
 		}
 		for _, oe := range o.Elems {
+			if s.outOfTime() {
+				return
+			}
 			if oe.E.Kind == Param && coveredByRetAlias(retAlias, oe.E) {
 				continue // the result is those very places: it reads their cells with the shape they have (computeLocs), not a copy flat at its root
 			}
@@ -343,6 +346,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				xs = s.expandElem(oe.E, argv)
 			}
 			for _, x := range xs {
+				if s.outOfTime() {
+					return
+				}
 				if selfCopy && oe.E.Mods() == "" && !x.Enclosing && x.From != nil && hasKeySeg(x.Rel) {
 					// the cell gets what it held: the cells of the constant keys below it are where they were, and lifting them to the
 					// cell would make every key read them (`s.files = append(s.files, f)` is such an output: keyindex.go)
@@ -438,6 +444,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		}
 	}
 	for _, sr := range sum.Sinks {
+		if s.outOfTime() {
+			return
+		}
 		if len(sr.Guards) > 0 && !info.feasible(sr.Guards) {
 			continue
 		}
@@ -453,6 +462,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			s.pendUnfilled(sr, argv)
 		}
 		for _, x := range xs {
+			if s.outOfTime() {
+				return
+			}
 			if x.From != nil && hasCapSeg(x.Rel) {
 				continue // what a closure captured is not read by a sink that reads the closure (capcells.go)
 			}
