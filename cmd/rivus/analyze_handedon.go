@@ -10,8 +10,9 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// alignHandedOnPaths puts the hops of the paths where the call graph has the edge, for a Dart `yield* inner(v)` in a sync*
-// generator that loops run (graphdb.HandedOn): the body of inner runs in the loop that iterates the outer generator, so the
+// alignHandedOnPaths puts the hops of the paths where the call graph has the edge, for the call of a Dart generator that has no
+// line in the graph (the body runs where a loop, or an `await for`, runs it): when the loop is in the function of the call, the hop is
+// shown at the loop. For a `yield* inner(v)` in a sync* generator that loops run (graphdb.HandedOn): the body of inner runs in the loop that iterates the outer generator, so the
 // hop "outer calls inner" is shown as "the loop calls inner", at the loop, and the steps of outer between the return of inner
 // and the return of outer (they copy what inner gave into outer's own result) are left out: outer's body does not run at its
 // call. Only the steps change: the findings, their ids and their fingerprints (computed from the call chain) stay.
@@ -50,6 +51,16 @@ func alignHandedOn(h *graphdb.HandedOn, steps []taint.Step) ([]taint.Step, bool)
 		callee, isCall := strings.CutPrefix(s.Desc, "call ")
 		if !isCall || callee == s.Func || !h.Deferred(s.Func, s.Position) {
 			out = append(out, s)
+			continue
+		}
+		// the loop that runs the body is in the function that makes the call (`for (x in gen())`, `await for (x in gen())`, or a
+		// local that the loop reads): the hop stays where it is, at the place of the loop
+		if loop, ok := h.Loop(s.Func, callee); ok {
+			moved := s
+			moved.Position = loop
+			moved.Snippet = ""
+			out = append(out, moved)
+			changed = true
 			continue
 		}
 		// the generator that holds the yield* was called (and its body run) by a loop of the consumer: the step before that

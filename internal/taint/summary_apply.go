@@ -254,6 +254,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			}
 		case OutGlobal:
 			dsts = []Loc{{own(o.Global), o.Path}}
+			if hasCapSeg(o.Path) {
+				// a closure held in the package variable wrote a variable it captured by reference: the write is to the variable
+				// as well (the call of the value is in the callee, which has no alias of the variable)
+				seeds = append(seeds, dsts...)
+			}
 		}
 		// the destinations that mirror adds depend on what the cut of the write of an element dropped (capCutMirror): they are made
 		// once for each set of names

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/yagihash/rivus/internal/model"
@@ -18,13 +19,20 @@ import (
 // after it was read (dropReplacedBodies), not before; no shipped pack declares one.
 func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 	var libs *packs.Deps
+	var seen *packsSeen
 	if !o.noBuiltin {
-		libs = o.librariesOf(l)
+		var build *packs.GoBuild
+		libs, build = o.librariesOf(l)
+		seen = &packsSeen{
+			manifest: packs.ReadManifest(o.dir, build),
+			reading:  packs.Reading{NoDeps: o.noDeps, DepDepth: o.depLimit, BodyReplacedDeclarations: len(rules.Declared)},
+		}
 	}
-	sets, err := o.loadPacks(libs)
+	sets, err := o.loadPacks(libs, seen)
 	if err != nil {
 		return err
 	}
+	noteNotLoaded(os.Stderr, o.packSummary)
 	if err := o.addPackSets(rules, sets); err != nil {
 		return err
 	}
@@ -46,8 +54,8 @@ func (o *analyzeOpts) finishRules(l *loaded, rules *model.Rules) error {
 }
 
 // librariesOf are the libraries the program uses, with the versions the build and the lock files say.
-func (o *analyzeOpts) librariesOf(l *loaded) *packs.Deps {
-	units := packs.UsedUnits(l.source())
+func (o *analyzeOpts) librariesOf(l *loaded) (*packs.Deps, *packs.GoBuild) {
+	units := packs.Uses(l.source())
 	var build *packs.GoBuild
 	if l.gossa != nil {
 		build = &packs.GoBuild{PackageModules: l.gossa.PackageModules, ModuleVersions: l.gossa.ModuleVersions}
@@ -55,7 +63,27 @@ func (o *analyzeOpts) librariesOf(l *loaded) *packs.Deps {
 		// an IR stream: no Go packages were loaded, so go.mod says which module a package is of
 		build = packs.GoModBuild(o.dir)
 	}
-	return packs.Libraries(o.dir, units, build)
+	return packs.LibrariesFrom(o.dir, units, build), build
+}
+
+// packsSeen is what the pack selection needs of the program besides the libraries it uses, to say which packs were not loaded.
+type packsSeen struct {
+	manifest *packs.Manifest
+	reading  packs.Reading
+}
+
+// noteNotLoaded tells on w the packs that were not loaded although the project names their library (summary.packs.not_loaded). The
+// ones that -rules-exclude left out are not told: the user asked for it.
+func noteNotLoaded(w io.Writer, s *packs.Summary) {
+	if s == nil {
+		return
+	}
+	for _, n := range s.NotLoaded {
+		if n.Reason == packs.Excluded {
+			continue
+		}
+		fmt.Fprintf(w, "rivus: the pack %s was not loaded (%s): the project names %s; summary.packs.not_loaded\n", n.Pack, n.Reason, n.Library)
+	}
 }
 
 // addPackSets indexes the rule sets of the packs into rules, which was made without them.
