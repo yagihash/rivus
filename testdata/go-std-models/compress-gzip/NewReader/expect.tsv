@@ -1,0 +1,4 @@
+# target	compress/gzip.NewReader
+# model	compress-gzip
+# variant	nomodel	model
+flow	1	1

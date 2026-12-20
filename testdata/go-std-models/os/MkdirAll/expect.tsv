@@ -1,0 +1,4 @@
+# target	os.MkdirAll
+# model	os
+# variant	nomodel	model
+flow-err	1	1

@@ -1,0 +1,4 @@
+# target	(*database/sql.Stmt).Exec
+# model	database-sql
+# variant	nomodel	model
+ctrl	1	0

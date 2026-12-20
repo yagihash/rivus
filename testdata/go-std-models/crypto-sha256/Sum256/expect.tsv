@@ -1,0 +1,4 @@
+# target	crypto/sha256.Sum256
+# model	crypto-sha256
+# variant	nomodel	model
+flow	1	1

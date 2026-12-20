@@ -1,0 +1,4 @@
+# target	(*database/sql.DB).Query
+# model	database-sql
+# variant	nomodel	model
+ctrl	1	0

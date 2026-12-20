@@ -1,0 +1,4 @@
+# target	crypto/sha1.Sum
+# model	crypto-sha1
+# variant	nomodel	model
+flow	1	1

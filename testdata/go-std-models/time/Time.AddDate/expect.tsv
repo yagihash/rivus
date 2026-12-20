@@ -1,0 +1,5 @@
+# target	(time.Time).AddDate
+# model	time
+# variant	nomodel	model
+ctrl	1	0
+# 0.1.12: time.Time is not followed by the builtin rows ((time.Time).Format flows only the layout); the guess flows it.

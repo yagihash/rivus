@@ -1,0 +1,4 @@
+# target	(*archive/zip.File).Open
+# model	archive-zip
+# variant	nomodel	model
+flow	1	1

@@ -1,0 +1,5 @@
+# target	runtime.Caller
+# model	runtime
+# variant	nomodel	model
+ctrl	0	0
+# 0.1.12: the bool / number result is not followed (numeric_stop) even without the model.
