@@ -613,36 +613,15 @@ func fieldPrefix(rel string) string {
 	return rel[:end]
 }
 
-// onlyContainerNotes says that the notes of a hop are all of one kind: the elements of a container that are not told apart. A
-// slice of records that a function returns or fills (`append(rows, r)`) has it on its hops, and it says nothing of the fields
-// of the element: the record is copied whole, field by field. It holds for any plain hop, not for `append` only: the notes of a
-// load or a store of an element and of a read of the elements (ValueElems) are the same kind, and fixed cases need them
-// (testdata/go/cases/sliceelem, sliceparam, slicelayers; dynkeepshape for the dynamic call).
-//
-// A call through an interface (dynamic_dispatch) counts too when dynamicOK (the cell is small: maxDynamicKeepCell). A write through a
-// pointer that is followed by its alias (pointer_alias) does not: counting these as plain made KeepShape true for the output of
-// almost every function of a large program (the gRPC and protobuf code that the Google Cloud clients pull in), the cells were kept
-// apart field by field, and the analysis of testdata/gcp became visibly slower and used more memory, with the same findings.
-func onlyContainerNotes(notes []*Uncertainty, dynamicOK bool) bool {
-	for _, n := range notes {
-		if n.Kind != KindContainerImprecision && !(dynamicOK && n.Kind == KindDynamicDispatch) {
-			return false
-		}
-	}
-	return true
-}
-
-// copiedOnly says that the element got into the cell by copies only: every reason on the way back to the parameter is a
-// plain step (a return, a param, a copy, a phi, a load, a read field, a store, an `append`, a call that was read from a summary), and, in Go only, a
-// closure capture and any conversion (`convert`: the conversions are not told apart by their step, so a conversion to an
-// interface or between a string and a byte slice counts too). In Go only, a hop whose notes are all container_element_imprecision
-// is still plain (onlyContainerNotes): the note says the elements are not told apart, not that the fields of one are mixed. None
-// is a model, an unmodeled call or the like, which carry the whole of what they read into one cell.
-func (s *state) copiedOnly(l Loc, e Elem, dynamicOK bool) bool {
-	return s.flatCauseOf(l, e, dynamicOK) == flatNone
-}
-
-// flatCauseOf is copiedOnly with the reason it fails: flatNone when the element got into the cell by copies only.
+// flatCauseOf says whether the element got into the cell by copies only (flatNone), and if not, why. Copies only: every reason on
+// the way back to the parameter is a plain step (a return, a param, a copy, a phi, a load, a read field, a store, an `append`, a
+// call that was read from a summary), and, in Go only, a closure capture and any conversion (`convert`: the conversions are not
+// told apart by their step, so a conversion to an interface or between a string and a byte slice counts too). In Go only, a hop
+// whose notes are all container_element_imprecision is still plain: the note says the elements are not told apart, not that the
+// fields of one are mixed. A call through an interface (dynamic_dispatch) counts too when dynamicOK (the cell is small:
+// maxDynamicKeepCell). A write through a pointer that is followed by its alias (pointer_alias) does not: counting these as plain
+// made KeepShape true for the output of almost every function of a large program, and the analysis became slower with the same
+// findings. None of a model, an unmodeled call or the like is plain: they carry the whole of what they read into one cell.
 func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 	cur := ref{l, e}
 	goFn := ir.LangOf(ir.FuncID(s.fn.ID)) == ir.LangGo
@@ -693,7 +672,7 @@ func (s *state) flatCauseOf(l Loc, e Elem, dynamicOK bool) flatCause {
 }
 
 // maxDynamicKeepCell is how many elements a cell of a summary may hold for a hop with a dynamic_dispatch note to still count as
-// plain in copiedOnly (the number of elements of the cell of the output, not of the whole function). A cell of a few elements is a
+// plain in flatCauseOf (the number of elements of the cell of the output, not of the whole function). A cell of a few elements is a
 // record that is passed through an interface call (`Receiver.Receive(rec)`), and its fields have to stay apart; a cell of many is
 // a large configuration or message that goes through the functions of a client library, where keeping the fields apart makes a
 // cell for each of them and the analysis of the Google Cloud clients (testdata/gcp) became visibly slower and used more memory, with the same findings.

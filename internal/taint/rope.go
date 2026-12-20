@@ -26,7 +26,7 @@ type stepRec struct {
 type stepKind uint8
 
 const (
-	stepOther stepKind = iota
+	_ stepKind = iota
 	// stepCall: the hop of a caller into the callee whose summary it applies (a call that has a model or a body, not an
 	// unmodeled one)
 	stepCall

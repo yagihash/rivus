@@ -80,7 +80,7 @@ func (s *state) newElemSeen(total int) *elemSeen {
 
 // release lets go of the map that newElemSeen lent when it grew too large to keep.
 func (s *state) releaseElemSeen(q *elemSeen) {
-	if q.m != nil && len(q.m) > elemSeenKeep {
+	if len(q.m) > elemSeenKeep {
 		s.seenMap = nil
 	}
 }

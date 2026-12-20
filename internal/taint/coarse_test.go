@@ -498,7 +498,8 @@ func TestCoarseStructuredOutput(t *testing.T) {
 			t.Error("the findings without the note are not in the old order")
 		}
 	}
-	if coarsenedID("a") != coarsenedID("a") || coarsenedID("a") == coarsenedID("b") {
+	first, again := coarsenedID("a"), coarsenedID("a")
+	if first != again || first == coarsenedID("b") {
 		t.Error("coarsenedID is not a function of its input")
 	}
 }

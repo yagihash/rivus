@@ -15,11 +15,10 @@ case "${1:?usage: go-packages.sh <warm|vet|staticcheck|vet-darwin|vet-archs|test
   vet) vet_pkgs ./... ;;
   staticcheck)
     # The version is pinned (a new one adds checks, which would fail a pull request that did not change anything). Exceptions are `//lint:ignore <check> <reason>`
-    # next to the code. internal/taint and internal/valuecalls are left out as a whole: they are being reworked, and a finding there is fixed when the code is touched.
+    # next to the code.
     go install honnef.co/go/tools/cmd/staticcheck@2026.2.2
-    mapfile -t pkgs < <(go list ./... | grep -v -e '/internal/taint$' -e '/internal/valuecalls$')
-    need_nonzero "packages to check" "${#pkgs[@]}"
-    "$(go env GOPATH)/bin/staticcheck" "${pkgs[@]}" ;;
+    need_nonzero "packages to check" "$(go list ./... | wc -l | tr -d ' ')"
+    "$(go env GOPATH)/bin/staticcheck" ./... ;;
   vet-darwin) GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 vet_pkgs ./cmd/rivus ./internal/sandbox ;;
   vet-archs)
     # the sandbox for the architectures that have no filter
