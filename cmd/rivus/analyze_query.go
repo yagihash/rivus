@@ -138,8 +138,8 @@ func adHocRules(q report.Query) []*model.RuleSet {
 
 // resolveCmd is "rivus resolve".
 type resolveCmd struct {
-	o                analyzeOpts
-	bookmarks, index *string
+	o                    analyzeOpts
+	bookmarks, index, db *string
 }
 
 func resolveFlags(fs *flag.FlagSet) *resolveCmd {
@@ -147,8 +147,9 @@ func resolveFlags(fs *flag.FlagSet) *resolveCmd {
 	c.o.register(fs)
 	c.bookmarks = fs.String("bookmarks", "", "file with the bookmarks: sites or findings as rivus printed them (- for stdin)")
 	c.index = fs.String("index", "", "resolve against a saved index of the current code instead of analysing the source")
-	usual(fs, "bookmarks", "index")
-	kind(fs, "file", "bookmarks", "index")
+	c.db = fs.String("db", "", "resolve against a graph file with the flow layer (written by `index -flow` or `analyze -db`) of the current code instead of analysing the source")
+	usual(fs, "bookmarks", "index", "db")
+	kind(fs, "file", "bookmarks", "index", "db")
 	return c
 }
 
@@ -158,7 +159,10 @@ func runResolve(args []string) error {
 	prepareFlags(fs, args)
 	fs.Parse(args)
 	pats := c.o.takeArgs(fs, args)
-	o, bookmarks, index := &c.o, c.bookmarks, c.index
+	o, bookmarks, index, db := &c.o, c.bookmarks, c.index, c.db
+	if *index != "" && *db != "" {
+		return fmt.Errorf("resolve answers from one saved result: -index and -db cannot be combined")
+	}
 	if *bookmarks == "" {
 		return fmt.Errorf("resolve needs -bookmarks")
 	}
@@ -167,7 +171,10 @@ func runResolve(args []string) error {
 		return err
 	}
 	var rep *report.Report
-	if *index != "" {
+	saved := *index != "" || *db != ""
+	if *db != "" {
+		rep, err = reportFromDB(*db)
+	} else if *index != "" {
 		rep, err = report.Load(*index)
 	} else {
 		rep, err = o.analyze(pats)
@@ -178,7 +185,7 @@ func runResolve(args []string) error {
 	if err := writeJSON(os.Stdout, rep.Resolve(bms)); err != nil {
 		return err
 	}
-	if *index != "" {
+	if saved {
 		return nil
 	}
 	return incomplete(rep)
