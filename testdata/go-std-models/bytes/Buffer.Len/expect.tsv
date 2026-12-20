@@ -1,0 +1,5 @@
+# target	(*bytes.Buffer).Len
+# model	bytes
+# variant	nomodel	model
+flow	1	1
+ctrl	0	0

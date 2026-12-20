@@ -1,0 +1,5 @@
+# target	encoding/hex.Decode
+# model	encoding-hex
+# variant	nomodel	model
+flow	0	1
+ctrl-err	1	0

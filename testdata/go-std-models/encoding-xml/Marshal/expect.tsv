@@ -1,0 +1,5 @@
+# target	encoding/xml.Marshal
+# model	encoding-xml
+# variant	nomodel	model
+flow	1	1
+ctrl-err	1	0

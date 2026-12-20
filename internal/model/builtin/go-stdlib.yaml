@@ -273,6 +273,8 @@ propagators:
   # model-diff: extra (*encoding/base64.Encoding).EncodeToString #151 the reading of the body works on bytes one by one (numbers), which the analysis stops; the result is the input recoded
   - symbol: (*encoding/base64.Encoding).EncodeToString
     flows: [{from: arg0, to: result}]
+  # The error is left out on purpose: InvalidByteError quotes only the first bad byte (%#U, a character only when printable), which
+  # builds no payload, and a flow into it makes `http.Error(w, err.Error(), ...)` a false finding every time. As encoding/hex.Decode.
   # model-diff: extra encoding/hex.DecodeString #151 the reading of the body works on bytes one by one (numbers), which the analysis stops; the result is the input recoded
   - symbol: encoding/hex.DecodeString
     flows: [{from: arg0, to: result0}]

@@ -1,0 +1,4 @@
+# target	(*encoding/json.Decoder).DisallowUnknownFields
+# model	encoding-json
+# variant	nomodel	model
+flow-recv	1	1

@@ -1,0 +1,5 @@
+# target	regexp.MatchString
+# model	regexp
+# variant	nomodel	model
+flow-err	1	1
+ctrl-s	1	0

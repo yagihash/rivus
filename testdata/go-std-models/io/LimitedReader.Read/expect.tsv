@@ -1,0 +1,5 @@
+# target	(*io.LimitedReader).Read
+# model	io
+# variant	nomodel	model
+flow	0	1
+ctrl-err	1	0

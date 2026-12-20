@@ -1,0 +1,5 @@
+# target	strings.CutPrefix
+# model	strings
+# variant	nomodel	model	(expected number of findings)
+flow	1	1
+ctrl	1	0

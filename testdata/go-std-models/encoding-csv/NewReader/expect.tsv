@@ -1,0 +1,4 @@
+# target	encoding/csv.NewReader
+# model	encoding-csv
+# variant	nomodel	model
+flow	1	1

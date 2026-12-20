@@ -1,0 +1,4 @@
+# target	(io/fs.FileMode).IsRegular
+# model	io-fs
+# variant	nomodel	model
+ctrl	0	0

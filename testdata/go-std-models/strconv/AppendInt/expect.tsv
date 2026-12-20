@@ -1,0 +1,7 @@
+# target	strconv.AppendInt
+# model	strconv
+# variant	nomodel	model
+flow-dst	1	1
+flow-int	0	0
+# flow-int: 0.1.12 stops an int at its source (numeric_stop at lab.SourceInt), so numeric_flows cannot be seen here;
+# the builtin strconv.Itoa gives 0 in the same snippet. Expected 1 with the model at first.

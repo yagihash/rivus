@@ -1,0 +1,6 @@
+# target	(*encoding/base64.Encoding).AppendDecode
+# model	encoding-base64
+# variant	nomodel	model
+flow-src	1	1
+flow-dst	1	1
+ctrl-err	1	0

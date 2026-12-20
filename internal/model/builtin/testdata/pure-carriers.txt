@@ -13,6 +13,8 @@
 (*net/http.Transport).Clone  # a handle or a value of the runtime or the network: not the text of an argument
 (*net/smtp.Client).Extension  # a handle or a value of the runtime or the network: not the text of an argument
 (*net/url.URL).Port  # digits only (the parser checks them)
+(*regexp.Regexp).FindStringIndex  # indices
+(*text/template.Template).Option  # sets options of t
 (context.Context).Done  # a handle or a value of the runtime or the network: not the text of an argument
 (io/fs.FileInfo).ModTime  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
 (io/fs.FileMode).String  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
@@ -56,6 +58,7 @@ log/slog.New  # a logger or an attribute: goes to a log, not read back
 log/slog.NewJSONHandler  # a logger or an attribute: goes to a log, not read back
 log/slog.NewTextHandler  # a logger or an attribute: goes to a log, not read back
 math/big.NewInt  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
+mime.TypeByExtension  # a value of the table of types; ext is only the key
 mime/multipart.NewWriter  # a boundary (random), or a writer whose writes go to its argument (a known limit: the flow into the writer does not reach the destination)
 net/http.DetectContentType  # a handle or a value of the runtime or the network: not the text of an argument
 net/http.NotFoundHandler  # a handle or a value of the runtime or the network: not the text of an argument

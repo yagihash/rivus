@@ -1,0 +1,4 @@
+# target	io/ioutil.NopCloser
+# model	io-ioutil
+# variant	nomodel	model
+flow	1	1

@@ -1,0 +1,584 @@
+# Flows and pure rows of the Go standard library (strings, bytes, strconv, unicode, io, bufio, regexp, encoding and templates: text and byte handling).
+# Every row was read against the source of the standard library (go1.27.5; the place is in the comment above it) and has a fixed case
+# in testdata/go-std-models (cmd/rivus: TestStdModelFixtures), one for each kind of row.
+ruleset: rivus/go/std-text@1
+
+propagators:
+  # --- strings ---
+  # go1.27.5 src/strings/strings.go CutPrefix: returns s[len(prefix):] or s; prefix is only compared.
+  - symbol: strings.CutPrefix
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "result0 is a slice of s (arg0); prefix (arg1) is only compared; result1 is a bool"
+  # go1.27.5 src/strings/strings.go SplitAfter: genSplit(s, sep, len(sep), -1); each element is a slice s[:m+sepSave] of s.
+  # The sep kept at the end of an element is the bytes of s, so sep (arg1) itself is not copied. Same shape as strings.Split of go-stdlib.yaml.
+  - symbol: strings.SplitAfter
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the elements are slices of s (arg0); sep (arg1) is only searched for"
+  # go1.27.5 src/strings/strings.go ToTitle: Map(unicode.ToTitle, s). As strings.ToUpper of go-stdlib.yaml.
+  - symbol: strings.ToTitle
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a copy of s with each rune mapped"
+  # go1.27.5 src/strings/strings.go ToValidUTF8: writes the valid parts of s and replacement for each invalid run into a Builder.
+  - symbol: strings.ToValidUTF8
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "the result is made of s (arg0) and of replacement (arg1)"
+  # go1.27.5 src/strings/strings.go ContainsRune: a bool. As strings.Contains (pure).
+  - symbol: strings.ContainsRune
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # go1.27.5 src/strings/strings.go LastIndexByte: an index.
+  - symbol: strings.LastIndexByte
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/strings/builder.go Builder.Len: a number.
+  - symbol: (*strings.Builder).Len
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/strings/builder.go Builder.Grow: returns nothing.
+  - symbol: (*strings.Builder).Grow
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # go1.27.5 src/strings/strings.go IndexAny: an index.
+  - symbol: strings.IndexAny
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # strings.go IndexRune: an index.
+  - symbol: strings.IndexRune
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+
+  # --- bytes ---
+  # go1.27.5 src/bytes/buffer.go: func (b *Buffer) Len() int { return len(b.buf) - b.off }. A length, as strings.Index of go-pure.yaml.
+  - symbol: (*bytes.Buffer).Len
+    pure: true
+    numeric_flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the length of the unread part"
+  # go1.27.5 src/bytes/bytes.go CutPrefix: returns s[len(prefix):] or s; prefix is only compared. As strings.CutPrefix of strings.yaml.
+  - symbol: bytes.CutPrefix
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "result0 is a slice of s (arg0); prefix (arg1) is only compared; result1 is a bool"
+  # go1.27.5 src/bytes/bytes.go CutSuffix: returns s[:len(s)-len(suffix)] or s; suffix is only compared. As bytes.CutPrefix.
+  - symbol: bytes.CutSuffix
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "result0 is a slice of s (arg0); suffix (arg1) is only compared; result1 is a bool"
+  # go1.27.5 src/bytes/buffer.go Reset: b.buf = b.buf[:0], b.off = 0. No value moves.
+  - symbol: (*bytes.Buffer).Reset
+    pure: true
+    origin: human
+    rationale: "empties the buffer; nothing flows"
+  # go1.27.5 src/bytes/bytes.go TrimSuffix: s[:len(s)-len(suffix)] or s; suffix is only compared.
+  - symbol: bytes.TrimSuffix
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a slice of s (arg0); suffix (arg1) is only compared"
+  # go1.27.5 src/bytes/reader.go (*Reader).Read: n = copy(b, r.s[r.i:]); what is read goes into b (arg0).
+  # As (*io.SectionReader).Read of io.yaml (recv to arg0). The error is io.EOF only.
+  - symbol: (*bytes.Reader).Read
+    flows: [{from: recv, to: arg0}]
+    origin: human
+    rationale: "the bytes read are copied into b (arg0)"
+  # go1.27.5 src/bytes/bytes.go: func Contains(b, subslice []byte) bool { return Index(b, subslice) != -1 }. A bool.
+  - symbol: bytes.Contains
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # go1.27.5 src/bytes/buffer.go ReadBytes: a copy of the buffer up to and including delim; the error is io.EOF only.
+  - symbol: (*bytes.Buffer).ReadBytes
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the bytes read from the buffer"
+  # go1.27.5 src/bytes/bytes.go Cut: s[:i], s[i+len(sep):] when sep is found, else s, nil. As strings.Cut of go-stdlib.yaml.
+  - symbol: bytes.Cut
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "before and after are slices of s (arg0); sep (arg1) is only searched for"
+  # bytes.go TrimPrefix: s[len(prefix):] or s. As strings.TrimPrefix of go-stdlib.yaml.
+  - symbol: bytes.TrimPrefix
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a slice of s (arg0); prefix (arg1) is only compared"
+  # bytes.go Split: genSplit(s, sep, 0, -1); the elements are slices of s. As strings.Split of go-stdlib.yaml.
+  - symbol: bytes.Split
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the elements are slices of s (arg0); sep (arg1) is only searched for"
+  # bytes.go ToValidUTF8: the valid parts of s, and replacement for each invalid run. As strings.ToValidUTF8 of strings.yaml.
+  - symbol: bytes.ToValidUTF8
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "made of s (arg0) and of replacement (arg1)"
+  # bytes.go LastIndexByte: an index. As strings.LastIndex of go-stdlib-more.yaml (pure).
+  - symbol: bytes.LastIndexByte
+    pure: true
+    origin: human
+    rationale: "an index"
+  # go1.27.5 src/bytes/bytes.go IndexByte: an index.
+  - symbol: bytes.IndexByte
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # bytes.go LastIndexAny: an index.
+  - symbol: bytes.LastIndexAny
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/bytes/buffer.go Buffer.Next: b.buf[b.off:b.off+n]. As (*bytes.Buffer).Bytes (recv to result).
+  - symbol: (*bytes.Buffer).Next
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the next n bytes of b (recv)"
+  # go1.27.5 src/bytes/reader.go Reader.Seek: the offset and an error (constants).
+  - symbol: (*bytes.Reader).Seek
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+
+  # --- strconv ---
+  # go1.27.5 src/strconv/quote.go Unquote: the text between the quotes, with the escapes decoded. The error is ErrSyntax only.
+  - symbol: strconv.Unquote
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "result0 is s (arg0) unquoted; the error holds nothing of s"
+  # quote.go QuotedPrefix: out of unquote(s, false), the quoted string at the start of s. The error is ErrSyntax only.
+  # As strconv.Unquote.
+  - symbol: strconv.QuotedPrefix
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "result0 is the quoted prefix of s (arg0); the error holds nothing of s"
+  # go1.27.5 src/strconv/quote.go IsPrint: a bool.
+  - symbol: strconv.IsPrint
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/strconv/itoa.go AppendInt: append(dst, digits of i...). The digits as strconv.Itoa / FormatInt (numeric_flows).
+  - symbol: strconv.AppendInt
+    flows: [{from: arg0, to: result}]
+    numeric_flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "dst (arg0) with the digits of i (arg1) after it"
+
+  # --- unicode ---
+  # go1.27.5 src/unicode/graphic.go / digit.go IsDigit: a bool.
+  - symbol: unicode.IsDigit
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # go1.27.5 src/unicode/graphic.go IsSpace: a bool. As unicode.IsDigit.
+  - symbol: unicode.IsSpace
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # go1.27.5 src/unicode/graphic.go IsLetter: a bool. As unicode.IsDigit.
+  - symbol: unicode.IsLetter
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # go1.27.5 src/unicode/letter.go ToLower / ToUpper / ToTitle: r shifted by 'a'-'A' for ASCII, else To(case, r).
+  # A character mapped to a character, as strings.ToLower / ToUpper of go-stdlib.yaml: a plain flow.
+  # Not pure + numeric_flows: -char-taint (on by default for Go) reads that as "a number made of the character" and stops
+  # the flow of a rune read out of a text (0 findings, worse than no model).
+  - symbol: unicode.ToLower
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the same character in lower case"
+  - symbol: unicode.ToUpper
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the same character in upper case"
+  - symbol: unicode.ToTitle
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the same character in title case"
+  # graphic.go IsNumber: a bool. As unicode.IsDigit.
+  - symbol: unicode.IsNumber
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # go1.27.5 src/unicode/letter.go Is, graphic.go IsControl / IsPrint: bools about r.
+  - symbol: unicode.Is
+    pure: true
+    origin: human
+    rationale: "a bool"
+  - symbol: unicode.IsControl
+    pure: true
+    origin: human
+    rationale: "a bool"
+  - symbol: unicode.IsPrint
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # go1.27.5 src/unicode/letter.go IsOneOf: a bool.
+  - symbol: unicode.IsOneOf
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+
+  # --- unicode-utf8 ---
+  # go1.27.5 src/unicode/utf8/utf8.go: func RuneStart(b byte) bool { return b&0xC0 != 0x80 }. A bool.
+  - symbol: unicode/utf8.RuneStart
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # go1.27.5 src/unicode/utf8/utf8.go EncodeRune: writes the UTF-8 of r into p. Written as flows, as unicode.ToLower.
+  - symbol: unicode/utf8.EncodeRune
+    flows: [{from: arg1, to: arg0}]
+    origin: human
+    rationale: "the bytes of r (arg1) are written into p (arg0); the int result is a length"
+
+  # --- bufio ---
+  # go1.27.5 src/bufio/bufio.go ReadLine: a line of the buffer (line, isPrefix bool, err). As (*bufio.Reader).ReadString of go-stdlib.yaml.
+  - symbol: (*bufio.Reader).ReadLine
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a line read"
+  # ReadSlice(delim): the bytes up to delim, in the buffer; ErrBufferFull or the reader's error.
+  - symbol: (*bufio.Reader).ReadSlice
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the bytes read"
+  # Peek(n): the next n bytes, in the buffer.
+  - symbol: (*bufio.Reader).Peek
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the bytes ahead"
+  # Read(p): reads into p. As (io.Reader).Read of go-stdlib.yaml.
+  - symbol: (*bufio.Reader).Read
+    flows: [{from: recv, to: arg0}]
+    origin: human
+    rationale: "read into p"
+  # ReadRune / ReadByte: a character of the input as a number (rune or byte, and a size). As strconv.Atoi of go-stdlib-more.yaml:
+  # the number carries the data only with -numeric-taint.
+  - symbol: (*bufio.Reader).ReadRune
+    pure: true
+    numeric_flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a character read, as a number"
+  - symbol: (*bufio.Reader).ReadByte
+    pure: true
+    numeric_flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a byte read, as a number"
+  # go1.27.5 src/bufio/scan.go Err: s.err, set from the reader's error, the SplitFunc's error, or constants (ErrTooLong, ...).
+  # As (io.Reader).Read of go-stdlib.yaml, an error of the reader is not taken to carry the data. A SplitFunc of the project that
+  # puts data in its error is not seen (Split is a function value).
+  - symbol: (*bufio.Scanner).Err
+    pure: true
+    origin: human
+    rationale: "the error of the reader or of the split function, or a constant"
+  # go1.27.5 src/bufio/scan.go Scanner.Buffer: sets the buffer and the limit; Scan overwrites the buffer with what it reads.
+  - symbol: (*bufio.Scanner).Buffer
+    pure: true
+    origin: human
+    rationale: "sets the buffer; what was in buf is overwritten"
+  # go1.27.5 src/bufio/bufio.go Reader.Buffered: a number.
+  - symbol: (*bufio.Reader).Buffered
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+
+  # --- io ---
+  # go1.27.5 src/io/io.go ReadFull(r, buf) = ReadAtLeast(r, buf, len(buf)): reads r into buf. As (io.Reader).Read of go-stdlib.yaml, the error is not taken to carry the data.
+  - symbol: io.ReadFull
+    flows: [{from: arg0, to: arg1}]
+    origin: human
+    rationale: "r read into buf"
+  # ReadAtLeast(r, buf, min): reads r into buf; ErrShortBuffer, ErrUnexpectedEOF or the error of r.
+  - symbol: io.ReadAtLeast
+    flows: [{from: arg0, to: arg1}]
+    origin: human
+    rationale: "r read into buf"
+  # NewSectionReader(r, off, n): reads a section of r.
+  - symbol: io.NewSectionReader
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a reader of r"
+  # (*SectionReader).Read(p): s.r.ReadAt(p, ...).
+  - symbol: (*io.SectionReader).Read
+    flows: [{from: recv, to: arg0}]
+    origin: human
+    rationale: "the section read into p"
+  # (*LimitedReader).Read(p): l.R.Read(p[:l.N]).
+  - symbol: (*io.LimitedReader).Read
+    flows: [{from: recv, to: arg0}]
+    origin: human
+    rationale: "the reader read into p"
+  # go1.27.5 src/io/multi.go MultiReader: &multiReader{readers}.
+  - symbol: io.MultiReader
+    flows: [{from: args, to: result}]
+    origin: human
+    rationale: "reads the readers (args) one after another"
+
+  # --- io-fs ---
+  # go1.27.5 src/io/fs/fs.go: func (m FileMode) IsRegular() bool { return m&ModeType == 0 }. A bool.
+  - symbol: (io/fs.FileMode).IsRegular
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # go1.27.5 src/io/fs/glob.go Glob: the names in fsys that match pattern; I/O errors are ignored, so the error is ErrBadPattern. As path/filepath.Glob (result0). Not a sink: an fs.FS takes valid paths only (fs.ValidPath).
+  - symbol: io/fs.Glob
+    flows: [{from: arg1, to: result0}]
+    origin: human
+    rationale: "the names match pattern (arg1); the error is ErrBadPattern only"
+  # go1.27.5 src/io/fs/stat.go Stat: fsys.Stat(name), or Open(name) then Stat; the errors are *PathError{Path: name}. Not a sink, as io/fs.Glob.
+  - symbol: io/fs.Stat
+    flows: [{from: arg1, to: result0}, {from: arg1, to: result1}]
+    origin: human
+    rationale: "the FileInfo of name (arg1); the error is a *PathError with name"
+
+  # --- io-ioutil ---
+  # go1.27.5 src/io/ioutil/ioutil.go ReadAll: returns io.ReadAll(r); the same row as io.ReadAll of go-stdlib.yaml.
+  - symbol: io/ioutil.ReadAll
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "deprecated alias of io.ReadAll"
+  # go1.27.5 src/io/ioutil/ioutil.go: func NopCloser(r io.Reader) io.ReadCloser { return io.NopCloser(r) }.
+  # As io.NopCloser of go-stdlib.yaml.
+  - symbol: io/ioutil.NopCloser
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "wraps r (arg0)"
+  # go1.27.5 src/io/ioutil/tempfile.go TempFile: os.CreateTemp(dir, pattern). As os.CreateTemp of os.yaml (the error only).
+  - symbol: io/ioutil.TempFile
+    flows: [{from: arg0, to: result1}, {from: arg1, to: result1}]
+    origin: human
+    rationale: "the error is a *PathError with the directory and the pattern"
+
+  # --- sort ---
+  # go1.27.5 src/sort/sort.go: func Float64s(x []float64) { slices.Sort(x) }. Moves the elements of x within x.
+  # As sort.Strings and sort.Ints of go-pure.yaml.
+  - symbol: sort.Float64s
+    pure: true
+    origin: human
+    rationale: "sorts x in place; nothing comes in"
+  # go1.27.5 src/sort/sort.go Reverse: &reverse{data}.
+  - symbol: sort.Reverse
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "wraps data (arg0)"
+
+  # --- regexp ---
+  # go1.27.5 src/regexp/regexp.go Split: appends s[beg:end] and s[beg:] to the result; the pattern is only matched.
+  # As (*regexp.Regexp).FindAllString of go-stdlib-more.yaml and strings.Split (arg0 to result).
+  - symbol: (*regexp.Regexp).Split
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the elements are slices of s (arg0)"
+  # go1.27.5 src/regexp/regexp.go MatchString: Compile(pattern), then re.MatchString(s). The error is the one of Compile:
+  # *syntax.Error whose Error() holds e.Expr, a piece of the pattern ("error parsing regexp: <code>: `<expr>`").
+  # As regexp.Compile of go-stdlib-more.yaml (arg0 to result1). s (arg1) is only matched; result0 is a bool.
+  - symbol: regexp.MatchString
+    flows: [{from: arg0, to: result1}]
+    origin: human
+    rationale: "the error holds a piece of the pattern (arg0)"
+  # go1.27.5 src/regexp/regexp.go FindAllStringSubmatch: slices s[a:b] of s for each match and group.
+  # As (*regexp.Regexp).FindStringSubmatch of go-stdlib-more.yaml (arg0 to result).
+  - symbol: (*regexp.Regexp).FindAllStringSubmatch
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the matches are slices of s (arg0)"
+  # go1.27.5 src/regexp/regexp.go: func (re *Regexp) String() string { return re.expr }. The source text of the pattern.
+  - symbol: (*regexp.Regexp).String
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the pattern re was compiled from"
+  # go1.27.5 src/regexp/regexp.go Regexp.FindStringIndex: indices into s.
+  - symbol: (*regexp.Regexp).FindStringIndex
+    pure: true
+    origin: human
+    rationale: "indices"
+
+  # --- regexp-syntax ---
+  # go1.27.5 src/regexp/syntax/simplify.go Regexp.Simplify.
+  - symbol: (*regexp/syntax.Regexp).Simplify
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the same expression, simplified"
+  # go1.27.5 src/regexp/syntax/parse.go Parse: the errors are *Error{Code, Expr} with a part of s.
+  - symbol: regexp/syntax.Parse
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "parsed from s (arg0); the error quotes a part of s"
+
+  # --- mime ---
+  # go1.27.5 src/mime/mediatype.go FormatMediaType(t, param): t and the parameters (names and values of the map) in one text.
+  - symbol: mime.FormatMediaType
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "the type and the parameters"
+  # encodedword.go (*WordDecoder).Decode(word): the text of the word; the error can quote the charset of the word ("unhandled charset %q").
+  - symbol: (*mime.WordDecoder).Decode
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "the word decoded; the error quotes its charset"
+  # (*WordDecoder).DecodeHeader(header): the header with its words decoded; the errors as Decode.
+  - symbol: (*mime.WordDecoder).DecodeHeader
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "the header decoded; the error quotes a charset"
+  # go1.27.5 src/mime/type.go TypeByExtension: a lookup of ext (as is, then lower-cased) in the table of types
+  # (built-in, the system's mime.types files, AddExtensionType). The result is a value of the table, not ext.
+  - symbol: mime.TypeByExtension
+    pure: true
+    origin: human
+    rationale: "a value of the table of types; ext is only the key"
+
+  # --- encoding-base64 ---
+  # go1.27.5 src/encoding/base64/base64.go AppendEncode(dst, src): dst with src encoded appended.
+  - symbol: (*encoding/base64.Encoding).AppendEncode
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "dst and src encoded"
+  # AppendDecode(dst, src): dst with src decoded appended; CorruptInputError is an offset (a number).
+  - symbol: (*encoding/base64.Encoding).AppendDecode
+    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}]
+    origin: human
+    rationale: "dst and src decoded; the error is an offset"
+  # go1.27.5 src/encoding/base64/base64.go EncodedLen(n): a length computed from n. As encoding/hex.EncodedLen of go-pure.yaml.
+  - symbol: (*encoding/base64.Encoding).EncodedLen
+    pure: true
+    origin: human
+    rationale: "a length"
+  # DecodedLen(n): a length computed from n.
+  - symbol: (*encoding/base64.Encoding).DecodedLen
+    pure: true
+    origin: human
+    rationale: "a length"
+
+  # --- encoding-hex ---
+  # go1.27.5 src/encoding/hex/hex.go Decode(dst, src): decodes src into dst. The error is ErrLength (constant) or InvalidByteError,
+  # whose text is "encoding/hex: invalid byte: %#U": the first bad byte only, and as a character only when it is printable.
+  # One printable character makes no payload, so the error is left out on purpose, as in DecodeString of go-stdlib.yaml.
+  - symbol: encoding/hex.Decode
+    flows: [{from: arg1, to: arg0}]
+    origin: human
+    rationale: "src decoded into dst; the error holds at most one printable character of src, left out on purpose"
+  # Dump(data): a hex dump of data, with the printable bytes as they are.
+  - symbol: encoding/hex.Dump
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "data dumped"
+
+  # --- encoding-csv ---
+  # go1.27.5 src/encoding/csv/reader.go NewReader(r): reads r.
+  - symbol: encoding/csv.NewReader
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a reader of r"
+  # (*Reader).Read: the next record; *ParseError has line and column numbers and a constant error, no data.
+  - symbol: (*encoding/csv.Reader).Read
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the record read; the error has no data"
+  # (*Reader).ReadAll: every record; the errors as Read.
+  - symbol: (*encoding/csv.Reader).ReadAll
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the records read; the error has no data"
+
+  # --- encoding-json ---
+  # go1.27.5 src/encoding/json/stream.go (or v2): func (n Number) String() string { return string(n) }.
+  - symbol: (encoding/json.Number).String
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the text of the number"
+  # go1.27.5 src/encoding/json/stream.go (v2_stream.go with GOEXPERIMENT=jsonv2) UseNumber: sets an option of the decoder.
+  - symbol: (*encoding/json.Decoder).UseNumber
+    pure: true
+    origin: human
+    rationale: "sets an option; nothing is returned or stored from data"
+  # DisallowUnknownFields: sets an option of the decoder.
+  - symbol: (*encoding/json.Decoder).DisallowUnknownFields
+    pure: true
+    origin: human
+    rationale: "sets an option"
+  # More: peeks one byte; a bool.
+  - symbol: (*encoding/json.Decoder).More
+    pure: true
+    origin: human
+    rationale: "a bool"
+
+  # --- encoding-xml ---
+  # go1.27.5 src/encoding/xml/marshal.go Marshal. As encoding/json.Marshal of go-stdlib.yaml; the errors name types and tags, not data.
+  - symbol: encoding/xml.Marshal
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "v encoded"
+  # MarshalIndent(v, prefix, indent). As encoding/json.MarshalIndent of go-stdlib.yaml.
+  - symbol: encoding/xml.MarshalIndent
+    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}, {from: arg2, to: result0}]
+    origin: human
+    rationale: "v encoded, with prefix and indent"
+  # read.go Unmarshal(data, v) = NewDecoder(bytes.NewReader(data)).Decode(v); a *SyntaxError quotes names read from data ("element <x> closed by </y>"). As encoding/json.Unmarshal of go-stdlib.yaml.
+  - symbol: encoding/xml.Unmarshal
+    flows: [{from: arg0, to: arg1}, {from: arg0, to: result0}]
+    origin: human
+    rationale: "data decoded into v; the error can quote names of data"
+
+  # --- encoding-asn1 ---
+  # go1.27.5 src/encoding/asn1/marshal.go Marshal: MarshalWithParams(val, ""); the DER encoding of val. As encoding/json.Marshal.
+  - symbol: encoding/asn1.Marshal
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the encoding of val (arg0)"
+  # go1.27.5 src/encoding/asn1/asn1.go Unmarshal: UnmarshalWithParams(b, val, ""); parseField writes into *val, rest is b[offset:].
+  # The errors can hold the input: parseUTCTime / parseGeneralizedTime use fmt.Errorf("... given %q ...", s) with s from b.
+  # As encoding/xml.Unmarshal of encoding-xml.yaml (arg0 to arg1 and to the error), plus rest.
+  - symbol: encoding/asn1.Unmarshal
+    flows: [{from: arg0, to: arg1}, {from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "the values parsed from b (arg0) go into val (arg1); rest is a slice of b; a time error quotes the text of b"
+
+  # --- text-template ---
+  # URLQueryEscaper(args ...any) = url.QueryEscape(evalArgs(args)); net/url.QueryEscape is a flow in go-stdlib.yaml, not a sanitizer.
+  - symbol: text/template.URLQueryEscaper
+    flows: [{from: args, to: result}]
+    origin: human
+    rationale: "url.QueryEscape of the arguments printed"
+  # go1.27.5 src/text/template/option.go Template.Option: sets options; returns t.
+  - symbol: (*text/template.Template).Option
+    pure: true
+    origin: human
+    rationale: "sets options of t"
+  # go1.27.5 src/text/template/helper.go Template.ParseFiles: parseFiles(t, ...). As text/template.ParseFiles (arg0 to results).
+  - symbol: (*text/template.Template).ParseFiles
+    flows: [{from: recv, to: result0}, {from: args, to: results}]
+    origin: human
+    rationale: "the files named (args) parsed into t (recv)"
+
+  # --- html-template ---
+  # URLQueryEscaper(args ...any) = url.QueryEscape(evalArgs(args)); net/url.QueryEscape is a flow in go-stdlib.yaml, not a sanitizer.
+  - symbol: html/template.URLQueryEscaper
+    flows: [{from: args, to: result}]
+    origin: human
+    rationale: "url.QueryEscape of the arguments printed"
+
+  # --- JS escapers of the templates ---
+  # go1.27.5 src/html/template/js.go JSEscapeString = text/template.JSEscapeString: escapes what ends a JavaScript string
+  # (quotes, backslash, <, >, &, =, control characters). The result is safe only inside a JavaScript string, not in an HTML
+  # attribute, a URL or a script outside a string, so it is a flow and not a sanitizer.
+  - symbol: text/template.JSEscapeString
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the escaped copy of s; it is safe in a JavaScript string only, so the value is still carried"
+  # JSEscaper(args ...any) = JSEscapeString(evalArgs(args)); evalArgs is the string, or fmt.Sprint of the arguments.
+  - symbol: text/template.JSEscaper
+    flows: [{from: args, to: result}]
+    origin: human
+    rationale: "JSEscapeString of the arguments printed"
+  - symbol: html/template.JSEscaper
+    flows: [{from: args, to: result}]
+    origin: human
+    rationale: "JSEscapeString of the arguments printed"
