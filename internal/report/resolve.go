@@ -211,6 +211,9 @@ type ResolveResult struct {
 	Incomplete        bool        `json:"incomplete"`
 	IncompleteReasons []string    `json:"incomplete_reasons"`
 	Stats             taint.Stats `json:"stats"`
+	// Stale and StaleReasons: see QueryResult.
+	Stale        bool     `json:"stale,omitempty"`
+	StaleReasons []string `json:"stale_reasons,omitempty"`
 }
 
 // Resolve finds where the bookmarks are in the code this report describes.

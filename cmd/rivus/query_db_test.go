@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -61,5 +62,53 @@ func TestQueryDBNoFlowLayer(t *testing.T) {
 
 	if out := runIn(t, binary, app, nil, "query", "-db", flow, "-sink", "x.Y"); strings.Contains(string(out), "流れの層がありません") {
 		t.Errorf("a file with the flow layer was refused: %s", out)
+	}
+}
+
+// A file made from other source is refused by query and resolve (exit 6, the differences named); with -stale they answer, marked
+// "stale": true with the differences. The findings are the file's, the same as when it was fresh.
+func TestQueryResolveDBStale(t *testing.T) {
+	t.Parallel()
+	app, _ := graphProject(t)
+	dir := t.TempDir()
+	db := filepath.Join(dir, "f.db")
+	runIn(t, binary, app, nil, "index", "-flow", "-db", db, "./...")
+	bms := filepath.Join(dir, "b.json")
+	if err := os.WriteFile(bms, []byte("[]"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	queryArgs := []string{"query", "-db", db, "-sink", "x.Y"}
+	resolveArgs := []string{"resolve", "-db", db, "-bookmarks", bms}
+
+	// fresh: no mark
+	for _, args := range [][]string{queryArgs, resolveArgs} {
+		if out := runIn(t, binary, app, nil, args...); strings.Contains(string(out), `"stale"`) {
+			t.Errorf("%v: a fresh file is marked: %s", args, out)
+		}
+	}
+	edit(t, filepath.Join(app, "main.go"), func(s string) string { return s + "\nfunc extra() {}\n" })()
+	for _, args := range [][]string{queryArgs, resolveArgs} {
+		cmd := exec.Command(binary, args...)
+		cmd.Stdin = noInput()
+		cmd.Dir = app
+		out, err := cmd.CombinedOutput()
+		var ee *exec.ExitError
+		if !errors.As(err, &ee) || ee.ExitCode() != exitStale || !strings.Contains(string(out), "file changed: main.go") {
+			t.Fatalf("%v: want exit %d with the differences, got %v\n%s", args, exitStale, err, out)
+		}
+		if strings.Contains(string(out), `"schema_version"`) {
+			t.Errorf("%v: an old file answered: %s", args, out)
+		}
+		var got struct {
+			Stale        bool     `json:"stale"`
+			StaleReasons []string `json:"stale_reasons"`
+		}
+		withStale := append([]string{args[0], "-stale"}, args[1:]...)
+		if err := json.Unmarshal(runIn(t, binary, app, nil, withStale...), &got); err != nil {
+			t.Fatal(err)
+		}
+		if !got.Stale || len(got.StaleReasons) == 0 || !strings.Contains(strings.Join(got.StaleReasons, "\n"), "file changed: main.go") {
+			t.Errorf("%v: -stale: %+v", withStale, got)
+		}
 	}
 }

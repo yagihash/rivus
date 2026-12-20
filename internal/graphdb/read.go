@@ -116,6 +116,8 @@ type Info struct {
 	Flags         map[string]string `json:"flags"`
 	Counts        Counts            `json:"counts"`
 	SizeBytes     int64             `json:"size_bytes"`
+	// IRVersion is the version of the IR the file was made from. It is not in the output of "graph info".
+	IRVersion string `json:"-"`
 }
 
 // Info reads the meta table and counts the rows.
@@ -125,7 +127,7 @@ func (d *DB) Info() (*Info, error) {
 		return nil, err
 	}
 	in := &Info{Path: d.Path, SchemaVersion: SchemaVersion, RivusVersion: d.meta["rivus_version"], CreatedAt: d.meta["created_at"],
-		SourceHash: d.meta["input_hash"], Dir: d.meta["dir"], Revision: d.meta["revision"], SizeBytes: fi.Size()}
+		SourceHash: d.meta["input_hash"], Dir: d.meta["dir"], Revision: d.meta["revision"], SizeBytes: fi.Size(), IRVersion: d.meta["ir_version"]}
 	for k, dst := range map[string]any{"languages": &in.Languages, "layers": &in.Layers, "flags": &in.Flags} {
 		if err := json.Unmarshal([]byte(d.meta[k]), dst); err != nil {
 			return nil, fmt.Errorf("%s: the meta %q is not valid: %w", d.Path, k, err)
