@@ -1,0 +1,5 @@
+# target	os.Rename
+# category	path_traversal
+# variant	findings
+old	1
+new	1

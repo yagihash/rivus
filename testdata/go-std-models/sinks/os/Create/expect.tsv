@@ -1,0 +1,4 @@
+# target	os.Create
+# category	path_traversal
+# variant	findings
+path	1

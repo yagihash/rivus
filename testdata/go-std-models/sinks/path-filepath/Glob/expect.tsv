@@ -1,0 +1,4 @@
+# target	path/filepath.Glob
+# category	path_traversal
+# variant	findings
+pattern	1

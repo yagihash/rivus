@@ -1,0 +1,5 @@
+# target	crypto/tls.Dial
+# category	ssrf
+# variant	findings
+address	1
+network	0
