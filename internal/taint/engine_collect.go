@@ -9,9 +9,6 @@ import (
 func (e *Engine) collect(st Stats) *Result {
 	res := &Result{Stats: st, Findings: []*Finding{}, Uncertainties: []*Uncertainty{}}
 
-	type best struct {
-		rf *rawFinding
-	}
 	merged := map[findingKey]*rawFinding{}
 	fnList := make([]*sg.Func, 0, len(e.states))
 	for fn := range e.states {

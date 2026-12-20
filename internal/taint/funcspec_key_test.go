@@ -15,7 +15,8 @@ func TestSpecKeyTellsTheDepthApart(t *testing.T) {
 	if specKey(fn, seeds, nil, nil, 0) == specKey(fn, seeds, nil, nil, 1) {
 		t.Fatal("the same key for two depths")
 	}
-	if specKey(fn, seeds, nil, nil, 1) != specKey(fn, seeds, nil, nil, 1) {
+	first, again := specKey(fn, seeds, nil, nil, 1), specKey(fn, seeds, nil, nil, 1)
+	if first != again {
 		t.Fatal("the key is not stable")
 	}
 }

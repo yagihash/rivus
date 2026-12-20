@@ -4,7 +4,7 @@ import "slices"
 
 // flatCause says why an output element of a summary did not keep the shape of what it read (OutElem.KeepShape false): the
 // application of such an element puts what it finds into the whole of the caller's cell (a flat hop), where one that kept it puts
-// it at the same field. The cause is the first hop on the way back to the parameter that copiedOnly did not take for a plain copy,
+// it at the same field. The cause is the first hop on the way back to the parameter that flatCauseOf did not take for a plain copy,
 // and a flat hop carries the cause of the hop it read from. It is a diagnostic (stats.flat_outputs, the flat hops of a finding's
 // path): it decides nothing.
 type flatCause uint8
