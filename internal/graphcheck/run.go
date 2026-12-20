@@ -16,6 +16,9 @@ type Result struct {
 	Hops       HopStats
 	// Calls are the call sites of the graph of analyze
 	Calls int
+	// Notes are what the check could not read (a failed "graph callees --refs", output that is not JSON): the hops that needed it are
+	// judged without it, so a count is only as good as this list is empty. Not violations.
+	Notes []string
 }
 
 // Run indexes and analyzes the same input with the rivus binary and checks the invariants. args are the flags and
@@ -72,7 +75,8 @@ func Run(rivus, dir string, args, env []string) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	agd.SetRegistered(registeredBy(rivus, dir, env, an))
+	var notes []string
+	agd.SetRegistered(registeredBy(rivus, dir, env, an, &notes))
 	res := &Result{Calls: len(ag.Calls)}
 	res.Violations = SameCallsViolations(ig, ag)
 	res.Violations = append(res.Violations, FlowSameCallsViolations(fg, ag)...)
@@ -88,6 +92,7 @@ func Run(rivus, dir string, args, env []string) (*Result, error) {
 		return nil, err
 	}
 	res.Violations = append(res.Violations, TracedViolations(tr, agd)...)
+	res.Notes = notes
 	return res, nil
 }
 
@@ -108,8 +113,8 @@ func run(rivus, dir string, env, args []string) ([]byte, error) {
 }
 
 // registeredBy reads, for a function, the functions it gives to Stream.listen (the references of "rivus graph callees --refs"), once
-// for each function.
-func registeredBy(rivus, dir string, env []string, graph string) func(caller string) map[string]bool {
+// for each function. A failure of the command or output that is not JSON is added to notes (the function then registers nothing).
+func registeredBy(rivus, dir string, env []string, graph string, notes *[]string) func(caller string) map[string]bool {
 	memo := map[string]map[string]bool{}
 	return func(caller string) map[string]bool {
 		if m, ok := memo[caller]; ok {
@@ -119,6 +124,7 @@ func registeredBy(rivus, dir string, env []string, graph string) func(caller str
 		memo[caller] = m
 		out, err := run(rivus, dir, env, []string{"graph", "callees", "--refs", "--depth", "1", "--limit", "10000", "-graph", graph, caller})
 		if err != nil {
+			*notes = append(*notes, fmt.Sprintf("graph callees --refs %s: %v", caller, err))
 			return m
 		}
 		var doc struct {
@@ -127,7 +133,8 @@ func registeredBy(rivus, dir string, env []string, graph string) func(caller str
 				ViaCallee string `json:"via_callee"`
 			}
 		}
-		if json.Unmarshal(out, &doc) != nil {
+		if err := json.Unmarshal(out, &doc); err != nil {
+			*notes = append(*notes, fmt.Sprintf("graph callees --refs %s: output is not JSON: %v", caller, err))
 			return m
 		}
 		for _, e := range doc.Edges {

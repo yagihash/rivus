@@ -32,7 +32,8 @@ func main() {
 		Hops       graphcheck.HopStats    `json:"hops"`
 		Calls      int                    `json:"calls"`
 		Violations []graphcheck.Violation `json:"violations,omitempty"`
-	}{graphcheck.Count(res.Violations), res.Hops, res.Calls, nil}
+		Notes      []string               `json:"notes,omitempty"`
+	}{graphcheck.Count(res.Violations), res.Hops, res.Calls, nil, res.Notes}
 	if *verbose {
 		out.Violations = res.Violations
 	}
