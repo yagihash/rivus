@@ -203,6 +203,7 @@ func (o *isolationOpts) extractRustSandboxedTo(ctx context.Context, dir string, 
 	s.Write = []string{work}
 	s.MaxOutput = o.maxOutput
 	s.Stdout = w
+	o.buildCode = runsBuildCode(dir, cargoHome)
 	if s.MaxOutput <= 0 {
 		s.MaxOutput = 4 << 30
 	}
@@ -277,9 +278,9 @@ func (o *isolationOpts) tellAboutRun(stage string, res *sandbox.Result) {
 	}
 	sayWarnings(o.err(), res.Warnings)
 	sayAttributeChanges(o.err(), res.AttributeChanges) // SBX-4: the paths are of the project's choice
-	if res.MayHaveLeftProcesses {
+	if res.MayHaveLeftProcesses && o.buildCode {
 		// said once, not hidden: a build script can start a process in a session of its own, which the end of the run does not reach
-		fmt.Fprintf(o.err(), "rivus: a build script may have left a process behind (a program that starts one in a session of its own is not stopped by the end of the run; it stays under the sandbox, with no files and no network). Look with `ps` if the project is not one you trust.\n")
+		fmt.Fprintf(o.err(), "rivus: a build script or a procedural macro of the project or its dependencies may have left a process behind (a program that starts one in a session of its own is not stopped by the end of the run; it stays under the sandbox, with no files and no network). Look with `ps` if the project is not one you trust.\n")
 	}
 }
 

@@ -1,0 +1,86 @@
+package main
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+
+	"github.com/BurntSushi/toml"
+)
+
+// runsBuildCode says whether the build of the project can run code of the project or of its dependencies that is not rustc: a build
+// script (build.rs, or the file `build` names) or a procedural macro. Only then can a process be left behind in a session of its own,
+// so only then is the user told so. It errs on the side of "yes": a dependency that is not at the place where cargo puts it, and a git
+// dependency (its checkout has no fixed place), count as code that runs.
+func runsBuildCode(dir, cargoHome string) bool {
+	found := false
+	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || found {
+			return nil
+		}
+		if d.IsDir() {
+			switch d.Name() {
+			case ".git", "target", "node_modules":
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Name() == "Cargo.toml" && manifestRunsCode(path) {
+			found = true
+		}
+		return nil
+	})
+	if found {
+		return true
+	}
+	lock, err := os.ReadFile(filepath.Join(dir, "Cargo.lock"))
+	if err != nil {
+		return true
+	}
+	pkgs, err := lockPackages(string(lock))
+	if err != nil {
+		return true
+	}
+	for _, p := range pkgs {
+		if !cratesIOSources[p.source] {
+			return true
+		}
+		matches, _ := filepath.Glob(filepath.Join(cargoHome, "registry", "src", "*", p.name+"-"+p.version, "Cargo.toml"))
+		if len(matches) == 0 {
+			return true
+		}
+		for _, m := range matches {
+			if manifestRunsCode(m) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// manifestRunsCode reads one Cargo.toml: does its package have a build script, or is it a procedural macro? One that cannot be read counts as yes.
+func manifestRunsCode(path string) bool {
+	var m struct {
+		Package struct {
+			Build any `toml:"build"`
+		} `toml:"package"`
+		Lib struct {
+			ProcMacro bool `toml:"proc-macro"`
+		} `toml:"lib"`
+	}
+	if _, err := toml.DecodeFile(path, &m); err != nil {
+		return true
+	}
+	if m.Lib.ProcMacro {
+		return true
+	}
+	switch b := m.Package.Build.(type) {
+	case bool:
+		return b
+	case string:
+		return true
+	}
+	// no `build` key: cargo runs build.rs next to the manifest when there is one
+	_, err := os.Stat(filepath.Join(filepath.Dir(path), "build.rs"))
+	return err == nil
+}

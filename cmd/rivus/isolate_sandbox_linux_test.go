@@ -24,7 +24,7 @@ func TestSandboxResultTellsEvenWhenTheStageFailed(t *testing.T) {
 		res.AttributeChanges = []string{"chmod /home/u/.ssh/id_rsa"}
 		res.MayHaveLeftProcesses = true
 		var buf bytes.Buffer
-		o := &isolationOpts{stderr: &buf, timeout: time.Minute}
+		o := &isolationOpts{stderr: &buf, timeout: time.Minute, buildCode: true}
 		err := o.sandboxResult("extract", res, nil)
 		if (name == "success") != (err == nil) {
 			t.Errorf("%s: err = %v", name, err)

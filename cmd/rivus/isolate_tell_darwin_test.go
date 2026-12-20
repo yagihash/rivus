@@ -24,7 +24,7 @@ func TestSandboxResultTellsEvenWhenTheStageFailed(t *testing.T) {
 		res.Warnings = []string{"a warning of the run"}
 		res.MayHaveLeftProcesses = true
 		var buf bytes.Buffer
-		o := &isolationOpts{stderr: &buf, timeout: time.Minute}
+		o := &isolationOpts{stderr: &buf, timeout: time.Minute, buildCode: true}
 		err := o.sandboxResult("extract", res, nil)
 		if (name == "success") != (err == nil) {
 			t.Errorf("%s: err = %v", name, err)
@@ -40,5 +40,18 @@ func TestSandboxResultTellsEvenWhenTheStageFailed(t *testing.T) {
 	o := &isolationOpts{stderr: &buf}
 	if err := o.sandboxResult("fetch", &sandbox.Result{MayHaveLeftProcesses: true}, nil); err != nil || buf.Len() != 0 {
 		t.Errorf("fetch: %v %q", err, buf.String())
+	}
+}
+
+// A run of a project without build code does not say that a process may be left behind; the warnings are still said.
+func TestSandboxResultSaysNothingOfProcessesWithoutBuildCode(t *testing.T) {
+	var buf bytes.Buffer
+	o := &isolationOpts{stderr: &buf, timeout: time.Minute}
+	res := &sandbox.Result{MayHaveLeftProcesses: true, Warnings: []string{"a warning of the run"}}
+	if err := o.sandboxResult("extract", res, nil); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), "left a process behind") || !strings.Contains(buf.String(), "a warning of the run") {
+		t.Errorf("stderr:\n%s", buf.String())
 	}
 }
