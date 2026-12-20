@@ -88,6 +88,22 @@ func cat(a, b *rope) *rope {
 	return &rope{l: a, r: b, n: n}
 }
 
+// dropLead is the rope without its first part lead (the node itself, as it was given to cat), and whether it had it there. A rope
+// that does not start with lead is returned as it is.
+func (r *rope) dropLead(lead *rope) (*rope, bool) {
+	if r == lead {
+		return nil, r != nil
+	}
+	if r == nil || r.l == nil {
+		return r, false
+	}
+	l, ok := r.l.dropLead(lead)
+	if !ok {
+		return r, false
+	}
+	return cat(l, r.r), true
+}
+
 // each calls f on the steps in order until f returns false.
 func (r *rope) each(f func(Step) bool) {
 	r.eachRec(func(rec *stepRec) bool { return f(rec.step()) })

@@ -46,8 +46,8 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 		agg = nil
 		full, _ := rf.steps.flattenOmitted(rf.steps.len())
 		full = e.keepSeqNotes(full)
-		for _, st := range full {
-			if !st.pos.IsZero() || len(st.Notes) > 0 || len(st.ReferenceNotes) > 0 {
+		for i, st := range full {
+			if shownStep(st, full, i) {
 				agg = append(agg, st)
 			}
 		}
@@ -358,12 +358,22 @@ func (e *Engine) shownSteps(r *rope) (steps []Step, omitted int) {
 	flat, omitted = r.flattenOmitted(maxPathSteps)
 	flat = e.keepSeqNotes(flat)
 	steps = flat[:0]
-	for _, st := range flat {
-		if !st.pos.IsZero() || len(st.Notes) > 0 || len(st.ReferenceNotes) > 0 {
+	for i, st := range flat {
+		if shownStep(st, flat, i) {
 			steps = append(steps, st)
 		}
 	}
 	return steps, omitted
+}
+
+// shownStep: a step that tells a reader something: it has a position or a note, or it is a call that goes into another function
+// (a call that the source does not show, such as the one of a function that a range statement runs, still is the hop from the
+// caller into the callee: without it the path goes from one function into another with no call between).
+func shownStep(st Step, flat []Step, i int) bool {
+	if !st.pos.IsZero() || len(st.Notes) > 0 || len(st.ReferenceNotes) > 0 {
+		return true
+	}
+	return i+1 < len(flat) && flat[i+1].Func != st.Func && strings.HasPrefix(st.Desc, "call ") && !strings.HasSuffix(st.Desc, " (unmodeled)")
 }
 
 // pathRef is what a Path keeps of its steps: the rope (shared with the other findings) and how many steps it shows. It
