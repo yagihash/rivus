@@ -2,6 +2,7 @@ package graphdb
 
 import (
 	"sort"
+	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
@@ -18,10 +19,13 @@ import (
 //     loop). When none is found, the loop keeps its call with no candidate: an uncertainty, as before. When some are found
 //     and the Iterable may also come from somewhere that is not followed, the loop says that it may call more
 //     (implicit_unknown).
-//   - the call of a sync* function has no edge, and no line, when its Iterable goes only to such loops (or nowhere: the
-//     body never runs). An Iterable that goes anywhere else (a function without a body such as toList, a field, a
-//     comparison, the `yield*` of a generator that is itself iterated there) keeps the edge at the call, as before: the body
-//     may run in code that is not followed, and no loop of the project has its edge.
+//   - the call of a consumer method of the SDK (consumers: toList, forEach, ...) has the same implicit edges, found from its
+//     receiver: it runs the body, as a loop does. An async* function has the same at the `await` of an `await for` and at
+//     the `yield*` of another async* generator (the call of Stream.await-for the extractor writes there).
+//   - the call of a sync* or async* function has no edge, and no line, when its Iterable or Stream goes only to such loops
+//     and consumers (or nowhere: the body never runs). A value that goes anywhere else (another function without a body, a
+//     field, a comparison, the `yield*` of a sync* generator that is itself iterated elsewhere) keeps the edge at the call,
+//     as before: the body may run in code that is not followed, and no loop of the project has its edge.
 //
 // The extractor (extractor/dart/lib/lower.dart, forEachLoop) writes the call of Iterable.iterator right before the
 // iter.start of the loop, with no value (nil): the Iterable is the argument of that iter.start.
@@ -32,8 +36,25 @@ const syncStarMaxDepth = 8
 // iterableType is the type the Dart extractor gives the result of a call that makes an Iterable.
 const iterableType = "dart:core#Iterable"
 
-// iteratorSymbol is the call that the Dart extractor writes where a for-in loops over an Iterable.
-const iteratorSymbol = "dart:core#Iterable.iterator"
+// streamType is the type the Dart extractor gives the result of a call that makes a Stream (an async* function).
+const streamType = "dart:async#Stream"
+
+// iteratorSymbol is the call that the Dart extractor writes where a for-in loops over an Iterable, and awaitForSymbol the one
+// where an `await for` loops over a Stream or an async* generator `yield*`s one: the places the body of a generator is run
+// from (an async* body runs at the `await`, or at the `yield*` of another async* generator).
+const (
+	iteratorSymbol = "dart:core#Iterable.iterator"
+	awaitForSymbol = "dart:async#Stream.await-for"
+)
+
+// consumers are the methods of the SDK (no body in the project) that run a generator whole: they ask an Iterable for its
+// elements, or listen to a Stream until it ends. The edge to the generator is the call of the method (std-callback for a
+// sync* one, await-std for an async* one), and the call that made the Iterable or the Stream has none. A method that gives
+// a lazy Iterable (map, where) or takes the callback of a subscription (listen) is not one: the body may run elsewhere.
+var consumers = map[string]bool{
+	"toList": true, "toSet": true, "forEach": true, "fold": true, "reduce": true, "join": true, "any": true, "every": true,
+	"contains": true, "elementAt": true, "firstWhere": true, "lastWhere": true, "singleWhere": true, "drain": true,
+}
 
 type syncStar struct {
 	prog *sg.Program
@@ -130,7 +151,7 @@ func argsOf(in *sg.Instr) []*sg.Value {
 // syncStarCall says whether the instruction is a call of a sync* function: it makes an Iterable, and every function it may
 // reach is a Dart generator with a body.
 func (s *syncStar) syncStarCall(in *sg.Instr) bool {
-	if in.Op != ir.OpCall || in.Callee == nil || len(in.Dsts) != 1 || in.Dsts[0] == nil || in.Dsts[0].Type != iterableType || !allKnown(in) {
+	if in.Op != ir.OpCall || in.Callee == nil || len(in.Dsts) != 1 || in.Dsts[0] == nil || (in.Dsts[0].Type != iterableType && in.Dsts[0].Type != streamType) || !allKnown(in) {
 		return false
 	}
 	s.build()
@@ -146,7 +167,7 @@ func (s *syncStar) syncStarCall(in *sg.Instr) bool {
 // loop goes over: the argument of the iter.start that follows it.
 func loopIterable(in *sg.Instr) *sg.Value {
 	c := in.Callee
-	if in.Op != ir.OpCall || c == nil || c.Kind != ir.CalleeDynamic || c.Symbol != iteratorSymbol || len(in.Candidates) > 0 || in.Block == nil {
+	if in.Op != ir.OpCall || c == nil || c.Kind != ir.CalleeDynamic || (c.Symbol != iteratorSymbol && c.Symbol != awaitForSymbol) || len(in.Candidates) > 0 || in.Block == nil {
 		return nil
 	}
 	for _, next := range in.Block.Instrs[in.Index+1:] {
@@ -157,6 +178,20 @@ func loopIterable(in *sg.Instr) *sg.Value {
 			return next.Args[0]
 		}
 		return nil
+	}
+	return nil
+}
+
+// consumedIterable gives, for the call of a consumer method (consumers) on an Iterable or a Stream, the value that it runs.
+func consumedIterable(in *sg.Instr) *sg.Value {
+	c := in.Callee
+	if in.Op != ir.OpCall || c == nil || c.Kind != ir.CalleeDynamic || len(in.Candidates) > 0 {
+		return nil
+	}
+	for _, pre := range []string{"dart:core#Iterable.", "dart:async#Stream."} {
+		if m, ok := strings.CutPrefix(c.Symbol, pre); ok && consumers[m] {
+			return in.Recv()
+		}
 	}
 	return nil
 }
@@ -200,6 +235,9 @@ func isIterStart(in *sg.Instr) bool {
 // found: the call stays one with no candidate.
 func (s *syncStar) iterated(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	v := loopIterable(in)
+	if v == nil {
+		v = consumedIterable(in)
+	}
 	if v == nil {
 		return nil, false
 	}
@@ -291,7 +329,8 @@ func (s *syncStar) origins(v *sg.Value, depth int, seen map[*sg.Value]bool, gens
 			if s.syncStarCall(in) {
 				for _, f := range calleesOf(in) {
 					out[ir.FuncID(f.ID)] = true
-					if s.handedOn(f, depth+1, seen, gens, out) {
+					// an async* generator that `yield*`s another one has the edge to it at its own yield* (a loop of its own)
+					if in.Dsts[0].Type == iterableType && s.handedOn(f, depth+1, seen, gens, out) {
 						unknown = true
 					}
 				}
@@ -452,6 +491,9 @@ func (s *syncStar) usedForIteration(u *sg.Instr, v *sg.Value, depth int, seen ma
 				return true
 			}
 			return yieldStar(u) && s.handedOnOnlyToLoops(u, depth, seen)
+		}
+		if consumedIterable(u) == v {
+			return true
 		}
 		// given to a function: what the function does with the parameter
 		if u.Callee == nil || !allKnown(u) {

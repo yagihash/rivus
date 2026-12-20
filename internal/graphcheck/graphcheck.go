@@ -100,6 +100,30 @@ func lineCol(site string) string {
 // HasEdge says that the graph has a call from caller to callee.
 func (g *Graph) HasEdge(caller, callee string) bool { return g.edges[caller][callee] }
 
+// Reaches says that callee is caller itself, or is reached from it by calls of the graph (a wrapper such as a bound method
+// or a closure stands between the function a step names and the function the path goes on in).
+func (g *Graph) Reaches(from, to string) bool {
+	if from == to {
+		return true
+	}
+	seen := map[string]bool{from: true}
+	queue := []string{from}
+	for len(queue) > 0 {
+		f := queue[0]
+		queue = queue[1:]
+		for c := range g.edges[f] {
+			if c == to {
+				return true
+			}
+			if !seen[c] {
+				seen[c] = true
+				queue = append(queue, c)
+			}
+		}
+	}
+	return false
+}
+
 // Violation is one violation, with the shape of the call it is on.
 type Violation struct {
 	Invariant string `json:"invariant"`
@@ -242,10 +266,31 @@ type HopStats struct {
 	// (the others, a store read by another function and the like, are not calls)
 	Hops    int `json:"hops"`
 	Checked int `json:"checked"`
+	// Unmodeled are the call hops that were not checked: the step says "call F (unmodeled)", the call of a function that has no body
+	// and no model, so the graph has no edge to ask for. Watch it: a rise is a place where the check stopped looking.
+	Unmodeled int `json:"unmodeled"`
+}
+
+const unmodeledSuffix = " (unmodeled)"
+
+// movedNote starts the note that "rivus analyze" appends to a call step it moved to the loop that runs a sync* generator
+// (cmd/rivus/analyze_handedon.go); what is before it is the function that is called.
+const movedNote = " (the body runs in this loop;"
+
+// calledFunc is the function a "call X" step names, without a note that the step carries.
+func calledFunc(desc string) string {
+	x := strings.TrimPrefix(desc, "call ")
+	if i := strings.Index(x, movedNote); i >= 0 {
+		x = x[:i]
+	}
+	return x
 }
 
 // HopViolations checks that every call hop and return hop of the paths of the findings (the JSON of "rivus analyze")
-// is an edge of the graph of analyze -graph.
+// is an edge of the graph of analyze -graph. A call step names the function it calls ("call X"): the caller must have an edge
+// to X, and X must reach the function of the next step by edges (X is a wrapper, a bound method or a closure, when it is not that
+// function). A return hop is an edge when the callee is reached from the function it returns to, directly or through the call
+// hops that came down from there earlier in the same path.
 func HopViolations(findings []byte, analyze *Graph) ([]Violation, HopStats, error) {
 	var d findingsDoc
 	if err := json.Unmarshal(findings, &d); err != nil {
@@ -254,6 +299,12 @@ func HopViolations(findings []byte, analyze *Graph) ([]Violation, HopStats, erro
 	st := HopStats{Findings: len(d.Findings)}
 	seen := map[string]bool{}
 	var out []Violation
+	report := func(shape, detail string) {
+		if !seen[shape+detail] {
+			seen[shape+detail] = true
+			out = append(out, Violation{HopIsEdge, shape, detail})
+		}
+	}
 	for _, f := range d.Findings {
 		for _, p := range f.Paths {
 			st.Paths++
@@ -263,30 +314,44 @@ func HopViolations(findings []byte, analyze *Graph) ([]Violation, HopStats, erro
 					continue
 				}
 				st.Hops++
-				var caller, callee, shape string
 				switch {
 				case strings.HasPrefix(a.Desc, "call "):
-					caller, callee, shape = a.Func, b.Func, "call"
+					st.Checked++
+					if strings.HasSuffix(a.Desc, unmodeledSuffix) {
+						st.Unmodeled++
+						continue
+					}
+					x := calledFunc(a.Desc)
+					switch {
+					case !analyze.HasEdge(a.Func, x):
+						report("call", "no edge "+a.Func+" -> "+x)
+					case !analyze.Reaches(x, b.Func):
+						report("call", "no path "+x+" -> "+b.Func)
+					}
 				case a.Desc == "return":
-					caller, callee, shape = b.Func, a.Func, "return"
-				default:
-					continue
+					st.Checked++
+					if analyze.HasEdge(b.Func, a.Func) || returnReached(p.Steps[:i], b.Func, a.Func, analyze) {
+						continue
+					}
+					report("return", "no edge "+b.Func+" -> "+a.Func)
 				}
-				st.Checked++
-				if analyze.HasEdge(caller, callee) {
-					continue
-				}
-				key := caller + " -> " + callee
-				if seen[key] {
-					continue
-				}
-				seen[key] = true
-				out = append(out, Violation{HopIsEdge, shape, "no edge " + key})
 			}
 		}
 	}
 	sortViolations(out)
 	return out, st, nil
+}
+
+// returnReached: a return from callee to caller whose call hop came down earlier in the same path (the nearest step of the caller
+// that says "call X", with X reaching the callee by edges).
+func returnReached(before []Step, caller, callee string, g *Graph) bool {
+	for j := len(before) - 1; j >= 0; j-- {
+		s := before[j]
+		if s.Func == caller && strings.HasPrefix(s.Desc, "call ") && !strings.HasSuffix(s.Desc, unmodeledSuffix) {
+			return g.Reaches(calledFunc(s.Desc), callee)
+		}
+	}
+	return false
 }
 
 // TracedViolations checks that every function that the analysis followed at a call (the file of

@@ -13,7 +13,7 @@ import (
 // (testdata/dart/cases/syncstariter, the output of the real Dart extractor): the loop has the edge to the function, whether
 // it goes over the call itself, a typed local, or a parameter that a caller passes the Iterable to; the call has none. A
 // loop over an Iterable that is not known keeps its call with no callee, and an Iterable that is given to a function
-// without a body (toList) keeps the edge at the call.
+// without a body (other than a consumer such as toList, which runs the body) keeps the edge at the call.
 func TestDartGraphCallsSyncStar(t *testing.T) {
 	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")
@@ -110,16 +110,28 @@ func TestDartGraphCallsSyncStar(t *testing.T) {
 			t.Errorf("%s: %d edges to %s at %q, want none (the body does not run there)\n%s", e.what, n, e.callee, e.line, out)
 		}
 	}
+	// the call of toList runs the body: it has the implicit edges, and the calls that made the Iterable have none
 	for _, e := range []struct {
 		what, line, callee string
 	}{
 		{"the call whose Iterable toList iterates", "gen(a).toList()", "#gen"},
 		{"... of one that yield* hands on", "handedOuter(a).toList()", "#handedOuter"},
-		{"the call that yield* hands on, in a generator that toList iterates", "yield* handedInner(v)", "#handedInner"},
+		{"... and the one it hands on, whose body runs there too", "handedOuter(a).toList()", "#handedInner"},
 	} {
-		if n, implicit := edges(lineOf(e.line), e.callee); n == 0 || implicit {
-			t.Errorf("%s: the call lost its edge to %s at %q (%d edges, implicit %v)\n%s", e.what, e.callee, e.line, n, implicit, out)
+		if n, implicit := edges(lineOf(e.line), e.callee); n == 0 || !implicit {
+			t.Errorf("%s: no implicit edge to %s at %q (%d edges, implicit %v)\n%s", e.what, e.callee, e.line, n, implicit, out)
 		}
+	}
+	for _, l := range calls {
+		if at(l, lineOf("gen(a).toList()")) && l.Callee != nil && !l.Implicit && strings.HasSuffix(l.Callee.ID, "#gen") {
+			t.Errorf("the call that made the Iterable has an edge to #gen, want none (toList runs it)\n%s", out)
+		}
+	}
+	if n, implicit := edges(lineOf("gen(a).map("), "#gen"); n == 0 || implicit {
+		t.Errorf("the call whose Iterable map makes lazy lost its edge (%d edges, implicit %v)\n%s", n, implicit, out)
+	}
+	if n, _ := edges(lineOf("yield* handedInner(v)"), "#handedInner"); n != 0 {
+		t.Errorf("the call that yield* hands on has %d edges, want none (the body runs in toList)\n%s", n, out)
 	}
 	unresolved := false
 	for _, l := range calls {
