@@ -138,3 +138,25 @@ func TestExceeds(t *testing.T) {
 		t.Errorf("up %v down %v", up, down)
 	}
 }
+
+// A call hop to a callback that the caller only registers (Stream.listen keeps it, and the graph holds it as a reference) is an edge;
+// a hop to a function that the caller does not register is not.
+func TestHopViolationsRegistered(t *testing.T) {
+	doc := `{"findings":[{"paths":[{"steps":[
+		{"func":"p.A","desc":"source: x"},
+		{"func":"p.A","desc":"call p.cb"},
+		{"func":"p.cb","desc":"store"}]}]}]}`
+	g := graph(t)
+	if vs, _, _ := HopViolations([]byte(doc), g); len(vs) != 1 {
+		t.Fatalf("without the registration: %v, want one violation", vs)
+	}
+	g.SetRegistered(func(caller string) map[string]bool {
+		if caller == "p.A" {
+			return map[string]bool{"p.cb": true}
+		}
+		return nil
+	})
+	if vs, _, _ := HopViolations([]byte(doc), g); len(vs) != 0 {
+		t.Errorf("with the registration: %v, want none", vs)
+	}
+}

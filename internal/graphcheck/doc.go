@@ -9,7 +9,8 @@
 //   - hop_is_edge: every hop of the path of a finding from one function into another is an edge of the graph. A call step names
 //     the function it calls ("call X"): the caller has an edge to X, and X reaches the function of the next step by edges (X is
 //     a wrapper such as a bound method when it is not that function). A "call F (unmodeled)" step has no edge to ask for; the
-//     hops left out so are counted (HopStats.Unmodeled). A return hop is an edge when the caller reaches the callee, directly or
+//     hops left out so are counted (HopStats.Unmodeled). A call step whose callee the caller gives to Stream.listen is an edge too: the
+//     graph holds that as a reference (listen registers the callback, the call is made where it runs), which Graph.Registers reads; A return hop is an edge when the caller reaches the callee, directly or
 //     through the call hops that came down from the caller earlier in the same path;
 //   - traced_in_calls: every function the analysis followed at a call of a function value is a candidate of that call in the
 //     graph (a function that the call only lists as "found" is not an edge);

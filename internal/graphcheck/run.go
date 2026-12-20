@@ -2,6 +2,7 @@ package graphcheck
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -71,6 +72,7 @@ func Run(rivus, dir string, args, env []string) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	agd.SetRegistered(registeredBy(rivus, dir, env, an))
 	res := &Result{Calls: len(ag.Calls)}
 	res.Violations = SameCallsViolations(ig, ag)
 	res.Violations = append(res.Violations, FlowSameCallsViolations(fg, ag)...)
@@ -103,4 +105,36 @@ func run(rivus, dir string, env, args []string) ([]byte, error) {
 		}
 	}
 	return out.Bytes(), nil
+}
+
+// registeredBy reads, for a function, the functions it gives to Stream.listen (the references of "rivus graph callees --refs"), once
+// for each function.
+func registeredBy(rivus, dir string, env []string, graph string) func(caller string) map[string]bool {
+	memo := map[string]map[string]bool{}
+	return func(caller string) map[string]bool {
+		if m, ok := memo[caller]; ok {
+			return m
+		}
+		m := map[string]bool{}
+		memo[caller] = m
+		out, err := run(rivus, dir, env, []string{"graph", "callees", "--refs", "--depth", "1", "--limit", "10000", "-graph", graph, caller})
+		if err != nil {
+			return m
+		}
+		var doc struct {
+			Edges []struct {
+				To, Kind  string
+				ViaCallee string `json:"via_callee"`
+			}
+		}
+		if json.Unmarshal(out, &doc) != nil {
+			return m
+		}
+		for _, e := range doc.Edges {
+			if e.Kind == "ref" && e.ViaCallee == "dart:async#Stream.listen" {
+				m[e.To] = true
+			}
+		}
+		return m
+	}
 }
