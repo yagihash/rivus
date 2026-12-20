@@ -454,6 +454,22 @@ func progRatchetMain(set progRatchetSet, args []string, stdout, stderr io.Writer
 	return 0
 }
 
+// goneExtraContext: a program whose calls row had extra_context in the base must keep it. A missing metric reads as 0, which is "better" for a
+// lower-is-better count, so dropping the field would otherwise pass.
+func goneExtraContext(base, pr ProgramsRatchetFile) []string {
+	var bad []string
+	for l, progs := range base {
+		for n, b := range progs {
+			p, ok := pr[l][n]
+			if ok && b.Calls != nil && b.Calls.ExtraContext != nil && p.Calls != nil && p.Calls.ExtraContext == nil {
+				bad = append(bad, fmt.Sprintf("%s/%s calls: extra_context is in the baseline of the base, but gone from the baseline of this change", l, n))
+			}
+		}
+	}
+	sort.Strings(bad)
+	return bad
+}
+
 // programsAgainstBaseMain is the check of -base: the baseline of this change against the one of its base. With warn, a baseline that is worse is a
 // warning (exit 0). A move of match_caveat is printed, not judged.
 func progAgainstBaseMain(set progRatchetSet, basePath, prPath string, warn bool, stdout, stderr io.Writer) int {
@@ -486,6 +502,7 @@ func progAgainstBaseMain(set progRatchetSet, basePath, prPath string, warn bool,
 		}
 	}
 	bad := checkCountsAgainstBase(base.allCounts(), pr.allCounts())
+	bad = append(bad, goneExtraContext(base, pr)...)
 	reportLoosen(stdout)
 	switch {
 	case len(bad) == 0:
