@@ -237,4 +237,21 @@ echo 1 >"$t/lock/heartbeat"
 pc -only go:arg "$t/o" || die "a stale lock was not taken over: $(cat "$t/err")"
 grep -q 'taken over' "$t/err" || die "the take-over was not said"
 [ ! -e "$t/lock" ] || die "the lock was left after the take-over"
+# a run killed without its trap (SIGKILL) leaves no writer behind: its heartbeat stops, and a second run takes the lock over once it is stale
+cat >"$t/w/scripts/ci/bench-combos-measure.sh" <<'EOS'
+#!/usr/bin/env bash
+sleep 20
+EOS
+(cd "$t/w" && PRECHECK_LOG="$t/log" exec scripts/bench/precheck.sh -only go:arg "$t/o" 2>"$t/err") & pp=$!
+sleep 1; [ -d "$t/lock" ] || die "the run did not take the lock"
+kill -KILL "$pp"; wait "$pp" 2>/dev/null || true
+sleep 2
+b1=$(cat "$t/lock/heartbeat"); sleep 3; b2=$(cat "$t/lock/heartbeat")
+[ "$b1" = "$b2" ] || die "the heartbeat of a killed run was still written ($b1 -> $b2)"
+cat >"$t/w/scripts/ci/bench-combos-measure.sh" <<'EOS'
+#!/usr/bin/env bash
+echo "combos dir=$BENCH_COMBOS_DIR" >>"$PRECHECK_LOG"
+EOS
+PRECHECK_LOCK_STALE=2 PRECHECK_LOCK_WAIT=20 pc -only go:ret "$t/o" || die "the lock of a killed run was not taken over: $(cat "$t/err")"
+grep -q 'taken over' "$t/err" || die "the take-over was not said"
 echo "precheck_test: ok" >&2

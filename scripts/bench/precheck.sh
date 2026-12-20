@@ -122,7 +122,7 @@ now() { date +%s; }
 lock_age() { # lock_age: seconds since the owner's last heartbeat (the lock directory's own time when there is none yet)
   local t
   t=$(cat "$lock/heartbeat" 2>/dev/null || true)
-  case $t in '' | *[!0-9]*) t=$(stat -f %m "$lock" 2>/dev/null || stat -c %Y "$lock" 2>/dev/null || now) ;; esac
+  case $t in '' | *[!0-9]*) t=$(stat -c %Y "$lock" 2>/dev/null || stat -f %m "$lock" 2>/dev/null || now) ;; esac
   echo $(( $(now) - t ))
 }
 release_lock() {
@@ -145,7 +145,9 @@ acquire_lock() {
   have_lock=1
   now >"$lock/heartbeat"
   echo "${USER:-?}@$(hostname -s 2>/dev/null || echo ?) pid $$ since $(date '+%H:%M:%S')" >"$lock/owner"
-  ( while sleep "${PRECHECK_LOCK_BEAT:-30}"; do now >"$lock/heartbeat" 2>/dev/null || exit 0; done ) & beat_pid=$!
+  # the heartbeat stops with its owner: a precheck killed without its EXIT trap (SIGKILL) must not leave a writer that keeps the lock fresh for ever
+  local owner=$$
+  ( while sleep "${PRECHECK_LOCK_BEAT:-30}"; do kill -0 "$owner" 2>/dev/null || exit 0; now >"$lock/heartbeat" 2>/dev/null || exit 0; done ) & beat_pid=$!
   if [ "$waited" -gt 0 ]; then echo "precheck: got the lock after ${waited} s" >&2; fi
 }
 shim=$(mktemp -d "${TMPDIR:-/tmp}/precheck.XXXXXX")
