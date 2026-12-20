@@ -98,6 +98,7 @@ func sameAnswers(t *testing.T, dir string, rep *report.Report, reportJSON []byte
 		} {
 			got = bytes.Replace(got, []byte(r[0]), []byte(r[1]), 1)
 		}
+		want, got = fixClocks(want), fixClocks(got)
 		if !bytes.Equal(want, got) {
 			w, g := strings.Split(string(want), "\n"), strings.Split(string(got), "\n")
 			if len(w) != len(g) {
