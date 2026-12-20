@@ -83,6 +83,9 @@ flag.Bool  # the deployment's value (an environment variable or a flag): set by 
 flag.Duration  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
 flag.Int  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
 flag.String  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
+flag.Args  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
+flag.Float64  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
+flag.Uint  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
 go/token.NewFileSet  # a file set: empty
 hash/fnv.New128  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
 hash/fnv.New32  # a key, a cipher or a hash state: its contents are not read back as the text of an argument

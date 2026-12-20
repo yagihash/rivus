@@ -3,8 +3,11 @@
 (*flag.FlagSet).Duration | debt | the standard library: no cell of the zoo calls it yet
 (*flag.FlagSet).Int | debt | the standard library: no cell of the zoo calls it yet
 (*flag.FlagSet).String | debt | the standard library: no cell of the zoo calls it yet
+flag.Args | debt | the standard library: no cell of the zoo calls it yet
 flag.Duration | debt | the standard library: no cell of the zoo calls it yet
+flag.Float64 | debt | the standard library: no cell of the zoo calls it yet
 flag.Int | debt | the standard library: no cell of the zoo calls it yet
+flag.Uint | debt | the standard library: no cell of the zoo calls it yet
 os.Environ | debt | the standard library: no cell of the zoo calls it yet
 os.LookupEnv | debt | the standard library: no cell of the zoo calls it yet
 os.ReadFile | debt | the standard library: no cell of the zoo calls it yet
