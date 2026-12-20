@@ -238,6 +238,11 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	var excluded []report.CategoryExcluded
 	res.Findings, excluded = o.categories.filter().Apply(res.Findings)
 	rep := report.Build(packages, l.loadErrors(), st, res, rules)
+	if o.afterRead != nil && o.graphPath != "" {
+		if err := graphdb.WriteFindings(o.graphPath, &graphdb.Findings{Findings: rep.Findings, Uncertainties: rep.Uncertainties}); err != nil {
+			return nil, err
+		}
+	}
 	rep.Summary.CategoriesExcluded = excluded
 	rep.Summary.UnmatchedRules = unmatched
 	rep.Summary.Packs = o.packSummary

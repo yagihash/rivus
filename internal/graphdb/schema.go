@@ -199,6 +199,54 @@ CREATE TABLE sites (
 	callsite_id INTEGER REFERENCES callsites(id),
 	callee      TEXT
 ) WITHOUT ROWID;
+
+-- the taint layer (findings.go): written after the analysis by WriteFindings, empty before. meta.findings says it was written.
+-- a finding: its id is the one of the report (made from its content); the sites are sites.id
+CREATE TABLE findings (
+	id          TEXT PRIMARY KEY,
+	rule        TEXT NOT NULL,
+	source_site TEXT NOT NULL,
+	sink_site   TEXT NOT NULL,
+	kind        TEXT NOT NULL,
+	severity    TEXT
+) WITHOUT ROWID;
+
+-- a step of a path of a finding: path is which of its paths, seq the order inside it. callsite_id and to_func name the edge when
+-- the step is a hop along one (NULL when the step is not, or the edge is not known)
+CREATE TABLE finding_steps (
+	finding_id  TEXT NOT NULL REFERENCES findings(id),
+	path        INTEGER NOT NULL,
+	seq         INTEGER NOT NULL,
+	kind        TEXT NOT NULL,
+	func        TEXT NOT NULL,
+	file_id     INTEGER REFERENCES files(id),
+	line        INTEGER NOT NULL,
+	col         INTEGER NOT NULL,
+	descr       TEXT NOT NULL,
+	callsite_id INTEGER REFERENCES callsites(id),
+	to_func     INTEGER REFERENCES funcs(id),
+	PRIMARY KEY (finding_id, path, seq)
+) WITHOUT ROWID;
+
+-- what rivus could not resolve: finding_id is the finding whose path it is on (NULL: listed by the report alone)
+CREATE TABLE uncertainties (
+	id          INTEGER PRIMARY KEY,
+	kind        TEXT NOT NULL,
+	func        TEXT,
+	file_id     INTEGER REFERENCES files(id),
+	line        INTEGER NOT NULL,
+	col         INTEGER NOT NULL,
+	callsite_id INTEGER REFERENCES callsites(id),
+	descr       TEXT NOT NULL,
+	finding_id  TEXT REFERENCES findings(id)
+);
+
+-- the contexts an edge of the flow layer stands for: ref_id is a refs row (filled by the flow layer)
+CREATE TABLE edge_contexts (
+	edge_id INTEGER NOT NULL,
+	ref_id  INTEGER NOT NULL REFERENCES refs(id),
+	PRIMARY KEY (edge_id, ref_id)
+) WITHOUT ROWID;
 `
 
 const createIndexes = `

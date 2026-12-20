@@ -96,7 +96,9 @@ type analyzeOpts struct {
 	// categories is what `analyze` reports, by category (nil: everything, as before). It cuts the list of findings once the analysis
 	// is done; the graph, the index and the analysis itself do not see it.
 	categories *categoryFlags
-	afterRead  func(l *loaded, rules *model.Rules, st *sites.Result, g *sg.Program, bodies map[string]string) error
+	// graphPath is the graph file that afterRead writes (set by graphIndexer): the findings are added to it once the report is built.
+	graphPath string
+	afterRead func(l *loaded, rules *model.Rules, st *sites.Result, g *sg.Program, bodies map[string]string) error
 }
 
 // registerLanguages adds the flags that say which languages are read and how (the Rust extractor runs under a sandbox). The commands that

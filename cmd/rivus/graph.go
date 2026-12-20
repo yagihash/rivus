@@ -81,6 +81,7 @@ func graphFile(explicit string, o *analyzeOpts) (string, error) {
 
 // graphIndexer makes the hook of analyze that writes the structure layer.
 func (o *analyzeOpts) graphIndexer(path string, patterns []string, since time.Time, report func(*graphdb.Counts)) func(*loaded, *model.Rules, *sites.Result, *sg.Program, map[string]string) error {
+	o.graphPath = path
 	return func(l *loaded, rules *model.Rules, st *sites.Result, g *sg.Program, bodies map[string]string) error {
 		dir, err := filepath.Abs(o.dir)
 		if err != nil {
