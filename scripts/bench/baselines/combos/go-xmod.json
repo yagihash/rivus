@@ -1,7 +1,7 @@
 {
   "go:xmod": {
     "extra": 0,
-    "extra_context": 12,
+    "extra_context": 0,
     "contexts": {
       "xmod": {
         "flow": {
