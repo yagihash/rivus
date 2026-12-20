@@ -12,7 +12,3 @@ func (p *Program) SetAddListeners(in *Instr, ids []string, unordered bool) {
 		in.ListenerIDs = append(in.ListenerIDs, ir.FuncID(id))
 	}
 }
-
-// SetListenMoved says that the edges of a call of Stream.listen are at the calls of add that call its callback, so the
-// graph does not put them at the listen as well.
-func (p *Program) SetListenMoved(in *Instr) { in.ListenMoved = true }

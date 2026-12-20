@@ -15,7 +15,7 @@ import (
 //   - a loop over an Iterable (the call of Iterable.iterator that the extractor writes at the expression that is looped over,
 //     with no candidate) gets an implicit edge to each sync* function whose Iterable reaches the loop, through copies, φ
 //     functions, the parameters of a function (the arguments its callers pass), what a function returns, and what a
-//     closure captured; and to the sync* functions whose elements those hand on with `yield*` (their bodies run in the same
+//     closure captured, and the fields of objects (syncstar_field.go); and to the sync* functions whose elements those hand on with `yield*` (their bodies run in the same
 //     loop). When none is found, the loop keeps its call with no candidate: an uncertainty, as before. When some are found
 //     and the Iterable may also come from somewhere that is not followed, the loop says that it may call more
 //     (implicit_unknown).
@@ -24,7 +24,7 @@ import (
 //     the `yield*` of another async* generator (the call of Stream.await-for the extractor writes there).
 //   - the call of a sync* or async* function has no edge, and no line, when its Iterable or Stream goes only to such loops
 //     and consumers (or nowhere: the body never runs). A value that goes anywhere else (another function without a body, a
-//     field, a comparison, the `yield*` of a sync* generator that is itself iterated elsewhere) keeps the edge at the call,
+//     field that is also read anywhere else, a comparison, the `yield*` of a sync* generator that is itself iterated elsewhere) keeps the edge at the call,
 //     as before: the body may run in code that is not followed, and no loop of the project has its edge.
 //
 // The extractor (extractor/dart/lib/lower.dart, forEachLoop) writes the call of Iterable.iterator right before the
@@ -64,6 +64,7 @@ type syncStar struct {
 	makers  map[string][]*sg.Instr    // the make_closure instructions of a function (by its ID)
 	users   map[*sg.Value][]*sg.Instr // the instructions (and terminators) that read a value
 	gen     map[*sg.Func]bool         // a function is a generator (it allocates what it yields into)
+	fields  map[string]*fieldAccesses // the reads and writes of each field name (syncstar_field.go)
 
 	// reached, when set, is told every call of a generator that origins follows (the call, and the generator it reaches).
 	reached func(call *sg.Instr, gen *sg.Func)
@@ -80,6 +81,7 @@ func (s *syncStar) build() {
 	s.makers = map[string][]*sg.Instr{}
 	s.users = map[*sg.Value][]*sg.Instr{}
 	s.gen = map[*sg.Func]bool{}
+	s.fields = map[string]*fieldAccesses{}
 	if s.prog == nil {
 		return
 	}
@@ -97,6 +99,7 @@ func (s *syncStar) build() {
 						s.users[a] = append(s.users[a], in)
 					}
 				}
+				s.indexField(in)
 				if in.Op == ir.OpCall && in.Callee != nil {
 					for _, f := range calleesOf(in) {
 						s.callers[f] = append(s.callers[f], in)
@@ -330,6 +333,10 @@ func (s *syncStar) origins(v *sg.Value, depth int, seen map[*sg.Value]bool, gens
 			if len(in.Args) == 1 {
 				return s.origins(in.Args[0], depth+1, seen, gens, out)
 			}
+		case ir.OpFieldLoad:
+			if fieldKey(in) != "" {
+				return s.fieldOrigins(in, depth, seen, gens, out)
+			}
 		case ir.OpCall:
 			if s.syncStarCall(in) {
 				for _, f := range calleesOf(in) {
@@ -490,6 +497,8 @@ func (s *syncStar) usedForIteration(u *sg.Instr, v *sg.Value, depth int, seen ma
 			}
 		}
 		return true
+	case ir.OpFieldStore:
+		return s.fieldOnlyIterated(u, v, depth, seen)
 	case ir.OpCall:
 		if isIterStart(u) {
 			if len(u.Args) == 0 || u.Args[0] != v {
