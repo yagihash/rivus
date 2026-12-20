@@ -64,7 +64,7 @@ propagators:
     numeric_flows: [{from: recv, to: result}]
     origin: human
     rationale: "the length of the unread part"
-  # go1.27.5 src/bytes/bytes.go CutPrefix: returns s[len(prefix):] or s; prefix is only compared. As strings.CutPrefix of strings.yaml.
+  # go1.27.5 src/bytes/bytes.go CutPrefix: returns s[len(prefix):] or s; prefix is only compared. As strings.CutPrefix above.
   - symbol: bytes.CutPrefix
     flows: [{from: arg0, to: result0}]
     origin: human
@@ -85,7 +85,7 @@ propagators:
     origin: human
     rationale: "a slice of s (arg0); suffix (arg1) is only compared"
   # go1.27.5 src/bytes/reader.go (*Reader).Read: n = copy(b, r.s[r.i:]); what is read goes into b (arg0).
-  # As (*io.SectionReader).Read of io.yaml (recv to arg0). The error is io.EOF only.
+  # As (*io.SectionReader).Read below (recv to arg0). The error is io.EOF only.
   - symbol: (*bytes.Reader).Read
     flows: [{from: recv, to: arg0}]
     origin: human
@@ -115,7 +115,7 @@ propagators:
     flows: [{from: arg0, to: result}]
     origin: human
     rationale: "the elements are slices of s (arg0); sep (arg1) is only searched for"
-  # bytes.go ToValidUTF8: the valid parts of s, and replacement for each invalid run. As strings.ToValidUTF8 of strings.yaml.
+  # bytes.go ToValidUTF8: the valid parts of s, and replacement for each invalid run. As strings.ToValidUTF8 above.
   - symbol: bytes.ToValidUTF8
     flows: [{from: arg0, to: result}, {from: arg1, to: result}]
     origin: human
@@ -350,7 +350,7 @@ propagators:
     flows: [{from: arg0, to: result}]
     origin: human
     rationale: "wraps r (arg0)"
-  # go1.27.5 src/io/ioutil/tempfile.go TempFile: os.CreateTemp(dir, pattern). As os.CreateTemp of os.yaml (the error only).
+  # go1.27.5 src/io/ioutil/tempfile.go TempFile: os.CreateTemp(dir, pattern). The errors are *PathError holding the directory and the pattern, so the arguments go to the error only.
   - symbol: io/ioutil.TempFile
     flows: [{from: arg0, to: result1}, {from: arg1, to: result1}]
     origin: human
@@ -535,7 +535,7 @@ propagators:
     rationale: "the encoding of val (arg0)"
   # go1.27.5 src/encoding/asn1/asn1.go Unmarshal: UnmarshalWithParams(b, val, ""); parseField writes into *val, rest is b[offset:].
   # The errors can hold the input: parseUTCTime / parseGeneralizedTime use fmt.Errorf("... given %q ...", s) with s from b.
-  # As encoding/xml.Unmarshal of encoding-xml.yaml (arg0 to arg1 and to the error), plus rest.
+  # As encoding/xml.Unmarshal above (arg0 to arg1 and to the error), plus rest.
   - symbol: encoding/asn1.Unmarshal
     flows: [{from: arg0, to: arg1}, {from: arg0, to: result0}, {from: arg0, to: result1}]
     origin: human
