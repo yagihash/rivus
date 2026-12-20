@@ -47,7 +47,7 @@ want '[]' README.md extractor/dart/README.md
 c=$(printf 'scripts/bench/baselines/flow/dart.json\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')
 [ "$c" = '[{"lang":"dart","flow":true,"small":true,"std":true,"dirs":""}]' ] || die "groups: $c"
 c=$(printf 'scripts/bench/baselines/flow/dart.json\nscripts/ci/combo-dirs.sh\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')
-case "$c" in *'"dirs":"arg"},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"dyn ret nest"},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"xmod async try"}'*) ;; *) die "groups with combos: $c" ;; esac
+case "$c" in *'"dirs":""},{"lang":"dart","flow":false,"small":false,"std":false,"dirs":"arg ret nest dyn xmod async try"}'*) ;; *) die "groups with combos: $c" ;; esac
 [ "$(printf 'README.md\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')" = '[]' ] || die "groups of no language"
 # bench_flow_default: false in a pull request unless it changes that measurement; always true for --all and for an empty list
 fd() { printf '%s\n' "$@" | scripts/ci/bench-langs.sh | sed -n 's/^bench_flow_default=//p'; }
@@ -121,7 +121,7 @@ done
 [ "$(ky bench_combos extractor/other/a.x)" = false ] || die "no language, but the combos run"
 c=$(printf 'extractor/dart/lib/a.dart\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')
 case "$c" in *'"lang":"go"'* | *'"lang":"rust"'*) die "a Dart file ran another language: $c" ;; esac
-case "$c" in *'"lang":"dart"'*'"dirs":"arg"'*) ;; *) die "a Dart file did not run the Dart combos: $c" ;; esac
+case "$c" in *'"lang":"dart"'*'"dirs":"arg ret nest dyn xmod async try"'*) ;; *) die "a Dart file did not run the Dart combos: $c" ;; esac
 # without the combos a job of the groups keeps flow, small and std, and a job of combos only is dropped
 c=$(printf 'scripts/bench/baselines/flow/go.json\nscripts/bench/baselines/flow/dart.json\ninternal/taint/x_test.go\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')
 case "$c" in *'"dirs":"a'* | *'"dirs":"d'* | *'"dirs":"r'* | *'"dirs":"x'* | *'"dirs":"n'*) die "a pull request without combos has directions: $c" ;; esac
