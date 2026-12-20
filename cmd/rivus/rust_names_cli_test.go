@@ -26,10 +26,11 @@ func TestRustReexportedTypeRuleThroughAnalyzeLang(t *testing.T) {
 	write(t, filepath.Join(dir, "Cargo.lock"), "version = 3\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\ndependencies = [\"lib1\"]\n\n[[package]]\nname = \"lib1\"\nversion = \"0.1.0\"\n")
 	rules := filepath.Join(t.TempDir(), "rules.yaml")
 	write(t, rules, "ruleset: rivus/rust-names@1\n\nsources:\n  - kind: param_type\n    type: \"&lib1::Req2\"\n    labels: [user_input]\n\nsinks:\n  - symbol: std::fs::File::open\n    args: [0]\n    category: path_traversal\n    accepts: [user_input]\n")
-	args := []string{"analyze", "-lang", "rust", "-C", dir, "-rules", rules, "-no-builtin-sources-sinks", "-no-project-rules", "-yes", "-rust-extractor", bin, "./..."}
+	args := []string{"analyze", "-lang", "rust", "-C", dir, "-rules", rules, "-no-builtin-sources-sinks", "-no-project-rules", "-yes", "-rust-extractor", bin}
 	if runtime.GOOS != "darwin" {
 		args = append(args, "-unsafe-host-exec")
 	}
+	args = append(args, "./...")
 	cmd := exec.Command(binary, args...)
 	cmd.Env = append(os.Environ(), "RIVUS_RUST_EXTRACTOR="+bin)
 	var stderr strings.Builder
