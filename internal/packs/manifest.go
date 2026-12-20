@@ -24,6 +24,8 @@ type Manifest struct {
 	Wide map[string]map[string]bool
 	// Unread are the manifest files, `use` paths and workspace members that could not be read or that leave the directory.
 	Unread []Unread
+	// Replaced are the modules that go.work replaces (the build then reads other code than the version it names).
+	Replaced []string
 }
 
 func (m *Manifest) add(set *map[string]map[string]bool, lang, name string) {
@@ -56,6 +58,7 @@ func (m *Manifest) readGo(d *Deps, dir string, build *GoBuild) {
 		}
 	}
 	m.readGoMod(d, dir, "go.mod")
+	m.Replaced = workReplaced(d, dir)
 	for _, mod := range workModules(d, dir) {
 		m.readGoMod(d, dir, filepath.Join(mod, "go.mod"))
 	}
@@ -92,15 +95,45 @@ func workModules(d *Deps, dir string) []string {
 		if filepath.IsAbs(p) {
 			rel, ok := relInside(dir, p)
 			if !ok {
-				d.unread(model.LangGo, printable(written), reasonOutside)
+				d.unread(model.LangGo, written, reasonOutside)
 				continue
 			}
 			p = rel
 		} else if _, ok := relInside(dir, filepath.Join(dir, p)); !ok {
-			d.unread(model.LangGo, printable(written), reasonOutside)
+			d.unread(model.LangGo, written, reasonOutside)
 			continue
 		}
 		out = append(out, p)
+	}
+	return out
+}
+
+// workReplaced lists the module paths that dir/go.work replaces (`replace m => ...`, `replace m v => ...`, and the block form).
+func workReplaced(d *Deps, dir string) []string {
+	b, found := d.readFile(model.LangGo, dir, "go.work")
+	if !found || b == nil {
+		return nil
+	}
+	var out []string
+	inBlock := false
+	for _, line := range strings.Split(string(b), "\n") {
+		code, _, _ := strings.Cut(line, "//")
+		code = strings.TrimSpace(code)
+		switch {
+		case inBlock && code == ")":
+			inBlock = false
+			continue
+		case !inBlock && code == "replace (":
+			inBlock = true
+			continue
+		case !inBlock && strings.HasPrefix(code, "replace "):
+			code = strings.TrimSpace(strings.TrimPrefix(code, "replace"))
+		case !inBlock:
+			continue
+		}
+		if f := strings.Fields(code); len(f) > 0 && !strings.Contains(code, "(") {
+			out = append(out, strings.Trim(f[0], `"`))
+		}
 	}
 	return out
 }
@@ -243,7 +276,7 @@ func memberDirs(d *Deps, root, pattern string) []string {
 		parent := filepath.Dir(pattern)
 		prel, ok := inside(parent)
 		if !ok {
-			d.unread(model.LangRust, printable(written), reasonOutside)
+			d.unread(model.LangRust, written, reasonOutside)
 			return nil
 		}
 		entries, err := os.ReadDir(filepath.Join(root, prel))
@@ -262,14 +295,14 @@ func memberDirs(d *Deps, root, pattern string) []string {
 			if rel, ok := relInside(root, child); ok {
 				out = append(out, rel)
 			} else {
-				d.unread(model.LangRust, printable(filepath.Join(prel, e.Name())), reasonOutside)
+				d.unread(model.LangRust, filepath.Join(prel, e.Name()), reasonOutside)
 			}
 		}
 		return out
 	}
 	rel, ok := inside(pattern)
 	if !ok {
-		d.unread(model.LangRust, printable(written), reasonOutside)
+		d.unread(model.LangRust, written, reasonOutside)
 		return nil
 	}
 	return []string{rel}

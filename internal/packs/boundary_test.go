@@ -3,6 +3,7 @@ package packs
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -116,5 +117,46 @@ func TestGoWorkUseThroughSymlinkedRoot(t *testing.T) {
 	m = ReadManifest(real, nil)
 	if !m.Direct["go"]["github.com/gin-gonic/gin"] || len(m.Unread) != 0 {
 		t.Fatalf("direct %v unread %+v", m.Direct, m.Unread)
+	}
+}
+
+// A member directory that a glob yields, with a control character in its name, is noted by readFile without it.
+func TestUnreadMemberNameIsPrintable(t *testing.T) {
+	d := t.TempDir()
+	write(t, d, "Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n")
+	// Cargo.toml of the member is a directory: not a regular file
+	if err := os.MkdirAll(filepath.Join(d, "crates", "ev\x1b[31mil", "Cargo.toml"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m := ReadManifest(d, nil)
+	want := Unread{Lang: "rust", File: filepath.Join("crates", "ev[31mil", "Cargo.toml"), Reason: reasonNotRegular}
+	if len(m.Unread) != 1 || m.Unread[0] != want {
+		t.Fatalf("%+v", m.Unread)
+	}
+}
+
+// unread drops control characters of a name.
+func TestUnreadDropsControlCharacters(t *testing.T) {
+	d := &Deps{}
+	d.unread("go", "a\x1b[2Jb\n", reasonInvalid)
+	if got := d.Unread[0].File; got != "a[2Jb" {
+		t.Fatalf("%q", got)
+	}
+}
+
+// go.work replace of a module of a loaded pack is said in deps_unread; one of another module is not.
+func TestGoWorkReplaceOfPackModule(t *testing.T) {
+	dir := readDirs(t, map[string]string{
+		"go.work":    "go 1.21\n\nuse ./app\n\nreplace github.com/gin-gonic/gin => ./gin\n\nreplace (\n\texample.com/other v1.0.0 => ../o\n)\n",
+		"app/go.mod": "module example.com/app\n",
+	})
+	sel, err := Select(testPacks(t), Request{Auto: true, Manifest: ReadManifest(dir, nil),
+		Libraries: &Deps{ByLang: map[string]map[string][]string{"go": {"github.com/gin-gonic/gin": {"v1.9.1"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Unread{{Lang: "go", File: "github.com/gin-gonic/gin", Reason: reasonReplaced}}
+	if !reflect.DeepEqual(sel.Summary.DepsUnread, want) {
+		t.Fatalf("%+v", sel.Summary.DepsUnread)
 	}
 }

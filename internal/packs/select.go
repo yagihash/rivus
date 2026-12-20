@@ -178,6 +178,7 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 			}
 		}
 		sum.Loaded = append(sum.Loaded, l)
+		sum.DepsUnread = mergeUnread(sum.DepsUnread, &Manifest{Unread: replacedOf(p, req.Manifest)})
 		sel.Sets = append(sel.Sets, p.RuleSet)
 	}
 	// A lock file that is not there changes what a run says only when a pack of the language was loaded (its version is then not known).
@@ -330,4 +331,21 @@ func notLoadedOf(p *Pack, req Request, excluded bool, uses []Use) *NotLoaded {
 		return nil
 	}
 	return n
+}
+
+// replacedOf notes the modules of the pack that go.work replaces: the version that the build names is then not the code that runs.
+func replacedOf(p *Pack, m *Manifest) []Unread {
+	if m == nil || p.Pack.Lang != model.LangGo {
+		return nil
+	}
+	var out []Unread
+	for _, mod := range m.Replaced {
+		for _, want := range p.Pack.Dependencies {
+			if model.MatchMajor(want, mod) {
+				out = append(out, Unread{Lang: model.LangGo, File: printable(mod), Reason: reasonReplaced})
+				break
+			}
+		}
+	}
+	return out
 }
