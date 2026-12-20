@@ -1,0 +1,37 @@
+package main
+
+import (
+	"fmt"
+
+	"github.com/yagihash/rivus/internal/graphdb"
+	"github.com/yagihash/rivus/internal/report"
+	"github.com/yagihash/rivus/internal/sites"
+)
+
+// reportFromDB makes the report that a query needs out of the taint layer of a graph file: the findings and the uncertainties,
+// the state of the run (whether it finished, the revision, the stats) and the sites. It holds what the answer of "query" is
+// made of, and nothing else of a report.
+func reportFromDB(path string) (*report.Report, error) {
+	d, err := graphdb.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer d.Close()
+	if !d.HasFindings() {
+		return nil, fmt.Errorf("%s holds no findings: write it with `rivus index -flow` or `rivus analyze -db`", path)
+	}
+	fs, err := d.ReadFindings()
+	if err != nil {
+		return nil, err
+	}
+	refs, err := d.SiteRefs()
+	if err != nil {
+		return nil, err
+	}
+	rep := &report.Report{SchemaVersion: report.SchemaVersion, Target: fs.Run.Target, Findings: fs.Findings, Uncertainties: fs.Uncertainties, Stats: fs.Run.Stats}
+	rep.Summary.Incomplete, rep.Summary.IncompleteReasons = fs.Run.Incomplete, fs.Run.IncompleteReasons
+	for _, r := range refs {
+		rep.Sites = append(rep.Sites, &sites.Site{ID: r.ID, Role: r.Role, Func: r.Func, Symbol: r.Symbol, Position: r.Position, Snippet: r.Snippet, Fingerprint: r.Fingerprint})
+	}
+	return rep, nil
+}
