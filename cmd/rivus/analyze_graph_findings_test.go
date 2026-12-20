@@ -13,7 +13,7 @@ import (
 
 // checkFindingsInGraph runs analyze -graph and compares what the file holds with the report of the same run, read from stdout: the
 // findings (as JSON, whole), the uncertainties, and the state of the run. It reads nothing but the report and the graph file.
-func checkFindingsInGraph(t *testing.T, dir string, args ...string) {
+func checkFindingsInGraph(t *testing.T, dir string, args ...string) *report.Report {
 	t.Helper()
 	db := filepath.Join(t.TempDir(), "g.db")
 	out := runIn(t, binary, dir, nil, append([]string{"analyze", "-graph", db}, args...)...)
@@ -54,6 +54,7 @@ func checkFindingsInGraph(t *testing.T, dir string, args ...string) {
 	if asJSON(t, got) != asJSON(t, again) {
 		t.Error("a second WriteFindings changed the rows")
 	}
+	return &rep
 }
 
 func TestFindingsInGraphGo(t *testing.T) {
@@ -74,6 +75,35 @@ func h(w http.ResponseWriter, r *http.Request) {
 func main() { http.HandleFunc("/", h); http.ListenAndServe(":0", nil) }
 `)
 	checkFindingsInGraph(t, dir, "./...")
+}
+
+// A sink that several handlers reach has other sources: they come back from the file too.
+func TestFindingsInGraphOtherSources(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "go.mod"), "module example.com/c\n\ngo 1.21\n")
+	write(t, filepath.Join(dir, "main.go"), `package main
+
+import (
+	"net/http"
+	"os/exec"
+)
+
+func run(c string) { exec.Command("sh", "-c", c).Run() }
+
+func a(w http.ResponseWriter, r *http.Request) { run(r.URL.Query().Get("a")) }
+func b(w http.ResponseWriter, r *http.Request) { run(r.URL.Query().Get("b")) }
+func c(w http.ResponseWriter, r *http.Request) { run(r.FormValue("c")) }
+
+func main() { http.HandleFunc("/a", a); http.HandleFunc("/b", b); http.HandleFunc("/c", c); http.ListenAndServe(":0", nil) }
+`)
+	rep := checkFindingsInGraph(t, dir, "./...")
+	for _, f := range rep.Findings {
+		if len(f.OtherSources) > 0 {
+			return
+		}
+	}
+	t.Error("no finding of the fixture has other sources: the test compares nothing of them")
 }
 
 func TestFindingsInGraphDart(t *testing.T) {

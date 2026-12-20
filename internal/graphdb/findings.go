@@ -70,7 +70,7 @@ func WriteFindings(path string, f *Findings) error {
 		return err
 	}
 	defer tx.Rollback()
-	for _, t := range []string{"finding_steps", "finding_paths", "finding_lists", "finding_fingerprints", "uncertainties", "findings", "run_incomplete_reasons", "runs"} {
+	for _, t := range []string{"finding_other_source_vars", "finding_other_sources", "finding_steps", "finding_paths", "finding_lists", "finding_fingerprints", "uncertainties", "findings", "run_incomplete_reasons", "runs"} {
 		if _, err := tx.Exec("DELETE FROM " + t); err != nil {
 			return err
 		}
@@ -162,6 +162,17 @@ func (w *findingWriter) finding(seq int, fd *taint.Finding) error {
 	for name, hash := range fd.Fingerprint {
 		if _, err := w.tx.Exec(`INSERT INTO finding_fingerprints(finding_id,name,hash) VALUES(?,?,?)`, fd.ID, name, hash); err != nil {
 			return err
+		}
+	}
+	for i, o := range fd.OtherSources {
+		if _, err := w.tx.Exec(`INSERT INTO finding_other_sources(finding_id,seq,site_id,path_steps,uncertainties,dispatch_widened,dispatch_candidates,reachability) VALUES(?,?,?,?,?,?,?,?)`,
+			fd.ID, i, o.ID, o.PathSteps, o.Uncertainties, o.DispatchWidened, o.DispatchCandidates, o.Reachability); err != nil {
+			return err
+		}
+		for n, v := range o.ViaSharedState {
+			if _, err := w.tx.Exec(`INSERT INTO finding_other_source_vars(finding_id,seq,n,name) VALUES(?,?,?,?)`, fd.ID, i, n, v); err != nil {
+				return err
+			}
 		}
 	}
 	for pi := range fd.Paths {
@@ -265,6 +276,9 @@ func (d *DB) ReadFindings() (*Findings, error) {
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := d.readSites(out.Findings); err != nil {
 		return nil, err
 	}
 	if err := d.readLists(byID); err != nil {
@@ -421,4 +435,125 @@ func (d *DB) readRun() (Run, error) {
 		r.IncompleteReasons = append(r.IncompleteReasons, s)
 	}
 	return r, rows.Err()
+}
+
+// RoleRef is a site as a finding names it, with its role (source or sink).
+type RoleRef struct {
+	Role string
+	taint.SiteRef
+}
+
+// SiteRefs lists the sites in the order of their IDs, each as a finding names it.
+func (d *DB) SiteRefs() ([]RoleRef, error) {
+	rows, err := d.db.Query(`SELECT s.id, s.role, s.symbol, s.func_name, coalesce(f.path,''), s.line, s.col, s.offset, s.snippet
+		FROM sites s LEFT JOIN files f ON f.id = s.file_id ORDER BY s.id`)
+	if err != nil {
+		return nil, err
+	}
+	var out []RoleRef
+	idx := map[string]int{}
+	for rows.Next() {
+		var r RoleRef
+		p := &r.Position
+		if err := rows.Scan(&r.ID, &r.Role, &r.Symbol, &r.Func, &p.File, &p.Line, &p.Column, &p.Offset, &r.Snippet); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		idx[r.ID] = len(out)
+		out = append(out, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	fp, err := d.db.Query(`SELECT site_id, name, hash FROM site_fingerprints`)
+	if err != nil {
+		return nil, err
+	}
+	defer fp.Close()
+	for fp.Next() {
+		var id, name, hash string
+		if err := fp.Scan(&id, &name, &hash); err != nil {
+			return nil, err
+		}
+		r := &out[idx[id]]
+		if r.Fingerprint == nil {
+			r.Fingerprint = map[string]string{}
+		}
+		r.Fingerprint[name] = hash
+	}
+	return out, fp.Err()
+}
+
+// readSites fills the source, the sink and the other sources of the findings from the sites they name.
+func (d *DB) readSites(fs []*taint.Finding) error {
+	all, err := d.SiteRefs()
+	if err != nil {
+		return err
+	}
+	byID := make(map[string]taint.SiteRef, len(all))
+	for _, r := range all {
+		byID[r.ID] = r.SiteRef
+	}
+	site := func(finding, id string) (taint.SiteRef, error) {
+		r, ok := byID[id]
+		if !ok {
+			return r, fmt.Errorf("%s: the finding %s names the site %s, which the file does not hold", d.Path, finding, id)
+		}
+		return r, nil
+	}
+	for _, f := range fs {
+		if f.Source, err = site(f.ID, f.Source.ID); err != nil {
+			return err
+		}
+		if f.Sink, err = site(f.ID, f.Sink.ID); err != nil {
+			return err
+		}
+	}
+	rows, err := d.db.Query(`SELECT finding_id, seq, site_id, path_steps, uncertainties, dispatch_widened, dispatch_candidates, reachability
+		FROM finding_other_sources ORDER BY finding_id, seq`)
+	if err != nil {
+		return err
+	}
+	type key struct {
+		id  string
+		seq int
+	}
+	byFinding := map[string]*taint.Finding{}
+	for _, f := range fs {
+		byFinding[f.ID] = f
+	}
+	for rows.Next() {
+		var k key
+		var o taint.OtherSource
+		if err := rows.Scan(&k.id, &k.seq, &o.ID, &o.PathSteps, &o.Uncertainties, &o.DispatchWidened, &o.DispatchCandidates, &o.Reachability); err != nil {
+			rows.Close()
+			return err
+		}
+		if o.SiteRef, err = site(k.id, o.ID); err != nil {
+			rows.Close()
+			return err
+		}
+		o.Snippet = ""
+		f := byFinding[k.id]
+		f.OtherSources = append(f.OtherSources, o)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	vars, err := d.db.Query(`SELECT finding_id, seq, name FROM finding_other_source_vars ORDER BY finding_id, seq, n`)
+	if err != nil {
+		return err
+	}
+	defer vars.Close()
+	for vars.Next() {
+		var k key
+		var name string
+		if err := vars.Scan(&k.id, &k.seq, &name); err != nil {
+			return err
+		}
+		byFinding[k.id].OtherSources[k.seq].ViaSharedState = append(byFinding[k.id].OtherSources[k.seq].ViaSharedState, name)
+	}
+	return vars.Err()
 }

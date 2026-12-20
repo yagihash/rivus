@@ -257,7 +257,7 @@ func write(path string, in *Input) (*Counts, error) {
 		{&w.insCall, `INSERT INTO callsites(func_id,file_id,line,col,offset,kind,callee,ncand,is_go,implicit_unknown) VALUES(?,?,?,?,?,?,?,?,?,?)`},
 		{&w.insEdge, `INSERT INTO edges(callsite_id,from_func,to_func,kind,ncand,layer,basis,basis_ref) VALUES(?,?,?,?,?,?,?,?)`},
 		{&w.insRef, `INSERT INTO refs(owner_func,file_id,line,col,offset,target_func,via_callee,kind) VALUES(?,?,?,?,?,?,?,?)`},
-		{&w.insSite, `INSERT INTO sites(id,role,kind,func_id,symbol,category,labels,file_id,line,col,offset,callsite_id,callee) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`},
+		{&w.insSite, `INSERT INTO sites(id,role,kind,func_id,symbol,category,labels,file_id,line,col,offset,callsite_id,callee,func_name,snippet) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`},
 	} {
 		if *p.dst, err = tx.Prepare(p.q); err != nil {
 			return nil, err
@@ -735,8 +735,15 @@ func (w *writer) site(s *sites.Site, callAt map[callKey]int64) error {
 	if s.Category != "" {
 		cat = s.Category
 	}
-	_, err = w.insSite.Exec(s.ID, s.Role, s.Kind, nullInt(fid), s.Symbol, cat, labels, nullInt(file), s.Position.Line, s.Position.Column, s.Position.Offset, cs, callee)
-	return err
+	if _, err = w.insSite.Exec(s.ID, s.Role, s.Kind, nullInt(fid), s.Symbol, cat, labels, nullInt(file), s.Position.Line, s.Position.Column, s.Position.Offset, cs, callee, s.Func, s.Snippet); err != nil {
+		return err
+	}
+	for name, hash := range s.Fingerprint {
+		if _, err := w.tx.Exec(`INSERT INTO site_fingerprints(site_id,name,hash) VALUES(?,?,?)`, s.ID, name, hash); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func writeMeta(tx *sql.Tx, in *Input, c *Counts, w *writer) error {
