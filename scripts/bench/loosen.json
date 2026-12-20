@@ -42,5 +42,249 @@
     "to": 28,
     "pr": 1629,
     "reason": "緩めではなく、見えるようになった分: エンジンが前からたどっていた呼び先(文脈ごとの呼び先、事例 3)がグラフに辺として出るようになった。ユーザーが 2026-12-19 に B で受け入れた。cell の作りの直しは 00971-ruby-trout で取り戻す、#1629"
+  },
+  {
+    "file": "calls/go.json",
+    "lang": "go",
+    "metric": "extra",
+    "from": 0,
+    "to": 1,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、rivus-bench の calls の 1 行)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "calls/go.json",
+    "lang": "go",
+    "metric": "extra_context",
+    "from": 0,
+    "to": 1,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、rivus-bench の calls の 1 行)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "combos/go.json",
+    "lang": "go",
+    "side": "calls",
+    "metric": "extra",
+    "from": 0,
+    "to": 72,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、combos の carrier 関数が返す・渡す closure)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "combos/go-async.json",
+    "lang": "go:async",
+    "side": "calls",
+    "metric": "extra",
+    "from": 0,
+    "to": 36,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、combos の carrier 関数が返す・渡す closure)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "combos/go-dyn.json",
+    "lang": "go:dyn",
+    "side": "calls",
+    "metric": "extra",
+    "from": 0,
+    "to": 36,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、combos の carrier 関数が返す・渡す closure)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "combos/go-ret.json",
+    "lang": "go:ret",
+    "side": "calls",
+    "metric": "extra",
+    "from": 0,
+    "to": 36,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、combos の carrier 関数が返す・渡す closure)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "combos/go-xmod.json",
+    "lang": "go:xmod",
+    "side": "calls",
+    "metric": "extra",
+    "from": 0,
+    "to": 12,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、combos の carrier 関数が返す・渡す closure)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "docsearch",
+    "side": "calls",
+    "metric": "extra",
+    "from": 27,
+    "to": 34,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、method value 3 件・func literal 4 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "docsearch",
+    "side": "calls",
+    "metric": "extra_context",
+    "from": 0,
+    "to": 7,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、method value 3 件・func literal 4 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "eventbus",
+    "side": "calls",
+    "metric": "extra",
+    "from": 0,
+    "to": 3,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、func literal 3 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "eventbus",
+    "side": "calls",
+    "metric": "extra_context",
+    "from": 0,
+    "to": 3,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、func literal 3 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "eventloop",
+    "side": "calls",
+    "metric": "extra",
+    "from": 17,
+    "to": 26,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、method value 4 件・func literal 5 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "eventloop",
+    "side": "calls",
+    "metric": "extra_context",
+    "from": 0,
+    "to": 9,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、method value 4 件・func literal 5 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "memfs",
+    "side": "calls",
+    "metric": "extra",
+    "from": 52,
+    "to": 67,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、func literal 15 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "memfs",
+    "side": "calls",
+    "metric": "extra_context",
+    "from": 0,
+    "to": 15,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、func literal 15 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "pipeline",
+    "side": "calls",
+    "metric": "extra",
+    "from": 0,
+    "to": 3,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、func literal 3 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "pipeline",
+    "side": "calls",
+    "metric": "extra_context",
+    "from": 0,
+    "to": 3,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、func literal 3 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "plugins",
+    "side": "calls",
+    "metric": "extra",
+    "from": 0,
+    "to": 4,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、func literal 4 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "plugins",
+    "side": "calls",
+    "metric": "extra_context",
+    "from": 0,
+    "to": 4,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、func literal 4 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "repo",
+    "side": "calls",
+    "metric": "extra",
+    "from": 1,
+    "to": 2,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、func literal 1 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "repo",
+    "side": "calls",
+    "metric": "extra_context",
+    "from": 0,
+    "to": 1,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、func literal 1 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "router",
+    "side": "calls",
+    "metric": "extra",
+    "from": 22,
+    "to": 33,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、func literal 11 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
+  },
+  {
+    "file": "programs/go.json",
+    "lang": "go",
+    "program": "router",
+    "side": "calls",
+    "metric": "extra_context",
+    "from": 0,
+    "to": 11,
+    "pr": 1688,
+    "reason": "緩めではなく、見えるようになった分: エンジンが前から作った所で適用していた closure(assumed_call、func literal 11 件)が、グラフに流れの層の辺(context)として出るようになった。構造の層の extra(extra_structure)は増えていない。ユーザーが 2026-12-20 に A で受け入れた。取り戻しは 00976、#1688"
   }
 ]
