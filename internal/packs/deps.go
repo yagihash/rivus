@@ -63,6 +63,7 @@ const (
 	reasonNoLock     = "not found: the versions of the dependencies are not known"
 	reasonNotRegular = "is not a regular file"
 	reasonOutside    = "points outside the analysed directory (not read)"
+	reasonReplaced   = "is replaced in go.work: the version of the build may not be the code that is read"
 )
 
 func (d *Deps) add(lang, name, version string) {
@@ -80,8 +81,9 @@ func (d *Deps) add(lang, name, version string) {
 	d.ByLang[lang][name] = append(d.ByLang[lang][name], version)
 }
 
+// unread notes a file; its name comes from the project (a glob's directory, a path written in a manifest), so it is made printable here.
 func (d *Deps) unread(lang, file, reason string) {
-	d.Unread = append(d.Unread, Unread{Lang: lang, File: file, Reason: reason})
+	d.Unread = append(d.Unread, Unread{Lang: lang, File: printable(file), Reason: reason})
 }
 
 // GoBuild is what the Go build says of the modules of the program: the module of each package that is not the project's, and the
