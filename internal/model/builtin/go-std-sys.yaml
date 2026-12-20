@@ -286,7 +286,7 @@ propagators:
   - symbol: (*flag.FlagSet).Output
     pure: true
     origin: human
-    rationale: "a bool or a number"
+    rationale: "the writer for usage; nothing of the parsed values"
   # go1.27.5 src/flag/flag.go NArg: a number.
   - symbol: flag.NArg
     pure: true
@@ -550,7 +550,7 @@ propagators:
   - symbol: os.FindProcess
     pure: true
     origin: human
-    rationale: "a bool or a number"
+    rationale: "a *Process for pid (a number); nothing of a string or bytes flows"
 
   # --- path-filepath ---
   # go1.27.5 src/path/filepath/path.go Rel: the result is made of targpath (arg1) and of ".." for the parts of basepath (arg0)
@@ -611,7 +611,7 @@ propagators:
   - symbol: runtime.Caller
     pure: true
     origin: human
-    rationale: "no argument: nothing can flow"
+    rationale: "skip (arg0) is a number; pc, file and line come from the call stack of this program"
   # runtime/debug.go GOMAXPROCS: a number.
   - symbol: runtime.GOMAXPROCS
     pure: true
@@ -677,7 +677,7 @@ propagators:
   - symbol: (syscall.Signal).String
     pure: true
     origin: human
-    rationale: "a bool or a number"
+    rationale: "the name from a fixed table"
   # go1.27.5 src/syscall/syscall_bsd.go WaitStatus.Signal: a number.
   - symbol: (syscall.WaitStatus).Signal
     pure: true
