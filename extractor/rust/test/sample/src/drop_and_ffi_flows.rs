@@ -1,7 +1,6 @@
 use crate::{sink, source};
 
-// What a review of the extractor asked for (REVIEW-2026-11-19): flows that were
-// lost without a trace. Each case is a form that the other samples do not have.
+// Flows that were lost without a trace. Each case is a form that the other samples do not have.
 
 // --- RUST-1: the end of a scope calls Drop::drop ----------------------------
 
@@ -223,7 +222,7 @@ pub fn dep_drop() {
 }
 
 // --- #48: the definition's symbol is cleaned like the call's: a kind: param rule that names
-// `sample::review_flows::Api::handle` matches a method of `impl<T> Api<T>`
+// `sample::drop_and_ffi_flows::Api::handle` matches a method of `impl<T> Api<T>`
 
 pub struct Api<T>(pub T);
 

@@ -5,8 +5,8 @@ import 'package:path/path.dart' as p;
 import 'package:rivus_dart/extract.dart';
 import 'package:test/test.dart';
 
-// The follow-ups of the reviews of #818 (noSuchMethod), #837 (overrides of a field by a mixin), #821 (an extension type's
-// other constructor), #835 (the arguments of an enum constant) and #848 (an assert that is not reached, `p!`).
+// Declaration forms that lost a flow or an edge: noSuchMethod, overrides of a field by a mixin, an extension type's
+// other constructor, the arguments of an enum constant, and an assert that is not reached (`p!`).
 Future<List<Map<String, dynamic>>> _run(String source, {Map<String, String> more = const {}}) async {
   final dir = Directory.systemTemp.createTempSync('rivus-dart-followups');
   try {

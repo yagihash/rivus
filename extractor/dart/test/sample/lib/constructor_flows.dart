@@ -1,6 +1,6 @@
 import 'lib.dart';
 
-// What a review of the extractor asked for (REVIEW-2026-11-19): constructors.
+// Cases that lost a flow without a trace: constructors.
 
 // --- DART-2: a factory constructor makes what its body returns --------------
 

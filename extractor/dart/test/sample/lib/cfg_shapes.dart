@@ -1,7 +1,7 @@
 // The shapes of control flow that the Dart spike's tests (spike/dart-cfg, removed in #38) checked, kept
 // for the extractor itself: the finally block once for every way out of the try, and the operators that
 // are control flow. cmd/rivus/dart_test.go (TestDartExtractorControlFlowShapes) reads the IR of these.
-// No source or sink is here: the flows of these forms are in review_try.dart and syntax.dart.
+// No source or sink is here: the flows of these forms are in exception_flows.dart and syntax.dart.
 
 void fin() {}
 void work(Object? o) {}

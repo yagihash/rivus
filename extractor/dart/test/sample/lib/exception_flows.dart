@@ -1,6 +1,6 @@
 import 'lib.dart';
 
-// What a review of the extractor asked for (REVIEW-2026-11-19): exceptions.
+// Cases that lost a flow without a trace: exceptions.
 
 void mayThrow() {}
 

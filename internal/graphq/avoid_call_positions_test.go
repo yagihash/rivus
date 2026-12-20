@@ -7,7 +7,7 @@ import (
 	"github.com/yagihash/rivus/internal/graphq"
 )
 
-// G-9: --avoid-call that is moved to the call before the column says which call
+// --avoid-call that is moved to the call before the column says which call
 // it cut (the position, the callee), and that it was moved.
 func TestAvoidCallSaysWhatItResolvedTo(t *testing.T) {
 	e := build(t, []fnDef{
