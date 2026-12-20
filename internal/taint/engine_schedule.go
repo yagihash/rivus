@@ -32,6 +32,7 @@ func runLevel(level [][]*sg.Func, workers int, f func(scc []*sg.Func)) {
 func runParallel(n, workers int, f func(i int)) {
 	if workers <= 1 || n == 1 {
 		for i := 0; i < n; i++ {
+			jitter(i)
 			f(i)
 		}
 		return
@@ -50,6 +51,7 @@ func runParallel(n, workers int, f func(i int)) {
 				if i >= n {
 					return
 				}
+				jitter(i)
 				f(i)
 			}
 		}()

@@ -224,6 +224,8 @@ type Engine struct {
 	// degraded lists the functions whose analysis hit a limit, with which (the
 	// deg* bits). They are analysed once and then left alone.
 	degraded map[*sg.Func]uint8
+	// clockSkips are the functions whose second analysis (funcspec, resultseed) a clock stopped (noteClockSkip), under specMu.
+	clockSkips map[*sg.Func]uint8
 	// spent is the time each function has used so far.
 	spent map[*sg.Func]time.Duration
 	// addsTotal is the number of elements each function has put into its sets over all its analyses (the sum of

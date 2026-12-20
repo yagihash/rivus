@@ -318,6 +318,17 @@ func (e *Engine) Run() *Result {
 			st.BudgetExhausted++
 		}
 	}
+	// A function that only its second analysis was stopped by a clock is counted too; one the first stopped is counted once.
+	for fn, by := range e.clockSkips {
+		if e.degraded[fn]&(degFuncTimeout|degRunTimeout) != 0 {
+			continue
+		}
+		if by&degFuncTimeout != 0 {
+			st.FuncTimeouts++
+		} else {
+			st.RunTimeouts++
+		}
+	}
 	// What stopped on the clock depends on the load of the machine: the same run on a quieter
 	// one may find more.
 	st.LoadDependent = st.FuncTimeouts > 0 || st.RunTimeouts > 0 || st.TimedOut

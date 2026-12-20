@@ -11,7 +11,7 @@ func (s *state) trace(l Loc, e Elem) *rope {
 	if r, ok := s.traceMemo[key]; ok {
 		return r
 	}
-	r := s.traceUncached(l, e)
+	r, lead := s.traceUncached(l, e)
 	// The reason an element got into a cell never changes, so the steps do
 	// not; but an element that is not there yet has none to give.
 	if s.whyOf(key) != nil {
@@ -19,11 +19,25 @@ func (s *state) trace(l Loc, e Elem) *rope {
 			s.traceMemo = map[ref]*rope{}
 		}
 		s.traceMemo[key] = r
+		if lead != nil {
+			if s.leadMemo == nil {
+				s.leadMemo = map[ref]*rope{}
+			}
+			s.leadMemo[key] = lead
+		}
 	}
 	return r
 }
 
-func (s *state) traceUncached(l Loc, e Elem) *rope {
+// traceLead is the part of what trace gives that comes first and is not the work of the function: the steps of the function that
+// wrote a global variable the element was read from. It is a part of the rope of trace (nil when the element was not read from
+// a global variable). A caller that applies the summary puts it before its call: the writer ran before the call and not in it.
+func (s *state) traceLead(l Loc, e Elem) *rope {
+	s.trace(l, e)
+	return s.leadMemo[ref{l, e}]
+}
+
+func (s *state) traceUncached(l Loc, e Elem) (out, lead *rope) {
 	var chunks []*rope
 	seen := map[ref]bool{}
 	cur := ref{l, e}
@@ -40,6 +54,7 @@ func (s *state) traceUncached(l Loc, e Elem) *rope {
 			if g := cur.Loc.Root.V; g != nil && g.Kind == sg.KGlobal {
 				if ws := s.eng.globals.writerSteps(g, cur.Loc.Path, cur.E); ws != nil {
 					chunks = append(chunks, ws)
+					lead = ws
 				}
 			}
 			break
@@ -53,7 +68,6 @@ func (s *state) traceUncached(l Loc, e Elem) *rope {
 			cut = true // the walk back to the source stops here: what is before is not in the path
 		}
 	}
-	var out *rope
 	if cut {
 		n := newUncertainty(KindDepthLimit, "path_steps_omitted: the path was followed back for "+itoa(maxPathSteps)+
 			" reasons and no further; the steps before this one (up to the source) were left out", "")
@@ -62,7 +76,7 @@ func (s *state) traceUncached(l Loc, e Elem) *rope {
 	for i := len(chunks) - 1; i >= 0; i-- {
 		out = cat(out, chunks[i])
 	}
-	return out
+	return out, lead
 }
 
 // posKey names a position, for keys.
@@ -81,4 +95,14 @@ type guardAnswer struct {
 type cachedCollect struct {
 	ver   int
 	found []found
+}
+
+// stepsAfterLead is the steps of the element without its lead, and the lead (the steps of the writer of a global variable, which
+// ran before the call that applies the summary and are shown before it). The steps as they are, and no lead, when the lead is not
+// the first part of them (a summary that was joined with another keeps the steps of the shorter one).
+func (oe OutElem) stepsAfterLead() (steps, lead *rope) {
+	if rest, ok := oe.Steps.dropLead(oe.Lead); ok {
+		return rest, oe.Lead
+	}
+	return oe.Steps, nil
 }
