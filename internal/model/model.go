@@ -141,7 +141,7 @@ type Source struct {
 	// SiblingsFunc, with siblings, says which functions the siblings are added in: a pattern for the symbol of the function, where `*`
 	// is any run of characters (dart_frog: "*/routes/*#onRequest", the handler of a route and not a helper that is given the context
 	// and a constant). The context itself is a source in every function that takes it. Empty: every function.
-	SiblingsFunc string `yaml:"siblings_func"`
+	SiblingsFunc SymbolPattern `yaml:"siblings_func"`
 	// Out are the argument positions (receiver excluded) that a call_result
 	// source fills with the data, by writing through the pointer: the way a
 	// database read hands rows back (rows.Scan(&x), db.Find(&users)). The
