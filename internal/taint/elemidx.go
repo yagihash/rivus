@@ -255,6 +255,7 @@ func (s *state) collectIdx(l Loc, wild bool, paths []string, cm map[string]Set) 
 	var above []string
 	var rests []string
 	var out []found
+	n := 0 // the most elements the cells can give (a set's sorted slice has len(set) elements): the capacity of out
 	type at struct {
 		p   string
 		rel string
@@ -265,15 +266,21 @@ func (s *state) collectIdx(l Loc, wild bool, paths []string, cm map[string]Set) 
 		case relAbove:
 			above = append(above, p)
 			rests = append(rests, l.Path[lo:])
+			n += len(cm[p])
 		case relSame:
 			here = append(here, at{p, ""})
+			n += len(cm[p])
 		case relBelow:
 			rel := p[po:]
 			if wild {
 				rel = collapseIdx(rel)
 			}
 			here = append(here, at{p, rel})
+			n += len(cm[p])
 		}
+	}
+	if n > 0 {
+		out = make([]found, 0, n)
 	}
 	// the enclosing objects, outermost first
 	idx := make([]int, len(above))
