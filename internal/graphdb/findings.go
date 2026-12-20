@@ -70,7 +70,7 @@ func WriteFindings(path string, f *Findings) error {
 		return err
 	}
 	defer tx.Rollback()
-	for _, t := range []string{"uncertainty_candidates", "uncertainty_operands", "uncertainty_scc_packages", "uncertainties", "finding_other_source_vars", "finding_other_sources", "finding_steps", "finding_paths", "finding_lists", "finding_fingerprints", "findings", "run_incomplete_reasons", "runs"} {
+	for _, t := range []string{"uncertainty_candidates", "uncertainty_operands", "uncertainty_scc_packages", "uncertainties", "finding_models", "finding_shared_state", "finding_other_source_vars", "finding_other_sources", "finding_steps", "finding_paths", "finding_lists", "finding_fingerprints", "findings", "run_incomplete_reasons", "runs"} {
 		if _, err := tx.Exec("DELETE FROM " + t); err != nil {
 			return err
 		}
@@ -163,6 +163,9 @@ func (w *findingWriter) finding(seq int, fd *taint.Finding) error {
 			return err
 		}
 	}
+	if err := w.models(fd); err != nil {
+		return err
+	}
 	for i, o := range fd.OtherSources {
 		if _, err := w.tx.Exec(`INSERT INTO finding_other_sources(finding_id,seq,site_id,path_steps,uncertainties,dispatch_widened,dispatch_candidates,reachability) VALUES(?,?,?,?,?,?,?,?)`,
 			fd.ID, i, o.ID, o.PathSteps, o.Uncertainties, o.DispatchWidened, o.DispatchCandidates, o.Reachability); err != nil {
@@ -186,6 +189,11 @@ func (w *findingWriter) finding(seq int, fd *taint.Finding) error {
 			if _, err := w.tx.Exec(`INSERT INTO finding_steps(finding_id,path,seq,kind,func,file_id,line,col,descr,callsite_id,to_func,offset,snippet,flat) VALUES(?,?,?,?,?,?,?,?,?,NULL,NULL,?,?,?)`,
 				fd.ID, pi, seq, stepKind(s.Desc), s.Func, file, s.Position.Line, s.Position.Column, s.Desc, s.Position.Offset, s.Snippet, s.Flat); err != nil {
 				return err
+			}
+			if s.Model != nil {
+				if err := w.model(s.Model, fd.ID, scopeStep, pi, seq); err != nil {
+					return err
+				}
 			}
 			if err := w.notes(s.Notes, noteAt{place: placeStep, finding: fd.ID, path: pi, seq: seq}); err != nil {
 				return err
@@ -277,6 +285,9 @@ func (d *DB) ReadFindings() (*Findings, error) {
 		return nil, err
 	}
 	out.Uncertainties = own
+	if err := d.readModels(byID, stepNotes); err != nil {
+		return nil, err
+	}
 	if err := d.readPaths(byID, stepNotes); err != nil {
 		return nil, err
 	}
@@ -364,7 +375,7 @@ func (d *DB) readPaths(byID map[string]*taint.Finding, notes map[stepKey]*stepNo
 			st := taint.Step{Func: fn.String, Desc: desc.String, Snippet: snippet.String, Flat: flat.String,
 				Position: ir.Position{File: file.String, Line: int(line.Int64), Column: int(col.Int64), Offset: int(offset.Int64)}}
 			if n := notes[stepKey{k.id, k.path, int(seq.Int64)}]; n != nil {
-				st.Notes, st.ReferenceNotes = n.notes, n.reference
+				st.Notes, st.ReferenceNotes, st.Model = n.notes, n.reference, n.model
 			}
 			steps[k] = append(steps[k], st)
 		}
