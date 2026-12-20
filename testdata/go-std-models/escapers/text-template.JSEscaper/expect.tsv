@@ -1,0 +1,5 @@
+# target	text/template.JSEscaper
+# model	text-template
+# variant	nomodel	model
+effective-js-string	1	1
+ineffective-url	1	1

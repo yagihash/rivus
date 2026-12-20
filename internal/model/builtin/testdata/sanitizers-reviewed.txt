@@ -12,6 +12,10 @@
 html.EscapeString function sha256:69b15fd0e1e9e2e8 # xss: not claimed; a context_dependent_sanitizer note (text and a quoted attribute are safe, an unquoted attribute and a URL are not)
 html/template.HTMLEscapeString function sha256:73bfb23cc9d1cb25 # xss: the same as html.EscapeString
 html/template.JSEscapeString function sha256:e121cf2edd10112e # xss: not claimed; a note: it is for the inside of a JavaScript string only
+html/template.HTMLEscaper function sha256:956cadee92c481a1 # xss: the same as html.EscapeString (HTMLEscapeString of the arguments printed)
+text/template.HTMLEscapeString function sha256:1af2cd4c9472c452 # xss: the same as html.EscapeString
+text/template.HTMLEscaper function sha256:d06a093b118c3dc7 # xss: the same as html.EscapeString (HTMLEscapeString of the arguments printed)
+text/template.JSEscapeString function sha256:ddf074df970a4466 # xss: the same as html/template.JSEscapeString
 dart:core#Uri.encodeComponent static sha256:9897afd4b6236737 # neutralises nothing: it keeps ' .. and $(), and where the value lands (host, path, query) decides, so no category is claimed
 dart:core#Uri.encodeQueryComponent static sha256:98e1acaaed0f487d # neutralises nothing: same as encodeComponent
 dart:convert#HtmlEscape.convert class-method sha256:bd5ef14136d8ac8b # xss: not claimed; a note (text and a quoted attribute are safe, a URL is not); a subclass of HtmlEscape may override convert

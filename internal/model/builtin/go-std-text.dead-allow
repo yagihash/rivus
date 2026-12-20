@@ -82,7 +82,6 @@ strings.IndexRune | debt | the standard library: no cell of the zoo calls it yet
 strings.LastIndexByte | debt | the standard library: no cell of the zoo calls it yet
 strings.ToTitle | debt | the standard library: no cell of the zoo calls it yet
 strings.ToValidUTF8 | debt | the standard library: no cell of the zoo calls it yet
-text/template.JSEscapeString | debt | the standard library: no cell of the zoo calls it yet
 text/template.JSEscaper | debt | the standard library: no cell of the zoo calls it yet
 text/template.URLQueryEscaper | debt | the standard library: no cell of the zoo calls it yet
 unicode.Is | debt | the standard library: no cell of the zoo calls it yet
