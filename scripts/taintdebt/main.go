@@ -1,4 +1,4 @@
-// Command taintdebt counts the "debt" of the analysis core (internal/taint and internal/valuecalls) and prints it in a fixed order.
+// Command taintdebt counts the "debt" of the analysis core (internal/taint, internal/valuecalls, internal/graphdb and cmd/rivus) and prints it in a fixed order.
 // scripts/taint-debt.sh runs it and holds the definition of a special part; see the comment at the top of that script.
 package main
 
@@ -23,9 +23,23 @@ type fn struct {
 
 type konst struct{ name, where string }
 
+// pkgStat is what one package adds up to (its _test.go files are counted apart).
+type pkgStat struct {
+	dir                                      string
+	srcFiles, testFiles, srcLines, testLines int
+	fns                                      []fn
+	consts                                   []konst
+}
+
+// packages are the counted directories. The first two are the original scope: their sum keeps the first block of the output, so that a
+// day's report can be compared with the day before. The rest is added in the lines of "all packages".
+var packages = []string{"internal/taint", "internal/valuecalls", "internal/graphdb", "cmd/rivus"}
+
+const originalPackages = 2
+
 func main() {
 	root := flag.String("root", ".", "repository root")
-	special := flag.String("special", "", "comma-separated file names (without .go) of internal/taint that are special parts")
+	special := flag.String("special", "", "special parts, one per line: a file name of internal/taint (without .go), a path of a file, or path#declaration; (reason) may follow")
 	flag.Parse()
 	if err := run(*root, *special); err != nil {
 		fmt.Fprintln(os.Stderr, "taint-debt:", err)
@@ -34,69 +48,141 @@ func main() {
 }
 
 func run(root, special string) error {
-	var (
-		srcFiles, testFiles, srcLines, testLines int
-		fns                                      []fn
-		consts                                   []konst
-	)
-	have := map[string]bool{}
-	for _, pkg := range []string{"internal/taint", "internal/valuecalls"} {
-		dir := filepath.Join(root, pkg)
-		ents, err := os.ReadDir(dir)
+	stats := make([]*pkgStat, 0, len(packages))
+	for _, pkg := range packages {
+		st, err := scanPackage(root, pkg)
 		if err != nil {
 			return err
 		}
-		for _, e := range ents {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") {
-				continue
-			}
-			path := filepath.Join(dir, e.Name())
-			data, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			n := strings.Count(string(data), "\n")
-			if strings.HasSuffix(e.Name(), "_test.go") {
-				testFiles++
-				testLines += n
-				continue
-			}
-			srcFiles++
-			srcLines += n
-			if pkg == "internal/taint" {
-				have[strings.TrimSuffix(e.Name(), ".go")] = true
-			}
-			fset := token.NewFileSet()
-			f, err := parser.ParseFile(fset, path, data, 0)
-			if err != nil {
-				return err
-			}
-			rel := pkg + "/" + e.Name()
-			for _, d := range f.Decls {
-				switch d := d.(type) {
-				case *ast.FuncDecl:
-					name := d.Name.Name
-					if d.Recv != nil && len(d.Recv.List) == 1 {
-						name = recvName(d.Recv.List[0].Type) + "." + name
-					}
-					fns = append(fns, fn{name, rel, fset.Position(d.End()).Line - fset.Position(d.Pos()).Line + 1})
-				case *ast.GenDecl:
-					if d.Tok != token.CONST {
-						continue
-					}
-					for _, s := range d.Specs {
-						for _, id := range s.(*ast.ValueSpec).Names {
-							if strings.HasPrefix(id.Name, "max") {
-								consts = append(consts, konst{id.Name, fmt.Sprintf("%s:%d", rel, fset.Position(id.Pos()).Line)})
-							}
+		stats = append(stats, st)
+	}
+	sum := func(sts []*pkgStat) *pkgStat {
+		t := &pkgStat{}
+		for _, st := range sts {
+			t.srcFiles += st.srcFiles
+			t.testFiles += st.testFiles
+			t.srcLines += st.srcLines
+			t.testLines += st.testLines
+			t.fns = append(t.fns, st.fns...)
+			t.consts = append(t.consts, st.consts...)
+		}
+		return t
+	}
+
+	parts, err := parseParts(special)
+	if err != nil {
+		return err
+	}
+
+	printStat(sum(stats[:originalPackages]), "")
+	if err := printLoosen(root); err != nil {
+		return err
+	}
+	for _, st := range stats {
+		fmt.Printf("package %s:\n", st.dir)
+		printStat(st, "  ")
+	}
+	fmt.Printf("all packages (%s):\n", strings.Join(packages, ", "))
+	all := sum(stats)
+	printCounts(all, "  ")
+
+	fmt.Printf("special parts: %d\n", len(parts))
+	var missing []string
+	for _, p := range parts {
+		if msg := p.check(root); msg != "" {
+			fmt.Printf("  %s  (MISSING: %s; fix the list in scripts/taint-debt.sh)\n", p.spec, msg)
+			missing = append(missing, p.spec)
+			continue
+		}
+		if p.reason != "" {
+			fmt.Printf("  %s  (%s)\n", p.spec, p.reason)
+		} else {
+			fmt.Printf("  %s\n", p.spec)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("special part %s has no file or declaration", strings.Join(missing, ", "))
+	}
+	return nil
+}
+
+func scanPackage(root, pkg string) (*pkgStat, error) {
+	st := &pkgStat{dir: pkg}
+	dir := filepath.Join(root, pkg)
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range ents {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") {
+			continue
+		}
+		path := filepath.Join(dir, e.Name())
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		n := strings.Count(string(data), "\n")
+		if strings.HasSuffix(e.Name(), "_test.go") {
+			st.testFiles++
+			st.testLines += n
+			continue
+		}
+		st.srcFiles++
+		st.srcLines += n
+		fset := token.NewFileSet()
+		f, err := parser.ParseFile(fset, path, data, 0)
+		if err != nil {
+			return nil, err
+		}
+		rel := pkg + "/" + e.Name()
+		for _, d := range f.Decls {
+			switch d := d.(type) {
+			case *ast.FuncDecl:
+				name := d.Name.Name
+				if d.Recv != nil && len(d.Recv.List) == 1 {
+					name = recvName(d.Recv.List[0].Type) + "." + name
+				}
+				st.fns = append(st.fns, fn{name, rel, fset.Position(d.End()).Line - fset.Position(d.Pos()).Line + 1})
+			case *ast.GenDecl:
+				if d.Tok != token.CONST {
+					continue
+				}
+				for _, s := range d.Specs {
+					for _, id := range s.(*ast.ValueSpec).Names {
+						if strings.HasPrefix(id.Name, "max") {
+							st.consts = append(st.consts, konst{id.Name, fmt.Sprintf("%s:%d", rel, fset.Position(id.Pos()).Line)})
 						}
 					}
 				}
 			}
 		}
 	}
+	return st, nil
+}
+
+func printCounts(st *pkgStat, ind string) {
+	fmt.Printf("%sfiles (non-test): %d\n%slines (non-test): %d\n", ind, st.srcFiles, ind, st.srcLines)
+	fmt.Printf("%sfiles (test): %d\n%slines (test): %d\n", ind, st.testFiles, ind, st.testLines)
+	fmt.Printf("%sfunctions: %d\n", ind, len(st.fns))
+	var over100, over200 int
+	for _, f := range st.fns {
+		if f.lines > 100 {
+			over100++
+		}
+		if f.lines > 200 {
+			over200++
+		}
+	}
+	fmt.Printf("%sfunctions over 100 lines: %d\n", ind, over100)
+	fmt.Printf("%sfunctions over 200 lines: %d\n", ind, over200)
+	fmt.Printf("%slimit constants (max*): %d\n", ind, len(st.consts))
+}
+
+// printStat prints the counts with the functions over 100 and 200 lines and the max* constants.
+func printStat(st *pkgStat, ind string) {
 	var over100, over200 []fn
-	for _, f := range fns {
+	for _, f := range st.fns {
 		if f.lines > 100 {
 			over100 = append(over100, f)
 		}
@@ -117,48 +203,99 @@ func run(root, special string) error {
 	}
 	byLines(over100)
 	byLines(over200)
+	consts := append([]konst(nil), st.consts...)
 	sort.Slice(consts, func(i, j int) bool { return consts[i].where < consts[j].where })
 
-	var parts []string
-	for _, p := range strings.Split(special, ",") {
-		if p != "" {
-			parts = append(parts, p)
-		}
-	}
-	sort.Strings(parts)
-
-	fmt.Printf("files (non-test): %d\nlines (non-test): %d\n", srcFiles, srcLines)
-	fmt.Printf("files (test): %d\nlines (test): %d\n", testFiles, testLines)
-	fmt.Printf("functions: %d\n", len(fns))
-	fmt.Printf("functions over 100 lines: %d\n", len(over100))
+	fmt.Printf("%sfiles (non-test): %d\n%slines (non-test): %d\n", ind, st.srcFiles, ind, st.srcLines)
+	fmt.Printf("%sfiles (test): %d\n%slines (test): %d\n", ind, st.testFiles, ind, st.testLines)
+	fmt.Printf("%sfunctions: %d\n", ind, len(st.fns))
+	fmt.Printf("%sfunctions over 100 lines: %d\n", ind, len(over100))
 	for _, f := range over100 {
-		fmt.Printf("  %4d  %s  %s\n", f.lines, f.name, f.file)
+		fmt.Printf("%s  %4d  %s  %s\n", ind, f.lines, f.name, f.file)
 	}
-	fmt.Printf("functions over 200 lines: %d\n", len(over200))
+	fmt.Printf("%sfunctions over 200 lines: %d\n", ind, len(over200))
 	for _, f := range over200 {
-		fmt.Printf("  %4d  %s  %s\n", f.lines, f.name, f.file)
+		fmt.Printf("%s  %4d  %s  %s\n", ind, f.lines, f.name, f.file)
 	}
-	fmt.Printf("limit constants (max*): %d\n", len(consts))
+	fmt.Printf("%slimit constants (max*): %d\n", ind, len(consts))
 	for _, c := range consts {
-		fmt.Printf("  %s  %s\n", c.name, c.where)
+		fmt.Printf("%s  %s  %s\n", ind, c.name, c.where)
 	}
-	if err := printLoosen(root); err != nil {
-		return err
-	}
-	fmt.Printf("special parts: %d\n", len(parts))
-	for _, p := range parts {
-		if !have[p] {
-			fmt.Printf("  %s  (MISSING: no internal/taint/%s.go; fix the list in scripts/taint-debt.sh)\n", p, p)
+}
+
+// part is one special part: a whole file (file) or one top-level declaration of a file (file#decl).
+type part struct {
+	spec, reason string
+	file, decl   string
+}
+
+// parseParts reads the list: one part per line, "spec" or "spec (reason)". A spec with no "/" is a file name of internal/taint.
+func parseParts(list string) ([]part, error) {
+	var parts []part
+	seen := map[string]bool{}
+	for _, line := range strings.Split(list, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
 			continue
 		}
-		fmt.Printf("  %s\n", p)
+		spec, reason, _ := strings.Cut(line, " (")
+		reason = strings.TrimSuffix(reason, ")")
+		spec = strings.TrimSpace(spec)
+		if seen[spec] {
+			return nil, fmt.Errorf("special part %s is listed twice", spec)
+		}
+		seen[spec] = true
+		file, decl, _ := strings.Cut(spec, "#")
+		if !strings.Contains(file, "/") {
+			file = "internal/taint/" + file
+		}
+		if !strings.HasSuffix(file, ".go") {
+			file += ".go"
+		}
+		parts = append(parts, part{spec: spec, reason: reason, file: file, decl: decl})
 	}
-	for _, p := range parts {
-		if !have[p] {
-			return fmt.Errorf("special part %s has no file", p)
+	sort.Slice(parts, func(i, j int) bool { return parts[i].spec < parts[j].spec })
+	return parts, nil
+}
+
+// check returns why the part is not there ("" when it is). A declaration is looked for in the syntax of the file, not in its text.
+func (p part) check(root string) string {
+	path := filepath.Join(root, p.file)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "no file " + p.file
+	}
+	if p.decl == "" {
+		return ""
+	}
+	f, err := parser.ParseFile(token.NewFileSet(), path, data, 0)
+	if err != nil {
+		return err.Error()
+	}
+	for _, d := range f.Decls {
+		switch d := d.(type) {
+		case *ast.FuncDecl:
+			if d.Recv == nil && d.Name.Name == p.decl {
+				return ""
+			}
+		case *ast.GenDecl:
+			for _, s := range d.Specs {
+				switch s := s.(type) {
+				case *ast.ValueSpec:
+					for _, id := range s.Names {
+						if id.Name == p.decl {
+							return ""
+						}
+					}
+				case *ast.TypeSpec:
+					if s.Name.Name == p.decl {
+						return ""
+					}
+				}
+			}
 		}
 	}
-	return nil
+	return fmt.Sprintf("no declaration %s in %s", p.decl, p.file)
 }
 
 func recvName(e ast.Expr) string {
