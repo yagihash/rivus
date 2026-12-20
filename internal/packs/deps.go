@@ -178,14 +178,17 @@ func LibrariesFrom(dir string, units []UnitUse, build *GoBuild) *Deps {
 	if len(rust) > 0 {
 		d.rustVersions(dir, rust)
 	}
-	sort.Slice(d.Unread, func(i, j int) bool {
-		a, b := d.Unread[i], d.Unread[j]
-		if a.Lang != b.Lang {
-			return a.Lang < b.Lang
-		}
-		return a.File < b.File
-	})
+	sortUnread(d.Unread)
 	return d
+}
+
+func sortUnread(u []Unread) {
+	sort.Slice(u, func(i, j int) bool {
+		if u[i].Lang != u[j].Lang {
+			return u[i].Lang < u[j].Lang
+		}
+		return u[i].File < u[j].File
+	})
 }
 
 // readFile reads a regular file under dir. found is false for a file that is not there; a file that cannot be read is noted.

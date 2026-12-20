@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"io"
-	"os"
 	"sort"
 	"strings"
 
@@ -71,12 +70,10 @@ func (c *categoryFlags) check(rules *model.Rules) error {
 		leftOut = leftOut || rs.SourcesSinksLeftOut
 	}
 	if !leftOut {
-		// The packs are embedded, so this fails only for a broken build; the check then knows fewer categories, which can turn a valid
-		// name into "unknown", so say why.
-		all, err := packs.AllSets()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "rivus: the categories of the shipped packs could not be read (%v): only the loaded rules' categories are known\n", err)
-		}
+		// The packs are embedded in the binary, so AllSets fails only for a broken build, and the packs' tests catch that. The error is
+		// not written to stderr here: a write of it into os.Stderr (a global) makes the summaries of every caller grow in the analysis
+		// of rivus by rivus. The known categories are then only the loaded rules'.
+		all, _ := packs.AllSets()
 		for _, rs := range all {
 			for _, s := range rs.Sinks {
 				known[s.Category] = true

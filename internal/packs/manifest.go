@@ -274,3 +274,23 @@ func memberDirs(d *Deps, root, pattern string) []string {
 	}
 	return []string{rel}
 }
+
+// mergeUnread is what Libraries could not read plus what the manifest could not (the ones that Libraries noted already are not
+// repeated), in the order of Libraries.
+func mergeUnread(read []Unread, m *Manifest) []Unread {
+	out := append([]Unread(nil), read...)
+	if m == nil {
+		return out
+	}
+	for _, u := range m.Unread {
+		dup := false
+		for _, o := range out {
+			dup = dup || o == u
+		}
+		if !dup {
+			out = append(out, u)
+		}
+	}
+	sortUnread(out)
+	return out
+}
