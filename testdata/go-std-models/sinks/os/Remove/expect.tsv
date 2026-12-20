@@ -1,0 +1,4 @@
+# target	os.Remove
+# category	path_traversal
+# variant	findings
+path	1

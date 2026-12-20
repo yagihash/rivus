@@ -1,0 +1,4 @@
+# target	net/http/httputil.NewSingleHostReverseProxy
+# category	ssrf
+# variant	findings
+target	1

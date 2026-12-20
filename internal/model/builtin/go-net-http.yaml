@@ -82,6 +82,25 @@ sinks:
   - symbol: net/http.NewRequest
     args: [1]
     category: ssrf
+  # go1.27.5 src/net/http/client.go (*Client).PostForm(url, data) = c.Post(url, ...); the form values are the body. As (*Client).Post.
+  - symbol: (*net/http.Client).PostForm
+    args: [0]
+    category: ssrf
+    origin: human
+    rationale: "the URL of the request; the form values are the body"
+  # go1.27.5 src/net/http/httputil/reverseproxy.go NewSingleHostReverseProxy: every request is sent to target (scheme, host, path prefix).
+  # The sending side (Client.Do, Transport.RoundTrip) stays a flow only, so a request that did not come from NewRequest is not a sink there.
+  - symbol: net/http/httputil.NewSingleHostReverseProxy
+    args: [0]
+    category: ssrf
+    origin: human
+    rationale: "the proxy sends every request to target"
+  # go1.27.5 src/net/http/httputil/reverseproxy.go (*ProxyRequest).SetURL: the outgoing request goes to target (scheme, host, path); Out.Host is set from it.
+  - symbol: (*net/http/httputil.ProxyRequest).SetURL
+    args: [0]
+    category: ssrf
+    origin: human
+    rationale: "the outgoing request is sent to target"
   - symbol: net/http.NewRequestWithContext
     args: [2]
     category: ssrf
@@ -138,3 +157,13 @@ sinks:
     category: xss
     when_arg_type: {arg: 0, types: [net/http.ResponseWriter]}
     unless_header_set: {<<: *non_html_header, recv: false, arg: 0}
+  # go1.27.5 src/net/http/fs.go serveContent: writes the content (arg4) to w; the Content-Type is the one already set, or mime.TypeByExtension of
+  # the name (arg2), or DetectContentType of the content, so a name that ends in .html (or HTML content) is served as text/html. The name is not written.
+  # Like the other writers, a constant non-HTML Content-Type set before is not a place for xss.
+  - symbol: net/http.ServeContent
+    args: [4]
+    accepts: [user_input]
+    category: xss
+    unless_header_set: {<<: *non_html_header, recv: false, arg: 0}
+    origin: human
+    rationale: "the content is written as the body, with a type that can be text/html"

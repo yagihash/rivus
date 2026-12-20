@@ -1,0 +1,9 @@
+# target	(*os.Root).Open
+# category	path_traversal
+# variant	findings
+open	0
+openfile	0
+create	0
+remove	0
+removeall	0
+rename	0

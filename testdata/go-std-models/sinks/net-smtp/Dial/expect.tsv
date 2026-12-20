@@ -1,0 +1,4 @@
+# target	net/smtp.Dial
+# category	ssrf
+# variant	findings
+address	1

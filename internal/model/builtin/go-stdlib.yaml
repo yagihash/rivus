@@ -479,6 +479,57 @@ sinks:
   - symbol: os.StartProcess
     args: [0, 1]
     category: command_injection
+  # go1.27.5 src/archive/zip/reader.go OpenReader: os.Open(name), Stat, and reads the central directory of the file. It opens and reads the file named.
+  - symbol: archive/zip.OpenReader
+    args: [0]
+    category: path_traversal
+    origin: human
+    rationale: "the name of the file opened and read"
+  # go1.27.5 src/path/filepath/match.go Glob: os.Stat of the pattern without a meta character, else os.Open and Readdirnames of the directory part of the pattern
+  # (cleanGlobPath). The pattern names the directory that is listed, as os.ReadDir.
+  - symbol: path/filepath.Glob
+    args: [0]
+    category: path_traversal
+    origin: human
+    rationale: "the pattern names the directory that is read"
+  # Connections: the address that the caller names can be an internal host or port. Only the address is a sink; the network (tcp, udp, unix) is not
+  # (a chosen network does not choose the host). A method's args do not count the receiver; DialContext has the context first.
+  # go1.27.5 src/net/dial.go Dial: var d Dialer; d.Dial(network, address).
+  - symbol: net.Dial
+    args: [1]
+    category: ssrf
+    origin: human
+    rationale: "the address connected to (arg1); the network is not a sink"
+  # go1.27.5 src/net/dial.go DialTimeout: d := Dialer{Timeout: timeout}; d.Dial(network, address).
+  - symbol: net.DialTimeout
+    args: [1]
+    category: ssrf
+    origin: human
+    rationale: "the address connected to (arg1); the network is not a sink"
+  # go1.27.5 src/net/dial.go (*Dialer).Dial: d.DialContext(context.Background(), network, address).
+  - symbol: (*net.Dialer).Dial
+    args: [1]
+    category: ssrf
+    origin: human
+    rationale: "the address connected to (arg1); the network is not a sink"
+  # go1.27.5 src/net/dial.go (*Dialer).DialContext(ctx, network, address): the address is arg2.
+  - symbol: (*net.Dialer).DialContext
+    args: [2]
+    category: ssrf
+    origin: human
+    rationale: "the address connected to (arg2); ctx and the network are not sinks"
+  # go1.27.5 src/crypto/tls/tls.go Dial: DialWithDialer(new(net.Dialer), network, addr, config), which dials addr.
+  - symbol: crypto/tls.Dial
+    args: [1]
+    category: ssrf
+    origin: human
+    rationale: "the address connected to (arg1); the network and the config are not sinks"
+  # go1.27.5 src/net/smtp/smtp.go Dial: net.Dial("tcp", addr).
+  - symbol: net/smtp.Dial
+    args: [0]
+    category: ssrf
+    origin: human
+    rationale: "the address connected to"
   # io/ioutil: the same operations (deprecated, and still everywhere)
   - symbol: io/ioutil.ReadFile
     args: [0]

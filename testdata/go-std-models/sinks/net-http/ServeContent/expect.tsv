@@ -1,0 +1,6 @@
+# target	net/http.ServeContent
+# category	xss
+# variant	findings
+content	1
+name	0
+header	0
