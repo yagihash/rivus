@@ -31,7 +31,7 @@ func TestAvoidCallSaysWhatItResolvedTo(t *testing.T) {
 	}
 }
 
-// G-10: the calls at one place (a desugared "a()?") are all cut, and their number is said.
+// the calls at one place (a desugared "a()?") are all cut, and their number is said.
 func TestAvoidCallCutsEveryCallAtThePlace(t *testing.T) {
 	e := build(t, []fnDef{
 		{"S", []call{{"s.go", 5, 3, "", "B", nil}, {"s.go", 5, 3, "", "C", nil}}},
@@ -52,7 +52,7 @@ func TestAvoidCallCutsEveryCallAtThePlace(t *testing.T) {
 	}
 }
 
-// G-11: a call with no position has no "at" (not file:0:0), and says so.
+// a call with no position has no "at" (not file:0:0), and says so.
 func TestStepWithNoPositionHasNoAt(t *testing.T) {
 	e := build(t, []fnDef{
 		{"S", []call{{"s.go", 0, 0, "", "Z", nil}}},
@@ -68,7 +68,7 @@ func TestStepWithNoPositionHasNoAt(t *testing.T) {
 	}
 }
 
-// G-12: two filters that block the same only path: taking one off does not let a path through.
+// two filters that block the same only path: taking one off does not let a path through.
 func TestWithoutFiltersHintWhenNoOneFilterIsTheCause(t *testing.T) {
 	e := build(t, []fnDef{
 		{"S", []call{{"s.go", 1, 1, "", "A", nil}}},
@@ -88,7 +88,7 @@ func TestWithoutFiltersHintWhenNoOneFilterIsTheCause(t *testing.T) {
 	}
 }
 
-// G-14: from the entries, "no path" is never "exhaustive" (a method of a type that a dependency
+// from the entries, "no path" is never "exhaustive" (a method of a type that a dependency
 // calls through an interface has no caller here), the edges were still searched, and the target
 // says it is a method.
 func TestEntryNoPathIsNeverExhaustiveAndSaysMethod(t *testing.T) {
@@ -116,7 +116,7 @@ func TestEntryNoPathIsNeverExhaustiveAndSaysMethod(t *testing.T) {
 	}
 }
 
-// G-15 / G-16: a reference whose instruction has no position has no "at"; a
+// a reference whose instruction has no position has no "at"; a
 // reference step says its position is the statement's.
 func TestRefStepPositionPrecision(t *testing.T) {
 	entryIDs = map[string]bool{"main": true}
@@ -135,7 +135,7 @@ func TestRefStepPositionPrecision(t *testing.T) {
 	if !anyHas(r.Hints, "statement that holds the reference") {
 		t.Errorf("%v", r.Hints)
 	}
-	// the closure made by an instruction with no position (G-15, before go/ssa's literal position was used)
+	// the closure made by an instruction with no position (before go/ssa's literal position was used)
 	r, _ = e.Path("main", "Lit", graphq.Options{})
 	st = r.Paths[0].Steps[0]
 	if st.At != "" || !st.AtUnknown || st.RefKind != "closure" {

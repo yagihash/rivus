@@ -18,7 +18,7 @@ func stepHubs(p graphq.Path) int {
 	return n
 }
 
-// G-4: between two functions the edge kept is the best by its rank, not the first in the file.
+// between two functions the edge kept is the best by its rank, not the first in the file.
 //
 //	A calls (a.go:1) a hub of 300 candidates, B among them; then (a.go:2) a call of 5 candidates, B among them
 //	B calls a hub of 25 candidates, Z among them;  A -> C (static), C calls a hub, Z among them
@@ -58,7 +58,7 @@ func TestPathKeepsTheBestEdgeBetweenTwoFunctions(t *testing.T) {
 	}
 }
 
-// G-5: a --via function with two IDs of one symbol; the k paths of the first stretch all end at one ID.
+// a --via function with two IDs of one symbol; the k paths of the first stretch all end at one ID.
 func TestViaDoesNotLoseTheWayThroughTheOtherID(t *testing.T) {
 	var s []call
 	for i := 1; i <= 6; i++ {
@@ -85,7 +85,7 @@ func TestViaDoesNotLoseTheWayThroughTheOtherID(t *testing.T) {
 	}
 }
 
-// G-6: --only-impl narrows the call sites that have a candidate of the type, and leaves the others.
+// --only-impl narrows the call sites that have a candidate of the type, and leaves the others.
 //
 //	S calls Writer.Write (bytes.Buffer, os.File); (*bytes.Buffer).Write calls Stringer.String (a.T, b.U); (*a.T).String -> Z
 func TestOnlyImplLeavesTheOtherInterfaces(t *testing.T) {
@@ -117,7 +117,7 @@ func TestOnlyImplLeavesTheOtherInterfaces(t *testing.T) {
 	}
 }
 
-// G-7: the type of a symbol is the type, not the trait, the package, or a type argument.
+// the type of a symbol is the type, not the trait, the package, or a type argument.
 func TestReceiverNames(t *testing.T) {
 	cases := []struct {
 		sym, typ string
@@ -157,7 +157,7 @@ func TestReceiverNames(t *testing.T) {
 	}
 }
 
-// G-7, end to end: the trait does not narrow the call to the implementations of it.
+// the trait does not narrow the call to the implementations of it.
 func TestOnlyImplTraitNameNarrowsNothing(t *testing.T) {
 	e := build(t, withCands([]fnDef{
 		{"M", []call{{"m.rs", 1, 1, "dyn", "Handler::handle", []string{"<sample::Printer as sample::Handler>::handle", "<sample::Other as sample::Quiet>::handle"}}}},
@@ -172,7 +172,7 @@ func TestOnlyImplTraitNameNarrowsNothing(t *testing.T) {
 	}
 }
 
-// G-8: a search that a bound cut does not say that the filters are the cause.
+// a search that a bound cut does not say that the filters are the cause.
 func TestWithoutFiltersHintWhenTheSearchWasCut(t *testing.T) {
 	// S -> X -> Z (short), and S -> L1 -> ... -> L40 -> Z (longer than the longest path searched)
 	fns := []fnDef{

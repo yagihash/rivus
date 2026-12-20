@@ -279,7 +279,7 @@ func TestTextsOfRelocatedFiles(t *testing.T) {
 	}
 }
 
-// G-15: a closure that captures values is made by an instruction that go/ssa
+// a closure that captures values is made by an instruction that go/ssa
 // gives no position (MakeClosure has none); the position of the function
 // literal stands for it, so a reference to the closure has a place.
 func TestMakeClosureHasAPosition(t *testing.T) {
