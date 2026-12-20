@@ -35,7 +35,7 @@ type OutElem struct {
 	E     Elem
 	Steps *rope
 	// Lead is the first part of Steps when the element was read from a global variable: the steps of the function that wrote it
-	// (traceLead). A caller shows it before its call. nil for the rest.
+	// (traceWithLead). A caller shows it before its call. nil for the rest.
 	Lead *rope
 	// Guards are the conditions, depending on parameters, under which this
 	// element reaches the output.
@@ -210,7 +210,8 @@ func (s *state) summarize() *Summary {
 				if over {
 					s.guardOverflow = true
 				}
-				oe := OutElem{E: e, Steps: s.trace(Loc{r, p}, e), Lead: s.traceLead(Loc{r, p}, e), Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e)}
+				tr := s.traceWithLead(Loc{r, p}, e)
+				oe := OutElem{E: e, Steps: tr.steps, Lead: tr.lead, Guards: gs, CutNames: s.cutNamesOf(Loc{r, p}, e)}
 				if kind == OutResult || kind == OutParam {
 					if e.Kind != Param {
 						oe.Flat = flatNotParam

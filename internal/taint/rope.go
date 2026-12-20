@@ -9,7 +9,7 @@ type rope struct {
 	n    int
 }
 
-// stepRec is what a leaf of a rope keeps of a Step: 72 bytes. A Step also has
+// stepRec is what a leaf of a rope keeps of a Step: 80 bytes (a leaf and its record are 112 with them, the same size class as with 72). A Step also has
 // a position and a snippet (empty in a rope: they are made when a finding is
 // made), a copy of the guards of the hop (read nowhere) and the position in
 // 48 bytes. The notes are rare, so they are kept apart.
@@ -19,7 +19,18 @@ type stepRec struct {
 	pos   cpos
 	Model *ModelRef
 	rare  *stepRare
+	kind  stepKind
 }
+
+// stepKind tells what a step is, for the ones that a reader needs told apart without reading Desc.
+type stepKind uint8
+
+const (
+	stepOther stepKind = iota
+	// stepCall: the hop of a caller into the callee whose summary it applies (a call that has a model or a body, not an
+	// unmodeled one)
+	stepCall
+)
 
 type stepRare struct {
 	notes []*Uncertainty
@@ -45,7 +56,7 @@ func (rec *stepRec) notes() []*Uncertainty {
 
 // step is the Step that the record stands for.
 func (rec *stepRec) step() Step {
-	st := Step{Func: rec.Func, Desc: rec.Desc, pos: rec.pos.pos(), Model: rec.Model, Notes: rec.notes()}
+	st := Step{Func: rec.Func, Desc: rec.Desc, pos: rec.pos.pos(), Model: rec.Model, Notes: rec.notes(), kind: rec.kind}
 	if rec.rare != nil {
 		st.Flat = rec.rare.flat.String()
 	}

@@ -56,7 +56,13 @@ func (s *state) applyBodylessFuncRow(cc *callCtx, i int, row model.CallRow, fn *
 		s.unmodeled(x, s.newNote(cc.in, KindUnmodeledLibraryCall, "the body of the package "+unit+" is not read (a rule file declares that its models stand for it) and the model has no row for the function, which is given to "+cc.sym+" and called by it", sym))
 	}
 	if len(rd.ret) > 0 {
-		s.copyLocs([]Loc{{x.roots[0], ""}}, rd.ret, "call "+sym, cc.in)
+		src := []Loc{{x.roots[0], ""}}
+		if len(s.opaque) > 0 {
+			s.carryOpaque(src, rd.ret)
+		}
+		for _, d := range rd.ret {
+			s.copyLoc(src[0], d, s.whyCall(cc.in, sym))
+		}
 	}
 	// what the function writes to an operand is what the operand holds now and did not hold when it was called (what was
 	// there already is not written by the function: a model that writes nothing copies nothing); the row says where that goes.
@@ -72,7 +78,7 @@ func (s *state) applyBodylessFuncRow(cc *callCtx, i int, row model.CallRow, fn *
 		}
 		held := before[k]
 		skip := func(f found) bool { return held[heldKey{f.E, f.Cell, f.Orig}] }
-		w := s.whyNote(cc.in, "call "+sym, nil)
+		w := s.whyCall(cc.in, sym)
 		if len(s.opaque) > 0 {
 			// a function that is not read marks the operands it was given (unmodeled): that is all it says of what it wrote
 			var marked []Loc

@@ -373,7 +373,7 @@ func shownStep(st Step, flat []Step, i int) bool {
 	if !st.pos.IsZero() || len(st.Notes) > 0 || len(st.ReferenceNotes) > 0 {
 		return true
 	}
-	return i+1 < len(flat) && flat[i+1].Func != st.Func && strings.HasPrefix(st.Desc, "call ") && !strings.HasSuffix(st.Desc, " (unmodeled)")
+	return i+1 < len(flat) && flat[i+1].Func != st.Func && st.kind == stepCall
 }
 
 // pathRef is what a Path keeps of its steps: the rope (shared with the other findings) and how many steps it shows. It
