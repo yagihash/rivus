@@ -62,6 +62,7 @@ jobs:
       release: ${{ steps.decide.outputs.release }}
       workflows: ${{ steps.decide.outputs.workflows }}
       shards: ${{ steps.decide.outputs.shards }}
+      self: ${{ steps.decide.outputs.self }}
       bench_langs: ${{ steps.bench.outputs.bench_langs }}
       bench_groups: ${{ steps.bench.outputs.bench_groups }}
       bench_default_groups: ${{ steps.bench.outputs.bench_default_groups }}
@@ -131,6 +132,15 @@ jobs:
               - 'scripts/**'
               - 'Makefile'
               - 'make/**'
+            # What moves the amount of summary of the self-analysis (TestSelfAnalysisConverges, which a pull request runs only when one of these changes; its judgement is scripts/ci/self-check.sh)
+            self:
+              - 'internal/taint/**'
+              - 'internal/valuecalls/**'
+              - 'internal/sg/**'
+              - 'internal/packs/**'
+              - 'internal/model/builtin/**'
+              - '!**/*_test.go'
+              - '!**/testdata/**'
             release:
               - 'go.mod'
               - 'go.sum'
@@ -190,12 +200,13 @@ jobs:
           FILTER_ISO_LINUX: ${{ steps.paths.outputs.isolation_linux }}
           FILTER_DART: ${{ steps.paths.outputs.dart }}
           FILTER_RUST: ${{ steps.paths.outputs.rust }}
+          FILTER_SELF: ${{ steps.paths.outputs.self }}
           FILTER_RELEASE: ${{ steps.paths.outputs.release }}
           FILTER_WORKFLOWS: ${{ steps.paths.outputs.workflows }}
         run: |
           case "$EVENT_NAME" in
             pull_request)
-              for v in "$FILTER_CODE" "$FILTER_ISO_COMMON" "$FILTER_ISO_DARWIN" "$FILTER_ISO_LINUX" "$FILTER_DART" "$FILTER_RUST" "$FILTER_RELEASE" "$FILTER_WORKFLOWS"; do
+              for v in "$FILTER_CODE" "$FILTER_ISO_COMMON" "$FILTER_ISO_DARWIN" "$FILTER_ISO_LINUX" "$FILTER_DART" "$FILTER_RUST" "$FILTER_SELF" "$FILTER_RELEASE" "$FILTER_WORKFLOWS"; do
                 case "$v" in
                   true | false) ;;
                   *) echo "the filter of the paths gave '$v', not true or false: nothing is skipped on a guess" >&2; exit 1 ;;
@@ -205,13 +216,14 @@ jobs:
               if [ "$FILTER_ISO_COMMON" = true ] || [ "$FILTER_ISO_DARWIN" = true ]; then isolation_darwin=true; fi
               if [ "$FILTER_ISO_COMMON" = true ] || [ "$FILTER_ISO_LINUX" = true ]; then isolation_linux=true; fi
               shards='[0,1,2]' # a pull request skips the tests that only main runs, so 3 shards are about even (scripts/shard.sh)
-              code=$FILTER_CODE dart=$FILTER_DART rust=$FILTER_RUST  release=$FILTER_RELEASE workflows=$FILTER_WORKFLOWS
+              code=$FILTER_CODE self=$FILTER_SELF dart=$FILTER_DART rust=$FILTER_RUST  release=$FILTER_RELEASE workflows=$FILTER_WORKFLOWS
               # the release PR always builds the release (the one job it runs besides `release-pr`)
               if [ "$RELEASE_PR" = true ]; then release=true; fi ;;
-            *) shards='[0,1,2,3,4]' code=true isolation_darwin=true isolation_linux=true dart=true rust=true  release=true workflows=true ;; # push, workflow_dispatch
+            *) shards='[0,1,2,3,4]' code=true self=true isolation_darwin=true isolation_linux=true dart=true rust=true  release=true workflows=true ;; # push, workflow_dispatch
           esac
           {
             echo "code=$code"
+            echo "self=$self"
             echo "isolation_darwin=$isolation_darwin"
             echo "isolation_linux=$isolation_linux"
             echo "dart=$dart"
@@ -356,6 +368,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+      actions: read # self-check: the artifact of the main run of the base commit
     env:
       DART_SDK: 3.13.6 # the SDK of setup-dart below, and a part of the key of the cache of the compiled extractor
     strategy:
@@ -502,7 +515,28 @@ jobs:
           RIVUS_DOGFOOD: ${{ needs.changes.outputs.dogfood == 'true' && '1' || '' }}
           # where the compiled Dart extractor is looked for and kept (the cache above)
           RIVUS_DART_EXE_DIR: ${{ needs.changes.outputs.dart == 'true' && format('{0}/rivus-dart-exe', runner.temp) || '' }}
+          # the self-analysis (TestSelfAnalysisConverges) is skipped by -short unless this is set: a pull request that moves the amount of summary asks for it (filter `self`).
+          # It runs inside the shard it is pinned to (scripts/shard.sh), and writes its numbers where the steps below read them.
+          RIVUS_SELF_ANALYSIS: ${{ needs.changes.outputs.self == 'true' && '1' || '' }}
+          RIVUS_SELF_STATS_OUT: ${{ runner.temp }}/self-analysis/self-analysis.json
         run: scripts/ci/test.sh shard
+      - name: Judge the self-analysis against the base (a pull request)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.self == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RIVUS_SELF_STATS_OUT: ${{ runner.temp }}/self-analysis/self-analysis.json
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: scripts/ci/test.sh self-check
+      # main keeps the numbers: the pull requests read their base's from here (an artifact of the run of the commit)
+      - name: Keep the self-analysis numbers
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: self-analysis
+          path: ${{ runner.temp }}/self-analysis
+          if-no-files-found: ignore # only the shard the test is pinned to has them
+          retention-days: 30
       - name: Save the build cache
         if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gobuild.outputs.cache-hit != 'true' && matrix.shard == 0 }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The job test (one shard of the matrix). Usage: scripts/ci/test.sh <step>
 #   dart-gen | dart-pub-get | rust-install | rust-hash | rust-build | dart-analyze | dart-test | dart-zoo-analyze
-#   rust-verify | rust-test | rust-zoo-build | rust-zoo-test | warm | shard
+#   rust-verify | rust-test | rust-zoo-build | rust-zoo-test | warm | shard | self-check
 # Environment of `shard`: SHORT, SHARD_INDEX, SHARD_TOTAL, RIVUS_DART, RIVUS_REQUIRE_DART, RIVUS_RUST, RIVUS_REQUIRE_RUST,
 # RIVUS_REQUIRE_EXTRACTOR_HASH, RIVUS_REQUIRE_GCP, RIVUS_DOGFOOD, RIVUS_DART_EXE_DIR (they are passed by the workflow).
 source "$(dirname "$0")/lib.sh"
@@ -108,5 +108,21 @@ case "${1:?usage: test.sh <step>}" in
     echo "the slowest tests of shard $SHARD_INDEX/$SHARD_TOTAL (seconds, name):"
     { grep -E '^--- (PASS|FAIL): ' "$out" | sed -E 's/^--- (PASS|FAIL): ([^ ]+) \(([0-9.]+)s\).*/\3 \2/' | sort -rn | awk 'NR <= 25'; } || true
     echo "shard $SHARD_INDEX/$SHARD_TOTAL passed" ;;
+  self-check)
+    # The pull request's self-analysis against its base's: the base is the artifact `self-analysis` of the main run of the first parent of the merge commit CI checks out.
+    # Nothing readable (no run, an expired artifact) is "no base": the ratio is not judged, the limit is.
+    stats=${RIVUS_SELF_STATS_OUT:?RIVUS_SELF_STATS_OUT}
+    [ -f "$stats" ] || { echo "no self-analysis numbers in this shard: it ran in another one"; exit 0; }
+    bdir=$TMP_DIR/self-analysis-base
+    rm -rf "$bdir"
+    sha=$(git rev-parse HEAD^1 2>/dev/null || true)
+    run=
+    [ -z "$sha" ] || run=$(gh run list --workflow ci.yml --branch main --commit "$sha" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)
+    if [ -n "$run" ] && gh run download "$run" --name self-analysis --dir "$bdir" >/dev/null 2>&1; then
+      echo "base: run $run of main ($sha)"
+    else
+      echo "base: none (no main run with the artifact for ${sha:-?})"
+    fi
+    scripts/ci/self-check.sh "$stats" "$bdir/self-analysis.json" ;;
   *) die "unknown step '$1'" ;;
 esac
