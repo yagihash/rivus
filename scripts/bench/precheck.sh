@@ -18,6 +18,13 @@
 #     combos runs scripts/ci/bench-combos-measure.sh once per direction (ratchet baselines/combos; the jobs bench-combos)
 # -d  directions of the combos (default: every one that CI measures for the language, combo-dirs.sh)
 # $BASE_SHA is the merge base with origin/main (fetched first; when the fetch fails it warns and goes on with the origin/main it has), so "the baseline must not be worse than the base's" is checked as in a pull request.
+# Only one precheck runs on the whole machine at a time (the user, 2026-12-20: the measurements made the Mac so heavy that the other tasks stopped), and it uses at most PRECHECK_CORES cores (default 4):
+#     the lock is the directory PRECHECK_LOCK_DIR (default <the system's tmp>/claude/rivus-precheck.lock: the one place that every worktree, every agent's sandbox and the user can write, which
+#     $TMPDIR and a worktree are not), taken with mkdir. A run that finds it taken waits and says who holds it and for how long (every PRECHECK_LOCK_REPORT=30 s), up to PRECHECK_LOCK_WAIT=7200 s
+#     (then exit 2). The owner writes the time into <lock>/heartbeat every PRECHECK_LOCK_BEAT=30 s; a lock that has not been renewed for PRECHECK_LOCK_STALE=180 s is taken as left by a dead run and is broken
+#     (a pid cannot be tested: a sandbox cannot see the processes of another). The cores: GOMAXPROCS (what rivus, benchcmp and go test use; benchcmp's own -workers default 4 is shared by it),
+#     CARGO_BUILD_JOBS and RAYON_NUM_THREADS are set to PRECHECK_CORES (one you set yourself lower is kept).
+#     Run only what the change needs: `-only go:async,self` (the cells of -only are the same measurements as in a full run), not the whole set; and run one at a time, never in the background beside another measurement.
 # A part that fails does not stop the others; the exit status is 1 when any failed. Not covered: bench-std, bench-programs, bench-axes, bench-flow-default (their own scripts in scripts/ci/).
 # A ratchet that says "better than the baseline" is fixed by the command it prints (benchcmp ... -update, or `make bench-baseline`), in the same commit.
 # On macOS it also makes up for what a sandbox or an old Command Line Tools lacks (it changes nothing on Linux; of the variables it sets only when they are empty):
@@ -98,8 +105,52 @@ fi
 export BENCH_LANGS=$langs
 [ -z "$base" ] || export BASE_SHA=$base
 
+# the machine-wide lock and the cores (after the arguments are checked: a wrong call does not wait)
+cores=${PRECHECK_CORES:-4}
+case $cores in '' | *[!0-9]* | 0) echo "precheck: PRECHECK_CORES must be a positive number: '$cores'" >&2; exit 2 ;; esac
+export GOMAXPROCS=$cores CARGO_BUILD_JOBS=$cores RAYON_NUM_THREADS=$cores
+if [ -z "${PRECHECK_LOCK_DIR:-}" ]; then
+  # /private/tmp is where a sandbox of the agents may write on macOS (/tmp is its symlink, not writable itself)
+  sysTmp=/tmp; [ ! -d /private/tmp ] || sysTmp=/private/tmp
+  mkdir -p "$sysTmp/claude" 2>/dev/null || true
+  PRECHECK_LOCK_DIR=$sysTmp/claude/rivus-precheck.lock
+fi
+lock=$PRECHECK_LOCK_DIR
+beat_pid=
+have_lock=
+now() { date +%s; }
+lock_age() { # lock_age: seconds since the owner's last heartbeat (the lock directory's own time when there is none yet)
+  local t
+  t=$(cat "$lock/heartbeat" 2>/dev/null || true)
+  case $t in '' | *[!0-9]*) t=$(stat -f %m "$lock" 2>/dev/null || stat -c %Y "$lock" 2>/dev/null || now) ;; esac
+  echo $(( $(now) - t ))
+}
+release_lock() {
+  [ -z "$beat_pid" ] || { kill "$beat_pid" 2>/dev/null || true; wait "$beat_pid" 2>/dev/null || true; beat_pid=; }
+  if [ -n "$have_lock" ]; then rm -rf "$lock"; have_lock=; fi
+}
+acquire_lock() {
+  local waited=0 max=${PRECHECK_LOCK_WAIT:-7200} stale=${PRECHECK_LOCK_STALE:-180} rep=${PRECHECK_LOCK_REPORT:-30} g
+  while ! mkdir "$lock" 2>/dev/null; do
+    if [ -d "$lock" ] && [ "$(lock_age)" -gt "$stale" ]; then
+      # one waiter wins the move; the lock it took is the one that was stale
+      g=$lock.stale.$$
+      if mv "$lock" "$g" 2>/dev/null; then echo "precheck: the lock was not renewed for more than ${stale} s (a run that died): taken over" >&2; rm -rf "$g"; fi
+      continue
+    fi
+    if [ "$waited" -ge "$max" ]; then echo "precheck: gave up waiting for the lock $lock after ${waited} s" >&2; exit 2; fi
+    if [ $((waited % rep)) -eq 0 ]; then echo "precheck: another precheck runs on this machine ($(cat "$lock/owner" 2>/dev/null || echo unknown)): waiting for $lock (${waited} s so far)" >&2; fi
+    sleep 1; waited=$((waited + 1))
+  done
+  have_lock=1
+  now >"$lock/heartbeat"
+  echo "${USER:-?}@$(hostname -s 2>/dev/null || echo ?) pid $$ since $(date '+%H:%M:%S')" >"$lock/owner"
+  ( while sleep "${PRECHECK_LOCK_BEAT:-30}"; do now >"$lock/heartbeat" 2>/dev/null || exit 0; done ) & beat_pid=$!
+  if [ "$waited" -gt 0 ]; then echo "precheck: got the lock after ${waited} s" >&2; fi
+}
 shim=$(mktemp -d "${TMPDIR:-/tmp}/precheck.XXXXXX")
-trap 'rm -rf "$shim"' EXIT
+trap 'release_lock; rm -rf "$shim"' EXIT
+acquire_lock
 if [ "$(uname -s)" = Darwin ]; then
   # the sandbox stops /usr/bin/make; CI's scripts call `make`
   if command -v gmake >/dev/null 2>&1; then ln -s "$(command -v gmake)" "$shim/make"; fi
