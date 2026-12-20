@@ -303,7 +303,7 @@ func TestCombosRatchetExtraContext(t *testing.T) {
 	}
 	// a baseline from before it was added does not guard it
 	old := comboBase()
-	if got := CheckCombosRatchet(old, measured(cloneCombos(t, base)), nil); len(got) != 0 && strings.Contains(strings.Join(got, "\n"), "extra_structure") {
+	if got := CheckCombosRatchet(old, measured(cloneCombos(t, base)), nil); len(got) != 0 {
 		t.Errorf("an old baseline guards extra_structure: %v", got)
 	}
 }

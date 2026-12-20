@@ -15,20 +15,20 @@ func cbl(silent, implNo, edge, implEdge int) CallsBaseline {
 // cbls is cbl with the static counts.
 func cbls(silent, implNo, edge, implEdge, staticEdge, staticSilent int) CallsBaseline {
 	b := cbl(silent, implNo, edge, implEdge)
-	b.StaticEdge, b.StaticSilentMiss, b.hasStatic = staticEdge, staticSilent, true
+	b.StaticEdge, b.StaticSilentMiss, b.guard = staticEdge, staticSilent, guardStatic
 	return b
 }
 
 // cble is cbls with extra.
 func cble(silent, implNo, edge, implEdge, staticEdge, staticSilent, extra int) CallsBaseline {
 	b := cbls(silent, implNo, edge, implEdge, staticEdge, staticSilent)
-	b.Extra, b.hasExtra = extra, true
+	b.Extra, b.guard = extra, guardExtra
 	return b
 }
 
 // cblc is cble with extra_context.
 func cblc(b CallsBaseline, extraContext int) CallsBaseline {
-	b.ExtraContext, b.hasExtraContext = extraContext, true
+	b.ExtraContext, b.guard = extraContext, guardExtraContext
 	return b
 }
 
@@ -296,7 +296,7 @@ func TestWriteCallsBaselineStatic(t *testing.T) {
 		t.Errorf("static fields written for a language without them:\n%s", out)
 	}
 	r, err := ReadCallsBaseline(strings.NewReader(out))
-	if err != nil || r["old"].hasStatic || !r["go"].hasStatic {
+	if err != nil || r["old"].hasStatic() || !r["go"].hasStatic() {
 		t.Errorf("round trip: %v %+v", err, r)
 	}
 }
@@ -334,7 +334,7 @@ func TestCallsBaselineExtra(t *testing.T) {
 	}
 	// calls.json: extra is read, extra_unprobed is not guarded
 	counts, _, err := ReadCallCounts(strings.NewReader(`{"go":{"lines":5,"edge":1,"extra":7,"extra_unprobed":9}}`))
-	if err != nil || !counts["go"].hasExtra || counts["go"].Extra != 7 {
+	if err != nil || !counts["go"].hasExtra() || counts["go"].Extra != 7 {
 		t.Fatalf("ReadCallCounts: %v %+v", err, counts)
 	}
 	var buf bytes.Buffer
@@ -346,7 +346,7 @@ func TestCallsBaselineExtra(t *testing.T) {
 		t.Errorf("extra written wrongly:\n%s", out)
 	}
 	r, err := ReadCallsBaseline(strings.NewReader(out))
-	if err != nil || !r["go"].hasExtra || r["old"].hasExtra {
+	if err != nil || !r["go"].hasExtra() || r["old"].hasExtra() {
 		t.Errorf("round trip: %v %+v", err, r)
 	}
 	if _, err := ReadCallsBaseline(strings.NewReader(`{"go":{"extra":1}}`)); err == nil {
@@ -354,20 +354,27 @@ func TestCallsBaselineExtra(t *testing.T) {
 	}
 }
 
-// A baseline without the static counts still guards the extra counts that follow them in counts().
-func TestCallsCountsWithoutStaticKeepsExtra(t *testing.T) {
-	b := cbl(0, 0, 3, 1)
-	b.Extra, b.hasExtra, b.ExtraContext, b.hasExtraContext = 4, true, 1, true
-	names := map[string]bool{}
-	for _, m := range (CallsRatchetFile{"go": b}).counts()["go"] {
-		names[m.name] = true
-	}
-	for _, n := range []string{"extra", "extra_context", "extra_structure"} {
-		if !names[n] {
-			t.Errorf("%s is cut off from a baseline without static counts", n)
+// A baseline's levels build on each other: the metrics of a level are those of the one before it and its own, so extra is never guarded without the
+// static counts (the metrics are compared by position).
+func TestCallsCountsByGuardLevel(t *testing.T) {
+	full := cblc(cble(0, 0, 3, 1, 2, 1, 4), 1)
+	for _, c := range []struct {
+		guard callsGuard
+		want  []string
+	}{
+		{guardNone, []string{"silent_miss", "implicit_no_edge", "edge", "implicit_edge"}},
+		{guardStatic, []string{"silent_miss", "implicit_no_edge", "edge", "implicit_edge", "static_silent_miss", "static_edge"}},
+		{guardExtra, []string{"silent_miss", "implicit_no_edge", "edge", "implicit_edge", "static_silent_miss", "static_edge", "extra"}},
+		{guardExtraContext, []string{"silent_miss", "implicit_no_edge", "edge", "implicit_edge", "static_silent_miss", "static_edge", "extra", "extra_context", "extra_structure"}},
+	} {
+		b := full
+		b.guard = c.guard
+		var got []string
+		for _, m := range (CallsRatchetFile{"go": b}).counts()["go"] {
+			got = append(got, m.name)
 		}
-	}
-	if names["static_edge"] {
-		t.Error("static_edge must not be guarded without the static counts")
+		if strings.Join(got, ",") != strings.Join(c.want, ",") {
+			t.Errorf("guard %d: metrics %v, want %v", c.guard, got, c.want)
+		}
 	}
 }
