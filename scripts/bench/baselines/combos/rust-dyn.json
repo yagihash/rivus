@@ -14,7 +14,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 562,
-          "implicit_edge": 326,
+          "implicit_edge": 330,
           "static_silent_miss": 0,
           "static_edge": 0
         },
@@ -38,7 +38,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 250,
-          "implicit_edge": 147,
+          "implicit_edge": 149,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -55,7 +55,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 1444,
-          "implicit_edge": 326,
+          "implicit_edge": 330,
           "static_silent_miss": 0,
           "static_edge": 0
         },
@@ -79,7 +79,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 721,
-          "implicit_edge": 147,
+          "implicit_edge": 149,
           "static_silent_miss": 0,
           "static_edge": 0
         }
