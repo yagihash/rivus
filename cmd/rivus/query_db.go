@@ -33,6 +33,7 @@ func reportFromDB(path string) (*report.Report, error) {
 	if !d.HasFlowLayer() {
 		return nil, &noFlowLayerError{path: path}
 	}
+	// the flow layer is marked when the file is written and the findings after the analysis: a run that stopped between has the one only
 	if !d.HasFindings() {
 		return nil, fmt.Errorf("%s holds no findings: write it with `rivus index -flow` or `rivus analyze -db`", path)
 	}

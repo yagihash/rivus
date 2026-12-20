@@ -44,7 +44,7 @@ func checkGraphFresh(fs *flag.FlagSet, db *graphdb.DB, path string, o *analyzeOp
 	reasons := info.VersionDifferences()
 	// A file made from an IR stream (-ir) has the stream as its input, not a directory: the path is in the key it recorded, and
 	// it is only hashed.
-	fromIR := false
+	fromIR := o.irFile != ""
 	if o.irFile == "" {
 		if kp, err := db.KeyParts(); err == nil {
 			if p := kp.Config["flags.ir"]; p != "" {
