@@ -37,7 +37,7 @@ rivus skill check ../../skills/rivus-usage/SKILL.md
 | `sites` | source と sink のルールが当たる場所の一覧(速い。解析はしない) |
 | `analyze` | source から sink への経路(finding)を、関数をまたいで探す |
 | `query` | sink か source を 1 つ決めて、届く相手を引く(`-sink`、`-source`、`-site`) |
-| `index` | コードを 1 回読んで call graph を保存する(`-taint` で解析の結果も保存する) |
+| `index` | コードを 1 回読んで call graph を保存する(`-flow` で解析の結果も DB に保存する。`-db FILE` は書く先) |
 | `graph` | `index` が保存した call graph を引く: 呼び出しの関係(`callers`、`callees`、`path` など)。値の流れではない |
 | `resolve` | 前に見た場所(しおり)が、今のコードのどこにあるかを探す |
 | `models` | 関数のモデルを見る(`models coverage`、`models versions`) |
