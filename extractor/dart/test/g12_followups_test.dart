@@ -56,7 +56,7 @@ void main() {
         'void main() { f(1); g(const N()); }\n');
     final c = await run();
     expect([for (final k in c['g'] ?? <Map<String, dynamic>>[]) (k['func'] ?? k['symbol']) as String?], contains(endsWith('N.==')));
-    // `!= 1` on an Object calls the == of the matched value (G17): N's, when o is an N (the int's is not read)
+    // `!= 1` on an Object calls the == of the matched value: N's, when o is an N (the int's is not read)
     expect([for (final k in c['f'] ?? <Map<String, dynamic>>[]) k['candidates']], [
       ['package:app/main.dart#N.==']
     ]);

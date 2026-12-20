@@ -6,7 +6,7 @@ import 'package:rivus_dart/extract.dart';
 import 'package:test/test.dart';
 
 // The calls whose receiver the source does not write as an expression take their candidates from the static type of the
-// receiver too (G17): the operator of a compound assignment (the type that the left side reads), the operator of a relational
+// receiver too: the operator of a compound assignment (the type that the left side reads), the operator of a relational
 // pattern (the matched value type) and the getter of a field of an object pattern (the type of the pattern).
 void main() {
   late Directory dir;

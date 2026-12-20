@@ -1,5 +1,5 @@
 #!/bin/sh
-# 手元の測定だけ(CI には入れない): G7 の形(shapes.json の N・2N・4N、giant は 8000・16000 も)で、
+# 手元の測定だけ(CI には入れない): scale watch の形(shapes.json の N・2N・4N、giant は 8000・16000 も)で、
 # 1 つの関数の 1 回の解析の最大の時間(stats.slowest_funcs、-pass-stats)を測る。
 # 使い方: scripts/scalecmp/functime.sh <rivus> <goscalegen> [workers...]   (workers の既定: 1 と 0(既定))
 # 欄の区切りは \037(空白類でない)にする: タブだと read が続く区切りを 1 つにまとめ、空の欄(fixed など)で後ろの欄がずれる。

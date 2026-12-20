@@ -436,7 +436,7 @@ mk "$t/zl" pppp; echo '{"go":{"lines":0}}' > "$t/zl/calls.json"
 ! scripts/ci/pages-build.sh "$t/zl" "$t/siteX2" >/dev/null 2>&1 || die "calls with 0 lines passed"
 mk "$t/ar" qqqq; mkcalls "$t/ar" rrrr
 ! scripts/ci/pages-build.sh "$t/ar" "$t/siteX3" >/dev/null 2>&1 || die "calls of another commit passed"
-# Rust (G15): pages.yml measures go,dart,rust in one job, so rows.tsv and calls.json hold three languages: the page, coverage.json and the history have the third one
+# Rust: pages.yml measures go,dart,rust in one job, so rows.tsv and calls.json hold three languages: the page, coverage.json and the history have the third one
 mk "$t/rs" ssss
 printf 'rust\tcall-direct\tcall\tr1\tf\tsrc/lib.rs:5:1\tsrc/lib.rs:6:1\ttrue\tfalse\tmatch\tfalse\tfalse\n' >> "$t/rs/rows.tsv"
 jq '. + {rust: {lines: 4, edge: 3, silent_miss: 1, implicit_edge: 0, implicit_no_edge: 0, extra: 0, extra_unprobed: 0}}' "$t/rs/calls.json" > "$t/rs/calls.json.new" && mv "$t/rs/calls.json.new" "$t/rs/calls.json"

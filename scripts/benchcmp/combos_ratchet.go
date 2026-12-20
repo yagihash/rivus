@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// The ratchet of the combos (G16 手順 3): scripts/bench/baselines/combos holds, for each language and each context of the combos of rivus-bench,
+// The ratchet of the combos: scripts/bench/baselines/combos holds, for each language and each context of the combos of rivus-bench,
 // the counts of combos.json (benchcmp combos -json) that must not get worse. It is the ratchet of the rows (ratchet.go) and the one of the calls
 // (calls_ratchet.go) per context: the flow rows of a context are judged as the rows of baselines/flow are (silent_miss, false_positive, match, control_ok, and
 // match_caveat that must equal the measurement), the calls rows of a context as the calls of baselines/calls are, and extra (which has no context)

@@ -6,7 +6,7 @@ import 'package:rivus_dart/extract.dart';
 import 'package:test/test.dart';
 
 // `o == p` on a receiver whose static type is `Object`, `dynamic` or a type parameter runs the `==` that the class of `o`
-// overrides (G17): a call with the overrides of the program as its candidates, not a `binop`.
+// overrides: a call with the overrides of the program as its candidates, not a `binop`.
 void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('rivus-dart-objeq'));

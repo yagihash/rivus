@@ -10,7 +10,7 @@ import (
 )
 
 // The name of an impl method (`<lib1::Req as lib1::Url>::url2`) holds the paths of its type and trait as rustc prints them, and
-// `def_name` leaves it so (the models of std name them so). The review of the change that made the names the same (#1585) feared
+// `def_name` leaves it so (the models of std name them so). A worry about the change that made the names the same was
 // that `extern crate lib1;` (which makes the app print `app::lib1::...`) would keep the call and the body of such a method apart. For
 // a trait method called on the concrete type it does not: the flow is found in both forms, and this pins that. Whether another
 // shape (a generic or `dyn` call, a name that is printed with the type arguments) still misses is not shown by any case here.

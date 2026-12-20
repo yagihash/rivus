@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// -char-taint is on by default (G18). A graph file records it always, and a record that has no -char-taint (a file made before it was the
+// -char-taint is on by default. A graph file records it always, and a record that has no -char-taint (a file made before it was the
 // default) is taken as made without it, so that a question with -C does not hold it against an analysis that has the mark.
 func TestCharTaintDefaultAndStoredRecord(t *testing.T) {
 	parse := func(args ...string) *analyzeOpts {
