@@ -20,7 +20,7 @@ func TestDartGraphStreamAddNotFollowedWithoutFlow(t *testing.T) {
 	out := runIn(t, binary, tmp, nil, "graph", "calls", "-graph", db)
 	adds := 0
 	for _, l := range parseCalls(t, out) {
-		if !strings.Contains(l.Name, "add") || (l.Callee != nil && !strings.Contains(l.Callee.Symbol, "StreamController.add")) {
+		if !strings.HasSuffix(l.Name, "StreamController.add") {
 			continue
 		}
 		adds++
