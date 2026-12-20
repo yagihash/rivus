@@ -73,13 +73,16 @@ func alignHandedOn(h handedOnLookup, steps []taint.Step) ([]taint.Step, bool) {
 		}
 		// the generator that holds the yield* was called (and its body run) by a loop of the consumer: the step before that
 		consumer := ""
+		var madeAt ir.Position
 		for p := len(out) - 1; p >= 0; p-- {
 			if out[p].Desc == "call "+s.Func && out[p].Func != s.Func {
-				consumer = out[p].Func
+				consumer, madeAt = out[p].Func, out[p].Position
 				break
 			}
 		}
-		loop, ok := h.Loop(consumer, s.Func, s.Position, callee)
+		// the loop is the one over the Iterable of the consumer's call of the generator (the yield* is one place, shared by every
+		// loop over the generator)
+		loop, ok := h.Loop(consumer, consumer, madeAt, s.Func)
 		if consumer == "" || !ok {
 			out = append(out, s)
 			continue

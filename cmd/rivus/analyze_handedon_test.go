@@ -10,7 +10,7 @@ import (
 // fakeHandedOn knows one deferred call, and a loop of the consumer for each place of that call.
 type fakeHandedOn struct {
 	deferredAt ir.Position
-	loops      map[int]ir.Position // by the offset of the call
+	loops      map[int]ir.Position // by the offset of the consumer's call of outer
 }
 
 func (f fakeHandedOn) Deferred(fn string, pos ir.Position) bool {
@@ -18,7 +18,7 @@ func (f fakeHandedOn) Deferred(fn string, pos ir.Position) bool {
 }
 
 func (f fakeHandedOn) Loop(loopFn, fn string, pos ir.Position, callee string) (ir.Position, bool) {
-	if loopFn != "C" || fn != "O" || callee != "I" {
+	if loopFn != "C" || fn != "C" || callee != "O" {
 		return ir.Position{}, false
 	}
 	p, ok := f.loops[pos.Offset]
@@ -40,7 +40,7 @@ func handedOnPath(tail ...taint.Step) []taint.Step {
 func TestAlignHandedOnKeepsSinkOfOuter(t *testing.T) {
 	t.Parallel()
 	loop := ir.Position{File: "a.dart", Line: 9, Offset: 80}
-	h := fakeHandedOn{deferredAt: ir.Position{Offset: 50}, loops: map[int]ir.Position{50: loop}}
+	h := fakeHandedOn{deferredAt: ir.Position{Offset: 50}, loops: map[int]ir.Position{90: loop}}
 
 	toReturn := handedOnPath(taint.Step{Func: "O", Desc: "copy"}, taint.Step{Func: "O", Desc: "return"}, taint.Step{Func: "C", Desc: "sink"})
 	out, ok := alignHandedOn(h, toReturn)
@@ -68,7 +68,7 @@ func TestAlignHandedOnPicksLoopOfTheCall(t *testing.T) {
 	t.Parallel()
 	first := ir.Position{File: "a.dart", Line: 20, Offset: 200}
 	second := ir.Position{File: "a.dart", Line: 24, Offset: 240}
-	h := fakeHandedOn{deferredAt: ir.Position{Offset: 50}, loops: map[int]ir.Position{50: second, 10: first}}
+	h := fakeHandedOn{deferredAt: ir.Position{Offset: 50}, loops: map[int]ir.Position{90: second, 10: first}}
 	steps := handedOnPath(taint.Step{Func: "O", Desc: "return"})
 	out, ok := alignHandedOn(h, steps)
 	if !ok || out[1].Position != second {
