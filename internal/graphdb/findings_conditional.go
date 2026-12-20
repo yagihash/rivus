@@ -216,6 +216,7 @@ func (d *DB) readConditionalParts(at func(id string, seq int) *taint.Conditional
 		}
 		node := at(id, seq)
 		if node == nil || node.Provenance == nil || n < 0 || n >= len(node.Provenance.Unresolved) {
+			ls.Close()
 			return orphan(d.Path, id, seq)
 		}
 		u := &node.Provenance.Unresolved[n]

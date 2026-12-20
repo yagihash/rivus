@@ -597,6 +597,7 @@ func (d *DB) readSites(fs []*taint.Finding) error {
 		}
 		f := byFinding[k.id]
 		if f == nil || k.seq < 0 || k.seq >= len(f.OtherSources) {
+			vars.Close()
 			return fmt.Errorf("%s: a variable is listed for the other source %d of the finding %s, which the file does not hold", d.Path, k.seq, k.id)
 		}
 		f.OtherSources[k.seq].ViaSharedState = append(f.OtherSources[k.seq].ViaSharedState, name)

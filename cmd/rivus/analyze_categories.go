@@ -92,7 +92,6 @@ func (c *categoryFlags) check(rules *model.Rules) error {
 	return nil
 }
 
-// filter is the filter of the report (nil: nothing is left out).
 // recorded are the flags that narrow the findings, as the graph file records them (none when nothing is narrowed).
 func (c *categoryFlags) recorded() map[string]string {
 	if c == nil || (len(c.inc) == 0 && len(c.exc) == 0) {
@@ -108,6 +107,7 @@ func (c *categoryFlags) recorded() map[string]string {
 	return m
 }
 
+// filter is the filter of the report (nil: nothing is left out).
 func (c *categoryFlags) filter() *report.CategoryFilter {
 	if c == nil {
 		return nil
