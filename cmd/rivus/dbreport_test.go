@@ -15,8 +15,8 @@ var notInTheFile = struct {
 	finding []string // keys of a finding
 	step    []string // keys of a step
 }{
-	finding: []string{"models", "conditional_nodes", "shared_state"},
-	step:    []string{"model"},
+	finding: []string{"conditional_nodes"},
+	step:    nil,
 }
 
 func asJSON(t *testing.T, v any) string {

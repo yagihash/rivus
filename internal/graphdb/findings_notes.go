@@ -92,8 +92,11 @@ type stepKey struct {
 	path, seq int
 }
 
-// stepNotes are the notes of a step.
-type stepNotes struct{ notes, reference []*taint.Uncertainty }
+// stepNotes are the notes and the model of a step.
+type stepNotes struct {
+	notes, reference []*taint.Uncertainty
+	model            *taint.ModelRef
+}
 
 // readNotes puts the notes on their findings, and gives the ones the report listed on its own and the ones of the steps.
 func (d *DB) readNotes(byID map[string]*taint.Finding) (own []*taint.Uncertainty, steps map[stepKey]*stepNotes, err error) {

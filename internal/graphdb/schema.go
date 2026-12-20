@@ -263,6 +263,36 @@ CREATE TABLE run_incomplete_reasons (
 	reason TEXT NOT NULL
 );
 
+-- the models that decided something on a path: of the finding (scope "finding": path is 0, seq the place in its list) or of a step
+-- (scope "step": path and seq name the step)
+CREATE TABLE finding_models (
+	finding_id    TEXT NOT NULL REFERENCES findings(id),
+	scope         TEXT NOT NULL,
+	path          INTEGER NOT NULL,
+	seq           INTEGER NOT NULL,
+	symbol        TEXT NOT NULL,
+	role          TEXT NOT NULL,
+	origin        TEXT NOT NULL,
+	decided_at    TEXT NOT NULL,
+	model_version TEXT NOT NULL,
+	rationale     TEXT NOT NULL,
+	PRIMARY KEY (finding_id, scope, path, seq)
+) WITHOUT ROWID;
+
+-- the evidence for a flow through a package variable: the place, who writes it, and how many functions read or write it
+CREATE TABLE finding_shared_state (
+	finding_id    TEXT NOT NULL REFERENCES findings(id),
+	seq           INTEGER NOT NULL,
+	place_kind    TEXT NOT NULL,
+	place_name    TEXT NOT NULL,
+	path          TEXT NOT NULL,
+	writers_flow  INTEGER NOT NULL,
+	writers_all   INTEGER NOT NULL,
+	writers_test  INTEGER NOT NULL,
+	readers       INTEGER NOT NULL,
+	PRIMARY KEY (finding_id, seq)
+) WITHOUT ROWID;
+
 -- the sources that reach the sink of a finding with the same labels as the one the finding shows (the site is sites.id; the
 -- finding lists the site without its snippet), and the names of the package variables that the source reached the sink through
 CREATE TABLE finding_other_sources (

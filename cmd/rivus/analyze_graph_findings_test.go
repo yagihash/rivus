@@ -153,6 +153,36 @@ func main() { http.HandleFunc("/", h); http.ListenAndServe(":0", nil) }
 	}
 }
 
+// A flow through a package variable has shared_state, and every finding has the models of its ends.
+func TestFindingsInGraphSharedStateAndModels(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "go.mod"), "module example.com/c\n\ngo 1.21\n")
+	write(t, filepath.Join(dir, "main.go"), `package main
+
+import (
+	"net/http"
+	"os/exec"
+)
+
+var last string
+
+func set(w http.ResponseWriter, r *http.Request) { last = r.URL.Query().Get("c") }
+func use(w http.ResponseWriter, r *http.Request) { exec.Command("sh", "-c", last).Run() }
+
+func main() { http.HandleFunc("/set", set); http.HandleFunc("/use", use); http.ListenAndServe(":0", nil) }
+`)
+	rep := checkFindingsInGraph(t, dir, "./...")
+	var shared, models bool
+	for _, f := range rep.Findings {
+		shared = shared || len(f.SharedState) > 0
+		models = models || len(f.Models) > 0
+	}
+	if !shared || !models {
+		t.Errorf("the fixture has shared_state: %v, models: %v: the test compares nothing of them", shared, models)
+	}
+}
+
 func TestFindingsInGraphDart(t *testing.T) {
 	t.Parallel()
 	stream := dartSampleStream(t)
