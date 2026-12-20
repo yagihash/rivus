@@ -48,6 +48,7 @@ func (s *state) applyBodylessFuncRow(cc *callCtx, i int, row model.CallRow, fn *
 	res := s.funcRowResult(cc, i)
 	x := &callCtx{in: cc.in, args: with, roots: []Root{own(res)}, sym: sym}
 	before := s.heldBefore(with, rd.writes)
+	opaqueBefore := s.opaqueOf(with)
 	if modelled {
 		s.applyModel(x)
 	} else {
@@ -58,7 +59,8 @@ func (s *state) applyBodylessFuncRow(cc *callCtx, i int, row model.CallRow, fn *
 		s.copyLocs([]Loc{{x.roots[0], ""}}, rd.ret, "call "+sym, cc.in)
 	}
 	// what the function writes to an operand is what the operand holds now and did not hold when it was called (what was
-	// there already is not written by the function: a model that writes nothing copies nothing); the row says where that goes
+	// there already is not written by the function: a model that writes nothing copies nothing); the row says where that goes.
+	// A function that writes again an element the operand held (the same cell and origin) is not seen: nothing is new.
 	keys := make([]int, 0, len(rd.writes))
 	for k := range rd.writes {
 		keys = append(keys, k)
@@ -71,6 +73,16 @@ func (s *state) applyBodylessFuncRow(cc *callCtx, i int, row model.CallRow, fn *
 		held := before[k]
 		skip := func(f found) bool { return held[heldKey{f.E, f.Cell, f.Orig}] }
 		w := s.whyNote(cc.in, "call "+sym, nil)
+		if len(s.opaque) > 0 {
+			// a function that is not read marks the operands it was given (unmodeled): that is all it says of what it wrote
+			var marked []Loc
+			for _, l := range s.locs(with[k]) {
+				if !opaqueBefore[l.Root] {
+					marked = append(marked, l)
+				}
+			}
+			s.carryOpaque(marked, rd.writes[k])
+		}
 		for _, d := range rd.writes[k] {
 			for _, sl := range s.locs(with[k]) {
 				s.copyLocSkipping(sl, d, w, true, skip, false)
@@ -116,6 +128,19 @@ func (s *state) heldBefore(with []*sg.Value, writes map[int][]Loc) map[int]map[h
 			}
 		}
 		out[k] = m
+	}
+	return out
+}
+
+// opaqueOf is which of the operands' roots are marked opaque now.
+func (s *state) opaqueOf(vs []*sg.Value) map[Root]bool {
+	out := map[Root]bool{}
+	for _, v := range vs {
+		for _, l := range s.locs(v) {
+			if s.opaque[l.Root] {
+				out[l.Root] = true
+			}
+		}
 	}
 	return out
 }
