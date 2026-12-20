@@ -102,6 +102,8 @@ for l in $langs_all; do
   sep=","
 done
 json+="]"
+# no language, no job of the matrix: the combos have nothing to run on, and must not start an empty job
+if [ ${#langs[@]} -eq 0 ]; then cmb=0; fi
 # the matrix of the job bench: bench_groups of combo-dirs.sh for each language, one entry per line (flow, small and std as booleans, the directions of the combos in `dirs`)
 combos="[" sep=""
 for l in "${langs[@]}"; do

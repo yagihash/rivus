@@ -116,6 +116,9 @@ done
 for p in internal/taint/x.go cmd/rivus/analyze.go extractor/dart/lib/a.dart extractor/rust/src/a.rs internal/model/builtin/go-a.yaml; do
   [ "$(ky bench_combos "$p")" = true ] || die "$p did not run the combos"
 done
+# a path under extractor/ of no language picks no language, and so no combos either
+[ "$(ky bench_langs extractor/other/a.x)" = '[]' ] || die "extractor/other picked a language"
+[ "$(ky bench_combos extractor/other/a.x)" = false ] || die "no language, but the combos run"
 c=$(printf 'extractor/dart/lib/a.dart\n' | scripts/ci/bench-langs.sh | sed -n 's/^bench_groups=//p')
 case "$c" in *'"lang":"go"'* | *'"lang":"rust"'*) die "a Dart file ran another language: $c" ;; esac
 case "$c" in *'"lang":"dart"'*'"dirs":"arg"'*) ;; *) die "a Dart file did not run the Dart combos: $c" ;; esac

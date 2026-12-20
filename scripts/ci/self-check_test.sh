@@ -27,4 +27,41 @@ want 1 "FAIL" "an approval of another pr does not count" PR_NUMBER=8 $S "$d/appr
 mk over 200000 4000;   want 1 "上限" "over the limit fails without a base" $S "$d/over.json"
 mk fine 150000 4000;   want 0 "base なし" "no base: only the limit" $S "$d/fine.json" "$d/missing.json"
 want 1 "上限" "the limit is not approvable" PR_NUMBER=7 SELF_MAX_ELEMS=100000 SELF_APPROVED_FILE="$d/approved.json" $S "$d/appr.json" "$d/base.json"
+# no base: the first line of the report is the notice, and it does not fail
+out=$($S "$d/fine.json" "$d/missing.json"); [ "$(head -1 <<<"$out")" = "> **⚠ base なし: 比(+5% / +15%)は見ていない。上限だけ判定した。**" ] || die "no base: not on top: $out"; n=$((n + 1))
+# the note of a base taken from an earlier run is in the report
+want 0 "run 9 (commit abc)" "the note of the base" SELF_BASE_NOTE="run 9 (commit abc)" $S "$d/same.json" "$d/base.json"
+
+# test.sh self-check with a fake gh and git: the base run of the commit is not there, the previous successful main run is used; the mismatch of the bases is logged
+mkdir -p "$d/bin"
+cat >"$d/bin/gh" <<'GH'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "run list")
+    case "$*" in
+      *--commit*) exit 0 ;;
+      *) printf '5 aaa\n4 bbb\n' ;;
+    esac ;;
+  "run download")
+    id=$3; dir=
+    while [ $# -gt 0 ]; do [ "$1" = --dir ] && dir=$2; shift; done
+    [ "$id" = 4 ] || exit 1
+    mkdir -p "$dir"; cp "$FAKE_BASE" "$dir/self-analysis.json" ;;
+  "api repos/x/commits/"*) echo 2026-01-01T00:00:00Z ;;
+esac
+GH
+cat >"$d/bin/git" <<'GIT'
+#!/usr/bin/env bash
+case "$1" in
+  fetch) exit 0 ;;
+  rev-parse) case "$*" in *HEAD^1*) echo parentparent ;; *) echo headsha ;; esac ;;
+  *) exec /usr/bin/git "$@" ;;
+esac
+GIT
+chmod +x "$d/bin/gh" "$d/bin/git"
+out=$(env PATH="$d/bin:$PATH" GH_REPO=x BASE_SHA=eventbase FAKE_BASE="$d/base.json" RIVUS_SELF_STATS_OUT="$d/same.json" SELF_APPROVED_FILE="$d/approved.json" scripts/ci/test.sh self-check 2>&1) || die "test.sh self-check: $out"
+case "$out" in *"base mismatch: base.sha of the event is eventbase, the first parent of the merge commit is parentparent"*) ;; *) die "no mismatch in the log: $out" ;; esac
+case "$out" in *"previous successful main run 4 (bbb)"*) ;; *) die "no fallback run in the log: $out" ;; esac
+case "$out" in *"| summary_elems | 102000 | 100000 |"*"その直前の成功した main の run 4 (commit bbb)"*) ;; *) die "no ratio against the previous run in the report: $out" ;; esac
+n=$((n + 3))
 echo "self-check_test: $n cases passed"
