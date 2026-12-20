@@ -63,7 +63,7 @@ func (b CallsBaseline) hasStatic() bool       { return b.guard >= guardStatic }
 func (b CallsBaseline) hasExtra() bool        { return b.guard >= guardExtra }
 func (b CallsBaseline) hasExtraContext() bool { return b.guard >= guardExtraContext }
 
-// UnmarshalJSON reads a language of the file, strictly (an unknown key is an error), and remembers whether it had the static counts.
+// UnmarshalJSON reads a language of the file, strictly (an unknown key is an error), and remembers how far its counts go (the guard level).
 func (b *CallsBaseline) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		SilentMiss       int  `json:"silent_miss"`

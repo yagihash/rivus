@@ -354,7 +354,6 @@ func TestCallsBaselineExtra(t *testing.T) {
 	}
 }
 
-// A baseline without the static counts still guards the extra counts that follow them in counts().
 // A baseline's levels build on each other: the metrics of a level are those of the one before it and its own, so extra is never guarded without the
 // static counts (the metrics are compared by position).
 func TestCallsCountsByGuardLevel(t *testing.T) {
