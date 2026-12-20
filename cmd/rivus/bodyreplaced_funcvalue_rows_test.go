@@ -24,6 +24,8 @@ func Pass(s string) string { return s }
 func Drop(s string) string { return "ok" }
 
 func Copy(src string, dst *string) { *dst = src }
+
+func Nop(src string, dst *string) {}
 `)
 	write(t, filepath.Join(app, "go.mod"), "module example.com/app\n\ngo 1.21\n\nrequire example.com/lib v0.0.0\n\nreplace example.com/lib => ../lib\n")
 	write(t, filepath.Join(app, "main.go"), `package main
@@ -54,6 +56,13 @@ func main() {
 		lib.Run(q, &dst, &scratch, lib.Copy)
 		exec.Command(dst).Run()
 	})
+	http.HandleFunc("/nowrite", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query().Get("q")
+		var dst string
+		scratch := q
+		lib.Run("x", &dst, &scratch, lib.Nop)
+		exec.Command(dst).Run()
+	})
 }
 `)
 }
@@ -73,6 +82,8 @@ propagators:
   - symbol: example.com/lib.Pass
     flows: [{from: arg0, to: result}]
   - symbol: example.com/lib.Drop
+    pure: true
+  - symbol: example.com/lib.Nop
     pure: true
   - symbol: example.com/lib.Copy
     flows: [{from: arg0, to: arg1}]
@@ -97,7 +108,8 @@ func TestBodyReplacedFunctionValueRowsAreApartAndWrites(t *testing.T) {
 	}
 	sort.Ints(lines)
 	// /second (21): Pass is the second row, whose result goes to out; not /first (15): Drop is the second row, and the result
-	// of Pass (the first row) goes to the result of Both only; /writes (27) through `writes`
+	// of Pass (the first row) goes to the result of Both only; /writes (27) through `writes`;
+	// not /nowrite (34): the function given writes nothing, and what the operand held before it was called is not a write
 	if want := []int{21, 27}; !reflect.DeepEqual(lines, want) {
 		t.Errorf("findings at lines %v, want %v\n%s", lines, want, out)
 	}
