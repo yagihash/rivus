@@ -183,6 +183,25 @@ func main() { http.HandleFunc("/set", set); http.HandleFunc("/use", use); http.L
 	}
 }
 
+// A call whose outcome depends on a value the caller passes has conditional nodes, with the tracing of the value (the case "guard" of the
+// engine's tests).
+func TestFindingsInGraphConditionalNodes(t *testing.T) {
+	t.Parallel()
+	dir, _ := filepath.Abs("../../testdata/go")
+	rules := filepath.Join(dir, "rules.yaml")
+	rep := checkFindingsInGraph(t, dir, "-rules", rules, "-no-project-rules", "./cases/guard/...")
+	var nodes, provenance bool
+	for _, f := range rep.Findings {
+		nodes = nodes || len(f.ConditionalNodes) > 0
+		for _, c := range f.ConditionalNodes {
+			provenance = provenance || c.Provenance != nil
+		}
+	}
+	if !nodes || !provenance {
+		t.Errorf("the case has conditional nodes: %v, with provenance: %v: the test compares nothing of them", nodes, provenance)
+	}
+}
+
 func TestFindingsInGraphDart(t *testing.T) {
 	t.Parallel()
 	stream := dartSampleStream(t)

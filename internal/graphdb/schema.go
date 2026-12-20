@@ -279,6 +279,80 @@ CREATE TABLE finding_models (
 	PRIMARY KEY (finding_id, scope, path, seq)
 ) WITHOUT ROWID;
 
+-- the places on a path where the outcome depends on a value the caller passes (conditional_nodes), with the tracing of the value
+-- (provenance: resolved values and the places where the tracing stopped, each with its lists)
+CREATE TABLE finding_conditionals (
+	finding_id         TEXT NOT NULL REFERENCES findings(id),
+	seq                INTEGER NOT NULL,
+	function           TEXT NOT NULL,
+	file_id            INTEGER REFERENCES files(id),
+	line               INTEGER NOT NULL,
+	col                INTEGER NOT NULL,
+	offset             INTEGER NOT NULL,
+	kind               TEXT NOT NULL,
+	branch_condition   TEXT NOT NULL,
+	derived_from       TEXT NOT NULL,
+	has_call_site      INTEGER NOT NULL,
+	call_site_file_id  INTEGER REFERENCES files(id),
+	call_site_line     INTEGER NOT NULL,
+	call_site_col      INTEGER NOT NULL,
+	call_site_offset   INTEGER NOT NULL,
+	call_site_argument TEXT NOT NULL,
+	argument           TEXT NOT NULL,
+	resolved           INTEGER NOT NULL,
+	function_source    TEXT NOT NULL,
+	has_provenance     INTEGER NOT NULL,
+	provenance_argument TEXT NOT NULL,
+	PRIMARY KEY (finding_id, seq)
+) WITHOUT ROWID;
+
+CREATE TABLE finding_conditional_outcomes (
+	finding_id TEXT NOT NULL REFERENCES findings(id),
+	seq        INTEGER NOT NULL,
+	key        TEXT NOT NULL,
+	value      TEXT NOT NULL,
+	PRIMARY KEY (finding_id, seq, key)
+) WITHOUT ROWID;
+
+CREATE TABLE finding_conditional_resolved (
+	finding_id TEXT NOT NULL REFERENCES findings(id),
+	seq        INTEGER NOT NULL,
+	n          INTEGER NOT NULL,
+	value      TEXT NOT NULL,
+	file_id    INTEGER REFERENCES files(id),
+	line       INTEGER NOT NULL,
+	col        INTEGER NOT NULL,
+	offset     INTEGER NOT NULL,
+	certainty  TEXT NOT NULL,
+	PRIMARY KEY (finding_id, seq, n)
+) WITHOUT ROWID;
+
+CREATE TABLE finding_conditional_unresolved (
+	finding_id      TEXT NOT NULL REFERENCES findings(id),
+	seq             INTEGER NOT NULL,
+	n               INTEGER NOT NULL,
+	terminal_kind   TEXT NOT NULL,
+	attributable_to TEXT NOT NULL,
+	detail          TEXT NOT NULL,
+	file_id         INTEGER REFERENCES files(id),
+	line            INTEGER NOT NULL,
+	col             INTEGER NOT NULL,
+	offset          INTEGER NOT NULL,
+	snippet         TEXT NOT NULL,
+	PRIMARY KEY (finding_id, seq, n)
+) WITHOUT ROWID;
+
+-- the chain and the candidates of an unresolved place (list is "chain" or "candidates")
+CREATE TABLE finding_conditional_unresolved_lists (
+	finding_id TEXT NOT NULL REFERENCES findings(id),
+	seq        INTEGER NOT NULL,
+	n          INTEGER NOT NULL,
+	list       TEXT NOT NULL,
+	i          INTEGER NOT NULL,
+	value      TEXT NOT NULL,
+	PRIMARY KEY (finding_id, seq, n, list, i)
+) WITHOUT ROWID;
+
 -- the evidence for a flow through a package variable: the place, who writes it, and how many functions read or write it
 CREATE TABLE finding_shared_state (
 	finding_id    TEXT NOT NULL REFERENCES findings(id),

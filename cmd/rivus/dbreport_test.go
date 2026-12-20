@@ -7,17 +7,7 @@ import (
 
 	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/report"
-	"github.com/yagihash/rivus/internal/taint"
 )
-
-// notInTheFile are the parts of a finding that the taint layer of the file does not hold yet (left out of both sides of the comparison).
-var notInTheFile = struct {
-	finding []string // keys of a finding
-	step    []string // keys of a step
-}{
-	finding: []string{"conditional_nodes"},
-	step:    nil,
-}
 
 func asJSON(t *testing.T, v any) string {
 	t.Helper()
@@ -25,30 +15,6 @@ func asJSON(t *testing.T, v any) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(b)
-}
-
-// held is a finding as JSON without what the file does not hold yet.
-func held(t *testing.T, f *taint.Finding) string {
-	t.Helper()
-	var m map[string]any
-	if err := json.Unmarshal([]byte(asJSON(t, f)), &m); err != nil {
-		t.Fatal(err)
-	}
-	for _, k := range notInTheFile.finding {
-		delete(m, k)
-	}
-	paths, _ := m["paths"].([]any)
-	for _, p := range paths {
-		steps, _ := p.(map[string]any)["steps"].([]any)
-		for _, s := range steps {
-			sm := s.(map[string]any)
-			for _, k := range notInTheFile.step {
-				delete(sm, k)
-			}
-		}
-	}
-	b, _ := json.Marshal(m)
 	return string(b)
 }
 
@@ -63,7 +29,7 @@ func sameAsReport(t *testing.T, rep *report.Report, got *graphdb.Findings) {
 		if g.ID != f.ID || g.Source.ID != f.Source.ID || g.Sink.ID != f.Sink.ID {
 			t.Errorf("finding %d: %s %s %s in the file, %s %s %s in the report", i, g.ID, g.Source.ID, g.Sink.ID, f.ID, f.Source.ID, f.Sink.ID)
 		}
-		if w, h := held(t, f), held(t, g); w != h {
+		if w, h := asJSON(t, f), asJSON(t, g); w != h {
 			t.Errorf("finding %s differs:\nreport: %s\nfile:   %s", f.ID, w, h)
 		}
 	}
