@@ -172,8 +172,12 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 	if err != nil {
 		return
 	}
-	cs, ok := s.eng.callbacksOf(pick(cc.recv, cc.args, fsel))
+	fnv := pick(cc.recv, cc.args, fsel)
+	cs, ok := s.eng.callbacksOf(fnv)
 	if !ok {
+		if s.eng.bodylessFuncValue(fnv) != "" && s.applyBodylessFuncRow(cc, row, fnv) {
+			return
+		}
 		derived := p.DerivedFlows(i)
 		s.applyFlows(cc, derived, nil, "", mref)
 		if len(derived) == 0 {
@@ -185,34 +189,9 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 		}
 		return
 	}
-	with := make([]*sg.Value, len(row.With))
-	cellWith := false
-	for k, t := range row.With {
-		if sel, err := model.ParseSource(t); err == nil {
-			with[k] = pick(cc.recv, cc.args, sel)
-			if sel.Cell != "" && with[k] != nil {
-				with[k], cellWith = s.cellOperand(cc, k, with[k], sel.Cell), true
-			}
-		}
-		if with[k] == nil {
-			with[k] = &sg.Value{Kind: sg.KUndef}
-		}
-	}
-	dests := func(t string) []Loc { return s.callRowDests(cc, t) }
+	with, cellWith := s.rowOperands(cc, row)
 	background := row.Mode == model.CallModeGo || row.Mode == model.CallModeDefer
-	rd := &redirect{throwSet: row.Throw != "" || background}
-	if row.Ret != "" {
-		rd.ret = dests(row.Ret)
-	}
-	if row.Throw != "" && !background {
-		rd.throw = dests(row.Throw)
-	}
-	if len(row.Writes) > 0 {
-		rd.writes = map[int][]Loc{}
-		for k, t := range row.Writes {
-			rd.writes[k] = dests(t)
-		}
-	}
+	rd := s.rowRedirect(cc, row)
 
 	s.rowWith = with // pendUnfilled: what fills the parameters of the callback is a value of the call
 	defer func() { s.rowWith = nil }()
@@ -261,6 +240,43 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 		}
 		s.applySummary(x, fn, bindings, notes, nil)
 	}
+}
+
+// rowOperands are what a row of calls calls the function with (`with`), and whether one of them is a cell of an operand.
+func (s *state) rowOperands(cc *callCtx, row model.CallRow) (with []*sg.Value, cellWith bool) {
+	with = make([]*sg.Value, len(row.With))
+	for k, t := range row.With {
+		if sel, err := model.ParseSource(t); err == nil {
+			with[k] = pick(cc.recv, cc.args, sel)
+			if sel.Cell != "" && with[k] != nil {
+				with[k], cellWith = s.cellOperand(cc, k, with[k], sel.Cell), true
+			}
+		}
+		if with[k] == nil {
+			with[k] = &sg.Value{Kind: sg.KUndef}
+		}
+	}
+	return with, cellWith
+}
+
+// rowRedirect is where what the function called by a row of calls returns, throws and writes goes.
+func (s *state) rowRedirect(cc *callCtx, row model.CallRow) *redirect {
+	dests := func(t string) []Loc { return s.callRowDests(cc, t) }
+	background := row.Mode == model.CallModeGo || row.Mode == model.CallModeDefer
+	rd := &redirect{throwSet: row.Throw != "" || background}
+	if row.Ret != "" {
+		rd.ret = dests(row.Ret)
+	}
+	if row.Throw != "" && !background {
+		rd.throw = dests(row.Throw)
+	}
+	if len(row.Writes) > 0 {
+		rd.writes = map[int][]Loc{}
+		for k, t := range row.Writes {
+			rd.writes[k] = dests(t)
+		}
+	}
+	return rd
 }
 
 // cellOperand is the value that fills a parameter of a callback with a cell of what an operand holds (`with: ["recv[]"]`): one
