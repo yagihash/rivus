@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/report"
@@ -231,6 +232,7 @@ func scaleResultOf(rep *report.Report) scaleResult {
 
 func compareScale(t *testing.T, name string, want, got scaleResult) {
 	t.Helper()
+	reportScaleSizes(t, name, want, got)
 	if fmt.Sprint(want.Findings) != fmt.Sprint(got.Findings) {
 		t.Errorf("%s: the findings are not the ones of the expected file:\n want %v\n  got %v", name, want.Findings, got.Findings)
 	}
@@ -259,4 +261,30 @@ func compareScale(t *testing.T, name string, want, got scaleResult) {
 			t.Logf("%s: %s is %d, the expected file says %d (inside 10%%: write the file when it is an improvement)", name, m.what, m.got, m.want)
 		}
 	}
+}
+
+// scaleSummaryOnce writes the header of the table to the job summary once per test binary.
+var scaleSummaryOnce sync.Once
+
+// reportScaleSizes shows the sizes of a run next to the ones of the expected file, in the log and (in CI) in the
+// job summary, so that a change that moves them shows by how much. It judges nothing: compareScale does.
+func reportScaleSizes(t *testing.T, name string, want, got scaleResult) {
+	t.Helper()
+	t.Logf("%s: summary_elems %d (file %d), largest_summary_elems %d (file %d), passes %d (file %d)",
+		name, got.SummaryElems, want.SummaryElems, got.LargestSummary, want.LargestSummary, got.Passes, want.Passes)
+	path := os.Getenv("GITHUB_STEP_SUMMARY")
+	if path == "" {
+		return
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)
+	if err != nil {
+		t.Logf("the job summary is not written: %v", err)
+		return
+	}
+	defer f.Close()
+	scaleSummaryOnce.Do(func() {
+		fmt.Fprint(f, "\n### TestScaleSynth\n\n| profile | summary_elems | largest_summary_elems | passes |\n|---|---:|---:|---:|\n")
+	})
+	fmt.Fprintf(f, "| %s | %d (file %d) | %d (file %d) | %d (file %d) |\n", name,
+		got.SummaryElems, want.SummaryElems, got.LargestSummary, want.LargestSummary, got.Passes, want.Passes)
 }
