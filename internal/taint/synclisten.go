@@ -10,7 +10,7 @@ import (
 )
 
 // A StreamController made with `sync: true` calls its listeners in the call of add, not later, so the call graph gives the add
-// an edge of the flow layer to the callback of listen (SyncListenEdges). The listen keeps its edge: it registers the callback. It is made only where the code says it: the controller is made in the
+// an edge of the flow layer to the callback of listen (SyncListenEdges). The listen has no call edge: it registers the callback (a ref), it does not call it. It is made only where the code says it: the controller is made in the
 // same function as the listen and the add (the value of its constructor is what the receivers of both refer to), `sync` is the
 // literal true and no onListen, onCancel, onPause or onResume is given (their callbacks change the order), the callback of listen
 // is one to four known functions, no pause is called and no onData is set on the subscription that listen gives (add does not
@@ -25,8 +25,8 @@ import (
 // through a phi, a field or another function is not tied to its controller, so the edge stays at the add (the over side); a
 // pause on such a subscription also turns every controller held in a field off.
 //
-// The edges are made by the taint analysis, so `rivus index` without -taint has the edge at the listen only (and the add says it
-// was not followed), and `analyze -graph` has the add's edge as well, of kind context.
+// The edges are made by the taint analysis, so `rivus index` without -taint has no edge of the callback (the add says it was not
+// followed), and `analyze -graph` has the add's edge, of kind context.
 
 const (
 	streamControllerNew       = "dart:async#StreamController.new"

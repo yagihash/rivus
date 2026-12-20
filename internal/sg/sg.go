@@ -111,7 +111,7 @@ type Instr struct {
 	// ArgNames are the names of the named parameters that the operands are for (ir.Instr.ArgNames), for Dart.
 	ArgNames []string
 	// ListenerIDs are the functions that a call of StreamController.add calls, as the listeners of a controller that is read to
-	// be sync (SetAddListeners, after the analysis). The listen keeps its own edge: it is the registration.
+	// be sync (SetAddListeners, after the analysis). The listen has no call edge: it registers the callback.
 	ListenerIDs []ir.FuncID
 	// ListenerUnordered: the listeners are those of a controller held in a field, listened to in other methods
 	ListenerUnordered bool

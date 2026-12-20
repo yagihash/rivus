@@ -13,8 +13,7 @@ type FuncValues struct {
 	// have as candidates (sorted; FuncSpecOnlyCalls).
 	SpecOnly map[*sg.Instr][]string
 	// Adds are the calls of add of a sync controller with the functions they call (sorted), and Unordered the adds whose listen
-	// is in another method (SyncListenEdges). The listen keeps its edge (the registration); the add gets these as edges of the
-	// flow layer.
+	// is in another method (SyncListenEdges). The add gets these as edges of the flow layer.
 	Adds      map[*sg.Instr][]string
 	Unordered map[*sg.Instr]bool
 }
