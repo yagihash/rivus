@@ -135,7 +135,9 @@ func (f CallsRatchetFile) counts() countSet {
 		m := []countMetric{{"silent_miss", b.SilentMiss, false}, {"implicit_no_edge", b.ImplicitNoEdge, false}, {"edge", b.Edge, true}, {"implicit_edge", b.ImplicitEdge, true}}
 		// The static counts come last, and only when the file has them: both sides are compared over the metrics of the older side (see checkCounts),
 		// so a baseline without them does not guard them. A side that has no static count but whose other side has them reads them as 0.
-		m = append(m, countMetric{"static_silent_miss", b.StaticSilentMiss, false}, countMetric{"static_edge", b.StaticEdge, true})
+		if b.hasStatic {
+			m = append(m, countMetric{"static_silent_miss", b.StaticSilentMiss, false}, countMetric{"static_edge", b.StaticEdge, true})
+		}
 		// extra comes after them, and only when the file has it.
 		if b.hasExtra {
 			m = append(m, countMetric{"extra", b.Extra, false})
@@ -144,9 +146,6 @@ func (f CallsRatchetFile) counts() countSet {
 			// extra_structure is derived (the file does not have it): without it a rise of the structure layer that a fall of extra_context
 			// pays for would leave extra the same and be read as an extra_context that got better.
 			m = append(m, countMetric{"extra_context", b.ExtraContext, false}, countMetric{"extra_structure", b.Extra - b.ExtraContext, false})
-		}
-		if !b.hasStatic {
-			m = m[:4]
 		}
 		out[l] = m
 	}

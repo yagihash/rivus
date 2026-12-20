@@ -256,3 +256,20 @@ func TestProgramsRatchetExtraContext(t *testing.T) {
 		t.Fatalf("a baseline without extra_context must not guard it: %v", bad)
 	}
 }
+
+// Dropping extra_context from a programs baseline must fail against the base (a missing metric reads as 0, which looks better).
+func TestProgramsAgainstBaseExtraContextGone(t *testing.T) {
+	two := 2
+	mk := func(ctx *int) ProgramsRatchetFile {
+		return ProgramsRatchetFile{"dart": {"p": {Calls: &ProgCallsBaseline{Edge: 5, Extra: 2, ExtraContext: ctx}}}}
+	}
+	if bad := goneExtraContext(mk(&two), mk(nil)); len(bad) != 1 || !strings.Contains(bad[0], "dart/p calls: extra_context is in the baseline of the base") {
+		t.Fatalf("dropped extra_context: %v", bad)
+	}
+	if bad := goneExtraContext(mk(&two), mk(&two)); len(bad) != 0 {
+		t.Fatalf("kept: %v", bad)
+	}
+	if bad := goneExtraContext(mk(nil), mk(&two)); len(bad) != 0 {
+		t.Fatalf("added: %v", bad)
+	}
+}
