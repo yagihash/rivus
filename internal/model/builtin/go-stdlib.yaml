@@ -28,6 +28,35 @@ sanitizers:
     neutralises: []
     flows: [{from: args, to: result, context_dependent: "JSEscapeString is for the inside of a quoted JavaScript string only: not safe in HTML text or in an attribute value as such, in a URL, or in a script outside a string"}]
 
+  # go1.27.5 src/text/template/funcs.go HTMLEscapeString: the function html/template.HTMLEscapeString is. Same contexts as html.EscapeString.
+  - symbol: text/template.HTMLEscapeString
+    drops: [user_input]
+    adds: [html_escaped]
+    neutralises: []
+    flows: [{from: args, to: result, context_dependent: "HTMLEscapeString escapes < > & ' and \": safe in HTML text and in a quoted attribute value; not in an unquoted attribute, in a URL (href, src: javascript:) or inside a script"}]
+    rationale: "HTMLEscapeString escapes < > & ' \" (and NUL): it stops a tag and the end of a quoted attribute, not a space in an unquoted attribute or a javascript: URL, so xss is not claimed and the flow carries a note"
+  # HTMLEscaper(args ...any) = HTMLEscapeString(evalArgs(args)): the string, or fmt.Sprint of the arguments, escaped. Same contexts as html.EscapeString.
+  - symbol: text/template.HTMLEscaper
+    drops: [user_input]
+    adds: [html_escaped]
+    neutralises: []
+    flows: [{from: args, to: result, context_dependent: "HTMLEscaper escapes < > & ' and \": safe in HTML text and in a quoted attribute value; not in an unquoted attribute, in a URL (href, src: javascript:) or inside a script"}]
+    rationale: "HTMLEscaper escapes < > & ' \" (and NUL): it stops a tag and the end of a quoted attribute, not a space in an unquoted attribute or a javascript: URL, so xss is not claimed and the flow carries a note"
+  # html/template.HTMLEscaper is text/template.HTMLEscaper. Same contexts as html.EscapeString.
+  - symbol: html/template.HTMLEscaper
+    drops: [user_input]
+    adds: [html_escaped]
+    neutralises: []
+    flows: [{from: args, to: result, context_dependent: "HTMLEscaper escapes < > & ' and \": safe in HTML text and in a quoted attribute value; not in an unquoted attribute, in a URL (href, src: javascript:) or inside a script"}]
+    rationale: "HTMLEscaper escapes < > & ' \" (and NUL): it stops a tag and the end of a quoted attribute, not a space in an unquoted attribute or a javascript: URL, so xss is not claimed and the flow carries a note"
+  # text/template.JSEscapeString is html/template.JSEscapeString (src/text/template/funcs.go): the same function, the same contexts.
+  - symbol: text/template.JSEscapeString
+    drops: [user_input]
+    adds: [js_escaped]
+    neutralises: []
+    flows: [{from: args, to: result, context_dependent: "JSEscapeString is for the inside of a quoted JavaScript string only: not safe in HTML text or in an attribute value as such, in a URL, or in a script outside a string"}]
+    rationale: "JSEscapeString escapes \ ' \" < > & = and control characters: it keeps the value inside a quoted JavaScript string, and is no help in HTML text, an attribute value, a URL or a script outside a string, so xss is not claimed and the flow carries a note"
+
   # encoding/json.Marshal and MarshalIndent escape `<`, `>` and `&` (as \u003c ...) and U+2028/2029 in every string they write, and leave
   # `"` (as \", which HTML reads as `"`) and `'` as they are: safe in HTML text and in a script, not in an attribute value (the quote
   # closes it) and not in a URL (`javascript:`). Only the default of those two functions: `(*Encoder).SetEscapeHTML(false)` has no
