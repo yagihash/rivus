@@ -116,6 +116,7 @@ pub fn register_all() {
     c::rust::async_await::register();
     c::rust::cfg_feature::register();
     c::rust::channel::register();
+    c::rust::catch_unwind::register();
     c::rust::closure_fn::register();
     c::rust::closure_fnmut::register();
     c::rust::closure_fnonce::register();

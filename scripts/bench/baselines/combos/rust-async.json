@@ -14,7 +14,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 1444,
-          "implicit_edge": 1208,
+          "implicit_edge": 1212,
           "static_silent_miss": 0,
           "static_edge": 0
         },
@@ -38,7 +38,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 721,
-          "implicit_edge": 618,
+          "implicit_edge": 620,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -55,7 +55,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 1444,
-          "implicit_edge": 2090,
+          "implicit_edge": 2094,
           "static_silent_miss": 0,
           "static_edge": 0
         },
@@ -79,7 +79,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 721,
-          "implicit_edge": 1089,
+          "implicit_edge": 1091,
           "static_silent_miss": 0,
           "static_edge": 0
         }
@@ -96,7 +96,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 1444,
-          "implicit_edge": 1208,
+          "implicit_edge": 1212,
           "static_silent_miss": 0,
           "static_edge": 0
         },
@@ -120,7 +120,7 @@
           "silent_miss": 0,
           "implicit_no_edge": 0,
           "edge": 721,
-          "implicit_edge": 618,
+          "implicit_edge": 620,
           "static_silent_miss": 0,
           "static_edge": 0
         }

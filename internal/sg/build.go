@@ -568,6 +568,9 @@ func ExactClosures(v *Value) (out []Closure, ok bool) {
 				add(Closure{ID: string(in.IR.Func), Make: in})
 				return true
 			case ir.OpAlloc:
+				if inner, ok := transparentCallable(v); ok {
+					return walk(inner, depth+1)
+				}
 				if v.Func != nil && v.Func.Prog != nil && len(in.Dsts) == 1 {
 					if f := v.Func.Prog.EnvClosures[in]; f != nil {
 						add(Closure{ID: f.ID, Env: in.Dsts[0]})
@@ -591,6 +594,29 @@ func ExactClosures(v *Value) (out []Closure, ok bool) {
 		return nil, false
 	}
 	return out, true
+}
+
+// transparentCallable is the function value that a wrapper hands to the call of itself: a value of one of the types of the
+// standard library that only hold a function in field 0 and run it when they are called (`AssertUnwindSafe(|| ..)` given to
+// `catch_unwind`). The wrapper is made right there, so the one store of field 0 in its function says what it holds; with
+// another store, or none, it is not told.
+func transparentCallable(v *Value) (*Value, bool) {
+	if v.Type != "std::panic::AssertUnwindSafe" || v.Func == nil {
+		return nil, false
+	}
+	var held *Value
+	for _, b := range v.Func.Blocks {
+		for _, in := range b.Instrs {
+			if in.Op != ir.OpFieldStore || in.IR == nil || len(in.Args) != 2 || in.Args[0] != v {
+				continue
+			}
+			if in.IR.Field != "0" || held != nil {
+				return nil, false
+			}
+			held = in.Args[1]
+		}
+	}
+	return held, held != nil
 }
 
 // slimFunc is the function without its blocks and locals.

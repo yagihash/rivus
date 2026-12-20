@@ -122,6 +122,11 @@ propagators:
   - symbol: std::sync::LazyLock::new
     flows: [{from: args, to: result}]
     calls: [{fn: arg0, ret: result0}]
+  # the closure runs at once, and what it returns is the Ok of the result (a panic in it is the Err: the closure's body is read where it is
+  # written, so the sink inside it is reached by what it captures, with or without the call)
+  - symbol: std::panic::catch_unwind
+    flows: [{from: args, to: result}]
+    calls: [{fn: arg0, ret: result0}]
   - symbol: std::sync::OnceLock::get_or_init
     flows: [{from: args, to: result, alias: true}]
     calls: [{fn: arg1, ret: result0}]
