@@ -13,8 +13,20 @@ import (
 // where the graph has the edge: Loop gives the place of the loop that runs the body.
 type HandedOn struct {
 	deferred map[handedKey]bool
-	loops    map[[2]string]ir.Position
+	// loops: for a call of a generator (where it is made, and which generator), the loops that run its body, the first
+	// by offset. A function may have several loops over the same generator, each over the Iterable of its own call.
+	loops map[siteKey]loopAt
 }
+
+type siteKey struct {
+	loopFn string // the function that holds the loop
+	fn     string
+	file   string
+	offset int
+	callee string
+}
+
+type loopAt struct{ pos ir.Position }
 
 type handedKey struct {
 	fn     string
@@ -25,7 +37,7 @@ type handedKey struct {
 // NewHandedOn reads the program once: the calls that the graph does not write (deferred), and the loops with the sync*
 // functions whose bodies they run.
 func NewHandedOn(p *sg.Program) *HandedOn {
-	h := &HandedOn{deferred: map[handedKey]bool{}, loops: map[[2]string]ir.Position{}}
+	h := &HandedOn{deferred: map[handedKey]bool{}, loops: map[siteKey]loopAt{}}
 	if p == nil {
 		return h
 	}
@@ -46,13 +58,19 @@ func NewHandedOn(p *sg.Program) *HandedOn {
 				if s.deferred(in) {
 					h.deferred[handedKey{fn.ID, pos.File, pos.Offset}] = true
 				}
-				ids, _ := s.iterated(in)
-				for _, id := range ids {
-					k := [2]string{fn.ID, string(id)}
-					if old, ok := h.loops[k]; !ok || pos.Offset < old.Offset {
-						h.loops[k] = pos.Position()
+				s.reached = func(call *sg.Instr, gen *sg.Func) {
+					cf := call.Block.Func
+					cp := call.Pos
+					if cp.File == "" {
+						cp.File = cf.Pos.File
+					}
+					k := siteKey{fn.ID, cf.ID, cp.File, cp.Offset, gen.ID}
+					if old, ok := h.loops[k]; !ok || pos.Offset < old.pos.Offset {
+						h.loops[k] = loopAt{pos.Position()}
 					}
 				}
+				s.iterated(in)
+				s.reached = nil
 			}
 		}
 	}
@@ -64,8 +82,9 @@ func (h *HandedOn) Deferred(fn string, pos ir.Position) bool {
 	return h.deferred[handedKey{fn, pos.File, pos.Offset}]
 }
 
-// Loop gives the place of the loop in consumer that runs the body of callee (the one that has the implicit edge to it).
-func (h *HandedOn) Loop(consumer, callee string) (ir.Position, bool) {
-	p, ok := h.loops[[2]string{consumer, callee}]
-	return p, ok
+// Loop gives the place of the loop in loopFn that runs the body of callee as called at pos in fn: the loop that the Iterable of
+// that very call reaches (not another loop over the same generator).
+func (h *HandedOn) Loop(loopFn, fn string, pos ir.Position, callee string) (ir.Position, bool) {
+	l, ok := h.loops[siteKey{loopFn, fn, pos.File, pos.Offset, callee}]
+	return l.pos, ok
 }

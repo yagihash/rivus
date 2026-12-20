@@ -15,7 +15,9 @@ import (
 // shown at the loop. For a `yield* inner(v)` in a sync* generator that loops run (graphdb.HandedOn): the body of inner runs in the loop that iterates the outer generator, so the
 // hop "outer calls inner" is shown as "the loop calls inner", at the loop, and the steps of outer between the return of inner
 // and the return of outer (they copy what inner gave into outer's own result) are left out: outer's body does not run at its
-// call. Only the steps change: the findings, their ids and their fingerprints (computed from the call chain) stay.
+// call. This is done only when those steps end at outer's return; otherwise (a sink in outer, say) the path stays as it is, so
+// that no step of interest is lost. After the left-out range the path goes on in the consumer's loop: there is no step of the
+// return of outer, the loop that takes what the iterator gave follows implicitly. Only the steps change: the findings, their ids and their fingerprints (computed from the call chain) stay.
 func alignHandedOnPaths(res *taint.Result, g *sg.Program) {
 	var h *graphdb.HandedOn
 	for _, f := range res.Findings {
@@ -43,7 +45,13 @@ func hasDartCall(steps []taint.Step) bool {
 	return false
 }
 
-func alignHandedOn(h *graphdb.HandedOn, steps []taint.Step) ([]taint.Step, bool) {
+// handedOnLookup is what alignHandedOn reads of graphdb.HandedOn.
+type handedOnLookup interface {
+	Deferred(fn string, pos ir.Position) bool
+	Loop(loopFn, fn string, pos ir.Position, callee string) (ir.Position, bool)
+}
+
+func alignHandedOn(h handedOnLookup, steps []taint.Step) ([]taint.Step, bool) {
 	var out []taint.Step
 	changed := false
 	for i := 0; i < len(steps); i++ {
@@ -55,7 +63,7 @@ func alignHandedOn(h *graphdb.HandedOn, steps []taint.Step) ([]taint.Step, bool)
 		}
 		// the loop that runs the body is in the function that makes the call (`for (x in gen())`, `await for (x in gen())`, or a
 		// local that the loop reads): the hop stays where it is, at the place of the loop
-		if loop, ok := h.Loop(s.Func, callee); ok {
+		if loop, ok := h.Loop(s.Func, s.Func, s.Position, callee); ok {
 			moved := s
 			moved.Position = loop
 			moved.Snippet = ""
@@ -71,7 +79,7 @@ func alignHandedOn(h *graphdb.HandedOn, steps []taint.Step) ([]taint.Step, bool)
 				break
 			}
 		}
-		loop, ok := h.Loop(consumer, callee)
+		loop, ok := h.Loop(consumer, s.Func, s.Position, callee)
 		if consumer == "" || !ok {
 			out = append(out, s)
 			continue
@@ -88,6 +96,16 @@ func alignHandedOn(h *graphdb.HandedOn, steps []taint.Step) ([]taint.Step, bool)
 			out = append(out, s)
 			continue
 		}
+		// what the generator does after: its own steps, up to its return into the consumer. The hop is moved only when
+		// that range ends at outer's return: a range that ends in the middle of outer (a sink in it) is not given up.
+		k := j + 1
+		for k < len(steps) && steps[k].Func == s.Func {
+			k++
+		}
+		if k == j+1 || steps[k-1].Desc != "return" {
+			out = append(out, s)
+			continue
+		}
 		moved := s
 		moved.Func = consumer
 		moved.Position = loop
@@ -95,11 +113,6 @@ func alignHandedOn(h *graphdb.HandedOn, steps []taint.Step) ([]taint.Step, bool)
 		moved.Desc = fmt.Sprintf("%s (the body runs in this loop; yield* at %s:%d:%d)", s.Desc, s.Position.File, s.Position.Line, s.Position.Column)
 		out = append(out, moved)
 		out = append(out, steps[i+1:j+1]...)
-		// what the generator does after: its own steps, up to its return into the consumer
-		k := j + 1
-		for k < len(steps) && steps[k].Func == s.Func {
-			k++
-		}
 		i = k - 1
 		changed = true
 	}

@@ -106,3 +106,57 @@ func TestDartAwaitForHopIsAtTheAwait(t *testing.T) {
 		t.Error("no hop into the async* generator in the paths")
 	}
 }
+
+// Two loops of one function run the same generator, each over the Iterable of its own call: the path of the flow of the second one
+// shows its hop into the generator at the second loop, not at the first.
+func TestDartYieldStarHopIsAtItsOwnLoop(t *testing.T) {
+	t.Parallel()
+	res := driftDart(t, "handedon")
+	for _, v := range res.Violations {
+		if v.Invariant == graphcheck.HopIsEdge {
+			t.Errorf("a hop of a path that is not an edge of the graph: %+v", v)
+		}
+	}
+	dir := driftAbs(t, "testdata", "dart", "cases", "handedon")
+	var doc struct {
+		Findings []struct {
+			Paths []struct {
+				Steps []struct {
+					Desc     string
+					Position struct{ Line int }
+				}
+			}
+		}
+	}
+	extractor := driftAbs(t, "extractor", "dart")
+	env := []string{"RIVUS_DART_EXTRACTOR=" + os.Getenv("RIVUS_DART") + " run " + filepath.Join(extractor, "bin", "rivus_dart.dart")}
+	if err := json.Unmarshal(runIn(t, binary, dir, env, "analyze", "-lang", "dart", "-rules", "rules.yaml", "./..."), &doc); err != nil {
+		t.Fatal(err)
+	}
+	src, err := os.ReadFile(filepath.Join(dir, "lib", "handedon.dart"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := 0
+	for i, l := range strings.Split(string(src), "\n") {
+		if strings.Contains(l, "in outer(source())") {
+			want = i + 1
+		}
+	}
+	moved := 0
+	for _, f := range doc.Findings {
+		for _, p := range f.Paths {
+			for _, s := range p.Steps {
+				if strings.Contains(s.Desc, "yield* at ") {
+					moved++
+					if s.Position.Line != want {
+						t.Errorf("the hop is at line %d, want the loop of its own call at line %d", s.Position.Line, want)
+					}
+				}
+			}
+		}
+	}
+	if moved == 0 {
+		t.Error("no hop was moved to a loop")
+	}
+}
