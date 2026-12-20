@@ -7,7 +7,7 @@ import (
 )
 
 // -db names the graph file of the graph commands as -graph does; naming two different files is refused. "index -flow" writes the flow
-// layer without the JSON index, so the file has the same calls as the one "index -taint" writes.
+// layer without the JSON index.
 func TestGraphDBFlag(t *testing.T) {
 	t.Parallel()
 	dir, _ := callgraphGoIndex(t)
