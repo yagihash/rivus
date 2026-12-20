@@ -40,7 +40,8 @@ $bad"
     need_nonzero "call rows classified ($l)" "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l && $6 != "extra" && $6 != "extra_unprobed" && $6 !~ /^static_/ { n++ } END { print n + 0 }' "$tsv")"
     # the counts of calls.json are those of the rows
     awk -F'\t' -v l="$l" 'NR > 1 && $1 == l { c[$6]++ } END { for (k in c) print k, c[k] }' "$tsv" | sort >"$work/calls-rows"
-    jq -r --arg l "$l" '.[$l] | to_entries[] | select(.key != "lines" and .value > 0) | "\(.key) \(.value)"' "$dir/calls.json" | sort >"$work/calls-json"
+    # extra_context is a part of extra (the flow layer's context edges), not a class of its own: no row has it
+    jq -r --arg l "$l" '.[$l] | to_entries[] | select(.key != "lines" and .key != "extra_context" and .value > 0) | "\(.key) \(.value)"' "$dir/calls.json" | sort >"$work/calls-json"
     cmp -s "$work/calls-rows" "$work/calls-json" || die "the counts of calls.json ($l) differ from the rows of calls.tsv"
     [ "$(jq --arg l "$l" '.[$l].lines' "$dir/calls.json")" = "$(awk -F'\t' -v l="$l" 'NR > 1 && $1 == l && $6 != "extra" && $6 != "extra_unprobed" && $6 !~ /^static_/ { n++ } END { print n + 0 }' "$tsv")" ] || die "lines of calls.json ($l) differ from the rows of calls.tsv"
   done
