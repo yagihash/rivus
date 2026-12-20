@@ -7,15 +7,16 @@
 #   - summary_elems over SELF_MAX_ELEMS (193000, the last stop before the 300 s clock of the test): fails. Only the user raises it (the number is here).
 #   - against the base: more than SELF_WARN_PERCENT (5) % more summary_elems is a warning: the body of the pull request says which function's summary grew and why;
 #     more than SELF_FAIL_PERCENT (15) % fails, unless summary_elems per function (summary_elems / functions) did not grow (the code of rivus grew, not the work for each function),
-#     or the user approved it: an entry {"pr": <number>, "max_elems": <N>, "reason": "..."} in scripts/bench/self-approved.json (PR_NUMBER is the pull request; only the user writes an entry,
-#     as for scripts/bench/loosen.json). An approval covers up to its max_elems.
+#     or the user approved it: the file scripts/bench/self-approved/<PR_NUMBER>.json with {"pr": <number>, "max_elems": <N>, "reason": "..."} (only the user writes one,
+#     as for scripts/bench/loosen.json). An approval covers up to its max_elems. Only the file of this pull request is read; a file whose "pr" differs from its name is invalid and fails.
 #   - the time is written and never judged.
 # The report goes to stdout (and to $GITHUB_STEP_SUMMARY when it is set), for the `## CI の測り` of the pull request body.
 source "$(dirname "$0")/lib.sh"
 
 cur=${1:?usage: self-check.sh <stats.json> [<base stats.json>]}
 base=${2:-}
-approved=${SELF_APPROVED_FILE:-scripts/bench/self-approved.json}
+approved_dir=${SELF_APPROVED_DIR:-scripts/bench/self-approved}
+approved="$approved_dir/${PR_NUMBER:-0}.json"
 max=${SELF_MAX_ELEMS:-193000} warn=${SELF_WARN_PERCENT:-5} fail=${SELF_FAIL_PERCENT:-15}
 
 num() { # num <file> <key>: a number of a stats file, or empty
@@ -45,11 +46,21 @@ if [ -n "$be" ] && [ "$be" != 0 ]; then
     else
       ok=
       if gt "$r" "$fail"; then
-        ok=$(jq -r --argjson pr "${PR_NUMBER:-0}" --argjson e "$e" '[.[] | select(.pr == $pr and .max_elems >= $e)] | length' "$approved" 2>/dev/null || echo 0)
-        if [ "${ok:-0}" -gt 0 ]; then
+        ok=0 bad=
+        if [ -f "$approved" ]; then
+          if jq -e --argjson pr "${PR_NUMBER:-0}" '.pr == $pr' "$approved" >/dev/null 2>&1; then
+            ok=$(jq -r --argjson e "$e" '[select(.max_elems >= $e)] | length' "$approved" 2>/dev/null || echo 0)
+          else
+            bad=1
+          fi
+        fi
+        if [ -n "$bad" ]; then
+          notes+=("FAIL: $approved は無効(ファイル名の番号と中身の pr が違う、または読めない)。")
+          status=1
+        elif [ "${ok:-0}" -gt 0 ]; then
           notes+=("summary_elems は ${r}% 増えた(${fail}% 超)が、$approved の承認がある。")
         else
-          notes+=("FAIL: summary_elems は ${r}% 増え(${fail}% 超)、関数あたりも減っていない。ユーザーの承認が要る: 承認は $approved の entry(ユーザーだけが書く)。止まって聞くこと。")
+          notes+=("FAIL: summary_elems は ${r}% 増え(${fail}% 超)、関数あたりも減っていない。ユーザーの承認が要る: 承認は $approved(ユーザーだけが書く)。止まって聞くこと。")
           status=1
         fi
       else
@@ -60,7 +71,10 @@ if [ -n "$be" ] && [ "$be" != 0 ]; then
 else
   rep+=("| summary_elems | $e | base なし | |" "| 関数の数 | ${f:-?} | | |" "| 関数あたり | ${pe:-?} | | |" "| 時間(記録のみ) | ${s:-?} s | | |")
   notes+=("base の値が読めなかった(base の commit の main の CI の成果物 self-analysis がない): 比は見ず、上限だけ見る。")
+  # not a failure, but not to be missed: the ratio was not watched
+  rep=("> **⚠ base なし: 比(+5% / +15%)は見ていない。上限だけ判定した。**" "" "${rep[@]}")
 fi
+if [ -n "${SELF_BASE_NOTE:-}" ]; then notes+=("$SELF_BASE_NOTE"); fi
 if gt "$e" "$max"; then
   notes+=("FAIL: summary_elems $e が上限 $max を超えた(テストの 300 s の時計の手前の歯止め)。上限はユーザーが上げる。")
   status=1

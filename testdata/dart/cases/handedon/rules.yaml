@@ -1,0 +1,10 @@
+# Rules of the handedon fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-handedon@1
+
+sources:
+  - symbol: package:handedon/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:handedon/lib.dart#sink
+    category: test

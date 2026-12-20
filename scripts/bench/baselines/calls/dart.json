@@ -3,8 +3,8 @@
     "silent_miss": 0,
     "implicit_no_edge": 0,
     "edge": 307,
-    "implicit_edge": 88,
-    "static_edge": 111,
+    "implicit_edge": 100,
+    "static_edge": 113,
     "static_silent_miss": 0,
     "extra": 15,
     "extra_context": 0

@@ -353,3 +353,21 @@ func TestCallsBaselineExtra(t *testing.T) {
 		t.Errorf("extra without the static counts must fail")
 	}
 }
+
+// A baseline without the static counts still guards the extra counts that follow them in counts().
+func TestCallsCountsWithoutStaticKeepsExtra(t *testing.T) {
+	b := cbl(0, 0, 3, 1)
+	b.Extra, b.hasExtra, b.ExtraContext, b.hasExtraContext = 4, true, 1, true
+	names := map[string]bool{}
+	for _, m := range (CallsRatchetFile{"go": b}).counts()["go"] {
+		names[m.name] = true
+	}
+	for _, n := range []string{"extra", "extra_context", "extra_structure"} {
+		if !names[n] {
+			t.Errorf("%s is cut off from a baseline without static counts", n)
+		}
+	}
+	if names["static_edge"] {
+		t.Error("static_edge must not be guarded without the static counts")
+	}
+}
