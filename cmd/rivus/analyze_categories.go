@@ -69,7 +69,10 @@ func (c *categoryFlags) check(rules *model.Rules) error {
 	for _, rs := range rules.Sets {
 		leftOut = leftOut || rs.SourcesSinksLeftOut
 	}
-	if all, err := packs.AllSets(); err == nil && !leftOut {
+	if !leftOut {
+		// The packs are embedded in the binary, so AllSets fails only for a broken build, and the packs' tests catch that. With no
+		// error to show, the known categories are then only the loaded rules'.
+		all, _ := packs.AllSets()
 		for _, rs := range all {
 			for _, s := range rs.Sinks {
 				known[s.Category] = true

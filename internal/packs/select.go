@@ -146,7 +146,7 @@ func Select(all []*Pack, req Request) (*Selection, error) {
 	}
 
 	sel := &Selection{}
-	sum := &Summary{DepsUnread: deps.Unread}
+	sum := &Summary{DepsUnread: mergeUnread(deps.Unread, req.Manifest)}
 	for _, p := range all {
 		ref := p.Pack.Ref()
 		uses := usesOf(p, deps)

@@ -62,6 +62,7 @@ const (
 	reasonInvalid    = "cannot be read (not valid)"
 	reasonNoLock     = "not found: the versions of the dependencies are not known"
 	reasonNotRegular = "is not a regular file"
+	reasonOutside    = "points outside the analysed directory (not read)"
 )
 
 func (d *Deps) add(lang, name, version string) {
@@ -177,23 +178,36 @@ func LibrariesFrom(dir string, units []UnitUse, build *GoBuild) *Deps {
 	if len(rust) > 0 {
 		d.rustVersions(dir, rust)
 	}
-	sort.Slice(d.Unread, func(i, j int) bool {
-		a, b := d.Unread[i], d.Unread[j]
-		if a.Lang != b.Lang {
-			return a.Lang < b.Lang
-		}
-		return a.File < b.File
-	})
+	sortUnread(d.Unread)
 	return d
 }
 
+func sortUnread(u []Unread) {
+	sort.Slice(u, func(i, j int) bool {
+		if u[i].Lang != u[j].Lang {
+			return u[i].Lang < u[j].Lang
+		}
+		return u[i].File < u[j].File
+	})
+}
+
 // readFile reads a regular file under dir. found is false for a file that is not there; a file that cannot be read is noted.
+// A symlink that leaves dir (checked on the resolved paths, so a different spelling of dir does not matter) is noted and not read.
 func (d *Deps) readFile(lang, dir, rel string) (b []byte, found bool) {
 	path := filepath.Join(dir, rel)
-	fi, err := os.Stat(path)
+	real, err := filepath.EvalSymlinks(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, false
 	}
+	if err != nil {
+		d.unread(lang, rel, reasonInvalid)
+		return nil, true
+	}
+	if _, ok := relInside(dir, real); !ok {
+		d.unread(lang, rel, reasonOutside)
+		return nil, true
+	}
+	fi, err := os.Stat(real)
 	if err != nil {
 		d.unread(lang, rel, reasonInvalid)
 		return nil, true
@@ -202,12 +216,38 @@ func (d *Deps) readFile(lang, dir, rel string) (b []byte, found bool) {
 		d.unread(lang, rel, reasonNotRegular)
 		return nil, true
 	}
-	b, err = os.ReadFile(path)
+	b, err = os.ReadFile(real)
 	if err != nil {
 		d.unread(lang, rel, reasonInvalid)
 		return nil, true
 	}
 	return b, true
+}
+
+// relInside is p relative to root, both with their symlinks resolved (a path that does not exist is taken as it is): ok is false
+// when p is not root or under it. Building rel from the resolved root keeps /var and /private/var from giving a rel with "..".
+func relInside(root, p string) (rel string, ok bool) {
+	if r, err := filepath.EvalSymlinks(root); err == nil {
+		root = r
+	}
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		p = r
+	}
+	rel, err := filepath.Rel(root, p)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	return rel, true
+}
+
+// printable drops control characters of a name that comes from a project file, before it goes to a report.
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // dartVersions adds the Dart packages (names) with the versions of the hosted ones from pubspec.lock, which lists the indirect
