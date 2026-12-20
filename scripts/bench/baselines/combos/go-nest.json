@@ -1,6 +1,7 @@
 {
   "go:nest": {
     "extra": 0,
+    "extra_context": 0,
     "contexts": {
       "call+closure": {
         "flow": {

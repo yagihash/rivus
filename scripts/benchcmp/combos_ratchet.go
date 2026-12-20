@@ -42,8 +42,12 @@ type ComboContextBaseline struct {
 // ComboLangBaseline is a language of the file: extra (the edges of rivus that the ground truth of the combos does not have; they have no context) and
 // the contexts.
 type ComboLangBaseline struct {
-	Extra    int                             `json:"extra"`
-	Contexts map[string]ComboContextBaseline `json:"contexts"`
+	Extra int `json:"extra"`
+	// ExtraContext is the part of Extra that only the flow layer's context edges give (CallCounts.ExtraContext): Extra - ExtraContext is the extra edges of the
+	// structure layer. It is guarded where the pointer is set, as Extra is, and so is Extra - ExtraContext (extra_structure), so that a rise of one layer is not
+	// hidden by a fall of the other; a baseline from before it was added does not guard them.
+	ExtraContext *int                            `json:"extra_context,omitempty"`
+	Contexts     map[string]ComboContextBaseline `json:"contexts"`
 }
 
 // CombosRatchetFile is the content of baselines/combos: the language to its counts.
@@ -77,7 +81,7 @@ func (f CombosRatchetFile) counts(langs []string, def bool) countSet {
 		if !b.has(false) {
 			continue
 		}
-		out[comboKey(l, "", "calls")] = metrics{{"extra", b.Extra, false}}
+		out[comboKey(l, "", "calls")] = b.extraCounts()
 		for ctx, c := range b.Contexts {
 			if c.Flow != nil {
 				out[comboKey(l, ctx, "flow")] = c.Flow.counts()
@@ -90,6 +94,15 @@ func (f CombosRatchetFile) counts(langs []string, def bool) countSet {
 		}
 	}
 	return out
+}
+
+// extraCounts are the guarded counts of the extra edges of a language: extra, and where the file has it extra_context and the derived extra_structure.
+func (b ComboLangBaseline) extraCounts() metrics {
+	m := metrics{{"extra", b.Extra, false}}
+	if b.ExtraContext != nil {
+		m = append(m, countMetric{"extra_context", *b.ExtraContext, false}, countMetric{"extra_structure", b.Extra - *b.ExtraContext, false})
+	}
+	return m
 }
 
 // caveats returns match_caveat of every context that has flow rows (def: flow rows of the default flags), by the key of counts.
@@ -170,7 +183,7 @@ func ReadComboCounts(r io.Reader, def bool) (comboMeasured, error) {
 		if cc == nil || cc.Total == nil || cc.Total.Lines == 0 {
 			return comboMeasured{}, fmt.Errorf("combos.json: %s has no line of the ground truth of the calls", l)
 		}
-		b := ComboLangBaseline{Extra: cc.Total.Extra, Contexts: map[string]ComboContextBaseline{}}
+		b := ComboLangBaseline{Extra: cc.Total.Extra, ExtraContext: &cc.Total.ExtraContext, Contexts: map[string]ComboContextBaseline{}}
 		for ctx, c := range fc.Contexts {
 			x := b.Contexts[ctx]
 			x.Flow = comboFlowBaseline(c.Classes)
@@ -288,7 +301,15 @@ func checkCombosRatchetDir(base CombosRatchetFile, now comboMeasured, langs []st
 // CheckCombosBaselineAgainstBase: a pull request must not make baselines/combos worse than the one of its base; see checkCountsAgainstBase. A context
 // (or a side of one) of the base that is gone fails.
 func CheckCombosBaselineAgainstBase(base, pr CombosRatchetFile) []string {
-	return checkCountsAgainstBase(base.allCounts(), pr.allCounts())
+	bad := checkCountsAgainstBase(base.allCounts(), pr.allCounts())
+	// A missing metric reads as 0, which is "better" for a lower-is-better count, so dropping extra_context would pass: a language of the base that had it keeps it.
+	for l, b := range base {
+		if p, ok := pr[l]; ok && b.ExtraContext != nil && p.ExtraContext == nil {
+			bad = append(bad, fmt.Sprintf("%s calls: extra_context is in the baseline of the base, but gone from the baseline of this change", l))
+		}
+	}
+	sort.Strings(bad)
+	return bad
 }
 
 // combosRatchetMain is `benchcmp combos-ratchet -counts combos.json [-baseline FILE] [-langs L] [-default-flags] [-update]`, and

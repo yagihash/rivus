@@ -1,6 +1,7 @@
 {
   "go:async": {
     "extra": 36,
+    "extra_context": 36,
     "contexts": {
       "chan": {
         "flow": {

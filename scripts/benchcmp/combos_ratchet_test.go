@@ -260,3 +260,50 @@ func TestCombosRatchetMain(t *testing.T) {
 		}
 	}
 }
+
+// extra_context is the part of extra that only the flow layer's context edges give; extra - extra_context (extra_structure) is guarded apart, so that a
+// fall of one layer does not pay for a rise of the other, and a baseline that had extra_context keeps it.
+func TestCombosRatchetExtraContext(t *testing.T) {
+	two := 2
+	base := comboBase()
+	g := base["go"]
+	g.Extra, g.ExtraContext = 3, &two
+	base["go"] = g
+
+	if got := CheckCombosRatchet(base, measured(cloneCombos(t, base)), nil); len(got) != 0 {
+		t.Fatalf("the same counts: %v", got)
+	}
+	// extra stays 3, but one extra edge moved from the context layer to the structure layer: extra_context got better, extra_structure got worse
+	one := 1
+	now := cloneCombos(t, base)
+	g = now["go"]
+	g.ExtraContext = &one
+	now["go"] = g
+	got := strings.Join(CheckCombosRatchet(base, measured(now), nil), "\n")
+	if !strings.Contains(got, "go calls: extra_structure 1 -> 2 (worse)") {
+		t.Errorf("a rise of the structure layer paid for by a fall of extra_context: %q", got)
+	}
+	// extra_context rises with extra
+	now = cloneCombos(t, base)
+	three := 3
+	g = now["go"]
+	g.Extra, g.ExtraContext = 4, &three
+	now["go"] = g
+	got = strings.Join(CheckCombosRatchet(base, measured(now), nil), "\n")
+	if !strings.Contains(got, "go calls: extra_context 2 -> 3 (worse)") || strings.Contains(got, "extra_structure") {
+		t.Errorf("a rise of extra_context only: %q", got)
+	}
+	// the baseline of the base had extra_context: this change may not drop it
+	now = cloneCombos(t, base)
+	g = now["go"]
+	g.ExtraContext = nil
+	now["go"] = g
+	if bad := strings.Join(CheckCombosBaselineAgainstBase(base, now), "\n"); !strings.Contains(bad, "go calls: extra_context is in the baseline of the base, but gone") {
+		t.Errorf("a dropped extra_context: %q", bad)
+	}
+	// a baseline from before it was added does not guard it
+	old := comboBase()
+	if got := CheckCombosRatchet(old, measured(cloneCombos(t, base)), nil); len(got) != 0 && strings.Contains(strings.Join(got, "\n"), "extra_structure") {
+		t.Errorf("an old baseline guards extra_structure: %v", got)
+	}
+}
