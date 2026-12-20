@@ -136,6 +136,7 @@ pub mod rust {
     pub mod async_await;
     pub mod cfg_feature;
     pub mod channel;
+    pub mod catch_unwind;
     pub mod closure_fn;
     pub mod closure_fnmut;
     pub mod closure_fnonce;
