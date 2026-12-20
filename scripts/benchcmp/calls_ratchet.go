@@ -35,21 +35,33 @@ type CallsBaseline struct {
 	StaticEdge       int `json:"static_edge"`
 	StaticSilentMiss int `json:"static_silent_miss"`
 
-	// hasStatic is true when the two static counts were in the file that was read (or were measured). A baseline that has no static count (the one of a
-	// base from before they were added) does not guard them: a change that adds them must not fail on them.
-	hasStatic bool
-
-	// Extra is guarded when hasExtra is true (it needs the static counts: the metrics are compared by position). A baseline from before it was added
-	// does not guard it, and a change that adds it must not fail on it.
-	Extra    int
-	hasExtra bool
+	// Extra is guarded from guardExtra on (it needs the static counts: the metrics are compared by position); a baseline from before it was added does
+	// not guard it, and a change that adds it must not fail on it.
+	Extra int
 
 	// ExtraContext is the part of Extra that only the flow layer's context edges give (see CallCounts.ExtraContext): Extra - ExtraContext is the extra edges
-	// of the structure layer. It is guarded like Extra, when hasExtraContext is true, and so is Extra - ExtraContext (extra_structure, which counts() derives), so that a
-	// rise of one layer is not hidden by a fall of the other; a baseline from before it was added does not guard them.
-	ExtraContext    int
-	hasExtraContext bool
+	// of the structure layer. It is guarded like Extra, from guardExtraContext on, and so is Extra - ExtraContext (extra_structure, which counts() derives),
+	// so that a rise of one layer is not hidden by a fall of the other; a baseline from before it was added does not guard them.
+	ExtraContext int
+
+	// guard says which of the counts above the baseline has (read from the file, or measured). The levels build on each other, so a baseline that has
+	// extra but no static counts cannot be made.
+	guard callsGuard
 }
+
+// callsGuard is how many of the later counts a baseline has: each level has those of the one before it.
+type callsGuard int
+
+const (
+	guardNone         callsGuard = iota // the four counts only
+	guardStatic                         // + static_edge and static_silent_miss; a baseline without them does not guard them
+	guardExtra                          // + extra
+	guardExtraContext                   // + extra_context (and extra_structure, derived)
+)
+
+func (b CallsBaseline) hasStatic() bool       { return b.guard >= guardStatic }
+func (b CallsBaseline) hasExtra() bool        { return b.guard >= guardExtra }
+func (b CallsBaseline) hasExtraContext() bool { return b.guard >= guardExtraContext }
 
 // UnmarshalJSON reads a language of the file, strictly (an unknown key is an error), and remembers whether it had the static counts.
 func (b *CallsBaseline) UnmarshalJSON(data []byte) error {
@@ -79,13 +91,13 @@ func (b *CallsBaseline) UnmarshalJSON(data []byte) error {
 	}
 	*b = CallsBaseline{SilentMiss: raw.SilentMiss, ImplicitNoEdge: raw.ImplicitNoEdge, Edge: raw.Edge, ImplicitEdge: raw.ImplicitEdge}
 	if raw.StaticEdge != nil {
-		b.StaticEdge, b.StaticSilentMiss, b.hasStatic = *raw.StaticEdge, *raw.StaticSilentMiss, true
+		b.StaticEdge, b.StaticSilentMiss, b.guard = *raw.StaticEdge, *raw.StaticSilentMiss, guardStatic
 	}
 	if raw.Extra != nil {
-		b.Extra, b.hasExtra = *raw.Extra, true
+		b.Extra, b.guard = *raw.Extra, guardExtra
 	}
 	if raw.ExtraContext != nil {
-		b.ExtraContext, b.hasExtraContext = *raw.ExtraContext, true
+		b.ExtraContext, b.guard = *raw.ExtraContext, guardExtraContext
 	}
 	return nil
 }
@@ -101,7 +113,7 @@ func (b CallsBaseline) MarshalJSON() ([]byte, error) {
 	}
 	h := head{b.SilentMiss, b.ImplicitNoEdge, b.Edge, b.ImplicitEdge}
 	switch {
-	case b.hasStatic && b.hasExtra && b.hasExtraContext:
+	case b.hasExtraContext():
 		return json.Marshal(struct {
 			head
 			StaticEdge       int `json:"static_edge"`
@@ -109,14 +121,14 @@ func (b CallsBaseline) MarshalJSON() ([]byte, error) {
 			Extra            int `json:"extra"`
 			ExtraContext     int `json:"extra_context"`
 		}{h, b.StaticEdge, b.StaticSilentMiss, b.Extra, b.ExtraContext})
-	case b.hasStatic && b.hasExtra:
+	case b.hasExtra():
 		return json.Marshal(struct {
 			head
 			StaticEdge       int `json:"static_edge"`
 			StaticSilentMiss int `json:"static_silent_miss"`
 			Extra            int `json:"extra"`
 		}{h, b.StaticEdge, b.StaticSilentMiss, b.Extra})
-	case b.hasStatic:
+	case b.hasStatic():
 		return json.Marshal(struct {
 			head
 			StaticEdge       int `json:"static_edge"`
@@ -135,14 +147,14 @@ func (f CallsRatchetFile) counts() countSet {
 		m := []countMetric{{"silent_miss", b.SilentMiss, false}, {"implicit_no_edge", b.ImplicitNoEdge, false}, {"edge", b.Edge, true}, {"implicit_edge", b.ImplicitEdge, true}}
 		// The static counts come last, and only when the file has them: both sides are compared over the metrics of the older side (see checkCounts),
 		// so a baseline without them does not guard them. A side that has no static count but whose other side has them reads them as 0.
-		if b.hasStatic {
+		if b.hasStatic() {
 			m = append(m, countMetric{"static_silent_miss", b.StaticSilentMiss, false}, countMetric{"static_edge", b.StaticEdge, true})
 		}
 		// extra comes after them, and only when the file has it.
-		if b.hasExtra {
+		if b.hasExtra() {
 			m = append(m, countMetric{"extra", b.Extra, false})
 		}
-		if b.hasExtraContext {
+		if b.hasExtraContext() {
 			// extra_structure is derived (the file does not have it): without it a rise of the structure layer that a fall of extra_context
 			// pays for would leave extra the same and be read as an extra_context that got better.
 			m = append(m, countMetric{"extra_context", b.ExtraContext, false}, countMetric{"extra_structure", b.Extra - b.ExtraContext, false})
@@ -169,7 +181,7 @@ func ReadCallCounts(r io.Reader) (CallsRatchetFile, map[string]int, error) {
 			return nil, nil, fmt.Errorf("calls.json: %s has no line of the ground truth", l)
 		}
 		out[l] = CallsBaseline{SilentMiss: c.SilentMiss, ImplicitNoEdge: c.ImplicitNoEdge, Edge: c.Edge, ImplicitEdge: c.ImplicitEdge,
-			StaticEdge: c.StaticEdge, StaticSilentMiss: c.StaticSilentMiss, hasStatic: true, Extra: c.Extra, hasExtra: true, ExtraContext: c.ExtraContext, hasExtraContext: true}
+			StaticEdge: c.StaticEdge, StaticSilentMiss: c.StaticSilentMiss, Extra: c.Extra, ExtraContext: c.ExtraContext, guard: guardExtraContext}
 		lines[l] = c.Lines
 	}
 	return out, lines, nil
@@ -214,16 +226,16 @@ func CheckCallsBaselineAgainstBase(base, pr CallsRatchetFile) []string {
 	// A language whose static counts are 0 passes the comparison above as 0 -> 0 even when this change drops the two fields, and the static counts
 	// would not be guarded any more: a field of the base must stay.
 	for _, l := range base.counts().langs() {
-		if p, ok := pr[l]; ok && base[l].hasStatic && !p.hasStatic {
+		if p, ok := pr[l]; ok && base[l].hasStatic() && !p.hasStatic() {
 			bad = append(bad, fmt.Sprintf("%s: static_edge and static_silent_miss are in the baseline of the base, but gone from the baseline of this change", l))
 		}
 	}
 	// The same for extra: a language whose extra is 0 passes as 0 -> 0 when the field is dropped.
 	for _, l := range base.counts().langs() {
-		if p, ok := pr[l]; ok && base[l].hasExtra && !p.hasExtra {
+		if p, ok := pr[l]; ok && base[l].hasExtra() && !p.hasExtra() {
 			bad = append(bad, fmt.Sprintf("%s: extra is in the baseline of the base, but gone from the baseline of this change", l))
 		}
-		if p, ok := pr[l]; ok && base[l].hasExtraContext && !p.hasExtraContext {
+		if p, ok := pr[l]; ok && base[l].hasExtraContext() && !p.hasExtraContext() {
 			bad = append(bad, fmt.Sprintf("%s: extra_context is in the baseline of the base, but gone from the baseline of this change", l))
 		}
 	}

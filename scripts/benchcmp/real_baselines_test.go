@@ -58,7 +58,7 @@ func TestRealBaselinesPassPerLanguage(t *testing.T) {
 		if _, ok := base[l]; !ok {
 			t.Fatalf("baselines/calls has no %s", l)
 		}
-		if !base[l].hasExtra {
+		if !base[l].hasExtra() {
 			t.Errorf("baselines/calls: %s does not guard extra", l)
 		}
 		if got := CheckCallsRatchetLangs(base, CallsRatchetFile{l: base[l]}, []string{l}); len(got) != 0 {
