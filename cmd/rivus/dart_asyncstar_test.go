@@ -143,13 +143,23 @@ func TestDartGraphCallsAsyncStar(t *testing.T) {
 	if n, implicit := edges(lineOf("gen(a).map("), "#gen"); n == 0 || implicit {
 		t.Errorf("the call whose Stream map makes lazy lost its edge (%d edges, implicit %v)\n%s", n, implicit, out)
 	}
-	unresolved := false
-	for _, l := range calls {
-		if at(l, lineOf("in s)")) && l.Unresolved == "no_candidates" && strings.HasSuffix(l.Name, "#Stream.await-for") {
-			unresolved = true
+	// the graph has no flow layer: it did not follow the value, which is not "followed and found no function"
+	unresolvedAt := func(calls []callLine, want string) bool {
+		for _, l := range calls {
+			if at(l, lineOf("in s)")) && l.Unresolved == want && strings.HasSuffix(l.Name, "#Stream.await-for") {
+				return true
+			}
 		}
+		return false
 	}
-	if !unresolved {
-		t.Errorf("the loop over a Stream that is not known says nothing\n%s", out)
+	if !unresolvedAt(calls, "implicit_callee_unknown") {
+		t.Errorf("the loop over a value that is not known does not say that it was not followed\n%s", out)
+	}
+	// with the flow layer the value was followed, and there is none
+	dbFlow := filepath.Join(tmp, "flow.db")
+	runIn(t, binary, tmp, nil, "index", "-taint", "-ir", irFile, "-rules", rules, "-no-project-rules", "-graph", dbFlow)
+	outFlow := runIn(t, binary, tmp, nil, "graph", "calls", "-graph", dbFlow)
+	if !unresolvedAt(parseCalls(t, outFlow), "no_candidates") {
+		t.Errorf("with the flow layer, the loop over a value that is not known says nothing\n%s", outFlow)
 	}
 }

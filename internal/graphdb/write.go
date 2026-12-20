@@ -160,6 +160,8 @@ type writer struct {
 	// syncStar moves the edges of the calls of Dart sync* functions to the loops that run their bodies (syncstar.go).
 	syncStar *syncStar
 	rules    *model.Rules
+	// flow says that the graph has the flow layer (Meta.Flow)
+	flow bool
 
 	insFile, insFunc, insCall, insEdge, insSite, insRef *sql.Stmt
 }
@@ -194,7 +196,7 @@ func write(path string, in *Input) (*Counts, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: newSyncStar(in.Graph), rules: in.Rules}
+	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: newSyncStar(in.Graph), rules: in.Rules, flow: in.Meta.Flow}
 	for _, p := range []struct {
 		dst **sql.Stmt
 		q   string
@@ -529,6 +531,11 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 	}
 	if len(implicit) == 0 && !unknown {
 		implicit, unknown = w.syncStar.iterated(in)
+		// A loop over an Iterable or a Stream that no generator was found for: the graph without the flow layer does not follow
+		// values, so it says that it did not (it may call more), not that it followed the value and found none.
+		if len(implicit) == 0 && !unknown && !w.flow && loopIterable(in) != nil {
+			unknown = true
+		}
 	}
 	if len(targets) == 0 && len(implicit) == 0 && !unknown && kind == KindValue {
 		// no function is known for the value that is called: rivus did not follow it, which is not "there is none"
