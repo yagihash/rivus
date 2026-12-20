@@ -29,15 +29,51 @@ type Unit struct {
 // module is no library of any module: Libraries sees that. The decision does not look
 // at the manifests: they say what a project asks for, and this is what the program that rivus reads has.
 func UsedUnits(src ir.Source) []Unit {
+	var out []Unit
+	for _, u := range Uses(src) {
+		out = append(out, u.Unit)
+	}
+	return out
+}
+
+// UnitUse is a unit that the program uses, and from where.
+type UnitUse struct {
+	Unit
+	// FromProject is true when a function of the project's own code uses the unit (calls into it, or has a type of it); false when
+	// only the code of dependencies does (or the unit is in the program as a body that was read, with nothing known of its caller).
+	FromProject bool
+	// Caller is the unit of one function that uses it (the first by name among the project's, else among the dependencies'); ""
+	// when none is known.
+	Caller string
+}
+
+// Uses is UsedUnits with where each use comes from.
+func Uses(src ir.Source) []UnitUse {
 	canon := src.Header().CanonType()
-	used := map[Unit]bool{}
+	used := map[Unit]*UnitUse{}
 	var self Unit // the unit of the function that is being read
+	fromProject := false
 	add := func(name string) {
 		if name == "" {
 			return
 		}
-		if u, ok := unitOfName(canon.CanonPath(name)); ok && u != self {
-			used[u] = true
+		u, ok := unitOfName(canon.CanonPath(name))
+		if !ok || u == self {
+			return
+		}
+		e := used[u]
+		if e == nil {
+			e = &UnitUse{Unit: u, FromProject: fromProject, Caller: self.Name}
+			used[u] = e
+			return
+		}
+		switch {
+		case fromProject != e.FromProject:
+			if fromProject {
+				e.FromProject, e.Caller = true, self.Name
+			}
+		case self.Name != "" && (e.Caller == "" || self.Name < e.Caller):
+			e.Caller = self.Name
 		}
 	}
 	types := map[[2]string]bool{} // (the unit that names it, the type): a type is a use for the other units
@@ -73,6 +109,7 @@ func UsedUnits(src ir.Source) []Unit {
 			continue
 		}
 		self, _ = unitOfName(canon.CanonPath(string(h.ID)))
+		fromProject = !h.Dep
 		for _, p := range f.Params {
 			addType(string(p.Type))
 		}
@@ -99,9 +136,9 @@ func UsedUnits(src ir.Source) []Unit {
 			}
 		}
 	}
-	var out []Unit
-	for u := range used {
-		out = append(out, u)
+	var out []UnitUse
+	for _, u := range used {
+		out = append(out, *u)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Lang != out[j].Lang {

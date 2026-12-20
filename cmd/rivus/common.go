@@ -144,7 +144,7 @@ func (c *common) packRefs() []string {
 
 // selectPacks decides which packs this run loads, from the flags and the libraries the program that was read uses (nil: there is no
 // program yet, and only the packs the flags name are loaded).
-func (c *common) selectPacks(libs *packs.Deps) (*packs.Selection, error) {
+func (c *common) selectPacks(libs *packs.Deps, seen *packsSeen) (*packs.Selection, error) {
 	all, err := packs.Load()
 	if err != nil {
 		return nil, err
@@ -155,14 +155,18 @@ func (c *common) selectPacks(libs *packs.Deps) (*packs.Selection, error) {
 			include = append(include, packs.Prefix+p.Pack.Ref())
 		}
 	}
-	return packs.Select(all, packs.Request{Auto: !c.noBuiltin, Include: include, Exclude: c.rulesExclude, Libraries: libs})
+	req := packs.Request{Auto: !c.noBuiltin, Include: include, Exclude: c.rulesExclude, Libraries: libs}
+	if seen != nil {
+		req.Manifest, req.Reading = seen.manifest, seen.reading
+	}
+	return packs.Select(all, req)
 }
 
 // loadPacks sets packSummary and returns the packs' rule sets, which come after the engine's built-in ones, as the models that come
 // from outside do.
-func (c *common) loadPacks(libs *packs.Deps) ([]*model.RuleSet, error) {
+func (c *common) loadPacks(libs *packs.Deps, seen *packsSeen) ([]*model.RuleSet, error) {
 	c.packSummary = nil
-	sel, err := c.selectPacks(libs)
+	sel, err := c.selectPacks(libs, seen)
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +213,7 @@ func (c *common) loadRules(extra ...*model.RuleSet) (*model.Rules, error) {
 func (c *common) loadRulesBeforeRead(extra ...*model.RuleSet) (*model.Rules, error) {
 	c.packSummary = nil
 	// a name of a pack that does not exist is refused now, not after the code is read
-	if _, err := c.selectPacks(nil); err != nil {
+	if _, err := c.selectPacks(nil, nil); err != nil {
 		return nil, err
 	}
 	return c.buildRules(false, extra)
@@ -231,7 +235,7 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 		sets = append(sets, b...)
 	}
 	if withPacks {
-		packSets, err := c.loadPacks(nil)
+		packSets, err := c.loadPacks(nil, nil)
 		if err != nil {
 			return nil, err
 		}
