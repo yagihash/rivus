@@ -427,7 +427,7 @@ func TestParseCellFlowBetweenArguments(t *testing.T) {
 	}
 }
 
-func TestMatchSymbolPattern(t *testing.T) {
+func TestSymbolPatternMatch(t *testing.T) {
 	for _, c := range []struct {
 		pattern, sym string
 		want         bool
@@ -441,8 +441,8 @@ func TestMatchSymbolPattern(t *testing.T) {
 		{"a.B", "a.BC", false},
 		{"*", "anything", true},
 	} {
-		if got := MatchSymbolPattern(c.pattern, c.sym); got != c.want {
-			t.Errorf("MatchSymbolPattern(%q, %q) = %v, want %v", c.pattern, c.sym, got, c.want)
+		if got := NewSymbolPattern(c.pattern).Match(c.sym); got != c.want {
+			t.Errorf("SymbolPattern(%q).Match(%q) = %v, want %v", c.pattern, c.sym, got, c.want)
 		}
 	}
 }

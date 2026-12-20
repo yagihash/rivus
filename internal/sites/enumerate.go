@@ -130,6 +130,11 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 			labels string
 		}
 		siblingDone := map[sibKey]bool{}
+		labelsKey := func(labels []string) string {
+			l := append([]string(nil), labels...)
+			sort.Strings(l)
+			return strings.Join(l, ",")
+		}
 		for i, prm := range fn.Params {
 			if prm.Captured {
 				continue
@@ -138,10 +143,10 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 			for _, src := range rules.ParamTypes {
 				if src.Type == t || canon.Canon(src.Type) == canon.Canon(t) {
 					add(&Site{Role: RoleSource, Kind: model.KindParamType, Symbol: t, Labels: src.Labels, Src: []model.Source{src}, irpos: paramPos(i), IR: &IRRef{Func: fnRef, Param: i}})
-					if src.Siblings && (src.SiblingsFunc == "" || model.MatchSymbolPattern(src.SiblingsFunc, fn.Symbol)) {
+					if src.Siblings && src.SiblingsFunc.Match(fn.Symbol) {
 						for j, other := range fn.Params {
-							if j != i && !other.Captured && other.Class == ir.ClassString && !siblingDone[sibKey{j, strings.Join(src.Labels, ",")}] {
-								siblingDone[sibKey{j, strings.Join(src.Labels, ",")}] = true
+							if j != i && !other.Captured && other.Class == ir.ClassString && !siblingDone[sibKey{j, labelsKey(src.Labels)}] {
+								siblingDone[sibKey{j, labelsKey(src.Labels)}] = true
 								add(&Site{Role: RoleSource, Kind: model.KindParamType, Symbol: t, Labels: src.Labels, Src: []model.Source{src}, irpos: paramPos(j), IR: &IRRef{Func: fnRef, Param: j}})
 							}
 						}

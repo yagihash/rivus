@@ -62,6 +62,9 @@ func TestDartFrog(t *testing.T) {
 				t.Errorf("%v: the route %s has no finding: %v", flags, r, routes)
 			}
 		}
+		if numberRoute := routes["/routes/number/%5Bn%5D.dart"]; numberRoute != (flags != nil) {
+			t.Errorf("%v: routes/number/[n].dart (int.parse of a path argument): finding = %v, want %v", flags, numberRoute, flags != nil)
+		}
 		if twice != 1 {
 			t.Errorf("%v: routes/twice.dart (two parameters of the context type) has %d findings, want 1", flags, twice)
 		}
