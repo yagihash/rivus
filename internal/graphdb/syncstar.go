@@ -232,7 +232,7 @@ func isIterStart(in *sg.Instr) bool {
 
 // iterated gives the sync* functions whose bodies a loop runs (the implicit edges of the call of Iterable.iterator), and
 // whether the Iterable may also come from somewhere that was not followed. It gives nothing when no sync* function was
-// found: the call stays one with no candidate.
+// found, and the value was followed to the end: the call stays one with no candidate.
 func (s *syncStar) iterated(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	v := loopIterable(in)
 	if v == nil {
@@ -245,7 +245,9 @@ func (s *syncStar) iterated(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	set := map[ir.FuncID]bool{}
 	unknown = s.origins(v, 0, map[*sg.Value]bool{}, map[*sg.Func]bool{}, set)
 	if len(set) == 0 {
-		return nil, false
+		// no generator was found: a loop whose value could not be followed (a field, a parameter nobody passes) says that it did not
+		// follow it, and not that there is none. A consumer keeps saying nothing: most of them run a List.
+		return nil, unknown && loopIterable(in) != nil
 	}
 	for id := range set {
 		ids = append(ids, id)

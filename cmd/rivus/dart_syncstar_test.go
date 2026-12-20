@@ -133,7 +133,7 @@ func TestDartGraphCallsSyncStar(t *testing.T) {
 	if n, _ := edges(lineOf("yield* handedInner(v)"), "#handedInner"); n != 0 {
 		t.Errorf("the call that yield* hands on has %d edges, want none (the body runs in toList)\n%s", n, out)
 	}
-	// the graph has no flow layer: it did not follow the value, which is not "followed and found no function"
+	// the value was not followed (a field), which is not "followed and found no function"
 	unresolvedAt := func(calls []callLine, want string) bool {
 		for _, l := range calls {
 			if at(l, lineOf("in h.items")) && l.Unresolved == want && strings.HasSuffix(l.Name, "#Iterable.iterator") {
@@ -144,12 +144,5 @@ func TestDartGraphCallsSyncStar(t *testing.T) {
 	}
 	if !unresolvedAt(calls, "implicit_callee_unknown") {
 		t.Errorf("the loop over a value that is not known does not say that it was not followed\n%s", out)
-	}
-	// with the flow layer the value was followed, and there is none
-	dbFlow := filepath.Join(tmp, "flow.db")
-	runIn(t, binary, tmp, nil, "index", "-taint", "-ir", irFile, "-rules", rules, "-no-project-rules", "-graph", dbFlow)
-	outFlow := runIn(t, binary, tmp, nil, "graph", "calls", "-graph", dbFlow)
-	if !unresolvedAt(parseCalls(t, outFlow), "no_candidates") {
-		t.Errorf("with the flow layer, the loop over a value that is not known says nothing\n%s", outFlow)
 	}
 }
