@@ -122,7 +122,7 @@ func (o *analyzeOpts) registerLanguages(fs *flag.FlagSet) {
 }
 
 // charTaintOn says whether the marks of -char-taint are followed. Given (-char-taint, -char-taint=false) it is what was given; not
-// given it is on only when Go is the only language read (G18: Dart and Rust are not changed; an IR stream of -ir is not Go's), and it
+// given it is on only when Go is the only language read (Dart and Rust are not changed; an IR stream of -ir is not Go's), and it
 // does nothing with -numeric-taint. langs are the languages read (nil: not known yet, -lang as it is written).
 func (o *analyzeOpts) charTaintOn(langs []string) bool {
 	if o.numeric || !o.charTaint {
@@ -256,7 +256,7 @@ func (o *analyzeOpts) register(fs *flag.FlagSet) {
 	describe(fs, "v", flagInfo{Not: "output"})
 	describe(fs, "numeric-taint", flagInfo{ChangesResult: true, Added: "2026-11-18", AddedBy: "a7cd15f8 (numbers and bools stop by default; this follows them)",
 		KeepOff: "off is the design: a number or a bool cannot carry an injection, and following them costs time and findings; the flag is for a check, not a step to a default"})
-	describe(fs, "char-taint", flagInfo{Not: "on by default for Go since G18 (the user decided, 2026-12-08): a text taken apart a character at a time and put together again is followed; -char-taint=false turns it off"})
+	describe(fs, "char-taint", flagInfo{Not: "on by default for Go: a text taken apart a character at a time and put together again is followed; -char-taint=false turns it off"})
 	diagnostic(fs, "k", "dep-k", "scc-coarsen", "max-implementations", "max-passes", "func-timeout", "ir", "pass-stats", "pass-stats-top", "pass-stats-sort", "trace-element", "memprofile", "lockprofile", "cpuprofile")
 	kind(fs, "enum:pass-stats-sort", "pass-stats-sort")
 	kind(fs, "file", "ir", "memprofile", "lockprofile", "cpuprofile")

@@ -7,7 +7,7 @@ import (
 
 // An interface value that a standard library function returned (errors.Unwrap(w).Error(): the library body is not read, so no type is known
 // to flow into the value) is a call that reaches nothing: `rivus graph calls` says so at its place ("unresolved": "no_candidates"),
-// instead of leaving the call out. G9: a call has an edge, or an uncertainty at its place; never neither.
+// instead of leaving the call out. A call has an edge, or an uncertainty at its place; never neither.
 func TestGraphCallsInterfaceValueFromLibrary(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

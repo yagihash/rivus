@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:rivus_dart/extract.dart';
 import 'package:test/test.dart';
 
-// A call's candidates come from the static type of the receiver (G17), not from the class that declares the method:
+// A call's candidates come from the static type of the receiver, not from the class that declares the method:
 // `ma.who()` with `MA = Mid with A` does not reach `B.who`.
 void main() {
   late Directory dir;

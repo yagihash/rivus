@@ -16,7 +16,7 @@ import (
 //     column (暗黙込み).
 //   - reported = match + match_caveat + implicit_reported + false_positive + uncertain_false_positive; real = reported - the last two. precision = real / reported.
 //   - control_shared (a control whose places are those of a row that flows: a finding of the pair cannot be told from the finding of the row that flows) and
-//     control_data_dependent (the ground truth says the path is decided at run time; #1508) are in neither the numerator nor the denominator. They are counted
+//     control_data_dependent (the ground truth says the path is decided at run time) are in neither the numerator nor the denominator. They are counted
 //     on a line of their own. other-request is mostly of the shared rows, so it does not stand among the reasons of a false positive.
 //   - no caveat = match / (match + match_caveat).
 //   - a reason of a control: wrongly reported / controls, where wrongly reported = false_positive + uncertain_false_positive and controls = those + control_ok.

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// recover() returns the value of the panic of the function that defers it (G18 C): the flows of
+// recover() returns the value of the panic of the function that defers it: the flows of
 // testdata/go/cases/recover are found and the shapes where recover returns nil have none (checkCase). A recover() in a
 // function that can be deferred where the analysis does not see it keeps its unsupported_construct.
 func TestRecoverGetsThePanicValue(t *testing.T) {

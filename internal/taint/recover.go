@@ -7,7 +7,7 @@ import (
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// The value of a Go panic, to the recover() that receives it (G18 C).
+// The value of a Go panic, to the recover() that receives it.
 //
 // panic(v) is a throw: v goes to the slot of what the function throws (excRoot), and what a call throws goes to the
 // caller's slot (OutThrow), as for an exception. A Go program has no handler that reads the slot (no exception_value):

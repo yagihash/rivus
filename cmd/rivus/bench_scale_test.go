@@ -78,7 +78,7 @@ func TestScaleSynth(t *testing.T) {
 		// acceptance of the fifth stage of the shared-state work, a path that tells the fields apart; not part of "all")
 		{"longlived", "longlived", []string{"-ops", "40"}, []int{1}, false},
 		{"stagefield", "stagefield", []string{"-ops", "40", "-stages", "4", "-fields", "8"}, []int{1}, false},
-		// a recursive group (origins, param, cell, elemsOf of valuecalls at #1489) that hands closures to one helper which calls
+		// a recursive group (origins, param, cell, elemsOf of valuecalls) that hands closures to one helper which calls
 		// them: the helper's call has every closure for a candidate, so each user of the helper gets the effect of all of them
 		// (passes, reanalyses and the largest summary follow the number of closures, not the one a call gives)
 		{"visitor", "visitor", []string{"-walkers", "16"}, []int{1}, false},

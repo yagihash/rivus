@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// The shape of a recursive group that passes a function value to a helper and calls it: valuecalls' paramWith of
-// #1489 (a closure that calls t.origins and a closure that calls t.elemsOf, handed to one helper that calls what it is
+// The shape of a recursive group that passes a function value to a helper and calls it: valuecalls' paramWith
+// (a closure that calls t.origins and a closure that calls t.elemsOf, handed to one helper that calls what it is
 // given, while origins, param, cell and elemsOf call each other). The size parameter is the number of members of each
 // of the four kinds, so the group has 4N functions, 2N of them (Param and Elems) hand a closure of their own to one helper (With).
 // It is registered in scaleShapes (scalewatch.go), the one place that lists the shapes.

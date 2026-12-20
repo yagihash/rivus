@@ -74,7 +74,7 @@ func fmtSscanSite(site string, line *int) (int, error) {
 	return 1, json.Unmarshal([]byte(parts[1]), line)
 }
 
-// What fmt calls on its operands (G12): the methods of the type that was made into the interface, by the rules of the verbs. A call whose
+// What fmt calls on its operands: the methods of the type that was made into the interface, by the rules of the verbs. A call whose
 // operand is not known, or that may print a value with methods inside what it prints, says so.
 func TestGraphCallsFmtImplicit(t *testing.T) {
 	t.Parallel()

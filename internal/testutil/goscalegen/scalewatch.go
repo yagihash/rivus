@@ -6,7 +6,7 @@ import (
 	"os"
 )
 
-// The shapes of the scale watch (G7). The watch analyses one shape at the sizes N, 2N and 4N and looks at how
+// The shapes of the scale watch. The watch analyses one shape at the sizes N, 2N and 4N and looks at how
 // much the work grows when the size doubles. Every shape here has ONE size parameter, and the code it writes
 // grows in step with it (twice the size, about twice the lines), except "quadratic", which is made to grow by
 // the square. The shapes are named shapes: "all" does not turn them on, so the input of the other tiers stays

@@ -23,7 +23,7 @@ var rustComboRulesTmpl string
 func comboDir(bench, lang string) string { return filepath.Join(bench, "combos", lang) }
 
 // The two directions of a combo: dirArg is the one of v0.6.0 (the row writes the syntax and passes the result to the sink in the callee's argument), dirRet
-// is the return direction of rivus-bench v0.11.0 (G14: the callee runs the syntax and returns the result, the caller passes it to the sink), whose files
+// is the return direction of rivus-bench v0.11.0 (the callee runs the syntax and returns the result, the caller passes it to the sink), whose files
 // are in combos/<lang>/return/ (the same layout as combos/<lang>/) and whose rows carry "dir":"ret" and the id <lang>-<fixture>@<ctx>:ret.
 const (
 	dirArg = "arg"
