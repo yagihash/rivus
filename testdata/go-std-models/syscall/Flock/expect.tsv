@@ -1,0 +1,5 @@
+# target	syscall.Flock
+# model	syscall
+# variant	nomodel	model
+ctrl-err	0	0
+# ctrl-err: the value is an int (lab.SourceInt), so the guess stops at it (numeric_stop) even without the model; expected 1 at first.

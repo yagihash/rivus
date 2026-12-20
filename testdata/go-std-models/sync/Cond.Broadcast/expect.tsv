@@ -1,0 +1,5 @@
+# target	(*sync.Cond).Broadcast
+# model	sync
+# variant	nomodel	model
+call	0	0
+# call: nothing comes back that could carry the value; the pair only shows the note go.

@@ -1,0 +1,5 @@
+# target	(time.Duration).Milliseconds
+# model	time
+# variant	nomodel	model
+ctrl	0	0
+# 0.1.12: without the model the integer result is not followed (numeric_stop), so the pair only shows the note go.

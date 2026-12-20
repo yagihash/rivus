@@ -1,0 +1,5 @@
+# target	runtime/debug.ReadBuildInfo
+# model	runtime-debug
+# variant	nomodel	model
+const	0	0
+# const: no argument, so nothing can flow; the pair only shows the note go.

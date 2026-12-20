@@ -1,0 +1,4 @@
+# target	go/ast.Unparen
+# model	go-ast
+# variant	nomodel	model
+flow	1	1

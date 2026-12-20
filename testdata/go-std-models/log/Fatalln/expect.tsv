@@ -1,0 +1,6 @@
+# target	log.Fatalln
+# model	log
+# variant	nomodel	model
+flow	1	1
+ctrl	0	0
+# 0.1.12: without the model the guess does not write into b either (b is an element of the variadic []any); the pair only shows the note go.

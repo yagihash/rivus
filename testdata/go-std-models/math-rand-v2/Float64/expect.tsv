@@ -1,0 +1,5 @@
+# target	math/rand/v2.Float64
+# model	math-rand
+# variant	nomodel	model
+const	0	0
+# const: no argument, so nothing can flow; the pair only shows the note go.

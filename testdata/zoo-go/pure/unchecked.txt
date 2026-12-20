@@ -1,5 +1,5 @@
 # The pure rows of Go in the built-in model that TestZooPureGo does not call (R-03), each with the reason.
-# 350 pure rows of Go: 22 are called (bench/zoo-go/pure, with the marker of two variants, in an argument or in a value of the receiver's type), 328 are listed here.
+# 449 pure rows of Go: 22 are called (bench/zoo-go/pure, with the marker of two variants, in an argument or in a value of the receiver's type), 427 are listed here.
 # Not called is not checked: a result that comes from the receiver (Err(), Name(), String()) is not covered by a call
 # with a marker in the arguments. A row is read by the criterion in docs/MODELING.md ("When a function may be pure").
 # The list is a ratchet: a pure row of Go that is neither called nor listed fails the test, and a row listed that is
@@ -15,18 +15,32 @@
 (*bytes.Buffer).Len  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*bytes.Buffer).Reset  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*bytes.Reader).Seek  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*compress/gzip.Reader).Close  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*crypto/ecdsa.PublicKey).Equal  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*crypto/x509.CertPool).AppendCertsFromPEM  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 (*crypto/x509.CertificateRequest).CheckSignature  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*database/sql.Conn).BeginTx  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.Conn).Close  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*database/sql.Conn).ExecContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*database/sql.Conn).PingContext  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*database/sql.Conn).PrepareContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Conn).QueryContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Conn).QueryRowContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*database/sql.Conn).Raw  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.DB).Begin  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.DB).BeginTx  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.DB).Close  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.DB).Conn  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*database/sql.DB).Exec  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.DB).ExecContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*database/sql.DB).Ping  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.DB).PingContext  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*database/sql.DB).Prepare  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.DB).PrepareContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.DB).Query  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.DB).QueryContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.DB).QueryRow  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.DB).QueryRowContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*database/sql.DB).SetConnMaxIdleTime  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.DB).SetConnMaxLifetime  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.DB).SetMaxIdleConns  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -35,16 +49,34 @@
 (*database/sql.Row).Err  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.Row).Scan  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.Rows).Close  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*database/sql.Rows).ColumnTypes  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Rows).Columns  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*database/sql.Rows).Err  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.Rows).Next  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*database/sql.Rows).Scan  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*database/sql.Stmt).Close  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Stmt).Exec  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Stmt).ExecContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Stmt).Query  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Stmt).QueryContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*database/sql.Tx).Commit  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*database/sql.Tx).Exec  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Tx).ExecContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Tx).Prepare  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Tx).PrepareContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Tx).Query  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Tx).QueryContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Tx).QueryRow  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*database/sql.Tx).QueryRowContext  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*database/sql.Tx).Rollback  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*encoding/base64.Encoding).DecodedLen  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*encoding/base64.Encoding).EncodedLen  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*encoding/json.Decoder).DisallowUnknownFields  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*encoding/json.Decoder).More  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*encoding/json.Decoder).UseNumber  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*flag.FlagSet).NArg  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*flag.FlagSet).Output  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*flag.FlagSet).PrintDefaults  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*go/ast.CallExpr).End  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*go/ast.CallExpr).Pos  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*go/ast.CommentGroup).Pos  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -61,6 +93,7 @@
 (*log/slog.Record).AddAttrs  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*math/big.Int).BitLen  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*math/big.Int).Int64  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*math/big.Int).Sign  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*mime/multipart.Form).RemoveAll  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*mime/multipart.Writer).Close  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*mime/multipart.Writer).FormDataContentType  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -89,9 +122,18 @@
 (*net/textproto.Pipeline).EndResponse  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*net/textproto.Pipeline).StartResponse  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*net/url.URL).IsAbs  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*os.File).Fd  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*os.Process).Kill  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*os.Process).Signal  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*os.ProcessState).ExitCode  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*os.ProcessState).Success  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*os.ProcessState).Sys  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*regexp.Regexp).FindStringIndex  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*runtime.Func).Name  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*strings.Builder).Grow  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*strings.Builder).Len  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*sync.Cond).Broadcast  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*sync.Cond).Wait  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*sync.Mutex).Lock  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*sync.Mutex).TryLock  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*sync.Mutex).Unlock  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -109,6 +151,9 @@
 (*sync/atomic.Int64).Load  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*sync/atomic.Int64).Store  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*text/template.Template).Option  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*time.Ticker).Stop  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*time.Timer).Reset  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(*time.Timer).Stop  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (context.Context).Done  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (context.Context).Err  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (crypto/cipher.AEAD).NonceSize  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -165,19 +210,35 @@
 (reflect.Value).Type  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (sync.Locker).Lock  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (sync.Locker).Unlock  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(syscall.Signal).String  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(syscall.WaitStatus).Signal  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(syscall.WaitStatus).Signaled  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (testing.TB).Errorf  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 (testing.TB).Fatalf  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 (testing.TB).Helper  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (testing.TB).Logf  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
+(time.Duration).Milliseconds  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(time.Duration).Round  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(time.Duration).Seconds  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (time.Duration).String  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (time.Time).Add  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(time.Time).AddDate  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (time.Time).After  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (time.Time).Before  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(time.Time).Compare  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(time.Time).Date  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(time.Time).Day  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (time.Time).Equal  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(time.Time).Hour  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (time.Time).IsZero  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (time.Time).Local  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(time.Time).Minute  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(time.Time).Month  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (time.Time).Nanosecond  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(time.Time).Second  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(time.Time).String  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (time.Time).Sub  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(time.Time).Truncate  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (time.Time).UTC  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (time.Time).Unix  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (time.Time).UnixNano  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -193,6 +254,9 @@ context.Background  # no string or bytes argument (a number, a bool, a handle, a
 context.TODO  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 crypto/aes.NewCipher  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 crypto/ecdsa.GenerateKey  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+crypto/ecdsa.Sign  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+crypto/ecdsa.Verify  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+crypto/ecdsa.VerifyASN1  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 crypto/ed25519.GenerateKey  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 crypto/elliptic.P256  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 crypto/elliptic.P384  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -205,8 +269,10 @@ crypto/rsa.GenerateKey  # no string or bytes argument (a number, a bool, a handl
 crypto/sha1.New  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 crypto/sha256.New  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 crypto/sha512.New  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+crypto/subtle.ConstantTimeCompare  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 crypto/x509.IsEncryptedPEMBlock  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 crypto/x509.NewCertPool  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+database/sql.Drivers  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 database/sql.Open  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 database/sql/driver.IsValue  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 encoding/hex.DecodedLen  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -215,7 +281,9 @@ errors.Is  # no string or bytes argument (a number, a bool, a handle, a lock, no
 flag.Bool  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
 flag.Duration  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
 flag.Int  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
+flag.NArg  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 flag.Parse  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+flag.PrintDefaults  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 flag.String  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
 fmt.Print  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 fmt.Printf  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
@@ -224,16 +292,21 @@ go/ast.Inspect  # no string or bytes argument (a number, a bool, a handle, a loc
 go/ast.Print  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 go/printer.Fprint  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 go/token.NewFileSet  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+hash/crc32.Checksum  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 hash/fnv.New128  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 hash/fnv.New32  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 hash/fnv.New32a  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 hash/fnv.New64a  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 log.Fatal  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 log.Fatalf  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
+log.Fatalln  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 log.Panicf  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 log.Print  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 log.Printf  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 log.Println  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+log.SetFlags  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+log.SetOutput  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+log.SetPrefix  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 log/slog.Debug  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 log/slog.Default  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 log/slog.Error  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
@@ -245,6 +318,7 @@ log/slog.SetDefault  # no string or bytes argument (a number, a bool, a handle, 
 log/slog.Warn  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 maps.DeleteFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 maps.EqualFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+math.Abs  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 math.Ceil  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 math.Floor  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 math.Log  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -256,6 +330,8 @@ math/rand.Int  # no string or bytes argument (a number, a bool, a handle, a lock
 math/rand.Int63n  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 math/rand.Intn  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 math/rand.Seed  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+math/rand.Uint64  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+math/rand/v2.Float64  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 mime.TypeByExtension  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 mime/multipart.NewWriter  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 net.InterfaceAddrs  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
@@ -272,19 +348,36 @@ net/netip.IPv6Loopback  # the result does not carry an argument (see the rationa
 net/netip.IPv6Unspecified  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 net/rpc.NewServer  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 os.Environ  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
+os.Executable  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 os.Exit  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+os.FindProcess  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 os.Getenv  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
+os.Getpid  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+os.Getuid  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+os.Getwd  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 os.Hostname  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 os.IsExist  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 os.IsNotExist  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 os.LookupEnv  # a string argument, not called: it reads the environment or the flags of the process (the deployment's value), and the harness does not set them
+os.SameFile  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 os.TempDir  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+os.UserHomeDir  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+os/signal.Ignore  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+os/signal.Ignored  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+os/signal.Reset  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+os/user.Current  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+path/filepath.HasPrefix  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+path/filepath.Match  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 path/filepath.Walk  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 reflect.TypeFor  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 reflect.TypeOf  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+runtime.Caller  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 runtime.FuncForPC  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+runtime.GOMAXPROCS  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+runtime.NumCPU  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 runtime.NumGoroutine  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 runtime.Version  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+runtime/debug.ReadBuildInfo  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 runtime/debug.Stack  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 slices.BinarySearchFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
 slices.CompareFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
@@ -317,6 +410,12 @@ strings.IndexFunc  # a function that takes a function: it is called with a closu
 strings.IndexRune  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 strings.LastIndexByte  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 strings.LastIndexFunc  # a function that takes a function: it is called with a closure by TestZooCallbacksGo (bench/zoo-go/callbacks), which checks what it hands the closure and what it returns
+sync.NewCond  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+sync/atomic.AddInt64  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+syscall.Flock  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+syscall.Getpgid  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+syscall.Getpgrp  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+syscall.Kill  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 time.Date  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 time.NewTimer  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 time.Now  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed

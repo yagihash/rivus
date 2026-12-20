@@ -7,20 +7,6 @@
 (*bytes.Buffer).Write | debt | the standard library: no cell of the zoo calls it yet
 (*bytes.Buffer).WriteByte | debt | the standard library: no cell of the zoo calls it yet
 (*bytes.Buffer).WriteString | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.DB).Exec | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.DB).ExecContext | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.DB).Prepare | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.DB).PrepareContext | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.DB).Query | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.DB).QueryContext | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.DB).QueryRow | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.DB).QueryRowContext | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.Tx).Exec | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.Tx).ExecContext | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.Tx).Query | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.Tx).QueryContext | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.Tx).QueryRow | debt | the standard library: no cell of the zoo calls it yet
-(*database/sql.Tx).QueryRowContext | debt | the standard library: no cell of the zoo calls it yet
 (*encoding/base64.Encoding).Decode | debt | the standard library: no cell of the zoo calls it yet
 (*encoding/base64.Encoding).Encode | debt | the standard library: no cell of the zoo calls it yet
 (*encoding/base64.Encoding).DecodeString | debt | the standard library: no cell of the zoo calls it yet
@@ -75,7 +61,6 @@ os.Chmod | debt | the standard library: no cell of the zoo calls it yet
 os.Link | debt | the standard library: no cell of the zoo calls it yet
 os.Mkdir | debt | the standard library: no cell of the zoo calls it yet
 os.ReadDir | debt | the standard library: no cell of the zoo calls it yet
-os.RemoveAll | debt | the standard library: no cell of the zoo calls it yet
 os.Rename | debt | the standard library: no cell of the zoo calls it yet
 os.Symlink | debt | the standard library: no cell of the zoo calls it yet
 os.Truncate | debt | the standard library: no cell of the zoo calls it yet
@@ -102,8 +87,8 @@ os.Chdir | the zoo records only the sinks of zoo/mark, so a cell cannot show a s
 os.Chown | the zoo records only the sinks of zoo/mark, so a cell cannot show a sink of the standard library reached (the tainted call would be an unexpected flow); same shape as os.Open
 os.Lchown | the zoo records only the sinks of zoo/mark, so a cell cannot show a sink of the standard library reached (the tainted call would be an unexpected flow); same shape as os.Open
 os.Chtimes | the zoo records only the sinks of zoo/mark, so a cell cannot show a sink of the standard library reached (the tainted call would be an unexpected flow); same shape as os.Open
-os.CreateTemp | the zoo records only the sinks of zoo/mark, so a cell cannot show a sink of the standard library reached (the tainted call would be an unexpected flow); same shape as os.Open
 os.DirFS | the zoo records only the sinks of zoo/mark, so a cell cannot show a sink of the standard library reached (the tainted call would be an unexpected flow); same shape as os.Open
 os.CopyFS | the zoo records only the sinks of zoo/mark, so a cell cannot show a sink of the standard library reached (the tainted call would be an unexpected flow); same shape as os.Open
 os.OpenInRoot | the zoo records only the sinks of zoo/mark, so a cell cannot show a sink of the standard library reached (the tainted call would be an unexpected flow); same shape as os.Open
 os.StartProcess | the zoo records only the sinks of zoo/mark, so a cell cannot show a sink of the standard library reached (the tainted call would be an unexpected flow); same shape as os.Open
+os.CreateTemp | the zoo records only the sinks of zoo/mark, so a cell cannot show a sink of the standard library reached (the tainted call would be an unexpected flow); same shape as os.Open

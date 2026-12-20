@@ -1,0 +1,5 @@
+# target	crypto/ecdsa.Sign
+# model	crypto-ecdsa
+# variant	nomodel	model
+ctrl-sig	1	0
+ctrl-err	1	0

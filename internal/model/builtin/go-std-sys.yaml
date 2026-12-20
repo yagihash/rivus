@@ -1,0 +1,769 @@
+# Flows and pure rows of the Go standard library (os, time, filepath, flag, runtime, sync, crypto, database/sql and the rest of the standard library).
+# Every row was read against the source of the standard library (go1.27.5; the place is in the comment above it) and has a fixed case
+# in testdata/go-std-models (cmd/rivus: TestStdModelFixtures), one for each kind of row.
+ruleset: rivus/go/std-sys@1
+
+propagators:
+  # --- archive-zip ---
+  # The errors of os.Open and Stat are *PathError holding name; those of init (ErrFormat and the like) do not.
+  # The *ReadCloser holds the file, not the name (as os.Open: the path goes to the error only).
+  - symbol: archive/zip.OpenReader
+    flows: [{from: arg0, to: result1}]
+    origin: human
+    rationale: "the error holds name (arg0)"
+  # go1.27.5 src/archive/zip/reader.go (*File).Open: a reader of the body of the entry (decompressed, with a checksum check),
+  # made from the reader of the archive the File belongs to. The errors (ErrFormat, ErrAlgorithm, read errors) hold no name.
+  - symbol: (*archive/zip.File).Open
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "result0 reads the body of the entry"
+  # go1.27.5 src/archive/zip/reader.go NewReader: init reads the directory of the archive from r (arg0); the *Reader keeps r
+  # (each File reads its body from it). The errors (ErrFormat, "size cannot be negative" and the like) hold nothing of r.
+  - symbol: archive/zip.NewReader
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the reader of the archive read from r (arg0); size (arg1) is a number"
+  # go1.27.5 src/archive/zip/struct.go FileInfo: headerFileInfo{h}; Name() is path.Base(h.Name), the rest comes from h.
+  - symbol: (*archive/zip.FileHeader).FileInfo
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a view of the header (name, size, mode, time)"
+
+  # --- compress-gzip ---
+  # go1.27.5 src/compress/gzip/gunzip.go NewReader: z.Reset(r) reads the header (Name, Comment, Extra) from r; reading z
+  # decompresses r. A reader made of r, as bufio.NewReader of go-stdlib.yaml. The errors (ErrHeader, ErrChecksum, read
+  # errors of r) do not quote the data.
+  - symbol: compress/gzip.NewReader
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "reads (and decompresses) r (arg0); the header fields come from r"
+  # go1.27.5 src/compress/gzip/gunzip.go Reader.Close: z.decompressor.Close(); flate's errors are offsets (numbers).
+  - symbol: (*compress/gzip.Reader).Close
+    pure: true
+    origin: human
+    rationale: "an error that holds nothing of the value"
+
+  # --- context ---
+  # go1.27.5 src/context/context.go WithoutCancel: withoutCancelCtx{parent}; Value is answered by parent.
+  # As context.WithCancel / WithTimeout of go-stdlib-more.yaml (arg0 to the context).
+  - symbol: context.WithoutCancel
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "wraps parent (arg0); its values are read through it"
+  # go1.27.5 src/context/context.go WithCancelCause: withCancel(parent); the cancel function (result1) is not followed. As context.WithCancel.
+  - symbol: context.WithCancelCause
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the context wraps parent (arg0)"
+  # context.go Cause: the cause of c's cancelation, or c.Err().
+  - symbol: context.Cause
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the cause stored in c (arg0)"
+
+  # --- crypto-ecdsa ---
+  # go1.27.5 src/crypto/ecdsa/ecdsa.go VerifyASN1: a bool.
+  - symbol: crypto/ecdsa.VerifyASN1
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # ecdsa_legacy.go Verify: a bool.
+  - symbol: crypto/ecdsa.Verify
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # ecdsa.go PublicKey.Equal: a bool.
+  - symbol: (*crypto/ecdsa.PublicKey).Equal
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # ecdsa.go PublicKey.Bytes: publicKeyBytes(curve, pub), the point of the key; the errors are constants ("ecdsa: ...").
+  - symbol: (*crypto/ecdsa.PublicKey).Bytes
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the key as bytes"
+  # ecdsa.go ParseUncompressedPublicKey: ecdsa.NewPublicKey(c, data); the errors are constants ("ecdsa: invalid uncompressed public key", the fips errors).
+  - symbol: crypto/ecdsa.ParseUncompressedPublicKey
+    flows: [{from: arg1, to: result0}]
+    origin: human
+    rationale: "the key is the point in data (arg1)"
+  # go1.27.5 src/crypto/ecdsa/ecdsa_legacy.go Sign: SignASN1(rand, priv, hash) parsed into r, s. The signature is randomized
+  # ("Since Go 1.26, a secure source of random bytes is always used"), so it does not reproduce the hash; the errors are
+  # constants ("ecdsa: hash cannot be empty", "invalid ASN.1 from SignASN1"). Unlike a digest, a signature is not
+  # reproducible, so it does not carry the hash.
+  - symbol: crypto/ecdsa.Sign
+    pure: true
+    origin: human
+    rationale: "a randomized signature: it does not reproduce hash (arg2); the errors are constants"
+
+  # --- crypto-sha1 ---
+  # go1.27.5 src/crypto/sha1/sha1.go Sum: digest.Write(data), checkSum (or boring.SHA1(data)).
+  # As crypto/sha256.Sum256 and (hash.Hash).Sum: the raw digest flows.
+  - symbol: crypto/sha1.Sum
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the digest of data (arg0)"
+
+  # --- crypto-sha256 ---
+  # go1.27.5 src/crypto/sha256/sha256.go Sum256: New(), Write(data), Sum into an array (or boring.SHA256(data)).
+  # The digest of data, so it flows as (hash.Hash).Sum of go-stdlib.yaml does (recv and arg0 to result).
+  - symbol: crypto/sha256.Sum256
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the digest of data (arg0); as (hash.Hash).Sum"
+
+  # --- crypto-subtle ---
+  # go1.27.5 src/crypto/subtle/constant_time.go: ConstantTimeCompare(x, y []byte) int, 1 when equal and 0 otherwise.
+  - symbol: crypto/subtle.ConstantTimeCompare
+    pure: true
+    origin: human
+    rationale: "0 or 1, a comparison"
+
+  # --- database-sql ---
+  # go1.27.5 src/database/sql/sql.go Stmt.Exec: runs the prepared statement with args bound.
+  - symbol: (*database/sql.Stmt).Exec
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go Stmt.ExecContext: runs the prepared statement with args bound.
+  - symbol: (*database/sql.Stmt).ExecContext
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go Stmt.Query: runs the prepared statement with args bound.
+  - symbol: (*database/sql.Stmt).Query
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go Stmt.QueryContext: runs the prepared statement with args bound.
+  - symbol: (*database/sql.Stmt).QueryContext
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go Stmt.Close: an error about closing.
+  - symbol: (*database/sql.Stmt).Close
+    pure: true
+    origin: human
+    rationale: "an error about closing"
+  # go1.27.5 src/database/sql/sql.go Tx.Stmt: a statement of tx made from stmt's query.
+  - symbol: (*database/sql.Tx).Stmt
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the same statement as stmt (arg0), in the transaction"
+  # go1.27.5 src/database/sql/sql.go Tx.StmtContext: a statement of tx made from stmt's query.
+  - symbol: (*database/sql.Tx).StmtContext
+    flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "the same statement as stmt (arg1), in the transaction"
+  # go1.27.5 src/database/sql/sql.go Rows.Columns: the column names from the driver.
+  - symbol: (*database/sql.Rows).Columns
+    pure: true
+    origin: human
+    rationale: "the column names are stored data (as (*database/sql.Rows).Scan)"
+  # go1.27.5 src/database/sql/sql.go Rows.ColumnTypes: the column types from the driver.
+  - symbol: (*database/sql.Rows).ColumnTypes
+    pure: true
+    origin: human
+    rationale: "the column types are stored data (as (*database/sql.Rows).Scan)"
+  # go1.27.5 src/database/sql/sql.go Drivers: the names of the registered drivers.
+  - symbol: database/sql.Drivers
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+  # go1.27.5 src/database/sql/sql.go DB.Exec: runs query with args bound.
+  - symbol: (*database/sql.DB).Exec
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver"
+  # go1.27.5 src/database/sql/sql.go DB.ExecContext: runs query with args bound.
+  - symbol: (*database/sql.DB).ExecContext
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver"
+  # go1.27.5 src/database/sql/sql.go DB.Query: runs query with args bound.
+  - symbol: (*database/sql.DB).Query
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go DB.QueryContext: runs query with args bound.
+  - symbol: (*database/sql.DB).QueryContext
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go DB.QueryRow: runs query with args bound.
+  - symbol: (*database/sql.DB).QueryRow
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go DB.QueryRowContext: runs query with args bound.
+  - symbol: (*database/sql.DB).QueryRowContext
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go DB.Prepare: prepares the statement whose text is query.
+  - symbol: (*database/sql.DB).Prepare
+    pure: true
+    origin: human
+    rationale: "the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure"
+  # go1.27.5 src/database/sql/sql.go DB.PrepareContext: prepares the statement whose text is query.
+  - symbol: (*database/sql.DB).PrepareContext
+    pure: true
+    origin: human
+    rationale: "the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure"
+  # go1.27.5 src/database/sql/sql.go Tx.Exec: runs query with args bound.
+  - symbol: (*database/sql.Tx).Exec
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver"
+  # go1.27.5 src/database/sql/sql.go Tx.ExecContext: runs query with args bound.
+  - symbol: (*database/sql.Tx).ExecContext
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver"
+  # go1.27.5 src/database/sql/sql.go Tx.Query: runs query with args bound.
+  - symbol: (*database/sql.Tx).Query
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go Tx.QueryContext: runs query with args bound.
+  - symbol: (*database/sql.Tx).QueryContext
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go Tx.QueryRow: runs query with args bound.
+  - symbol: (*database/sql.Tx).QueryRow
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go Tx.QueryRowContext: runs query with args bound.
+  - symbol: (*database/sql.Tx).QueryRowContext
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go Tx.Prepare: prepares the statement whose text is query.
+  - symbol: (*database/sql.Tx).Prepare
+    pure: true
+    origin: human
+    rationale: "the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure"
+  # go1.27.5 src/database/sql/sql.go Tx.PrepareContext: prepares the statement whose text is query.
+  - symbol: (*database/sql.Tx).PrepareContext
+    pure: true
+    origin: human
+    rationale: "the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure"
+  # go1.27.5 src/database/sql/sql.go Conn.ExecContext: runs query with args bound.
+  - symbol: (*database/sql.Conn).ExecContext
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver"
+  # go1.27.5 src/database/sql/sql.go Conn.QueryContext: runs query with args bound.
+  - symbol: (*database/sql.Conn).QueryContext
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go Conn.QueryRowContext: runs query with args bound.
+  - symbol: (*database/sql.Conn).QueryRowContext
+    pure: true
+    origin: human
+    rationale: "the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)"
+  # go1.27.5 src/database/sql/sql.go Conn.PrepareContext: prepares the statement whose text is query.
+  - symbol: (*database/sql.Conn).PrepareContext
+    pure: true
+    origin: human
+    rationale: "the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure"
+
+  # --- flag ---
+  # go1.27.5 src/flag/flag.go FlagSet.NArg: a number.
+  - symbol: (*flag.FlagSet).NArg
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/flag/flag.go FlagSet.PrintDefaults: writes to the output of the set; returns nothing.
+  - symbol: (*flag.FlagSet).PrintDefaults
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # go1.27.5 src/flag/flag.go FlagSet.Output: the writer for usage; nothing of the parsed values.
+  - symbol: (*flag.FlagSet).Output
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/flag/flag.go NArg: a number.
+  - symbol: flag.NArg
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+  # flag.go PrintDefaults: writes the usage; returns nothing.
+  - symbol: flag.PrintDefaults
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+
+  # --- go-ast ---
+  # go1.27.5 src/go/ast/ast.go Unparen: the expression inside the ParenExpr.
+  - symbol: go/ast.Unparen
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "e (arg0) without the parentheses"
+
+  # --- hash-crc32 ---
+  # go1.27.5 src/hash/crc32/crc32.go: func Checksum(data []byte, tab *Table) uint32 { return Update(0, tab, data) }.
+  # A number computed from data; numeric_flows keeps it, as the digest of sha256.Sum256 flows.
+  - symbol: hash/crc32.Checksum
+    pure: true
+    numeric_flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "a uint32 checksum of data (arg0)"
+
+  # --- log-slog ---
+  # go1.27.5 src/log/slog/value.go String: the string held by v, or v.append(buf) that formats the value of any kind.
+  # As (log/slog.Value).Resolve and Group of go-stdlib-more.yaml (recv to result).
+  - symbol: (log/slog.Value).String
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the value held, as a string"
+  # go1.27.5 src/log/slog/attr.go: func Float64(key string, v float64) Attr { return Attr{key, Float64Value(v)} }.
+  # As log/slog.Int / String of go-stdlib-more.yaml (arg0 and arg1 to result).
+  - symbol: log/slog.Float64
+    flows: [{from: arg0, to: result}, {from: arg1, to: result}]
+    origin: human
+    rationale: "an attribute of the key (arg0) and the value (arg1)"
+
+  # --- log ---
+  # go1.27.5 src/log/log.go Fatalln: writes to the standard logger and exits; as log.Fatal and log.Fatalf of go-pure.yaml.
+  - symbol: log.Fatalln
+    pure: true
+    origin: human
+    rationale: "writes to the log and exits; nothing is returned or stored"
+  # go1.27.5 src/log/log.go SetFlags: std.SetFlags(flag); a setting.
+  - symbol: log.SetFlags
+    pure: true
+    origin: human
+    rationale: "sets the flags of the standard logger"
+  # SetOutput(w): std.SetOutput(w); what is logged later goes to w, but log.Print* are pure in go-pure.yaml, so nothing is said here.
+  - symbol: log.SetOutput
+    pure: true
+    origin: human
+    rationale: "sets the writer of the standard logger; the log functions are pure"
+  # go1.27.5 src/log/log.go SetPrefix: std.SetPrefix(prefix); the prefix is written by the log functions later,
+  # which are pure in go-pure.yaml (logging is not a sink). As log.SetOutput.
+  - symbol: log.SetPrefix
+    pure: true
+    origin: human
+    rationale: "sets the prefix of the standard logger; the log functions are pure"
+
+  # --- math-big ---
+  # go1.27.5 src/math/big/intconv.go: func (x *Int) String() string { return x.Text(10) }. Digits of x.
+  - symbol: (*math/big.Int).String
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "x in decimal"
+  # go1.27.5 src/math/big/int.go Lsh: z.abs = z.abs.lsh(x.abs, n); z.neg = x.neg; return z. x (arg0) is written into z
+  # and z is returned. The old value of z is overwritten, so recv does not flow to the result.
+  - symbol: (*math/big.Int).Lsh
+    flows: [{from: arg0, to: recv}, {from: arg0, to: result}]
+    origin: human
+    rationale: "z (recv, also the result) is set to x (arg0) shifted"
+  # go1.27.5 src/math/big/int.go SetBytes: z.abs = z.abs.setBytes(buf); return z. buf (arg0) is written into z, z is returned.
+  # As (*math/big.Int).Lsh.
+  - symbol: (*math/big.Int).SetBytes
+    flows: [{from: arg0, to: recv}, {from: arg0, to: result}]
+    origin: human
+    rationale: "z (recv, also the result) is set to the bytes of buf (arg0)"
+  # int.go SetString: z.setFromScanner(strings.NewReader(s), base); z (or nil) and a bool. The digits of s go into z.
+  - symbol: (*math/big.Int).SetString
+    flows: [{from: arg0, to: recv}, {from: arg0, to: result0}]
+    origin: human
+    rationale: "z (recv, also result0) is set to the number written in s (arg0)"
+  # int.go FillBytes: clear(buf); x.abs.bytes(buf); return buf. x is written into buf (arg0), which is returned.
+  - symbol: (*math/big.Int).FillBytes
+    flows: [{from: recv, to: arg0}, {from: recv, to: result}]
+    origin: human
+    rationale: "x (recv) is written into buf (arg0, also the result)"
+  # int.go Sign: -1, 0 or +1.
+  - symbol: (*math/big.Int).Sign
+    pure: true
+    origin: human
+    rationale: "a number"
+
+  # --- math-rand ---
+  # go1.27.5 src/math/rand/rand.go Uint64: a random number.
+  - symbol: math/rand.Uint64
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+  # go1.27.5 src/math/rand/v2/rand.go Float64: a random number.
+  - symbol: math/rand/v2.Float64
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+
+  # --- math ---
+  # go1.27.5 src/math/abs.go: Float64frombits(Float64bits(x) &^ signMask). A number, as math.Floor and math.Ceil of go-stdlib-more.yaml.
+  - symbol: math.Abs
+    pure: true
+    origin: human
+    rationale: "a number"
+
+  # --- os-signal ---
+  # go1.27.5 src/os/signal/signal.go Ignore: returns nothing.
+  - symbol: os/signal.Ignore
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # signal.go Ignored: a bool.
+  - symbol: os/signal.Ignored
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # signal.go Reset: returns nothing.
+  - symbol: os/signal.Reset
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+
+  # --- os-user ---
+  # go1.27.5 src/os/user/lookup.go Current: the user running this program. As os.Hostname (pure).
+  - symbol: os/user.Current
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+
+  # --- os ---
+  # go1.27.5 src/os/file.go: func (f *File) Name() string { return f.name }
+  - symbol: (*os.File).Name
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the name the file was opened with"
+  # go1.27.5 src/os/file_unix.go Remove: &PathError{Op: "remove", Path: name, Err: e}.
+  - symbol: os.Remove
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the error is a *PathError with the path"
+  # go1.27.5 src/os/path.go MkdirAll: the errors are *PathError with path, or the error of Mkdir / Stat of a parent (a prefix of path).
+  - symbol: os.MkdirAll
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the error is a *PathError with the path or a prefix of it"
+  # src/os/path.go RemoveAll -> removeall_at.go removeAll / removeAllFrom: *PathError with path, or with a name below it (base).
+  - symbol: os.RemoveAll
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the error is a *PathError with the path or a name below it"
+  # go1.27.5 src/os/file.go WriteFile: OpenFile(name, ...), then f.Write(data) and f.Close(); the errors are *PathError
+  # holding name. data is written to the file and is not in the error. The path goes to the error, as in os.Open.
+  # The sink row (args [0], path_traversal) is in go-stdlib.yaml.
+  - symbol: os.WriteFile
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the error holds name (arg0); data (arg1) goes only to the file"
+  # go1.27.5 src/os/file_posix.go File.Chmod: an error, *PathError{Path: f.name}. As (*os.File).Close (go-pure.yaml: recv to result0).
+  - symbol: (*os.File).Chmod
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the error holds the name of f (recv)"
+  # go1.27.5 src/os/file_unix.go File.Fd: a number.
+  - symbol: (*os.File).Fd
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/os/file_posix.go File.Sync: an error, *PathError{Path: f.name}. As (*os.File).Close.
+  - symbol: (*os.File).Sync
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the error holds the name of f (recv)"
+  # go1.27.5 src/os/file_posix.go File.Truncate: an error, *PathError{Path: f.name}. As (*os.File).Close.
+  - symbol: (*os.File).Truncate
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the error holds the name of f (recv)"
+  # go1.27.5 src/os/file_unix.go File.Stat: fillFileStatFromSys(&fs, f.name); Name() gives basename(f.name).
+  - symbol: (*os.File).Stat
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the FileInfo of f; Name() is the name of f"
+  # go1.27.5 src/os/dir.go File.ReadDir: the entries read from the directory f. As os.ReadDir (a path_traversal sink, no flows row).
+  - symbol: (*os.File).ReadDir
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the entries of the directory f"
+  # go1.27.5 src/os/file_unix.go NewFile: newFileFromNewFile(fd, name); the fd (arg0) is a number.
+  - symbol: os.NewFile
+    flows: [{from: arg1, to: result}]
+    origin: human
+    rationale: "the file holds name (arg1); Name() gives it back"
+  # go1.27.5 src/os/exec_posix.go ProcessState.ExitCode: a number.
+  - symbol: (*os.ProcessState).ExitCode
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/os/exec.go ProcessState.Success: a bool.
+  - symbol: (*os.ProcessState).Success
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/os/exec_posix.go ProcessState.Sys: the syscall.WaitStatus (a number).
+  - symbol: (*os.ProcessState).Sys
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/os/exec.go Process.Kill: an error about the process.
+  - symbol: (*os.Process).Kill
+    pure: true
+    origin: human
+    rationale: "an error that holds nothing of the value"
+  # go1.27.5 src/os/exec.go Process.Signal: an error about the process.
+  - symbol: (*os.Process).Signal
+    pure: true
+    origin: human
+    rationale: "an error that holds nothing of the value"
+  # go1.27.5 src/os/types.go SameFile: a bool.
+  - symbol: os.SameFile
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/os/proc.go Getpid: a number.
+  - symbol: os.Getpid
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+  # go1.27.5 src/os/proc.go Getuid: a number.
+  - symbol: os.Getuid
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+  # go1.27.5 src/os/getwd.go Getwd: the working directory. As os.Hostname (pure).
+  - symbol: os.Getwd
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+  # go1.27.5 src/os/executable.go Executable: the path of this program. As os.Hostname (pure).
+  - symbol: os.Executable
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+  # go1.27.5 src/os/file.go UserHomeDir: $HOME. As os.Hostname (pure).
+  - symbol: os.UserHomeDir
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+  # go1.27.5 src/os/exec.go FindProcess: a *Process for pid (a number).
+  - symbol: os.FindProcess
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+
+  # --- path-filepath ---
+  # go1.27.5 src/path/filepath/path.go Rel: the result is made of targpath (arg1) and of ".." for the parts of basepath (arg0)
+  # (Clean of both is taken first); the error is errors.New("Rel: can't make " + targPath + " relative to " + basePath).
+  - symbol: path/filepath.Rel
+    flows: [{from: arg0, to: result0}, {from: arg1, to: result0}, {from: arg0, to: result1}, {from: arg1, to: result1}]
+    origin: human
+    rationale: "the result and the error are made of both paths"
+  # go1.27.5 src/path/filepath/symlink.go walkSymlinks (via evalSymlinks of symlink_unix.go): the result is made of the parts of path
+  # and of link targets read with os.Readlink (from the file system, not from the arguments); the errors of os.Lstat and os.Readlink
+  # are *PathError holding the path built so far. As os.Open (path to the error), and path/filepath.Abs of go-stdlib.yaml (path to result0).
+  - symbol: path/filepath.EvalSymlinks
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "the result and the error hold parts of path"
+  # go1.27.5 src/path/filepath/path_unix.go HasPrefix: strings.HasPrefix(p, prefix). A bool.
+  - symbol: path/filepath.HasPrefix
+    pure: true
+    origin: human
+    rationale: "a bool"
+  # go1.27.5 src/path/filepath/match.go Glob: without a meta character, [pattern] when os.Lstat finds it; else
+  # Join(dir, name) for each name read from the directory (os.Open, Readdirnames) that matches. The errors are
+  # ErrBadPattern only (I/O errors are ignored), so nothing of the pattern goes to result1.
+  - symbol: path/filepath.Glob
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the matches are made of the directory part of pattern (arg0) and of names read from it"
+  # go1.27.5 src/path/filepath/path.go FromSlash: filepathlite.FromSlash; each '/' replaced by the separator (none on unix).
+  - symbol: path/filepath.FromSlash
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "path with the separators replaced"
+  # go1.27.5 src/path/filepath/path.go Split: filepathlite.Split(path); path[:i+1], path[i+1:].
+  - symbol: path/filepath.Split
+    flows: [{from: arg0, to: result0}, {from: arg0, to: result1}]
+    origin: human
+    rationale: "dir and file are slices of path (arg0)"
+  # go1.27.5 src/path/filepath/match.go Match: a bool, and ErrBadPattern only (a constant).
+  - symbol: path/filepath.Match
+    pure: true
+    origin: human
+    rationale: "a bool; the error is ErrBadPattern"
+  # go1.27.5 src/path/filepath/path.go SplitList: splitList(path), strings.Split on ListSeparator.
+  - symbol: path/filepath.SplitList
+    flows: [{from: arg0, to: result}]
+    origin: human
+    rationale: "the elements are parts of path (arg0)"
+
+  # --- runtime-debug ---
+  # go1.27.5 src/runtime/debug/mod.go ReadBuildInfo: the build of this program. As runtime.Version (pure).
+  - symbol: runtime/debug.ReadBuildInfo
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+
+  # --- runtime ---
+  # go1.27.5 src/runtime/extern.go Caller: the pc of a caller (a number), file and line.
+  - symbol: runtime.Caller
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+  # runtime/debug.go GOMAXPROCS: a number.
+  - symbol: runtime.GOMAXPROCS
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+  # runtime/debug.go NumCPU: a number.
+  - symbol: runtime.NumCPU
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+  # runtime/symtab.go Func.Name: from the symbol table of this program.
+  - symbol: (*runtime.Func).Name
+    pure: true
+    origin: human
+    rationale: "the name of a function of this program"
+
+  # --- sync-atomic ---
+  # go1.27.5 src/sync/atomic/doc.go AddInt64: a number.
+  - symbol: sync/atomic.AddInt64
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+
+  # --- sync ---
+  # go1.27.5 src/sync/cond.go Cond.Broadcast: returns nothing.
+  - symbol: (*sync.Cond).Broadcast
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # cond.go Cond.Wait: returns nothing.
+  - symbol: (*sync.Cond).Wait
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # cond.go NewCond: &Cond{L: l}; a lock holds no data.
+  - symbol: sync.NewCond
+    pure: true
+    origin: human
+    rationale: "a lock holds no data"
+
+  # --- syscall ---
+  # go1.27.5 src/syscall/zsyscall_darwin_arm64.go Getpgid: a number and an errno.
+  - symbol: syscall.Getpgid
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/syscall/zsyscall_darwin_arm64.go Getpgrp: a number.
+  - symbol: syscall.Getpgrp
+    pure: true
+    origin: human
+    rationale: "no argument: nothing can flow"
+  # go1.27.5 src/syscall/zsyscall_darwin_arm64.go Flock: an errno.
+  - symbol: syscall.Flock
+    pure: true
+    origin: human
+    rationale: "an errno (a number)"
+  # go1.27.5 src/syscall/syscall_darwin.go Kill: an errno.
+  - symbol: syscall.Kill
+    pure: true
+    origin: human
+    rationale: "an errno (a number)"
+  # go1.27.5 src/syscall/syscall_unix.go Signal.String: the name from a fixed table.
+  - symbol: (syscall.Signal).String
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/syscall/syscall_bsd.go WaitStatus.Signal: a number.
+  - symbol: (syscall.WaitStatus).Signal
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # go1.27.5 src/syscall/syscall_bsd.go WaitStatus.Signaled: a bool.
+  - symbol: (syscall.WaitStatus).Signaled
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+
+  # --- time ---
+  # go1.27.5 src/time/time.go: numbers computed from the duration; as the (time.Time) rows of go-pure.yaml.
+  - symbol: (time.Duration).Seconds
+    pure: true
+    origin: human
+    rationale: "a number"
+  # go1.27.5 src/time/time.go: fields of the date and the clock, numbers; as (time.Time).Unix of go-pure.yaml.
+  - symbol: (time.Time).Day
+    pure: true
+    origin: human
+    rationale: "a number"
+  - symbol: (time.Time).Hour
+    pure: true
+    origin: human
+    rationale: "a number"
+  - symbol: (time.Time).Minute
+    pure: true
+    origin: human
+    rationale: "a number"
+  - symbol: (time.Time).Month
+    pure: true
+    origin: human
+    rationale: "a number"
+  - symbol: (time.Time).Second
+    pure: true
+    origin: human
+    rationale: "a number"
+  # go1.27.5 src/time/time.go: func (d Duration) Milliseconds() int64 { return int64(d) / 1e6 }. As (time.Duration).Seconds.
+  - symbol: (time.Duration).Milliseconds
+    pure: true
+    origin: human
+    rationale: "a number"
+  # go1.27.5 src/time/format.go String: t.Format of a fixed layout, plus " m=±..." for the monotonic clock.
+  # (time.Time).Format of go-pure.yaml flows only arg0 (the layout), not the time; with a fixed layout nothing flows.
+  - symbol: (time.Time).String
+    pure: true
+    origin: human
+    rationale: "digits of the time in a fixed layout"
+  # go1.27.5 src/time/time.go Duration.Round: d rounded to a multiple of m. A number, as (time.Duration).Seconds.
+  - symbol: (time.Duration).Round
+    pure: true
+    origin: human
+    rationale: "a number"
+  # time.go AddDate: Date(year+years, month+months, day+days, ...). As (time.Time).Add of go-pure.yaml (pure).
+  - symbol: (time.Time).AddDate
+    pure: true
+    origin: human
+    rationale: "a time computed from t and numbers"
+  # go1.27.5 src/time/time.go Compare: -1, 0 or +1. As (time.Time).Before / After (pure).
+  - symbol: (time.Time).Compare
+    pure: true
+    origin: human
+    rationale: "a number"
+  # go1.27.5 src/time/time.go Time.Date: year, month, day (numbers).
+  - symbol: (time.Time).Date
+    pure: true
+    origin: human
+    rationale: "numbers"
+  # time.go Time.Truncate: a time. As (time.Time).AddDate above (pure).
+  - symbol: (time.Time).Truncate
+    pure: true
+    origin: human
+    rationale: "a time"
+  # sleep.go Timer.Stop: a bool.
+  - symbol: (*time.Timer).Stop
+    pure: true
+    origin: human
+    rationale: "a bool or a number"
+  # tick.go Ticker.Stop: returns nothing.
+  - symbol: (*time.Ticker).Stop
+    pure: true
+    origin: human
+    rationale: "returns nothing that could carry the value"
+  # go1.27.5 src/time/sleep.go Timer.Reset: a bool.
+  - symbol: (*time.Timer).Reset
+    pure: true
+    origin: human
+    rationale: "a bool or a number"

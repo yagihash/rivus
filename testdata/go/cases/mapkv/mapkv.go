@@ -88,11 +88,10 @@ func (a *archive) read(name string) (*record, error) {
 	if !ok {
 		return nil, io.EOF
 	}
-	rc, err := f.Open()
+	rc, err := f.OpenRaw() // no model row: the call is the unmodeled one that the finding says
 	if err != nil {
 		return nil, err
 	}
-	defer rc.Close()
 	var r record
 	if err := json.NewDecoder(rc).Decode(&r); err != nil {
 		return nil, err
@@ -102,7 +101,7 @@ func (a *archive) read(name string) (*record, error) {
 
 // A false positive that is not made by the map. Reading file.Name puts the label in the cell of the field, in the object
 // that the element of zr.File points to (/File/*/[]/*/Name; the "*" and "[]" steps do not count in the depth limit). The
-// *zip.File is put in the map whole, and what (*zip.File).Open gives (a function with no body and no model) is taken to
+// *zip.File is put in the map whole, and what (*zip.File).OpenRaw gives (a function with no body and no model) is taken to
 // carry it: the name of the entry does not reach the record in truth. The finding says so with the uncertainties of the
 // container's elements and of the unmodeled call.
 func ArchiveValue(zr *zip.Reader) {

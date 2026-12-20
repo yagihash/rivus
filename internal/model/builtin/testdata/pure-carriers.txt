@@ -4,16 +4,45 @@
 # A function whose result can hold an argument is not here: it has a `flows:` (R-03).
 
 (*database/sql.Conn).BeginTx  # a handle of a database: what it returns is the stored data (the sources of the rules), not the arguments
+(*database/sql.Conn).ExecContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver
+(*database/sql.Conn).PrepareContext  # the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure
+(*database/sql.Conn).QueryContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
+(*database/sql.Conn).QueryRowContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
 (*database/sql.DB).Begin  # a handle of a database: what it returns is the stored data (the sources of the rules), not the arguments
 (*database/sql.DB).BeginTx  # a handle of a database: what it returns is the stored data (the sources of the rules), not the arguments
 (*database/sql.DB).Conn  # a handle of a database: what it returns is the stored data (the sources of the rules), not the arguments
+(*database/sql.DB).Exec  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver
+(*database/sql.DB).ExecContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver
+(*database/sql.DB).Prepare  # the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure
+(*database/sql.DB).PrepareContext  # the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure
+(*database/sql.DB).Query  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
+(*database/sql.DB).QueryContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
+(*database/sql.DB).QueryRow  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
+(*database/sql.DB).QueryRowContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
 (*database/sql.DB).Stats  # a handle of a database: what it returns is the stored data (the sources of the rules), not the arguments
+(*database/sql.Rows).ColumnTypes  # the column types are stored data (as (*database/sql.Rows).Scan)
+(*database/sql.Rows).Columns  # the column names are stored data (as (*database/sql.Rows).Scan)
+(*database/sql.Stmt).Exec  # the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: pure, boundary stored_data)
+(*database/sql.Stmt).ExecContext  # the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: pure, boundary stored_data)
+(*database/sql.Stmt).Query  # the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: pure, boundary stored_data)
+(*database/sql.Stmt).QueryContext  # the arguments are bound parameters, not SQL; what comes back is stored data (as (*database/sql.Rows).Scan: pure, boundary stored_data)
+(*database/sql.Tx).Exec  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver
+(*database/sql.Tx).ExecContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); the Result is counts from the driver
+(*database/sql.Tx).Prepare  # the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure
+(*database/sql.Tx).PrepareContext  # the query text is the sink (built-in rows); the statement it returns carries no data of the program: its Exec and Query are pure
+(*database/sql.Tx).Query  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
+(*database/sql.Tx).QueryContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
+(*database/sql.Tx).QueryRow  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
+(*database/sql.Tx).QueryRowContext  # the arguments are bound parameters, not SQL (the query text is the sink of the built-in rows); what comes back is stored data, read through (*database/sql.Rows).Scan or (*database/sql.Row).Scan (built-in: pure, boundary stored_data)
+(*flag.FlagSet).Output  # a bool or a number
 (*log/slog.Logger).Handler  # a logger or an attribute: goes to a log, not read back
 (*mime/multipart.Writer).FormDataContentType  # a boundary (random), or a writer whose writes go to its argument (a known limit: the flow into the writer does not reach the destination)
 (*net/http.Transport).Clone  # a handle or a value of the runtime or the network: not the text of an argument
 (*net/smtp.Client).Extension  # a handle or a value of the runtime or the network: not the text of an argument
 (*net/url.URL).Port  # digits only (the parser checks them)
+(*os.ProcessState).Sys  # a bool or a number
 (*regexp.Regexp).FindStringIndex  # indices
+(*runtime.Func).Name  # the name of a function of this program
 (*text/template.Template).Option  # sets options of t
 (context.Context).Done  # a handle or a value of the runtime or the network: not the text of an argument
 (io/fs.FileInfo).ModTime  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
@@ -24,14 +53,19 @@
 (reflect.Type).PkgPath  # a type, not a value (ADR-055)
 (reflect.Type).String  # a type, not a value (ADR-055)
 (reflect.Value).Type  # a type, not a value (ADR-055)
+(syscall.Signal).String  # a bool or a number
 (time.Duration).String  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
 (time.Time).Add  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
+(time.Time).AddDate  # a time computed from t and numbers
 (time.Time).Local  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
+(time.Time).String  # digits of the time in a fixed layout
+(time.Time).Truncate  # a time
 (time.Time).UTC  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
 context.Background  # an empty context
 context.TODO  # an empty context
 crypto/aes.NewCipher  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
 crypto/ecdsa.GenerateKey  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
+crypto/ecdsa.Sign  # a randomized signature: it does not reproduce hash (arg2); the errors are constants
 crypto/ed25519.GenerateKey  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
 crypto/elliptic.P256  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
 crypto/elliptic.P384  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
@@ -43,6 +77,7 @@ crypto/sha1.New  # a key, a cipher or a hash state: its contents are not read ba
 crypto/sha256.New  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
 crypto/sha512.New  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
 crypto/x509.NewCertPool  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
+database/sql.Drivers  # no argument: nothing can flow
 database/sql.Open  # a handle of a database: what it returns is the stored data (the sources of the rules), not the arguments
 flag.Bool  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
 flag.Duration  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
@@ -69,20 +104,28 @@ net/netip.IPv6Loopback  # a constant
 net/netip.IPv6Unspecified  # a constant
 net/rpc.NewServer  # an empty server
 os.Environ  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
+os.Executable  # no argument: nothing can flow
+os.FindProcess  # a bool or a number
 os.Getenv  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
+os.Getwd  # no argument: nothing can flow
 os.Hostname  # a value of the environment or the runtime (a process pipe: the output of a command is not the text of its arguments, a known limit)
 os.LookupEnv  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
 os.TempDir  # a value of the environment or the runtime (a process pipe: the output of a command is not the text of its arguments, a known limit)
+os.UserHomeDir  # no argument: nothing can flow
+os/user.Current  # no argument: nothing can flow
 reflect.TypeFor  # a type, not a value (ADR-055)
 reflect.TypeOf  # a type, not a value (ADR-055)
+runtime.Caller  # no argument: nothing can flow
 runtime.FuncForPC  # a value of the environment or the runtime (a process pipe: the output of a command is not the text of its arguments, a known limit)
 runtime.Version  # a value of the environment or the runtime (a process pipe: the output of a command is not the text of its arguments, a known limit)
+runtime/debug.ReadBuildInfo  # no argument: nothing can flow
 runtime/debug.Stack  # a value of the environment or the runtime (a process pipe: the output of a command is not the text of its arguments, a known limit)
 strconv.FormatBool  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
 strconv.FormatFloat  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
 strconv.FormatInt  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
 strconv.FormatUint  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
 strconv.Itoa  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
+sync.NewCond  # a lock holds no data
 time.Date  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
 time.NewTimer  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
 time.Now  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument

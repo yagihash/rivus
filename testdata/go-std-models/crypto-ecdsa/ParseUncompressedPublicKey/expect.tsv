@@ -1,0 +1,5 @@
+# target	crypto/ecdsa.ParseUncompressedPublicKey
+# model	crypto-ecdsa
+# variant	nomodel	model
+flow	1	1
+ctrl-err	1	0

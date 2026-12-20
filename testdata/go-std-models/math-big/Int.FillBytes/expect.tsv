@@ -1,0 +1,6 @@
+# target	(*math/big.Int).FillBytes
+# model	math-big
+# variant	nomodel	model
+flow-arg	0	1
+flow-result	1	1
+# flow-arg: 0.1.12 without the model the guess does not write into buf (a slice argument) (rivus-issues.md).

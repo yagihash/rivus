@@ -1,0 +1,4 @@
+# target	log/slog.Float64
+# model	log-slog
+# variant	nomodel	model
+flow-key	1	1

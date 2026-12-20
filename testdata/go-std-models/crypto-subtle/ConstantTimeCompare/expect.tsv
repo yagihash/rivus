@@ -1,0 +1,5 @@
+# target	crypto/subtle.ConstantTimeCompare
+# model	crypto-subtle
+# variant	nomodel	model
+ctrl	0	0
+# 0.1.12: the int result is not followed (numeric_stop) even without the model, so the pair only shows the note go.
