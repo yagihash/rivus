@@ -175,7 +175,7 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 	fnv := pick(cc.recv, cc.args, fsel)
 	cs, ok := s.eng.callbacksOf(fnv)
 	if !ok {
-		if s.eng.bodylessFuncValue(fnv) != "" && s.applyBodylessFuncRow(cc, row, fnv) {
+		if s.applyBodylessFuncRow(cc, i, row, fnv) {
 			return
 		}
 		derived := p.DerivedFlows(i)
