@@ -65,6 +65,9 @@ type syncStar struct {
 	users   map[*sg.Value][]*sg.Instr // the instructions (and terminators) that read a value
 	gen     map[*sg.Func]bool         // a function is a generator (it allocates what it yields into)
 	fields  map[string]*fieldAccesses // the reads and writes of each field name (syncstar_field.go)
+
+	// reached, when set, is told every call of a generator that origins follows (the call, and the generator it reaches).
+	reached func(call *sg.Instr, gen *sg.Func)
 }
 
 func newSyncStar(p *sg.Program) *syncStar { return &syncStar{prog: p} }
@@ -338,6 +341,9 @@ func (s *syncStar) origins(v *sg.Value, depth int, seen map[*sg.Value]bool, gens
 			if s.syncStarCall(in) {
 				for _, f := range calleesOf(in) {
 					out[ir.FuncID(f.ID)] = true
+					if s.reached != nil {
+						s.reached(in, f)
+					}
 					// an async* generator that `yield*`s another one has the edge to it at its own yield* (a loop of its own)
 					if in.Dsts[0].Type == iterableType && s.handedOn(f, depth+1, seen, gens, out) {
 						unknown = true
