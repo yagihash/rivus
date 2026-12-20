@@ -34,7 +34,7 @@ func Run(rivus, dir string, args, env []string) (*Result, error) {
 	if _, err := run(rivus, dir, env, append([]string{"index", "-graph", idx}, args...)); err != nil {
 		return nil, err
 	}
-	if _, err := run(rivus, dir, env, append([]string{"index", "-o", filepath.Join(tmp, "f.json"), "-graph", fidx}, args...)); err != nil {
+	if _, err := run(rivus, dir, env, append([]string{"index", "-flow", "-db", fidx}, args...)); err != nil {
 		return nil, err
 	}
 	findings, err := run(rivus, dir, append(append([]string{}, env...), "RIVUS_INTERNAL_TRACED_CALLS="+traced), append([]string{"analyze", "-graph", an}, args...))
