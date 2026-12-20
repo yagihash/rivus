@@ -582,9 +582,9 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 		}
 		n++
 	}
-	// what the analysis followed the call to in the context of a caller that passed a function: an edge of its own kind, that says so
-	// the listeners that a sync controller calls at its add (the taint analysis: SyncListenEdges): the listen keeps its own edge,
-	// which is the registration, and the add has the call, as an edge of the flow layer
+	// the listeners that a sync controller calls at its add (the taint analysis: SyncListenEdges): the listen has no call edge (it
+	// registers the callback: a ref edge), and the add has the call, as an edge of the flow layer. After them, what the analysis
+	// followed the call to in the context of a caller that passed a function: an edge of its own kind, that says so
 	var ctx []ir.FuncID
 	for _, id := range in.ListenerIDs {
 		if !seen[string(id)] {
