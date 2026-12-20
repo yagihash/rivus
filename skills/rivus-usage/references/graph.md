@@ -9,8 +9,18 @@ rivus index ./cases/hello
 ```
 
 - `rivus index [flags] [packages]`: コードを 1 回読んで、call graph のファイルを、ユーザーのキャッシュに(`-C` の絶対パスごとに)書く。解析したディレクトリの中には書かない。置き場は `-graph <file>` で変える。
-- `-taint`: 解析(遅い)も走らせ、結果を JSON の index(`index.json`。`-o <file>` で置き場を指す)に書く。graph のファイルは、構造だけ(関数、呼び出し、辺、場所)で、finding を持たない。
-- `rivus query -index <index.json>` と `rivus models coverage -index <index.json>` は、保存した解析の結果から答える(コードを読み直さない)。
+- `-db FILE`: `-graph` と同じ(書くファイルを指す)。DB と graph のファイルは同じもの。
+- `-flow`: 解析(遅い)も走らせ、finding と uncertainty を DB に書く。`-flow` なしの DB は構造だけ(関数、呼び出し、辺、場所)で、流れの問いには答えない(`query -db`・`resolve -db` は終了コード 5)。JSON の index は `-taint` か `-o` のときだけ書く。
+- 流れも引く DB を作って引く例(`-db` に書くファイルが要るので、ここでは走らせない):
+
+```text
+rivus index -flow -db g.db ./...
+rivus query -db g.db -sink example.com/cases/lib.Sink
+rivus graph callers -graph g.db lib.Sink
+```
+
+- `analyze -db FILE` でも同じ DB ができる(その回の finding が入る)。コードを読み直さずに何度も引くなら、この DB を使う。
+- `-taint`(JSON の index)と `rivus query -index <index.json>`、`rivus models coverage -index <index.json>` は今も使えるが、DB の方を使う。
 
 ## graph: 引く
 
@@ -22,7 +32,7 @@ rivus graph path -C . --from cases/hello.Direct --to lib.Sink
 ```
 
 - ファイルは `-graph <file>` か、`-C` のキャッシュから読む(解析するディレクトリの中のファイルは読まない)。読むたびに、ファイルを作った入力(ソース、フラグ、ルール、rivus と IR と層の版)を今のものと比べる。比べる先は `-C`、無ければファイルが記録した dir(`-ir` で作ったファイルは記録した IR)。違えば答えず、差の一覧を標準エラーに出して終了コード 6 で終わる。古い答えでよければ `-stale` を付ける: 答えの `snapshot` に `stale: true` と `stale_reasons` が付く(答えは古い入力のもの)。疑わしいとき(dir が読めない、など)も古いとして扱う。`info` は断らず、`-C` を付けると `snapshot.fresh` で報告する。
-- `query -db`・`resolve -db` も同じ確かめをする。断るのは終了コード 6、`-stale` を付けると、結果に `stale: true` と `stale_reasons` が付く。
+- `query -db FILE`・`resolve -db FILE`(`-bookmarks` と一緒に)は、`index -flow -db` か `analyze -db` で作った DB から、コードを読み直さずに答える。同じ確かめをする。断るのは終了コード 6、`-stale` を付けると、結果に `stale: true` と `stale_reasons` が付く。
 - `info`: ファイルの中身、いつ、何から作ったか。
 - `callers <target>`、`callees <target>`: 呼ぶ側、呼ばれる側。`--depth N`、`--limit K`。`--refs` は、関数を値として持つ・渡す関係(`ref` の辺)も足す。組み込み(`len`、`append`)の呼び出しは省かれ、数が `omitted` に出る(`--include-builtin` で入れる)。
 - `path --from <target> | --from-entry --to <target>`: 最短から K 本。静的な呼び出しだけ、なければ動的、それもなければ候補が 20 を超える呼び出し(hub)、それもなければ参照を通る。参照を通る経路は `"relation": "calls+refs"`、`"certainty": "reference"` で、呼び出しではない。`searched` が、どこまで探したかを言う。

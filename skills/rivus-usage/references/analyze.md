@@ -27,7 +27,7 @@ rivus analyze -rules rules.yaml -detail summary ./cases/hello
 
 - `-timeout 10m`: 時間で止める。止まると、そこまでの結果を書いて終了コード 4 で終わる。`summary.incomplete` と `summary.incomplete_reasons` が理由で、結果は**部分**として読む(`references/output.md`)。
 - `-max-memory`: メモリの soft limit。`-workers N`: 同時に解析する関数の数(結果は変わらない)。
-- 大きいプロジェクトを何度も引くなら、1 回 `rivus index -taint` で保存して、`query -index` で引く(`references/graph.md`)。
+- 大きいプロジェクトを何度も引くなら、1 回 `rivus index -flow -db FILE` で保存して、`query -db FILE` で引く(`references/graph.md`)。JSON の index(`index -taint`、`query -index`)も今は使えるが、DB の方を使う。
 
 ## 追う値の範囲
 
