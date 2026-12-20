@@ -15,8 +15,8 @@ var notInTheFile = struct {
 	finding []string // keys of a finding
 	step    []string // keys of a step
 }{
-	finding: []string{"uncertainties", "reference_notes", "models", "conditional_nodes", "shared_state"},
-	step:    []string{"snippet", "notes", "reference_notes", "model", "flat"},
+	finding: []string{"models", "conditional_nodes", "shared_state"},
+	step:    []string{"model"},
 }
 
 func asJSON(t *testing.T, v any) string {
@@ -28,7 +28,7 @@ func asJSON(t *testing.T, v any) string {
 	return string(b)
 }
 
-// held is a finding as JSON without what the file does not hold yet, and without the byte offsets that its positions do not keep.
+// held is a finding as JSON without what the file does not hold yet.
 func held(t *testing.T, f *taint.Finding) string {
 	t.Helper()
 	var m map[string]any
@@ -46,7 +46,6 @@ func held(t *testing.T, f *taint.Finding) string {
 			for _, k := range notInTheFile.step {
 				delete(sm, k)
 			}
-			delete(sm["position"].(map[string]any), "offset")
 		}
 	}
 	b, _ := json.Marshal(m)
@@ -72,9 +71,8 @@ func sameAsReport(t *testing.T, rep *report.Report, got *graphdb.Findings) {
 		t.Fatalf("the file has %d uncertainties of its own, the report %d", len(got.Uncertainties), len(rep.Uncertainties))
 	}
 	for i, u := range rep.Uncertainties {
-		g := got.Uncertainties[i]
-		if g.Kind != u.Kind || g.Func != u.Func || g.Detail != u.Detail || g.Position.File != u.Position.File || g.Position.Line != u.Position.Line || g.Position.Column != u.Position.Column {
-			t.Errorf("uncertainty %d: %+v in the file, %+v in the report", i, g, u)
+		if w, h := asJSON(t, u), asJSON(t, got.Uncertainties[i]); w != h {
+			t.Errorf("uncertainty %d differs:\nreport: %s\nfile:   %s", i, w, h)
 		}
 	}
 	inc, reasons := rep.IncompleteState()

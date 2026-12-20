@@ -307,21 +307,64 @@ CREATE TABLE finding_steps (
 	descr       TEXT NOT NULL,
 	callsite_id INTEGER REFERENCES callsites(id),
 	to_func     INTEGER REFERENCES funcs(id),
+	offset      INTEGER NOT NULL,
+	snippet     TEXT NOT NULL,
+	flat        TEXT NOT NULL,
 	PRIMARY KEY (finding_id, path, seq)
 ) WITHOUT ROWID;
 
--- what rivus could not resolve: finding_id is the finding whose path it is on (NULL: listed by the report alone)
+-- what rivus could not resolve (a note). place says where it is: "report" (listed by the report alone), "finding" (on the path of
+-- finding_id: its uncertainties), "finding_reference" (its reference_notes), "step" and "step_reference" (the notes of the step
+-- seq of path of the finding). The notes of a place are in the order of id.
 CREATE TABLE uncertainties (
-	id          INTEGER PRIMARY KEY,
-	kind        TEXT NOT NULL,
-	func        TEXT,
-	file_id     INTEGER REFERENCES files(id),
-	line        INTEGER NOT NULL,
-	col         INTEGER NOT NULL,
-	callsite_id INTEGER REFERENCES callsites(id),
-	descr       TEXT NOT NULL,
-	finding_id  TEXT REFERENCES findings(id)
+	id             INTEGER PRIMARY KEY,
+	place          TEXT NOT NULL,
+	finding_id     TEXT REFERENCES findings(id),
+	path           INTEGER NOT NULL,
+	seq            INTEGER NOT NULL,
+	kind           TEXT NOT NULL,
+	attributable   TEXT NOT NULL,
+	func           TEXT,
+	file_id        INTEGER REFERENCES files(id),
+	line           INTEGER NOT NULL,
+	col            INTEGER NOT NULL,
+	offset         INTEGER NOT NULL,
+	callsite_id    INTEGER REFERENCES callsites(id),
+	descr          TEXT NOT NULL,
+	symbol         TEXT NOT NULL,
+	snippet        TEXT NOT NULL,
+	narrowed_from  INTEGER NOT NULL,
+	basis          TEXT NOT NULL,
+	recv_type      TEXT,
+	recv_class     TEXT,
+	scc_id         TEXT,
+	scc_packages_count INTEGER,
+	scc_functions_group INTEGER,
+	scc_functions_dependencies INTEGER
 );
+
+CREATE TABLE uncertainty_candidates (
+	uncertainty_id INTEGER NOT NULL REFERENCES uncertainties(id),
+	seq            INTEGER NOT NULL,
+	candidate      TEXT NOT NULL,
+	PRIMARY KEY (uncertainty_id, seq)
+) WITHOUT ROWID;
+
+-- the operands of a call that has no model (the receiver is recv_type and recv_class of the note)
+CREATE TABLE uncertainty_operands (
+	uncertainty_id INTEGER NOT NULL REFERENCES uncertainties(id),
+	seq            INTEGER NOT NULL,
+	type           TEXT NOT NULL,
+	class          TEXT NOT NULL,
+	PRIMARY KEY (uncertainty_id, seq)
+) WITHOUT ROWID;
+
+CREATE TABLE uncertainty_scc_packages (
+	uncertainty_id INTEGER NOT NULL REFERENCES uncertainties(id),
+	seq            INTEGER NOT NULL,
+	package        TEXT NOT NULL,
+	PRIMARY KEY (uncertainty_id, seq)
+) WITHOUT ROWID;
 
 -- the contexts an edge of the flow layer stands for: ref_id is a refs row (filled by the flow layer)
 CREATE TABLE edge_contexts (

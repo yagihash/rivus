@@ -70,7 +70,7 @@ func WriteFindings(path string, f *Findings) error {
 		return err
 	}
 	defer tx.Rollback()
-	for _, t := range []string{"finding_other_source_vars", "finding_other_sources", "finding_steps", "finding_paths", "finding_lists", "finding_fingerprints", "uncertainties", "findings", "run_incomplete_reasons", "runs"} {
+	for _, t := range []string{"uncertainty_candidates", "uncertainty_operands", "uncertainty_scc_packages", "uncertainties", "finding_other_source_vars", "finding_other_sources", "finding_steps", "finding_paths", "finding_lists", "finding_fingerprints", "findings", "run_incomplete_reasons", "runs"} {
 		if _, err := tx.Exec("DELETE FROM " + t); err != nil {
 			return err
 		}
@@ -83,16 +83,15 @@ func WriteFindings(path string, f *Findings) error {
 		if err := fw.finding(i, fd); err != nil {
 			return err
 		}
-		for _, u := range fd.Uncertainties {
-			if err := fw.uncertainty(u, fd.ID); err != nil {
-				return err
-			}
-		}
-	}
-	for _, u := range f.Uncertainties {
-		if err := fw.uncertainty(u, ""); err != nil {
+		if err := fw.notes(fd.Uncertainties, noteAt{place: placeFinding, finding: fd.ID}); err != nil {
 			return err
 		}
+		if err := fw.notes(fd.ReferenceNotes, noteAt{place: placeFindingRef, finding: fd.ID}); err != nil {
+			return err
+		}
+	}
+	if err := fw.notes(f.Uncertainties, noteAt{place: placeReport}); err != nil {
+		return err
 	}
 	if err := fw.run(&f.Run); err != nil {
 		return err
@@ -184,8 +183,14 @@ func (w *findingWriter) finding(seq int, fd *taint.Finding) error {
 			if err != nil {
 				return err
 			}
-			if _, err := w.tx.Exec(`INSERT INTO finding_steps(finding_id,path,seq,kind,func,file_id,line,col,descr,callsite_id,to_func) VALUES(?,?,?,?,?,?,?,?,?,NULL,NULL)`,
-				fd.ID, pi, seq, stepKind(s.Desc), s.Func, file, s.Position.Line, s.Position.Column, s.Desc); err != nil {
+			if _, err := w.tx.Exec(`INSERT INTO finding_steps(finding_id,path,seq,kind,func,file_id,line,col,descr,callsite_id,to_func,offset,snippet,flat) VALUES(?,?,?,?,?,?,?,?,?,NULL,NULL,?,?,?)`,
+				fd.ID, pi, seq, stepKind(s.Desc), s.Func, file, s.Position.Line, s.Position.Column, s.Desc, s.Position.Offset, s.Snippet, s.Flat); err != nil {
+				return err
+			}
+			if err := w.notes(s.Notes, noteAt{place: placeStep, finding: fd.ID, path: pi, seq: seq}); err != nil {
+				return err
+			}
+			if err := w.notes(s.ReferenceNotes, noteAt{place: placeStepRef, finding: fd.ID, path: pi, seq: seq}); err != nil {
 				return err
 			}
 		}
@@ -230,23 +235,6 @@ func stepKind(desc string) string {
 	return desc
 }
 
-func (w *findingWriter) uncertainty(u *taint.Uncertainty, finding string) error {
-	file, err := w.file(u.Position.File)
-	if err != nil {
-		return err
-	}
-	var fn, fd any
-	if u.Func != "" {
-		fn = u.Func
-	}
-	if finding != "" {
-		fd = finding
-	}
-	_, err = w.tx.Exec(`INSERT INTO uncertainties(kind,func,file_id,line,col,callsite_id,descr,finding_id) VALUES(?,?,?,?,?,NULL,?,?)`,
-		u.Kind, fn, file, u.Position.Line, u.Position.Column, u.Detail, fd)
-	return err
-}
-
 // HasFindings says that the taint layer was written to the file (a file without it says nothing of whether the code has findings).
 func (d *DB) HasFindings() bool {
 	_, ok := d.meta[MetaFindings]
@@ -284,10 +272,12 @@ func (d *DB) ReadFindings() (*Findings, error) {
 	if err := d.readLists(byID); err != nil {
 		return nil, err
 	}
-	if err := d.readPaths(byID); err != nil {
+	own, stepNotes, err := d.readNotes(byID)
+	if err != nil {
 		return nil, err
 	}
-	if out.Uncertainties, err = d.readUncertainties(byID); err != nil {
+	out.Uncertainties = own
+	if err := d.readPaths(byID, stepNotes); err != nil {
 		return nil, err
 	}
 	if out.Run, err = d.readRun(); err != nil {
@@ -339,8 +329,8 @@ func (d *DB) readLists(byID map[string]*taint.Finding) error {
 	return fp.Err()
 }
 
-func (d *DB) readPaths(byID map[string]*taint.Finding) error {
-	rows, err := d.db.Query(`SELECT p.finding_id, p.path, p.omitted_steps, s.seq, s.func, coalesce(f.path,''), s.line, s.col, s.descr
+func (d *DB) readPaths(byID map[string]*taint.Finding, notes map[stepKey]*stepNotes) error {
+	rows, err := d.db.Query(`SELECT p.finding_id, p.path, p.omitted_steps, s.seq, s.func, coalesce(f.path,''), s.line, s.col, s.descr, s.offset, s.snippet, s.flat
 		FROM finding_paths p
 		LEFT JOIN finding_steps s ON s.finding_id = p.finding_id AND s.path = p.path
 		LEFT JOIN files f ON f.id = s.file_id ORDER BY p.finding_id, p.path, s.seq`)
@@ -361,8 +351,9 @@ func (d *DB) readPaths(byID map[string]*taint.Finding) error {
 		var seq sql.NullInt64
 		var fn, file sql.NullString
 		var line, col sql.NullInt64
-		var desc sql.NullString
-		if err := rows.Scan(&k.id, &k.path, &om, &seq, &fn, &file, &line, &col, &desc); err != nil {
+		var desc, snippet, flat sql.NullString
+		var offset sql.NullInt64
+		if err := rows.Scan(&k.id, &k.path, &om, &seq, &fn, &file, &line, &col, &desc, &offset, &snippet, &flat); err != nil {
 			return err
 		}
 		if _, ok := omitted[k]; !ok {
@@ -370,8 +361,12 @@ func (d *DB) readPaths(byID map[string]*taint.Finding) error {
 			order = append(order, k)
 		}
 		if seq.Valid {
-			steps[k] = append(steps[k], taint.Step{Func: fn.String, Desc: desc.String,
-				Position: ir.Position{File: file.String, Line: int(line.Int64), Column: int(col.Int64)}})
+			st := taint.Step{Func: fn.String, Desc: desc.String, Snippet: snippet.String, Flat: flat.String,
+				Position: ir.Position{File: file.String, Line: int(line.Int64), Column: int(col.Int64), Offset: int(offset.Int64)}}
+			if n := notes[stepKey{k.id, k.path, int(seq.Int64)}]; n != nil {
+				st.Notes, st.ReferenceNotes = n.notes, n.reference
+			}
+			steps[k] = append(steps[k], st)
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -382,30 +377,6 @@ func (d *DB) readPaths(byID map[string]*taint.Finding) error {
 		f.Paths = append(f.Paths, taint.NewPath(steps[k], omitted[k]))
 	}
 	return nil
-}
-
-// readUncertainties gives the ones the report listed on its own, and puts the others on their findings.
-func (d *DB) readUncertainties(byID map[string]*taint.Finding) ([]*taint.Uncertainty, error) {
-	rows, err := d.db.Query(`SELECT u.kind, coalesce(u.func,''), coalesce(f.path,''), u.line, u.col, u.descr, coalesce(u.finding_id,'')
-		FROM uncertainties u LEFT JOIN files f ON f.id = u.file_id ORDER BY u.id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var own []*taint.Uncertainty
-	for rows.Next() {
-		u := &taint.Uncertainty{}
-		var finding string
-		if err := rows.Scan(&u.Kind, &u.Func, &u.Position.File, &u.Position.Line, &u.Position.Column, &u.Detail, &finding); err != nil {
-			return nil, err
-		}
-		if finding == "" {
-			own = append(own, u)
-		} else {
-			byID[finding].Uncertainties = append(byID[finding].Uncertainties, u)
-		}
-	}
-	return own, rows.Err()
 }
 
 func (d *DB) readRun() (Run, error) {
