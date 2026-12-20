@@ -146,6 +146,11 @@ case "${1:?usage: test.sh <step>}" in
         if try_run "$rid"; then
           got=1
           note="base commit $sha の main の run には成果物がない(走っている途中か失敗): その直前の成功した main の run $rid (commit $rsha) の値と比べた。"
+          export SELF_BASE_SHA=$rsha
+          SELF_BASE_AHEAD=$(gh api "repos/${GH_REPO:-}/compare/$rsha...$sha" --jq '.ahead_by' 2>/dev/null || true)
+          # gh api prints the error body on stdout for an HTTP error: only a number is a count
+          [[ $SELF_BASE_AHEAD =~ ^[0-9]+$ ]] || SELF_BASE_AHEAD=
+          export SELF_BASE_AHEAD
           echo "base: no usable run for $sha; the numbers of the previous successful main run $rid ($rsha)"
           break
         fi

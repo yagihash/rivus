@@ -10,6 +10,7 @@
 #     or the user approved it: the file scripts/bench/self-approved/<PR_NUMBER>.json with {"pr": <number>, "max_elems": <N>, "reason": "..."} (only the user writes one,
 #     as for scripts/bench/loosen.json). An approval covers up to its max_elems. Only the file of this pull request is read; a file whose "pr" differs from its name is invalid and fails.
 #   - the time is written and never judged.
+# When the base is an earlier run than the base commit (SELF_BASE_SHA, SELF_BASE_AHEAD: the commits main took after it), the ratio holds their changes too: the warning and the failure say so.
 # The report goes to stdout (and to $GITHUB_STEP_SUMMARY when it is set), for the `## CI の測り` of the pull request body.
 source "$(dirname "$0")/lib.sh"
 
@@ -33,6 +34,8 @@ pct() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.1f", (a - b) * 100 / b }'; }
 gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 > b + 0) }'; }
 
 pe=$(per "$e" "$f") bpe=
+since=
+if [ -n "${SELF_BASE_SHA:-}" ] && [ -n "${SELF_BASE_AHEAD:-}" ]; then since=" (base は直前の run の commit ${SELF_BASE_SHA}: その後 main に入った ${SELF_BASE_AHEAD} commit の変更も比に入っている)"; fi
 status=0 notes=()
 rep=("## 自己解析 (TestSelfAnalysisConverges)" "" "| | この PR | base | 比 |" "|---|---|---|---|")
 if [ -n "$be" ] && [ "$be" != 0 ]; then
@@ -60,11 +63,11 @@ if [ -n "$be" ] && [ "$be" != 0 ]; then
         elif [ "${ok:-0}" -gt 0 ]; then
           notes+=("summary_elems は ${r}% 増えた(${fail}% 超)が、$approved の承認がある。")
         else
-          notes+=("FAIL: summary_elems は ${r}% 増え(${fail}% 超)、関数あたりも減っていない。ユーザーの承認が要る: 承認は $approved(ユーザーだけが書く)。止まって聞くこと。")
+          notes+=("FAIL: summary_elems は ${r}% 増え(${fail}% 超)、関数あたりも減っていない。ユーザーの承認が要る: 承認は $approved(ユーザーだけが書く)。止まって聞くこと。$since")
           status=1
         fi
       else
-        notes+=("WARN: summary_elems は ${r}% 増えた(${warn}% 超)。PR 本文に、どの関数の summary が、なぜ増えたかを書くこと。")
+        notes+=("WARN: summary_elems は ${r}% 増えた(${warn}% 超)。PR 本文に、どの関数の summary が、なぜ増えたかを書くこと。$since")
       fi
     fi
   fi
