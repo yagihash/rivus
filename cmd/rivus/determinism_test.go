@@ -323,7 +323,7 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	start := time.Now()
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
-	out := analyzeMayStop(t, root, "", "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", "300s", "./...")
+	out := analyzeMayStop(t, root, "", "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", "300s", "-pass-stats", "./...")
 	var rep struct {
 		Stats map[string]any `json:"stats"`
 	}
@@ -332,6 +332,12 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	}
 	converged, _ := rep.Stats["converged"].(bool)
 	timedOut, _ := rep.Stats["timed_out"].(bool)
+	for _, k := range []string{"functions", "passes", "reanalyses", "duration_ms", "summary_elems", "summary_steps", "budget_exhausted", "func_timeouts", "run_timeouts", "out_widened_funcs", "out_widened_outputs", "spec_value_applies", "levels", "largest_scc", "scc_coarsened", "pass_changes", "summary_sizes", "unstable", "unstable_count", "not_converged", "dropped_globals", "identity_global_stores", "adds_total", "slowest_funcs"} {
+		if v, ok := rep.Stats[k]; ok {
+			b, _ := json.Marshal(v)
+			t.Logf("MEASURE %s=%s", k, b)
+		}
+	}
 	if !converged || timedOut {
 		shown := showStats(rep.Stats)
 		t.Errorf("the run did not finish inside the clock (converged=%v timed_out=%v)\n%s", converged, timedOut, shown)

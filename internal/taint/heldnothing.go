@@ -72,3 +72,5 @@ func (e *Engine) heldNothingRecords() []*Uncertainty {
 	}
 	return out
 }
+
+// (measurement only)
