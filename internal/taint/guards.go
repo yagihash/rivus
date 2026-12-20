@@ -503,15 +503,24 @@ func (s *state) guardsOfChainFrom(w *why, start ref) (gs []Guard, overflow bool)
 		// no hop of this analysis has guards (and an unguarded one only stops the walk): the chain has none to collect
 		return nil, false
 	}
-	// the chain is at most maxPathSteps long: a list is cheaper than a map to look in, and costs no allocation
-	var seenBuf [16]ref
-	gs, overflow, _ = s.walkChain(w, append(seenBuf[:0], start))
+	gs, overflow = s.walkChain(w, &start, nil)
 	return gs, overflow
 }
 
-// walkChain walks the chain of reasons from w. seen holds the places that end the walk when it comes to them again; the
-// ones the walk passed are added to it, and it is given back.
-func (s *state) walkChain(w *why, seen []ref) (gs []Guard, overflow bool, visited []ref) {
+// walkChain walks the chain of reasons from w. The places that end the walk when it comes to them again are start (if not
+// nil) and the ones the walk passed. When visited is not nil, the places the walk passed (not start) are copied to it:
+// the list stays in the walk's own array, which does not leave the stack, unless a caller asks to keep it.
+func (s *state) walkChain(w *why, start *ref, visited *[]ref) (gs []Guard, overflow bool) {
+	// the chain is at most maxPathSteps long: a list is cheaper than a map to look in, and costs no allocation
+	var seenBuf [16]ref
+	seen := seenBuf[:0]
+	if start != nil {
+		seen = append(seen, *start)
+	}
+	skip := len(seen)
+	if visited != nil {
+		defer func() { *visited = slices.Clone(seen[skip:]) }()
+	}
 	var lists [][]Guard
 	for i := 0; i < maxPathSteps; i++ {
 		if w == nil {
@@ -541,9 +550,9 @@ func (s *state) walkChain(w *why, seen []ref) (gs []Guard, overflow bool, visite
 	}
 	all := unionGuards(lists...)
 	if len(all) > maxGuards {
-		return nil, true, seen
+		return nil, true
 	}
-	return all, false, seen
+	return all, false
 }
 
 // chainAnswer is the walk of the chain of one reason, kept for the next question about the same reason: a summary that
@@ -570,7 +579,8 @@ func (s *state) guardsOfChainShared(c *chainAnswer, w *why, start ref) ([]Guard,
 		return nil, false
 	}
 	if c.w != w || c.epoch != s.guardEpoch || c.adds != s.adds {
-		gs, over, visited := s.walkChain(w, nil)
+		var visited []ref
+		gs, over := s.walkChain(w, nil, &visited)
 		*c = chainAnswer{w: w, epoch: s.guardEpoch, adds: s.adds, gs: gs, overflow: over, visited: visited}
 	}
 	if slices.Contains(c.visited, start) {
