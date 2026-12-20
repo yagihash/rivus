@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fails when a comment of the code names what belongs to how the work is run and not to the code: a goal's number (G and 1-2 digits, with or
-# without a dash), a cage task's number (five digits that start with 00), or who decided something on which date ("the user ... 2026-12-20").
+# without a dash), a cage task's number (five digits that start with 00), or the person who decided something, with the date of the decision.
 # A comment says why; the goal, the task and the decision are in the body of the pull request. Only comments are read: text inside a string
 # (a generated identifier, a message) and the type parameters of a language are not comments, so there is no list of allowed lines.
 # Files: tracked *.go *.dart *.rs *.sh, Makefile and make/*.mk, except testdata/, CHANGELOG.md and .github/.
