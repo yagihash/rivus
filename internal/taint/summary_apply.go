@@ -381,7 +381,11 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				if x.Unguarded {
 					w.markUnguarded()
 				}
-				w.pos, w.steps = packPos(cc.in.Pos), oe.Steps
+				var lead *rope
+				w.pos, w.steps, lead = packPos(cc.in.Pos), oe.Steps, nil
+				if oe.Lead != nil {
+					w.steps, lead = oe.stepsAfterLead()
+				}
 				if (o.Kind == OutResult || o.Kind == OutParam) && !oe.KeepShape {
 					w.flat = oe.Flat
 				}
@@ -396,6 +400,9 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					} else {
 						w.setNotes(notes)
 					}
+				}
+				if lead != nil {
+					w.mk().lead = lead
 				}
 				if len(extra) > 0 {
 					w.setGuards(extra)
