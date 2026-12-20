@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -29,8 +30,13 @@ func dump(t *testing.T, path string) map[string][]string {
 	var tables []string
 	for names.Next() {
 		var n string
-		names.Scan(&n)
+		if err := names.Scan(&n); err != nil {
+			t.Fatal(err)
+		}
 		tables = append(tables, n)
+	}
+	if err := names.Err(); err != nil {
+		t.Fatal(err)
 	}
 	names.Close()
 	out := map[string][]string{}
@@ -46,7 +52,9 @@ func dump(t *testing.T, path string) map[string][]string {
 			for i := range vals {
 				ptrs[i] = &vals[i]
 			}
-			rows.Scan(ptrs...)
+			if err := rows.Scan(ptrs...); err != nil {
+				t.Fatal(err)
+			}
 			line := fmt.Sprint(vals...)
 			if tb == "meta" && strings.HasPrefix(line, "created_at") {
 				continue
@@ -126,5 +134,27 @@ func TestWriteStoppedKeepsOldFile(t *testing.T) {
 		if strings.Contains(e.Name(), ".tmp-") {
 			t.Errorf("%s was left", e.Name())
 		}
+	}
+}
+
+// The temporary file of a process that is still running (another rivus writing to the same path) is not removed; that of one
+// that is gone is.
+func TestWriteKeepsLiveTemps(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "g.db")
+	live := path + ".tmp-" + strconv.Itoa(os.Getppid())
+	dead := path + ".tmp-2147483646"
+	for _, f := range []string{live, dead} {
+		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Write(path, &Input{Graph: &sg.Program{}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(live); err != nil {
+		t.Errorf("the temporary file of a live process was removed: %v", err)
+	}
+	if _, err := os.Stat(dead); err == nil {
+		t.Error("the temporary file of a process that is gone was kept")
 	}
 }

@@ -3,12 +3,15 @@ package graphdb
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	_ "modernc.org/sqlite" // the driver: pure Go, no cgo
@@ -148,13 +151,29 @@ func Write(path string, in *Input) (*Counts, error) {
 	return c, nil
 }
 
-// removeStaleTemps removes what an earlier run that was stopped left beside the file (FILE.tmp-<pid>). The file itself is not
-// touched: it is the old data, which stays until a complete one replaces it.
+// removeStaleTemps removes what an earlier run that was stopped left beside the file (FILE.tmp-<pid>). The temporary file of a
+// process that is still alive is another run writing to the same path: it is left, and so is the file itself (the old data stays
+// until a complete one replaces it). Our own pid's is a leftover of this process.
 func removeStaleTemps(path string) {
-	left, _ := filepath.Glob(globEscape(path) + ".tmp-*")
+	prefix := path + ".tmp-"
+	left, _ := filepath.Glob(globEscape(prefix) + "*")
 	for _, f := range left {
+		pid, err := strconv.Atoi(strings.TrimPrefix(f, prefix))
+		if err == nil && pid != os.Getpid() && pidAlive(pid) {
+			continue
+		}
 		os.Remove(f)
 	}
+}
+
+// pidAlive tells whether a process of the pid exists (a process of another user does: EPERM).
+func pidAlive(pid int) bool {
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return false
+	}
+	err = p.Signal(syscall.Signal(0))
+	return err == nil || errors.Is(err, syscall.EPERM)
 }
 
 func globEscape(s string) string {
