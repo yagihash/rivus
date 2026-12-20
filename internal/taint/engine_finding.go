@@ -40,7 +40,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	// nothing, unless they carry an uncertainty.
 	steps, omitted := e.shownSteps(rf.steps)
 	// What the path says (uncertainties, models, reachability) is read from every step, also from the ones
-	// that a long path does not show (CORE-1): what is left out of the view is not left out of the facts.
+	// that a long path does not show: what is left out of the view is not left out of the facts.
 	agg := steps
 	if omitted > 0 {
 		agg = nil

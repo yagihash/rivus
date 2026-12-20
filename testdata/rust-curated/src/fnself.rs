@@ -3,7 +3,7 @@ use crate::{sink, source};
 // `Fn` and `FnMut` are called through `&self` (`Fn::call(&f, ..)`, `FnMut::call_mut(&mut f, ..)`): the
 // receiver of the call is the callee's own parameter, held in a cell, not the parameter itself. The call
 // is matched to every closure of the type, and what the callers gave is told apart by the guards of the
-// dispatch (RUST-13; they work only when the receiver is a parameter), so two callers of one helper
+// dispatch (they work only when the receiver is a parameter), so two callers of one helper
 // should not see each other's closures. A case that still reports wrongly is marked `@fp` at its sink.
 // Each form has a signature of its own (`u8`, `u16`, `u32`, `u64`), so that the closures of the other
 // files are not its candidates and do not change the counts.
@@ -76,7 +76,7 @@ pub fn fn_mut_sink_b() {
 
 // the callback is a reference (`&impl Fn`): the receiver of the call is the parameter itself, which is the
 // shape `dispatchGuards` accepts, and it is reported wrongly all the same: the candidates here are closures,
-// which are not methods (`!fn.Recv`), so `makeDispatchGuards` gives no guard. So RUST-13 is not only that the
+// which are not methods (`!fn.Recv`), so `makeDispatchGuards` gives no guard. So the wrong report is not only that the
 // receiver is a cell. Signature of its own (`i8`).
 fn call_fn_ref(s: String, f: &impl Fn(String, i8) -> String) -> String {
     f(s, 1)

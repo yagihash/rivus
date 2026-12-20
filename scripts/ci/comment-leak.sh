@@ -15,6 +15,8 @@ my $bad = 0;
 my @pats = (
   [qr/\bG-?\d{1,2}\b/, "a goal number"],
   [qr/\b00\d{3}\b/, "a task number"],
+  [qr/\b(?:DART|RUST|CORE)-\d+\b/, "a work item number"],
+  [qr{^//\s*(?:---\s*#\d+\b|#\d+:)}, "a numbered heading"],
   [qr/\b(?:user|operator|ユーザー)\b[^\n]{0,30}\b20\d\d-\d\d-\d\d\b/i, "who decided, and when"],
   [qr/\b20\d\d-\d\d-\d\d\b[^\n]{0,12}\b(?:user|operator)\b/i, "who decided, and when"],
 );

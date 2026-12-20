@@ -4,7 +4,7 @@ import 'lib.dart';
 
 void mayThrow() {}
 
-// --- DART-1: a throw inside a catch clause still runs the finally -----------
+// --- a throw inside a catch clause still runs the finally -----------
 
 void finallyAfterThrowInCatch() {
   var x = 'safe';
@@ -29,7 +29,7 @@ void finallyAfterRethrow() {
     sink(x); // @sink(rv-rethrow-fin)
   }
 }
-// --- CORE-2: a tainted value that is thrown reaches the catch ---------------
+// --- a tainted value that is thrown reaches the catch ---------------
 
 class Boom {
   Boom(this.msg);
@@ -57,7 +57,7 @@ void catcher() {
 }
 
 
-// --- #70: a typed catch, and a dynamic field read, reach the fields of the object that was thrown
+// --- a typed catch, and a dynamic field read, reach the fields of the object that was thrown
 
 void catchTyped() {
   try {

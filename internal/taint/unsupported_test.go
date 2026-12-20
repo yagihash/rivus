@@ -110,7 +110,7 @@ func TestFindingThroughCutPathCarriesNote(t *testing.T) {
 }
 
 // The data of a source that becomes a number or a bool is not followed, and the place where it
-// stops is recorded for that source (CORE-5): "no flow" and "stopped at a number" differ.
+// stops is recorded for that source: "no flow" and "stopped at a number" differ.
 func TestNumericStopIsRecorded(t *testing.T) {
 	run := func(numeric bool) []*Uncertainty {
 		prog := loadIR(t, testutil.Testdata(), "./cases/numeric/...")
