@@ -140,17 +140,17 @@ func h(w http.ResponseWriter, r *http.Request) {
 func main() { http.HandleFunc("/", h); http.ListenAndServe(":0", nil) }
 `)
 	rep := checkFindingsInGraph(t, dir, "./...")
-	n := len(rep.Uncertainties)
+	var onFinding, onStep int
 	for _, f := range rep.Findings {
-		n += len(f.Uncertainties) + len(f.ReferenceNotes)
+		onFinding += len(f.Uncertainties) + len(f.ReferenceNotes)
 		for _, p := range f.Paths {
 			for _, s := range p.StepList() {
-				n += len(s.Notes) + len(s.ReferenceNotes)
+				onStep += len(s.Notes) + len(s.ReferenceNotes)
 			}
 		}
 	}
-	if n == 0 {
-		t.Error("the fixture has no note: the test compares nothing of them")
+	if onFinding == 0 || onStep == 0 {
+		t.Errorf("the fixture has %d notes on its findings and %d on its steps: the test compares nothing of them", onFinding, onStep)
 	}
 }
 
@@ -174,13 +174,18 @@ func use(w http.ResponseWriter, r *http.Request) { exec.Command("sh", "-c", last
 func main() { http.HandleFunc("/set", set); http.HandleFunc("/use", use); http.ListenAndServe(":0", nil) }
 `)
 	rep := checkFindingsInGraph(t, dir, "./...")
-	var shared, models bool
+	var shared, models, stepModel bool
 	for _, f := range rep.Findings {
 		shared = shared || len(f.SharedState) > 0
 		models = models || len(f.Models) > 0
+		for _, p := range f.Paths {
+			for _, s := range p.StepList() {
+				stepModel = stepModel || s.Model != nil
+			}
+		}
 	}
-	if !shared || !models {
-		t.Errorf("the fixture has shared_state: %v, models: %v: the test compares nothing of them", shared, models)
+	if !shared || !models || !stepModel {
+		t.Errorf("the fixture has shared_state: %v, models: %v, a model on a step: %v: the test compares nothing of them", shared, models, stepModel)
 	}
 }
 
@@ -208,7 +213,9 @@ func TestFindingsInGraphDart(t *testing.T) {
 	stream := dartSampleStream(t)
 	dir := t.TempDir()
 	irFile := filepath.Join(dir, "p.jsonl")
-	os.WriteFile(irFile, stream, 0o644)
+	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	rules, _ := filepath.Abs("../../extractor/dart/test/sample/rules.yaml")
 	checkFindingsInGraph(t, dir, "-ir", irFile, "-rules", rules, "-no-project-rules")
 }
@@ -227,7 +234,9 @@ func TestFindingsInGraphRust(t *testing.T) {
 	}
 	dir := t.TempDir()
 	irFile := filepath.Join(dir, "p.jsonl")
-	os.WriteFile(irFile, stream, 0o644)
+	if err := os.WriteFile(irFile, stream, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	rules, _ := filepath.Abs("../../extractor/rust/test/sample/rules.yaml")
 	checkFindingsInGraph(t, dir, "-ir", irFile, "-rules", rules, "-no-project-rules")
 }

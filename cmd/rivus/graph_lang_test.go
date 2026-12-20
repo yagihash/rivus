@@ -300,3 +300,25 @@ func TestGraphKeyOfLanguagesWhoseExtractorDoesNotSayWhatItRead(t *testing.T) {
 		})
 	}
 }
+
+// A graph file made from an IR stream is held against the stream when -ir is given, with no -C: the file records no directory,
+// and the directory it was made in is gone: it is not old for that (a question put to it is answered, not refused).
+func TestGraphFreshWithExplicitIRAndNoDir(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	ir, _ := filepath.Abs("../../testdata/ir/dart_exceptions.jsonl")
+	rules, _ := filepath.Abs("../../testdata/ir/dart_exceptions_rules.yaml")
+	db := filepath.Join(dir, "g.db")
+	gone := filepath.Join(dir, "gone")
+	if err := os.Mkdir(gone, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runIn(t, binary, gone, nil, "index", "-ir", ir, "-rules", rules, "-no-project-rules", "-graph", db)
+	if err := os.Remove(gone); err != nil {
+		t.Fatal(err)
+	}
+	q := graphQuery(t, dir, "callees", "-graph", db, "-ir", ir, "-rules", rules, "-no-project-rules", "package:sample/exception_flows.dart#Boom.new")
+	if q.Snapshot.Stale || q.Snapshot.Fresh == nil || !*q.Snapshot.Fresh {
+		t.Errorf("fresh: %+v", q.Snapshot)
+	}
+}

@@ -40,3 +40,23 @@ func TestResolveDBRefuses(t *testing.T) {
 		t.Errorf("two saved results: %s", out)
 	}
 }
+
+// A db written by `analyze -db` answers resolve as the JSON of the same run does.
+func TestResolveDBFromAnalyze(t *testing.T) {
+	t.Parallel()
+	w := newWorkspace(t)
+	bm, _ := w.bookmarks()
+	db := filepath.Join(w.dir, "a.db")
+
+	w.run("index", "-rules", "rules.yaml", "-o", "idx.json", "./main")
+	w.run("analyze", "-sites", "-rules", "rules.yaml", "-db", db, "./main")
+
+	want := w.run("resolve", "-bookmarks", bm, "-index", "idx.json")
+	got := w.run("resolve", "-bookmarks", bm, "-db", db)
+	if !bytes.Equal(want, got) {
+		t.Errorf("resolve -db on an analyze -db file differs from resolve -index\nindex: %s\ndb:    %s", want, got)
+	}
+	if len(want) == 0 {
+		t.Error("empty output: nothing was compared")
+	}
+}

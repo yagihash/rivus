@@ -114,8 +114,12 @@ func runQuery(args []string) error {
 		res.Stale, res.StaleReasons = true, staleReasons
 	}
 	if saved && len(res.Matched) == 0 && (q.Sink != "" || q.Source != "") {
-		res.Notes = append(res.Notes, "the index holds no site of this symbol: an index answers only for the symbols that its rules name, "+
-			"so this is not \"nothing reaches it\". Query the source (without "+via+"), or index again with a rule for the symbol")
+		what, answers, again := "index", "an index answers", "index again"
+		if via == "-db" {
+			what, answers, again = "db", "a db answers", "write the db again (rivus index -flow -db)"
+		}
+		res.Notes = append(res.Notes, "the "+what+" holds no site of this symbol: "+answers+" only for the symbols that its rules name, "+
+			"so this is not \"nothing reaches it\". Query the source (without "+via+"), or "+again+" with a rule for the symbol")
 	}
 	if *detail != "" && *detail != report.DetailSnippet {
 		d, err := (&report.Report{SchemaVersion: report.SchemaVersion, Findings: res.Findings}).WithDetail(*detail)
