@@ -27,6 +27,9 @@ type Findings struct {
 	// Uncertainties are the ones the report lists on its own (not the ones on a finding's path, which the findings carry).
 	Uncertainties []*taint.Uncertainty
 	Run           Run
+	// Flags are the analysis flags that only the findings know (-categories and -skip-categories narrow what is reported, after the
+	// graph was written): they are added to meta.flags, so that a reader can tell a narrowed list from the whole one.
+	Flags map[string]string
 }
 
 // Run is what the report says of the run as a whole.
@@ -48,7 +51,7 @@ func WriteFindings(path string, f *Findings) error {
 	}
 	u := url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}
 	q := url.Values{}
-	for _, p := range []string{"journal_mode(OFF)", "synchronous(OFF)", "locking_mode(EXCLUSIVE)", "temp_store(MEMORY)"} {
+	for _, p := range []string{"journal_mode(DELETE)", "synchronous(OFF)", "locking_mode(EXCLUSIVE)", "temp_store(MEMORY)"} {
 		q.Add("_pragma", p)
 	}
 	u.RawQuery = q.Encode()
@@ -99,7 +102,40 @@ func WriteFindings(path string, f *Findings) error {
 	if _, err := tx.Exec(`INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)`, MetaFindings, fmt.Sprint(len(f.Findings))); err != nil {
 		return err
 	}
+	if err := addMetaFlags(tx, f.Flags); err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+// addMetaFlags puts flags into the flags of meta (a record that is not there yet is made).
+func addMetaFlags(tx *sql.Tx, add map[string]string) error {
+	if len(add) == 0 {
+		return nil
+	}
+	cur := map[string]string{}
+	var s string
+	switch err := tx.QueryRow(`SELECT value FROM meta WHERE key = 'flags'`).Scan(&s); {
+	case err == sql.ErrNoRows:
+	case err != nil:
+		return err
+	default:
+		if err := json.Unmarshal([]byte(s), &cur); err != nil {
+			return fmt.Errorf("the flags of the file: %w", err)
+		}
+		if cur == nil {
+			cur = map[string]string{}
+		}
+	}
+	for k, v := range add {
+		cur[k] = v
+	}
+	b, err := json.Marshal(cur)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(`INSERT OR REPLACE INTO meta(key,value) VALUES('flags',?)`, string(b))
+	return err
 }
 
 type findingWriter struct {
@@ -254,7 +290,7 @@ func (d *DB) HasFindings() bool {
 
 // ReadFindings makes the findings, the uncertainties and the run back from the rows, in the order of the report.
 func (d *DB) ReadFindings() (*Findings, error) {
-	out := &Findings{}
+	out := &Findings{Findings: []*taint.Finding{}}
 	byID := map[string]*taint.Finding{}
 	rows, err := d.db.Query(`SELECT id, rule, confidence, path_steps, reachability, reachability_note, dispatch_widened, dispatch_candidates,
 		other_sources_count, llm_influenced, source_site, sink_site FROM findings ORDER BY seq`)
@@ -315,6 +351,9 @@ func (d *DB) readLists(byID map[string]*taint.Finding) error {
 			return err
 		}
 		f := byID[id]
+		if f == nil {
+			return fmt.Errorf("%s: a list %q is kept for the finding %s, which the file does not hold", d.Path, list, id)
+		}
 		switch list {
 		case listLabels:
 			f.Labels = append(f.Labels, v)
@@ -341,7 +380,11 @@ func (d *DB) readLists(byID map[string]*taint.Finding) error {
 		if err := fp.Scan(&id, &name, &hash); err != nil {
 			return err
 		}
-		byID[id].Fingerprint[name] = hash
+		f := byID[id]
+		if f == nil {
+			return fmt.Errorf("%s: a fingerprint is kept for the finding %s, which the file does not hold", d.Path, id)
+		}
+		f.Fingerprint[name] = hash
 	}
 	return fp.Err()
 }
@@ -391,6 +434,9 @@ func (d *DB) readPaths(byID map[string]*taint.Finding, notes map[stepKey]*stepNo
 	}
 	for _, k := range order {
 		f := byID[k.id]
+		if f == nil {
+			return fmt.Errorf("%s: a path is kept for the finding %s, which the file does not hold", d.Path, k.id)
+		}
 		f.Paths = append(f.Paths, taint.NewPath(steps[k], omitted[k]))
 	}
 	return nil
@@ -464,7 +510,11 @@ func (d *DB) SiteRefs() ([]RoleRef, error) {
 		if err := fp.Scan(&id, &name, &hash); err != nil {
 			return nil, err
 		}
-		r := &out[idx[id]]
+		i, ok := idx[id]
+		if !ok {
+			return nil, fmt.Errorf("%s: a fingerprint names the site %s, which the file does not hold", d.Path, id)
+		}
+		r := &out[i]
 		if r.Fingerprint == nil {
 			r.Fingerprint = map[string]string{}
 		}
@@ -524,6 +574,10 @@ func (d *DB) readSites(fs []*taint.Finding) error {
 		}
 		o.Snippet = ""
 		f := byFinding[k.id]
+		if f == nil {
+			rows.Close()
+			return fmt.Errorf("%s: another source is listed for the finding %s, which the file does not hold", d.Path, k.id)
+		}
 		f.OtherSources = append(f.OtherSources, o)
 	}
 	rows.Close()
@@ -541,7 +595,12 @@ func (d *DB) readSites(fs []*taint.Finding) error {
 		if err := vars.Scan(&k.id, &k.seq, &name); err != nil {
 			return err
 		}
-		byFinding[k.id].OtherSources[k.seq].ViaSharedState = append(byFinding[k.id].OtherSources[k.seq].ViaSharedState, name)
+		f := byFinding[k.id]
+		if f == nil || k.seq < 0 || k.seq >= len(f.OtherSources) {
+			vars.Close()
+			return fmt.Errorf("%s: a variable is listed for the other source %d of the finding %s, which the file does not hold", d.Path, k.seq, k.id)
+		}
+		f.OtherSources[k.seq].ViaSharedState = append(f.OtherSources[k.seq].ViaSharedState, name)
 	}
 	return vars.Err()
 }
