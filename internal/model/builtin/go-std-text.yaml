@@ -566,19 +566,13 @@ propagators:
     rationale: "url.QueryEscape of the arguments printed"
 
   # --- JS escapers of the templates ---
-  # go1.27.5 src/html/template/js.go JSEscapeString = text/template.JSEscapeString: escapes what ends a JavaScript string
-  # (quotes, backslash, <, >, &, =, control characters). The result is safe only inside a JavaScript string, not in an HTML
-  # attribute, a URL or a script outside a string, so it is a flow and not a sanitizer.
-  - symbol: text/template.JSEscapeString
-    flows: [{from: arg0, to: result}]
-    origin: human
-    rationale: "the escaped copy of s; it is safe in a JavaScript string only, so the value is still carried"
-  # JSEscaper(args ...any) = JSEscapeString(evalArgs(args)); evalArgs is the string, or fmt.Sprint of the arguments.
+  # JSEscaper(args ...any) = JSEscapeString(evalArgs(args)); evalArgs is the string, or fmt.Sprint of the arguments. A flow, not a
+  # sanitizer, and like JSEscapeString (go-stdlib.yaml) it keeps a value inside a JavaScript string only: the flow carries the note.
   - symbol: text/template.JSEscaper
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, context_dependent: "JSEscaper is JSEscapeString of the arguments printed: safe inside a quoted JavaScript string only, not in HTML text or in an attribute value as such, in a URL, or in a script outside a string"}]
     origin: human
-    rationale: "JSEscapeString of the arguments printed"
+    rationale: "JSEscapeString of the arguments printed; safe in a JavaScript string only, so the value is still carried and the note says where it is not enough"
   - symbol: html/template.JSEscaper
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, context_dependent: "JSEscaper is JSEscapeString of the arguments printed: safe inside a quoted JavaScript string only, not in HTML text or in an attribute value as such, in a URL, or in a script outside a string"}]
     origin: human
-    rationale: "JSEscapeString of the arguments printed"
+    rationale: "JSEscapeString of the arguments printed; safe in a JavaScript string only, so the value is still carried and the note says where it is not enough"
