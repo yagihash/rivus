@@ -213,6 +213,8 @@ propagators:
     flows: [{from: recv, to: result}]
   - symbol: (*sync/atomic.Value).Swap
     flows: [{from: arg0, to: recv.content}, {from: recv, to: result}]
+  - symbol: (*sync/atomic.Value).CompareAndSwap
+    flows: [{from: arg1, to: recv.content}]
   - symbol: (*sync.Pool).Put
     flows: [{from: arg0, to: recv.content}]
   - symbol: (*sync.Pool).Get

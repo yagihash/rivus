@@ -73,3 +73,9 @@ func PoolConst() {
 	p.Put("constant")
 	lib.Sink(p.Get().(string)) // @sink(none)
 }
+
+func ValueCAS() {
+	var v atomic.Value
+	v.CompareAndSwap(nil, lib.Source()) // @source(atomicbox_vcas)
+	lib.Sink(v.Load().(string))         // @sink(atomicbox_vcas)
+}
