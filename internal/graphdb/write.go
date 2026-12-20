@@ -204,7 +204,7 @@ func write(path string, in *Input) (*Counts, error) {
 		{&w.insFile, `INSERT INTO files(id,path,sha256,size,kind) VALUES(?,?,?,?,?)`},
 		{&w.insFunc, `INSERT INTO funcs(id,fid,symbol,file_id,line,col,offset,entry,init,dep,exported,has_body,lang,body_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`},
 		{&w.insCall, `INSERT INTO callsites(func_id,file_id,line,col,offset,kind,callee,ncand,is_go,implicit_unknown) VALUES(?,?,?,?,?,?,?,?,?,?)`},
-		{&w.insEdge, `INSERT INTO edges(callsite_id,from_func,to_func,kind,ncand) VALUES(?,?,?,?,?)`},
+		{&w.insEdge, `INSERT INTO edges(callsite_id,from_func,to_func,kind,ncand,layer,basis,basis_ref) VALUES(?,?,?,?,?,?,?,?)`},
 		{&w.insRef, `INSERT INTO refs(owner_func,file_id,line,col,offset,target_func,via_callee,kind) VALUES(?,?,?,?,?,?,?,?)`},
 		{&w.insSite, `INSERT INTO sites(id,role,kind,func_id,symbol,category,labels,file_id,line,col,offset,callsite_id,callee) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`},
 	} {
@@ -408,6 +408,13 @@ type callKey struct {
 	offset    int
 }
 
+// edge adds an edge with its layer and basis. lang is the language of the caller (it tells the basis of a call of a function value).
+func (w *writer) edge(cs, from, to int64, kind string, ncand int, lang ir.Lang) error {
+	layer, basis := edgeLayerBasis(kind, string(lang))
+	_, err := w.insEdge.Exec(cs, from, to, kind, ncand, layer, basis, nil)
+	return err
+}
+
 func b2i(b bool) int {
 	if b {
 		return 1
@@ -493,7 +500,7 @@ func (w *writer) assumedSite(fn *sg.Func, from int64, in *sg.Instr) (int, error)
 	if err != nil {
 		return 0, err
 	}
-	if _, err := w.insEdge.Exec(cs, from, to, KindContext, 1); err != nil {
+	if err := w.edge(cs, from, to, KindContext, 1, ""); err != nil {
 		return 0, err
 	}
 	return 1, nil
@@ -600,7 +607,7 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 		if err != nil {
 			return 0, 0, err
 		}
-		if _, err := w.insEdge.Exec(cs, from, to, kind, len(targets)); err != nil {
+		if err := w.edge(cs, from, to, kind, len(targets), LangOf(string(fn.ID))); err != nil {
 			return 0, 0, err
 		}
 	}
@@ -615,7 +622,7 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 		if err != nil {
 			return 0, 0, err
 		}
-		if _, err := w.insEdge.Exec(cs, from, to, KindImplicit, len(implicit)); err != nil {
+		if err := w.edge(cs, from, to, KindImplicit, len(implicit), ""); err != nil {
 			return 0, 0, err
 		}
 		n++
@@ -643,7 +650,7 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 		if err != nil {
 			return 0, 0, err
 		}
-		if _, err := w.insEdge.Exec(cs, from, to, KindContext, len(ctx)); err != nil {
+		if err := w.edge(cs, from, to, KindContext, len(ctx), ""); err != nil {
 			return 0, 0, err
 		}
 		n++
@@ -689,7 +696,9 @@ func writeMeta(tx *sql.Tx, in *Input, c *Counts, w *writer) error {
 		{"schema_version", fmt.Sprint(SchemaVersion)},
 		{"rivus_version", m.RivusVersion},
 		{"created_at", created},
-		{"source_hash", m.SourceHash},
+		{"input_hash", m.SourceHash},
+		{"ir_version", ir.SchemaVersion},
+		{"rules_hash", RulesHash(m.KeyConfig)},
 		{"dir", m.Dir},
 		{"languages", js(m.Languages)},
 		{"flags", js(m.Flags)},

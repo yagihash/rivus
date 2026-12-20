@@ -317,3 +317,20 @@ func shorten(s string) string {
 	}
 	return s
 }
+
+// RulesHash is the hash of the part of the configuration that is the rules (the keys "rules.*": the built-in rules by their content,
+// the packs and the files). A result that depends on the rules is old when it differs.
+func RulesHash(config map[string]string) string {
+	keys := make([]string, 0, len(config))
+	for k := range config {
+		if strings.HasPrefix(k, "rules.") {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	h := sha256.New()
+	for _, k := range keys {
+		fmt.Fprintf(h, "%d:%s %d:%s\n", len(k), k, len(config[k]), config[k])
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}

@@ -26,7 +26,7 @@ func TestWalkCallsUnknownRowOncePerCallSite(t *testing.T) {
 		`INSERT INTO funcs VALUES (3,'b','b',NULL,1,1,0,0,0,0,0,1,'go',NULL)`,
 		`INSERT INTO callsites VALUES (10,1,NULL,5,5,0,'static','f',2,1,1)`,
 		`INSERT INTO callsites VALUES (11,1,NULL,5,5,0,'static','f',2,1,1)`,
-		`INSERT INTO edges VALUES (10,1,2,'implicit',2),(10,1,3,'implicit',2),(11,1,2,'implicit',2),(11,1,3,'implicit',2)`,
+		`INSERT INTO edges VALUES (10,1,2,'implicit',2,'structure','model',NULL),(10,1,3,'implicit',2,'structure','model',NULL),(11,1,2,'implicit',2,'structure','model',NULL),(11,1,3,'implicit',2,'structure','model',NULL)`,
 	} {
 		if _, err := raw.Exec(q); err != nil {
 			t.Fatalf("%s: %v", q, err)
