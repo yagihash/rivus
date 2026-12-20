@@ -70,9 +70,8 @@ func (c *categoryFlags) check(rules *model.Rules) error {
 		leftOut = leftOut || rs.SourcesSinksLeftOut
 	}
 	if !leftOut {
-		// The packs are embedded in the binary, so AllSets fails only for a broken build, and the packs' tests catch that. The error is
-		// not written to stderr here: a write of it into os.Stderr (a global) makes the summaries of every caller grow in the analysis
-		// of rivus by rivus. The known categories are then only the loaded rules'.
+		// The packs are embedded in the binary, so AllSets fails only for a broken build, and the packs' tests catch that. With no
+		// error to show, the known categories are then only the loaded rules'.
 		all, _ := packs.AllSets()
 		for _, rs := range all {
 			for _, s := range rs.Sinks {
