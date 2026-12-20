@@ -71,4 +71,14 @@ func TestSyncStarEdgeThroughAField(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("with a field of the same name in another class:\n got %q\nwant %q", got, want)
 	}
+
+	// no read of the field in the project: it may be read where the project is not followed (a getter of an interface), so the call keeps its edge
+	got = ssCalls(t, ssGen("gen", 1), ssHolder(holderType, 10), ssMake("make", holderType, 20))
+	want = []string{
+		"make:21 gen",
+		"make:22 Holder.new",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("with no read of the field:\n got %q\nwant %q", got, want)
+	}
 }

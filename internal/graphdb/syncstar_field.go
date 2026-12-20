@@ -83,7 +83,9 @@ func (s *syncStar) fieldOrigins(in *sg.Instr, depth int, seen map[*sg.Value]bool
 // fieldOnlyIterated says whether what is stored into the field by the field_store goes only to loops: every read of the field does.
 func (s *syncStar) fieldOnlyIterated(u *sg.Instr, v *sg.Value, depth int, seen map[*sg.Value]bool) bool {
 	a := s.fields[fieldKey(u)]
-	if a == nil || len(u.Args) != 2 || u.Args[1] != v || u.Args[0] == v || !a.sameObjects(u) {
+	// a field that nothing reads in the project may still be read where it is not followed (a getter of an interface, code outside
+	// the project): the object is alive, so the call keeps its edge
+	if a == nil || len(a.loads) == 0 || len(u.Args) != 2 || u.Args[1] != v || u.Args[0] == v || !a.sameObjects(u) {
 		return false
 	}
 	for _, l := range a.loads {
