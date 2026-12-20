@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os/exec"
 	"path/filepath"
 	"testing"
@@ -12,8 +13,7 @@ import (
 // The name of an impl method (`<lib1::Req as lib1::Url>::url2`) holds the paths of its type and trait as rustc prints them, and
 // `def_name` leaves it so (the models of std name them so). A worry about the change that made the names the same was
 // that `extern crate lib1;` (which makes the app print `app::lib1::...`) would keep the call and the body of such a method apart. For
-// a trait method called on the concrete type it does not: the flow is found in both forms, and this pins that. Whether another
-// shape (a generic or `dyn` call, a name that is printed with the type arguments) still misses is not shown by any case here.
+// a trait method called on the concrete type it does not: the flow is found in both forms, and this pins that. The generic call (`T: Url`) and the `dyn` call of it are the same: 1 in both forms. A name that is printed with the type arguments is not shown by any case here.
 func TestRustImplNamesOfATraitMethodDoNotDependOnExternCrate(t *testing.T) {
 	t.Parallel()
 	bin := rustBinary(t)
@@ -31,13 +31,23 @@ impl Url for Req {
     }
 }
 `
-	for _, c := range []struct {
+	const handle = "fn handle(req: &Req) { %s }\nfn main() {}\n"
+	shapes := []struct{ name, body string }{
+		{"concrete", "let _ = std::fs::File::open(req.url2());"},
+		{"generic", "fn run<T: Url>(r: &T) { let _ = std::fs::File::open(r.url2()); } run(req);"},
+		{"dyn", "fn run(r: &dyn Url) { let _ = std::fs::File::open(r.url2()); } run(req);"},
+	}
+	type tcase struct {
 		name, main string
 		want       int
-	}{
-		{"no extern crate", "use lib1::{Req, Url};\nfn handle(req: &Req) { let _ = std::fs::File::open(req.url2()); }\nfn main() {}\n", 1},
-		{"extern crate", "extern crate lib1;\nuse lib1::{Req, Url};\nfn handle(req: &Req) { let _ = std::fs::File::open(req.url2()); }\nfn main() {}\n", 1},
-	} {
+	}
+	var cases []tcase
+	for _, sh := range shapes {
+		cases = append(cases,
+			tcase{sh.name + ", no extern crate", "use lib1::{Req, Url};\n" + fmt.Sprintf(handle, sh.body), 1},
+			tcase{sh.name + ", extern crate", "extern crate lib1;\nuse lib1::{Req, Url};\n" + fmt.Sprintf(handle, sh.body), 1})
+	}
+	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
