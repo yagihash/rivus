@@ -337,7 +337,7 @@ func TestSelfAnalysisConverges(t *testing.T) {
 		t.Errorf("the run did not finish inside the clock (converged=%v timed_out=%v)\n%s", converged, timedOut, shown)
 		return
 	}
-	// functions is read by scripts/bench/precheck.sh: it compares summary_elems per function
+	// functions is logged so that summary_elems per function (the work for each function, apart from the amount of code) can be compared
 	t.Logf("finished: passes=%v summary_elems=%v functions=%v", rep.Stats["passes"], rep.Stats["summary_elems"], rep.Stats["functions"])
 	// RIVUS_SELF_STATS_OUT: where CI takes the numbers from (scripts/ci/self-check.sh reads this file; main keeps it as an artifact for the pull requests' base)
 	if path := os.Getenv("RIVUS_SELF_STATS_OUT"); path != "" {
