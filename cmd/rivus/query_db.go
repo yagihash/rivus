@@ -8,6 +8,19 @@ import (
 	"github.com/yagihash/rivus/internal/sites"
 )
 
+// exitNoFlowLayer is the exit code of a question about flows that was put to a graph file written without the flow layer. It
+// is none of the others in use (0, 1, 2, 3, 4, 10 and 11 of "skill check", 130), so that a caller can tell "this file cannot
+// answer" from "the answer is no finding".
+const exitNoFlowLayer = 5
+
+// noFlowLayerError says that a graph file has the structure layer only: it cannot answer a question about flows, and "no
+// finding" would be a wrong answer.
+type noFlowLayerError struct{ path string }
+
+func (e *noFlowLayerError) Error() string {
+	return "この DB には流れの層がありません。構造だけで作られています。rivus index -flow -db " + e.path + " で作り直してください"
+}
+
 // reportFromDB makes the report that a query needs out of the taint layer of a graph file: the findings and the uncertainties,
 // the state of the run (whether it finished, the revision, the stats) and the sites. It holds what the answer of "query" is
 // made of, and nothing else of a report.
@@ -17,6 +30,9 @@ func reportFromDB(path string) (*report.Report, error) {
 		return nil, err
 	}
 	defer d.Close()
+	if !d.HasFlowLayer() {
+		return nil, &noFlowLayerError{path: path}
+	}
 	if !d.HasFindings() {
 		return nil, fmt.Errorf("%s holds no findings: write it with `rivus index -flow` or `rivus analyze -db`", path)
 	}
