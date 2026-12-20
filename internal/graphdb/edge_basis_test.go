@@ -132,8 +132,8 @@ func TestWriteReadMetaAndEdgeColumns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.SchemaVersion != 6 || info.SourceHash != "abc" {
-		t.Errorf("info = %+v, want schema 6 and the input hash abc", info)
+	if info.SchemaVersion != 7 || info.SourceHash != "abc" {
+		t.Errorf("info = %+v, want schema 7 and the input hash abc", info)
 	}
 	if d.meta["ir_version"] != ir.SchemaVersion {
 		t.Errorf("ir_version = %q, want %q", d.meta["ir_version"], ir.SchemaVersion)

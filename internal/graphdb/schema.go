@@ -18,7 +18,8 @@ package graphdb
 // Version 4 added callsites.found_callees.
 // Version 5 took it out: what the analysis followed a call to in the context of a caller is an edge of the kind "context".
 // Version 6 gave each edge its layer, basis and basis_ref, and the meta ir_version, rules_hash and input_hash (the old source_hash).
-const SchemaVersion = 6
+// Version 7 made the taint layer hold all that a finding of the report holds, so that the report can be made from the file.
+const SchemaVersion = 7
 
 // SchemaName is the name of the JSON that the graph commands print.
 const SchemaName = "rivus.graph/1"
@@ -201,14 +202,63 @@ CREATE TABLE sites (
 ) WITHOUT ROWID;
 
 -- the taint layer (findings.go): written after the analysis by WriteFindings, empty before. meta.findings says it was written.
--- a finding: its id is the one of the report (made from its content); the sites are sites.id
+-- a finding: its id is the one of the report (made from its content); the sites are sites.id. seq is the place in the report's list.
 CREATE TABLE findings (
-	id          TEXT PRIMARY KEY,
-	rule        TEXT NOT NULL,
-	source_site TEXT NOT NULL,
-	sink_site   TEXT NOT NULL,
-	kind        TEXT NOT NULL,
-	severity    TEXT
+	id                  TEXT PRIMARY KEY,
+	seq                 INTEGER NOT NULL,
+	rule                TEXT NOT NULL,
+	source_site         TEXT NOT NULL,
+	sink_site           TEXT NOT NULL,
+	kind                TEXT NOT NULL,
+	severity            TEXT,
+	confidence          TEXT NOT NULL,
+	path_steps          INTEGER NOT NULL,
+	reachability        TEXT NOT NULL,
+	reachability_note   TEXT NOT NULL,
+	dispatch_widened    INTEGER NOT NULL,
+	dispatch_candidates INTEGER NOT NULL,
+	other_sources_count INTEGER NOT NULL,
+	llm_influenced      INTEGER NOT NULL
+) WITHOUT ROWID;
+
+-- the lists of strings of a finding, by name: labels, categories, flat_causes, through_coarsened_scc
+CREATE TABLE finding_lists (
+	finding_id TEXT NOT NULL REFERENCES findings(id),
+	list       TEXT NOT NULL,
+	seq        INTEGER NOT NULL,
+	value      TEXT NOT NULL,
+	PRIMARY KEY (finding_id, list, seq)
+) WITHOUT ROWID;
+
+-- the fingerprint of a finding: the hashes by the name of the kind of hash (structural, path, ...)
+CREATE TABLE finding_fingerprints (
+	finding_id TEXT NOT NULL REFERENCES findings(id),
+	name       TEXT NOT NULL,
+	hash       TEXT NOT NULL,
+	PRIMARY KEY (finding_id, name)
+) WITHOUT ROWID;
+
+-- the one row of the run that the taint layer was made from: whether it finished (and why not: run_incomplete_reasons, in
+-- order), the revision of the code (NULL outside a git working tree) and the engine's stats as the report holds them (JSON: a
+-- record of what the run did, never searched)
+CREATE TABLE runs (
+	id              INTEGER PRIMARY KEY CHECK (id = 1),
+	incomplete      INTEGER NOT NULL,
+	target_revision TEXT,
+	stats           TEXT NOT NULL
+);
+
+CREATE TABLE run_incomplete_reasons (
+	seq    INTEGER PRIMARY KEY,
+	reason TEXT NOT NULL
+);
+
+-- a path of a finding (the paths of a finding are numbered from 0): how many steps were left out of its middle
+CREATE TABLE finding_paths (
+	finding_id    TEXT NOT NULL REFERENCES findings(id),
+	path          INTEGER NOT NULL,
+	omitted_steps INTEGER NOT NULL,
+	PRIMARY KEY (finding_id, path)
 ) WITHOUT ROWID;
 
 -- a step of a path of a finding: path is which of its paths, seq the order inside it. callsite_id and to_func name the edge when
