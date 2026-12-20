@@ -3,11 +3,15 @@ package graphdb
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	_ "modernc.org/sqlite" // the driver: pure Go, no cgo
@@ -125,12 +129,8 @@ func Write(path string, in *Input) (*Counts, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".tmp-*")
-	if err != nil {
-		return nil, err
-	}
-	tmpName := tmp.Name()
-	tmp.Close()
+	removeStaleTemps(path)
+	tmpName := fmt.Sprintf("%s.tmp-%d", path, os.Getpid())
 	done := false
 	defer func() {
 		if !done {
@@ -149,6 +149,57 @@ func Write(path string, in *Input) (*Counts, error) {
 	}
 	done = true
 	return c, nil
+}
+
+// removeStaleTemps removes what an earlier run that was stopped left beside the file (FILE.tmp-<pid>). The temporary file of a
+// process that is still alive is another run writing to the same path: it is left, and so is the file itself (the old data stays
+// until a complete one replaces it). Our own pid's is a leftover of this process.
+func removeStaleTemps(path string) {
+	prefix := path + ".tmp-"
+	left, _ := filepath.Glob(globEscape(prefix) + "*")
+	for _, f := range left {
+		pid, err := strconv.Atoi(strings.TrimPrefix(f, prefix))
+		if err == nil && pid != os.Getpid() && pidAlive(pid) {
+			continue
+		}
+		os.Remove(f)
+	}
+}
+
+// pidAlive tells whether a process of the pid exists (a process of another user does: EPERM).
+func pidAlive(pid int) bool {
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return false
+	}
+	err = p.Signal(syscall.Signal(0))
+	return err == nil || errors.Is(err, syscall.EPERM)
+}
+
+func globEscape(s string) string {
+	return strings.NewReplacer(`\`, `\\`, "*", `\*`, "?", `\?`, "[", `\[`).Replace(s)
+}
+
+// writeStage, when set (tests only), is called between the steps of a write and may fail it, to stop one halfway.
+var writeStage func(stage string) error
+
+func stage(name string) error {
+	if writeStage == nil {
+		return nil
+	}
+	return writeStage(name)
+}
+
+// ordered returns the input in the order the rows are written: by the ID (path for files), so that the same input gives the same
+// file whatever order the extractors and the maps gave it.
+func ordered(in *Input) (files []FileRec, funcs []*sg.Func, st []*sites.Site) {
+	files = append(files, in.Files...)
+	sort.SliceStable(files, func(i, j int) bool { return files[i].Path < files[j].Path })
+	funcs = append(funcs, in.Graph.Funcs...)
+	sort.SliceStable(funcs, func(i, j int) bool { return funcs[i].ID < funcs[j].ID })
+	st = append(st, in.Sites...)
+	sort.SliceStable(st, func(i, j int) bool { return st[i].ID < st[j].ID })
+	return
 }
 
 type writer struct {
@@ -213,13 +264,14 @@ func write(path string, in *Input) (*Counts, error) {
 		}
 	}
 
-	for _, f := range in.Files {
+	files, funcs, siteList := ordered(in)
+	for _, f := range files {
 		if _, err := w.file(f.Path, f.SHA256, f.Size, f.Kind); err != nil {
 			return nil, err
 		}
 	}
 	// the functions that have a body, in a fixed order
-	for _, fn := range in.Graph.Funcs {
+	for _, fn := range funcs {
 		if _, err := w.funcRow(fn.ID, fn.Symbol, fn.Pos, true, fn, in.BodyHash[fn.ID]); err != nil {
 			return nil, err
 		}
@@ -227,7 +279,10 @@ func write(path string, in *Input) (*Counts, error) {
 	// the call sites, and the edges
 	callAt := map[callKey]int64{}
 	var counts Counts
-	for _, fn := range in.Graph.Funcs {
+	if err := stage("funcs"); err != nil {
+		return nil, err
+	}
+	for _, fn := range funcs {
 		fid := w.funcIDs[fn.ID]
 		n, err := w.refs(fn, fid)
 		if err != nil {
@@ -262,7 +317,7 @@ func write(path string, in *Input) (*Counts, error) {
 			}
 		}
 	}
-	for _, s := range in.Sites {
+	for _, s := range siteList {
 		if err := w.site(s, callAt); err != nil {
 			return nil, err
 		}
