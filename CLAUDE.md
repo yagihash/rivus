@@ -20,4 +20,11 @@ A change under `internal/taint/`, `internal/valuecalls/`, `internal/sg/`, `inter
 - More than +5% `summary_elems` against the base: a warning. The body says which function's summary grew and why.
 - More than +15%: CI fails, unless `summary_elems` per function did not grow (rivus's own code grew, not the work for each function) or the user approved it by an entry of `scripts/bench/self-approved.json` (`{"pr": N, "max_elems": M, "reason": "..."}`; only the user writes it, as `loosen.json`). Without one, do not mark the pull request ready: stop and ask.
 - 193000 `summary_elems` is the last stop before the 300 s clock of the test (the reference of 2026-12-20: 81 s, 154500, 4074 functions): over it CI fails; the user raises it (`SELF_MAX_ELEMS` of `scripts/ci/self-check.sh`).
-- The time is recorded and never judged. `scripts/bench/precheck.sh` still runs the same judgement by hand (the part `self`); do not run it as a required step.
+- The time is recorded and never judged.
+
+## Measuring: CI, not this machine
+
+Measure in CI (user, 2026-12-20: precheck made the Mac so heavy that other tasks stopped). A change under `cmd/`, `internal/` or `extractor/` (not a `_test.go`, `doc.go`, a README, `testdata/`) runs the combos' ratchet in the pull request's CI too, for the languages `scripts/ci/bench-langs.sh` picks (one language's files: that language; files tied to none: all), in the jobs `bench` as they are.
+- Check locally only: the unit tests, the fixtures the change touches, and the programs (`benchcmp programs` for the languages of the change). Do not run the full ratchets (flow, combos, self) locally; `scripts/bench/precheck.sh` is no required step.
+- The first failure of CI on a draft is a measurement, not a mistake. When a ratchet fails only because the numbers are better than, or differ from, the baseline, take that run's numbers with `scripts/bench/from-ci.sh <run-id>`, commit them to the same pull request and let CI run once more. When a number moved to the worse side, stop and ask (with the rows and why); `control_ok` does not go down.
+- A pull request is ready when its CI is green. Its body has `## CI の測り` (in place of `## precheck`): the link to the CI run on the head, precision and recall (the programs), the drift (`hop_is_edge`, `same_calls`, `traced_in_calls`), and for the self-analysis its `summary_elems`, ratio to the base and `summary_elems` per function (above).
