@@ -40,10 +40,10 @@ func graphTimes(ctx context.Context, rivus, dir, lang string, r *Run) error {
 		*dst = &ms
 		return out, err
 	}
-	if _, err := timed(&r.IndexMS, "index", "-no-deps", "-lang", lang, "-graph", graph, "-C", dir); err != nil {
+	if _, err := timed(&r.IndexMS, "index", "-no-deps", "-lang", lang, "-db", graph, "-C", dir); err != nil {
 		return fmt.Errorf("rivus index: %w", err)
 	}
-	out, err := timed(&r.CallersMS, "graph", "callers", "-graph", graph, "--limit", "1000000", graphSinkTarget)
+	out, err := timed(&r.CallersMS, "graph", "callers", "-db", graph, "--limit", "1000000", graphSinkTarget)
 	if err != nil {
 		return fmt.Errorf("rivus graph callers: %w", err)
 	}
@@ -53,7 +53,7 @@ func graphTimes(ctx context.Context, rivus, dir, lang string, r *Run) error {
 	if err := json.Unmarshal(out, &callers); err != nil || len(callers.Edges) == 0 {
 		return fmt.Errorf("rivus graph callers %s: no caller in the answer (%v)", graphSinkTarget, err)
 	}
-	out, err = timed(&r.PathMS, "graph", "path", "-graph", graph, "--from", graphPathFrom, "--to", graphSinkTarget)
+	out, err = timed(&r.PathMS, "graph", "path", "-db", graph, "--from", graphPathFrom, "--to", graphSinkTarget)
 	if err != nil {
 		return fmt.Errorf("rivus graph path: %w", err)
 	}

@@ -84,7 +84,7 @@ run_input() {
     "$out/result.json" >"$out/summaries.json"
   if [ "$kind" = go ]; then
     (cd "$root/$path" && "$rivus" debug extract) | sed "$root_sed" >"$out/ir.jsonl"
-    (cd "$root/$path" && "$rivus" index -graph "$tmp/g-$name.bin" 2>&1 >/dev/null) | sed -nE '1s/, [0-9]+ ms\)$/)/;1s/^rivus: wrote [^ ]+ /rivus: wrote /;1p' >"$out/graph.txt" || true
+    (cd "$root/$path" && "$rivus" index -db "$tmp/g-$name.bin" 2>&1 >/dev/null) | sed -nE '1s/, [0-9]+ ms\)$/)/;1s/^rivus: wrote [^ ]+ /rivus: wrote /;1p' >"$out/graph.txt" || true
   fi
   rm -f "$out/raw.json" "$out/err.txt"
   n=$((n + 1))
