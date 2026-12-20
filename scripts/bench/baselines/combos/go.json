@@ -1,6 +1,7 @@
 {
   "go": {
-    "extra": 0,
+    "extra": 72,
+    "extra_context": 72,
     "contexts": {
       "call": {
         "flow": {

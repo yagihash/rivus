@@ -1,6 +1,7 @@
 {
   "go:try": {
     "extra": 0,
+    "extra_context": 0,
     "contexts": {
       "try-finally": {
         "flow": {

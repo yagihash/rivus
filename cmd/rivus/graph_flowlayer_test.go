@@ -30,3 +30,32 @@ func TestGraphFlowLayer(t *testing.T) {
 		t.Errorf("index -o wrote no JSON index: %v", err)
 	}
 }
+
+// A closure that is given to another function is applied where it is made (assumed_call), and the path of a finding says "call <closure>"
+// there: the graph written after the analysis has that as an edge of the flow layer (kind context), and the structure-only index does
+// not.
+func TestGraphAssumedCallEdge(t *testing.T) {
+	t.Parallel()
+	dir := driftAbs(t, "testdata", "go")
+	tmp := t.TempDir()
+	hasEdge := func(db string) bool {
+		out := string(runIn(t, binary, dir, nil, "graph", "calls", "-graph", db))
+		for _, l := range strings.Split(out, "\n") {
+			if strings.Contains(l, `"caller":"(*example.com/cases/cases/capcell.engine).run"`) &&
+				strings.Contains(l, `"id":"(*example.com/cases/cases/capcell.engine).run$1"`) && strings.Contains(l, `"context":true`) {
+				return true
+			}
+		}
+		return false
+	}
+	structure := filepath.Join(tmp, "s.db")
+	runIn(t, binary, dir, nil, "index", "-lang", "go", "-graph", structure, "./cases/capcell")
+	analyzed := filepath.Join(tmp, "a.db")
+	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-rules", "rules.yaml", "-graph", analyzed, "./cases/capcell")
+	if hasEdge(structure) {
+		t.Error("the structure-only index has the context edge run -> run$1")
+	}
+	if !hasEdge(analyzed) {
+		t.Error("analyze -graph has no context edge run -> run$1")
+	}
+}
