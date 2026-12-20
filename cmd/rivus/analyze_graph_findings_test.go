@@ -106,6 +106,53 @@ func main() { http.HandleFunc("/a", a); http.HandleFunc("/b", b); http.HandleFun
 	t.Error("no finding of the fixture has other sources: the test compares nothing of them")
 }
 
+// A path through an interface with several implementations, and through a call that no model covers, carries notes: on the finding and
+// on its steps. They come back from the file as the report has them.
+func TestFindingsInGraphNotes(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "go.mod"), "module example.com/c\n\ngo 1.21\n")
+	write(t, filepath.Join(dir, "main.go"), `package main
+
+import (
+	"net/http"
+	"os/exec"
+	"reflect"
+)
+
+type runner interface{ Run(c string) }
+type a struct{}
+type b struct{}
+
+func (a) Run(c string) { exec.Command("sh", "-c", c).Run() }
+func (b) Run(c string) {}
+
+func h(w http.ResponseWriter, r *http.Request) {
+	var x runner = a{}
+	if r.URL.Path == "/b" {
+		x = b{}
+	}
+	v := reflect.ValueOf(r.URL.Query().Get("c"))
+	x.Run(v.String())
+}
+
+func main() { http.HandleFunc("/", h); http.ListenAndServe(":0", nil) }
+`)
+	rep := checkFindingsInGraph(t, dir, "./...")
+	n := len(rep.Uncertainties)
+	for _, f := range rep.Findings {
+		n += len(f.Uncertainties) + len(f.ReferenceNotes)
+		for _, p := range f.Paths {
+			for _, s := range p.StepList() {
+				n += len(s.Notes) + len(s.ReferenceNotes)
+			}
+		}
+	}
+	if n == 0 {
+		t.Error("the fixture has no note: the test compares nothing of them")
+	}
+}
+
 func TestFindingsInGraphDart(t *testing.T) {
 	t.Parallel()
 	stream := dartSampleStream(t)
