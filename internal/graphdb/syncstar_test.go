@@ -85,8 +85,6 @@ func callGen(line int) ir.Instr {
 	return ssCall([]ir.LocalID{1}, []ir.LocalID{0}, line, ir.Callee{Kind: ir.CalleeStatic, Func: ssPkg + "gen", Symbol: ssPkg + "gen"})
 }
 
-// ssCalls writes the graph of the functions and gives the lines of `rivus graph calls` of the code as "line callee" (the
-// callee's name, "?" for a call with no callee, "+" after an implicit edge, "!" for a call that may call more).
 // dartRules are the built-in models: they say which methods of the SDK run the generator they are called on (runs: receiver).
 func dartRules(t *testing.T) *model.Rules {
 	t.Helper()
@@ -97,6 +95,8 @@ func dartRules(t *testing.T) *model.Rules {
 	return model.Merge(sets...)
 }
 
+// ssCalls writes the graph of the functions and gives the lines of `rivus graph calls` of the code as "line callee" (the
+// callee's name, "?" for a call with no callee, "+" after an implicit edge, "!" for a call that may call more).
 func ssCalls(t *testing.T, funcs ...*ir.Func) []string {
 	t.Helper()
 	prog := &ir.Program{Funcs: funcs}
