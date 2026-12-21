@@ -13,6 +13,7 @@ default_cmd=${BENCH_SMALL_DEFAULT:-scripts/ci/bench-flow-default.sh}
 programs_cmd=${BENCH_SMALL_PROGRAMS:-scripts/ci/bench-programs-measure.sh}
 axes_cmd=${BENCH_SMALL_AXES:-scripts/ci/bench-axes-measure.sh}
 codegen_cmd=${BENCH_SMALL_CODEGEN:-scripts/ci/bench-codegen-measure.sh}
+deps_cmd=${BENCH_SMALL_DEPS_CMD:-scripts/ci/bench-deps.sh}
 rm -rf "$out"
 mkdir -p "$out"
 failed=()
@@ -40,7 +41,25 @@ if [ "${BENCH_SMALL_FLOW_DEFAULT:-true}" = true ]; then
   run_item default:nest default-nest "$default_cmd" nest
   run_item default:try default-try "$default_cmd" try
 fi
+# The work limits on small programs with well-known dependencies (bench-deps.sh; Go only, about two minutes): BENCH_SMALL_DEPS=true|false|auto (default auto: a pull request runs it when it changes the
+# models, the packs, this watch or its programs; main (no $BASE_SHA) always, and a change list that cannot be read too).
+deps_wanted() {
+  [ "$BENCH_LANGS" = go ] || return 1
+  case "${BENCH_SMALL_DEPS:-auto}" in true) return 0 ;; false) return 1 ;; esac
+  [ -n "${BASE_SHA:-}" ] || return 0
+  local files p
+  files=$(bench_changed_files "$(bench_base_sha)")
+  [ -n "$files" ] || return 0
+  while IFS= read -r p; do
+    case "$p" in
+      internal/model/builtin/*_test.go) ;;
+      internal/model/builtin/* | internal/packs/* | testdata/go-deps/* | scripts/ci/bench-deps.sh | scripts/bench/deps.json | scripts/ci/bench-small.sh | scripts/ci/lib.sh) return 0 ;;
+    esac
+  done <<<"$files"
+  return 1
+}
 run_item programs programs "$programs_cmd"
 run_item axes axes "$axes_cmd"
 run_item codegen codegen "$codegen_cmd"
+if deps_wanted; then run_item deps deps "$deps_cmd"; fi
 [ "${#failed[@]}" -eq 0 ] || die "failed: ${failed[*]}"
