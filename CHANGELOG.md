@@ -1,5 +1,33 @@
 # Changelog
 
+## [v0.4.0](https://github.com/yagihash/rivus/compare/v0.3.1...v0.4.0) - 2026-12-21
+
+### Bug Fixes
+- fix(model): refuse built-in-only runs rows in a user's rule file; check the runs kind first by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1802
+### Dependencies
+- chore(deps): Dart SDK 3.14.4, analyzer ^14.8.0, Rust nightly-2026-12-20 by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1789
+### Other changes
+- refactor(taint): tidy the path code (stepReturn by kind, lazy run sites, pathRef.list once) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1784
+- ci: print drift counts and programs precision to the job summary by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1787
+- ci: watch budget_exhausted and func_timeouts on small programs using validator and gin by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1790
+- test(scripts): read grep -q input without a pipe under pipefail by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1791
+- feat(cli)!: remove the JSON index and the old flags; -graph/-taint become -db/-flow (no backwards compatibility) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1785
+- feat(cli)!: write the messages that a user sees in English by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1786
+- feat(taint): -pass-stats says how big the summaries are by kind of output, pass by pass by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1783
+- docs: translate the repository entry points and GitHub settings to English (English 1/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1794
+- docs: write the Pages and the scripts' messages and comments in English (2/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1793
+- docs(skill): write rivus-usage in English for the -db CLI (1/3: SKILL, graph, analyze) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1795
+- test(cli): tidy the cmd/rivus tests by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1798
+- docs(skill): write rivus-usage in English for the -db CLI (2/3: output, stats) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1796
+- docs(skill): write rivus-usage in English for the -db CLI (3/3: rules, models, grep-graph) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1799
+- docs: translate benchcmp output and loosen.json reasons to English (English translation 3/3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1800
+- fix(cli): tidy up the -db key computation (take root, hash hook on demand, deep go:embed scope) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1801
+- perf(ci): run the analyze step of the drift check as a batch (Go) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1797
+- ci: run the package tests and the script tests of go-packages at the same time by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1803
+- feat(output): name the functions a limit stopped, their package and -body-replaced by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1792
+- docs(cli): say which standard library bodies are analysed by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1804
+- perf(dart): use the analyzer's disk cache in the bench only by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1806
+
 ## [v0.3.1](https://github.com/yagihash/rivus/compare/v0.3.0...v0.3.1) - 2026-12-21
 
 ### Bug Fixes
