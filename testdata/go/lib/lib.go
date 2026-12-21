@@ -179,3 +179,7 @@ func MakeParts(v string) []PartErr { return nil }
 func (PartErr) Value() string      { return "" }
 func (PartErr) Text() string       { return "" }
 func (*PartErr) PtrValue() string  { return "" }
+
+// Msg does not read the named parts (`bare: true`), Whole reads them (testdata/go/cases/modelbare).
+func (PartErr) Msg() string   { return "" }
+func (PartErr) Whole() string { return "" }
