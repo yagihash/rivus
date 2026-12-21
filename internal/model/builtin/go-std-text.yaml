@@ -39,6 +39,7 @@ propagators:
   # go1.27.5 src/strings/builder.go Builder.Len: a number.
   - symbol: (*strings.Builder).Len
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
     rationale: "a bool or a number"
   # go1.27.5 src/strings/builder.go Builder.Grow: returns nothing.
@@ -286,6 +287,7 @@ propagators:
   # go1.27.5 src/bufio/bufio.go Reader.Buffered: a number.
   - symbol: (*bufio.Reader).Buffered
     pure: true
+    numeric_flows: [{from: recv, to: result}]
     origin: human
     rationale: "a bool or a number"
 

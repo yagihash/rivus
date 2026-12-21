@@ -580,9 +580,21 @@ func (t *tracer) walkAddr(addr, read *sg.Value, fn *sg.Func, chain []string, sit
 		if !stored {
 			t.stop(KindDepthLimit, "the variable is not assigned in the function that declares it", "", addr.Pos, chain, nil)
 		}
+	case t.isConfigReadResult(addr):
+		// flag.String and the like return a pointer to the value: reading through it is reading the configuration.
+		t.walkResult(addr.Instr, addr.Index, fn, chain, depth)
 	default:
 		t.stop(KindDepthLimit, "a value read through a pointer that is not followed", "", addr.Pos, chain, nil)
 	}
+}
+
+// isConfigReadResult tells whether v is the result of a call of a function that reads configuration.
+func (t *tracer) isConfigReadResult(v *sg.Value) bool {
+	in := v.Instr
+	if v.Kind != sg.KResult || in == nil || in.Op != ir.OpCall || in.Callee == nil || len(in.Dsts) == 0 {
+		return false
+	}
+	return t.e.rules.ConfigReads[in.Callee.Symbol]
 }
 
 // walkObject follows the field of an object back to where the field is set.

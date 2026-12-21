@@ -54,7 +54,7 @@ func TestStdSinkFixtures(t *testing.T) {
 		}
 		f.Close()
 	}
-	out := runIn(t, binary, dir, nil, "analyze", "-no-project-rules", "-rules", "lab-sources.yaml", "-workers", "2", "-detail", "summary", "./...")
+	out := runIn(t, binary, dir, nil, "analyze", "-no-project-rules", "-rules", labSourcesFile(t, filepath.Join(dir, "..", "lab.yaml")), "-workers", "2", "-detail", "summary", "./...")
 	var res struct {
 		Findings []struct {
 			Category string `json:"category"`
@@ -85,4 +85,25 @@ func TestStdSinkFixtures(t *testing.T) {
 			t.Errorf("%s: findings in a directory with no expectation", k)
 		}
 	}
+}
+
+// labSourcesFile writes the sources of lab.yaml, without its sinks, to a file of the test and gives its path: this run keeps the
+// built-in sinks, so the lab's own sinks must not be there, and a second copy of the sources would drift from lab.yaml.
+func labSourcesFile(t *testing.T, lab string) string {
+	t.Helper()
+	b, err := os.ReadFile(lab)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(b)
+	i := strings.Index(text, "\nsources:\n")
+	j := strings.Index(text, "\nsinks:\n")
+	if i < 0 || j < i {
+		t.Fatalf("%s: want a sources: section followed by a sinks: section", lab)
+	}
+	out := filepath.Join(t.TempDir(), "lab-sources.yaml")
+	if err := os.WriteFile(out, []byte("ruleset: rivuslab/lab-sources@1"+text[i:j+1]), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return out
 }

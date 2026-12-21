@@ -569,3 +569,6 @@ sinks:
   - symbol: io/ioutil.ReadDir
     args: [0]
     category: path_traversal
+  - symbol: io/ioutil.TempFile
+    args: [0]
+    category: path_traversal

@@ -3,5 +3,5 @@
 # variant	nomodel	model
 flow	0	1
 ctrl-n	1	0
-# flow: 0.1.12 without the model the guess does not write into p (a slice argument) (rivus-issues.md).
+# flow: 0.1.12 without the model the guess does not write into p (a slice argument): the unmodelled guess writes only into the result, never into an argument; the model row adds that flow.
 # ctrl-n: the rune is a character (-char-taint), not stopped as a number, so the guess reaches the int; expected 0 at first.

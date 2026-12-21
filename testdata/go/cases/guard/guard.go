@@ -1,6 +1,7 @@
 package guard
 
 import (
+	"flag"
 	"os"
 
 	"example.com/cases/lib"
@@ -111,6 +112,12 @@ func FromPackageVariable() {
 func FromEnvironment() {
 	s := lib.Source()                               // @source(env)
 	lib.Sink(render(s, os.Getenv("ESCAPE") == "1")) // @sink(env)
+}
+
+func FromFlag() {
+	esc := flag.Bool("escape", false, "usage")
+	s := lib.Source()         // @source(flagcfg)
+	lib.Sink(render(s, *esc)) // @sink(flagcfg)
 }
 
 func wrap(s string, esc bool) string { return render(s, esc) }

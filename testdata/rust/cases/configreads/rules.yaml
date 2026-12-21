@@ -1,0 +1,10 @@
+# Rules of the configreads fixture: the source and the sink are plain functions of src/lib.rs.
+ruleset: rivus/rust-configreads@1
+
+sources:
+  - symbol: configreads::source
+    labels: [user_input]
+
+sinks:
+  - symbol: configreads::sink
+    category: test
