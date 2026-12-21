@@ -271,6 +271,11 @@ propagators:
     flows: [{from: "recv.value", to: result}]
   - symbol: (*example.com/cases/lib.PartErr).PtrValue
     flows: [{from: "recv.value", to: result}]
+  # a plain read of the whole value, with and without the parts (testdata/go/cases/modelbare)
+  - symbol: (example.com/cases/lib.PartErr).Msg
+    flows: [{from: recv, to: result, bare: true}]
+  - symbol: (example.com/cases/lib.PartErr).Whole
+    flows: [{from: recv, to: result}]
   - symbol: (example.com/cases/lib.PartErr).Text
     flows: [{from: "recv.label", to: result}]
   # an alias of the cells of a container that is not a map (testdata/go/cases/aliascellslice)

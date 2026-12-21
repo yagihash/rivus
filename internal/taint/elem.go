@@ -41,7 +41,11 @@ type Elem struct {
 	// whole: Param, put into a cell by a step that collects (a model's flow, applyFlows, and state.put): the cell holds all of what the
 	// parameter has below path, so the steps that only wrap the value (wrapperStep, the ControlFlow of `?`) do not make the path longer
 	// when the cell is read (extendBy); the other steps (a field, `[]`, `*`, `Some.0`) still do. Beside char for the same reason.
-	whole  bool
+	whole bool
+	// bare: Param, read by a flow that does not read the named parts (`bare: true` of a model's flow): the cells that have a part step
+	// (`#value`) below the place that the parameter names are not read when the element is expanded at a call, and what is found
+	// without them is bare too, so a function that hands the value on keeps it. Beside whole for the same reason.
+	bare   bool
 	Param  int32 // Param: parameter index (receiver first, then free variables)
 	label  strID // Real: the label name
 	origin strID // Real: ID of the source site that introduced it
@@ -74,6 +78,14 @@ func (e Elem) WithChar(c bool) Elem { e.char = c; return e }
 func (e Elem) WithWhole() Elem {
 	if e.Kind == Param {
 		e.whole = true
+	}
+	return e
+}
+
+// WithBare is the element made bare (only a parameter's element is): see Elem.bare.
+func (e Elem) WithBare() Elem {
+	if e.Kind == Param {
+		e.bare = true
 	}
 	return e
 }
@@ -135,7 +147,10 @@ func lessElem(a, b Elem) bool {
 	if a.char != b.char {
 		return !a.char && b.char
 	}
-	return !a.whole && b.whole
+	if a.whole != b.whole {
+		return !a.whole && b.whole
+	}
+	return !a.bare && b.bare
 }
 
 func (e Elem) String() string {
@@ -148,6 +163,9 @@ func (e Elem) String() string {
 	}
 	if e.whole {
 		c += "#w"
+	}
+	if e.bare {
+		c += "#b"
 	}
 	return "param" + strconv.Itoa(int(e.Param)) + e.Path() + "[" + e.Mods() + "]" + c
 }

@@ -374,6 +374,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				}
 				fs = kept
 			}
+			if fl.Bare {
+				fs = bareFounds(fs)
+			}
 			if s.order != nil && s.bodilessStaticCall(cc.in) {
 				// the call reads the cells of the function that it is given the address of where it is (cellorder.go: addressStays)
 				fs = s.unseenAtCall(fs, cc.in)

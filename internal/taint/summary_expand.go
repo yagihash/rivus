@@ -154,6 +154,9 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 	total := 0
 	for i, l := range reads {
 		founds[i] = s.collect(l)
+		if e.bare {
+			founds[i] = bareFounds(founds[i])
+		}
 		if s.order != nil && s.order.callAt != nil {
 			founds[i] = s.unseenAtCall(founds[i], s.order.callAt) // a cell the closure captured (cellclosure.go)
 		}
@@ -188,6 +191,9 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 				continue
 			}
 			x := f.E
+			if e.bare {
+				x = x.WithBare()
+			}
 			x = x.WithMods(joinMods(f.E.Mods(), e.Mods())).WithChar(f.E.char || e.char)
 			if k := seen.at(x); k < 0 || keepAll {
 				seen.add(x, len(out))

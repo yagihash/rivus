@@ -193,6 +193,11 @@ type Flow struct {
 	// Channel says that the flow goes through a channel (the Rust `Sender::send`, `Receiver::recv`): the hop has
 	// the concurrency note that a hop of a Go channel has, because the order in which the values arrive is not modelled.
 	Channel bool `yaml:"channel"`
+	// Bare says that the flow does not read the named parts (`#value`, see Selector.Part) of what its source holds: the value itself
+	// and what is below it, but not a part that a model wrote beside it (a validator's error holds the value without printing it).
+	// It goes through a summary: a function that hands the value on with such a flow is read bare by its callers too. Without it a
+	// flow reads the parts as it reads everything below the source.
+	Bare bool `yaml:"bare"`
 	// Assumed is set on the flows that DerivedFlows makes (not read from a file): the use of the flow is
 	// an assumed_call, and the text is its detail.
 	Assumed string `yaml:"-"`
