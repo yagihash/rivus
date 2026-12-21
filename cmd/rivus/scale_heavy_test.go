@@ -47,7 +47,16 @@ func TestScaleHeavyGo(t *testing.T) {
 const scaleHeavyPackageConfig = `{"configVersion": 2, "packages": [{"name": "scalegen", "rootUri": "../", "packageUri": "lib/", "languageVersion": "3.0"}]}` + "\n"
 
 func TestScaleHeavyDart(t *testing.T) {
-	if os.Getenv("RIVUS_DART_EXTRACTOR") == "" {
+	// RIVUS_DART is the dart command of CI; an extractor in RIVUS_DART_EXTRACTOR (or rivus-dart in PATH) is used as it is.
+	extractor := os.Getenv("RIVUS_DART_EXTRACTOR")
+	if dart := os.Getenv("RIVUS_DART"); extractor == "" && dart != "" {
+		dir, err := filepath.Abs("../../extractor/dart")
+		if err != nil {
+			t.Fatal(err)
+		}
+		extractor = dart + " run " + filepath.Join(dir, "bin", "rivus_dart.dart")
+	}
+	if extractor == "" {
 		if _, err := exec.LookPath("rivus-dart"); err != nil {
 			skipOrFail(t, "RIVUS_DART")
 		}
@@ -71,6 +80,9 @@ func TestScaleHeavyDart(t *testing.T) {
 			}
 			cmd := exec.Command(binary, "analyze", "-workers", "1", "-no-deps", "-lang", "dart", "-rules", "rules.yaml", "./...")
 			cmd.Dir = dir
+			if extractor != "" {
+				cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+extractor)
+			}
 			out, err := cmd.Output()
 			if err != nil {
 				t.Fatalf("analyze: %v", err)
