@@ -14,17 +14,19 @@
 # The check is stricter than CI's: CI reads the files the change touches (scripts/ci/bench-base-mode.sh) and only warns (`-warn`) for a change of the definitions or
 # the ground truth, while this always checks as in the mode fail. So a count that this reports as worse can still pass in CI as a warning; do not loosen for it
 # before CI says so.
-# FROM_CI_BASELINES (default scripts/bench/baselines) and FROM_CI_BASE_DIR (a directory with the baselines of the base; default: taken from git) are for the test.
+# stdout: the block for `## CI measurements` (precision and recall, the drift, the self-analysis); paste it into the body as it is. FROM_CI_BASELINES (default scripts/bench/baselines) and FROM_CI_BASE_DIR (a directory with the baselines of the base; default: taken from git) are for the test.
 source "$(dirname "$0")/../ci/lib.sh"
 source "$(dirname "$0")/../ci/combo-dirs.sh"
 command -v jq >/dev/null || die "jq is needed"
 
 dl_dir=""
+dl_dir_run=""
 if [ "${1:-}" = "-d" ]; then
   dl_dir=${2:?usage: from-ci.sh -d <directory of artifacts> [langs]}
   shift 2
 else
   run=${1:?usage: from-ci.sh <run-id> [lang,lang,...]}
+  dl_dir_run=$run
   shift
 fi
 lang_arg=${1:-}
@@ -40,7 +42,7 @@ if [ -z "$dl_dir" ]; then
   case "$run" in '' | *[!0-9]*) die "the run id must be a number: $run" ;; esac
   dl_dir=$work/artifacts
   mkdir -p "$dl_dir"
-  gh run download "$run" -p 'bench-*' -D "$dl_dir" || die "gh run download $run failed (does the run keep its artifacts? ci.yml uploads them for a pull request; they expire after 3 days)"
+  gh run download "$run" -p 'bench-*' -p 'self-analysis' -D "$dl_dir" || die "gh run download $run failed (does the run keep its artifacts? ci.yml uploads them for a pull request; they expire after 3 days)"
   head_sha=$(gh run view "$run" --json headSha -q .headSha 2>/dev/null || true)
   if [ -n "$head_sha" ] && [ "$head_sha" != "$(git rev-parse HEAD)" ]; then
     log "warning: the run measured $(printf '%s' "$head_sha" | clean), but HEAD is $(git rev-parse HEAD): the numbers are those of the run"
@@ -79,6 +81,54 @@ while read -r n; do
 done <<<"$names"
 
 need() { [ -s "$1" ] || die "$1 is missing or empty (the run does not hold every artifact of: ${langs[*]})"; }
+
+# The block for the `## CI measurements` of the pull request body, on stdout (everything else goes to stderr): paste it as it is. A number that the run does not hold fails here,
+# so that a body is never written without it (the precision and recall of the programs and the three drift counts, per language; the self-analysis when the run kept it).
+# The precision and recall are the table of summary.md of bench-programs-<lang>, the drift the table of drift.md of bench-flow-<lang> (both written by the jobs).
+table() { # table <awk start regex> <stop regex> <file>...: the lines of the table (header once, then the rows of every file)
+  local start=$1 stop=$2 f first=1
+  shift 2
+  for f in "$@"; do
+    awk -v start="$start" -v stop="$stop" -v first="$first" '$0 ~ start { on = 1 } stop != "" && $0 ~ stop { on = 0 } on && /^\| / { n++; if (first == 1 || n > 2) print }' "$f"
+    first=0
+  done
+}
+progs_md=() drift_md=()
+for l in "${langs[@]}"; do
+  need "$dl_dir/bench-programs-$l/summary.md"
+  need "$dl_dir/bench-flow-$l/drift.md"
+  progs_md+=("$dl_dir/bench-programs-$l/summary.md")
+  drift_md+=("$dl_dir/bench-flow-$l/drift.md")
+done
+prog_table=$(table '^### Metrics' '^#### ' "${progs_md[@]}" | clean)
+[ "$(printf '%s\n' "$prog_table" | wc -l)" -ge 3 ] || die "summary.md of bench-programs-* has no table of precision and recall"
+drift_table=$(table '^### drift' '' "${drift_md[@]}" | clean)
+[ "$(printf '%s\n' "$drift_table" | wc -l)" -ge 3 ] || die "drift.md of bench-flow-* has no table of the drift counts"
+{
+  echo "## CI measurements"
+  echo
+  if [ -n "$dl_dir_run" ]; then
+    echo "CI run: https://github.com/${GITHUB_REPOSITORY:-yagihash/rivus}/actions/runs/$dl_dir_run"
+    echo
+  fi
+  echo "### programs: precision and recall (-numeric-taint)"
+  echo
+  echo "$prog_table"
+  echo
+  echo "### drift (hop_is_edge, same_calls, traced_in_calls)"
+  echo
+  echo "$drift_table"
+  echo
+  echo "### self-analysis"
+  echo
+  self=$dl_dir/self-analysis/self-analysis.json
+  if [ -s "$self" ]; then
+    jq -r '"- summary_elems: \(.summary_elems), functions: \(.functions // "?"), per function: \(if (.functions // 0) > 0 then (.summary_elems / .functions * 100 | round / 100) else "?" end)"' "$self" | clean
+    echo "- the ratio to the base is in the job summary of the shard that ran TestSelfAnalysisConverges (scripts/ci/self-check.sh)"
+  else
+    echo "- the run kept no self-analysis numbers (TestSelfAnalysisConverges runs only when the change can move them)"
+  fi
+} | tee "$work/measurements.md"
 
 benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp

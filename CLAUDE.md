@@ -24,4 +24,4 @@ A change under `internal/taint/`, `internal/valuecalls/`, `internal/sg/`, `inter
 
 ## Measuring
 
-A change under `cmd/`, `internal/` or `extractor/` (not a `_test.go`, `doc.go`, a README, `testdata/`) runs the combos' ratchet in the pull request's CI too, for the languages `scripts/ci/bench-langs.sh` picks (one language's files: that language; files tied to none: all), in the jobs `bench`. `scripts/bench/from-ci.sh <run-id>` writes the baselines from the numbers of a CI run.
+A change under `cmd/`, `internal/` or `extractor/` (not a `_test.go`, `doc.go`, a README, `testdata/`) runs the combos' ratchet in the pull request's CI too, for the languages `scripts/ci/bench-langs.sh` picks (one language's files: that language; files tied to none: all), in the jobs `bench`. `scripts/bench/from-ci.sh <run-id>` writes the baselines from the numbers of a CI run, and prints on stdout the block for `## CI measurements` (precision and recall of the programs, the three drift counts, the self-analysis numbers): paste that block into the pull request body as it is, also when no number moved.
