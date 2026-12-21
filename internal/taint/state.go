@@ -232,8 +232,6 @@ type state struct {
 	truncated bool
 	widened   bool
 	adds      int
-	diagCur   string
-	diagAdds  map[string]int
 	exceeded  bool
 	// exceededBy says which limit stopped the analysis (degBudget, degFuncTimeout, degRunTimeout)
 	exceededBy uint8
@@ -473,7 +471,6 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 	set[e] = w
 	s.changed = true
 	s.adds++
-	s.diagCount(l, e)
 	if s.rootVer == nil {
 		s.rootVer = map[Root]int{}
 	}

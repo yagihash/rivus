@@ -15,10 +15,6 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		s.markChar, s.noChar = false, false
 		defer func() { s.markChar, s.noChar = prevMark, prevNo }()
 	}
-	if s.diagCur == "" {
-		s.diagCur = s.eng.funcID(fn)
-		defer func() { s.diagCur = "" }()
-	}
 	var widenedNotes []*Uncertainty // notes + out_widened, made on the first element of a widened output
 	var callRare *whyRare           // what the hops of this call that have only its notes share
 	sum := s.sumOf(fn)
