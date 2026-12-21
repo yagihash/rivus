@@ -40,6 +40,7 @@ func runModelsCoverage(args []string) error {
 	if *db != "" {
 		rep, err = reportFromDB(*db)
 	} else {
+		o.flowStops = true
 		rep, err = o.analyze(fs.Args())
 	}
 	if err != nil {
@@ -57,9 +58,7 @@ func runModelsCoverage(args []string) error {
 		}
 		return inc
 	}
-	if *top > 0 && len(cov.Symbols) > *top {
-		cov.Symbols = cov.Symbols[:*top]
-	}
+	cov.Truncate(*top)
 	if err := writeJSON(os.Stdout, cov); err != nil {
 		return err
 	}

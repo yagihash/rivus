@@ -471,7 +471,7 @@ func (s *state) kept() *state {
 		eng: s.eng, fn: s.fn,
 		findings: s.findings, suppressions: s.suppressions, uncertain: s.uncertain,
 		numericStops: s.numericStops, numericCount: s.numericCount, charCount: s.charCount,
-		adds: s.adds, exceeded: s.exceeded, exceededBy: s.exceededBy,
+		adds: s.adds, exceeded: s.exceeded, exceededBy: s.exceededBy, flow: s.flow,
 	}
 }
 
@@ -570,6 +570,7 @@ func keepEarlier(s, prev *state) {
 		}
 	}
 	s.uncertain = append(s.uncertain, prev.uncertain...)
+	s.flow = s.flow.with(prev.flow)
 	for o, st := range prev.numericStops {
 		if s.numericStops == nil {
 			s.numericStops = map[string]numericStop{}

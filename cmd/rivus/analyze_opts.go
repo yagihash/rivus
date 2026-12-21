@@ -40,7 +40,9 @@ type analyzeOpts struct {
 	lockProf  string
 	memProf   string
 	// the diagnostics
-	passStats     bool
+	passStats bool
+	// flowStops is taint.Options.FlowStops: set by the command that reports it ("models coverage"), no flag of its own
+	flowStops     bool
 	passStatsTop  int
 	passStatsSort string
 	traceElement  string

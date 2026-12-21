@@ -9,13 +9,15 @@ import (
 )
 
 // CoverageSchemaVersion identifies the format of Coverage.
-const CoverageSchemaVersion = "rivus.coverage/0"
+const CoverageSchemaVersion = "rivus.coverage/1"
 
 // SymbolCoverage is one function or interface method whose behaviour rivus
 // had to guess, and how much that guess matters.
 type SymbolCoverage struct {
-	Symbol         string `json:"symbol"`
-	Kind           string `json:"kind"`
+	Symbol string `json:"symbol"`
+	Kind   string `json:"kind"`
+	// Package is the unit of the symbol (a Go package, a Dart package or SDK library, a Rust crate); "" when it has none.
+	Package        string `json:"package"`
 	AttributableTo string `json:"attributable_to"`
 	// Calls is the number of call sites in the analysed code.
 	Calls int `json:"calls"`
@@ -25,10 +27,24 @@ type SymbolCoverage struct {
 	// call: for them, a model decides what rivus reports. This is the
 	// number to sort by.
 	Findings int `json:"findings"`
+	// StoppedCalls is the number of those calls where data of a source reaches the receiver or an argument and goes no further:
+	// with no model nothing is written into them, and no result that is read carries the data on. 0 when not measured.
+	StoppedCalls int `json:"stopped_calls"`
 	// Stub is a rule file excerpt to start from. The flows are a
 	// placeholder: how taint moves through the function has to be decided by
 	// a person (or a reviewed LLM answer).
 	Stub string `json:"stub,omitempty"`
+}
+
+// PackageCoverage is the calls with no model of one package.
+type PackageCoverage struct {
+	Package string `json:"package"`
+	// Symbols and Calls are the numbers of symbols with no model and of their call sites.
+	Symbols      int `json:"symbols"`
+	Calls        int `json:"calls"`
+	StoppedCalls int `json:"stopped_calls"`
+	// Findings is the number of findings whose path goes through a call of one of them.
+	Findings int `json:"findings"`
 }
 
 // Coverage lists the library functions and interface methods without a
@@ -41,6 +57,12 @@ type Coverage struct {
 	Incomplete        bool             `json:"incomplete"`
 	IncompleteReasons []string         `json:"incomplete_reasons"`
 	Symbols           []SymbolCoverage `json:"symbols"`
+	// Packages is the same calls by package, the most calls first.
+	Packages []PackageCoverage `json:"packages"`
+	// StoppedMeasured is false for a saved index, which does not say which calls stop a flow: Stopped is empty then.
+	StoppedMeasured bool `json:"stopped_measured"`
+	// Stopped lists the symbols that stop a flow (stopped_calls > 0), the most such calls first: the models to write next.
+	Stopped []SymbolCoverage `json:"stopped"`
 	// NoSymbol counts uncertain calls that have no symbol, such as calls of
 	// function values: no model can be written for them.
 	NoSymbol int `json:"no_symbol"`
@@ -72,7 +94,8 @@ func (r *Report) Coverage() *Coverage {
 	}
 	by := map[key]*acc{}
 	inc, reasons := r.IncompleteState()
-	out := &Coverage{SchemaVersion: CoverageSchemaVersion, Incomplete: inc, IncompleteReasons: reasons, Symbols: []SymbolCoverage{}}
+	out := &Coverage{SchemaVersion: CoverageSchemaVersion, Incomplete: inc, IncompleteReasons: reasons, Symbols: []SymbolCoverage{},
+		Packages: []PackageCoverage{}, StoppedMeasured: r.FlowStopsMeasured, Stopped: []SymbolCoverage{}}
 	for _, u := range r.Uncertainties {
 		if !modelable(u) {
 			continue
@@ -85,10 +108,13 @@ func (r *Report) Coverage() *Coverage {
 		k := key{u.Kind, u.Symbol}
 		a := by[k]
 		if a == nil {
-			a = &acc{sym: SymbolCoverage{Symbol: u.Symbol, Kind: u.Kind, AttributableTo: u.AttributableTo}, funcs: map[string]bool{}}
+			a = &acc{sym: SymbolCoverage{Symbol: u.Symbol, Kind: u.Kind, Package: UnitOf(u.Symbol), AttributableTo: u.AttributableTo}, funcs: map[string]bool{}}
 			by[k] = a
 		}
 		a.sym.Calls++
+		if u.StopsFlow {
+			a.sym.StoppedCalls++
+		}
 		a.funcs[u.Func] = true
 		a.shape.add(u)
 	}
@@ -117,7 +143,74 @@ func (r *Report) Coverage() *Coverage {
 		}
 		return a.Symbol < b.Symbol
 	})
+	out.Packages = r.packageCoverage(out.Symbols)
+	for _, s := range out.Symbols {
+		if s.StoppedCalls > 0 {
+			out.Stopped = append(out.Stopped, s)
+		}
+	}
+	sort.SliceStable(out.Stopped, func(i, j int) bool {
+		a, b := out.Stopped[i], out.Stopped[j]
+		if a.StoppedCalls != b.StoppedCalls {
+			return a.StoppedCalls > b.StoppedCalls
+		}
+		if a.Calls != b.Calls {
+			return a.Calls > b.Calls
+		}
+		return a.Symbol < b.Symbol
+	})
 	return out
+}
+
+// packageCoverage adds up the symbols by package. A finding counts once for a package, however many of its symbols it goes through.
+func (r *Report) packageCoverage(symbols []SymbolCoverage) []PackageCoverage {
+	by := map[string]*PackageCoverage{}
+	listed := map[[2]string]bool{}
+	for _, s := range symbols {
+		p := by[s.Package]
+		if p == nil {
+			p = &PackageCoverage{Package: s.Package}
+			by[s.Package] = p
+		}
+		p.Symbols++
+		p.Calls += s.Calls
+		p.StoppedCalls += s.StoppedCalls
+		listed[[2]string{s.Kind, s.Symbol}] = true
+	}
+	for _, f := range r.Findings {
+		seen := map[string]bool{}
+		for _, u := range f.Uncertainties {
+			if pkg := UnitOf(u.Symbol); listed[[2]string{u.Kind, u.Symbol}] && !seen[pkg] {
+				seen[pkg] = true
+				by[pkg].Findings++
+			}
+		}
+	}
+	out := make([]PackageCoverage, 0, len(by))
+	for _, p := range by {
+		out = append(out, *p)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Calls != b.Calls {
+			return a.Calls > b.Calls
+		}
+		if a.StoppedCalls != b.StoppedCalls {
+			return a.StoppedCalls > b.StoppedCalls
+		}
+		return a.Package < b.Package
+	})
+	return out
+}
+
+// Truncate cuts each list to its first n rows (0: all of them).
+func (c *Coverage) Truncate(n int) {
+	if n <= 0 {
+		return
+	}
+	c.Symbols = c.Symbols[:min(n, len(c.Symbols))]
+	c.Packages = c.Packages[:min(n, len(c.Packages))]
+	c.Stopped = c.Stopped[:min(n, len(c.Stopped))]
 }
 
 // shape is what the calls of a symbol say about the operands: the receiver, and the arguments by position.

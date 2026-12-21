@@ -104,6 +104,8 @@ type state struct {
 
 	paramRoot map[Root]int // parameter and free variable roots -> index
 	numbering map[*sg.Value]int
+	// flow: which calls with no model the parameters reach (flowstops.go); nil unless Options.FlowStops
+	flow *flowStops
 	// numericStops: by source site, where its data stopped at a number or a bool here.
 	numericStops map[string]numericStop
 	// numericCount is how many times an element (a real one or a symbolic one of a parameter) was dropped here because
