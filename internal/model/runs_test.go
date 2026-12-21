@@ -45,7 +45,7 @@ func TestRunsOperandRows(t *testing.T) {
 		"  - {symbol: fmt.Printf, runs: operands, at: arg1, format: arg0}\n" +
 		"  - {symbol: errors.Is, runs: chain, at: arg0, methods: [Is, Unwrap]}\n" +
 		"  - {symbol: sort.Sort, runs: methods, at: arg0, methods: [Len, Less, Swap]}\n"
-	rs, err := parseSet(t, ok)
+	rs, err := Parse(strings.NewReader(ok), "builtin:t")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,6 +65,32 @@ func TestRunsOperandRows(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want %q", c.name, err, c.want)
 		}
+	}
+}
+
+// The kinds that only the embedded rivus/go/runs set is read for are refused in a rule file, with the row and the reason; the
+// kinds that a user's rules do use pass.
+func TestRunsBuiltinOnlyKindsAreRefused(t *testing.T) {
+	for _, row := range []string{
+		"{symbol: fmt.Printf, runs: operands, at: arg1, format: arg0}",
+		"{symbol: errors.Is, runs: chain, at: arg0, methods: [Is]}",
+		"{symbol: sort.Sort, runs: methods, at: arg0, methods: [Len]}",
+	} {
+		_, err := parseSet(t, "ruleset: t@1\nruns:\n  - {symbol: a#B.c, runs: receiver}\n  - "+row+"\n")
+		if err == nil || !strings.Contains(err.Error(), "runs[1]") || !strings.Contains(err.Error(), "rules that rivus embeds") {
+			t.Errorf("%s: err = %v", row, err)
+		}
+	}
+	if _, err := parseSet(t, "ruleset: t@1\nruns:\n  - {symbol: a::T, runs: held_closures, methods: [x]}\n  - {symbol: a#B.c, runs: receiver}\n"); err != nil {
+		t.Errorf("rows a user's rules use: %v", err)
+	}
+}
+
+// An unknown kind is told as such, whatever trait or method the row carries.
+func TestRunsUnknownKindBeforeTrait(t *testing.T) {
+	_, err := parseSet(t, "ruleset: t@1\nruns:\n  - {symbol: a::f, runs: bogus, trait: T, method: m}\n")
+	if err == nil || !strings.Contains(err.Error(), "want receiver") {
+		t.Errorf("err = %v", err)
 	}
 }
 
