@@ -31,18 +31,6 @@ func (s *state) sameChainGuards(old *why, nf ref, hasNf bool) bool {
 	return !oo && !no && sameGuards(og, ng)
 }
 
-// sameFromAsAdd reports whether add of a plain hop that came from nf would leave the guards of the hop old as they are
-// without looking at any chain: old is unguarded, or it came from the same place (the two cases where add does not compare
-// the chains). The chains are left to add: what they say depends on when they are asked (guardsOfChain keeps its answer
-// until a hop is marked unguarded), so a look-ahead that asks earlier than add may give another answer.
-func sameFromAsAdd(old *why, nf ref, hasNf bool) bool {
-	var nfp *ref
-	if hasNf {
-		nfp = &nf
-	}
-	return old.unguarded() || sameFrom(old.from, nfp)
-}
-
 // addsNothing reports whether adding the element, with a plain reason (no
 // guards, no summary applied), to every one of the locations would change
 // nothing at all: it is there already with a plain reason, and the path and the
@@ -71,12 +59,7 @@ func (s *state) addsNothing(dsts []Loc, e Elem, from ref, hasFrom, cutToo bool) 
 		if !ok || old == nil || !old.plain() {
 			return false
 		}
-		if cut {
-			// a cut or widened target: only where add compares nothing but where the hop came from
-			if !sameFromAsAdd(old, from, hasFrom) {
-				return false
-			}
-		} else if !s.sameChainGuards(old, from, hasFrom) {
+		if !s.sameChainGuards(old, from, hasFrom) {
 			return false
 		}
 		// add records that a path was cut and that a cell was widened, and puts nothing else (the notes of the
