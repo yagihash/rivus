@@ -126,7 +126,7 @@ func (s *state) seedSpec() {
 // funcSeedsOf are the function values that the arguments at the parameters hold, with the steps they are at.
 func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 	var out []funcSeed
-	seen := map[funcSeed]bool{}
+	var seen map[funcSeed]bool
 	for _, i := range params {
 		if i >= len(argv) || argv[i] == nil {
 			continue
@@ -149,6 +149,9 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 						continue
 					}
 					sd := funcSeed{i, rel, strings.TrimPrefix(e.Origin(), funcOrigin)}
+					if seen == nil {
+						seen = map[funcSeed]bool{}
+					}
 					if !seen[sd] {
 						seen[sd] = true
 						out = append(out, sd)

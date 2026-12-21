@@ -2,7 +2,6 @@ package taint
 
 import (
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -373,54 +372,81 @@ func (s *state) isParamRoot(r Root) bool {
 
 // signature identifies the meaning of a summary, ignoring the steps.
 func (sum *Summary) signature() string {
-	var parts []string
+	x := fingerprint.NewHasher()
 	for _, o := range sum.Outputs {
 		g := ""
 		if o.Global != nil {
 			g = o.Global.Name
 		}
-		parts = append(parts, "out", o.Kind, strconv.Itoa(o.Index), g, o.Path)
+		x.Add("out")
+		x.Add(o.Kind)
+		x.AddInt(o.Index)
+		x.Add(g)
+		x.Add(o.Path)
 		for _, e := range o.Elems {
-			parts = append(parts, e.E.String(), guardsKey(e.Guards), strings.Join(e.CutNames, ","), strconv.FormatBool(e.KeepShape))
+			x.Add(e.E.String())
+			x.Add(guardsKey(e.Guards))
+			x.AddJoined(e.CutNames, ",")
+			x.AddBool(e.KeepShape)
 		}
 	}
 	for _, k := range sum.Sinks {
-		parts = append(parts, "sink", k.Site, k.Elem.String(), guardsKey(k.Guards), k.Field, strconv.FormatBool(k.Unsure))
+		x.Add("sink")
+		x.Add(k.Site)
+		x.Add(k.Elem.String())
+		x.Add(guardsKey(k.Guards))
+		x.Add(k.Field)
+		x.AddBool(k.Unsure)
 	}
 	for _, i := range sum.Opaque {
-		parts = append(parts, "opaque", strconv.Itoa(i))
+		x.Add("opaque")
+		x.AddInt(i)
 	}
 	for _, i := range sum.LimitedParams {
-		parts = append(parts, "limited", strconv.Itoa(i))
+		x.Add("limited")
+		x.AddInt(i)
 	}
 	for _, i := range sum.ReorderedParams {
-		parts = append(parts, "reordered", strconv.Itoa(i))
+		x.Add("reordered")
+		x.AddInt(i)
 	}
 	for _, i := range sum.UnresolvedParams {
-		parts = append(parts, "unresolved", strconv.Itoa(i))
+		x.Add("unresolved")
+		x.AddInt(i)
 	}
 	for _, i := range sum.FuncCallParams {
-		parts = append(parts, "funccall", strconv.Itoa(i))
+		x.Add("funccall")
+		x.AddInt(i)
 	}
 	for _, i := range sum.KeyParams {
-		parts = append(parts, "keyparam", strconv.Itoa(i))
+		x.Add("keyparam")
+		x.AddInt(i)
 	}
 	for _, c := range sum.CharStopped {
-		parts = append(parts, "charstop", strconv.Itoa(c.Param), c.Func)
+		x.Add("charstop")
+		x.AddInt(c.Param)
+		x.Add(c.Func)
 	}
 	for _, c := range sum.NumberStopped {
-		parts = append(parts, "numstop", strconv.Itoa(c.Param), c.Func)
+		x.Add("numstop")
+		x.AddInt(c.Param)
+		x.Add(c.Func)
 	}
 	if sum.SinkInside {
-		parts = append(parts, "sinkinside")
+		x.Add("sinkinside")
 	}
 	for _, a := range sum.Aliases {
-		parts = append(parts, "alias", a.Kind, strconv.Itoa(a.Index), a.Path, aliasName(a), a.TPath)
+		x.Add("alias")
+		x.Add(a.Kind)
+		x.AddInt(a.Index)
+		x.Add(a.Path)
+		x.Add(aliasName(a))
+		x.Add(a.TPath)
 		if a.Held {
-			parts = append(parts, "held")
+			x.Add("held")
 		}
 	}
-	return fingerprint.Hash(parts...)
+	return x.Sum()
 }
 
 // absorbWhole drops the elements that stand for a part of a parameter when the element that

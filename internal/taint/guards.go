@@ -187,6 +187,9 @@ func (g Guard) computeKey() string {
 }
 
 func guardsKey(gs []Guard) string {
+	if len(gs) == 0 {
+		return ""
+	}
 	keys := make([]string, len(gs))
 	for i, g := range gs {
 		keys[i] = g.key()
