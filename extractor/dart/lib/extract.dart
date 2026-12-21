@@ -22,6 +22,7 @@ import 'irjson.dart';
 import 'lower.dart';
 import 'names.dart';
 import 'program.dart';
+import 'stats.dart';
 
 /// Extracts the Dart code under [root] (the files that are not under a hidden
 /// or a build directory) and writes the stream to [sink].
@@ -33,7 +34,9 @@ Future<void> extract(String root, StringSink sink,
     List<String> depDirs = const [],
     Future<void> Function()? drain,
     String? failIn,
-    String? cacheDir}) async {
+    String? cacheDir,
+    ExtractStats? stats,
+    int Function()? written}) async {
   root = p.normalize(p.absolute(root));
   // --dep-dir: directories of the project whose files are read as dependencies (their functions are marked dep, as those
   // of the pub cache are), though they are under the project: the skeletons of the packages that the zoo stands in for
@@ -50,6 +53,7 @@ Future<void> extract(String root, StringSink sink,
   }
   final collection = AnalysisContextCollectionImpl(includedPaths: [root], sdkPath: findSdk(), byteStore: byteStore);
 
+  final timing = stats ?? ExtractStats();
   // Resolve everything first: the call graph needs all of the classes.
   final units = <UnitInfo>[];
   // The files of the project: the ones the analysis takes, and the ones that
@@ -84,6 +88,7 @@ Future<void> extract(String root, StringSink sink,
       take(p.normalize(e.path));
     }
   }
+  timing.stage('list');
   for (final path in paths.toList()..sort()) {
     final context = _contextOf(collection, path);
     if (context == null) {
@@ -128,6 +133,7 @@ Future<void> extract(String root, StringSink sink,
     }
     units.add(UnitInfo(prog, p.relative(path, from: root), r.unit, r.content, r.lineInfo));
   }
+  timing.stage('resolve');
   // The dependencies (not the SDK): the libraries the code imports, and what
   // they import. Their functions are marked dep; the core keeps the ones the
   // code reaches.
@@ -261,6 +267,7 @@ Future<void> extract(String root, StringSink sink,
   } else if (skippedDirs.isNotEmpty) {
     out.testsSkipped(0, 0, const [], const [], skippedDirs: skippedDirs.length, skippedDirNames: (skippedDirs.toList()..sort()).take(5).toList());
   }
+  timing.stage('deps');
   units.sort((a, b) => a.file.compareTo(b.file));
   for (final u in units) {
     u.unit.accept(_Index(prog, dep: u.dep));
@@ -271,11 +278,22 @@ Future<void> extract(String root, StringSink sink,
   }
   prog.closeCtors();
   prog.resolveOverriddenFields();
+  timing.stage('index');
+  // what was written before the functions (the header, the errors) goes out now, so that it is not counted to a package
+  if (drain != null) await drain();
+  final names = <String, String>{}; // the directory of a package -> its name
   for (final u in units) {
+    final functionsBefore = out.funcCount;
+    final bytesBefore = written?.call() ?? 0;
     u.unit.accept(_Lower(prog, u));
     // what is written so far goes out: the stream is not kept whole in memory
     if (drain != null) await drain();
+    final count = timing.package(_packageName(root, u, names), dep: u.dep);
+    count.files++;
+    count.functions += out.funcCount - functionsBefore;
+    count.irBytes += (written?.call() ?? 0) - bytesBefore;
   }
+  timing.stage('lower');
   for (final e in prog.globals.entries) {
     out.global(e.key, e.value.$1, e.value.$2);
   }
@@ -291,6 +309,24 @@ Future<void> extract(String root, StringSink sink,
   prog.funcTypes.write(out);
   prog.texts.write(out);
   await byteStore?.flush(); // the cache is written in the background: the process must not end before
+  timing.stage('finish');
+}
+
+/// The package of a unit: the name in its `package:` URI, else (a file under bin/ or test/) the one of the pubspec.yaml
+/// above it, else the name of that directory.
+String _packageName(String root, UnitInfo u, Map<String, String> byDir) {
+  final uri = u.unit.declaredFragment?.element.uri;
+  if (uri != null && uri.scheme == 'package' && uri.pathSegments.isNotEmpty) return uri.pathSegments.first;
+  final dir = packageDirOfFile(p.normalize(p.join(root, u.file)));
+  return byDir.putIfAbsent(dir, () {
+    try {
+      final doc = loadYaml(File(p.join(dir, 'pubspec.yaml')).readAsStringSync());
+      if (doc is Map && doc['name'] is String) return doc['name'] as String;
+    } catch (_) {
+      // no pubspec, or one that cannot be read: the directory names the package
+    }
+    return p.basename(dir);
+  });
 }
 
 /// The names of the packages that --body-replaced names (`package:name`, or `package:name/...`: the package is the unit, so

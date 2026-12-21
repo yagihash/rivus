@@ -241,6 +241,11 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 		if m := o.extractMetrics; m.irBytes > 0 {
 			fmt.Fprintf(os.Stderr, "rivus: extractor: %s\n", m.summary())
 		}
+		for _, l := range o.extractMetrics.langs {
+			for _, line := range l.Lines() {
+				fmt.Fprintf(os.Stderr, "rivus: extract: %s\n", line)
+			}
+		}
 	}
 	if o.lockProf != "" {
 		for _, n := range []string{"mutex", "block"} {
@@ -447,6 +452,7 @@ func (o *analyzeOpts) readCode(patterns []string, rules *model.Rules, phase func
 	if err != nil {
 		return nil, o.withProjectHint(err)
 	}
+	o.extractMetrics.addGo(l)
 	if err := o.emptyError(langs, map[string]int{langGo: l.gossa.TargetFiles}, l.gossa.TestFilesSkipped, patterns, loadMessages(l)); err != nil {
 		return nil, err
 	}

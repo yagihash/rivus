@@ -14,7 +14,9 @@ import (
 	"sort"
 	"strings"
 	"syscall"
+	"time"
 
+	"github.com/yagihash/rivus/internal/extractstats"
 	"github.com/yagihash/rivus/internal/frontend/accept"
 	"github.com/yagihash/rivus/internal/frontend/goir"
 	"github.com/yagihash/rivus/internal/frontend/gossa"
@@ -352,13 +354,17 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 // method (match: implementations) are expanded against it (finishRules).
 // "sites" and "analyze -sites" list the same sites because both come here.
 func (c *common) loadGo(patterns []string, rules *model.Rules) (*loaded, error) {
+	t0 := time.Now()
 	l, err := c.load(patterns, true, rules)
 	if err != nil {
 		return nil, err
 	}
+	loadTime := time.Since(t0)
+	t0 = time.Now()
 	if err := c.extractGo(l, patterns, rules); err != nil {
 		return nil, err
 	}
+	l.goStats = goExtractStats(l.gossa, map[string]int64{"load": loadTime.Milliseconds(), "lower": time.Since(t0).Milliseconds()})
 	// what the extractor was told not to read is counted for the report (dropReplacedBodies)
 	if l.gossa != nil {
 		units := make([]string, 0, len(l.gossa.BodiesNotRead))
@@ -376,6 +382,8 @@ func (c *common) loadGo(patterns []string, rules *model.Rules) (*loaded, error) 
 // loaded is the code read from Go packages.
 type loaded struct {
 	gossa *gossa.Program
+	// goStats is what reading the Go code took (nil: there is none)
+	goStats *extractstats.Language
 	// ir is the program; when src is set, it is the header of it (its Funcs are not there)
 	ir    *ir.Program
 	texts ir.Texts

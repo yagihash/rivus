@@ -39,6 +39,7 @@ func stable(t *testing.T, out []byte) []byte {
 		for _, k := range clockKeys {
 			delete(st, k)
 		}
+		dropClocks(st["extract"]) // extract[].stage_ms
 		// slowest_funcs (-pass-stats) is a list of the slowest functions by the clock
 		delete(st, "slowest_funcs")
 		// packages_top (-pass-stats) has the time each package took: a clock too

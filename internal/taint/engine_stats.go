@@ -1,5 +1,7 @@
 package taint
 
+import "github.com/yagihash/rivus/internal/extractstats"
+
 import "github.com/yagihash/rivus/internal/ir"
 
 // Stats describes a run.
@@ -108,6 +110,9 @@ type Stats struct {
 	IRBytes        int64 `json:"ir_bytes,omitempty"`
 	ExtractorMilli int64 `json:"extractor_ms,omitempty"`
 	ReadMilli      int64 `json:"read_ms,omitempty"`
+	// Extract says, for each language that was read, the time of the stages of its extraction and what its packages took.
+	// A run that read an IR file has none.
+	Extract []extractstats.Language `json:"extract,omitempty"`
 	// OutWidenedFuncs and OutWidenedOutputs: the functions whose final summary has an output that was widened
 	// (more than 24 elements, the parts of a parameter merged into the whole of it), and how many such outputs
 	// there are (the out_limit record).

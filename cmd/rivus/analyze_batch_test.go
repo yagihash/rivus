@@ -64,6 +64,7 @@ func withoutClocks(t *testing.T, report []byte) map[string]any {
 	for _, k := range clockKeys {
 		delete(st, k)
 	}
+	dropClocks(st["extract"]) // extract[].stage_ms
 	return m
 }
 

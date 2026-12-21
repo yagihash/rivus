@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yagihash/rivus/internal/extractstats"
 	"github.com/yagihash/rivus/internal/frontend/goir"
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/irspill"
@@ -533,8 +534,9 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 		out, err = cmd.Output()
 	}
 	if err != nil {
-		return nil, fmt.Errorf("the %s extractor failed: %v\n%s", lang, err, sanitizeForTerminal([]byte(strings.TrimSpace(stderr.String())))) // SBX-4
+		return nil, fmt.Errorf("the %s extractor failed: %v\n%s", lang, err, sanitizeForTerminal([]byte(strings.TrimSpace(string(extractstats.Without(stderr.Bytes())))))) // SBX-4
 	}
+	o.extractMetrics.addStderr(lang, stderr.Bytes())
 	return out, nil
 }
 
@@ -577,6 +579,9 @@ func (o *analyzeOpts) rawRustIsolated(w io.Writer) ([]byte, error) {
 	ctx, stop := notifyContext(context.Background())
 	defer stop()
 	out, err := iso.extractRustSandboxedTo(ctx, dir, args, w)
+	if err == nil {
+		o.extractMetrics.addStderr(langRust, iso.extractStderr)
+	}
 	if o.rustIsolation != nil {
 		o.rustIsolation.DeveloperDir = iso.developerDir
 	}
@@ -647,6 +652,7 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 					goir.AddTexts(l.texts.(*goir.Texts), l.ir)
 				}
 			}
+			o.extractMetrics.addGo(l)
 			goProg, p = l, l.ir
 		} else {
 			var err error
