@@ -46,27 +46,32 @@ func HashFiles(entries []Entry, since time.Time) ([]FileRec, error) {
 	out := make([]FileRec, len(entries))
 	errs := make([]error, len(entries))
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, 2*runtime.NumCPU())
-	for i := range entries {
+	next := make(chan int)
+	for w := 0; w < hashWorkers(); w++ {
 		wg.Add(1)
-		sem <- struct{}{}
-		go func(i int) {
+		go func() {
 			defer wg.Done()
-			defer func() { <-sem }()
-			e := entries[i]
-			rec := FileRec{Path: e.Path, Kind: e.Kind}
-			sum, size, mod, err := hashFile(e.Abs)
-			if err != nil {
-				rec.SHA256, rec.Size = "unreadable", -1
-			} else {
-				rec.SHA256, rec.Size = sum, size
-				if !since.IsZero() && !mod.Before(since) && guarded(e.Kind) {
-					errs[i] = fmt.Errorf("%s changed while it was being read: run it again once the files are at rest", e.Path)
+			buf := make([]byte, 64<<10) // one buffer for every file of the worker, not one for each
+			for i := range next {
+				e := entries[i]
+				rec := FileRec{Path: e.Path, Kind: e.Kind}
+				sum, size, mod, err := hashFile(e.Abs, buf)
+				if err != nil {
+					rec.SHA256, rec.Size = "unreadable", -1
+				} else {
+					rec.SHA256, rec.Size = sum, size
+					if !since.IsZero() && !mod.Before(since) && guarded(e.Kind) {
+						errs[i] = fmt.Errorf("%s changed while it was being read: run it again once the files are at rest", e.Path)
+					}
 				}
+				out[i] = rec
 			}
-			out[i] = rec
-		}(i)
+		}()
 	}
+	for i := range entries {
+		next <- i
+	}
+	close(next)
 	wg.Wait()
 	for _, err := range errs {
 		if err != nil {
@@ -76,11 +81,15 @@ func HashFiles(entries []Entry, since time.Time) ([]FileRec, error) {
 	return out, nil
 }
 
+// hashWorkers is how many files are hashed at once: a few, so that the hash does not take the cores the analysis (or the
+// extractor that runs beside it) needs; reading cached files is not what waits for more.
+func hashWorkers() int { return max(1, min(4, runtime.NumCPU()/2)) }
+
 // guarded: the files whose change during the load is an error. The lock files
 // are not: a tool the load runs may write one (cargo makes a Cargo.lock).
 func guarded(kind string) bool { return kind != "lock" && kind != "module" && kind != "generated" }
 
-func hashFile(path string) (string, int64, time.Time, error) {
+func hashFile(path string, buf []byte) (string, int64, time.Time, error) {
 	fi, err := os.Lstat(path)
 	if err != nil {
 		return "", 0, time.Time{}, err
@@ -108,7 +117,7 @@ func hashFile(path string) (string, int64, time.Time, error) {
 			}
 			defer f.Close()
 			io.WriteString(h, "\x00content:")
-			n, err := io.Copy(h, f)
+			n, err := io.CopyBuffer(h, struct{ io.Reader }{f}, buf)
 			if err != nil {
 				return "", 0, time.Time{}, err
 			}
@@ -126,7 +135,7 @@ func hashFile(path string) (string, int64, time.Time, error) {
 		return "", 0, time.Time{}, err
 	}
 	defer f.Close()
-	n, err := io.Copy(h, f)
+	n, err := io.CopyBuffer(h, struct{ io.Reader }{f}, buf)
 	if err != nil {
 		return "", 0, time.Time{}, err
 	}
@@ -160,6 +169,20 @@ func SkipDir(root, dir string, name string) bool {
 // exclude (the file of the graph itself). A link is listed by its name and not
 // followed. The list is sorted.
 func ListTree(roots []string, exclude map[string]bool) ([]Entry, error) {
+	return ListTreeScoped(roots, exclude, nil)
+}
+
+// Scope is a directory (absolute) that ListTreeScoped lists: its whole tree when Deep, else only the files that are in it.
+type Scope struct {
+	Dir  string
+	Deep bool
+}
+
+// ListTreeScoped is ListTree for the part of the roots the scopes name: what it lists is what ListTree lists, left to the
+// files that are in a scope (and the files that are directly in a root, which are where the go.mod and the go.work are). A
+// nil scope is no limit. It is for a load that reads some directories of a large tree, as the Go load does: a file that is
+// new in a directory it does not read is not a change of what it read.
+func ListTreeScoped(roots []string, exclude map[string]bool, scope []Scope) ([]Entry, error) {
 	var out []Entry
 	type root struct {
 		dir   string
@@ -186,33 +209,106 @@ func ListTree(roots []string, exclude map[string]bool) ([]Entry, error) {
 			}
 			return filepath.ToSlash(p)
 		}
-		err := filepath.WalkDir(rt.dir, func(p string, d fs.DirEntry, err error) error {
+		unreadable := func(p string) {
+			// a directory that cannot be listed is a doubt, not a pass
+			out = append(out, Entry{Path: display(p) + "/?unreadable", Abs: p, Kind: "tree"})
+		}
+		walk := func(start string) error {
+			return filepath.WalkDir(start, func(p string, d fs.DirEntry, err error) error {
+				if err != nil {
+					if p == rt.dir {
+						return err
+					}
+					unreadable(p)
+					return nil
+				}
+				if d.IsDir() {
+					if p != rt.dir && SkipDir(rt.dir, p, d.Name()) {
+						return filepath.SkipDir
+					}
+					return nil
+				}
+				if exclude[p] {
+					return nil
+				}
+				out = append(out, Entry{Path: display(p), Abs: p, Kind: "tree"})
+				return nil
+			})
+		}
+		if scope == nil {
+			if err := walk(rt.dir); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		for _, sc := range scopesIn(rt.dir, scope) {
+			if sc.Deep {
+				if err := walk(sc.Dir); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			ents, err := os.ReadDir(sc.Dir)
 			if err != nil {
-				if p == rt.dir {
-					return err
+				if sc.Dir == rt.dir {
+					return nil, err
 				}
-				// a directory that cannot be listed is a doubt, not a pass
-				out = append(out, Entry{Path: display(p) + "/?unreadable", Abs: p, Kind: "tree"})
-				return nil
+				unreadable(sc.Dir)
+				continue
 			}
-			if d.IsDir() {
-				if p != rt.dir && SkipDir(rt.dir, p, d.Name()) {
-					return filepath.SkipDir
+			for _, d := range ents {
+				p := filepath.Join(sc.Dir, d.Name())
+				if !d.IsDir() && !exclude[p] {
+					out = append(out, Entry{Path: display(p), Abs: p, Kind: "tree"})
 				}
-				return nil
 			}
-			if exclude[p] {
-				return nil
-			}
-			out = append(out, Entry{Path: display(p), Abs: p, Kind: "tree"})
-			return nil
-		})
-		if err != nil {
-			return nil, err
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out, nil
+}
+
+// scopesIn are the scopes that are in root (and the files of root itself), without those another one holds and without those
+// that ListTree would not reach (under a directory SkipDir leaves out).
+func scopesIn(root string, scope []Scope) []Scope {
+	sep := string(filepath.Separator)
+	inRoot := func(d string) bool { return d == root || strings.HasPrefix(d, root+sep) }
+	reachable := func(d string) bool {
+		rel, err := filepath.Rel(root, d)
+		if err != nil || rel == "." {
+			return true
+		}
+		cur := root
+		for _, part := range strings.Split(rel, sep) {
+			next := filepath.Join(cur, part)
+			if SkipDir(root, next, part) {
+				return false
+			}
+			cur = next
+		}
+		return true
+	}
+	cand := []Scope{{Dir: root}}
+	for _, sc := range scope {
+		if inRoot(sc.Dir) && reachable(sc.Dir) {
+			cand = append(cand, Scope{Dir: filepath.Clean(sc.Dir), Deep: sc.Deep})
+		}
+	}
+	var out []Scope
+	seen := map[Scope]bool{}
+	for _, c := range cand {
+		held := false
+		for _, o := range cand {
+			if o.Deep && o != c && (c.Dir == o.Dir || strings.HasPrefix(c.Dir, o.Dir+sep)) {
+				held = true
+			}
+		}
+		if !held && !seen[c] {
+			seen[c] = true
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // Manifest is the hash of a list of names.
