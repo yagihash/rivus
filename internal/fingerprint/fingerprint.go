@@ -5,7 +5,9 @@ package fingerprint
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"hash"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -32,6 +34,63 @@ func Hash(parts ...string) string {
 		h.Write([]byte{0})
 	}
 	return hex.EncodeToString(h.Sum(nil)[:10])
+}
+
+// Hasher computes what Hash computes, part by part, without building the list of parts: Add(a); Add(b); Sum() is
+// Hash(a, b). The parts go through one reused buffer, so a long list costs no allocation per part.
+type Hasher struct {
+	h   hash.Hash
+	buf []byte
+}
+
+// NewHasher returns an empty Hasher.
+func NewHasher() *Hasher { return &Hasher{h: sha256.New(), buf: make([]byte, 0, 512)} }
+
+func (x *Hasher) flush() {
+	if len(x.buf) > 384 {
+		x.h.Write(x.buf)
+		x.buf = x.buf[:0]
+	}
+}
+
+// Add adds one part.
+func (x *Hasher) Add(p string) {
+	x.buf = append(x.buf, p...)
+	x.buf = append(x.buf, 0)
+	x.flush()
+}
+
+// AddInt adds the decimal text of n as one part.
+func (x *Hasher) AddInt(n int) {
+	x.buf = strconv.AppendInt(x.buf, int64(n), 10)
+	x.buf = append(x.buf, 0)
+	x.flush()
+}
+
+// AddBool adds "true" or "false" as one part.
+func (x *Hasher) AddBool(b bool) {
+	x.buf = strconv.AppendBool(x.buf, b)
+	x.buf = append(x.buf, 0)
+	x.flush()
+}
+
+// AddJoined adds strings.Join(ps, sep) as one part.
+func (x *Hasher) AddJoined(ps []string, sep string) {
+	for i, p := range ps {
+		if i > 0 {
+			x.buf = append(x.buf, sep...)
+		}
+		x.buf = append(x.buf, p...)
+	}
+	x.buf = append(x.buf, 0)
+	x.flush()
+}
+
+// Sum returns the hash of the parts added.
+func (x *Hasher) Sum() string {
+	x.h.Write(x.buf)
+	x.buf = x.buf[:0]
+	return hex.EncodeToString(x.h.Sum(nil)[:10])
 }
 
 // Combine merges two fingerprint maps key by key, as done for findings:
