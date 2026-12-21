@@ -47,8 +47,14 @@ func (s *state) analyze() {
 	s.seedSpec()
 	s.seedResults()
 	steps := 0
+	var tr *instrTrace
+	if traceWanted(s.fn) {
+		tr = &instrTrace{m: map[*sg.Instr]*instrStat{}}
+		defer func() { s.traceReport(tr, len(tr.iter)) }()
+	}
 	for iter := 0; iter < 50; iter++ {
 		s.changed = false
+		iterBegan, iterAdds := time.Now(), s.adds
 		for _, b := range s.fn.Blocks {
 			if s.spec != nil && s.spec.live != nil && !s.spec.live[b.Index] {
 				continue // an arm that the constants given to the parameters cannot reach (funcspec_branch.go)
@@ -66,11 +72,19 @@ func (s *state) analyze() {
 				if s.order != nil {
 					s.order.cur = in
 				}
-				s.transfer(in)
+				if tr != nil {
+					s.traceInstr(in, tr)
+				} else {
+					s.transfer(in)
+				}
 				if s.order != nil {
 					s.order.cur = nil
 				}
 			}
+		}
+		if tr != nil {
+			tr.iter = append(tr.iter, time.Since(iterBegan))
+			tr.a0 = append(tr.a0, s.adds-iterAdds)
 		}
 		if s.timeUp {
 			// the clock stopped the work inside the last instruction (outOfTime): the summaries it applied are partial, so this is not a

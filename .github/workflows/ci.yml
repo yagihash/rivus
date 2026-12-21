@@ -23,20 +23,16 @@ jobs:
           set -u
           cd testdata/go-deps/gin
           go mod download
-          nproc
-          for w in 0 1; do
-            echo "::group::run workers=$w"
-            rc=0
-            "$GITHUB_WORKSPACE/rivus" analyze -detail summary -pass-stats -workers $w -cpuprofile "$RUNNER_TEMP/cpu$w.prof" ./... >"$RUNNER_TEMP/out$w.json" 2>"$RUNNER_TEMP/err$w.txt" || rc=$?
-            echo "exit $rc"
-            tail -n 5 "$RUNNER_TEMP/err$w.txt"
-            jq -c '.stats | {duration_ms,budget_exhausted,func_timeouts,adds_total,adds_max_single_run,passes,functions}' "$RUNNER_TEMP/out$w.json"
-            jq -c '.stats.slowest_funcs[:12][]' "$RUNNER_TEMP/out$w.json"
-            echo "::endgroup::"
-            echo "::group::pprof flat workers=$w"
-            go tool pprof -top -nodecount=45 "$GITHUB_WORKSPACE/rivus" "$RUNNER_TEMP/cpu$w.prof" 2>&1 | head -70
-            echo "::endgroup::"
-            echo "::group::pprof cum workers=$w"
-            go tool pprof -top -cum -nodecount=60 "$GITHUB_WORKSPACE/rivus" "$RUNNER_TEMP/cpu$w.prof" 2>&1 | head -80
-            echo "::endgroup::"
-          done
+          w=0
+          RIVUS_TRACE_FN=addRoute "$GITHUB_WORKSPACE/rivus" analyze -detail summary -cpuprofile "$RUNNER_TEMP/cpu.prof" ./... >"$RUNNER_TEMP/out.json" 2>"$RUNNER_TEMP/err.txt" || true
+          grep '^TRACE' "$RUNNER_TEMP/err.txt" | awk '/^TRACE fn=/{keep=($0 ~ /iters=[0-9]+ total_instr_time=[0-9.]+s|total_instr_time=[0-9.]+m/)} {print}' | head -300
+          jq -c '.stats | {duration_ms,adds_total,passes,functions}' "$RUNNER_TEMP/out.json"
+          echo "::group::tags"
+          go tool pprof -tags "$GITHUB_WORKSPACE/rivus" "$RUNNER_TEMP/cpu.prof" 2>&1 | head -60
+          echo "::endgroup::"
+          echo "::group::top of labelled samples"
+          go tool pprof -top -nodecount=50 -tagfocus='instr=.' "$GITHUB_WORKSPACE/rivus" "$RUNNER_TEMP/cpu.prof" 2>&1 | head -70
+          echo "::endgroup::"
+          echo "::group::top cum of labelled samples"
+          go tool pprof -top -cum -nodecount=50 -tagfocus='instr=.' "$GITHUB_WORKSPACE/rivus" "$RUNNER_TEMP/cpu.prof" 2>&1 | head -70
+          echo "::endgroup::"
