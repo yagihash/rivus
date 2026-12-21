@@ -1,21 +1,26 @@
 package goir
 
 import (
+	"fmt"
 	"go/constant"
 	"go/types"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 
 	"golang.org/x/tools/go/ssa"
 
 	"github.com/yagihash/rivus/internal/frontend/gossa"
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/model/builtin"
 )
 
 // The functions of the standard library call code of the program on what they are given: fmt calls Error, String,
 // Format and GoString on its operands, errors.Is calls Is and Unwrap on the errors of a chain. The body of such
 // a function is not read, so the call graph has no edge for the call it makes. This file is the table of what the
-// functions of the standard library call (stdRules), and the work of reading which method, of which type, a
+// functions of the standard library call (go-runs.yaml), and the work of reading which method, of which type, a
 // call gives them: the result is Callee.Implicit (the functions that are called) and Callee.ImplicitUnknown (the
 // call may call more than those: the type of an operand is not known, or a value that the operand holds may be
 // printed through its own methods).
@@ -51,41 +56,86 @@ type stdRule struct {
 	methods []string
 }
 
-func printOps(operand int) stdRule { return stdRule{kind: stdFmt, operand: operand, format: -1} }
-func printfOps(operand int) stdRule {
-	return stdRule{kind: stdFmt, operand: operand, format: operand - 1}
+// The rows are the `runs:` of go-runs.yaml (the built-in model): the table of the functions whose callee is told by
+// the type of an operand (fmt, errors, sort.Sort), keyed by the symbol of the function (go/types FullName). The functions
+// that call a function value they are given (sort.Search, strings.Map, ...) are the rows of calls of go-callbacks.yaml
+// (stdFuncArgs).
+const runsRuleSet = "rivus/go/runs@1"
+
+var (
+	stdRulesOnce sync.Once
+	stdRulesMap  map[string]stdRule
+)
+
+// stdRuleOf gives the row of the function that has one.
+func stdRuleOf(symbol string) (stdRule, bool) {
+	r, ok := stdRuleTable()[symbol]
+	return r, ok
 }
 
-func asksMethods(methods ...string) stdRule {
-	return stdRule{kind: stdMethods, methods: methods}
+// stdRuleTable is every row, read once from the built-in model.
+func stdRuleTable() map[string]stdRule {
+	stdRulesOnce.Do(func() {
+		rows, err := loadStdRules()
+		if err != nil {
+			// without the table every edge of fmt and errors to the methods of the program is gone, and nothing says so
+			panic("goir: the table of functions that call methods of their operands: " + err.Error())
+		}
+		stdRulesMap = rows
+	})
+	return stdRulesMap
 }
 
-// stdRules is keyed by the symbol of the function (go/types FullName). It holds the functions whose callee is told by
-// the type of an operand (fmt, errors, sort.Sort). The functions that call a function value they are given
-// (sort.Search, strings.Map, ...) are not here: their table is the rows of calls of the built-in model
-// (go-callbacks.yaml), which `rivus analyze` reads for the same call (stdFuncArgs).
-var stdRules = map[string]stdRule{
-	"fmt.Print":    printOps(0),
-	"fmt.Println":  printOps(0),
-	"fmt.Printf":   printfOps(1),
-	"fmt.Sprint":   printOps(0),
-	"fmt.Sprintln": printOps(0),
-	"fmt.Sprintf":  printfOps(1),
-	"fmt.Fprint":   printOps(1),
-	"fmt.Fprintln": printOps(1),
-	"fmt.Fprintf":  printfOps(2),
-	"fmt.Append":   printOps(1),
-	"fmt.Appendln": printOps(1),
-	"fmt.Appendf":  printfOps(2),
-	"fmt.Errorf":   printfOps(1),
+// loadStdRules reads the rows of runs of the built-in model; it fails when the model does not load or has no rule set
+// of runsRuleSet.
+func loadStdRules() (map[string]stdRule, error) {
+	sets, err := builtin.Load()
+	if err != nil {
+		return nil, err
+	}
+	rows := map[string]stdRule{}
+	found := false
+	for _, rs := range sets {
+		if rs.Name != runsRuleSet {
+			continue
+		}
+		found = true
+		for _, row := range rs.Runs {
+			r := stdRule{format: -1, methods: row.Methods}
+			var err error
+			if r.operand, err = argIndex(row.At); err != nil {
+				return nil, fmt.Errorf("%s: at: %w", row.Symbol, err)
+			}
+			if row.Format != "" {
+				if r.format, err = argIndex(row.Format); err != nil {
+					return nil, fmt.Errorf("%s: format: %w", row.Symbol, err)
+				}
+			}
+			switch row.Runs {
+			case model.RunsOperands:
+				r.kind = stdFmt
+			case model.RunsChain:
+				r.kind = stdChain
+			case model.RunsMethods:
+				r.kind = stdMethods
+			default:
+				return nil, fmt.Errorf("%s: runs: %s is not one that the Go extractor reads", row.Symbol, row.Runs)
+			}
+			rows[row.Symbol] = r
+		}
+	}
+	if !found {
+		return nil, fmt.Errorf("no rule set %s in the built-in model", runsRuleSet)
+	}
+	return rows, nil
+}
 
-	"errors.Is":     {kind: stdChain, operand: 0, methods: []string{"Is", "Unwrap"}},
-	"errors.As":     {kind: stdChain, operand: 0, methods: []string{"As", "Unwrap"}},
-	"errors.Unwrap": {kind: stdChain, operand: 0, methods: []string{"Unwrap"}},
-
-	"sort.Sort":     asksMethods("Len", "Less", "Swap"),
-	"sort.Stable":   asksMethods("Len", "Less", "Swap"),
-	"sort.IsSorted": asksMethods("Len", "Less"),
+func argIndex(s string) (int, error) {
+	n, ok := strings.CutPrefix(s, "arg")
+	if !ok {
+		return 0, fmt.Errorf("%q is not argN", s)
+	}
+	return strconv.Atoi(n)
 }
 
 // implicitCalls fills Callee.Implicit and ImplicitUnknown of the call of a function that the table names.
@@ -113,7 +163,7 @@ func (c *conv) implicitCalls(callee *ir.Callee, fn *ssa.Function, args []ssa.Val
 			}
 		}
 	} else {
-		rule, ok := stdRules[sym]
+		rule, ok := stdRuleOf(sym)
 		if !ok || rule.operand >= len(args) {
 			return
 		}

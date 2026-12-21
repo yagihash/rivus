@@ -1,0 +1,34 @@
+# Functions of the standard library that call methods of the program on what they are given: fmt calls Error, String,
+# Format and GoString on its operands, errors.Is calls Is and Unwrap on the errors of a chain, sort.Sort calls Len, Less
+# and Swap. The body of such a function is not read, so the call graph has no edge for the call it makes: the extractor
+# reads which method, of which type, the call gives them from these rows (Callee.Implicit; internal/frontend/goir/stdcalls.go).
+# A function that is not here is not known to call anything on what it is given.
+#
+# `at` is the argument that holds what is asked (for `operands`, the slice of the variadic parameter); `format` is the
+# argument of the format string of an `operands` function (the verbs say which methods are called). The functions that call
+# a function value they are given (sort.Search, strings.Map, ...) are rows of `calls` in go-callbacks.yaml.
+# Whether a function recovers the panic of the method it calls is told by ir.StdCallRecoversPanic.
+ruleset: rivus/go/runs@1
+
+runs:
+  - {symbol: fmt.Print, runs: operands, at: arg0}
+  - {symbol: fmt.Println, runs: operands, at: arg0}
+  - {symbol: fmt.Printf, runs: operands, at: arg1, format: arg0}
+  - {symbol: fmt.Sprint, runs: operands, at: arg0}
+  - {symbol: fmt.Sprintln, runs: operands, at: arg0}
+  - {symbol: fmt.Sprintf, runs: operands, at: arg1, format: arg0}
+  - {symbol: fmt.Fprint, runs: operands, at: arg1}
+  - {symbol: fmt.Fprintln, runs: operands, at: arg1}
+  - {symbol: fmt.Fprintf, runs: operands, at: arg2, format: arg1}
+  - {symbol: fmt.Append, runs: operands, at: arg1}
+  - {symbol: fmt.Appendln, runs: operands, at: arg1}
+  - {symbol: fmt.Appendf, runs: operands, at: arg2, format: arg1}
+  - {symbol: fmt.Errorf, runs: operands, at: arg1, format: arg0}
+
+  - {symbol: errors.Is, runs: chain, at: arg0, methods: [Is, Unwrap]}
+  - {symbol: errors.As, runs: chain, at: arg0, methods: [As, Unwrap]}
+  - {symbol: errors.Unwrap, runs: chain, at: arg0, methods: [Unwrap]}
+
+  - {symbol: sort.Sort, runs: methods, at: arg0, methods: [Len, Less, Swap]}
+  - {symbol: sort.Stable, runs: methods, at: arg0, methods: [Len, Less, Swap]}
+  - {symbol: sort.IsSorted, runs: methods, at: arg0, methods: [Len, Less]}

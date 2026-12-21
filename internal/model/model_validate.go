@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -391,8 +392,8 @@ func (rs *RuleSet) validate() error {
 		if err := checkSymbol(c.Symbol, what); err != nil {
 			return err
 		}
-		if c.Runs != RunsReceiver {
-			return fmt.Errorf("%s: runs is %q (want %s)", what, c.Runs, RunsReceiver)
+		if err := validateRuns(c, what); err != nil {
+			return err
 		}
 	}
 	aliased := map[string]bool{}
@@ -714,6 +715,49 @@ func checkFieldPath(field, what string) error {
 		if n == "" || n == "*" || strings.ContainsAny(n, "/ \t") {
 			return fmt.Errorf("%s: %q is not a path of field names (names separated by dots; \"[]\" for an element; the steps of a pointer are not written)", what, field)
 		}
+	}
+	return nil
+}
+
+// validateRuns checks the shape of a runs row: which of at, format and methods its kind takes.
+func validateRuns(c RunsRow, what string) error {
+	argIndex := func(field, v string) error {
+		n, ok := strings.CutPrefix(v, "arg")
+		if !ok {
+			return fmt.Errorf("%s: %s is %q (want argN)", what, field, v)
+		}
+		if i, err := strconv.Atoi(n); err != nil || i < 0 {
+			return fmt.Errorf("%s: %s is %q (want argN)", what, field, v)
+		}
+		return nil
+	}
+	switch c.Runs {
+	case RunsReceiver:
+		if c.At != "" || c.Format != "" || len(c.Methods) > 0 {
+			return fmt.Errorf("%s: runs: %s takes no at, format or methods", what, RunsReceiver)
+		}
+		return nil
+	case RunsOperands, RunsChain, RunsMethods:
+	default:
+		return fmt.Errorf("%s: runs is %q (want %s, %s, %s or %s)", what, c.Runs, RunsReceiver, RunsOperands, RunsChain, RunsMethods)
+	}
+	if err := argIndex("at", c.At); err != nil {
+		return err
+	}
+	if c.Runs == RunsOperands {
+		if len(c.Methods) > 0 {
+			return fmt.Errorf("%s: runs: %s takes no methods (the verbs say which)", what, RunsOperands)
+		}
+		if c.Format != "" {
+			return argIndex("format", c.Format)
+		}
+		return nil
+	}
+	if c.Format != "" {
+		return fmt.Errorf("%s: runs: %s takes no format", what, c.Runs)
+	}
+	if len(c.Methods) == 0 {
+		return fmt.Errorf("%s: runs: %s needs methods", what, c.Runs)
 	}
 	return nil
 }

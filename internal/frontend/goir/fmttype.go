@@ -16,7 +16,7 @@ import (
 // Only the shape that is sure is taken: a constant format, plain verbs (no `*` width, no `[n]` index), every verb %T (or %%),
 // and no more operands than verbs (an extra operand is printed as `%!(EXTRA ...)` with its value).
 func (c *conv) dropTypeOnlyOperands(in *ir.Instr, sym string, args []ssa.Value) {
-	rule, ok := stdRules[sym]
+	rule, ok := stdRuleOf(sym)
 	if !ok || rule.kind != stdFmt || rule.format < 0 || rule.operand >= len(args) || rule.format >= len(args) {
 		return
 	}

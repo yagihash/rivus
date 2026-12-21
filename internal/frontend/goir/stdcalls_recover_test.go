@@ -7,8 +7,8 @@ import (
 )
 
 // The table of which functions recover the panic of a method they call (ir.StdCallRecoversPanic) is read by the analysis;
-// every function of stdRules must be one the table was thought through for. The expectation is listed by hand, per
-// function: a function of stdRules that is not in the list fails, so a new package needs a decision here and in
+// every function of the runs rows must be one the table was thought through for. The expectation is listed by hand, per
+// function: a function of the runs rows that is not in the list fails, so a new package needs a decision here and in
 // internal/ir/stdrecover.go.
 func TestStdRulesKnowIfTheyRecover(t *testing.T) {
 	recovers := map[string]bool{
@@ -18,10 +18,10 @@ func TestStdRulesKnowIfTheyRecover(t *testing.T) {
 		"errors.Is": false, "errors.As": false, "errors.Unwrap": false,
 		"sort.Sort": false, "sort.Stable": false, "sort.IsSorted": false,
 	}
-	for sym := range stdRules {
+	for sym := range stdRuleTable() {
 		want, ok := recovers[sym]
 		if !ok {
-			t.Errorf("%s is in stdRules but not in the list of this test: decide whether it recovers (internal/ir/stdrecover.go)", sym)
+			t.Errorf("%s is in the runs rows but not in the list of this test: decide whether it recovers (internal/ir/stdrecover.go)", sym)
 			continue
 		}
 		if got := ir.StdCallRecoversPanic(sym); got != want {
@@ -29,8 +29,8 @@ func TestStdRulesKnowIfTheyRecover(t *testing.T) {
 		}
 	}
 	for sym := range recovers {
-		if _, ok := stdRules[sym]; !ok {
-			t.Errorf("%s is in the list of this test but not in stdRules", sym)
+		if _, ok := stdRuleTable()[sym]; !ok {
+			t.Errorf("%s is in the list of this test but not in the runs rows", sym)
 		}
 	}
 }

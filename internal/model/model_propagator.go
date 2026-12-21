@@ -109,19 +109,36 @@ type ConfigRead struct {
 	Symbol     string `yaml:"symbol"`
 }
 
-// RunsReceiver is the value of RunsRow.Runs that says the receiver is what the function runs.
-const RunsReceiver = "receiver"
+// The values of RunsRow.Runs.
+const (
+	// RunsReceiver says the receiver is what the function runs.
+	RunsReceiver = "receiver"
+	// RunsOperands says the function prints the operands at RunsRow.At (the slice of a variadic `...any` parameter): fmt
+	// calls their methods by the rules of its verbs. RunsRow.Format is the argument of the format string, when there is one.
+	RunsOperands = "operands"
+	// RunsChain says the function asks the error at RunsRow.At, and the errors that it wraps, the methods of RunsRow.Methods.
+	RunsChain = "chain"
+	// RunsMethods says the function asks the interface value at RunsRow.At the methods of RunsRow.Methods.
+	RunsMethods = "methods"
+)
 
-// RunsRow says that a library function (one with no body in the project) runs the generator its operand is: a Dart
-// `sync*` or `async*` body does not run where the function is called, it runs where the Iterable or the Stream it made
-// is consumed. `runs: receiver` on `dart:core#Iterable.toList` says that the call asks its receiver for every element, so
-// the edge to the body of the generator is the edge of that call. It is a row of its own, not a field of a propagator:
-// a propagator is a model that replaces the analysis of the function, and a function that only runs its receiver has
-// none to give.
+// RunsRow says that a library function (one with no body in the project) runs code of the program that its operand is
+// or holds. For Dart, a `sync*` or `async*` body does not run where the function is called, it runs where the Iterable
+// or the Stream it made is consumed: `runs: receiver` on `dart:core#Iterable.toList` says that the call asks its receiver
+// for every element, so the edge to the body of the generator is the edge of that call. For Go, `runs: operands` on
+// `fmt.Println` says that the call runs the String, Error, ... methods of what it prints. A row of its own, not a field
+// of a propagator: a propagator is a model that replaces the analysis of the function, and a function that only runs
+// what it is given has none to give.
 type RunsRow struct {
 	Provenance `yaml:",inline"`
 	Symbol     string `yaml:"symbol"`
 	Runs       string `yaml:"runs"`
+	// At is the argument that holds what runs (`arg0`): the operands, the error or the interface value. Not for receiver.
+	At string `yaml:"at"`
+	// Format is the argument of the format string of an `operands` function, when it has one.
+	Format string `yaml:"format"`
+	// Methods are the methods that a `chain` or `methods` function asks.
+	Methods []string `yaml:"methods"`
 }
 
 // Flow moves taint between two positions of a call.
