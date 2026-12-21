@@ -8,8 +8,11 @@ import (
 )
 
 // readRunSites reads where the bodies of Dart generators run (runsite.HandedOn), once at the end of Run: the graph is changed
-// after it (FuncValues().Apply). It leaves e.runSites nil for a program with no Dart function: no path has a hop to move.
-func (e *Engine) readRunSites() {
+// after it (FuncValues().Apply). It leaves e.runSites nil for a program with no Dart function or no path in any finding: no path has a hop to move.
+func (e *Engine) readRunSites(findings []*Finding) {
+	if !hasPaths(findings) {
+		return
+	}
 	for _, f := range e.prog.Funcs {
 		if ir.LangOf(ir.FuncID(f.ID)) == ir.LangDart {
 			e.runSites = runsite.NewHandedOn(e.prog, e.rules)
@@ -18,15 +21,21 @@ func (e *Engine) readRunSites() {
 	}
 }
 
+func hasPaths(findings []*Finding) bool {
+	for i := range findings {
+		if len(findings[i].Paths) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // pathAtRunSites is the steps of a path with the hops of the calls of generators put at their run sites (atRunSite).
-func (e *Engine) pathAtRunSites(steps []Step) []Step {
+func (e *Engine) pathAtRunSites(steps []Step) ([]Step, bool) {
 	if e.runSites == nil || !hasDartCall(steps) {
-		return steps
+		return steps, false
 	}
-	if out, ok := atRunSite(e.runSites, steps); ok {
-		return out
-	}
-	return steps
+	return atRunSite(e.runSites, steps)
 }
 
 func hasDartCall(steps []Step) bool {

@@ -271,7 +271,7 @@ func (e *Engine) collect(st Stats) *Result {
 		res.Stats.LargestSCCPackages = e.largestSCCPackages()
 		res.Stats.DispatchCandidates = e.dispatchCandidates()
 	}
-	e.readRunSites()
+	e.readRunSites(res.Findings)
 	return res
 }
 

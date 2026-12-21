@@ -74,3 +74,30 @@ func TestAtRunSitePicksLoopOfTheCall(t *testing.T) {
 		t.Errorf("the hop is not at the loop of its call: %v %+v", ok, out)
 	}
 }
+
+// A yield* whose generator is itself reached through a hop that was moved to a loop: the moved hop has no Call, so the search
+// for the consumer of the next generator skips it and the path is left as it is.
+func TestAtRunSiteNestedYieldStarKeepsMovedHopOutOfConsumerSearch(t *testing.T) {
+	t.Parallel()
+	loop := ir.Position{File: "a.dart", Line: 9, Offset: 80}
+	h := fakeRunSites{deferredAt: ir.Position{Offset: 50}, loops: map[int]ir.Position{90: loop}}
+	steps := handedOnPath(Step{Func: "O", Desc: "return", Returns: true})
+	out, ok := atRunSite(h, steps)
+	if !ok {
+		t.Fatal("the first yield* was not moved")
+	}
+	if out[1].Call != "" || out[1].Func != "C" {
+		t.Fatalf("moved hop: %+v", out[1])
+	}
+	// a second generator J yields* from the moved hop's callee I: its consumer would have to be found among the steps before it
+	nested := append(append([]Step{}, out[:2]...), Step{Func: "I", Desc: "call J", Call: "J", Position: ir.Position{File: "a.dart", Line: 5, Offset: 50}})
+	again, ok := atRunSite(h, nested)
+	if ok || len(again) != len(nested) {
+		t.Fatalf("a nested yield* found the moved hop as its consumer: ok=%v %+v", ok, again)
+	}
+	for i := range again {
+		if again[i].Func != nested[i].Func || again[i].Call != nested[i].Call {
+			t.Errorf("step %d changed: %+v", i, again[i])
+		}
+	}
+}
