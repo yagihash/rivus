@@ -99,3 +99,21 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) []rep
 	})
 	return res
 }
+
+// dropFunctions removes from the program the functions of dependencies whose IDs are in ids (the ones that a limit stopped in an earlier
+// analysis), as dropReplacedBodies does for a package: a call of one is the model's row, or unmodeled_library_call. It returns how many it removed.
+func dropFunctions(src ir.Source, ids map[string]bool) int {
+	if src == nil || len(ids) == 0 {
+		return 0
+	}
+	n := 0
+	for i, l := 0, src.Len(); i < l; i++ {
+		h := src.Head(i)
+		if h.Gone || !h.Dep || !ids[string(h.ID)] {
+			continue
+		}
+		src.Drop(ir.Ref{ID: h.ID, Seq: i})
+		n++
+	}
+	return n
+}

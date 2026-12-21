@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/23"
+const SchemaVersion = "rivus.result/24"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -230,6 +230,9 @@ type Summary struct {
 	// FunctionsCut are the functions that a limit stopped (the work limit, -func-timeout, -timeout): which, in which package, and for
 	// a function of a dependency how to keep it from being read (-body-replaced). Absent when none was stopped.
 	FunctionsCut *FunctionsCut `json:"functions_cut,omitempty"`
+	// Reanalysis says that the code was analysed again without the bodies of the dependency functions that a limit stopped
+	// (see Reanalysis). Absent when the code was analysed once.
+	Reanalysis *Reanalysis `json:"reanalysis,omitempty"`
 	// UnverifiedVersions are the modules that a model has a verified_versions record for, and that the program uses at a
 	// version outside the records' ranges: the rows were applied to a version that was not checked (the rows are applied all
 	// the same). One entry for each module, sorted by package. Absent when there is none, and for a module that has no record.

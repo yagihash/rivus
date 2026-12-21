@@ -28,4 +28,4 @@ rivus analyze -rules rules.yaml -pass-stats -detail summary ./cases/hello
 | `tests_skipped` | what was not read without `-tests` |
 | `dispatch_candidates`, `dispatch_not_narrowed` | the distribution of the candidates of dynamic calls, and the calls whose candidates were not narrowed (Rust) |
 
-When `converged` is `false`, `budget_exhausted` or `func_timeouts` is not 0, or `load_dependent` is `true`, the list of findings is not complete. Say so together with `summary.incomplete`.
+When `converged` is `false`, `budget_exhausted` or `func_timeouts` is not 0 (of the last analysis: functions of dependencies stopped in an earlier one were left out and analysed again, `summary.reanalysis`), or `load_dependent` is `true`, the list of findings is not complete. Say so together with `summary.incomplete`.

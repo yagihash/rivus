@@ -79,7 +79,7 @@ rivus graph callers -C . lib.Sink
 | 1 | error |
 | 2 | usage error (a flag or an argument) |
 | 3 | in a directory that holds only a Rust project, the question whether to read it was answered no (nothing was read) |
-| 4 | the analysis did not finish (`-timeout` or a limit was reached), or a package could not be read (a type error and the like; `unread_package:<package>:<kind>` in `incomplete_reasons`). The result is written, and `summary.incomplete` and `summary.incomplete_reasons` say why. Read it as a partial result |
+| 4 | the analysis did not finish (`-timeout` or a limit stopped a function of the project or a `-func-timeout` stopped a function of a dependency; a function of a dependency that the work limit stopped is left out and analysed again, and is not a reason), or a package could not be read (a type error and the like; `unread_package:<package>:<kind>` in `incomplete_reasons`). The result is written, and `summary.incomplete` and `summary.incomplete_reasons` say why. Read it as a partial result |
 | 5 | `query -db` or `resolve -db` was put to a database that has no flow layer (one made with `rivus index -db` alone). It cannot answer, which is not "no finding". Write it again with `rivus index -flow -db`, as standard error says |
 | 6 | `graph`, `query -db` or `resolve -db` was put to a database made from an input other than the current one (an old database). It does not answer. See the list of differences on standard error and write it again with `rivus index -db` (the same with `-flow`). If an old answer will do, add `-stale`: it answers with `stale: true` and `stale_reasons` |
 | 10 | the skill and rivus versions do not go together (`skill check`) |

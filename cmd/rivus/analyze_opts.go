@@ -19,7 +19,13 @@ type analyzeOpts struct {
 	common
 	// onRules, when set, is called with the rules once loaded, before the code is read (query -sink uses it to keep
 	// its own sink off a call that a rule already names).
-	onRules    func(*model.Rules)
+	onRules func(*model.Rules)
+	// dropFuncs are the functions of dependencies (by ID) that the analysis leaves out, as -body-replaced does for a package:
+	// the ones that a limit stopped in an earlier round (reanalyze). cuts are the functions that the last analysis had stopped.
+	dropFuncs map[string]bool
+	cuts      []report.CutFunction
+	// earlier are the functions that the earlier analyses left out, so that what is written to the flow layer already says them.
+	earlier    [][]report.CutFunction
 	k          int
 	depK       int
 	depKSet    bool // -dep-k was given
