@@ -18,4 +18,8 @@ case ",$BENCH_LANGS," in
 esac
 benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
-"$benchcmp" drift -bench "$bench" -rivus "$ROOT/rivus" -lang "$BENCH_LANGS" -v -json "$out/drift.json" -baseline scripts/bench/drift/bench.json
+st=0
+"$benchcmp" drift -bench "$bench" -rivus "$ROOT/rivus" -lang "$BENCH_LANGS" -v -json "$out/drift.json" -baseline scripts/bench/drift/bench.json -md "$out/drift.md" || st=$?
+# the block for the `## CI measurements` of the pull request, to the job summary too (it is in the log already: benchcmp prints it)
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -s "$out/drift.md" ]; then cat "$out/drift.md" >>"$GITHUB_STEP_SUMMARY"; fi
+exit "$st"

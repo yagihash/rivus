@@ -29,6 +29,7 @@ func driftMain(args []string, stdout, stderr io.Writer) int {
 	jsonFile := fs.String("json", "-", "write the counts per language as JSON to this file (- is the standard output)")
 	baseline := fs.String("baseline", "", "a JSON file of recorded counts per language: a count above it fails")
 	verbose := fs.Bool("v", false, "list the violations in the JSON")
+	mdFile := fs.String("md", "", "write the counts per language as a Markdown block for the pull request body to this file (it is printed to the log too)")
 	addLangFlags(fs)
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -55,6 +56,14 @@ func driftMain(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	fmt.Fprintf(stderr, "benchcmp drift: %s\n", time.Since(start).Round(time.Second))
+	md := driftMarkdown(rep)
+	fmt.Fprint(stderr, md)
+	if *mdFile != "" {
+		if err := os.WriteFile(*mdFile, []byte(md), 0o644); err != nil {
+			fmt.Fprintln(stderr, "benchcmp drift:", err)
+			return 1
+		}
+	}
 	if *baseline == "" {
 		return 0
 	}
@@ -187,4 +196,30 @@ func runDriftLang(lang Lang, rivus, bench string, workers int, verbose bool) (*d
 		}
 	}
 	return dl, nil
+}
+
+// driftMarkdown is the block of the drift for the `## CI measurements` of a pull request: the three counts and the hops per language, and what graphcheck
+// could not read. A report without a language says so, so that a run that measured nothing is not read as a clean one.
+func driftMarkdown(rep *driftReport) string {
+	var b strings.Builder
+	b.WriteString("\n### drift (index と analyze -graph)\n\n")
+	if len(rep.Langs) == 0 {
+		b.WriteString("drift: 測っていない(言語が無い)\n")
+		return b.String()
+	}
+	b.WriteString("| 言語 | fixtures | hop_is_edge | same_calls | traced_in_calls | hops | checked | unmodeled |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
+	for _, name := range sortedKeys(rep.Langs) {
+		l := rep.Langs[name]
+		fmt.Fprintf(&b, "| %s | %d | %d | %d | %d | %d | %d | %d |\n", name, l.Fixtures,
+			l.Counts[graphcheck.HopIsEdge], l.Counts[graphcheck.SameCalls], l.Counts[graphcheck.TracedInCalls], l.Hops.Hops, l.Hops.Checked, l.Hops.Unmodeled)
+	}
+	for _, name := range sortedKeys(rep.Langs) {
+		for _, n := range rep.Langs[name].Notes {
+			fmt.Fprintf(&b, "\n- %s note: %s", name, n)
+		}
+	}
+	if strings.Contains(b.String(), " note: ") {
+		b.WriteString("\n")
+	}
+	return b.String()
 }
