@@ -69,3 +69,13 @@ func reportFromDB(path string) (*report.Report, error) {
 	}
 	return rep, nil
 }
+
+// sinkRuleCategoriesInDB is the categories of the sink rules that the saved db was written with for a symbol.
+func sinkRuleCategoriesInDB(path, symbol string) ([]string, error) {
+	d, err := graphdb.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer d.Close()
+	return d.SinkRuleCategories(symbol)
+}

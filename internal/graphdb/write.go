@@ -275,6 +275,9 @@ func write(path string, in *Input) (*Counts, error) {
 		}
 	}
 
+	if err := writeSinkRules(tx, in.Rules); err != nil {
+		return nil, err
+	}
 	files, funcs, siteList := ordered(in)
 	for _, f := range files {
 		if _, err := w.file(f.Path, f.SHA256, f.Size, f.Kind); err != nil {

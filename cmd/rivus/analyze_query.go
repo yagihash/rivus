@@ -72,6 +72,12 @@ func runQuery(args []string) error {
 		if err == nil {
 			staleReasons, err = checkDBFresh(fs, o, *db, *c.stale)
 		}
+		if err == nil && q.Sink != "" {
+			var reused []string
+			if reused, err = sinkRuleCategoriesInDB(*db, q.Sink); err == nil && len(reused) > 0 {
+				queryNotes = append(queryNotes, reusedSinkNote(reused))
+			}
+		}
 	} else {
 		if *c.stale {
 			return fmt.Errorf("query -stale is for -db")
@@ -82,8 +88,7 @@ func runQuery(args []string) error {
 		}
 		rep, err = o.analyze(pats, adHocRules(q)...)
 		if err == nil && len(reused) > 0 {
-			queryNotes = append(queryNotes, "the symbol already has a sink rule ("+strings.Join(reused, ", ")+"): the query used that rule's sites, "+
-				"arguments and labels instead of adding a site of its own, so a source whose label the rule does not accept is not in the answer")
+			queryNotes = append(queryNotes, reusedSinkNote(reused))
 		}
 	}
 	if err != nil {
@@ -115,6 +120,12 @@ func runQuery(args []string) error {
 		return nil // a saved result was not analysed now
 	}
 	return incomplete(rep)
+}
+
+// reusedSinkNote is the note of a sink query for a symbol that a rule already makes a sink, from the categories of those rules.
+func reusedSinkNote(cats []string) string {
+	return "the symbol already has a sink rule (" + strings.Join(cats, ", ") + "): the query used that rule's sites, " +
+		"arguments and labels instead of adding a site of its own, so a source whose label the rule does not accept is not in the answer"
 }
 
 // queryCategory is the category of the sink that a sink query adds.

@@ -19,7 +19,8 @@ package graphdb
 // Version 5 took it out: what the analysis followed a call to in the context of a caller is an edge of the kind "context".
 // Version 6 gave each edge its layer, basis and basis_ref, and the meta ir_version, rules_hash and input_hash (the old source_hash).
 // Version 7 made the taint layer hold all that a finding of the report holds, so that the report can be made from the file.
-const SchemaVersion = 7
+// Version 8 added sink_rules (the symbols and categories of the sink rules), so that query -db can tell that a symbol already has a rule.
+const SchemaVersion = 8
 
 // SchemaName is the name of the JSON that the graph commands print.
 const SchemaName = "rivus.graph/1"
@@ -468,6 +469,14 @@ CREATE TABLE uncertainty_scc_packages (
 	seq            INTEGER NOT NULL,
 	package        TEXT NOT NULL,
 	PRIMARY KEY (uncertainty_id, seq)
+) WITHOUT ROWID;
+
+-- the sink rules of the analysis that wrote the file: a symbol that a rule makes a sink, and the category of the rule. A rule that
+-- matches no call has its row too, so that a query of the file can tell that the symbol already has a rule (query_notes.go)
+CREATE TABLE sink_rules (
+	symbol   TEXT NOT NULL,
+	category TEXT NOT NULL,
+	PRIMARY KEY (symbol, category)
 ) WITHOUT ROWID;
 
 -- the places a closure was made that an edge was followed with, written after the taint analysis (edgecontexts.go): for the call that
