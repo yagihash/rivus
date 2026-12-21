@@ -1,5 +1,6 @@
 // Package extractstats is what the extraction of each language cost: the time of its stages and, for each package, the
-// files that were read, the functions that were made and the bytes of IR that they took.
+// files, the functions that were made and the bytes of IR that they took. The files are not counted the same way in every
+// language: Dart counts the files that were read, Go and Rust the files that hold a function.
 //
 // An extractor that is a process of its own (Dart, Rust) says it on its standard error, on one line that starts with
 // Prefix; the standard error also carries what the compiler and the code of the project print, so the line is checked

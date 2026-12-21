@@ -45,6 +45,19 @@ func runSupervised(t *testing.T, ctx context.Context, s Spec, script string, lim
 	}
 }
 
+// A program that says much on its standard error before its last line: the start and that line are both kept.
+func TestSuperviseKeepsBothEndsOfALongStandardError(t *testing.T) {
+	script := `echo first >&2; /usr/bin/head -c 3000000 /dev/zero | /usr/bin/tr '\0' w >&2; printf '\nthe last line\n' >&2`
+	res, _ := runSupervised(t, context.Background(), Spec{Dir: "/", Env: []string{"PATH=/usr/bin:/bin"}, MaxOutput: 1 << 10}, script, 30*time.Second)
+	got := string(res.Stderr)
+	if !strings.HasPrefix(got, "first\nwww") || !strings.HasSuffix(got, "w\nthe last line\n") {
+		t.Errorf("an end is lost: starts %.20q, ends %q", got, got[max(0, len(got)-20):])
+	}
+	if !strings.Contains(got, "bytes of the standard error are left out]") || len(got) > 2*stderrKept+200 {
+		t.Errorf("%d bytes are kept, and what is left out is not said", len(got))
+	}
+}
+
 // A process that leaves the group and keeps the output open does not hold the run after the program has ended.
 func TestSuperviseDoesNotWaitForAProcessThatHoldsTheOutput(t *testing.T) {
 	// the child makes a session (and a group) of its own and sleeps with the output open; the parent says its pid and ends
