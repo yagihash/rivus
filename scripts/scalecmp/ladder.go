@@ -17,6 +17,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 )
 
 // The ladder: one shape, run at sizes given from small to large in one go, up to a limit of the memory or of the time. It is what
@@ -199,7 +200,7 @@ func readStage(st *Stage, out []byte) (*ladderDoc, error) {
 	return &doc, nil
 }
 
-// classify says how a run ended from its exit status. stopMemoryLine is whether stderr has the line of -stop-memory.
+// classify says how a run ended from its exit status. guarded is whether the ladder's wall-clock guard (timeout + wallGuard) ended the run. The text of rivus (stderr, the incomplete reasons) is cleaned of control characters before it goes into a reason.
 func classify(st *Stage, runErr error, out []byte, stderr string, guarded bool) error {
 	exit := func(c int) { st.ExitCode = &c }
 	if runErr == nil {
@@ -232,7 +233,7 @@ func classify(st *Stage, runErr error, out []byte, stderr string, guarded bool) 
 	exit(ee.ExitCode())
 	if ee.ExitCode() != 4 {
 		st.Status = StageFailed
-		st.Reason = fmt.Sprintf("rivus exited with code %d: %s", ee.ExitCode(), strings.TrimSpace(tail(stderr, 1000)))
+		st.Reason = fmt.Sprintf("rivus exited with code %d: %s", ee.ExitCode(), strings.TrimSpace(clean(tail(stderr, 1000))))
 		return errors.New(st.Reason)
 	}
 	doc, err := readStage(st, out)
@@ -249,9 +250,19 @@ func classify(st *Stage, runErr error, out []byte, stderr string, guarded bool) 
 		st.Reason = "STOPPED by -timeout: rivus stopped itself at the time limit and wrote what it had"
 	default:
 		st.Status = StageIncomplete
-		st.Reason = "rivus ended incomplete (exit code 4): " + strings.Join(doc.Summary.IncompleteReasons, ", ")
+		st.Reason = "rivus ended incomplete (exit code 4): " + clean(strings.Join(doc.Summary.IncompleteReasons, ", "))
 	}
 	return nil
+}
+
+// clean removes the control characters (other than newline and tab) of text that comes from a child process: a reason goes to the job summary and the log.
+func clean(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && r != '\t' && unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // runStage generates the input of the shape at size n and runs rivus on it with the limits.

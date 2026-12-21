@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 )
 
 func TestParseSizes(t *testing.T) {
@@ -77,7 +78,7 @@ echo "$@" > "$PWD/args"
 at() { case "$LADDER_FAKE" in $1=*) v=${LADDER_FAKE#$1=}; [ "$n" -ge "$v" ] ;; *) false ;; esac; }
 out() { echo '{"stats":{"duration_ms":5,"functions":9,"passes":2,"reanalyses":'$n',"summary_elems":'$((n*n))',"summary_steps":'$n',"budget_exhausted":0,"func_timeouts":0'"$1"',"summary_sizes":{"max":'$n'}},"summary":{"memory_peak_bytes":1048576,"incomplete_reasons":['"$2"']}}'; }
 if at kill; then kill -9 $$; fi
-if at fail; then echo boom >&2; exit 3; fi
+if at fail; then printf 'boom \033[31mred\033]0;title\007 end\n' >&2; exit 3; fi
 if at mem; then out ',"memory_stopped":true' '"memory"'; echo "rivus: stopped by -stop-memory" >&2; exit 4; fi
 if at time; then out ',"timed_out":true,"run_timeouts":2' '"timeout"'; exit 4; fi
 if at inc; then out '' '"pass_limit"'; exit 4; fi
@@ -183,6 +184,22 @@ func TestLadderFailureIsNotALimit(t *testing.T) {
 	}
 	if len(rep.Stages) != 2 || !strings.Contains(md, "FAILED") || !strings.Contains(md, "boom") {
 		t.Errorf("stages %d, markdown:\n%s", len(rep.Stages), md)
+	}
+}
+
+// The text of rivus goes to the job summary and the log: its control characters are removed where it comes in.
+func TestLadderReasonHasNoControlCharacters(t *testing.T) {
+	rep, _, md := runFakeLadder(t, "fail=20", "x1,x2")
+	reason := rep.Stages[len(rep.Stages)-1].Reason
+	for _, text := range []string{reason, md} {
+		for _, r := range text {
+			if r != '\n' && r != '\t' && unicode.IsControl(r) {
+				t.Fatalf("control character %q in %q", r, text)
+			}
+		}
+	}
+	if !strings.Contains(reason, "boom") {
+		t.Errorf("reason %q", reason)
 	}
 }
 
