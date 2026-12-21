@@ -33,6 +33,9 @@ func (s *state) outOfTime() bool {
 func (s *state) analyze() {
 	limit := time.Now().Add(s.funcTimeout())
 	timeLimit := degFuncTimeout
+	if !s.notAfter.IsZero() && s.notAfter.Before(limit) {
+		limit = s.notAfter // a second analysis of the same function spends what the first left, not a time of its own
+	}
 	if d := s.eng.deadline; !d.IsZero() && d.Before(limit) {
 		limit = d
 		timeLimit = degRunTimeout
@@ -46,7 +49,6 @@ func (s *state) analyze() {
 	s.seed()
 	s.seedSpec()
 	s.seedResults()
-	steps := 0
 	for iter := 0; iter < 50; iter++ {
 		s.changed = false
 		for _, b := range s.fn.Blocks {
@@ -54,12 +56,12 @@ func (s *state) analyze() {
 				continue // an arm that the constants given to the parameters cannot reach (funcspec_branch.go)
 			}
 			for _, in := range b.Instrs {
-				steps++
 				if s.adds > s.eng.opts.Budget {
 					s.exceeded, s.exceededBy = true, degBudget
 					return
 				}
-				if steps%64 == 0 && time.Now().After(limit) || s.timeUp {
+				// every instruction: one can cost seconds, so a look every few of them lets the clock run far past the limit
+				if s.timeUp || time.Now().After(limit) {
 					s.exceeded, s.exceededBy = true, timeLimit
 					return
 				}

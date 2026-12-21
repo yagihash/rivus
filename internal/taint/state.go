@@ -241,6 +241,9 @@ type state struct {
 	timeLimit uint8
 	timeUp    bool
 	clock     uint32
+	// notAfter, when not zero, is the time that this analysis must end by, whatever -func-timeout leaves it: the second
+	// analysis of a function (resultseed.go) takes the end of the first one's time
+	notAfter time.Time
 
 	// pstrong are the strong stores through a parameter's pointee, and dropSeed the places of the read being made that leave out
 	// the incoming symbolic element (strongparam.go)
@@ -402,6 +405,9 @@ func (s *state) add(l Loc, e Elem, w *why) {
 
 // addShared is add that keeps the walk of the chain of w in c (see guardsOfChainShared); c may be nil.
 func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
+	if s.outOfTime() {
+		return // the clock stopped this analysis: what is added now is not kept, and a loop that adds many cells ends fast
+	}
 	t := s.targetOf(l, e, true)
 	if t.numeric {
 		s.countNumericStop(l.Root.V, e)
