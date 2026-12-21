@@ -1,0 +1,591 @@
+# go-playground/validator v9 (gopkg.in/go-playground/validator.v9, and github.com/go-playground/validator at v9.x+incompatible:
+# the same source): the same rows as go-validator.yaml (v10) for the API that v9.31.0 has, over the two import paths.
+# The API of v9.31.0 is the API of v10.0.1 and GetTag, and the functions of the rows have the same bodies (fieldError.Value,
+# the methods of validate that FieldLevel and StructLevel give, the text of the errors: names and the tag). The decisions,
+# and what is missed, are at the head of go-validator.yaml. Left out: the rows of functions that v9 does not have
+# (FieldError.Error, ValidateMap and the Ctx form, RegisterStructValidationMapRules, VarWithKey and the Ctx form).
+#
+# Range: the latest patch of every v9 minor (v9.0.0 to v9.31.0) was read. RegisterValidation took the callValidationEvenIfNull
+# parameter in v9.30 (the function stays operand 1); the Ctx forms, StructFiltered and Translate came in v9.1 to v9.5, the
+# GetStructFieldOK2 / Advanced forms in v9.30, GetTag in v9.31: on older versions their rows do not match anything. Checked
+# with snippets on v9.31.0 (both paths) and on v9.0.0 but the 18 that use functions v9.0.0 does not have. The patches between
+# the minors were not read.
+ruleset: rivus/go/validator-v9@1
+pack:
+  name: validator-v9
+  lang: go
+  dependencies: [gopkg.in/go-playground/validator.v9, github.com/go-playground/validator]
+
+body_replaced_packages:
+  - package: gopkg.in/go-playground/validator.v9/...
+    reason: "the rows of this pack stand for validator v9.31.0; checked with snippets replaced without the rows and with them"
+  - package: github.com/go-playground/validator
+    reason: "the rows of this pack stand for validator v9.31.0; checked with snippets replaced without the rows and with them"
+
+verified_versions:
+  - package: gopkg.in/go-playground/validator.v9
+    versions: ">=9.0.0 <10.0.0"
+    checked_with: v9.31.0
+    checked: 2026-12-21
+  - package: github.com/go-playground/validator
+    versions: ">=9.0.0 <10.0.0"
+    checked_with: v9.31.0
+    checked: 2026-12-21
+
+sources:
+  # validator_instance.go RegisterValidation(tag string, fn Func, ...bool): Func is func(fl FieldLevel) bool
+  - kind: callback_param
+    symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterValidation
+    operand: 1
+    from: 0
+    to: 0
+    labels: [user_input]
+    origin: human
+    rationale: "fl holds the value under validation (fl.Field())"
+  # RegisterValidationCtx(tag string, fn FuncCtx, ...bool): FuncCtx is func(ctx context.Context, fl FieldLevel) bool
+  - kind: callback_param
+    symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterValidationCtx
+    operand: 1
+    from: 1
+    to: 1
+    labels: [user_input]
+    origin: human
+    rationale: "fl holds the value under validation (fl.Field())"
+  # RegisterStructValidation(fn StructLevelFunc, types ...any): StructLevelFunc is func(sl StructLevel)
+  - kind: callback_param
+    symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidation
+    operand: 0
+    from: 0
+    to: 0
+    labels: [user_input]
+    origin: human
+    rationale: "sl holds the struct under validation (sl.Current())"
+  # RegisterStructValidationCtx(fn StructLevelFuncCtx, types ...any): func(ctx context.Context, sl StructLevel)
+  - kind: callback_param
+    symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidationCtx
+    operand: 0
+    from: 1
+    to: 1
+    labels: [user_input]
+    origin: human
+    rationale: "sl holds the struct under validation (sl.Current())"
+  # RegisterCustomTypeFunc(fn CustomTypeFunc, types ...any): CustomTypeFunc is func(field reflect.Value) any
+  - kind: callback_param
+    symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterCustomTypeFunc
+    operand: 0
+    from: 0
+    to: 0
+    labels: [user_input]
+    origin: human
+    rationale: "field is the value of a field of a registered type, under validation"
+  # validator_instance.go RegisterValidation(tag string, fn Func, ...bool): Func is func(fl FieldLevel) bool
+  - kind: callback_param
+    symbol: (*github.com/go-playground/validator.Validate).RegisterValidation
+    operand: 1
+    from: 0
+    to: 0
+    labels: [user_input]
+    origin: human
+    rationale: "fl holds the value under validation (fl.Field())"
+  # RegisterValidationCtx(tag string, fn FuncCtx, ...bool): FuncCtx is func(ctx context.Context, fl FieldLevel) bool
+  - kind: callback_param
+    symbol: (*github.com/go-playground/validator.Validate).RegisterValidationCtx
+    operand: 1
+    from: 1
+    to: 1
+    labels: [user_input]
+    origin: human
+    rationale: "fl holds the value under validation (fl.Field())"
+  # RegisterStructValidation(fn StructLevelFunc, types ...any): StructLevelFunc is func(sl StructLevel)
+  - kind: callback_param
+    symbol: (*github.com/go-playground/validator.Validate).RegisterStructValidation
+    operand: 0
+    from: 0
+    to: 0
+    labels: [user_input]
+    origin: human
+    rationale: "sl holds the struct under validation (sl.Current())"
+  # RegisterStructValidationCtx(fn StructLevelFuncCtx, types ...any): func(ctx context.Context, sl StructLevel)
+  - kind: callback_param
+    symbol: (*github.com/go-playground/validator.Validate).RegisterStructValidationCtx
+    operand: 0
+    from: 1
+    to: 1
+    labels: [user_input]
+    origin: human
+    rationale: "sl holds the struct under validation (sl.Current())"
+  # RegisterCustomTypeFunc(fn CustomTypeFunc, types ...any): CustomTypeFunc is func(field reflect.Value) any
+  - kind: callback_param
+    symbol: (*github.com/go-playground/validator.Validate).RegisterCustomTypeFunc
+    operand: 0
+    from: 0
+    to: 0
+    labels: [user_input]
+    origin: human
+    rationale: "field is the value of a field of a registered type, under validation"
+
+propagators:
+  - symbol: gopkg.in/go-playground/validator.v9.New
+    pure: true
+    origin: human
+    rationale: "a new validator: holds nothing of the program's values"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).Struct
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error: err.Error() would reach (error).Error, which carries the receiver, though the text is the names written by the program. Not carried, so FieldError.Value is not either (see the head)"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).Var
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error: err.Error() would reach (error).Error, which carries the receiver, though the text is the names written by the program. Not carried, so FieldError.Value is not either (see the head)"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldError).Value
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the value of the field that failed"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldError).Field
+    pure: true
+    origin: human
+    rationale: "the name of the field (written by the program). Under dive over a map the key of the map is in it (validator.go traverseField): not carried (see the head)"
+  - symbol: (gopkg.in/go-playground/validator.v9.ValidationErrors).Error
+    pure: true
+    origin: human
+    rationale: "the Error of each FieldError, one a line: not carried, as FieldError.Error"
+
+  # The forms of Struct and Var (validator_instance.go): the same error, so pure as Struct and Var.
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).StructCtx
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).StructPartial
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).StructPartialCtx
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).StructExcept
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).StructExceptCtx
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).VarCtx
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).VarWithValue
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).VarWithValueCtx
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  # StructFiltered calls fn with the namespace of each field (the names of the program, validator.go), to leave it out.
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).StructFiltered
+    pure: true
+    calls: [{fn: arg1, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "as Struct; fn is called with the namespaces (written by the program, nothing of the values)"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).StructFilteredCtx
+    pure: true
+    calls: [{fn: arg2, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "as StructFiltered"
+  # The other methods of FieldError (errors.go): the tag, its parameter, the names, the kind and the type of the field, all
+  # from the program (the struct and its tags). Translate makes the text of a translation of them.
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldError).Tag
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldError).ActualTag
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldError).Param
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldError).Namespace
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldError).StructNamespace
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldError).StructField
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldError).Kind
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldError).Type
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldError).Translate
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (gopkg.in/go-playground/validator.v9.ValidationErrors).Translate
+    pure: true
+    origin: human
+    rationale: "the translations of the errors, keyed by namespace: as FieldError.Translate"
+  - symbol: (*gopkg.in/go-playground/validator.v9.InvalidValidationError).Error
+    pure: true
+    origin: human
+    rationale: "the name of the type given (errors.go): written by the program"
+  # Setters of the validator: they keep a name or tags of the program.
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).SetTagName
+    pure: true
+    origin: human
+    rationale: "keeps the names or tags given in the validator; what it validates does not come from them"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterAlias
+    pure: true
+    origin: human
+    rationale: "keeps the names or tags given in the validator; what it validates does not come from them"
+
+  # Registering keeps the function in the validator; its parameters are the sources of go-validator.yaml.
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterValidation
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterValidationCtx
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidation
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidationCtx
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterCustomTypeFunc
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterTagNameFunc
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  - symbol: (*gopkg.in/go-playground/validator.v9.Validate).RegisterTranslation
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  # FieldLevel and StructLevel (field_level.go, struct_level.go; implemented by the unexported validate): what a
+  # registered function reads of the value under validation.
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldLevel).Top
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a part of the value under validation"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldLevel).Parent
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a part of the value under validation"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldLevel).Field
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a part of the value under validation"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldLevel).GetStructFieldOK
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a part of the value under validation"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldLevel).GetStructFieldOK2
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a part of the value under validation"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldLevel).GetStructFieldOKAdvanced
+    flows: [{from: recv, to: result0}, {from: arg0, to: result0}]
+    origin: human
+    rationale: "a part of the value given, or of the value under validation"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldLevel).GetStructFieldOKAdvanced2
+    flows: [{from: recv, to: result0}, {from: arg0, to: result0}]
+    origin: human
+    rationale: "a part of the value given, or of the value under validation"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldLevel).ExtractType
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the value given, under its pointers and interfaces"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldLevel).FieldName
+    pure: true
+    origin: human
+    rationale: "a name or a tag, written by the program; under dive over a map a name holds the key (as FieldError.Field)"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldLevel).StructFieldName
+    pure: true
+    origin: human
+    rationale: "a name or a tag, written by the program; under dive over a map a name holds the key (as FieldError.Field)"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldLevel).Param
+    pure: true
+    origin: human
+    rationale: "a name or a tag, written by the program; under dive over a map a name holds the key (as FieldError.Field)"
+  - symbol: (gopkg.in/go-playground/validator.v9.FieldLevel).GetTag
+    pure: true
+    origin: human
+    rationale: "a name or a tag, written by the program; under dive over a map a name holds the key (as FieldError.Field)"
+  - symbol: (gopkg.in/go-playground/validator.v9.StructLevel).Top
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the struct under validation, or a struct that holds it"
+  - symbol: (gopkg.in/go-playground/validator.v9.StructLevel).Parent
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the struct under validation, or a struct that holds it"
+  - symbol: (gopkg.in/go-playground/validator.v9.StructLevel).Current
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the struct under validation, or a struct that holds it"
+  - symbol: (gopkg.in/go-playground/validator.v9.StructLevel).ExtractType
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the value given, under its pointers and interfaces"
+  - symbol: (gopkg.in/go-playground/validator.v9.StructLevel).Validator
+    pure: true
+    origin: human
+    rationale: "the validator"
+  - symbol: (gopkg.in/go-playground/validator.v9.StructLevel).ReportError
+    pure: true
+    origin: human
+    rationale: "adds an error to the result of Struct, which is pure"
+  - symbol: (gopkg.in/go-playground/validator.v9.StructLevel).ReportValidationErrors
+    pure: true
+    origin: human
+    rationale: "adds an error to the result of Struct, which is pure"
+  - symbol: github.com/go-playground/validator.New
+    pure: true
+    origin: human
+    rationale: "a new validator: holds nothing of the program's values"
+  - symbol: (*github.com/go-playground/validator.Validate).Struct
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error: err.Error() would reach (error).Error, which carries the receiver, though the text is the names written by the program. Not carried, so FieldError.Value is not either (see the head)"
+  - symbol: (*github.com/go-playground/validator.Validate).Var
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error: err.Error() would reach (error).Error, which carries the receiver, though the text is the names written by the program. Not carried, so FieldError.Value is not either (see the head)"
+  - symbol: (github.com/go-playground/validator.FieldError).Value
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the value of the field that failed"
+  - symbol: (github.com/go-playground/validator.FieldError).Field
+    pure: true
+    origin: human
+    rationale: "the name of the field (written by the program). Under dive over a map the key of the map is in it (validator.go traverseField): not carried (see the head)"
+  - symbol: (github.com/go-playground/validator.ValidationErrors).Error
+    pure: true
+    origin: human
+    rationale: "the Error of each FieldError, one a line: not carried, as FieldError.Error"
+
+  # The forms of Struct and Var (validator_instance.go): the same error, so pure as Struct and Var.
+  - symbol: (*github.com/go-playground/validator.Validate).StructCtx
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*github.com/go-playground/validator.Validate).StructPartial
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*github.com/go-playground/validator.Validate).StructPartialCtx
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*github.com/go-playground/validator.Validate).StructExcept
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*github.com/go-playground/validator.Validate).StructExceptCtx
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*github.com/go-playground/validator.Validate).VarCtx
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*github.com/go-playground/validator.Validate).VarWithValue
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  - symbol: (*github.com/go-playground/validator.Validate).VarWithValueCtx
+    pure: true
+    origin: human
+    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+  # StructFiltered calls fn with the namespace of each field (the names of the program, validator.go), to leave it out.
+  - symbol: (*github.com/go-playground/validator.Validate).StructFiltered
+    pure: true
+    calls: [{fn: arg1, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "as Struct; fn is called with the namespaces (written by the program, nothing of the values)"
+  - symbol: (*github.com/go-playground/validator.Validate).StructFilteredCtx
+    pure: true
+    calls: [{fn: arg2, params: 1, with: [{param: 0, from: none}]}]
+    origin: human
+    rationale: "as StructFiltered"
+  # The other methods of FieldError (errors.go): the tag, its parameter, the names, the kind and the type of the field, all
+  # from the program (the struct and its tags). Translate makes the text of a translation of them.
+  - symbol: (github.com/go-playground/validator.FieldError).Tag
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (github.com/go-playground/validator.FieldError).ActualTag
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (github.com/go-playground/validator.FieldError).Param
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (github.com/go-playground/validator.FieldError).Namespace
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (github.com/go-playground/validator.FieldError).StructNamespace
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (github.com/go-playground/validator.FieldError).StructField
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (github.com/go-playground/validator.FieldError).Kind
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (github.com/go-playground/validator.FieldError).Type
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (github.com/go-playground/validator.FieldError).Translate
+    pure: true
+    origin: human
+    rationale: "from the struct and its tags, written by the program; under dive over a map the namespaces hold the key (as Field)"
+  - symbol: (github.com/go-playground/validator.ValidationErrors).Translate
+    pure: true
+    origin: human
+    rationale: "the translations of the errors, keyed by namespace: as FieldError.Translate"
+  - symbol: (*github.com/go-playground/validator.InvalidValidationError).Error
+    pure: true
+    origin: human
+    rationale: "the name of the type given (errors.go): written by the program"
+  # Setters of the validator: they keep a name or tags of the program.
+  - symbol: (*github.com/go-playground/validator.Validate).SetTagName
+    pure: true
+    origin: human
+    rationale: "keeps the names or tags given in the validator; what it validates does not come from them"
+  - symbol: (*github.com/go-playground/validator.Validate).RegisterAlias
+    pure: true
+    origin: human
+    rationale: "keeps the names or tags given in the validator; what it validates does not come from them"
+
+  # Registering keeps the function in the validator; its parameters are the sources of go-validator.yaml.
+  - symbol: (*github.com/go-playground/validator.Validate).RegisterValidation
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  - symbol: (*github.com/go-playground/validator.Validate).RegisterValidationCtx
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  - symbol: (*github.com/go-playground/validator.Validate).RegisterStructValidation
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  - symbol: (*github.com/go-playground/validator.Validate).RegisterStructValidationCtx
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  - symbol: (*github.com/go-playground/validator.Validate).RegisterCustomTypeFunc
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  - symbol: (*github.com/go-playground/validator.Validate).RegisterTagNameFunc
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  - symbol: (*github.com/go-playground/validator.Validate).RegisterTranslation
+    pure: true
+    origin: human
+    rationale: "keeps what is given in the validator; returns an error that names the tag at most"
+  # FieldLevel and StructLevel (field_level.go, struct_level.go; implemented by the unexported validate): what a
+  # registered function reads of the value under validation.
+  - symbol: (github.com/go-playground/validator.FieldLevel).Top
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a part of the value under validation"
+  - symbol: (github.com/go-playground/validator.FieldLevel).Parent
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a part of the value under validation"
+  - symbol: (github.com/go-playground/validator.FieldLevel).Field
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a part of the value under validation"
+  - symbol: (github.com/go-playground/validator.FieldLevel).GetStructFieldOK
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a part of the value under validation"
+  - symbol: (github.com/go-playground/validator.FieldLevel).GetStructFieldOK2
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "a part of the value under validation"
+  - symbol: (github.com/go-playground/validator.FieldLevel).GetStructFieldOKAdvanced
+    flows: [{from: recv, to: result0}, {from: arg0, to: result0}]
+    origin: human
+    rationale: "a part of the value given, or of the value under validation"
+  - symbol: (github.com/go-playground/validator.FieldLevel).GetStructFieldOKAdvanced2
+    flows: [{from: recv, to: result0}, {from: arg0, to: result0}]
+    origin: human
+    rationale: "a part of the value given, or of the value under validation"
+  - symbol: (github.com/go-playground/validator.FieldLevel).ExtractType
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the value given, under its pointers and interfaces"
+  - symbol: (github.com/go-playground/validator.FieldLevel).FieldName
+    pure: true
+    origin: human
+    rationale: "a name or a tag, written by the program; under dive over a map a name holds the key (as FieldError.Field)"
+  - symbol: (github.com/go-playground/validator.FieldLevel).StructFieldName
+    pure: true
+    origin: human
+    rationale: "a name or a tag, written by the program; under dive over a map a name holds the key (as FieldError.Field)"
+  - symbol: (github.com/go-playground/validator.FieldLevel).Param
+    pure: true
+    origin: human
+    rationale: "a name or a tag, written by the program; under dive over a map a name holds the key (as FieldError.Field)"
+  - symbol: (github.com/go-playground/validator.FieldLevel).GetTag
+    pure: true
+    origin: human
+    rationale: "a name or a tag, written by the program; under dive over a map a name holds the key (as FieldError.Field)"
+  - symbol: (github.com/go-playground/validator.StructLevel).Top
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the struct under validation, or a struct that holds it"
+  - symbol: (github.com/go-playground/validator.StructLevel).Parent
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the struct under validation, or a struct that holds it"
+  - symbol: (github.com/go-playground/validator.StructLevel).Current
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the struct under validation, or a struct that holds it"
+  - symbol: (github.com/go-playground/validator.StructLevel).ExtractType
+    flows: [{from: arg0, to: result0}]
+    origin: human
+    rationale: "the value given, under its pointers and interfaces"
+  - symbol: (github.com/go-playground/validator.StructLevel).Validator
+    pure: true
+    origin: human
+    rationale: "the validator"
+  - symbol: (github.com/go-playground/validator.StructLevel).ReportError
+    pure: true
+    origin: human
+    rationale: "adds an error to the result of Struct, which is pure"
+  - symbol: (github.com/go-playground/validator.StructLevel).ReportValidationErrors
+    pure: true
+    origin: human
+    rationale: "adds an error to the result of Struct, which is pure"

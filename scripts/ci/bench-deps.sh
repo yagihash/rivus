@@ -9,6 +9,9 @@
 source "$(dirname "$0")/lib.sh"
 out=${1:-bench-out/deps}
 record_only=" gin "
+# The packs that a program runs without: the watch of validator reads the dependency's body (the budget it takes), which the pack
+# of validator replaces; "<program>-pack" below is the same program with the pack, recorded and never judged.
+without_pack() { case "$1" in validator) echo "-rules-exclude builtin:go/validator" ;; esac; }
 baseline=${BENCH_DEPS_BASELINE:-scripts/bench/deps.json}
 rivus=${RIVUS:-$ROOT/rivus}
 command -v jq >/dev/null || die "jq is not installed"
@@ -31,7 +34,8 @@ for dir in "$ROOT"/testdata/go-deps/*/; do
   echo "::group::deps $name" >&2
   (cd "$dir" && go mod download) || die "go mod download failed in $dir"
   rc=0
-  (cd "$dir" && "$rivus" analyze -detail summary ./...) >"$json" 2>"$out/$name.err" || rc=$?
+  # shellcheck disable=SC2046
+  (cd "$dir" && "$rivus" analyze -detail summary $(without_pack "$name") ./...) >"$json" 2>"$out/$name.err" || rc=$?
   tail -n 5 "$out/$name.err" >&2
   echo "::endgroup::" >&2
   case "$rc" in 0 | 4) ;; *) die "$name: rivus analyze exited $rc (see the log above)" ;; esac
@@ -57,6 +61,15 @@ for dir in "$ROOT"/testdata/go-deps/*/; do
     "$(jq -r .adds_total <<<"$stats")" "$fn" "$(jq -r .duration_ms <<<"$stats")" "$verdict" >>"$out/summary.md"
   n=$((n + 1))
 done
+# the program of the pack's own: measured with the pack it ships with, shown in the summary, not judged
+if [ -d "$ROOT/testdata/go-deps/validator" ]; then
+  rc=0
+  (cd "$ROOT/testdata/go-deps/validator" && "$rivus" analyze -detail summary ./...) >"$out/validator-pack.json" 2>"$out/validator-pack.err" || rc=$?
+  case "$rc" in 0 | 4) ;; *) die "validator-pack: rivus analyze exited $rc" ;; esac
+  stats=$(jq -c '.stats | {budget_exhausted, func_timeouts, adds_max_single_run, adds_total, functions, duration_ms}' "$out/validator-pack.json") || die "validator-pack: no stats in the output"
+  printf '| %s | %s | %s | %s | %s | %s | %s | %s | %s |\n' "validator-pack" "$rc" "$(jq -r '.budget_exhausted // 0' <<<"$stats")" "$(jq -r '.func_timeouts // 0' <<<"$stats")" \
+    "$(jq -r .adds_max_single_run <<<"$stats")" "$(jq -r .adds_total <<<"$stats")" "$(jq -r '.functions // 0' <<<"$stats")" "$(jq -r .duration_ms <<<"$stats")" "recorded, not judged (with the pack)" >>"$out/summary.md"
+fi
 need_nonzero "programs measured" "$n"
 cat "$out/summary.md" >&2
 [ "$status" -eq 0 ] || die "a program reached a work limit more than the record allows (see $out/summary.md)"
