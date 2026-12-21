@@ -479,6 +479,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if to.Cell != "" {
 				dsts = suffix(dsts, to.Cell) // a cell of the result (`result[]`: the values of the map that is returned)
 			}
+			if to.Part != "" {
+				dsts = suffix(dsts, model.PartStep(to.Part)) // a named part (`result[].value`)
+			}
 			if pairsToMap {
 				dsts = append(suffix(dsts, "[]"), suffix(dsts, "[k]")...)
 			}
@@ -505,6 +508,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					} else {
 						here = suffix(here, toCell)
 					}
+				}
+				if to.Part != "" {
+					here = suffix(here, model.PartStep(to.Part)) // a named part of the position (`recv.value`)
 				}
 				dsts = append(dsts, here...)
 				// a variadic destination: the pointers that were stored in the slice the call was given

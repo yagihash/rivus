@@ -372,6 +372,34 @@ type Selector struct {
 	// Field is a field of the result that a destination writes to (`result.0`, `result.Some.0.1`: model_field.go): the steps below the
 	// result joined with "/". Empty: the whole result.
 	Field string
+	// Part is a named part of the position (`recv.value`, `result.value`, `result[].value`): a step `#<name>` of its own below
+	// the value, as the content step is, so what is written to it is held apart from the value as a whole (a validator's
+	// error holds the value but does not print it). A destination names it for every position; a source (`from: recv.value`)
+	// only for recv or argN. Empty: no part.
+	Part string
+}
+
+// PartStep is the step of the part that a model names, in an access path.
+func PartStep(name string) string { return "#" + name }
+
+// splitPart splits `base.<name>` where name is the name of a part: an identifier that is no keyword of a model's
+// position (`content`, a variant of an Option or a Result). ok is false for every other text, which the parsers read as before.
+func splitPart(s string) (base, name string, ok bool) {
+	i := strings.LastIndexByte(s, '.')
+	if i < 0 {
+		return "", "", false
+	}
+	name = s[i+1:]
+	if name == "" || name == "content" || variantFields[name] {
+		return "", "", false
+	}
+	for k, r := range name {
+		letter := r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
+		if !letter && (k == 0 || r < '0' || r > '9') {
+			return "", "", false
+		}
+	}
+	return s[:i], name, true
 }
 
 // ContentSuffix is how a model names the content step of a destination, and ContentStep is the step it
@@ -387,6 +415,19 @@ const (
 // (`resultN` too), a cell of a collection that the flow writes to (Selector.Cell). A result's cell is what a function that
 // copies a map gives back: the values of its argument as the values of the result, the keys as the keys.
 func ParseDest(s string) (Selector, error) {
+	if base, name, ok := splitPart(s); ok {
+		sel, err := parseDestWhole(base)
+		if err != nil || sel.All || sel.Content || sel.Field != "" || sel.Part != "" || sel.KeyArg != 0 {
+			return Selector{}, fmt.Errorf("invalid destination %q (a part `.%s` goes with recv, argN, result or result[] only)", s, name)
+		}
+		sel.Part = name
+		return sel, nil
+	}
+	return parseDestWhole(s)
+}
+
+// parseDestWhole is ParseDest for a destination that names no part.
+func parseDestWhole(s string) (Selector, error) {
 	if sel, ok, err := parseResultField(s); ok {
 		return sel, err
 	}
@@ -418,6 +459,14 @@ func ParseDest(s string) (Selector, error) {
 // collection (Selector.Cell). Only the `from` of a flow that is not an alias reads a cell; every other place that names a
 // position (`calls:`, a destination) takes ParseSelector, which refuses one.
 func ParseSource(s string) (Selector, error) {
+	if base, name, ok := splitPart(s); ok {
+		sel, err := ParseSelector(base)
+		if err != nil || sel.Kind == SelResult || sel.All {
+			return Selector{}, fmt.Errorf("invalid selector %q (a part `.%s` is for recv or argN)", s, name)
+		}
+		sel.Part = name
+		return sel, nil
+	}
 	if sel, ok, err := parseKeyedCell(s); ok {
 		return sel, err
 	}

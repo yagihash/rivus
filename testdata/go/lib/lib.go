@@ -168,3 +168,14 @@ func PutCellMapPtr(m *map[string]string, v string) {}
 // CellView is a view of the cells of the slice it is given (a model with `alias` from `arg0[]`): the result is the same storage as
 // the cells, not as the slice (testdata/go/cases/aliascellslice).
 func CellView(s []string) []string { return s }
+
+// PartErr holds a value that it does not print: a model writes it as the part `value` (a model with `to: arg0.value`,
+// `to: result.value`), and only Value reads that part (`from: recv.value`).
+type PartErr struct{}
+
+func SetPart(e *PartErr, v string) {}
+func MakePart(v string) PartErr    { return PartErr{} }
+func MakeParts(v string) []PartErr { return nil }
+func (PartErr) Value() string      { return "" }
+func (PartErr) Text() string       { return "" }
+func (*PartErr) PtrValue() string  { return "" }
