@@ -175,6 +175,10 @@ type Engine struct {
 	projectOnce  sync.Once
 	projectUnits map[string]bool
 	methodsOnce  sync.Once
+	// typeInfoOnce makes typeInfo and hasSubtype (summary_fold.go): the types of the program by ID, and the types some type extends.
+	typeInfoOnce sync.Once
+	typeInfo     map[string]*ir.TypeInfo
+	hasSubtype   map[string]bool
 	// typeClasses: the class of each type that a value of the program has (gocopied.go)
 	typeClassOnce sync.Once
 	typeClasses   map[ir.TypeID]ir.TypeClass

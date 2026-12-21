@@ -231,6 +231,8 @@ func (s *state) summarize() *Summary {
 		}
 	}
 
+	sum.Outputs = s.foldKeepShape(sum.Outputs)
+
 	keys := make([]sinkKey, 0, len(s.sinkReaches))
 	for k := range s.sinkReaches {
 		keys = append(keys, k)

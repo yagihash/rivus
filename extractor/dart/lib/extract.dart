@@ -1208,6 +1208,9 @@ class _Lower extends RecursiveAstVisitor<void> {
     scan._stack.add(node);
     node.accept(scan);
     final f = FnLower(prog, unit, out, cells: scan.captured, assigned: scan.assigned);
+    // the declared type of the value given back: a constructor gives back the object that it makes
+    final result = constructorOf?.thisType ?? el.returnType;
+    if (result is! VoidType) out.results.add(typeId(result));
 
     final params = <(Object, String, DartType?)>[];
     if (thisType != null) params.add((thisKey, 'this', thisType));
