@@ -475,9 +475,7 @@ func (o *analyzeOpts) extractInto(lang string, w io.Writer) ([]byte, error) {
 		if err == nil && w == nil {
 			_, err = keep.Write(out)
 		}
-		if err = keep.close(err); err != nil {
-			return nil, err
-		}
+		err = keep.close(err)
 	}
 	o.extractMetrics.add(time.Since(t0), int64(len(out))+cw.count())
 	return out, err
