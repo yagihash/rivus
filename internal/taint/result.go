@@ -184,7 +184,23 @@ type Suppression struct {
 	Labels  []string `json:"labels"`
 	Origins []string `json:"origins"`
 
-	pos ir.Pos
+	pos    ir.Pos
+	listed bool // a row of Result.Suppressions; every record counts in Result.ModelStops
+}
+
+// ModelStop counts the places where one model took a label off the data that reached it: the same fact as a
+// Suppression, one row for each model, so that a run in which sanitizers or pure models left no finding still shows
+// where they did. Sites is the number of calls (a call is counted once however many labels it dropped); Labels and
+// Origins are what was dropped and the source sites it came from. Whether the data would have reached a sink
+// without the model is not known here: a run with -deterministic-only (models decided by an LLM left out) or
+// without the model's row says so.
+type ModelStop struct {
+	Symbol  string   `json:"symbol"`
+	Role    string   `json:"role"`
+	Origin  string   `json:"origin"`
+	Sites   int      `json:"sites"`
+	Labels  []string `json:"labels"`
+	Origins []string `json:"origins"`
 }
 
 // Step is one hop of a taint path.

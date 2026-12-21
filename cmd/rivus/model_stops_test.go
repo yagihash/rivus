@@ -1,0 +1,79 @@
+package main
+
+import (
+	"encoding/json"
+	"reflect"
+	"testing"
+
+	"github.com/yagihash/rivus/internal/report"
+)
+
+const modelStopsSanitizeMain = `package main
+
+import "example.com/tmp/lib"
+
+func F() {
+	a := lib.Source()
+	lib.Sink(lib.Sanitize(a))
+	lib.Sink(lib.Sanitize(a))
+}
+`
+
+// A sanitizer of a rule file that a person wrote removes the only flow: no finding is left, and
+// summary.model_stops still says where, how many times and for which labels.
+func TestModelStopsShowsASanitizerThatLeftNoFinding(t *testing.T) {
+	t.Parallel()
+	w := newWorkspace(t)
+	w.write("main/main.go", modelStopsSanitizeMain)
+	var rep report.Report
+	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Findings) != 0 {
+		t.Fatalf("the sanitizer removes the flow: %d findings", len(rep.Findings))
+	}
+	if len(rep.Suppressions) != 0 {
+		t.Errorf("only models decided by an LLM are suppressions: %+v", rep.Suppressions)
+	}
+	got := rep.Summary.ModelStops
+	if len(got) != 1 {
+		t.Fatalf("model_stops = %+v", got)
+	}
+	s := got[0]
+	if s.Symbol != "example.com/tmp/lib.Sanitize" || s.Role != "sanitizer" || s.Origin == "" || s.Sites != 2 ||
+		!reflect.DeepEqual(s.Labels, []string{"user_input"}) || len(s.Origins) != 1 {
+		t.Errorf("model_stops[0] = %+v", s)
+	}
+}
+
+// A pure model of a rule file that a person wrote removes the flow of the result.
+func TestModelStopsShowsAPureModelThatLeftNoFinding(t *testing.T) {
+	t.Parallel()
+	rep, _ := runCut(t, "\nfunc Cut(s, t string) string { return s }\n", `
+propagators:
+  - symbol: example.com/tmp/lib.Cut
+    pure: true
+    origin: human
+`, wsCutMain)
+	if len(rep.Findings) != 0 {
+		t.Fatalf("the model cuts the flow: %d findings", len(rep.Findings))
+	}
+	got := rep.Summary.ModelStops
+	if len(got) != 1 || got[0].Symbol != "example.com/tmp/lib.Cut" || got[0].Role != "propagator" ||
+		got[0].Origin != "human" || got[0].Sites != 1 || !reflect.DeepEqual(got[0].Labels, []string{"user_input"}) {
+		t.Errorf("model_stops = %+v", got)
+	}
+}
+
+// Nothing is removed: the field is absent, and the finding stays.
+func TestModelStopsAbsentWithoutAStop(t *testing.T) {
+	t.Parallel()
+	w := newWorkspace(t)
+	var rep report.Report
+	if err := json.Unmarshal(w.run("analyze", "-rules", "rules.yaml", "./main"), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Findings) != 1 || len(rep.Summary.ModelStops) != 0 {
+		t.Errorf("findings=%d model_stops=%+v", len(rep.Findings), rep.Summary.ModelStops)
+	}
+}

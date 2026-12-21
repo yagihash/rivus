@@ -158,7 +158,10 @@ type Result struct {
 	// Suppressions are the places where a model decided by an LLM removed
 	// taint.
 	Suppressions []*Suppression `json:"suppressions,omitempty"`
-	Stats        Stats          `json:"stats"`
+	// ModelStops is where models of any origin (a built-in sanitizer included, a built-in pure model not) removed taint, counted for each model
+	// (summary.model_stops). Not in the output of the engine: the report makes it.
+	ModelStops []ModelStop `json:"-"`
+	Stats      Stats       `json:"stats"`
 	// NumericStops is, for each function where a value that would carry taint was dropped because it is a number or a
 	// bool, how many times (summary.numeric_stops). Not in the output of the engine: the report makes it.
 	NumericStops []NumericStopCount `json:"-"`

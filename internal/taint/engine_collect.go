@@ -17,6 +17,7 @@ func (e *Engine) collect(st Stats) *Result {
 	sort.Slice(fnList, func(i, j int) bool { return fnList[i].ID < fnList[j].ID })
 
 	seenU := map[string]bool{}
+	stops := modelStopCounts{}
 	charNotes := map[string]*Uncertainty{} // char_read_in_callee: one for each (caller, callee)
 	fvNotes := map[string]*fvNote{}        // func_value_into_dependency: one for each callee (funccells.go)
 	for _, fn := range fnList {
@@ -57,7 +58,10 @@ func (e *Engine) collect(st Stats) *Result {
 		for _, sp := range s.suppressions {
 			sp.Position = position(sp.pos)
 			sp.Snippet = e.texts.Snippet(sp.pos)
-			res.Suppressions = append(res.Suppressions, sp)
+			if sp.listed {
+				res.Suppressions = append(res.Suppressions, sp)
+			}
+			stops.add(sp)
 		}
 		for _, u := range s.uncertain {
 			if isCharStopNote(u) {
@@ -230,6 +234,7 @@ func (e *Engine) collect(st Stats) *Result {
 	})
 
 	e.suppressions = res.Suppressions
+	res.ModelStops = stops.list()
 	keys := make([]findingKey, 0, len(merged))
 	for k := range merged {
 		keys = append(keys, k)
