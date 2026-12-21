@@ -1,61 +1,61 @@
-# ルール: 独自の source と sink
+# Rules: your own sources and sinks
 
-rivus は、標準ライブラリと一部のライブラリのルールを組み込みで持つ。プロジェクト独自の入口(リクエストを包む関数)、独自の sink、使っているフレームワークのモデルは、プロジェクトが書く。
+rivus has the rules of the standard library and of some libraries built in. A project writes its own entry points (functions that wrap a request), its own sinks, and the models of the frameworks it uses.
 
-## 差し込み方
+## How to put them in
 
-- `<解析するディレクトリ>/.rivus/rules/*.yaml`: フラグなしで読まれる(名前順。読んだ名前は標準エラーに出る。シンボリックリンクと通常でないファイルは断られる)。
-- `-rules file.yaml`: 足す(繰り返せる)。
-- `-rules builtin:名前`: rivus が同梱する pack(1 つのライブラリのモデル)を、プログラムが使っていなくても入れる(`builtin:go/gin` のように言語をつけると 1 つに絞れる)。`-rules-exclude builtin:名前`: 自動で入る pack を外す。
-- `-no-project-rules`: `.rivus/rules/` を読まない。`-no-builtin-rules`: 組み込みを読まない(pack の自動も止まる。ただし `-rules builtin:名前` で明示した pack は入る)。`-no-builtin-sources-sinks`: 組み込みの source と sink だけを外す(自分の source と sink だけで試すとき。ほかの節は読まれる)。
-- `-deterministic-only`: LLM が決めたルール(`origin: llm`)を使わない。
-- 読んだルールの一覧は、出力の `rules`。1 ファイルは 1 つの YAML 文書で、知らない欄はエラーになる。
+- `<the analysed directory>/.rivus/rules/*.yaml`: read with no flag (in name order; the names read are printed on standard error; symbolic links and files that are not regular are refused).
+- `-rules file.yaml`: adds one (it can be repeated).
+- `-rules builtin:name`: puts in a pack that rivus bundles (the model of one library) even when the program does not use it (with the language, as in `builtin:go/gin`, it narrows to one). `-rules-exclude builtin:name`: takes off a pack that comes in by itself.
+- `-no-project-rules`: do not read `.rivus/rules/`. `-no-builtin-rules`: do not read the built-in rules (the automatic packs stop too; a pack named with `-rules builtin:name` still comes in). `-no-builtin-sources-sinks`: take off only the built-in sources and sinks (to try with your own sources and sinks alone; the other sections are read).
+- `-deterministic-only`: do not use the rules that an LLM decided (`origin: llm`).
+- The list of the rules read is `rules` of the output. One file is one YAML document, and a field it does not know is an error.
 
-何が当たるかは、解析の前に `rivus sites -rules file.yaml ./...` で確かめる(速い)。
+Before analysing, check what matches with `rivus sites -rules file.yaml ./...` (fast).
 
 ```sh example
 rivus sites -rules rules.yaml ./cases/hello
 ```
 
-## 同梱の pack
+## Bundled packs
 
-pack は、1 つのライブラリのモデル(source・sink・propagator など)を rules と同じ形で持つ。標準ライブラリと値をそのまま運ぶモデルは組み込みで、ライブラリ固有のものは pack になる。
+A pack holds the model of one library (sources, sinks, propagators and so on) in the same form as rules. The standard library and the models that carry a value as it is are built in, and what is specific to a library is a pack.
 
-足す基準: よく使われる汎用の Web フレームワークと DB のドライバなど、多くのプロジェクトが依存するライブラリ。実コードで試すたびに pack を増やさない。そのプロジェクトだけのライブラリや入口は、`.rivus/rules/` に書く。
+What to add: libraries that many projects depend on, such as widely used general web frameworks and database drivers. Do not add a pack each time you try real code. A library or an entry point of that project alone goes in `.rivus/rules/`.
 
-使い方:
+How to use:
 
-- 自動: 読んだプログラムがライブラリを使っていれば、その pack が入る。使うとは、プロジェクトのコードか、本体を読んだ依存のコードが、そのライブラリの関数を呼ぶ・型を持つ・(空白 import のドライバなら)関数がプログラムにあること。間接の依存(フレームワーク経由のテンプレートエンジンや SQL ドライバ)も、フレームワークの本体を読んでいれば入る。go.work や下の階層の go.mod も同じ。manifest(go.mod、pubspec.yaml、Cargo.toml)は見ない。宣言だけで使っていないライブラリの pack は入らない(入れても何にも当たらない)。依存の本体を読まない設定(`-no-deps`、`-dep-depth`、`-body-replaced`)では、読まなかった本体の中の呼び出しは見えないので、その先のライブラリの pack は入らない。版は go のビルド、pubspec.lock、Cargo.lock から(ネットワークには出ない)。フラグは要らない。
-- 外す: `-rules-exclude builtin:名前`(繰り返せる)。全部の自動を止めるのは `-no-builtin-rules`。
-- 明示で入れる: `-rules builtin:名前`。プログラムが使っていなくても入る。`-no-builtin-rules` と一緒でも入る。
-- 読む場所: 出力の `summary.packs`(`references/output.md`)。`loaded` の `how` は `auto` か `explicit`。`outside_verified_versions` が `true` なら、使っている版が pack の確かめた範囲の外で、入ってはいるが rows が合うかは確かめられていない。`excluded` は外した pack。`not_loaded` は、プロジェクトが名前を挙げているライブラリの pack が入らなかった理由(`no_use_in_program`、`beyond_read_depth`、`excluded`)で、`beyond_read_depth` は読まなかった本体の先で使われているかもしれない印(`-no-deps` や `-dep-depth` を外すと確かめられる)。`loaded` の `used_in` は、使い手がプロジェクト(`project`)か依存(`dependency`)か。`deps_unread` は読めなかった、または無かった lock ファイルで、その言語のライブラリの版が分からない(pack は使用で入り、`range` が `unknown_version` になる)。
+- Automatic: when the program read uses a library, its pack comes in. Using means that the project's code, or the code of a dependency whose body was read, calls a function of that library, holds its type, or (for a driver imported with a blank import) the function is in the program. An indirect dependency (a template engine or an SQL driver through a framework) also comes in if the framework's body was read. The same for go.work and a go.mod in a lower directory. The manifest (go.mod, pubspec.yaml, Cargo.toml) is not looked at. The pack of a library that is only declared and not used does not come in (it would match nothing). With the settings that do not read the bodies of dependencies (`-no-deps`, `-dep-depth`, `-body-replaced`), a call inside a body that was not read cannot be seen, so the pack of a library beyond it does not come in. The version comes from the go build, pubspec.lock and Cargo.lock (it does not go to the network). No flag is needed.
+- Take off: `-rules-exclude builtin:name` (it can be repeated). To stop all the automatic ones, `-no-builtin-rules`.
+- Put in by name: `-rules builtin:name`. It comes in even when the program does not use it. It comes in with `-no-builtin-rules` too.
+- Where to read: `summary.packs` of the output (`references/output.md`). The `how` of `loaded` is `auto` or `explicit`. When `outside_verified_versions` is `true`, the version in use is outside the range the pack was checked for: it is in, and whether its rows fit has not been checked. `excluded` is the packs taken off. `not_loaded` is why the pack of a library the project names did not come in (`no_use_in_program`, `beyond_read_depth`, `excluded`), and `beyond_read_depth` is a sign that it may be used beyond a body that was not read (dropping `-no-deps` or `-dep-depth` checks it). `used_in` of `loaded` says whether the user is the project (`project`) or a dependency (`dependency`). `deps_unread` is a lock file that could not be read or was not there, so the versions of that language's libraries are not known (the pack comes in by use, and `range` becomes `unknown_version`).
 
-## 形
+## The form
 
 ```yaml example
 ruleset: example/myproject@1
 
 sources:
-  # 関数の戻り値が source
+  # the return value of a function is a source
   - symbol: example.com/app/req.Param
     labels: [user_input]
-  # フレームワークが渡す引数が source(0 から。receiver は含めない。recv: true で receiver も)
+  # an argument that a framework passes is a source (from 0; the receiver is not counted; recv: true for the receiver too)
   - kind: param
     symbol: example.com/app/web.Handle
     params: [1]
     labels: [user_input]
-  # この型の値を受け取る関数の引数は、どれも source
+  # every argument of a function that takes a value of this type is a source
   - kind: param_type
     type: "*net/http.Request"
     labels: [user_input]
-  # siblings: true は、その型を取る関数の String 引数も source にする(dart_frog の onRequest(RequestContext, String id) の path 引数)。
-  # siblings_func で、足す関数をシンボルの pattern(* は任意の文字列)で絞る。kind: param_type だけが取る
+  # siblings: true also makes the String arguments of a function that takes that type sources (the path argument of dart_frog's onRequest(RequestContext, String id)).
+  # siblings_func narrows the functions to add with a pattern of the symbol (* is any text). Only kind: param_type takes it
   - kind: param_type
     type: "package:dart_frog/src/_internal.dart#RequestContext"
     siblings: true
     siblings_func: "*/routes/*#onRequest"
     labels: [user_input]
-  # この型のフィールドは、どれも source
+  # every field of this type is a source
   - kind: field
     field: example.com/app/models.Comment.*
     labels: [stored]
@@ -64,7 +64,7 @@ sinks:
   - symbol: example.com/app/db.Exec
     args: [0]
     category: sql
-  # args がなければ、全部の引数。accepts がなければ、どのラベルにも反応する
+  # without args, all the arguments. Without accepts, it reacts to any label
   - symbol: os/exec.Command
     category: command
     accepts: [user_input]
@@ -74,18 +74,18 @@ sanitizers:
     drops: [user_input]
 
 propagators:
-  # a 呼び出しの引数 0 が、戻り値に届く(モデルのない関数は、これがないと流れが途切れる)
+  # argument 0 of the call reaches the return value (a function with no model breaks the flow without this)
   - symbol: example.com/app/strs.Join
     flows: [{from: arg0, to: result}]
 ```
 
-- 節: `sources`、`sinks`、`sanitizers`、`propagators`(関数が値をどう運ぶか。`flows` の `from` / `to` は `recv`、`arg0`、`args`、`result`、`results`)。そのほか、`globals`(`holds: nothing` など)、`config_reads`(設定を読む関数。条件分岐の判断に使われる値の由来を辿るとき、その呼び出しで止まって `config_read` の注を出す。`config_reads` の行だけでは呼び出しのモデルにならない(結果の流れは `propagators` の行で書く。組み込みは、環境変数とフラグは `pure: true`、ファイルを読むパス引数の行は `flows` で引数から結果へ流す)。sink の引数の由来には `config_read` は出ない。`origin` と `rationale` は他の節と同じに書ける)、`runs`(`runs: receiver`: ライブラリ関数が、レシーバである Dart の `sync*` / `async*` の本体をその呼び出しで走らせる。`toList`、`forEach` など。呼び出しのモデルにはならない)、`body_replaced_packages`(依存の本体を読まず、モデルで置き換える)、`verified_versions`(モデルを確かめた版)。
-- `symbol` の形は、Go は `import/path.Func`、`(*import/path.T).Method`。Dart と Rust の名前も同じ欄に書く(出力の `symbol` や `rivus sites` の出力をそのまま写す)。
-- Rust の rule は、crate が見せる公開のパス(`pub use` の別名を含む。`axum::extract::Query`)で書いてよい。出力の名前(finding の経路の関数と型)は定義の場所の名前(`axum::extract::query::Query`)で、抽出器が公開のパスとの別名を出し、rivus が rule の名前を読み替える。`extern crate`、`extern crate as`、Cargo の `package =` による名前の変更は、どれも crate 本来の名前(`lib1::Req`)になる。出力の名前を写して rule に書くときも、そのまま使える。
-- Dart の rule も、library が `export` で見せる名前(`package:lib1/lib1.dart#Req`)で書いてよい。`hide`・`show` で出ない名前は公開の名前にならず、その rule は `summary.unmatched_rules` に出る。出力の名前(定義の library の名前)で書いてもよい。
-- `match: implementations` で、interface のメソッドを、実装の全部に広げる(上限は `max_implementations`。展開した数は出力の `expansions`)。
-- sink が値の一部だけを指すとき: `field: A.B`(`[]` は要素)か `parts`。名前つきの引数(Dart)は `named`。
-- sink を、引数の map の定数の項目で外すとき(Dart): `unless_arg_entry`。map の引数(`named: headers` か `arg: N`)に、`key` の項目があり、その値が定数で `values` のどれかなら、その呼びは sink にならない。`ignore_case: true` でキーの大文字小文字を、`media_type: true` で値の `; charset=...` と大文字小文字を見ない(`values` は小文字で書く。`*+json` は後ろが同じ値)。読むのは、呼びの引数に書いた map リテラルと、代入し直さないトップレベルの map リテラルだけ。引数や関数の戻り値から来る map、キーや値が定数でないものは、sink のまま。例(組み込みの shelf の `Response` の xss):
+- Sections: `sources`, `sinks`, `sanitizers`, `propagators` (how a function carries a value; `from` / `to` of `flows` are `recv`, `arg0`, `args`, `result`, `results`). Besides these, `globals` (`holds: nothing` and the like), `config_reads` (functions that read configuration. When tracing where a value used for a branch comes from, it stops at that call and gives a `config_read` note. A row of `config_reads` alone is not a model of the call (write the flow of the result in a row of `propagators`; the built-in ones are `pure: true` for environment variables and flags, and for the path argument of a function that reads a file they flow from the argument to the result with `flows`). `config_read` does not appear for where a sink's argument comes from. `origin` and `rationale` can be written as in the other sections), `runs` (`runs: receiver`: a library function runs, in that call, the body of the `sync*` / `async*` that is the receiver, in Dart. `toList`, `forEach` and so on. It is not a model of the call), `body_replaced_packages` (do not read the bodies of dependencies, and replace them with models), `verified_versions` (the versions the model was checked for).
+- The form of `symbol`: for Go, `import/path.Func`, `(*import/path.T).Method`. Dart and Rust names go in the same field (copy the `symbol` of the output, or the output of `rivus sites`, as it is).
+- A Rust rule may be written with the public path that the crate shows (including the alias of `pub use`: `axum::extract::Query`). The names of the output (the functions and types on a finding's path) are the names at the place of definition (`axum::extract::query::Query`); the extractor gives the alias to the public path, and rivus reads the rule's name as that. `extern crate`, `extern crate as` and a rename by Cargo's `package =` all become the crate's own name (`lib1::Req`). When you copy a name of the output into a rule, it can be used as it is.
+- A Dart rule may also be written with the name that the library shows with `export` (`package:lib1/lib1.dart#Req`). A name that `hide` or `show` keeps out is not a public name, and the rule appears in `summary.unmatched_rules`. It may also be written with the name of the output (the name of the library of definition).
+- `match: implementations` spreads an interface method to all of its implementations (the limit is `max_implementations`; the number expanded is `expansions` of the output).
+- When a sink points to a part of a value only: `field: A.B` (`[]` is an element) or `parts`. A named argument (Dart) is `named`.
+- To take a sink off by a constant entry of a map argument (Dart): `unless_arg_entry`. If the map argument (`named: headers` or `arg: N`) has an entry of `key` and its value is a constant that is one of `values`, the call is not a sink. `ignore_case: true` ignores the case of the key, and `media_type: true` ignores `; charset=...` and the case of the value (write `values` in lower case; `*+json` is a value with the same ending). What is read is only a map literal written in the call's argument, and a top-level map literal that is not assigned again. A map that comes from an argument or from a function's return value, and one whose key or value is not a constant, stays a sink. An example (xss of the built-in shelf `Response`):
 
 ```yaml example
 ruleset: example/shelf-xss@1
@@ -100,7 +100,7 @@ sinks:
       media_type: true
       values: [application/json, "*+json", text/plain]
 ```
-- sink を、同じ関数で先に Set した定数のヘッダで外すとき(Go): `unless_header_set`。`recv: true`(か `arg: N`)が応答のオブジェクトで、`via` がそのオブジェクトから header の map を取るメソッド、`set` がその map に `(key, value)` を書くメソッド、`key` と `values`(`ignore_case`、`media_type` は `unless_arg_entry` と同じ)が外す値。`key` を定数の `values` のどれかに Set する呼びが、sink の呼びより前に必ず通り(支配する)、その間とその前に、オブジェクトか header を渡す別の呼び(別の関数)が無いときだけ、その呼びは sink にならない。`seal`(任意。組み込みでは `WriteHeader`)を書くと、その呼びが Set の後(Set が先に必ず通る経路)にあるときは間に入る呼びに数えない(その時点のヘッダが送られて固まり、Content-Type は変わらない)。Set より前、または Set が先でない経路の `seal` の呼びは、今までどおり sink を残す。別の関数での Set、条件つきの Set、定数でない値、sink と同じ条件を持つ書き込み以外の呼びが間に入る形は、sink のまま。例(組み込みの `net/http` の `Write` の xss):
+- To take a sink off by a constant header set earlier in the same function (Go): `unless_header_set`. `recv: true` (or `arg: N`) is the response object, `via` is the method that takes the header map from that object, `set` is the method that writes `(key, value)` to that map, and `key` and `values` (`ignore_case` and `media_type` as in `unless_arg_entry`) are the values to take off. Only when a call that Sets `key` to one of the constant `values` always runs (dominates) before the sink's call, and there is no other call (of another function) that is given the object or the header between and before, the call is not a sink. If `seal` (optional; `WriteHeader` in the built-in) is written, a call of it that is after the Set (on a path where the Set always comes first) is not counted as a call in between (the header at that time is sent and fixed, and Content-Type does not change). A call of `seal` before the Set, or on a path where the Set is not first, leaves the sink as before. A Set in another function, a conditional Set, a value that is not a constant, and a form where a call that is not a write with the same condition as the sink comes in between, stay a sink. An example (xss of the built-in `net/http` `Write`):
 
 ```yaml example
 ruleset: example/net-http-xss@1
@@ -117,7 +117,7 @@ sinks:
       media_type: true
       values: [application/json, "*+json", text/plain]
 ```
-- sink を、Content-Type を引数で渡す API の定数で外すとき(Go): `unless_arg_value`。`arg: N` の引数が定数で `values` のどれかなら sink にしない(`media_type` は同じ)。定数でない値は sink のまま。例(組み込みの gin の `Context.Data`):
+- To take a sink off by a constant of an API that passes the Content-Type as an argument (Go): `unless_arg_value`. If the argument `arg: N` is a constant that is one of `values`, it is not a sink (`media_type` is the same). A value that is not a constant stays a sink. An example (the built-in gin `Context.Data`):
 
 ```yaml example
 ruleset: example/gin-data@1
@@ -130,13 +130,13 @@ sinks:
       media_type: true
       values: [application/json, text/plain]
 ```
-- Content-Type で xss の sink を外す条件(`unless_header_set`、`unless_arg_value`、`unless_arg_entry`)の前提: `text/plain`、`text/csv`、`application/octet-stream`、`application/json`(と `*+json`)などは、今のブラウザが HTML として解釈しない型とみなす。古いブラウザの sniffing は見ていない。`X-Content-Type-Options: nosniff` が付いているかも見ていない(付いていなくても外す)。外した呼びの数は `summary.sinks_suppressed_by_condition`(`references/output.md`)に出るので、この前提を伝えたうえで、その数を読む。
-- ルールは `origin`(`human` など)と `rationale` を持てる。出力の `models[].origin` に出る。
+- The premise of the conditions that take an xss sink off by Content-Type (`unless_header_set`, `unless_arg_value`, `unless_arg_entry`): types such as `text/plain`, `text/csv`, `application/octet-stream` and `application/json` (and `*+json`) are taken as types that today's browsers do not interpret as HTML. The sniffing of old browsers is not looked at. Whether `X-Content-Type-Options: nosniff` is set is not looked at either (it is taken off even when it is not set). The number of calls taken off appears in `summary.sinks_suppressed_by_condition` (`references/output.md`), so pass on this premise and read that number.
+- A rule can have `origin` (`human` and so on) and `rationale`. It appears in `models[].origin` of the output.
 
-例は、リポジトリの `testdata/examples/rules/`(データベースから読んだ値を source にする `go-database-sql.yaml` など)と、`testdata/go/rules.yaml`(テスト用の小さなルール)。
+Examples are in the repository's `testdata/examples/rules/` (such as `go-database-sql.yaml`, which makes a value read from a database a source) and in `testdata/go/rules.yaml` (small rules for tests).
 
-## 外から差し込む
+## Giving them from outside
 
-別のツールや LLM が作ったルールも、同じ形で `-rules` に渡す。そのファイルの `origin` は、決めた側を言う(`llm` は `-deterministic-only` で外せる)。`origin: builtin` は、rivus 自身のものだけが言える(外のファイルは断られる)。差し込む前に、`rivus sites -rules` で当たる場所を確かめ、`rivus models coverage`(`references/models.md`)で、モデルのない関数を調べる。
+Rules that another tool or an LLM made are also passed to `-rules` in the same form. The `origin` of that file says who decided (`llm` can be taken off with `-deterministic-only`). `origin: builtin` can be said only by rivus itself (a file from outside is refused). Before giving them, check with `rivus sites -rules` where they match, and look up the functions that have no model with `rivus models coverage` (`references/models.md`).
 
-sanitizer は、その関数を通った値の汚染を外す。ルールに書いた時点で、finding が消えうるので、sanitizer は確かめて書く(プロジェクトのルールは、解析するコードのそばにあるので、読むときもその内容を見る)。
+A sanitizer takes the taint off a value that went through that function. The moment it is written in a rule, findings may disappear, so write a sanitizer after checking it (the project's rules sit next to the code under analysis, so when you read, look at their content too).
