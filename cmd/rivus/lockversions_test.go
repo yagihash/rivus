@@ -89,7 +89,7 @@ func TestUnverifiedVersionsDartLock(t *testing.T) {
 	if got := unverifiedFrom(t, langDart, t.TempDir(), rulesWithRecord(t, "dio", ">=4.0.0 <5.0.0")); len(got) != 0 {
 		t.Errorf("no lock file: %v", got)
 	}
-	// a language that was not read (the run of -ir or -index): nothing
+	// a language that was not read (the run of -ir): nothing
 	o := &analyzeOpts{}
 	o.dir = dir
 	if got := o.unverifiedFromLocks(rulesWithRecord(t, "dio", ">=4.0.0 <5.0.0")); len(got) != 0 {

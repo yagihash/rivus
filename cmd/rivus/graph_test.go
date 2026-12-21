@@ -287,7 +287,7 @@ func TestGraphDefaultsToTheUserCache(t *testing.T) {
 	}
 	// a file in the analysed directory is not found by itself
 	if out, err := exec.Command(binary, "graph", "info").CombinedOutput(); err == nil {
-		t.Errorf("graph info with neither -graph nor -C must fail: %s", out)
+		t.Errorf("graph info with neither -db nor -C must fail: %s", out)
 	}
 }
 

@@ -43,7 +43,7 @@ func init() {
 		{name: "query", usual: true, args: "packages", flags: func(fs *flag.FlagSet) { queryFlags(fs) }, run: runQuery,
 			summary: "answer a one-sided question about a sink or a source"},
 		{name: "index", usual: true, args: "packages", flags: func(fs *flag.FlagSet) { indexFlags(fs) }, run: runIndex,
-			summary: "read the code once and save its call graph (and with -taint, the analysis) for later queries"},
+			summary: "read the code once and save its call graph (and with -flow, the analysis) for later queries"},
 		{name: "graph", usual: true, usage: graphUsage,
 			summary: "search the call graph saved by index: calls, not the flow of data",
 			sub: []*command{
