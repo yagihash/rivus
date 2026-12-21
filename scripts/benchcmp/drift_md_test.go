@@ -17,7 +17,7 @@ func TestDriftMarkdown(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, md)
 		}
 	}
-	if !strings.Contains(driftMarkdown(&driftReport{}), "測っていない") {
+	if !strings.Contains(driftMarkdown(&driftReport{}), "not measured") {
 		t.Error("an empty report must say it measured nothing")
 	}
 }

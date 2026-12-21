@@ -202,12 +202,12 @@ func runDriftLang(lang Lang, rivus, bench string, workers int, verbose bool) (*d
 // could not read. A report without a language says so, so that a run that measured nothing is not read as a clean one.
 func driftMarkdown(rep *driftReport) string {
 	var b strings.Builder
-	b.WriteString("\n### drift (index と analyze -graph)\n\n")
+	b.WriteString("\n### drift (index and analyze -graph)\n\n")
 	if len(rep.Langs) == 0 {
-		b.WriteString("drift: 測っていない(言語が無い)\n")
+		b.WriteString("drift: not measured (no language)\n")
 		return b.String()
 	}
-	b.WriteString("| 言語 | fixtures | hop_is_edge | same_calls | traced_in_calls | hops | checked | unmodeled |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
+	b.WriteString("| language | fixtures | hop_is_edge | same_calls | traced_in_calls | hops | checked | unmodeled |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 	for _, name := range sortedKeys(rep.Langs) {
 		l := rep.Langs[name]
 		fmt.Fprintf(&b, "| %s | %d | %d | %d | %d | %d | %d | %d |\n", name, l.Fixtures,
