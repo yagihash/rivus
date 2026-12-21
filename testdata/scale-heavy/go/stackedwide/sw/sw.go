@@ -61,70 +61,80 @@ func Chain(h Handler) Handler {
 	return Wrap0(Wrap1(Wrap2(Wrap3(h))))
 }
 
-// Pass gives the object back as it got it; every handler calls it.
+// Pass gives the object back as it got it.
 func Pass(m *W0) *W0 { return m }
 
+func Step0(m *W0) *W0 {
+	return Step1(&W0{F0: m.F0, F1: m.F1, F2: m.F2, F3: m.F3, F4: m.F4, F5: m.F5, F6: m.F6, F7: m.F7, N: m.N})
+}
+
+func Step1(m *W0) *W0 {
+	return Step2(&W0{F0: m.F0, F1: m.F1, F2: m.F2, F3: m.F3, F4: m.F4, F5: m.F5, F6: m.F6, F7: m.F7, N: m.N})
+}
+
+func Step2(m *W0) *W0 { return Pass(m) }
+
 func H0(r *W0) *W0 {
-	v := Pass(r)
+	v := Step0(r)
 	lib.Sink(v.F0) // @sink(sw_real)
 	return v
 }
 
 func H1(r *W0) *W0 {
-	v := Pass(r)
-	lib.Sink(v.F1) // @sink(none)
+	v := Step0(r)
+	lib.Sink(v.F2) // @sink(none)
 	return v
 }
 
 func H2(r *W0) *W0 {
-	v := Pass(r)
+	v := Step0(r)
 	lib.Sink(v.F0) // @sink(sw_real)
 	return v
 }
 
 func H3(r *W0) *W0 {
-	v := Pass(r)
-	lib.Sink(v.F1) // @sink(none)
+	v := Step0(r)
+	lib.Sink(v.F2) // @sink(none)
 	return v
 }
 
 func H4(r *W0) *W0 {
-	v := Pass(r)
+	v := Step0(r)
 	lib.Sink(v.F0) // @sink(sw_real)
 	return v
 }
 
 func H5(r *W0) *W0 {
-	v := Pass(r)
-	lib.Sink(v.F1) // @sink(none)
+	v := Step0(r)
+	lib.Sink(v.F2) // @sink(none)
 	return v
 }
 
 func H6(r *W0) *W0 {
-	v := Pass(r)
+	v := Step0(r)
 	lib.Sink(v.F0) // @sink(sw_real)
 	return v
 }
 
 func H7(r *W0) *W0 {
-	v := Pass(r)
-	lib.Sink(v.F1) // @sink(none)
+	v := Step0(r)
+	lib.Sink(v.F2) // @sink(none)
 	return v
 }
 
 func H8(r *W0) *W0 {
-	v := Pass(r)
+	v := Step0(r)
 	lib.Sink(v.F0) // @sink(sw_real)
 	return v
 }
 
 func H9(r *W0) *W0 {
-	v := Pass(r)
-	lib.Sink(v.F1) // @sink(none)
+	v := Step0(r)
+	lib.Sink(v.F2) // @sink(none)
 	return v
 }
 
-// Run builds the request (the source is in two fields only) and gives it to every handler behind the wrappers.
+// Run builds the request (the source is in a few fields only) and gives it to every handler behind the wrappers.
 func Run() {
 	w0 := &W0{}
 	w1 := &W1{}
@@ -132,7 +142,9 @@ func Run() {
 	w2 := &W2{}
 	w1.N = w2
 	w0.F0 = lib.Source() // @source(sw_real)
+	w0.F1 = lib.Source()
 	w2.F0 = lib.Source()
+	w2.F1 = lib.Source()
 	Chain(H0)(w0)
 	Chain(H1)(w0)
 	Chain(H2)(w0)

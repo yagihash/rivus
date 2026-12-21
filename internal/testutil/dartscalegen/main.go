@@ -3,10 +3,10 @@
 // the comment of heavyshapes.go there):
 //
 //	widemodel    a model object of many fields, nested, handed to a function that many places call, returned and passed on as it is;
-//	             the value is in a few fields only. -wfields, -wdepth, -wcallers
+//	             the value is in a few fields only. -wfields, -wdepth, -wcallers, -wchain, -wcopy, -wvalued
 //	wrapchain    wrappers that take "the next step" as a function value and call it, laid over one another, and handlers behind them;
 //	             the request is the source and some handlers send it to a sink. -wstages, -whandlers
-//	stackedwide  the two together: the request is the wide object and each handler passes it to one shared function. -wstages, -wfields, -wdepth, -shandlers
+//	stackedwide  the two together: the request is the wide object and each handler passes it to one shared function. -wstages, -wfields, -wdepth, -shandlers, -wchain, -wcopy, -wvalued
 //
 // The package is complete: lib/*.dart, pubspec.yaml, .dart_tool/package_config.json (`dart pub get` is not run; there is no dependency)
 // and rules.yaml. The same flags write the same bytes. The source and the sink are sourceString and sinkString of lib/bench.dart, the
@@ -25,12 +25,13 @@ import (
 // Params is the size of the shapes.
 type Params struct {
 	WFields, WDepth, WCallers, WStages, WHandlers, SHandlers int
+	WChain, WCopy, WValued                                   int
 	Shapes                                                   map[string]bool
 }
 
 // Default is the small size of the fixed cases (testdata/scale-heavy).
 func Default() Params {
-	return Params{WFields: 8, WDepth: 3, WCallers: 10, WStages: 4, WHandlers: 10, SHandlers: 10, Shapes: map[string]bool{}}
+	return Params{WFields: 8, WDepth: 3, WCallers: 10, WStages: 4, WHandlers: 10, SHandlers: 10, WChain: 3, WCopy: 2, WValued: 2, Shapes: map[string]bool{}}
 }
 
 // shapes is the list of the shapes with the file they write and the function of run.dart they are called by.
@@ -70,15 +71,44 @@ func wideTypes(b *strings.Builder, fields, depth int) {
 	}
 }
 
-// wideBuild: one variable for each level (the code stays linear); the source is put into f0 of the first and of the last level.
-func wideBuild(b *strings.Builder, depth int) {
+// wideBuild: one variable for each level (the code stays linear); the source is put into the first `valued` fields of the first and of the last level.
+func wideBuild(b *strings.Builder, depth, valued int) {
 	for d := 0; d < depth; d++ {
 		fmt.Fprintf(b, "  final w%d = W%d();\n", d, d)
 		if d > 0 {
 			fmt.Fprintf(b, "  w%d.n = w%d;\n", d-1, d)
 		}
 	}
-	fmt.Fprintf(b, "  w0.f0 = sourceString(0);\n  w%d.f0 = sourceString(1);\n", depth-1)
+	for k, d := range []int{0, depth - 1} {
+		for i := 0; i < valued; i++ {
+			fmt.Fprintf(b, "  w%d.f%d = sourceString(%d);\n", d, i, k)
+		}
+	}
+}
+
+// wideChain writes pass and the chain step0..step<chain-1> that ends in it, and returns the name the callers call. The first `copyN`
+// steps read the fields of what they get one by one and hand on a new object; the others hand it on as it is.
+func wideChain(b *strings.Builder, fields, chain, copyN int) string {
+	b.WriteString("// pass gives the object back as it got it.\nW0 pass(W0 m) => m;\n\n")
+	for i := 0; i < chain; i++ {
+		next := "pass"
+		if i+1 < chain {
+			next = fmt.Sprintf("step%d", i+1)
+		}
+		if i < copyN {
+			fmt.Fprintf(b, "W0 step%d(W0 m) {\n  final c = W0();\n", i)
+			for f := 0; f < fields; f++ {
+				fmt.Fprintf(b, "  c.f%d = m.f%d;\n", f, f)
+			}
+			fmt.Fprintf(b, "  c.n = m.n;\n  return %s(c);\n}\n\n", next)
+		} else {
+			fmt.Fprintf(b, "W0 step%d(W0 m) => %s(m);\n\n", i, next)
+		}
+	}
+	if chain == 0 {
+		return "pass"
+	}
+	return "step0"
 }
 
 func chainExpr(stages int) string {
@@ -92,12 +122,13 @@ func chainExpr(stages int) string {
 func genWideModel(p Params, b *strings.Builder) {
 	b.WriteString("import 'bench.dart';\n\n")
 	wideTypes(b, p.WFields, p.WDepth)
-	b.WriteString("// pass gives the object back as it got it; next passes it on to pass. Every caller below calls next.\nW0 pass(W0 m) => m;\n\nW0 next(W0 m) => pass(m);\n\n")
+	entry := wideChain(b, p.WFields, p.WChain, p.WCopy)
+	fmt.Fprintf(b, "// next passes the object on. Every caller below calls next.\nW0 next(W0 m) => %s(m);\n\n", entry)
 	for i := 0; i < p.WCallers; i++ {
-		fmt.Fprintf(b, "void use%d(W0 m) {\n  final r = next(m);\n  sinkString(0, r.f0);\n  sinkString(1, r.f1);\n}\n\n", i)
+		fmt.Fprintf(b, "void use%d(W0 m) {\n  final r = next(m);\n  sinkString(0, r.f0);\n  sinkString(1, r.f%d);\n}\n\n", i, p.WValued)
 	}
 	b.WriteString("// runWideModel builds the object (the source is in two fields only) and hands it to every caller.\nvoid runWideModel() {\n")
-	wideBuild(b, p.WDepth)
+	wideBuild(b, p.WDepth, p.WValued)
 	for i := 0; i < p.WCallers; i++ {
 		fmt.Fprintf(b, "  use%d(w0);\n", i)
 	}
@@ -132,16 +163,16 @@ func genStackedWide(p Params, b *strings.Builder) {
 		fmt.Fprintf(b, "Handler wrap%d(Handler next) => (W0 r) => next(r);\n\n", s)
 	}
 	fmt.Fprintf(b, "Handler chain(Handler h) => %s;\n\n", chainExpr(p.WStages))
-	b.WriteString("// pass gives the object back as it got it; every handler calls it.\nW0 pass(W0 m) => m;\n\n")
+	entry := wideChain(b, p.WFields, p.WChain, p.WCopy)
 	for j := 0; j < p.SHandlers; j++ {
-		field := "f1"
+		field := fmt.Sprintf("f%d", p.WValued)
 		if j%2 == 0 {
 			field = "f0"
 		}
-		fmt.Fprintf(b, "W0 h%d(W0 r) {\n  final v = pass(r);\n  sinkString(%d, v.%s);\n  return v;\n}\n\n", j, j, field)
+		fmt.Fprintf(b, "W0 h%d(W0 r) {\n  final v = %s(r);\n  sinkString(%d, v.%s);\n  return v;\n}\n\n", j, entry, j, field)
 	}
 	b.WriteString("// runStackedWide builds the request (the source is in two fields only) and gives it to every handler behind the wrappers.\nvoid runStackedWide() {\n")
-	wideBuild(b, p.WDepth)
+	wideBuild(b, p.WDepth, p.WValued)
 	for j := 0; j < p.SHandlers; j++ {
 		fmt.Fprintf(b, "  chain(h%d)(w0);\n", j)
 	}
@@ -150,13 +181,19 @@ func genStackedWide(p Params, b *strings.Builder) {
 
 // Generate returns the files (path -> content) of the package of the parameters.
 func Generate(p Params) (map[string]string, error) {
-	for name, v := range map[string]int{"wfields": p.WFields, "wdepth": p.WDepth, "wcallers": p.WCallers, "wstages": p.WStages, "whandlers": p.WHandlers, "shandlers": p.SHandlers} {
+	for name, v := range map[string]int{"wfields": p.WFields, "wdepth": p.WDepth, "wcallers": p.WCallers, "wstages": p.WStages, "whandlers": p.WHandlers, "shandlers": p.SHandlers, "wvalued": p.WValued} {
 		if v < 1 {
 			return nil, fmt.Errorf("-%s must be at least 1", name)
 		}
 	}
 	if p.WFields < 2 {
 		return nil, fmt.Errorf("-wfields must be at least 2")
+	}
+	if p.WValued >= p.WFields {
+		return nil, fmt.Errorf("-wvalued must be less than -wfields")
+	}
+	if p.WChain < 0 || p.WCopy < 0 || p.WCopy > p.WChain {
+		return nil, fmt.Errorf("-wcopy must be between 0 and -wchain")
 	}
 	out := map[string]string{
 		"pubspec.yaml": "name: scalegen\nenvironment:\n  sdk: ^3.0.0\n",
@@ -211,6 +248,9 @@ func main() {
 	flag.IntVar(&p.WStages, "wstages", p.WStages, "wrappers laid over one another (wrapchain, stackedwide)")
 	flag.IntVar(&p.WHandlers, "whandlers", p.WHandlers, "handlers behind the wrappers (wrapchain)")
 	flag.IntVar(&p.SHandlers, "shandlers", p.SHandlers, "handlers behind the wrappers of the wide request (stackedwide)")
+	flag.IntVar(&p.WChain, "wchain", p.WChain, "functions in the chain that passes the wide object on, 0 for none (widemodel, stackedwide)")
+	flag.IntVar(&p.WCopy, "wcopy", p.WCopy, "the first functions of that chain that rebuild the object field by field (widemodel, stackedwide)")
+	flag.IntVar(&p.WValued, "wvalued", p.WValued, "fields of the first and the last level that hold the source (widemodel, stackedwide)")
 	flag.Parse()
 	if *out == "" {
 		fmt.Fprintln(os.Stderr, "dartscalegen: -out is required")

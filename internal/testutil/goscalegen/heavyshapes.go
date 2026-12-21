@@ -10,13 +10,15 @@ import (
 //
 //	widemodel    a model object of many fields, nested, handed to a function that many places call, returned and
 //	             passed on as it is. The value is in a few fields only.
-//	             -wfields (fields of each type), -wdepth (levels of nesting), -wcallers (the callers of the shared function)
+//	             -wfields (fields of each type), -wdepth (levels of nesting), -wcallers (the callers of the shared function),
+//	             -wchain (functions in the chain the object goes through before it is given back), -wcopy (the first of them that
+//	             rebuild the object by reading each field), -wvalued (fields that hold the source)
 //	wrapchain    wrappers that take "the next step" as a function value and call it, laid over one another, and
 //	             handlers behind them; the request is the source, and some handlers send it to a sink.
 //	             -wstages (the wrappers), -whandlers (the handlers)
 //	stackedwide  the two together: the request that goes through the wrappers is the wide model object, and each handler
 //	             passes it as it is to one function that all the handlers call.
-//	             -wstages, -wfields, -wdepth, -shandlers (the handlers)
+//	             -wstages, -wfields, -wdepth, -shandlers (the handlers), -wchain, -wcopy, -wvalued
 //
 // The knobs that are not named by the shape's own flag are the "fixed" of the scale watch.
 // heavyScaleShapes are added to scaleShapes (scalewatch.go).
@@ -29,12 +31,16 @@ var heavyScaleShapes = []scaleShape{
 // defaultHeavySizes: the small sizes of the three shapes, and the knobs they share.
 func defaultHeavySizes(p *Params) {
 	p.WFields, p.WDepth, p.WCallers, p.WStages, p.WHandlers, p.SHandlers = 8, 3, 10, 4, 10, 10
+	p.WChain, p.WCopy, p.WValued = 3, 2, 2
 }
 
 func registerHeavyFlags(p *Params) {
 	flag.IntVar(&p.WFields, "wfields", p.WFields, "fields of each type of the wide model object (widemodel, stackedwide)")
 	flag.IntVar(&p.WDepth, "wdepth", p.WDepth, "levels of nesting of the wide model object (widemodel, stackedwide)")
 	flag.IntVar(&p.WStages, "wstages", p.WStages, "wrappers laid over one another (wrapchain, stackedwide)")
+	flag.IntVar(&p.WChain, "wchain", p.WChain, "functions in the chain that passes the wide object on, 0 for none (widemodel, stackedwide)")
+	flag.IntVar(&p.WCopy, "wcopy", p.WCopy, "the first functions of that chain that rebuild the object field by field (widemodel, stackedwide)")
+	flag.IntVar(&p.WValued, "wvalued", p.WValued, "fields of the first and the last level that hold the source (widemodel, stackedwide)")
 }
 
 // heavySizeError names the knob that is too small for a shape that is on ("" when none is): the generated code reads F1, so
@@ -46,6 +52,14 @@ func heavySizeError(p *Params) string {
 		return "-wfields at least 2"
 	case wide && p.WDepth < 1:
 		return "-wdepth at least 1"
+	case wide && p.WValued < 1:
+		return "-wvalued at least 1"
+	case wide && p.WValued >= p.WFields:
+		return "-wvalued less than -wfields"
+	case wide && p.WChain < 0:
+		return "-wchain at least 0"
+	case wide && (p.WCopy < 0 || p.WCopy > p.WChain):
+		return "-wcopy between 0 and -wchain"
 	case (p.Shapes["wrapchain"] || p.Shapes["stackedwide"]) && p.WStages < 1:
 		return "-wstages at least 1"
 	}
@@ -66,17 +80,49 @@ func wideTypes(b *strings.Builder, fields, depth int) {
 	}
 }
 
-// wideBuild writes the statements that build the levels in one variable each (the code stays linear) and put the source into F0 of
-// the first level and of the last one; the other fields stay empty.
-func wideBuild(b *strings.Builder, depth int, id string) {
+// wideBuild writes the statements that build the levels in one variable each (the code stays linear) and put the source into the
+// first `valued` fields of the first level and of the last one; the other fields stay empty. Only F0 of the first level is marked.
+func wideBuild(b *strings.Builder, depth, valued int, id string) {
 	for d := 0; d < depth; d++ {
 		fmt.Fprintf(b, "\tw%d := &W%d{}\n", d, d)
 		if d > 0 {
 			fmt.Fprintf(b, "\tw%d.N = w%d\n", d-1, d)
 		}
 	}
-	fmt.Fprintf(b, "\tw0.F0 = lib.Source() // @source(%s)\n", id)
-	fmt.Fprintf(b, "\tw%d.F0 = lib.Source()\n", depth-1)
+	for _, d := range []int{0, depth - 1} {
+		for i := 0; i < valued; i++ {
+			fmt.Fprintf(b, "\tw%d.F%d = lib.Source()", d, i)
+			if d == 0 && i == 0 {
+				fmt.Fprintf(b, " // @source(%s)", id)
+			}
+			b.WriteString("\n")
+		}
+	}
+}
+
+// wideChain writes Pass and the chain Step0..Step<chain-1> that ends in it, and returns the name the callers call. The first `copyN`
+// steps read the fields of what they get one by one and hand on a new object; the others hand it on as it is.
+func wideChain(b *strings.Builder, fields, chain, copyN int) string {
+	b.WriteString("// Pass gives the object back as it got it.\nfunc Pass(m *W0) *W0 { return m }\n\n")
+	for i := 0; i < chain; i++ {
+		next := "Pass"
+		if i+1 < chain {
+			next = fmt.Sprintf("Step%d", i+1)
+		}
+		arg := "m"
+		if i < copyN {
+			var fs strings.Builder
+			for f := 0; f < fields; f++ {
+				fmt.Fprintf(&fs, "F%d: m.F%d, ", f, f)
+			}
+			arg = fmt.Sprintf("&W0{%sN: m.N}", fs.String())
+		}
+		fmt.Fprintf(b, "func Step%d(m *W0) *W0 { return %s(%s) }\n\n", i, next, arg)
+	}
+	if chain == 0 {
+		return "Pass"
+	}
+	return "Step0"
 }
 
 func (g *gen) shapeWideModel() {
@@ -84,12 +130,13 @@ func (g *gen) shapeWideModel() {
 	f.imports["lib"] = true
 	p := g.p
 	wideTypes(&f.body, p.WFields, p.WDepth)
-	f.body.WriteString("// Pass gives the object back as it got it; Next passes it on to Pass. Every caller below calls Next.\nfunc Pass(m *W0) *W0 { return m }\n\nfunc Next(m *W0) *W0 { return Pass(m) }\n\n")
+	entry := wideChain(&f.body, p.WFields, p.WChain, p.WCopy)
+	fmt.Fprintf(&f.body, "// Next passes the object on. Every caller below calls Next.\nfunc Next(m *W0) *W0 { return %s(m) }\n\n", entry)
 	for i := 0; i < p.WCallers; i++ {
-		fmt.Fprintf(&f.body, "func Use%d(m *W0) {\n\tr := Next(m)\n\tlib.Sink(r.F0) // @sink(wm_real)\n\tlib.Sink(r.F1) // @sink(none)\n}\n\n", i)
+		fmt.Fprintf(&f.body, "func Use%d(m *W0) {\n\tr := Next(m)\n\tlib.Sink(r.F0) // @sink(wm_real)\n\tlib.Sink(r.F%d) // @sink(none)\n}\n\n", i, p.WValued)
 	}
-	f.body.WriteString("// Run builds the object (the source is in two fields only) and hands it to every caller.\nfunc Run() {\n")
-	wideBuild(&f.body, p.WDepth, "wm_real")
+	f.body.WriteString("// Run builds the object (the source is in a few fields only) and hands it to every caller.\nfunc Run() {\n")
+	wideBuild(&f.body, p.WDepth, p.WValued, "wm_real")
 	for i := 0; i < p.WCallers; i++ {
 		fmt.Fprintf(&f.body, "\tUse%d(w0)\n", i)
 	}
@@ -139,18 +186,18 @@ func (g *gen) shapeStackedWide() {
 		expr = fmt.Sprintf("Wrap%d(%s)", s, expr)
 	}
 	fmt.Fprintf(&f.body, "\treturn %s\n}\n\n", expr)
-	f.body.WriteString("// Pass gives the object back as it got it; every handler calls it.\nfunc Pass(m *W0) *W0 { return m }\n\n")
+	entry := wideChain(&f.body, p.WFields, p.WChain, p.WCopy)
 	for j := 0; j < p.SHandlers; j++ {
-		fmt.Fprintf(&f.body, "func H%d(r *W0) *W0 {\n\tv := Pass(r)\n", j)
+		fmt.Fprintf(&f.body, "func H%d(r *W0) *W0 {\n\tv := %s(r)\n", j, entry)
 		if j%2 == 0 {
 			f.body.WriteString("\tlib.Sink(v.F0) // @sink(sw_real)\n")
 		} else {
-			f.body.WriteString("\tlib.Sink(v.F1) // @sink(none)\n")
+			fmt.Fprintf(&f.body, "\tlib.Sink(v.F%d) // @sink(none)\n", p.WValued)
 		}
 		f.body.WriteString("\treturn v\n}\n\n")
 	}
-	f.body.WriteString("// Run builds the request (the source is in two fields only) and gives it to every handler behind the wrappers.\nfunc Run() {\n")
-	wideBuild(&f.body, p.WDepth, "sw_real")
+	f.body.WriteString("// Run builds the request (the source is in a few fields only) and gives it to every handler behind the wrappers.\nfunc Run() {\n")
+	wideBuild(&f.body, p.WDepth, p.WValued, "sw_real")
 	for j := 0; j < p.SHandlers; j++ {
 		fmt.Fprintf(&f.body, "\tChain(H%d)(w0)\n", j)
 	}

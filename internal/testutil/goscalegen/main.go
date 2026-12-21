@@ -49,6 +49,9 @@ type Params struct {
 	WStages   int             // wrappers laid over one another (shapes wrapchain, stackedwide)
 	WHandlers int             // handlers behind the wrappers (shape wrapchain)
 	SHandlers int             // handlers behind the wrappers of the wide request (shape stackedwide)
+	WChain    int             // functions in the chain that passes the wide object on (shapes widemodel, stackedwide)
+	WCopy     int             // the first functions of that chain that rebuild the object field by field (shapes widemodel, stackedwide)
+	WValued   int             // fields of the first and the last level that hold the source (shapes widemodel, stackedwide)
 	Shapes    map[string]bool // types stderr widen scc chain dyn glob giant selfcopy middleware stagefield
 }
 
