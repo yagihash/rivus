@@ -40,6 +40,7 @@ mod overwritten_field;
 mod mem_write;
 mod overwritten_string;
 mod path_push;
+mod predicate;
 mod ptr_chain;
 mod ref_mut;
 mod ref_mut_variants;
@@ -197,6 +198,10 @@ fn main() {
     elem_key::find_collected();
     elem_key::find_cloned();
     elem_key::find_key_rewritten();
+    predicate::find_element();
+    predicate::find_compares_clean();
+    predicate::filter_element();
+    predicate::filter_compares_clean();
     elem_field::iter_mut_field();
     elem_field::iter_mut_in_callee();
     elem_field::held_reference();

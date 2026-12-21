@@ -50,7 +50,7 @@ propagators:
   - symbol: std::string::String::to_ascii_lowercase
     flows: [{from: args, to: result}]
   - symbol: std::option::Option::is_some_and
-    flows: [{from: args, to: result}]
+    flows: [{from: arg0, to: result}]
   - symbol: std::option::Option::map_or
     flows: [{from: args, to: result}]
   - symbol: std::option::Option::map_or_else
@@ -72,7 +72,7 @@ propagators:
   - symbol: std::iter::Iterator::unzip
     flows: [{from: args, to: result}]
   - symbol: std::iter::Iterator::rposition
-    flows: [{from: args, to: result}]
+    flows: [{from: arg0, to: result}]
   - symbol: std::iter::Iterator::max_by_key
     flows: [{from: args, to: result}]
   - symbol: std::iter::Iterator::min_by_key
