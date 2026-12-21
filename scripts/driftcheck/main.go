@@ -1,4 +1,4 @@
-// Command driftcheck measures the drift between "rivus index" and "rivus analyze -graph" on one input
+// Command driftcheck measures the drift between "rivus index" and "rivus analyze -db" on one input
 // (internal/graphcheck) and prints the counts as JSON, with the violations.
 //
 //	go run ./scripts/driftcheck -rivus ./rivus -C dir [-v] -- -lang go ./...

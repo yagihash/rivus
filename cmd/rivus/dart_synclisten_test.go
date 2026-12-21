@@ -161,7 +161,7 @@ func syncListenExtract(t *testing.T, name string) (*syncListenGraph, bool) {
 	var refs string
 	for _, flags := range [][]string{nil, {"-numeric-taint"}} {
 		db := filepath.Join(tmp, "g"+strconv.Itoa(len(outs))+".db")
-		args := append([]string{"analyze", "-ir", irFile, "-rules", rules, "-no-project-rules", "-graph", db}, flags...)
+		args := append([]string{"analyze", "-ir", irFile, "-rules", rules, "-no-project-rules", "-db", db}, flags...)
 		c := exec.Command(binary, args...)
 		c.Stdin = noInput()
 		c.Dir = tmp
@@ -169,9 +169,9 @@ func syncListenExtract(t *testing.T, name string) (*syncListenGraph, bool) {
 		if err = notFailedIf(err, false); err != nil {
 			t.Fatalf("analyze %v: %v\n%s", flags, err, out)
 		}
-		outs = append(outs, runIn(t, binary, tmp, nil, "graph", "calls", "-graph", db))
+		outs = append(outs, runIn(t, binary, tmp, nil, "graph", "calls", "-db", db))
 		if name == "synclisten" && refs == "" {
-			refs = string(runIn(t, binary, tmp, nil, "graph", "callees", "--refs", "-graph", db, "package:synclisten/main.dart#localSyncF"))
+			refs = string(runIn(t, binary, tmp, nil, "graph", "callees", "--refs", "-db", db, "package:synclisten/main.dart#localSyncF"))
 		}
 	}
 	mismatch := string(outs[0]) != string(outs[1])

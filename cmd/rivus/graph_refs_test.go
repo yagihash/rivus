@@ -89,9 +89,9 @@ func TestGraphPathThroughAReference(t *testing.T) {
 	t.Parallel()
 	app := refsProject(t)
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, app, nil, "index", "-graph", db, "./...")
+	runIn(t, binary, app, nil, "index", "-db", db, "./...")
 	// from the entry: main -> routes (a call), routes holds Activity as a value (the registration line)
-	r := refsQuery(t, app, "path", "-graph", db, "--from-entry", "--to", "example.com/refs.Activity")
+	r := refsQuery(t, app, "path", "-db", db, "--from-entry", "--to", "example.com/refs.Activity")
 	if !r.Reachable || r.Certainty != "reference" || r.Relation != "calls+refs" || r.Listed.Stage != "ref" || r.Listed.Refs == nil || *r.Listed.Refs != 1 ||
 		strings.Join(r.Searched, ",") != "static,dynamic,hub,ref" || len(r.Paths) == 0 {
 		t.Fatalf("%+v", r)
@@ -109,28 +109,28 @@ func TestGraphPathThroughAReference(t *testing.T) {
 		t.Errorf("%+v", p.Steps)
 	}
 	// --no-refs: no path, and not exhaustive (a stored function is not an edge of this search)
-	n := refsQuery(t, app, "path", "-graph", db, "--from-entry", "--to", "example.com/refs.Activity", "--no-refs")
+	n := refsQuery(t, app, "path", "-db", db, "--from-entry", "--to", "example.com/refs.Activity", "--no-refs")
 	if n.Reachable || n.Exhaust || len(n.Limits) != 3 || len(n.Searched) != 3 || n.Relation != "calls" ||
 		len(n.TargetFacts) != 1 || n.TargetFacts[0].ValueReferences == nil || *n.TargetFacts[0].ValueReferences != 1 {
 		t.Errorf("%+v", n)
 	}
 	// --refs begins at the fourth stage; both flags together are an error
-	if q := refsQuery(t, app, "path", "-graph", db, "--from", "example.com/refs.routes", "--to", "example.com/refs.Activity", "--refs"); !q.Reachable || q.Listed.Stage != "ref" {
+	if q := refsQuery(t, app, "path", "-db", db, "--from", "example.com/refs.routes", "--to", "example.com/refs.Activity", "--refs"); !q.Reachable || q.Listed.Stage != "ref" {
 		t.Errorf("%+v", q)
 	}
-	if out := runFail(t, app, "graph", "path", "-graph", db, "--from-entry", "--to", "x", "--refs", "--no-refs"); !strings.Contains(out, "--refs") {
+	if out := runFail(t, app, "graph", "path", "-db", db, "--from-entry", "--to", "x", "--refs", "--no-refs"); !strings.Contains(out, "--refs") {
 		t.Errorf("%s", out)
 	}
 	// callers: the references are left out, and counted; --refs adds them as edges of kind ref
-	c := refsQuery(t, app, "callers", "-graph", db, "example.com/refs.Activity")
+	c := refsQuery(t, app, "callers", "-db", db, "example.com/refs.Activity")
 	if len(c.Edges) != 0 || c.Omitted["refs"] != 1 {
 		t.Errorf("%+v", c)
 	}
-	c = refsQuery(t, app, "callers", "-graph", db, "example.com/refs.Activity", "--refs")
+	c = refsQuery(t, app, "callers", "-db", db, "example.com/refs.Activity", "--refs")
 	if len(c.Edges) != 1 || c.Edges[0].Kind != "ref" || c.Edges[0].From != "example.com/refs.routes" || c.Edges[0].RefKind != "arg" || !strings.Contains(c.Edges[0].ViaCallee, "Get") || len(c.Filters) == 0 {
 		t.Errorf("%+v", c)
 	}
-	d := refsQuery(t, app, "callees", "-graph", db, "example.com/refs.routes", "--refs")
+	d := refsQuery(t, app, "callees", "-db", db, "example.com/refs.routes", "--refs")
 	found := false
 	for _, e := range d.Edges {
 		found = found || (e.Kind == "ref" && e.To == "example.com/refs.Activity")
@@ -138,11 +138,11 @@ func TestGraphPathThroughAReference(t *testing.T) {
 	if !found {
 		t.Errorf("%+v", d.Edges)
 	}
-	if out := runFail(t, app, "graph", "impls", "-graph", db, "--refs", "x"); !strings.Contains(out, "--refs") {
+	if out := runFail(t, app, "graph", "impls", "-db", db, "--refs", "x"); !strings.Contains(out, "--refs") {
 		t.Errorf("%s", out)
 	}
 	// the table is in the file, and graph info counts it
-	info := runIn(t, binary, app, nil, "graph", "info", "-graph", db)
+	info := runIn(t, binary, app, nil, "graph", "info", "-db", db)
 	var in struct {
 		Graph struct {
 			SchemaVersion int `json:"schema_version"`
@@ -161,7 +161,7 @@ func TestGraphRefusesTheFirstSchema(t *testing.T) {
 	t.Parallel()
 	app := refsProject(t)
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, app, nil, "index", "-graph", db, "./...")
+	runIn(t, binary, app, nil, "index", "-db", db, "./...")
 	b, err := os.ReadFile(db)
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +171,7 @@ func TestGraphRefusesTheFirstSchema(t *testing.T) {
 	b[60], b[61], b[62], b[63] = 0, 0, 0, 1
 	os.WriteFile(old, b, 0o600)
 	for _, cmd := range [][]string{{"info"}, {"callers", "x"}, {"path", "--from-entry", "--to", "x"}} {
-		out := runFail(t, app, append([]string{"graph", cmd[0], "-graph", old}, cmd[1:]...)...)
+		out := runFail(t, app, append([]string{"graph", cmd[0], "-db", old}, cmd[1:]...)...)
 		if !strings.Contains(out, "version 1") || !strings.Contains(out, "rivus index") || !strings.Contains(out, "version 7") {
 			t.Errorf("%v: %s", cmd, out)
 		}

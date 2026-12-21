@@ -133,7 +133,7 @@ func TestMemoryLimitExceededKeepsResult(t *testing.T) {
 }
 
 // (f) models coverage says incomplete and incomplete_reasons at the top, as query and resolve do: from the
-// analysis of the code now and from an index, complete (false, []) or not.
+// analysis of the code now and from a db, complete (false, []) or not.
 func TestModelsCoverageSaysIncomplete(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
@@ -150,13 +150,13 @@ func TestModelsCoverageSaysIncomplete(t *testing.T) {
 	wantState(t, w.top(out), true, []string{report.ReasonTimeout})
 
 	idx, _ := w.index("idx-ok")
-	out, code = w.runCode("models", "coverage", "-index", idx)
+	out, code = w.runCode("models", "coverage", "-db", idx)
 	if code != 0 {
 		t.Errorf("index, complete: exit code %d", code)
 	}
 	wantState(t, w.top(out), false, []string{})
 	idx, _ = w.index("idx-timeout", "-timeout", "1ns")
-	out, code = w.runCode("models", "coverage", "-index", idx)
+	out, code = w.runCode("models", "coverage", "-db", idx)
 	if code != 0 {
 		t.Errorf("index, timeout: a saved index ends with 0, got %d", code)
 	}

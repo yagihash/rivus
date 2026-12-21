@@ -12,24 +12,24 @@ import (
 func callSet(t *testing.T, dir, db string) map[string]bool {
 	t.Helper()
 	set := map[string]bool{}
-	for _, ln := range bytes.Split(bytes.TrimSpace(runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)), []byte("\n")) {
+	for _, ln := range bytes.Split(bytes.TrimSpace(runIn(t, binary, dir, nil, "graph", "calls", "-db", db)), []byte("\n")) {
 		set[string(ln)] = true
 	}
 	return set
 }
 
-// checkAnalyzeGraph: "rivus analyze -graph" writes the graph that "rivus index -taint" writes (the same lines of "graph calls": the taint layer
+// checkAnalyzeGraph: "rivus analyze -db" writes the graph that "rivus index -flow" writes (the same lines of "graph calls": the taint layer
 // adds the functions that a cell of a function value holds as candidates), and every line of the structure layer of "rivus index" is in it, but
 // the calls of function values that it resolves: those lines may differ (the structure layer leaves them unresolved).
 func checkAnalyzeGraph(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	tmp := t.TempDir()
 	idx, idxT, an := filepath.Join(tmp, "i.db"), filepath.Join(tmp, "t.db"), filepath.Join(tmp, "a.db")
-	runIn(t, binary, dir, nil, append([]string{"index", "-graph", idx}, args...)...)
-	runIn(t, binary, dir, nil, append([]string{"index", "-taint", "-o", filepath.Join(tmp, "i.json"), "-graph", idxT}, args...)...)
-	stdout := runIn(t, binary, dir, nil, append([]string{"analyze", "-detail", "summary", "-graph", an}, args...)...)
+	runIn(t, binary, dir, nil, append([]string{"index", "-db", idx}, args...)...)
+	runIn(t, binary, dir, nil, append([]string{"index", "-flow", "-db", idxT}, args...)...)
+	stdout := runIn(t, binary, dir, nil, append([]string{"analyze", "-detail", "summary", "-db", an}, args...)...)
 	if !bytes.Contains(stdout, []byte(`"summary"`)) {
-		t.Errorf("analyze -graph printed no summary:\n%s", stdout)
+		t.Errorf("analyze -db printed no summary:\n%s", stdout)
 	}
 	a, at := callSet(t, dir, an), callSet(t, dir, idxT)
 	if len(a) == 0 {
@@ -37,18 +37,18 @@ func checkAnalyzeGraph(t *testing.T, dir string, args ...string) {
 	}
 	for l := range at {
 		if !a[l] {
-			t.Errorf("only in index -taint: %s", l)
+			t.Errorf("only in index -flow: %s", l)
 		}
 	}
 	for l := range a {
 		if !at[l] {
-			t.Errorf("only in analyze -graph: %s", l)
+			t.Errorf("only in analyze -db: %s", l)
 		}
 	}
 	// the lines of the structure layer: a call that it resolves is resolved the same way by analyze; one that it leaves unresolved may get edges
 	for l := range callSet(t, dir, idx) {
 		if !a[l] && !strings.Contains(l, `"unresolved"`) {
-			t.Errorf("a resolved call of index is not in analyze -graph: %s", l)
+			t.Errorf("a resolved call of index is not in analyze -db: %s", l)
 		}
 	}
 }

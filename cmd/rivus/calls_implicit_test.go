@@ -24,13 +24,13 @@ func implicitCalls(t *testing.T, src string) map[int]struct {
 	write(t, filepath.Join(dir, "go.mod"), "module example.com/c\n\ngo 1.23\n")
 	write(t, filepath.Join(dir, "fixture.go"), src)
 	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-graph", db, "./...")
+	runIn(t, binary, dir, nil, "index", "-db", db, "./...")
 	type res = struct {
 		Callees    []string
 		Unresolved []string
 	}
 	out := map[int]res{}
-	for _, ln := range strings.Split(strings.TrimSpace(string(runIn(t, binary, dir, nil, "graph", "calls", "-graph", db))), "\n") {
+	for _, ln := range strings.Split(strings.TrimSpace(string(runIn(t, binary, dir, nil, "graph", "calls", "-db", db))), "\n") {
 		var l implicitLine
 		if err := json.Unmarshal([]byte(ln), &l); err != nil {
 			t.Fatalf("%v: %s", err, ln)

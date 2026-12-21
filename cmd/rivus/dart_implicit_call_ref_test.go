@@ -29,8 +29,8 @@ func TestDartImplicitCallReference(t *testing.T) {
 
 	// the edges: per caller (the name after #), the callees of its calls of a function value and of the bound functions
 	db := filepath.Join(tmp, "g.db")
-	runIn(t, binary, tmp, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-graph", db)
-	out := runIn(t, binary, tmp, nil, "graph", "calls", "-graph", db)
+	runIn(t, binary, tmp, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-db", db)
+	out := runIn(t, binary, tmp, nil, "graph", "calls", "-db", db)
 	got := map[string][]string{}
 	for _, l := range parseCalls(t, out) {
 		// the bound function of a method of the SDK calls a method that has no body here: no candidate is expected (the model has it)

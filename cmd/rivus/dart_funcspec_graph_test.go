@@ -55,8 +55,8 @@ void direct() { final g = (String x) { sink(x); }; g(source()); }
 	}
 	env := []string{"RIVUS_DART_EXTRACTOR=" + dart + " run " + filepath.Join(extractor, "bin", "rivus_dart.dart")}
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, dir, env, "index", "-taint", "-o", filepath.Join(t.TempDir(), "i.json"), "-rules", "rules.yaml", "-graph", db, "./...")
-	out := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)
+	runIn(t, binary, dir, env, "index", "-flow", "-rules", "rules.yaml", "-db", db, "./...")
+	out := runIn(t, binary, dir, nil, "graph", "calls", "-db", db)
 	// analyze finds the flow through the call that the graph has no edge for
 	rep := runIn(t, binary, dir, env, "analyze", "-rules", "rules.yaml", "./...")
 	if !strings.Contains(string(rep), `lib.dart#caller"`) {

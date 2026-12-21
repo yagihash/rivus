@@ -14,7 +14,7 @@ const (
 	SameCalls     = "same_calls"
 	HopIsEdge     = "hop_is_edge"
 	TracedInCalls = "traced_in_calls"
-	// FlowSameCalls: the graph of "rivus index -flow -db" (the flow layer) and the one of "rivus analyze -graph" have the same calls. Both are
+	// FlowSameCalls: the graph of "rivus index -flow -db" (the flow layer) and the one of "rivus analyze -db" have the same calls. Both are
 	// written from what the analysis followed, so any difference is a second answer to the same question.
 	FlowSameCalls = "flow_same_calls"
 	// StructureInFlow: a callee that the structure-only graph names at a call is a callee of that call in the graph with the flow layer. The
@@ -192,13 +192,13 @@ func shapeOf(a, b *siteState) string {
 	return s.kind
 }
 
-// SameCallsViolations compares the calls of the index (structure only) with those of analyze -graph: a call site whose
+// SameCallsViolations compares the calls of the index (structure only) with those of analyze -db: a call site whose
 // callees or whose "unresolved" differ is one violation, except a call that the index says it did not follow.
 func SameCallsViolations(index, analyze *Graph) []Violation {
 	return sameCalls(SameCalls, true, index, analyze)
 }
 
-// FlowSameCallsViolations compares the calls of "rivus index -flow -db" with those of analyze -graph.
+// FlowSameCallsViolations compares the calls of "rivus index -flow -db" with those of analyze -db.
 func FlowSameCallsViolations(index, analyze *Graph) []Violation {
 	return sameCalls(FlowSameCalls, false, index, analyze)
 }
@@ -310,7 +310,7 @@ func calledFunc(desc string) string {
 }
 
 // HopViolations checks that every call hop and return hop of the paths of the findings (the JSON of "rivus analyze")
-// is an edge of the graph of analyze -graph. A call step names the function it calls ("call X"): the caller must have an edge
+// is an edge of the graph of analyze -db. A call step names the function it calls ("call X"): the caller must have an edge
 // to X, and X must reach the function of the next step by edges (X is a wrapper, a bound method or a closure, when it is not that
 // function). A return hop is an edge when the callee is reached from the function it returns to, directly or through the call
 // hops that came down from there earlier in the same path.

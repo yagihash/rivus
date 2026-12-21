@@ -120,14 +120,14 @@ func TestGraphIndexIsFreshUntilSomethingChanges(t *testing.T) {
 	app, dep := graphProject(t)
 	db := filepath.Join(t.TempDir(), "g.db")
 	run := func(args ...string) []byte { return runIn(t, binary, app, nil, args...) }
-	run("index", "-graph", db, "./...")
+	run("index", "-db", db, "./...")
 
-	info := graphInfoOf(t, binary, app, nil, "-graph", db, "-C", app, "./...")
+	info := graphInfoOf(t, binary, app, nil, "-db", db, "-C", app, "./...")
 	if !info.Snapshot.Verified || info.Snapshot.Fresh == nil || !*info.Snapshot.Fresh {
 		t.Fatalf("an unchanged tree is fresh: %+v", info.Snapshot)
 	}
 	// without -C, nothing is said to match
-	noC := graphInfoOf(t, binary, app, nil, "-graph", db)
+	noC := graphInfoOf(t, binary, app, nil, "-db", db)
 	if noC.Snapshot.Verified || noC.Snapshot.Fresh != nil || noC.Snapshot.Note == "" {
 		t.Errorf("without -C the match is not checked, and says so: %+v", noC.Snapshot)
 	}
@@ -136,7 +136,7 @@ func TestGraphIndexIsFreshUntilSomethingChanges(t *testing.T) {
 	}
 	// the same again, and again: the key does not drift
 	for i := 0; i < 2; i++ {
-		if again := graphInfoOf(t, binary, app, nil, "-graph", db, "-C", app, "./..."); !*again.Snapshot.Fresh {
+		if again := graphInfoOf(t, binary, app, nil, "-db", db, "-C", app, "./..."); !*again.Snapshot.Fresh {
 			t.Fatalf("a second check is not fresh: %v", again.Snapshot.Reasons)
 		}
 	}
@@ -188,7 +188,7 @@ func TestGraphIndexIsFreshUntilSomethingChanges(t *testing.T) {
 			if undo != nil {
 				defer undo()
 			}
-			args := append([]string{"-graph", db, "-C", app}, c.args...)
+			args := append([]string{"-db", db, "-C", app}, c.args...)
 			if c.pkgs == "" {
 				c.pkgs = "./..."
 			}
@@ -204,7 +204,7 @@ func TestGraphIndexIsFreshUntilSomethingChanges(t *testing.T) {
 		})
 	}
 	// every change was undone: fresh again (the key is of the content, not of the time)
-	if again := graphInfoOf(t, binary, app, nil, "-graph", db, "-C", app, "./..."); !*again.Snapshot.Fresh {
+	if again := graphInfoOf(t, binary, app, nil, "-db", db, "-C", app, "./..."); !*again.Snapshot.Fresh {
 		t.Fatalf("after the changes were undone it is fresh again: %v", again.Snapshot.Reasons)
 	}
 }
@@ -232,15 +232,15 @@ func TestGraphIgnoresWhatWasNotRead(t *testing.T) {
 	t.Parallel()
 	app, _ := graphProject(t)
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, app, nil, "index", "-graph", db, "./...")
+	runIn(t, binary, app, nil, "index", "-db", db, "./...")
 	write(t, filepath.Join(app, "main_test.go"), "package main\n\n// changed\n")
-	if info := graphInfoOf(t, binary, app, nil, "-graph", db, "-C", app, "./..."); !*info.Snapshot.Fresh {
+	if info := graphInfoOf(t, binary, app, nil, "-db", db, "-C", app, "./..."); !*info.Snapshot.Fresh {
 		t.Errorf("a _test.go file that was not read changes nothing: %v", info.Snapshot.Reasons)
 	}
 	// with -tests it is read
-	runIn(t, binary, app, nil, "index", "-tests", "-graph", db, "./...")
+	runIn(t, binary, app, nil, "index", "-tests", "-db", db, "./...")
 	write(t, filepath.Join(app, "main_test.go"), "package main\n\n// changed again\n")
-	if info := graphInfoOf(t, binary, app, nil, "-tests", "-graph", db, "-C", app, "./..."); *info.Snapshot.Fresh {
+	if info := graphInfoOf(t, binary, app, nil, "-tests", "-db", db, "-C", app, "./..."); *info.Snapshot.Fresh {
 		t.Errorf("with -tests, a _test.go file is read")
 	}
 }
@@ -249,12 +249,12 @@ func TestGraphIsStaleForAnotherRivus(t *testing.T) {
 	t.Parallel()
 	app, _ := graphProject(t)
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, app, nil, "index", "-graph", db, "./...")
+	runIn(t, binary, app, nil, "index", "-db", db, "./...")
 	other := filepath.Join(t.TempDir(), "rivus-other")
 	if out, err := exec.Command("go", "build", "-ldflags", "-X main.versionStamp=other", "-o", other, ".").CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	info := graphInfoOf(t, other, app, nil, "-graph", db, "-C", app, "./...")
+	info := graphInfoOf(t, other, app, nil, "-db", db, "-C", app, "./...")
 	if *info.Snapshot.Fresh {
 		t.Fatal("a file made by another build of rivus is stale")
 	}
@@ -287,7 +287,7 @@ func TestGraphDefaultsToTheUserCache(t *testing.T) {
 	}
 	// a file in the analysed directory is not found by itself
 	if out, err := exec.Command(binary, "graph", "info").CombinedOutput(); err == nil {
-		t.Errorf("graph info with neither -graph nor -C must fail: %s", out)
+		t.Errorf("graph info with neither -db nor -C must fail: %s", out)
 	}
 }
 
@@ -295,14 +295,14 @@ func TestGraphRefusesAnotherSchemaAndForeignFiles(t *testing.T) {
 	t.Parallel()
 	app, _ := graphProject(t)
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, app, nil, "index", "-graph", db, "./...")
+	runIn(t, binary, app, nil, "index", "-db", db, "./...")
 	// the same file with another schema version
 	b, _ := os.ReadFile(db)
 	other := filepath.Join(t.TempDir(), "old.db")
 	// user_version is the 4 bytes at offset 60 of the header
 	b[60], b[61], b[62], b[63] = 0, 0, 0, 99
 	os.WriteFile(other, b, 0o600)
-	cmd := exec.Command(binary, "graph", "info", "-graph", other)
+	cmd := exec.Command(binary, "graph", "info", "-db", other)
 	out, err := cmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(out), "rivus index") || !strings.Contains(string(out), "version 99") {
 		t.Errorf("another schema version is refused, with the way to make it again: %v %s", err, out)
@@ -310,12 +310,12 @@ func TestGraphRefusesAnotherSchemaAndForeignFiles(t *testing.T) {
 	// a file that is not a database
 	junk := filepath.Join(t.TempDir(), "junk.db")
 	os.WriteFile(junk, []byte("this is not sqlite, it is a file somebody put there"), 0o600)
-	if out, err := exec.Command(binary, "graph", "info", "-graph", junk).CombinedOutput(); err == nil {
+	if out, err := exec.Command(binary, "graph", "info", "-db", junk).CombinedOutput(); err == nil {
 		t.Errorf("a file that is not a graph file is refused: %s", out)
 	}
 	// the file is opened read only: info does not change it
 	before, _ := os.Stat(db)
-	graphInfoOf(t, binary, app, nil, "-graph", db)
+	graphInfoOf(t, binary, app, nil, "-db", db)
 	after, _ := os.Stat(db)
 	if !before.ModTime().Equal(after.ModTime()) || before.Size() != after.Size() {
 		t.Error("reading changed the file")
@@ -328,8 +328,8 @@ func TestGraphCountsAgreeWithTheProgram(t *testing.T) {
 	t.Parallel()
 	app, _ := graphProject(t)
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, app, nil, "index", "-no-deps", "-graph", db, "./...")
-	info := graphInfoOf(t, binary, app, nil, "-graph", db)
+	runIn(t, binary, app, nil, "index", "-no-deps", "-db", db, "./...")
+	info := graphInfoOf(t, binary, app, nil, "-db", db)
 
 	// extract -all: the functions with a body, and the calls they make
 	out := runIn(t, binary, app, nil, "debug", "extract", "-all", "./...")
@@ -413,7 +413,7 @@ func TestGraphSitesAreTheSitesOfTheSitesCommand(t *testing.T) {
 	t.Parallel()
 	dir := testutil.Testdata()
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, dir, nil, "index", "-no-project-rules", "-rules", "rules.yaml", "-graph", db, "./cases/...")
+	runIn(t, binary, dir, nil, "index", "-no-project-rules", "-rules", "rules.yaml", "-db", db, "./cases/...")
 	var want struct {
 		Sites []struct {
 			ID       string `json:"id"`
@@ -483,14 +483,14 @@ func TestGraphKeyIsTheSameWhereverItIsMade(t *testing.T) {
 	app, _ := graphProject(t)
 	write(t, filepath.Join(app, ".rivus", "rules", "r.yaml"), "ruleset: t@1\nsinks:\n  - symbol: os/exec.Command\n    category: x\n")
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, app, nil, "index", "-graph", db)
+	runIn(t, binary, app, nil, "index", "-db", db)
 	elsewhere := t.TempDir()
-	if info := graphInfoOf(t, binary, elsewhere, nil, "-graph", db, "-C", app); !*info.Snapshot.Fresh {
+	if info := graphInfoOf(t, binary, elsewhere, nil, "-db", db, "-C", app); !*info.Snapshot.Fresh {
 		t.Errorf("checked from another directory: %v", info.Snapshot.Reasons)
 	}
 	// the rule file is part of it
 	write(t, filepath.Join(app, ".rivus", "rules", "r.yaml"), "ruleset: t@1\nsinks:\n  - symbol: os/exec.CommandContext\n    category: x\n")
-	if info := graphInfoOf(t, binary, elsewhere, nil, "-graph", db, "-C", app); *info.Snapshot.Fresh {
+	if info := graphInfoOf(t, binary, elsewhere, nil, "-db", db, "-C", app); *info.Snapshot.Fresh {
 		t.Error("a changed project rule file makes the file stale")
 	}
 }
@@ -503,9 +503,9 @@ func otherGOOS() string {
 	return "linux"
 }
 
-// index -taint without -o writes the JSON index in the user's cache, beside the graph file, and never in the
-// analysed directory (what is there is not read by default, and is not written by rivus).
-func TestIndexTaintDefaultsToTheUserCache(t *testing.T) {
+// index -flow without -db writes the database file in the user's cache and never in the analysed directory (what is there is not
+// read by default, and is not written by rivus).
+func TestIndexFlowDefaultsToTheUserCache(t *testing.T) {
 	t.Parallel()
 	app, _ := graphProject(t)
 	cache := t.TempDir()
@@ -513,7 +513,7 @@ func TestIndexTaintDefaultsToTheUserCache(t *testing.T) {
 	// an old default file in the analysed directory is left alone
 	old := filepath.Join(app, ".rivus", "index.json")
 	write(t, old, "old")
-	cmd := exec.Command(binary, "index", "-taint", "-C", app, "./...")
+	cmd := exec.Command(binary, "index", "-flow", "-C", app, "./...")
 	cmd.Dir = app
 	cmd.Env = append(os.Environ(), env...)
 	out, err := cmd.CombinedOutput()
@@ -523,21 +523,12 @@ func TestIndexTaintDefaultsToTheUserCache(t *testing.T) {
 	if b, _ := os.ReadFile(old); string(b) != "old" {
 		t.Errorf("the analysed directory is not written: %q", b)
 	}
-	matches, _ := filepath.Glob(filepath.Join(cache, "*", "index.json"))
-	if len(matches) != 1 {
-		t.Fatalf("index.json is in the cache: %v", matches)
-	}
-	if filepath.Dir(matches[0]) != filepath.Dir(mustGlob(t, filepath.Join(cache, "*", "graph.db"))) {
-		t.Errorf("index.json is beside graph.db: %s", matches[0])
-	}
-	if !strings.Contains(string(out), "wrote "+matches[0]) {
+	db := mustGlob(t, filepath.Join(cache, "*", "graph.db"))
+	if !strings.Contains(string(out), "wrote "+db) {
 		t.Errorf("the path is printed: %s", out)
 	}
-	// -o is where it says
-	explicit := filepath.Join(t.TempDir(), "x.json")
-	runIn(t, binary, app, env, "index", "-C", app, "-o", explicit, "./...")
-	if _, err := os.Stat(explicit); err != nil {
-		t.Error(err)
+	if matches, _ := filepath.Glob(filepath.Join(cache, "*", "*.json")); len(matches) != 0 {
+		t.Errorf("no JSON index is written: %v", matches)
 	}
 }
 
@@ -558,32 +549,32 @@ func TestGraphUsesTheRecordedRulesFile(t *testing.T) {
 	rules := filepath.Join(t.TempDir(), "extra.yaml")
 	write(t, rules, "ruleset: t@1\nsinks:\n  - symbol: os/exec.Command\n    category: x\n")
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, app, nil, "index", "-graph", db, "-rules", rules)
+	runIn(t, binary, app, nil, "index", "-db", db, "-rules", rules)
 	elsewhere := t.TempDir()
-	if info := graphInfoOf(t, binary, elsewhere, nil, "-graph", db, "-C", app); info.Snapshot.Fresh == nil || !*info.Snapshot.Fresh {
+	if info := graphInfoOf(t, binary, elsewhere, nil, "-db", db, "-C", app); info.Snapshot.Fresh == nil || !*info.Snapshot.Fresh {
 		t.Errorf("without -rules, the recorded file is used: %+v", info.Snapshot)
 	}
 	// an explicit -rules wins: another file is another key
 	other := filepath.Join(t.TempDir(), "other.yaml")
 	write(t, other, "ruleset: t@1\nsinks:\n  - symbol: os/exec.CommandContext\n    category: x\n")
-	if info := graphInfoOf(t, binary, elsewhere, nil, "-graph", db, "-C", app, "-rules", other); *info.Snapshot.Fresh {
+	if info := graphInfoOf(t, binary, elsewhere, nil, "-db", db, "-C", app, "-rules", other); *info.Snapshot.Fresh {
 		t.Error("an explicit -rules is not replaced by the record")
 	}
 	// graph callers is the same
-	out := runIn(t, binary, elsewhere, nil, "graph", "callers", "-graph", db, "-C", app, "os/exec.Command")
+	out := runIn(t, binary, elsewhere, nil, "graph", "callers", "-db", db, "-C", app, "os/exec.Command")
 	if strings.Contains(string(out), `"fresh": false`) || strings.Contains(string(out), `"fresh":false`) {
 		t.Errorf("callers without -rules: %s", out)
 	}
 	// the content changed
 	write(t, rules, "ruleset: t@1\nsinks:\n  - symbol: os/exec.CommandContext\n    category: x\n")
-	if info := graphInfoOf(t, binary, elsewhere, nil, "-graph", db, "-C", app); *info.Snapshot.Fresh {
+	if info := graphInfoOf(t, binary, elsewhere, nil, "-db", db, "-C", app); *info.Snapshot.Fresh {
 		t.Error("a changed recorded rule file makes the file stale")
 	}
 	// the file is gone
 	if err := os.Remove(rules); err != nil {
 		t.Fatal(err)
 	}
-	info := graphInfoOf(t, binary, elsewhere, nil, "-graph", db, "-C", app)
+	info := graphInfoOf(t, binary, elsewhere, nil, "-db", db, "-C", app)
 	if info.Snapshot.Fresh == nil || *info.Snapshot.Fresh || len(info.Snapshot.Reasons) == 0 {
 		t.Errorf("a missing recorded rule file is stale, with a reason: %+v", info.Snapshot)
 	}
