@@ -91,8 +91,10 @@ type keyCtx struct {
 type keyResult struct {
 	graphdb.Parts
 	Roots []string
-	Hash  string
-	Langs []string
+	// EmbedRoots are the directories //go:embed names, listed whole
+	EmbedRoots []string
+	Hash       string
+	Langs      []string
 }
 
 func (k *keyCtx) langs() ([]string, error) {
@@ -300,7 +302,7 @@ func (k *keyCtx) compute() (*keyResult, error) {
 	for _, e := range all {
 		files = append(files, byPath[e.Path])
 	}
-	res := &keyResult{Parts: graphdb.Parts{Config: cfg, Files: files, Manifest: manifest}, Roots: roots, Langs: langs}
+	res := &keyResult{Parts: graphdb.Parts{Config: cfg, Files: files, Manifest: manifest}, Roots: roots, EmbedRoots: k.embedRoots(), Langs: langs}
 	res.Hash = graphdb.Compose(cfg, files, manifest)
 	return res, nil
 }

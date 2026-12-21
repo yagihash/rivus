@@ -72,6 +72,7 @@ func graphFile(explicit string, o *analyzeOpts) (string, error) {
 // graphIndexer makes the hook of analyze that writes the structure layer.
 func (o *analyzeOpts) graphIndexer(path string, patterns []string, since time.Time, report func(*graphdb.Counts)) func(*loaded, *model.Rules, *sites.Result, *sg.Program, map[string]string) error {
 	o.graphPath = path
+	o.hashParsed = true
 	var pre *preHash
 	if dir, err := filepath.Abs(o.dir); err == nil {
 		pre = o.startPreHash(dir, path)
@@ -101,6 +102,7 @@ func (o *analyzeOpts) graphIndexer(path string, patterns []string, since time.Ti
 			KeyConfig:    key.Config,
 			Manifest:     key.Manifest,
 			Roots:        key.Roots,
+			EmbedRoots:   key.EmbedRoots,
 			Flow:         !o.structureOnly,
 		}
 		meta.Unread = &graphdb.Unread{}

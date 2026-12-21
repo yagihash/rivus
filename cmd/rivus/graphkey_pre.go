@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/yagihash/rivus/internal/graphdb"
@@ -63,7 +64,7 @@ func (p *preHash) take(entries []graphdb.Entry, since time.Time) (have []graphdb
 	<-p.done
 	for _, e := range entries {
 		r, ok := p.recs[e.Path]
-		if !ok || e.Kind != "tree" || r.SHA256 == "unreadable" {
+		if !ok || e.Kind != "tree" || r.SHA256 == "unreadable" || !p.holds(e.Abs) {
 			rest = append(rest, e)
 			continue
 		}
@@ -78,6 +79,16 @@ func (p *preHash) take(entries []graphdb.Entry, since time.Time) (have []graphdb
 		have = append(have, r)
 	}
 	return have, rest, nil
+}
+
+// holds says whether abs is a file of the tree that was hashed, whatever name the entry carries: the names of the entries are
+// relative to the root they were listed from, and a root that is not the one hashed (the roots changed) must not be given the
+// hash of another file of the same name.
+func (p *preHash) holds(abs string) bool {
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		abs = real
+	}
+	return strings.HasPrefix(abs, p.root+string(filepath.Separator))
 }
 
 type changedWhileRead struct{ path string }

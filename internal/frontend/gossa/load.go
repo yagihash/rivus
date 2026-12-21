@@ -67,6 +67,10 @@ type Options struct {
 	DepDirs []string
 	// Session shares the load of many directories (see Session); nil loads this one alone.
 	Session *Session
+	// HashParsed records the hash and size of every Go file the load parses (Program.ParsedFiles), for the key of a
+	// graph file. It costs a hash of every file on each load, so only a caller that makes a key asks for it. A Session
+	// records what it parses whatever this says.
+	HashParsed bool
 }
 
 // LoadError records something rivus could not see. It maps to the
@@ -157,6 +161,8 @@ type Inputs struct {
 	// the user's hands: the modules of the main program, and the replacements
 	// that are a directory. The module cache (read only) is not one of them.
 	ModuleDirs []string
+	// EmbedRoots are the directories that //go:embed patterns name or match: all of their tree is embedded.
+	EmbedRoots []string
 }
 
 // collectInputs lists what the loaded packages read.
@@ -191,7 +197,7 @@ func collectInputs(pkgs []*packages.Package) Inputs {
 		sort.Strings(out)
 		return out
 	}
-	return Inputs{Files: keys(files), GoMods: keys(mods), ModuleDirs: keys(dirs)}
+	return Inputs{Files: keys(files), GoMods: keys(mods), ModuleDirs: keys(dirs), EmbedRoots: embedRoots(pkgs)}
 }
 
 // projectPackages returns the import paths of the loaded packages (the packages asked for and everything they import)
@@ -262,7 +268,8 @@ func loadConfig(absDir string, opts Options) *packages.Config {
 	cfg := &packages.Config{
 		Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles |
 			packages.NeedImports | packages.NeedTypes | packages.NeedTypesSizes |
-			packages.NeedSyntax | packages.NeedTypesInfo | packages.NeedModule,
+			packages.NeedSyntax | packages.NeedTypesInfo | packages.NeedModule |
+			packages.NeedEmbedFiles | packages.NeedEmbedPatterns,
 		Dir:   absDir,
 		Tests: opts.Tests,
 	}
@@ -297,7 +304,9 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	} else {
 		cfg := loadConfig(absDir, opts)
 		pats := shakeOrder(cfg, patterns)
-		sums.install(cfg)
+		if opts.HashParsed {
+			sums.install(cfg)
+		}
 		pkgs, err = packages.Load(cfg, pats...)
 		if err != nil {
 			return nil, fmt.Errorf("load packages: %w", err)

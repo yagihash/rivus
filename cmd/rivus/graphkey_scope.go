@@ -39,7 +39,22 @@ func (k *keyCtx) treeScope(langs []string, inputs []graphdb.Entry) []graphdb.Sco
 			scope = append(scope, graphdb.Scope{Dir: d})
 		}
 	}
+	// an embedded directory is embedded whole, the subdirectories that are new too
+	for _, d := range k.embedRoots() {
+		scope = append(scope, graphdb.Scope{Dir: d, Deep: true})
+	}
 	return scope
+}
+
+// embedRoots are the directories //go:embed names: those of the load, or those the file recorded when the key is checked.
+func (k *keyCtx) embedRoots() []string {
+	if k.stored != nil {
+		return k.stored.EmbedRoots
+	}
+	if k.l != nil && k.l.gossa != nil {
+		return k.l.gossa.Inputs.EmbedRoots
+	}
+	return nil
 }
 
 // patternDir is the directory a package pattern of the form ./dir/... (or ./dir, or ...) names, relative to the load
