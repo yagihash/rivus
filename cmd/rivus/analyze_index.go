@@ -61,6 +61,10 @@ func runIndex(args []string) error {
 		// the stream of the extractor and what each side cost (the extractor's time and the core's; they overlap when the IR goes to disk)
 		fmt.Fprintf(os.Stderr, "rivus: extractor: %s, rivus total %d ms\n", m.summary(), time.Since(started).Milliseconds())
 	}
+	for _, l := range o.extractMetrics.langs {
+		// the stages and the totals (-verbose names the packages too)
+		fmt.Fprintf(os.Stderr, "rivus: extract: %s\n", l.Lines()[0])
+	}
 	if *c.flow {
 		fmt.Fprintf(os.Stderr, "rivus: wrote %d findings and %d uncertainties into %s\n", len(rep.Findings), len(rep.Uncertainties), path)
 		return incomplete(rep)

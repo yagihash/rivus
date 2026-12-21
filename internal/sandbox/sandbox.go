@@ -15,6 +15,7 @@ import (
 	"io"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -143,20 +144,44 @@ func (l *limitWriter) Write(p []byte) (int, error) {
 	return l.write(p)
 }
 
-// capWriter keeps at most left bytes of what is written.
-type capWriter struct {
-	w    io.Writer
-	left int64
+// stderrKept is how much of the start and how much of the end of the standard error of a run is kept.
+const stderrKept = 1 << 20
+
+// endsWriter keeps the first and the last max bytes of what is written, and counts what it leaves out between them. The
+// end is what a program says last (the error of a build, the line of stats of an extractor).
+type endsWriter struct {
+	max        int
+	head, tail []byte
+	left       int64
 }
 
-func (c *capWriter) Write(p []byte) (int, error) {
+func (w *endsWriter) Write(p []byte) (int, error) {
 	n := len(p)
-	if int64(len(p)) > c.left {
-		p = p[:c.left]
+	k := min(w.max-len(w.head), len(p))
+	w.head = append(w.head, p[:k]...)
+	w.tail = append(w.tail, p[k:]...)
+	// cut only when it has grown to twice its size, so that the bytes are not moved on every write
+	if len(w.tail) > 2*w.max {
+		w.cut()
 	}
-	c.left -= int64(len(p))
-	c.w.Write(p)
 	return n, nil
+}
+
+func (w *endsWriter) cut() {
+	if over := len(w.tail) - w.max; over > 0 {
+		w.left += int64(over)
+		w.tail = w.tail[:copy(w.tail, w.tail[over:])]
+	}
+}
+
+// Bytes is all that was written when it fits, or else the two ends with a line between them that says what is not there.
+func (w *endsWriter) Bytes() []byte {
+	w.cut()
+	out := slices.Clone(w.head)
+	if w.left > 0 {
+		out = fmt.Appendf(out, "\n[rivus: %d bytes of the standard error are left out]\n", w.left)
+	}
+	return append(out, w.tail...)
 }
 
 // waitDelay is how long the output of a program that has ended is read while another process holds it open.
@@ -179,14 +204,15 @@ func supervise(ctx context.Context, s Spec, cmd *exec.Cmd, afterStart func()) (*
 	cmd.Stdin = nil // /dev/null
 	// a session of its own: no controlling terminal, and the group is the program and what it starts
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	var stdout, stderr bytes.Buffer
+	var stdout bytes.Buffer
+	stderr := &endsWriter{max: stderrKept}
 	var out io.Writer = &stdout
 	if s.Stdout != nil {
 		out = s.Stdout
 	}
 	lw := &limitWriter{w: out, left: s.MaxOutput, over: make(chan struct{}), failed: make(chan struct{})}
 	cmd.Stdout = lw
-	cmd.Stderr = &capWriter{w: &stderr, left: 1 << 20}
+	cmd.Stderr = stderr
 	// a process that left the group (setsid) and keeps the output open must not hold Wait for ever: after the program has ended, the
 	// pipes are closed after this time (the output may be cut: Wait says exec.ErrWaitDelay)
 	cmd.WaitDelay = waitDelay

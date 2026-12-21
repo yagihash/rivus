@@ -130,6 +130,7 @@ func acceptItemsOf(t *testing.T, m map[string]any) acceptResult {
 		for _, k := range clockKeys {
 			delete(st, k)
 		}
+		dropClocks(st["extract"]) // extract[].stage_ms
 		// slowest_funcs (-pass-stats) is a list of the slowest functions by the clock
 		delete(st, "slowest_funcs")
 		// packages_top (-pass-stats) has the time each package took

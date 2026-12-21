@@ -118,7 +118,13 @@ class StreamOut {
 
   void _line(Object? o) => sink.writeln(jsonEncode(o));
 
-  void func(FuncOut f) => _line({'kind': 'func', 'func': f.toJson()});
+  /// How many functions were written.
+  int funcCount = 0;
+
+  void func(FuncOut f) {
+    funcCount++;
+    _line({'kind': 'func', 'func': f.toJson()});
+  }
   void global(String name, String type, Pos pos) =>
       _line({'kind': 'global', 'global': {'name': name, if (type.isNotEmpty) 'type': type, if (!pos.isNone) 'pos': pos.toJson()}});
   void type(String id, List<String> supers, [List<(String, String)> fields = const []]) => _line({

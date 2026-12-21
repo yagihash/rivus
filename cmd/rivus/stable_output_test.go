@@ -9,7 +9,7 @@ import (
 // clockKeys are the clocks that differ between two runs of the same analysis. A clock that is 0 may be left out of
 // the output, so they are dropped, not set to 0; the answers of the two ways to read a saved result are compared
 // without them, and everything else stays whole.
-var clockKeys = []string{"duration_ms", "dep_spent_ms", "own_spent_ms", "extractor_ms", "read_ms"}
+var clockKeys = []string{"duration_ms", "dep_spent_ms", "own_spent_ms", "extractor_ms", "read_ms", "stage_ms"}
 
 func isClock(k string) bool { return slices.Contains(clockKeys, k) }
 

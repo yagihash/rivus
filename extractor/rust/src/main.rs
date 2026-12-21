@@ -619,7 +619,9 @@ fn cli() -> ExitCode {
         // so that a line that is not ours never gets into the stream.
         .stdout(std::process::Stdio::from(std::io::stderr()))
         .stderr(std::process::Stdio::piped());
+    let started = std::time::Instant::now();
     let status = run_tee_stderr(&mut cmd);
+    let cargo_check = started.elapsed();
     match status {
         Ok((s, _)) if s.success() => {}
         Ok((s, errs)) => {
@@ -646,7 +648,9 @@ fn cli() -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    merge(files);
+    let started = std::time::Instant::now();
+    let packages = merge(files);
+    let merged = started.elapsed();
     // this extractor marks what only its crate can call (`private`) and what another program can call (`external_entry`)
     println!("{}", json!({"kind": "caller_marks", "caller_marks": true}));
     if !include_tests {
@@ -657,6 +661,11 @@ fn cli() -> ExitCode {
             println!("{}", json!({"kind": "tests_skipped", "tests_skipped": v}));
         }
     }
+    // What the extraction cost, for the core (stats.extract): the last line of the standard error that starts so.
+    eprintln!(
+        "rivus-extract-stats: {}",
+        json!({"stage_ms": {"cargo_check": cargo_check.as_millis() as u64, "merge": merged.as_millis() as u64}, "packages": packages})
+    );
     ExitCode::SUCCESS
 }
 
@@ -871,7 +880,8 @@ fn fragment_origin(path: &Path) -> (String, bool) {
 
 /// Writes the stream: the header, the functions (a function the workspace
 /// compiled twice, as a library and as a test, once), and the rest.
-fn merge(files: Vec<PathBuf>) {
+/// Returns what each crate has in the stream (the records of `stats.extract`): its files, functions and bytes of IR.
+fn merge(files: Vec<PathBuf>) -> Vec<Value> {
     println!("{}", json!({"schema_version": irjson::SCHEMA_VERSION}));
     // One function per name. Two crates that have a function of the same name (the same crate in two
     // versions that do not agree, or the library and its tests) cannot both be the program: the choice is
@@ -879,6 +889,8 @@ fn merge(files: Vec<PathBuf>) {
     let mut funcs: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
     // where each function came from: the crate, and whether it is a test build of it
     let mut origin: std::collections::HashMap<String, (String, bool)> = std::collections::HashMap::new();
+    // whether each kept function is of a dependency, and its file
+    let mut heads: std::collections::HashMap<String, (bool, String)> = std::collections::HashMap::new();
     let mut conflicts: Vec<String> = Vec::new();
     let mut rest = Vec::new();
     // the functions of the crates that are not read (body_not_read): their names take part in the linking, and nothing else of them
@@ -903,9 +915,11 @@ fn merge(files: Vec<PathBuf>) {
             };
             if v["kind"] == "func" {
                 let id = v["func"]["id"].as_str().unwrap_or("").to_string();
+                let head = (v["func"]["dep"] == true, v["func"]["file"].as_str().unwrap_or("").to_string());
                 match funcs.get(&id) {
                     None => {
                         origin.insert(id.clone(), from.clone());
+                        heads.insert(id.clone(), head);
                         funcs.insert(id, line.to_string());
                     }
                     Some(old) if old == line => {}
@@ -916,6 +930,7 @@ fn merge(files: Vec<PathBuf>) {
                             // the library and what the tests add (the closures and impls the calls may reach), so it stays
                             if from.1 {
                                 origin.insert(id.clone(), from.clone());
+                                heads.insert(id.clone(), head);
                                 funcs.insert(id, line.to_string());
                             }
                         } else {
@@ -923,6 +938,7 @@ fn merge(files: Vec<PathBuf>) {
                             conflicts.push(id.clone());
                             if line < old.as_str() {
                                 origin.insert(id.clone(), from.clone());
+                                heads.insert(id.clone(), head);
                                 funcs.insert(id, line.to_string());
                             }
                         }
@@ -941,8 +957,18 @@ fn merge(files: Vec<PathBuf>) {
         rest.push(json!({"kind": "body_not_read", "body_not_read": {"unit": unit, "functions": names.len()}}).to_string());
     }
     rest.extend(link_across_crates(&mut funcs, unread.into_values().flatten().collect()));
-    for l in funcs.values() {
+    // by crate and whether it is a dependency: the files, the number of functions and the bytes of their lines
+    let mut packages: std::collections::BTreeMap<(String, bool), (std::collections::BTreeSet<&str>, u64, u64)> = std::collections::BTreeMap::new();
+    for (id, l) in &funcs {
         println!("{}", l);
+        let krate = origin.get(id).map(|o| o.0.clone()).unwrap_or_default();
+        let (dep, file) = heads.get(id).map(|h| (h.0, h.1.as_str())).unwrap_or((false, ""));
+        let p = packages.entry((krate, dep)).or_default();
+        if !file.is_empty() {
+            p.0.insert(file);
+        }
+        p.1 += 1;
+        p.2 += l.len() as u64 + 1;
     }
     // the first twenty are named; the total is said, so that the size of it is known
     let total = conflicts.len();
@@ -965,6 +991,10 @@ fn merge(files: Vec<PathBuf>) {
     for l in rest {
         println!("{}", l);
     }
+    packages
+        .into_iter()
+        .map(|((krate, dep), (files, functions, bytes))| json!({"package": krate, "dep": dep, "files": files.len(), "functions": functions, "ir_bytes": bytes}))
+        .collect()
 }
 
 /// The internal marks of the trait that a function or a call is of, by where the trait is defined (`traitdef.rs`). The

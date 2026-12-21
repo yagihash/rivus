@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:rivus_dart/extract.dart';
+import 'package:rivus_dart/stats.dart';
 
 Future<void> main(List<String> args) async {
   if (args.contains('--version')) {
@@ -46,13 +47,17 @@ Future<void> main(List<String> args) async {
   }
   final root = rest.isEmpty ? '.' : rest.first;
   final sink = _Stdout();
-  await extract(root, sink, deps: deps, includeTests: includeTests, allowDepsUnder: allow, bodyReplaced: replaced, depDirs: depDirs, drain: sink.drain, failIn: Platform.environment['RIVUS_DART_FAIL_IN'], cacheDir: Platform.environment['RIVUS_DART_CACHE_DIR']); // RIVUS_DART_FAIL_IN: for the tests only (a function that fails)
+  final stats = ExtractStats();
+  await extract(root, sink, deps: deps, includeTests: includeTests, allowDepsUnder: allow, bodyReplaced: replaced, depDirs: depDirs, drain: sink.drain, stats: stats, written: () => sink.written, failIn: Platform.environment['RIVUS_DART_FAIL_IN'], cacheDir: Platform.environment['RIVUS_DART_CACHE_DIR']); // RIVUS_DART_FAIL_IN: for the tests only (a function that fails)
   await sink.drain();
+  stderr.writeln(stats.line());
 }
 
 /// The stream goes to the standard output as it is made, a unit at a time (not all at the end).
 class _Stdout implements StringSink {
   final _buffer = StringBuffer();
+  /// The bytes that have gone to the standard output.
+  int written = 0;
 
   @override
   void write(Object? object) => _buffer.write(object);
@@ -65,7 +70,9 @@ class _Stdout implements StringSink {
 
   Future<void> drain() async {
     if (_buffer.isEmpty) return;
-    stdout.write(_buffer);
+    final bytes = stdout.encoding.encode(_buffer.toString());
+    written += bytes.length;
+    stdout.add(bytes);
     _buffer.clear();
     await stdout.flush();
   }
