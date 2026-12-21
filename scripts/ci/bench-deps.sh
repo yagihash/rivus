@@ -44,7 +44,7 @@ for dir in "$ROOT"/testdata/go-deps/*/; do
   verdict=ok
   if [ "$b" -gt "$wb" ] || [ "$f" -gt "$wf" ]; then
     case "$record_only" in
-      *" $name "*) verdict="above the record ($wb, $wf): gin: record only (the cause of the variation is under investigation), not judged" ;;
+      *" $name "*) verdict="above the record ($wb, $wf): $name: record only (the cause of the variation is under investigation), not judged" ;;
       *)
         verdict="FAIL (record: budget_exhausted $wb, func_timeouts $wf)"
         status=1

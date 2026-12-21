@@ -29,6 +29,7 @@ run env STUB_GIN="4 6 0" || die "gin above the record failed the job (it is reco
 grep -q 'record only' "$t/out/summary.md" || die "gin being record only is not in the summary"
 grep -q '^| gin | 4 | 6 | 0 |' "$t/out/summary.md" || die "gin's numbers are not recorded"
 run env STUB_VALIDATOR="0 0 1" && die "a func_timeouts above the record passed"
+run env STUB_VALIDATOR="0 1 0" && die "a budget_exhausted above the record passed"
 grep -q 'FAIL' "$t/out/summary.md" || die "the failure is not in the summary"
 run env STUB_VALIDATOR="1 0 0" && die "an exit 1 passed"
 run env STUB_GIN="4 5 0" BENCH_DEPS_BASELINE=$t/none.json && die "a missing record passed"
