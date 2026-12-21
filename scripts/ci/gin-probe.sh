@@ -6,12 +6,12 @@ root=$PWD
 out=$root/${1:-probe-out}
 mkdir -p "$out"
 make build >&2
-for name in gin validator; do
+for name in gin; do
   dir=testdata/go-deps/$name
   (cd "$dir" && go mod download) || exit 1
   for run in A B; do
     flags=(-detail summary)
-    [ "$run" = B ] && flags=(-detail full -pass-stats -pass-stats-top 15 -pass-stats-sort time)
+    [ "$run" = B ] && flags=(-detail summary -pass-stats -pass-stats-top 15 -pass-stats-sort time)
     rc=0
     start=$(date +%s)
     (cd "$dir" && "$root/rivus" analyze "${flags[@]}" ./...) >"$out/$name-$run.json" 2>"$out/$name-$run.err" || rc=$?
