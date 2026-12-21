@@ -421,7 +421,7 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 			for path, set := range cm {
 				for el := range set {
 					if el.Kind == Real && set[el] != nil {
-						if _, seen := e.heldSeen.LoadOrStore(heldKey{g.Name, path, el}, struct{}{}); !seen {
+						if _, seen := e.heldSeen.LoadOrStore(heldWriteKey{g.Name, path, el}, struct{}{}); !seen {
 							r.changed = true
 						}
 					}
