@@ -50,6 +50,11 @@ func Parse(r io.Reader, origin string) (*RuleSet, error) {
 	if err := rs.validate(); err != nil {
 		return nil, fmt.Errorf("%s: %w", origin, err)
 	}
+	if !strings.HasPrefix(origin, "builtin:") {
+		if err := rs.rejectBuiltinOnlyRuns(); err != nil {
+			return nil, fmt.Errorf("%s: %w", origin, err)
+		}
+	}
 	return &rs, nil
 }
 

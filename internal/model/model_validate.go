@@ -746,6 +746,12 @@ func validateRuns(c RunsRow, what string) error {
 		}
 		return nil
 	}
+	switch c.Runs {
+	case RunsReceiver, RunsOperands, RunsChain, RunsMethods, RunsTypeImpl, RunsConvertsError, RunsHeldClosures, RunsGivenClosures:
+	default:
+		return fmt.Errorf("%s: runs is %q (want %s, %s, %s, %s, %s, %s, %s or %s)", what, c.Runs, RunsReceiver, RunsOperands, RunsChain, RunsMethods,
+			RunsTypeImpl, RunsConvertsError, RunsHeldClosures, RunsGivenClosures)
+	}
 	if c.Runs != RunsTypeImpl && c.Runs != RunsConvertsError && (c.Trait != "" || c.Method != "") {
 		return fmt.Errorf("%s: runs: %s takes no trait or method", what, c.Runs)
 	}
@@ -757,10 +763,6 @@ func validateRuns(c RunsRow, what string) error {
 			return fmt.Errorf("%s: runs: %s takes no at, format or methods", what, RunsReceiver)
 		}
 		return nil
-	case RunsOperands, RunsChain, RunsMethods:
-	default:
-		return fmt.Errorf("%s: runs is %q (want %s, %s, %s, %s, %s, %s, %s or %s)", what, c.Runs, RunsReceiver, RunsOperands, RunsChain, RunsMethods,
-			RunsTypeImpl, RunsConvertsError, RunsHeldClosures, RunsGivenClosures)
 	}
 	if err := argIndex("at", c.At); err != nil {
 		return err
@@ -801,6 +803,19 @@ func validateRustRuns(c RunsRow, what string) error {
 	}
 	if len(c.Methods) == 0 {
 		return fmt.Errorf("%s: runs: %s needs methods", what, c.Runs)
+	}
+	return nil
+}
+
+// rejectBuiltinOnlyRuns is an error for a rule file that comes from outside and has a runs row of a kind that only rivus' own
+// rules use: the Go extractor reads operands, chain and methods rows from the embedded rivus/go/runs set alone, so in a user's file
+// such a row would pass the check and never be read.
+func (rs *RuleSet) rejectBuiltinOnlyRuns() error {
+	for i, c := range rs.Runs {
+		switch c.Runs {
+		case RunsOperands, RunsChain, RunsMethods:
+			return fmt.Errorf("runs[%d] (%q): runs: %s is for the rules that rivus embeds (the Go extractor reads it from the built-in rivus/go/runs only); a rule file can use receiver, type_impl, converts_error, held_closures and given_closures", i, c.Symbol, c.Runs)
+		}
 	}
 	return nil
 }

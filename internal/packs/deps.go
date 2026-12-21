@@ -53,8 +53,10 @@ func (d *Deps) addVia(lang, name string, u UnitUse) {
 // Unread is a lock file that was there and could not be read, or that is not there (so the versions of the libraries of that
 // language are not known). The reason is one of a few fixed words: the text of a decoder's error quotes the file.
 type Unread struct {
-	Lang   string `json:"lang"`
-	File   string `json:"file"`
+	Lang string `json:"lang"`
+	// File is the manifest or lock file; Module is the module that go.work replaces (one of them is set).
+	File   string `json:"file,omitempty"`
+	Module string `json:"module,omitempty"`
 	Reason string `json:"reason"`
 }
 
@@ -189,7 +191,10 @@ func sortUnread(u []Unread) {
 		if u[i].Lang != u[j].Lang {
 			return u[i].Lang < u[j].Lang
 		}
-		return u[i].File < u[j].File
+		if u[i].File != u[j].File {
+			return u[i].File < u[j].File
+		}
+		return u[i].Module < u[j].Module
 	})
 }
 
