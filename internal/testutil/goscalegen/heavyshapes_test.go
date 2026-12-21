@@ -66,6 +66,12 @@ func TestHeavyShapesKnobs(t *testing.T) {
 		{"widemodel", "wcallers", func(p *Params, n int) { p.WCallers = n }},
 		{"wrapchain", "wstages", func(p *Params, n int) { p.WStages = n }},
 		{"wrapchain", "whandlers", func(p *Params, n int) { p.WHandlers = n }},
+		{"widemodel", "wchain", func(p *Params, n int) { p.WChain = n; p.WCopy = 0 }},
+		{"widemodel", "wcopy", func(p *Params, n int) { p.WChain = 16; p.WCopy = n }},
+		{"widemodel", "wvalued", func(p *Params, n int) { p.WFields, p.WValued = 32, n }},
+		{"stackedwide", "wchain", func(p *Params, n int) { p.WChain = n; p.WCopy = 0 }},
+		{"stackedwide", "wcopy", func(p *Params, n int) { p.WChain = 16; p.WCopy = n }},
+		{"stackedwide", "wvalued", func(p *Params, n int) { p.WFields, p.WValued = 32, n }},
 		{"stackedwide", "shandlers", func(p *Params, n int) { p.SHandlers = n }},
 		{"stackedwide", "wstages", func(p *Params, n int) { p.WStages = n }},
 		{"stackedwide", "wfields", func(p *Params, n int) { p.WFields = n }},
@@ -88,9 +94,12 @@ func TestHeavySizeError(t *testing.T) {
 		t.Fatalf("default: %q", got)
 	}
 	for name, set := range map[string]func(*Params){
-		"-wfields at least 2": func(p *Params) { p.WFields = 1 },
-		"-wdepth at least 1":  func(p *Params) { p.WDepth = 0 },
-		"-wstages at least 1": func(p *Params) { p.Shapes = map[string]bool{"wrapchain": true}; p.WStages = 0 },
+		"-wfields at least 2":          func(p *Params) { p.WFields = 1 },
+		"-wdepth at least 1":           func(p *Params) { p.WDepth = 0 },
+		"-wvalued at least 1":          func(p *Params) { p.WValued = 0 },
+		"-wvalued less than -wfields":  func(p *Params) { p.WValued = p.WFields },
+		"-wcopy between 0 and -wchain": func(p *Params) { p.WCopy = p.WChain + 1 },
+		"-wstages at least 1":          func(p *Params) { p.Shapes = map[string]bool{"wrapchain": true}; p.WStages = 0 },
 	} {
 		q := p
 		set(&q)
