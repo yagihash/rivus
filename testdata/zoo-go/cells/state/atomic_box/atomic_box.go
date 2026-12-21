@@ -1,7 +1,7 @@
 // Package atomic_box is a cell of the zoo.
 //
 // @cell(F/state/atomic-box)
-// @shape: a value is stored in a box of the standard library (atomic.Pointer, atomic.Value, sync.Pool) and loaded from it
+// @shape: a value is stored in a box of the standard library (atomic.Pointer, sync.Pool) and loaded from it
 package atomic_box
 
 import (
@@ -23,12 +23,8 @@ func vuln() { // @vuln
 	p.Store(&u)
 	q.Swap(p.Load())
 	r.CompareAndSwap(nil, q.Load())
-	var v, w atomic.Value
-	v.Store(*r.Load())
-	w.Swap(v.Load())
-	w.CompareAndSwap(nil, w.Load())
 	var pool sync.Pool
-	pool.Put(w.Load())
+	pool.Put(*r.Load())
 	mark.SinkCmd(pool.Get().(string)) // @sink(state-atomic-box-vuln)
 }
 
@@ -36,19 +32,17 @@ func fixed() { // @fixed
 	u := mark.CleanCmd(mark.Src("state-atomic-box-fixed"))
 	var p atomic.Pointer[string]
 	p.Store(&u)
-	var v atomic.Value
-	v.Store(*p.Load())
 	var pool sync.Pool
-	pool.Put(v.Load())
+	pool.Put(*p.Load())
 	mark.SinkCmd(pool.Get().(string)) // @sink(none)
 }
 
 func decoy() { // @decoy
 	u := mark.Src("state-atomic-box-decoy") // @source(state-atomic-box-decoy)
 	c := "constant"
-	var a, b atomic.Value
-	a.Store(u)
-	b.Store(c)
-	mark.SinkCmd(b.Load().(string)) // @sink(none) @nosink(state-atomic-box-decoy)
-	mark.SinkSQL(a.Load().(string)) // @sink(state-atomic-box-decoy)
+	var a, b atomic.Pointer[string]
+	a.Store(&u)
+	b.Store(&c)
+	mark.SinkCmd(*b.Load()) // @sink(none) @nosink(state-atomic-box-decoy)
+	mark.SinkSQL(*a.Load()) // @sink(state-atomic-box-decoy)
 }

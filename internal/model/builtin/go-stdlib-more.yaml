@@ -198,6 +198,7 @@ propagators:
   - symbol: (*sync/atomic.Int64).Add
     pure: true
   # A box of the standard library holds what was put into it: the content of the receiver, which the load reads back.
+  # atomic.Value has no row: a library that keeps a cache in one (validator) made the read of its body run out of the budget with it.
   # The symbol of a method of a generic type keeps the type parameter (`Pointer[T]`).
   - symbol: (*sync/atomic.Pointer[T]).Store
     flows: [{from: arg0, to: recv.content}]
@@ -206,14 +207,6 @@ propagators:
   - symbol: (*sync/atomic.Pointer[T]).Swap
     flows: [{from: arg0, to: recv.content}, {from: recv, to: result, keep_shape: true}]
   - symbol: (*sync/atomic.Pointer[T]).CompareAndSwap
-    flows: [{from: arg1, to: recv.content}]
-  - symbol: (*sync/atomic.Value).Store
-    flows: [{from: arg0, to: recv.content}]
-  - symbol: (*sync/atomic.Value).Load
-    flows: [{from: recv, to: result}]
-  - symbol: (*sync/atomic.Value).Swap
-    flows: [{from: arg0, to: recv.content}, {from: recv, to: result}]
-  - symbol: (*sync/atomic.Value).CompareAndSwap
     flows: [{from: arg1, to: recv.content}]
   - symbol: (*sync.Pool).Put
     flows: [{from: arg0, to: recv.content}]
