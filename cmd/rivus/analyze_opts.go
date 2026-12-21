@@ -89,6 +89,8 @@ type analyzeOpts struct {
 	// irFile is a stream of the neutral IR made by an extractor of another
 	// language (rivus debug extract writes the same form): the analysis starts there.
 	irFile string
+	// irOut is the file `index -ir-out` writes the extractor's stream to (see irout.go); irOutUsed is the language whose stream went there
+	irOut, irOutUsed string
 	// afterRead, if set, is called with the program once the graph is built
 	// and before the analysis (what the structure layer of the graph file is made from).
 	// structureOnly stops after afterRead: analyze returns no report.
