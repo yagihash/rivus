@@ -323,7 +323,20 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	start := time.Now()
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
-	out := analyzeMayStop(t, root, "", "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", "300s", "./...")
+	dump := filepath.Join(t.TempDir(), "pass")
+	t.Setenv("RIVUS_PASS_DUMP", dump)
+	defer func() {
+		for _, p := range []string{"1", "2", "3", "4"} {
+			if b, err := os.ReadFile(dump + ".p" + p); err == nil {
+				for _, l := range strings.Split(string(b), "\n") {
+					if l != "" {
+						t.Logf("P%s %s", p, l)
+					}
+				}
+			}
+		}
+	}()
+	out := analyzeMayStop(t, root, "", "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", "150s", "-pass-stats", "./cmd/rivus")
 	var rep struct {
 		Stats map[string]any `json:"stats"`
 	}
@@ -332,6 +345,12 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	}
 	converged, _ := rep.Stats["converged"].(bool)
 	timedOut, _ := rep.Stats["timed_out"].(bool)
+	for _, k := range []string{"functions", "passes", "summary_elems", "summary_steps", "pass_changes", "unstable"} {
+		if v, ok := rep.Stats[k]; ok {
+			b, _ := json.Marshal(v)
+			t.Logf("MEASURE %s=%s", k, b)
+		}
+	}
 	if !converged || timedOut {
 		shown := showStats(rep.Stats)
 		t.Errorf("the run did not finish inside the clock (converged=%v timed_out=%v)\n%s", converged, timedOut, shown)

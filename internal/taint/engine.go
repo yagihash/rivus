@@ -246,6 +246,7 @@ func (e *Engine) Run() *Result {
 			})
 			e.commitGlobals()
 		}
+		e.dumpPass(pass + 1)
 		sort.Strings(changedNow)
 		lastChanged = len(changedNow)
 		if len(changedNow) > 10 {
