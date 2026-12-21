@@ -333,23 +333,18 @@ jobs:
       - name: Vet the sandbox for the architectures that have no filter
         if: ${{ !cancelled() }}
         run: scripts/ci/go-packages.sh vet-archs
-      - name: Test the packages other than cmd/rivus
-        if: ${{ !cancelled() }}
-        run: scripts/ci/go-packages.sh test
       # every test of cmd/rivus is in exactly one shard of the job `test`, with each of the two shard counts it uses (3 and 5)
       - name: Check that the shards run every test once
         if: ${{ !cancelled() }}
         run: scripts/ci/go-packages.sh shard-check
-      # The tests of the scripts of scripts/ci (release-pr, pages-build, history-check, split-check ...). They were a job of their own (script-tests);
-      # here the setup runs once. fetch-depth: 0 above gives the merge base with origin/main for the checks that compare with the base.
-      # In a pull request only when it changes scripts/**, Makefile, make/** or .github/workflows/** (script_tests of scripts/ci/bench-langs.sh); a push to main always.
-      - name: Test the scripts of scripts/ci (release-pr, pages-build, history-check, split-check)
-        if: ${{ !cancelled() && needs.changes.outputs.script_tests == 'true' }}
-        run: scripts/ci/script-tests.sh
-      # The two tests that read cmd, internal and testdata (split-check_test.sh, bench-langs-select_test.sh) still run in a pull request that skips the step above.
-      - name: Test the guards that read the code (split-check, bench-langs-select)
-        if: ${{ !cancelled() && needs.changes.outputs.script_tests != 'true' }}
-        run: scripts/ci/script-tests.sh guards
+      # The tests of the packages other than cmd/rivus and the tests of the scripts of scripts/ci (release-pr, pages-build, history-check, split-check ...) run
+      # at the same time, each with its output kept apart; the step fails when either fails (scripts/ci/go-packages.sh test-with-scripts).
+      # The scripts' tests were a job of their own (script-tests); fetch-depth: 0 above gives the merge base for the checks that compare with the base.
+      # In a pull request that does not change scripts/**, Makefile, make/** or .github/workflows/** (script_tests of scripts/ci/bench-langs.sh) only the two
+      # tests that read cmd, internal and testdata (split-check_test.sh, bench-langs-select_test.sh) run ("guards"); a push to main runs all of them.
+      - name: Test the packages other than cmd/rivus and the scripts of scripts/ci
+        if: ${{ !cancelled() }}
+        run: scripts/ci/go-packages.sh test-with-scripts ${{ needs.changes.outputs.script_tests != 'true' && 'guards' || '' }}
       - name: Save the build cache
         if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.gobuild.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
