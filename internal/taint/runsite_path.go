@@ -1,58 +1,60 @@
-package main
+package taint
 
 import (
 	"fmt"
 
-	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/ir"
-	"github.com/yagihash/rivus/internal/model"
-	"github.com/yagihash/rivus/internal/sg"
-	"github.com/yagihash/rivus/internal/taint"
+	"github.com/yagihash/rivus/internal/runsite"
 )
 
-// alignHandedOnPaths puts the hops of the paths where the call graph has the edge, for the call of a Dart generator that has no
-// line in the graph (the body runs where a loop, or an `await for`, runs it): when the loop is in the function of the call, the hop is
-// shown at the loop. For a `yield* inner(v)` in a sync* generator that loops run (graphdb.HandedOn): the body of inner runs in the loop that iterates the outer generator, so the
-// hop "outer calls inner" is shown as "the loop calls inner", at the loop, and the steps of outer between the return of inner
-// and the return of outer (they copy what inner gave into outer's own result) are left out: outer's body does not run at its
-// call. This is done only when those steps end at outer's return; otherwise (a sink in outer, say) the path stays as it is, so
-// that no step of interest is lost. After the left-out range the path goes on in the consumer's loop: there is no step of the
-// return of outer, the loop that takes what the iterator gave follows implicitly. Only the steps change: the findings, their ids and their fingerprints (computed from the call chain) stay.
-func alignHandedOnPaths(res *taint.Result, g *sg.Program, rules *model.Rules) {
-	var h *graphdb.HandedOn
-	for _, f := range res.Findings {
-		for i := range f.Paths {
-			steps := f.Paths[i].StepList()
-			if !hasDartCall(steps) {
-				continue
-			}
-			if h == nil {
-				h = graphdb.NewHandedOn(g, rules)
-			}
-			if out, ok := alignHandedOn(h, steps); ok {
-				f.Paths[i] = taint.NewPath(out, f.Paths[i].OmittedSteps)
-			}
+// runSites is the answer of runsite for the program, read once at the end of Run (the graph is written after it, and may change
+// what the calls say). It is nil for a program with no Dart function: no path has a hop to move.
+func (e *Engine) readRunSites() {
+	for _, f := range e.prog.Funcs {
+		if ir.LangOf(ir.FuncID(f.ID)) == ir.LangDart {
+			e.runSites = runsite.NewHandedOn(e.prog, e.rules)
+			return
 		}
 	}
 }
 
-func hasDartCall(steps []taint.Step) bool {
+// pathAtRunSites is the steps of a path with the hops of the calls of generators put at their run sites (atRunSite).
+func (e *Engine) pathAtRunSites(steps []Step) []Step {
+	if e.runSites == nil || !hasDartCall(steps) {
+		return steps
+	}
+	if out, ok := atRunSite(e.runSites, steps); ok {
+		return out
+	}
+	return steps
+}
+
+func hasDartCall(steps []Step) bool {
 	for _, s := range steps {
-		if s.Call != "" && graphdb.LangOf(s.Func) == ir.LangDart {
+		if s.Call != "" && ir.LangOf(ir.FuncID(s.Func)) == ir.LangDart {
 			return true
 		}
 	}
 	return false
 }
 
-// handedOnLookup is what alignHandedOn reads of graphdb.HandedOn.
-type handedOnLookup interface {
+// runSiteLookup is what the path of a finding asks of runsite.HandedOn.
+type runSiteLookup interface {
 	Deferred(fn string, pos ir.Position) bool
 	Loop(loopFn, fn string, pos ir.Position, callee string) (ir.Position, bool)
 }
 
-func alignHandedOn(h handedOnLookup, steps []taint.Step) ([]taint.Step, bool) {
-	var out []taint.Step
+// atRunSite puts the hops of a path where the call graph has the edge, for the call of a Dart generator that has no line in the
+// graph (the body runs where a loop, or an `+"`await for`"+`, runs it): when the loop is in the function of the call, the hop is
+// shown at the loop. For a `+"`yield* inner(v)`"+` in a sync* generator that loops run (runsite.HandedOn): the body of inner runs in the loop
+// that iterates the outer generator, so the hop "outer calls inner" is shown as "the loop calls inner", at the loop, and the
+// steps of outer between the return of inner and the return of outer (they copy what inner gave into outer's own result) are
+// left out: outer's body does not run at its call. This is done only when those steps end at outer's return; otherwise (a sink
+// in outer, say) the path stays as it is, so that no step of interest is lost. After the left-out range the path goes on in
+// the consumer's loop: there is no step of the return of outer, the loop that takes what the iterator gave follows implicitly.
+// Only the steps change: the findings, their ids and their fingerprints (computed from the call chain) stay.
+func atRunSite(h runSiteLookup, steps []Step) ([]Step, bool) {
+	var out []Step
 	changed := false
 	// madeAt: the place of a call as the graph has it, for a hop that was moved to its loop (its Position is then the loop's)
 	madeAt := map[int]ir.Position{}

@@ -22,8 +22,6 @@ special_parts=(
   mapaliascells mapcells mapkeyalias mapkeycells mappairs mapvalues
   seqchan seqdart seqdrop seqmark synclisten
   dartobject rustalias rustcopied gocopied
-  "cmd/rivus/analyze_handedon.go (rewrites the engine's paths afterwards to fit the graph; matches by the text of a step)"
-  "internal/graphdb/syncstar.go#consumers (a table of SDK method names; matches by the name string)"
 )
 
 root=${TAINT_DEBT_ROOT:-$(CDPATH= cd -- "$(dirname "$0")/.." >/dev/null && pwd)}

@@ -1,4 +1,4 @@
-package graphdb
+package runsite
 
 import (
 	"strings"
@@ -49,7 +49,7 @@ func accessorCallKey(in *sg.Instr) (name string, get bool) {
 	return "", false
 }
 
-func (s *syncStar) indexField(in *sg.Instr) {
+func (s *SyncStar) indexField(in *sg.Instr) {
 	k := fieldKey(in)
 	if k == "" {
 		if name, get := accessorCallKey(in); name != "" {
@@ -100,7 +100,7 @@ func (a *fieldAccesses) sameObjects(in *sg.Instr) bool {
 }
 
 // fieldOrigins adds the generators of the values that were stored into the field that the field_load reads.
-func (s *syncStar) fieldOrigins(in *sg.Instr, depth int, seen map[*sg.Value]bool, gens map[*sg.Func]bool, out map[ir.FuncID]bool) (unknown bool) {
+func (s *SyncStar) fieldOrigins(in *sg.Instr, depth int, seen map[*sg.Value]bool, gens map[*sg.Func]bool, out map[ir.FuncID]bool) (unknown bool) {
 	a := s.fields[fieldKey(in)]
 	if a == nil || len(a.stores) == 0 {
 		return true // stored nowhere in the project: a parameter nobody passes, or a value set by code that was not read
@@ -120,7 +120,7 @@ func (s *syncStar) fieldOrigins(in *sg.Instr, depth int, seen map[*sg.Value]bool
 }
 
 // fieldOnlyIterated says whether what is stored into the field by the field_store goes only to loops: every read of the field does.
-func (s *syncStar) fieldOnlyIterated(u *sg.Instr, v *sg.Value, depth int, seen map[*sg.Value]bool) bool {
+func (s *SyncStar) fieldOnlyIterated(u *sg.Instr, v *sg.Value, depth int, seen map[*sg.Value]bool) bool {
 	a := s.fields[fieldKey(u)]
 	// a field that nothing reads in the project may still be read where it is not followed (a getter of an interface, code outside
 	// the project): the object is alive, so the call keeps its edge

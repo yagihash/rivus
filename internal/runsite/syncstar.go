@@ -1,4 +1,4 @@
-package graphdb
+package runsite
 
 import (
 	"sort"
@@ -53,7 +53,9 @@ const (
 // a lazy Iterable (map, where) or takes the callback of a subscription (listen) is not one: the body may run elsewhere.
 // The models say which methods they are (`runs: receiver`, model.RunsRow); without the models of Dart there are none.
 
-type syncStar struct {
+// SyncStar answers, for a program, where the body of a Dart generator runs (see above). The call graph writes the edges from it,
+// and the paths of the taint analysis ask HandedOn, which reads the same answers.
+type SyncStar struct {
 	prog  *sg.Program
 	rules *model.Rules
 
@@ -68,11 +70,12 @@ type syncStar struct {
 	reached func(call *sg.Instr, gen *sg.Func)
 }
 
-func newSyncStar(p *sg.Program, rules *model.Rules) *syncStar {
-	return &syncStar{prog: p, rules: rules}
+// NewSyncStar reads nothing yet: the program is indexed at the first question.
+func NewSyncStar(p *sg.Program, rules *model.Rules) *SyncStar {
+	return &SyncStar{prog: p, rules: rules}
 }
 
-func (s *syncStar) build() {
+func (s *SyncStar) build() {
 	if s.built {
 		return
 	}
@@ -156,13 +159,13 @@ func argsOf(in *sg.Instr) []*sg.Value {
 
 // syncStarCall says whether the instruction is a call of a sync* function: it makes an Iterable, and every function it may
 // reach is a Dart generator with a body.
-func (s *syncStar) syncStarCall(in *sg.Instr) bool {
+func (s *SyncStar) syncStarCall(in *sg.Instr) bool {
 	if in.Op != ir.OpCall || in.Callee == nil || len(in.Dsts) != 1 || in.Dsts[0] == nil || (in.Dsts[0].Type != iterableType && in.Dsts[0].Type != streamType) || !allKnown(in) {
 		return false
 	}
 	s.build()
 	for _, f := range calleesOf(in) {
-		if !s.gen[f] || LangOf(f.ID) != ir.LangDart {
+		if !s.gen[f] || ir.LangOf(ir.FuncID(f.ID)) != ir.LangDart {
 			return false
 		}
 	}
@@ -190,7 +193,7 @@ func loopIterable(in *sg.Instr) *sg.Value {
 
 // consumedIterable gives, for the call of a consumer method (a model of runs: receiver) on an Iterable or a Stream, the
 // value that it runs.
-func (s *syncStar) consumedIterable(in *sg.Instr) *sg.Value {
+func (s *SyncStar) consumedIterable(in *sg.Instr) *sg.Value {
 	c := in.Callee
 	if in.Op != ir.OpCall || c == nil || c.Kind != ir.CalleeDynamic || len(in.Candidates) > 0 {
 		return nil
@@ -235,10 +238,10 @@ func isIterStart(in *sg.Instr) bool {
 	return in.Op == ir.OpCall && in.Callee != nil && in.Callee.Kind == ir.CalleeStatic && in.Callee.Symbol == "iter.start"
 }
 
-// iterated gives the sync* functions whose bodies a loop runs (the implicit edges of the call of Iterable.iterator), and
+// Iterated gives the sync* functions whose bodies a loop runs (the implicit edges of the call of Iterable.iterator), and
 // whether the Iterable may also come from somewhere that was not followed. It gives nothing when no sync* function was
 // found, and the value was followed to the end: the call stays one with no candidate.
-func (s *syncStar) iterated(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
+func (s *SyncStar) Iterated(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	v := loopIterable(in)
 	if v == nil {
 		v = s.consumedIterable(in)
@@ -262,7 +265,7 @@ func (s *syncStar) iterated(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 }
 
 // origins adds to out the sync* functions that made the Iterable v, and says whether v may also come from somewhere else.
-func (s *syncStar) origins(v *sg.Value, depth int, seen map[*sg.Value]bool, gens map[*sg.Func]bool, out map[ir.FuncID]bool) (unknown bool) {
+func (s *SyncStar) origins(v *sg.Value, depth int, seen map[*sg.Value]bool, gens map[*sg.Func]bool, out map[ir.FuncID]bool) (unknown bool) {
 	if v == nil || depth > syncStarMaxDepth {
 		return true
 	}
@@ -366,7 +369,7 @@ func (s *syncStar) origins(v *sg.Value, depth int, seen map[*sg.Value]bool, gens
 }
 
 // returned follows the values that the function returns at the index.
-func (s *syncStar) returned(f *sg.Func, index, depth int, seen map[*sg.Value]bool, gens map[*sg.Func]bool, out map[ir.FuncID]bool) (unknown bool) {
+func (s *SyncStar) returned(f *sg.Func, index, depth int, seen map[*sg.Value]bool, gens map[*sg.Func]bool, out map[ir.FuncID]bool) (unknown bool) {
 	found := false
 	for _, b := range f.Blocks {
 		t := b.Terminator()
@@ -386,7 +389,7 @@ func (s *syncStar) returned(f *sg.Func, index, depth int, seen map[*sg.Value]boo
 
 // handedOn adds the sync* functions whose elements the generator f hands on with `yield*`: their bodies run in the loop
 // that runs f's.
-func (s *syncStar) handedOn(f *sg.Func, depth int, seen map[*sg.Value]bool, gens map[*sg.Func]bool, out map[ir.FuncID]bool) (unknown bool) {
+func (s *SyncStar) handedOn(f *sg.Func, depth int, seen map[*sg.Value]bool, gens map[*sg.Func]bool, out map[ir.FuncID]bool) (unknown bool) {
 	if gens[f] {
 		return false
 	}
@@ -406,11 +409,11 @@ func (s *syncStar) handedOn(f *sg.Func, depth int, seen map[*sg.Value]bool, gens
 	return false
 }
 
-// deferred says whether the call of a sync* function has no edge at its place: the Iterable it makes goes only to loops
+// Deferred says whether the call of a sync* function has no edge at its place: the Iterable it makes goes only to loops
 // over it (directly, or through copies, φ functions, the parameters of functions with a body, what a function returns,
 // what a closure captured, and the `yield*` of a generator whose own calls are deferred), whose places have the edge, or
 // nowhere (the body never runs).
-func (s *syncStar) deferred(in *sg.Instr) bool {
+func (s *SyncStar) Deferred(in *sg.Instr) bool {
 	if !s.syncStarCall(in) {
 		return false
 	}
@@ -421,7 +424,7 @@ func (s *syncStar) deferred(in *sg.Instr) bool {
 // it is a sync* call whose Iterable goes only to loops (those loops have the edges of what it hands on, see handedOn). When the
 // generator is iterated anywhere else (a function without a body, a field), or by code that was not read, the call of what it
 // hands on keeps its edge.
-func (s *syncStar) handedOnOnlyToLoops(st *sg.Instr, depth int, seen map[*sg.Value]bool) bool {
+func (s *SyncStar) handedOnOnlyToLoops(st *sg.Instr, depth int, seen map[*sg.Value]bool) bool {
 	if st.Block == nil || st.Block.Func == nil {
 		return false
 	}
@@ -437,7 +440,7 @@ func (s *syncStar) handedOnOnlyToLoops(st *sg.Instr, depth int, seen map[*sg.Val
 	return true
 }
 
-func (s *syncStar) onlyIterated(v *sg.Value, depth int, seen map[*sg.Value]bool) bool {
+func (s *SyncStar) onlyIterated(v *sg.Value, depth int, seen map[*sg.Value]bool) bool {
 	if depth > syncStarMaxDepth {
 		return false
 	}
@@ -453,7 +456,7 @@ func (s *syncStar) onlyIterated(v *sg.Value, depth int, seen map[*sg.Value]bool)
 	return true
 }
 
-func (s *syncStar) usedForIteration(u *sg.Instr, v *sg.Value, depth int, seen map[*sg.Value]bool) bool {
+func (s *SyncStar) usedForIteration(u *sg.Instr, v *sg.Value, depth int, seen map[*sg.Value]bool) bool {
 	switch u.Op {
 	case sg.OpPhi:
 		return len(u.Dsts) == 1 && s.onlyIterated(u.Dsts[0], depth+1, seen)
@@ -537,12 +540,12 @@ func (s *syncStar) usedForIteration(u *sg.Instr, v *sg.Value, depth int, seen ma
 // SyncStarDeferred is the number of calls of the program that the graph has no call site for: the calls of sync* functions
 // whose Iterable goes only to loops (see deferred). Every other call of the program is a call site.
 func SyncStarDeferred(p *sg.Program, rules *model.Rules) int {
-	s := newSyncStar(p, rules)
+	s := NewSyncStar(p, rules)
 	n := 0
 	for _, fn := range p.Funcs {
 		for _, b := range fn.Blocks {
 			for _, in := range b.Instrs {
-				if in.Op == ir.OpCall && in.Callee != nil && s.deferred(in) {
+				if in.Op == ir.OpCall && in.Callee != nil && s.Deferred(in) {
 					n++
 				}
 			}
