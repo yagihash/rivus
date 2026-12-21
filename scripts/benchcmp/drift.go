@@ -144,6 +144,14 @@ func runDriftLang(lang Lang, rivus, bench string, workers int, verbose bool) (*d
 		return nil, err
 	}
 	defer os.RemoveAll(tmp)
+	fixtures := make([]string, len(files))
+	for i, f := range files {
+		fixtures[i] = strings.TrimSuffix(filepath.Base(f), ".flow.jsonl")
+	}
+	pre, err := driftAnalyses(lang, rivus, bench, tmp, fixtures, workers)
+	if err != nil {
+		return nil, err
+	}
 	type out struct {
 		res *graphcheck.Result
 		err error
@@ -164,7 +172,7 @@ func runDriftLang(lang Lang, rivus, bench string, workers int, verbose bool) (*d
 				if err = os.WriteFile(rulesFile, []byte(rules), 0o600); err == nil {
 					args := append(append([]string{}, rivusFlags...), "-rules", rulesFile)
 					var res *graphcheck.Result
-					if res, err = graphcheck.Run(rivus, "", append(args, lang.Args(bench, fixture)...), nil); err == nil {
+					if res, err = graphcheck.RunAnalyzed(rivus, "", append(args, lang.Args(bench, fixture)...), nil, pre[fixture]); err == nil {
 						outs[i] = out{res: res}
 						return
 					}

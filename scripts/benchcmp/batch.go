@@ -35,8 +35,9 @@ type batchSpec struct {
 }
 
 type batchJob struct {
-	Args   []string `json:"args"`
-	Output string   `json:"output"`
+	Args        []string `json:"args"`
+	Output      string   `json:"output"`
+	TracedCalls string   `json:"traced_calls,omitempty"`
 }
 
 type batchResult struct {
