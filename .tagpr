@@ -1,11 +1,11 @@
-# tagpr の設定（https://github.com/Songmu/tagpr）。
+# Configuration of tagpr (https://github.com/Songmu/tagpr).
 #
-# releaseBranch: リリース PR を向けるブランチ。
-# versionFile:   版を書いたファイルは持たない（版は、ビルドのときに -ldflags "-X main.versionStamp=..." で入れる）ので "-"。
-# vPrefix:       タグは v0.0.1 の形（Homebrew の formula の url が、この形を前提にしている）。
-# changelog:     リリース PR の中で CHANGELOG.md を更新する（マージされた PR の題から作る）。
-# release:       タグと一緒に GitHub Release を draft で作る。バイナリを載せて公開するのは tagpr.yml の release-binaries
-#                （immutable releases なので、公開した後はアセットを足せない）。
+# releaseBranch: the branch the release pull request targets.
+# versionFile:   "-", because no file holds the version (it is set at build time with -ldflags "-X main.versionStamp=...").
+# vPrefix:       tags look like v0.0.1 (the url in the Homebrew formula relies on this form).
+# changelog:     update CHANGELOG.md in the release pull request (built from the titles of the merged pull requests).
+# release:       create the GitHub Release as a draft together with the tag. The release-binaries job of tagpr.yml attaches the
+#                binaries and publishes it (releases are immutable, so assets cannot be added after publishing).
 [tagpr]
 	releaseBranch = main
 	versionFile = -

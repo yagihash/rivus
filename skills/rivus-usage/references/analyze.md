@@ -1,41 +1,41 @@
-# analyze: プロジェクトを解析する
+# analyze: analyse a project
 
-`rivus analyze [flags] [packages]` は、source から sink への経路(finding)を探し、JSON を標準出力に出す。フラグは `rivus analyze -h`(診断と調整は `-help-all`)で確かめる。ここには、選び方だけを書く。
+`rivus analyze [flags] [packages]` looks for the paths (findings) from sources to sinks and prints JSON on standard output. Check the flags with `rivus analyze -h` (for diagnosis and tuning, `-help-all`). Only how to choose is written here.
 
 ```sh example
 rivus analyze -rules rules.yaml -detail summary ./cases/hello
 ```
 
-## 何を解析するか
+## What to analyse
 
-- `-C <dir>`: 解析するディレクトリ(既定は `.`)。`[packages]` は Go のパッケージの指定(`./...` など)。
-- `-lang auto`(既定): `go.mod` / `go.work`、`pubspec.yaml`、`Cargo.toml` から言語を決める。`-lang go,dart` のように指す。Rust は、読むとビルドスクリプトが動くので、聞かれて yes と答えるか `-yes` か `-lang rust` のときだけ読む。sandbox のない所では読まない。読まなかった言語は `summary.unread.skipped_languages` に出る。Rust を読む準備は `rivus setup rust`、Dart の extractor の用意は `rivus setup dart`。
-- Rust の target: Rust は、どの OS の上でも `x86_64-unknown-linux-gnu` の cfg で読む(macOS の上でも linux の cfg。macOS 専用の依存を cfg なしで使う crate は check に通らないことがあり、以前の版と finding の数が変わりうる)。macOS・Windows 向けのコードを読むときは、環境変数 `RIVUS_RUST_TARGET=<target>`(例 `aarch64-apple-darwin`)を渡し、先に `rustup target add <target> --toolchain <toolchain>`(`<toolchain>` は `rivus setup rust` が使う toolchain) を実行する。sandbox の build には `-isolation-env RIVUS_RUST_TARGET=<target>` で渡す。三つ組として使えない値は理由つきで止まる。sandbox が読ませる toolchain は 1 つだけ(`RIVUS_RUST_TOOLCHAIN_DIR` が指すもの。なければ rustup の既定の `~/.rustup`。Homebrew で入れた rivus は Homebrew の中の toolchain に固定される)で、rust-std の追加はその toolchain に対して行う(Homebrew なら `RUSTUP_HOME=/opt/homebrew/var/rivus/rustup rustup target add <target> --toolchain <toolchain>`)。抽出器が結びついた toolchain と `RIVUS_RUST_TOOLCHAIN_DIR` が違うと抽出器は起動できないので、rivus は実行の前にそう言って止まる。依存の build script が C をコンパイルする(cc-rs が `x86_64-linux-gnu-gcc` を探して見つからない)ときも、コードの誤りではなく target の問題だと言うので、その案内どおりに `RIVUS_RUST_TARGET=<手元の target>` を `-isolation-env` で渡す。
-- `-tests`: テストなど、ビルドに入らないものも読む。既定では読まない(読まなかった分は `stats.tests_skipped`)。
-- `-no-deps`: 依存のソースを読まない(軽いが、依存への呼び出しは全部が推測になる)。既定は標準ライブラリを除く依存を読む。Dart: コードが import する `package:` の依存を読まない。Rust: workspace のメンバーだけを読み、依存への呼び出しは `unmodeled_library_call` になる。Go: 読むのはパターンが挙げたパッケージだけで、同じモジュールでもパターンの外のパッケージは本体を読まない(型だけ export data から)。Go: 標準ライブラリの generic(slices.Clone など)も読まない。そこへの呼び出しは本体が無く、`unmodeled_library_call` が付いて推測になる。Go: モジュール全体を見るなら `./...` を渡すか `-no-deps` を外す。
-- `-dep-depth N`(Go): プロジェクトから import で N 段以上離れた依存の本体を読まず、モデルに任せる(`-body-replaced` と同じ扱い。呼び先はモデルの行、無ければ `unmodeled_library_call`)。大きな依存の木を数秒で読めるが、N 段より先へ進む経路は辿らない。既定(0)は全部読む。標準ライブラリは常に読まない。外した分は `summary.body_replaced_packages` に出る。
-- `-dep-dir <dir>`(Go)、`-allow-deps-under <dir>`(Dart): どこまでをプロジェクトとし、どこまで依存として読むか。
+- `-C <dir>`: the directory to analyse (default `.`). `[packages]` is a Go package pattern (`./...` and so on).
+- `-lang auto` (default): the language comes from `go.mod` / `go.work`, `pubspec.yaml` and `Cargo.toml`. Name it with `-lang go,dart`. Reading Rust runs build scripts, so Rust is read only when you answer yes to the question, or pass `-yes` or `-lang rust`. Where there is no sandbox it is not read. A language that was not read is in `summary.unread.skipped_languages`. `rivus setup rust` prepares reading Rust, and `rivus setup dart` prepares the Dart extractor.
+- The Rust target: Rust is read with the cfg of `x86_64-unknown-linux-gnu` on every OS (the linux cfg on macOS too; a crate that uses a macOS-only dependency without a cfg may fail the check, and the number of findings may differ from earlier versions). To read code for macOS or Windows, pass the environment variable `RIVUS_RUST_TARGET=<target>` (for example `aarch64-apple-darwin`) and first run `rustup target add <target> --toolchain <toolchain>` (`<toolchain>` is the toolchain that `rivus setup rust` uses). To a sandboxed build, pass it with `-isolation-env RIVUS_RUST_TARGET=<target>`. A value that cannot be used as a triple stops with the reason. The sandbox lets one toolchain be read (the one that `RIVUS_RUST_TOOLCHAIN_DIR` points to; if not set, rustup's default `~/.rustup`; a rivus installed with Homebrew is fixed to the toolchain inside Homebrew), and the rust-std is added to that toolchain (with Homebrew: `RUSTUP_HOME=/opt/homebrew/var/rivus/rustup rustup target add <target> --toolchain <toolchain>`). If the toolchain the extractor is tied to differs from `RIVUS_RUST_TOOLCHAIN_DIR`, the extractor cannot start, and rivus says so and stops before the run. When the build script of a dependency compiles C (cc-rs looks for `x86_64-linux-gnu-gcc` and does not find it), rivus also says it is a problem of the target and not of the code; follow that advice and pass `RIVUS_RUST_TARGET=<your target>` with `-isolation-env`.
+- `-tests`: also read what is not in the build, such as tests. By default they are not read (what was not read is in `stats.tests_skipped`).
+- `-no-deps`: do not read the source of the dependencies (light, but every call into a dependency is a guess). By default the dependencies except the standard library are read. Dart: the `package:` dependencies that the code imports are not read. Rust: only the members of the workspace are read, and a call into a dependency is `unmodeled_library_call`. Go: only the packages the pattern names are read; a package of the same module that is outside the pattern has no body read (its types come from the export data). Go: the generics of the standard library (`slices.Clone` and so on) are not read either; a call into them has no body, gets `unmodeled_library_call`, and is a guess. Go: to see the whole module, pass `./...` or drop `-no-deps`.
+- `-dep-depth N` (Go): do not read the bodies of dependencies that are N or more import steps away from the project, and leave them to the models (treated as `-body-replaced`: the callee is the model's row, or `unmodeled_library_call` if there is none). A big tree of dependencies is read in seconds, but a path that goes beyond N steps is not followed. The default (0) reads everything. The standard library is never read. What was left out is in `summary.body_replaced_packages`.
+- `-dep-dir <dir>` (Go), `-allow-deps-under <dir>` (Dart): how far is the project and how far is read as a dependency.
 
-## 何を出すか
+## What to print
 
-- `-detail snippet`(既定)と `summary`: `summary` は、コードの断片を省く。まず `summary` で全体を見て、気になる finding を `snippet` で読むのが軽い。
-- `-categories a,b` と `-skip-categories a,b`: finding の `category` で絞る。解析は同じで、除いた数は `summary.categories_excluded`。
-- `-sites`: sink と source の場所の一覧も出す(`-detail summary` とは一緒に使えない)。場所だけなら `rivus sites` が速い。
-- `-graph`: 同じ読みから、call graph のファイルも書く(`rivus index -graph` と同じ。`references/graph.md`)。
+- `-detail snippet` (default) and `summary`: `summary` leaves out the pieces of code. It is light to see the whole with `summary` first and read the findings you care about with `snippet`.
+- `-categories a,b` and `-skip-categories a,b`: narrow by the `category` of a finding. The analysis is the same; the number removed is `summary.categories_excluded`.
+- `-sites`: also print the list of the places of sinks and sources (it cannot go with `-detail summary`). For the places alone, `rivus sites` is fast.
+- `-db FILE`: from the same read, also write the database (what `rivus index -flow -db` writes; `references/graph.md`).
 
-## 時間とメモリ
+## Time and memory
 
-- `-timeout 10m`: 時間で止める。止まると、そこまでの結果を書いて終了コード 4 で終わる。`summary.incomplete` と `summary.incomplete_reasons` が理由で、結果は**部分**として読む(`references/output.md`)。
-- `-max-memory`: メモリの soft limit。`-workers N`: 同時に解析する関数の数(結果は変わらない)。
-- 大きいプロジェクトを何度も引くなら、1 回 `rivus index -flow -db FILE` で保存して、`query -db FILE` で引く(`references/graph.md`)。JSON の index(`index -taint`、`query -index`)も今は使えるが、DB の方を使う。
+- `-timeout 10m`: stop by time. When it stops, it writes the result up to there and ends with exit code 4. `summary.incomplete` and `summary.incomplete_reasons` give the reason, and the result is to be read as **partial** (`references/output.md`).
+- `-max-memory`: a soft limit of memory. `-workers N`: the number of functions analysed at the same time (the result does not change).
+- To ask a big project many times, save it once with `rivus index -flow -db FILE` and ask with `query -db FILE` (`references/graph.md`).
 
-## 追う値の範囲
+## The range of values that are followed
 
-- 既定では、数と bool の値は追わない(インジェクションを運べないため)。`-numeric-taint` で追う。追わずに止めた数は `summary.numeric_stops`。
-- `-char-taint`: 文字列から読んだ 1 文字(byte、rune)を通って、文字列に戻る流れも追う。**既定で on になるのは Go だけを読むとき**(`-lang go`、または auto で Go だけと判定されたとき。それまでは off)。Go と Dart・Rust が混ざるとき(auto で `go,dart` など)と `-ir` では、Go の部分も既定で off なので、追いたいときは `-char-taint` を明示する。切るのは `-char-taint=false`(そのときは 1 文字の読みで流れが止まり、`numeric_stop` の uncertainty になる)。1 文字を数・添字・長さ・比較に使う流れは、on でも追わない。`-numeric-taint` と一緒のときは何もしない。on にしたぶん finding が増えうる(手書きのエスケープやエンコードで、文字列を 1 文字ずつ読んで組み直す形)。その finding は、文字列を分けて組み直しただけで出ている(実際より多い)かもしれず、経路に `char_transform` が付く。Dart・Rust には同じフラグの効きは無い。
+- By default, numbers and bools are not followed (they cannot carry an injection). `-numeric-taint` follows them. The number stopped without following is `summary.numeric_stops`.
+- `-char-taint`: also follow the flow that goes through one character read out of a text (a byte, a rune) and back into a text. **It is on by default only when Go alone is read** (`-lang go`, or auto decided Go alone; before that it was off). When Go is mixed with Dart or Rust (`go,dart` by auto, and the like) and with `-ir`, the Go part is also off by default, so pass `-char-taint` to follow it. Turn it off with `-char-taint=false` (then a flow stops at the read of one character, as a `numeric_stop` uncertainty). A flow that uses one character as a number, an index, a length or in a comparison is not followed even when it is on. With `-numeric-taint` it does nothing. Being on can add findings (a handwritten escape or encoding that reads a text a character at a time and builds it again). Such a finding may come only from splitting a text and building it again (more than there really are), and its path carries `char_transform`. Dart and Rust have no effect of the same flag.
 
-## ルールの指定
+## Giving the rules
 
-- 組み込みのルールのほかに、`<dir>/.rivus/rules/*.yaml` を、フラグなしで読む(読んだ名前は標準エラーに出る)。`-rules file.yaml` で足す(繰り返せる)。
-- `-no-builtin-rules`、`-no-project-rules`、`-no-builtin-sources-sinks`: 外す。
-- 書き方は `references/rules.md`。
+- Besides the built-in rules, `<dir>/.rivus/rules/*.yaml` is read with no flag (the names read are printed on standard error). `-rules file.yaml` adds one (it can be repeated).
+- `-no-builtin-rules`, `-no-project-rules`, `-no-builtin-sources-sinks`: leave them out.
+- How to write them: `references/rules.md`.

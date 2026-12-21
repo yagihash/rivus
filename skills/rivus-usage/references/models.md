@@ -1,26 +1,26 @@
-# models: モデルのない関数を調べる
+# models: look into functions that have no model
 
-モデルは、rivus が本体を読まない(または読めない)関数を、汚染がどう通るかで言うもの(`propagators` の行)。ない関数を呼ぶと `unmodeled_library_call` が出て、その先の流れが途切れる(見逃しになりうる。`references/output.md`)。
+A model says, for a function whose body rivus does not read (or cannot read), how taint passes through it (a row of `propagators`). A call of a function without one gives `unmodeled_library_call`, and the flow beyond it breaks (it can be a miss; `references/output.md`).
 
 ## models coverage
 
-どの関数にモデルを書くと、uncertainty が一番減るか:
+Which functions, once they get a model, reduce the uncertainties most:
 
 ```sh example
 rivus models coverage -rules rules.yaml -top 5 ./cases/uncertain
 ```
 
-- 出力は JSON(`rivus.coverage/0`)。`symbols[]` は、効く順。各行に `symbol`、`kind`(`unmodeled_library_call`、`reflection`、モデルの要る `dynamic_dispatch`)、`attributable_to`、`calls`(呼び出しの数)、`functions`(呼ぶ関数の数)、`findings`(その呼び出しを通る finding の数)、`stub`(書き始めのモデルの行)。
-- `no_symbol`: シンボルのない呼び出し(関数値の呼び出しなど)。モデルは書けない。`total`: モデルで解決できる uncertainty の数。
-- `incomplete` が `true`(`incomplete_reasons`)なら、止まるまでに届いた分だけ。
-- `-top N`: 上位 N 個。`-index <index.json>`: 保存した解析から。ほかのフラグは `analyze` と同じ(`references/analyze.md`)。
+- The output is JSON (`rivus.coverage/0`). `symbols[]` is in the order of effect. Each row has `symbol`, `kind` (`unmodeled_library_call`, `reflection`, `dynamic_dispatch` that needs a model), `attributable_to`, `calls` (the number of calls), `functions` (the number of functions that call it), `findings` (the number of findings that pass through that call) and `stub` (the row of a model to start writing).
+- `no_symbol`: calls with no symbol (a call of a function value and the like). A model cannot be written for them. `total`: the number of uncertainties that a model can solve.
+- When `incomplete` is `true` (`incomplete_reasons`), it is only what was reached before it stopped.
+- `-top N`: the top N. `-db <file>`: from the findings in a saved database (`rivus index -flow -db`, `rivus analyze -db`). The other flags are the same as `analyze` (`references/analyze.md`).
 
 ```sh example
 rivus models coverage -rules rules.yaml -yaml -top 2 ./cases/uncertain
 ```
 
-- `-yaml`: 埋めるためのルールファイルとして出す。`flows` の行は**仮のもの**で、`TODO` が付く。値がどう動くかを決めて `TODO` を外し、確かめたら `origin: human` を足す。`recv` と引数の型から、書き込みうる所(ポインタ、スライス、map、interface)だけが候補に入る。
-- 書いたら、`-rules` で渡して(`references/rules.md`)、もう一度 `models coverage` を走らせ、行が減ったかを見る。
+- `-yaml`: prints it as a rule file to fill in. The rows of `flows` are **provisional** and carry `TODO`. Decide how the value moves, remove `TODO`, and add `origin: human` once you checked. Only the places that can be written (pointer, slice, map, interface) go in as candidates, from `recv` and the argument types.
+- After writing, pass it with `-rules` (`references/rules.md`), run `models coverage` again, and see whether the rows decreased.
 
 ## models versions
 
@@ -28,4 +28,4 @@ rivus models coverage -rules rules.yaml -yaml -top 2 ./cases/uncertain
 rivus models versions
 ```
 
-モデルを確かめたパッケージの版の範囲(`verified_versions`: `package`、`versions`、`checked_with`、`checked`、`source`)。対象のプロジェクトが使っている版が範囲の外なら、そのモデルは確かめた版と違う。`-rules` でプロジェクトのルールの分も出る。
+The range of versions of the packages the models were checked for (`verified_versions`: `package`, `versions`, `checked_with`, `checked`, `source`). If the version the target project uses is outside the range, that model differs from the version it was checked for. With `-rules`, those of the project's rules are also printed.

@@ -62,7 +62,6 @@ func TestQueryDBNoFlowLayer(t *testing.T) {
 		t.Errorf("a file with the flow layer was refused: %s", out)
 	}
 	var res struct {
-		Matched  []json.RawMessage `json:"matched"`
 		Findings []json.RawMessage `json:"findings"`
 	}
 	if err := json.Unmarshal(out, &res); err != nil {

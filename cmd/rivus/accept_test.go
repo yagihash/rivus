@@ -28,9 +28,6 @@ import (
 // run used and the share of the collector. A test that compares a whole summary leaves them out, with this list.
 var machineSummaryKeys = []string{"memory_peak_bytes", "memory_limit_exceeded", "gc_cpu_fraction", "live_heap_max_bytes"}
 
-// machineStatsKeys are the clocks in the stats.
-var machineStatsKeys = []string{"duration_ms", "dep_spent_ms", "own_spent_ms", "extractor_ms", "read_ms"}
-
 // acceptResult is what an analysis gave, by item. Each item is the JSON of it with the keys in order.
 type acceptResult struct {
 	items map[string]string
@@ -130,7 +127,7 @@ func acceptItemsOf(t *testing.T, m map[string]any) acceptResult {
 	t.Helper()
 	out := acceptResult{items: map[string]string{}}
 	if st, ok := m["stats"].(map[string]any); ok {
-		for _, k := range machineStatsKeys {
+		for _, k := range clockKeys {
 			delete(st, k)
 		}
 		// slowest_funcs (-pass-stats) is a list of the slowest functions by the clock

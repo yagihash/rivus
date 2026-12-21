@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.yaml.in/yaml/v4"
+
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
@@ -95,14 +97,22 @@ func labSourcesFile(t *testing.T, lab string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := string(b)
-	i := strings.Index(text, "\nsources:\n")
-	j := strings.Index(text, "\nsinks:\n")
-	if i < 0 || j < i {
-		t.Fatalf("%s: want a sources: section followed by a sinks: section", lab)
+	var doc struct {
+		Sources []any `yaml:"sources"`
+		Sinks   []any `yaml:"sinks"`
+	}
+	if err := yaml.Unmarshal(b, &doc); err != nil {
+		t.Fatalf("%s: %v", lab, err)
+	}
+	if len(doc.Sources) == 0 || len(doc.Sinks) == 0 {
+		t.Fatalf("%s: want a sources: section and a sinks: section", lab)
+	}
+	sources, err := yaml.Marshal(map[string]any{"ruleset": "rivuslab/lab-sources@1", "sources": doc.Sources})
+	if err != nil {
+		t.Fatal(err)
 	}
 	out := filepath.Join(t.TempDir(), "lab-sources.yaml")
-	if err := os.WriteFile(out, []byte("ruleset: rivuslab/lab-sources@1"+text[i:j+1]), 0o644); err != nil {
+	if err := os.WriteFile(out, sources, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return out

@@ -23,26 +23,26 @@ mk same 102000 4000
 out=$($S "$d/same.json" "$d/base.json"); case "$out" in *WARN*) die "2% warned" ;; esac; n=$((n + 1))
 mk warn 108000 4000;   want 0 "WARN" "+8% warns" $S "$d/warn.json" "$d/base.json"
 mk big 120000 4000;    want 1 "FAIL" "+20% fails" PR_NUMBER=1 $S "$d/big.json" "$d/base.json"
-mk code 120000 4800;   want 0 "関数あたりは増えていない" "+20% with the same per function passes" $S "$d/code.json" "$d/base.json"
-mk appr 120000 4000;   want 0 "承認がある" "approved pr passes" PR_NUMBER=7 $S "$d/appr.json" "$d/base.json"
+mk code 120000 4800;   want 0 "per function did not" "+20% with the same per function passes" $S "$d/code.json" "$d/base.json"
+mk appr 120000 4000;   want 0 "approves it" "approved pr passes" PR_NUMBER=7 $S "$d/appr.json" "$d/base.json"
 want 1 "FAIL" "an approval of another pr does not count" PR_NUMBER=8 $S "$d/appr.json" "$d/base.json"
-want 1 "無効" "a file whose pr differs from its name is invalid" PR_NUMBER=9 $S "$d/appr.json" "$d/base.json"
+want 1 "is invalid" "a file whose pr differs from its name is invalid" PR_NUMBER=9 $S "$d/appr.json" "$d/base.json"
 want 1 "FAIL" "no directory means no approval" PR_NUMBER=7 SELF_APPROVED_DIR="$d/none" $S "$d/appr.json" "$d/base.json"
-mk over 204000 4000;   want 1 "上限" "over 50 per function fails without a base" $S "$d/over.json"
-mk edge 200000 4000;   want 0 "base なし" "exactly 50 per function passes" $S "$d/edge.json"
-mk huge 300000 6000;   want 0 "base なし" "a total over the old 193000 passes while per function is under 50" $S "$d/huge.json"
-printf '{"summary_elems": 1000, "seconds": 1}\n' >"$d/nofn.json"; want 1 "functions が無い" "no functions fails" $S "$d/nofn.json"
-mk zero 1000 0;        want 1 "functions が無い" "zero functions fails" $S "$d/zero.json"
-mk fine 150000 4000;   want 0 "base なし" "no base: only the limit" $S "$d/fine.json" "$d/missing.json"
-want 1 "上限" "the limit is not approvable" PR_NUMBER=7 SELF_MAX_PER_FUNC=20 $S "$d/appr.json" "$d/base.json"
+mk over 204000 4000;   want 1 "is over the limit" "over 50 per function fails without a base" $S "$d/over.json"
+mk edge 200000 4000;   want 0 "no base" "exactly 50 per function passes" $S "$d/edge.json"
+mk huge 300000 6000;   want 0 "no base" "a total over the old 193000 passes while per function is under 50" $S "$d/huge.json"
+printf '{"summary_elems": 1000, "seconds": 1}\n' >"$d/nofn.json"; want 1 "functions is missing" "no functions fails" $S "$d/nofn.json"
+mk zero 1000 0;        want 1 "functions is missing" "zero functions fails" $S "$d/zero.json"
+mk fine 150000 4000;   want 0 "no base" "no base: only the limit" $S "$d/fine.json" "$d/missing.json"
+want 1 "is over the limit" "the limit is not approvable" PR_NUMBER=7 SELF_MAX_PER_FUNC=20 $S "$d/appr.json" "$d/base.json"
 # no base: the first line of the report is the notice, and it does not fail
-out=$($S "$d/fine.json" "$d/missing.json"); [ "$(head -1 <<<"$out")" = "> **⚠ base なし: 比(+5% / +15%)は見ていない。上限だけ判定した。**" ] || die "no base: not on top: $out"; n=$((n + 1))
+out=$($S "$d/fine.json" "$d/missing.json"); [ "$(head -1 <<<"$out")" = "> **⚠ no base: the ratio (+5% / +15%) was not judged. Only the limit was.**" ] || die "no base: not on top: $out"; n=$((n + 1))
 # the note of a base taken from an earlier run is in the report
 want 0 "run 9 (commit abc)" "the note of the base" SELF_BASE_NOTE="run 9 (commit abc)" $S "$d/same.json" "$d/base.json"
 
 # the base of an earlier run: the warning and the failure say how many commits are in between
-want 0 "その後 main に入った 3 commit" "warn names the commits since the base" SELF_BASE_SHA=bbb SELF_BASE_AHEAD=3 $S "$d/warn.json" "$d/base.json"
-want 1 "その後 main に入った 3 commit" "fail names the commits since the base" PR_NUMBER=1 SELF_BASE_SHA=bbb SELF_BASE_AHEAD=3 $S "$d/big.json" "$d/base.json"
+want 0 "the 3 commits that entered main after it" "warn names the commits since the base" SELF_BASE_SHA=bbb SELF_BASE_AHEAD=3 $S "$d/warn.json" "$d/base.json"
+want 1 "the 3 commits that entered main after it" "fail names the commits since the base" PR_NUMBER=1 SELF_BASE_SHA=bbb SELF_BASE_AHEAD=3 $S "$d/big.json" "$d/base.json"
 
 # test.sh self-check with a fake gh and git: the base run of the commit is not there, the previous successful main run is used; the mismatch of the bases is logged
 mkdir -p "$d/bin"
@@ -75,12 +75,12 @@ chmod +x "$d/bin/gh" "$d/bin/git"
 out=$(env PATH="$d/bin:$PATH" GH_REPO=x BASE_SHA=eventbase FAKE_BASE="$d/base.json" RIVUS_SELF_STATS_OUT="$d/same.json" SELF_APPROVED_DIR="$d/approved" scripts/ci/test.sh self-check 2>&1) || die "test.sh self-check: $out"
 case "$out" in *"base mismatch: base.sha of the event is eventbase, the first parent of the merge commit is parentparent"*) ;; *) die "no mismatch in the log: $out" ;; esac
 case "$out" in *"previous successful main run 4 (bbb)"*) ;; *) die "no fallback run in the log: $out" ;; esac
-case "$out" in *"| summary_elems | 102000 | 100000 |"*"その直前の成功した main の run 4 (commit bbb)"*) ;; *) die "no ratio against the previous run in the report: $out" ;; esac
+case "$out" in *"| summary_elems | 102000 | 100000 |"*"the last successful main run before it, 4 (commit bbb)"*) ;; *) die "no ratio against the previous run in the report: $out" ;; esac
 # the compare count reaches the note of a warning; an error body from gh is not a count and gives no note
 out=$(env PATH="$d/bin:$PATH" GH_REPO=x BASE_SHA=eventbase FAKE_BASE="$d/base.json" RIVUS_SELF_STATS_OUT="$d/warn.json" SELF_APPROVED_DIR="$d/approved" scripts/ci/test.sh self-check 2>&1) || die "test.sh self-check warn: $out"
-case "$out" in *"WARN"*"その後 main に入った 3 commit"*) ;; *) die "no commit count in the warning: $out" ;; esac
+case "$out" in *"WARN"*"the 3 commits that entered main after it"*) ;; *) die "no commit count in the warning: $out" ;; esac
 out=$(env PATH="$d/bin:$PATH" GH_REPO=x BASE_SHA=eventbase FAKE_BASE="$d/base.json" FAKE_COMPARE='{"message":"Not Found"}' RIVUS_SELF_STATS_OUT="$d/warn.json" SELF_APPROVED_DIR="$d/approved" scripts/ci/test.sh self-check 2>&1) || die "test.sh self-check warn: $out"
 case "$out" in *WARN*) ;; *) die "no warning: $out" ;; esac
-case "$out" in *"Not Found"*|*"その後 main に入った"*) die "an error body in the note: $out" ;; esac
+case "$out" in *"Not Found"*|*"entered main after it"*) die "an error body in the note: $out" ;; esac
 n=$((n + 5))
 echo "self-check_test: $n cases passed"

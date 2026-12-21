@@ -25,7 +25,10 @@ func TestPatternDir(t *testing.T) {
 
 func keyFor(t *testing.T, dir string, lang string, patterns ...string) *keyResult {
 	t.Helper()
-	exe, _ := os.Executable()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
 	o := &analyzeOpts{dir: dir, lang: lang, rustExtractor: exe}
 	r, err := (&keyCtx{o: o, dir: dir, patterns: patterns}).compute()
 	if err != nil {
@@ -37,7 +40,9 @@ func keyFor(t *testing.T, dir string, lang string, patterns ...string) *keyResul
 func put(t *testing.T, dir, name string) {
 	t.Helper()
 	p := filepath.Join(dir, name)
-	os.MkdirAll(filepath.Dir(p), 0o755)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(p, []byte(name), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +72,7 @@ func TestGoKeyListsOnlyWhatTheLoadCanRead(t *testing.T) {
 	if !reflect.DeepEqual(after.Files, base.Files) {
 		t.Errorf("the hashed files changed: %v and %v", base.Files, after.Files)
 	}
-	// with a pattern that is not a path, and with another language, the tree is listed whole
+	// with a pattern that is not a path (an import path), the tree is listed whole
 	if keyFor(t, dir, langGo, "std").Manifest == keyFor(t, dir, langGo, "./pkg/...").Manifest {
 		t.Error("an import path as pattern lists the whole tree")
 	}
@@ -88,7 +93,10 @@ func TestTreeScopeFollowsTheFilesTheLoadRead(t *testing.T) {
 // The hash of a tree that is begun before the analysis gives the key that the hash made at the end gives, and a file written after the
 // run began is an error.
 func TestPreHashGivesTheSameKey(t *testing.T) {
-	exe, _ := os.Executable()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
 	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = resolved

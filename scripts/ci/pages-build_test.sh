@@ -86,13 +86,13 @@ mk "$t/ctl" gggg
 printf 'a\001b\037c\177\tf\tcall\to1\tf\tm:1\tm:2\ttrue\tfalse\tmatch\n' >> "$t/ctl/rows.tsv"
 scripts/ci/pages-build.sh "$t/ctl" "$t/site5" >/dev/null 2>&1 || die "a control character in a language name failed"
 grep -qF '[id="fl-a\1 b\1f c\7f "]' "$t/site5/index.html" || die "a control character is not escaped as its code point"
-# The boundary: an old line of history (the total has no implicit_* key) and a new one. The column of the change says 数え方変更, not a number, and the line of the trend is cut there:
+# The boundary: an old line of history (the total has no implicit_* key) and a new one. The column of the change says "counting changed", not a number, and the line of the trend is cut there:
 # the segment that crosses it is dashed and marked, and the line is two (here: no polyline of one point).
 mk "$t/new" hhhh
 mkdir -p "$t/site6"
 echo '{"rivus":"oldold","rivus_bench":"31287a9595db55b5cf791989b62f73924f28d43e","total":{"silent_miss":3},"langs":{"go":{"silent_miss":3}}}' > "$t/site6/history.jsonl"
 scripts/ci/pages-build.sh "$t/new" "$t/site6" >/dev/null 2>&1 || die "a boundary in the history failed"
-check "boundary in the table" "$(grep -o '<td class="r z">数え方変更</td>' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
+check "boundary in the table" "$(grep -o '<td class="r z">counting changed</td>' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 ! grep -q '▲\|▼' "$t/site6/index.html" || die "a difference is shown across the boundary"
 check "dashed segment across the boundary" "$(grep -o '<line class="ln cut"' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
 check "mark of the boundary in the trend (at the latest point: ends at the point)" "$(grep -o 'class="cutlab end" style="left:100%' "$t/site6/index.html" | wc -l | tr -d ' ')" 1
@@ -121,7 +121,7 @@ done
 scripts/ci/pages-build.sh "$t/newM" "$t/siteM" >/dev/null 2>&1 || die "a boundary at the latest point of 13 points failed"
 check "silent_miss at the latest point of 13" "$(jq -s '.[-1].total.silent_miss' "$t/siteM/history.jsonl")" 5
 check "mark of the boundary in 13 points" "$(grep -o 'class="cutlab end" style="left:100%' "$t/siteM/index.html" | wc -l | tr -d ' ')" 1
-sed -n '/id="trend"/,/コミットごとの内訳/p' "$t/siteM/index.html" | grep -o '<span class="\(cutlab end\|lab\)" style="[^"]*">[^<]*' > "$t/boxes.txt"
+sed -n '/id="trend"/,/By commit/p' "$t/siteM/index.html" | grep -o '<span class="\(cutlab end\|lab\)" style="[^"]*">[^<]*' > "$t/boxes.txt"
 awk -F'[:;%"<>]+' -v W=300 -v IT="$inTop" -v IB="$inBottom" -v TG="$tgH" -v LL="$labLift" -v EL="$endLift" '
   /cutlab end/ { for (i = 1; i <= NF; i++) { if ($i ~ /left$/) cl = $(i+1); if ($i ~ /top$/) ct = $(i+1) } c = 1 }
   /class="lab"/ { for (i = 1; i <= NF; i++) { if ($i ~ /left$/) l = $(i+1); if ($i ~ /top$/) t = $(i+1) } lx[++nl] = l * W / 100; lv[nl] = $(NF); ly[nl] = t }
@@ -160,13 +160,13 @@ mk "$t/sf" jjjj
 scale_fail "$t/sf"
 ! scripts/ci/pages-build.sh "$t/sf" "$t/site7" >/dev/null 2>&1 || die "a failed scale gate passed"
 check "history line of a failed gate" "$(jq -c 'select(.rivus == "jjjj") | .scale.ok' "$t/site7/history.jsonl")" false
-grep -q 'gate: 失敗' "$t/site7/index.html" || die "the page does not say the gate failed"
+grep -q 'gate: failed' "$t/site7/index.html" || die "the page does not say the gate failed"
 # with $PAGES_GATE_FAILED_FILE (as pages.yml runs it) the script succeeds and says so in that file, so that the workflow can publish and fail after
 mk "$t/sf2" llll
 scale_fail "$t/sf2"
 PAGES_GATE_FAILED_FILE="$t/flag" scripts/ci/pages-build.sh "$t/sf2" "$t/site9" >/dev/null 2>&1 || die "a failed gate with the file for it failed the script"
 [ -s "$t/flag" ] || die "a failed gate did not write the file for it"
-grep -q 'gate: 失敗' "$t/site9/index.html" || die "no failed gate in the page of the run with the file"
+grep -q 'gate: failed' "$t/site9/index.html" || die "no failed gate in the page of the run with the file"
 rm -f "$t/flag"
 mk "$t/sf3" mmmm
 PAGES_GATE_FAILED_FILE="$t/flag" scripts/ci/pages-build.sh "$t/sf3" "$t/site10" >/dev/null 2>&1 || die "a run without a failed gate failed"
@@ -216,27 +216,27 @@ cbi=$t/sitecb/index.html
 grep -q 'id="combos"' "$cbi" || die "no section of the combos"
 grep -q 'id="combos-flow"' "$cbi" || die "no table of the flow of the combos"
 grep -q 'id="combos-calls"' "$cbi" || die "no table of the calls of the combos"
-check "combos: rows of the flow table (a context and the total)" "$(sed -n 's/.*<table id="combos-flow">\(.*\)<\/table><p class="sub">列の印.*/\1/p' "$cbi" | grep -o '<tr class="[a-z]*"><td>go</td><td>arg</td>' | wc -l | tr -d ' ')" 2
+check "combos: rows of the flow table (a context and the total)" "$(sed -n 's/.*<table id="combos-flow">\(.*\)<\/table><p class="sub">The marks of the columns.*/\1/p' "$cbi" | grep -o '<tr class="[a-z]*"><td>go</td><td>arg</td>' | wc -l | tr -d ' ')" 2
 grep -q '<tr class="first"><td>go</td><td>arg</td><td>call</td><td class="r">2</td>' "$cbi" || die "no row of the context call"
 grep -q '<td class="r ngr">1</td>' "$cbi" || die "the silent_miss of a context is not marked"
 grep -q 'combos-flow.*<th class="r k k-silent_miss" title="silent miss"><span class="sw " aria-hidden="true"></span></th><th class="r k k-false_positive"' "$cbi" || die "the classes of the combos are not in the order of the weight"
 grep -q '<div class="mini" role="img" aria-label="silent miss 1, match 1">' "$cbi" || die "no band of a context"
-grep -q '正解が無い言語(rust)' "$cbi" || die "no note of the languages without truth"
+grep -q 'Languages with no combos truth (rust' "$cbi" || die "no note of the languages without truth"
 grep -q 'href="latest/combo-rows.tsv"' "$cbi" || die "no link to combo-rows.tsv"
-grep -q 'コミットごとの推移(1 / 1)' "$cbi" || die "no history of the combos"
+grep -q 'Trend by commit (1 / 1)' "$cbi" || die "no history of the combos"
 ! grep -q 'id="combos"' "$t/site/index.html" || die "a section of the combos without combos.json"
 # the history of the combos leaves out the lines without them
 mk "$t/cb2" cbcb; cp "$t/cb/combos.json" "$t/cb2/"
 cp "$t/sitecb/history.jsonl" "$t/hcb"; echo '{"rivus":"oldold","rivus_bench":"x","total":{"silent_miss":3},"langs":{"go":{"silent_miss":3}}}' > "$t/sitecb/history.jsonl"; cat "$t/hcb" >> "$t/sitecb/history.jsonl"
 scripts/ci/pages-build.sh "$t/cb2" "$t/sitecb" >/dev/null 2>&1 || die "a second artifact with combos.json failed"
-grep -q 'コミットごとの推移(2 / 2)</summary>' "$cbi" || die "the history of the combos does not have the two lines with them"
+grep -q 'Trend by commit (2 / 2)</summary>' "$cbi" || die "the history of the combos does not have the two lines with them"
 # a language name with special characters is escaped in the tables of the combos
 mk "$t/cbx" cbxx
 jq '.flow["a<b"] = .flow.go' "$t/cb/combos.json" > "$t/cbx/combos.json"
 scripts/ci/pages-build.sh "$t/cbx" "$t/sitecbx" >/dev/null 2>&1 || die "a special language name in combos.json failed"
 grep -q '<td>a&lt;b</td>' "$t/sitecbx/index.html" || die "the language name of the combos is not escaped"
 ! grep -q '<td>a<b</td>' "$t/sitecbx/index.html" || die "a language name of the combos is in the page as it is"
-# the return direction (rivus-bench v0.11.0): "<lang>:ret" is a language of its own in combos.json, and the tables split it into the columns 言語 and 向き
+# the return direction (rivus-bench v0.11.0): "<lang>:ret" is a language of its own in combos.json, and the tables split it into the columns Language and Direction
 mk "$t/cbr" cbrr; cp "$t/cb/combos.json" "$t/cbr/"
 jq '.languages += ["go:ret"] | .no_truth += ["dart:ret"] | .flow["go:ret"] = {rows: 3, total: {match: 2, silent_miss: 1}, contexts: {call: {rows: 3, classes: {match: 2, silent_miss: 1}}}} | .calls["go:ret"] = {total: {lines: 2, edge: 1, silent_miss: 1, extra: 4}, contexts: {call: {lines: 2, edge: 1, silent_miss: 1}}} | .out_of_scope["go:ret"] = 0' "$t/cb/combos.json" > "$t/cbr/combos.json"
 scripts/ci/pages-build.sh "$t/cbr" "$t/sitecbr" >/dev/null 2>&1 || die "an artifact with go:ret in combos.json failed"
@@ -245,7 +245,7 @@ check "combos: silent_miss of a context of the return direction" "$(jq '.combos.
 grep -q '<tr class="first"><td>go</td><td>ret</td><td>call</td><td class="r">3</td>' "$cri" || die "no row of the return direction in the flow table"
 grep -q '<tr class="first"><td>go</td><td>arg</td><td>call</td><td class="r">2</td>' "$cri" || die "the argument direction is not in the flow table next to the return one"
 check "combos: rows of the calls table of the return direction" "$(grep -o '<tr class="[a-z]*"><td>go</td><td>ret</td><td>' "$cri" | wc -l | tr -d ' ')" 4
-grep -q 'dart の戻り値' "$cri" || die "the return direction of Dart (no ground truth) is not said"
+grep -q 'dart return direction' "$cri" || die "the return direction of Dart (no ground truth) is not said"
 check "combos: the history has the return direction" "$(jq -c '.combos | [.flow["go:ret"].rows, .calls["go:ret"].edge]' "$t/sitecbr/history.jsonl")" '[3,1]'
 grep -q '<td>go</td><td>ret</td><td class="r">3</td>' "$cri" || die "the history does not name the direction"
 # a callee in another module (rivus-bench v0.18.0): "<lang>:xmod" with the contexts xmod and xwork, in the order of the contexts after the others
@@ -256,14 +256,14 @@ cmi=$t/sitecbm/index.html
 grep -q '<tr class="first"><td>go</td><td>xmod</td><td>xmod</td><td class="r">3</td>' "$cmi" || die "no row of the context xmod in the flow table"
 grep -q '<td>go</td><td>xmod</td><td>xwork</td><td class="r">1</td>' "$cmi" || die "no row of the context xwork in the flow table"
 check "combos: xmod comes before xwork" "$(grep -o '<td>go</td><td>xmod</td><td>x[a-z]*</td>' "$cmi" | head -2 | sed 's/<[^>]*>/ /g' | tr -s ' ' | tr '\n' ',')" ' go xmod xmod , go xmod xwork ,'
-grep -q 'dart の別のモジュール' "$cmi" || die "the other-module direction of Dart (no ground truth) is not said"
+grep -q 'dart other module' "$cmi" || die "the other-module direction of Dart (no ground truth) is not said"
 check "combos: the history has the other module" "$(jq -c '.combos | [.flow["go:xmod"].rows, .calls["go:xmod"].edge]' "$t/sitecbm/history.jsonl")" '[4,4]'
 # the async contexts (rivus-bench v0.19.0): "<lang>:async" with the contexts await, then, listen, awaitfor and their return direction "<ctx>:ret", in the order of rivus-bench
 mk "$t/cba" cbaa
 jq '.languages += ["dart:async"] | .no_truth += ["swift:async"] | .flow["dart:async"] = {rows: 5, total: {match: 4, false_positive: 1}, contexts: {"then:ret": {rows: 1, classes: {false_positive: 1}}, "await:ret": {rows: 1, classes: {match: 1}}, then: {rows: 1, classes: {match: 1}}, await: {rows: 2, classes: {match: 2}}}} | .calls["dart:async"] = {total: {lines: 5, edge: 5, extra: 0}, contexts: {"await:ret": {lines: 1, edge: 1}, await: {lines: 4, edge: 4}}} | .out_of_scope["dart:async"] = 0' "$t/cb/combos.json" > "$t/cba/combos.json"
 scripts/ci/pages-build.sh "$t/cba" "$t/sitecba" >/dev/null 2>&1 || die "an artifact with dart:async in combos.json failed"
 check "combos: the async contexts are in the order of rivus-bench" "$(grep -o '<td>dart</td><td>async</td><td>[a-z:]*</td>' "$t/sitecba/index.html" | head -4 | sed 's/<[^>]*>/ /g' | tr -s ' ' | tr '\n' ',')" ' dart async await , dart async await:ret , dart async then , dart async then:ret ,'
-grep -q 'swift の非同期' "$t/sitecba/index.html" || die "the async direction of an unmeasured language (no ground truth) is not said"
+grep -q 'swift async' "$t/sitecba/index.html" || die "the async direction of an unmeasured language (no ground truth) is not said"
 # the combos of the default flags (bench-flow-default.sh: default/combos.json, the rows of type string, no calls): coverage.json has them, and the section a table of
 # its own with the languages that have such rows (dart, with none, is left out); an artifact without it has null and no such table
 check "combos_default without the file" "$(jq -c '.combos_default' "$t/sitecb/coverage.json")" null
@@ -274,8 +274,8 @@ scripts/ci/pages-build.sh "$t/cbd" "$t/sitecbd" >/dev/null 2>&1 || die "an artif
 check "combos_default: silent_miss of a context" "$(jq '.combos_default.flow.go.contexts.call.classes.silent_miss' "$t/sitecbd/coverage.json")" 2
 cdi=$t/sitecbd/index.html
 grep -q 'id="combos-flow-default"' "$cdi" || die "no table of the combos of the default flags"
-check "combos_default: rows of the table (a context and the total, go only)" "$(sed -n 's/.*<table id="combos-flow-default">\(.*\)<\/table><p class="sub">型が文字列の行の無い.*/\1/p' "$cdi" | grep -o '<tr class="[a-z]*"><td>[a-z]*</td>' | sort -u | tr -d '\n')" '<tr class="first"><td>go</td><tr class="sum"><td>go</td>'
-grep -q '<code>rivus analyze -no-project-rules</code>(<code>-numeric-taint</code> なし)' "$cdi" || die "the flags of the combos of the default flags are not said"
+check "combos_default: rows of the table (a context and the total, go only)" "$(sed -n 's/.*<table id="combos-flow-default">\(.*\)<\/table><p class="sub">A language with no string rows.*/\1/p' "$cdi" | grep -o '<tr class="[a-z]*"><td>[a-z]*</td>' | sort -u | tr -d '\n')" '<tr class="first"><td>go</td><tr class="sum"><td>go</td>'
+grep -q '<code>rivus analyze -no-project-rules</code> (without <code>-numeric-taint</code>)' "$cdi" || die "the flags of the combos of the default flags are not said"
 grep -q 'href="latest/default/combos.json"' "$cdi" || die "no link to default/combos.json"
 [ -s "$t/sitecbd/latest/default/combos.json" ] || die "default/combos.json is not in latest/"
 printf '[]\n' > "$t/cbd/default/combos.json"
@@ -297,7 +297,7 @@ check "programs: not in the history" "$(jq -c 'has("programs")' "$t/sitepg/histo
 pgi=$t/sitepg/index.html
 for id in programs programs-flow programs-control programs-flow-default programs-control-default programs-calls; do grep -q "id=\"$id\"" "$pgi" || die "no $id in the page"; done
 pgi_calls=$(grep -o 'id="programs-calls".*' "$pgi")
-grep -q 'implicit: edge</th><th class="r">implicit: uncertain</th><th class="r">implicit: edge なし</th>' <<<"$pgi_calls" || die "no implicit: uncertain column in the programs calls table"
+grep -q 'implicit: edge</th><th class="r">implicit: uncertain</th><th class="r">implicit: no edge</th>' <<<"$pgi_calls" || die "no implicit: uncertain column in the programs calls table"
 check "programs: rows of the flow table (a program and the total)" "$(grep -o '<tr class="[a-z]*"><td>go</td><td>[^<]*</td><td class="r">' "$pgi" | wc -l | tr -d ' ')" 3
 grep -q 'programs-flow.*<th class="r k k-silent_miss" title="silent miss">' "$pgi" || die "the classes of the programs are not led by the silent miss"
 grep -q 'control_shared</th>' "$pgi" || die "control_shared is not said in the page"
@@ -328,7 +328,7 @@ scripts/ci/pages-build.sh "$t/pgi" "$t/sitepgi" >/dev/null 2>&1 || die "programs
 pgc=$(grep -o 'id="programs-calls".*' "$t/sitepgi/index.html" | sed 's/<\/table>.*//')
 check "programs: rows of the calls table (a program and the total)" "$(printf '%s' "$pgc" | grep -o '<tr class="[a-z]*"><td>go</td>' | wc -l | tr -d ' ')" 2
 grep -q '<td class="r">7</td><td class="r">2</td><td class="r">5</td>' <<<"$pgc" || die "implicit counts not in the programs calls table"
-for row in reqhandler '<b>合計</b>'; do
+for row in reqhandler '<b>Total</b>'; do
   sum=$(printf '%s' "$pgc" | grep -o "<td>$row</td>.*" | sed 's/<\/tr>.*//' | grep -o '<td class="r[^"]*">[0-9]*</td>' | sed 's/.*>\([0-9]*\)<.*/\1/' | tr '\n' ' ')
   set -- $sum
   [ "$1" = $(($2 + $3 + $4 + $5 + $6 + $7)) ] || die "programs calls ($row): the ground-truth row is not edge + uncertain + silent_miss + implicit (3 columns): $sum"
@@ -342,7 +342,7 @@ mkdir -p "$t/site4"
 echo '{"rivus":"oldold","rivus_bench":"31287a9595db55b5cf791989b62f73924f28d43e","total":{"silent_miss":3},"langs":{"go":{"silent_miss":3}}}' > "$t/site4/history.jsonl"
 scripts/ci/pages-build.sh "$t/old" "$t/site4" >/dev/null 2>&1 || die "an old artifact or history failed"
 check "line_only of an old artifact" "$(jq -c .line_only "$t/site4/coverage.json")" null
-grep -q '不明' "$t/site4/index.html" || die "no unknown for an old measurement"
+grep -q 'unknown' "$t/site4/index.html" || die "no unknown for an old measurement"
 # Many rows (more than ARG_MAX of one argument if the rows went on a command line): the build passes and counts them all.
 mkdir -p "$t/big"
 { head -1 "$t/a1/rows.tsv"; awk 'BEGIN{for(i=0;i<5000;i++) printf "go\tfx%d\tcall\tid-%d-%s\tfunc\tmain.go:1:1\tmain.go:2:2\ttrue\tfalse\tmatch\tfalse\tfalse\n", i, i, "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}'; } > "$t/big/rows.tsv"
@@ -367,7 +367,7 @@ mkdir "$t/empty"
 # into the history (one more field on the line), coverage.json and the page. A line of a commit that had no scale has no such field.
 check "no scale field without a measurement" "$(jq -c 'has("scale")' "$t/site/history.jsonl" | sort -u | paste -sd, -)" false
 check "scale of coverage.json without a measurement" "$(jq -c .scale "$t/site/coverage.json")" null
-grep -q 'scale のチェック' "$t/site/index.html" || die "no section of the scale watch without a measurement"
+grep -q 'scale check' "$t/site/index.html" || die "no section of the scale watch without a measurement"
 mk "$t/sc" eeee
 mkdir -p "$t/sc/scale"
 sr='{"n":%d,"work":{"adds_total":%d,"reanalyses":%d},"duration_ms":%d,"wall_ms":%d,"peak_memory_bytes":%d}'
@@ -398,7 +398,7 @@ grep -q 'id="scale"' "$t/site/index.html" || die "no section of the scale"
 grep -q 'class="sp"' "$t/site/index.html" || die "no chart of the scale"
 grep -q '<span class="rt okr">adds_total 400→800 2.05 / 2.5</span>' "$t/site/index.html" || die "the cell of the ratios is not the one closest to its limit"
 grep -q '<div class="rl">adds_total <span class="okr">200→400 2</span> · <span class="okr">400→800 2.05</span> (≤ 2.5)</div></div></details>' "$t/site/index.html" || die "no line per metric of all ratios in the details"
-check "points of the history of silent_miss: the same number is left out" "$(sed -n '/id="trend"/,/コミットごとの内訳/p' "$t/site/index.html" | grep -o '<line class="dot"' | wc -l | tr -d ' ')" 2
+check "points of the history of silent_miss: the same number is left out" "$(sed -n '/id="trend"/,/By commit/p' "$t/site/index.html" | grep -o '<line class="dot"' | wc -l | tr -d ' ')" 2
 # a second run with the same commit does not add a line, and the page stays
 scripts/ci/pages-build.sh "$t/sc" "$t/site" >/dev/null 2>&1 || die "rerun with a scale failed"
 check "lines after a rerun with a scale" "$(wc -l < "$t/site/history.jsonl" | tr -d ' ')" 3
@@ -421,7 +421,7 @@ check "the flow is untouched in the history" "$(jq -c 'select(.rivus == "ffff") 
 grep -q 'id="calls"' "$t/site/index.html" || die "no section of the calls"
 grep -q 'id="calls-dart"' "$t/site/index.html" || die "no row of dart in the calls"
 grep -q 'href="latest/calls.tsv"' "$t/site/index.html" || die "no link to calls.tsv"
-grep -q 'implicit: edge なし' "$t/site/index.html" || die "no implicit column in the calls"
+grep -q 'implicit: no edge' "$t/site/index.html" || die "no implicit column in the calls"
 [ -s "$t/site/latest/calls.tsv" ] || die "calls.tsv is not in latest/"
 check "rows of the calls table" "$(grep -o '<tr id="calls-' "$t/site/index.html" | wc -l | tr -d ' ')" 2
 # a line of history from before the calls has no field: it is not in the trend of the calls, and the page is built
@@ -429,7 +429,7 @@ mkdir -p "$t/site11"
 echo '{"rivus":"oldold","rivus_bench":"31287a9595db55b5cf791989b62f73924f28d43e","total":{"silent_miss":3},"langs":{"go":{"silent_miss":3}}}' > "$t/site11/history.jsonl"
 mk "$t/c1" nnnn
 scripts/ci/pages-build.sh "$t/c1" "$t/site11" >/dev/null 2>&1 || die "an old history without calls failed"
-check "calls in the trend (the old line has none)" "$(sed -n '/id="calls"/,$p' "$t/site11/index.html" | grep -o 'コミットごとの推移(2 / 2)' | wc -l | tr -d ' ')" 1
+check "calls in the trend (the old line has none)" "$(sed -n '/id="calls"/,$p' "$t/site11/index.html" | grep -o 'Trend by commit (2 / 2)' | wc -l | tr -d ' ')" 1
 # no calls, a calls.json without a line, and calls measured at another commit than the flow stop the build
 mk "$t/nc" oooo; rm "$t/nc/calls.json"
 ! scripts/ci/pages-build.sh "$t/nc" "$t/siteX1" >/dev/null 2>&1 || die "an artifact without calls.json passed"
@@ -463,7 +463,7 @@ grep -q 'id="std-flow"' "$sdi" || die "no table of the std functions in the page
 check "std: rows of the table (two kinds' carries and the two of the total)" "$(grep -o '<tr class="[a-z]*"><td>go</td><td>[^<]*\(<b>[^<]*</b>\)*[^<]*</td><td>[a-z]*</td>' "$sdi" | wc -l | tr -d ' ')" 4
 grep -q '<td>strings&lt;</td>' "$sdi" || die "the name of a kind is not escaped"
 grep -q 'href="latest/std/rows.tsv"' "$sdi" || die "no link to std/rows.tsv"
-grep -q 'まだ正解のない言語: dart' "$sdi" || die "the language with no ground truth is not said"
+grep -q 'Languages with no truth yet: dart' "$sdi" || die "the language with no ground truth is not said"
 printf '[]\n' > "$t/sd/std/std.json"
 ! scripts/ci/pages-build.sh "$t/sd" "$t/sitesd2" >/dev/null 2>&1 || die "a std.json without flow passed"
 # The axes (benchcmp axes, bench-axes-measure.sh: axes/axes.json): coverage.json has the counts as they are, the page has the tables (a row per axis and per fixture, and the total of the
@@ -480,10 +480,10 @@ for id in axes axes-axes axes-fixtures; do grep -q "id=\"$id\"" "$axi" || die "n
 axtbl=$(grep -o 'id="axes-axes".*' "$axi" | sed 's/id="axes-fixtures".*//')
 check "axes: rows of the axes table (an axis each and the total)" "$(printf '%s' "$axtbl" | grep -o '<tr class="[a-z]*"><td>go</td>' | wc -l | tr -d ' ')" 4
 check "axes: the axes are in the order of rivus-bench (ctx before branch)" "$(printf '%s' "$axtbl" | grep -o '<td>\(ctx\|branch\|x&lt;y\)</td>' | tr '\n' ' ')" '<td>ctx</td> <td>branch</td> <td>x&lt;y</td> '
-grep -q 'id="axes-axes"><thead><tr><th>言語</th><th>axis</th>.*k-silent_miss.*k-false_positive.*k-uncertain_miss.*k-uncertain_false_positive.*k-match_caveat.*k-match.*k-control_ok' "$axi" || die "the classes of the axes are not led by the silent miss"
+grep -q 'id="axes-axes"><thead><tr><th>Language</th><th>axis</th>.*k-silent_miss.*k-false_positive.*k-uncertain_miss.*k-uncertain_false_positive.*k-match_caveat.*k-match.*k-control_ok' "$axi" || die "the classes of the axes are not led by the silent miss"
 grep -q '<td class="r">5</td><td class="r ngr">3</td>' "$axi" || die "the total of the axes is not summed (5 pairs, 3 distinguished)"
 grep -q 'href="latest/axes/rows.tsv"' "$axi" || die "no link to axes/rows.tsv"
-grep -q 'まだ正解のない言語: dart' "$axi" || die "the language with no ground truth is not said"
+grep -q 'Languages with no truth yet: dart' "$axi" || die "the language with no ground truth is not said"
 printf '[]\n' > "$t/ax/axes/axes.json"
 ! scripts/ci/pages-build.sh "$t/ax" "$t/siteax2" >/dev/null 2>&1 || die "an axes.json without axes passed"
 
@@ -500,10 +500,10 @@ cgi=$t/sitecg/index.html
 for id in codegen codegen-shapes codegen-fixtures codegen-calls; do grep -q "id=\"$id\"" "$cgi" || die "no $id in the page"; done
 cgtbl=$(grep -o 'id="codegen-shapes".*' "$cgi" | sed 's/id="codegen-fixtures".*//')
 check "codegen: rows of the shapes table (a shape each and the total)" "$(printf '%s' "$cgtbl" | grep -o '<tr class="[a-z]*"><td>go</td>' | wc -l | tr -d ' ')" 3
-grep -q 'id="codegen-shapes"><thead><tr><th>言語</th><th>shape</th>.*k-silent_miss.*k-false_positive.*k-uncertain_miss.*k-uncertain_false_positive.*k-match_caveat.*k-match.*k-control_ok' "$cgi" || die "the classes of the codegen set are not led by the silent miss"
+grep -q 'id="codegen-shapes"><thead><tr><th>Language</th><th>shape</th>.*k-silent_miss.*k-false_positive.*k-uncertain_miss.*k-uncertain_false_positive.*k-match_caveat.*k-match.*k-control_ok' "$cgi" || die "the classes of the codegen set are not led by the silent miss"
 grep -q '<td class="r">3</td><td class="r ngr">2</td>' "$cgi" || die "the total of the codegen set is not summed (3 pairs, 2 distinguished)"
 grep -q 'href="latest/codegen/rows.tsv"' "$cgi" || die "no link to codegen/rows.tsv"
-grep -q 'まだ正解のない言語: rust' "$cgi" || die "the language with no ground truth is not said"
+grep -q 'Languages with no truth yet: rust' "$cgi" || die "the language with no ground truth is not said"
 printf '[]\n' > "$t/cg/codegen/codegen.json"
 ! scripts/ci/pages-build.sh "$t/cg" "$t/sitecg2" >/dev/null 2>&1 || die "a codegen.json without shapes passed"
 # implicit calls: the columns of the calls table are those of the programs table
@@ -513,7 +513,7 @@ jq '.calls.go.total += {implicit_edge:7,implicit_uncertain:2,implicit_no_edge:5}
 J
 scripts/ci/pages-build.sh "$t/cg3" "$t/sitecg3" >/dev/null 2>&1 || die "codegen.json with implicit calls failed"
 cgc=$(grep -o 'id="codegen-calls".*' "$t/sitecg3/index.html" | sed 's/<\/table>.*//')
-grep -q 'implicit: edge</th><th class="r">implicit: uncertain</th><th class="r">implicit: edge なし</th>' <<<"$cgc" || die "no implicit columns in the codegen calls table"
+grep -q 'implicit: edge</th><th class="r">implicit: uncertain</th><th class="r">implicit: no edge</th>' <<<"$cgc" || die "no implicit columns in the codegen calls table"
 grep -q '<td class="r">7</td><td class="r">2</td><td class="r">5</td>' <<<"$cgc" || die "implicit counts not in the codegen calls table"
 sum=$(printf '%s' "$cgc" | grep -o '<td class="r[^"]*">[0-9]*</td>' | sed 's/.*>\([0-9]*\)<.*/\1/' | tr '\n' ' ')
 set -- $sum
@@ -533,18 +533,18 @@ for e in "r1 B1 3" "r2 B1 3" "r3 B1 3" "r4 B2 3" "r5 B2 5" "r6 B2 5"; do
 done
 scripts/ci/pages-build.sh "$t/pt" "$t/sitept" >/dev/null 2>&1 || die "a history with plateaus failed"
 check "history.jsonl keeps every line" "$(wc -l < "$t/sitept/history.jsonl" | tr -d ' ')" 7
-check "points of the trend: the same number is left out" "$(sed -n '/id="trend"/,/コミットごとの内訳/p' "$t/sitept/index.html" | grep -o '<line class="dot"' | wc -l | tr -d ' ')" 3
+check "points of the trend: the same number is left out" "$(sed -n '/id="trend"/,/By commit/p' "$t/sitept/index.html" | grep -o '<line class="dot"' | wc -l | tr -d ' ')" 3
 check "dividers where rivus-bench changed" "$(grep -o '<line class="ln bench"' "$t/sitept/index.html" | wc -l | tr -d ' ')" 2
 check "title of the first divider" "$(grep -o '<title>rivus-bench [^<]*' "$t/sitept/index.html" | sed 's/.*bench //' | head -1)" B2
 grep -q 'class="now"' "$t/sitept/index.html" || die "no latest value at the end of the line"
 grep -q 'viewBox="0 0 1000 100" preserveAspectRatio="none"' "$t/sitept/index.html" || die "the trend is not stretched to the card"
 stretched=$(sed -n '/preserveAspectRatio="none"/,/<\/svg>/p' "$t/sitept/index.html")
 ! grep -q '<text' <<<"$stretched" || die "text inside the stretched svg"
-grep -q '全 7 コミットのうち 3 点' "$t/sitept/index.html" || die "the trend does not say how many points of how many lines"
+grep -q '3 points of 7 commits' "$t/sitept/index.html" || die "the trend does not say how many points of how many lines"
 # no divider when rivus-bench is the same at every point
 check "no divider with one bench" "$(grep -o '<line class="ln bench"' "$t/site/index.html" | wc -l | tr -d ' ')" 0
 # the table of the details still has every line
-check "the table of the details has every line" "$(grep -o 'コミットごとの内訳(7)' "$t/sitept/index.html" | wc -l | tr -d ' ')" 1
+check "the table of the details has every line" "$(grep -o 'By commit (7)' "$t/sitept/index.html" | wc -l | tr -d ' ')" 1
 # the tables of the calls and the combos leave out the rows of the same numbers: the lines of go below (the same numbers) are c2 and c3 are left out, the artifact (another number) and dart (one line) stay
 mkdir -p "$t/sitecs"
 for r in 1 2 3; do
@@ -552,7 +552,7 @@ for r in 1 2 3; do
 done
 mk "$t/cs" c4
 scripts/ci/pages-build.sh "$t/cs" "$t/sitecs" >/dev/null 2>&1 || die "calls history with plateaus failed"
-grep -q 'コミットごとの推移(' "$t/sitecs/index.html" || die "no history of the calls"
-check "calls history: rows left out (kept / all)" "$(sed -n '/id="calls"/,$p' "$t/sitecs/index.html" | grep -o 'コミットごとの推移([0-9]* / [0-9]*)' | head -1)" 'コミットごとの推移(3 / 5)'
+grep -q 'Trend by commit (' "$t/sitecs/index.html" || die "no history of the calls"
+check "calls history: rows left out (kept / all)" "$(sed -n '/id="calls"/,$p' "$t/sitecs/index.html" | grep -o 'Trend by commit ([0-9]* / [0-9]*)' | head -1)" 'Trend by commit (3 / 5)'
 
 echo "pages-build_test: ok" >&2
