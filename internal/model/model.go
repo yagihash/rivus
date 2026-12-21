@@ -89,6 +89,8 @@ type RuleSet struct {
 	Globals []GlobalRule `yaml:"globals"`
 	// Runs say which operand a library function runs (RunsRow).
 	Runs []RunsRow `yaml:"runs"`
+	// Roles say which part of a family of functions a library function plays (RoleRow).
+	Roles []RoleRow `yaml:"roles"`
 	// ConfigReads are functions that read configuration: files, the
 	// environment, flags. When rivus traces a value back to such a call, it
 	// stops and says config_read: the value is in the repository's

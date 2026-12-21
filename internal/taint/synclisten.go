@@ -1,11 +1,13 @@
 package taint
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -28,14 +30,9 @@ import (
 // The edges are made by the taint analysis, so `rivus index` without -taint has no edge of the callback (the add says it was not
 // followed), and `analyze -graph` has the add's edge, of kind context.
 
-const (
-	streamControllerNew       = "dart:async#StreamController.new"
-	streamControllerBroadcast = "dart:async#StreamController.broadcast"
-	streamControllerAdd       = "dart:async#StreamController.add"
-	streamListen              = "dart:async#Stream.listen"
-	subscriptionPause         = "dart:async#StreamSubscription.pause"
-	subscriptionOnData        = "dart:async#StreamSubscription.onData"
-)
+// Which functions are the parts of this (the constructors of a controller, add, listen, pause, onData) and the names of the
+// arguments that say `sync` and change the order are rows of `roles:` of the models (model.RoleRow); this file holds only the
+// analysis, which reads them by role. Without the models of Dart there are no roles, so no edges.
 
 type streamCtl struct {
 	mu      sync.Mutex
@@ -49,7 +46,7 @@ type streamCtl struct {
 // a call result (a callee whose summary is not final yet) is a location of its own in s.locs, so a receiver that a later pass
 // may grow does not give a key in an earlier one (testdata/dart/cases/synclisten_grow pins this).
 func (s *state) noteStreamCall(cc *callCtx) {
-	if cc.recv == nil || (cc.sym != streamListen && cc.sym != streamControllerAdd) || s.inDep() {
+	if cc.recv == nil || !s.isRole(cc.sym, model.RoleStreamListen, model.RoleControllerAdd) || s.inDep() {
 		return
 	}
 	var key any = s.controllerOf(cc.recv)
@@ -64,7 +61,7 @@ func (s *state) noteStreamCall(cc *callCtx) {
 	rec := v.(*streamCtl)
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	if cc.sym == streamControllerAdd {
+	if s.eng.rules.IsRole(cc.sym, model.RoleControllerAdd) {
 		rec.adds[cc.in] = true
 		return
 	}
@@ -91,7 +88,7 @@ func (s *state) noteStreamCall(cc *callCtx) {
 // onData replaces the callback, so the controller of the listen that made it is not read to be sync. They are not modelled, so
 // this is called for every call.
 func (s *state) notePause(cc *callCtx) {
-	if (cc.sym != subscriptionPause && cc.sym != subscriptionOnData) || s.inDep() {
+	if !s.isRole(cc.sym, model.RoleSubscriptionPause, model.RoleSubscriptionReplace) || s.inDep() {
 		return
 	}
 	if cc.recv == nil {
@@ -100,7 +97,7 @@ func (s *state) notePause(cc *callCtx) {
 	}
 	sub := throughCopies(cc.recv)
 	s.eng.pausedSubs.Store(sub, true)
-	if sub.Instr == nil || sub.Instr.Op != ir.OpCall || sub.Instr.Callee == nil || sub.Instr.Callee.Symbol != streamListen {
+	if sub.Instr == nil || sub.Instr.Op != ir.OpCall || sub.Instr.Callee == nil || !s.eng.rules.IsRole(sub.Instr.Callee.Symbol, model.RoleStreamListen) {
 		// a subscription that was not made by a listen of this function (a field, a parameter): which controller it belongs to is not known
 		s.eng.anyPause.Store(true)
 	}
@@ -115,7 +112,7 @@ func (s *state) controllerOf(v *sg.Value) *sg.Value {
 		if r == nil || l.Path != "" || r.Instr == nil || r.Instr.Callee == nil || r.Func != s.fn {
 			continue
 		}
-		if sym := r.Instr.Callee.Symbol; sym != streamControllerNew && sym != streamControllerBroadcast {
+		if _, ok := s.eng.rules.ControllerNew(r.Instr.Callee.Symbol); !ok {
 			continue
 		}
 		if ctl != nil && ctl != r {
@@ -123,7 +120,7 @@ func (s *state) controllerOf(v *sg.Value) *sg.Value {
 		}
 		ctl = r
 	}
-	if ctl == nil || !syncController(ctl.Instr) {
+	if ctl == nil || !s.eng.syncController(ctl.Instr) {
 		return nil
 	}
 	return ctl
@@ -131,17 +128,18 @@ func (s *state) controllerOf(v *sg.Value) *sg.Value {
 
 // syncController says that the call makes a controller whose listeners are called in add: `sync` is the literal true, and
 // the callbacks that change the order are not given.
-func syncController(in *sg.Instr) bool {
-	if len(in.ArgNames) == 0 || len(in.ArgNames) != len(in.Args) {
+func (e *Engine) syncController(in *sg.Instr) bool {
+	row, ok := e.rules.ControllerNew(in.Callee.Symbol)
+	if !ok || len(in.ArgNames) == 0 || len(in.ArgNames) != len(in.Args) {
 		return false
 	}
 	sync := false
 	for i, name := range in.ArgNames {
 		a := in.Args[i]
-		switch name {
-		case "sync":
+		switch {
+		case name == row.SyncArg:
 			sync = a != nil && a.Kind == sg.KConst && a.Const != nil && a.Const.Kind == ir.ConstBool && a.Const.Value == "true"
-		case "onListen", "onCancel", "onPause", "onResume":
+		case slices.Contains(row.OrderArgs, name):
 			if a == nil || a.Kind != sg.KConst || (a.Const != nil && a.Const.Kind != ir.ConstNil) {
 				return false
 			}
@@ -310,9 +308,8 @@ func (e *Engine) fieldSync() map[string]bool {
 					k := e.fieldClassOf(string(in.Args[0].Type)) + "\x00" + in.IR.Field
 					ok := false
 					if v := in.Args[1]; v != nil {
-						if c := throughCopies(v); c.Instr != nil && c.Instr.Op == ir.OpCall && c.Instr.Callee != nil &&
-							(c.Instr.Callee.Symbol == streamControllerNew || c.Instr.Callee.Symbol == streamControllerBroadcast) {
-							ok = syncController(c.Instr)
+						if c := throughCopies(v); c.Instr != nil && c.Instr.Op == ir.OpCall && c.Instr.Callee != nil {
+							ok = e.syncController(c.Instr)
 						}
 					}
 					if prev, seen := e.fieldSyncMap[k]; !seen {
@@ -325,4 +322,10 @@ func (e *Engine) fieldSync() map[string]bool {
 		}
 	})
 	return e.fieldSyncMap
+}
+
+// isRole says that the symbol plays one of the roles.
+func (s *state) isRole(sym string, roles ...string) bool {
+	row, ok := s.eng.rules.RoleOf(sym)
+	return ok && slices.Contains(roles, row.Role)
 }
