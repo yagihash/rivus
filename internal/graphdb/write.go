@@ -598,8 +598,8 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 	if (kind != KindStatic || len(targets) == 0) && in.Callee.Symbol != "" {
 		callee = in.Callee.Symbol
 	}
-	implicit, unknown := implicitOf(in)
-	// Dart has its own (dartImplicit, from the same rows, with the sync controllers moving the edge to the add)
+	implicit, unknown := implicitOf(w.rules, LangOf(string(fn.ID)) == ir.LangDart, in)
+	// Dart has its own (dartImplicit, from the same rows, read by implicitOf, with the sync controllers moving the edge to the add)
 	if rows, all := rowCallbacks(w.rules, in); len(rows) > 0 && LangOf(string(fn.ID)) != ir.LangDart {
 		implicit = append(append([]ir.FuncID(nil), implicit...), rows...)
 		// the call that the extractor could not tell the callees of is unknown, unless the rows say every function
