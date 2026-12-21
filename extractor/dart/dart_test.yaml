@@ -25,3 +25,4 @@ paths:
   - test/cache_dir_test.dart
   - test/static_member_test.dart
   - test/static_receiver_test.dart
+  - test/type_fields_test.dart

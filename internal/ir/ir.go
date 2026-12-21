@@ -19,7 +19,7 @@ import (
 
 // SchemaVersion identifies the format of the stream. It goes up for every change of its shape, an added field too (an older extractor does not
 // write the new field, and the reader refuses it); TestIRSchemaVersionMatchesShape fails when the shape changes and this does not.
-const SchemaVersion = "rivus.ir/3"
+const SchemaVersion = "rivus.ir/4"
 
 type (
 	// FuncID is the fully qualified name of a function.
@@ -712,11 +712,22 @@ type FuncType struct {
 }
 
 // TypeInfo says what a class is a subtype of: the types it extends,
-// implements and mixes in, directly. The type IDs are those of the
-// parameters (Param.Type).
+// implements and mixes in, directly, and which fields it declares itself.
+// The type IDs are those of the parameters (Param.Type).
 type TypeInfo struct {
 	ID     TypeID   `json:"id"`
 	Supers []TypeID `json:"supers,omitempty"`
+	// Fields are the instance fields the type declares itself (not those of its
+	// supertypes), in the order of the source, under the names a field_load and a
+	// field_store of this type use (Instr.Field).
+	Fields []FieldInfo `json:"fields,omitempty"`
+}
+
+// FieldInfo is one field of a TypeInfo.
+type FieldInfo struct {
+	Name string `json:"name"`
+	// Type is the declared type of the field, when the extractor knows it.
+	Type TypeID `json:"type,omitempty"`
 }
 
 // Program is what an extractor produces: functions, and the facts about the

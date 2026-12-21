@@ -38,7 +38,7 @@ func TestSubtypeMethods(t *testing.T) {
 }
 
 func TestTypesRoundTrip(t *testing.T) {
-	p := &Program{Types: []TypeInfo{{ID: "a#A", Supers: []TypeID{"a#B"}}, {ID: "a#B"}}}
+	p := &Program{Types: []TypeInfo{{ID: "a#A", Supers: []TypeID{"a#B"}, Fields: []FieldInfo{{Name: "x", Type: "dart:core#int"}, {Name: "y"}}}, {ID: "a#B"}}}
 	var buf bytes.Buffer
 	if err := Write(&buf, p); err != nil {
 		t.Fatal(err)

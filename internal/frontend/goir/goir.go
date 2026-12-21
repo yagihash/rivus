@@ -86,6 +86,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 			work = append(work, fn)
 		}
 	}
+	pkgs := map[*types.Package]bool{} // the packages of the functions that are converted
 	var impls []ir.Implementations
 	for _, sym := range opts.Implementations {
 		is, err := p.Implementations(sym)
@@ -127,6 +128,9 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 		if !opts.All && !p.Own[fn] {
 			continue
 		}
+		if fn.Pkg != nil {
+			pkgs[fn.Pkg.Pkg] = true
+		}
 		f := convertFunc(p, fn, lifted[gossa.FuncID(fn)], globals)
 		releaseBody(fn)
 		if opts.Emit != nil {
@@ -162,6 +166,7 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 	sort.Slice(out.Globals, func(i, j int) bool { return out.Globals[i].Name < out.Globals[j].Name })
 	out.Impls = impls
 	out.TypeAliases = typeAliases(p)
+	out.Types = structTypes(pkgs)
 	return out, nil
 }
 
@@ -817,6 +822,37 @@ func typeAliases(p *gossa.Program) []ir.TypeAlias {
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+// structTypes lists the struct types that the packages declare at the top level (a type declared in a function, and a
+// generic one, is left out), with their fields in the order of the source. The name of a field is the one a field_load
+// and a field_store use (fieldName).
+func structTypes(pkgs map[*types.Package]bool) []ir.TypeInfo {
+	var out []ir.TypeInfo
+	for pkg := range pkgs {
+		sc := pkg.Scope()
+		for _, n := range sc.Names() {
+			tn, ok := sc.Lookup(n).(*types.TypeName)
+			if !ok || tn.IsAlias() {
+				continue
+			}
+			named, ok := tn.Type().(*types.Named)
+			if !ok || named.TypeParams().Len() > 0 {
+				continue
+			}
+			st, ok := named.Underlying().(*types.Struct)
+			if !ok || st.NumFields() == 0 {
+				continue
+			}
+			info := ir.TypeInfo{ID: ir.TypeID(typeString(named))}
+			for i := 0; i < st.NumFields(); i++ {
+				info.Fields = append(info.Fields, ir.FieldInfo{Name: fieldName(named, i), Type: ir.TypeID(typeString(st.Field(i).Type()))})
+			}
+			out = append(out, info)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
 }
 

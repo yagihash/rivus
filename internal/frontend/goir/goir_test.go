@@ -343,3 +343,25 @@ func TestCharReadIsMarkedOnTheElementOfAString(t *testing.T) {
 		t.Errorf("NotCharReads: marked = %v of %v, want none marked (a map, a slice, len)", marked, all)
 	}
 }
+
+func TestStructTypesListTheirFields(t *testing.T) {
+	p := extract(t, "./cases/irshape")
+	var got []ir.FieldInfo
+	for _, ti := range p.Types {
+		if ti.ID == "example.com/cases/cases/irshape.W" {
+			got = ti.Fields
+		}
+	}
+	if len(got) != 1 || got[0].Name != "in" || got[0].Type != "example.com/cases/cases/irshape.T" {
+		t.Errorf("fields of W = %+v", got)
+	}
+	for _, ti := range p.Types {
+		if ti.ID == "example.com/cases/cases/irshape.T" {
+			if len(ti.Fields) != 2 || ti.Fields[0] != (ir.FieldInfo{Name: "a", Type: "string"}) || ti.Fields[1].Name != "b" {
+				t.Errorf("fields of T = %+v", ti.Fields)
+			}
+			return
+		}
+	}
+	t.Error("no type T")
+}

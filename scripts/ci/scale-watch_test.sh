@@ -59,7 +59,7 @@ cat > "$t/fb/dart" <<'FAKE'
 #!/usr/bin/env bash
 [ "$1" = pub ] && exit 0
 out=; while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
-echo compiled >> "$FAKE_LOG"; printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=fakehash"\n' > "$out"; chmod +x "$out"
+echo compiled >> "$FAKE_LOG"; printf '#!/bin/sh\necho "rivus_dart rivus.ir/4 source=fakehash"\n' > "$out"; chmod +x "$out"
 FAKE
 cat > "$t/fb/go" <<'FAKE'
 #!/usr/bin/env bash
@@ -71,7 +71,7 @@ case " $* " in
 esac
 FAKE
 chmod +x "$t/fb/dart" "$t/fb/go"
-printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=oldhash"\n' > "$t/rt/rivus-bench-cache/dart/rivus-dart"; chmod +x "$t/rt/rivus-bench-cache/dart/rivus-dart"
+printf '#!/bin/sh\necho "rivus_dart rivus.ir/4 source=oldhash"\n' > "$t/rt/rivus-bench-cache/dart/rivus-dart"; chmod +x "$t/rt/rivus-bench-cache/dart/rivus-dart"
 cat > "$t/dart.json" <<'J'
 {"defaults": {"gen": "rivus-bench", "lang": "dart"}, "shapes": [{"name": "dart-closure"}]}
 J
@@ -79,10 +79,10 @@ J
 env -u RIVUS_DART_EXTRACTOR -u BENCH_CACHE PATH="$t/fb:/usr/bin:/bin" RUNNER_TEMP="$t/rt" FAKE_LOG="$t/flog" SCALE_CONFIG="$t/dart.json" scripts/ci/scale-watch.sh "$t/i" >/dev/null 2>&1 || die "a Dart config with a stale cached extractor failed"
 grep -qx compiled "$t/flog" || die "the cached extractor of another source was used without a compile"
 grep -qx "scalecmp $t/rt/rivus-bench-cache/dart/rivus-dart" "$t/flog" || die "scalecmp did not get the compiled extractor: $(cat "$t/flog")"
-[ "$("$t/rt/rivus-bench-cache/dart/rivus-dart" --version)" = "rivus_dart rivus.ir/3 source=fakehash" ] || die "the stale extractor is still there"
+[ "$("$t/rt/rivus-bench-cache/dart/rivus-dart" --version)" = "rivus_dart rivus.ir/4 source=fakehash" ] || die "the stale extractor is still there"
 # a stale rivus-dart on PATH is not used either: the choice is dart-extractor.sh's alone
 mkdir -p "$t/stale"
-printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=oldhash"\n' > "$t/stale/rivus-dart"; chmod +x "$t/stale/rivus-dart"
+printf '#!/bin/sh\necho "rivus_dart rivus.ir/4 source=oldhash"\n' > "$t/stale/rivus-dart"; chmod +x "$t/stale/rivus-dart"
 rm -rf "$t/rt/rivus-bench-cache"; : > "$t/flog"
 env -u RIVUS_DART_EXTRACTOR -u BENCH_CACHE PATH="$t/stale:$t/fb:/usr/bin:/bin" RUNNER_TEMP="$t/rt" FAKE_LOG="$t/flog" SCALE_CONFIG="$t/dart.json" scripts/ci/scale-watch.sh "$t/j" >/dev/null 2>&1 || die "a Dart config with a stale rivus-dart on PATH failed"
 grep -qx compiled "$t/flog" || die "the rivus-dart on PATH was used without a compile"

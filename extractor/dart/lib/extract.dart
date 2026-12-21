@@ -280,7 +280,7 @@ Future<void> extract(String root, StringSink sink,
     out.global(e.key, e.value.$1, e.value.$2);
   }
   for (final id in prog.types.keys.toList()..sort()) {
-    out.type(id, prog.types[id]!.toList()..sort());
+    out.type(id, prog.types[id]!.toList()..sort(), prog.typeFields[id] ?? const []);
   }
   // the libraries that were read: their files, and the ones of the packages that are not read (--body-replaced)
   writeExportAliases(out, [
@@ -584,7 +584,12 @@ class _Index extends RecursiveAstVisitor<void> {
     if (!dep) prog.rootClasses.add(classKey(el));
     final supers = <DartType?>[el.supertype, ...el.interfaces, ...el.mixins];
     if (el is MixinElement) supers.addAll(el.superclassConstraints);
-    final out = prog.types[typeId(el.thisType)] ??= {};
+    final tid = typeId(el.thisType);
+    final out = prog.types[tid] ??= {};
+    prog.typeFields[tid] ??= [
+      for (final f in el.fields)
+        if (!f.isStatic && f.isOriginDeclaration && (f.name ?? '').isNotEmpty) (f.name!, typeId(f.type)),
+    ];
     for (final s in supers) {
       final id = typeId(s);
       if (id.isNotEmpty && id != 'dart:core#Object' && id != 'dynamic') out.add(id);

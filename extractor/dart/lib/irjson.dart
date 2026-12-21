@@ -1,8 +1,8 @@
 // The neutral IR as the Go side reads it (internal/ir: JSON Lines,
-// "rivus.ir/3"). Only what the extractor writes is here.
+// "rivus.ir/4"). Only what the extractor writes is here.
 import 'dart:convert';
 
-const schemaVersion = 'rivus.ir/3';
+const schemaVersion = 'rivus.ir/4';
 
 /// A position: a range in a file. The offset counts UTF-16 code units, the
 /// way Dart counts; the core only compares offsets of the same file.
@@ -121,8 +121,14 @@ class StreamOut {
   void func(FuncOut f) => _line({'kind': 'func', 'func': f.toJson()});
   void global(String name, String type, Pos pos) =>
       _line({'kind': 'global', 'global': {'name': name, if (type.isNotEmpty) 'type': type, if (!pos.isNone) 'pos': pos.toJson()}});
-  void type(String id, List<String> supers) =>
-      _line({'kind': 'type', 'type': {'id': id, if (supers.isNotEmpty) 'supers': supers}});
+  void type(String id, List<String> supers, [List<(String, String)> fields = const []]) => _line({
+        'kind': 'type',
+        'type': {
+          'id': id,
+          if (supers.isNotEmpty) 'supers': supers,
+          if (fields.isNotEmpty) 'fields': [for (final f in fields) {'name': f.$1, if (f.$2.isNotEmpty) 'type': f.$2}],
+        },
+      });
   /// [name] is another name of [target] (the record of the Rust and Go extractors): a library that exports what another declares.
   void typeAlias(String name, String target) => _line({'kind': 'type_alias', 'type_alias': {'name': name, 'target': target}});
   /// A type of functions used as values: the functions, and the static types of called values that it is not a subtype of.
