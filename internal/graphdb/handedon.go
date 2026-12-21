@@ -2,6 +2,7 @@ package graphdb
 
 import (
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -36,12 +37,12 @@ type handedKey struct {
 
 // NewHandedOn reads the program once: the calls that the graph does not write (deferred), and the loops with the sync*
 // functions whose bodies they run.
-func NewHandedOn(p *sg.Program) *HandedOn {
+func NewHandedOn(p *sg.Program, rules *model.Rules) *HandedOn {
 	h := &HandedOn{deferred: map[handedKey]bool{}, loops: map[siteKey]loopAt{}}
 	if p == nil {
 		return h
 	}
-	s := newSyncStar(p)
+	s := newSyncStar(p, rules)
 	for _, fn := range p.Funcs {
 		if LangOf(fn.ID) != ir.LangDart {
 			continue

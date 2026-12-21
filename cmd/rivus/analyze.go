@@ -171,7 +171,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		eng.SetIterationDump(d)
 	}
 	res = eng.Run()
-	alignHandedOnPaths(res, graph)
+	alignHandedOnPaths(res, graph, rules)
 	o.extractMetrics.fill(&res.Stats)
 	if o.afterRead != nil {
 		// With the flow layer the graph is written after the analysis: what it followed at the calls of function values is

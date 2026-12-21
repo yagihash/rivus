@@ -118,6 +118,8 @@ type Rules struct {
 	// SelfFirst are the symbols of the propagators of a set with self_first.
 	SelfFirst   map[string]bool
 	ConfigReads map[string]bool
+	// RunsRecv are the symbols of the library functions that run their receiver (runs: receiver).
+	RunsRecv map[string]bool
 	// GlobalsHoldNothing are the package variables that hold nothing for the code that reads them (a rule that says
 	// everything, in any set, takes the variable out).
 	GlobalsHoldNothing map[string]bool
@@ -174,6 +176,7 @@ func Merge(sets ...*RuleSet) *Rules {
 		ReadImpls:      map[string]bool{},
 		SelfFirst:      map[string]bool{},
 		ConfigReads:    map[string]bool{},
+		RunsRecv:       map[string]bool{},
 
 		GlobalsHoldNothing: map[string]bool{},
 		everything:         map[string]bool{},
@@ -234,6 +237,11 @@ func (r *Rules) AddSets(sets ...*RuleSet) {
 		for _, c := range rs.ConfigReads {
 			r.ConfigReads[c.Symbol] = true
 		}
+		for _, c := range rs.Runs {
+			if c.Runs == RunsReceiver {
+				r.RunsRecv[c.Symbol] = true
+			}
+		}
 	}
 	for sym := range everything {
 		delete(r.GlobalsHoldNothing, sym)
@@ -245,6 +253,10 @@ func (r *Rules) AddSets(sets ...*RuleSet) {
 
 // HoldsNothing reports whether the package variable holds nothing for the code that reads it.
 func (r *Rules) HoldsNothing(symbol string) bool { return r != nil && r.GlobalsHoldNothing[symbol] }
+
+// RunsReceiver reports whether the library function runs its receiver: the generator that the receiver is has the edge
+// of the call (a row of runs: receiver).
+func (r *Rules) RunsReceiver(symbol string) bool { return r != nil && r.RunsRecv[symbol] }
 
 // ReadsImpls reports whether the code of the project's own implementations of the
 // method is read as well as the model applied (a set with read_impls).

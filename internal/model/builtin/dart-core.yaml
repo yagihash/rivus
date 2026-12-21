@@ -421,3 +421,33 @@ sanitizers:
     adds: [html_escaped]
     neutralises: []
     flows: [{from: recv, to: result}, {from: args, to: result, context_dependent: "HtmlEscape escapes < > & ' \" and /: safe in HTML text and in a quoted attribute value; not in an unquoted attribute, in a URL (javascript:) or inside a script"}]
+
+# Methods that ask an Iterable for its elements until the end: when the receiver is a sync* generator, its body runs at the call.
+# A method that gives a lazy Iterable (map, where) is not one: the body may run elsewhere.
+runs:
+  - symbol: dart:core#Iterable.toList
+    runs: receiver
+  - symbol: dart:core#Iterable.toSet
+    runs: receiver
+  - symbol: dart:core#Iterable.forEach
+    runs: receiver
+  - symbol: dart:core#Iterable.fold
+    runs: receiver
+  - symbol: dart:core#Iterable.reduce
+    runs: receiver
+  - symbol: dart:core#Iterable.join
+    runs: receiver
+  - symbol: dart:core#Iterable.any
+    runs: receiver
+  - symbol: dart:core#Iterable.every
+    runs: receiver
+  - symbol: dart:core#Iterable.contains
+    runs: receiver
+  - symbol: dart:core#Iterable.elementAt
+    runs: receiver
+  - symbol: dart:core#Iterable.firstWhere
+    runs: receiver
+  - symbol: dart:core#Iterable.lastWhere
+    runs: receiver
+  - symbol: dart:core#Iterable.singleWhere
+    runs: receiver

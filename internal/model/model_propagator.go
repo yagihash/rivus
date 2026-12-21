@@ -109,6 +109,21 @@ type ConfigRead struct {
 	Symbol     string `yaml:"symbol"`
 }
 
+// RunsReceiver is the value of RunsRow.Runs that says the receiver is what the function runs.
+const RunsReceiver = "receiver"
+
+// RunsRow says that a library function (one with no body in the project) runs the generator its operand is: a Dart
+// `sync*` or `async*` body does not run where the function is called, it runs where the Iterable or the Stream it made
+// is consumed. `runs: receiver` on `dart:core#Iterable.toList` says that the call asks its receiver for every element, so
+// the edge to the body of the generator is the edge of that call. It is a row of its own, not a field of a propagator:
+// a propagator is a model that replaces the analysis of the function, and a function that only runs its receiver has
+// none to give.
+type RunsRow struct {
+	Provenance `yaml:",inline"`
+	Symbol     string `yaml:"symbol"`
+	Runs       string `yaml:"runs"`
+}
+
 // Flow moves taint between two positions of a call.
 type Flow struct {
 	From string `yaml:"from"`

@@ -380,6 +380,21 @@ func (rs *RuleSet) validate() error {
 			return err
 		}
 	}
+	for i, c := range rs.Runs {
+		what := fmt.Sprintf("runs[%d]", i)
+		if err := c.Provenance.validate(what); err != nil {
+			return err
+		}
+		if c.Symbol == "" {
+			return fmt.Errorf("%s: symbol is required", what)
+		}
+		if err := checkSymbol(c.Symbol, what); err != nil {
+			return err
+		}
+		if c.Runs != RunsReceiver {
+			return fmt.Errorf("%s: runs is %q (want %s)", what, c.Runs, RunsReceiver)
+		}
+	}
 	aliased := map[string]bool{}
 	for i, g := range rs.Globals {
 		what := fmt.Sprintf("globals[%d]", i)

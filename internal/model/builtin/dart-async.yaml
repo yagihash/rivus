@@ -140,3 +140,35 @@ propagators:
     pure: true
   - symbol: dart:async#Timer.cancel
     pure: true
+
+# Methods that listen to a Stream until it ends: when the receiver is an async* generator, its body runs at the call.
+# A method that gives a lazy Stream (map, where) or takes the callback of a subscription (listen) is not one: the body may run elsewhere.
+runs:
+  - symbol: dart:async#Stream.toList
+    runs: receiver
+  - symbol: dart:async#Stream.toSet
+    runs: receiver
+  - symbol: dart:async#Stream.forEach
+    runs: receiver
+  - symbol: dart:async#Stream.fold
+    runs: receiver
+  - symbol: dart:async#Stream.reduce
+    runs: receiver
+  - symbol: dart:async#Stream.join
+    runs: receiver
+  - symbol: dart:async#Stream.any
+    runs: receiver
+  - symbol: dart:async#Stream.every
+    runs: receiver
+  - symbol: dart:async#Stream.contains
+    runs: receiver
+  - symbol: dart:async#Stream.elementAt
+    runs: receiver
+  - symbol: dart:async#Stream.firstWhere
+    runs: receiver
+  - symbol: dart:async#Stream.lastWhere
+    runs: receiver
+  - symbol: dart:async#Stream.singleWhere
+    runs: receiver
+  - symbol: dart:async#Stream.drain
+    runs: receiver
