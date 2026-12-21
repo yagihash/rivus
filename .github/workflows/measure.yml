@@ -1,0 +1,90 @@
+name: measure
+
+# The heavy measurement of one shape, by hand, in one job: the sizes from small to large in a single run, up to a limit of the memory or of the time. It is the only
+# way a heavy measurement runs on Actions: CI (ci.yml) does not run it, this workflow runs no job of CI, and `ci-ok` does not need it. Only the operator starts it
+# (`gh workflow run measure.yml --ref <branch> -f lang=go -f shape=scc -f sizes=x1,x2,x4,x8 -f timeout=10m -f mem=6GiB`; scripts/ci/README.md says how a task asks for one).
+#
+# Why one job, one at a time: Actions gives this repository 40 jobs at once, and a measure that fans out into many heavy jobs stops the development for tens of minutes.
+#   - one job (no matrix): the sizes run one after another in it (scripts/ci/measure.sh -> scripts/scalecmp -sizes), the small ones first, and the ladder stops at the first
+#     size that reaches the limit of the memory (rivus -stop-memory) or of the time (rivus -timeout): the sizes below it are the result. Nobody pushes again for each size.
+#   - one run at a time (concurrency group `measure`, cancel-in-progress: false): a run that starts while another runs waits for it and is not cancelled. But GitHub keeps ONE run
+#     that waits in a group, and a third run that arrives cancels the waiting second one. So before starting a run, look for one that is in progress or waiting
+#     (`gh run list --workflow measure.yml --status in_progress --status queued --status waiting`) and start yours only when there is at most one.
+# The result is in the summary of the job (a table: the work of each size, the time, the peak of the memory, where it stopped and why, how the counts grow) and in the
+# artifact `measure-<run id>` (measure.json: the same, for a program; measure.md: the table). A size that is stopped by a flag, a size that was killed by a signal (the
+# out-of-memory killer) and a size that failed are told apart in both. A limit that is reached is a result and the job succeeds; a size that fails fails the job.
+on:
+  workflow_dispatch:
+    inputs:
+      lang:
+        description: language of the shape
+        type: choice
+        options: [go, dart]
+        default: go
+      shape:
+        description: shape (a name in scripts/scalecmp/shapes.json for go, shapes-dart.json for dart)
+        type: string
+        required: true
+      sizes:
+        description: sizes, small to large, comma separated; a number is the value of the knob of the shape, xK is K times its base (x1,x2,x4,x8)
+        type: string
+        required: true
+        default: x1,x2,x4,x8
+      timeout:
+        description: -timeout of rivus for each size (10m, 90s, 1h30m)
+        type: string
+        default: 10m
+      mem:
+        description: -stop-memory of rivus for each size (6GiB); below the memory of the runner
+        type: string
+        default: 6GiB
+
+# every `run` step is `bash --noprofile --norc -eo pipefail`
+defaults:
+  run:
+    shell: bash
+
+permissions: {}
+
+concurrency:
+  group: measure
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    # the ladder is a few sizes of at most `timeout` (and the generator and the extractor, a few minutes) each; this is the end of a job that does not stop (the largest a hosted runner gives is 360)
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    env:
+      DART_SDK: 3.14.4 # the same as ci.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        if: inputs.lang == 'dart'
+        with:
+          sdk: ${{ env.DART_SDK }}
+      # the inputs go to the script in the environment, never into the text of the command; the script checks each of them before it uses it
+      - name: Measure
+        env:
+          LANG_INPUT: ${{ inputs.lang }}
+          SHAPE_INPUT: ${{ inputs.shape }}
+          SIZES_INPUT: ${{ inputs.sizes }}
+          TIMEOUT_INPUT: ${{ inputs.timeout }}
+          MEM_INPUT: ${{ inputs.mem }}
+        run: scripts/ci/measure.sh "$LANG_INPUT" "$SHAPE_INPUT" "$SIZES_INPUT" "$TIMEOUT_INPUT" "$MEM_INPUT" "$RUNNER_TEMP/measure-out"
+      - name: Keep the result
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: measure-${{ github.run_id }}
+          path: ${{ runner.temp }}/measure-out
+          if-no-files-found: warn
+          retention-days: 30
