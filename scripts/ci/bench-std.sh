@@ -32,10 +32,10 @@ if [ "$status" -ne 0 ] && "$benchcmp" std-ratchet -counts "$out/std.json" -basel
 the measured counts, as benchcmp std-ratchet -update writes them for the languages measured here:
 $(cat "$work/measured.json")"
 fi
-printf '\n## ラチェット(baselines/std)\n\n```\n%s\n```\n' "$res" >>"$out/summary.md"
+printf '\n## Ratchet (baselines/std)\n\n```\n%s\n```\n' "$res" >>"$out/summary.md"
 printf '%s\n' "$res" >&2
 bench_ratchet_base "benchcmp std-ratchet -base" "$baseline" "" "$benchcmp" "$work" skip std-ratchet
-printf '\n## ラチェット(baselines/std、base との比較)\n\n```\n%s\n```\n' "$base_out" >>"$out/summary.md"
+printf '\n## Ratchet (baselines/std, compared with base)\n\n```\n%s\n```\n' "$base_out" >>"$out/summary.md"
 printf '%s\n' "$base_out" >&2
 [ "$status" -eq 0 ] || die "the ratchet of the std functions failed (see $out/summary.md)"
 [ "$base_status" -eq 0 ] || die "the check of baselines/std against the base failed (see $out/summary.md)"

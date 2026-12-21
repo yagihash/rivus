@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# tap の Formula/rivus.rb(標準入力)の `url` と `sha256` の行を書き換えて、標準出力に出す（tagpr.yml の bump-tap が使う）。
-# 使い方: scripts/rewrite-formula.sh <url> <sha256> < Formula/rivus.rb > rivus.rb
-# 行頭が 2 つの空白の `url "..."` と `sha256 "..."`（formula の本体の宣言）だけを書き換える。どちらかの行がなければ、失敗にする。
-# 版が変わるので、行頭が 2 つの空白の `revision <数>` の行も外す（Homebrew の慣わし。行がなくても失敗にしない）。
+# Rewrites the `url` and `sha256` lines of the tap's Formula/rivus.rb (standard input) and writes the result to standard output (used by bump-tap of tagpr.yml).
+# Usage: scripts/rewrite-formula.sh <url> <sha256> < Formula/rivus.rb > rivus.rb
+# Rewrites only `url "..."` and `sha256 "..."` with two leading spaces (the declarations of the formula's body). Fails when either line is missing.
+# The version changes, so the `revision <number>` line with two leading spaces is removed too (Homebrew's convention; no failure when there is no such line).
 set -euo pipefail
 
 url="${1:?usage: rewrite-formula.sh <url> <sha256>}"

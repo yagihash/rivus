@@ -13,7 +13,7 @@
 #     as for scripts/bench/loosen.json). An approval covers up to its max_elems. Only the file of this pull request is read; a file whose "pr" differs from its name is invalid and fails.
 #   - the time is written and never judged.
 # When the base is an earlier run than the base commit (SELF_BASE_SHA, SELF_BASE_AHEAD: the commits main took after it), the ratio holds their changes too: the warning and the failure say so.
-# The report goes to stdout (and to $GITHUB_STEP_SUMMARY when it is set), for the `## CI の測り` of the pull request body.
+# The report goes to stdout (and to $GITHUB_STEP_SUMMARY when it is set), for the `## CI measurements` of the pull request body.
 source "$(dirname "$0")/lib.sh"
 
 cur=${1:?usage: self-check.sh <stats.json> [<base stats.json>]}
@@ -37,17 +37,17 @@ gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 > b + 0) }'; }
 
 pe=$(per "$e" "$f") bpe=
 since=
-if [ -n "${SELF_BASE_SHA:-}" ] && [ -n "${SELF_BASE_AHEAD:-}" ]; then since=" (base は直前の run の commit ${SELF_BASE_SHA}: その後 main に入った ${SELF_BASE_AHEAD} commit の変更も比に入っている)"; fi
+if [ -n "${SELF_BASE_SHA:-}" ] && [ -n "${SELF_BASE_AHEAD:-}" ]; then since=" (base is the commit ${SELF_BASE_SHA} of the previous run: the changes of the ${SELF_BASE_AHEAD} commits that entered main after it are in the ratio too)"; fi
 status=0 notes=()
-rep=("## 自己解析 (TestSelfAnalysisConverges)" "" "| | この PR | base | 比 |" "|---|---|---|---|")
+rep=("## Self-analysis (TestSelfAnalysisConverges)" "" "| | this PR | base | ratio |" "|---|---|---|---|")
 if [ -n "$be" ] && [ "$be" != 0 ]; then
   bpe=$(per "$be" "$bf")
   r=$(pct "$e" "$be") rf=
   [ -n "$pe" ] && [ -n "$bpe" ] && rf=$(awk -v a="$pe" -v b="$bpe" 'BEGIN { printf "%.1f", (a / b - 1) * 100 }')
-  rep+=("| summary_elems | $e | $be | ${r}% |" "| 関数の数 | ${f:-?} | ${bf:-?} | |" "| 関数あたり | ${pe:-?} | ${bpe:-?} | ${rf:+${rf}%} |" "| 時間(記録のみ) | ${s:-?} s | ${bs:-?} s | |")
+  rep+=("| summary_elems | $e | $be | ${r}% |" "| functions | ${f:-?} | ${bf:-?} | |" "| per function | ${pe:-?} | ${bpe:-?} | ${rf:+${rf}%} |" "| time (recorded only) | ${s:-?} s | ${bs:-?} s | |")
   if gt "$r" "$warn"; then
     if [ -n "$rf" ] && ! gt "$rf" 0; then
-      notes+=("summary_elems は ${r}% 増えたが関数あたりは増えていない(${rf}%): rivus のコードが増えた分で、1 関数あたりの仕事は増えていない。")
+      notes+=("summary_elems grew by ${r}% but per function did not (${rf}%): rivus's own code grew, not the work for each function.")
     else
       ok=
       if gt "$r" "$fail"; then
@@ -60,31 +60,31 @@ if [ -n "$be" ] && [ "$be" != 0 ]; then
           fi
         fi
         if [ -n "$bad" ]; then
-          notes+=("FAIL: $approved は無効(ファイル名の番号と中身の pr が違う、または読めない)。")
+          notes+=("FAIL: $approved is invalid (the number in the file name and the pr inside differ, or it cannot be read).")
           status=1
         elif [ "${ok:-0}" -gt 0 ]; then
-          notes+=("summary_elems は ${r}% 増えた(${fail}% 超)が、$approved の承認がある。")
+          notes+=("summary_elems grew by ${r}% (over ${fail}%), but $approved approves it.")
         else
-          notes+=("FAIL: summary_elems は ${r}% 増え(${fail}% 超)、関数あたりも減っていない。ユーザーの承認が要る: 承認は $approved(ユーザーだけが書く)。止まって聞くこと。$since")
+          notes+=("FAIL: summary_elems grew by ${r}% (over ${fail}%) and per function did not fall. The user's approval is needed: the approval is $approved (only the user writes it). Stop and ask.$since")
           status=1
         fi
       else
-        notes+=("WARN: summary_elems は ${r}% 増えた(${warn}% 超)。PR 本文に、どの関数の summary が、なぜ増えたかを書くこと。$since")
+        notes+=("WARN: summary_elems grew by ${r}% (over ${warn}%). Say in the PR body which functions' summaries grew, and why.$since")
       fi
     fi
   fi
 else
-  rep+=("| summary_elems | $e | base なし | |" "| 関数の数 | ${f:-?} | | |" "| 関数あたり | ${pe:-?} | | |" "| 時間(記録のみ) | ${s:-?} s | | |")
-  notes+=("base の値が読めなかった(base の commit の main の CI の成果物 self-analysis がない): 比は見ず、上限だけ見る。")
+  rep+=("| summary_elems | $e | no base | |" "| functions | ${f:-?} | | |" "| per function | ${pe:-?} | | |" "| time (recorded only) | ${s:-?} s | | |")
+  notes+=("The base's values could not be read (the main CI run of the base commit has no self-analysis artifact): the ratio is not judged, only the limit.")
   # not a failure, but not to be missed: the ratio was not watched
-  rep=("> **⚠ base なし: 比(+5% / +15%)は見ていない。上限だけ判定した。**" "" "${rep[@]}")
+  rep=("> **⚠ no base: the ratio (+5% / +15%) was not judged. Only the limit was.**" "" "${rep[@]}")
 fi
 if [ -n "${SELF_BASE_NOTE:-}" ]; then notes+=("$SELF_BASE_NOTE"); fi
 if [ -z "$pe" ]; then
-  notes+=("FAIL: functions が無い(または 0)ので、関数あたりの summary_elems が出せず、上限 $maxpf を判定できない。")
+  notes+=("FAIL: functions is missing (or 0), so summary_elems per function cannot be computed and the limit $maxpf cannot be judged.")
   status=1
 elif gt "$pe" "$maxpf"; then
-  notes+=("FAIL: 関数あたりの summary_elems $pe が上限 $maxpf を超えた。上限はユーザーが上げる。")
+  notes+=("FAIL: summary_elems per function $pe is over the limit $maxpf. Only the user raises the limit.")
   status=1
 fi
 rep+=("")

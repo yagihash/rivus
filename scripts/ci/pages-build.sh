@@ -89,7 +89,7 @@ jq -e 'type == "array" and length > 0 and all(type == "string")' <<<"$rivus_flag
 
 # The scale watch is not run here (it needs the extractors of Dart and Rust): CI measured it per language (scripts/ci/bench-scale.sh), and pages-merge.sh put the reports
 # together in $art/scale; it goes into latest/ with the rest. An artifact without it (a run by hand) has none. A gate that failed does not stop the build: the page and the
-# history of this commit are written and published first (the page says "ゲート: 失敗"), and then this script fails.
+# history of this commit are written and published first (the page says "gate: failed"), and then this script fails.
 # $PAGES_REQUIRE_SCALE=1 (pages.yml sets it) makes a missing report an error; an artifact handed in by hand does not need one.
 scale_failed=0
 if [ "${PAGES_REQUIRE_SCALE:-}" = 1 ] && [ ! -s "$art/scale/scale.json" ]; then
@@ -201,6 +201,6 @@ if [ "$scale_failed" -eq 1 ]; then
     echo "the gate of scale failed" > "$PAGES_GATE_FAILED_FILE"
     log "the gate of scale failed: the site is built with it; $PAGES_GATE_FAILED_FILE says so, and the workflow fails after the deploy"
   else
-    die "the gate of scale failed: the page and the history are built with it (see ゲート: 失敗 in the section of the scale)"
+    die "the gate of scale failed: the page and the history are built with it (see gate: failed in the section of the scale)"
   fi
 fi

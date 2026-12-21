@@ -1,10 +1,10 @@
 #!/bin/sh
-# 手元の測定だけ(CI には入れない): scale watch の形(shapes.json の N・2N・4N、giant は 8000・16000 も)で、
-# 1 つの関数の 1 回の解析の最大の時間(stats.slowest_funcs、-pass-stats)を測る。
-# 使い方: scripts/scalecmp/functime.sh <rivus> <goscalegen> [workers...]   (workers の既定: 1 と 0(既定))
-# 欄の区切りは \037(空白類でない)にする: タブだと read が続く区切りを 1 つにまとめ、空の欄(fixed など)で後ろの欄がずれる。
-# SHAPES_JSON で shapes.json の代わりを渡せる(テスト用)。
-# 時間は時計なので、走らせるごとに違う。func_timeouts が 1 以上の測定は使えない(印を付ける)。
+# A local measurement only (not in CI): in the shapes of scale watch (N, 2N and 4N of shapes.json; for giant, 8000 and 16000 too),
+# measures the longest time of one analysis of one function (stats.slowest_funcs, -pass-stats).
+# Usage: scripts/scalecmp/functime.sh <rivus> <goscalegen> [workers...]   (default workers: 1 and 0 (the default))
+# The fields are separated by \037 (not whitespace): with a tab, read merges the separators that follow each other, and an empty field (fixed and the like) shifts the fields after it.
+# SHAPES_JSON gives a replacement for shapes.json (for tests).
+# A time is a clock reading, so it differs on every run. A measurement with func_timeouts of 1 or more cannot be used (it is marked).
 set -eu
 rivus=$1 gen=$2
 shift 2

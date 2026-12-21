@@ -101,7 +101,7 @@ if [ -n "$base_file" ]; then
   base_out=$("$benchcmp" calls-ratchet -base "$base_file" -baseline "$baseline" ${warn_args[@]+"${warn_args[@]}"} 2>&1) || base_status=$?
 fi
 {
-  printf '\n## ラチェット(baselines/calls)\n\n```\n%s\n%s\n```\n' "$ratchet_out" "$base_out"
+  printf '\n## Ratchet (baselines/calls)\n\n```\n%s\n%s\n```\n' "$ratchet_out" "$base_out"
 } >>"$out/calls-summary.md"
 # the counts and the ratchet go into the log too (the first numbers of a change are read from it)
 cat "$out/calls-summary.md" >&2

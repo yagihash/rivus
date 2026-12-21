@@ -35,10 +35,10 @@ the measured counts, as benchcmp codegen-ratchet -update writes them for the lan
 $(cat "$work/measured.json")"
   rm -f "$work/measured.json"
 fi
-printf '\n## ラチェット(baselines/codegen)\n\n```\n%s\n```\n' "$res" >>"$out/summary.md"
+printf '\n## Ratchet (baselines/codegen)\n\n```\n%s\n```\n' "$res" >>"$out/summary.md"
 printf '%s\n' "$res" >&2
 bench_ratchet_base "benchcmp codegen-ratchet -base" "$baseline" "" "$benchcmp" "$work" skip codegen-ratchet
-printf '\n## ラチェット(baselines/codegen、base との比較)\n\n```\n%s\n```\n' "$base_out" >>"$out/summary.md"
+printf '\n## Ratchet (baselines/codegen, compared with base)\n\n```\n%s\n```\n' "$base_out" >>"$out/summary.md"
 printf '%s\n' "$base_out" >&2
 [ "$status" -eq 0 ] || die "the ratchet of the codegen set failed (see $out/summary.md)"
 [ "$base_status" -eq 0 ] || die "the check of baselines/codegen against the base failed (see $out/summary.md)"

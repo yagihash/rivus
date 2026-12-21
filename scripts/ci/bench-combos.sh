@@ -24,8 +24,8 @@ source "$(dirname "$0")/combo-dirs.sh"
 combo_dir_ok "$dir" || die "BENCH_COMBOS_DIR must be both or one of: $(combo_dirs_all | tr '\n' ' ')"
 baseline=${BENCH_COMBOS_BASELINE:-scripts/bench/baselines/combos}
 case "${BENCH_FLOW_FLAGS:-numeric}" in
-  numeric) def_arg=(); title="ラチェット(baselines/combos)" ;;
-  default) def_arg=(-default-flags); title="ラチェット(baselines/combos、既定のフラグ)" ;;
+  numeric) def_arg=(); title="Ratchet (baselines/combos)" ;;
+  default) def_arg=(-default-flags); title="Ratchet (baselines/combos, default flags)" ;;
   *) die "BENCH_FLOW_FLAGS must be numeric or default" ;;
 esac
 [ -s "$out/combos.json" ] || die "$out/combos.json is missing or empty (make bench-flow writes it)"
