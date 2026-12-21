@@ -548,12 +548,15 @@ func Unboxed(v *Value) *Value {
 	return v
 }
 
-// boxedOperand is the operand of the conversion to an interface that made v, or nil.
+// boxedOperand is the operand of the conversion to an interface that made v, or nil. A conversion between two
+// interfaces is a "change_interface", or a plain "convert" when their underlying types are the same (a named empty
+// interface to any), so it is told by the classes.
 func boxedOperand(v *Value) *Value {
 	if v == nil || v.Kind != KResult || v.Instr == nil || v.Instr.IR == nil || v.Instr.Op != ir.OpConvert || len(v.Instr.Args) != 1 {
 		return nil
 	}
-	if op := v.Instr.IR.Operator; op != "make_interface" && op != "change_interface" {
+	between := v.Class == ir.ClassInterface && v.Instr.Args[0].Class == ir.ClassInterface
+	if v.Instr.IR.Operator != "make_interface" && !between {
 		return nil
 	}
 	return v.Instr.Args[0]

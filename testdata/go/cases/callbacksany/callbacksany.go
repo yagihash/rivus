@@ -41,7 +41,7 @@ func Local() {
 	lib.ApplyAny(src, f)
 }
 
-// The conversion is made before the call, and to a named interface on the way.
+// The conversion is made before the call.
 func Converted() {
 	src := lib.Source() // @source(any_converted)
 	var a any = func(s string) string {
@@ -49,6 +49,34 @@ func Converted() {
 		return ""
 	}
 	lib.ApplyAny(src, a)
+}
+
+type runner interface{ run() }
+
+type method func(string) string
+
+func (method) run() {}
+
+// Through a named interface with a method on the way to any.
+func ThroughNamed() {
+	src := lib.Source() // @source(any_through_named)
+	var r runner = method(func(s string) string {
+		lib.Sink(s) // @sink(any_through_named)
+		return ""
+	})
+	lib.ApplyAny(src, r)
+}
+
+type empty interface{}
+
+// Through a named empty interface, whose underlying type is that of any.
+func ThroughEmpty() {
+	src := lib.Source() // @source(any_through_empty)
+	var e empty = func(s string) string {
+		lib.Sink(s) // @sink(any_through_empty)
+		return ""
+	}
+	lib.ApplyAny(src, e)
 }
 
 // What the function does not return does not come out of the call.
