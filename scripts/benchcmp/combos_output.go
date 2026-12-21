@@ -206,26 +206,26 @@ var comboClassTitles = [numClasses]string{
 	MatchCaveat:            "match_caveat",
 	Match:                  "match",
 	ControlOK:              "control_ok",
-	ImplicitReported:       "暗黙: 検出",
-	ImplicitNotReported:    "暗黙: 検出なし",
+	ImplicitReported:       "implicit: reported",
+	ImplicitNotReported:    "implicit: not reported",
 }
 
 // WriteComboSummary prints the Markdown section of the combos: a table of the flow rows per language and context, and (when the calls were measured)
 // one of the calls rows. The same input gives the same bytes.
 func WriteComboSummary(w io.Writer, j comboJSON) error {
 	var b strings.Builder
-	b.WriteString("\n## 組み合わせ(文脈ごと、rivus-bench の combos/)\n\n")
-	b.WriteString("rivus-bench の `combos/<lang>/` の行(構文 × 文脈。`combo` = `<lang>-<fixture>@<ctx>`)を、上の行と同じ分類で数えた。上の表(`truth/<lang>/` の行)とは足さない。ラチェットは `scripts/bench/baselines/combos`(`benchcmp combos-ratchet`、CI では `bench-combos` のジョブ)。\n\n")
-	fmt.Fprintf(&b, "- フラグ: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
+	b.WriteString("\n## Combos (per context, combos/ of rivus-bench)\n\n")
+	b.WriteString("The rows of `combos/<lang>/` of rivus-bench (syntax × context; `combo` = `<lang>-<fixture>@<ctx>`), counted with the same classes as the rows above. They are not added to the table above (the rows of `truth/<lang>/`). The ratchet is `scripts/bench/baselines/combos` (`benchcmp combos-ratchet`; in CI the `bench-combos` job).\n\n")
+	fmt.Fprintf(&b, "- flags: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
 	for _, l := range j.NoTruth {
-		fmt.Fprintf(&b, "- %s(%s): この rivus-bench には組み合わせの正解が無い(測っていない)\n", baseLang(l), keyDir(l))
+		fmt.Fprintf(&b, "- %s(%s): this rivus-bench has no truth for combos (not measured)\n", baseLang(l), keyDir(l))
 	}
 	for _, l := range j.Languages {
 		if n := j.OutOfScope[l]; n > 0 {
-			fmt.Fprintf(&b, "- %s(%s): -default-flags で測らない行(型が string でない行) %d 行\n", baseLang(l), keyDir(l), n)
+			fmt.Fprintf(&b, "- %s(%s): rows not measured with -default-flags (rows whose type is not string): %d\n", baseLang(l), keyDir(l), n)
 		}
 	}
-	b.WriteString("\n### 値の流れ(文脈ごと)\n\n向き: `arg` = 引数の向き(行が構文を書き、結果を呼ばれた側の引数から sink に渡す)、`ret` = 戻り値の向き(rivus-bench v0.11.0、呼ばれた側が構文を走らせて結果を返し、呼んだ側が sink に渡す。`combo` = `<lang>-<fixture>@<ctx>:ret`)、`xmod` = 呼ばれた側が、自分の manifest を持つ別のモジュールにある向き(rivus-bench v0.18.0、文脈は `xmod` と、Go の `go.work` でつなぐ `xwork`。`combo` = `<lang>-<fixture>@xmod` か `@xwork`)。\n\n| 言語 | 向き | 文脈 | 行 |")
+	b.WriteString("\n### Value flow (per context)\n\nDirection: `arg` = the argument direction (the row writes the syntax and passes the result from the callee's argument to the sink), `ret` = the return direction (rivus-bench v0.11.0: the callee runs the syntax and returns the result, and the caller passes it to the sink; `combo` = `<lang>-<fixture>@<ctx>:ret`), `xmod` = the direction where the callee is in another module with its own manifest (rivus-bench v0.18.0; the contexts are `xmod` and `xwork`, which is joined by Go's `go.work`; `combo` = `<lang>-<fixture>@xmod` or `@xwork`).\n\n| language | direction | context | rows |")
 	sep := "| --- | --- | --- | ---: |"
 	for _, c := range comboClassOrder {
 		b.WriteString(" " + comboClassTitles[c] + " |")
@@ -246,11 +246,11 @@ func WriteComboSummary(w io.Writer, j comboJSON) error {
 		for _, ctx := range ctxs {
 			line(ctx, fc.Contexts[ctx].Rows, fc.Contexts[ctx].Classes)
 		}
-		line("**合計**", fc.Rows, fc.Total)
+		line("**total**", fc.Rows, fc.Total)
 	}
 	if j.Calls != nil {
-		b.WriteString("\n### 呼び出し(文脈ごと)\n\n")
-		b.WriteString("| 言語 | 向き | 文脈 | 正解の行 | edge | uncertain | silent_miss | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし | 静的: edge | 静的: uncertain | 静的: silent_miss | extra | extra_unprobed |\n")
+		b.WriteString("\n### Calls (per context)\n\n")
+		b.WriteString("| language | direction | context | truth rows | edge | uncertain | silent_miss | implicit: edge | implicit: uncertain | implicit: no edge | static: edge | static: uncertain | static: silent_miss | extra | extra_unprobed |\n")
 		b.WriteString("| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 		for _, l := range j.Languages {
 			cc := j.Calls[l]
@@ -263,9 +263,9 @@ func WriteComboSummary(w io.Writer, j comboJSON) error {
 			for _, ctx := range ctxs {
 				line(ctx, cc.Contexts[ctx], "-", "-")
 			}
-			line("**合計**", cc.Total, strconv.Itoa(cc.Total.Extra), strconv.Itoa(cc.Total.ExtraUnprobed))
+			line("**total**", cc.Total, strconv.Itoa(cc.Total.Extra), strconv.Itoa(cc.Total.ExtraUnprobed))
 		}
-		b.WriteString("\n- 呼び出しの欄は `benchcmp calls` と同じ。正解の行 = edge + uncertain + silent_miss + 暗黙の 3 欄。extra(正解に無い辺)と extra_unprobed(呼び先にプローブが無く、正解が持てない辺)は文脈を持たないので、言語の合計にだけ数える。\n")
+		b.WriteString("\n- The calls columns are the same as `benchcmp calls`. truth rows = edge + uncertain + silent_miss + the 3 implicit columns. extra (edges that the truth does not have) and extra_unprobed (edges whose callee has no probe, so the truth cannot have them) have no context, so they are counted only in the total of the language.\n")
 	}
 	_, err := io.WriteString(w, b.String())
 	return err

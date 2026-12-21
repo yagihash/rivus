@@ -43,7 +43,7 @@ func TestAxesPairsAndCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	// the columns are in the order of the weight of a failure: silent_miss, false_positive, uncertain_miss, uncertain_false_positive, match_caveat, match, control_ok
-	for _, want := range []string{"| branch | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 1 | 1 |", "| ctx | 2 | 2 | 0 | 0 | 0 | 0 | 1 | 1 | 2 |", "| 合計 | 6 | 2 | 1 | 1 | 1 | 1 | 1 | 3 | 4 |"} {
+	for _, want := range []string{"| branch | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 1 | 1 |", "| ctx | 2 | 2 | 0 | 0 | 0 | 0 | 1 | 1 | 2 |", "| total | 6 | 2 | 1 | 1 | 1 | 1 | 1 | 3 | 4 |"} {
 		if !strings.Contains(w.String(), want) {
 			t.Errorf("summary lacks %q:\n%s", want, w.String())
 		}

@@ -210,7 +210,7 @@ func TestTSVAndSummary(t *testing.T) {
 	if len(lines) != 5 {
 		t.Fatalf("%d lines:\n%s", len(lines), s.String())
 	}
-	for i, w := range []string{"| go | a | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |", "| go | b | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |", "| go | **合計** | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 0 |"} {
+	for i, w := range []string{"| go | a | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |", "| go | b | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |", "| go | **total** | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 0 |"} {
 		if lines[i+2] != w {
 			t.Errorf("line %d: %q, want %q", i+2, lines[i+2], w)
 		}
@@ -331,14 +331,14 @@ func TestSummaryByType(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := b.String()
-	i, j := strings.Index(out, "## 型: int (1 行)"), strings.Index(out, "## 型: string (2 行)")
+	i, j := strings.Index(out, "## type: int (1 rows)"), strings.Index(out, "## type: string (2 rows)")
 	if i < 0 || j < 0 || i > j {
 		t.Fatalf("sections:\n%s", out)
 	}
 	if !strings.Contains(out[i:j], "| go | b | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |") || strings.Contains(out[i:j], "| go | a |") {
 		t.Errorf("int section:\n%s", out[i:j])
 	}
-	if !strings.Contains(out[j:], "| go | **合計** | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |") {
+	if !strings.Contains(out[j:], "| go | **total** | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |") {
 		t.Errorf("string section:\n%s", out[j:])
 	}
 }

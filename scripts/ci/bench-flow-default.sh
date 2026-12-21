@@ -62,7 +62,7 @@ fi
 if [ "$part" != rows ]; then
   [ -s "$out/combos.json" ] || die "$out/combos.json is missing or empty"
   # the section of the combos (per language and context) goes to the log: CI keeps no file of this job
-  sed -n '/^## 組み合わせ/,$p' "$out/summary.md" >&2
+  sed -n '/^## Combos/,$p' "$out/summary.md" >&2
   # the combos: make bench-flow measured their rows of type string into combos.json (benchcmp combos -default-flags -calls=false); their ratchet is the
   # side flow_default of scripts/bench/baselines/combos (scripts/ci/bench-combos.sh, which appends to summary.md)
   combos_status=0

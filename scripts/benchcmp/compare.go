@@ -8,17 +8,17 @@ import "sort"
 type Class int
 
 const (
-	Match                  Class = iota // a flow, reported, and its finding has no uncertainty: 正しく検出
-	MatchCaveat                         // a flow, reported, with an uncertainty: 正しく検出(注意つき)
-	SilentMiss                          // a flow, not reported, no uncertainty: サイレントな見逃し
-	UncertainMiss                       // a flow, not reported, with an uncertainty: uncertainty つきの見逃し
-	FalsePositive                       // a control (no flow), reported, no uncertainty: 誤検出
-	UncertainFalsePositive              // a control, reported, with an uncertainty: uncertainty つきの誤検出
-	ControlOK                           // a control, not reported: 正しく検出なし
+	Match                  Class = iota // a flow, reported, and its finding has no uncertainty: correctly detected
+	MatchCaveat                         // a flow, reported, with an uncertainty: correctly detected (with caveat)
+	SilentMiss                          // a flow, not reported, no uncertainty: silent miss
+	UncertainMiss                       // a flow, not reported, with an uncertainty: miss with uncertainty
+	FalsePositive                       // a control (no flow), reported, no uncertainty: false positive
+	UncertainFalsePositive              // a control, reported, with an uncertainty: false positive with uncertainty
+	ControlOK                           // a control, not reported: correctly not reported
 	// An implicit flow (control dependence; rivus does not handle it by design) is none of the seven above: it has the two classes of its own, so that
 	// it is never counted as a silent miss. Whether it has an uncertainty is not looked at.
-	ImplicitReported    // an implicit flow, reported: 暗黙の流れ(検出)
-	ImplicitNotReported // an implicit flow, not reported: 暗黙の流れ(検出なし)
+	ImplicitReported    // an implicit flow, reported: implicit flow (reported)
+	ImplicitNotReported // an implicit flow, not reported: implicit flow (not reported)
 	numClasses
 )
 

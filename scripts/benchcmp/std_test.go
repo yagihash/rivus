@@ -95,7 +95,7 @@ func TestStdOutputJoins(t *testing.T) {
 	if err := WriteStdSummary(&md, j); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"`rivus analyze -a -b`", "- 正解なし: dart rust\n"} {
+	for _, want := range []string{"`rivus analyze -a -b`", "- no truth: dart rust\n"} {
 		if !strings.Contains(md.String(), want) {
 			t.Errorf("summary lacks %q: %q", want, md.String())
 		}

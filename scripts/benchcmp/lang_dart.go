@@ -51,7 +51,7 @@ func dartCommand() []string {
 	return []string{"dart"}
 }
 
-const dartNotRun = "Dart の解析は実行していません (Dart: NOT RUN)"
+const dartNotRun = "The Dart analysis was not run (Dart: NOT RUN)"
 
 // checkDart makes sure that the fixtures can be analysed: the Dart SDK, the extractor of rivus, and the packages of fixtures/dart (`dart pub get`,
 // offline: the fixtures use the SDK only). Anything missing is an error that says Dart was not run; the table is never printed empty.

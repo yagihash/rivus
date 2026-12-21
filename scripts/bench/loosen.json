@@ -8,7 +8,7 @@
     "from": 3,
     "to": 19,
     "pr": 1629,
-    "reason": "緩めではなく、見えるようになった分: エンジンが前からたどっていた呼び先(文脈ごとの呼び先、事例 3)がグラフに辺として出るようになった。ユーザーが 2026-12-19 に B で受け入れた。cell の作りの直しは 00971-ruby-trout で取り戻す、#1629"
+    "reason": "Not a loosening but a part that became visible: the callees the engine had followed before (the callees per context, case 3) now appear as edges in the graph. The user accepted it as B on 2026-12-19. The cell's rework wins it back in 00971-ruby-trout, #1629"
   },
   {
     "file": "programs/dart.json",
@@ -19,7 +19,7 @@
     "from": 105,
     "to": 119,
     "pr": 1629,
-    "reason": "緩めではなく、見えるようになった分: エンジンが前からたどっていた呼び先(文脈ごとの呼び先、事例 3)がグラフに辺として出るようになった。ユーザーが 2026-12-19 に B で受け入れた。cell の作りの直しは 00971-ruby-trout で取り戻す、#1629"
+    "reason": "Not a loosening but a part that became visible: the callees the engine had followed before (the callees per context, case 3) now appear as edges in the graph. The user accepted it as B on 2026-12-19. The cell's rework wins it back in 00971-ruby-trout, #1629"
   },
   {
     "file": "programs/dart.json",
@@ -30,7 +30,7 @@
     "from": 13,
     "to": 14,
     "pr": 1629,
-    "reason": "緩めではなく、見えるようになった分: エンジンが前からたどっていた呼び先(文脈ごとの呼び先、事例 3)がグラフに辺として出るようになった。ユーザーが 2026-12-19 に B で受け入れた。cell の作りの直しは 00971-ruby-trout で取り戻す、#1629"
+    "reason": "Not a loosening but a part that became visible: the callees the engine had followed before (the callees per context, case 3) now appear as edges in the graph. The user accepted it as B on 2026-12-19. The cell's rework wins it back in 00971-ruby-trout, #1629"
   },
   {
     "file": "programs/dart.json",
@@ -41,6 +41,6 @@
     "from": 7,
     "to": 28,
     "pr": 1629,
-    "reason": "緩めではなく、見えるようになった分: エンジンが前からたどっていた呼び先(文脈ごとの呼び先、事例 3)がグラフに辺として出るようになった。ユーザーが 2026-12-19 に B で受け入れた。cell の作りの直しは 00971-ruby-trout で取り戻す、#1629"
+    "reason": "Not a loosening but a part that became visible: the callees the engine had followed before (the callees per context, case 3) now appear as edges in the graph. The user accepted it as B on 2026-12-19. The cell's rework wins it back in 00971-ruby-trout, #1629"
   }
 ]

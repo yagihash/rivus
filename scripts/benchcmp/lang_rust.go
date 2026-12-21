@@ -42,7 +42,7 @@ func rustLang() Lang {
 // rustCrate is the name of the crate of a fixture: the name of its package (Cargo.toml: the name of the directory) with "-" written "_".
 func rustCrate(fixture string) string { return strings.ReplaceAll(fixture, "-", "_") }
 
-const rustNotRun = "Rust の解析は実行していません (Rust: NOT RUN)"
+const rustNotRun = "The Rust analysis was not run (Rust: NOT RUN)"
 
 // checkRust makes sure that the fixtures can be analysed: the fixtures, and the extractor of rivus. The extractor needs the toolchain it is pinned to and a
 // way to run the build of the fixture (the sandbox of the system, or RIVUS_UNSAFE_HOST_EXEC=1 for the fixtures of rivus-bench, which are trusted code);

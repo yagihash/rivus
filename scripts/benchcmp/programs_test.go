@@ -62,7 +62,7 @@ func TestProgSummaryControlsPerProgram(t *testing.T) {
 	if err := WriteProgSummary(&w, j); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"| p | sanitised | 0 | 1 | 0 | 0 |", "| q | sanitised | 0 | 0 | 1 | 0 |", "| q | dead-branch | 0 | 0 | 1 | 0 |", "| 合計 | sanitised | 0 | 1 | 1 | 0 |"} {
+	for _, want := range []string{"| p | sanitised | 0 | 1 | 0 | 0 |", "| q | sanitised | 0 | 0 | 1 | 0 |", "| q | dead-branch | 0 | 0 | 1 | 0 |", "| total | sanitised | 0 | 1 | 1 | 0 |"} {
 		if !strings.Contains(w.String(), want) {
 			t.Errorf("summary lacks %q:\n%s", want, w.String())
 		}

@@ -196,18 +196,18 @@ func sortedReasons(m map[string]map[string]int) []string {
 // WriteProgSummary prints the Markdown section: per language and program, the rows that flow by class and the controls by reason, and the calls.
 func WriteProgSummary(w io.Writer, j progJSON) error {
 	p := func(f string, a ...any) { fmt.Fprintf(w, f, a...) }
-	p("## programs (層を重ねたプログラム)\n\n- flags: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
+	p("## programs (programs with layers stacked)\n\n- flags: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
 	if len(j.NoTruth) > 0 {
-		p("- 正解なし: %s\n", strings.Join(j.NoTruth, ", "))
+		p("- no truth: %s\n", strings.Join(j.NoTruth, ", "))
 	}
 	writeProgMetrics(w, j)
 	for _, l := range j.Languages {
 		fc := j.Flow[l]
-		p("\n### %s\n\n届く組(flow: true)。\n\n| プログラム | 行 | match | match_caveat | silent_miss | uncertain_miss | 暗黙: 検出 | 暗黙: 検出なし |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n", l)
+		p("\n### %s\n\nReachable pairs (flow: true).\n\n| program | rows | match | match_caveat | silent_miss | uncertain_miss | implicit: reported | implicit: not reported |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n", l)
 		names := sortedKeys(fc.Programs)
-		for _, n := range append(names, "合計") {
+		for _, n := range append(names, "total") {
 			c := fc.Total
-			if n != "合計" {
+			if n != "total" {
 				c = fc.Programs[n]
 			}
 			reached := 0
@@ -216,10 +216,10 @@ func WriteProgSummary(w io.Writer, j progJSON) error {
 			}
 			p("| %s | %d | %d | %d | %d | %d | %d | %d |\n", n, reached, c.Classes["match"], c.Classes["match_caveat"], c.Classes["silent_miss"], c.Classes["uncertain_miss"], c.Classes["implicit_reported"], c.Classes["implicit_not_reported"])
 		}
-		p("\n対照(flow: false)をプログラムと reason ごとに。control_shared は、届く組と source・sink の位置が同じ対照(別のシナリオで届く)で、位置では見分けられないので別に数える。control_data_dependent は、正解に data_dependent の印が付いた対照(通るかは実行時のデータや状態で決まり、静的には決められない)で、false_positive にも control_ok にも入れない。\n\n| プログラム | reason | false_positive | uncertain_false_positive | control_ok | control_shared | control_data_dependent |\n| --- | --- | ---: | ---: | ---: | ---: | ---: |\n")
-		for _, n := range append(sortedKeys(fc.Programs), "合計") {
+		p("\nControls (flow: false) per program and reason. control_shared is a control whose source and sink positions are the same as those of a reachable pair (reachable in another scenario); positions cannot tell them apart, so it is counted apart. control_data_dependent is a control that the truth marks data_dependent (whether it passes is decided by data or state at run time and cannot be decided statically); it goes into neither false_positive nor control_ok.\n\n| program | reason | false_positive | uncertain_false_positive | control_ok | control_shared | control_data_dependent |\n| --- | --- | ---: | ---: | ---: | ---: | ---: |\n")
+		for _, n := range append(sortedKeys(fc.Programs), "total") {
 			c := fc.Total
-			if n != "合計" {
+			if n != "total" {
 				c = fc.Programs[n]
 			}
 			for _, r := range sortedReasons(c.Reasons) {
@@ -229,12 +229,12 @@ func WriteProgSummary(w io.Writer, j progJSON) error {
 		}
 	}
 	if j.Calls != nil {
-		p("\n### calls\n\n| 言語 | プログラム | 呼び出し | edge | uncertain | silent_miss | 暗黙: edge なし | extra | うち context |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
+		p("\n### calls\n\n| language | program | calls | edge | uncertain | silent_miss | implicit: no edge | extra | of which context |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 		for _, l := range j.Languages {
 			cc := j.Calls[l]
-			for _, n := range append(sortedKeys(cc.Programs), "合計") {
+			for _, n := range append(sortedKeys(cc.Programs), "total") {
 				c := cc.Total
-				if n != "合計" {
+				if n != "total" {
 					c = cc.Programs[n]
 				}
 				p("| %s | %s | %d | %d | %d | %d | %d | %d | %d |\n", l, n, c.Lines, c.Edge, c.Uncertain, c.SilentMiss, c.ImplicitNoEdge, c.Extra, c.ExtraContext)

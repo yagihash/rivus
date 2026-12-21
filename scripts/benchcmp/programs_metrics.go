@@ -13,7 +13,7 @@ import (
 // What is counted (the definitions are fixed here, because a rate moves by about 1% a row):
 //   - found = match + match_caveat. A flow row is found, silent_miss, uncertain_miss. detection = found / flow rows. The implicit flows (implicit_reported,
 //     implicit_not_reported) are another kind of row and are out of this rate, so that it is the rate of the explicit flows; the rate with them is in its own
-//     column (暗黙込み).
+//     column (with implicit).
 //   - reported = match + match_caveat + implicit_reported + false_positive + uncertain_false_positive; real = reported - the last two. precision = real / reported.
 //   - control_shared (a control whose places are those of a row that flows: a finding of the pair cannot be told from the finding of the row that flows) and
 //     control_data_dependent (the ground truth says the path is decided at run time) are in neither the numerator nor the denominator. They are counted
@@ -26,7 +26,7 @@ import (
 // progHoldout is the programs of rivus-bench that are held out: they are never used to fix rivus, only to read what a fix does (docsearch, memfs).
 var progHoldout = map[string]bool{"docsearch": true, "memfs": true}
 
-const mixedNone = "(申告なし)"
+const mixedNone = "(none declared)"
 
 // mixedKinds is the distinct kinds of the notes "<kind>@<place>" of a row.
 func mixedKinds(notes []string) []string {
@@ -44,11 +44,11 @@ func mixedKinds(notes []string) []string {
 }
 
 // progGroups is the three lines of a language: the programs apart from the holdout, the holdout, and both.
-var progGroups = []string{"programs", "holdout", "合計"}
+var progGroups = []string{"programs", "holdout", "total"}
 
 // groupCounts sums the programs of a language that belong to a group.
 func groupCounts(fc *progLangCounts, group string) *progFlowCounts {
-	if group == "合計" {
+	if group == "total" {
 		return fc.Total
 	}
 	sum := newProgFlowCounts()
@@ -116,11 +116,11 @@ func controlsOf(m map[string]int) (wrong, controls int) {
 // writeProgMetrics prints the precision, the detection, the reasons of the wrongly reported controls and the kinds of mixed_at, per language.
 func writeProgMetrics(w io.Writer, j progJSON) {
 	p := func(f string, a ...any) { fmt.Fprintf(w, f, a...) }
-	p("\n### 指標(言語ごと。holdout は別の行)\n\n")
-	p("- 精度 = 本物 ÷ 報告。報告 = match + match_caveat + implicit_reported + false_positive + uncertain_false_positive、本物はそのうち最後の 2 つを除いたもの。control_shared と control_data_dependent は分子にも分母にも入れない。\n")
-	p("- 検出率 = (match + match_caveat) ÷ 届く組(match + match_caveat + silent_miss + uncertain_miss)。暗黙の組は含めない。含めた率は「暗黙込み」の列(分子に implicit_reported、分母に implicit_reported と implicit_not_reported を足す)。\n")
-	p("- 注なし = match ÷ (match + match_caveat)。\n- holdout = %s(rivus を直す材料にしない。programs と並べて、同じ向きに動くかを見る)。\n\n", strings.Join(sortedKeys(progHoldout), ", "))
-	p("| 言語 | 区分 | 精度 | 検出率 | 暗黙込み | 注なし | control_shared | control_data_dependent |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n")
+	p("\n### Metrics (per language; holdout is a separate row)\n\n")
+	p("- precision = genuine ÷ reported. reported = match + match_caveat + implicit_reported + false_positive + uncertain_false_positive; genuine is that without the last 2. control_shared and control_data_dependent are in neither the numerator nor the denominator.\n")
+	p("- recall = (match + match_caveat) ÷ reachable pairs (match + match_caveat + silent_miss + uncertain_miss). Implicit pairs are not included. The rate with them is the \"with implicit\" column (implicit_reported is added to the numerator, implicit_reported and implicit_not_reported to the denominator).\n")
+	p("- no caveat = match ÷ (match + match_caveat).\n- holdout = %s (not used to fix rivus; read next to programs to see whether they move the same way).\n\n", strings.Join(sortedKeys(progHoldout), ", "))
+	p("| language | group | precision | recall | with implicit | no caveat | control_shared | control_data_dependent |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 	for _, l := range j.Languages {
 		for _, g := range progGroups {
 			m := metricsOf(groupCounts(j.Flow[l], g))
@@ -132,23 +132,23 @@ func writeProgMetrics(w io.Writer, j progJSON) {
 		for _, g := range progGroups {
 			gs[g] = groupCounts(j.Flow[l], g)
 		}
-		p("\n#### %s: 誤検出の理由(誤って報告 ÷ 対照行)\n\n| reason | programs | holdout | 合計 | control_shared |\n| --- | ---: | ---: | ---: | ---: |\n", l)
-		for _, r := range sortedReasons(gs["合計"].Reasons) {
+		p("\n#### %s: reasons for false positives (wrongly reported ÷ control rows)\n\n| reason | programs | holdout | total | control_shared |\n| --- | ---: | ---: | ---: | ---: |\n", l)
+		for _, r := range sortedReasons(gs["total"].Reasons) {
 			cells := make([]string, 0, len(progGroups))
 			for _, g := range progGroups {
 				wrong, ctl := controlsOf(gs[g].Reasons[r])
 				cells = append(cells, fmt.Sprintf("%d/%d", wrong, ctl))
 			}
-			p("| %s | %s | %d |\n", r, strings.Join(cells, " | "), gs["合計"].Reasons[r][classControlShared])
+			p("| %s | %s | %d |\n", r, strings.Join(cells, " | "), gs["total"].Reasons[r][classControlShared])
 		}
-		p("\n#### %s: 誤検出の行の mixed_at(種類ごとの行数。1 行が複数の種類を持つことがある)\n\n| kind | programs | holdout | 合計 |\n| --- | ---: | ---: | ---: |\n", l)
+		p("\n#### %s: mixed_at of the false-positive rows (rows per kind; a row may have several kinds)\n\n| kind | programs | holdout | total |\n| --- | ---: | ---: | ---: |\n", l)
 		wrong := func(g string) int {
 			k := gs[g].Classes
 			return k["false_positive"] + k["uncertain_false_positive"]
 		}
-		p("| 誤検出の行 | %d | %d | %d |\n", wrong("programs"), wrong("holdout"), wrong("合計"))
-		for _, k := range sortedKeys(gs["合計"].Mixed) {
-			p("| %s | %d | %d | %d |\n", k, gs["programs"].Mixed[k], gs["holdout"].Mixed[k], gs["合計"].Mixed[k])
+		p("| false-positive rows | %d | %d | %d |\n", wrong("programs"), wrong("holdout"), wrong("total"))
+		for _, k := range sortedKeys(gs["total"].Mixed) {
+			p("| %s | %d | %d | %d |\n", k, gs["programs"].Mixed[k], gs["holdout"].Mixed[k], gs["total"].Mixed[k])
 		}
 	}
 }

@@ -52,7 +52,7 @@ func TestWriteNotes(t *testing.T) {
 	if a.String() != b.String() {
 		t.Error("not deterministic")
 	}
-	for _, w := range []string{"| go | 1 | 0 | 0 |", "| go | 0 | 1 | 0 |", "全部のメソッド", "少なめに"} {
+	for _, w := range []string{"| go | 1 | 0 | 0 |", "| go | 0 | 1 | 0 |", "every method", "fewer"} {
 		if !strings.Contains(a.String(), w) {
 			t.Errorf("no %q in:\n%s", w, a.String())
 		}
