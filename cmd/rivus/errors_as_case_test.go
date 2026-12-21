@@ -3,13 +3,16 @@ package main
 import (
 	"encoding/json"
 	"path/filepath"
+	"slices"
+	"sort"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/testutil"
 )
 
-// testdata/go-errors-as: errors.As stores the error it found with the shape of the one that went in, so a method that reads the
-// tainted field is a finding (ReadsTainted) and a method that reads only the clean field is not (ReadsClean).
+// testdata/go-errors-as: when the error that goes into errors.As is of the target's type, it is stored with its shape, so a method
+// that reads the tainted field is a finding (ReadsTainted) and one that reads only the clean field is not (ReadsClean). A wrapper
+// that errors.As looks through (ThroughWrapper) carries the whole argument, so what it stores is still a finding.
 func TestErrorsAsKeepsTheShapeOfTheError(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(testutil.Testdata(), "..", "go-errors-as")
@@ -24,10 +27,12 @@ func TestErrorsAsKeepsTheShapeOfTheError(t *testing.T) {
 	if err := json.Unmarshal(runIn(t, binary, dir, nil, args...), &res); err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Findings) != 1 {
-		t.Fatalf("%d findings, want 1 (ReadsTainted only): %+v", len(res.Findings), res.Findings)
+	var got []int
+	for _, f := range res.Findings {
+		got = append(got, f.Sink.Position.Line)
 	}
-	if l := res.Findings[0].Sink.Position.Line; l != 28 {
-		t.Errorf("finding at errs.go:%d, want 28 (Run(e.Detail()) in ReadsTainted)", l)
+	sort.Ints(got)
+	if !slices.Equal(got, []int{36, 54}) {
+		t.Errorf("findings at errs.go lines %v, want [36 54] (ReadsTainted, ThroughWrapper; not ReadsClean at 45)", got)
 	}
 }

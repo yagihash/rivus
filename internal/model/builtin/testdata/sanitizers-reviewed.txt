@@ -9,15 +9,15 @@
 # A sanitizer says only that its result is clean. The implementations of the project that a call
 # through such a symbol may reach are read, with their result dropped (ADR-086): a `class-method` or an
 # `interface` row is therefore safe, and listed because it is where that rule is used.
-html.EscapeString function sha256:69b15fd0e1e9e2e8 # xss: not claimed; a context_dependent_sanitizer note (text and a quoted attribute are safe, an unquoted attribute and a URL are not)
-html/template.HTMLEscapeString function sha256:73bfb23cc9d1cb25 # xss: the same as html.EscapeString
-html/template.JSEscapeString function sha256:e121cf2edd10112e # xss: not claimed; a note: it is for the inside of a JavaScript string only
-html/template.HTMLEscaper function sha256:956cadee92c481a1 # xss: the same as html.EscapeString (HTMLEscapeString of the arguments printed)
-text/template.HTMLEscapeString function sha256:1af2cd4c9472c452 # xss: the same as html.EscapeString
-text/template.HTMLEscaper function sha256:d06a093b118c3dc7 # xss: the same as html.EscapeString (HTMLEscapeString of the arguments printed)
-text/template.JSEscapeString function sha256:ddf074df970a4466 # xss: the same as html/template.JSEscapeString
+html.EscapeString function sha256:b069e0ff3ae38195 # xss: not claimed; a context_dependent_sanitizer note (text and a quoted attribute are safe, an unquoted attribute and a URL are not)
+html/template.HTMLEscapeString function sha256:e75be0de83ad3eb7 # xss: the same as html.EscapeString
+html/template.JSEscapeString function sha256:280659bf70c45c3f # xss: not claimed; a note: it is for the inside of a JavaScript string only
+html/template.HTMLEscaper function sha256:fffcda7aa34de168 # xss: the same as html.EscapeString (HTMLEscapeString of the arguments printed)
+text/template.HTMLEscapeString function sha256:a860448a602c1711 # xss: the same as html.EscapeString
+text/template.HTMLEscaper function sha256:90883d6a50e615e5 # xss: the same as html.EscapeString (HTMLEscapeString of the arguments printed)
+text/template.JSEscapeString function sha256:cb9d35336280fe38 # xss: the same as html/template.JSEscapeString
 dart:core#Uri.encodeComponent static sha256:9897afd4b6236737 # neutralises nothing: it keeps ' .. and $(), and where the value lands (host, path, query) decides, so no category is claimed
 dart:core#Uri.encodeQueryComponent static sha256:98e1acaaed0f487d # neutralises nothing: same as encodeComponent
-dart:convert#HtmlEscape.convert class-method sha256:bd5ef14136d8ac8b # xss: not claimed; a note (text and a quoted attribute are safe, a URL is not); a subclass of HtmlEscape may override convert
-encoding/json.Marshal function sha256:33c87c90b9a7198f # xss: not claimed; a note: < > & are escaped (text and a script are safe, an attribute value and a URL are not)
-encoding/json.MarshalIndent function sha256:3b6846e998331707 # xss: the same as Marshal
+dart:convert#HtmlEscape.convert class-method sha256:8d3fa5a033a1d62e # xss: not claimed; a note (text and a quoted attribute are safe, a URL is not); a subclass of HtmlEscape may override convert
+encoding/json.Marshal function sha256:5983ee1b619d616f # xss: not claimed; a note: < > & are escaped (text and a script are safe, an attribute value and a URL are not)
+encoding/json.MarshalIndent function sha256:3063990302c80b5e # xss: the same as Marshal
