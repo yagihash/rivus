@@ -470,7 +470,10 @@ CREATE TABLE uncertainty_scc_packages (
 	PRIMARY KEY (uncertainty_id, seq)
 ) WITHOUT ROWID;
 
--- the contexts an edge of the flow layer stands for: ref_id is a refs row (filled by the flow layer)
+-- the places a closure was made that an edge was followed with, written after the taint analysis (edgecontexts.go): for the call that
+-- the analysis recorded as applying a closure (sg.Instr.AppliedBy of its make_closure), the edge of that call to the closure has
+-- one row for each refs row of the kind closure that is a place the closure is made. Only the graph written after the analysis has
+-- rows; a closure applied where it is made, or by a model, has none. ref_id is a refs row
 CREATE TABLE edge_contexts (
 	edge_id INTEGER NOT NULL,
 	ref_id  INTEGER NOT NULL REFERENCES refs(id),

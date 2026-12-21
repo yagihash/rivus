@@ -3,6 +3,8 @@ package graphdb
 import (
 	"database/sql"
 	"fmt"
+	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -48,9 +50,9 @@ type CallEdge struct {
 func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 	q := `SELECT c.id, cf.fid, coalesce(fl.path,''), c.line, c.col, c.kind, coalesce(c.callee,''), c.ncand, c.implicit_unknown, coalesce(e.layer,''), coalesce(e.basis,''),
 		coalesce(tf.fid,''), coalesce(tf.symbol,''), coalesce(tfl.path,''), coalesce(tf.line,0), coalesce(tf.col,0), coalesce(tf.has_body,0),
-		coalesce((SELECT group_concat(p, char(10)) FROM (SELECT coalesce(rf.path,'') || ':' || r.line || ':' || r.col AS p
+		coalesce((SELECT group_concat(coalesce(rf.path,'') || char(31) || r.line || char(31) || r.col, char(30))
 			FROM edge_contexts x JOIN refs r ON r.id = x.ref_id LEFT JOIN files rf ON rf.id = r.file_id
-			WHERE x.edge_id = e.rowid ORDER BY rf.path, r.line, r.col)), '')
+			WHERE x.edge_id = e.rowid), '')
 	FROM callsites c
 	JOIN funcs cf ON cf.id = c.func_id
 	LEFT JOIN files fl ON fl.id = c.file_id
@@ -85,9 +87,7 @@ func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 			return fmt.Errorf("read calls: %w", err)
 		}
 		e.ToHasBody = body.Int64 != 0
-		if madeAt != "" {
-			e.MadeAt = strings.Split(madeAt, "\n")
-		}
+		e.MadeAt = sortedMadeAt(madeAt)
 		e.Implicit = edgeBasis == BasisModel
 		e.Context = edgeLayer == LayerFlow
 		if pending != nil && pending.CallSite != e.CallSite {
@@ -111,4 +111,41 @@ func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 		return err
 	}
 	return flush()
+}
+
+// sortedMadeAt turns the places of the query (path, line and column joined by char(31), the places by char(30): group_concat does
+// not promise the order of its input, so the order is made here) into "file:line:col" in the order of file, line and column.
+func sortedMadeAt(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	type place struct {
+		path      string
+		line, col int
+	}
+	var ps []place
+	for _, rec := range strings.Split(raw, "\x1e") {
+		f := strings.Split(rec, "\x1f")
+		if len(f) != 3 {
+			continue
+		}
+		line, _ := strconv.Atoi(f[1])
+		col, _ := strconv.Atoi(f[2])
+		ps = append(ps, place{f[0], line, col})
+	}
+	sort.Slice(ps, func(i, j int) bool {
+		a, b := ps[i], ps[j]
+		if a.path != b.path {
+			return a.path < b.path
+		}
+		if a.line != b.line {
+			return a.line < b.line
+		}
+		return a.col < b.col
+	})
+	out := make([]string, len(ps))
+	for i, p := range ps {
+		out[i] = p.path + ":" + strconv.Itoa(p.line) + ":" + strconv.Itoa(p.col)
+	}
+	return out
 }
