@@ -1,0 +1,4 @@
+# target	(*io.PipeWriter).Close
+# model	io
+# variant	nomodel	model
+ctrl-err	1	0

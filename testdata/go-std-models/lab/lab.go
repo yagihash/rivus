@@ -271,3 +271,6 @@ func SourceFS() fs.FS { var x fs.FS; return x }
 
 //go:noinline
 func SourceStmt() *sql.Stmt { var x *sql.Stmt; return x }
+
+//go:noinline
+func SourcePipeWriter() *io.PipeWriter { var x *io.PipeWriter; return x }
