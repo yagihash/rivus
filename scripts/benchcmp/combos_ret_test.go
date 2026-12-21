@@ -67,7 +67,7 @@ func TestCountCombosRet(t *testing.T) {
 	if !strings.Contains(tsv.String(), "go\tret\t") || !strings.Contains(tsv.String(), "go\targ\t") || !strings.Contains(calls.String(), "go\tret\t") {
 		t.Errorf("the TSV does not name the direction:\n%s%s", tsv.String(), calls.String())
 	}
-	if !strings.Contains(sum.String(), "| go | ret | call | 2 |") || !strings.Contains(sum.String(), "dart(ret): この rivus-bench には組み合わせの正解が無い") {
+	if !strings.Contains(sum.String(), "| go | ret | call | 2 |") || !strings.Contains(sum.String(), "dart(ret): this rivus-bench has no truth for combos") {
 		t.Errorf("the table:\n%s", sum.String())
 	}
 }

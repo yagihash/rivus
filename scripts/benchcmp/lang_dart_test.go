@@ -42,7 +42,7 @@ func TestDartNotRun(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("RIVUS_DART", "")
 	rows, err := runLangs("go,dart", "rivus", bench, 1)
-	if err == nil || !strings.Contains(err.Error(), "実行していません") || rows != nil {
+	if err == nil || !strings.Contains(err.Error(), "was not run") || rows != nil {
 		t.Errorf("got %v, rows %v", err, rows)
 	}
 }
@@ -53,7 +53,7 @@ func TestCheckDartExtractor(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", cfg)
 	t.Setenv("HOME", cfg)
 	t.Setenv("PATH", t.TempDir())
-	if err := checkDartExtractor("", ""); err == nil || !strings.Contains(err.Error(), "実行していません") {
+	if err := checkDartExtractor("", ""); err == nil || !strings.Contains(err.Error(), "was not run") {
 		t.Errorf("nothing installed: %v", err)
 	}
 	base, _ := os.UserConfigDir()

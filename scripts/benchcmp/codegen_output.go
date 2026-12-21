@@ -132,12 +132,12 @@ func WriteCodegenCallsTSV(w io.Writer, results []codegenResult) error {
 // apart, the same for each fixture, and the calls per fixture.
 func WriteCodegenSummary(w io.Writer, j codegenJSON) error {
 	p := func(f string, a ...any) { fmt.Fprintf(w, f, a...) }
-	p("## codegen (コード生成とマクロ)\n\n- flags: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
+	p("## codegen (code generation and macros)\n\n- flags: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
 	if len(j.NoTruth) > 0 {
-		p("- 正解なし: %s\n", strings.Join(j.NoTruth, ", "))
+		p("- no truth: %s\n", strings.Join(j.NoTruth, ", "))
 	}
 	table := func(cells map[string]*axisCell, keys []string, head string) {
-		p("\n| %s | 組 | 区別できた | %s |\n| --- | ---: | ---: |%s\n", head, strings.Join(failureOrder, " | "), strings.Repeat(" ---: |", len(failureOrder)))
+		p("\n| %s | pairs | distinguished | %s |\n| --- | ---: | ---: |%s\n", head, strings.Join(failureOrder, " | "), strings.Repeat(" ---: |", len(failureOrder)))
 		for _, k := range keys {
 			c := cells[k]
 			p("| %s | %d | %d |", k, c.Pairs, c.Distinguished)
@@ -148,7 +148,7 @@ func WriteCodegenSummary(w io.Writer, j codegenJSON) error {
 		}
 	}
 	for _, l := range j.Languages {
-		p("\n### %s\n\n組は flow の行(`<type>--flow`)とその対照(`<type>--ctrl`)で、違いは 1 か所だけ。flow が検出され(match・match_caveat)、対照が検出されない(control_ok)ときだけ「区別できた」と数える。列は失敗の重い順。\n", l)
+		p("\n### %s\n\nA pair is a flow row (`<type>--flow`) and its control (`<type>--ctrl`), which differ in one place only. A pair counts as \"distinguished\" only when the flow is reported (match, match_caveat) and the control is not (control_ok). The columns are ordered by how bad the failure is.\n", l)
 		shapes := j.Shapes[l]
 		total := newAxisCell()
 		for _, a := range shapes {
@@ -158,20 +158,20 @@ func WriteCodegenSummary(w io.Writer, j codegenJSON) error {
 				total.Classes[k] += v
 			}
 		}
-		cells := map[string]*axisCell{"合計": total}
+		cells := map[string]*axisCell{"total": total}
 		for s, c := range shapes {
 			cells[s] = c
 		}
-		table(cells, append(sortedKeys(shapes), "合計"), "形")
-		p("\n#### 機構ごと\n")
-		table(j.Fixtures[l], sortedKeys(j.Fixtures[l]), "形--機構")
+		table(cells, append(sortedKeys(shapes), "total"), "shape")
+		p("\n#### Per mechanism\n")
+		table(j.Fixtures[l], sortedKeys(j.Fixtures[l]), "shape--mechanism")
 	}
-	p("\n### calls\n\n| 言語 | fixture | 呼び出し | edge | uncertain | silent_miss | 暗黙: edge なし | extra |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n")
+	p("\n### calls\n\n| language | fixture | calls | edge | uncertain | silent_miss | implicit: no edge | extra |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 	for _, l := range j.Languages {
 		cc := j.Calls[l]
-		for _, n := range append(sortedKeys(cc.Programs), "合計") {
+		for _, n := range append(sortedKeys(cc.Programs), "total") {
 			c := cc.Total
-			if n != "合計" {
+			if n != "total" {
 				c = cc.Programs[n]
 			}
 			p("| %s | %s | %d | %d | %d | %d | %d | %d |\n", l, n, c.Lines, c.Edge, c.Uncertain, c.SilentMiss, c.ImplicitNoEdge, c.Extra)

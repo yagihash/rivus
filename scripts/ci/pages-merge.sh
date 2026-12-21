@@ -93,25 +93,25 @@ merge_json "${combos[@]/%//combos.json}" >"$out/combos.json"
 # heads of the tables come from the first and every job adds its notes (the "- <lang>(<dir>): ..." lines) and its rows of each table (languages in order, arg before ret before xmod before async before dyn before nest before try)
 # combo_rest <summary.md> <job>: the sections after the combos' own (the ratchet of the job), kept whole for every job; the job (language and direction) is added to each
 # heading, because the sections of the jobs sit one after another and say the same title
-# The headings and bullets matched below in Japanese are the ones that benchcmp prints (its output is not translated yet); they change together with benchcmp.
-combo_rest() { summary_body "$1" | awk -v job="$2" '/^## / && !/^## 組み合わせ/ { r = 1 } r && /^## / { $0 = $0 " — " job } r'; }
+# The headings and bullets matched below are the ones that benchcmp prints; they change together with benchcmp.
+combo_rest() { summary_body "$1" | awk -v job="$2" '/^## / && !/^## Combos/ { r = 1 } r && /^## / { $0 = $0 " — " job } r'; }
 combo_part() { # <part> <summary.md>: part = intro (up to the flags line), notes, flowhead, flowrows, callshead, callsrows, callsnote
   summary_body "$2" | awk -v part="$1" '
     /^## / { sec = "" }
-    /^## / && !/^## 組み合わせ/ { past = 1 }
-    /^### 値の流れ/ { sec = "flow"; head = 1 }
-    /^### 呼び出し/ { sec = "calls"; head = 1 }
+    /^## / && !/^## Combos/ { past = 1 }
+    /^### Value flow/ { sec = "flow"; head = 1 }
+    /^### Calls/ { sec = "calls"; head = 1 }
     sec == "" && part == "intro" { print }
-    sec == "" && part == "notes" && !past && /^- / && !/^- フラグ/ { print }
+    sec == "" && part == "notes" && !past && /^- / && !/^- flags/ { print }
     sec != "" && head && part == sec "head" { print }
     sec != "" && !head && /^\|/ && part == sec "rows" { print }
-    sec == "calls" && /^- 呼び出しの欄/ && part == "callsnote" { print }
+    sec == "calls" && /^- The calls columns/ && part == "callsnote" { print }
     /^\| --- / { head = 0 }'
 }
 if [ "${#combos[@]}" -gt 0 ]; then
   first=${combos[0]}/summary.md
   # the intro ends with the flags line; the first job's notes come after it, so the intro is cut there
-  combo_part intro "$first" | awk '!done { print } /^- フラグ/ { done = 1 }' >>"$out/summary.md"
+  combo_part intro "$first" | awk '!done { print } /^- flags/ { done = 1 }' >>"$out/summary.md"
   for d in "${combos[@]}"; do combo_part notes "$d/summary.md"; done | awk '!seen[$0]++' >>"$out/summary.md"
   echo >>"$out/summary.md"
   combo_part flowhead "$first" >>"$out/summary.md"

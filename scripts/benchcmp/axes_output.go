@@ -181,12 +181,12 @@ var failureOrder = []string{"silent_miss", "false_positive", "uncertain_miss", "
 // then the same for each fixture.
 func WriteAxesSummary(w io.Writer, j axesJSON) error {
 	p := func(f string, a ...any) { fmt.Fprintf(w, f, a...) }
-	p("## axes (精度の軸)\n\n- flags: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
+	p("## axes (axes of precision)\n\n- flags: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
 	if len(j.NoTruth) > 0 {
-		p("- 正解なし: %s\n", strings.Join(j.NoTruth, ", "))
+		p("- no truth: %s\n", strings.Join(j.NoTruth, ", "))
 	}
 	table := func(cells map[string]*axisCell, keys []string, head string) {
-		p("\n| %s | 組 | 区別できた | %s |\n| --- | ---: | ---: |%s\n", head, strings.Join(failureOrder, " | "), strings.Repeat(" ---: |", len(failureOrder)))
+		p("\n| %s | pairs | distinguished | %s |\n| --- | ---: | ---: |%s\n", head, strings.Join(failureOrder, " | "), strings.Repeat(" ---: |", len(failureOrder)))
 		for _, k := range keys {
 			c := cells[k]
 			p("| %s | %d | %d |", k, c.Pairs, c.Distinguished)
@@ -197,7 +197,7 @@ func WriteAxesSummary(w io.Writer, j axesJSON) error {
 		}
 	}
 	for _, l := range j.Languages {
-		p("\n### %s\n\n組は flow の行(`<type>--flow`)とその対照(`<type>--ctrl`)で、違いは 1 か所だけ。flow が検出され(match・match_caveat)、対照が検出されない(control_ok)ときだけ「区別できた」と数える。列は失敗の重い順。\n", l)
+		p("\n### %s\n\nA pair is a flow row (`<type>--flow`) and its control (`<type>--ctrl`), which differ in one place only. A pair counts as \"distinguished\" only when the flow is reported (match, match_caveat) and the control is not (control_ok). The columns are ordered by how bad the failure is.\n", l)
 		axes := j.Axes[l]
 		total := newAxisCell()
 		for _, a := range sortedAxes(axes) {
@@ -207,13 +207,13 @@ func WriteAxesSummary(w io.Writer, j axesJSON) error {
 				total.Classes[k] += v
 			}
 		}
-		cells := map[string]*axisCell{"合計": total}
+		cells := map[string]*axisCell{"total": total}
 		for a, c := range axes {
 			cells[a] = c
 		}
-		table(cells, append(sortedAxes(axes), "合計"), "軸")
-		p("\n#### 変種ごと\n")
-		table(j.Fixtures[l], sortedFixtures(j.Fixtures[l]), "軸--変種")
+		table(cells, append(sortedAxes(axes), "total"), "axis")
+		p("\n#### Per variant\n")
+		table(j.Fixtures[l], sortedFixtures(j.Fixtures[l]), "axis--variant")
 	}
 	return nil
 }

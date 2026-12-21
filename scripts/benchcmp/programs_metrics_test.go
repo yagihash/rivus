@@ -38,15 +38,15 @@ func TestProgMetricsSummary(t *testing.T) {
 		"| go | programs | 3/5 (60.0%) | 2/3 (66.7%) | 3/5 (60.0%) | 1/2 (50.0%) | 1 | 1 |",
 		// holdout: real 1 of reported 2; detection 1/2
 		"| go | holdout | 1/2 (50.0%) | 1/2 (50.0%) | 1/2 (50.0%) | 0/1 (0.0%) | 0 | 0 |",
-		"| go | 合計 | 4/7 (57.1%) | 3/5 (60.0%) | 4/7 (57.1%) | 1/3 (33.3%) | 1 | 1 |",
+		"| go | total | 4/7 (57.1%) | 3/5 (60.0%) | 4/7 (57.1%) | 1/3 (33.3%) | 1 | 1 |",
 		// other-field: programs 2 wrong of 3 controls, holdout 1 of 1; the shared row is counted apart
 		"| other-field | 2/3 | 1/1 | 3/4 | 0 |",
 		"| other-request | 0/0 | 0/0 | 0/0 | 1 |",
 		// a row with two notes of one kind counts once for the kind; the row with none is counted by itself
 		"| dynamic_dispatch | 1 | 1 | 2 |",
 		"| container_element_imprecision | 1 | 0 | 1 |",
-		"| (申告なし) | 1 | 0 | 1 |",
-		"| 誤検出の行 | 2 | 1 | 3 |",
+		"| (none declared) | 1 | 0 | 1 |",
+		"| false-positive rows | 2 | 1 | 3 |",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)

@@ -6,12 +6,12 @@ import (
 )
 
 // approxNote is the note on the guess of the callees (Source.Reach). summary.md carries it, and scripts/ci/pages/index.jq says the same on the page.
-const approxNote = "呼び先の近似: `x.m` を、フィクスチャの中の `m` という名前の全部のメソッドとして扱う(`x` の型は解かない)。" +
-	"関係のないメソッドの uncertainty も「その行の uncertainty」に数えるので、サイレントな見逃しは少なめに出て、`uncertainty つきの見逃し` に寄る。" +
-	"Dart は呼び先を解かないので、この近似の対象外。"
+const approxNote = "Callee approximation: `x.m` is treated as every method named `m` in the fixture (the type of `x` is not resolved). " +
+	"The uncertainty of an unrelated method also counts as \"the uncertainty of that row\", so silent misses come out fewer and lean toward `miss with uncertainty`. " +
+	"Dart does not resolve callees, so it is outside this approximation."
 
 // lineOnlyNote is the note on LineOnly.
-const lineOnlyNote = "LineOnly: 列が合わず、行だけ合う行(位置の取り方が、正解と rivus で違う所)。上の表では、元の分類(サイレントな見逃し、uncertainty つきの見逃し、検出なし(正常)、暗黙の流れ: 検出されない)に含めて数えている。ここは、その内数。"
+const lineOnlyNote = "LineOnly: rows where the column does not match but the line does (where the truth and rivus take the position differently). In the table above they are counted in their original class (silent miss, miss with uncertainty, not reported (correct), implicit flow: not reported). This is a part of that count."
 
 // WriteNotes prints what the table of WriteSummary leaves out, in the order of the languages: the rows that are counted in a class but have a mark
 // (LineOnly, Approx), and the notes on them. Every number here is a part of a number of the table, never added to it. The same input gives the same bytes.
@@ -23,7 +23,7 @@ func WriteNotes(w io.Writer, ty Tally) error {
 		}
 	}
 	section := func(title, note string, classes []Class, pick func(Counts) [numClasses]int) {
-		p("\n### %s\n\n%s\n\n| 言語 |", title, note)
+		p("\n### %s\n\n%s\n\n| language |", title, note)
 		for _, c := range classes {
 			p(" %s |", columns[c])
 		}
@@ -47,7 +47,7 @@ func WriteNotes(w io.Writer, ty Tally) error {
 		}
 	}
 	section("LineOnly", lineOnlyNote, []Class{SilentMiss, UncertainMiss, ControlOK, ImplicitNotReported}, func(c Counts) [numClasses]int { return c.LineOnly })
-	section("呼び先の近似", approxNote+"\n\n下の数は、この近似で uncertainty ありになった行: uncertainty ありだが、`x.m` の推測を外すと uncertainty がなくなる行(正確に解いても、なくなるかもしれない行。分類は変えていない。上の表の内数)。",
+	section("Callee approximation", approxNote+"\n\nThe numbers below are the rows that became \"with uncertainty\" through this approximation: rows with an uncertainty that disappears when the guess for `x.m` is removed (rows where the uncertainty may disappear even when resolved exactly. The class is not changed. A part of the table above).",
 		[]Class{MatchCaveat, UncertainMiss, UncertainFalsePositive}, func(c Counts) [numClasses]int { return c.Approx })
 	return err
 }

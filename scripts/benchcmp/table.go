@@ -9,15 +9,15 @@ import (
 )
 
 var columns = [numClasses]string{
-	Match:                  "正しく検出",
-	MatchCaveat:            "正しく検出(注意つき)",
-	SilentMiss:             "サイレントな見逃し",
-	UncertainMiss:          "uncertainty つきの見逃し",
-	FalsePositive:          "誤検出",
-	UncertainFalsePositive: "uncertainty つきの誤検出",
-	ControlOK:              "検出なし(正常)",
-	ImplicitReported:       "暗黙の流れ: 検出された",
-	ImplicitNotReported:    "暗黙の流れ: 検出されない",
+	Match:                  "correctly detected",
+	MatchCaveat:            "correctly detected (with caveat)",
+	SilentMiss:             "silent miss",
+	UncertainMiss:          "miss with uncertainty",
+	FalsePositive:          "false positive",
+	UncertainFalsePositive: "false positive with uncertainty",
+	ControlOK:              "not reported (correct)",
+	ImplicitReported:       "implicit flow: reported",
+	ImplicitNotReported:    "implicit flow: not reported",
 }
 
 // WriteTSV prints a line per row of the ground truth, with a header. The columns that were added later (type, sink_type) come last: scripts/ci/pages-build.sh reads the first ones by their place. The rows are in the order of SortRows; the same input gives the same bytes.
@@ -52,7 +52,7 @@ func tsv(s string) string {
 // WriteSummary prints the Markdown table: a row per language and kind, in the order of the names, and a total per language. The same input gives
 // the same bytes.
 func WriteSummary(w io.Writer, ty Tally) error {
-	header, sep := "| 言語 | kind |", "| --- | --- |"
+	header, sep := "| language | kind |", "| --- | --- |"
 	for _, name := range columns {
 		header += " " + name + " |"
 		sep += " ---: |"
@@ -81,7 +81,7 @@ func WriteSummary(w io.Writer, ty Tally) error {
 				return err
 			}
 		}
-		if err := row(lang, "**合計**", total); err != nil {
+		if err := row(lang, "**total**", total); err != nil {
 			return err
 		}
 	}

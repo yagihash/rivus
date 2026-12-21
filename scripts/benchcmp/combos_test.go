@@ -191,12 +191,12 @@ func TestCountCombos(t *testing.T) {
 	if i, k := strings.Index(out, "| go | arg | call |"), strings.Index(out, "| go | arg | pkg | 1 | 1 |"); i < 0 || k < 0 || i > k {
 		t.Errorf("the table of the flow rows:\n%s", out)
 	}
-	if !strings.Contains(out, "rust(arg): この rivus-bench には組み合わせの正解が無い") || !strings.Contains(out, "| go | arg | **合計** | 3 | 1 | 0 | 0 |") {
+	if !strings.Contains(out, "rust(arg): this rivus-bench has no truth for combos") || !strings.Contains(out, "| go | arg | **total** | 3 | 1 | 0 | 0 |") {
 		t.Errorf("summary:\n%s", out)
 	}
 	// without the calls there is no table of them
 	b.Reset()
-	if err := WriteComboSummary(&b, countCombos(results, false)); err != nil || strings.Contains(b.String(), "### 呼び出し") {
+	if err := WriteComboSummary(&b, countCombos(results, false)); err != nil || strings.Contains(b.String(), "### Calls") {
 		t.Errorf("a table of the calls without them (%v):\n%s", err, b.String())
 	}
 }

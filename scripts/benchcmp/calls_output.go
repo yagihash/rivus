@@ -121,7 +121,7 @@ func sortedLangs(m map[string]*CallCounts) []string {
 
 // WriteCallsSummary prints the Markdown table of the counts: a row per language. The same input gives the same bytes.
 func WriteCallsSummary(w io.Writer, counts map[string]*CallCounts) error {
-	if _, err := fmt.Fprint(w, "| 言語 | 正解の行 | edge | uncertain | silent_miss | extra | うち context | extra_unprobed | 暗黙: edge | 暗黙: uncertain | 暗黙: edge なし | 静的: edge | 静的: uncertain | 静的: silent_miss |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n"); err != nil {
+	if _, err := fmt.Fprint(w, "| language | truth rows | edge | uncertain | silent_miss | extra | of which context | extra_unprobed | implicit: edge | implicit: uncertain | implicit: no edge | static: edge | static: uncertain | static: silent_miss |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n"); err != nil {
 		return err
 	}
 	for _, l := range sortedLangs(counts) {
@@ -134,11 +134,11 @@ func WriteCallsSummary(w io.Writer, counts map[string]*CallCounts) error {
 	return err
 }
 
-const callsLegend = `- 正解の行 = edge + uncertain + silent_miss + 暗黙の 3 欄(暗黙の行は implicit: true、別の欄に数え、silent_miss に混ぜない。暗黙: edge、暗黙: uncertain = 辺は無いがその位置に uncertainty がある、暗黙: edge なし = 辺も uncertainty も無い)。extra と extra_unprobed は正解の行ではない。
-- edge: rivus に呼ぶ位置 → 呼び先の辺がある。uncertain: 辺は無いが、その位置に uncertainty がある。silent_miss: 辺も uncertainty も無い。
-- 静的: 正解の行のうち "derived": "static" の行(rivus-bench v0.5.0。本体の無いコンストラクタへの呼び出しを、実行で見ずに源から読んだもの)。実行で取った行と分けて数え、「正解の行」にも edge / uncertain / silent_miss にも混ぜない。静的: edge は辺がある行、静的: uncertain は辺は無いがその位置に uncertainty がある行、静的: silent_miss は辺も uncertainty も無い行。実行が届かないコードの呼び出しの行もありうる(DESIGN.md §3)。
-- extra: 正解に無い辺(比べる範囲はフィクスチャの中の関数への辺。doc.go)。うち context: extra のうち、流れの層の辺("graph calls" の "context": true: 呼び元が渡した関数を持って解き直した解析が見つけた呼び先)だけが言う辺。extra からこれを引いたものが、構造の層(と cell の候補)の extra で、2 つは別々に ratchet する。
-- extra_unprobed: 正解に無い辺のうち、正解が持てない辺(呼び先が、プローブの無いコンストラクタ。rivus-bench は本体のある関数にだけプローブを入れる)。extra には数えない。
+const callsLegend = `- truth rows = edge + uncertain + silent_miss + the 3 implicit columns (an implicit row has implicit: true and is counted in its own columns, never mixed into silent_miss. implicit: edge; implicit: uncertain = no edge, but an uncertainty at that position; implicit: no edge = neither an edge nor an uncertainty). extra and extra_unprobed are not truth rows.
+- edge: rivus has an edge from the call position to the callee. uncertain: no edge, but an uncertainty at that position. silent_miss: neither an edge nor an uncertainty.
+- static: the truth rows with "derived": "static" (rivus-bench v0.5.0: calls to a constructor with no body, read from the source instead of seen in a run). They are counted apart from the rows taken from a run and are not mixed into "truth rows" or into edge / uncertain / silent_miss. static: edge is the rows with an edge, static: uncertain the rows with no edge but an uncertainty at that position, static: silent_miss the rows with neither. The rows may include calls in code that a run does not reach (DESIGN.md §3).
+- extra: edges that the truth does not have (the range compared is the edges to functions inside the fixture; doc.go). of which context: the part of extra that only an edge of the flow layer says ("context": true in "graph calls": a callee found by the analysis that was solved again with the function the caller passed). Extra minus this is the extra of the structure layer (and the cell's candidates); the two are ratcheted apart.
+- extra_unprobed: edges that the truth does not have and cannot have (the callee is a constructor with no probe; rivus-bench puts probes only in functions with a body). Not counted in extra.
 `
 
 // WriteCallsJSON prints the counts as JSON, keys sorted (a language, then a count), one object per language.

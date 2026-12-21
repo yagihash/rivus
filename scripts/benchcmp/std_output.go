@@ -155,13 +155,13 @@ func sortedCarries(m map[string]*stdCounts) []string {
 // WriteStdSummary prints the Markdown section: per language, kind and carry, the rows that flow by class and the controls (carry none).
 func WriteStdSummary(w io.Writer, j stdJSON) error {
 	p := func(f string, a ...any) { fmt.Fprintf(w, f, a...) }
-	p("## std (標準ライブラリの値の流れ)\n\n- flags: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
+	p("## std (value flow of the standard library)\n\n- flags: `rivus analyze %s`\n", strings.Join(j.RivusFlags, " "))
 	if len(j.NoTruth) > 0 {
-		p("- 正解なし: %s\n", strings.Join(j.NoTruth, " "))
+		p("- no truth: %s\n", strings.Join(j.NoTruth, " "))
 	}
 	for _, l := range j.Languages {
 		lc := j.Flow[l]
-		p("\n### %s\n\n| kind | carry | 行 | match | match_caveat | silent_miss | uncertain_miss | false_positive | uncertain_false_positive | control_ok |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n", l)
+		p("\n### %s\n\n| kind | carry | rows | match | match_caveat | silent_miss | uncertain_miss | false_positive | uncertain_false_positive | control_ok |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n", l)
 		line := func(kind, carry string, c *stdCounts) {
 			p("| %s | %s | %d | %d | %d | %d | %d | %d | %d | %d |\n", kind, carry, c.Rows, c.Classes["match"], c.Classes["match_caveat"], c.Classes["silent_miss"],
 				c.Classes["uncertain_miss"], c.Classes["false_positive"], c.Classes["uncertain_false_positive"], c.Classes["control_ok"])
@@ -172,10 +172,10 @@ func WriteStdSummary(w io.Writer, j stdJSON) error {
 			}
 		}
 		for _, c := range sortedCarries(lc.Total.Carries) {
-			line("合計", c, lc.Total.Carries[c])
+			line("total", c, lc.Total.Carries[c])
 		}
 		if len(lc.Xss) > 0 {
-			p("\n#### %s: xss(rivus の xss の判定との比べ)\n\nsink を category xss にした 2 回目の解析。neutralised は bench が xss に無害と確かめた行(finding は false_positive)、not_neutralised は flow の行(finding が無いと silent_miss)。\n\n| kind | 行の種類 | 行 | match | match_caveat | silent_miss | uncertain_miss | false_positive | uncertain_false_positive | control_ok |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n", l)
+			p("\n#### %s: xss (compared with the xss judgement of rivus)\n\nA second analysis with the sinks put in category xss. neutralised is a row that the bench confirmed harmless for xss (a finding is a false_positive); not_neutralised is a flow row (no finding is a silent_miss).\n\n| kind | row type | rows | match | match_caveat | silent_miss | uncertain_miss | false_positive | uncertain_false_positive | control_ok |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n", l)
 			for _, k := range sortedKeys(lc.Xss) {
 				for _, c := range sortedKeys(lc.Xss[k].Carries) {
 					cc := lc.Xss[k].Carries[c]

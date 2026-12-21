@@ -25,7 +25,7 @@ func rowTypes(rows []Row) []string {
 	return out
 }
 
-// writeByType prints the table and the notes of the rows once for each type of the value (int, string): a section "## 型: <type>" holds the table of
+// writeByType prints the table and the notes of the rows once for each type of the value (int, string): a section "## type: <type>" holds the table of
 // the rows of that type, with its notes. The string row is a row of its own beside the int row of the same variant, so the tables are not added up;
 // the counts of both are in the TSV (the type column) and in the ratchet.
 func writeByType(w io.Writer, rows []Row) error {
@@ -36,7 +36,7 @@ func writeByType(w io.Writer, rows []Row) error {
 				part = append(part, r)
 			}
 		}
-		if _, err := fmt.Fprintf(w, "\n## 型: %s (%d 行)\n\n", typ, len(part)); err != nil {
+		if _, err := fmt.Fprintf(w, "\n## type: %s (%d rows)\n\n", typ, len(part)); err != nil {
 			return err
 		}
 		ty := NewTally(part)
