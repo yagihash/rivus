@@ -43,6 +43,9 @@ type batchFile struct {
 type batchJob struct {
 	Args   []string `json:"args"`
 	Output string   `json:"output"`
+	// TracedCalls (optional) is the file that the job writes what the analysis followed at the calls of function values to, as RIVUS_INTERNAL_TRACED_CALLS
+	// does for a run alone (the environment is the process's, so one job cannot have its own through it).
+	TracedCalls string `json:"traced_calls,omitempty"`
 }
 
 type batchResult struct {
@@ -85,6 +88,9 @@ func runBatch(path string, out io.Writer) error {
 	return writeJSON(out, results)
 }
 
+// tracedCallsOverride is the traced-calls file of the batch job that runs now (jobs go one after the other); empty: the environment decides.
+var tracedCallsOverride string
+
 func runBatchJob(j batchJob, session *gossa.Session) batchResult {
 	r := batchResult{Output: j.Output}
 	// a report of an earlier run is not what a failed one leaves behind
@@ -100,6 +106,8 @@ func runBatchJob(j batchJob, session *gossa.Session) batchResult {
 		debug.SetMemoryLimit(limit)
 		gcRestore(gc)
 	}()
+	tracedCallsOverride = j.TracedCalls
+	defer func() { tracedCallsOverride = "" }()
 	var buf bytes.Buffer
 	err := analyzeArgs(j.Args, &buf, flag.ContinueOnError, session)
 	if err != nil {

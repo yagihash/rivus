@@ -25,6 +25,18 @@ type Result struct {
 // the packages that both commands take (-lang, -rules, ./...), the commands run in dir (-C alone is not enough: the Go loader
 // reads the module of the working directory), and env is added to their environment.
 func Run(rivus, dir string, args, env []string) (*Result, error) {
+	return RunAnalyzed(rivus, dir, args, env, nil)
+}
+
+// Analyzed is an `analyze -db DB` that was run already (for one input, with the same args, by a batch of rivus): Findings is its output, DB the
+// graph file it wrote and Traced the file of RIVUS_INTERNAL_TRACED_CALLS (it may not exist: nothing was followed).
+type Analyzed struct {
+	Findings   []byte
+	DB, Traced string
+}
+
+// RunAnalyzed is Run with the analyze step done by the caller (pre; nil: it is run here).
+func RunAnalyzed(rivus, dir string, args, env []string, pre *Analyzed) (*Result, error) {
 	tmp, err := os.MkdirTemp("", "graphcheck")
 	if err != nil {
 		return nil, err
@@ -37,8 +49,10 @@ func Run(rivus, dir string, args, env []string) (*Result, error) {
 	if _, err := run(rivus, dir, env, append([]string{"index", "-flow", "-db", fidx}, args...)); err != nil {
 		return nil, err
 	}
-	findings, err := run(rivus, dir, append(append([]string{}, env...), "RIVUS_INTERNAL_TRACED_CALLS="+traced), append([]string{"analyze", "-db", an}, args...))
-	if err != nil {
+	var findings []byte
+	if pre != nil {
+		findings, an, traced = pre.Findings, pre.DB, pre.Traced
+	} else if findings, err = run(rivus, dir, append(append([]string{}, env...), "RIVUS_INTERNAL_TRACED_CALLS="+traced), append([]string{"analyze", "-db", an}, args...)); err != nil {
 		return nil, err
 	}
 	ic, err := run(rivus, dir, env, []string{"graph", "calls", "-db", idx})
