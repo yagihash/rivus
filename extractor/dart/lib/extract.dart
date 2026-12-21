@@ -136,6 +136,9 @@ Future<void> extract(String root, StringSink sink,
   final replacedLibs = <LibraryElement>[]; // the libraries of the packages that are not read: indexed from their elements
   final notRead = <String, int>{}; // package:name -> how many functions it declares, of the packages that were not read
   final refused = <String, String>{}; // the directory of a dependency that was not read -> a file in it
+  // measure only, never merged: which dependencies are read ("" = all, none = --no-deps, project = root and --allow-deps-under only)
+  final mode = Platform.environment['RIVUS_MEASURE_DART_DEPS'] ?? '';
+  if (mode == 'none') deps = false;
   if (deps) {
     final seen = <String>{};
     final files = <String>[];
@@ -201,6 +204,7 @@ Future<void> extract(String root, StringSink sink,
         refused.putIfAbsent(packageDirOfFile(path), () => path);
         continue;
       }
+      if (mode == 'project' && !p.isWithin(root, path) && !_isAllowedProjectPath(path, allowDepsUnder)) continue;
       final context = (p.isWithin(root, path) ? _contextOf(collection, path) : null) ?? importedIn[path] ?? collection.contexts.first;
       final r = await context.currentSession.getResolvedUnit(path);
       if (r is! ResolvedUnitResult) {
