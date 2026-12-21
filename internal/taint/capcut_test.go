@@ -41,7 +41,7 @@ func TestCutNamesOfKeepsAWholeWriteOfTheSameElement(t *testing.T) {
 	if got := s.cutNamesOf(l, e); len(got) != 1 || got[0] != "last" {
 		t.Fatalf("cut only: %q", got)
 	}
-	s.uncutKeys = map[cutKey]bool{{l, e}: true}
+	s.uncutKeys = map[Loc]*uncutElems{l: {few: []Elem{e}}}
 	if got := s.cutNamesOf(l, e); len(got) != 1 || got[0] != "" {
 		t.Errorf("a whole write of the same element must widen the names to \"\": %q", got)
 	}
