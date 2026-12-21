@@ -138,7 +138,7 @@ Examples are in the repository's `testdata/examples/rules/` (such as `go-databas
 
 ## Roles of library functions (`roles:`)
 
-A `roles:` row says which part of a family of functions a library function plays. It is not a model: the function gets no source, sink or propagator from it, and a function that has a role row has no model. Today only Dart's `StreamController` analysis (a controller made with `sync: true` calls its listeners inside `add`) reads roles, so a row has no effect on Go or Rust code. A rule file of your own may write `roles:` as well as the built-in packs (`origin: builtin` is the only thing a file from outside cannot say); the built-in rows are in the `dart:async` pack.
+A `roles:` row says which part of a family of functions a library function plays. It is not a model: a role row gives the function no source, sink or propagator. Give it one with a `propagators:` (or source or sink) row as usual, as the `dart:async` pack does for the same symbols. Today only Dart's `StreamController` analysis (a controller made with `sync: true` calls its listeners inside `add`) reads roles, so a row has no effect on Go or Rust code. A rule file of your own may write `roles:` as well as the built-in packs (`origin: builtin` is the only thing a file from outside cannot say); the built-in rows are in the `dart:async` pack.
 
 ```yaml example
 ruleset: example/stream-roles@1
