@@ -74,7 +74,7 @@ jobs:
           echo "== body_replaced_packages"; jq -c '.summary.body_replaced_packages // .stats.body_replaced_packages // empty' "$OUT/result.json" || true
           if [ -s "$OUT/cpu.prof" ]; then echo "== cpu top"; go tool pprof -top -cum -nodecount=35 "$RUNNER_TEMP/bin/rivus" "$OUT/cpu.prof" 2>/dev/null | head -50; go tool pprof -top -nodecount=25 "$RUNNER_TEMP/bin/rivus" "$OUT/cpu.prof" 2>/dev/null | head -35; fi
           exit 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: out-${{ matrix.name }}
