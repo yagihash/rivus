@@ -29,6 +29,7 @@ package taint
 
 import (
 	"hash/fnv"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -319,7 +320,36 @@ func (s *state) addCapAlias(seg string, t Loc) bool {
 		return false
 	}
 	m[t] = struct{}{}
+	s.capAliasGen++
 	return true
+}
+
+// capTargets are the objects that the steps of the closure base captured, sorted: the same until capAlias grows, so the
+// sorted list is kept (capCutMirror asks for it once for each closure of each cell it looks at).
+func (s *state) capTargets(base string) []Loc {
+	if c, ok := s.capTargetsOf[base]; ok && c.gen == s.capAliasGen {
+		return c.locs
+	}
+	var ts []Loc
+	for key, set := range s.capAlias {
+		// the step of the i-th value that the closure captured
+		if strings.HasPrefix(key, base+":") {
+			for t := range set {
+				ts = append(ts, t)
+			}
+		}
+	}
+	slices.SortFunc(ts, cmpLoc)
+	if s.capTargetsOf == nil {
+		s.capTargetsOf = map[string]capTargetList{}
+	}
+	s.capTargetsOf[base] = capTargetList{s.capAliasGen, ts}
+	return ts
+}
+
+type capTargetList struct {
+	gen  int
+	locs []Loc
 }
 
 // capMirror are the cells that a write at l (below the step of a variable captured by reference) is also a write at:

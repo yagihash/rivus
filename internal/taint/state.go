@@ -147,6 +147,9 @@ type state struct {
 	capCells   map[string]*sg.Value      // the variables that a callee's closure steps stand for (capalias.go)
 	cellWiths  map[cellWithKey]*sg.Value // the values that a cell of an operand fills a callback's parameter with (callrows.go)
 	capPending []capPend
+	// capTargets keeps the sorted objects of a closure until capAlias grows (capcells.go)
+	capAliasGen  int
+	capTargetsOf map[string]capTargetList
 	// unfilled: the sink reads of a callee that no cell of the caller could carry (unfilled.go)
 	unfilled []unfilledRead
 	// unfilledLeft: the ones that nothing filled (said, and the reason to seed the results: resultseed.go); resultSeeds: what is seeded

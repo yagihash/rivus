@@ -30,13 +30,18 @@ func cutName(full, kept string) string {
 	if len(full) <= len(kept) {
 		return ""
 	}
-	segs := strings.Split(full[len(kept):], "/")
-	for i := len(segs) - 1; i >= 0; i-- {
-		if isFieldSeg(segs[i]) {
-			return segs[i]
+	// no strings.Split: this runs for every cut write, and the last field is found from the end
+	rest := full[len(kept):]
+	for {
+		i := strings.LastIndexByte(rest, '/')
+		if seg := rest[i+1:]; isFieldSeg(seg) {
+			return seg
 		}
+		if i < 0 {
+			return ""
+		}
+		rest = rest[:i]
 	}
-	return ""
 }
 
 // closureOfCut is the closure whose captured values the dropped part is in, as capBase writes it ("cap:<hash>"): the one whose step
@@ -47,31 +52,54 @@ func closureOfCut(full, kept string) string {
 	if len(full) <= len(kept) {
 		return ""
 	}
-	var caps []string
-	for _, seg := range strings.Split(full[len(kept):], "/") {
-		caps = appendCapBase(caps, seg)
+	// no strings.Split and no slice: only the first closure and whether there is a second are needed
+	var first string
+	n := 0
+	for rest := full[len(kept):]; ; {
+		i := strings.IndexByte(rest, '/')
+		seg := rest
+		if i >= 0 {
+			seg = rest[:i]
+		}
+		if b, ok := capBaseOfStep(seg); ok {
+			if n == 0 {
+				first = b
+			}
+			n++
+		}
+		if i < 0 {
+			break
+		}
+		rest = rest[i+1:]
 	}
-	if len(caps) == 0 {
-		segs := strings.Split(kept, "/")
-		for i := len(segs) - 1; i >= 0 && len(caps) == 0; i-- {
-			caps = appendCapBase(caps, segs[i])
+	if n == 0 {
+		// the last captured step of the kept path
+		for rest := kept; n == 0; {
+			i := strings.LastIndexByte(rest, '/')
+			if b, ok := capBaseOfStep(rest[i+1:]); ok {
+				first, n = b, 1
+			}
+			if i < 0 {
+				break
+			}
+			rest = rest[:i]
 		}
 	}
-	if len(caps) != 1 {
+	if n != 1 {
 		return ""
 	}
-	return caps[0]
+	return first
 }
 
-// appendCapBase adds the closure that the step seg names, when it is a step of a captured value.
-func appendCapBase(caps []string, seg string) []string {
+// capBaseOfStep is the closure that the step seg names, when it is a step of a captured value ("cap:<hash>:<i>").
+func capBaseOfStep(seg string) (string, bool) {
 	if !strings.HasPrefix(seg, "cap:") {
-		return caps
+		return "", false
 	}
 	if j := strings.LastIndex(seg, ":"); j > len("cap:") {
-		return append(caps, seg[:j])
+		return seg[:j], true
 	}
-	return caps
+	return "", false
 }
 
 // closureSep joins a field name and the closure that the write came from; a field name has no "@".
