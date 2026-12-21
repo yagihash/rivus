@@ -28,7 +28,7 @@ How to use:
 - Automatic: when the program read uses a library, its pack comes in. Using means that the project's code, or the code of a dependency whose body was read, calls a function of that library, holds its type, or (for a driver imported with a blank import) the function is in the program. An indirect dependency (a template engine or an SQL driver through a framework) also comes in if the framework's body was read. The same for go.work and a go.mod in a lower directory. The manifest (go.mod, pubspec.yaml, Cargo.toml) is not looked at. The pack of a library that is only declared and not used does not come in (it would match nothing). With the settings that do not read the bodies of dependencies (`-no-deps`, `-dep-depth`, `-body-replaced`), a call inside a body that was not read cannot be seen, so the pack of a library beyond it does not come in. The version comes from the go build, pubspec.lock and Cargo.lock (it does not go to the network). No flag is needed.
 - Take off: `-rules-exclude builtin:name` (it can be repeated). To stop all the automatic ones, `-no-builtin-rules`.
 - Put in by name: `-rules builtin:name`. It comes in even when the program does not use it. It comes in with `-no-builtin-rules` too.
-- Where to read: `summary.packs` of the output (`references/output.md`). The `how` of `loaded` is `auto` or `explicit`. When `outside_verified_versions` is `true`, the version in use is outside the range the pack was checked for: it is in, and whether its rows fit has not been checked. `excluded` is the packs taken off. `not_loaded` is why the pack of a library the project names did not come in (`no_use_in_program`, `beyond_read_depth`, `excluded`), and `beyond_read_depth` is a sign that it may be used beyond a body that was not read (dropping `-no-deps` or `-dep-depth` checks it). `used_in` of `loaded` says whether the user is the project (`project`) or a dependency (`dependency`). `deps_unread` is a lock file that could not be read or was not there, so the versions of that language's libraries are not known (the pack comes in by use, and `range` becomes `unknown_version`).
+- Where to read: `summary.packs` of the output (`references/output.md`). The `how` of `loaded` is `auto` or `explicit`. When `outside_verified_versions` is `true`, the version in use is outside the range the pack was checked for: it is in, and whether its rows fit has not been checked. `excluded` is the packs taken off. `not_loaded` is why the pack of a library the project names did not come in (`no_use_in_program`, `beyond_read_depth`, `excluded`), and `beyond_read_depth` is a sign that it may be used beyond a body that was not read (dropping `-no-deps` or `-dep-depth` checks it). `used_in` of `loaded` says whether the user is the project (`project`) or a dependency (`dependency`). `deps_unread` has two kinds of row. A `{lang, file, reason}` row is a lock file that could not be read or was not there, so the versions of that language's libraries are not known (the pack comes in by use, and `range` becomes `unknown_version`). A `{lang, module, reason}` row is a module of a loaded Go pack that go.work replaces (a `replace` in `go.work`, in the single or the block form): the version the build names may not be the code that is read, so its `range` is not to be trusted.
 
 ## The form
 
@@ -135,6 +135,24 @@ sinks:
 - A rule can have `origin` (`human` and so on) and `rationale`. It appears in `models[].origin` of the output.
 
 Examples are in the repository's `testdata/examples/rules/` (such as `go-database-sql.yaml`, which makes a value read from a database a source) and in `testdata/go/rules.yaml` (small rules for tests).
+
+## Roles of library functions (`roles:`)
+
+A `roles:` row says which part of a family of functions a library function plays. It is not a model: the function gets no source, sink or propagator from it, and a function that has a role row has no model. Today only Dart's `StreamController` analysis (a controller made with `sync: true` calls its listeners inside `add`) reads roles, so a row has no effect on Go or Rust code. A rule file of your own may write `roles:` as well as the built-in packs (`origin: builtin` is the only thing a file from outside cannot say); the built-in rows are in the `dart:async` pack.
+
+```yaml example
+ruleset: example/stream-roles@1
+roles:
+  - symbol: dart:async#StreamController.new
+    role: controller_new
+    sync_arg: sync
+    order_args: [onListen, onCancel, onPause, onResume]
+  - symbol: dart:async#StreamController.add
+    role: controller_add
+```
+
+- `symbol` and `role` are required. `role` is one of `controller_new` (the call makes a controller), `controller_add` (adds an event to the receiver), `stream_listen` (registers the callback that is the first argument), `subscription_pause` (stops the receiver subscription from calling its callback) and `subscription_replace` (replaces its callback).
+- `controller_new` needs `sync_arg` (the named argument that makes the controller call its listeners in `add`), and may have `order_args` (callbacks that change the order of the calls: a controller given one is not read). The other roles take neither. Another value of `role` is an error when the file is read.
 
 ## Giving them from outside
 
