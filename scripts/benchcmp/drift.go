@@ -172,7 +172,13 @@ func runDriftLang(lang Lang, rivus, bench string, workers int, verbose bool) (*d
 				if err = os.WriteFile(rulesFile, []byte(rules), 0o600); err == nil {
 					args := append(append([]string{}, rivusFlags...), "-rules", rulesFile)
 					var res *graphcheck.Result
-					if res, err = graphcheck.RunAnalyzed(rivus, "", append(args, lang.Args(bench, fixture)...), nil, pre[fixture]); err == nil {
+					run := func(a []string) (*graphcheck.Result, error) {
+						return graphcheck.RunAnalyzed(rivus, "", a, nil, pre[fixture])
+					}
+					if lang.Extractor {
+						run = func(a []string) (*graphcheck.Result, error) { return graphcheck.RunExtractOnce(rivus, "", a, nil) }
+					}
+					if res, err = run(append(args, lang.Args(bench, fixture)...)); err == nil {
 						outs[i] = out{res: res}
 						return
 					}

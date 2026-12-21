@@ -39,6 +39,9 @@ type Lang struct {
 	// load (the root of the checkout's module and the patterns that name all of them), so that rivus analyze -batch analyses many of them in one process
 	// (batch.go). Nil: a run of rivus for each fixture. This is the one place that says which language is batched and over what.
 	Batch func(bench, kind string) (root string, patterns []string)
+	// Extractor says that the language is read by an extractor of its own (Dart, Rust), so that the drift check extracts a fixture once and the other
+	// runs of rivus on it read that IR (graphcheck.RunExtractOnce). Go has none.
+	Extractor bool
 	// Check says whether this machine can analyse the language at all. An error is a language that was NOT run, not an empty table.
 	Check func(bench string) error
 	// Flags, when not nil, adds the command line flags that are specific to the language.

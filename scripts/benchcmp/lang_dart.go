@@ -21,8 +21,9 @@ func init() { RegisterLang(dartLang()) }
 
 func dartLang() Lang {
 	return Lang{
-		Name:  "dart",
-		Title: "Dart",
+		Name:      "dart",
+		Extractor: true,
+		Title:     "Dart",
 		Flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&dartExtractor, "dart-extractor", "", "the -dart-extractor of rivus, with -bench (default: what rivus finds: $RIVUS_DART_EXTRACTOR, then rivus-dart)")
 		},
