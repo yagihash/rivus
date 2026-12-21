@@ -176,6 +176,10 @@ type Flow struct {
 	// the argument goes to which part of the destination. A call that wraps or opens what it moves (Option::unwrap, Vec::get) is
 	// not the same shape: it says keep_shape, where what the argument holds is looked for at the places a wrapper has.
 	SameShape bool `yaml:"same_shape"`
+	// SameShapeIfTarget is SameShape for a call that stores into an argument a value of the type that argument points to
+	// (errors.As): the flow keeps the shape only when the static type of the source is that type. Any other source (an interface,
+	// a wrapper that the call looks through, a type that is not known) is collected into the root, as without the field.
+	SameShapeIfTarget bool `yaml:"same_shape_if_target"`
 	// Approximate says that the flow is a guess that the model makes (the output of an external program:
 	// whether it carries the arguments depends on the program): the text is the reason. A finding whose
 	// path goes through the flow has one uncertainty of kind model_approximation, with the reason as its

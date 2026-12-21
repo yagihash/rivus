@@ -317,6 +317,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 		wholeMap := false // a map is copied whole into the result: each key keeps its cell (mapkeycells.go)
 		var keep []Loc
 		sameShape := false
+		keepsShape := fl.SameShape || (fl.SameShapeIfTarget && s.sourceIsTargetType(cc, from, to))
 		var keepSkip func(f found) bool // what the copy of the shape leaves out (readCell)
 		var viaIndex *sg.Instr          // the index call that a model stands for, whose result a source is (state_notes.go)
 		mapRead := false                // a value that is read is a map (mapkeyalias.go)
@@ -346,7 +347,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				keepSkip = skip
 				continue
 			}
-			if fl.SameShape && o == nil {
+			if keepsShape && o == nil {
 				// moved as it is: the cells of the argument are copied to the same places of the destination, with what a parameter
 				// holds there (copyLocFiltered), so nothing is collected into the root
 				l, skip := s.readCell(cc, from, v, s.locs(v))
