@@ -47,7 +47,12 @@ func TestCallbackParamsKnown(t *testing.T) {
 					sig = pkg.Scope().Lookup(name).Type().(*types.Signature)
 				}
 				idx := int(c.Fn[len(c.Fn)-1] - '0')
-				cb, ok := sig.Params().At(idx).Type().Underlying().(*types.Signature)
+				param := sig.Params().At(idx).Type().Underlying()
+				// a function taken as `any` (runtime.SetFinalizer) has no signature to hold the row to
+				if i, ok := param.(*types.Interface); ok && i.Empty() {
+					continue
+				}
+				cb, ok := param.(*types.Signature)
 				if !ok {
 					t.Errorf("%s: parameter %d is not a function", key, idx)
 					continue
