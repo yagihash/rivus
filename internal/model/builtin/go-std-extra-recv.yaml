@@ -69,7 +69,7 @@ propagators:
     flows: [{from: recv, to: result}]
     origin: human
     rationale: "the qualified name of obj (recv)"
-  # go1.27.5 src/go/types/object.go Func.Pkg: obj.object.Pkg() (or the origin's).
+  # go1.27.5 src/go/types/object.go Func.Pkg: obj.object.Pkg().
   - symbol: (*go/types.Func).Pkg
     flows: [{from: recv, to: result}]
     origin: human
@@ -94,7 +94,7 @@ propagators:
     flows: [{from: recv, to: result}]
     origin: human
     rationale: "a selection of s (recv); pkg (arg0) and name (arg1) are only compared"
-  # go1.27.5 src/go/types/named.go Named.Obj: t.orig.obj.
+  # go1.27.5 src/go/types/named.go Named.Obj: t.inst.orig.obj, or t.obj if not instantiated.
   - symbol: (*go/types.Named).Obj
     flows: [{from: recv, to: result}]
     origin: human
@@ -109,7 +109,7 @@ propagators:
     flows: [{from: recv, to: result}]
     origin: human
     rationale: "the type arguments of t (recv)"
-  # go1.27.5 src/go/types/named.go Named.TypeParams: t.resolve().tparams.
+  # go1.27.5 src/go/types/named.go Named.TypeParams: t.unpack().tparams.
   - symbol: (*go/types.Named).TypeParams
     flows: [{from: recv, to: result}]
     origin: human
@@ -194,7 +194,7 @@ propagators:
     flows: [{from: recv, to: result}]
     origin: human
     rationale: "the i-th variable of t (recv)"
-  # go1.27.5 src/go/types/typelist.go TypeList.At: l.types[i].
+  # go1.27.5 src/go/types/typelists.go TypeList.At: l.types[i].
   - symbol: (*go/types.TypeList).At
     flows: [{from: recv, to: result}]
     origin: human
