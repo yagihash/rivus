@@ -54,6 +54,24 @@ func CopyG[T any](g Generic[T]) Generic[T] {
 	return o
 }
 
+// Wide has a field that Rec does not have.
+type Wide struct{ A, B, C, D string }
+
+// ToWide copies every field of Rec into a wider type: not foldable, D is not written.
+func ToWide(r Rec) Wide {
+	var o Wide
+	o.A = r.A
+	o.B = r.B
+	o.C = r.C
+	return o
+}
+
+// whole is a source in the rules: the whole value is tainted.
+func whole() Rec { return Rec{} }
+
+func WideD_clean() { c := ToWide(whole()); exec.Command(c.D) }
+func WideA_found() { c := ToWide(whole()); exec.Command(c.A) }
+
 func src() Rec {
 	var r Rec
 	r.A = os.Getenv("X")

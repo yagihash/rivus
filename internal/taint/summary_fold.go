@@ -18,7 +18,9 @@ import (
 //   - the steps of the F elements are the same (function, description, kind, model and no note: the line differs);
 //     the first is kept;
 //   - the type is known exactly: a struct of the program with its fields listed, no type parameter, and, for a class,
-//     no subtype and no supertype of the program that has a field (a field of a supertype is not in Fields).
+//     no subtype and no supertype of the program that has a field (a field of a supertype is not in Fields);
+//   - the declared type of the result is the type of the parameter: a result of a wider type has fields that the
+//     function does not write, and `"" -> ""` would taint them too. A function whose IR does not say the type is not folded.
 func (s *state) foldKeepShape(outs []Output) []Output {
 	if len(outs) < 2 {
 		return outs
@@ -97,7 +99,8 @@ func (s *state) foldGroup(outs []Output, members []int, idx int) (Output, bool) 
 		}
 		seen[o.Path[1:]] = true
 	}
-	if int(param) >= len(s.fn.Params) || !s.eng.exactFields(string(s.fn.Params[param].Type), seen) {
+	if s.fn.IR == nil || idx >= len(s.fn.IR.Results) || int(param) >= len(s.fn.Params) ||
+		s.fn.IR.Results[idx] != s.fn.Params[param].Type || !s.eng.exactFields(string(s.fn.Params[param].Type), seen) {
 		return Output{}, false
 	}
 	oe := first

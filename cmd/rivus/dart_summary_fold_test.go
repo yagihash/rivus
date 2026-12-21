@@ -40,6 +40,8 @@ func TestDartSummaryFold(t *testing.T) {
 sources:
   - symbol: package:summaryfold/main.dart#source
     labels: [user_input]
+  - symbol: package:summaryfold/main.dart#whole
+    labels: [user_input]
 sinks:
   - symbol: package:summaryfold/main.dart#sink
     args: [0]
@@ -69,7 +71,7 @@ sinks:
 		}
 	}
 	sort.Strings(got)
-	want := []string{"chainAFound", "copyAFound", "movedBFound", "partialAFound"}
+	want := []string{"assignedAFound", "chainAFound", "copyAFound", "movedBFound", "partialAFound", "wideAFound"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("findings from %v, want %v", got, want)
 	}
