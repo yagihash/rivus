@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/yagihash/rivus/internal/graphdb"
 )
@@ -81,5 +82,41 @@ func TestTreeScopeFollowsTheFilesTheLoadRead(t *testing.T) {
 	}
 	if k.treeScope([]string{langGo, langDart}, nil) != nil {
 		t.Error("with another language the tree is listed whole")
+	}
+}
+
+// The hash of a tree that is begun before the analysis gives the key that the hash made at the end gives, and a file written after the
+// run began is an error.
+func TestPreHashGivesTheSameKey(t *testing.T) {
+	exe, _ := os.Executable()
+	dir := t.TempDir()
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = resolved
+	}
+	put(t, dir, "Cargo.toml")
+	put(t, dir, "src/lib.rs")
+	o := &analyzeOpts{dir: dir, lang: langRust, rustExtractor: exe}
+	plain, err := (&keyCtx{o: o, dir: dir}).compute()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pre := o.startPreHash(dir, "")
+	if pre == nil {
+		t.Fatal("a Rust project has its tree hashed beforehand")
+	}
+	early, err := (&keyCtx{o: o, dir: dir, pre: pre}).compute()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if early.Hash != plain.Hash || !reflect.DeepEqual(early.Files, plain.Files) {
+		t.Errorf("the key differs:\n%v\n%v", early.Files, plain.Files)
+	}
+	// the run began before the files were written: they changed while it ran
+	_, err = (&keyCtx{o: o, dir: dir, pre: pre, since: time.Now().Add(-time.Hour)}).compute()
+	if err == nil {
+		t.Error("a file written after the run began is an error")
+	}
+	if (&analyzeOpts{dir: dir, lang: langGo}).startPreHash(dir, "") != nil {
+		t.Error("Go has the files it read, and is not hashed beforehand")
 	}
 }

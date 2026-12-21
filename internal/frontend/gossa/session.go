@@ -27,6 +27,7 @@ type Session struct {
 	// covered are the directories whose `./...` the session holds whole: the patterns of the form <dir>/..., resolved. A directory that is not
 	// under one of them has packages that the session did not load, and is loaded by itself.
 	covered []string
+	sums    *parsedSums
 }
 
 // NewSession loads patterns in dir once. Only the options that decide what is loaded (Tests, Deps) are kept.
@@ -36,11 +37,14 @@ func NewSession(dir string, patterns []string, opts Options) (*Session, error) {
 		return nil, err
 	}
 	cfg := loadConfig(absDir, opts)
-	pkgs, err := packages.Load(cfg, shakeOrder(cfg, patterns)...)
+	pats := shakeOrder(cfg, patterns)
+	sums := newParsedSums()
+	sums.install(cfg)
+	pkgs, err := packages.Load(cfg, pats...)
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{covered: coveredDirs(absDir, patterns), opts: Options{Tests: opts.Tests, Deps: opts.Deps}, pkgs: pkgs}
+	s := &Session{sums: sums, covered: coveredDirs(absDir, patterns), opts: Options{Tests: opts.Tests, Deps: opts.Deps}, pkgs: pkgs}
 	for _, p := range pkgs {
 		s.dirs = append(s.dirs, resolved(packageDir(p)))
 	}
@@ -130,4 +134,12 @@ func replacesShared(pkgs []*packages.Package, absDir string, opts Options) bool 
 		}
 	})
 	return hit
+}
+
+// parsed is what the load of the session parsed, by file name.
+func (s *Session) parsed() map[string]ParsedFile {
+	if s == nil {
+		return nil
+	}
+	return s.sums.snapshot()
 }

@@ -82,6 +82,7 @@ type keyCtx struct {
 	stored    *graphdb.KeyParts
 	since     time.Time
 	patterns  []string
+	pre       *preHash // the hash of the tree, begun before the analysis (Dart, Rust)
 	goroot    string
 	gocache   string
 }
@@ -281,9 +282,23 @@ func (k *keyCtx) compute() (*keyResult, error) {
 		entries = append(entries, k.lockEntries(roots, langs)...)
 		entries = append(entries, more...)
 	}
-	files, err := graphdb.HashFiles(dedupe(entries), k.since)
+	all := dedupe(entries)
+	taken, rest, err := k.pre.take(all, k.since)
 	if err != nil {
 		return nil, err
+	}
+	hashed, err := graphdb.HashFiles(rest, k.since)
+	if err != nil {
+		return nil, err
+	}
+	// in the order of the entries, as when all are hashed here
+	byPath := make(map[string]graphdb.FileRec, len(all))
+	for _, r := range append(taken, hashed...) {
+		byPath[r.Path] = r
+	}
+	files := make([]graphdb.FileRec, 0, len(all))
+	for _, e := range all {
+		files = append(files, byPath[e.Path])
 	}
 	res := &keyResult{Parts: graphdb.Parts{Config: cfg, Files: files, Manifest: manifest}, Roots: roots, Langs: langs}
 	res.Hash = graphdb.Compose(cfg, files, manifest)
@@ -338,7 +353,12 @@ func (k *keyCtx) inputEntries(roots []string) ([]graphdb.Entry, error) {
 			return "dep"
 		}
 		for _, f := range in.Files {
-			out = append(out, graphdb.Entry{Path: k.l.gossa.Rel(f), Abs: f, Kind: kind(f)})
+			e := graphdb.Entry{Path: k.l.gossa.Rel(f), Abs: f, Kind: kind(f)}
+			// what the load parsed is hashed as it was read: the key is of what the analysis saw, and the file is not read twice
+			if pf, ok := k.l.gossa.ParsedFiles[f]; ok {
+				e.SHA256, e.Size = pf.SHA256, pf.Size
+			}
+			out = append(out, e)
 		}
 		for _, f := range in.GoMods {
 			out = append(out, graphdb.Entry{Path: k.l.gossa.Rel(f), Abs: f, Kind: "module"})

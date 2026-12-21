@@ -34,6 +34,11 @@ const KeyVersion = "rivus.srckey/1"
 type Entry struct {
 	// Path is the name the file is stored under, Abs where it is.
 	Path, Abs, Kind string
+	// SHA256 and Size, when SHA256 is set, are the hash and the size of the content as the analysis read it: HashFiles takes
+	// them for a regular file (it reads the file only for a link, or when it is not there) and holds the time the file was
+	// written against since all the same.
+	SHA256 string
+	Size   int64
 }
 
 // HashFiles hashes the content of the entries, in parallel. The result is in
@@ -55,7 +60,7 @@ func HashFiles(entries []Entry, since time.Time) ([]FileRec, error) {
 			for i := range next {
 				e := entries[i]
 				rec := FileRec{Path: e.Path, Kind: e.Kind}
-				sum, size, mod, err := hashFile(e.Abs, buf)
+				sum, size, mod, err := hashEntry(e, buf)
 				if err != nil {
 					rec.SHA256, rec.Size = "unreadable", -1
 				} else {
@@ -84,6 +89,16 @@ func HashFiles(entries []Entry, since time.Time) ([]FileRec, error) {
 // hashWorkers is how many files are hashed at once: a few, so that the hash does not take the cores the analysis (or the
 // extractor that runs beside it) needs; reading cached files is not what waits for more.
 func hashWorkers() int { return max(1, min(4, runtime.NumCPU()/2)) }
+
+// hashEntry is hashFile, but for an entry whose content the analysis read it takes that (the file is only looked at, for its time).
+func hashEntry(e Entry, buf []byte) (string, int64, time.Time, error) {
+	if e.SHA256 != "" {
+		if fi, err := os.Lstat(e.Abs); err == nil && fi.Mode().IsRegular() {
+			return e.SHA256, e.Size, fi.ModTime(), nil
+		}
+	}
+	return hashFile(e.Abs, buf)
+}
 
 // guarded: the files whose change during the load is an error. The lock files
 // are not: a tool the load runs may write one (cargo makes a Cargo.lock).
