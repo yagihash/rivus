@@ -155,6 +155,9 @@ func Generate(p Params) (map[string]string, error) {
 			return nil, fmt.Errorf("-%s must be at least 1", name)
 		}
 	}
+	if p.WFields < 2 {
+		return nil, fmt.Errorf("-wfields must be at least 2")
+	}
 	out := map[string]string{
 		"pubspec.yaml": "name: scalegen\nenvironment:\n  sdk: ^3.0.0\n",
 		"rules.yaml":   rulesYAML,

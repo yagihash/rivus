@@ -84,3 +84,12 @@ func TestDeterministicAndKnobs(t *testing.T) {
 		t.Error("no shape on: no error")
 	}
 }
+
+// One field is too few: the generated code reads the second one.
+func TestWideFieldsAtLeastTwo(t *testing.T) {
+	p := Default()
+	p.WFields = 1
+	if _, err := Generate(p); err == nil {
+		t.Error("-wfields 1 was accepted")
+	}
+}

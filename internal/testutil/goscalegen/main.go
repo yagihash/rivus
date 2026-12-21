@@ -1097,6 +1097,10 @@ func main() {
 		os.Exit(2)
 	}
 	checkScaleSizes(&p)
+	if msg := heavySizeError(&p); msg != "" {
+		fmt.Fprintln(os.Stderr, "gen:", msg)
+		os.Exit(2)
+	}
 	files, err := Generate(p)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gen:", err)

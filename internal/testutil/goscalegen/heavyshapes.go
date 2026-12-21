@@ -37,6 +37,21 @@ func registerHeavyFlags(p *Params) {
 	flag.IntVar(&p.WStages, "wstages", p.WStages, "wrappers laid over one another (wrapchain, stackedwide)")
 }
 
+// heavySizeError names the knob that is too small for a shape that is on ("" when none is): the generated code reads F1, so
+// the wide object needs two fields, and a level and a stage are the least that the shapes have.
+func heavySizeError(p *Params) string {
+	wide := p.Shapes["widemodel"] || p.Shapes["stackedwide"]
+	switch {
+	case wide && p.WFields < 2:
+		return "-wfields at least 2"
+	case wide && p.WDepth < 1:
+		return "-wdepth at least 1"
+	case (p.Shapes["wrapchain"] || p.Shapes["stackedwide"]) && p.WStages < 1:
+		return "-wstages at least 1"
+	}
+	return ""
+}
+
 // wideTypes writes the types of the wide object: W0 has `fields` string fields and a pointer to W1, and so on for `depth` types.
 func wideTypes(b *strings.Builder, fields, depth int) {
 	for d := 0; d < depth; d++ {

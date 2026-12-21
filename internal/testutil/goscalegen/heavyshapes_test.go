@@ -78,3 +78,24 @@ func TestHeavyShapesKnobs(t *testing.T) {
 		}
 	}
 }
+
+// A knob that is too small for a shape is a flag error, not code that does not compile.
+func TestHeavySizeError(t *testing.T) {
+	p := Default()
+	defaultHeavySizes(&p)
+	p.Shapes = map[string]bool{"widemodel": true}
+	if got := heavySizeError(&p); got != "" {
+		t.Fatalf("default: %q", got)
+	}
+	for name, set := range map[string]func(*Params){
+		"-wfields at least 2": func(p *Params) { p.WFields = 1 },
+		"-wdepth at least 1":  func(p *Params) { p.WDepth = 0 },
+		"-wstages at least 1": func(p *Params) { p.Shapes = map[string]bool{"wrapchain": true}; p.WStages = 0 },
+	} {
+		q := p
+		set(&q)
+		if got := heavySizeError(&q); got != name {
+			t.Errorf("want %q, got %q", name, got)
+		}
+	}
+}
