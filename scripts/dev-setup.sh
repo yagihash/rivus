@@ -85,7 +85,8 @@ echo "dev-setup: $(go version)"
 
 # --- Dart ---
 dart_bin=$(command -v dart || true)
-if [ -z "$dart_bin" ] || ! "$dart_bin" --version 2>&1 | grep -q "Dart SDK version: ${DART_VERSION} "; then
+dart_version_out=$([ -z "$dart_bin" ] || "$dart_bin" --version 2>&1 || true)
+if [[ "$dart_version_out" != *"Dart SDK version: ${DART_VERSION} "* ]]; then
   dart_bin=$tools/dart-sdk-${DART_VERSION}/bin/dart
   if [ ! -x "$dart_bin" ]; then
     echo "dev-setup: installing Dart ${DART_VERSION} in ${tools}"
