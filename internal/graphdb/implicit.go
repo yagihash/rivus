@@ -33,10 +33,8 @@ func implicitOf(rules *model.Rules, dart bool, in *sg.Instr) (ids []ir.FuncID, u
 	if ids, unknown, ok := rustDefaultMethod(in); ok {
 		return ids, unknown
 	}
-	for _, f := range rustStdImplicit {
-		if ids, unknown, ok := f(in); ok {
-			return ids, unknown
-		}
+	if ids, unknown, ok := rustStdImplicit(rules, in); ok {
+		return ids, unknown
 	}
 	if c.Kind == ir.CalleeValue && in.Pos.Line == 0 {
 		return iteratorBody(in)

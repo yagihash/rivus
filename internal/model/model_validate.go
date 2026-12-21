@@ -731,7 +731,12 @@ func validateRuns(c RunsRow, what string) error {
 		}
 		return nil
 	}
+	if c.Runs != RunsTypeImpl && c.Runs != RunsConvertsError && (c.Trait != "" || c.Method != "") {
+		return fmt.Errorf("%s: runs: %s takes no trait or method", what, c.Runs)
+	}
 	switch c.Runs {
+	case RunsTypeImpl, RunsConvertsError, RunsHeldClosures, RunsGivenClosures:
+		return validateRustRuns(c, what)
 	case RunsReceiver:
 		if c.At != "" || c.Format != "" || len(c.Methods) > 0 {
 			return fmt.Errorf("%s: runs: %s takes no at, format or methods", what, RunsReceiver)
@@ -739,7 +744,8 @@ func validateRuns(c RunsRow, what string) error {
 		return nil
 	case RunsOperands, RunsChain, RunsMethods:
 	default:
-		return fmt.Errorf("%s: runs is %q (want %s, %s, %s or %s)", what, c.Runs, RunsReceiver, RunsOperands, RunsChain, RunsMethods)
+		return fmt.Errorf("%s: runs is %q (want %s, %s, %s, %s, %s, %s, %s or %s)", what, c.Runs, RunsReceiver, RunsOperands, RunsChain, RunsMethods,
+			RunsTypeImpl, RunsConvertsError, RunsHeldClosures, RunsGivenClosures)
 	}
 	if err := argIndex("at", c.At); err != nil {
 		return err
@@ -755,6 +761,28 @@ func validateRuns(c RunsRow, what string) error {
 	}
 	if c.Format != "" {
 		return fmt.Errorf("%s: runs: %s takes no format", what, c.Runs)
+	}
+	if len(c.Methods) == 0 {
+		return fmt.Errorf("%s: runs: %s needs methods", what, c.Runs)
+	}
+	return nil
+}
+
+// validateRustRuns checks the Rust kinds of a runs row: none takes at or format; type_impl and converts_error name the impl they ask for,
+// and every kind but type_impl names the methods of the trait that run it.
+func validateRustRuns(c RunsRow, what string) error {
+	if c.At != "" || c.Format != "" {
+		return fmt.Errorf("%s: runs: %s takes no at or format", what, c.Runs)
+	}
+	asksImpl := c.Runs == RunsTypeImpl || c.Runs == RunsConvertsError
+	if asksImpl && (c.Trait == "" || c.Method == "") {
+		return fmt.Errorf("%s: runs: %s needs trait and method", what, c.Runs)
+	}
+	if c.Runs == RunsTypeImpl {
+		if len(c.Methods) > 0 {
+			return fmt.Errorf("%s: runs: %s takes no methods", what, c.Runs)
+		}
+		return nil
 	}
 	if len(c.Methods) == 0 {
 		return fmt.Errorf("%s: runs: %s needs methods", what, c.Runs)

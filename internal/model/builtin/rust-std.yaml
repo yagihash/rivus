@@ -783,3 +783,26 @@ sinks:
     args: [0]
     category: sql_injection
     accepts: [user_input]
+
+# Functions of std without a body whose body calls code of the program. Which impl, or which closures, is told by the types in the name of
+# the call (internal/sg/rustimplicit.go derives it); the rows say which functions are of that kind, and what they call.
+# A function that is not here is not known to call anything of the program.
+runs:
+  # `drop(x)` ends the life of x: `<T as Drop>::drop` runs
+  - {symbol: std::mem::drop, runs: type_impl, trait: std::ops::Drop, method: drop}
+  # `vec![x; n]` clones x
+  - {symbol: std::vec::from_elem, runs: type_impl, trait: std::clone::Clone, method: clone}
+  - {symbol: std::vec::from_elem_global, runs: type_impl, trait: std::clone::Clone, method: clone}
+  # `?` on a Result converts the error with `<E as From<E0>>::from`; the call says only that it may reach more
+  - {symbol: std::ops::FromResidual, runs: converts_error, methods: [from_residual], trait: std::convert::From, method: from}
+  # the methods of an iterator that pull its elements run the closures of the adapters it holds in its type. Methods that only build the
+  # next adapter (map, filter) or read no element (size_hint) are not listed; nor are those of DoubleEndedIterator (next_back, rfold),
+  # which turn matches of the Rust bench into caveats.
+  - symbol: std::iter::Iterator
+    runs: held_closures
+    methods: [next, nth, advance_by, count, last, collect, collect_into, try_collect, sum, product, fold, try_fold, for_each, try_for_each,
+              reduce, try_reduce, any, all, find, find_map, position, rposition, max, min, max_by, min_by, max_by_key, min_by_key, partition,
+              unzip, cmp, partial_cmp, eq, ne, lt, le, gt, ge, is_sorted, is_sorted_by, is_sorted_by_key, try_find, is_partitioned,
+              partition_in_place, cmp_by, eq_by, partial_cmp_by, next_chunk]
+  # fold calls the closure that it is given
+  - {symbol: std::iter::Iterator, runs: given_closures, methods: [fold]}
