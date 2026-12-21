@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,6 +60,56 @@ func TestGraphAssumedCallEdge(t *testing.T) {
 		out := string(runIn(t, binary, dir, nil, "graph", "callees", "--refs", "--depth", "1", "-graph", db, "(*example.com/cases/cases/capcell.engine).run"))
 		if !strings.Contains(out, `"ref_kind":"closure"`) {
 			t.Errorf("%s: run has no reference of the kind closure to run$1:\n%s", name, out)
+		}
+	}
+}
+
+// The analysis records the call that applies a closure, and `graph calls` says on that call's line where the closure it was followed
+// with is made (made_at). Two method values of one method (HandleA$bound, HandleB$bound) are made on one line of Main: each call
+// gets its own make site, and none gets the other's. The graph without the analysis has no made_at.
+func TestGraphCallsMadeAt(t *testing.T) {
+	t.Parallel()
+	dir := driftAbs(t, "testdata", "go")
+	tmp := t.TempDir()
+	structure := filepath.Join(tmp, "s.db")
+	runIn(t, binary, dir, nil, "index", "-lang", "go", "-graph", structure, "./cases/capstop", "./cases/paramshare/...")
+	analyzed := filepath.Join(tmp, "a.db")
+	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-rules", "rules.yaml", "-graph", analyzed, "./cases/capstop", "./cases/paramshare/...")
+	madeAt := func(db string) map[string]string { // callee ID suffix -> made_at
+		got := map[string]string{}
+		out := string(runIn(t, binary, dir, nil, "graph", "calls", "-graph", db))
+		for _, l := range strings.Split(out, "\n") {
+			var line struct {
+				Callee *struct{ ID string } `json:"callee"`
+				MadeAt []string             `json:"made_at"`
+			}
+			if l == "" || json.Unmarshal([]byte(l), &line) != nil || line.Callee == nil || len(line.MadeAt) == 0 {
+				continue
+			}
+			got[line.Callee.ID] = strings.Join(line.MadeAt, ",")
+		}
+		return got
+	}
+	if got := madeAt(structure); len(got) != 0 {
+		t.Errorf("index: the graph without the analysis has made_at: %v", got)
+	}
+	got := madeAt(analyzed)
+	for suffix, want := range map[string]string{
+		"capstop.Stopped$1":           "cases/capstop/capstop.go:137:17",
+		"bound.Server).HandleA$bound": "cases/paramshare/bound/bound.go:20:23",
+		"bound.Server).HandleB$bound": "cases/paramshare/bound/bound.go:20:34",
+	} {
+		found := false
+		for id, at := range got {
+			if strings.HasSuffix(id, suffix) {
+				found = true
+				if at != want {
+					t.Errorf("%s: made_at %q, want %q", id, at, want)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("no call line with made_at reaches %s: %v", suffix, got)
 		}
 	}
 }

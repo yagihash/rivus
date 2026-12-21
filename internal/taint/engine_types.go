@@ -109,6 +109,8 @@ type Engine struct {
 	cellCalls sync.Map
 	// assumedCalls are the closures that were applied where they are made (assumedcalls.go): *sg.Instr -> the ID of the closure
 	assumedCalls sync.Map
+	// appliedBy are the calls that apply a closure made in the code (appliedby.go): *sg.Instr (the make_closure) -> []*sg.Instr
+	appliedBy sync.Map
 	// streamCtl is, for the StreamController that a function makes (the value of the call that makes it), the calls of listen and
 	// add that name it (synclisten.go): *sg.Value -> *streamCtl
 	streamCtl sync.Map

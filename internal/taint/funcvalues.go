@@ -19,6 +19,9 @@ type FuncValues struct {
 	// Assumed are the closures that were applied where they are made (AssumedCalls): the make_closure instruction and the closure.
 	// The graph has the make site as a call of a function value that reaches the closure, an edge of the flow layer.
 	Assumed map[*sg.Instr]string
+	// AppliedBy are, for a make_closure, the calls that apply the closure (AppliedBy): the edge of each of them to the closure is
+	// followed with this closure, which the graph says (edge_contexts).
+	AppliedBy map[*sg.Instr][]*sg.Instr
 }
 
 // FuncValues reads what the run followed.
@@ -27,6 +30,7 @@ func (e *Engine) FuncValues() *FuncValues {
 	fv.SpecOnly = e.FuncSpecOnlyCalls(fv.Cells)
 	fv.Adds, fv.Unordered = e.SyncListenEdges()
 	fv.Assumed = e.AssumedCalls()
+	fv.AppliedBy = e.AppliedBy()
 	return fv
 }
 
@@ -43,5 +47,8 @@ func (fv *FuncValues) Apply(p *sg.Program) {
 	}
 	for in, id := range fv.Assumed {
 		p.SetAssumedCall(in, id)
+	}
+	for mk, calls := range fv.AppliedBy {
+		p.SetAppliedBy(mk, calls)
 	}
 }

@@ -3,6 +3,7 @@ package graphdb
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 )
 
 // CallEdge is one row of the listing of every call: a call site and one function it may reach. A call site that
@@ -36,6 +37,9 @@ type CallEdge struct {
 	// Context is set on an edge that only some callers' arguments give (KindContext): the taint analysis followed the call to the target
 	// when a caller passed it.
 	Context bool
+	// MadeAt are the places ("file:line:col") of the closures that the taint analysis followed this call to the target with (edge_contexts),
+	// when it applied the closure at this call; none for the graph that was not written after the analysis.
+	MadeAt []string
 }
 
 // WalkCalls calls fn for every call site of the functions of the code (of the dependencies too, with deps), one row for
@@ -43,7 +47,10 @@ type CallEdge struct {
 // line and column of the call, then the caller, then the callee. It stops at the first error of fn.
 func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 	q := `SELECT c.id, cf.fid, coalesce(fl.path,''), c.line, c.col, c.kind, coalesce(c.callee,''), c.ncand, c.implicit_unknown, coalesce(e.layer,''), coalesce(e.basis,''),
-		coalesce(tf.fid,''), coalesce(tf.symbol,''), coalesce(tfl.path,''), coalesce(tf.line,0), coalesce(tf.col,0), coalesce(tf.has_body,0)
+		coalesce(tf.fid,''), coalesce(tf.symbol,''), coalesce(tfl.path,''), coalesce(tf.line,0), coalesce(tf.col,0), coalesce(tf.has_body,0),
+		coalesce((SELECT group_concat(p, char(10)) FROM (SELECT coalesce(rf.path,'') || ':' || r.line || ':' || r.col AS p
+			FROM edge_contexts x JOIN refs r ON r.id = x.ref_id LEFT JOIN files rf ON rf.id = r.file_id
+			WHERE x.edge_id = e.rowid ORDER BY rf.path, r.line, r.col)), '')
 	FROM callsites c
 	JOIN funcs cf ON cf.id = c.func_id
 	LEFT JOIN files fl ON fl.id = c.file_id
@@ -72,12 +79,15 @@ func (d *DB) WalkCalls(deps bool, fn func(CallEdge) error) error {
 		var e CallEdge
 		var body sql.NullInt64
 		var unknown int
-		var edgeLayer, edgeBasis string
+		var edgeLayer, edgeBasis, madeAt string
 		if err := rows.Scan(&e.CallSite, &e.Caller, &e.File, &e.Line, &e.Col, &e.Kind, &e.Callee, &e.NCand, &unknown, &edgeLayer, &edgeBasis,
-			&e.ToFID, &e.ToSymbol, &e.ToFile, &e.ToLine, &e.ToCol, &body); err != nil {
+			&e.ToFID, &e.ToSymbol, &e.ToFile, &e.ToLine, &e.ToCol, &body, &madeAt); err != nil {
 			return fmt.Errorf("read calls: %w", err)
 		}
 		e.ToHasBody = body.Int64 != 0
+		if madeAt != "" {
+			e.MadeAt = strings.Split(madeAt, "\n")
+		}
 		e.Implicit = edgeBasis == BasisModel
 		e.Context = edgeLayer == LayerFlow
 		if pending != nil && pending.CallSite != e.CallSite {

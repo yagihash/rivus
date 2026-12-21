@@ -286,6 +286,7 @@ func write(path string, in *Input) (*Counts, error) {
 	}
 	// the call sites, and the edges
 	callAt := map[callKey]int64{}
+	callSiteOf := map[*sg.Instr]int64{}
 	var counts Counts
 	if err := stage("funcs"); err != nil {
 		return nil, err
@@ -315,7 +316,13 @@ func write(path string, in *Input) (*Counts, error) {
 					pos.File = fn.Pos.File
 				}
 				callAt[callKey{fn.ID, pos.File, pos.Offset}] = id
+				callSiteOf[ins] = id
 			}
+		}
+	}
+	if w.flow {
+		if err := w.edgeContexts(funcs, callSiteOf); err != nil {
+			return nil, err
 		}
 	}
 	for _, s := range siteList {
