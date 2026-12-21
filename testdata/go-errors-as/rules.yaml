@@ -1,0 +1,10 @@
+ruleset: rivus/errs@1
+
+sources:
+  - symbol: example.com/errs.Source
+    labels: [user_input]
+
+sinks:
+  - symbol: example.com/errs.Run
+    args: [0]
+    category: command_injection

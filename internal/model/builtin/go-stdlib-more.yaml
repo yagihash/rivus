@@ -318,7 +318,7 @@ propagators:
   - symbol: (context.Context).Value
     flows: [{from: recv, to: result}]
   - symbol: errors.As
-    flows: [{from: arg0, to: arg1}]
+    flows: [{from: arg0, to: arg1, same_shape: true}]
   - symbol: errors.Join
     flows: [{from: arg0, to: result}]
   - symbol: log/slog.String
