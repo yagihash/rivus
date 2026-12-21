@@ -172,3 +172,24 @@ runs:
     runs: receiver
   - symbol: dart:async#Stream.drain
     runs: receiver
+
+# The parts of a StreamController, a listen and a subscription that the analysis of a sync controller reads (internal/taint synclisten.go):
+# a controller made with `sync: true` calls its listeners in the call of add. A callback of onListen, onCancel, onPause or onResume
+# changes the order of the calls, so a controller that is given one is not read.
+roles:
+  - symbol: dart:async#StreamController.new
+    role: controller_new
+    sync_arg: sync
+    order_args: [onListen, onCancel, onPause, onResume]
+  - symbol: dart:async#StreamController.broadcast
+    role: controller_new
+    sync_arg: sync
+    order_args: [onListen, onCancel, onPause, onResume]
+  - symbol: dart:async#StreamController.add
+    role: controller_add
+  - symbol: dart:async#Stream.listen
+    role: stream_listen
+  - symbol: dart:async#StreamSubscription.pause
+    role: subscription_pause
+  - symbol: dart:async#StreamSubscription.onData
+    role: subscription_replace

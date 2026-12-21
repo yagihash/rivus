@@ -27,6 +27,7 @@ func (r *Rules) Canonicalize(c PathCanonicalizer) {
 	r.SelfFirst = canonSet(r.SelfFirst, sym)
 	r.ConfigReads = canonSet(r.ConfigReads, sym)
 	r.RunsRecv = canonSet(r.RunsRecv, sym)
+	r.Roles = canonRoles(r.Roles, sym)
 	r.GlobalsHoldNothing = canonSet(r.GlobalsHoldNothing, sym)
 	for i := range r.ParamTypes {
 		r.ParamTypes[i].Type = c.Canon(r.ParamTypes[i].Type)

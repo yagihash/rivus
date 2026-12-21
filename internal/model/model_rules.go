@@ -123,6 +123,8 @@ type Rules struct {
 	// RunsRust are the rows of runs that tell what a Rust function of std calls in the code of the program (type_impl, converts_error,
 	// held_closures, given_closures), in the order of the rule sets and of the rows.
 	RunsRust []RunsRow
+	// Roles are the library functions that play a part in a family that an analysis follows (RoleRow), by symbol.
+	Roles map[string]RoleRow
 	// GlobalsHoldNothing are the package variables that hold nothing for the code that reads them (a rule that says
 	// everything, in any set, takes the variable out).
 	GlobalsHoldNothing map[string]bool
@@ -180,6 +182,7 @@ func Merge(sets ...*RuleSet) *Rules {
 		SelfFirst:      map[string]bool{},
 		ConfigReads:    map[string]bool{},
 		RunsRecv:       map[string]bool{},
+		Roles:          map[string]RoleRow{},
 
 		GlobalsHoldNothing: map[string]bool{},
 		everything:         map[string]bool{},
@@ -240,6 +243,7 @@ func (r *Rules) AddSets(sets ...*RuleSet) {
 		for _, c := range rs.ConfigReads {
 			r.ConfigReads[c.Symbol] = true
 		}
+		r.addRoles(rs.Roles)
 		for _, c := range rs.Runs {
 			switch c.Runs {
 			case RunsReceiver:

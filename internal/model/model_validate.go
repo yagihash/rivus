@@ -381,6 +381,21 @@ func (rs *RuleSet) validate() error {
 			return err
 		}
 	}
+	for i, c := range rs.Roles {
+		what := fmt.Sprintf("roles[%d]", i)
+		if err := c.Provenance.validate(what); err != nil {
+			return err
+		}
+		if c.Symbol == "" {
+			return fmt.Errorf("%s: symbol is required", what)
+		}
+		if err := checkSymbol(c.Symbol, what); err != nil {
+			return err
+		}
+		if err := validateRole(c, what); err != nil {
+			return err
+		}
+	}
 	for i, c := range rs.Runs {
 		what := fmt.Sprintf("runs[%d]", i)
 		if err := c.Provenance.validate(what); err != nil {
