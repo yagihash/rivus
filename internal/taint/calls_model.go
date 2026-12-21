@@ -230,7 +230,8 @@ func (s *state) selectVals(cc *callCtx, sel model.Selector) []*sg.Value {
 }
 
 // suppressed records that a model removed a label. Every such place feeds the counts of Result.ModelStops; only
-// a place of a model that is not a checked built-in one (listed) is also a row of Result.Suppressions.
+// a place that Result.Suppressions lists (listed: a sanitizer decided by an LLM, or a cut by a model that is not
+// built-in; the callers decide) is also a row of it.
 func (s *state) suppressed(cc *callCtx, m *ModelRef, e Elem, listed bool) {
 	if s.suppressions == nil {
 		s.suppressions = map[string]*Suppression{}
