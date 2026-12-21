@@ -588,7 +588,7 @@ class _Index extends RecursiveAstVisitor<void> {
     final out = prog.types[tid] ??= {};
     prog.typeFields[tid] ??= [
       for (final f in el.fields)
-        if (!f.isStatic && !f.isSynthetic && (f.name ?? '').isNotEmpty) (f.name!, typeId(f.type)),
+        if (!f.isStatic && f.isOriginDeclaration && (f.name ?? '').isNotEmpty) (f.name!, typeId(f.type)),
     ];
     for (final s in supers) {
       final id = typeId(s);
