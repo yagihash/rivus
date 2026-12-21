@@ -74,15 +74,15 @@ func main() {
 func size(s []int) int { return len(s) }
 `)
 	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-graph", db, "./...")
-	out := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)
-	if again := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db); !bytes.Equal(out, again) {
+	runIn(t, binary, dir, nil, "index", "-db", db, "./...")
+	out := runIn(t, binary, dir, nil, "graph", "calls", "-db", db)
+	if again := runIn(t, binary, dir, nil, "graph", "calls", "-db", db); !bytes.Equal(out, again) {
 		t.Errorf("two runs differ:\n%s\n%s", out, again)
 	}
 	// the same file made again gives the same lines
 	db2 := filepath.Join(dir, "g2.db")
-	runIn(t, binary, dir, nil, "index", "-graph", db2, "./...")
-	if again := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db2); !bytes.Equal(out, again) {
+	runIn(t, binary, dir, nil, "index", "-db", db2, "./...")
+	if again := runIn(t, binary, dir, nil, "graph", "calls", "-db", db2); !bytes.Equal(out, again) {
 		t.Errorf("two indexes differ:\n%s\n%s", out, again)
 	}
 	got := map[string]callLine{}
@@ -135,9 +135,9 @@ func TestGraphCallsDart(t *testing.T) {
 	os.WriteFile(irFile, stream, 0o644)
 	rules, _ := filepath.Abs("../../extractor/dart/test/sample/rules.yaml")
 	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-graph", db)
-	out := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)
-	if again := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db); !bytes.Equal(out, again) {
+	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-db", db)
+	out := runIn(t, binary, dir, nil, "graph", "calls", "-db", db)
+	if again := runIn(t, binary, dir, nil, "graph", "calls", "-db", db); !bytes.Equal(out, again) {
 		t.Errorf("two runs differ")
 	}
 	edges := 0

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -10,8 +11,8 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// index -flow -db writes the same findings that the JSON index (-taint -o) holds for the same input, and the JSON is left alone.
-func TestIndexFlowDBHoldsTheFindingsOfTheJSONIndex(t *testing.T) {
+// index -flow -db writes the same findings that analyze reports for the same input.
+func TestIndexFlowDBHoldsTheFindingsOfAnalyze(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "go.mod"), "module example.com/c\n\ngo 1.21\n")
@@ -29,14 +30,12 @@ func h(w http.ResponseWriter, r *http.Request) {
 func main() { http.HandleFunc("/", h); http.ListenAndServe(":0", nil) }
 `)
 	tmp := t.TempDir()
-	js := filepath.Join(tmp, "i.json")
-	jdb := filepath.Join(tmp, "j.db")
 	fdb := filepath.Join(tmp, "f.db")
-	runIn(t, binary, dir, nil, "index", "-taint", "-o", js, "-graph", jdb, "./...")
+	out := runIn(t, binary, dir, nil, "analyze", "./...")
 	runIn(t, binary, dir, nil, "index", "-flow", "-db", fdb, "./...")
 
-	rep, err := report.Load(js)
-	if err != nil {
+	var rep report.Report
+	if err := json.Unmarshal(out, &rep); err != nil {
 		t.Fatal(err)
 	}
 	if len(rep.Findings) == 0 {

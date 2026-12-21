@@ -3,8 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -59,11 +57,12 @@ func sameAsReport(t *testing.T, rep *report.Report, got *graphdb.Findings) {
 }
 
 // sameAnswers asks the questions that a report allows (each end of each finding by its site and by its symbol, and a site that has no
-// finding) of the report's JSON, saved as a file, and of the graph file of the same run, and compares the answers whole.
+// finding) of the report's JSON, read back and answered in the process, and of the graph file of the same run (query -db), and
+// compares the answers whole. The notes are left out: the file's answer adds one that says what a db answers.
 func sameAnswers(t *testing.T, dir string, rep *report.Report, reportJSON []byte, db string) {
 	t.Helper()
-	js := filepath.Join(t.TempDir(), "r.json")
-	if err := os.WriteFile(js, reportJSON, 0o600); err != nil {
+	var saved report.Report
+	if err := json.Unmarshal(reportJSON, &saved); err != nil {
 		t.Fatal(err)
 	}
 	questions := map[string]bool{}
@@ -88,29 +87,36 @@ func sameAnswers(t *testing.T, dir string, rep *report.Report, reportJSON []byte
 	questions["-sink\x00no.such/symbol.X"] = true
 	for q := range questions {
 		flag, value, _ := strings.Cut(q, "\x00")
-		want := runIn(t, binary, dir, nil, "query", "-index", js, flag, value)
-		// the sentences that name the flag or the file
-		got := runIn(t, binary, dir, nil, "query", "-db", db, flag, value)
-		for _, r := range [][2]string{
-			{"(without -db)", "(without -index)"},
-			{"the db holds no site of this symbol: a db answers", "the index holds no site of this symbol: an index answers"},
-			{"write the db again (rivus index -flow -db)", "index again"},
-		} {
-			got = bytes.Replace(got, []byte(r[0]), []byte(r[1]), 1)
+		var query report.Query
+		switch flag {
+		case "-site":
+			query.Site = value
+		case "-sink":
+			query.Sink = value
+		case "-source":
+			query.Source = value
 		}
-		want, got = fixClocks(want), fixClocks(got)
-		if !bytes.Equal(want, got) {
-			w, g := strings.Split(string(want), "\n"), strings.Split(string(got), "\n")
-			if len(w) != len(g) {
-				t.Errorf("query %s %s: the file answers with %d lines, the JSON with %d\njson: %s\nfile: %s", flag, value, len(g), len(w), want, got)
-				continue
-			}
-			for i := range w {
-				if w[i] != g[i] {
-					t.Errorf("query %s %s: the file answers differently from the JSON at line %d\njson: %s\nfile: %s", flag, value, i+1, w[i], g[i])
-					break
-				}
-			}
+		res, err := saved.Run(query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Notes = nil
+		var want bytes.Buffer
+		if err := writeJSON(&want, res); err != nil {
+			t.Fatal(err)
+		}
+		var got report.QueryResult
+		if err := json.Unmarshal(runIn(t, binary, dir, nil, "query", "-db", db, flag, value), &got); err != nil {
+			t.Fatal(err)
+		}
+		got.Notes = nil
+		var gotJSON bytes.Buffer
+		if err := writeJSON(&gotJSON, got); err != nil {
+			t.Fatal(err)
+		}
+		w, g := fixClocks(want.Bytes()), fixClocks(gotJSON.Bytes())
+		if !bytes.Equal(w, g) {
+			t.Errorf("query %s %s: the file answers differently from the report of the run\nreport: %s\nfile:   %s", flag, value, w, g)
 		}
 	}
 	if len(questions) < 3 {

@@ -38,7 +38,7 @@ else
       cmd/*_test.go | internal/*_test.go | */doc.go | */README.md | */testdata/* | extractor/rust/tests/* | extractor/dart/test/* | extractor/*/*_test.*) ;;
       cmd/* | internal/* | extractor/*) cmb=1 ;;
     esac
-    # The drift between `rivus index` and `rivus analyze -graph` over the whole of rivus-bench (scripts/ci/bench-drift.sh) runs in a pull request only for the core and the graph
+    # The drift between `rivus index` and `rivus analyze -db` over the whole of rivus-bench (scripts/ci/bench-drift.sh) runs in a pull request only for the core and the graph
     # (what makes the calls, the paths and the graph), what measures it and its recorded counts; main always. A test file is not in the rivus binary (nor is a test of an extractor: Rust `tests/` and `*_test`, Dart `test/`).
     case "$p" in
       cmd/*_test.go | internal/*_test.go | extractor/*/README.md | extractor/rust/tests/* | extractor/dart/test/* | extractor/*/*_test.*) ;;

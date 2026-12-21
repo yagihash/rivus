@@ -1,0 +1,4 @@
+{
+  "gin": {"budget_exhausted": 5, "func_timeouts": 0},
+  "validator": {"budget_exhausted": 0, "func_timeouts": 0}
+}

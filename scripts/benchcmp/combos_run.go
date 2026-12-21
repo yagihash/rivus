@@ -170,7 +170,7 @@ func planComboLang(l Lang, rivus, bench, tmp string, calls bool, dir string) {
 	}
 }
 
-// runComboLang runs rivus once on every combo fixture of the language (rivus analyze -graph; with calls, rivus graph calls on that graph) and
+// runComboLang runs rivus once on every combo fixture of the language (rivus analyze -db; with calls, rivus graph calls on that graph) and
 // classifies its rows. A fixture that has no row to measure (-default-flags, and no calls) is not run.
 func runComboLang(l Lang, rivus, bench, tmp string, workers int, calls bool, dir string) (comboResult, error) {
 	res := comboResult{Lang: l.Name, Dir: dir}

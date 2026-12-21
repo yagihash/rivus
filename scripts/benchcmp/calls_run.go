@@ -11,7 +11,7 @@ import (
 	"sync"
 )
 
-// callsOf runs rivus on a fixture and reads what it says of its calls: the edges of the call graph (rivus analyze -graph, then rivus graph calls) and the
+// callsOf runs rivus on a fixture and reads what it says of its calls: the edges of the call graph (rivus analyze -db, then rivus graph calls) and the
 // uncertainties of the analysis (rivus analyze), with the flags of the table of the flows (rivusFlags). An analysis that is incomplete or that a
 // limit of the clock cut is an error, as for the flows: a table over it would count the edges it lost as misses.
 func callsOf(lang Lang, rivus, bench, fixture, tmp string, src *Source) (*CallResult, error) {

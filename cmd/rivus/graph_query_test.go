@@ -81,10 +81,10 @@ func TestGraphCallersCalleesPathOfGoCode(t *testing.T) {
 	t.Parallel()
 	app, _ := graphProject(t)
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, app, nil, "index", "-graph", db, "./...")
+	runIn(t, binary, app, nil, "index", "-db", db, "./...")
 
 	// a symbol: who calls dep.Double (main, and apply by the function value)
-	q := graphQuery(t, app, "callers", "-graph", db, "example.com/dep.Double")
+	q := graphQuery(t, app, "callers", "-db", db, "example.com/dep.Double")
 	var from []string
 	for _, e := range q.Edges {
 		from = append(from, e.From+":"+e.Kind)
@@ -101,29 +101,29 @@ func TestGraphCallersCalleesPathOfGoCode(t *testing.T) {
 		}
 	}
 	// the flags may follow the target
-	if q2 := graphQuery(t, app, "callers", "example.com/dep.Double", "--depth", "2", "-graph", db); q2.Query.Depth != 2 {
+	if q2 := graphQuery(t, app, "callers", "example.com/dep.Double", "--depth", "2", "-db", db); q2.Query.Depth != 2 {
 		t.Errorf("%+v", q2.Query)
 	}
 	// by a position, relative or absolute, with the same answer
 	line := lineOf(t, app, `_ = r.Run("ls")`)
-	rel := graphQuery(t, app, "callees", "-graph", db, "main.go:"+itoa(line))
-	abs := graphQuery(t, app, "callees", "-graph", db, filepath.Join(app, "main.go")+":"+itoa(line))
+	rel := graphQuery(t, app, "callees", "-db", db, "main.go:"+itoa(line))
+	abs := graphQuery(t, app, "callees", "-db", db, filepath.Join(app, "main.go")+":"+itoa(line))
 	if len(rel.Edges) == 0 || len(rel.Edges) != len(abs.Edges) || rel.Edges[0].Kind != "interface" || rel.Edges[0].Candidates != 2 {
 		t.Errorf("%+v / %+v", rel.Edges, abs.Edges)
 	}
 	// a line with several calls: the choice, not an error
-	amb := graphQuery(t, app, "callers", "-graph", db, "main.go:"+itoa(lineOf(t, app, "if len(fmt.Sprint(dep.Double(2)))")))
+	amb := graphQuery(t, app, "callers", "-db", db, "main.go:"+itoa(lineOf(t, app, "if len(fmt.Sprint(dep.Double(2)))")))
 	if len(amb.Ambiguous) < 2 || len(amb.Edges) != 0 || len(amb.Hints) == 0 {
 		t.Errorf("%+v", amb)
 	}
 	for _, a := range amb.Ambiguous {
 		// each of the choices is a call that can be asked for
-		if got := graphQuery(t, app, "callees", "-graph", db, a.At); len(got.Start) != 1 {
+		if got := graphQuery(t, app, "callees", "-db", db, a.At); len(got.Start) != 1 {
 			t.Errorf("%s: %+v", a.At, got)
 		}
 	}
 	// the builtin len is left out, and counted
-	c := graphQuery(t, app, "callees", "-graph", db, "example.com/app.main")
+	c := graphQuery(t, app, "callees", "-db", db, "example.com/app.main")
 	if c.Omitted["builtin"] < 1 {
 		t.Errorf("%v", c.Omitted)
 	}
@@ -133,21 +133,21 @@ func TestGraphCallersCalleesPathOfGoCode(t *testing.T) {
 		}
 	}
 	// the path: main to os/exec.Command goes through an interface, so it is uncertain
-	p := graphQuery(t, app, "path", "-graph", db, "--from", "example.com/app.main", "--to", "os/exec.Command")
+	p := graphQuery(t, app, "path", "-db", db, "--from", "example.com/app.main", "--to", "os/exec.Command")
 	if !p.Reachable || p.Certainty != "uncertain" || len(p.Paths) == 0 || p.Paths[0].Steps[0].Func != "example.com/app.main" {
 		t.Errorf("%+v", p)
 	}
 	// a path that does not exist
-	if n := graphQuery(t, app, "path", "-graph", db, "--from", "example.com/dep.Double", "--to", "example.com/app.main"); n.Reachable || len(n.Paths) != 0 {
+	if n := graphQuery(t, app, "path", "-db", db, "--from", "example.com/dep.Double", "--to", "example.com/app.main"); n.Reachable || len(n.Paths) != 0 {
 		t.Errorf("%+v", n)
 	}
 	// a symbol that is not there: an error that names what is near
-	cmd := runFail(t, app, "graph", "callers", "-graph", db, "os/exec.Comman")
+	cmd := runFail(t, app, "graph", "callers", "-db", db, "os/exec.Comman")
 	if !strings.Contains(cmd, "no function") {
 		t.Errorf("%s", cmd)
 	}
-	// neither -graph nor -C
-	if out := runFail(t, app, "graph", "callers", "x"); !strings.Contains(out, "-graph") {
+	// neither -db nor -C
+	if out := runFail(t, app, "graph", "callers", "x"); !strings.Contains(out, "-db") {
 		t.Errorf("%s", out)
 	}
 }
@@ -206,7 +206,7 @@ func TestGraphQueryOnTheSampleOfTheRepository(t *testing.T) {
 	dir := t.TempDir()
 	db := filepath.Join(dir, "g.db")
 	sample := testdataGo(t)
-	runIn(t, binary, sample, nil, "index", "-graph", db, "./...")
+	runIn(t, binary, sample, nil, "index", "-db", db, "./...")
 	d, err := graphdb.Open(db)
 	if err != nil {
 		t.Fatal(err)
@@ -216,12 +216,12 @@ func TestGraphQueryOnTheSampleOfTheRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Close()
-	q := graphQuery(t, sample, "callers", "-graph", db, pos.File)
+	q := graphQuery(t, sample, "callers", "-db", db, pos.File)
 	if len(q.Edges) == 0 {
 		t.Errorf("%s has no caller", pos.File)
 	}
 	// a path from a caller to it
-	p := graphQuery(t, sample, "path", "-graph", db, "--from", q.Edges[0].From, "--to", pos.File)
+	p := graphQuery(t, sample, "path", "-db", db, "--from", q.Edges[0].From, "--to", pos.File)
 	if !p.Reachable || len(p.Paths) == 0 {
 		t.Errorf("%+v", p)
 	}

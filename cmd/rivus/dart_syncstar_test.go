@@ -54,8 +54,8 @@ func TestDartGraphCallsSyncStar(t *testing.T) {
 		t.Fatal(err)
 	}
 	db := filepath.Join(tmp, "g.db")
-	runIn(t, binary, tmp, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-graph", db)
-	out := runIn(t, binary, tmp, nil, "graph", "calls", "-graph", db)
+	runIn(t, binary, tmp, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-db", db)
+	out := runIn(t, binary, tmp, nil, "graph", "calls", "-db", db)
 	calls := parseCalls(t, out)
 
 	src, err := os.ReadFile(filepath.Join(dir, "lib", "main.dart"))

@@ -41,7 +41,7 @@ var storedFlagNames = map[string]bool{
 // file has (a file made with -tests is not stale for a question without it). An explicit -rules wins over
 // the record.
 //
-// Only the flags that flagValues writes are adopted (storedFlagNames). The file is an input that cannot be trusted (-graph may name a
+// Only the flags that flagValues writes are adopted (storedFlagNames). The file is an input that cannot be trusted (-db may name a
 // file that someone else made): a record that names -dart-extractor, -rust-extractor, -unsafe-host-exec or -isolation-read would make
 // rivus run a program of the file's choosing, or hand the build more than the person gave.
 func adoptStoredFlags(fs *flag.FlagSet, stored map[string]string) {
@@ -122,11 +122,11 @@ func graphQueryFlags(fs *flag.FlagSet, op string) *graphQueryCmd {
 	}
 	sidesOf(fs).header = fmt.Sprintf("usage: rivus graph %s [flags] %s\n\n", op, map[bool]string{true: "--from <target> --to <target>", false: "<target>"}[op == "path"]) +
 		strings.SplitN(graphUsage, "\nCommands:", 2)[0][len("rivus graph - search the call graph saved by \"rivus index\"\n"):] + pathCertaintyHelp(op) + "\nflags:\n"
-	usual(fs, "graph", "db", "depth", "limit", "include-builtin", "pretty", "site", "avoid", "avoid-call", "via", "only-impl", "refs")
+	usual(fs, "db", "depth", "limit", "include-builtin", "pretty", "site", "avoid", "avoid-call", "via", "only-impl", "refs")
 	if op == "path" {
 		usual(fs, "from", "to", "from-entry", "no-refs", "hubs")
 	}
-	kind(fs, "file", "graph", "db")
+	kind(fs, "file", "db")
 	return c
 }
 
@@ -142,7 +142,7 @@ func runGraphQuery(op string, args []string) error {
 	from, to, hubs, fromEntry, noRefs := c.from, c.to, c.hubs, c.fromEntry, c.noRefs
 	avoid, avoidCall, via, onlyImpl := c.avoid, c.avoidCall, c.via, c.onlyImpl
 	if *graph == "" && !o.dirSet {
-		return fmt.Errorf("graph %s needs -graph <file>, or -C <dir> to find the file in the cache", op)
+		return fmt.Errorf("graph %s needs -db <file>, or -C <dir> to find the file in the cache", op)
 	}
 	if (op == "impls" || op == "dispatchers") && *refs {
 		return fmt.Errorf("graph %s: --refs is for callers, callees and path", op)

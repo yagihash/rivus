@@ -31,7 +31,7 @@ func rawFindingsOf(t *testing.T, out []byte) []byte {
 func checkGraphKeepsPaths(t *testing.T, dir string, env []string, args ...string) {
 	t.Helper()
 	without := runIn(t, binary, dir, env, append([]string{"analyze"}, args...)...)
-	with := runIn(t, binary, dir, env, append([]string{"analyze", "-graph", filepath.Join(t.TempDir(), "g.db")}, args...)...)
+	with := runIn(t, binary, dir, env, append([]string{"analyze", "-db", filepath.Join(t.TempDir(), "g.db")}, args...)...)
 	a, b := rawFindingsOf(t, without), rawFindingsOf(t, with)
 	if !bytes.Contains(a, []byte(`"steps"`)) {
 		t.Fatalf("no path in the findings:\n%s", a)

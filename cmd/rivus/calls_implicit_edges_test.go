@@ -122,8 +122,8 @@ func main() {
 }
 `)
 	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-graph", db, "./...")
-	out := string(runIn(t, binary, dir, nil, "graph", "path", "-graph", db, "--from", "example.com/c.main", "--to", "example.com/c.cb"))
+	runIn(t, binary, dir, nil, "index", "-db", db, "./...")
+	out := string(runIn(t, binary, dir, nil, "graph", "path", "-db", db, "--from", "example.com/c.main", "--to", "example.com/c.cb"))
 	var res struct {
 		Certainty string `json:"certainty"`
 		Paths     []struct {

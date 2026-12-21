@@ -27,7 +27,7 @@ const SchemaName = "rivus.graph/1"
 // LayerStructure is the layer of functions, call sites, edges and sites.
 const LayerStructure = "structure"
 
-// LayerFlow marks a graph that was written after the taint analysis ("rivus index -taint", "rivus analyze -graph"): the calls of function
+// LayerFlow marks a graph that was written after the taint analysis ("rivus index -flow", "rivus analyze -db"): the calls of function
 // values carry what the analysis followed. A graph without it says that those calls were not followed (not that they have no callee).
 const LayerFlow = "flow"
 

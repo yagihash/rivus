@@ -2,33 +2,29 @@ package main
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
 // The graph says whether it was written with the result of the taint analysis (the layer "flow"): the structure-only index does not
-// have it, and "rivus index -taint" and "rivus analyze -graph" do. The calls of function values that were not followed are told
+// have it, and "rivus index -flow" and "rivus analyze -db" do. The calls of function values that were not followed are told
 // apart from the calls that have no callee only by it, so a reader of the graph can say why.
 func TestGraphFlowLayer(t *testing.T) {
 	t.Parallel()
 	dir, structure := callgraphGoIndex(t)
 	flowIndex := filepath.Join(dir, "f.db")
-	runIn(t, binary, dir, nil, "index", "-o", filepath.Join(dir, "f.json"), "-lang", "go", "-graph", flowIndex, "-C", dir, "./...")
+	runIn(t, binary, dir, nil, "index", "-flow", "-lang", "go", "-db", flowIndex, "-C", dir, "./...")
 	flowAnalyze := filepath.Join(dir, "a.db")
-	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-graph", flowAnalyze, "-C", dir, "./...")
+	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-db", flowAnalyze, "-C", dir, "./...")
 	for _, c := range []struct {
 		name, db string
 		flow     bool
-	}{{"index", structure, false}, {"index -taint", flowIndex, true}, {"analyze -graph", flowAnalyze, true}} {
-		info := string(runIn(t, binary, dir, nil, "graph", "info", "-graph", c.db))
+	}{{"index", structure, false}, {"index -flow", flowIndex, true}, {"analyze -db", flowAnalyze, true}} {
+		info := string(runIn(t, binary, dir, nil, "graph", "info", "-db", c.db))
 		if got := strings.Contains(info, `"flow"`); got != c.flow {
 			t.Errorf("%s: flow layer present = %v, want %v\n%s", c.name, got, c.flow, info)
 		}
-	}
-	if _, err := os.Stat(filepath.Join(dir, "f.json")); err != nil {
-		t.Errorf("index -o wrote no JSON index: %v", err)
 	}
 }
 
@@ -40,7 +36,7 @@ func TestGraphAssumedCallEdge(t *testing.T) {
 	dir := driftAbs(t, "testdata", "go")
 	tmp := t.TempDir()
 	hasEdge := func(db string) bool {
-		out := string(runIn(t, binary, dir, nil, "graph", "calls", "-graph", db))
+		out := string(runIn(t, binary, dir, nil, "graph", "calls", "-db", db))
 		for _, l := range strings.Split(out, "\n") {
 			if strings.Contains(l, `"caller":"(*example.com/cases/cases/capcell.engine).run"`) &&
 				strings.Contains(l, `"id":"(*example.com/cases/cases/capcell.engine).run$1"`) {
@@ -50,14 +46,14 @@ func TestGraphAssumedCallEdge(t *testing.T) {
 		return false
 	}
 	structure := filepath.Join(tmp, "s.db")
-	runIn(t, binary, dir, nil, "index", "-lang", "go", "-graph", structure, "./cases/capcell")
+	runIn(t, binary, dir, nil, "index", "-lang", "go", "-db", structure, "./cases/capcell")
 	analyzed := filepath.Join(tmp, "a.db")
-	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-rules", "rules.yaml", "-graph", analyzed, "./cases/capcell")
-	for name, db := range map[string]string{"index": structure, "analyze -graph": analyzed} {
+	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-rules", "rules.yaml", "-db", analyzed, "./cases/capcell")
+	for name, db := range map[string]string{"index": structure, "analyze -db": analyzed} {
 		if hasEdge(db) {
 			t.Errorf("%s: the make site of run$1 is a call (an edge from run)", name)
 		}
-		out := string(runIn(t, binary, dir, nil, "graph", "callees", "--refs", "--depth", "1", "-graph", db, "(*example.com/cases/cases/capcell.engine).run"))
+		out := string(runIn(t, binary, dir, nil, "graph", "callees", "--refs", "--depth", "1", "-db", db, "(*example.com/cases/cases/capcell.engine).run"))
 		if !strings.Contains(out, `"ref_kind":"closure"`) {
 			t.Errorf("%s: run has no reference of the kind closure to run$1:\n%s", name, out)
 		}
@@ -72,12 +68,12 @@ func TestGraphCallsMadeAt(t *testing.T) {
 	dir := driftAbs(t, "testdata", "go")
 	tmp := t.TempDir()
 	structure := filepath.Join(tmp, "s.db")
-	runIn(t, binary, dir, nil, "index", "-lang", "go", "-graph", structure, "./cases/capstop", "./cases/paramshare/...", "./cases/capmadeat")
+	runIn(t, binary, dir, nil, "index", "-lang", "go", "-db", structure, "./cases/capstop", "./cases/paramshare/...", "./cases/capmadeat")
 	analyzed := filepath.Join(tmp, "a.db")
-	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-rules", "rules.yaml", "-graph", analyzed, "./cases/capstop", "./cases/paramshare/...", "./cases/capmadeat")
+	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-rules", "rules.yaml", "-db", analyzed, "./cases/capstop", "./cases/paramshare/...", "./cases/capmadeat")
 	madeAt := func(db string) map[string]string { // callee ID suffix -> made_at
 		got := map[string]string{}
-		out := string(runIn(t, binary, dir, nil, "graph", "calls", "-graph", db))
+		out := string(runIn(t, binary, dir, nil, "graph", "calls", "-db", db))
 		for _, l := range strings.Split(out, "\n") {
 			var line struct {
 				Callee *struct{ ID string } `json:"callee"`

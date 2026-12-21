@@ -20,8 +20,8 @@ func TestDartGraphCallsValuesNotFollowed(t *testing.T) {
 	write(t, rules, "ruleset: t/cv@1\nsources:\n  - symbol: package:callgraph_values/values.dart#nothing\n    labels: [user_input]\nsinks:\n  - symbol: package:callgraph_values/values.dart#nosink\n    category: test\n")
 	tmp := t.TempDir()
 	db := filepath.Join(tmp, "g.db")
-	runIn(t, binary, tmp, nil, "index", "-ir", f.ir, "-rules", rules, "-no-project-rules", "-graph", db)
-	out := runIn(t, binary, tmp, nil, "graph", "calls", "-graph", db)
+	runIn(t, binary, tmp, nil, "index", "-ir", f.ir, "-rules", rules, "-no-project-rules", "-db", db)
+	out := runIn(t, binary, tmp, nil, "graph", "calls", "-db", db)
 	perSite := map[string]int{}
 	values := 0
 	for _, l := range parseCalls(t, out) {
@@ -58,7 +58,7 @@ func callgraphGoIndex(t *testing.T) (dir, db string) {
 	write(t, filepath.Join(dir, "go.mod"), callgraphGoMod)
 	write(t, filepath.Join(dir, "values.go"), string(src))
 	db = filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-lang", "go", "-graph", db, "-C", dir, "./...")
+	runIn(t, binary, dir, nil, "index", "-lang", "go", "-db", db, "-C", dir, "./...")
 	return dir, db
 }
 
@@ -68,7 +68,7 @@ func TestGoGraphCallsClosureOnTheSpot(t *testing.T) {
 	t.Parallel()
 	dir, db := callgraphGoIndex(t)
 	n := 0
-	for _, l := range parseCalls(t, runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)) {
+	for _, l := range parseCalls(t, runIn(t, binary, dir, nil, "graph", "calls", "-db", db)) {
 		if strings.Contains(l.Caller, "onTheSpot") && l.Callee != nil && strings.Contains(l.Callee.ID, "onTheSpot$") {
 			n++
 			if l.Kind != "static" || l.Candidates != 1 {
@@ -80,7 +80,7 @@ func TestGoGraphCallsClosureOnTheSpot(t *testing.T) {
 		t.Errorf("%d calls of the closures of onTheSpot, want 3", n)
 	}
 	var p struct{ Certainty string }
-	if err := json.Unmarshal(runIn(t, binary, dir, nil, "graph", "path", "-graph", db, "--from", "cv.onTheSpot", "--to", "cv.t9"), &p); err != nil {
+	if err := json.Unmarshal(runIn(t, binary, dir, nil, "graph", "path", "-db", db, "--from", "cv.onTheSpot", "--to", "cv.t9"), &p); err != nil {
 		t.Fatal(err)
 	}
 	if p.Certainty != "certain" {
@@ -95,7 +95,7 @@ func TestGoGraphCallersRefsOnce(t *testing.T) {
 	var r struct {
 		Edges []struct{ From, To, At, Kind string }
 	}
-	if err := json.Unmarshal(runIn(t, binary, dir, nil, "graph", "callers", "-graph", db, "--refs", "cv.h9"), &r); err != nil {
+	if err := json.Unmarshal(runIn(t, binary, dir, nil, "graph", "callers", "-db", db, "--refs", "cv.h9"), &r); err != nil {
 		t.Fatal(err)
 	}
 	if len(r.Edges) != 1 || r.Edges[0].Kind != "ref" || r.Edges[0].At == "" {
@@ -110,11 +110,11 @@ func TestGoGraphCalleesFrontierReason(t *testing.T) {
 	write(t, filepath.Join(dir, "go.mod"), callgraphGoMod)
 	write(t, filepath.Join(dir, "a.go"), "package a\n\nfunc Run(f func()) { f() }\n")
 	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-lang", "go", "-graph", db, "-C", dir, "./...")
+	runIn(t, binary, dir, nil, "index", "-lang", "go", "-db", db, "-C", dir, "./...")
 	var r struct {
 		Frontier []struct{ Kind, Reason string }
 	}
-	if err := json.Unmarshal(runIn(t, binary, dir, nil, "graph", "callees", "-graph", db, "cv.Run"), &r); err != nil {
+	if err := json.Unmarshal(runIn(t, binary, dir, nil, "graph", "callees", "-db", db, "cv.Run"), &r); err != nil {
 		t.Fatal(err)
 	}
 	if len(r.Frontier) != 1 || r.Frontier[0].Reason != "not_followed" {

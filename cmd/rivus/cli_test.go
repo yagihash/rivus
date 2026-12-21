@@ -123,12 +123,12 @@ func TestSummaryDetailDropsPathsAndSnippets(t *testing.T) {
 
 func TestIndexAndQueryWithoutSource(t *testing.T) {
 	t.Parallel()
-	idx := filepath.Join(t.TempDir(), "index.json")
-	rivus(t, "index", "-rules", "rules.yaml", "-o", idx, "./cases/inter/...")
+	idx := filepath.Join(t.TempDir(), "index.db")
+	rivus(t, "index", "-flow", "-rules", "rules.yaml", "-db", idx, "./cases/inter/...")
 
 	// The query must be answered from the index alone.
 	var res report.QueryResult
-	out := rivus(t, "query", "-index", idx, "-sink", "example.com/cases/lib.Sink")
+	out := rivus(t, "query", "-db", idx, "-sink", "example.com/cases/lib.Sink")
 	if err := json.Unmarshal(out, &res); err != nil {
 		t.Fatal(err)
 	}
@@ -285,10 +285,10 @@ func TestModelsCoverageYAMLIsAValidRuleFile(t *testing.T) {
 
 func TestModelsCoverageFromAnIndex(t *testing.T) {
 	t.Parallel()
-	idx := filepath.Join(t.TempDir(), "index.json")
-	rivus(t, "index", "-rules", "rules.yaml", "-o", idx, "./cases/heap")
+	idx := filepath.Join(t.TempDir(), "index.db")
+	rivus(t, "index", "-flow", "-rules", "rules.yaml", "-db", idx, "./cases/heap")
 	var cov report.Coverage
-	if err := json.Unmarshal(rivus(t, "models", "coverage", "-index", idx), &cov); err != nil {
+	if err := json.Unmarshal(rivus(t, "models", "coverage", "-db", idx), &cov); err != nil {
 		t.Fatal(err)
 	}
 	if len(cov.Symbols) == 0 || cov.Total == 0 {
@@ -348,8 +348,8 @@ func TestResolveFromAnIRIndexTellsGoneFromNotAnalysed(t *testing.T) {
 	if err := os.WriteFile(irFile, rivus(t, "debug", "extract", "-texts", "./cases/grpcsrv"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	idx := filepath.Join(dir, "idx.json")
-	rivus(t, "index", "-ir", irFile, "-o", idx)
+	idx := filepath.Join(dir, "idx.db")
+	rivus(t, "index", "-flow", "-ir", irFile, "-db", idx)
 	bm := func(fn string) string {
 		p := filepath.Join(dir, "bm.json")
 		doc := `[{"id":"s2:0000","func":"` + fn + `","symbol":"x","fingerprint":{"content@2":"00","structural@2":"00"}}]`
@@ -364,7 +364,7 @@ func TestResolveFromAnIRIndexTellsGoneFromNotAnalysed(t *testing.T) {
 				Reason string `json:"reason"`
 			} `json:"results"`
 		}
-		if err := json.Unmarshal(rivus(t, "resolve", "-index", idx, "-bookmarks", bm(fn)), &out); err != nil || len(out.Results) != 1 {
+		if err := json.Unmarshal(rivus(t, "resolve", "-db", idx, "-bookmarks", bm(fn)), &out); err != nil || len(out.Results) != 1 {
 			t.Fatalf("%v %+v", err, out)
 		}
 		return out.Results[0].Reason
@@ -430,8 +430,8 @@ func rivusFails(t *testing.T, env []string, args ...string) string {
 func TestFlagValidation(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	idx := filepath.Join(dir, "idx.json")
-	rivus(t, "index", "-rules", "rules.yaml", "-o", idx, "./cases/hello")
+	idx := filepath.Join(dir, "idx.db")
+	rivus(t, "index", "-flow", "-rules", "rules.yaml", "-db", idx, "./cases/hello")
 
 	cases := []struct {
 		name string
@@ -444,8 +444,8 @@ func TestFlagValidation(t *testing.T) {
 		{"detail", nil, []string{"analyze", "-detail", "bogus", "./cases/hello"}, "detail"},
 		{"query detail", nil, []string{"query", "-sink", "x", "-detail", "bogus", "./cases/hello"}, "detail"},
 		{"query without question", nil, []string{"query", "./cases/hello"}, "exactly one"},
-		{"index and packages", nil, []string{"query", "-index", idx, "-sink", "x", "./cases/hello"}, "-index"},
-		{"index and analysis flag", nil, []string{"query", "-index", idx, "-sink", "x", "-tests"}, "-index"},
+		{"index and packages", nil, []string{"query", "-db", idx, "-sink", "x", "./cases/hello"}, "-db"},
+		{"index and analysis flag", nil, []string{"query", "-db", idx, "-sink", "x", "-tests"}, "-db"},
 		{"blank extractor flag", nil, []string{"analyze", "-lang", "dart", "-dart-extractor", " ", "./cases/hello"}, "extractor"},
 		{"blank extractor env", []string{"RIVUS_DART_EXTRACTOR= "}, []string{"analyze", "-lang", "dart", "./cases/hello"}, "extractor"},
 	}
@@ -461,10 +461,10 @@ func TestFlagValidation(t *testing.T) {
 // it is not the same as "nothing reaches it".
 func TestIndexQueryAboutUnknownSymbolSaysSo(t *testing.T) {
 	t.Parallel()
-	idx := filepath.Join(t.TempDir(), "idx.json")
-	rivus(t, "index", "-rules", "rules.yaml", "-o", idx, "./cases/hello")
+	idx := filepath.Join(t.TempDir(), "idx.db")
+	rivus(t, "index", "-flow", "-rules", "rules.yaml", "-db", idx, "./cases/hello")
 	var res report.QueryResult
-	rivusJSON(t, &res, "query", "-index", idx, "-sink", "fmt.Sprintf")
+	rivusJSON(t, &res, "query", "-db", idx, "-sink", "fmt.Sprintf")
 	if len(res.Matched) != 0 || len(res.Notes) == 0 {
 		t.Errorf("matched %d, notes %v", len(res.Matched), res.Notes)
 	}

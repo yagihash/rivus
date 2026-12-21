@@ -17,7 +17,7 @@ import (
 
 // driftMain is `benchcmp drift`: for every fixture that has a ground truth of the flows it indexes and analyzes the fixture the way the table of the flows
 // does (rivusFlags, the rules and the arguments of the language) and counts the violations of the three invariants of internal/graphcheck: the index and
-// analyze -graph have the same calls, every hop of a path is an edge, and every function the analysis followed at a call is an edge. It never changes the
+// analyze -db have the same calls, every hop of a path is an edge, and every function the analysis followed at a call is an edge. It never changes the
 // other tables. With -baseline the counts may not be above the recorded ones (exit 1).
 func driftMain(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("benchcmp drift", flag.ContinueOnError)

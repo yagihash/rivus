@@ -11,12 +11,12 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// checkFindingsInGraph runs analyze -graph and compares what the file holds with the report of the same run, read from stdout: the
+// checkFindingsInGraph runs analyze -db and compares what the file holds with the report of the same run, read from stdout: the
 // findings (as JSON, whole), the uncertainties, and the state of the run. It reads nothing but the report and the graph file.
 func checkFindingsInGraph(t *testing.T, dir string, args ...string) *report.Report {
 	t.Helper()
 	db := filepath.Join(t.TempDir(), "g.db")
-	out := runIn(t, binary, dir, nil, append([]string{"analyze", "-sites", "-graph", db}, args...)...)
+	out := runIn(t, binary, dir, nil, append([]string{"analyze", "-sites", "-db", db}, args...)...)
 	var rep report.Report
 	if err := json.Unmarshal(out, &rep); err != nil {
 		t.Fatalf("the report is not JSON: %v", err)

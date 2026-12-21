@@ -28,8 +28,8 @@ func TestGraphEdgeFromTheLibraryCallToTheClosureOfItsRow(t *testing.T) {
 	irFile := filepath.Join(dir, "p.jsonl")
 	write(t, irFile, string(stream))
 	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-no-project-rules", "-graph", db)
-	q := graphQuery(t, dir, "callees", "-graph", db, "rc::main")
+	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-no-project-rules", "-db", db)
+	q := graphQuery(t, dir, "callees", "-db", db, "rc::main")
 	found := false
 	for _, e := range q.Edges {
 		if e.Kind == "implicit" && e.From == "rc::main" && e.To == "rc::main::{closure#0}" {

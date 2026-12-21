@@ -296,7 +296,8 @@ check "programs: the default flags" "$(jq -c '[.programs_default.flow.go.total.r
 check "programs: not in the history" "$(jq -c 'has("programs")' "$t/sitepg/history.jsonl" | sort -u)" false
 pgi=$t/sitepg/index.html
 for id in programs programs-flow programs-control programs-flow-default programs-control-default programs-calls; do grep -q "id=\"$id\"" "$pgi" || die "no $id in the page"; done
-grep -o 'id="programs-calls".*' "$pgi" | grep -q 'implicit: edge</th><th class="r">implicit: uncertain</th><th class="r">implicit: no edge</th>' || die "no implicit: uncertain column in the programs calls table"
+pgi_calls=$(grep -o 'id="programs-calls".*' "$pgi")
+grep -q 'implicit: edge</th><th class="r">implicit: uncertain</th><th class="r">implicit: no edge</th>' <<<"$pgi_calls" || die "no implicit: uncertain column in the programs calls table"
 check "programs: rows of the flow table (a program and the total)" "$(grep -o '<tr class="[a-z]*"><td>go</td><td>[^<]*</td><td class="r">' "$pgi" | wc -l | tr -d ' ')" 3
 grep -q 'programs-flow.*<th class="r k k-silent_miss" title="silent miss">' "$pgi" || die "the classes of the programs are not led by the silent miss"
 grep -q 'control_shared</th>' "$pgi" || die "control_shared is not said in the page"
@@ -326,7 +327,7 @@ printf '{"rivus_flags":[],"languages":["go"],"no_truth":[],"flow":{"go":{"progra
 scripts/ci/pages-build.sh "$t/pgi" "$t/sitepgi" >/dev/null 2>&1 || die "programs.json with implicit calls failed"
 pgc=$(grep -o 'id="programs-calls".*' "$t/sitepgi/index.html" | sed 's/<\/table>.*//')
 check "programs: rows of the calls table (a program and the total)" "$(printf '%s' "$pgc" | grep -o '<tr class="[a-z]*"><td>go</td>' | wc -l | tr -d ' ')" 2
-printf '%s' "$pgc" | grep -q '<td class="r">7</td><td class="r">2</td><td class="r">5</td>' || die "implicit counts not in the programs calls table"
+grep -q '<td class="r">7</td><td class="r">2</td><td class="r">5</td>' <<<"$pgc" || die "implicit counts not in the programs calls table"
 for row in reqhandler '<b>Total</b>'; do
   sum=$(printf '%s' "$pgc" | grep -o "<td>$row</td>.*" | sed 's/<\/tr>.*//' | grep -o '<td class="r[^"]*">[0-9]*</td>' | sed 's/.*>\([0-9]*\)<.*/\1/' | tr '\n' ' ')
   set -- $sum
@@ -512,8 +513,8 @@ jq '.calls.go.total += {implicit_edge:7,implicit_uncertain:2,implicit_no_edge:5}
 J
 scripts/ci/pages-build.sh "$t/cg3" "$t/sitecg3" >/dev/null 2>&1 || die "codegen.json with implicit calls failed"
 cgc=$(grep -o 'id="codegen-calls".*' "$t/sitecg3/index.html" | sed 's/<\/table>.*//')
-printf '%s' "$cgc" | grep -q 'implicit: edge</th><th class="r">implicit: uncertain</th><th class="r">implicit: no edge</th>' || die "no implicit columns in the codegen calls table"
-printf '%s' "$cgc" | grep -q '<td class="r">7</td><td class="r">2</td><td class="r">5</td>' || die "implicit counts not in the codegen calls table"
+grep -q 'implicit: edge</th><th class="r">implicit: uncertain</th><th class="r">implicit: no edge</th>' <<<"$cgc" || die "no implicit columns in the codegen calls table"
+grep -q '<td class="r">7</td><td class="r">2</td><td class="r">5</td>' <<<"$cgc" || die "implicit counts not in the codegen calls table"
 sum=$(printf '%s' "$cgc" | grep -o '<td class="r[^"]*">[0-9]*</td>' | sed 's/.*>\([0-9]*\)<.*/\1/' | tr '\n' ' ')
 set -- $sum
 [ "$1" = $(($2 + $3 + $4 + $5 + $6 + $7)) ] || die "codegen calls: the ground-truth row is not edge + uncertain + silent_miss + implicit (3 columns): $sum"

@@ -20,7 +20,7 @@ type staleError struct {
 }
 
 func (e *staleError) Error() string {
-	msg := "この DB は古い入力から作られています(" + e.path + ")。rivus index -db で作り直してください。古い答えでよければ -stale を付けると、stale: true と差の一覧を付けて答えます"
+	msg := "this db was written from an older input (" + e.path + "). Write it again with: rivus index -db. To accept an old answer, add -stale: the answer then carries stale: true and the list of differences"
 	if len(e.reasons) > 0 {
 		msg += "\n  " + strings.Join(e.reasons, "\n  ")
 	}

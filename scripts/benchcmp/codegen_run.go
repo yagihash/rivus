@@ -147,7 +147,7 @@ func runCodegenLang(l Lang, rivus, bench, tmp string, workers int) (codegenResul
 	return res, nil
 }
 
-// codegenFixture classifies the flow rows and the calls rows of one fixture with one analysis (rivus analyze -graph, then rivus graph calls on its graph), as
+// codegenFixture classifies the flow rows and the calls rows of one fixture with one analysis (rivus analyze -db, then rivus graph calls on its graph), as
 // a program of programs/ is. lines is the number of the lines of its calls truth.
 func codegenFixture(l Lang, rivus, bench, name, tmp string) (rows []CodegenRow, crows []CodegenCallRow, lines int, err error) {
 	truthDir := filepath.Join(codegenRoot(bench, l.Name), "truth")

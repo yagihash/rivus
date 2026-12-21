@@ -514,9 +514,9 @@ func TestBodyReplacedIsInTheIndexKey(t *testing.T) {
 	t.Parallel()
 	app, _ := graphProject(t)
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, app, nil, "index", "-graph", db, "-body-replaced", "example.com/dep", "-body-replaced", "example.com/other", "./...")
+	runIn(t, binary, app, nil, "index", "-db", db, "-body-replaced", "example.com/dep", "-body-replaced", "example.com/other", "./...")
 	fresh := func(args ...string) bool {
-		info := graphInfoOf(t, binary, app, nil, append([]string{"-graph", db, "-C", app}, append(args, "./...")...)...)
+		info := graphInfoOf(t, binary, app, nil, append([]string{"-db", db, "-C", app}, append(args, "./...")...)...)
 		return info.Snapshot.Fresh != nil && *info.Snapshot.Fresh
 	}
 	if !fresh("-body-replaced", "example.com/other", "-body-replaced", "example.com/dep") {
@@ -534,9 +534,9 @@ func TestBodyReplacedIsInTheIndexKey(t *testing.T) {
 	rules := filepath.Join(t.TempDir(), "d.yaml")
 	write(t, rules, "ruleset: d@1\nbody_replaced_packages:\n  - {package: example.com/dep, reason: r}\n")
 	db2 := filepath.Join(t.TempDir(), "g2.db")
-	runIn(t, binary, app, nil, "index", "-graph", db2, "-rules", rules, "./...")
+	runIn(t, binary, app, nil, "index", "-db", db2, "-rules", rules, "./...")
 	check := func() bool {
-		info := graphInfoOf(t, binary, app, nil, "-graph", db2, "-C", app, "-rules", rules, "./...")
+		info := graphInfoOf(t, binary, app, nil, "-db", db2, "-C", app, "-rules", rules, "./...")
 		return info.Snapshot.Fresh != nil && *info.Snapshot.Fresh
 	}
 	if !check() {

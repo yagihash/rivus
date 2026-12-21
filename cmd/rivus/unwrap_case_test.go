@@ -27,7 +27,7 @@ func TestUnwrapCasePutsAnUncertaintyAtACallWithNoCallee(t *testing.T) {
 		} `json:"uncertainties"`
 	}
 	db := filepath.Join(t.TempDir(), "g.db")
-	out := runIn(t, binary, dir, nil, append([]string{"analyze", "-graph", db}, append(args, ".")...)...)
+	out := runIn(t, binary, dir, nil, append([]string{"analyze", "-db", db}, append(args, ".")...)...)
 	if err := json.Unmarshal(out, &res); err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestUnwrapCasePutsAnUncertaintyAtACallWithNoCallee(t *testing.T) {
 		t.Error("no dynamic_dispatch (attributable_to rivus) at unwrap.go:18:13, the call that has no callee")
 	}
 	unresolved := false
-	for _, l := range parseCalls(t, runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)) {
+	for _, l := range parseCalls(t, runIn(t, binary, dir, nil, "graph", "calls", "-db", db)) {
 		if l.Site == "unwrap.go:18:13" && l.Callee == nil && l.Unresolved == "no_candidates" {
 			unresolved = true
 		}
