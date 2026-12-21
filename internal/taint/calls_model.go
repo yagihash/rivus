@@ -229,8 +229,9 @@ func (s *state) selectVals(cc *callCtx, sel model.Selector) []*sg.Value {
 	return nil
 }
 
-// suppressed records that a model decided by an LLM removed a label.
-func (s *state) suppressed(cc *callCtx, m *ModelRef, e Elem) {
+// suppressed records that a model removed a label. Every such place feeds the counts of Result.ModelStops; only
+// a place of a model that is not a checked built-in one (listed) is also a row of Result.Suppressions.
+func (s *state) suppressed(cc *callCtx, m *ModelRef, e Elem, listed bool) {
 	if s.suppressions == nil {
 		s.suppressions = map[string]*Suppression{}
 	}
@@ -240,6 +241,7 @@ func (s *state) suppressed(cc *callCtx, m *ModelRef, e Elem) {
 		sp = &Suppression{Model: *m, Func: s.eng.funcID(s.fn), pos: cc.in.Pos}
 		s.suppressions[key] = sp
 	}
+	sp.listed = sp.listed || listed
 	sp.Labels = addSorted(sp.Labels, e.Label())
 	sp.Origins = addSorted(sp.Origins, e.Origin())
 }
@@ -277,7 +279,7 @@ func (s *state) suppressedByCut(cc *callCtx, p *model.Propagator, mref *ModelRef
 			}
 			for _, f := range s.flatten(s.locs(v)) {
 				if f.E.Kind == Real {
-					s.suppressed(cc, mref, f.E)
+					s.suppressed(cc, mref, f.E, true)
 				}
 			}
 		}
@@ -556,8 +558,8 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				if o != nil {
 					elems = sanitize(elems, *o, s.eng.rules)
 					kind = desc
-					if mref != nil && mref.Origin == model.OriginLLM && f.E.Kind == Real && o.drops1(f.E.Label()) {
-						s.suppressed(cc, mref, f.E)
+					if mref != nil && f.E.Kind == Real && o.drops1(f.E.Label()) {
+						s.suppressed(cc, mref, f.E, mref.Origin == model.OriginLLM)
 					}
 				}
 				for _, e := range elems {

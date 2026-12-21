@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/24"
+const SchemaVersion = "rivus.result/25"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -148,6 +148,10 @@ type Summary struct {
 	// a sink you expect is missing. Always present (0 when nothing was dropped). It counts the stops while the summaries are
 	// built and applied too, in the function where each happens. Not the same as the numeric_stop notes (one per source).
 	NumericStops NumericStops `json:"numeric_stops"`
+	// ModelStops is, for each model that took a label off data that reached it (a sanitizer, a model that says nothing flows, a flow that
+	// leaves an operand out), the number of calls, the labels and the source sites. A model of any origin is counted, a built-in pure model is
+	// not. The findings are not changed by it. Sorted by symbol. Absent when none.
+	ModelStops []taint.ModelStop `json:"model_stops,omitempty"`
 	// MemoryLimitBytes is the soft memory limit the run had (the Go runtime's, as GOMEMLIMIT); absent (0) when there was none.
 	// MemoryLimitSource says where it came from: flag (-max-memory), env (GOMEMLIMIT), default (a quarter of the memory of the
 	// machine) or none. MemoryLimitNote is why there was none, or that -max-memory overrode a GOMEMLIMIT. The limit changes how the
@@ -400,6 +404,7 @@ func Build(packages []string, loadErrors []ir.LoadError, st *sites.Result, res *
 	r.Summary.Incomplete = len(r.Summary.IncompleteReasons) > 0
 	r.Summary.CallbackParamUnresolved = callbackParamUnresolved(r.Uncertainties)
 	r.Summary.NumericStops = numericStopsOf(res.NumericStops)
+	r.Summary.ModelStops = res.ModelStops
 	r.Summary.ValueCandidates = res.ValueCandidates
 	if r.Summary.ValueCandidates == nil {
 		r.Summary.ValueCandidates = map[string]int{}
