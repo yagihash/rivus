@@ -435,135 +435,135 @@ unicode.IsOneOf  # the result does not carry an argument (see the rationale of t
 unicode.IsPrint  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 unicode.IsSpace  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 unicode/utf8.RuneStart  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
-(*github.com/go-playground/validator.InvalidValidationError).Error  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).RegisterAlias  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).RegisterCustomTypeFunc  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).RegisterStructValidation  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).RegisterStructValidationCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).SetTagName  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).Struct  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).StructCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).StructExcept  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).StructExceptCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).StructFiltered  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).StructFilteredCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).StructPartial  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).StructPartialCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).Var  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).VarCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).VarWithValue  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator.Validate).VarWithValueCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.InvalidValidationError).Error  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).RegisterAlias  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).RegisterCustomTypeFunc  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).RegisterStructValidation  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).RegisterStructValidationCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).RegisterStructValidationMapRules  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).SetTagName  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).Struct  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).StructCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).StructExcept  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).StructExceptCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).StructFiltered  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).StructFilteredCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).StructPartial  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).StructPartialCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).ValidateMap  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).Var  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).VarCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).VarWithKey  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).VarWithKeyCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).VarWithValue  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*github.com/go-playground/validator/v10.Validate).VarWithValueCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.InvalidValidationError).Error  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).RegisterAlias  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).RegisterCustomTypeFunc  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidation  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidationCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).SetTagName  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).Struct  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).StructCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).StructExcept  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).StructExceptCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).StructFiltered  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).StructFilteredCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).StructPartial  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).StructPartialCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).Var  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).VarCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).VarWithValue  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(*gopkg.in/go-playground/validator.v9.Validate).VarWithValueCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldError).ActualTag  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldError).Field  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldError).Kind  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldError).Namespace  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldError).Param  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldError).StructField  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldError).StructNamespace  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldError).Tag  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldError).Translate  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldError).Type  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldLevel).FieldName  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldLevel).GetTag  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldLevel).Param  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.FieldLevel).StructFieldName  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.StructLevel).ReportError  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.StructLevel).ReportValidationErrors  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.StructLevel).Validator  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.ValidationErrors).Error  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator.ValidationErrors).Translate  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldError).ActualTag  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldError).Error  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldError).Field  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldError).Kind  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldError).Namespace  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldError).Param  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldError).StructField  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldError).StructNamespace  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldError).Tag  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldError).Translate  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldError).Type  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldLevel).FieldName  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldLevel).GetTag  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldLevel).Param  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.FieldLevel).StructFieldName  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.StructLevel).ReportError  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.StructLevel).ReportValidationErrors  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.StructLevel).Validator  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.Validate).ValidateMapCtx  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.ValidationErrors).Error  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(github.com/go-playground/validator/v10.ValidationErrors).Translate  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldError).ActualTag  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldError).Field  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldError).Kind  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldError).Namespace  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldError).Param  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldError).StructField  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldError).StructNamespace  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldError).Tag  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldError).Translate  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldError).Type  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldLevel).FieldName  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldLevel).GetTag  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldLevel).Param  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.FieldLevel).StructFieldName  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.StructLevel).ReportError  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.StructLevel).ReportValidationErrors  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.StructLevel).Validator  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.ValidationErrors).Error  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-(gopkg.in/go-playground/validator.v9.ValidationErrors).Translate  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-github.com/go-playground/validator.New  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-github.com/go-playground/validator/v10.New  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
-gopkg.in/go-playground/validator.v9.New  # validator: the zoo has no skeleton of it; the call is run on a stub of validator by cmd/rivus/packs_validator_test.go
+(*github.com/go-playground/validator.InvalidValidationError).Error  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).RegisterAlias  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).RegisterCustomTypeFunc  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).RegisterStructValidation  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).RegisterStructValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).SetTagName  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).Struct  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).StructCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).StructExcept  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).StructExceptCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).StructFiltered  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).StructFilteredCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).StructPartial  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).StructPartialCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).Var  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).VarCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).VarWithValue  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).VarWithValueCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.InvalidValidationError).Error  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).RegisterAlias  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).RegisterCustomTypeFunc  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).RegisterStructValidation  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).RegisterStructValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).RegisterStructValidationMapRules  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).SetTagName  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).Struct  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).StructCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).StructExcept  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).StructExceptCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).StructFiltered  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).StructFilteredCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).StructPartial  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).StructPartialCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).ValidateMap  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).Var  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).VarCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).VarWithKey  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).VarWithKeyCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).VarWithValue  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).VarWithValueCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.InvalidValidationError).Error  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).RegisterAlias  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).RegisterCustomTypeFunc  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidation  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).SetTagName  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).Struct  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).StructCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).StructExcept  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).StructExceptCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).StructFiltered  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).StructFilteredCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).StructPartial  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).StructPartialCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).Var  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).VarCtx  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).VarWithValue  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).VarWithValueCtx  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldError).ActualTag  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldError).Field  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldError).Kind  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldError).Namespace  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldError).Param  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldError).StructField  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldError).StructNamespace  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldError).Tag  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldError).Translate  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldError).Type  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldLevel).FieldName  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldLevel).GetTag  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldLevel).Param  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.FieldLevel).StructFieldName  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.StructLevel).ReportError  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.StructLevel).ReportValidationErrors  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.StructLevel).Validator  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.ValidationErrors).Error  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator.ValidationErrors).Translate  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldError).ActualTag  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldError).Error  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldError).Field  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldError).Kind  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldError).Namespace  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldError).Param  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldError).StructField  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldError).StructNamespace  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldError).Tag  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldError).Translate  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldError).Type  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldLevel).FieldName  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldLevel).GetTag  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldLevel).Param  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.FieldLevel).StructFieldName  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.StructLevel).ReportError  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.StructLevel).ReportValidationErrors  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.StructLevel).Validator  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.Validate).ValidateMapCtx  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.ValidationErrors).Error  # validator: the zoo has no skeleton of it; no test calls it
+(github.com/go-playground/validator/v10.ValidationErrors).Translate  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldError).ActualTag  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldError).Field  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldError).Kind  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldError).Namespace  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldError).Param  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldError).StructField  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldError).StructNamespace  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldError).Tag  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldError).Translate  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldError).Type  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldLevel).FieldName  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldLevel).GetTag  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldLevel).Param  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldLevel).StructFieldName  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.StructLevel).ReportError  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.StructLevel).ReportValidationErrors  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.StructLevel).Validator  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.ValidationErrors).Error  # validator: the zoo has no skeleton of it; no test calls it
+(gopkg.in/go-playground/validator.v9.ValidationErrors).Translate  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator.New  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator/v10.New  # validator: the zoo has no skeleton of it; no test calls it
+gopkg.in/go-playground/validator.v9.New  # validator: the zoo has no skeleton of it; no test calls it
