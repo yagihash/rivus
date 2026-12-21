@@ -469,7 +469,16 @@ func (p *Propagator) validateCalls(what string) error {
 		pos := func(field, text string, results bool) (Selector, error) {
 			sel, err := ParseSelector(text)
 			if err != nil || sel.All || (sel.Kind == SelResult && !results) {
-				return sel, fmt.Errorf("%s.%s: %q is not a position (recv or argN%s)", w, field, text, map[bool]string{true: ", resultN", false: ""}[results])
+				hint := ""
+				if text == "none" {
+					switch {
+					case strings.HasPrefix(field, "with["):
+						hint = "; to pass nothing write {param: N, from: none}"
+					case field == "ret" || field == "throw":
+						hint = "; leave " + field + " out when the result is dropped"
+					}
+				}
+				return sel, fmt.Errorf("%s.%s: %q is not a position (recv or argN%s)%s", w, field, text, map[bool]string{true: ", resultN", false: ""}[results], hint)
 			}
 			return sel, nil
 		}
