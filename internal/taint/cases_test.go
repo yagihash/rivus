@@ -549,6 +549,14 @@ func TestProvenanceStopsAtConfiguration(t *testing.T) {
 	}
 }
 
+// A flag is read from configuration like the environment: the pointer that flag.Bool returns is followed to the call.
+func TestProvenanceStopsAtAFlag(t *testing.T) {
+	p := provenanceOf(t, "@sink(flagcfg)")
+	if terminalKinds(p)[KindConfigRead] != AttributableTarget {
+		t.Errorf("provenance = %+v", p)
+	}
+}
+
 func TestProvenanceFollowsAParameterToItsCallers(t *testing.T) {
 	p := provenanceOf(t, "@sink(wrap)")
 	if len(p.Resolved) != 1 || p.Resolved[0].Value != "false" || p.Resolved[0].Certainty != "literal" || len(p.Unresolved) != 0 {

@@ -47,10 +47,7 @@ fmt.Sprint | debt | the standard library: no cell of the zoo calls it yet
 fmt.Sprintln | debt | the standard library: no cell of the zoo calls it yet
 html.EscapeString | debt | the standard library: no cell of the zoo calls it yet
 html/template.HTMLEscapeString | debt | the standard library: no cell of the zoo calls it yet
-text/template.HTMLEscapeString | debt | the standard library: no cell of the zoo calls it yet
-text/template.HTMLEscaper | debt | the standard library: no cell of the zoo calls it yet
 html/template.HTMLEscaper | debt | the standard library: no cell of the zoo calls it yet
-text/template.JSEscapeString | debt | the standard library: no cell of the zoo calls it yet
 html/template.JSEscapeString | debt | the standard library: no cell of the zoo calls it yet
 io/ioutil.ReadDir | debt | the standard library: no cell of the zoo calls it yet
 io/ioutil.ReadFile | debt | the standard library: no cell of the zoo calls it yet
@@ -87,6 +84,9 @@ strings.TrimLeft | debt | the standard library: no cell of the zoo calls it yet
 strings.TrimPrefix | debt | the standard library: no cell of the zoo calls it yet
 strings.TrimRight | debt | the standard library: no cell of the zoo calls it yet
 strings.TrimSuffix | debt | the standard library: no cell of the zoo calls it yet
+text/template.HTMLEscapeString | debt | the standard library: no cell of the zoo calls it yet
+text/template.HTMLEscaper | debt | the standard library: no cell of the zoo calls it yet
+text/template.JSEscapeString | debt | the standard library: no cell of the zoo calls it yet
 os.Chdir | the zoo records only the sinks of zoo/mark, so a cell cannot show a sink of the standard library reached (the tainted call would be an unexpected flow); same shape as os.Open
 os.Chown | the zoo records only the sinks of zoo/mark, so a cell cannot show a sink of the standard library reached (the tainted call would be an unexpected flow); same shape as os.Open
 os.Lchown | the zoo records only the sinks of zoo/mark, so a cell cannot show a sink of the standard library reached (the tainted call would be an unexpected flow); same shape as os.Open

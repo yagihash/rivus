@@ -1,0 +1,6 @@
+# target	io/ioutil.TempFile
+# category	path_traversal
+# variant	findings
+dir	1
+# pattern: the pattern cannot leave the directory, so it is not a sink.
+pattern	0

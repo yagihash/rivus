@@ -3,4 +3,4 @@
 # variant	nomodel	model
 flow-arg	0	1
 flow-result	1	1
-# flow-arg: 0.1.12 without the model the guess does not write into buf (a slice argument) (rivus-issues.md).
+# flow-arg: 0.1.12 without the model the guess does not write into buf (a slice argument): the unmodelled guess writes only into the result, never into an argument; the model row adds that flow.
