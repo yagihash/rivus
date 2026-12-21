@@ -83,7 +83,7 @@ fn is_body_kind(kind: rustc_hir::def::DefKind) -> bool {
     use rustc_hir::def::DefKind;
     matches!(
         kind,
-        DefKind::Fn | DefKind::AssocFn | DefKind::Closure | DefKind::Const | DefKind::AssocConst | DefKind::Static { .. } | DefKind::AnonConst | DefKind::InlineConst | DefKind::SyntheticCoroutineBody
+        DefKind::Fn | DefKind::AssocFn | DefKind::Closure | DefKind::Const | DefKind::AssocConst | DefKind::Static { .. } | DefKind::AnonConst | DefKind::SyntheticCoroutineBody
     )
 }
 
