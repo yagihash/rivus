@@ -328,16 +328,7 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 				continue
 			}
 			// sorted: the expansion below stops after 64 objects, so which ones it reaches must not depend on the map order
-			var ts []Loc
-			for key, set := range s.capAlias {
-				// the step of the i-th value that the closure captured
-				if strings.HasPrefix(key, base+":") {
-					for t := range set {
-						ts = append(ts, t)
-					}
-				}
-			}
-			slices.SortFunc(ts, cmpLoc)
+			ts := s.capTargets(base)
 			for _, t := range ts {
 				whole = append(whole, captured{t, names})
 			}
