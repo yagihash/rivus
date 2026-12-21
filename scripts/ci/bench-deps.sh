@@ -33,6 +33,13 @@ for dir in "$ROOT"/testdata/go-deps/*/; do
   tail -n 5 "$out/$name.err" >&2
   echo "::endgroup::" >&2
   case "$rc" in 0 | 4) ;; *) die "$name: rivus analyze exited $rc (see the log above)" ;; esac
+  # PROBE (investigation, not for main): the same facts per run, and a second run with -pass-stats for the slowest functions.
+  jq -c '{probe: "run1", program: "'"$name"'", exit: '"$rc"', stats: (.stats | {budget_exhausted, func_timeouts, adds_max_single_run, adds_total, summary_elems, findings_built, functions, duration_ms, func_timeout_overshoot_ms}), findings: ((.findings // []) | length), cut: .summary.functions_cut}' "$json" >&2 || true
+  if [ "$name" = gin ]; then
+    rc2=0
+    (cd "$dir" && "$rivus" analyze -detail summary -pass-stats ./...) >"$out/$name.ps.json" 2>/dev/null || rc2=$?
+    jq -c '{probe: "run2-pass-stats", exit: '"$rc2"', stats: (.stats | {budget_exhausted, func_timeouts, adds_max_single_run, adds_total, summary_elems, duration_ms}), cut: .summary.functions_cut, slowest: .stats.slowest_funcs}' "$out/$name.ps.json" >&2 || true
+  fi
   stats=$(jq -c '.stats | {budget_exhausted, func_timeouts, adds_max_single_run, adds_total, functions, duration_ms}' "$json") || die "$name: no stats in the output"
   b=$(jq -r '.budget_exhausted // "x"' <<<"$stats") f=$(jq -r '.func_timeouts // "x"' <<<"$stats") fn=$(jq -r '.functions // 0' <<<"$stats")
   case "$b$f" in *[!0-9]*) die "$name: the stats have no budget_exhausted or func_timeouts: $stats" ;; esac
