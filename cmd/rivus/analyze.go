@@ -456,7 +456,8 @@ func (o *analyzeOpts) readCode(patterns []string, rules *model.Rules, phase func
 
 // phaseTimer returns a function that prints the time since the previous call (-verbose). The time is taken before the
 // collection that measures the heap, so that the forced collection is not in it. mon, when given, adds the peak, the largest
-// live heap and the share of the collector so far.
+// live heap and the share of the collector so far. With or without -verbose, each call also records the phase's peak memory in
+// o.memPhases (summary.memory_phases), a list that phaseTimer resets.
 func (o *analyzeOpts) phaseTimer(mon *memMonitor) func(string) {
 	last := time.Now()
 	o.memPhases = nil

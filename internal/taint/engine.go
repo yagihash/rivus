@@ -397,6 +397,7 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	}
 	began := time.Now()
 	s.analyze()
+	e.noteCellPaths(s)
 	s = e.withResultSeeds(fn, s)
 	took := time.Since(began)
 	// the summary is joined with the one of the earlier visits
@@ -427,9 +428,7 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	// level; whether it adds anything is read from the global state, which
 	// does not change while a level runs.
 	r := &fnResult{s: s, sum: sum, took: took}
-	cellPaths := 0
 	for root, cm := range s.cells {
-		cellPaths += len(cm)
 		g := root.V
 		if g == nil || g.Kind != sg.KGlobal {
 			continue
@@ -459,7 +458,6 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 			}
 		}
 	}
-	e.noteCellPaths(cellPaths)
 	r.s = s.kept()
 	return r
 }
@@ -582,8 +580,12 @@ func keepEarlier(s, prev *state) {
 	}
 }
 
-// noteCellPaths adds the cells of one finished analysis to the counts of the run.
-func (e *Engine) noteCellPaths(n int) {
+// noteCellPaths adds the cells of one analysis to the counts of the run: it is called after every analyze().
+func (e *Engine) noteCellPaths(s *state) {
+	n := 0
+	for _, cm := range s.cells {
+		n += len(cm)
+	}
 	e.cellPathsTotal.Add(int64(n))
 	for {
 		cur := e.cellPathsLargest.Load()
