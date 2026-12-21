@@ -166,9 +166,9 @@ func (p *Propagator) CallsCheckedByCell() bool {
 //
 //	calls:
 //	  - fn: arg0              # which function value is called (recv or argN; the receiver is not counted in argN)
-//	    with: [recv]          # what it is called with, parameter by parameter (recv, argN; none: nothing flows in)
-//	    ret: result0          # where its result goes (result, resultN, recv, argN; none: dropped)
-//	    throw: result0        # where what it throws goes (the same; none: it is thrown out of the caller)
+//	    with: [recv]          # what it is called with, parameter by parameter (recv, argN; to pass nothing write {param: N, from: none})
+//	    ret: result0          # where its result goes (result, resultN, recv, argN; leave it out when the result is dropped)
+//	    throw: result0        # where what it throws goes (the same; leave it out and it is thrown out of the caller)
 //	    writes: {0: recv}     # where what it writes through its parameter N goes, besides the value that was given
 //	    mode: call            # call (default), go or defer
 //	    checked_by: cell      # a row of a package (not the standard library): a test cell holds it, no harness runs it
