@@ -36,14 +36,14 @@ want "a document" "$guards" README.md CHANGELOG.md skills/x/SKILL.md
 want "an extractor" "$guards" extractor/dart/lib/a.dart
 want "a test file" "$guards" internal/frontend/gossa/a_test.go
 # the code a test reads
-want "taint" "$guards"$'\nscripts/taint-debt_test.sh\nscripts/ci/scale-watch_test.sh' internal/taint/a.go
-want "valuecalls" "$guards"$'\nscripts/taint-debt_test.sh\nscripts/ci/scale-watch_test.sh' internal/valuecalls/a.go
+want "taint" "$guards"$'\nscripts/taint-debt_test.sh\nscripts/ci/scale-watch_test.sh\nscripts/ci/measure_test.sh' internal/taint/a.go
+want "valuecalls" "$guards"$'\nscripts/taint-debt_test.sh\nscripts/ci/scale-watch_test.sh\nscripts/ci/measure_test.sh' internal/valuecalls/a.go
 want "graphdb test file" "$guards" internal/graphdb/a_test.go
 want "a doc.go and a README" "$guards" internal/model/doc.go internal/taint/README.md
-want "cmd/rivus" "$guards"$'\nscripts/taint-debt_test.sh\nscripts/ci/scale-watch_test.sh' cmd/rivus/main.go
-want "runsite" "$guards"$'\nscripts/taint-debt_test.sh\nscripts/ci/scale-watch_test.sh' internal/runsite/syncstar.go
-want "another package" "$guards"$'\nscripts/ci/scale-watch_test.sh' internal/model/a.go
-want "go.mod" "$guards"$'\nscripts/taint-debt_test.sh\nscripts/ci/scale-watch_test.sh' go.mod
+want "cmd/rivus" "$guards"$'\nscripts/taint-debt_test.sh\nscripts/ci/scale-watch_test.sh\nscripts/ci/measure_test.sh' cmd/rivus/main.go
+want "runsite" "$guards"$'\nscripts/taint-debt_test.sh\nscripts/ci/scale-watch_test.sh\nscripts/ci/measure_test.sh' internal/runsite/syncstar.go
+want "another package" "$guards"$'\nscripts/ci/scale-watch_test.sh\nscripts/ci/measure_test.sh' internal/model/a.go
+want "go.mod" "$guards"$'\nscripts/taint-debt_test.sh\nscripts/ci/scale-watch_test.sh\nscripts/ci/measure_test.sh' go.mod
 want "go-deps" "$guards"$'\nscripts/ci/bench-deps_test.sh' testdata/go-deps/gin/go.mod
 want "other testdata" "$guards" testdata/go/a.go
 # a list that could not be read runs every test

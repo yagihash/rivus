@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -27,8 +28,15 @@ func run() int {
 		fmt.Fprintln(os.Stderr, "scalecmp: -rivus is required")
 		return 2
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if *ladderFlags.sizes != "" {
+		code, err := runLadder(ctx, *repo, *rivus, *config, *only, *bench, *ladderFlags.sizes, *ladderFlags.timeout, *ladderFlags.stopMemory, *jsonOut, os.Stdout)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "scalecmp:", err)
+		}
+		return code
+	}
 	rep, err := measureAll(ctx, *repo, *rivus, *config, *only, *bench)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "scalecmp:", err)
