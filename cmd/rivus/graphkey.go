@@ -265,7 +265,11 @@ func (k *keyCtx) compute() (*keyResult, error) {
 		if k.graphPath != "" {
 			exclude[k.graphPath] = true
 		}
-		tree, err := graphdb.ListTree(roots, exclude)
+		more, err := k.inputEntries(roots)
+		if err != nil {
+			return nil, err
+		}
+		tree, err := graphdb.ListTreeScoped(roots, exclude, k.treeScope(langs, more))
 		if err != nil {
 			return nil, err
 		}
@@ -275,10 +279,6 @@ func (k *keyCtx) compute() (*keyResult, error) {
 			entries = append(entries, tree...)
 		}
 		entries = append(entries, k.lockEntries(roots, langs)...)
-		more, err := k.inputEntries(roots)
-		if err != nil {
-			return nil, err
-		}
 		entries = append(entries, more...)
 	}
 	files, err := graphdb.HashFiles(dedupe(entries), k.since)
