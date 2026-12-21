@@ -1,5 +1,40 @@
 # Changelog
 
+## [v0.3.1](https://github.com/yagihash/rivus/compare/v0.3.0...v0.3.1) - 2026-12-21
+
+### Bug Fixes
+- fix(graphdb): sort made_at in Go, time edge_contexts, comment edge_contexts schema by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1782
+### Other changes
+- fix(graphdb): DB の書き読みを壊れにくくする(journal、行の食い違い、空の形) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1744
+- fix(taint): フォローアップ(時計停止の数え方・flatcause・opaque writes・shared_fields と alias の併用) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1745
+- test(cli): -db まわりのテストと文言の穴を塞ぐ by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1747
+- test(cli): resolve -db と -index の比べを実行時間の違いで落とさない by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1749
+- fix(rust): rules naming a pub use re-export by its public path now match on analyze -lang (findings change) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1753
+- test: name the Dart sample marks, widen comment-leak, pin the generic Rust impl name by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1757
+- chore(renovate): do not pin the Dart SDK range in pubspec.yaml by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1756
+- fix(rust): say a process may be left behind only when the build can run a build script or proc-macro by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1758
+- fix(model): drop the atomic.Value rows that ran validator out of budget (findings through atomic.Value are missed again, with a note) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1760
+- docs(cli): mark the Go-only sentences of -no-deps as Go by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1761
+- refactor(graphdb): stop writing the make site of a closure as a call; it is the closure ref (findings unchanged) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1752
+- docs(model): say how a calls row passes nothing, in the comment and in the error by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1762
+- fix(model): follow-ups of the standard-package model imports (flag config_read, ioutil.TempFile sink) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1763
+- test(graph): pin the edge of a closure that valuecalls cannot see to the call that runs it (G33 step 6 C2, findings unchanged) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1764
+- feat(graphdb): record the calls that apply a closure and write edge_contexts from them (G33 step 6 C1, case A; findings and counters unchanged) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1767
+- refactor(graphdb): move the sync*/async* consumers table to the Dart models by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1768
+- refactor(model): move the Go table of what fmt, errors and sort call to runs: rows of the built-in model (findings unchanged) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1769
+- refactor(graphdb): read what Dart library functions call from the rows of calls, not a Go loader by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1772
+- perf(cli): hash the -db key with a few workers and list only the trees a Go load reads by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1773
+- perf(cli): take the -db key's hashes from what the analysis read by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1774
+- refactor(graphdb): move Rust rustStdImplicit to runs: rows, derivation to sg by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1775
+- test(cli): drop clock fields from the -db / -index comparison by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1778
+- refactor(taint): Step says its call and return, so alignHandedOn stops reading Desc by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1776
+- refactor(taint): the path asks the run site, alignHandedOn goes by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1777
+- ci(self): limit summary_elems per function (50) instead of the total (193000) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1780
+- refactor(taint): move the Dart names of synclisten.go to roles: rows of the models by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1779
+- fix(rust): count .cargo/config, proc_macro and symlinked directories as build code by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1781
+- ci: CI のジョブを減らす(1/2: sandbox-linux の行列 4→2、push でも sandbox・release-build・check-actions-security をパスで絞る) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1750
+- ci: CI のジョブを減らす(2/2: bench の束ねを 500 秒前後に、14 → 9 と 7 → 3) by @yagihash-cage-developer[bot] in https://github.com/yagihash/rivus/pull/1751
+
 ## [v0.3.0](https://github.com/yagihash/rivus/compare/v0.2.1...v0.3.0) - 2026-12-20
 
 ### Features
