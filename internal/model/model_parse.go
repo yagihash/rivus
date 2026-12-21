@@ -95,6 +95,11 @@ func (rs *RuleSet) rejectBuiltinOrigin() error {
 			return err
 		}
 	}
+	for i, s := range rs.Runs {
+		if err := check("runs", i, s.Provenance); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -144,6 +149,9 @@ func (rs *RuleSet) fillOrigins() {
 	for i := range rs.ConfigReads {
 		fill(&rs.ConfigReads[i].Provenance)
 	}
+	for i := range rs.Runs {
+		fill(&rs.Runs[i].Provenance)
+	}
 }
 
 // WithoutSourcesSinks returns a copy of the rule set without its sources and its sinks: the sections that decide what is
@@ -159,7 +167,7 @@ func (rs *RuleSet) WithoutSourcesSinks() *RuleSet {
 // given origin, and the number of rules left out.
 func (rs *RuleSet) WithoutOrigin(origin string) (*RuleSet, int) {
 	out := *rs
-	out.Sources, out.Sinks, out.Sanitizers, out.Propagators, out.Globals, out.ConfigReads = nil, nil, nil, nil, nil, nil
+	out.Sources, out.Sinks, out.Sanitizers, out.Propagators, out.Globals, out.ConfigReads, out.Runs = nil, nil, nil, nil, nil, nil, nil
 	n := 0
 	for _, r := range rs.Sources {
 		if r.Origin == origin {
@@ -201,6 +209,13 @@ func (rs *RuleSet) WithoutOrigin(origin string) (*RuleSet, int) {
 			n++
 		} else {
 			out.ConfigReads = append(out.ConfigReads, r)
+		}
+	}
+	for _, r := range rs.Runs {
+		if r.Origin == origin {
+			n++
+		} else {
+			out.Runs = append(out.Runs, r)
 		}
 	}
 	return &out, n

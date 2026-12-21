@@ -2,9 +2,9 @@ package graphdb
 
 import (
 	"sort"
-	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -47,17 +47,15 @@ const (
 	awaitForSymbol = "dart:async#Stream.await-for"
 )
 
-// consumers are the methods of the SDK (no body in the project) that run a generator whole: they ask an Iterable for its
+// The consumers are the methods of the SDK (no body in the project) that run a generator whole: they ask an Iterable for its
 // elements, or listen to a Stream until it ends. The edge to the generator is the call of the method (std-callback for a
 // sync* one, await-std for an async* one), and the call that made the Iterable or the Stream has none. A method that gives
 // a lazy Iterable (map, where) or takes the callback of a subscription (listen) is not one: the body may run elsewhere.
-var consumers = map[string]bool{
-	"toList": true, "toSet": true, "forEach": true, "fold": true, "reduce": true, "join": true, "any": true, "every": true,
-	"contains": true, "elementAt": true, "firstWhere": true, "lastWhere": true, "singleWhere": true, "drain": true,
-}
+// The models say which methods they are (`runs: receiver`, model.RunsRow); without the models of Dart there are none.
 
 type syncStar struct {
-	prog *sg.Program
+	prog  *sg.Program
+	rules *model.Rules
 
 	built   bool
 	callers map[*sg.Func][]*sg.Instr  // the calls that may reach a function (its Static, or a candidate)
@@ -70,7 +68,9 @@ type syncStar struct {
 	reached func(call *sg.Instr, gen *sg.Func)
 }
 
-func newSyncStar(p *sg.Program) *syncStar { return &syncStar{prog: p} }
+func newSyncStar(p *sg.Program, rules *model.Rules) *syncStar {
+	return &syncStar{prog: p, rules: rules}
+}
 
 func (s *syncStar) build() {
 	if s.built {
@@ -188,16 +188,15 @@ func loopIterable(in *sg.Instr) *sg.Value {
 	return nil
 }
 
-// consumedIterable gives, for the call of a consumer method (consumers) on an Iterable or a Stream, the value that it runs.
-func consumedIterable(in *sg.Instr) *sg.Value {
+// consumedIterable gives, for the call of a consumer method (a model of runs: receiver) on an Iterable or a Stream, the
+// value that it runs.
+func (s *syncStar) consumedIterable(in *sg.Instr) *sg.Value {
 	c := in.Callee
 	if in.Op != ir.OpCall || c == nil || c.Kind != ir.CalleeDynamic || len(in.Candidates) > 0 {
 		return nil
 	}
-	for _, pre := range []string{"dart:core#Iterable.", "dart:async#Stream."} {
-		if m, ok := strings.CutPrefix(c.Symbol, pre); ok && consumers[m] {
-			return in.Recv()
-		}
+	if s.rules.RunsReceiver(c.Symbol) {
+		return in.Recv()
 	}
 	return nil
 }
@@ -242,7 +241,7 @@ func isIterStart(in *sg.Instr) bool {
 func (s *syncStar) iterated(in *sg.Instr) (ids []ir.FuncID, unknown bool) {
 	v := loopIterable(in)
 	if v == nil {
-		v = consumedIterable(in)
+		v = s.consumedIterable(in)
 	}
 	if v == nil {
 		return nil, false
@@ -509,7 +508,7 @@ func (s *syncStar) usedForIteration(u *sg.Instr, v *sg.Value, depth int, seen ma
 			}
 			return yieldStar(u) && s.handedOnOnlyToLoops(u, depth, seen)
 		}
-		if consumedIterable(u) == v {
+		if s.consumedIterable(u) == v {
 			return true
 		}
 		// given to a function: what the function does with the parameter
@@ -537,8 +536,8 @@ func (s *syncStar) usedForIteration(u *sg.Instr, v *sg.Value, depth int, seen ma
 
 // SyncStarDeferred is the number of calls of the program that the graph has no call site for: the calls of sync* functions
 // whose Iterable goes only to loops (see deferred). Every other call of the program is a call site.
-func SyncStarDeferred(p *sg.Program) int {
-	s := newSyncStar(p)
+func SyncStarDeferred(p *sg.Program, rules *model.Rules) int {
+	s := newSyncStar(p, rules)
 	n := 0
 	for _, fn := range p.Funcs {
 		for _, b := range fn.Blocks {

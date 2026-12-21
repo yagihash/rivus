@@ -10,6 +10,8 @@ import (
 
 	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/model/builtin"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -83,6 +85,16 @@ func callGen(line int) ir.Instr {
 	return ssCall([]ir.LocalID{1}, []ir.LocalID{0}, line, ir.Callee{Kind: ir.CalleeStatic, Func: ssPkg + "gen", Symbol: ssPkg + "gen"})
 }
 
+// dartRules are the built-in models: they say which methods of the SDK run the generator they are called on (runs: receiver).
+func dartRules(t *testing.T) *model.Rules {
+	t.Helper()
+	sets, err := builtin.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return model.Merge(sets...)
+}
+
 // ssCalls writes the graph of the functions and gives the lines of `rivus graph calls` of the code as "line callee" (the
 // callee's name, "?" for a call with no callee, "+" after an implicit edge, "!" for a call that may call more).
 func ssCalls(t *testing.T, funcs ...*ir.Func) []string {
@@ -93,7 +105,7 @@ func ssCalls(t *testing.T, funcs ...*ir.Func) []string {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "g.db")
-	if _, err := graphdb.Write(path, &graphdb.Input{Graph: g}); err != nil {
+	if _, err := graphdb.Write(path, &graphdb.Input{Graph: g, Rules: dartRules(t)}); err != nil {
 		t.Fatal(err)
 	}
 	d, err := graphdb.Open(path)

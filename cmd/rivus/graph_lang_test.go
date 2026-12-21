@@ -10,6 +10,8 @@ import (
 
 	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/model/builtin"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
@@ -70,7 +72,11 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			calls -= graphdb.SyncStarDeferred(g)
+			sets, err := builtin.Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			calls -= graphdb.SyncStarDeferred(g, model.Merge(sets...))
 			info := graphInfoOf(t, binary, dir, nil, "-graph", db)
 			c := info.Graph.Counts
 			if c.FuncsWithBody != len(prog.Funcs) || c.CallSites != calls {

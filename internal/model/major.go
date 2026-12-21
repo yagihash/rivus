@@ -181,7 +181,7 @@ func (r *Rules) ExpandMajors(paths []string) {
 			}
 		}
 	}
-	for _, set := range []map[string]bool{r.Calls, r.ReadImpls, r.SelfFirst, r.ConfigReads, r.GlobalsHoldNothing} {
+	for _, set := range []map[string]bool{r.Calls, r.ReadImpls, r.SelfFirst, r.ConfigReads, r.RunsRecv, r.GlobalsHoldNothing} {
 		for key := range set {
 			for _, m := range pick(key) {
 				set[ConcreteMajor(key, m)] = true

@@ -87,6 +87,8 @@ type RuleSet struct {
 	Propagators []Propagator `yaml:"propagators"`
 	// Globals say what a package variable holds for the code that reads it.
 	Globals []GlobalRule `yaml:"globals"`
+	// Runs say which operand a library function runs (RunsRow).
+	Runs []RunsRow `yaml:"runs"`
 	// ConfigReads are functions that read configuration: files, the
 	// environment, flags. When rivus traces a value back to such a call, it
 	// stops and says config_read: the value is in the repository's

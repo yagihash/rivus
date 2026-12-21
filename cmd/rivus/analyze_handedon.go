@@ -6,6 +6,7 @@ import (
 
 	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/taint"
 )
@@ -18,7 +19,7 @@ import (
 // call. This is done only when those steps end at outer's return; otherwise (a sink in outer, say) the path stays as it is, so
 // that no step of interest is lost. After the left-out range the path goes on in the consumer's loop: there is no step of the
 // return of outer, the loop that takes what the iterator gave follows implicitly. Only the steps change: the findings, their ids and their fingerprints (computed from the call chain) stay.
-func alignHandedOnPaths(res *taint.Result, g *sg.Program) {
+func alignHandedOnPaths(res *taint.Result, g *sg.Program, rules *model.Rules) {
 	var h *graphdb.HandedOn
 	for _, f := range res.Findings {
 		for i := range f.Paths {
@@ -27,7 +28,7 @@ func alignHandedOnPaths(res *taint.Result, g *sg.Program) {
 				continue
 			}
 			if h == nil {
-				h = graphdb.NewHandedOn(g)
+				h = graphdb.NewHandedOn(g, rules)
 			}
 			if out, ok := alignHandedOn(h, steps); ok {
 				f.Paths[i] = taint.NewPath(out, f.Paths[i].OmittedSteps)
