@@ -38,6 +38,9 @@ func TestRunsBuildCode(t *testing.T) {
 		"build = false":           {map[string]string{"Cargo.toml": pkgToml + "build = false\n", "build.rs": "fn main(){}", "Cargo.lock": lockNone}, nil, false},
 		"named script":            {map[string]string{"Cargo.toml": pkgToml + "build = \"x.rs\"\n", "Cargo.lock": lockNone}, nil, true},
 		"proc-macro":              {map[string]string{"Cargo.toml": pkgToml + "[lib]\nproc-macro = true\n", "Cargo.lock": lockNone}, nil, true},
+		"proc_macro":              {map[string]string{"Cargo.toml": pkgToml + "[lib]\nproc_macro = true\n", "Cargo.lock": lockNone}, nil, true},
+		".cargo/config":           {map[string]string{"Cargo.toml": pkgToml, ".cargo/config": "[build]\nrustc-wrapper = \"x\"\n", "Cargo.lock": lockNone}, nil, true},
+		".cargo/config.toml":      {map[string]string{"Cargo.toml": pkgToml, "sub/.cargo/config.toml": "[build]\nrustc = \"x\"\n", "Cargo.lock": lockNone}, nil, true},
 		"plain dep":               {map[string]string{"Cargo.toml": pkgToml, "Cargo.lock": lockDep}, map[string]string{"registry/src/idx/dep-1.0.0/Cargo.toml": pkgToml}, false},
 		"dep with script":         {map[string]string{"Cargo.toml": pkgToml, "Cargo.lock": lockDep}, map[string]string{"registry/src/idx/dep-1.0.0/Cargo.toml": pkgToml, "registry/src/idx/dep-1.0.0/build.rs": ""}, true},
 		"dep not found":           {map[string]string{"Cargo.toml": pkgToml, "Cargo.lock": lockDep}, nil, true},
@@ -49,5 +52,21 @@ func TestRunsBuildCode(t *testing.T) {
 		if got := runsBuildCode(dir, home); got != c.want {
 			t.Errorf("%s: runsBuildCode = %v, want %v", name, got, c.want)
 		}
+	}
+}
+
+// A member behind a symbolic link to a directory is not walked, so the link itself counts as code that runs.
+func TestRunsBuildCodeSymlinkDir(t *testing.T) {
+	dir, home, outside := t.TempDir(), t.TempDir(), t.TempDir()
+	writeCargoTree(t, dir, map[string]string{"Cargo.toml": "[workspace]\nmembers = [\"lib1\"]\n", "Cargo.lock": lockNone})
+	writeCargoTree(t, outside, map[string]string{"Cargo.toml": pkgToml, "build.rs": "fn main(){}"})
+	if runsBuildCode(dir, home) {
+		t.Fatal("no link yet: want false")
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "lib1")); err != nil {
+		t.Fatal(err)
+	}
+	if !runsBuildCode(dir, home) {
+		t.Error("link to a directory: want true")
 	}
 }
