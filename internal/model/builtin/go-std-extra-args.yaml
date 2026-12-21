@@ -16,13 +16,13 @@ propagators:
     origin: human
     rationale: "a copy of b (arg0)"
   # --- debug-elf ---
-  # go1.27.5 src/debug/elf/file.go Open: os.Open(name) and NewFile(f). As os.Open: the path goes to the error only.
+  # go1.27.5 src/debug/elf/file.go Open: os.Open(name) and NewFile(f). elf.File has no accessor that returns the path: it goes to the error only.
   - symbol: debug/elf.Open
     flows: [{from: arg0, to: result1}]
     origin: human
     rationale: "the error is a *PathError with the path; the file is not made of the path"
   # --- debug-macho ---
-  # go1.27.5 src/debug/macho/file.go Open: os.Open(name) and NewFile(f). As os.Open: the path goes to the error only.
+  # go1.27.5 src/debug/macho/file.go Open: os.Open(name) and NewFile(f). macho.File has no accessor that returns the path: it goes to the error only.
   - symbol: debug/macho.Open
     flows: [{from: arg0, to: result1}]
     origin: human
@@ -104,7 +104,7 @@ propagators:
     flows: [{from: arg0, to: result0}, {from: arg1, to: result1}]
     origin: human
     rationale: "the entries of fsys (arg0); the error is fsys's, a *PathError with name (arg1)"
-  # go1.27.5 src/io/fs/readfile.go ReadFile: fsys.ReadFile(name), or fsys.Open(name) and its Read. The name is not put in the contents, as for os.Open.
+  # go1.27.5 src/io/fs/readfile.go ReadFile: fsys.ReadFile(name), or fsys.Open(name) and its Read. The contents are read from fsys; the name is not put in them.
   - symbol: io/fs.ReadFile
     flows: [{from: arg0, to: result0}, {from: arg1, to: result1}]
     origin: human
@@ -197,13 +197,13 @@ propagators:
     flows: [{from: arg0, to: result}]
     origin: human
     rationale: "the error is a *PathError with the path"
-  # go1.27.5 src/os/file.go Create: OpenFile(name, O_RDWR|O_CREATE|O_TRUNC, 0666). As os.OpenFile.
+  # go1.27.5 src/os/file.go Create: OpenFile(name, O_RDWR|O_CREATE|O_TRUNC, 0666). As os.Open (go-config.yaml): (*File).Name returns name.
   - symbol: os.Create
-    flows: [{from: arg0, to: result1}]
+    flows: [{from: arg0, to: results}]
     origin: human
-    rationale: "the error is a *PathError with the path; the file is not made of the path"
+    rationale: "the file is opened by the path and keeps it as its name; the error is a *PathError with the path"
   # go1.27.5 src/os/dir.go ReadDir: openDir(name) (*PathError with name) and f.ReadDir(-1) (*PathError with f.name). The entries keep the
-  # directory as their parent (for Info), but Name gives the entry's own name: the path is not put in the entries, as for os.Open.
+  # directory as their parent (for Info), but Name gives the entry's own name: the path is not followed into the entries.
   - symbol: os.ReadDir
     flows: [{from: arg0, to: result1}]
     origin: human
