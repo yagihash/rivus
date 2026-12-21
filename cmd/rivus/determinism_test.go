@@ -323,7 +323,20 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	start := time.Now()
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Join(filepath.Dir(file), "..", "..")
-	out := analyzeMayStop(t, root, "", "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", "300s", "./...")
+	dump := filepath.Join(t.TempDir(), "pass")
+	t.Setenv("RIVUS_PASS_DUMP", dump)
+	defer func() {
+		for _, p := range []string{"1", "2"} {
+			if b, err := os.ReadFile(dump + ".p" + p); err == nil {
+				for _, l := range strings.Split(string(b), "\n") {
+					if l != "" {
+						t.Logf("P%s %s", p, l)
+					}
+				}
+			}
+		}
+	}()
+	out := analyzeMayStop(t, root, "", "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", "300s", "-pass-stats", "./...")
 	var rep struct {
 		Stats map[string]any `json:"stats"`
 	}

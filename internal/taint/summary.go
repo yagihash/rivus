@@ -129,6 +129,7 @@ type CharStop struct {
 // summarize turns the final state of the analysis into a summary.
 func (s *state) summarize() *Summary {
 	sum := &Summary{Func: s.eng.funcID(s.fn)}
+	s.diagReport()
 
 	roots := make([]Root, 0, len(s.cells))
 	for r := range s.cells {
