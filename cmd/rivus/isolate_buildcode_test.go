@@ -31,14 +31,16 @@ func TestRunsBuildCode(t *testing.T) {
 		project, home map[string]string
 		want          bool
 	}{
-		"plain workspace": {map[string]string{"Cargo.toml": "[workspace]\nmembers = [\"lib1\", \"app\"]\n", "lib1/Cargo.toml": pkgToml, "app/Cargo.toml": pkgToml, "Cargo.lock": lockNone}, nil, false},
-		"build.rs":        {map[string]string{"Cargo.toml": pkgToml, "build.rs": "fn main(){}", "Cargo.lock": lockNone}, nil, true},
-		"build = false":   {map[string]string{"Cargo.toml": pkgToml + "build = false\n", "build.rs": "fn main(){}", "Cargo.lock": lockNone}, nil, false},
-		"named script":    {map[string]string{"Cargo.toml": pkgToml + "build = \"x.rs\"\n", "Cargo.lock": lockNone}, nil, true},
-		"proc-macro":      {map[string]string{"Cargo.toml": pkgToml + "[lib]\nproc-macro = true\n", "Cargo.lock": lockNone}, nil, true},
-		"plain dep":       {map[string]string{"Cargo.toml": pkgToml, "Cargo.lock": lockDep}, map[string]string{"registry/src/idx/dep-1.0.0/Cargo.toml": pkgToml}, false},
-		"dep with script": {map[string]string{"Cargo.toml": pkgToml, "Cargo.lock": lockDep}, map[string]string{"registry/src/idx/dep-1.0.0/Cargo.toml": pkgToml, "registry/src/idx/dep-1.0.0/build.rs": ""}, true},
-		"dep not found":   {map[string]string{"Cargo.toml": pkgToml, "Cargo.lock": lockDep}, nil, true},
+		"plain workspace":         {map[string]string{"Cargo.toml": "[workspace]\nmembers = [\"lib1\", \"app\"]\n", "lib1/Cargo.toml": pkgToml, "app/Cargo.toml": pkgToml, "Cargo.lock": lockNone}, nil, false},
+		"member in nested target": {map[string]string{"Cargo.toml": "[workspace]\nmembers = [\"crates/target\"]\n", "crates/target/Cargo.toml": pkgToml, "crates/target/build.rs": "fn main(){}", "Cargo.lock": lockNone}, nil, true},
+		"member in node_modules":  {map[string]string{"Cargo.toml": "[workspace]\nmembers = [\"node_modules/m\"]\n", "node_modules/m/Cargo.toml": pkgToml, "node_modules/m/build.rs": "fn main(){}", "Cargo.lock": lockNone}, nil, true},
+		"build.rs":                {map[string]string{"Cargo.toml": pkgToml, "build.rs": "fn main(){}", "Cargo.lock": lockNone}, nil, true},
+		"build = false":           {map[string]string{"Cargo.toml": pkgToml + "build = false\n", "build.rs": "fn main(){}", "Cargo.lock": lockNone}, nil, false},
+		"named script":            {map[string]string{"Cargo.toml": pkgToml + "build = \"x.rs\"\n", "Cargo.lock": lockNone}, nil, true},
+		"proc-macro":              {map[string]string{"Cargo.toml": pkgToml + "[lib]\nproc-macro = true\n", "Cargo.lock": lockNone}, nil, true},
+		"plain dep":               {map[string]string{"Cargo.toml": pkgToml, "Cargo.lock": lockDep}, map[string]string{"registry/src/idx/dep-1.0.0/Cargo.toml": pkgToml}, false},
+		"dep with script":         {map[string]string{"Cargo.toml": pkgToml, "Cargo.lock": lockDep}, map[string]string{"registry/src/idx/dep-1.0.0/Cargo.toml": pkgToml, "registry/src/idx/dep-1.0.0/build.rs": ""}, true},
+		"dep not found":           {map[string]string{"Cargo.toml": pkgToml, "Cargo.lock": lockDep}, nil, true},
 	}
 	for name, c := range cases {
 		dir, home := t.TempDir(), t.TempDir()

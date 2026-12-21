@@ -19,8 +19,9 @@ func runsBuildCode(dir, cargoHome string) bool {
 			return nil
 		}
 		if d.IsDir() {
-			switch d.Name() {
-			case ".git", "target", "node_modules":
+			// only the project's own .git and build directory: a workspace member may be named `target` or sit in any other directory,
+			// and the project controls what is there, so nothing else is skipped
+			if path == filepath.Join(dir, ".git") || path == filepath.Join(dir, "target") {
 				return filepath.SkipDir
 			}
 			return nil
