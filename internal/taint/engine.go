@@ -140,7 +140,14 @@ func (e *Engine) Run() *Result {
 		deadline = start.Add(e.opts.Timeout)
 		e.deadline = deadline
 	}
-	expired := func() bool { return !deadline.IsZero() && time.Now().After(deadline) }
+	var memHit atomic.Bool
+	expired := func() bool {
+		if e.opts.MemoryStop != nil && e.opts.MemoryStop.Load() {
+			memHit.Store(true)
+			return true
+		}
+		return !deadline.IsZero() && time.Now().After(deadline)
+	}
 	workers := e.opts.Workers
 	if workers <= 0 {
 		workers = runtime.NumCPU()
@@ -254,7 +261,11 @@ func (e *Engine) Run() *Result {
 		}
 		lastUnstable = changedNow
 		if timedOut.Load() {
-			st.TimedOut = true
+			if memHit.Load() {
+				st.MemoryStopped = true
+			} else {
+				st.TimedOut = true
+			}
 			break
 		}
 		if !anyDone.Load() {

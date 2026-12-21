@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -165,5 +166,30 @@ func TestParseOutputExtractorTimes(t *testing.T) {
 	r, err = parseOutput([]byte(`{"stats":{"passes":2}}`), []string{"passes"})
 	if err != nil || r.ExtractorMS != nil || r.ReadMS != nil {
 		t.Errorf("a run with no extractor has no times: %+v %v", r, err)
+	}
+}
+
+func TestWithStopMemory(t *testing.T) {
+	got := strings.Join(withStopMemory([]string{"analyze", "-workers", "1"}, "12GiB"), " ")
+	if got != "analyze -stop-memory 12GiB -workers 1" {
+		t.Errorf("got %q", got)
+	}
+	if got := strings.Join(withStopMemory([]string{"analyze"}, ""), " "); got != "analyze" {
+		t.Errorf("without a size: %q", got)
+	}
+}
+
+// A run that rivus stopped (exit 4 and its line on stderr) and one that was killed by a signal are told apart in the error.
+func TestExitKind(t *testing.T) {
+	stopped := exec.Command("sh", "-c", "exit 4").Run()
+	if got := exitKind(stopped, "rivus: stopped by -stop-memory: ..."); !strings.HasPrefix(got, "STOPPED") {
+		t.Errorf("stopped: %q", got)
+	}
+	if got := exitKind(stopped, "something else"); got != "exited with code 4" {
+		t.Errorf("exit 4 without the line: %q", got)
+	}
+	killed := exec.Command("sh", "-c", "kill -9 $$").Run()
+	if got := exitKind(killed, ""); !strings.HasPrefix(got, "KILLED by signal 9") {
+		t.Errorf("killed: %q", got)
 	}
 }

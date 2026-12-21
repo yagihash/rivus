@@ -21,7 +21,10 @@ func IncompleteReasons(st *taint.Stats) []string {
 	if st.TimedOut || st.RunTimeouts > 0 {
 		reasons = append(reasons, ReasonTimeout)
 	}
-	if !st.Converged && !st.TimedOut {
+	if st.MemoryStopped {
+		reasons = append(reasons, ReasonMemory)
+	}
+	if !st.Converged && !st.TimedOut && !st.MemoryStopped {
 		reasons = append(reasons, ReasonNotConverged)
 	}
 	if st.FuncTimeouts > 0 {

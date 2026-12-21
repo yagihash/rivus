@@ -39,6 +39,9 @@ type memMonitor struct {
 	quit chan struct{}
 	done chan struct{}
 	once sync.Once
+
+	// stop is -stop-memory (nil: none): each sample is also looked at against it
+	stopAt *memoryStop
 }
 
 // memReport is what the monitor says at the end of the run.
@@ -55,8 +58,9 @@ type memReport struct {
 	LiveHeapMaxBytes int64
 }
 
-func startMemMonitor() *memMonitor {
+func startMemMonitor(stop *memoryStop) *memMonitor {
 	m := &memMonitor{
+		stopAt:  stop,
 		samples: []metrics.Sample{{Name: metricMemTotal}, {Name: metricMemReleased}, {Name: metricGCCPU}, {Name: metricTotalCPU}, {Name: metricLiveHeap}},
 		quit:    make(chan struct{}),
 		done:    make(chan struct{}),
@@ -114,6 +118,7 @@ func (m *memMonitor) sample() {
 		m.peak = n
 	}
 	m.mu.Unlock()
+	m.stopAt.check(n)
 }
 
 // stop ends the goroutine (it leaves none) and gives the report. It may be called more than once.

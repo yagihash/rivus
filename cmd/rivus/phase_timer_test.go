@@ -15,7 +15,7 @@ func TestPhaseTimerVerboseLine(t *testing.T) {
 	}
 	old := os.Stderr
 	os.Stderr = w
-	mon := startMemMonitor()
+	mon := startMemMonitor(nil)
 	o := &analyzeOpts{verbose: true}
 	phase := o.phaseTimer(mon)
 	phase("load")
