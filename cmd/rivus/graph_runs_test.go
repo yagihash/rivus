@@ -65,7 +65,6 @@ func Handle(mux *http.ServeMux) {
 		if err := json.Unmarshal([]byte(l), &r); err != nil {
 			t.Fatalf("%v: %s", err, l)
 		}
-		r.Site = strings.ToLower(r.Site)
 		rows = append(rows, r)
 	}
 	find := func(caller string, f func(row) bool) *row {
@@ -76,6 +75,7 @@ func Handle(mux *http.ServeMux) {
 		}
 		return nil
 	}
+	// The implicit row of a range-over-func body has no `site` (the sort.Slice row below has one), so Site is not checked here.
 	if r := find("ex.Std", func(r row) bool { return r.Callee.ID == "ex.Std$1" }); r == nil || !r.Implicit {
 		t.Errorf("the range-over-func body ex.Std$1 is not an implicit edge of the call of its iterator: %+v", r)
 	}
