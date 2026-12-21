@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -40,9 +38,9 @@ func (w *workspace) runCode(args ...string) ([]byte, int) {
 // index makes the JSON index (the graph file and the index are in the workspace, not in the user's cache) and says the exit code.
 func (w *workspace) index(name string, extra ...string) (string, int) {
 	w.t.Helper()
-	args := append([]string{"index", "-taint", "-rules", "rules.yaml", "-graph", name + ".db", "-o", name + ".json"}, extra...)
+	args := append([]string{"index", "-flow", "-rules", "rules.yaml", "-db", w.out(name + ".db")}, extra...)
 	_, code := w.runCode(append(args, "./main")...)
-	return name + ".json", code
+	return w.out(name + ".db"), code
 }
 
 // top is the two items of the output, as they stand in the JSON (a missing or null item is not an array).
@@ -82,7 +80,7 @@ func TestQueryIndexOfATimedOutAnalysis(t *testing.T) {
 	if code != exitIncomplete {
 		t.Fatalf("index exit code %d", code)
 	}
-	out, code := w.runCode("query", "-index", idx, "-sink", sinkSym)
+	out, code := w.runCode("query", "-db", idx, "-sink", sinkSym)
 	if code != 0 {
 		t.Errorf("a query of a saved index ends with 0, got %d", code)
 	}
@@ -101,7 +99,7 @@ func TestQueryIndexOfACompleteAnalysis(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("index exit code %d", code)
 	}
-	out, code := w.runCode("query", "-index", idx, "-sink", sinkSym)
+	out, code := w.runCode("query", "-db", idx, "-sink", sinkSym)
 	if code != 0 {
 		t.Errorf("exit code %d", code)
 	}
@@ -127,8 +125,8 @@ func TestQueryOfTheSourceSaysIncomplete(t *testing.T) {
 	wantState(t, w.top(out), true, []string{report.ReasonTimeout})
 }
 
-// (d) resolve -index says it too.
-func TestResolveIndexSaysIncomplete(t *testing.T) {
+// (d) resolve -db says it too.
+func TestResolveDBSaysIncomplete(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	bm, _ := w.bookmarks()
@@ -142,7 +140,7 @@ func TestResolveIndexSaysIncomplete(t *testing.T) {
 		{"idx-timeout", []string{"-timeout", "1ns"}, true, []string{report.ReasonTimeout}},
 	} {
 		idx, _ := w.index(c.name, c.extra...)
-		out, code := w.runCode("resolve", "-bookmarks", bm, "-index", idx)
+		out, code := w.runCode("resolve", "-bookmarks", bm, "-db", idx)
 		if code != 0 {
 			t.Errorf("%s: exit code %d", c.name, code)
 		}
@@ -150,57 +148,14 @@ func TestResolveIndexSaysIncomplete(t *testing.T) {
 	}
 }
 
-// models coverage -index has an entry for a saved index: its output is a coverage, not an answer about reaching, so it is
-// not changed here (it is said in the pull request). This only keeps it reading the index.
-func TestCoverageIndexStillReads(t *testing.T) {
+// models coverage -db reads a saved database file: its output is a coverage, not an answer about reaching.
+func TestCoverageReadsTheDB(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	idx, _ := w.index("idx")
-	if _, code := w.runCode("models", "coverage", "-index", idx); code != 0 {
+	if _, code := w.runCode("models", "coverage", "-db", idx); code != 0 {
 		t.Errorf("exit code %d", code)
 	}
-}
-
-// (e) An index of the older form (no summary.incomplete) takes the state from its stats; one with neither says "unknown".
-func TestQueryIndexOfTheOlderForm(t *testing.T) {
-	t.Parallel()
-	w := newWorkspace(t)
-	idx, _ := w.index("idx", "-timeout", "1ns")
-	data, err := os.ReadFile(filepath.Join(w.dir, idx))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		t.Fatal(err)
-	}
-	write := func(name string, mutate func(m map[string]any)) string {
-		c := map[string]any{}
-		for k, v := range m {
-			c[k] = v
-		}
-		s := map[string]any{}
-		for k, v := range m["summary"].(map[string]any) {
-			s[k] = v
-		}
-		c["summary"] = s
-		mutate(c)
-		b, _ := json.Marshal(c)
-		if err := os.WriteFile(filepath.Join(w.dir, name), b, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return name
-	}
-	dropState := func(c map[string]any) {
-		delete(c["summary"].(map[string]any), "incomplete")
-		delete(c["summary"].(map[string]any), "incomplete_reasons")
-	}
-	old := write("old.json", dropState)
-	wantState(t, w.top(first(w.runCode("query", "-index", old, "-sink", sinkSym))), true, []string{report.ReasonTimeout})
-
-	none := write("none.json", func(c map[string]any) { dropState(c); delete(c, "stats") })
-	wantState(t, w.top(first(w.runCode("query", "-index", none, "-sink", sinkSym))), true, []string{report.ReasonUnknown})
-	wantState(t, w.top(first(w.runCode("resolve", "-bookmarks", mustBookmarks(t, w), "-index", none))), true, []string{report.ReasonUnknown})
 }
 
 func first(b []byte, _ int) []byte { return b }
@@ -210,9 +165,8 @@ func mustBookmarks(t *testing.T, w *workspace) string {
 	return p
 }
 
-// (f) A function that was cut by its own limit is in the answer of query and resolve too: by the clock (a run now) and by the
-// work limit (an index whose stats say so; the work limit has no flag).
-func TestQueryAndResolveSayFunctionLimits(t *testing.T) {
+// (f) A function that was cut by its own limit is in the answer of query now.
+func TestQuerySaysFunctionLimits(t *testing.T) {
 	t.Parallel()
 	w := newWorkspace(t)
 	out, code := w.runCode("query", "-rules", "rules.yaml", "-func-timeout", "1ns", "-sink", sinkSym, "./main")
@@ -220,24 +174,4 @@ func TestQueryAndResolveSayFunctionLimits(t *testing.T) {
 		t.Errorf("exit code %d, want %d", code, exitIncomplete)
 	}
 	wantState(t, w.top(out), true, []string{report.ReasonFuncTimeout})
-
-	idx, _ := w.index("idx")
-	data, err := os.ReadFile(filepath.Join(w.dir, idx))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		t.Fatal(err)
-	}
-	// an index of the older form (no summary.incomplete) with the work limit in its stats
-	delete(m["summary"].(map[string]any), "incomplete")
-	delete(m["summary"].(map[string]any), "incomplete_reasons")
-	m["stats"].(map[string]any)["budget_exhausted"] = 2
-	b, _ := json.Marshal(m)
-	if err := os.WriteFile(filepath.Join(w.dir, "budget.json"), b, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	wantState(t, w.top(first(w.runCode("query", "-index", "budget.json", "-sink", sinkSym))), true, []string{report.ReasonBudget})
-	wantState(t, w.top(first(w.runCode("resolve", "-bookmarks", mustBookmarks(t, w), "-index", "budget.json"))), true, []string{report.ReasonBudget})
 }

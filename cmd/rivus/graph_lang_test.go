@@ -51,7 +51,7 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 			irFile := filepath.Join(dir, "p.jsonl")
 			os.WriteFile(irFile, stream, 0o644)
 			db := filepath.Join(dir, "g.db")
-			runIn(t, binary, dir, nil, "index", "-ir", irFile, "-rules", s.rules, "-no-project-rules", "-graph", db)
+			runIn(t, binary, dir, nil, "index", "-ir", irFile, "-rules", s.rules, "-no-project-rules", "-db", db)
 
 			prog, err := ir.Read(bytes.NewReader(stream))
 			if err != nil {
@@ -78,7 +78,7 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 				t.Fatal(err)
 			}
 			calls -= runsite.SyncStarDeferred(g, model.Merge(sets...))
-			info := graphInfoOf(t, binary, dir, nil, "-graph", db)
+			info := graphInfoOf(t, binary, dir, nil, "-db", db)
 			c := info.Graph.Counts
 			if c.FuncsWithBody != len(prog.Funcs) || c.CallSites != calls {
 				t.Errorf("the file has %d functions and %d calls, the IR has %d and %d", c.FuncsWithBody, c.CallSites, len(prog.Funcs), calls)
@@ -119,7 +119,7 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cq := graphQuery(t, dir, "callers", "-graph", db, callee.File)
+			cq := graphQuery(t, dir, "callers", "-db", db, callee.File)
 			found := false
 			for _, e := range cq.Edges {
 				found = found || e.From == caller.File
@@ -127,7 +127,7 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 			if !found {
 				t.Errorf("callers of %s: %+v", callee.File, cq.Edges)
 			}
-			pq := graphQuery(t, dir, "path", "-graph", db, "--from", caller.File, "--to", callee.File)
+			pq := graphQuery(t, dir, "path", "-db", db, "--from", caller.File, "--to", callee.File)
 			if !pq.Reachable || len(pq.Paths) == 0 || pq.Paths[0].Steps[0].Func != caller.File {
 				t.Errorf("path %s -> %s: %+v", caller.File, callee.File, pq)
 			}
@@ -143,17 +143,17 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 			if err != nil {
 				t.Fatalf("no function that an entry calls: %v", err)
 			}
-			en := graphStage3(t, dir, "path", "-graph", db, "--from-entry", "--to", reached.File)
+			en := graphStage3(t, dir, "path", "-db", db, "--from-entry", "--to", reached.File)
 			wantSource := "exported"
 			if !en.Reachable || en.Entry == nil || en.Entry.Source != wantSource || en.Entry.Count == 0 || len(en.Paths) == 0 {
 				t.Errorf("from the entry to %s: %+v", reached.File, en)
 			}
 			// the filters, and a short name of the language's own form
-			if f := graphStage3(t, dir, "path", "-graph", db, "--from", caller.File, "--to", callee.File, "--avoid", caller.File); f.Reachable || len(f.Filters) != 1 {
+			if f := graphStage3(t, dir, "path", "-db", db, "--from", caller.File, "--to", callee.File, "--avoid", caller.File); f.Reachable || len(f.Filters) != 1 {
 				t.Errorf("avoid the start: %+v", f)
 			}
 			short := callee.File[strings.LastIndexAny(callee.File, "#:")+1:]
-			if sh := graphStage3(t, dir, "callers", "-graph", db, short); len(sh.Ambiguous) == 0 && !strings.Contains(sh.Query.Resolved, "function") {
+			if sh := graphStage3(t, dir, "callers", "-db", db, short); len(sh.Ambiguous) == 0 && !strings.Contains(sh.Query.Resolved, "function") {
 				t.Errorf("%s: %+v", short, sh)
 			}
 			// impls and dispatchers, from the interface method (a trait of Rust, the implicit interface of a Dart class)
@@ -175,7 +175,7 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 			if err != nil {
 				t.Fatalf("no interface method that has an implementation: %v", err)
 			}
-			ii := graphImpls(t, dir, "impls", "-graph", db, im.File)
+			ii := graphImpls(t, dir, "impls", "-db", db, im.File)
 			if ii.Method != im.File || len(ii.Impls) == 0 || ii.CallSites == 0 || !strings.Contains(ii.Basis, "not every type") {
 				t.Errorf("impls %s: %+v", im.File, ii)
 			}
@@ -186,7 +186,7 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 			if !listed {
 				t.Errorf("impls %s does not list %s: %+v", im.File, impl, ii.Impls)
 			}
-			dd := graphDispatch(t, dir, "dispatchers", "-graph", db, impl)
+			dd := graphDispatch(t, dir, "dispatchers", "-db", db, impl)
 			if dd.CallSitesTotal == 0 || len(dd.CallSites) == 0 || dd.CallSites[0].At == "" || dd.CallSites[0].In == "" {
 				t.Fatalf("dispatchers %s: %+v", impl, dd)
 			}
@@ -199,7 +199,7 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 			}
 			// a call by its position, for the language's own file names
 			if len(cq.Edges) > 0 {
-				if at := graphQuery(t, dir, "callees", "-graph", db, cq.Edges[0].At); len(at.Start) == 0 {
+				if at := graphQuery(t, dir, "callees", "-db", db, cq.Edges[0].At); len(at.Start) == 0 {
 					t.Errorf("callees %s: %+v", cq.Edges[0].At, at)
 				}
 			}
@@ -209,11 +209,11 @@ func TestGraphFromTheIROfOtherLanguages(t *testing.T) {
 				t.Errorf("the file has %d sites, rivus sites lists %d", c.Sites, n)
 			}
 			// the key is the IR stream: -C says it is to be held against it
-			if f := graphInfoOf(t, binary, dir, nil, "-graph", db, "-C", dir, "-ir", irFile, "-rules", s.rules, "-no-project-rules"); f.Snapshot.Fresh == nil || !*f.Snapshot.Fresh {
+			if f := graphInfoOf(t, binary, dir, nil, "-db", db, "-C", dir, "-ir", irFile, "-rules", s.rules, "-no-project-rules"); f.Snapshot.Fresh == nil || !*f.Snapshot.Fresh {
 				t.Errorf("fresh: %v", f.Snapshot.Reasons)
 			}
 			os.WriteFile(irFile, append(stream, '\n'), 0o644)
-			if f := graphInfoOf(t, binary, dir, nil, "-graph", db, "-C", dir, "-ir", irFile, "-rules", s.rules, "-no-project-rules"); *f.Snapshot.Fresh {
+			if f := graphInfoOf(t, binary, dir, nil, "-db", db, "-C", dir, "-ir", irFile, "-rules", s.rules, "-no-project-rules"); *f.Snapshot.Fresh {
 				t.Errorf("the stream changed")
 			}
 		})
@@ -263,10 +263,10 @@ func TestGraphKeyOfLanguagesWhoseExtractorDoesNotSayWhatItRead(t *testing.T) {
 			os.Chmod(ext, 0o755)
 			env := []string{"RIVUS_" + strings.ToUpper(c.lang) + "_EXTRACTOR=" + ext, "RIVUS_UNSAFE_HOST_EXEC=1" /* a script of the test, not a project that is read */}
 			db := filepath.Join(t.TempDir(), "g.db")
-			args := []string{"-lang", c.lang, "-graph", db, "-C", proj, "-no-project-rules"}
+			args := []string{"-lang", c.lang, "-db", db, "-C", proj, "-no-project-rules"}
 			runIn(t, binary, proj, env, append([]string{"index"}, args...)...)
 			check := func() infoOut {
-				return graphInfoOf(t, binary, proj, env, "-lang", c.lang, "-graph", db, "-C", proj, "-no-project-rules")
+				return graphInfoOf(t, binary, proj, env, "-lang", c.lang, "-db", db, "-C", proj, "-no-project-rules")
 			}
 
 			if info := check(); info.Snapshot.Fresh == nil || !*info.Snapshot.Fresh {
@@ -320,11 +320,11 @@ func TestGraphFreshWithExplicitIRAndNoDir(t *testing.T) {
 	if err := os.Mkdir(gone, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	runIn(t, binary, gone, nil, "index", "-ir", ir, "-rules", rules, "-no-project-rules", "-graph", db)
+	runIn(t, binary, gone, nil, "index", "-ir", ir, "-rules", rules, "-no-project-rules", "-db", db)
 	if err := os.Remove(gone); err != nil {
 		t.Fatal(err)
 	}
-	q := graphQuery(t, dir, "callees", "-graph", db, "-ir", ir, "-rules", rules, "-no-project-rules", "package:sample/exception_flows.dart#Boom.new")
+	q := graphQuery(t, dir, "callees", "-db", db, "-ir", ir, "-rules", rules, "-no-project-rules", "package:sample/exception_flows.dart#Boom.new")
 	if q.Snapshot.Stale || q.Snapshot.Fresh == nil || !*q.Snapshot.Fresh {
 		t.Errorf("fresh: %+v", q.Snapshot)
 	}

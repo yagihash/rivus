@@ -211,7 +211,7 @@ func TestIndexWithoutRustIsNotExhaustive(t *testing.T) {
 	}
 	dir, ran := autoProject(t, true)
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, dir, nil, "index", "-graph", db, "./...")
+	runIn(t, binary, dir, nil, "index", "-db", db, "./...")
 	if _, err := os.Stat(ran); err == nil {
 		t.Error("the build script ran")
 	}
@@ -233,7 +233,7 @@ func TestIndexWithoutRustIsNotExhaustive(t *testing.T) {
 	if u.FailedPackages != 0 {
 		t.Errorf("failed packages: %+v", u)
 	}
-	out := runIn(t, binary, dir, nil, "graph", "path", "-graph", db, "--from", "example.com/mix.b", "--to", "example.com/mix.a")
+	out := runIn(t, binary, dir, nil, "graph", "path", "-db", db, "--from", "example.com/mix.b", "--to", "example.com/mix.a")
 	var p struct {
 		Reachable  bool `json:"reachable"`
 		Exhaustive bool `json:"exhaustive"`
@@ -262,9 +262,9 @@ func TestIndexWithAndWithoutRustDiffer(t *testing.T) {
 	os.Chmod(script, 0o755)
 	write(t, stream, emptyIR(t))
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, dir, []string{"RIVUS_UNSAFE_HOST_EXEC=1"}, "index", "-graph", db, "-lang", "go,rust", "-rust-extractor", script, "./...")
+	runIn(t, binary, dir, []string{"RIVUS_UNSAFE_HOST_EXEC=1"}, "index", "-db", db, "-lang", "go,rust", "-rust-extractor", script, "./...")
 	info := func(args ...string) string {
-		return string(runIn(t, binary, dir, nil, append([]string{"graph", "info", "-graph", db, "-C", dir, "-rust-extractor", script}, args...)...))
+		return string(runIn(t, binary, dir, nil, append([]string{"graph", "info", "-db", db, "-C", dir, "-rust-extractor", script}, args...)...))
 	}
 	if out := info("-lang", "go"); !strings.Contains(out, `"fresh": false`) || !strings.Contains(out, "lang") {
 		t.Errorf("an index made with Rust, held against the code read without it: %s", out)

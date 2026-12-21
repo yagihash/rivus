@@ -50,14 +50,14 @@ func Handle(mux *http.ServeMux) {
 		}
 	}
 	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-lang", "go", "-graph", db, "-C", dir, "./...")
+	runIn(t, binary, dir, nil, "index", "-lang", "go", "-db", db, "-C", dir, "./...")
 	type row struct {
 		Site, Caller, Kind, Unresolved string
 		Implicit                       bool
 		Callee                         struct{ ID string }
 	}
 	var rows []row
-	for _, l := range strings.Split(string(runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)), "\n") {
+	for _, l := range strings.Split(string(runIn(t, binary, dir, nil, "graph", "calls", "-db", db)), "\n") {
 		if l == "" {
 			continue
 		}

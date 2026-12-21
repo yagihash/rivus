@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A step of the job bench. Usage: scripts/ci/bench-drift.sh
-# It counts the violations of the three invariants between `rivus index` and `rivus analyze -graph` (internal/graphcheck) over the fixtures of rivus-bench that have a ground truth
+# It counts the violations of the three invariants between `rivus index` and `rivus analyze -db` (internal/graphcheck) over the fixtures of rivus-bench that have a ground truth
 # (`benchcmp drift`), for the languages of BENCH_LANGS, and fails when a count is above the one recorded in scripts/bench/drift/bench.json. A count below the record is printed
 # ("lower the baseline"): lower the record in the same change. The counts of the fixtures of testdata are a test of cmd/rivus (graph_drift_test.go), not this.
 source "$(dirname "$0")/lib.sh"

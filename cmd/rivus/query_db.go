@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/report"
@@ -45,7 +46,23 @@ func reportFromDB(path string) (*report.Report, error) {
 	if err != nil {
 		return nil, err
 	}
+	// the packages that were analysed are the units of the functions that have a body in the file: a bookmark of a function that is gone
+	// from one of them is not_found, and one of a unit with no function there was not looked at
+	syms, err := d.AllSymbols()
+	if err != nil {
+		return nil, err
+	}
+	units := map[string]bool{}
+	for _, y := range syms {
+		if u := report.UnitOf(y.FID); y.HasBody && u != "" {
+			units[u] = true
+		}
+	}
 	rep := &report.Report{SchemaVersion: report.SchemaVersion, Target: fs.Run.Target, Findings: fs.Findings, Uncertainties: fs.Uncertainties, Stats: fs.Run.Stats}
+	for u := range units {
+		rep.Packages = append(rep.Packages, u)
+	}
+	sort.Strings(rep.Packages)
 	rep.Summary.Incomplete, rep.Summary.IncompleteReasons = fs.Run.Incomplete, fs.Run.IncompleteReasons
 	for _, r := range refs {
 		rep.Sites = append(rep.Sites, &sites.Site{ID: r.ID, Role: r.Role, Func: r.Func, Symbol: r.Symbol, Position: r.Position, Snippet: r.Snippet, Fingerprint: r.Fingerprint})

@@ -124,8 +124,8 @@ func TestDartDynamicCalls(t *testing.T) {
 
 	// the call graph: what each of the three calls is, in the IR
 	db := filepath.Join(tmp, "g.db")
-	runIn(t, binary, tmp, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-graph", db)
-	out := runIn(t, binary, tmp, nil, "graph", "calls", "-graph", db)
+	runIn(t, binary, tmp, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-db", db)
+	out := runIn(t, binary, tmp, nil, "graph", "calls", "-db", db)
 	type call struct {
 		Caller   string `json:"caller"`
 		Kind     string `json:"kind"`

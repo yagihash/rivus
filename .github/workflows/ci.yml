@@ -888,7 +888,7 @@ jobs:
         run: scripts/ci/bench-combos-measure.sh bench-out/combos # one run per direction of matrix.dirs, into bench-out/combos-<dir>
         env:
           BENCH_COMBOS_DIRS: ${{ matrix.dirs }}
-      # The drift of `rivus index` and `rivus analyze -graph` over the whole of rivus-bench against scripts/bench/drift/bench.json (one job of each language: the one with `flow`). In a pull request
+      # The drift of `rivus index` and `rivus analyze -db` over the whole of rivus-bench against scripts/bench/drift/bench.json (one job of each language: the one with `flow`). In a pull request
       # only when it changes the core, the graph, the extractors or this check (bench_drift of scripts/ci/bench-langs.sh); a push to main always. A count above the record fails.
       - name: Check the drift of index and analyze
         id: drift

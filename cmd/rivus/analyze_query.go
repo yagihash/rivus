@@ -14,9 +14,9 @@ import (
 
 // queryCmd is "rivus query".
 type queryCmd struct {
-	o                                     analyzeOpts
-	sink, source, site, index, db, detail *string
-	stale                                 *bool
+	o                              analyzeOpts
+	sink, source, site, db, detail *string
+	stale                          *bool
 }
 
 func queryFlags(fs *flag.FlagSet) *queryCmd {
@@ -25,12 +25,11 @@ func queryFlags(fs *flag.FlagSet) *queryCmd {
 	c.sink = fs.String("sink", "", "which sources can reach this sink symbol")
 	c.source = fs.String("source", "", "which sinks can be reached from this source symbol")
 	c.site = fs.String("site", "", "ID of a site (see \"rivus sites\")")
-	c.index = fs.String("index", "", "answer from a saved index instead of analysing the source")
 	c.db = fs.String("db", "", "answer from a graph file with the flow layer (written by `index -flow` or `analyze -db`) instead of analysing the source")
 	c.detail = fs.String("detail", report.DetailSnippet, "level of detail: "+orList(report.DetailLevels, false))
 	c.stale = registerStale(fs)
-	usual(fs, "sink", "source", "site", "index", "db", "detail")
-	kind(fs, "file", "index", "db")
+	usual(fs, "sink", "source", "site", "db", "detail")
+	kind(fs, "file", "db")
 	kind(fs, "enum:detail", "detail")
 	return c
 }
@@ -41,7 +40,7 @@ func runQuery(args []string) error {
 	prepareFlags(fs, args)
 	fs.Parse(args)
 	pats := c.o.takeArgs(fs, args)
-	o, sink, source, site, index, db, detail := &c.o, c.sink, c.source, c.site, c.index, c.db, c.detail
+	o, sink, source, site, db, detail := &c.o, c.sink, c.source, c.site, c.db, c.detail
 
 	q := report.Query{Sink: *sink, Source: *source, Site: *site}
 	if err := q.Validate(); err != nil {
@@ -53,21 +52,13 @@ func runQuery(args []string) error {
 	var rep *report.Report
 	var err error
 	var queryNotes, staleReasons []string
-	saved, via := *index != "" || *db != "", "-index"
-	if *db != "" {
-		via = "-db"
-	}
-	if *index != "" && *db != "" {
-		return fmt.Errorf("query answers from one saved result: -index and -db cannot be combined")
-	}
+	saved := *db != ""
 	if saved {
 		// The saved result is the answer's source: nothing is analysed, so the flags
 		// that steer an analysis, and the packages, have no effect. They are
 		// refused rather than ignored.
-		own := map[string]bool{"sink": true, "source": true, "site": true, "index": true, "db": true, "detail": true, "stale": true}
-		if *db != "" {
-			own["C"] = true // where the source is, to hold the file against
-		}
+		own := map[string]bool{"sink": true, "source": true, "site": true, "db": true, "detail": true, "stale": true,
+			"C": true} // C: where the source is, to hold the file against
 		var ignored []string
 		fs.Visit(func(f *flag.Flag) {
 			if !own[f.Name] {
@@ -75,18 +66,11 @@ func runQuery(args []string) error {
 			}
 		})
 		if len(ignored) > 0 || fs.NArg() > 0 {
-			return fmt.Errorf("query %s answers from the saved %s and analyses nothing: %s cannot be combined with it", via, strings.TrimPrefix(via, "-"), strings.Join(append(ignored, fs.Args()...), " "))
+			return fmt.Errorf("query -db answers from the saved db and analyses nothing: %s cannot be combined with it", strings.Join(append(ignored, fs.Args()...), " "))
 		}
-		if *db != "" {
-			rep, err = reportFromDB(*db)
-			if err == nil {
-				staleReasons, err = checkDBFresh(fs, o, *db, *c.stale)
-			}
-		} else {
-			if *c.stale {
-				return fmt.Errorf("query -stale is for -db: an index (-index) is not held against the source")
-			}
-			rep, err = report.Load(*index)
+		rep, err = reportFromDB(*db)
+		if err == nil {
+			staleReasons, err = checkDBFresh(fs, o, *db, *c.stale)
 		}
 	} else {
 		if *c.stale {
@@ -114,12 +98,8 @@ func runQuery(args []string) error {
 		res.Stale, res.StaleReasons = true, staleReasons
 	}
 	if saved && len(res.Matched) == 0 && (q.Sink != "" || q.Source != "") {
-		what, answers, again := "index", "an index answers", "index again"
-		if via == "-db" {
-			what, answers, again = "db", "a db answers", "write the db again (rivus index -flow -db)"
-		}
-		res.Notes = append(res.Notes, "the "+what+" holds no site of this symbol: "+answers+" only for the symbols that its rules name, "+
-			"so this is not \"nothing reaches it\". Query the source (without "+via+"), or "+again+" with a rule for the symbol")
+		res.Notes = append(res.Notes, "the db holds no site of this symbol: a db answers only for the symbols that its rules name, "+
+			"so this is not \"nothing reaches it\". Query the source (without -db), or write the db again (rivus index -flow -db) with a rule for the symbol")
 	}
 	if *detail != "" && *detail != report.DetailSnippet {
 		d, err := (&report.Report{SchemaVersion: report.SchemaVersion, Findings: res.Findings}).WithDetail(*detail)
@@ -159,20 +139,19 @@ func adHocRules(q report.Query) []*model.RuleSet {
 
 // resolveCmd is "rivus resolve".
 type resolveCmd struct {
-	o                    analyzeOpts
-	bookmarks, index, db *string
-	stale                *bool
+	o             analyzeOpts
+	bookmarks, db *string
+	stale         *bool
 }
 
 func resolveFlags(fs *flag.FlagSet) *resolveCmd {
 	c := &resolveCmd{}
 	c.o.register(fs)
 	c.bookmarks = fs.String("bookmarks", "", "file with the bookmarks: sites or findings as rivus printed them (- for stdin)")
-	c.index = fs.String("index", "", "resolve against a saved index of the current code instead of analysing the source")
 	c.db = fs.String("db", "", "resolve against a graph file with the flow layer (written by `index -flow` or `analyze -db`) of the current code instead of analysing the source")
 	c.stale = registerStale(fs)
-	usual(fs, "bookmarks", "index", "db")
-	kind(fs, "file", "bookmarks", "index", "db")
+	usual(fs, "bookmarks", "db")
+	kind(fs, "file", "bookmarks", "db")
 	return c
 }
 
@@ -182,10 +161,7 @@ func runResolve(args []string) error {
 	prepareFlags(fs, args)
 	fs.Parse(args)
 	pats := c.o.takeArgs(fs, args)
-	o, bookmarks, index, db := &c.o, c.bookmarks, c.index, c.db
-	if *index != "" && *db != "" {
-		return fmt.Errorf("resolve answers from one saved result: -index and -db cannot be combined")
-	}
+	o, bookmarks, db := &c.o, c.bookmarks, c.db
 	if *bookmarks == "" {
 		return fmt.Errorf("resolve needs -bookmarks")
 	}
@@ -194,7 +170,7 @@ func runResolve(args []string) error {
 		return err
 	}
 	var rep *report.Report
-	saved := *index != "" || *db != ""
+	saved := *db != ""
 	var staleReasons []string
 	if *c.stale && *db == "" {
 		return fmt.Errorf("resolve -stale is for -db")
@@ -204,8 +180,6 @@ func runResolve(args []string) error {
 		if err == nil {
 			staleReasons, err = checkDBFresh(fs, o, *db, *c.stale)
 		}
-	} else if *index != "" {
-		rep, err = report.Load(*index)
 	} else {
 		rep, err = o.analyze(pats)
 	}

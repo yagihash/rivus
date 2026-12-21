@@ -616,5 +616,5 @@ func (e *Engine) flowAdvice() string {
 	if e.db.HasFlowLayer() {
 		return ""
 	}
-	return "; this graph has no flow layer: rebuild it with \"rivus index -taint\" to follow function values held in fields, lists and variables (Dart)"
+	return "; this graph has no flow layer: rebuild it with \"rivus index -flow\" to follow function values held in fields, lists and variables (Dart)"
 }

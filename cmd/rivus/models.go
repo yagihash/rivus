@@ -11,20 +11,20 @@ import (
 
 // coverageCmd is "rivus models coverage".
 type coverageCmd struct {
-	o     analyzeOpts
-	index *string
-	top   *int
-	yaml  *bool
+	o    analyzeOpts
+	db   *string
+	top  *int
+	yaml *bool
 }
 
 func coverageFlags(fs *flag.FlagSet) *coverageCmd {
 	c := &coverageCmd{}
 	c.o.register(fs)
-	c.index = fs.String("index", "", "use a saved index instead of analysing the source")
+	c.db = fs.String("db", "", "use the findings of a database file (written by `index -flow` or `analyze -db`) instead of analysing the source")
 	c.top = fs.Int("top", 0, "only the first n symbols (0: all)")
 	c.yaml = fs.Bool("yaml", false, "write a rule file to fill in instead of JSON")
-	usual(fs, "index", "top", "yaml")
-	kind(fs, "file", "index")
+	usual(fs, "db", "top", "yaml")
+	kind(fs, "file", "db")
 	return c
 }
 
@@ -33,12 +33,12 @@ func runModelsCoverage(args []string) error {
 	c := coverageFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)
-	o, index, top, yaml := &c.o, c.index, c.top, c.yaml
+	o, db, top, yaml := &c.o, c.db, c.top, c.yaml
 
 	var rep *report.Report
 	var err error
-	if *index != "" {
-		rep, err = report.Load(*index)
+	if *db != "" {
+		rep, err = reportFromDB(*db)
 	} else {
 		rep, err = o.analyze(fs.Args())
 	}
@@ -48,7 +48,7 @@ func runModelsCoverage(args []string) error {
 	cov := rep.Coverage()
 	// the coverage of an analysis that did not finish is a part of the coverage: the code of the run says so
 	var inc error
-	if *index == "" {
+	if *db == "" {
 		inc = incomplete(rep)
 	}
 	if *yaml {

@@ -14,7 +14,7 @@ import (
 	"github.com/yagihash/rivus/internal/graphcheck"
 )
 
-// The drift between "rivus index" and "rivus analyze -graph": the three invariants of internal/graphcheck, counted on the
+// The drift between "rivus index" and "rivus analyze -db": the three invariants of internal/graphcheck, counted on the
 // fixtures of testdata. The counts are recorded in scripts/bench/drift/testdata.json and may not grow (the goal is
 // that every one of them is 0: write the lower count there when a change makes it fall). The same check over rivus-bench is
 // `benchcmp drift`.
@@ -215,7 +215,7 @@ func driftRatchet(t *testing.T, lang string, got graphcheck.Counts) {
 	t.Helper()
 	up, down := got.Exceeds(driftRecorded(t)[lang])
 	for _, s := range up {
-		t.Errorf("drift %s %s: more violations than recorded. The index and analyze -graph must not drift further apart", lang, s)
+		t.Errorf("drift %s %s: more violations than recorded. The index and analyze -db must not drift further apart", lang, s)
 	}
 	for _, s := range down {
 		t.Logf("drift %s %s: fewer than recorded: lower it in %s", lang, s, driftBaseline)

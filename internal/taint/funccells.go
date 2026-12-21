@@ -235,7 +235,7 @@ func (e *Engine) FuncSpecOnlyCalls(general map[*sg.Instr][]string) map[*sg.Instr
 }
 
 // FuncCellCandidates are the functions that the calls of function values read from a cell (sorted), after Run: the
-// candidates of the call, for the graph of "rivus index -taint". A call that was given more than ir.ValueEnumerateMost
+// candidates of the call, for the graph of "rivus index -flow". A call that was given more than ir.ValueEnumerateMost
 // is left out.
 func (e *Engine) FuncCellCandidates() map[*sg.Instr][]string {
 	out := map[*sg.Instr][]string{}

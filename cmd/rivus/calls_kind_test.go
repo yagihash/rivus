@@ -40,8 +40,8 @@ func TestGraphCallsKindOfDartSingleCandidate(t *testing.T) {
 		t.Fatal(err)
 	}
 	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-graph", db)
-	out := runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)
+	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-db", db)
+	out := runIn(t, binary, dir, nil, "graph", "calls", "-db", db)
 	want := map[string]string{"lib/a.dart:10:3": "interface", "lib/a.dart:11:3": "static"}
 	for _, l := range parseCalls(t, out) {
 		if k, ok := want[l.Site]; ok {

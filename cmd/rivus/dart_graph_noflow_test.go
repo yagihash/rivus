@@ -16,8 +16,8 @@ func TestDartGraphStreamAddNotFollowedWithoutFlow(t *testing.T) {
 	write(t, rules, "ruleset: t/fl@1\nsources:\n  - symbol: package:fieldlisten/lib.dart#nothing\n    labels: [user_input]\nsinks:\n  - symbol: package:fieldlisten/lib.dart#nosink\n    category: test\n")
 	tmp := t.TempDir()
 	db := filepath.Join(tmp, "g.db")
-	runIn(t, binary, tmp, nil, "index", "-ir", f.ir, "-rules", rules, "-no-project-rules", "-graph", db)
-	out := runIn(t, binary, tmp, nil, "graph", "calls", "-graph", db)
+	runIn(t, binary, tmp, nil, "index", "-ir", f.ir, "-rules", rules, "-no-project-rules", "-db", db)
+	out := runIn(t, binary, tmp, nil, "graph", "calls", "-db", db)
 	adds := 0
 	for _, l := range parseCalls(t, out) {
 		if !strings.HasSuffix(l.Name, "StreamController.add") {

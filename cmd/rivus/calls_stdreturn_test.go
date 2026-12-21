@@ -30,9 +30,9 @@ func main() {
 }
 `)
 	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-graph", db, "./...")
+	runIn(t, binary, dir, nil, "index", "-db", db, "./...")
 	var found bool
-	for _, l := range parseCalls(t, runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)) {
+	for _, l := range parseCalls(t, runIn(t, binary, dir, nil, "graph", "calls", "-db", db)) {
 		if l.Kind != "interface" || l.Name != "(error).Error" || l.Site == "" {
 			continue
 		}

@@ -3,7 +3,7 @@ package taint
 import "github.com/yagihash/rivus/internal/sg"
 
 // FuncValues is what the analysis followed at the calls of function values and at the implicit calls of Dart, after Run: the
-// one place where the graph (the flow layer of "rivus index -taint" and "rivus analyze -graph") takes it from. The graph that is
+// one place where the graph (the flow layer of "rivus index -flow" and "rivus analyze -db") takes it from. The graph that is
 // written without the analysis has none of it, and says that the calls are not followed.
 type FuncValues struct {
 	// Cells are the functions that a call of a function value reads from a cell (sorted); a call with more than
