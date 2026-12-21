@@ -20,11 +20,11 @@ func runsBuildCode(dir, cargoHome string) bool {
 		}
 		if d.Type()&fs.ModeSymlink != 0 {
 			// WalkDir does not follow a symbolic link, so a member behind one would go unseen: a link to a directory counts as code
-			// that runs (a link to a file is of no concern)
+			// that runs. A link to a file falls through: a Cargo.toml or .cargo/config that is one is read through the link.
 			if st, err := os.Stat(path); err == nil && st.IsDir() {
 				found = true
+				return nil
 			}
-			return nil
 		}
 		if d.IsDir() {
 			// only the project's own .git and build directory: a workspace member may be named `target` or sit in any other directory,

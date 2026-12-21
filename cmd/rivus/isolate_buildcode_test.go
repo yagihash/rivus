@@ -70,3 +70,16 @@ func TestRunsBuildCodeSymlinkDir(t *testing.T) {
 		t.Error("link to a directory: want true")
 	}
 }
+
+// A Cargo.toml that is a symbolic link to a file is read through the link.
+func TestRunsBuildCodeSymlinkFile(t *testing.T) {
+	dir, home, outside := t.TempDir(), t.TempDir(), t.TempDir()
+	writeCargoTree(t, dir, map[string]string{"Cargo.lock": lockNone})
+	writeCargoTree(t, outside, map[string]string{"Cargo.toml": pkgToml + "[lib]\nproc-macro = true\n"})
+	if err := os.Symlink(filepath.Join(outside, "Cargo.toml"), filepath.Join(dir, "Cargo.toml")); err != nil {
+		t.Fatal(err)
+	}
+	if !runsBuildCode(dir, home) {
+		t.Error("Cargo.toml linked to a proc-macro manifest: want true")
+	}
+}
