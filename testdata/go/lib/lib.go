@@ -183,3 +183,11 @@ func (*PartErr) PtrValue() string  { return "" }
 // Msg does not read the named parts (`bare: true`), Whole reads them (testdata/go/cases/modelbare).
 func (PartErr) Msg() string   { return "" }
 func (PartErr) Whole() string { return "" }
+
+// ApplyAny is Apply for a function given as any, as runtime.SetFinalizer takes it (the model has calls).
+func ApplyAny(s string, f any) string {
+	if g, ok := f.(func(string) string); ok {
+		return g(s)
+	}
+	return ""
+}

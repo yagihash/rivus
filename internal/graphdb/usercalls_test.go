@@ -141,3 +141,27 @@ func TestUserCallsRowDrawsEdgeDart(t *testing.T) {
 		}
 	}
 }
+
+// The function a row names may be given as `any` (a conversion to an interface at the call): the edge is drawn too.
+func TestUserCallsRowDrawsEdgeGoBoxed(t *testing.T) {
+	const pkg = "example.com/app."
+	cb := &ir.Func{
+		ID: pkg + "f$1", Symbol: pkg + "f$1", Pos: userPos("app.go", 5),
+		Blocks: []ir.Block{{Term: ir.Term{Kind: ir.TermReturn}}}, Roots: []ir.BlockID{0},
+	}
+	f := &ir.Func{
+		ID: pkg + "f", Symbol: pkg + "f", Pos: userPos("app.go", 3),
+		Locals: []ir.Local{{Class: ir.ClassFunc}, {Type: "any", Class: ir.ClassInterface}},
+		Blocks: []ir.Block{{Instrs: []ir.Instr{
+			{Op: ir.OpMakeClosure, Dsts: []ir.LocalID{0}, Func: cb.ID, Class: ir.ClassFunc, Pos: userPos("app.go", 4)},
+			{Op: ir.OpConvert, Operator: "make_interface", Args: []ir.LocalID{0}, Dsts: []ir.LocalID{1}, Class: ir.ClassInterface, Pos: userPos("app.go", 6)},
+			{Op: ir.OpCall, Args: []ir.LocalID{1}, Pos: userPos("app.go", 6),
+				Callee: &ir.Callee{Kind: ir.CalleeStatic, Func: "example.com/lib.Each", Symbol: "example.com/lib.Each"}},
+		}, Term: ir.Term{Kind: ir.TermReturn}}},
+		Roots: []ir.BlockID{0},
+	}
+	user, _, _ := userRuleSets(t)
+	if got, want := userCallEdges(t, user, f, cb), []string{pkg + "f:6 " + pkg + "f$1+", pkg + "f:6 example.com/lib.Each"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("edges:\n got %q\nwant %q", got, want)
+	}
+}

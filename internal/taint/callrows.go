@@ -33,6 +33,20 @@ func (e *Engine) callbacksOf(v *sg.Value) ([]sg.Closure, bool) {
 		return nil, false
 	}
 	cs, ok := sg.ExactClosures(v)
+	return e.withBodies(cs, ok)
+}
+
+// rowCallbacksOf is callbacksOf for the function that a row of calls names: it may be given as an interface (`any`).
+func (e *Engine) rowCallbacksOf(v *sg.Value) ([]sg.Closure, bool) {
+	if v == nil {
+		return nil, false
+	}
+	cs, ok := sg.ExactBoxedClosures(v)
+	return e.withBodies(cs, ok)
+}
+
+// withBodies are the closures when they are one to four and the program has a body for each.
+func (e *Engine) withBodies(cs []sg.Closure, ok bool) ([]sg.Closure, bool) {
 	if !ok || len(cs) == 0 || len(cs) > maxCallbacks {
 		return nil, false
 	}
@@ -121,7 +135,7 @@ func (e *Engine) callbackFuncs(ci *sg.Instr) []*sg.Func {
 		if err != nil {
 			continue
 		}
-		cs, ok := e.callbacksOf(pick(ci.Recv(), ci.CallArgs(), sel))
+		cs, ok := e.rowCallbacksOf(pick(ci.Recv(), ci.CallArgs(), sel))
 		if !ok {
 			continue
 		}
@@ -148,7 +162,7 @@ func (s *state) callBindings(cc *callCtx) []*sg.Value {
 		if err != nil {
 			continue
 		}
-		cs, ok := s.eng.callbacksOf(pick(cc.recv, cc.args, sel))
+		cs, ok := s.eng.rowCallbacksOf(pick(cc.recv, cc.args, sel))
 		if !ok {
 			continue
 		}
@@ -173,9 +187,9 @@ func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *Mode
 		return
 	}
 	fnv := pick(cc.recv, cc.args, fsel)
-	cs, ok := s.eng.callbacksOf(fnv)
+	cs, ok := s.eng.rowCallbacksOf(fnv)
 	if !ok {
-		if s.applyBodylessFuncRow(cc, i, row, fnv) {
+		if s.applyBodylessFuncRow(cc, i, row, sg.Unboxed(fnv)) {
 			return
 		}
 		derived := p.DerivedFlows(i)
@@ -590,6 +604,8 @@ func (s *state) coveredByModel(mk *sg.Instr) bool {
 			case u.Op == sg.OpPhi, u.Op == ir.OpCopy && u.IR != nil && !u.IR.View && len(u.Args) == 1:
 				work = append(work, u.Dsts...)
 			case u.Op == ir.OpCall && s.givenToModel(u, x):
+			case u.Op == ir.OpConvert && len(u.Dsts) == 1 && sg.Unboxed(u.Dsts[0]) != u.Dsts[0] && len(useIndex[u.Dsts[0]]) > 0:
+				work = append(work, u.Dsts[0]) // made an interface: a row of calls may be given it
 			default:
 				return false
 			}
@@ -619,7 +635,7 @@ func (s *state) givenToModel(u *sg.Instr, x *sg.Value) bool {
 		if err != nil || pick(recv, args, sel) != x {
 			continue
 		}
-		if _, ok := s.eng.callbacksOf(x); ok {
+		if _, ok := s.eng.rowCallbacksOf(x); ok {
 			return true
 		}
 	}

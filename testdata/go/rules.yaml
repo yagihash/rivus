@@ -292,6 +292,8 @@ propagators:
   # functions that call a function they are given (testdata/go/cases/callbacks)
   - symbol: example.com/cases/lib.Apply
     calls: [{fn: arg1, with: [arg0], ret: result0}]
+  - symbol: example.com/cases/lib.ApplyAny
+    calls: [{fn: arg1, with: [arg0], ret: result0}]
   - symbol: example.com/cases/lib.Each
     pure: true
     calls: [{fn: arg1, with: [arg0]}]

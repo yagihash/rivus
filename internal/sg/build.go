@@ -527,6 +527,42 @@ type Closure struct {
 // ExactClosures is ExactFuncs with the closures' make instructions, so that a caller can bind
 // the values they captured. The order is the order they were found in, without repeats.
 func ExactClosures(v *Value) (out []Closure, ok bool) {
+	return exactClosures(v, false)
+}
+
+// ExactBoxedClosures is ExactClosures that also sees a function through the conversions to an interface (a function
+// given as `any`): for a place that is told to call what it is given, as a row of calls of a model is.
+func ExactBoxedClosures(v *Value) (out []Closure, ok bool) {
+	return exactClosures(v, true)
+}
+
+// Unboxed is the value that v was made an interface from, or v itself when it is not such a conversion.
+func Unboxed(v *Value) *Value {
+	for i := 0; i < 8; i++ {
+		inner := boxedOperand(v)
+		if inner == nil {
+			break
+		}
+		v = inner
+	}
+	return v
+}
+
+// boxedOperand is the operand of the conversion to an interface that made v, or nil. A conversion between two
+// interfaces is a "change_interface", or a plain "convert" when their underlying types are the same (a named empty
+// interface to any), so it is told by the classes.
+func boxedOperand(v *Value) *Value {
+	if v == nil || v.Kind != KResult || v.Instr == nil || v.Instr.IR == nil || v.Instr.Op != ir.OpConvert || len(v.Instr.Args) != 1 {
+		return nil
+	}
+	between := v.Class == ir.ClassInterface && v.Instr.Args[0].Class == ir.ClassInterface
+	if v.Instr.IR.Operator != "make_interface" && !between {
+		return nil
+	}
+	return v.Instr.Args[0]
+}
+
+func exactClosures(v *Value, boxed bool) (out []Closure, ok bool) {
 	seen := map[*Value]bool{}
 	have := map[Closure]bool{}
 	add := func(c Closure) {
@@ -582,6 +618,9 @@ func ExactClosures(v *Value) (out []Closure, ok bool) {
 					return walk(in.Args[0], depth+1)
 				}
 			case ir.OpConvert:
+				if inner := boxedOperand(v); boxed && inner != nil {
+					return walk(inner, depth+1)
+				}
 				// a function of another function type (valuecalls does the same)
 				if len(in.Args) == 1 && len(in.Dsts) == 1 && in.Dsts[0].Class == ir.ClassFunc && in.Args[0].Class == ir.ClassFunc {
 					return walk(in.Args[0], depth+1)
