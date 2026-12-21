@@ -35,6 +35,17 @@
       "rangeStrategy": "bump"
     },
     {
+      "description": "Dart (extractor/dart): keep the range of environment.sdk in pubspec.yaml. The pub manager gives the SDK dependency (datasource dart-version) no versioning, so Renovate falls back to semver-coerced, which does not understand ranges and returns the new exact version for every rangeStrategy (this turned `^3.13.0` into `3.14.4`, even with the pub bump rule). npm versioning reads `^3.13.0` as `>=3.13.0 <4.0.0`, the same as pub, so with replace the range changes only when a new SDK falls outside it (Dart 4). The extractor is built on the user's machine with the user's Dart SDK (rivus setup dart runs dart pub get --enforce-lockfile), so an exact sdk would make pub get refuse every other SDK. The SDK of CI is pinned by DART_SDK of ci.yml (custom manager). The pub manager reports the SDK as depName dart without a depType. This rule must stay after the pub bump rule above (the later rule wins)",
+      "matchManagers": [
+        "pub"
+      ],
+      "matchDepNames": [
+        "dart"
+      ],
+      "versioning": "npm",
+      "rangeStrategy": "replace"
+    },
+    {
       "description": "The Dart SDK of CI moves with package:analyzer: never automerge",
       "matchDepNames": [
         "dart"

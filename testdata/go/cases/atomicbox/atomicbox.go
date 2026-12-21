@@ -7,7 +7,7 @@ import (
 	"example.com/cases/lib"
 )
 
-// What is stored in a std box (atomic.Pointer, atomic.Value, sync.Pool)
+// What is stored in a std box (atomic.Pointer, sync.Pool)
 // is what the load or the get of the same box gives back. A constant put
 // into the same box stays quiet.
 
@@ -44,16 +44,19 @@ func PointerConst() {
 	lib.Sink(*ptrConst.Load()) // @sink(none)
 }
 
+// atomic.Value has no model row: its cache boxes (validator keeps one) made the analysis of a
+// big dependency run out of its budget. What is stored is not carried to the load, and each
+// call says so (unmodeled_library_call), so no finding is expected here (TestAtomicValueIsNoted).
 func ValueStore() {
 	var v atomic.Value
-	v.Store(lib.Source())       // @source(atomicbox_value)
-	lib.Sink(v.Load().(string)) // @sink(atomicbox_value)
+	v.Store(lib.Source())
+	lib.Sink(v.Load().(string))
 }
 
 func ValueSwap() {
 	var v atomic.Value
-	v.Swap(lib.Source())        // @source(atomicbox_vswap)
-	lib.Sink(v.Load().(string)) // @sink(atomicbox_vswap)
+	v.Swap(lib.Source())
+	lib.Sink(v.Load().(string))
 }
 
 func ValueConst() {
@@ -76,6 +79,6 @@ func PoolConst() {
 
 func ValueCAS() {
 	var v atomic.Value
-	v.CompareAndSwap(nil, lib.Source()) // @source(atomicbox_vcas)
-	lib.Sink(v.Load().(string))         // @sink(atomicbox_vcas)
+	v.CompareAndSwap(nil, lib.Source())
+	lib.Sink(v.Load().(string))
 }
