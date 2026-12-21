@@ -532,9 +532,9 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: scripts/ci/test.sh self-check
-      # main keeps the numbers: the pull requests read their base's from here (an artifact of the run of the commit)
+      # main keeps the numbers: the pull requests read their base's from here (an artifact of the run of the commit); a pull request keeps its own too, for scripts/bench/from-ci.sh
       - name: Keep the self-analysis numbers
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: self-analysis

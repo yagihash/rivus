@@ -32,6 +32,10 @@ artifacts() { # artifacts <dir> <class of the third flow row>
   local a=$1 d
   mkdir -p "$a/bench-flow-go" "$a/bench-flow-default-go-rows" "$a/bench-programs-go/default" "$a/bench-axes-go" "$a/bench-codegen-go" "$a/bench-std-go"
   rows "$2" >"$a/bench-flow-go/rows.tsv"
+  printf '\n### drift (index and analyze -graph)\n\n| language | fixtures | hop_is_edge | same_calls | traced_in_calls | hops | checked | unmodeled |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| go | 3 | 2 | 1 | 0 | 10 | 8 | 1 |\n' >"$a/bench-flow-go/drift.md"
+  printf '## Programs\n\n### Metrics (per language)\n\n- precision = x\n\n| language | group | precision | recall | with implicit | no caveat | control_shared | control_data_dependent |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n| go | total | 9/10 (90.0%%) | 8/10 (80.0%%) | 8/10 (80.0%%) | 7/8 (87.5%%) | 0 | 0 |\n\n#### go: reasons\n\n| reason | x |\n| --- | --- |\n| r | 1 |\n' >"$a/bench-programs-go/summary.md"
+  mkdir -p "$a/self-analysis"
+  echo '{"summary_elems":1000,"functions":40,"passes":2,"seconds":3}' >"$a/self-analysis/self-analysis.json"
   rows match >"$a/bench-flow-default-go-rows/rows.tsv"
   echo '{"go":{"lines":2,"edge":2,"silent_miss":0,"implicit_edge":0,"implicit_no_edge":0,"uncertain":0,"implicit_uncertain":0,"extra":0,"extra_unprobed":0,"static_edge":0,"static_uncertain":0,"static_silent_miss":0}}' >"$a/bench-flow-go/calls.json"
   for d in $(combo_dirs go); do
@@ -50,7 +54,7 @@ files="flow flow-default calls combos programs axes codegen std"
 mkdir -p "$t/bl" "$t/empty" "$t/loosen"
 for f in $files; do mkdir "$t/bl/$f"; done
 run() { # run <artifacts> [base dir]
-  env -u PR_NUMBER FROM_CI_BASELINES="$t/bl" FROM_CI_BASE_DIR="${2:-$t/empty}" scripts/bench/from-ci.sh -d "$1" go >"$t/log" 2>&1
+  env -u PR_NUMBER FROM_CI_BASELINES="$t/bl" FROM_CI_BASE_DIR="${2:-$t/empty}" scripts/bench/from-ci.sh -d "$1" go >"$t/out" 2>"$t/log"
 }
 loosen_before=$(cat scripts/bench/loosen.json)
 
@@ -59,6 +63,17 @@ artifacts "$t/a1" silent_miss
 run "$t/a1" || { cat "$t/log"; die "the first run failed"; }
 for f in $files; do [ "$(jq -s 'add | length' "$t/bl/$f"/*.json)" -gt 0 ] || die "$f was not written"; done
 grep -q 'match: 0 -> 2\|go/match: (none) -> 2\|match: (none) -> 2' "$t/log" || { cat "$t/log"; die "the counts that changed are not printed"; }
+# stdout is the block for the body: precision and recall, the three drift counts and the self-analysis, as they stand in the artifacts
+for want in '## CI measurements' '| go | total | 9/10 (90.0%) | 8/10 (80.0%) |' '| go | 3 | 2 | 1 | 0 | 10 | 8 | 1 |' 'per function: 25' 'traced_in_calls'; do
+  grep -qF -- "$want" "$t/out" || { cat "$t/out"; die "the block for the body lacks: $want"; }
+done
+grep -q '#### go' "$t/out" && die "the block holds more than the metrics table"
+# a run without the drift says so; a run without the programs metrics fails (the body is never written without them)
+cp -r "$t/a1" "$t/a1x"; rm "$t/a1x/bench-flow-go/drift.md"
+run "$t/a1x" || true
+grep -q 'not measured in this run' "$t/out" || die "a run without drift.md does not say the drift was not measured"
+cp -r "$t/a1" "$t/a1y"; printf 'nothing\n' >"$t/a1y/bench-programs-go/summary.md"
+run "$t/a1y" && die "a summary without the metrics table passed"
 # the same run again: nothing changes
 cp -r "$t/bl" "$t/base"
 run "$t/a1" "$t/base" || { cat "$t/log"; die "the same run failed"; }
