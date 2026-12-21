@@ -263,6 +263,10 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		rep.Summary.FunctionsSkipped = fs
 		fmt.Fprintf(os.Stderr, "rivus: %d functions could not be read by the extractor and were skipped (%d of the project, %d of dependencies): summary.functions_skipped\n", fs.Functions, fs.Project, fs.Dependencies)
 	}
+	if fc := report.FunctionsCutOf(res.Uncertainties); fc != nil {
+		rep.Summary.FunctionsCut = fc
+		fmt.Fprint(os.Stderr, functionsCutNote(fc))
+	}
 	// text handled char by char in the code of the project: a flow may have stopped there (the line is stable: scripts read it)
 	if n := projectCharReadFunctions(res.NumericStops); n > 0 {
 		fmt.Fprintf(os.Stderr, "rivus: %d functions stopped a flow at per-character reads: summary.numeric_stops\n", n)

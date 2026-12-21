@@ -142,6 +142,7 @@ From this, the way to read is:
 | `program` | the number of all uncertainties (`total`, `by_kind`, `by_attribution`) |
 | `on_findings` | the number per kind of the uncertainties on the paths of findings |
 | `rivus_share`, `depth_limit_share` | of all uncertainties, the share that is rivus's and the share that is `depth_limit` |
+| `functions_cut` | Functions that a limit stopped (the work limit `budget`, `-func-timeout`, `-timeout`): their summaries may miss flows (also `incomplete_reasons`). `{functions, project, dependencies, top}`; `top` is up to ten `{func, package, dependency, limit, avoid_with}`, the project's first. For a function of a dependency, `avoid_with` is `-body-replaced <package>`: re-run with it to leave that package's bodies unread and use its models instead (this changes what is analysed: say so). A function of the project has no `avoid_with` (its body is always read). Also one note on stderr. Absent when no function was stopped |
 | `numeric_stops` | the number stopped at a number or a bool (`char_reads` is for the functions that read one character at a time) |
 | `unread` | what was not read (languages, packages and so on). `skipped_languages` carries the reason |
 | `categories_excluded` | the number of findings removed by `-categories` and the like |

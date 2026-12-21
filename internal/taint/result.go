@@ -122,11 +122,13 @@ type Uncertainty struct {
 	// flow to its receiver, how many candidates there were before. Basis is the assumption the narrowing
 	// rests on, when it rests on one ("closed_world_entry": the program was read as one that starts at its
 	// entry point, so the callers that are not read are not counted).
-	NarrowedFrom int         `json:"narrowed_from,omitempty"`
-	Basis        string      `json:"basis,omitempty"`
-	Func         string      `json:"func,omitempty"`
-	Position     ir.Position `json:"position"`
-	Snippet      string      `json:"snippet,omitempty"`
+	NarrowedFrom int    `json:"narrowed_from,omitempty"`
+	Basis        string `json:"basis,omitempty"`
+	Func         string `json:"func,omitempty"`
+	// Dependency is true on a depth_limit note of a function that a limit stopped when that function is code of a dependency.
+	Dependency bool        `json:"dependency,omitempty"`
+	Position   ir.Position `json:"position"`
+	Snippet    string      `json:"snippet,omitempty"`
 	// Recv and Operands are the type and the class of the receiver and of the arguments (receiver excluded) of a call that
 	// has no model: what `rivus models coverage -yaml` needs to write a row that names the arguments a function may write
 	// into (a pointer, a slice, a map, an interface) and leaves out the ones it cannot (a string, a number), and the
