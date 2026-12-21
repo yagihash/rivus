@@ -1,16 +1,16 @@
-## 概要
+## Summary
 
-## スコープ
+## Scope
 
-**やること:**
+**In scope:**
 
-**やらないこと:**
+**Out of scope:**
 
-## テスト
+## Tests
 
-## 背景・動機
+## Background
 
-## 確認
+## Checks
 
-- [ ] テストを消す、アサーションを外す、検査の対象を狭める変更があれば、一覧と理由を `## テスト` に書いた(該当しなければ N/A)
-- [ ] 公開のリポジトリなので、修正前の脆弱性の詳細を、PR、コミット、コードのコメントに書いていない
+- [ ] If the change deletes a test, drops an assertion or narrows what a check covers, I listed them with the reason in `## Tests` (N/A if it does not)
+- [ ] This is a public repository: no PR, commit or code comment describes the details of a vulnerability before it is fixed

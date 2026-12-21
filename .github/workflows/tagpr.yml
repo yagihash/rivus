@@ -7,26 +7,26 @@ on:
 
 permissions: {}
 
-# 同時に動くのは 1 つ。待てるのは 1 つだけで、新しい実行が来ると、待っていた実行は捨てられる。だから、リリース PR のマージの push
-# （マージコミットのメッセージが "Merge pull request #N from <owner>/tagpr-from-<版>"）は、自分だけの group（コミットの SHA）で動かす。
-# 同じ group に入れると、続けてマージされた別の PR の実行に置き換えられて捨てられ、タグが打たれない（tagpr は、チェックアウトした
-# コミットがリリース PR のマージのときだけ、タグを打つ。あとの実行では、そのマージは HEAD でなくなっている）。
-# 別の方法（squash、rebase）でマージしたときは、メッセージに名前が出ないので、今までどおり同じ group になる。
-# workflow_dispatch は head_commit が無いので、同じ group。
+# Only one run at a time. Only one run can wait, and a new run discards the waiting one. So the push of the merge of a release pull request
+# (the merge commit message is "Merge pull request #N from <owner>/tagpr-from-<version>") runs in a group of its own (the commit SHA).
+# In the shared group, the run would be replaced by the run of another pull request merged right after it and discarded, and no tag would be made (tagpr makes
+# a tag only when the checked-out commit is the merge of the release pull request; in a later run that merge is no longer HEAD).
+# A merge by another method (squash, rebase) does not show the name in the message, so it stays in the same group as before.
+# workflow_dispatch has no head_commit, so it is in the same group.
 concurrency:
   group: tagpr-${{ contains(github.event.head_commit.message, '/tagpr-from-') && github.sha || 'main' }}
   cancel-in-progress: false
 
 jobs:
-  # リリース PR を作る・更新する。マージされたら、タグと GitHub Release を作る。
-  # CHANGELOG.md は、tagpr がリリース PR の中で更新する（.tagpr の changelog = true）。
+  # Create or update the release pull request. When it is merged, create the tag and the GitHub Release.
+  # tagpr updates CHANGELOG.md inside the release pull request (changelog = true in .tagpr).
   #
-  # トークンは、いつも ghmint のもの（rivus/.github/ghmint/tagpr.rego）。tagpr は、渡されたトークンを 1 つ使うだけ。
-  #   - リリース PR を作る・更新する実行も、ghmint の App が行う。GITHUB_TOKEN で作った・更新した PR の CI は
-  #     承認待ち（action_required）で止まるが、App が作った PR の CI は自動で走る。
-  #   - タグと Release を作る実行（リリース PR がマージされた直後の push）も、同じトークン。v* のタグを作れるのは、
-  #     tag の ruleset の例外に入っているこのアプリだけ。GITHUB_TOKEN では作れない。
-  # コミットは tagpr が API で作るので、GitHub の署名が付く（main の ruleset は署名を必須にしている）。
+  # The token is always the one from ghmint (rivus/.github/ghmint/tagpr.rego). tagpr only uses the one token it is given.
+  #   - The run that creates or updates the release pull request is also done by the ghmint App. The CI of a pull request created or updated with
+  #     GITHUB_TOKEN stops waiting for approval (action_required), but the CI of a pull request created by the App runs by itself.
+  #   - The run that creates the tag and the Release (the push right after the release pull request is merged) uses the same token. Only this App
+  #     is an exception in the tag ruleset and can create v* tags. GITHUB_TOKEN cannot.
+  # tagpr creates the commits through the API, so GitHub signs them (the ruleset of main requires signatures).
   tagpr:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -69,39 +69,39 @@ jobs:
           fi
           gh api -X POST "repos/${GH_REPO}/pulls/${number}/requested_reviewers" -f 'reviewers[]=yagihash'
 
-  # タグが打たれたときだけ、Go のバイナリ（linux/amd64, linux/arm64, darwin/arm64）をビルドして、tagpr が draft で作った
-  # Release に載せてから公開する。Dart と Rust の extractor は載せない（使う側でビルドする）。
-  # immutable releases なので、公開した後はアセットを足せない・差し替えられない。だから、全部のアセットを draft に載せてから、
-  # 最後に 1 回だけ公開する。途中で失敗したら、Release は draft のまま残るので、直してこのジョブを実行し直す
-  # （Actions の画面の "Re-run failed jobs"。前の実行の tagpr ジョブの出力（タグ）を使って、このジョブだけが動く）。
-  # 公開した後（release attestation の確認だけが失敗した場合）に実行し直したときは、ビルドも来歴の作成もしない
-  # （公開済みのアセットは変えられないので、作り直しても、公開されたものと別の物になるだけ）。確認だけをやり直す。
-  # workflow_dispatch で実行し直すのは、draft のうちだけ。公開した後は、tagpr が既存の Release（draft=false）と
-  # 設定（release = draft）の違いでエラーにするので、tagpr ジョブで止まり、このジョブまで来ない。
-  # 検証できるものは 2 つ:
-  #   - ビルド来歴（actions/attest）: このリポジトリのこのワークフローが、このコミットからビルドした
+  # Only when a tag was made: build the Go binaries (linux/amd64, linux/arm64, darwin/arm64), attach them to the Release that tagpr made as a draft,
+  # and publish it. The Dart and Rust extractors are not attached (the user builds them).
+  # The releases are immutable: after publishing, assets can be neither added nor replaced. So all assets are attached to the draft first,
+  # and the Release is published once at the end. If a step fails, the Release stays a draft: fix the cause and re-run this job
+  # ("Re-run failed jobs" in the Actions page; only this job runs, using the output (the tag) of the tagpr job of the earlier run).
+  # When re-running after publication (only the check of the release attestation failed), nothing is built and no provenance is made
+  # (a published asset cannot change, so a rebuild would only differ from what was published). Only the check is repeated.
+  # Re-running by workflow_dispatch works only while the Release is a draft. After publication, tagpr fails on the difference between the existing
+  # Release (draft=false) and the setting (release = draft), so the run stops in the tagpr job and never gets here.
+  # Two things can be verified:
+  #   - build provenance (actions/attest): this workflow of this repository built it from this commit
   #       gh attestation verify rivus_X.Y.Z_linux_amd64.tar.gz --repo yagihash/rivus --signer-workflow yagihash/rivus/.github/workflows/tagpr.yml
-  #   - release attestation（immutable releases が公開時に自動で作る）: このファイルが、そのタグの Release のアセットと同じ
+  #   - release attestation (made automatically by immutable releases at publication): this file is the same as the asset of the Release of that tag
   #       gh release verify-asset vX.Y.Z rivus_X.Y.Z_linux_amd64.tar.gz --repo yagihash/rivus
-  # ソースの tarball（rivus_X.Y.Z_source.tar.gz。tap の formula が使う）も、同じ 2 つで検証できる（attest の対象は dist/*.tar.gz に入る）
+  # The source tarball (rivus_X.Y.Z_source.tar.gz, used by the formula of the tap) can be verified the same two ways (it is among the subjects of attest: dist/*.tar.gz)
   #       gh attestation verify rivus_X.Y.Z_source.tar.gz --repo yagihash/rivus --signer-workflow yagihash/rivus/.github/workflows/tagpr.yml
   #       gh release verify-asset vX.Y.Z rivus_X.Y.Z_source.tar.gz --repo yagihash/rivus
-  # ビルドの手順は scripts/build-release-archives.sh にある（PR では ci.yml の release-build が、同じものを動かす）。
+  # The build steps are in scripts/build-release-archives.sh (in a pull request, release-build of ci.yml runs the same thing).
   #
-  # 3 つのジョブに分けてある。権限を、必要なジョブだけに付けるため:
-  #   - release-build: ビルド（go install と scripts/build-release-archives.sh。外のコードを動かす）。contents: read だけ。
-  #       Sigstore の署名（id-token）も、Release への書き込みも、ここにはない。ビルドのツールが乗っ取られても、
-  #       このリポジトリの名義で署名を取れず、Release を書き換えられない（ビルドの成果物は、これまでどおり、作れてしまう）。
-  #   - release-attest: ビルド来歴の署名と保存（id-token と attestations）。外のコードは動かさない（成果物を取って、attest の action だけ）。
-  #   - release-binaries: Release へのアップロードと公開（contents: write）と、release attestation の確認。bump-tap は、このジョブを待つ。
-  # 「やり直し」は、失敗したジョブだけを動かす。成果物（dist）は、同じ実行の artifact として残る。
+  # Split into three jobs, so that each permission goes only to the job that needs it:
+  #   - release-build: the build (go install and scripts/build-release-archives.sh; it runs outside code). contents: read only.
+  #       It has neither the Sigstore signature (id-token) nor write access to the Release. Even if a build tool were taken over,
+  #       it could not get a signature in this repository's name or rewrite the Release (it could still make the build artifacts, as before).
+  #   - release-attest: sign and store the build provenance (id-token and attestations). It runs no outside code (it fetches the artifacts and runs only the attest action).
+  #   - release-binaries: upload to the Release and publish it (contents: write), and check the release attestation. bump-tap waits for this job.
+  # A re-run runs only the failed jobs. The artifacts (dist) stay as artifacts of the same run.
   release-build:
     needs: tagpr
     if: needs.tagpr.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: read # タグのチェックアウト
+      contents: read # to check out the tag
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -130,8 +130,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      id-token: write # ビルド来歴の署名（Sigstore）
-      attestations: write # ビルド来歴の保存
+      id-token: write # signing the build provenance (Sigstore)
+      attestations: write # storing the build provenance
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -150,7 +150,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write # draft の Release へのアップロードと公開
+      contents: write # upload to the draft Release and publish it
     steps:
       - id: state
         env:
@@ -165,7 +165,7 @@ jobs:
         with:
           name: release-dist
           path: dist
-      # --clobber は、draft のまま失敗した実行のやり直し用。
+      # --clobber is for re-running a run that failed while the Release was still a draft.
       - name: Upload to the draft and publish
         if: steps.state.outputs.draft == 'true'
         env:
@@ -176,8 +176,8 @@ jobs:
           set -euo pipefail
           gh release upload "$TAG" dist/*.tar.gz dist/*_checksums.txt --clobber
           gh release edit "$TAG" --draft=false
-      # release attestation は公開のときに作られる。すぐには見えないことがあるので、少し待ちながら確かめる。
-      # 公開済みの Release で実行したときは、アセットが揃っていること（tar.gz が 4 つ（バイナリ 3 つとソース 1 つ）とチェックサム）も確かめる。
+      # The release attestation is made at publication and may not be visible at once, so check it with a short wait between tries.
+      # On a Release that is already published, also check that the assets are all there (4 tar.gz files (3 binaries and 1 source) and the checksums).
       - name: Verify the release attestation
         env:
           GH_TOKEN: ${{ github.token }}
@@ -197,10 +197,10 @@ jobs:
           echo "the release attestation of ${TAG} could not be verified (the Release is already published; use 'Re-run failed jobs' to retry only this check: a run by workflow_dispatch stops in tagpr)" >&2
           exit 1
 
-  # タグが打たれたときだけ、tap の formula の url と sha256 を書き換える。url は、Release のソースの tarball（GitHub が自動で作る
-  # archive/refs/tags/ のものは、sha256 が変わらないことが保証されない）。release-binaries が公開した後に動く（needs）。
-  # トークンは homebrew-tap だけに書けるもの（ghmint の homebrew-tap/.github/ghmint/bump-tap.rego）。
-  # Contents API で書くので、コミットは Verified になる。
+  # Only when a tag was made: rewrite the url and the sha256 of the formula in the tap. The url is the source tarball of the Release (the one GitHub makes
+  # by itself under archive/refs/tags/ is not guaranteed to keep its sha256). It runs after release-binaries has published (needs).
+  # The token can write only to homebrew-tap (ghmint's homebrew-tap/.github/ghmint/bump-tap.rego).
+  # It writes through the Contents API, so the commit is Verified.
   bump-tap:
     needs: [tagpr, release-binaries]
     if: needs.tagpr.outputs.tag != ''
@@ -211,17 +211,17 @@ jobs:
       deployment: false
     permissions:
       id-token: write
-      contents: read # scripts/rewrite-formula.sh を取り出す
+      contents: read # to check out scripts/rewrite-formula.sh
       attestations: read # `gh attestation verify`
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ needs.tagpr.outputs.tag }}
           persist-credentials: false
-      # formula に書く tarball を、書き換える前に検証する（利用者の環境では検証しない。brew のビルドには gh のログインがないため）。
-      #   - ビルド来歴: このリポジトリの tagpr.yml が作った
-      #   - release attestation: そのタグの Release のアセットと同じ
-      # どちらかが失敗したら、formula は書き換えない。検証した、そのファイルから sha256 を求める。
+      # Verify the tarball that goes into the formula before rewriting it (it is not verified on the user's machine: a brew build has no gh login).
+      #   - build provenance: made by this repository's tagpr.yml
+      #   - release attestation: the same as the asset of the Release of that tag
+      # If either fails, the formula is not rewritten. The sha256 is taken from the very file that was verified.
       - name: Verify the source tarball
         id: tarball
         env:

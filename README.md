@@ -1,37 +1,37 @@
 # rivus
 
-`rivus`(リーヴス)は、Go / Dart / Rust のコードについて、外から来た値が危険な処理に届く経路を、関数・ファイル・パッケージをまたいで組み立てるツールです(taint 解析)。
-安全かどうかは判定しません。経路と、確かめられなかったことを、事実として出します。
+`rivus` (pronounced "reevs") is a taint analysis tool for Go, Dart and Rust code. It builds the paths along which a value from outside reaches a dangerous operation, across functions, files and packages.
+It does not judge whether code is safe; it reports the paths, and what it could not confirm, as facts.
 
-## インストール
+## Install
 
 ```sh
 brew install yagihash/tap/rivus
 ```
 
 ```sh
-gh skill install yagihash/rivus --all --pin "v<rivus の版>"
+gh skill install yagihash/rivus --all --pin "v<rivus version>"
 ```
 
-ソースからビルドするとき(Go 1.27 以降):
+To build from source (Go 1.27 or later):
 
 ```sh
 make build
 ```
 
-## 使い方
+## Usage
 
 ```sh
-rivus analyze ./...               # Go: カレントディレクトリのパッケージを解析する
-rivus analyze -C path/to/project  # ディレクトリを指す。言語は go.mod、pubspec.yaml、Cargo.toml から判別する
+rivus analyze ./...               # Go: analyze the packages of the current directory
+rivus analyze -C path/to/project  # point at a directory; the language is detected from go.mod, pubspec.yaml or Cargo.toml
 ```
 
-結果は JSON で標準出力に出ます。`rivus help` でコマンドの一覧を見られます。
+The result goes to standard output as JSON. `rivus help` lists the commands.
 
-## Rust を読むとき
+## Reading Rust
 
-Rust は、どの OS の上でも `x86_64-unknown-linux-gnu` の cfg で読みます(`cargo check --target x86_64-unknown-linux-gnu`)。MIR が手元の OS に左右されないためです。そのため macOS の上でも `cfg(target_os = "linux")` 側のコードを読み、macOS 専用の依存を cfg なしで使う crate は check に通らないことがあります。以前の版から Rust の finding の数が変わりえます。macOS・Windows でしか使わないコードを読むときは、環境変数 `RIVUS_RUST_TARGET` に target(例: `aarch64-apple-darwin`)を渡します(空なら既定のまま。target の三つ組として使える文字だけを受け付け、そうでなければ理由を言って止まります)。その target の rust-std が要るので、先に `rustup target add <target> --toolchain <toolchain>`(`<toolchain>` は `rivus setup rust` が使う toolchain。`extractor/rust/rust-toolchain.toml` の channel) を実行します。sandbox の中の build には環境が渡らないので、`-isolation-env RIVUS_RUST_TARGET=<target>` で渡します。sandbox が読ませる toolchain は 1 つだけ(`RIVUS_RUST_TOOLCHAIN_DIR` が指すもの。なければ rustup の既定の `~/.rustup`。Homebrew で入れた rivus は Homebrew の中の toolchain に固定されます)で、rust-std の追加はその toolchain に対して行います(Homebrew なら `RUSTUP_HOME=/opt/homebrew/var/rivus/rustup rustup target add <target> --toolchain <toolchain>`)。抽出器が結びついた toolchain と `RIVUS_RUST_TOOLCHAIN_DIR` が違うと抽出器は起動できないので、rivus は実行の前にそう言って止まります。依存の build script が C をコンパイルする(cc-rs が `x86_64-linux-gnu-gcc` を探して見つからない)ときも、コードの誤りではなく target の問題だと言うので、その案内どおり `RIVUS_RUST_TARGET=<手元の target>` を `-isolation-env` で渡します。
+Rust is read with the cfg of `x86_64-unknown-linux-gnu` on every OS (`cargo check --target x86_64-unknown-linux-gnu`), so that the MIR does not depend on the local OS. So even on macOS the code under `cfg(target_os = "linux")` is read, and a crate that uses a macOS-only dependency without a cfg may fail the check. The number of Rust findings may differ from earlier versions. To read code that is used only on macOS or Windows, pass the target in the environment variable `RIVUS_RUST_TARGET` (for example `aarch64-apple-darwin`; if empty, the default stays. Only characters that can be part of a target triple are accepted; anything else stops with the reason). That target needs its rust-std, so first run `rustup target add <target> --toolchain <toolchain>` (`<toolchain>` is the toolchain that `rivus setup rust` uses: the channel of `extractor/rust/rust-toolchain.toml`). The environment is not passed to a build inside the sandbox, so pass it with `-isolation-env RIVUS_RUST_TARGET=<target>`. The sandbox exposes only one toolchain (the one `RIVUS_RUST_TOOLCHAIN_DIR` points at; if unset, the rustup default `~/.rustup`; a rivus installed with Homebrew is fixed to the toolchain inside Homebrew), and rust-std must be added to that toolchain (with Homebrew: `RUSTUP_HOME=/opt/homebrew/var/rivus/rustup rustup target add <target> --toolchain <toolchain>`). If the toolchain the extractor is bound to differs from `RIVUS_RUST_TOOLCHAIN_DIR`, the extractor cannot start, so rivus says so and stops before the run. When a dependency's build script compiles C (cc-rs looks for `x86_64-linux-gnu-gcc` and does not find it), rivus also says it is a problem of the target and not of the code; follow that hint and pass `RIVUS_RUST_TARGET=<your local target>` with `-isolation-env`.
 
-## ライセンス
+## License
 
 [Apache-2.0](LICENSE)
