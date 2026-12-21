@@ -312,8 +312,9 @@ func (s *state) capCutMirror(c Loc, cutNames []string, add func(Loc)) {
 			continue
 		}
 		// the closures held at or below c: each is the function that a function value of the cell names
-		// sorted: which closure is met first decides which objects the capped expansion below reaches
-		for _, e := range cm[p].sorted() {
+		// sorted (and kept sorted by elemsOf until the cell grows): which closure is met first decides which objects the
+		// capped expansion below reaches
+		for _, e := range s.elemsOf(c.Root, p, cm[p]) {
 			if !isFuncElem(e) {
 				continue
 			}
