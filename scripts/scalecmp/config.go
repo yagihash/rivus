@@ -12,7 +12,8 @@ import (
 // A field left out takes the value of "defaults".
 type Shape struct {
 	Name string `json:"name"`
-	// Gen is the generator of the input: "goscalegen" (the default; internal/testutil/goscalegen, Go only) or "rivus-bench" (the
+	// Gen is the generator of the input: "goscalegen" (the default; internal/testutil/goscalegen, Go only), "dartscalegen"
+	// (internal/testutil/dartscalegen, Dart only; it writes the whole package, so nothing is prepared after it) or "rivus-bench" (the
 	// `harness gen-scale` of rivus-bench, at the commit of scripts/bench/rivus-bench.version). Lang is the language of the input:
 	// "go" (the default), "dart" or "rust". It is the language rivus is run with, too.
 	Gen       string         `json:"gen"`
@@ -96,12 +97,14 @@ func (c *Config) resolve() error {
 			return fmt.Errorf("shape %d: no name", i)
 		case seen[s.Name]:
 			return fmt.Errorf("shape %s: twice", s.Name)
-		case s.Gen != genGoscalegen && s.Gen != genBench:
-			return fmt.Errorf("shape %s: gen must be %s or %s, not %q", s.Name, genGoscalegen, genBench, s.Gen)
+		case s.Gen != genGoscalegen && s.Gen != genBench && s.Gen != genDartscalegen:
+			return fmt.Errorf("shape %s: gen must be %s, %s or %s, not %q", s.Name, genGoscalegen, genBench, genDartscalegen, s.Gen)
 		case s.Lang != "go" && s.Lang != "dart" && s.Lang != "rust":
 			return fmt.Errorf("shape %s: lang must be go, dart or rust, not %q", s.Name, s.Lang)
 		case s.Gen == genGoscalegen && s.Lang != "go":
 			return fmt.Errorf("shape %s: goscalegen makes Go only; use gen %s for %s", s.Name, genBench, s.Lang)
+		case s.Gen == genDartscalegen && s.Lang != "dart":
+			return fmt.Errorf("shape %s: dartscalegen makes Dart only", s.Name)
 		case s.GenShapes == "" || s.Param == "":
 			return fmt.Errorf("shape %s: gen_shapes and param are needed", s.Name)
 		case s.Base <= 0:
@@ -146,8 +149,9 @@ func (s *Shape) sizes() []int {
 }
 
 const (
-	genGoscalegen = "goscalegen"
-	genBench      = "rivus-bench"
+	genGoscalegen   = "goscalegen"
+	genBench        = "rivus-bench"
+	genDartscalegen = "dartscalegen"
 )
 
 func firstOf(vs ...string) string {

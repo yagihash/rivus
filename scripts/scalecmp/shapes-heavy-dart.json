@@ -1,0 +1,115 @@
+{
+ "defaults": {
+  "steps": 4,
+  "fixed": {},
+  "record": [
+   "functions",
+   "passes",
+   "reanalyses",
+   "adds_total",
+   "summary_elems",
+   "summary_steps",
+   "largest_summary_elems",
+   "levels",
+   "largest_scc"
+  ],
+  "gate": [],
+  "max_ratio": 4.0,
+  "gen": "dartscalegen",
+  "lang": "dart"
+ },
+ "shapes": [
+  {
+   "name": "widemodel-wcallers",
+   "gen_shapes": "widemodel",
+   "param": "wcallers",
+   "base": 10,
+   "fixed": {
+    "wfields": 8,
+    "wdepth": 3
+   }
+  },
+  {
+   "name": "widemodel-wfields",
+   "gen_shapes": "widemodel",
+   "param": "wfields",
+   "base": 4,
+   "fixed": {
+    "wdepth": 3,
+    "wcallers": 10
+   }
+  },
+  {
+   "name": "widemodel-wdepth",
+   "gen_shapes": "widemodel",
+   "param": "wdepth",
+   "base": 2,
+   "fixed": {
+    "wfields": 8,
+    "wcallers": 10
+   }
+  },
+  {
+   "name": "wrapchain-wstages",
+   "gen_shapes": "wrapchain",
+   "param": "wstages",
+   "base": 2,
+   "fixed": {
+    "whandlers": 10
+   }
+  },
+  {
+   "name": "wrapchain-whandlers",
+   "gen_shapes": "wrapchain",
+   "param": "whandlers",
+   "base": 10,
+   "fixed": {
+    "wstages": 4
+   }
+  },
+  {
+   "name": "stackedwide-shandlers",
+   "gen_shapes": "stackedwide",
+   "param": "shandlers",
+   "base": 10,
+   "fixed": {
+    "wfields": 8,
+    "wdepth": 3,
+    "wstages": 4
+   }
+  },
+  {
+   "name": "stackedwide-wstages",
+   "gen_shapes": "stackedwide",
+   "param": "wstages",
+   "base": 2,
+   "fixed": {
+    "wfields": 8,
+    "wdepth": 3,
+    "shandlers": 10
+   }
+  },
+  {
+   "name": "stackedwide-wfields",
+   "gen_shapes": "stackedwide",
+   "param": "wfields",
+   "base": 4,
+   "fixed": {
+    "wdepth": 3,
+    "wstages": 4,
+    "shandlers": 10
+   }
+  },
+  {
+   "name": "stackedwide-wdepth",
+   "gen_shapes": "stackedwide",
+   "param": "wdepth",
+   "base": 2,
+   "fixed": {
+    "wfields": 8,
+    "wstages": 4,
+    "shandlers": 10
+   }
+  }
+ ]
+}

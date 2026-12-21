@@ -198,3 +198,37 @@ func TestShippedRustConfig(t *testing.T) {
 		t.Errorf("shapes missing: %v", want)
 	}
 }
+
+// The heavy shapes (shapes-heavy*.json) are read as they are: Go with goscalegen, Dart with dartscalegen, the
+// size flag of each is the one the generator has, and dartscalegen is for Dart only.
+func TestHeavyShapesConfigs(t *testing.T) {
+	for file, want := range map[string]struct{ gen, lang string }{
+		"shapes-heavy.json":      {genGoscalegen, "go"},
+		"shapes-heavy-dart.json": {genDartscalegen, "dart"},
+	} {
+		c, err := loadConfig(file)
+		if err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		if len(c.Shapes) == 0 {
+			t.Fatalf("%s: no shape", file)
+		}
+		for _, s := range c.Shapes {
+			if s.Gen != want.gen || s.Lang != want.lang {
+				t.Errorf("%s: gen=%s lang=%s", s.Name, s.Gen, s.Lang)
+			}
+		}
+	}
+	c, err := loadConfig(writeConfig(t, `{"defaults":{"gen":"dartscalegen","lang":"dart","steps":3,"param":"wcallers","gate":["adds_total"],"max_ratio":2.5},
+	 "shapes":[{"name":"a","gen_shapes":"widemodel","base":10,"fixed":{"wfields":8}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(c.Shapes[0].genArgs("d", 20), " "); got != "-out d -shapes widemodel -wcallers 20 -wfields 8" {
+		t.Errorf("args %q", got)
+	}
+	if _, err := loadConfig(writeConfig(t, `{"defaults":{"gen":"dartscalegen","lang":"go","steps":3,"param":"wcallers","gate":["adds_total"],"max_ratio":2.5},
+	 "shapes":[{"name":"a","gen_shapes":"widemodel","base":10}]}`)); err == nil {
+		t.Error("dartscalegen with lang go was accepted")
+	}
+}
