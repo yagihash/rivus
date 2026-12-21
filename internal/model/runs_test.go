@@ -37,3 +37,33 @@ func TestRunsRowIsChecked(t *testing.T) {
 		}
 	}
 }
+
+// The rows that name the operand a function asks methods of (the Go standard library) carry at, format and methods;
+// each kind takes only its own.
+func TestRunsOperandRows(t *testing.T) {
+	ok := "ruleset: t@1\nruns:\n" +
+		"  - {symbol: fmt.Printf, runs: operands, at: arg1, format: arg0}\n" +
+		"  - {symbol: errors.Is, runs: chain, at: arg0, methods: [Is, Unwrap]}\n" +
+		"  - {symbol: sort.Sort, runs: methods, at: arg0, methods: [Len, Less, Swap]}\n"
+	rs, err := parseSet(t, ok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rs.Runs) != 3 || rs.Runs[0].Format != "arg0" || len(rs.Runs[2].Methods) != 3 {
+		t.Errorf("rows = %+v", rs.Runs)
+	}
+	for _, c := range []struct{ name, row, want string }{
+		{"operands without at", "{symbol: a.B, runs: operands}", "want argN"},
+		{"at is not an argument", "{symbol: a.B, runs: operands, at: recv}", "want argN"},
+		{"format is not an argument", "{symbol: a.B, runs: operands, at: arg0, format: x}", "want argN"},
+		{"operands with methods", "{symbol: a.B, runs: operands, at: arg0, methods: [String]}", "takes no methods"},
+		{"chain without methods", "{symbol: a.B, runs: chain, at: arg0}", "needs methods"},
+		{"methods with format", "{symbol: a.B, runs: methods, at: arg0, format: arg1, methods: [Len]}", "takes no format"},
+		{"receiver with at", "{symbol: a.B, runs: receiver, at: arg0}", "takes no at"},
+	} {
+		_, err := parseSet(t, "ruleset: t@1\nruns:\n  - "+c.row+"\n")
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want %q", c.name, err, c.want)
+		}
+	}
+}
