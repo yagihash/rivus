@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/report"
@@ -57,6 +58,7 @@ impl<T> Url for Req<T> {
 	type tcase struct {
 		name, main, lib, srcType string
 		want                     int
+		irName                   string // a name the IR has to carry; empty when none is pinned
 	}
 	var cases []tcase
 	for _, sh := range shapes {
@@ -65,9 +67,13 @@ impl<T> Url for Req<T> {
 			{"generic type, ", genericLib, "Req<u8>"},
 		} {
 			src := "&lib1::Req" // the param type is printed without the type arguments
+			irName := ""
+			if v.typ != "Req" {
+				irName = "<lib1::Req<T> as lib1::Url>::url2"
+			}
 			cases = append(cases,
-				tcase{v.name + sh.name + ", no extern crate", "use lib1::{Req, Url};\n" + fmt.Sprintf(handle, v.typ, sh.body), v.lib, src, 1},
-				tcase{v.name + sh.name + ", extern crate", "extern crate lib1;\nuse lib1::{Req, Url};\n" + fmt.Sprintf(handle, v.typ, sh.body), v.lib, src, 1})
+				tcase{v.name + sh.name + ", no extern crate", "use lib1::{Req, Url};\n" + fmt.Sprintf(handle, v.typ, sh.body), v.lib, src, 1, irName},
+				tcase{v.name + sh.name + ", extern crate", "extern crate lib1;\nuse lib1::{Req, Url};\n" + fmt.Sprintf(handle, v.typ, sh.body), v.lib, src, 1, irName})
 		}
 	}
 	for _, c := range cases {
@@ -84,6 +90,9 @@ impl<T> Url for Req<T> {
 			stream, err := exec.Command(bin, dir).Output()
 			if err != nil {
 				t.Fatalf("the extractor failed: %v", err)
+			}
+			if c.irName != "" && !strings.Contains(string(stream), c.irName) {
+				t.Errorf("the IR has no name %q", c.irName)
 			}
 			irFile := filepath.Join(dir, "p.jsonl")
 			write(t, irFile, string(stream))
