@@ -417,6 +417,16 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 			continue
 		}
 		if e.rules.HoldsNothing(g.Name) {
+			// measurement only: a new write still counts as a change once, as a stored write did
+			for path, set := range cm {
+				for el := range set {
+					if el.Kind == Real && set[el] != nil {
+						if _, seen := e.heldSeen.LoadOrStore(heldKey{g.Name, path, el}, struct{}{}); !seen {
+							r.changed = true
+						}
+					}
+				}
+			}
 			continue // what is written to it is read back by nobody: not stored, not read
 		}
 		r.reads = append(r.reads, globalReader{g, fn})
