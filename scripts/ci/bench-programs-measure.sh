@@ -44,4 +44,8 @@ done
 { echo "== flow rows that flow and were not found (the first 80)"; first_missed_flow_rows "$out/rows.tsv"; } >&2
 # every uncertain_miss row with the uncertainties that made it so (kind@place/role, see Result.pathHits): whether each is of the flow or of another call on the same line
 { echo "== flow rows that are uncertain_miss, with their uncertainties (every flag set; every row)"; for f in rows.tsv default/rows.tsv; do echo "-- $f"; awk -F'\t' '$13 == "uncertain_miss"' "$out/$f" | cut -f1,3,4,9,10,16,18; done; } >&2
+# precision and detection per language (the part of summary.md for the `## CI measurements` of the pull request), to the job summary too; a summary without it fails
+metrics=$(awk '/^### 指標/ { on = 1 } /^#### / { on = 0 } on' "$out/summary.md")
+[ -n "$metrics" ] || die "$out/summary.md has no table of precision and detection"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '\n## programs\n%s\n' "$metrics" >>"$GITHUB_STEP_SUMMARY"; fi
 scripts/ci/bench-programs.sh "$out" "$benchcmp"
