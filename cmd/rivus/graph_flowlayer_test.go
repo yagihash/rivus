@@ -66,15 +66,15 @@ func TestGraphAssumedCallEdge(t *testing.T) {
 
 // The analysis records the call that applies a closure, and `graph calls` says on that call's line where the closure it was followed
 // with is made (made_at). Two method values of one method (HandleA$bound, HandleB$bound) are made on one line of Main: each call
-// gets its own make site, and none gets the other's. The graph without the analysis has no made_at.
+// gets its own make site, and none gets the other's. One method value made in two places and applied by one call lists both, in the order of file, line and column. The graph without the analysis has no made_at.
 func TestGraphCallsMadeAt(t *testing.T) {
 	t.Parallel()
 	dir := driftAbs(t, "testdata", "go")
 	tmp := t.TempDir()
 	structure := filepath.Join(tmp, "s.db")
-	runIn(t, binary, dir, nil, "index", "-lang", "go", "-graph", structure, "./cases/capstop", "./cases/paramshare/...")
+	runIn(t, binary, dir, nil, "index", "-lang", "go", "-graph", structure, "./cases/capstop", "./cases/paramshare/...", "./cases/capmadeat")
 	analyzed := filepath.Join(tmp, "a.db")
-	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-rules", "rules.yaml", "-graph", analyzed, "./cases/capstop", "./cases/paramshare/...")
+	runIn(t, binary, dir, nil, "analyze", "-lang", "go", "-rules", "rules.yaml", "-graph", analyzed, "./cases/capstop", "./cases/paramshare/...", "./cases/capmadeat")
 	madeAt := func(db string) map[string]string { // callee ID suffix -> made_at
 		got := map[string]string{}
 		out := string(runIn(t, binary, dir, nil, "graph", "calls", "-graph", db))
@@ -98,6 +98,8 @@ func TestGraphCallsMadeAt(t *testing.T) {
 		"capstop.Stopped$1":           "cases/capstop/capstop.go:137:17",
 		"bound.Server).HandleA$bound": "cases/paramshare/bound/bound.go:20:23",
 		"bound.Server).HandleB$bound": "cases/paramshare/bound/bound.go:20:34",
+		// one wrapper made in two places and applied by one call: both places, in the order of line
+		"capmadeat.Server).HandleA$bound": "cases/capmadeat/capmadeat.go:19:10,cases/capmadeat/capmadeat.go:23:10",
 	} {
 		found := false
 		for id, at := range got {
