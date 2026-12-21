@@ -142,6 +142,7 @@ rivus analyze -rules rules.yaml -pass-stats ./cases/callbacks
 | `program` | 全体の uncertainty の数(`total`、`by_kind`、`by_attribution`) |
 | `on_findings` | finding の経路にある uncertainty の kind ごとの数 |
 | `rivus_share`、`depth_limit_share` | 全体の uncertainty のうち、rivus のものと `depth_limit` の割合 |
+| `functions_cut` | Functions that a limit stopped (the work limit `budget`, `-func-timeout`, `-timeout`): their summaries may miss flows (also `incomplete_reasons`). `{functions, project, dependencies, top}`; `top` is up to ten `{func, package, dependency, limit, avoid_with}`, the project's first. For a function of a dependency, `avoid_with` is `-body-replaced <package>`: re-run with it to leave that package's bodies unread and use its models instead (this changes what is analysed: say so). A function of the project has no `avoid_with` (its body is always read). Also one note on stderr. Absent when no function was stopped |
 | `numeric_stops` | 数や bool で止まった数(`char_reads` は 1 文字ずつ読む関数の分) |
 | `unread` | 読まなかったもの(言語、パッケージなど)。`skipped_languages` に理由が付く |
 | `categories_excluded` | `-categories` などで除いた finding の数 |

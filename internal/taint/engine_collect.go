@@ -194,6 +194,7 @@ func (e *Engine) collect(st Stats) *Result {
 	for _, fn := range degraded {
 		u := newUncertainty(KindDepthLimit, degradedDetail(why[fn], e.opts), "")
 		u.Func = e.funcID(fn)
+		u.Dependency = fn.Dep
 		u.pos = fn.Pos
 		e.fill(u)
 		res.Uncertainties = append(res.Uncertainties, u)
