@@ -107,6 +107,11 @@ type Program struct {
 	// and the directories of the modules that are not in the module cache.
 	Inputs Inputs
 
+	// ParsedFiles is the content (hash and size) of the Go files the load parsed, by absolute name, as it read them: what the
+	// analysis saw of those files, which a file that changes later does not alter. Not every file of Inputs is in it (the files
+	// the load did not parse: other languages' files, embedded files, the packages read from export data).
+	ParsedFiles map[string]ParsedFile
+
 	// ModuleVersions are the versions of the modules that the program uses, by module path (from go.mod and go.sum, as `go list`
 	// says): the version the build is made with. A module that has no version is left out: the main module, a replacement by a
 	// directory, a replacement by another module.
@@ -286,11 +291,14 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	var pkgs []*packages.Package
 	// shared: the packages are the session's, so what Load lets go of after the build (below) stays
 	shared := false
+	sums := newParsedSums()
 	if sub := opts.Session.under(absDir, patterns, opts); len(sub) > 0 && !replacesShared(sub, absDir, opts) {
 		pkgs, shared = sub, true
 	} else {
 		cfg := loadConfig(absDir, opts)
-		pkgs, err = packages.Load(cfg, shakeOrder(cfg, patterns)...)
+		pats := shakeOrder(cfg, patterns)
+		sums.install(cfg)
+		pkgs, err = packages.Load(cfg, pats...)
 		if err != nil {
 			return nil, fmt.Errorf("load packages: %w", err)
 		}
@@ -313,6 +321,11 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 		p.TargetFiles += n
 	}
 	p.Inputs = collectInputs(pkgs)
+	p.ParsedFiles = sums.snapshot()
+	if shared {
+		// the packages are the session's: what it parsed is what these were made of
+		p.ParsedFiles = opts.Session.parsed()
+	}
 	p.ModuleVersions = moduleVersions(pkgs)
 	p.PackageModules = packageModules(pkgs)
 	p.MainModule, p.GoVersions = goVersions(pkgs)

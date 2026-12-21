@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yagihash/rivus/internal/graphdb"
 )
@@ -79,5 +80,33 @@ func TestListTreeScopedWithNoScopeIsTheWholeListing(t *testing.T) {
 	}
 	if len(whole) != 3 || !strings.HasSuffix(whole[0].Path, "a/x.go") {
 		t.Errorf("%v", paths(whole))
+	}
+}
+
+// An entry that carries the content the analysis read is hashed from that, whatever the file is now; a link, or a file that is gone, is read.
+func TestHashFilesTakesTheContentTheAnalysisRead(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, "a.go", "b.go")
+	read := graphdb.HashBytes([]byte("what was read"))
+	link := filepath.Join(root, "l.go")
+	if err := os.Symlink(filepath.Join(root, "b.go"), link); err != nil {
+		t.Skip(err)
+	}
+	recs, err := graphdb.HashFiles([]graphdb.Entry{
+		{Path: "a.go", Abs: filepath.Join(root, "a.go"), Kind: "source", SHA256: read, Size: 13},
+		{Path: "l.go", Abs: link, Kind: "source", SHA256: read, Size: 13},
+		{Path: "gone.go", Abs: filepath.Join(root, "gone.go"), Kind: "source", SHA256: read, Size: 13},
+	}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recs[0].SHA256 != read || recs[0].Size != 13 {
+		t.Errorf("the content that was read is the hash: %+v", recs[0])
+	}
+	if recs[1].SHA256 == read || recs[2].SHA256 != "unreadable" {
+		t.Errorf("a link is read, and a file that is gone is unreadable: %+v %+v", recs[1], recs[2])
+	}
+	if _, err := graphdb.HashFiles([]graphdb.Entry{{Path: "a.go", Abs: filepath.Join(root, "a.go"), Kind: "source", SHA256: read}}, time.Now().Add(-time.Hour)); err == nil {
+		t.Error("a file written after the run began is an error, though its hash was given")
 	}
 }
