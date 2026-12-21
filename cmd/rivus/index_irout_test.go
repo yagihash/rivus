@@ -66,7 +66,9 @@ func TestIndexIROutFailures(t *testing.T) {
 	out := filepath.Join(tmp, "ir.jsonl")
 	bad := filepath.Join(t.TempDir(), "bad.sh")
 	write(t, bad, "#!/bin/sh\necho partial\nexit 1\n")
-	os.Chmod(bad, 0o755)
+	if err := os.Chmod(bad, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	cmd := exec.Command(binary, "index", "-lang", "dart", "-dart-extractor", bad, "-db", filepath.Join(tmp, "a.db"), "-ir-out", out, "./...")
 	cmd.Dir = dir
 	if err := cmd.Run(); err == nil {
@@ -83,5 +85,27 @@ func TestIndexIROutFailures(t *testing.T) {
 	o, err := cmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(o), "no extractor ran") {
 		t.Errorf("a Go run with -ir-out: err %v, output %s", err, o)
+	}
+}
+
+// A language found by its marker whose extractor is missing is skipped under -lang auto: no stream is kept, so the run is the error of a run
+// with no extractor, and the file is not left.
+func TestIndexIROutSkippedLanguageKeepsNothing(t *testing.T) {
+	t.Parallel()
+	gomod := t.TempDir()
+	write(t, filepath.Join(gomod, "go.mod"), "module example.com/c\n\ngo 1.21\n")
+	write(t, filepath.Join(gomod, "main.go"), "package main\n\nfunc main() {}\n")
+	write(t, filepath.Join(gomod, "pubspec.yaml"), "name: p\nenvironment:\n  sdk: ^3.0.0\n")
+	write(t, filepath.Join(gomod, "lib", "p.dart"), "void main() {}\n")
+	tmp := t.TempDir()
+	out := filepath.Join(tmp, "ir.jsonl")
+	cmd := exec.Command(binary, "index", "-dart-extractor", "/nonexistent/extractor", "-db", filepath.Join(tmp, "g.db"), "-ir-out", out, "./...")
+	cmd.Dir = gomod
+	o, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(o), "no extractor ran") {
+		t.Errorf("err %v, output %s", err, o)
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Error("a file is left for a skipped language")
 	}
 }

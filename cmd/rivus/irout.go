@@ -12,6 +12,8 @@ import (
 type irOutFile struct {
 	f    *os.File
 	path string
+	o    *analyzeOpts
+	lang string
 }
 
 // openIROut makes the file for the stream of lang's extractor. One run holds one stream: a project of two languages that need an extractor has two, and
@@ -24,18 +26,22 @@ func (o *analyzeOpts) openIROut(lang string) (*irOutFile, error) {
 	if err != nil {
 		return nil, fmt.Errorf("-ir-out: %w", err)
 	}
-	o.irOutUsed = lang
-	return &irOutFile{f: f, path: o.irOut}, nil
+	return &irOutFile{f: f, path: o.irOut, o: o, lang: lang}, nil
 }
 
-// close ends the file; a failed run (err not nil) removes it, so that a stream that was cut short is never read as a whole one.
+// close ends the file; a failed run (err not nil) removes it, so that a stream that was cut short is never read as a whole one. Only a stream
+// that is kept counts as the run's (irOutUsed): a language whose extractor is missing and is skipped keeps none, and leaves the file to the next.
 func (w *irOutFile) close(err error) error {
 	cerr := w.f.Close()
+	if err == nil {
+		err = cerr
+	}
 	if err != nil {
 		os.Remove(w.path)
 		return err
 	}
-	return cerr
+	w.o.irOutUsed = w.lang
+	return nil
 }
 
 func (w *irOutFile) Write(p []byte) (int, error) { return w.f.Write(p) }
