@@ -474,8 +474,10 @@ func (p *Propagator) validateCalls(what string) error {
 					switch {
 					case strings.HasPrefix(field, "with["):
 						hint = "; to pass nothing write {param: N, from: none}"
-					case field == "ret" || field == "throw":
-						hint = "; leave " + field + " out when the result is dropped"
+					case field == "ret":
+						hint = "; leave ret out when the result is dropped"
+					case field == "throw":
+						hint = "; leave throw out and it is thrown out of the caller"
 					}
 				}
 				return sel, fmt.Errorf("%s.%s: %q is not a position (recv or argN%s)%s", w, field, text, map[bool]string{true: ", resultN", false: ""}[results], hint)

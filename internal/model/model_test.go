@@ -394,6 +394,7 @@ func TestParseRefusesCellMisuse(t *testing.T) {
 		"alias to result[]":    {"propagators:\n  - symbol: a.B\n    flows: [{from: arg0, to: \"result[]\", alias: true}]\n", "alias goes with to: result"},
 		"calls with none":      {"propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, with: [none]}]\n", "to pass nothing write {param: N, from: none}"},
 		"calls ret none":       {"propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, with: [recv], ret: none}]\n", "leave ret out when the result is dropped"},
+		"calls throw none":     {"propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, with: [recv], throw: none}]\n", "leave throw out and it is thrown out of the caller"},
 		"calls ret result[]":   {"propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, with: [recv], ret: \"result[]\"}]\n", "is not a position"},
 	} {
 		if _, err := Parse(strings.NewReader(c.y), name); err == nil || !strings.Contains(err.Error(), c.want) {
