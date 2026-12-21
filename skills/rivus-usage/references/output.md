@@ -79,36 +79,38 @@ Each has `kind`, `attributable_to`, `detail` and a place (`func`, `position`, `s
 
 The list of kinds (in the order of the table `internal/taint/kinds.go` in the code):
 
-| kind | attributable_to | What it says |
+| kind | attributable_to | description |
 |---|---|---|
-| `config_read` | target | the value is read from configuration, and its origin is outside the code read (a note that appears only when tracing where a value used for a branch comes from; it does not appear for where a sink's argument comes from) |
-| `exported_api_param` | target | an argument of a public function of a library; the origin of the value is on the calling side |
-| `global_var` | target | the value comes from a package variable, and the places that write it are listed |
-| `reflection` | target | reflection: what happens is decided at run time |
-| `ffi_boundary` | target | the call leaves the language |
-| `stored_data_boundary` | target | a trip to and from a data store; the origin of the value read back is not followed |
-| `missing_source` | target | a part of the code under analysis is missing (generated code not yet generated, a package that cannot be loaded) |
-| `closed_world_assumed` | target | a call of a class member was made a direct call, but there is evidence that code that could not be read may inherit it (Dart) |
-| `dynamic_dispatch` | mixed | the callee is decided at run time (rivus's, when there are 0 candidates). One decided by a single candidate is not shown in findings and paths |
-| `assumed_call` | mixed | a closure whose call site is not visible was treated as called where it was made |
-| `unresolved_callee` | mixed | the callee of a function value is decided at run time, and the candidates could not be narrowed |
-| `concurrency` | mixed | a place that depends on the order of execution (goroutine, channel, callback); the order is not handled. In the steps of a path it appears in `reference_notes`. In the overall `uncertainties` it appears for a read where "a sink reads the cell of an object that this function made, nothing is in it yet, and the summary cannot carry the sink to what a later caller puts in" (`holds nothing yet` in `detail`) |
-| `unmodeled_library_call` | rivus | a library call has no model, and rivus does not know how the taint passes |
-| `dependency_body_unread` | rivus | among the candidates of an interface that has a model, there is a function of a dependency whose body was not read |
-| `project_body_unread` | rivus | the extractor could not read the body of a function of the project |
-| `context_dependent_sanitizer` | target | a value that went through an escaping function (`json.Marshal`, `html.EscapeString` and so on). Whether it is harmless depends on the context of the output: harmless in an HTML body, it may be dangerous in an attribute value, a URL (`javascript:`) or a script. `detail` says in which context it is not enough. It appears in a finding's `uncertainties` only for findings of category xss (for the other categories it stays only in the `notes` of the path's step) |
-| `model_approximation` | rivus | a flow model declares itself an approximation |
-| `numeric_stop` | rivus | the source's data became a number or a bool, and is not followed beyond (the default) |
-| `unsupported_construct` | rivus | a construct the extractor could not lower |
-| `depth_limit` | rivus | cut off by a limit or by time (`detail` says why) |
-| `recursion_approximation` | rivus | a group of recursive functions did not reach a fixed point and stopped with an approximation |
-| `container_element_imprecision` | rivus | the elements of a container are not told apart |
-| `access_path_truncated` | rivus | the path went through an access path cut at the depth limit |
-| `pointer_alias` | rivus | it passes a place where a write or a read through a pointer was approximated with an alias |
-| `char_transform` | rivus | one character read from a text went into the place of a number or a bool (`-char-taint`; on by default when Go alone is read) |
-| `func_value_into_dependency` | rivus | a function value of the project's code was passed to a function of a dependency that has no model |
-| `field_imprecision`, `field_unresolved`, `named_unresolved` | rivus | how a sink pointed at by a field or a named argument was pointed at did not match |
-| `global_holds_nothing` | rivus | a function wrote taint to a variable that a rule declared as holding nothing |
+| `config_read` | target | The value is read from configuration, and its origin is outside the code that was read. |
+| `exported_api_param` | target | An argument of an exported function of a library: the origin of the value is the caller (outside the code that was read). |
+| `global_var` | target | The value comes from a package variable, and the places that write to it are listed. |
+| `reflection` | target | Reflection: what happens is decided at run time. |
+| `ffi_boundary` | target | The call leaves the language (cgo or a function of another language). |
+| `stored_data_boundary` | target | A write to or a read from a data store: the origin of a value read back is not followed. |
+| `missing_source` | target | Part of the target code is missing (generated code that was not generated, a package that cannot be loaded, and so on). |
+| `dynamic_dispatch` | mixed | The callee is decided at run time (with no candidate it is a limit of rivus, so rivus is the attribution; a call with one candidate that decides it is not shown in a finding or a path). |
+| `assumed_call` | mixed | A closure whose caller is not visible was treated as called where it was made. |
+| `pointer_alias` | rivus | A path goes through a write or a read through a pointer that was approximated by an alias. |
+| `func_value_into_dependency` | rivus | A function value of the code under analysis is passed to a dependency function that has no model, and the flow in which the dependency calls it is not followed. |
+| `unresolved_callee` | mixed | The callee of a function value is decided at run time and the candidates could not be narrowed down. |
+| `concurrency` | mixed | A place that depends on the order of execution (goroutine, channel, callback): the order is not modelled (it is shown as reference information that does not affect the verdict, in `reference_notes` of the step of a path; a read whose sink the summary cannot carry to a later caller, because the cell that the sink reads is still empty and the caller fills it, is also in the top-level `uncertainties`). |
+| `unmodeled_library_call` | rivus | A library call has no model, so how taint passes through it is not known. |
+| `dependency_body_unread` | rivus | Among the candidates of a call of an interface that has a model there was a dependency function whose body was not read. |
+| `project_body_unread` | rivus | The extractor could not read the body of a function of the project. |
+| `model_approximation` | rivus | The flow model declares itself an approximation. |
+| `context_dependent_sanitizer` | target | The value passed an escaping function, and whether it is harmless depends on the output context (body, attribute value, URL, script). It may be dangerous in this context. |
+| `numeric_stop` | rivus | The data of the source became a number or a bool, and it is not followed from there (the default). |
+| `unsupported_construct` | rivus | A construct that the extractor could not lower: what happens there is not in the analysis. |
+| `container_element_imprecision` | rivus | The elements of a container are not told apart (recorded only where it affected a conclusion). |
+| `depth_limit` | rivus | The analysis was cut by a limit or by time (the reason is in detail). |
+| `access_path_truncated` | rivus | A path goes through an access path that was cut at the depth limit, and everything below the cut was treated as tainted. |
+| `char_transform` | rivus | A value read as one character from a string (or derived from it) went into a place of a number or a bool (with `-char-taint`). |
+| `recursion_approximation` | rivus | A group of recursive functions did not reach a fixed point and stopped at an approximation. |
+| `field_imprecision` | rivus | Taint that cannot be said to be in the field reached a sink that names a field. |
+| `field_unresolved` | rivus | The field that the sink names is not in the program (a misspelling, for example), so the sink was treated as a whole. |
+| `named_unresolved` | rivus | The argument name that the sink gave with `named:` is in no call of the program, so the call was treated as a whole. |
+| `global_holds_nothing` | rivus | A function wrote taint into a variable that a rule declared to hold nothing (one per variable). |
+| `closed_world_assumed` | target | A call of a member of a class that has one candidate was made a direct call, but there is evidence in what was read that code that could not be read may inherit the class (a part that is missing, a package_config.json that is missing or old, a dependency that was refused, a file that was not read because a conditional import did not choose it). |
 
 `access_path_truncated`, `container_element_imprecision`, `pointer_alias`, `global_var` and `char_transform` are put only on the steps of a path and do not appear in the overall `uncertainties`. `concurrency` appears in `reference_notes` on a step of a path, and in the overall `uncertainties` only for the unfilled read (see the table above).
 

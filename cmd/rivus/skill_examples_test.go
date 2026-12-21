@@ -269,6 +269,10 @@ func TestSkillKindsTableCoversKinds(t *testing.T) {
 			t.Errorf("references/output.md has no row for the kind %q (add it to the table; internal/taint/kinds.go has the sentence)", k.Kind)
 		}
 	}
+	// the sentences too: the table of the document is taint.KindsTable() as it is
+	if !strings.Contains(sec, taint.KindsTable()) {
+		t.Error("the table of the kinds in references/output.md is not taint.KindsTable() (copy it from internal/taint/kinds.go: the header, the order and each sentence)")
+	}
 }
 
 // TestSkillReferencesExist holds that every file that SKILL.md points to (references/<name>.md) is there, and that every file of references/ is pointed to.
