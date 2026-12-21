@@ -9,14 +9,22 @@ import (
 )
 
 // runsBuildCode says whether the build of the project can run code of the project or of its dependencies that is not rustc: a build
-// script (build.rs, or the file `build` names) or a procedural macro. Only then can a process be left behind in a session of its own,
-// so only then is the user told so. It errs on the side of "yes": a dependency that is not at the place where cargo puts it, and a git
+// script (build.rs, or the file `build` names), a procedural macro, or a `.cargo/config` (it can name `build.rustc`). Only then can a process be left behind in a
+// session of its own, so only then is the user told so. It errs on the side of "yes": a dependency that is not at the place where cargo puts it, and a git
 // dependency (its checkout has no fixed place), count as code that runs.
 func runsBuildCode(dir, cargoHome string) bool {
 	found := false
 	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || found {
 			return nil
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			// WalkDir does not follow a symbolic link, so a member behind one would go unseen: a link to a directory counts as code
+			// that runs. A link to a file falls through: a Cargo.toml or .cargo/config that is one is read through the link.
+			if st, err := os.Stat(path); err == nil && st.IsDir() {
+				found = true
+				return nil
+			}
 		}
 		if d.IsDir() {
 			// only the project's own .git and build directory: a workspace member may be named `target` or sit in any other directory,
@@ -28,6 +36,12 @@ func runsBuildCode(dir, cargoHome string) bool {
 		}
 		if d.Name() == "Cargo.toml" && manifestRunsCode(path) {
 			found = true
+		}
+		// build.rustc and build.rustc-wrapper run any program, with no build script
+		if d.Name() == "config" || d.Name() == "config.toml" {
+			if filepath.Base(filepath.Dir(path)) == ".cargo" {
+				found = true
+			}
 		}
 		return nil
 	})
@@ -66,13 +80,14 @@ func manifestRunsCode(path string) bool {
 			Build any `toml:"build"`
 		} `toml:"package"`
 		Lib struct {
-			ProcMacro bool `toml:"proc-macro"`
+			ProcMacro  bool `toml:"proc-macro"`
+			ProcMacro_ bool `toml:"proc_macro"` // the underscore spelling, which cargo still accepts
 		} `toml:"lib"`
 	}
 	if _, err := toml.DecodeFile(path, &m); err != nil {
 		return true
 	}
-	if m.Lib.ProcMacro {
+	if m.Lib.ProcMacro || m.Lib.ProcMacro_ {
 		return true
 	}
 	switch b := m.Package.Build.(type) {
