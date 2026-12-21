@@ -26,6 +26,10 @@ A flat limit is too loose for a linear shape (a quadratic one is not noticed unt
 
 The sizes of a shape are chosen so that the three of them stand on the same side of a cap of rivus that clips a count (the limits of widening and of cells in internal/taint, the depth K of paths, the number of callbacks and the like): if the sizes straddle a cap, the ratio shows a step that is the cap and not the growth. When a limit or the code of a shape is changed, look again at which caps the sizes are on (`grep -rn` for `max*`, `*Limit` and `Budget` in internal/, leaving out what only cuts a report; a cap that cuts the length of a path shown in a finding does not change the indexes of the gate). The sizes must also stay small: a size at which the pass limit (MaxPasses of taint.DefaultOptions) is reached, or a clock limit takes effect, makes a measurement that cannot be made.
 
+# Heavy shapes (shapes-heavy.json, shapes-heavy-dart.json)
+
+Three heavy shapes: a wide object that is carried unchanged to a function with many callers (`widemodel`), wrappers that take the next step as a function value, stacked, with handlers behind them (`wrapchain`), and the request of the wrappers as the wide object inside the handlers (`stackedwide`). Go is made by goscalegen and Dart by dartscalegen (`gen`: `dartscalegen`; the whole package, so nothing is prepared after it); both take the same flags (`-wfields`, `-wdepth`, `-wcallers`, `-wstages`, `-whandlers`, `-shandlers`), and a shape of the files varies one of them while the others stay fixed. The files have no gate: they are measured by hand to see which size makes the work grow, and are not part of the scale watch of CI. The same shapes at a fixed small size are in testdata/scale-heavy (the tests of cmd/rivus run rivus on them).
+
 # Inputs of rivus-bench (Dart and Rust)
 
 The input is made by `harness gen-scale -lang <lang> -shape <shape> -n <N>` of the rivus-bench of scripts/bench/rivus-bench.version (fetched with scripts/bench/fetch.sh; `-bench <checkout>` names another). Raising the version of rivus-bench changes the inputs, so the work and the limits are taken again.

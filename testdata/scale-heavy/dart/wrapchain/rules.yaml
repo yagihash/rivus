@@ -1,0 +1,10 @@
+ruleset: rivus/scalecmp-dart@1
+
+sources:
+  - symbol: "package:scalegen/bench.dart#sourceString"
+    labels: [bench]
+
+sinks:
+  - symbol: "package:scalegen/bench.dart#sinkString"
+    args: [1]
+    category: bench

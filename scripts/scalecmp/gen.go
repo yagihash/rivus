@@ -13,6 +13,7 @@ import (
 // rivus-bench, which reads its own truth/ directory) when a shape uses it.
 type tools struct {
 	goscalegen string
+	dartgen    string
 	harness    string
 	benchDir   string
 }
@@ -47,6 +48,12 @@ func needsBench(shapes []Shape) bool {
 
 // generate writes the input of the shape at size n into dir, and makes it ready for rivus.
 func (t *tools) generate(ctx context.Context, s *Shape, dir string, n int) error {
+	if s.Gen == genDartscalegen {
+		if _, err := command(ctx, "", t.dartgen, s.genArgs(dir, n)...); err != nil {
+			return fmt.Errorf("dartscalegen: %w", err)
+		}
+		return nil
+	}
 	if s.Gen != genBench {
 		if _, err := command(ctx, "", t.goscalegen, s.genArgs(dir, n)...); err != nil {
 			return fmt.Errorf("goscalegen: %w", err)
@@ -122,6 +129,15 @@ func buildTools(ctx context.Context, repo, work, benchDir string, shapes []Shape
 	t := &tools{goscalegen: filepath.Join(work, "goscalegen")}
 	if _, err := command(ctx, repo, "go", "build", "-o", t.goscalegen, "./internal/testutil/goscalegen"); err != nil {
 		return nil, fmt.Errorf("building goscalegen: %w", err)
+	}
+	for i := range shapes {
+		if shapes[i].Gen == genDartscalegen {
+			t.dartgen = filepath.Join(work, "dartscalegen")
+			if _, err := command(ctx, repo, "go", "build", "-o", t.dartgen, "./internal/testutil/dartscalegen"); err != nil {
+				return nil, fmt.Errorf("building dartscalegen: %w", err)
+			}
+			break
+		}
 	}
 	if !needsBench(shapes) {
 		return t, nil
