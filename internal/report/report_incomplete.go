@@ -12,7 +12,7 @@ import (
 
 // IncompleteReasons says why the analysis of st did not finish (nil when it did). A limit of the whole run counts, and so does
 // a function that was cut by its own limit (-func-timeout: stats.func_timeouts; the work limit: stats.budget_exhausted)
-// even when the run converged: the summary of that function may miss flows, and "no source reaches it" is then not an answer
+// even when the run converged (of the last analysis: functions of dependencies that an earlier one had stopped were left out and the code analysed again, Reanalysis): the summary of that function may miss flows, and "no source reaches it" is then not an answer
 // that looked everywhere (the section of the cut of a function). They are told apart, and
 // the exit code is one. Which functions were cut is in the depth_limit notes (func_timeout:, budget:) of the findings and
 // the uncertainties. A new stop of the whole run (the memory limit) is added here.

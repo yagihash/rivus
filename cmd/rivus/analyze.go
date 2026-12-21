@@ -24,9 +24,9 @@ import (
 	"github.com/yagihash/rivus/internal/valuecalls"
 )
 
-// analyze runs the whole pipeline. extra rule sets are added to the ones
+// analyzeOnce runs the whole pipeline once. extra rule sets are added to the ones
 // loaded from the flags.
-func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*report.Report, error) {
+func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*report.Report, error) {
 	if err := enumFlags["pass-stats-sort"].check(o.passStatsSort); err != nil {
 		return nil, err
 	}
@@ -70,7 +70,8 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	// packages that are listed as analysed
 	src := l.source()
 	replaced := dropReplacedBodies(src, rules, os.Stderr)
-	if len(replaced) > 0 {
+	dropped := dropFunctions(src, o.dropFuncs)
+	if len(replaced) > 0 || dropped > 0 {
 		// what only the code that was left out reached is left out too: it is what the extractor that is told not to
 		// read the package makes (the instances of generic functions and the wrappers that the code made, the packages
 		// that only it imports). Nothing the project reaches is lost
@@ -112,6 +113,9 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	opts.DepK = o.depDepth()
 	opts.Timeout = o.timeout
 	opts.FuncTimeout = o.funcTimeout
+	if b := internalBudget(); b > 0 {
+		opts.Budget = b
+	}
 	opts.MaxPasses = o.passes
 	opts.NumericTaint = o.numeric
 	opts.CharTaint = o.charTaintOn(o.knownLangs())
@@ -263,7 +267,14 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		rep.Summary.FunctionsSkipped = fs
 		fmt.Fprintf(os.Stderr, "rivus: %d functions could not be read by the extractor and were skipped (%d of the project, %d of dependencies): summary.functions_skipped\n", fs.Functions, fs.Project, fs.Dependencies)
 	}
-	if fc := report.FunctionsCutOf(res.Uncertainties); fc != nil {
+	o.cuts = report.CutFunctionsOf(res.Uncertainties)
+	for i := range o.cuts {
+		if c := &o.cuts[i]; c.Dependency {
+			has := rules.HasModel(c.Func)
+			c.HasModel = &has
+		}
+	}
+	if fc := report.FunctionsCutFrom(o.cuts); fc != nil {
 		rep.Summary.FunctionsCut = fc
 		fmt.Fprint(os.Stderr, functionsCutNote(fc))
 	}
