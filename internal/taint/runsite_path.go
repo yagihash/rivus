@@ -7,8 +7,8 @@ import (
 	"github.com/yagihash/rivus/internal/runsite"
 )
 
-// runSites is the answer of runsite for the program, read once at the end of Run (the graph is written after it, and may change
-// what the calls say). It is nil for a program with no Dart function: no path has a hop to move.
+// readRunSites reads where the bodies of Dart generators run (runsite.HandedOn), once at the end of Run: the graph is changed
+// after it (FuncValues().Apply). It leaves e.runSites nil for a program with no Dart function: no path has a hop to move.
 func (e *Engine) readRunSites() {
 	for _, f := range e.prog.Funcs {
 		if ir.LangOf(ir.FuncID(f.ID)) == ir.LangDart {
@@ -45,8 +45,8 @@ type runSiteLookup interface {
 }
 
 // atRunSite puts the hops of a path where the call graph has the edge, for the call of a Dart generator that has no line in the
-// graph (the body runs where a loop, or an `+"`await for`"+`, runs it): when the loop is in the function of the call, the hop is
-// shown at the loop. For a `+"`yield* inner(v)`"+` in a sync* generator that loops run (runsite.HandedOn): the body of inner runs in the loop
+// graph (the body runs where a loop, or an `await for`, runs it): when the loop is in the function of the call, the hop is
+// shown at the loop. For a `yield* inner(v)` in a sync* generator that loops run (runsite.HandedOn): the body of inner runs in the loop
 // that iterates the outer generator, so the hop "outer calls inner" is shown as "the loop calls inner", at the loop, and the
 // steps of outer between the return of inner and the return of outer (they copy what inner gave into outer's own result) are
 // left out: outer's body does not run at its call. This is done only when those steps end at outer's return; otherwise (a sink
