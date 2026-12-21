@@ -12,7 +12,7 @@ type PassSize struct {
 	Param  int `json:"param"`
 	Result int `json:"result"`
 	Throw  int `json:"throw"`
-	// ParamWhole is the number of elements of Param, Result and Throw outputs that are a parameter's own taint at no path
+	// ParamWhole is the number of elements, of any output, that are a parameter's own taint at no path
 	// (the whole of a parameter): the part of the growth that a path depth limit does not bound.
 	ParamWhole int `json:"param_whole"`
 	// FuncValues is the number of elements, of any output, that are a function value (isFuncElem).
