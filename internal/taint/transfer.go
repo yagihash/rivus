@@ -306,7 +306,7 @@ func (s *state) transfer(in *sg.Instr) {
 		}
 		gs := s.blockGuards(in.Block)
 		for i, r := range in.Args {
-			s.copyLocsGuarded(s.locs(r), []Loc{{Root{nil, i}, ""}}, "return", in, gs)
+			s.copyReturn(s.locs(r), []Loc{{Root{nil, i}, ""}}, in, gs)
 		}
 
 	case sg.OpThrow:

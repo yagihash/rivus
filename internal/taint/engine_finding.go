@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/yagihash/rivus/internal/fingerprint"
 	"github.com/yagihash/rivus/internal/ir"
@@ -384,9 +385,20 @@ type pathRef struct {
 	eng  *Engine
 	rope *rope
 	n    int
+
+	// the outcome of putting the hops at their run sites, made once (atRunSite is not cheap): moved is the list when the path
+	// changed, plain says it did not.
+	mu    sync.Mutex
+	moved []Step
+	plain bool
 }
 
 func (r *pathRef) list() []Step {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.moved != nil {
+		return slices.Clone(r.moved)
+	}
 	e := r.eng
 	steps, _ := e.shownSteps(r.rope)
 	for i := range steps {
@@ -396,7 +408,16 @@ func (r *pathRef) list() []Step {
 			st.Snippet = e.texts.Snippet(st.pos)
 		}
 	}
-	return e.pathAtRunSites(steps)
+	if r.plain {
+		return steps
+	}
+	out, changed := e.pathAtRunSites(steps)
+	if !changed {
+		r.plain = true
+		return steps
+	}
+	r.moved = slices.Clone(out)
+	return out
 }
 
 func (r *pathRef) len() int { return r.n }
