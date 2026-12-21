@@ -47,7 +47,7 @@ packages of the tree read in different versions (the functions would have the sa
 `summary.unread`; point `-C` at one package, or run `dart pub get` in each package.
 
 Test: `RIVUS_DART="dart" go test -run TestDartExtractor ./cmd/rivus` (or
-`RIVUS_DART="mise exec dart@3.13.6 -- dart"`). The sample is `test/sample`: every
+`RIVUS_DART="mise exec dart@3.14.4 -- dart"`). The sample is `test/sample`: every
 flow the annotations (`@source(tag)`, `@sink(tag)`) declare is found, and no sink
 marked `@sink(none)` is reached.
 `cd extractor/dart && dart test` runs every test file that `dart_test.yaml` lists (all of `test/*_test.dart`;

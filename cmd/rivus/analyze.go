@@ -451,7 +451,6 @@ type analyzeCmd struct {
 	o         analyzeOpts
 	detail    *string
 	withSites *bool
-	graph     *string
 	db        *string
 	cats      *categoryFlags
 	batch     *string
@@ -462,17 +461,16 @@ func analyzeFlags(fs *flag.FlagSet) *analyzeCmd {
 	c.o.register(fs)
 	c.detail = fs.String("detail", report.DetailSnippet, "level of detail: "+orList(report.DetailLevels, false))
 	c.withSites = fs.Bool("sites", false, "also list the sites")
-	c.graph = fs.String("graph", "", "also write the graph file (the structure layer, the one `rivus index -graph` writes, with the calls that the analysis found in the cells of function values), from the same read: the analysis is not run twice")
-	c.db = fs.String("db", "", "the same as -graph: the database file, with the findings of this run in it")
+	c.db = fs.String("db", "", "also write the database file (what `rivus index -flow -db` writes: the structure layer with the calls that the analysis found in the cells of function values, and the findings of this run), from the same read: the analysis is not run twice")
 	c.cats = &categoryFlags{}
 	fs.StringVar(&c.cats.include, "categories", "", "report only the findings of these categories (names separated by commas, as the `category` of a finding; an unknown name is an error that lists the valid ones). The analysis is the same; summary.categories_excluded counts the findings that were left out")
 	fs.StringVar(&c.cats.skip, "skip-categories", "", "report all the findings except those of these categories (names separated by commas; not with -categories). summary.categories_excluded counts the findings that were left out")
 	c.batch = fs.String("batch", "", "analyse the directories that this JSON file lists, one after the other in this process, so that the load of the packages is shared (see analyze_batch.go); nothing else is given")
 	describe(fs, "sites", flagInfo{Not: "output"})
-	usual(fs, "detail", "sites", "categories", "skip-categories", "graph", "db")
+	usual(fs, "detail", "sites", "categories", "skip-categories", "db")
 	kind(fs, "enum:detail", "detail")
 	diagnostic(fs, "batch")
-	kind(fs, "file", "graph", "db", "batch")
+	kind(fs, "file", "db", "batch")
 	return c
 }
 
@@ -512,11 +510,7 @@ func analyzeArgs(args []string, out io.Writer, onError flag.ErrorHandling, sessi
 		return fmt.Errorf("-sites cannot be combined with -detail summary: the summary leaves the sites out")
 	}
 
-	gp, err := dbAlias(*c.graph, *c.db)
-	if err != nil {
-		return err
-	}
-	if gp != "" {
+	if gp := *c.db; gp != "" {
 		path, err := graphFile(gp, o)
 		if err != nil {
 			return err

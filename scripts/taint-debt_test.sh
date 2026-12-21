@@ -36,7 +36,7 @@ done
 out=$(TAINT_DEBT_ROOT=$t scripts/taint-debt.sh 2>/dev/null) || die "taint-debt.sh failed on the made-up tree"
 again=$(TAINT_DEBT_ROOT=$t scripts/taint-debt.sh 2>/dev/null)
 [ "$out" = "$again" ] || die "two runs differ: the output is not deterministic"
-want() { printf '%s\n' "$out" | grep -qxF -- "$1" || die "missing line: '$1' in: $out"; }
+want() { grep -qxF -- "$1" <<<"$out" || die "missing line: '$1' in: $out"; }
 want "files (non-test): 22"
 want "lines (non-test): 445"
 want "special parts: 21"
@@ -83,7 +83,7 @@ for bad in '{"file":"axes/go.json","lang":""}' '{"file":"","lang":"go"}' '{"lang
 done
 rm -rf "$t/internal"
 real=$(scripts/taint-debt.sh 2>/dev/null) || die "taint-debt.sh failed on the repository"
-printf '%s\n' "$real" | grep -qxF "loosen.json entries (debt to pay back): $(grep -c '"file"' scripts/bench/loosen.json)" || die "loosen.json count on the repository is wrong"
+grep -qxF "loosen.json entries (debt to pay back): $(grep -c '"file"' scripts/bench/loosen.json)" <<<"$real" || die "loosen.json count on the repository is wrong"
 scripts/taint-debt.sh >/dev/null 2>&1 || die "taint-debt.sh fails on the repository: the list of special parts does not match the files"
 # CDPATH with a directory "scripts" in it: `cd scripts/..` would search it, print where it went and pick that directory as the root.
 mkdir -p "$t/cdp/scripts/sub"

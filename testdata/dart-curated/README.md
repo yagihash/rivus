@@ -61,7 +61,7 @@ given in place are matched to their callers), which is what a change must keep.
 ## Run it
 
 ```sh
-export RIVUS_DART="mise exec dart@3.13.6 -- dart"
+export RIVUS_DART="mise exec dart@3.14.4 -- dart"
 go test ./cmd/rivus -run TestCuratedDart -v     # about 6 seconds, part of "go test ./..." when RIVUS_DART is set
 ```
 

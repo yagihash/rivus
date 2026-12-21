@@ -8,7 +8,7 @@ type KindInfo struct {
 	// Attributable is the attributable_to of the kind (AttributableTarget, AttributableRivus or AttributableMixed). The one
 	// kind that has two values says so in Doc: a dynamic_dispatch that has no candidate is the rivus' (calls.go).
 	Attributable string
-	// Doc is one sentence, in plain Japanese, of what the kind says.
+	// Doc is one sentence, in plain English, of what the kind says.
 	Doc string
 }
 
@@ -16,42 +16,42 @@ type KindInfo struct {
 // what the kind says. KindsTable makes a table from it, and TestKindsTableCoversConstants holds that every Kind constant has a row.
 // To add a kind: the constant (result.go), a row here, `rivus.result/N`, and the table of the document.
 var Kinds = []KindInfo{
-	{KindConfigRead, AttributableTarget, "値が設定から読まれていて、その元は読んだコードの外にある。"},
-	{KindExportedAPIParam, AttributableTarget, "ライブラリの公開関数の引数で、値の元は呼び出し側(読んだコードの外)にある。"},
-	{KindGlobalVar, AttributableTarget, "値がパッケージの変数から来ていて、書き込み箇所を列挙してある。"},
-	{KindReflection, AttributableTarget, "リフレクションで、実行時に何が起きるかが決まる。"},
-	{KindFFIBoundary, AttributableTarget, "呼び出しが、その言語の外(cgo や他言語の関数)に出る。"},
-	{KindStoredDataBoundary, AttributableTarget, "データストアへの出し入れで、読み戻した値の元は追わない。"},
-	{KindMissingSource, AttributableTarget, "対象のコードの一部がない(生成コードが未生成、パッケージが読み込めないなど)。"},
-	{KindDynamicDispatch, AttributableMixed, "呼び出し先が実行時に決まる(候補が 0 件のときは rivus の限界として rivus になる。候補が 1 件で決まっているものは、finding と経路に出さない)。"},
-	{KindAssumedCall, AttributableMixed, "呼ばれる所の見えないクロージャを、作った所で呼ばれたものとして扱った。"},
-	{KindPointerAlias, AttributableRivus, "ポインタ越しの書き込みや読み出しを、別名で近似した所を経路が通る。"},
-	{KindFuncValueIntoDependency, AttributableRivus, "自分のコードの関数値が、モデルのない依存の関数に渡され、依存の中でそれが呼ばれる流れは追わない。"},
-	{KindUnresolvedCallee, AttributableMixed, "関数値の呼び出し先が実行時に決まり、候補を絞り込めなかった。"},
-	{KindConcurrency, AttributableMixed, "実行順序に依存する所(goroutine、channel、コールバック)で、順序は扱っていない(判定に効かない参考の情報として、経路の手の `reference_notes` に出す。ただし、sink が読むセルがまだ空で後の呼び出し側が入れるものへ summary が sink を運べない読みは、全体の `uncertainties` にも出る)。"},
-	{KindUnmodeledLibraryCall, AttributableRivus, "ライブラリの呼び出しにモデルがなく、汚染がどう通るかを知らない。"},
-	{KindDependencyBodyUnread, AttributableRivus, "モデルのあるインターフェースの呼び出しの候補に、本体を読んでいない依存の関数があった。"},
-	{KindProjectBodyUnread, AttributableRivus, "プロジェクトの関数の本体を、extractor が読めなかった。"},
-	{KindModelApproximation, AttributableRivus, "流れのモデルが、自分で近似だと宣言している。"},
-	{KindContextDependentSanitizer, AttributableTarget, "エスケープの関数を通った値で、無害かどうかは出力先の文脈(本文、属性の値、URL、script)で決まる。この文脈では危ないかもしれない。"},
-	{KindNumericStop, AttributableRivus, "source のデータが数値や bool になり、そこから先は追わない(既定)。"},
-	{KindUnsupported, AttributableRivus, "extractor が下げられなかった構文で、そこで起きることは解析に入っていない。"},
-	{KindContainerImprecision, AttributableRivus, "コンテナの要素を区別していない(結論に影響した所だけ記録する)。"},
-	{KindDepthLimit, AttributableRivus, "上限や時間で解析を打ち切った(理由は detail に書く)。"},
-	{KindAccessPathTruncated, AttributableRivus, "経路が、深さの上限で切ったアクセスパスを通り、切った所より下を丸ごと汚染として扱った。"},
-	{KindCharTransform, AttributableRivus, "文字列から 1 文字を読んだ値(かその派生)が、数や bool の場所に入った(`-char-taint` のとき)。"},
-	{KindRecursionApproximation, AttributableRivus, "再帰のある関数群が固定点に届かず、近似で止めた。"},
-	{KindFieldImprecision, AttributableRivus, "フィールドを指定した sink に、そのフィールドにあるとは言えない汚染が届いた。"},
-	{KindFieldUnresolved, AttributableRivus, "sink が指定したフィールドが、プログラムにない(綴りの誤りなど)ので、sink を全体として扱った。"},
-	{KindNamedUnresolved, AttributableRivus, "sink が `named:` で指定した引数の名前が、プログラムのどの呼び出しにもないので、呼び出し全体として扱った。"},
-	{KindGlobalHoldsNothing, AttributableRivus, "何も保持しないとルールが宣言した変数に、汚染を書いた関数がある(変数ごとに 1 件)。"},
-	{KindClosedWorldAssumed, AttributableTarget, "候補が 1 つのクラスのメンバの呼び出しを直接の呼び出しにしたが、読んだものの中に、読めなかったコードがそのクラスを継承しうる証拠がある(無い part、無いか古い package_config.json、拒否した依存、条件つきの import で選ばれず読まなかったファイル)。"},
+	{KindConfigRead, AttributableTarget, "The value is read from configuration, and its origin is outside the code that was read."},
+	{KindExportedAPIParam, AttributableTarget, "An argument of an exported function of a library: the origin of the value is the caller (outside the code that was read)."},
+	{KindGlobalVar, AttributableTarget, "The value comes from a package variable, and the places that write to it are listed."},
+	{KindReflection, AttributableTarget, "Reflection: what happens is decided at run time."},
+	{KindFFIBoundary, AttributableTarget, "The call leaves the language (cgo or a function of another language)."},
+	{KindStoredDataBoundary, AttributableTarget, "A write to or a read from a data store: the origin of a value read back is not followed."},
+	{KindMissingSource, AttributableTarget, "Part of the target code is missing (generated code that was not generated, a package that cannot be loaded, and so on)."},
+	{KindDynamicDispatch, AttributableMixed, "The callee is decided at run time (with no candidate it is a limit of rivus, so rivus is the attribution; a call with one candidate that decides it is not shown in a finding or a path)."},
+	{KindAssumedCall, AttributableMixed, "A closure whose caller is not visible was treated as called where it was made."},
+	{KindPointerAlias, AttributableRivus, "A path goes through a write or a read through a pointer that was approximated by an alias."},
+	{KindFuncValueIntoDependency, AttributableRivus, "A function value of the code under analysis is passed to a dependency function that has no model, and the flow in which the dependency calls it is not followed."},
+	{KindUnresolvedCallee, AttributableMixed, "The callee of a function value is decided at run time and the candidates could not be narrowed down."},
+	{KindConcurrency, AttributableMixed, "A place that depends on the order of execution (goroutine, channel, callback): the order is not modelled (it is shown as reference information that does not affect the verdict, in `reference_notes` of the step of a path; a read whose sink the summary cannot carry to a later caller, because the cell that the sink reads is still empty and the caller fills it, is also in the top-level `uncertainties`)."},
+	{KindUnmodeledLibraryCall, AttributableRivus, "A library call has no model, so how taint passes through it is not known."},
+	{KindDependencyBodyUnread, AttributableRivus, "Among the candidates of a call of an interface that has a model there was a dependency function whose body was not read."},
+	{KindProjectBodyUnread, AttributableRivus, "The extractor could not read the body of a function of the project."},
+	{KindModelApproximation, AttributableRivus, "The flow model declares itself an approximation."},
+	{KindContextDependentSanitizer, AttributableTarget, "The value passed an escaping function, and whether it is harmless depends on the output context (body, attribute value, URL, script). It may be dangerous in this context."},
+	{KindNumericStop, AttributableRivus, "The data of the source became a number or a bool, and it is not followed from there (the default)."},
+	{KindUnsupported, AttributableRivus, "A construct that the extractor could not lower: what happens there is not in the analysis."},
+	{KindContainerImprecision, AttributableRivus, "The elements of a container are not told apart (recorded only where it affected a conclusion)."},
+	{KindDepthLimit, AttributableRivus, "The analysis was cut by a limit or by time (the reason is in detail)."},
+	{KindAccessPathTruncated, AttributableRivus, "A path goes through an access path that was cut at the depth limit, and everything below the cut was treated as tainted."},
+	{KindCharTransform, AttributableRivus, "A value read as one character from a string (or derived from it) went into a place of a number or a bool (with `-char-taint`)."},
+	{KindRecursionApproximation, AttributableRivus, "A group of recursive functions did not reach a fixed point and stopped at an approximation."},
+	{KindFieldImprecision, AttributableRivus, "Taint that cannot be said to be in the field reached a sink that names a field."},
+	{KindFieldUnresolved, AttributableRivus, "The field that the sink names is not in the program (a misspelling, for example), so the sink was treated as a whole."},
+	{KindNamedUnresolved, AttributableRivus, "The argument name that the sink gave with `named:` is in no call of the program, so the call was treated as a whole."},
+	{KindGlobalHoldsNothing, AttributableRivus, "A function wrote taint into a variable that a rule declared to hold nothing (one per variable)."},
+	{KindClosedWorldAssumed, AttributableTarget, "A call of a member of a class that has one candidate was made a direct call, but there is evidence in what was read that code that could not be read may inherit the class (a part that is missing, a package_config.json that is missing or old, a dependency that was refused, a file that was not read because a conditional import did not choose it)."},
 }
 
 // KindsTable is the table of Kinds (kind, attributable_to, the sentence) as a document can hold it.
 func KindsTable() string {
 	var b strings.Builder
-	b.WriteString("| kind | attributable_to | 説明 |\n|---|---|---|\n")
+	b.WriteString("| kind | attributable_to | description |\n|---|---|---|\n")
 	for _, k := range Kinds {
 		b.WriteString("| `" + k.Kind + "` | " + k.Attributable + " | " + k.Doc + " |\n")
 	}

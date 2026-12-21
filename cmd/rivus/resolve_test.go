@@ -14,8 +14,9 @@ import (
 // A throw-away module in which the main package is edited between runs, the
 // way code changes between two visits of an agent.
 type workspace struct {
-	t   *testing.T
-	dir string
+	outDir string
+	t      *testing.T
+	dir    string
 }
 
 const wsLib = `package lib
@@ -49,6 +50,14 @@ func Other() {
 	lib.Sink("x")
 }
 `
+
+// out is a file beside the workspace, not in it: a file in the analysed tree changes what a database file is held against.
+func (w *workspace) out(name string) string {
+	if w.outDir == "" {
+		w.outDir = w.t.TempDir()
+	}
+	return filepath.Join(w.outDir, name)
+}
 
 func newWorkspace(t *testing.T) *workspace {
 	w := &workspace{t: t, dir: t.TempDir()}
@@ -304,9 +313,9 @@ func TestResolveFromAnIndex(t *testing.T) {
 	bm, rep := w.bookmarks()
 	finding, _, _ := w.ids(rep)
 
-	w.run("index", "-rules", "rules.yaml", "-o", "idx.json", "./main")
+	w.run("index", "-flow", "-rules", "rules.yaml", "-db", w.out("idx.db"), "./main")
 	var res report.ResolveResult
-	if err := json.Unmarshal(w.run("resolve", "-bookmarks", bm, "-index", "idx.json"), &res); err != nil {
+	if err := json.Unmarshal(w.run("resolve", "-bookmarks", bm, "-db", w.out("idx.db")), &res); err != nil {
 		t.Fatal(err)
 	}
 	for _, r := range res.Results {

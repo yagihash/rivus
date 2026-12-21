@@ -68,7 +68,7 @@ func (e *Engine) keepSeqNotes(steps []Step) []Step {
 }
 
 // keepMark is k.keep, decided once for each mark: the steps of a path are made again when the output is written, and by then
-// the program has changed (rivus analyze -graph adds the candidates of function values), so a second answer could differ from the
+// the program has changed (rivus analyze -db adds the candidates of function values), so a second answer could differ from the
 // one that the finding was built on (its path_steps, its uncertainties).
 func (e *Engine) keepMark(k *seqKeeper, m *seqMark) bool {
 	e.seqKept.mu.Lock()

@@ -31,6 +31,6 @@ func rustGraphCalls(t *testing.T, bin, dir string) []byte {
 	irFile := filepath.Join(dir, "p.jsonl")
 	write(t, irFile, string(stream))
 	db := filepath.Join(dir, "g.db")
-	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-no-project-rules", "-graph", db)
-	return runIn(t, binary, dir, nil, "graph", "calls", "-graph", db)
+	runIn(t, binary, dir, nil, "index", "-ir", irFile, "-no-project-rules", "-db", db)
+	return runIn(t, binary, dir, nil, "graph", "calls", "-db", db)
 }

@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/21"
+const SchemaVersion = "rivus.result/22"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -234,7 +234,7 @@ type Summary struct {
 	// version outside the records' ranges: the rows were applied to a version that was not checked (the rows are applied all
 	// the same). One entry for each module, sorted by package. Absent when there is none, and for a module that has no record.
 	// The version is the one go.mod (Go), pubspec.lock (Dart: hosted packages) or Cargo.lock (Rust: registry crates) says; a
-	// project that was read without its directory (-ir, -index) has none. A lock file with several versions of a package lists the
+	// project that was read without its directory (-ir) has none. A lock file with several versions of a package lists the
 	// package once (all_used).
 	UnverifiedVersions []model.UnverifiedVersion `json:"unverified_versions,omitempty"`
 	// CategoriesExcluded are the categories whose findings were left out of the output by -categories or -skip-categories, with how

@@ -262,7 +262,7 @@ func TestDeterministicGlobalWriters(t *testing.T) {
 // TestDeterministicParamshare: the four global cases of paramshare.
 func TestDeterministicParamshare(t *testing.T) {
 	if testing.Short() {
-		t.Skip("many runs of the analysis of every case: main と週 1 回の CI で実行される(PR は -short)")
+		t.Skip("many runs of the analysis of every case: run on main and in the weekly CI (a pull request runs -short)")
 	}
 	for _, p := range []string{"globalw", "gwrite", "gwritehelper", "gqueue"} {
 		t.Run(p, func(t *testing.T) {
@@ -277,7 +277,7 @@ func TestDeterministicParamshare(t *testing.T) {
 // analysed the same input with one of the flags each.
 func TestDeterministicCuratedGo(t *testing.T) {
 	if testing.Short() {
-		t.Skip("many runs of the analysis of testdata/go-curated with -sites -pass-stats: main と週 1 回の CI で実行される(PR は -short)")
+		t.Skip("many runs of the analysis of testdata/go-curated with -sites -pass-stats: run on main and in the weekly CI (a pull request runs -short)")
 	}
 	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
@@ -318,7 +318,7 @@ func sameEveryTimeIR(t *testing.T, dir string, stream []byte) {
 func TestSelfAnalysisConverges(t *testing.T) {
 	// A pull request runs with -short and skips this, unless its CI asks for it (RIVUS_SELF_ANALYSIS=1: the change touches what moves the amount of summary).
 	if testing.Short() && os.Getenv("RIVUS_SELF_ANALYSIS") == "" {
-		t.Skip("rivus analysed by rivus: main と週 1 回の CI と、要約の量を動かす PR の CI で実行される(RIVUS_SELF_ANALYSIS=1)")
+		t.Skip("rivus analysed by rivus: run on main, in the weekly CI and in the CI of a pull request that moves the amount of summary (RIVUS_SELF_ANALYSIS=1)")
 	}
 	start := time.Now()
 	_, file, _, _ := runtime.Caller(0)
@@ -399,12 +399,31 @@ func TestPassStatsChangeNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := with["stats"].(map[string]any)
-	for _, k := range []string{"unmodeled_top", "packages_top", "largest_scc_packages", "summary_sizes", "dispatch_candidates"} {
+	for _, k := range []string{"unmodeled_top", "packages_top", "largest_scc_packages", "summary_sizes", "dispatch_candidates", "pass_sizes"} {
 		if _, ok := st[k]; !ok {
 			t.Errorf("no %s in stats: %v", k, st)
 		}
 	}
 	delete(st, "pass_changes") // there are none when the run settles in one pass
+	sizes, _ := st["pass_sizes"].([]any)
+	if len(sizes) == 0 {
+		t.Fatalf("no pass_sizes in stats: %v", st)
+	}
+	last, _ := sizes[len(sizes)-1].(map[string]any)
+	if n, _ := last["result"].(float64); n == 0 {
+		t.Errorf("pass_sizes counts no result element at the end of the run: %v", last)
+	}
+	if sum := func() (n float64) {
+		for _, s := range sizes {
+			m, _ := s.(map[string]any)
+			v, _ := m["mapped_elems"].(float64)
+			n += v
+		}
+		return
+	}(); sum == 0 {
+		t.Errorf("pass_sizes counts no element carried into a caller: %v", sizes)
+	}
+	delete(st, "pass_sizes") // counts of the work: the passes' sizes
 	delete(st, "unmodeled_top")
 	delete(st, "packages_top")
 	delete(st, "slowest_funcs")

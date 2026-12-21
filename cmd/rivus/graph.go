@@ -51,7 +51,7 @@ func graphCachePath(dir string) (string, error) {
 	if cache == "" {
 		var err error
 		if cache, err = os.UserCacheDir(); err != nil {
-			return "", fmt.Errorf("no user cache directory (name the file with -graph, or set RIVUS_CACHE_DIR): %w", err)
+			return "", fmt.Errorf("no user cache directory (name the file with -db, or set RIVUS_CACHE_DIR): %w", err)
 		}
 	}
 	sum := sha256.Sum256([]byte(abs))
@@ -61,17 +61,7 @@ func graphCachePath(dir string) (string, error) {
 	return filepath.Join(cache, "rivus", hex.EncodeToString(sum[:8]), "graph.db"), nil
 }
 
-// indexCachePath is where the JSON index of a directory is written when -o is not given: index.json beside
-// its graph file in the user's cache, never in the analysed directory.
-func indexCachePath(dir string) (string, error) {
-	g, err := graphCachePath(dir)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(filepath.Dir(g), "index.json"), nil
-}
-
-// graphFile is the file the flags name: -graph, or the cache of -C.
+// graphFile is the file the flags name: -db, or the cache of -C.
 func graphFile(explicit string, o *analyzeOpts) (string, error) {
 	if explicit != "" {
 		return filepath.Abs(explicit)
@@ -278,13 +268,13 @@ It speaks of calls (who calls whom), not of the flow of data (what reaches what)
 for the flow, use "rivus analyze" and "rivus query".
 
 Usage:
-  rivus graph info    [-graph <file> | -C <dir>]
-  rivus graph callers [-graph <file> | -C <dir>] [--depth N] [--limit K] [--include-builtin] [--refs] [filters] <target>
-  rivus graph callees [-graph <file> | -C <dir>] [--depth N] [--limit K] [--include-builtin] [--refs] [filters] <target>
-  rivus graph impls   [-graph <file> | -C <dir>] [--limit K] [--avoid <symbol>] [--avoid-call <file:line:col>] [--only-impl <type>] <interface method>
-  rivus graph dispatchers [-graph <file> | -C <dir>] [--limit K] [--avoid <symbol>] [--avoid-call <file:line:col>] [--only-impl <type>] <implementation>
-  rivus graph calls   [-graph <file> | -C <dir>] [--include-deps]
-  rivus graph path    [-graph <file> | -C <dir>] (--from <target> | --from-entry) --to <target> [--limit K] [--hubs | --refs | --no-refs] [filters]
+  rivus graph info    [-db <file> | -C <dir>]
+  rivus graph callers [-db <file> | -C <dir>] [--depth N] [--limit K] [--include-builtin] [--refs] [filters] <target>
+  rivus graph callees [-db <file> | -C <dir>] [--depth N] [--limit K] [--include-builtin] [--refs] [filters] <target>
+  rivus graph impls   [-db <file> | -C <dir>] [--limit K] [--avoid <symbol>] [--avoid-call <file:line:col>] [--only-impl <type>] <interface method>
+  rivus graph dispatchers [-db <file> | -C <dir>] [--limit K] [--avoid <symbol>] [--avoid-call <file:line:col>] [--only-impl <type>] <implementation>
+  rivus graph calls   [-db <file> | -C <dir>] [--include-deps]
+  rivus graph path    [-db <file> | -C <dir>] (--from <target> | --from-entry) --to <target> [--limit K] [--hubs | --refs | --no-refs] [filters]
 
 Filters (they may be given again, and the answer's "filters" says each one):
   --avoid <symbol>      never go through this function (all of its calls, and all calls to it)
@@ -328,7 +318,7 @@ What a target means, for a function F and a call C (a call is a place in a funct
   callers C   who calls the function that holds C   callees C   what C calls (the functions it may reach)
   path --from C   starts with the call C         path --to C   ends in the function that holds C, with the call C
 
-The file is read only from -graph, or from the cache of -C (never from a file in the analysed directory).
+The file is read only from -db, or from the cache of -C (never from a file in the analysed directory).
 With -C the source is held against the file: "snapshot.fresh" says whether it is the same, and a warning
 is printed when it is not (the answer is still given, of the old source). Without -C nothing says so.
 The calls of builtins (len, append...) are left out of the answers; --include-builtin keeps them. The count
@@ -346,8 +336,8 @@ func graphInfoFlags(fs *flag.FlagSet) *graphInfoCmd {
 	c := &graphInfoCmd{}
 	c.o.register(fs)
 	c.graph = registerGraphFile(fs)
-	usual(fs, "graph", "db")
-	kind(fs, "file", "graph", "db")
+	usual(fs, "db")
+	kind(fs, "file", "db")
 	return c
 }
 
@@ -358,7 +348,7 @@ func runGraphInfo(args []string) error {
 	fs.Parse(args)
 	o, graph := &c.o, c.graph
 	if *graph == "" && !o.dirSet {
-		return fmt.Errorf("graph info needs -graph <file>, or -C <dir> to find the file in the cache")
+		return fmt.Errorf("graph info needs -db <file>, or -C <dir> to find the file in the cache")
 	}
 	path, err := graphFile(*graph, o)
 	if err != nil {

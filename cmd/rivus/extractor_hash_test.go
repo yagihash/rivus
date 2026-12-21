@@ -40,7 +40,7 @@ func TestRustExtractorSaysItsSourceHash(t *testing.T) {
 		if os.Getenv("RIVUS_REQUIRE_EXTRACTOR_HASH") == "1" {
 			t.Fatal("source=unknown, and RIVUS_REQUIRE_EXTRACTOR_HASH=1 says that the build must have the hash (RIVUS_EXTRACTOR_SRC_HASH=$(go run ./scripts/extractor-hash rust) cargo build)")
 		}
-		t.Skip("source=unknown のため skip: ビルドがハッシュを渡していない。CI では RIVUS_REQUIRE_EXTRACTOR_HASH=1 で失敗になる。手元は RIVUS_EXTRACTOR_SRC_HASH=$(go run ./scripts/extractor-hash rust) を付けて cargo build する")
+		t.Skip("skipped because source=unknown: the build did not pass the hash. CI fails on it with RIVUS_REQUIRE_EXTRACTOR_HASH=1; locally, cargo build with RIVUS_EXTRACTOR_SRC_HASH=$(go run ./scripts/extractor-hash rust)")
 	}
 	if want := wantVersionLine(t, "rust", "rivus-rust"); got != want {
 		t.Errorf("rivus-rust --rivus-version = %q, want %q (build it again with RIVUS_EXTRACTOR_SRC_HASH=$(go run ./scripts/extractor-hash rust))", got, want)

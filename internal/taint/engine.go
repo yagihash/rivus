@@ -246,6 +246,7 @@ func (e *Engine) Run() *Result {
 			})
 			e.commitGlobals()
 		}
+		e.notePassSize(pass + 1)
 		sort.Strings(changedNow)
 		lastChanged = len(changedNow)
 		if len(changedNow) > 10 {
@@ -277,6 +278,7 @@ func (e *Engine) Run() *Result {
 	sort.Strings(e.notConverged)
 	st.NotConverged = e.notConverged
 	st.PassChanges = e.passChanges
+	st.PassSizes = e.passSizes
 	st.SCCCoarsened = len(e.coarseList)
 	for _, sum := range e.summaries {
 		n, steps := 0, 0

@@ -54,10 +54,10 @@ func TestGraphFiltersEntryAndShortNamesOfGoCode(t *testing.T) {
 	t.Parallel()
 	app, _ := graphProject(t)
 	db := filepath.Join(t.TempDir(), "g.db")
-	runIn(t, binary, app, nil, "index", "-graph", db, "./...")
+	runIn(t, binary, app, nil, "index", "-db", db, "./...")
 
 	// main reaches os/exec.Command only through Runner.Run: shell.Run or quiet.Run
-	base := []string{"path", "-graph", db, "--from", "example.com/app.main", "--to", "os/exec.Command"}
+	base := []string{"path", "-db", db, "--from", "example.com/app.main", "--to", "os/exec.Command"}
 	if p := graphStage3(t, app, base...); !p.Reachable || len(p.Filters) != 0 || p.WithoutFilters != nil || len(p.Searched) != 2 {
 		t.Errorf("%+v", p)
 	}
@@ -80,12 +80,12 @@ func TestGraphFiltersEntryAndShortNamesOfGoCode(t *testing.T) {
 		t.Errorf("%+v", p)
 	}
 	// the filters of callers and callees
-	c := graphStage3(t, app, "callees", "-graph", db, "--only-impl", "quiet", "main.go:"+itoa(lineOf(t, app, `_ = r.Run("ls")`)))
+	c := graphStage3(t, app, "callees", "-db", db, "--only-impl", "quiet", "main.go:"+itoa(lineOf(t, app, `_ = r.Run("ls")`)))
 	if len(c.Filters) != 1 {
 		t.Errorf("%+v", c)
 	}
 	// the entry: main.main reaches it, and the answer says what an entry is
-	e := graphStage3(t, app, "path", "-graph", db, "--from-entry", "--to", "os/exec.Command")
+	e := graphStage3(t, app, "path", "-db", db, "--from-entry", "--to", "os/exec.Command")
 	if !e.Reachable || e.Entry == nil || e.Entry.Source != "entry" || e.Entry.Count < 1 || e.Entry.Definition == "" || e.Paths[0].Steps[0].Func == "" {
 		t.Errorf("%+v", e)
 	}
@@ -95,14 +95,14 @@ func TestGraphFiltersEntryAndShortNamesOfGoCode(t *testing.T) {
 	if last := e.Paths[0].Steps[len(e.Paths[0].Steps)-1]; last.DefinedAt == "" && !last.NoBody {
 		t.Errorf("the end says where it is: %+v", last)
 	}
-	if out := runFail(t, app, "graph", "path", "-graph", db, "--to", "x"); !strings.Contains(out, "--from-entry") {
+	if out := runFail(t, app, "graph", "path", "-db", db, "--to", "x"); !strings.Contains(out, "--from-entry") {
 		t.Errorf("%s", out)
 	}
 	// a short name: the one function that ends so; several are a choice, not an error
-	if s := graphStage3(t, app, "callers", "-graph", db, "Double"); len(s.Ambiguous) != 0 || !strings.Contains(s.Query.Resolved, "the end of it") {
+	if s := graphStage3(t, app, "callers", "-db", db, "Double"); len(s.Ambiguous) != 0 || !strings.Contains(s.Query.Resolved, "the end of it") {
 		t.Errorf("%+v", s)
 	}
-	s := graphStage3(t, app, "callers", "-graph", db, "Run")
+	s := graphStage3(t, app, "callers", "-db", db, "Run")
 	if len(s.Ambiguous) < 2 || s.AmbiguousTotal < 2 || len(s.Hints) == 0 {
 		t.Errorf("%+v", s)
 	}

@@ -52,8 +52,8 @@ func TestDartGraphCallsCoreCallbacks(t *testing.T) {
 		t.Fatal(err)
 	}
 	db := filepath.Join(tmp, "g.db")
-	runIn(t, binary, tmp, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-graph", db)
-	out := runIn(t, binary, tmp, nil, "graph", "calls", "-graph", db)
+	runIn(t, binary, tmp, nil, "index", "-ir", irFile, "-rules", rules, "-no-project-rules", "-db", db)
+	out := runIn(t, binary, tmp, nil, "graph", "calls", "-db", db)
 
 	// per caller (the name after #): the implicit callees, and whether a call says its callee may be more
 	callees := map[string][]string{}

@@ -40,6 +40,7 @@ type Stats struct {
 	// PassChanges and UnmodeledTop are the diagnostics of -pass-stats: what changed in the summaries in each
 	// pass, and the functions without a model that tainted values reached the most.
 	PassChanges  []PassChange      `json:"pass_changes,omitempty"`
+	PassSizes    []PassSize        `json:"pass_sizes,omitempty"`
 	UnmodeledTop []UnmodeledSymbol `json:"unmodeled_top,omitempty"`
 	// PackagesTop and DispatchCandidates are the same kind: where the work went, by package, and how many
 	// functions the dynamic calls may reach.

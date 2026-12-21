@@ -27,8 +27,8 @@ import (
 // through a phi, a field or another function is not tied to its controller, so the edge stays at the add (the over side); a
 // pause on such a subscription also turns every controller held in a field off.
 //
-// The edges are made by the taint analysis, so `rivus index` without -taint has no edge of the callback (the add says it was not
-// followed), and `analyze -graph` has the add's edge, of kind context.
+// The edges are made by the taint analysis, so `rivus index` without -flow has no edge of the callback (the add says it was not
+// followed), and `analyze -db` has the add's edge, of kind context.
 
 // Which functions are the parts of this (the constructors of a controller, add, listen, pause, onData) and the names of the
 // arguments that say `sync` and change the order are rows of `roles:` of the models (model.RoleRow); this file holds only the

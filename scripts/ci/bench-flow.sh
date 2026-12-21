@@ -25,7 +25,7 @@ esac
 # every temporary file of this script lives in one directory, removed when the script ends
 work=$(mktemp -d "$TMP_DIR/bench-flow.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-# the output and the call graph (analyze -graph) of rivus analyze are kept for the calls (same flags and rules): one extraction of a fixture, not two
+# the output and the call graph (analyze -db) of rivus analyze are kept for the calls (same flags and rules): one extraction of a fixture, not two
 export BENCH_ANALYSIS_DIR=$work/analysis
 mkdir -p "$BENCH_ANALYSIS_DIR"
 # Dart: the extractor is chosen once, by scripts/bench/dart-extractor.sh alone ($RIVUS_DART_EXTRACTOR as it is; else one made from this source, never a rivus-dart on PATH),

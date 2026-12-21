@@ -107,7 +107,7 @@ func TestEmptyInputOtherLanguage(t *testing.T) {
 	t.Parallel()
 	ts := t.TempDir()
 	writeEmptyFiles(t, ts, map[string]string{"package.json": "{}\n", "tsconfig.json": "{}\n", "src/index.ts": "export {}\n"})
-	for _, args := range [][]string{{"analyze"}, {"analyze", "-lang", "go"}, {"sites"}, {"index", "-graph", filepath.Join(t.TempDir(), "g.db")}} {
+	for _, args := range [][]string{{"analyze"}, {"analyze", "-lang", "go"}, {"sites"}, {"index", "-db", filepath.Join(t.TempDir(), "g.db")}} {
 		code, so, se := runEmptyIn(t, ts, nil, args...)
 		wantEmptyError(t, strings.Join(args, " "), code, so, se, "no Go, Dart or Rust project found", "package.json (Node.js / TypeScript)", "tsconfig.json (TypeScript)", "reads only Go, Dart and Rust")
 	}
@@ -166,7 +166,7 @@ func TestFlagAfterPatternIsUsageError(t *testing.T) {
 	for _, args := range [][]string{
 		{"analyze", "-lang", "go", "./...", "-rules", "x.yaml"},
 		{"sites", "-lang", "go", "./...", "-rules", "x.yaml"},
-		{"index", "-lang", "go", "./...", "-graph", "g.db"},
+		{"index", "-lang", "go", "./...", "-db", "g.db"},
 		{"query", "-lang", "go", "-sink", "x", "./...", "-rules", "x.yaml"},
 	} {
 		code, so, se := runEmptyIn(t, dir, nil, args...)
