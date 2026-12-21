@@ -155,8 +155,20 @@ func TestGoWorkReplaceOfPackModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []Unread{{Lang: "go", File: "github.com/gin-gonic/gin", Reason: reasonReplaced}}
+	want := []Unread{{Lang: "go", Module: "github.com/gin-gonic/gin", Reason: reasonReplaced}}
 	if !reflect.DeepEqual(sel.Summary.DepsUnread, want) {
 		t.Fatalf("%+v", sel.Summary.DepsUnread)
+	}
+}
+
+// A tab after `replace` (gofmt style for a one-line form) is read like a space, in a block too.
+func TestWorkReplacedTabForms(t *testing.T) {
+	dir := readDirs(t, map[string]string{
+		"go.work": "go 1.21\n\nuse ./app\n\nreplace\texample.com/a => ./a\nreplace\t(\n\texample.com/b v1.0.0 => ../b\n)\nreplace example.com/c v1.2.0 => ./c\n",
+	})
+	got := workReplaced(&Deps{}, dir)
+	want := []string{"example.com/a", "example.com/b", "example.com/c"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("%v", got)
 	}
 }

@@ -119,19 +119,20 @@ func workReplaced(d *Deps, dir string) []string {
 	for _, line := range strings.Split(string(b), "\n") {
 		code, _, _ := strings.Cut(line, "//")
 		code = strings.TrimSpace(code)
+		f := strings.Fields(code)
 		switch {
-		case inBlock && code == ")":
+		case inBlock && len(f) == 1 && f[0] == ")":
 			inBlock = false
 			continue
-		case !inBlock && code == "replace (":
+		case !inBlock && len(f) == 2 && f[0] == "replace" && f[1] == "(":
 			inBlock = true
 			continue
-		case !inBlock && strings.HasPrefix(code, "replace "):
-			code = strings.TrimSpace(strings.TrimPrefix(code, "replace"))
+		case !inBlock && len(f) > 1 && f[0] == "replace":
+			f = f[1:]
 		case !inBlock:
 			continue
 		}
-		if f := strings.Fields(code); len(f) > 0 && !strings.Contains(code, "(") {
+		if len(f) > 0 && !strings.Contains(code, "(") {
 			out = append(out, strings.Trim(f[0], `"`))
 		}
 	}
