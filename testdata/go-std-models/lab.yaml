@@ -140,6 +140,12 @@ sources:
     labels: [user_input]
   - symbol: rivuslab/lab.SourcePipeWriter
     labels: [user_input]
+  - symbol: rivuslab/lab.SourceTypesScope
+    labels: [user_input]
+  - symbol: rivuslab/lab.SourceTypesVar
+    labels: [user_input]
+  - symbol: rivuslab/lab.SourceGoScanner
+    labels: [user_input]
 sinks:
   - symbol: rivuslab/lab.Sink
     args: [0]
