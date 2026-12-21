@@ -304,6 +304,11 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 	if flagSet != nil {
 		sets = append(sets, flagSet)
 	}
+	if es, err := expStdReplacedSet(); err != nil {
+		return nil, err
+	} else if es != nil {
+		sets = append(sets, es)
+	}
 	var rules *model.Rules
 	if c.deterministic {
 		rules = model.WithoutOrigin(model.OriginLLM, sets...)

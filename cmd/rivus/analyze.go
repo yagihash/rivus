@@ -70,6 +70,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	// packages that are listed as analysed
 	src := l.source()
 	replaced := dropReplacedBodies(src, rules, os.Stderr)
+	expNoteReplaced(replaced)
 	if len(replaced) > 0 {
 		// what only the code that was left out reached is left out too: it is what the extractor that is told not to
 		// read the package makes (the instances of generic functions and the wrappers that the code made, the packages
@@ -119,7 +120,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		fmt.Fprintln(os.Stderr, "rivus: -char-taint does nothing with -numeric-taint (which follows every number)")
 	}
 	opts.Workers = o.workers
-	opts.PassStats = o.passStats
+	opts.PassStats = o.passStats || os.Getenv("RIVUS_EXP_STD_LOG") != ""
 	opts.PassStatsTop = o.passStatsTop
 	opts.PassStatsSort = o.passStatsSort
 	opts.TraceElement = o.traceElement
@@ -372,6 +373,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		// the last line of the run: the code of the project is not all in the analysis, and a flow through these functions is not seen
 		fmt.Fprintf(os.Stderr, "rivus: WARNING: %d function(s) of the project were skipped (the extractor could not read them): flows through them are not seen; see summary.functions_skipped\n", fs.Project)
 	}
+	expLog(rep, res)
 	return rep, nil
 }
 

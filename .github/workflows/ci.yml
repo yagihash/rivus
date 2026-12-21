@@ -779,6 +779,8 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.bench_groups) }}
     env:
       BENCH_LANGS: ${{ matrix.lang }}
+      RIVUS_EXP_STD_REPLACED: '1' # EXPERIMENT (draft only)
+      RIVUS_EXP_STD_LOG: /tmp/exp-std-log.jsonl
       # the rows, ret and nest of the default flags: not in a pull request that does not change that measurement (see bench-flow-default)
       BENCH_SMALL_FLOW_DEFAULT: ${{ needs.changes.outputs.bench_flow_default }}
       DART_SDK: 3.14.4 # the same as the job `test` (the Dart fixtures of rivus-bench require Dart SDK ^3.14)
@@ -1092,6 +1094,15 @@ jobs:
           path: bench-out/std
           if-no-files-found: error
           retention-days: 3
+      - name: EXPERIMENT keep the log of unmodeled calls
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exp-std-log-${{ matrix.lang }}-${{ strategy.job-index }}
+          path: /tmp/exp-std-log.jsonl
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Say that the measurement was not kept
         if: ${{ !cancelled() && (steps.keep-flow.outcome == 'failure' || steps.keep-arg.outcome == 'failure' || steps.keep-ret.outcome == 'failure' || steps.keep-xmod.outcome == 'failure' || steps.keep-async.outcome == 'failure' || steps.keep-dyn.outcome == 'failure' || steps.keep-nest.outcome == 'failure' || steps.keep-try.outcome == 'failure' || steps.keep-small-rows.outcome == 'failure' || steps.keep-small-ret.outcome == 'failure' || steps.keep-small-nest.outcome == 'failure' || steps.keep-small-try.outcome == 'failure' || steps.keep-small-programs.outcome == 'failure' || steps.keep-small-axes.outcome == 'failure' || steps.keep-small-codegen.outcome == 'failure' || steps.keep-std.outcome == 'failure') }}
         env:
@@ -1316,6 +1327,29 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
+
+  exp-std:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: scripts/exp/std-ab.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: exp-std-ab
+          path: exp-out
+          retention-days: 3
 
   # The one check that a ruleset requires. Every job above is in `needs`: it fails when one of them failed or was cancelled, and passes
   # when they passed or were skipped (nothing that a test reads changed). A job added above has to be added here.

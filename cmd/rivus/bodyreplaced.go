@@ -78,6 +78,7 @@ func dropReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) []rep
 			for _, k := range idx {
 				count[k]++
 			}
+			expDropped(string(h.ID))
 			src.Drop(ir.Ref{ID: h.ID, Seq: i})
 		}
 	}
