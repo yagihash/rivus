@@ -70,6 +70,9 @@ type Options struct {
 	// ordered by: "reanalyses" (the default), "time", "functions" or "elems"; equal values go by name.
 	PassStatsTop  int
 	PassStatsSort string
+	// FlowStops marks the notes of the calls with no model that stop a flow of the data of a source (flowstops.go).
+	// It does not change the findings.
+	FlowStops     bool
 	SlowFunc      func(fn string, d, cpu time.Duration, outputs, roots int)
 	SlowThreshold time.Duration
 	// SCCCoarsenN (-scc-coarsen): a strongly connected component with N functions of the dependencies or more has them

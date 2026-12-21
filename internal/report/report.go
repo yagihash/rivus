@@ -50,6 +50,9 @@ type Report struct {
 	IgnoredModels     int         `json:"ignored_models,omitempty"`
 	Stats             taint.Stats `json:"stats"`
 	Summary           Summary     `json:"summary"`
+	// FlowStopsMeasured says that the analysis marked the calls with no model that stop a flow (taint.Options.FlowStops);
+	// a report read from a saved index has no marks. For Coverage; not part of the report.
+	FlowStopsMeasured bool `json:"-"`
 }
 
 // ProjectRules counts what a rule file of the analysed project holds.

@@ -16,7 +16,8 @@ func (e *Engine) collect(st Stats) *Result {
 	}
 	sort.Slice(fnList, func(i, j int) bool { return fnList[i].ID < fnList[j].ID })
 
-	seenU := map[string]bool{}
+	e.markFlowStops() // before the notes are read: the same note of two functions is one, marked if any of them is
+	seenU := map[string]*Uncertainty{}
 	stops := modelStopCounts{}
 	charNotes := map[string]*Uncertainty{} // char_read_in_callee: one for each (caller, callee)
 	fvNotes := map[string]*fvNote{}        // func_value_into_dependency: one for each callee (funccells.go)
@@ -100,10 +101,11 @@ func (e *Engine) collect(st Stats) *Result {
 				}
 				continue
 			}
-			if seenU[key] {
+			if have := seenU[key]; have != nil {
+				have.StopsFlow = have.StopsFlow || u.StopsFlow
 				continue
 			}
-			seenU[key] = true
+			seenU[key] = u
 			e.fill(u)
 			res.Uncertainties = append(res.Uncertainties, u)
 		}

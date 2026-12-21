@@ -137,6 +137,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	opts.PassStats = o.passStats
 	opts.PassStatsTop = o.passStatsTop
 	opts.PassStatsSort = o.passStatsSort
+	opts.FlowStops = o.flowStops
 	opts.TraceElement = o.traceElement
 	opts.SCCCoarsenN = o.sccCoarsen
 	if o.verbose {
@@ -259,6 +260,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	var excluded []report.CategoryExcluded
 	res.Findings, excluded = o.categories.filter().Apply(res.Findings)
 	rep := report.Build(packages, l.loadErrors(), st, res, rules)
+	rep.FlowStopsMeasured = o.flowStops
 	rep.Summary.CategoriesExcluded = excluded
 	rep.Summary.UnmatchedRules = unmatched
 	rep.Summary.Packs = o.packSummary

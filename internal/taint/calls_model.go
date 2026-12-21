@@ -655,6 +655,7 @@ func (s *state) unmodeledPrepare(cc *callCtx, note *Uncertainty) []Loc {
 		note.Operands = append(note.Operands, Operand{Type: a.Type, Class: a.Class})
 	}
 	s.noteOpaque(cc)
+	s.noteFlowStop(cc, note)
 	var dsts []Loc
 	for i, r := range cc.roots {
 		if i < len(cc.in.Dsts) && cc.in.Dsts[i].Class == ir.ClassBool {

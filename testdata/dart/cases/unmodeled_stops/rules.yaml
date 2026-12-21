@@ -1,0 +1,10 @@
+# Rules of the unmodeled_stops fixture: the source and the sink are plain functions of lib/lib.dart.
+ruleset: rivus/dart-unmodeled_stops@1
+
+sources:
+  - symbol: package:unmodeled_stops/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:unmodeled_stops/lib.dart#sink
+    category: test

@@ -74,6 +74,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	s.collectMemo = map[Loc][]found{}
 	s.expandMemo = map[Elem][]expanded{}
 	s.keepMemo = map[Elem][]expanded{}
+	s.noteFlowPass(fn, argv)
 	s.resBind = cc.roots
 	s.watchResult(cc, sum)
 	// A call through an interface whose method has a pointer receiver: the interface holds

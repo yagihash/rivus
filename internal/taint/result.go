@@ -129,6 +129,9 @@ type Uncertainty struct {
 	Dependency bool        `json:"dependency,omitempty"`
 	Position   ir.Position `json:"position"`
 	Snippet    string      `json:"snippet,omitempty"`
+	// StopsFlow is true on the note of a call with no model that data of a source reaches and does not go past (flowstops.go).
+	// Set only with Options.FlowStops; not part of the report.
+	StopsFlow bool `json:"-"`
 	// Recv and Operands are the type and the class of the receiver and of the arguments (receiver excluded) of a call that
 	// has no model: what `rivus models coverage -yaml` needs to write a row that names the arguments a function may write
 	// into (a pointer, a slice, a map, an interface) and leaves out the ones it cannot (a string, a number), and the
