@@ -16,12 +16,12 @@
 set -euo pipefail
 
 GO_VERSION=1.27.5
-DART_VERSION=3.13.6
+DART_VERSION=3.14.4
 # sha256 of go${GO_VERSION}.linux-<arch>.tar.gz (go.dev/dl) and dartsdk-linux-<arch>-release.zip (the .sha256sum next to it in dart-archive)
 GO_SHA256_amd64=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
 GO_SHA256_arm64=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
-DART_SHA256_x64=f80780c01ade17b789cf4dc2425d662f63bdd40eceda53b36c0d46af650de41b
-DART_SHA256_arm64=73753a2e009505a2ba0d0c0bd449e248001a01984c805a3fcc19671dbb9616b1
+DART_SHA256_x64=182f6749b1e8c5e3dd7befbed531e0ef99b63f6880b4caba99f6719b503d5070
+DART_SHA256_arm64=be4cb7cfdcd6902e470ce964ade174194a6f5bbdff6eab4fc3fe163343088e40
 
 root=$(CDPATH= cd -- "$(dirname "$0")/.." >/dev/null && pwd)
 tools=${RIVUS_DEV_TOOLS:-$HOME/.local/rivus-dev}

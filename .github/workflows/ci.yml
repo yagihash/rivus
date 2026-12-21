@@ -378,7 +378,7 @@ jobs:
       contents: read
       actions: read # self-check: the artifact of the main run of the base commit
     env:
-      DART_SDK: 3.13.6 # the SDK of setup-dart below, and a part of the key of the cache of the compiled extractor
+      DART_SDK: 3.14.4 # the SDK of setup-dart below, and a part of the key of the cache of the compiled extractor
     strategy:
       fail-fast: false
       matrix:
@@ -786,7 +786,7 @@ jobs:
       BENCH_LANGS: ${{ matrix.lang }}
       # the rows, ret and nest of the default flags: not in a pull request that does not change that measurement (see bench-flow-default)
       BENCH_SMALL_FLOW_DEFAULT: ${{ needs.changes.outputs.bench_flow_default }}
-      DART_SDK: 3.14.2 # not the SDK of the job `test`: the Dart fixtures of rivus-bench require Dart SDK ^3.14
+      DART_SDK: 3.14.4 # the same as the job `test` (the Dart fixtures of rivus-bench require Dart SDK ^3.14)
       # the base commit of a pull request (empty on a push): the scripts check that the baselines are not worse than the base's
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
       # the number of the pull request: only the entries of loosen.json that name it (or its base commit) loosen a baseline
@@ -1129,7 +1129,7 @@ jobs:
     env:
       BENCH_LANGS: ${{ matrix.lang }}
       BENCH_DEFAULT_PARTS: ${{ matrix.parts }}
-      DART_SDK: 3.14.2 # the same as the job `bench`
+      DART_SDK: 3.14.4 # the same as the job `bench`
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
