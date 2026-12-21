@@ -59,4 +59,7 @@ func TestRustAnonConstItemsKeepTheirOwnBodies(t *testing.T) {
 	if !have["anon_const::_::check"] || !have["anon_const::_#1::check"] {
 		t.Errorf("want anon_const::_::check and anon_const::_#1::check among the functions, got %v", checks)
 	}
+	if !have["anon_const::blocks::META"] || !have["anon_const::blocks::META#1"] {
+		t.Errorf("want anon_const::blocks::META and anon_const::blocks::META#1 among the functions, got %v", metas)
+	}
 }
