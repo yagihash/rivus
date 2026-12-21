@@ -37,22 +37,40 @@ type Analyzed struct {
 
 // RunAnalyzed is Run with the analyze step done by the caller (pre; nil: it is run here).
 func RunAnalyzed(rivus, dir string, args, env []string, pre *Analyzed) (*Result, error) {
+	return check(rivus, dir, args, env, pre, false)
+}
+
+// RunExtractOnce is Run for a language with an extractor of its own (Dart, Rust): the project is extracted by the first run only (`index -ir-out` keeps
+// the IR), and the other two read that IR (-ir) instead of running the extractor again. The three graphs are made as they were, from the same
+// stream; what is checked is the same.
+func RunExtractOnce(rivus, dir string, args, env []string) (*Result, error) {
+	return check(rivus, dir, args, env, nil, true)
+}
+
+// check is the three runs and the invariants. once: the first run keeps the IR of the extractor and the other two read it.
+func check(rivus, dir string, args, env []string, pre *Analyzed, once bool) (*Result, error) {
 	tmp, err := os.MkdirTemp("", "graphcheck")
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(tmp)
 	idx, fidx, an, traced := filepath.Join(tmp, "i.db"), filepath.Join(tmp, "f.db"), filepath.Join(tmp, "a.db"), filepath.Join(tmp, "traced.tsv")
-	if _, err := run(rivus, dir, env, append([]string{"index", "-db", idx}, args...)); err != nil {
+	// the flags of the two runs after the first: from the IR when it was kept, else the project again
+	first, rest := []string{"index", "-db", idx}, []string(nil)
+	if once {
+		irFile := filepath.Join(tmp, "ir.jsonl")
+		first, rest = append(first, "-ir-out", irFile), []string{"-ir", irFile}
+	}
+	if _, err := run(rivus, dir, env, append(first, args...)); err != nil {
 		return nil, err
 	}
-	if _, err := run(rivus, dir, env, append([]string{"index", "-flow", "-db", fidx}, args...)); err != nil {
+	if _, err := run(rivus, dir, env, append(append([]string{"index", "-flow", "-db", fidx}, rest...), args...)); err != nil {
 		return nil, err
 	}
 	var findings []byte
 	if pre != nil {
 		findings, an, traced = pre.Findings, pre.DB, pre.Traced
-	} else if findings, err = run(rivus, dir, append(append([]string{}, env...), "RIVUS_INTERNAL_TRACED_CALLS="+traced), append([]string{"analyze", "-db", an}, args...)); err != nil {
+	} else if findings, err = run(rivus, dir, append(append([]string{}, env...), "RIVUS_INTERNAL_TRACED_CALLS="+traced), append(append([]string{"analyze", "-db", an}, rest...), args...)); err != nil {
 		return nil, err
 	}
 	ic, err := run(rivus, dir, env, []string{"graph", "calls", "-db", idx})

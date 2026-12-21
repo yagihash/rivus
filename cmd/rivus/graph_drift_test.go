@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -69,7 +70,6 @@ func driftDart(t *testing.T, name string) *graphcheck.Result {
 		skipOrFail(t, "RIVUS_DART")
 	}
 	dir := driftAbs(t, "testdata", "dart", "cases", name)
-	extractor := driftAbs(t, "extractor", "dart")
 	words := strings.Fields(dart)
 	pub, _ := driftDartPub.LoadOrStore(dir, new(driftPub))
 	p := pub.(*driftPub)
@@ -89,12 +89,46 @@ func driftDart(t *testing.T, name string) *graphcheck.Result {
 	if _, err := os.Stat(filepath.Join(dir, "rules.yaml")); err == nil {
 		args = append(args, "-rules", "rules.yaml")
 	}
-	env := []string{"RIVUS_DART_EXTRACTOR=" + dart + " run " + filepath.Join(extractor, "bin", "rivus_dart.dart")}
-	res, err := graphcheck.Run(binary, dir, append(args, "./..."), env)
+	env := driftDartEnv(t, dart)
+	res, err := graphcheck.RunExtractOnce(binary, dir, append(args, "./..."), env)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return res
+}
+
+// The check that extracts once (the IR of the first run is read by the other two) finds what the check that extracts three times finds: the same
+// violations, the same hops and the same call sites.
+func TestDriftExtractOnceIsTheSameCheck(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"drift_fields", "drift_closures", "callgraph_values", "synclisten"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			once := driftDart(t, name)
+			dir := driftAbs(t, "testdata", "dart", "cases", name)
+			args := []string{"-lang", "dart"}
+			if _, err := os.Stat(filepath.Join(dir, "rules.yaml")); err == nil {
+				args = append(args, "-rules", "rules.yaml")
+			}
+			env := driftDartEnv(t, os.Getenv("RIVUS_DART"))
+			three, err := graphcheck.Run(binary, dir, append(args, "./..."), env)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(once.Violations, three.Violations) || once.Hops != three.Hops || once.Calls != three.Calls || !reflect.DeepEqual(once.Notes, three.Notes) {
+				t.Errorf("extracting once: %+v\nthree times: %+v", once, three)
+			}
+		})
+	}
+}
+
+// driftDartEnv names the Dart extractor: the executable of RIVUS_DART_EXTRACTOR when it is set (a build of this source), else the source run by dart.
+func driftDartEnv(t *testing.T, dart string) []string {
+	t.Helper()
+	if e := os.Getenv("RIVUS_DART_EXTRACTOR"); e != "" {
+		return []string{"RIVUS_DART_EXTRACTOR=" + e}
+	}
+	return []string{"RIVUS_DART_EXTRACTOR=" + dart + " run " + filepath.Join(driftAbs(t, "extractor", "dart"), "bin", "rivus_dart.dart")}
 }
 
 // driftWant checks the counts of one fixed case: exactly these, per invariant (0 where it is not named).
