@@ -1,0 +1,5 @@
+# target	(*math/big.Int).Add
+# model	math-big
+# variant	nomodel	model
+flow	1	1
+ctrl-recv	1	0
