@@ -221,8 +221,6 @@ type writer struct {
 	rules    *model.Rules
 	// flow is whether the graph is written after the taint analysis (LayerFlow).
 	flow bool
-	// closureRefs are the rows of refs of the kind RefClosure, by where the closure is made: edge_contexts names them.
-	closureRefs map[closureKey]int64
 
 	insFile, insFunc, insCall, insEdge, insSite, insRef *sql.Stmt
 }
@@ -257,7 +255,7 @@ func write(path string, in *Input) (*Counts, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, closureRefs: map[closureKey]int64{}, syncStar: newSyncStar(in.Graph), rules: in.Rules, flow: in.Meta.Flow}
+	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: newSyncStar(in.Graph), rules: in.Rules, flow: in.Meta.Flow}
 	for _, p := range []struct {
 		dst **sql.Stmt
 		q   string
@@ -288,7 +286,6 @@ func write(path string, in *Input) (*Counts, error) {
 	}
 	// the call sites, and the edges
 	callAt := map[callKey]int64{}
-	var assumed []assumedClosure
 	var counts Counts
 	if err := stage("funcs"); err != nil {
 		return nil, err
@@ -302,16 +299,8 @@ func write(path string, in *Input) (*Counts, error) {
 		counts.Refs += n
 		for _, b := range fn.Blocks {
 			for _, ins := range b.Instrs {
-				if ins.Op == ir.OpMakeClosure && ins.AssumedCallee != "" {
-					// the make site is not a call: the closure is the ref of the kind RefClosure that refs wrote, and the calls of
-					// the structure layer that reach it get their context after all of them are written
-					pos := ins.Pos
-					if pos.File == "" {
-						pos.File = fn.Pos.File
-					}
-					assumed = append(assumed, assumedClosure{key: closureKey{fid: string(fn.ID), target: string(ins.AssumedCallee), file: pos.File, offset: pos.Offset}, target: string(ins.AssumedCallee)})
-					continue
-				}
+				// a make_closure is not a call, even when the analysis applied the closure where it is made: the closure is the refs row
+				// of the kind RefClosure
 				if ins.Op != ir.OpCall || ins.Callee == nil || w.syncStar.deferred(ins) {
 					continue
 				}
@@ -328,9 +317,6 @@ func write(path string, in *Input) (*Counts, error) {
 				callAt[callKey{fn.ID, pos.File, pos.Offset}] = id
 			}
 		}
-	}
-	if err := w.edgeContexts(assumed); err != nil {
-		return nil, err
 	}
 	for _, s := range siteList {
 		if err := w.site(s, callAt); err != nil {
@@ -466,14 +452,8 @@ func (w *writer) refs(fn *sg.Func, owner int64) (int, error) {
 		if r.via != "" {
 			via = r.via
 		}
-		res, err := w.insRef.Exec(owner, nullInt(file), r.pos.Line, r.pos.Col, r.pos.Offset, to, via, r.kind)
-		if err != nil {
+		if _, err := w.insRef.Exec(owner, nullInt(file), r.pos.Line, r.pos.Col, r.pos.Offset, to, via, r.kind); err != nil {
 			return 0, err
-		}
-		if r.kind == RefClosure {
-			if id, err := res.LastInsertId(); err == nil {
-				w.closureRefs[closureKey{fid: string(fn.ID), target: string(r.target), file: r.pos.File, offset: r.pos.Offset}] = id
-			}
 		}
 	}
 	return len(rows), nil
@@ -551,37 +531,6 @@ func (w *writer) funcRow(fid, symbol string, pos ir.Pos, body bool, fn *sg.Func,
 	}
 	w.funcIDs[fid] = id
 	return id, nil
-}
-
-// assumedClosure is a make_closure that the analysis applied where it is made (assumed_call).
-type assumedClosure struct {
-	key    closureKey
-	target string
-}
-
-// closureKey is where a closure is made: the function, the closure and the position of the make.
-type closureKey struct {
-	fid, target, file string
-	offset            int
-}
-
-// edgeContexts says, for each closure that the analysis applied where it is made, which calls of the structure layer were followed
-// when it was passed: the calls of a function value that reach the closure (valuecalls resolved them from the real callers). The
-// make site is not a call, so no call or edge is made for it; the row only joins an edge that is already there to the place that
-// made the closure. It cannot tell which caller passed it (a closure that several callers reach has all of their calls).
-func (w *writer) edgeContexts(list []assumedClosure) error {
-	for _, a := range list {
-		ref, ok := w.closureRefs[a.key]
-		to, has := w.funcIDs[a.target]
-		if !ok || !has {
-			continue
-		}
-		if _, err := w.tx.Exec(`INSERT OR IGNORE INTO edge_contexts(edge_id, ref_id) SELECT rowid, ? FROM edges WHERE to_func = ? AND layer = ? AND kind = ?`,
-			ref, to, LayerStructure, KindValue); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // callSite adds a call and the edges from it, and returns its row and the number of edges.

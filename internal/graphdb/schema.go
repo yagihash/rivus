@@ -470,8 +470,7 @@ CREATE TABLE uncertainty_scc_packages (
 	PRIMARY KEY (uncertainty_id, seq)
 ) WITHOUT ROWID;
 
--- the flow layer's note on a call of the structure layer: the analysis followed the call (edge_id, the rowid of edges) when the closure
--- that ref_id makes (a refs row of the kind closure) was passed. Rows are only added; the edge is not moved or removed.
+-- the contexts an edge of the flow layer stands for: ref_id is a refs row (filled by the flow layer)
 CREATE TABLE edge_contexts (
 	edge_id INTEGER NOT NULL,
 	ref_id  INTEGER NOT NULL REFERENCES refs(id),
