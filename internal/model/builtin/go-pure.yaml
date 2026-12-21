@@ -252,3 +252,10 @@ globals:
     holds: nothing
   - symbol: os.Stdout
     holds: nothing
+  # go1.27.5 src/internal/abi/escape.go: escapeSink is only written by abi.Escape (to keep a value on the heap) and
+  # never read. Without this, the write is an output of every function above it that calls abi.Escape, and so shows up
+  # in the summaries of their callers (in rivus's own analysis, about 8% of all the summary).
+  - symbol: internal/abi.escapeSink
+    holds: nothing
+    origin: human
+    rationale: "a variable that abi.Escape only writes, to keep a value on the heap; nothing reads it"
