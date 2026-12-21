@@ -139,6 +139,8 @@ type Instr struct {
 	Escapes bool
 	// AssumedCallee is the closure that the analysis applied where it is made (SetAssumedCall); empty when it did not.
 	AssumedCallee ir.FuncID
+	// AppliedBy are the calls that apply the closure that this make_closure makes (SetAppliedBy), sorted by position.
+	AppliedBy []*Instr
 }
 
 // Recv is the receiver of a call, or nil.

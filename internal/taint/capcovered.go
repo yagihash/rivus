@@ -47,14 +47,15 @@ type paramKey struct {
 const maxCarryDepth = 8
 
 // coveredByCarried reports whether every call that may reach the closure made here is one that the closure is passed
-// to (through the parameters of functions of the project), and none is out of sight.
-func (s *state) coveredByCarried(mk *sg.Instr, fn *sg.Func) bool {
+// to (through the parameters of functions of the project), and none is out of sight. reached are the calls the closure is
+// passed to (appliedby.go records them).
+func (s *state) coveredByCarried(mk *sg.Instr, fn *sg.Func) (map[*sg.Instr]bool, bool) {
 	if !s.capCellsOn() || len(mk.Dsts) != 1 {
-		return false
+		return nil, false
 	}
 	idx := s.eng.closureCallIndex()[ir.FuncID(fn.ID)]
 	if idx == nil || idx.calls == 0 {
-		return false
+		return nil, false
 	}
 	var through []*sg.Func
 	reached, passed, ok := valueReach(s.uses(), mk.Dsts[0], func(g *sg.Func, j int) paramReach {
@@ -63,11 +64,11 @@ func (s *state) coveredByCarried(mk *sg.Instr, fn *sg.Func) bool {
 		return r
 	})
 	if !ok || !passed {
-		return false // not passed to a function: coveredByCalls says
+		return nil, false // not passed to a function: coveredByCalls says
 	}
 	for _, g := range through {
 		if s.eng.summaryMayMiss(g) {
-			return false // the call of the closure may be missing from its summary
+			return nil, false // the call of the closure may be missing from its summary
 		}
 	}
 	for site, bound := range idx.sites {
@@ -77,14 +78,14 @@ func (s *state) coveredByCarried(mk *sg.Instr, fn *sg.Func) bool {
 		if bound != nil && sameValues(bound, mk.Args) {
 			continue
 		}
-		return false // a call that may reach the closure and that is not given it from here
+		return nil, false // a call that may reach the closure and that is not given it from here
 	}
 	for c := range reached {
 		if c.Callee.ValueLimit != "" || !hasValueCand(c, fn.ID) {
-			return false // a call that does not follow the closure
+			return nil, false // a call that does not follow the closure
 		}
 	}
-	return true
+	return reached, true
 }
 
 func hasValueCand(c *sg.Instr, id string) bool {

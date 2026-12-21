@@ -49,6 +49,10 @@ type CallLine struct {
 	// to it when a caller passed it (a function handed to a helper that calls it). The call's own candidates do not have it; the call
 	// may reach it, in that context.
 	Context bool `json:"context,omitempty"`
+	// MadeAt are where the closures are made ("file:line:col") that "rivus analyze" followed this call to the callee with: the call
+	// applied the closure made there. Not every call that reaches a closure has it (a closure applied where it is made, or by a
+	// model, has no call), and the graph written without the analysis never does.
+	MadeAt []string `json:"made_at,omitempty"`
 }
 
 // Callee is a function that a call may reach.
@@ -73,7 +77,7 @@ func Calls(db *graphdb.DB, w io.Writer, deps bool) (int, error) {
 	enc.SetEscapeHTML(false)
 	n := 0
 	err := db.WalkCalls(deps, func(e graphdb.CallEdge) error {
-		l := CallLine{Schema: CallsSchema, Site: posOf(e.File, e.Line, e.Col), Caller: e.Caller, Kind: e.Kind, Candidates: e.NCand, Name: e.Callee, Implicit: e.Implicit, Context: e.Context}
+		l := CallLine{Schema: CallsSchema, Site: posOf(e.File, e.Line, e.Col), Caller: e.Caller, Kind: e.Kind, Candidates: e.NCand, Name: e.Callee, Implicit: e.Implicit, Context: e.Context, MadeAt: e.MadeAt}
 		if e.ImplicitUnknown {
 			l.Unresolved = UnresolvedImplicitCallee
 		} else if e.ToFID != "" {

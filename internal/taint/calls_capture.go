@@ -72,9 +72,11 @@ func (s *state) captured(in *sg.Instr) {
 		return // the call it is given to applies it, with what it captured: nothing is assumed
 	}
 	if s.coveredByCalls(in, fn) {
+		s.noteAppliedByCalls(in, fn, nil)
 		return // every call that may reach it binds what it captured (the make_closure here): applying it here counts it twice
 	}
-	if s.coveredByCarried(in, fn) {
+	if reached, ok := s.coveredByCarried(in, fn); ok {
+		s.noteAppliedByCalls(in, fn, reached)
 		return // every call that may reach it is given it by the functions it is passed to, and binds what it carries (capcells.go)
 	}
 	sigOf := func() int {
