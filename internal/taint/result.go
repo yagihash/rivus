@@ -200,6 +200,11 @@ type Step struct {
 	// Flat names why the hop is the application of a summary that did not keep the shape of what it read (flatcause.go). Only
 	// with -pass-stats; the findings are the same.
 	Flat string `json:"flat,omitempty"`
+	// Call is the function whose summary this hop applies (the hop of a caller into a callee that has a body), "" for any other
+	// step. Returns is set on the step of a function's return. They tell a reader of a path which step is which without reading
+	// Desc, and are not part of the output.
+	Call    string `json:"-"`
+	Returns bool   `json:"-"`
 
 	pos  ir.Pos
 	kind stepKind
