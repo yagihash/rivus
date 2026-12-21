@@ -119,6 +119,7 @@ func alignHandedOn(h handedOnLookup, steps []taint.Step) ([]taint.Step, bool) {
 		moved.Func = consumer
 		moved.Position = loop
 		moved.Snippet = ""
+		moved.Call = "" // its Desc says more than "call <callee>" now: the search for a consumer's call does not take it, as it did not
 		moved.Desc = fmt.Sprintf("%s (the body runs in this loop; yield* at %s:%d:%d)", s.Desc, s.Position.File, s.Position.Line, s.Position.Column)
 		out = append(out, moved)
 		out = append(out, steps[i+1:j+1]...)
