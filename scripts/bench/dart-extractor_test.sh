@@ -10,7 +10,7 @@ cat > "$t/bin/dart" <<'FAKE'
 #!/usr/bin/env bash
 [ "$1" = pub ] && exit 0
 out=; while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
-echo compiled >> "$FAKE_LOG"; printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=fakehash"\n' > "$out"; chmod +x "$out"
+echo compiled >> "$FAKE_LOG"; printf '#!/bin/sh\necho "rivus_dart rivus.ir/4 source=fakehash"\n' > "$out"; chmod +x "$out"
 FAKE
 cat > "$t/bin/go" <<'FAKE'
 #!/usr/bin/env bash
@@ -28,15 +28,15 @@ got=$(run RIVUS_DART_EXTRACTOR=/x/named) && [ "$got" = /x/named ] || die "a name
 got=$(run RUNNER_TEMP="$t/tmp") && [ "$got" = "$t/tmp/rivus-bench-cache/dart/rivus-dart" ] || die "the cached extractor was not used on a runner: $got"
 [ "$(wc -l < "$t/log")" -eq 1 ] || die "the cached extractor was compiled again"
 # a restored extractor of another source (its hash differs) is not used: it is compiled again
-printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=oldhash"\n' > "$t/tmp/rivus-bench-cache/dart/rivus-dart"
+printf '#!/bin/sh\necho "rivus_dart rivus.ir/4 source=oldhash"\n' > "$t/tmp/rivus-bench-cache/dart/rivus-dart"
 got=$(run RUNNER_TEMP="$t/tmp") && [ "$got" = "$t/tmp/rivus-bench-cache/dart/rivus-dart" ] || die "the stale extractor was not replaced: $got"
 [ "$(wc -l < "$t/log")" -eq 2 ] || die "a stale extractor of the cache was used without a compile"
-[ "$("$t/tmp/rivus-bench-cache/dart/rivus-dart" --version)" = "rivus_dart rivus.ir/3 source=fakehash" ] || die "the stale extractor is still there"
+[ "$("$t/tmp/rivus-bench-cache/dart/rivus-dart" --version)" = "rivus_dart rivus.ir/4 source=fakehash" ] || die "the stale extractor is still there"
 # the IR version in front of the hash is not compared: the same hash with another version string is used as it is; another hash is compiled again
 printf '#!/bin/sh\necho "rivus_dart rivus.ir/9 source=fakehash"\n' > "$t/tmp/rivus-bench-cache/dart/rivus-dart"
 got=$(run RUNNER_TEMP="$t/tmp") && [ "$got" = "$t/tmp/rivus-bench-cache/dart/rivus-dart" ] || die "the extractor of another IR version was not used: $got"
 [ "$(wc -l < "$t/log")" -eq 2 ] || die "an extractor of the same hash and another IR version was compiled again"
-printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=otherhash"\n' > "$t/tmp/rivus-bench-cache/dart/rivus-dart"
+printf '#!/bin/sh\necho "rivus_dart rivus.ir/4 source=otherhash"\n' > "$t/tmp/rivus-bench-cache/dart/rivus-dart"
 run RUNNER_TEMP="$t/tmp" >/dev/null || die "the script failed"
 [ "$(wc -l < "$t/log")" -eq 3 ] || die "an extractor of another hash was not compiled again"
 # an extractor that prints no version is compiled again

@@ -9,12 +9,12 @@ r=$t/repo; mkdir -p "$t/bin" "$t/tmp" "$r/scripts/ci" "$r/scripts/bench" "$r/ext
 cp scripts/ci/bench-flow.sh scripts/ci/lib.sh "$r/scripts/ci/"
 cp scripts/bench/dart-extractor.sh "$r/scripts/bench/"
 # a stale extractor on PATH
-printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=oldhash"\n' > "$t/bin/rivus-dart"
+printf '#!/bin/sh\necho "rivus_dart rivus.ir/4 source=oldhash"\n' > "$t/bin/rivus-dart"
 cat > "$t/bin/dart" <<'FAKE'
 #!/usr/bin/env bash
 [ "$1" = pub ] && exit 0
 out=; while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
-echo compiled >> "$FAKE_LOG"; printf '#!/bin/sh\necho "rivus_dart rivus.ir/3 source=fakehash"\n' > "$out"; chmod +x "$out"
+echo compiled >> "$FAKE_LOG"; printf '#!/bin/sh\necho "rivus_dart rivus.ir/4 source=fakehash"\n' > "$out"; chmod +x "$out"
 FAKE
 cat > "$t/bin/go" <<'FAKE'
 #!/usr/bin/env bash

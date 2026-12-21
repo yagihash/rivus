@@ -110,6 +110,11 @@ func runExtract(args []string) error {
 		for _, f := range out.Funcs {
 			fmt.Println(f.Format())
 		}
+		for _, t := range out.Types {
+			if s := t.Format(); s != "" {
+				fmt.Println(s)
+			}
+		}
 		return nil
 	}
 	return ir.Write(os.Stdout, out)

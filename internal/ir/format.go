@@ -172,3 +172,18 @@ func (f *Func) formatTerm(b Block) string {
 	}
 	return out
 }
+
+// Format renders the fields of a type as one line (`type T { a: int, b }`); a type without fields gives "".
+func (t TypeInfo) Format() string {
+	if len(t.Fields) == 0 {
+		return ""
+	}
+	parts := make([]string, len(t.Fields))
+	for i, f := range t.Fields {
+		parts[i] = f.Name
+		if f.Type != "" {
+			parts[i] += ": " + string(f.Type)
+		}
+	}
+	return fmt.Sprintf("type %s { %s }", t.ID, strings.Join(parts, ", "))
+}

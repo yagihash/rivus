@@ -109,6 +109,7 @@ class Program {
   final funcTypes = FuncTypes(); // the types of the functions used as values, and of the called values
   final methods = <String, List<MethodImpl>>{}; // by member name
   final types = <String, Set<String>>{}; // a class -> the types it extends, implements, mixes in
+  final typeFields = <String, List<(String, String)>>{}; // a class -> the instance fields it declares (name, type), in source order
   final classes = <InterfaceElement>{}; // every class, mixin and enum read, for the members that a class inherits
   /// The classes, mixins, enums and extension types declared in the files of the project itself (not of a dependency read).
   /// A dependency does not import the project, so none of its classes is a subtype of one of these: every override of a
