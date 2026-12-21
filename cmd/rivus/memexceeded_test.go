@@ -10,7 +10,7 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// The end of the run says what the memory limit did ("実行の終わりの報告"): summary.memory_peak_bytes,
+// The end of the run says what the memory limit did (the end-of-run report): summary.memory_peak_bytes,
 // memory_limit_exceeded (peak > limit) and gc_cpu_fraction. Only read; the result does not change.
 
 type memSummary struct {

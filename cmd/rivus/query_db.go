@@ -19,7 +19,7 @@ const exitNoFlowLayer = 5
 type noFlowLayerError struct{ path string }
 
 func (e *noFlowLayerError) Error() string {
-	return "この DB には流れの層がありません。構造だけで作られています。rivus index -flow -db " + e.path + " で作り直してください"
+	return "this db has no flow layer: it was written with the structure layer only. Write it again with: rivus index -flow -db " + e.path
 }
 
 // reportFromDB makes the report that a query needs out of the taint layer of a graph file: the findings and the uncertainties,
