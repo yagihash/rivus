@@ -1227,37 +1227,37 @@
     "overwrite--fmt-cond": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "overwrite--fmt-copy": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "overwrite--fn-cond": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "overwrite--len-cond": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "overwrite--local": {
@@ -1272,10 +1272,10 @@
     "overwrite--noref-cond": {
       "flow": {
         "silent_miss": 0,
-        "false_positive": 2,
+        "false_positive": 0,
         "match": 2,
         "match_caveat": 0,
-        "control_ok": 0
+        "control_ok": 2
       }
     },
     "overwrite--ref": {
