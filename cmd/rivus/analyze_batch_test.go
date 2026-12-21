@@ -57,7 +57,7 @@ func withoutClocks(t *testing.T, report []byte) map[string]any {
 		t.Fatal(err)
 	}
 	s := m["summary"].(map[string]any)
-	for _, k := range []string{"memory_peak_bytes", "live_heap_max_bytes", "gc_cpu_fraction"} {
+	for _, k := range []string{"memory_peak_bytes", "live_heap_max_bytes", "gc_cpu_fraction", "memory_phases"} {
 		delete(s, k)
 	}
 	st := m["stats"].(map[string]any)

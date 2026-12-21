@@ -33,6 +33,8 @@ type memMonitor struct {
 	mu   sync.Mutex
 	peak int64
 	live int64
+	// since is the most in use since the last takePhasePeak (the peak of one phase)
+	since int64
 
 	gc, cpu float64
 
@@ -117,6 +119,9 @@ func (m *memMonitor) sample() {
 	if n > m.peak {
 		m.peak = n
 	}
+	if n > m.since {
+		m.since = n
+	}
 	m.mu.Unlock()
 	m.stopAt.check(n)
 }
@@ -162,4 +167,16 @@ const exceedTolerance = 0.05
 // memoryExceeded says whether the peak is more than 5% above the limit. limit 0 is no limit: never.
 func memoryExceeded(peak, limit int64) bool {
 	return limit > 0 && float64(peak) > float64(limit)*(1+exceedTolerance)
+}
+
+// takePhasePeak gives the most memory in use since the last call (or the start), and starts the next phase from what is in use now.
+// The peak is of the samples (every 250 ms, and one here), so a phase shorter than that is seen at its ends only.
+func (m *memMonitor) takePhasePeak() int64 {
+	m.sample()
+	n, _, _, _ := m.read()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p := m.since
+	m.since = n
+	return p
 }

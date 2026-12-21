@@ -270,6 +270,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	mr := mon.stop()
 	rep.Summary.MemoryPeakBytes = mr.PeakBytes
 	rep.Summary.LiveHeapMaxBytes = mr.LiveHeapMaxBytes
+	rep.Summary.MemoryPhases = o.memPhases
 	if o.memLimit.Bytes > 0 {
 		exceeded := memoryExceeded(mr.PeakBytes, o.memLimit.Bytes)
 		rep.Summary.MemoryLimitExceeded = &exceeded
@@ -455,16 +456,22 @@ func (o *analyzeOpts) readCode(patterns []string, rules *model.Rules, phase func
 
 // phaseTimer returns a function that prints the time since the previous call (-verbose). The time is taken before the
 // collection that measures the heap, so that the forced collection is not in it. mon, when given, adds the peak, the largest
-// live heap and the share of the collector so far.
+// live heap and the share of the collector so far. With or without -verbose, each call also records the phase's peak memory in
+// o.memPhases (summary.memory_phases), a list that phaseTimer resets.
 func (o *analyzeOpts) phaseTimer(mon *memMonitor) func(string) {
 	last := time.Now()
+	o.memPhases = nil
 	return func(name string) {
+		if mon != nil {
+			pk := mon.takePhasePeak()
+			o.memPhases = append(o.memPhases, report.MemoryPhase{Phase: name, PeakBytes: pk})
+		}
 		if o.verbose {
 			d := time.Since(last)
 			var extra string
 			if mon != nil {
 				r := mon.snapshot()
-				extra = fmt.Sprintf(", peak %d MB, live max %d MB, gc %.3f", r.PeakBytes>>20, r.LiveHeapMaxBytes>>20, r.GCCPUFraction)
+				extra = fmt.Sprintf(", phase peak %d MB, peak %d MB, live max %d MB, gc %.3f", o.memPhases[len(o.memPhases)-1].PeakBytes>>20, r.PeakBytes>>20, r.LiveHeapMaxBytes>>20, r.GCCPUFraction)
 			}
 			// The live heap after a collection: what each phase leaves behind.
 			var m runtime.MemStats

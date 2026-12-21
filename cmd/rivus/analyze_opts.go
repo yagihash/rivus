@@ -32,6 +32,8 @@ type analyzeOpts struct {
 	kSet       bool // -k was given
 	sccCoarsen int  // -scc-coarsen
 	verbose    bool
+	// memPhases is the peak memory of each phase of the run so far (summary.memory_phases)
+	memPhases []report.MemoryPhase
 	// namesFrom is where the arguments written after "--" begin among the patterns, counted from 1 (0: there is no "--"); see takeArgs
 	namesFrom int
 	cpuProf   string

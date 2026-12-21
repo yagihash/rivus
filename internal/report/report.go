@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/26"
+const SchemaVersion = "rivus.result/27"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -175,6 +175,10 @@ type Summary struct {
 	// limit is not a necessary condition for keeping the limit (see memory_limit_exceeded, gc_cpu_fraction). Always there (also without a limit). Not the peak: with a soft limit the peak stays near the limit
 	// whatever is live. About this run on this machine.
 	LiveHeapMaxBytes int64 `json:"live_heap_max_bytes,omitempty"`
+	// MemoryPhases is the peak memory in use during each phase of the run, in the order they ran (the same measure as
+	// memory_peak_bytes, taken between the ends of the phases; a phase shorter than the 250 ms sample is seen at its ends only).
+	// About this run on this machine: not part of what the analysis finds.
+	MemoryPhases []MemoryPhase `json:"memory_phases,omitempty"`
 	// TopSymbols lists the symbols behind the uncertainties rivus can
 	// reduce itself: library calls without a model, and interface methods
 	// without a known implementation. They show where a model helps most.
@@ -441,3 +445,9 @@ const (
 	DartNewer   = "newer"   // it is newer: the language may have what this rivus was not checked against
 	DartUnknown = "unknown" // no pubspec.yaml, no sdk constraint, or one without a lower bound: nothing to compare
 )
+
+// MemoryPhase is the most memory in use during one phase of the run (Summary.MemoryPhases).
+type MemoryPhase struct {
+	Phase     string `json:"phase"`
+	PeakBytes int64  `json:"peak_bytes"`
+}

@@ -279,6 +279,7 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 	s := e.newState(fn)
 	s.spec = sp
 	s.analyze()
+	e.noteCellPaths(s)
 	if s.exceeded {
 		e.noteClockSkip(fn, s.exceededBy)
 		return nil

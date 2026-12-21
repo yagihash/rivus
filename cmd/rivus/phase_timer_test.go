@@ -23,7 +23,7 @@ func TestPhaseTimerVerboseLine(t *testing.T) {
 	os.Stderr = old
 	w.Close()
 	b, _ := io.ReadAll(r)
-	re := regexp.MustCompile(`^rivus: load +\S+  \(heap \d+ MB, peak \d+ MB, live max \d+ MB, gc \d+\.\d{3}\)\n$`)
+	re := regexp.MustCompile(`^rivus: load +\S+  \(heap \d+ MB, phase peak \d+ MB, peak \d+ MB, live max \d+ MB, gc \d+\.\d{3}\)\n$`)
 	if !re.Match(b) {
 		t.Errorf("unexpected -v line: %q", b)
 	}

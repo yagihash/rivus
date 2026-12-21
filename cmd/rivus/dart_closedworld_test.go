@@ -189,7 +189,7 @@ func canonical(t *testing.T, out []byte) []byte {
 	}
 	delete(m, "stats")
 	if s, ok := m["summary"].(map[string]any); ok {
-		for _, k := range []string{"memory_peak_bytes", "live_heap_max_bytes", "gc_cpu_fraction", "memory_limit_exceeded", "extractor"} {
+		for _, k := range []string{"memory_peak_bytes", "live_heap_max_bytes", "gc_cpu_fraction", "memory_limit_exceeded", "memory_phases", "extractor"} {
 			delete(s, k)
 		}
 	}

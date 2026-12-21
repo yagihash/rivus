@@ -62,3 +62,14 @@ func TestBranchSpecOnlyWhenAConstantPrunes(t *testing.T) {
 		t.Errorf("reanalyses: a constant that prunes %d, one that decides nothing %d; want one more for the first", pruned, kept)
 	}
 }
+
+// The cells of an analysis made with a caller's constant are counted like those of any other: the run that makes one has
+// more cells than the run that does not.
+func TestBranchSpecCellsAreCounted(t *testing.T) {
+	str := ir.Instr{Op: ir.OpConst, Dsts: []ir.LocalID{0}, Const: &ir.Const{Kind: ir.ConstString, Value: "beta"}}
+	num := ir.Instr{Op: ir.OpConst, Dsts: []ir.LocalID{0}, Const: &ir.Const{Kind: ir.ConstInt, Value: "3"}}
+	pruned, kept := branchSpecRun(t, str).Stats, branchSpecRun(t, num).Stats
+	if pruned.CellPathsTotal <= kept.CellPathsTotal {
+		t.Errorf("cell_paths_total: with the analysis of the constant %d, without %d; want more for the first", pruned.CellPathsTotal, kept.CellPathsTotal)
+	}
+}
