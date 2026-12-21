@@ -248,6 +248,9 @@ func (s *state) stepsOf(w *why) *rope {
 	if w.desc != "" && !skipStep(w.desc) {
 		rec := newRec(s.eng.funcID(w.fn), w.desc, w.pos, w.model(), w.notes())
 		rec.kind = w.kind
+		if w.desc == "return" {
+			rec.kind = stepReturn
+		}
 		out = leaf(rec)
 	} else if len(w.notes()) > 0 {
 		out = leaf(newRec(s.eng.funcID(w.fn), w.desc, w.pos, nil, w.notes()))

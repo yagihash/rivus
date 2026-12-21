@@ -28,10 +28,10 @@ func (f fakeHandedOn) Loop(loopFn, fn string, pos ir.Position, callee string) (i
 func handedOnPath(tail ...taint.Step) []taint.Step {
 	call := ir.Position{File: "a.dart", Line: 5, Offset: 50}
 	return append([]taint.Step{
-		{Func: "C", Desc: "call O", Position: ir.Position{File: "a.dart", Line: 9, Offset: 90}},
-		{Func: "O", Desc: "call I", Position: call},
+		{Func: "C", Desc: "call O", Call: "O", Position: ir.Position{File: "a.dart", Line: 9, Offset: 90}},
+		{Func: "O", Desc: "call I", Call: "I", Position: call},
 		{Func: "I", Desc: "yield"},
-		{Func: "I", Desc: "return"},
+		{Func: "I", Desc: "return", Returns: true},
 	}, tail...)
 }
 
@@ -42,7 +42,7 @@ func TestAlignHandedOnKeepsSinkOfOuter(t *testing.T) {
 	loop := ir.Position{File: "a.dart", Line: 9, Offset: 80}
 	h := fakeHandedOn{deferredAt: ir.Position{Offset: 50}, loops: map[int]ir.Position{90: loop}}
 
-	toReturn := handedOnPath(taint.Step{Func: "O", Desc: "copy"}, taint.Step{Func: "O", Desc: "return"}, taint.Step{Func: "C", Desc: "sink"})
+	toReturn := handedOnPath(taint.Step{Func: "O", Desc: "copy"}, taint.Step{Func: "O", Desc: "return", Returns: true}, taint.Step{Func: "C", Desc: "sink"})
 	out, ok := alignHandedOn(h, toReturn)
 	if !ok {
 		t.Fatal("a range that ends at outer's return was not moved")
@@ -69,7 +69,7 @@ func TestAlignHandedOnPicksLoopOfTheCall(t *testing.T) {
 	first := ir.Position{File: "a.dart", Line: 20, Offset: 200}
 	second := ir.Position{File: "a.dart", Line: 24, Offset: 240}
 	h := fakeHandedOn{deferredAt: ir.Position{Offset: 50}, loops: map[int]ir.Position{90: second, 10: first}}
-	steps := handedOnPath(taint.Step{Func: "O", Desc: "return"})
+	steps := handedOnPath(taint.Step{Func: "O", Desc: "return", Returns: true})
 	out, ok := alignHandedOn(h, steps)
 	if !ok || out[1].Position != second {
 		t.Errorf("the hop is not at the loop of its call: %v %+v", ok, out)

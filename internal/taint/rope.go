@@ -1,5 +1,7 @@
 package taint
 
+import "strings"
+
 // rope is an immutable sequence of steps with O(1) concatenation. Summaries
 // hold one path per element; copying them at every call site made the memory
 // grow with the square of the call depth. A rope shares the common parts.
@@ -30,6 +32,8 @@ const (
 	// stepCall: the hop of a caller into the callee whose summary it applies (a call that has a model or a body, not an
 	// unmodeled one)
 	stepCall
+	// stepReturn: the return of a function
+	stepReturn
 )
 
 type stepRare struct {
@@ -57,6 +61,13 @@ func (rec *stepRec) notes() []*Uncertainty {
 // step is the Step that the record stands for.
 func (rec *stepRec) step() Step {
 	st := Step{Func: rec.Func, Desc: rec.Desc, pos: rec.pos.pos(), Model: rec.Model, Notes: rec.notes(), kind: rec.kind}
+	switch rec.kind {
+	case stepCall:
+		// a hop made by applying a summary is "call <callee>"; a model's hop is "call <symbol>", which is not a function of the program
+		st.Call = strings.TrimPrefix(rec.Desc, "call ")
+	case stepReturn:
+		st.Returns = true
+	}
 	if rec.rare != nil {
 		st.Flat = rec.rare.flat.String()
 	}

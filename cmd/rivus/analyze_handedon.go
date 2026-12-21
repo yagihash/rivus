@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/yagihash/rivus/internal/graphdb"
 	"github.com/yagihash/rivus/internal/ir"
@@ -39,7 +38,7 @@ func alignHandedOnPaths(res *taint.Result, g *sg.Program, rules *model.Rules) {
 
 func hasDartCall(steps []taint.Step) bool {
 	for _, s := range steps {
-		if strings.HasPrefix(s.Desc, "call ") && graphdb.LangOf(s.Func) == ir.LangDart {
+		if s.Call != "" && graphdb.LangOf(s.Func) == ir.LangDart {
 			return true
 		}
 	}
@@ -59,8 +58,8 @@ func alignHandedOn(h handedOnLookup, steps []taint.Step) ([]taint.Step, bool) {
 	madeAt := map[int]ir.Position{}
 	for i := 0; i < len(steps); i++ {
 		s := steps[i]
-		callee, isCall := strings.CutPrefix(s.Desc, "call ")
-		if !isCall || callee == s.Func || !h.Deferred(s.Func, s.Position) {
+		callee := s.Call
+		if callee == "" || callee == s.Func || !h.Deferred(s.Func, s.Position) {
 			out = append(out, s)
 			continue
 		}
@@ -79,7 +78,7 @@ func alignHandedOn(h handedOnLookup, steps []taint.Step) ([]taint.Step, bool) {
 		consumer := ""
 		var consumerCall ir.Position
 		for p := len(out) - 1; p >= 0; p-- {
-			if out[p].Desc == "call "+s.Func && out[p].Func != s.Func {
+			if out[p].Call == s.Func && out[p].Func != s.Func {
 				consumer, consumerCall = out[p].Func, out[p].Position
 				if at, ok := madeAt[p]; ok {
 					consumerCall = at
@@ -97,7 +96,7 @@ func alignHandedOn(h handedOnLookup, steps []taint.Step) ([]taint.Step, bool) {
 		// the end of the call: the return of callee that goes back into the generator
 		j := -1
 		for k := i + 1; k+1 < len(steps); k++ {
-			if steps[k].Desc == "return" && steps[k].Func == callee && steps[k+1].Func == s.Func {
+			if steps[k].Returns && steps[k].Func == callee && steps[k+1].Func == s.Func {
 				j = k
 				break
 			}
@@ -112,7 +111,7 @@ func alignHandedOn(h handedOnLookup, steps []taint.Step) ([]taint.Step, bool) {
 		for k < len(steps) && steps[k].Func == s.Func {
 			k++
 		}
-		if k == j+1 || steps[k-1].Desc != "return" {
+		if k == j+1 || !steps[k-1].Returns {
 			out = append(out, s)
 			continue
 		}
@@ -120,6 +119,7 @@ func alignHandedOn(h handedOnLookup, steps []taint.Step) ([]taint.Step, bool) {
 		moved.Func = consumer
 		moved.Position = loop
 		moved.Snippet = ""
+		moved.Call = "" // its Desc says more than "call <callee>" now: the search for a consumer's call does not take it, as it did not
 		moved.Desc = fmt.Sprintf("%s (the body runs in this loop; yield* at %s:%d:%d)", s.Desc, s.Position.File, s.Position.Line, s.Position.Column)
 		out = append(out, moved)
 		out = append(out, steps[i+1:j+1]...)
