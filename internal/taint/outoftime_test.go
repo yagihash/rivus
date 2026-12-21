@@ -81,3 +81,53 @@ func TestAnalyzeSaysExceededWhenTheClockStoppedTheLastInstruction(t *testing.T) 
 		t.Errorf("exceeded = %v, by %d: a pass that ended on the clock was taken as a finished one", s.exceeded, s.exceededBy)
 	}
 }
+
+// A state whose clock has passed stops taking cells within clockEvery adds, so a loop that adds a great many ends at once and
+// the time past the limit stays small (the stop of one function is not left to the next look between instructions).
+func TestAddStopsOnceTheClockIsUp(t *testing.T) {
+	prog := loadIR(t, testutil.Testdata(), "./cases/inter/...")
+	rules := testutil.Rules(t)
+	e := prog.engine(prog.sites(rules), rules, DefaultOptions())
+	var fn *sg.Func
+	for _, f := range prog.sg.Funcs {
+		if len(f.Blocks) > 0 {
+			fn = f
+			break
+		}
+	}
+	if fn == nil {
+		t.Fatal("no function with a body")
+	}
+	s := e.newState(fn)
+	s.limit = time.Now().Add(-time.Second)
+	for i := 0; i < 100000; i++ {
+		s.add(Loc{Root{}, ""}, ParamElem(i, ""), nil)
+	}
+	if !s.timeUp {
+		t.Fatal("the clock was not seen to be up")
+	}
+	if s.adds > clockEvery {
+		t.Errorf("%d adds were taken after the limit, want at most %d", s.adds, clockEvery)
+	}
+}
+
+// The second analysis of a function ends by the end of the first one's time, not a whole -func-timeout of its own.
+func TestSecondAnalysisEndsByNotAfter(t *testing.T) {
+	prog := loadIR(t, testutil.Testdata(), "./cases/inter/...")
+	rules := testutil.Rules(t)
+	e := prog.engine(prog.sites(rules), rules, DefaultOptions())
+	e.Run()
+	for _, f := range prog.sg.Funcs {
+		if len(f.Blocks) == 0 {
+			continue
+		}
+		s := e.newState(f)
+		s.notAfter = time.Now().Add(-time.Second)
+		s.analyze()
+		if !s.exceeded || s.exceededBy != degFuncTimeout {
+			t.Fatalf("exceeded=%v by=%d, want a stop on the clock", s.exceeded, s.exceededBy)
+		}
+		return
+	}
+	t.Fatal("no function with a body")
+}
