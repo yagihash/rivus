@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/yagihash/rivus/internal/graphdb"
+	"github.com/yagihash/rivus/internal/model"
 )
 
 func TestPatternDir(t *testing.T) {
@@ -126,5 +127,70 @@ func TestPreHashGivesTheSameKey(t *testing.T) {
 	}
 	if (&analyzeOpts{dir: dir, lang: langGo}).startPreHash(dir, "") != nil {
 		t.Error("Go has the files it read, and is not hashed beforehand")
+	}
+}
+
+// A directory that //go:embed names is embedded whole: a file that is new in a subdirectory that did not exist is a change of
+// the key, and the check of the file made from the stored roots lists the same tree.
+func TestGoKeyListsEmbeddedTreeDeep(t *testing.T) {
+	dir := t.TempDir()
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = resolved
+	}
+	for _, f := range []string{"go.mod", "pkg/a.go", "pkg/static/a.txt", "other/b.txt"} {
+		put(t, dir, f)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "pkg/a.go"), []byte("package pkg\n\nimport \"embed\"\n\n//go:embed static\nvar FS embed.FS\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/m\n\ngo 1.22\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	keyOf := func() *keyResult {
+		o := &analyzeOpts{dir: dir, lang: langGo}
+		l, err := o.load([]string{"./pkg/..."}, true, &model.Rules{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := (&keyCtx{o: o, dir: dir, patterns: []string{"./pkg/..."}, l: l}).compute()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	base := keyOf()
+	put(t, dir, "other/new.txt")
+	if keyOf().Manifest != base.Manifest {
+		t.Error("a new file outside the embedded tree changed the key")
+	}
+	put(t, dir, "pkg/static/deep/new.txt")
+	if keyOf().Manifest == base.Manifest {
+		t.Error("a new file in a new subdirectory of an embedded directory did not change the key")
+	}
+}
+
+// The hash that was begun is given only to a file under the root it was begun for: an entry of the same name in another root is
+// hashed again.
+func TestPreHashTakesOnlyFilesUnderItsRoot(t *testing.T) {
+	root, other := t.TempDir(), t.TempDir()
+	if r, err := filepath.EvalSymlinks(root); err == nil {
+		root = r
+	}
+	if r, err := filepath.EvalSymlinks(other); err == nil {
+		other = r
+	}
+	put(t, root, "src/lib.rs")
+	put(t, other, "src/lib.rs")
+	p := &preHash{done: make(chan struct{}), root: root, recs: map[string]graphdb.FileRec{"src/lib.rs": {Path: "src/lib.rs", SHA256: "x"}}}
+	close(p.done)
+	have, rest, err := p.take([]graphdb.Entry{
+		{Path: "src/lib.rs", Abs: filepath.Join(root, "src/lib.rs"), Kind: "tree"},
+		{Path: "src/lib.rs", Abs: filepath.Join(other, "src/lib.rs"), Kind: "tree"},
+	}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(have) != 1 || len(rest) != 1 || rest[0].Abs != filepath.Join(other, "src/lib.rs") {
+		t.Errorf("have %v, rest %v", have, rest)
 	}
 }

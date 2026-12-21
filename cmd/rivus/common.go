@@ -37,6 +37,8 @@ func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 // common holds the flags shared by the commands that analyse code.
 type common struct {
 	dir string
+	// hashParsed has the load hash the Go files it parses, for the key of a graph file (set by graphIndexer)
+	hashParsed bool
 	// session shares the load of the Go packages with the other directories of a batch (nil: this one is loaded alone)
 	session *gossa.Session
 	// dirSet is whether -C was given. The IR of -ir does not come from the
@@ -328,7 +330,7 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 	if len(patterns) == 0 {
 		patterns = []string{"./..."}
 	}
-	opts := gossa.Options{Tests: c.tests, NaiveForm: true, WithLifted: withGraph, Deps: !c.noDeps && withGraph, DepDirs: c.depDirs, Session: c.session}
+	opts := gossa.Options{Tests: c.tests, NaiveForm: true, WithLifted: withGraph, Deps: !c.noDeps && withGraph, DepDirs: c.depDirs, Session: c.session, HashParsed: c.hashParsed}
 	if withGraph {
 		opts.OnLifted = goir.LiftedTable
 	}

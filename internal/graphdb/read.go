@@ -165,8 +165,10 @@ type KeyParts struct {
 	Files    []FileRec
 	Manifest string
 	Roots    []string
-	Hash     string
-	Dir      string
+	// EmbedRoots are the directories //go:embed names (none in a file written before they were recorded).
+	EmbedRoots []string
+	Hash       string
+	Dir        string
 }
 
 // KeyParts reads the parts of the source hash.
@@ -177,6 +179,11 @@ func (d *DB) KeyParts() (*KeyParts, error) {
 	}
 	if err := json.Unmarshal([]byte(d.meta["roots"]), &k.Roots); err != nil {
 		return nil, err
+	}
+	if s := d.meta["embed_roots"]; s != "" {
+		if err := json.Unmarshal([]byte(s), &k.EmbedRoots); err != nil {
+			return nil, err
+		}
 	}
 	rows, err := d.db.Query(`SELECT path, sha256, size, kind FROM files WHERE sha256 IS NOT NULL ORDER BY path`)
 	if err != nil {

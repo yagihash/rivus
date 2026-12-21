@@ -57,7 +57,9 @@ type Meta struct {
 	// directories it was listed from.
 	Manifest string
 	Roots    []string
-	Revision string
+	// EmbedRoots are the directories that //go:embed names, whose whole tree the manifest lists.
+	EmbedRoots []string
+	Revision   string
 	// Unread is what was in the run of this build and was not read (nil: not recorded). Not in the key: it is
 	// made of what the load said, and the key already holds the sources and the flags.
 	Unread *Unread
@@ -747,6 +749,7 @@ func writeMeta(tx *sql.Tx, in *Input, c *Counts, w *writer) error {
 		{"key_config", js(m.KeyConfig)},
 		{"manifest", m.Manifest},
 		{"roots", js(m.Roots)},
+		{"embed_roots", js(m.EmbedRoots)},
 		{"revision", m.Revision},
 		{"layers", js(layers)},
 	}
