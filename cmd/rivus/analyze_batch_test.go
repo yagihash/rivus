@@ -61,7 +61,7 @@ func withoutClocks(t *testing.T, report []byte) map[string]any {
 		delete(s, k)
 	}
 	st := m["stats"].(map[string]any)
-	for _, k := range []string{"duration_ms", "own_spent_ms"} {
+	for _, k := range clockKeys {
 		delete(st, k)
 	}
 	return m
