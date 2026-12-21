@@ -37,7 +37,7 @@ type analyzeOpts struct {
 	passStatsSort string
 	traceElement  string
 	// lockLangs are the languages whose extractor ran in this run (Dart, Rust): their lock file, in -C, says the versions
-	// (unverifiedFromLocks). Set by loadLangs, so a run from -ir or -index has none.
+	// (unverifiedFromLocks). Set by loadLangs, so a run from -ir has none.
 	lockLangs []string
 	// rustIsolation is how the Rust project was read (set when it was); it goes to the summary
 	rustIsolation *report.Isolation

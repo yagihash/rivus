@@ -58,7 +58,7 @@ func dartVersionWarning(d *report.DartVersion) string {
 	return fmt.Sprintf("rivus: WARNING: the Dart package says sdk %s (Dart %s or newer), newer than Dart %s that this rivus was verified with: the language may have what rivus was not checked against, and the result may be incomplete (summary.dart_version)", d.Target, d.Minimum, d.Verified)
 }
 
-// readDart says whether the Dart extractor ran in this run (a run from -ir or -index has no project to read the pubspec.yaml of).
+// readDart says whether the Dart extractor ran in this run (a run from -ir has no project to read the pubspec.yaml of).
 func (o *analyzeOpts) readDart() bool {
 	for _, l := range o.lockLangs {
 		if l == langDart {
