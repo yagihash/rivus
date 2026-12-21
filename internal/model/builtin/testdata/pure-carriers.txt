@@ -45,6 +45,7 @@
 (*runtime.Func).Name  # the name of a function of this program
 (*text/template.Template).Option  # sets options of t
 (context.Context).Done  # a handle or a value of the runtime or the network: not the text of an argument
+(go/token.Token).String  # numbers only (numeric_flows): the name of a token of a fixed set, or token(N)
 (io/fs.FileInfo).ModTime  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
 (io/fs.FileMode).String  # numbers only: a time, a duration, a file mode or a formatted number holds digits and names of a fixed set, not text of an argument
 (net/http.File).Readdir  # a handle or a value of the runtime or the network: not the text of an argument
@@ -86,7 +87,10 @@ flag.String  # the deployment's value (an environment variable or a flag): set b
 flag.Args  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
 flag.Float64  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
 flag.Uint  # the deployment's value (an environment variable or a flag): set by whoever runs the program; the name and the default given are not returned in it
+go/constant.MakeBool  # numbers only (numeric_flows): a constant.Value holding a bool
+go/constant.MakeInt64  # numbers only (numeric_flows): a constant.Value holding an int64
 go/token.NewFileSet  # a file set: empty
+hash/crc32.MakeTable  # numbers only (numeric_flows): a table of numbers computed from the polynomial
 hash/fnv.New128  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
 hash/fnv.New32  # a key, a cipher or a hash state: its contents are not read back as the text of an argument
 hash/fnv.New32a  # a key, a cipher or a hash state: its contents are not read back as the text of an argument

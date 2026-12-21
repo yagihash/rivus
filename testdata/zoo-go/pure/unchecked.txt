@@ -183,6 +183,7 @@
 (*sync/atomic.Int64).Add  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*sync/atomic.Int64).Load  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*sync/atomic.Int64).Store  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(*sync/atomic.Int64).Swap  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (*text/template.Template).Option  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*time.Ticker).Stop  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*time.Timer).Reset  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
@@ -192,9 +193,12 @@
 (crypto/cipher.AEAD).NonceSize  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (crypto/cipher.AEAD).Overhead  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (encoding/binary.bigEndian).Uint32  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
+(encoding/binary.littleEndian).PutUint32  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+(encoding/binary.littleEndian).Uint32  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (go/ast.Node).End  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (go/ast.Node).Pos  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (go/token.Pos).IsValid  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(go/token.Token).String  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (hash.Hash).Reset  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (hash.Hash).Size  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (io.Closer).Close  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -242,7 +246,9 @@
 (reflect.Type).PkgPath  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (reflect.Type).String  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (reflect.Value).Type  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(runtime/metrics.Value).Float64  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (runtime/metrics.Value).Kind  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+(runtime/metrics.Value).Uint64  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (sync.Locker).Lock  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (sync.Locker).Unlock  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 (syscall.Signal).String  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
@@ -310,6 +316,8 @@ crypto/x509.NewCertPool  # no string or bytes argument (a number, a bool, a hand
 database/sql.Drivers  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 database/sql.Open  # a string or bytes argument, not called: it acts on a process, a file, the network or the clock, or needs a value the harness cannot make from the marker
 database/sql/driver.IsValue  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+encoding/binary.Uvarint  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+encoding/binary.Varint  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 encoding/hex.DecodedLen  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 encoding/hex.EncodedLen  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 errors.Is  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -330,12 +338,16 @@ go/ast.Inspect  # no string or bytes argument (a number, a bool, a handle, a loc
 go/ast.Print  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 go/constant.BoolVal  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 go/constant.Compare  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+go/constant.Int64Val  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+go/constant.MakeBool  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
+go/constant.MakeInt64  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 go/printer.Fprint  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 go/token.NewFileSet  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 go/types.Identical  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 go/types.Implements  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 go/types.IsInterface  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 hash/crc32.Checksum  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+hash/crc32.MakeTable  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 hash/fnv.New128  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 hash/fnv.New32  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
 hash/fnv.New32a  # no string or bytes argument (a number, a bool, a handle, a lock, nothing): the marker cannot be passed
@@ -499,6 +511,8 @@ unicode.IsNumber  # the result does not carry an argument (see the rationale of 
 unicode.IsOneOf  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 unicode.IsPrint  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 unicode.IsSpace  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+unicode/utf8.DecodeLastRuneInString  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
+unicode/utf8.DecodeRune  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 unicode/utf8.RuneStart  # the result does not carry an argument (see the rationale of the row); the harness does not call it with a marker
 (*github.com/go-playground/validator.InvalidValidationError).Error  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).RegisterAlias  # validator: the zoo has no skeleton of it; no test calls it
