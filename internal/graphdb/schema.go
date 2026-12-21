@@ -472,7 +472,7 @@ CREATE TABLE uncertainty_scc_packages (
 ) WITHOUT ROWID;
 
 -- the sink rules of the analysis that wrote the file: a symbol that a rule makes a sink, and the category of the rule. A rule that
--- matches no call has its row too, so that a query of the file can tell that the symbol already has a rule (query_notes.go)
+-- matches no call has its row too, so that a query of the file can tell that the symbol already has a rule (SinkRuleCategories in sink_rules.go; query -db makes the note from it)
 CREATE TABLE sink_rules (
 	symbol   TEXT NOT NULL,
 	category TEXT NOT NULL,
