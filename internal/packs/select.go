@@ -77,8 +77,9 @@ type Summary struct {
 	Loaded []Loaded `json:"loaded,omitempty"`
 	// Excluded are the packs that the project's dependencies would have loaded and that -rules-exclude left out (`lang/name`).
 	Excluded []string `json:"excluded,omitempty"`
-	// DepsUnread are the manifests and lock files that were there and could not be read, or that cannot say the versions. The packs of
-	// that language may be missing, or loaded without knowing whether the version is one that was checked.
+	// DepsUnread are the manifests and lock files that were there and could not be read, or that cannot say the versions (`file`), and
+	// the modules of a loaded pack that go.work replaces (`module`: the version of the build may not be the code that is read). The
+	// packs of that language may be missing, or loaded without knowing whether the version is one that was checked.
 	DepsUnread []Unread `json:"deps_unread,omitempty"`
 	// NotLoaded are the packs that were not loaded although the project names their library (the manifest selection of before would
 	// have loaded them), and why. Not every pack: a pack of a library the project does not name is not listed.
@@ -342,7 +343,7 @@ func replacedOf(p *Pack, m *Manifest) []Unread {
 	for _, mod := range m.Replaced {
 		for _, want := range p.Pack.Dependencies {
 			if model.MatchMajor(want, mod) {
-				out = append(out, Unread{Lang: model.LangGo, File: printable(mod), Reason: reasonReplaced})
+				out = append(out, Unread{Lang: model.LangGo, Module: printable(mod), Reason: reasonReplaced})
 				break
 			}
 		}
