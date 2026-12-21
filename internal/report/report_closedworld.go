@@ -36,13 +36,14 @@ type ClosedWorld struct {
 }
 
 // ClosedWorldOf builds the note. calls and doubted are the counts of the reader (ir.Program.ClosedWorldCalls and
-// ClosedWorldDoubted); noDeps and replaced (the packages of -body-replaced and of the rule files) are what the run was told.
+// ClosedWorldDoubted); noDeps and replaced (the packages of -body-replaced and of the rule files) are what the run was told, and
+// depsNotRead how many dependencies were left out because -read-dep does not name them.
 // Deterministic: the numbers and the names it reads are those of the input and the flags. Nil when calls is 0.
-func ClosedWorldOf(calls, doubted int, errs []ir.LoadError, ts *ir.TestsSkipped, noDeps bool, replaced int) *ClosedWorld {
+func ClosedWorldOf(calls, doubted int, errs []ir.LoadError, ts *ir.TestsSkipped, noDeps bool, replaced, depsNotRead int) *ClosedWorld {
 	if calls == 0 {
 		return nil
 	}
-	c := &ClosedWorld{Calls: calls, CallsWithEvidence: doubted, DependenciesNotRead: noDeps, BodyReplacedPackages: replaced}
+	c := &ClosedWorld{Calls: calls, CallsWithEvidence: doubted, DependenciesNotRead: noDeps || depsNotRead > 0, BodyReplacedPackages: replaced}
 	if ts != nil {
 		c.TestFilesNotRead = ts.Files
 		c.SkippedDirs = ts.SkippedDirs
@@ -98,6 +99,9 @@ func ClosedWorldOf(calls, doubted int, errs []ir.LoadError, ts *ir.TestsSkipped,
 	}
 	if noDeps {
 		not = append(not, "the dependencies (-no-deps)")
+	}
+	if depsNotRead > 0 {
+		not = append(not, fmt.Sprintf("%d dependencies that -read-dep does not name (summary.dependencies_not_read)", depsNotRead))
 	}
 	if replaced > 0 {
 		not = append(not, fmt.Sprintf("%d packages whose body is replaced by a model", replaced))

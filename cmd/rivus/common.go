@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -59,6 +60,9 @@ type common struct {
 	tests     bool
 	// noDeps leaves out the source of the dependencies (the default reads it, the standard library excepted).
 	noDeps bool
+	// readDep and readAllDeps say which Dart dependencies are read (readdep.go).
+	readDep     multiFlag
+	readAllDeps bool
 	// deterministic leaves out the rules decided by an LLM.
 	deterministic bool
 	// allowDepsUnder: directories outside the project from which the Dart extractor may read dependencies.
@@ -104,6 +108,8 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.BoolVar(&c.noProject, "no-project-rules", false, "do not load the rules found in <dir>/.rivus/rules/*.yaml")
 	fs.BoolVar(&c.tests, "tests", false, "also read what the build does not ship: tests (Go: _test.go files; Dart: test/ and the dependencies declared for development only; Rust: tests, examples, benches and [dev-dependencies])")
 	fs.BoolVar(&c.noDeps, "no-deps", false, "do not read the source of the dependencies (which is done by default, the standard library's packages excepted: of it only the generic instantiations (slices.Clone, say) and the methods that are needed (called, or of a runtime type) are analysed, see -dep-depth; so that calls into them are followed instead of guessed): lighter (about a sixth of the memory), and every call into a dependency is a guess. Dart: the packages that the code imports (package:) are not read. Rust: only the workspace members are read, and a call into a dependency is an unmodeled_library_call. Go: what is read is what the patterns name: a package that the patterns do not name is not read even when it is in the same module (only its types, from export data), and nor is a generic function of a dependency that the patterns do not name; a call into one has no body and is an unmodeled_library_call. To see the whole module, name ./... or leave -no-deps out")
+	fs.Var(&c.readDep, "read-dep", "package:NAME: Dart: of the dependencies, read the source of the named ones only (repeatable). What a named one imports is not read unless it is named too. The code of the project is read as always, the packages under -allow-deps-under included. A call into a dependency that is not read is an unmodeled_library_call when no model has a row for it; summary.dependencies_not_read lists them. A name that the package_config.json of the project does not have is an error; -body-replaced wins over it")
+	fs.BoolVar(&c.readAllDeps, "read-deps", false, "Dart: read the source of every dependency (this is what is done without the flag; it cannot be given with -read-dep or -no-deps)")
 	fs.Var(&c.allowDepsUnder, "allow-deps-under", "Dart: a directory outside the project whose packages may be read as dependencies (repeatable). The package_config.json of the project says where its dependencies are, and it is not trusted: only the project, the pub cache and the SDKs are read without being asked (a monorepo's sibling packages need this)")
 	fs.Var(&c.depDirs, "dep-dir", "Go: a directory (relative to -C, or absolute) whose packages are read as dependencies (repeatable): their sources and sinks are not listed. Without it, the packages of the main module, of go.work and of a module that a replace points to by a directory are the project (a third-party copy that is put in place by a replace is the case for it). It is in summary.dep_dirs")
 	fs.BoolVar(&c.deterministic, "deterministic-only", false, "ignore the rules decided by an LLM (origin: llm)")
@@ -111,11 +117,14 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.IntVar(&c.depLimit, "dep-depth", 0, "Go: do not read the body of a dependency that is N imports or more away from the project (the packages of the main module are at 0, what they import at 1); the models stand for them, as with -body-replaced, and a call into them is the model's row or unmodeled_library_call. A big dependency tree is read in seconds, with less memory, and the paths that go deeper than N are not followed. 0 (the default) reads every body. The standard library is not read as packages, so it is not counted here: only the generic functions it instantiates and the methods of its types (the wrappers included), whose bodies go/ssa builds from the source, are in the analysis; every other function of it is the model's row (the built-in std rows). What was left out is in summary.body_replaced_packages")
 	fs.BoolVar(&c.dropAfterRead, "drop-after-read", false, "read the packages that are declared as the extractors do without the declaration, and leave their functions out of the program afterwards (the result is the same as when the extractor does not read them; it takes more time and memory; to compare the two) (development)")
 	fs.BoolVar(&c.readDeclared, "read-declared-bodies", false, "read the body of the packages that the rule files and -body-replaced declare, as if there were no declaration: to compare the result with the one that leaves them out (summary.body_replaced_ignored says how many were left out)")
-	usual(fs, "C", "rules", "rules-exclude", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "allow-deps-under", "dep-dir", "deterministic-only", "body-replaced", "dep-depth", "read-declared-bodies")
+	usual(fs, "C", "rules", "rules-exclude", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "read-dep", "read-deps", "allow-deps-under", "dep-dir", "deterministic-only", "body-replaced", "dep-depth", "read-declared-bodies")
 	diagnostic(fs, "drop-after-read")
 	stop := "stops a function that is on by default"
 	for _, n := range []string{"no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "no-deps", "deterministic-only"} {
 		describe(fs, n, flagInfo{Not: stop})
+	}
+	for _, n := range []string{"read-dep", "read-deps"} {
+		describe(fs, n, flagInfo{Not: "the range of the analysis: which dependencies are read"})
 	}
 	describe(fs, "tests", flagInfo{Not: "the range of the analysis"})
 	describe(fs, "body-replaced", flagInfo{Not: "a way to try: the declaration is decided by package in the rule files"})
@@ -457,6 +466,13 @@ func (r subtypeResolver) CallsFunction(symbol string) bool { return ir.CallsFunc
 
 // testsSkipped is what was left out because the build does not ship it: the _test.go files, and what an
 // extractor said it did not read. Nil when nothing was.
+// depsNotRead are the dependencies that the extractors left out (ir.Program.DepsNotRead), once each and in order.
+func (l *loaded) depsNotRead() []string {
+	out := slices.Clone(l.ir.DepsNotRead)
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 func (l *loaded) testsSkipped() *ir.TestsSkipped {
 	var t *ir.TestsSkipped
 	if l.ir != nil {

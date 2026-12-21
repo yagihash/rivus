@@ -194,6 +194,12 @@ func (o *analyzeOpts) flagValues(patterns []string) map[string]string {
 	}
 	// always written: the default is on, and a file made without it (or by a version before the default) must not be read as made with it
 	m["char-taint"] = fmt.Sprint(o.charTaintOn(o.knownLangs()))
+	if len(o.readDep) > 0 {
+		m["read-dep"] = strings.Join(o.readDepNames(), "\n")
+	}
+	if o.readAllDeps {
+		m["read-deps"] = "true"
+	}
 	if len(o.bodyReplaced) > 0 {
 		m["body-replaced"] = strings.Join(sortedUnique(o.bodyReplaced), "\n")
 	}

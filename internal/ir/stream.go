@@ -43,6 +43,7 @@ type record struct {
 	CallerMarks  bool          `json:"caller_marks,omitempty"`
 	BodyNotRead  *BodyNotRead  `json:"body_not_read,omitempty"`
 	FnSkipped    *FnSkipped    `json:"fn_skipped,omitempty"`
+	DepNotRead   string        `json:"dep_not_read,omitempty"`
 	FuncType     *FuncType     `json:"func_type,omitempty"`
 }
 
@@ -60,6 +61,7 @@ const (
 	recMarks   = "caller_marks"
 	recNoBody  = "body_not_read"
 	recSkipped = "fn_skipped"
+	recNoDep   = "dep_not_read"
 	recFnType  = "func_type"
 )
 
@@ -126,6 +128,11 @@ func Write(w io.Writer, p *Program) error {
 	}
 	for i := range p.BodiesNotRead {
 		if err := enc.Encode(record{Kind: recNoBody, BodyNotRead: &p.BodiesNotRead[i]}); err != nil {
+			return err
+		}
+	}
+	for _, d := range p.DepsNotRead {
+		if err := enc.Encode(record{Kind: recNoDep, DepNotRead: d}); err != nil {
 			return err
 		}
 	}
@@ -269,6 +276,8 @@ func decodeFuncs(r io.Reader, fn func(*Func) error) (*Program, error) {
 			p.TestsSkipped = p.TestsSkipped.Add(rec.TestsSkipped)
 		case rec.Kind == recNoBody && rec.BodyNotRead != nil:
 			p.BodiesNotRead = append(p.BodiesNotRead, *rec.BodyNotRead)
+		case rec.Kind == recNoDep && rec.DepNotRead != "":
+			p.DepsNotRead = append(p.DepsNotRead, rec.DepNotRead)
 		case rec.Kind == recSkipped && rec.FnSkipped != nil:
 			p.FnSkipped = append(p.FnSkipped, *rec.FnSkipped)
 		case rec.Kind == recFnType && rec.FuncType != nil:
