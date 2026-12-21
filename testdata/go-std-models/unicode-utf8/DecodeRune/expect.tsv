@@ -1,0 +1,5 @@
+# target	unicode/utf8.DecodeRune
+# model	unicode-utf8
+# variant	nomodel	model
+ctrl	0	0
+# the result is a number: not followed by default, with or without the model; under -numeric-taint the row carries it (std_extra_numeric_test.go).
