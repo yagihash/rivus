@@ -5,6 +5,9 @@ source "$(dirname "$0")/../ci/lib.sh"
 t=$(mktemp -d "$TMP_DIR/from-ci-test.XXXXXX")
 trap 'rm -rf "$t"' EXIT
 mkdir -p "$t/a/bench-flow-go" "$t/a/bench-flow-default-go-rows" "$t/a/bench-combos-go-arg" "$t/b"
+# the programs' precision and recall are the first thing from-ci.sh reads, so every fake run holds them
+mkdir -p "$t/a/bench-programs-go" "$t/c/bench-programs-go"
+printf '### Metrics\n\n| language | group | precision | recall |\n| --- | --- | ---: | ---: |\n| go | total | 1/1 (100.0%%) | 1/1 (100.0%%) |\n' | tee "$t/a/bench-programs-go/summary.md" >"$t/c/bench-programs-go/summary.md"
 # a run without combos (a pull request that does not change them) is told so
 mkdir -p "$t/c/bench-flow-go" "$t/c/bench-flow-default-go-rows"
 mkdir -p "$t/base/flow"
