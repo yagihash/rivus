@@ -38,6 +38,8 @@ mk fine 150000 4000;   want 0 "no base" "no base: only the limit" $S "$d/fine.js
 want 1 "is over the limit" "the limit is not approvable" PR_NUMBER=7 SELF_MAX_PER_FUNC=20 $S "$d/appr.json" "$d/base.json"
 # no base: the first line of the report is the notice, and it does not fail
 out=$($S "$d/fine.json" "$d/missing.json"); [ "$(head -1 <<<"$out")" = "> **⚠ no base: the ratio (+5% / +15%) was not judged. Only the limit was.**" ] || die "no base: not on top: $out"; n=$((n + 1))
+# the report, with the ratio, is kept beside the stats (the artifact holds it for from-ci.sh)
+$S "$d/warn.json" "$d/base.json" >/dev/null; grep -qF '| summary_elems | 108000 | 100000 | 8.0% |' "$d/self-check.md" || die "the report is not beside the stats"; n=$((n + 1))
 # the note of a base taken from an earlier run is in the report
 want 0 "run 9 (commit abc)" "the note of the base" SELF_BASE_NOTE="run 9 (commit abc)" $S "$d/same.json" "$d/base.json"
 
