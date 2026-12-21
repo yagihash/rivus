@@ -52,7 +52,7 @@ root_sed="s/$(printf '%s' "$root" | sed 's/[][\.*^$/]/\\&/g')/<root>/g"
 norm='
   def drop_volatile:
     del(.target.revision, .summary.go_version, .summary.gc_cpu_fraction, .summary.live_heap_max_bytes,
-        .summary.memory_peak_bytes, .summary.memory_limit_bytes, .summary.memory_limit_source, .summary.memory_limit_exceeded)
+        .summary.memory_peak_bytes, .summary.memory_limit_bytes, .summary.memory_limit_source, .summary.memory_limit_exceeded, .summary.memory_phases)
     | if .stats then .stats |= (del(.packages_top, .slowest_funcs) | walk(if type == "object" then with_entries(select(.key | test("_ms$") | not)) else . end)) else . end;
   drop_volatile'
 

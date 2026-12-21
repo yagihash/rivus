@@ -26,7 +26,7 @@ import (
 // resolve` reads as "the path changed").
 //
 // What does not need to be the same is the time: duration_ms, dep_spent_ms, own_spent_ms, and the memory the run used
-// (summary.memory_peak_bytes, memory_limit_exceeded, gc_cpu_fraction, live_heap_max_bytes).
+// (summary.memory_peak_bytes, memory_limit_exceeded, gc_cpu_fraction, live_heap_max_bytes, memory_phases).
 
 // stable returns the report without the fields that are a clock.
 func stable(t *testing.T, out []byte) []byte {
