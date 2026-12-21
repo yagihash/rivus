@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks scripts/ci/bench-deps.sh with a stub of rivus and of `go mod download`: a count above the record fails, one at it or below it passes, exit 4 is read, any other exit fails,
+# Checks scripts/ci/bench-deps.sh with a stub of rivus and of `go mod download`: a count of validator above the record fails (gin's is only recorded), one at it or below it passes, exit 4 is read, any other exit fails,
 # and the same run twice gives the same summary. Usage: scripts/ci/bench-deps_test.sh
 source "$(dirname "$0")/lib.sh"
 t=$(mktemp -d "$TMP_DIR/bench-deps-test.XXXXXX")
@@ -25,8 +25,11 @@ run env STUB_GIN="4 5 0" || die "the second run failed"
 cmp -s "$t/first.md" "$t/out/summary.md" || die "the second run gave another summary"
 run env STUB_GIN="4 3 0" || die "a run below the record failed"
 grep -q 'better than the record' "$t/out/summary.md" || die "a count below the record was not said"
-run env STUB_GIN="4 6 0" && die "a budget_exhausted above the record passed"
+run env STUB_GIN="4 6 0" || die "gin above the record failed the job (it is record only)"
+grep -q 'record only' "$t/out/summary.md" || die "gin being record only is not in the summary"
+grep -q '^| gin | 4 | 6 | 0 |' "$t/out/summary.md" || die "gin's numbers are not recorded"
 run env STUB_VALIDATOR="0 0 1" && die "a func_timeouts above the record passed"
+run env STUB_VALIDATOR="0 1 0" && die "a budget_exhausted above the record passed"
 grep -q 'FAIL' "$t/out/summary.md" || die "the failure is not in the summary"
 run env STUB_VALIDATOR="1 0 0" && die "an exit 1 passed"
 run env STUB_GIN="4 5 0" BENCH_DEPS_BASELINE=$t/none.json && die "a missing record passed"
