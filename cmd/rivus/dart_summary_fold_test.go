@@ -1,0 +1,76 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+)
+
+// A function that copies every field of its argument to the same field of its result has a summary that may be folded
+// into one output (testdata/dart/cases/summaryfold, the real Dart extractor); one that copies some of the fields or moves
+// one is not. A value in one field reaches that field of the result and no other, folded or not.
+func TestDartSummaryFold(t *testing.T) {
+	t.Parallel()
+	dart := os.Getenv("RIVUS_DART")
+	if dart == "" {
+		skipOrFail(t, "RIVUS_DART")
+	}
+	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "dart", "cases", "summaryfold"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	extractor, err := filepath.Abs(filepath.Join("..", "..", "extractor", "dart"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	words := strings.Fields(dart)
+	if _, err := os.Stat(filepath.Join(dir, ".dart_tool", "package_config.json")); err != nil {
+		get := exec.Command(words[0], append(append([]string{}, words[1:]...), "pub", "get", "--offline")...)
+		get.Dir = dir
+		if out, err := get.CombinedOutput(); err != nil {
+			t.Fatalf("pub get: %v\n%s", err, out)
+		}
+	}
+	rules := filepath.Join(t.TempDir(), "rules.yaml")
+	if err := os.WriteFile(rules, []byte(`ruleset: t/summaryfold@1
+sources:
+  - symbol: package:summaryfold/main.dart#source
+    labels: [user_input]
+sinks:
+  - symbol: package:summaryfold/main.dart#sink
+    args: [0]
+    category: cmd
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(binary, "analyze", "-rules", rules, "./...")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "RIVUS_DART_EXTRACTOR="+dart+" run "+filepath.Join(extractor, "bin", "rivus_dart.dart"))
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("analyze: %v", err)
+	}
+	var r struct {
+		Findings []struct {
+			Sink struct{ Func string } `json:"sink"`
+		} `json:"findings"`
+	}
+	if err := json.Unmarshal(out, &r); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range r.Findings {
+		if i := strings.LastIndex(f.Sink.Func, "#"); i >= 0 {
+			got = append(got, f.Sink.Func[i+1:])
+		}
+	}
+	sort.Strings(got)
+	want := []string{"chainAFound", "copyAFound", "movedBFound", "partialAFound"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("findings from %v, want %v", got, want)
+	}
+}
