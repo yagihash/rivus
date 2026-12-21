@@ -67,3 +67,36 @@ func TestRunsOperandRows(t *testing.T) {
 		}
 	}
 }
+
+// The Rust kinds name the impl they ask for and the methods that run them; the built-in model has the rows that graphdb reads.
+func TestRunsRustRows(t *testing.T) {
+	ok := "ruleset: t@1\nruns:\n" +
+		"  - {symbol: std::mem::drop, runs: type_impl, trait: std::ops::Drop, method: drop}\n" +
+		"  - {symbol: std::ops::FromResidual, runs: converts_error, methods: [from_residual], trait: std::convert::From, method: from}\n" +
+		"  - {symbol: std::iter::Iterator, runs: held_closures, methods: [count]}\n" +
+		"  - {symbol: std::iter::Iterator, runs: given_closures, methods: [fold]}\n"
+	rs, err := parseSet(t, ok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows := Merge(rs).RunsRustRows(); len(rows) != 4 || rows[0].Symbol != "std::mem::drop" || rows[3].Runs != RunsGivenClosures {
+		t.Errorf("rows = %+v", rows)
+	}
+	var none *Rules
+	if len(none.RunsRustRows()) != 0 {
+		t.Error("no rules have rows")
+	}
+	for _, c := range []struct{ name, row, want string }{
+		{"type_impl without trait", "{symbol: a::f, runs: type_impl, method: m}", "needs trait and method"},
+		{"type_impl with methods", "{symbol: a::f, runs: type_impl, trait: T, method: m, methods: [x]}", "takes no methods"},
+		{"held_closures without methods", "{symbol: a::T, runs: held_closures}", "needs methods"},
+		{"held_closures with trait", "{symbol: a::T, runs: held_closures, methods: [x], trait: T}", "takes no trait or method"},
+		{"given_closures with at", "{symbol: a::T, runs: given_closures, methods: [x], at: arg0}", "takes no at or format"},
+		{"receiver with method", "{symbol: a#B.c, runs: receiver, method: m}", "takes no trait or method"},
+	} {
+		_, err := parseSet(t, "ruleset: t@1\nruns:\n  - "+c.row+"\n")
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want %q", c.name, err, c.want)
+		}
+	}
+}

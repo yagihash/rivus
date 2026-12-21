@@ -120,6 +120,18 @@ const (
 	RunsChain = "chain"
 	// RunsMethods says the function asks the interface value at RunsRow.At the methods of RunsRow.Methods.
 	RunsMethods = "methods"
+	// RunsTypeImpl (Rust) says that the call of the generic function `symbol::<T>` runs `<T as RunsRow.Trait>::RunsRow.Method` of the
+	// program: std::mem::drop::<T> ends the life of its value, which runs `<T as Drop>::drop`.
+	RunsTypeImpl = "type_impl"
+	// RunsConvertsError (Rust) says that a call of a method of the trait `symbol` (`FromResidual`, which `?` calls) converts the error with
+	// `<E as RunsRow.Trait>::RunsRow.Method` of the program. Methods are the methods of the trait that convert.
+	RunsConvertsError = "converts_error"
+	// RunsHeldClosures (Rust) says that a call of a method of the trait `symbol` named in RunsRow.Methods runs the closures that the
+	// iterator it is called on holds in its type (the adapters `map` and `filter` only hold them).
+	RunsHeldClosures = "held_closures"
+	// RunsGivenClosures (Rust) says that a call of a method of the trait `symbol` named in RunsRow.Methods runs the closure that the call
+	// itself is given (`fold::<B, {closure@..}>`).
+	RunsGivenClosures = "given_closures"
 )
 
 // RunsRow says that a library function (one with no body in the project) runs code of the program that its operand is
@@ -139,6 +151,9 @@ type RunsRow struct {
 	Format string `yaml:"format"`
 	// Methods are the methods that a `chain` or `methods` function asks.
 	Methods []string `yaml:"methods"`
+	// Trait and Method are the impl that a Rust row (type_impl, converts_error) asks for: `<T as Trait>::Method`.
+	Trait  string `yaml:"trait"`
+	Method string `yaml:"method"`
 }
 
 // Flow moves taint between two positions of a call.

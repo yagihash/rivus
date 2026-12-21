@@ -1,106 +1,34 @@
 package graphdb
 
 import (
-	"strings"
-
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// The calls of a function of std without a body, whose body calls code of the program, are told by the types in the name of the callee
-// (`<Result<T, E> as FromResidual<..>>::from_residual`, `std::mem::drop::<T>`): the call names the instance, and the impl that std's code
-// reaches is looked for by the same name. Each of rust*Implicit* functions answers for one kind of call, and says ok only when the call is of
-// its kind.
-
-// rustCallOf gives the name of the function that a call of Rust code names and the program it is in, or false for anything else.
-func rustCallOf(in *sg.Instr) (id string, prog *sg.Program, ok bool) {
-	c := in.Callee
-	if c == nil || c.Kind != ir.CalleeStatic || in.StaticID == "" || in.Block == nil || in.Block.Func == nil || in.Block.Func.Prog == nil {
-		return "", nil, false
-	}
-	id = string(in.StaticID)
-	if LangOf(id) != ir.LangRust {
-		return "", nil, false
-	}
-	return id, in.Block.Func.Prog, true
-}
-
-// rustImplMethod gives the method `<typ as trait>::method` of the program when it has a body. When it is not there but an impl of the same type
-// with its parameters is (`<W<T> as From<T>>::from` for `<W<i64> as From<i64>>`), which instance runs is not known here: the call says that it
-// may reach more (unknown) and names none, as rustDefaultMethod does. ok is false when the program has neither.
-func rustImplMethod(prog *sg.Program, typ, trait, method string) (ids []ir.FuncID, unknown, ok bool) {
-	want := "<" + typ + " as " + trait + ">::" + method
-	if f := prog.ByID[want]; f != nil && len(f.Blocks) > 0 {
-		return []ir.FuncID{ir.FuncID(want)}, false, true
-	}
-	head := typeHead(typ)
-	for k, f := range prog.ByID {
-		if len(f.Blocks) == 0 || !strings.HasPrefix(k, "<"+head+"<") || !strings.HasSuffix(k, ">::"+method) {
-			continue
+// rustStdImplicit gives what the call of a Rust function of std without a body calls in the code of the program. Which functions of std
+// do is the rows of runs of the models (rust-std.yaml); the impl they reach, or that they may reach more, is derived from the names in sg
+// (sg.RustTypeImplRun and the like). The rows are asked in their order, and the first one that the call is of answers.
+func rustStdImplicit(rules *model.Rules, in *sg.Instr) (ids []ir.FuncID, unknown, ok bool) {
+	for _, row := range rules.RunsRustRows() {
+		switch row.Runs {
+		case model.RunsTypeImpl:
+			ids, unknown, ok = sg.RustTypeImplRun(in, row.Symbol, row.Trait, row.Method)
+		case model.RunsConvertsError:
+			// the trait that converts is the row's, the trait of the call is the symbol's, and its method the one the row names
+			for _, m := range row.Methods {
+				if ids, unknown, ok = sg.RustErrorConversionRun(in, row.Symbol, m, row.Trait, row.Method); ok {
+					break
+				}
+			}
+		case model.RunsHeldClosures:
+			ids, unknown, ok = sg.RustClosureRun(in, row.Symbol, row.Methods, false)
+		case model.RunsGivenClosures:
+			ids, unknown, ok = sg.RustClosureRun(in, row.Symbol, row.Methods, true)
 		}
-		if strings.Contains(k, " as "+typeHead(trait)+"<") || strings.Contains(k, " as "+trait+">") {
-			return nil, true, true
+		if ok {
+			return ids, unknown, true
 		}
 	}
 	return nil, false, false
 }
-
-// typeHead is the path of a type without its generic arguments (`a::W<T>` is `a::W`).
-func typeHead(t string) string {
-	if i := strings.IndexByte(t, '<'); i >= 0 {
-		return t[:i]
-	}
-	return t
-}
-
-// typeArgs are the generic arguments of a type written `Head<A, B>`, split at the commas that are not inside brackets. Nothing for a type with none.
-func typeArgs(t string) []string {
-	i := strings.IndexByte(t, '<')
-	if i < 0 || !strings.HasSuffix(t, ">") {
-		return nil
-	}
-	s := t[i+1 : len(t)-1]
-	var out []string
-	depth, start := 0, 0
-	for j := 0; j < len(s); j++ {
-		switch s[j] {
-		case '<', '(', '[':
-			depth++
-		case '>', ')', ']':
-			depth--
-		case ',':
-			if depth == 0 {
-				out = append(out, strings.TrimSpace(s[start:j]))
-				start = j + 1
-			}
-		}
-	}
-	return append(out, strings.TrimSpace(s[start:]))
-}
-
-// rustFnTypeArg is the type argument of the generic function `path::<T>` that a call names (`std::mem::drop::<a::D>` is `a::D`), when the id
-// is of the function `path` and has exactly one.
-func rustFnTypeArg(id, path string) (string, bool) {
-	if !strings.HasPrefix(id, path+"::<") {
-		return "", false
-	}
-	args := typeArgs(id[len(path)+2:])
-	if len(args) != 1 {
-		return "", false
-	}
-	return args[0], true
-}
-
-// rustStdImplicit are the kinds of call of std that call code of the program, asked in this order.
-var rustStdImplicit = []func(*sg.Instr) ([]ir.FuncID, bool, bool){
-	rustMemDrop,
-	rustVecFromElem,
-	rustTryFrom,
-	rustClosureConsumer,
-}
-
-// What is left out, and why: the edges of `?` and of the closures that an adapter holds. `?` on a Result calls std's `from_residual`, whose
-// body calls `<E as From<E0>>::from`, and an adapter's consumer (`count`) or `fold` runs the closures of the adapters. Both edges were
-// drawn and tried (rustunknown.go says what is said instead): a `?` whose error path the measured run did not take has an edge that
-// the ground truth has no line of, and the edge at the consumer is where the measured run puts no line of the closure, so the extra
-// edges of the programs and of the combos ratchets go up, and a ratchet is not loosened for it. The call says unknown instead.

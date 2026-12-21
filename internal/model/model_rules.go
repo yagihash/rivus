@@ -120,6 +120,9 @@ type Rules struct {
 	ConfigReads map[string]bool
 	// RunsRecv are the symbols of the library functions that run their receiver (runs: receiver).
 	RunsRecv map[string]bool
+	// RunsRust are the rows of runs that tell what a Rust function of std calls in the code of the program (type_impl, converts_error,
+	// held_closures, given_closures), in the order of the rule sets and of the rows.
+	RunsRust []RunsRow
 	// GlobalsHoldNothing are the package variables that hold nothing for the code that reads them (a rule that says
 	// everything, in any set, takes the variable out).
 	GlobalsHoldNothing map[string]bool
@@ -238,8 +241,11 @@ func (r *Rules) AddSets(sets ...*RuleSet) {
 			r.ConfigReads[c.Symbol] = true
 		}
 		for _, c := range rs.Runs {
-			if c.Runs == RunsReceiver {
+			switch c.Runs {
+			case RunsReceiver:
 				r.RunsRecv[c.Symbol] = true
+			case RunsTypeImpl, RunsConvertsError, RunsHeldClosures, RunsGivenClosures:
+				r.RunsRust = append(r.RunsRust, c)
 			}
 		}
 	}
@@ -257,6 +263,14 @@ func (r *Rules) HoldsNothing(symbol string) bool { return r != nil && r.GlobalsH
 // RunsReceiver reports whether the library function runs its receiver: the generator that the receiver is has the edge
 // of the call (a row of runs: receiver).
 func (r *Rules) RunsReceiver(symbol string) bool { return r != nil && r.RunsRecv[symbol] }
+
+// RunsRustRows are the rows of runs for Rust functions of std (nil rules: none).
+func (r *Rules) RunsRustRows() []RunsRow {
+	if r == nil {
+		return nil
+	}
+	return r.RunsRust
+}
 
 // ReadsImpls reports whether the code of the project's own implementations of the
 // method is read as well as the model applied (a set with read_impls).
