@@ -77,7 +77,7 @@ func TestRunsBuiltinOnlyKindsAreRefused(t *testing.T) {
 		"{symbol: sort.Sort, runs: methods, at: arg0, methods: [Len]}",
 	} {
 		_, err := parseSet(t, "ruleset: t@1\nruns:\n  - {symbol: a#B.c, runs: receiver}\n  - "+row+"\n")
-		if err == nil || !strings.Contains(err.Error(), "runs[1]") || !strings.Contains(err.Error(), "rules that rivus embeds") {
+		if err == nil || !strings.Contains(err.Error(), `runs[1] ("`) || !strings.Contains(err.Error(), "rules that rivus embeds") {
 			t.Errorf("%s: err = %v", row, err)
 		}
 	}

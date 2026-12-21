@@ -814,7 +814,7 @@ func (rs *RuleSet) rejectBuiltinOnlyRuns() error {
 	for i, c := range rs.Runs {
 		switch c.Runs {
 		case RunsOperands, RunsChain, RunsMethods:
-			return fmt.Errorf("runs[%d] (%s): runs: %s is for the rules that rivus embeds (the Go extractor reads it from the built-in rivus/go/runs only); a rule file can use receiver, type_impl, converts_error, held_closures and given_closures", i, c.Symbol, c.Runs)
+			return fmt.Errorf("runs[%d] (%q): runs: %s is for the rules that rivus embeds (the Go extractor reads it from the built-in rivus/go/runs only); a rule file can use receiver, type_impl, converts_error, held_closures and given_closures", i, c.Symbol, c.Runs)
 		}
 	}
 	return nil
