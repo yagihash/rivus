@@ -198,6 +198,10 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 		}
 	}
 	s.releaseElemSeen(seen)
+	if s.eng.opts.PassStats {
+		s.eng.expansions.Add(1)
+		s.eng.mappedElems.Add(int64(len(out)))
+	}
 	return out
 }
 
