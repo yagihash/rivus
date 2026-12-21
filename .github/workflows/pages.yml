@@ -162,5 +162,5 @@ jobs:
     permissions: {}
     steps:
       - run: |
-          echo "error: the gate of the scale watch failed (the page says so; see the section 規模の見張り)" >&2
+          echo "error: the gate of the scale watch failed (the page says so; see the scale section of the page)" >&2
           exit 1
