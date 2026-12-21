@@ -1,0 +1,153 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// The fixed cases of the validator packs (internal/packs/files/go-validator.yaml for v10, go-validator-v9.yaml for v9, over two
+// import paths). The library is a stub module that a replace points to, so nothing is fetched. Its Struct has a body that reaches a
+// sink: with the pack, the body is replaced by the rows and the call is pure, so the value given to Struct goes nowhere; read
+// with the body (-rules-exclude), it is a finding. A function that the program registers is given the value under validation:
+// with the pack its parameter is a source, without it nothing calls the function.
+
+type validatorLib struct {
+	name    string // the pack, as summary.packs names it
+	module  string // the import path the program writes
+	version string
+}
+
+var validatorLibs = []validatorLib{
+	{"go/validator", "github.com/go-playground/validator/v10", "v10.30.6"},
+	{"go/validator-v9", "gopkg.in/go-playground/validator.v9", "v9.31.0"},
+	{"go/validator-v9", "github.com/go-playground/validator", "v9.31.0+incompatible"},
+}
+
+func validatorFiles(l validatorLib, appBody string) map[string]string {
+	pkg := "validator"
+	return map[string]string{
+		"lib/go.mod": "module " + l.module + "\n\ngo 1.21\n",
+		"lib/validator.go": `package ` + pkg + `
+
+import (
+	"fmt"
+	"os/exec"
+	"reflect"
+)
+
+type FieldLevel interface{ Field() reflect.Value }
+
+type Func func(fl FieldLevel) bool
+
+type Validate struct{}
+
+func New() *Validate { return &Validate{} }
+
+func (v *Validate) RegisterValidation(tag string, fn Func) error { return nil }
+
+func (v *Validate) Struct(s interface{}) error {
+	return exec.Command(fmt.Sprint(s)).Run()
+}
+`,
+		"app/go.mod":  "module example.com/app\n\ngo 1.21\n\nrequire " + l.module + " " + l.version + "\n\nreplace " + l.module + " => ../lib\n",
+		"app/main.go": "package main\n\nimport (\n\t\"net/http\"\n\t\"os/exec\"\n\n\t\"" + l.module + "\"\n)\n\n" + appBody,
+	}
+}
+
+type validatorRun struct {
+	findings int
+	packs    []string
+}
+
+func analyzeValidator(t *testing.T, l validatorLib, appBody string, args ...string) validatorRun {
+	t.Helper()
+	root := t.TempDir()
+	writeTree(t, root, validatorFiles(l, appBody))
+	cmd := exec.Command(binary, append([]string{"analyze", "-C", filepath.Join(root, "app")}, args...)...)
+	cmd.Env = append(os.Environ(), "GOPROXY=off", "GOTOOLCHAIN=local")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 1 { // 1: findings
+			t.Fatalf("%v\n%s", err, stderr.String())
+		}
+	}
+	var res struct {
+		Findings []json.RawMessage `json:"findings"`
+		Summary  struct {
+			Packs *struct {
+				Loaded []struct {
+					Pack string `json:"pack"`
+					How  string `json:"how"`
+				} `json:"loaded"`
+			} `json:"packs"`
+		} `json:"summary"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+		t.Fatalf("%v\n%s\n%s", err, stdout.String(), stderr.String())
+	}
+	out := validatorRun{findings: len(res.Findings)}
+	if res.Summary.Packs != nil {
+		for _, p := range res.Summary.Packs.Loaded {
+			out.packs = append(out.packs, p.Pack+":"+p.How)
+		}
+	}
+	return out
+}
+
+func TestValidatorPackBodyIsReplaced(t *testing.T) {
+	t.Parallel()
+	for _, l := range validatorLibs {
+		t.Run(l.module, func(t *testing.T) {
+			t.Parallel()
+			app := `func h(w http.ResponseWriter, r *http.Request) {
+	v := validator.New()
+	_ = v.Struct(r.FormValue("name"))
+}
+
+var _ = exec.Command
+
+func main() { http.HandleFunc("/", h); _ = http.ListenAndServe(":0", nil) }
+`
+			withPack := analyzeValidator(t, l, app)
+			if got := strings.Join(withPack.packs, ","); got != l.name+":auto" {
+				t.Fatalf("loaded %q, want %s:auto", got, l.name)
+			}
+			if withPack.findings != 0 {
+				t.Errorf("with the pack: %d findings, want 0 (Struct is pure, its body is not read)", withPack.findings)
+			}
+			without := analyzeValidator(t, l, app, "-rules-exclude", "builtin:"+l.name)
+			if without.findings == 0 {
+				t.Errorf("without the pack: no finding, want the one of the body of Struct")
+			}
+		})
+	}
+}
+
+func TestValidatorPackRegisteredFunctionIsASource(t *testing.T) {
+	t.Parallel()
+	for _, l := range validatorLibs {
+		t.Run(l.module, func(t *testing.T) {
+			t.Parallel()
+			app := `func main() {
+	v := validator.New()
+	_ = v.RegisterValidation("run", func(fl validator.FieldLevel) bool {
+		return exec.Command(fl.Field().String()).Run() == nil
+	})
+	_ = http.ListenAndServe(":0", nil)
+}
+`
+			if got := analyzeValidator(t, l, app); got.findings == 0 {
+				t.Errorf("with the pack: no finding, want the value under validation to reach the command")
+			}
+			if got := analyzeValidator(t, l, app, "-rules-exclude", "builtin:"+l.name); got.findings != 0 {
+				t.Errorf("without the pack: %d findings, want 0 (nothing calls the function)", got.findings)
+			}
+		})
+	}
+}
