@@ -6,10 +6,10 @@
 (*github.com/go-playground/validator.Validate).RegisterStructValidationCtx | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*github.com/go-playground/validator.Validate).RegisterTagNameFunc | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*github.com/go-playground/validator.Validate).RegisterTranslation | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
-(*github.com/go-playground/validator.Validate).RegisterValidation | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
+(*github.com/go-playground/validator.Validate).RegisterValidation | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; run on a stub by cmd/rivus/packs_validator_test.go
 (*github.com/go-playground/validator.Validate).RegisterValidationCtx | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*github.com/go-playground/validator.Validate).SetTagName | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
-(*github.com/go-playground/validator.Validate).Struct | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
+(*github.com/go-playground/validator.Validate).Struct | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; run on a stub by cmd/rivus/packs_validator_test.go
 (*github.com/go-playground/validator.Validate).StructCtx | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*github.com/go-playground/validator.Validate).StructExcept | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*github.com/go-playground/validator.Validate).StructExceptCtx | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
@@ -28,10 +28,10 @@
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidationCtx | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterTagNameFunc | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterTranslation | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
-(*gopkg.in/go-playground/validator.v9.Validate).RegisterValidation | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).RegisterValidation | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; run on a stub by cmd/rivus/packs_validator_test.go
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterValidationCtx | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).SetTagName | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
-(*gopkg.in/go-playground/validator.v9.Validate).Struct | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).Struct | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; run on a stub by cmd/rivus/packs_validator_test.go
 (*gopkg.in/go-playground/validator.v9.Validate).StructCtx | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).StructExcept | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).StructExceptCtx | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
@@ -55,7 +55,7 @@
 (github.com/go-playground/validator.FieldError).Type | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (github.com/go-playground/validator.FieldError).Value | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (github.com/go-playground/validator.FieldLevel).ExtractType | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
-(github.com/go-playground/validator.FieldLevel).Field | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
+(github.com/go-playground/validator.FieldLevel).Field | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; run on a stub by cmd/rivus/packs_validator_test.go
 (github.com/go-playground/validator.FieldLevel).FieldName | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (github.com/go-playground/validator.FieldLevel).GetStructFieldOK | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (github.com/go-playground/validator.FieldLevel).GetStructFieldOK2 | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
@@ -87,7 +87,7 @@
 (gopkg.in/go-playground/validator.v9.FieldError).Type | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (gopkg.in/go-playground/validator.v9.FieldError).Value | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (gopkg.in/go-playground/validator.v9.FieldLevel).ExtractType | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
-(gopkg.in/go-playground/validator.v9.FieldLevel).Field | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
+(gopkg.in/go-playground/validator.v9.FieldLevel).Field | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; run on a stub by cmd/rivus/packs_validator_test.go
 (gopkg.in/go-playground/validator.v9.FieldLevel).FieldName | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (gopkg.in/go-playground/validator.v9.FieldLevel).GetStructFieldOK | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (gopkg.in/go-playground/validator.v9.FieldLevel).GetStructFieldOK2 | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
@@ -107,5 +107,5 @@
 (gopkg.in/go-playground/validator.v9.StructLevel).Validator | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (gopkg.in/go-playground/validator.v9.ValidationErrors).Error | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (gopkg.in/go-playground/validator.v9.ValidationErrors).Translate | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
-github.com/go-playground/validator.New | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
-gopkg.in/go-playground/validator.v9.New | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
+github.com/go-playground/validator.New | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; run on a stub by cmd/rivus/packs_validator_test.go
+gopkg.in/go-playground/validator.v9.New | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; run on a stub by cmd/rivus/packs_validator_test.go

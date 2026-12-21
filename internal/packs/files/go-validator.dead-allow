@@ -7,10 +7,10 @@
 (*github.com/go-playground/validator/v10.Validate).RegisterStructValidationMapRules | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*github.com/go-playground/validator/v10.Validate).RegisterTagNameFunc | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*github.com/go-playground/validator/v10.Validate).RegisterTranslation | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
-(*github.com/go-playground/validator/v10.Validate).RegisterValidation | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
+(*github.com/go-playground/validator/v10.Validate).RegisterValidation | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; run on a stub by cmd/rivus/packs_validator_test.go
 (*github.com/go-playground/validator/v10.Validate).RegisterValidationCtx | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*github.com/go-playground/validator/v10.Validate).SetTagName | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
-(*github.com/go-playground/validator/v10.Validate).Struct | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
+(*github.com/go-playground/validator/v10.Validate).Struct | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; run on a stub by cmd/rivus/packs_validator_test.go
 (*github.com/go-playground/validator/v10.Validate).StructCtx | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*github.com/go-playground/validator/v10.Validate).StructExcept | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (*github.com/go-playground/validator/v10.Validate).StructExceptCtx | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
@@ -38,7 +38,7 @@
 (github.com/go-playground/validator/v10.FieldError).Type | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (github.com/go-playground/validator/v10.FieldError).Value | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (github.com/go-playground/validator/v10.FieldLevel).ExtractType | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
-(github.com/go-playground/validator/v10.FieldLevel).Field | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
+(github.com/go-playground/validator/v10.FieldLevel).Field | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; run on a stub by cmd/rivus/packs_validator_test.go
 (github.com/go-playground/validator/v10.FieldLevel).FieldName | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (github.com/go-playground/validator/v10.FieldLevel).GetStructFieldOK | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (github.com/go-playground/validator/v10.FieldLevel).GetStructFieldOK2 | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
@@ -59,4 +59,4 @@
 (github.com/go-playground/validator/v10.Validate).ValidateMapCtx | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (github.com/go-playground/validator/v10.ValidationErrors).Error | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
 (github.com/go-playground/validator/v10.ValidationErrors).Translate | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
-github.com/go-playground/validator/v10.New | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; no test calls it
+github.com/go-playground/validator/v10.New | debt | no cell of the zoo calls it: the zoo has no skeleton of validator; run on a stub by cmd/rivus/packs_validator_test.go

@@ -442,10 +442,10 @@ unicode/utf8.RuneStart  # the result does not carry an argument (see the rationa
 (*github.com/go-playground/validator.Validate).RegisterStructValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; no test calls it
-(*github.com/go-playground/validator.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
 (*github.com/go-playground/validator.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).SetTagName  # validator: the zoo has no skeleton of it; no test calls it
-(*github.com/go-playground/validator.Validate).Struct  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator.Validate).Struct  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
 (*github.com/go-playground/validator.Validate).StructCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).StructExcept  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator.Validate).StructExceptCtx  # validator: the zoo has no skeleton of it; no test calls it
@@ -465,10 +465,10 @@ unicode/utf8.RuneStart  # the result does not carry an argument (see the rationa
 (*github.com/go-playground/validator/v10.Validate).RegisterStructValidationMapRules  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator/v10.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator/v10.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; no test calls it
-(*github.com/go-playground/validator/v10.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
 (*github.com/go-playground/validator/v10.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator/v10.Validate).SetTagName  # validator: the zoo has no skeleton of it; no test calls it
-(*github.com/go-playground/validator/v10.Validate).Struct  # validator: the zoo has no skeleton of it; no test calls it
+(*github.com/go-playground/validator/v10.Validate).Struct  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
 (*github.com/go-playground/validator/v10.Validate).StructCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator/v10.Validate).StructExcept  # validator: the zoo has no skeleton of it; no test calls it
 (*github.com/go-playground/validator/v10.Validate).StructExceptCtx  # validator: the zoo has no skeleton of it; no test calls it
@@ -490,10 +490,10 @@ unicode/utf8.RuneStart  # the result does not carry an argument (see the rationa
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterStructValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterTagNameFunc  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterTranslation  # validator: the zoo has no skeleton of it; no test calls it
-(*gopkg.in/go-playground/validator.v9.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).RegisterValidation  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
 (*gopkg.in/go-playground/validator.v9.Validate).RegisterValidationCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).SetTagName  # validator: the zoo has no skeleton of it; no test calls it
-(*gopkg.in/go-playground/validator.v9.Validate).Struct  # validator: the zoo has no skeleton of it; no test calls it
+(*gopkg.in/go-playground/validator.v9.Validate).Struct  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
 (*gopkg.in/go-playground/validator.v9.Validate).StructCtx  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).StructExcept  # validator: the zoo has no skeleton of it; no test calls it
 (*gopkg.in/go-playground/validator.v9.Validate).StructExceptCtx  # validator: the zoo has no skeleton of it; no test calls it
@@ -564,6 +564,6 @@ unicode/utf8.RuneStart  # the result does not carry an argument (see the rationa
 (gopkg.in/go-playground/validator.v9.StructLevel).Validator  # validator: the zoo has no skeleton of it; no test calls it
 (gopkg.in/go-playground/validator.v9.ValidationErrors).Error  # validator: the zoo has no skeleton of it; no test calls it
 (gopkg.in/go-playground/validator.v9.ValidationErrors).Translate  # validator: the zoo has no skeleton of it; no test calls it
-github.com/go-playground/validator.New  # validator: the zoo has no skeleton of it; no test calls it
-github.com/go-playground/validator/v10.New  # validator: the zoo has no skeleton of it; no test calls it
-gopkg.in/go-playground/validator.v9.New  # validator: the zoo has no skeleton of it; no test calls it
+github.com/go-playground/validator.New  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
+github.com/go-playground/validator/v10.New  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
+gopkg.in/go-playground/validator.v9.New  # validator: the zoo has no skeleton of it; run on a stub by cmd/rivus/packs_validator_test.go
