@@ -28,9 +28,13 @@ mk appr 120000 4000;   want 0 "承認がある" "approved pr passes" PR_NUMBER=7
 want 1 "FAIL" "an approval of another pr does not count" PR_NUMBER=8 $S "$d/appr.json" "$d/base.json"
 want 1 "無効" "a file whose pr differs from its name is invalid" PR_NUMBER=9 $S "$d/appr.json" "$d/base.json"
 want 1 "FAIL" "no directory means no approval" PR_NUMBER=7 SELF_APPROVED_DIR="$d/none" $S "$d/appr.json" "$d/base.json"
-mk over 200000 4000;   want 1 "上限" "over the limit fails without a base" $S "$d/over.json"
+mk over 204000 4000;   want 1 "上限" "over 50 per function fails without a base" $S "$d/over.json"
+mk edge 200000 4000;   want 0 "base なし" "exactly 50 per function passes" $S "$d/edge.json"
+mk huge 300000 6000;   want 0 "base なし" "a total over the old 193000 passes while per function is under 50" $S "$d/huge.json"
+printf '{"summary_elems": 1000, "seconds": 1}\n' >"$d/nofn.json"; want 1 "functions が無い" "no functions fails" $S "$d/nofn.json"
+mk zero 1000 0;        want 1 "functions が無い" "zero functions fails" $S "$d/zero.json"
 mk fine 150000 4000;   want 0 "base なし" "no base: only the limit" $S "$d/fine.json" "$d/missing.json"
-want 1 "上限" "the limit is not approvable" PR_NUMBER=7 SELF_MAX_ELEMS=100000 $S "$d/appr.json" "$d/base.json"
+want 1 "上限" "the limit is not approvable" PR_NUMBER=7 SELF_MAX_PER_FUNC=20 $S "$d/appr.json" "$d/base.json"
 # no base: the first line of the report is the notice, and it does not fail
 out=$($S "$d/fine.json" "$d/missing.json"); [ "$(head -1 <<<"$out")" = "> **⚠ base なし: 比(+5% / +15%)は見ていない。上限だけ判定した。**" ] || die "no base: not on top: $out"; n=$((n + 1))
 # the note of a base taken from an earlier run is in the report

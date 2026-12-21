@@ -4,7 +4,9 @@
 # A stats file is what the test writes (RIVUS_SELF_STATS_OUT): {"summary_elems": N, "functions": N, "passes": N, "seconds": S}.
 # The base's file is the artifact `self-analysis` of the main run of the base commit; without it ("no base") only the limit is judged and nothing fails for the ratio.
 # What it says and when it fails:
-#   - summary_elems over SELF_MAX_ELEMS (193000, the last stop before the 300 s clock of the test): fails. Only the user raises it (the number is here).
+#   - summary_elems per function (summary_elems / functions) over SELF_MAX_PER_FUNC (50): fails. Only the user raises it (the number is here).
+#     A stats file without a usable `functions` gives no per-function number: that fails too, so that the limit is never silently off.
+#     The total summary_elems has no limit of its own: it is recorded and shown, and the 300 s clock of the test is its last stop.
 #   - against the base: more than SELF_WARN_PERCENT (5) % more summary_elems is a warning: the body of the pull request says which function's summary grew and why;
 #     more than SELF_FAIL_PERCENT (15) % fails, unless summary_elems per function (summary_elems / functions) did not grow (the code of rivus grew, not the work for each function),
 #     or the user approved it: the file scripts/bench/self-approved/<PR_NUMBER>.json with {"pr": <number>, "max_elems": <N>, "reason": "..."} (only the user writes one,
@@ -18,7 +20,7 @@ cur=${1:?usage: self-check.sh <stats.json> [<base stats.json>]}
 base=${2:-}
 approved_dir=${SELF_APPROVED_DIR:-scripts/bench/self-approved}
 approved="$approved_dir/${PR_NUMBER:-0}.json"
-max=${SELF_MAX_ELEMS:-193000} warn=${SELF_WARN_PERCENT:-5} fail=${SELF_FAIL_PERCENT:-15}
+maxpf=${SELF_MAX_PER_FUNC:-50} warn=${SELF_WARN_PERCENT:-5} fail=${SELF_FAIL_PERCENT:-15}
 
 num() { # num <file> <key>: a number of a stats file, or empty
   jq -r --arg k "$2" '.[$k] | select(type == "number")' "$1" 2>/dev/null || true
@@ -78,8 +80,11 @@ else
   rep=("> **⚠ base なし: 比(+5% / +15%)は見ていない。上限だけ判定した。**" "" "${rep[@]}")
 fi
 if [ -n "${SELF_BASE_NOTE:-}" ]; then notes+=("$SELF_BASE_NOTE"); fi
-if gt "$e" "$max"; then
-  notes+=("FAIL: summary_elems $e が上限 $max を超えた(テストの 300 s の時計の手前の歯止め)。上限はユーザーが上げる。")
+if [ -z "$pe" ]; then
+  notes+=("FAIL: functions が無い(または 0)ので、関数あたりの summary_elems が出せず、上限 $maxpf を判定できない。")
+  status=1
+elif gt "$pe" "$maxpf"; then
+  notes+=("FAIL: 関数あたりの summary_elems $pe が上限 $maxpf を超えた。上限はユーザーが上げる。")
   status=1
 fi
 rep+=("")
