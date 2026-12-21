@@ -22,6 +22,8 @@ special_parts=(
   mapaliascells mapcells mapkeyalias mapkeycells mappairs mapvalues
   seqchan seqdart seqdrop seqmark synclisten
   dartobject rustalias rustcopied gocopied
+  "internal/taint/runsite_path.go (moves the hops of a Dart generator's call to the loop that runs it; the shape of a yield* hand-on)"
+  "internal/runsite/syncstar.go#SyncStar (follows a Dart Iterable or Stream to the loops that run its body; Dart only)"
 )
 
 root=${TAINT_DEBT_ROOT:-$(CDPATH= cd -- "$(dirname "$0")/.." >/dev/null && pwd)}
