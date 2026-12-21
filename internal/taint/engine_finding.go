@@ -396,7 +396,7 @@ func (r *pathRef) list() []Step {
 			st.Snippet = e.texts.Snippet(st.pos)
 		}
 	}
-	return steps
+	return e.pathAtRunSites(steps)
 }
 
 func (r *pathRef) len() int { return r.n }

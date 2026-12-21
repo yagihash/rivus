@@ -297,7 +297,7 @@ type HopStats struct {
 const unmodeledSuffix = " (unmodeled)"
 
 // movedNote starts the note that "rivus analyze" appends to a call step it moved to the loop that runs a sync* generator
-// (cmd/rivus/analyze_handedon.go); what is before it is the function that is called.
+// (internal/taint/runsite_path.go); what is before it is the function that is called.
 const movedNote = " (the body runs in this loop;"
 
 // calledFunc is the function a "call X" step names, without a note that the step carries.

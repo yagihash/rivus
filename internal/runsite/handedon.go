@@ -1,4 +1,4 @@
-package graphdb
+package runsite
 
 import (
 	"github.com/yagihash/rivus/internal/ir"
@@ -42,9 +42,9 @@ func NewHandedOn(p *sg.Program, rules *model.Rules) *HandedOn {
 	if p == nil {
 		return h
 	}
-	s := newSyncStar(p, rules)
+	s := NewSyncStar(p, rules)
 	for _, fn := range p.Funcs {
-		if LangOf(fn.ID) != ir.LangDart {
+		if ir.LangOf(ir.FuncID(fn.ID)) != ir.LangDart {
 			continue
 		}
 		for _, b := range fn.Blocks {
@@ -56,7 +56,7 @@ func NewHandedOn(p *sg.Program, rules *model.Rules) *HandedOn {
 				if pos.File == "" {
 					pos.File = fn.Pos.File
 				}
-				if s.deferred(in) {
+				if s.Deferred(in) {
 					h.deferred[handedKey{fn.ID, pos.File, pos.Offset}] = true
 				}
 				s.reached = func(call *sg.Instr, gen *sg.Func) {
@@ -73,7 +73,7 @@ func NewHandedOn(p *sg.Program, rules *model.Rules) *HandedOn {
 						h.loops[k] = loopAt{pos.Position()}
 					}
 				}
-				s.iterated(in)
+				s.Iterated(in)
 				s.reached = nil
 			}
 		}

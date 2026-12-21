@@ -18,6 +18,7 @@ import (
 
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/runsite"
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/sites"
 )
@@ -217,7 +218,7 @@ type writer struct {
 	nFiles  int64
 	nFuncs  int64
 	// syncStar moves the edges of the calls of Dart sync* functions to the loops that run their bodies (syncstar.go).
-	syncStar *syncStar
+	syncStar *runsite.SyncStar
 	rules    *model.Rules
 	// flow is whether the graph is written after the taint analysis (LayerFlow).
 	flow bool
@@ -255,7 +256,7 @@ func write(path string, in *Input) (*Counts, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: newSyncStar(in.Graph, in.Rules), rules: in.Rules, flow: in.Meta.Flow}
+	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: runsite.NewSyncStar(in.Graph, in.Rules), rules: in.Rules, flow: in.Meta.Flow}
 	for _, p := range []struct {
 		dst **sql.Stmt
 		q   string
@@ -302,7 +303,7 @@ func write(path string, in *Input) (*Counts, error) {
 			for _, ins := range b.Instrs {
 				// a make_closure is not a call, even when the analysis applied the closure where it is made: the closure is the refs row
 				// of the kind RefClosure
-				if ins.Op != ir.OpCall || ins.Callee == nil || w.syncStar.deferred(ins) {
+				if ins.Op != ir.OpCall || ins.Callee == nil || w.syncStar.Deferred(ins) {
 					continue
 				}
 				id, ne, err := w.callSite(fn, fid, ins)
@@ -609,7 +610,7 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 		}
 	}
 	if len(implicit) == 0 && !unknown {
-		implicit, unknown = w.syncStar.iterated(in)
+		implicit, unknown = w.syncStar.Iterated(in)
 	}
 	if in.ListenerUnordered {
 		// the listen is in another method: that it came before the add is not known, so the add may call more

@@ -22,8 +22,8 @@ special_parts=(
   mapaliascells mapcells mapkeyalias mapkeycells mappairs mapvalues
   seqchan seqdart seqdrop seqmark synclisten
   dartobject rustalias rustcopied gocopied
-  "cmd/rivus/analyze_handedon.go (rewrites the engine's paths afterwards to fit the graph; matches by the text of a step)"
-  "internal/graphdb/syncstar.go#consumers (a table of SDK method names; matches by the name string)"
+  "internal/taint/runsite_path.go (moves the hops of a Dart generator's call to the loop that runs it; the shape of a yield* hand-on)"
+  "internal/runsite/syncstar.go#SyncStar (follows a Dart Iterable or Stream to the loops that run its body; Dart only)"
 )
 
 root=${TAINT_DEBT_ROOT:-$(CDPATH= cd -- "$(dirname "$0")/.." >/dev/null && pwd)}

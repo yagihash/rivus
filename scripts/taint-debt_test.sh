@@ -18,7 +18,9 @@ mkdir -p "$t/internal/taint" "$t/internal/valuecalls" "$t/internal/graphdb" "$t/
 } >"$t/internal/taint/a.go"
 printf 'package taint\n\nfunc TestX() {}\n' >"$t/internal/taint/a_test.go"
 printf 'package graphdb\n\nconst maxG = 1\n\nvar consumers = map[string]bool{}\n\nfunc G() {}\n' >"$t/internal/graphdb/syncstar.go"
-printf 'package main\n\nfunc main() {}\n' >"$t/cmd/rivus/analyze_handedon.go"
+printf 'package taint\n\nfunc runSitePath() {}\n' >"$t/internal/taint/runsite_path.go"
+mkdir -p "$t/internal/runsite"
+printf 'package runsite\n\ntype SyncStar struct{}\n' >"$t/internal/runsite/syncstar.go"
 printf 'package main\n\nfunc H() {}\n' >"$t/cmd/rivus/h_test.go"
 mkdir -p "$t/scripts/bench"
 printf '[{"file":"programs/rust.json","lang":"rust"},{"file":"programs/rust.json","lang":"rust"},{"file":"axes/go.json","lang":"go"}]\n' >"$t/scripts/bench/loosen.json"
@@ -35,8 +37,8 @@ out=$(TAINT_DEBT_ROOT=$t scripts/taint-debt.sh 2>/dev/null) || die "taint-debt.s
 again=$(TAINT_DEBT_ROOT=$t scripts/taint-debt.sh 2>/dev/null)
 [ "$out" = "$again" ] || die "two runs differ: the output is not deterministic"
 want() { printf '%s\n' "$out" | grep -qxF -- "$1" || die "missing line: '$1' in: $out"; }
-want "files (non-test): 21"
-want "lines (non-test): 442"
+want "files (non-test): 22"
+want "lines (non-test): 445"
 want "special parts: 21"
 want "package internal/graphdb:"
 want "  files (non-test): 1"
@@ -49,8 +51,8 @@ want "all packages (internal/taint, internal/valuecalls, internal/graphdb, cmd/r
 want "  files (non-test): 23"
 want "  functions: 6"
 want "  limit constants (max*): 4"
-want "  cmd/rivus/analyze_handedon.go  (rewrites the engine's paths afterwards to fit the graph; matches by the text of a step)"
-want "  internal/graphdb/syncstar.go#consumers  (a table of SDK method names; matches by the name string)"
+want "  internal/taint/runsite_path.go  (moves the hops of a Dart generator's call to the loop that runs it; the shape of a yield* hand-on)"
+want "  internal/runsite/syncstar.go#SyncStar  (follows a Dart Iterable or Stream to the loops that run its body; Dart only)"
 want "loosen.json entries (debt to pay back): 3"
 want "    programs  2"
 want "    axes  1"
@@ -59,7 +61,7 @@ want "    rust  2"
 want "    go  1"
 want "files (test): 1"
 want "lines (test): 3"
-want "functions: 4"
+want "functions: 5"
 want "functions over 100 lines: 2"
 want "functions over 200 lines: 1"
 want "limit constants (max*): 3"
@@ -68,12 +70,12 @@ want "  maxB  internal/taint/a.go:6"
 want "  maxC  internal/valuecalls/v.go:3"
 want "   252  Huge  internal/taint/a.go"
 # A declaration that is not in the file, and a file that is not there, fail and are named.
-printf 'package graphdb\n\nvar other = 1\n' >"$t/internal/graphdb/syncstar.go"
+printf 'package runsite\n\nvar other = 1\n' >"$t/internal/runsite/syncstar.go"
 out=$(TAINT_DEBT_ROOT=$t scripts/taint-debt.sh 2>&1) && die "a missing declaration must fail"
-case "$out" in *"no declaration consumers in internal/graphdb/syncstar.go"*) ;; *) die "the missing declaration is not named: $out" ;; esac
-rm "$t/cmd/rivus/analyze_handedon.go"
+case "$out" in *"no declaration SyncStar in internal/runsite/syncstar.go"*) ;; *) die "the missing declaration is not named: $out" ;; esac
+rm "$t/internal/taint/runsite_path.go"
 out=$(TAINT_DEBT_ROOT=$t scripts/taint-debt.sh 2>&1) && die "a missing path file must fail"
-case "$out" in *"no file cmd/rivus/analyze_handedon.go"*) ;; *) die "the missing file is not named: $out" ;; esac
+case "$out" in *"no file internal/taint/runsite_path.go"*) ;; *) die "the missing file is not named: $out" ;; esac
 for bad in '{"file":"axes/go.json","lang":""}' '{"file":"","lang":"go"}' '{"lang":"go"}'; do
   printf '[%s]\n' "$bad" >"$t/scripts/bench/loosen.json"
   out=$(TAINT_DEBT_ROOT=$t scripts/taint-debt.sh 2>&1) && die "a loosen.json entry $bad must fail"

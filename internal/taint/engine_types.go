@@ -195,7 +195,9 @@ type Engine struct {
 	texts   ir.Texts
 	sites   *sites.Result
 	rules   *model.Rules
-	opts    Options
+	// runSites says where the body of a Dart generator runs, for the paths (runsite_path.go); nil without Dart.
+	runSites runSiteLookup
+	opts     Options
 	// aliasArgs: the calls whose result is the same storage as an argument
 	// (a model flow with alias), by symbol.
 	aliasArgs map[string]int
