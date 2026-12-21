@@ -13,14 +13,14 @@
 Only the operator starts it (the App of a developer cannot run a workflow). A task that needs a measurement pushes its branch (a draft pull request, or none) and ends with `status: "wait"`; the wait reason carries the command, ready to type:
 
 ```
-gh workflow run measure.yml --ref <branch> -f lang=go -f shape=<shape> -f sizes=x1,x2,x4,x8 -f timeout=10m -f mem=6GiB
+gh workflow run measure.yml --ref <branch> -f lang=go -f shape=<shape> -f sizes=x1,x2,x4,x8 -f timeout=10m -f mem=12GiB
 ```
 
 The operator starts it, and when it ends adds the run id to the body of the pull request and wakes the developer, who reads the artifact (`gh run download <run id> -n measure-<run id>`).
 
-- `lang`: `go` or `dart`. `shape`: a name in `scripts/scalecmp/shapes.json` (go) or `shapes-dart.json` (dart).
+- `lang`: `go` or `dart`. `shape`: a name in one of `scripts/scalecmp/shapes*.json` (go: `shapes.json`, `shapes-heavy.json`, ...) or `shapes*-dart.json` (dart); a name that is in more than one file is refused.
 - `sizes`: comma separated and growing; a number is the value of the knob of the shape, `xK` is K times its base.
-- `timeout`: `-timeout` for each size (`10m`, `1h30m`). `mem`: `-stop-memory` for each size (`6GiB`); keep it below the memory of the runner.
+- `timeout`: `-timeout` for each size (`10m`, `1h30m`). `mem`: `-stop-memory` for each size (default `12GiB`, the memory goal, which a standard 16GiB runner can check); pass a lower value to stop earlier.
 
 ### One run at a time
 

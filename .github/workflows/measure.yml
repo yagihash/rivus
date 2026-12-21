@@ -2,7 +2,7 @@ name: measure
 
 # The heavy measurement of one shape, by hand, in one job: the sizes from small to large in a single run, up to a limit of the memory or of the time. It is the only
 # way a heavy measurement runs on Actions: CI (ci.yml) does not run it, this workflow runs no job of CI, and `ci-ok` does not need it. Only the operator starts it
-# (`gh workflow run measure.yml --ref <branch> -f lang=go -f shape=scc -f sizes=x1,x2,x4,x8 -f timeout=10m -f mem=6GiB`; scripts/ci/README.md says how a task asks for one).
+# (`gh workflow run measure.yml --ref <branch> -f lang=go -f shape=scc -f sizes=x1,x2,x4,x8 -f timeout=10m -f mem=12GiB`; scripts/ci/README.md says how a task asks for one).
 #
 # Why one job, one at a time: Actions gives this repository 40 jobs at once, and a measure that fans out into many heavy jobs stops the development for tens of minutes.
 #   - one job (no matrix): the sizes run one after another in it (scripts/ci/measure.sh -> scripts/scalecmp -sizes), the small ones first, and the ladder stops at the first
@@ -22,7 +22,7 @@ on:
         options: [go, dart]
         default: go
       shape:
-        description: shape (a name in scripts/scalecmp/shapes.json for go, shapes-dart.json for dart)
+        description: shape (a name in one of scripts/scalecmp/shapes*.json for go, shapes*-dart.json for dart; the name is in one file only)
         type: string
         required: true
       sizes:
@@ -35,9 +35,9 @@ on:
         type: string
         default: 10m
       mem:
-        description: -stop-memory of rivus for each size (6GiB); below the memory of the runner
+        description: -stop-memory of rivus for each size (12GiB, the memory goal; a standard runner has 16GiB); a lower value can be given
         type: string
-        default: 6GiB
+        default: 12GiB
 
 # every `run` step is `bash --noprofile --norc -eo pipefail`
 defaults:
