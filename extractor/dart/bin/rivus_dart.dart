@@ -46,7 +46,7 @@ Future<void> main(List<String> args) async {
   }
   final root = rest.isEmpty ? '.' : rest.first;
   final sink = _Stdout();
-  await extract(root, sink, deps: deps, includeTests: includeTests, allowDepsUnder: allow, bodyReplaced: replaced, depDirs: depDirs, drain: sink.drain, failIn: Platform.environment['RIVUS_DART_FAIL_IN']); // RIVUS_DART_FAIL_IN: for the tests only (a function that fails)
+  await extract(root, sink, deps: deps, includeTests: includeTests, allowDepsUnder: allow, bodyReplaced: replaced, depDirs: depDirs, drain: sink.drain, failIn: Platform.environment['RIVUS_DART_FAIL_IN'], cacheDir: Platform.environment['RIVUS_DART_CACHE_DIR']); // RIVUS_DART_FAIL_IN: for the tests only (a function that fails)
   await sink.drain();
 }
 
