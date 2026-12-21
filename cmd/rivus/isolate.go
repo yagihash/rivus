@@ -57,6 +57,8 @@ type isolationOpts struct {
 	developerDir *report.DeveloperDir
 	// stderr is where what the stages say goes (the standard error by default)
 	stderr io.Writer
+	// buildCode is set by the extract stage: the build can run a build script or a procedural macro, the only code that can leave a process behind
+	buildCode bool
 }
 
 func (o *isolationOpts) err() io.Writer {
