@@ -135,12 +135,12 @@ propagators:
     pure: true
     origin: human
     rationale: "a bool or a number"
-  # go1.27.5 src/go/types/predicates.go Identical: a bool.
+  # go1.27.5 src/go/types/api_predicates.go Identical: a bool.
   - symbol: go/types.Identical
     pure: true
     origin: human
     rationale: "a bool or a number"
-  # go1.27.5 src/go/types/api.go Implements: a bool.
+  # go1.27.5 src/go/types/api_predicates.go Implements: a bool.
   - symbol: go/types.Implements
     pure: true
     origin: human
@@ -170,7 +170,7 @@ propagators:
     pure: true
     origin: human
     rationale: "a bool or a number"
-  # go1.27.5 src/go/types/typelist.go TypeList.Len: len(l.types).
+  # go1.27.5 src/go/types/typelists.go TypeList.Len: len(l.types).
   - symbol: (*go/types.TypeList).Len
     pure: true
     origin: human
@@ -180,7 +180,7 @@ propagators:
     pure: true
     origin: human
     rationale: "a bool or a number"
-  # go1.27.5 src/go/types/typeparam.go TypeParamList.Len: len(l.list()).
+  # go1.27.5 src/go/types/typelists.go TypeParamList.Len: len(l.list()).
   - symbol: (*go/types.TypeParamList).Len
     pure: true
     origin: human
@@ -212,6 +212,7 @@ propagators:
   # go1.27.5 src/math/floor.go Round: a number, as math.Floor and math.Abs.
   - symbol: math.Round
     pure: true
+    numeric_flows: [{from: arg0, to: result}]
     origin: human
     rationale: "a bool or a number"
   # --- os ---
@@ -275,7 +276,7 @@ propagators:
     pure: true
     origin: human
     rationale: "a bool or a number"
-  # go1.27.5 src/runtime/GC: returns nothing.
+  # go1.27.5 src/runtime/mgc.go GC: returns nothing.
   - symbol: runtime.GC
     pure: true
     origin: human
@@ -285,7 +286,7 @@ propagators:
     pure: true
     origin: human
     rationale: "an environment variable or a constant"
-  # go1.27.5 src/runtime/LockOSThread: returns nothing.
+  # go1.27.5 src/runtime/proc.go LockOSThread: returns nothing.
   - symbol: runtime.LockOSThread
     pure: true
     origin: human
@@ -295,7 +296,7 @@ propagators:
     pure: true
     origin: human
     rationale: "fills m with numbers that the runtime measures"
-  # go1.27.5 src/runtime/SetBlockProfileRate: returns nothing.
+  # go1.27.5 src/runtime/mprof.go SetBlockProfileRate: returns nothing.
   - symbol: runtime.SetBlockProfileRate
     pure: true
     origin: human
@@ -306,12 +307,12 @@ propagators:
     calls: [{fn: arg1, params: 1, with: [arg0]}]
     origin: human
     rationale: "finalizer (arg1) is called with obj (arg0) when obj is unreachable"
-  # go1.27.5 src/runtime/debug.go SetMutexProfileFraction: the previous rate.
+  # go1.27.5 src/runtime/mprof.go SetMutexProfileFraction: the previous rate.
   - symbol: runtime.SetMutexProfileFraction
     pure: true
     origin: human
     rationale: "a bool or a number"
-  # go1.27.5 src/runtime/UnlockOSThread: returns nothing.
+  # go1.27.5 src/runtime/proc.go UnlockOSThread: returns nothing.
   - symbol: runtime.UnlockOSThread
     pure: true
     origin: human
