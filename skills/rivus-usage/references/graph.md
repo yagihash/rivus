@@ -1,28 +1,26 @@
-# index、graph、resolve: 呼び出しの関係と、見た場所の追跡
+# index, graph, resolve: calls, and following the places you saw
 
-`graph` が答えるのは**呼び出しの関係**(だれがだれを呼ぶか)で、**値の流れではない**。値が届くかは `analyze` と `query`(`references/analyze.md`)。`graph` の答えは `"flows": "not_checked"` を持つ。
+`graph` answers about **calls** (who calls whom), **not the flow of values**. Whether a value reaches is for `analyze` and `query` (`references/analyze.md`). The answers of `graph` carry `"flows": "not_checked"`.
 
-## index: call graph を保存する
+## index: save the call graph
 
 ```sh example
 rivus index ./cases/hello
 ```
 
-- `rivus index [flags] [packages]`: コードを 1 回読んで、call graph のファイルを、ユーザーのキャッシュに(`-C` の絶対パスごとに)書く。解析したディレクトリの中には書かない。置き場は `-graph <file>` で変える。
-- `-db FILE`: `-graph` と同じ(書くファイルを指す)。DB と graph のファイルは同じもの。
-- `-flow`: 解析(遅い)も走らせ、finding と uncertainty を DB に書く。`-flow` なしの DB は構造だけ(関数、呼び出し、辺、場所)で、流れの問いには答えない(`query -db`・`resolve -db` は終了コード 5)。JSON の index は `-taint` か `-o` のときだけ書く。
-- 流れも引く DB を作って引く例(`-db` に書くファイルが要るので、ここでは走らせない):
+- `rivus index [flags] [packages]`: reads the code once and writes a database file to the user's cache (one per absolute path of `-C`). It writes nothing inside the analysed directory. `-db FILE` says where to write instead.
+- `-flow`: also runs the analysis (slow) and writes the findings and uncertainties to the database. A database without `-flow` holds the structure only (functions, calls, edges, places) and cannot answer a question about flows: `query -db` and `resolve -db` end with exit code 5 and say `this db has no flow layer: it was written with the structure layer only. Write it again with: rivus index -flow -db <file>`.
+- An example that makes a database that answers flow questions too, and asks it (it needs a file to write with `-db`, so it is not run here):
 
 ```text
 rivus index -flow -db g.db ./...
 rivus query -db g.db -sink example.com/cases/lib.Sink
-rivus graph callers -graph g.db lib.Sink
+rivus graph callers -db g.db lib.Sink
 ```
 
-- `analyze -db FILE` でも同じ DB ができる(その回の finding が入る)。コードを読み直さずに何度も引くなら、この DB を使う。
-- `-taint`(JSON の index)と `rivus query -index <index.json>`、`rivus models coverage -index <index.json>` は今も使えるが、DB の方を使う。
+- `analyze -db FILE` makes the same database (with the findings of that run). When you ask many times without reading the code again, use this database.
 
-## graph: 引く
+## graph: look up
 
 ```sh example
 rivus graph info -C .
@@ -31,26 +29,26 @@ rivus graph callees -C . --depth 2 cases/hello.Direct
 rivus graph path -C . --from cases/hello.Direct --to lib.Sink
 ```
 
-- ファイルは `-graph <file>` か、`-C` のキャッシュから読む(解析するディレクトリの中のファイルは読まない)。読むたびに、ファイルを作った入力(ソース、フラグ、ルール、rivus と IR と層の版)を今のものと比べる。比べる先は `-C`、無ければファイルが記録した dir(`-ir` で作ったファイルは記録した IR)。違えば答えず、差の一覧を標準エラーに出して終了コード 6 で終わる。古い答えでよければ `-stale` を付ける: 答えの `snapshot` に `stale: true` と `stale_reasons` が付く(答えは古い入力のもの)。疑わしいとき(dir が読めない、など)も古いとして扱う。`info` は断らず、`-C` を付けると `snapshot.fresh` で報告する。
-- `query -db FILE`・`resolve -db FILE`(`-bookmarks` と一緒に)は、`index -flow -db` か `analyze -db` で作った DB から、コードを読み直さずに答える。同じ確かめをする。断るのは終了コード 6、`-stale` を付けると、結果に `stale: true` と `stale_reasons` が付く。
-- `info`: ファイルの中身、いつ、何から作ったか。
-- `callers <target>`、`callees <target>`: 呼ぶ側、呼ばれる側。`--depth N`、`--limit K`。`--refs` は、関数を値として持つ・渡す関係(`ref` の辺)も足す。組み込み(`len`、`append`)の呼び出しは省かれ、数が `omitted` に出る(`--include-builtin` で入れる)。
-- `path --from <target> | --from-entry --to <target>`: 最短から K 本。静的な呼び出しだけ、なければ動的、それもなければ候補が 20 を超える呼び出し(hub)、それもなければ参照を通る。参照を通る経路は `"relation": "calls+refs"`、`"certainty": "reference"` で、呼び出しではない。`searched` が、どこまで探したかを言う。
-- `impls <interface method>`: interface のメソッドの呼び出しが届きうる関数。`dispatchers <implementation>`: ある実装を候補に持つ、interface や関数値の呼び出し。
-- `calls`: 全部の呼び出しの辺を JSON Lines で(`rivus.calls/1`)。`--include-deps` で依存も。`"implicit": true` の行は、呼び出しに書かれていない呼び先: 本体のない関数(標準ライブラリ)が、渡されたものに対して自分のコードで呼ぶもの(`fmt.Println` が呼ぶ `String`、`sort.Slice` が呼ぶ関数)。ほかにも呼びうる(型や関数値が分からない)ときは、その呼び出しに `"unresolved": "implicit_callee_unknown"`(`callee` なし)の行が 1 つ付く。辺のない関数値の呼び出し(`kind: "value"`、`candidates: 0`)も、「追っていない」この印を付ける(`no_candidates` は「追ったが、呼び先の関数が 1 つも分からない」の意味で、関数値の呼びには付かない。同じ呼び出しに 2 行出ることもない)。その場で作って呼ぶ閉包(`go func(){…}()`、`defer func(){…}()`)は `kind: "static"`。Dart で、フィールドやリストから読んだ関数値を呼ぶ呼び出し(`r.h(ev)`)にも付く: `analyze` が呼び元の渡した関数を追った呼び先は、`"context": true` の行(辺の種類 `context`)で出る(`taint` つきの index、または `analyze -graph` のとき。`references/grep-graph.md`)。Dart の `Stream.listen` は callback を登録するだけで呼ばないので、`calls` に callback の行は出ず、`ref` の辺(`--refs`)で出る。`StreamController(sync: true)` の `add` は、`context` の行で listener を出す。流れの層がない graph では `add` に `implicit_callee_unknown` が付く。
-- 絞り込み: `--avoid <symbol>`(通らない)、`--avoid-call <file:line:col>`(その 1 つの呼び出しを通らない)、`--via <symbol>`、`--only-impl <type>`。答えの `filters` に、付けたものが出る。
+- The database is read from `-db <file>` or from the cache for `-C` (a file inside the analysed directory is not read). On every read, the input the database was made from (the source, the flags, the rules, and the versions of rivus, the IR and the layers) is compared with the current one. The comparison is made against `-C`, or, without it, the dir that the file recorded (for a file made with `-ir`, the IR it recorded). If they differ, it does not answer: it prints the list of differences on standard error and ends with exit code 6. If an old answer will do, add `-stale`: the answer's `snapshot` then has `stale: true` and `stale_reasons` (the answer is of the old input). When in doubt (the dir cannot be read, for one) it counts as old. `info` never refuses; with `-C` it reports `snapshot.fresh`.
+- `query -db FILE` and `resolve -db FILE` (with `-bookmarks`) answer from a database made by `index -flow -db` or `analyze -db`, without reading the code again. They make the same check. They refuse with exit code 6; with `-stale` the result carries `stale: true` and `stale_reasons`.
+- `info`: what the file holds, when and from what it was made.
+- `callers <target>`, `callees <target>`: the calling side and the called side. `--depth N`, `--limit K`. `--refs` adds the relations of holding or passing a function as a value (edges of kind `ref`). Calls of builtins (`len`, `append`) are left out and their number is in `omitted` (`--include-builtin` puts them in).
+- `path --from <target> | --from-entry --to <target>`: up to K paths, shortest first. It takes the static calls only; if there is none, the dynamic ones; if none, the calls with more than 20 candidates (hubs); if none, a way through references. A path through a reference says `"relation": "calls+refs"` and `"certainty": "reference"`, and is not a call. `searched` says how far it looked.
+- `impls <interface method>`: the functions that calls of the interface method may reach. `dispatchers <implementation>`: the calls through an interface or a function value that have the implementation among their candidates.
+- `calls`: every call edge as JSON Lines (`rivus.calls/1`). `--include-deps` adds the dependencies. A line with `"implicit": true` is a callee that the call does not write: what a function with no body (the standard library) calls, in its own code, on what it was given (the `String` that `fmt.Println` calls, the function that `sort.Slice` calls). When something else may also be called (the type or the function value is not known), that call has one more line with `"unresolved": "implicit_callee_unknown"` (no `callee`). A call of a function value with no edge (`kind: "value"`, `candidates: 0`) carries the same "not followed" mark (`no_callee` means "followed, and no function is known as the callee", and is not put on a call of a function value; the same call never has two lines). A closure made and called on the spot (`go func(){…}()`, `defer func(){…}()`) is `kind: "static"`. The mark is also put, in Dart, on a call of a function value read from a field or a list (`r.h(ev)`): the callees that `analyze` followed with the function the caller passed come as lines with `"context": true` (edge kind `context`; in a database with the flow layer, which `index -flow -db` and `analyze -db` write; `references/grep-graph.md`). Dart's `Stream.listen` only registers the callback and does not call it, so `calls` has no line for the callback; it comes as a `ref` edge (`--refs`). The `add` of a `StreamController(sync: true)` gives its listeners as lines of `context`. In a database without the flow layer, `add` carries `implicit_callee_unknown`.
+- Narrowing: `--avoid <symbol>` (do not go through it), `--avoid-call <file:line:col>` (do not go through that one call), `--via <symbol>`, `--only-impl <type>`. The answer's `filters` lists what was given.
 
-target の書き方: 関数(`os/exec.Command`、`(*pkg.T).Method`。前を省ける: ほかに同じ終わりがなければ。複数あれば、答えが候補を並べる)、`file:line:col`(その位置の呼び出し)、`file:line`、`site:<id>`(`rivus sites` の場所)。
+How to write a target: a function (`os/exec.Command`, `(*pkg.T).Method`; the front may be left out if no other function ends the same; if several do, the answer lists the candidates), `file:line:col` (the call at that position), `file:line`, `site:<id>` (a place of `rivus sites`).
 
-動的な呼び出し(interface、関数値)と implicit の辺は `kind` と `candidates`(届きうる関数の数)を持つ。`kind: "implicit"` の辺(path の step や callers/callees に出る)を通る path の `certainty` は `certain` ではなく `uncertain`(候補が多ければ `hub`): 呼び出しが書いていない呼び先だから。path は、道が見つからないとき `not_exhaustive_because.unresolved_calls` に、追っていない呼び出しを(`not followed` つきで)挙げる。`callees` の `frontier` は止まった呼び出しごとに `reason` を持つ: `too_many_candidates`(候補が 3 個より多い)、`not_followed`(追っていない。ほかにも呼びうる)、`no_callee`(追ったが、呼び先が分からない。候補 0 の `kind: interface` もここに出る: 「呼び先が無い」と「あるが分からない」は、この `reason` では分けられない)。`callers` は、追っていない呼び出しがあれば、それ経由の呼び元は答えにないと hint で言う。
+A dynamic call (an interface, a function value) and an implicit edge have `kind` and `candidates` (the number of functions that may be reached). The `certainty` of a path that goes through an edge of `kind: "implicit"` (it shows in the steps of `path` and in `callers`/`callees`) is `uncertain`, not `certain` (`hub` if the candidates are many), because the callee is not written in the call. When `path` finds no way, `not_exhaustive_because.unresolved_calls` lists the calls it did not follow (with `not followed`). The `frontier` of `callees` has a `reason` for each call it stopped at: `too_many_candidates` (more than 3 candidates), `not_followed` (not followed; something else may be called), `no_callee` (followed, and the callee is not known; an interface call with 0 candidates is here too: "there is no callee" and "there is one and it is not known" cannot be told apart by this `reason`). When some call was not followed, `callers` says in a hint that the callers through it are not in the answer.
 
-## resolve: 前に見た場所を、今のコードで探す
+## resolve: find the place you saw, in the current code
 
-`rivus resolve -bookmarks <file>`(標準入力は `-`)は、前に rivus が出した site や finding(そのまま写したもの)が、今のコードのどこにあるかを探す。コードが動いた後で、前の結果を引き継ぐときに使う。bookmark は、`fingerprint` を持つので、出力のまま渡す(`analyze` の出力そのもの、`sites` の出力そのもの、またはその配列。`id` と `fingerprint` を欠くとエラー)。site の ID(`s2:`)は、関数・symbol・category・式の内容から決まり、行の位置や、ほかの site の数には依らない。関数の名前を変えると、関数が別になるので `unresolved`(`not_found`)になる。
+`rivus resolve -bookmarks <file>` (`-` for standard input) finds where a site or a finding that rivus gave earlier (copied as it was) is in the current code. Use it to carry on the earlier result after the code moved. A bookmark has a `fingerprint`, so pass the output as it is (the very output of `analyze`, the very output of `sites`, or an array of them; one without `id` and `fingerprint` is an error). A site's ID (`s2:`) comes from the function, the symbol, the category and the content of the expression, and does not depend on the line or on the number of other sites. If a function is renamed it is another function, and the result is `unresolved` (`not_found`).
 
-- 出力の `schema_version` は `rivus.resolve/2`(status の意味が `/1` から変わった: 構造が同じで式が変わった呼びは `rematched` でなく `changed`、body だけの変化は `changed` でなく `unchanged`)。`findings` も `sites` も空の `analyze` の出力は、bookmark 0 件として読む。
-- 各 bookmark の `status`: `unchanged`(同じ呼び。行が動いても `current` の position が新しい行を言う)、`changed`(同じ場所の呼びで、式が変わった。2 つの snippet を比べる)、`rematched`(同じ式の呼びが複数あり、別の 1 つになった)、`ambiguous`(候補が複数)、`unresolved`(理由は `not_found` か `not_analyzed`)。
-- finding の bookmark は、流れが今もあるかも言う: `present`、`absent_now`、`not_evaluated`。
-- `-index <file>`: 保存した index に対して答える。
+- The output's `schema_version` is `rivus.resolve/2` (the meaning of the status changed from `/1`: a call with the same structure and another expression is `changed`, not `rematched`, and a change of the body alone is `unchanged`, not `changed`). The output of an `analyze` with no `findings` and no `sites` is read as 0 bookmarks.
+- The `status` of each bookmark: `unchanged` (the same call; if the line moved, the position in `current` says the new line), `changed` (a call at the same place, with the expression changed; compare the two snippets), `rematched` (there are several calls with the same expression, and it became another one), `ambiguous` (several candidates), `unresolved` (the reason is `not_found` or `not_analyzed`).
+- The bookmark of a finding also says whether the flow is still there: `present`, `absent_now`, `not_evaluated`.
+- `-db <file>`: answer from a saved database (`index -flow -db`, `analyze -db`); see `graph` above for exit codes 5 and 6.
 
-`resolve` の例は、bookmark のファイルが要るので、ここでは走らせない(テストの対象外)。
+The example of `resolve` needs a bookmark file, so it is not run here (it is not under test).
