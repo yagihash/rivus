@@ -24,7 +24,7 @@ ARGS_COPY=$t/args.txt SHAPES_JSON=$t/shapes.json TMPDIR=$t scripts/scalecmp/func
 [ "$(sed -n 1p "$t/args.txt")" = "-out" ] || die "first arg is not -out"
 [ "$(sed -n 3p "$t/args.txt")" = "-shapes" ] || die "-shapes missing"
 [ -z "$(sed -n 4p "$t/args.txt")" ] || die "param shifted into the empty shapes field: $(sed -n 4p "$t/args.txt")"
-tail -n 3 "$t/args.txt" | grep -qx -- "-wide" || die "-wide missing"
+grep -x -- "-wide" <(tail -n 3 "$t/args.txt") >/dev/null || die "-wide missing"
 [ "$(sed -n 6p "$t/args.txt")" = 20 ] || die "n (the last call, 5 * 4) is not in its place"
 grep -q '^empty'"$(printf '\t')"'5'"$(printf '\t')"'workers=1' "$t/out.txt" || die "output row is shifted: $(cat "$t/out.txt")"
 echo "functime_test: OK"

@@ -25,14 +25,14 @@ n=$(find "$t/a" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')
 # The saved dirs of the cases below are made before any run starts.
 # changed: one finding less in the saved result.
 cp -R "$t/a" "$t/changed"
-first=$(find "$t/changed" -name findings.json | sort | head -1)
+first=$(find "$t/changed" -name findings.json | sort | sed -n 1p)
 echo '[]' >"$first"
 # ghost: a saved input that is not run now.
 cp -R "$t/b" "$t/c"
-cp -R "$t/c/$(ls "$t/c" | head -1)" "$t/c/ghost"
+cp -R "$t/c/$(ls "$t/c" | sed -n 1p)" "$t/c/ghost"
 # extra: a file that only the saved dir has (the input itself is run now).
 cp -R "$t/b" "$t/d"
-f=$(find "$t/d" -name findings.json | sort | head -1)
+f=$(find "$t/d" -name findings.json | sort | sed -n 1p)
 cp "$f" "$(dirname "$f")/extra.json"
 
 # A repository path with regular-expression characters: it is written as <root> (a fixed string), nothing of it is left.
@@ -80,7 +80,7 @@ grep -q "DIFFERENT .*/findings.json" "$t/cmp-changed.out" || die "compare did no
 grep -q "DIFFERENT .*/extra.json" "$t/cmp-extra.out" || die "compare did not say which saved file is not written now"
 
 # The first line of graph.txt: the counts in parentheses, closed, without the path and the time.
-g=$(find "$t/a" -name graph.txt | sort | head -1)
+g=$(find "$t/a" -name graph.txt | sort | sed -n 1p)
 line=$(head -1 "$g")
 case "$line" in
   "rivus: wrote ("*" functions, "*" call sites, "*" edges, "*" sites, "*" files read)") ;;

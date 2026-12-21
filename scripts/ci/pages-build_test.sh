@@ -255,14 +255,14 @@ scripts/ci/pages-build.sh "$t/cbm" "$t/sitecbm" >/dev/null 2>&1 || die "an artif
 cmi=$t/sitecbm/index.html
 grep -q '<tr class="first"><td>go</td><td>xmod</td><td>xmod</td><td class="r">3</td>' "$cmi" || die "no row of the context xmod in the flow table"
 grep -q '<td>go</td><td>xmod</td><td>xwork</td><td class="r">1</td>' "$cmi" || die "no row of the context xwork in the flow table"
-check "combos: xmod comes before xwork" "$(grep -o '<td>go</td><td>xmod</td><td>x[a-z]*</td>' "$cmi" | head -2 | sed 's/<[^>]*>/ /g' | tr -s ' ' | tr '\n' ',')" ' go xmod xmod , go xmod xwork ,'
+check "combos: xmod comes before xwork" "$(grep -o '<td>go</td><td>xmod</td><td>x[a-z]*</td>' "$cmi" | sed -n 1,2p | sed 's/<[^>]*>/ /g' | tr -s ' ' | tr '\n' ',')" ' go xmod xmod , go xmod xwork ,'
 grep -q 'dart other module' "$cmi" || die "the other-module direction of Dart (no ground truth) is not said"
 check "combos: the history has the other module" "$(jq -c '.combos | [.flow["go:xmod"].rows, .calls["go:xmod"].edge]' "$t/sitecbm/history.jsonl")" '[4,4]'
 # the async contexts (rivus-bench v0.19.0): "<lang>:async" with the contexts await, then, listen, awaitfor and their return direction "<ctx>:ret", in the order of rivus-bench
 mk "$t/cba" cbaa
 jq '.languages += ["dart:async"] | .no_truth += ["swift:async"] | .flow["dart:async"] = {rows: 5, total: {match: 4, false_positive: 1}, contexts: {"then:ret": {rows: 1, classes: {false_positive: 1}}, "await:ret": {rows: 1, classes: {match: 1}}, then: {rows: 1, classes: {match: 1}}, await: {rows: 2, classes: {match: 2}}}} | .calls["dart:async"] = {total: {lines: 5, edge: 5, extra: 0}, contexts: {"await:ret": {lines: 1, edge: 1}, await: {lines: 4, edge: 4}}} | .out_of_scope["dart:async"] = 0' "$t/cb/combos.json" > "$t/cba/combos.json"
 scripts/ci/pages-build.sh "$t/cba" "$t/sitecba" >/dev/null 2>&1 || die "an artifact with dart:async in combos.json failed"
-check "combos: the async contexts are in the order of rivus-bench" "$(grep -o '<td>dart</td><td>async</td><td>[a-z:]*</td>' "$t/sitecba/index.html" | head -4 | sed 's/<[^>]*>/ /g' | tr -s ' ' | tr '\n' ',')" ' dart async await , dart async await:ret , dart async then , dart async then:ret ,'
+check "combos: the async contexts are in the order of rivus-bench" "$(grep -o '<td>dart</td><td>async</td><td>[a-z:]*</td>' "$t/sitecba/index.html" | sed -n 1,4p | sed 's/<[^>]*>/ /g' | tr -s ' ' | tr '\n' ',')" ' dart async await , dart async await:ret , dart async then , dart async then:ret ,'
 grep -q 'swift async' "$t/sitecba/index.html" || die "the async direction of an unmeasured language (no ground truth) is not said"
 # the combos of the default flags (bench-flow-default.sh: default/combos.json, the rows of type string, no calls): coverage.json has them, and the section a table of
 # its own with the languages that have such rows (dart, with none, is left out); an artifact without it has null and no such table
@@ -296,7 +296,8 @@ check "programs: the default flags" "$(jq -c '[.programs_default.flow.go.total.r
 check "programs: not in the history" "$(jq -c 'has("programs")' "$t/sitepg/history.jsonl" | sort -u)" false
 pgi=$t/sitepg/index.html
 for id in programs programs-flow programs-control programs-flow-default programs-control-default programs-calls; do grep -q "id=\"$id\"" "$pgi" || die "no $id in the page"; done
-pgi_calls=$(grep -o 'id="programs-calls".*' "$pgi")
+pgi_calls=$(grep -o 'id="programs-calls".*' "$pgi" || true)
+[ -n "$pgi_calls" ] || die "no programs-calls table in the page"
 grep -q 'implicit: edge</th><th class="r">implicit: uncertain</th><th class="r">implicit: no edge</th>' <<<"$pgi_calls" || die "no implicit: uncertain column in the programs calls table"
 check "programs: rows of the flow table (a program and the total)" "$(grep -o '<tr class="[a-z]*"><td>go</td><td>[^<]*</td><td class="r">' "$pgi" | wc -l | tr -d ' ')" 3
 grep -q 'programs-flow.*<th class="r k k-silent_miss" title="silent miss">' "$pgi" || die "the classes of the programs are not led by the silent miss"
@@ -306,7 +307,7 @@ grep -q '<td>other-request</td><td class="r z">0</td><td class="r z">0</td><td c
 grep -q 'href="latest/programs/rows.tsv"' "$pgi" || die "no link to programs/rows.tsv"
 grep -q '<code>rivus analyze -numeric-taint</code>' "$pgi" || die "the flags of the programs are not said"
 # the order of the columns is the one of the classes above (implicit_reported before implicit_not_reported)
-check "programs: implicit columns in the order of the classes" "$(grep -o 'id="programs-flow".*' "$pgi" | grep -o 'k-implicit_[a-z_]*" title' | head -2 | tr '\n' ' ')" 'k-implicit_reported" title k-implicit_not_reported" title '
+check "programs: implicit columns in the order of the classes" "$(grep -o 'id="programs-flow".*' "$pgi" | grep -o 'k-implicit_[a-z_]*" title' | sed -n 1,2p | tr '\n' ' ')" 'k-implicit_reported" title k-implicit_not_reported" title '
 # a language whose flow or calls have no `programs` is read as having none (it does not fail)
 cp "$t/pg/programs/programs.json" "$t/pg-programs.json"
 printf '{"rivus_flags":[],"languages":["go"],"no_truth":[],"flow":{"go":{"total":{"rows":0,"classes":{},"reasons":{}}}},"calls":{"go":{"total":{"lines":0}}},"out_of_scope":{"go":0}}\n' > "$t/pg/programs/programs.json"
@@ -535,7 +536,7 @@ scripts/ci/pages-build.sh "$t/pt" "$t/sitept" >/dev/null 2>&1 || die "a history 
 check "history.jsonl keeps every line" "$(wc -l < "$t/sitept/history.jsonl" | tr -d ' ')" 7
 check "points of the trend: the same number is left out" "$(sed -n '/id="trend"/,/By commit/p' "$t/sitept/index.html" | grep -o '<line class="dot"' | wc -l | tr -d ' ')" 3
 check "dividers where rivus-bench changed" "$(grep -o '<line class="ln bench"' "$t/sitept/index.html" | wc -l | tr -d ' ')" 2
-check "title of the first divider" "$(grep -o '<title>rivus-bench [^<]*' "$t/sitept/index.html" | sed 's/.*bench //' | head -1)" B2
+check "title of the first divider" "$(grep -o '<title>rivus-bench [^<]*' "$t/sitept/index.html" | sed 's/.*bench //' | sed -n 1p)" B2
 grep -q 'class="now"' "$t/sitept/index.html" || die "no latest value at the end of the line"
 grep -q 'viewBox="0 0 1000 100" preserveAspectRatio="none"' "$t/sitept/index.html" || die "the trend is not stretched to the card"
 stretched=$(sed -n '/preserveAspectRatio="none"/,/<\/svg>/p' "$t/sitept/index.html")
@@ -553,6 +554,6 @@ done
 mk "$t/cs" c4
 scripts/ci/pages-build.sh "$t/cs" "$t/sitecs" >/dev/null 2>&1 || die "calls history with plateaus failed"
 grep -q 'Trend by commit (' "$t/sitecs/index.html" || die "no history of the calls"
-check "calls history: rows left out (kept / all)" "$(sed -n '/id="calls"/,$p' "$t/sitecs/index.html" | grep -o 'Trend by commit ([0-9]* / [0-9]*)' | head -1)" 'Trend by commit (3 / 5)'
+check "calls history: rows left out (kept / all)" "$(sed -n '/id="calls"/,$p' "$t/sitecs/index.html" | grep -o 'Trend by commit ([0-9]* / [0-9]*)' | sed -n 1p)" 'Trend by commit (3 / 5)'
 
 echo "pages-build_test: ok" >&2

@@ -18,7 +18,7 @@ for j in $bench_jobs; do
 done
 
 # 2. the needs of ci-ok, with the changes job as bench-langs.sh answers for a pull request that only touches README.md
-needs_list=$(sed -n 's/^    needs: \[\(.*\)\]$/\1/p' <(awk '/^  ci-ok:/ {f=1} f' "$wf") | head -1 | tr -d ' ' | tr ',' ' ')
+needs_list=$(sed -n 's/^    needs: \[\(.*\)\]$/\1/p' <(awk '/^  ci-ok:/ {f=1} f' "$wf") | sed -n 1p | tr -d ' ' | tr ',' ' ')
 [ -n "$needs_list" ] || die "cannot read the needs of ci-ok"
 filter_outputs=$(awk '/^  ci-ok:/ {f=1} f && /filter-outputs: \|/ {g=1; next} g && /^            / {print $1; next} g {exit}' "$wf")
 [ -n "$filter_outputs" ] || die "cannot read the filter-outputs of ci-ok"

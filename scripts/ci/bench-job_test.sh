@@ -42,7 +42,7 @@ while IFS= read -r nm; do
 done < <(sed -n 's/^      - name: \(Keep .*\)$/\1/p' <<<"$job")
 
 # 4. ci-ok needs the job, and a failed bench job fails it (the rules of yagihash/actions/ci-ok: failure and cancelled fail; skipped and success pass)
-needs=$(sed -n 's/^    needs: \[\(.*\)\]$/\1/p' <(awk '/^  ci-ok:/ {f=1} f' "$wf") | head -1 | tr -d ' ' | tr ',' ' ')
+needs=$(sed -n 's/^    needs: \[\(.*\)\]$/\1/p' <(awk '/^  ci-ok:/ {f=1} f' "$wf") | sed -n 1p | tr -d ' ' | tr ',' ' ')
 case " $needs " in *" bench "*) ;; *) die "ci-ok does not need the job bench" ;; esac
 for gone in bench-flow bench-combos bench-small bench-std; do case " $needs " in *" $gone "*) die "ci-ok still needs the job $gone, which no longer exists" ;; esac; done
 echo "bench-job_test: ok" >&2

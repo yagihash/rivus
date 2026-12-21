@@ -340,8 +340,8 @@ jobs:
       # The tests of the packages other than cmd/rivus and the tests of the scripts of scripts/ci (release-pr, pages-build, history-check, split-check ...) run
       # at the same time, each with its output kept apart; the step fails when either fails (scripts/ci/go-packages.sh test-with-scripts).
       # The scripts' tests were a job of their own (script-tests); fetch-depth: 0 above gives the merge base for the checks that compare with the base.
-      # In a pull request that does not change scripts/**, Makefile, make/** or .github/workflows/** (script_tests of scripts/ci/bench-langs.sh) only the two
-      # tests that read cmd, internal and testdata (split-check_test.sh, bench-langs-select_test.sh) run ("guards"); a push to main runs all of them.
+      # In a pull request that does not change scripts/**, Makefile, make/** or .github/workflows/** (script_tests of scripts/ci/bench-langs.sh) only the
+      # tests whose paths match the changed files (scripts/ci/script-tests-paths.sh; split-check_test.sh and bench-langs-select_test.sh always) run ("guards"); a push to main runs all of them.
       - name: Test the packages other than cmd/rivus and the scripts of scripts/ci
         if: ${{ !cancelled() }}
         run: scripts/ci/go-packages.sh test-with-scripts ${{ needs.changes.outputs.script_tests != 'true' && 'guards' || '' }}
