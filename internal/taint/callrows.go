@@ -319,7 +319,7 @@ type cellWithKey struct {
 // callRowDests are the places that a row of calls names with a selector of the call: the result, or what an operand holds.
 func (s *state) callRowDests(cc *callCtx, t string) []Loc {
 	sel, err := model.ParseDest(t)
-	if err != nil || sel.Content {
+	if err != nil || sel.Content || sel.Part != "" {
 		return nil
 	}
 	if sel.Cell != "" {

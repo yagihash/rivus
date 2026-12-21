@@ -150,6 +150,9 @@ func (s *state) modelCell(cc *callCtx, sel model.Selector, v *sg.Value) string {
 // found by it), so the whole map is read for what is known here. The cells of the other sources are suffixed to each location,
 // as before.
 func (s *state) readCell(cc *callCtx, sel model.Selector, v *sg.Value, locs []Loc) ([]Loc, func(f found) bool) {
+	if sel.Part != "" {
+		return suffix(locs, model.PartStep(sel.Part)), nil // a part of the position (`from: recv.value`)
+	}
 	if sel.KeyArg == 0 {
 		if sel.Cell != "" {
 			return s.mapCellLocs(v, locs, sel.Cell), nil
