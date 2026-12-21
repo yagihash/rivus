@@ -20,11 +20,11 @@ out=$(first_missed_flow_rows "$t/rows.tsv")
 source "$(dirname "$0")/combo-dirs.sh"
 for _ in $(seq 100); do [ "$(default_groups other | tr '\n' ' ')" = "arg xmod " ] || die "default_groups lost a direction under pipefail"; done
 # pipe_closers <files>: the lines where a reader closes the pipe before its producer ends: "| head" and a grep that stops at its first match or says nothing (-q among other flags, -E -q,
-# --quiet, --silent, -m N, --max-count), except "|| true" lines, comment lines and tests. A trailing comment (whitespace, then #) is cut off before the match; a "#" glued to a word
+# --quiet, --silent, -m N, --max-count), except "|| true" lines, comment lines and this test itself (its shapes). A trailing comment (whitespace, then #) is cut off before the match; a "#" glued to a word
 # ("$#", "${#x}") is not taken for one, and a " #" inside a quoted string is, so a closer after it is not seen (a limit of the check). egrep and fgrep count as grep. The word after -e, -f,
 # --regexp or --file is a pattern or a file, not an option ("grep -e -q x" reads no -q), so it is cut off before the match (only when the flag word has no q or m, which would close the pipe itself).
 pipe_closers() {
-  grep -n '' /dev/null "$@" | grep -v '_test\.sh:' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | sed -E 's/[[:space:]]+#.*$//' |
+  grep -n '' /dev/null "$@" | grep -v 'pipefail-head_test\.sh:' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | sed -E 's/[[:space:]]+#.*$//' |
     sed -E 's/ +(-[a-ln-pr-zA-Z]*[ef]|--regexp|--file)[ =]+[^ |]+//g' |
     grep -E '\| *(head( |$)|[ef]?grep( +-[^ ]+)* +(-[a-zA-Z]*[qm][a-zA-Z0-9]*|--quiet|--silent|--max-count[= ]?[0-9]*)( |$))' | grep -v '|| true' || true
 }
@@ -33,6 +33,6 @@ printf '%s\n' 'a | head -1' 'a | grep -q x' 'a | grep -iq x' 'a | grep -qx x' 'a
   'a | grep -q x || true' '# a | grep -q x' 'a | grep -c x' 'a | grep -E x' 'a # | grep -q x' \
   'a | egrep -q x' 'a | fgrep -q x' 'a | egrep -m1 x' 'a | fgrep --quiet x' 'a | grep -e -q x' 'a | grep --regexp -q x' 'a | grep -E -e -m x' 'a | egrep -c x' 'a | tail -f | grep -q x' 'a | grep -e x|head -1' >"$t/shapes.sh"
 [ "$(pipe_closers "$t/shapes.sh" | wc -l | tr -d ' ')" = 16 ] || die "the check does not tell the closing shapes apart: $(pipe_closers "$t/shapes.sh")"
-bad=$(pipe_closers scripts/ci/*.sh scripts/bench/*.sh)
+bad=$(pipe_closers scripts/ci/*.sh scripts/bench/*.sh scripts/*_test.sh scripts/scalecmp/*_test.sh)
 [ -z "$bad" ] || die "a reader that closes the pipe early (head, grep -q; SIGPIPE under pipefail): $bad"
 echo "pipefail-head_test: ok" >&2

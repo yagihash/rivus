@@ -36,7 +36,8 @@ done
 out=$(TAINT_DEBT_ROOT=$t scripts/taint-debt.sh 2>/dev/null) || die "taint-debt.sh failed on the made-up tree"
 again=$(TAINT_DEBT_ROOT=$t scripts/taint-debt.sh 2>/dev/null)
 [ "$out" = "$again" ] || die "two runs differ: the output is not deterministic"
-want() { grep -qxF -- "$1" <<<"$out" || die "missing line: '$1' in: $out"; }
+# a whole-line match without a pipe or grep -q (grep -q closing its input early can end the writer with SIGPIPE under pipefail)
+want() { case $'\n'"$out"$'\n' in *$'\n'"$1"$'\n'*) ;; *) die "missing line: '$1' in: $out" ;; esac; }
 want "files (non-test): 22"
 want "lines (non-test): 445"
 want "special parts: 21"

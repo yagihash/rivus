@@ -33,6 +33,8 @@ if [ -n "$base" ] && [ -f "$base" ]; then be=$(num "$base" summary_elems) bf=$(n
 # per <elems> <functions>: summary_elems per function, empty when the functions are unknown
 per() { if [ -n "$2" ] && [ "$2" != 0 ]; then awk -v e="$1" -v f="$2" 'BEGIN { printf "%.2f", e / f }'; fi; }
 pct() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.1f", (a - b) * 100 / b }'; }
+# over <elems> <functions> <limit>: whether elems / functions is over the limit, by the raw value (not the 2-digit one that is shown)
+over() { awk -v e="$1" -v f="$2" -v m="$3" 'BEGIN { exit !(e / f > m + 0) }'; }
 gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 > b + 0) }'; }
 
 pe=$(per "$e" "$f") bpe=
@@ -83,7 +85,7 @@ if [ -n "${SELF_BASE_NOTE:-}" ]; then notes+=("$SELF_BASE_NOTE"); fi
 if [ -z "$pe" ]; then
   notes+=("FAIL: functions is missing (or 0), so summary_elems per function cannot be computed and the limit $maxpf cannot be judged.")
   status=1
-elif gt "$pe" "$maxpf"; then
+elif over "$e" "$f" "$maxpf"; then
   notes+=("FAIL: summary_elems per function $pe is over the limit $maxpf. Only the user raises the limit.")
   status=1
 fi

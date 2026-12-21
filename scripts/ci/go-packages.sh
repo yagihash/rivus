@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The job go-packages. Usage: scripts/ci/go-packages.sh <step>
-#   warm | vet | staticcheck | vet-darwin | vet-archs | test | shard-check | test-with-scripts [guards]
+#   warm | vet | staticcheck | vet-darwin | vet-archs | shard-check | test-with-scripts [guards]
 # Environment: SHORT ("-short" or empty).
 source "$(dirname "$0")/lib.sh"
 
@@ -34,16 +34,16 @@ test_with_scripts() {
   echo "::group::Tests of the packages other than cmd/rivus (exit $rc_go)" >&2
   cat "$d/go.log"
   echo "::endgroup::" >&2
-  echo "::group::Tests of the scripts of scripts/ci (exit $rc_sc)" >&2
+  # script-tests.sh opens a group for each test: no outer group, which would nest them
+  echo "Tests of the scripts of scripts/ci (exit $rc_sc):" >&2
   cat "$d/scripts.log"
-  echo "::endgroup::" >&2
   rm -rf "$d"
   [ "$rc_go" -eq 0 ] || log "FAILED: the tests of the packages (exit $rc_go)"
   [ "$rc_sc" -eq 0 ] || log "FAILED: the tests of the scripts (exit $rc_sc)"
   [ "$rc_go" -eq 0 ] && [ "$rc_sc" -eq 0 ] || exit 1
 }
 
-case "${1:?usage: go-packages.sh <warm|vet|staticcheck|vet-darwin|vet-archs|test|shard-check|test-with-scripts>}" in
+case "${1:?usage: go-packages.sh <warm|vet|staticcheck|vet-darwin|vet-archs|shard-check|test-with-scripts>}" in
   warm) make go-warm ;;
   vet) vet_pkgs ./... ;;
   staticcheck)
@@ -60,7 +60,6 @@ case "${1:?usage: go-packages.sh <warm|vet|staticcheck|vet-darwin|vet-archs|test
       echo "== $arch"
       GOARCH=$arch vet_pkgs ./internal/sandbox
     done ;;
-  test) test_pkgs ;;
   shard-check) make shard-check N=3 && make shard-check N=5 ;; # the two shard counts of the job `test`
   test-with-scripts) test_with_scripts "${2:-}" ;;
   *) die "unknown step '$1'" ;;

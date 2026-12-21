@@ -19,6 +19,8 @@ script_test_paths() {
     scripts/ci/scale-watch_test.sh) echo '!*_test.go !*/testdata/* !*/README.md !*/doc.go cmd/* internal/* go.mod go.sum' ;;
     # It loops over the directories of testdata/go-deps (each is a module that the script downloads and runs rivus on).
     scripts/ci/bench-deps_test.sh) echo 'testdata/go-deps/*' ;;
+    # It reads the file names of internal/sandbox and .github/actions, which the filters of ci.yml have to cover.
+    scripts/ci/ci-paths_test.sh) echo 'internal/sandbox/* .github/actions/*' ;;
     # Everything else works on the files of scripts/, Makefile, make/ and .github/workflows/, on fakes, or in a repository the test makes itself.
     # (dart-extractor_test.sh only needs the directory extractor/dart to exist; the benchcmp that most of them build is built before any test runs, so a build that fails fails the step.)
     scripts/ci/bench-axes_test.sh | scripts/ci/bench-base-mode_test.sh | scripts/ci/bench-calls_test.sh | scripts/ci/bench-ci-ok_test.sh | scripts/ci/bench-codegen_test.sh | \
