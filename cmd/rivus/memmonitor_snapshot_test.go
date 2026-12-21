@@ -7,7 +7,7 @@ import (
 
 // snapshot (the phase lines of -verbose) runs beside the sampling goroutine and stop: under -race this finds a shared read.
 func TestMemMonitorSnapshotConcurrent(t *testing.T) {
-	m := startMemMonitor()
+	m := startMemMonitor(nil)
 	var wg sync.WaitGroup
 	for i := 0; i < 4; i++ {
 		wg.Add(1)

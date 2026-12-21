@@ -59,9 +59,11 @@ type analyzeOpts struct {
 	passes      int
 	// maxMemory is -max-memory as given ("" when it was not); memLimit is what was decided from it (analyze sets it)
 	maxMemory string
-	memLimit  memoryLimit
-	numeric   bool
-	charTaint bool
+	// stopMemory is -stop-memory as given ("" when it was not)
+	stopMemory string
+	memLimit   memoryLimit
+	numeric    bool
+	charTaint  bool
 	// charTaintSet: -char-taint was given (true or false), so that the line about it with -numeric-taint is for a person who asked for both
 	charTaintSet bool
 	workers      int
@@ -249,6 +251,13 @@ func (o *analyzeOpts) register(fs *flag.FlagSet) {
 		o.maxMemory = v
 		return nil
 	})
+	fs.Func("stop-memory", "`size` of the memory at which the analysis stops, as it does at -timeout: when the memory in use of the process comes within 95% of it, the findings so far and the functions not analysed are written, the reason is \"memory\" in summary.incomplete_reasons (stats.memory_stopped) and on stderr, and the exit code is 4 (6GiB, 6GB, 512MiB, bytes; off: no limit, the default). Unlike -max-memory it stops the run. Checked every 250 ms and at the end of each phase, and before each function: the run may go on a little after the limit, so give a size below the memory of the machine. When -max-memory and GOMEMLIMIT are not given, the soft limit is set to 80% of it", func(v string) error {
+		if _, err := parseStopMemory(v); err != nil {
+			return err
+		}
+		o.stopMemory = v
+		return nil
+	})
 	fs.IntVar(&o.passes, "max-passes", taint.DefaultOptions().MaxPasses, "maximum number of passes over the program while summaries change (when it is reached, the result is written and the exit code is 4: summary.incomplete)")
 	fs.DurationVar(&o.timeout, "timeout", 0, "stop the analysis after this long and report what was found, then exit with code 4 (analysis incomplete; summary.incomplete) (0: no limit)")
 	fs.DurationVar(&o.funcTimeout, "func-timeout", taint.DefaultOptions().FuncTimeout, "stop the analysis of one function after this long (it is then recorded as depth_limit, func_timeout: a clock, so the result then depends on the load of the machine)")
@@ -260,7 +269,7 @@ func (o *analyzeOpts) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.memProf, "memprofile", "", "write a heap profile (allocations) to this file after the taint phase (development)")
 	fs.StringVar(&o.lockProf, "lockprofile", "", "write the mutex and block profiles of the taint phase to <this>.mutex and <this>.block (development)")
 	fs.StringVar(&o.cpuProf, "cpuprofile", "", "write a CPU profile of the taint phase to this file (development)")
-	usual(fs, "workers", "numeric-taint", "char-taint", "v", "timeout", "max-memory")
+	usual(fs, "workers", "numeric-taint", "char-taint", "v", "timeout", "max-memory", "stop-memory")
 	describe(fs, "dep-k", flagInfo{Not: "tuning; the default is 2"})
 	describe(fs, "scc-coarsen", flagInfo{Not: "tuning; the default is 5500 dependency functions in one component"})
 	describe(fs, "v", flagInfo{Not: "output"})

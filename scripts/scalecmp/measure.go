@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -94,9 +96,25 @@ func command(ctx context.Context, dir, name string, args ...string) ([]byte, err
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("%s %s: %w\n%s", name, strings.Join(args, " "), err, strings.TrimSpace(tail(errb.String(), 2000)))
+		return nil, fmt.Errorf("%s %s: %s: %w\n%s", name, strings.Join(args, " "), exitKind(err, errb.String()), err, strings.TrimSpace(tail(errb.String(), 2000)))
 	}
 	return out.Bytes(), nil
+}
+
+// exitKind says how a command ended, so that a heavy run that was stopped by rivus (-stop-memory: the findings and the reason are written, exit 4)
+// is told from one that was killed (a signal: the out-of-memory killer, the runner) and from one that failed.
+func exitKind(err error, stderr string) string {
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) {
+		return "failed to run"
+	}
+	if ws, ok := ee.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+		return fmt.Sprintf("KILLED by signal %d (%v): rivus did not stop itself, so no result was written; on a runner this is usually the out-of-memory killer", int(ws.Signal()), ws.Signal())
+	}
+	if ee.ExitCode() == 4 && strings.Contains(stderr, "stopped by -stop-memory") {
+		return "STOPPED by -stop-memory: rivus stopped itself near the memory limit and wrote what it had; this is a limit that was reached, not a crash"
+	}
+	return fmt.Sprintf("exited with code %d", ee.ExitCode())
 }
 
 func tail(s string, n int) string {
@@ -117,7 +135,7 @@ func measure(ctx context.Context, t *tools, rivus, work string, s *Shape, n int)
 		return Run{}, err
 	}
 	t0 := time.Now()
-	out, err := command(ctx, dir, rivus, s.rivusArgs()...)
+	out, err := command(ctx, dir, rivus, withStopMemory(s.rivusArgs(), os.Getenv("SCALECMP_STOP_MEMORY"))...)
 	wall := time.Since(t0)
 	if err != nil {
 		return Run{}, fmt.Errorf("rivus: %w", err)
@@ -133,4 +151,14 @@ func measure(ctx context.Context, t *tools, rivus, work string, s *Shape, n int)
 		}
 	}
 	return r, nil
+}
+
+// withStopMemory puts -stop-memory <size> after the command name of args (size "": args as they are), so that a run that nears the memory
+// of the runner stops and says so (see exitKind) and is not killed. SCALECMP_STOP_MEMORY gives the size; without it the runs are as before.
+func withStopMemory(args []string, size string) []string {
+	if size == "" || len(args) == 0 {
+		return args
+	}
+	out := append([]string{args[0], "-stop-memory", size}, args[1:]...)
+	return out
 }

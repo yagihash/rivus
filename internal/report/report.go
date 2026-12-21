@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/25"
+const SchemaVersion = "rivus.result/26"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -420,6 +420,7 @@ func Build(packages []string, loadErrors []ir.LoadError, st *sites.Result, res *
 // The reasons of summary.incomplete_reasons.
 const (
 	ReasonTimeout       = "timeout"        // the time limit of the whole run (-timeout) was reached
+	ReasonMemory        = "memory"         // the memory of the process neared -stop-memory: the run stopped there, and what was not analysed yet is missing
 	ReasonNotConverged  = "not_converged"  // the summaries still changed after the last pass (-max-passes)
 	ReasonFuncTimeout   = "func_timeout"   // a function was stopped by its own time limit (-func-timeout): its summary may miss flows
 	ReasonBudget        = "budget"         // a function was stopped by the work limit (the budget): its summary may miss flows

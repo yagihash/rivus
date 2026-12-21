@@ -29,6 +29,11 @@ type Options struct {
 	// analysed are left out and the result says so (depth_limit). Zero means
 	// no limit.
 	Timeout time.Duration
+	// MemoryStop, when set and true, stops the run the way Timeout does: between the analyses of functions, so the functions
+	// that were not analysed yet are left out and the result says so (stats.memory_stopped). Whoever sets it watches the memory
+	// of the process (cmd/rivus: -stop-memory); the engine only reads it, so the result up to the stop does not depend on how
+	// it was decided.
+	MemoryStop *atomic.Bool
 	// FuncTimeout bounds the time of the analysis of one function, whatever
 	// the budget; a function that exceeds it is treated like one that
 	// exceeded the budget (depth_limit). Zero means the default.

@@ -30,12 +30,20 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	if err := enumFlags["pass-stats-sort"].check(o.passStatsSort); err != nil {
 		return nil, err
 	}
-	ml, err := applyMemoryLimit(o.maxMemory)
+	stopBytes, err := parseStopMemory(o.stopMemory)
+	if err != nil {
+		return nil, err
+	}
+	var stop *memoryStop
+	if stopBytes > 0 {
+		stop = &memoryStop{Bytes: stopBytes}
+	}
+	ml, err := applyMemoryLimit(softLimitFor(stopBytes, o.maxMemory, os.Getenv("GOMEMLIMIT")))
 	if err != nil {
 		return nil, err
 	}
 	o.memLimit = ml
-	mon := startMemMonitor()
+	mon := startMemMonitor(stop)
 	defer mon.stop()
 	phase := o.phaseTimer(mon)
 	depSet, err := o.depDepthSet(patterns)
@@ -112,6 +120,9 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	opts.KGiven = o.kSet
 	opts.DepK = o.depDepth()
 	opts.Timeout = o.timeout
+	if stop != nil {
+		opts.MemoryStop = &stop.Flag
+	}
 	opts.FuncTimeout = o.funcTimeout
 	if b := internalBudget(); b > 0 {
 		opts.Budget = b
@@ -175,6 +186,9 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 		eng.SetIterationDump(d)
 	}
 	res = eng.Run()
+	if res.Stats.MemoryStopped {
+		stop.say()
+	}
 	o.extractMetrics.fill(&res.Stats)
 	if o.afterRead != nil {
 		// With the flow layer the graph is written after the analysis: what it followed at the calls of function values is

@@ -212,6 +212,9 @@ func (e *Engine) collect(st Stats) *Result {
 	case st.TimedOut:
 		res.Uncertainties = append(res.Uncertainties, newUncertainty(KindDepthLimit,
 			"the time limit was reached; functions not analysed yet are missing from the result", ""))
+	case st.MemoryStopped:
+		res.Uncertainties = append(res.Uncertainties, newUncertainty(KindDepthLimit,
+			"the memory limit (-stop-memory) was reached; functions not analysed yet are missing from the result", ""))
 	case !st.Converged:
 		res.Uncertainties = append(res.Uncertainties, newUncertainty(KindRecursionApproximation, "the summaries did not stabilise within the pass limit", ""))
 	}

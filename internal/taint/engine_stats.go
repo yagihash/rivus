@@ -25,6 +25,8 @@ type Stats struct {
 	OwnSpentMilli  int64    `json:"own_spent_ms,omitempty"`
 	NotConverged   []string `json:"not_converged,omitempty"`
 	TimedOut       bool     `json:"timed_out,omitempty"`
+	// MemoryStopped: the run was stopped because the memory of the process neared -stop-memory; the functions not analysed yet are missing
+	MemoryStopped bool `json:"memory_stopped,omitempty"`
 	// TestsSkipped is what was not read because the build does not ship it; absent when nothing was left out.
 	TestsSkipped *ir.TestsSkipped `json:"tests_skipped,omitempty"`
 	// DroppedGlobals are the package variables that a rule says hold nothing, and the number of functions
