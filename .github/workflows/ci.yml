@@ -3,7 +3,7 @@ name: CI
 # One workflow that always starts, and one check that a ruleset can require: `ci-ok` (the last job). The first job (`changes`) looks at
 # the files that changed, against the lists in that job ("a change here runs CI"), and the heavy jobs run only when
 # something that a test reads, a build takes in, or CI itself changed. A job that is skipped passes in `ci-ok`; a job that failed or was
-# cancelled does not. So the number of shards can change without the ruleset. A push to main runs everything.
+# cancelled does not. So the number of shards can change without the ruleset. A push to main runs every test and bench, and the jobs of the sandbox, `release-build` and `check-actions-security` only for their paths.
 # The runners of macOS and Linux run when what the isolation is made of changes (the files of that
 # system, and the files that both use).
 # A pull request runs the tests with -short; a push to main and a run by hand run all of them.
@@ -38,7 +38,9 @@ concurrency:
 
 jobs:
   # Which of the jobs below have to run. It is the first job, and a job that failed here fails `ci-ok`.
-  #   push (main)        everything runs, whatever the lists say (a wrong list shows there)
+  #   push (main)        the tests and the benches run whatever the lists say (a wrong list shows there); the sandbox jobs (isolation_*), `release` and `workflows` follow the lists
+  #                      like a pull request, against the commit before the push (dorny/paths-filter reads `before` of the event and diffs `before..HEAD`, so a push of several commits misses none;
+  #                      a first push (no `before`) lists every file as changed; a `before` that the checkout does not have fails the step). The checkout has the whole history (fetch-depth: 0).
   #   pull_request       the files that changed, against the lists below (dorny/paths-filter)
   #   workflow_dispatch  everything, without -short
   #   tagpr release PR   as pull_request (the branch starts with `tagpr-from-`; it changes CHANGELOG.md only, so the heavy jobs skip), and `release` is always true;
@@ -79,7 +81,7 @@ jobs:
       # A change here runs CI; what is not here does not (README.md, renovate.json ...). When a new top-level directory is added, add it here, and in scripts/ci/pages-paths.sh too (which pushes to main pages.yml publishes; the two lists must stay in step).
       # A file matches a filter when it matches one of its patterns and none of the ones that start with '!' (some-with-excludes).
       - id: paths
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           predicate-quantifier: some-with-excludes
@@ -156,7 +158,7 @@ jobs:
               - '.github/arbitre.yaml'
               - '.github/arbitre-baseline.json'
             # What the isolation is made of. The jobs of each system run for the files of that system and for the files that both use (a pull request that only
-            # touches the Linux files does not start the runner of macOS, and the other way round); a push to main and a run by hand run both.
+            # touches the Linux files does not start the runner of macOS, and the other way round); a run by hand runs both.
             isolation_common:
               - 'internal/sandbox/**'
               - '!internal/sandbox/*darwin*'
@@ -205,7 +207,7 @@ jobs:
           FILTER_WORKFLOWS: ${{ steps.paths.outputs.workflows }}
         run: |
           case "$EVENT_NAME" in
-            pull_request)
+            pull_request | push)
               for v in "$FILTER_CODE" "$FILTER_ISO_COMMON" "$FILTER_ISO_DARWIN" "$FILTER_ISO_LINUX" "$FILTER_DART" "$FILTER_RUST" "$FILTER_SELF" "$FILTER_RELEASE" "$FILTER_WORKFLOWS"; do
                 case "$v" in
                   true | false) ;;
@@ -215,11 +217,17 @@ jobs:
               isolation_darwin=false isolation_linux=false
               if [ "$FILTER_ISO_COMMON" = true ] || [ "$FILTER_ISO_DARWIN" = true ]; then isolation_darwin=true; fi
               if [ "$FILTER_ISO_COMMON" = true ] || [ "$FILTER_ISO_LINUX" = true ]; then isolation_linux=true; fi
-              shards='[0,1,2]' # a pull request skips the tests that only main runs, so 3 shards are about even (scripts/shard.sh)
-              code=$FILTER_CODE self=$FILTER_SELF dart=$FILTER_DART rust=$FILTER_RUST  release=$FILTER_RELEASE workflows=$FILTER_WORKFLOWS
+              if [ "$EVENT_NAME" = push ]; then
+                # the tests and the benches of a push to main run whatever the lists say; the sandbox jobs, the release build and the lint of the workflows follow the paths
+                shards='[0,1,2,3,4]' code=true self=true dart=true rust=true
+                release=$FILTER_RELEASE workflows=$FILTER_WORKFLOWS
+              else
+                shards='[0,1,2]' # a pull request skips the tests that only main runs, so 3 shards are about even (scripts/shard.sh)
+                code=$FILTER_CODE self=$FILTER_SELF dart=$FILTER_DART rust=$FILTER_RUST  release=$FILTER_RELEASE workflows=$FILTER_WORKFLOWS
+              fi
               # the release PR always builds the release (the one job it runs besides `release-pr`)
               if [ "$RELEASE_PR" = true ]; then release=true; fi ;;
-            *) shards='[0,1,2,3,4]' code=true self=true isolation_darwin=true isolation_linux=true dart=true rust=true  release=true workflows=true ;; # push, workflow_dispatch
+            *) shards='[0,1,2,3,4]' code=true self=true isolation_darwin=true isolation_linux=true dart=true rust=true  release=true workflows=true ;; # workflow_dispatch
           esac
           {
             echo "code=$code"
@@ -588,7 +596,7 @@ jobs:
         run: scripts/ci/gcp-exec.sh
 
   # The tests of the sandbox of macOS (internal/sandbox) on a runner of macOS. They run when something that
-  # the isolation is made of changes, and on a push to main and a run by hand.
+  # the isolation is made of changes (a pull request and a push to main), and on a run by hand.
   #
   # Only the tests that need no toolchain: what the probe cannot do under the sandbox, the ways out that are closed, the limits. The
   # extraction of Rust under the sandbox (the toolchain, the fetch) are the jobs `sandbox-e2e-linux` and `sandbox-e2e-darwin` below, and on the machine of the developer (RIVUS_SBX_RED=1, RIVUS_SBX_NET=1).
@@ -628,9 +636,12 @@ jobs:
       fail-fast: false
       matrix:
         # every one of these runners has a Linux of the 7.0 series (checked: `uname -r` in the log), so none has an old Landlock; an old kernel is made by the
-        # tests of a test binary (RIVUS_SBX_FAKE_ABI, TestSandboxOldKernels). ubuntu-24.04 differs in the userland (GNU coreutils; ubuntu-latest has the Rust ones, which are
-        # in /usr/lib/cargo/bin: that is how the test of the programs that may be run found a hole)
-        runner: [ubuntu-latest, ubuntu-26.04-arm, ubuntu-24.04, ubuntu-24.04-arm]
+        # tests of a test binary (RIVUS_SBX_FAKE_ABI, TestSandboxOldKernels). The userland differs (ubuntu-latest has the Rust coreutils, which are
+        # in /usr/lib/cargo/bin: that is how the test of the programs that may be run found a hole; ubuntu-24.04-arm has GNU coreutils).
+        # Two runners are enough because the two things that differ do not depend on each other: the CPU (the filter of seccomp is made for each
+        # architecture: x86-64 and arm64) and the userland (Rust or GNU coreutils). ubuntu-latest is x86-64 with the Rust coreutils, ubuntu-24.04-arm is
+        # arm64 with GNU ones, so each value of each is run once, and a combination that is not run (x86-64 with GNU, arm64 with Rust) has nothing of its own to find.
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
@@ -717,8 +728,8 @@ jobs:
   # The archives of a release (tagpr.yml, job `release-binaries`) are built only when a tag is made. Build them here as well, so that what would stop a
   # release stops the pull request first: a linked dependency with a copyleft or forbidden license (`go-licenses check`: restricted, reciprocal,
   # forbidden), or a module without a license file. A pull request runs it when the dependencies (go.mod, go.sum) or the build itself (the script, the
-  # two workflows) changed (the filter `release`); a push to main and a run by hand always run it. The one change that this misses in
-  # a pull request: code that starts to import a package of a module that go.mod already has. The run on main finds it.
+  # two workflows) changed (the filter `release`, a push to main too); a run by hand always runs it. The one change that this misses in
+  # a pull request or a push to main: code that starts to import a package of a module that go.mod already has. The release pull request of tagpr (where `release` is always true) finds it before the tag.
   release-build:
     needs: changes
     if: needs.changes.outputs.release == 'true'
