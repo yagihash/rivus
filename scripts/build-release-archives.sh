@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# リリース用のアーカイブを dist/ に作る（tagpr.yml の release-binaries と、PR の ci.yml の release-build が使う）。
+# Builds the release archives in dist/ (used by release-binaries of tagpr.yml and release-build of the PR's ci.yml).
 #
-# 使い方: scripts/build-release-archives.sh <版（v なし。例: 1.2.3）> [<ref>]
-#         scripts/build-release-archives.sh --source-only <版> [<ref>]
-# <ref> は、ソースの tarball を作る Git の ref（既定は HEAD。リリースでは、タグ v<版> を渡す）。
-# --source-only は、ソースの tarball だけを dist/ に作る（バイナリのビルドと go-licenses は動かさない。テスト用）。
+# Usage: scripts/build-release-archives.sh <version (without v, e.g. 1.2.3)> [<ref>]
+#        scripts/build-release-archives.sh --source-only <version> [<ref>]
+# <ref> is the Git ref the source tarball is made from (default HEAD; a release passes the tag v<version>).
+# --source-only builds only the source tarball in dist/ (no binary build and no go-licenses; for tests).
 #
-# ソースの tarball（rivus_<版>_source.tar.gz）は、tap の formula の url と sha256 に使う。GitHub が自動で作る
-# archive/refs/tags/<タグ>.tar.gz は、sha256 が変わらないことが保証されていない。`git archive` の出力は ref のコミットで決まり、
-# gzip -n はヘッダに時刻とファイル名を入れないので、同じ ref から同じ sha256 になる。トップのディレクトリは rivus-<版>/。
+# The source tarball (rivus_<version>_source.tar.gz) is used for the url and sha256 of the tap's formula. The archive/refs/tags/<tag>.tar.gz that GitHub makes by itself
+# has no guarantee that its sha256 stays the same. The output of `git archive` is decided by the commit of the ref,
+# and gzip -n puts no time and no file name in the header, so the same ref gives the same sha256. The top directory is rivus-<version>/.
 #
-# どのターゲットも cgo を使わない（modernc.org/sqlite は純 Go）。静的リンクで、1 台からまとめてクロスビルドする。
-# 各アーカイブには、rivus の LICENSE と、そのターゲットのバイナリにリンクされたもののライセンス文を入れる
-# （MIT / BSD / Apache-2.0 は、バイナリの配布にライセンス文と表示を求める）。
-#   - モジュール: LICENSE, LICENCE, COPYING, NOTICE, PATENTS で始まるファイル
-#   - Go の標準ライブラリ: $(go env GOROOT) の LICENSE と PATENTS
-# ライセンス文が見つからないモジュールがあれば、失敗にする（黙って載せずに出すのを避ける）。
+# No target uses cgo (modernc.org/sqlite is pure Go). They are statically linked and cross-built together from one machine.
+# Each archive holds the LICENSE of rivus and the license texts of what is linked into the binary of that target
+# (MIT / BSD / Apache-2.0 ask for the license text and the notice when a binary is distributed).
+#   - modules: the files that start with LICENSE, LICENCE, COPYING, NOTICE or PATENTS
+#   - the Go standard library: LICENSE and PATENTS of $(go env GOROOT)
+# It fails when a module has no license text (so that nothing is shipped silently without it).
 set -euo pipefail
 
 source_only=0
@@ -26,7 +26,7 @@ fi
 ver="${1:?usage: build-release-archives.sh [--source-only] <version without v> [<ref>]}"
 ref="${2:-HEAD}"
 
-# ソースの tarball を dist/ に作る。2 回作って、同一であることを確かめる（違えば失敗）。
+# Builds the source tarball in dist/. It is built twice and the two must be identical (a difference fails).
 build_source_tarball() {
   local out="dist/rivus_${ver}_source.tar.gz" again
   mkdir -p dist
@@ -47,7 +47,7 @@ fi
 
 goroot="$(go env GOROOT)"
 
-# 公式の配布物は $GOROOT/LICENSE を持つ。Homebrew の Go は、LICENSE を libexec（= GOROOT）の 1 つ上に置く。
+# An official distribution has $GOROOT/LICENSE. Homebrew's Go puts LICENSE one level above libexec (= GOROOT).
 go_license=""
 for d in "${goroot}" "${goroot}/.."; do
   if [ -f "${d}/LICENSE" ]; then go_license="${d}/LICENSE"; break; fi
@@ -60,18 +60,18 @@ fi
 rm -rf build dist
 mkdir -p dist
 
-# extractor のソースのハッシュ（本体に埋め込む。計算は internal/extractorhash の 1 か所）。ターゲットの GOOS/GOARCH を設定する前に、ホストで求める。
+# The hash of the extractor's sources (embedded in the binary; computed in one place, internal/extractorhash). It is computed on the host, before GOOS/GOARCH of the target are set.
 rust_hash="$(go run ./scripts/extractor-hash rust)"
 dart_hash="$(go run ./scripts/extractor-hash dart)"
 
-# バイナリにリンクされる依存に、コピーレフトのライセンスのものがあれば、ビルドを止める（ターゲットごとに、リンクされるものは違う）。
-# go-licenses の分類（https://github.com/google/licenseclassifier の category）で、次を禁止する:
-#   restricted: GPL, LGPL, AGPL など（強いコピーレフト）
-#   reciprocal: MPL, EPL, CDDL など（弱いコピーレフト。変更したファイルの公開を求める）
-#   forbidden:  ライセンスがない・利用を制限するもの（CC-BY-NC など）
-#   unknown:    分類できないもの（コピーレフトかどうか分からないので、通さない）。中身を確かめて問題がなければ、
-#               そのパッケージを go-licenses check の --ignore に足す（例外がこのファイルの差分として残る）
-# go-licenses は、ターゲットの GOOS/GOARCH でビルドできるものを調べる。ツール自体は、ホストの向きで入れる。
+# The build stops when a dependency linked into the binary has a copyleft license (what is linked differs for each target).
+# By the classification of go-licenses (the category of https://github.com/google/licenseclassifier), these are forbidden:
+#   restricted: GPL, LGPL, AGPL and the like (strong copyleft)
+#   reciprocal: MPL, EPL, CDDL and the like (weak copyleft; it asks for the release of the changed files)
+#   forbidden:  no license, or one that restricts use (CC-BY-NC and the like)
+#   unknown:    what cannot be classified (it is not known whether it is copyleft, so it does not pass). When the content is checked and there is no problem,
+#               add the package to --ignore of go-licenses check (the exception stays as a diff of this file)
+# go-licenses checks what builds for the GOOS/GOARCH of the target. The tool itself is installed for the host.
 # renovate: datasource=go depName=github.com/google/go-licenses/v2
 go_licenses_version=v2.0.1
 tools="$(mktemp -d)"

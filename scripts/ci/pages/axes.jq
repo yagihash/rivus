@@ -22,20 +22,20 @@ def axes_section($cov; $sev; $names; $shapes):
     | {pairs: ([$cs[] | .pairs // 0] | add // 0), distinguished: ([$cs[] | .distinguished // 0] | add // 0),
        classes: ([$cs[] | (.classes // {}) | to_entries[]] | group_by(.key) | map({key: .[0].key, value: (map(.value) | add)}) | from_entries)};
   def table($id; $lead; $cells; $langs):
-    "<table id=\"" + $id + "\"><thead><tr><th>言語</th><th>" + $lead + "</th><th class=\"r\" title=\"flow の行とその control の組の数\">組</th><th class=\"r\" title=\"flow の行が検出され(match・match_caveat)、control が検出されない(control_ok)組の数\">区別できた組</th><th>割合</th>" + ([ax_classes[] | head(.)] | join("")) + "</tr></thead><tbody>"
+    "<table id=\"" + $id + "\"><thead><tr><th>Language</th><th>" + $lead + "</th><th class=\"r\" title=\"The number of pairs of a flow row and its control\">Pairs</th><th class=\"r\" title=\"The number of pairs where the flow row is reported (match, match_caveat) and the control is not (control_ok)\">Distinguished</th><th>Share</th>" + ([ax_classes[] | head(.)] | join("")) + "</tr></thead><tbody>"
     + ([$langs[] as $l | ($cells[$l] // {}) as $c | ($l | ax_esc) as $le
         | ([$c | (if $id == "axes-fixtures" then ax_fixtures else ax_axes end) as $keys | $keys[] as $n | row($le; $n | ax_esc; $c[$n]; (if $n == $keys[0] then "first" else "" end))] | join(""))
-          + row($le; "<b>合計</b>"; total($c); "sum")] | join(""))
+          + row($le; "<b>Total</b>"; total($c); "sum")] | join(""))
     + "</tbody></table>";
   if $cov.axes == null then "" else
   $cov.axes as $a
   | (($a.axes // {}) | keys) as $fl
-  | "<h2 id=\"axes\">axes(axis ごとの精度)</h2><p class=\"lead\">rivus-bench の axis(<code>axes/&lt;言語&gt;/fixtures/&lt;axis&gt;--&lt;variant&gt;/</code>)は、値の流れが何に左右されるかを 1 つずつ取り出したものです。axis は 8 つで、request(<code>ctx</code>)、field(<code>field</code>)、添字やキー(<code>index</code>)、method の receiver(<code>recv</code>)、object の生成場所(<code>alloc</code>)、上書き(<code>overwrite</code>)、branch(<code>branch</code>)、closure(<code>closure</code>)です。各 axis に variant(1 つの関数の中、call をまたぐ、その axis に固有のもの)があり、variant ごとに int と string の組を持ちます。組は flow の行(<code>&lt;型&gt;--flow</code>)と control(<code>&lt;型&gt;--ctrl</code>)で、違いは 1 か所だけです。値を追うだけでその axis を扱わない道具は、control も報告します。そのため、組をどれだけ区別できたかで、道具が何を扱うかが分かります。上の表(<code>truth/</code> の行)や combos、programs とは混ぜていません。</p>"
-  + "<div class=\"trend\"><h3>axis ごと</h3><p class=\"sub\"><code>rivus analyze " + (($a.rivus_flags // []) | join(" ") | ax_esc) + "</code> で測っています。行ごとの分類: <a href=\"latest/axes/rows.tsv\">latest/axes/rows.tsv</a> · 数: <a href=\"latest/axes/axes.json\">latest/axes/axes.json</a></p>"
+  | "<h2 id=\"axes\">axes (precision per axis)</h2><p class=\"lead\">An axis of rivus-bench (<code>axes/&lt;language&gt;/fixtures/&lt;axis&gt;--&lt;variant&gt;/</code>) takes out, one at a time, something that the flow of a value depends on. There are 8 axes: request (<code>ctx</code>), field (<code>field</code>), index or key (<code>index</code>), the receiver of a method (<code>recv</code>), where an object is created (<code>alloc</code>), overwrite (<code>overwrite</code>), branch (<code>branch</code>) and closure (<code>closure</code>). Each axis has variants (inside one function, across a call, or specific to that axis), and each variant has pairs of int and string. A pair is a flow row (<code>&lt;type&gt;--flow</code>) and a control (<code>&lt;type&gt;--ctrl</code>), and they differ in one place only. A tool that only follows the value and does not handle the axis reports the control too, so how many pairs it could tell apart shows what the tool handles. These are not mixed with the tables above (the rows of <code>truth/</code>), combos or programs.</p>"
+  + "<div class=\"trend\"><h3>By axis</h3><p class=\"sub\">Measured with <code>rivus analyze " + (($a.rivus_flags // []) | join(" ") | ax_esc) + "</code>. The class of each row: <a href=\"latest/axes/rows.tsv\">latest/axes/rows.tsv</a> · counts: <a href=\"latest/axes/axes.json\">latest/axes/axes.json</a></p>"
   + table("axes-axes"; "axis"; $a.axes; $fl)
-  + "<p class=\"sub\">「組」は flow の行と control の組の数、「区別できた組」は、flow の行が検出され(match・match_caveat)、control が検出されない(control_ok)組の数です。どちらかが違う組(flow の行が検出されない、control を報告した、control に uncertainty が付いた)は数えません。列の印は上の「言語ごとの集計」と同じ分類で、失敗の重い順(左ほど重い)です。赤い数字は、silent miss と false positive の列と、「組」より少ない「区別できた組」の数(区別できなかった組がある行のもの)です。</p>"
-  + "<h3>variant ごと</h3>"
+  + "<p class=\"sub\">\"Pairs\" is the number of pairs of a flow row and its control. \"Distinguished\" is the number of pairs where the flow row is reported (match, match_caveat) and the control is not (control_ok). A pair that fails either way (the flow row is not reported, the control is reported, or the control has an uncertainty) is not counted. The marks of the columns are the classes of \"Totals by language\" above, from the heaviest failure to the lightest (the heaviest on the left). The red numbers are the silent miss and false positive columns, and the \"Distinguished\" numbers that are lower than \"Pairs\" (in rows with pairs that could not be told apart).</p>"
+  + "<h3>By variant</h3>"
   + table("axes-fixtures"; "axis--variant"; $a.fixtures; $fl)
-  + ($a.no_truth // [] | if length > 0 then "<p class=\"sub\">まだ正解のない言語: " + (join(", ") | ax_esc) + "。</p>" else "" end)
+  + ($a.no_truth // [] | if length > 0 then "<p class=\"sub\">Languages with no truth yet: " + (join(", ") | ax_esc) + ".</p>" else "" end)
   + "</div>"
   end;

@@ -93,6 +93,7 @@ merge_json "${combos[@]/%//combos.json}" >"$out/combos.json"
 # heads of the tables come from the first and every job adds its notes (the "- <lang>(<dir>): ..." lines) and its rows of each table (languages in order, arg before ret before xmod before async before dyn before nest before try)
 # combo_rest <summary.md> <job>: the sections after the combos' own (the ratchet of the job), kept whole for every job; the job (language and direction) is added to each
 # heading, because the sections of the jobs sit one after another and say the same title
+# The headings and bullets matched below in Japanese are the ones that benchcmp prints (its output is not translated yet); they change together with benchcmp.
 combo_rest() { summary_body "$1" | awk -v job="$2" '/^## / && !/^## 組み合わせ/ { r = 1 } r && /^## / { $0 = $0 " — " job } r'; }
 combo_part() { # <part> <summary.md>: part = intro (up to the flags line), notes, flowhead, flowrows, callshead, callsrows, callsnote
   summary_body "$2" | awk -v part="$1" '

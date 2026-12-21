@@ -35,10 +35,10 @@ the measured counts, as benchcmp axes-ratchet -update writes them for the langua
 $(cat "$work/measured.json")"
   rm -f "$work/measured.json"
 fi
-printf '\n## ラチェット(baselines/axes)\n\n```\n%s\n```\n' "$res" >>"$out/summary.md"
+printf '\n## Ratchet (baselines/axes)\n\n```\n%s\n```\n' "$res" >>"$out/summary.md"
 printf '%s\n' "$res" >&2
 bench_ratchet_base "benchcmp axes-ratchet -base" "$baseline" "" "$benchcmp" "$work" skip axes-ratchet
-printf '\n## ラチェット(baselines/axes、base との比較)\n\n```\n%s\n```\n' "$base_out" >>"$out/summary.md"
+printf '\n## Ratchet (baselines/axes, compared with base)\n\n```\n%s\n```\n' "$base_out" >>"$out/summary.md"
 printf '%s\n' "$base_out" >&2
 [ "$status" -eq 0 ] || die "the ratchet of the axes failed (see $out/summary.md)"
 [ "$base_status" -eq 0 ] || die "the check of baselines/axes against the base failed (see $out/summary.md)"

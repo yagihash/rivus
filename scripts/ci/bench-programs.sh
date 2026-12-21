@@ -46,10 +46,10 @@ $(cat "$work/measured.json")"
   printf '%s\n' "$res" >&2
   [ "$st" -eq 0 ] || status=1
 }
-check "ラチェット(baselines/programs)" "$out/programs.json"
-check "ラチェット(baselines/programs、既定のフラグ)" "$out/default/programs.json" -default-flags
+check "Ratchet (baselines/programs)" "$out/programs.json"
+check "Ratchet (baselines/programs, default flags)" "$out/default/programs.json" -default-flags
 bench_ratchet_base "benchcmp programs-ratchet -base" "$baseline" "" "$benchcmp" "$work" skip programs-ratchet
-printf '\n## ラチェット(baselines/programs、base との比較)\n\n```\n%s\n```\n' "$base_out" >>"$out/summary.md"
+printf '\n## Ratchet (baselines/programs, compared with base)\n\n```\n%s\n```\n' "$base_out" >>"$out/summary.md"
 printf '%s\n' "$base_out" >&2
 [ "$status" -eq 0 ] || die "the ratchet of the programs failed (see $out/summary.md)"
 [ "$base_status" -eq 0 ] || die "the check of baselines/programs against the base failed (see $out/summary.md)"

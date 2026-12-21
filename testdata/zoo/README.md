@@ -199,12 +199,12 @@ refs are `XTALK` (a call of a function value reaches a closure that was given to
 the standard library calls its argument, and no model says so), `CLOSURE-IN-MEMORY` and `FUNC-VALUE-MEMORY` (a function value that
 was kept in a field, a variable, a list or a map is not followed to its call).
 
-## 並べて出す PR が触るファイル(共有の一覧を持たない置き方)
+## Files that pull requests opened side by side touch (a layout with no shared list)
 
-モデル(組み込みの 1 パッケージ)や zoo のセルを足す PR は、**そのパッケージ・セル専用のファイルだけ**を触る。次の共有の一覧は、持たないか、ディレクトリから作るか、セルごとに分けてある。
+A pull request that adds a model (one built-in package) or a zoo cell touches **only the files that belong to that package or cell**. The shared lists below are either not kept, built from a directory, or split by cell.
 
-| もとの共有のファイル | 今の置き方 | 並べて出したときの conflict |
+| Shared file before | Layout now | Conflict when opened side by side |
 | --- | --- | --- |
-| `testdata/zoo-dart/exec/lib/cases.dart` | `cells/lib` から**生成**(コミットしない。`make zoo-dart-gen`、テストも書く) | なし |
-| `testdata/zoo-dart/{cells,exec}/pubspec.lock` | コミットしない(`.gitignore`。CI と `make setup` が `dart pub get`) | なし |
-| `testdata/zoo-dart/{cells,exec}/pubspec.yaml` | **生成**(コミットしない。`make zoo-dart-gen`、テストも書く)。cells は `cells/packages/` のディレクトリごとの path 依存、exec は、骨組みの `pubspec.yaml` の `zoo_exec_override: <範囲>` から、ぶつかる名前の `dependency_overrides` | なし(パッケージのディレクトリだけ) |
+| `testdata/zoo-dart/exec/lib/cases.dart` | **generated** from `cells/lib` (not committed; `make zoo-dart-gen`, and the test writes it too) | none |
+| `testdata/zoo-dart/{cells,exec}/pubspec.lock` | not committed (`.gitignore`; CI and `make setup` run `dart pub get`) | none |
+| `testdata/zoo-dart/{cells,exec}/pubspec.yaml` | **generated** (not committed; `make zoo-dart-gen`, and the test writes it too). cells: a path dependency for each directory of `cells/packages/`; exec: from `zoo_exec_override: <range>` of the skeleton `pubspec.yaml`, the `dependency_overrides` of the names that collide | none (only the package's directory) |
