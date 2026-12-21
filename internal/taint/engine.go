@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"os"
 	"runtime"
 	"sort"
 	"sync"
@@ -110,6 +111,11 @@ func (e *Engine) Run() *Result {
 		}
 		return out
 	}
+	if os.Getenv("RIVUS_SCOPE_ONLY") != "" {
+		e.scopeReport(os.Stderr, callees)
+		os.Exit(0)
+	}
+	fns = e.scopeFuncs(fns, callees)
 	sccs, callers := order(fns, callees)
 	levels := levelsOf(sccs, callees)
 	st0 := Stats{Levels: len(levels), LargestSCCDeps: e.coarsenBySize(sccs)}
@@ -320,6 +326,9 @@ func (e *Engine) Run() *Result {
 		}
 	}
 	e.addsStats(&st)
+	if os.Getenv("RIVUS_SCOPE_STATS") != "" {
+		e.scopeReport(os.Stderr, callees)
+	}
 	st.DepSpentMilli, st.OwnSpentMilli = depSpent.Milliseconds(), ownSpent.Milliseconds()
 	for _, d := range e.degraded {
 		switch {
