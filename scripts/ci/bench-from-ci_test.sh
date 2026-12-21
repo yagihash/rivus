@@ -68,10 +68,10 @@ for want in '## CI measurements' '| go | total | 9/10 (90.0%) | 8/10 (80.0%) |' 
   grep -qF -- "$want" "$t/out" || { cat "$t/out"; die "the block for the body lacks: $want"; }
 done
 grep -q '#### go' "$t/out" && die "the block holds more than the metrics table"
-# a run whose artifact lacks the numbers fails (the body is never written without them)
+# a run without the drift says so; a run without the programs metrics fails (the body is never written without them)
 cp -r "$t/a1" "$t/a1x"; rm "$t/a1x/bench-flow-go/drift.md"
-run "$t/a1x" && die "a run without drift.md passed"
-grep -q 'drift.md' "$t/log" || die "the missing drift.md is not named"
+run "$t/a1x" || true
+grep -q 'not measured in this run' "$t/out" || die "a run without drift.md does not say the drift was not measured"
 cp -r "$t/a1" "$t/a1y"; printf 'nothing\n' >"$t/a1y/bench-programs-go/summary.md"
 run "$t/a1y" && die "a summary without the metrics table passed"
 # the same run again: nothing changes

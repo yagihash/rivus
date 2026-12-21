@@ -58,6 +58,60 @@ else
 fi
 [ "${#langs[@]}" -gt 0 ] || die "no bench-flow-<lang> artifact in $dl_dir (the run kept none: it may be older than ci.yml's upload for pull requests)"
 
+need() { [ -s "$1" ] || die "$1 is missing or empty (the run does not hold every artifact of: ${langs[*]})"; }
+
+# The block for the `## CI measurements` of the pull request body, on stdout (everything else goes to stderr): paste it as it is. A number that the run does not hold fails here,
+# so that a body is never written without it (the precision and recall of the programs and the three drift counts, per language; the self-analysis when the run kept it).
+# The precision and recall are the table of summary.md of bench-programs-<lang>, the drift the table of drift.md of bench-flow-<lang> (both written by the jobs).
+table() { # table <awk start regex> <stop regex> <file>...: the lines of the table (header once, then the rows of every file)
+  local start=$1 stop=$2 f first=1
+  shift 2
+  for f in "$@"; do
+    awk -v start="$start" -v stop="$stop" -v first="$first" '$0 ~ start { on = 1 } stop != "" && $0 ~ stop { on = 0 } on && /^\| / { n++; if (first == 1 || n > 2) print }' "$f"
+    first=0
+  done
+}
+progs_md=() drift_md=()
+for l in "${langs[@]}"; do
+  need "$dl_dir/bench-programs-$l/summary.md"
+  progs_md+=("$dl_dir/bench-programs-$l/summary.md")
+  # the drift runs in a pull request only when the change touches what it reads (bench_drift of scripts/ci/bench-langs.sh); a run that has it for one language has it for all
+  [ -s "$dl_dir/bench-flow-$l/drift.md" ] && drift_md+=("$dl_dir/bench-flow-$l/drift.md")
+done
+prog_table=$(table '^### Metrics' '^#### ' "${progs_md[@]}" | clean)
+[ "$(printf '%s\n' "$prog_table" | wc -l)" -ge 3 ] || die "summary.md of bench-programs-* has no table of precision and recall"
+drift_table=""
+if [ "${#drift_md[@]}" -gt 0 ]; then
+  [ "${#drift_md[@]}" -eq "${#langs[@]}" ] || die "drift.md is in some bench-flow-<lang> artifacts but not all (${langs[*]})"
+  drift_table=$(table '^### drift' '' "${drift_md[@]}" | clean)
+  [ "$(printf '%s\n' "$drift_table" | wc -l)" -ge 3 ] || die "drift.md of bench-flow-* has no table of the drift counts"
+fi
+{
+  echo "## CI measurements"
+  echo
+  if [ -n "$dl_dir_run" ]; then
+    echo "CI run: https://github.com/${GITHUB_REPOSITORY:-yagihash/rivus}/actions/runs/$dl_dir_run"
+    echo
+  fi
+  echo "### programs: precision and recall (-numeric-taint)"
+  echo
+  echo "$prog_table"
+  echo
+  echo "### drift (hop_is_edge, same_calls, traced_in_calls)"
+  echo
+  if [ -n "$drift_table" ]; then echo "$drift_table"; else echo "- not measured in this run: the drift check runs in a pull request only when the change touches what it reads (scripts/ci/bench-langs.sh)"; fi
+  echo
+  echo "### self-analysis"
+  echo
+  self=$dl_dir/self-analysis/self-analysis.json
+  if [ -s "$self" ]; then
+    jq -r '"- summary_elems: \(.summary_elems), functions: \(.functions // "?"), per function: \(if (.functions // 0) > 0 then (.summary_elems / .functions * 100 | round / 100) else "?" end)"' "$self" | clean
+    echo "- the ratio to the base is in the job summary of the shard that ran TestSelfAnalysisConverges (scripts/ci/self-check.sh)"
+  else
+    echo "- the run kept no self-analysis numbers (TestSelfAnalysisConverges runs only when the change can move them)"
+  fi
+} | tee "$work/measurements.md"
+
 # A pull request runs the measurement with the default flags only when it changes that measurement (scripts/ci/bench-langs.sh, bench_flow_default); a run without it cannot give
 # baselines/flow-default and the flow_default side of combos, so say that instead of "the artifact is missing".
 if ! compgen -G "$dl_dir/bench-flow-default-*" >/dev/null; then
@@ -80,55 +134,6 @@ while read -r n; do
   [ -d "$dl_dir/$n" ] || die "the artifact $n (named by scripts/ci/pages-artifacts.sh) is not in $dl_dir: the run did not keep it (its upload step may have failed: a pull request's CI does not fail the job for that, and the job's annotation says so; run the failed jobs again with gh run rerun --failed, or the whole run, and use that run)"
 done <<<"$names"
 
-need() { [ -s "$1" ] || die "$1 is missing or empty (the run does not hold every artifact of: ${langs[*]})"; }
-
-# The block for the `## CI measurements` of the pull request body, on stdout (everything else goes to stderr): paste it as it is. A number that the run does not hold fails here,
-# so that a body is never written without it (the precision and recall of the programs and the three drift counts, per language; the self-analysis when the run kept it).
-# The precision and recall are the table of summary.md of bench-programs-<lang>, the drift the table of drift.md of bench-flow-<lang> (both written by the jobs).
-table() { # table <awk start regex> <stop regex> <file>...: the lines of the table (header once, then the rows of every file)
-  local start=$1 stop=$2 f first=1
-  shift 2
-  for f in "$@"; do
-    awk -v start="$start" -v stop="$stop" -v first="$first" '$0 ~ start { on = 1 } stop != "" && $0 ~ stop { on = 0 } on && /^\| / { n++; if (first == 1 || n > 2) print }' "$f"
-    first=0
-  done
-}
-progs_md=() drift_md=()
-for l in "${langs[@]}"; do
-  need "$dl_dir/bench-programs-$l/summary.md"
-  need "$dl_dir/bench-flow-$l/drift.md"
-  progs_md+=("$dl_dir/bench-programs-$l/summary.md")
-  drift_md+=("$dl_dir/bench-flow-$l/drift.md")
-done
-prog_table=$(table '^### Metrics' '^#### ' "${progs_md[@]}" | clean)
-[ "$(printf '%s\n' "$prog_table" | wc -l)" -ge 3 ] || die "summary.md of bench-programs-* has no table of precision and recall"
-drift_table=$(table '^### drift' '' "${drift_md[@]}" | clean)
-[ "$(printf '%s\n' "$drift_table" | wc -l)" -ge 3 ] || die "drift.md of bench-flow-* has no table of the drift counts"
-{
-  echo "## CI measurements"
-  echo
-  if [ -n "$dl_dir_run" ]; then
-    echo "CI run: https://github.com/${GITHUB_REPOSITORY:-yagihash/rivus}/actions/runs/$dl_dir_run"
-    echo
-  fi
-  echo "### programs: precision and recall (-numeric-taint)"
-  echo
-  echo "$prog_table"
-  echo
-  echo "### drift (hop_is_edge, same_calls, traced_in_calls)"
-  echo
-  echo "$drift_table"
-  echo
-  echo "### self-analysis"
-  echo
-  self=$dl_dir/self-analysis/self-analysis.json
-  if [ -s "$self" ]; then
-    jq -r '"- summary_elems: \(.summary_elems), functions: \(.functions // "?"), per function: \(if (.functions // 0) > 0 then (.summary_elems / .functions * 100 | round / 100) else "?" end)"' "$self" | clean
-    echo "- the ratio to the base is in the job summary of the shard that ran TestSelfAnalysisConverges (scripts/ci/self-check.sh)"
-  else
-    echo "- the run kept no self-analysis numbers (TestSelfAnalysisConverges runs only when the change can move them)"
-  fi
-} | tee "$work/measurements.md"
 
 benchcmp=$work/benchcmp
 go build -o "$benchcmp" ./scripts/benchcmp
