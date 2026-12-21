@@ -11,9 +11,10 @@ import (
 
 // indexCmd is "rivus index".
 type indexCmd struct {
-	o    analyzeOpts
-	db   *string
-	flow *bool
+	o     analyzeOpts
+	db    *string
+	flow  *bool
+	irOut *string
 }
 
 func indexFlags(fs *flag.FlagSet) *indexCmd {
@@ -21,9 +22,12 @@ func indexFlags(fs *flag.FlagSet) *indexCmd {
 	c.o.register(fs)
 	c.db = fs.String("db", "", "the database file to write (default: in the user's cache, by the absolute path of -C)")
 	c.flow = fs.Bool("flow", false, "also run the taint analysis (slow) and write its findings and uncertainties into the database file")
+	c.irOut = fs.String("ir-out", "", "also write the IR that the Dart or Rust extractor made to this file (the form that -ir reads); a Go run has none")
+	describe(fs, "ir-out", flagInfo{Not: "what to write: a copy of the extractor's stream; the database file is the same"})
 	describe(fs, "flow", flagInfo{Not: "what to write: also the findings of the taint analysis"})
 	usual(fs, "db", "flow")
-	kind(fs, "file", "db")
+	diagnostic(fs, "ir-out")
+	kind(fs, "file", "db", "ir-out")
 	return c
 }
 
@@ -34,6 +38,7 @@ func runIndex(args []string) error {
 	fs.Parse(args)
 	pats := c.o.takeArgs(fs, args)
 	o := &c.o
+	o.irOut = *c.irOut
 	path, err := graphFile(*c.db, o)
 	if err != nil {
 		return err
@@ -46,6 +51,9 @@ func runIndex(args []string) error {
 	rep, err := o.analyze(pats)
 	if err != nil {
 		return err
+	}
+	if o.irOut != "" && o.irOutUsed == "" {
+		return fmt.Errorf("-ir-out: no extractor ran, so there is no IR to write (only a Dart or Rust run has one)")
 	}
 	fmt.Fprintf(os.Stderr, "rivus: wrote %s (%d functions, %d call sites, %d edges, %d sites, %d files read, %d ms)\n",
 		path, counts.Funcs, counts.CallSites, counts.Edges, counts.Sites, counts.Files, time.Since(started).Milliseconds())

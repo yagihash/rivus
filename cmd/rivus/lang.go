@@ -455,12 +455,30 @@ func (o *analyzeOpts) extractRaw(lang string) ([]byte, error) {
 // extractInto is extractRaw; with w, the stream goes to w as the extractor writes it and nothing is returned.
 func (o *analyzeOpts) extractInto(lang string, w io.Writer) ([]byte, error) {
 	t0 := time.Now()
+	var keep *irOutFile
+	if o.irOut != "" {
+		var err error
+		if keep, err = o.openIROut(lang); err != nil {
+			return nil, err
+		}
+		if w != nil {
+			w = io.MultiWriter(w, keep)
+		}
+	}
 	var cw *countWriter
 	if w != nil {
 		cw = &countWriter{w: w}
 		w = cw
 	}
 	out, err := o.extractIntoUnmeasured(lang, w)
+	if keep != nil {
+		if err == nil && w == nil {
+			_, err = keep.Write(out)
+		}
+		if err = keep.close(err); err != nil {
+			return nil, err
+		}
+	}
 	o.extractMetrics.add(time.Since(t0), int64(len(out))+cw.count())
 	return out, err
 }
