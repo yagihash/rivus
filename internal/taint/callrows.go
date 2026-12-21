@@ -113,6 +113,10 @@ func (e *Engine) callbackFuncs(ci *sg.Instr) []*sg.Func {
 		return out
 	}
 	for _, r := range rows {
+		if row := r.row(); row.On != "" {
+			out = append(out, e.onTargets(ci, ci.Callee.Symbol, row, ci.Recv(), ci.CallArgs()).fns...)
+			continue
+		}
 		if m := r.row().Method; m != "" {
 			out = append(out, e.methodImpls(ci.Callee.Symbol, m)...)
 			continue
@@ -164,6 +168,10 @@ func (s *state) callBindings(cc *callCtx) []*sg.Value {
 // applyCallRow applies one row of calls at the call.
 func (s *state) applyCallRow(cc *callCtx, p *model.Propagator, i int, mref *ModelRef) {
 	row := p.Calls[i]
+	if row.On != "" {
+		s.applyOnRow(cc, row)
+		return
+	}
 	if row.Method != "" {
 		s.applyMethodRow(cc, row)
 		return

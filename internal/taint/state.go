@@ -54,6 +54,9 @@ type found struct {
 	Cut bool
 }
 
+// isBoxed says whether the parameter is one of state.boxed.
+func (s *state) isBoxed(param int) bool { return param >= 0 && param < 64 && s.boxed&(1<<param) != 0 }
+
 // state is the analysis state of one function.
 type state struct {
 	// coarse: the function is a dependency function of a component that was moved to the coarse summary (coarse.go): its
@@ -213,9 +216,9 @@ type state struct {
 	// inBox: copyLoc is copying what is in the box of a thrown value (OpExceptionValue): a symbolic element of a parameter that is
 	// found in a cell above the box (a value that was thrown with no box) is not extended into it
 	inBox bool
-	// recvBoxed: the receiver of the call being applied is an interface value that holds a
-	// pointer (what it points to lives under "/*"), and the callee takes the pointer itself
-	recvBoxed bool
+	// boxed: the parameters (by bit) of the call being applied whose argument is an interface value that holds
+	// a pointer (what it points to lives under "/*"), where the callee takes the pointer itself
+	boxed uint64
 	// panicBind: what the element of recover() (panicParam) is at the call being applied (recover.go)
 	panicBind panicBind
 

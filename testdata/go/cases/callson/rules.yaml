@@ -1,0 +1,32 @@
+# The rows that call a method of an operand (calls with on), for the libraries of dep.
+ruleset: rivus/callson@1
+
+propagators:
+  - symbol: (*example.com/cases/cases/callson/dep.LitImpl).Accept
+    flows: []
+    calls:
+      - {on: arg0, method: "Visit{Self}", self_strip_suffix: Impl, with: [recv]}
+  - symbol: (*example.com/cases/cases/callson/dep.Num).Accept
+    flows: []
+    calls:
+      - {on: arg0, method: "Visit{Self}", self_strip_suffix: Impl, with: [recv]}
+  - symbol: (*example.com/cases/cases/callson/dep.ExtImpl).Accept
+    flows: []
+    calls:
+      - {on: arg0, method: "Visit{Self}", self_strip_suffix: Impl, with: [recv]}
+  - symbol: (example.com/cases/cases/callson/dep.Node).Accept
+    flows: []
+    calls:
+      - {on: arg0, method: "Visit{Self}", self_strip_suffix: Impl, with: [recv]}
+  - symbol: (*example.com/cases/cases/callson/dep.CircleImpl).Accept
+    flows: []
+    calls:
+      - {on: arg0, method: "Visit{Self}", with: [recv]}
+  - symbol: example.com/cases/cases/callson/dep.Validate
+    flows: []
+    calls:
+      - {on: arg0, method: ValidatorValue}
+  - symbol: (*example.com/cases/cases/callson/dep.Client).AddHook
+    flows: []
+    calls:
+      - {on: arg0, method: ProcessHook}

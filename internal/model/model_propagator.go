@@ -238,6 +238,19 @@ type CallRow struct {
 	// called, with the receiver and With. The positions of a row with a method count every operand of the call, the
 	// receiver first (arg0), as the models of Rust do.
 	Method string `yaml:"method"`
+	// On, with Method (Go and Dart), is the operand of the call whose method is called instead of a method of the
+	// receiver's trait: recv or argN, counted as in a row of Fn (the receiver is not an argN). The method is looked up
+	// in the type of the operand (Dart: inherited ones, and the overrides of the subtypes; Go: the concrete type, or
+	// when the operand is of an interface type, the implementations that OnImpls has). With is what the method is
+	// given after its receiver, as in a row of Fn. In Method, {Self} is the name of the class (Go: the type) whose
+	// method is being called, the one that the row is written for.
+	On string `yaml:"on"`
+	// SelfStripSuffix is taken from the end of the name that {Self} stands for (`LitImpl` with `Impl` is `Lit`).
+	SelfStripSuffix string `yaml:"self_strip_suffix"`
+	// OnImpls are, for a row with On of Go, the methods of the code under analysis that implement the methods named by
+	// Method of the interface that is the declared type of the operand, by method name. The expansion of the rules
+	// fills it (the Go program says which types implement an interface); it is not read from a file.
+	OnImpls map[string][]string `yaml:"-"`
 	// With is what the callback is called with, parameter by parameter from the first: entry k fills
 	// parameter k, and "" fills none. The YAML is a list of positions (`[arg1, recv]`), or of
 	// `{param: 1, from: recv}` that say the parameter by number (`from: none` leaves it empty), so that

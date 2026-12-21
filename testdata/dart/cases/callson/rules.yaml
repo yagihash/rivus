@@ -1,0 +1,40 @@
+# The source, the sink, and the rows that call a method of an operand (calls with on) for the libraries of dep.dart.
+ruleset: rivus/dart-callson@1
+
+sources:
+  - symbol: package:callson/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:callson/lib.dart#sink
+    category: test
+
+propagators:
+  - symbol: package:callson/dep.dart#LitImpl.accept
+    flows: []
+    calls:
+      - {on: arg0, method: "visit{Self}", self_strip_suffix: Impl, with: [recv]}
+  - symbol: package:callson/dep.dart#Num.accept
+    flows: []
+    calls:
+      - {on: arg0, method: "visit{Self}", self_strip_suffix: Impl, with: [recv]}
+  - symbol: package:callson/dep.dart#ExtImpl.accept
+    flows: []
+    calls:
+      - {on: arg0, method: "visit{Self}", self_strip_suffix: Impl, with: [recv]}
+  - symbol: package:callson/dep.dart#Node.accept
+    flows: []
+    calls:
+      - {on: arg0, method: "visit{Self}", self_strip_suffix: Impl, with: [recv]}
+  - symbol: package:callson/dep.dart#CircleImpl.accept
+    flows: []
+    calls:
+      - {on: arg0, method: "visit{Self}", with: [recv]}
+  - symbol: package:callson/dep.dart#validate
+    flows: []
+    calls:
+      - {on: arg0, method: validatorValue}
+  - symbol: package:callson/dep.dart#Client.addHook
+    flows: []
+    calls:
+      - {on: arg0, method: processHook}

@@ -57,45 +57,7 @@ func (p *Program) Implementations(symbol string) ([]string, error) {
 		return nil, fmt.Errorf("%q: the interface has no method %s", symbol, method)
 	}
 
-	found := map[string]bool{}
-	for _, op := range p.OwnPkgs {
-		names := make([]string, 0, len(op.Members))
-		for n := range op.Members {
-			names = append(names, n)
-		}
-		sort.Strings(names)
-		for _, n := range names {
-			tm, ok := op.Members[n].(*ssa.Type)
-			if !ok {
-				continue
-			}
-			t := tm.Type()
-			if types.IsInterface(t) {
-				continue
-			}
-			if named, ok := t.(*types.Named); ok && named.TypeParams().Len() > 0 {
-				continue // a generic type has no single method set
-			}
-			for _, cand := range []types.Type{t, types.NewPointer(t)} {
-				if !types.Implements(cand, iface) {
-					continue
-				}
-				sel := types.NewMethodSet(cand).Lookup(target.Pkg(), method)
-				if sel == nil {
-					continue
-				}
-				if fn, ok := sel.Obj().(*types.Func); ok {
-					found[fn.FullName()] = true
-				}
-			}
-		}
-	}
-	out := make([]string, 0, len(found))
-	for s := range found {
-		out = append(out, s)
-	}
-	sort.Strings(out)
-	return out, nil
+	return p.implementers(iface, target), nil
 }
 
 // splitMethodSymbol splits "(pkg.Type).Method" into "pkg.Type" and "Method".
@@ -195,5 +157,134 @@ func (p *Program) PackagePaths() []string {
 	for _, pkg := range p.SSA.AllPackages() {
 		out = append(out, pkg.Pkg.Path())
 	}
+	return out
+}
+
+// OnImplementations implements model.OnResolver: for the methods for which match is true of the interface that is the
+// declared type of the operand on (recv or argN) of the function symbol, the implementations of each.
+func (p *Program) OnImplementations(symbol, on string, match func(string) bool) map[string][]string {
+	sig := p.signatureOf(symbol)
+	if sig == nil {
+		return nil
+	}
+	sel, err := model.ParseSelector(on)
+	if err != nil {
+		return nil
+	}
+	var t types.Type
+	switch {
+	case sel.Kind == model.SelRecv && sig.Recv() != nil:
+		t = sig.Recv().Type()
+	case sel.Kind == model.SelArg && !sel.All && sel.Index < sig.Params().Len():
+		t = sig.Params().At(sel.Index).Type()
+	default:
+		return nil
+	}
+	iface, ok := t.Underlying().(*types.Interface)
+	if !ok {
+		return nil
+	}
+	out := map[string][]string{}
+	for i := 0; i < iface.NumMethods(); i++ {
+		if m := iface.Method(i); match(m.Name()) {
+			if impls := p.implementers(iface, m); len(impls) > 0 {
+				out[m.Name()] = impls
+			}
+		}
+	}
+	return out
+}
+
+// signatureOf is the signature of the function or method of a symbol ("pkg.Func", "(pkg.Type).Method",
+// "(*pkg.Type).Method") of a loaded package, or nil.
+func (p *Program) signatureOf(symbol string) *types.Signature {
+	typeStr, method := "", symbol
+	pointer := false
+	if rest, ok := strings.CutPrefix(symbol, "("); ok {
+		rest, pointer = strings.CutPrefix(rest, "*")
+		end := strings.Index(rest, ").")
+		if end < 0 {
+			return nil
+		}
+		typeStr, method = rest[:end], rest[end+2:]
+	}
+	full := typeStr
+	if full == "" {
+		full = symbol
+	}
+	dot := strings.LastIndex(full, ".")
+	if dot < 0 {
+		return nil
+	}
+	pkg := p.SSA.ImportedPackage(full[:dot])
+	if pkg == nil {
+		return nil
+	}
+	obj := pkg.Pkg.Scope().Lookup(full[dot+1:])
+	if typeStr != "" {
+		tn, ok := obj.(*types.TypeName)
+		if !ok {
+			return nil
+		}
+		t := tn.Type()
+		if pointer {
+			t = types.NewPointer(t)
+		}
+		sel := types.NewMethodSet(t).Lookup(pkg.Pkg, method)
+		if sel == nil {
+			return nil
+		}
+		obj = sel.Obj()
+	}
+	fn, ok := obj.(*types.Func)
+	if !ok {
+		return nil
+	}
+	sig, _ := fn.Type().(*types.Signature)
+	return sig
+}
+
+// implementers lists the concrete methods of the packages of the code under analysis that implement the method target
+// of iface.
+func (p *Program) implementers(iface *types.Interface, target *types.Func) []string {
+	method := target.Name()
+	found := map[string]bool{}
+	for _, op := range p.OwnPkgs {
+		names := make([]string, 0, len(op.Members))
+		for n := range op.Members {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			tm, ok := op.Members[n].(*ssa.Type)
+			if !ok {
+				continue
+			}
+			t := tm.Type()
+			if types.IsInterface(t) {
+				continue
+			}
+			if named, ok := t.(*types.Named); ok && named.TypeParams().Len() > 0 {
+				continue // a generic type has no single method set
+			}
+			for _, cand := range []types.Type{t, types.NewPointer(t)} {
+				if !types.Implements(cand, iface) {
+					continue
+				}
+				sel := types.NewMethodSet(cand).Lookup(target.Pkg(), method)
+				if sel == nil {
+					continue
+				}
+				if fn, ok := sel.Obj().(*types.Func); ok {
+					found[fn.FullName()] = true
+				}
+			}
+		}
+	}
+	out := make([]string, 0, len(found))
+	for s := range found {
+		out = append(out, s)
+	}
+	sort.Strings(out)
 	return out
 }

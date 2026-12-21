@@ -131,7 +131,7 @@ func (s *state) expandParam(e Elem, argv []*sg.Value, keepAll bool) []expanded {
 		locs = s.locs(argv[e.Param])
 	}
 	ep := e.Path()
-	if e.Param == 0 && s.recvBoxed {
+	if s.isBoxed(int(e.Param)) {
 		// both places: the interface holds the pointer's target below "/*" in Go; a language that
 		// does not do so keeps it where the callee says
 		boxed := make([]Loc, len(locs))

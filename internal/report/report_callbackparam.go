@@ -5,30 +5,29 @@ import (
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
-	"github.com/yagihash/rivus/internal/sites"
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// CallbackParamUnresolved is the registrations whose handler was not found.
-type CallbackParamUnresolved struct {
-	Count int                           `json:"count"`
-	Sites []CallbackParamUnresolvedSite `json:"sites"`
+// UnresolvedSites are the calls at which a row of a rule names a function that was not found.
+type UnresolvedSites struct {
+	Count int              `json:"count"`
+	Sites []UnresolvedSite `json:"sites"`
 }
 
-// CallbackParamUnresolvedSite is one call.
-type CallbackParamUnresolvedSite struct {
+// UnresolvedSite is one call.
+type UnresolvedSite struct {
 	// Func is the function that makes the call, Symbol the function that is called (the one the rule names).
 	Func     string      `json:"func"`
 	Position ir.Position `json:"position"`
 	Symbol   string      `json:"symbol"`
 }
 
-// callbackParamUnresolved lists the notes that say that the handler of a registration was not found.
-func callbackParamUnresolved(us []*taint.Uncertainty) *CallbackParamUnresolved {
-	var out []CallbackParamUnresolvedSite
+// unresolvedSites lists the calls of the unresolved_callee notes whose detail starts with prefix.
+func unresolvedSites(us []*taint.Uncertainty, prefix string) *UnresolvedSites {
+	var out []UnresolvedSite
 	for _, u := range us {
-		if u.Kind == taint.KindUnresolvedCallee && strings.HasPrefix(u.Detail, sites.CallbackUnresolvedPrefix) {
-			out = append(out, CallbackParamUnresolvedSite{Func: u.Func, Position: u.Position, Symbol: u.Symbol})
+		if u.Kind == taint.KindUnresolvedCallee && strings.HasPrefix(u.Detail, prefix) {
+			out = append(out, UnresolvedSite{Func: u.Func, Position: u.Position, Symbol: u.Symbol})
 		}
 	}
 	if len(out) == 0 {
@@ -57,5 +56,5 @@ func callbackParamUnresolved(us []*taint.Uncertainty) *CallbackParamUnresolved {
 			w = append(w, s)
 		}
 	}
-	return &CallbackParamUnresolved{Count: len(w), Sites: w}
+	return &UnresolvedSites{Count: len(w), Sites: w}
 }

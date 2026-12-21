@@ -128,24 +128,29 @@ func sameSteps(a, b *rope) bool {
 	return true
 }
 
+// loadTypes indexes the types of the program (prog.IR is not nil).
+func (e *Engine) loadTypes() {
+	e.typeInfoOnce.Do(func() {
+		e.typeInfo = map[string]*ir.TypeInfo{}
+		e.subtypes = map[string][]string{}
+		for i := range e.prog.IR.Types {
+			ti := &e.prog.IR.Types[i]
+			e.typeInfo[string(ti.ID)] = ti
+			for _, sup := range ti.Supers {
+				e.subtypes[string(sup)] = append(e.subtypes[string(sup)], string(ti.ID))
+			}
+		}
+	})
+}
+
 // exactFields reports whether the fields of the type t are exactly the names in want (see foldKeepShape).
 func (e *Engine) exactFields(t string, want map[string]bool) bool {
 	if e.prog == nil || e.prog.IR == nil {
 		return false
 	}
-	e.typeInfoOnce.Do(func() {
-		e.typeInfo = map[string]*ir.TypeInfo{}
-		e.hasSubtype = map[string]bool{}
-		for i := range e.prog.IR.Types {
-			ti := &e.prog.IR.Types[i]
-			e.typeInfo[string(ti.ID)] = ti
-			for _, sup := range ti.Supers {
-				e.hasSubtype[string(sup)] = true
-			}
-		}
-	})
+	e.loadTypes()
 	ti := e.typeInfo[t]
-	if ti == nil || len(ti.Fields) != len(want) || e.hasSubtype[t] {
+	if ti == nil || len(ti.Fields) != len(want) || len(e.subtypes[t]) > 0 {
 		return false
 	}
 	for _, f := range ti.Fields {

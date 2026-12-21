@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/28"
+const SchemaVersion = "rivus.result/29"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -266,7 +266,10 @@ type Summary struct {
 	// CallbackParamUnresolved are the calls that a callback_param source names and whose function (the handler) was not found where
 	// the call is made: the parameters of that function are not treated as sources, with or without a finding. Where the call is made,
 	// not where the source would have been (which function that is, is not known). Sorted by place. Absent when none.
-	CallbackParamUnresolved *CallbackParamUnresolved `json:"callback_param_unresolved,omitempty"`
+	CallbackParamUnresolved *UnresolvedSites `json:"callback_param_unresolved,omitempty"`
+	// CallsOnUnresolved are the calls of a function whose rows of calls name a method of an operand (on) that was not
+	// found, so it was not called.
+	CallsOnUnresolved *UnresolvedSites `json:"calls_on_unresolved,omitempty"`
 	// SinksSuppressedByCondition counts the sinks that a condition of a rule took away from a call (the Content-Type of the
 	// response is a constant that a browser does not run as HTML, and the like): such a call is in no finding and no
 	// uncertainty, so this is where it shows. By language, category and condition (header_set, arg_value, arg_entry).
@@ -409,7 +412,8 @@ func Build(packages []string, loadErrors []ir.LoadError, st *sites.Result, res *
 	r.Summary = summarize(r)
 	r.Summary.IncompleteReasons = append(IncompleteReasons(&r.Stats), UnreadReasons(r.LoadErrors)...)
 	r.Summary.Incomplete = len(r.Summary.IncompleteReasons) > 0
-	r.Summary.CallbackParamUnresolved = callbackParamUnresolved(r.Uncertainties)
+	r.Summary.CallbackParamUnresolved = unresolvedSites(r.Uncertainties, sites.CallbackUnresolvedPrefix)
+	r.Summary.CallsOnUnresolved = unresolvedSites(r.Uncertainties, taint.CallsOnUnresolvedPrefix)
 	r.Summary.NumericStops = numericStopsOf(res.NumericStops)
 	r.Summary.ModelStops = res.ModelStops
 	r.Summary.ValueCandidates = res.ValueCandidates

@@ -136,6 +136,29 @@ sinks:
 
 Examples are in the repository's `testdata/examples/rules/` (such as `go-database-sql.yaml`, which makes a value read from a database a source) and in `testdata/go/rules.yaml` (small rules for tests).
 
+## Methods that a function calls on what it is given (`calls:`)
+
+A row of `calls:` in a `propagators:` row says that the function calls something of its operands. `fn:` calls a function value (`{fn: arg0, with: [recv]}`). `on:` with `method:` calls a method, by name, of an operand, as the `accept` of a visitor calls `visitor.visitX(this)` (Go and Dart). `method:` without `on` is for Rust traits (the method of what the writer holds).
+
+```yaml example
+ruleset: example/visitor@1
+propagators:
+  # accept(v) calls v.visitLit(this) for the class LitImpl, v.visitNum(this) for Num, and so on
+  - symbol: package:app/ast.dart#Node.accept
+    calls:
+      - {on: arg0, method: "visit{Self}", self_strip_suffix: Impl, with: [recv]}
+  # Validate(v) asks v for its value
+  - symbol: example.com/app/check.Validate
+    calls:
+      - {on: arg0, method: ValidatorValue}
+```
+
+- `on` is `recv` or `argN`. `with` is what the method is given (from the operands of the call), in the order of its parameters. A row with `on` has no `fn`, `ret`, `throw`, `writes` or `mode`: what the method returns is not carried.
+- `{Self}` in `method` is the name of the class (Go: the type) that declares the method that the call runs, as written there. `self_strip_suffix` takes that ending off the class name first (`LitImpl` gives `visitLit`). It needs `{Self}`.
+- The methods are looked for in the type of the operand. Dart: the class, the one it inherits from, and its subtypes. Go: the methods of the type; for a parameter of an interface type whose value is not seen, those of every implementation of the interface. That last one needs the Go code to be loaded (with `-ir` only the values of a concrete type are found).
+- Only methods of the code under analysis are called. When no method has the name, nothing is called, an `unresolved_callee` uncertainty says it (the detail starts with `calls_on_unresolved:`), and `summary.calls_on_unresolved` counts the calls. The types of the parameters are not used to guess, and not every method is called.
+- As any row of `propagators`, it stands for the body of the function it names. It takes the place of the default that rivus applies to a package whose body it does not read.
+
 ## Roles of library functions (`roles:`)
 
 A `roles:` row says which part of a family of functions a library function plays. It is not a model: a role row gives the function no source, sink or propagator. Give it one with a `propagators:` (or source or sink) row as usual, as the `dart:async` pack does for the same symbols. Today only Dart's `StreamController` analysis (a controller made with `sync: true` calls its listeners inside `add`) reads roles, so a row has no effect on Go or Rust code. A rule file of your own may write `roles:` as well as the built-in packs (`origin: builtin` is the only thing a file from outside cannot say); the built-in rows are in the `dart:async` pack.
