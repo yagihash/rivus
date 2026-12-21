@@ -373,6 +373,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 		}
 	}
 	rep.Target = o.target(o.irFile != "")
+	rep.AddReanalysisReasons(o.earlier)
 	if o.afterRead != nil && o.graphPath != "" {
 		run := graphdb.Run{Incomplete: rep.Summary.Incomplete, IncompleteReasons: rep.Summary.IncompleteReasons, Target: rep.Target, Stats: rep.Stats}
 		if err := graphdb.WriteFindings(o.graphPath, &graphdb.Findings{Findings: rep.Findings, Uncertainties: rep.Uncertainties, Run: run, Flags: o.categories.recorded()}); err != nil {

@@ -32,6 +32,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	for round := 1; ; round++ {
 		oc := *o
 		oc.dropFuncs = dropped
+		oc.earlier = earlier
 		if o.timeout > 0 && round > 1 {
 			oc.timeout = o.timeout - time.Since(start)
 		}
@@ -45,7 +46,7 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		}
 		if next == nil || round >= report.MaxReanalysisRounds || (o.timeout > 0 && time.Since(start) >= o.timeout) || o.irFile == "-" {
 			*o = oc
-			o.dropFuncs = nil
+			o.dropFuncs, o.earlier = nil, nil
 			if rep != nil && len(earlier) > 0 {
 				finishReanalysis(rep, oc.cuts, earlier)
 			}

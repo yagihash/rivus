@@ -22,8 +22,10 @@ type analyzeOpts struct {
 	onRules func(*model.Rules)
 	// dropFuncs are the functions of dependencies (by ID) that the analysis leaves out, as -body-replaced does for a package:
 	// the ones that a limit stopped in an earlier round (reanalyze). cuts are the functions that the last analysis had stopped.
-	dropFuncs  map[string]bool
-	cuts       []report.CutFunction
+	dropFuncs map[string]bool
+	cuts      []report.CutFunction
+	// earlier are the functions that the earlier analyses left out, so that what is written to the flow layer already says them.
+	earlier    [][]report.CutFunction
 	k          int
 	depK       int
 	depKSet    bool // -dep-k was given
