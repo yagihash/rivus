@@ -52,13 +52,13 @@ func TestQueryDBNoFlowLayer(t *testing.T) {
 		if !errors.As(err, &ee) || ee.ExitCode() != exitNoFlowLayer {
 			t.Fatalf("%v: want exit %d, got %v\n%s", args, exitNoFlowLayer, err, out)
 		}
-		if !strings.Contains(string(out), "この DB には流れの層がありません") || !strings.Contains(string(out), "rivus index -flow -db "+structure) {
+		if !strings.Contains(string(out), "this db has no flow layer") || !strings.Contains(string(out), "rivus index -flow -db "+structure) {
 			t.Errorf("%v: no guide: %s", args, out)
 		}
 	}
 
 	out := runIn(t, binary, app, nil, "query", "-db", flow, "-sink", "x.Y")
-	if strings.Contains(string(out), "流れの層がありません") {
+	if strings.Contains(string(out), "has no flow layer") {
 		t.Errorf("a file with the flow layer was refused: %s", out)
 	}
 	var res struct {

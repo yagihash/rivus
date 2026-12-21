@@ -262,7 +262,7 @@ func TestDeterministicGlobalWriters(t *testing.T) {
 // TestDeterministicParamshare: the four global cases of paramshare.
 func TestDeterministicParamshare(t *testing.T) {
 	if testing.Short() {
-		t.Skip("many runs of the analysis of every case: main と週 1 回の CI で実行される(PR は -short)")
+		t.Skip("many runs of the analysis of every case: run on main and in the weekly CI (a pull request runs -short)")
 	}
 	for _, p := range []string{"globalw", "gwrite", "gwritehelper", "gqueue"} {
 		t.Run(p, func(t *testing.T) {
@@ -277,7 +277,7 @@ func TestDeterministicParamshare(t *testing.T) {
 // analysed the same input with one of the flags each.
 func TestDeterministicCuratedGo(t *testing.T) {
 	if testing.Short() {
-		t.Skip("many runs of the analysis of testdata/go-curated with -sites -pass-stats: main と週 1 回の CI で実行される(PR は -short)")
+		t.Skip("many runs of the analysis of testdata/go-curated with -sites -pass-stats: run on main and in the weekly CI (a pull request runs -short)")
 	}
 	dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "go-curated"))
 	if err != nil {
@@ -318,7 +318,7 @@ func sameEveryTimeIR(t *testing.T, dir string, stream []byte) {
 func TestSelfAnalysisConverges(t *testing.T) {
 	// A pull request runs with -short and skips this, unless its CI asks for it (RIVUS_SELF_ANALYSIS=1: the change touches what moves the amount of summary).
 	if testing.Short() && os.Getenv("RIVUS_SELF_ANALYSIS") == "" {
-		t.Skip("rivus analysed by rivus: main と週 1 回の CI と、要約の量を動かす PR の CI で実行される(RIVUS_SELF_ANALYSIS=1)")
+		t.Skip("rivus analysed by rivus: run on main, in the weekly CI and in the CI of a pull request that moves the amount of summary (RIVUS_SELF_ANALYSIS=1)")
 	}
 	start := time.Now()
 	_, file, _, _ := runtime.Caller(0)

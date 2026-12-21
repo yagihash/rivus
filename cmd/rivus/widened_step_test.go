@@ -13,10 +13,10 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-// ステップの単位の uncertainty: 畳まれた出力(24 要素を超えて、パラメータの部分を全体にまとめた出力)の、
-// 全体になった要素を適用したステップに、depth_limit の uncertainty(detail が out_widened: で始まる)が付く。畳んでいない出力には付かない。
-// finding の uncertainties と confidence は、この uncertainty で変わらない。付くステップと付かないステップの集合は、関数の解析の順序にも、
-// ワーカーの数にも依らない。
+// The uncertainty of a step: a step that applies an element of a folded output (an output over 24 elements, whose parts of a parameter
+// were gathered into the whole) that became the whole gets a depth_limit uncertainty (its detail starts with out_widened:). An output that was
+// not folded gets none. The uncertainties and the confidence of a finding do not change with it. The set of steps that get one and of steps
+// that do not depends neither on the order in which the functions are analysed nor on the number of workers.
 
 // widenedModule writes a module where Pack returns n fields of one struct (n > 24: the output of Pack is widened) and
 // the order of the declarations is order (a permutation of the names below), one function per file when split.

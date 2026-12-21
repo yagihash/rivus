@@ -1,7 +1,7 @@
 # Google Cloud clients for Go.
 #
 # These clients are built in because the maintainer uses them: it is the maintainer's choice. It is not a
-# criterion, and it is not a reason to build in any other library (README, "組み込みで持つ範囲"; ADR-077). They
+# criterion, and it is not a reason to build in any other library (README, the section on what is built in; ADR-077). They
 # are kept in a file of their own so that the boundary stays visible.
 #
 # What is here is the first slice: Cloud Spanner and BigQuery, the SQL they run. The dangerous part of a

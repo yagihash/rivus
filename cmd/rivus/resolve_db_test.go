@@ -32,7 +32,7 @@ func TestResolveDBRefuses(t *testing.T) {
 	plain := w.out("plain.db")
 	w.run("index", "-db", plain, "./main")
 
-	if out := runFail(t, w.dir, "resolve", "-bookmarks", bm, "-db", plain); !bytes.Contains([]byte(out), []byte("流れの層がありません")) {
+	if out := runFail(t, w.dir, "resolve", "-bookmarks", bm, "-db", plain); !bytes.Contains([]byte(out), []byte("has no flow layer")) {
 		t.Errorf("a file without findings: %s", out)
 	}
 }
