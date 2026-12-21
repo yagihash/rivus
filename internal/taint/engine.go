@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unsafe"
 
 	"github.com/yagihash/rivus/internal/sg"
 
@@ -279,6 +280,7 @@ func (e *Engine) Run() *Result {
 	}
 	st.Reanalyses = int(reanalyses.Load() + e.specRuns.Load())
 	st.SpecValueApplies = int(e.specValueApplies.Load())
+	st.CellPathsTotal, st.LargestCellPaths = e.cellPathsTotal.Load(), int(e.cellPathsLargest.Load())
 	st.DroppedGlobals = e.droppedGlobals()
 	e.identityStores.Range(func(_, _ any) bool { st.IdentityGlobalStores++; return true })
 	// the functions that changed in the last pass say what is not settled, and only a run that did not
@@ -301,6 +303,7 @@ func (e *Engine) Run() *Result {
 			}
 		}
 		st.SummaryElems += n
+		st.SummaryElemBytesEst += int64(n) * int64(unsafe.Sizeof(OutElem{}))
 		st.SummarySteps += steps
 		// The summaries are in a map: ties go to the smaller name, so that
 		// the same code always gives the same answer.
@@ -424,7 +427,9 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	// level; whether it adds anything is read from the global state, which
 	// does not change while a level runs.
 	r := &fnResult{s: s, sum: sum, took: took}
+	cellPaths := 0
 	for root, cm := range s.cells {
+		cellPaths += len(cm)
 		g := root.V
 		if g == nil || g.Kind != sg.KGlobal {
 			continue
@@ -454,6 +459,7 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 			}
 		}
 	}
+	e.noteCellPaths(cellPaths)
 	r.s = s.kept()
 	return r
 }
@@ -572,6 +578,17 @@ func keepEarlier(s, prev *state) {
 		}
 		if _, ok := s.numericStops[o]; !ok {
 			s.numericStops[o] = st
+		}
+	}
+}
+
+// noteCellPaths adds the cells of one finished analysis to the counts of the run.
+func (e *Engine) noteCellPaths(n int) {
+	e.cellPathsTotal.Add(int64(n))
+	for {
+		cur := e.cellPathsLargest.Load()
+		if int64(n) <= cur || e.cellPathsLargest.CompareAndSwap(cur, int64(n)) {
+			return
 		}
 	}
 }

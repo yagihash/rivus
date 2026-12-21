@@ -26,7 +26,7 @@ import (
 
 // machineSummaryKeys are the fields of the summary that the machine and its load decide, as the times are: the memory the
 // run used and the share of the collector. A test that compares a whole summary leaves them out, with this list.
-var machineSummaryKeys = []string{"memory_peak_bytes", "memory_limit_exceeded", "gc_cpu_fraction", "live_heap_max_bytes"}
+var machineSummaryKeys = []string{"memory_peak_bytes", "memory_limit_exceeded", "gc_cpu_fraction", "live_heap_max_bytes", "memory_phases"}
 
 // acceptResult is what an analysis gave, by item. Each item is the JSON of it with the keys in order.
 type acceptResult struct {

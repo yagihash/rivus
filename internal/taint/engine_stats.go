@@ -86,6 +86,14 @@ type Stats struct {
 	SummarySteps   int    `json:"summary_steps"`
 	LargestSummary string `json:"largest_summary,omitempty"`
 	LargestElems   int    `json:"largest_summary_elems,omitempty"`
+	// SummaryElemBytesEst is a guide to the memory of the summaries: SummaryElems times the size of one element record (OutElem
+	// itself; the steps it points to are shared and the guards and names are small, so they are left out: a lower guide, not a measure).
+	// CellPathsTotal is the number of (root, path) cells that the function analyses built, summed over all analyses (the re-analyses
+	// too), and LargestCellPaths the most in one analysis: the cells are the bulk of the memory while a function is analysed, and are
+	// freed after it (workers x LargestCellPaths is the order of what is held at once). Counts, the same on any machine.
+	SummaryElemBytesEst int64 `json:"summary_elem_bytes_est,omitempty"`
+	CellPathsTotal      int64 `json:"cell_paths_total,omitempty"`
+	LargestCellPaths    int   `json:"largest_cell_paths,omitempty"`
 	// FindingsBuilt is the number of findings the engine assembled (before the findings of a parameter were merged and before
 	// -categories filtered), and PathStepsTotal the sum of the steps of the paths the findings keep. They do not depend on the clock or on
 	// the order of the workers: recorded by the scale watch to compare a change before and after, never gated.

@@ -143,8 +143,11 @@ type Engine struct {
 	// specValueApplies is how many summaries a call of a function value applied inside an analysis with function values given
 	// (specCandidates): it grows with the number of callers, not with their square.
 	specValueApplies atomic.Int64
-	specs            map[string]*specEntry
-	specUsers        map[*sg.Func]map[*sg.Func]bool
+	// cellPathsTotal and cellPathsLargest count the (root, path) cells that the analyses built: all of them summed, and the most in one
+	// analysis (Stats.CellPathsTotal, LargestCellPaths)
+	cellPathsTotal, cellPathsLargest atomic.Int64
+	specs                            map[string]*specEntry
+	specUsers                        map[*sg.Func]map[*sg.Func]bool
 	// specKeyMu: one analysis of a key at a time (a key is a lock; see specOf)
 	specKeyMu sync.Map
 
