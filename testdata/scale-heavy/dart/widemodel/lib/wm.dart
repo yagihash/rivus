@@ -131,7 +131,7 @@ void use9(W0 m) {
   sinkString(1, r.f2);
 }
 
-// runWideModel builds the object (the source is in two fields only) and hands it to every caller.
+// runWideModel builds the object (the source is in a few fields only) and hands it to every caller.
 void runWideModel() {
   final w0 = W0();
   final w1 = W1();

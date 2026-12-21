@@ -43,8 +43,8 @@ func registerHeavyFlags(p *Params) {
 	flag.IntVar(&p.WValued, "wvalued", p.WValued, "fields of the first and the last level that hold the source (widemodel, stackedwide)")
 }
 
-// heavySizeError names the knob that is too small for a shape that is on ("" when none is): the generated code reads F1, so
-// the wide object needs two fields, and a level and a stage are the least that the shapes have.
+// heavySizeError names the knob that is too small for a shape that is on ("" when none is): the generated code reads F<wvalued>, so
+// the wide object needs more fields than -wvalued (and at least two), and a level and a stage are the least that the shapes have.
 func heavySizeError(p *Params) string {
 	wide := p.Shapes["widemodel"] || p.Shapes["stackedwide"]
 	switch {

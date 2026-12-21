@@ -127,7 +127,7 @@ func genWideModel(p Params, b *strings.Builder) {
 	for i := 0; i < p.WCallers; i++ {
 		fmt.Fprintf(b, "void use%d(W0 m) {\n  final r = next(m);\n  sinkString(0, r.f0);\n  sinkString(1, r.f%d);\n}\n\n", i, p.WValued)
 	}
-	b.WriteString("// runWideModel builds the object (the source is in two fields only) and hands it to every caller.\nvoid runWideModel() {\n")
+	b.WriteString("// runWideModel builds the object (the source is in a few fields only) and hands it to every caller.\nvoid runWideModel() {\n")
 	wideBuild(b, p.WDepth, p.WValued)
 	for i := 0; i < p.WCallers; i++ {
 		fmt.Fprintf(b, "  use%d(w0);\n", i)
@@ -171,7 +171,7 @@ func genStackedWide(p Params, b *strings.Builder) {
 		}
 		fmt.Fprintf(b, "W0 h%d(W0 r) {\n  final v = %s(r);\n  sinkString(%d, v.%s);\n  return v;\n}\n\n", j, entry, j, field)
 	}
-	b.WriteString("// runStackedWide builds the request (the source is in two fields only) and gives it to every handler behind the wrappers.\nvoid runStackedWide() {\n")
+	b.WriteString("// runStackedWide builds the request (the source is in a few fields only) and gives it to every handler behind the wrappers.\nvoid runStackedWide() {\n")
 	wideBuild(b, p.WDepth, p.WValued)
 	for j := 0; j < p.SHandlers; j++ {
 		fmt.Fprintf(b, "  chain(h%d)(w0);\n", j)

@@ -140,7 +140,7 @@ W0 h9(W0 r) {
   return v;
 }
 
-// runStackedWide builds the request (the source is in two fields only) and gives it to every handler behind the wrappers.
+// runStackedWide builds the request (the source is in a few fields only) and gives it to every handler behind the wrappers.
 void runStackedWide() {
   final w0 = W0();
   final w1 = W1();
