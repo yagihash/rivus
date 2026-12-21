@@ -18,8 +18,14 @@ mkdir -p "\$1"; [ "\${EMPTY:-}" = $k ] || echo x >"\$1/f"
 [ "\${FAIL:-}" != $k ]
 STUB
 done
-chmod +x "$t/default" "$t/programs" "$t/axes" "$t/codegen"
-export LOG=$t/log BENCH_SMALL_DEFAULT=$t/default BENCH_SMALL_PROGRAMS=$t/programs BENCH_SMALL_AXES=$t/axes BENCH_SMALL_CODEGEN=$t/codegen BENCH_LANGS=go
+cat >"$t/deps" <<'STUB'
+#!/usr/bin/env bash
+echo "deps $1" >>"$LOG"
+mkdir -p "$1"; echo x >"$1/f"
+[ "${FAIL:-}" != deps ]
+STUB
+chmod +x "$t/deps" "$t/default" "$t/programs" "$t/axes" "$t/codegen"
+export LOG=$t/log BENCH_SMALL_DEFAULT=$t/default BENCH_SMALL_PROGRAMS=$t/programs BENCH_SMALL_AXES=$t/axes BENCH_SMALL_CODEGEN=$t/codegen BENCH_SMALL_DEPS_CMD=$t/deps BENCH_LANGS=go BENCH_SMALL_DEPS=false
 run() { : >"$LOG"; scripts/ci/bench-small.sh "$t/out" 2>/dev/null; }
 
 run || die "the run failed"
@@ -48,6 +54,16 @@ done
 axes $t/out/axes part=
 codegen $t/out/codegen part=" ] || die "without the default flags ran:
 $(cat "$LOG")"
+# the watch of the dependencies: Go only, and only when it is wanted
+: >"$LOG"; BENCH_SMALL_DEPS=true scripts/ci/bench-small.sh "$t/out" 2>/dev/null || die "the run with the deps failed"
+[ "$(tail -n 1 "$LOG")" = "deps $t/out/deps" ] || die "the deps item did not run last:
+$(cat "$LOG")"
+: >"$LOG"; BENCH_LANGS=dart BENCH_SMALL_DEPS=true scripts/ci/bench-small.sh "$t/out" 2>/dev/null || die "the run of dart failed"
+! grep -q '^deps' "$LOG" || die "the deps item ran for dart"
+FAIL=deps BENCH_SMALL_DEPS=true run && die "a failed deps item did not fail the job"
+# auto: main always; a pull request only for the models, the packs and the watch itself
+: >"$LOG"; env -u BASE_SHA BENCH_SMALL_DEPS=auto scripts/ci/bench-small.sh "$t/out" 2>/dev/null || die "the run on main failed"
+grep -q '^deps' "$LOG" || die "main did not run the deps item"
 # the refusals
 BENCH_LANGS=go,dart scripts/ci/bench-small.sh "$t/out" 2>/dev/null && die "two languages were accepted"
 BENCH_LANGS= scripts/ci/bench-small.sh "$t/out" 2>/dev/null && die "no language was accepted"
