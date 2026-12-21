@@ -72,7 +72,7 @@ func (s *state) initStrong() {
 				continue
 			}
 			c := o.cells[addr[0].Root]
-			if c == nil {
+			if c == nil || (c.escaped != nil && madeBy(in.Args[0]) != c.escaped) {
 				continue
 			}
 			p := addr[0].Path

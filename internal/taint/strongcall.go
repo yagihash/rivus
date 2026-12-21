@@ -216,7 +216,7 @@ func (s *state) initStrongCall(in *sg.Instr) {
 			continue
 		}
 		c := s.order.cells[addr[0].Root]
-		if c == nil {
+		if c == nil || c.escaped != nil {
 			continue
 		}
 		p := addr[0].Path + pl.path

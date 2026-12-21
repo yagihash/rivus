@@ -51,6 +51,8 @@ type cellWrites struct {
 	elems  map[elemKey]*elemWriters
 	any    bool          // a write that is not tied to an instruction: every read sees every element
 	strong []strongWrite // the stores that overwrite a place of the cell whole (found before the analysis runs: strong.go)
+	// escaped is the address of a variable that other code is handed (strongescaped.go), nil for a cell that keeps it
+	escaped *sg.Value
 }
 
 // elemKey is an element of a cell, as the cell holds it.
@@ -117,6 +119,7 @@ func (s *state) initOrder() {
 			}
 		}
 	}
+	cells = s.addEscapedCells(cells)
 	if cells != nil {
 		s.order = &cellOrder{cells: cells, coroutine: holders != nil}
 		s.initStrong()
@@ -259,6 +262,9 @@ func (s *state) unseenAtRead(f found) bool {
 	w := c.elems[elemKey{f.Cell.Path, f.Orig}]
 	if w == nil || w.any {
 		return false
+	}
+	if c.escaped != nil {
+		return s.escapedOverwritten(c, f.Cell.Path, w)
 	}
 	for in := range w.by {
 		if in == o.readAt {
