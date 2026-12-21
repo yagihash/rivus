@@ -56,6 +56,7 @@ type found struct {
 
 // state is the analysis state of one function.
 type state struct {
+	trc *trCounts // throwaway investigation counters
 	// coarse: the function is a dependency function of a component that was moved to the coarse summary (coarse.go): its
 	// access paths are cut at depth 0.
 	coarse bool
@@ -402,6 +403,9 @@ func (s *state) add(l Loc, e Elem, w *why) {
 
 // addShared is add that keeps the walk of the chain of w in c (see guardsOfChainShared); c may be nil.
 func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
+	if s.trc != nil {
+		s.trc.addCalls++
+	}
 	t := s.targetOf(l, e, true)
 	if t.numeric {
 		s.countNumericStop(l.Root.V, e)
@@ -424,6 +428,12 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 	at, fullPath := l, l.Path
 	l, e, set := t.loc, t.e, t.set
 	if old, ok := set[e]; ok {
+		if s.trc != nil {
+			s.trc.dup++
+			if old != nil && w != nil {
+				s.trc.dupCmp++
+			}
+		}
 		// The element is already here. If it came with other guards, the
 		// guards recorded for it do not describe it any more.
 		if old != nil && w != nil {

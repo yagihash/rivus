@@ -1,6 +1,8 @@
 package taint
 
 import (
+	"fmt"
+	"os"
 	"strings"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -198,6 +200,18 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			s.limited[a.Param] = true
 		}
 	}
+	if s.trc != nil {
+		ne := 0
+		for _, o := range sum.Outputs {
+			ne += len(o.Elems)
+		}
+		s.trc.applies++
+		s.trc.sumElems += ne
+		s.trc.outputs += len(sum.Outputs)
+		if s.trc.applies <= 4 {
+			fmt.Fprintf(os.Stderr, "TRACEAPPLY callee=%s outputs=%d elems=%d\n", s.eng.funcID(fn), len(sum.Outputs), ne)
+		}
+	}
 	for _, o := range sum.Outputs {
 		var dsts []Loc
 		var mirrored map[Loc]int // destinations that are there only because of ptrAlias / copyOf
@@ -345,6 +359,14 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 			} else {
 				xs = s.expandElem(oe.E, argv)
 			}
+			if s.trc != nil {
+				s.trc.elems++
+				s.trc.xs += len(xs)
+				s.trc.dstsSum += len(dsts) * len(xs)
+				if len(dsts) > s.trc.dstsMax {
+					s.trc.dstsMax = len(dsts)
+				}
+			}
 			for _, x := range xs {
 				if s.outOfTime() {
 					return
@@ -369,7 +391,13 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 						dsts = capDsts(dsts, x.Rel) // the key and the value of a map that a callee gave on whole stay apart (mapcells.go)
 					}
 				}
+				if s.trc != nil {
+					s.trc.addsNothingCalls++
+				}
 				if len(oe.Guards) == 0 && !x.Unguarded && s.addsNothing(dsts, x.E, nf, x.From != nil, len(extra) == 0) {
+					if s.trc != nil {
+						s.trc.skipped++
+					}
 					continue
 				}
 				var w *why
