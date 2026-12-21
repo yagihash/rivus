@@ -97,6 +97,7 @@ func TestPruneConstBranchesKeepsDartCapturedVariable(t *testing.T) {
 		Instr{Op: OpAlloc, Dsts: []LocalID{0}},
 		boolC(1, "false"),
 		Instr{Op: OpStore, Args: []LocalID{0, 1}},
+		Instr{Op: OpMakeClosure, Dsts: []LocalID{2}, Args: []LocalID{0}},
 		Instr{Op: OpLoad, Dsts: []LocalID{3}, Args: []LocalID{0}},
 	)
 	g := PruneConstBranches(f)

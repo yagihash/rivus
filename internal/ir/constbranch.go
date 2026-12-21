@@ -12,7 +12,8 @@ var pruneLangs = map[Lang]bool{LangGo: true, LangDart: true, LangRust: true}
 // that runs, and the code that only the other side reached emptied (`if false { x = source() }` has no flow). A branch
 // is cut only when its condition is a local that is written once in the function, by a constant bool, by `!`, or by a
 // comparison of constants of one kind (`==`, `!=`, `<`, `<=`, `>`, `>=` on ints and strings, `==` and `!=` on bools),
-// built from such locals. Which pairs of different kinds are decided depends on the language (constcmp.Fold): in Dart a
+// built from such locals, directly, through a copy (Rust, Dart) or through a variable that is a cell and can hold one
+// value only (onceStored). Which pairs of different kinds are decided depends on the language (constcmp.Fold): in Dart a
 // bool against an int is never equal, so `==` and `!=` between them are cut too. A parameter, a field, a call result, a
 // local that is written more than once and anything that go/constant cannot compare keeps the branch. Which operators
 // appear depends on the language: Dart's String has no `<`, so the string order comparisons come only from Go; a Dart
@@ -26,26 +27,16 @@ func PruneConstBranches(f *Func) *Func {
 	if f == nil || !pruneLangs[LangOf(f.ID)] {
 		return f
 	}
-	var defs map[LocalID]*Instr
-	counts := map[LocalID]int{}
+	var d *condDefs
 	cut := map[int]EdgeKind{} // block -> the side that runs
 	for bi := range f.Blocks {
 		if f.Blocks[bi].Term.Kind != TermBranch {
 			continue
 		}
-		if defs == nil {
-			defs = map[LocalID]*Instr{}
-			for i := range f.Blocks {
-				for j := range f.Blocks[i].Instrs {
-					in := &f.Blocks[i].Instrs[j]
-					for _, d := range in.Dsts {
-						counts[d]++
-						defs[d] = in
-					}
-				}
-			}
+		if d == nil {
+			d = newCondDefs(f)
 		}
-		v, ok := evalConst(f.Blocks[bi].Term.Cond, LangOf(f.ID), defs, counts, 0)
+		v, ok := evalConst(f.Blocks[bi].Term.Cond, d)
 		if !ok || v.Kind() != constant.Bool {
 			continue
 		}
@@ -103,8 +94,8 @@ func reachable(blocks []Block, roots []BlockID) []bool {
 	return seen
 }
 
-func evalConst(l LocalID, lang Lang, defs map[LocalID]*Instr, counts map[LocalID]int, depth int) (constant.Value, bool) {
-	e, ok := buildCond(l, lang, defs, counts, depth)
+func evalConst(l LocalID, d *condDefs) (constant.Value, bool) {
+	e, ok := buildCond(l, d, 0)
 	if !ok {
 		return nil, false
 	}
