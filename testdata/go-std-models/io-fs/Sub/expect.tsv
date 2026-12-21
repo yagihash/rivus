@@ -1,0 +1,5 @@
+# target	io/fs.Sub
+# model	io-fs
+# variant	nomodel	model
+flow-fs	1	1
+flow-err	1	1
