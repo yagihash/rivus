@@ -204,12 +204,8 @@ func WriteProgSummary(w io.Writer, j progJSON) error {
 	for _, l := range j.Languages {
 		fc := j.Flow[l]
 		p("\n### %s\n\nReachable pairs (flow: true).\n\n| program | rows | match | match_caveat | silent_miss | uncertain_miss | implicit: reported | implicit: not reported |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n", l)
-		names := sortedKeys(fc.Programs)
-		for _, n := range append(names, "total") {
-			c := fc.Total
-			if n != "total" {
-				c = fc.Programs[n]
-			}
+		for _, row := range rowsWithTotal(fc.Programs, fc.Total) {
+			n, c := row.Name, row.Counts
 			reached := 0
 			for _, k := range []string{"match", "match_caveat", "silent_miss", "uncertain_miss", "implicit_reported", "implicit_not_reported"} {
 				reached += c.Classes[k]
@@ -217,11 +213,8 @@ func WriteProgSummary(w io.Writer, j progJSON) error {
 			p("| %s | %d | %d | %d | %d | %d | %d | %d |\n", n, reached, c.Classes["match"], c.Classes["match_caveat"], c.Classes["silent_miss"], c.Classes["uncertain_miss"], c.Classes["implicit_reported"], c.Classes["implicit_not_reported"])
 		}
 		p("\nControls (flow: false) per program and reason. control_shared is a control whose source and sink positions are the same as those of a reachable pair (reachable in another scenario); positions cannot tell them apart, so it is counted apart. control_data_dependent is a control that the truth marks data_dependent (whether it passes is decided by data or state at run time and cannot be decided statically); it goes into neither false_positive nor control_ok.\n\n| program | reason | false_positive | uncertain_false_positive | control_ok | control_shared | control_data_dependent |\n| --- | --- | ---: | ---: | ---: | ---: | ---: |\n")
-		for _, n := range append(sortedKeys(fc.Programs), "total") {
-			c := fc.Total
-			if n != "total" {
-				c = fc.Programs[n]
-			}
+		for _, row := range rowsWithTotal(fc.Programs, fc.Total) {
+			n, c := row.Name, row.Counts
 			for _, r := range sortedReasons(c.Reasons) {
 				rc := c.Reasons[r]
 				p("| %s | %s | %d | %d | %d | %d | %d |\n", n, r, rc["false_positive"], rc["uncertain_false_positive"], rc["control_ok"], rc[classControlShared], rc[classControlDataDependent])
@@ -232,11 +225,8 @@ func WriteProgSummary(w io.Writer, j progJSON) error {
 		p("\n### calls\n\n| language | program | calls | edge | uncertain | silent_miss | implicit: no edge | extra | of which context |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 		for _, l := range j.Languages {
 			cc := j.Calls[l]
-			for _, n := range append(sortedKeys(cc.Programs), "total") {
-				c := cc.Total
-				if n != "total" {
-					c = cc.Programs[n]
-				}
+			for _, row := range rowsWithTotal(cc.Programs, cc.Total) {
+				n, c := row.Name, row.Counts
 				p("| %s | %s | %d | %d | %d | %d | %d | %d | %d |\n", l, n, c.Lines, c.Edge, c.Uncertain, c.SilentMiss, c.ImplicitNoEdge, c.Extra, c.ExtraContext)
 			}
 		}

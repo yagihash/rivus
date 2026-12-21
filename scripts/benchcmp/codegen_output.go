@@ -136,11 +136,11 @@ func WriteCodegenSummary(w io.Writer, j codegenJSON) error {
 	if len(j.NoTruth) > 0 {
 		p("- no truth: %s\n", strings.Join(j.NoTruth, ", "))
 	}
-	table := func(cells map[string]*axisCell, keys []string, head string) {
+	table := func(rows []countRow[*axisCell], head string) {
 		p("\n| %s | pairs | distinguished | %s |\n| --- | ---: | ---: |%s\n", head, strings.Join(failureOrder, " | "), strings.Repeat(" ---: |", len(failureOrder)))
-		for _, k := range keys {
-			c := cells[k]
-			p("| %s | %d | %d |", k, c.Pairs, c.Distinguished)
+		for _, row := range rows {
+			c := row.Counts
+			p("| %s | %d | %d |", row.Name, c.Pairs, c.Distinguished)
 			for _, cl := range failureOrder {
 				p(" %d |", c.Classes[cl])
 			}
@@ -158,22 +158,15 @@ func WriteCodegenSummary(w io.Writer, j codegenJSON) error {
 				total.Classes[k] += v
 			}
 		}
-		cells := map[string]*axisCell{"total": total}
-		for s, c := range shapes {
-			cells[s] = c
-		}
-		table(cells, append(sortedKeys(shapes), "total"), "shape")
+		table(rowsWithTotal(shapes, total), "shape")
 		p("\n#### Per mechanism\n")
-		table(j.Fixtures[l], sortedKeys(j.Fixtures[l]), "shape--mechanism")
+		table(rowsOf(j.Fixtures[l]), "shape--mechanism")
 	}
 	p("\n### calls\n\n| language | fixture | calls | edge | uncertain | silent_miss | implicit: no edge | extra |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 	for _, l := range j.Languages {
 		cc := j.Calls[l]
-		for _, n := range append(sortedKeys(cc.Programs), "total") {
-			c := cc.Total
-			if n != "total" {
-				c = cc.Programs[n]
-			}
+		for _, row := range rowsWithTotal(cc.Programs, cc.Total) {
+			n, c := row.Name, row.Counts
 			p("| %s | %s | %d | %d | %d | %d | %d | %d |\n", l, n, c.Lines, c.Edge, c.Uncertain, c.SilentMiss, c.ImplicitNoEdge, c.Extra)
 		}
 	}

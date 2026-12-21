@@ -43,17 +43,29 @@ func mixedKinds(notes []string) []string {
 	return out
 }
 
-// progGroups is the three lines of a language: the programs apart from the holdout, the holdout, and both.
-var progGroups = []string{"programs", "holdout", "total"}
+// progGroup is one of the three lines of a language: the programs apart from the holdout, the holdout, and both.
+type progGroup int
+
+const (
+	groupPrograms progGroup = iota
+	groupHoldout
+	groupAll
+)
+
+var progGroups = []progGroup{groupPrograms, groupHoldout, groupAll}
+
+func (g progGroup) String() string {
+	return [...]string{"programs", "holdout", "total"}[g]
+}
 
 // groupCounts sums the programs of a language that belong to a group.
-func groupCounts(fc *progLangCounts, group string) *progFlowCounts {
-	if group == "total" {
+func groupCounts(fc *progLangCounts, group progGroup) *progFlowCounts {
+	if group == groupAll {
 		return fc.Total
 	}
 	sum := newProgFlowCounts()
 	for n, c := range fc.Programs {
-		if progHoldout[n] != (group == "holdout") {
+		if progHoldout[n] != (group == groupHoldout) {
 			continue
 		}
 		sum.Rows += c.Rows
@@ -128,27 +140,27 @@ func writeProgMetrics(w io.Writer, j progJSON) {
 		}
 	}
 	for _, l := range j.Languages {
-		gs := map[string]*progFlowCounts{}
+		gs := map[progGroup]*progFlowCounts{}
 		for _, g := range progGroups {
 			gs[g] = groupCounts(j.Flow[l], g)
 		}
 		p("\n#### %s: reasons for false positives (wrongly reported ÷ control rows)\n\n| reason | programs | holdout | total | control_shared |\n| --- | ---: | ---: | ---: | ---: |\n", l)
-		for _, r := range sortedReasons(gs["total"].Reasons) {
+		for _, r := range sortedReasons(gs[groupAll].Reasons) {
 			cells := make([]string, 0, len(progGroups))
 			for _, g := range progGroups {
 				wrong, ctl := controlsOf(gs[g].Reasons[r])
 				cells = append(cells, fmt.Sprintf("%d/%d", wrong, ctl))
 			}
-			p("| %s | %s | %d |\n", r, strings.Join(cells, " | "), gs["total"].Reasons[r][classControlShared])
+			p("| %s | %s | %d |\n", r, strings.Join(cells, " | "), gs[groupAll].Reasons[r][classControlShared])
 		}
 		p("\n#### %s: mixed_at of the false-positive rows (rows per kind; a row may have several kinds)\n\n| kind | programs | holdout | total |\n| --- | ---: | ---: | ---: |\n", l)
-		wrong := func(g string) int {
+		wrong := func(g progGroup) int {
 			k := gs[g].Classes
 			return k["false_positive"] + k["uncertain_false_positive"]
 		}
-		p("| false-positive rows | %d | %d | %d |\n", wrong("programs"), wrong("holdout"), wrong("total"))
-		for _, k := range sortedKeys(gs["total"].Mixed) {
-			p("| %s | %d | %d | %d |\n", k, gs["programs"].Mixed[k], gs["holdout"].Mixed[k], gs["total"].Mixed[k])
+		p("| false-positive rows | %d | %d | %d |\n", wrong(groupPrograms), wrong(groupHoldout), wrong(groupAll))
+		for _, k := range sortedKeys(gs[groupAll].Mixed) {
+			p("| %s | %d | %d | %d |\n", k, gs[groupPrograms].Mixed[k], gs[groupHoldout].Mixed[k], gs[groupAll].Mixed[k])
 		}
 	}
 }
