@@ -159,6 +159,70 @@ func TestDartReadDepReadsTheNamedDependenciesOnly(t *testing.T) {
 	}
 }
 
+// addDependency adds a package to the package_config.json of app, at rootURI as the file writes it.
+func addDependency(t *testing.T, app, name, rootURI string) {
+	t.Helper()
+	path := filepath.Join(app, ".dart_tool", "package_config.json")
+	old, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := `{"name":"` + name + `","rootUri":"` + rootURI + `","packageUri":"lib/"},`
+	writeTestFile(t, path, strings.Replace(string(old), `"packages":[`, `"packages":[`+entry, 1))
+}
+
+// A package under -allow-deps-under is project code: it is read though -read-dep does not name it.
+func TestDartReadDepReadsTheAllowedPackages(t *testing.T) {
+	t.Parallel()
+	app, env := readDepProject(t)
+	other := filepath.Join(filepath.Dir(app), "other")
+	writeTestFile(t, filepath.Join(other, "d", "pubspec.yaml"), "name: d\nenvironment:\n  sdk: ^3.8.0\n")
+	writeTestFile(t, filepath.Join(other, "d", "lib", "d.dart"), "String passD(String v) => 'd';\n")
+	addDependency(t, app, "d", "../../other/d")
+	writeTestFile(t, filepath.Join(app, "lib", "app.dart"), `import 'dart:io';
+import 'package:d/d.dart';
+
+void handle(HttpRequest r) {
+  var v = r.uri.queryParameters['x']!;
+  Process.runSync(passD(v), []);
+}
+`)
+	r, stderr, err := runReadDep(t, env, "-read-dep", "package:a", "-allow-deps-under", other, "-C", app)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	if got := r.sinks(); len(got) != 0 {
+		t.Errorf("sinks %v: the function of d that drops the value was not read", got)
+	}
+	if got := r.Summary.DependenciesNotRead; slices.Contains(got, "package:d") {
+		t.Errorf("not read %v", got)
+	}
+}
+
+// A dependency declared for development that the code imports is said to be read only when it is.
+func TestDartReadDepDevDependencyNotRead(t *testing.T) {
+	t.Parallel()
+	app, env := readDepProject(t)
+	cache := filepath.Join(filepath.Dir(app), "cache")
+	writeTestFile(t, filepath.Join(cache, "m", "pubspec.yaml"), "name: m\nenvironment:\n  sdk: ^3.8.0\n")
+	writeTestFile(t, filepath.Join(cache, "m", "lib", "m.dart"), "String passM(String v) => 'm';\n")
+	addDependency(t, app, "m", "../../cache/m")
+	writeTestFile(t, filepath.Join(app, "pubspec.yaml"), "name: app\nenvironment:\n  sdk: ^3.8.0\ndependencies:\n  a: any\n  c: any\ndev_dependencies:\n  m: any\n")
+	writeTestFile(t, filepath.Join(app, "lib", "dev.dart"), "import 'package:m/m.dart';\n\nString use(String v) => passM(v);\n")
+	for _, c := range []struct {
+		name string
+		said bool
+	}{{"package:a", false}, {"package:m", true}} {
+		_, stderr, err := runReadDep(t, env, "-read-dep", c.name, "-C", app)
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", c.name, err, stderr)
+		}
+		if got := strings.Contains(stderr, "declared for development (m): it is read"); got != c.said {
+			t.Errorf("-read-dep %s: said that m is read: %v, want %v\n%s", c.name, got, c.said, stderr)
+		}
+	}
+}
+
 func TestDartReadDepUnknownName(t *testing.T) {
 	t.Parallel()
 	app, env := readDepProject(t)

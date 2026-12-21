@@ -464,8 +464,6 @@ func (r subtypeResolver) SubtypeMethods(super, with string) []model.MarkedMethod
 
 func (r subtypeResolver) CallsFunction(symbol string) bool { return ir.CallsFunction(r.src, symbol) }
 
-// testsSkipped is what was left out because the build does not ship it: the _test.go files, and what an
-// extractor said it did not read. Nil when nothing was.
 // depsNotRead are the dependencies that the extractors left out (ir.Program.DepsNotRead), once each and in order.
 func (l *loaded) depsNotRead() []string {
 	out := slices.Clone(l.ir.DepsNotRead)
@@ -473,6 +471,8 @@ func (l *loaded) depsNotRead() []string {
 	return slices.Compact(out)
 }
 
+// testsSkipped is what was left out because the build does not ship it: the _test.go files, and what an
+// extractor said it did not read. Nil when nothing was.
 func (l *loaded) testsSkipped() *ir.TestsSkipped {
 	var t *ir.TestsSkipped
 	if l.ir != nil {

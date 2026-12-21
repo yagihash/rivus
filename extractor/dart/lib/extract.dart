@@ -289,7 +289,7 @@ Future<void> extract(String root, StringSink sink,
   if (!includeTests) {
     final dev = _devOnlyDependencies(root, out);
     final unread = deps ? dev.where((d) => !readPackages.contains(d)).toList() : <String>[];
-    final used = deps ? (dev.toList()..retainWhere(usedByProduction.contains)) : <String>[];
+    final used = deps ? (dev.toList()..retainWhere((d) => usedByProduction.contains(d) && !leftOut.contains('package:$d'))) : <String>[];
     out.testsSkipped(testFiles.length, unread.length, unread..sort(), [
       if (used.isNotEmpty)
         'the code of the project uses a dependency that is declared for development (${(used..sort()).join(', ')}): it is read, because it is imported'
