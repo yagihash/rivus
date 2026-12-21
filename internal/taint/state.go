@@ -140,7 +140,7 @@ type state struct {
 	cutNames   map[cutKey]map[string]bool
 	inCutNames []string // the names that the callee's cut of the element being applied dropped (noteCut)
 	cutCells   map[Loc]bool
-	uncutKeys  map[cutKey]bool             // elements written whole to a cell as deep as a cut path (capcut.go)
+	uncutKeys  map[Loc]*uncutElems         // elements written whole to a cell as deep as a cut path (capcut.go)
 	capAlias   map[string]map[Loc]struct{} // the step of the closure values -> the variable it captured by reference
 	capVals    map[capKey][]*sg.Value
 	capLocs    map[*sg.Value][]Loc

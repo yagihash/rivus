@@ -169,9 +169,59 @@ func (s *state) noteUncut(l Loc, e Elem) {
 		return
 	}
 	if s.uncutKeys == nil {
-		s.uncutKeys = map[cutKey]bool{}
+		s.uncutKeys = map[Loc]*uncutElems{}
 	}
-	s.uncutKeys[cutKey{l, e}] = true
+	u := s.uncutKeys[l]
+	if u == nil {
+		u = &uncutElems{}
+		s.uncutKeys[l] = u
+	}
+	u.add(e)
+}
+
+// uncutElems are the elements written whole to one cell. A cell holds a few of them: they are kept in a slice, and in a set only
+// when they are many, so that the many cells of a wide value make one small record each, not one map entry for each element.
+type uncutElems struct {
+	few  []Elem
+	many map[Elem]struct{}
+}
+
+const uncutFew = 8
+
+func (u *uncutElems) has(e Elem) bool {
+	if u == nil {
+		return false
+	}
+	if u.many != nil {
+		_, ok := u.many[e]
+		return ok
+	}
+	for _, x := range u.few {
+		if x == e {
+			return true
+		}
+	}
+	return false
+}
+
+func (u *uncutElems) add(e Elem) {
+	if u.has(e) {
+		return
+	}
+	if u.many != nil {
+		u.many[e] = struct{}{}
+		return
+	}
+	if len(u.few) < uncutFew {
+		u.few = append(u.few, e)
+		return
+	}
+	u.many = make(map[Elem]struct{}, 2*uncutFew)
+	for _, x := range u.few {
+		u.many[x] = struct{}{}
+	}
+	u.many[e] = struct{}{}
+	u.few = nil
 }
 
 // cutKey is an element at a cell that a write was cut to.
@@ -185,7 +235,7 @@ type cutKey struct {
 // elemsOf) is given "": it may be anywhere.
 func (s *state) cutNamesOf(l Loc, e Elem) []string {
 	m := s.cutNames[cutKey{l, e}]
-	if len(m) > 0 && s.uncutKeys[cutKey{l, e}] {
+	if len(m) > 0 && s.uncutKeys[l].has(e) {
 		m = map[string]bool{"": true}
 	}
 	if len(m) == 0 {
