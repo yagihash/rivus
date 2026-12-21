@@ -158,13 +158,6 @@ func TestCoverageReadsTheDB(t *testing.T) {
 	}
 }
 
-func first(b []byte, _ int) []byte { return b }
-
-func mustBookmarks(t *testing.T, w *workspace) string {
-	p, _ := w.bookmarks()
-	return p
-}
-
 // (f) A function that was cut by its own limit is in the answer of query now.
 func TestQuerySaysFunctionLimits(t *testing.T) {
 	t.Parallel()
