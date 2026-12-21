@@ -877,6 +877,19 @@ jobs:
         with:
           path: ${{ runner.temp }}/rivus-bench-cache/dart
           key: ${{ steps.dartexe.outputs.cache-primary-key }}
+      # The disk cache of the analyzer for the Dart extractor (RIVUS_DART_CACHE_DIR; the bench only, never a default of rivus): the SDK and the packages are not resolved again
+      # in every run of the extractor. The IR is the same with and without it (extractor/dart/test/cache_dir_test.dart). The key holds the SDK and pubspec.lock (the version of
+      # the analyzer); a pull request only restores, a push to main saves.
+      - name: Restore the analyzer cache of the Dart extractor
+        id: dartcache
+        if: matrix.lang == 'dart'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-dart-analyzer-cache
+          key: dartcache-bench-${{ runner.os }}-${{ runner.arch }}-${{ env.DART_SDK }}-${{ hashFiles('extractor/dart/pubspec.lock') }}
+      - name: Use the analyzer cache of the Dart extractor
+        if: matrix.lang == 'dart'
+        run: echo "RIVUS_DART_CACHE_DIR=$RUNNER_TEMP/rivus-dart-analyzer-cache" >> "$GITHUB_ENV"
       # the setup ended well: a measurement runs after a failed one (`!cancelled()`), but not after a setup that failed
       - name: Setup done
         id: ready
@@ -1102,6 +1115,12 @@ jobs:
           path: scale-out
           if-no-files-found: error
           retention-days: 3
+      - name: Save the analyzer cache of the Dart extractor
+        if: ${{ !cancelled() && matrix.lang == 'dart' && github.event_name != 'pull_request' && steps.dartcache.outputs.cache-hit != 'true' && steps.ready.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/rivus-dart-analyzer-cache
+          key: ${{ steps.dartcache.outputs.cache-primary-key }}
 
   # The measurement of the flow of values with the default flags (without -numeric-taint; scripts/ci/bench-flow-default.sh): a job of its own, so that `bench`
   # keeps its time (it was 9 min with this measurement in it). Same condition and same setup as `bench`.

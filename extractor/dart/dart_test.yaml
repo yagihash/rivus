@@ -22,5 +22,6 @@ paths:
   - test/receiver_type_implicit_test.dart
   - test/declaration_forms_test.dart
   - test/smoke_test.dart
+  - test/cache_dir_test.dart
   - test/static_member_test.dart
   - test/static_receiver_test.dart

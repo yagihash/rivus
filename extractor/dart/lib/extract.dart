@@ -10,6 +10,10 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
+// The disk cache of the analyzer is only in its src/ (there is no public way to give a ByteStore): the version is fixed by pubspec.lock,
+// so a change of these names is a compile error at the next `dart pub upgrade`, not a silent one.
+import 'package:analyzer/src/dart/analysis/analysis_context_collection.dart' show AnalysisContextCollectionImpl;
+import 'package:analyzer/src/dart/analysis/file_byte_store.dart' show FileByteStore;
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
@@ -28,7 +32,8 @@ Future<void> extract(String root, StringSink sink,
     List<String> bodyReplaced = const [],
     List<String> depDirs = const [],
     Future<void> Function()? drain,
-    String? failIn}) async {
+    String? failIn,
+    String? cacheDir}) async {
   root = p.normalize(p.absolute(root));
   // --dep-dir: directories of the project whose files are read as dependencies (their functions are marked dep, as those
   // of the pub cache are), though they are under the project: the skeletons of the packages that the zoo stands in for
@@ -36,7 +41,14 @@ Future<void> extract(String root, StringSink sink,
   bool inDepDir(String path) => depRoots.any((d) => p.equals(d, path) || p.isWithin(d, path));
   final out = StreamOut(sink);
   final prog = Program(root, out)..failIn = failIn;
-  final collection = AnalysisContextCollection(includedPaths: [root], sdkPath: findSdk());
+  // cacheDir: the disk cache of the analyzer (what it resolved of the SDK and of the packages), kept between runs. Only the bench asks
+  // for it (RIVUS_DART_CACHE_DIR); the IR is the same with and without it, and by default nothing is written outside of the project.
+  FileByteStore? byteStore;
+  if (cacheDir != null && cacheDir.isNotEmpty) {
+    Directory(cacheDir).createSync(recursive: true); // FileByteStore writes its temporary files straight into it
+    byteStore = FileByteStore(cacheDir);
+  }
+  final collection = AnalysisContextCollectionImpl(includedPaths: [root], sdkPath: findSdk(), byteStore: byteStore);
 
   // Resolve everything first: the call graph needs all of the classes.
   final units = <UnitInfo>[];
@@ -278,6 +290,7 @@ Future<void> extract(String root, StringSink sink,
   ]);
   prog.funcTypes.write(out);
   prog.texts.write(out);
+  await byteStore?.flush(); // the cache is written in the background: the process must not end before
 }
 
 /// The names of the packages that --body-replaced names (`package:name`, or `package:name/...`: the package is the unit, so
