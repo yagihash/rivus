@@ -1,0 +1,4 @@
+# target	(*go/scanner.Scanner).Scan
+# model	go-scanner
+# variant	nomodel	model
+flow	1	1

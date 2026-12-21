@@ -1,0 +1,227 @@
+# Rows of the Go standard library that give back a part of the receiver (accessors).
+# Every row was read against the source of the standard library (go1.27.5; the place is in the comment above it).
+ruleset: rivus/go/std-extra-recv@1
+
+propagators:
+  # --- debug-elf ---
+  # go1.27.5 src/debug/elf/file.go File.DynString: strings read from the dynamic section of f.
+  - symbol: (*debug/elf.File).DynString
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "strings read out of f (recv)"
+  # go1.27.5 src/debug/elf/file.go File.ImportedLibraries: f.DynString(DT_NEEDED).
+  - symbol: (*debug/elf.File).ImportedLibraries
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "names read out of f (recv)"
+  # --- debug-macho ---
+  # go1.27.5 src/debug/macho/file.go File.ImportedLibraries: the names of the Dylib loads of f.
+  - symbol: (*debug/macho.File).ImportedLibraries
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "names read out of f (recv)"
+  # --- flag ---
+  # go1.27.5 src/flag/flag.go FlagSet.Name: f.name (given to NewFlagSet).
+  - symbol: (*flag.FlagSet).Name
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the name of f (recv)"
+  # --- go-scanner ---
+  # go1.27.5 src/go/scanner/scanner.go Scanner.Scan: lit = string(s.src[offs:s.offset]) and the like.
+  - symbol: (*go/scanner.Scanner).Scan
+    flows: [{from: recv, to: results}]
+    origin: human
+    rationale: "the next token of the source that s (recv) reads, with its text (lit)"
+  # --- go-token ---
+  # go1.27.5 src/go/token/position.go File.PositionFor -> position -> unpack: Filename is f.name or the name of a //line comment (alt.Filename).
+  - symbol: (*go/token.File).PositionFor
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the file name of f (recv) or of a //line comment, and numbers"
+  # go1.27.5 src/go/token/position.go FileSet.PositionFor: s.file(p).position(p, true).
+  - symbol: (*go/token.FileSet).Position
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the name of the file of s (recv) that holds p, and numbers"
+  # --- go-types ---
+  # go1.27.5 src/go/types/alias.go Alias.TypeArgs: a.targs.
+  - symbol: (*go/types.Alias).TypeArgs
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the type arguments of a (recv)"
+  # go1.27.5 src/go/types/alias.go Alias.TypeParams: a.tparams.
+  - symbol: (*go/types.Alias).TypeParams
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the type parameters of a (recv)"
+  # go1.27.5 src/go/types/array.go Array.Elem: a.elem.
+  - symbol: (*go/types.Array).Elem
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the element type of a (recv)"
+  # go1.27.5 src/go/types/chan.go Chan.Elem: c.elem.
+  - symbol: (*go/types.Chan).Elem
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the element type of c (recv)"
+  # go1.27.5 src/go/types/object.go Func.FullName: writeFuncName(buf, obj, nil): the package path, the receiver type and the name.
+  - symbol: (*go/types.Func).FullName
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the qualified name of obj (recv)"
+  # go1.27.5 src/go/types/object.go Func.Pkg: obj.object.Pkg().
+  - symbol: (*go/types.Func).Pkg
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the package of obj (recv)"
+  # go1.27.5 src/go/types/interface.go Interface.Method: t.typeSet().Method(i).
+  - symbol: (*go/types.Interface).Method
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the i-th method of t (recv)"
+  # go1.27.5 src/go/types/map.go Map.Elem: m.elem.
+  - symbol: (*go/types.Map).Elem
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the element type of m (recv)"
+  # go1.27.5 src/go/types/map.go Map.Key: m.key.
+  - symbol: (*go/types.Map).Key
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the key type of m (recv)"
+  # go1.27.5 src/go/types/methodset.go MethodSet.Lookup: Id(pkg, name) is searched for in s.list; the entry found is returned.
+  - symbol: (*go/types.MethodSet).Lookup
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "a selection of s (recv); pkg (arg0) and name (arg1) are only compared"
+  # go1.27.5 src/go/types/named.go Named.Obj: t.inst.orig.obj, or t.obj if not instantiated.
+  - symbol: (*go/types.Named).Obj
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the type name of t (recv)"
+  # go1.27.5 src/go/types/named.go Named.Origin: t.inst.orig, or t.
+  - symbol: (*go/types.Named).Origin
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the generic type of t (recv)"
+  # go1.27.5 src/go/types/named.go Named.TypeArgs: t.inst.targs (nil if not instantiated).
+  - symbol: (*go/types.Named).TypeArgs
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the type arguments of t (recv)"
+  # go1.27.5 src/go/types/named.go Named.TypeParams: t.unpack().tparams.
+  - symbol: (*go/types.Named).TypeParams
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the type parameters of t (recv)"
+  # go1.27.5 src/go/types/package.go Package.Name: pkg.name.
+  - symbol: (*go/types.Package).Name
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the name of pkg (recv)"
+  # go1.27.5 src/go/types/package.go Package.Path: pkg.path.
+  - symbol: (*go/types.Package).Path
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the path of pkg (recv)"
+  # go1.27.5 src/go/types/package.go Package.Scope: pkg.scope (or Universe).
+  - symbol: (*go/types.Package).Scope
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the scope of pkg (recv)"
+  # go1.27.5 src/go/types/pointer.go Pointer.Elem: p.base.
+  - symbol: (*go/types.Pointer).Elem
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the element type of p (recv)"
+  # go1.27.5 src/go/types/scope.go Scope.Child: s.children[i].
+  - symbol: (*go/types.Scope).Child
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the i-th child of s (recv)"
+  # go1.27.5 src/go/types/scope.go Scope.Lookup: resolve(name, s.elems[name]).
+  - symbol: (*go/types.Scope).Lookup
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "an object of s (recv); name (arg0) is only a key"
+  # go1.27.5 src/go/types/scope.go Scope.Names: the keys of s.elems, sorted.
+  - symbol: (*go/types.Scope).Names
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the names in s (recv)"
+  # go1.27.5 src/go/types/scope.go Scope.Parent: s.parent.
+  - symbol: (*go/types.Scope).Parent
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the parent of s (recv)"
+  # go1.27.5 src/go/types/selection.go Selection.Obj: s.obj.
+  - symbol: (*go/types.Selection).Obj
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the object of s (recv)"
+  # go1.27.5 src/go/types/signature.go Signature.Params: s.params.
+  - symbol: (*go/types.Signature).Params
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the parameters of s (recv)"
+  # go1.27.5 src/go/types/signature.go Signature.Recv: s.recv.
+  - symbol: (*go/types.Signature).Recv
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the receiver of s (recv)"
+  # go1.27.5 src/go/types/signature.go Signature.Results: s.results.
+  - symbol: (*go/types.Signature).Results
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the results of s (recv)"
+  # go1.27.5 src/go/types/signature.go Signature.String: TypeString(s, nil).
+  - symbol: (*go/types.Signature).String
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "s (recv) written out"
+  # go1.27.5 src/go/types/slice.go Slice.Elem: s.elem.
+  - symbol: (*go/types.Slice).Elem
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the element type of s (recv)"
+  # go1.27.5 src/go/types/struct.go Struct.Field: s.fields[i].
+  - symbol: (*go/types.Struct).Field
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the i-th field of s (recv)"
+  # go1.27.5 src/go/types/tuple.go Tuple.At: t.vars[i].
+  - symbol: (*go/types.Tuple).At
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the i-th variable of t (recv)"
+  # go1.27.5 src/go/types/typelists.go TypeList.At: l.types[i].
+  - symbol: (*go/types.TypeList).At
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the i-th type of l (recv)"
+  # go1.27.5 src/go/types/object.go object.Name: obj.name.
+  - symbol: (*go/types.object).Name
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the name of obj (recv)"
+  # go1.27.5 src/go/types/object.go object.Parent: obj.parent.
+  - symbol: (*go/types.object).Parent
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the scope of obj (recv)"
+  # go1.27.5 src/go/types/object.go object.Pkg: obj.pkg.
+  - symbol: (*go/types.object).Pkg
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the package of obj (recv)"
+  # go1.27.5 src/go/types/object.go object.Type: obj.typ (the methods of Var, Func and the like).
+  - symbol: (*go/types.object).Type
+    flows: [{from: recv, to: result}]
+    origin: human
+    rationale: "the type of obj (recv)"
+  # --- runtime ---
+  # go1.27.5 src/runtime/symtab.go Frames.Next: a Frame made from ci.callers and the symbol table.
+  - symbol: (*runtime.Frames).Next
+    flows: [{from: recv, to: result0}]
+    origin: human
+    rationale: "the next frame of ci (recv); more is a bool"

@@ -1,0 +1,5 @@
+# target	(*go/types.Scope).Lookup
+# model	go-types
+# variant	nomodel	model
+flow	1	1
+ctrl-name	1	0
