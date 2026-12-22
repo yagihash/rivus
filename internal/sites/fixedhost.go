@@ -19,8 +19,9 @@ import (
 //   - a variable assigned on several paths is one only when each path gives such a value.
 //
 // Where it does not hold, the sink stays: no `/`, `?` or `#` after the host (`"https://host" + x` lets x be `.evil.com` or
-// `@evil.com`), a tainted part inside the authority, no scheme, a beginning that is not a constant (a parameter, a field, a
-// global, the result of another call), and a URL built in another function than the call. It says nothing about other
+// `@evil.com`), a tainted part inside the authority, no scheme, a beginning that is not a constant (a parameter, a field, a Go
+// variable of a package, a Dart one that is assigned again, the result of another call, a conversion from []byte or
+// []rune), and a URL built in another function than the call. It says nothing about other
 // dangers on the same host (`../` rewriting the path, a query parameter the server follows): those are not ssrf.
 
 // fixedHostDepth bounds the walk over the definitions of a value (a loop can prepend to itself without end).
@@ -142,7 +143,7 @@ func (w *fixedHostWalk) holds(ref irssa.Ref, before string, depth int) bool {
 		s, ok := w.text(ref, depth)
 		return ok && fixesHost(before+s)
 	case ir.OpCopy, ir.OpConvert:
-		if in.View || len(in.Args) != 1 {
+		if !w.sameText(in) {
 			return false
 		}
 		return w.holds(operand(0), before, depth+1)
@@ -174,6 +175,19 @@ func (w *fixedHostWalk) holds(ref irssa.Ref, before string, depth int) bool {
 		}
 	}
 	return false
+}
+
+// sameText reports whether the result of a copy or a conversion holds the text of its operand. A conversion is followed
+// only from a string: a []byte or a []rune can be written in place after its constant was converted to it.
+func (w *fixedHostWalk) sameText(in ir.Instr) bool {
+	if in.View || len(in.Args) != 1 {
+		return false
+	}
+	if in.Op != ir.OpConvert {
+		return true
+	}
+	a := int(in.Args[0])
+	return a >= 0 && a < len(w.form.Func.Locals) && w.form.Func.Locals[a].Class == ir.ClassString
 }
 
 func stringConst(in ir.Instr) (string, bool) {
@@ -210,7 +224,7 @@ func (w *fixedHostWalk) text(ref irssa.Ref, depth int) (string, bool) {
 		}
 		return w.env.globalString(in.Global)
 	case ir.OpCopy, ir.OpConvert:
-		if in.View || len(in.Args) != 1 {
+		if !w.sameText(in) {
 			return "", false
 		}
 		return w.text(operand(0), depth+1)

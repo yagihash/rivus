@@ -150,6 +150,27 @@ func valueCall(r *http.Request) {
 	get("https://api.example.com/" + q(r))
 }
 
+// a slice is written in place, so the constant converted to it says nothing about the string read from it
+
+func overwrittenBytesQ(r *http.Request) {
+	b := []byte("https://api.example.com/v1/")
+	copy(b[8:], r.URL.Query().Get("host"))
+	http.Get(string(b) + q(r))
+}
+
+func overwrittenRunesQ(r *http.Request) {
+	b := []rune("https://api.example.com/v1/")
+	copy(b[8:], []rune(q(r)))
+	http.Get(string(b))
+}
+
+type address string
+
+func namedString(r *http.Request) {
+	a := address("https://api.example.com/")
+	http.Get(string(a) + q(r))
+}
+
 func valueCallOpenQ(r *http.Request) {
 	get := http.Get
 	get("https://api.example.com" + q(r))
