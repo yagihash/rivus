@@ -174,3 +174,49 @@ func PrintMixed() {
 	part := lib.MakePart(lib.Source())         // @source(mixed)
 	lib.Sink(fmt.Sprintf("%v: %v", part, err)) // @sink(mixed)
 }
+
+// The helper is given the wrapped error and looks for the type itself.
+
+func valueAs(err error) string {
+	var es lib.PartErrs
+	if errors.As(err, &es) {
+		return es[0].Value()
+	}
+	return ""
+}
+
+func valueAsType(err error) string {
+	if es, ok := errors.AsType[lib.PartErrs](err); ok {
+		return es[0].Value()
+	}
+	return ""
+}
+
+func AsInHelper() {
+	err := fmt.Errorf("bad: %w", lib.Check(lib.Source())) // @source(asin)
+	lib.Sink(valueAs(err))                                // @sink(asin)
+}
+
+func AsTypeInHelper() {
+	err := fmt.Errorf("bad: %w", lib.Check(lib.Source())) // @source(astypein)
+	lib.Sink(valueAsType(err))                            // @sink(astypein)
+}
+
+type twoFields struct{ Msg, Other string }
+
+func (e *twoFields) Error() string { return e.Msg }
+
+// errors.AsType keeps the fields of the error apart.
+func AsTypeOtherField() {
+	var err error = &twoFields{Msg: lib.Source()}
+	if e, ok := errors.AsType[*twoFields](err); ok {
+		lib.Sink(e.Other) // @sink(none)
+	}
+}
+
+func AsTypeField() {
+	var err error = &twoFields{Msg: lib.Source()} // @source(field)
+	if e, ok := errors.AsType[*twoFields](err); ok {
+		lib.Sink(e.Msg) // @sink(field)
+	}
+}
