@@ -267,12 +267,6 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 		// the destinations that mirror adds depend on what the cut of the write of an element dropped (capCutMirror): they are made
 		// once for each set of names
 		baseDsts := dsts
-		type dstSet struct {
-			dsts     []Loc
-			counts   map[Loc]int // how many times each destination is in dsts (plainDst)
-			mirrored map[Loc]int
-			ptrCut   map[Loc]bool // the destinations that only ptrCutMirror adds
-		}
 		var byNames map[string]dstSet
 		var ptrCut map[Loc]bool
 		var counts map[Loc]int
@@ -298,26 +292,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 				}
 				ds, ok := byNames[key]
 				if !ok {
-					ds.dsts = baseDsts
-					for _, sd := range seeds {
-						plain := map[Loc]bool{}
-						for _, m := range s.mirror(sd, oe.CutNames, false) {
-							plain[m] = true
-						}
-						for _, m := range s.mirror(sd, oe.CutNames, true) {
-							ds.dsts = append(ds.dsts[:len(ds.dsts):len(ds.dsts)], m)
-							if ds.mirrored == nil {
-								ds.mirrored = map[Loc]int{}
-							}
-							ds.mirrored[m]++
-							if !plain[m] {
-								if ds.ptrCut == nil {
-									ds.ptrCut = map[Loc]bool{}
-								}
-								ds.ptrCut[m] = true
-							}
-						}
-					}
+					ds = s.mirroredDsts(baseDsts, seeds, oe.CutNames)
 					if byNames == nil {
 						byNames = map[string]dstSet{}
 					}
