@@ -220,3 +220,27 @@ func AsTypeField() {
 		lib.Sink(e.Msg) // @sink(field)
 	}
 }
+
+// A helper is given the pointer in an interface and reads what it refers to.
+func msgOf(err error) string {
+	if e, ok := errors.AsType[*twoFields](err); ok {
+		return e.Msg
+	}
+	return ""
+}
+
+func otherOf(err error) string {
+	if e, ok := errors.AsType[*twoFields](err); ok {
+		return e.Other
+	}
+	return ""
+}
+
+func AsTypePointerInHelper() {
+	err := &twoFields{Msg: lib.Source()} // @source(ptr)
+	lib.Sink(msgOf(err))                 // @sink(ptr)
+}
+
+func AsTypePointerInHelperOtherField() {
+	lib.Sink(otherOf(&twoFields{Msg: lib.Source()})) // @sink(none)
+}

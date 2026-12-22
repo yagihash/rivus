@@ -345,6 +345,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					views = views[:len(views)-len(l)]
 				}
 				keep = append(keep, views...)
+				if fl.ThroughPointer {
+					s.loadThroughPointer(cc, to, l)
+				}
 				// what the caller holds in the parameter is not known here, so its shape cannot be kept: it goes to the
 				// root of the result, as without keep_shape
 				for _, f := range s.flatten(l) {

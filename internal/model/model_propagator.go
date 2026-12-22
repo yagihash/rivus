@@ -170,6 +170,10 @@ type Flow struct {
 	// hands back an element of a container (Index::index) has to say it: collected, the write to one field of
 	// the element would be read back from every other field. A flow of a sanitizer collects, as without it.
 	KeepShape bool `yaml:"keep_shape"`
+	// ThroughPointer says that the argument is an interface that the call opens: what the pointer in it refers to is read
+	// too, as a type assertion reads it (errors.AsType). It matters where the argument is a parameter, whose pointee is not
+	// at its root. It goes with keep_shape.
+	ThroughPointer bool `yaml:"through_pointer"`
 	// SameShape says that the call only moves its argument, as it is: what the argument holds at a place is at the same place of
 	// the destination (Rc::new, Mutex::new, Mutex::into_inner, Pin::new: a wrapper holds its value at its own root). The caller's cells are
 	// copied, field by field, and so are the parts of a parameter that the function reads, so that a summary says which part of
