@@ -142,7 +142,7 @@ jobs:
               - 'Makefile'
               - 'make/**'
             # What moves the amount of summary of the self-analysis (TestSelfAnalysisConverges, which a pull request runs only when one of these changes; its judgement is scripts/ci/self-check.sh).
-            # The Go code of the module (cmd/, internal/, scripts/) is the input of the analysis, so any of it counts, not only the analyzer, and so do go.mod and go.sum (the bodies of the dependencies are read one level deep); the rows of the directories under internal/ are for the files that are not Go (the models and packs).
+            # The Go code of the module (cmd/, internal/, scripts/) is the input of the analysis, so any of it counts, not only the analyzer, and so do go.mod and go.sum (the bodies of the dependencies are read one level deep); the rows of the directories under internal/ are for the files that are not Go (the models and packs), and self-check.sh is there so that a change of the judgement is run on real numbers.
             self:
               - 'cmd/**/*.go'
               - 'internal/**/*.go'
@@ -154,6 +154,7 @@ jobs:
               - 'internal/sg/**'
               - 'internal/packs/**'
               - 'internal/model/builtin/**'
+              - 'scripts/ci/self-check.sh'
               - '!**/*_test.go'
               - '!**/testdata/**'
             release:

@@ -326,7 +326,8 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	root := filepath.Join(filepath.Dir(file), "..", "..")
 	out := analyzeMayStop(t, root, "", "-rules", "testdata/dogfood/rules.yaml", "-dep-depth", "1", "-timeout", "300s", "./...")
 	var rep struct {
-		Stats map[string]any `json:"stats"`
+		Stats         map[string]any       `json:"stats"`
+		Uncertainties []*taint.Uncertainty `json:"uncertainties"`
 	}
 	if err := json.Unmarshal(out, &rep); err != nil {
 		t.Fatal(err)
@@ -342,11 +343,22 @@ func TestSelfAnalysisConverges(t *testing.T) {
 	t.Logf("finished: passes=%v summary_elems=%v functions=%v", rep.Stats["passes"], rep.Stats["summary_elems"], rep.Stats["functions"])
 	// RIVUS_SELF_STATS_OUT: where CI takes the numbers from (scripts/ci/self-check.sh reads this file; main keeps it as an artifact for the pull requests' base)
 	if path := os.Getenv("RIVUS_SELF_STATS_OUT"); path != "" {
+		// the functions that the work limit cut: all of them (summary.functions_cut lists only the first ten)
+		var cut []string
+		for _, c := range report.CutFunctionsOf(rep.Uncertainties) {
+			if c.Limit == "budget" {
+				cut = append(cut, c.Func)
+			}
+		}
 		b, err := json.Marshal(map[string]any{
 			"summary_elems": rep.Stats["summary_elems"], "functions": rep.Stats["functions"],
 			"passes": rep.Stats["passes"], "seconds": time.Since(start).Seconds(),
 			// not 0: the clock cut a function, and the numbers depend on the load of the machine
 			"func_timeouts": rep.Stats["func_timeouts"],
+			// the work limit: the run sets no other than the default
+			"budget":           taint.DefaultOptions().Budget,
+			"budget_exhausted": rep.Stats["budget_exhausted"], "budget_funcs": cut,
+			"adds_max_single_run": rep.Stats["adds_max_single_run"],
 		})
 		if err == nil {
 			err = os.MkdirAll(filepath.Dir(path), 0o755)

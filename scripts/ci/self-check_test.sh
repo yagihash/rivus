@@ -47,6 +47,29 @@ want 0 "run 9 (commit abc)" "the note of the base" SELF_BASE_NOTE="run 9 (commit
 want 0 "the 3 commits that entered main after it" "warn names the commits since the base" SELF_BASE_SHA=bbb SELF_BASE_AHEAD=3 $S "$d/warn.json" "$d/base.json"
 want 1 "the 3 commits that entered main after it" "fail names the commits since the base" PR_NUMBER=1 SELF_BASE_SHA=bbb SELF_BASE_AHEAD=3 $S "$d/big.json" "$d/base.json"
 
+# the limits: the rows beside the base's, and a warning with the names (never a failure) only when the work limit cut a function
+cuts() { printf '{"summary_elems": 100000, "functions": 4000, "seconds": 80, "budget": 400000, "budget_exhausted": %s, "budget_funcs": %s, "func_timeouts": %s, "adds_max_single_run": %s}\n' "$2" "$3" "$4" "$5" >"$d/$1.json"; }
+cuts whole 0 null 0 100000
+cuts cut 2 '["p.analyzeOnce", "(*p.T).a%b\n::error::x`"]' 1 400004
+out=$($S "$d/whole.json" "$d/cut.json") || die "no cut: $out"
+for row in '| budget_exhausted | 0 | 2 | |' '| func_timeouts | 0 | 1 | |' '| adds_max_single_run | 100000 (25.0% of 400000) | 400004 (100.0% of 400000) | |'; do
+  grep -qxF "$row" <<<"$out" || die "no cut: no row '$row' in: $out"
+done
+case "$out" in *::warning*|*WARN*) die "no cut: warned: $out" ;; esac
+out=$($S "$d/cut.json" "$d/whole.json") || die "a cut function failed the check: $out"
+for row in '| budget_exhausted | 2 | 0 | |' '| func_timeouts | 1 | 0 | |' '| adds_max_single_run | 400004 (100.0% of 400000) | 100000 (25.0% of 400000) | |'; do
+  grep -qxF "$row" <<<"$out" || die "cut: no row '$row' in: $out"
+done
+grep -qF -- '- WARN: budget_exhausted is 2' "$d/self-check.md" || die "cut: no note in the report"
+grep -qF '`p.analyzeOnce`, `(*p.T).a%b::error::x`' "$d/self-check.md" || die "cut: no names in the report: $out"
+grep -q '^::warning title=self-analysis::budget_exhausted is 2.*`p.analyzeOnce`, `(\*p.T).a%25b::error::x`$' <<<"$out" || die "cut: no warning on one line: $out"
+# a base from before these values, and no base at all
+out=$($S "$d/cut.json" "$d/base.json") || die "old base: $out"
+grep -qxF '| budget_exhausted | 2 | ? | |' <<<"$out" && grep -qxF '| adds_max_single_run | 400004 (100.0% of 400000) | ? | |' <<<"$out" || die "old base: $out"
+out=$($S "$d/cut.json") || die "cut without a base: $out"
+grep -qxF '| budget_exhausted | 2 |  | |' <<<"$out" && grep -q '^::warning ' <<<"$out" || die "cut without a base: $out"
+n=$((n + 4))
+
 # test.sh self-check with a fake gh and git: the base run of the commit is not there, the previous successful main run is used; the mismatch of the bases is logged
 mkdir -p "$d/bin"
 cat >"$d/bin/gh" <<'GH'
