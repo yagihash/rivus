@@ -296,12 +296,6 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					if byNames == nil {
 						byNames = map[string]dstSet{}
 					}
-					if ds.mirrored != nil {
-						ds.counts = make(map[Loc]int, len(ds.dsts))
-						for _, x := range ds.dsts {
-							ds.counts[x]++
-						}
-					}
 					byNames[key] = ds
 				}
 				dsts, mirrored, ptrCut, counts = ds.dsts, ds.mirrored, ds.ptrCut, ds.counts
