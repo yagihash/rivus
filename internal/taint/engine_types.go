@@ -249,7 +249,9 @@ type Engine struct {
 	dirty          map[*sg.Func]bool
 	summaries      map[*sg.Func]*Summary
 	// ropes are the steps that the summaries hold, one node for each (rope_share.go)
-	ropes   ropeTable
+	ropes ropeTable
+	// columns are the columns of elements that the summaries hold, one for each content (elem_share.go)
+	columns elemTable
 	states  map[*sg.Func]*state
 	globals *globalStore
 
