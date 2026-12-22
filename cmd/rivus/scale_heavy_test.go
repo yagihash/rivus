@@ -24,7 +24,7 @@ var scaleHeavyFindings = map[string]map[string]int{
 }
 
 // scaleHeavyDartOthers are the findings of the Dart cases that are not true flows of flow.jsonl ("source sink", by line): bigdep's
-// stores the value in another field than the one that is read.
+// stores the value in another element of a list than the one that is read.
 var scaleHeavyDartOthers = map[string][]string{"bigdep": {"u0000.dart:43 u0000.dart:43"}}
 
 // checkScaleHeavy checks the report of a fixed case. With eachFinding, every finding is also one of the true flows or of others, and
