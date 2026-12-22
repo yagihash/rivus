@@ -224,6 +224,8 @@ type Engine struct {
 	// sharedFields: the fields of the result of a call that are the same memory (a model with shared_fields), by
 	// symbol and field name (sharedcells.go).
 	sharedFields map[string]map[string]bool
+	// namedParts: a flow of the rules writes a named part (partiface.go: writesNamedParts).
+	namedParts bool
 
 	// mu guards what the analyses of the functions of one level write together:
 	// the summaries, the states, the marks of the functions to analyse again,
