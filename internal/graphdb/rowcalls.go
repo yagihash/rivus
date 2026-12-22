@@ -4,26 +4,42 @@ import (
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
+	"github.com/yagihash/rivus/internal/taint"
 )
 
 // rowCallbacks gives the functions that the rows of `calls` of the models of the callee run: the function (or the
 // closure made right there) that the call gives at the place a row names. The library function has no body in the
 // project, so the call of it is where the edge to the function it runs is drawn, as for the methods of the standard library
-// that the extractor says (Callee.Implicit). A row that names a method (Rust trait) is not here: the implementations are
+// that the extractor says (Callee.Implicit). A row that names a method of an operand (on) gives the methods that the
+// analysis calls (on tells them). A row that names a method without on (Rust trait) is not here: the implementations are
 // found by the analysis, not by the call. all is false when a row names a function value that cannot be told (a
-// parameter, a field): the call may run more than ids.
-func rowCallbacks(rules *model.Rules, in *sg.Instr) (ids []ir.FuncID, all bool) {
+// parameter, a field), and missing is true when a row with on names a method that was not found: in both, the call may
+// run more than ids.
+func rowCallbacks(rules *model.Rules, on *taint.OnCalls, in *sg.Instr) (ids []ir.FuncID, all, missing bool) {
 	if rules == nil || in.Callee == nil || in.Callee.Symbol == "" {
-		return nil, false
+		return nil, false, false
 	}
 	rows := rules.CallRowsOf(in.Callee.Symbol)
 	if len(rows) == 0 {
-		return nil, false
+		return nil, false, false
 	}
 	all = true
 	seen := map[ir.FuncID]bool{}
 	for _, r := range rows {
 		row := r.Row()
+		if row.On != "" {
+			found, ok := on.Callees(in, row)
+			if !ok {
+				all, missing = false, true
+			}
+			for _, id := range found {
+				if !seen[id] {
+					seen[id] = true
+					ids = append(ids, id)
+				}
+			}
+			continue
+		}
 		if row.Method != "" {
 			continue
 		}
@@ -51,5 +67,5 @@ func rowCallbacks(rules *model.Rules, in *sg.Instr) (ids []ir.FuncID, all bool) 
 			}
 		}
 	}
-	return ids, all
+	return ids, all, missing
 }

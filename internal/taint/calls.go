@@ -32,6 +32,8 @@ type callCtx struct {
 	cellCands bool
 	// goEnv: the alloc of the environment of the closure (Rust) that a callback of mode go runs, nil for the others
 	goEnv *sg.Value
+	// boxed: what state.boxed starts as (the rows of calls that give a method interface values)
+	boxed uint64
 }
 
 // argv lists the operands in parameter order (receiver first).

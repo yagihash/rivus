@@ -79,11 +79,14 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 	s.watchResult(cc, sum)
 	// A call through an interface whose method has a pointer receiver: the interface holds
 	// the pointer's target below "/*" (make_interface), the summary speaks of the target.
-	s.recvBoxed = cc.in.Callee != nil && cc.in.Callee.Kind == ir.CalleeDynamic && cc.recv != nil && !pointerLike(cc.recv) &&
-		len(fn.Params) > 0 && pointerLike(fn.Params[0])
+	s.boxed = cc.boxed
+	if cc.in.Callee != nil && cc.in.Callee.Kind == ir.CalleeDynamic && cc.recv != nil && !pointerLike(cc.recv) &&
+		len(fn.Params) > 0 && pointerLike(fn.Params[0]) {
+		s.boxed |= 1
+	}
 	s.panicBind = s.panicBindOf(cc) // what recover() in the callee returns (recover.go)
 	defer func() {
-		s.collectMemo, s.expandMemo, s.keepMemo, s.recvBoxed, s.panicBind, s.resBind = nil, nil, nil, false, panicNil, nil
+		s.collectMemo, s.expandMemo, s.keepMemo, s.boxed, s.panicBind, s.resBind = nil, nil, nil, 0, panicNil, nil
 		clear(s.expBuf)
 		s.expBuf = s.expBuf[:0]
 		s.payloadEmptyNote(cc, fn)
@@ -238,7 +241,7 @@ func (s *state) applySummary(cc *callCtx, fn *sg.Func, bindings []*sg.Value, not
 					// a pointer held in a field of what was passed (the environment of a closure that captured a
 					// variable by `&mut`): the write is to the variable it points to as well (ENV-PTR)
 					seeds = append(seeds, Loc{l.Root, l.Path + o.Path})
-					if o.Index == 0 && s.recvBoxed {
+					if s.isBoxed(o.Index) {
 						dsts = append(dsts, Loc{l.Root, l.Path + "/*" + o.Path})
 					}
 					dsts = append(dsts, s.aliasHeld(Loc{l.Root, l.Path + o.Path})...)

@@ -21,6 +21,7 @@ import (
 	"github.com/yagihash/rivus/internal/runsite"
 	"github.com/yagihash/rivus/internal/sg"
 	"github.com/yagihash/rivus/internal/sites"
+	"github.com/yagihash/rivus/internal/taint"
 )
 
 // FileRec is a file: the ones the load read have a hash of the content.
@@ -222,6 +223,8 @@ type writer struct {
 	// syncStar moves the edges of the calls of Dart sync* functions to the loops that run their bodies (syncstar.go).
 	syncStar *runsite.SyncStar
 	rules    *model.Rules
+	// on tells what the rows of calls with on call.
+	on *taint.OnCalls
 	// flow is whether the graph is written after the taint analysis (LayerFlow).
 	flow bool
 
@@ -258,7 +261,7 @@ func write(path string, in *Input) (*Counts, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: runsite.NewSyncStar(in.Graph, in.Rules), rules: in.Rules, flow: in.Meta.Flow}
+	w := &writer{tx: tx, fileIDs: map[string]int64{}, funcIDs: map[string]int64{}, syncStar: runsite.NewSyncStar(in.Graph, in.Rules), rules: in.Rules, on: taint.NewOnCalls(in.Graph), flow: in.Meta.Flow}
 	for _, p := range []struct {
 		dst **sql.Stmt
 		q   string
@@ -604,9 +607,13 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 	if (kind != KindStatic || len(targets) == 0) && in.Callee.Symbol != "" {
 		callee = in.Callee.Symbol
 	}
-	implicit, unknown := implicitOf(w.rules, LangOf(string(fn.ID)) == ir.LangDart, in)
+	implicit, unknown := implicitOf(w.rules, w.on, LangOf(string(fn.ID)) == ir.LangDart, in)
 	// Dart has its own (dartImplicit, from the same rows, read by implicitOf, with the sync controllers moving the edge to the add)
-	if rows, all := rowCallbacks(w.rules, in); len(rows) > 0 && LangOf(string(fn.ID)) != ir.LangDart {
+	rows, all, missing := rowCallbacks(w.rules, w.on, in)
+	if LangOf(string(fn.ID)) == ir.LangDart {
+		rows, all, missing = nil, false, false
+	}
+	if len(rows) > 0 {
 		implicit = append(append([]ir.FuncID(nil), implicit...), rows...)
 		// the call that the extractor could not tell the callees of is unknown, unless the rows say every function
 		// that is given
@@ -614,6 +621,8 @@ func (w *writer) callSite(fn *sg.Func, from int64, in *sg.Instr) (int64, int, er
 			unknown = false
 		}
 	}
+	// a method that a row names and that was not found is not an edge: the call may run more
+	unknown = unknown || missing
 	if len(implicit) == 0 && !unknown {
 		implicit, unknown = w.syncStar.Iterated(in)
 	}

@@ -77,6 +77,15 @@ func TestCallsRowErrors(t *testing.T) {
 		"ret cell of args":                     "propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, with: [recv], ret: \"args[]\"}]\n",
 		"ret cell, bad index":                  "propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, with: [recv], ret: \"arg01[]\"}]\n",
 		"method with ret":                      "propagators:\n  - symbol: a.B\n    calls: [{method: write, with: [arg1], ret: result0}]\n",
+		"on without method":                    "propagators:\n  - symbol: a.B\n    calls: [{on: arg0, fn: arg1}]\n",
+		"on with a major wildcard":             "propagators:\n  - symbol: a.com/x/v*.B\n    calls: [{on: arg0, method: m}]\n",
+		"on is a result":                       "propagators:\n  - symbol: a.B\n    calls: [{on: result0, method: m}]\n",
+		"on is all args":                       "propagators:\n  - symbol: a.B\n    calls: [{on: args, method: m}]\n",
+		"on with ret":                          "propagators:\n  - symbol: a.B\n    calls: [{on: arg0, method: m, ret: result0}]\n",
+		"on with mode":                         "propagators:\n  - symbol: a.B\n    calls: [{on: arg0, method: m, mode: go}]\n",
+		"Self without on":                      "propagators:\n  - symbol: a.B\n    calls: [{method: \"visit{Self}\"}]\n",
+		"suffix without Self":                  "propagators:\n  - symbol: a.B\n    calls: [{on: arg0, method: visit, self_strip_suffix: Impl}]\n",
+		"another placeholder":                  "propagators:\n  - symbol: a.B\n    calls: [{on: arg0, method: \"visit{Name}\"}]\n",
 	}
 	for name, text := range cases {
 		if _, err := parseCalls(t, text); err == nil {
@@ -91,6 +100,20 @@ func TestCallsRowErrors(t *testing.T) {
 	// ret without with is fine when flows say where the result comes from
 	if _, err := parseCalls(t, "propagators:\n  - symbol: a.B\n    flows: [{from: recv, to: result0}]\n    calls: [{fn: arg0, ret: result0}]\n"); err != nil {
 		t.Errorf("ret with flows: %v", err)
+	}
+}
+
+func TestCallsRowOnAnOperand(t *testing.T) {
+	rs, err := parseCalls(t, "propagators:\n  - symbol: a.B\n    calls: [{on: arg0, method: \"visit{Self}\", self_strip_suffix: Impl, with: [recv]}]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := rs.Propagators[0].Calls[0]
+	if c.On != "arg0" || c.Method != "visit"+SelfPlaceholder || c.SelfStripSuffix != "Impl" {
+		t.Errorf("row: %+v", c)
+	}
+	if !Merge(rs).Calls["a.B"] {
+		t.Errorf("the symbol of a row with on is in the index of calls")
 	}
 }
 

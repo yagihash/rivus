@@ -14,6 +14,38 @@ import (
 // had 165.
 const DefaultMaxImplementations = 300
 
+// SelfPlaceholder stands, in the method of a row of calls with on, for the name of the class that declares the method
+// the call runs.
+const SelfPlaceholder = "{Self}"
+
+// OnResolver lists, for the rows of calls with on, the implementations of the methods of the interface that the operand
+// on of a function is declared with (Go): the value given to such a parameter is not seen where the call is.
+type OnResolver interface {
+	OnImplementations(symbol, on string, match func(method string) bool) map[string][]string
+}
+
+// expandOn fills the OnImpls of the rows of calls with on. It writes into the rows of the sets, which the rules by
+// symbol share, so it runs before any rule is copied.
+func (r *Rules) expandOn(res OnResolver) {
+	for _, rs := range r.Sets {
+		for _, p := range rs.Propagators {
+			for i := range p.Calls {
+				c := &p.Calls[i]
+				if c.On == "" {
+					continue
+				}
+				before, after, self := strings.Cut(c.Method, SelfPlaceholder)
+				c.OnImpls = res.OnImplementations(p.Symbol, c.On, func(name string) bool {
+					if !self {
+						return name == c.Method
+					}
+					return len(name) >= len(before)+len(after) && strings.HasPrefix(name, before) && strings.HasSuffix(name, after)
+				})
+			}
+		}
+	}
+}
+
 // Resolver finds the implementations of an interface method.
 type Resolver interface {
 	// Implementations returns the symbols of the concrete methods that
@@ -70,6 +102,9 @@ type Expansion struct {
 func (r *Rules) Expand(res Resolver, defaultMax int) []Expansion {
 	if defaultMax <= 0 {
 		defaultMax = DefaultMaxImplementations
+	}
+	if or, ok := res.(OnResolver); ok {
+		r.expandOn(or)
 	}
 	var out []Expansion
 	expand := func(role, symbol string, max int, add func(concrete string)) {
