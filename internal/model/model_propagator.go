@@ -82,6 +82,10 @@ type Propagator struct {
 	Match    string `yaml:"match"`
 	// MaxImplementations bounds the expansion of match: implementations.
 	MaxImplementations int `yaml:"max_implementations"`
+	// ReadsBody keeps the body of the function read in a file with replaces_bodies.
+	ReadsBody bool `yaml:"reads_body,omitempty"`
+	// replacing is set on a row that stands for bodies (RuleSet.markReplacing).
+	replacing *ReplacingRow
 }
 
 // Holds values of a global rule.

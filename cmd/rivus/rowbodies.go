@@ -1,0 +1,154 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
+	"github.com/yagihash/rivus/internal/report"
+)
+
+// dropRowReplacedBodies removes from the program the functions that a row of a rule file with replaces_bodies stands for,
+// the code of the project's own included, with the closures made in them: a call of one is the model's row. The extractor
+// read them, and they are taken out of the IR here. The rules are the ones that were expanded and renamed to the names of the
+// program. Nil when no rule file has such a row.
+func dropRowReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) *report.ReplacedBodies {
+	rows := rules.ReplacingRows()
+	if src == nil || len(rows) == 0 {
+		return nil
+	}
+	met := map[*model.ReplacingRow]bool{}
+	drop := map[ir.FuncID]bool{}
+	n := src.Len()
+	for i := range n {
+		h := src.Head(i)
+		// a bound method value and a thunk are wrappers go/ssa makes: they call the method, and that call is the row's
+		if h.Gone || strings.HasSuffix(string(h.ID), "$bound") || strings.HasSuffix(string(h.ID), "$thunk") {
+			continue
+		}
+		name := h.Symbol
+		if name == "" {
+			name = model.ClosureName(string(h.ID))
+		}
+		for _, r := range rules.Replacing(name) {
+			met[r] = true
+			drop[h.ID] = true
+		}
+	}
+	res := &report.ReplacedBodies{}
+	for _, r := range rows {
+		if !met[r] {
+			res.UnmatchedRows = append(res.UnmatchedRows, report.ReplacedRow{Symbol: r.Symbol, File: r.File})
+			if warn != nil {
+				fmt.Fprintf(warn, "rivus: warning: %s: the row of %s stands for a body (replaces_bodies) and met no function of this program\n", r.File, r.Symbol)
+			}
+		}
+	}
+	if len(drop) == 0 {
+		return res
+	}
+	outer := map[string]bool{}
+	for id := range drop {
+		outer[model.ClosureName(string(id))] = true
+	}
+	for i := range n {
+		if h := src.Head(i); !h.Gone && madeIn(string(h.ID), outer) {
+			drop[h.ID] = true
+		}
+	}
+	res.ReachedOnlyFromReplaced = reachedOnlyFrom(src, drop)
+	for i := range n {
+		if h := src.Head(i); !h.Gone && drop[h.ID] {
+			src.Drop(ir.Ref{ID: h.ID, Seq: i})
+			res.Functions++
+		}
+	}
+	// the dependencies that only the code that was left out reached are left out too, as for a declared package
+	ir.PruneDepsOf(src)
+	return res
+}
+
+// madeIn reports whether the function of the ID is a closure made, however deep, in one of the functions of ids: Go and
+// Dart name a closure `f$1`, Rust `f::{closure#0}`. The names are without type arguments.
+func madeIn(id string, names map[string]bool) bool {
+	if ir.IsClosureID(id) {
+		for i := strings.LastIndex(id, "::{closure#"); i > 0; i = strings.LastIndex(id, "::{closure#") {
+			id = id[:i]
+			if names[id] {
+				return true
+			}
+		}
+		return false
+	}
+	id = model.ClosureName(id)
+	for _, p := range ir.ParentFuncIDs(id) {
+		if p != id && names[p] {
+			return true
+		}
+	}
+	return false
+}
+
+// reachedOnlyFrom counts the named functions of the project, not in drop, that the functions of drop reach and that
+// nothing else does: what is reached from the functions nothing refers to without passing through drop is reached anyway.
+func reachedOnlyFrom(src ir.Source, drop map[ir.FuncID]bool) int {
+	n := src.Len()
+	targets := map[ir.FuncID][]ir.FuncID{}
+	referred := map[ir.FuncID]bool{}
+	for i := range n {
+		h := src.Head(i)
+		if h.Gone {
+			continue
+		}
+		add := func(id ir.FuncID) {
+			targets[h.ID] = append(targets[h.ID], id)
+			if id != h.ID {
+				referred[id] = true
+			}
+		}
+		if t, ok := src.(ir.Targeter); ok {
+			for _, id := range t.Targets(i) {
+				add(id)
+			}
+		} else {
+			ir.Targets(ir.Must(src, ir.Ref{ID: h.ID, Seq: i}), add)
+		}
+	}
+	reach := func(from []ir.FuncID, through func(ir.FuncID) bool) map[ir.FuncID]bool {
+		seen := map[ir.FuncID]bool{}
+		for len(from) > 0 {
+			id := from[len(from)-1]
+			from = from[:len(from)-1]
+			for _, t := range targets[id] {
+				if !seen[t] && through(t) {
+					seen[t] = true
+					from = append(from, t)
+				}
+			}
+		}
+		return seen
+	}
+	var roots, dropped []ir.FuncID
+	for i := range n {
+		h := src.Head(i)
+		switch {
+		case h.Gone:
+		case drop[h.ID]:
+			dropped = append(dropped, h.ID)
+		case !referred[h.ID]:
+			roots = append(roots, h.ID)
+		}
+	}
+	below := reach(dropped, func(ir.FuncID) bool { return true })
+	live := reach(roots, func(id ir.FuncID) bool { return !drop[id] })
+	count := 0
+	for i := range n {
+		h := src.Head(i)
+		if !h.Gone && !h.Dep && h.Symbol != "" && !drop[h.ID] && below[h.ID] && !live[h.ID] {
+			count++
+		}
+	}
+	return count
+}

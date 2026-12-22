@@ -97,7 +97,10 @@ type RuleSet struct {
 	// configuration, not in its code.
 	ConfigReads []ConfigRead `yaml:"config_reads"`
 	// BodyReplaced declares the packages whose code this set stands for: they are not read by the analysis.
-	BodyReplaced []BodyReplaced `yaml:"body_replaced_packages"`
+	// ReplacesBodies makes the propagators of this file that say what a function does stand for its body (ReplacingRow),
+	// the code of the project's own included.
+	ReplacesBodies bool           `yaml:"replaces_bodies,omitempty"`
+	BodyReplaced   []BodyReplaced `yaml:"body_replaced_packages"`
 	// VerifiedVersions record the versions of the packages that the rows were checked against (verified.go). A
 	// record only: the analysis does not read it.
 	VerifiedVersions []VerifiedVersion `yaml:"verified_versions"`
