@@ -17,7 +17,8 @@ import (
 //
 // The check is the memory monitor's sample (runtime/metrics, no stop of the world; a few microseconds) every memSampleEvery and at the end of
 // each phase, and the engine looks at the flag of it before each function. So the run can go on for one sample, or for the function in
-// hand, after the limit: leave room below the real limit (the machine's, the cgroup's). The memory of the extractors (programs of
+// hand, after the limit (before the analysis: stopGrace, memwait.go; in a batch, the step in hand): leave room below the real
+// limit (the machine's, the cgroup's). The memory of the extractors (programs of
 // their own) is not counted.
 
 const stopMemoryShare = 0.95
