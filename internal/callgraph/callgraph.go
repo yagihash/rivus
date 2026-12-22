@@ -11,7 +11,6 @@ import (
 	"sort"
 
 	"golang.org/x/tools/go/callgraph"
-	"golang.org/x/tools/go/callgraph/cha"
 	"golang.org/x/tools/go/callgraph/vta"
 	"golang.org/x/tools/go/ssa"
 	"golang.org/x/tools/go/ssa/ssautil"
@@ -25,19 +24,25 @@ type Graph interface {
 	Callees(ci ssa.CallInstruction) []*ssa.Function
 }
 
-// BuildGoOn builds the call graph of a go/ssa program: the class hierarchy
-// analysis gives a sound but coarse graph, which variable type analysis then
-// narrows down. VTA is run twice, the second time on the graph of the first:
-// VTA follows the arguments of a call along the edges of the graph it is
-// given, and the edges of CHA join a call of a function value to every
-// function of that signature (the yield of one range-over-func iterator
-// would get the body of every range statement of the same type). VTA is
-// sound when the graph it is given is, so the second run is too. The
-// extraction asks it of the lifted program only (goir.LiftedTable).
+// BuildGoOn builds the call graph of a go/ssa program: variable type analysis
+// narrows down the candidates of the class hierarchy analysis, which are sound
+// but coarse. VTA is run twice, the second time on the graph of the first: VTA
+// follows the arguments of a call along the edges of the graph it starts from,
+// and the candidates of CHA join a call of a function value to every function
+// of that signature (the yield of one range-over-func iterator would get the
+// body of every range statement of the same type). VTA is sound when the graph
+// it is given is, so the second run is too. The extraction asks it of the
+// lifted program only (goir.LiftedTable).
+//
+// The first run is given no graph: VTA then looks the candidates of CHA up at
+// each call. A graph of cha.CallGraph holds an edge from every call of a
+// function value to every function of its signature, the square of the size of
+// a program that has many of both. The candidates are the same: cha.CallGraph
+// takes them, by the same lookup, from ssautil.AllFunctions, which is what funcs
+// is.
 func BuildGoOn(prog *ssa.Program) Graph {
-	initial := cha.CallGraph(prog)
 	funcs := ssautil.AllFunctions(prog)
-	g := vta.CallGraph(funcs, vta.CallGraph(funcs, initial))
+	g := vta.CallGraph(funcs, vta.CallGraph(funcs, nil))
 	return newGraph(g)
 }
 
