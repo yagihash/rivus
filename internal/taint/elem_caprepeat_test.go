@@ -32,7 +32,7 @@ func TestCapRepeatCut(t *testing.T) {
 	}
 }
 
-func capBaseStep(fn string) string { return "/" + capBase(fn) }
+func capBaseStep(fn closureName) string { return "/" + capBase(fn) }
 
 // pathTruncFree cuts at the repeat first, then the depth limit applies to what is left; it says it cut either way.
 func TestPathTruncFreeAfterCapRepeatCut(t *testing.T) {

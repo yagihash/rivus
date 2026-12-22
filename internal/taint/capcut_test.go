@@ -60,7 +60,7 @@ func TestCapCutMirrorDoesNotNarrowByNameWhenTheExpansionIsCutShort(t *testing.T)
 		}
 		s := &state{
 			fn:       &sg.Func{ID: "package:p/g.dart#g"},
-			eng:      &Engine{},
+			eng:      &Engine{prog: &sg.Program{}},
 			cells:    map[Root]map[string]Set{holder: {"": {fn: nil}}},
 			capAlias: map[string]map[Loc]struct{}{capBase("package:p/f.dart#f") + ":0": {Loc{Root: roots[0]}: {}}},
 			ptrAlias: map[Loc]map[Loc]struct{}{},
