@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yagihash/rivus/internal/report"
 )
 
 type stageRun struct {
@@ -201,4 +203,90 @@ func TestStopMemoryReadingAnIRFile(t *testing.T) {
 	}
 	r := runStage(t, dir, stageExtract, "analyze", "-ir", out, "-rules", "rules.yaml", "-stop-memory", "64GiB")
 	checkStopped(t, r, stageExtract)
+	// the read failed because it was stopped: that is not said as a failure of its own
+	if strings.Contains(r.stderr, "had failed") {
+		t.Errorf("the stop is said as a failed read:\n%s", r.stderr)
+	}
+}
+
+// A read that failed for a reason of its own is said when the limit is reached too, and the run ends as a stopped one.
+func TestStopMemorySaysAFailedRead(t *testing.T) {
+	t.Parallel()
+	missing := filepath.Join(t.TempDir(), "missing.jsonl")
+	r := runStage(t, t.TempDir(), stageExtract, "analyze", "-ir", missing, "-stop-memory", "64GiB")
+	checkStopped(t, r, stageExtract)
+	if !strings.Contains(r.stderr, "had failed") || !strings.Contains(r.stderr, "missing.jsonl") {
+		t.Errorf("stderr does not say why the read failed:\n%s", r.stderr)
+	}
+}
+
+// The commands that answer from an analysis say that theirs was stopped before it: no answer is read as "nothing there".
+func TestStopMemoryBeforeTheAnswer(t *testing.T) {
+	t.Parallel()
+	dir := genTarget(t)
+	command := func(stage string, args ...string) (int, []byte, string) {
+		t.Helper()
+		cmd := exec.Command(binary, args...)
+		cmd.Stdin, cmd.Dir = noInput(), dir
+		cmd.Env = append(os.Environ(), stopStageEnv+"="+stage)
+		var out, errb bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &out, &errb
+		var ee *exec.ExitError
+		if err := cmd.Run(); err != nil && !errors.As(err, &ee) {
+			t.Fatalf("%v: %v", args, err)
+		}
+		return cmd.ProcessState.ExitCode(), out.Bytes(), errb.String()
+	}
+	// a finding of a complete run is the bookmark of resolve and names the sink of query
+	code, out, stderr := command("", "analyze", "-rules", "rules.yaml", "./...")
+	var full struct {
+		Findings []struct {
+			Sink struct {
+				Symbol string `json:"symbol"`
+			} `json:"sink"`
+		} `json:"findings"`
+	}
+	if err := json.Unmarshal(out, &full); err != nil || code != 0 || len(full.Findings) == 0 {
+		t.Fatalf("analyze: exit %d, %v\n%s", code, err, stderr)
+	}
+	bookmarks := filepath.Join(t.TempDir(), "bookmarks.json")
+	if err := os.WriteFile(bookmarks, out, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"query", "-sink", full.Findings[0].Sink.Symbol},
+		{"resolve", "-bookmarks", bookmarks},
+		{"models", "coverage"},
+	} {
+		code, out, stderr := command(stageLoad, append(args, "-rules", "rules.yaml", "-stop-memory", "64GiB", "./...")...)
+		var ans struct {
+			Incomplete bool              `json:"incomplete"`
+			Reasons    []string          `json:"incomplete_reasons"`
+			Findings   []json.RawMessage `json:"findings"`
+			Symbols    []json.RawMessage `json:"symbols"`
+			Results    []struct {
+				Status string `json:"status"`
+				Reason string `json:"reason"`
+			} `json:"results"`
+		}
+		if err := json.Unmarshal(out, &ans); err != nil {
+			t.Fatalf("%v: exit %d, %v\n%s", args, code, err, stderr)
+		}
+		if code != exitIncomplete || !ans.Incomplete || !slices.Equal(ans.Reasons, []string{"memory"}) || !strings.Contains(stderr, "at the load stage") {
+			t.Errorf("%v: exit %d, incomplete %v %v\n%s", args, code, ans.Incomplete, ans.Reasons, stderr)
+		}
+		if len(ans.Findings) != 0 || len(ans.Symbols) != 0 {
+			t.Errorf("%v: %d findings and %d symbols of no analysis", args, len(ans.Findings), len(ans.Symbols))
+		}
+		if args[0] == "resolve" {
+			if len(ans.Results) != len(full.Findings) {
+				t.Fatalf("resolve: %d results for %d bookmarks", len(ans.Results), len(full.Findings))
+			}
+			for _, res := range ans.Results {
+				if res.Status != report.StatusUnresolved || res.Reason != report.ReasonNotAnalysed {
+					t.Errorf("resolve: %s %s, want unresolved, not_analyzed", res.Status, res.Reason)
+				}
+			}
+		}
+	}
 }
