@@ -26,6 +26,7 @@ import (
 	"golang.org/x/tools/go/ssa/ssautil"
 
 	"github.com/yagihash/rivus/internal/ir"
+	"github.com/yagihash/rivus/internal/model"
 )
 
 // Options controls loading.
@@ -61,6 +62,9 @@ type Options struct {
 	// that go/ssa makes for a type of the package in another package have a body of their own and carry the ID of
 	// the package: they are left out of Funcs too, as dropReplacedBodies leaves them out of the IR.
 	ReplacedFunc func(id string) bool
+	// OwnOnly, when set, leaves out the body of every dependency that it does not allow, as ReplacedPackage does for the
+	// ones it names (which win). It acts only with Deps. Their import paths are Program.DepsNotRead.
+	OwnOnly *OwnOnly
 	// DepDirs are directories (relative to the load directory, or absolute) whose packages are read as dependencies
 	// although they belong to the project by the rules of the project (a module that a replace points to by a directory, a
 	// package of the main module). The packages that the patterns name are not left out.
@@ -141,6 +145,8 @@ type Program struct {
 	// BodiesNotRead is, per package whose body Options.ReplacedPackage said the models replace, how many functions
 	// and methods it declares that were left without a body.
 	BodiesNotRead map[string]int
+	// DepsNotRead are the import paths of the dependencies that Options.OwnOnly left out, sorted.
+	DepsNotRead []string
 
 	mu      sync.Mutex           // guards sources and byRel, which fill as they are asked for
 	files   map[string]*ast.File // absolute file name -> syntax
@@ -300,7 +306,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	// shared: the packages are the session's, so what Load lets go of after the build (below) stays
 	shared := false
 	sums := newParsedSums()
-	if sub := opts.Session.under(absDir, patterns, opts); len(sub) > 0 && !replacesShared(sub, absDir, opts) {
+	if sub := opts.Session.under(absDir, patterns, opts); len(sub) > 0 && opts.OwnOnly == nil && !replacesShared(sub, absDir, opts) {
 		pkgs, shared = sub, true
 	} else {
 		cfg := loadConfig(absDir, opts)
@@ -392,8 +398,26 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	// The project is the packages asked for and every package of the same main module(s)
 	projectPkgs := projectPackages(absDir, pkgs, opts.DepDirs)
 	mk := ssautil.Packages
+	var leftOut map[string]bool
 	if opts.Deps {
 		mk = ssautil.AllPackages
+		if opts.OwnOnly != nil {
+			if leftOut, err = opts.OwnOnly.leftOut(absDir, pkgs, opts.DepDirs); err != nil {
+				return nil, err
+			}
+			for path := range leftOut {
+				delete(projectPkgs, path)
+				if opts.ReplacedPackage == nil || !opts.ReplacedPackage(path) {
+					p.DepsNotRead = append(p.DepsNotRead, path)
+				}
+			}
+			sort.Strings(p.DepsNotRead)
+			packages.Visit(pkgs, nil, func(pkg *packages.Package) {
+				if leftOut[pkg.PkgPath] {
+					pkg.Syntax, pkg.TypesInfo = nil, nil
+				}
+			})
+		}
 		if opts.ReplacedPackage != nil {
 			initial := map[*packages.Package]bool{}
 			for _, pkg := range pkgs {
@@ -485,7 +509,8 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 		if pkg := ownerPkg(fn); pkg != nil && own[pkg] {
 			isOwn = true
 		}
-		if !isOwn && opts.Deps && opts.ReplacedFunc != nil && opts.ReplacedFunc(FuncID(fn)) {
+		// the wrappers that go/ssa makes elsewhere for a type of a package that was not read have a body of their own
+		if !isOwn && opts.Deps && (opts.ReplacedFunc != nil && opts.ReplacedFunc(FuncID(fn)) || leftOut[model.UnitOf(FuncID(fn))]) {
 			continue
 		}
 		p.Funcs = append(p.Funcs, fn)

@@ -159,6 +159,43 @@ func TestDartReadDepReadsTheNamedDependenciesOnly(t *testing.T) {
 	}
 }
 
+// b is reached only through a, which is not named: it is read all the same. The app calls passB, which a exports and b
+// declares, so a finding says that b's body was not read.
+func TestDartReadDepReadsADependencyBehindAnUnnamedOne(t *testing.T) {
+	t.Parallel()
+	app, env := readDepProject(t)
+	cache := filepath.Join(filepath.Dir(app), "cache")
+	writeTestFile(t, filepath.Join(cache, "a", "lib", "a.dart"), "export 'package:b/b.dart';\n")
+	writeTestFile(t, filepath.Join(app, "lib", "app.dart"), `import 'dart:io';
+import 'package:a/a.dart';
+
+void handle(HttpRequest r) {
+  var v = r.uri.queryParameters['x']!;
+  Process.runSync(passB(v), []);
+}
+`)
+	for _, c := range []struct {
+		name    string
+		args    []string
+		sinks   []int
+		notRead []string
+	}{
+		{"no name", nil, []int{6}, []string{"package:a", "package:b"}},
+		{"b", []string{"-read-dep", "package:b"}, nil, []string{"package:a"}},
+	} {
+		r, stderr, err := runReadDep(t, env, append(c.args, "-own-packages-only", "-C", app)...)
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", c.name, err, stderr)
+		}
+		if got := r.sinks(); !slices.Equal(got, c.sinks) {
+			t.Errorf("%s: sinks %v, want %v", c.name, got, c.sinks)
+		}
+		if got := r.Summary.DependenciesNotRead; !slices.Equal(got, c.notRead) {
+			t.Errorf("%s: not read %v, want %v", c.name, got, c.notRead)
+		}
+	}
+}
+
 // addDependency adds a package to the package_config.json of app, at rootURI as the file writes it.
 func addDependency(t *testing.T, app, name, rootURI string) {
 	t.Helper()
@@ -248,35 +285,17 @@ func TestReadDepFlagsRefused(t *testing.T) {
 		{nil, true, common{ownPackagesOnly: true}, "-ir"},
 		{[]string{"dart"}, false, common{ownPackagesOnly: true, readDep: multiFlag{"a"}}, "not the name"},
 		{[]string{"dart"}, false, common{ownPackagesOnly: true, readDep: multiFlag{"package:a/..."}}, "not the name"},
-		{[]string{"go"}, false, common{ownPackagesOnly: true}, "not supported for Go yet"},
-		{[]string{"rust"}, false, common{ownPackagesOnly: true}, "not supported for Rust yet"},
-		{[]string{"go", "dart"}, false, common{ownPackagesOnly: true, readDep: named}, "not supported for Go yet"},
-		{[]string{"dart", "rust"}, false, common{ownPackagesOnly: true}, "not supported for Rust yet"},
+		{[]string{"go"}, false, common{ownPackagesOnly: true, readDep: named}, "a Dart package, and there is no Dart code"},
+		{[]string{"rust"}, false, common{ownPackagesOnly: true, readDep: multiFlag{"a/b"}}, "not the name of a Rust crate"},
+		{[]string{"go"}, false, common{ownPackagesOnly: true, readDep: multiFlag{"a b"}}, "-read-dep"},
+		{[]string{"go"}, false, common{ownPackagesOnly: true}, ""},
+		{[]string{"go", "rust", "dart"}, false, common{ownPackagesOnly: true, readDep: multiFlag{"package:a", "serde", "example.com/a/..."}}, ""},
 		{[]string{"dart"}, false, common{ownPackagesOnly: true, readDep: named}, ""},
 		{[]string{"go"}, false, common{noDeps: true}, ""},
 	} {
 		err := c.c.checkOwnPackages(c.langs, c.irm)
 		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v %v noDeps=%v own=%v: %v, want %q", c.langs, c.c.readDep, c.c.noDeps, c.c.ownPackagesOnly, err, c.want)
-		}
-	}
-}
-
-// Go and Rust cannot read their own packages only yet, and say so instead of reading everything. The Rust case needs no
-// toolchain: it stops before the code is read.
-func TestOwnPackagesOnlyRefusedForOtherLanguages(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "go.mod"), "module example.com/m\n\ngo 1.27\n")
-	writeTestFile(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() {}\n")
-	writeTestFile(t, filepath.Join(dir, "Cargo.toml"), "[package]\nname = \"m\"\nversion = \"0.1.0\"\n")
-	for _, c := range []struct{ lang, want string }{{"go", "not supported for Go yet"}, {"rust", "not supported for Rust yet"}} {
-		for _, args := range [][]string{{"-own-packages-only"}, {"-own-packages-only", "-read-dep", "package:a"}} {
-			cmd := exec.Command(binary, append(append([]string{"analyze", "-lang", c.lang, "-C", dir}, args...), "./...")...)
-			out, err := cmd.CombinedOutput()
-			if err == nil || !strings.Contains(string(out), c.want) {
-				t.Errorf("-lang %s %v: err %v\n%s", c.lang, args, err, out)
-			}
 		}
 	}
 }
