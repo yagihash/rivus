@@ -36,12 +36,14 @@ func aside(c *common, step func() error) error {
 // and it removes their directories. It is short, as the work goes on using memory.
 const stopGrace = 2 * time.Second
 
-// stallStageEnv names a stage at whose start the work stops moving for good and does not look at the limit, as a step
-// that takes very long does (tests; no flag). It does nothing without -stop-memory.
+// stallStageEnv names a stage in one of whose steps the work stops moving for good and does not look at the limit, as a
+// step that takes very long does; the limit counts as reached there (tests; no flag). It does nothing without
+// -stop-memory.
 const stallStageEnv = "RIVUS_INTERNAL_STALL_AT"
 
 func (s *memoryStop) stall(stage string) {
 	if s != nil && os.Getenv(stallStageEnv) == stage {
+		s.check(s.Bytes)
 		select {}
 	}
 }
