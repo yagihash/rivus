@@ -18,7 +18,7 @@ func TestAddsNothingComparesChainsOfACutTarget(t *testing.T) {
 	deep := strings.Repeat("/f", DefaultOptions().K+2)
 	full := func(s *state, l Loc) {
 		for i := 0; i <= maxCellElems; i++ {
-			s.cellsOf(l.Root)["/x"] = withElem(s.cellsOf(l.Root)["/x"], ParamElem(i+2, "/p"))
+			s.add(Loc{l.Root, "/x"}, ParamElem(i+2, "/p"), &why{})
 		}
 	}
 	scenes := []struct {
@@ -66,12 +66,4 @@ func TestAddsNothingComparesChainsOfACutTarget(t *testing.T) {
 			})
 		}
 	}
-}
-
-func withElem(set Set, e Elem) Set {
-	if set == nil {
-		set = Set{}
-	}
-	set[e] = &why{}
-	return set
 }

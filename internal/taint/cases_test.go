@@ -889,3 +889,5 @@ func TestCaseCallbacksAny(t *testing.T) {
 		}
 	}
 }
+
+func TestGlobalElementsDoNotWidenParams(t *testing.T) { checkCase(t, "globalwide") }

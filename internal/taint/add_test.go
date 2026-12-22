@@ -34,6 +34,12 @@ func TestAddAndItsLookAheadsAgree(t *testing.T) {
 			cm[p] = Set{}
 		}
 		cm[p][e] = &why{}
+		if e.Kind == Param {
+			if s.paramElems == nil {
+				s.paramElems = map[Loc]int{}
+			}
+			s.paramElems[Loc{l.Root, p}]++
+		}
 	}
 	scenes := []scene{
 		{"fresh cell", Root{str, -1}, "", real1, func(s *state, l Loc) {}},
