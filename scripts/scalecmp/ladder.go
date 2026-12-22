@@ -58,7 +58,7 @@ type Stage struct {
 	Status string `json:"status"`
 	// Reason says in words what ended the stage (empty for ok).
 	Reason string `json:"reason,omitempty"`
-	// Work: the counts of work (summary_elems, reanalyses, ...), the largest summary of one function (summary_max) and the functions that were
+	// Work: the counts of work (summary_elems, reanalyses, adds_total, adds_max_single_run, ...), the largest summary of one function (summary_max) and the functions that were
 	// cut (cut_functions: the work limit, -func-timeout, -timeout). Empty when nothing was written (killed, failed).
 	Work            map[string]int64 `json:"work,omitempty"`
 	DurationMS      int64            `json:"duration_ms"`
@@ -98,7 +98,7 @@ type LadderReport struct {
 }
 
 // ladderCounts are the counts of work a ladder writes down.
-var ladderCounts = []string{"functions", "passes", "reanalyses", "summary_elems", "summary_steps", "budget_exhausted", "func_timeouts", "run_timeouts"}
+var ladderCounts = []string{"functions", "passes", "reanalyses", "summary_elems", "summary_steps", "adds_total", "adds_max_single_run", "budget_exhausted", "func_timeouts", "run_timeouts"}
 
 var sizeToken = regexp.MustCompile(`^(x?)([0-9]+)$`)
 
@@ -306,7 +306,7 @@ func runStage(ctx context.Context, t *tools, rivus, work string, s *Shape, n int
 // size, 2 for the square, 3 for the cube. Fewer than two such sizes give no row.
 func growthOf(stages []Stage) []Growth {
 	var out []Growth
-	for _, m := range []string{"summary_elems", "summary_steps", "reanalyses", "summary_max"} {
+	for _, m := range []string{"summary_elems", "summary_steps", "reanalyses", "summary_max", "adds_total", "adds_max_single_run"} {
 		var xs, ys []float64
 		for _, st := range stages {
 			if st.Status == StageOK && st.Work[m] > 0 {
@@ -457,11 +457,12 @@ func writeLadderMarkdown(w io.Writer, rep *LadderReport) {
 	default:
 		fmt.Fprintf(w, "Every size ran to its end; no limit was reached.\n\n")
 	}
-	fmt.Fprintln(w, "| size | status | summary_elems | summary_max (one function) | reanalyses | cut functions | duration s | wall s | peak memory MiB |")
-	fmt.Fprintln(w, "|--:|---|--:|--:|--:|--:|--:|--:|--:|")
+	fmt.Fprintln(w, "| size | status | summary_elems | summary_max (one function) | reanalyses | adds_total | adds_max_single_run | cut functions | duration s | wall s | peak memory MiB |")
+	fmt.Fprintln(w, "|--:|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|")
 	for _, st := range rep.Stages {
-		fmt.Fprintf(w, "| %d | %s | %s | %s | %s | %s | %.1f | %.1f | %.0f |\n", st.N, st.Status,
-			countOrDash(st, "summary_elems"), countOrDash(st, "summary_max"), countOrDash(st, "reanalyses"), countOrDash(st, "cut_functions"),
+		fmt.Fprintf(w, "| %d | %s | %s | %s | %s | %s | %s | %s | %.1f | %.1f | %.0f |\n", st.N, st.Status,
+			countOrDash(st, "summary_elems"), countOrDash(st, "summary_max"), countOrDash(st, "reanalyses"),
+			countOrDash(st, "adds_total"), countOrDash(st, "adds_max_single_run"), countOrDash(st, "cut_functions"),
 			float64(st.DurationMS)/1000, float64(st.WallMS)/1000, float64(st.PeakMemoryBytes)/(1<<20))
 	}
 	for _, st := range rep.Stages {
