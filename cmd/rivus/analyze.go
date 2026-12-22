@@ -108,6 +108,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	// The sites read the IR, and the graph drops it as it is built.
 	canonicalizeRules(rules, src)
 	expandSubtypes(rules, src)
+	rowReplaced := dropRowReplacedBodies(src, rules, os.Stderr)
 	phase("prep")
 	stop.checkpoint()
 	// Enumerate resolves the calls of function values first; done here, it is its own phase (the second call does nothing)
@@ -309,6 +310,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	}
 	rep.Summary.GCCPUFraction = &mr.GCCPUFraction
 	rep.Summary.BodyReplacedPackages = replaced
+	rep.Summary.ReplacedBodies = rowReplaced
 	rep.Summary.AccessPathDepth = &report.AccessPathDepth{Project: o.k, Dependency: o.depDepth()}
 	if fs := report.FunctionsSkippedOf(l.ir.FnSkipped); fs != nil {
 		rep.Summary.FunctionsSkipped = fs

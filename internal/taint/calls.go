@@ -58,6 +58,9 @@ func (s *state) call(ci *sg.Instr) {
 	if builtinName(ci) != "" {
 		cc.sym = "" // a builtin has no symbol the rules could name
 	}
+	if cc.sym == "" {
+		cc.sym = s.replacedClosureName(ci)
+	}
 	cc.recv, cc.args = ci.Recv(), ci.CallArgs()
 	cc.roots = callRoots(ci)
 	if vc := ci.Callee.ValueCands; ci.Callee.Kind == ir.CalleeValue && len(vc) == 1 {

@@ -1,0 +1,25 @@
+# Rules of the rowbodies fixture: rows that stand for bodies of the project's own functions.
+ruleset: rivus/dart-rowbodies@1
+replaces_bodies: true
+
+sources:
+  - symbol: package:rowbodies/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:rowbodies/lib.dart#sink
+    category: test
+  - symbol: package:rowbodies/lib.dart#marked
+    args: [0]
+    category: test
+
+propagators:
+  - {symbol: "package:rowbodies/lib.dart#ident", flows: [{from: arg0, to: result}]}
+  - {symbol: "package:rowbodies/lib.dart#Box.set", flows: [{from: arg0, to: recv}]}
+  - {symbol: "package:rowbodies/lib.dart#each", calls: [{fn: arg1, with: [arg0]}], flows: [{from: arg0, to: result}]}
+  - {symbol: "package:rowbodies/lib.dart#inside", pure: true}
+  - {symbol: "package:rowbodies/lib.dart#keptBody", pure: true, reads_body: true}
+  - {symbol: "package:rowbodies/lib.dart#Impl.run", pure: true}
+  - {symbol: "package:rowbodies/lib.dart#caller$2", pure: true}
+  - {symbol: "package:rowbodies/lib.dart#generic", flows: [{from: arg0, to: result}]}
+  - {symbol: "package:rowbodies/lib.dart#absent", pure: true}

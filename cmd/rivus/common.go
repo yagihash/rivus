@@ -120,7 +120,7 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.Var(&c.bodyReplaced, "body-replaced", "PACKAGE: do not read the body of this package of the dependencies; the models stand for it (a call of its functions is the model's row, or unmodeled_library_call when there is none). The import path of a Go package, package:name of a Dart package, a Rust crate; the package named and no other, `PATH/...` for it and what is under it. For a try: the rule files declare it with body_replaced_packages, with the reason (repeatable)")
 	fs.IntVar(&c.depLimit, "dep-depth", 0, "Go: do not read the body of a dependency that is N imports or more away from the project (the packages of the main module are at 0, what they import at 1); the models stand for them, as with -body-replaced, and a call into them is the model's row or unmodeled_library_call. A big dependency tree is read in seconds, with less memory, and the paths that go deeper than N are not followed. 0 (the default) reads every body. The standard library is not read as packages, so it is not counted here: only the generic functions it instantiates and the methods of its types (the wrappers included), whose bodies go/ssa builds from the source, are in the analysis; every other function of it is the model's row (the built-in std rows). What was left out is in summary.body_replaced_packages")
 	fs.BoolVar(&c.dropAfterRead, "drop-after-read", false, "read the packages that are declared as the extractors do without the declaration, and leave their functions out of the program afterwards (the result is the same as when the extractor does not read them; it takes more time and memory; to compare the two) (development)")
-	fs.BoolVar(&c.readDeclared, "read-declared-bodies", false, "read the body of the packages that the rule files and -body-replaced declare, as if there were no declaration: to compare the result with the one that leaves them out (summary.body_replaced_ignored says how many were left out)")
+	fs.BoolVar(&c.readDeclared, "read-declared-bodies", false, "read the body of the packages that the rule files and -body-replaced declare, and of the functions that rows of replaces_bodies stand for, as if there were no declaration: to compare the result with the one that leaves them out (summary.body_replaced_ignored says how many were left out)")
 	usual(fs, "C", "rules", "rules-exclude", "no-builtin-rules", "no-builtin-sources-sinks", "no-project-rules", "tests", "no-deps", "own-packages-only", "read-dep", "allow-deps-under", "dep-dir", "deterministic-only", "body-replaced", "dep-depth", "read-declared-bodies")
 	diagnostic(fs, "drop-after-read")
 	stop := "stops a function that is on by default"
@@ -331,6 +331,7 @@ func (c *common) buildRules(withPacks bool, extra []*model.RuleSet) (*model.Rule
 	if c.readDeclared {
 		c.declIgnored = len(rules.Declared)
 		rules = rules.WithDeclarations(nil)
+		rules.ReadAllBodies()
 	}
 	for _, w := range rules.CallWarnings() {
 		fmt.Fprintf(os.Stderr, "rivus: warning: %s\n", w)

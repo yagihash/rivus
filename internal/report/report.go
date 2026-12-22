@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/31"
+const SchemaVersion = "rivus.result/32"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -233,6 +233,8 @@ type Summary struct {
 	// when it has a row for the function, and unmodeled_library_call when it has none; code inside them is not
 	// analysed. Sorted by package. Absent when none was left out.
 	BodyReplacedPackages []BodyReplacedPackage `json:"body_replaced_packages,omitempty"`
+	// ReplacedBodies is absent when no rule file has a row that stands for bodies (replaces_bodies).
+	ReplacedBodies *ReplacedBodies `json:"replaced_bodies,omitempty"`
 	// AccessPathDepth is the access path depth of the project and of the dependencies (-k and -dep-k), always: a flow
 	// that goes through a path that was cut at this depth carries access_path_truncated.
 	AccessPathDepth *AccessPathDepth `json:"access_path_depth,omitempty"`

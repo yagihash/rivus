@@ -108,6 +108,9 @@ func (s *Source) checkFields(what string) error {
 }
 
 func (rs *RuleSet) validate() error {
+	if err := rs.validateReplacesBodies(); err != nil {
+		return err
+	}
 	if err := rs.validateBodyReplaced(); err != nil {
 		return err
 	}

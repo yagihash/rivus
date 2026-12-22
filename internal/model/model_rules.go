@@ -142,6 +142,8 @@ type Rules struct {
 	// Verified are the records of verified_versions of all the sets, by package.
 	Verified []Verified
 	declared *declaredSet
+	// readAllBodies: see ReadAllBodies.
+	readAllBodies bool
 	// everything are the package variables that a rule of some set says hold everything (AddSets keeps them for the sets that come later).
 	everything map[string]bool
 	// majorsDone: ExpandMajors has been run (a second run would add the rows again).
@@ -228,6 +230,7 @@ func (r *Rules) AddSets(sets ...*RuleSet) {
 			r.Sanitizers[s.Symbol] = append(r.Sanitizers[s.Symbol], s)
 			r.addDerived(s)
 		}
+		rs.markReplacing()
 		for _, p := range rs.Propagators {
 			r.Propagators[p.Symbol] = append(r.Propagators[p.Symbol], p)
 			if len(p.Calls) > 0 {
