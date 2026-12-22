@@ -16,7 +16,7 @@ package taint
 // A constant that a caller gives for a parameter used as a map key (funcspec_const.go) goes the same way: the key of the analysis holds it.
 // A constant that decides a branch of a Rust function (funcspec_branch.go) leaves the arms that cannot run out of the analysis.
 //
-// The analysis is made once for a function, the function values given and the depth it is made at (specKey: the depth is in the
+// The analysis is made once for a function, the function values given and the depth it is made at (specKeys: the depth is in the
 // key, as an analysis made deeper stops passing the function values on sooner) and is kept while the summaries it
 // read are the same (specEntry); the functions that used it are analysed again when one of them changes
 // (Engine.specUsers). It reads the summaries of the other functions as the engine has them, and writes nothing else:
@@ -35,6 +35,7 @@ package taint
 // stay silent for it are the rows that name such a holder.
 
 import (
+	"encoding/binary"
 	"go/constant"
 	"sort"
 	"strings"
@@ -173,36 +174,58 @@ func (s *state) funcSeedsOf(argv []*sg.Value, params []int) []funcSeed {
 	return out
 }
 
-func specKey(fn *sg.Func, seeds []funcSeed, consts []constSeed, branches []branchSeed, depth int) string {
-	var b strings.Builder
-	b.WriteString(fn.ID)
+// specKeys writes the keys of the analyses with values given (Engine.specs). A key is kept as long as its analysis, and names
+// every value given, with strings that the keys of the other callers name too (the IDs of the functions, the paths of the
+// cells): each string is kept here once, and a key holds its number.
+//
+// Two keys are equal only when what they were made of is equal: a number stands for one string (no hash), every part is a
+// varint and each list has its length before it. The numbers follow the order in which the strings came, which the workers do
+// not fix: a key is only looked up, never ordered or written out.
+type specKeys struct {
+	mu   sync.Mutex
+	nums map[string]uint64
+}
+
+func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, branches []branchSeed, depth int) string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	var buf [128]byte
+	b := buf[:0]
+	num := func(n int) { b = binary.AppendUvarint(b, uint64(n)) }
+	str := func(v string) {
+		n, ok := k.nums[v]
+		if !ok {
+			if k.nums == nil {
+				k.nums = map[string]uint64{}
+			}
+			n = uint64(len(k.nums))
+			// a part of a longer string would keep all of it
+			k.nums[strings.Clone(v)] = n
+		}
+		b = binary.AppendUvarint(b, n)
+	}
+	str(fn.ID)
 	// the depth is part of the key: an analysis made deeper stops passing the function values on sooner (maxSpecDepth), so its
 	// result is not the one a shallower user is owed, and which of the users made it first (they run together) must not matter
-	b.WriteString("\x02")
-	b.WriteString(itoa(depth))
+	num(depth)
+	num(len(seeds))
 	for _, sd := range seeds {
-		b.WriteString("\x00")
-		b.WriteString(itoa(sd.param))
-		b.WriteString("\x01")
-		b.WriteString(sd.path)
-		b.WriteString("\x01")
-		b.WriteString(sd.id)
+		num(sd.param)
+		str(sd.path)
+		str(sd.id)
 	}
+	num(len(consts))
 	for _, c := range consts {
-		b.WriteString("\x03")
-		b.WriteString(itoa(c.param))
-		b.WriteString("\x01")
-		b.WriteString(c.seg)
+		num(c.param)
+		str(c.seg)
 	}
+	num(len(branches))
 	for _, c := range branches {
-		b.WriteString("\x04")
-		b.WriteString(itoa(c.param))
-		b.WriteString("\x01")
-		b.WriteString(string(c.kind))
-		b.WriteString("\x01")
-		b.WriteString(c.value)
+		num(c.param)
+		str(string(c.kind))
+		str(c.value)
 	}
-	return b.String()
+	return string(b)
 }
 
 // specSummary is the summary to apply for a call of fn: the one that the analysis of fn with the function values and the
@@ -248,7 +271,7 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 // the analysis again and joins it with the entry (joinSummaries). A chain of analyses has the depth in its keys, which grows
 // along it, so no two of them wait for each other.
 func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed, branches []branchSeed, depth int) *specEntry {
-	key := specKey(fn, seeds, consts, branches, depth)
+	key := e.specKeys.key(fn, seeds, consts, branches, depth)
 	km, _ := e.specKeyMu.LoadOrStore(key, &sync.Mutex{})
 	km.(*sync.Mutex).Lock()
 	defer km.(*sync.Mutex).Unlock()
