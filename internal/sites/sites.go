@@ -73,6 +73,8 @@ type Result struct {
 	// ByIRParam a parameter.
 	ByIRInstr map[IRInstr][]*Site
 	ByIRParam map[IRParam][]*Site
+	// ProjectRoot is where the project is, to name its files without it (the fingerprints are made so).
+	ProjectRoot ir.ProjectRoot
 	// ByID finds a site by ID.
 	ByID map[string]*Site
 	// callbackFormReads and callbackFormBuilds count the forms of the callers of a helper that callbackTargets asked for and made (a test

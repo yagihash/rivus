@@ -218,10 +218,20 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	}
 
 	fp := fingerprint.Combine(src.Fingerprint, rf.site.Fingerprint)
-	fp[fingerprint.Path] = fingerprint.Hash(append([]string{src.Func}, append(funcs, rf.site.Func)...)...)
+	fp[fingerprint.Path] = e.pathFingerprint(src.Func, funcs, rf.site.Func)
 	f.Fingerprint = fp
 	f.ID = "f1:" + fp[fingerprint.Structural]
 	return f
+}
+
+// pathFingerprint is the fingerprint of the functions a path goes through, each named without the directory of the
+// project (ir.ProjectRoot).
+func (e *Engine) pathFingerprint(source string, funcs []string, sink string) string {
+	chain := append([]string{source}, append(funcs, sink)...)
+	for i := range chain {
+		chain[i] = e.root.Relative(chain[i])
+	}
+	return fingerprint.Hash(chain...)
 }
 
 func itoa(n int) string {
