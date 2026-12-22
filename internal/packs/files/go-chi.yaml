@@ -7,11 +7,13 @@
 # handler) to the whole routing Context: the URL parameters, but also the route patterns and the names of the
 # parameters, which the program wrote (false findings, with or without the body). So RouteContext is cut here (pure), and
 # what comes from the request is said as sources: the value of a URL parameter (URLParam, URLParamFromCtx,
-# Context.URLParam, the field RouteParams.Values) and the path of a sub-router (Context.RoutePath, set from the parameter
-# "*" in mux.go nextRoutePath).
+# Context.URLParam, the fields Context.URLParams and RouteParams.Values), the path of a sub-router (Context.RoutePath, set
+# from the parameter "*" in mux.go nextRoutePath) and the method (Context.RouteMethod).
 #
-# Not sources, on purpose: RoutePattern() and the fields RoutePatterns, URLParams.Keys, RouteMethod (the method is checked
-# against the routes; it is a name the program registered or a standard method).
+# URLParams is a source as a whole, so that fmt or encoding/json of the struct is found; so its Keys, names the program
+# wrote, are reported too. The whole Context handed on without reading a field (fmt.Sprint(rctx)) is not found.
+#
+# Not sources, on purpose: RoutePattern() and the field RoutePatterns.
 ruleset: rivus/go/chi@1
 pack:
   name: chi
@@ -42,6 +44,12 @@ sources:
     labels: [user_input]
     origin: human
     rationale: "the value of a URL parameter of the request's path"
+  # context.go Context.URLParams RouteParams: the struct that holds the values, also when it is used as a whole
+  - kind: field
+    field: github.com/go-chi/chi/v5.Context.URLParams
+    labels: [user_input]
+    origin: human
+    rationale: "the URL parameters"
   # context.go RouteParams{Keys, Values []string}: Values are the parts of the path (Keys are the names in the patterns)
   - kind: field
     field: github.com/go-chi/chi/v5.RouteParams.Values
@@ -54,6 +62,12 @@ sources:
     labels: [user_input]
     origin: human
     rationale: "the path of the request that a sub-router routes"
+  # mux.go routeHTTP: r.Method as it came; a method chi does not know reaches the MethodNotAllowed handler
+  - kind: field
+    field: github.com/go-chi/chi/v5.Context.RouteMethod
+    labels: [user_input]
+    origin: human
+    rationale: "the method of the request, not checked when the MethodNotAllowed handler runs"
 
 propagators:
   # context.go RouteContext(ctx) *Context: ctx.Value(RouteCtxKey).(*Context). What of it comes from the request is said by

@@ -29,6 +29,7 @@ type RouteParams struct{ Keys, Values []string }
 
 type Context struct {
 	RoutePath     string
+	RouteMethod   string
 	URLParams     RouteParams
 	RoutePatterns []string
 }
@@ -147,10 +148,16 @@ func TestChiPackSources(t *testing.T) {
 		{"Context.URLParam", `chi.RouteContext(r.Context()).URLParam("id")`, "(*" + chiImport + ".Context).URLParam"},
 		{"RouteParams.Values", `chi.RouteContext(r.Context()).URLParams.Values[0]`, chiImport + ".RouteParams.Values"},
 		{"Context.RoutePath", `chi.RouteContext(r.Context()).RoutePath`, chiImport + ".Context.RoutePath"},
+		{"Context.RouteMethod", `chi.RouteContext(r.Context()).RouteMethod`, chiImport + ".Context.RouteMethod"},
+		{"Context.URLParams as a whole", `fmt.Sprint(chi.RouteContext(r.Context()).URLParams)`, chiImport + ".Context.URLParams"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			got := analyzeChi(t, []string{chiImport}, chiHandler(c.expr))
+			imports := []string{chiImport}
+			if strings.HasPrefix(c.expr, "fmt.") {
+				imports = append(imports, "fmt")
+			}
+			got := analyzeChi(t, imports, chiHandler(c.expr))
 			if strings.Join(got.packs, ",") != "go/chi:auto" {
 				t.Errorf("loaded %q, want go/chi:auto", got.packs)
 			}
@@ -166,7 +173,6 @@ func TestChiPackCutsRouteContext(t *testing.T) {
 	t.Parallel()
 	for _, expr := range []string{
 		`chi.RouteContext(r.Context()).RoutePatterns[0]`,
-		`chi.RouteContext(r.Context()).URLParams.Keys[0]`,
 	} {
 		t.Run(expr, func(t *testing.T) {
 			t.Parallel()
