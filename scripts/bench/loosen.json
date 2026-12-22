@@ -42,5 +42,38 @@
     "to": 28,
     "pr": 1629,
     "reason": "Not a loosening but a part that became visible: the callees the engine had followed before (the callees per context, case 3) now appear as edges in the graph. The user accepted it as B on 2026-12-19. The cell's rework wins it back in 00971-ruby-trout, #1629"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "lookup--pred-filter",
+    "side": "flow",
+    "metric": "match",
+    "from": 2,
+    "to": 0,
+    "pr": 1858,
+    "reason": "Approved by the user on 2026-12-22 (A). The closure of a predicate adapter no longer carries its captures into the result: 6 control rows of the three fixtures with no uncertainty on them become control_ok, and the 6 real flow rows are still reported as match_caveat (access_path_truncated); silent_miss does not grow. The task that fixes the depth cut of the path from a vec! of tuples through iter().find wins the match back and removes this entry, #1858"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "lookup--pred-find",
+    "side": "flow",
+    "metric": "match",
+    "from": 2,
+    "to": 0,
+    "pr": 1858,
+    "reason": "Approved by the user on 2026-12-22 (A). The closure of a predicate adapter no longer carries its captures into the result: 6 control rows of the three fixtures with no uncertainty on them become control_ok, and the 6 real flow rows are still reported as match_caveat (access_path_truncated); silent_miss does not grow. The task that fixes the depth cut of the path from a vec! of tuples through iter().find wins the match back and removes this entry, #1858"
+  },
+  {
+    "file": "axes/rust.json",
+    "lang": "rust",
+    "program": "lookup--pred-named",
+    "side": "flow",
+    "metric": "match",
+    "from": 2,
+    "to": 0,
+    "pr": 1858,
+    "reason": "Approved by the user on 2026-12-22 (A). The closure of a predicate adapter no longer carries its captures into the result: 6 control rows of the three fixtures with no uncertainty on them become control_ok, and the 6 real flow rows are still reported as match_caveat (access_path_truncated); silent_miss does not grow. The task that fixes the depth cut of the path from a vec! of tuples through iter().find wins the match back and removes this entry, #1858"
   }
 ]

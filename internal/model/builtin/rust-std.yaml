@@ -247,7 +247,7 @@ propagators:
   - symbol: std::option::Option::or_else
     flows: [{from: args, to: result}]
   - symbol: std::option::Option::filter
-    flows: [{from: args, to: result}]
+    flows: [{from: arg0, to: result}]
     calls: [{fn: arg1, with: [arg0]}]
   - symbol: std::result::Result::unwrap
     flows: [{from: args, to: result, alias: true, keep_shape: true}]
@@ -296,7 +296,7 @@ propagators:
     flows: [{from: args, to: result}]
     calls: [{fn: arg1, with: [arg0], ret: result0}]
   - symbol: std::iter::Iterator::filter
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: arg0, to: result, alias: true}]
     calls: [{fn: arg1, with: [arg0]}]
   - symbol: std::iter::Iterator::cloned
     flows: [{from: args, to: result}]
@@ -583,19 +583,19 @@ propagators:
   - symbol: std::iter::Iterator::max
     flows: [{from: args, to: result}]
   - symbol: std::iter::Iterator::find
-    flows: [{from: args, to: result}]
+    flows: [{from: arg0, to: result}]
     calls: [{fn: arg1, with: [arg0]}]
   - symbol: std::iter::Iterator::position
-    flows: [{from: args, to: result}]
+    flows: [{from: arg0, to: result}]
     calls: [{fn: arg1, with: [arg0]}]
   - symbol: std::iter::Iterator::any
-    flows: [{from: args, to: result}]
-    calls: [{fn: arg1, with: [arg0]}]
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg1, with: [arg0], ret: result0}]
   - symbol: std::vec::Vec::retain
     calls: [{fn: arg1, with: [arg0]}]
   - symbol: std::iter::Iterator::all
-    flows: [{from: args, to: result}]
-    calls: [{fn: arg1, with: [arg0]}]
+    flows: [{from: arg0, to: result}]
+    calls: [{fn: arg1, with: [arg0], ret: result0}]
   - symbol: std::iter::Iterator::for_each
     flows: [{from: args, to: result}]
     calls: [{fn: arg1, with: [arg0]}]
@@ -603,10 +603,10 @@ propagators:
     flows: [{from: args, to: result}]
     calls: [{fn: arg1, with: [arg0], ret: result0}]
   - symbol: std::iter::Iterator::take_while
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: arg0, to: result, alias: true}]
     calls: [{fn: arg1, with: [arg0]}]
   - symbol: std::iter::Iterator::skip_while
-    flows: [{from: args, to: result, alias: true}]
+    flows: [{from: arg0, to: result, alias: true}]
   - symbol: std::iter::Iterator::by_ref
     flows: [{from: args, to: result, alias: true}]
   - symbol: std::iter::Iterator::step_by

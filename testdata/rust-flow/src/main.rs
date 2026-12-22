@@ -40,6 +40,7 @@ mod overwritten_field;
 mod mem_write;
 mod overwritten_string;
 mod path_push;
+mod predicate;
 mod ptr_chain;
 mod ref_mut;
 mod ref_mut_variants;
@@ -68,6 +69,8 @@ pub fn sink_str(_v: String) {}
 pub fn sink_path(_v: std::path::PathBuf) {}
 
 pub fn sink_os(_v: std::ffi::OsString) {}
+
+pub fn sink_bool(_v: bool) {}
 
 fn main() {
     catch_unwind::inside();
@@ -197,6 +200,13 @@ fn main() {
     elem_key::find_collected();
     elem_key::find_cloned();
     elem_key::find_key_rewritten();
+    predicate::find_element();
+    predicate::find_compares_clean();
+    predicate::filter_element();
+    predicate::filter_compares_clean();
+    predicate::any_compares();
+    predicate::all_compares();
+    predicate::is_some_and_compares();
     elem_field::iter_mut_field();
     elem_field::iter_mut_in_callee();
     elem_field::held_reference();
