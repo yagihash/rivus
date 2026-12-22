@@ -159,6 +159,8 @@ type Engine struct {
 	specUsers                        map[*sg.Func]map[*sg.Func]bool
 	// specKeyMu: one analysis of a key at a time (a key is a lock; see specOf)
 	specKeyMu sync.Map
+	// specKeys writes the keys of specs and specKeyMu (funcspec.go)
+	specKeys specKeys
 
 	// boundOnce, boundCalls: for each closure, how its calls are bound (callscovered.go)
 	boundOnce  sync.Once
