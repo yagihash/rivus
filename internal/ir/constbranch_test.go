@@ -171,3 +171,19 @@ func TestPruneConstBranchesCutsRustBoolConstant(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPruneConstBranchesReadsDartCopyOfConstant(t *testing.T) {
+	copyOf := func(dst, src LocalID) Instr { return Instr{Op: OpCopy, Dsts: []LocalID{dst}, Args: []LocalID{src}} }
+	eq := func(dst, a, b LocalID) Instr {
+		return Instr{Op: OpBinop, Operator: "==", Dsts: []LocalID{dst}, Args: []LocalID{a, b}}
+	}
+	once := constBranchFunc("package:a/a.dart.F", intC(0, "0"), copyOf(1, 0), intC(2, "1"), eq(3, 1, 2))
+	if g := PruneConstBranches(once); g == once || g.Blocks[1].Term.Kind != TermUnreachable {
+		t.Errorf("the branch on a copy of a constant was not cut: %+v", g.Blocks)
+	}
+	// var k = 0; ... k = 1;
+	twice := constBranchFunc("package:a/a.dart.F", intC(0, "0"), intC(1, "1"), copyOf(2, 0), copyOf(2, 1), eq(4, 2, 0))
+	if g := PruneConstBranches(twice); g != twice {
+		t.Errorf("the branch on a local written twice was cut: %+v", g.Blocks)
+	}
+}

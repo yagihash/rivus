@@ -330,6 +330,21 @@ func GivenBranchF(c bool) {
 	lib.SinkAny(x)
 }
 
+// prev holds the x of the first iteration, and the read through it is not a read of the x of this one
+func LoopPrevF(n int) {
+	var prev *string
+	for i := 0; i < n; i++ {
+		x := "a"
+		if i == 0 {
+			x = lib.Source()
+			prev = &x
+		} else {
+			x = "k"
+			lib.SinkAny(*prev)
+		}
+	}
+}
+
 // the function starts a goroutine: it may write the variable at any time
 func GivenGoroutineF() {
 	x := lib.Source()
