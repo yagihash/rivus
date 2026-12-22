@@ -132,6 +132,8 @@ func lessGlobalWrite(a, b globalWrite) bool {
 
 type globalStore struct {
 	cells map[*sg.Value]map[string]Set
+	// idx are the variables that have a cell of a constant element ("[k]", elemidx.go)
+	idx map[*sg.Value]bool
 	// writers holds, for each element of a cell, the steps of the function that
 	// wrote it first (CORE-B): a reader's path starts there, not at its load.
 	writers  map[*sg.Value]map[string]map[Elem]*rope
@@ -211,6 +213,12 @@ func (g *globalStore) merge(v *sg.Value, path string, e Elem) bool {
 	if set == nil {
 		set = Set{}
 		cm[path] = set
+		if hasIdxSeg(path) {
+			if g.idx == nil {
+				g.idx = map[*sg.Value]bool{}
+			}
+			g.idx[v] = true
+		}
 	}
 	if _, ok := set[e]; ok {
 		return false

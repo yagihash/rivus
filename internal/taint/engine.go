@@ -585,8 +585,8 @@ func keepEarlier(s, prev *state) {
 // noteCellPaths adds the cells of one analysis to the counts of the run: it is called after every analyze().
 func (e *Engine) noteCellPaths(s *state) {
 	n := 0
-	for _, cm := range s.cells {
-		n += len(cm)
+	for r, cm := range s.cells {
+		n += s.cellPaths(r, cm)
 	}
 	e.cellPathsTotal.Add(int64(n))
 	for {
