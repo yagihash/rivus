@@ -9,9 +9,10 @@ Future<Response> proxy(Request request) async { // @source(shelf-ssrf)
   return Response.ok(res.statusCode.toString());
 }
 
+// The URL has no scheme: one whose scheme://host/ is a constant is not a sink.
 Future<Response> echo(Request request) async { // @source(shelf-body)
   final text = await request.readAsString();
-  await http.post(Uri.parse('http://example.com/' + text)); // @sink(shelf-body)
+  await http.post(Uri.parse('//example.com/' + text)); // @sink(shelf-body)
   return Response.ok('');
 }
 
