@@ -65,8 +65,11 @@ type common struct {
 	readDep         multiFlag
 	// deterministic leaves out the rules decided by an LLM.
 	deterministic bool
-	// allowDepsUnder: directories outside the project from which the Dart extractor may read dependencies.
+	// allowDepsUnder: directories outside the project whose packages may be read (Dart: as dependencies; Go and Rust:
+	// with -own-packages-only).
 	allowDepsUnder multiFlag
+	// readDepsOf are the names of -read-dep by the language that is told them (checkOwnPackages).
+	readDepsOf map[string][]string
 	// depDirs: directories whose Go packages are read as dependencies, although a replace or the module makes them the project.
 	depDirs multiFlag
 	// bodyReplaced are packages whose body the analysis does not read, besides the ones the rule files declare.
@@ -108,9 +111,9 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.BoolVar(&c.noProject, "no-project-rules", false, "do not load the rules found in <dir>/.rivus/rules/*.yaml")
 	fs.BoolVar(&c.tests, "tests", false, "also read what the build does not ship: tests (Go: _test.go files; Dart: test/ and the dependencies declared for development only; Rust: tests, examples, benches and [dev-dependencies])")
 	fs.BoolVar(&c.noDeps, "no-deps", false, "do not read the source of the dependencies (which is done by default, the standard library's packages excepted: of it only the generic instantiations (slices.Clone, say) and the methods that are needed (called, or of a runtime type) are analysed, see -dep-depth; so that calls into them are followed instead of guessed): lighter (about a sixth of the memory), and every call into a dependency is a guess. Dart: the packages that the code imports (package:) are not read. Rust: only the workspace members are read, and a call into a dependency is an unmodeled_library_call. Go: what is read is what the patterns name: a package that the patterns do not name is not read even when it is in the same module (only its types, from export data), and nor is a generic function of a dependency that the patterns do not name; a call into one has no body and is an unmodeled_library_call. To see the whole module, name ./... or leave -no-deps out")
-	fs.BoolVar(&c.ownPackagesOnly, "own-packages-only", false, "read the source of the project's own packages only: what is under -C and the packages under -allow-deps-under. Dart only for now: with Go or Rust code it is an error. The dependencies are not read (-read-dep adds named ones): a call into one is an unmodeled_library_call when no model has a row for it, and summary.dependencies_not_read lists them. A flow that went through the body of a dependency disappears unless a model covers it (a Dart protobuf message read through GeneratedMessage is followed only because the body of package:protobuf is read)")
-	fs.Var(&c.readDep, "read-dep", "package:NAME: with -own-packages-only (Dart): read the source of this dependency too (repeatable). What it imports is not read unless it is named too. A name that the package_config.json of the project does not have is an error; -body-replaced wins over it")
-	fs.Var(&c.allowDepsUnder, "allow-deps-under", "Dart: a directory outside the project whose packages may be read as dependencies (repeatable). The package_config.json of the project says where its dependencies are, and it is not trusted: only the project, the pub cache and the SDKs are read without being asked (a monorepo's sibling packages need this)")
+	fs.BoolVar(&c.ownPackagesOnly, "own-packages-only", false, "read the source of the project's own packages only: what is under -C and the packages under -allow-deps-under (Go: the packages that the patterns name are read too; Rust: by crate). The dependencies are not read (-read-dep adds named ones): a call into one is an unmodeled_library_call when no model has a row for it, and summary.dependencies_not_read lists them. A flow that went through the body of a dependency disappears unless a model covers it (a Dart protobuf message read through GeneratedMessage is followed only because the body of package:protobuf is read)")
+	fs.Var(&c.readDep, "read-dep", "PACKAGE: with -own-packages-only: read the source of this dependency too (repeatable). The import path of a Go package (PATH/... for it and what is under it), package:name of a Dart package, a Rust crate, as -body-replaced names them. What it imports is not read unless it is named too. A name that is no dependency (Go: that no package which is imported has; Dart: that the package_config.json of the project does not have; Rust: that cargo metadata does not have) is an error; -body-replaced wins over it")
+	fs.Var(&c.allowDepsUnder, "allow-deps-under", "a directory outside the project whose packages may be read (repeatable). Dart: they are read as dependencies; the package_config.json of the project says where its dependencies are, and it is not trusted: only the project, the pub cache and the SDKs are read without being asked (a monorepo's sibling packages need this). Go and Rust: with -own-packages-only, the packages under it are read too")
 	fs.Var(&c.depDirs, "dep-dir", "Go: a directory (relative to -C, or absolute) whose packages are read as dependencies (repeatable): their sources and sinks are not listed. Without it, the packages of the main module, of go.work and of a module that a replace points to by a directory are the project (a third-party copy that is put in place by a replace is the case for it). It is in summary.dep_dirs")
 	fs.BoolVar(&c.deterministic, "deterministic-only", false, "ignore the rules decided by an LLM (origin: llm)")
 	fs.Var(&c.bodyReplaced, "body-replaced", "PACKAGE: do not read the body of this package of the dependencies; the models stand for it (a call of its functions is the model's row, or unmodeled_library_call when there is none). The import path of a Go package, package:name of a Dart package, a Rust crate; the package named and no other, `PATH/...` for it and what is under it. For a try: the rule files declare it with body_replaced_packages, with the reason (repeatable)")
@@ -351,6 +354,13 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 		opts.ReplacedPackage = rules.ReplacedBody
 		opts.ReplacedFunc = func(id string) bool { return rules.ReplacedBody(taint.UnitOf(id)) }
 	}
+	if c.ownPackagesOnly && opts.Deps {
+		dirs, err := c.allowedDirs()
+		if err != nil {
+			return nil, err
+		}
+		opts.OwnOnly = &gossa.OwnOnly{Dirs: dirs, Read: c.readDepsOf[langGo]}
+	}
 	p, err := gossa.Load(c.dir, patterns, opts)
 	if err != nil {
 		return nil, err
@@ -376,6 +386,7 @@ func (c *common) loadGo(patterns []string, rules *model.Rules) (*loaded, error) 
 	l.goStats = goExtractStats(l.gossa, map[string]int64{"load": loadTime.Milliseconds(), "lower": time.Since(t0).Milliseconds()})
 	// what the extractor was told not to read is counted for the report (dropReplacedBodies)
 	if l.gossa != nil {
+		l.ir.DepsNotRead = append(l.ir.DepsNotRead, l.gossa.DepsNotRead...)
 		units := make([]string, 0, len(l.gossa.BodiesNotRead))
 		for u := range l.gossa.BodiesNotRead {
 			units = append(units, u)

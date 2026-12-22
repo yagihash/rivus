@@ -507,12 +507,19 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 		if o.ownPackagesOnly {
 			args = append(args, "--own-packages-only")
 		}
-		for _, n := range o.readDepNames() {
+		for _, n := range o.readDepsOf[langDart] {
 			args = append(args, "--read-dep", n)
 		}
 		for _, d := range o.allowDepsUnder {
 			args = append(args, "--allow-deps-under", d)
 		}
+	}
+	if lang == langRust {
+		own, err := o.rustOwnArgs()
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, own...)
 	}
 	if lang == langDart {
 		args = append(args, o.bodyReplacedArgs(langDart)...)
@@ -580,6 +587,11 @@ func (o *analyzeOpts) rawRustIsolated(w io.Writer) ([]byte, error) {
 		args = append(args, "--include-tests")
 	}
 	args = append(args, o.bodyReplacedArgs(langRust)...)
+	own, err := o.rustOwnArgs()
+	if err != nil {
+		return nil, err
+	}
+	args = append(args, own...)
 	args = append(args, dir)
 	// a signal that ends rivus stops the build under the sandbox too (it is in a session of its own: sigctx.go)
 	ctx, stop := notifyContext(context.Background())
