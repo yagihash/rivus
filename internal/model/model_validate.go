@@ -662,6 +662,17 @@ func validateFlows(flows []Flow, what string) error {
 		if f.Bare && (f.KeepShape || f.Alias || f.SameShape || f.SameShapeIfTarget || f.Channel || src.Part != "") {
 			return fmt.Errorf("%s.flows[%d]: bare goes with a plain flow, not with keep_shape, same_shape, same_shape_if_target, alias, channel or a named part of the source", what, i)
 		}
+		if f.ErrorOperands != "" {
+			if f.ErrorOperands != ErrorOperandsBare && f.ErrorOperands != ErrorOperandsParts {
+				return fmt.Errorf("%s.flows[%d]: error_operands is %q or %q, not %q", what, i, ErrorOperandsBare, ErrorOperandsParts, f.ErrorOperands)
+			}
+			if src.Kind != SelArg || !src.All || f.Bare || f.KeepShape || f.Alias || f.SameShape || f.SameShapeIfTarget || f.Channel {
+				return fmt.Errorf("%s.flows[%d]: error_operands goes with a plain flow from args", what, i)
+			}
+			if f.ErrorOperands == ErrorOperandsParts && to.Part == "" {
+				return fmt.Errorf("%s.flows[%d]: error_operands %q goes with a named part of the destination", what, i, ErrorOperandsParts)
+			}
+		}
 		if f.SameShape && (f.KeepShape || f.Alias || f.Channel || to.Field != "" || to.Cell != "" || to.Content || (to.Kind != SelResult && to.Kind != SelArg && to.Kind != SelRecv)) {
 			return fmt.Errorf("%s.flows[%d]: same_shape goes with the whole result or the whole of an argument, and not with keep_shape, alias or channel", what, i)
 		}

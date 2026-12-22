@@ -198,10 +198,23 @@ type Flow struct {
 	// It goes through a summary: a function that hands the value on with such a flow is read bare by its callers too. Without it a
 	// flow reads the parts as it reads everything below the source.
 	Bare bool `yaml:"bare"`
+	// ErrorOperands says how a flow from the variadic arguments (`from: args`) reads the operands of the static type error
+	// (ErrorOperandsBare, ErrorOperandsParts); empty reads them as every other operand. A printer writes the text of an
+	// error, not the parts that a model keeps beside it.
+	ErrorOperands string `yaml:"error_operands"`
 	// Assumed is set on the flows that DerivedFlows makes (not read from a file): the use of the flow is
 	// an assumed_call, and the text is its detail.
 	Assumed string `yaml:"-"`
 }
+
+// Values of Flow.ErrorOperands.
+const (
+	// ErrorOperandsBare reads an error operand as a bare flow does (Flow.Bare).
+	ErrorOperandsBare = "bare"
+	// ErrorOperandsParts reads nothing but the parts of the error operands: for a result that wraps the error
+	// (fmt.Errorf), to a named part of its own, so that its text does not show them and errors.As still finds them.
+	ErrorOperandsParts = "parts"
+)
 
 // Modes of a call row.
 const (

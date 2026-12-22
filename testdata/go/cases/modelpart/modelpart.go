@@ -4,6 +4,8 @@ package modelpart
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 
 	"example.com/cases/lib"
 )
@@ -98,4 +100,70 @@ func ThroughAssertionOtherPart() {
 func ErrorText() {
 	err := lib.Check(lib.Source())
 	lib.Sink(err.Error()) // @sink(none)
+}
+
+func PrintV() {
+	err := lib.Check(lib.Source())
+	lib.Sink(fmt.Sprintf("bad: %v", err)) // @sink(none)
+}
+
+func Wrap() {
+	err := fmt.Errorf("bad: %w", lib.Check(lib.Source()))
+	lib.Sink(err.Error()) // @sink(none)
+}
+
+func WrapHelper() {
+	err := wrap(lib.Check(lib.Source()))
+	lib.Sink(err.Error()) // @sink(none)
+}
+
+func wrap(err error) error { return fmt.Errorf("bad: %w", err) }
+
+func WrapAs() {
+	err := fmt.Errorf("bad: %w", lib.Check(lib.Source())) // @source(wrapas)
+	var es lib.PartErrs
+	if errors.As(err, &es) {
+		lib.Sink(es[0].Value()) // @sink(wrapas)
+	}
+}
+
+func WrapHelperAs() {
+	err := wrap(lib.Check(lib.Source())) // @source(wraphas)
+	var es lib.PartErrs
+	if errors.As(err, &es) {
+		lib.Sink(es[0].Value()) // @sink(wraphas)
+	}
+}
+
+func TextTainted() {
+	err := errors.New(lib.Source())            // @source(text)
+	lib.Sink(fmt.Sprintf("bad: %v", err))      // @sink(text)
+	lib.Sink(fmt.Errorf("x: %w", err).Error()) // @sink(text)
+}
+
+// A writer gets the text of an error too.
+func PrintWriter(w *strings.Builder) {
+	fmt.Fprintf(w, "bad: %v", lib.Check(lib.Source()))
+	lib.Sink(w.String()) // @sink(none)
+}
+
+func format(err error) string { return fmt.Sprint("bad: ", err) }
+
+func PrintHelper() {
+	lib.Sink(format(lib.Check(lib.Source()))) // @sink(none)
+}
+
+func WrapTwiceAs() {
+	err := wrap(wrap(lib.Check(lib.Source()))) // @source(twice)
+	var es lib.PartErrs
+	if errors.As(err, &es) {
+		lib.Sink(es[0].Value()) // @sink(twice)
+	}
+}
+
+// An operand that is not an error is read as before, beside one that is.
+func PrintMixed() {
+	err := lib.Check("a")
+	part := lib.MakePart(lib.Source())         // @source(mixed)
+	lib.Sink(fmt.Sprintf("%v: %v", part, err)) // @sink(mixed)
 }

@@ -150,28 +150,30 @@ propagators:
     flows: [{from: arg0, to: result}]
 
   # fmt and errors
+  # The printers write an operand of the type error as its text (error_operands: bare, as (error).Error). fmt.Errorf wraps it:
+  # the parts that a model keeps beside the error go to a part of the result, where errors.As finds them.
   # model-diff: extra fmt.Sprintf #153 the arguments are `any`; the reading of the body goes through the type switch of the printer and loses them. The result is made of them
   - symbol: fmt.Sprintf
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, error_operands: bare}]
   # model-diff: extra fmt.Sprint #153 the arguments are `any`; the reading of the body goes through the type switch of the printer and loses them. The result is made of them
   - symbol: fmt.Sprint
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, error_operands: bare}]
   # model-diff: extra fmt.Sprintln #153 the arguments are `any`; the reading of the body goes through the type switch of the printer and loses them. The result is made of them
   - symbol: fmt.Sprintln
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, error_operands: bare}]
   - symbol: fmt.Errorf
-    flows: [{from: args, to: result}]
+    flows: [{from: args, to: result, error_operands: bare}, {from: args, to: result.wrapped, error_operands: parts}]
   - symbol: errors.New
     flows: [{from: args, to: result}]
   # model-diff: extra fmt.Fprintf #153 same as Sprintf: the arguments are `any` and the printer is read through a type switch; what is written is made of them
   - symbol: fmt.Fprintf
-    flows: [{from: args, to: arg0.content}]
+    flows: [{from: args, to: arg0.content, error_operands: bare}]
   # model-diff: extra fmt.Fprint #153 same as Sprintf: the arguments are `any` and the printer is read through a type switch; what is written is made of them
   - symbol: fmt.Fprint
-    flows: [{from: args, to: arg0.content}]
+    flows: [{from: args, to: arg0.content, error_operands: bare}]
   # model-diff: extra fmt.Fprintln #153 same as Sprintf: the arguments are `any` and the printer is read through a type switch; what is written is made of them
   - symbol: fmt.Fprintln
-    flows: [{from: args, to: arg0.content}]
+    flows: [{from: args, to: arg0.content, error_operands: bare}]
   # model-diff: miss-reviewed io.WriteString@arg1 body-default #150 the error is the writer's (an unresolved `StringWriter` call that the reading takes as "arguments to results"); the text is not in it
   - symbol: io.WriteString
     flows: [{from: arg1, to: arg0.content}]
