@@ -90,10 +90,13 @@ const (
 	// override the member, and the flow through it is not followed. (Without such a sign the call carries nothing, and
 	// summary.closed_world counts it.)
 	KindClosedWorldAssumed = "closed_world_assumed"
-	AttributableTarget     = "target"
-	AttributableRivus      = "rivus"
-	AttributableMixed      = "mixed"
-	maxPathSteps           = 200
+	// KindGuardedByCheck marks a finding whose path has a check of the tainted value that returns before the sink
+	// (Finding.GuardedBy). Whether the check is enough is not judged: it is not a sanitizer.
+	KindGuardedByCheck = "guarded_by_check"
+	AttributableTarget = "target"
+	AttributableRivus  = "rivus"
+	AttributableMixed  = "mixed"
+	maxPathSteps       = 200
 )
 
 // attributable gives the attributable_to value of a kind: the one of its row in Kinds (kinds.go). A kind that is not
@@ -336,6 +339,19 @@ type Finding struct {
 	// ThroughCoarsenedSCC are the IDs (CoarsenedSCC.ID, sorted) of the groups solved at depth 0 that a step of the
 	// path went through. Absent when none: the findings without it come first in the output.
 	ThroughCoarsenedSCC []string `json:"through_coarsened_scc,omitempty"`
+	// GuardedBy are the branches on the path that test the tainted value and keep one side from the sink (a check and an
+	// early return), in the order of the source. They are listed whether or not they are enough. Output only: they
+	// change neither the finding nor its path.
+	GuardedBy []SinkCheck `json:"guarded_by,omitempty"`
+}
+
+// SinkCheck is a branch that checks the tainted value before the sink (Finding.GuardedBy).
+type SinkCheck struct {
+	Position ir.Position `json:"position"`
+	Snippet  string      `json:"snippet"`
+	// Check is the function whose result the branch tests, when it tests one.
+	Check string `json:"check,omitempty"`
+	pos   ir.Pos
 }
 
 // SharedState says who wrote the element of the finding to a shared place, and who reads it.

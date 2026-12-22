@@ -24,6 +24,7 @@ The main fields:
 - `reachability`: `from_entry` (reached from the entry of the program), `from_framework_callback` (reached from a method that the framework calls), `not_from_entry` (not reached from an entry). `not_from_entry` does not mean the code is dead: a function given to a framework as a value (a handler registered with a router) is not counted as an entry. `reachability_note` says why.
 - `confidence`: `no_uncertainty_on_path` (nothing on the path could not be solved) or `requires_review` (something could not). It is decided by `uncertainties` alone, and `reference_notes` are not counted. **It is not a judgment of safety**: it says only that no note sits on the path, and nothing about what was missed off the path.
 - `uncertainties`: what could not be solved on that path. Read here first.
+- `guarded_by`: the checks that the path goes through before the sink: each `{position, snippet, check}` is a branch whose condition depends on the tainted value (the value the path carries, or the result of a call given it) and one side of which leaves the function without going on to the sink. `check` is the function whose result the condition tests (absent when it tests none, as a comparison does). A finding that has one has a `guarded_by_check` uncertainty at each, so it is `requires_review`. Not printed when there is none (see "Checks before the sink" below).
 - `reference_notes`: reference information (see "Reference notes" below). It does not affect `confidence`.
 - `dispatch_widened`, `dispatch_candidates`: for calls through an interface or a function value, how many calls went on as if they reach all of several candidates, and the largest number of candidates. A finding with 0 here is a good one to start reading with.
 - `shared_state`: the ground of a flow through a package variable (the number of functions that write to the variable).
@@ -70,6 +71,12 @@ An extract of the output (`flat_causes` of the finding, and `flat` of the steps)
 { "desc": "call example.com/cases/cases/callbacks.Through$1", "flat": "operation" }
 ```
 
+## Checks before the sink (`guarded_by`)
+
+`guarded_by` says where to read, not that the path is safe: rivus does not judge whether a check is enough (a regular expression that lets a quote through is a check too), so it neither removes a finding nor takes a label off the value. Read each check: whether it covers this value, all of its parts and the way the sink uses it, and whether the side that returns really is the one taken for bad input.
+
+What is read: a branch in a function on the path, before the sink (or before the call that leads to it), where the condition depends on the tainted value and one side returns, throws or panics without reaching the sink. Not read, so no `guarded_by` does not mean that nothing checks the value: a check inside a function that is not on the path unless the caller branches on its result (a function that panics itself), a check after the sink, a branch that both sides of go on to the sink, and Rust's `?` and `match` on a `Result`.
+
 ## uncertainty
 
 Each has `kind`, `attributable_to`, `detail` and a place (`func`, `position`, `symbol`). `attributable_to` says whose reason it is that it could not be solved:
@@ -111,6 +118,7 @@ The list of kinds (in the order of the table `internal/taint/kinds.go` in the co
 | `field_unresolved` | rivus | The field that the sink names is not in the program (a misspelling, for example), so the sink was treated as a whole. |
 | `named_unresolved` | rivus | The argument name that the sink gave with `named:` is in no call of the program, so the call was treated as a whole. |
 | `global_holds_nothing` | rivus | A function wrote taint into a variable that a rule declared to hold nothing (one per variable). |
+| `guarded_by_check` | target | Before the sink, the path has a branch that tests the tainted value and does not go on to the sink on one side (`guarded_by` of the finding names them). Whether the check is enough is for the reader: it is not a sanitizer. |
 | `closed_world_assumed` | target | A call of a member of a class that has one candidate was made a direct call, but there is evidence in what was read that code that could not be read may inherit the class (a part that is missing, a package_config.json that is missing or old, a dependency that was refused, a file that was not read because a conditional import did not choose it). |
 
 `access_path_truncated`, `container_element_imprecision`, `pointer_alias`, `global_var` and `char_transform` are put only on the steps of a path and do not appear in the overall `uncertainties`. `concurrency` appears in `reference_notes` on a step of a path, and in the overall `uncertainties` only for the unfilled read (see the table above).

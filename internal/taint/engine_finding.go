@@ -20,6 +20,15 @@ func (e *Engine) siteRef(s *sites.Site) SiteRef {
 	return SiteRef{ID: s.ID, Symbol: s.Symbol, Func: s.Func, Position: s.Position, Snippet: s.Snippet, Fingerprint: s.Fingerprint}
 }
 
+// pathSteps are the steps of the whole path: the ones a long path does not show are read too.
+func wholePath(rf *rawFinding, agg []Step, omitted int) []Step {
+	if omitted == 0 {
+		return agg
+	}
+	full, _ := rf.steps.flattenOmitted(rf.steps.len())
+	return full
+}
+
 func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 	src := e.sites.ByID[rf.origin]
 	if src == nil || rf.site == nil {
@@ -177,6 +186,7 @@ func (e *Engine) buildFinding(rf *rawFinding) *Finding {
 			}
 		}
 	}
+	e.noteGuardedBy(f, e.guardedBy(rf, src, wholePath(rf, agg, omitted)))
 	if len(f.Uncertainties) == 0 {
 		f.Confidence = ConfidenceClear
 	}
@@ -318,7 +328,7 @@ func (e *Engine) mergeParamSources(fs []*Finding) []*Finding {
 			if ra, rb := a.Reachability != ReachNotFromEntry && a.Reachability != ReachFromFrameworkCallback, b.Reachability != ReachNotFromEntry && b.Reachability != ReachFromFrameworkCallback; ra != rb {
 				return ra
 			}
-			if ua, ub := len(a.Uncertainties), len(b.Uncertainties); ua != ub {
+			if ua, ub := notesWithoutChecks(a), notesWithoutChecks(b); ua != ub {
 				return ua < ub
 			}
 			if da, db := a.DispatchWidened, b.DispatchWidened; da != db {
