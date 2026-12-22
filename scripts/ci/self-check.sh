@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Judges the self-analysis (TestSelfAnalysisConverges: rivus analysing rivus) of a pull request against its base. Usage:
 #   scripts/ci/self-check.sh <this run's stats.json> [<the base's stats.json>]
-# A stats file is what the test writes (RIVUS_SELF_STATS_OUT): {"summary_elems": N, "functions": N, "passes": N, "func_timeouts": N, "seconds": S}.
+# A stats file is what the test writes (RIVUS_SELF_STATS_OUT): {"summary_elems": N, "functions": N, "passes": N, "func_timeouts": N, "seconds": S,
+# "budget": N, "budget_exhausted": N, "budget_funcs": [name, ...], "adds_max_single_run": N}. budget is the work limit of one analysis.
 # The base's file is the artifact `self-analysis` of the main run of the base commit; without it ("no base") only the limit is judged and nothing fails for the ratio.
 # What it says and when it fails:
 #   - summary_elems per function (summary_elems / functions) over SELF_MAX_PER_FUNC (50): fails. Only the user raises it (the number is here).
@@ -12,6 +13,8 @@
 #     or the user approved it: the file scripts/bench/self-approved/<PR_NUMBER>.json with {"pr": <number>, "max_elems": <N>, "reason": "..."} (only the user writes one,
 #     as for scripts/bench/loosen.json). An approval covers up to its max_elems. Only the file of this pull request is read; a file whose "pr" differs from its name is invalid and fails.
 #   - the time is written and never judged.
+#   - budget_exhausted, func_timeouts and adds_max_single_run (with its share of budget) are shown beside the base's and never judged.
+#     budget_exhausted over 0 (a summary may miss flows) is a GitHub ::warning with the names of the cut functions, and never fails.
 # When the base is an earlier run than the base commit (SELF_BASE_SHA, SELF_BASE_AHEAD: the commits main took after it), the ratio holds their changes too: the warning and the failure say so.
 # The report goes to stdout, to self-check.md beside the stats (and to $GITHUB_STEP_SUMMARY when it is set), for the `## CI measurements` of the pull request body.
 source "$(dirname "$0")/lib.sh"
@@ -27,8 +30,12 @@ num() { # num <file> <key>: a number of a stats file, or empty
 }
 e=$(num "$cur" summary_elems) f=$(num "$cur" functions) s=$(num "$cur" seconds)
 [ -n "$e" ] || die "$cur has no summary_elems"
-be= bf= bs=
-if [ -n "$base" ] && [ -f "$base" ]; then be=$(num "$base" summary_elems) bf=$(num "$base" functions) bs=$(num "$base" seconds); fi
+x=$(num "$cur" budget_exhausted) t=$(num "$cur" func_timeouts) a=$(num "$cur" adds_max_single_run) l=$(num "$cur" budget)
+be= bf= bs= bx= bt= ba= bl=
+if [ -n "$base" ] && [ -f "$base" ]; then
+  be=$(num "$base" summary_elems) bf=$(num "$base" functions) bs=$(num "$base" seconds)
+  bx=$(num "$base" budget_exhausted) bt=$(num "$base" func_timeouts) ba=$(num "$base" adds_max_single_run) bl=$(num "$base" budget)
+fi
 
 # per <elems> <functions>: summary_elems per function, empty when the functions are unknown
 per() { if [ -n "$2" ] && [ "$2" != 0 ]; then awk -v e="$1" -v f="$2" 'BEGIN { printf "%.2f", e / f }'; fi; }
@@ -36,6 +43,10 @@ pct() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.1f", (a - b) * 100 / b }'; }
 # over <elems> <functions> <limit>: whether elems / functions is over the limit, by the raw value (not the 2-digit one that is shown)
 over() { awk -v e="$1" -v f="$2" -v m="$3" 'BEGIN { exit !(e / f > m + 0) }'; }
 gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 > b + 0) }'; }
+# adds <adds_max_single_run> <budget>: the count, with its share of the work limit when the limit is known
+adds() {
+  if [ -z "$1" ]; then echo '?'; elif [ -z "$2" ] || [ "$2" = 0 ]; then echo "$1"; else awk -v a="$1" -v l="$2" 'BEGIN { printf "%d (%.1f%% of %d)", a, a * 100 / l, l }'; fi
+}
 
 pe=$(per "$e" "$f") bpe=
 since=
@@ -81,6 +92,17 @@ else
   # not a failure, but not to be missed: the ratio was not watched
   rep=("> **⚠ no base: the ratio (+5% / +15%) was not judged. Only the limit was.**" "" "${rep[@]}")
 fi
+# the rows of the limits end the table, with a base or without one (the base column is then empty)
+cbx= cbt= cba=
+if [ -n "$be" ] && [ "$be" != 0 ]; then cbx=${bx:-?} cbt=${bt:-?} cba=$(adds "$ba" "$bl"); fi
+rep+=("| budget_exhausted | ${x:-?} | $cbx | |" "| func_timeouts | ${t:-?} | $cbt | |" "| adds_max_single_run | $(adds "$a" "$l") | $cba | |")
+cut=
+if [ -n "$x" ] && gt "$x" 0; then
+  # the names are text of the analysed code: no control character and no backquote goes into the report or the log
+  names=$(jq -r '[.budget_funcs // [] | .[] | strings | "`" + gsub("[[:cntrl:]`]"; "") + "`"] | join(", ")' "$cur") || die "$cur: budget_funcs cannot be read"
+  cut="budget_exhausted is $x: the work limit cut the analysis of these functions, and their summaries may miss flows: ${names:-(no name recorded)}"
+  notes+=("WARN: $cut")
+fi
 if [ -n "${SELF_BASE_NOTE:-}" ]; then notes+=("$SELF_BASE_NOTE"); fi
 if [ -z "$pe" ]; then
   notes+=("FAIL: functions is missing (or 0), so summary_elems per function cannot be computed and the limit $maxpf cannot be judged.")
@@ -92,6 +114,8 @@ fi
 rep+=("")
 [ ${#notes[@]} -eq 0 ] || rep+=("${notes[@]/#/- }")
 printf '%s\n' "${rep[@]}"
+# the annotation of GitHub Actions; % is its escape character
+if [ -n "$cut" ]; then printf '::warning title=self-analysis::%s\n' "${cut//%/%25}"; fi
 # next to the stats, which the artifact `self-analysis` holds: scripts/bench/from-ci.sh puts the report, with the ratio, into the block of the pull request body
 printf '%s\n' "${rep[@]}" >"$(dirname "$cur")/self-check.md"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '%s\n' "${rep[@]}" >>"$GITHUB_STEP_SUMMARY"; fi
