@@ -566,7 +566,7 @@ func dartCuratedStream(t *testing.T) ([]byte, string) {
 
 // TestCuratedDart is the accuracy benchmark for Dart (testdata/dart-curated). It needs
 // the Dart SDK: RIVUS_DART names the command that runs it, for example "dart" or
-// "mise exec dart@3.13.6 -- dart".
+// "mise exec dart@3.14.4 -- dart".
 func TestCuratedDart(t *testing.T) {
 	t.Parallel()
 	stream, dir := dartCuratedStream(t)
