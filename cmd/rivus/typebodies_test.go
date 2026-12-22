@@ -96,11 +96,14 @@ func typeBodiesProject(t *testing.T) string {
 	return dir
 }
 
-func typeBodies(t *testing.T, dir, rules string) (report.Report, []string, string) {
+func typeBodies(t *testing.T, dir, rules string, patterns ...string) (report.Report, []string, string) {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "r.yaml")
 	write(t, p, rules)
-	cmd := exec.Command(binary, "analyze", "-rules", p, "./...")
+	if len(patterns) == 0 {
+		patterns = []string{"./..."}
+	}
+	cmd := exec.Command(binary, append([]string{"analyze", "-rules", p}, patterns...)...)
 	cmd.Dir = dir
 	var errs strings.Builder
 	cmd.Stderr = &errs
@@ -188,6 +191,26 @@ body_replaced_packages:
 	}
 	if len(res.Violations) != 0 || len(res.Notes) != 0 || res.Calls == 0 {
 		t.Errorf("violations %+v, notes %q, %d calls", res.Violations, res.Notes, res.Calls)
+	}
+}
+
+// A package of the project outside the patterns is left out by the loader, with own_code or without: the summary says so
+// and the declaration is not reported as one that named nothing.
+func TestBodyReplacedPackageOutsideThePatternsIsListed(t *testing.T) {
+	t.Parallel()
+	dir := typeBodiesProject(t)
+	for _, own := range []string{"", "own_code: true, "} {
+		rep, got, stderr := typeBodies(t, dir, "ruleset: t@1\nbody_replaced_packages:\n  - {package: example.com/tb/gen, "+own+"reason: r}\n", ".")
+		if slices.Contains(got, "gen") {
+			t.Errorf("%q: the body was read: %q", own, got)
+		}
+		sum := rep.Summary
+		if len(sum.BodyReplacedPackages) != 1 || sum.BodyReplacedPackages[0].FunctionsDeclared == 0 || len(sum.BodyReplacedUnmatched) != 0 {
+			t.Errorf("%q: packages %+v, unmatched %+v", own, sum.BodyReplacedPackages, sum.BodyReplacedUnmatched)
+		}
+		if strings.Contains(stderr, "names no function") {
+			t.Errorf("%q: stderr %q", own, stderr)
+		}
 	}
 }
 

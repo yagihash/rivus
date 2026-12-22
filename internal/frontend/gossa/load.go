@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -500,6 +501,8 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 			p.OwnPkgs = append(p.OwnPkgs, sp)
 		}
 	}
+	// the packages asked for: a function of theirs with no body is not one that was left out
+	asked := maps.Clone(own)
 	// the other packages of the project that were loaded (the pattern only narrows what is asked for)
 	// (AllPackages walks a map: in the order of the paths, so that nothing depends on it)
 	all := prog.AllPackages()
@@ -514,7 +517,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 		if len(fn.Blocks) == 0 {
 			// a declared function of a package that was not read: the count that the report says
 			if opts.Deps && opts.ReplacedFunc != nil && fn.Object() != nil && (fn.Synthetic == "" || fn.Synthetic == noSyntax || fn.Synthetic == noSyntaxOld) && fn.Origin() == nil {
-				if pkg := ownerPkg(fn); pkg != nil && !own[pkg] && !skip[pkg.Pkg.Path()] && opts.ReplacedPackage != nil && opts.ReplacedPackage(pkg.Pkg.Path()) {
+				if pkg := ownerPkg(fn); pkg != nil && !asked[pkg] && !skip[pkg.Pkg.Path()] && opts.ReplacedPackage != nil && opts.ReplacedPackage(pkg.Pkg.Path()) {
 					if p.BodiesNotRead == nil {
 						p.BodiesNotRead = map[string]int{}
 					}

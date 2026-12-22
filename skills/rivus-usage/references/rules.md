@@ -193,7 +193,7 @@ body_replaced_types:
   - {type: "example.com/app.Client", own_code: true, reason: "a wrapper of the HTTP client"}
 ```
 
-- Without `own_code: true`, a declaration is of the dependencies only: the code of the project is read. With it, the code of the project is left out too (and the dependencies it names are still left out). `own_code` is for your own rule files; the built-in rules and packs cannot say it.
+- Without `own_code: true`, a declaration is of the dependencies only: the code of the project is read, except that a Go package of the project outside the patterns given to `rivus` is left out by `body_replaced_packages` as a dependency is (and listed with `functions_declared`). With it, the code of the project is left out too (and the dependencies it names are still left out). `own_code` is for your own rule files; the built-in rules and packs cannot say it.
 - `package` is the import path of a Go package, `package:name` of a Dart package, a Rust crate; `PATH/...` is it and what is under it.
 - `type` is `pkg.T` (Go), `package:name/file.dart#C` (Dart) or `crate::T` (Rust; a module of that path is taken too). It takes the methods the type declares, with a pointer receiver or not, and their closures; in Dart, the constructors too; in Rust, the trait impls for the type. A method got by embedding or inheriting is the method of the type that declares it. A Rust tuple constructor is not taken.
 - A function with a `reads_body: true` row is read although a declaration names it.
