@@ -48,6 +48,7 @@ func Enumerate(irsrc ir.Source, texts ir.Texts, rules *model.Rules) *Result {
 		ByIRParam: map[IRParam][]*Site{},
 		ByID:      map[string]*Site{},
 	}
+	res.ProjectRoot = ir.ProjectRootOf(irsrc)
 	canon := prog.CanonType()
 	known := namedKnown(irsrc, rules)
 	entries := newEntryEnv(irsrc, rules)
@@ -357,8 +358,10 @@ func (res *Result) finishIR(fn *ir.Func, texts ir.Texts, raw []*Site) {
 		tie := tied[tkey]
 		tied[tkey]++
 
-		structural := fingerprint.Hash(s.Func, s.Role, sym, s.Category, s.Callee, strings.Join(s.Labels, ","), itoa(ord), itoa(tie))
-		content := fingerprint.Hash(s.Func, s.Role, sym, s.Category, s.Callee, strings.Join(s.Labels, ","), exprHash, itoa(iord), itoa(tie))
+		// (the names of the functions of the project say where it is: they are hashed without that)
+		in, sym, callee := res.ProjectRoot.Relative(s.Func), res.ProjectRoot.Relative(sym), res.ProjectRoot.Relative(s.Callee)
+		structural := fingerprint.Hash(in, s.Role, sym, s.Category, callee, strings.Join(s.Labels, ","), itoa(ord), itoa(tie))
+		content := fingerprint.Hash(in, s.Role, sym, s.Category, callee, strings.Join(s.Labels, ","), exprHash, itoa(iord), itoa(tie))
 		s.Fingerprint = map[string]string{
 			fingerprint.Structural: structural,
 			fingerprint.Content:    content,
