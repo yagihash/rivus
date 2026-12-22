@@ -15,6 +15,8 @@ type coverageCmd struct {
 	db   *string
 	top  *int
 	yaml *bool
+	// stale: answer from a -db file that is old
+	stale *bool
 }
 
 func coverageFlags(fs *flag.FlagSet) *coverageCmd {
@@ -23,6 +25,7 @@ func coverageFlags(fs *flag.FlagSet) *coverageCmd {
 	c.db = fs.String("db", "", "use the findings of a database file (written by `index -flow` or `analyze -db`) instead of analysing the source")
 	c.top = fs.Int("top", 0, "only the first n symbols (0: all)")
 	c.yaml = fs.Bool("yaml", false, "write a rule file to fill in instead of JSON")
+	c.stale = registerStale(fs)
 	usual(fs, "db", "top", "yaml")
 	kind(fs, "file", "db")
 	return c
@@ -33,20 +36,31 @@ func runModelsCoverage(args []string) error {
 	c := coverageFlags(fs)
 	prepareFlags(fs, args)
 	fs.Parse(args)
+	pats := c.o.takeArgs(fs, args)
 	o, db, top, yaml := &c.o, c.db, c.top, c.yaml
+	if *c.stale && *db == "" {
+		return fmt.Errorf("models coverage -stale is for -db")
+	}
 
 	var rep *report.Report
+	var staleReasons []string
 	var err error
 	if *db != "" {
 		rep, err = reportFromDB(*db)
+		if err == nil {
+			staleReasons, err = checkDBFresh(fs, o, *db, *c.stale)
+		}
 	} else {
 		o.flowStops = true
-		rep, err = o.analyze(fs.Args())
+		rep, err = o.analyze(pats)
 	}
 	if err != nil {
 		return err
 	}
 	cov := rep.Coverage()
+	if len(staleReasons) > 0 {
+		cov.Stale, cov.StaleReasons = true, staleReasons
+	}
 	// the coverage of an analysis that did not finish is a part of the coverage: the code of the run says so
 	var inc error
 	if *db == "" {

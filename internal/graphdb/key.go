@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -191,6 +192,9 @@ func ListTree(roots []string, exclude map[string]bool) ([]Entry, error) {
 type Scope struct {
 	Dir  string
 	Deep bool
+	// SkipHidden leaves out of a Deep tree the files and directories below Dir that begin with "." or "_" (what
+	// "//go:embed dir" does not embed). Another scope that reaches them still lists them.
+	SkipHidden bool
 }
 
 // ListTreeScoped is ListTree for the part of the roots the scopes name: what it lists is what ListTree lists, left to the
@@ -228,13 +232,19 @@ func ListTreeScoped(roots []string, exclude map[string]bool, scope []Scope) ([]E
 			// a directory that cannot be listed is a doubt, not a pass
 			out = append(out, Entry{Path: display(p) + "/?unreadable", Abs: p, Kind: "tree"})
 		}
-		walk := func(start string) error {
+		walk := func(start string, skipHidden bool) error {
 			return filepath.WalkDir(start, func(p string, d fs.DirEntry, err error) error {
 				if err != nil {
 					if p == rt.dir {
 						return err
 					}
 					unreadable(p)
+					return nil
+				}
+				if skipHidden && p != start && (strings.HasPrefix(d.Name(), ".") || strings.HasPrefix(d.Name(), "_")) {
+					if d.IsDir() {
+						return filepath.SkipDir
+					}
 					return nil
 				}
 				if d.IsDir() {
@@ -251,14 +261,14 @@ func ListTreeScoped(roots []string, exclude map[string]bool, scope []Scope) ([]E
 			})
 		}
 		if scope == nil {
-			if err := walk(rt.dir); err != nil {
+			if err := walk(rt.dir, false); err != nil {
 				return nil, err
 			}
 			continue
 		}
 		for _, sc := range scopesIn(rt.dir, scope) {
 			if sc.Deep {
-				if err := walk(sc.Dir); err != nil {
+				if err := walk(sc.Dir, sc.SkipHidden); err != nil {
 					return nil, err
 				}
 				continue
@@ -280,7 +290,8 @@ func ListTreeScoped(roots []string, exclude map[string]bool, scope []Scope) ([]E
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
-	return out, nil
+	// a tree that skips hidden files does not hold the scopes under it, so two scopes may list one file
+	return slices.CompactFunc(out, func(a, b Entry) bool { return a.Path == b.Path }), nil
 }
 
 // scopesIn are the scopes that are in root (and the files of root itself), without those another one holds and without those
@@ -306,7 +317,7 @@ func scopesIn(root string, scope []Scope) []Scope {
 	cand := []Scope{{Dir: root}}
 	for _, sc := range scope {
 		if inRoot(sc.Dir) && reachable(sc.Dir) {
-			cand = append(cand, Scope{Dir: filepath.Clean(sc.Dir), Deep: sc.Deep})
+			cand = append(cand, Scope{Dir: filepath.Clean(sc.Dir), Deep: sc.Deep, SkipHidden: sc.SkipHidden})
 		}
 	}
 	var out []Scope
@@ -314,7 +325,7 @@ func scopesIn(root string, scope []Scope) []Scope {
 	for _, c := range cand {
 		held := false
 		for _, o := range cand {
-			if o.Deep && o != c && (c.Dir == o.Dir || strings.HasPrefix(c.Dir, o.Dir+sep)) {
+			if o.Deep && !o.SkipHidden && o != c && (c.Dir == o.Dir || strings.HasPrefix(c.Dir, o.Dir+sep)) {
 				held = true
 			}
 		}

@@ -1,13 +1,12 @@
 package packs
 
 import (
-	"bufio"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/BurntSushi/toml"
 	"go.yaml.in/yaml/v4"
+	"golang.org/x/mod/modfile"
 
 	"github.com/yagihash/rivus/internal/model"
 )
@@ -58,39 +57,38 @@ func (m *Manifest) readGo(d *Deps, dir string, build *GoBuild) {
 		}
 	}
 	m.readGoMod(d, dir, "go.mod")
-	m.Replaced = workReplaced(d, dir)
-	for _, mod := range workModules(d, dir) {
+	work := readWork(d, dir)
+	m.Replaced = workReplaced(work)
+	for _, mod := range workModules(d, dir, work) {
 		m.readGoMod(d, dir, filepath.Join(mod, "go.mod"))
 	}
 }
 
-// workModules lists the directories that dir/go.work `use`s, relative to dir. One that is outside dir is noted, not listed.
-func workModules(d *Deps, dir string) []string {
+// keepVersion takes a version of go.mod or go.work as it is written: only the names are used.
+func keepVersion(_, v string) (string, error) { return v, nil }
+
+// readWork reads dir/go.work as the go command does (nil: there is none, or it cannot be read, which is noted).
+func readWork(d *Deps, dir string) *modfile.WorkFile {
 	b, found := d.readFile(model.LangGo, dir, "go.work")
 	if !found || b == nil {
 		return nil
 	}
+	w, err := modfile.ParseWork("go.work", b, keepVersion)
+	if err != nil {
+		d.unread(model.LangGo, "go.work", reasonInvalid)
+		return nil
+	}
+	return w
+}
+
+// workModules lists the directories that go.work `use`s, relative to dir. One that is outside dir is noted, not listed.
+func workModules(d *Deps, dir string, w *modfile.WorkFile) []string {
+	if w == nil {
+		return nil
+	}
 	var out []string
-	inBlock := false
-	for _, line := range strings.Split(string(b), "\n") {
-		code, _, _ := strings.Cut(line, "//")
-		code = strings.TrimSpace(code)
-		switch {
-		case inBlock && code == ")":
-			inBlock = false
-			continue
-		case !inBlock && code == "use (":
-			inBlock = true
-			continue
-		case !inBlock && strings.HasPrefix(code, "use "):
-			code = strings.TrimSpace(strings.TrimPrefix(code, "use"))
-		case !inBlock:
-			continue
-		}
-		if code == "" {
-			continue
-		}
-		written := strings.Trim(code, `"`)
+	for _, u := range w.Use {
+		written := u.Path
 		p := filepath.Clean(written)
 		if filepath.IsAbs(p) {
 			rel, ok := relInside(dir, p)
@@ -108,33 +106,14 @@ func workModules(d *Deps, dir string) []string {
 	return out
 }
 
-// workReplaced lists the module paths that dir/go.work replaces (`replace m => ...`, `replace m v => ...`, and the block form).
-func workReplaced(d *Deps, dir string) []string {
-	b, found := d.readFile(model.LangGo, dir, "go.work")
-	if !found || b == nil {
+// workReplaced lists the module paths that go.work replaces.
+func workReplaced(w *modfile.WorkFile) []string {
+	if w == nil {
 		return nil
 	}
 	var out []string
-	inBlock := false
-	for _, line := range strings.Split(string(b), "\n") {
-		code, _, _ := strings.Cut(line, "//")
-		code = strings.TrimSpace(code)
-		f := strings.Fields(code)
-		switch {
-		case inBlock && len(f) == 1 && f[0] == ")":
-			inBlock = false
-			continue
-		case !inBlock && len(f) == 2 && f[0] == "replace" && f[1] == "(":
-			inBlock = true
-			continue
-		case !inBlock && len(f) > 1 && f[0] == "replace":
-			f = f[1:]
-		case !inBlock:
-			continue
-		}
-		if len(f) > 0 && !strings.Contains(code, "(") {
-			out = append(out, strings.Trim(f[0], `"`))
-		}
+	for _, r := range w.Replace {
+		out = append(out, r.Old.Path)
 	}
 	return out
 }
@@ -145,27 +124,14 @@ func (m *Manifest) readGoMod(d *Deps, dir, rel string) {
 	if !found || b == nil {
 		return
 	}
-	sc := bufio.NewScanner(strings.NewReader(string(b)))
-	sc.Buffer(nil, 1<<20)
-	inBlock := false
-	for sc.Scan() {
-		code, comment, _ := strings.Cut(strings.TrimSpace(sc.Text()), "//")
-		code = strings.TrimSpace(code)
-		indirect := strings.HasPrefix(strings.TrimSpace(comment), "indirect")
-		switch {
-		case inBlock && code == ")":
-			inBlock = false
-			continue
-		case !inBlock && code == "require (":
-			inBlock = true
-			continue
-		case !inBlock && strings.HasPrefix(code, "require "):
-			code = strings.TrimSpace(strings.TrimPrefix(code, "require"))
-		case !inBlock:
-			continue
-		}
-		if f := strings.Fields(code); len(f) == 2 && !indirect {
-			m.add(&m.Direct, model.LangGo, strings.Trim(f[0], `"`))
+	f, err := modfile.ParseLax(rel, b, keepVersion)
+	if err != nil {
+		d.unread(model.LangGo, filepath.ToSlash(rel), reasonInvalid)
+		return
+	}
+	for _, r := range f.Require {
+		if !r.Indirect {
+			m.add(&m.Direct, model.LangGo, r.Mod.Path)
 		}
 	}
 }
