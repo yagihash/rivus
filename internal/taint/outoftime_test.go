@@ -131,3 +131,33 @@ func TestSecondAnalysisEndsByNotAfter(t *testing.T) {
 	}
 	t.Fatal("no function with a body")
 }
+
+// The second analysis that withResultSeeds starts is given what the first one left of its time: when that is used up, it stops
+// and the first analysis is kept.
+func TestWithResultSeedsSpendsWhatTheFirstAnalysisLeft(t *testing.T) {
+	prog := loadIR(t, testutil.Testdata(), "./cases/inter/...")
+	rules := testutil.Rules(t)
+	e := prog.engine(prog.sites(rules), rules, DefaultOptions())
+	e.Run()
+	for _, f := range prog.sg.Funcs {
+		if len(f.Blocks) == 0 {
+			continue
+		}
+		s := e.newState(f)
+		s.analyze()
+		if s.inDep() || len(s.returnedMade()) == 0 {
+			continue
+		}
+		s.unfilledLeft = append(s.unfilledLeft[:0:0], unfilledRead{})
+		s.limit = time.Time{}
+		if e.withResultSeeds(f, s) == s {
+			t.Fatal("with time left, the second analysis was not taken")
+		}
+		s.limit = time.Now().Add(-time.Second)
+		if e.withResultSeeds(f, s) != s {
+			t.Error("the second analysis was taken although the first left it no time")
+		}
+		return
+	}
+	t.Fatal("no function that returns what it made")
+}

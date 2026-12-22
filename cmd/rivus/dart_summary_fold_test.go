@@ -60,6 +60,9 @@ sinks:
 		Findings []struct {
 			Sink struct{ Func string } `json:"sink"`
 		} `json:"findings"`
+		Stats struct {
+			SummaryElems int `json:"summary_elems"`
+		} `json:"stats"`
 	}
 	if err := json.Unmarshal(out, &r); err != nil {
 		t.Fatal(err)
@@ -75,4 +78,12 @@ sinks:
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("findings from %v, want %v", got, want)
 	}
+	// The findings are the same with and without folding. The extractor writes the types of a function's results, and
+	// without them no summary of the case is folded and it holds more elements than this.
+	if n := r.Stats.SummaryElems; n == 0 || n > foldedSummaryElems {
+		t.Errorf("summary_elems = %d, want 1..%d", n, foldedSummaryElems)
+	}
 }
+
+// foldedSummaryElems is the summary_elems of testdata/dart/cases/summaryfold with every copying function folded.
+const foldedSummaryElems = 19

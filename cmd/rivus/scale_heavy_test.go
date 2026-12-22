@@ -23,7 +23,13 @@ var scaleHeavyFindings = map[string]map[string]int{
 	"dart": {"wide": 12, "wrap": 4, "wrapwide": 4, "bigdep": 4},
 }
 
-func checkScaleHeavy(t *testing.T, dir string, out []byte, want int) {
+// scaleHeavyDartOthers are the findings of the Dart cases that are not true flows of flow.jsonl ("source sink", by line): bigdep's
+// stores the value in another element of a list than the one that is read.
+var scaleHeavyDartOthers = map[string][]string{"bigdep": {"u0000.dart:43 u0000.dart:43"}}
+
+// checkScaleHeavy checks the report of a fixed case. With eachFinding, every finding is also one of the true flows or of others, and
+// no two are of the same lines: with the number, this fixes where each finding is.
+func checkScaleHeavy(t *testing.T, dir string, out []byte, want int, eachFinding bool, others []string) {
 	t.Helper()
 	var rep report.Report
 	if err := json.Unmarshal(out, &rep); err != nil {
@@ -46,6 +52,11 @@ func checkScaleHeavy(t *testing.T, dir string, out []byte, want int) {
 		t.Fatal(err)
 	}
 	flows := 0
+	expected := map[[2]string]bool{}
+	for _, o := range others {
+		src, sink, _ := strings.Cut(o, " ")
+		expected[[2]string{src, sink}] = true
+	}
 	for line := range strings.Lines(string(b)) {
 		var row struct {
 			Flow               bool
@@ -59,12 +70,25 @@ func checkScaleHeavy(t *testing.T, dir string, out []byte, want int) {
 		}
 		flows++
 		src, sink := strings.Split(row.Source, ":"), strings.Split(row.Sink, ":")
-		if !found[[2]string{src[0] + ":" + src[1], sink[0] + ":" + sink[1]}] {
+		pair := [2]string{src[0] + ":" + src[1], sink[0] + ":" + sink[1]}
+		expected[pair] = true
+		if !found[pair] {
 			t.Errorf("the flow %s -> %s is not found", row.Source, row.Sink)
 		}
 	}
 	if flows == 0 {
 		t.Error("flow.jsonl names no flow")
+	}
+	if !eachFinding {
+		return
+	}
+	for pair := range found {
+		if !expected[pair] {
+			t.Errorf("a finding %s -> %s that no flow of the case expects", pair[0], pair[1])
+		}
+	}
+	if len(found) != len(rep.Findings) {
+		t.Errorf("%d findings are at %d pairs of lines", len(rep.Findings), len(found))
 	}
 }
 
@@ -87,7 +111,7 @@ func TestScaleHeavyGo(t *testing.T) {
 			if err != nil {
 				t.Fatalf("analyze: %v", err)
 			}
-			checkScaleHeavy(t, dir, out, want)
+			checkScaleHeavy(t, dir, out, want, false, nil)
 		})
 	}
 }
@@ -142,7 +166,7 @@ func TestScaleHeavyDart(t *testing.T) {
 			if err != nil {
 				t.Fatalf("analyze: %v", err)
 			}
-			checkScaleHeavy(t, dir, out, want)
+			checkScaleHeavy(t, dir, out, want, true, scaleHeavyDartOthers[shape])
 		})
 	}
 }

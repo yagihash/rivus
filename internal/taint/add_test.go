@@ -18,6 +18,8 @@ func TestAddAndItsLookAheadsAgree(t *testing.T) {
 	wide := ParamElem(1, "/a/b")
 	deep := strings.Repeat("/f", DefaultOptions().K+2)
 
+	// the place that the added hop comes from: add and the look-aheads are given the same one
+	src := Loc{Root{str, -1}, "/src"}
 	type scene struct {
 		name  string
 		root  Root
@@ -44,6 +46,18 @@ func TestAddAndItsLookAheadsAgree(t *testing.T) {
 		{"a number below a path is not", Root{num, -1}, "/x", real1, func(s *state, l Loc) {}},
 		{"a path cut at K, the element is there", Root{str, -1}, deep, real1, func(s *state, l Loc) { plainAt(s, l, real1) }},
 		{"a path cut at K, nothing there", Root{str, -1}, deep, real1, func(s *state, l Loc) {}},
+		{"the element came from a hop whose chain has guards", Root{str, -1}, "/x", real1, func(s *state, l Loc) {
+			other := Loc{Root{str, -1}, "/other"}
+			plainAt(s, other, real1)
+			s.cells[other.Root][other.Path][real1].mk().guards = []Guard{{}}
+			plainAt(s, l, real1)
+			s.cells[l.Root][l.Path][real1].from = &ref{other, real1}
+		}},
+		{"the hop that would come has guards up its chain", Root{str, -1}, "/x", real1, func(s *state, l Loc) {
+			plainAt(s, l, real1)
+			plainAt(s, src, real1)
+			s.cells[src.Root][src.Path][real1].mk().guards = []Guard{{}}
+		}},
 		{"a cell that is full widens", Root{str, -1}, "/x", wide, func(s *state, l Loc) {
 			for i := 0; i <= maxCellElems; i++ {
 				plainAt(s, l, ParamElem(i+2, "/p"))
@@ -59,7 +73,7 @@ func TestAddAndItsLookAheadsAgree(t *testing.T) {
 	for _, sc := range scenes {
 		t.Run(sc.name, func(t *testing.T) {
 			l := Loc{sc.root, sc.path}
-			from := ref{Loc{Root{str, -1}, "/src"}, sc.e}
+			from := ref{src, sc.e}
 			fresh := func() *state {
 				s := &state{eng: &Engine{opts: DefaultOptions()}, cells: map[Root]map[string]Set{}, guarded: true}
 				sc.setup(s, l)
@@ -67,7 +81,7 @@ func TestAddAndItsLookAheadsAgree(t *testing.T) {
 			}
 			// what add leaves: the flags it sets, and whether it puts anything
 			a := fresh()
-			a.add(l, sc.e, &why{})
+			a.add(l, sc.e, &why{from: &from})
 
 			// addsNothing records the cut and the widening itself, for what it leaves to add: then the
 			// state is what add would have left
@@ -75,11 +89,11 @@ func TestAddAndItsLookAheadsAgree(t *testing.T) {
 			adds, changed := s.adds, s.changed
 			nothing := s.addsNothing([]Loc{l}, sc.e, from, true, true)
 			exists := s.plainExists(l, sc.e, from, true)
-			if nothing && (a.adds != adds || a.changed != changed || a.truncated != s.truncated || a.widened != s.widened) {
-				t.Errorf("addsNothing says nothing to add, but add changed the state (adds %v, flags %v %v against %v %v)", a.adds != adds, a.truncated, a.widened, s.truncated, s.widened)
+			if nothing && (a.adds != adds || a.changed != changed || a.truncated != s.truncated || a.widened != s.widened || a.guardEpoch != s.guardEpoch) {
+				t.Errorf("addsNothing says nothing to add, but add changed the state (adds %v, flags %v %v against %v %v, guards %v)", a.adds != adds, a.truncated, a.widened, s.truncated, s.widened, a.guardEpoch != s.guardEpoch)
 			}
-			if exists && a.adds != adds {
-				t.Errorf("plainExists says the element is there, but add put it")
+			if exists && (a.adds != adds || a.guardEpoch != s.guardEpoch) {
+				t.Errorf("plainExists says the element is there, but add put it or changed its guards")
 			}
 			// the numeric root is the one place where add has something to say that puts nothing
 			if sc.root.V == num && sc.path == "" && (nothing != true || exists) {

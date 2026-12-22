@@ -57,3 +57,37 @@ func BareReadsTheValue() {
 	var e lib.PartErr
 	lib.Sink(msg(e)) // @sink(none)
 }
+
+// A field step lies between the part and the bare read: the helpers read e.inner, not e itself.
+type box struct{ inner lib.PartErr }
+
+func boxed() *box {
+	b := &box{}
+	lib.SetPart(&b.inner, lib.Source()) // @source(boxed)
+	return b
+}
+
+func boxMsg(e *box) string { return e.inner.Msg() }
+
+func boxWhole(e *box) string { return e.inner.Whole() }
+
+func BareThroughField() {
+	lib.Sink(boxMsg(boxed())) // @sink(none)
+}
+
+func PlainThroughField() {
+	lib.Sink(boxWhole(boxed())) // @sink(boxed)
+}
+
+func boxTwice(e *box) string { return boxMsg(e) }
+
+func BareThroughFieldAndTwoHelpers() {
+	lib.Sink(boxTwice(boxed())) // @sink(none)
+}
+
+// The helper that reads the field hands the box's inner value on, and another one reads it bare.
+func innerOf(e *box) lib.PartErr { return e.inner }
+
+func BareAfterFieldHelper() {
+	lib.Sink(msg(innerOf(boxed()))) // @sink(none)
+}
