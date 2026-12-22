@@ -23,6 +23,12 @@ A pack holds the model of one library (sources, sinks, propagators and so on) in
 
 What to add: libraries that many projects depend on, such as widely used general web frameworks and database drivers. Do not add a pack each time you try real code. A library or an entry point of that project alone goes in `.rivus/rules/`.
 
+The bundled packs, by name:
+
+- Go: echo, gcp, gin, go-github, grpc, sqlx, storage, validator, validator-v9
+- Dart: dart_frog, dio, gcp, github, googleapis_auth, grpc, protobuf, shelf, shelf_router, sqflite, sql
+- Rust: actix-web, axum, google-cloud-storage, grpc, octocrab, web
+
 How to use:
 
 - Automatic: when the program read uses a library, its pack comes in. Using means that the project's code, or the code of a dependency whose body was read, calls a function of that library, holds its type, or (for a driver imported with a blank import) the function is in the program. An indirect dependency (a template engine or an SQL driver through a framework) also comes in if the framework's body was read. The same for go.work and a go.mod in a lower directory. The manifest (go.mod, pubspec.yaml, Cargo.toml) is not looked at. The pack of a library that is only declared and not used does not come in (it would match nothing). With the settings that do not read the bodies of dependencies (`-no-deps`, `-dep-depth`, `-body-replaced`), a call inside a body that was not read cannot be seen, so the pack of a library beyond it does not come in. The version comes from the go build, pubspec.lock and Cargo.lock (it does not go to the network). No flag is needed.
