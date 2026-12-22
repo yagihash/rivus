@@ -14,7 +14,7 @@ import (
 
 // The fixed cases of the heavy shapes (testdata/scale-heavy) are small inputs of `harness gen-scale` of rivus-bench, made ready for
 // rivus as scripts/scalecmp makes them: wide (wide/n12-rk), wrap (wrap/n12), wrapwide (wrap/n12-wide), bigdep (bigdep/n12) and
-// recvswap (recvswap/n12) of its perf/ (ctxscc has its own test, scale_heavy_ctxscc_test.go). flow.jsonl names the flows that are true. Each flow of the lane of strings (the one that needs no -numeric-taint) must be found,
+// recvswap (recvswap/n12) of its perf/ (ctxscc and treewalk are in scale_heavy_counted_test.go). flow.jsonl names the flows that are true. Each flow of the lane of strings (the one that needs no -numeric-taint) must be found,
 // so that a number measured on the same shape at a bigger size is a number of a shape that is analysed right. The number of findings is
 // fixed too: rivus reports more than the true flows (Go mixes the handlers that one wrapper takes as a function value), and a change
 // of that number is a change of what rivus finds. In recvswap most findings are not true flows: a write through the rebound receiver is
