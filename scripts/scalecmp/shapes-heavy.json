@@ -1,10 +1,7 @@
 {
  "defaults": {
   "steps": 4,
-  "fixed": {
-   "funcs": 1,
-   "pkgs": 1
-  },
+  "param": "n",
   "record": [
    "functions",
    "passes",
@@ -17,228 +14,236 @@
    "largest_scc"
   ],
   "gate": [],
-  "max_ratio": 4.0
+  "max_ratio": 4.0,
+  "gen": "rivus-bench",
+  "lang": "go"
  },
  "shapes": [
   {
-   "name": "widemodel-wcallers",
-   "gen_shapes": "widemodel",
-   "param": "wcallers",
+   "name": "wide-n",
+   "gen_shapes": "wide",
+   "param": "n",
    "base": 10,
    "fixed": {
-    "wfields": 8,
-    "wdepth": 3,
-    "wchain": 0,
-    "wcopy": 0,
-    "wvalued": 1
+    "fields": 8,
+    "nest": 2,
+    "hops": 4
    }
   },
   {
-   "name": "widemodel-wfields",
-   "gen_shapes": "widemodel",
-   "param": "wfields",
+   "name": "wide-fields",
+   "gen_shapes": "wide",
+   "param": "fields",
    "base": 4,
    "fixed": {
-    "wdepth": 3,
-    "wcallers": 10,
-    "wchain": 0,
-    "wcopy": 0,
-    "wvalued": 1
+    "n": 10,
+    "nest": 2,
+    "hops": 4
    }
   },
   {
-   "name": "widemodel-wdepth",
-   "gen_shapes": "widemodel",
-   "param": "wdepth",
+   "name": "wide-nest",
+   "gen_shapes": "wide",
+   "param": "nest",
+   "base": 1,
+   "fixed": {
+    "n": 10,
+    "fields": 8,
+    "hops": 4
+   }
+  },
+  {
+   "name": "wide-hops",
+   "gen_shapes": "wide",
+   "param": "hops",
    "base": 2,
    "fixed": {
-    "wfields": 8,
-    "wcallers": 10,
-    "wchain": 0,
-    "wcopy": 0,
-    "wvalued": 1
+    "n": 10,
+    "fields": 8,
+    "nest": 2
    }
   },
   {
-   "name": "wrapchain-wstages",
-   "gen_shapes": "wrapchain",
-   "param": "wstages",
-   "base": 2,
+   "name": "wide-rebuild",
+   "gen_shapes": "wide",
+   "param": "rebuild",
+   "base": 1,
    "fixed": {
-    "whandlers": 10
+    "n": 10,
+    "fields": 8,
+    "nest": 2,
+    "hops": 4,
+    "filled": 2
    }
   },
   {
-   "name": "wrapchain-whandlers",
-   "gen_shapes": "wrapchain",
-   "param": "whandlers",
+   "name": "wide-filled",
+   "gen_shapes": "wide",
+   "param": "filled",
+   "base": 1,
+   "fixed": {
+    "n": 10,
+    "fields": 32,
+    "nest": 2,
+    "hops": 4
+   }
+  },
+  {
+   "name": "wide-copy-fields",
+   "gen_shapes": "wide",
+   "param": "fields",
+   "base": 4,
+   "fixed": {
+    "n": 10,
+    "nest": 2,
+    "hops": 4,
+    "rebuild": 2,
+    "filled": 3
+   }
+  },
+  {
+   "name": "wrap-n",
+   "gen_shapes": "wrap",
+   "param": "n",
    "base": 10,
    "fixed": {
-    "wstages": 4
+    "levels": 4
    }
   },
   {
-   "name": "stackedwide-shandlers",
-   "gen_shapes": "stackedwide",
-   "param": "shandlers",
+   "name": "wrap-levels",
+   "gen_shapes": "wrap",
+   "param": "levels",
+   "base": 2,
+   "fixed": {
+    "n": 10
+   }
+  },
+  {
+   "name": "wrapwide-n",
+   "gen_shapes": "wrap",
+   "param": "n",
    "base": 10,
    "fixed": {
-    "wfields": 8,
-    "wdepth": 3,
-    "wstages": 4,
-    "wchain": 0,
-    "wcopy": 0,
-    "wvalued": 1
+    "levels": 4,
+    "fields": 8,
+    "nest": 2,
+    "hops": 4,
+    "wrap-arg": "wide"
    }
   },
   {
-   "name": "stackedwide-wstages",
-   "gen_shapes": "stackedwide",
-   "param": "wstages",
+   "name": "wrapwide-levels",
+   "gen_shapes": "wrap",
+   "param": "levels",
    "base": 2,
    "fixed": {
-    "wfields": 8,
-    "wdepth": 3,
-    "shandlers": 10,
-    "wchain": 0,
-    "wcopy": 0,
-    "wvalued": 1
+    "n": 10,
+    "fields": 8,
+    "nest": 2,
+    "hops": 4,
+    "wrap-arg": "wide"
    }
   },
   {
-   "name": "stackedwide-wfields",
-   "gen_shapes": "stackedwide",
-   "param": "wfields",
+   "name": "wrapwide-fields",
+   "gen_shapes": "wrap",
+   "param": "fields",
    "base": 4,
    "fixed": {
-    "wdepth": 3,
-    "wstages": 4,
-    "shandlers": 10,
-    "wchain": 0,
-    "wcopy": 0,
-    "wvalued": 1
+    "n": 10,
+    "levels": 4,
+    "nest": 2,
+    "hops": 4,
+    "wrap-arg": "wide"
    }
   },
   {
-   "name": "stackedwide-wdepth",
-   "gen_shapes": "stackedwide",
-   "param": "wdepth",
+   "name": "wrapwide-nest",
+   "gen_shapes": "wrap",
+   "param": "nest",
+   "base": 1,
+   "fixed": {
+    "n": 10,
+    "levels": 4,
+    "fields": 8,
+    "hops": 4,
+    "wrap-arg": "wide"
+   }
+  },
+  {
+   "name": "wrapwide-hops",
+   "gen_shapes": "wrap",
+   "param": "hops",
    "base": 2,
    "fixed": {
-    "wfields": 8,
-    "wstages": 4,
-    "shandlers": 10,
-    "wchain": 0,
-    "wcopy": 0,
-    "wvalued": 1
+    "n": 10,
+    "levels": 4,
+    "fields": 8,
+    "nest": 2,
+    "wrap-arg": "wide"
    }
   },
   {
-   "name": "widemodel-wcopy",
-   "gen_shapes": "widemodel",
-   "param": "wcopy",
-   "base": 2,
+   "name": "wrapwide-rebuild",
+   "gen_shapes": "wrap",
+   "param": "rebuild",
+   "base": 1,
    "fixed": {
-    "wfields": 8,
-    "wdepth": 3,
-    "wcallers": 10,
-    "wchain": 16,
-    "wvalued": 2
+    "n": 10,
+    "levels": 4,
+    "fields": 8,
+    "nest": 2,
+    "hops": 4,
+    "wrap-arg": "wide",
+    "filled": 2
    }
   },
   {
-   "name": "widemodel-wchain",
-   "gen_shapes": "widemodel",
-   "param": "wchain",
-   "base": 2,
+   "name": "wrapwide-filled",
+   "gen_shapes": "wrap",
+   "param": "filled",
+   "base": 1,
    "fixed": {
-    "wfields": 8,
-    "wdepth": 3,
-    "wcallers": 10,
-    "wcopy": 1,
-    "wvalued": 2
+    "n": 10,
+    "levels": 4,
+    "fields": 32,
+    "nest": 2,
+    "hops": 4,
+    "wrap-arg": "wide"
    }
   },
   {
-   "name": "widemodel-wvalued",
-   "gen_shapes": "widemodel",
-   "param": "wvalued",
-   "base": 2,
-   "fixed": {
-    "wfields": 32,
-    "wdepth": 3,
-    "wcallers": 10,
-    "wchain": 3,
-    "wcopy": 2
-   }
-  },
-  {
-   "name": "widemodel-copy-wfields",
-   "gen_shapes": "widemodel",
-   "param": "wfields",
+   "name": "wrapwide-copy-fields",
+   "gen_shapes": "wrap",
+   "param": "fields",
    "base": 4,
    "fixed": {
-    "wdepth": 3,
-    "wcallers": 10,
-    "wchain": 3,
-    "wcopy": 2,
-    "wvalued": 2
+    "n": 10,
+    "levels": 4,
+    "nest": 2,
+    "hops": 4,
+    "wrap-arg": "wide",
+    "rebuild": 2,
+    "filled": 3
    }
   },
   {
-   "name": "stackedwide-wcopy",
-   "gen_shapes": "stackedwide",
-   "param": "wcopy",
-   "base": 2,
+   "name": "bigdep-n",
+   "gen_shapes": "bigdep",
+   "param": "n",
+   "base": 100,
    "fixed": {
-    "wfields": 8,
-    "wdepth": 3,
-    "wstages": 4,
-    "shandlers": 10,
-    "wchain": 16,
-    "wvalued": 2
+    "api": 8
    }
   },
   {
-   "name": "stackedwide-wchain",
-   "gen_shapes": "stackedwide",
-   "param": "wchain",
-   "base": 2,
-   "fixed": {
-    "wfields": 8,
-    "wdepth": 3,
-    "wstages": 4,
-    "shandlers": 10,
-    "wcopy": 1,
-    "wvalued": 2
-   }
-  },
-  {
-   "name": "stackedwide-wvalued",
-   "gen_shapes": "stackedwide",
-   "param": "wvalued",
-   "base": 2,
-   "fixed": {
-    "wfields": 32,
-    "wdepth": 3,
-    "wstages": 4,
-    "shandlers": 10,
-    "wchain": 3,
-    "wcopy": 2
-   }
-  },
-  {
-   "name": "stackedwide-copy-wfields",
-   "gen_shapes": "stackedwide",
-   "param": "wfields",
+   "name": "bigdep-api",
+   "gen_shapes": "bigdep",
+   "param": "api",
    "base": 4,
    "fixed": {
-    "wdepth": 3,
-    "wstages": 4,
-    "shandlers": 10,
-    "wchain": 3,
-    "wcopy": 2,
-    "wvalued": 2
+    "n": 200
    }
   }
  ]

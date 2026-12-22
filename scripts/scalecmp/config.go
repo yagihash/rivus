@@ -6,29 +6,47 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strconv"
+	"strings"
 )
 
 // Shape is one row of the configuration: a shape of goscalegen and the parameter that makes it bigger.
 // A field left out takes the value of "defaults".
 type Shape struct {
 	Name string `json:"name"`
-	// Gen is the generator of the input: "goscalegen" (the default; internal/testutil/goscalegen, Go only), "dartscalegen"
-	// (internal/testutil/dartscalegen, Dart only; it writes the whole package, so nothing is prepared after it) or "rivus-bench" (the
+	// Gen is the generator of the input: "goscalegen" (the default; internal/testutil/goscalegen, Go only) or "rivus-bench" (the
 	// `harness gen-scale` of rivus-bench, at the commit of scripts/bench/rivus-bench.version). Lang is the language of the input:
 	// "go" (the default), "dart" or "rust". It is the language rivus is run with, too.
-	Gen       string         `json:"gen"`
-	Lang      string         `json:"lang"`
-	GenShapes string         `json:"gen_shapes"` // -shapes of goscalegen, -shape of gen-scale
-	Param     string         `json:"param"`      // the flag of the generator that grows (without the dash; "n" for gen-scale)
-	Base      int            `json:"base"`       // N
-	Steps     int            `json:"steps"`      // sizes: N, 2N, ... (2^(steps-1))N
-	Fixed     map[string]int `json:"fixed"`      // the other flags of goscalegen; the ones of the shape win
-	Record    []string       `json:"record"`     // the work counts written down (the gated ones are always written)
-	Gate      []string       `json:"gate"`       // the work counts whose ratio must not pass max_ratio
-	MaxRatio  float64        `json:"max_ratio"`  // the limit of the ratio of a doubling
+	Gen       string               `json:"gen"`
+	Lang      string               `json:"lang"`
+	GenShapes string               `json:"gen_shapes"` // -shapes of goscalegen, -shape of gen-scale
+	Param     string               `json:"param"`      // the flag of the generator that grows (without the dash)
+	Base      int                  `json:"base"`       // N
+	Steps     int                  `json:"steps"`      // sizes: N, 2N, ... (2^(steps-1))N
+	Fixed     map[string]flagValue `json:"fixed"`      // the other flags of the generator; the ones of the shape win
+	Record    []string             `json:"record"`     // the work counts written down (the gated ones are always written)
+	Gate      []string             `json:"gate"`       // the work counts whose ratio must not pass max_ratio
+	MaxRatio  float64              `json:"max_ratio"`  // the limit of the ratio of a doubling
 	// Limits is the limit of single gated counts of this shape, where the shape grows in its own way (see doc.go): a count
 	// that is not in it has max_ratio. Only the shape's own, never the defaults'.
 	Limits map[string]float64 `json:"limits"`
+}
+
+// flagValue is the value of a fixed flag of a generator: an integer or a string (-wrap-arg of gen-scale) in the JSON.
+type flagValue string
+
+func (v *flagValue) UnmarshalJSON(b []byte) error {
+	var n int
+	if err := json.Unmarshal(b, &n); err == nil {
+		*v = flagValue(strconv.Itoa(n))
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil || s == "" || strings.HasPrefix(s, "-") {
+		return fmt.Errorf("a fixed flag must be an integer or a word, not %s", b)
+	}
+	*v = flagValue(s)
+	return nil
 }
 
 // Config is the file of the shapes.
@@ -84,7 +102,7 @@ func (c *Config) resolve() error {
 		if s.Record == nil {
 			s.Record = d.Record
 		}
-		fixed := map[string]int{}
+		fixed := map[string]flagValue{}
 		for k, v := range d.Fixed {
 			fixed[k] = v
 		}
@@ -97,14 +115,12 @@ func (c *Config) resolve() error {
 			return fmt.Errorf("shape %d: no name", i)
 		case seen[s.Name]:
 			return fmt.Errorf("shape %s: twice", s.Name)
-		case s.Gen != genGoscalegen && s.Gen != genBench && s.Gen != genDartscalegen:
-			return fmt.Errorf("shape %s: gen must be %s, %s or %s, not %q", s.Name, genGoscalegen, genBench, genDartscalegen, s.Gen)
+		case s.Gen != genGoscalegen && s.Gen != genBench:
+			return fmt.Errorf("shape %s: gen must be %s or %s, not %q", s.Name, genGoscalegen, genBench, s.Gen)
 		case s.Lang != "go" && s.Lang != "dart" && s.Lang != "rust":
 			return fmt.Errorf("shape %s: lang must be go, dart or rust, not %q", s.Name, s.Lang)
 		case s.Gen == genGoscalegen && s.Lang != "go":
 			return fmt.Errorf("shape %s: goscalegen makes Go only; use gen %s for %s", s.Name, genBench, s.Lang)
-		case s.Gen == genDartscalegen && s.Lang != "dart":
-			return fmt.Errorf("shape %s: dartscalegen makes Dart only", s.Name)
 		case s.GenShapes == "" || s.Param == "":
 			return fmt.Errorf("shape %s: gen_shapes and param are needed", s.Name)
 		case s.Base <= 0:
@@ -149,9 +165,8 @@ func (s *Shape) sizes() []int {
 }
 
 const (
-	genGoscalegen   = "goscalegen"
-	genBench        = "rivus-bench"
-	genDartscalegen = "dartscalegen"
+	genGoscalegen = "goscalegen"
+	genBench      = "rivus-bench"
 )
 
 func firstOf(vs ...string) string {
@@ -175,7 +190,7 @@ func (s *Shape) genArgs(out string, n int) []string {
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		args = append(args, "-"+k, fmt.Sprint(s.Fixed[k]))
+		args = append(args, "-"+k, string(s.Fixed[k]))
 	}
 	return args
 }

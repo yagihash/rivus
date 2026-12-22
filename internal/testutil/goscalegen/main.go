@@ -43,15 +43,6 @@ type Params struct {
 	Depth     int             // levels of the nested struct (shape deepstruct)
 	Calls     int             // functions in the chain of calls (shape callchain)
 	Quad      int             // callers and leaves, N*N call edges (shape quadratic)
-	WFields   int             // fields of each type of the wide model object (shapes widemodel, stackedwide)
-	WDepth    int             // levels of nesting of the wide model object (shapes widemodel, stackedwide)
-	WCallers  int             // callers of the function that passes the wide object on (shape widemodel)
-	WStages   int             // wrappers laid over one another (shapes wrapchain, stackedwide)
-	WHandlers int             // handlers behind the wrappers (shape wrapchain)
-	SHandlers int             // handlers behind the wrappers of the wide request (shape stackedwide)
-	WChain    int             // functions in the chain that passes the wide object on (shapes widemodel, stackedwide)
-	WCopy     int             // the first functions of that chain that rebuild the object field by field (shapes widemodel, stackedwide)
-	WValued   int             // fields of the first and the last level that hold the source (shapes widemodel, stackedwide)
 	Shapes    map[string]bool // types stderr widen scc chain dyn glob giant selfcopy middleware stagefield
 }
 
@@ -1069,7 +1060,6 @@ func main() {
 	flag.IntVar(&p.OutFields, "fields", p.OutFields, "fields of the output type of each operation (stagefield)")
 	flag.IntVar(&p.Copies, "copies", p.Copies, "copies of the save-and-restore shape (selfcopy)")
 	registerScaleFlags(&p)
-	registerHeavyFlags(&p)
 	flag.Parse()
 	if *out == "" {
 		fmt.Fprintln(os.Stderr, "gen: -out is required")
@@ -1100,10 +1090,6 @@ func main() {
 		os.Exit(2)
 	}
 	checkScaleSizes(&p)
-	if msg := heavySizeError(&p); msg != "" {
-		fmt.Fprintln(os.Stderr, "gen:", msg)
-		os.Exit(2)
-	}
 	files, err := Generate(p)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gen:", err)

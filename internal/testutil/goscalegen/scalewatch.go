@@ -31,14 +31,14 @@ type scaleShape struct {
 	help string
 }
 
-var scaleShapes = append([]scaleShape{
+var scaleShapes = []scaleShape{
 	{"closures", "clos", (*gen).shapeClosures, func(p *Params) *int { return &p.Closures }, "closures", "closures passed to one helper (closures)"},
 	{"deepstruct", "deep", (*gen).shapeDeepStruct, func(p *Params) *int { return &p.Depth }, "depth", "levels of the nested struct (deepstruct)"},
 	{"callchain", "cchain", (*gen).shapeCallChain, func(p *Params) *int { return &p.Calls }, "calls", "functions in the chain of calls (callchain)"},
 	{"quadratic", "quad", (*gen).shapeQuadratic, func(p *Params) *int { return &p.Quad }, "quad", "callers, each calling all N leaves: N*N call edges (quadratic)"},
 	{"visitor", "vis", (*gen).shapeVisitor, func(p *Params) *int { return &p.Walkers }, "walkers", "members of each kind in the group that passes closures to one helper (visitor)"},
 	{"visitorsrc", "vsrc", (*gen).shapeVisitorSrc, func(p *Params) *int { return &p.VisSrcs }, "srcwalkers", "members of each kind in the visitor group that reads through an interface whose implementation writes a global (visitorsrc)"},
-}, heavyScaleShapes...)
+}
 
 func init() {
 	for _, s := range scaleShapes {
@@ -58,7 +58,6 @@ func scaleShapeByName(name string) (scaleShape, bool) {
 // defaultScaleSizes sets the sizes of the shapes of the watch (a size for a quick run).
 func defaultScaleSizes(p *Params) {
 	p.Closures, p.Depth, p.Calls, p.Quad, p.Walkers, p.VisSrcs = 50, 20, 100, 20, 16, 8
-	defaultHeavySizes(p)
 }
 
 func registerScaleFlags(p *Params) {

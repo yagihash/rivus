@@ -5,46 +5,101 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// The fixed cases of the heavy shapes (testdata/scale-heavy; internal/testutil/goscalegen and dartscalegen write them, at
-// any size, for the scale watch: scripts/scalecmp/shapes-heavy*.json). At this size they are small: what is checked is that the
-// flow is found where the value really is, and only there, so that a number measured on the same shape at a bigger size is a number of
-// a shape that is analysed right. Half of the handlers of the two shapes with wrappers send the request to a sink, and the other half do not;
-// every caller of the wide object reads one field that holds the source and one that does not.
-var scaleHeavyFindings = map[string]int{"widemodel": 10, "wrapchain": 5, "stackedwide": 5}
+// The fixed cases of the heavy shapes (testdata/scale-heavy) are small inputs of `harness gen-scale` of rivus-bench, made ready for
+// rivus as scripts/scalecmp makes them: wide (wide/n12-rk), wrap (wrap/n12), wrapwide (wrap/n12-wide) and bigdep (bigdep/n12) of its
+// perf/. flow.jsonl names the flows that are true. Each flow of the lane of strings (the one that needs no -numeric-taint) must be found,
+// so that a number measured on the same shape at a bigger size is a number of a shape that is analysed right. The number of findings is
+// fixed too: rivus reports more than the true flows (Go mixes the handlers that one wrapper takes as a function value), and a change
+// of that number is a change of what rivus finds.
+var scaleHeavyFindings = map[string]map[string]int{
+	"go":   {"wide": 18, "wrap": 96, "wrapwide": 27, "bigdep": 4},
+	"dart": {"wide": 12, "wrap": 4, "wrapwide": 4, "bigdep": 4},
+}
+
+func checkScaleHeavy(t *testing.T, dir string, out []byte, want int) {
+	t.Helper()
+	var rep report.Report
+	if err := json.Unmarshal(out, &rep); err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.LoadErrors) != 0 {
+		t.Fatalf("load errors: %v", rep.LoadErrors)
+	}
+	if len(rep.Findings) != want {
+		t.Errorf("%d findings, want %d", len(rep.Findings), want)
+	}
+	// "u0000.go:4" of a position; flow.jsonl has "u0000.go:4:7"
+	at := func(file string, line int) string { return filepath.Base(file) + ":" + strconv.Itoa(line) }
+	found := map[[2]string]bool{}
+	for _, f := range rep.Findings {
+		found[[2]string{at(f.Source.Position.File, f.Source.Position.Line), at(f.Sink.Position.File, f.Sink.Position.Line)}] = true
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "flow.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	flows := 0
+	for line := range strings.Lines(string(b)) {
+		var row struct {
+			Flow               bool
+			Type, Source, Sink string
+		}
+		if err := json.Unmarshal([]byte(line), &row); err != nil {
+			t.Fatal(err)
+		}
+		if !row.Flow || row.Type != "string" {
+			continue
+		}
+		flows++
+		src, sink := strings.Split(row.Source, ":"), strings.Split(row.Sink, ":")
+		if !found[[2]string{src[0] + ":" + src[1], sink[0] + ":" + sink[1]}] {
+			t.Errorf("the flow %s -> %s is not found", row.Source, row.Sink)
+		}
+	}
+	if flows == 0 {
+		t.Error("flow.jsonl names no flow")
+	}
+}
 
 func TestScaleHeavyGo(t *testing.T) {
-	for shape, want := range scaleHeavyFindings {
+	for shape, want := range scaleHeavyFindings["go"] {
 		t.Run(shape, func(t *testing.T) {
 			t.Parallel()
 			dir, err := filepath.Abs(filepath.Join("..", "..", "testdata", "scale-heavy", "go", shape))
 			if err != nil {
 				t.Fatal(err)
 			}
-			cmd := exec.Command(binary, "analyze", "-workers", "1", "-no-deps", "-lang", "go", "-rules", "rules.yaml", "./...")
+			deps := []string{"-no-deps"}
+			if shape == "bigdep" { // the library of the shape is a second module
+				deps = []string{"-dep-dir", "biglib"}
+			}
+			args := append(append([]string{"analyze", "-workers", "1", "-lang", "go", "-rules", "rules.yaml"}, deps...), "./...")
+			cmd := exec.Command(binary, args...)
 			cmd.Dir = dir
 			out, err := cmd.Output()
 			if err != nil {
 				t.Fatalf("analyze: %v", err)
 			}
-			var rep report.Report
-			if err := json.Unmarshal(out, &rep); err != nil {
-				t.Fatal(err)
-			}
-			if len(rep.Findings) != want {
-				t.Errorf("%d findings, want %d", len(rep.Findings), want)
-			}
-			checkCuratedReport(t, dir, out, ".go")
+			checkScaleHeavy(t, dir, out, want)
 		})
 	}
 }
 
-// packageConfig is what `dart pub get` writes for the package of the fixed cases (it has no dependency); .dart_tool/ is not in git.
-const scaleHeavyPackageConfig = `{"configVersion": 2, "packages": [{"name": "scalegen", "rootUri": "../", "packageUri": "lib/", "languageVersion": "3.0"}]}` + "\n"
+// scaleHeavyPackageConfig is what `dart pub get` writes for the package of a fixed case; .dart_tool/ is not in git.
+func scaleHeavyPackageConfig(dir string) string {
+	packages := `{"name": "scalegen", "rootUri": "../", "packageUri": "lib/", "languageVersion": "3.0"}`
+	if _, err := os.Stat(filepath.Join(dir, "biglib")); err == nil {
+		packages += `, {"name": "biglib", "rootUri": "../biglib", "packageUri": "lib/", "languageVersion": "3.0"}`
+	}
+	return `{"configVersion": 2, "packages": [` + packages + `]}` + "\n"
+}
 
 func TestScaleHeavyDart(t *testing.T) {
 	// RIVUS_DART is the dart command of CI; an extractor in RIVUS_DART_EXTRACTOR (or rivus-dart in PATH) is used as it is.
@@ -61,7 +116,7 @@ func TestScaleHeavyDart(t *testing.T) {
 			skipOrFail(t, "RIVUS_DART")
 		}
 	}
-	for shape, want := range scaleHeavyFindings {
+	for shape, want := range scaleHeavyFindings["dart"] {
 		t.Run(shape, func(t *testing.T) {
 			t.Parallel()
 			src, err := filepath.Abs(filepath.Join("..", "..", "testdata", "scale-heavy", "dart", shape))
@@ -75,7 +130,7 @@ func TestScaleHeavyDart(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(dir, ".dart_tool"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(dir, ".dart_tool", "package_config.json"), []byte(scaleHeavyPackageConfig), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, ".dart_tool", "package_config.json"), []byte(scaleHeavyPackageConfig(dir)), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			cmd := exec.Command(binary, "analyze", "-workers", "1", "-no-deps", "-lang", "dart", "-rules", "rules.yaml", "./...")
@@ -87,13 +142,7 @@ func TestScaleHeavyDart(t *testing.T) {
 			if err != nil {
 				t.Fatalf("analyze: %v", err)
 			}
-			var rep report.Report
-			if err := json.Unmarshal(out, &rep); err != nil {
-				t.Fatal(err)
-			}
-			if len(rep.Findings) != want {
-				t.Errorf("%d findings, want %d", len(rep.Findings), want)
-			}
+			checkScaleHeavy(t, dir, out, want)
 		})
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -13,7 +14,6 @@ import (
 // rivus-bench, which reads its own truth/ directory) when a shape uses it.
 type tools struct {
 	goscalegen string
-	dartgen    string
 	harness    string
 	benchDir   string
 }
@@ -26,12 +26,17 @@ var dartRivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "d
 // needs its own environment (a pinned nightly on PATH, RIVUS_UNSAFE_HOST_EXEC=1 for this trusted input, and so on; see doc.go), which scalecmp passes on as it is.
 var rustRivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "rust", "-detail", "summary", "-rules", "rules.yaml", "./..."}
 
+// The bigdep shape of gen-scale puts its library in biglib/, a second module for Go: it is what the shape grows, so it is read
+// (-dep-dir biglib in place of -no-deps). The Dart extractor reads a path package with -no-deps, so Dart keeps its arguments.
 func (s *Shape) rivusArgs() []string {
-	if s.Lang == "dart" {
+	switch {
+	case s.Lang == "dart":
 		return dartRivusArgs
-	}
-	if s.Lang == "rust" {
+	case s.Lang == "rust":
 		return rustRivusArgs
+	case s.Gen == genBench && s.GenShapes == "bigdep":
+		i := slices.Index(rivusArgs, "-no-deps")
+		return slices.Concat(rivusArgs[:i], []string{"-dep-dir", "biglib"}, rivusArgs[i+1:])
 	}
 	return rivusArgs
 }
@@ -48,12 +53,6 @@ func needsBench(shapes []Shape) bool {
 
 // generate writes the input of the shape at size n into dir, and makes it ready for rivus.
 func (t *tools) generate(ctx context.Context, s *Shape, dir string, n int) error {
-	if s.Gen == genDartscalegen {
-		if _, err := command(ctx, "", t.dartgen, s.genArgs(dir, n)...); err != nil {
-			return fmt.Errorf("dartscalegen: %w", err)
-		}
-		return nil
-	}
 	if s.Gen != genBench {
 		if _, err := command(ctx, "", t.goscalegen, s.genArgs(dir, n)...); err != nil {
 			return fmt.Errorf("goscalegen: %w", err)
@@ -64,12 +63,40 @@ func (t *tools) generate(ctx context.Context, s *Shape, dir string, n int) error
 		return fmt.Errorf("rivus-bench gen-scale: %w", err)
 	}
 	switch s.Lang {
+	case "go":
+		return prepareGo(dir)
 	case "dart":
 		return prepareDart(dir)
 	case "rust":
 		return prepareRust(ctx, dir)
 	}
 	return nil
+}
+
+// goRules: the source and the sink of the harness of rivus-bench (bench.go), as in dartRules.
+const goRules = `ruleset: rivus/scalecmp-go@1
+
+sources:
+  - symbol: scalebench.source
+    labels: [bench]
+  - symbol: scalebench.sourceString
+    labels: [bench]
+
+sinks:
+  - symbol: scalebench.sink
+    args: [1]
+    category: bench
+  - symbol: scalebench.sinkString
+    args: [1]
+    category: bench
+`
+
+// prepareGo adds the rules to the directory of gen-scale, which is a module as it is.
+func prepareGo(dir string) error {
+	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err != nil {
+		return fmt.Errorf("gen-scale made no go.mod: %w", err)
+	}
+	return os.WriteFile(filepath.Join(dir, "rules.yaml"), []byte(goRules), 0o644)
 }
 
 // dartRules: the source and the sink of the harness of rivus-bench (bench.dart): source(k) and sourceString(k), sink(j, v) and sinkString(j, v)
@@ -93,7 +120,7 @@ sinks:
 
 // prepareDart makes the directory of gen-scale a Dart package named scalegen: the files go to lib/, so that their functions are
 // package:scalegen/<file>#<name> (a file outside lib/ is named by its absolute path, which no rule can name). package_config.json is written
-// here, not by `dart pub get`: the package has no dependency, and the Dart SDK is not run for it.
+// here, not by `dart pub get`, and the Dart SDK is not run for it: the only dependency there can be is the path package biglib/ (bigdep).
 func prepareDart(dir string) error {
 	files, err := filepath.Glob(filepath.Join(dir, "*.dart"))
 	if err != nil || len(files) == 0 {
@@ -107,10 +134,16 @@ func prepareDart(dir string) error {
 			return err
 		}
 	}
+	pubspec := "name: scalegen\nenvironment:\n  sdk: ^3.0.0\n"
+	packages := `{"name": "scalegen", "rootUri": "../", "packageUri": "lib/", "languageVersion": "3.0"}`
+	if _, err := os.Stat(filepath.Join(dir, "biglib")); err == nil {
+		pubspec += "dependencies:\n  biglib:\n    path: biglib\n"
+		packages += `, {"name": "biglib", "rootUri": "../biglib", "packageUri": "lib/", "languageVersion": "3.0"}`
+	}
 	write := map[string]string{
-		"pubspec.yaml": "name: scalegen\nenvironment:\n  sdk: ^3.0.0\n",
+		"pubspec.yaml": pubspec,
 		"rules.yaml":   dartRules,
-		filepath.Join(".dart_tool", "package_config.json"): `{"configVersion": 2, "packages": [{"name": "scalegen", "rootUri": "../", "packageUri": "lib/", "languageVersion": "3.0"}]}` + "\n",
+		filepath.Join(".dart_tool", "package_config.json"): `{"configVersion": 2, "packages": [` + packages + `]}` + "\n",
 	}
 	for name, body := range write {
 		p := filepath.Join(dir, name)
@@ -129,15 +162,6 @@ func buildTools(ctx context.Context, repo, work, benchDir string, shapes []Shape
 	t := &tools{goscalegen: filepath.Join(work, "goscalegen")}
 	if _, err := command(ctx, repo, "go", "build", "-o", t.goscalegen, "./internal/testutil/goscalegen"); err != nil {
 		return nil, fmt.Errorf("building goscalegen: %w", err)
-	}
-	for i := range shapes {
-		if shapes[i].Gen == genDartscalegen {
-			t.dartgen = filepath.Join(work, "dartscalegen")
-			if _, err := command(ctx, repo, "go", "build", "-o", t.dartgen, "./internal/testutil/dartscalegen"); err != nil {
-				return nil, fmt.Errorf("building dartscalegen: %w", err)
-			}
-			break
-		}
 	}
 	if !needsBench(shapes) {
 		return t, nil
