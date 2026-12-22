@@ -24,8 +24,9 @@ import (
 // A write w of an element at a path is overwritten at the read r when every way from w to r goes through a strong store of
 // the place of the element or above it (not w itself). Then the last run of w before a run of r is followed by such a store.
 // What the store writes itself is another element, with the store as its writer: it stays for the read.
-// A call or a goroutine that writes a cell is not seen from here, and the cells they could write are not these cells (their
-// address leaves, or the cell is seeded: any), except a call of a function of the project that keeps the address to itself
+// A call or a goroutine that writes a cell is not seen from here. The cells they could write are not these cells (their
+// address leaves, or the cell is seeded: any) but the escaped cells of strongescaped.go, where storedSinceOtherCode covers
+// the calls: a store counts only while no other code runs after it. The exception is a call of a function of the project that keeps the address to itself
 // and overwrites its place of it (strongcall.go): that call is a strong write itself, and a write of the cell as well.
 
 type strongWrite struct {
@@ -72,7 +73,7 @@ func (s *state) initStrong() {
 				continue
 			}
 			c := o.cells[addr[0].Root]
-			if c == nil {
+			if c == nil || (c.escaped != nil && madeBy(in.Args[0]) != c.escaped) {
 				continue
 			}
 			p := addr[0].Path

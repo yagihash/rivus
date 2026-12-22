@@ -58,12 +58,12 @@ func ConstValue(c *Const) (constant.Value, bool) {
 
 // buildCond reads the condition l as a tree; false when something that is not a constant (or a parameter, when the language
 // lets one be given) is in it.
-func buildCond(l LocalID, lang Lang, defs map[LocalID]*Instr, counts map[LocalID]int, depth int) (*CondExpr, bool) {
-	in := defs[l]
-	if depth > 8 || in == nil || counts[l] != 1 || len(in.Dsts) != 1 {
+func buildCond(l LocalID, d *condDefs, depth int) (*CondExpr, bool) {
+	lang, in := d.lang, d.defs[l]
+	if depth > 8 || in == nil || d.counts[l] != 1 || len(in.Dsts) != 1 {
 		return nil, false
 	}
-	sub := func(i int) (*CondExpr, bool) { return buildCond(in.Args[i], lang, defs, counts, depth+1) }
+	sub := func(i int) (*CondExpr, bool) { return buildCond(in.Args[i], d, depth+1) }
 	switch in.Op {
 	case OpConst:
 		if v, ok := ConstValue(in.Const); ok {
@@ -74,9 +74,17 @@ func buildCond(l LocalID, lang Lang, defs map[LocalID]*Instr, counts map[LocalID
 			return &CondExpr{kind: condParam, param: in.Index}, true
 		}
 	case OpCopy:
-		// Rust's MIR moves a constant through a temporary (`_5 = const "beta"`); Go and Dart read a constant where it is used
-		if lang == LangRust && len(in.Args) == 1 {
+		// Rust's MIR moves a constant through a temporary (`_5 = const "beta"`), and a Dart local is a copy of what it was
+		// last given (`var k = 1;`); Go reads a constant where it is used
+		if (lang == LangRust || lang == LangDart) && len(in.Args) == 1 {
 			return sub(0)
+		}
+	case OpLoad:
+		// a Go variable is a cell (`k := 1` is an alloc and a store): the read of one that can hold one value only
+		if len(in.Args) == 1 {
+			if v, ok := d.cell(in.Args[0]); ok {
+				return buildCond(v, d, depth+1)
+			}
 		}
 	case OpCall:
 		// a `match` on a string is `<str as PartialEq>::eq(scrutinee, pattern)` and a branch on its result: two constants of
@@ -179,26 +187,16 @@ func ParamBranches(f *Func) []ParamBranch {
 	if f == nil || LangOf(f.ID) != LangRust {
 		return nil
 	}
-	var defs map[LocalID]*Instr
-	counts := map[LocalID]int{}
+	var d *condDefs
 	var out []ParamBranch
 	for bi := range f.Blocks {
 		if f.Blocks[bi].Term.Kind != TermBranch {
 			continue
 		}
-		if defs == nil {
-			defs = map[LocalID]*Instr{}
-			for i := range f.Blocks {
-				for j := range f.Blocks[i].Instrs {
-					in := &f.Blocks[i].Instrs[j]
-					for _, d := range in.Dsts {
-						counts[d]++
-						defs[d] = in
-					}
-				}
-			}
+		if d == nil {
+			d = newCondDefs(f)
 		}
-		if e, ok := buildCond(f.Blocks[bi].Term.Cond, LangRust, defs, counts, 0); ok && e.hasParam() {
+		if e, ok := buildCond(f.Blocks[bi].Term.Cond, d, 0); ok && e.hasParam() {
 			out = append(out, ParamBranch{Block: bi, Cond: e})
 		}
 	}

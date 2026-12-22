@@ -14,7 +14,8 @@ import (
 //     call, stored, returned, captured by a closure or sent (Rust: a static call of a function that has no body is let
 //     through, for its borrow rules keep the callee from holding the address, and the call reads the cell where it is). What
 //     writes such a cell is one of these instructions, and runs where it is. A cell whose address leaves is written at times
-//     that are not seen from here (a call, a goroutine, a closure called later), and it is read as before;
+//     that are not seen from here (a call, a goroutine, a closure called later), and it is read as before, except where it
+//     is the narrower cell of strongescaped.go;
 //   - each write to such a cell is recorded with the instruction that makes it (the targets of add, plainExists and
 //     addsNothing: an element that is in the cell already is a write too, for a read may be reached by this one only);
 //   - a load (OpLoad) does not see the elements of such a cell where no instruction that wrote it can run before the load:
@@ -51,6 +52,8 @@ type cellWrites struct {
 	elems  map[elemKey]*elemWriters
 	any    bool          // a write that is not tied to an instruction: every read sees every element
 	strong []strongWrite // the stores that overwrite a place of the cell whole (found before the analysis runs: strong.go)
+	// escaped is the address of a variable that other code is handed (strongescaped.go), nil for a cell that keeps it
+	escaped *sg.Value
 }
 
 // elemKey is an element of a cell, as the cell holds it.
@@ -117,6 +120,7 @@ func (s *state) initOrder() {
 			}
 		}
 	}
+	cells = s.addEscapedCells(cells)
 	if cells != nil {
 		s.order = &cellOrder{cells: cells, coroutine: holders != nil}
 		s.initStrong()
@@ -259,6 +263,9 @@ func (s *state) unseenAtRead(f found) bool {
 	w := c.elems[elemKey{f.Cell.Path, f.Orig}]
 	if w == nil || w.any {
 		return false
+	}
+	if c.escaped != nil {
+		return s.escapedOverwritten(c, f.Cell.Path, w)
 	}
 	for in := range w.by {
 		if in == o.readAt {

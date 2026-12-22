@@ -69,8 +69,8 @@ func BothBranchesC(c bool) {
 	lib.SinkAny(*p)
 }
 
-// the address leaves: the callee may write x
-func EscapedF() {
+// the address leaves, and the variable is written over after the call, with no code run before the read
+func EscapedC() {
 	x := lib.Source()
 	p := &x
 	keep(p)
@@ -293,4 +293,62 @@ func CallSetAndReturnOtherF() {
 	var a pair
 	a.g = lib.Source()
 	lib.SinkAny(setAndReturnOther(&a, "k"))
+}
+
+// the address has left, and the variable is written over by name with no call before the read
+func GivenC() {
+	x := lib.Source()
+	keep(&x)
+	x = "k"
+	lib.SinkAny(x)
+}
+
+// the source is given before it is written over, and not read again
+func GivenF() {
+	x := lib.Source()
+	keep(&x)
+	lib.SinkAny(x)
+	x = "k"
+}
+
+// a call between the store and the read may write the variable again
+func GivenCallAfterF() {
+	x := lib.Source()
+	keep(&x)
+	x = "k"
+	keep(nil)
+	lib.SinkAny(x)
+}
+
+// only one of the branches writes the variable over
+func GivenBranchF(c bool) {
+	x := lib.Source()
+	keep(&x)
+	if c {
+		x = "k"
+	}
+	lib.SinkAny(x)
+}
+
+// prev holds the x of the first iteration, and the read through it is not a read of the x of this one
+func LoopPrevF(n int) {
+	var prev *string
+	for i := 0; i < n; i++ {
+		x := "a"
+		if i == 0 {
+			x = lib.Source()
+			prev = &x
+		} else {
+			x = "k"
+			lib.SinkAny(*prev)
+		}
+	}
+}
+
+// the function starts a goroutine: it may write the variable at any time
+func GivenGoroutineF() {
+	x := lib.Source()
+	go keep(&x)
+	x = "k"
+	lib.SinkAny(x)
 }
