@@ -22,17 +22,21 @@ func makeCalleesFunc(fs map[*ssa.Function]bool, c *callgraph.Graph) calleesFunc 
 	if c == nil {
 		return chautil.LazyCallees(fs)
 	}
+	// The callees of each call of a caller, indexed when the first of them is
+	// asked for: looking through the edges of the caller at each call takes the
+	// square of the number of calls.
+	callers := make(map[*ssa.Function]map[ssa.CallInstruction][]*ssa.Function)
 	return func(call ssa.CallInstruction) []*ssa.Function {
-		node := c.Nodes[call.Parent()]
-		if node == nil {
-			return nil
-		}
-		var cs []*ssa.Function
-		for _, edge := range node.Out {
-			if edge.Site == call {
-				cs = append(cs, edge.Callee.Func)
+		sites, ok := callers[call.Parent()]
+		if !ok {
+			sites = make(map[ssa.CallInstruction][]*ssa.Function)
+			if node := c.Nodes[call.Parent()]; node != nil {
+				for _, edge := range node.Out {
+					sites[edge.Site] = append(sites[edge.Site], edge.Callee.Func)
+				}
 			}
+			callers[call.Parent()] = sites
 		}
-		return cs
+		return sites[call]
 	}
 }

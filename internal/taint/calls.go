@@ -448,7 +448,7 @@ func (s *state) callBody(cc *callCtx) {
 			detail = "the extractor could not read the body of " + sk.Func + ": " + sk.Why + " (what the function does with the value is not followed)"
 		}
 		if u := s.eng.replacedUnit(ci); u != "" && kind == KindUnmodeledLibraryCall {
-			detail = "the body of the package " + u + " is not read (a rule file declares that its models stand for it) and the model has no row for the function"
+			detail = "the body of the " + u + " is not read (a rule file declares that its models stand for it) and the model has no row for the function"
 		}
 		if !s.implicitStandsForUnmodeled(cc) {
 			s.unmodeled(cc, s.newNote(ci, kind, detail, cc.sym))

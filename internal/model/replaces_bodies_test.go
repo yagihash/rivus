@@ -27,7 +27,7 @@ func TestReplacesBodiesRefusesWhatWouldNotDoWhatItSays(t *testing.T) {
 	}{
 		{"built-in rules", builtin, "ruleset: t@1\nreplaces_bodies: true\n", "the rule files of the user only"},
 		{"a pack", outside, "ruleset: t@1\nreplaces_bodies: true\npack: {name: x, lang: go, dependencies: [example.com/m]}\n", "the rule files of the user only"},
-		{"reads_body without the key", outside, "ruleset: t@1\npropagators:\n  - {symbol: a.F, pure: true, reads_body: true}\n", "no effect without replaces_bodies"},
+		{"reads_body in the built-in rules", builtin, "ruleset: t@1\npropagators:\n  - {symbol: a.F, pure: true, reads_body: true}\n", "the rule files of the user only"},
 		{"flows_unless_body", outside, "ruleset: t@1\nreplaces_bodies: true\npropagators:\n  - {symbol: a.F, flows_unless_body: true, flows: [{from: arg0, to: result}]}\n", "flows_unless_body"},
 	} {
 		if err := c.parse(c.src); err == nil || !strings.Contains(err.Error(), c.want) {

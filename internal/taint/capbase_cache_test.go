@@ -4,19 +4,17 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/sg"
 )
 
-// The kept step of a closure is the one that is made from its name, whether the program knows the function (a Dart
-// function of the project is named by its file in the project, not by the URI of its ID) or not, the first time and
-// every time after, also when the workers ask at once.
+// The kept step of a closure is the one that is made from its name (a Dart function of the project is named by its file
+// in the project, not by the URI of its ID), the first time and every time after, also when the workers ask at once.
 func TestCapBaseOfOrigin(t *testing.T) {
-	inProject := &sg.Func{ID: "file:///home/a/proj/bin/a.dart#f$1", Pos: ir.Pos{File: "bin/a.dart"}}
-	eng := &Engine{prog: &sg.Program{ByID: map[string]*sg.Func{inProject.ID: inProject}}}
+	inProject := "file:///home/a/proj/bin/a.dart#f$1"
+	eng := &Engine{prog: &sg.Program{}, root: "file:///home/a/proj/"}
 	want := map[string]string{
-		inProject.ID: capBase("file:bin/a.dart#f$1"),
-		"pkg.f$1":    capBase("pkg.f$1"),
+		inProject: capBase("file:bin/a.dart#f$1"),
+		"pkg.f$1": capBase("pkg.f$1"),
 	}
 	var wg sync.WaitGroup
 	for range 4 {

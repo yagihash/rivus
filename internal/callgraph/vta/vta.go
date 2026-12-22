@@ -78,10 +78,13 @@ import (
 // [ssa.InstantiateGenerics] mode flag.
 func CallGraph(funcs map[*ssa.Function]bool, initial *callgraph.Graph) *callgraph.Graph {
 	callees := makeCalleesFunc(funcs, initial)
-	vtaG, canon := typePropGraph(funcs, callees)
+	vtaG, canon := typePropGraph(funcs, callees, initial == nil)
 	types := propagate(vtaG, canon)
 
 	c := &constructor{types: types, callees: callees, cache: make(methodCache)}
+	if initial == nil {
+		c.order = make(candidateOrder)
+	}
 	return c.construct(funcs)
 }
 
@@ -92,6 +95,7 @@ type constructor struct {
 	types   propTypeMap
 	cache   methodCache
 	callees calleesFunc
+	order   candidateOrder // nil unless the lists of callees are shared
 }
 
 func (c *constructor) construct(funcs map[*ssa.Function]bool) *callgraph.Graph {
@@ -129,7 +133,11 @@ func (c *constructor) resolves(call ssa.CallInstruction) []*ssa.Function {
 	// Cover the case of dynamic higher-order and interface calls.
 	var res []*ssa.Function
 	resolved := resolve(call, c.types, c.cache)
-	for f := range siteCallees(call, c.callees) {
+	candidates := c.callees(call)
+	if c.order != nil && len(candidates) > relayAbove && len(resolved) < len(candidates) {
+		return c.order.pick(candidates, resolved)
+	}
+	for _, f := range candidates {
 		if _, ok := resolved[f]; ok {
 			res = append(res, f)
 		}

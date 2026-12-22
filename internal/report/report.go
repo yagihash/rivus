@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/33"
+const SchemaVersion = "rivus.result/34"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -228,11 +228,18 @@ type Summary struct {
 	// DartVersion says whether the Dart package that was read needs a newer Dart than this rivus was verified with (the sdk constraint of
 	// its pubspec.yaml). Absent when no Dart package was read. It never stops the run.
 	DartVersion *DartVersion `json:"dart_version,omitempty"`
-	// BodyReplacedPackages are the packages of the dependencies whose body was not read because a model declares that it
-	// stands for it (body_replaced_packages of a rule file, or -body-replaced): a call of their functions is the model
+	// BodyReplacedPackages are the packages whose body was not read because a model declares that it stands for it
+	// (body_replaced_packages of a rule file, or -body-replaced; the code of the project only with own_code): a call of
+	// their functions is the model
 	// when it has a row for the function, and unmodeled_library_call when it has none; code inside them is not
 	// analysed. Sorted by package. Absent when none was left out.
 	BodyReplacedPackages []BodyReplacedPackage `json:"body_replaced_packages,omitempty"`
+	// BodyReplacedTypes are the types whose methods were left out (body_replaced_types of a rule file), sorted by type.
+	// Absent when none was.
+	BodyReplacedTypes []BodyReplacedType `json:"body_replaced_types,omitempty"`
+	// BodyReplacedUnmatched are the declarations of the user (a rule file or -body-replaced) that named no function of
+	// this program: a mistyped name, or code of the project named without own_code. Absent when there is none.
+	BodyReplacedUnmatched []UnmatchedDeclaration `json:"body_replaced_unmatched,omitempty"`
 	// ReplacedBodies is absent when no rule file has a row that stands for bodies (replaces_bodies).
 	ReplacedBodies *ReplacedBodies `json:"replaced_bodies,omitempty"`
 	// AccessPathDepth is the access path depth of the project and of the dependencies (-k and -dep-k), always: a flow
@@ -300,6 +307,24 @@ type UnmatchedRule struct {
 	File   string `json:"file"`
 }
 
+// BodyReplacedType is a type whose methods were left out, and why.
+type BodyReplacedType struct {
+	Type       string `json:"type"`
+	DeclaredIn string `json:"declared_in"`
+	Reason     string `json:"reason"`
+	// OwnCode says that the declaration takes the code of the project too.
+	OwnCode bool `json:"own_code,omitempty"`
+	// Functions is how many functions (the closures made in the methods included) were left out of the program.
+	Functions int `json:"functions"`
+}
+
+// UnmatchedDeclaration is a declaration that named no function of the program. One of Package and Type is set.
+type UnmatchedDeclaration struct {
+	Package    string `json:"package,omitempty"`
+	Type       string `json:"type,omitempty"`
+	DeclaredIn string `json:"declared_in"`
+}
+
 // BodyReplacedPackage is a package whose body was not read, and why.
 type BodyReplacedPackage struct {
 	// Package is the declaration as it was written (it may end in /...: the package and what is under it).
@@ -307,6 +332,8 @@ type BodyReplacedPackage struct {
 	// DeclaredIn is the rule set that declares it: its file, "builtin:..." or "-body-replaced".
 	DeclaredIn string `json:"declared_in"`
 	Reason     string `json:"reason"`
+	// OwnCode says that the declaration takes the code of the project too.
+	OwnCode bool `json:"own_code,omitempty"`
 	// Functions is how many functions were read and then left out of the program (the core drops them after the extractor
 	// read the package). Not there when the extractor did not read the package.
 	Functions int `json:"functions,omitempty"`

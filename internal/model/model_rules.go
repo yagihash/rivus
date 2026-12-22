@@ -139,6 +139,10 @@ type Rules struct {
 
 	// Declared are the packages whose body the models replace, sorted (see BodyReplaced).
 	Declared []Declaration
+	// DeclaredTypes are the types whose methods the models replace, sorted (see BodyReplacedType).
+	DeclaredTypes []TypeDeclaration
+	// keptUnits are the units that have a function with a reads_body row (SkipsPackage).
+	keptUnits map[string]bool
 	// Verified are the records of verified_versions of all the sets, by package.
 	Verified []Verified
 	declared *declaredSet
@@ -262,6 +266,8 @@ func (r *Rules) AddSets(sets ...*RuleSet) {
 	r.Verified = mergeVerified(r.Sets)
 	r.Declared = mergeDeclarations(r.Sets)
 	r.declared = indexDeclared(r.Declared)
+	r.DeclaredTypes = mergeTypeDeclarations(r.Sets)
+	r.keptUnits = keptUnits(r.Propagators)
 }
 
 // HoldsNothing reports whether the package variable holds nothing for the code that reads it.

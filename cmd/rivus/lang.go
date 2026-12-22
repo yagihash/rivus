@@ -636,7 +636,10 @@ func (o *analyzeOpts) loadLangs(langs []string, patterns []string, rules *model.
 	o.extractorBodyReplaced = nil
 	if !o.dropAfterRead {
 		for _, d := range rules.Declared {
-			o.extractorBodyReplaced = append(o.extractorBodyReplaced, d.Package)
+			// a package that has a function with a reads_body row is read, and filtered after
+			if rules.SkipsDeclared(d.BodyReplaced) {
+				o.extractorBodyReplaced = append(o.extractorBodyReplaced, d.Package)
+			}
 		}
 	}
 	var goProg *loaded
