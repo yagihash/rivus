@@ -78,7 +78,13 @@ table() { # table <awk start regex> <stop regex> <file>...: the lines of the tab
 }
 progs_md=() drift_md=() progs_missing=() drift_missing=()
 for l in ${langs[@]+"${langs[@]}"}; do
-  if [ -s "$dl_dir/bench-programs-$l/summary.md" ]; then progs_md+=("$dl_dir/bench-programs-$l/summary.md"); else progs_missing+=("$l"); fi
+  # an artifact that is there was measured: a summary.md it lacks is a failure, not "not measured"
+  if [ -d "$dl_dir/bench-programs-$l" ]; then
+    need "$dl_dir/bench-programs-$l/summary.md"
+    progs_md+=("$dl_dir/bench-programs-$l/summary.md")
+  else
+    progs_missing+=("$l")
+  fi
   # the drift runs in a pull request only when the change touches what it reads (bench_drift of scripts/ci/bench-langs.sh)
   if [ -s "$dl_dir/bench-flow-$l/drift.md" ]; then drift_md+=("$dl_dir/bench-flow-$l/drift.md"); else drift_missing+=("$l"); fi
 done

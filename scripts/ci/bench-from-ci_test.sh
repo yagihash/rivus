@@ -68,7 +68,7 @@ for want in '## CI measurements' '| go | total | 9/10 (90.0%) | 8/10 (80.0%) |' 
   grep -qF -- "$want" "$t/out" || { cat "$t/out"; die "the block for the body lacks: $want"; }
 done
 grep -q '#### go' "$t/out" && die "the block holds more than the metrics table"
-# a run without the drift says so; a run without the programs metrics fails (the body is never written without them)
+# a run without the drift says so
 cp -r "$t/a1" "$t/a1x"; rm "$t/a1x/bench-flow-go/drift.md"
 cp -r "$t/bl" "$t/blx"
 run "$t/a1x" || { cat "$t/log"; die "a run without drift.md failed"; }
@@ -91,6 +91,14 @@ mkdir -p "$t/a1s"; cp -r "$t/a1/self-analysis" "$t/a1s/"
 env FROM_CI_BASELINES="$t/bl" FROM_CI_BASE_DIR="$t/empty" scripts/bench/from-ci.sh -d "$t/a1s" >"$t/out" 2>"$t/log" || { cat "$t/log"; die "a run with the self-analysis only failed"; }
 grep -q 'per function: 25' "$t/out" && [ "$(grep -c 'not measured in this run' "$t/out")" -ge 3 ] || { cat "$t/out"; die "the block of a run with the self-analysis only is wrong"; }
 diff -r "$t/blx" "$t/bl" >/dev/null || die "these runs changed a baseline"
+# of several languages, each one without a table has a line of its own under the tables of the others (the run fails later, on the artifacts dart lacks, after the block)
+cp -r "$t/a1" "$t/a1l"; mkdir "$t/a1l/bench-flow-dart"
+env FROM_CI_BASELINES="$t/bl" FROM_CI_BASE_DIR="$t/empty" scripts/bench/from-ci.sh -d "$t/a1l" >"$t/out" 2>"$t/log" && die "a run with a bare bench-flow-dart passed"
+grep -qF -- '| go | 3 | 2 | 1 | 0 | 10 | 8 | 1 |' "$t/out" && [ "$(sed -n '/^### drift/,/^### self/p' "$t/out" | grep -cxF -- '- dart: not measured in this run')" = 1 ] || { cat "$t/out"; die "the drift of go and the line for dart are not both in the block"; }
+# a summary.md of the programs that is missing or has no metrics table fails
+cp -r "$t/a1" "$t/a1m"; rm "$t/a1m/bench-programs-go/summary.md"
+run "$t/a1m" && die "programs without summary.md passed"
+grep -q 'bench-programs-go/summary.md is missing' "$t/log" || { cat "$t/log"; die "the failure does not name summary.md"; }
 cp -r "$t/a1" "$t/a1y"; printf 'nothing\n' >"$t/a1y/bench-programs-go/summary.md"
 run "$t/a1y" && die "a summary without the metrics table passed"
 # the same run again: nothing changes
