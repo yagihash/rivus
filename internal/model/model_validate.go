@@ -688,6 +688,11 @@ func validateFlows(flows []Flow, what string) error {
 		if f.ThroughPointer && !f.KeepShape {
 			return fmt.Errorf("%s.flows[%d]: through_pointer goes with keep_shape", what, i)
 		}
+		// applyFlows reads through the pointer only while it keeps the shape into a result, and then into one: with another
+		// destination the key is not read, and results would get what the pointer refers to in the first result alone
+		if f.ThroughPointer && (to.Kind != SelResult || to.All) {
+			return fmt.Errorf("%s.flows[%d]: through_pointer goes with one result (to: result or resultN), not %q: what the pointer refers to is read into one result only (an argument or the receiver does not get it, and of results only the first would)", what, i, f.To)
+		}
 		if f.KeepShape && to.Cell != "" {
 			return fmt.Errorf("%s.flows[%d]: keep_shape goes with the whole destination, not a cell of it", what, i)
 		}
