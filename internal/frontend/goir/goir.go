@@ -123,6 +123,9 @@ func Extract(p *gossa.Program, opts Options) (*ir.Program, error) {
 		}
 	}
 	for len(work) > 0 {
+		if err := p.Ended(); err != nil {
+			return nil, err
+		}
 		fn := work[len(work)-1]
 		work = work[:len(work)-1]
 		if !opts.All && !p.Own[fn] {

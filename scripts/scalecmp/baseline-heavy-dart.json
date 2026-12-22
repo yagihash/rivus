@@ -33,6 +33,10 @@
       "10": {"adds_max_single_run":71,"adds_total":254,"largest_summary_elems":27,"passes":2,"reanalyses":28,"summary_elems":49},
       "20": {"adds_max_single_run":119,"adds_total":420,"largest_summary_elems":51,"passes":2,"reanalyses":28,"summary_elems":81}
     },
+    "treewalk-n": {
+      "3": {"adds_max_single_run":544,"adds_total":4656,"largest_summary_elems":127,"passes":2,"reanalyses":137,"summary_elems":1143},
+      "6": {"adds_max_single_run":1035,"adds_total":10401,"largest_summary_elems":133,"passes":2,"reanalyses":257,"summary_elems":2370}
+    },
     "wide-copy-fields": {
       "4": {"adds_max_single_run":77,"adds_total":777,"largest_summary_elems":12,"passes":2,"reanalyses":112,"summary_elems":103},
       "8": {"adds_max_single_run":121,"adds_total":1017,"largest_summary_elems":24,"passes":2,"reanalyses":160,"summary_elems":187}

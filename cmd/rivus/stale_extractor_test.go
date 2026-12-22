@@ -14,7 +14,7 @@ func TestStaleExtractorStreamStops(t *testing.T) {
 		{"rust", "rivus setup rust"},
 		{"dart", "rivus setup dart"},
 	} {
-		_, err := readExtracted(c.lang, []byte(stale))
+		_, err := readExtracted(c.lang, []byte(stale), nil)
 		if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "rivus.ir/0") {
 			t.Errorf("%s: %v", c.lang, err)
 		}
@@ -23,7 +23,7 @@ func TestStaleExtractorStreamStops(t *testing.T) {
 	if err := os.WriteFile(p, []byte(stale), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readIR(p); err == nil || !strings.Contains(err.Error(), "older or newer") || !strings.Contains(err.Error(), "saved IR file") {
+	if _, err := readIR(p, nil); err == nil || !strings.Contains(err.Error(), "older or newer") || !strings.Contains(err.Error(), "saved IR file") {
 		t.Errorf("-ir (the message names a saved IR file): %v", err)
 	}
 }

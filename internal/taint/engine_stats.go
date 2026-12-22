@@ -29,6 +29,9 @@ type Stats struct {
 	TimedOut       bool     `json:"timed_out,omitempty"`
 	// MemoryStopped: the run was stopped because the memory of the process neared -stop-memory; the functions not analysed yet are missing
 	MemoryStopped bool `json:"memory_stopped,omitempty"`
+	// MemoryStoppedStage is the stage of the run at which that was: extract, load (both before the analysis, which did not
+	// run) or taint
+	MemoryStoppedStage string `json:"memory_stopped_stage,omitempty"`
 	// TestsSkipped is what was not read because the build does not ship it; absent when nothing was left out.
 	TestsSkipped *ir.TestsSkipped `json:"tests_skipped,omitempty"`
 	// DroppedGlobals are the package variables that a rule says hold nothing, and the number of functions
@@ -80,7 +83,7 @@ type Stats struct {
 	FuncTimeoutOvershootMilli int64 `json:"func_timeout_overshoot_ms,omitempty"`
 	TimeoutOvershootMilli     int64 `json:"timeout_overshoot_ms,omitempty"`
 	// LoadDependent is true when the result depends on the load of the machine: a function was
-	// stopped by a clock, or the run was.
+	// stopped by a clock, or the run was, or the run was stopped by -stop-memory (when the memory is collected differs).
 	LoadDependent bool `json:"load_dependent,omitempty"`
 
 	// Sizes of the summaries, to see where the time goes.

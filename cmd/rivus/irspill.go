@@ -45,13 +45,13 @@ func readSpill(r io.Reader) (*ir.Program, *irspill.DiskSource, error) {
 }
 
 // readIRSpill is readIR with the functions in a file.
-func readIRSpill(path string) (*loaded, error) {
+func readIRSpill(path string, stop *memoryStop) (*loaded, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	prog, disk, err := readSpill(f)
+	prog, disk, err := readSpill(stop.reader(f))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
