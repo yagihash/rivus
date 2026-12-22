@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -584,10 +583,7 @@ func (l *loaded) extract(withGraph, spill bool) error {
 }
 
 func writeJSON(w io.Writer, v any) error {
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(v); err != nil {
+	if err := report.WriteJSON(w, v); err != nil {
 		return fmt.Errorf("write output: %w", err)
 	}
 	return nil
