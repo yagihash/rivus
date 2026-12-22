@@ -42,7 +42,7 @@ func ensureDartSamplePub(t *testing.T, dart string) {
 // The Dart extractor writes the neutral IR of a sample package; rivus reads it
 // and finds the flows that the annotations of the sample say it must find, and
 // no other. It needs the Dart SDK: RIVUS_DART names the command that runs it,
-// for example "dart" or "mise exec dart@3.13.6 -- dart".
+// for example "dart" or "mise exec dart@3.14.4 -- dart".
 func TestDartExtractor(t *testing.T) {
 	t.Parallel()
 	dart := os.Getenv("RIVUS_DART")

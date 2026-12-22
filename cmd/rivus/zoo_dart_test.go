@@ -41,7 +41,7 @@ func zooDartRoot(t testing.TB) string {
 	return dir
 }
 
-// zooDartCmd is the Dart command (RIVUS_DART, for example "dart" or "mise exec dart@3.13.6 -- dart") with args.
+// zooDartCmd is the Dart command (RIVUS_DART, for example "dart" or "mise exec dart@3.14.4 -- dart") with args.
 func zooDartCmd(t *testing.T, dir string, env []string, args ...string) *exec.Cmd {
 	t.Helper()
 	dart := os.Getenv("RIVUS_DART")
