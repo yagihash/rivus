@@ -128,6 +128,7 @@ func (e *Engine) Run() *Result {
 			}
 		}
 	}
+	e.expInit(sccs, callers)
 	e.iterDumps = e.planIterDumps(levels)
 	e.writersOf(nil) // made now: the analyses read it together
 
@@ -220,6 +221,9 @@ func (e *Engine) Run() *Result {
 								changedMu.Unlock()
 							}
 						}
+						if e.expCheck(scc) {
+							progress = true
+						}
 						if roundChanged != nil {
 							e.dumpRound(scc, pass+1, len(todo), roundChanged)
 						}
@@ -247,6 +251,9 @@ func (e *Engine) Run() *Result {
 							changedNow = append(changedNow, e.funcID(fn))
 							changedMu.Unlock()
 						}
+					}
+					if e.expCheck(scc) {
+						progress = true
 					}
 					if !progress || len(scc) == 1 && !selfCalls(scc[0], callees) {
 						break
@@ -354,6 +361,7 @@ func (e *Engine) Run() *Result {
 	if over := st.DurationMilli - e.opts.Timeout.Milliseconds(); e.opts.Timeout > 0 && over > 0 {
 		st.TimeoutOvershootMilli = over
 	}
+	e.expReport()
 	return e.collect(st)
 }
 
@@ -376,7 +384,7 @@ type fnResult struct {
 // newState is the state of an analysis of a function.
 func (e *Engine) newState(fn *sg.Func) *state {
 	return &state{
-		eng: e, fn: fn, coarse: e.coarse[fn] != nil,
+		eng: e, fn: fn, coarse: e.coarse[fn] != nil, expCapped: e.expCapped(fn),
 		isGo:        fn != nil && ir.LangOf(ir.FuncID(fn.ID)) == ir.LangGo,
 		cells:       map[Root]map[string]Set{},
 		paramRoot:   map[Root]int{},

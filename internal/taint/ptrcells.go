@@ -481,7 +481,11 @@ func (s *state) ptrAliasLocs(v *sg.Value) map[Loc]bool {
 func (s *state) splitAlias(v *sg.Value, alias, direct map[Loc]bool, seen map[*sg.Value]bool) {
 	add := func(m map[Loc]bool, ls []Loc) {
 		for _, l := range ls {
-			l.Path, _ = s.trunc(l.Path, s.eng.opts.K)
+			k := s.eng.opts.K
+			if s.expCapped {
+				k = 1
+			}
+			l.Path, _ = s.trunc(l.Path, k)
 			m[l] = true
 		}
 	}

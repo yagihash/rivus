@@ -62,6 +62,8 @@ type state struct {
 	// coarse: the function is a dependency function of a component that was moved to the coarse summary (coarse.go): its
 	// access paths are cut at depth 0.
 	coarse bool
+	// expCapped: experiment, the function is in a capped mutual recursion (expcap.go)
+	expCapped bool
 	// isGo: the function is Go (decided once, when the state is made: trunc asks for it at every cut)
 	isGo bool
 	eng  *Engine
@@ -266,6 +268,9 @@ type state struct {
 func (s *state) k() int {
 	if s.coarse {
 		return 0
+	}
+	if s.expCapped {
+		return 1
 	}
 	if s.fn != nil && s.fn.Dep && s.eng.opts.DepK > 0 {
 		return s.eng.opts.DepK

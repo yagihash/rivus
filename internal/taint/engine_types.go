@@ -272,6 +272,9 @@ type Engine struct {
 	// coarse are the dependency functions that are solved at depth 0 (coarse.go), coarseList the components they are in.
 	// Both are made before the run and not changed during it.
 	coarse     map[*sg.Func]*coarseSCC
+	expComps   map[*sg.Func]*expComp
+	expList    []*expComp
+	expExtra   map[*sg.Func]bool
 	coarseList []*coarseSCC
 	// iterDumpDir is the directory for the dump of the summaries after each round of a large component
 	// (RIVUS_INTERNAL_SUMMARY_DUMP_EACH_ITER; empty: none). iterDumps are the large components, by their first

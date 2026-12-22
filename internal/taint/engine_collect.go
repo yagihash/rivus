@@ -174,6 +174,7 @@ func (e *Engine) collect(st Stats) *Result {
 	}
 	// the large components whose dependency functions are solved at depth 0: one record each
 	res.Uncertainties = append(res.Uncertainties, e.coarseRecords()...)
+	res.Uncertainties = append(res.Uncertainties, e.expRecords()...)
 	// where the data of a source became a number or a bool: one record for each source site
 	if stops := e.numericStopRecords(); len(stops) > 0 {
 		res.Uncertainties = append(res.Uncertainties, stops...)
