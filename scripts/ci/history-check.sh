@@ -16,5 +16,5 @@ esac
 if grep -q "\"rivus\": *\"$parent[^\"]*\"" "$file"; then
   echo "history-check: the parent $parent is in $file ($(wc -l < "$file" | tr -d ' ') lines)" >&2
 else
-  echo "::warning::history.jsonl has no line for the parent commit $parent: the site may be older than the last deployment (its cache), and the lines in between would be lost"
+  echo "::warning::history.jsonl has no line for the parent commit $parent: the site may be older than the last deployment (its cache), and the lines in between would be lost (or CI did not run the parent: a newer push cancelled its waiting run)"
 fi

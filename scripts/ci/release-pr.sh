@@ -36,6 +36,8 @@ while :; do
   status=${row%% *}; conclusion=${row#* }
   if [ "$status" = completed ]; then
     echo "CI of the base commit: $conclusion" >&2
+    # a run of main that waited is cancelled when a newer push arrives; tagpr then updates the release pull request to that commit, which starts this check again
+    [ "$conclusion" != cancelled ] || log "a newer push to main cancels the waiting run of the commit before it: the release pull request has to be on the newer commit"
     [ "$conclusion" = success ] || die "the CI of the base commit $base ended with '$conclusion'"
     break
   fi

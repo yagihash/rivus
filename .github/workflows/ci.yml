@@ -26,21 +26,21 @@ env:
   # (The branch name is only compared in an expression, never given to a shell.)
   SHORT: ${{ github.event_name == 'pull_request' && '-short' || '' }}
 
-# A pull request is checked per branch: a new push to it cancels the run in progress. Every other run has a group of its own, so that no
-# run replaces another: GitHub keeps one running and one pending run in a group, and a newer run that waits there replaces the pending
-# one (even without cancel-in-progress), so a push to main in a group of the branch would lose the run of the commit before it when
-# merges follow one another. The tests that run only on main (`TestDeterministic*`, the ones that -short skips) must run to the end for every commit.
-# To find which commit broke what, use the run of each commit. Every run by hand has a group of its own. (The group of a pull request is its number; the others are made of the commit or the id of the run. Not the name of the
-# branch: the name of a branch of a fork is the same as one of this repository, and its run would cancel the run of the branch here.)
+# A pull request is checked per branch: a new push to it cancels the run in progress. All pushes to main share one group, without cancel-in-progress: one run goes and
+# one waits, and GitHub cancels the waiting one when a newer push arrives, so merges that follow one another do not fill the runners of the pull requests. So not every
+# commit of main has a run (to find which commit broke what, the range is the one between two runs), and whatever a push compares with must be the last run that
+# succeeded, not the commit before the push (scripts/ci/push-base.sh). Every run by hand has a group of its own. (The group of a pull request is its number; a run by
+# hand takes the id of the run. Not the name of the branch: the name of a branch of a fork is the same as one of this repository, and its run would cancel the run of
+# the branch here.)
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('main-{0}', github.sha) || format('run-{0}', github.run_id) }}
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && 'main' || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Which of the jobs below have to run. It is the first job, and a job that failed here fails `ci-ok`.
   #   push (main)        the tests and the benches run whatever the lists say (a wrong list shows there); the sandbox jobs (isolation_*), `release` and `workflows` follow the lists
-  #                      like a pull request, against the commit before the push (dorny/paths-filter reads `before` of the event and diffs `before..HEAD`, so a push of several commits misses none;
-  #                      a first push (no `before`) lists every file as changed; a `before` that the checkout does not have fails the step). The checkout has the whole history (fetch-depth: 0).
+  #                      like a pull request, against the commit of the last successful run of main (scripts/ci/push-base.sh: the runs of the
+  #                      pushes in between may have been cancelled; with no such run, dorny/paths-filter reads `before` of the event). The checkout has the whole history (fetch-depth: 0).
   #   pull_request       the files that changed, against the lists below (dorny/paths-filter)
   #   workflow_dispatch  everything, without -short
   #   tagpr release PR   as pull_request (the branch starts with `tagpr-from-`; it changes CHANGELOG.md only, so the heavy jobs skip), and `release` is always true;
@@ -54,6 +54,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # dorny/paths-filter asks the API for the files of a pull request
+      actions: read # push-base.sh: the last successful run of main
     outputs:
       dogfood: ${{ steps.dogfood.outputs.dogfood }}
       code: ${{ steps.decide.outputs.code }}
@@ -80,11 +81,17 @@ jobs:
       # The other workflows (auto-merge.yml, tagpr.yml ...) are in `workflows` only: ci.yml and pages.yml are read by the tests (DART_SDK) and run the heavy jobs.
       # A change here runs CI; what is not here does not (README.md, renovate.json ...). When a new top-level directory is added, add it here, and in scripts/ci/pages-paths.sh too (which pushes to main pages.yml publishes; the two lists must stay in step).
       # A file matches a filter when it matches one of its patterns and none of the ones that start with '!' (some-with-excludes).
+      - id: since
+        if: github.event_name == 'push'
+        run: scripts/ci/push-base.sh >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: paths
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           predicate-quantifier: some-with-excludes
+          base: ${{ steps.since.outputs.base }} # empty for a pull request (ignored there)
           filters: |
             code:
               - 'go.mod'
