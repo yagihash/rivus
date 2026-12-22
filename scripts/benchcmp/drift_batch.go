@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync"
 
 	"github.com/yagihash/rivus/internal/graphcheck"
 )
@@ -12,45 +11,15 @@ import (
 // driftAnalyses runs the `analyze -db` step of the drift check for every fixture of lang with a few runs of `rivus analyze -batch`, so that the packages are
 // loaded once for all the fixtures of a bundle and not once for each (the `index` runs cannot be batched and stay one run each). Each job has the flags, rules
 // and arguments of the run alone (default detail, -db, and the traced-calls file that the run alone gets from RIVUS_INTERNAL_TRACED_CALLS), and a run that is
-// incomplete (exit 4) is read all the same, as it is alone. nil when the language cannot be batched or -batch=false: the check then runs rivus on each fixture.
+// incomplete (exit 4) is read all the same, as it is alone. lang.Batch is not nil (driftRunner decides).
 func driftAnalyses(lang Lang, rivus, bench, tmp string, fixtures []string, workers int) (map[string]*graphcheck.Analyzed, error) {
-	if !useBatch || lang.Batch == nil {
-		return nil, nil
-	}
-	root, patterns := lang.Batch(bench, batchFixtures)
-	root, err := filepath.Abs(root)
+	root, patterns, err := batchLoad(lang, bench)
 	if err != nil {
 		return nil, err
 	}
-	n := batchBundles(workers, len(fixtures))
-	bundles := make([][]string, n)
-	for i, f := range fixtures {
-		bundles[i%n] = append(bundles[i%n], f)
-	}
-	got := make(map[string]*graphcheck.Analyzed, len(fixtures))
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	errs := make([]error, n)
-	for bi, bundle := range bundles {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			part, err := driftBundle(lang, rivus, bench, root, patterns, tmp, fmt.Sprintf("driftbatch%d", bi), bundle)
-			mu.Lock()
-			defer mu.Unlock()
-			errs[bi] = err
-			for f, a := range part {
-				got[f] = a
-			}
-		}()
-	}
-	wg.Wait()
-	for _, err := range errs {
-		if err != nil {
-			return nil, err
-		}
-	}
-	return got, nil
+	return inBundles(fixtures, workers, func(i int, bundle []string) (map[string]*graphcheck.Analyzed, error) {
+		return driftBundle(lang, rivus, bench, root, patterns, tmp, fmt.Sprintf("driftbatch%d", i), bundle)
+	})
 }
 
 func driftBundle(lang Lang, rivus, bench, root string, patterns []string, tmp, name string, bundle []string) (map[string]*graphcheck.Analyzed, error) {

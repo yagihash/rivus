@@ -148,7 +148,7 @@ func runDriftLang(lang Lang, rivus, bench string, workers int, verbose bool) (*d
 	for i, f := range files {
 		fixtures[i] = strings.TrimSuffix(filepath.Base(f), ".flow.jsonl")
 	}
-	pre, err := driftAnalyses(lang, rivus, bench, tmp, fixtures, workers)
+	run, err := driftRunner(lang, rivus, bench, tmp, fixtures, workers)
 	if err != nil {
 		return nil, err
 	}
@@ -172,13 +172,7 @@ func runDriftLang(lang Lang, rivus, bench string, workers int, verbose bool) (*d
 				if err = os.WriteFile(rulesFile, []byte(rules), 0o600); err == nil {
 					args := append(append([]string{}, rivusFlags...), "-rules", rulesFile)
 					var res *graphcheck.Result
-					run := func(a []string) (*graphcheck.Result, error) {
-						return graphcheck.RunAnalyzed(rivus, "", a, nil, pre[fixture])
-					}
-					if lang.Extractor {
-						run = func(a []string) (*graphcheck.Result, error) { return graphcheck.RunExtractOnce(rivus, "", a, nil) }
-					}
-					if res, err = run(append(args, lang.Args(bench, fixture)...)); err == nil {
+					if res, err = run(fixture, append(args, lang.Args(bench, fixture)...)); err == nil {
 						outs[i] = out{res: res}
 						return
 					}
@@ -210,6 +204,32 @@ func runDriftLang(lang Lang, rivus, bench string, workers int, verbose bool) (*d
 		}
 	}
 	return dl, nil
+}
+
+// driftCheck checks one fixture: args are the flags, rules and arguments that both `index` and `analyze` take.
+type driftCheck func(fixture string, args []string) (*graphcheck.Result, error)
+
+// driftRunner is the one place that decides how the drift check runs rivus for the fixtures of lang: with an extractor of its own, a fixture is extracted
+// once; a language that can be batched has its analyze runs done here, ahead, by batches (unless -batch=false); else every run is a run of rivus. A
+// language is never both of the first two (RegisterLang).
+func driftRunner(lang Lang, rivus, bench, tmp string, fixtures []string, workers int) (driftCheck, error) {
+	switch {
+	case lang.Extractor:
+		return func(_ string, args []string) (*graphcheck.Result, error) {
+			return graphcheck.RunExtractOnce(rivus, "", args, nil)
+		}, nil
+	case useBatch && lang.Batch != nil:
+		pre, err := driftAnalyses(lang, rivus, bench, tmp, fixtures, workers)
+		if err != nil {
+			return nil, err
+		}
+		return func(fixture string, args []string) (*graphcheck.Result, error) {
+			return graphcheck.RunAnalyzed(rivus, "", args, nil, pre[fixture])
+		}, nil
+	}
+	return func(_ string, args []string) (*graphcheck.Result, error) {
+		return graphcheck.Run(rivus, "", args, nil)
+	}, nil
 }
 
 // driftMarkdown is the block of the drift for the `## CI measurements` of a pull request: the three counts and the hops per language, and what graphcheck

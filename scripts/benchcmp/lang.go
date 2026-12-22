@@ -55,6 +55,10 @@ func RegisterLang(l Lang) {
 	if _, ok := registry[l.Name]; ok {
 		panic("benchcmp: language registered twice: " + l.Name)
 	}
+	// rivus analyze -batch loads Go packages: no language is read by an extractor and batched
+	if l.Extractor && l.Batch != nil {
+		panic("benchcmp: language with both an extractor and a batch: " + l.Name)
+	}
 	registry[l.Name] = l
 }
 

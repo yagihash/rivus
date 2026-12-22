@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/graphcheck"
@@ -76,6 +77,34 @@ func TestBatchJobHasTheTracedCallsAndGraphOfTheRunAlone(t *testing.T) {
 		}
 		if !bytes.Equal(graphs[0], graphs[1]) {
 			t.Errorf("%s: the graph of the batch differs from the one of the run alone\nalone: %s\nbatch: %s", n, graphs[0], graphs[1])
+		}
+	}
+}
+
+// A traced-calls file that cannot be written is said with what named it: the job of the batch, or the environment.
+func TestTracedCallsErrorNamesWhatAskedForTheFile(t *testing.T) {
+	t.Parallel()
+	dir, names := batchModule(t)
+	bad := filepath.Join(dir, "no-such-dir", "traced")
+	args := []string{"-no-builtin-sources-sinks", "-no-project-rules", "-rules", filepath.Join(dir, names[0]+".rules.yaml"), "-C", filepath.Join(dir, "fx", names[0])}
+	spec, _ := json.Marshal(map[string]any{"root": dir, "patterns": []string{"./fx/..."}, "jobs": []map[string]any{{"args": args, "output": filepath.Join(dir, "out.json"), "traced_calls": bad}}})
+	specFile := filepath.Join(dir, "batch.json")
+	if err := os.WriteFile(specFile, spec, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	alone := exec.Command(binary, append([]string{"analyze"}, args...)...)
+	alone.Env = append(os.Environ(), "RIVUS_INTERNAL_TRACED_CALLS="+bad)
+	for want, cmd := range map[string]*exec.Cmd{
+		"rivus: traced_calls of the -batch job: ": exec.Command(binary, "analyze", "-batch", specFile),
+		"rivus: RIVUS_INTERNAL_TRACED_CALLS: ":    alone,
+	} {
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("%v\n%s", err, &stderr)
+		}
+		if !strings.Contains(stderr.String(), want) {
+			t.Errorf("stderr has no %q:\n%s", want, &stderr)
 		}
 	}
 }

@@ -201,13 +201,9 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 		phase("graphdb")
 	}
 	// Internal, for the check that the graph has what the analysis followed (no flag, not in -h)
-	p := os.Getenv("RIVUS_INTERNAL_TRACED_CALLS")
-	if tracedCallsOverride != "" {
-		p = tracedCallsOverride
-	}
-	if p != "" {
+	if p, from := tracedCallsFile(); p != "" {
 		if err := writeTracedCalls(p, graph, eng); err != nil {
-			fmt.Fprintf(os.Stderr, "rivus: RIVUS_INTERNAL_TRACED_CALLS: %v\n", err)
+			fmt.Fprintf(os.Stderr, "rivus: %s: %v\n", from, err)
 		}
 	}
 	// Internal, for the check that the graph does not change: the summaries of every function, one line each (no flag, not in -h)

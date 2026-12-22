@@ -88,6 +88,33 @@ func TestIndexIROutFailures(t *testing.T) {
 	}
 }
 
+// A run that fails before its extractor starts leaves no file of an earlier run; the file that -ir reads is not removed.
+func TestIndexIROutRemovesTheFileOfAnEarlierRun(t *testing.T) {
+	t.Parallel()
+	dir, stub, stream := irOutProject(t)
+	tmp := t.TempDir()
+	out := filepath.Join(tmp, "ir.jsonl")
+	runIn(t, binary, dir, nil, "index", "-lang", "dart", "-dart-extractor", stub, "-db", filepath.Join(tmp, "a.db"), "-ir-out", out, "./...")
+	for range 2 {
+		cmd := exec.Command(binary, "index", "-lang", "nosuch", "-db", filepath.Join(tmp, "a.db"), "-ir-out", out, "./...")
+		cmd.Dir = dir
+		if err := cmd.Run(); err == nil {
+			t.Fatal("an unknown -lang was not an error")
+		}
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Errorf("the file of the earlier run is left (stat: %v)", err)
+		}
+	}
+	cmd := exec.Command(binary, "index", "-ir", stream, "-ir-out", stream, "-db", filepath.Join(tmp, "b.db"), "-lang", "dart", "./...")
+	cmd.Dir = dir
+	if o, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(o), "no extractor ran") {
+		t.Errorf("-ir with -ir-out: err %v, output %s", err, o)
+	}
+	if _, err := os.Stat(stream); err != nil {
+		t.Errorf("the file that -ir reads was removed: %v", err)
+	}
+}
+
 // A language found by its marker whose extractor is missing is skipped under -lang auto: no stream is kept, so the run is the error of a run
 // with no extractor, and the file is not left.
 func TestIndexIROutSkippedLanguageKeepsNothing(t *testing.T) {

@@ -57,17 +57,31 @@ func batchBundles(workers, fixtures int) int {
 // argsOf gives the arguments of the analysis of a fixture (after "analyze"); a fixture with a failed analysis, or an incomplete one, is an error, as it is
 // when rivus is run on it alone.
 func batchedOutputs(lang Lang, rivus, bench, tmp string, fixtures []string, workers int, argsOf func(fixture string) ([]string, error)) (map[string][]byte, error) {
-	root, patterns := lang.Batch(bench, batchFixtures)
-	root, err := filepath.Abs(root)
+	root, patterns, err := batchLoad(lang, bench)
 	if err != nil {
 		return nil, err
 	}
+	return inBundles(fixtures, workers, func(i int, bundle []string) (map[string][]byte, error) {
+		return runBundle(rivus, root, patterns, tmp, fmt.Sprintf("batch%d", i), bundle, argsOf)
+	})
+}
+
+// batchLoad is what the runs of a batch of the fixtures of lang load: lang.Batch, with the root made absolute.
+func batchLoad(lang Lang, bench string) (root string, patterns []string, err error) {
+	root, patterns = lang.Batch(bench, batchFixtures)
+	root, err = filepath.Abs(root)
+	return root, patterns, err
+}
+
+// inBundles shares the fixtures between batchBundles runs of run, at once, and gives what all of them gave, keyed by fixture; a bundle that failed fails
+// the whole (the first one in the order of the bundles).
+func inBundles[T any](fixtures []string, workers int, run func(i int, bundle []string) (map[string]T, error)) (map[string]T, error) {
 	n := batchBundles(workers, len(fixtures))
 	bundles := make([][]string, n)
 	for i, f := range fixtures {
 		bundles[i%n] = append(bundles[i%n], f)
 	}
-	outputs := make(map[string][]byte, len(fixtures))
+	all := make(map[string]T, len(fixtures))
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	errs := make([]error, n)
@@ -75,12 +89,12 @@ func batchedOutputs(lang Lang, rivus, bench, tmp string, fixtures []string, work
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			got, err := runBundle(rivus, root, patterns, tmp, fmt.Sprintf("batch%d", bi), bundle, argsOf)
+			got, err := run(bi, bundle)
 			mu.Lock()
 			defer mu.Unlock()
 			errs[bi] = err
 			for f, o := range got {
-				outputs[f] = o
+				all[f] = o
 			}
 		}()
 	}
@@ -90,7 +104,7 @@ func batchedOutputs(lang Lang, rivus, bench, tmp string, fixtures []string, work
 			return nil, err
 		}
 	}
-	return outputs, nil
+	return all, nil
 }
 
 // execBatch is one run of `rivus analyze -batch` for the jobs of spec: it gives the answer of each job, in order (the caller reads the output files).

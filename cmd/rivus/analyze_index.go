@@ -39,6 +39,9 @@ func runIndex(args []string) error {
 	pats := c.o.takeArgs(fs, args)
 	o := &c.o
 	o.irOut = *c.irOut
+	if err := o.removeStaleIROut(); err != nil {
+		return err
+	}
 	path, err := graphFile(*c.db, o)
 	if err != nil {
 		return err
