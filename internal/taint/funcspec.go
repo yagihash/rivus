@@ -326,6 +326,7 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 	}
 	sum.clip()
 	e.ropes.share(sum)
+	e.columns.share(sum)
 	if g := e.summaryOf(fn); g != nil {
 		sp.deps[fn] = g.Sig
 	}

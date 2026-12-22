@@ -355,6 +355,7 @@ func (e *Engine) Run() *Result {
 		st.TimeoutOvershootMilli = over
 	}
 	e.ropes.drop()
+	e.columns.drop()
 	return e.collect(st)
 }
 
@@ -406,6 +407,7 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	sum := joinSummaries(e.summaryOf(fn), s.summarize())
 	sum.clip()
 	e.ropes.share(sum)
+	e.columns.share(sum)
 	if c := e.coarse[fn]; c != nil {
 		sum.Coarse = c
 	}
