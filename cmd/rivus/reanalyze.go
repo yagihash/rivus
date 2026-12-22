@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"time"
@@ -10,14 +11,39 @@ import (
 	"github.com/yagihash/rivus/internal/report"
 )
 
-// internalBudget is the work limit that RIVUS_INTERNAL_BUDGET sets (0: the engine's default). There is no flag for it; the tests of
-// the cut of a function use it.
-func internalBudget() int {
-	n, _ := strconv.Atoi(os.Getenv("RIVUS_INTERNAL_BUDGET"))
-	if n < 0 {
-		return 0
+// internalLimits are the limits that the environment sets for the tests of the cut of a function: there is no flag for them.
+type internalLimits struct {
+	budget         int           // RIVUS_INTERNAL_BUDGET: the work limit (0: the engine's default)
+	depFuncTimeout time.Duration // RIVUS_INTERNAL_DEP_FUNC_TIMEOUT: -func-timeout of the functions of dependencies only (0: none)
+}
+
+// readInternalLimits reads them, once for a run. A value that is not one is ignored and said in one line on w.
+func readInternalLimits(getenv func(string) string, w io.Writer) internalLimits {
+	var l internalLimits
+	if v := getenv("RIVUS_INTERNAL_BUDGET"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			l.budget = n
+		} else {
+			fmt.Fprintf(w, "rivus: RIVUS_INTERNAL_BUDGET: %q is not a number of 0 or more; ignored\n", v)
+		}
 	}
-	return n
+	if v := getenv("RIVUS_INTERNAL_DEP_FUNC_TIMEOUT"); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d >= 0 {
+			l.depFuncTimeout = d
+		} else {
+			fmt.Fprintf(w, "rivus: RIVUS_INTERNAL_DEP_FUNC_TIMEOUT: %q is not a duration of 0 or more; ignored\n", v)
+		}
+	}
+	return l
+}
+
+// timeLeft is what the run's -timeout (0: no limit) leaves for another analysis after used; false when nothing is left.
+func timeLeft(timeout, used time.Duration) (time.Duration, bool) {
+	if timeout <= 0 {
+		return timeout, true
+	}
+	left := timeout - used
+	return left, left > 0
 }
 
 // analyze runs the pipeline (analyzeOnce). When the only functions that a limit stopped (the work limit, -func-timeout) are
@@ -27,15 +53,16 @@ func internalBudget() int {
 // last one that still stops new ones is incomplete (the reason is the limit). The whole run's -timeout is shared by the rounds.
 func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*report.Report, error) {
 	start := time.Now()
+	limits := readInternalLimits(os.Getenv, os.Stderr)
+	left := o.timeout
 	var earlier [][]report.CutFunction
 	dropped := map[string]bool{}
 	for round := 1; ; round++ {
 		oc := *o
 		oc.dropFuncs = dropped
 		oc.earlier = earlier
-		if o.timeout > 0 && round > 1 {
-			oc.timeout = o.timeout - time.Since(start)
-		}
+		oc.limits = limits
+		oc.timeout = left
 		rep, err := oc.analyzeOnce(patterns, extra...)
 		if err != nil {
 			return nil, err
@@ -44,9 +71,12 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		if rep != nil { // an index without the flow layer has no report
 			next = reanalysisCuts(rep, oc.cuts, dropped)
 		}
-		if next == nil || round >= report.MaxReanalysisRounds || (o.timeout > 0 && time.Since(start) >= o.timeout) || o.irFile == "-" {
+		var more bool
+		left, more = timeLeft(o.timeout, time.Since(start))
+		if next == nil || round >= report.MaxReanalysisRounds || !more || o.irFile == "-" {
+			timeout := o.timeout
 			*o = oc
-			o.dropFuncs, o.earlier = nil, nil
+			o.dropFuncs, o.earlier, o.timeout = nil, nil, timeout
 			if rep != nil && len(earlier) > 0 {
 				finishReanalysis(rep, oc.cuts, earlier)
 			}
@@ -61,8 +91,9 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 }
 
 // reanalysisCuts are the functions of dependencies to leave out of another analysis, nil when the analysis is to stand: it was
-// stopped on something else than the work limit and -func-timeout, a function of the project was stopped, or nothing new is left to
-// leave out.
+// incomplete for something else than the work limit and -func-timeout, a function of the project was stopped, or nothing new is left
+// to leave out. Something else (an unread package, no convergence, the run's -timeout) makes the result incomplete whatever another
+// analysis does, so what was found stands, with the partial summaries of the stopped functions.
 func reanalysisCuts(rep *report.Report, cuts []report.CutFunction, dropped map[string]bool) []report.CutFunction {
 	for _, r := range rep.Summary.IncompleteReasons {
 		if r != report.ReasonBudget && r != report.ReasonFuncTimeout {

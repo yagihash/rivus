@@ -79,11 +79,6 @@ func sortCut(all []CutFunction) {
 	})
 }
 
-// FunctionsCutOf lists the functions that a limit stopped. nil when none was.
-func FunctionsCutOf(us []*taint.Uncertainty) *FunctionsCut {
-	return FunctionsCutFrom(CutFunctionsOf(us))
-}
-
 // FunctionsCutFrom is the summary of a list of cut functions (CutFunctionsOf, with the ones of earlier rounds added). nil when it is empty.
 func FunctionsCutFrom(all []CutFunction) *FunctionsCut {
 	if len(all) == 0 {

@@ -124,9 +124,10 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 		opts.MemoryStop = &stop.Flag
 	}
 	opts.FuncTimeout = o.funcTimeout
-	if b := internalBudget(); b > 0 {
-		opts.Budget = b
+	if o.limits.budget > 0 {
+		opts.Budget = o.limits.budget
 	}
+	opts.DepFuncTimeout = o.limits.depFuncTimeout
 	opts.MaxPasses = o.passes
 	opts.NumericTaint = o.numeric
 	opts.CharTaint = o.charTaintOn(o.knownLangs())

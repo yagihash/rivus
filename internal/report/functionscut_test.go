@@ -6,8 +6,8 @@ import (
 	"github.com/yagihash/rivus/internal/taint"
 )
 
-func TestFunctionsCutOfNamesTheFunctionThePackageAndHowToAvoidIt(t *testing.T) {
-	if FunctionsCutOf(nil) != nil {
+func TestFunctionsCutNamesTheFunctionThePackageAndHowToAvoidIt(t *testing.T) {
+	if FunctionsCutFrom(CutFunctionsOf(nil)) != nil {
 		t.Fatal("nothing cut: no entry")
 	}
 	us := []*taint.Uncertainty{
@@ -16,7 +16,7 @@ func TestFunctionsCutOfNamesTheFunctionThePackageAndHowToAvoidIt(t *testing.T) {
 		{Kind: taint.KindDepthLimit, Detail: "the time limit was reached"},
 		{Kind: taint.KindRecursionApproximation, Detail: "budget: not this kind", Func: "example.com/app.Other"},
 	}
-	got := FunctionsCutOf(us)
+	got := FunctionsCutFrom(CutFunctionsOf(us))
 	if got == nil || got.Functions != 2 || got.Project != 1 || got.Dependencies != 1 || len(got.Top) != 2 {
 		t.Fatalf("got %+v", got)
 	}

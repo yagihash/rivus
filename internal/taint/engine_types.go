@@ -38,6 +38,10 @@ type Options struct {
 	// the budget; a function that exceeds it is treated like one that
 	// exceeded the budget (depth_limit). Zero means the default.
 	FuncTimeout time.Duration
+	// DepFuncTimeout, when not zero, is the time of the analysis of one function of a dependency, in place of FuncTimeout.
+	// cmd/rivus sets it from RIVUS_INTERNAL_DEP_FUNC_TIMEOUT, so that a test can have the clock stop a dependency and
+	// nothing of the project; there is no flag.
+	DepFuncTimeout time.Duration
 	// Budget bounds the number of elements added while analysing one
 	// function. A function that exceeds it is cut short and recorded as
 	// depth_limit; its summary may then miss flows. Zero means the default.
