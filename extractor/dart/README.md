@@ -142,8 +142,8 @@ file_content]`, so that the label a sanitizer adds does not make it fire.
   (repeatable; `rivus analyze -read-dep`) adds a named dependency. Imports are still followed through the others, so a
   named package behind one that is not named is found. Each dependency left out is a `dep_not_read` record with its
   `package:` name; a name that `package_config.json` does not have stops the extractor. A flow that went through the body
-  of a dependency disappears unless a model covers it: a protobuf message read through `GeneratedMessage` is followed
-  today only because the body of `package:protobuf` is read.
+  of a dependency disappears unless a model covers it (a protobuf message is followed by the `dart/protobuf` pack that
+  rivus bundles).
 - `--body-replaced package:<name>` (repeatable; `rivus analyze` passes the packages that the rule files and
   `-body-replaced` declare): the models stand for the package, so its files are not resolved or
   lowered and the stream has no function of it. The library is still built (the declarations and the types of the

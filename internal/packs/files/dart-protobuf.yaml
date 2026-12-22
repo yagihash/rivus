@@ -1,0 +1,127 @@
+# package:protobuf (Dart): the runtime that the generated messages call. It has no source and no sink, only how a value
+# goes through a message.
+#
+# A generated getter or setter gives the runtime the index of the field as a constant ($_getSZ(0), $_setString(1, v)), and
+# the names of the getters and setters differ from project to project, so the rows are on the accessors of
+# GeneratedMessage: recv[arg0] holds one field apart from the others. The methods that take a tag number (getField,
+# setField) reach every field, since the tags and the indexes are not the same numbers (the first field has index 0 and
+# tag 1): one key for both would miss flows.
+#
+# What no row can say, so a flow through it is not reported: a value put into what a read hands back and read again
+# through the message (a repeated or a map field: m.tags.add(v), also in the generated factory; an unset sub-message:
+# m.child.v = v, m.ensureChild().v = v), and what the callback of rebuild or copyWith sees or does.
+ruleset: rivus/dart/protobuf@1
+pack:
+  name: protobuf
+  lang: dart
+  dependencies: [protobuf]
+verified_versions:
+  - package: protobuf
+    versions: ">=6.1.0 <7.0.0"
+    checked: "2026-12-22"
+
+propagators:
+  # Read one field: the index picks it.
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getN
+    flows: [{from: "recv[arg0]", to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getList
+    flows: [{from: "recv[arg0]", to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getMap
+    flows: [{from: "recv[arg0]", to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_ensure
+    flows: [{from: "recv[arg0]", to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getBF
+    flows: [{from: "recv[arg0]", to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getIZ
+    flows: [{from: "recv[arg0]", to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getSZ
+    flows: [{from: "recv[arg0]", to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getI64
+    flows: [{from: "recv[arg0]", to: result}]
+  # The same, with the default that an unset field gives back.
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_get
+    flows: [{from: "recv[arg0]", to: result}, {from: arg1, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getB
+    flows: [{from: "recv[arg0]", to: result}, {from: arg1, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getI
+    flows: [{from: "recv[arg0]", to: result}, {from: arg1, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getS
+    flows: [{from: "recv[arg0]", to: result}, {from: arg1, to: result}]
+  # Write one field: the index picks it.
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_setBool
+    flows: [{from: arg1, to: "recv[arg0]"}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_setBytes
+    flows: [{from: arg1, to: "recv[arg0]"}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_setString
+    flows: [{from: arg1, to: "recv[arg0]"}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_setFloat
+    flows: [{from: arg1, to: "recv[arg0]"}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_setDouble
+    flows: [{from: arg1, to: "recv[arg0]"}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_setSignedInt32
+    flows: [{from: arg1, to: "recv[arg0]"}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_setUnsignedInt32
+    flows: [{from: arg1, to: "recv[arg0]"}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_setInt64
+    flows: [{from: arg1, to: "recv[arg0]"}]
+  # By tag number (or extension): a tag is not an index, so every field.
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.setField
+    flows: [{from: arg1, to: "recv[]"}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_setField
+    flows: [{from: arg1, to: "recv[]"}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.setExtension
+    flows: [{from: arg1, to: "recv[]"}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.addExtension
+    flows: [{from: arg1, to: "recv[]"}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.getField
+    flows: [{from: "recv[]", to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.getFieldOrNull
+    flows: [{from: "recv[]", to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.getExtension
+    flows: [{from: "recv[]", to: result}]
+  # The whole message read.
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.writeToBuffer
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.writeToJson
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.writeToJsonMap
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.toProto3Json
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.toString
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.toDebugString
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.unknownFields
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.freeze
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.toBuilder
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.copyWith
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#TextFormatExtension.toTextFormat
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#TextFormatExtension.writeTextFormat
+    flows: [{from: recv, to: arg0}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.writeToCodedBufferWriter
+    flows: [{from: recv, to: arg0}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessageGenericExtensions.deepCopy
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessageGenericExtensions.rebuild
+    flows: [{from: recv, to: result}]
+  # The whole message written.
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.mergeFromBuffer
+    flows: [{from: arg0, to: recv}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.mergeFromCodedBufferReader
+    flows: [{from: arg0, to: recv}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.mergeFromJson
+    flows: [{from: arg0, to: recv}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.mergeFromJsonMap
+    flows: [{from: arg0, to: recv}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.mergeFromProto3Json
+    flows: [{from: arg0, to: recv}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.mergeFromMessage
+    flows: [{from: arg0, to: recv}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.mergeUnknownFields
+    flows: [{from: arg0, to: recv}]

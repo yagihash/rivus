@@ -104,3 +104,35 @@ void constantThroughParameterY() {
   final m = User(name: source());
   sink(m.at(1));
 }
+
+void setFieldThenEmailY() {
+  final m = User();
+  m.setField(2, source());
+  sink(m.email);
+}
+
+void interpolationY() {
+  final m = User(name: source());
+  sink('$m');
+}
+
+// the methods of the extensions of GeneratedMessage
+void deepCopyY() {
+  final m = User(name: source());
+  sink(m.deepCopy().name);
+}
+
+void toTextFormatY() {
+  final m = User(name: source());
+  sink(m.toTextFormat());
+}
+
+void mergeFromJsonY() {
+  final m = User()..mergeFromJson(source());
+  sink(m.name);
+}
+
+void mergeFromMessageY() {
+  final m = User()..mergeFromMessage(User(name: source()));
+  sink(m.name);
+}
