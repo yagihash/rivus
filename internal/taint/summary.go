@@ -48,7 +48,8 @@ type OutElem struct {
 	// (flatCauseOf; the notes of the container elements do not stop it, nor those of a dynamic call when the cell is small:
 	// maxDynamicKeepCell; the note of a pointer alias does): the output has the shape of what was read, so a caller puts what
 	// it finds below the part it read at the same part of the output
-	// (summary_apply.go). A model or an unmodeled call carries everything into one cell, and then the places are not kept.
+	// (summary_apply.go). A model or an unmodeled call carries everything into one cell, and then the places are not kept;
+	// nor does an element that widen made of parts it does not name (flattenMerged).
 	KeepShape bool
 	// Flat is why KeepShape is false (flatcause.go): a diagnostic, not in signature().
 	Flat flatCause
@@ -307,6 +308,7 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 		cap   string
 	}
 	merged := map[key]OutElem{}
+	stands := map[key]bool{} // the element of this key stands for a part that it does not name
 	var order []key
 	var out []OutElem
 	for _, oe := range elems {
@@ -320,7 +322,13 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 		// the flow of what the closure captured
 		cp := capPrefix(oe.E.Path())
 		k := key{int(oe.E.Param), oe.E.Mods(), cp}
+		if oe.E.Path() != cp {
+			stands[k] = true
+		}
 		cur, ok := merged[k]
+		if ok && oe.Flat == flatWidened {
+			cur.flattenMerged()
+		}
 		if !ok {
 			order = append(order, k)
 			w := oe
@@ -336,9 +344,33 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 		merged[k] = cur
 	}
 	for _, k := range order {
-		out = append(out, merged[k])
+		m := merged[k]
+		if stands[k] {
+			m.flattenMerged()
+		}
+		out = append(out, m)
 	}
 	return out, len(out) < len(elems)
+}
+
+// flattenMerged takes the shape away from an element that stands for parts it does not name: a caller that kept the shape
+// would put what it finds below the whole argument at the same places below the output, and so copy every field of the
+// argument into an output that only one of them reached (a field of a struct below another field of the same struct).
+func (oe *OutElem) flattenMerged() {
+	if oe.KeepShape {
+		oe.KeepShape, oe.Flat = false, flatWidened
+	}
+}
+
+// flattenWithMerged takes the shape from two elements of the same taint when one of them is widen's, and reports whether it
+// did: a join that gave the shape back would have widen take it again, and the rounds would take turns.
+func flattenWithMerged(a, b *OutElem) bool {
+	if a.Flat != flatWidened && b.Flat != flatWidened {
+		return false
+	}
+	a.flattenMerged()
+	b.flattenMerged()
+	return true
 }
 
 // standsForMerged reports whether the element of a widened output may stand for parts of a parameter that widen merged:
