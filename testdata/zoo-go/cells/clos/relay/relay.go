@@ -43,7 +43,7 @@ func wrapperDecoy(g fnD, s string) { runDecoy(g, s) }
 
 func decoyA(s string) {
 	wrapperDecoy(func(x string) {
-		mark.SinkCmd(x) // @sink(none) @fp @nosink(clos-relay-decoy) @fp @ref(XTALK)
+		mark.SinkCmd(x) // @sink(none) @nosink(clos-relay-decoy)
 	}, s)
 }
 

@@ -372,6 +372,10 @@ func (s *state) callBody(cc *callCtx) {
 		n.seq = goMark(ci)
 		notes = append(notes, n)
 	}
+	var origin *originSet
+	if ci.Callee.Kind == ir.CalleeValue && s.originsOn() && len(ci.Args) > 0 {
+		origin = s.originWalk().of(ci.Args[0])
+	}
 	which := s.dispatchGuards(cc, withBody)
 	if n := s.funcIntoDependency(cc, withBody, modelled); n != nil {
 		notes = append(notes[:len(notes):len(notes)], n)
@@ -384,7 +388,11 @@ func (s *state) callBody(cc *callCtx) {
 		if dispatch != nil && s.eng.summaryOf(fn) != nil {
 			s.eng.noteApplied(ci, i, len(withBody))
 		}
+		if origin != nil {
+			s.calledEnv = origin.envOf(fn.ID)
+		}
 		s.applySummary(cc, fn, b, notes, which[fn])
+		s.calledEnv = nil
 	}
 	switch {
 	case ruleOnly, modelled:
@@ -499,9 +507,23 @@ func (s *state) valueCandidates(cc *callCtx) {
 	var external []string
 	keep := s.specCandidates(ci.Callee)
 	s.noteCandidateParams(ci.Callee)
+	var origin *originSet
+	if s.originsOn() && !ci.Callee.ValueElems && len(ci.Args) > 0 {
+		origin = s.originWalk().of(ci.Args[0])
+		if origin != nil && !originHits(origin, cands) {
+			origin = nil // none of the candidates: not what the walk knows of
+		}
+	}
 	for i, c := range cands {
 		if keep != nil && !keep(c) {
 			continue
+		}
+		var calledEnv []*originSet
+		if origin != nil {
+			if !originHits(origin, cands[i:i+1]) {
+				continue
+			}
+			calledEnv = origin.envOf(string(c.ID))
 		}
 		if s.spec != nil {
 			s.eng.specValueApplies.Add(1)
@@ -520,7 +542,9 @@ func (s *state) valueCandidates(cc *callCtx) {
 			if s.eng.summaryOf(fn) != nil {
 				s.eng.noteApplied(ci, i, len(cands))
 			}
+			s.calledEnv = calledEnv
 			s.applySummary(cx, fn, b, notes, guards[string(c.ID)])
+			s.calledEnv = nil
 			continue
 		}
 		if cx.sym != "" && len(rules.CallSources[cx.sym]) > 0 {
@@ -532,6 +556,18 @@ func (s *state) valueCandidates(cc *callCtx) {
 		kind, detail := externalKind(external, "")
 		s.unmodeled(cc, s.newNote(ci, kind, detail, ""))
 	}
+}
+
+// originHits says whether one of the candidates is among the functions of the origin.
+func originHits(o *originSet, cands []ir.ValueCand) bool {
+	for _, c := range cands {
+		for _, a := range o.alts {
+			if a.id == string(c.ID) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // externalKind tells why a call to a function without a body cannot be

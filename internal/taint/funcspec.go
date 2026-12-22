@@ -76,7 +76,9 @@ type specCtx struct {
 	// run are not analysed (live)
 	branch map[int]constant.Value
 	live   []bool
-	depth  int
+	// origins are the functions that the parameters and captured variables may be (funcorigin.go)
+	origins map[int]*originSet
+	depth   int
 	// deps are the summaries that the analysis read (the function and the signature it had), with those that the
 	// analyses it made read
 	deps map[*sg.Func]string
@@ -186,7 +188,7 @@ type specKeys struct {
 	nums map[string]uint64
 }
 
-func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, branches []branchSeed, depth int) string {
+func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, branches []branchSeed, origins map[int]*originSet, depth int) string {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	var buf [128]byte
@@ -225,6 +227,16 @@ func (k *specKeys) key(fn *sg.Func, seeds []funcSeed, consts []constSeed, branch
 		str(string(c.kind))
 		str(c.value)
 	}
+	slots := make([]int, 0, len(origins))
+	for i := range origins {
+		slots = append(slots, i)
+	}
+	sort.Ints(slots)
+	num(len(slots))
+	for _, i := range slots {
+		num(i)
+		str(origins[i].key)
+	}
 	return string(b)
 }
 
@@ -247,10 +259,11 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 	}
 	consts := s.constSeedsOf(fn, sum, argv)
 	branches := s.branchSeedsOf(fn, argv)
-	if len(seeds) == 0 && len(consts) == 0 && len(branches) == 0 {
+	origins := s.originSeeds(fn, argv, s.calledEnv)
+	if len(seeds) == 0 && len(consts) == 0 && len(branches) == 0 && len(origins) == 0 {
 		return sum
 	}
-	got := s.eng.specOf(s.fn, fn, seeds, consts, branches, depth)
+	got := s.eng.specOf(s.fn, fn, seeds, consts, branches, origins, depth)
 	if got == nil {
 		return sum
 	}
@@ -270,8 +283,8 @@ func (s *state) specSummary(fn *sg.Func, sum *Summary, argv []*sg.Value) *Summar
 // were one to have read an older summary, its entry names that signature in deps, specFresh fails for it, and the next user makes
 // the analysis again and joins it with the entry (joinSummaries). A chain of analyses has the depth in its keys, which grows
 // along it, so no two of them wait for each other.
-func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed, branches []branchSeed, depth int) *specEntry {
-	key := e.specKeys.key(fn, seeds, consts, branches, depth)
+func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed, branches []branchSeed, origins map[int]*originSet, depth int) *specEntry {
+	key := e.specKeys.key(fn, seeds, consts, branches, origins, depth)
 	km, _ := e.specKeyMu.LoadOrStore(key, &sync.Mutex{})
 	km.(*sync.Mutex).Lock()
 	defer km.(*sync.Mutex).Unlock()
@@ -283,7 +296,7 @@ func (e *Engine) specOf(user, fn *sg.Func, seeds []funcSeed, consts []constSeed,
 		return ent
 	}
 	e.specRuns.Add(1)
-	sp := &specCtx{seeds: seeds, depth: depth + 1, deps: map[*sg.Func]string{}}
+	sp := &specCtx{seeds: seeds, origins: origins, depth: depth + 1, deps: map[*sg.Func]string{}}
 	if len(consts) > 0 {
 		sp.consts = make(map[int]string, len(consts))
 		for _, c := range consts {
