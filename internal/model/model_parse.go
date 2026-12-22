@@ -5,13 +5,23 @@ import (
 	"fmt"
 	"io"
 	"regexp"
-	"strings"
 
 	"go.yaml.in/yaml/v4"
 )
 
-// Parse reads one rule file.
+// Parse reads one rule file that comes from outside: a file of -rules, or one that a project brings. origin is its path, and
+// says nothing about what the file may hold.
 func Parse(r io.Reader, origin string) (*RuleSet, error) {
+	return parse(r, origin, false)
+}
+
+// ParseBuiltin reads one of the rule files that rivus embeds; its origin is "builtin:" and the name. Only these may say
+// `origin: builtin` and have the rows that are for the built-in sets.
+func ParseBuiltin(r io.Reader, name string) (*RuleSet, error) {
+	return parse(r, "builtin:"+name, true)
+}
+
+func parse(r io.Reader, origin string, builtin bool) (*RuleSet, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return nil, err
@@ -37,11 +47,11 @@ func Parse(r io.Reader, origin string) (*RuleSet, error) {
 			return nil, fmt.Errorf("%s: line %d: a rule file is one YAML document: what follows the second \"---\" is not read (put the rules in one document, or in another file)", origin, next.Line)
 		}
 	}
-	rs.Origin = origin
+	rs.Origin, rs.builtin = origin, builtin
 	setAdoptLines(data, rs.AdoptRules)
 	// `builtin` says that rivus itself embeds the rule: a file that comes from outside cannot say it (it would
 	// make its own rules look vetted, and the filters of origin would take it for one of rivus')
-	if !strings.HasPrefix(origin, "builtin:") {
+	if !builtin {
 		if err := rs.rejectBuiltinOrigin(); err != nil {
 			return nil, fmt.Errorf("%s: %w", origin, err)
 		}
@@ -50,7 +60,7 @@ func Parse(r io.Reader, origin string) (*RuleSet, error) {
 	if err := rs.validate(); err != nil {
 		return nil, fmt.Errorf("%s: %w", origin, err)
 	}
-	if !strings.HasPrefix(origin, "builtin:") {
+	if !builtin {
 		if err := rs.rejectBuiltinOnlyRuns(); err != nil {
 			return nil, fmt.Errorf("%s: %w", origin, err)
 		}
@@ -131,7 +141,7 @@ func (rs *RuleSet) fillOrigins() {
 	def := rs.DefaultOrigin
 	if def == "" {
 		def = OriginHuman
-		if strings.HasPrefix(rs.Origin, "builtin:") {
+		if rs.builtin {
 			def = OriginBuiltin
 		}
 		rs.DefaultOrigin = def

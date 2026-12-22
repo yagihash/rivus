@@ -199,11 +199,11 @@ func loadAdoptPair(t *testing.T, edit func(hand, gen string) (string, string)) (
 	if edit != nil {
 		hs, gs = edit(hs, gs)
 	}
-	hand, err := Parse(strings.NewReader(hs), "builtin:go-fake.yaml")
+	hand, err := ParseBuiltin(strings.NewReader(hs), "go-fake.yaml")
 	if err != nil {
 		return nil, nil, err
 	}
-	gen, err := Parse(strings.NewReader(gs), "builtin:go-fake.adopt.gen.yaml")
+	gen, err := ParseBuiltin(strings.NewReader(gs), "go-fake.adopt.gen.yaml")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -290,7 +290,7 @@ func TestDecisionList(t *testing.T) {
 
 func TestAdoptGenFileWithoutItsHandFile(t *testing.T) {
 	g, _ := os.ReadFile("testdata/adopt/go-fake.adopt.gen.yaml")
-	gen, err := Parse(strings.NewReader(string(g)), "builtin:go-fake.adopt.gen.yaml")
+	gen, err := ParseBuiltin(strings.NewReader(string(g)), "go-fake.adopt.gen.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

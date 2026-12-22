@@ -112,7 +112,7 @@ func (s *state) controllerOf(v *sg.Value) *sg.Value {
 		if r == nil || l.Path != "" || r.Instr == nil || r.Instr.Callee == nil || r.Func != s.fn {
 			continue
 		}
-		if _, ok := s.eng.rules.ControllerNew(r.Instr.Callee.Symbol); !ok {
+		if !s.eng.rules.IsRole(r.Instr.Callee.Symbol, model.RoleControllerNew) {
 			continue
 		}
 		if ctl != nil && ctl != r {
@@ -129,8 +129,8 @@ func (s *state) controllerOf(v *sg.Value) *sg.Value {
 // syncController says that the call makes a controller whose listeners are called in add: `sync` is the literal true, and
 // the callbacks that change the order are not given.
 func (e *Engine) syncController(in *sg.Instr) bool {
-	row, ok := e.rules.ControllerNew(in.Callee.Symbol)
-	if !ok || len(in.ArgNames) == 0 || len(in.ArgNames) != len(in.Args) {
+	row, ok := e.rules.RoleOf(in.Callee.Symbol)
+	if !ok || row.Role != model.RoleControllerNew || len(in.ArgNames) == 0 || len(in.ArgNames) != len(in.Args) {
 		return false
 	}
 	sync := false

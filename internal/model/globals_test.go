@@ -73,7 +73,7 @@ func TestConfigReadsHaveProvenance(t *testing.T) {
 		}
 	}
 	// The built-in rules say builtin without writing it.
-	b, err := Parse(strings.NewReader("ruleset: a@1\nconfig_reads:\n  - symbol: os.Getenv\n"), "builtin:x")
+	b, err := ParseBuiltin(strings.NewReader("ruleset: a@1\nconfig_reads:\n  - symbol: os.Getenv\n"), "x")
 	if err != nil || b.ConfigReads[0].Origin != OriginBuiltin {
 		t.Errorf("builtin: %v %+v", err, b)
 	}

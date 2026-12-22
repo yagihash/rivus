@@ -1,8 +1,6 @@
 package taint
 
 import (
-	"strings"
-
 	"github.com/yagihash/rivus/internal/ir"
 	"github.com/yagihash/rivus/internal/model"
 	"github.com/yagihash/rivus/internal/sg"
@@ -18,12 +16,12 @@ func (s *state) sourceIsTargetType(cc *callCtx, from, to model.Selector) bool {
 		return false
 	}
 	for _, d := range dsts {
-		pt := string(interfaceOrigin(d))
-		if !strings.HasPrefix(pt, "*") {
+		pt, ok := interfaceOrigin(d).Pointee()
+		if !ok {
 			return false
 		}
 		for _, v := range srcs {
-			if t := interfaceOrigin(v); t == "" || string(t) != pt[1:] {
+			if t := interfaceOrigin(v); t == "" || t != pt {
 				return false
 			}
 		}

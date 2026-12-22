@@ -81,9 +81,3 @@ func canonRoles(m map[string]RoleRow, canon func(string) string) map[string]Role
 	}
 	return out
 }
-
-// ControllerNew is the row of a function that makes a StreamController.
-func (r *Rules) ControllerNew(symbol string) (RoleRow, bool) {
-	row, ok := r.RoleOf(symbol)
-	return row, ok && row.Role == RoleControllerNew
-}

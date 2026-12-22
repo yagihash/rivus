@@ -45,7 +45,7 @@ func TestRunsOperandRows(t *testing.T) {
 		"  - {symbol: fmt.Printf, runs: operands, at: arg1, format: arg0}\n" +
 		"  - {symbol: errors.Is, runs: chain, at: arg0, methods: [Is, Unwrap]}\n" +
 		"  - {symbol: sort.Sort, runs: methods, at: arg0, methods: [Len, Less, Swap]}\n"
-	rs, err := Parse(strings.NewReader(ok), "builtin:t")
+	rs, err := ParseBuiltin(strings.NewReader(ok), "t")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,6 +71,7 @@ func TestRunsOperandRows(t *testing.T) {
 // The kinds that only the embedded rivus/go/runs set is read for are refused in a rule file, with the row and the reason; the
 // kinds that a user's rules do use pass.
 func TestRunsBuiltinOnlyKindsAreRefused(t *testing.T) {
+	t.Parallel()
 	for _, row := range []string{
 		"{symbol: fmt.Printf, runs: operands, at: arg1, format: arg0}",
 		"{symbol: errors.Is, runs: chain, at: arg0, methods: [Is]}",
@@ -88,6 +89,7 @@ func TestRunsBuiltinOnlyKindsAreRefused(t *testing.T) {
 
 // An unknown kind is told as such, whatever trait or method the row carries.
 func TestRunsUnknownKindBeforeTrait(t *testing.T) {
+	t.Parallel()
 	_, err := parseSet(t, "ruleset: t@1\nruns:\n  - {symbol: a::f, runs: bogus, trait: T, method: m}\n")
 	if err == nil || !strings.Contains(err.Error(), "want receiver") {
 		t.Errorf("err = %v", err)
@@ -123,6 +125,19 @@ func TestRunsRustRows(t *testing.T) {
 		_, err := parseSet(t, "ruleset: t@1\nruns:\n  - "+c.row+"\n")
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want %q", c.name, err, c.want)
+		}
+	}
+}
+
+// A path that reads like the name of an embedded set is a file from outside all the same.
+func TestPathWithBuiltinPrefixIsNotBuiltin(t *testing.T) {
+	t.Parallel()
+	for _, text := range []string{
+		"ruleset: t@1\norigin: builtin\n",
+		"ruleset: t@1\nruns:\n  - {symbol: sort.Sort, runs: methods, at: arg0, methods: [Len]}\n",
+	} {
+		if _, err := Parse(strings.NewReader(text), "builtin:go-x.yaml"); err == nil {
+			t.Errorf("accepted: %q", text)
 		}
 	}
 }
