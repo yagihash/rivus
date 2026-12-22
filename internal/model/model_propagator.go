@@ -170,6 +170,10 @@ type Flow struct {
 	// hands back an element of a container (Index::index) has to say it: collected, the write to one field of
 	// the element would be read back from every other field. A flow of a sanitizer collects, as without it.
 	KeepShape bool `yaml:"keep_shape"`
+	// ThroughPointer says that the argument is an interface that the call opens: what the pointer in it refers to is read
+	// too, as a type assertion reads it (errors.AsType). It matters where the argument is a parameter, whose pointee is not
+	// at its root. It goes with keep_shape.
+	ThroughPointer bool `yaml:"through_pointer"`
 	// SameShape says that the call only moves its argument, as it is: what the argument holds at a place is at the same place of
 	// the destination (Rc::new, Mutex::new, Mutex::into_inner, Pin::new: a wrapper holds its value at its own root). The caller's cells are
 	// copied, field by field, and so are the parts of a parameter that the function reads, so that a summary says which part of
@@ -198,10 +202,23 @@ type Flow struct {
 	// It goes through a summary: a function that hands the value on with such a flow is read bare by its callers too. Without it a
 	// flow reads the parts as it reads everything below the source.
 	Bare bool `yaml:"bare"`
+	// ErrorOperands says how a flow from the variadic arguments (`from: args`) reads the operands of the static type error
+	// (ErrorOperandsBare, ErrorOperandsParts); empty reads them as every other operand. A printer writes the text of an
+	// error, not the parts that a model keeps beside it.
+	ErrorOperands string `yaml:"error_operands"`
 	// Assumed is set on the flows that DerivedFlows makes (not read from a file): the use of the flow is
 	// an assumed_call, and the text is its detail.
 	Assumed string `yaml:"-"`
 }
+
+// Values of Flow.ErrorOperands.
+const (
+	// ErrorOperandsBare reads an error operand as a bare flow does (Flow.Bare).
+	ErrorOperandsBare = "bare"
+	// ErrorOperandsParts reads nothing but the parts of the error operands: for a result that wraps the error
+	// (fmt.Errorf), to a named part of its own, so that its text does not show them and errors.As still finds them.
+	ErrorOperandsParts = "parts"
+)
 
 // Modes of a call row.
 const (

@@ -318,6 +318,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				s.unmodeled(cc, s.newNote(cc.in, KindUnmodeledLibraryCall, "the channel of this end is not followed to its other ends here: what is sent may come out elsewhere", cc.sym))
 			}
 		}
+		if fl.ErrorOperands == model.ErrorOperandsParts && !s.eng.namedParts {
+			continue // no rule writes a named part: there is none to keep
+		}
 		var src, capSrc []found
 		wholeMap := false // a map is copied whole into the result: each key keeps its cell (mapkeycells.go)
 		var keep []Loc
@@ -342,6 +345,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 					views = views[:len(views)-len(l)]
 				}
 				keep = append(keep, views...)
+				if fl.ThroughPointer {
+					s.loadThroughPointer(cc, to, l)
+				}
 				// what the caller holds in the parameter is not known here, so its shape cannot be kept: it goes to the
 				// root of the result, as without keep_shape
 				for _, f := range s.flatten(l) {
@@ -376,9 +382,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 				}
 				fs = kept
 			}
-			if fl.Bare && s.eng.namedParts {
-				fs = bareFounds(fs)
-			}
+			fs = s.readParts(fl, v, fs)
 			if s.order != nil && s.bodilessStaticCall(cc.in) {
 				// the call reads the cells of the function that it is given the address of where it is (cellorder.go: addressStays)
 				fs = s.unseenAtCall(fs, cc.in)
@@ -387,7 +391,7 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if from.Cell == "" && to.Kind == model.SelResult && isMapType(v.Type) {
 				wholeMap = true
 			}
-			if o == nil {
+			if o == nil && fl.ErrorOperands != model.ErrorOperandsParts {
 				capSrc = append(capSrc, s.heldCaps(l)...)
 			}
 		}

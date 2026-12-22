@@ -87,9 +87,9 @@ func (r *stopReader) Read(p []byte) (int, error) {
 type stopNow struct{ s *memoryStop }
 
 // checkpoint ends the run here when the limit has been reached. Before the analysis there is nothing to finish, so the
-// steps are not made to return one by one: the panic runs their deferred calls on the way out. A step that takes long
-// looks at context() itself (the programs that are started, the load of Go code, the reading of an IR, the graph); what
-// is in hand between two looks is finished, so the memory in use can pass the line by what that takes.
+// steps are not made to return one by one: the panic runs their deferred calls on the way out. Some steps look at
+// context() themselves (the programs that are started, the load of Go code, the reading of an IR, the graph); a long step that
+// does not is not waited for (aside), except in a batch, where the memory in use can pass the line by what the step takes.
 func (s *memoryStop) checkpoint() {
 	if s.fired() {
 		panic(stopNow{s})

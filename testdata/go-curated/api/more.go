@@ -96,6 +96,9 @@ func parse(s string) (string, error) {
 func (h *Handlers) Parsed(c *web.Context) {
 	name, err := parse(c.Query("n")) // @source(parsed)
 	if err != nil {
+		if cause, ok := errors.AsType[error](err); ok {
+			err = cause
+		}
 		h.DB.Exec("SELECT 1 WHERE '" + err.Error() + "' = ''") // @sink(none)
 		return
 	}

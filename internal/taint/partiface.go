@@ -30,8 +30,9 @@ func interfacePointees(in *sg.Instr, dsts []Loc) []Loc {
 func writesNamedParts(rules *model.Rules) bool {
 	writes := func(flows []model.Flow) bool {
 		return slices.ContainsFunc(flows, func(fl model.Flow) bool {
+			// a flow that only carries the parts of an error operand on makes none
 			to, err := model.ParseDest(fl.To)
-			return err == nil && to.Part != ""
+			return err == nil && to.Part != "" && fl.ErrorOperands != model.ErrorOperandsParts
 		})
 	}
 	for _, ps := range rules.Propagators {
