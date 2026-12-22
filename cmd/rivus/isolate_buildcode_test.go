@@ -83,3 +83,58 @@ func TestRunsBuildCodeSymlinkFile(t *testing.T) {
 		t.Error("Cargo.toml linked to a proc-macro manifest: want true")
 	}
 }
+
+// cargo also reads the configuration of every directory above the project and of CARGO_HOME.
+func TestRunsBuildCodeConfigOutside(t *testing.T) {
+	// in: the file is made below a directory that holds the project (p/q) and the CARGO_HOME (home)
+	for in, want := range map[string]bool{
+		"":                          false,
+		".cargo/config":             true,
+		".cargo/config.toml":        true,
+		"p/.cargo/config":           true,
+		"p/.cargo/config.toml":      true,
+		"home/config":               true,
+		"home/config.toml":          true,
+		"other/.cargo/config.toml":  false,
+		"home/registry/config.toml": false,
+	} {
+		root := t.TempDir()
+		writeCargoTree(t, root, map[string]string{"p/q/Cargo.toml": pkgToml, "p/q/Cargo.lock": lockNone})
+		if in != "" {
+			writeCargoTree(t, root, map[string]string{in: "[build]\nrustc-wrapper = \"x\"\n"})
+		}
+		if got := runsBuildCode(filepath.Join(root, "p", "q"), filepath.Join(root, "home")); got != want {
+			t.Errorf("%q: runsBuildCode = %v, want %v", in, got, want)
+		}
+	}
+}
+
+// A project named by a symbolic link is judged as the directory it leads to, with the directories above that one.
+func TestRunsBuildCodeSymlinkProject(t *testing.T) {
+	root, home, links := t.TempDir(), t.TempDir(), t.TempDir()
+	writeCargoTree(t, root, map[string]string{"w/p/Cargo.toml": pkgToml, "w/p/Cargo.lock": lockNone})
+	link := filepath.Join(links, "p")
+	if err := os.Symlink(filepath.Join(root, "w", "p"), link); err != nil {
+		t.Fatal(err)
+	}
+	if runsBuildCode(link, home) {
+		t.Error("link to a plain project: want false")
+	}
+	writeCargoTree(t, root, map[string]string{".cargo/config.toml": ""})
+	if !runsBuildCode(link, home) {
+		t.Error("a configuration above the target of the link: want true")
+	}
+	if !runsBuildCode(filepath.Join(links, "none"), home) {
+		t.Error("a dir that cannot be resolved: want true")
+	}
+
+	// a relative dir in a working directory that is reached through a linked parent: $PWD keeps the link
+	linked := filepath.Join(links, "w")
+	if err := os.Symlink(filepath.Join(root, "w"), linked); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(filepath.Join(linked, "p"))
+	if !runsBuildCode(".", home) {
+		t.Error("relative dir through a linked parent, a configuration above the real one: want true")
+	}
+}
