@@ -181,6 +181,7 @@ type state struct {
 	condCache       map[*sg.Block]*condBase
 	blockGuardCache map[*sg.Block][]Guard
 	rootVer         map[Root]int // number of elements added to each root: change detector
+	paramElems      map[Loc]int  // number of symbolic elements in each cell (maxCellElems)
 	// addLog is, for each root, the path of each element added to it, in
 	// order: rootVer[r] is the length of addLog[r], so a number of it is a place
 	// in the log, and what was added since is what follows.
@@ -273,8 +274,8 @@ func (s *state) k() int {
 	return s.eng.opts.K
 }
 
-// maxCellElems is the number of elements a cell may hold before the symbolic
-// ones are widened to the whole parameter.
+// maxCellElems is the number of symbolic elements a cell may hold before more
+// of them are widened to the whole parameter.
 const maxCellElems = 96
 
 // cachedElems and cachedPaths remember sorted views of cells. Sets only
@@ -300,6 +301,31 @@ func (s *state) elemsOf(r Root, path string, set Set) []Elem {
 	e := set.sorted()
 	s.sortedElems[k] = cachedElems{len(set), e}
 	return e
+}
+
+// producedElemsOf is elemsOf without the elements that the function did not produce (a nil reason: read from the global
+// store), which a summary leaves out. They are taken out before the sort: the cell of a global that many functions write
+// holds an element for each of them, every function that writes it has the cell, and a sort of the whole of it in each
+// analysis makes the time grow with the square of the number of writers. The cache of elemsOf holds whole cells, so only a
+// cell that has nothing to take out goes through it.
+func (s *state) producedElemsOf(r Root, path string, set Set) []Elem {
+	n := 0
+	for _, w := range set {
+		if w != nil {
+			n++
+		}
+	}
+	if n == len(set) {
+		return s.elemsOf(r, path, set)
+	}
+	out := make([]Elem, 0, n)
+	for e, w := range set {
+		if w != nil {
+			out = append(out, e)
+		}
+	}
+	sortElems(out)
+	return out
 }
 
 func (s *state) pathsOf(r Root, cm map[string]Set) []string {
@@ -392,12 +418,14 @@ func (s *state) targetOf(l Loc, e Elem, create bool) target {
 	} else if cm, ok := s.cells[l.Root]; ok {
 		t.set = cm[t.loc.Path]
 	}
-	// A cell that holds very many symbolic elements of one parameter, each
-	// for another part of it, says "something from this parameter": the parts
-	// are merged into the whole (more than the truth, never less). Without it
-	// the work grows with the product of what the cell holds and what the
-	// summaries ask of it.
-	if e.Kind == Param && e.path != 0 && len(t.set) > maxCellElems {
+	// A cell that holds very many symbolic elements, each for another part of a
+	// parameter, says "something from this parameter": the parts are merged
+	// into the whole (more than the truth, never less). Without it the work
+	// grows with the product of what the cell holds and what the summaries ask
+	// of it. Only the symbolic elements count: a cell of a global starts with a
+	// copy of all that every function wrote to it, and that number says nothing
+	// about the parameters.
+	if e.Kind == Param && e.path != 0 && s.paramElems[t.loc] > maxCellElems {
 		t.e.path = 0
 		t.widened = true
 	}
@@ -484,6 +512,12 @@ func (s *state) addShared(c *chainAnswer, l Loc, e Elem, w *why) {
 		w = s.withCutNote(w, at.Root, t.loc.Path, pathDepth(fullPath), "stored")
 	}
 	set[e] = w
+	if e.Kind == Param {
+		if s.paramElems == nil {
+			s.paramElems = map[Loc]int{}
+		}
+		s.paramElems[l]++
+	}
 	s.changed = true
 	s.adds++
 	if s.rootVer == nil {

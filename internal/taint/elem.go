@@ -113,8 +113,12 @@ func (s Set) sorted() []Elem {
 	for e := range s {
 		out = append(out, e)
 	}
-	sort.Slice(out, func(i, j int) bool { return lessElem(out[i], out[j]) })
+	sortElems(out)
 	return out
+}
+
+func sortElems(elems []Elem) {
+	sort.Slice(elems, func(i, j int) bool { return lessElem(elems[i], elems[j]) })
 }
 
 func lessElem(a, b Elem) bool {

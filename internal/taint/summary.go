@@ -184,7 +184,7 @@ func (s *state) summarize() *Summary {
 		cm := s.cells[r]
 		for _, p := range s.pathsOf(r, cm) {
 			var elems []OutElem
-			for _, e := range s.elemsOf(r, p, cm[p]) {
+			for _, e := range s.producedElemsOf(r, p, cm[p]) {
 				if kind == OutParam && p == "" && (e == ParamElem(idx, "") || e == ParamElem(idx, "").WithChar(true)) {
 					continue // the parameter's own taint: no flow
 				}
@@ -197,9 +197,6 @@ func (s *state) summarize() *Summary {
 					// What the function writes itself (a store, a send, a callee's
 					// summary) carries a reason of its own and is kept.
 					continue
-				}
-				if cm[p][e] == nil {
-					continue // read from the global store, not produced here
 				}
 				if s.fn.Dep && isFuncElem(e) {
 					// the function values of the project are not carried through the summaries of dependencies (funccells.go)
