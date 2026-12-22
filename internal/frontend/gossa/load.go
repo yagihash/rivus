@@ -87,8 +87,9 @@ type LoadError = ir.LoadError
 
 // Program is a loaded and built Go program.
 type Program struct {
-	// ended is Options.ended of the load (nil: a Program that Load did not make).
-	ended   func() error
+	// ctx is Options.Context of the load (nil: none). Not a func field holding a method value: that makes the summaries
+	// of rivus's analysis of itself six times as large.
+	ctx     context.Context
 	Dir     string
 	Fset    *token.FileSet
 	SSA     *ssa.Program
@@ -335,7 +336,7 @@ func Load(dir string, patterns []string, opts Options) (*Program, error) {
 	p := &Program{
 		Dir:     absDir,
 		Initial: pkgs,
-		ended:   opts.ended,
+		ctx:     opts.Context,
 		Own:     map[*ssa.Function]bool{},
 		files:   map[string]*ast.File{},
 		sources: map[string][]byte{},
@@ -912,8 +913,8 @@ func allFunctions(prog *ssa.Program) map[*ssa.Function]bool {
 
 // Ended is the error of the Context that the program was loaded with, once it ended.
 func (p *Program) Ended() error {
-	if p.ended == nil {
+	if p.ctx == nil {
 		return nil
 	}
-	return p.ended()
+	return p.ctx.Err()
 }
