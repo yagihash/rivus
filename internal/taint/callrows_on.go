@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -55,6 +56,10 @@ func (e *Engine) onTargets(ci *sg.Instr, sym string, row model.CallRow, recv *sg
 				if strings.HasSuffix(fn.ID, ")."+name) {
 					found = append(found, fn)
 				}
+			}
+			// a value that is not a pointer does not have the methods of a pointer receiver
+			if !strings.HasPrefix(typ, "*") {
+				found = slices.DeleteFunc(found, func(fn *sg.Func) bool { return strings.HasPrefix(string(fn.Params[0].Type), "*") })
 			}
 			// a method with a value receiver is there twice, once as the wrapper that takes a pointer: the one of the
 			// operand's own type is what the call runs
@@ -114,8 +119,8 @@ func concreteOperand(v *sg.Value) (*sg.Value, string, bool) {
 	return v, string(v.Type), false
 }
 
-// classMethods are the methods named name that a value of the class typ (Dart) may run: the one of the class or the one
-// it inherits, and those of its subtypes. Only the code under analysis is called.
+// classMethods are the methods named name that a value of the class typ (Dart) may run: those of the class and of its
+// subtypes, or what they get from their supertypes. Only the code under analysis is called.
 func (e *Engine) classMethods(typ, name string) []*sg.Func {
 	if e.prog.IR == nil {
 		return nil
@@ -134,8 +139,11 @@ func (e *Engine) classMethods(typ, name string) []*sg.Func {
 		}
 		return true
 	}
-	// the class, or the nearest supertype that has it
-	queue, visited := []string{typ}, map[string]bool{}
+	// the class and its subtypes, each with what it gets from above: the order in which Dart resolves a superclass,
+	// mixins and interfaces is not in the types, so every supertype line is followed up to the first class that has
+	// the method, and all that are found are called
+	queue := []string{typ}
+	visited := map[string]bool{}
 	for len(queue) > 0 {
 		c := queue[0]
 		queue = queue[1:]
@@ -143,25 +151,22 @@ func (e *Engine) classMethods(typ, name string) []*sg.Func {
 			continue
 		}
 		visited[c] = true
-		if add(c) {
-			break
+		queue = append(queue, e.subtypes[c]...)
+	}
+	queue = slices.Sorted(maps.Keys(visited))
+	clear(visited)
+	for len(queue) > 0 {
+		c := queue[0]
+		queue = queue[1:]
+		if visited[c] {
+			continue
 		}
-		if ti := e.typeInfo[c]; ti != nil {
+		visited[c] = true
+		if ti := e.typeInfo[c]; !add(c) && ti != nil {
 			for _, sup := range ti.Supers {
 				queue = append(queue, string(sup))
 			}
 		}
-	}
-	queue, visited = slices.Clone(e.subtypes[typ]), map[string]bool{typ: true}
-	for len(queue) > 0 {
-		c := queue[0]
-		queue = queue[1:]
-		if visited[c] {
-			continue
-		}
-		visited[c] = true
-		add(c)
-		queue = append(queue, e.subtypes[c]...)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out

@@ -78,6 +78,7 @@ func TestCallsRowErrors(t *testing.T) {
 		"ret cell, bad index":                  "propagators:\n  - symbol: a.B\n    calls: [{fn: arg0, with: [recv], ret: \"arg01[]\"}]\n",
 		"method with ret":                      "propagators:\n  - symbol: a.B\n    calls: [{method: write, with: [arg1], ret: result0}]\n",
 		"on without method":                    "propagators:\n  - symbol: a.B\n    calls: [{on: arg0, fn: arg1}]\n",
+		"on with a major wildcard":             "propagators:\n  - symbol: a.com/x/v*.B\n    calls: [{on: arg0, method: m}]\n",
 		"on is a result":                       "propagators:\n  - symbol: a.B\n    calls: [{on: result0, method: m}]\n",
 		"on is all args":                       "propagators:\n  - symbol: a.B\n    calls: [{on: args, method: m}]\n",
 		"on with ret":                          "propagators:\n  - symbol: a.B\n    calls: [{on: arg0, method: m, ret: result0}]\n",

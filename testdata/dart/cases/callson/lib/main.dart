@@ -100,3 +100,79 @@ void register(Client c, Hook h) {
 void registered(Client c) {
   register(c, Logger(source()));
 }
+
+class Base {
+  String note;
+  Base(this.note);
+
+  Object? validatorValue() => null;
+}
+
+mixin Checked on Base {
+  @override
+  Object? validatorValue() {
+    sink(note);
+    return null;
+  }
+}
+
+class Mixed extends Base with Checked {
+  Mixed(super.note);
+}
+
+// mixedIn reaches the validatorValue of the mixin, which takes the place of the one of the superclass.
+void mixedIn() {
+  validate(Mixed(source()));
+}
+
+class Grand {
+  String note;
+  Grand(this.note);
+
+  Object? validatorValue() {
+    sink(note);
+    return null;
+  }
+}
+
+class Middle extends Grand {
+  Middle(super.note);
+}
+
+class Validatable {
+  Object? validatorValue() => null;
+}
+
+class Child extends Middle implements Validatable {
+  Child(super.note);
+}
+
+// inherited reaches the validatorValue that comes down the superclasses, past an interface that declares one.
+void inherited() {
+  validate(Child(source()));
+}
+
+class Shape {
+  String note;
+  Shape(this.note);
+}
+
+mixin Sized on Shape {
+  Object? validatorValue() {
+    sink(note);
+    return null;
+  }
+}
+
+class Square extends Shape with Sized {
+  Square(super.note);
+}
+
+void check(Shape s) {
+  validate(s);
+}
+
+// throughSubtype reaches the validatorValue that a subtype of the parameter's class gets from a mixin.
+void throughSubtype() {
+  check(Square(source()));
+}

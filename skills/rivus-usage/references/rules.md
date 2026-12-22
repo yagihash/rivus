@@ -153,9 +153,9 @@ propagators:
       - {on: arg0, method: ValidatorValue}
 ```
 
-- `on` is `recv` or `argN`. `with` is what the method is given (from the operands of the call), in the order of its parameters. A row with `on` has no `fn`, `ret`, `throw`, `writes` or `mode`: what the method returns is not carried.
+- `on` is `recv` or `argN`. `with` is what the method is given (from the operands of the call), in the order of its parameters. A row with `on` has no `fn`, `ret`, `throw`, `writes` or `mode`: what the method returns is not carried. Its `symbol` does not take `/v*`: write one row for each major of the module.
 - `{Self}` in `method` is the name of the class (Go: the type) that declares the method that the call runs, as written there. `self_strip_suffix` takes that ending off the class name first (`LitImpl` gives `visitLit`). It needs `{Self}`.
-- The methods are looked for in the type of the operand. Dart: the class, the one it inherits from, and its subtypes. Go: the methods of the type; for a parameter of an interface type whose value is not seen, those of every implementation of the interface. That last one needs the Go code to be loaded (with `-ir` only the values of a concrete type are found).
+- The methods are looked for in the type of the operand. Dart: the class and its subtypes, or what they get from a superclass, mixin or interface (every line of supertypes is followed to the first class that has the method, and all found are called). Go: the methods of the type (a value that is not a pointer does not have those of a pointer receiver); for a parameter of an interface type whose value is not seen, those of every implementation of the interface. That last one needs the Go code to be loaded (with `-ir` only the values of a concrete type are found).
 - Only methods of the code under analysis are called. When no method has the name, nothing is called, an `unresolved_callee` uncertainty says it (the detail starts with `calls_on_unresolved:`), and `summary.calls_on_unresolved` counts the calls. The types of the parameters are not used to guess, and not every method is called.
 - As any row of `propagators`, it stands for the body of the function it names. It takes the place of the default that rivus applies to a package whose body it does not read.
 

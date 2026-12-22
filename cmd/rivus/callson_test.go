@@ -38,8 +38,8 @@ func TestCallsOnMethodOfOperandGo(t *testing.T) {
 		at = append(at, s.Func[strings.LastIndex(s.Func, ".")+1:])
 	}
 	slices.Sort(at)
-	if c.Count != 2 || !slices.Equal(at, []string{"Missing", "NoValue"}) {
-		t.Errorf("unresolved: %d at %v, want Missing and NoValue", c.Count, at)
+	if c.Count != 3 || !slices.Equal(at, []string{"Missing", "NoValue", "ValueOfPointerMethod"}) {
+		t.Errorf("unresolved: %d at %v, want Missing, NoValue and ValueOfPointerMethod", c.Count, at)
 	}
 }
 

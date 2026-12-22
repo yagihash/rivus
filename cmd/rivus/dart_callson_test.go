@@ -14,7 +14,7 @@ func TestDartCallsOnMethodOfOperand(t *testing.T) {
 		got = append(got, f)
 	}
 	slices.Sort(got)
-	want := []string{"dynamicNode", "hooked", "registered", "stripped", "unsuffixed", "validated", "whole"}
+	want := []string{"dynamicNode", "hooked", "inherited", "mixedIn", "registered", "stripped", "throughSubtype", "unsuffixed", "validated", "whole"}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings start in %v, want %v", got, want)
 	}

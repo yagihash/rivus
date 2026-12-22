@@ -525,6 +525,10 @@ func (p *Propagator) validateCalls(what string) error {
 			if _, err := pos("on", c.On, false); err != nil {
 				return err
 			}
+			// as with match: implementations, what an interface method is implemented by is looked up for the symbol as written
+			if HasMajorWildcard(p.Symbol) {
+				return fmt.Errorf("%s.on: a row with on does not take /v* in the symbol %q (write the symbol with the major of the module)", w, p.Symbol)
+			}
 		}
 		if strings.Contains(c.Method, SelfPlaceholder) && c.On == "" {
 			return fmt.Errorf("%s.method: %s is for a row with on", w, SelfPlaceholder)

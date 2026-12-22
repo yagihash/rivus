@@ -66,6 +66,18 @@ func NoValue() {
 	dep.Validate(plain{note: lib.Source()})
 }
 
+type byPointer struct{ note string }
+
+func (p *byPointer) ValidatorValue() any {
+	lib.Sink(p.note)
+	return nil
+}
+
+// ValueOfPointerMethod gives a value that does not have the ValidatorValue of its pointer.
+func ValueOfPointerMethod() {
+	dep.Validate(byPointer{note: lib.Source()})
+}
+
 type logger struct{ prefix string }
 
 func (l *logger) ProcessHook(cmd string) { lib.Sink(l.prefix) }
