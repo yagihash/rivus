@@ -64,8 +64,8 @@ type ValidationErrors []FieldError
 
 func (ValidationErrors) Error() string { return "" }
 `,
-		"app/go.mod":  "module example.com/app\n\ngo 1.21\n\nrequire " + l.module + " " + l.version + "\n\nreplace " + l.module + " => ../lib\n",
-		"app/main.go": "package main\n\nimport (\n\t\"net/http\"\n\t\"os/exec\"\n\n\t\"" + l.module + "\"\n)\n\n" + appBody,
+		"app/go.mod":  "module example.com/app\n\ngo 1.26\n\nrequire " + l.module + " " + l.version + "\n\nreplace " + l.module + " => ../lib\n",
+		"app/main.go": "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n\t\"net/http\"\n\t\"os/exec\"\n\n\t\"" + l.module + "\"\n)\n\nvar (\n\t_ = errors.New\n\t_ = fmt.Sprint\n\t_ = exec.Command\n)\n\n" + appBody,
 	}
 }
 
@@ -173,6 +173,8 @@ func TestValidatorPackErrorHoldsTheValue(t *testing.T) {
 	` + use + `
 }
 
+func report(w http.ResponseWriter, err error) { fmt.Fprintf(w, "%v", err) }
+
 func main() { http.HandleFunc("/", h); _ = http.ListenAndServe(":0", nil) }
 `
 			}
@@ -189,6 +191,16 @@ func main() { http.HandleFunc("/", h); _ = http.ListenAndServe(":0", nil) }
 				{"the name of the field", `exec.Command(err.(validator.ValidationErrors)[0].Field()).Run()`, 0},
 				{"the text of the error", `exec.Command(err.Error()).Run()`, 0},
 				{"the text of the errors", `exec.Command(err.(validator.ValidationErrors).Error()).Run()`, 0},
+				{"the error printed to the response", `fmt.Fprintf(w, "bad: %v", err)`, 0},
+				{"the error printed to the response on a line", `fmt.Fprintln(w, err)`, 0},
+				{"the error printed to the response by a helper", `report(w, err)`, 0},
+				{"the wrapped error printed to the response", `wrapped := fmt.Errorf("bad: %w", err)
+	fmt.Fprint(w, wrapped)`, 0},
+				{"the value printed to the response", `fmt.Fprint(w, err.(validator.ValidationErrors)[0].Value())`, 1},
+				{"Value after AsType of the wrapped error", `wrapped := fmt.Errorf("bad: %w", err)
+	if es, ok := errors.AsType[validator.ValidationErrors](wrapped); ok {
+		exec.Command(es[0].Value().(string)).Run()
+	}`, 1},
 			} {
 				if got := analyzeValidator(t, l, app(c.use)); got.findings != c.findings {
 					t.Errorf("%s: %d findings, want %d", c.name, got.findings, c.findings)

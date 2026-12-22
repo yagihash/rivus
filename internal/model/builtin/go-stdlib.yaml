@@ -150,8 +150,10 @@ propagators:
     flows: [{from: arg0, to: result}]
 
   # fmt and errors
-  # The printers write an operand of the type error as its text (error_operands: bare, as (error).Error). fmt.Errorf wraps it:
-  # the parts that a model keeps beside the error go to a part of the result, where errors.As finds them.
+  # The printers write an operand of the type error as its text (error_operands: bare, as (error).Error), also where the printer
+  # is itself a sink (fmt.Fprintf to a response). fmt.Errorf wraps it:
+  # the parts that a model keeps beside the error go to a part of the result, where errors.As and
+  # errors.AsType find them.
   # model-diff: extra fmt.Sprintf #153 the arguments are `any`; the reading of the body goes through the type switch of the printer and loses them. The result is made of them
   - symbol: fmt.Sprintf
     flows: [{from: args, to: result, error_operands: bare}]

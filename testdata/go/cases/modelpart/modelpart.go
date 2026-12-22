@@ -135,6 +135,13 @@ func WrapHelperAs() {
 	}
 }
 
+func WrapAsType() {
+	err := fmt.Errorf("bad: %w", lib.Check(lib.Source())) // @source(astype)
+	if es, ok := errors.AsType[lib.PartErrs](err); ok {
+		lib.Sink(es[0].Value()) // @sink(astype)
+	}
+}
+
 func TextTainted() {
 	err := errors.New(lib.Source())            // @source(text)
 	lib.Sink(fmt.Sprintf("bad: %v", err))      // @sink(text)

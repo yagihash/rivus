@@ -79,3 +79,17 @@ func (s *state) errorOperandReads(mode string, v *sg.Value, fs []found) []found 
 	}
 	return out
 }
+
+// printedReads applies to what a sink reads of its argument v what the model of the called symbol says of an operand of the
+// type error: a printer that writes an error as its text into the sink (fmt.Fprintf to a response) does not write the named
+// parts either.
+func (s *state) printedReads(symbol string, v *sg.Value, fs []found) []found {
+	for _, p := range s.eng.rules.Propagators[symbol] {
+		for _, fl := range p.Flows {
+			if fl.From == "args" && fl.ErrorOperands == model.ErrorOperandsBare {
+				return s.readParts(fl, v, fs)
+			}
+		}
+	}
+	return fs
+}

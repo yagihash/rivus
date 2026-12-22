@@ -82,7 +82,7 @@ func (s *state) checkSink(cc *callCtx, site *sites.Site) {
 		}
 	}
 	for _, v := range vals {
-		for _, f := range s.flatten(s.locs(v)) {
+		for _, f := range s.printedReads(cc.sym, v, s.flatten(s.locs(v))) {
 			s.reach(site, f, cc.in, note, "")
 		}
 	}
