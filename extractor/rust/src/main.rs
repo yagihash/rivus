@@ -205,6 +205,9 @@ fn driver() -> ExitCode {
     // listed, and its text is kept. The command tells which (RIVUS_PATH_DEPS: the directories of their manifests).
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
     let dep = not_member && !in_path_deps(&std::env::var("RIVUS_PATH_DEPS").unwrap_or_default(), &manifest_dir);
+    // `--own-packages-only`: a crate that is not one of the ones to read (RIVUS_READ_DIRS: the directories of their
+    // manifests, members included) is left out as a declared one is; a declaration wins.
+    let left_out = !replaced && std::env::var_os("RIVUS_OWN_ONLY").is_some() && !in_path_deps(&std::env::var("RIVUS_READ_DIRS").unwrap_or_default(), &manifest_dir);
 
     let write_failed = std::sync::atomic::AtomicBool::new(false);
     names::read_externs(&args);
@@ -214,7 +217,7 @@ fn driver() -> ExitCode {
             let open_crate = args.windows(2).any(|w| w[0] == "--crate-type" && matches!(w[1].as_str(), "cdylib" | "staticlib" | "dylib"))
                 || args.iter().any(|a| matches!(a.as_str(), "--crate-type=cdylib" | "--crate-type=staticlib" | "--crate-type=dylib"));
             install_panic_hook();
-            let records = extract(tcx, &root, dep, open_crate, &crate_name, replaced);
+            let records = extract(tcx, &root, dep, open_crate, &crate_name, replaced, left_out);
             // a test build of a crate (`--test`) is told apart by its name: the merge prefers it to the library build
             let kind = if args.iter().any(|a| a == "--test") { "-test" } else { "" };
             let path = PathBuf::from(&out_dir).join(format!("{}{}-{}.jsonl", crate_name, kind, std::process::id()));
@@ -291,18 +294,67 @@ fn path_dependency_dirs_of(meta: &Value, root: &Path) -> Vec<String> {
     dirs
 }
 
+/// The directories of the manifests of the crates that `--own-packages-only` reads.
+fn read_dirs(root: &Path, tmp: &Path, flags: &[String], named: &[String], allowed: &[String]) -> Result<Vec<String>, String> {
+    let out = Command::new("cargo")
+        .args(plus())
+        .args(["metadata", "--format-version", "1"])
+        .args(flags)
+        .current_dir(root)
+        .env("CARGO_TARGET_DIR", tmp.join("target"))
+        .output()
+        .map_err(|e| format!("cannot run cargo metadata: {}", e))?;
+    if !out.status.success() {
+        return Err(format!("cargo metadata failed, which --own-packages-only needs: {}", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    let meta = serde_json::from_slice::<Value>(&out.stdout).map_err(|e| format!("cargo metadata wrote no JSON: {}", e))?;
+    let allowed: Vec<PathBuf> = allowed.iter().filter_map(|d| std::fs::canonicalize(d).ok()).collect();
+    read_dirs_of(&meta, root, named, &allowed)
+}
+
+/// A crate is read when it has no `source` (a member, a path dependency) and lies under the project, when it lies under
+/// an allowed directory, or when it is named (by its package name or the name of its library; `-` and `_` are the same).
+/// A name that no package has is an error.
+fn read_dirs_of(meta: &Value, root: &Path, named: &[String], allowed: &[PathBuf]) -> Result<Vec<String>, String> {
+    let norm = |s: &str| s.replace('-', "_");
+    let mut found: HashSet<String> = HashSet::new();
+    let mut dirs = Vec::new();
+    for p in meta["packages"].as_array().into_iter().flatten() {
+        let mut names: Vec<String> = p["name"].as_str().map(norm).into_iter().collect();
+        names.extend(p["targets"].as_array().into_iter().flatten().filter(|t| t["kind"].as_array().into_iter().flatten().any(|k| k.as_str().is_some_and(|k| k.ends_with("lib")))).filter_map(|t| t["name"].as_str().map(norm)));
+        let mut read = false;
+        for n in named {
+            if names.contains(&norm(n)) {
+                found.insert(n.clone());
+                read = true;
+            }
+        }
+        let Some(dir) = p["manifest_path"].as_str().and_then(|m| Path::new(m).parent()) else { continue };
+        let Ok(dir) = std::fs::canonicalize(dir) else { continue };
+        let Some(text) = dir.to_str() else { continue };
+        if (read || (p["source"].is_null() && dir.starts_with(root)) || allowed.iter().any(|a| dir.starts_with(a))) && !text.contains('\n') {
+            dirs.push(text.to_string());
+        }
+    }
+    if let Some(n) = named.iter().find(|n| !found.contains(*n)) {
+        return Err(format!("--read-dep {:?}: cargo metadata has no package of that name", n));
+    }
+    dirs.sort();
+    Ok(dirs)
+}
+
 /// The records of the crate being compiled: its functions, and the texts.
-fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate: bool, crate_name: &str, replaced: bool) -> Vec<Value> {
+fn extract(tcx: rustc_middle::ty::TyCtxt<'_>, root: &str, dep: bool, open_crate: bool, crate_name: &str, replaced: bool, left_out: bool) -> Vec<Value> {
     let items: Vec<_> = rustc_public::all_local_items().into_iter().filter(|i| i.has_body()).collect();
-    if replaced {
-        // The model stands for this crate: no body is lowered (no MIR is built for it here). cargo has compiled it as it does for
+    if replaced || left_out {
+        // The model stands for this crate, or `--own-packages-only` does not read it: no body is lowered (no MIR is built for it here). cargo has compiled it as it does for
         // any dependency; what is left out is the neutral IR of it, and the analysis of it. The functions are counted from the
         // items that have a body (closures included), so that the report says how many functions the crate declares.
         // The names go with it (`names`, which merge reads and removes): a call through a trait and a drop of a value in another
         // crate are linked to the impls of the whole program (link_across_crates), and the impls of this crate are among them
         // as they are when it is read (the analysis then finds no body for them, as when the filter leaves them out).
         let names: Vec<String> = items.iter().map(|i| names::def_name(i)).collect();
-        let mut out = vec![json!({"kind": "body_not_read", "body_not_read": {"unit": crate_name, "functions": items.len(), "names": names}})];
+        let mut out = vec![json!({"kind": "body_not_read", "body_not_read": {"unit": crate_name, "functions": items.len(), "names": names, "left_out": left_out}})];
         // the paths that the crate shows for what it defines (aliases.rs): a rule or a model that names the crate's items by the
         // public path meets the calls, which name them where they are defined, whether or not the bodies are read
         for (public, defined) in aliases::reexports(tcx) {
@@ -500,6 +552,9 @@ fn cli() -> ExitCode {
     let mut cargo_flags: Vec<&str> = Vec::new();
     let mut dir = None;
     let mut body_replaced: Vec<String> = Vec::new();
+    let mut own_only = false;
+    let mut read_deps: Vec<String> = Vec::new();
+    let mut allowed: Vec<String> = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -511,6 +566,21 @@ fn cli() -> ExitCode {
                 // default-ok: not a syntax kind: argument parsing
                 _ => {
                     eprintln!("rivus-rust: --body-replaced needs the name of a crate");
+                    return ExitCode::from(2);
+                }
+            },
+            "--own-packages-only" => own_only = true,
+            "--read-dep" | "--allow-deps-under" => match args.next() {
+                Some(v) if !v.is_empty() => {
+                    if a == "--read-dep" {
+                        read_deps.push(v);
+                    } else {
+                        allowed.push(v);
+                    }
+                }
+                // default-ok: not a syntax kind: argument parsing
+                _ => {
+                    eprintln!("rivus-rust: {} needs a value", a);
                     return ExitCode::from(2);
                 }
             },
@@ -600,6 +670,19 @@ fn cli() -> ExitCode {
     let wrapper = if deps { "RUSTC_WRAPPER" } else { "RUSTC_WORKSPACE_WRAPPER" };
     // without the dependencies the driver stands in for the members only, so there is no crate to tell apart
     let path_deps = if deps { path_dependency_dirs(&root, &tmp, &extra_flags) } else { Vec::new() };
+    let read_dirs = if own_only {
+        // without the metadata nothing can say which crates are the project's: reading all of them, or none, would be a
+        // result of other code than was asked for
+        match read_dirs(&root, &tmp, &extra_flags, &read_deps, &allowed) {
+            Ok(d) => d,
+            Err(e) => {
+                eprintln!("rivus-rust: {}", e);
+                return ExitCode::from(1);
+            }
+        }
+    } else {
+        Vec::new()
+    };
     // cargo's own messages go to the standard error as they are; they are also kept, to name the crate that did not compile
     let mut cmd = Command::new("cargo");
     cmd.args(plus())
@@ -612,6 +695,7 @@ fn cli() -> ExitCode {
         .env("RIVUS_ROOT", &root)
         .env("RIVUS_BODY_REPLACED", body_replaced.join("\n"))
         .env("RIVUS_PATH_DEPS", path_deps.join("\n"))
+        .env("RIVUS_READ_DIRS", read_dirs.join("\n"))
         .env("DYLD_FALLBACK_LIBRARY_PATH", with_lib("DYLD_FALLBACK_LIBRARY_PATH"))
         .env("LD_LIBRARY_PATH", with_lib("LD_LIBRARY_PATH"))
         // The standard output of this process is the stream of the IR, and cargo passes on what the code of the project prints while it
@@ -619,6 +703,11 @@ fn cli() -> ExitCode {
         // so that a line that is not ours never gets into the stream.
         .stdout(std::process::Stdio::from(std::io::stderr()))
         .stderr(std::process::Stdio::piped());
+    if own_only {
+        cmd.env("RIVUS_OWN_ONLY", "1");
+    } else {
+        cmd.env_remove("RIVUS_OWN_ONLY");
+    }
     let started = std::time::Instant::now();
     let status = run_tee_stderr(&mut cmd);
     let cargo_check = started.elapsed();
@@ -896,6 +985,8 @@ fn merge(files: Vec<PathBuf>) -> Vec<Value> {
     // the functions of the crates that are not read (body_not_read): their names take part in the linking, and nothing else of them
     // (a crate can be built twice, with other features or for another target: the unit is one, and its functions are counted by name)
     let mut unread: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> = std::collections::BTreeMap::new();
+    // of those, the ones that `--own-packages-only` left out: they are said by name (dep_not_read), not as declared ones
+    let mut left_out: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for f in files {
         let from = fragment_origin(&f);
         let text = match std::fs::read_to_string(&f) {
@@ -947,6 +1038,9 @@ fn merge(files: Vec<PathBuf>) -> Vec<Value> {
             } else if v["kind"] == "body_not_read" {
                 let unit = v["body_not_read"]["unit"].as_str().unwrap_or("").to_string();
                 let names = v["body_not_read"]["names"].as_array().into_iter().flatten().filter_map(|n| n.as_str().map(String::from));
+                if v["body_not_read"]["left_out"] == true {
+                    left_out.insert(unit.clone());
+                }
                 unread.entry(unit).or_default().extend(names);
             } else {
                 rest.push(line.to_string());
@@ -954,6 +1048,10 @@ fn merge(files: Vec<PathBuf>) -> Vec<Value> {
         }
     }
     for (unit, names) in &unread {
+        if left_out.contains(unit) {
+            rest.push(json!({"kind": "dep_not_read", "dep_not_read": unit}).to_string());
+            continue;
+        }
         rest.push(json!({"kind": "body_not_read", "body_not_read": {"unit": unit, "functions": names.len()}}).to_string());
     }
     rest.extend(link_across_crates(&mut funcs, unread.into_values().flatten().collect()));
@@ -1267,6 +1365,34 @@ mod tests {
     }
 
     const GOOGLE_AUTH: &str = "thread 'rustc' panicked at /rustc-dev/x/ty.rs:484:17:\nnot implemented: FIXME(async_closures): Lower these to SMIR\nerror: could not compile `google-cloud-auth` (lib)\n\nCaused by:\n  process didn't exit successfully: `rivus-rust rustc --crate-name google_cloud_auth` (exit status: 101)\n";
+
+    // --own-packages-only: the project's crates, the allowed ones and the named ones; a name that no package has stops the run
+    #[test]
+    fn the_crates_to_read_are_the_projects_own_and_the_named_ones() {
+        let tmp = std::env::temp_dir().join(format!("rivus-ownonly-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        for d in ["app/member", "outside", "allowed/x", "registry/serde-json"] {
+            std::fs::create_dir_all(tmp.join(d)).unwrap();
+        }
+        let tmp = std::fs::canonicalize(&tmp).unwrap();
+        let root = tmp.join("app");
+        let package = |name: &str, lib: &str, dir: &str, source: Value| {
+            json!({"name": name, "source": source, "manifest_path": tmp.join(dir).join("Cargo.toml"), "targets": [{"kind": ["lib"], "name": lib}]})
+        };
+        let meta = json!({"packages": [
+            package("member", "member", "app/member", Value::Null),
+            package("out", "out", "outside", Value::Null),
+            package("x", "x", "allowed/x", Value::Null),
+            package("serde-json", "json_lib", "registry/serde-json", json!("registry+x")),
+        ]});
+        let dirs = |named: &[&str], allowed: &[PathBuf]| read_dirs_of(&meta, &root, &args(named), allowed);
+        let at = |d: &[&str]| d.iter().map(|d| tmp.join(d).to_string_lossy().to_string()).collect::<Vec<_>>();
+        assert_eq!(dirs(&[], &[]).unwrap(), at(&["app/member"]));
+        assert_eq!(dirs(&["serde_json"], &[tmp.join("allowed")]).unwrap(), at(&["allowed/x", "app/member", "registry/serde-json"]));
+        assert_eq!(dirs(&["json-lib"], &[]).unwrap(), at(&["app/member", "registry/serde-json"]));
+        assert!(dirs(&["no_such"], &[]).is_err());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 
     // `ext = { path = "ext" }` of a package that has no `[workspace]` is not a member: it is told apart by cargo metadata (no `source`), and
     // only what lies under the project counts (a path outside it, a crate of a registry and a member do not)

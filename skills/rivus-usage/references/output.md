@@ -158,6 +158,6 @@ From this, the way to read is:
 | `memory_phases` | the peak memory in use in each phase of the run (`[{phase, peak_bytes}]`, in order; with `-verbose` also on the phase lines of stderr as `phase peak`). Sampled every 250 ms, so a short phase is seen at its ends only |
 | `memory_*`, `gc_cpu_fraction` | how memory was used. When `memory_limit_exceeded` is `true`, the limit was exceeded |
 
-`summary.dependencies_not_read` (Dart, only with `-own-packages-only`) is the names of the `package:` dependencies whose bodies were not read; `-read-dep` takes these names.
+`summary.dependencies_not_read` (only with `-own-packages-only`) is the names of the dependencies whose bodies were not read (Go: import paths; Dart: `package:<name>`; Rust: crate names); `-read-dep` takes these names.
 
 Fields not here (`closed_world`, `extractor`, `body_replaced_ignored` and so on) are printed only when there is something to say. Fields increase with versions (`schema_version` changes), so for all of them look at the output itself. `unread`, `categories_excluded` and `dart_version` are also not printed when there is nothing to say.
