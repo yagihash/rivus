@@ -56,7 +56,7 @@ case "${1:?usage: test.sh <step>}" in
   dart-gen) make zoo-dart-gen ;;
   dart-pub-get)
     pub_get --enforce-lockfile extractor/dart extractor/dart/test/sample extractor/dart/test/monorepo/app extractor/dart/test/monorepo/shared \
-      extractor/dart/test/versions/a extractor/dart/test/versions/b testdata/dart-curated
+      extractor/dart/test/versions/a extractor/dart/test/versions/b testdata/dart-curated testdata/dart/cases/pbrecv
     pub_get_all testdata/zoo-dart/cells testdata/zoo-dart/exec ;;
   rust-install)
     (cd extractor/rust && rustup toolchain install) ;;

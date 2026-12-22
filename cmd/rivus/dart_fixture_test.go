@@ -36,7 +36,7 @@ func dartFixture(t *testing.T, name string) dartFix {
 		t.Fatal(err)
 	}
 	words := strings.Fields(dart)
-	// the package has no dependency: pub resolves it without the network
+	// pub resolves it without the network: the package has no dependency, or CI resolved it before the tests (scripts/ci/test.sh)
 	if _, err := os.Stat(filepath.Join(dir, ".dart_tool", "package_config.json")); err != nil {
 		get := exec.Command(words[0], append(append([]string{}, words[1:]...), "pub", "get", "--offline")...)
 		get.Dir = dir

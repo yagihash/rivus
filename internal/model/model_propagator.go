@@ -386,10 +386,11 @@ type Selector struct {
 	// the keys of a map, `to: "recv[]"` to its values, as an index_store of a keyed element does; `to: "result[]"` to the values
 	// of the map that the call returns).
 	Cell string
-	// KeyArg is, for `argN[argM]`, the position of the argument M that names the key: the cell is the one of that key where the
-	// argument is a constant (a string or an integer literal) of a map, and any key ("[]") where it is not. KeyArg is M+1 (0: none),
-	// and Cell is "[]". Where the position holds no map (a Vec that the same generic model is applied to), the whole position is
-	// meant, as with no cell.
+	// KeyArg is, for `argN[argM]` and `recv[argM]`, the position of the argument M that names the key: the cell is the one of that key
+	// where the argument is a constant (a string or an integer literal), and any key ("[]") where it is not. KeyArg is M+1 (0:
+	// none), and Cell is "[]". `argN[argM]` is the cell of a map: where the position holds no map (a Vec that the same generic model
+	// is applied to), the whole position is meant, as with no cell. `recv[argM]` is a part of a receiver of any type (a generated
+	// accessor whose argument picks the field: `recv[arg0]` of `$_getSZ(0)`).
 	KeyArg int
 	// Field is a field of the result that a destination writes to (`result.0`, `result.Some.0.1`: model_field.go): the steps below the
 	// result joined with "/". Empty: the whole result.
@@ -505,7 +506,7 @@ func ParseSource(s string) (Selector, error) {
 	return ParseSelector(s)
 }
 
-// parseKeyedCell parses `argN[argM]` (Selector.KeyArg). ok is false where s is not of that form.
+// parseKeyedCell parses `argN[argM]` and `recv[argM]` (Selector.KeyArg). ok is false where s is not of that form.
 func parseKeyedCell(s string) (sel Selector, ok bool, err error) {
 	i := strings.IndexByte(s, '[')
 	if i < 0 || !strings.HasSuffix(s, "]") || !strings.HasPrefix(s[i+1:], "arg") {
@@ -513,8 +514,8 @@ func parseKeyedCell(s string) (sel Selector, ok bool, err error) {
 	}
 	base, err1 := ParseSelector(s[:i])
 	key, err2 := ParseSelector(s[i+1 : len(s)-1])
-	if err1 != nil || err2 != nil || base.Kind != SelArg || base.All || key.Kind != SelArg || key.All {
-		return Selector{}, true, fmt.Errorf("invalid cell %q (argN[argM] names the cell of the key that argM is, of the map argN)", s)
+	if err1 != nil || err2 != nil || (base.Kind != SelArg && base.Kind != SelRecv) || base.All || key.Kind != SelArg || key.All {
+		return Selector{}, true, fmt.Errorf("invalid cell %q (argN[argM] names the cell of the key that argM is, of the map argN; recv[argM] the part of the receiver that argM picks)", s)
 	}
 	base.Cell = "[]"
 	base.KeyArg = key.Index + 1

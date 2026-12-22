@@ -1,0 +1,31 @@
+# Rules of the pbrecv fixture: the source and the sink are plain functions of lib/lib.dart, and the accessors of the protobuf
+# runtime are modelled here (no pack has them): the index that a generated getter or setter gives picks the part of the message.
+ruleset: rivus/dart-pbrecv@1
+
+sources:
+  - symbol: package:pbrecv/lib.dart#source
+    labels: [user_input]
+
+sinks:
+  - symbol: package:pbrecv/lib.dart#sink
+    category: test
+
+propagators:
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_getSZ
+    flows: [{from: "recv[arg0]", to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.$_setString
+    flows: [{from: arg1, to: "recv[arg0]"}]
+  # setField and getField take the tag number of a field, which is not its index: every part
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.setField
+    flows: [{from: arg1, to: "recv[]"}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.getField
+    flows: [{from: "recv[]", to: result}]
+  # the whole message
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.writeToBuffer
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.mergeFromBuffer
+    flows: [{from: arg0, to: recv}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.toString
+    flows: [{from: recv, to: result}]
+  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.writeToJson
+    flows: [{from: recv, to: result}]
