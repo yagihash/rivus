@@ -225,6 +225,20 @@ func TestRowsStandForTheBodiesOfADartProject(t *testing.T) {
 	if sum == nil || sum.Functions == 0 || len(sum.UnmatchedRows) != 1 || sum.UnmatchedRows[0].Symbol != "package:rowbodies/lib.dart#absent" {
 		t.Errorf("replaced_bodies: %+v", sum)
 	}
+	// keptBody and marked keep their bodies; the closure of caller that has a row is counted with its sink
+	leftWant := []string{
+		"package:rowbodies/lib.dart#Impl.run true 1",
+		"package:rowbodies/lib.dart#caller$2 true 1",
+		"package:rowbodies/lib.dart#generic$1 false 1",
+		"package:rowbodies/lib.dart#inside true 1",
+		"package:rowbodies/lib.dart#Box.set true 0",
+		"package:rowbodies/lib.dart#each true 0",
+		"package:rowbodies/lib.dart#generic true 0",
+		"package:rowbodies/lib.dart#ident true 0",
+	}
+	if sum != nil && (!slices.Equal(leftOut(sum.All), leftWant) || sum.Project != 8 || sum.WithModel != 7 || sum.WithoutModel != 1 || sum.Sinks != 4) {
+		t.Errorf("left out: %q, %+v", leftOut(sum.All), sum)
+	}
 	if plain.Summary.ReplacedBodies != nil {
 		t.Errorf("-read-declared-bodies: %+v", plain.Summary.ReplacedBodies)
 	}

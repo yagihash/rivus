@@ -14,7 +14,7 @@ import (
 // the code of the project's own included, with the closures made in them: a call of one is the model's row. The extractor
 // read them, and they are taken out of the IR here. The rules are the ones that were expanded and renamed to the names of the
 // program. Nil when no rule file has such a row.
-func dropRowReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) *report.ReplacedBodies {
+func dropRowReplacedBodies(src ir.Source, texts ir.Texts, rules *model.Rules, warn io.Writer) *report.ReplacedBodies {
 	rows := rules.ReplacingRows()
 	if src == nil || len(rows) == 0 {
 		return nil
@@ -61,6 +61,7 @@ func dropRowReplacedBodies(src ir.Source, rules *model.Rules, warn io.Writer) *r
 		}
 	}
 	res.ReachedOnlyFromReplaced = reachedOnlyFrom(src, drop)
+	countLeftOut(res, src, texts, rules, drop) // before the drop: the sinks are read from the bodies
 	for i := range n {
 		if h := src.Head(i); !h.Gone && drop[h.ID] {
 			src.Drop(ir.Ref{ID: h.ID, Seq: i})
