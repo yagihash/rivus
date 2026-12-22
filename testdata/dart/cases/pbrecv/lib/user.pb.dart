@@ -32,6 +32,10 @@ class User extends $pb.GeneratedMessage {
   @$core.override
   User clone() => User()..mergeFromMessage(this);
 
+  @$core.override
+  User copyWith(void Function(User) updates) =>
+      super.copyWith((message) => updates(message as User)) as User;
+
   static User create() => User._();
 
   @$pb.TagNumber(1)

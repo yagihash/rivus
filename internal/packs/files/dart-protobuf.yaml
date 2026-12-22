@@ -9,7 +9,7 @@
 #
 # What no row can say, so a flow through it is not reported: a value put into what a read hands back and read again
 # through the message (a repeated or a map field: m.tags.add(v), also in the generated factory; an unset sub-message:
-# m.child.v = v, m.ensureChild().v = v), and what the callback of rebuild or copyWith sees or does.
+# m.child.v = v, m.ensureChild().v = v), and what the callback of rebuild sees or does.
 ruleset: rivus/dart/protobuf@1
 pack:
   name: protobuf
@@ -97,8 +97,6 @@ propagators:
   - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.freeze
     flows: [{from: recv, to: result}]
   - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.toBuilder
-    flows: [{from: recv, to: result}]
-  - symbol: package:protobuf/src/protobuf/internal.dart#GeneratedMessage.copyWith
     flows: [{from: recv, to: result}]
   - symbol: package:protobuf/src/protobuf/internal.dart#TextFormatExtension.toTextFormat
     flows: [{from: recv, to: result}]

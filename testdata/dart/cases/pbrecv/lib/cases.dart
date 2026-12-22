@@ -136,3 +136,17 @@ void mergeFromMessageY() {
   final m = User()..mergeFromMessage(User(name: source()));
   sink(m.name);
 }
+
+// copyWith hands the copy to its callback: what the callback writes is in what it returns
+void copyWithWriteY() {
+  final m = User().copyWith((b) {
+    b.name = source();
+  });
+  sink(m.name);
+}
+
+void copyWithCapturedY() {
+  final s = source();
+  final m = User().copyWith((b) => b.name = s);
+  sink(m.name);
+}

@@ -35,7 +35,6 @@ package:protobuf/src/protobuf/internal.dart#GeneratedMessage.toDebugString | dep
 package:protobuf/src/protobuf/internal.dart#GeneratedMessage.unknownFields | dependency | not the standard library: the zoo has no such dependency
 package:protobuf/src/protobuf/internal.dart#GeneratedMessage.freeze | dependency | not the standard library: the zoo has no such dependency
 package:protobuf/src/protobuf/internal.dart#GeneratedMessage.toBuilder | dependency | not the standard library: the zoo has no such dependency
-package:protobuf/src/protobuf/internal.dart#GeneratedMessage.copyWith | dependency | not the standard library: the zoo has no such dependency
 package:protobuf/src/protobuf/internal.dart#TextFormatExtension.toTextFormat | dependency | not the standard library: the zoo has no such dependency
 package:protobuf/src/protobuf/internal.dart#TextFormatExtension.writeTextFormat | dependency | not the standard library: the zoo has no such dependency
 package:protobuf/src/protobuf/internal.dart#GeneratedMessage.writeToCodedBufferWriter | dependency | not the standard library: the zoo has no such dependency
