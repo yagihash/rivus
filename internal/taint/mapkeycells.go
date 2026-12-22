@@ -20,6 +20,9 @@ import (
 // Go and Dart: the instruction says Keyed, and the key is a constant of the function (sg.KConst). Rust: a model names the cell
 // (`arg0[arg1]`, model.Selector.KeyArg) and the key is a constant that the argument copies; the cell of the keys of the map stays
 // "[k]" and a key that is not a constant is "[]".
+//
+// A model's `recv[argN]` puts the same cells below a receiver of any type: the constant argument picks a part of it (a generated
+// accessor that takes the index of a field).
 
 // keySegPrefix starts the segment of a constant key of a map.
 const keySegPrefix = "[="
@@ -129,11 +132,12 @@ func copyKeepsKeyCell(d Loc, from string) Loc {
 // modelCell is the cell that a model's selector names at the value v for a write (a destination), "" for the whole position. `argN[argM]`
 // (Selector.KeyArg) is the cell of the constant key that argM is, or any key ("[]") where it is not constant; where v is no map (the
 // same generic model is applied to a Vec or to a container of the project) it names the whole position, as the model did before the cell.
+// `recv[argM]` names the cell whatever the receiver is.
 func (s *state) modelCell(cc *callCtx, sel model.Selector, v *sg.Value) string {
 	if sel.KeyArg == 0 {
 		return sel.Cell
 	}
-	if !isMapType(v.Type) || sel.KeyArg-1 >= len(cc.args) {
+	if !keyedPosition(sel, v) || sel.KeyArg-1 >= len(cc.args) {
 		return ""
 	}
 	if seg := constKeySeg(throughCopies(cc.args[sel.KeyArg-1])); seg != "" {
@@ -142,13 +146,20 @@ func (s *state) modelCell(cc *callCtx, sel model.Selector, v *sg.Value) string {
 	return sel.Cell
 }
 
+// keyedPosition reports whether the selector with a key (Selector.KeyArg) has cells at v: a receiver of any type, and an argument
+// that is a map.
+func keyedPosition(sel model.Selector, v *sg.Value) bool {
+	return sel.Kind == model.SelRecv || isMapType(v.Type)
+}
+
 // readCell is where a flow reads what its source names at the value v (locs are the locations of v), and what of it to leave out
 // (skip, nil: nothing). A source with a key (`argN[argM]`, Selector.KeyArg) of a map reads the cell of the key (and "[]", any key)
 // and the whole map but the keys of it and the values under the other constant keys: a write through an alias of the whole map
 // (the value that get_mut, values_mut and iter_mut hand out) lands beside the cells, not in one, and may be a write to this key.
 // What a parameter holds is read at the cells only (a summary says which cell of the parameter it reads, and the caller's cell is
 // found by it), so the whole map is read for what is known here. The cells of the other sources are suffixed to each location,
-// as before.
+// as before. A part of a receiver (`recv[argM]`) with a constant is read at its own cell only, which sees what was written under
+// any key; a "[]" read of a parameter would see, at the caller, every part of the receiver.
 func (s *state) readCell(cc *callCtx, sel model.Selector, v *sg.Value, locs []Loc) ([]Loc, func(f found) bool) {
 	if sel.Part != "" {
 		return suffix(locs, model.PartStep(sel.Part)), nil // a part of the position (`from: recv.value`)
@@ -159,7 +170,7 @@ func (s *state) readCell(cc *callCtx, sel model.Selector, v *sg.Value, locs []Lo
 		}
 		return locs, nil
 	}
-	if !isMapType(v.Type) {
+	if !keyedPosition(sel, v) {
 		return locs, nil
 	}
 	own := ""
@@ -168,7 +179,10 @@ func (s *state) readCell(cc *callCtx, sel model.Selector, v *sg.Value, locs []Lo
 	}
 	cells := []string{"[]"}
 	if own != "" {
-		cells = []string{own, "[]"}
+		cells = []string{own}
+		if sel.Kind != model.SelRecv {
+			cells = append(cells, "[]")
+		}
 	}
 	out := append([]Loc(nil), locs...)
 	for _, c := range cells {

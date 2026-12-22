@@ -650,6 +650,9 @@ func validateFlows(flows []Flow, what string) error {
 		if err != nil {
 			return fmt.Errorf("%s.flows[%d].to: %w", what, i, err)
 		}
+		if f.Alias && src.Kind == SelRecv && src.KeyArg != 0 {
+			return fmt.Errorf("%s.flows[%d]: alias needs the whole argument, not a part of the receiver", what, i)
+		}
 		if (f.KeepShape || f.Alias) && to.Field != "" {
 			return fmt.Errorf("%s.flows[%d]: keep_shape and alias go with the whole result, not a field of it", what, i)
 		}
