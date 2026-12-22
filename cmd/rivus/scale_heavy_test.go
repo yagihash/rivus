@@ -14,7 +14,7 @@ import (
 
 // The fixed cases of the heavy shapes (testdata/scale-heavy) are small inputs of `harness gen-scale` of rivus-bench, made ready for
 // rivus as scripts/scalecmp makes them: wide (wide/n12-rk), wrap (wrap/n12), wrapwide (wrap/n12-wide), bigdep (bigdep/n12) and
-// recvswap (recvswap/n12) of its perf/. flow.jsonl names the flows that are true. Each flow of the lane of strings (the one that needs no -numeric-taint) must be found,
+// recvswap (recvswap/n12) of its perf/ (ctxscc has its own test, scale_heavy_ctxscc_test.go). flow.jsonl names the flows that are true. Each flow of the lane of strings (the one that needs no -numeric-taint) must be found,
 // so that a number measured on the same shape at a bigger size is a number of a shape that is analysed right. The number of findings is
 // fixed too: rivus reports more than the true flows (Go mixes the handlers that one wrapper takes as a function value), and a change
 // of that number is a change of what rivus finds. In recvswap most findings are not true flows: a write through the rebound receiver is
@@ -126,8 +126,10 @@ func scaleHeavyPackageConfig(dir string) string {
 	return `{"configVersion": 2, "packages": [` + packages + `]}` + "\n"
 }
 
-func TestScaleHeavyDart(t *testing.T) {
-	// RIVUS_DART is the dart command of CI; an extractor in RIVUS_DART_EXTRACTOR (or rivus-dart in PATH) is used as it is.
+// scaleHeavyDartExtractor is the value of RIVUS_DART_EXTRACTOR for the Dart cases ("" : rivus-dart of PATH); without any, the test
+// is skipped. RIVUS_DART is the dart command of CI; an extractor in RIVUS_DART_EXTRACTOR is used as it is.
+func scaleHeavyDartExtractor(t *testing.T) string {
+	t.Helper()
 	extractor := os.Getenv("RIVUS_DART_EXTRACTOR")
 	if dart := os.Getenv("RIVUS_DART"); extractor == "" && dart != "" {
 		dir, err := filepath.Abs("../../extractor/dart")
@@ -141,23 +143,35 @@ func TestScaleHeavyDart(t *testing.T) {
 			skipOrFail(t, "RIVUS_DART")
 		}
 	}
+	return extractor
+}
+
+// scaleHeavyDartPackage copies a Dart case to a temporary directory and makes it a package.
+func scaleHeavyDartPackage(t *testing.T, shape string) string {
+	t.Helper()
+	src, err := filepath.Abs(filepath.Join("..", "..", "testdata", "scale-heavy", "dart", shape))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(src)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, ".dart_tool"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".dart_tool", "package_config.json"), []byte(scaleHeavyPackageConfig(dir)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestScaleHeavyDart(t *testing.T) {
+	extractor := scaleHeavyDartExtractor(t)
 	for shape, want := range scaleHeavyFindings["dart"] {
 		t.Run(shape, func(t *testing.T) {
 			t.Parallel()
-			src, err := filepath.Abs(filepath.Join("..", "..", "testdata", "scale-heavy", "dart", shape))
-			if err != nil {
-				t.Fatal(err)
-			}
-			dir := t.TempDir()
-			if err := os.CopyFS(dir, os.DirFS(src)); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.MkdirAll(filepath.Join(dir, ".dart_tool"), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(dir, ".dart_tool", "package_config.json"), []byte(scaleHeavyPackageConfig(dir)), 0o644); err != nil {
-				t.Fatal(err)
-			}
+			dir := scaleHeavyDartPackage(t, shape)
 			cmd := exec.Command(binary, "analyze", "-workers", "1", "-no-deps", "-lang", "dart", "-rules", "rules.yaml", "./...")
 			cmd.Dir = dir
 			if extractor != "" {

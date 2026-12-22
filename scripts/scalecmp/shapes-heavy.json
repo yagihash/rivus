@@ -260,6 +260,43 @@
    "fixed": {
     "n": 40
    }
+  },
+  {
+   "name": "ctxscc-n",
+   "gen_shapes": "ctxscc",
+   "param": "n",
+   "base": 73,
+   "fixed": {
+    "calls": 1
+   }
+  },
+  {
+   "name": "ctxscc-n-k2",
+   "gen_shapes": "ctxscc",
+   "param": "n",
+   "base": 73,
+   "fixed": {
+    "calls": 2
+   }
+  },
+  {
+   "name": "ctxscc-calls",
+   "gen_shapes": "ctxscc",
+   "param": "calls",
+   "base": 1,
+   "fixed": {
+    "n": 73
+   }
+  },
+  {
+   "name": "ctxscc-closures",
+   "gen_shapes": "ctxscc",
+   "param": "closures",
+   "base": 9,
+   "fixed": {
+    "n": 73,
+    "calls": 2
+   }
   }
  ]
 }
