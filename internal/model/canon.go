@@ -1,5 +1,7 @@
 package model
 
+import "slices"
+
 // PathCanonicalizer gives the name that a program uses for a name that a rule writes. The rules of a Rust crate name an item by the
 // path that the crate shows (`axum::extract::Query`), and the extractor names it by where it is defined (`axum::extract::query::Query`),
 // and says so in its aliases (ir.TypeCanon). The same holds for a Dart library that shows a name by `export`
@@ -29,6 +31,11 @@ func (r *Rules) Canonicalize(c PathCanonicalizer) {
 	r.RunsRecv = canonSet(r.RunsRecv, sym)
 	r.Roles = canonRoles(r.Roles, sym)
 	r.GlobalsHoldNothing = canonSet(r.GlobalsHoldNothing, sym)
+	r.DeclaredTypes = slices.Clone(r.DeclaredTypes)
+	for i := range r.DeclaredTypes {
+		r.DeclaredTypes[i].name = sym(r.DeclaredTypes[i].name)
+	}
+	r.keptUnits = keptUnits(r.Propagators)
 	for i := range r.ParamTypes {
 		r.ParamTypes[i].Type = c.Canon(r.ParamTypes[i].Type)
 	}

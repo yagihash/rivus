@@ -21,16 +21,16 @@ func (p Propagator) saysWhatItDoes() bool {
 }
 
 // validateReplacesBodies refuses what would not do what it says: the key in a rule file that rivus ships (the analysis of
-// the library itself would lose every function the file names), reads_body where it has no effect, and flows_unless_body
-// (the body when there is one) with a body that is taken away.
+// the library itself would lose every function the file names), reads_body in a shipped file (it would keep bodies that a
+// user's declaration leaves out), and flows_unless_body (the body when there is one) with a body that is taken away.
 func (rs *RuleSet) validateReplacesBodies() error {
 	if rs.ReplacesBodies && (rs.builtin || rs.Pack != nil) {
 		return fmt.Errorf("replaces_bodies is for the rule files of the user only, not for the built-in rules and the packs")
 	}
 	for i, p := range rs.Propagators {
 		what := fmt.Sprintf("propagators[%d]", i)
-		if p.ReadsBody && !rs.ReplacesBodies {
-			return fmt.Errorf("%s: reads_body has no effect without replaces_bodies: true in the file", what)
+		if p.ReadsBody && !rs.userWritten() {
+			return fmt.Errorf("%s: reads_body is for the rule files of the user only, not for the built-in rules and the packs", what)
 		}
 		if rs.ReplacesBodies && !p.ReadsBody && p.FlowsUnlessBody {
 			return fmt.Errorf("%s: flows_unless_body means the body where there is one: in a file with replaces_bodies write reads_body: true, or write flows", what)

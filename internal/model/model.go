@@ -101,6 +101,8 @@ type RuleSet struct {
 	ReplacesBodies bool `yaml:"replaces_bodies,omitempty"`
 	// BodyReplaced declares the packages whose code this set stands for: they are not read by the analysis.
 	BodyReplaced []BodyReplaced `yaml:"body_replaced_packages"`
+	// BodyReplacedTypes declares the types whose methods this set stands for.
+	BodyReplacedTypes []BodyReplacedType `yaml:"body_replaced_types"`
 	// VerifiedVersions record the versions of the packages that the rows were checked against (verified.go). A
 	// record only: the analysis does not read it.
 	VerifiedVersions []VerifiedVersion `yaml:"verified_versions"`

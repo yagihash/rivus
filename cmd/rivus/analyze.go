@@ -93,9 +93,12 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	stop.enter(stageLoad)
 	stop.checkpoint()
 	src := l.source()
+	// the rules are renamed to the names of the program first: a reads_body row keeps a body from a declaration
+	canonicalizeRules(rules, src)
+	expandSubtypes(rules, src)
 	replaced := dropReplacedBodies(src, rules, os.Stderr)
 	dropped := dropFunctions(src, o.dropFuncs)
-	if len(replaced) > 0 || dropped > 0 {
+	if replaced.count() > 0 || dropped > 0 {
 		// what only the code that was left out reached is left out too: it is what the extractor that is told not to
 		// read the package makes (the instances of generic functions and the wrappers that the code made, the packages
 		// that only it imports). Nothing the project reaches is lost
@@ -106,8 +109,6 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 	packages := l.packages(src)
 	noteNotBuiltin(os.Stderr, src, rules)
 	// The sites read the IR, and the graph drops it as it is built.
-	canonicalizeRules(rules, src)
-	expandSubtypes(rules, src)
 	rowReplaced := dropRowReplacedBodies(src, rules, os.Stderr)
 	phase("prep")
 	stop.checkpoint()
@@ -309,7 +310,9 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 		rep.Summary.MemoryLimitExceeded = &exceeded
 	}
 	rep.Summary.GCCPUFraction = &mr.GCCPUFraction
-	rep.Summary.BodyReplacedPackages = replaced
+	rep.Summary.BodyReplacedPackages = replaced.packages
+	rep.Summary.BodyReplacedTypes = replaced.types
+	rep.Summary.BodyReplacedUnmatched = replaced.unmatched
 	rep.Summary.ReplacedBodies = rowReplaced
 	rep.Summary.AccessPathDepth = &report.AccessPathDepth{Project: o.k, Dependency: o.depDepth()}
 	if fs := report.FunctionsSkippedOf(l.ir.FnSkipped); fs != nil {
@@ -368,7 +371,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (r
 			rep.Summary.OutsideConfiguration = &report.OutsideConfiguration{Files: ts.OutsideBuildFiles, Examples: ts.OutsideBuildFileNames}
 		}
 	}
-	rep.Summary.ClosedWorld = report.ClosedWorldOf(l.ir.ClosedWorldCalls, l.ir.ClosedWorldDoubted, l.loadErrors(), l.testsSkipped(), o.noDeps, len(replaced), len(l.depsNotRead()))
+	rep.Summary.ClosedWorld = report.ClosedWorldOf(l.ir.ClosedWorldCalls, l.ir.ClosedWorldDoubted, l.loadErrors(), l.testsSkipped(), o.noDeps, len(replaced.packages), len(replaced.types), len(l.depsNotRead()))
 	rep.Summary.DependenciesNotRead = l.depsNotRead()
 	if u := rep.Summary.Unread; u != nil && u.Packages > 0 {
 		// the exit code stays 0 (a flag for it is a decision of its own): a result without the packages that

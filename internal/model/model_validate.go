@@ -114,6 +114,9 @@ func (rs *RuleSet) validate() error {
 	if err := rs.validateBodyReplaced(); err != nil {
 		return err
 	}
+	if err := rs.validateBodyReplacedTypes(); err != nil {
+		return err
+	}
 	if err := rs.validateVerified(); err != nil {
 		return err
 	}

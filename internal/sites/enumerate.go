@@ -833,7 +833,7 @@ func givenSinks(irsrc ir.Source, fn *ir.Func, rc rowCall, rules *model.Rules, ca
 			row := r.Row()
 			calls = append(calls, givenCall{fn: row.FnOperand(hasRecv), alts: [][]int{row.WithOperands(hasRecv)}, ret: row.Ret})
 		}
-	} else if replacedCall(in, rc.sym, rules) {
+	} else if replacedCall(irsrc, in, rc.sym, rules) {
 		// each function value that is given is called with the receiver and the other arguments, in order
 		for i := off; i < len(in.Args); i++ {
 			with := make([]int, 0, len(in.Args))
@@ -974,9 +974,9 @@ func anyOperand(operands []int, n int) [][]int {
 	return out
 }
 
-// replacedCall says that the call is of a function of a package that the rules declare read-through-the-model (its body
-// is not read: bodyreplaced.go) and whose model has no row of calls.
-func replacedCall(in ir.Instr, sym string, rules *model.Rules) bool {
+// replacedCall says that the call is of a function of a package or type that the rules declare read-through-the-model
+// (it has no body in the program: bodyreplaced.go) and whose model has no row of calls.
+func replacedCall(irsrc ir.Source, in ir.Instr, sym string, rules *model.Rules) bool {
 	if !rules.HasDeclared() || rules.Calls[sym] {
 		return false
 	}
@@ -984,7 +984,13 @@ func replacedCall(in ir.Instr, sym string, rules *model.Rules) bool {
 	if in.Callee.Kind != ir.CalleeStatic || id == "" {
 		id = sym
 	}
-	return id != "" && rules.ReplacedBody(model.UnitOf(id))
+	if id == "" {
+		return false
+	}
+	if _, ok := irsrc.Lookup(ir.FuncID(id)); ok {
+		return false
+	}
+	return rules.ReplacedBy(id, sym) != ""
 }
 
 // noModelCall says that the call is of a function that has no body in the program and no model (unmodeledcb.go: a
@@ -1013,7 +1019,7 @@ func noModelCall(irsrc ir.Source, in ir.Instr, sym string, rules *model.Rules) b
 			return false
 		}
 	}
-	return !rules.ReplacedBody(model.UnitOf(id))
+	return rules.ReplacedBy(id, sym) == ""
 }
 
 // mergeSameSources makes one site of the source sites that two rows of rules made at one place with one kind, symbol and
