@@ -16,10 +16,10 @@ func TestSpecKeyTellsTheDepthApart(t *testing.T) {
 	var keys specKeys
 	fn := &sg.Func{ID: "package:p/a.dart#f"}
 	seeds := []funcSeed{{param: 0, path: "", id: "package:p/a.dart#g"}}
-	if keys.key(fn, seeds, nil, nil, 0) == keys.key(fn, seeds, nil, nil, 1) {
+	if keys.key(fn, seeds, nil, nil, nil, 0) == keys.key(fn, seeds, nil, nil, nil, 1) {
 		t.Fatal("the same key for two depths")
 	}
-	first, again := keys.key(fn, seeds, nil, nil, 1), keys.key(fn, seeds, nil, nil, 1)
+	first, again := keys.key(fn, seeds, nil, nil, nil, 1), keys.key(fn, seeds, nil, nil, nil, 1)
 	if first != again {
 		t.Fatal("the key is not stable")
 	}
@@ -52,7 +52,7 @@ func TestSpecKeyTellsWhatIsGivenApart(t *testing.T) {
 	}
 	seen := map[string]int{}
 	for i, v := range given {
-		k := keys.key(v.fn, v.seeds, v.consts, v.branches, 0)
+		k := keys.key(v.fn, v.seeds, v.consts, v.branches, nil, 0)
 		if j, ok := seen[k]; ok {
 			t.Errorf("the same key for %d and %d", j, i)
 		}
