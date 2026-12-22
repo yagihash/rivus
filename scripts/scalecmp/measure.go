@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -37,17 +38,18 @@ var rivusArgs = []string{"analyze", "-workers", "1", "-no-deps", "-lang", "go", 
 
 // parseOutput takes the counts out of the JSON that rivus wrote. A count that is missing is an error:
 // a gate must not pass over what it could not read.
-func parseOutput(b []byte, metrics []string) (Run, error) {
-	var doc struct {
-		Stats   map[string]json.RawMessage `json:"stats"`
-		Summary struct {
-			Peak int64 `json:"memory_peak_bytes"`
-		} `json:"summary"`
-	}
-	if err := json.Unmarshal(b, &doc); err != nil {
+func parseOutput(out io.Reader, metrics []string) (Run, error) {
+	rawStats, summary, err := readOutput(out)
+	if err != nil {
 		return Run{}, fmt.Errorf("the output of rivus is not JSON: %w", err)
 	}
-	if doc.Stats == nil {
+	var stats map[string]json.RawMessage
+	if rawStats != nil {
+		if err := json.Unmarshal(rawStats, &stats); err != nil {
+			return Run{}, fmt.Errorf("the output of rivus is not JSON: %w", err)
+		}
+	}
+	if stats == nil {
 		return Run{}, fmt.Errorf("the output of rivus has no stats")
 	}
 	// A limit of the clock makes the counts depend on the load of the machine: the shape at this size is not measured.
@@ -58,15 +60,13 @@ func parseOutput(b []byte, metrics []string) (Run, error) {
 		RunTimeouts   int  `json:"run_timeouts"`
 		TimedOut      bool `json:"timed_out"`
 	}
-	if raw, err := json.Marshal(doc.Stats); err == nil {
-		_ = json.Unmarshal(raw, &lim)
-	}
+	_ = json.Unmarshal(rawStats, &lim)
 	if lim.LoadDependent || lim.FuncTimeouts > 0 || lim.RunTimeouts > 0 || lim.TimedOut {
 		return Run{}, fmt.Errorf("a limit of the clock was reached (load_dependent=%v, func_timeouts=%d, run_timeouts=%d, timed_out=%v): the counts depend on the load of the machine, so this is not measured", lim.LoadDependent, lim.FuncTimeouts, lim.RunTimeouts, lim.TimedOut)
 	}
-	r := Run{Work: map[string]int64{}, PeakMemoryBytes: doc.Summary.Peak}
+	r := Run{Work: map[string]int64{}, PeakMemoryBytes: summary.Peak}
 	for _, m := range metrics {
-		raw, ok := doc.Stats[m]
+		raw, ok := stats[m]
 		if !ok {
 			return Run{}, fmt.Errorf("stats.%s is not in the output of rivus", m)
 		}
@@ -76,11 +76,11 @@ func parseOutput(b []byte, metrics []string) (Run, error) {
 		}
 		r.Work[m] = v
 	}
-	if raw, ok := doc.Stats["duration_ms"]; ok {
+	if raw, ok := stats["duration_ms"]; ok {
 		_ = json.Unmarshal(raw, &r.DurationMS)
 	}
 	for key, dst := range map[string]**int64{"extractor_ms": &r.ExtractorMS, "read_ms": &r.ReadMS} {
-		if raw, ok := doc.Stats[key]; ok {
+		if raw, ok := stats[key]; ok {
 			var v int64
 			if json.Unmarshal(raw, &v) == nil {
 				*dst = &v
@@ -91,14 +91,23 @@ func parseOutput(b []byte, metrics []string) (Run, error) {
 }
 
 func command(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Dir = dir
-	var out, errb bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errb
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("%s %s: %s: %w\n%s", name, strings.Join(args, " "), exitKind(err, errb.String()), err, strings.TrimSpace(tail(errb.String(), 2000)))
+	var out bytes.Buffer
+	if err := commandTo(ctx, &out, dir, name, args...); err != nil {
+		return nil, err
 	}
 	return out.Bytes(), nil
+}
+
+// commandTo is command with the standard output written to stdout (a file, for an output that is not to be held in the memory).
+func commandTo(ctx context.Context, stdout io.Writer, dir, name string, args ...string) error {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = dir
+	var errb bytes.Buffer
+	cmd.Stdout, cmd.Stderr = stdout, &errb
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s %s: %s: %w\n%s", name, strings.Join(args, " "), exitKind(err, errb.String()), err, strings.TrimSpace(tail(errb.String(), 2000)))
+	}
+	return nil
 }
 
 // exitKind says how a command ended, so that a heavy run that was stopped by rivus (-stop-memory: the findings and the reason are written, exit 4)
@@ -134,11 +143,20 @@ func measure(ctx context.Context, t *tools, rivus, work string, s *Shape, n int)
 	if err := t.generate(ctx, s, dir, n); err != nil {
 		return Run{}, err
 	}
+	out, err := os.CreateTemp(work, "out-*.json")
+	if err != nil {
+		return Run{}, err
+	}
+	defer os.Remove(out.Name())
+	defer out.Close()
 	t0 := time.Now()
-	out, err := command(ctx, dir, rivus, withStopMemory(s.rivusArgs(), os.Getenv("SCALECMP_STOP_MEMORY"))...)
+	err = commandTo(ctx, out, dir, rivus, withStopMemory(s.rivusArgs(), os.Getenv("SCALECMP_STOP_MEMORY"))...)
 	wall := time.Since(t0)
 	if err != nil {
 		return Run{}, fmt.Errorf("rivus: %w", err)
+	}
+	if _, err := out.Seek(0, io.SeekStart); err != nil {
+		return Run{}, err
 	}
 	r, err := parseOutput(out, s.metrics())
 	if err != nil {

@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -105,7 +107,7 @@ func runFakeLadder(t *testing.T, fake, sizes string) (*LadderReport, int, string
 	defer func() { buildToolsFn = old }()
 	jsonOut := filepath.Join(dir, "ladder.json")
 	var md bytes.Buffer
-	code, err := runLadder(context.Background(), ".", filepath.Join(dir, "rivus"), cfg, "scc", "", sizes, time.Minute, "6GiB", jsonOut, &md)
+	code, err := runLadder(context.Background(), ".", filepath.Join(dir, "rivus"), cfg, "scc", "", sizes, time.Minute, "6GiB", jsonOut, "", &md)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,10 +216,61 @@ func TestLadderReasonHasNoControlCharacters(t *testing.T) {
 	}
 }
 
+// A runner that dies takes scalecmp with it: what is left is the log and, on a machine that survives, the files written after each size.
+// The test runs the ladder in a process of its own, which the fake rivus kills at the second size.
+func TestLadderKilledKeepsTheSizesBefore(t *testing.T) {
+	if dir := os.Getenv("LADDER_CHILD_DIR"); dir != "" {
+		buildToolsFn = func(context.Context, string, string, string, []Shape) (*tools, error) {
+			return &tools{goscalegen: filepath.Join(dir, "goscalegen")}, nil
+		}
+		_, _ = runLadder(context.Background(), ".", filepath.Join(dir, "rivus"), filepath.Join(dir, "c.json"), "scc", "", "x1,x2,x4", time.Minute, "",
+			filepath.Join(dir, "ladder.json"), filepath.Join(dir, "ladder.md"), io.Discard)
+		t.Fatal("the ladder was not killed")
+	}
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"rivus":      strings.Replace(fakeRivus, "if at kill;", "if at die; then kill -9 $PPID; exit 0; fi\nif at kill;", 1),
+		"goscalegen": fakeGen,
+		"c.json":     `{"defaults":{"steps":3,"gate":["adds_total"],"max_ratio":2.5},"shapes":[{"name":"scc","gen_shapes":"scc","param":"ring","base":10}]}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestLadderKilledKeepsTheSizesBefore$")
+	// the killed child cannot remove its work directory: it goes under dir
+	cmd.Env = append(os.Environ(), "LADDER_CHILD_DIR="+dir, "LADDER_FAKE=die=20", "TMPDIR="+dir)
+	var errb bytes.Buffer
+	cmd.Stderr = &errb
+	if err := cmd.Run(); err == nil || !strings.Contains(err.Error(), "killed") {
+		t.Fatalf("the child was not killed: %v\n%s", err, errb.String())
+	}
+	for _, want := range []string{"ring=10 (1 of 3): starting", "| 10 | ok | 100 |", "ring=20 (2 of 3): starting"} {
+		if !strings.Contains(errb.String(), want) {
+			t.Errorf("standard error has no %q:\n%s", want, errb.String())
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "ladder.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rep LadderReport
+	if err := json.Unmarshal(b, &rep); err != nil {
+		t.Fatal(err)
+	}
+	if rep.Done || len(rep.Stages) != 1 || rep.Stages[0].N != 10 || rep.Stages[0].Work["summary_elems"] != 100 {
+		t.Errorf("json: %+v", rep)
+	}
+	md, err := os.ReadFile(filepath.Join(dir, "ladder.md"))
+	if err != nil || !strings.Contains(string(md), "| 10 | ok |") || !strings.Contains(string(md), "Not finished") {
+		t.Errorf("markdown: %v\n%s", err, md)
+	}
+}
+
 func TestLadderNeedsOneShape(t *testing.T) {
 	cfg := writeConfig(t, `{"defaults":{"steps":3,"gate":["adds_total"],"max_ratio":2.5},"shapes":[{"name":"a","gen_shapes":"scc","param":"ring","base":10},{"name":"b","gen_shapes":"scc","param":"ring","base":10}]}`)
 	var md bytes.Buffer
-	if code, err := runLadder(context.Background(), ".", "rivus", cfg, "", "", "x1,x2", 0, "", "", &md); err == nil || code != 2 {
+	if code, err := runLadder(context.Background(), ".", "rivus", cfg, "", "", "x1,x2", 0, "", "", "", &md); err == nil || code != 2 {
 		t.Errorf("two shapes: code %d, err %v", code, err)
 	}
 }
