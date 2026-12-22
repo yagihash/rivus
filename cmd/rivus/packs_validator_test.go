@@ -13,7 +13,8 @@ import (
 // The fixed cases of the validator packs (internal/packs/files/go-validator.yaml for v10, go-validator-v9.yaml for v9, over two
 // import paths). The library is a stub module that a replace points to, so nothing is fetched. Its Struct has a body that reaches a
 // sink: with the pack, the body is replaced by the rows and the call is pure, so the value given to Struct goes nowhere; read
-// with the body (-rules-exclude), it is a finding. A function that the program registers is given the value under validation:
+// with the body (-rules-exclude), it is a finding. With the pack the error holds the value given as what FieldError.Value
+// reads, and its text does not print it. A function that the program registers is given the value under validation:
 // with the pack its parameter is a source, without it nothing calls the function.
 
 type validatorLib struct {
@@ -53,6 +54,15 @@ func (v *Validate) RegisterValidation(tag string, fn Func) error { return nil }
 func (v *Validate) Struct(s interface{}) error {
 	return exec.Command(fmt.Sprint(s)).Run()
 }
+
+type FieldError interface {
+	Value() interface{}
+	Field() string
+}
+
+type ValidationErrors []FieldError
+
+func (ValidationErrors) Error() string { return "" }
 `,
 		"app/go.mod":  "module example.com/app\n\ngo 1.21\n\nrequire " + l.module + " " + l.version + "\n\nreplace " + l.module + " => ../lib\n",
 		"app/main.go": "package main\n\nimport (\n\t\"net/http\"\n\t\"os/exec\"\n\n\t\"" + l.module + "\"\n)\n\n" + appBody,
@@ -147,6 +157,42 @@ func TestValidatorPackRegisteredFunctionIsASource(t *testing.T) {
 			}
 			if got := analyzeValidator(t, l, app, "-rules-exclude", "builtin:"+l.name); got.findings != 0 {
 				t.Errorf("without the pack: %d findings, want 0 (nothing calls the function)", got.findings)
+			}
+		})
+	}
+}
+
+func TestValidatorPackErrorHoldsTheValue(t *testing.T) {
+	t.Parallel()
+	for _, l := range validatorLibs {
+		t.Run(l.module, func(t *testing.T) {
+			t.Parallel()
+			app := func(use string) string {
+				return `func h(w http.ResponseWriter, r *http.Request) {
+	err := validator.New().Struct(r.FormValue("name"))
+	` + use + `
+}
+
+func main() { http.HandleFunc("/", h); _ = http.ListenAndServe(":0", nil) }
+`
+			}
+			for _, c := range []struct {
+				name, use string
+				findings  int
+			}{
+				{"Value after a type assertion", `exec.Command(err.(validator.ValidationErrors)[0].Value().(string)).Run()`, 1},
+				{"Value in a range", `if es, ok := err.(validator.ValidationErrors); ok {
+		for _, e := range es {
+			exec.Command(e.Value().(string)).Run()
+		}
+	}`, 1},
+				{"the name of the field", `exec.Command(err.(validator.ValidationErrors)[0].Field()).Run()`, 0},
+				{"the text of the error", `exec.Command(err.Error()).Run()`, 0},
+				{"the text of the errors", `exec.Command(err.(validator.ValidationErrors).Error()).Run()`, 0},
+			} {
+				if got := analyzeValidator(t, l, app(c.use)); got.findings != c.findings {
+					t.Errorf("%s: %d findings, want %d", c.name, got.findings, c.findings)
+				}
 			}
 		})
 	}

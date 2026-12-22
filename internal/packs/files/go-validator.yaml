@@ -16,14 +16,14 @@
 # Why the body is replaced: read with the body, (*validate).traverseField goes over the work limit and the analysis of a
 # whole program ends incomplete; with the rows, a small application is read in full with the same findings.
 #
+# The error of Struct, Var and their forms holds the values that failed: the value given goes to the part `value` of each element
+# of the error (`result[].value`), which FieldError.Value alone reads. Error() of an error is a bare read (go-stdlib.yaml), so
+# err.Error() does not print it.
+#
 # What is not carried:
 #   - the text of an error and the names (FieldError.Error, Field, Namespace, ...; ValidationErrors.Error): they are the names
 #     of the struct and its fields, and the tag, written by the program. Under dive over a map the key of the map is in them
 #     (validator.go traverseField, "Field[key]"): that path is missed.
-#   - Struct, Var and their forms are pure for now. They return an error, so err.Error() reaches the builtin (error).Error,
-#     which carries its receiver: carried into the error, the value would reach the text of every reply that writes
-#     err.Error(). So FieldError.Value (the value that failed) is not reached either; its row is kept for when the rows of
-#     Struct and Var can say which part of the error carries the value (they are then written as partial rows).
 #   - validator calls ValidatorValue on a value that implements Valuer (util.go): there is no row for a method of a value
 #     inside an argument, so the value given to Struct has an unresolved_callee note.
 #     The functions registered with RegisterTagNameFunc and RegisterTranslation are not called from a row.
@@ -96,15 +96,15 @@ propagators:
     origin: human
     rationale: "a new validator: holds nothing of the program's values"
   - symbol: (*github.com/go-playground/validator/v10.Validate).Struct
-    pure: true
+    flows: [{from: arg0, to: "result[].value"}]
     origin: human
-    rationale: "the error is returned as an error: err.Error() would reach (error).Error, which carries the receiver, though the text is the names written by the program. Not carried, so FieldError.Value is not either (see the head)"
+    rationale: "the error holds the values that failed as the part FieldError.Value reads; its text is the names written by the program and is not carried (see the head)"
   - symbol: (*github.com/go-playground/validator/v10.Validate).Var
-    pure: true
+    flows: [{from: arg0, to: "result[].value"}]
     origin: human
-    rationale: "the error is returned as an error: err.Error() would reach (error).Error, which carries the receiver, though the text is the names written by the program. Not carried, so FieldError.Value is not either (see the head)"
+    rationale: "the error holds the values that failed as the part FieldError.Value reads; its text is the names written by the program and is not carried (see the head)"
   - symbol: (github.com/go-playground/validator/v10.FieldError).Value
-    flows: [{from: recv, to: result}]
+    flows: [{from: recv.value, to: result}]
     origin: human
     rationale: "the value of the field that failed"
   - symbol: (github.com/go-playground/validator/v10.FieldError).Field
@@ -120,55 +120,55 @@ propagators:
     origin: human
     rationale: "the Error of each FieldError, one a line: not carried, as FieldError.Error"
 
-  # The forms of Struct and Var (validator_instance.go): the same error, so pure as Struct and Var.
+  # The forms of Struct and Var (validator_instance.go): the same error, the value given at its own position.
   - symbol: (*github.com/go-playground/validator/v10.Validate).StructCtx
-    pure: true
+    flows: [{from: arg1, to: "result[].value"}]
     origin: human
-    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+    rationale: "the error holds the values that failed as the part FieldError.Value reads; its text is the names written by the program and is not carried (see the head)"
   - symbol: (*github.com/go-playground/validator/v10.Validate).StructPartial
-    pure: true
+    flows: [{from: arg0, to: "result[].value"}]
     origin: human
-    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+    rationale: "the error holds the values that failed as the part FieldError.Value reads; its text is the names written by the program and is not carried (see the head)"
   - symbol: (*github.com/go-playground/validator/v10.Validate).StructPartialCtx
-    pure: true
+    flows: [{from: arg1, to: "result[].value"}]
     origin: human
-    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+    rationale: "the error holds the values that failed as the part FieldError.Value reads; its text is the names written by the program and is not carried (see the head)"
   - symbol: (*github.com/go-playground/validator/v10.Validate).StructExcept
-    pure: true
+    flows: [{from: arg0, to: "result[].value"}]
     origin: human
-    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+    rationale: "the error holds the values that failed as the part FieldError.Value reads; its text is the names written by the program and is not carried (see the head)"
   - symbol: (*github.com/go-playground/validator/v10.Validate).StructExceptCtx
-    pure: true
+    flows: [{from: arg1, to: "result[].value"}]
     origin: human
-    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+    rationale: "the error holds the values that failed as the part FieldError.Value reads; its text is the names written by the program and is not carried (see the head)"
   - symbol: (*github.com/go-playground/validator/v10.Validate).VarCtx
-    pure: true
+    flows: [{from: arg1, to: "result[].value"}]
     origin: human
-    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+    rationale: "the error holds the values that failed as the part FieldError.Value reads; its text is the names written by the program and is not carried (see the head)"
   - symbol: (*github.com/go-playground/validator/v10.Validate).VarWithKey
-    pure: true
+    flows: [{from: arg1, to: "result[].value"}]
     origin: human
-    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+    rationale: "the error holds the values that failed as the part FieldError.Value reads; its text is the names written by the program and is not carried (see the head)"
   - symbol: (*github.com/go-playground/validator/v10.Validate).VarWithKeyCtx
-    pure: true
+    flows: [{from: arg2, to: "result[].value"}]
     origin: human
-    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+    rationale: "the error holds the values that failed as the part FieldError.Value reads; its text is the names written by the program and is not carried (see the head)"
   - symbol: (*github.com/go-playground/validator/v10.Validate).VarWithValue
-    pure: true
+    flows: [{from: arg0, to: "result[].value"}]
     origin: human
-    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+    rationale: "the error holds the values that failed as the part FieldError.Value reads; its text is the names written by the program and is not carried (see the head)"
   - symbol: (*github.com/go-playground/validator/v10.Validate).VarWithValueCtx
-    pure: true
+    flows: [{from: arg1, to: "result[].value"}]
     origin: human
-    rationale: "the error is returned as an error, as Struct and Var: not carried (see the head)"
+    rationale: "the error holds the values that failed as the part FieldError.Value reads; its text is the names written by the program and is not carried (see the head)"
   # StructFiltered calls fn with the namespace of each field (the names of the program, validator.go), to leave it out.
   - symbol: (*github.com/go-playground/validator/v10.Validate).StructFiltered
-    pure: true
+    flows: [{from: arg0, to: "result[].value"}]
     calls: [{fn: arg1, params: 1, with: [{param: 0, from: none}]}]
     origin: human
     rationale: "as Struct; fn is called with the namespaces (written by the program, nothing of the values)"
   - symbol: (*github.com/go-playground/validator/v10.Validate).StructFilteredCtx
-    pure: true
+    flows: [{from: arg1, to: "result[].value"}]
     calls: [{fn: arg2, params: 1, with: [{param: 0, from: none}]}]
     origin: human
     rationale: "as StructFiltered"
@@ -229,15 +229,16 @@ propagators:
     rationale: "keeps the names or tags given in the validator; what it validates does not come from them"
 
   # ValidateMap (validator_instance.go): the keys of the result are the keys of rules (the program's); the values are the
-  # errors of VarWithKeyCtx (pure, as Var) or an error that names the key.
+  # errors of VarWithKeyCtx or an error that names the key. The row is pure: the values in those errors are
+  # not carried.
   - symbol: (*github.com/go-playground/validator/v10.Validate).ValidateMap
     pure: true
     origin: human
-    rationale: "the errors keyed by the keys of rules: as Var"
+    rationale: "the errors keyed by the keys of rules; the values they hold are not carried"
   - symbol: (github.com/go-playground/validator/v10.Validate).ValidateMapCtx
     pure: true
     origin: human
-    rationale: "the errors keyed by the keys of rules: as Var"
+    rationale: "the errors keyed by the keys of rules; the values they hold are not carried"
   # Registering keeps the function in the validator; its parameters are the sources of go-validator.yaml.
   - symbol: (*github.com/go-playground/validator/v10.Validate).RegisterValidation
     pure: true
@@ -344,8 +345,8 @@ propagators:
   - symbol: (github.com/go-playground/validator/v10.StructLevel).ReportError
     pure: true
     origin: human
-    rationale: "adds an error to the result of Struct, which is pure"
+    rationale: "adds an error to the result of Struct; what it reports is not carried"
   - symbol: (github.com/go-playground/validator/v10.StructLevel).ReportValidationErrors
     pure: true
     origin: human
-    rationale: "adds an error to the result of Struct, which is pure"
+    rationale: "adds an error to the result of Struct; what it reports is not carried"

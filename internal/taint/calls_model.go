@@ -480,6 +480,9 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			} else if to.Index < len(cc.roots) {
 				dsts = append(dsts, Loc{cc.roots[to.Index], ""})
 			}
+			if to.Part != "" {
+				dsts = append(dsts, interfacePointees(cc.in, dsts)...)
+			}
 			if to.Field != "" {
 				dsts = suffix(dsts, to.Field) // a field of the result (`result.Some.0.1`: the second field of the tuple in an Option)
 			}

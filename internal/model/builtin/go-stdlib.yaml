@@ -175,8 +175,10 @@ propagators:
   # model-diff: miss-reviewed io.WriteString@arg1 body-default #150 the error is the writer's (an unresolved `StringWriter` call that the reading takes as "arguments to results"); the text is not in it
   - symbol: io.WriteString
     flows: [{from: arg1, to: arg0.content}]
+  # The text of an error is made of the error, but not of a part that a model keeps beside it without printing it (the values that
+  # failed, in the error of validator): bare.
   - symbol: (error).Error
-    flows: [{from: recv, to: result}]
+    flows: [{from: recv, to: result, bare: true}]
 
   # strconv, path, filepath
   # model-diff: extra strconv.Quote #151 the reading of the body goes through runes (numbers), which the analysis stops; the result is `s` quoted

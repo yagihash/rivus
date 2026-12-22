@@ -191,3 +191,11 @@ func ApplyAny(s string, f any) string {
 	}
 	return ""
 }
+
+// PartErrs is an error that is a slice of PartErr (the shape of the ValidationErrors of validator).
+type PartErrs []PartErr
+
+func (PartErrs) Error() string { return "" }
+
+// Check returns an error that holds v as the part `value` of its elements (a model with `to: result[].value`).
+func Check(v string) error { return nil }

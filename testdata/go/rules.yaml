@@ -267,6 +267,8 @@ propagators:
     flows: [{from: arg0, to: "result.value"}]
   - symbol: example.com/cases/lib.MakeParts
     flows: [{from: arg0, to: "result[].value"}]
+  - symbol: example.com/cases/lib.Check
+    flows: [{from: arg0, to: "result[].value"}]
   - symbol: (example.com/cases/lib.PartErr).Value
     flows: [{from: "recv.value", to: result}]
   - symbol: (*example.com/cases/lib.PartErr).PtrValue
