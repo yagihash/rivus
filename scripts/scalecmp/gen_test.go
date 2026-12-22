@@ -199,14 +199,14 @@ func TestShippedRustConfig(t *testing.T) {
 	}
 }
 
-// The heavy shapes (shapes-heavy*.json) are the wide, wrap, stacked (wrap with -wrap-arg wide) and bigdep shapes of gen-scale.
+// The heavy shapes (shapes-heavy*.json) are the wide, wrap, stacked (wrap with -wrap-arg wide), bigdep and recvswap shapes of gen-scale.
 func TestHeavyShapesConfigs(t *testing.T) {
 	for file, lang := range map[string]string{"shapes-heavy.json": "go", "shapes-heavy-dart.json": "dart"} {
 		c, err := loadConfig(file)
 		if err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}
-		want := map[string]bool{"wide": true, "wrap": true, "wrap wide": true, "bigdep": true}
+		want := map[string]bool{"wide": true, "wrap": true, "wrap wide": true, "bigdep": true, "recvswap": true}
 		for _, s := range c.Shapes {
 			if s.Gen != genBench || s.Lang != lang {
 				t.Errorf("%s: gen=%s lang=%s", s.Name, s.Gen, s.Lang)

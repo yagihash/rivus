@@ -13,14 +13,15 @@ import (
 )
 
 // The fixed cases of the heavy shapes (testdata/scale-heavy) are small inputs of `harness gen-scale` of rivus-bench, made ready for
-// rivus as scripts/scalecmp makes them: wide (wide/n12-rk), wrap (wrap/n12), wrapwide (wrap/n12-wide) and bigdep (bigdep/n12) of its
-// perf/. flow.jsonl names the flows that are true. Each flow of the lane of strings (the one that needs no -numeric-taint) must be found,
+// rivus as scripts/scalecmp makes them: wide (wide/n12-rk), wrap (wrap/n12), wrapwide (wrap/n12-wide), bigdep (bigdep/n12) and
+// recvswap (recvswap/n12) of its perf/. flow.jsonl names the flows that are true. Each flow of the lane of strings (the one that needs no -numeric-taint) must be found,
 // so that a number measured on the same shape at a bigger size is a number of a shape that is analysed right. The number of findings is
 // fixed too: rivus reports more than the true flows (Go mixes the handlers that one wrapper takes as a function value), and a change
-// of that number is a change of what rivus finds.
+// of that number is a change of what rivus finds. In recvswap most findings are not true flows: a write through the rebound receiver is
+// not a strong update there, and the children of a node are not told apart.
 var scaleHeavyFindings = map[string]map[string]int{
-	"go":   {"wide": 18, "wrap": 96, "wrapwide": 27, "bigdep": 4},
-	"dart": {"wide": 12, "wrap": 4, "wrapwide": 4, "bigdep": 4},
+	"go":   {"wide": 18, "wrap": 96, "wrapwide": 27, "bigdep": 4, "recvswap": 266},
+	"dart": {"wide": 12, "wrap": 4, "wrapwide": 4, "bigdep": 4, "recvswap": 246},
 }
 
 // scaleHeavyDartOthers are the findings of the Dart cases that are not true flows of flow.jsonl ("source sink", by line): bigdep's
@@ -166,7 +167,8 @@ func TestScaleHeavyDart(t *testing.T) {
 			if err != nil {
 				t.Fatalf("analyze: %v", err)
 			}
-			checkScaleHeavy(t, dir, out, want, true, scaleHeavyDartOthers[shape])
+			// recvswap has too many findings that are not true flows to list each
+			checkScaleHeavy(t, dir, out, want, shape != "recvswap", scaleHeavyDartOthers[shape])
 		})
 	}
 }

@@ -245,6 +245,21 @@
    "fixed": {
     "n": 200
    }
+  },
+  {
+   "name": "recvswap-n",
+   "gen_shapes": "recvswap",
+   "param": "n",
+   "base": 10
+  },
+  {
+   "name": "recvswap-depth",
+   "gen_shapes": "recvswap",
+   "param": "depth",
+   "base": 4,
+   "fixed": {
+    "n": 40
+   }
   }
  ]
 }
