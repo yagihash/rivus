@@ -246,8 +246,10 @@ type Engine struct {
 	pendingReaders []globalReader
 	dirty          map[*sg.Func]bool
 	summaries      map[*sg.Func]*Summary
-	states         map[*sg.Func]*state
-	globals        *globalStore
+	// ropes are the steps that the summaries hold, one node for each (rope_share.go)
+	ropes   ropeTable
+	states  map[*sg.Func]*state
+	globals *globalStore
 
 	// notConverged lists the functions whose local analysis did not reach a
 	// fixed point, each once (however many times it was analysed again).

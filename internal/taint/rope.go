@@ -8,7 +8,9 @@ import "strings"
 type rope struct {
 	l, r *rope
 	s    *stepRec
-	n    int
+	n    int32
+	// h is the hash of a rope that is in the table of the engine (rope_share.go), 0 for one that is not
+	h uint32
 }
 
 // stepRec is what a leaf of a rope keeps of a Step: 80 bytes (a leaf and its record are 112 with them, the same size class as with 72). A Step also has
@@ -93,7 +95,7 @@ func (r *rope) len() int {
 	if r == nil {
 		return 0
 	}
-	return r.n
+	return int(r.n)
 }
 
 func cat(a, b *rope) *rope {
@@ -103,11 +105,11 @@ func cat(a, b *rope) *rope {
 	case b == nil:
 		return a
 	}
-	n := a.n + b.n
-	if n > maxRopeLen || n < 0 {
+	n := int(a.n) + int(b.n)
+	if n > maxRopeLen {
 		n = maxRopeLen
 	}
-	return &rope{l: a, r: b, n: n}
+	return &rope{l: a, r: b, n: int32(n)}
 }
 
 // dropLead is the rope without its first part lead (the node itself, as it was given to cat), and whether it had it there. A rope
@@ -185,8 +187,8 @@ func (r *rope) flattenOmitted(max int) ([]Step, int) {
 	if r == nil {
 		return nil, 0
 	}
-	if r.n <= max {
-		out := make([]Step, 0, r.n)
+	if r.len() <= max {
+		out := make([]Step, 0, r.len())
 		r.each(func(s Step) bool { out = append(out, s); return true })
 		return out, 0
 	}
@@ -198,5 +200,5 @@ func (r *rope) flattenOmitted(max int) ([]Step, int) {
 	for i, j := 0, len(tail)-1; i < j; i, j = i+1, j-1 {
 		tail[i], tail[j] = tail[j], tail[i]
 	}
-	return append(head, tail...), r.n - len(head) - len(tail)
+	return append(head, tail...), r.len() - len(head) - len(tail)
 }

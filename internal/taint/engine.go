@@ -354,6 +354,7 @@ func (e *Engine) Run() *Result {
 	if over := st.DurationMilli - e.opts.Timeout.Milliseconds(); e.opts.Timeout > 0 && over > 0 {
 		st.TimeoutOvershootMilli = over
 	}
+	e.ropes.drop()
 	return e.collect(st)
 }
 
@@ -403,6 +404,7 @@ func (e *Engine) compute(fn *sg.Func) *fnResult {
 	took := time.Since(began)
 	// the summary is joined with the one of the earlier visits
 	sum := joinSummaries(e.summaryOf(fn), s.summarize())
+	e.ropes.share(sum)
 	if c := e.coarse[fn]; c != nil {
 		sum.Coarse = c
 	}
