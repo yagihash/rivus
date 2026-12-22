@@ -416,6 +416,18 @@ func TestPassStatsChangeNothing(t *testing.T) {
 	if n, _ := last["result"].(float64); n == 0 {
 		t.Errorf("pass_sizes counts no result element at the end of the run: %v", last)
 	}
+	// the sizes at the end of the last pass are the summaries the run ends with: every element is of one of the four kinds of output
+	var atEnd float64
+	for _, k := range []string{"global", "param", "result", "throw"} {
+		n, ok := last[k].(float64)
+		if !ok {
+			t.Errorf("no %s in the last row of pass_sizes: %v", k, last)
+		}
+		atEnd += n
+	}
+	if total, _ := st["summary_elems"].(float64); atEnd != total {
+		t.Errorf("the last row of pass_sizes holds %v elements, the summaries %v: %v", atEnd, total, last)
+	}
 	if sum := func() (n float64) {
 		for _, s := range sizes {
 			m, _ := s.(map[string]any)

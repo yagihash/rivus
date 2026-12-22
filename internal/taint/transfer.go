@@ -600,5 +600,8 @@ func (s *state) funcTimeout() time.Duration {
 	if d := secondAnalysisTimeout.Load(); d != 0 && (s.spec != nil || s.resultSeeds != nil) {
 		return time.Duration(d)
 	}
+	if s.fn.Dep && s.eng.opts.DepFuncTimeout != 0 {
+		return s.eng.opts.DepFuncTimeout
+	}
 	return s.eng.opts.FuncTimeout
 }

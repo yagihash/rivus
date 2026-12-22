@@ -189,9 +189,11 @@ func TestReanalysisCutsOnlyForDependencies(t *testing.T) {
 	if got := reanalysisCuts(rep, []report.CutFunction{dep}, map[string]bool{"d.f": true}); got != nil {
 		t.Errorf("nothing new: %v", got)
 	}
-	rep.Summary.IncompleteReasons = []string{report.ReasonBudget, report.ReasonTimeout}
-	if got := reanalysisCuts(rep, []report.CutFunction{dep}, map[string]bool{}); got != nil {
-		t.Errorf("the whole run timed out: %v", got)
+	for _, other := range []string{report.ReasonTimeout, "unread_package:example.com/x:type_error", "not_converged"} {
+		rep.Summary.IncompleteReasons = []string{report.ReasonBudget, other}
+		if got := reanalysisCuts(rep, []report.CutFunction{dep}, map[string]bool{}); got != nil {
+			t.Errorf("incomplete for %s too: %v", other, got)
+		}
 	}
 }
 
