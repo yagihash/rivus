@@ -1,6 +1,7 @@
 package taint
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/yagihash/rivus/internal/ir"
@@ -144,5 +145,31 @@ func TestNoteCutKeepsTheNamesOfTheCalleesCut(t *testing.T) {
 	s.noteCut("/a/b/*", "/a/b", root, e)
 	if s.cutNames != nil {
 		t.Error("a function that is not Dart records no cut names")
+	}
+}
+
+// A cell keeps its whole writes in a slice and, past uncutFew of them, in a set: an element written before the change is still
+// known to be written whole after it, so the names of its cut writes stay widened to "".
+func TestCutNamesOfKeepsWholeWritesWhenACellHoldsMany(t *testing.T) {
+	s := &state{fn: &sg.Func{ID: "package:p/g.dart#g"}, eng: &Engine{opts: DefaultOptions()}}
+	l := Loc{Root{V: &sg.Value{}}, strings.Repeat("/f", DefaultOptions().K)}
+	elems := make([]Elem, uncutFew+3)
+	s.cutNames = map[cutKey]map[string]bool{}
+	s.cutCells = map[Loc]bool{l: true}
+	for i := range elems {
+		elems[i] = ParamElem(i, "")
+		s.cutNames[cutKey{l, elems[i]}] = map[string]bool{"last": true}
+	}
+	for n := range elems {
+		s.noteUncut(l, elems[n])
+		for i, e := range elems {
+			want := "last"
+			if i <= n {
+				want = ""
+			}
+			if got := s.cutNamesOf(l, e); len(got) != 1 || got[0] != want {
+				t.Fatalf("after %d whole writes, element %d: names = %q; want %q", n+1, i, got, want)
+			}
+		}
 	}
 }
