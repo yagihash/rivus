@@ -1,0 +1,15 @@
+ruleset: rivus/scalecmp-go@1
+
+sources:
+  - symbol: scalebench.source
+    labels: [bench]
+  - symbol: scalebench.sourceString
+    labels: [bench]
+
+sinks:
+  - symbol: scalebench.sink
+    args: [1]
+    category: bench
+  - symbol: scalebench.sinkString
+    args: [1]
+    category: bench

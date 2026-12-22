@@ -297,6 +297,13 @@
     "n": 73,
     "calls": 2
    }
+  },
+  {
+   "name": "treewalk-n",
+   "gen_shapes": "treewalk",
+   "param": "n",
+   "base": 3,
+   "steps": 3
   }
  ]
 }
