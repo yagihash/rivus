@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"github.com/yagihash/rivus/internal/report"
@@ -535,7 +534,8 @@ func (o *analyzeOpts) extractIntoUnmeasured(lang string, w io.Writer) ([]byte, e
 		return nil, err
 	}
 	args = append(args, dir)
-	cmd := exec.Command(words[0], args...)
+	cmd := o.memStop.command(words[0], args...)
+	defer o.memStop.child()()
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	fmt.Fprintf(os.Stderr, "rivus: extracting %s: %s\n", lang, strings.Join(append([]string{words[0]}, args...), " "))
@@ -594,8 +594,9 @@ func (o *analyzeOpts) rawRustIsolated(w io.Writer) ([]byte, error) {
 	args = append(args, own...)
 	args = append(args, dir)
 	// a signal that ends rivus stops the build under the sandbox too (it is in a session of its own: sigctx.go)
-	ctx, stop := notifyContext(context.Background())
+	ctx, stop := notifyContext(o.memStop.context())
 	defer stop()
+	defer o.memStop.child()()
 	out, err := iso.extractRustSandboxedTo(ctx, dir, args, w)
 	if err == nil {
 		o.extractMetrics.addStderr(langRust, iso.extractStderr)

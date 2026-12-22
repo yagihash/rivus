@@ -36,7 +36,8 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	}
 	var stop *memoryStop
 	if stopBytes > 0 {
-		stop = &memoryStop{Bytes: stopBytes}
+		stop = newMemoryStop(stopBytes)
+		defer stop.cancel()
 	}
 	ml, err := applyMemoryLimit(softLimitFor(stopBytes, o.maxMemory, os.Getenv("GOMEMLIMIT")))
 	if err != nil {
@@ -64,57 +65,24 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	if err := o.categories.check(rules); err != nil {
 		return nil, err
 	}
-	goir.ResetCallgraphTime()
-	l, err := o.read(patterns, rules, phase)
+	o.memStop = stop
+	// prepare works on a copy, which is taken over only when it ended: a part that is given up may still write to it
+	po := *o
+	pre, stopped, err := beforeAnalysis(stop, func() (*prepared, error) { return po.prepare(patterns, rules, phase, stop) })
+	if !stopped {
+		*o = po
+	}
 	if err != nil {
 		return nil, err
 	}
-	if o.verbose {
-		if d := goir.CallgraphTime(); d > 0 {
-			fmt.Fprintf(os.Stderr, "rivus: ir: callgraph %v (included in the ir phase above)\n", d.Round(time.Millisecond))
+	if stopped {
+		stop.say()
+		if o.graphPath != "" {
+			fmt.Fprintf(os.Stderr, "rivus: %s was not written\n", o.graphPath)
 		}
+		return o.stoppedReport(stop), nil
 	}
-	// what the rule files declare is not read: the functions go before the sites and the graph see them, and the
-	// packages that are listed as analysed
-	src := l.source()
-	replaced := dropReplacedBodies(src, rules, os.Stderr)
-	dropped := dropFunctions(src, o.dropFuncs)
-	if len(replaced) > 0 || dropped > 0 {
-		// what only the code that was left out reached is left out too: it is what the extractor that is told not to
-		// read the package makes (the instances of generic functions and the wrappers that the code made, the packages
-		// that only it imports). Nothing the project reaches is lost
-		ir.PruneDepsOf(src)
-	}
-	// the functions are final here: the readers get them from the source
-	// The graph drops the IR as it is built: what was analysed is listed first.
-	packages := l.packages(src)
-	noteNotBuiltin(os.Stderr, src, rules)
-	// The sites read the IR, and the graph drops it as it is built.
-	canonicalizeRules(rules, src)
-	expandSubtypes(rules, src)
-	phase("prep")
-	// Enumerate resolves the calls of function values first; done here, it is its own phase (the second call does nothing)
-	valuecalls.Resolve(src)
-	phase("valuecalls")
-	st := sites.Enumerate(src, l.texts, rules)
-	phase("sites")
-	unmatched := unmatchedRules(src, rules.Sets, o.userRuleSet)
-	noteUnmatchedRules(os.Stderr, unmatched)
-	var bodies map[string]string
-	if o.afterRead != nil {
-		bodies = bodyHashes(l, src)
-	}
-	graph, err := sg.BuildConsuming(src)
-	if err != nil {
-		return nil, err
-	}
-	phase("graph")
-	if o.verbose {
-		noteSpill(os.Stderr, l.disk)
-		for _, d := range l.moreDisks {
-			noteSpill(os.Stderr, d)
-		}
-	}
+	l, replaced, packages, st, unmatched, bodies, graph := pre.l, pre.replaced, pre.packages, pre.st, pre.unmatched, pre.bodies, pre.graph
 	opts := taint.DefaultOptions()
 	opts.K = o.k
 	opts.KGiven = o.kSet
@@ -181,6 +149,7 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 		runtime.SetMutexProfileFraction(5)
 		runtime.SetBlockProfileRate(1000)
 	}
+	stop.enter(stageTaint)
 	eng := taint.New(graph, l.texts, st, rules, opts)
 	eng.SetLoadErrors(l.loadErrors())
 	// Internal, for the measurement of a large component: its summaries after each round (no flag, not in -h)
@@ -189,6 +158,12 @@ func (o *analyzeOpts) analyzeOnce(patterns []string, extra ...*model.RuleSet) (*
 	}
 	res = eng.Run()
 	if res.Stats.MemoryStopped {
+		res.Stats.MemoryStoppedStage = stop.firedStage()
+		if res.Stats.MemoryStoppedStage == "" || res.Stats.MemoryStoppedStage == stageLoad {
+			// the limit was reached between the last look of the load stage and the engine's first one
+			res.Stats.MemoryStoppedStage = stageTaint
+			stop.firedAt.Store(stageTaint)
+		}
 		stop.say()
 	}
 	o.extractMetrics.fill(&res.Stats)
@@ -585,4 +560,87 @@ func analyzeArgs(args []string, out io.Writer, onError flag.ErrorHandling, sessi
 		return err
 	}
 	return incomplete(rep)
+}
+
+// prepared is what the part of a run before the analysis makes.
+type prepared struct {
+	l         *loaded
+	replaced  []report.BodyReplacedPackage
+	packages  []string
+	st        *sites.Result
+	unmatched []report.UnmatchedRule
+	bodies    map[string]string
+	graph     *sg.Program
+}
+
+// prepare reads the code and makes the graph that the analysis works on.
+func (o *analyzeOpts) prepare(patterns []string, rules *model.Rules, phase func(string), stop *memoryStop) (*prepared, error) {
+	if stop.fired() {
+		return nil, nil // beforeAnalysis says that the run was stopped
+	}
+	goir.ResetCallgraphTime()
+	l, err := o.read(patterns, rules, phase)
+	if err != nil {
+		return nil, err
+	}
+	if o.verbose {
+		if d := goir.CallgraphTime(); d > 0 {
+			fmt.Fprintf(os.Stderr, "rivus: ir: callgraph %v (included in the ir phase above)\n", d.Round(time.Millisecond))
+		}
+	}
+	// what the rule files declare is not read: the functions go before the sites and the graph see them, and the
+	// packages that are listed as analysed
+	stop.enter(stageLoad)
+	if stop.fired() {
+		return nil, nil
+	}
+	src := l.source()
+	replaced := dropReplacedBodies(src, rules, os.Stderr)
+	dropped := dropFunctions(src, o.dropFuncs)
+	if len(replaced) > 0 || dropped > 0 {
+		// what only the code that was left out reached is left out too: it is what the extractor that is told not to
+		// read the package makes (the instances of generic functions and the wrappers that the code made, the packages
+		// that only it imports). Nothing the project reaches is lost
+		ir.PruneDepsOf(src)
+	}
+	// the functions are final here: the readers get them from the source
+	// The graph drops the IR as it is built: what was analysed is listed first.
+	packages := l.packages(src)
+	noteNotBuiltin(os.Stderr, src, rules)
+	// The sites read the IR, and the graph drops it as it is built.
+	canonicalizeRules(rules, src)
+	expandSubtypes(rules, src)
+	phase("prep")
+	if stop.fired() {
+		return nil, nil // beforeAnalysis says that the run was stopped
+	}
+	// Enumerate resolves the calls of function values first; done here, it is its own phase (the second call does nothing)
+	valuecalls.Resolve(src)
+	phase("valuecalls")
+	if stop.fired() {
+		return nil, nil
+	}
+	st := sites.Enumerate(src, l.texts, rules)
+	phase("sites")
+	if stop.fired() {
+		return nil, nil
+	}
+	unmatched := unmatchedRules(src, rules.Sets, o.userRuleSet)
+	noteUnmatchedRules(os.Stderr, unmatched)
+	var bodies map[string]string
+	if o.afterRead != nil {
+		bodies = bodyHashes(l, src)
+	}
+	graph, err := sg.BuildConsuming(src)
+	if err != nil {
+		return nil, err
+	}
+	phase("graph")
+	if o.verbose {
+		noteSpill(os.Stderr, l.disk)
+		for _, d := range l.moreDisks {
+			noteSpill(os.Stderr, d)
+		}
+	}
+	return &prepared{l: l, replaced: replaced, packages: packages, st: st, unmatched: unmatched, bodies: bodies, graph: graph}, nil
 }

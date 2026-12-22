@@ -16,7 +16,7 @@ rivus analyze -rules rules.yaml -pass-stats -detail summary ./cases/hello
 | `levels`, `largest_scc`, `largest_scc_deps`, `widest_level` | the shape of the call graph. The size of the largest recursive lump is the main factor of time |
 | `budget_exhausted`, `func_timeouts`, `run_timeouts` | the number of functions stopped by the limit of work, by the time of each function, and by the time of the whole |
 | `func_timeout_overshoot_ms`, `timeout_overshoot_ms` | the time by which `-func-timeout` (one analysis) and `-timeout` (the whole) were exceeded before stopping. Not printed when the limit was kept. The clock is looked at in the middle of the work, so the stop is not exact |
-| `load_dependent` | if `true`, some function was stopped by the clock, and the result depends on the load of the machine |
+| `load_dependent` | if `true`, some function was stopped by the clock, or the run by `-stop-memory`, and the result depends on the load of the machine |
 | `timed_out` | stopped by `-timeout` |
 | `summary_elems`, `summary_steps`, `largest_summary`, `largest_summary_elems` | the size of the functions' summaries (where time and memory go) |
 | `summary_elem_bytes_est`, `cell_paths_total`, `largest_cell_paths` | a rough split of the memory: `summary_elem_bytes_est` is `summary_elems` times the size of one element record (a lower guide: the shared steps are left out); `cell_paths_total` is the (root, path) cells built by all the function analyses, `largest_cell_paths` the most in one analysis (cells live while a function is analysed, then are freed; a worker can hold several analyses at once, as a callee may be analysed while its caller is). Counts, the same on any machine |

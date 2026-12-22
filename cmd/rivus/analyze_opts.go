@@ -66,9 +66,11 @@ type analyzeOpts struct {
 	maxMemory string
 	// stopMemory is -stop-memory as given ("" when it was not)
 	stopMemory string
-	memLimit   memoryLimit
-	numeric    bool
-	charTaint  bool
+	// memStop is -stop-memory of the run that is going on (nil: none)
+	memStop   *memoryStop
+	memLimit  memoryLimit
+	numeric   bool
+	charTaint bool
 	// charTaintSet: -char-taint was given (true or false), so that the line about it with -numeric-taint is for a person who asked for both
 	charTaintSet bool
 	workers      int
@@ -256,7 +258,7 @@ func (o *analyzeOpts) register(fs *flag.FlagSet) {
 		o.maxMemory = v
 		return nil
 	})
-	fs.Func("stop-memory", "`size` of the memory at which the analysis stops, as it does at -timeout: when the memory in use of the process comes within 95% of it, the findings so far and the functions not analysed are written, the reason is \"memory\" in summary.incomplete_reasons (stats.memory_stopped) and on stderr, and the exit code is 4 (6GiB, 6GB, 512MiB, bytes; off: no limit, the default). Unlike -max-memory it stops the run. Checked every 250 ms and at the end of each phase, and before each function: the run may go on a little after the limit, so give a size below the memory of the machine. When -max-memory and GOMEMLIMIT are not given, the soft limit is set to 80% of it", func(v string) error {
+	fs.Func("stop-memory", "`size` of the memory at which the analysis stops, as it does at -timeout: when the memory in use of the process comes within 95% of it, the reason is \"memory\" in summary.incomplete_reasons (stats.memory_stopped, and the stage in stats.memory_stopped_stage: extract, load or taint) and on stderr, and the exit code is 4. In the analysis the findings so far and the functions not analysed are written; before it (the code is read, the graph is made) there are no findings (6GiB, 6GB, 512MiB, bytes; off: no limit, the default). Unlike -max-memory it stops the run. Checked every 250 ms and at the end of each phase, and before each function: the run may go on a little after the limit, so give a size below the memory of the machine. When -max-memory and GOMEMLIMIT are not given, the soft limit is set to 80% of it", func(v string) error {
 		if _, err := parseStopMemory(v); err != nil {
 			return err
 		}

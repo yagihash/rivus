@@ -18,7 +18,7 @@ import (
 )
 
 // SchemaVersion identifies the format of Report.
-const SchemaVersion = "rivus.result/30"
+const SchemaVersion = "rivus.result/31"
 
 // Report is the result of an analysis.
 type Report struct {
@@ -194,8 +194,8 @@ type Summary struct {
 	OnFindingsTop        map[string][]NoteSymbol `json:"on_findings_top,omitempty"`
 	OnFindingsCandidates map[string]int          `json:"on_findings_dispatch_candidates,omitempty"`
 	// LoadDependent is true when the result depends on the load of the machine: a time limit
-	// (-func-timeout, -timeout) stopped the analysis of a function or of the run, and what a clock
-	// cuts is not the same twice. LoadDependentNote says it, with the numbers (stats has them).
+	// (-func-timeout, -timeout) stopped the analysis of a function or of the run, or -stop-memory stopped the run, and what a
+	// clock or the memory cuts is not the same twice. LoadDependentNote says it, with the numbers (stats has them).
 	LoadDependent     bool   `json:"load_dependent,omitempty"`
 	LoadDependentNote string `json:"load_dependent_note,omitempty"`
 	// Unread is what was read and not built: the packages with a type error, and those that import

@@ -57,6 +57,9 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 	left := o.timeout
 	var earlier [][]report.CutFunction
 	dropped := map[string]bool{}
+	// the analysis before the one that runs
+	var prev *report.Report
+	var prevOpts analyzeOpts
 	for round := 1; ; round++ {
 		oc := *o
 		oc.dropFuncs = dropped
@@ -67,6 +70,12 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		if err != nil {
 			return nil, err
 		}
+		if prev != nil && rep != nil && rep.Stats.MemoryStopped && rep.Stats.MemoryStoppedStage != stageTaint {
+			// -stop-memory stopped this analysis before it analysed anything: the one before stands, with what it found
+			prev.MarkMemoryStopped(rep.Stats.MemoryStoppedStage)
+			o.adopt(prevOpts, prev, earlier[:len(earlier)-1])
+			return prev, nil
+		}
 		var next []report.CutFunction
 		if rep != nil { // an index without the flow layer has no report
 			next = reanalysisCuts(rep, oc.cuts, dropped)
@@ -74,19 +83,26 @@ func (o *analyzeOpts) analyze(patterns []string, extra ...*model.RuleSet) (*repo
 		var more bool
 		left, more = timeLeft(o.timeout, time.Since(start))
 		if next == nil || round >= report.MaxReanalysisRounds || !more || o.irFile == "-" {
-			timeout := o.timeout
-			*o = oc
-			o.dropFuncs, o.earlier, o.timeout = nil, nil, timeout
-			if rep != nil && len(earlier) > 0 {
-				finishReanalysis(rep, oc.cuts, earlier)
-			}
+			o.adopt(oc, rep, earlier)
 			return rep, nil
 		}
+		prev, prevOpts = rep, oc
 		earlier = append(earlier, next)
 		for _, c := range next {
 			dropped[c.Func] = true
 		}
 		fmt.Fprintf(os.Stderr, "rivus: %d function(s) of dependencies were stopped by a limit; analysing again without their bodies (analysis %d of at most %d)\n", len(next), round+1, report.MaxReanalysisRounds)
+	}
+}
+
+// adopt ends analyze with the analysis that was run with last and made rep: o takes what that run said, and rep what the
+// analyses before it left out.
+func (o *analyzeOpts) adopt(last analyzeOpts, rep *report.Report, earlier [][]report.CutFunction) {
+	timeout := o.timeout
+	*o = last
+	o.dropFuncs, o.earlier, o.timeout = nil, nil, timeout
+	if rep != nil && len(earlier) > 0 {
+		finishReanalysis(rep, last.cuts, earlier)
 	}
 }
 
