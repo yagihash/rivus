@@ -71,7 +71,7 @@ func (b *Builder) Add(f *ir.Func) {
 	if n != len(b.heads) {
 		panic(fmt.Sprintf("irspill: the store gave the number %d for the function %d", n, len(b.heads)))
 	}
-	b.heads = append(b.heads, ir.Head{ID: f.ID, Dep: f.Dep, Symbol: f.Symbol, Recv: f.Recv})
+	b.heads = append(b.heads, ir.Head{ID: f.ID, Dep: f.Dep, Symbol: f.Symbol, Recv: f.Recv, File: f.Pos.File})
 	b.marks = append(b.marks, ir.MarksOf(f))
 	var syms []string
 	if !f.Dep {

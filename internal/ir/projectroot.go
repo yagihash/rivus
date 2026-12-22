@@ -14,9 +14,13 @@ import (
 type ProjectRoot string
 
 // ProjectRootOf finds the root of src. The IR does not carry it: it is what is left of the URI of a function of the
-// project when a file that the positions name, relative to the project, is taken off its end. The ID of a function in a
-// part names the library's file, which need not be among those files, and a file at the top of the project can have the
-// name of one further down: of all that match, the shortest is the root.
+// project when the file of that function's position, relative to the project, is taken off its end. Only its own file
+// is tried: another file of the project can be a longer end of the URI (app/bin/a.dart in a project in a directory app).
+// The shortest of what the functions give is the root, as a part at the top of the project can have the name of its
+// library further down.
+//
+// The ID of a function in a part names the library's file, not the one of its position. When no function gives a root,
+// every file that the positions name is tried against every URI, and the shortest that matches is taken.
 func ProjectRootOf(src Source) ProjectRoot {
 	hdr := src.Header()
 	files := hdr.Files
@@ -30,14 +34,26 @@ func ProjectRootOf(src Source) ProjectRoot {
 		}
 	}
 	var uris []string
+	var own ProjectRoot // the shortest that a function's own file gives
 	seen := map[string]bool{}
 	for seq, n := 0, src.Len(); seq < n; seq++ {
 		head := src.Head(seq)
 		uri, _, _ := strings.Cut(string(head.ID), "#")
-		if !head.Gone && !head.Dep && strings.HasPrefix(uri, "file:") && !seen[uri] {
+		if head.Gone || head.Dep || !strings.HasPrefix(uri, "file:") {
+			continue
+		}
+		if file := filepath.ToSlash(head.File); relative[file] {
+			if r := shortestRoot([]string{uri}, map[string]bool{file: true}); r != "" && (own == "" || len(r) < len(own)) {
+				own = r
+			}
+		}
+		if !seen[uri] {
 			seen[uri] = true
 			uris = append(uris, uri)
 		}
+	}
+	if own != "" {
+		return own
 	}
 	if root := shortestRoot(uris, relative); root != "" {
 		return root
