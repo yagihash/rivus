@@ -7,11 +7,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/yagihash/rivus/internal/extractorhash"
 	"github.com/yagihash/rivus/internal/graphcheck"
 )
 
@@ -122,13 +124,40 @@ func TestDriftExtractOnceIsTheSameCheck(t *testing.T) {
 	}
 }
 
-// driftDartEnv names the Dart extractor: the executable of RIVUS_DART_EXTRACTOR when it is set (a build of this source), else the source run by dart.
+// driftDartEnv names the Dart extractor: the executable of RIVUS_DART_EXTRACTOR when it is set, else the source run by dart. A named executable must say
+// that it was built from this source, or the tests would judge another extractor than the one of the tree.
 func driftDartEnv(t *testing.T, dart string) []string {
 	t.Helper()
 	if e := os.Getenv("RIVUS_DART_EXTRACTOR"); e != "" {
+		driftExtractorOnce.Do(func() { driftExtractorErr = driftCheckExtractor(e, driftAbs(t, "extractor", "dart")) })
+		if driftExtractorErr != nil {
+			t.Fatal(driftExtractorErr)
+		}
 		return []string{"RIVUS_DART_EXTRACTOR=" + e}
 	}
 	return []string{"RIVUS_DART_EXTRACTOR=" + dart + " run " + filepath.Join(driftAbs(t, "extractor", "dart"), "bin", "rivus_dart.dart")}
+}
+
+var (
+	driftExtractorOnce sync.Once
+	driftExtractorErr  error
+)
+
+// driftCheckExtractor asks the extractor command which source it was built from (`--version`, as rivus does) and compares it with the source at src.
+func driftCheckExtractor(command, src string) error {
+	want, err := extractorhash.Compute("dart", src)
+	if err != nil {
+		return err
+	}
+	words := strings.Fields(command)
+	out, err := exec.Command(words[0], append(words[1:], "--version")...).Output()
+	if err != nil {
+		return fmt.Errorf("RIVUS_DART_EXTRACTOR=%s: --version: %w", command, err)
+	}
+	if !slices.Contains(strings.Fields(string(out)), "source="+want) {
+		return fmt.Errorf("RIVUS_DART_EXTRACTOR=%s was not built from the source of this tree (it answers %q, the source is %s): build it again, or unset it", command, strings.TrimSpace(string(out)), want)
+	}
+	return nil
 }
 
 // driftWant checks the counts of one fixed case: exactly these, per invariant (0 where it is not named).
