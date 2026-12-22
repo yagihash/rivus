@@ -107,6 +107,38 @@ func main() {
 	}
 }
 
+// With -tests, q, which the patterns name, is built a second time for the external test of p, which it imports and which
+// imports it: a package that the patterns name is read all the same, though it is not under -C.
+func TestOwnPackagesOnlyOfGoReadsWhatThePatternsName(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeTestFile(t, filepath.Join(root, "go.mod"), "module example.com/m\n\ngo 1.27\n")
+	writeTestFile(t, filepath.Join(root, "sub", "sub.go"), "package sub\n")
+	writeTestFile(t, filepath.Join(root, "p", "p.go"), "package p\n\nfunc P() {}\n")
+	writeTestFile(t, filepath.Join(root, "p", "p_test.go"), "package p\n\nimport \"testing\"\n\nfunc TestIn(*testing.T) { P() }\n")
+	writeTestFile(t, filepath.Join(root, "p", "ext_test.go"), "package p_test\n\nimport (\n\t\"testing\"\n\n\t\"example.com/m/q\"\n)\n\nfunc TestExt(*testing.T) { q.Run() }\n")
+	writeTestFile(t, filepath.Join(root, "q", "q.go"), `package q
+
+import "example.com/m/p"
+
+func source() string { return "x" }
+func sink(string)    {}
+
+func Run() {
+	p.P()
+	sink(source())
+}
+`)
+	rules := filepath.Join(root, "rules.yaml")
+	writeTestFile(t, rules, ownOnlyRules("example.com/m/q."))
+	common := []string{"-lang", "go", "-C", filepath.Join(root, "sub"), "-rules", rules, "-no-project-rules"}
+	runOwnOnly(t, nil, common, []string{"example.com/m/..."}, []ownOnlyCase{
+		{"tests", []string{"-tests"}, []int{10}, nil},
+		{"own packages", []string{"-own-packages-only"}, []int{10}, nil},
+		{"tests and own packages", []string{"-tests", "-own-packages-only"}, []int{10}, nil},
+	})
+}
+
 // It needs the extractor (RIVUS_RUST). The project has no build script and no macro, so where there is no sandbox it is
 // run on the machine, as the other tests of the extractor do.
 func TestOwnPackagesOnlyOfRust(t *testing.T) {

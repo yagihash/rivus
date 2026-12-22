@@ -27,9 +27,11 @@ func (o *OwnOnly) leftOut(absDir string, pkgs []*packages.Package, depDirs []str
 	underRoot := DepDirFilter(absDir, []string{absDir})
 	underAllowed := DepDirFilter(absDir, o.Dirs)
 	inDepDir := DepDirFilter(absDir, depDirs)
-	initial := map[*packages.Package]bool{}
+	// by import path, not by package: with tests, a package that the patterns name has other variants (the one built for the
+	// test of a package it imports), and leaving one of them out would leave out the path
+	initial, initialPath := map[*packages.Package]bool{}, map[string]bool{}
 	for _, pkg := range pkgs {
-		initial[pkg] = true
+		initial[pkg], initialPath[pkg.PkgPath] = true, true
 	}
 	goroot := goRoot(absDir)
 	out := map[string]bool{}
@@ -38,7 +40,7 @@ func (o *OwnOnly) leftOut(absDir string, pkgs []*packages.Package, depDirs []str
 		if pkg.Module == nil && !initial[pkg] && isStdlib(pkg, goroot) {
 			return
 		}
-		read := initial[pkg]
+		read := initialPath[pkg.PkgPath]
 		for _, n := range o.Read {
 			if (model.BodyReplaced{Package: n}).Covers(pkg.PkgPath) {
 				named[n], read = true, true

@@ -1366,7 +1366,6 @@ mod tests {
 
     const GOOGLE_AUTH: &str = "thread 'rustc' panicked at /rustc-dev/x/ty.rs:484:17:\nnot implemented: FIXME(async_closures): Lower these to SMIR\nerror: could not compile `google-cloud-auth` (lib)\n\nCaused by:\n  process didn't exit successfully: `rivus-rust rustc --crate-name google_cloud_auth` (exit status: 101)\n";
 
-    // `ext = { path = "ext" }` of a package that has no `[workspace]` is not a member: it is told apart by cargo metadata (no `source`), and
     // --own-packages-only: the project's crates, the allowed ones and the named ones; a name that no package has stops the run
     #[test]
     fn the_crates_to_read_are_the_projects_own_and_the_named_ones() {
@@ -1395,6 +1394,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
+    // `ext = { path = "ext" }` of a package that has no `[workspace]` is not a member: it is told apart by cargo metadata (no `source`), and
     // only what lies under the project counts (a path outside it, a crate of a registry and a member do not)
     #[test]
     fn a_path_dependency_under_the_project_is_told_apart() {
