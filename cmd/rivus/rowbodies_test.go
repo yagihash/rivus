@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -228,9 +227,7 @@ func TestIndexAndAnalyzeDoNotDriftWithRowsForBodies(t *testing.T) {
 // Rows stand for the bodies of a Rust crate as they do for the other languages.
 func TestRowsStandForTheBodiesOfARustProject(t *testing.T) {
 	t.Parallel()
-	if os.Getenv("RIVUS_RUST") == "" {
-		skipOrFail(t, "RIVUS_RUST")
-	}
+	bin := rustBinary(t)
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "Cargo.toml"), "[package]\nname = \"rb\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
 	write(t, filepath.Join(dir, "Cargo.lock"), "version = 4\n\n[[package]]\nname = \"rb\"\nversion = \"0.1.0\"\n")
@@ -261,7 +258,7 @@ fn main() {
 	sinks := func(rules string) ([]string, *report.ReplacedBodies) {
 		p := filepath.Join(t.TempDir(), "r.yaml")
 		write(t, p, rules)
-		args := []string{"analyze", "-lang", "rust", "-rules", p, "-no-project-rules", "-yes"}
+		args := []string{"analyze", "-lang", "rust", "-rules", p, "-no-project-rules", "-yes", "-rust-extractor", bin}
 		if runtime.GOOS != "darwin" {
 			args = append(args, "-unsafe-host-exec")
 		}
