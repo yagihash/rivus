@@ -226,6 +226,9 @@ func (s *state) selectVals(cc *callCtx, sel model.Selector) []*sg.Value {
 		if sel.Index < len(cc.args) {
 			return []*sg.Value{cc.args[sel.Index]}
 		}
+	case model.SelVararg:
+		vals, _ := s.varargVals(cc, sel)
+		return vals
 	}
 	return nil
 }
@@ -276,7 +279,7 @@ func (s *state) suppressedByCut(cc *callCtx, p *model.Propagator, mref *ModelRef
 				}
 			}
 		}
-		for _, v := range cc.argv() {
+		for _, v := range s.argvByElement(cc, p) {
 			if kept[v] {
 				continue
 			}
@@ -457,8 +460,11 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			continue
 		}
 		var approx []*Uncertainty
+		if s.varargsUnknown(cc, from) || s.varargsUnknown(cc, to) {
+			approx = []*Uncertainty{s.newNote(cc.in, KindModelApproximation, varargUnknownText, cc.sym)}
+		}
 		if fl.Approximate != "" {
-			approx = []*Uncertainty{s.newNote(cc.in, KindModelApproximation, fl.Approximate, cc.sym)}
+			approx = append(approx, s.newNote(cc.in, KindModelApproximation, fl.Approximate, cc.sym))
 		}
 		if fl.ContextDependent != "" {
 			approx = append(approx, s.newNote(cc.in, KindContextDependentSanitizer, fl.ContextDependent, cc.sym))
@@ -501,6 +507,8 @@ func (s *state) applyFlows(cc *callCtx, flows []model.Flow, o *op, desc string, 
 			if pairsToMap {
 				dsts = append(suffix(dsts, "[]"), suffix(dsts, "[k]")...)
 			}
+		} else if to.Kind == model.SelVararg {
+			dsts = s.varargDests(cc, to)
 		} else {
 			for _, v := range s.selectVals(cc, to) {
 				here := append(append([]Loc(nil), s.locs(v)...), s.pointeeOfInterface(v)...)

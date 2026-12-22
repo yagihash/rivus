@@ -560,6 +560,14 @@ propagators:
     origin: human
     rationale: "the files named (args) parsed into t (recv)"
 
+  # --- fmt ---
+  # go1.27.5 src/fmt/scan.go Sscanf: Fscanf of a reader of str; doScanf stores what it reads through each of the pointers of a
+  # (scanOne). The format only says how str is cut and is not copied. The error keeps no row: it was not carried before either.
+  - symbol: fmt.Sscanf
+    flows: [{from: arg0, to: varargs}]
+    origin: human
+    rationale: "what is read from str (arg0) is stored where the variadic pointers point; the format is only matched"
+
   # --- html-template ---
   # URLQueryEscaper(args ...any) = url.QueryEscape(evalArgs(args)); net/url.QueryEscape is a flow in go-stdlib.yaml, not a sanitizer.
   - symbol: html/template.URLQueryEscaper

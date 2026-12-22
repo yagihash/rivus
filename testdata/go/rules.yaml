@@ -198,6 +198,11 @@ sinks:
     args: [0]
     category: test
 
+  # one place of a variadic argument (testdata/go/cases/varargs)
+  - symbol: (*example.com/cases/lib.ORM).First
+    varargs: [0]
+    category: test
+
   # when_arg_type on a method: recv: true is the receiver, arg counts without it (testdata/go/cases/recvcond).
   - symbol: (example.com/cases/cases/recvcond.Out).Put
     args: [0]
@@ -301,6 +306,13 @@ propagators:
     calls: [{fn: arg1, with: [arg0]}]
   - symbol: example.com/cases/lib.ReadInto
     flows: [{from: arg0, to: arg1}]
+  # places of a variadic argument (testdata/go/cases/varargs)
+  - symbol: example.com/cases/lib.PickSecond
+    flows: [{from: vararg1, to: result}]
+  - symbol: example.com/cases/lib.JoinAll
+    flows: [{from: varargs, to: result}]
+  - symbol: example.com/cases/lib.FillSecond
+    flows: [{from: arg0, to: vararg1}]
   - symbol: example.com/cases/lib.EachValue
     pure: true
     calls: [{fn: arg1, with: ["arg0[]"]}]
