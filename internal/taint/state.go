@@ -302,6 +302,31 @@ func (s *state) elemsOf(r Root, path string, set Set) []Elem {
 	return e
 }
 
+// producedElemsOf is elemsOf without the elements that the function did not produce (a nil reason: read from the global
+// store), which a summary leaves out. They are taken out before the sort: the cell of a global that many functions write
+// holds an element for each of them, every function that writes it has the cell, and a sort of the whole of it in each
+// analysis makes the time grow with the square of the number of writers. The cache of elemsOf holds whole cells, so only a
+// cell that has nothing to take out goes through it.
+func (s *state) producedElemsOf(r Root, path string, set Set) []Elem {
+	n := 0
+	for _, w := range set {
+		if w != nil {
+			n++
+		}
+	}
+	if n == len(set) {
+		return s.elemsOf(r, path, set)
+	}
+	out := make([]Elem, 0, n)
+	for e, w := range set {
+		if w != nil {
+			out = append(out, e)
+		}
+	}
+	sortElems(out)
+	return out
+}
+
 func (s *state) pathsOf(r Root, cm map[string]Set) []string {
 	if s.sortedPaths == nil {
 		s.sortedPaths = map[Root]cachedPaths{}
