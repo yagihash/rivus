@@ -95,6 +95,8 @@ type common struct {
 	// irSpill keeps the functions of the IR in a file and reads them when a reader asks for them. It is on:
 	// a test sets it off to compare with the IR in memory. No flag and no variable: the result is the same.
 	irSpill bool
+	// memStop is -stop-memory of the run that is going on (nil: none)
+	memStop *memoryStop
 }
 
 func (c *common) register(fs *flag.FlagSet) {
@@ -348,6 +350,9 @@ func (c *common) load(patterns []string, withGraph bool, rules *model.Rules) (*l
 	if withGraph {
 		opts.OnLifted = goir.LiftedTable
 	}
+	if c.memStop != nil {
+		opts.Context = c.memStop.context()
+	}
 	if rules.HasDeclared() && !c.dropAfterRead {
 		// the extractor does not read what the models stand for: the IR is the one
 		// that dropReplacedBodies would make
@@ -426,13 +431,13 @@ func (l *loaded) source() ir.Source {
 
 // readIR reads a stream of the IR written by an extractor. The texts come from
 // the stream too.
-func readIR(path string) (*loaded, error) {
+func readIR(path string, stop *memoryStop) (*loaded, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	prog, err := ir.Read(bufio.NewReaderSize(f, 1<<20))
+	prog, err := ir.Read(bufio.NewReaderSize(stop.reader(f), 1<<20))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w%s", path, err, rebuildHint("", err))
 	}

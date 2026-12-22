@@ -38,8 +38,6 @@ type memoryStop struct {
 	// ctx is cancelled when the flag is set
 	ctx    context.Context
 	cancel context.CancelFunc
-	// children is the number of programs that the run started and that run now
-	children atomic.Int32
 }
 
 func (s *memoryStop) firedStage() string {

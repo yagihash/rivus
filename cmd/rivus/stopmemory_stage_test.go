@@ -141,3 +141,21 @@ func TestStopMemoryEndsTheExtractor(t *testing.T) {
 		t.Errorf("the run waited %v for the extractor", d)
 	}
 }
+
+// A saved IR that is being read when the limit is reached ends the run as the reading of code does.
+func TestStopMemoryReadingAnIRFile(t *testing.T) {
+	t.Parallel()
+	dir := genTarget(t)
+	out := filepath.Join(t.TempDir(), "ir.jsonl")
+	cmd := exec.Command(binary, "debug", "extract", "./...")
+	cmd.Dir = dir
+	ir, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("extract: %v", err)
+	}
+	if err := os.WriteFile(out, ir, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := runStage(t, dir, stageExtract, "analyze", "-ir", out, "-rules", "rules.yaml", "-stop-memory", "64GiB")
+	checkStopped(t, r, stageExtract)
+}

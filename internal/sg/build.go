@@ -1,6 +1,7 @@
 package sg
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -10,14 +11,21 @@ import (
 )
 
 // Build makes the SSA graph of every function of the program.
-func Build(src ir.Source) (*Program, error) { return build(src, false) }
+func Build(src ir.Source) (*Program, error) { return build(context.Background(), src, false) }
 
 // BuildConsuming is Build that lets the source go of the functions as it
 // goes (the source is released afterwards): the graph keeps what it needs, and
 // the program is not in memory twice.
-func BuildConsuming(src ir.Source) (*Program, error) { return build(src, true) }
+func BuildConsuming(src ir.Source) (*Program, error) {
+	return build(context.Background(), src, true)
+}
 
-func build(src ir.Source, consume bool) (*Program, error) {
+// BuildConsumingContext is BuildConsuming that gives up, with the error of ctx, between two functions once ctx ended.
+func BuildConsumingContext(ctx context.Context, src ir.Source) (*Program, error) {
+	return build(ctx, src, true)
+}
+
+func build(ctx context.Context, src ir.Source, consume bool) (*Program, error) {
 	valuecalls.Resolve(src)
 	p := src.Header()
 	out := &Program{IR: p, ByID: map[string]*Func{}, Globals: map[string]*Value{}, GlobalPos: map[string]ir.Pos{}}
@@ -25,6 +33,9 @@ func build(src ir.Source, consume bool) (*Program, error) {
 		out.GlobalPos[g.Name] = g.Pos
 	}
 	for i, n := 0, src.Len(); i < n; i++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		h := src.Head(i)
 		if h.Gone {
 			continue

@@ -66,11 +66,9 @@ type analyzeOpts struct {
 	maxMemory string
 	// stopMemory is -stop-memory as given ("" when it was not)
 	stopMemory string
-	// memStop is -stop-memory of the run that is going on (nil: none)
-	memStop   *memoryStop
-	memLimit  memoryLimit
-	numeric   bool
-	charTaint bool
+	memLimit   memoryLimit
+	numeric    bool
+	charTaint  bool
 	// charTaintSet: -char-taint was given (true or false), so that the line about it with -numeric-taint is for a person who asked for both
 	charTaintSet bool
 	workers      int

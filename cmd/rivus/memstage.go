@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"time"
@@ -23,9 +24,6 @@ const (
 // stopStageEnv names a stage at whose start the limit of -stop-memory counts as reached: a stop at a chosen stage does not
 // depend on the memory of the machine (tests; no flag). It does nothing without -stop-memory.
 const stopStageEnv = "RIVUS_INTERNAL_STOP_MEMORY_AT"
-
-// stopWait is how long a stopped run waits for the programs it started to end and their work files to be removed.
-const stopWait = 5 * time.Second
 
 func newMemoryStop(limit int64) *memoryStop {
 	s := &memoryStop{Bytes: limit}
@@ -55,15 +53,6 @@ func (s *memoryStop) context() context.Context {
 	return s.ctx
 }
 
-// child counts a program that the run started, until the returned function is called.
-func (s *memoryStop) child() (done func()) {
-	if s == nil {
-		return func() {}
-	}
-	s.children.Add(1)
-	return func() { s.children.Add(-1) }
-}
-
 // command is exec.Command for a program that is killed when the limit is reached.
 func (s *memoryStop) command(name string, args ...string) *exec.Cmd {
 	if s == nil {
@@ -74,43 +63,51 @@ func (s *memoryStop) command(name string, args ...string) *exec.Cmd {
 	return cmd
 }
 
-// beforeAnalysis runs f, a part of the run before the analysis. Loading Go code, say, cannot be interrupted, so with
-// -stop-memory f runs on a goroutine of its own that is given up when the limit is reached (stopped is true): the caller
-// must not read what f writes, and the run is about to end. Without -stop-memory it is a plain call.
-func beforeAnalysis[T any](s *memoryStop, f func() (T, error)) (v T, stopped bool, err error) {
+// reader is r that fails once the limit is reached, so that the reading of an IR ends there.
+func (s *memoryStop) reader(r io.Reader) io.Reader {
 	if s == nil {
-		v, err = f()
-		return v, false, err
+		return r
 	}
-	type result struct {
-		v     T
-		err   error
-		panic any
+	return &stopReader{r: r, s: s}
+}
+
+type stopReader struct {
+	r io.Reader
+	s *memoryStop
+}
+
+func (r *stopReader) Read(p []byte) (int, error) {
+	if err := r.s.context().Err(); err != nil {
+		return 0, err
 	}
-	done := make(chan result, 1)
-	go func() {
-		var r result
-		defer func() {
-			r.panic = recover()
-			done <- r
-		}()
-		r.v, r.err = f()
-	}()
-	var zero T
-	select {
-	case r := <-done:
-		if r.panic != nil {
-			panic(r.panic) // runCommand makes an internal error of an ir.ReadError
-		}
-		if !s.fired() {
-			return r.v, false, r.err
-		}
-	case <-s.context().Done():
+	return r.r.Read(p)
+}
+
+// stopNow is the panic with which checkpoint ends a run that has not reached the analysis; endStopped recovers it.
+type stopNow struct{ s *memoryStop }
+
+// checkpoint ends the run here when the limit has been reached. Before the analysis there is nothing to finish, so the
+// steps are not made to return one by one: the panic runs their deferred calls on the way out. A step that takes long
+// looks at context() itself (the programs that are started, the load of Go code, the reading of an IR, the graph); what
+// is in hand between two looks is finished, so the memory in use can pass the line by what that takes.
+func (s *memoryStop) checkpoint() {
+	if s.fired() {
+		panic(stopNow{s})
 	}
-	for end := time.Now().Add(stopWait); s.children.Load() > 0 && time.Now().Before(end); {
-		time.Sleep(10 * time.Millisecond)
+}
+
+// endStopped is the report of the run that checkpoint ended. Another panic goes on (runCommand makes an internal error
+// of an ir.ReadError).
+func (o *analyzeOpts) endStopped(r any) *report.Report {
+	n, ok := r.(stopNow)
+	if !ok {
+		panic(r)
 	}
-	return zero, true, nil
+	n.s.say()
+	if o.graphPath != "" {
+		fmt.Fprintf(os.Stderr, "rivus: %s was not written\n", o.graphPath)
+	}
+	return o.stoppedReport(n.s)
 }
 
 // stoppedReport is the result of a run that -stop-memory stopped before the analysis: no findings, and a note that says so.
