@@ -54,8 +54,9 @@ The values of the cause (in the order of the table `internal/taint/flatcause.go`
 | `operation` | an operation on a value (concatenation, arithmetic, comparison) made the element. There is no field to keep |
 | `other_step` | a step other than the above made it not a plain copy |
 | `path_long` | the path is long |
+| `widened` | the output had too many elements, and parts of an argument were merged into one that does not say which part it is (the `out_limit` record of `depth_limit`) |
 
-The cause is that of the first step, on the way back to the argument, that is not a plain copy. A flat step takes over the cause of the step it read.
+The cause is that of the first step, on the way back to the argument, that is not a plain copy. A flat step takes over the cause of the step it read. `widened` is the exception: it is set where the elements of an output are merged, whatever its steps are.
 
 ```sh example
 rivus analyze -rules rules.yaml -pass-stats ./cases/callbacks

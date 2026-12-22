@@ -51,7 +51,8 @@ type OutElem struct {
 	// (summary_apply.go). A model or an unmodeled call carries everything into one cell, and then the places are not kept;
 	// nor does an element that widen made of parts it does not name (flattenMerged).
 	KeepShape bool
-	// Flat is why KeepShape is false (flatcause.go): a diagnostic, not in signature().
+	// Flat is why KeepShape is false (flatcause.go), not in signature(). A diagnostic, except flatWidened, which a join reads
+	// to keep the shape away (flattenWithMerged).
 	Flat flatCause
 }
 
@@ -357,9 +358,7 @@ func widen(elems []OutElem) ([]OutElem, bool) {
 // would put what it finds below the whole argument at the same places below the output, and so copy every field of the
 // argument into an output that only one of them reached (a field of a struct below another field of the same struct).
 func (oe *OutElem) flattenMerged() {
-	if oe.KeepShape {
-		oe.KeepShape, oe.Flat = false, flatWidened
-	}
+	oe.KeepShape, oe.Flat = false, flatWidened
 }
 
 // flattenWithMerged takes the shape from two elements of the same taint when one of them is widen's, and reports whether it
